@@ -202,6 +202,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       if (ok) { setDesenhando(false); setAndamento(null); setPronto(true); return }
       setErro(PAROU)
     }
+    let refazer = false
     await new Promise<void>((fim) => {
       const t = setInterval(() => {
         void (async () => {
@@ -212,10 +213,13 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           if (a?.fase === 'mapa' && !a.parado && prototipo.pintar) { clearInterval(t); fim(); void seguirSegundoPlano('mapa') }
           else if (a?.fase === 'mapa' && a.parado) setErro(PAROU) // o Atlas tenta de novo sozinho (a cada 2 min); segue acompanhando
           else if (a?.fase === 'pintando') setErro('')
-          else if (!a) { clearInterval(t); setErro('O desenho das telas parou. Conte de novo o que você quer e o Atlas desenha.'); setPedeRelato(true); fim() }
+          // O trabalho em segundo plano morreu (ex.: o Claude falhou). Luiz (28/11/2026): não pede para contar de novo; desenha
+          // de novo a partir do que o cliente já contou (prototipo/relato.md segue junto no pedido). Só pede o relato se falhar.
+          else if (!a) { clearInterval(t); refazer = true; fim() }
         })()
       }, 1500)
     })
+    if (refazer) { retomou.current = true; void desenhar(); return }
     setDesenhando(false)
     setAndamento(null)
     setPronto(true)
@@ -243,6 +247,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   }, [prototipo, obra])
 
   // Desenha a partir do relato. Sem um dos 3 estilos (veio de "Já tenho a minha identidade visual"): o Claude segue o design-system.md.
+  const retomou = useRef(false)
   const desenhar = async () => {
     setPedeRelato(false)
     setPronto(false)
@@ -266,7 +271,12 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       setMsgs([{ quem: 'CLAUDE', txt: estilo ? 'Fiz as primeiras telas no estilo que você escolheu, a partir do que você contou. Toque nos botões do celular ao lado para navegar e me diga o que quer mudar.' : 'Fiz as primeiras telas com a sua identidade visual, a partir do que você contou. Toque nos botões do celular ao lado para navegar e me diga o que quer mudar.' }])
       setEstado(e)
       setAba(e.versoes.find((v) => v.numero === e.atual)?.telas[0]?.id ?? '')
-    } catch (x) { setErro(recadoDoErroProto(x)); setPedeRelato(true) } finally { if (espiar) clearInterval(espiar); setDesenhando(false); setAndamento(null); setPronto(true) }
+    } catch (x) {
+      // 'ocupado' = o Atlas já está desenhando esta obra em segundo plano (ex.: retomou sozinho): acompanha, sem erro.
+      if (/\bocupado\b/.test(x instanceof Error ? x.message : String(x))) { if (espiar) clearInterval(espiar); void seguirSegundoPlano('mapeando'); return }
+      setErro(retomou.current ? 'O desenho das telas parou duas vezes. Conte de novo o que você imagina e o Atlas tenta outra vez.' : recadoDoErroProto(x)); retomou.current = false; setPedeRelato(true)
+    }
+    if (espiar) clearInterval(espiar); setDesenhando(false); setAndamento(null); setPronto(true)
   }
 
   const anexar = async () => {

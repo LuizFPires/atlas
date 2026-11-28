@@ -369,6 +369,43 @@ test('a pintura parou (sem internet): avisa que continua sozinho e segue acompan
   expect(await screen.findByRole('button', { name: /Telas aprovadas: abrir as contas/ }, { timeout: 4000 })).toBeInTheDocument()
 })
 
+test('o trabalho em segundo plano sumiu (o Claude falhou): desenha de novo do que o cliente já contou, sem pedir o relato', async () => {
+  const TELA = { id: 'inicio', nome: 'Início', html: '<div>oi</div>' }
+  let n = 0
+  const desenhar = vi.fn(async () => ({ versoes: [{ numero: 1, resumo: 'Primeiras telas', telas: [TELA] }], atual: 1 }))
+  const p: PontePrototipo = {
+    ...prototipoIndisponivel,
+    async estado() { return { versoes: [], atual: 0 } },
+    async progresso() { n++; return n <= 1 ? { fase: 'mapeando', mapa: [], telas: [] } : null },
+    desenhar,
+  }
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={{ nome: 'To Live Tickets', pasta: 'tolive' }} estilo={null} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+  await vi.waitFor(() => expect(desenhar).toHaveBeenCalledWith('tolive', 'To Live Tickets', null, ''), { timeout: 5000 })
+  expect(await screen.findByRole('button', { name: /Telas aprovadas: abrir as contas/ }, { timeout: 5000 })).toBeInTheDocument()
+  expect(screen.queryByText(/Conte de novo/)).toBeNull()
+})
+
+test('"Desenhar as telas" com o Atlas já desenhando esta obra (ocupado): acompanha em vez de dar erro', async () => {
+  const TELA = { id: 'inicio', nome: 'Início', html: '<div>oi</div>' }
+  let pronto = false
+  const p: PontePrototipo = {
+    ...prototipoIndisponivel,
+    async estado() { return pronto ? { versoes: [{ numero: 1, resumo: 'Primeiras telas', telas: [TELA] }], atual: 1 } : { versoes: [], atual: 0 } },
+    async progresso() { return pronto ? null : { fase: 'pintando', mapa: [{ id: 'inicio', nome: 'Início' }], telas: [] } },
+    async desenhar() { throw new Error("Error invoking remote method 'atlas:prototipo:desenhar': Error: ocupado") },
+  }
+  let ini = true
+  const pp: PontePrototipo = { ...p, async progresso() { if (ini) return null; return p.progresso!('x') } }
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={{ nome: 'Meu Ponto', pasta: 'meu-ponto' }} estilo={null} prototipo={pp} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+  const caixa = await screen.findByRole('textbox', { name: /Conte/ })
+  ini = false
+  await userEvent.type(caixa, 'agenda de cortes')
+  await userEvent.click(screen.getByRole('button', { name: 'Desenhar as telas' }))
+  expect(screen.queryByText(/ocupado/)).toBeNull()
+  pronto = true
+  expect(await screen.findByRole('button', { name: /Telas aprovadas: abrir as contas/ }, { timeout: 4000 })).toBeInTheDocument()
+})
+
 describe('celular ou computador (sistemas web e sites)', () => {
   /** Fixture em que "Agenda do dia" é uma tela de computador (painel do escritório). */
   const comComputador = (): PontePrototipo => {
