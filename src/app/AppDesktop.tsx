@@ -76,11 +76,11 @@ import { claudeIndisponivel, criarClaudeFixture, type PonteClaude } from './pont
 import { ContextoPlano, usePlanoNoMenu } from './plano-no-menu'
 import { ContextoConectarClaude } from './conectar-claude'
 import { ContextoModelo, criarModeloFixture, useModeloNoMenu, type PonteModelo } from './ponte-modelo'
-import { criarAtivacaoApi, criarAtivacaoFixture, lerAtivacao, modoFixture, type AtivacaoApi } from './ativacao-api'
+import { CHAVE_COFRE, criarAtivacaoApi, criarAtivacaoFixture, lerAtivacao, modoFixture, type AtivacaoApi } from './ativacao-api'
 import { fetchPelaPonte } from './ponte-servidor'
 import { tokenDoTextoColado, useTokenDoLink } from './link-instalacao'
 import { lerResumo, type ResumoLicenca } from './licenca-resumo'
-import { ContextoLicenca, useLicencaNoApp } from './licenca-no-app'
+import { CHAVE_ENCERRADO, ContextoLicenca, useLicencaNoApp } from './licenca-no-app'
 import { ContextoPlanoAtlas, libera, type RecursoPlano } from './plano-atlas'
 import { AvisoPlano } from './AvisoPlano'
 import { AcessoEncerrado } from './AcessoEncerrado'
@@ -113,7 +113,7 @@ function Obras({ ativo, onNavegar, onFalar, children }: { ativo: IdTela; onNaveg
   const modelo = useContext(ContextoModelo)
   const conectarClaude = useContext(ContextoConectarClaude)
   return (
-    <Shell ativo={ativo} onNavegar={onNavegar} onFalar={onFalar ?? (() => {})} licenca={licenca?.cartao} plano={plano} modelo={modelo} onComprar={licenca?.comprar} onConectarClaude={conectarClaude ?? undefined} topo={<NovaVersao ponte={ponteDoAmbiente()?.atualizacao} />}>
+    <Shell ativo={ativo} onNavegar={onNavegar} onFalar={onFalar ?? (() => {})} licenca={licenca?.cartao} plano={plano} modelo={modelo} onComprar={licenca?.comprar} onTrocarConta={licenca?.trocarConta} onConectarClaude={conectarClaude ?? undefined} topo={<NovaVersao ponte={ponteDoAmbiente()?.atualizacao} />}>
       {children ?? (
         <>
           <p className="rotulo">Minhas obras</p>
@@ -393,7 +393,15 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const pastaAberta = obraAtual?.pasta ?? null
   const progressoDaObra = useMemo(() => (pastaAberta && pontePrototipo.progresso ? () => pontePrototipo.progresso!(pastaAberta) : undefined), [pastaAberta, pontePrototipo])
   const conectarClaude = useCallback(() => { voltarDoClaude.current = tela; setTela(TELA_CLAUDE) }, [tela])
-  const contextoLicenca = useMemo(() => ({ cartao: licencaNoApp.cartao, comprar: abrirCompra }), [licencaNoApp.cartao, abrirCompra])
+  // Trocar o e-mail do Atlas neste computador (Luiz, 28/11/2026): apaga só a ativação guardada no cofre e o aviso de acesso
+  // encerrado, e recomeça na ativação. As obras ficam onde estão (Atlas/Obras).
+  const trocarConta = useCallback(() => {
+    void ponte.cofre.apagar(CHAVE_COFRE).catch(() => {}).then(() => {
+      try { localStorage.removeItem(CHAVE_ENCERRADO) } catch { /* sem armazenamento: nada a limpar */ }
+      if (modoFixture()) setTela(TELA_ATIVACAO); else window.location.reload()
+    })
+  }, [ponte])
+  const contextoLicenca = useMemo(() => ({ cartao: licencaNoApp.cartao, comprar: abrirCompra, trocarConta }), [licencaNoApp.cartao, abrirCompra, trocarConta])
 
   // M33: o celular como controle remoto deste notebook. Só no Atlas instalado, ativado e com acesso em dia; nunca no modo fixture.
   const remotoLigado = tela !== null && tela !== TELA_ATIVACAO && !licencaNoApp.encerrado && !modoFixture() && !!ponte.servidor
@@ -465,7 +473,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const com = (n: ReactNode) => <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoModelo.Provider value={modeloNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoPlanoAtlas.Provider>{painelDeAjuda}{compra}{painelDeAjuda ? null : <StatusVoz />}</ContextoLicenca.Provider></ContextoModelo.Provider></ContextoPlano.Provider></ContextoConectarClaude.Provider></ProvedorIdioma>
   // Cortesia/teste vencido: nada funciona, nenhum menu, nenhuma Ajuda. Só o aviso e a compra (que fecha sozinha ao pagar).
   if (licencaNoApp.encerrado && tela !== TELA_ATIVACAO) {
-    return <>{<AcessoEncerrado encerrado={licencaNoApp.encerrado} onComprar={abrirCompra} />}{compra}</>
+    return <>{<AcessoEncerrado encerrado={licencaNoApp.encerrado} onComprar={abrirCompra} onTrocarConta={trocarConta} />}{compra}</>
   }
   if (tela === TELA_ATIVACAO) {
     return com(<Ativacao api={ativacao} computador={computador} plataforma={ponte.plataforma} onColarLink={(texto) => { const t = tokenDoTextoColado(texto); if (t) setTokenColado(t); return !!t }} onInstalando={(sim) => { setInstalando(sim); if (sim) prepararMac.iniciar() }} {...(ponte.prepararMac ? { preparo: prepararMac.estado, onTentarPreparo: prepararMac.iniciar } : {})} onContinuar={() => { void licencaNoApp.conferir(); setTela(TELA_CLAUDE) }} />)

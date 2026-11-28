@@ -19,3 +19,10 @@ test('as duas frases do aviso ficam separadas por espaço', () => {
   const { container } = render(<AcessoEncerrado encerrado={{ rotulo: 'ASSINATURA', titulo: 'Parou' }} onComprar={() => {}} />)
   expect(container.querySelector('#at-encerrado-texto')?.textContent).toContain('de novo. As suas obras')
 })
+
+test('acesso encerrado também deixa entrar com outro e-mail (ex.: a cortesia de teste acabou e a pessoa tem outra conta)', () => {
+  const trocar = vi.fn()
+  render(<AcessoEncerrado encerrado={{ rotulo: 'CORTESIA', titulo: 'Sua cortesia acabou' }} onComprar={() => {}} onTrocarConta={trocar} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar com outro e-mail' }))
+  expect(trocar).toHaveBeenCalled()
+})

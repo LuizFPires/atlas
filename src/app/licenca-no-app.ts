@@ -78,4 +78,4 @@ export function useLicencaNoApp(ler: () => Promise<ResumoLicenca | null>): Licen
 }
 
 /** O que as telas com menu lateral precisam: o cartão e como abrir a compra. Ausente = sem contador. */
-export const ContextoLicenca = createContext<{ cartao: CartaoLicenca; comprar?: () => void } | null>(null)
+export const ContextoLicenca = createContext<{ cartao: CartaoLicenca; comprar?: () => void; trocarConta?: () => void } | null>(null)

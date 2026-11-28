@@ -31,6 +31,10 @@
 .at-plano__sub { font-size: 13px; color: var(--side-mute); }
 .at-licenca { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--side-mute); padding: 0 6px; }
 .at-licenca__linha { display: flex; align-items: center; gap: 8px; }
+.at-licenca__trocar { align-self: flex-start; margin-left: 16px; padding: 0; border: none; background: none; color: var(--side-mute); font: 12px var(--font-text); text-decoration: underline; cursor: pointer; }
+.at-licenca__confirma { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--side-lime); font-size: 12px; line-height: 1.4; }
+.at-licenca__botoes { display: flex; gap: 6px; }
+.at-licenca__botoes button { min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--side-mute); background: none; color: inherit; font: 600 12px var(--font-text); cursor: pointer; }
 .at-licenca__entrega { padding-left: 16px; font-size: 12px; color: var(--side-lime); }
 .at-licenca__ponto { width: 8px; height: 8px; border-radius: 4px; background: var(--side-lime); }
 /* Contador do teste grátis / cortesia, com a compra de dentro do Atlas. */
