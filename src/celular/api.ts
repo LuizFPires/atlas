@@ -287,5 +287,7 @@ export function lerNotebook(x: unknown): NotebookCelular | null {
     loginErro: typeof o.loginErro === 'string' ? o.loginErro.slice(0, 200) : null,
     chave: lerChavePublica(o.chave),
     tampa: typeof o.tampa === 'boolean' ? o.tampa : null,
+    versao: typeof o.versao === 'string' && /^\d+\.\d+\.\d+$/.test(o.versao) ? o.versao : null,
+    versaoNova: typeof o.versaoNova === 'string' && /^\d+\.\d+\.\d+$/.test(o.versaoNova) ? o.versaoNova : null,
   }
 }

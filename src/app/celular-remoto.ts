@@ -33,7 +33,7 @@ import type { PonteTampa } from './Aprovar'
 import { criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from './cifra-celular'
 
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
-  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo'] as const
+  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
 export type FaseProjeto = 'na_fila' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
 
@@ -77,6 +77,9 @@ export interface NotebookCelular {
   chave: ChavePublicaNotebook | null
   /** A tampa já está ajustada para o notebook trabalhar fechado (na tomada). null = não se aplica (não é Windows). */
   tampa: boolean | null
+  /** Versão do Atlas neste notebook e a versão nova já baixada (pronta para instalar), se houver. */
+  versao?: string | null
+  versaoNova?: string | null
 }
 export interface OcorrenciaCelular { id: number; titulo: string; motivo: string; minutos: number; passos: { titulo: string; desc: string }[]; campo: { rotulo: string; dica: string } | null }
 export interface NoArCelular {
@@ -111,6 +114,8 @@ export interface ObraLigada { pasta: string; nome: string; nomes?: NomeProposto[
 export interface MemoriaRemoto {
   ler(): Record<string, ObraLigada>
   gravar(m: Record<string, ObraLigada>): void
+  /** Obras para religar quando o Atlas reabrir depois de uma atualização pedida pelo celular. Sem argumento: lê e esquece. */
+  religar?(pastas?: string[]): string[]
 }
 
 export interface PontesRemoto {
@@ -137,6 +142,8 @@ export interface PontesRemoto {
   licenca?: PonteLicenca
   cota?: PonteCota
   tampa?: PonteTampa
+  /** Atualização do Atlas (a mesma do aviso "Versão nova" do computador). */
+  atualizacao?: { pronta(): Promise<string | null>; instalar(): Promise<boolean>; situacao?(): Promise<{ versaoAtual: string } | null> }
   /** Para cifrar as chaves que vêm do celular (testes injetam um par conhecido). */
   chave?: () => Promise<{ publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string> }>
 }
@@ -147,7 +154,7 @@ const OCUPADO: Record<TipoPedido, string> = {
   testar: 'Começando o teste da ideia', entrevistar: 'Entrevistando um agente',
   aprovar_etapa: 'Seguindo para a próxima etapa', decidir: 'Seguindo com a sua escolha', ajuda: 'A Ajuda do Atlas está respondendo',
   ligar_conta: 'Ligando a conta', chave_conta: 'Guardando a chave no cofre', ocorrencia: 'Resolvendo o que a obra pediu', trava: 'Deixando o projeto público',
-  publicar: 'Colocando no ar', mudanca: 'Cuidando da mudança', teste_pausa: 'Pausando o teste da ideia', repetir: 'Tentando de novo', modo: 'Mudando o jeito de acompanhar',
+  publicar: 'Colocando no ar', mudanca: 'Cuidando da mudança', teste_pausa: 'Pausando o teste da ideia', repetir: 'Tentando de novo', modo: 'Mudando o jeito de acompanhar', atualizar: 'Atualizando o Atlas',
 }
 const NAO_CONHECE = 'Essa obra não está neste notebook. Abra o Atlas no computador onde ela foi criada.'
 const SEM_TESTE = 'Este notebook ainda não tem o teste da ideia. Atualize o Atlas no computador.'
@@ -445,6 +452,20 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         await p.painel.aplicarModo(o.pasta, modo)
         return publicarStatus(true)
       }
+      case 'atualizar': {
+        if (!p.atualizacao) throw new ErroLeigo(ATUALIZE)
+        if (!(await p.atualizacao.pronta().catch(() => null))) throw new ErroLeigo('A versão nova ainda está chegando no notebook. Tente de novo em alguns minutos.')
+        // Lembra quais obras estavam andando: ao reabrir, elas continuam sozinhas (sem esperar o "Continuar" da tela F12).
+        const andando: string[] = []
+        for (const pasta of await p.obras.listar().catch(() => [] as string[])) {
+          const e = await p.painel.ler(pasta).catch(() => null)
+          if (e && e.tarefas > 0 && e.pct < 100 && !e.pausadaPorVoce) andando.push(pasta)
+        }
+        memoria.religar?.(andando)
+        await canal.responder(ped.id, 'feito', 'O Atlas do notebook está se atualizando. Ele volta em uns 2 minutos e as obras continuam sozinhas.').catch(() => {})
+        if (!(await p.atualizacao.instalar())) { memoria.religar?.([]); throw new ErroLeigo('O notebook não conseguiu instalar agora. Tente de novo daqui a pouco.') }
+        return
+      }
       case 'repetir': {
         const f = falhou.get(ped.obra_id)
         if (!f) throw new ErroLeigo('Não há nada para tentar de novo nesta obra agora.')
@@ -568,7 +589,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const ch = await minhaChave().catch(() => null)
     const windows = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)
     const tampa = p.tampa && windows ? await p.tampa.ajustada().catch(() => null) : null
-    const n: NotebookCelular = { contas: contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa }
+    const versao = p.atualizacao?.situacao ? (await p.atualizacao.situacao().catch(() => null))?.versaoAtual ?? null : null
+    const versaoNova = p.atualizacao ? await p.atualizacao.pronta().catch(() => null) : null
+    const n: NotebookCelular = { contas: contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)
@@ -608,7 +631,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       try {
         const r = await executar(ped)
         if (falhou.get(ped.obra_id)?.tipo === ped.tipo) falhou.delete(ped.obra_id)
-        await canal.responder(ped.id, 'feito', typeof r === 'string' ? r : '').catch(() => {})
+        if (ped.tipo !== 'atualizar') await canal.responder(ped.id, 'feito', typeof r === 'string' ? r : '').catch(() => {})
       } catch (e) {
         if (ped.tipo !== 'repetir' && ped.tipo !== 'ajuda') falhou.set(ped.obra_id, ped)
         ultimoErro.set(ped.obra_id, frase(e))
@@ -687,6 +710,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     publicarStatus,
     publicarTestes,
     publicarNotebook,
+    /** Ao abrir: as obras que andavam antes de uma atualização pedida pelo celular continuam sozinhas. */
+    async religarDepoisDeAtualizar() {
+      const pastas = memoria.religar?.() ?? []
+      for (const pasta of pastas) await religarLinha({ painel: p.painel, cota: p.cota }, pasta).catch(() => {})
+      if (pastas.length) await publicarStatus(true).catch(() => {})
+      return pastas
+    },
     /** Se agora a batida deve ser rápida (alguém está entrevistando um agente pelo celular). */
     rapido: () => Date.now() < rapidoAte,
   }
@@ -694,15 +724,25 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
 
 const CHAVE = 'atlas:celular:obras'
 /** Lembra as obras do celular no próprio computador (só id do servidor → pasta e nome; nada de segredo). */
+const RELIGAR = 'atlas:celular:religar'
 export function criarMemoriaRemotoLocal(): MemoriaRemoto {
   return {
     ler() { try { const v = JSON.parse(localStorage.getItem(CHAVE) ?? '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } },
     gravar(m) { try { localStorage.setItem(CHAVE, JSON.stringify(m)) } catch { /* sem armazenamento: vale nesta sessão */ } },
+    religar(pastas) {
+      try {
+        if (pastas) { localStorage.setItem(RELIGAR, JSON.stringify(pastas)); return pastas }
+        const v = JSON.parse(localStorage.getItem(RELIGAR) ?? '[]')
+        localStorage.removeItem(RELIGAR)
+        return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && /^[\w.-]{1,64}$/.test(x)).slice(0, 20) : []
+      } catch { return [] }
+    },
   }
 }
 export function criarMemoriaRemotoFixture(): MemoriaRemoto {
   let m: Record<string, ObraLigada> = {}
-  return { ler: () => structuredClone(m), gravar: (n) => { m = structuredClone(n) } }
+  let r: string[] = []
+  return { ler: () => structuredClone(m), gravar: (n) => { m = structuredClone(n) }, religar: (p) => { if (p) { r = [...p]; return p } const x = r; r = []; return x } }
 }
 
 /** Liga o notebook ao celular enquanto `executor` existir: batida a cada 20 s e o andamento das obras conferido a cada 30 s
@@ -713,6 +753,7 @@ export const STATUS_MS = 30_000
 export const TESTES_MS = 15_000
 export function ligarCelularRemoto(ex: ReturnType<typeof criarExecutorRemoto>): () => void {
   let ultima = 0
+  void ex.religarDepoisDeAtualizar().catch(() => {})
   const bater = () => { ultima = Date.now(); void ex.batida().catch(() => {}) }
   const status = () => { void ex.publicarStatus().catch(() => {}) }
   const testes = () => { void ex.publicarTestes().catch(() => {}) }

@@ -191,6 +191,7 @@ function Obras({ api, estado, obras, nome, onNova, onAbrirObra, onAbrirProjeto, 
           </span>
           <Icone nome="chevron" style={{ transform: 'rotate(180deg)' }} />
         </button>
+        {estado?.notebook?.versaoNova && pedirNotebook && <AtualizarNotebook versao={estado.notebook.versaoNova} pedir={pedirNotebook} />}
         {contasFaltando(estado?.notebook).length > 0 && (
           <button type="button" className="cel-cartao cel-cartao--aviso cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={() => setContas(true)}>
             <span className="cel-bolinha cel-bolinha--aviso"><Icone nome="alerta" /></span>
@@ -552,16 +553,13 @@ function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, test
         {momento?.noar && pedir && momento.mudanca && <CartaoMudanca mudanca={momento.mudanca} ligado={ligado} pedir={pedir} />}
         {contas && pedir && <FolhaContas notebook={notebook} ligado={ligado} pedir={pedir} onFechar={() => setContas(false)} />}
         {!precisaAgir(momento) && obra && (obra.estado === 'aguardando_aprovacao' || /Precisa de você/.test(obra.ultima_noticia)) && (
-          <div className="cel-cartao cel-cartao--aviso">
-            <span className="cel-forte" style={{ color: '#F6D28E', display: 'flex', gap: 8, alignItems: 'center' }}><Icone nome="alerta" />Precisa de você</span>
-            <span style={{ fontSize: 14, lineHeight: 1.45 }}>{obra.ultima_noticia}</span>
-          </div>
+          <AvisoNotebookAntigo obra={obra} ligado={ligado} pedir={pedir} />
         )}
         <div className="cel-cartao cel-obra-agora">
           <span className="cel-rotulo">{obra ? `Etapa ${obra.etapa_atual.numero} de ${obra.total_etapas}` : 'Começando'}</span>
           <b>{obra ? obra.etapa_atual.rotulo : 'Preparando o canteiro'}</b>
           {obra
-            ? <span className="cel-obra-noticia"><time>{hora(obra.quando)}</time>{obra.ultima_noticia || 'Sem novidades ainda.'}</span>
+            ? <span className="cel-obra-noticia"><time>{hora(obra.quando)}</time>{obra.ultima_noticia.replace(/\s*Abra o Atlas no\s+notebook[^.]*\./g, '').trim() || 'Sem novidades ainda.'}</span>
             : <span className="cel-obra-noticia">As notícias da obra aparecem aqui assim que o notebook começar.</span>}
         </div>
         {onTestar && <CartaoTestar resumo={teste ?? null} nome={nome} onAbrir={onTestar} />}
@@ -574,6 +572,23 @@ function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, test
           : <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !obra || obra.estado === 'pronta'} onClick={() => agir(onPausar)}>Pausar</button>}
       </footer>
     </main>
+  )
+}
+
+/** Notebook com um Atlas antigo (não manda o motivo nem os botões): o que dá para fazer daqui (Luiz, 28/11/2026, vídeo das 11h37). */
+function AvisoNotebookAntigo({ obra, ligado, pedir }: { obra: ObraStatus; ligado: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void> }) {
+  const [enviado, setEnviado] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const noticia = obra.ultima_noticia.replace(/\s*Abra o Atlas no\s+notebook[^.]*\./g, '').trim()
+  return (
+    <section className="cel-cartao cel-cartao--aviso cel-momento" aria-label="O que a obra precisa">
+      <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />Precisa de você</span>
+      {noticia && <b className="cel-momento__tit">{noticia}</b>}
+      <span className="cel-momento__txt">O Atlas do notebook está numa versão antiga e ainda não manda o motivo para cá. Ele se atualiza sozinho na próxima vez que o Atlas fechar e abrir (ou o notebook reiniciar); depois disso, tudo aparece aqui. Enquanto isso, dá para mandar ele tentar de novo.</span>
+      {pedir && <button type="button" className="cel-botao" onClick={() => { setErro(null); void pedir('continuar').then(() => setEnviado(ligado ? 'Pedido enviado: o notebook tenta de novo em até 20 segundos.' : 'O notebook está desligado: ele tenta de novo assim que ligar.'), (e) => setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.')) }}>Tentar de novo</button>}
+      {enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}
+      {erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}
+    </section>
   )
 }
 
@@ -590,6 +605,21 @@ function ModoDaObra({ modo, pedir }: { modo: 'auto' | 'passo'; pedir: (tipo: Tip
         ))}
       </div>
     </div>
+  )
+}
+
+/** Versão nova do Atlas já baixada no notebook: atualizar daqui, sem tocar no notebook. */
+function AtualizarNotebook({ versao, pedir }: { versao: string; pedir: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void> }) {
+  const [enviado, setEnviado] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  return (
+    <section className="cel-cartao cel-momento" aria-label="Versão nova do Atlas">
+      <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />Versão nova do Atlas no notebook</span>
+      <span className="cel-momento__txt">A versão {versao} já chegou no notebook. Atualizar fecha o Atlas por uns 2 minutos; as obras continuam sozinhas quando ele voltar.</span>
+      {enviado ? <p role="status" className="cel-sub cel-momento__nota">Pedido enviado. O notebook atualiza em até 20 segundos.</p>
+        : <button type="button" className="cel-botao" onClick={() => { setErro(null); void pedir('atualizar').then(() => setEnviado(true), (e) => setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.')) }}>Atualizar agora</button>}
+      {erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}
+    </section>
   )
 }
 

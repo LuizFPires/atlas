@@ -261,6 +261,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['construir', { modo: 'auto', tampa: true }, { modo: 'auto', tampa: true }],
       ['repetir', { qualquer: 'coisa' }, {}],
       ['modo', { modo: 'passo' }, { modo: 'passo' }],
+      ['atualizar', { x: 1 }, {}],
     ]
     for (const [tipo, dados] of pedidos) expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status, tipo).toBe(200)
     const s = await (await pc('/celular/sinal', { ocupado: null })).json()

@@ -384,6 +384,27 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'modo', obra_id: 'o1', dados: { modo: 'passo' } })
   })
 
+  test('notebook com Atlas antigo (sem o motivo): o celular não manda abrir o notebook e oferece "Tentar de novo"', async () => {
+    const api = criarApiCelularFixture()
+    const obras = await api.obras()
+    api.obras = async () => obras.map((o) => (o.id === 'o1' ? { ...o, estado: 'aguardando_aprovacao' as const, ultima_noticia: 'A obra parou. O Atlas não conseguiu continuar sozinho. Abra o Atlas no notebook para ver o que fazer.' } : o))
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+    const cartao = await screen.findByRole('region', { name: 'O que a obra precisa' })
+    expect(within(cartao).getByText('A obra parou. O Atlas não conseguiu continuar sozinho.')).toBeInTheDocument()
+    expect(within(cartao).queryByText(/Abra o Atlas no notebook/)).toBeNull()
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Tentar de novo' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'continuar', obra_id: 'o1', dados: {} })
+  })
+
+  test('versão nova do Atlas já no notebook: "Atualizar agora" pelo celular', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb({ versao: '0.1.800', versaoNova: '0.1.900' }) })
+    render(<AppCelular api={api} intervalo={20} />)
+    const cartao = await screen.findByRole('region', { name: 'Versão nova do Atlas' })
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Atualizar agora' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'atualizar', obra_id: '_notebook', dados: {} })
+  })
+
   test('projeto com erro: "Tentar de novo" pede para o notebook repetir, sem mandar abrir o notebook', async () => {
     const api = criarApiCelularFixture({ projetoComErro: true })
     render(<AppCelular api={api} intervalo={20} />)

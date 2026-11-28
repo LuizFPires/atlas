@@ -444,6 +444,35 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.momentos.at(-1)!.m.modo).toBe('passo')
   })
 
+  test('atualizar pelo celular: lembra as obras que andavam, instala e, ao reabrir, religa sozinho', async () => {
+    const t = await completo()
+    const instalar = vi.fn(async () => true)
+    const atualizacao = { pronta: async () => '0.1.900', instalar, situacao: async () => ({ versaoAtual: '0.1.800' }) }
+    const notebooks: NotebookCelular[] = []
+    const fila = [[ped(1, 'atualizar', {}, '_notebook')]]
+    const ex = criarExecutorRemoto({ ...t.pontes, atualizacao }, { ...t.canal, notebook: async (n) => { notebooks.push(n) }, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.publicarNotebook(true)
+    expect(notebooks.at(-1)).toEqual(expect.objectContaining({ versao: '0.1.800', versaoNova: '0.1.900' }))
+    await ex.batida(); await ex.ocioso()
+    expect(instalar).toHaveBeenCalled()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'feito', mensagem: expect.stringMatching(/continuam sozinhas/) }))
+    // o Atlas reabriu: um executor novo, com a mesma memória
+    const depois = criarExecutorRemoto(t.pontes, t.canal, t.memoria)
+    expect(await depois.religarDepoisDeAtualizar()).toEqual([t.pasta])
+    expect(t.pontes.painel.chamadas).toContain('continuar')
+    expect(await depois.religarDepoisDeAtualizar()).toEqual([])
+  })
+
+  test('atualizar sem a versão nova baixada: explica e não fecha o Atlas', async () => {
+    const t = await completo()
+    const instalar = vi.fn(async () => true)
+    const fila = [[ped(1, 'atualizar', {}, '_notebook')]]
+    const ex = criarExecutorRemoto({ ...t.pontes, atualizacao: { pronta: async () => null, instalar } }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(instalar).not.toHaveBeenCalled()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro', mensagem: expect.stringMatching(/ainda está chegando/) }))
+  })
+
   test('o teste da ideia pausa pelo celular', async () => {
     const t = await completo([[ped(1, 'teste_pausa', { teste: 1, pausar: true })]])
     const testar = criarTestarFixture()
