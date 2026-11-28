@@ -132,17 +132,21 @@ test('português: bandeira do Brasil marcada, Windows e Mac (nada de "só Window
   expect(screen.getByText(/no Windows 10 ou 11 e no Mac/)).toBeInTheDocument()
 })
 
-// Luiz, 28/11/2026: a página precisa explicar o Testar a ideia (pessoas simuladas validam a ideia e o protótipo antes de construir).
-test('seção Testar a ideia: explica as pessoas simuladas, o que elas dizem, o vídeo e os limites por plano', () => {
+// Luiz, 28/11/2026: Testar a ideia com o VÍDEO da própria tela do Atlas (a ideia no centro, as pessoas em volta, as conexões,
+// os pontos ficando azuis e vermelhos e o gráfico embaixo) e um texto curto ao lado. Chega de texto e gráfico.
+test('seção Testar a ideia: texto curto à esquerda e o vídeo da tela real tocando sozinho, mudo e em repetição', () => {
   const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
   const s = container.querySelector('#testar') as HTMLElement
-  expect(s).not.toBeNull()
   expect(s.textContent).toMatch(/antes de construir/i)
   expect(s.textContent).toMatch(/pessoas simuladas/)
-  expect(s.textContent).toMatch(/usariam/)
-  expect(s.textContent).toMatch(/Quanto pagariam/)
   expect(s.textContent).toMatch(/Até 100 pessoas no Start, 500 no Team e 1\.000 no Master/)
-  expect(s.querySelector('.v-video')).not.toBeNull()
+  expect(s.querySelectorAll('li')).toHaveLength(0)
+  const v = s.querySelector('video') as HTMLVideoElement
+  expect(v).toHaveAttribute('src', '/vendas/testar-ideia.mp4')
+  expect(v).toHaveAttribute('poster', '/vendas/testar-ideia.jpg')
+  expect(v.autoplay && v.muted && v.loop).toBe(true)
+  expect(v).toHaveAttribute('playsinline')
+  expect(v).toHaveAttribute('aria-label', expect.stringMatching(/pessoas simuladas/))
   expect(screen.getByRole('link', { name: 'Testar a ideia' })).toHaveAttribute('href', '#testar')
 })
 

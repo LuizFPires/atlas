@@ -3,8 +3,6 @@ import type { NomeIcone } from '../ui'
 
 /** Endereço do vídeo "Atlas em 2 minutos" (16:9). Vazio = mostra o espaço reservado. */
 export const VIDEO_URL = ''
-/** Vídeo do Testar a ideia (as pessoas simuladas olhando o protótipo). Vazio até o vídeo existir: mostra um exemplo de relatório. */
-export const VIDEO_TESTAR_URL = ''
 
 export const PRECO = { implantacao: 'R$ 4.800', mensalidade: 'R$ 200' }
 
