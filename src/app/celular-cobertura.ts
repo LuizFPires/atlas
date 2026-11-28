@@ -98,8 +98,8 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:travas:site': { celular: ['trava'] }, 'atlas:travas:siteFora': { celular: ['trava'] }, 'atlas:travas:publico': { celular: ['trava'] }, 'atlas:travas:ehPublico': { mostra: 'momento.trava' },
   'atlas:tampa:ajustada': { mostra: 'notebook.tampa' }, 'atlas:tampa:ajustar': { celular: ['construir'] },
   'atlas:prepararMac:estado': { interno: 'primeiro uso no Mac' }, 'atlas:prepararMac:iniciar': { excecao: 'Preparar o Mac no primeiro uso pede cliques da Apple no próprio Mac (instalar as ferramentas). Acontece uma vez, antes da primeira obra.' },
-  'atlas:atualizacao:pronta': { interno: 'atualização do Atlas' }, 'atlas:atualizacao:situacao': { interno: 'atualização do Atlas' }, 'atlas:atualizacao:andamento': { interno: 'atualização do Atlas' }, 'atlas:atualizacao:procurar': { interno: 'atualização do Atlas' },
-  'atlas:atualizacao:instalar': { excecao: 'Instalar a atualização reinicia o Atlas. Fica no computador para não derrubar uma obra sem ninguém olhando; ela também se instala sozinha quando o Atlas fecha.' },
+  'atlas:atualizacao:pronta': { mostra: 'notebook.versaoNova' }, 'atlas:atualizacao:situacao': { mostra: 'notebook.versao' }, 'atlas:atualizacao:andamento': { interno: 'atualização do Atlas' }, 'atlas:atualizacao:procurar': { interno: 'atualização do Atlas' },
+  'atlas:atualizacao:instalar': { celular: ['atualizar'] },
   'atlas:sono': { sozinho: 'o notebook não dorme durante a obra' },
 }
 
