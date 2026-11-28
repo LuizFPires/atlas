@@ -3,7 +3,7 @@ import { Bolinha, Icone } from '../ui'
 import { ImagemAssinatura, Monograma, NomeAtlas } from '../marca/Marca'
 import { useTema } from '../tema/tema'
 import { VendasAgentes } from './VendasAgentes'
-import { TELAS_PRONTO, VIDEO_TESTAR_URL, VIDEO_URL, type SegmentoPronto } from './conteudo'
+import { TELAS_PRONTO, VIDEO_URL, type SegmentoPronto } from './conteudo'
 import { VitrineProntos } from './TelasDoApp'
 import { TEXTOS_VENDAS } from './textos-vendas'
 import { BandeiraIdioma } from './BandeiraIdioma'
@@ -133,22 +133,10 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
           <span className="v-mono">{T.testar.mono}</span>
           <h2>{T.testar.titulo}</h2>
           <p>{T.testar.texto}</p>
-          <ul className="v-testar-lista">{T.testar.itens.map((i) => <li key={i}><Icone nome="check" tamanho={18} />{i}</li>)}</ul>
           <p className="v-testar-limites">{T.testar.limites}</p>
         </div>
-        <div className="v-video v-video--testar">
-          {VIDEO_TESTAR_URL ? (
-            <iframe src={VIDEO_TESTAR_URL} title={T.testar.video} allow="fullscreen; picture-in-picture" loading="lazy" />
-          ) : (
-            <div className="v-testar-exemplo">
-              <span className="v-mono">{T.testar.exemplo}</span>
-              {T.testar.exemploLinhas.map((l, k) => (
-                <div key={l} className="v-testar-linha"><span>{l}</span><span className="v-testar-barra"><i style={{ width: `${[72, 54, 38][k]}%` }} /></span></div>
-              ))}
-              <span className="v-testar-video"><Icone nome="play" tamanho={20} fill="currentColor" stroke="none" />{T.testar.video} · {T.testar.duracao}</span>
-            </div>
-          )}
-        </div>
+        {/* Gravado da própria tela do Atlas (Testar a ideia): Praça, Rede e Mapa de calor por grupo. */}
+        <video className="v-testar-video" src="/vendas/testar-ideia.mp4" poster="/vendas/testar-ideia.jpg" autoPlay muted loop playsInline preload="metadata" aria-label={T.testar.video} />
       </section>
 
       {/* M31: os agentes e o teste grátis ainda só existem em português; ficam fora do inglês até a linha de produção falar inglês. */}

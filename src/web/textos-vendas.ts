@@ -27,7 +27,7 @@ export type TextosVendas = {
   prateleira: PT.ItemPronto[]
   precoPronto: { avista: string; mensalidade: string }
   como: { mono: string; titulo: string; texto: string }
-  testar: { mono: string; titulo: string; texto: string; itens: string[]; limites: string; video: string; duracao: string; exemplo: string; exemploLinhas: string[] }
+  testar: { mono: string; titulo: string; texto: string; limites: string; video: string }
   etapas: Array<{ n: string; nome: string; txt: string }>
   etapasNota: string
   prontoPreco: { gratis: string; dentro: string; tela: (nome: string, n: number) => string }
@@ -69,14 +69,10 @@ const pt: TextosVendas = {
   precoPronto: PT.PRECO_PRATELEIRA,
   testar: {
     mono: 'Testar a ideia',
-    titulo: 'Antes de construir, o Atlas testa a sua ideia com centenas de pessoas simuladas.',
-    texto: 'A IA cria pessoas parecidas com o seu público: idade, profissão, rotina e o que elas precisam. Cada uma olha as telas do seu protótipo e diz, com as próprias palavras, o que achou. Assim você ganha segurança antes de gastar tempo construindo.',
-    itens: ['Quantas usariam o seu app e por quê.', 'Quanto pagariam por ele.', 'O que falta, o que confunde e o que elas mais gostaram.', 'Você ajusta o protótipo falando e testa de novo, quantas vezes quiser.', 'No Master, você ainda entrevista as pessoas do teste, uma a uma.'],
+    titulo: 'Antes de construir, a sua ideia passa por centenas de pessoas simuladas.',
+    texto: 'Elas olham as telas, conversam entre si e dizem se usariam. Você ajusta e só constrói quando estiver seguro.',
     limites: 'Até 100 pessoas no Start, 500 no Team e 1.000 no Master.',
-    video: 'Assista: o teste da ideia, do começo ao fim',
-    duracao: '1:30',
-    exemplo: 'EXEMPLO DE RELATÓRIO',
-    exemploLinhas: ['Usariam o app', 'Quanto pagariam', 'O que mais pediram'],
+    video: 'O teste da ideia no Atlas: a ideia no centro, as pessoas simuladas em volta conversando e cada ponto ficando azul (usaria) ou vermelho (não usaria).',
   },
   como: { mono: 'Depois dos seus 3 passos', titulo: 'O Atlas faz o resto, da ideia até o sistema no ar.', texto: 'E ainda testa a sua ideia com pessoas antes de construir, para você saber se o mercado quer.' },
   etapas: PT.etapas,
@@ -142,14 +138,10 @@ const en: TextosVendas = {
   precoPronto: { avista: '$2,400', mensalidade: '$70' },
   testar: {
     mono: 'Test the idea',
-    titulo: 'Before building, Atlas tests your idea with hundreds of simulated people.',
-    texto: 'The AI creates people like your audience: age, job, routine and what they need. Each one looks at your prototype’s screens and says, in their own words, what they think. So you feel safe before spending time building.',
-    itens: ['How many would use your app, and why.', 'How much they would pay for it.', 'What is missing, what confuses them and what they liked most.', 'You adjust the prototype by talking and test again, as many times as you want.', 'On Master, you can also interview the people from the test, one by one.'],
+    titulo: 'Before building, your idea goes through hundreds of simulated people.',
+    texto: 'They look at the screens, talk to each other and say if they would use it. You adjust, and build only when you feel sure.',
     limites: 'Up to 100 people on Start, 500 on Team and 1,000 on Master.',
-    video: 'Watch: the idea test, start to finish',
-    duracao: '1:30',
-    exemplo: 'SAMPLE REPORT',
-    exemploLinhas: ['Would use the app', 'Would pay', 'Most requested'],
+    video: 'The idea test in Atlas: the idea in the center, simulated people around it talking, each dot turning blue (would use) or red (would not).',
   },
   como: { mono: 'After your 3 steps', titulo: 'Atlas does the rest, from idea to live system.', texto: 'It even tests your idea with people before building, so you know if the market wants it.' },
   etapas: [
