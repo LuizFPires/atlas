@@ -131,7 +131,7 @@ test('Mac: deu erro num passo, o recado diz o que fazer e "Tentar de novo" recom
 
 test('Mac: tudo pronto, segue para conectar o Claude', async () => {
   const onContinuar = montar(api(), { faseInicial: 'instalando', preparo: { percentual: 100, pronto: true, passos: [passo('node', 'Motor do Atlas (Node)', 'pronto')] } })
-  await userEvent.click(screen.getByRole('button', { name: /Continuar/ }))
+  await userEvent.click(await screen.findByRole('button', { name: /Continuar/ })) // a voz (fora do app instalado) fica pronta na hora
   expect(onContinuar).toHaveBeenCalled()
 })
 

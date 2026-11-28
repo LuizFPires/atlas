@@ -815,3 +815,13 @@ tela: prototipo/F06bEstilo.dc.html
 - [x] Atlas aberto fora de Aplicativos (de dentro do .dmg ou de Downloads) se muda sozinho para Aplicativos e reabre: senão a atualização nunca instala
 
 Notas: Achado do Luiz no Mac do irmão (28/11/2026): "Não consegui montar os estilos (código: claude-falhou)". A tela do Claude dizia conectado porque o `claude auth status` rodava com o ambiente inteiro; os pedidos rodavam com o ambiente mínimo, sem USER, e no Mac o Claude procura o login no Chaveiro pela conta do usuário. No Windows o login fica num arquivo e por isso nunca apareceu. Nenhuma variável nova carrega segredo. A anotação fica em git-isolado/ultima-falha-claude.txt (dados do app), sem tokens. Segundo achado no mesmo Mac: a faixa "Nova versão pronta" voltava depois de reabrir, porque o Atlas rodava de dentro do arquivo baixado (só leitura) e a troca do app falhava sem aviso. Resolve a pendência do M73 (rodar fora de Aplicativos): decisão minha de mudar sozinho, sem perguntar, porque é o único jeito de a atualização funcionar.
+
+## Milestone 75 — Voz do Atlas pronta na instalação, não no primeiro uso
+peso: 1
+spec: S4
+tela: prototipo/F02Ativacao.dc.html
+- [x] Na instalação (depois do código), o Atlas baixa e prepara a voz: no Windows a barra mostra o andamento; no Mac é um passo "Voz do Atlas" na lista; o Continuar espera a voz ficar pronta
+- [x] Sem internet ou com erro, a voz não prende a instalação: explica e deixa continuar (ela fica pronta depois)
+- [x] Quem já tinha o Atlas prepara a voz em segundo plano logo depois de abrir, antes do primeiro toque no microfone
+
+Notas: Pedido do Luiz (28/11/2026): "Preparando a voz do Atlas…" no meio do uso é uma experiência ruim; melhor a instalação demorar um pouco mais. DIVERGÊNCIA consciente do protótipo F02: a tela de instalação ganha o passo da voz e o Continuar espera por ele. Custo: a primeira instalação espera o download do modelo de voz (alguns minutos em internet lenta) e o Atlas aberto usa um pouco mais de memória desde o início.
