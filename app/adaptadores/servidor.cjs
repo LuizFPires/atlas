@@ -20,7 +20,9 @@ const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/at
   // M41: avisos no celular do dono (a cota voltou, a obra parou, a obra ficou pronta).
   '/celular/avisar',
   // M82: apps prontos dentro do Atlas.
-  '/apps-prontos/situacao', '/apps-prontos/pegar', '/apps-prontos/comprar', '/apps-prontos/entregar']
+  '/apps-prontos/situacao', '/apps-prontos/pegar', '/apps-prontos/comprar', '/apps-prontos/entregar',
+  // Regra B: o "Colocar no ar" registra a obra no servidor do Atlas.
+  '/obras/registrar']
 const MAX_CORPO = 20_000
 const MAX_RESPOSTA = 20_000
 // Limites próprios: as telas do protótipo sobem (até 1,5 MB), a foto de referência desce (até ~2,8 MB em base64) e a lista de

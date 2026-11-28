@@ -903,10 +903,10 @@ Notas: Decisão do Luiz (28/11/2026): o preço dos apps prontos só aparece dent
 peso: 2
 spec: S4
 tela: prototipo/caminho-novo/U1UsarSistema.dc.html
-- [ ] O sistema publicado continua para os clientes do dono; a área do dono mostra um aviso fixo e, depois de 30 dias sem assinatura, fica limitada
-- [ ] O Atlas registra cada obra publicada no servidor e a obra consulta só "assinatura ativa ou não"
+- [x] O sistema publicado continua para os clientes do dono; a área do dono mostra um aviso fixo e, depois de 30 dias sem assinatura, fica limitada
+- [x] O Atlas registra cada obra publicada no servidor e a obra consulta só "assinatura ativa ou não"
 
-Notas: Decisão do Luiz (28/11/2026), opção B entre três (A: só o Atlas para; B: aviso e área do dono limitada; C: o sistema inteiro para). A C foi descartada porque quem sofre é o cliente do cliente e o Atlas viraria ponto único de falha.
+Notas: Decisão do Luiz (28/11/2026), opção B entre três (A: só o Atlas para; B: aviso e área do dono limitada; C: o sistema inteiro para). A C foi descartada porque quem sofre é o cliente do cliente e o Atlas viraria ponto único de falha. CONSTRUÍDO (28/11/2026): servidor /obras/registrar (credencial do computador → chave pública por obra, migration 0043, não aplicada em banco real) e /obras/assinatura (público, qualquer origem, só {ativa, limitar, parada_desde}; chave desconhecida = ativa, nunca trava por engano; atrasada ainda vale; parada conta de cancelada_em, pausa ou validade da cortesia). O "Colocar no ar" registra a obra e grava VITE_ATLAS_OBRA e VITE_ATLAS_API na Vercel (sem resposta do servidor, publica assim mesmo e avisa). Kit: skill aviso-assinatura e regra no implementador (toda obra com área do dono). DECISÃO minha (para o Luiz conferir): "limitada" = a área do dono fica só para consulta (vê e exporta, não muda configurações, preços, textos nem cadastros do negócio). Obras publicadas antes disto só ganham o aviso quando forem publicadas de novo e passarem por uma mudança que aplique a skill.
 
 ## Milestone 84 — Prateleira maior: mais apps prontos (app no celular + sistema web)
 peso: 5

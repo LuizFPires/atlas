@@ -1,6 +1,7 @@
 // Roteador das APIs S4 (sem dependência de Deno: testável com Request/Response padrão).
 import { abrirLink, baixarInstalador, reenviarParaComputador } from './abertura.ts'
 import { type CarregarApp, comprarAppPronto, comprarAppProntoPortal, entregarAppPronto, pegarAppIncluso, pegarAppInclusoPortal, situacaoAppsProntos, situacaoAppsProntosPortal } from './apps-prontos.ts'
+import { assinaturaDaObra, registrarObraPublicada } from './obras-assinatura.ts'
 import { resumoDaLicenca } from './licenca-resumo.ts'
 import { registrarCasoAjuda } from './ajuda-caso.ts'
 import { confirmarAtivacao, solicitarCodigo, solicitarCodigoPeloLink } from './ativacao.ts'
@@ -82,8 +83,13 @@ export async function tratar(ctx: Contexto, req: Request): Promise<Response> {
   const origem = req.headers.get('Origin')
   // ATLAS_WEB_ORIGEM pode ser uma LISTA separada por vírgula (domínio próprio, www e o endereço provisório da Vercel).
   const permitidas = (ctx.origemWeb ?? '').split(',').map((s) => s.trim()).filter(Boolean)
-  const liberada = !!origem && permitidas.includes(origem)
-  const cors: Record<string, string> = liberada
+  // Regra B: /obras/assinatura é pública e chamada do navegador do sistema do cliente (no domínio dele): qualquer origem,
+  // sem credencial e sem dado pessoal na resposta.
+  const publica = new URL(req.url).pathname.replace(/\/+$/, '').endsWith('/obras/assinatura')
+  const liberada = publica || (!!origem && permitidas.includes(origem))
+  const cors: Record<string, string> = publica
+    ? { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' }
+    : liberada && origem
     ? { 'Access-Control-Allow-Origin': origem, Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600' }
     : {}
   if (req.method === 'OPTIONS') return new Response(null, { status: liberada ? 204 : 403, headers: cors })
@@ -291,6 +297,11 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       // Contador do teste no app: só leitura do tipo e da validade da licença, com a credencial do dispositivo.
       case '/licenca/resumo':
         return json(await resumoDaLicenca(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }))
+      // Regra B: o "Colocar no ar" registra a obra; o sistema publicado pergunta se a assinatura está ativa.
+      case '/obras/registrar':
+        return json(await registrarObraPublicada(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, obra_id: s('obra_id') }))
+      case '/obras/assinatura':
+        return json(await assinaturaDaObra(ctx.deps, s('chave')), 200, { 'Cache-Control': 'public, max-age=900' })
       // M82: apps prontos dentro do Atlas (situação, pegar o incluso no anual, comprar). Licença pela credencial do computador.
       case '/apps-prontos/situacao':
         return json(await situacaoAppsProntos(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }), 200, { 'Cache-Control': 'no-store' })

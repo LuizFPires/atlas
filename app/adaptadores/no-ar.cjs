@@ -141,7 +141,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6 }) {
+function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null }) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -478,6 +478,19 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       }
       if (nomes.url.length === 0) e.avisos.push('O sistema não diz onde lê o endereço do banco (.env.example). O Atlas publicou mesmo assim.')
       if (valores.length) contar(e, 'Endereço do banco gravado na Vercel.')
+    }
+    // Regra B (Luiz, 28/11/2026): a obra fica registrada no servidor do Atlas e o sistema recebe a chave para perguntar se a
+    // assinatura está ativa (aviso fixo na área do dono; depois de 30 dias, área do dono limitada; os clientes do dono seguem).
+    // A chave e o endereço não são segredo. Sem resposta do servidor, publica assim mesmo: o aviso só não aparece.
+    if (registrarObra && apiAtlas) {
+      let chave = null
+      try { chave = await registrarObra(pasta) } catch { chave = null }
+      if (typeof chave === 'string' && /^[a-f0-9]{32}$/.test(chave)) {
+        for (const [n, v] of [['VITE_ATLAS_OBRA', chave], ['VITE_ATLAS_API', apiAtlas]]) {
+          const r = await vercelTentando(['env', 'add', n, 'production', '--force'], { cwd, entrada: v, timeoutMs: 60_000 })
+          if (r.codigo !== 0) throw Object.assign(new Error('vercel-variaveis'), { passo: 'publicar' })
+        }
+      } else e.avisos.push('Não consegui registrar a obra no servidor do Atlas agora: o aviso da assinatura do Atlas não vai aparecer neste sistema até a próxima publicação.')
     }
     // A Vercel só responde no fim: a barra anda pelo tempo de costume (2 a 4 min) e para em 90% até a resposta.
     sub(e, 'Montando a versão final na Vercel', { costume: [120, 240] })

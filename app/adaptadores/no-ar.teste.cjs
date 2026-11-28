@@ -995,3 +995,30 @@ test('publicação antiga (antes desta correção) que hoje dá 404: o Atlas con
   assert.equal(e.erro.passo, 'teste')
   assert.equal(e.endereco, null)
 })
+
+// Regra B (Luiz, 28/11/2026): ao colocar no ar, a obra é registrada no servidor do Atlas e recebe a chave que o sistema usa
+// para perguntar se a assinatura está ativa (aviso na área do dono; nunca trava os clientes do dono).
+test('regra B: registra a obra e grava a chave e o endereço do servidor do Atlas como variáveis do sistema', async () => {
+  const { raiz } = obra()
+  const registrados = []
+  const { d, chamadas } = deps({ registrarObra: async (pasta) => { registrados.push(pasta); return 'c'.repeat(32) }, apiAtlas: 'https://api.atlas.test/functions/v1/api' })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar')
+  assert.deepEqual(registrados, ['ponto'])
+  const envs = chamadas.vercel.filter((v) => v.args[0] === 'env').map((v) => [v.args[2], v.entrada])
+  assert.deepEqual(envs.slice(-2), [['VITE_ATLAS_OBRA', 'c'.repeat(32)], ['VITE_ATLAS_API', 'https://api.atlas.test/functions/v1/api']])
+})
+
+test('regra B: sem resposta do servidor do Atlas, publica mesmo assim (o aviso só não aparece) e conta o motivo', async () => {
+  const { raiz } = obra()
+  const { d, chamadas } = deps({ registrarObra: async () => { throw new Error('sem-conexao') }, apiAtlas: 'https://api.atlas.test' })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar')
+  assert.ok(!chamadas.vercel.some((v) => v.args[0] === 'env' && v.args[2] === 'VITE_ATLAS_OBRA'))
+  assert.ok(e.avisos.some((a) => /assinatura do Atlas/.test(a)))
+})

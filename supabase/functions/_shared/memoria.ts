@@ -195,6 +195,14 @@ export class StoreMemoria implements Store {
   }
   async definirPlanoLicenca(id: string, plano: 'start' | 'team' | 'master', ciclo: 'mensal' | 'anual') { const l = this.licencas.find((x) => x.id === id); if (l) { l.plano = plano; l.ciclo = ciclo } }
   async planoDaLicenca(id: string) { const l = this.licencas.find((x) => x.id === id); return { plano: l?.plano ?? 'start' as const, ciclo: l?.ciclo ?? 'mensal' as const } }
+  obrasPublicadas: Array<{ chave: string; licenca_id: string; obra_id: string; criado_em: Date }> = []
+  async registrarObraPublicada(lid: string, obra: string, chave: string, agora: Date) {
+    const ja = this.obrasPublicadas.find((o) => o.licenca_id === lid && o.obra_id === obra)
+    if (ja) return ja.chave
+    this.obrasPublicadas.push({ chave, licenca_id: lid, obra_id: obra, criado_em: agora })
+    return chave
+  }
+  async licencaDaObraPublicada(chave: string) { return this.obrasPublicadas.find((o) => o.chave === chave)?.licenca_id ?? null }
   async appsProntosDaLicenca(lid: string) { return this.appsProntos.filter((a) => a.licenca_id === lid).map(({ segmento, origem }) => ({ segmento, origem })) }
   async registrarAppPronto(a: AppProntoDaLicenca & { licenca_id: string; sessao_ref: string | null }, agora: Date) {
     if (this.appsProntos.some((x) => x.licenca_id === a.licenca_id && x.segmento === a.segmento)) return false

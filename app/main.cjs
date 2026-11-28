@@ -194,6 +194,16 @@ const noAr = criarNoAr({
   perguntar: (pasta, pedido) => disparo.perguntar(pasta, pedido, { permitirGit: true, tipo: 'vistoria' }),
   linhaRodando: (pasta) => construcao.linha.rodando(pasta),
   corrigir: async (pasta, achados) => { await garantirObra(String(pasta)); return posobra.executar(pasta, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }) },
+  // Regra B: registra a obra no servidor do Atlas (credencial deste computador) e recebe a chave pública da obra.
+  apiAtlas: /^https:\/\//.test(process.env.ATLAS_API_URL || '') ? String(process.env.ATLAS_API_URL).replace(/\/+$/, '') : null,
+  registrarObra: async (pasta) => {
+    let ativ = null
+    try { ativ = JSON.parse((await cofre.ler('atlas/dispositivo')) || 'null') } catch { ativ = null }
+    if (!ativ || !ativ.token) return null
+    const r = await servidor.postar('/obras/registrar', { email: String(ativ.email || ''), computador_hash: hash(), obra_id: String(pasta) }, { 'X-Atlas-Dispositivo': ativ.token })
+    if (r.status !== 200) return null
+    try { return JSON.parse(r.corpo).chave } catch { return null }
+  },
 })
 
 // Domínio próprio (M57): liga na Vercel do cliente e vigia a troca no Registro.br; avisa no celular quando abre com cadeado.
