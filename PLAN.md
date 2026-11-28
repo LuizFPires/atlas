@@ -804,3 +804,12 @@ tela: prototipo/F02Ativacao.dc.html
 - [x] "Ou cole aqui o link do e-mail": a pessoa cola o link (ou o código) e segue, sem depender do Mac abrir o link na cópia certa do Atlas
 
 Notas: Achado do Luiz no Mac do irmão (28/11/2026): baixou pelo link do e-mail, abriu o Atlas pela pasta (sem o botão "Já arrastei"), digitou o e-mail, recebeu o código e só na confirmação apareceu "Falta liberar este computador". O servidor só libera o computador com o link do e-mail (uso único, 48 h), então o caminho do e-mail digitado sem o link nunca dava certo. DIVERGÊNCIA consciente do protótipo F02: sem o link, a primeira tela vira "Falta abrir pelo link do e-mail" no lugar de "Vamos ativar o seu Atlas". Decisão minha: o Atlas aberto continua ouvindo o link e segue sozinho quando ele chega (não precisa fechar). No mesmo dia, segundo achado: mesmo clicando no link, o Mac abriu outra cópia do Atlas (havia duas janelas: uma de dentro do arquivo baixado e outra em Aplicativos) e o link não chegava à janela certa. Por isso o campo para colar o link. Pendente para conferir num Mac: avisar quando o Atlas roda de fora da pasta Aplicativos.
+
+## Milestone 74 — Claude no Mac: pedidos acham o login e tentam de novo sozinhos
+peso: 1
+spec: S4
+tela: prototipo/F06bEstilo.dc.html
+- [x] Pedidos ao Claude (estilos, nomes, Ajuda, ideia, linha de produção) levam USER, LOGNAME, SHELL e TMPDIR: no Mac o Claude acha o login no Chaveiro
+- [x] Falha passageira ou sem explicação: o Atlas tenta de novo sozinho uma vez; "Not logged in" vira "Conecte o Claude"; a última falha fica anotada sem segredo
+
+Notas: Achado do Luiz no Mac do irmão (28/11/2026): "Não consegui montar os estilos (código: claude-falhou)". A tela do Claude dizia conectado porque o `claude auth status` rodava com o ambiente inteiro; os pedidos rodavam com o ambiente mínimo, sem USER, e no Mac o Claude procura o login no Chaveiro pela conta do usuário. No Windows o login fica num arquivo e por isso nunca apareceu. Nenhuma variável nova carrega segredo. A anotação fica em git-isolado/ultima-falha-claude.txt (dados do app), sem tokens.
