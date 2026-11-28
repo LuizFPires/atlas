@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tela do app no celular</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#141619}
+a{color:#c6f135}a:hover{color:#e3ff7a}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 220px; height: 452px; box-sizing: border-box; border-radius: 34px; border: 7px solid #2c3036; background: #0e1012; padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; font-family: Geist, system-ui, sans-serif; color: #edefea; overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<span style="font-size: 12px; font-weight: 700">{{nome}}</span>
+<span style="width: 22px; height: 22px; border-radius: 999px; background: #c6f135"></span>
+</div>
+<div style="font-size: 17px; font-weight: 700; margin-top: 6px">{{tela}}</div>
+<div style="height: 34px; border-radius: 10px; background: #1e2125; border: 1px solid #2c3036"></div>
+<sc-for list="{{linhas}}" as="l" hint-placeholder-count="4">
+<div style="display: flex; gap: 8px; align-items: center; padding: 10px; border-radius: 12px; background: #1e2125">
+<span style="width: 28px; height: 28px; border-radius: 8px; background: #2c3036; flex: none"></span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+<span style="height: 7px; border-radius: 4px; background: #4a5058; width: {{l.a}}"></span>
+<span style="height: 6px; border-radius: 4px; background: #2f343a; width: {{l.b}}"></span>
+</div>
+</div>
+</sc-for>
+<div style="margin-top: auto; height: 38px; border-radius: 12px; background: #c6f135; color: #141619; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">Tela {{n}} de 6</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"nome":{"editor":null,"default":"Barbearia"},"tela":{"editor":null,"default":"Agenda do dia"},"n":{"editor":null,"default":1},"$preview":{"width":220,"height":452}}'>
+class Component extends DCLogic {
+renderVals() {
+const n = Number(this.props.n ?? 1)
+const w = ['92%','70%','84%','62%','78%','66%']
+return { nome: this.props.nome ?? 'Barbearia', tela: this.props.tela ?? 'Agenda do dia', n,
+linhas: [0,1,2,3].map((i) => ({ a: w[(i + n) % 6], b: w[(i + n + 2) % 6] })) }
+}
+}
+</script>
+</body>
+</html>

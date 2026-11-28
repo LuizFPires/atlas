@@ -3,6 +3,8 @@ import type { NomeIcone } from '../ui'
 
 /** Endereço do vídeo "Atlas em 2 minutos" (16:9). Vazio = mostra o espaço reservado. */
 export const VIDEO_URL = ''
+/** Vídeo do Testar a ideia (as pessoas simuladas olhando o protótipo). Vazio até o vídeo existir: mostra um exemplo de relatório. */
+export const VIDEO_TESTAR_URL = ''
 
 export const PRECO = { implantacao: 'R$ 4.800', mensalidade: 'R$ 200' }
 
@@ -19,7 +21,17 @@ export type SegmentoPronto = 'barbearia' | 'restaurante' | 'mercearia' | 'academ
 
 /** Telas de cada app pronto na página de vendas (M82): umas 6 por app, em public/vendas/<segmento>-<n>.jpg.
  *  Vazio até os apps ficarem prontos; aí o carrossel aparece sozinho. */
-export const TELAS_PRONTO: Record<SegmentoPronto, string[]> = { barbearia: [], restaurante: [], mercearia: [], academia: [] }
+export interface TelaPronto { src: string; nome: string }
+export const TELAS_PRONTO: Record<SegmentoPronto, TelaPronto[]> = { barbearia: [], restaurante: [], mercearia: [], academia: [] }
+
+/** Grupos de ramos da vitrine (opção B, Luiz 28/11/2026). */
+export type GrupoPronto = 'comida' | 'saude' | 'comercio' | 'servicos'
+export const GRUPOS_PRONTO: Array<{ id: GrupoPronto; pt: string; en: string }> = [
+  { id: 'saude', pt: 'Beleza e saúde', en: 'Beauty and health' },
+  { id: 'comida', pt: 'Comida', en: 'Food' },
+  { id: 'comercio', pt: 'Comércio', en: 'Retail' },
+  { id: 'servicos', pt: 'Serviços', en: 'Services' },
+]
 
 /** O que cada app pronto entrega (Luiz, 28/11/2026): app no celular e sistema web juntos, só o app ou só o sistema web.
  *  Aparece na página de vendas e dentro do Atlas, para ninguém comprar esperando outra coisa. */
@@ -30,11 +42,12 @@ export const ROTULO_FORMATO: Record<'pt' | 'en', Record<FormatoPronto, string>> 
 }
 
 /** Vitrine "Comece pronto" (M32): um app já feito por segmento de lançamento. Os 4 de lançamento: app + sistema web (Luiz, 28/11/2026). */
-export const prateleira: Array<{ segmento: SegmentoPronto; icone: NomeIcone; nome: string; txt: string; formato: FormatoPronto }> = [
-  { segmento: 'barbearia', icone: 'tesoura', nome: 'Barbearia', txt: 'Agenda online, escolha do barbeiro e caixa do dia. Seu cliente marca sozinho.', formato: 'app_e_web' },
-  { segmento: 'restaurante', icone: 'prato', nome: 'Restaurante', txt: 'Cardápio online, pedidos e cozinha conectados, sem anotar nada no papel.', formato: 'app_e_web' },
-  { segmento: 'mercearia', icone: 'caixa', nome: 'Mercearia', txt: 'Estoque, validade e aviso de reposição, com as vendas do dia na mão.', formato: 'app_e_web' },
-  { segmento: 'academia', icone: 'haltere', nome: 'Academia', txt: 'Alunos, treino do dia, check-in e mensalidades num lugar só.', formato: 'app_e_web' },
+export interface ItemPronto { segmento: SegmentoPronto; icone: NomeIcone; nome: string; txt: string; formato: FormatoPronto; grupo: GrupoPronto }
+export const prateleira: ItemPronto[] = [
+  { segmento: 'barbearia', icone: 'tesoura', nome: 'Barbearia', txt: 'Agenda online, escolha do barbeiro e caixa do dia. Seu cliente marca sozinho.', formato: 'app_e_web', grupo: 'saude' },
+  { segmento: 'restaurante', icone: 'prato', nome: 'Restaurante', txt: 'Cardápio online, pedidos e cozinha conectados, sem anotar nada no papel.', formato: 'app_e_web', grupo: 'comida' },
+  { segmento: 'mercearia', icone: 'caixa', nome: 'Mercearia', txt: 'Estoque, validade e aviso de reposição, com as vendas do dia na mão.', formato: 'app_e_web', grupo: 'comida' },
+  { segmento: 'academia', icone: 'haltere', nome: 'Academia', txt: 'Alunos, treino do dia, check-in e mensalidades num lugar só.', formato: 'app_e_web', grupo: 'saude' },
 ]
 
 // Ordem do caminho novo (pedido do Luiz, 23/11/2026): a ideia primeiro; as telas começam a nascer enquanto você segue.

@@ -3,8 +3,8 @@ import { Bolinha, Icone } from '../ui'
 import { ImagemAssinatura, Monograma, NomeAtlas } from '../marca/Marca'
 import { useTema } from '../tema/tema'
 import { VendasAgentes } from './VendasAgentes'
-import { ROTULO_FORMATO, TELAS_PRONTO, VIDEO_URL, type SegmentoPronto } from './conteudo'
-import { TelasDoApp } from './TelasDoApp'
+import { TELAS_PRONTO, VIDEO_TESTAR_URL, VIDEO_URL, type SegmentoPronto } from './conteudo'
+import { VitrineProntos } from './TelasDoApp'
 import { TEXTOS_VENDAS } from './textos-vendas'
 import { BandeiraIdioma } from './BandeiraIdioma'
 import { BandeiraBR, BandeiraUS } from './Bandeiras'
@@ -32,6 +32,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
         <nav aria-label={T.nav.secoes}>
           <a href="#pronto">{T.nav.pronto}</a>
           <a href="#como-funciona">{T.nav.como}</a>
+          <a href="#testar">{T.nav.testar}</a>
           <a href="#recebe">{T.nav.recebe}</a>
           <a href="#preco">{T.nav.preco}</a>
           <a href="#duvidas">{T.nav.duvidas}</a>
@@ -112,17 +113,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
 
       <section id="pronto" className="v-sec">
         <div className="v-cab"><span className="v-mono">{T.pronto.mono}</span><h2>{T.pronto.titulo}</h2><p>{T.pronto.texto}</p></div>
-        <div className="v-grade4">
-          {T.prateleira.map((x) => (
-            <div key={x.segmento} className="v-card v-pronto">
-              <Bolinha icone={x.icone} tamanho={44} />
-              <b>{x.nome}</b>
-              <span className="v-pronto-formato">{ROTULO_FORMATO[en ? 'en' : 'pt'][x.formato]}</span>
-              <span>{x.txt}</span>
-              <TelasDoApp nome={x.nome} telas={TELAS_PRONTO[x.segmento]} en={en} />
-            </div>
-          ))}
-        </div>
+        <VitrineProntos itens={T.prateleira} telas={TELAS_PRONTO} en={en} verPlanos={en ? 'See the plans' : 'Ver os planos'} />
         <p className="v-pronto-aviso"><b>{T.prontoPreco.gratis}</b> {T.prontoPreco.dentro} <b>{T.pronto.avisoNegrito}</b> {T.pronto.aviso}</p>
       </section>
 
@@ -134,6 +125,30 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
           ))}
         </div>
         <p className="v-etapas-nota">{T.etapasNota}</p>
+      </section>
+
+      {/* Testar a ideia (Luiz, 28/11/2026): explicar as pessoas simuladas que validam a ideia e o protótipo antes de construir. */}
+      <section id="testar" className="v-duas v-testar">
+        <div>
+          <span className="v-mono">{T.testar.mono}</span>
+          <h2>{T.testar.titulo}</h2>
+          <p>{T.testar.texto}</p>
+          <ul className="v-testar-lista">{T.testar.itens.map((i) => <li key={i}><Icone nome="check" tamanho={18} />{i}</li>)}</ul>
+          <p className="v-testar-limites">{T.testar.limites}</p>
+        </div>
+        <div className="v-video v-video--testar">
+          {VIDEO_TESTAR_URL ? (
+            <iframe src={VIDEO_TESTAR_URL} title={T.testar.video} allow="fullscreen; picture-in-picture" loading="lazy" />
+          ) : (
+            <div className="v-testar-exemplo">
+              <span className="v-mono">{T.testar.exemplo}</span>
+              {T.testar.exemploLinhas.map((l, k) => (
+                <div key={l} className="v-testar-linha"><span>{l}</span><span className="v-testar-barra"><i style={{ width: `${[72, 54, 38][k]}%` }} /></span></div>
+              ))}
+              <span className="v-testar-video"><Icone nome="play" tamanho={20} fill="currentColor" stroke="none" />{T.testar.video} · {T.testar.duracao}</span>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* M31: os agentes e o teste grátis ainda só existem em português; ficam fora do inglês até a linha de produção falar inglês. */}
