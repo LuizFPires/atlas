@@ -157,3 +157,12 @@ test('realce dentro do site: aplicado a cada página que abre, só como estilo',
   nav.abrirEndereco('https://supabase.com/dashboard/account/tokens', { x: 0, y: 0, width: 400, height: 600 })
   assert.equal(css.length, 1)
 })
+
+test('criar a conta do GitHub (Luiz, 28/11/2026, no Mac): o site acende os campos e o botão de criar, só com estilo', () => {
+  const { realceDoSite } = require('./navegador.cjs')
+  const css = realceDoSite('https://github.com/signup?source=atlas')
+  assert.ok(css, 'a página de criar conta também acende')
+  assert.match(css, /input\[type=email\]/)
+  assert.match(css, /\[type=submit\]/)
+  assert.doesNotMatch(css, /<script|javascript:|url\(/i, 'só estilo, sem script nem imagem de fora')
+})

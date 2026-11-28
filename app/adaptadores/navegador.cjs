@@ -60,6 +60,10 @@ function realceDoSite(url) {
   if (u.hostname === 'github.com' && /^\/login\/(device|oauth)/.test(u.pathname)) {
     return `${ANIMA} form[action*="/login/device"] input:not([type=hidden]), form[action*="/login/device"] [type=submit], form[action*="/login/oauth"] [type=submit], button[name="authorize"] { ${ANEL} }`
   }
+  // Criar a conta do GitHub (Luiz, 28/11/2026): os campos (e-mail, senha, usuário) e o botão de criar ficam acesos.
+  if (u.hostname === 'github.com' && /^\/signup/.test(u.pathname)) {
+    return `${ANIMA} form input[type=email], form input[type=password], form input[name="user[login]"], form input#login, form [type=submit] { ${ANEL} }`
+  }
   if (u.hostname === 'vercel.com' && /^\/(device|oauth\/device)/.test(u.pathname)) {
     return `${ANIMA} main form input:not([type=hidden]), main form [type=submit] { ${ANEL} }`
   }
