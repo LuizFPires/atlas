@@ -19,6 +19,8 @@ export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promi
 /** Sites oficiais onde a pessoa confirma o código (os mesmos que o Atlas abre ao lado no computador). */
 export const SITE_CODIGO = { github: 'https://github.com/login/device', hosp: 'https://vercel.com/device' } as const
 export const SITE_CHAVE_SUPABASE = 'https://supabase.com/dashboard/account/tokens'
+/** A chave só vai com o notebook ligado: a fechadura dele muda quando o Atlas reabre, e a chave trancada com a antiga não abriria. */
+const SO_LIGADO = 'O notebook está desligado. Ligue o notebook (com o Atlas aberto) e mande a chave de novo: ela só vai com ele ligado, para chegar trancada com a fechadura certa.'
 const NOME_CONTA = { github: 'GitHub (o cofre do código)', hosp: 'Vercel (a vitrine)', supabase: 'Supabase (o caderno de dados)' } as const
 
 /** Mandar um pedido com o recado de "enviado" e o erro em português. */
@@ -52,6 +54,7 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
   const mandarChave = async () => {
     const t = chave.trim()
     if (!/^sbp_[A-Za-z0-9]{20,}$/.test(t)) { setErro('Essa chave não tem o formato do Supabase: ela começa com sbp_. Copie de novo no site.'); return }
+    if (!ligado) { setErro(SO_LIGADO); return }
     if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
     const cifra = await cifrarParaNotebook(notebook.chave, t)
     await fazer('chave_conta', { conta: 'supabase', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
@@ -89,7 +92,8 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
                 <span className="cel-sub">1. Abra o site e crie uma chave (Generate new token). 2. Copie e cole aqui. Ela vai trancada: só o seu notebook abre.</span>
                 <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_SUPABASE} target="_blank" rel="noopener noreferrer">Abrir o site do Supabase ↗</a>
                 <div className="cel-campo"><label htmlFor={idChave} className="cel-rotulo">Chave do Supabase</label><input id={idChave} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} placeholder="sbp_…" /></div>
-                <button type="button" className="cel-botao" disabled={indo || !chave.trim()} onClick={() => void mandarChave()}>Mandar a chave para o notebook</button>
+                {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                <button type="button" className="cel-botao" disabled={indo || !chave.trim() || !ligado} onClick={() => void mandarChave()}>Mandar a chave para o notebook</button>
               </>}
             </section>
           )}
@@ -150,6 +154,7 @@ export function CartaoOcorrencia({ oc, notebook, ligado, pedir }: { oc: Ocorrenc
     if (oc.campo) {
       const t = chave.trim()
       if (!t) { setErro('Cole a chave antes de mandar.'); return }
+      if (!ligado) { setErro(SO_LIGADO); return }
       if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
       await fazer('ocorrencia', { id: oc.id, acao: 'resolver', cifra: await cifrarParaNotebook(notebook.chave, t) }, 'A chave foi, trancada: só o seu notebook abre. A obra continua sozinha.')
       setChave('')
@@ -162,9 +167,10 @@ export function CartaoOcorrencia({ oc, notebook, ligado, pedir }: { oc: Ocorrenc
       {oc.motivo && <span className="cel-momento__txt">{oc.motivo}</span>}
       {oc.passos.length > 0 && <ol className="cel-ocorrencia__passos">{oc.passos.map((p) => <li key={p.titulo}><b>{p.titulo}</b>{p.desc ? ` ${p.desc}` : ''}</li>)}</ol>}
       {oc.campo && <div className="cel-campo"><label htmlFor={id} className="cel-rotulo">{oc.campo.rotulo}</label><input id={id} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} placeholder={oc.campo.dica} /><span className="cel-sub">Vai trancada: só o seu notebook abre. O servidor do Atlas não vê.</span></div>}
+      {oc.campo && !ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
       <div className="cel-momento__acoes">
         <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer('ocorrencia', { id: oc.id, acao: 'adiar' }, 'Combinado: a obra segue com o que não depende disso.')}>Fazer depois</button>
-        <button type="button" className="cel-botao" disabled={indo} onClick={() => void resolver()}>{oc.campo ? 'Mandar e continuar' : 'Já fiz'}</button>
+        <button type="button" className="cel-botao" disabled={indo || (!!oc.campo && !ligado)} onClick={() => void resolver()}>{oc.campo ? 'Mandar e continuar' : 'Já fiz'}</button>
       </div>
       {avisos}
     </section>

@@ -422,3 +422,16 @@ describe('tudo pelo celular', () => {
     expect(m.trava).toBeUndefined()
   })
 })
+
+test('chave só vai com o notebook ligado (a fechadura dele muda quando o Atlas reabre)', async () => {
+  const par = await criarChaveDoNotebook()
+  const notebook: NotebookCelular = { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: false, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: null }
+  const api = criarApiCelularFixture({ ligado: false, notebook })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+  const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+  await userEvent.type(within(folha).getByLabelText('Chave do Supabase'), 'sbp_' + 'a'.repeat(40))
+  expect(within(folha).getByRole('button', { name: 'Mandar a chave para o notebook' })).toBeDisabled()
+  expect(within(folha).getByText(/O notebook está desligado/)).toBeInTheDocument()
+  expect(api.pedidos.some((p) => p.tipo === 'chave_conta')).toBe(false)
+})
