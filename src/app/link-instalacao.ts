@@ -14,3 +14,11 @@ export function useTokenDoLink(ponte: Pick<PonteDesktop, 'argv' | 'aoReceberLink
   }, [ponte])
   return token
 }
+
+/** O que a pessoa colou na tela do Atlas (Luiz no Mac do irmão, 28/11/2026: o Mac abria o link numa cópia errada do Atlas).
+ *  Aceita o link do e-mail (https://…?t=<código>), o atlas://ativar?t=<código> ou só o código. Fora disso: ''. */
+export function tokenDoTextoColado(texto: string): string {
+  const t = texto.trim()
+  if (TOKEN_RE.test(t)) return t
+  try { const v = new URL(t).searchParams.get('t') ?? ''; return TOKEN_RE.test(v) ? v : '' } catch { return '' }
+}

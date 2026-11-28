@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
-import { useTokenDoLink } from './link-instalacao'
+import { tokenDoTextoColado, useTokenDoLink } from './link-instalacao'
 
 const T = 'a'.repeat(30)
 
@@ -22,4 +22,12 @@ test('código fora do formato é ignorado', () => {
   const { result } = renderHook(() => useTokenDoLink({ argv: [], aoReceberLink: (fn: (t: string) => void) => { avisar = fn } }))
   act(() => avisar('curto'))
   expect(result.current).toBe('')
+})
+
+test('link colado na tela: aceita o link do e-mail, o atlas:// e o código sozinho; o resto não', () => {
+  expect(tokenDoTextoColado(` https://atlas-ia.app.br/instalar?t=${T} `)).toBe(T)
+  expect(tokenDoTextoColado(`atlas://ativar?t=${T}`)).toBe(T)
+  expect(tokenDoTextoColado(T)).toBe(T)
+  expect(tokenDoTextoColado('https://atlas-ia.app.br/instalar')).toBe('')
+  expect(tokenDoTextoColado('qualquer coisa')).toBe('')
 })

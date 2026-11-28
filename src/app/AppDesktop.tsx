@@ -77,7 +77,7 @@ import { ContextoConectarClaude } from './conectar-claude'
 import { ContextoModelo, criarModeloFixture, useModeloNoMenu, type PonteModelo } from './ponte-modelo'
 import { criarAtivacaoApi, criarAtivacaoFixture, lerAtivacao, modoFixture, type AtivacaoApi } from './ativacao-api'
 import { fetchPelaPonte } from './ponte-servidor'
-import { useTokenDoLink } from './link-instalacao'
+import { tokenDoTextoColado, useTokenDoLink } from './link-instalacao'
 import { lerResumo, type ResumoLicenca } from './licenca-resumo'
 import { ContextoLicenca, useLicencaNoApp } from './licenca-no-app'
 import { AcessoEncerrado } from './AcessoEncerrado'
@@ -321,7 +321,10 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const ponteNomes = useMemo<PonteNomes>(() => nomes ?? (modoFixture() ? criarNomesFixture() : (ponte.nomes ?? nomesIndisponivel)), [nomes, ponte])
 
   const prepararMac = usePrepararMac(ponte)
-  const tokenLink = useTokenDoLink(ponte)
+  const tokenDoLink = useTokenDoLink(ponte)
+  // "Cole aqui o link do e-mail" (28/11/2026): quando o Mac abre o link numa cópia errada do Atlas, a pessoa cola o link.
+  const [tokenColado, setTokenColado] = useState('')
+  const tokenLink = tokenDoLink || tokenColado
   // M31: o idioma do app. Antes de ativar, português (ou o da licença, assim que o link do e-mail é conferido); depois, o da licença (fixo).
   const [idioma, setIdioma] = useState<Idioma>(() => idiomaAntesDeAtivar())
   const ativacao = useMemo<AtivacaoApi>(
@@ -433,7 +436,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     return <>{<AcessoEncerrado encerrado={licencaNoApp.encerrado} onComprar={abrirCompra} />}{compra}</>
   }
   if (tela === TELA_ATIVACAO) {
-    return com(<Ativacao api={ativacao} computador={computador} onInstalando={(sim) => { setInstalando(sim); if (sim) prepararMac.iniciar() }} {...(ponte.prepararMac ? { preparo: prepararMac.estado, onTentarPreparo: prepararMac.iniciar } : {})} onContinuar={() => { void licencaNoApp.conferir(); setTela(TELA_CLAUDE) }} />)
+    return com(<Ativacao api={ativacao} computador={computador} plataforma={ponte.plataforma} onColarLink={(texto) => { const t = tokenDoTextoColado(texto); if (t) setTokenColado(t); return !!t }} onInstalando={(sim) => { setInstalando(sim); if (sim) prepararMac.iniciar() }} {...(ponte.prepararMac ? { preparo: prepararMac.estado, onTentarPreparo: prepararMac.iniciar } : {})} onContinuar={() => { void licencaNoApp.conferir(); setTela(TELA_CLAUDE) }} />)
   }
   if (tela === TELA_CLAUDE) return com(<Claude claude={ponteClaude} onContinuar={() => { const v = voltarDoClaude.current; voltarDoClaude.current = null; setTela(v ?? TELA_CELULAR) }} onPedirAjuda={() => abrirAjuda({ origem: 'menu', onde: 'a conexão com o Claude' })} />)
   // Caminho novo (23/11/2026): as contas saíram da instalação e vêm antes de começar a construção (fluxo 'contas'). --tela=F04 ainda abre.

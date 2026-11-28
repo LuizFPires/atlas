@@ -150,3 +150,43 @@ describe('ativação em inglês (M31)', () => {
     expect(falaParaCodigo('four eight two oh seven one')).toBe('482071')
   })
 })
+
+// Luiz no Mac do irmão (28/11/2026): abriu o Atlas direto, sem o "bilhete" do link do e-mail; a tela pediu e-mail, mandou o
+// código e só no fim disse "Falta liberar este computador". Sem o bilhete, esse caminho nunca dá certo: a tela já explica.
+describe('sem o bilhete do link do e-mail', () => {
+  test('Mac: não pede e-mail nem manda código; explica o botão "Já arrastei: abrir o Atlas"', () => {
+    const a = api({ semBilhete: true })
+    montar(a, { plataforma: 'mac' })
+    expect(screen.getByRole('heading', { name: 'Falta abrir pelo link do e-mail' })).toBeInTheDocument()
+    expect(screen.getByText(/Já arrastei: abrir o Atlas/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/E-mail da compra/)).toBeNull()
+    expect(a.pedirCodigo).not.toHaveBeenCalled()
+  })
+
+  test('dá para colar o link do e-mail; o que não é link mostra o erro', async () => {
+    const onColarLink = vi.fn((t: string) => t.includes('?t='))
+    montar(api({ semBilhete: true }), { plataforma: 'mac', onColarLink })
+    await userEvent.type(screen.getByLabelText('Ou cole aqui o link do e-mail'), 'oi')
+    await userEvent.click(screen.getByRole('button', { name: 'Usar este link' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/Isso não é o link do e-mail/)
+    await userEvent.clear(screen.getByLabelText('Ou cole aqui o link do e-mail'))
+    await userEvent.type(screen.getByLabelText('Ou cole aqui o link do e-mail'), 'https://atlas-ia.app.br/instalar?t=abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Usar este link' }))
+    expect(onColarLink).toHaveBeenLastCalledWith('https://atlas-ia.app.br/instalar?t=abc')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('Windows: explica "Liberar o Atlas neste computador"', () => {
+    montar(api({ semBilhete: true }), { plataforma: 'windows' })
+    expect(screen.getByText(/Liberar o Atlas neste computador/)).toBeInTheDocument()
+  })
+
+  test('quando o bilhete chega (a pessoa clicou na página), o código vai sozinho', async () => {
+    const semB = api({ semBilhete: true })
+    const comB = api({ pedirCodigoPeloLink: vi.fn(async () => ({ ok: true, emailMascarado: 'l•••@2liv.com.br' }) as const) })
+    const { rerender } = render(<TemaProvider><Ativacao api={semB} computador="Mac" onContinuar={() => {}} plataforma="mac" /></TemaProvider>)
+    rerender(<TemaProvider><Ativacao api={comB} computador="Mac" onContinuar={() => {}} plataforma="mac" /></TemaProvider>)
+    expect(await screen.findByRole('heading', { name: 'Confirme que é você' })).toBeInTheDocument()
+    expect(screen.getByText(/l•••@2liv.com.br/)).toBeInTheDocument()
+  })
+})
