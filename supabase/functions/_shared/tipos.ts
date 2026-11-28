@@ -45,6 +45,10 @@ export interface Licenca {
   cancelada_em?: Date | null
   /** M31 (0034): idioma da licença, decidido na compra e fixo depois. Ausente = 'pt'. */
   idioma?: 'pt' | 'en'
+  /** Planos (0040, Luiz 28/11/2026): ausente = 'start'. */
+  plano?: 'start' | 'team' | 'master'
+  /** Ausente = 'mensal'. */
+  ciclo?: 'mensal' | 'anual'
 }
 export interface Ativacao {
   id: string
@@ -242,6 +246,10 @@ export interface Store {
   criarCompra(c: NovaCompra): Promise<{ licenca: Licenca; nova: boolean }>
   /** M31: grava o idioma da licença (só na compra em dólar). */
   definirIdiomaLicenca(licencaId: string, idioma: 'pt' | 'en'): Promise<void>
+  /** Planos (0040): grava o plano e o ciclo da licença (na contratação e quando ele troca de plano). */
+  definirPlanoLicenca(licencaId: string, plano: 'start' | 'team' | 'master', ciclo: 'mensal' | 'anual'): Promise<void>
+  /** Lido à parte (como o idioma): sem a coluna (antes da 0040) = start mensal. */
+  planoDaLicenca(licencaId: string): Promise<{ plano: 'start' | 'team' | 'master'; ciclo: 'mensal' | 'anual' }>
   /** M31: idioma da licença ('pt' quando não houver). */
   idiomaDaLicenca(licencaId: string): Promise<'pt' | 'en'>
   /** Upsert atômico por (conta_gateway_id, gateway_ref), condicional a status <> 'estornado' (estorno nunca é sobrescrito).

@@ -1,10 +1,12 @@
-// Cortesia ou teste vencido: o Atlas inteiro trava. Só este aviso, no meio da tela, com um botão só: comprar.
+// Cortesia ou teste vencido, ou assinatura parada (planos, 28/11/2026): o Atlas inteiro trava. Só este aviso, no meio da tela, com um botão só: comprar.
 // Sem menu, sem microfone, sem Ajuda. A conferência da licença continua por baixo e destrava sozinha quando o pagamento cai.
 import type { Encerrado } from './licenca-no-app'
 import './acesso-encerrado.css'
 
 export function AcessoEncerrado({ encerrado, onComprar }: { encerrado: Encerrado; onComprar: () => void }) {
   const teste = encerrado.rotulo === 'TESTE GRÁTIS'
+  // Planos (28/11/2026): paga com a assinatura parada (sem pagamento ou encerrada) = só "Contratar de novo".
+  const assinatura = encerrado.rotulo === 'ASSINATURA'
   return (
     <main className="at-encerrado">
       <section className="at-encerrado__cartao" role="alertdialog" aria-modal="true" aria-labelledby="at-encerrado-titulo" aria-describedby="at-encerrado-texto">
@@ -16,10 +18,10 @@ export function AcessoEncerrado({ encerrado, onComprar }: { encerrado: Encerrado
         <p className="at-encerrado__rotulo">{encerrado.rotulo}</p>
         <h1 id="at-encerrado-titulo" className="at-encerrado__titulo">{encerrado.titulo}</h1>
         <p id="at-encerrado-texto" className="at-encerrado__texto">
-          {teste ? 'O seu teste grátis do Atlas chegou ao fim.' : 'A sua cortesia do Atlas chegou ao fim.'} Para continuar construindo, fique com o Atlas.
+          {assinatura ? 'A assinatura do Atlas parou (o pagamento não passou ou ela foi encerrada). Para continuar construindo, contrate de novo.' : <>{teste ? 'O seu teste grátis do Atlas chegou ao fim.' : 'A sua cortesia do Atlas chegou ao fim.'} Para continuar construindo, fique com o Atlas.</>}
           As suas obras estão guardadas neste computador e voltam do mesmo ponto assim que o pagamento for confirmado.
         </p>
-        <button type="button" className="at-encerrado__comprar" onClick={onComprar} autoFocus>Quero o Atlas</button>
+        <button type="button" className="at-encerrado__comprar" onClick={onComprar} autoFocus>{assinatura ? 'Contratar de novo' : 'Quero o Atlas'}</button>
       </section>
     </main>
   )

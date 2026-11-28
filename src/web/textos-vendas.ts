@@ -28,6 +28,8 @@ export type TextosVendas = {
   precoPronto: { avista: string; mensalidade: string }
   como: { mono: string; titulo: string; texto: string }
   etapas: Array<{ n: string; nome: string; txt: string }>
+  etapasNota: string
+  prontoPreco: { valor: string; quando: string; gratis: string; verPlanos: string }
   fala: { mono: string; titulo: string; texto: string; ouvindo: string; citacao: string; entendeu: string }
   recebeCab: { mono: string; titulo: string }
   recebe: Array<{ t: string; d: string }>
@@ -64,8 +66,10 @@ const pt: TextosVendas = {
   pronto: { mono: 'Comece pronto', titulo: 'Quer sair usando hoje? Escolha um app que já está feito.', texto: 'Se o seu negócio é um destes, você não espera construir: o app já vem pronto, com o seu nome, e você ajusta o que quiser depois, só conversando.', mes: '/mês', comecar: 'Começar pronto', aria: (nome) => `Começar pronto: ${nome}`, avisoNegrito: 'Uma coisa justa de dizer:', aviso: 'cada app pronto é de uma empresa só, a sua. Ele não é dividido com outros negócios e não serve para vários clientes ao mesmo tempo. Dividir o acesso é dividir os mesmos dados (clientes, vendas, agenda) com quem usar junto.' },
   prateleira: PT.prateleira,
   precoPronto: PT.PRECO_PRATELEIRA,
-  como: { mono: 'Como funciona', titulo: 'Fazer um sistema é igual construir uma casa.', texto: 'Por isso no Atlas cada sistema é uma obra. Você decide, a IA constrói.' },
+  como: { mono: 'Depois dos seus 3 passos', titulo: 'O Atlas faz o resto, da ideia até o sistema no ar.', texto: 'E ainda testa a sua ideia com pessoas antes de construir, para você saber se o mercado quer.' },
   etapas: PT.etapas,
+  etapasNota: PT.etapasNota,
+  prontoPreco: { valor: 'R$ 590', quando: 'uma vez, comprado dentro do Atlas, com qualquer plano', gratis: 'Grátis no Team anual (1 app) e no Master anual (2 apps).', verPlanos: 'Ver os planos' },
   fala: { mono: 'Você não precisa digitar', titulo: 'Fale como se estivesse com um amigo na mesa de um restaurante.', texto: 'Tudo no Atlas pode ser falado: o que você quer, o que mudar, o que não ficou bom. Ele entende, escreve e mostra para você conferir.', ouvindo: 'Ouvindo… 0:18', citacao: 'Olha, hoje o pessoal marca pelo WhatsApp e vira uma bagunça. Queria que o cliente escolhesse o barbeiro e o horário sozinho, e que eu visse tudo no meu celular.', entendeu: 'O Atlas entendeu: agenda online com escolha de barbeiro e painel do dono.' },
   recebeCab: { mono: 'O que você recebe', titulo: 'Tudo o que precisa para construir quantos sistemas quiser.' },
   recebe: PT.recebe,
@@ -96,8 +100,8 @@ const en: TextosVendas = {
   tres: { titulo: 'You do 3 steps.', destaque: 'AI does the rest.', apoio: 'That’s it. Then you can go to bed.', passo: (n) => `Step ${n}`, ia: 'Then · the AI', iaTitulo: 'It builds on its own, day and night. Even while you sleep.', iaApoio: 'You wake up to progress updates on your phone.' },
   tresPassos: [
     { nome: 'Tell us your idea.', icone: 'microfone', apoio: 'Out loud, your way, with a simple checklist on the side. The screens start appearing right away.' },
-    { nome: 'Show what you like.', icone: 'imagem', apoio: 'Photos, screenshots, an app you love.' },
-    { nome: 'Pick a name.', icone: 'brilho', apoio: 'A name for your app. That’s it.' },
+    { nome: 'Pick the look.', icone: 'imagem', apoio: 'Show a site or app you like. Atlas makes 3 styles and you pick one.' },
+    { nome: 'Pick a name.', icone: 'brilho', apoio: 'One of the names Atlas suggests, or your own. That’s it.' },
   ],
   exemplosCab: { mono: 'What you can build', titulo: 'If you can explain it, you can build it.', texto: 'A finance system, a job-site tracker, the booking app for a barber shop. Every project becomes your own software, with your name on it, working on phones and computers.' },
   exemplos: [
@@ -124,14 +128,16 @@ const en: TextosVendas = {
     { segmento: 'academia', icone: 'haltere', nome: 'Gym', txt: 'Members, today’s workout, check-in and monthly fees in one place.' },
   ],
   precoPronto: { avista: '$2,400', mensalidade: '$70' },
-  como: { mono: 'How it works', titulo: 'Building software is like building a house.', texto: 'That’s why in Atlas every system is a project. You decide, the AI builds.' },
+  como: { mono: 'After your 3 steps', titulo: 'Atlas does the rest, from idea to live system.', texto: 'It even tests your idea with people before building, so you know if the market wants it.' },
   etapas: [
-    { n: '1', nome: 'Design', txt: 'You share the idea, pick the look and the name, and see the screens on your phone before anything else.' },
-    { n: '2', nome: 'Plan', txt: 'Atlas shows you the stages and the timeline. Nothing starts until you approve.' },
-    { n: '3', nome: 'Build', txt: 'The AI builds, tests and double-checks on its own. You follow along on your phone.' },
-    { n: '4', nome: 'Keys', txt: 'Your software goes live, with your name and web address, on phones and computers.' },
-    { n: '5', nome: 'Remodel', txt: 'Want to change something? Just ask, out loud, whenever you want.' },
+    { n: '1', nome: 'Prototype', txt: 'Atlas designs every screen. You tap through it on your phone, ask for changes and approve.' },
+    { n: '2', nome: 'Test the idea', txt: 'Hundreds of simulated people look at the screens and say if they’d use it, what they’d pay and what’s missing.' },
+    { n: '3', nome: 'Build', txt: 'The AI builds, tests and double-checks on its own, day and night. Watch the building go up on your phone.' },
+    { n: '4', nome: 'Live', txt: 'Your system goes online with a web address, a QR code and a link to send your team.' },
+    { n: '5', nome: 'Changes', txt: 'Want to change something? Just ask, out loud. It goes live when you approve.' },
   ],
+  etapasNota: 'You just check and approve. On your first project, you connect your accounts (GitHub, Supabase and Vercel) with one click each; Atlas shows you where.',
+  prontoPreco: { valor: 'US$ 590', quando: 'one time, bought inside Atlas, with any plan', gratis: 'Free on Team yearly (1 app) and Master yearly (2 apps).', verPlanos: 'See the plans' },
   fala: { mono: 'No typing needed', titulo: 'Talk like you’re chatting with a friend over dinner.', texto: 'Everything in Atlas can be spoken: what you want, what to change, what you don’t like. It understands, writes it down and shows you to check.', ouvindo: 'Listening… 0:18', citacao: 'Right now people book by text and it’s a mess. I want customers to pick the barber and the time on their own, and I want to see everything on my phone.', entendeu: 'Atlas got it: online booking with barber choice and an owner dashboard.' },
   recebeCab: { mono: 'What you get', titulo: 'Everything you need to build as many systems as you want.' },
   recebe: [

@@ -1,3 +1,4 @@
+// Planos (28/11/2026): `assinatura` = contratar Start, Team ou Master, mensal ou anual (sem implantação).
 // Compra: o botão chama POST /pagamento/checkout (M3) e leva o cliente ao Stripe Checkout da conta do Luiz.
 // Nenhum dado de cartão passa por aqui; o pagamento é todo no gateway.
 
@@ -35,7 +36,7 @@ const MSG = {
 
 /** M31: `mercado: 'us'` = compra em dólar, pela página em inglês (mensagens em inglês). */
 /** M31 ("real só com CPF"): em real, `documento` (CPF ou CNPJ) é obrigatório e vai ao servidor; em dólar, não se pede. */
-export async function iniciarCompra(email: string, cfg: ConfigCompra | null = configCompra(), f: typeof fetch = fetch, versaoAceita: string | null = null, parcelas = 1, segmento?: string, origem?: 'app', mercado?: 'us', documento?: string): Promise<ResultadoCompra> {
+export async function iniciarCompra(email: string, cfg: ConfigCompra | null = configCompra(), f: typeof fetch = fetch, versaoAceita: string | null = null, parcelas = 1, segmento?: string, origem?: 'app', mercado?: 'us', documento?: string, assinatura?: { plano: 'start' | 'team' | 'master'; ciclo: 'mensal' | 'anual' }): Promise<ResultadoCompra> {
   const e = email.trim().toLowerCase()
   const M = mercado === 'us' ? MSG.en : MSG.pt
   if (!versaoAceita) return { ok: false, mensagem: M.aceite }
@@ -47,7 +48,7 @@ export async function iniciarCompra(email: string, cfg: ConfigCompra | null = co
     const r = await f(`${cfg.api}/pagamento/checkout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ conta_id: cfg.contaId, tipo: segmento ? 'prateleira' : 'implantacao', ...(segmento ? { segmento } : {}), email: e, parcelas, aceite_termos: true, versao_termos: versaoAceita, ...(origem ? { origem } : {}), ...(mercado ? { mercado } : {}), ...(doc ? { documento: doc.digitos } : {}) }),
+      body: JSON.stringify({ conta_id: cfg.contaId, ...(assinatura ? { tipo: 'assinatura', plano: assinatura.plano, ciclo: assinatura.ciclo } : { tipo: segmento ? 'prateleira' : 'implantacao', ...(segmento ? { segmento } : {}), parcelas }), email: e, aceite_termos: true, versao_termos: versaoAceita, ...(origem ? { origem } : {}), ...(mercado ? { mercado } : {}), ...(doc ? { documento: doc.digitos } : {}) }),
     })
     const corpo = (await r.json().catch(() => ({}))) as { url?: string; mensagem?: string }
     if (r.ok && corpo.url && corpo.url.startsWith('https://')) return { ok: true, url: corpo.url }

@@ -190,6 +190,8 @@ export class StoreMemoria implements Store {
     this.licencas.push(licenca)
     return { licenca, nova: true }
   }
+  async definirPlanoLicenca(id: string, plano: 'start' | 'team' | 'master', ciclo: 'mensal' | 'anual') { const l = this.licencas.find((x) => x.id === id); if (l) { l.plano = plano; l.ciclo = ciclo } }
+  async planoDaLicenca(id: string) { const l = this.licencas.find((x) => x.id === id); return { plano: l?.plano ?? 'start' as const, ciclo: l?.ciclo ?? 'mensal' as const } }
   async idiomaDaLicenca(id: string) { return this.licencas.find((x) => x.id === id)?.idioma === 'en' ? 'en' as const : 'pt' as const }
   async definirIdiomaLicenca(id: string, idioma: 'pt' | 'en') {
     const l = this.licencas.find((x) => x.id === id)

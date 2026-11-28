@@ -107,7 +107,9 @@ export async function confirmarAtivacao(d: Deps, a: { email: string; codigo: str
   const cliente = a.email.trim() ? await d.store.clientePorEmail(norm(a.email)) : await d.store.clientePorId(link.cliente_id)
   if (!cliente || cliente.id !== link.cliente_id) throw new ErroRegra('codigo_invalido', 'E-mail ou código não conferem. Confira o e-mail e use o código da mensagem mais recente.', 400)
   const lic = await d.store.licencaDoCliente(cliente.id)
-  if (!lic || lic.status === 'cancelada') throw new ErroRegra('sem_licenca', 'Não achamos essa licença. Confira se é o mesmo e-mail da compra.', 404)
+  // Planos (28/11/2026): assinatura encerrada não ativa computador novo; a mensagem leva a contratar de novo.
+  if (lic && lic.status === 'cancelada') throw new ErroRegra('assinatura_encerrada', 'A sua assinatura do Atlas foi encerrada. Para voltar a usar, contrate de novo em atlas-ia.app.br, na parte de planos. As suas obras e o código continuam seus.', 403)
+  if (!lic) throw new ErroRegra('sem_licenca', 'Não achamos essa licença. Confira se é o mesmo e-mail da compra.', 404)
   const atual = await d.store.ativacaoAtiva(lic.id)
   if (atual && atual.computador_hash !== a.computador_hash) {
     throw new ErroRegra('outro_computador', 'Essa licença já está em outro computador. Use "Trocar de computador" no portal.', 409)

@@ -149,7 +149,7 @@ describe('cadastro em inglês (M31)', () => {
     const { container } = montarEn()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome to Atlas! Just 4 quick answers.')
     expect(screen.getAllByRole('button', { name: 'Speak' })).toHaveLength(4)
-    expect(screen.getByText('$1,700')).toBeInTheDocument()
+    expect(screen.getByText('Atlas subscription')).toBeInTheDocument()
     expect((container.textContent ?? '').replace(/PL Participações LTDA/g, '')).not.toMatch(/[ãõçáéíóúâêô]|R\$/)
   })
   test('envia sem cidade e mostra o recado de sucesso em inglês', async () => {

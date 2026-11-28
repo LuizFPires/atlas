@@ -8,7 +8,6 @@ import { sessionIdDaUrl } from './cadastro-api'
 import { LinksLegais } from './Legal'
 import { CampoCidade } from './CampoCidade'
 import type { Idioma } from '../i18n/idioma'
-import { TEXTOS_VENDAS } from './textos-vendas'
 import './web.css'
 
 // M31: o cadastro em inglês (compra em dólar). Em inglês não há cidade/estado do Brasil: são 4 respostas.
@@ -19,7 +18,7 @@ const TX = {
     endereco: 'atlas-ia.app.br/comecar', falta: 'Falta pouco', semProva: 'Para abrir o cadastro, volte pelo botão da página de pagamento: é ele que mostra ao Atlas que a compra é sua.',
     titulo: 'Bem-vindo ao Atlas! Só faltam 5 respostas.', lead: 'Com elas o Atlas te chama pelo nome, já entende o seu negócio e manda o seu acesso por e-mail.',
     dicaB: 'No Atlas, tudo pode ser falado.', dica: 'Aperte o microfone e responda como se estivesse conversando com um amigo na mesa de um restaurante. O Atlas escreve por você.',
-    suaCompra: 'Sua compra', implantacao: 'Implantação do Atlas', valorImpl: `${TEXTOS_VENDAS.pt.preco.valorImplantacao},00`, mensal: 'Manutenção mensal (a partir do 2º mês)', valorMensal: `${TEXTOS_VENDAS.pt.preco.valorMensal},00/mês`, recibo: 'Recibo enviado para o seu e-mail',
+    suaCompra: 'Sua compra', implantacao: 'Assinatura do Atlas', valorImpl: 'Paga', mensal: 'Renova sozinha no cartão; você cancela quando quiser', valorMensal: '', recibo: 'Recibo enviado para o seu e-mail',
     pronto: (n: string) => `Pronto, ${n}! Olhe o seu e-mail.`, mandamos: 'Mandamos o seu acesso para', daCompra: 'o e-mail da sua compra', mandamos2: ', o e-mail que você usou para pagar. Ele chega em até 1 minuto. Abra no computador onde você vai construir.',
     diferente: 'O e-mail que você digitou é diferente do da compra, então o acesso foi para o da compra.', caraLead: 'Agora falta pouco para o seu app ficar com a sua cara: nome, logo e duas cores.', cara: 'Deixar o app com a minha cara',
     avisoEmail: AVISO_EMAIL, ajuda: 'Dentro do Atlas, a Ajuda do Atlas te guia no que precisar.',
@@ -32,7 +31,7 @@ const TX = {
     endereco: 'use-atlas-ai.com/start', falta: 'Almost there', semProva: 'To open sign-up, come back through the button on the payment page: that’s how Atlas knows the purchase is yours.',
     titulo: 'Welcome to Atlas! Just 4 quick answers.', lead: 'With them Atlas calls you by name, already understands your business and emails you your access.',
     dicaB: 'In Atlas, everything can be spoken.', dica: 'Tap the microphone and answer like you’re chatting with a friend over dinner. Atlas writes it down for you.',
-    suaCompra: 'Your purchase', implantacao: 'Atlas setup', valorImpl: TEXTOS_VENDAS.en.preco.valorImplantacao, mensal: 'Monthly plan (from month 2)', valorMensal: `${TEXTOS_VENDAS.en.preco.valorMensal}/month`, recibo: 'Receipt sent to your email',
+    suaCompra: 'Your purchase', implantacao: 'Atlas subscription', valorImpl: 'Paid', mensal: 'Renews on its own by card; cancel anytime', valorMensal: '', recibo: 'Receipt sent to your email',
     pronto: (n: string) => `Done, ${n}! Check your email.`, mandamos: 'We sent your access to', daCompra: 'your purchase email', mandamos2: ', the email you paid with. It arrives within 1 minute. Open it on the computer where you’ll build.',
     diferente: 'The email you typed is different from the purchase one, so the access went to the purchase email.', caraLead: 'Almost done making the app yours: name, logo and two colors.', cara: 'Make the app mine',
     avisoEmail: 'Can’t find the email? Also check the Promotions and Updates tabs in Gmail and your spam folder.', ajuda: 'Inside Atlas, the Atlas Help walks you through anything you need.',

@@ -1,0 +1,90 @@
+// Planos do Atlas (Luiz, 28/11/2026): sem implantação. Mensal ou anual (12 meses com 20% de desconto), mesmo número em real
+// e em dólar. Mesmos valores do servidor (supabase/functions/_shared/pagamento/config.ts: PLANOS_ATLAS, valorDoPlano).
+// Start = usar na sua empresa · Team = começar a vender · Master = o Atlas completo.
+
+export type IdPlano = 'start' | 'team' | 'master'
+export type Ciclo = 'mensal' | 'anual'
+
+export const MENSAL: Record<IdPlano, number> = { start: 197, team: 297, master: 397 }
+export const DESCONTO_ANUAL = 0.2
+/** Apps prontos da prateleira inclusos só no anual (Team 1, Master 2); os outros custam VALOR_APP_PRONTO cada. */
+export const APPS_ANUAL: Record<IdPlano, number> = { start: 0, team: 1, master: 2 }
+export const VALOR_APP_PRONTO = 590
+export const PLANOS: IdPlano[] = ['start', 'team', 'master']
+
+export const valorAnual = (p: IdPlano) => Math.round(MENSAL[p] * 12 * (1 - DESCONTO_ANUAL) * 100) / 100
+/** Quanto sai por mês no anual (só para mostrar). */
+export const mensalNoAnual = (p: IdPlano) => Math.round((valorAnual(p) / 12) * 100) / 100
+
+/** Dinheiro no jeito de cada página: R$ 1.891,20 · US$ 1,891.20 (sem centavos quando é inteiro). */
+export function dinheiro(v: number, en = false): string {
+  const inteiro = Number.isInteger(v)
+  const n = v.toLocaleString(en ? 'en-US' : 'pt-BR', { minimumFractionDigits: inteiro ? 0 : 2, maximumFractionDigits: 2 })
+  return `${en ? 'US$' : 'R$'} ${n}`
+}
+
+export interface TextoPlano { nome: string; resumo: string; para: string; destaque?: string }
+export interface LinhaTabela { item: string; ajuda?: string; valores: [string | boolean, string | boolean, string | boolean] }
+
+export const TEXTOS_PLANOS = {
+  pt: {
+    mono: 'Planos',
+    titulo: 'Escolha até onde o seu sistema vai.',
+    texto: 'Sem taxa de implantação. Você assina, instala e começa a primeira obra no mesmo dia. Parou de pagar, o Atlas para; o seu sistema e o código continuam seus.',
+    mensal: 'Mensal', anual: 'Anual', selo: '−20%',
+    porMes: '/mês', porAno: '/ano', noAnual: (v: string) => `${v} por mês no anual`, cobradoAnual: (v: string) => `cobrado ${v} por ano`,
+    apps: (n: number, v: string) => (n === 1 ? `1 app pronto incluso (vale ${v})` : `${n} apps prontos inclusos (valem ${v})`),
+    assinar: (nome: string) => `Assinar o ${nome}`,
+    tabelaTitulo: 'Compare os planos',
+    sim: 'Incluso', nao: 'Não incluso',
+    avisoClaude: 'Cada computador usa a conta do Claude da sua empresa. No Team e no Master, para construir em mais de um computador ao mesmo tempo, use um plano maior do Claude ou uma conta do Claude por computador: dois computadores na mesma conta dividem a mesma cota.',
+    planos: {
+      start: { nome: 'Start', resumo: 'Para usar na sua empresa', para: 'Organize a sua empresa com sistemas feitos do seu jeito, para você e a sua equipe.' },
+      team: { nome: 'Team', resumo: 'Para começar a vender', para: 'Venda o seu sistema para outras empresas, com página de vendas, cobrança e painel do dono.', destaque: 'Mais escolhido' },
+      master: { nome: 'Master', resumo: 'O Atlas completo', para: 'Vários sistemas à venda, nas lojas da Apple e do Google, no Brasil e fora dele.' },
+    } as Record<IdPlano, TextoPlano>,
+    linhas: [
+      { item: 'Sistemas para a sua empresa', ajuda: 'Quantos quiser, um de cada vez por computador.', valores: ['Sem limite', 'Sem limite', 'Sem limite'] },
+      { item: 'Comandar o Atlas pelo celular', valores: [true, true, true] },
+      { item: 'Equipe com login, endereço grátis ou domínio próprio, app no celular', valores: [true, true, true] },
+      { item: 'Computadores construindo ao mesmo tempo', valores: ['1', 'Até 2', 'Até 4'] },
+      { item: 'Testar a ideia com pessoas simuladas', valores: ['Até 100', 'Até 500', 'Até 1.000'] },
+      { item: 'Entrevistar as pessoas do teste', valores: [false, false, true] },
+      { item: 'Vender o sistema para outras empresas', ajuda: 'Página de vendas, cobrança na sua conta e painel do dono.', valores: [false, '1 sistema', 'Sem limite'] },
+      { item: 'App Store e Google Play', valores: [false, false, true] },
+      { item: 'Vender fora do Brasil (inglês e dólar)', valores: [false, false, true] },
+      { item: 'E-mails com o seu domínio', valores: [false, false, true] },
+      { item: 'Apps prontos inclusos no plano anual', valores: ['—', '1', '2'] },
+    ] as LinhaTabela[],
+  },
+  en: {
+    mono: 'Plans',
+    titulo: 'Choose how far your system goes.',
+    texto: 'No setup fee. Subscribe, install and start your first build the same day. If you stop paying, Atlas stops; your system and its code stay yours.',
+    mensal: 'Monthly', anual: 'Yearly', selo: '−20%',
+    porMes: '/month', porAno: '/year', noAnual: (v: string) => `${v} a month, billed yearly`, cobradoAnual: (v: string) => `billed ${v} a year`,
+    apps: (n: number, v: string) => (n === 1 ? `1 ready-made app included (worth ${v})` : `${n} ready-made apps included (worth ${v})`),
+    assinar: (nome: string) => `Get ${nome}`,
+    tabelaTitulo: 'Compare the plans',
+    sim: 'Included', nao: 'Not included',
+    avisoClaude: 'Each computer uses your company’s Claude account. On Team and Master, to build on more than one computer at once, use a bigger Claude plan or one Claude account per computer: two computers on the same account share the same usage.',
+    planos: {
+      start: { nome: 'Start', resumo: 'For your own business', para: 'Run your business with systems made your way, for you and your team.' },
+      team: { nome: 'Team', resumo: 'To start selling', para: 'Sell your system to other businesses, with a sales page, billing and an owner’s dashboard.', destaque: 'Most popular' },
+      master: { nome: 'Master', resumo: 'The full Atlas', para: 'Many systems for sale, on the Apple and Google stores, in Brazil and abroad.' },
+    } as Record<IdPlano, TextoPlano>,
+    linhas: [
+      { item: 'Systems for your business', ajuda: 'As many as you want, one at a time per computer.', valores: ['Unlimited', 'Unlimited', 'Unlimited'] },
+      { item: 'Run Atlas from your phone', valores: [true, true, true] },
+      { item: 'Team logins, free address or your own domain, phone app', valores: [true, true, true] },
+      { item: 'Computers building at the same time', valores: ['1', 'Up to 2', 'Up to 4'] },
+      { item: 'Test the idea with simulated people', valores: ['Up to 100', 'Up to 500', 'Up to 1,000'] },
+      { item: 'Interview the people in the test', valores: [false, false, true] },
+      { item: 'Sell the system to other businesses', ajuda: 'Sales page, billing to your account and owner’s dashboard.', valores: [false, '1 system', 'Unlimited'] },
+      { item: 'App Store and Google Play', valores: [false, false, true] },
+      { item: 'Sell outside Brazil (English and dollars)', valores: [false, false, true] },
+      { item: 'Emails from your own domain', valores: [false, false, true] },
+      { item: 'Ready-made apps included on yearly', valores: ['—', '1', '2'] },
+    ] as LinhaTabela[],
+  },
+}

@@ -11,6 +11,8 @@ import type { Idioma } from '../i18n/idioma'
 import { BlocoDegustacao } from './Degustacao'
 import type { DegustacaoApi } from './degustacao-api'
 import { LinksLegais } from './Legal'
+import { PlanosVendas } from './PlanosVendas'
+import type { Ciclo, IdPlano } from './planos'
 import './web.css'
 
 function Comprar({ onComprar, className = '', children }: { onComprar: () => void; className?: string; children: ReactNode }) {
@@ -18,7 +20,7 @@ function Comprar({ onComprar, className = '', children }: { onComprar: () => voi
 }
 
 /** Página de vendas (F00 em português, F00VendasEN em inglês — M31). `onComprar` abre a compra no gateway do cliente. */
-export function Vendas({ onComprar, onComprarPronto, extra, degustacaoApi, idioma = 'pt' }: { onComprar: () => void; onComprarPronto?: (segmento: SegmentoPronto) => void; extra?: ReactNode; degustacaoApi?: DegustacaoApi; idioma?: Idioma }) {
+export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'pt' }: { onComprar: () => void; /** Planos (28/11/2026): assinar o plano escolhido. Sem isto, leva aos planos. */ onAssinar?: (plano: IdPlano, ciclo: Ciclo) => void; onComprarPronto?: (segmento: SegmentoPronto) => void; extra?: ReactNode; degustacaoApi?: DegustacaoApi; idioma?: Idioma }) {
   const { tema } = useTema()
   const T = TEXTOS_VENDAS[idioma]
   const en = idioma === 'en'
@@ -115,12 +117,12 @@ export function Vendas({ onComprar, onComprarPronto, extra, degustacaoApi, idiom
               <Bolinha icone={x.icone} tamanho={44} />
               <b>{x.nome}</b>
               <span>{x.txt}</span>
-              <div className="v-pronto-preco"><b>{T.precoPronto.avista}</b><small>+ {T.precoPronto.mensalidade}{T.pronto.mes}</small></div>
-              <button type="button" className="v-acao v-acao--pequeno" aria-label={T.pronto.aria(x.nome)} onClick={() => (onComprarPronto ?? onComprar)(x.segmento)}>{T.pronto.comecar} <Icone nome="seta" /></button>
+              <div className="v-pronto-preco"><b>{T.prontoPreco.valor}</b><small className="v-pronto-quando">{T.prontoPreco.quando}</small></div>
+              <a className="v-acao v-acao--pequeno" href="#preco" aria-label={`${T.prontoPreco.verPlanos}: ${x.nome}`}>{T.prontoPreco.verPlanos} <Icone nome="seta" /></a>
             </div>
           ))}
         </div>
-        <p className="v-pronto-aviso"><b>{T.pronto.avisoNegrito}</b> {T.pronto.aviso}</p>
+        <p className="v-pronto-aviso"><b>{T.prontoPreco.gratis}</b> <b>{T.pronto.avisoNegrito}</b> {T.pronto.aviso}</p>
       </section>
 
       <section id="como-funciona" className="v-sec v-band">
@@ -130,6 +132,7 @@ export function Vendas({ onComprar, onComprarPronto, extra, degustacaoApi, idiom
             <div key={e.n} className="v-card" style={{ gap: 10 }}><span className="v-num v-num--p">{e.n}</span><b style={{ fontSize: 19 }}>{e.nome}</b><span>{e.txt}</span></div>
           ))}
         </div>
+        <p className="v-etapas-nota">{T.etapasNota}</p>
       </section>
 
       {/* M31: os agentes e o teste grátis ainda só existem em português; ficam fora do inglês até a linha de produção falar inglês. */}
@@ -148,7 +151,7 @@ export function Vendas({ onComprar, onComprarPronto, extra, degustacaoApi, idiom
         </div>
       </section>
 
-      <section id="recebe" className="v-sec v-band v-recebe">
+      <section id="recebe" className="v-sec v-band">
         <div>
           <span className="v-mono">{T.recebeCab.mono}</span>
           <h2>{T.recebeCab.titulo}</h2>
@@ -156,20 +159,9 @@ export function Vendas({ onComprar, onComprarPronto, extra, degustacaoApi, idiom
             <div key={r.t} className="v-item"><span className="v-check"><Icone nome="check" tamanho={14} /></span><span><b>{r.t}</b> <span className="v-mute">{r.d}</span></span></div>
           ))}
         </div>
-        <div id="preco" className="v-preco">
-          <span className="v-mono">{T.preco.mono}</span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <small>{T.preco.implantacao}</small>
-            <span className="v-preco-valor">{T.preco.valorImplantacao}</span>
-            <small>{T.preco.formas}</small>
-          </div>
-          <div className="v-linha" />
-          <div className="v-mensal"><span>{T.preco.mensal}</span><b>{T.preco.valorMensal}<small>{T.preco.mes}</small></b></div>
-          <small style={{ lineHeight: 1.5, fontSize: 14 }}>{T.preco.inclui}</small>
-          <div className="v-aviso" role="note" aria-label={T.avisoClaude.aria}><b>{T.avisoClaude.titulo}.</b> {T.avisoClaude.texto}</div>
-          <Comprar onComprar={onComprar}>{T.construir} <Icone nome="seta" /></Comprar>
-        </div>
       </section>
+
+      <PlanosVendas en={en} avisoClaude={T.avisoClaude} onAssinar={(p, c) => (onAssinar ? onAssinar(p, c) : onComprar())} />
 
       <section className="v-sec">
         <div className="v-cab"><span className="v-mono">{T.quem.mono}</span><h2>{T.quem.titulo}</h2></div>

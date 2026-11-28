@@ -123,3 +123,25 @@ describe('compra em dólar (M31)', () => {
     expect(screen.getByRole('dialog').textContent).not.toMatch(/[ãõçáéíóúâêô]|R\$|Pix/)
   })
 })
+
+describe('planos (28/11/2026)', () => {
+  test('assinatura: manda tipo assinatura, plano e ciclo, sem parcelas', async () => {
+    const f = vi.fn(() => resp(200, { url: 'https://checkout.stripe.com/c/pay/cs_p' }))
+    await iniciarCompra('ana@loja.com', cfg, f as unknown as typeof fetch, '1.0', 1, undefined, undefined, undefined, '52998224725', { plano: 'team', ciclo: 'anual' })
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+    const corpo = JSON.parse(init.body as string)
+    expect(corpo).toMatchObject({ tipo: 'assinatura', plano: 'team', ciclo: 'anual', documento: '52998224725' })
+    expect('parcelas' in corpo).toBe(false)
+  })
+  test('modal do plano: mostra o plano, o valor do ano, que é no cartão e renova sozinho; sem parcelas', () => {
+    render(<ModalCompra aberto plano="team" ciclo="anual" onFechar={() => {}} abrirPagamento={() => {}} />)
+    expect(screen.getByText(/Team/)).toBeInTheDocument()
+    expect(screen.getByText(/R\$\s2\.851,20 por ano/)).toBeInTheDocument()
+    expect(screen.getByText(/renova sozinho/i)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+  test('modal do plano em inglês: US$ 197 por mês', () => {
+    render(<ModalCompra idioma="en" aberto plano="start" ciclo="mensal" onFechar={() => {}} abrirPagamento={() => {}} />)
+    expect(screen.getByText(/US\$ 197 a month/)).toBeInTheDocument()
+  })
+})

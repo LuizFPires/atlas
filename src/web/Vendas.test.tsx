@@ -11,10 +11,12 @@ const montar = (onComprar = vi.fn()) => {
 test('mostra as seções da página de vendas e o preço confirmado', () => {
   montar()
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sem saber programar')
-  for (const t of ['Se dá para explicar, dá para construir.', 'Fazer um sistema é igual construir uma casa.', 'Perguntas de quem nunca programou']) {
+  for (const t of ['Se dá para explicar, dá para construir.', 'O Atlas faz o resto, da ideia até o sistema no ar.', 'Escolha até onde o seu sistema vai.', 'Perguntas de quem nunca programou']) {
     expect(screen.getByRole('heading', { name: t })).toBeInTheDocument()
   }
-  expect(screen.getByText('R$ 4.800')).toBeInTheDocument()
+  // Planos (28/11/2026): sem implantação.
+  expect(screen.queryByText('R$ 4.800')).toBeNull()
+  expect(screen.queryByText(/Implantação/)).toBeNull()
   expect(screen.getByText(/Espaço para depoimentos reais/)).toBeInTheDocument()
   expect(screen.getAllByAltText(/canteiro 3D/i).length).toBeGreaterThan(0)
 })
@@ -31,14 +33,28 @@ test('não usa emoji nem promete atendimento humano', () => {
   expect(container.textContent).not.toMatch(/atendente|suporte humano|falar com (uma )?pessoa/i)
 })
 
-test('vitrine Comece pronto: 4 segmentos, preço e botão que abre a compra do segmento', async () => {
-  const onComprarPronto = vi.fn()
-  render(<TemaProvider><Vendas onComprar={vi.fn()} onComprarPronto={onComprarPronto} /></TemaProvider>)
-  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getByRole('button', { name: `Começar pronto: ${n}` })).toBeInTheDocument()
-  expect(screen.getAllByText('R$ 7.300')).toHaveLength(4)
+test('vitrine Comece pronto: 4 segmentos a R$ 590 comprados dentro do Atlas, grátis no anual do Team e do Master', () => {
+  render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
+  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getByRole('link', { name: `Ver os planos: ${n}` })).toHaveAttribute('href', '#preco')
+  expect(screen.getAllByText('R$ 590')).toHaveLength(4)
+  expect(screen.getByText(/Grátis no Team anual \(1 app\) e no Master anual \(2 apps\)/)).toBeInTheDocument()
   expect(screen.getByText(/de uma empresa só/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Começar pronto: Mercearia' }))
-  expect(onComprarPronto).toHaveBeenCalledWith('mercearia')
+})
+
+test('planos: Start, Team e Master; anual com 20% e o valor do ano; tabela compara; assinar manda plano e ciclo', async () => {
+  const onAssinar = vi.fn()
+  render(<TemaProvider><Vendas onComprar={vi.fn()} onAssinar={onAssinar} /></TemaProvider>)
+  for (const n of ['Start', 'Team', 'Master']) expect(screen.getByRole('article', { name: n })).toBeInTheDocument()
+  expect(screen.getByText('cobrado R$ 2.851,20 por ano')).toBeInTheDocument()
+  expect(screen.getByText(/2 apps prontos inclusos \(valem R\$ 1\.180\)/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Mensal' }))
+  expect(screen.getByText('R$ 297')).toBeInTheDocument()
+  expect(screen.queryByText(/apps? prontos? inclusos?/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: /Assinar o Master/ }))
+  expect(onAssinar).toHaveBeenCalledWith('master', 'mensal')
+  const tabela = screen.getByRole('table', { name: 'Compare os planos' })
+  expect(tabela).toHaveTextContent('Comandar o Atlas pelo celular')
+  expect(tabela).toHaveTextContent('Até 1.000')
 })
 
 test('perto do preço: o Atlas só funciona com uma assinatura do Claude, paga à parte, e plano maior anda mais rápido', () => {
@@ -76,11 +92,12 @@ test('seção dos agentes: o mestre de obras coordena especialistas de mesa limp
 describe('página em inglês (M31)', () => {
   const montarEn = () => render(<TemaProvider><Vendas onComprar={vi.fn()} idioma="en" /></TemaProvider>)
 
-  test('título, preço em dólar e app pronto a $2,400', () => {
+  test('título, planos em dólar e app pronto a US$ 590', () => {
     montarEn()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('No coding required.')
-    expect(screen.getByText('$1,700')).toBeInTheDocument()
-    expect(screen.getAllByText('$2,400').length).toBe(4)
+    expect(screen.queryByText('$1,700')).toBeNull()
+    expect(screen.getAllByText('US$ 590').length).toBe(4)
+    expect(screen.getByText('billed US$ 2,851.20 a year')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'If you can explain it, you can build it.' })).toBeInTheDocument()
   })
 

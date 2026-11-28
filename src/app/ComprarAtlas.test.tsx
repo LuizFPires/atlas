@@ -15,10 +15,11 @@ function montar(iniciar: Iniciar = vi.fn(async () => ({ ok: true as const, url: 
 const aceitar = () => userEvent.click(screen.getByRole('checkbox'))
 const ir = () => userEvent.click(screen.getByRole('button', { name: /Ir para o pagamento/ }))
 
-test('mostra o preço do site e o e-mail da ativação, que não pode ser trocado', () => {
+test('mostra os planos do site (Team anual marcado) e o e-mail da ativação, que não pode ser trocado', () => {
   montar()
   expect(screen.getByRole('dialog', { name: 'Ficar com o Atlas' })).toBeInTheDocument()
-  expect(screen.getByText(/À vista: R\$\s4\.800,00\..*R\$ 200\/mês/)).toBeInTheDocument()
+  expect(screen.getByRole('radio', { name: /Team/ })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByText(/Atlas Team: R\$ 2\.851,20 por ano/)).toBeInTheDocument()
   expect(screen.getByText(EMAIL)).toBeInTheDocument()
   // O e-mail não é campo: só o CPF/CNPJ ("real só com CPF", M31).
   expect(screen.getAllByRole('textbox')).toHaveLength(1)
@@ -39,14 +40,16 @@ test('dá para ler a Política de Privacidade e os Termos de Uso sem sair do app
   expect(screen.getByRole('region', { name: 'Política de Privacidade' })).toBeInTheDocument()
 })
 
-test('com aceite: pede o pagamento com o e-mail fixo, as parcelas escolhidas, a versão dos termos e a origem "app", e abre a Stripe', async () => {
+test('com aceite: pede o pagamento com o e-mail fixo, o plano e o ciclo escolhidos, a versão dos termos e a origem "app", e abre a Stripe', async () => {
   const { iniciar, abrirPagamento, onPagamentoAberto } = montar()
   await userEvent.type(screen.getByLabelText(/CPF ou CNPJ/), '52998224725')
   expect(screen.getByLabelText(/CPF ou CNPJ/)).toHaveValue('529.982.247-25')
-  await userEvent.selectOptions(screen.getByRole('combobox'), '3')
+  await userEvent.click(screen.getByRole('button', { name: 'Mensal' }))
+  await userEvent.click(screen.getByRole('radio', { name: /Master/ }))
+  expect(screen.getByText(/Atlas Master: R\$ 397 por mês, no cartão/)).toBeInTheDocument()
   await aceitar()
   await ir()
-  expect(iniciar).toHaveBeenCalledWith({ email: EMAIL, parcelas: 3, versaoTermos: VERSAO_TERMOS, origem: 'app', documento: '529.982.247-25' })
+  expect(iniciar).toHaveBeenCalledWith({ email: EMAIL, plano: 'master', ciclo: 'mensal', versaoTermos: VERSAO_TERMOS, origem: 'app', documento: '529.982.247-25' })
   expect(abrirPagamento).toHaveBeenCalledWith(URL_PAGAMENTO)
   expect(onPagamentoAberto).toHaveBeenCalledTimes(1)
   expect(await screen.findByRole('status')).toHaveTextContent('Abri a página de pagamento no seu navegador. Quando você pagar, eu aviso aqui.')

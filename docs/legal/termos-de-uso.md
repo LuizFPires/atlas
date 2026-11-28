@@ -1,6 +1,6 @@
 # Termos de Uso do Atlas
 
-**Versão 1.2 · 25 de novembro de 2026**
+**Versão 1.3 · 28 de novembro de 2026**
 
 Estes Termos regulam a contratação e o uso do Atlas, oferecido por **PL Participações LTDA**, CNPJ 30.484.256/0001-82, com sede na Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, CEP 30411-516 ("PL Participações LTDA", "nós"), pelo site **atlas-ia.app.br**. Quem contrata o Atlas é chamado aqui de "Cliente" ou "você".
 
@@ -19,9 +19,16 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 ## 2. Contratação e preço
 
-2.1. A contratação tem duas partes:
-- (a) **Implantação**, paga uma única vez: R$ 4.800,00 (quatro mil e oitocentos reais). Inclui a licença do Atlas, o curso e o treinamento em formato digital, e a configuração guiada.
-- (b) **Manutenção mensal**: R$ 200,00 (duzentos reais) por mês, cobrada a partir do 2º mês. Inclui as atualizações do Atlas, o portal da conta e a Ajuda do Atlas.
+2.1. A contratação é uma **assinatura**, sem taxa de implantação, em um destes planos:
+- (a) **Start**: R$ 197,00 (cento e noventa e sete reais) por mês;
+- (b) **Team**: R$ 297,00 (duzentos e noventa e sete reais) por mês;
+- (c) **Master**: R$ 397,00 (trezentos e noventa e sete reais) por mês.
+
+2.1.1. Cada plano pode ser pago por mês ou por ano. No pagamento anual, o valor é o de 12 (doze) meses com 20% (vinte por cento) de desconto, cobrado de uma vez. O que cada plano inclui está descrito na página de planos do Atlas no momento da contratação.
+
+2.1.2. O primeiro período (mês ou ano) é pago na contratação. A assinatura renova sozinha no cartão de crédito ao fim de cada período, até o Cliente cancelar.
+
+2.1.3. Os apps prontos da prateleira custam R$ 590,00 (quinhentos e noventa reais) cada, pagos uma vez, dentro do Atlas. Nos planos anuais, o Team inclui 1 (um) e o Master inclui 2 (dois), enquanto a assinatura estiver ativa.
 
 2.2. Os pagamentos são processados por Stripe. A PL Participações LTDA não armazena dados de cartão.
 
@@ -31,7 +38,7 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 - contas de desenvolvedor da Apple e do Google;
 - planos pagos de GitHub, Supabase, Vercel ou outros serviços, se o Cliente precisar.
 
-2.4. Os valores da manutenção podem ser reajustados uma vez a cada 12 meses pelo IPCA (ou índice que o substitua), com aviso de pelo menos 30 dias por e-mail.
+2.4. Os valores da assinatura podem ser reajustados uma vez a cada 12 meses pelo IPCA (ou índice que o substitua), com aviso de pelo menos 30 dias por e-mail.
 
 ## 3. Direito de arrependimento
 
@@ -43,20 +50,20 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 3.4. O teste grátis do Atlas não inclui a entrega em produção: as Obras feitas no teste ficam em prévia.
 
-## 4. Manutenção mensal, atraso e cancelamento
+## 4. Assinatura, atraso e cancelamento
 
-4.1. A manutenção mensal não tem fidelidade. O Cliente pode cancelá-la a qualquer momento no portal da conta, e o cancelamento vale a partir do próximo ciclo de cobrança.
+4.1. A assinatura não tem fidelidade. O Cliente pode cancelá-la a qualquer momento no portal da conta, e o cancelamento vale a partir do próximo ciclo de cobrança (no plano anual, ao fim do ano já pago).
 
-4.2. Se a mensalidade atrasar, o Cliente recebe lembretes por e-mail. Depois de **7 (sete) dias** de atraso, o acesso ao Atlas é pausado até a regularização.
+4.2. Se o pagamento da assinatura não passar, o Cliente recebe lembretes por e-mail. Depois de **7 (sete) dias** sem pagamento, o Atlas para de funcionar e mostra apenas a opção de contratar de novo, até a regularização.
 
-4.3. Cancelar ou pausar a manutenção **não afeta as Obras já construídas**: o código, os dados e os sistemas publicados continuam do Cliente, nas contas dele (item 7). O que deixa de funcionar é o uso do Atlas para construir, mudar ou publicar Obras.
+4.3. Cancelar ou pausar a assinatura **não afeta as Obras já construídas**: o código, os dados e os sistemas publicados continuam do Cliente, nas contas dele (item 7). O que deixa de funcionar é o uso do Atlas para construir, mudar ou publicar Obras.
 
-4.4. O valor da Implantação não é reembolsável depois do prazo do item 3, porque corresponde ao curso, ao treinamento e à configuração já disponibilizados.
+4.4. Depois do prazo do item 3, os valores já pagos (inclusive o do plano anual e o dos apps prontos) não são reembolsados; o Cliente continua usando o Atlas até o fim do período pago.
 
 ## 5. O que o Cliente precisa ter e fazer
 
 5.1. Para usar o Atlas, o Cliente precisa de:
-- (a) um computador com Windows 10 ou 11 e acesso à internet;
+- (a) um computador com Windows 10 ou 11, ou um Mac, e acesso à internet;
 - (b) uma assinatura ativa do Claude, em plano que permita o uso do Claude Code;
 - (c) contas próprias nos serviços indicados pelo Atlas (como GitHub, Supabase e Vercel).
 
