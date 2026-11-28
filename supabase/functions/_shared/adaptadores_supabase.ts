@@ -300,6 +300,8 @@ export function criarStoreSupabase() {
 
     // ── ativações e trocas ──
     ativacaoAtiva: (lid: string) => um(t('ativacoes').select(C_ATIVACAO).eq('licenca_id', lid).eq('ativo', true), ativacao),
+    ativacaoDoComputador: (lid: string, hash: string) => um(t('ativacoes').select(C_ATIVACAO).eq('licenca_id', lid).eq('computador_hash', hash).eq('ativo', true), ativacao),
+    async ativacoesAtivas(lid: string) { return ((ok(await t('ativacoes').select(C_ATIVACAO).eq('licenca_id', lid).eq('ativo', true), 'ativacoesAtivas') as any[]) ?? []).map(ativacao) },
     async computadorJaTestou(hmac: string, licencaIdAtual: string) { return (await rpc('computador_ja_testou', { p_hmac: hmac, p_licenca: licencaIdAtual })) === true },
     async registrarDispositivoTeste(hmac: string, licencaId: string, quando: Date) {
       return (await rpc('registrar_dispositivo_teste', { p_hmac: hmac, p_licenca: licencaId, p_quando: iso(quando) })) === true

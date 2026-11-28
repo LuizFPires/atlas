@@ -44,7 +44,7 @@ function urlOficial(url, hosts = HOSTS_OFICIAIS) {
 /**
  * Links que a janela do Atlas pode abrir no navegador do computador (Rafael, 28/11/2026: "Mandar pelo WhatsApp" e "Abrir o
  * sistema" não faziam nada, porque a janela negava todo link novo). Só https, sem usuário/senha/porta, e só: WhatsApp
- * (wa.me), o endereço grátis da Vercel (*.vercel.app), o domínio próprio do sistema (.com.br) e os sites oficiais.
+ * (wa.me), o endereço grátis da Vercel (*.vercel.app), o domínio próprio do sistema (.com.br) os sites oficiais e a página de planos do Atlas.
  * Devolve a URL normalizada ou null.
  */
 function linkParaFora(url) {
@@ -52,7 +52,7 @@ function linkParaFora(url) {
   try { u = new URL(String(url)) } catch { return null }
   if (u.protocol !== 'https:' || u.username || u.password || u.port !== '') return null
   const h = u.hostname.toLowerCase()
-  const ok = h === 'wa.me' || h === 'api.whatsapp.com' || /^[a-z0-9-]+\.vercel\.app$/.test(h) || /^(?:www\.)?[a-z0-9-]+\.com\.br$/.test(h) || HOSTS_OFICIAIS.includes(h)
+  const ok = h === 'wa.me' || h === 'api.whatsapp.com' || /^[a-z0-9-]+\.vercel\.app$/.test(h) || /^(?:www\.)?[a-z0-9-]+\.com\.br$/.test(h) || HOSTS_OFICIAIS.includes(h) || h === 'atlas-ia.app.br' || h === 'use-atlas-ai.com'
   return ok ? u.toString() : null
 }
 

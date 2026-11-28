@@ -56,7 +56,7 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 4.2. Se o pagamento da assinatura não passar, o Cliente recebe lembretes por e-mail. Depois de **7 (sete) dias** sem pagamento, o Atlas para de funcionar e mostra apenas a opção de contratar de novo, até a regularização.
 
-4.3. Cancelar ou pausar a assinatura **não afeta as Obras já construídas**: o código, os dados e os sistemas publicados continuam do Cliente, nas contas dele (item 7). O que deixa de funcionar é o uso do Atlas para construir, mudar ou publicar Obras.
+4.3. Sem a assinatura ativa, as Obras já publicadas **continuam funcionando para os clientes do Cliente**, mas deixam de receber melhorias e correções pelo Atlas. A área do dono de cada Obra mostra um aviso fixo e, depois de 30 (trinta) dias sem a assinatura, passa a funcionar de forma limitada até a regularização. Fora isso, cancelar ou pausar a assinatura **não afeta as Obras já construídas**: o código, os dados e os sistemas publicados continuam do Cliente, nas contas dele (item 7). O que deixa de funcionar é o uso do Atlas para construir, mudar ou publicar Obras.
 
 4.4. Depois do prazo do item 3, os valores já pagos (inclusive o do plano anual e o dos apps prontos) não são reembolsados; o Cliente continua usando o Atlas até o fim do período pago.
 

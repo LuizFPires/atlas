@@ -1,6 +1,7 @@
 // Item 3 — ativação por e-mail + código de 6 dígitos. 1 licença = 1 computador ativo.
 import { codigo6, hmac, iguais, sha256, tokenAleatorio } from './cripto.ts'
 import { consumirLinkOuFalha, validarLink } from './links.ts'
+import { COMPUTADORES, planoDaLicencaOu } from './planos.ts'
 import { type Deps, ErroRegra, type Finalidade, HASH_RE } from './tipos.ts'
 
 export const VALIDADE_CODIGO_MS = 10 * 60_000
@@ -110,9 +111,15 @@ export async function confirmarAtivacao(d: Deps, a: { email: string; codigo: str
   // Planos (28/11/2026): assinatura encerrada não ativa computador novo; a mensagem leva a contratar de novo.
   if (lic && lic.status === 'cancelada') throw new ErroRegra('assinatura_encerrada', 'A sua assinatura do Atlas foi encerrada. Para voltar a usar, contrate de novo em atlas-ia.app.br, na parte de planos. As suas obras e o código continuam seus.', 403)
   if (!lic) throw new ErroRegra('sem_licenca', 'Não achamos essa licença. Confira se é o mesmo e-mail da compra.', 404)
-  const atual = await d.store.ativacaoAtiva(lic.id)
-  if (atual && atual.computador_hash !== a.computador_hash) {
-    throw new ErroRegra('outro_computador', 'Essa licença já está em outro computador. Use "Trocar de computador" no portal.', 409)
+  // Planos (0041): Start 1 computador, Team até 2, Master até 4. O mesmo computador ativando de novo não conta como outro.
+  const atual = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
+  if (!atual) {
+    const limite = COMPUTADORES[planoDaLicencaOu(lic)]
+    if ((await d.store.ativacoesAtivas(lic.id)).length >= limite) {
+      throw new ErroRegra('outro_computador', limite === 1
+        ? 'Essa licença já está em outro computador. Use "Trocar de computador" no portal.'
+        : `O seu plano já está em ${limite} computadores, que é o limite dele. Desligue um no portal ("Trocar de computador") ou suba de plano.`, 409)
+    }
   }
   // 1 degustação por computador (só teste grátis; compra e cortesia manual do gestor não entram). Antes de gastar o código.
   const dispositivo = ehTesteGratis(lic) ? await hashDispositivo(d, a.computador_hash) : null

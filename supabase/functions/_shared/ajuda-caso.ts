@@ -30,7 +30,7 @@ export async function registrarCasoAjuda(
   const cliente = await d.store.clientePorEmail(a.email.trim().toLowerCase())
   const lic = cliente && !cliente.excluido_em ? await d.store.licencaDoCliente(cliente.id) : null
   if (!cliente || !lic) throw negado()
-  const ativa = await d.store.ativacaoAtiva(lic.id)
+  const ativa = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
   const hashToken = await sha256(a.token_dispositivo || '-')
   if (!ativa || ativa.computador_hash !== a.computador_hash || !ativa.token_hash || !iguais(hashToken, ativa.token_hash)) throw negado()
   if (!(await d.store.tentarEvento(`ajuda-caso:${lic.id}`, 10, 60 * 60_000, d.agora()))) {

@@ -76,6 +76,8 @@ export class StoreMemoria implements Store {
   }
   async limparEventos(chave: string) { this.eventos.delete(chave) }
   async ativacaoAtiva(lid: string) { return this.ativacoes.find((a) => a.licenca_id === lid && a.ativo) ?? null }
+  async ativacaoDoComputador(lid: string, hash: string) { return this.ativacoes.find((a) => a.licenca_id === lid && a.ativo && a.computador_hash === hash) ?? null }
+  async ativacoesAtivas(lid: string) { return this.ativacoes.filter((a) => a.licenca_id === lid && a.ativo) }
   /** Espelha o ledger degustacoes_dispositivos (0019): HMAC do computador -> licença dona. excluirConta NÃO mexe nele. */
   dispositivosTeste = new Map<string, string>()
   barradasDispositivo = new Map<string, { n: number; ultima: Date }>()
@@ -92,7 +94,7 @@ export class StoreMemoria implements Store {
     return this.dispositivosTeste.get(hmac) === licencaId
   }
   async inserirAtivacao(lid: string, hash: string, q: Date, tokenHash: string) {
-    if (this.ativacoes.some((a) => a.licenca_id === lid && a.ativo)) throw new Error('índice único: já há computador ativo')
+    if (this.ativacoes.some((a) => a.licenca_id === lid && a.ativo && a.computador_hash === hash)) throw new Error('índice único: este computador já está ativo') // 0041: um por computador
     this.ativacoes.push({ id: this.id(), licenca_id: lid, computador_hash: hash, token_hash: tokenHash, ativo: true, ativado_em: q, desativado_em: null })
   }
   async rotacionarToken(id: string, tokenHash: string) {

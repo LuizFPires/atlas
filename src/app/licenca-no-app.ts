@@ -3,6 +3,7 @@
 // até 30 minutos e para assim que a licença vira paga. Sem resposta do servidor, fica o último dado bom (ou nenhum contador).
 import { createContext, useCallback, useEffect, useRef, useState } from 'react'
 import { cartaoDaLicenca, type CartaoLicenca, type ResumoLicenca } from './licenca-resumo'
+import { planoDoResumo, type PlanoAtlas } from './plano-atlas'
 
 export const INTERVALO_NORMAL_MS = 10 * 60_000
 export const INTERVALO_PAGAMENTO_MS = 10_000
@@ -18,6 +19,8 @@ export interface LicencaNoApp {
   conferir(): Promise<void>
   /** Cortesia ou teste vencido: o Atlas inteiro fica travado até a compra. Lembrado no computador, para continuar travado sem internet. */
   encerrado: Encerrado | null
+  /** Planos (28/11/2026): o plano que vale neste computador (teste = Start, cortesia = Master, sem resposta = não trava). */
+  plano: PlanoAtlas
 }
 
 export interface Encerrado { rotulo: string; titulo: string }
@@ -71,7 +74,7 @@ export function useLicencaNoApp(ler: () => Promise<ResumoLicenca | null>): Licen
   }, [esperando, conferir])
 
   const esperarPagamento = useCallback(() => { esperandoRef.current = true; setPagou(false); setEsperando(true) }, [])
-  return { cartao: cartaoDaLicenca(resumo), pagou, esperarPagamento, conferir, encerrado }
+  return { cartao: cartaoDaLicenca(resumo), pagou, esperarPagamento, conferir, encerrado, plano: planoDoResumo(resumo) }
 }
 
 /** O que as telas com menu lateral precisam: o cartão e como abrir a compra. Ausente = sem contador. */

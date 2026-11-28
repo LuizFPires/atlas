@@ -30,7 +30,7 @@ export const TEXTOS_PLANOS = {
   pt: {
     mono: 'Planos',
     titulo: 'Escolha até onde o seu sistema vai.',
-    texto: 'Sem taxa de implantação. Você assina, instala e começa a primeira obra no mesmo dia. Parou de pagar, o Atlas para; o seu sistema e o código continuam seus.',
+    texto: 'Sem taxa de implantação. Você assina, instala e começa a primeira obra no mesmo dia. Parou de pagar, o Atlas para: o seu sistema continua no ar para os seus clientes, mas sem melhorias, e a área do dono fica limitada depois de 30 dias.',
     mensal: 'Mensal', anual: 'Anual', selo: '−20%',
     porMes: '/mês', porAno: '/ano', noAnual: (v: string) => `${v} por mês no anual`, cobradoAnual: (v: string) => `cobrado ${v} por ano`,
     apps: (n: number, v: string) => (n === 1 ? `1 app pronto incluso (vale ${v})` : `${n} apps prontos inclusos (valem ${v})`),
@@ -60,7 +60,7 @@ export const TEXTOS_PLANOS = {
   en: {
     mono: 'Plans',
     titulo: 'Choose how far your system goes.',
-    texto: 'No setup fee. Subscribe, install and start your first build the same day. If you stop paying, Atlas stops; your system and its code stay yours.',
+    texto: 'No setup fee. Subscribe, install and start your first build the same day. If you stop paying, Atlas stops: your system stays online for your customers, but with no improvements, and the owner’s area is limited after 30 days.',
     mensal: 'Monthly', anual: 'Yearly', selo: '−20%',
     porMes: '/month', porAno: '/year', noAnual: (v: string) => `${v} a month, billed yearly`, cobradoAnual: (v: string) => `billed ${v} a year`,
     apps: (n: number, v: string) => (n === 1 ? `1 ready-made app included (worth ${v})` : `${n} ready-made apps included (worth ${v})`),

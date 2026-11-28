@@ -1,7 +1,8 @@
 // Aba "Testar a ideia", com a mesma cara do protótipo aprovado (TI1TestarIdeia, Luiz em 28/11/2026): os testes salvos e a
 // comparação, "Quem vai testar" (o público tirado do briefing, quantas pessoas e as 8 diferenças), a simulação ao vivo
 // (Praça/Rede) e o relatório. São agentes de IA, não pessoas reais: um termômetro.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useState } from 'react'
+import { ContextoPlanoAtlas, LIMITES, NOME_PLANO, planoParaTestar } from './plano-atlas'
 import { CampoFalado } from '../ui'
 import { textoDaTrava } from './explicar-trava'
 import { MINUTOS, type AgenteNaCena, type CenaTeste, type PonteTestar, type Quantidade, type RelatorioTeste, type ResumoTeste } from './ponte-testar'
@@ -83,7 +84,10 @@ const EIXOS: [string, string][] = [
 interface Chip { tipo: string; texto: string }
 
 function NovoTeste({ pasta, nome, ponte, anterior, mesmosDe, erro, onVoltar, onComecar }: { pasta: string; nome: string; ponte: PonteTestar; anterior: ResumoTeste | null; mesmosDe: number | null; erro: string | null; onVoltar: () => void; onComecar: (q: Quantidade, mesmosDe: number | null, publico: string[] | null) => void }) {
-  const [q, setQ] = useState<Quantidade>(500)
+  // Planos (28/11/2026): Start até 100 pessoas, Team até 500, Master até 1.000.
+  const plano = useContext(ContextoPlanoAtlas)
+  const limite = LIMITES[plano].testar
+  const [q, setQ] = useState<Quantidade>(Math.min(500, limite) as Quantidade)
   const [mesmos, setMesmos] = useState(mesmosDe !== null || !!anterior)
   const base = mesmosDe ?? anterior?.n ?? null
   const [indo, setIndo] = useState(false)
@@ -128,8 +132,8 @@ function NovoTeste({ pasta, nome, ponte, anterior, mesmosDe, erro, onVoltar, onC
             <span className="ti-r">QUANTAS PESSOAS</span>
             <div className="ti-qtd" role="radiogroup" aria-label="Quantas pessoas">
               {([100, 250, 500, 1000] as Quantidade[]).map((k) => (
-                <button key={k} type="button" role="radio" aria-checked={q === k} className="ti-q" onClick={() => setQ(k)}>
-                  <b>{mil(k)}</b>{rot[k] ? `${rot[k]} · ` : ''}≈ {MINUTOS[k]} min
+                <button key={k} type="button" role="radio" aria-checked={q === k} className="ti-q" disabled={k > limite} onClick={() => setQ(k)}>
+                  <b>{mil(k)}</b>{k > limite ? `no plano ${NOME_PLANO[planoParaTestar(k)]}` : <>{rot[k] ? `${rot[k]} · ` : ''}≈ {MINUTOS[k]} min</>}
                 </button>
               ))}
             </div>

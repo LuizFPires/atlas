@@ -19,10 +19,11 @@ export async function validarInstancia(
   const cliente = await d.store.clientePorEmail(a.email.trim().toLowerCase())
   const lic = cliente && !cliente.excluido_em ? await d.store.licencaDoCliente(cliente.id) : null
   if (!cliente || !lic) throw negado()
-  const ativa = await d.store.ativacaoAtiva(lic.id)
-  if (!ativa || !ativa.token_hash) throw negado()
-  // Quem não tem o token do dispositivo da licença não é nem "outra instância": é intruso.
-  if (!iguais(await sha256(a.token_dispositivo), ativa.token_hash)) throw negado()
+  // Planos (0041): a licença pode ter mais de um computador ativo; vale a ativação cujo token é este.
+  const hashToken = await sha256(a.token_dispositivo)
+  const ativa = (await d.store.ativacoesAtivas(lic.id)).find((x) => !!x.token_hash && iguais(hashToken, x.token_hash)) ?? null
+  // Quem não tem o token de nenhum dispositivo da licença não é nem "outra instância": é intruso.
+  if (!ativa) throw negado()
   if (!(await d.store.tentarEvento(`instancia:${lic.id}`, 120, 60 * 60_000, d.agora()))) {
     throw new ErroRegra('muitas_solicitacoes', 'Muitas conferências seguidas. Espere uns 10 minutos e tente de novo.', 429)
   }

@@ -30,7 +30,7 @@ export async function resumoDaLicenca(d: Deps, a: { email: string; computador_ha
   const cliente = await d.store.clientePorEmail((a.email ?? '').trim().toLowerCase())
   const lic = cliente && (await d.store.licencaDoCliente(cliente.id))
   if (!lic) throw negado()
-  const ativa = await d.store.ativacaoAtiva(lic.id)
+  const ativa = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
   const hashToken = await sha256(a.token_dispositivo || '-')
   if (!ativa || ativa.computador_hash !== a.computador_hash || !ativa.token_hash || !iguais(hashToken, ativa.token_hash)) throw negado()
 

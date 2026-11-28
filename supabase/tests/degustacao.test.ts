@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { COMPUTADORES, planoDaLicencaOu } from '../functions/_shared/planos.ts'
 import { describe, expect, it } from 'vitest'
 import { lerEmailsAdmin } from '../functions/_shared/admin.ts'
 import { confirmarAtivacao, solicitarCodigo } from '../functions/_shared/ativacao.ts'
@@ -286,8 +287,10 @@ describe('degustação — anti-abuso', () => {
     await a.pedirDe('ana@exemplo.com', '12.0.0.1')
     await a.confirmar(a.enviados[0].token)
     const lic = a.store.licencas[0]
+    // Planos (0041): o banco guarda um ativo por computador; o limite (teste = Start = 1 computador) é do servidor (ativacao.ts).
+    expect(COMPUTADORES[planoDaLicencaOu(lic)]).toBe(1)
     await a.store.inserirAtivacao(lic.id, H1, a.deps.agora(), 'h')
-    await expect(a.store.inserirAtivacao(lic.id, 'c'.repeat(64), a.deps.agora(), 'h2')).rejects.toThrow()
+    await expect(a.store.inserirAtivacao(lic.id, H1, a.deps.agora(), 'h2')).rejects.toThrow()
   })
 })
 

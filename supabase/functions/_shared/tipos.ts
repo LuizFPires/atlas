@@ -208,6 +208,10 @@ export interface Store {
   tentarEvento(chave: string, max: number, janelaMs: number, agora: Date): Promise<boolean>
   limparEventos(chave: string): Promise<void>
   ativacaoAtiva(licencaId: string): Promise<Ativacao | null>
+  /** Planos (0041): Team e Master têm mais de um computador ativo. A ativação ativa DESTE computador. */
+  ativacaoDoComputador(licencaId: string, computadorHash: string): Promise<Ativacao | null>
+  /** Todas as ativações ativas da licença (o limite do plano conta estas). */
+  ativacoesAtivas(licencaId: string): Promise<Ativacao[]>
   inserirAtivacao(licencaId: string, hash: string, quando: Date, tokenHash: string): Promise<void>
   /** Este computador já ativou (ativa ou não) OUTRA licença de degustação? Base do freio "1 degustação por computador". */
   /** Ledger durável (degustacoes_dispositivos, 0019): outro teste já usou este computador? Recebe o HMAC, nunca o hash cru. Sobrevive ao excluir-conta. */
