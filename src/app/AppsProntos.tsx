@@ -1,7 +1,7 @@
 // M82 — "Apps prontos" no menu do Atlas (Luiz, 28/11/2026). O preço só aparece aqui dentro, onde se compra:
 // R$ 590 / US$ 590 cada, pagamento único; no anual, Team leva 1 e Master leva 2 sem pagar. O app que é seu vira uma obra sua.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Bolinha } from '../ui'
+import { Bolinha, CampoFalado } from '../ui'
 import { prateleira } from '../web/conteudo'
 import { dinheiro } from '../web/planos'
 import { textoDaTrava } from './explicar-trava'
@@ -11,9 +11,12 @@ import './apps-prontos.css'
 interface Props {
   apps: PonteAppsProntos
   abrirPagamento: (url: string) => Promise<void>
-  /** O app já é seu: montar como obra (pasta nova em Atlas/Obras). */
-  onMontar?: (segmento: SegmentoApp) => void
+  /** O app já é seu: montar como obra (pasta nova em Atlas/Obras) com o nome do negócio. */
+  onMontar?: (segmento: SegmentoApp, nome: string) => Promise<void>
 }
+
+/** A frase do servidor (já em português de leigo) aparece como veio; código interno passa pela explicação das travas. */
+const frase = (e: unknown, oQue: string) => { const m = e instanceof Error ? e.message : ''; return /\s/.test(m) ? m : textoDaTrava(e, oQue) }
 
 const ESPERA_MS = 5000
 const ESPERA_MAX = 120 // ~10 minutos conferindo se o pagamento passou
@@ -24,6 +27,7 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
   const [aviso, setAviso] = useState('')
   const [pagando, setPagando] = useState<SegmentoApp | null>(null)
   const [ocupado, setOcupado] = useState<SegmentoApp | null>(null)
+  const [montando, setMontando] = useState<{ seg: SegmentoApp; nome: string; indo: boolean } | null>(null)
   const vivo = useRef(true)
 
   const ler = useCallback(() => apps.situacao().then((x) => { if (vivo.current) { setS(x); setFalhou(false) } }, () => { if (vivo.current) setFalhou(true) }), [apps])
@@ -47,7 +51,7 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
 
   const pegar = async (seg: SegmentoApp) => {
     setAviso(''); setOcupado(seg)
-    try { setS(await apps.pegar(seg)) } catch (e) { setAviso(textoDaTrava(e, 'Não deu certo agora. Tente de novo em instantes.')) } finally { setOcupado(null) }
+    try { setS(await apps.pegar(seg)) } catch (e) { setAviso(frase(e, 'Não deu certo agora. Tente de novo em instantes.')) } finally { setOcupado(null) }
   }
   const comprar = async (seg: SegmentoApp) => {
     setAviso(''); setOcupado(seg)
@@ -55,7 +59,14 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
       await abrirPagamento(await apps.comprar(seg))
       setPagando(seg)
       setAviso('A página de pagamento abriu no seu navegador. Quando o pagamento passar, o app aparece aqui como seu. Pode continuar usando o Atlas enquanto isso.')
-    } catch (e) { setAviso(textoDaTrava(e, 'Não consegui abrir a página de pagamento. Tente de novo em instantes.')) } finally { setOcupado(null) }
+    } catch (e) { setAviso(frase(e, 'Não consegui abrir a página de pagamento. Tente de novo em instantes.')) } finally { setOcupado(null) }
+  }
+
+  const montar = async () => {
+    if (!montando || !onMontar || !montando.nome.trim() || montando.indo) return
+    setAviso(''); setMontando({ ...montando, indo: true })
+    try { await onMontar(montando.seg, montando.nome.trim()) } catch (e) { setAviso(frase(e, 'Não consegui montar agora. Tente de novo em instantes.')) }
+    if (vivo.current) setMontando((m) => (m ? { ...m, indo: false } : m))
   }
 
   if (falhou && !s) {
@@ -95,7 +106,13 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
               {meu(seg) ? (
                 <>
                   <span className="at-prontos__selo">É SEU</span>
-                  {onMontar && <button type="button" className="at-prontos__acao" onClick={() => onMontar(seg)} aria-label={`Montar como obra: ${x.nome}`}>Montar como obra</button>}
+                  {onMontar && montando?.seg !== seg && <button type="button" className="at-prontos__acao" onClick={() => setMontando({ seg, nome: '', indo: false })} aria-label={`Montar como obra: ${x.nome}`}>Montar como obra</button>}
+                  {montando?.seg === seg && (
+                    <form className="at-prontos__montar" onSubmit={(e) => { e.preventDefault(); void montar() }}>
+                      <CampoFalado rotulo="Como se chama o seu negócio?" valor={montando.nome} onChange={(v) => setMontando({ ...montando, nome: v })} placeholder={`Ex.: ${x.nome} do Zé`} />
+                      <button type="submit" className="at-prontos__acao" disabled={!montando.nome.trim() || montando.indo}>{montando.indo ? 'Montando…' : 'Montar'}</button>
+                    </form>
+                  )}
                 </>
               ) : faltaPegar > 0 ? (
                 <button type="button" className="at-prontos__acao" disabled={ocupado !== null} onClick={() => void pegar(seg)} aria-label={`Pegar o meu: ${x.nome}`}>Pegar o meu (incluso)</button>

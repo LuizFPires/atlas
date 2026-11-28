@@ -499,6 +499,31 @@ export function criarCarregarKit() {
   }
 }
 
+/** M82: arquivos do app pronto (pasta PRIVADA ATLAS_APPS_BUCKET, padrão 'apps-prontos', layout '<segmento>/...').
+ *  Sem a pasta ou vazia = [] (o app ainda está em preparo). Imagens e fontes vão em base64; o resto como texto. Só em memória. */
+export function criarCarregarApp() {
+  const BINARIO = /\.(png|jpe?g|webp|gif|ico|woff2?|ttf|otf)$/i
+  return async (segmento: string) => {
+    if (!/^[a-z]{3,20}$/.test(segmento)) throw new Error('app: segmento inválido')
+    const bucket = db().storage.from(Deno.env.get('ATLAS_APPS_BUCKET') ?? 'apps-prontos')
+    let caminhos: string[]
+    try { caminhos = await listarRecursivo(bucket, segmento) } catch { return [] }
+    const arquivos: { caminho: string; conteudo: string; base64?: boolean }[] = []
+    for (const completo of caminhos) {
+      const { data, error } = await bucket.download(completo)
+      if (error || !data) throw new Error(`app: não consegui ler ${completo}`) // leu parte e falhou: não entrega pela metade
+      const caminho = completo.slice(segmento.length + 1)
+      if (BINARIO.test(caminho)) {
+        const bytes = new Uint8Array(await data.arrayBuffer())
+        let bin = ''
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        arquivos.push({ caminho, conteudo: btoa(bin), base64: true })
+      } else arquivos.push({ caminho, conteudo: await data.text() })
+    }
+    return arquivos
+  }
+}
+
 // ── Instalador para baixar (pasta PRIVADA do Storage; a página só recebe um endereço temporário) ──
 /** Liga o download quando ATLAS_INSTALADOR_ARQUIVO está definido (ver instalador-storage.ts).
  *  Sem ele devolve undefined: a página continua dizendo que o instalador ainda não está disponível. */

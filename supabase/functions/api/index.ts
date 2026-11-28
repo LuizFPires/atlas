@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
   // A chave PÚBLICA correspondente será embutida no app num milestone futuro (verificar-publico.ts).
   const sk = Deno.env.get('ATLAS_SIGN_SK')
   if (!segredo || !servico || !sk) return new Response('configuração ausente', { status: 503 })
-  const { criarStoreSupabase, criarCarregarKit, enviarCodigo } = await import('../_shared/adaptadores_supabase.ts')
+  const { criarStoreSupabase, criarCarregarKit, criarCarregarApp, enviarCodigo } = await import('../_shared/adaptadores_supabase.ts')
   const { criarCanalPush, criarEnvioPush } = await import('../_shared/adaptadores_supabase.ts')
   const { criarArmazemPrototipos, criarCanalCelular, criarAtualizacao, criarInstalador, criarInstaladorMac, enviarAvisoAtraso, enviarBoasVindas, enviarConfirmacaoDegustacao, enviarCortesia, linkInstalar, gerarCodigoEntrada, enviarCodigoEntrada } = await import('../_shared/adaptadores_supabase.ts')
   const deps = { store: criarStoreSupabase(), agora: () => new Date(), enviarCodigoPorEmail: enviarCodigo, segredo, chaveAssinatura: await importarChavePrivada(sk) }
@@ -71,6 +71,7 @@ Deno.serve(async (req) => {
       ufDoAcesso: (r) => ufDoCabecalhoConfiavel(r.headers, Deno.env.get('ATLAS_GEO_HEADER_UF')),
       origemWeb: Deno.env.get('ATLAS_WEB_ORIGEM') ?? undefined,
       carregarKit: criarCarregarKit(),
+      carregarApp: criarCarregarApp(),
       autorizarServico: (r) => r.headers.get('Authorization') === `Bearer ${servico}`,
     },
     req,

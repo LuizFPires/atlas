@@ -2,7 +2,7 @@
 // Apps prontos dentro do Atlas (M82, Luiz 28/11/2026): R$ 590 / US$ 590 cada, comprados de dentro do Atlas;
 // inclusos só no anual (Team 1, Master 2). O preço só aparece dentro do Atlas.
 import { describe, expect, it } from 'vitest'
-import { comprarAppPronto, pegarAppIncluso, situacaoAppsProntos } from '../functions/_shared/apps-prontos.ts'
+import { comprarAppPronto, entregarAppPronto, pegarAppIncluso, situacaoAppsProntos } from '../functions/_shared/apps-prontos.ts'
 import { processarWebhook } from '../functions/_shared/pagamento/webhook.ts'
 import { H1, H2, TOKEN } from './helpers.ts'
 import { assinarStripe, CONTA, evento, montarPag } from './helpers-pagamento.ts'
@@ -110,6 +110,43 @@ describe('comprar um app pronto', () => {
       const m = await comPlano('start', 'mensal')
       await enviar(m, evento('checkout.session.completed', s)).catch(() => {})
       expect(m.store.appsProntos).toHaveLength(0)
+    }
+  })
+})
+
+describe('entregar o app pronto (montar como obra)', () => {
+  const modelo = [
+    { caminho: 'src/App.tsx', conteudo: 'export default function App() { return null }\n' },
+    { caminho: 'src/app.css', conteudo: 'body { margin: 0 }\n' },
+    { caminho: 'index.html', conteudo: '<!doctype html><html></html>\n' },
+    { caminho: 'package.json', conteudo: '{ "name": "barbearia" }\n' },
+    { caminho: 'public/icone.png', conteudo: 'iVBORw0KGgo=', base64: true },
+    { caminho: 'PLAN.md', conteudo: '# Plano\n- [x] Agenda\n' },
+  ]
+  const carregar = async (seg: string) => (seg === 'barbearia' ? modelo : [])
+
+  it('só para quem tem o app; código, html, css e md levam o aviso de licença e a marca do cliente', async () => {
+    const m = await comPlano('team', 'anual')
+    await expect(entregarAppPronto(m.deps, carregar, { ...cred(), segmento: 'barbearia' })).rejects.toMatchObject({ codigo: 'nao_e_seu' })
+    await pegarAppIncluso(m.deps, { ...cred(), segmento: 'barbearia' })
+    const r = await entregarAppPronto(m.deps, carregar, { ...cred(), segmento: 'barbearia' })
+    const por = (c: string) => r.arquivos.find((a) => a.caminho === c)!
+    for (const c of ['src/App.tsx', 'src/app.css', 'index.html', 'PLAN.md']) expect(por(c).conteudo.split('\n').slice(0, 3).join('\n')).toContain('Lei 9.609/98')
+    expect(por('src/App.tsx').conteudo).toContain(r.marca_dagua)
+    expect(por('src/app.css').conteudo.startsWith('/*')).toBe(true)
+    expect(por('package.json').conteudo).toBe(modelo[3].conteudo) // JSON fica como está (não aceita comentário)
+    expect(por('public/icone.png')).toEqual({ caminho: 'public/icone.png', conteudo: 'iVBORw0KGgo=', base64: true })
+  })
+  it('app ainda em preparo (sem arquivos no servidor): avisa sem quebrar', async () => {
+    const m = await comPlano('team', 'anual')
+    await pegarAppIncluso(m.deps, { ...cred(), segmento: 'academia' })
+    await expect(entregarAppPronto(m.deps, carregar, { ...cred(), segmento: 'academia' })).rejects.toMatchObject({ codigo: 'app_em_preparo' })
+  })
+  it('caminho perigoso vindo do armazenamento: recusa a entrega inteira', async () => {
+    const m = await comPlano('team', 'anual')
+    await pegarAppIncluso(m.deps, { ...cred(), segmento: 'barbearia' })
+    for (const caminho of ['../fora.ts', '/abs.ts', 'a\\b.ts', 'C:/x.ts', 'src/../../x.ts']) {
+      await expect(entregarAppPronto(m.deps, async () => [{ caminho, conteudo: 'x' }], { ...cred(), segmento: 'barbearia' })).rejects.toMatchObject({ codigo: 'app_invalido' })
     }
   })
 })

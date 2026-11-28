@@ -3,6 +3,7 @@
 import { iguais, sha256 } from './cripto.ts'
 import { appsIncluidos, type DepsPagamento, SEGMENTOS_PRATELEIRA, type SegmentoPrateleira, VALOR_APP_PRONTO } from './pagamento/config.ts'
 import { MARCA_CHECKOUT } from './pagamento/checkout.ts'
+import { aplicarMarca, aviso, marcaDagua } from './kit.ts'
 import { type AppProntoDaLicenca, type Deps, ErroRegra, HASH_RE, type Licenca } from './tipos.ts'
 
 export interface Credencial { email: string; computador_hash: string; token_dispositivo: string }
@@ -103,4 +104,44 @@ export async function appProntoPago(d: Deps, contaId: string, s: { id?: unknown;
   const moeda = (await d.store.idiomaDaLicenca(lic.id)) === 'en' ? 'usd' : 'brl'
   if (String(s.currency ?? '').toLowerCase() !== moeda || !(Number(s.amount_total) >= VALOR_APP_PRONTO * 100)) return
   await d.store.registrarAppPronto({ licenca_id: lic.id, segmento: meta.atlas_segmento as SegmentoPrateleira, origem: 'compra', sessao_ref: typeof s.id === 'string' ? s.id : null }, d.agora())
+}
+
+// ── Entrega: o app pronto vira obra do cliente (M82 + M32 "vira obra dele") ──
+export interface ArquivoApp { caminho: string; conteudo: string; /** imagens e outros binários */ base64?: boolean }
+/** Fonte dos arquivos do app pronto (no servidor: pasta privada "apps-prontos/<segmento>/"). Injetada para teste. */
+export type CarregarApp = (segmento: SegmentoPrateleira) => Promise<ArquivoApp[]>
+
+const PARTE_OK = /^[A-Za-z0-9_@][A-Za-z0-9_.@-]{0,99}$/
+const MAX_ARQUIVOS_APP = 600
+/** Caminho relativo, com "/", só partes simples (nada de "..", absoluto, "\", ":" ou ponto inicial, exceto .gitignore e afins). */
+export function caminhoDeAppSeguro(c: string): boolean {
+  if (typeof c !== 'string' || !c || c.length > 300 || c.startsWith('/')) return false
+  return c.split('/').every((p) => p !== '.' && p !== '..' && (PARTE_OK.test(p) || /^\.[A-Za-z0-9][A-Za-z0-9_.-]{0,40}$/.test(p)))
+}
+
+/** Aviso de licença e marca do cliente no topo dos arquivos de código (CLAUDE.md: "aviso de licença no topo dos arquivos entregues").
+ *  JSON não aceita comentário e fica como está; binário também. */
+function marcarArquivoApp(a: ArquivoApp, nome: string, marca: string): ArquivoApp {
+  if (a.base64) return a
+  const ext = a.caminho.slice(a.caminho.lastIndexOf('.')).toLowerCase()
+  if (ext === '.css') return { ...a, conteudo: `/* ${aviso(nome, marca)} */\n${a.conteudo}` }
+  if (['.ts', '.tsx', '.js', '.mjs', '.cjs', '.jsx', '.html', '.md'].includes(ext)) return aplicarMarca(a, nome, marca)
+  return a
+}
+
+export async function entregarAppPronto(d: Deps, carregar: CarregarApp, a: Credencial & { segmento: unknown }) {
+  const lic = await licencaDoComputador(d, a)
+  const segmento = segmentoDe(a.segmento)
+  exigirAssinaturaEmDia(lic)
+  if (!(await d.store.appsProntosDaLicenca(lic.id)).some((x) => x.segmento === segmento)) throw new ErroRegra('nao_e_seu', 'Esse app pronto ainda não é seu. Pegue ou compre na tela de apps prontos.', 403)
+  const brutos = await carregar(segmento)
+  if (brutos.length === 0) throw new ErroRegra('app_em_preparo', 'Este app pronto ainda está sendo preparado. Ele continua guardado como seu: assim que ficar pronto, é só montar.', 409)
+  if (brutos.length > MAX_ARQUIVOS_APP || !brutos.every((f) => caminhoDeAppSeguro(f.caminho) && typeof f.conteudo === 'string')) {
+    throw new ErroRegra('app_invalido', 'O app pronto não pôde ser entregue agora (um arquivo veio errado do nosso lado). Nada foi gravado no seu computador. Tente de novo mais tarde.', 500)
+  }
+  const cliente = await d.store.clientePorId(lic.cliente_id)
+  const marca = await marcaDagua(d, lic.id)
+  const arquivos = brutos.map((f) => marcarArquivoApp({ caminho: f.caminho, conteudo: f.conteudo, ...(f.base64 ? { base64: true } : {}) }, cliente?.nome_tratamento ?? 'cliente', marca))
+  await d.store.inserirEntrega({ licenca_id: lic.id, obra_id: `app-pronto-${segmento}`, marca_dagua: marca, baixado_em: d.agora() })
+  return { segmento, marca_dagua: marca, arquivos }
 }

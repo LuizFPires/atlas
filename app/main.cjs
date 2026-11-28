@@ -146,6 +146,7 @@ const nomes = criarNomes()
 // O endereço da API vem de ATLAS_API_URL (https); sem ele a licença nega (fail-closed) e o pós-obra não executa.
 const licenca = criarLicenca({ cofre, hashComputador: async () => hash() })
 const servidor = criarServidor()
+const appPronto = require('./adaptadores/app-pronto.cjs').criarAppPronto({ raiz: obras.raiz(), obras, servidor, cofre, hash: () => hash() })
 // M65: o Atlas não constrói outro Atlas. O servidor é a fonte da verdade do embargo (sem kit, a linha não roda).
 const politica = require('./adaptadores/politica.cjs').criarPolitica({ raiz: obras.raiz(), cofre, hashComputador: async () => hash() })
 // git/noAr: controles do pós-obra (cancelar, descartar, publicar agora). noAr é criado mais abaixo; só é usado depois de pronto.
@@ -296,6 +297,8 @@ handle('atlas:cofre:ler', (c) => cofre.ler(String(c)))
 handle('atlas:cofre:apagar', (c) => cofre.apagar(String(c)))
 handle('atlas:hash', () => hash())
 // Compra de dentro do app: abre no navegador do cliente SÓ a página de pagamento da Stripe (o endereço vem do servidor e é revalidado aqui).
+// M82: app pronto vira obra nova (arquivos do servidor, com a marca do cliente).
+handle('atlas:prontos:montar', (segmento, nome) => appPronto.montar(String(segmento), String(nome).slice(0, 80)))
 handle('atlas:pagamento:abrir', (url) => abrirExterno(shell, String(url), HOSTS_PAGAMENTO))
 // Chamadas da tela ao servidor de licenças (ativação, licença): rota de lista fechada e base fixa, revalidadas em servidor.cjs.
 handle('atlas:servidor:postar', (rota, corpo, cabecalhos) => servidor.postar(rota, corpo, cabecalhos))

@@ -13,3 +13,4 @@
 .at-prontos__acao--compra, .at-prontos__card--meu .at-prontos__acao { background: var(--lime); color: var(--on-lime); border-color: var(--lime); }
 .at-prontos__acao:disabled { opacity: 0.55; cursor: default; }
 .at-prontos__nota { margin: 4px 0 0; color: var(--mute); font: 14px/1.5 var(--font-text); }
+.at-prontos__montar { display: flex; flex-direction: column; gap: 8px; }

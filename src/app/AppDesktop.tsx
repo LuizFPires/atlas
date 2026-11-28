@@ -441,6 +441,13 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
 
   if (tela === null) return null
   // Minhas obras → "Continuar": cada obra volta para a etapa em que parou (fase-obra.ts). O estilo escolhido fica no design-system.md da pasta.
+  // M82: o app pronto vira obra nova; abre a obra montada (ela já vem construída: o próximo passo é colocar no ar).
+  const montarAppPronto = ponte.appsProntos || modoFixture()
+    ? async (segmento: string, nome: string) => {
+      const r = ponte.appsProntos ? await ponte.appsProntos.montar(segmento, nome) : { pasta: segmento, nome }
+      continuarObra({ pasta: r.pasta, nome: r.nome, etapa: 'obra' })
+    }
+    : undefined
   const continuarObra = (o: ObraParaContinuar) => {
     setAlcancada(o.etapa === 'obra' ? 'aprovar' : o.etapa)
     setAtivo('obras')
@@ -549,7 +556,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     revisarPrototipo={(pedido) => pontePrototipo.ajustar(obraAtual.pasta, pedido).then((r) => r.estado.atual)}
     onVerPrototipo={() => setAtivo('prototipo')} onConstruir={() => setAtivo('obra')} />
   else if (ativo === 'testar' && obraAtual) conteudo = <p className="ti-nota">Esta versão do Atlas ainda não tem o teste com agentes de IA. Atualize o Atlas para usar.</p>
-  else if (ativo === 'prontos') conteudo = <AppsProntos apps={ponteAppsProntos} abrirPagamento={abrirPagamento} />
+  else if (ativo === 'prontos') conteudo = <AppsProntos apps={ponteAppsProntos} abrirPagamento={abrirPagamento} onMontar={montarAppPronto} />
   else if (ativo === 'lancamentos') conteudo = <Lancamentos lancamento={ponteLancamento} vendas={ponteVendas.indisponivel ? undefined : ponteVendas} onAbrir={setLancObra} />
   else if (ativo === 'canteiro' || ativo === 'concluidas') conteudo = <Canteiro modo={ativo} obras={ponteObras} painel={pontePainel} retomar={ponteRetomar} construcao={pontesModo.construcao} plano={planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max') ? 'max' : 'pro'} onAbrir={continuarObra} onNova={() => { setAtivo('obras'); setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} />
   else if (ativo === 'obras') conteudo = <ListaObras obras={ponteObras} painel={pontePainel} nome={dono || undefined} onComecar={() => { setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} onTrazer={() => setFluxo('trazer')} onVerCanteiro={() => setAtivo('canteiro')} />

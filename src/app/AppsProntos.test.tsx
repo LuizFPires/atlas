@@ -35,11 +35,25 @@ test('em dólar para licença em inglês', async () => {
   expect(await screen.findByRole('button', { name: 'Comprar por US$ 590: Barbearia' })).toBeInTheDocument()
 })
 
-test('app que já é seu: "Montar como obra" chama quem monta', async () => {
-  const montar = vi.fn()
+test('app que já é seu: "Montar como obra" pede o nome do negócio (com microfone) e monta', async () => {
+  const montar = vi.fn(async () => {})
   render(<AppsProntos apps={criarAppsProntosFixture(situacao({ meus: [{ segmento: 'restaurante', origem: 'compra' }] }))} abrirPagamento={vi.fn()} onMontar={montar} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Montar como obra: Restaurante' }))
-  expect(montar).toHaveBeenCalledWith('restaurante')
+  const campo = screen.getByLabelText(/Como se chama o seu negócio/)
+  expect(screen.getAllByRole('button', { name: /microfone|falar/i }).length).toBeGreaterThan(0)
+  fireEvent.change(campo, { target: { value: 'Cantina da Rosa' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Montar' }))
+  await waitFor(() => expect(montar).toHaveBeenCalledWith('restaurante', 'Cantina da Rosa'))
+})
+
+test('montar que falha mostra a frase do servidor e deixa tentar de novo', async () => {
+  const montar = vi.fn(async () => { throw new Error('Este app pronto ainda está sendo preparado.') })
+  render(<AppsProntos apps={criarAppsProntosFixture(situacao({ meus: [{ segmento: 'academia', origem: 'incluso' }] }))} abrirPagamento={vi.fn()} onMontar={montar} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Montar como obra: Academia' }))
+  fireEvent.change(screen.getByLabelText(/Como se chama o seu negócio/), { target: { value: 'Corpo em Dia' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Montar' }))
+  expect(await screen.findByText('Este app pronto ainda está sendo preparado.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Montar' })).toBeEnabled()
 })
 
 test('sem resposta do servidor: frase de leigo e tentar de novo', async () => {
