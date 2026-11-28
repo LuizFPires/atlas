@@ -33,9 +33,10 @@ test('não usa emoji nem promete atendimento humano', () => {
   expect(container.textContent).not.toMatch(/atendente|suporte humano|falar com (uma )?pessoa/i)
 })
 
-test('vitrine Comece pronto: 4 exemplares com 2 telas cada, sem preço na página (o valor só aparece dentro do Atlas)', () => {
+test('vitrine Comece pronto: 4 exemplares, sem preço na página (o valor só aparece dentro do Atlas); telas só quando os apps estiverem prontos', () => {
   const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
-  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getAllByRole('img', { name: new RegExp(`^${n}: tela`) })).toHaveLength(2)
+  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getByText(n)).toBeInTheDocument()
+  expect(container.querySelectorAll('#pronto img')).toHaveLength(0)
   expect(container.querySelector('#pronto')?.textContent).not.toMatch(/R\$|590/)
   expect(screen.queryByRole('link', { name: /Ver os planos: / })).toBeNull()
   expect(screen.getByText(/Inclusos no Team anual \(1 app\) e no Master anual \(2 apps\)/)).toBeInTheDocument()

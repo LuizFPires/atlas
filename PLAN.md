@@ -887,7 +887,7 @@ tela: prototipo/caminho-novo/TI1TestarIdeia.dc.html
 - [ ] Trocar de plano de dentro do Atlas (hoje: página de planos)
 - [ ] Portal: ver e desligar cada computador do Team e do Master
 
-Notas: Decisões minhas (registradas): teste grátis = Start; cortesia do gestor = Master (é para testar tudo); sem resposta do servidor, nada trava. O limite de computadores é do servidor; o resto, das telas.
+Notas: Decisões minhas (registradas): teste grátis = Start; cortesia do gestor = tudo do Master dentro do Atlas até a validade, mas 1 computador no servidor (Luiz, 28/11/2026); sem resposta do servidor, nada trava. O limite de computadores é do servidor; o resto, das telas.
 
 ## Milestone 82 — Apps prontos dentro do Atlas e vídeo do caminho
 peso: 2
@@ -896,6 +896,8 @@ tela: prototipo/F18Prateleira.dc.html
 - [ ] Tela "Apps prontos" no menu: comprar (R$ 590 / US$ 590) ou usar um incluso do plano anual
 - [ ] O app comprado vira obra do cliente no computador dele (o M32 deixou essa entrega em aberto)
 - [ ] Vídeo da ideia à publicação para a página de vendas
+- [ ] Umas 6 telas de cada app pronto na página de vendas (carrossel com setinhas já pronto; entram em TELAS_PRONTO quando os apps estiverem construídos)
+Notas: Decisão do Luiz (28/11/2026): o preço dos apps prontos só aparece dentro do Atlas, onde se compra; a página de vendas mostra os exemplares com telas, depois que os apps estiverem construídos.
 
 ## Milestone 83 — Sistemas das obras avisam o dono quando a assinatura do Atlas para
 peso: 2

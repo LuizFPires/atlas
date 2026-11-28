@@ -3,7 +3,8 @@ import { Bolinha, Icone } from '../ui'
 import { ImagemAssinatura, Monograma, NomeAtlas } from '../marca/Marca'
 import { useTema } from '../tema/tema'
 import { VendasAgentes } from './VendasAgentes'
-import { VIDEO_URL, type SegmentoPronto } from './conteudo'
+import { TELAS_PRONTO, VIDEO_URL, type SegmentoPronto } from './conteudo'
+import { TelasDoApp } from './TelasDoApp'
 import { TEXTOS_VENDAS } from './textos-vendas'
 import { BandeiraIdioma } from './BandeiraIdioma'
 import { BandeiraBR, BandeiraUS } from './Bandeiras'
@@ -117,9 +118,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
               <Bolinha icone={x.icone} tamanho={44} />
               <b>{x.nome}</b>
               <span>{x.txt}</span>
-              <div className="v-pronto-telas">
-                {[1, 2].map((n) => <img key={n} className="v-pronto-tela" src={`/vendas/${x.segmento}-${n}.jpg`} alt={T.prontoPreco.tela(x.nome, n)} width={240} height={416} loading="lazy" decoding="async" />)}
-              </div>
+              <TelasDoApp nome={x.nome} telas={TELAS_PRONTO[x.segmento]} en={en} />
             </div>
           ))}
         </div>

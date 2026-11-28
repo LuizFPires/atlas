@@ -17,6 +17,10 @@ export const PRECO_PRATELEIRA = { avista: 'R$ 590', mensalidade: 'R$ 0' }
 
 export type SegmentoPronto = 'barbearia' | 'restaurante' | 'mercearia' | 'academia'
 
+/** Telas de cada app pronto na página de vendas (M82): umas 6 por app, em public/vendas/<segmento>-<n>.jpg.
+ *  Vazio até os apps ficarem prontos; aí o carrossel aparece sozinho. */
+export const TELAS_PRONTO: Record<SegmentoPronto, string[]> = { barbearia: [], restaurante: [], mercearia: [], academia: [] }
+
 /** Vitrine "Comece pronto" (M32): um app já feito por segmento de lançamento. */
 export const prateleira: Array<{ segmento: SegmentoPronto; icone: NomeIcone; nome: string; txt: string }> = [
   { segmento: 'barbearia', icone: 'tesoura', nome: 'Barbearia', txt: 'Agenda online, escolha do barbeiro e caixa do dia. Seu cliente marca sozinho.' },
