@@ -118,13 +118,15 @@ test('cota acabou no meio: pausa, guarda o que já fez e retoma de onde parou', 
   await rodarAte(t, 'ponto', n)
   let e = await t.estado('ponto', n)
   assert.equal(e.estado, 'pausado-cota')
-  assert.equal(e.feitos, 40)
+  // Lotes saem juntos (rapidez): os que terminaram antes da cota acabar ficam guardados; o que pegou a cota fica para depois.
+  const feitos = e.feitos
+  assert.ok(feitos >= 40 && feitos <= 80 && feitos % 20 === 0, `feitos: ${feitos}`)
   assert.ok(agendado)
   await assert.rejects(t.iniciar('ponto', { quantidade: 100 }), /teste-em-andamento/)
   await rodarAte(t, 'ponto', n)
   e = await t.estado('ponto', n)
   assert.equal(e.estado, 'pronto')
-  assert.equal(disparo.chamadas, 1 + 2 + 1 + 3 + 6 + 1) // os 2 lotes feitos não são perguntados de novo
+  assert.equal(disparo.chamadas, 1 + 5 + (100 - feitos) / 20 + 6 + 1) // os lotes feitos não são perguntados de novo
 })
 
 test('"mesmos agentes": o teste novo reaproveita os agentes e o entendimento do anterior; histórico do mais novo para o mais antigo', async () => {
@@ -280,4 +282,23 @@ test('o público confirmado pelo dono vai para o Claude como dado; pausar para e
   await t.retomar('ponto', n)
   await rodarAte(t, 'ponto', n)
   assert.equal((await t.estado('ponto', n)).estado, 'pronto')
+})
+
+test('rapidez (Luiz, 28/11/2026, "Testar a ideia está muito lento"): os lotes de olhar saem juntos, vários ao mesmo tempo', async () => {
+  const { raiz } = obra()
+  const base = disparoFalso()
+  let agora = 0
+  let maximo = 0
+  const disparo = {
+    async perguntar(pasta, pedido) {
+      const lote = pedido.includes('PESSOAS:')
+      if (lote) { agora++; maximo = Math.max(maximo, agora); await new Promise((r) => setTimeout(r, 20)) }
+      try { return await base.perguntar(pasta, pedido) } finally { if (lote) agora-- }
+    },
+  }
+  const t = criarTestarIdeia({ raiz, disparo, agendar: () => {} })
+  const { n } = await t.iniciar('ponto', { quantidade: 100 })
+  await rodarAte(t, 'ponto', n)
+  assert.equal((await t.estado('ponto', n)).estado, 'pronto')
+  assert.ok(maximo >= 4, `lotes ao mesmo tempo: ${maximo}`)
 })
