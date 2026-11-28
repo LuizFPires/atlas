@@ -6,7 +6,7 @@ import type { Dicionario } from '../i18n/idioma'
 import * as PT from './conteudo'
 
 export type TextosVendas = {
-  nav: { pronto: string; como: string; recebe: string; preco: string; duvidas: string; secoes: string }
+  nav: { pronto: string; como: string; testar: string; recebe: string; preco: string; duvidas: string; secoes: string }
   queroOMeu: string
   selo: string
   titulo: string
@@ -24,9 +24,10 @@ export type TextosVendas = {
   formas: Array<{ icone: NomeIcone; txt: string }>
   sobe: { mono: string; titulo: string; texto: string }
   pronto: { mono: string; titulo: string; texto: string; mes: string; comecar: string; aria: (nome: string) => string; avisoNegrito: string; aviso: string }
-  prateleira: Array<{ segmento: PT.SegmentoPronto; icone: NomeIcone; nome: string; txt: string; formato: PT.FormatoPronto }>
+  prateleira: PT.ItemPronto[]
   precoPronto: { avista: string; mensalidade: string }
   como: { mono: string; titulo: string; texto: string }
+  testar: { mono: string; titulo: string; texto: string; itens: string[]; limites: string; video: string; duracao: string; exemplo: string; exemploLinhas: string[] }
   etapas: Array<{ n: string; nome: string; txt: string }>
   etapasNota: string
   prontoPreco: { gratis: string; dentro: string; tela: (nome: string, n: number) => string }
@@ -46,7 +47,7 @@ export type TextosVendas = {
 }
 
 const pt: TextosVendas = {
-  nav: { pronto: 'Comece pronto', como: 'Como funciona', recebe: 'O que você recebe', preco: 'Preço', duvidas: 'Dúvidas', secoes: 'Seções' },
+  nav: { pronto: 'Comece pronto', como: 'Como funciona', testar: 'Testar a ideia', recebe: 'O que você recebe', preco: 'Preço', duvidas: 'Dúvidas', secoes: 'Seções' },
   queroOMeu: 'Quero o meu',
   selo: 'APLICATIVOS, SISTEMAS E SITES, FEITOS PELA IA',
   titulo: 'O sistema que a sua empresa precisa, do seu jeito. Sem saber programar.',
@@ -66,6 +67,17 @@ const pt: TextosVendas = {
   pronto: { mono: 'Comece pronto', titulo: 'Quer sair usando hoje? Escolha um app que já está feito.', texto: 'Se o seu negócio é um destes, você não espera construir: o app já vem pronto, com o seu nome, e você ajusta o que quiser depois, só conversando.', mes: '/mês', comecar: 'Começar pronto', aria: (nome) => `Começar pronto: ${nome}`, avisoNegrito: 'Uma coisa justa de dizer:', aviso: 'cada app pronto é de uma empresa só, a sua. Ele não é dividido com outros negócios e não serve para vários clientes ao mesmo tempo. Dividir o acesso é dividir os mesmos dados (clientes, vendas, agenda) com quem usar junto.' },
   prateleira: PT.prateleira,
   precoPronto: PT.PRECO_PRATELEIRA,
+  testar: {
+    mono: 'Testar a ideia',
+    titulo: 'Antes de construir, o Atlas testa a sua ideia com centenas de pessoas simuladas.',
+    texto: 'A IA cria pessoas parecidas com o seu público: idade, profissão, rotina e o que elas precisam. Cada uma olha as telas do seu protótipo e diz, com as próprias palavras, o que achou. Assim você ganha segurança antes de gastar tempo construindo.',
+    itens: ['Quantas usariam o seu app e por quê.', 'Quanto pagariam por ele.', 'O que falta, o que confunde e o que elas mais gostaram.', 'Você ajusta o protótipo falando e testa de novo, quantas vezes quiser.', 'No Master, você ainda entrevista as pessoas do teste, uma a uma.'],
+    limites: 'Até 100 pessoas no Start, 500 no Team e 1.000 no Master.',
+    video: 'Assista: o teste da ideia, do começo ao fim',
+    duracao: '1:30',
+    exemplo: 'EXEMPLO DE RELATÓRIO',
+    exemploLinhas: ['Usariam o app', 'Quanto pagariam', 'O que mais pediram'],
+  },
   como: { mono: 'Depois dos seus 3 passos', titulo: 'O Atlas faz o resto, da ideia até o sistema no ar.', texto: 'E ainda testa a sua ideia com pessoas antes de construir, para você saber se o mercado quer.' },
   etapas: PT.etapas,
   etapasNota: PT.etapasNota,
@@ -86,7 +98,7 @@ const pt: TextosVendas = {
 }
 
 const en: TextosVendas = {
-  nav: { pronto: 'Start ready-made', como: 'How it works', recebe: 'What you get', preco: 'Pricing', duvidas: 'FAQ', secoes: 'Sections' },
+  nav: { pronto: 'Start ready-made', como: 'How it works', testar: 'Test the idea', recebe: 'What you get', preco: 'Pricing', duvidas: 'FAQ', secoes: 'Sections' },
   queroOMeu: 'Get started',
   selo: 'APPS, SYSTEMS AND WEBSITES, BUILT BY AI',
   titulo: 'The software your business needs, your way. No coding required.',
@@ -122,12 +134,23 @@ const en: TextosVendas = {
   sobe: { mono: 'Watch it go up', titulo: 'While the AI works, your software goes up floor by floor.', texto: 'Every finished stage is a new floor of the building. Follow along from anywhere and get updates on your phone.' },
   pronto: { mono: 'Start ready-made', titulo: 'Want to start using it today? Pick an app that’s already built.', texto: 'If your business is one of these, you don’t wait for a build: the app comes ready, with your name on it, and you can adjust anything later just by talking.', mes: '/month', comecar: 'Start ready-made', aria: (nome) => `Start ready-made: ${nome}`, avisoNegrito: 'To be fair:', aviso: 'each ready-made app belongs to one business only, yours. It isn’t shared with other businesses and can’t serve several companies at once. Sharing access means sharing the same data (customers, sales, bookings) with whoever uses it.' },
   prateleira: [
-    { segmento: 'barbearia', icone: 'tesoura', nome: 'Barber shop', txt: 'Online booking, barber choice and the day’s register. Customers book on their own.', formato: 'app_e_web' },
-    { segmento: 'restaurante', icone: 'prato', nome: 'Restaurant', txt: 'Online menu, orders and kitchen connected, nothing written on paper.', formato: 'app_e_web' },
-    { segmento: 'mercearia', icone: 'caixa', nome: 'Corner store', txt: 'Stock, expiration dates and reorder alerts, with the day’s sales at hand.', formato: 'app_e_web' },
-    { segmento: 'academia', icone: 'haltere', nome: 'Gym', txt: 'Members, today’s workout, check-in and monthly fees in one place.', formato: 'app_e_web' },
+    { segmento: 'barbearia', icone: 'tesoura', nome: 'Barber shop', txt: 'Online booking, barber choice and the day’s register. Customers book on their own.', formato: 'app_e_web', grupo: 'saude' },
+    { segmento: 'restaurante', icone: 'prato', nome: 'Restaurant', txt: 'Online menu, orders and kitchen connected, nothing written on paper.', formato: 'app_e_web', grupo: 'comida' },
+    { segmento: 'mercearia', icone: 'caixa', nome: 'Corner store', txt: 'Stock, expiration dates and reorder alerts, with the day’s sales at hand.', formato: 'app_e_web', grupo: 'comida' },
+    { segmento: 'academia', icone: 'haltere', nome: 'Gym', txt: 'Members, today’s workout, check-in and monthly fees in one place.', formato: 'app_e_web', grupo: 'saude' },
   ],
   precoPronto: { avista: '$2,400', mensalidade: '$70' },
+  testar: {
+    mono: 'Test the idea',
+    titulo: 'Before building, Atlas tests your idea with hundreds of simulated people.',
+    texto: 'The AI creates people like your audience: age, job, routine and what they need. Each one looks at your prototype’s screens and says, in their own words, what they think. So you feel safe before spending time building.',
+    itens: ['How many would use your app, and why.', 'How much they would pay for it.', 'What is missing, what confuses them and what they liked most.', 'You adjust the prototype by talking and test again, as many times as you want.', 'On Master, you can also interview the people from the test, one by one.'],
+    limites: 'Up to 100 people on Start, 500 on Team and 1,000 on Master.',
+    video: 'Watch: the idea test, start to finish',
+    duracao: '1:30',
+    exemplo: 'SAMPLE REPORT',
+    exemploLinhas: ['Would use the app', 'Would pay', 'Most requested'],
+  },
   como: { mono: 'After your 3 steps', titulo: 'Atlas does the rest, from idea to live system.', texto: 'It even tests your idea with people before building, so you know if the market wants it.' },
   etapas: [
     { n: '1', nome: 'Prototype', txt: 'Atlas designs every screen. You tap through it on your phone, ask for changes and approve.' },

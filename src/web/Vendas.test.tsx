@@ -35,10 +35,11 @@ test('não usa emoji nem promete atendimento humano', () => {
 
 test('vitrine Comece pronto: 4 exemplares, sem preço na página (o valor só aparece dentro do Atlas); telas só quando os apps estiverem prontos', () => {
   const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
-  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getByText(n)).toBeInTheDocument()
+  // Opção B (Luiz, 28/11/2026): lista de ramos e a vitrine do escolhido.
+  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
   expect(container.querySelectorAll('#pronto img')).toHaveLength(0)
-  // Luiz, 28/11/2026: cada app pronto diz o que vem (app + sistema web, só app ou só web).
-  expect(screen.getAllByText('App no celular + sistema web')).toHaveLength(4)
+  // cada app pronto diz o que vem (app + sistema web, só app ou só web).
+  expect(screen.getByText('App no celular + sistema web')).toBeInTheDocument()
   expect(container.querySelector('#pronto')?.textContent).not.toMatch(/R\$|590/)
   expect(screen.queryByRole('link', { name: /Ver os planos: / })).toBeNull()
   expect(screen.getByText(/Inclusos no Team anual \(1 app\) e no Master anual \(2 apps\)/)).toBeInTheDocument()
@@ -129,4 +130,23 @@ test('português: bandeira do Brasil marcada, Windows e Mac (nada de "só Window
   expect(screen.getByRole('link', { name: 'Português (Brasil)' })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByLabelText('Funciona em Windows, Mac')).toBeInTheDocument()
   expect(screen.getByText(/no Windows 10 ou 11 e no Mac/)).toBeInTheDocument()
+})
+
+// Luiz, 28/11/2026: a página precisa explicar o Testar a ideia (pessoas simuladas validam a ideia e o protótipo antes de construir).
+test('seção Testar a ideia: explica as pessoas simuladas, o que elas dizem, o vídeo e os limites por plano', () => {
+  const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
+  const s = container.querySelector('#testar') as HTMLElement
+  expect(s).not.toBeNull()
+  expect(s.textContent).toMatch(/antes de construir/i)
+  expect(s.textContent).toMatch(/pessoas simuladas/)
+  expect(s.textContent).toMatch(/usariam/)
+  expect(s.textContent).toMatch(/Quanto pagariam/)
+  expect(s.textContent).toMatch(/Até 100 pessoas no Start, 500 no Team e 1\.000 no Master/)
+  expect(s.querySelector('.v-video')).not.toBeNull()
+  expect(screen.getByRole('link', { name: 'Testar a ideia' })).toHaveAttribute('href', '#testar')
+})
+
+test('Testar a ideia em inglês', () => {
+  const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} idioma="en" /></TemaProvider>)
+  expect((container.querySelector('#testar') as HTMLElement).textContent).toMatch(/simulated people/)
 })

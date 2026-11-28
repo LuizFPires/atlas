@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Opção B — Lista de ramos e carrossel com as 6 telas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#141619}
+a{color:#c6f135}a:hover{color:#e3ff7a}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding: 72px 56px; display: flex; flex-direction: column; gap: 28px; font-family: Geist, system-ui, sans-serif; color: #edefea">
+<span style="font: 600 13px 'Geist Mono', monospace; letter-spacing: 0.12em; color: #c6f135">OPÇÃO B · ESCOLHA O SEU RAMO</span>
+<h2 style="margin: 0; font-size: 44px; line-height: 1.1; max-width: 860px">Qual é o seu negócio? Veja o app pronto dele, tela por tela.</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+<nav aria-label="Ramos" style="flex: 1 1 240px; max-width: 280px; display: flex; flex-direction: column; gap: 4px; max-height: 640px; overflow-y: auto; padding-right: 6px">
+<sc-for list="{{grupos}}" as="g" hint-placeholder-count="4">
+<span style="font: 600 11px 'Geist Mono', monospace; letter-spacing: 0.12em; color: #b4bbb2; margin: 12px 0 4px">{{g.nome}}</span>
+<sc-for list="{{g.itens}}" as="s" hint-placeholder-count="4">
+<button type="button" onClick="{{s.ir}}" style="text-align: left; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid {{s.borda}}; background: {{s.fundo}}; color: #edefea; font-size: 15px; font-weight: 600; cursor: pointer">{{s.nome}}</button>
+</sc-for>
+</sc-for>
+</nav>
+<section style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 22px; padding: 28px; border-radius: 24px; background: #1e2125; border: 1px solid #2c3036">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; justify-content: space-between">
+<h3 style="margin: 0; font-size: 34px">{{atual.nome}}</h3>
+<span style="font: 600 12px 'Geist Mono', monospace; color: #c6f135; border: 1px solid #c6f135; padding: 5px 11px; border-radius: 999px">APP NO CELULAR + SISTEMA WEB</span>
+</div>
+<p style="margin: 0; color: #b4bbb2; font-size: 16px">{{atual.txt}}</p>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span style="font-size: 14px; color: #b4bbb2">Arraste para o lado ou use as setinhas para ver as 6 telas.</span>
+<div style="display: flex; gap: 10px">
+<button type="button" onClick="{{antes}}" aria-label="Telas anteriores" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #2c3036; background: #141619; color: #edefea; font-size: 20px; cursor: pointer">‹</button>
+<button type="button" onClick="{{depois}}" aria-label="Próximas telas" style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #2c3036; background: #141619; color: #edefea; font-size: 20px; cursor: pointer">›</button>
+</div>
+</div>
+<div ref="{{fila}}" style="display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding-bottom: 12px; -webkit-overflow-scrolling: touch">
+<sc-for list="{{telas}}" as="t" hint-placeholder-count="6">
+<div style="flex: none; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; align-items: center">
+<dc-import name="Celular" nome="{{t.app}}" tela="{{t.nome}}" n="{{t.n}}" hint-size="220px,452px"></dc-import>
+<span style="font-size: 14px; font-weight: 600">{{t.nome}}</span>
+</div>
+</sc-for>
+</div>
+<a href="#preco" style="align-self: flex-start; height: 48px; padding: 0 22px; border-radius: 14px; background: #c6f135; color: #141619; font-weight: 700; display: flex; align-items: center; text-decoration: none">Ver os planos</a>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1150}}'>
+class Component extends DCLogic {
+renderVals() {
+
+const DADOS = {"seg": [{"cat": "comida", "nome": "Restaurante", "txt": "Cardápio, pedidos e cozinha ligados.", "telas": ["Cardápio", "Fazer pedido", "Pedidos abertos", "Cozinha", "Caixa do dia", "Avaliações"]}, {"cat": "comida", "nome": "Pizzaria", "txt": "Pedido no app, entrega e forno em ordem.", "telas": ["Cardápio", "Monte a pizza", "Pedidos", "Forno", "Entregas", "Caixa do dia"]}, {"cat": "comida", "nome": "Sorveteria", "txt": "Sabores do dia, pedidos e fidelidade.", "telas": ["Sabores", "Monte o pote", "Pedidos", "Cartão fidelidade", "Estoque", "Caixa do dia"]}, {"cat": "comida", "nome": "Mercearia", "txt": "Estoque, validade e vendas do balcão.", "telas": ["Estoque", "Vender", "Avisos", "Validade", "Fornecedores", "Caixa do dia"]}, {"cat": "saude", "nome": "Barbearia", "txt": "Agenda online e escolha do barbeiro.", "telas": ["Agenda do dia", "Marcar horário", "Barbeiros", "Clientes", "Lembretes", "Caixa do dia"]}, {"cat": "saude", "nome": "Salão de beleza", "txt": "Agenda por profissional e pacotes.", "telas": ["Agenda", "Marcar horário", "Profissionais", "Pacotes", "Clientes", "Caixa do dia"]}, {"cat": "saude", "nome": "Clínica", "txt": "Consultas, prontuário e retornos.", "telas": ["Agenda", "Marcar consulta", "Pacientes", "Prontuário", "Retornos", "Financeiro"]}, {"cat": "saude", "nome": "Academia", "txt": "Alunos, treino do dia e check-in.", "telas": ["Alunos", "Treino do dia", "Check-in", "Evolução", "Mensalidades", "Avisos"]}, {"cat": "saude", "nome": "Ótica", "txt": "Receitas, armações e encomendas.", "telas": ["Clientes", "Receitas", "Armações", "Encomendas", "Vendas", "Caixa do dia"]}, {"cat": "saude", "nome": "Pet shop", "txt": "Banho e tosa, vacinas e loja.", "telas": ["Agenda", "Marcar banho", "Pets", "Vacinas", "Loja", "Caixa do dia"]}, {"cat": "comercio", "nome": "Loja de roupas", "txt": "Estoque por tamanho e vendas.", "telas": ["Vitrine", "Produto", "Estoque", "Vender", "Clientes", "Caixa do dia"]}, {"cat": "comercio", "nome": "Materiais de construção", "txt": "Orçamentos, estoque e entregas.", "telas": ["Produtos", "Orçamento", "Pedidos", "Entregas", "Estoque", "Caixa do dia"]}, {"cat": "comercio", "nome": "Concessionária", "txt": "Estoque de carros e propostas.", "telas": ["Estoque", "Carro", "Interessados", "Propostas", "Test drive", "Vendas"]}, {"cat": "comercio", "nome": "Oficina e peças", "txt": "Ordens de serviço e peças.", "telas": ["Ordens", "Nova ordem", "Veículos", "Peças", "Orçamentos", "Caixa do dia"]}, {"cat": "servicos", "nome": "Imobiliária (CRM)", "txt": "Imóveis, interessados e visitas.", "telas": ["Imóveis", "Imóvel", "Interessados", "Visitas", "Propostas", "Funil"]}, {"cat": "servicos", "nome": "Contabilidade", "txt": "Clientes, prazos e documentos.", "telas": ["Clientes", "Prazos do mês", "Documentos", "Pendências", "Honorários", "Avisos"]}, {"cat": "servicos", "nome": "Transportadora", "txt": "Cargas, rotas e entregas.", "telas": ["Cargas", "Nova carga", "Rotas", "Motoristas", "Entregas", "Financeiro"]}, {"cat": "servicos", "nome": "Hotel", "txt": "Reservas, quartos e hóspedes.", "telas": ["Reservas", "Reservar", "Quartos", "Hóspedes", "Check-in", "Financeiro"]}, {"cat": "servicos", "nome": "Educação", "txt": "Exercícios do dia, correção e progresso, como o Kumon.", "telas": ["Alunos", "Exercício do dia", "Correção", "Progresso", "Níveis", "Mensalidades"]}], "cats": [{"id": "todos", "nome": "Todos"}, {"id": "comida", "nome": "Comida"}, {"id": "saude", "nome": "Beleza e saúde"}, {"id": "comercio", "nome": "Comércio"}, {"id": "servicos", "nome": "Serviços"}]}
+
+const sel = this.state.sel ?? 'Barbearia'
+const rolar = (d) => { if (this.fila) this.fila.scrollBy({ left: d * 238, behavior: 'smooth' }) }
+const atual = DADOS.seg.find((s) => s.nome === sel) ?? DADOS.seg[4]
+return {
+grupos: DADOS.cats.filter((c) => c.id !== 'todos').map((c) => ({ nome: c.nome.toUpperCase(), itens: DADOS.seg.filter((s) => s.cat === c.id).map((s) => ({ nome: s.nome,
+fundo: s.nome === atual.nome ? '#2a3318' : 'transparent', borda: s.nome === atual.nome ? '#c6f135' : 'transparent', ir: () => { this.setState({ sel: s.nome }); if (this.fila) this.fila.scrollTo({ left: 0 }) } })) })),
+atual, fila: (el) => { this.fila = el },
+telas: atual.telas.map((t, k) => ({ app: atual.nome, nome: t, n: k + 1 })),
+antes: () => rolar(-1), depois: () => rolar(1),
+}
+}
+}
+</script>
+</body>
+</html>
