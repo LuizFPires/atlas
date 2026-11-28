@@ -50,4 +50,17 @@ describe('computadores por plano', () => {
     await ativarEm(m, H1)
     expect(m.store.ativacoes.filter((a) => a.ativo)).toHaveLength(1)
   })
+  it('cortesia do gestor (Luiz, 28/11/2026): vale como Master até a validade — 4 computadores', async () => {
+    const m = montar()
+    m.store.licencas[0].tipo = 'cortesia'
+    m.store.licencas[0].validade_em = new Date(Date.now() + 30 * 86_400_000)
+    for (const h of [H1, H2, H3, H4]) await ativarEm(m, h)
+    await expect(ativarEm(m, H5)).rejects.toMatchObject({ codigo: 'outro_computador' })
+  })
+  it('teste grátis continua Start: 1 computador', async () => {
+    const m = montar()
+    m.store.licencas[0].tipo = 'cortesia'
+    m.store.licencas[0].origem = 'degustacao'
+    expect((await import('../functions/_shared/planos.ts')).planoDaLicencaOu(m.store.licencas[0])).toBe('start')
+  })
 })
