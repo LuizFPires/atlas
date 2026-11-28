@@ -27,6 +27,24 @@ const QUANTIDADES = [100, 250, 500, 1000]
 const LOTE = 20
 const RODADAS = 6
 const LOTE_CONVERSA = 15
+// Rapidez (Luiz, 28/11/2026, "Testar a ideia está muito lento"): até JUNTOS lotes perguntam ao Claude ao mesmo tempo.
+const JUNTOS = 5
+
+/** Roda fn em cada item, até `juntos` ao mesmo tempo. O primeiro erro para tudo: ninguém pega lote novo nem grava depois
+ *  (o `parou()` diz a quem ainda estava esperando o Claude que o resultado dele não vale mais). */
+async function emGrupos(itens, juntos, fn) {
+  let i = 0
+  let erro = null
+  const parou = () => erro !== null
+  const trabalhador = async () => {
+    while (!parou() && i < itens.length) {
+      const k = i++
+      try { await fn(itens[k], parou) } catch (e) { if (!parou()) erro = e }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(juntos, itens.length) }, trabalhador))
+  if (erro) throw erro
+}
 const ACOES = new Set(['postar', 'comentar', 'discutir', 'nada'])
 const FIXOS = {
   Idade: ['18 a 29', '30 a 44', '45 a 59', '60 ou mais'],
@@ -278,22 +296,25 @@ function criarTestarIdeia({ raiz, disparo, agora = () => new Date(), agendar = (
     const reacoes = ler(cwd, n, 'reacoes.json', {})
     const tentados = new Set(ler(cwd, n, 'tentados.json', []))
     const faltam = agentes.filter((a) => !reacoes[a.id] && !tentados.has(a.id))
-    for (let i = 0; i < faltam.length; i += LOTE) {
-      const lote = faltam.slice(i, i + LOTE)
+    const lotes = []
+    for (let i = 0; i < faltam.length; i += LOTE) lotes.push(faltam.slice(i, i + LOTE))
+    await emGrupos(lotes, JUNTOS, async (lote, parou) => {
       const ids = new Set(lote.map((a) => a.id))
       for (let tentativa = 0; tentativa < 2; tentativa++) {
         const pendentes = lote.filter((a) => !reacoes[a.id])
         if (!pendentes.length) break
         let resp = []
         try { resp = extrairJson(await perguntar(pedidoOlhar(produto, pendentes)), 'array') } catch (e) { if (e && e.message === 'claude-cota') throw e; resp = [] }
+        if (parou()) return
         for (const x of resp) { const r = limparReacao(x); if (r && ids.has(x.id) && !reacoes[x.id]) reacoes[x.id] = r }
       }
+      if (parou()) return
       for (const a of lote) tentados.add(a.id) // quem não respondeu em 2 tentativas fica "sem resposta" (nada é inventado)
       gravar(cwd, n, 'reacoes.json', reacoes)
       gravar(cwd, n, 'tentados.json', [...tentados])
       gravar(cwd, n, 'teste.json', { ...meta, feitos: Object.keys(reacoes).length, olhados: tentados.size })
       avisar(n)
-    }
+    })
     return { ...ler(cwd, n, 'teste.json', meta), etapa: 'conversa' }
   }
 
@@ -311,8 +332,10 @@ function criarTestarIdeia({ raiz, disparo, agora = () => new Date(), agendar = (
     for (let rodada = (meta.rodada || 0) + 1; rodada <= RODADAS; rodada++) {
       // quem fala nesta rodada: sorteio com peso pelo jeito (como o "activity_level" do MiroFish)
       const falam = com.map((a) => [a, rnd() * peso(a)]).sort((x, y) => y[1] - x[1]).slice(0, k).map(([a]) => a)
-      for (let i = 0; i < falam.length; i += LOTE_CONVERSA) {
-        const lote = falam.slice(i, i + LOTE_CONVERSA)
+      const lotes = []
+      for (let i = 0; i < falam.length; i += LOTE_CONVERSA) lotes.push(falam.slice(i, i + LOTE_CONVERSA))
+      // Os lotes da mesma rodada conversam juntos (rapidez): cada um vê o feed de quando começou.
+      await emGrupos(lotes, JUNTOS, async (lote, parou) => {
         // o "feed": os posts mais recentes, metade de quem pensa igual e metade de quem pensa diferente
         const posts = eventos.filter((e) => e.post)
         const recentes = posts.slice(-40)
@@ -322,6 +345,7 @@ function criarTestarIdeia({ raiz, disparo, agora = () => new Date(), agendar = (
         const ids = new Set(lote.map((a) => a.id))
         let resp = []
         try { resp = extrairJson(await perguntar(pedidoConversa(produto, feed.map((f, j) => ({ ...f, post: f.post || `p0-${j}` })), lote.map((a) => ({ ...a, r: reacoes[a.id].r, fala: reacoes[a.id].fala })))), 'array') } catch (e) { if (e && e.message === 'claude-cota') throw e; resp = [] }
+        if (parou()) return
         const vistos = new Set()
         for (const x of resp) {
           if (!x || !ids.has(x.id) || vistos.has(x.id) || !ACOES.has(x.acao) || x.acao === 'nada') continue
@@ -337,7 +361,7 @@ function criarTestarIdeia({ raiz, disparo, agora = () => new Date(), agendar = (
           }
           eventos.push({ rodada, post: `p${eventos.length + 1}`, de: x.id, para: acao === 'postar' ? null : alvo.de, acao, texto, r: reacoes[x.id].r })
         }
-      }
+      })
       gravar(cwd, n, 'conversa.json', eventos)
       gravar(cwd, n, 'reacoes.json', reacoes)
       gravar(cwd, n, 'mudancas.json', mudancas)

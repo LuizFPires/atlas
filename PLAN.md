@@ -826,3 +826,12 @@ tela: prototipo/F02Ativacao.dc.html
 - [x] Quem já tinha o Atlas prepara a voz em segundo plano logo depois de abrir, antes do primeiro toque no microfone
 
 Notas: Pedido do Luiz (28/11/2026): "Preparando a voz do Atlas…" no meio do uso é uma experiência ruim; melhor a instalação demorar um pouco mais. DIVERGÊNCIA consciente do protótipo F02: a tela de instalação ganha o passo da voz e o Continuar espera por ele. Custo: a primeira instalação espera o download do modelo de voz (alguns minutos em internet lenta) e o Atlas aberto usa um pouco mais de memória desde o início. No Mac, Luiz sentiu falta do realce (campo aceso) também ao criar a conta do GitHub: acrescentado só estilo (sem script), e o texto dos passos 2 e 3 do F04 atualizado no protótipo porque o GitHub juntou e-mail, senha e usuário numa página só.
+
+## Milestone 76 — Testar a ideia mais rápido: lotes ao mesmo tempo
+peso: 1
+spec: S4
+tela: prototipo/caminho-novo/TI1TestarIdeia.dc.html
+- [x] As reações dos agentes saem em até 5 lotes ao mesmo tempo (antes, um lote de 20 por vez); a conversa de cada rodada também
+- [x] Cota no meio: o que já terminou fica guardado e nenhum lote atrasado grava depois da pausa
+
+Notas: Luiz (28/11/2026, vídeo do celular): "Testar a ideia está muito lento". Com 500 agentes eram 25 perguntas ao Claude uma depois da outra só para as reações. Agora saem 5 por vez (cerca de 5 vezes mais rápido nessa parte). Custo: gasta a cota do plano no mesmo total, só que mais concentrada; a primeira etapa (entender o produto) continua sendo uma pergunta só.
