@@ -669,6 +669,12 @@ const prepararMac = process.platform === 'darwin' ? require('./adaptadores/prepa
 }) : null
 handle('atlas:prepararMac:estado', () => (prepararMac ? prepararMac.estado() : null))
 handle('atlas:prepararMac:iniciar', () => (prepararMac ? prepararMac.preparar() : null))
+// Revisão Mac x Windows (28/11/2026): no Windows, faltou o Git/GitHub = reinstalar pelo link. No Mac, o Atlas já instalado confere
+// sozinho ao abrir (30 s depois, em segundo plano) e repõe o que sumiu. Só depois da 1ª instalação (a pasta das obras já existe).
+if (prepararMac && app.isPackaged) app.whenReady().then(() => {
+  if (!require('node:fs').existsSync(require('node:path').join(os.homedir(), 'Atlas', 'Obras'))) return
+  setTimeout(() => { void Promise.resolve(prepararMac.preparar()).catch(() => {}) }, 30_000).unref?.()
+})
 const tampa = criarTampa({ dadosApp: app.getPath('userData'), rodar: (args) => rodarProcesso(powercfg, args, { env: envMinimo(), timeoutMs: 15_000 }) })
 handle('atlas:tampa:ajustada', () => tampa.ajustada())
 handle('atlas:tampa:ajustar', () => tampa.ajustar())
