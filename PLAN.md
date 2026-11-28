@@ -833,5 +833,6 @@ spec: S4
 tela: prototipo/caminho-novo/TI1TestarIdeia.dc.html
 - [x] As reações dos agentes saem em até 5 lotes ao mesmo tempo (antes, um lote de 20 por vez); a conversa de cada rodada também
 - [x] Cota no meio: o que já terminou fica guardado e nenhum lote atrasado grava depois da pausa
+- [x] Barra de progresso da etapa (quantas pessoas já olharam, rodada da conversa; na 1ª etapa anda pelo tempo, "costuma levar 1 a 2 minutos") e o aviso "Pode sair desta tela ou fechar o app: o teste continua sozinho", no computador e no celular
 
-Notas: Luiz (28/11/2026, vídeo do celular): "Testar a ideia está muito lento". Com 500 agentes eram 25 perguntas ao Claude uma depois da outra só para as reações. Agora saem 5 por vez (cerca de 5 vezes mais rápido nessa parte). Custo: gasta a cota do plano no mesmo total, só que mais concentrada; a primeira etapa (entender o produto) continua sendo uma pergunta só.
+Notas: Luiz (28/11/2026, vídeo do celular): "Testar a ideia está muito lento". Com 500 agentes eram 25 perguntas ao Claude uma depois da outra só para as reações. Agora saem 5 por vez (cerca de 5 vezes mais rápido nessa parte). Custo: gasta a cota do plano no mesmo total, só que mais concentrada; a primeira etapa (entender o produto) continua sendo uma pergunta só. No mesmo dia, Luiz pediu a barra e o aviso de que dá para sair da tela: o dono ficava parado no celular achando que tinha travado. DIVERGÊNCIA consciente do protótipo TI1/TI2: um cartão de andamento acima das fases.
