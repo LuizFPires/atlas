@@ -578,3 +578,12 @@ test('adotar sem telas trazidas: recusa com código explicado', async () => {
   const { p } = montar()
   await assert.rejects(p.adotarImportado('obra'), /sem-telas-trazidas/)
 })
+
+test('desenhar sem relato novo usa o que o cliente já contou (relato.md): não pede para contar de novo', async () => {
+  const { raiz, chamadas, p, emFila } = montar()
+  fs.mkdirSync(path.join(raiz, 'obra', 'prototipo'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'prototipo', 'relato.md'), '# Relato do cliente\n\nAgenda de cortes com lembrete no WhatsApp\n')
+  emFila({ telas: [{ id: 'inicio', nome: 'Início' }] })
+  await p.mapear('obra', 'Barbearia', '').catch(() => {})
+  assert.ok(chamadas.some((c) => /Agenda de cortes com lembrete/.test(String(c.o.entrada))), 'o pedido ao Claude leva o relato salvo')
+})
