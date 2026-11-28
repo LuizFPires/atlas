@@ -91,7 +91,23 @@ function gravarSemSobrescrever(raiz, pasta, partes, nomeBase, texto) {
  * `deps`: { raiz, dadosApp, claudeEstado (async () => {conectado}), executar?, resolver? } (os dois últimos: teste).
  * `pasta === null`: pergunta SEM pasta (cwd = pasta vazia do app, nenhuma ferramenta) — só para quando a porta não informa a obra.
  */
-function criarDisparo({ raiz, dadosApp, claudeEstado, executar = executarClaude, resolver = resolverClaude, modelo = () => [], recursos = null }) {
+// Por que o Claude falhou (texto do resultado + stderr). 'temporario' = sobrecarga/rede: vale tentar de novo sozinho.
+const RE_SEM_LOGIN = /not logged in|please run \/login|invalid api key|oauth token (?:has )?expired|authentication_error|credit balance is too low/i
+const RE_TEMPORARIO = /overloaded|\b(?:500|502|503|504|529)\b|connection error|econnreset|etimedout|fetch failed|network|socket hang up|internal server error/i
+function motivoDaFalha(texto) {
+  const t = String(texto ?? '')
+  if (RE_SEM_LOGIN.test(t)) return 'claude-nao-logado'
+  if (RE_COTA.test(t)) return 'claude-cota'
+  if (RE_TEMPORARIO.test(t)) return 'temporario'
+  return 'claude-falhou'
+}
+const semSegredo = (t) => String(t ?? '').replace(/sk-ant-[\w-]+|(?:ghp|gho|sbp|vcp)_[\w-]+|eyJ[\w-]{10,}\.[\w.-]+/g, '[segredo]')
+/** Guarda a última falha do Claude (sem segredo) para a Ajuda/diagnóstico explicarem o que houve. Nunca derruba o pedido. */
+function anotarFalha(dadosApp, codigo, texto) {
+  try { fs.mkdirSync(dadosApp, { recursive: true }); fs.writeFileSync(path.join(dadosApp, 'ultima-falha-claude.txt'), `${new Date().toISOString()} ${codigo}\n${semSegredo(texto).slice(-2000)}\n`) } catch { /* só anotação */ }
+}
+
+function criarDisparo({ raiz, dadosApp, claudeEstado, executar = executarClaude, resolver = resolverClaude, modelo = () => [], recursos = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   async function claudePronto() {
     if (!resolver(process.env)) throw new Error('claude-nao-instalado')
     let e
@@ -110,21 +126,25 @@ function criarDisparo({ raiz, dadosApp, claudeEstado, executar = executarClaude,
       const negadas = [...(pasta === null ? ['Read', 'Glob', 'Grep'] : []), 'Edit', 'Write', 'Bash', 'Task', 'NotebookEdit', 'WebFetch', 'WebSearch', FERRAMENTAS_NEGADAS]
       // Economia: só as ferramentas que o pedido usa vão ao Claude (recursos-claude.cjs; Claude antigo: nada muda).
       const args = ['-p', '--output-format', 'json', ...modelo(), ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, pasta === null ? '' : 'Read,Glob,Grep'), ...(pasta === null ? [] : ['--allowedTools', 'Read,Glob,Grep']), ...(pasta === null ? [] : addDirs.flatMap((d) => ['--add-dir', d])), '--disallowedTools', negadas.join(',')]
-      const inicio = new Date().toISOString()
-      const r = await executar(args, { cwd, entrada: pedido, timeoutMs, maxSaida, env: envMinimo({ CLAUDE_PROJECT_DIR: cwd, ...envGitIsolado(dadosApp) }) })
-      let texto = r.saida
-      let j = null
-      try { j = JSON.parse(r.saida) } catch { /* saída já era o texto */ }
-      // Medição (24/11/2026): os números de cada pedido ficam na obra (.atlas/consumo.jsonl), sem o texto, para estudar onde gasta.
-      if (pasta !== null && j && typeof j === 'object') { const c = consumoDoResultado({ ...j, type: 'result' }); if (c) registrarConsumo(cwd, { inicio, fim: new Date().toISOString(), tipo: String(tipo).slice(0, 40), ...c }) }
-      if (j && typeof j === 'object') {
-        if (j.is_error === true) throw new Error(RE_COTA.test(String(j.result ?? '')) ? 'claude-cota' : 'claude-falhou')
-        if (typeof j.result === 'string') texto = j.result
+      // Uma segunda tentativa sozinha quando a falha é passageira ou sem explicação (o cliente não precisa clicar de novo).
+      for (let tentativa = 1; ; tentativa++) {
+        const inicio = new Date().toISOString()
+        const r = await executar(args, { cwd, entrada: pedido, timeoutMs, maxSaida, env: envMinimo({ CLAUDE_PROJECT_DIR: cwd, ...envGitIsolado(dadosApp) }) })
+        let texto = r.saida
+        let j = null
+        try { j = JSON.parse(r.saida) } catch { /* saída já era o texto */ }
+        // Medição (24/11/2026): os números de cada pedido ficam na obra (.atlas/consumo.jsonl), sem o texto, para estudar onde gasta.
+        if (pasta !== null && j && typeof j === 'object') { const c = consumoDoResultado({ ...j, type: 'result' }); if (c) registrarConsumo(cwd, { inicio, fim: new Date().toISOString(), tipo: String(tipo).slice(0, 40), ...c }) }
+        const falhou = (j && typeof j === 'object' && j.is_error === true) || r.codigo !== 0
+        if (!falhou) return j && typeof j === 'object' && typeof j.result === 'string' ? j.result : texto
+        const porque = `${j && typeof j === 'object' ? String(j.result ?? '') : ''}\n${String(r.erro ?? '')}\n${j ? '' : String(r.saida ?? '').slice(-2000)}`
+        const motivo = motivoDaFalha(porque)
+        anotarFalha(dadosApp, motivo, porque)
+        if (motivo === 'claude-nao-logado' || motivo === 'claude-cota' || tentativa >= 2) throw new Error(motivo === 'temporario' ? 'claude-falhou' : motivo)
+        await esperar(4000)
       }
-      if (r.codigo !== 0) throw new Error('claude-falhou')
-      return texto
     },
   }
 }
 
-module.exports = { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, umaLinha, limparNome, slugDominio, extrairJson, garantirSubpasta, gravarSemSobrescrever, criarDisparo, comoDado, NOME_MAX }
+module.exports = { motivoDaFalha, REGRA_CONTEUDO_CLIENTE, blocoDoCliente, umaLinha, limparNome, slugDominio, extrairJson, garantirSubpasta, gravarSemSobrescrever, criarDisparo, comoDado, NOME_MAX }
