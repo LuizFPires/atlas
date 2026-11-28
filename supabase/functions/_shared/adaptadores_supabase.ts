@@ -499,6 +499,19 @@ export function criarCarregarKit() {
   }
 }
 
+/** M82: quais apps prontos já têm arquivos na pasta privada (as pastas de cima). Guardado por 5 minutos. Erro = nenhum (não vende). */
+export function criarAppsDisponiveis() {
+  let cache: { em: number; lista: string[] } | null = null
+  return async () => {
+    if (cache && Date.now() - cache.em < 5 * 60_000) return cache.lista
+    try {
+      const itens = ok(await db().storage.from(Deno.env.get('ATLAS_APPS_BUCKET') ?? 'apps-prontos').list('', { limit: 100 }), 'apps.list') as any[]
+      cache = { em: Date.now(), lista: itens.filter((i) => i.id === null).map((i) => String(i.name)) }
+    } catch { cache = { em: Date.now(), lista: [] } }
+    return cache.lista
+  }
+}
+
 /** M82: arquivos do app pronto (pasta PRIVADA ATLAS_APPS_BUCKET, padrão 'apps-prontos', layout '<segmento>/...').
  *  Sem a pasta ou vazia = [] (o app ainda está em preparo). Imagens e fontes vão em base64; o resto como texto. Só em memória. */
 export function criarCarregarApp() {

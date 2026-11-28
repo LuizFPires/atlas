@@ -21,12 +21,20 @@ export type SegmentoPronto = 'barbearia' | 'restaurante' | 'mercearia' | 'academ
  *  Vazio até os apps ficarem prontos; aí o carrossel aparece sozinho. */
 export const TELAS_PRONTO: Record<SegmentoPronto, string[]> = { barbearia: [], restaurante: [], mercearia: [], academia: [] }
 
-/** Vitrine "Comece pronto" (M32): um app já feito por segmento de lançamento. */
-export const prateleira: Array<{ segmento: SegmentoPronto; icone: NomeIcone; nome: string; txt: string }> = [
-  { segmento: 'barbearia', icone: 'tesoura', nome: 'Barbearia', txt: 'Agenda online, escolha do barbeiro e caixa do dia. Seu cliente marca sozinho.' },
-  { segmento: 'restaurante', icone: 'prato', nome: 'Restaurante', txt: 'Cardápio online, pedidos e cozinha conectados, sem anotar nada no papel.' },
-  { segmento: 'mercearia', icone: 'caixa', nome: 'Mercearia', txt: 'Estoque, validade e aviso de reposição, com as vendas do dia na mão.' },
-  { segmento: 'academia', icone: 'haltere', nome: 'Academia', txt: 'Alunos, treino do dia, check-in e mensalidades num lugar só.' },
+/** O que cada app pronto entrega (Luiz, 28/11/2026): app no celular e sistema web juntos, só o app ou só o sistema web.
+ *  Aparece na página de vendas e dentro do Atlas, para ninguém comprar esperando outra coisa. */
+export type FormatoPronto = 'app_e_web' | 'app' | 'web'
+export const ROTULO_FORMATO: Record<'pt' | 'en', Record<FormatoPronto, string>> = {
+  pt: { app_e_web: 'App no celular + sistema web', app: 'Só app no celular', web: 'Só sistema web' },
+  en: { app_e_web: 'Mobile app + web system', app: 'Mobile app only', web: 'Web system only' },
+}
+
+/** Vitrine "Comece pronto" (M32): um app já feito por segmento de lançamento. Os 4 de lançamento: app + sistema web (Luiz, 28/11/2026). */
+export const prateleira: Array<{ segmento: SegmentoPronto; icone: NomeIcone; nome: string; txt: string; formato: FormatoPronto }> = [
+  { segmento: 'barbearia', icone: 'tesoura', nome: 'Barbearia', txt: 'Agenda online, escolha do barbeiro e caixa do dia. Seu cliente marca sozinho.', formato: 'app_e_web' },
+  { segmento: 'restaurante', icone: 'prato', nome: 'Restaurante', txt: 'Cardápio online, pedidos e cozinha conectados, sem anotar nada no papel.', formato: 'app_e_web' },
+  { segmento: 'mercearia', icone: 'caixa', nome: 'Mercearia', txt: 'Estoque, validade e aviso de reposição, com as vendas do dia na mão.', formato: 'app_e_web' },
+  { segmento: 'academia', icone: 'haltere', nome: 'Academia', txt: 'Alunos, treino do dia, check-in e mensalidades num lugar só.', formato: 'app_e_web' },
 ]
 
 // Ordem do caminho novo (pedido do Luiz, 23/11/2026): a ideia primeiro; as telas começam a nascer enquanto você segue.

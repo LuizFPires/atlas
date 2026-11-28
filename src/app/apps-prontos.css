@@ -14,3 +14,6 @@
 .at-prontos__acao:disabled { opacity: 0.55; cursor: default; }
 .at-prontos__nota { margin: 4px 0 0; color: var(--mute); font: 14px/1.5 var(--font-text); }
 .at-prontos__montar { display: flex; flex-direction: column; gap: 8px; }
+.at-prontos__formato { align-self: flex-start; font: 600 12px var(--font-mono); color: var(--lime-txt); border: 1px solid var(--lime); padding: 3px 9px; border-radius: 999px; }
+.at-prontos__selo--breve { color: var(--mute); border-color: var(--card-b); }
+@media (max-width: 600px) { .at-prontos { padding: 16px; } }

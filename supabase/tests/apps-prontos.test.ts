@@ -27,7 +27,7 @@ const sessaoApp = (extra: Record<string, unknown> = {}) => ({
 describe('situação dos apps prontos', () => {
   it('Team anual: valor R$ 590, 1 incluso, nenhum pego ainda', async () => {
     const m = await comPlano('team', 'anual')
-    expect(await situacaoAppsProntos(m.deps, cred())).toEqual({ valor: 590, moeda: 'brl', inclusos: 1, inclusos_usados: 0, meus: [] })
+    expect(await situacaoAppsProntos(m.deps, cred())).toEqual({ valor: 590, moeda: 'brl', inclusos: 1, inclusos_usados: 0, meus: [], disponiveis: ['barbearia', 'restaurante', 'mercearia', 'academia'] })
   })
   it('mensal não inclui app; licença em inglês vê em dólar', async () => {
     const m = await comPlano('master', 'mensal')
@@ -148,5 +148,40 @@ describe('entregar o app pronto (montar como obra)', () => {
     for (const caminho of ['../fora.ts', '/abs.ts', 'a\\b.ts', 'C:/x.ts', 'src/../../x.ts']) {
       await expect(entregarAppPronto(m.deps, async () => [{ caminho, conteudo: 'x' }], { ...cred(), segmento: 'barbearia' })).rejects.toMatchObject({ codigo: 'app_invalido' })
     }
+  })
+})
+
+describe('pelo celular (login do Portal)', () => {
+  it('o dono vê, pega o incluso e abre a compra; cada um só mexe nos seus', async () => {
+    const { montarPortal, chamar, JWT_ANA, JWT_BETO, JWT_INTRUSO } = await import('./helpers-portal.ts')
+    const m = montarPortal()
+    Object.assign(m.store.licencas[0], { tipo: 'paga', plano: 'team', ciclo: 'anual', conta_gateway_id: CONTA })
+    const ctx = m.ctx()
+    const sit = await (await chamar(ctx, '/portal/apps-prontos', JWT_ANA)).json()
+    expect(sit).toMatchObject({ valor: 590, inclusos: 1, meus: [] })
+    expect((await chamar(ctx, '/portal/apps-prontos/pegar', JWT_ANA, { segmento: 'academia' })).status).toBe(200)
+    expect(m.store.appsProntos.map((a) => [a.licenca_id, a.segmento])).toEqual([['l1', 'academia']])
+    const r = await (await chamar(ctx, '/portal/apps-prontos/comprar', JWT_ANA, { segmento: 'barbearia', conta_id: CONTA })).json()
+    expect(r.url).toMatch(/^https:\/\/checkout\.stripe\.com\//)
+    expect(new URLSearchParams(m.chamadas.at(-1)!.body).get('metadata[atlas_licenca]')).toBe('l1')
+    // Beto (mensal, sem incluso) não pega; quem não tem conta não vê nada.
+    expect((await chamar(ctx, '/portal/apps-prontos/pegar', JWT_BETO, { segmento: 'academia' })).status).toBe(403)
+    expect((await chamar(ctx, '/portal/apps-prontos', JWT_INTRUSO)).status).toBeGreaterThanOrEqual(400)
+  })
+})
+
+describe('só vende o app que já está pronto no servidor', () => {
+  it('app em preparo aparece como indisponível e não pode ser pego nem comprado', async () => {
+    const m = await comPlano('team', 'anual')
+    const deps = { ...m.deps, appsDisponiveis: async () => ['barbearia'] }
+    expect((await situacaoAppsProntos(deps, cred())).disponiveis).toEqual(['barbearia'])
+    await expect(pegarAppIncluso(deps, { ...cred(), segmento: 'academia' })).rejects.toMatchObject({ codigo: 'app_em_preparo' })
+    await expect(comprarAppPronto(deps, { ...cred(), conta_id: CONTA, segmento: 'academia' })).rejects.toMatchObject({ codigo: 'app_em_preparo' })
+    expect(m.chamadas).toHaveLength(0)
+    await pegarAppIncluso(deps, { ...cred(), segmento: 'barbearia' })
+  })
+  it('sem a lista (teste e demonstração): os 4 contam como disponíveis', async () => {
+    const m = await comPlano('team', 'anual')
+    expect((await situacaoAppsProntos(m.deps, cred())).disponiveis).toEqual(['barbearia', 'restaurante', 'mercearia', 'academia'])
   })
 })

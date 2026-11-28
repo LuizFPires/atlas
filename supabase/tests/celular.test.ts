@@ -262,6 +262,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['repetir', { qualquer: 'coisa' }, {}],
       ['modo', { modo: 'passo' }, { modo: 'passo' }],
       ['atualizar', { x: 1 }, {}],
+      ['app_pronto', { segmento: 'academia', nome: ' Corpo em Dia ', extra: 1 }, { segmento: 'academia', nome: 'Corpo em Dia' }],
     ]
     for (const [tipo, dados] of pedidos) expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status, tipo).toBe(200)
     const s = await (await pc('/celular/sinal', { ocupado: null })).json()
@@ -283,6 +284,8 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['mudanca', { etapa: 'entender', texto: 'x' }],
       ['teste_pausa', { teste: 2 }],
       ['modo', { modo: 'rapido' }],
+      ['app_pronto', { segmento: 'loterica', nome: 'X' }],
+      ['app_pronto', { segmento: 'academia', nome: '' }],
     ]
     for (const [tipo, dados] of ruins) expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status, `${tipo} ${JSON.stringify(dados)}`).toBe(400)
   })

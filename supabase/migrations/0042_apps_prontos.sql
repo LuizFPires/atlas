@@ -11,3 +11,9 @@ create table if not exists apps_prontos (
 );
 alter table apps_prontos enable row level security;
 revoke all on apps_prontos from anon, authenticated;
+
+-- Pelo celular: pedido 'app_pronto' (o notebook monta o app como obra nova).
+alter table celular_pedidos drop constraint if exists celular_pedidos_tipo_check;
+alter table celular_pedidos add constraint celular_pedidos_tipo_check
+  check (tipo in ('obra_nova','ajuste','aprovar_telas','nome','construir','pausar','continuar','foto_ajuda','testar','entrevistar','aprovar_etapa','decidir','ajuda',
+                  'ligar_conta','chave_conta','ocorrencia','trava','publicar','mudanca','teste_pausa','repetir','modo','atualizar','app_pronto'));

@@ -435,3 +435,17 @@ test('chave só vai com o notebook ligado (a fechadura dele muda quando o Atlas 
   expect(within(folha).getByText(/O notebook está desligado/)).toBeInTheDocument()
   expect(api.pedidos.some((p) => p.tipo === 'chave_conta')).toBe(false)
 })
+
+// M82 (Luiz, 28/11/2026): apps prontos também pelo celular — ver, pegar o incluso, comprar e pedir ao notebook para montar.
+test('Apps prontos pelo celular: pega o incluso e pede ao notebook para montar como obra', async () => {
+  const api = criarApiCelularFixture()
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Apps prontos/ }))
+  expect(await screen.findAllByText('App no celular + sistema web')).toHaveLength(4)
+  await userEvent.click(screen.getByRole('button', { name: 'Pegar o meu: Academia' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Montar como obra: Academia' }))
+  await userEvent.type(screen.getByLabelText(/Como se chama o seu negócio/), 'Corpo em Dia')
+  await userEvent.click(screen.getByRole('button', { name: 'Montar' }))
+  await waitFor(() => expect(api.pedidos.at(-1)).toEqual({ tipo: 'app_pronto', obra_id: '_notebook', dados: { segmento: 'academia', nome: 'Corpo em Dia' } }))
+  expect(await screen.findByText(/O notebook vai montar/)).toBeInTheDocument()
+})

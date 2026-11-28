@@ -4,10 +4,11 @@ import { iguais, sha256 } from './cripto.ts'
 import { appsIncluidos, type DepsPagamento, SEGMENTOS_PRATELEIRA, type SegmentoPrateleira, VALOR_APP_PRONTO } from './pagamento/config.ts'
 import { MARCA_CHECKOUT } from './pagamento/checkout.ts'
 import { aplicarMarca, aviso, marcaDagua } from './kit.ts'
+import { clienteLogado, type DepsPortal } from './portal.ts'
 import { type AppProntoDaLicenca, type Deps, ErroRegra, HASH_RE, type Licenca } from './tipos.ts'
 
 export interface Credencial { email: string; computador_hash: string; token_dispositivo: string }
-export interface SituacaoAppsProntos { valor: number; moeda: 'brl' | 'usd'; inclusos: number; inclusos_usados: number; meus: AppProntoDaLicenca[] }
+export interface SituacaoAppsProntos { valor: number; moeda: 'brl' | 'usd'; inclusos: number; inclusos_usados: number; meus: AppProntoDaLicenca[]; /** os que já podem ser pegos ou comprados */ disponiveis: SegmentoPrateleira[] }
 
 const negado = () => new ErroRegra('negado', 'A licença deste computador não foi reconhecida (ela vale para um computador ativo por vez). Confira no portal do Atlas qual computador está ativo.', 401)
 
@@ -32,6 +33,13 @@ function exigirAssinaturaEmDia(lic: Licenca) {
   if (lic.status !== 'ativa' && lic.status !== 'atrasada') throw new ErroRegra('assinatura_parada', 'A sua assinatura do Atlas parou. Contrate de novo para pegar apps prontos.', 403)
 }
 
+async function disponiveis(d: Deps): Promise<SegmentoPrateleira[]> {
+  if (!d.appsDisponiveis) return [...SEGMENTOS_PRATELEIRA]
+  const lista = await d.appsDisponiveis().catch(() => [] as string[])
+  return SEGMENTOS_PRATELEIRA.filter((s) => lista.includes(s))
+}
+const EM_PREPARO = () => new ErroRegra('app_em_preparo', 'Este app pronto ainda está sendo preparado. Ele chega em breve.', 409)
+
 async function inclusosDa(d: Deps, lic: Licenca) {
   if (lic.tipo === 'cortesia') return 0
   const { plano, ciclo } = await d.store.planoDaLicenca(lic.id)
@@ -39,33 +47,44 @@ async function inclusosDa(d: Deps, lic: Licenca) {
 }
 
 export async function situacaoAppsProntos(d: Deps, a: Credencial): Promise<SituacaoAppsProntos> {
-  const lic = await licencaDoComputador(d, a)
+  return situacaoDa(d, await licencaDoComputador(d, a))
+}
+
+async function situacaoDa(d: Deps, lic: Licenca): Promise<SituacaoAppsProntos> {
   const meus = await d.store.appsProntosDaLicenca(lic.id)
   const moeda = (await d.store.idiomaDaLicenca(lic.id)) === 'en' ? 'usd' : 'brl'
-  return { valor: VALOR_APP_PRONTO, moeda, inclusos: await inclusosDa(d, lic), inclusos_usados: meus.filter((x) => x.origem === 'incluso').length, meus }
+  return { valor: VALOR_APP_PRONTO, moeda, inclusos: await inclusosDa(d, lic), inclusos_usados: meus.filter((x) => x.origem === 'incluso').length, meus, disponiveis: await disponiveis(d) }
 }
 
 export async function pegarAppIncluso(d: Deps, a: Credencial & { segmento: unknown }): Promise<SituacaoAppsProntos> {
-  const lic = await licencaDoComputador(d, a)
-  const segmento = segmentoDe(a.segmento)
+  return pegarDa(d, await licencaDoComputador(d, a), a.segmento)
+}
+
+async function pegarDa(d: Deps, lic: Licenca, seg: unknown): Promise<SituacaoAppsProntos> {
+  const segmento = segmentoDe(seg)
   exigirAssinaturaEmDia(lic)
   const meus = await d.store.appsProntosDaLicenca(lic.id)
   if (meus.some((x) => x.segmento === segmento)) throw new ErroRegra('ja_tem', 'Esse app pronto já é seu.', 409)
+  if (!(await disponiveis(d)).includes(segmento)) throw EM_PREPARO()
   const inclusos = await inclusosDa(d, lic)
   if (meus.filter((x) => x.origem === 'incluso').length >= inclusos) {
     throw new ErroRegra('sem_incluso', inclusos > 0 ? 'Você já pegou os apps inclusos no seu plano. Os próximos são comprados aqui mesmo.' : 'O seu plano não inclui apps prontos (eles vêm no anual do Team e do Master). Você pode comprar aqui mesmo.', 403)
   }
   if (!(await d.store.registrarAppPronto({ licenca_id: lic.id, segmento, origem: 'incluso', sessao_ref: null }, d.agora()))) throw new ErroRegra('ja_tem', 'Esse app pronto já é seu.', 409)
-  return situacaoAppsProntos(d, a)
+  return situacaoDa(d, lic)
 }
 
 /** Abre o pagamento único do app pronto na conta da Stripe do Atlas. O app só vira do cliente no webhook. */
 export async function comprarAppPronto(d: DepsPagamento, a: Credencial & { segmento: unknown; conta_id: string }): Promise<{ url: string }> {
-  const lic = await licencaDoComputador(d, a)
-  const segmento = segmentoDe(a.segmento)
+  return comprarDa(d, await licencaDoComputador(d, a), a.segmento, a.conta_id)
+}
+
+async function comprarDa(d: DepsPagamento, lic: Licenca, seg: unknown, contaId: string): Promise<{ url: string }> {
+  const segmento = segmentoDe(seg)
   exigirAssinaturaEmDia(lic)
   if ((await d.store.appsProntosDaLicenca(lic.id)).some((x) => x.segmento === segmento)) throw new ErroRegra('ja_tem', 'Esse app pronto já é seu.', 409)
-  const conta = await d.store.contaGateway(a.conta_id)
+  if (!(await disponiveis(d)).includes(segmento)) throw EM_PREPARO()
+  const conta = await d.store.contaGateway(contaId)
   if (!conta) throw new ErroRegra('conta_desconhecida', 'Conta de pagamento não encontrada.', 404)
   const sk = await d.segredos.chaveSecreta(conta.segredo_ref)
   if (!sk) throw new ErroRegra('gateway_nao_configurado', 'As vendas estão fechadas por um ajuste do nosso lado. Nada foi cobrado. Tente de novo mais tarde.', 503)
@@ -145,3 +164,8 @@ export async function entregarAppPronto(d: Deps, carregar: CarregarApp, a: Crede
   await d.store.inserirEntrega({ licenca_id: lic.id, obra_id: `app-pronto-${segmento}`, marca_dagua: marca, baixado_em: d.agora() })
   return { segmento, marca_dagua: marca, arquivos }
 }
+
+// ── Pelo celular (login do Portal): o dono vê, pega e compra; montar como obra é um pedido ao notebook ('app_pronto'). ──
+export const situacaoAppsProntosPortal = async (d: DepsPortal, jwt: string) => situacaoDa(d, (await clienteLogado(d, jwt)).licenca)
+export const pegarAppInclusoPortal = async (d: DepsPortal, jwt: string, segmento: unknown) => pegarDa(d, (await clienteLogado(d, jwt)).licenca, segmento)
+export const comprarAppProntoPortal = async (d: DepsPortal, jwt: string, segmento: unknown, contaId: string) => comprarDa(d, (await clienteLogado(d, jwt)).licenca, segmento, contaId)

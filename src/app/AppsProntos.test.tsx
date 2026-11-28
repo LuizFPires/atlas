@@ -2,13 +2,14 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AppsProntos } from './AppsProntos'
 import { criarAppsProntosApi, criarAppsProntosFixture, type SituacaoApps } from './apps-prontos'
 
-const situacao = (extra: Partial<SituacaoApps> = {}): SituacaoApps => ({ valor: 590, moeda: 'brl', inclusos: 1, inclusos_usados: 0, meus: [], ...extra })
+const situacao = (extra: Partial<SituacaoApps> = {}): SituacaoApps => ({ valor: 590, moeda: 'brl', inclusos: 1, inclusos_usados: 0, meus: [], disponiveis: ['barbearia', 'restaurante', 'mercearia', 'academia'], ...extra })
 
 test('mostra os 4 apps com o preço (só aqui dentro) e o que o plano inclui', async () => {
   const apps = criarAppsProntosFixture(situacao())
   render(<AppsProntos apps={apps} abrirPagamento={vi.fn()} />)
   for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(await screen.findByRole('heading', { name: n })).toBeInTheDocument()
   expect(screen.getByText(/O seu plano inclui 1 app pronto/)).toBeInTheDocument()
+  expect(screen.getAllByText('App no celular + sistema web')).toHaveLength(4)
   expect(screen.getAllByRole('button', { name: /Pegar o meu/ })).toHaveLength(4)
 })
 
@@ -76,4 +77,11 @@ test('api: manda a credencial do computador e a conta; a mensagem do servidor vi
   expect(chamadas[0]).toMatchObject({ url: 'https://api.test/apps-prontos/comprar', corpo: { segmento: 'barbearia', conta_id: 'conta-1', computador_hash: 'a'.repeat(64) } })
   await expect(api.pegar('academia')).rejects.toThrow('Você já pegou.')
   await act(async () => {})
+})
+
+test('app ainda em preparo: aparece com "Em breve", sem botão de pegar nem de comprar', async () => {
+  render(<AppsProntos apps={criarAppsProntosFixture(situacao({ disponiveis: ['barbearia'] }))} abrirPagamento={vi.fn()} />)
+  expect(await screen.findByRole('button', { name: 'Pegar o meu: Barbearia' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Pegar o meu: Academia' })).toBeNull()
+  expect(screen.getAllByText('EM BREVE')).toHaveLength(3)
 })

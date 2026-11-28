@@ -19,3 +19,9 @@ test('a tabela tem os 3 planos em cada linha, nos dois idiomas, e o celular vale
     expect(T.linhas[1].valores).toEqual([true, true, true])
   }
 })
+
+test('formato de cada app pronto: rótulo nos dois idiomas', async () => {
+  const { ROTULO_FORMATO } = await import('./conteudo')
+  expect(ROTULO_FORMATO.pt).toEqual({ app_e_web: 'App no celular + sistema web', app: 'Só app no celular', web: 'Só sistema web' })
+  expect(ROTULO_FORMATO.en.app_e_web).toBe('Mobile app + web system')
+})

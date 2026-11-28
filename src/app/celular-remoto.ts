@@ -33,7 +33,7 @@ import type { PonteTampa } from './Aprovar'
 import { criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from './cifra-celular'
 
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
-  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar'] as const
+  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
 export type FaseProjeto = 'na_fila' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
 
@@ -142,6 +142,8 @@ export interface PontesRemoto {
   licenca?: PonteLicenca
   cota?: PonteCota
   tampa?: PonteTampa
+  /** M82: montar o app pronto (que é do cliente) como obra nova. */
+  appsProntos?: { montar(segmento: string, nome: string): Promise<{ pasta: string; nome: string }> }
   /** Atualização do Atlas (a mesma do aviso "Versão nova" do computador). */
   atualizacao?: { pronta(): Promise<string | null>; instalar(): Promise<boolean>; situacao?(): Promise<{ versaoAtual: string } | null> }
   /** Para cifrar as chaves que vêm do celular (testes injetam um par conhecido). */
@@ -154,7 +156,7 @@ const OCUPADO: Record<TipoPedido, string> = {
   testar: 'Começando o teste da ideia', entrevistar: 'Entrevistando um agente',
   aprovar_etapa: 'Seguindo para a próxima etapa', decidir: 'Seguindo com a sua escolha', ajuda: 'A Ajuda do Atlas está respondendo',
   ligar_conta: 'Ligando a conta', chave_conta: 'Guardando a chave no cofre', ocorrencia: 'Resolvendo o que a obra pediu', trava: 'Deixando o projeto público',
-  publicar: 'Colocando no ar', mudanca: 'Cuidando da mudança', teste_pausa: 'Pausando o teste da ideia', repetir: 'Tentando de novo', modo: 'Mudando o jeito de acompanhar', atualizar: 'Atualizando o Atlas',
+  app_pronto: 'Montando o app pronto', publicar: 'Colocando no ar', mudanca: 'Cuidando da mudança', teste_pausa: 'Pausando o teste da ideia', repetir: 'Tentando de novo', modo: 'Mudando o jeito de acompanhar', atualizar: 'Atualizando o Atlas',
 }
 const NAO_CONHECE = 'Essa obra não está neste notebook. Abra o Atlas no computador onde ela foi criada.'
 const SEM_TESTE = 'Este notebook ainda não tem o teste da ideia. Atualize o Atlas no computador.'
@@ -451,6 +453,14 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         await p.modos.gravar(o.pasta, modo)
         await p.painel.aplicarModo(o.pasta, modo)
         return publicarStatus(true)
+      }
+      // M82: o app pronto vira obra nova no notebook (o servidor confere se o app é do dono e manda os arquivos com a marca dele).
+      case 'app_pronto': {
+        if (!p.appsProntos) throw new ErroLeigo(ATUALIZE)
+        const nome = String(ped.dados.nome ?? '')
+        await p.appsProntos.montar(String(ped.dados.segmento ?? ''), nome)
+        await publicarStatus(true)
+        return `O app ${nome} está pronto no notebook. O próximo passo é colocar no ar.`
       }
       case 'atualizar': {
         if (!p.atualizacao) throw new ErroLeigo(ATUALIZE)

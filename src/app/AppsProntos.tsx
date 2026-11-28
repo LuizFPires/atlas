@@ -2,7 +2,7 @@
 // R$ 590 / US$ 590 cada, pagamento único; no anual, Team leva 1 e Master leva 2 sem pagar. O app que é seu vira uma obra sua.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bolinha, CampoFalado } from '../ui'
-import { prateleira } from '../web/conteudo'
+import { prateleira, ROTULO_FORMATO } from '../web/conteudo'
 import { dinheiro } from '../web/planos'
 import { textoDaTrava } from './explicar-trava'
 import type { PonteAppsProntos, SegmentoApp, SituacaoApps } from './apps-prontos'
@@ -12,7 +12,7 @@ interface Props {
   apps: PonteAppsProntos
   abrirPagamento: (url: string) => Promise<void>
   /** O app já é seu: montar como obra (pasta nova em Atlas/Obras) com o nome do negócio. */
-  onMontar?: (segmento: SegmentoApp, nome: string) => Promise<void>
+  onMontar?: (segmento: SegmentoApp, nome: string) => Promise<string | void>
 }
 
 /** A frase do servidor (já em português de leigo) aparece como veio; código interno passa pela explicação das travas. */
@@ -65,7 +65,10 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
   const montar = async () => {
     if (!montando || !onMontar || !montando.nome.trim() || montando.indo) return
     setAviso(''); setMontando({ ...montando, indo: true })
-    try { await onMontar(montando.seg, montando.nome.trim()) } catch (e) { setAviso(frase(e, 'Não consegui montar agora. Tente de novo em instantes.')) }
+    try {
+      const recado = await onMontar(montando.seg, montando.nome.trim())
+      if (vivo.current && recado) { setAviso(recado); setMontando(null); return }
+    } catch (e) { setAviso(frase(e, 'Não consegui montar agora. Tente de novo em instantes.')) }
     if (vivo.current) setMontando((m) => (m ? { ...m, indo: false } : m))
   }
 
@@ -84,6 +87,8 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
   const preco = dinheiro(s.valor, en)
   const faltaPegar = Math.max(0, s.inclusos - s.inclusos_usados)
   const meu = (seg: SegmentoApp) => s.meus.some((m) => m.segmento === seg)
+  // Sem a lista (servidor antigo), todos contam como disponíveis; o servidor recusa de novo se não estiver.
+  const pronto = (seg: SegmentoApp) => !s.disponiveis || s.disponiveis.includes(seg)
 
   return (
     <main className="at-prontos">
@@ -102,6 +107,7 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
             <section key={seg} className={`at-prontos__card${meu(seg) ? ' at-prontos__card--meu' : ''}`}>
               <Bolinha icone={x.icone} tamanho={44} />
               <h2>{x.nome}</h2>
+              <span className="at-prontos__formato">{ROTULO_FORMATO.pt[x.formato]}</span>
               <p>{x.txt}</p>
               {meu(seg) ? (
                 <>
@@ -114,6 +120,8 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
                     </form>
                   )}
                 </>
+              ) : !pronto(seg) ? (
+                <span className="at-prontos__selo at-prontos__selo--breve">EM BREVE</span>
               ) : faltaPegar > 0 ? (
                 <button type="button" className="at-prontos__acao" disabled={ocupado !== null} onClick={() => void pegar(seg)} aria-label={`Pegar o meu: ${x.nome}`}>Pegar o meu (incluso)</button>
               ) : (

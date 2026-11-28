@@ -394,6 +394,8 @@ export interface Deps {
   segredo: string
   /** Chave privada Ed25519 que assina o /verificar (env ATLAS_SIGN_SK). */
   chaveAssinatura: CryptoKey
+  /** M82: segmentos cujos arquivos já estão no servidor (só esses podem ser pegos ou comprados). Ausente = todos. */
+  appsDisponiveis?: () => Promise<string[]>
 }
 
 export class ErroRegra extends Error {

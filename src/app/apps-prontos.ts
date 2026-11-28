@@ -4,7 +4,7 @@ import { cabecalhoDispositivo, lerAtivacao } from './ativacao-api'
 import type { PonteDesktop } from './ponte'
 
 export type SegmentoApp = 'barbearia' | 'restaurante' | 'mercearia' | 'academia'
-export interface SituacaoApps { valor: number; moeda: 'brl' | 'usd'; inclusos: number; inclusos_usados: number; meus: Array<{ segmento: SegmentoApp; origem: 'compra' | 'incluso' }> }
+export interface SituacaoApps { valor: number; moeda: 'brl' | 'usd'; inclusos: number; inclusos_usados: number; meus: Array<{ segmento: SegmentoApp; origem: 'compra' | 'incluso' }>; /** os que já podem ser pegos ou comprados (os outros: em breve) */ disponiveis?: SegmentoApp[] }
 export interface PonteAppsProntos {
   situacao(): Promise<SituacaoApps>
   /** Pega um app incluso no plano anual. */
@@ -40,7 +40,7 @@ export function criarAppsProntosApi(ponte: Pick<PonteDesktop, 'cofre' | 'hashCom
 }
 
 /** Demonstração e testes: tudo em memória; comprar devolve uma página de pagamento de mentira e o app vira seu na hora. */
-export function criarAppsProntosFixture(inicio: SituacaoApps = { valor: 590, moeda: 'brl', inclusos: 1, inclusos_usados: 0, meus: [] }): PonteAppsProntos {
+export function criarAppsProntosFixture(inicio: SituacaoApps = { valor: 590, moeda: 'brl', inclusos: 1, inclusos_usados: 0, meus: [], disponiveis: ['barbearia', 'restaurante', 'mercearia', 'academia'] }): PonteAppsProntos {
   let s: SituacaoApps = { ...inicio, meus: [...inicio.meus] }
   return {
     situacao: async () => s,

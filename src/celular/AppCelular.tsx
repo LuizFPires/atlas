@@ -15,13 +15,14 @@ import { semFaceId, type FaceId } from './faceid'
 import { predioSvg } from './predio'
 import { CartaoTestar, TelaTestar } from './TestarCelular'
 import { CartaoMomento, precisaAgir } from './MomentoCelular'
-import type { MomentoCelular, NotebookCelular } from '../app/celular-remoto'
+import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular } from '../app/celular-remoto'
+import { AppsProntos } from '../app/AppsProntos'
 import { CartaoMudanca, CartaoNoAr, CartaoOcorrencia, CartaoTrava, FolhaContas, contasFaltando } from './TudoCelular'
 import { leitorComCache } from './ponte-testar-celular'
 import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
 
-type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar'
+type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos'
 type Aba = 'andamento' | 'concluidas' | 'paradas' | 'excluidas'
 
 const protegido = (d: string) => d.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'')
@@ -750,6 +751,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     <nav className="cel-menu" aria-label="Menu">
       <button type="button" aria-current={tela === 'obras' ? 'page' : undefined} onClick={irObras}><Icone nome="obra" />Obras</button>
       <button type="button" onClick={() => { setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}><Icone nome="microfone" />Nova obra</button>
+      {api.appsProntos && <button type="button" aria-current={tela === 'prontos' ? 'page' : undefined} onClick={() => setTela('prontos')}><Icone nome="brilho" />Apps prontos</button>}
       <label className="cel-menu__foto"><Icone nome="imagem" />Foto para a Ajuda<input type="file" accept="image/*" capture="environment" aria-label="Foto para a Ajuda do Atlas" onChange={(e) => void fotoAjuda(e.target.files?.[0])} /></label>
       <button type="button" onClick={() => { api.sair(); faceId.desligar(); setTela('entrar') }}><Icone nome="x" />Sair</button>
       {avisoFoto && <p className="cel-menu__aviso" role="status">{avisoFoto}</p>}
@@ -768,6 +770,19 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
         setObraId(obra_id); setTela('projeto')
       } catch (e) { setErro((e as Error).message) } finally { setEnviando(false) }
     }} />
+  }
+  // M82: apps prontos pelo celular. Montar como obra é um pedido ao notebook (ele busca os arquivos e grava na pasta das obras).
+  if (tela === 'prontos' && api.appsProntos) {
+    return (
+      <div className="cel-prontos">
+        {menu}
+        <AppsProntos apps={api.appsProntos} abrirPagamento={async (url) => { window.location.assign(url) }}
+          onMontar={async (segmento, nome) => {
+            await api.pedir('app_pronto', ID_NOTEBOOK, { segmento, nome })
+            return ligado ? `O notebook vai montar o app ${nome} agora. Ele aparece em Obras quando ficar pronto.` : `O notebook vai montar o app ${nome} assim que ele ligar. Ele aparece em Obras quando ficar pronto.`
+          }} />
+      </div>
+    )
   }
   if (tela === 'desligado') return <Desligado visto={estado?.computador.visto_em ?? null} onVoltar={irObras} />
   if ((tela === 'obra' || (tela === 'projeto' && projeto?.fase === 'construindo')) && obraId) {

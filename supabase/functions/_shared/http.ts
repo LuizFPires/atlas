@@ -1,6 +1,6 @@
 // Roteador das APIs S4 (sem dependência de Deno: testável com Request/Response padrão).
 import { abrirLink, baixarInstalador, reenviarParaComputador } from './abertura.ts'
-import { type CarregarApp, comprarAppPronto, entregarAppPronto, pegarAppIncluso, situacaoAppsProntos } from './apps-prontos.ts'
+import { type CarregarApp, comprarAppPronto, comprarAppProntoPortal, entregarAppPronto, pegarAppIncluso, pegarAppInclusoPortal, situacaoAppsProntos, situacaoAppsProntosPortal } from './apps-prontos.ts'
 import { resumoDaLicenca } from './licenca-resumo.ts'
 import { registrarCasoAjuda } from './ajuda-caso.ts'
 import { confirmarAtivacao, solicitarCodigo, solicitarCodigoPeloLink } from './ativacao.ts'
@@ -193,6 +193,13 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await lerPersonalizacao(ctx.portal, jwt))
         case '/portal/personalizacao/salvar':
           return json(await salvarPersonalizacaoDoPortal(ctx.portal, jwt, b))
+        // M82: apps prontos pelo celular (montar como obra é o pedido 'app_pronto' ao notebook).
+        case '/portal/apps-prontos':
+          return json(await situacaoAppsProntosPortal(ctx.portal, jwt), 200, { 'Cache-Control': 'no-store' })
+        case '/portal/apps-prontos/pegar':
+          return json(await pegarAppInclusoPortal(ctx.portal, jwt, s('segmento')))
+        case '/portal/apps-prontos/comprar':
+          return json(await comprarAppProntoPortal(ctx.portal, jwt, s('segmento'), s('conta_id')))
         // M33: o celular como controle remoto do notebook do dono.
         case '/portal/celular':
           return json(await estadoDoCelular(ctx.portal, ctx.celular, jwt))
