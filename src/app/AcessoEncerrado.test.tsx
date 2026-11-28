@@ -14,3 +14,8 @@ test('teste grátis vencido continua com "Quero o Atlas"', () => {
   render(<AcessoEncerrado encerrado={{ rotulo: 'TESTE GRÁTIS', titulo: 'Seu teste acabou' }} onComprar={() => {}} />)
   expect(screen.getByRole('button', { name: 'Quero o Atlas' })).toBeInTheDocument()
 })
+
+test('as duas frases do aviso ficam separadas por espaço', () => {
+  const { container } = render(<AcessoEncerrado encerrado={{ rotulo: 'ASSINATURA', titulo: 'Parou' }} onComprar={() => {}} />)
+  expect(container.querySelector('#at-encerrado-texto')?.textContent).toContain('de novo. As suas obras')
+})

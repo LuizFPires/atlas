@@ -18,7 +18,7 @@ export function AcessoEncerrado({ encerrado, onComprar }: { encerrado: Encerrado
         <p className="at-encerrado__rotulo">{encerrado.rotulo}</p>
         <h1 id="at-encerrado-titulo" className="at-encerrado__titulo">{encerrado.titulo}</h1>
         <p id="at-encerrado-texto" className="at-encerrado__texto">
-          {assinatura ? 'A assinatura do Atlas parou (o pagamento não passou ou ela foi encerrada). Para continuar construindo, contrate de novo.' : <>{teste ? 'O seu teste grátis do Atlas chegou ao fim.' : 'A sua cortesia do Atlas chegou ao fim.'} Para continuar construindo, fique com o Atlas.</>}
+          {assinatura ? 'A assinatura do Atlas parou (o pagamento não passou ou ela foi encerrada). Para continuar construindo, contrate de novo.' : <>{teste ? 'O seu teste grátis do Atlas chegou ao fim.' : 'A sua cortesia do Atlas chegou ao fim.'} Para continuar construindo, fique com o Atlas.</>}{' '}
           As suas obras estão guardadas neste computador e voltam do mesmo ponto assim que o pagamento for confirmado.
         </p>
         <button type="button" className="at-encerrado__comprar" onClick={onComprar} autoFocus>{assinatura ? 'Contratar de novo' : 'Quero o Atlas'}</button>
