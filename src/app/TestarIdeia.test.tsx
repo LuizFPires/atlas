@@ -60,6 +60,29 @@ describe('TestarIdeia', () => {
     expect(screen.getByText('RODANDO')).toBeTruthy()
   })
 
+  // Luiz (28/11/2026, no celular): parado em "Criando 100 pessoas" sem saber se travou. Barra com quanto já foi e aviso de
+  // que dá para sair da tela.
+  test('rodando: barra de progresso com quantas pessoas já foram e aviso de que pode sair da tela', async () => {
+    const f = criarTestarFixture()
+    const ponte = { ...f, estado: async () => ({ ...(await f.estado('p', 1))!, estado: 'rodando' as const, etapa: 'olhar' as const, quantidade: 100, olhados: 40, feitos: 40, termometro: null }) }
+    render(<TestarIdeia pasta="p" nome="Ponto" ponte={ponte} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir relatório' }))
+    const barra = await screen.findByRole('progressbar', { name: /Andamento do teste/ })
+    expect(barra.getAttribute('aria-valuenow')).toBe('40')
+    expect(screen.getByText(/40 de 100 pessoas/)).toBeTruthy()
+    expect(screen.getByText(/Pode sair desta tela/)).toBeTruthy()
+  })
+
+  test('criando as pessoas (o Claude lendo o sistema): a barra anda com o tempo e diz quanto costuma levar', async () => {
+    const f = criarTestarFixture()
+    const ponte = { ...f, estado: async () => ({ ...(await f.estado('p', 1))!, estado: 'rodando' as const, etapa: 'entender' as const, quantidade: 100, olhados: 0, feitos: 0, termometro: null, criadoEm: new Date(Date.now() - 30_000).toISOString() }) }
+    render(<TestarIdeia pasta="p" nome="Ponto" ponte={ponte} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir relatório' }))
+    const barra = await screen.findByRole('progressbar', { name: /Andamento do teste/ })
+    expect(Number(barra.getAttribute('aria-valuenow'))).toBeGreaterThan(0)
+    expect(screen.getByText(/costuma levar/i)).toBeTruthy()
+  })
+
   test('pausado pela cota: explica e oferece tentar agora', async () => {
     const f = criarTestarFixture()
     const ponte = { ...f, estado: async () => ({ ...(await f.estado('p', 1))!, estado: 'pausado-cota' as const, etapa: 'olhar' as const }) }

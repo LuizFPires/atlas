@@ -172,6 +172,20 @@ const FASES: { etapa: ResumoTeste['etapa'][]; texto: (r: ResumoTeste, telas: str
   { etapa: ['conversa'], texto: () => 'A conversa: postam, comentam, discutem', hud: 'CONVERSANDO' },
   { etapa: ['relatorio'], texto: () => 'Montando o relatório', hud: 'MONTANDO O RELATÓRIO' },
 ]
+/** Barra de progresso da etapa (Luiz, 28/11/2026): o dono vê quanto já foi e não acha que travou. Na 1ª etapa o Claude lê o
+ *  sistema numa pergunta só: a barra anda pelo tempo (costuma 1 a 2 min) e para em 90% até a resposta chegar. */
+function andamentoDoTeste(r: ResumoTeste, agora = Date.now()): { pct: number; texto: string } {
+  const q = Math.max(1, r.quantidade)
+  if (r.etapa === 'entender' || r.etapa === 'agentes') {
+    const passou = Math.max(0, (agora - Date.parse(r.criadoEm)) / 1000)
+    const pct = r.etapa === 'agentes' ? 95 : Math.min(90, Math.max(3, Math.round((passou / 90) * 90)))
+    return { pct, texto: `O Claude está lendo o seu sistema para criar ${mil(q)} pessoas diferentes. Costuma levar 1 a 2 minutos.` }
+  }
+  if (r.etapa === 'olhar') return { pct: Math.round((Math.min(r.olhados, q) / q) * 100), texto: `${mil(Math.min(r.olhados, q))} de ${mil(q)} pessoas já olharam as telas` }
+  if (r.etapa === 'conversa') return { pct: Math.round(((r.rodada || 0) / 6) * 100), texto: `Conversa entre as pessoas: rodada ${r.rodada || 0} de 6` }
+  return { pct: 95, texto: 'Montando o relatório: falta pouco' }
+}
+
 const faseDaPraca = (e: ResumoTeste['etapa']): FasePraca => (e === 'entender' || e === 'agentes' ? 'criando' : e === 'olhar' ? 'olhando' : e)
 
 function TesteAberto({ pasta, nome, ponte, n, direto, entrevistar, onVoltar, onDeNovo, revisarPrototipo, onVerPrototipo, onConstruir, ondeAprovar }: { pasta: string; nome: string; ponte: PonteTestar; n: number; direto: boolean; entrevistar?: boolean; onVoltar: () => void; onDeNovo: (n: number) => void; revisarPrototipo?: (pedido: string) => Promise<number>; onVerPrototipo?: () => void; onConstruir?: () => void; ondeAprovar?: string }) {
@@ -225,6 +239,13 @@ function TesteAberto({ pasta, nome, ponte, n, direto, entrevistar, onVoltar, onD
           {r.estado === 'pausado-cota' && <div className="ti-aviso" role="status"><span aria-hidden="true">⏸</span><span><b>Pausado: a cota do Claude acabou.</b> O teste continua sozinho quando ela voltar (o Atlas tenta de novo a cada 15 minutos). <button type="button" className="ti-bt mini" onClick={() => void ponte.retomar(pasta, n)}>Tentar agora</button></span></div>}
           {pausadoVoce && <div className="ti-aviso" role="status"><span aria-hidden="true">⏸</span><span><b>Pausado por você.</b> Nada se perde: toque em “Continuar” na cena quando quiser seguir.</span></div>}
           {r.estado === 'erro' && <div className="ti-erro" role="alert">{textoDaTrava(r.motivo ?? 'erro', 'O teste')} <button type="button" className="ti-bt mini" onClick={() => void ponte.retomar(pasta, n)}>Continuar de onde parou</button></div>}
+          {!pronto && (() => { const a = andamentoDoTeste(r); return (
+            <div className="ti-card ti-andamento" style={{ gap: 6 }}>
+              <span className="ti-andamento__txt">{a.texto}</span>
+              <div className="ti-barra" role="progressbar" aria-label="Andamento do teste" aria-valuemin={0} aria-valuemax={100} aria-valuenow={a.pct}><i className="p" style={{ width: `${a.pct}%` }} /></div>
+              <span className="ti-nota">Pode sair desta tela ou fechar o app: o teste continua sozinho no computador e o Atlas avisa quando ficar pronto.</span>
+            </div>
+          ) })()}
           <div className="ti-card" style={{ gap: 8 }}>
             <div className="ti-fases">
               {FASES.map((f, i) => <div key={i} className={`ti-fs${i < idx ? ' feito' : i === idx ? ' agora' : ''}`}><i>{i < idx ? '✓' : i + 1}</i>{f.texto(r, comoTelas)}</div>)}

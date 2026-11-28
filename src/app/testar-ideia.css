@@ -25,6 +25,8 @@
 .ti-acoes { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 .ti-barra { height: 10px; border-radius: 5px; background: #2A2E33; overflow: hidden; display: flex; }
 .ti-barra i { display: block; height: 100%; transition: width .4s; }
+.ti-barra .p { background: var(--lime, #C6F135); }
+.ti-andamento__txt { font-size: 14px; font-weight: 600; }
 .ti-barra .a { background: var(--azul); } .ti-barra .c { background: var(--verm); }
 .ti-lista-it { display: flex; flex-direction: column; gap: 8px; }
 .ti-it { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; border-radius: 12px; background: var(--card2); border: 1px solid var(--cb); font-size: 13px; color: var(--mute); }
