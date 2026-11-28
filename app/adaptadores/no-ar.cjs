@@ -154,6 +154,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
     if (typeof j.ref === 'string' && /^[a-z0-9]{10,40}$/.test(j.ref)) out.ref = j.ref
     if (typeof j.endereco === 'string' && /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(j.endereco)) out.endereco = j.endereco
     if (typeof j.quando === 'string') out.quando = j.quando.slice(0, 40)
+    if (j.testado === true) out.testado = true
+    if (j.quebrado === true) out.quebrado = true
     if (typeof j.commit === 'string' && /^[0-9a-f]{40}$/.test(j.commit)) out.commit = j.commit
     if (j.email && typeof j.email.dominio === 'string' && /^[a-z0-9.-]{4,190}$/.test(j.email.dominio)) out.email = { dominio: j.email.dominio }
     if (j.acesso && typeof j.acesso.email === 'string' && EMAIL.test(j.acesso.email)) {
@@ -328,6 +330,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
   const CORRIGIVEIS = {
     'supabase-migrations': (det) => `As tabelas do banco não subiram no Supabase de verdade (supabase/migrations). Corrija as migrations para que "supabase db push" rode limpo num banco novo, sem apagar dados.${det ? ` Erro do banco: ${det}` : ''}`,
     'vercel-build': (det) => `O sistema não compila na Vercel ("npm run build" falhou). Corrija para que o build de produção passe limpo.${det ? ` Erro do build: ${det}` : ''}`,
+    'vercel-404': () => 'A Vercel publicou o sistema, mas a página inicial dá "404 NOT_FOUND": a Vercel não achou o index.html no que foi montado. Confira onde o build grava os arquivos (pasta de saída, "outputDirectory" no vercel.json, ou o projeto numa subpasta) e que "npm run build" gera o index.html na raiz da saída. Corrija para que o endereço abra a tela inicial.',
     'supabase-funcoes': (det) => `As funções do servidor (supabase/functions) não subiram no Supabase. Corrija para que "supabase functions deploy" funcione.${det ? ` Erro: ${det}` : ''}`,
   }
 
@@ -511,13 +514,18 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
   }
 
   async function passoTeste(endereco, e) {
+    let naoAchou = 0
     // Endereço novo: o DNS e o cadeado (https) podem levar alguns minutos para chegar a este computador. Espera até ~5 min.
     for (let i = 0; i < 30; i++) {
       sub(e, i ? `Abrindo o endereço · tentativa ${i + 1}` : 'Abrindo o endereço de verdade', { costume: [5, 120] })
       try {
         const r = await sondar(`${endereco}/`)
         if (r.status === 200 && /<html|<!doctype/i.test(String(r.corpo || ''))) return true
-      } catch { /* tenta de novo */ }
+        // 404 NOT_FOUND (não DEPLOYMENT_NOT_FOUND): a publicação existe, mas não tem página inicial. Não é demora: é defeito.
+        const erro = String((r.cabecalhos && (r.cabecalhos['x-vercel-error'] || r.cabecalhos['X-Vercel-Error'])) || '')
+        naoAchou = r.status === 404 && erro === 'NOT_FOUND' ? naoAchou + 1 : 0
+        if (naoAchou >= 3) throw Object.assign(new Error('vercel-404'), { passo: 'teste' })
+      } catch (err) { if (err && err.message === 'vercel-404') throw err /* senão: tenta de novo */ }
       await esperar(10_000)
     }
     return false
@@ -537,6 +545,34 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
         await esperar(esperaCotaMs)
       }
     }
+  }
+
+  /** O teste do endereço falhou: se o registro dizia que ESTE endereço estava no ar, ele não está mais (a publicação nova o trocou). */
+  function marcarQuebrado(pasta, endereco) {
+    const reg = lerRegistro(pasta)
+    if (reg.endereco === endereco) gravarRegistro(pasta, { ...reg, quebrado: true })
+  }
+
+  // Publicações de antes desta correção (sem "testado"): confere uma vez por sessão, em segundo plano, se o endereço abre.
+  const conferindo = new Map()
+  function conferirLegado(pasta, reg) {
+    if (conferindo.has(pasta)) return conferindo.get(pasta)
+    const p = (async () => {
+      let ok = null
+      for (let i = 0; i < 3 && ok === null; i++) {
+        try {
+          const r = await sondar(`${reg.endereco}/`)
+          if (r.status === 200) ok = true
+          else if (r.status === 404) ok = false
+        } catch { /* sem internet: não conclui nada */ }
+        if (ok === null) await esperar(5_000)
+      }
+      if (ok === null) return
+      const atual = lerRegistro(pasta)
+      if (atual.endereco === reg.endereco && !atual.testado) gravarRegistro(pasta, { ...atual, ...(ok ? { testado: true } : { quebrado: true }) })
+    })().catch(() => {})
+    conferindo.set(pasta, p)
+    return p
   }
 
   async function rodar(pasta, e, { pularVistoria = false } = {}) {
@@ -559,7 +595,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       marca('banco', banco ? 'feito' : 'pulado')
       marca('publicar', 'agora')
       const endereco = await passoPublicar(pasta, e, banco)
-      gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome, endereco, quando: agora().toISOString() })
+      // Rafael (28/11/2026): o endereço só vira "no ar" no registro DEPOIS do teste (antes, um teste que falhou ficava "no ar").
+      gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome })
       marca('publicar', 'feito')
       marca('github', 'agora')
       sub(e, 'Ligando a publicação ao seu repositório', { costume: [5, 30] })
@@ -567,8 +604,10 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       marca('github', ligado ? 'feito' : 'atencao')
       if (!ligado) e.avisos.push('Não consegui desligar a publicação automática da Vercel. Uma mudança pode entrar no ar antes de você aprovar.')
       marca('teste', 'agora')
-      const ok = await passoTeste(endereco, e)
-      if (!ok) throw Object.assign(new Error('teste-falhou'), { passo: 'teste' })
+      let ok = false
+      try { ok = await passoTeste(endereco, e) } catch (err) { marcarQuebrado(pasta, endereco); throw err }
+      if (!ok) { marcarQuebrado(pasta, endereco); throw Object.assign(new Error('teste-falhou'), { passo: 'teste' }) }
+      gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome, endereco, quando: agora().toISOString(), testado: true, quebrado: false })
       contar(e, 'O sistema respondeu no endereço de verdade.')
       marca('teste', 'feito')
       marca('acesso', 'agora')
@@ -622,6 +661,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       const e = jobs.get(pasta)
       if (e) return publico(e)
       const reg = lerRegistro(pasta)
+      if (reg.endereco && reg.quebrado) return { fase: 'erro', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: id === 'teste' ? 'erro' : 'feito' })), achados: [], endereco: null, erro: { passo: 'teste', motivo: 'site-fora' }, avisos: [] }
+      if (reg.endereco && !reg.testado) void conferirLegado(pasta, reg)
       if (reg.endereco) return { fase: 'noar', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: 'feito' })), achados: [], endereco: reg.endereco, erro: null, avisos: [], acesso: reg.acesso || null, email: reg.email || null }
       return { fase: 'parado', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: 'falta' })), achados: [], endereco: null, erro: null, avisos: [] }
     },
@@ -803,6 +844,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
     },
     /** Teste: espera o trabalho em andamento. */
     _esperar: (pasta) => (jobs.get(String(pasta)) || {}).promessa,
+    _gravarRegistro: (pasta, r) => gravarRegistro(String(pasta), r),
+    _conferido: (pasta) => conferindo.get(String(pasta)),
   }
 }
 

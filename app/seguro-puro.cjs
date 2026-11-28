@@ -41,4 +41,19 @@ function urlOficial(url, hosts = HOSTS_OFICIAIS) {
   return u.toString()
 }
 
-module.exports = { caminhoSeguro, urlOficial, HOSTS_OFICIAIS, HOSTS_PAGAMENTO }
+/**
+ * Links que a janela do Atlas pode abrir no navegador do computador (Rafael, 28/11/2026: "Mandar pelo WhatsApp" e "Abrir o
+ * sistema" não faziam nada, porque a janela negava todo link novo). Só https, sem usuário/senha/porta, e só: WhatsApp
+ * (wa.me), o endereço grátis da Vercel (*.vercel.app), o domínio próprio do sistema (.com.br) e os sites oficiais.
+ * Devolve a URL normalizada ou null.
+ */
+function linkParaFora(url) {
+  let u
+  try { u = new URL(String(url)) } catch { return null }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port !== '') return null
+  const h = u.hostname.toLowerCase()
+  const ok = h === 'wa.me' || h === 'api.whatsapp.com' || /^[a-z0-9-]+\.vercel\.app$/.test(h) || /^(?:www\.)?[a-z0-9-]+\.com\.br$/.test(h) || HOSTS_OFICIAIS.includes(h)
+  return ok ? u.toString() : null
+}
+
+module.exports = { caminhoSeguro, urlOficial, linkParaFora, HOSTS_OFICIAIS, HOSTS_PAGAMENTO }

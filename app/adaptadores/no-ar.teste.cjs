@@ -954,3 +954,44 @@ test('versão nova: sem git ou com erro, não inventa novidade', async () => {
   const { d } = deps({ git: async () => ({ codigo: 128, saida: 'fatal' }) })
   assert.deepEqual(await criarNoAr({ raiz, ...d }).novidade('ponto'), { temNovidade: false })
 })
+
+// Rafael (28/11/2026): 100%, "Seu sistema já está funcionando", mas o endereço dava 404 da Vercel. O teste tinha falhado, só que o
+// registro já guardava o endereço e, com o Atlas reaberto (atualização), a tela lia o registro e dizia "no ar".
+test('o teste falhou e o Atlas reabriu: NÃO diz que está no ar (o registro só guarda o endereço depois do teste)', async () => {
+  const { raiz } = obra({ supabase: false })
+  let depois = false
+  const { d } = deps({ vercel: async (a) => { if (a[0] === 'deploy') depois = true; return { codigo: 0, saida: '' } }, sondar: async () => (depois ? { status: 404, cabecalhos: { 'x-vercel-error': 'NOT_FOUND' }, corpo: '<html>404</html>' } : { status: 404, cabecalhos: { 'x-vercel-error': 'DEPLOYMENT_NOT_FOUND' } }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  const reaberto = criarNoAr({ raiz, ...d })
+  const e = reaberto.estado('ponto')
+  assert.notEqual(e.fase, 'noar')
+  assert.equal(e.endereco, null)
+})
+
+test('a Vercel publicou mas a página inicial dá 404 (NOT_FOUND): vira defeito que a linha corrige, com o motivo', async () => {
+  const { raiz } = obra({ supabase: false })
+  let depois = false
+  const { d } = deps({ vercel: async (a) => { if (a[0] === 'deploy') depois = true; return { codigo: 0, saida: '' } }, sondar: async () => (depois ? { status: 404, cabecalhos: { 'x-vercel-error': 'NOT_FOUND' }, corpo: '<html>404</html>' } : { status: 404, cabecalhos: { 'x-vercel-error': 'DEPLOYMENT_NOT_FOUND' } }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'erro')
+  assert.equal(e.erro.motivo, 'vercel-404')
+})
+
+test('publicação antiga (antes desta correção) que hoje dá 404: o Atlas confere sozinho e deixa de dizer "no ar"', async () => {
+  const { raiz, cwd } = obra({ supabase: false })
+  fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })
+  const { d } = deps({ sondar: async () => ({ status: 404, cabecalhos: { 'x-vercel-error': 'NOT_FOUND' }, corpo: '' }) })
+  const n = criarNoAr({ raiz, ...d })
+  n._gravarRegistro('ponto', { nome: 'ponto', endereco: 'https://ponto.vercel.app', quando: '2026-11-28T12:00:00Z' })
+  assert.equal(n.estado('ponto').fase, 'noar') // na hora: ainda não conferiu
+  await n._conferido('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'erro')
+  assert.equal(e.erro.passo, 'teste')
+  assert.equal(e.endereco, null)
+})

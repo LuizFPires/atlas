@@ -740,7 +740,13 @@ function abrir() {
   janelaPrincipal = janela
   janela.on('closed', () => { navegador.fechar(); janelaPrincipal = null })
   // Links e janelas novas nunca abrem dentro do app nem fora da allowlist.
-  janela.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  // Links novos nunca abrem DENTRO do app. Os poucos permitidos (WhatsApp, o endereço do sistema, sites oficiais: linkParaFora)
+  // vão para o navegador do computador; o resto é ignorado (Rafael, 28/11/2026: o WhatsApp e o "Abrir o sistema" não abriam).
+  janela.webContents.setWindowOpenHandler(({ url }) => {
+    const fora = require('./seguro-puro.cjs').linkParaFora(url)
+    if (fora) void shell.openExternal(fora).catch(() => {})
+    return { action: 'deny' }
+  })
   janela.webContents.on('will-navigate', (ev) => ev.preventDefault())
   janela.loadFile(path.join(__dirname, '..', 'dist-app', 'index.html'))
 }

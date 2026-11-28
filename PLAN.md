@@ -836,3 +836,14 @@ tela: prototipo/caminho-novo/TI1TestarIdeia.dc.html
 - [x] Barra de progresso da etapa (quantas pessoas já olharam, rodada da conversa; na 1ª etapa anda pelo tempo, "costuma levar 1 a 2 minutos") e o aviso "Pode sair desta tela ou fechar o app: o teste continua sozinho", no computador e no celular
 
 Notas: Luiz (28/11/2026, vídeo do celular): "Testar a ideia está muito lento". Com 500 agentes eram 25 perguntas ao Claude uma depois da outra só para as reações. Agora saem 5 por vez (cerca de 5 vezes mais rápido nessa parte). Custo: gasta a cota do plano no mesmo total, só que mais concentrada; a primeira etapa (entender o produto) continua sendo uma pergunta só. No mesmo dia, Luiz pediu a barra e o aviso de que dá para sair da tela: o dono ficava parado no celular achando que tinha travado. DIVERGÊNCIA consciente do protótipo TI1/TI2: um cartão de andamento acima das fases.
+
+## Milestone 77 — "No ar" só depois do teste; WhatsApp e "Abrir o sistema" abrem de verdade
+peso: 1
+spec: S4
+tela: prototipo/caminho-novo/U1UsarSistema.dc.html
+- [x] O endereço só fica registrado como "no ar" depois que o teste abre a página de verdade; teste que falha marca a publicação como fora do ar
+- [x] Publicações antigas (de antes desta correção) são conferidas sozinhas uma vez; se o endereço dá 404, a tela deixa de dizer "funcionando" e pede "Colocar no ar" de novo
+- [x] 404 NOT_FOUND da Vercel (publicou, mas sem página inicial) vira defeito que a linha corrige ("Corrigir e continuar")
+- [x] "Mandar pelo WhatsApp" e "Abrir o sistema" abrem no navegador do computador (antes a janela do Atlas negava todo link novo); só WhatsApp, *.vercel.app, domínio .com.br e sites oficiais
+
+Notas: Achado do Rafael (28/11/2026, Windows): obra a 100%, "Seu sistema já está funcionando", mas o QR code e o endereço davam 404 da Vercel e os botões não faziam nada. Causa 1: o registro guardava o endereço antes do teste; com o Atlas reaberto (atualização), a tela lia o registro e dizia "no ar". Causa 2: a janela principal negava qualquer link novo (target _blank). Vale igual para o Mac (mesmo código). Pendente: saber por que essa obra publicou sem página inicial; agora a linha corrige sozinha quando acontece.
