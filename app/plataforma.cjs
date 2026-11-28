@@ -79,4 +79,17 @@ function trocarAppMac(zip, { reabrir = false } = {}, { spawn = require('node:chi
   return true
 }
 
-module.exports = { pastasDeProgramasMac, pathCompleto, acharPrograma, idDoMac, pararArvore, trocarAppMac, SCRIPT_TROCA }
+/**
+ * Mac (Luiz, 28/11/2026): aberto de dentro do .dmg ou de Downloads, o Atlas roda num lugar só de leitura e a atualização nunca
+ * consegue trocar o app (a faixa "Nova versão" volta toda vez). Então ele se muda sozinho para Aplicativos e reabre de lá,
+ * substituindo uma cópia antiga. Devolve true quando pediu a mudança (o Electron reabre o Atlas). Erro: segue de onde está.
+ */
+function irParaAplicativos(app, plataforma = process.platform) {
+  if (plataforma !== 'darwin' || !app.isPackaged) return false
+  try {
+    if (app.isInApplicationsFolder()) return false
+    return app.moveToApplicationsFolder({ conflictHandler: () => true }) === true
+  } catch { return false }
+}
+
+module.exports = { irParaAplicativos, pastasDeProgramasMac, pathCompleto, acharPrograma, idDoMac, pararArvore, trocarAppMac, SCRIPT_TROCA }

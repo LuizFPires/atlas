@@ -53,3 +53,19 @@ test('Mac (M48): a troca do Atlas.app roda depois que o Atlas fecha, num process
   assert.match(SCRIPT_TROCA, /\.old" "\$app"/, 'volta a versão antiga se a nova não entrar')
   assert.equal(trocarAppMac('/u/x.zip', {}, { spawn, execPath: '/usr/local/bin/electron', pid: 1 }), false, 'fora de um Atlas.app (modo dev): não mexe em nada')
 })
+
+const { irParaAplicativos } = require('./plataforma.cjs')
+test('Mac fora de Aplicativos (dentro do .dmg ou de Downloads): o Atlas se muda sozinho, senão a atualização nunca instala', () => {
+  const chamadas = []
+  const app = { isPackaged: true, isInApplicationsFolder: () => false, moveToApplicationsFolder: (o) => { chamadas.push(o); return true } }
+  assert.equal(irParaAplicativos(app, 'darwin'), true)
+  assert.equal(chamadas.length, 1)
+  assert.equal(chamadas[0].conflictHandler('exists'), true, 'cópia antiga em Aplicativos: troca pela nova')
+})
+test('irParaAplicativos não mexe em nada no Windows, em desenvolvimento ou já em Aplicativos, e nunca derruba o Atlas', () => {
+  const nunca = { isPackaged: true, isInApplicationsFolder: () => false, moveToApplicationsFolder: () => { throw new Error('não devia') } }
+  assert.equal(irParaAplicativos(nunca, 'win32'), false)
+  assert.equal(irParaAplicativos({ ...nunca, isPackaged: false }, 'darwin'), false)
+  assert.equal(irParaAplicativos({ ...nunca, isInApplicationsFolder: () => true }, 'darwin'), false)
+  assert.equal(irParaAplicativos(nunca, 'darwin'), false, 'erro ao mover: segue aberto de onde está')
+})
