@@ -1,9 +1,9 @@
-// Cortesia ou teste vencido, ou assinatura parada (planos, 28/11/2026): o Atlas inteiro trava. Só este aviso, no meio da tela, com um botão só: comprar.
+// Cortesia ou teste vencido, ou assinatura parada (planos, 28/11/2026): o Atlas inteiro trava. Só este aviso, no meio da tela: comprar (e "Entrar com outro e-mail").
 // Sem menu, sem microfone, sem Ajuda. A conferência da licença continua por baixo e destrava sozinha quando o pagamento cai.
 import type { Encerrado } from './licenca-no-app'
 import './acesso-encerrado.css'
 
-export function AcessoEncerrado({ encerrado, onComprar }: { encerrado: Encerrado; onComprar: () => void }) {
+export function AcessoEncerrado({ encerrado, onComprar, onTrocarConta }: { encerrado: Encerrado; onComprar: () => void; onTrocarConta?: () => void }) {
   const teste = encerrado.rotulo === 'TESTE GRÁTIS'
   // Planos (28/11/2026): paga com a assinatura parada (sem pagamento ou encerrada) = só "Contratar de novo".
   const assinatura = encerrado.rotulo === 'ASSINATURA'
@@ -22,6 +22,7 @@ export function AcessoEncerrado({ encerrado, onComprar }: { encerrado: Encerrado
           As suas obras estão guardadas neste computador e voltam do mesmo ponto assim que o pagamento for confirmado.
         </p>
         <button type="button" className="at-encerrado__comprar" onClick={onComprar} autoFocus>{assinatura ? 'Contratar de novo' : 'Quero o Atlas'}</button>
+        {onTrocarConta && <button type="button" className="at-encerrado__outro" onClick={onTrocarConta}>Entrar com outro e-mail</button>}
       </section>
     </main>
   )

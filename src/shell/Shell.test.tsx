@@ -118,3 +118,18 @@ describe('menu recolhível', () => {
     expect(container.querySelector('.at-teste__curto')).toHaveTextContent('5d')
   })
 })
+
+// Luiz, 28/11/2026: trocar o e-mail do Atlas neste computador (ex.: sair da cortesia de teste e entrar com a conta de verdade).
+test('licença: "Usar outro e-mail" pede confirmação antes de sair da conta neste computador', async () => {
+  const trocar = vi.fn()
+  render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} licenca={{ estado: 'ativa' }} onTrocarConta={trocar} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir o menu' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Usar outro e-mail' }))
+  expect(trocar).not.toHaveBeenCalled()
+  expect(screen.getByText(/As obras continuam na pasta/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Não' }))
+  expect(screen.queryByText(/As obras continuam na pasta/)).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Usar outro e-mail' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sim, trocar' }))
+  expect(trocar).toHaveBeenCalled()
+})

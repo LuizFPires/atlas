@@ -8,9 +8,9 @@ test('pro e max: plano e assinatura', () => {
   assert.equal(lerEstado(JSON.stringify({ loggedIn: true, subscriptionType: 'Pro' })).plano, 'pro')
 })
 
-test('outra assinatura (ex.: Ultra) aparece no menu, sem fingir que é pro/max', () => {
-  const e = lerEstado(JSON.stringify({ loggedIn: true, subscriptionType: 'ultra' }))
-  assert.equal(e.assinatura, 'ultra')
+test('outra assinatura (ex.: team) aparece no menu, sem fingir que é pro/max', () => {
+  const e = lerEstado(JSON.stringify({ loggedIn: true, subscriptionType: 'team' }))
+  assert.equal(e.assinatura, 'team')
   assert.equal(e.plano, undefined)
 })
 
@@ -44,4 +44,10 @@ test('abrirLogin roda `claude auth login --claudeai` sem esperar terminar, e nã
 test('abrirLogin: Claude Code não instalado vira erro para a tela avisar', async () => {
   const c = criarC({ shell: {}, executar: () => Promise.reject(new Error('claude-nao-instalado')) })
   await assert.rejects(c.abrirLogin(), /claude-nao-instalado/)
+})
+
+test('plano Ultra (o antigo Max 20x, renomeado em 30/10/2026) conta como o plano maior', () => {
+  const e = lerEstado(JSON.stringify({ loggedIn: true, subscriptionType: 'ultra' }))
+  assert.equal(e.plano, 'max')
+  assert.equal(e.assinatura, 'ultra')
 })

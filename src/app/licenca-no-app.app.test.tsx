@@ -66,7 +66,8 @@ describe('cortesia ou teste vencido: o Atlas inteiro fica travado', () => {
     render(<TemaProvider><AppDesktop ponte={ativado()} api={api} resumoLicenca={async () => vencida} /></TemaProvider>)
     const aviso = await screen.findByRole('alertdialog', { name: 'Sua cortesia acabou' })
     expect(within(aviso).getByRole('button', { name: 'Quero o Atlas' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(1)
+    // Luiz, 28/11/2026: além de comprar, só "Entrar com outro e-mail" (para quem tem outra conta).
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Quero o Atlas', 'Entrar com outro e-mail'])
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.queryByText('Minhas obras')).toBeNull()
     expect(screen.queryByRole('button', { name: /Falar com o Atlas/ })).toBeNull()
