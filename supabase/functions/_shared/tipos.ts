@@ -256,6 +256,10 @@ export interface Store {
   planoDaLicenca(licencaId: string): Promise<{ plano: 'start' | 'team' | 'master'; ciclo: 'mensal' | 'anual' }>
   /** M31: idioma da licença ('pt' quando não houver). */
   idiomaDaLicenca(licencaId: string): Promise<'pt' | 'en'>
+  /** Regra B (0043): registra a obra publicada; devolve a chave que já existia para (licença, obra) ou grava a nova. */
+  registrarObraPublicada(licencaId: string, obraId: string, chaveNova: string, agora: Date): Promise<string>
+  /** Regra B (0043): a licença dona da chave (null = chave desconhecida). */
+  licencaDaObraPublicada(chave: string): Promise<string | null>
   /** M82 (0042): apps prontos da licença (comprados ou inclusos no anual). */
   appsProntosDaLicenca(licencaId: string): Promise<AppProntoDaLicenca[]>
   /** INSERT ... ON CONFLICT (licenca_id, segmento) DO NOTHING. false = a licença já tem esse app. */

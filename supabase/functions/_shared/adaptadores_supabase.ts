@@ -267,6 +267,18 @@ export function criarStoreSupabase() {
       const plano = !r.error && (r.data?.plano === 'team' || r.data?.plano === 'master') ? r.data.plano as 'team' | 'master' : 'start' as const
       return { plano, ciclo: !r.error && r.data?.ciclo === 'anual' ? 'anual' as const : 'mensal' as const }
     },
+    // Regra B (0043): obras publicadas. Upsert sem sobrescrever a chave que já existe para (licença, obra).
+    async registrarObraPublicada(lid: string, obra: string, chave: string, agora: Date) {
+      ok(await t('obras_publicadas').upsert({ chave, licenca_id: lid, obra_id: obra, criado_em: iso(agora) }, { onConflict: 'licenca_id,obra_id', ignoreDuplicates: true }), 'registrarObraPublicada')
+      const r = ok(await t('obras_publicadas').select('chave').eq('licenca_id', lid).eq('obra_id', obra).maybeSingle(), 'registrarObraPublicada.ler') as { chave: string } | null
+      if (!r) throw new Error('registrarObraPublicada: sem linha')
+      return r.chave
+    },
+    // Sem a tabela (antes da 0043) = chave desconhecida (a obra segue ativa).
+    async licencaDaObraPublicada(chave: string) {
+      const r = await t('obras_publicadas').select('licenca_id').eq('chave', chave).maybeSingle()
+      return r.error || !r.data ? null : String(r.data.licenca_id)
+    },
     // M82 (0042): apps prontos da licença. Sem a tabela (antes da 0042) = nenhum.
     async appsProntosDaLicenca(lid: string) {
       const r = await t('apps_prontos').select('segmento,origem').eq('licenca_id', lid)
