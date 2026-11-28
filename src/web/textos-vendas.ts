@@ -24,7 +24,7 @@ export type TextosVendas = {
   formas: Array<{ icone: NomeIcone; txt: string }>
   sobe: { mono: string; titulo: string; texto: string }
   pronto: { mono: string; titulo: string; texto: string; mes: string; comecar: string; aria: (nome: string) => string; avisoNegrito: string; aviso: string }
-  prateleira: Array<{ segmento: PT.SegmentoPronto; icone: NomeIcone; nome: string; txt: string }>
+  prateleira: Array<{ segmento: PT.SegmentoPronto; icone: NomeIcone; nome: string; txt: string; formato: PT.FormatoPronto }>
   precoPronto: { avista: string; mensalidade: string }
   como: { mono: string; titulo: string; texto: string }
   etapas: Array<{ n: string; nome: string; txt: string }>
@@ -122,10 +122,10 @@ const en: TextosVendas = {
   sobe: { mono: 'Watch it go up', titulo: 'While the AI works, your software goes up floor by floor.', texto: 'Every finished stage is a new floor of the building. Follow along from anywhere and get updates on your phone.' },
   pronto: { mono: 'Start ready-made', titulo: 'Want to start using it today? Pick an app that’s already built.', texto: 'If your business is one of these, you don’t wait for a build: the app comes ready, with your name on it, and you can adjust anything later just by talking.', mes: '/month', comecar: 'Start ready-made', aria: (nome) => `Start ready-made: ${nome}`, avisoNegrito: 'To be fair:', aviso: 'each ready-made app belongs to one business only, yours. It isn’t shared with other businesses and can’t serve several companies at once. Sharing access means sharing the same data (customers, sales, bookings) with whoever uses it.' },
   prateleira: [
-    { segmento: 'barbearia', icone: 'tesoura', nome: 'Barber shop', txt: 'Online booking, barber choice and the day’s register. Customers book on their own.' },
-    { segmento: 'restaurante', icone: 'prato', nome: 'Restaurant', txt: 'Online menu, orders and kitchen connected, nothing written on paper.' },
-    { segmento: 'mercearia', icone: 'caixa', nome: 'Corner store', txt: 'Stock, expiration dates and reorder alerts, with the day’s sales at hand.' },
-    { segmento: 'academia', icone: 'haltere', nome: 'Gym', txt: 'Members, today’s workout, check-in and monthly fees in one place.' },
+    { segmento: 'barbearia', icone: 'tesoura', nome: 'Barber shop', txt: 'Online booking, barber choice and the day’s register. Customers book on their own.', formato: 'app_e_web' },
+    { segmento: 'restaurante', icone: 'prato', nome: 'Restaurant', txt: 'Online menu, orders and kitchen connected, nothing written on paper.', formato: 'app_e_web' },
+    { segmento: 'mercearia', icone: 'caixa', nome: 'Corner store', txt: 'Stock, expiration dates and reorder alerts, with the day’s sales at hand.', formato: 'app_e_web' },
+    { segmento: 'academia', icone: 'haltere', nome: 'Gym', txt: 'Members, today’s workout, check-in and monthly fees in one place.', formato: 'app_e_web' },
   ],
   precoPronto: { avista: '$2,400', mensalidade: '$70' },
   como: { mono: 'After your 3 steps', titulo: 'Atlas does the rest, from idea to live system.', texto: 'It even tests your idea with people before building, so you know if the market wants it.' },

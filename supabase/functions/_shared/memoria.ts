@@ -3,7 +3,7 @@
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
-import type { Ativacao, BarradaTeste, EventoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, ConviteTeste, Testador } from './tipos.ts'
+import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, ConviteTeste, Testador } from './tipos.ts'
 
 export class StoreMemoria implements Store {
   clientes: Cliente[] = []
@@ -17,6 +17,7 @@ export class StoreMemoria implements Store {
   contas: ContaGateway[] = []
   pagamentos: Pagamento[] = []
   sessoes: SessaoCheckout[] = []
+  appsProntos: Array<AppProntoDaLicenca & { licenca_id: string; sessao_ref: string | null; criado_em: Date }> = []
   private eventosGateway = new Set<string>()
   private eventos = new Map<string, number[]>()
   private seq = 0
@@ -194,6 +195,12 @@ export class StoreMemoria implements Store {
   }
   async definirPlanoLicenca(id: string, plano: 'start' | 'team' | 'master', ciclo: 'mensal' | 'anual') { const l = this.licencas.find((x) => x.id === id); if (l) { l.plano = plano; l.ciclo = ciclo } }
   async planoDaLicenca(id: string) { const l = this.licencas.find((x) => x.id === id); return { plano: l?.plano ?? 'start' as const, ciclo: l?.ciclo ?? 'mensal' as const } }
+  async appsProntosDaLicenca(lid: string) { return this.appsProntos.filter((a) => a.licenca_id === lid).map(({ segmento, origem }) => ({ segmento, origem })) }
+  async registrarAppPronto(a: AppProntoDaLicenca & { licenca_id: string; sessao_ref: string | null }, agora: Date) {
+    if (this.appsProntos.some((x) => x.licenca_id === a.licenca_id && x.segmento === a.segmento)) return false
+    this.appsProntos.push({ licenca_id: a.licenca_id, segmento: a.segmento, origem: a.origem, sessao_ref: a.sessao_ref, criado_em: agora })
+    return true
+  }
   async idiomaDaLicenca(id: string) { return this.licencas.find((x) => x.id === id)?.idioma === 'en' ? 'en' as const : 'pt' as const }
   async definirIdiomaLicenca(id: string, idioma: 'pt' | 'en') {
     const l = this.licencas.find((x) => x.id === id)

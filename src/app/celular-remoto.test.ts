@@ -508,4 +508,18 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     await ex.publicarStatus()
     expect(t.projetos.filter((p) => p.obra === t.pasta)).toHaveLength(1)
   })
+
+  test('app pronto pelo celular: o notebook monta como obra nova e avisa; sem a ponte, pede para atualizar', async () => {
+    const t = await completo()
+    const montar = vi.fn(async (segmento: string, nome: string) => ({ pasta: 'cantina-da-rosa', nome: `${nome} (${segmento})` }))
+    const fila = [[ped(1, 'app_pronto', { segmento: 'restaurante', nome: 'Cantina da Rosa' }, '_notebook')]]
+    const ex = criarExecutorRemoto({ ...t.pontes, appsProntos: { montar } }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(montar).toHaveBeenCalledWith('restaurante', 'Cantina da Rosa')
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'feito', mensagem: expect.stringMatching(/Cantina da Rosa.*pronto/) }))
+    const fila2 = [[ped(2, 'app_pronto', { segmento: 'restaurante', nome: 'X' }, '_notebook')]]
+    const sem = criarExecutorRemoto(t.pontes, { ...t.canal, sinal: async () => fila2.shift() ?? [] }, t.memoria)
+    await sem.batida(); await sem.ocioso()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro' }))
+  })
 })

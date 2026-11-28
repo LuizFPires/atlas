@@ -60,6 +60,7 @@
 
 .v-grade4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .v-pronto { gap: 10px; }
+.v-pronto-formato { align-self: flex-start; font: 600 12px var(--font-mono); letter-spacing: 0.06em; color: var(--lime-txt); border: 1px solid var(--lime); padding: 3px 9px; border-radius: 999px; }
 .v-telas { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 8px; }
 .v-telas-quadro { flex: 1; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .v-telas-quadro img { width: 100%; max-width: 180px; height: auto; aspect-ratio: 240 / 416; object-fit: cover; object-position: top; border-radius: 16px; border: 3px solid var(--card-b); background: #111; display: block; }

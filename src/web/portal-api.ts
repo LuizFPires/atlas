@@ -67,6 +67,10 @@ export interface PortalApi {
   chaveAvisos?(): Promise<Resp<{ chave: string }>>
   assinarAvisos?(assinatura: unknown): Promise<Resp<{ ok: boolean }>>
   verTelas?(token: string): Promise<Resp<{ documento: string }>>
+  /** M82: apps prontos pelo celular (a licença vem do login). */
+  appsProntos?(): Promise<Resp<Record<string, unknown>>>
+  pegarAppPronto?(segmento: string): Promise<Resp<Record<string, unknown>>>
+  comprarAppPronto?(segmento: string, contaId: string): Promise<Resp<{ url: string }>>
 }
 
 export interface ConfigPortal { api: string; authUrl: string; anonKey: string }
@@ -235,5 +239,8 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     chaveAvisos: () => servidor<{ chave: string }>('/portal/celular/push/chave'),
     assinarAvisos: (assinatura) => servidor<{ ok: boolean }>('/portal/celular/push/assinar', { assinatura }),
     verTelas: (t) => servidor<{ documento: string }>('/prototipo/ver', { token: t }),
+    appsProntos: () => servidor<Record<string, unknown>>('/portal/apps-prontos'),
+    pegarAppPronto: (segmento) => servidor<Record<string, unknown>>('/portal/apps-prontos/pegar', { segmento }),
+    comprarAppPronto: (segmento, contaId) => servidor<{ url: string }>('/portal/apps-prontos/comprar', { segmento, conta_id: contaId }),
   }
 }

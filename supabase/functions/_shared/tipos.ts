@@ -256,6 +256,10 @@ export interface Store {
   planoDaLicenca(licencaId: string): Promise<{ plano: 'start' | 'team' | 'master'; ciclo: 'mensal' | 'anual' }>
   /** M31: idioma da licença ('pt' quando não houver). */
   idiomaDaLicenca(licencaId: string): Promise<'pt' | 'en'>
+  /** M82 (0042): apps prontos da licença (comprados ou inclusos no anual). */
+  appsProntosDaLicenca(licencaId: string): Promise<AppProntoDaLicenca[]>
+  /** INSERT ... ON CONFLICT (licenca_id, segmento) DO NOTHING. false = a licença já tem esse app. */
+  registrarAppPronto(a: AppProntoDaLicenca & { licenca_id: string; sessao_ref: string | null }, agora: Date): Promise<boolean>
   /** Upsert atômico por (conta_gateway_id, gateway_ref), condicional a status <> 'estornado' (estorno nunca é sobrescrito).
    *  Devolve o status anterior lido na própria operação (null = não existia; 'estornado' = nada foi aplicado). */
   gravarPagamento(p: Pagamento): Promise<StatusPagamento | null>
@@ -390,6 +394,8 @@ export interface Deps {
   segredo: string
   /** Chave privada Ed25519 que assina o /verificar (env ATLAS_SIGN_SK). */
   chaveAssinatura: CryptoKey
+  /** M82: segmentos cujos arquivos já estão no servidor (só esses podem ser pegos ou comprados). Ausente = todos. */
+  appsDisponiveis?: () => Promise<string[]>
 }
 
 export class ErroRegra extends Error {
@@ -408,3 +414,6 @@ export class ErroRegra extends Error {
 }
 
 export const HASH_RE = /^[0-9a-f]{64}$/
+
+/** M82: um app pronto da prateleira que é da licença. */
+export interface AppProntoDaLicenca { segmento: 'barbearia' | 'restaurante' | 'mercearia' | 'academia'; origem: 'compra' | 'incluso' }

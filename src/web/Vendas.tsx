@@ -3,7 +3,7 @@ import { Bolinha, Icone } from '../ui'
 import { ImagemAssinatura, Monograma, NomeAtlas } from '../marca/Marca'
 import { useTema } from '../tema/tema'
 import { VendasAgentes } from './VendasAgentes'
-import { TELAS_PRONTO, VIDEO_URL, type SegmentoPronto } from './conteudo'
+import { ROTULO_FORMATO, TELAS_PRONTO, VIDEO_URL, type SegmentoPronto } from './conteudo'
 import { TelasDoApp } from './TelasDoApp'
 import { TEXTOS_VENDAS } from './textos-vendas'
 import { BandeiraIdioma } from './BandeiraIdioma'
@@ -117,6 +117,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
             <div key={x.segmento} className="v-card v-pronto">
               <Bolinha icone={x.icone} tamanho={44} />
               <b>{x.nome}</b>
+              <span className="v-pronto-formato">{ROTULO_FORMATO[en ? 'en' : 'pt'][x.formato]}</span>
               <span>{x.txt}</span>
               <TelasDoApp nome={x.nome} telas={TELAS_PRONTO[x.segmento]} en={en} />
             </div>

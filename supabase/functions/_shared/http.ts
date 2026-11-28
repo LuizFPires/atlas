@@ -1,5 +1,6 @@
 // Roteador das APIs S4 (sem dependência de Deno: testável com Request/Response padrão).
 import { abrirLink, baixarInstalador, reenviarParaComputador } from './abertura.ts'
+import { type CarregarApp, comprarAppPronto, comprarAppProntoPortal, entregarAppPronto, pegarAppIncluso, pegarAppInclusoPortal, situacaoAppsProntos, situacaoAppsProntosPortal } from './apps-prontos.ts'
 import { resumoDaLicenca } from './licenca-resumo.ts'
 import { registrarCasoAjuda } from './ajuda-caso.ts'
 import { confirmarAtivacao, solicitarCodigo, solicitarCodigoPeloLink } from './ativacao.ts'
@@ -32,6 +33,8 @@ import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, ex
 export interface Contexto {
   deps: Deps
   carregarKit: CarregarKit
+  /** M82: arquivos dos apps prontos (pasta privada). Sem ele, a entrega responde "em preparo". */
+  carregarApp?: CarregarApp
   /** Atualização automática do app: manifesto + endereço temporário do .exe. Ausente = "nada a atualizar". */
   atualizacao?: FontesAtualizacao
   /** Links provisórios do protótipo (pasta privada). Ausente = "link indisponível". */
@@ -190,6 +193,13 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await lerPersonalizacao(ctx.portal, jwt))
         case '/portal/personalizacao/salvar':
           return json(await salvarPersonalizacaoDoPortal(ctx.portal, jwt, b))
+        // M82: apps prontos pelo celular (montar como obra é o pedido 'app_pronto' ao notebook).
+        case '/portal/apps-prontos':
+          return json(await situacaoAppsProntosPortal(ctx.portal, jwt), 200, { 'Cache-Control': 'no-store' })
+        case '/portal/apps-prontos/pegar':
+          return json(await pegarAppInclusoPortal(ctx.portal, jwt, s('segmento')))
+        case '/portal/apps-prontos/comprar':
+          return json(await comprarAppProntoPortal(ctx.portal, jwt, s('segmento'), s('conta_id')))
         // M33: o celular como controle remoto do notebook do dono.
         case '/portal/celular':
           return json(await estadoDoCelular(ctx.portal, ctx.celular, jwt))
@@ -281,6 +291,17 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       // Contador do teste no app: só leitura do tipo e da validade da licença, com a credencial do dispositivo.
       case '/licenca/resumo':
         return json(await resumoDaLicenca(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }))
+      // M82: apps prontos dentro do Atlas (situação, pegar o incluso no anual, comprar). Licença pela credencial do computador.
+      case '/apps-prontos/situacao':
+        return json(await situacaoAppsProntos(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }), 200, { 'Cache-Control': 'no-store' })
+      case '/apps-prontos/pegar':
+        return json(await pegarAppIncluso(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, segmento: s('segmento') }))
+      case '/apps-prontos/comprar':
+        if (!ctx.pagamento) return json({ erro: 'pagamento_indisponivel' }, 503)
+        return json(await comprarAppPronto(ctx.pagamento, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, segmento: s('segmento'), conta_id: s('conta_id') }))
+      case '/apps-prontos/entregar':
+        if (!ctx.carregarApp) return json({ erro: 'app_em_preparo', mensagem: 'Este app pronto ainda está sendo preparado. Ele continua guardado como seu: assim que ficar pronto, é só montar.' }, 409)
+        return json(await entregarAppPronto(ctx.deps, ctx.carregarApp, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, segmento: s('segmento') }), 200, { 'Cache-Control': 'no-store' })
       case '/ajuda-caso':
         return json(await registrarCasoAjuda(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, tipo: b.tipo, descricao: b.descricao }))
       case '/instancia/validar':

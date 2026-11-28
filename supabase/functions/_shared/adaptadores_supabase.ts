@@ -89,6 +89,7 @@
 
 import type { CanalCelular, Pedido } from './celular.ts'
 import type { CanalPush, EnvioPush } from './push.ts'
+import type { AppProntoDaLicenca } from './tipos.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { urlPublica } from './url-publica.ts'
 import { montarBoasVindas, montarConfirmacaoDegustacao, montarCortesia, remetentePessoal } from './emails.ts'
@@ -265,6 +266,16 @@ export function criarStoreSupabase() {
       const r = await t('licencas').select('plano,ciclo').eq('id', id).maybeSingle()
       const plano = !r.error && (r.data?.plano === 'team' || r.data?.plano === 'master') ? r.data.plano as 'team' | 'master' : 'start' as const
       return { plano, ciclo: !r.error && r.data?.ciclo === 'anual' ? 'anual' as const : 'mensal' as const }
+    },
+    // M82 (0042): apps prontos da licença. Sem a tabela (antes da 0042) = nenhum.
+    async appsProntosDaLicenca(lid: string) {
+      const r = await t('apps_prontos').select('segmento,origem').eq('licenca_id', lid)
+      return r.error ? [] : ((r.data ?? []) as Array<{ segmento: AppProntoDaLicenca['segmento']; origem: AppProntoDaLicenca['origem'] }>).map((x) => ({ segmento: x.segmento, origem: x.origem }))
+    },
+    async registrarAppPronto(a: AppProntoDaLicenca & { licenca_id: string; sessao_ref: string | null }, agora: Date) {
+      const r = await t('apps_prontos').upsert({ licenca_id: a.licenca_id, segmento: a.segmento, origem: a.origem, sessao_ref: a.sessao_ref, criado_em: iso(agora) }, { onConflict: 'licenca_id,segmento', ignoreDuplicates: true }).select('id')
+      ok(r, 'registrarAppPronto')
+      return ((r.data as unknown[] | null) ?? []).length > 0
     },
     async definirIdiomaLicenca(id: string, idioma: 'pt' | 'en') { ok(await t('licencas').update({ idioma }).eq('id', id), 'definirIdiomaLicenca') },
     // Lida à parte (fora do C_LICENCA) para as funções não quebrarem antes da migration 0034 ser aplicada: sem a coluna = 'pt'.
@@ -485,6 +496,44 @@ export function criarCarregarKit() {
     const kit = juntarKit(KIT_EMBUTIDO, doStorage)
     if (kit.length === 0) throw new Error('kit: vazio')
     return kit
+  }
+}
+
+/** M82: quais apps prontos já têm arquivos na pasta privada (as pastas de cima). Guardado por 5 minutos. Erro = nenhum (não vende). */
+export function criarAppsDisponiveis() {
+  let cache: { em: number; lista: string[] } | null = null
+  return async () => {
+    if (cache && Date.now() - cache.em < 5 * 60_000) return cache.lista
+    try {
+      const itens = ok(await db().storage.from(Deno.env.get('ATLAS_APPS_BUCKET') ?? 'apps-prontos').list('', { limit: 100 }), 'apps.list') as any[]
+      cache = { em: Date.now(), lista: itens.filter((i) => i.id === null).map((i) => String(i.name)) }
+    } catch { cache = { em: Date.now(), lista: [] } }
+    return cache.lista
+  }
+}
+
+/** M82: arquivos do app pronto (pasta PRIVADA ATLAS_APPS_BUCKET, padrão 'apps-prontos', layout '<segmento>/...').
+ *  Sem a pasta ou vazia = [] (o app ainda está em preparo). Imagens e fontes vão em base64; o resto como texto. Só em memória. */
+export function criarCarregarApp() {
+  const BINARIO = /\.(png|jpe?g|webp|gif|ico|woff2?|ttf|otf)$/i
+  return async (segmento: string) => {
+    if (!/^[a-z]{3,20}$/.test(segmento)) throw new Error('app: segmento inválido')
+    const bucket = db().storage.from(Deno.env.get('ATLAS_APPS_BUCKET') ?? 'apps-prontos')
+    let caminhos: string[]
+    try { caminhos = await listarRecursivo(bucket, segmento) } catch { return [] }
+    const arquivos: { caminho: string; conteudo: string; base64?: boolean }[] = []
+    for (const completo of caminhos) {
+      const { data, error } = await bucket.download(completo)
+      if (error || !data) throw new Error(`app: não consegui ler ${completo}`) // leu parte e falhou: não entrega pela metade
+      const caminho = completo.slice(segmento.length + 1)
+      if (BINARIO.test(caminho)) {
+        const bytes = new Uint8Array(await data.arrayBuffer())
+        let bin = ''
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        arquivos.push({ caminho, conteudo: btoa(bin), base64: true })
+      } else arquivos.push({ caminho, conteudo: await data.text() })
+    }
+    return arquivos
   }
 }
 

@@ -39,6 +39,10 @@ export const CODIGOS_INTERNOS = [
 
 const EXPLICACOES: Record<string, Explicacao> = {
   // Licença, Claude e cota
+  // M82: montar um app pronto como obra.
+  'nao-ativado': { houve: 'Este computador ainda não está ativado no Atlas.', fazer: 'Termine a ativação (o código chega no seu e-mail) e tente de novo.' },
+  'app-invalido': { houve: 'Os arquivos do app pronto vieram errados do nosso lado, então nada foi gravado no seu computador.', fazer: 'Tente de novo daqui a pouco. Se continuar, use o Falar com o Atlas.' },
+  'segmento-invalido': { houve: 'Esse app pronto não está na lista do Atlas.', fazer: 'Volte para Apps prontos no menu e escolha um dos apps da lista.' },
   'sem-licenca': { houve: 'O servidor do Atlas não reconheceu a licença deste computador.', fazer: 'Confira a internet e a assinatura em Conta. Se a licença estiver em outro computador, ela vale para um computador ativo por vez.' },
   'claude-nao-logado': { houve: 'O Claude não está conectado neste computador.', fazer: 'Abra a tela Claude no menu, entre com a sua conta do Claude e tente de novo.' },
   'claude-nao-instalado': { houve: 'O Claude ainda não está instalado neste computador.', fazer: 'Abra a tela Claude no menu: o Atlas instala e conecta para você.' },

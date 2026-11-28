@@ -1,0 +1,19 @@
+.at-prontos { padding: 32px 40px; max-width: 1100px; display: flex; flex-direction: column; gap: 14px; }
+.at-prontos h1 { font: 700 28px var(--font-text); margin: 0; color: var(--text); }
+.at-prontos__txt { margin: 0; color: var(--mute); font: 16px/1.5 var(--font-text); max-width: 720px; }
+.at-prontos__plano { margin: 0; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--lime); background: var(--lime-soft, rgba(198, 241, 53, 0.08)); color: var(--text); font: 600 15px/1.45 var(--font-text); }
+.at-prontos__aviso { margin: 0; color: var(--text); font: 15px/1.45 var(--font-text); }
+.at-prontos__grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.at-prontos__card { display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 16px; border: 1px solid var(--card-b); background: var(--card); }
+.at-prontos__card--meu { border-color: var(--lime); }
+.at-prontos__card h2 { margin: 4px 0 0; font: 700 18px var(--font-text); color: var(--text); }
+.at-prontos__card p { margin: 0; flex: 1; color: var(--mute); font: 14px/1.45 var(--font-text); }
+.at-prontos__selo { align-self: flex-start; font: 600 12px var(--font-mono); letter-spacing: 0.12em; color: var(--lime-txt); border: 1px solid var(--lime); padding: 4px 10px; border-radius: 999px; }
+.at-prontos__acao { height: 44px; border-radius: 12px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 700 15px var(--font-text); cursor: pointer; }
+.at-prontos__acao--compra, .at-prontos__card--meu .at-prontos__acao { background: var(--lime); color: var(--on-lime); border-color: var(--lime); }
+.at-prontos__acao:disabled { opacity: 0.55; cursor: default; }
+.at-prontos__nota { margin: 4px 0 0; color: var(--mute); font: 14px/1.5 var(--font-text); }
+.at-prontos__montar { display: flex; flex-direction: column; gap: 8px; }
+.at-prontos__formato { align-self: flex-start; font: 600 12px var(--font-mono); color: var(--lime-txt); border: 1px solid var(--lime); padding: 3px 9px; border-radius: 999px; }
+.at-prontos__selo--breve { color: var(--mute); border-color: var(--card-b); }
+@media (max-width: 600px) { .at-prontos { padding: 16px; } }

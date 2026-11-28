@@ -893,11 +893,11 @@ Notas: Decisões minhas (registradas): teste grátis = Start; cortesia do gestor
 peso: 2
 spec: S2, S19
 tela: prototipo/F18Prateleira.dc.html
-- [ ] Tela "Apps prontos" no menu: comprar (R$ 590 / US$ 590) ou usar um incluso do plano anual
-- [ ] O app comprado vira obra do cliente no computador dele (o M32 deixou essa entrega em aberto)
+- [x] Tela "Apps prontos" no menu: comprar (R$ 590 / US$ 590) ou usar um incluso do plano anual
+- [x] O app comprado vira obra do cliente no computador dele (o M32 deixou essa entrega em aberto)
 - [ ] Vídeo da ideia à publicação para a página de vendas
 - [ ] Umas 6 telas de cada app pronto na página de vendas (carrossel com setinhas já pronto; entram em TELAS_PRONTO quando os apps estiverem construídos)
-Notas: Decisão do Luiz (28/11/2026): o preço dos apps prontos só aparece dentro do Atlas, onde se compra; a página de vendas mostra os exemplares com telas, depois que os apps estiverem construídos.
+Notas: Decisão do Luiz (28/11/2026): o preço dos apps prontos só aparece dentro do Atlas, onde se compra; a página de vendas mostra os exemplares com telas, depois que os apps estiverem construídos. CONSTRUÍDO (branch apps-prontos, não juntado): servidor /apps-prontos/situacao, /pegar e /comprar (licença pela credencial do computador; só assinatura paga e em dia; um de cada segmento por licença; inclusos só no anual), webhook do pagamento único (valor cheio, moeda da licença, conta nossa), migration 0042 (não aplicada em banco real); tela "Apps prontos" no menu com o preço, "Pegar o meu (incluso)", "Comprar por R$ 590" e "É SEU". DECISÃO (técnica): não juntar antes de existir a entrega ("Montar como obra"), para ninguém comprar o que ainda não recebe; a entrega depende dos apps de verdade (ainda em construção). Celular: comprar/pegar pelo app do celular fica para a mesma etapa da entrega. ENTREGA CONSTRUÍDA: "Montar como obra" (pede o nome do negócio, com microfone) — o computador busca /apps-prontos/entregar (licença pela credencial; só quem tem o app; aviso de licença e marca do cliente no topo de .ts/.tsx/.js/.html/.css/.md; JSON e imagens ficam como estão), cria a pasta da obra (nome livre) e grava tudo ou nada; CLAUDE.md, .claude, .mcp.json, .git e node_modules nunca entram (o kit vem por obra). Pelo celular: menu "Apps prontos" (ver, pegar, comprar) e o pedido 'app_pronto' ao notebook (migration 0042 também amplia celular_pedidos). Só se pega ou compra o app cujos arquivos já estão na pasta privada do servidor (apps-prontos/<segmento>/); os outros aparecem "EM BREVE". DECISÃO do Luiz (28/11/2026): cada app pronto diz o que vem — "App no celular + sistema web", "Só app no celular" ou "Só sistema web" — na página de vendas e dentro do Atlas; os 4 de lançamento são app + sistema web. PENDENTE do Luiz: aplicar a migration 0042; quando cada app estiver construído, subir a pasta da obra dele (sem node_modules, .git e CLAUDE.md) para apps-prontos/<segmento>/ no Storage — a partir daí ele aparece à venda sozinho.
 
 ## Milestone 83 — Sistemas das obras avisam o dono quando a assinatura do Atlas para
 peso: 2
@@ -907,3 +907,26 @@ tela: prototipo/caminho-novo/U1UsarSistema.dc.html
 - [ ] O Atlas registra cada obra publicada no servidor e a obra consulta só "assinatura ativa ou não"
 
 Notas: Decisão do Luiz (28/11/2026), opção B entre três (A: só o Atlas para; B: aviso e área do dono limitada; C: o sistema inteiro para). A C foi descartada porque quem sofre é o cliente do cliente e o Atlas viraria ponto único de falha.
+
+## Milestone 84 — Prateleira maior: mais apps prontos (app no celular + sistema web)
+peso: 5
+spec: S2, S19
+tela: prototipo/F18Prateleira.dc.html
+- [ ] Construir os 4 de lançamento de verdade (barbearia, restaurante, mercearia, academia), cada um como obra do Atlas, e subir para apps-prontos/<segmento>/
+- [ ] CRM para imobiliária
+- [ ] Loja de roupa
+- [ ] Salão de beleza
+- [ ] Clínica
+- [ ] Pet shop
+- [ ] Oficina mecânica e peças
+- [ ] Hotel
+- [ ] Concessionária
+- [ ] Ótica
+- [ ] Transportadora
+- [ ] Depósito de materiais de construção
+- [ ] Sorveteria
+- [ ] Pizzaria
+- [ ] Escritório de contabilidade
+- [ ] Umas 6 telas de cada app na página de vendas (carrossel com setinhas), quando o app estiver pronto
+
+Notas: Pedido do Luiz (28/11/2026): todos como app no celular + sistema web. A academia já está na lista de lançamento (não entra duas vezes). DECISÃO (minha, para o Luiz conferir): cada app novo entra na vitrine (página de vendas e dentro do Atlas) só quando os arquivos dele estiverem no servidor, para não vender o que ainda não existe; até lá os 4 de lançamento seguem como "em breve" dentro do Atlas. Cada segmento novo pede: nome e texto da vitrine (pt e en), ícone de traço, o formato (app + web) e a lista de segmentos aceitos no servidor (migration nova ampliando o check de apps_prontos.segmento e o pedido 'app_pronto').

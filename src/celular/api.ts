@@ -7,6 +7,8 @@ import { ESTILOS_EXEMPLO } from '../app/ponte-estilo'
 import { criarTestarFixture, type PonteTestar } from '../app/ponte-testar'
 import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular, type TipoPedido } from '../app/celular-remoto'
 import { lerChavePublica } from '../app/cifra-celular'
+import { criarAppsProntosFixture, type PonteAppsProntos, type SegmentoApp, type SituacaoApps } from '../app/apps-prontos'
+import { configCompra } from '../web/compra'
 import type { TravaObra } from '../app/travas'
 export type { TipoPedido }
 import { lerResumoTeste, montarResumoTeste, type ResumoTesteCelular } from '../app/teste-celular'
@@ -51,6 +53,8 @@ export interface ApiCelular {
   foto(dataUrl: string): Promise<string>
   /** O documento navegável (já protegido: sem script) das telas do projeto. */
   telas(token: string): Promise<string>
+  /** M82: apps prontos (ver, pegar o incluso, comprar). Montar como obra é o pedido 'app_pronto' ao notebook. Ausente = não oferece. */
+  appsProntos?: PonteAppsProntos
   /** M41: avisos neste celular (cota voltou, obra parou, obra pronta). Ausente = não oferece. */
   avisos?: { chave(): Promise<string>; assinar(assinatura: unknown): Promise<void> }
 }
@@ -97,6 +101,18 @@ export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
       avisos: {
         async chave() { const r = await portal.chaveAvisos!(); if (!r.ok) throw falha(r); return r.chave },
         async assinar(a: unknown) { const r = await portal.assinarAvisos!(a); if (!r.ok) throw falha(r) },
+      },
+    } : {}),
+    ...(portal.appsProntos ? {
+      appsProntos: {
+        async situacao() { const r = await portal.appsProntos!(); if (!r.ok) throw falha(r); return r as unknown as SituacaoApps },
+        async pegar(seg: SegmentoApp) { const r = await portal.pegarAppPronto!(seg); if (!r.ok) throw falha(r); return r as unknown as SituacaoApps },
+        async comprar(seg: SegmentoApp) {
+          const r = await portal.comprarAppPronto!(seg, configCompra()?.contaId ?? '')
+          if (!r.ok) throw falha(r)
+          if (typeof r.url !== 'string' || !/^https:\/\/checkout\.stripe\.com\//.test(r.url)) throw new Error('Não consegui abrir a página de pagamento. Tente de novo em instantes.')
+          return r.url
+        },
       },
     } : {}),
     async telas(token) {
@@ -163,6 +179,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     pedidos,
     desligar() { ligado = false },
     falharPedido(tipo, mensagem) { falhas.set(tipo, mensagem) },
+    appsProntos: criarAppsProntosFixture(),
     logado: () => logado,
     async pedirCodigo() {},
     async entrar(_e, codigo) { if (!/^\d{6,8}$/.test(codigo.replace(/\D/g, ''))) throw new Error('Esse código não confere. Confira os números do e-mail.'); logado = true },
