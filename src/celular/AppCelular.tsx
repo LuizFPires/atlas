@@ -8,12 +8,14 @@ import { useVoz } from '../ui/voz'
 import { Monograma } from '../marca/Marca'
 import canteiro from '../assets/canteiro-3d.jpg'
 import type { ObraStatus } from '../web/obras-status'
-import type { ApiCelular, EstadoCelular, PedidoResumo, Projeto, Visual } from './api'
+import type { ApiCelular, EstadoCelular, PedidoResumo, Projeto, TipoPedido, Visual } from './api'
 import { textoAvanco } from '../app/avanco'
 import { ambienteDoNavegador, ligarAvisos, situacaoDosAvisos, type SituacaoAvisos } from './avisos'
 import { semFaceId, type FaceId } from './faceid'
 import { predioSvg } from './predio'
 import { CartaoTestar, TelaTestar } from './TestarCelular'
+import { CartaoMomento, precisaAgir } from './MomentoCelular'
+import type { MomentoCelular } from '../app/celular-remoto'
 import { leitorComCache } from './ponte-testar-celular'
 import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
@@ -484,7 +486,7 @@ function avisoDoPedido(p: PedidoResumo | null, obra: ObraStatus | null): { texto
   return { texto: pausa ? 'Pedido de pausa enviado. O notebook para em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).' : 'Pedido enviado. O notebook continua a obra em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).', erro: false }
 }
 
-function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar }: { obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void }) {
+function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir }: { obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void> }) {
   const aviso = avisoDoPedido(pedido, obra)
   const [indo, setIndo] = useState(false)
   const pausada = obra?.estado === 'pausada'
@@ -505,9 +507,13 @@ function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, test
       <div className="cel-corpo cel-obra">
         <section className="cel-predio" aria-label="O prédio da obra">
           <img src={predioUrl} alt={`O prédio: ${prontos} de ${total} andares prontos${obra && obra.estado !== 'pronta' ? `, o ${prontos + 1}º em obra` : ''}`} />
-          <div className="cel-predio-pct"><span>{textoAvanco(pct)}%</span><small>{total ? `ANDARES · ${prontos} DE ${total} ${prontos === 1 ? 'PRONTO' : 'PRONTOS'}` : 'PREPARANDO O CANTEIRO'}</small></div>
+          {/* Luiz (28/11/2026): número menor no canto de cima e os andares no canto de baixo, sem cobrir o prédio. */}
+          <div className="cel-predio-pct"><span>{textoAvanco(pct)}%</span></div>
+          <small className="cel-predio-andares">{total ? `ANDARES · ${prontos} DE ${total} ${prontos === 1 ? 'PRONTO' : 'PRONTOS'}` : 'PREPARANDO O CANTEIRO'}</small>
         </section>
-        {obra && (obra.estado === 'aguardando_aprovacao' || /Precisa de você/.test(obra.ultima_noticia)) && (
+        {/* Rafael (28/11/2026): o motivo de verdade e os mesmos botões do notebook. Sem o momento (notebook antigo), o aviso de antes. */}
+        {precisaAgir(momento) && pedir && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} />}
+        {!precisaAgir(momento) && obra && (obra.estado === 'aguardando_aprovacao' || /Precisa de você/.test(obra.ultima_noticia)) && (
           <div className="cel-cartao cel-cartao--aviso">
             <span className="cel-forte" style={{ color: '#F6D28E', display: 'flex', gap: 8, alignItems: 'center' }}><Icone nome="alerta" />Precisa de você</span>
             <span style={{ fontSize: 14, lineHeight: 1.45 }}>{obra.ultima_noticia}</span>
@@ -684,7 +690,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     // O mais novo (o servidor manda do mais novo para o mais velho; pela data, para não depender da ordem).
     const pedidoDaObra = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && (p.tipo === 'pausar' || p.tipo === 'continuar'))
       .sort((a, b) => b.criado_em.localeCompare(a.criado_em) || b.id.localeCompare(a.id))[0] ?? null
-    return <ObraTela obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} />
+    return <ObraTela obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
   }
   if (tela === 'testar' && obraId) {
     const nomeObra = obras.find((o) => o.id === obraId)?.nome ?? projeto?.nome ?? 'Obra'

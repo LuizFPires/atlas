@@ -9,7 +9,7 @@ import { type ArmazemPrototipos, guardarTelasDoProjeto } from './prototipo-link.
 import { ErroRegra, type Deps } from './tipos.ts'
 import { motivoDaLicenca, verificar } from './verificar.ts'
 
-export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar'] as const
+export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO)[number]
 export const FASES = ['na_fila', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro'] as const
 export type FaseProjeto = (typeof FASES)[number]
@@ -38,6 +38,8 @@ export interface ProjetoCelular {
 }
 /** Testar a ideia (28/11/2026): o resumo que o notebook publica de uma obra (testes, relatórios, a Praça, entrevistas). */
 export interface TesteCelular { obra_id: string; dados: Record<string, unknown>; atualizado_em: Date }
+/** O momento da obra (28/11/2026): o mesmo que o painel do notebook mostra (motivo, opções, botões, conversa da Ajuda). */
+export interface MomentoCelular { obra_id: string; dados: Record<string, unknown>; atualizado_em: Date }
 export interface Referencia { licenca_id: string; imagem: string; criada_em: Date }
 
 /** Porta do armazenamento do canal (tabelas celular_* e pasta privada "referencias"). Sempre filtrada pela licença. */
@@ -53,6 +55,8 @@ export interface CanalCelular {
   salvarProjeto(licencaId: string, p: ProjetoCelular): Promise<void>
   salvarTeste(licencaId: string, t: TesteCelular): Promise<void>
   testes(licencaId: string): Promise<TesteCelular[]>
+  salvarMomento(licencaId: string, m: MomentoCelular): Promise<void>
+  momentos(licencaId: string): Promise<MomentoCelular[]>
   projetos(licencaId: string): Promise<ProjetoCelular[]>
   guardarReferencia(id: string, r: Referencia): Promise<void>
   contarReferencias(licencaId: string): Promise<number>
@@ -141,6 +145,10 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 9999 || typeof dados.agente !== 'string' || !AGENTE_RE.test(dados.agente)) throw invalido()
       return { teste: n, agente: dados.agente, pergunta: textoLivre(dados.pergunta, 1, 400) }
     }
+    // Destravar a obra pelo celular (Luiz, 28/11/2026: "100% das ações têm que poder avançar pelo aplicativo").
+    case 'aprovar_etapa': return {}
+    case 'decidir': return { opcao: textoLivre(dados.opcao, 1, 80) }
+    case 'ajuda': return { mensagem: textoLivre(dados.mensagem, 1, 1000) }
     default: return {}
   }
 }
@@ -171,12 +179,13 @@ const projetoParaFora = (p: ProjetoCelular) => ({ ...p, atualizado_em: p.atualiz
 export async function estadoDoCelular(d: DepsPortal, canal: CanalCelular | undefined, jwt: string) {
   if (!canal) throw indisponivel()
   const lic = await licencaDoCelular(d, jwt)
-  const [s, projetos, pedidos, testes] = await Promise.all([canal.ultimoSinal(lic.id), canal.projetos(lic.id), canal.pedidosRecentes(lic.id, 30), canal.testes(lic.id)])
+  const [s, projetos, pedidos, testes, momentos] = await Promise.all([canal.ultimoSinal(lic.id), canal.projetos(lic.id), canal.pedidosRecentes(lic.id, 30), canal.testes(lic.id), canal.momentos(lic.id)])
   const ligado = !!s && d.agora().getTime() - s.visto_em.getTime() <= LIGADO_MS
   return {
     computador: { ligado, visto_em: s ? s.visto_em.toISOString() : null, ocupado: ligado ? s!.ocupado : null },
     projetos: projetos.map(projetoParaFora),
     pedidos: pedidos.map(pedidoParaFora),
+    momentos: momentos.map((m) => ({ ...m.dados, obra_id: m.obra_id, atualizado_em: m.atualizado_em.toISOString() })),
     testes: testes.map((t) => ({ ...t.dados, obra_id: t.obra_id, atualizado_em: t.atualizado_em.toISOString() })),
   }
 }
@@ -279,6 +288,19 @@ export async function publicarTeste(d: Deps, canal: CanalCelular | undefined, a:
   if (new TextEncoder().encode(JSON.stringify(dados)).length > MAX_TESTE_BYTES) throw invalido('O resumo do teste ficou grande demais.')
   if (!(await d.store.tentarEvento(`celular-teste:${lic}`, 900, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
   await canal.salvarTeste(lic, { obra_id: a.obra_id, dados, atualizado_em: d.agora() })
+  return { ok: true }
+}
+
+/** Destravar pelo celular: o notebook publica o momento de uma obra (substitui o anterior). Mesmas regras do resumo do teste. */
+export const MAX_MOMENTO_BYTES = 30_000
+export async function publicarMomento(d: Deps, canal: CanalCelular | undefined, a: Auth & { obra_id: unknown; momento: unknown }) {
+  if (!canal) throw indisponivel()
+  const lic = await licencaDoComputador(d, a)
+  if (typeof a.obra_id !== 'string' || !OBRA_RE.test(a.obra_id) || !a.momento || typeof a.momento !== 'object' || Array.isArray(a.momento)) throw invalido()
+  const dados = limparJson(a.momento) as Record<string, unknown>
+  if (new TextEncoder().encode(JSON.stringify(dados)).length > MAX_MOMENTO_BYTES) throw invalido('O momento da obra ficou grande demais.')
+  if (!(await d.store.tentarEvento(`celular-momento:${lic}`, 900, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
+  await canal.salvarMomento(lic, { obra_id: a.obra_id, dados, atualizado_em: d.agora() })
   return { ok: true }
 }
 

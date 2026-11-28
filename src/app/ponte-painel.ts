@@ -148,6 +148,8 @@ export interface Desempenho {
   /** true depois da 1ª pausa de cota: a cota foi medida neste computador. */
   cotaAprendida: boolean
   terminoProjetado: string
+  /** Obra concluída (todas as etapas prontas): quando terminou. null em andamento. (Guilherme, 28/11/2026.) */
+  concluidaEm?: string | null
   previstoFim: string
   pausasPrevistas: { inicio: string; fim: string }[]
   /** Trechos em que a obra não trabalhou (computador desligado, Atlas fechado ou obra pausada; 30 min ou mais, fora da cota). */

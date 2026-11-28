@@ -242,3 +242,42 @@ test('cena marca quem mudou de opinião na conversa', async () => {
   assert.equal(c.agentes.find((a) => a.id === 'a0003').mudou, true)
   assert.equal(c.agentes.find((a) => a.id === 'a0004').mudou, false)
 })
+
+// Fidelidade ao protótipo aprovado (Luiz, 28/11/2026: "a tela não tem nada a ver com o que nós aprovamos").
+test('prévia: o público tirado do briefing e quantas telas, sem gastar a cota do Claude', async () => {
+  const { raiz } = obra()
+  const cwd = path.join(raiz, 'ponto')
+  fs.mkdirSync(path.join(cwd, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(cwd, 'docs', 'briefing.md'), '# Ponto\n\n## Problema\nControlar o ponto da equipe.\n\n## Usuários\n- Donos de pequenas construtoras e empreiteiros\n- Mestres de obra e encarregados\n\n## Plataforma\nCelular. Preço: R$ 49 por mês.\n\n## Concorrentes\nPlanilha, caderno e apps de ponto genéricos.\n')
+  const disparo = disparoFalso()
+  const t = criarTestarIdeia({ raiz, disparo, agendar: () => {} })
+  const p = await t.previa('ponto')
+  assert.deepEqual(p.publico, [
+    { tipo: 'quem', texto: 'Donos de pequenas construtoras e empreiteiros' },
+    { tipo: 'e', texto: 'Mestres de obra e encarregados' },
+    { tipo: 'preço', texto: 'R$ 49 por mês' },
+    { tipo: 'concorrentes', texto: 'Planilha, caderno e apps de ponto genéricos.' },
+  ])
+  assert.ok(p.telas >= 1)
+  assert.equal(disparo.chamadas, 0)
+})
+
+test('o público confirmado pelo dono vai para o Claude como dado; pausar para entre um lote e outro e continua depois', async () => {
+  const { raiz } = obra()
+  const pedidos = []
+  const disparo = disparoFalso()
+  const perguntar = disparo.perguntar
+  disparo.perguntar = async (p, pedido, o) => { pedidos.push(pedido); return perguntar(p, pedido, o) }
+  const t = criarTestarIdeia({ raiz, disparo, agendar: () => {} })
+  const { n } = await t.iniciar('ponto', { quantidade: 100, publico: ['quem: donos de construtora', 'quem torce o nariz: pedreiros sem celular bom'] })
+  await t.pausar('ponto', n)
+  await t._rodar('ponto', n)
+  assert.match(pedidos[0], /pedreiros sem celular bom/)
+  const e = await t.estado('ponto', n)
+  assert.equal(e.estado, 'pausado-voce')
+  assert.notEqual(e.etapa, 'pronto')
+  await assert.rejects(t.iniciar('ponto', { quantidade: 100 }), /teste-em-andamento/)
+  await t.retomar('ponto', n)
+  await rodarAte(t, 'ponto', n)
+  assert.equal((await t.estado('ponto', n)).estado, 'pronto')
+})

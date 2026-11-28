@@ -32,4 +32,22 @@ describe('PracaTeste', () => {
     const { grupos } = posicoes([{ ...ag('x', 'X', null), tracos: {} }], 'Profissão')
     expect(grupos).toEqual(['—'])
   })
+
+  test('Rede troca a vista e Pausar só aparece quando dá para pausar', () => {
+    const onPausar = vi.fn()
+    const { rerender } = render(<PracaTeste agentes={lista} eventos={[]} fase="olhando" nome="Barbearia" onPausar={onPausar} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Rede' }))
+    expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/^Rede:/)
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar' }))
+    expect(onPausar).toHaveBeenCalled()
+    rerender(<PracaTeste agentes={lista} eventos={[]} fase="olhando" nome="Barbearia" />)
+    expect(screen.queryByRole('button', { name: 'Pausar' })).toBeNull()
+  })
+
+  test('conta quem posta, comenta, discute e muda de opinião', () => {
+    const ev = [{ rodada: 1, de: 'a', para: null, acao: 'postar' as const, texto: 'bom', r: 'usaria' as const }, { rodada: 1, de: 'b', para: 'a', acao: 'comentar' as const, texto: 'caro', r: 'nao' as const }]
+    render(<PracaTeste agentes={[...lista.slice(0, 3), { ...lista[3], mudou: true }]} eventos={ev} fase="conversa" nome="Barbearia" />)
+    const c = screen.getByLabelText('A conversa entre os agentes').textContent
+    expect(c).toContain('postam 1'); expect(c).toContain('comentam 1'); expect(c).toContain('discutem 0'); expect(c).toContain('mudam de opinião 1')
+  })
 })

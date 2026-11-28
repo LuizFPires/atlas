@@ -381,7 +381,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
       setFotoCelular(foto)
       setPainelAjuda((a) => a ?? { contexto: { origem: 'menu', ...(pasta ? { pasta } : {}) }, n: Date.now() })
     }
-    const ex = criarExecutorRemoto({ obras: ponteObras, prototipo: pontePrototipo, estilo: ponteEstilo, batismo: ponteBatismo, construcao: pontesModo.construcao, modos: pontesModo.modos, painel: pontePainel, arquivos: ponteArquivos, aoFotoAjuda, testar: ponteTestar }, canal, criarMemoriaRemotoLocal())
+    const ex = criarExecutorRemoto({ obras: ponteObras, prototipo: pontePrototipo, estilo: ponteEstilo, batismo: ponteBatismo, construcao: pontesModo.construcao, modos: pontesModo.modos, painel: pontePainel, arquivos: ponteArquivos, aoFotoAjuda, testar: ponteTestar, ajuda: ponteAjuda }, canal, criarMemoriaRemotoLocal())
     return ligarCelularRemoto(ex)
   }, [remotoLigado, ponte, ponteObras, pontePrototipo, ponteEstilo, ponteBatismo, pontesModo, pontePainel, ponteArquivos, ponteAjuda, ponteTestar])
 
@@ -519,8 +519,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'testar' && obraAtual && ponteTestar) conteudo = <TestarIdeia key={obraAtual.pasta} pasta={obraAtual.pasta} nome={obraAtual.nome} ponte={ponteTestar}
     lerVersao={() => pontePrototipo.estado(obraAtual.pasta).then((e) => (e.versoes.length ? `v${e.atual}` : null))}
     revisarPrototipo={(pedido) => pontePrototipo.ajustar(obraAtual.pasta, pedido).then((r) => r.estado.atual)}
-    onVerPrototipo={() => setAtivo('prototipo')} />
-  else if (ativo === 'testar' && obraAtual) conteudo = <p className="at-testar__nota">Esta versão do Atlas ainda não tem o teste com agentes de IA. Atualize o Atlas para usar.</p>
+    onVerPrototipo={() => setAtivo('prototipo')} onConstruir={() => setAtivo('obra')} />
+  else if (ativo === 'testar' && obraAtual) conteudo = <p className="ti-nota">Esta versão do Atlas ainda não tem o teste com agentes de IA. Atualize o Atlas para usar.</p>
   else if (ativo === 'lancamentos') conteudo = <Lancamentos lancamento={ponteLancamento} vendas={ponteVendas.indisponivel ? undefined : ponteVendas} onAbrir={setLancObra} />
   else if (ativo === 'canteiro' || ativo === 'concluidas') conteudo = <Canteiro modo={ativo} obras={ponteObras} painel={pontePainel} retomar={ponteRetomar} construcao={pontesModo.construcao} plano={planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max') ? 'max' : 'pro'} onAbrir={continuarObra} onNova={() => { setAtivo('obras'); setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} />
   else if (ativo === 'obras') conteudo = <ListaObras obras={ponteObras} painel={pontePainel} nome={dono || undefined} onComecar={() => { setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} onTrazer={() => setFluxo('trazer')} onVerCanteiro={() => setAtivo('canteiro')} />

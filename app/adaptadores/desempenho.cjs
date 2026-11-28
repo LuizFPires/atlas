@@ -155,6 +155,10 @@ function calcularDesempenho(o) {
   if (brutos[brutos.length - 1].t < agora) brutos.push({ t: agora, v: realizado }) // segue reta até agora: sem gasto, sem subir
   const realizadoSerie = reduzir(brutos).map((p) => ({ t: iso(p.t), v: pct(p.v) }))
   const fisicoPct = (pesoFeito / pesoTotal) * 100
+  // Guilherme (28/11/2026): obra concluída não é obra parada. Termina no fim do último trabalho, sem projeção nem pausas previstas,
+  // e o tempo depois disso não conta como "sem trabalho".
+  const concluida = pesoTotal > 0 && pesoFeito >= pesoTotal - 1e-9
+  const fimReal = concluida ? (turnos.length ? turnos[turnos.length - 1].t : agora) : null
 
   return {
     orcamento: r2(orcamento),
@@ -167,10 +171,11 @@ function calcularDesempenho(o) {
     plano,
     cota: cota === null ? null : r2(cota),
     cotaAprendida,
-    terminoProjetado: iso(t),
+    terminoProjetado: iso(concluida ? fimReal : t),
+    concluidaEm: concluida ? iso(fimReal) : null,
     previstoFim: iso(previstoFim),
-    pausasPrevistas,
-    semTrabalho,
+    pausasPrevistas: concluida ? [] : pausasPrevistas,
+    semTrabalho: concluida ? semTrabalho.filter((p) => !p.ate_agora && Date.parse(p.inicio) < fimReal) : semTrabalho,
     projetadoFimPct: pct(acum),
     serie: { previsto: previstoSerie, realizado: realizadoSerie, projetado: projetado.map((p) => ({ t: iso(p.t), v: pct(p.v) })) },
   }

@@ -1,5 +1,5 @@
 // M33 — o notebook executando os pedidos que vêm do celular (o Claude é sempre o do cliente, aqui no computador).
-import { criarExecutorRemoto, criarMemoriaRemotoFixture, type CanalRemoto, type PedidoRemoto, type ProjetoRemoto } from './celular-remoto'
+import { type MomentoCelular, criarExecutorRemoto, criarMemoriaRemotoFixture, type CanalRemoto, type PedidoRemoto, type ProjetoRemoto } from './celular-remoto'
 import { criarObrasFixture } from './ponte-obras'
 import { criarPrototipoFixture } from './ponte-prototipo'
 import { criarEstiloFixture } from './ponte-estilo'
@@ -9,6 +9,7 @@ import { criarPainelFixture } from './ponte-painel'
 import { criarArquivosFixture } from './ponte-arquivos'
 import type { ObraStatus } from '../web/obras-status'
 import { criarTestarFixture } from './ponte-testar'
+import { criarAjudaFixture } from './ponte-ajuda'
 import type { ResumoTesteCelular } from './teste-celular'
 
 const JPG = 'data:image/jpeg;base64,/9j/4AAQ'
@@ -266,4 +267,46 @@ test('entrevista que falha no notebook (cota do Claude): o celular recebe o cód
   const ex = criarExecutorRemoto({ ...m.pontes, testar }, m.canal, m.memoria)
   await ex.batida(); await ex.ocioso()
   expect(m.respostas[0]).toEqual({ id: 'a'.repeat(32), estado: 'erro', mensagem: 'codigo:claude-cota' })
+})
+
+// Destravar pelo celular (Luiz, 28/11/2026: o Rafael viu "A obra parou… Abra o Atlas no notebook" e não conseguia seguir).
+describe('destravar a obra pelo celular', () => {
+  async function travada(fila: PedidoRemoto[][] = []) {
+    const m = montar(fila)
+    const momentos: Array<{ obra: string; m: MomentoCelular }> = []
+    m.canal.momento = async (obra, x) => { momentos.push({ obra, m: structuredClone(x) }) }
+    const ajuda = criarAjudaFixture()
+    const ex = criarExecutorRemoto({ ...m.pontes, ajuda }, m.canal, m.memoria)
+    const pasta = (await m.pontes.obras.criarSubpasta('barbearia')).pasta
+    return { ...m, ex, momentos, ajuda, pasta }
+  }
+
+  test('obra com defeito: o celular recebe o motivo de verdade e os botões do painel, e a notícia não manda abrir o notebook', async () => {
+    const t = await travada()
+    t.pontes.painel.simular.vigia({ situacao: 'precisa-voce', tentativa: 3, de: 3, motivo: 'Os testes da etapa 10 falharam.' })
+    await t.ex.publicarStatus()
+    const m = t.momentos.at(-1)!
+    expect(m.obra).toBe(t.pasta)
+    expect(m.m).toEqual(expect.objectContaining({ nivel: 'defeito', texto: expect.stringContaining('Os testes da etapa 10 falharam.'), acoes: ['ajuda', 'tentar', 'diario'], ajuda: [] }))
+    expect(t.status.at(-1)![0].ultima_noticia).not.toMatch(/Abra o Atlas no notebook/)
+  })
+
+  test('"Pode seguir" e a opção escolhida chegam ao painel do notebook', async () => {
+    const t = await travada([[pedido({ id: '1'.repeat(32), tipo: 'aprovar_etapa', obra_id: 'barbearia' }), pedido({ id: '2'.repeat(32), tipo: 'decidir', obra_id: 'barbearia', dados: { opcao: 'Login com Google' } })]])
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.pontes.painel.chamadas).toEqual(['aprovarEtapa', 'decidir:Login com Google'])
+    expect(t.respostas.map((r) => r.estado)).toEqual(['feito', 'feito'])
+  })
+
+  test('Ajuda pelo celular: a mensagem vai para a mesma Ajuda do computador, com o motivo da parada, e a resposta volta no momento', async () => {
+    const t = await travada()
+    t.pontes.painel.simular.vigia({ situacao: 'precisa-voce', tentativa: 3, de: 3, motivo: 'Os testes da etapa 10 falharam.' })
+    await t.ex.publicarStatus()
+    const conversar = vi.spyOn(t.ajuda, 'conversar')
+    const ex = criarExecutorRemoto({ ...t.pontes, ajuda: t.ajuda }, { ...t.canal, sinal: (() => { let v = true; return async () => (v ? (v = false, [pedido({ tipo: 'ajuda', obra_id: 'barbearia', dados: { mensagem: 'Por que parou?' } })]) : []) })() }, t.memoria)
+    await ex.publicarStatus()
+    await ex.batida(); await ex.ocioso()
+    expect(conversar).toHaveBeenCalledWith(expect.objectContaining({ pasta: t.pasta, erro: expect.objectContaining({ detalhe: expect.stringContaining('Os testes da etapa 10 falharam.') }) }), [], 'Por que parou?')
+    expect(t.momentos.at(-1)!.m.ajuda.map((x) => x.de)).toEqual(['cliente', 'atlas'])
+  })
 })

@@ -12,14 +12,15 @@ import type { EntradaEstilo, EstiloProposto, PonteEstilo } from './ponte-estilo'
 import type { NomeProposto, PonteBatismo } from './ponte-batismo'
 import type { ModoObra, PonteConstrucao, PonteModoObra } from './ponte-construcao'
 import { situacaoDaObra, type PontePainel } from './ponte-painel'
-import { momentoDaObra } from './momento-obra'
+import { momentoDaObra, type MomentoObra } from './momento-obra'
+import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import type { PonteObras } from './ponte-obras'
 import type { PonteArquivos } from './ponte-arquivos'
 import type { ObraStatus } from '../web/obras-status'
 import type { PonteTestar } from './ponte-testar'
 import { montarResumoTeste, type ResumoTesteCelular } from './teste-celular'
 
-export type TipoPedido = 'obra_nova' | 'ajuste' | 'aprovar_telas' | 'nome' | 'construir' | 'pausar' | 'continuar' | 'foto_ajuda' | 'testar' | 'entrevistar'
+export type TipoPedido = 'obra_nova' | 'ajuste' | 'aprovar_telas' | 'nome' | 'construir' | 'pausar' | 'continuar' | 'foto_ajuda' | 'testar' | 'entrevistar' | 'aprovar_etapa' | 'decidir' | 'ajuda'
 export type FaseProjeto = 'na_fila' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
 
 export interface PedidoRemoto { id: string; tipo: TipoPedido; obra_id: string; dados: Record<string, unknown>; criado_em: string }
@@ -44,7 +45,16 @@ export interface CanalRemoto {
   status(obras: ObraStatus[]): Promise<void>
   /** Testar a ideia: o resumo dos testes de uma obra (substitui o anterior). */
   teste?(obraId: string, resumo: ResumoTesteCelular): Promise<void>
+  /** O momento da obra (o mesmo do painel), para o celular destravar a obra. */
+  momento?(obraId: string, m: MomentoCelular): Promise<void>
 }
+
+/** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
+export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
+  /** A conversa com a Ajuda do Atlas feita pelo celular (as últimas mensagens). */
+  ajuda: { de: Turno['de']; texto: string; passos?: string[]; pagina?: string }[]
+}
+
 
 /** O que o notebook lembra de cada obra que nasceu no celular (obra_id do servidor → pasta daqui). */
 export interface ObraLigada { pasta: string; nome: string; nomes?: NomeProposto[] }
@@ -66,12 +76,15 @@ export interface PontesRemoto {
   aoFotoAjuda?: (dataUrl: string) => Promise<void> | void
   /** Testar a ideia (28/11/2026): o mesmo motor da aba do computador. */
   testar?: PonteTestar
+  /** A Ajuda do Atlas (a mesma conversa do computador). */
+  ajuda?: PonteAjuda
 }
 
 const OCUPADO: Record<TipoPedido, string> = {
   obra_nova: 'Desenhando as telas', ajuste: 'Ajustando as telas', aprovar_telas: 'Pensando nos nomes', nome: 'Guardando o nome',
   construir: 'Preparando a obra', pausar: 'Pausando a obra', continuar: 'Continuando a obra', foto_ajuda: 'Levando a foto para a Ajuda',
   testar: 'Começando o teste da ideia', entrevistar: 'Entrevistando um agente',
+  aprovar_etapa: 'Seguindo para a próxima etapa', decidir: 'Seguindo com a sua escolha', ajuda: 'A Ajuda do Atlas está respondendo',
 }
 const NAO_CONHECE = 'Essa obra não está neste notebook. Abra o Atlas no computador onde ela foi criada.'
 const SEM_TESTE = 'Este notebook ainda não tem o teste da ideia. Atualize o Atlas no computador.'
@@ -236,6 +249,27 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         await p.testar.iniciar(o.pasta, { quantidade: Number(ped.dados.quantidade) as 100 | 250 | 500 | 1000, mesmosDe: anterior?.n ?? null, versao })
         return publicarTeste(ped.obra_id, o.pasta, true)
       }
+      // Destravar pelo celular (Luiz, 28/11/2026): os mesmos botões do painel do notebook.
+      case 'aprovar_etapa': { const o = await ligadaOuPasta(ped.obra_id); await p.painel.aprovarEtapa(o.pasta); return publicarStatus(true) }
+      case 'decidir': {
+        const o = await ligadaOuPasta(ped.obra_id)
+        if (!p.painel.decidir) throw new ErroLeigo('Este notebook ainda não sabe receber a escolha pelo celular. Atualize o Atlas no computador.')
+        await p.painel.decidir(o.pasta, String(ped.dados.opcao ?? ''))
+        return publicarStatus(true)
+      }
+      case 'ajuda': {
+        if (!p.ajuda) throw new ErroLeigo('Este notebook ainda não tem a Ajuda pelo celular. Atualize o Atlas no computador.')
+        const o = await ligadaOuPasta(ped.obra_id)
+        const msg = String(ped.dados.mensagem ?? '').slice(0, 1000)
+        const conversa = conversasAjuda.get(ped.obra_id) ?? []
+        conversa.push({ de: 'cliente', texto: msg })
+        conversasAjuda.set(ped.obra_id, conversa)
+        const m = ultimoMomento.get(ped.obra_id)?.m
+        const r = await p.ajuda.conversar({ origem: 'erro', obra: o.nome, pasta: o.pasta, onde: 'a obra (o dono está no celular, longe do notebook)', ...(m ? { erro: { titulo: m.titulo, detalhe: [m.texto, m.fala].filter(Boolean).join(' ') } } : {}) }, conversa.slice(0, -1).map((x) => ({ de: x.de, texto: x.texto })), msg)
+        conversa.push({ de: 'atlas', texto: [r.texto, r.depois].filter(Boolean).join(' '), ...(r.passos?.length ? { passos: r.passos } : {}), ...(r.pagina ? { pagina: urlDaPagina(r.pagina) } : {}) })
+        conversasAjuda.set(ped.obra_id, conversa.slice(-12))
+        return publicarStatus(true)
+      }
       case 'entrevistar': {
         if (!p.testar) throw new ErroLeigo(SEM_TESTE)
         const o = await ligadaOuPasta(ped.obra_id)
@@ -244,6 +278,20 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         return publicarTeste(ped.obra_id, o.pasta, true)
       }
     }
+  }
+
+  // Destravar pelo celular: a conversa da Ajuda (por obra) e o último momento publicado (só reenvia o que mudou).
+  const conversasAjuda = new Map<string, MomentoCelular['ajuda']>()
+  const ultimoMomento = new Map<string, { chave: string; em: number; m: MomentoObra }>()
+  async function publicarMomento(id: string, m: MomentoObra, forcar: boolean) {
+    const { sinal: _s, ...resto } = m
+    void _s
+    const dados: MomentoCelular = { ...resto, ajuda: (conversasAjuda.get(id) ?? []).slice(-12) }
+    const chave = JSON.stringify(dados)
+    const u = ultimoMomento.get(id)
+    if (!forcar && u && u.chave === chave && Date.now() - u.em < 5 * 60_000) { u.m = m; return }
+    ultimoMomento.set(id, { chave, em: Date.now(), m })
+    if (canal.momento) await canal.momento(id, dados).catch(() => {})
   }
 
   // Testar a ideia: o que foi publicado por último de cada obra (só reenvia o que mudou; força a cada 5 min).
@@ -318,7 +366,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       const ativa = !achouAtiva && estado === 'construindo' && e.agora.length > 0
       if (ativa) achouAtiva = true
       const noticia = m.nivel === 'trabalhando' ? (e.etapa ? `Trabalhando em: ${e.etapa.nome}.` : m.titulo)
-        : m.nivel === 'precisa' || m.nivel === 'defeito' ? `${m.titulo} Abra o Atlas no notebook para ver o que fazer.`
+        : m.nivel === 'precisa' || m.nivel === 'defeito' ? `${m.titulo} Toque na obra para ver o motivo e o que fazer.`
           : m.nivel === 'esperando' && !e.agora.length && m.rotulo === 'NINGUÉM TRABALHANDO' ? 'Entre uma parte e outra. O Atlas religa sozinho; você não precisa fazer nada.'
             : m.nivel === 'esperando' ? `${m.titulo} Você não precisa fazer nada.`
               : m.titulo
@@ -328,6 +376,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         total_etapas: e.etapas.length, percentual: Math.max(0, Math.min(100, Math.floor(e.pct * 100 + 1e-6) / 100)), estado, ativa_agora: ativa,
         ultima_noticia: noticia.slice(0, 200), quando: new Date().toISOString(),
       })
+      await publicarMomento(id, m, forcar)
     }
     const chave = JSON.stringify(obras.map((o) => ({ ...o, quando: '' })))
     if (!forcar && chave === ultimoEnvio.chave && Date.now() - ultimoEnvio.em < 5 * 60_000) return

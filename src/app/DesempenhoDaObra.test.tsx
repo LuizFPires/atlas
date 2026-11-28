@@ -165,3 +165,13 @@ test('sem a porta das revisões, a curva ocupa tudo (sem lateral)', async () => 
   await screen.findByRole('region', { name: 'Resumo do desempenho' })
   expect(screen.queryByRole('complementary')).toBeNull()
 })
+
+// Guilherme (28/11/2026): "fala que está pronto, mas no desempenho ainda não concluiu".
+test('obra concluída: mostra "Obra concluída" com o dia, sem projeção e sem o aviso de obra parada', async () => {
+  montar({ concluidaEm: '2026-11-28T11:40:00.000Z', pausasPrevistas: [], semTrabalho: [] })
+  const resumo = await screen.findByRole('region', { name: 'Resumo do desempenho' })
+  expect(within(resumo).getByText('OBRA CONCLUÍDA')).toBeInTheDocument()
+  expect(within(resumo).queryByText('TÉRMINO PROJETADO')).toBeNull()
+  expect(within(resumo).getByText(/Todas as etapas estão prontas/)).toBeInTheDocument()
+  expect(screen.queryByText(/A obra não está trabalhando agora/)).toBeNull()
+})

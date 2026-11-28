@@ -115,13 +115,15 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   // Testar a ideia (TI1, 28/11/2026): agentes de IA olham o protótipo; a tela recarrega quando o teste anda.
   testar: {
     listar: (pasta) => chamar('atlas:testar:listar', String(pasta)),
-    iniciar: (pasta, o) => chamar('atlas:testar:iniciar', String(pasta), { quantidade: Number(o?.quantidade), mesmosDe: o?.mesmosDe === undefined || o?.mesmosDe === null ? null : Number(o.mesmosDe), versao: typeof o?.versao === 'string' ? o.versao : null }),
+    iniciar: (pasta, o) => chamar('atlas:testar:iniciar', String(pasta), { quantidade: Number(o?.quantidade), mesmosDe: o?.mesmosDe === undefined || o?.mesmosDe === null ? null : Number(o.mesmosDe), versao: typeof o?.versao === 'string' ? o.versao : null, publico: Array.isArray(o?.publico) ? o.publico.slice(0, 8).map(String) : null }),
     estado: (pasta, n) => chamar('atlas:testar:estado', String(pasta), Number(n)),
     relatorio: (pasta, n) => chamar('atlas:testar:relatorio', String(pasta), Number(n)),
     cena: (pasta, n) => chamar('atlas:testar:cena', String(pasta), Number(n)),
     entrevistas: (pasta, n) => chamar('atlas:testar:entrevistas', String(pasta), Number(n)),
     entrevistar: (pasta, n, id, pergunta) => chamar('atlas:testar:entrevistar', String(pasta), Number(n), String(id), String(pergunta)),
     retomar: (pasta, n) => chamar('atlas:testar:retomar', String(pasta), Number(n)),
+    pausar: (pasta, n) => chamar('atlas:testar:pausar', String(pasta), Number(n)),
+    previa: (pasta) => chamar('atlas:testar:previa', String(pasta)),
     aoMudar: (f) => { const ouvir = (_e, n) => { if (typeof f === 'function') f(Number(n)) }; ipcRenderer.on('atlas:testar:mudou', ouvir); return () => ipcRenderer.removeListener('atlas:testar:mudou', ouvir) },
   },
   // Contas do cliente: "abrir o site" (no navegador do computador) e se a conta já está pronta (visto pelo navegador do Atlas).
@@ -257,6 +259,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     nomeLivre: (nome, pasta) => chamar('atlas:noar:livre', String(nome), pasta === undefined ? undefined : String(pasta)),
     iniciar: (pasta, nome) => chamar('atlas:noar:iniciar', String(pasta), String(nome)),
     estado: (pasta) => chamar('atlas:noar:estado', String(pasta)),
+    novidade: (pasta) => chamar('atlas:noar:novidade', String(pasta)),
     corrigir: (pasta) => chamar('atlas:noar:corrigir', String(pasta)),
     conferirAntes: (pasta) => chamar('atlas:noar:conferirAntes', String(pasta)),
     definirSenha: (pasta, senha) => chamar('atlas:noar:definirSenha', String(pasta), String(senha)),

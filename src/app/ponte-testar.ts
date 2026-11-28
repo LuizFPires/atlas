@@ -9,7 +9,7 @@ export interface ResumoTeste {
   mesmosDe: number | null
   versao: string | null
   etapa: 'entender' | 'agentes' | 'olhar' | 'conversa' | 'relatorio' | 'pronto'
-  estado: 'rodando' | 'pausado-cota' | 'erro' | 'pronto'
+  estado: 'rodando' | 'pausado-cota' | 'pausado-voce' | 'erro' | 'pronto'
   motivo: string | null
   feitos: number
   olhados: number
@@ -28,7 +28,7 @@ export interface RelatorioTeste {
   mediana: number | null
   fortes: TemaRelatorio[]
   fracos: TemaRelatorio[]
-  ideias: { titulo: string; como: string; tema: string | null; n: number }[]
+  ideias: { titulo: string; como: string; telas?: string | null; tema: string | null; n: number }[]
   conversa: { postam: number; comentam: number; discutem: number }
   mudaram: number
   passaramAGostar: number
@@ -41,7 +41,7 @@ export interface EventoConversa { rodada: number; de: string; para: string | nul
 export interface CenaTeste { agentes: AgenteNaCena[]; eventos: EventoConversa[] }
 export interface PonteTestar {
   listar(pasta: string): Promise<ResumoTeste[]>
-  iniciar(pasta: string, o: { quantidade: Quantidade; mesmosDe?: number | null; versao?: string | null }): Promise<{ n: number }>
+  iniciar(pasta: string, o: { quantidade: Quantidade; mesmosDe?: number | null; versao?: string | null; publico?: string[] | null }): Promise<{ n: number }>
   estado(pasta: string, n: number): Promise<ResumoTeste | null>
   relatorio(pasta: string, n: number): Promise<RelatorioTeste | null>
   retomar(pasta: string, n: number): Promise<{ ok: true }>
@@ -51,7 +51,13 @@ export interface PonteTestar {
   /** Pergunta a um agente; a pergunta e a resposta ficam salvas no teste. */
   entrevistar(pasta: string, n: number, id: string, pergunta: string): Promise<{ resposta: string }>
   aoMudar?(f: (n: number) => void): () => void
+  /** "Pausar": para depois do lote em andamento ("Continuar" = retomar). Sem o método (celular): o botão some. */
+  pausar?(pasta: string, n: number): Promise<{ ok: true }>
+  /** O público tirado do briefing e quantas telas, antes do teste (sem gastar a cota). */
+  previa?(pasta: string): Promise<PreviaTeste>
 }
+
+export interface PreviaTeste { publico: { tipo: string; texto: string }[]; telas: number }
 
 /** Tempo aproximado de cada tamanho (tela de quantidade): ~3 s por agente, contando a conversa. */
 export const MINUTOS: Record<Quantidade, number> = { 100: 6, 250: 13, 500: 25, 1000: 50 }
@@ -64,6 +70,8 @@ export function criarTestarFixture(): PonteTestar {
   const conversas = new Map<number, Record<string, MensagemEntrevista[]>>()
   const profs = ['Mestre de obras', 'Dono de construtora', 'Pedreiro', 'RH', 'Contador']
   const agentes: AgenteNaCena[] = Array.from({ length: 60 }, (_, i) => ({ id: 'a' + i, nome: ['Marta', 'Renato', 'Jéssica', 'Diego', 'Raimundo'][i % 5], idade: 22 + ((i * 7) % 45), tracos: { Profissão: profs[i % 5] }, r: i % 9 === 0 ? 'duvida' : i % 3 === 0 ? 'nao' : 'usaria', mudou: i % 11 === 0, fala: i % 3 === 0 ? 'No meu canteiro o sinal some.' : 'Acaba a briga de quem chegou atrasado.' }))
+  const acoes: EventoConversa['acao'][] = ['postar', 'comentar', 'discutir']
+  const eventos: EventoConversa[] = Array.from({ length: 36 }, (_, k) => { const de = agentes[(k * 7) % 60]; return { rodada: 1 + Math.floor(k / 6), de: de.id, para: k % 3 ? agentes[(k * 13 + 5) % 60].id : null, acao: acoes[k % 3], texto: de.fala ?? 'Hmm, depende do preço.', r: de.r ?? 'duvida' } })
   const tema = (t: string, n: number, fala: string, quem: string): TemaRelatorio => ({ tema: t, n, ids: [], exemplo: { id: 'a1', fala, quem } })
   const relatorio = (r: ResumoTeste): RelatorioTeste => ({
     aviso: 'São agentes de IA, não pessoas reais.',
@@ -75,7 +83,7 @@ export function criarTestarFixture(): PonteTestar {
     mediana: 29,
     fortes: [tema('Bater ponto com foto e localização', 212, 'Acaba a briga de quem chegou atrasado.', 'Marta, 41'), tema('Horas da semana prontas para a folha', 174, 'Me economiza uma tarde toda sexta.', 'Jéssica, 27')],
     fracos: [tema(r.n === 1 ? 'Sem internet na obra' : 'Caro para equipe grande', r.n === 1 ? 141 : 37, 'No meu canteiro o sinal some.', 'Raimundo, 58'), tema('Caro para equipe pequena', r.n === 1 ? 117 : 41, 'R$ 49 pesa para quem tem 3 pessoas.', 'Diego, 24')],
-    ideias: [{ titulo: 'Bater ponto sem internet', como: 'Guarda no celular e envia quando o sinal voltar.', tema: 'Sem internet na obra', n: 141 }],
+    ideias: [{ titulo: 'Bater ponto sem internet', como: 'Guarda no celular e envia quando o sinal voltar.', telas: 'Telas 02 e 03', tema: 'Sem internet na obra', n: 141 }, { titulo: 'Plano para equipe pequena', como: 'Até 5 pessoas por R$ 29.', telas: 'Tela de preços', tema: 'Caro para equipe pequena', n: 117 }, { titulo: 'Ponto pelo celular do encarregado', como: 'Para quem não tem celular bom, o encarregado bate o ponto da turma.', telas: 'Tela 04', tema: null, n: 0 }],
     conversa: { postam: 120, comentam: 340, discutem: 85 },
     mudaram: 38,
     passaramAGostar: 27,
@@ -105,8 +113,10 @@ export function criarTestarFixture(): PonteTestar {
       return { ...t }
     },
     relatorio: async (_p, n) => { const t = testes.find((x) => x.n === n); return t && t.estado === 'pronto' ? relatorio(t) : null },
-    retomar: async () => ({ ok: true }),
-    cena: async () => ({ agentes, eventos: [] }),
+    retomar: async (_p, n) => { const t = testes.find((x) => x.n === n); if (t && t.estado === 'pausado-voce') t.estado = 'rodando'; return { ok: true } },
+    pausar: async (_p, n) => { const t = testes.find((x) => x.n === n); if (t && t.estado === 'rodando') t.estado = 'pausado-voce'; return { ok: true } },
+    previa: async () => ({ publico: [{ tipo: 'quem', texto: 'donos de pequenas construtoras e empreiteiros' }, { tipo: 'e', texto: 'mestres de obra e encarregados' }, { tipo: 'onde', texto: 'Minas Gerais e São Paulo' }, { tipo: 'preço', texto: 'R$ 49 por mês' }, { tipo: 'concorrentes', texto: 'planilha, caderno, apps de ponto genéricos' }], telas: 18 }),
+    cena: async () => ({ agentes, eventos }),
     entrevistas: async (_p, n) => structuredClone(conversas.get(n) ?? {}),
     entrevistar: async (_p, n, id, pergunta) => {
       if (!pergunta.trim()) throw new Error('pergunta-vazia')

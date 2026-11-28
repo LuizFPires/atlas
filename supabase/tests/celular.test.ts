@@ -218,3 +218,27 @@ describe('testar a ideia pelo celular', () => {
     expect((await pc('/celular/teste', { obra_id: 'ponto', teste: {} }, {})).status).toBeGreaterThanOrEqual(400)
   })
 })
+
+// Destravar a obra pelo celular (Luiz, 28/11/2026: "100% das ações têm que ter a possibilidade de avançar pelo aplicativo").
+describe('destravar a obra pelo celular', () => {
+  it('pedidos "pode seguir", "escolher opção" e "ajuda" chegam ao notebook conferidos', async () => {
+    const { pc, cel } = await preparar()
+    for (const [tipo, dados] of [['aprovar_etapa', { x: 1 }], ['decidir', { opcao: ' Usar o login do Google ' }], ['ajuda', { mensagem: 'Por que parou?' }]] as const) {
+      expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status).toBe(200)
+    }
+    const s = await (await pc('/celular/sinal', { ocupado: null })).json()
+    expect(s.pedidos.map((p: { tipo: string; dados: unknown }) => [p.tipo, p.dados])).toEqual([['aprovar_etapa', {}], ['decidir', { opcao: 'Usar o login do Google' }], ['ajuda', { mensagem: 'Por que parou?' }]])
+    expect((await cel('/portal/celular/pedido', { tipo: 'decidir', obra_id: 'ponto', dados: { opcao: '' } })).status).toBe(400)
+    expect((await cel('/portal/celular/pedido', { tipo: 'ajuda', obra_id: 'ponto', dados: { mensagem: 'x'.repeat(1001) } })).status).toBe(400)
+  })
+
+  it('o notebook publica o momento da obra e o celular do dono lê (com o mesmo filtro de JSON)', async () => {
+    const { pc, cel } = await preparar()
+    const momento = { nivel: 'defeito', titulo: 'A obra parou.', texto: 'Erro ao rodar os testes.', acoes: ['ajuda', 'tentar'] }
+    expect((await pc('/celular/momento', { obra_id: 'ponto', momento })).status).toBe(200)
+    expect((await (await cel('/portal/celular')).json()).momentos).toEqual([expect.objectContaining({ obra_id: 'ponto', ...momento })])
+    expect((await (await cel('/portal/celular', {}, JWT_BETO)).json()).momentos).toEqual([])
+    expect((await pc('/celular/momento', { obra_id: 'ponto', momento: { 'a<b>': 1 } })).status).toBe(400)
+    expect((await pc('/celular/momento', { obra_id: 'ponto', momento: { t: Array.from({ length: 60 }, () => 'x'.repeat(600)) } })).status).toBe(400)
+  })
+})

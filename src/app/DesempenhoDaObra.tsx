@@ -70,7 +70,8 @@ export function DesempenhoDaObra({ obra, painel, posobra, agora = () => new Date
   const ritmoTxt = ritmo === null ? '—' : ritmo > 3 ? 'muito acima' : Math.abs(ritmo) < 0.02 ? 'no previsto' : `${ritmo > 0 ? '+' : '−'}${Math.round(Math.abs(ritmo) * 100)}%`
   const ritmoNota = ritmo === null ? (d.estimativaInicial ? 'aparece quando a 1ª etapa for entregue com o Atlas medindo' : 'aparece depois do 1º avanço') : ritmo > 3 ? 'o gasto está muito acima do previsto: a conta se ajusta a cada etapa entregue' : Math.abs(ritmo) < 0.02 ? 'gastando o previsto para o que já foi feito' : ritmo > 0 ? `para o que já foi feito, gastou ${Math.round(ritmo * 100)}% a mais do plano que o previsto: por isso o término vai mais longe` : `para o que já foi feito, gastou ${Math.round(-ritmo * 100)}% a menos que o previsto: o término vem mais cedo`
   const estimativa = d.estimativaInicial || (d.plano !== 'ultra' && !d.cotaAprendida)
-  const paradaAgora = (d.semTrabalho ?? []).find((p) => p.ate_agora) ?? null
+  const concluida = !!d.concluidaEm
+  const paradaAgora = concluida ? null : (d.semTrabalho ?? []).find((p) => p.ate_agora) ?? null
   const paradasAntes = (d.semTrabalho ?? []).filter((p) => !p.ate_agora)
   const fimPct = d.projetadoFimPct ?? null
 
@@ -81,11 +82,11 @@ export function DesempenhoDaObra({ obra, painel, posobra, agora = () => new Date
       )}
       <section className="at-de__resumo" aria-label="Resumo do desempenho">
         <div className="at-de__card at-de__card--destaque">
-          <span className="at-de__rot">TÉRMINO PROJETADO</span>
-          <b className="at-de__grande">{quando(d.terminoProjetado)}</b>
-          <span className="at-de__nota">
+          <span className="at-de__rot">{concluida ? 'OBRA CONCLUÍDA' : 'TÉRMINO PROJETADO'}</span>
+          <b className="at-de__grande">{quando(concluida ? d.concluidaEm! : d.terminoProjetado)}</b>
+          {concluida ? <span className="at-de__nota">Todas as etapas estão prontas. Os números abaixo são o retrato final da obra.</span> : <span className="at-de__nota">
             {fim <= t ? 'A obra está terminando.' : `≈ ${duracao(trabalhoMs)} de trabalho${n ? ` + ${n} ${n === 1 ? 'pausa' : 'pausas'} da cota do plano ${plano} (≈ ${duracao(esperaMs)} esperando)` : ''}. Vale se o computador ficar ligado, com o Atlas aberto, direto até lá.`}
-          </span>
+          </span>}
         </div>
         <div className="at-de__card"><span className="at-de__rot">CONSUMO</span><b className="at-de__num">{pct(d.realizadoPct)}</b><span className="at-de__nota">{d.estimativaInicial ? 'do orçamento estimado (ainda em cálculo: fica certo quando a 1ª etapa for entregue com o Atlas medindo)' : `do orçamento da obra · o previsto para agora era ${pct(d.previstoAgoraPct)}`}{fimPct !== null && fimPct > 100.5 ? ` · no fim deve usar ~${Math.round(fimPct)}%` : ''}</span></div>
         <div className={`at-de__card${ritmo !== null && ritmo >= 0.02 ? ' at-de__card--ambar' : ''}`}><span className="at-de__rot">RITMO DE GASTO</span><b className={`at-de__num${ritmo !== null && ritmo >= 0.02 ? ' at-de__num--ambar' : ritmo !== null && ritmo <= -0.02 ? ' at-de__num--lime' : ''}`}>{ritmoTxt}</b><span className="at-de__nota">{ritmoNota}</span></div>
