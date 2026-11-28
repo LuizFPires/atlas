@@ -14,13 +14,27 @@ import type { ModoObra, PonteConstrucao, PonteModoObra } from './ponte-construca
 import { situacaoDaObra, type PontePainel } from './ponte-painel'
 import { momentoDaObra, type MomentoObra } from './momento-obra'
 import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
+import { textoDaTrava } from './explicar-trava'
+import type { EstadoObra } from './ponte-painel'
 import type { PonteObras } from './ponte-obras'
 import type { PonteArquivos } from './ponte-arquivos'
 import type { ObraStatus } from '../web/obras-status'
 import type { PonteTestar } from './ponte-testar'
 import { montarResumoTeste, type ResumoTesteCelular } from './teste-celular'
+import type { ContaLigavel, PonteLigarContas, SituacaoContas } from './ponte-ligar-contas'
+import type { PonteOcorrencias } from './ponte-ocorrencia'
+import type { PonteTravas } from './ponte-travas'
+import type { TravaObra } from './travas'
+import { PASSOS_NO_AR, type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
+import { SemLicencaError, executarComLicenca, recadoLicenca, type PedidoPosObra, type PlanoPosObra, type PonteLicenca, type PontePosObra, type StatusPedido } from './ponte-posobra'
+import { religarLinha } from './ponte-retomar'
+import type { PonteCota } from './ponte-cota'
+import type { PonteTampa } from './Aprovar'
+import { criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from './cifra-celular'
 
-export type TipoPedido = 'obra_nova' | 'ajuste' | 'aprovar_telas' | 'nome' | 'construir' | 'pausar' | 'continuar' | 'foto_ajuda' | 'testar' | 'entrevistar' | 'aprovar_etapa' | 'decidir' | 'ajuda'
+export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
+  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo'] as const
+export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
 export type FaseProjeto = 'na_fila' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
 
 export interface PedidoRemoto { id: string; tipo: TipoPedido; obra_id: string; dados: Record<string, unknown>; criado_em: string }
@@ -47,17 +61,53 @@ export interface CanalRemoto {
   teste?(obraId: string, resumo: ResumoTesteCelular): Promise<void>
   /** O momento da obra (o mesmo do painel), para o celular destravar a obra. */
   momento?(obraId: string, m: MomentoCelular): Promise<void>
+  /** O que vale para o notebook todo (contas, login em andamento, a chave pública para cifrar, a tampa). */
+  notebook?(n: NotebookCelular): Promise<void>
+}
+
+/** Id reservado do "momento" do notebook (não é uma obra: as pastas nunca começam com "_"). */
+export const ID_NOTEBOOK = '_notebook'
+/** O que vale para o notebook todo (Luiz, 28/11/2026: tudo que faz a obra andar também pelo celular). */
+export interface NotebookCelular {
+  contas: SituacaoContas | null
+  /** Ligando GitHub ou Vercel: o código que a pessoa digita no site (pelo celular). */
+  login: { conta: 'github' | 'hosp'; codigo: string } | null
+  loginErro: string | null
+  /** Para o celular cifrar uma chave que só este notebook abre (cifra-celular.ts). */
+  chave: ChavePublicaNotebook | null
+  /** A tampa já está ajustada para o notebook trabalhar fechado (na tomada). null = não se aplica (não é Windows). */
+  tampa: boolean | null
+}
+export interface OcorrenciaCelular { id: number; titulo: string; motivo: string; minutos: number; passos: { titulo: string; desc: string }[]; campo: { rotulo: string; dica: string } | null }
+export interface NoArCelular {
+  fase: FaseNoAr; nome: string | null; endereco: string | null; novidade: boolean; sugestao: string | null
+  passos: { titulo: string; estado: EstadoPassoNoAr }[]; achados: string[]; erro: string | null; aviso: string | null
+}
+export interface MudancaCelular {
+  /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
+  plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
+  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean }[]
 }
 
 /** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
 export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   /** A conversa com a Ajuda do Atlas feita pelo celular (as últimas mensagens). */
   ajuda: { de: Turno['de']; texto: string; passos?: string[]; pagina?: string }[]
+  /** Trava de uma conta (a obra não para; a ficha explica e tem opções). */
+  trava?: TravaObra | null
+  /** Ocorrência que só o dono resolve (F11): o passo a passo, o campo da chave e "Já fiz" / "Fazer depois". */
+  ocorrencia?: OcorrenciaCelular | null
+  /** Obra pronta: colocar no ar, publicar a versão nova, corrigir a vistoria. */
+  noar?: NoArCelular | null
+  /** Depois de pronta: pedir mudança e acompanhar as mudanças. */
+  mudanca?: MudancaCelular | null
+  /** Como a obra anda: sozinha (auto) ou parando no fim de cada etapa (passo). */
+  modo?: 'auto' | 'passo'
 }
 
 
 /** O que o notebook lembra de cada obra que nasceu no celular (obra_id do servidor → pasta daqui). */
-export interface ObraLigada { pasta: string; nome: string; nomes?: NomeProposto[] }
+export interface ObraLigada { pasta: string; nome: string; nomes?: NomeProposto[]; /** Começou no computador (o celular a vê pelo nome da pasta). */ doNotebook?: boolean }
 export interface MemoriaRemoto {
   ler(): Record<string, ObraLigada>
   gravar(m: Record<string, ObraLigada>): void
@@ -78,6 +128,17 @@ export interface PontesRemoto {
   testar?: PonteTestar
   /** A Ajuda do Atlas (a mesma conversa do computador). */
   ajuda?: PonteAjuda
+  // Tudo pelo celular (Luiz, 28/11/2026): as mesmas pontes das telas do computador.
+  contas?: PonteLigarContas
+  ocorrencias?: PonteOcorrencias
+  travas?: Pick<PonteTravas, 'deixarPublico'>
+  noAr?: PonteNoAr
+  posobra?: PontePosObra
+  licenca?: PonteLicenca
+  cota?: PonteCota
+  tampa?: PonteTampa
+  /** Para cifrar as chaves que vêm do celular (testes injetam um par conhecido). */
+  chave?: () => Promise<{ publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string> }>
 }
 
 const OCUPADO: Record<TipoPedido, string> = {
@@ -85,9 +146,20 @@ const OCUPADO: Record<TipoPedido, string> = {
   construir: 'Preparando a obra', pausar: 'Pausando a obra', continuar: 'Continuando a obra', foto_ajuda: 'Levando a foto para a Ajuda',
   testar: 'Começando o teste da ideia', entrevistar: 'Entrevistando um agente',
   aprovar_etapa: 'Seguindo para a próxima etapa', decidir: 'Seguindo com a sua escolha', ajuda: 'A Ajuda do Atlas está respondendo',
+  ligar_conta: 'Ligando a conta', chave_conta: 'Guardando a chave no cofre', ocorrencia: 'Resolvendo o que a obra pediu', trava: 'Deixando o projeto público',
+  publicar: 'Colocando no ar', mudanca: 'Cuidando da mudança', teste_pausa: 'Pausando o teste da ideia', repetir: 'Tentando de novo', modo: 'Mudando o jeito de acompanhar',
 }
 const NAO_CONHECE = 'Essa obra não está neste notebook. Abra o Atlas no computador onde ela foi criada.'
 const SEM_TESTE = 'Este notebook ainda não tem o teste da ideia. Atualize o Atlas no computador.'
+const ATUALIZE = 'Este notebook ainda não sabe fazer isso pelo celular. Atualize o Atlas no computador.'
+/** Ligar a conta pelo celular: o site abre no celular, não ao lado do notebook (retângulo vazio = não abre lá). */
+const SEM_PAINEL = { x: 0, y: 0, width: 0, height: 0 }
+const ERRO_NO_AR: Record<string, string> = {
+  'nome-ocupado': 'Esse endereço já é de outra pessoa. Escolha outro nome.',
+  'nome-invalido': 'Esse nome não serve para endereço: use só letras, números e hífen.',
+  'ja-rodando': 'Já está colocando no ar. Acompanhe por aqui.',
+  'nada-para-corrigir': 'A vistoria já não tem pontos para corrigir. Toque em Colocar no ar de novo.',
+}
 
 class ErroLeigo extends Error {}
 
@@ -127,6 +199,23 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     throw new ErroLeigo(NAO_CONHECE)
   }
   const lembrar = (obraId: string, o: ObraLigada) => memoria.gravar({ ...memoria.ler(), [obraId]: o })
+
+  // Tudo pelo celular (Luiz, 28/11/2026). O par de chaves fica só na memória (Atlas reaberto = par novo).
+  let par: { publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string> } | null = null
+  const minhaChave = async () => (par ??= await (p.chave ?? criarChaveDoNotebook)())
+  const abrirCifra = async (v: unknown): Promise<string> => {
+    const c = v as Cifra
+    try { return await (await minhaChave()).abrir(c) } catch { throw new ErroLeigo('A chave não abriu neste notebook (o Atlas foi reaberto depois que você mandou). Mande de novo, por favor.') }
+  }
+  let login: { conta: 'github' | 'hosp'; codigo: string; desde: number } | null = null
+  let loginErro: string | null = null
+  /** O que o Atlas entendeu da mudança pedida pelo celular, esperando o OK (por obra). */
+  const planos = new Map<string, { pedido: PedidoPosObra; plano: PlanoPosObra }>()
+  /** O último pedido de cada obra que deu erro ("Tentar de novo" no celular). */
+  const falhou = new Map<string, PedidoRemoto>()
+  const ultimoErro = new Map<string, string>()
+  const sugestoes = new Map<string, string | null>()
+  const antes = new Map<string, { em: number; aviso: string | null }>()
 
   const vazio = (nome: string, fase: FaseProjeto, extra: Partial<ProjetoRemoto> = {}): ProjetoRemoto =>
     ({ nome, fase, progresso: { feitas: 0, total: 0, atual: '', telas: [] }, nomes: [], mensagem: '', ...extra })
@@ -228,6 +317,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       case 'construir': {
         const o = ligada(ped.obra_id)
         const modo: ModoObra = ped.dados.modo === 'passo' ? 'passo-a-passo' : 'automatico'
+        // A tampa (TP1Tampa): pelo celular a pessoa escolhe na mesma hora em que manda construir.
+        if (ped.dados.tampa === true && p.tampa) await p.tampa.ajustar().catch(() => null)
         const plano = await p.construcao.planejar(o.pasta, o.nome)
         await p.modos.gravar(o.pasta, modo)
         await p.construcao.iniciar(o.pasta, o.nome, modo, plano.etapas)
@@ -235,7 +326,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         return publicarStatus()
       }
       case 'pausar': { const o = await ligadaOuPasta(ped.obra_id); await p.painel.pausar(o.pasta); return publicarStatus(true) }
-      case 'continuar': { const o = await ligadaOuPasta(ped.obra_id); await p.painel.continuar(o.pasta); return publicarStatus(true) }
+      // Igual ao Retomar do notebook: se a cota já renovou, retoma por ela; senão religa.
+      case 'continuar': { const o = await ligadaOuPasta(ped.obra_id); await religarLinha({ painel: p.painel, cota: p.cota }, o.pasta); return publicarStatus(true) }
       case 'foto_ajuda': { const d = await canal.referencia(String(ped.dados.referencia ?? '')); await p.aoFotoAjuda?.(d); return }
       case 'testar': {
         if (!p.testar) throw new ErroLeigo(SEM_TESTE)
@@ -265,10 +357,99 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         conversa.push({ de: 'cliente', texto: msg })
         conversasAjuda.set(ped.obra_id, conversa)
         const m = ultimoMomento.get(ped.obra_id)?.m
-        const r = await p.ajuda.conversar({ origem: 'erro', obra: o.nome, pasta: o.pasta, onde: 'a obra (o dono está no celular, longe do notebook)', ...(m ? { erro: { titulo: m.titulo, detalhe: [m.texto, m.fala].filter(Boolean).join(' ') } } : {}) }, conversa.slice(0, -1).map((x) => ({ de: x.de, texto: x.texto })), msg)
+        const f = falhou.get(ped.obra_id)
+        const erro = m ? { titulo: m.titulo, detalhe: [m.texto, m.fala].filter(Boolean).join(' ') } : f ? { titulo: `O pedido "${OCUPADO[f.tipo]}" deu erro no notebook.`, detalhe: ultimoErro.get(ped.obra_id) ?? '' } : null
+        const r = await p.ajuda.conversar({ origem: 'erro', obra: o.nome, pasta: o.pasta, onde: 'a obra (o dono está no celular, longe do notebook)', ...(erro ? { erro } : {}) }, conversa.slice(0, -1).map((x) => ({ de: x.de, texto: x.texto })), msg)
         conversa.push({ de: 'atlas', texto: [r.texto, r.depois].filter(Boolean).join(' '), ...(r.passos?.length ? { passos: r.passos } : {}), ...(r.pagina ? { pagina: urlDaPagina(r.pagina) } : {}) })
         conversasAjuda.set(ped.obra_id, conversa.slice(-12))
+        // Projeto ainda sem construção (não tem momento no status): a resposta vai num momento só dele.
+        if (!ultimoMomento.has(ped.obra_id)) await publicarMomento(ped.obra_id, { nivel: 'defeito', selo: 'Com defeito', rotulo: 'DEU ERRO', titulo: 'Este passo não terminou no notebook.', texto: ultimoErro.get(ped.obra_id) ?? '', acoes: ['ajuda'] }, true)
         return publicarStatus(true)
+      }
+      case 'ligar_conta': {
+        if (!p.contas) throw new ErroLeigo(ATUALIZE)
+        const conta = ped.dados.conta === 'hosp' ? 'hosp' : 'github'
+        const r = await p.contas.ligar(conta, SEM_PAINEL)
+        login = { conta, codigo: r.codigo, desde: Date.now() }
+        loginErro = null
+        rapidoAte = Date.now() + 10 * 60_000
+        return publicarNotebook(true)
+      }
+      case 'chave_conta': {
+        if (!p.contas) throw new ErroLeigo(ATUALIZE)
+        const r = await p.contas.chaveSupabase(await abrirCifra(ped.dados.cifra))
+        if (!r.ok) throw new ErroLeigo(r.motivo === 'formato' ? 'Essa chave não tem o formato do Supabase (começa com sbp_). Copie de novo.' : r.motivo === 'recusada' ? 'O Supabase recusou essa chave. Crie uma nova no site e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
+        return contasLigadas()
+      }
+      case 'ocorrencia': {
+        if (!p.ocorrencias) throw new ErroLeigo(ATUALIZE)
+        const o = await ligadaOuPasta(ped.obra_id)
+        const id = Number(ped.dados.id)
+        if (ped.dados.acao === 'adiar') await p.ocorrencias.adiar(o.pasta, id)
+        else await p.ocorrencias.resolver(o.pasta, id, ped.dados.cifra ? await abrirCifra(ped.dados.cifra) : undefined)
+        return publicarStatus(true)
+      }
+      case 'trava': {
+        if (!p.travas) throw new ErroLeigo(ATUALIZE)
+        const o = await ligadaOuPasta(ped.obra_id)
+        await p.travas.deixarPublico(o.pasta)
+        return publicarStatus(true)
+      }
+      case 'publicar': {
+        const o = await ligadaOuPasta(ped.obra_id)
+        try {
+          if (ped.dados.acao === 'agora') { if (!p.posobra?.publicarAgora) throw new ErroLeigo(ATUALIZE); await p.posobra.publicarAgora(o.pasta, o.nome) }
+          else { if (!p.noAr || p.noAr.indisponivel) throw new ErroLeigo(ATUALIZE); if (ped.dados.acao === 'corrigir') await p.noAr.corrigir(o.pasta); else await p.noAr.iniciar(o.pasta, String(ped.dados.nome ?? '')) }
+        } catch (e) {
+          if (e instanceof Error && ERRO_NO_AR[e.message]) throw new ErroLeigo(ERRO_NO_AR[e.message])
+          if (e instanceof ErroLeigo) throw e
+          throw new ErroLeigo(textoDaTrava(e, 'Colocar no ar'))
+        }
+        sugestoes.delete(o.pasta)
+        return publicarStatus(true)
+      }
+      case 'mudanca': {
+        if (!p.posobra) throw new ErroLeigo(ATUALIZE)
+        const o = await ligadaOuPasta(ped.obra_id)
+        const etapa = ped.dados.etapa
+        if (etapa === 'entender') {
+          const pedido: PedidoPosObra = { tipo: 'mudar', texto: String(ped.dados.texto ?? ''), prints: [] }
+          planos.set(ped.obra_id, { pedido, plano: await p.posobra.entender(o.pasta, pedido) })
+        } else if (etapa === 'fazer') {
+          const pl = planos.get(ped.obra_id)
+          if (!pl) throw new ErroLeigo('O notebook não lembra mais o que você pediu (o Atlas foi reaberto). Peça a mudança de novo, por favor.')
+          if (pl.plano.politica?.bloqueia) throw new ErroLeigo('Esse pedido o Atlas não faz. Veja o motivo na mudança pedida.')
+          if (!p.licenca) throw new ErroLeigo(ATUALIZE)
+          try { await executarComLicenca(p.licenca, p.posobra, o.pasta, pl.pedido, pl.plano) } catch (e) { if (e instanceof SemLicencaError) throw new ErroLeigo(recadoLicenca(e.motivo)); throw e }
+          planos.delete(ped.obra_id)
+        } else if (etapa === 'descartar') {
+          if (!p.posobra.descartar) throw new ErroLeigo(ATUALIZE)
+          await p.posobra.descartar(o.pasta, String(ped.dados.id))
+        } else if (etapa === 'cancelar') {
+          if (!p.posobra.cancelar) throw new ErroLeigo(ATUALIZE)
+          await p.posobra.cancelar(o.pasta, String(ped.dados.id))
+        }
+        return publicarStatus(true)
+      }
+      case 'teste_pausa': {
+        if (!p.testar) throw new ErroLeigo(SEM_TESTE)
+        const o = await ligadaOuPasta(ped.obra_id)
+        const n = Number(ped.dados.teste)
+        if (ped.dados.pausar === true) { if (!p.testar.pausar) throw new ErroLeigo(ATUALIZE); await p.testar.pausar(o.pasta, n) } else await p.testar.retomar(o.pasta, n)
+        return publicarTeste(ped.obra_id, o.pasta, true)
+      }
+      case 'modo': {
+        const o = await ligadaOuPasta(ped.obra_id)
+        const modo: ModoObra = ped.dados.modo === 'passo' ? 'passo-a-passo' : 'automatico'
+        await p.modos.gravar(o.pasta, modo)
+        await p.painel.aplicarModo(o.pasta, modo)
+        return publicarStatus(true)
+      }
+      case 'repetir': {
+        const f = falhou.get(ped.obra_id)
+        if (!f) throw new ErroLeigo('Não há nada para tentar de novo nesta obra agora.')
+        falhou.delete(ped.obra_id)
+        try { return await executar(f) } catch (e) { falhou.set(ped.obra_id, f); throw e }
       }
       case 'entrevistar': {
         if (!p.testar) throw new ErroLeigo(SEM_TESTE)
@@ -283,15 +464,115 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   // Destravar pelo celular: a conversa da Ajuda (por obra) e o último momento publicado (só reenvia o que mudou).
   const conversasAjuda = new Map<string, MomentoCelular['ajuda']>()
   const ultimoMomento = new Map<string, { chave: string; em: number; m: MomentoObra }>()
-  async function publicarMomento(id: string, m: MomentoObra, forcar: boolean) {
+  async function publicarMomento(id: string, m: MomentoObra, forcar: boolean, extras: Partial<MomentoCelular> = {}) {
     const { sinal: _s, ...resto } = m
     void _s
-    const dados: MomentoCelular = { ...resto, ajuda: (conversasAjuda.get(id) ?? []).slice(-12) }
+    const dados: MomentoCelular = { ...resto, ...extras, ajuda: (conversasAjuda.get(id) ?? []).slice(-12) }
     const chave = JSON.stringify(dados)
     const u = ultimoMomento.get(id)
     if (!forcar && u && u.chave === chave && Date.now() - u.em < 5 * 60_000) { u.m = m; return }
     ultimoMomento.set(id, { chave, em: Date.now(), m })
     if (canal.momento) await canal.momento(id, dados).catch(() => {})
+  }
+
+  // ── Tudo pelo celular: o que cada obra precisa além do momento (trava, ocorrência, no ar, mudanças) ──
+  async function extrasDaObra(id: string, pasta: string, nome: string, e: EstadoObra, m: MomentoObra): Promise<Partial<MomentoCelular>> {
+    const x: Partial<MomentoCelular> = {}
+    if (e.trava) x.trava = e.trava
+    if (p.ocorrencias && (e.parada === 'voce' || m.nivel === 'precisa')) {
+      const o = await p.ocorrencias.ler(pasta).catch(() => null)
+      if (o) x.ocorrencia = { id: o.id, titulo: o.titulo, motivo: o.motivo, minutos: o.minutos, passos: o.passos.map((q) => ({ titulo: q.titulo, desc: q.desc })), campo: o.campo ?? null }
+    }
+    const pronta = m.nivel === 'pronta' || e.pct >= 100
+    const noar = await noArDaObra(pasta, nome, pronta).catch(() => null)
+    if (noar) x.noar = noar
+    if ((pronta || noar) && p.posobra) x.mudanca = await mudancaDaObra(id, pasta).catch(() => null)
+    return x
+  }
+  async function noArDaObra(pasta: string, nome: string, pronta: boolean): Promise<NoArCelular | null> {
+    if (!p.noAr || p.noAr.indisponivel) return null
+    const est = await p.noAr.estado(pasta)
+    if (!pronta && est.fase === 'parado' && !est.endereco) return null
+    const novidade = est.fase === 'noar' && p.noAr.novidade ? (await p.noAr.novidade(pasta).catch(() => ({ temNovidade: false }))).temNovidade : false
+    let sugestao = est.nome
+    if (!sugestao && est.fase === 'parado') {
+      if (!sugestoes.has(pasta)) sugestoes.set(pasta, (await p.noAr.sugerir(pasta, nome).catch(() => ({ nome: null }))).nome)
+      sugestao = sugestoes.get(pasta) ?? null
+    }
+    let aviso: string | null = null
+    if (est.fase === 'parado' && p.noAr.conferirAntes) {
+      const c = antes.get(pasta)
+      if (c && Date.now() - c.em < 5 * 60_000) aviso = c.aviso
+      else {
+        const a = await p.noAr.conferirAntes(pasta).catch(() => null)
+        aviso = !a ? null
+          : a.precisaBanco && !a.contaLigada ? 'Falta ligar o Supabase (o caderno do sistema). Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.'
+            : a.precisaBanco && a.bancoNovo && a.bancosAtivos !== null && a.bancosAtivos >= 2 ? `A sua conta grátis do Supabase já tem ${a.bancosAtivos} bancos ativos (o limite é 2). Pause no site do Supabase um projeto que você não usa e volte aqui.` : null
+        antes.set(pasta, { em: Date.now(), aviso })
+      }
+    }
+    return {
+      fase: est.fase, nome: est.nome, endereco: est.endereco, novidade, sugestao, aviso,
+      passos: PASSOS_NO_AR.map((q) => ({ titulo: q.titulo, estado: est.passos.find((x) => x.id === q.id)?.estado ?? 'falta' })),
+      achados: est.achados.slice(0, 8).map((a) => a.slice(0, 300)),
+      erro: est.erro ? textoDaTrava(est.erro.motivo, 'Colocar no ar').slice(0, 400) : null,
+    }
+  }
+  async function mudancaDaObra(id: string, pasta: string): Promise<MudancaCelular> {
+    const h = await p.posobra!.historico(pasta).catch(() => [])
+    const pl = planos.get(id)
+    return {
+      plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
+      pedidos: h.slice(0, 6).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar })),
+    }
+  }
+  /** Obra começada no computador, com telas e sem construção: o celular aprova, batiza e manda construir também. */
+  const projetosPublicados = new Map<string, string>()
+  async function projetoDoNotebook(pasta: string) {
+    if (!p.obras.situacao || !/^[\w.-]{1,64}$/.test(pasta)) return
+    const ligadas = memoria.ler()
+    if (Object.entries(ligadas).some(([id, o]) => o.pasta === pasta && !o.doNotebook && id !== pasta)) return
+    const s = await p.obras.situacao(pasta)
+    if (!s.prototipo || s.plano) return
+    const fase: FaseProjeto = s.marca ? 'pronto_para_construir' : 'telas_prontas'
+    if (projetosPublicados.get(pasta) === fase) return
+    const o = ligadas[pasta] ?? { pasta, nome: pasta.replace(/-/g, ' '), doNotebook: true }
+    lembrar(pasta, o)
+    await publicarTelas(pasta, o, fase)
+    projetosPublicados.set(pasta, fase)
+  }
+  /** Conta ligada (pelo celular): as obras que pararam por ela continuam sozinhas. */
+  async function contasLigadas() {
+    if (p.contas?.aposLigar) for (const pasta of await p.obras.listar().catch(() => [] as string[])) await p.contas.aposLigar(pasta).catch(() => null)
+    await publicarNotebook(true)
+    await publicarStatus(true)
+  }
+  /** Login de GitHub/Vercel começado pelo celular: confere a cada batida se a pessoa já confirmou no site. */
+  async function vigiarLogin() {
+    if (!login || !p.contas) return
+    const conta: ContaLigavel = login.conta
+    const e = await p.contas.estado(conta).catch(() => null)
+    if (e === 'ligado') { login = null; return contasLigadas() }
+    if (e === 'erro' || Date.now() - login.desde > 15 * 60_000) {
+      login = null
+      loginErro = 'O login não terminou. Toque em Ligar de novo para ganhar um código novo.'
+      await p.contas.cancelar(conta).catch(() => {})
+      await publicarNotebook(true)
+    }
+  }
+  let ultimoNotebook = { chave: '', em: 0 }
+  let contasCache: { em: number; s: SituacaoContas | null } = { em: 0, s: null }
+  async function publicarNotebook(forcar = false) {
+    if (!canal.notebook) return
+    if (p.contas && (forcar || Date.now() - contasCache.em > 5 * 60_000)) contasCache = { em: Date.now(), s: await p.contas.situacao().catch(() => contasCache.s) }
+    const ch = await minhaChave().catch(() => null)
+    const windows = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)
+    const tampa = p.tampa && windows ? await p.tampa.ajustada().catch(() => null) : null
+    const n: NotebookCelular = { contas: contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa }
+    const k = JSON.stringify(n)
+    if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
+    await canal.notebook(n)
+    ultimoNotebook = { chave: k, em: Date.now() }
   }
 
   // Testar a ideia: o que foi publicado por último de cada obra (só reenvia o que mudou; força a cada 5 min).
@@ -326,9 +607,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       const ped = atual
       try {
         const r = await executar(ped)
+        if (falhou.get(ped.obra_id)?.tipo === ped.tipo) falhou.delete(ped.obra_id)
         await canal.responder(ped.id, 'feito', typeof r === 'string' ? r : '').catch(() => {})
       } catch (e) {
-        if (ped.tipo === 'obra_nova' || ped.tipo === 'ajuste') {
+        if (ped.tipo !== 'repetir' && ped.tipo !== 'ajuda') falhou.set(ped.obra_id, ped)
+        ultimoErro.set(ped.obra_id, frase(e))
+        const base = ped.tipo === 'repetir' ? falhou.get(ped.obra_id) ?? ped : ped
+        if (base.tipo === 'obra_nova' || base.tipo === 'ajuste') {
           const o = memoria.ler()[ped.obra_id]
           if (o) await canal.projeto(ped.obra_id, vazio(o.nome, 'erro', { mensagem: frase(e) })).catch(() => {})
         }
@@ -352,7 +637,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     let achouAtiva = false
     for (const pasta of pastas.slice(0, 20)) {
       const e = await p.painel.ler(pasta).catch(() => null)
-      if (!e || e.tarefas === 0) continue
+      if (!e || e.tarefas === 0) { await projetoDoNotebook(pasta).catch(() => {}); continue }
       const lig = porPasta.get(pasta)
       const id = lig?.id ?? pasta
       if (!/^[\w.-]{1,64}$/.test(id)) continue
@@ -376,8 +661,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         total_etapas: e.etapas.length, percentual: Math.max(0, Math.min(100, Math.floor(e.pct * 100 + 1e-6) / 100)), estado, ativa_agora: ativa,
         ultima_noticia: noticia.slice(0, 200), quando: new Date().toISOString(),
       })
-      await publicarMomento(id, m, forcar)
+      await publicarMomento(id, m, forcar, { modo: modo === 'passo-a-passo' ? 'passo' : 'auto', ...(await extrasDaObra(id, pasta, (lig?.nome ?? pasta.replace(/-/g, ' ')), e, m).catch(() => ({}))) })
     }
+    await publicarNotebook(forcar).catch(() => {})
     const chave = JSON.stringify(obras.map((o) => ({ ...o, quando: '' })))
     if (!forcar && chave === ultimoEnvio.chave && Date.now() - ultimoEnvio.em < 5 * 60_000) return
     await canal.status(obras)
@@ -394,11 +680,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         fila.push(ped)
       }
       if (!rodando && fila.length) rodando = trabalhar().finally(() => { rodando = null })
+      await vigiarLogin().catch(() => {})
     },
     /** Espera a fila esvaziar (testes e desligamento). */
     async ocioso() { while (rodando) await rodando },
     publicarStatus,
     publicarTestes,
+    publicarNotebook,
     /** Se agora a batida deve ser rápida (alguém está entrevistando um agente pelo celular). */
     rapido: () => Date.now() < rapidoAte,
   }

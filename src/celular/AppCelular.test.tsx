@@ -2,7 +2,9 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppCelular } from './AppCelular'
-import { lerMomento, criarApiCelularFixture } from './api'
+import { lerMomento, lerNotebook, criarApiCelularFixture } from './api'
+import type { MomentoCelular, NotebookCelular } from '../app/celular-remoto'
+import { criarChaveDoNotebook } from '../app/cifra-celular'
 
 const relato = 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado.'
 
@@ -257,4 +259,145 @@ test('lerMomento descarta o que não confere (link que não é https, ação des
   expect(r[1].acoes).toEqual(['tentar'])
   expect(r[1].ajuda).toEqual([{ de: 'atlas', texto: 'oi' }])
   expect(lerMomento({ obra_id: 'o1', nivel: 'qualquer', titulo: 'x' })).toBeNull()
+})
+
+// Luiz (28/11/2026): "o telefone precisa ser uma forma do usuário fazer a obra andar" — tudo que faz a obra andar, também daqui.
+describe('tudo pelo celular', () => {
+  async function nb(extra: Partial<NotebookCelular> = {}): Promise<NotebookCelular> {
+    const par = await criarChaveDoNotebook()
+    return { contas: { github: { ligado: false, usuario: null }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: false, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: false, ...extra }
+  }
+  const pronta = (extra: Partial<MomentoCelular> = {}): MomentoCelular => ({ nivel: 'pronta', selo: 'Obra concluída', rotulo: 'OBRA PRONTA', titulo: 'A obra está pronta.', texto: '', acoes: ['teste'], ajuda: [], ...extra })
+  const noarParado = { fase: 'parado' as const, nome: null, endereco: null, novidade: false, sugestao: 'orcamentos-rapidos', passos: [], achados: [], erro: null, aviso: null }
+
+  test('contas: o celular liga o GitHub pelo código e manda a chave do Supabase trancada (o servidor não vê a chave)', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb() })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    await userEvent.click(within(folha).getByRole('button', { name: 'Ligar o GitHub' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'ligar_conta', obra_id: '_notebook', dados: { conta: 'github' } })
+    await userEvent.type(within(folha).getByLabelText('Chave do Supabase'), 'sbp_' + 'a'.repeat(40))
+    await userEvent.click(within(folha).getByRole('button', { name: 'Mandar a chave para o notebook' }))
+    await waitFor(() => expect(api.pedidos.at(-1)!.tipo).toBe('chave_conta'))
+    const dados = api.pedidos.at(-1)!.dados as { conta: string; cifra: { k: string; iv: string; c: string } }
+    expect(dados.conta).toBe('supabase')
+    expect(JSON.stringify(dados)).not.toContain('sbp_')
+  })
+
+  test('contas: com o login começado, o código aparece grande com o site oficial para confirmar', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb({ login: { conta: 'github', codigo: '4F2A-9C1B' } }) })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    expect(within(folha).getByLabelText('Código: 4F2A-9C1B')).toBeInTheDocument()
+    expect(within(folha).getAllByRole('link', { name: /Abrir o site/ })[0]).toHaveAttribute('href', 'https://github.com/login/device')
+  })
+
+  test('obra pronta: coloca no ar pelo celular com o nome sugerido', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: noarParado, mudanca: { plano: null, pedidos: [] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    const cartao = await screen.findByRole('region', { name: 'Colocar no ar' })
+    expect(within(cartao).getByLabelText('Endereço')).toHaveValue('orcamentos-rapidos')
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Colocar no ar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'colocar', nome: 'orcamentos-rapidos' } })
+  })
+
+  test('no ar com versão nova: "Publicar a versão nova"; pedir mudança mostra o que o Atlas entendeu e "Pode fazer"', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: true }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: { entendi: 'Você quer bloquear a agenda nos feriados.', passos: ['Marcar os feriados'], minutos: 20, bloqueado: null }, pedidos: [{ id: 'p1', nome: 'Botão maior', status: 'para-conferir', fila: null, podeCancelar: false, podeDescartar: true }] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Publicar a versão nova' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'colocar', nome: 'orcamentos' } })
+    const mud = screen.getByRole('region', { name: 'Pedir mudança' })
+    expect(within(mud).getByText('Você quer bloquear a agenda nos feriados.')).toBeInTheDocument()
+    await userEvent.click(within(mud).getByRole('button', { name: 'Pode fazer' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'fazer' } })
+    await userEvent.type(within(mud).getByLabelText('O que você quer mudar'), 'Mudar a cor do botão')
+    await userEvent.click(within(mud).getByRole('button', { name: 'Mandar o pedido' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'entender', texto: 'Mudar a cor do botão' } })
+    await userEvent.click(within(mud).getByRole('button', { name: 'Descartar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'descartar', id: 'p1' } })
+    await userEvent.click(within(mud).getByRole('button', { name: 'Publicar agora o que está pronto' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
+  })
+
+  test('ocorrência: o passo a passo aparece e a chave vai trancada; "Fazer depois" adia', async () => {
+    const ocorrencia = { id: 2, titulo: 'Conecte o WhatsApp da barbearia', motivo: 'Só você pode criar a chave.', minutos: 5, passos: [{ titulo: 'Abra o Meta Business', desc: '' }], campo: { rotulo: 'Chave do WhatsApp', dica: 'Começa com EAA' } }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: 'A obra precisa de uma coisa que só você pode fazer.', texto: '', acoes: ['ajuda'], ajuda: [], ocorrencia } } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+    const cartao = await screen.findByRole('region', { name: 'Só você pode fazer' })
+    expect(within(cartao).getByText('Abra o Meta Business')).toBeInTheDocument()
+    await userEvent.type(within(cartao).getByLabelText('Chave do WhatsApp'), 'EAAsegredo123')
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Mandar e continuar' }))
+    await waitFor(() => expect(api.pedidos.at(-1)!.tipo).toBe('ocorrencia'))
+    expect(api.pedidos.at(-1)!.dados).toEqual(expect.objectContaining({ id: 2, acao: 'resolver', cifra: expect.objectContaining({ k: expect.any(String) }) }))
+    expect(JSON.stringify(api.pedidos.at(-1))).not.toContain('EAAsegredo')
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Fazer depois' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'ocorrencia', obra_id: 'o1', dados: { id: 2, acao: 'adiar' } })
+  })
+
+  test('trava do GitHub: o site abre no celular e "deixar público" só vai depois de confirmar', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'trabalhando', selo: 'Trabalhando', rotulo: 'AGORA', titulo: 'Construindo', texto: '', acoes: ['diario'], ajuda: [], trava: { id: 7, tipo: 'github-minutos', servico: 'GitHub', liberaEm: null } } } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+    const cartao = await screen.findByRole('region', { name: 'Aviso de uma conta' })
+    expect(within(cartao).getByRole('link', { name: /Aumentar o limite no GitHub/ })).toHaveAttribute('href', 'https://github.com/settings/billing/spending_limit')
+    await userEvent.click(within(cartao).getByRole('button', { name: /Deixar o projeto público/ }))
+    expect(api.pedidos.some((p) => p.tipo === 'trava')).toBe(false)
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Deixar público' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'trava', obra_id: 'o1', dados: { id: 7, acao: 'publico' } })
+  })
+
+  test('conta que saiu no meio da obra: o cartão abre as contas no celular', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: 'O GitHub saiu deste computador.', texto: '', conta: 'GitHub', acoes: ['contas', 'ajuda'], ajuda: [] } } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ligar o GitHub pelo celular' }))
+    expect(screen.getByRole('dialog', { name: 'Contas do notebook' })).toBeInTheDocument()
+  })
+
+  test('aprovar pelo celular: avisa das contas que faltam e manda construir com a tampa ajustada', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), projetoPronto: true })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Navalha/ }))
+    expect(await screen.findByText('Falta ligar 2 contas')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ligar as contas pelo celular' }))
+    expect(screen.getByRole('dialog', { name: 'Contas do notebook' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar as contas' }))
+    expect(screen.getByRole('checkbox', { name: /Trabalhar com a tampa fechada/ })).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Deixar o Atlas construir' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'construir', obra_id: 'c8', dados: { modo: 'auto', tampa: true } })
+  })
+
+  test('modo da obra: troca para etapa por etapa pelo celular', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'trabalhando', selo: 'Trabalhando', rotulo: 'AGORA', titulo: 'Construindo', texto: '', acoes: ['diario'], ajuda: [], modo: 'auto' } } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+    const grupo = await screen.findByRole('group', { name: 'Como acompanhar a obra' })
+    await userEvent.click(within(grupo).getByRole('button', { name: /Etapa por etapa/ }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'modo', obra_id: 'o1', dados: { modo: 'passo' } })
+  })
+
+  test('projeto com erro: "Tentar de novo" pede para o notebook repetir, sem mandar abrir o notebook', async () => {
+    const api = criarApiCelularFixture({ projetoComErro: true })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda nova/ }))
+    expect(await screen.findByText('O Claude não respondeu a tempo.')).toBeInTheDocument()
+    expect(screen.queryByText(/Abra o Atlas no notebook/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'repetir', obra_id: 'c9', dados: {} })
+  })
+
+  test('lerNotebook e lerMomento conferem o que veio (código esquisito e endereço que não é https caem fora)', () => {
+    expect(lerNotebook({ contas: { github: { ligado: true, usuario: 'ze' } }, login: { conta: 'github', codigo: '<script>' }, chave: { n: 'x', e: 'AQAB' }, tampa: true })).toEqual(expect.objectContaining({ login: null, chave: null, tampa: true }))
+    const m = lerMomento({ obra_id: 'o2', nivel: 'pronta', titulo: 'Pronta', acoes: [], noar: { fase: 'noar', endereco: 'javascript:alert(1)', nome: 'BAD NAME' }, trava: { id: 1, tipo: 'outra', servico: 'GitHub' } })![1]
+    expect(m.noar).toEqual(expect.objectContaining({ endereco: null, nome: null }))
+    expect(m.trava).toBeUndefined()
+  })
 })

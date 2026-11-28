@@ -9,7 +9,7 @@ import { type ArmazemPrototipos, guardarTelasDoProjeto } from './prototipo-link.
 import { ErroRegra, type Deps } from './tipos.ts'
 import { motivoDaLicenca, verificar } from './verificar.ts'
 
-export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda'] as const
+export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO)[number]
 export const FASES = ['na_fila', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro'] as const
 export type FaseProjeto = (typeof FASES)[number]
@@ -105,6 +105,15 @@ async function licencaDoComputador(d: Deps, a: { email: unknown; computador_hash
   return v.licenca_id
 }
 
+/** Chave cifrada no celular (RSA-OAEP + AES-GCM, chave pública do notebook): só base64, tamanhos fixos. O servidor não abre. */
+const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/
+function cifra(v: unknown): { k: string; iv: string; c: string } {
+  const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>
+  const ok = (x: unknown, min: number, max: number) => typeof x === 'string' && x.length >= min && x.length <= max && B64_RE.test(x)
+  if (!ok(o.k, 300, 700) || !ok(o.iv, 16, 16) || !ok(o.c, 24, 6000)) throw invalido()
+  return { k: o.k as string, iv: o.iv as string, c: o.c as string }
+}
+
 async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPedido, dados: Record<string, unknown>): Promise<Record<string, unknown>> {
   switch (tipo) {
     case 'obra_nova': {
@@ -128,7 +137,7 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
     }
     case 'construir':
       if (dados.modo !== 'auto' && dados.modo !== 'passo') throw invalido()
-      return { modo: dados.modo }
+      return { modo: dados.modo, tampa: dados.tampa === true }
     // M58: foto tirada no celular para a Ajuda do Atlas (a foto já subiu como referência; só o id vai no pedido).
     case 'foto_ajuda': {
       const r = dados.referencia
@@ -149,6 +158,54 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
     case 'aprovar_etapa': return {}
     case 'decidir': return { opcao: textoLivre(dados.opcao, 1, 80) }
     case 'ajuda': return { mensagem: textoLivre(dados.mensagem, 1, 1000) }
+    // Tudo pelo celular (Luiz, 28/11/2026: "o telefone precisa ser uma forma do usuário fazer a obra andar").
+    // Ligar GitHub/Vercel: o notebook começa o login e publica o código; a pessoa confirma no site, pelo celular.
+    case 'ligar_conta':
+      if (dados.conta !== 'github' && dados.conta !== 'hosp') throw invalido()
+      return { conta: dados.conta }
+    // Chave (Supabase ou a de uma ocorrência): CIFRADA no celular com a chave pública do notebook. O servidor nunca vê a chave.
+    case 'chave_conta':
+      if (dados.conta !== 'supabase') throw invalido()
+      return { conta: 'supabase', cifra: cifra(dados.cifra) }
+    case 'ocorrencia': {
+      const id = dados.id
+      if (typeof id !== 'number' || !Number.isInteger(id) || id < 1 || id > 1e6 || (dados.acao !== 'resolver' && dados.acao !== 'adiar')) throw invalido()
+      return { id, acao: dados.acao, ...(dados.cifra !== undefined && dados.acao === 'resolver' ? { cifra: cifra(dados.cifra) } : {}) }
+    }
+    case 'trava': {
+      const id = dados.id
+      if (typeof id !== 'number' || !Number.isInteger(id) || id < 0 || id > 1e9 || dados.acao !== 'publico') throw invalido()
+      return { id, acao: 'publico' }
+    }
+    // Colocar no ar / publicar a versão nova / corrigir o que a vistoria achou / publicar já as mudanças prontas.
+    case 'publicar': {
+      if (!['colocar', 'corrigir', 'agora'].includes(dados.acao as string)) throw invalido()
+      if (dados.acao !== 'colocar') return { acao: dados.acao }
+      const nome = typeof dados.nome === 'string' ? dados.nome.trim().toLowerCase() : ''
+      if (!/^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?$/.test(nome)) throw invalido()
+      return { acao: 'colocar', nome }
+    }
+    // Pedir mudança depois da obra pronta: entender (o Atlas explica), fazer (depois do OK), descartar ou cancelar.
+    case 'mudanca': {
+      if (dados.etapa === 'entender') return { etapa: 'entender', texto: textoLivre(dados.texto, 3, 4000) }
+      if (dados.etapa === 'fazer') return { etapa: 'fazer' }
+      if (dados.etapa === 'descartar' || dados.etapa === 'cancelar') {
+        if (typeof dados.id !== 'string' || !/^[\w.-]{1,64}$/.test(dados.id)) throw invalido()
+        return { etapa: dados.etapa, id: dados.id }
+      }
+      throw invalido()
+    }
+    case 'teste_pausa': {
+      const n = dados.teste
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 9999 || typeof dados.pausar !== 'boolean') throw invalido()
+      return { teste: n, pausar: dados.pausar }
+    }
+    // Automático ou etapa por etapa, no meio da obra (como no painel do computador).
+    case 'modo':
+      if (dados.modo !== 'auto' && dados.modo !== 'passo') throw invalido()
+      return { modo: dados.modo }
+    // O último pedido desta obra deu erro: o notebook roda ele de novo.
+    case 'repetir': return {}
     default: return {}
   }
 }

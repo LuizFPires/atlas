@@ -595,7 +595,8 @@ handle('atlas:contas:ligar', async (conta, b) => {
   const c = String(conta)
   if (c === 'hosp') await garantirFerramentas()
   const r = await contasCli.ligar(c)
-  try { await navegador.abrirEndereco(r.url, b) } catch { /* sem painel ao lado: a tela oferece abrir no navegador do computador */ }
+  // Pedido pelo celular (retângulo vazio): o site abre no celular da pessoa, não ao lado do notebook.
+  if (b && b.width > 0 && b.height > 0) { try { await navegador.abrirEndereco(r.url, b) } catch { /* sem painel ao lado: a tela oferece abrir no navegador do computador */ } }
   return { codigo: r.codigo }
 })
 handle('atlas:contas:siteFora', (conta) => {
