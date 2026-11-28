@@ -2,7 +2,9 @@
 // termômetro, o veredito com o anel (usariam, não usariam, em dúvida), quanto pagariam, pontos fortes e fracos, o mapa de calor
 // por tipo de agente em barras de duelo (tocar na linha mostra o que o grupo disse), as entrevistas e as ideias para o protótipo.
 // Os números vêm do programa; o Claude só agrupa os motivos em temas.
-import { useState, useSyncExternalStore } from 'react'
+import { useContext, useState, useSyncExternalStore } from 'react'
+import { AvisoPlano } from './AvisoPlano'
+import { ContextoPlanoAtlas, libera } from './plano-atlas'
 import { CampoFalado } from '../ui'
 import { textoDaTrava } from './explicar-trava'
 import { GavetaEntrevistas } from './GavetaEntrevistas'
@@ -26,7 +28,12 @@ const corDe = (a: AgenteNaCena) => (a.r === 'usaria' ? 'var(--azul)' : a.r === '
 const curto = (s: string) => (s.length > 120 ? s.slice(0, 117) + '…' : s)
 
 export function RelatorioTesteView({ rel, resumo, nome, cena, pasta, ponte, entrevistar, onVoltar, onDeNovo, revisarPrototipo, onVerPrototipo, onConstruir, ondeAprovar = 'na aba Protótipo' }: Props) {
-  const [gaveta, setGaveta] = useState<{ aberto: string | 'lista'; busca?: string } | null>(entrevistar && cena.agentes.length ? { aberto: 'lista' } : null)
+  // Planos (28/11/2026): entrevistar as pessoas do teste é do Master. Nos outros, o toque explica e leva aos planos.
+  const plano = useContext(ContextoPlanoAtlas)
+  const podeEntrevistar = libera(plano, 'entrevistas')
+  const [avisoPlano, setAvisoPlano] = useState(false)
+  const [gaveta, setGavetaBruta] = useState<{ aberto: string | 'lista'; busca?: string } | null>(entrevistar && podeEntrevistar && cena.agentes.length ? { aberto: 'lista' } : null)
+  const setGaveta = (g: { aberto: string | 'lista'; busca?: string } | null) => { if (g && !podeEntrevistar) { setAvisoPlano(true); return } setGavetaBruta(g) }
   const g = rel.geral
   const v = frasesDoVeredito(rel)
   const dims = Object.keys(rel.porTipo).filter((k) => rel.porTipo[k].length > 1)
@@ -102,6 +109,7 @@ export function RelatorioTesteView({ rel, resumo, nome, cena, pasta, ponte, entr
           <div style={{ display: 'flex', gap: 8 }}><button type="button" className="ti-bt mini" onClick={onVoltar}>← Testes</button><button type="button" className="ti-bt mini" onClick={onDeNovo}>Rodar de novo com os mesmos agentes</button></div>
         </div>
       </div>
+      {avisoPlano && <AvisoPlano recurso="entrevistas" plano={plano} onFechar={() => setAvisoPlano(false)} />}
       {gaveta && <GavetaEntrevistas pasta={pasta} n={resumo.n} ponte={ponte} agentes={cena.agentes} aberto={gaveta.aberto} busca={gaveta.busca} onFechar={() => setGaveta(null)} />}
     </>
   )

@@ -39,6 +39,25 @@ export const PRECOS_USD = { implantacao: 1700, prateleira: 2400, mensalidade: 70
 export const moedaDo = (m: Mercado): 'brl' | 'usd' => (m === 'us' ? 'usd' : 'brl')
 /** Preço-base do produto no mercado (em reais ou dólares). */
 export const valorBaseNoMercado = (tipo: TipoProduto, m: Mercado): number => (m === 'us' ? PRECOS_USD[tipo] : valorBaseDoTipo(tipo))
+/**
+ * Planos (Luiz, 28/11/2026): sem implantação. Mensal ou anual (12 meses com 20% de desconto), mesmo número em real e em dólar.
+ * Start = usar na sua empresa; Team = começar a vender; Master = o Atlas completo.
+ */
+export type PlanoAtlas = 'start' | 'team' | 'master'
+export type CicloPlano = 'mensal' | 'anual'
+export const PLANOS_ATLAS: Record<PlanoAtlas, { mensal: number }> = { start: { mensal: 197 }, team: { mensal: 297 }, master: { mensal: 397 } }
+export const DESCONTO_ANUAL = 0.2
+export const planoDe = (v: unknown): PlanoAtlas | null => (v === 'start' || v === 'team' || v === 'master' ? v : null)
+export const cicloDe = (v: unknown): CicloPlano | null => (v === 'mensal' || v === 'anual' ? v : null)
+/** Valor cobrado por ciclo (em reais ou dólares, o número é o mesmo). */
+export const valorDoPlano = (plano: PlanoAtlas, ciclo: CicloPlano): number =>
+  ciclo === 'anual' ? Math.round(PLANOS_ATLAS[plano].mensal * 12 * (1 - DESCONTO_ANUAL) * 100) / 100 : PLANOS_ATLAS[plano].mensal
+/** Apps prontos da prateleira incluídos SÓ no plano anual (incentivo do anual), enquanto a assinatura estiver ativa;
+ *  do seguinte em diante, R$ 590 / US$ 590 cada. Mensal: nenhum incluído. */
+export const APPS_INCLUIDOS_ANUAL: Record<PlanoAtlas, number> = { start: 0, team: 1, master: 2 }
+export const appsIncluidos = (plano: PlanoAtlas, ciclo: CicloPlano): number => (ciclo === 'anual' ? APPS_INCLUIDOS_ANUAL[plano] : 0)
+export const VALOR_APP_PRONTO = 590
+
 /** Carência do atraso (Smart Retries da Stripe + 3 avisos) antes de pausar o pipeline. */
 export const CARENCIA_ATRASO_MS = 7 * 24 * 3600_000
 /** Dias (a partir do início do atraso) em que saem os avisos 1, 2 e 3. */

@@ -1,6 +1,6 @@
 # Atlas Terms of Use
 
-**Version 1.2 · November 25, 2026**
+**Version 1.3 · November 28, 2026**
 
 > English translation for customers of the English site (use-atlas-ai.com). It is under legal review. If there is any difference between this text and the Portuguese original, the Portuguese original prevails.
 
@@ -21,9 +21,16 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 
 ## 2. Purchase and price
 
-2.1. The purchase has two parts:
-- (a) **Setup**, paid only once. On the English site: US$ 1,700.00 (one thousand seven hundred US dollars); the ready-made app costs US$ 2,400.00. It includes the Atlas license, the digital course and training, and the guided setup.
-- (b) **Monthly maintenance**: US$ 70.00 (seventy US dollars) per month on the English site, charged from the 2nd month on. It includes Atlas updates, the account portal and Atlas Help.
+2.1. The purchase is a **subscription**, with no setup fee, in one of these plans (on the English site, in US dollars):
+- (a) **Start**: US$ 197.00 per month;
+- (b) **Team**: US$ 297.00 per month;
+- (c) **Master**: US$ 397.00 per month.
+
+2.1.1. Each plan can be paid monthly or yearly. Yearly, the price is 12 (twelve) months with a 20% (twenty percent) discount, charged at once. What each plan includes is described on the Atlas plans page at the time of purchase.
+
+2.1.2. The first period (month or year) is paid at purchase. The subscription renews on its own on the credit card at the end of each period, until the Customer cancels.
+
+2.1.3. Ready-made apps from the shelf cost US$ 590.00 each, paid once, inside Atlas. On yearly plans, Team includes 1 (one) and Master includes 2 (two), while the subscription is active.
 
 2.2. Payments are processed by Stripe. PL Participações LTDA does not store card data.
 
@@ -33,7 +40,7 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 - Apple and Google developer accounts;
 - paid plans of GitHub, Supabase, Vercel or other services, if the Customer needs them.
 
-2.4. Maintenance prices may be adjusted once every 12 months, with at least 30 days' notice by email.
+2.4. Subscription prices may be adjusted once every 12 months, with at least 30 days' notice by email.
 
 ## 3. Right of withdrawal
 
@@ -45,15 +52,15 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 
 3.4. The Atlas free trial does not include going live: Projects made during the trial stay in preview.
 
-## 4. Monthly maintenance, late payment and cancellation
+## 4. Subscription, late payment and cancellation
 
-4.1. The monthly maintenance has no minimum term. The Customer can cancel it at any time in the account portal, and the cancellation takes effect from the next billing cycle.
+4.1. The subscription has no minimum term. The Customer can cancel it at any time in the account portal, and the cancellation takes effect from the next billing cycle (on the yearly plan, at the end of the year already paid).
 
-4.2. If a monthly payment is late, the Customer receives reminders by email. After **7 (seven) days** late, access to Atlas is paused until payment is made.
+4.2. If a subscription payment fails, the Customer receives reminders by email. After **7 (seven) days** without payment, Atlas stops working and shows only the option to subscribe again, until payment is made.
 
-4.3. Cancelling or pausing the maintenance **does not affect Projects already built**: the code, the data and the published systems remain the Customer's, in the Customer's accounts (item 7). What stops working is the use of Atlas to build, change or publish Projects.
+4.3. Without an active subscription, Projects already published **keep working for the Customer's customers**, but no longer receive improvements and fixes through Atlas. The owner's area of each Project shows a fixed notice and, after 30 (thirty) days without the subscription, works in a limited way until payment is made. Apart from that, cancelling or pausing the subscription **does not affect Projects already built**: the code, the data and the published systems remain the Customer's, in the Customer's accounts (item 7). What stops working is the use of Atlas to build, change or publish Projects.
 
-4.4. The Setup amount is not refundable after the period in item 3, because it corresponds to the course, the training and the setup already made available.
+4.4. After the period in item 3, amounts already paid (including the yearly plan and ready-made apps) are not refunded; the Customer keeps using Atlas until the end of the paid period.
 
 ## 5. What the Customer needs to have and do
 

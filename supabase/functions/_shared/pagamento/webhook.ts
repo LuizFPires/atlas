@@ -4,7 +4,7 @@
 import type { Licenca, Pagamento, TipoPagamento } from '../tipos.ts'
 import { ErroRegra } from '../tipos.ts'
 import { verificarAssinaturaStripe } from './assinatura-stripe.ts'
-import { type DepsPagamento, MAX_PARCELAS, mercadoDe, moedaDo, planoDoTipo, SEGMENTOS_PRATELEIRA, type TipoProduto, valorBaseNoMercado } from './config.ts'
+import { cicloDe, type DepsPagamento, MAX_PARCELAS, planoDe, valorDoPlano, mercadoDe, moedaDo, planoDoTipo, SEGMENTOS_PRATELEIRA, type TipoProduto, valorBaseNoMercado } from './config.ts'
 import { marcarAtraso, sairDoAtraso } from './atraso.ts'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,6 +74,10 @@ async function tratar(d: DepsPagamento, contaId: string, tipo: string, o: Obj): 
 async function sessaoPaga(d: DepsPagamento, contaId: string, s: Obj) {
   const meta = (s.metadata ?? {}) as Obj
   const agora = d.agora()
+  if (s.mode === 'subscription' && meta.atlas_tipo === 'assinatura' && !str(meta.atlas_licenca)) {
+    await assinaturaContratada(d, contaId, s)
+    return
+  }
   if (s.mode === 'subscription') {
     const lic = (str(meta.atlas_licenca) && (await d.store.licencaPorId(meta.atlas_licenca))) || (await d.store.licencaPorGateway(contaId, { cliente: idDe(s.customer) }))
     if (!lic || lic.conta_gateway_id !== contaId) return // sessão que não é nossa
@@ -138,6 +142,27 @@ async function sessaoPaga(d: DepsPagamento, contaId: string, s: Obj) {
   }
   // Licença liberada: se ela já existia (reenvio/segunda compra), garante que está em dia.
   if (licenca.status !== 'ativa') await sairDoAtraso(d, licenca)
+}
+
+/** Planos (Luiz, 28/11/2026): a contratação é a própria assinatura. Pagou o 1º mês (ou o ano) → licença ativa com o plano. */
+async function assinaturaContratada(d: DepsPagamento, contaId: string, s: Obj) {
+  const meta = (s.metadata ?? {}) as Obj
+  const plano = planoDe(meta.atlas_plano)
+  const ciclo = cicloDe(meta.atlas_ciclo)
+  // Só a sessão que NÓS criamos para esta conta, paga, na moeda do mercado e com o valor cheio do plano. Qualquer outra: ignora.
+  if (s.payment_status !== 'paid' || meta.atlas_conta !== contaId || !plano || !ciclo) return
+  const mercado = mercadoDe(meta.atlas_mercado)
+  if (String(s.currency ?? '').toLowerCase() !== moedaDo(mercado) || !(Number(s.amount_total) >= Math.round(valorDoPlano(plano, ciclo) * 100))) return
+  const email = str(s.customer_details?.email) ?? str(s.customer_email)
+  if (!email) throw new ErroRegra('sessao_incompleta', 'Não achamos o pagamento desta compra. Volte pela página de pagamento; se já pagou, espere 1 minuto e recarregue.', 400)
+  const emailN = email.trim().toLowerCase()
+  const agora = d.agora()
+  const { licenca } = await d.store.criarCompra({ email: emailN, nome: str(s.customer_details?.name)?.split(' ')[0] ?? emailN.split('@')[0], valor: reais(s.amount_total), conta_gateway_id: contaId, gateway_cliente_ref: idDe(s.customer), agora })
+  if (licenca.conta_gateway_id !== contaId) throw new ErroRegra('conta_divergente', 'Esse e-mail já tem uma licença comprada por outra conta de pagamento. Use outro e-mail ou a Ajuda do Atlas para juntar as compras.', 409)
+  if (mercado === 'us' && licenca.idioma !== 'en') { await d.store.definirIdiomaLicenca(licenca.id, 'en'); licenca.idioma = 'en' }
+  await d.store.definirPlanoLicenca(licenca.id, plano, ciclo)
+  await d.store.atualizarLicencaSe(licenca.id, { status: 'ativa', gateway_assinatura_ref: idDe(s.subscription), gateway_cliente_ref: idDe(s.customer) ?? licenca.gateway_cliente_ref, mensalidade_encerra_em: null, cancelada_em: null, pausa_prevista_em: null, avisos_atraso: 0 }, {})
+  if (str(s.id)) await d.store.marcarSessaoPaga(contaId, s.id, emailN)
 }
 
 async function registrarFalhaSessao(d: DepsPagamento, contaId: string, s: Obj) {

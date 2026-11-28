@@ -15,6 +15,10 @@ export interface ResumoLicenca {
   vencida: boolean
   /** Paga nos 7 dias de arrependimento: quando a entrega em produção libera (ISO). Nulo quando já liberou ou não se aplica. */
   entrega_libera_em?: string | null
+  /** Planos (28/11/2026): paga com a assinatura parada (pausada por falta de pagamento, ou encerrada) = o Atlas trava e só oferece contratar de novo. */
+  parada?: boolean
+  /** Plano da licença paga: limites dentro do Atlas. */
+  plano?: 'start' | 'team' | 'master'
   /** Hora do servidor (ISO): o app conta os dias a partir dela, não do relógio do computador. */
   agora: string
 }
@@ -26,14 +30,15 @@ export async function resumoDaLicenca(d: Deps, a: { email: string; computador_ha
   const cliente = await d.store.clientePorEmail((a.email ?? '').trim().toLowerCase())
   const lic = cliente && (await d.store.licencaDoCliente(cliente.id))
   if (!lic) throw negado()
-  const ativa = await d.store.ativacaoAtiva(lic.id)
+  const ativa = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
   const hashToken = await sha256(a.token_dispositivo || '-')
   if (!ativa || ativa.computador_hash !== a.computador_hash || !ativa.token_hash || !iguais(hashToken, ativa.token_hash)) throw negado()
 
   const agora = d.agora()
   if (lic.tipo !== 'cortesia') {
     const e = situacaoDaEntrega(lic, agora)
-    return { tipo: 'paga', origem: null, validade_em: null, vencida: false, entrega_libera_em: e.liberada ? null : e.libera_em, agora: agora.toISOString() }
+    const { plano } = await d.store.planoDaLicenca(lic.id)
+    return { tipo: 'paga', origem: null, validade_em: null, vencida: false, entrega_libera_em: e.liberada ? null : e.libera_em, parada: lic.status === 'pausada' || lic.status === 'cancelada', plano, agora: agora.toISOString() }
   }
   const validade = lic.validade_em ?? null
   return {

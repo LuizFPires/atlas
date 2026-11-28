@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { guardarIdioma, idiomaDaPagina, lerCookieIdioma, type Idioma } from './i18n/idioma'
 import { Vendas } from './web/Vendas'
 import { ModalCompra } from './web/ModalCompra'
+import type { Ciclo, IdPlano } from './web/planos'
 import { Cadastro } from './web/Cadastro'
 import { PassoApp } from './web/PassoApp'
 import { criarPersonalizacaoFixture, criarPersonalizacaoPortal } from './web/personalizacao'
@@ -49,13 +50,14 @@ function Aplicativo() {
 
 function PaginaVendas({ idioma = 'pt' }: { idioma?: Idioma }) {
   const [comprando, setComprando] = useState(false)
-  const [segmento, setSegmento] = useState<string | undefined>()
+  // Planos (28/11/2026): a página vende Start, Team ou Master (mensal ou anual). "Quero construir" leva aos planos.
+  const [escolha, setEscolha] = useState<{ plano: IdPlano; ciclo: Ciclo }>({ plano: 'team', ciclo: 'anual' })
   // M31: a página em inglês (/en ou o domínio de fora) declara o idioma para o navegador e para o Google.
   useEffect(() => { document.documentElement.lang = idioma === 'en' ? 'en-US' : 'pt-BR' }, [idioma])
   return (
     <>
-      <Vendas idioma={idioma} onComprar={() => { setSegmento(undefined); setComprando(true) }} onComprarPronto={(s) => { setSegmento(s); setComprando(true) }} />
-      <ModalCompra idioma={idioma} aberto={comprando} segmento={segmento} onFechar={() => setComprando(false)} />
+      <Vendas idioma={idioma} onComprar={() => document.getElementById('preco')?.scrollIntoView({ behavior: 'smooth' })} onAssinar={(plano, ciclo) => { setEscolha({ plano, ciclo }); setComprando(true) }} />
+      <ModalCompra idioma={idioma} aberto={comprando} plano={escolha.plano} ciclo={escolha.ciclo} onFechar={() => setComprando(false)} />
     </>
   )
 }

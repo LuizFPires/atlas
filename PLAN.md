@@ -857,3 +857,53 @@ tela: prototipo/F02Ativacao.dc.html
 - [x] Agentes do kit (corretor, despachante) falam dos dois computadores, não só do Windows
 
 Notas: Revisão pedida pelo Luiz (28/11/2026) depois de um dia de erros no Mac do irmão. Conferido no código, além das correções do dia (login do Claude no Mac, mudar para Aplicativos, ativar colando o link, protótipo que retoma, campos acesos, no ar só depois do teste, links do WhatsApp): o Claude e as ferramentas rodam com o PATH do Mac e o nome do usuário; tampa e cofre já tinham o jeito do Mac (M46); o .dmg sai assinado e notarizado; microfone com permissão no Info.plist e entitlement; hooks do kit com caminho entre aspas. Testado só por testes automáticos; a prova é o Mac do irmão.
+
+## Milestone 79 — Página de vendas: você faz 3 coisas, o Atlas faz o resto; planos Start, Team e Master
+peso: 2
+spec: S2
+tela: prototipo/F00Vendas.dc.html
+- [x] "Você faz 3 coisas" (ideia, visual, nome) e "O Atlas faz o resto" (protótipo, testar a ideia, construção, no ar, mudanças), com a nota de aprovar e ligar as contas na primeira obra
+- [x] Sem implantação: planos Start (R$ 197), Team (R$ 297) e Master (R$ 397) por mês, mesmo número em dólar; chave Mensal/Anual (anual = 12 meses −20%); tabela comparando os três
+- [x] Apps prontos a R$ 590 / US$ 590, comprados dentro do Atlas; 1 incluso no Team anual e 2 no Master anual
+- [x] Termos de Uso 1.3 (português e inglês) com os planos e a regra de quem para de pagar
+
+Notas: Decisões do Luiz (28/11/2026): tirar a implantação para não ter barreira de entrada; nomes Start, Team e Master (evitar Pro/Max, que são do Claude); desconto anual igual (20%) nos três, recomendação aceita; Start = usar na sua empresa, Team = começar a vender, Master = o Atlas completo; app do Atlas no celular em todos; apps grátis só no anual. DIVERGÊNCIA consciente do protótipo F00: a seção de preço vira a seção de planos com tabela, e "Como funciona" vira "O Atlas faz o resto". Termos: revisar com advogado antes de valer.
+
+## Milestone 80 — Cobrança por assinatura e o Atlas parando sem pagamento
+peso: 2
+spec: S4
+tela: prototipo/F02Ativacao.dc.html
+- [x] Contratar é assinar: Stripe em modo assinatura (mês ou ano), 1º período pago na hora, só cartão; plano e ciclo gravados na licença (migration 0040)
+- [x] "Quero o Atlas" de dentro do app (teste e cortesia) escolhe o plano e o ciclo
+- [x] Sem pagamento (depois da folga de 7 dias de sempre) ou assinatura encerrada: o Atlas trava e mostra só "Contratar de novo"; computador novo com assinatura encerrada é recusado com o caminho para contratar
+
+## Milestone 81 — Limites de cada plano dentro do Atlas
+peso: 2
+spec: S4
+tela: prototipo/caminho-novo/TI1TestarIdeia.dc.html
+- [x] Computadores construindo ao mesmo tempo: Start 1, Team 2, Master 4, conferido no servidor (migration 0041: um ativo por computador)
+- [x] Testar a ideia: Start até 100 pessoas, Team até 500, Master até 1.000; entrevistas só no Master
+- [x] Vender o sistema: Start não, Team 1 sistema, Master sem limite; App Store/Google Play e e-mails com domínio só no Master; o que o plano não libera abre "Disponível no plano ..." com o link para os planos
+- [ ] Trocar de plano de dentro do Atlas (hoje: página de planos)
+- [ ] Portal: ver e desligar cada computador do Team e do Master
+
+Notas: Decisões minhas (registradas): teste grátis = Start; cortesia do gestor = tudo do Master dentro do Atlas até a validade, mas 1 computador no servidor (Luiz, 28/11/2026); sem resposta do servidor, nada trava. O limite de computadores é do servidor; o resto, das telas.
+
+## Milestone 82 — Apps prontos dentro do Atlas e vídeo do caminho
+peso: 2
+spec: S2, S19
+tela: prototipo/F18Prateleira.dc.html
+- [ ] Tela "Apps prontos" no menu: comprar (R$ 590 / US$ 590) ou usar um incluso do plano anual
+- [ ] O app comprado vira obra do cliente no computador dele (o M32 deixou essa entrega em aberto)
+- [ ] Vídeo da ideia à publicação para a página de vendas
+- [ ] Umas 6 telas de cada app pronto na página de vendas (carrossel com setinhas já pronto; entram em TELAS_PRONTO quando os apps estiverem construídos)
+Notas: Decisão do Luiz (28/11/2026): o preço dos apps prontos só aparece dentro do Atlas, onde se compra; a página de vendas mostra os exemplares com telas, depois que os apps estiverem construídos.
+
+## Milestone 83 — Sistemas das obras avisam o dono quando a assinatura do Atlas para
+peso: 2
+spec: S4
+tela: prototipo/caminho-novo/U1UsarSistema.dc.html
+- [ ] O sistema publicado continua para os clientes do dono; a área do dono mostra um aviso fixo e, depois de 30 dias sem assinatura, fica limitada
+- [ ] O Atlas registra cada obra publicada no servidor e a obra consulta só "assinatura ativa ou não"
+
+Notas: Decisão do Luiz (28/11/2026), opção B entre três (A: só o Atlas para; B: aviso e área do dono limitada; C: o sistema inteiro para). A C foi descartada porque quem sofre é o cliente do cliente e o Atlas viraria ponto único de falha.

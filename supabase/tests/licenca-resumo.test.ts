@@ -19,7 +19,7 @@ describe('resumo da licença para o app (contador do teste)', () => {
   it('licença paga: sem prazo', async () => {
     const m = montar()
     await m.ativar()
-    expect(await resumoDaLicenca(m.deps, arg())).toEqual({ tipo: 'paga', origem: null, validade_em: null, vencida: false, entrega_libera_em: null, agora: '2026-11-18T12:00:00.000Z' })
+    expect(await resumoDaLicenca(m.deps, arg())).toEqual({ tipo: 'paga', origem: null, validade_em: null, vencida: false, entrega_libera_em: null, parada: false, plano: 'start', agora: '2026-11-18T12:00:00.000Z' })
   })
 
   it('licença paga nos 7 dias de arrependimento: diz quando a entrega em produção libera', async () => {
@@ -67,5 +67,17 @@ describe('resumo da licença para o app (contador do teste)', () => {
     }
     const semAtivacao = comCortesia(3)
     await expect(resumoDaLicenca(semAtivacao.deps, arg())).rejects.toMatchObject({ codigo: 'negado' })
+  })
+})
+
+describe('planos (28/11/2026)', () => {
+  it('paga pausada por falta de pagamento ou encerrada: parada = true (o Atlas trava); traz o plano', async () => {
+    for (const status of ['pausada', 'cancelada'] as const) {
+      const m = montar()
+      await m.ativar()
+      m.store.licencas[0].status = status
+      m.store.licencas[0].plano = 'master'
+      expect(await resumoDaLicenca(m.deps, arg())).toMatchObject({ tipo: 'paga', parada: true, plano: 'master' })
+    }
   })
 })

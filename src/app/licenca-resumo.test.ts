@@ -81,3 +81,14 @@ describe('ler o resumo no servidor', () => {
     expect(await lerResumo(ponte(ativado), API, responder(200, r))).toEqual(r)
   })
 })
+
+// Planos (Luiz, 28/11/2026): parou de pagar, o Atlas para. Ao abrir, só aparece "Contratar de novo".
+describe('assinatura parada', () => {
+  const agora = '2026-12-10T12:00:00.000Z'
+  test('paga com a assinatura parada trava o Atlas, com o aviso da assinatura', () => {
+    expect(cartaoDaLicenca({ tipo: 'paga', origem: null, validade_em: null, vencida: false, parada: true, agora })).toEqual({ estado: 'vencida', rotulo: 'ASSINATURA', titulo: 'Sua assinatura do Atlas parou', sub: null })
+  })
+  test('paga em dia continua como sempre', () => {
+    expect(cartaoDaLicenca({ tipo: 'paga', origem: null, validade_em: null, vencida: false, parada: false, agora })).toEqual({ estado: 'ativa' })
+  })
+})

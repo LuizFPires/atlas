@@ -12,9 +12,14 @@ export const AVISO_CLAUDE = {
   titulo: 'O Atlas só funciona com uma assinatura do Claude',
   texto: 'O Claude é quem constrói o seu sistema. A assinatura dele é paga direto à Anthropic, à parte do Atlas. Quanto maior o plano, mais rápido a obra anda.',
 }
-export const PRECO_PRATELEIRA = { avista: 'R$ 7.300', mensalidade: 'R$ 200' }
+/** Planos (Luiz, 28/11/2026): o app pronto é comprado dentro do Atlas, uma vez, com qualquer plano ativo. */
+export const PRECO_PRATELEIRA = { avista: 'R$ 590', mensalidade: 'R$ 0' }
 
 export type SegmentoPronto = 'barbearia' | 'restaurante' | 'mercearia' | 'academia'
+
+/** Telas de cada app pronto na página de vendas (M82): umas 6 por app, em public/vendas/<segmento>-<n>.jpg.
+ *  Vazio até os apps ficarem prontos; aí o carrossel aparece sozinho. */
+export const TELAS_PRONTO: Record<SegmentoPronto, string[]> = { barbearia: [], restaurante: [], mercearia: [], academia: [] }
 
 /** Vitrine "Comece pronto" (M32): um app já feito por segmento de lançamento. */
 export const prateleira: Array<{ segmento: SegmentoPronto; icone: NomeIcone; nome: string; txt: string }> = [
@@ -27,8 +32,8 @@ export const prateleira: Array<{ segmento: SegmentoPronto; icone: NomeIcone; nom
 // Ordem do caminho novo (pedido do Luiz, 23/11/2026): a ideia primeiro; as telas começam a nascer enquanto você segue.
 export const tresPassos: Array<{ nome: string; icone: NomeIcone; apoio: string }> = [
   { nome: 'Conte a sua ideia.', icone: 'microfone', apoio: 'Falando, do seu jeito, com um roteiro do lado. As telas começam a nascer na hora.' },
-  { nome: 'Mostre o que você gosta.', icone: 'imagem', apoio: 'Fotos, prints, um app que te inspira.' },
-  { nome: 'Escolha um nome.', icone: 'brilho', apoio: 'Um nome pro seu app. Só isso.' },
+  { nome: 'Escolha o visual.', icone: 'imagem', apoio: 'Mostre um site ou app que você gosta. O Atlas monta 3 estilos e você escolhe um.' },
+  { nome: 'Escolha um nome.', icone: 'brilho', apoio: 'Um dos nomes que o Atlas sugere, ou o seu. Só isso.' },
 ]
 
 export const exemplos: Array<{ icone: NomeIcone; nome: string; txt: string }> = [
@@ -48,13 +53,16 @@ export const formas: Array<{ icone: NomeIcone; txt: string }> = [
   { icone: 'pessoas', txt: 'Com login para a sua equipe e os seus clientes' },
 ]
 
+// Depois dos 3 passos do cliente, quem trabalha é o Atlas (Luiz, 28/11/2026: "para o usuário não achar que tem que fazer 9 coisas").
 export const etapas = [
-  { n: '1', nome: 'Projeto', txt: 'Você conta a ideia, escolhe o estilo e o nome, e vê as telas no celular antes de tudo.' },
-  { n: '2', nome: 'Orçamento', txt: 'O Atlas mostra as etapas e o prazo. Nada começa sem você aprovar.' },
-  { n: '3', nome: 'Obra', txt: 'A IA constrói, testa e confere sozinha. Você acompanha pelo celular.' },
-  { n: '4', nome: 'Chaves', txt: 'O sistema fica no ar, com o seu nome e endereço, no celular e no computador.' },
-  { n: '5', nome: 'Reforma', txt: 'Quer mudar algo? É só pedir, falando, quando quiser.' },
+  { n: '1', nome: 'Protótipo', txt: 'O Atlas desenha todas as telas. Você navega no celular, pede o que quiser mudar e aprova.' },
+  { n: '2', nome: 'Testar a ideia', txt: 'Centenas de pessoas simuladas olham as telas e dizem se usariam, quanto pagariam e o que falta.' },
+  { n: '3', nome: 'Construção', txt: 'A IA constrói, testa e confere sozinha, dia e noite. Você vê o prédio subir pelo celular.' },
+  { n: '4', nome: 'No ar', txt: 'O sistema vai para a internet com endereço, QR code e o link para mandar à sua equipe.' },
+  { n: '5', nome: 'Mudanças', txt: 'Quer mudar algo? É só pedir, falando. Vai ao ar quando você aprovar.' },
 ]
+/** O que o cliente ainda faz, dito sem esconder (Luiz, 28/11/2026). */
+export const etapasNota = 'Você só confere e aprova. Na primeira obra, você liga as suas contas (GitHub, Supabase e Vercel) com um clique em cada; o Atlas mostra onde.'
 
 export const recebe = [
   { t: 'O Atlas instalado no seu computador.', d: 'Com ele você faz quantas obras quiser.' },

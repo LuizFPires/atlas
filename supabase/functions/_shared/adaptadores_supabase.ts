@@ -259,6 +259,13 @@ export function criarStoreSupabase() {
       return { licenca: licenca(r.licenca), nova: !!r.nova }
     },
 
+    async definirPlanoLicenca(id: string, plano: 'start' | 'team' | 'master', ciclo: 'mensal' | 'anual') { ok(await t('licencas').update({ plano, ciclo }).eq('id', id), 'definirPlanoLicenca') },
+    // Lido à parte (fora do C_LICENCA), como o idioma: antes da 0040 = start mensal.
+    async planoDaLicenca(id: string) {
+      const r = await t('licencas').select('plano,ciclo').eq('id', id).maybeSingle()
+      const plano = !r.error && (r.data?.plano === 'team' || r.data?.plano === 'master') ? r.data.plano as 'team' | 'master' : 'start' as const
+      return { plano, ciclo: !r.error && r.data?.ciclo === 'anual' ? 'anual' as const : 'mensal' as const }
+    },
     async definirIdiomaLicenca(id: string, idioma: 'pt' | 'en') { ok(await t('licencas').update({ idioma }).eq('id', id), 'definirIdiomaLicenca') },
     // Lida à parte (fora do C_LICENCA) para as funções não quebrarem antes da migration 0034 ser aplicada: sem a coluna = 'pt'.
     async idiomaDaLicenca(id: string) {
@@ -293,6 +300,8 @@ export function criarStoreSupabase() {
 
     // ── ativações e trocas ──
     ativacaoAtiva: (lid: string) => um(t('ativacoes').select(C_ATIVACAO).eq('licenca_id', lid).eq('ativo', true), ativacao),
+    ativacaoDoComputador: (lid: string, hash: string) => um(t('ativacoes').select(C_ATIVACAO).eq('licenca_id', lid).eq('computador_hash', hash).eq('ativo', true), ativacao),
+    async ativacoesAtivas(lid: string) { return ((ok(await t('ativacoes').select(C_ATIVACAO).eq('licenca_id', lid).eq('ativo', true), 'ativacoesAtivas') as any[]) ?? []).map(ativacao) },
     async computadorJaTestou(hmac: string, licencaIdAtual: string) { return (await rpc('computador_ja_testou', { p_hmac: hmac, p_licenca: licencaIdAtual })) === true },
     async registrarDispositivoTeste(hmac: string, licencaId: string, quando: Date) {
       return (await rpc('registrar_dispositivo_teste', { p_hmac: hmac, p_licenca: licencaId, p_quando: iso(quando) })) === true

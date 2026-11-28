@@ -3,7 +3,7 @@
 // ainda não cobra Pix em modo assinatura). O dinheiro cai direto na conta do cliente.
 import { ErroRegra } from '../tipos.ts'
 import { documentoBR } from '../documento.ts'
-import { type DepsPagamento, type Mercado, mercadoDe, PRECOS_USD, planoDoTipo, SEGMENTOS_PRATELEIRA, type SegmentoPrateleira, VALOR_MENSALIDADE } from './config.ts'
+import { cicloDe, type DepsPagamento, type Mercado, mercadoDe, planoDe, PRECOS_USD, planoDoTipo, SEGMENTOS_PRATELEIRA, type SegmentoPrateleira, VALOR_MENSALIDADE, valorDoPlano } from './config.ts'
 
 /** A página de pagamento da Stripe com a cara do Atlas (tokens do tema escuro A; Geist não está na lista da Stripe, Inter é a mais próxima). */
 export const MARCA_CHECKOUT = { display_name: 'Atlas', background_color: '#141619', button_color: '#C6F135', border_style: 'rounded', font_family: 'inter' } as const
@@ -22,7 +22,11 @@ async function apiDaConta(d: DepsPagamento, contaId: string) {
 
 export interface PedidoCheckout {
   conta_id: string
-  tipo: 'implantacao' | 'prateleira' | 'mensalidade'
+  tipo: 'implantacao' | 'prateleira' | 'mensalidade' | 'assinatura'
+  /** assinatura (Luiz, 28/11/2026): 'start' | 'team' | 'master'. */
+  plano?: string
+  /** assinatura: 'mensal' | 'anual' (anual = 12 meses com 20% de desconto). */
+  ciclo?: string
   /** prateleira: segmento do app pronto escolhido (obrigatório). */
   segmento?: string
   /** implantação: e-mail de quem compra. mensalidade: ignorado (vem da licença). */
@@ -59,8 +63,44 @@ export async function criarCheckout(d: DepsPagamento, p: PedidoCheckout): Promis
   const { conta, api } = await apiDaConta(d, p.conta_id)
   const meta: Record<string, string> = { atlas_conta: conta.id, atlas_tipo: p.tipo }
   const mercado = mercadoDe(p.mercado)
-  const base = { ...urlsDeRetorno(conta.base_retorno, p.tipo === 'implantacao' ? p.origem : undefined, mercado), locale: mercado === 'us' ? 'en' : 'pt-BR', branding_settings: MARCA_CHECKOUT }
+  const base = { ...urlsDeRetorno(conta.base_retorno, p.tipo === 'implantacao' || p.tipo === 'assinatura' ? p.origem : undefined, mercado), locale: mercado === 'us' ? 'en' : 'pt-BR', branding_settings: MARCA_CHECKOUT }
   if (mercado === 'us') meta.atlas_mercado = 'us'
+
+  // Planos (Luiz, 28/11/2026): sem implantação. A contratação já é a assinatura (1º mês ou 1º ano pago na hora); a licença
+  // nasce no webhook, igual à compra de antes. Assinatura na Stripe é só cartão (Pix não cobra em modo assinatura).
+  if (p.tipo === 'assinatura') {
+    const plano = planoDe(p.plano)
+    const ciclo = cicloDe(p.ciclo)
+    if (!plano || !ciclo) throw new ErroRegra('plano_invalido', 'Escolha um dos planos (Start, Team ou Master), mensal ou anual.', 400)
+    const email = (p.email ?? '').trim().toLowerCase()
+    if (!EMAIL_RE.test(email)) throw new ErroRegra('email_invalido', 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br. É nele que chega o acesso ao Atlas.')
+    if (mercado === 'br') {
+      const doc = documentoBR(p.documento)
+      if (!doc) throw new ErroRegra('documento_obrigatorio', 'Para pagar em real, informe o CPF ou o CNPJ de quem compra (ele vai na nota da compra). Quem não tem documento brasileiro compra pela página em inglês, em dólar.', 400)
+      meta.atlas_documento = doc.digitos
+    }
+    const versao = typeof p.aceite_termos_versao === 'string' ? p.aceite_termos_versao.trim() : ''
+    if (!VERSAO_RE.test(versao)) throw new ErroRegra('aceite_obrigatorio', 'Para continuar, marque que você leu e aceita a Política de Privacidade e os Termos de Uso.', 400)
+    await d.store.registrarConsentimento(email, versao, 'checkout', d.agora())
+    meta.atlas_plano = plano
+    meta.atlas_ciclo = ciclo
+    const nomePlano = plano === 'start' ? 'Start' : plano === 'team' ? 'Team' : 'Master'
+    const nome = mercado === 'us' ? `Atlas ${nomePlano} — ${ciclo === 'anual' ? 'yearly' : 'monthly'}` : `Atlas ${nomePlano} — ${ciclo}`
+    const s = await api.criarCheckout(
+      {
+        ...base,
+        mode: 'subscription',
+        customer_email: email,
+        payment_method_types: ['card'],
+        line_items: [{ quantity: 1, price_data: { currency: mercado === 'us' ? 'usd' : 'brl', unit_amount: centavos(valorDoPlano(plano, ciclo)), recurring: { interval: ciclo === 'anual' ? 'year' : 'month' }, product_data: { name: nome } } }],
+        metadata: meta,
+        subscription_data: { metadata: meta },
+      },
+      `checkout-assin-${crypto.randomUUID()}`,
+    )
+    await d.store.registrarSessao(conta.id, s.id, email)
+    return { url: s.url }
+  }
 
   if (p.tipo === 'implantacao' || p.tipo === 'prateleira') {
     if (p.tipo === 'prateleira') {

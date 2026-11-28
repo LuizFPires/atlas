@@ -45,6 +45,10 @@ export interface Licenca {
   cancelada_em?: Date | null
   /** M31 (0034): idioma da licença, decidido na compra e fixo depois. Ausente = 'pt'. */
   idioma?: 'pt' | 'en'
+  /** Planos (0040, Luiz 28/11/2026): ausente = 'start'. */
+  plano?: 'start' | 'team' | 'master'
+  /** Ausente = 'mensal'. */
+  ciclo?: 'mensal' | 'anual'
 }
 export interface Ativacao {
   id: string
@@ -204,6 +208,10 @@ export interface Store {
   tentarEvento(chave: string, max: number, janelaMs: number, agora: Date): Promise<boolean>
   limparEventos(chave: string): Promise<void>
   ativacaoAtiva(licencaId: string): Promise<Ativacao | null>
+  /** Planos (0041): Team e Master têm mais de um computador ativo. A ativação ativa DESTE computador. */
+  ativacaoDoComputador(licencaId: string, computadorHash: string): Promise<Ativacao | null>
+  /** Todas as ativações ativas da licença (o limite do plano conta estas). */
+  ativacoesAtivas(licencaId: string): Promise<Ativacao[]>
   inserirAtivacao(licencaId: string, hash: string, quando: Date, tokenHash: string): Promise<void>
   /** Este computador já ativou (ativa ou não) OUTRA licença de degustação? Base do freio "1 degustação por computador". */
   /** Ledger durável (degustacoes_dispositivos, 0019): outro teste já usou este computador? Recebe o HMAC, nunca o hash cru. Sobrevive ao excluir-conta. */
@@ -242,6 +250,10 @@ export interface Store {
   criarCompra(c: NovaCompra): Promise<{ licenca: Licenca; nova: boolean }>
   /** M31: grava o idioma da licença (só na compra em dólar). */
   definirIdiomaLicenca(licencaId: string, idioma: 'pt' | 'en'): Promise<void>
+  /** Planos (0040): grava o plano e o ciclo da licença (na contratação e quando ele troca de plano). */
+  definirPlanoLicenca(licencaId: string, plano: 'start' | 'team' | 'master', ciclo: 'mensal' | 'anual'): Promise<void>
+  /** Lido à parte (como o idioma): sem a coluna (antes da 0040) = start mensal. */
+  planoDaLicenca(licencaId: string): Promise<{ plano: 'start' | 'team' | 'master'; ciclo: 'mensal' | 'anual' }>
   /** M31: idioma da licença ('pt' quando não houver). */
   idiomaDaLicenca(licencaId: string): Promise<'pt' | 'en'>
   /** Upsert atômico por (conta_gateway_id, gateway_ref), condicional a status <> 'estornado' (estorno nunca é sobrescrito).

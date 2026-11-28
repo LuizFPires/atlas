@@ -46,7 +46,7 @@ export async function verificar(
   const lic = cliente && (await d.store.licencaDoCliente(cliente.id))
   if (!lic) return negar()
   // Credencial: o segredo da ativação (só o hash fica guardado). Sem ela, negação genérica, sem detalhes.
-  const ativa = await d.store.ativacaoAtiva(lic.id)
+  const ativa = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
   const hashToken = await sha256(a.token_dispositivo || '-')
   if (!ativa || ativa.computador_hash !== a.computador_hash || !ativa.token_hash || !iguais(hashToken, ativa.token_hash)) return negar()
 
