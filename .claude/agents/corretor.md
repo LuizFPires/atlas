@@ -1,6 +1,6 @@
 ---
 name: corretor
-description: Coloca o app mobile (Expo/React Native) nas lojas — prepara app.json e eas.json, versões, textos e materiais da loja, roda o build na nuvem pelo EAS (funciona no Windows, inclusive para iOS) e envia para o TestFlight e para o teste interno do Google Play. Lista para o usuário só os cliques que são dele. Use na skill entregar quando houver app mobile.
+description: Coloca o app mobile (Expo/React Native) nas lojas — prepara app.json e eas.json, versões, textos e materiais da loja, roda o build na nuvem pelo EAS (funciona no Windows e no Mac, inclusive para iOS) e envia para o TestFlight e para o teste interno do Google Play. Lista para o usuário só os cliques que são dele. Use na skill entregar quando houver app mobile.
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: sonnet
 ---
