@@ -242,3 +242,47 @@ describe('destravar a obra pelo celular', () => {
     expect((await pc('/celular/momento', { obra_id: 'ponto', momento: { t: Array.from({ length: 60 }, () => 'x'.repeat(600)) } })).status).toBe(400)
   })
 })
+
+describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, teste, repetir)', () => {
+  const CIFRA = { k: 'A'.repeat(344), iv: 'B'.repeat(16), c: 'C'.repeat(64) }
+  it('cada pedido novo chega ao notebook conferido', async () => {
+    const { pc, cel } = await preparar()
+    const pedidos: [string, object, object][] = [
+      ['ligar_conta', { conta: 'github', x: 1 }, { conta: 'github' }],
+      ['chave_conta', { conta: 'supabase', cifra: CIFRA }, { conta: 'supabase', cifra: CIFRA }],
+      ['ocorrencia', { id: 3, acao: 'resolver', cifra: CIFRA }, { id: 3, acao: 'resolver', cifra: CIFRA }],
+      ['ocorrencia', { id: 3, acao: 'adiar', cifra: CIFRA }, { id: 3, acao: 'adiar' }],
+      ['trava', { id: 7, acao: 'publico' }, { id: 7, acao: 'publico' }],
+      ['publicar', { acao: 'colocar', nome: ' Barbearia-do-Ze ' }, { acao: 'colocar', nome: 'barbearia-do-ze' }],
+      ['publicar', { acao: 'agora', nome: 'x' }, { acao: 'agora' }],
+      ['mudanca', { etapa: 'entender', texto: 'Bloquear a agenda nos feriados' }, { etapa: 'entender', texto: 'Bloquear a agenda nos feriados' }],
+      ['mudanca', { etapa: 'descartar', id: 'p-12' }, { etapa: 'descartar', id: 'p-12' }],
+      ['teste_pausa', { teste: 2, pausar: true }, { teste: 2, pausar: true }],
+      ['construir', { modo: 'auto', tampa: true }, { modo: 'auto', tampa: true }],
+      ['repetir', { qualquer: 'coisa' }, {}],
+      ['modo', { modo: 'passo' }, { modo: 'passo' }],
+    ]
+    for (const [tipo, dados] of pedidos) expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status, tipo).toBe(200)
+    const s = await (await pc('/celular/sinal', { ocupado: null })).json()
+    const s2 = await (await pc('/celular/sinal', { ocupado: null })).json()
+    expect([...s.pedidos, ...s2.pedidos].map((p: { tipo: string; dados: unknown }) => [p.tipo, p.dados])).toEqual(pedidos.map(([t, , d]) => [t, d]))
+  })
+
+  it('recusa o que não confere (conta errada, chave sem cifra, nome inválido, etapa desconhecida)', async () => {
+    const { cel } = await preparar()
+    const ruins: [string, object][] = [
+      ['ligar_conta', { conta: 'supabase' }],
+      ['chave_conta', { conta: 'supabase', chave: 'sbp_123' }],
+      ['chave_conta', { conta: 'supabase', cifra: { ...CIFRA, c: 'não é base64' } }],
+      ['ocorrencia', { id: 'x', acao: 'resolver' }],
+      ['trava', { id: 1, acao: 'site' }],
+      ['publicar', { acao: 'colocar', nome: '-ruim-' }],
+      ['publicar', { acao: 'apagar' }],
+      ['mudanca', { etapa: 'apagar' }],
+      ['mudanca', { etapa: 'entender', texto: 'x' }],
+      ['teste_pausa', { teste: 2 }],
+      ['modo', { modo: 'rapido' }],
+    ]
+    for (const [tipo, dados] of ruins) expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status, `${tipo} ${JSON.stringify(dados)}`).toBe(400)
+  })
+})

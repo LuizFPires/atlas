@@ -1,5 +1,5 @@
 // M33 — o notebook executando os pedidos que vêm do celular (o Claude é sempre o do cliente, aqui no computador).
-import { type MomentoCelular, criarExecutorRemoto, criarMemoriaRemotoFixture, type CanalRemoto, type PedidoRemoto, type ProjetoRemoto } from './celular-remoto'
+import { type MomentoCelular, type NotebookCelular, criarExecutorRemoto, criarMemoriaRemotoFixture, type CanalRemoto, type PedidoRemoto, type ProjetoRemoto } from './celular-remoto'
 import { criarObrasFixture } from './ponte-obras'
 import { criarPrototipoFixture } from './ponte-prototipo'
 import { criarEstiloFixture } from './ponte-estilo'
@@ -11,6 +11,12 @@ import type { ObraStatus } from '../web/obras-status'
 import { criarTestarFixture } from './ponte-testar'
 import { criarAjudaFixture } from './ponte-ajuda'
 import type { ResumoTesteCelular } from './teste-celular'
+import { criarLigarContasFixture } from './ponte-ligar-contas'
+import { criarOcorrenciasFixture, OCORRENCIA_EXEMPLO } from './ponte-ocorrencia'
+import { criarTravasFixture } from './ponte-travas'
+import { criarNoArFixture } from './ponte-no-ar'
+import { criarLicencaFixture, criarPosObraFixture } from './ponte-posobra'
+import { cifrarParaNotebook, criarChaveDoNotebook } from './cifra-celular'
 
 const JPG = 'data:image/jpeg;base64,/9j/4AAQ'
 const relato = 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado no caderno.'
@@ -308,5 +314,169 @@ describe('destravar a obra pelo celular', () => {
     await ex.batida(); await ex.ocioso()
     expect(conversar).toHaveBeenCalledWith(expect.objectContaining({ pasta: t.pasta, erro: expect.objectContaining({ detalhe: expect.stringContaining('Os testes da etapa 10 falharam.') }) }), [], 'Por que parou?')
     expect(t.momentos.at(-1)!.m.ajuda.map((x) => x.de)).toEqual(['cliente', 'atlas'])
+  })
+})
+
+describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste, repetir)', () => {
+  async function completo(fila: PedidoRemoto[][] = []) {
+    const m = montar(fila)
+    const momentos: Array<{ obra: string; m: MomentoCelular }> = []
+    const notebooks: NotebookCelular[] = []
+    m.canal.momento = async (obra, x) => { momentos.push({ obra, m: structuredClone(x) }) }
+    m.canal.notebook = async (n) => { notebooks.push(structuredClone(n)) }
+    const contas = criarLigarContasFixture()
+    const aposLigar = vi.fn(async () => ({ servicos: ['github'], continuou: true }))
+    const ocorrencias = criarOcorrenciasFixture()
+    const travas = criarTravasFixture()
+    const noAr = criarNoArFixture({ passoMs: 1 })
+    const posobra = criarPosObraFixture()
+    const licenca = criarLicencaFixture()
+    const tampa = { ajustada: vi.fn(async () => false), ajustar: vi.fn(async () => ({ ok: true as const })) }
+    const par = await criarChaveDoNotebook()
+    const ex = criarExecutorRemoto({ ...m.pontes, testar: criarTestarFixture(), contas: { ...contas, aposLigar }, ocorrencias, travas, noAr, posobra, licenca, tampa, chave: async () => par }, m.canal, m.memoria)
+    const pasta = (await m.pontes.obras.criarSubpasta('barbearia')).pasta
+    return { ...m, ex, momentos, notebooks, contas, aposLigar, ocorrencias, travas, noAr, posobra, licenca, tampa, par, pasta }
+  }
+  const ped = (n: number, tipo: PedidoRemoto['tipo'], dados: Record<string, unknown> = {}, obra_id = 'barbearia') => pedido({ id: String(n).repeat(32), tipo, obra_id, dados })
+
+  test('o notebook publica as contas e a chave pública; ligar o GitHub pelo celular mostra o código e, confirmado, a obra continua', async () => {
+    const t = await completo([[ped(1, 'ligar_conta', { conta: 'github' })], []])
+    await t.ex.publicarStatus()
+    expect(t.notebooks.at(-1)).toEqual(expect.objectContaining({ contas: expect.objectContaining({ github: { ligado: false, usuario: null } }), login: null, chave: t.par.publica }))
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.notebooks.at(-1)!.login).toEqual({ conta: 'github', codigo: '4F2A-9C1B' })
+    t.contas.confirmar('github')
+    await t.ex.batida()
+    expect(t.notebooks.at(-1)!.login).toBeNull()
+    expect(t.notebooks.at(-1)!.contas!.github.ligado).toBe(true)
+    expect(t.aposLigar).toHaveBeenCalledWith(t.pasta)
+  })
+
+  test('chave do Supabase chega cifrada: o notebook abre e guarda; cifrada para outro par (Atlas reaberto), pede para mandar de novo', async () => {
+    const t = await completo()
+    const certa = await cifrarParaNotebook(t.par.publica, 'sbp_' + 'b'.repeat(40))
+    const errada = await cifrarParaNotebook((await criarChaveDoNotebook()).publica, 'sbp_' + 'c'.repeat(40))
+    const fila = [[ped(1, 'chave_conta', { conta: 'supabase', cifra: errada })], [ped(2, 'chave_conta', { conta: 'supabase', cifra: certa })]]
+    const ex = criarExecutorRemoto({ ...t.pontes, contas: { ...t.contas, aposLigar: t.aposLigar }, chave: async () => t.par }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro', mensagem: expect.stringMatching(/Mande de novo/) }))
+    expect((await t.contas.situacao()).supabase.ligado).toBe(false)
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    expect((await t.contas.situacao()).supabase.ligado).toBe(true)
+    expect(t.aposLigar).toHaveBeenCalledWith(t.pasta)
+  })
+
+  test('ocorrência: o celular vê o passo a passo e resolve com a chave cifrada; "Fazer depois" adia', async () => {
+    const t = await completo()
+    t.ocorrencias.simular.abrir(OCORRENCIA_EXEMPLO)
+    t.pontes.painel.simular.pararPor('voce')
+    await t.ex.publicarStatus()
+    expect(t.momentos.at(-1)!.m.ocorrencia).toEqual(expect.objectContaining({ id: OCORRENCIA_EXEMPLO.id, titulo: OCORRENCIA_EXEMPLO.titulo, passos: expect.arrayContaining([expect.objectContaining({ titulo: 'Abra o Meta Business' })]) }))
+    const cifra = await cifrarParaNotebook(t.par.publica, 'EAAchave')
+    const ex = criarExecutorRemoto({ ...t.pontes, ocorrencias: t.ocorrencias, chave: async () => t.par }, { ...t.canal, sinal: (() => { let v = true; return async () => (v ? (v = false, [ped(1, 'ocorrencia', { id: OCORRENCIA_EXEMPLO.id, acao: 'resolver', cifra })]) : []) })() }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(t.ocorrencias.chamadas).toContain('resolver')
+    expect(t.ocorrencias.segredosEntregues).toBe(1)
+  })
+
+  test('trava do GitHub: o celular recebe a trava e "deixar público" chega ao notebook', async () => {
+    const t = await completo([[ped(1, 'trava', { id: 9, acao: 'publico' })]])
+    const ler = t.pontes.painel.ler.bind(t.pontes.painel)
+    t.pontes.painel.ler = async (p: string) => ({ ...(await ler(p)), trava: { id: 9, tipo: 'github-minutos', servico: 'GitHub', liberaEm: null } })
+    const ex = criarExecutorRemoto({ ...t.pontes, travas: t.travas }, { ...t.canal, momento: t.canal.momento, sinal: (() => { let v = true; return async () => (v ? (v = false, [ped(1, 'trava', { id: 9, acao: 'publico' })]) : []) })() }, t.memoria)
+    await ex.publicarStatus()
+    expect(t.momentos.at(-1)!.m.trava).toEqual(expect.objectContaining({ tipo: 'github-minutos' }))
+    await ex.batida(); await ex.ocioso()
+    expect(t.travas.publicas).toEqual([t.pasta])
+  })
+
+  test('obra pronta: o celular recebe o nome sugerido e coloca no ar; nome ocupado vira frase de leigo', async () => {
+    const t = await completo([[ped(1, 'publicar', { acao: 'colocar', nome: 'barbearia-do-ze' })]])
+    t.pontes.painel.simular.concluirObra()
+    await t.ex.publicarStatus()
+    expect(t.momentos.at(-1)!.m.noar).toEqual(expect.objectContaining({ fase: 'parado', endereco: null }))
+    const iniciar = vi.spyOn(t.noAr, 'iniciar')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(iniciar).toHaveBeenCalledWith(t.pasta, 'barbearia-do-ze')
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    iniciar.mockRejectedValueOnce(new Error('nome-ocupado'))
+    const ex = criarExecutorRemoto({ ...t.pontes, noAr: t.noAr }, { ...t.canal, sinal: (() => { let v = true; return async () => (v ? (v = false, [ped(2, 'publicar', { acao: 'colocar', nome: 'ocupado' })]) : []) })() }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro', mensagem: 'Esse endereço já é de outra pessoa. Escolha outro nome.' }))
+  })
+
+  test('mudança depois de pronta: entender mostra o plano no celular; "Pode fazer" executa com a licença conferida', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Bloquear a agenda nos feriados' })], [ped(2, 'mudanca', { etapa: 'fazer' })]])
+    t.pontes.painel.simular.concluirObra()
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.momentos.at(-1)!.m.mudanca!.plano).toEqual(expect.objectContaining({ entendi: expect.any(String), passos: expect.any(Array) }))
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.licenca.chamadas).toBe(1)
+    expect(t.posobra.executados.map((p) => p.texto)).toEqual(['Bloquear a agenda nos feriados'])
+    expect(t.momentos.at(-1)!.m.mudanca!.plano).toBeNull()
+  })
+
+  test('sem licença em dia, a mudança não roda e o celular recebe o recado', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Mudar a cor do botão' }), ped(2, 'mudanca', { etapa: 'fazer' })]])
+    t.licenca.motivo = 'atrasada'
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('erro')
+    expect(t.posobra.executados).toHaveLength(0)
+  })
+
+  test('construir pelo celular ajusta a tampa quando a pessoa pede; "Tentar de novo" religa a linha', async () => {
+    const t = await completo()
+    t.memoria.gravar({ c1: { pasta: t.pasta, nome: 'Barbearia' } })
+    const fila = [[ped(1, 'construir', { modo: 'auto', tampa: true }, 'c1')], [ped(2, 'continuar', {}, 'c1')]]
+    const ex = criarExecutorRemoto({ ...t.pontes, tampa: t.tampa }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso(); await ex.batida(); await ex.ocioso()
+    expect(t.tampa.ajustar).toHaveBeenCalledTimes(1)
+    expect(t.pontes.painel.chamadas).toContain('continuar')
+    expect(t.respostas.map((r) => r.estado)).toEqual(['feito', 'feito'])
+  })
+
+  test('modo: o celular troca para etapa por etapa e o momento diz o modo atual', async () => {
+    const t = await completo([[ped(1, 'modo', { modo: 'passo' })]])
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(await t.pontes.modos.ler(t.pasta)).toBe('passo-a-passo')
+    expect(t.pontes.painel.modoAplicado).toBe('passo-a-passo')
+    expect(t.momentos.at(-1)!.m.modo).toBe('passo')
+  })
+
+  test('o teste da ideia pausa pelo celular', async () => {
+    const t = await completo([[ped(1, 'teste_pausa', { teste: 1, pausar: true })]])
+    const testar = criarTestarFixture()
+    await testar.iniciar(t.pasta, { quantidade: 100 })
+    const pausar = vi.spyOn(testar, 'pausar')
+    const ex = criarExecutorRemoto({ ...t.pontes, testar }, { ...t.canal, sinal: (() => { let v = true; return async () => (v ? (v = false, [ped(1, 'teste_pausa', { teste: 2, pausar: true })]) : []) })() }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(pausar).toHaveBeenCalledWith(t.pasta, 2)
+  })
+
+  test('"Tentar de novo" roda outra vez o último pedido que deu erro nesta obra', async () => {
+    const t = await completo([[ped(1, 'trava', { id: 1, acao: 'publico' })], [ped(2, 'repetir')]])
+    let falhar = true
+    const travas = { deixarPublico: vi.fn(async () => { if (falhar) { falhar = false; throw new Error('x') } return { ok: true as const } }) }
+    const fila = [[ped(1, 'trava', { id: 1, acao: 'publico' })], [ped(2, 'repetir')]]
+    const ex = criarExecutorRemoto({ ...t.pontes, travas }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    await ex.batida(); await ex.ocioso()
+    expect(travas.deixarPublico).toHaveBeenCalledTimes(2)
+    expect(t.respostas.map((r) => r.estado)).toEqual(['erro', 'feito'])
+  })
+
+  test('obra começada no computador, com telas e sem construção: aparece no celular para aprovar', async () => {
+    const t = await completo()
+    await t.pontes.prototipo.desenhar(t.pasta, 'Barbearia', null, 'agenda')
+    const situacao = vi.fn(async () => ({ estilo: true, prototipo: true, marca: false, plano: false }))
+    const ler = t.pontes.painel.ler.bind(t.pontes.painel)
+    const painel = { ...t.pontes.painel, ler: async (p: string) => ({ ...(await ler(p)), tarefas: 0 }) }
+    const ex = criarExecutorRemoto({ ...t.pontes, painel, obras: { ...t.pontes.obras, situacao } }, t.canal, t.memoria)
+    await ex.publicarStatus()
+    expect(t.projetos.at(-1)).toEqual(expect.objectContaining({ obra: t.pasta, p: expect.objectContaining({ fase: 'telas_prontas' }) }))
+    expect(t.memoria.ler()[t.pasta]).toEqual(expect.objectContaining({ pasta: t.pasta, doNotebook: true }))
+    await ex.publicarStatus()
+    expect(t.projetos.filter((p) => p.obra === t.pasta)).toHaveLength(1)
   })
 })

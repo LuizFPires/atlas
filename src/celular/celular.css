@@ -195,3 +195,15 @@
 .cel-folha__in-campo { display: flex; gap: 8px; align-items: center; }
 .cel-folha__in-campo input { flex: 1; min-width: 0; height: 48px; border-radius: 24px; border: 1px solid var(--cardB); background: #16181B; color: var(--text); padding: 0 16px; font: 400 16px 'Geist', sans-serif; }
 .cel-folha__enviar { width: auto; padding: 0 16px; height: 48px; }
+/* Tudo pelo celular (28/11/2026): contas, ocorrência, colocar no ar e mudanças. */
+a.cel-botao, .cel a.cel-botao { text-decoration: none; box-sizing: border-box; color: var(--onLime); }
+a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text); }
+.cel-contas__item { gap: 10px; }
+.cel-contas__codigo { font: 600 30px 'Geist Mono', monospace; letter-spacing: .12em; text-align: center; padding: 12px; border-radius: 12px; background: var(--input); border: 1px dashed var(--cardB); user-select: all; }
+.cel-ocorrencia__passos { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; color: var(--mute); }
+.cel-ocorrencia__passos b { color: var(--text); }
+.cel-mudancas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cel-mudancas li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--cardB); }
+.cel-mudancas li > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.cel-mudancas small { color: var(--mute); font-size: 12px; }
+.cel a.cel-momento__opcao { color: var(--text); text-decoration: none; }

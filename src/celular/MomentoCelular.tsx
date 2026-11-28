@@ -14,7 +14,7 @@ export function precisaAgir(m: MomentoCelular | null | undefined): m is MomentoC
   return !!m && (m.nivel === 'precisa' || m.nivel === 'defeito' || (m.nivel === 'esperando' && m.acoes.includes('tentar')))
 }
 
-export function CartaoMomento({ m, ligado, pedir }: { m: MomentoCelular; ligado: boolean; pedir: Pedir }) {
+export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onContas?: () => void; /** O motivo já aparece em outro cartão (ocorrência): só os botões. */ soBotoes?: boolean }) {
   const [enviado, setEnviado] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [indo, setIndo] = useState(false)
@@ -26,10 +26,12 @@ export function CartaoMomento({ m, ligado, pedir }: { m: MomentoCelular; ligado:
   const quando = ligado ? 'O notebook faz em até 20 segundos.' : 'O notebook está desligado: ele faz assim que ligar.'
   const aviso = m.nivel === 'precisa' || m.nivel === 'defeito'
   return (
-    <section className={`cel-cartao cel-momento${aviso ? ' cel-cartao--aviso' : ''}`} aria-label="O que a obra precisa">
-      <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />{m.selo}</span>
-      <b className="cel-momento__tit">{m.titulo}</b>
-      {m.texto && <span className="cel-momento__txt">{m.texto}</span>}
+    <section className={`cel-cartao cel-momento${aviso && !soBotoes ? ' cel-cartao--aviso' : ''}`} aria-label="O que a obra precisa">
+      {!soBotoes && <>
+        <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />{m.selo}</span>
+        <b className="cel-momento__tit">{m.titulo}</b>
+        {m.texto && <span className="cel-momento__txt">{m.texto}</span>}
+      </>}
       {m.fala && <q className="cel-momento__fala">{m.fala}</q>}
       {m.checagens && m.checagens.length > 0 && (
         <ul className="cel-momento__chec">
@@ -50,7 +52,9 @@ export function CartaoMomento({ m, ligado, pedir }: { m: MomentoCelular; ligado:
         {(m.acoes.includes('tentar') || m.acoes.includes('continuar')) && <button type="button" className={`cel-botao${m.acoes.includes('ajuda') || m.acoes.includes('ok') ? ' cel-botao--sec' : ''}`} disabled={indo} onClick={() => void fazer('continuar', undefined, `Pedido enviado: o Atlas tenta de novo. ${quando}`)}>Tentar de novo</button>}
         {m.acoes.includes('ajuda') && <button type="button" className="cel-botao" onClick={() => setAjuda(true)}>Resolver com a Ajuda do Atlas</button>}
       </div>
-      {m.acoes.includes('contas') && <span className="cel-sub cel-momento__nota">Ligar a conta abre o site da conta no notebook. Peça à Ajuda o passo a passo; depois toque em Tentar de novo.</span>}
+      {m.acoes.includes('contas') && onContas && <button type="button" className="cel-botao" onClick={onContas}>Ligar {m.conta ? `o ${m.conta}` : 'a conta'} pelo celular</button>}
+      {m.acoes.includes('planos') && <a className="cel-botao cel-botao--sec" href="https://claude.ai/upgrade" target="_blank" rel="noopener noreferrer">Ver os planos do Claude ↗</a>}
+      {m.acoes.includes('ok') && m.acoes.includes('teste') && <span className="cel-sub cel-momento__nota">A versão de teste roda só dentro do notebook. Se preferir, siga e confira depois: dá para pedir mudança quando quiser.</span>}
       {enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}
       {erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}
       {ajuda && <FolhaAjuda m={m} ligado={ligado} pedir={pedir} onFechar={() => setAjuda(false)} />}

@@ -1,10 +1,10 @@
 // M33 — o lado do notebook nas rotas do celular. As chamadas passam pelo processo principal (fetchPelaPonte), com a credencial
 // da ativação só no cabeçalho X-Atlas-Dispositivo. A licença é decidida no servidor. Pedido com formato estranho é descartado.
 import { cabecalhoDispositivo, lerAtivacao } from './ativacao-api'
-import type { CanalRemoto, PedidoRemoto, TipoPedido } from './celular-remoto'
+import { ID_NOTEBOOK, TIPOS_PEDIDO_REMOTO, type CanalRemoto, type PedidoRemoto, type TipoPedido } from './celular-remoto'
 import type { PonteDesktop } from './ponte'
 
-const TIPOS: TipoPedido[] = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda']
+const TIPOS: readonly TipoPedido[] = TIPOS_PEDIDO_REMOTO
 
 function pedidoValido(x: unknown): x is PedidoRemoto {
   if (!x || typeof x !== 'object') return false
@@ -42,6 +42,7 @@ export function criarCanalRemotoApi(ponte: Pick<PonteDesktop, 'cofre' | 'hashCom
     },
     async status(obras) { await postar('/status-obras/publicar', { obras }) },
     async momento(obraId, m) { await postar('/celular/momento', { obra_id: obraId, momento: m }) },
+    async notebook(n) { await postar('/celular/momento', { obra_id: ID_NOTEBOOK, momento: n }) },
     async teste(obraId, resumo) { await postar('/celular/teste', { obra_id: obraId, teste: resumo }) },
   }
 }

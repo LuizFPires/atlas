@@ -1,0 +1,257 @@
+// Tudo que faz a obra andar também pelo celular (Luiz, 28/11/2026: "ele está longe do notebook, a obra parou, ele pode dar
+// sequência por aqui e fazer a coisa progredir"). Cada cartão é o MESMO passo do Atlas no computador, feito de longe:
+//  - Contas do notebook: GitHub e Vercel pelo código (o site abre no celular), Supabase pela chave cifrada para o notebook;
+//  - Trava de uma conta: a ficha do computador, com os sites abertos aqui e "deixar público";
+//  - Ocorrência ("só você pode fazer"): o passo a passo, a chave cifrada, "Já fiz" e "Fazer depois";
+//  - Colocar no ar / publicar a versão nova / corrigir a vistoria;
+//  - Pedir mudança depois de pronta (o Atlas explica antes, você dá o OK) e publicar ou descartar o que ficou pronto.
+// Nada aqui faz o trabalho: o celular deixa o pedido e o notebook faz, com o Claude do cliente.
+import { useId, useState } from 'react'
+import { Icone } from '../ui/Icone'
+import { Microfone, useVoz } from '../ui'
+import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } from '../app/celular-remoto'
+import { cifrarParaNotebook } from '../app/cifra-celular'
+import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
+import type { TipoPedido } from './api'
+
+export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
+
+/** Sites oficiais onde a pessoa confirma o código (os mesmos que o Atlas abre ao lado no computador). */
+export const SITE_CODIGO = { github: 'https://github.com/login/device', hosp: 'https://vercel.com/device' } as const
+export const SITE_CHAVE_SUPABASE = 'https://supabase.com/dashboard/account/tokens'
+const NOME_CONTA = { github: 'GitHub (o cofre do código)', hosp: 'Vercel (a vitrine)', supabase: 'Supabase (o caderno de dados)' } as const
+
+/** Mandar um pedido com o recado de "enviado" e o erro em português. */
+function useEnviar(pedir: Pedir, ligado: boolean) {
+  const [indo, setIndo] = useState(false)
+  const [enviado, setEnviado] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const quando = ligado ? 'O notebook faz em até 20 segundos.' : 'O notebook está desligado: ele faz assim que ligar.'
+  const fazer = async (tipo: TipoPedido, dados: Record<string, unknown> | undefined, recado: string) => {
+    setIndo(true); setErro(null)
+    try { await pedir(tipo, dados); setEnviado(`${recado} ${quando}`) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora. Tente de novo.') } finally { setIndo(false) }
+  }
+  const avisos = <>{enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}{erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}</>
+  return { indo, fazer, avisos, setErro }
+}
+
+/** Faltam contas para a obra (GitHub, Vercel e Supabase)? */
+export function contasFaltando(nb: NotebookCelular | null | undefined): ('github' | 'hosp' | 'supabase')[] {
+  if (!nb?.contas) return []
+  return (['github', 'hosp', 'supabase'] as const).filter((c) => !nb.contas![c].ligado)
+}
+
+// ── Contas do notebook ──
+export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: NotebookCelular | null | undefined; ligado: boolean; pedir: Pedir; onFechar: () => void }) {
+  const { indo, fazer, avisos, setErro } = useEnviar(pedir, ligado)
+  const [chave, setChave] = useState('')
+  const [copiado, setCopiado] = useState(false)
+  const idChave = useId()
+  const c = notebook?.contas
+  const login = notebook?.login ?? null
+  const mandarChave = async () => {
+    const t = chave.trim()
+    if (!/^sbp_[A-Za-z0-9]{20,}$/.test(t)) { setErro('Essa chave não tem o formato do Supabase: ela começa com sbp_. Copie de novo no site.'); return }
+    if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
+    const cifra = await cifrarParaNotebook(notebook.chave, t)
+    await fazer('chave_conta', { conta: 'supabase', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
+    setChave('')
+  }
+  return (
+    <div className="cel-folha" role="dialog" aria-label="Contas do notebook">
+      <div className="cel-folha__fundo" onClick={onFechar} />
+      <div className="cel-folha__in">
+        <span className="cel-folha__alca" aria-hidden="true" />
+        <div className="cel-folha__topo"><span className="cel-rotulo">Contas do notebook</span><button type="button" className="cel-voltar" aria-label="Fechar as contas" onClick={onFechar}>✕</button></div>
+        <div className="cel-folha__chat">
+          {!c && <p className="cel-texto">{ligado ? 'Este notebook ainda não manda as contas para o celular. Atualize o Atlas no computador.' : 'O notebook está desligado. As contas aparecem quando ele ligar.'}</p>}
+          {c && (['github', 'hosp'] as const).map((k) => (
+            <section key={k} className="cel-cartao cel-contas__item" aria-label={NOME_CONTA[k]}>
+              <span className="cel-forte">{NOME_CONTA[k]}</span>
+              {c[k].ligado
+                ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada{c[k].usuario ? ` como ${c[k].usuario}` : ''}</span>
+                : login?.conta === k
+                  ? <>
+                      <span className="cel-sub">1. Toque em “Copiar o código”. 2. Abra o site, cole o código e confirme. A conta liga sozinha aqui.</span>
+                      <b className="cel-contas__codigo" aria-label={`Código: ${login.codigo}`}>{login.codigo}</b>
+                      <div className="cel-momento__acoes">
+                        <button type="button" className="cel-botao cel-botao--sec" onClick={() => { void navigator.clipboard?.writeText(login.codigo).then(() => setCopiado(true), () => {}) }}>{copiado ? 'Copiado ✓' : 'Copiar o código'}</button>
+                        <a className="cel-botao" href={SITE_CODIGO[k]} target="_blank" rel="noopener noreferrer">Abrir o site ↗</a>
+                      </div>
+                    </>
+                  : <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('ligar_conta', { conta: k }, 'Pedido enviado: o código aparece aqui.')}>Ligar {k === 'github' ? 'o GitHub' : 'a Vercel'}</button>}
+            </section>
+          ))}
+          {c && (
+            <section className="cel-cartao cel-contas__item" aria-label={NOME_CONTA.supabase}>
+              <span className="cel-forte">{NOME_CONTA.supabase}</span>
+              {c.supabase.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada</span> : <>
+                <span className="cel-sub">1. Abra o site e crie uma chave (Generate new token). 2. Copie e cole aqui. Ela vai trancada: só o seu notebook abre.</span>
+                <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_SUPABASE} target="_blank" rel="noopener noreferrer">Abrir o site do Supabase ↗</a>
+                <div className="cel-campo"><label htmlFor={idChave} className="cel-rotulo">Chave do Supabase</label><input id={idChave} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} placeholder="sbp_…" /></div>
+                <button type="button" className="cel-botao" disabled={indo || !chave.trim()} onClick={() => void mandarChave()}>Mandar a chave para o notebook</button>
+              </>}
+            </section>
+          )}
+          {notebook?.loginErro && <p role="alert" className="cel-sub cel-erro">{notebook.loginErro}</p>}
+          {avisos}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Trava de uma conta (a obra continua; a ficha explica) ──
+export function CartaoTrava({ trava, ligado, pedir, onContas }: { trava: TravaObra; ligado: boolean; pedir: Pedir; onContas: () => void }) {
+  const f = fichaDaTrava(trava)
+  const { indo, fazer, avisos } = useEnviar(pedir, ligado)
+  const [confirmar, setConfirmar] = useState(false)
+  const [fechada, setFechada] = useState(false)
+  if (fechada) return null
+  const site = SITE_DA_TRAVA[trava.tipo]
+  return (
+    <section className={`cel-cartao cel-momento${f.precisaDeVoce ? ' cel-cartao--aviso' : ''}`} aria-label="Aviso de uma conta">
+      <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />{f.selo}</span>
+      <b className="cel-momento__tit">{f.titulo}</b>
+      {f.blocos.slice(0, 2).map((b) => <span key={b.rotulo} className="cel-momento__txt"><b>{/[?:]$/.test(b.rotulo) ? `${b.rotulo} ` : `${b.rotulo}: `}</b>{b.texto}</span>)}
+      <div className="cel-momento__opcoes" role="group" aria-label="O que você pode fazer">
+        {f.opcoes.map((o) => {
+          const acao = () => {
+            if (o.acao === 'feito' || o.acao === 'depois') setFechada(true)
+            else if (o.acao === 'ligar') onContas()
+            else if (o.acao === 'publico') setConfirmar(true)
+          }
+          const conteudo = <><b>{o.nome}{o.recomendado ? ' · recomendado' : ''}</b><span>{o.desc}</span></>
+          return o.acao === 'site' && site
+            ? <a key={o.nome} className="cel-momento__opcao" href={site} target="_blank" rel="noopener noreferrer">{conteudo}</a>
+            : <button key={o.nome} type="button" disabled={indo} className={`cel-momento__opcao${o.recomendado ? ' cel-momento__opcao--rec' : ''}`} onClick={acao}>{conteudo}</button>
+        })}
+      </div>
+      {confirmar && (
+        <div className="cel-cartao cel-cartao--aviso">
+          <span className="cel-momento__txt">O código do sistema fica visível para qualquer pessoa enquanto estiver público. O Atlas volta para privado sozinho quando o GitHub liberar.</span>
+          <div className="cel-momento__acoes">
+            <button type="button" className="cel-botao cel-botao--sec" onClick={() => setConfirmar(false)}>Agora não</button>
+            <button type="button" className="cel-botao" disabled={indo} onClick={() => { setConfirmar(false); void fazer('trava', { id: trava.id, acao: 'publico' }, 'Pedido enviado: o projeto fica público até o GitHub liberar.') }}>Deixar público</button>
+          </div>
+        </div>
+      )}
+      {avisos}
+    </section>
+  )
+}
+
+// ── Ocorrência: só o dono resolve (F11) ──
+export function CartaoOcorrencia({ oc, notebook, ligado, pedir }: { oc: OcorrenciaCelular; notebook: NotebookCelular | null | undefined; ligado: boolean; pedir: Pedir }) {
+  const { indo, fazer, avisos, setErro } = useEnviar(pedir, ligado)
+  const [chave, setChave] = useState('')
+  const id = useId()
+  const resolver = async () => {
+    if (oc.campo) {
+      const t = chave.trim()
+      if (!t) { setErro('Cole a chave antes de mandar.'); return }
+      if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
+      await fazer('ocorrencia', { id: oc.id, acao: 'resolver', cifra: await cifrarParaNotebook(notebook.chave, t) }, 'A chave foi, trancada: só o seu notebook abre. A obra continua sozinha.')
+      setChave('')
+    } else await fazer('ocorrencia', { id: oc.id, acao: 'resolver' }, 'Combinado: a obra continua sozinha.')
+  }
+  return (
+    <section className="cel-cartao cel-momento cel-cartao--aviso" aria-label="Só você pode fazer">
+      <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />Só você pode fazer · ~{oc.minutos || 5} min</span>
+      <b className="cel-momento__tit">{oc.titulo}</b>
+      {oc.motivo && <span className="cel-momento__txt">{oc.motivo}</span>}
+      {oc.passos.length > 0 && <ol className="cel-ocorrencia__passos">{oc.passos.map((p) => <li key={p.titulo}><b>{p.titulo}</b>{p.desc ? ` ${p.desc}` : ''}</li>)}</ol>}
+      {oc.campo && <div className="cel-campo"><label htmlFor={id} className="cel-rotulo">{oc.campo.rotulo}</label><input id={id} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} placeholder={oc.campo.dica} /><span className="cel-sub">Vai trancada: só o seu notebook abre. O servidor do Atlas não vê.</span></div>}
+      <div className="cel-momento__acoes">
+        <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer('ocorrencia', { id: oc.id, acao: 'adiar' }, 'Combinado: a obra segue com o que não depende disso.')}>Fazer depois</button>
+        <button type="button" className="cel-botao" disabled={indo} onClick={() => void resolver()}>{oc.campo ? 'Mandar e continuar' : 'Já fiz'}</button>
+      </div>
+      {avisos}
+    </section>
+  )
+}
+
+// ── Colocar no ar ──
+export function CartaoNoAr({ noar, ligado, pedir, onContas }: { noar: NoArCelular; ligado: boolean; pedir: Pedir; onContas: () => void }) {
+  const { indo, fazer, avisos, setErro } = useEnviar(pedir, ligado)
+  const [nome, setNome] = useState(noar.nome ?? noar.sugestao ?? '')
+  const id = useId()
+  const colocar = (n: string) => {
+    const v = n.trim().toLowerCase()
+    if (!/^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?$/.test(v)) { setErro('Use só letras minúsculas, números e hífen (de 3 a 50 letras).'); return }
+    void fazer('publicar', { acao: 'colocar', nome: v }, `Pedido enviado: o Atlas coloca no ar em ${v}.vercel.app.`)
+  }
+  const rodando = noar.fase === 'rodando' || noar.fase === 'corrigindo'
+  return (
+    <section className="cel-cartao cel-momento" aria-label="Colocar no ar">
+      <span className="cel-forte cel-momento__selo"><Icone nome="play" />{noar.fase === 'noar' ? 'No ar' : 'Colocar no ar'}</span>
+      {noar.fase === 'noar' && noar.endereco && <>
+        <b className="cel-momento__tit">O sistema está no ar.</b>
+        <a className="cel-link" href={noar.endereco} target="_blank" rel="noopener noreferrer">{noar.endereco.replace(/^https:\/\//, '')} ↗</a>
+        {noar.novidade
+          ? <><span className="cel-momento__txt">Tem mudança nova pronta que ainda não está no ar.</span><button type="button" className="cel-botao" disabled={indo} onClick={() => colocar(noar.nome ?? '')}>Publicar a versão nova</button></>
+          : <span className="cel-sub">Tudo o que está pronto já está no ar.</span>}
+      </>}
+      {noar.fase === 'parado' && <>
+        <b className="cel-momento__tit">A obra está pronta. Falta colocar no ar.</b>
+        <span className="cel-momento__txt">De graça, num endereço .vercel.app, nas suas contas. Leva uns 10 minutos.</span>
+        {noar.aviso && <p className="cel-sub cel-erro" role="alert">{noar.aviso} {/Supabase \(o caderno/.test(noar.aviso) && <button type="button" className="cel-link" onClick={onContas}>Ligar agora</button>}</p>}
+        <div className="cel-campo"><label htmlFor={id} className="cel-rotulo">Endereço</label><input id={id} value={nome} onChange={(e) => setNome(e.target.value)} autoCapitalize="none" spellCheck={false} /><span className="cel-sub">{(nome.trim() || 'nome').toLowerCase()}.vercel.app</span></div>
+        <button type="button" className="cel-botao" disabled={indo || !nome.trim()} onClick={() => colocar(nome)}>Colocar no ar</button>
+      </>}
+      {(rodando || noar.fase === 'vistoria' || noar.fase === 'erro') && <>
+        <b className="cel-momento__tit">{rodando ? 'Colocando no ar…' : noar.fase === 'vistoria' ? 'A vistoria achou pontos para corrigir.' : 'Colocar no ar parou.'}</b>
+        <ul className="cel-momento__chec">{noar.passos.map((p) => <li key={p.titulo} className={p.estado === 'feito' || p.estado === 'pulado' ? 'ok' : p.estado === 'erro' || p.estado === 'atencao' ? 'nao' : ''}><span aria-hidden="true">{p.estado === 'feito' ? '✓' : p.estado === 'agora' ? '…' : p.estado === 'erro' ? '✗' : '·'}</span><span>{p.titulo}</span></li>)}</ul>
+        {noar.achados.length > 0 && <ul className="cel-ocorrencia__passos">{noar.achados.map((a) => <li key={a}>{a}</li>)}</ul>}
+        {noar.erro && <span className="cel-momento__txt">{noar.erro}</span>}
+        {noar.fase === 'vistoria' && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'corrigir' }, 'Pedido enviado: o Atlas corrige e continua.')}>Corrigir e continuar</button>}
+        {noar.fase === 'erro' && <button type="button" className="cel-botao" disabled={indo || !(noar.nome ?? noar.sugestao)} onClick={() => colocar(noar.nome ?? noar.sugestao ?? '')}>Tentar de novo</button>}
+      </>}
+      {avisos}
+    </section>
+  )
+}
+
+// ── Pedir mudança depois de pronta ──
+const STATUS_MUDANCA: Record<MudancaCelular['pedidos'][number]['status'], string> = { 'no-ar': 'No ar', 'para-conferir': 'Pronta para conferir', 'em-andamento': 'Fazendo', cancelada: 'Cancelada', descartada: 'Descartada' }
+export function CartaoMudanca({ mudanca, ligado, pedir }: { mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir }) {
+  const { indo, fazer, avisos } = useEnviar(pedir, ligado)
+  const [texto, setTexto] = useState('')
+  const id = useId()
+  const { gravando, alternar, suportado } = useVoz((t) => setTexto((c) => [c, t].filter(Boolean).join(' ')))
+  const pl = mudanca?.plano ?? null
+  const prontas = (mudanca?.pedidos ?? []).filter((p) => p.status === 'para-conferir')
+  return (
+    <section className="cel-cartao cel-momento" aria-label="Pedir mudança">
+      <span className="cel-forte cel-momento__selo"><Icone nome="microfone" />Pedir mudança</span>
+      {pl ? <>
+        <b className="cel-momento__tit">O Atlas entendeu assim:</b>
+        <span className="cel-momento__txt">{pl.entendi}</span>
+        {pl.passos.length > 0 && <ol className="cel-ocorrencia__passos">{pl.passos.map((p) => <li key={p}>{p}</li>)}</ol>}
+        {pl.bloqueado ? <p className="cel-sub cel-erro" role="alert">{pl.bloqueado}</p> : <span className="cel-sub">Leva uns {pl.minutos || 30} minutos. O sistema no ar só muda quando você publicar.</span>}
+        <div className="cel-momento__acoes">
+          <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => setTexto('')}>Não era isso (escreva de novo abaixo)</button>
+          {!pl.bloqueado && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'fazer' }, 'Combinado: o Atlas começa a mudança.')}>Pode fazer</button>}
+        </div>
+      </> : <span className="cel-momento__txt">Fale ou escreva o que quer mudar. O Atlas explica o que entendeu antes de mexer em qualquer coisa.</span>}
+      <div className="cel-campo">
+        <label htmlFor={id} className="cel-rotulo">O que você quer mudar</label>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input id={id} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: bloquear a agenda nos feriados" />{suportado && <Microfone gravando={gravando} onAlternar={alternar} />}</div>
+      </div>
+      <button type="button" className="cel-botao" disabled={indo || texto.trim().length < 3} onClick={() => { void fazer('mudanca', { etapa: 'entender', texto: texto.trim() }, 'Pedido enviado: o Atlas explica o que entendeu aqui.'); setTexto('') }}>Mandar o pedido</button>
+      {(mudanca?.pedidos ?? []).length > 0 && (
+        <ul className="cel-mudancas">
+          {mudanca!.pedidos.map((p) => (
+            <li key={p.id}>
+              <span><b>{p.nome}</b><small>{STATUS_MUDANCA[p.status]}{p.fila === 'fila' ? ' · esperando a vez' : p.fila === 'agora' ? ' · agora' : ''}</small></span>
+              {p.podeCancelar && <button type="button" className="cel-link" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.')}>Cancelar</button>}
+              {p.podeDescartar && <button type="button" className="cel-link" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'descartar', id: p.id }, 'Pedido de descartar enviado.')}>Descartar</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {prontas.length > 0 && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, 'Pedido enviado: o Atlas publica as mudanças prontas.')}>Publicar agora o que está pronto</button>}
+      {avisos}
+    </section>
+  )
+}

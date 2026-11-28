@@ -15,7 +15,8 @@ import { semFaceId, type FaceId } from './faceid'
 import { predioSvg } from './predio'
 import { CartaoTestar, TelaTestar } from './TestarCelular'
 import { CartaoMomento, precisaAgir } from './MomentoCelular'
-import type { MomentoCelular } from '../app/celular-remoto'
+import type { MomentoCelular, NotebookCelular } from '../app/celular-remoto'
+import { CartaoMudanca, CartaoNoAr, CartaoOcorrencia, CartaoTrava, FolhaContas, contasFaltando } from './TudoCelular'
 import { leitorComCache } from './ponte-testar-celular'
 import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
@@ -152,10 +153,13 @@ function CartaoAvisos({ api }: { api: ApiCelular }) {
   )
 }
 
-function Obras({ api, estado, obras, nome, onNova, onAbrirObra, onAbrirProjeto, onNotebook, menu }: {
+function Obras({ api, estado, obras, nome, onNova, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook }: {
   api?: ApiCelular; estado: EstadoCelular | null; obras: ObraStatus[]; nome: string; onNova: () => void; onAbrirObra: (id: string) => void; onAbrirProjeto: (id: string) => void; onNotebook: () => void; menu: ReactNode
+  /** Pedido que vale para o notebook todo (ligar uma conta). */
+  pedirNotebook?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 }) {
   const [aba, setAba] = useState<Aba>('andamento')
+  const [contas, setContas] = useState(false)
   const idsObras = new Set(obras.map((o) => o.id))
   const projetos = (estado?.projetos ?? []).filter((p) => p.fase !== 'construindo' || !idsObras.has(p.obra_id))
   const lista: Record<Aba, Array<{ id: string; nome: string; etapa: string; selo: { texto: string; classe: string }; pct: number; quando: string; abrir: () => void }>> = {
@@ -187,6 +191,13 @@ function Obras({ api, estado, obras, nome, onNova, onAbrirObra, onAbrirProjeto, 
           </span>
           <Icone nome="chevron" style={{ transform: 'rotate(180deg)' }} />
         </button>
+        {contasFaltando(estado?.notebook).length > 0 && (
+          <button type="button" className="cel-cartao cel-cartao--aviso cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={() => setContas(true)}>
+            <span className="cel-bolinha cel-bolinha--aviso"><Icone nome="alerta" /></span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}><span className="cel-forte">Contas do notebook</span><span className="cel-sub">Falta ligar {contasFaltando(estado?.notebook).length} de 3. Dá para ligar daqui.</span></span>
+          </button>
+        )}
+        {contas && pedirNotebook && <FolhaContas notebook={estado?.notebook} ligado={!!c?.ligado} pedir={pedirNotebook} onFechar={() => setContas(false)} />}
         {api && <CartaoAvisos api={api} />}
         <button type="button" className="cel-novo" onClick={onNova}>
           <span className="cel-bolinha"><Icone nome="microfone" tamanho={24} /></span>
@@ -444,9 +455,14 @@ function NomeTela({ projeto, onVoltar, onUsar }: { projeto: Projeto; onVoltar: (
   )
 }
 
-function AprovarTela({ projeto, ligado, onVoltar, onConstruir, teste, onTestar }: { projeto: Projeto; ligado: boolean; onVoltar: () => void; onConstruir: (modo: 'auto' | 'passo') => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void }) {
+function AprovarTela({ projeto, ligado, onVoltar, onConstruir, teste, onTestar, notebook, pedir }: { projeto: Projeto; ligado: boolean; onVoltar: () => void; onConstruir: (modo: 'auto' | 'passo', tampa: boolean) => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; notebook?: NotebookCelular | null; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void> }) {
   const [modo, setModo] = useState<'auto' | 'passo'>('auto')
   const [indo, setIndo] = useState(false)
+  // As contas antes de construir (como no computador): sem elas a obra para no primeiro passo.
+  const faltam = contasFaltando(notebook)
+  const [contas, setContas] = useState(false)
+  // A tampa (TP1Tampa): o notebook trabalha com a tampa fechada, na tomada. null = não é Windows.
+  const [tampa, setTampa] = useState(true)
   return (
     <main className="cel">
       <Cabecalho rotulo="Projeto pronto" onVoltar={onVoltar} voltarRotulo="Voltar para Minhas obras" />
@@ -466,10 +482,25 @@ function AprovarTela({ projeto, ligado, onVoltar, onConstruir, teste, onTestar }
             <button key={m} type="button" className="cel-opcao" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }} aria-pressed={modo === m} onClick={() => setModo(m)}><b>{t}</b><small>{s}</small></button>
           ))}
         </div>
+        {faltam.length > 0 && (
+          <div className="cel-cartao cel-cartao--aviso">
+            <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />Falta ligar {faltam.length === 1 ? 'uma conta' : `${faltam.length} contas`}</span>
+            <span className="cel-momento__txt">A obra guarda o código no GitHub, publica na Vercel e guarda os dados no Supabase, tudo nas suas contas. Dá para ligar daqui.</span>
+            {pedir && <button type="button" className="cel-botao" onClick={() => setContas(true)}>Ligar as contas pelo celular</button>}
+          </div>
+        )}
+        {notebook?.tampa === false && (
+          <label className="cel-cartao cel-linha" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <input type="checkbox" checked={tampa} onChange={(e) => setTampa(e.target.checked)} style={{ width: 22, height: 22, accentColor: '#C6F135' }} />
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><b className="cel-forte">Trabalhar com a tampa fechada</b><span className="cel-sub">Na tomada, o notebook continua a obra mesmo fechado. Volta ao normal quando a obra acabar.</span></span>
+          </label>
+        )}
         {onTestar && <CartaoTestar resumo={teste ?? null} nome={projeto.nome} convite onAbrir={onTestar} />}
+        {contas && pedir && <FolhaContas notebook={notebook} ligado={ligado} pedir={pedir} onFechar={() => setContas(false)} />}
       </div>
       <footer className="cel-rodape">
-        <button type="button" className="cel-botao" disabled={indo} onClick={async () => { setIndo(true); try { await onConstruir(modo) } finally { setIndo(false) } }}><Icone nome="play" />Deixar o Atlas construir</button>
+        <button type="button" className="cel-botao" disabled={indo} onClick={async () => { setIndo(true); try { await onConstruir(modo, notebook?.tampa === false && tampa) } finally { setIndo(false) } }}><Icone nome="play" />Deixar o Atlas construir</button>
+        {faltam.length > 0 && <span className="cel-sub" style={{ justifyContent: 'center' }}>Sem as contas, a obra começa e para pedindo para ligar.</span>}
         <span className="cel-sub" style={{ justifyContent: 'center' }}>Você pode pausar a qualquer hora, daqui ou do notebook.</span>
       </footer>
     </main>
@@ -486,8 +517,9 @@ function avisoDoPedido(p: PedidoResumo | null, obra: ObraStatus | null): { texto
   return { texto: pausa ? 'Pedido de pausa enviado. O notebook para em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).' : 'Pedido enviado. O notebook continua a obra em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).', erro: false }
 }
 
-function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir }: { obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void> }) {
+function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook }: { obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {
   const aviso = avisoDoPedido(pedido, obra)
+  const [contas, setContas] = useState(false)
   const [indo, setIndo] = useState(false)
   const pausada = obra?.estado === 'pausada'
   const nome = obra?.nome ?? projeto?.nome ?? 'Obra'
@@ -512,7 +544,13 @@ function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, test
           <small className="cel-predio-andares">{total ? `ANDARES · ${prontos} DE ${total} ${prontos === 1 ? 'PRONTO' : 'PRONTOS'}` : 'PREPARANDO O CANTEIRO'}</small>
         </section>
         {/* Rafael (28/11/2026): o motivo de verdade e os mesmos botões do notebook. Sem o momento (notebook antigo), o aviso de antes. */}
-        {precisaAgir(momento) && pedir && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} />}
+        {/* Tudo pelo celular (Luiz, 28/11/2026): o que só o dono resolve, a trava de uma conta, colocar no ar e pedir mudança. */}
+        {momento?.ocorrencia && pedir && <CartaoOcorrencia oc={momento.ocorrencia} notebook={notebook} ligado={ligado} pedir={pedir} />}
+        {precisaAgir(momento) && pedir && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} soBotoes={!!momento.ocorrencia} />}
+        {momento?.trava && pedir && <CartaoTrava trava={momento.trava} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
+        {momento?.noar && pedir && <CartaoNoAr noar={momento.noar} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
+        {momento?.noar && pedir && momento.mudanca && <CartaoMudanca mudanca={momento.mudanca} ligado={ligado} pedir={pedir} />}
+        {contas && pedir && <FolhaContas notebook={notebook} ligado={ligado} pedir={pedir} onFechar={() => setContas(false)} />}
         {!precisaAgir(momento) && obra && (obra.estado === 'aguardando_aprovacao' || /Precisa de você/.test(obra.ultima_noticia)) && (
           <div className="cel-cartao cel-cartao--aviso">
             <span className="cel-forte" style={{ color: '#F6D28E', display: 'flex', gap: 8, alignItems: 'center' }}><Icone nome="alerta" />Precisa de você</span>
@@ -527,6 +565,7 @@ function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, test
             : <span className="cel-obra-noticia">As notícias da obra aparecem aqui assim que o notebook começar.</span>}
         </div>
         {onTestar && <CartaoTestar resumo={teste ?? null} nome={nome} onAbrir={onTestar} />}
+        {momento?.modo && pedir && obra && obra.estado !== 'pronta' && <ModoDaObra modo={momento.modo} pedir={pedir} />}
       </div>
       <footer className="cel-rodape">
         {aviso && <p role={aviso.erro ? 'alert' : 'status'} className={`cel-sub${aviso.erro ? ' cel-erro' : ''}`} style={{ lineHeight: 1.45, margin: '0 0 8px' }}>{aviso.texto}</p>}
@@ -535,6 +574,22 @@ function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, test
           : <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !obra || obra.estado === 'pronta'} onClick={() => agir(onPausar)}>Pausar</button>}
       </footer>
     </main>
+  )
+}
+
+/** Automático ou etapa por etapa, no meio da obra (o mesmo do painel do computador). */
+function ModoDaObra({ modo, pedir }: { modo: 'auto' | 'passo'; pedir: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void> }) {
+  const [pedido, setPedido] = useState<'auto' | 'passo' | null>(null)
+  const atual = pedido ?? modo
+  return (
+    <div className="cel-cartao" role="group" aria-label="Como acompanhar a obra">
+      <span className="cel-rotulo">Como acompanhar</span>
+      <div className="cel-dupla">
+        {([['auto', 'Automático', 'Segue sozinho e avisa.'], ['passo', 'Etapa por etapa', 'Para no fim de cada etapa.']] as const).map(([m, t, s]) => (
+          <button key={m} type="button" className="cel-opcao" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }} aria-pressed={atual === m} onClick={() => { if (m === atual) return; setPedido(m); void pedir('modo', { modo: m }).catch(() => setPedido(null)) }}><b>{t}</b><small>{s}</small></button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -690,7 +745,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     // O mais novo (o servidor manda do mais novo para o mais velho; pela data, para não depender da ordem).
     const pedidoDaObra = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && (p.tipo === 'pausar' || p.tipo === 'continuar'))
       .sort((a, b) => b.criado_em.localeCompare(a.criado_em) || b.id.localeCompare(a.id))[0] ?? null
-    return <ObraTela obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
+    return <ObraTela obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} />
   }
   if (tela === 'testar' && obraId) {
     const nomeObra = obras.find((o) => o.id === obraId)?.nome ?? projeto?.nome ?? 'Obra'
@@ -703,20 +758,29 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
       return (
         <main className="cel">
           <Cabecalho rotulo="O seu projeto" onVoltar={irObras} voltarRotulo="Voltar para Minhas obras" />
-          <div className="cel-corpo"><h1 className="cel-titulo">Algo deu errado no notebook.</h1><p className="cel-texto">{projeto.mensagem || 'O notebook não conseguiu terminar este passo. Abra o Atlas no notebook para ver o motivo, ou tente de novo daqui a pouco.'}</p></div>
-          <footer className="cel-rodape"><button type="button" className="cel-botao" onClick={irObras}>Voltar para Minhas obras</button></footer>
+          <div className="cel-corpo">
+            <h1 className="cel-titulo">Algo deu errado no notebook.</h1>
+            <p className="cel-texto">{projeto.mensagem || 'O notebook não conseguiu terminar este passo.'}</p>
+            {/* Tudo pelo celular (28/11/2026): tentar de novo e a Ajuda daqui, sem mandar abrir o notebook. */}
+            <CartaoMomento m={{ nivel: 'defeito', selo: 'Com defeito', rotulo: 'DEU ERRO', titulo: 'Quer ajuda para entender?', texto: 'A Ajuda do Atlas sabe o que aconteceu e explica daqui.', acoes: ['ajuda'], ajuda: estado?.momentos[obraId]?.ajuda ?? [] }} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
+          </div>
+          <footer className="cel-rodape">
+            <button type="button" className="cel-botao" onClick={() => void pedir('repetir', obraId)}>Tentar de novo</button>
+            <button type="button" className="cel-botao cel-botao--sec" onClick={irObras}>Voltar para Minhas obras</button>
+          </footer>
         </main>
       )
     }
     if (f === 'telas_prontas' || f === 'ajustando') return <PrototipoTela api={api} projeto={projeto} onVoltar={irObras} onAjuste={async (t) => { await pedir('ajuste', obraId, { texto: t }) }} onAprovar={() => void pedir('aprovar_telas', obraId)} />
     if (f === 'pensando_nomes' || f === 'nomes_prontos') return <NomeTela projeto={projeto} onVoltar={irObras} onUsar={async (n) => { await pedir('nome', obraId, { nome: n }) }} />
-    return <AprovarTela projeto={projeto} ligado={ligado} onVoltar={irObras} onConstruir={async (modo) => { await pedir('construir', obraId, { modo }); setTela('obra') }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('projeto'); setTela('testar') }} />
+    return <AprovarTela projeto={projeto} ligado={ligado} onVoltar={irObras} onConstruir={async (modo, tampa) => { await pedir('construir', obraId, { modo, tampa }); setTela('obra') }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('projeto'); setTela('testar') }} notebook={estado?.notebook ?? null} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
   }
   return (
     <Obras api={api} estado={estado} obras={obras} nome={nome} menu={menu}
       onNova={() => { setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}
       onAbrirObra={(id) => { setObraId(id); setTela('obra') }}
       onAbrirProjeto={(id) => { setObraId(id); setTela('projeto') }}
-      onNotebook={() => setTela(estado?.computador.ligado ? 'obras' : 'desligado')} />
+      onNotebook={() => setTela(estado?.computador.ligado ? 'obras' : 'desligado')}
+      pedirNotebook={async (tipo, dados) => { await pedir(tipo, '_notebook', dados) }} />
   )
 }

@@ -5,11 +5,13 @@ import type { ObraStatus } from '../web/obras-status'
 import { criarPrototipoFixture, montarNavegavel } from '../app/ponte-prototipo'
 import { ESTILOS_EXEMPLO } from '../app/ponte-estilo'
 import { criarTestarFixture, type PonteTestar } from '../app/ponte-testar'
-import type { MomentoCelular } from '../app/celular-remoto'
+import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular, type TipoPedido } from '../app/celular-remoto'
+import { lerChavePublica } from '../app/cifra-celular'
+import type { TravaObra } from '../app/travas'
+export type { TipoPedido }
 import { lerResumoTeste, montarResumoTeste, type ResumoTesteCelular } from '../app/teste-celular'
 
 export type FaseProjeto = 'na_fila' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
-export type TipoPedido = 'obra_nova' | 'ajuste' | 'aprovar_telas' | 'nome' | 'construir' | 'pausar' | 'continuar' | 'foto_ajuda' | 'testar' | 'entrevistar' | 'aprovar_etapa' | 'decidir' | 'ajuda'
 
 export interface Projeto {
   obra_id: string
@@ -30,6 +32,8 @@ export interface EstadoCelular {
   testes: Record<string, ResumoTesteCelular>
   /** Destravar pelo celular: o momento de cada obra (o mesmo do painel do notebook), por id da obra. */
   momentos: Record<string, MomentoCelular>
+  /** Tudo pelo celular: contas do notebook, login em andamento, chave pública para cifrar e a tampa (null = notebook antigo). */
+  notebook?: NotebookCelular | null
 }
 export interface Visual { modo: 'prints' | 'marca' | 'sugere'; observacao: string; cores: string[]; referencias: string[] }
 
@@ -63,6 +67,7 @@ export function lerEstado(d: Record<string, unknown>): EstadoCelular {
     computador: { ligado: c.ligado === true, visto_em: typeof c.visto_em === 'string' ? c.visto_em : null, ocupado: typeof c.ocupado === 'string' ? c.ocupado : null },
     projetos, pedidos,
     momentos: Object.fromEntries((Array.isArray(d.momentos) ? d.momentos : []).flatMap((x) => { const m = lerMomento(x); return m ? [m] : [] })),
+    notebook: lerNotebook((Array.isArray(d.momentos) ? d.momentos : []).find((x) => x && typeof x === 'object' && (x as { obra_id?: unknown }).obra_id === ID_NOTEBOOK)),
     testes: Object.fromEntries((Array.isArray(d.testes) ? d.testes : []).flatMap((t) => { const id = t && typeof t === 'object' ? (t as { obra_id?: unknown }).obra_id : null; const r = lerResumoTeste(t); return typeof id === 'string' && r ? [[id, r]] : [] })),
   }
 }
@@ -112,7 +117,7 @@ export interface ApiCelularFixture extends ApiCelular {
   falharPedido(tipo: TipoPedido, mensagem: string): void
 }
 
-export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean } = {}): ApiCelularFixture {
+export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean } = {}): ApiCelularFixture {
   let logado = opcoes.logado ?? true
   let ligado = opcoes.ligado ?? true
   const pedidos: Array<{ tipo: TipoPedido; obra_id: string; dados: object }> = []
@@ -124,11 +129,14 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
   const resultados = new Map<number, { estado: 'feito' | 'erro'; mensagem: string }>()
   /** A obra o1 travada (o caso do Rafael, 28/11/2026): o celular precisa conseguir destravar. */
   const momentos = new Map<string, MomentoCelular>(opcoes.travada ? [['o1', { nivel: 'defeito', selo: 'Com defeito', rotulo: 'O ATLAS TENTOU 3 VEZES', titulo: 'A obra parou. O Atlas não conseguiu continuar sozinho.', texto: 'Os testes da etapa 10 não passaram depois de 3 tentativas. A Ajuda do Atlas já sabe o que aconteceu e resolve com você.', checagens: [{ nome: 'Claude conectado', ok: true }, { nome: 'Testes da etapa', ok: false, dica: 'Dois testes falharam.' }], acoes: ['ajuda', 'tentar', 'diario'], ajuda: [] }]] : [])
+  for (const [id, m] of Object.entries(opcoes.momentos ?? {})) momentos.set(id, m)
   let telasDoc: string | null = null
   const obras: ObraStatus[] = [
     { id: 'o1', nome: 'Agenda da Barbearia', etapa_atual: { numero: 4, rotulo: 'Marcação pelo cliente' }, total_etapas: 7, percentual: 62, estado: 'construindo', ativa_agora: true, ultima_noticia: 'Trabalhando em: Marcação pelo cliente.', quando: new Date(Date.now() - 8 * 60_000).toISOString() },
     { id: 'o2', nome: 'Orçamentos rápidos', etapa_atual: { numero: 5, rotulo: 'Tudo pronto' }, total_etapas: 5, percentual: 100, estado: 'pronta', ativa_agora: false, ultima_noticia: 'Obra pronta.', quando: new Date(Date.now() - 3 * 86_400_000).toISOString() },
   ]
+  if (opcoes.projetoPronto) projetos.set('c8', { obra_id: 'c8', nome: 'Navalha', fase: 'pronto_para_construir', progresso: { feitas: 6, total: 6, atual: '', telas: [] }, nomes: [], mensagem: '', telas_token: null, atualizado_em: new Date().toISOString() })
+  if (opcoes.projetoComErro) projetos.set('c9', { obra_id: 'c9', nome: 'Agenda nova', fase: 'erro', progresso: { feitas: 0, total: 0, atual: '', telas: [] }, nomes: [], mensagem: 'O Claude não respondeu a tempo.', telas_token: null, atualizado_em: new Date().toISOString() })
   const NOMES_TELAS = ['Início', 'Agenda do dia', 'Escolher barbeiro', 'Escolher serviço', 'Novo horário', 'Confirmação']
   const novo = (obra_id: string, nome: string): Projeto => ({ obra_id, nome, fase: 'desenhando', progresso: { feitas: 0, total: NOMES_TELAS.length, atual: NOMES_TELAS[0], telas: NOMES_TELAS.map((n) => ({ nome: n, pronta: false })) }, nomes: [], mensagem: '', telas_token: null, atualizado_em: new Date().toISOString() })
   /** Cada leitura do estado é um "passo" do notebook. */
@@ -164,7 +172,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
       await andar()
       return { computador: { ligado, visto_em: new Date().toISOString(), ocupado: ligado && [...projetos.values()].some((p) => p.fase === 'desenhando') ? 'Desenhando as telas' : null }, projetos: [...projetos.values()].map((p) => structuredClone(p)),
         pedidos: pedidos.map((p, i) => ({ id: String(i + 1).padStart(32, '0'), tipo: p.tipo, obra_id: p.obra_id, estado: falhas.has(p.tipo) ? 'erro' as const : resultados.get(i)?.estado ?? 'pendente' as const, mensagem: falhas.get(p.tipo) ?? resultados.get(i)?.mensagem ?? '', criado_em: new Date().toISOString() })),
-        momentos: Object.fromEntries(momentos),
+        momentos: Object.fromEntries(momentos), notebook: opcoes.notebook ?? null,
         testes: Object.fromEntries((await Promise.all([...testar].map(async ([id, f]) => [id, await montarResumoTeste(f, id)] as const))).filter((x): x is [string, ResumoTesteCelular] => !!x[1])) }
     },
     async obras() { return structuredClone(obras) },
@@ -226,5 +234,58 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
   }
   if (!m.checagens?.length) delete m.checagens
   if (!m.opcoes?.length) delete m.opcoes
+  if (o.modo === 'auto' || o.modo === 'passo') m.modo = o.modo
+  const trava = lerTrava(o.trava)
+  if (trava) m.trava = trava
+  const oc = o.ocorrencia && typeof o.ocorrencia === 'object' ? o.ocorrencia as Record<string, unknown> : null
+  if (oc && typeof oc.id === 'number' && Number.isInteger(oc.id) && txt(oc.titulo, 200)) {
+    const campo = oc.campo && typeof oc.campo === 'object' ? oc.campo as Record<string, unknown> : null
+    m.ocorrencia = { id: oc.id, titulo: txt(oc.titulo, 200), motivo: txt(oc.motivo, 500), minutos: typeof oc.minutos === 'number' ? Math.max(0, Math.min(600, oc.minutos)) : 0,
+      passos: lista(oc.passos).slice(0, 12).map((q) => ({ titulo: txt(q.titulo, 120), desc: txt(q.desc, 300) })).filter((q) => q.titulo), campo: campo && txt(campo.rotulo, 80) ? { rotulo: txt(campo.rotulo, 80), dica: txt(campo.dica, 200) } : null }
+  }
+  const na = o.noar && typeof o.noar === 'object' ? o.noar as Record<string, unknown> : null
+  const FASES_NO_AR = ['parado', 'rodando', 'vistoria', 'corrigindo', 'noar', 'erro']
+  const ESTADOS_PASSO = ['falta', 'agora', 'feito', 'pulado', 'atencao', 'erro']
+  if (na && FASES_NO_AR.includes(na.fase as string)) {
+    const end = typeof na.endereco === 'string' && /^https:\/\/[a-z0-9.-]+(\/|$)/i.test(na.endereco) ? na.endereco.slice(0, 200) : typeof na.endereco === 'string' && /^[a-z0-9.-]{3,200}$/i.test(na.endereco) ? `https://${na.endereco}` : null
+    const nomeOk = (v: unknown) => (typeof v === 'string' && /^[a-z0-9-]{1,50}$/.test(v) ? v : null)
+    m.noar = { fase: na.fase as NonNullable<MomentoCelular['noar']>['fase'], nome: nomeOk(na.nome), endereco: end, novidade: na.novidade === true, sugestao: nomeOk(na.sugestao),
+      passos: lista(na.passos).slice(0, 10).map((q) => ({ titulo: txt(q.titulo, 120), estado: (ESTADOS_PASSO.includes(q.estado as string) ? q.estado : 'falta') as 'falta' })),
+      achados: (Array.isArray(na.achados) ? na.achados : []).filter((a): a is string => typeof a === 'string').slice(0, 8).map((a) => a.slice(0, 300)),
+      erro: txt(na.erro, 400) || null, aviso: txt(na.aviso, 400) || null }
+  }
+  const mu = o.mudanca && typeof o.mudanca === 'object' ? o.mudanca as Record<string, unknown> : null
+  if (mu) {
+    const pl = mu.plano && typeof mu.plano === 'object' ? mu.plano as Record<string, unknown> : null
+    const STATUS = ['no-ar', 'para-conferir', 'em-andamento', 'cancelada', 'descartada']
+    m.mudanca = {
+      plano: pl && txt(pl.entendi, 600) ? { entendi: txt(pl.entendi, 600), passos: (Array.isArray(pl.passos) ? pl.passos : []).filter((q): q is string => typeof q === 'string').slice(0, 6).map((q) => q.slice(0, 200)), minutos: typeof pl.minutos === 'number' ? pl.minutos : 0, bloqueado: txt(pl.bloqueado, 300) || null } : null,
+      pedidos: lista(mu.pedidos).slice(0, 6).filter((q) => typeof q.id === 'string' && /^[\w.-]{1,64}$/.test(q.id) && STATUS.includes(q.status as string)).map((q) => ({ id: q.id as string, nome: txt(q.nome, 120), status: q.status as 'no-ar', fila: q.fila === 'agora' || q.fila === 'fila' ? q.fila : null, podeCancelar: q.podeCancelar === true, podeDescartar: q.podeDescartar === true })),
+    }
+  }
   return [o.obra_id, m]
+}
+
+const TIPOS_TRAVA = ['github-minutos', 'vercel-limite', 'supabase-dormindo', 'conta-desligada']
+function lerTrava(x: unknown): TravaObra | null {
+  if (!x || typeof x !== 'object') return null
+  const t = x as Record<string, unknown>
+  if (typeof t.id !== 'number' || !TIPOS_TRAVA.includes(t.tipo as string) || !['GitHub', 'Vercel', 'Supabase'].includes(t.servico as string)) return null
+  return { id: t.id, tipo: t.tipo as TravaObra['tipo'], servico: t.servico as TravaObra['servico'], liberaEm: typeof t.liberaEm === 'string' && !Number.isNaN(Date.parse(t.liberaEm)) ? t.liberaEm : null }
+}
+
+/** Confere o que o notebook publicou sobre ele mesmo (contas, login, chave, tampa). */
+export function lerNotebook(x: unknown): NotebookCelular | null {
+  if (!x || typeof x !== 'object') return null
+  const o = x as Record<string, unknown>
+  const c = o.contas && typeof o.contas === 'object' ? o.contas as Record<string, unknown> : null
+  const conta = (v: unknown) => { const y = v && typeof v === 'object' ? v as Record<string, unknown> : {}; return { ligado: y.ligado === true, usuario: typeof y.usuario === 'string' ? y.usuario.slice(0, 60) : null } }
+  const l = o.login && typeof o.login === 'object' ? o.login as Record<string, unknown> : null
+  return {
+    contas: c ? { github: conta(c.github), supabase: conta(c.supabase), hosp: conta(c.hosp) } : null,
+    login: l && (l.conta === 'github' || l.conta === 'hosp') && typeof l.codigo === 'string' && /^[A-Z0-9-]{4,20}$/.test(l.codigo) ? { conta: l.conta, codigo: l.codigo } : null,
+    loginErro: typeof o.loginErro === 'string' ? o.loginErro.slice(0, 200) : null,
+    chave: lerChavePublica(o.chave),
+    tampa: typeof o.tampa === 'boolean' ? o.tampa : null,
+  }
 }

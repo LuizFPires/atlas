@@ -88,7 +88,9 @@ export function criarPonteTestarCelular(api: ApiCelular, obraId: string, o: Opco
       })
       return { resposta: resposta!.texto }
     },
-    async retomar() { return { ok: true as const } },
+    // Pausar e continuar pelo celular (28/11/2026): antes o "Tentar agora" daqui não fazia nada.
+    async pausar(_pasta, n) { await api.pedir('teste_pausa', obraId, { teste: n, pausar: true }); return { ok: true as const } },
+    async retomar(_pasta, n) { await api.pedir('teste_pausa', obraId, { teste: n, pausar: false }); return { ok: true as const } },
     async revisarPrototipo(texto) {
       const { id } = await api.pedir('ajuste', obraId, { texto: texto.slice(0, 4000) })
       const m = await esperarPedido(id, o.limiteRevisaoMs ?? 30 * 60_000)

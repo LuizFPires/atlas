@@ -4,6 +4,12 @@
 
 export type TipoTrava = 'github-minutos' | 'vercel-limite' | 'supabase-dormindo' | 'conta-desligada'
 export type TravaObra = { id: number; tipo: TipoTrava; servico: 'GitHub' | 'Vercel' | 'Supabase'; liberaEm: string | null }
+/** Onde a pessoa resolve cada trava (o mesmo de app/adaptadores/travas-acoes.cjs; o teste de cobertura confere os dois). */
+export const SITE_DA_TRAVA: Partial<Record<TipoTrava, string>> = {
+  'supabase-dormindo': 'https://supabase.com/dashboard/projects',
+  'github-minutos': 'https://github.com/settings/billing/spending_limit',
+  'vercel-limite': 'https://vercel.com/account/plans',
+}
 export type AcaoTrava = 'feito' | 'site' | 'publico' | 'ligar' | 'depois'
 export type OpcaoTrava = { nome: string; desc: string; botao: string; acao: AcaoTrava; recomendado?: boolean; atencao?: boolean }
 export type FichaTrava = {

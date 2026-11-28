@@ -1,0 +1,107 @@
+// Regra (Luiz, 28/11/2026): "o telefone precisa ser uma forma do usuário fazer a obra andar". Toda ação que o Atlas do computador
+// sabe fazer (cada canal do processo principal, app/main.cjs) está classificada aqui. O teste celular-cobertura.test.ts reprova a
+// construção quando aparece um canal novo sem classificação, ou quando um pedido do celular não chega ao notebook.
+//   celular  = o celular faz pelo(s) pedido(s) indicados (o notebook executa com a mesma ponte da tela do computador);
+//   mostra   = só leitura: o celular recebe pelo que o notebook publica (status, momento, teste, projeto);
+//   sozinho  = o Atlas faz sem clique de ninguém (não precisa de botão em lugar nenhum);
+//   interno  = encanamento do app (cofre, navegador lateral, arquivos, atualização);
+//   excecao  = fica só no computador, com o motivo (registrado também no PLAN, Milestone 72).
+import type { TipoPedido } from './celular-remoto'
+
+export type Cobertura = { celular: TipoPedido[] } | { mostra: string } | { sozinho: string } | { interno: string } | { excecao: string }
+
+const ABRIR_PARA_CLIENTES = 'Abrir para clientes é opcional e acontece depois da obra no ar: envolve compra (domínio, contas de loja), conferir páginas inteiras e textos legais na tela grande. Fica no computador; a obra não depende disso para andar.'
+const EQUIPE = 'Pessoas da equipe: a senha inicial aparece uma vez para o dono mandar pelo WhatsApp e nunca passa pelo servidor do Atlas. Fica no computador.'
+
+export const COBERTURA: Record<string, Cobertura> = {
+  // ── encanamento ──
+  'atlas:argv': { interno: 'argumentos de abertura do app' },
+  'atlas:cofre:guardar': { interno: 'cofre do sistema' }, 'atlas:cofre:ler': { interno: 'cofre do sistema' }, 'atlas:cofre:apagar': { interno: 'cofre do sistema' },
+  'atlas:hash': { interno: 'identidade do computador' }, 'atlas:descricao': { interno: 'nome do computador' },
+  'atlas:servidor:postar': { interno: 'canal com o servidor (é por ele que o celular fala com o notebook)' },
+  'atlas:pagamento:abrir': { excecao: 'Comprar ou renovar o Atlas abre o checkout da loja; no celular, o mesmo checkout abre pelo site do Atlas.' },
+  'atlas:arquivos:escolher': { interno: 'escolher arquivo no computador' }, 'atlas:arquivos:guardar': { interno: 'guardar arquivo na pasta da obra' }, 'atlas:arquivos:guardarImagem': { interno: 'as fotos do celular entram por aqui' },
+  'atlas:obras:raiz': { interno: 'pasta das obras' }, 'atlas:obras:listar': { mostra: 'status das obras' }, 'atlas:obras:situacao': { mostra: 'obras começadas no computador aparecem no celular como projeto' },
+  'atlas:obras:criar': { celular: ['obra_nova'] },
+  'atlas:obras:abrir': { interno: 'abre a pasta no Explorador' },
+  'atlas:obras:excluir': { excecao: 'Excluir uma obra não tem volta (vai para a Lixeira do computador). Fica no computador, com a confirmação na tela.' },
+  'atlas:claude:login': { excecao: 'Entrar no Claude é sempre no site da Anthropic, no computador onde a obra roda (regra da Anthropic: o Atlas nunca faz o login do Claude por ninguém). O celular mostra o motivo e a Ajuda explica.' },
+  'atlas:claude:site': { excecao: 'Abre o site do Claude no computador; no celular, "Ver os planos do Claude" abre o mesmo site.' },
+  'atlas:claude:estado': { mostra: 'momento da obra (o Claude desconectado aparece como defeito)' },
+  'atlas:claude:renovar': { excecao: 'Só relê o login do Claude feito no computador (ver atlas:claude:login).' },
+  'atlas:modos:ler': { mostra: 'momento.modo' }, 'atlas:modos:gravar': { celular: ['construir', 'modo'] },
+  'atlas:construcao:planejar': { celular: ['construir'] }, 'atlas:construcao:iniciar': { celular: ['construir'] },
+  'atlas:fila:estado': { mostra: 'momento da obra ("Na fila: começa sozinha quando…")' },
+  'atlas:fila:mudar': { excecao: 'Mudar a ordem da fila compara várias obras lado a lado no Canteiro. As obras da fila começam sozinhas, uma depois da outra, sem precisar de ninguém.' },
+  'atlas:painel:ler': { mostra: 'status e momento' }, 'atlas:painel:pausar': { celular: ['pausar'] }, 'atlas:painel:continuar': { celular: ['continuar'] },
+  'atlas:painel:aprovar': { celular: ['aprovar_etapa'] }, 'atlas:painel:modo': { celular: ['modo'] }, 'atlas:painel:decidir': { celular: ['decidir'] },
+  'atlas:painel:endereco': { interno: 'canteiro 3D local' },
+  'atlas:painel:teste': { excecao: 'A versão de teste roda só dentro do notebook (127.0.0.1). Pelo celular a pessoa segue ("Pode seguir") e confere depois; pedir mudança continua aberto.' },
+  'atlas:painel:diario': { mostra: 'notícias da obra' }, 'atlas:painel:cronograma': { mostra: 'etapas e % no status' }, 'atlas:painel:desempenho': { mostra: 'leitura (aba Desempenho do computador)' },
+  'atlas:retomar:andamento': { mostra: 'status' }, 'atlas:retomar:paradas': { mostra: 'status' }, 'atlas:retomar:continuar': { celular: ['continuar'] },
+  'atlas:cota:ler': { mostra: 'momento (parada pela cota, com a hora de volta)' }, 'atlas:cota:retomar': { celular: ['continuar'] },
+  'atlas:ocorrencias:ler': { mostra: 'momento.ocorrencia' }, 'atlas:ocorrencias:avisar': { sozinho: 'o aviso vai ao celular e ao e-mail sem clique' },
+  'atlas:ocorrencias:resolver': { celular: ['ocorrencia'] }, 'atlas:ocorrencias:adiar': { celular: ['ocorrencia'] },
+  'atlas:celular:endereco': { interno: 'endereço do app do celular' }, 'atlas:celular:aplicar': { interno: 'preferências de avisos do celular' },
+  'atlas:importar:escolher': { excecao: 'Trazer um protótipo de outra IA lê um .zip do computador. Pelo celular, a obra nova começa pela ideia falada e por fotos.' },
+  'atlas:importar:validar': { excecao: 'parte de atlas:importar:escolher' }, 'atlas:importar:receber': { excecao: 'parte de atlas:importar:escolher' },
+  'atlas:estilo:propor': { celular: ['obra_nova'] }, 'atlas:estilo:materializar': { celular: ['obra_nova'] },
+  'atlas:prototipo:estado': { mostra: 'projeto (telas navegáveis)' }, 'atlas:prototipo:desenhar': { celular: ['obra_nova'] }, 'atlas:prototipo:ajustar': { celular: ['ajuste'] },
+  'atlas:prototipo:voltar': { excecao: 'Voltar a uma versão antiga compara as versões lado a lado. Pelo celular, peça o ajuste em palavras ("volte o botão como estava").' },
+  'atlas:prototipo:relato': { interno: 'lê o relato guardado' }, 'atlas:prototipo:versoes': { mostra: 'projeto' },
+  'atlas:prototipo:marcacao': { excecao: 'Marcar um ponto exato na tela com o mouse. Pelo celular, o ajuste é falado.' },
+  'atlas:prototipo:escolher': { excecao: 'Comparar 3 versões de uma tela lado a lado precisa da tela grande. Pelo celular, o ajuste é falado.' },
+  'atlas:prototipo:link': { interno: 'link do protótipo para o celular' }, 'atlas:prototipo:whatsapp': { interno: 'manda o link do protótipo pelo WhatsApp' },
+  'atlas:prototipo:progresso': { mostra: 'projeto (telas ficando prontas)' }, 'atlas:prototipo:mapear': { celular: ['obra_nova'] }, 'atlas:prototipo:pintar': { celular: ['obra_nova'] },
+  'atlas:prototipo:adotarImportado': { excecao: 'parte de atlas:importar:escolher' },
+  'atlas:modelo:ler': { interno: 'modelo do Claude' }, 'atlas:modelo:gravar': { interno: 'modelo do Claude' },
+  'atlas:ideia:conferir': { sozinho: 'confere o relato antes de desenhar (pelo celular, junto com a obra nova)' },
+  'atlas:politica:analise': { excecao: '"Acha que é engano? Explique" vai para a equipe do Atlas com o texto do dono; fica no computador, onde o bloqueio aparece com o motivo.' },
+  'atlas:politica:situacao': { mostra: 'mudança bloqueada aparece no cartão de mudança' },
+  'atlas:batismo:sugerir': { celular: ['aprovar_telas'] }, 'atlas:batismo:batizar': { celular: ['nome'] }, 'atlas:nomes:conferir': { sozinho: 'confere nomes livres ao sugerir' },
+  'atlas:posobra:entender': { celular: ['mudanca'] }, 'atlas:posobra:executar': { celular: ['mudanca'] }, 'atlas:posobra:historico': { mostra: 'momento.mudanca' },
+  'atlas:posobra:revisoes': { mostra: 'momento.mudanca' }, 'atlas:posobra:cancelar': { celular: ['mudanca'] }, 'atlas:posobra:descartar': { celular: ['mudanca'] }, 'atlas:posobra:publicarAgora': { celular: ['publicar'] },
+  'atlas:testar:listar': { mostra: 'resumo do teste' }, 'atlas:testar:iniciar': { celular: ['testar'] }, 'atlas:testar:estado': { mostra: 'resumo do teste' },
+  'atlas:testar:relatorio': { mostra: 'resumo do teste' }, 'atlas:testar:cena': { mostra: 'resumo do teste' }, 'atlas:testar:entrevistas': { mostra: 'resumo do teste' },
+  'atlas:testar:entrevistar': { celular: ['entrevistar'] }, 'atlas:testar:retomar': { celular: ['teste_pausa'] }, 'atlas:testar:pausar': { celular: ['teste_pausa'] }, 'atlas:testar:previa': { mostra: 'tela "Quem vai testar"' },
+  'atlas:ajuda:conversar': { celular: ['ajuda'] }, 'atlas:ajuda:pagina': { interno: 'abre a página da Ajuda' }, 'atlas:ajuda:print': { interno: 'print para a Ajuda' }, 'atlas:ajuda:anexar': { interno: 'anexo da Ajuda' }, 'atlas:ajuda:fotoCelular': { celular: ['foto_ajuda'] },
+  'atlas:casos:enviar': { interno: 'casos para a equipe do Atlas (administração)' },
+  // Publicação antiga (domínio próprio pelo Registro.br, M12/M57): faz parte de "abrir para clientes".
+  'atlas:publicar:site': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:publicar:nome': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:publicar:dns': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:publicar:dnsnoar': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:publicar:noar': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:publicar:cartaz': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:publicar:ler': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:publicar:gravar': { excecao: ABRIR_PARA_CLIENTES },
+  // Colocar no ar (grátis, .vercel.app): é o fim da obra, então vai pelo celular.
+  'atlas:noar:sugerir': { mostra: 'momento.noar.sugestao' }, 'atlas:noar:livre': { sozinho: 'confere o nome ao colocar no ar' }, 'atlas:noar:iniciar': { celular: ['publicar'] },
+  'atlas:noar:estado': { mostra: 'momento.noar' }, 'atlas:noar:novidade': { mostra: 'momento.noar.novidade' }, 'atlas:noar:corrigir': { celular: ['publicar'] }, 'atlas:noar:conferirAntes': { mostra: 'momento.noar.aviso' },
+  'atlas:noar:definirSenha': { excecao: 'A senha do dono do sistema não passa pelo servidor do Atlas. Sem ela, o dono entra por "Esqueci minha senha" no próprio sistema, de qualquer lugar.' },
+  'atlas:noar:papeis': { excecao: EQUIPE }, 'atlas:noar:pessoas': { excecao: EQUIPE }, 'atlas:noar:colocarPessoa': { excecao: EQUIPE }, 'atlas:noar:novaSenha': { excecao: EQUIPE }, 'atlas:noar:tirarAcesso': { excecao: EQUIPE },
+  'atlas:lancamento:estado': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lancamento:comecar': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lancamento:gateway': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:lancamento:listar': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lancamento:contaPronta': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:vendas:estado': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:vendas:desenhar': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:vendas:ajustar': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:vendas:aprovar': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:vendas:painel': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:vendas:numeros': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:vendas:abrir': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:vendas:abrirPainel': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:lojas:estado': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lojas:escolher': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lojas:marcar': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lojas:montar': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:lojas:convite': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lojas:testadores': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lojas:baixarAab': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lojas:chaveAsc': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:lojas:googleEnviado': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:lojas:tokenExpo': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:dominio:conferir': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:dominio:conferirAgora': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:dominio:ligar': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:dominio:estado': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:resend:situacao': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:resend:conferir': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:resend:guardarChave': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:resend:escolherDominio': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:resend:abrirChaves': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:resend:dominiosNaVercel': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:resend:ligarPelaVercel': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:resend:nomeLivre': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:resend:abrirSite': { excecao: ABRIR_PARA_CLIENTES },
+  'atlas:kit:entregar': { sozinho: 'o kit vai para a obra ao construir' }, 'atlas:kit:descartar': { sozinho: 'o kit sai da obra ao terminar' },
+  'atlas:navegador:abrir': { interno: 'navegador ao lado' }, 'atlas:navegador:posicionar': { interno: 'navegador ao lado' }, 'atlas:navegador:mostrar': { interno: 'navegador ao lado' },
+  'atlas:navegador:voltar': { interno: 'navegador ao lado' }, 'atlas:navegador:recarregar': { interno: 'navegador ao lado' }, 'atlas:navegador:fora': { interno: 'navegador ao lado' },
+  'atlas:navegador:pronta': { interno: 'navegador ao lado' }, 'atlas:navegador:fechar': { interno: 'navegador ao lado' }, 'atlas:navegador:guia': { interno: 'navegador ao lado' }, 'atlas:navegador:guiaFora': { interno: 'navegador ao lado' },
+  'atlas:planilha:ler': { excecao: 'Começar uma obra a partir de uma planilha lê o arquivo do computador. Pelo celular, a obra nova começa pela ideia falada.' },
+  'atlas:planilha:entender': { excecao: 'parte de atlas:planilha:ler' }, 'atlas:planilha:levar': { excecao: 'parte de atlas:planilha:ler' }, 'atlas:planilha:relato': { excecao: 'parte de atlas:planilha:ler' },
+  'atlas:contas:situacao': { mostra: 'notebook.contas' }, 'atlas:contas:estado': { sozinho: 'o notebook confere a cada batida se a pessoa confirmou no site' },
+  'atlas:contas:ligar': { celular: ['ligar_conta'] }, 'atlas:contas:siteFora': { celular: ['ligar_conta'] }, 'atlas:contas:abrirChaves': { celular: ['chave_conta'] },
+  'atlas:contas:chaveSupabase': { celular: ['chave_conta'] }, 'atlas:contas:cancelar': { sozinho: 'login que não terminou em 15 minutos é cancelado sozinho' }, 'atlas:contas:aposLigar': { sozinho: 'conta ligada pelo celular: as obras paradas por ela continuam sozinhas' },
+  'atlas:travas:site': { celular: ['trava'] }, 'atlas:travas:siteFora': { celular: ['trava'] }, 'atlas:travas:publico': { celular: ['trava'] }, 'atlas:travas:ehPublico': { mostra: 'momento.trava' },
+  'atlas:tampa:ajustada': { mostra: 'notebook.tampa' }, 'atlas:tampa:ajustar': { celular: ['construir'] },
+  'atlas:prepararMac:estado': { interno: 'primeiro uso no Mac' }, 'atlas:prepararMac:iniciar': { excecao: 'Preparar o Mac no primeiro uso pede cliques da Apple no próprio Mac (instalar as ferramentas). Acontece uma vez, antes da primeira obra.' },
+  'atlas:atualizacao:pronta': { interno: 'atualização do Atlas' }, 'atlas:atualizacao:situacao': { interno: 'atualização do Atlas' }, 'atlas:atualizacao:andamento': { interno: 'atualização do Atlas' }, 'atlas:atualizacao:procurar': { interno: 'atualização do Atlas' },
+  'atlas:atualizacao:instalar': { excecao: 'Instalar a atualização reinicia o Atlas. Fica no computador para não derrubar uma obra sem ninguém olhando; ela também se instala sozinha quando o Atlas fecha.' },
+  'atlas:sono': { sozinho: 'o notebook não dorme durante a obra' },
+}
+
+/** Ações do momento que só informam (não têm botão em lugar nenhum). As outras precisam de botão no celular. */
+export const ACOES_SO_INFORMAM = ['diario', 'esperar'] as const
