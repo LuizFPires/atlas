@@ -89,6 +89,7 @@
 
 import type { CanalCelular, Pedido } from './celular.ts'
 import type { CanalPush, EnvioPush } from './push.ts'
+import type { AppProntoDaLicenca } from './tipos.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { urlPublica } from './url-publica.ts'
 import { montarBoasVindas, montarConfirmacaoDegustacao, montarCortesia, remetentePessoal } from './emails.ts'
@@ -265,6 +266,16 @@ export function criarStoreSupabase() {
       const r = await t('licencas').select('plano,ciclo').eq('id', id).maybeSingle()
       const plano = !r.error && (r.data?.plano === 'team' || r.data?.plano === 'master') ? r.data.plano as 'team' | 'master' : 'start' as const
       return { plano, ciclo: !r.error && r.data?.ciclo === 'anual' ? 'anual' as const : 'mensal' as const }
+    },
+    // M82 (0042): apps prontos da licença. Sem a tabela (antes da 0042) = nenhum.
+    async appsProntosDaLicenca(lid: string) {
+      const r = await t('apps_prontos').select('segmento,origem').eq('licenca_id', lid)
+      return r.error ? [] : ((r.data ?? []) as Array<{ segmento: AppProntoDaLicenca['segmento']; origem: AppProntoDaLicenca['origem'] }>).map((x) => ({ segmento: x.segmento, origem: x.origem }))
+    },
+    async registrarAppPronto(a: AppProntoDaLicenca & { licenca_id: string; sessao_ref: string | null }, agora: Date) {
+      const r = await t('apps_prontos').upsert({ licenca_id: a.licenca_id, segmento: a.segmento, origem: a.origem, sessao_ref: a.sessao_ref, criado_em: iso(agora) }, { onConflict: 'licenca_id,segmento', ignoreDuplicates: true }).select('id')
+      ok(r, 'registrarAppPronto')
+      return ((r.data as unknown[] | null) ?? []).length > 0
     },
     async definirIdiomaLicenca(id: string, idioma: 'pt' | 'en') { ok(await t('licencas').update({ idioma }).eq('id', id), 'definirIdiomaLicenca') },
     // Lida à parte (fora do C_LICENCA) para as funções não quebrarem antes da migration 0034 ser aplicada: sem a coluna = 'pt'.

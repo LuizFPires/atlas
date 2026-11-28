@@ -1,0 +1,106 @@
+// M82 — apps prontos dentro do Atlas (Luiz, 28/11/2026). R$ 590 / US$ 590 cada, pagamento único, comprado de dentro do Atlas;
+// inclusos só no plano anual (Team 1, Master 2). A licença vem SEMPRE da credencial do computador (nunca do corpo).
+import { iguais, sha256 } from './cripto.ts'
+import { appsIncluidos, type DepsPagamento, SEGMENTOS_PRATELEIRA, type SegmentoPrateleira, VALOR_APP_PRONTO } from './pagamento/config.ts'
+import { MARCA_CHECKOUT } from './pagamento/checkout.ts'
+import { type AppProntoDaLicenca, type Deps, ErroRegra, HASH_RE, type Licenca } from './tipos.ts'
+
+export interface Credencial { email: string; computador_hash: string; token_dispositivo: string }
+export interface SituacaoAppsProntos { valor: number; moeda: 'brl' | 'usd'; inclusos: number; inclusos_usados: number; meus: AppProntoDaLicenca[] }
+
+const negado = () => new ErroRegra('negado', 'A licença deste computador não foi reconhecida (ela vale para um computador ativo por vez). Confira no portal do Atlas qual computador está ativo.', 401)
+
+async function licencaDoComputador(d: Deps, a: Credencial): Promise<Licenca> {
+  if (!HASH_RE.test(a.computador_hash ?? '')) throw negado()
+  const cliente = await d.store.clientePorEmail((a.email ?? '').trim().toLowerCase())
+  const lic = cliente && (await d.store.licencaDoCliente(cliente.id))
+  if (!lic) throw negado()
+  const ativa = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
+  if (!ativa || !ativa.token_hash || !iguais(await sha256(a.token_dispositivo || '-'), ativa.token_hash)) throw negado()
+  return lic
+}
+
+function segmentoDe(v: unknown): SegmentoPrateleira {
+  if (!(SEGMENTOS_PRATELEIRA as readonly string[]).includes(String(v))) throw new ErroRegra('segmento_invalido', 'Escolha um dos apps prontos da lista.', 400)
+  return v as SegmentoPrateleira
+}
+
+/** Só assinatura paga e em dia compra ou pega app pronto (cortesia e teste grátis não). */
+function exigirAssinaturaEmDia(lic: Licenca) {
+  if (lic.tipo === 'cortesia') throw new ErroRegra('so_assinatura', 'Os apps prontos são para quem assina o Atlas. Escolha um plano para pegar o seu.', 403)
+  if (lic.status !== 'ativa' && lic.status !== 'atrasada') throw new ErroRegra('assinatura_parada', 'A sua assinatura do Atlas parou. Contrate de novo para pegar apps prontos.', 403)
+}
+
+async function inclusosDa(d: Deps, lic: Licenca) {
+  if (lic.tipo === 'cortesia') return 0
+  const { plano, ciclo } = await d.store.planoDaLicenca(lic.id)
+  return appsIncluidos(plano, ciclo)
+}
+
+export async function situacaoAppsProntos(d: Deps, a: Credencial): Promise<SituacaoAppsProntos> {
+  const lic = await licencaDoComputador(d, a)
+  const meus = await d.store.appsProntosDaLicenca(lic.id)
+  const moeda = (await d.store.idiomaDaLicenca(lic.id)) === 'en' ? 'usd' : 'brl'
+  return { valor: VALOR_APP_PRONTO, moeda, inclusos: await inclusosDa(d, lic), inclusos_usados: meus.filter((x) => x.origem === 'incluso').length, meus }
+}
+
+export async function pegarAppIncluso(d: Deps, a: Credencial & { segmento: unknown }): Promise<SituacaoAppsProntos> {
+  const lic = await licencaDoComputador(d, a)
+  const segmento = segmentoDe(a.segmento)
+  exigirAssinaturaEmDia(lic)
+  const meus = await d.store.appsProntosDaLicenca(lic.id)
+  if (meus.some((x) => x.segmento === segmento)) throw new ErroRegra('ja_tem', 'Esse app pronto já é seu.', 409)
+  const inclusos = await inclusosDa(d, lic)
+  if (meus.filter((x) => x.origem === 'incluso').length >= inclusos) {
+    throw new ErroRegra('sem_incluso', inclusos > 0 ? 'Você já pegou os apps inclusos no seu plano. Os próximos são comprados aqui mesmo.' : 'O seu plano não inclui apps prontos (eles vêm no anual do Team e do Master). Você pode comprar aqui mesmo.', 403)
+  }
+  if (!(await d.store.registrarAppPronto({ licenca_id: lic.id, segmento, origem: 'incluso', sessao_ref: null }, d.agora()))) throw new ErroRegra('ja_tem', 'Esse app pronto já é seu.', 409)
+  return situacaoAppsProntos(d, a)
+}
+
+/** Abre o pagamento único do app pronto na conta da Stripe do Atlas. O app só vira do cliente no webhook. */
+export async function comprarAppPronto(d: DepsPagamento, a: Credencial & { segmento: unknown; conta_id: string }): Promise<{ url: string }> {
+  const lic = await licencaDoComputador(d, a)
+  const segmento = segmentoDe(a.segmento)
+  exigirAssinaturaEmDia(lic)
+  if ((await d.store.appsProntosDaLicenca(lic.id)).some((x) => x.segmento === segmento)) throw new ErroRegra('ja_tem', 'Esse app pronto já é seu.', 409)
+  const conta = await d.store.contaGateway(a.conta_id)
+  if (!conta) throw new ErroRegra('conta_desconhecida', 'Conta de pagamento não encontrada.', 404)
+  const sk = await d.segredos.chaveSecreta(conta.segredo_ref)
+  if (!sk) throw new ErroRegra('gateway_nao_configurado', 'As vendas estão fechadas por um ajuste do nosso lado. Nada foi cobrado. Tente de novo mais tarde.', 503)
+  let base: URL | null
+  try { base = conta.base_retorno ? new URL(/\.vercel\.app(\/|$)/i.test(conta.base_retorno) ? 'https://atlas-ia.app.br' : conta.base_retorno) : null } catch { base = null }
+  if (!base || base.protocol !== 'https:') throw new ErroRegra('retorno_nao_configurado', 'As vendas estão fechadas por um ajuste do nosso lado. Nada foi cobrado. Tente de novo mais tarde.', 503)
+  const en = (await d.store.idiomaDaLicenca(lic.id)) === 'en'
+  const cliente = await d.store.clientePorId(lic.cliente_id)
+  const meta = { atlas_conta: conta.id, atlas_tipo: 'app_pronto', atlas_licenca: lic.id, atlas_segmento: segmento, ...(en ? { atlas_mercado: 'us' } : {}) }
+  const s = await d.stripe(sk).criarCheckout(
+    {
+      mode: 'payment',
+      success_url: `${base.origin}/compra/pelo-app?app=${segmento}`,
+      cancel_url: `${base.origin}/compra/pelo-app/cancelada`,
+      locale: en ? 'en' : 'pt-BR',
+      branding_settings: MARCA_CHECKOUT,
+      customer_email: cliente?.email_compra,
+      payment_method_types: en ? ['card'] : ['card', 'pix'],
+      ...(en ? {} : { payment_method_options: { pix: { expires_after_seconds: 3600 } } }),
+      line_items: [{ quantity: 1, price_data: { currency: en ? 'usd' : 'brl', unit_amount: VALOR_APP_PRONTO * 100, product_data: { name: en ? `Atlas — ready-made app (${segmento})` : `Atlas — app pronto (${segmento})` } } }],
+      metadata: meta,
+      payment_intent_data: { metadata: meta },
+    },
+    `checkout-app-${crypto.randomUUID()}`,
+  )
+  return { url: s.url }
+}
+
+/** Webhook: sessão paga de app pronto. Só vale a sessão que NÓS criamos, paga, na moeda da licença e com o valor cheio. */
+export async function appProntoPago(d: Deps, contaId: string, s: { id?: unknown; payment_status?: unknown; currency?: unknown; amount_total?: unknown; metadata?: unknown }) {
+  const meta = (s.metadata ?? {}) as Record<string, unknown>
+  if (s.payment_status !== 'paid' || meta.atlas_conta !== contaId) return
+  if (!(SEGMENTOS_PRATELEIRA as readonly string[]).includes(String(meta.atlas_segmento))) return
+  const lic = typeof meta.atlas_licenca === 'string' ? await d.store.licencaPorId(meta.atlas_licenca) : null
+  if (!lic) return
+  const moeda = (await d.store.idiomaDaLicenca(lic.id)) === 'en' ? 'usd' : 'brl'
+  if (String(s.currency ?? '').toLowerCase() !== moeda || !(Number(s.amount_total) >= VALOR_APP_PRONTO * 100)) return
+  await d.store.registrarAppPronto({ licenca_id: lic.id, segmento: meta.atlas_segmento as SegmentoPrateleira, origem: 'compra', sessao_ref: typeof s.id === 'string' ? s.id : null }, d.agora())
+}

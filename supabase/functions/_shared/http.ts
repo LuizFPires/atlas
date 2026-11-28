@@ -1,5 +1,6 @@
 // Roteador das APIs S4 (sem dependência de Deno: testável com Request/Response padrão).
 import { abrirLink, baixarInstalador, reenviarParaComputador } from './abertura.ts'
+import { comprarAppPronto, pegarAppIncluso, situacaoAppsProntos } from './apps-prontos.ts'
 import { resumoDaLicenca } from './licenca-resumo.ts'
 import { registrarCasoAjuda } from './ajuda-caso.ts'
 import { confirmarAtivacao, solicitarCodigo, solicitarCodigoPeloLink } from './ativacao.ts'
@@ -281,6 +282,14 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       // Contador do teste no app: só leitura do tipo e da validade da licença, com a credencial do dispositivo.
       case '/licenca/resumo':
         return json(await resumoDaLicenca(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }))
+      // M82: apps prontos dentro do Atlas (situação, pegar o incluso no anual, comprar). Licença pela credencial do computador.
+      case '/apps-prontos/situacao':
+        return json(await situacaoAppsProntos(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }), 200, { 'Cache-Control': 'no-store' })
+      case '/apps-prontos/pegar':
+        return json(await pegarAppIncluso(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, segmento: s('segmento') }))
+      case '/apps-prontos/comprar':
+        if (!ctx.pagamento) return json({ erro: 'pagamento_indisponivel' }, 503)
+        return json(await comprarAppPronto(ctx.pagamento, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, segmento: s('segmento'), conta_id: s('conta_id') }))
       case '/ajuda-caso':
         return json(await registrarCasoAjuda(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, tipo: b.tipo, descricao: b.descricao }))
       case '/instancia/validar':

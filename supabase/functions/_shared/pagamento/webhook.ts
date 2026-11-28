@@ -6,6 +6,7 @@ import { ErroRegra } from '../tipos.ts'
 import { verificarAssinaturaStripe } from './assinatura-stripe.ts'
 import { cicloDe, type DepsPagamento, MAX_PARCELAS, planoDe, valorDoPlano, mercadoDe, moedaDo, planoDoTipo, SEGMENTOS_PRATELEIRA, type TipoProduto, valorBaseNoMercado } from './config.ts'
 import { marcarAtraso, sairDoAtraso } from './atraso.ts'
+import { appProntoPago } from '../apps-prontos.ts'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Obj = Record<string, any>
@@ -85,6 +86,8 @@ async function sessaoPaga(d: DepsPagamento, contaId: string, s: Obj) {
     return
   }
   if (s.mode !== 'payment') return
+  // M82: app pronto comprado de dentro do Atlas (pagamento único ligado a uma licença que já existe).
+  if (meta.atlas_tipo === 'app_pronto') { await appProntoPago(d, contaId, s); return }
   // Só vale a sessão que NÓS criamos para esta conta, paga, em BRL e com o valor cheio da implantação.
   // Qualquer outra (outro produto, valor menor, cupom, outra conta) é ignorada: nunca concede licença.
   if (s.payment_status !== 'paid' || (meta.atlas_tipo !== 'implantacao' && meta.atlas_tipo !== 'prateleira') || meta.atlas_conta !== contaId) return

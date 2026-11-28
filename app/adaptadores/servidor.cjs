@@ -18,7 +18,9 @@ const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/at
   // M33: o notebook busca os pedidos do celular e publica o resultado (e o status das obras, do M30).
   '/celular/sinal', '/celular/resposta', '/celular/projeto', '/celular/referencia', '/status-obras/publicar',
   // M41: avisos no celular do dono (a cota voltou, a obra parou, a obra ficou pronta).
-  '/celular/avisar']
+  '/celular/avisar',
+  // M82: apps prontos dentro do Atlas.
+  '/apps-prontos/situacao', '/apps-prontos/pegar', '/apps-prontos/comprar']
 const MAX_CORPO = 20_000
 const MAX_RESPOSTA = 20_000
 // Limites próprios: as telas do protótipo sobem (até 1,5 MB), a foto de referência desce (até ~2,8 MB em base64) e a lista de
