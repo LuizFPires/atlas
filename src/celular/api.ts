@@ -5,10 +5,11 @@ import type { ObraStatus } from '../web/obras-status'
 import { criarPrototipoFixture, montarNavegavel } from '../app/ponte-prototipo'
 import { ESTILOS_EXEMPLO } from '../app/ponte-estilo'
 import { criarTestarFixture, type PonteTestar } from '../app/ponte-testar'
+import type { MomentoCelular } from '../app/celular-remoto'
 import { lerResumoTeste, montarResumoTeste, type ResumoTesteCelular } from '../app/teste-celular'
 
 export type FaseProjeto = 'na_fila' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
-export type TipoPedido = 'obra_nova' | 'ajuste' | 'aprovar_telas' | 'nome' | 'construir' | 'pausar' | 'continuar' | 'foto_ajuda' | 'testar' | 'entrevistar'
+export type TipoPedido = 'obra_nova' | 'ajuste' | 'aprovar_telas' | 'nome' | 'construir' | 'pausar' | 'continuar' | 'foto_ajuda' | 'testar' | 'entrevistar' | 'aprovar_etapa' | 'decidir' | 'ajuda'
 
 export interface Projeto {
   obra_id: string
@@ -27,6 +28,8 @@ export interface EstadoCelular {
   pedidos: PedidoResumo[]
   /** Testar a ideia: o resumo que o notebook publicou de cada obra (por id da obra). */
   testes: Record<string, ResumoTesteCelular>
+  /** Destravar pelo celular: o momento de cada obra (o mesmo do painel do notebook), por id da obra. */
+  momentos: Record<string, MomentoCelular>
 }
 export interface Visual { modo: 'prints' | 'marca' | 'sugere'; observacao: string; cores: string[]; referencias: string[] }
 
@@ -59,6 +62,7 @@ export function lerEstado(d: Record<string, unknown>): EstadoCelular {
   return {
     computador: { ligado: c.ligado === true, visto_em: typeof c.visto_em === 'string' ? c.visto_em : null, ocupado: typeof c.ocupado === 'string' ? c.ocupado : null },
     projetos, pedidos,
+    momentos: Object.fromEntries((Array.isArray(d.momentos) ? d.momentos : []).flatMap((x) => { const m = lerMomento(x); return m ? [m] : [] })),
     testes: Object.fromEntries((Array.isArray(d.testes) ? d.testes : []).flatMap((t) => { const id = t && typeof t === 'object' ? (t as { obra_id?: unknown }).obra_id : null; const r = lerResumoTeste(t); return typeof id === 'string' && r ? [[id, r]] : [] })),
   }
 }
@@ -108,7 +112,7 @@ export interface ApiCelularFixture extends ApiCelular {
   falharPedido(tipo: TipoPedido, mensagem: string): void
 }
 
-export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean } = {}): ApiCelularFixture {
+export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean } = {}): ApiCelularFixture {
   let logado = opcoes.logado ?? true
   let ligado = opcoes.ligado ?? true
   const pedidos: Array<{ tipo: TipoPedido; obra_id: string; dados: object }> = []
@@ -118,6 +122,8 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
   /** O "notebook" de mentira também testa a ideia: a obra o1 já tem um teste pronto. */
   const testar = new Map<string, PonteTestar>([['o1', criarTestarFixture()]])
   const resultados = new Map<number, { estado: 'feito' | 'erro'; mensagem: string }>()
+  /** A obra o1 travada (o caso do Rafael, 28/11/2026): o celular precisa conseguir destravar. */
+  const momentos = new Map<string, MomentoCelular>(opcoes.travada ? [['o1', { nivel: 'defeito', selo: 'Com defeito', rotulo: 'O ATLAS TENTOU 3 VEZES', titulo: 'A obra parou. O Atlas não conseguiu continuar sozinho.', texto: 'Os testes da etapa 10 não passaram depois de 3 tentativas. A Ajuda do Atlas já sabe o que aconteceu e resolve com você.', checagens: [{ nome: 'Claude conectado', ok: true }, { nome: 'Testes da etapa', ok: false, dica: 'Dois testes falharam.' }], acoes: ['ajuda', 'tentar', 'diario'], ajuda: [] }]] : [])
   let telasDoc: string | null = null
   const obras: ObraStatus[] = [
     { id: 'o1', nome: 'Agenda da Barbearia', etapa_atual: { numero: 4, rotulo: 'Marcação pelo cliente' }, total_etapas: 7, percentual: 62, estado: 'construindo', ativa_agora: true, ultima_noticia: 'Trabalhando em: Marcação pelo cliente.', quando: new Date(Date.now() - 8 * 60_000).toISOString() },
@@ -158,6 +164,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
       await andar()
       return { computador: { ligado, visto_em: new Date().toISOString(), ocupado: ligado && [...projetos.values()].some((p) => p.fase === 'desenhando') ? 'Desenhando as telas' : null }, projetos: [...projetos.values()].map((p) => structuredClone(p)),
         pedidos: pedidos.map((p, i) => ({ id: String(i + 1).padStart(32, '0'), tipo: p.tipo, obra_id: p.obra_id, estado: falhas.has(p.tipo) ? 'erro' as const : resultados.get(i)?.estado ?? 'pendente' as const, mensagem: falhas.get(p.tipo) ?? resultados.get(i)?.mensagem ?? '', criado_em: new Date().toISOString() })),
+        momentos: Object.fromEntries(momentos),
         testes: Object.fromEntries((await Promise.all([...testar].map(async ([id, f]) => [id, await montarResumoTeste(f, id)] as const))).filter((x): x is [string, ResumoTesteCelular] => !!x[1])) }
     },
     async obras() { return structuredClone(obras) },
@@ -168,6 +175,11 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
       const p = projetos.get(obra_id)
       const d = dados as { quantidade?: number; mesmos?: boolean; teste?: number; agente?: string; pergunta?: string; texto?: string }
       const f = testar.get(obra_id) ?? (tipo === 'testar' ? (testar.set(obra_id, criarTestarFixture()), testar.get(obra_id)!) : null)
+      const mo = momentos.get(obra_id)
+      if (ligado && mo && !falhas.has(tipo)) {
+        if (tipo === 'continuar' || tipo === 'aprovar_etapa' || tipo === 'decidir') { momentos.set(obra_id, { ...mo, nivel: 'trabalhando', selo: 'Trabalhando', titulo: 'Religando a obra.', texto: '', acoes: ['diario'] }); resultados.set(i, { estado: 'feito', mensagem: '' }) }
+        if (tipo === 'ajuda') { momentos.set(obra_id, { ...mo, ajuda: [...mo.ajuda, { de: 'cliente', texto: d.texto ?? (dados as { mensagem?: string }).mensagem ?? '' }, { de: 'atlas', texto: 'Dois testes da etapa 10 falharam porque a tela de pastas mudou de nome. Eu já corrigi o teste.', passos: ['Toque em Tentar de novo.', 'A obra continua sozinha.'] }] }); resultados.set(i, { estado: 'feito', mensagem: '' }) }
+      }
       if (ligado && f && !falhas.has(tipo)) {
         if (tipo === 'testar') { const ant = d.mesmos ? (await f.listar(obra_id)).find((t) => t.estado === 'pronto') : null; await f.iniciar(obra_id, { quantidade: (d.quantidade ?? 500) as 500, mesmosDe: ant?.n ?? null }).catch(() => {}); resultados.set(i, { estado: 'feito', mensagem: '' }) }
         if (tipo === 'entrevistar') { await f.entrevistar(obra_id, d.teste ?? 1, d.agente ?? '', d.pergunta ?? '').then(() => resultados.set(i, { estado: 'feito', mensagem: '' }), (e) => resultados.set(i, { estado: 'erro', mensagem: (e as Error).message })) }
@@ -187,4 +199,32 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     async telas() { if (!telasDoc) throw new Error('Essas telas ainda não estão prontas.'); return telasDoc },
   }
   return api
+}
+
+/** Confere o momento que veio do servidor (o que não confere é descartado). */
+export function lerMomento(x: unknown): [string, MomentoCelular] | null {
+  if (!x || typeof x !== 'object') return null
+  const o = x as Record<string, unknown>
+  const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
+  const NIVEIS = ['trabalhando', 'esperando', 'precisa', 'defeito', 'pausada', 'pronta']
+  const ACOES = ['tentar', 'continuar', 'planos', 'esperar', 'ajuda', 'contas', 'diario', 'ok', 'teste']
+  if (typeof o.obra_id !== 'string' || !NIVEIS.includes(o.nivel as string) || !txt(o.titulo, 300)) return null
+  const lista = (v: unknown) => (Array.isArray(v) ? v.filter((i) => i && typeof i === 'object') as Record<string, unknown>[] : [])
+  const m: MomentoCelular = {
+    nivel: o.nivel as MomentoCelular['nivel'], selo: txt(o.selo, 40), rotulo: txt(o.rotulo, 60), titulo: txt(o.titulo, 300), texto: txt(o.texto, 800),
+    ...(txt(o.fala, 600) ? { fala: txt(o.fala, 600) } : {}),
+    ...(txt(o.conta, 20) ? { conta: txt(o.conta, 20) } : {}),
+    checagens: lista(o.checagens).slice(0, 8).map((c) => ({ nome: txt(c.nome, 80), ok: c.ok === true, ...(txt(c.dica, 200) ? { dica: txt(c.dica, 200) } : {}) })).filter((c) => c.nome),
+    opcoes: lista(o.opcoes).slice(0, 4).map((c) => ({ rotulo: txt(c.rotulo, 80), explica: txt(c.explica, 200), recomendada: c.recomendada === true })).filter((c) => c.rotulo),
+    acoes: (Array.isArray(o.acoes) ? o.acoes : []).filter((a): a is MomentoCelular['acoes'][number] => ACOES.includes(a as string)),
+    ajuda: lista(o.ajuda).slice(-12).filter((t) => t.de === 'cliente' || t.de === 'atlas').map((t) => ({
+      de: t.de as 'cliente' | 'atlas', texto: txt(t.texto, 1200),
+      ...(Array.isArray(t.passos) ? { passos: (t.passos as unknown[]).filter((p): p is string => typeof p === 'string').slice(0, 4).map((p) => p.slice(0, 220)) } : {}),
+      // Só página oficial em https (a lista fechada do notebook); qualquer outra coisa é descartada.
+      ...(typeof t.pagina === 'string' && /^https:\/\/[\w.-]+\.[a-z]{2,}(\/|$)/i.test(t.pagina) ? { pagina: t.pagina.slice(0, 300) } : {}),
+    })),
+  }
+  if (!m.checagens?.length) delete m.checagens
+  if (!m.opcoes?.length) delete m.opcoes
+  return [o.obra_id, m]
 }

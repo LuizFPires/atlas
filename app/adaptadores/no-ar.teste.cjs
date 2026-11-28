@@ -919,3 +919,38 @@ test('nova senha e tirar acesso: só por id de verdade; o dono não tira o próp
   await assert.rejects(n.novaSenha('ponto', '../x'), /pessoa-invalida/)
   assert.equal(chamadas.length, 2)
 })
+
+// Guilherme (28/11/2026): a obra já publicada ficou pronta de novo e "Publicar" dizia que já estava no ar, sem subir a versão nova.
+test('versão nova: guarda a versão publicada e avisa quando a obra mudou depois', async () => {
+  const { raiz, cwd } = obra({ supabase: false })
+  let head = 'a'.repeat(40)
+  const { d } = deps({ git: async (args) => (args[0] === 'rev-parse' ? { codigo: 0, saida: `${head}\n` } : { codigo: 0, saida: 'https://github.com/ana/ponto.git\n' }) })
+  const n = criarNoAr({ raiz, ...d })
+  assert.deepEqual(await n.novidade('ponto'), { temNovidade: false }) // nunca publicada: não é "versão nova"
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(cwd, '.atlas', 'no-ar.json'), 'utf8')).commit, 'a'.repeat(40))
+  assert.deepEqual(await n.novidade('ponto'), { temNovidade: false })
+  head = 'b'.repeat(40)
+  assert.deepEqual(await n.novidade('ponto'), { temNovidade: true })
+})
+
+test('versão nova em obra publicada antes desta conta (sem a versão guardada): compara a data do último commit', async () => {
+  const { raiz, cwd } = obra({ supabase: false })
+  fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(cwd, '.atlas', 'no-ar.json'), JSON.stringify({ nome: 'ponto', endereco: 'https://ponto.vercel.app', quando: '2026-11-27T10:00:00.000Z' }))
+  let data = '2026-11-28T08:00:00-03:00'
+  const { d } = deps({ git: async (args) => (args[0] === 'log' ? { codigo: 0, saida: `${data}\n` } : args[0] === 'rev-parse' ? { codigo: 0, saida: 'c'.repeat(40) } : { codigo: 0, saida: '' }) })
+  const n = criarNoAr({ raiz, ...d })
+  assert.deepEqual(await n.novidade('ponto'), { temNovidade: true })
+  data = '2026-11-27T06:00:00-03:00'
+  assert.deepEqual(await n.novidade('ponto'), { temNovidade: false })
+})
+
+test('versão nova: sem git ou com erro, não inventa novidade', async () => {
+  const { raiz, cwd } = obra({ supabase: false })
+  fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(cwd, '.atlas', 'no-ar.json'), JSON.stringify({ nome: 'ponto', endereco: 'https://ponto.vercel.app', commit: 'a'.repeat(40) }))
+  const { d } = deps({ git: async () => ({ codigo: 128, saida: 'fatal' }) })
+  assert.deepEqual(await criarNoAr({ raiz, ...d }).novidade('ponto'), { temNovidade: false })
+})

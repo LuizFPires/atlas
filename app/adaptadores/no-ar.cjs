@@ -154,6 +154,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
     if (typeof j.ref === 'string' && /^[a-z0-9]{10,40}$/.test(j.ref)) out.ref = j.ref
     if (typeof j.endereco === 'string' && /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(j.endereco)) out.endereco = j.endereco
     if (typeof j.quando === 'string') out.quando = j.quando.slice(0, 40)
+    if (typeof j.commit === 'string' && /^[0-9a-f]{40}$/.test(j.commit)) out.commit = j.commit
     if (j.email && typeof j.email.dominio === 'string' && /^[a-z0-9.-]{4,190}$/.test(j.email.dominio)) out.email = { dominio: j.email.dominio }
     if (j.acesso && typeof j.acesso.email === 'string' && EMAIL.test(j.acesso.email)) {
       out.acesso = { email: j.acesso.email, novo: j.acesso.novo === true, senha: j.acesso.senha === true }
@@ -163,6 +164,10 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
   }
   const gravarRegistro = (pasta, r) => { pastaAtlas(raiz, String(pasta)); gravarAtomico(arquivoRegistro(pasta), JSON.stringify({ versao: 1, ...r }) + '\n') }
   const cwdDe = (pasta) => pastaDaObra(raiz, String(pasta))
+  /** A versão (commit) da obra agora; null sem git ou com erro. */
+  const versaoAtual = async (cwd) => {
+    try { const r = await git(['rev-parse', 'HEAD'], { cwd }); const s = String(r.saida || '').trim(); return r.codigo === 0 && /^[0-9a-f]{40}$/.test(s) ? s : null } catch { return null }
+  }
   // O .git da obra fica FORA da pasta enviada à Vercel só durante a publicação de novo (bloqueio pelo autor).
   const pausaGit = (cwd) => path.join(path.dirname(cwd), `.atlas-git-pausa-${path.basename(cwd)}`)
   const SEM_GIT = (cwd) => ({ GIT_DIR: path.join(pausaGit(cwd), 'nao-existe'), GIT_CEILING_DIRECTORIES: path.dirname(cwd) })
@@ -572,6 +577,9 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       marca('acesso', acesso)
       marca('celular', 'feito')
       e.endereco = endereco
+      // Guilherme (28/11/2026): guarda QUAL versão foi para o ar, para "Publicar" saber quando há versão nova.
+      const commit = await versaoAtual(cwdDe(pasta))
+      if (commit) gravarRegistro(pasta, { ...lerRegistro(pasta), commit })
       e.fase = 'noar'
     } catch (err) {
       const passo = err && err.passo && PASSOS.includes(err.passo) ? err.passo : PASSOS.find((p) => e.passos[p] === 'agora') || 'publicar'
@@ -616,6 +624,25 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       const reg = lerRegistro(pasta)
       if (reg.endereco) return { fase: 'noar', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: 'feito' })), achados: [], endereco: reg.endereco, erro: null, avisos: [], acesso: reg.acesso || null, email: reg.email || null }
       return { fase: 'parado', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: 'falta' })), achados: [], endereco: null, erro: null, avisos: [] }
+    },
+    /**
+     * A obra já publicada tem versão nova? (Guilherme, 28/11/2026.) Compara a versão de agora com a que foi para o ar; nas
+     * publicações antigas (sem a versão guardada), compara a data do último commit com o dia da publicação. Na dúvida, não.
+     */
+    async novidade(pasta) {
+      pasta = String(pasta)
+      const cwd = cwdDe(pasta)
+      const reg = lerRegistro(pasta)
+      const job = jobs.get(pasta)
+      if (!reg.endereco || (job && job.fase !== 'noar' && job.fase !== 'erro')) return { temNovidade: false }
+      if (typeof reg.commit === 'string') { const v = await versaoAtual(cwd); return { temNovidade: !!v && v !== reg.commit } }
+      const quando = Date.parse(reg.quando || '')
+      if (!Number.isFinite(quando)) return { temNovidade: false }
+      try {
+        const r = await git(['log', '-1', '--format=%cI'], { cwd })
+        const ultimo = Date.parse(String(r.saida || '').trim())
+        return { temNovidade: r.codigo === 0 && Number.isFinite(ultimo) && ultimo > quando + 60_000 }
+      } catch { return { temNovidade: false } }
     },
     /** A vistoria achou pontos: manda pela linha da obra e recomeça sozinho quando a linha terminar (a tela chama de novo). */
     /**

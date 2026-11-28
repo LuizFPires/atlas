@@ -1,7 +1,8 @@
-// Entrevistas na gaveta lateral (TI1TestarIdeia, Luiz em 28/11/2026): uma etiqueta para cada conversa aberta, a conversa
-// do agente escolhido com o histórico salvo no teste, e a lista para procurar outro agente (prós e contras) sem perder nada.
+// Entrevistas na gaveta lateral, com a mesma cara do protótipo aprovado (TI1TestarIdeia, Luiz em 28/11/2026): uma etiqueta
+// para cada conversa aberta (com quantas perguntas), a conversa do agente escolhido com o histórico salvo no teste, e a lista
+// para procurar outro agente (prós e contras) sem perder nada. No celular vira uma folha que sobe de baixo (CSS).
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Botao, Microfone, useVoz } from '../ui'
+import { Microfone, useVoz } from '../ui'
 import { textoDaTrava } from './explicar-trava'
 import type { AgenteNaCena, MensagemEntrevista, PonteTestar } from './ponte-testar'
 
@@ -12,21 +13,22 @@ const SUGESTOES: Record<'usaria' | 'nao' | 'duvida', string[]> = {
   nao: ['Por que você não usaria?', 'O que faria você mudar de ideia?', 'Quanto pagaria, de verdade?'],
   duvida: ['O que falta para você decidir?', 'O que mais te incomodou?', 'Quanto pagaria, de verdade?'],
 }
-const rotulo = (a: AgenteNaCena) => (a.mudou ? 'MUDOU DE IDEIA' : a.r === 'usaria' ? 'FÃ' : a.r === 'nao' ? 'CONTRA' : 'EM DÚVIDA')
-const classe = (a: AgenteNaCena) => (a.r === 'usaria' ? 'az' : a.r === 'nao' ? 'vm' : 'dv')
+const rotulo = (a: AgenteNaCena) => (a.mudou ? 'MUDOU DE IDEIA' : a.r === 'usaria' ? 'A FAVOR' : a.r === 'nao' ? 'CONTRA' : 'EM DÚVIDA')
+const cor = (a: AgenteNaCena) => (a.r === 'usaria' ? 'var(--azul)' : a.r === 'nao' ? 'var(--verm)' : '#6B7280')
 const quem = (a: AgenteNaCena) => `${a.nome}, ${a.idade}`
 const sobre = (a: AgenteNaCena) => Object.values(a.tracos).slice(0, 2).join(' · ')
+const Selo = ({ a }: { a: AgenteNaCena }) => <span className={`ti-tag${a.mudou ? ' ok' : ''}`} style={{ marginLeft: 'auto', ...(a.mudou ? {} : { color: cor(a) }) }}>{rotulo(a)}</span>
 
-interface Props { pasta: string; n: number; ponte: PonteTestar; agentes: AgenteNaCena[]; aberto: string | 'lista'; onFechar: () => void }
+interface Props { pasta: string; n: number; ponte: PonteTestar; agentes: AgenteNaCena[]; aberto: string | 'lista'; busca?: string; onFechar: () => void }
 
-export function GavetaEntrevistas({ pasta, n, ponte, agentes, aberto, onFechar }: Props) {
+export function GavetaEntrevistas({ pasta, n, ponte, agentes, aberto, busca = '', onFechar }: Props) {
   const [conversas, setConversas] = useState<Record<string, MensagemEntrevista[]>>({})
   const [abertos, setAbertos] = useState<string[]>(aberto === 'lista' ? [] : [aberto])
   const [atual, setAtual] = useState<string | 'lista'>(aberto)
   const [campo, setCampo] = useState('')
   const [esperando, setEsperando] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(busca)
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const fim = useRef<HTMLDivElement>(null)
   const porId = useMemo(() => new Map(agentes.map((a) => [a.id, a])), [agentes])
@@ -59,52 +61,62 @@ export function GavetaEntrevistas({ pasta, n, ponte, agentes, aberto, onFechar }
   }
   const a = atual === 'lista' ? null : porId.get(atual) ?? null
   const msgs = a ? conversas[a.id] ?? [] : []
-  const lista = agentes.filter((x) => (filtro === 'todos' || (filtro === 'mudou' ? x.mudou : x.r === filtro)) && (!q.trim() || `${x.nome} ${x.idade} ${Object.values(x.tracos).join(' ')} ${x.fala ?? ''}`.toLocaleLowerCase('pt-BR').includes(q.trim().toLocaleLowerCase('pt-BR'))))
+  const termo = q.trim().toLocaleLowerCase('pt-BR')
+  const lista = agentes.filter((x) => (filtro === 'todos' || (filtro === 'mudou' ? x.mudou : x.r === filtro)) && (!termo || `${x.nome} ${x.idade} ${Object.values(x.tracos).join(' ')} ${x.fala ?? ''}`.toLocaleLowerCase('pt-BR').includes(termo)))
 
   return (
     <>
-      <div className="at-gaveta__sombra" onClick={onFechar} />
-      <aside className="at-gaveta" role="dialog" aria-label="Entrevistas com os agentes">
-        <div className="at-gaveta__topo"><span className="at-testar__r">ENTREVISTAS · TESTE {n}</span><Botao variante="secundario" onClick={onFechar}>Fechar ✕</Botao></div>
-        <div className="at-gaveta__tips" role="tablist">
-          {abertos.map((id) => { const x = porId.get(id); return x ? <button key={id} type="button" role="tab" aria-selected={atual === id} className={`at-gaveta__tip ${classe(x)}`} onClick={() => setAtual(id)}><i />{quem(x)}</button> : null })}
-          <button type="button" role="tab" aria-selected={atual === 'lista'} className="at-gaveta__tip at-gaveta__tip--mais" onClick={() => setAtual('lista')}>+ agente</button>
+      <div className="ti-sombra" onClick={onFechar} />
+      <aside className="ti-gv" role="dialog" aria-label="Entrevistas com os agentes">
+        <div className="ti-gv-topo"><span className="ti-r">CONVERSAS · TESTE {n}</span><button type="button" className="ti-bt mini" onClick={onFechar}>Fechar ✕</button></div>
+        <div className="ti-gv-tips" role="tablist">
+          {abertos.map((id) => {
+            const x = porId.get(id)
+            if (!x) return null
+            const perguntas = Math.floor((conversas[id]?.length ?? 0) / 2)
+            return <button key={id} type="button" role="tab" aria-label={quem(x)} aria-selected={atual === id} className="ti-tip" onClick={() => setAtual(id)}><i style={{ ['--c' as string]: cor(x) }}>{x.nome.charAt(0)}</i>{x.nome} <small>{perguntas}</small></button>
+          })}
+          <button type="button" role="tab" aria-selected={atual === 'lista'} className="ti-tip" onClick={() => setAtual('lista')}>+ outro agente</button>
         </div>
         {atual === 'lista' ? (
-          <div className="at-gaveta__lista">
-            <input className="at-gaveta__busca" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar por nome, profissão, cidade ou o que disse…" aria-label="Procurar agente" />
-            <div className="at-gaveta__filtros">{FILTROS.map((f) => <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>{f.nome}</button>)}</div>
-            <div className="at-gaveta__itens">
+          <div className="ti-gv-lista">
+            <div className="ti-gv-busca">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar por nome, profissão, cidade ou o que disse…" aria-label="Procurar agente" />
+            </div>
+            <div className="ti-gv-filtros">{FILTROS.map((f) => <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>{f.nome}</button>)}</div>
+            <div className="ti-gv-itens">
               {lista.slice(0, 80).map((x) => (
-                <button key={x.id} type="button" className="at-gaveta__ag" onClick={() => abrir(x.id)}>
-                  <span className={`at-gaveta__av ${classe(x)}`}>{x.nome.charAt(0)}</span>
-                  <span><b>{quem(x)}</b>{sobre(x)}{x.fala && <q>“{x.fala}”</q>}</span>
-                  <span className={`at-gaveta__selo ${classe(x)}`}>{rotulo(x)}</span>
+                <button key={x.id} type="button" className="ti-gv-it" onClick={() => abrir(x.id)}>
+                  <span className="ti-av" style={{ ['--c' as string]: cor(x) }}>{x.nome.charAt(0)}</span>
+                  <b>{quem(x)}</b>
+                  <span className="ti-tag" style={x.mudou ? { color: 'var(--lime)' } : { color: cor(x) }}>{rotulo(x)}</span>
+                  <q>{sobre(x)}{x.fala ? ` · “${x.fala}”` : ''}</q>
                 </button>
               ))}
-              {lista.length === 0 && <span className="at-testar__nota">Nenhum agente com esse filtro.</span>}
-              {lista.length > 80 && <span className="at-testar__nota">Mostrando 80 de {lista.length}. Procure pelo nome para achar outro.</span>}
+              {lista.length === 0 && <span className="ti-nota">Ninguém com essa busca.</span>}
+              {lista.length > 80 && <span className="ti-nota">Mostrando 80 de {lista.length}. Procure pelo nome para achar outro.</span>}
             </div>
           </div>
         ) : a && (
           <>
-            <div className="at-gaveta__quem"><span className={`at-gaveta__av ${classe(a)}`}>{a.nome.charAt(0)}</span><div><b>{quem(a)}</b><span>{Object.values(a.tracos).join(' · ')}</span></div><span className={`at-gaveta__selo ${classe(a)}`}>{rotulo(a)}</span></div>
-            <div className="at-gaveta__chat" aria-live="polite">
-              {a.fala && <div className="at-gaveta__msg at-gaveta__msg--ag"><small>Ao olhar as telas</small>{a.fala}</div>}
-              {msgs.map((m, i) => <div key={i} className={`at-gaveta__msg${m.de === 'voce' ? ' at-gaveta__msg--voce' : ' at-gaveta__msg--ag'}`}>{m.texto}</div>)}
-              {esperando === a.id && <div className="at-gaveta__msg at-gaveta__msg--ag at-gaveta__msg--esp">{a.nome} está pensando…</div>}
+            <div className="ti-gv-quem"><span className="ti-av" style={{ ['--c' as string]: cor(a) }}>{a.nome.charAt(0)}</span><div><b>{quem(a)}</b>{Object.values(a.tracos).join(' · ')}</div><Selo a={a} /></div>
+            <div className="ti-gv-chat" aria-live="polite">
+              {a.fala && <div className="ti-msg ela"><small>Ao olhar as telas</small>{a.fala}</div>}
+              {msgs.map((m, i) => <div key={i} className={`ti-msg ${m.de === 'voce' ? 'eu' : 'ela'}`}>{m.texto}</div>)}
+              {esperando === a.id && <div className="ti-msg ela esp">{a.nome} está pensando…</div>}
               <div ref={fim} />
             </div>
-            {erro && <p className="at-testar__erro" role="alert">{erro}</p>}
-            <div className="at-gaveta__sug">{SUGESTOES[a.r ?? 'duvida'].map((s) => <button key={s} type="button" disabled={!!esperando} onClick={() => perguntar(s)}>{s}</button>)}</div>
-            <form className="at-gaveta__in" onSubmit={(e) => { e.preventDefault(); perguntar(campo) }}>
-              <textarea value={campo} onChange={(e) => setCampo(e.target.value)} rows={2} placeholder="Pergunte ou fale pelo microfone…" aria-label="Sua pergunta" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); perguntar(campo) } }} />
+            {erro && <p className="ti-erro" role="alert">{erro}</p>}
+            <div className="ti-gv-sug">{SUGESTOES[a.r ?? 'duvida'].map((s) => <button key={s} type="button" disabled={!!esperando} onClick={() => perguntar(s)}>{s}</button>)}</div>
+            <form className="ti-gv-in" onSubmit={(e) => { e.preventDefault(); perguntar(campo) }}>
+              <textarea className="ti-gv-campo" value={campo} onChange={(e) => setCampo(e.target.value)} rows={1} placeholder="Pergunte ou fale pelo microfone…" aria-label="Sua pergunta" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); perguntar(campo) } }} />
               {suportado && <Microfone gravando={gravando} onAlternar={alternar} />}
-              <Botao type="submit" disabled={!!esperando || !campo.trim()}>Perguntar</Botao>
+              <button type="submit" className="ti-bt lime" disabled={!!esperando || !campo.trim()}>Perguntar</button>
             </form>
           </>
         )}
-        <span className="at-testar__nota">É um agente de IA fazendo um papel, não uma pessoa real. As conversas ficam salvas neste teste.</span>
+        <span className="ti-nota">É um agente de IA fazendo um papel, não uma pessoa real. As conversas ficam salvas neste teste.</span>
       </aside>
     </>
   )

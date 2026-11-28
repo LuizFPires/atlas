@@ -129,3 +129,21 @@ test('rodada longa: o gasto sobe ao longo do tempo em que ela trabalhou (rampa),
   assert.deepEqual(pts.find(([t]) => t === T0 + 4 * H), [T0 + 4 * H, 30])
   for (let i = 1; i < pts.length; i++) assert.ok(pts[i][0] >= pts[i - 1][0] && pts[i][1] >= pts[i - 1][1])
 })
+
+// Guilherme (28/11/2026): a obra estava pronta (23 de 23) e o Desempenho ainda parecia em andamento ("não está trabalhando agora").
+test('obra concluída: diz quando terminou, sem término projetado no futuro, sem pausas previstas e sem "parada agora"', () => {
+  const fim = T0 + 6 * H
+  const agora = fim + 10 * H // o Atlas ficou aberto sem trabalho depois de terminar
+  const d = calcularDesempenho(base({ agora: new Date(agora), etapas: etapas(10, 0), consumo: turnos(T0, fim, 5), orcamentoGuardado: 100 }))
+  assert.equal(d.concluidaEm, iso(fim))
+  assert.equal(d.terminoProjetado, iso(fim))
+  assert.deepEqual(d.pausasPrevistas, [])
+  assert.ok(!(d.semTrabalho || []).some((p) => p.ate_agora))
+  assert.equal(d.fisicoPct, 100)
+})
+
+test('obra em andamento: não tem data de conclusão', () => {
+  const agora = T0 + 4 * H
+  const d = calcularDesempenho(base({ agora: new Date(agora), etapas: etapas(2, 0), consumo: turnos(T0, agora, 5), orcamentoGuardado: 100 }))
+  assert.equal(d.concluidaEm, null)
+})

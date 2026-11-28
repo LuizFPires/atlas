@@ -45,6 +45,8 @@ describe('TestarIdeia', () => {
     expect(await screen.findByText('O QUE ELAS ESTÃO DIZENDO')).toBeTruthy()
     expect(iniciar).toHaveBeenCalledWith('p', { quantidade: 100, mesmosDe: 1, versao: null })
     for (let i = 0; i < 6; i++) await act(() => vi.advanceTimersByTimeAsync(3000))
+    // quem acompanhou ao vivo continua na simulação até pedir o relatório (igual ao protótipo)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver o relatório →' }))
     expect(await screen.findByText('Isto é um termômetro, não uma pesquisa de mercado.')).toBeTruthy()
     expect(screen.getByText('O que 97 agentes de IA acharam do Ponto')).toBeTruthy() // conta quem respondeu (3 ficaram sem resposta)
   })
@@ -75,8 +77,8 @@ describe('TestarIdeia', () => {
     render(<TestarIdeia pasta="p" nome="Ponto" ponte={{ ...ponte, relatorio: async () => ({ ...r!, porTipo: { ...r!.porTipo, Cidade: [{ valor: 'Capital', ...c(30, 10, 0) }, { valor: 'Interior', ...c(5, 5, 0) }] } }) }} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Abrir relatório' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Cidade' }))
-    expect(screen.getByLabelText('Interior: 50% a favor, 50% contra').closest('.at-rel__duelo')!.className).toContain('poucos')
-    expect(screen.getByLabelText('Capital: 75% a favor, 25% contra').closest('.at-rel__duelo')!.className).not.toContain('poucos')
+    expect(screen.getByLabelText('Interior: 50% a favor, 50% contra').closest('.ti-cl')!.className).toContain('poucos')
+    expect(screen.getByLabelText('Capital: 75% a favor, 25% contra').closest('.ti-cl')!.className).not.toContain('poucos')
   })
 })
 
@@ -122,7 +124,7 @@ describe('entrevistas e ideias', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Por que você não usaria?' }))
     expect(await screen.findByText(/Se funcionasse sem internet, eu pensava/)).toBeTruthy()
     expect(entrevistar).toHaveBeenCalledWith('p', 1, 'a3', 'Por que você não usaria?')
-    fireEvent.click(screen.getByRole('tab', { name: '+ agente' }))
+    fireEvent.click(screen.getByRole('tab', { name: '+ outro agente' }))
     fireEvent.click(screen.getByRole('button', { name: 'Mudou de ideia' }))
     expect(screen.getAllByText('MUDOU DE IDEIA').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('tab', { name: 'Diego, 43' }))
@@ -147,9 +149,9 @@ describe('entrevistas e ideias', () => {
     const onVerPrototipo = vi.fn()
     await abrirRelatorio({ pasta: 'p-ideias', revisarPrototipo, onVerPrototipo })
     expect((screen.getByRole('checkbox', { name: /Bater ponto sem internet/ }) as HTMLInputElement).checked).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: /Outra mudança sua/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Escrever' }))
     fireEvent.change(screen.getByLabelText(/Outra mudança sua/), { target: { value: 'Botão maior para bater o ponto' } })
-    expect(screen.getByText(/2 mudanças marcadas/)).toBeTruthy()
+    expect(screen.getByText(/3 mudanças marcadas/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Revisar o protótipo com as ideias marcadas →' }))
     expect(revisarPrototipo).toHaveBeenCalledWith(expect.stringContaining('- Bater ponto sem internet: Guarda no celular e envia quando o sinal voltar. (citado por 141 agentes)'))
     expect(revisarPrototipo).toHaveBeenCalledWith(expect.stringContaining('- Mudança do dono: Botão maior para bater o ponto'))
@@ -161,7 +163,71 @@ describe('entrevistas e ideias', () => {
   test('sem nenhuma ideia marcada, não deixa pedir a revisão', async () => {
     await abrirRelatorio({ pasta: 'p-vazio', revisarPrototipo: vi.fn(async () => 2) })
     fireEvent.click(screen.getByRole('checkbox', { name: /Bater ponto sem internet/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Plano para equipe pequena/ }))
     expect((screen.getByRole('button', { name: 'Revisar o protótipo com as ideias marcadas →' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText('Marque pelo menos uma ideia (ou escreva a sua).')).toBeTruthy()
+  })
+
+  test('"Entrevistar agentes" na lista abre o relatório com a lista de agentes', async () => {
+    render(<TestarIdeia pasta="p" nome="Ponto" ponte={criarTestarFixture()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Entrevistar agentes' }))
+    const gaveta = await screen.findByRole('dialog', { name: 'Entrevistas com os agentes' })
+    expect(within(gaveta).getByLabelText('Procurar agente')).toBeTruthy()
+  })
+
+  test('mapa de calor: tocar numa linha mostra o que o grupo disse', async () => {
+    await abrirRelatorio()
+    const linha = screen.getAllByRole('button', { pressed: false }).find((b) => b.className.includes('ti-cl'))!
+    fireEvent.click(linha)
+    expect(screen.getByRole('status').textContent).toMatch(/agentes\./)
+    expect(screen.getByRole('button', { name: 'Entrevistar alguém desse grupo →' })).toBeTruthy()
+  })
+
+  test('"Construir assim mesmo" leva para a obra', async () => {
+    const onConstruir = vi.fn()
+    await abrirRelatorio({ pasta: 'p-construir', revisarPrototipo: vi.fn(async () => 2), onConstruir })
+    fireEvent.click(screen.getByRole('button', { name: 'Construir assim mesmo' }))
+    expect(onConstruir).toHaveBeenCalled()
+  })
+})
+
+describe('quem vai testar e a simulação', () => {
+  test('mostra o público do briefing; tirar um item manda o público mudado para o teste', async () => {
+    const ponte = criarTestarFixture()
+    const iniciar = vi.spyOn(ponte, 'iniciar')
+    render(<TestarIdeia pasta="p" nome="Ponto" ponte={ponte} />)
+    fireEvent.click(await screen.findByRole('button', { name: '+ Novo teste' }))
+    expect(await screen.findByText(/mestres de obra e encarregados/)).toBeTruthy()
+    expect(screen.getByText('CADA PESSOA É DIFERENTE · 8 DIFERENÇAS')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar mestres de obra e encarregados' }))
+    fireEvent.click(screen.getByRole('radio', { name: /100/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Começar com 100 pessoas →' }))
+    await screen.findByText('O QUE ELAS ESTÃO DIZENDO')
+    const pub = (iniciar.mock.calls[0][1] as { publico?: string[] }).publico!
+    expect(pub).toContain('quem: donos de pequenas construtoras e empreiteiros')
+    expect(pub.some((x) => x.includes('mestres de obra'))).toBe(false)
+  })
+
+  test('sem mexer no público, o teste usa o briefing como está', async () => {
+    const ponte = criarTestarFixture()
+    const iniciar = vi.spyOn(ponte, 'iniciar')
+    render(<TestarIdeia pasta="p" nome="Ponto" ponte={ponte} />)
+    fireEvent.click(await screen.findByRole('button', { name: '+ Novo teste' }))
+    await screen.findByText(/mestres de obra e encarregados/)
+    fireEvent.click(screen.getByRole('button', { name: 'Começar com 500 pessoas →' }))
+    await screen.findByText('O QUE ELAS ESTÃO DIZENDO')
+    expect(iniciar.mock.calls[0][1]).not.toHaveProperty('publico')
+  })
+
+  test('Pausar na simulação pausa o teste e explica', async () => {
+    const ponte = criarTestarFixture()
+    const pausar = vi.spyOn(ponte, 'pausar')
+    render(<TestarIdeia pasta="p" nome="Ponto" ponte={ponte} />)
+    fireEvent.click(await screen.findByRole('button', { name: '+ Novo teste' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Começar com 500 pessoas →' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pausar' }))
+    expect(await screen.findByText('Pausado por você.')).toBeTruthy()
+    expect(pausar).toHaveBeenCalledWith('p', 2)
+    expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy()
   })
 })

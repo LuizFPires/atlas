@@ -759,3 +759,26 @@ tela: prototipo/caminho-novo/TI2TestarIdeiaCelular.dc.html
 - [x] Celular: cartão "Testar a ideia" na obra e depois de aprovar as telas; a tela do teste com a Praça ao vivo, relatório, entrevistas numa folha que sobe de baixo e ideias que pedem a revisão do protótipo
 
 Notas: DECISÃO do Luiz (28/11/2026, protótipo TI2TestarIdeiaCelular aprovado: "Aprovado! Siga"). Pedidos: a etapa de pesquisa de mercado também no app do celular; o ícone de "Foto para a Ajuda" no padrão dos vizinhos. Decisões minhas: o teste roda no notebook (o celular só pede e mostra), então o celular usa as mesmas telas do computador ligadas ao notebook pelo servidor; o resumo leva os 6 últimos testes, os relatórios dos 2 últimos prontos e uma amostra de até 100 agentes da Praça (quem mudou de ideia, quem falou e quem foi entrevistado vão primeiro), encolhendo para caber; o notebook confere os testes a cada 15 s e só sobe o que mudou; depois de uma entrevista, a batida fica a cada 5 s por 3 minutos (cada resposta leva uns 10 a 30 s); notebook desligado: o celular mostra os testes já feitos e avisa que teste novo e entrevista começam quando ele ligar; a versão nova do protótipo de uma obra criada no computador é aprovada no Atlas do computador.
+
+## Milestone 70 — Destravar a obra pelo celular e correções do Guilherme
+peso: 2
+spec: S16
+tela: prototipo/celular/ObraPredio.dc.html
+- [x] O notebook publica no servidor o "momento" de cada obra (o motivo de verdade, as checagens, as opções e as ações), só quando muda (tabela celular_momentos, até 30 KB, sem acesso público)
+- [x] Pedidos novos do celular: "pode seguir" (aprovar etapa), "decidir" (escolher uma opção) e "ajuda" (conversar com a Ajuda do Atlas sobre a obra travada); o celular mostra o cartão "O que a obra precisa" com os mesmos botões do notebook
+- [x] Prédio 3D do celular: percentual menor e "ANDARES · X DE Y" no canto de baixo, sem cobrir o prédio
+- [x] Publicar: o Atlas guarda a versão (commit) que foi ao ar e oferece "Publicar a versão nova" quando há mudança, em vez de dizer que já está publicado
+- [x] Desempenho: obra com todas as etapas prontas aparece como "OBRA CONCLUÍDA" com a data, sem projeção nem alerta de parada
+
+Notas: Pedidos do Luiz (28/11/2026). Rafael: "100% das ações tem que ter a possibilidade de avançar pelo aplicativo"; o print mostrava "Abra o Atlas no notebook" e nenhum botão. Causa: o notebook só publicava uma frase genérica e nenhuma ação, e o servidor não aceitava aprovar, decidir nem conversar com a Ajuda. Guilherme: "fala que está pronto, mas no desempenho ainda não concluiu, aí quando vou em publicar, dá como já publicado". Causas: o Desempenho nunca reconhecia obra concluída; o Colocar no ar ia direto para "Usar o sistema" quando a fase era "no ar", sem conferir se havia versão nova. Decisões minhas: a conversa da Ajuda pelo celular usa o momento da obra como contexto e guarda as últimas 12 falas por obra no notebook; publicações antigas sem o commit comparam a data do último commit com a da publicação (mais 1 minuto de folga); o celular só aceita link https na Ajuda. Limites que continuam: "ligar as contas" ainda precisa do navegador do notebook; o celular ainda não pausa um teste da ideia.
+
+## Milestone 71 — Testar a ideia igual ao protótipo aprovado
+peso: 2
+spec: S16
+tela: prototipo/caminho-novo/TI1TestarIdeia.dc.html
+- [x] CSS da aba portado do protótipo (mesmas medidas e cores, prefixo ti-) e as 5 telas reescritas com a mesma marcação: testes salvos, quem vai testar, simulação, relatório e gaveta de entrevistas
+- [x] "Quem vai testar": o público tirado do briefing (editável, com microfone), as 8 diferenças e 3 exemplos do teste anterior; o público mudado vai para o motor
+- [x] Simulação: Praça e Rede, contadores da conversa, Pausar/Continuar, Ver de novo, cartão de quem é ao tocar na Rede e "Ver o relatório →" (quem acompanha ao vivo fica na simulação até pedir)
+- [x] Relatório: anel com 3 cores, linhas do mapa de calor que mostram o que o grupo disse, etiqueta das telas em cada ideia, "Outra mudança sua" com Escrever e "Construir assim mesmo"; "Entrevistar agentes" e "Comparar outros" na lista
+
+Notas: Pedido do Luiz (28/11/2026): "a tela não tem nada a ver com o que nós aprovamos no protótipo ... ter alta fidelidade da execução com o protótipo aprovado" (print do Guilherme). Causa: a primeira versão usou o estilo genérico do app em vez do CSS do protótipo e deixou partes de fora. Isto também resolve a nota do M68 sobre o público e os exemplos: o público vem de uma leitura do briefing que não gasta a cota (previa) e os exemplos vêm do teste anterior (sem teste anterior, o cartão não aparece). Decisões minhas: as 8 diferenças descrevem as categorias de verdade do motor (idade, cidade, trabalho, tamanho do negócio, dinheiro, celular, o que usa hoje, jeito); o público só vai para o motor se o dono mexeu nele; Pausar para depois do lote em andamento; "Construir direto"/"Construir assim mesmo" levam para a aba Obra; no celular, as mesmas telas em uma coluna e a gaveta vira folha que sobe de baixo. Conferido com print lado a lado do protótipo (1440 px) e no tamanho do celular (390 px).

@@ -43,6 +43,8 @@ export interface PonteNoAr {
   nomeLivre(nome: string, pasta?: string): Promise<SituacaoNomeNoAr>
   iniciar(pasta: string, nome: string): Promise<EstadoNoAr>
   estado(pasta: string): Promise<EstadoNoAr>
+  /** A obra já publicada mudou depois da publicação? (Guilherme, 28/11/2026.) Sem o método: nunca (Atlas antigo). */
+  novidade?(pasta: string): Promise<{ temNovidade: boolean }>
   corrigir(pasta: string): Promise<EstadoNoAr>
   /** Antes de começar: precisa de banco, a conta está ligada e quantos bancos ativos ela já tem (grátis = 2). Opcional. */
   conferirAntes?(pasta: string): Promise<AntesDoNoAr>
@@ -84,12 +86,14 @@ export function explicarErro(motivo: string): { frase: string; fazer: string; co
 const esperaFalsa = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Simulação para o modo fixture: os passos andam sozinhos; o nome "ponto" está ocupado (para testar as sugestões). */
-export function criarNoArFixture({ passoMs = 700, reprovar = false }: { passoMs?: number; reprovar?: boolean } = {}): PonteNoAr {
+export function criarNoArFixture({ passoMs = 700, reprovar = false, noArCom = null }: { passoMs?: number; reprovar?: boolean; noArCom?: { pasta: string; endereco: string; novidade: boolean } | null } = {}): PonteNoAr {
   const estados = new Map<string, EstadoNoAr>()
   const equipeFixture = new Map<string, PessoaDaEquipe[]>()
   const ids = PASSOS_NO_AR.map((p) => p.id)
   const base = (nome: string | null): EstadoNoAr => ({ fase: 'parado', nome, passos: ids.map((id) => ({ id, estado: 'falta' })), achados: [], endereco: null, erro: null, avisos: [] })
   let reprova = reprovar
+  let novidade = noArCom?.novidade ?? false
+  if (noArCom) estados.set(noArCom.pasta, { ...base('ponto'), fase: 'noar', endereco: noArCom.endereco, passos: ids.map((id) => ({ id, estado: 'feito' })) })
   async function andar(pasta: string, desde = 0) {
     const e = estados.get(pasta)
     if (!e) return
@@ -122,10 +126,12 @@ export function criarNoArFixture({ passoMs = 700, reprovar = false }: { passoMs?
     async iniciar(pasta, nome) {
       const e = { ...base(nome), fase: 'rodando' as FaseNoAr }
       estados.set(pasta, e)
+      novidade = false
       void andar(pasta)
       return structuredClone(e)
     },
     async estado(pasta) { return structuredClone(estados.get(pasta) ?? base(null)) },
+    async novidade(pasta) { return { temNovidade: estados.get(pasta)?.fase === 'noar' && novidade } },
     async definirSenha(pasta, senha) {
       if (senha.length < 8) throw new Error('senha-curta')
       const e = estados.get(pasta)

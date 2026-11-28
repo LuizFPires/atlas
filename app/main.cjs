@@ -444,13 +444,15 @@ handle('atlas:posobra:publicarAgora', (pasta, nome) => posobra.publicarAgora(Str
 app.whenReady().then(async () => { try { for (const o of await obras.listar()) await posobra.recuperar(o.pasta || o).catch(() => {}) } catch { /* sem obras */ } })
 app.whenReady().then(async () => { try { await testarIdeia.retomarTodos((await obras.listar()).map((o) => o.pasta || o)) } catch { /* sem obras */ } })
 handle('atlas:testar:listar', (pasta) => testarIdeia.listar(String(pasta)))
-handle('atlas:testar:iniciar', (pasta, o) => testarIdeia.iniciar(String(pasta), { quantidade: Number(o && o.quantidade), mesmosDe: o && o.mesmosDe !== undefined && o.mesmosDe !== null ? Number(o.mesmosDe) : null, versao: o && typeof o.versao === 'string' ? o.versao : null }))
+handle('atlas:testar:iniciar', (pasta, o) => testarIdeia.iniciar(String(pasta), { quantidade: Number(o && o.quantidade), mesmosDe: o && o.mesmosDe !== undefined && o.mesmosDe !== null ? Number(o.mesmosDe) : null, versao: o && typeof o.versao === 'string' ? o.versao : null, publico: o && Array.isArray(o.publico) ? o.publico.slice(0, 8).map(String) : null }))
 handle('atlas:testar:estado', (pasta, n) => testarIdeia.estado(String(pasta), Number(n)))
 handle('atlas:testar:relatorio', (pasta, n) => testarIdeia.relatorio(String(pasta), Number(n)))
 handle('atlas:testar:cena', (pasta, n) => testarIdeia.cena(String(pasta), Number(n)))
 handle('atlas:testar:entrevistas', (pasta, n) => testarIdeia.entrevistas(String(pasta), Number(n)))
 handle('atlas:testar:entrevistar', (pasta, n, id, pergunta) => testarIdeia.entrevistar(String(pasta), Number(n), String(id), String(pergunta ?? '')))
 handle('atlas:testar:retomar', (pasta, n) => testarIdeia.retomar(String(pasta), Number(n)))
+handle('atlas:testar:pausar', (pasta, n) => testarIdeia.pausar(String(pasta), Number(n)))
+handle('atlas:testar:previa', (pasta) => testarIdeia.previa(String(pasta)))
 
 // Ajuda do Atlas (F17): conversar (Claude só leitor), print da janela do Atlas, anexar imagem, abrir página da lista fechada; casos -> API.
 handle('atlas:ajuda:conversar', (contexto, historico, mensagem) => ajuda.conversar(contexto, historico, mensagem))
@@ -473,6 +475,7 @@ handle('atlas:noar:sugerir', async (pasta, obraNome, extra) => { await garantirF
 handle('atlas:noar:livre', (nome, pasta) => noAr.nomeLivre(String(nome), pasta === undefined ? null : String(pasta)))
 handle('atlas:noar:iniciar', async (pasta, nome) => { await garantirFerramentas(); return noAr.iniciar(String(pasta), String(nome)) })
 handle('atlas:noar:estado', (pasta) => noAr.estado(String(pasta)))
+handle('atlas:noar:novidade', (pasta) => noAr.novidade(String(pasta)))
 // Senha do dono (28/11/2026): vai direto para a conta do sistema; nunca é guardada nem registrada.
 handle('atlas:noar:definirSenha', (pasta, senha) => noAr.definirSenha(String(pasta), String(senha)))
 handle('atlas:noar:papeis', (pasta) => noAr.papeis(String(pasta)))

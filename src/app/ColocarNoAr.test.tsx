@@ -318,3 +318,28 @@ test('no ar: o cartão "E-mails do sistema" diz que está limitado e oferece lig
   montar({ ...criarNoArFixture(), estado: async () => ({ ...base, email: { dominio: 'ampla.com.br' } }) })
   expect(await screen.findByRole('region', { name: 'E-mails do sistema' })).toHaveTextContent('nao-responda@ampla.com.br')
 })
+
+// Guilherme (28/11/2026): obra já publicada, pronta de novo com mudanças; "Publicar" dizia que já estava no ar.
+describe('obra já publicada com versão nova', () => {
+  const o = { nome: 'Ponto', pasta: 'ponto' }
+  test('oferece publicar a versão nova em vez de pular para "Usar o sistema"', async () => {
+    const noAr = criarNoArFixture({ passoMs: 1, noArCom: { pasta: 'ponto', endereco: 'https://ponto.vercel.app', novidade: true } })
+    const iniciar = vi.spyOn(noAr, 'iniciar')
+    const onPronto = vi.fn()
+    render(<TemaProvider><ColocarNoAr obra={o} noAr={noAr} onVoltar={vi.fn()} onPronto={onPronto} intervaloMs={5} /></TemaProvider>)
+    const card = await screen.findByRole('region', { name: 'Versão nova para publicar' })
+    expect(within(card).getByText(/ponto\.vercel\.app é a versão anterior/)).toBeInTheDocument()
+    expect(onPronto).not.toHaveBeenCalled()
+    await userEvent.click(within(card).getByRole('button', { name: 'Publicar a versão nova →' }))
+    expect(iniciar).toHaveBeenCalledWith('ponto', 'ponto')
+    await waitFor(() => expect(onPronto).toHaveBeenCalled(), { timeout: 3000 }) // publicou: agora sim vai para "Usar o sistema"
+  })
+
+  test('sem versão nova: vai direto para "Usar o sistema", como antes', async () => {
+    const noAr = criarNoArFixture({ noArCom: { pasta: 'ponto', endereco: 'https://ponto.vercel.app', novidade: false } })
+    const onPronto = vi.fn()
+    render(<TemaProvider><ColocarNoAr obra={o} noAr={noAr} onVoltar={vi.fn()} onPronto={onPronto} /></TemaProvider>)
+    await waitFor(() => expect(onPronto).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: 'Versão nova para publicar' })).toBeNull()
+  })
+})

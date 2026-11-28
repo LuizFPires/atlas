@@ -1,0 +1,106 @@
+// Destravar a obra pelo celular (Luiz, 28/11/2026: "100% das ações têm que ter a possibilidade de avançar pelo aplicativo").
+// O celular mostra o MESMO momento do painel do notebook (motivo, conferências, opções) e os mesmos botões: Tentar de novo,
+// Pode seguir, a opção escolhida e a conversa com a Ajuda do Atlas. O notebook faz, o celular acompanha.
+import { useEffect, useRef, useState } from 'react'
+import { Icone } from '../ui/Icone'
+import { Microfone, useVoz } from '../ui'
+import type { MomentoCelular } from '../app/celular-remoto'
+import type { TipoPedido } from './api'
+
+type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
+
+/** Só aparece quando a obra precisa de alguém (ou parou sozinha e dá para religar). */
+export function precisaAgir(m: MomentoCelular | null | undefined): m is MomentoCelular {
+  return !!m && (m.nivel === 'precisa' || m.nivel === 'defeito' || (m.nivel === 'esperando' && m.acoes.includes('tentar')))
+}
+
+export function CartaoMomento({ m, ligado, pedir }: { m: MomentoCelular; ligado: boolean; pedir: Pedir }) {
+  const [enviado, setEnviado] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [indo, setIndo] = useState(false)
+  const [ajuda, setAjuda] = useState(false)
+  const fazer = async (tipo: TipoPedido, dados: Record<string, unknown> | undefined, recado: string) => {
+    setIndo(true); setErro(null)
+    try { await pedir(tipo, dados); setEnviado(recado) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora. Tente de novo.') } finally { setIndo(false) }
+  }
+  const quando = ligado ? 'O notebook faz em até 20 segundos.' : 'O notebook está desligado: ele faz assim que ligar.'
+  const aviso = m.nivel === 'precisa' || m.nivel === 'defeito'
+  return (
+    <section className={`cel-cartao cel-momento${aviso ? ' cel-cartao--aviso' : ''}`} aria-label="O que a obra precisa">
+      <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />{m.selo}</span>
+      <b className="cel-momento__tit">{m.titulo}</b>
+      {m.texto && <span className="cel-momento__txt">{m.texto}</span>}
+      {m.fala && <q className="cel-momento__fala">{m.fala}</q>}
+      {m.checagens && m.checagens.length > 0 && (
+        <ul className="cel-momento__chec">
+          {m.checagens.map((c) => <li key={c.nome} className={c.ok ? 'ok' : 'nao'}><span aria-hidden="true">{c.ok ? '✓' : '✗'}</span><span><b>{c.nome}</b>{c.dica ? ` ${c.dica}` : ''}</span></li>)}
+        </ul>
+      )}
+      {m.opcoes && m.opcoes.length > 0 && (
+        <div className="cel-momento__opcoes" role="group" aria-label="Escolha como seguir">
+          {m.opcoes.map((o) => (
+            <button key={o.rotulo} type="button" disabled={indo} className={`cel-momento__opcao${o.recomendada ? ' cel-momento__opcao--rec' : ''}`} onClick={() => void fazer('decidir', { opcao: o.rotulo }, `Escolha enviada: “${o.rotulo}”. ${quando}`)}>
+              <b>{o.rotulo}{o.recomendada ? ' · recomendada' : ''}</b>{o.explica && <span>{o.explica}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="cel-momento__acoes">
+        {m.acoes.includes('ok') && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('aprovar_etapa', undefined, `Combinado: o Atlas segue para a próxima etapa. ${quando}`)}>Pode seguir</button>}
+        {(m.acoes.includes('tentar') || m.acoes.includes('continuar')) && <button type="button" className={`cel-botao${m.acoes.includes('ajuda') || m.acoes.includes('ok') ? ' cel-botao--sec' : ''}`} disabled={indo} onClick={() => void fazer('continuar', undefined, `Pedido enviado: o Atlas tenta de novo. ${quando}`)}>Tentar de novo</button>}
+        {m.acoes.includes('ajuda') && <button type="button" className="cel-botao" onClick={() => setAjuda(true)}>Resolver com a Ajuda do Atlas</button>}
+      </div>
+      {m.acoes.includes('contas') && <span className="cel-sub cel-momento__nota">Ligar a conta abre o site da conta no notebook. Peça à Ajuda o passo a passo; depois toque em Tentar de novo.</span>}
+      {enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}
+      {erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}
+      {ajuda && <FolhaAjuda m={m} ligado={ligado} pedir={pedir} onFechar={() => setAjuda(false)} />}
+    </section>
+  )
+}
+
+/** A conversa com a Ajuda do Atlas pelo celular. A resposta vem do notebook (ele conversa com o Claude do cliente). */
+function FolhaAjuda({ m, ligado, pedir, onFechar }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onFechar: () => void }) {
+  const [campo, setCampo] = useState('')
+  const [esperando, setEsperando] = useState<number | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const fim = useRef<HTMLDivElement>(null)
+  const { gravando, alternar, suportado } = useVoz((t) => setCampo((c) => [c, t].filter(Boolean).join(' ')))
+  const respostas = m.ajuda.filter((t) => t.de === 'atlas').length
+  const pensando = esperando !== null && respostas <= esperando
+  useEffect(() => { fim.current?.scrollIntoView?.({ block: 'end' }) }, [m.ajuda.length, pensando])
+  const enviar = async (texto: string) => {
+    const t = texto.trim()
+    if (!t || pensando) return
+    setErro(null); setCampo('')
+    try { await pedir('ajuda', { mensagem: t }); setEsperando(respostas) } catch (e) { setCampo(t); setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.') }
+  }
+  const sugestoes = m.ajuda.length ? ['Já fiz. E agora?', 'Não entendi, explica de novo'] : ['Por que a obra parou?', 'O que eu faço agora?']
+  return (
+    <div className="cel-folha" role="dialog" aria-label="Ajuda do Atlas">
+      <div className="cel-folha__fundo" onClick={onFechar} />
+      <div className="cel-folha__in">
+        <span className="cel-folha__alca" aria-hidden="true" />
+        <div className="cel-folha__topo"><span className="cel-rotulo">Ajuda do Atlas · {m.selo}</span><button type="button" className="cel-voltar" aria-label="Fechar a Ajuda" onClick={onFechar}>✕</button></div>
+        <div className="cel-folha__chat" aria-live="polite">
+          <div className="cel-folha__msg"><small>O que aconteceu</small>{m.titulo} {m.texto}</div>
+          {m.ajuda.map((t, i) => (
+            <div key={i} className={`cel-folha__msg${t.de === 'cliente' ? ' cel-folha__msg--eu' : ''}`}>
+              {t.texto}
+              {t.passos && <ol>{t.passos.map((p) => <li key={p}>{p}</li>)}</ol>}
+              {t.pagina && <a href={t.pagina} target="_blank" rel="noopener noreferrer">Abrir a página certa ↗</a>}
+            </div>
+          ))}
+          {pensando && <div className="cel-folha__msg cel-folha__msg--esp">{ligado ? 'O Atlas está pensando… (uns 20 a 40 segundos)' : 'O notebook está desligado. A Ajuda responde assim que ele ligar.'}</div>}
+          <div ref={fim} />
+        </div>
+        {erro && <p role="alert" className="cel-sub cel-erro">{erro}</p>}
+        <div className="cel-folha__sug">{sugestoes.map((s) => <button key={s} type="button" disabled={pensando} onClick={() => void enviar(s)}>{s}</button>)}</div>
+        <form className="cel-folha__in-campo" onSubmit={(e) => { e.preventDefault(); void enviar(campo) }}>
+          <input value={campo} onChange={(e) => setCampo(e.target.value)} placeholder="Escreva ou fale…" aria-label="Sua mensagem para a Ajuda" />
+          {suportado && <Microfone gravando={gravando} onAlternar={alternar} />}
+          <button type="submit" className="cel-botao cel-folha__enviar" disabled={pensando || !campo.trim()}>Enviar</button>
+        </form>
+      </div>
+    </div>
+  )
+}

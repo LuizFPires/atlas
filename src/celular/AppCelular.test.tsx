@@ -2,7 +2,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppCelular } from './AppCelular'
-import { criarApiCelularFixture } from './api'
+import { lerMomento, criarApiCelularFixture } from './api'
 
 const relato = 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado.'
 
@@ -223,4 +223,38 @@ test('menu de baixo: "Foto para a Ajuda" no mesmo formato dos vizinhos (ícone e
   const foto = screen.getByLabelText('Foto para a Ajuda do Atlas').closest('label')!
   expect(foto.className).toBe('cel-menu__foto')
   expect(foto.firstElementChild?.tagName.toLowerCase()).toBe('svg')
+})
+
+// Rafael (28/11/2026): "A obra parou… Abra o Atlas no notebook" e não dava para seguir pelo celular.
+test('obra travada: o celular mostra o motivo de verdade e o "Tentar de novo" manda o notebook religar', async () => {
+  const api = criarApiCelularFixture({ travada: true })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  const cartao = await screen.findByRole('region', { name: 'O que a obra precisa' })
+  expect(within(cartao).getByText(/Os testes da etapa 10 não passaram/)).toBeInTheDocument()
+  expect(within(cartao).getByText('Testes da etapa')).toBeInTheDocument()
+  expect(screen.queryByText(/Abra o Atlas no notebook/)).toBeNull()
+  await userEvent.click(within(cartao).getByRole('button', { name: 'Tentar de novo' }))
+  expect(api.pedidos.at(-1)).toEqual({ tipo: 'continuar', obra_id: 'o1', dados: {} })
+  // o notebook (simulado) religou: o cartão some e a obra volta a andar
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'O que a obra precisa' })).toBeNull())
+})
+
+test('obra travada: a Ajuda do Atlas responde pelo celular (a mesma do computador, pelo notebook)', async () => {
+  const api = criarApiCelularFixture({ travada: true })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Resolver com a Ajuda do Atlas' }))
+  const folha = screen.getByRole('dialog', { name: 'Ajuda do Atlas' })
+  await userEvent.click(within(folha).getByRole('button', { name: 'Por que a obra parou?' }))
+  expect(api.pedidos.at(-1)).toEqual({ tipo: 'ajuda', obra_id: 'o1', dados: { mensagem: 'Por que a obra parou?' } })
+  expect(await within(folha).findByText(/Eu já corrigi o teste/)).toBeInTheDocument()
+  expect(within(folha).getByText('Toque em Tentar de novo.')).toBeInTheDocument()
+})
+
+test('lerMomento descarta o que não confere (link que não é https, ação desconhecida)', () => {
+  const r = lerMomento({ obra_id: 'o1', nivel: 'defeito', titulo: 'Parou', acoes: ['tentar', 'apagar_tudo'], ajuda: [{ de: 'atlas', texto: 'oi', pagina: 'javascript:alert(1)' }, { de: 'hacker', texto: 'x' }] })!
+  expect(r[1].acoes).toEqual(['tentar'])
+  expect(r[1].ajuda).toEqual([{ de: 'atlas', texto: 'oi' }])
+  expect(lerMomento({ obra_id: 'o1', nivel: 'qualquer', titulo: 'x' })).toBeNull()
 })
