@@ -6,6 +6,7 @@ const mod = (nome: string): Promise<any> => import(/* @vite-ignore */ nome); // 
 type Puro = {
   caminhoSeguro: (raiz: string, ...p: string[]) => string;
   urlOficial: (u: string) => string;
+  linkParaFora: (u: string) => string | null;
 };
 let puro: Puro, fs: any, os: any, path: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 beforeAll(async () => {
@@ -85,3 +86,19 @@ describe("urlOficial", () => {
     expect(() => urlOficial(u)).toThrow();
   });
 });
+
+// Rafael (28/11/2026): "Mandar pelo WhatsApp" e "Abrir o sistema" não faziam nada (a janela do Atlas negava todo link novo).
+const linkParaFora = (u: string) => puro.linkParaFora(u)
+describe('linkParaFora: o que a janela do Atlas abre no navegador do computador', () => {
+  test('WhatsApp, o endereço grátis da Vercel, o domínio .com.br do sistema e os sites oficiais', () => {
+    expect(linkParaFora('https://wa.me/?text=Oi%20equipe')).toBe('https://wa.me/?text=Oi%20equipe')
+    expect(linkParaFora('https://api.whatsapp.com/send?text=oi')).toBeTruthy()
+    expect(linkParaFora('https://impressao-direta-de-documentos.vercel.app/')).toBeTruthy()
+    expect(linkParaFora('https://barbeariadoze.com.br')).toBeTruthy()
+    expect(linkParaFora('https://www.barbeariadoze.com.br/')).toBeTruthy()
+    expect(linkParaFora('https://claude.ai/upgrade')).toBeTruthy()
+  })
+  test('nada de http, porta, usuário, outro site ou esquema estranho', () => {
+    for (const u of ['http://wa.me/', 'https://wa.me:8443/', 'https://x@wa.me/', 'https://evil.com/', 'file:///C:/x', 'javascript:alert(1)', 'https://vercel.app.evil.com/', 'lixo']) expect(linkParaFora(u)).toBeNull()
+  })
+})

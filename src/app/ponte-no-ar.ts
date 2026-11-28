@@ -76,7 +76,7 @@ export const PASSOS_NO_AR: { id: IdPassoNoAr; titulo: string; sub: string }[] = 
 
 /** O que dizer quando um passo deu erro: o que houve + o que fazer, do tradutor único (explicar-trava.ts). */
 /** Erros que são defeito da obra: a linha corrige pelo "Corrigir e continuar" (app/adaptadores/no-ar.cjs, CORRIGIVEIS). */
-export const CORRIGIVEIS_NO_AR = ['supabase-migrations', 'supabase-funcoes', 'vercel-build']
+export const CORRIGIVEIS_NO_AR = ['supabase-migrations', 'supabase-funcoes', 'vercel-build', 'vercel-404']
 
 export function explicarErro(motivo: string): { frase: string; fazer: string; conta?: 'supabase' | 'vercel' | 'github' } {
   const x = explicarTrava(motivo)
