@@ -893,11 +893,11 @@ Notas: Decisões minhas (registradas): teste grátis = Start; cortesia do gestor
 peso: 2
 spec: S2, S19
 tela: prototipo/F18Prateleira.dc.html
-- [ ] Tela "Apps prontos" no menu: comprar (R$ 590 / US$ 590) ou usar um incluso do plano anual
+- [x] Tela "Apps prontos" no menu: comprar (R$ 590 / US$ 590) ou usar um incluso do plano anual
 - [ ] O app comprado vira obra do cliente no computador dele (o M32 deixou essa entrega em aberto)
 - [ ] Vídeo da ideia à publicação para a página de vendas
 - [ ] Umas 6 telas de cada app pronto na página de vendas (carrossel com setinhas já pronto; entram em TELAS_PRONTO quando os apps estiverem construídos)
-Notas: Decisão do Luiz (28/11/2026): o preço dos apps prontos só aparece dentro do Atlas, onde se compra; a página de vendas mostra os exemplares com telas, depois que os apps estiverem construídos.
+Notas: Decisão do Luiz (28/11/2026): o preço dos apps prontos só aparece dentro do Atlas, onde se compra; a página de vendas mostra os exemplares com telas, depois que os apps estiverem construídos. CONSTRUÍDO (branch apps-prontos, não juntado): servidor /apps-prontos/situacao, /pegar e /comprar (licença pela credencial do computador; só assinatura paga e em dia; um de cada segmento por licença; inclusos só no anual), webhook do pagamento único (valor cheio, moeda da licença, conta nossa), migration 0042 (não aplicada em banco real); tela "Apps prontos" no menu com o preço, "Pegar o meu (incluso)", "Comprar por R$ 590" e "É SEU". DECISÃO (técnica): não juntar antes de existir a entrega ("Montar como obra"), para ninguém comprar o que ainda não recebe; a entrega depende dos apps de verdade (ainda em construção). Celular: comprar/pegar pelo app do celular fica para a mesma etapa da entrega.
 
 ## Milestone 83 — Sistemas das obras avisam o dono quando a assinatura do Atlas para
 peso: 2

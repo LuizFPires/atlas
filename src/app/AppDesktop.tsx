@@ -87,6 +87,8 @@ import { AcessoEncerrado } from './AcessoEncerrado'
 import { criarExecutorRemoto, criarMemoriaRemotoLocal, ligarCelularRemoto } from './celular-remoto'
 import { criarCanalRemotoApi } from './celular-canal'
 import { ComprarAtlas, type PedidoCompraNoApp } from './ComprarAtlas'
+import { AppsProntos } from './AppsProntos'
+import { criarAppsProntosApi, criarAppsProntosFixture, type PonteAppsProntos } from './apps-prontos'
 import { configCompra, iniciarCompra, type ResultadoCompra } from '../web/compra'
 import { criarPonteFixture, ponteDoAmbiente, type EstadoPreparo, type PonteDesktop } from './ponte'
 import { telaInicial, TELA_ATIVACAO, TELA_CELULAR, TELA_CLAUDE, TELA_CONTAS, TELA_RETOMAR } from './tela'
@@ -293,6 +295,14 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const pontePolitica = useMemo<PontePolitica>(() => (modoFixture() ? criarPoliticaFixture() : (ponte.politica ?? politicaIndisponivel)), [ponte])
   const ponteDominio = useMemo<PonteDominio>(() => dominio ?? (modoFixture() ? criarDominioFixture() : (ponte.dominio ?? dominioIndisponivel)), [dominio, ponte])
   const ponteVendas = useMemo<PonteVendas>(() => vendas ?? (modoFixture() ? criarVendasFixture() : (ponte.vendas ?? vendasIndisponivel)), [vendas, ponte])
+  // M82: apps prontos (situação, pegar o incluso, comprar). Pelo processo principal, com a credencial deste computador.
+  const ponteAppsProntos = useMemo<PonteAppsProntos>(() => {
+    const url = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/[/]+$/, '')
+    if (modoFixture()) return criarAppsProntosFixture()
+    // Sem servidor não finge: a tela mostra "não consegui falar com o servidor" e o botão de tentar de novo.
+    if (!url || !ponte.servidor) { const nao = () => Promise.reject(new Error('sem-servidor')); return { situacao: nao, pegar: nao, comprar: nao } }
+    return criarAppsProntosApi(ponte, url, configCompra()?.contaId ?? null, fetchPelaPonte(ponte.servidor, url))
+  }, [ponte])
   const ponteLancamento = useMemo<PonteLancamento>(() => lancamento ?? (modoFixture() ? criarLancamentoFixture() : (ponte.lancamento ?? lancamentoIndisponivel)), [lancamento, ponte])
   const ponteLojas = useMemo<PonteLojas>(() => lojas ?? (modoFixture() ? criarLojasFixture() : (ponte.lojas ?? lojasIndisponivel)), [lojas, ponte])
   const ponteNoAr = useMemo<PonteNoAr>(() => noAr ?? (modoFixture() ? criarNoArFixture() : (ponte.noAr ?? noArIndisponivel)), [noAr, ponte])
@@ -539,6 +549,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     revisarPrototipo={(pedido) => pontePrototipo.ajustar(obraAtual.pasta, pedido).then((r) => r.estado.atual)}
     onVerPrototipo={() => setAtivo('prototipo')} onConstruir={() => setAtivo('obra')} />
   else if (ativo === 'testar' && obraAtual) conteudo = <p className="ti-nota">Esta versão do Atlas ainda não tem o teste com agentes de IA. Atualize o Atlas para usar.</p>
+  else if (ativo === 'prontos') conteudo = <AppsProntos apps={ponteAppsProntos} abrirPagamento={abrirPagamento} />
   else if (ativo === 'lancamentos') conteudo = <Lancamentos lancamento={ponteLancamento} vendas={ponteVendas.indisponivel ? undefined : ponteVendas} onAbrir={setLancObra} />
   else if (ativo === 'canteiro' || ativo === 'concluidas') conteudo = <Canteiro modo={ativo} obras={ponteObras} painel={pontePainel} retomar={ponteRetomar} construcao={pontesModo.construcao} plano={planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max') ? 'max' : 'pro'} onAbrir={continuarObra} onNova={() => { setAtivo('obras'); setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} />
   else if (ativo === 'obras') conteudo = <ListaObras obras={ponteObras} painel={pontePainel} nome={dono || undefined} onComecar={() => { setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} onTrazer={() => setFluxo('trazer')} onVerCanteiro={() => setAtivo('canteiro')} />
