@@ -17,6 +17,14 @@ export function definirEstadoVoz(e: EstadoVoz) { estado = e; ouvintes.forEach((f
 
 export const RECADO_SEM_MICROFONE = 'Não consegui usar o microfone. Confira se ele está ligado e se o Windows deixa o Atlas usar o microfone (Configurações > Privacidade > Microfone).'
 export const RECADO_SEM_SOM = 'O microfone não mandou som. Confira no Windows qual microfone está ligado (Configurações > Sistema > Som > Entrada) e fale um pouco mais perto.'
+/** Mac (revisão Mac x Windows, 28/11/2026): o caminho certo nos Ajustes do Sistema. */
+const ehMacAqui = (): boolean => typeof window !== 'undefined' && (window as unknown as { atlasDesktop?: { plataforma?: string } }).atlasDesktop?.plataforma === 'mac'
+export const recadoSemMicrofone = (): string => (ehMacAqui()
+  ? 'Não consegui usar o microfone. Abra Ajustes do Sistema > Privacidade e Segurança > Microfone e ligue o Atlas. Depois feche e abra o Atlas.'
+  : RECADO_SEM_MICROFONE)
+export const recadoSemSom = (): string => (ehMacAqui()
+  ? 'O microfone não mandou som. Confira em Ajustes do Sistema > Som > Entrada qual microfone está ligado e fale um pouco mais perto.'
+  : RECADO_SEM_SOM)
 export const RECADO_NAO_ENTENDI = 'Não consegui entender o que você falou. Fale um pouco mais perto do microfone e tente de novo, ou digite no campo.'
 /** Pico abaixo disto = silêncio (o microfone não mandou som de verdade). */
 export const PICO_SILENCIO = 0.003

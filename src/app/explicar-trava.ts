@@ -207,9 +207,9 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'resposta-estranha': { houve: 'O serviço respondeu de um jeito inesperado.', fazer: 'Tente de novo em alguns minutos.' },
 }
 
-// Erros do sistema operacional (o Windows manda o nome em maiúsculas: EPERM, EBUSY...).
+// Erros do sistema operacional (Windows e Mac mandam o nome em maiúsculas: EPERM, EBUSY...).
 const DO_SISTEMA: Record<string, Explicacao> = {
-  EPERM: { houve: 'O Windows não deixou mexer num arquivo da obra (ele está aberto em outro programa, ou o antivírus/OneDrive está segurando).', fazer: 'Feche a pasta da obra e os programas que usam esses arquivos, espere um minuto e tente de novo.' },
+  EPERM: { houve: 'O computador não deixou mexer num arquivo da obra (ele está aberto em outro programa, ou o antivírus ou a nuvem de arquivos está segurando).', fazer: 'Feche a pasta da obra e os programas que usam esses arquivos, espere um minuto e tente de novo.' },
   EACCES: { houve: 'O computador não deu permissão para mexer num arquivo da obra.', fazer: 'Feche a pasta da obra e os programas que usam esses arquivos e tente de novo.' },
   EBUSY: { houve: 'Um arquivo da obra está em uso por outro programa.', fazer: 'Feche a pasta da obra e os programas que usam esses arquivos e tente de novo.' },
   ENOSPC: { houve: 'O disco do computador está cheio.', fazer: 'Libere espaço (apague arquivos grandes ou esvazie a lixeira) e tente de novo.' },

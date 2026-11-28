@@ -16,9 +16,9 @@ Você trabalha sozinho e não conversa com o usuário. O que só ele pode fazer 
 
 ## Checklist, na ordem (pare no primeiro item que depender do usuário)
 1. **git instalado**: `git --version`.
-   Falta → obra do Atlas (`ATLAS_APP=1` no ambiente): USUÁRIO "Reinstale o Atlas pelo link do e-mail; o instalador traz o Git". Fora do Atlas: `winget install --id Git.Git -e` (Windows) ou `brew install git` (Mac); depois fechar e abrir o terminal.
+   Falta → obra do Atlas (`ATLAS_APP=1` no ambiente): USUÁRIO "Reinstale o Atlas pelo link do e-mail; o instalador traz o Git" (no Mac: "Feche e abra o Atlas; ele prepara o computador de novo, com as Ferramentas da Apple"). Fora do Atlas: `winget install --id Git.Git -e` (Windows) ou `brew install git` (Mac); depois fechar e abrir o terminal.
 2. **gh instalado**: `gh --version`.
-   Falta → obra do Atlas: USUÁRIO "Reinstale o Atlas pelo link do e-mail; o instalador traz o GitHub CLI". Fora do Atlas: `winget install --id GitHub.cli -e` (Windows) ou `brew install gh` (Mac); depois fechar e abrir o terminal.
+   Falta → obra do Atlas: USUÁRIO "Reinstale o Atlas pelo link do e-mail; o instalador traz o GitHub CLI" (no Mac: "Feche e abra o Atlas; ele prepara o computador de novo"). Fora do Atlas: `winget install --id GitHub.cli -e` (Windows) ou `brew install gh` (Mac); depois fechar e abrir o terminal.
 3. **gh logado**: `gh auth status`.
    Não logado → obra do Atlas: **nunca** peça comando ao usuário (ele não vê terminal). Registre no livro de ocorrências (`--servico GitHub --motivo "conta do GitHub desligada deste computador" --acao "religar a obra" --teste "gh auth status"`) e relate em USUÁRIO: "Ligue o GitHub na tela As contas do Atlas (botão Ligar)". Fora do Atlas: digitar `! gh auth login` na caixinha do Claude Code, escolher GitHub.com → HTTPS → "Login with a web browser", e seguir o navegador.
 4. **identidade do git**: na obra do Atlas já vem pronta (autor "Atlas", push pelo login do gh): pule. Fora do Atlas: `git config --global user.name` e `user.email`.

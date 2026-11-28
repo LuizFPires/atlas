@@ -847,3 +847,13 @@ tela: prototipo/caminho-novo/U1UsarSistema.dc.html
 - [x] "Mandar pelo WhatsApp" e "Abrir o sistema" abrem no navegador do computador (antes a janela do Atlas negava todo link novo); só WhatsApp, *.vercel.app, domínio .com.br e sites oficiais
 
 Notas: Achado do Rafael (28/11/2026, Windows): obra a 100%, "Seu sistema já está funcionando", mas o QR code e o endereço davam 404 da Vercel e os botões não faziam nada. Causa 1: o registro guardava o endereço antes do teste; com o Atlas reaberto (atualização), a tela lia o registro e dizia "no ar". Causa 2: a janela principal negava qualquer link novo (target _blank). Vale igual para o Mac (mesmo código). Pendente: saber por que essa obra publicou sem página inicial; agora a linha corrige sozinha quando acontece.
+
+## Milestone 78 — Revisão Mac x Windows: o que foi acertado no Windows vale no Mac
+peso: 1
+spec: S11b
+tela: prototipo/F02Ativacao.dc.html
+- [x] Recados do microfone no Mac apontam os Ajustes do Sistema (antes mandavam para as Configurações do Windows); o recado de arquivo preso (EPERM) não fala mais de Windows
+- [x] No Mac, o Atlas já instalado confere ao abrir (em segundo plano) e repõe sozinho o Node, o GitHub e o Claude Code que sumiram (no Windows isso é reinstalar pelo link)
+- [x] Agentes do kit (corretor, despachante) falam dos dois computadores, não só do Windows
+
+Notas: Revisão pedida pelo Luiz (28/11/2026) depois de um dia de erros no Mac do irmão. Conferido no código, além das correções do dia (login do Claude no Mac, mudar para Aplicativos, ativar colando o link, protótipo que retoma, campos acesos, no ar só depois do teste, links do WhatsApp): o Claude e as ferramentas rodam com o PATH do Mac e o nome do usuário; tampa e cofre já tinham o jeito do Mac (M46); o .dmg sai assinado e notarizado; microfone com permissão no Info.plist e entitlement; hooks do kit com caminho entre aspas. Testado só por testes automáticos; a prova é o Mac do irmão.

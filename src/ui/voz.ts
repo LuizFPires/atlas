@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { criarTranscricaoEmPartes } from './voz-partes'
-import { definirEstadoVoz, estadoVoz, gravacaoSuportada, iniciarGravacao, noAtlasInstalado, RECADO_NAO_ENTENDI, RECADO_NAO_ESCREVI, RECADO_SEM_MICROFONE, RECADO_SEM_SOM, soSilencio, transcritorAtual, transcritorRapido, type Gravacao } from './voz-motor'
+import { definirEstadoVoz, estadoVoz, gravacaoSuportada, iniciarGravacao, noAtlasInstalado, RECADO_NAO_ENTENDI, RECADO_NAO_ESCREVI, recadoSemMicrofone, recadoSemSom, soSilencio, transcritorAtual, transcritorRapido, type Gravacao } from './voz-motor'
 
 // Reconhecimento de fala do navegador (pt-BR). Não há tipos no lib.dom, então declaramos o mínimo.
 interface Reconhecedor {
@@ -115,7 +115,7 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
         try {
           const audio = await g.parar()
           // Só silêncio e nada escrito durante a fala: o microfone não mandou som. Diz isso (antes o aviso sumia calado).
-          if (!entregou.current && soSilencio(audio)) { definirEstadoVoz({ fase: 'erro', recado: RECADO_SEM_SOM }); return }
+          if (!entregou.current && soSilencio(audio)) { definirEstadoVoz({ fase: 'erro', recado: recadoSemSom() }); return }
           const t = transcritorAtual()
           await t.preparar((pct) => { if (pct < 100) definirEstadoVoz({ fase: 'preparando', progresso: pct }) })
           definirEstadoVoz({ fase: 'escrevendo' })
@@ -165,7 +165,7 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
           }
         }
       } catch {
-        definirEstadoVoz({ fase: 'erro', recado: RECADO_SEM_MICROFONE })
+        definirEstadoVoz({ fase: 'erro', recado: recadoSemMicrofone() })
       } finally { ligando.current = false }
     })()
   }, [])
