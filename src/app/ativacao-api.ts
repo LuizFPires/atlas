@@ -13,6 +13,8 @@ export interface AtivacaoApi {
   confirmar(email: string, codigo: string): Promise<Resp<{ nome: string; idioma?: Idioma }>>
   /** Só existe quando o app abriu pelo link do e-mail: o servidor manda o código para o e-mail do link. */
   pedirCodigoPeloLink?(): Promise<Resp<{ emailMascarado: string; idioma?: Idioma }>>
+  /** Abriu sem o link do e-mail (sem ele o servidor não libera). */
+  semBilhete?: boolean
 }
 
 export const CHAVE_COFRE = 'atlas/dispositivo'
@@ -67,6 +69,8 @@ export function criarAtivacaoApi(
   } : {}
   return {
     ...peloLink,
+    // Sem o bilhete do link, o servidor não libera o computador: a tela explica em vez de pedir código (28/11/2026).
+    ...(cfg && !cfg.linkToken ? { semBilhete: true } : {}),
     async pedirCodigo(email) {
       if (!emailOk(email)) return { ok: false, mensagem: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.' }
       if (!cfg) return { ok: false, mensagem: MSG_OFF }
