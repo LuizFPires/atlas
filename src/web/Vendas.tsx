@@ -117,12 +117,13 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
               <Bolinha icone={x.icone} tamanho={44} />
               <b>{x.nome}</b>
               <span>{x.txt}</span>
-              <div className="v-pronto-preco"><b>{T.prontoPreco.valor}</b><small className="v-pronto-quando">{T.prontoPreco.quando}</small></div>
-              <a className="v-acao v-acao--pequeno" href="#preco" aria-label={`${T.prontoPreco.verPlanos}: ${x.nome}`}>{T.prontoPreco.verPlanos} <Icone nome="seta" /></a>
+              <div className="v-pronto-telas">
+                {[1, 2].map((n) => <img key={n} className="v-pronto-tela" src={`/vendas/${x.segmento}-${n}.jpg`} alt={T.prontoPreco.tela(x.nome, n)} width={240} height={416} loading="lazy" decoding="async" />)}
+              </div>
             </div>
           ))}
         </div>
-        <p className="v-pronto-aviso"><b>{T.prontoPreco.gratis}</b> <b>{T.pronto.avisoNegrito}</b> {T.pronto.aviso}</p>
+        <p className="v-pronto-aviso"><b>{T.prontoPreco.gratis}</b> {T.prontoPreco.dentro} <b>{T.pronto.avisoNegrito}</b> {T.pronto.aviso}</p>
       </section>
 
       <section id="como-funciona" className="v-sec v-band">

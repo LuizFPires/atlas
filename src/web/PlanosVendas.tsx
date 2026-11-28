@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Icone } from '../ui'
-import { APPS_ANUAL, dinheiro, mensalNoAnual, MENSAL, PLANOS, TEXTOS_PLANOS, VALOR_APP_PRONTO, valorAnual, type Ciclo, type IdPlano } from './planos'
+import { APPS_ANUAL, dinheiro, mensalNoAnual, MENSAL, PLANOS, TEXTOS_PLANOS, valorAnual, type Ciclo, type IdPlano } from './planos'
 
 /**
  * Planos na página de vendas (Luiz, 28/11/2026): sem implantação; Start, Team e Master; chave Mensal/Anual (−20%);
@@ -32,7 +32,7 @@ export function PlanosVendas({ onAssinar, en = false, avisoClaude }: { onAssinar
               </div>
               <span className="v-plano-ciclo">{ciclo === 'anual' ? T.cobradoAnual(dinheiro(valorAnual(p), en)) : ' '}</span>
               <span className="v-plano-para">{t.para}</span>
-              {apps > 0 && <span className="v-plano-apps"><Icone nome="brilho" tamanho={16} />{T.apps(apps, dinheiro(apps * VALOR_APP_PRONTO, en))}</span>}
+              {apps > 0 && <span className="v-plano-apps"><Icone nome="brilho" tamanho={16} />{T.apps(apps)}</span>}
               <button type="button" className={`v-acao${p === 'team' ? '' : ' v-acao--contorno'}`} onClick={() => onAssinar(p, ciclo)}>{T.assinar(t.nome)} <Icone nome="seta" /></button>
             </article>
           )

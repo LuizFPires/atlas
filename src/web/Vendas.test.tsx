@@ -33,11 +33,12 @@ test('não usa emoji nem promete atendimento humano', () => {
   expect(container.textContent).not.toMatch(/atendente|suporte humano|falar com (uma )?pessoa/i)
 })
 
-test('vitrine Comece pronto: 4 segmentos a R$ 590 comprados dentro do Atlas, grátis no anual do Team e do Master', () => {
-  render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
-  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getByRole('link', { name: `Ver os planos: ${n}` })).toHaveAttribute('href', '#preco')
-  expect(screen.getAllByText('R$ 590')).toHaveLength(4)
-  expect(screen.getByText(/Grátis no Team anual \(1 app\) e no Master anual \(2 apps\)/)).toBeInTheDocument()
+test('vitrine Comece pronto: 4 exemplares com 2 telas cada, sem preço na página (o valor só aparece dentro do Atlas)', () => {
+  const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
+  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getAllByRole('img', { name: new RegExp(`^${n}: tela`) })).toHaveLength(2)
+  expect(container.querySelector('#pronto')?.textContent).not.toMatch(/R\$|590/)
+  expect(screen.queryByRole('link', { name: /Ver os planos: / })).toBeNull()
+  expect(screen.getByText(/Inclusos no Team anual \(1 app\) e no Master anual \(2 apps\)/)).toBeInTheDocument()
   expect(screen.getByText(/de uma empresa só/)).toBeInTheDocument()
 })
 
@@ -46,7 +47,7 @@ test('planos: Start, Team e Master; anual com 20% e o valor do ano; tabela compa
   render(<TemaProvider><Vendas onComprar={vi.fn()} onAssinar={onAssinar} /></TemaProvider>)
   for (const n of ['Start', 'Team', 'Master']) expect(screen.getByRole('article', { name: n })).toBeInTheDocument()
   expect(screen.getByText('cobrado R$ 2.851,20 por ano')).toBeInTheDocument()
-  expect(screen.getByText(/2 apps prontos inclusos \(valem R\$ 1\.180\)/)).toBeInTheDocument()
+  expect(screen.getByText(/2 apps prontos inclusos · em breve/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Mensal' }))
   expect(screen.getByText('R$ 297')).toBeInTheDocument()
   expect(screen.queryByText(/apps? prontos? inclusos?/)).toBeNull()
@@ -92,11 +93,11 @@ test('seção dos agentes: o mestre de obras coordena especialistas de mesa limp
 describe('página em inglês (M31)', () => {
   const montarEn = () => render(<TemaProvider><Vendas onComprar={vi.fn()} idioma="en" /></TemaProvider>)
 
-  test('título, planos em dólar e app pronto a US$ 590', () => {
-    montarEn()
+  test('título e planos em dólar; app pronto sem preço na página', () => {
+    const { container } = montarEn()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('No coding required.')
     expect(screen.queryByText('$1,700')).toBeNull()
-    expect(screen.getAllByText('US$ 590').length).toBe(4)
+    expect(container.textContent).not.toMatch(/590/)
     expect(screen.getByText('billed US$ 2,851.20 a year')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'If you can explain it, you can build it.' })).toBeInTheDocument()
   })
