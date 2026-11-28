@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { detalheExplicado } from './explicar-trava'
 import { StatusVoz } from '../ui'
+import { prepararVozAntes } from '../ui/voz-motor'
 import { Shell, type IdTela } from '../shell/Shell'
 import { ImagemAssinatura } from '../marca/Marca'
 import { Ativacao } from './Ativacao'
@@ -128,6 +129,9 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const [tela, setTela] = useState<string | null>(null)
   const [ativo, setAtivo] = useState<IdTela>('obras')
   const [instalando, setInstalando] = useState(false)
+  // Voz pronta antes do primeiro toque no microfone (Luiz, 28/11/2026): quem já tinha o Atlas (e não passou pela
+  // instalação nova) prepara a voz em segundo plano logo depois de abrir. Já pronta = nada acontece; erro = tenta no uso.
+  useEffect(() => { const t = setTimeout(() => { void prepararVozAntes().catch(() => {}) }, 8000); return () => clearTimeout(t) }, [])
   // A Ajuda do Atlas (F17) é um painel lateral por cima de qualquer tela; `n` renova a conversa a cada abertura.
   const [painelAjuda, setPainelAjuda] = useState<{ contexto: ContextoAjuda; n: number; toque?: number } | null>(null)
   const [fotoCelular, setFotoCelular] = useState<PrintAjuda | null>(null)

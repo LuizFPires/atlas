@@ -46,6 +46,7 @@ export function usarMotorDeVoz(t: Transcritor | null, g?: () => Promise<Gravacao
   rapido = t ? (o.rapido ?? null) : undefined // nos testes, sem `rapido` não há rascunho
   gravador = g ?? gravarDoMicrofone
   if (o.forcar !== undefined) forcarWhisper = o.forcar
+  vozAntes = null
   definirEstadoVoz({ fase: 'livre' })
 }
 
@@ -65,6 +66,23 @@ export function transcritorRapido(): Transcritor | null {
   return rapido
 }
 export const iniciarGravacao = () => gravador()
+
+/** Luiz (28/11/2026): "melhor demorar um pouco mais na instalação do que o usuário esperar a voz no meio do uso". Prepara os dois
+ *  modelos (o bom e o rápido) ANTES de alguém apertar o microfone: na instalação (com a barra) e, depois, a cada abertura do
+ *  Atlas, em segundo plano (vindo do disco é rápido). Sem aviso "Preparando a voz": quem mostra o progresso é quem chamou.
+ *  Fora do Atlas instalado não há o que preparar. Falha não trava nada: o microfone tenta de novo quando for usado. */
+let vozAntes: Promise<void> | null = null
+export function prepararVozAntes(onPct: (pct: number) => void = () => {}): Promise<void> {
+  if (!noAtlasInstalado()) { onPct(100); return Promise.resolve() }
+  const pcts = [0, 0]
+  const avisar = () => onPct(Math.round((pcts[0] * 0.85 + pcts[1] * 0.15)))
+  const r = transcritorRapido()
+  vozAntes ??= Promise.all([
+    transcritorAtual().preparar((p) => { pcts[0] = p; avisar() }).then(() => { pcts[0] = 100; avisar() }),
+    r ? r.preparar((p) => { pcts[1] = p; avisar() }).then(() => { pcts[1] = 100; avisar() }) : Promise.resolve().then(() => { pcts[1] = 100; avisar() }),
+  ]).then(() => undefined).catch((e) => { vozAntes = null; throw e })
+  return vozAntes
+}
 
 /** Grava do microfone direto em números (16 kHz mono, o formato do Whisper), sem decodificar arquivo: pegar o trecho de agora é
  *  só copiar o que já chegou (voz-pcm.ts). */

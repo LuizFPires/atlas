@@ -5,6 +5,7 @@ import { Monograma, NomeAtlas } from '../marca/Marca'
 import { juntarFalaEmail } from '../web/compra'
 import type { EstadoPreparo } from './ponte'
 import { useIdioma, useTextos } from '../i18n/app'
+import { prepararVozAntes } from '../ui/voz-motor'
 import './app.css'
 
 /** O que a tela precisa do servidor de licenças (S4): quem implementa fica em ativacao-api.ts. */
@@ -49,6 +50,7 @@ const TX = {
     instalando: 'Instalando o Atlas', preparando: 'preparando…', tres: (n: string) => `Enquanto instala, 3 coisas para saber${n ? `, ${n}` : ''}.`, continuar: 'Continuar', antivirus: 'O antivírus pediu permissão? Clique em "Permitir".',
     avisoEmail: AVISO_EMAIL,
     macT: 'Preparando o seu Mac', pronto: 'pronto', minutos: 'uns minutos', macH: (n: string) => `O Atlas instala o resto sozinho${n ? `, ${n}` : ''}. Você só acompanha.`, macLista: 'O que o Atlas está preparando',
+    vozT: 'Preparando a voz do Atlas', vozN: 'Voz do Atlas', vozTxt: 'Para você falar em vez de digitar. Só nesta primeira vez; depois funciona até sem internet.', vozErro: 'Não deu para preparar a voz agora (sem internet?). Pode continuar: ela fica pronta sozinha depois.', vozBtn: 'Preparando a voz…',
     macB: 'O Mac é o seu canteiro.', mac: 'Enquanto a obra constrói, deixe a tampa aberta e o carregador ligado. Com a tampa fechada, o Mac dorme e a obra pausa (ela volta sozinha quando você abrir).', tentar: 'Tentar de novo', preparandoBtn: 'Preparando…',
     marca: { pronto: 'PRONTO', agora: 'AGORA', 'esperando-voce': 'ESPERANDO VOCÊ', fila: 'NA FILA', erro: 'NÃO DEU' } as Record<string, string>,
   },
@@ -60,6 +62,7 @@ const TX = {
     instalando: 'Installing Atlas', preparando: 'getting ready…', tres: (n: string) => `While it installs, 3 things to know${n ? `, ${n}` : ''}.`, continuar: 'Continue', antivirus: 'Did your antivirus ask for permission? Click "Allow".',
     avisoEmail: 'Can’t find the email? Also check the Promotions and Updates tabs in Gmail and your spam folder.',
     macT: 'Getting your Mac ready', pronto: 'ready', minutos: 'a few minutes', macH: (n: string) => `Atlas installs the rest on its own${n ? `, ${n}` : ''}. You just watch.`, macLista: 'What Atlas is getting ready',
+    vozT: 'Getting Atlas’s voice ready', vozN: 'Atlas voice', vozTxt: 'So you can talk instead of typing. Only this first time; after that it works even offline.', vozErro: 'Couldn’t get the voice ready now (no internet?). You can continue: it gets ready on its own later.', vozBtn: 'Getting the voice ready…',
     macB: 'Your Mac is the job site.', mac: 'While the project builds, keep the lid open and the charger plugged in. With the lid closed the Mac sleeps and the build pauses (it picks up again when you open it).', tentar: 'Try again', preparandoBtn: 'Getting ready…',
     marca: { pronto: 'DONE', agora: 'NOW', 'esperando-voce': 'WAITING FOR YOU', fila: 'IN LINE', erro: 'DIDN’T WORK' } as Record<string, string>,
   },
@@ -168,6 +171,18 @@ export function Ativacao({ api, computador, faseInicial = 'email', emailInicial 
     })
   }, [api, faseInicial])
 
+  // A voz é preparada na instalação (Luiz, 28/11/2026), não no meio do uso: a barra mostra e o Continuar espera.
+  const [prepVoz, setVoz] = useState<{ pct: number; pronta: boolean; erro: boolean }>({ pct: 0, pronta: false, erro: false })
+  useEffect(() => {
+    if (fase !== 'instalando') return
+    let vivo = true
+    void prepararVozAntes((pct) => { if (vivo) setVoz((v) => ({ ...v, pct })) }).then(
+      () => { if (vivo) setVoz({ pct: 100, pronta: true, erro: false }) },
+      () => { if (vivo) setVoz((v) => ({ ...v, erro: true })) })
+    return () => { vivo = false }
+  }, [fase])
+  const vozFeita = prepVoz.pronta || prepVoz.erro
+
   const agora = fase === 'instalando' ? 2 : 1
   const resolver = async <T extends { ok: boolean }>(p: Promise<T>): Promise<T | null> => {
     setErro(''); setAviso(''); setOcupado(true)
@@ -238,16 +253,16 @@ export function Ativacao({ api, computador, faseInicial = 'email', emailInicial 
           )}
 
           {fase === 'instalando' && preparo !== undefined && (
-            <PreparandoMac preparo={preparo} nome={nome} onTentar={onTentarPreparo} onContinuar={onContinuar} />
+            <PreparandoMac preparo={preparo} nome={nome} onTentar={onTentarPreparo} onContinuar={onContinuar} prepVoz={prepVoz} />
           )}
           {fase === 'instalando' && preparo === undefined && (
             <div className="at-ativ__form">
               <div className="at-ativ__progresso">
-                <span className="at-ativ__prog-nome">{T.instalando}</span>
-                <div className="at-ativ__barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progresso?.percentual ?? 0}>
-                  <div style={{ width: `${progresso?.percentual ?? 0}%` }} />
+                <span className="at-ativ__prog-nome">{progresso ? T.instalando : T.vozT}</span>
+                <div className="at-ativ__barra" role="progressbar" aria-label={progresso ? T.instalando : T.vozT} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progresso?.percentual ?? prepVoz.pct}>
+                  <div style={{ width: `${progresso?.percentual ?? prepVoz.pct}%` }} />
                 </div>
-                <span className="at-ativ__prog-resta">{progresso ? progresso.restante : T.preparando}</span>
+                <span className="at-ativ__prog-resta">{progresso ? progresso.restante : vozFeita ? T.pronto : `${prepVoz.pct}%`}</span>
               </div>
               <h1 className="at-ativ__h1-menor">{T.tres(nome)}</h1>
               {(en ? DICAS_EN : DICAS).map((d) => (
@@ -257,8 +272,8 @@ export function Ativacao({ api, computador, faseInicial = 'email', emailInicial 
                 </div>
               ))}
               <div className="at-ativ__rodape">
-                <Botao onClick={onContinuar}>{T.continuar} <Icone nome="seta" tamanho={18} /></Botao>
-                <span className="at-ativ__nota">{T.antivirus}</span>
+                <Botao onClick={onContinuar} disabled={!vozFeita}>{vozFeita ? <>{T.continuar} <Icone nome="seta" tamanho={18} /></> : T.vozBtn}</Botao>
+                <span className="at-ativ__nota">{prepVoz.erro ? T.vozErro : vozFeita ? T.antivirus : T.vozTxt}</span>
               </div>
             </div>
           )}
@@ -273,7 +288,7 @@ const MARCA_PASSO: Record<string, { ic: string; rotulo: string }> = {
 }
 
 /** M47 (tela M5Preparando, aprovada pelo Luiz em 24/11/2026): o Atlas instala o resto sozinho no Mac; o cliente só acompanha. */
-function PreparandoMac({ preparo, nome, onTentar, onContinuar }: { preparo: EstadoPreparo | null; nome: string; onTentar?: () => void; onContinuar: () => void }) {
+function PreparandoMac({ preparo, nome, onTentar, onContinuar, prepVoz }: { preparo: EstadoPreparo | null; nome: string; onTentar?: () => void; onContinuar: () => void; prepVoz: { pct: number; pronta: boolean; erro: boolean } }) {
   const T = useTextos(TX)
   const erro = preparo?.passos.find((p) => p.estado === 'erro')
   return (
@@ -294,6 +309,11 @@ function PreparandoMac({ preparo, nome, onTentar, onContinuar }: { preparo: Esta
             <span className="at-prep__rotulo">{T.marca[p.estado] ?? MARCA_PASSO[p.estado]?.rotulo}</span>
           </li>
         ))}
+        <li className={`at-prep__item at-prep__item--${prepVoz.pronta ? 'pronto' : prepVoz.erro ? 'erro' : 'agora'}`}>
+          <span className="at-prep__bola" aria-hidden="true">{MARCA_PASSO[prepVoz.pronta ? 'pronto' : prepVoz.erro ? 'erro' : 'agora'].ic}</span>
+          <div><b>{T.vozN}</b><span>{prepVoz.erro ? T.vozErro : prepVoz.pronta ? T.vozTxt : `${T.vozTxt} ${prepVoz.pct}%`}</span></div>
+          <span className="at-prep__rotulo">{T.marca[prepVoz.pronta ? 'pronto' : prepVoz.erro ? 'erro' : 'agora']}</span>
+        </li>
       </ul>
       <div className="at-ativ__dica">
         <span className="at-ativ__dica-icone"><Icone nome="computador" tamanho={22} /></span>
@@ -302,7 +322,7 @@ function PreparandoMac({ preparo, nome, onTentar, onContinuar }: { preparo: Esta
       <div className="at-ativ__rodape">
         {erro
           ? <Botao onClick={onTentar}>{T.tentar}</Botao>
-          : <Botao onClick={onContinuar} disabled={!preparo?.pronto}>{preparo?.pronto ? <>{T.continuar} <Icone nome="seta" tamanho={18} /></> : T.preparandoBtn}</Botao>}
+          : <Botao onClick={onContinuar} disabled={!preparo?.pronto || !(prepVoz.pronta || prepVoz.erro)}>{preparo?.pronto && (prepVoz.pronta || prepVoz.erro) ? <>{T.continuar} <Icone nome="seta" tamanho={18} /></> : preparo?.pronto ? T.vozBtn : T.preparandoBtn}</Botao>}
       </div>
     </div>
   )
