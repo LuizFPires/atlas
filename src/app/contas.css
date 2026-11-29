@@ -106,3 +106,16 @@
 .at-contas__resend-area { align-items: center; justify-content: center; background: var(--card); padding: 24px; text-align: center; }
 .at-contas__agora .at-rs { border: none; background: transparent; padding: 0; }
 .at-contas__agora { padding-left: 12px; padding-right: 12px; padding-bottom: 14px; margin: 0 -12px; }
+/* Acabamento (Luiz, 29/11/2026, 17:44): Resend no mesmo jeito dos passos; site do Resend com a barra de endereço; Pagamentos
+   com o lado direito explicando. */
+.at-contas__agora .at-rs--passo { display: flex; flex-direction: column; gap: 10px; }
+.at-contas__agora .at-rs--passo .at-ligar__caixa { background: transparent; padding: 0; }
+.at-contas__agora .at-rs--passo .at-rs__passo { display: none; }
+.at-contas__agora .at-rs--passo .at-ligar__caixa > span:first-of-type { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.at-contas__agora .at-rs--passo .at-ativ__txt { display: block; font-size: 13px; }
+.at-contas__agora .at-rs--passo > .at-botao { align-self: stretch; }
+.at-contas__vazio { display: grid; place-items: center; padding: 32px; text-align: center; color: #5b5f66; font-size: 15px; background: #fff; }
+.at-contas__depois { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 12px; padding: 48px; border-radius: 16px; border: 1px dashed var(--card-b); background: var(--card); max-width: 100%; box-sizing: border-box; }
+.at-contas__depois b { font-size: 22px; line-height: 1.3; max-width: 520px; }
+.at-contas__depois > span:last-child { font-size: 15px; line-height: 1.55; color: var(--mute); max-width: 520px; }
+.at-contas__depois-ic { width: 72px; height: 72px; border-radius: 36px; display: grid; place-items: center; background: var(--soft); color: var(--lime-txt); }
