@@ -4,6 +4,8 @@ import type { PedidoAjudaPasso } from './ajuda-passo'
 import { CartaoPasso, PreviaSite } from './GuiaConta'
 import { NavegadorEmbutido } from './NavegadorEmbutido'
 import type { PonteNavegador } from './ponte-navegador'
+import type { ContaLigavel, PonteLigarContas } from './ponte-ligar-contas'
+import { LigarAqui } from './LigarAqui'
 import { CONTAS, TEXTO_OPCIONAL, type IdConta } from './contas-passos'
 import { CONTAS_OBRIGATORIAS, type ContaObrigatoria, type PonteContas } from './ponte-contas'
 import './app.css'
@@ -26,13 +28,15 @@ interface Props {
   onPedirAjuda?: (pedido: PedidoAjudaPasso) => void
   /** Navegador de verdade dentro do Atlas (só no Atlas instalado): o site real fica ao lado, no lugar da imagem de exemplo. */
   navegador?: PonteNavegador
+  /** Criar e ligar juntos (Luiz, 29/11/2026): no fim de cada conta o Atlas já liga a conta a este computador, ali mesmo. */
+  ligar?: PonteLigarContas
 }
 
 /** Com o site de verdade ao lado, o 1º passo "o Atlas abre o site" sai (o site já abre na página de criar conta). */
 const passosDe = (x: (typeof CONTAS)[number], comNav: boolean) => (comNav && x.passos[0]?.quem === 'atlas' ? x.passos.slice(1) : x.passos)
 
 /** F04: abrir as contas (prototipo/F04Contas). GitHub, Supabase e Vercel, uma por vez, um passo por vez. As contas são do próprio cliente. */
-export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador }: Props) {
+export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar }: Props) {
   const [conta, setConta] = useState(0)
   const [passo, setPasso] = useState(0)
   const [feitas, setFeitas] = useState<Partial<Record<IdConta, boolean>>>({})
@@ -49,6 +53,28 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   // Com o site de verdade ao lado (Luiz, 29/11/2026): o 1º passo "clique no botão verde, o Atlas abre o site" sai, porque o site
   // já abre na página de criar conta. O guia começa no que a pessoa faz lá.
   const comNav = !!navegador
+  const [ligadas, setLigadas] = useState<Partial<Record<IdConta, boolean>>>({})
+  const [urlSite, setUrlSite] = useState('')
+  const raiz = useRef<HTMLDivElement>(null)
+  useEffect(() => (ligar ? navegador?.aoMudarPagina((p) => { if (!p.conta && !p.guia) setUrlSite(p.url) }) : undefined), [navegador, ligar])
+  // Ao abrir: as contas já ligadas contam como prontas, e a tela começa na primeira que falta.
+  useEffect(() => {
+    if (!ligar) return
+    let vivo = true
+    void ligar.situacao().then((s) => {
+      if (!vivo) return
+      const ja: Partial<Record<IdConta, boolean>> = {}
+      for (const id of CONTAS_OBRIGATORIAS) if (s[id as ContaLigavel]?.ligado) ja[id] = true
+      setLigadas(ja)
+      if (!Object.keys(ja).length) return
+      setFeitas((f) => ({ ...f, ...ja }))
+      // A primeira conta ainda não ligada; se já foi criada, a tela mostra direto o "ligar" dela.
+      const primeira = CONTAS.findIndex((x) => !x.opcional && !ja[x.id])
+      const alvo = primeira >= 0 ? primeira : CONTAS_OBRIGATORIAS.length - 1
+      trocarConta(alvo); setPasso(primeira >= 0 ? 0 : passosDe(CONTAS[alvo], comNav).length - 1)
+    }, () => {})
+    return () => { vivo = false }
+  }, [ligar, comNav])
   const c = CONTAS[conta]
   const passos = passosDe(c, comNav)
   const p = passos[Math.min(passo, passos.length - 1)]
@@ -63,6 +89,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
       for (const id of CONTAS_OBRIGATORIAS) prontas[id] = await contas.pronta(id).catch(() => false)
       if (!vivo || !CONTAS_OBRIGATORIAS.some((id) => prontas[id])) return
       setFeitas((f) => ({ ...f, ...prontas }))
+      if (ligar) return // com o ligar junto, quem decide onde começar é a conta ainda não ligada (abaixo)
       const primeira = CONTAS.findIndex((x) => !x.opcional && !prontas[x.id])
       if (primeira >= 0) { trocarConta(primeira); setPasso(0) }
       else { // tudo pronto: mostra o "Pronto!" da última conta obrigatória
@@ -71,7 +98,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
       }
     })()
     return () => { vivo = false }
-  }, [contas, comNav])
+  }, [contas, comNav, ligar])
 
   const idAtual = CONTAS[conta].id
   const jaFeita = !!feitas[idAtual]
@@ -114,9 +141,19 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   // "Já tenho conta" (Luiz, 27/11/2026): quem já tem a conta não passa pelo passo a passo de criar; o Atlas só liga no fim.
   const jaTenho = () => {
     setFeitas((f) => ({ ...f, [c.id]: true }))
+    // Com o ligar junto: quem já tem a conta vai direto ao "ligar" dela.
+    if (ligar && !ligadas[c.id]) { setPasso(passos.length - 1); setAjuda(false); return }
     const proxima = CONTAS.findIndex((x, i) => i > conta && !x.opcional && !feitas[x.id])
     if (proxima >= 0) ir(proxima)
     else onContinuar()
+  }
+  const precisaLigar = !!ligar && !c.opcional && !ligadas[c.id]
+  const mostrarLigar = precisaLigar && (ultimo || !!feitas[c.id])
+  const aoLigar = (id: IdConta) => {
+    setLigadas((l) => ({ ...l, [id]: true }))
+    setFeitas((f) => ({ ...f, [id]: true }))
+    const proxima = CONTAS.findIndex((x, i) => i > contaRef.current && !x.opcional && !ligadas[x.id] && x.id !== id)
+    if (proxima >= 0) ir(proxima)
   }
   const voltar = () => {
     setAviso('')
@@ -125,7 +162,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   }
 
   return (
-    <div className="at-contas-tela">
+    <div className="at-contas-tela" ref={raiz}>
       <div className="at-contas">
         <section className="at-contas__corpo">
           <div className={`at-contas__grade ${navegador && !c.opcional ? 'at-contas__grade--nav' : ''}`}>
@@ -136,8 +173,8 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                   <li key={x.id} className={`${i === conta ? 'at-contas__item--atual' : ''} ${feitas[x.id] ? 'at-contas__item--feito' : ''}`}>
                     {i > 0 && <span className={`at-contas__conector${feitas[CONTAS[i - 1].id] ? ' at-contas__conector--feito' : ''}`} aria-hidden="true" />}
                     <button type="button" className={`at-contas__aba ${i === conta ? 'at-contas__aba--atual' : ''} ${feitas[x.id] ? 'at-contas__aba--feita' : ''}`} aria-current={i === conta ? 'step' : undefined} onClick={() => ir(i)}>
-                      <span className="at-contas__aba-bola">{feitas[x.id] ? <Icone nome="check" tamanho={12} /> : i + 1}</span>
-                      <span className="at-contas__aba-txt"><b>{x.nome}</b><small>{x.papel}{feitas[x.id] ? ' · ligado' : ''}</small></span>
+                      <span className="at-contas__aba-bola">{(ligar ? ligadas[x.id] : feitas[x.id]) ? <Icone nome="check" tamanho={12} /> : i + 1}</span>
+                      <span className="at-contas__aba-txt"><b>{x.nome}</b><small>{x.papel}{ligar ? (ligadas[x.id] ? ' · ligado' : feitas[x.id] ? ' · criada' : '') : feitas[x.id] ? ' · ligado' : ''}</small></span>
                     </button>
                     <button type="button" className="at-contas__info" aria-label={`Saber mais sobre o ${x.id === 'hosp' ? 'Vercel' : x.nome}`} title="O que é e para que serve" onClick={() => setSobre(x.id)}><Icone nome="info" tamanho={18} /></button>
                   </li>
@@ -148,7 +185,10 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 <span className="at-claude__rotulo">CONTA {conta + 1} DE {CONTAS.length} · {c.nome.toUpperCase()}</span>
                 {!c.opcional && p && (
                   <>
-                    <CartaoPasso passo={p} n={passo + 1} total={passos.length} />
+                    {!(mostrarLigar && !ultimo) && <CartaoPasso passo={p} n={passo + 1} total={passos.length} />}
+                    {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel} nome={c.id === 'hosp' ? 'a Vercel' : `o ${c.nome}`}
+                      onde={() => { const r = (raiz.current?.querySelector('.at-nav__area') ?? raiz.current?.querySelector('.at-guia__site, .at-contas__previa'))?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }}
+                      urlSite={urlSite} onLigado={() => aoLigar(c.id)} sondagemMs={Math.min(sondagemMs, 3000)} />}
                     {detectada === c.id && <p className="at-contas__detectada" role="status"><Icone nome="check" tamanho={16} /> O Atlas viu sozinho: a sua conta do {c.nome} está pronta.</p>}
                     {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
                   </>
@@ -184,7 +224,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                     ? <><span className="at-ativ__txt">{TEXTO_OPCIONAL.nota}</span><Botao onClick={onContinuar}>Último passo →</Botao></>
                     : <>
                         <Botao variante="secundario" onClick={voltar} disabled={conta === 0 && passo === 0}>← Voltar</Botao>
-                        {fim ? <Botao onClick={onContinuar}>Último passo →</Botao> : <Botao onClick={() => void avancar()}>{passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
+                        {fim ? <Botao onClick={onContinuar} disabled={precisaLigar}>Último passo →</Botao> : <Botao onClick={() => void avancar()} disabled={mostrarLigar}>{mostrarLigar ? 'Próxima conta →' : passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
                       </>}
                 </div>
               </div>

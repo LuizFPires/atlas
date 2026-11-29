@@ -53,3 +53,9 @@
 .at-ligar__lista { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 4px 2px; }
 .at-ligar__site { min-height: 0; }
 .at-contas-tela .at-ligar__area { min-height: 0; }
+.at-ligar__lista { overflow-x: hidden; }
+.at-contas__ligar { display: flex; flex-direction: column; gap: 10px; }
+.at-contas__ligar > span:not(.at-ligar__trad):not(.at-ativ__txt):not(.at-ligar__espera):not(.at-claude__faca) { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.at-contas__ligar .at-ligar__trad { background: var(--soft); }
+.at-contas__ligar > .at-botao { align-self: stretch; }
+.at-contas__agora .at-claude__passo.at-contas__ligar > .at-ativ__txt { display: block; font-size: 13px; }
