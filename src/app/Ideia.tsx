@@ -199,17 +199,16 @@ export function Ideia({ ideia, onVoltar, onConcluir, relatoInicial, esperaMs = 2
       <div className="at-ideia__grade">
         <aside className="at-ideia__roteiro">
           <span className="at-ideia__rotulo">ROTEIRO · {feitos} DE {TOPICOS.length}</span>
-          <p>É só um guia. Fale do seu jeito: o Atlas percebe o que você já contou e marca sozinho.</p>
+          <p>É só um guia para ler enquanto fala, em qualquer ordem. No fim, o Atlas confere tudo e pergunta só o que faltar.</p>
           <ol aria-label="Roteiro da conversa">
             {TOPICOS.map((t) => {
-              const e = estadoDe(t.id) ?? (daVez?.id === t.id ? 'agora' : 'depois')
+              const e = estadoDe(t.id) ?? 'depois'
               return (
                 <li key={t.id} data-estado={e} className="at-ideia__topico">
                   <span className="at-ideia__bola" aria-hidden="true">{e === 'feito' ? <Icone nome="check" tamanho={14} /> : null}</span>
                   <div>
                     <b>{t.pergunta}</b>
-                    {e === 'agora' && <span className="at-ideia__dica">{t.dica}</span>}
-                    {e === 'agora' && <button type="button" className="at-ideia__pular" onClick={() => mudar({ pulados: [...pulados, t.id] })}>Pular este tópico</button>}
+                    {e === 'depois' && <span className="at-ideia__dica">{t.dica}</span>}
                     {e === 'feito' && <span className="at-ideia__resumo">{cobertos[t.id]}</span>}
                     {e === 'pulado' && <span className="at-ideia__dica">Pulado. Pode falar dele quando quiser.</span>}
                   </div>
@@ -220,11 +219,11 @@ export function Ideia({ ideia, onVoltar, onConcluir, relatoInicial, esperaMs = 2
         </aside>
         <section className="at-ideia__cartao" aria-label="A sua ideia">
           <div className="at-ideia__cab-relato">
-            <h2>{daVez ? daVez.pergunta : 'Algo mais? Pode seguir quando quiser.'}</h2>
+            <h2>{daVez ? 'Conte do seu jeito, na ordem que quiser.' : 'Algo mais? Pode seguir quando quiser.'}</h2>
             <span className="at-ideia__rotulo">{palavras(relato)} PALAVRAS</span>
           </div>
           <label htmlFor="at-ideia-relato" className="at-ideia__escondido">O que você contou</label>
-          <textarea id="at-ideia-relato" aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} placeholder="Toque no microfone e conte com as suas palavras. O texto vai aparecendo aqui, e dá para corrigir depois." />
+          <textarea id="at-ideia-relato" aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} placeholder="Toque no microfone e conte com as suas palavras, olhando o roteiro ao lado. O texto vai aparecendo aqui e dá para corrigir. Se já tem um texto pronto, pode colar aqui." />
           {aoVivo && <p className="at-ideia__aovivo" aria-live="polite"><span>Ouvindo agora:</span> {aoVivo}</p>}
           <div className="at-ideia__rodape">
             <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-ideia__mic" />
