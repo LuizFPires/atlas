@@ -68,7 +68,8 @@ const dataCurta = (iso) => { const d = new Date(iso); return Number.isNaN(d.getT
 //    linha parada e na base; conflito => volta tudo como estava e explica.
 //  publicarAgora(pasta, nome): para a linha, guarda o trabalho em andamento (commit na branch), publica a base pelo "Colocar no ar"
 //    e, ao terminar, volta para a branch e religa a linha. Se o Atlas fechar no meio, `recuperar` desfaz na próxima abertura.
-const AUTOR_GIT = ['-c', 'user.name=Atlas', '-c', 'user.email=obra@atlas-ia.app.br']
+/** Commits do pós-obra com o login do GitHub do cliente (autor-git.cjs); o padrão antigo só sem GitHub ligado. */
+const autorGit = (a) => ['-c', `user.name=${a.nome}`, '-c', `user.email=${a.email}`]
 const MSG_PAUSA = 'Atlas: pausa (trabalho em andamento guardado)'
 /** O bloco do milestone N no PLAN (do título até o próximo "## "), ou null. */
 function blocoDoMilestone(plan, n) {
@@ -87,7 +88,7 @@ function semMilestone(plan, n) {
   return (plan.slice(0, b.inicio).replace(/\s*$/, '\n\n') + plan.slice(b.fim).replace(/^\s*/, '')).replace(/\s*$/, '') + '\n'
 }
 
-function criarPosObra({ raiz, disparo, construcao, licenca, politica = null, agora = () => new Date(), git = null, noAr = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const emUso = new Set()
   const bloqueados = new Set() // pasta: o último pedido entendido foi bloqueado pela política (executar recusa)
 
@@ -127,7 +128,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, politica = null, ago
     let wip = false
     if ((await gOk(pasta, ['status', '--porcelain'])) !== '') {
       await gOk(pasta, ['add', '-A'])
-      await gOk(pasta, [...AUTOR_GIT, 'commit', '--no-verify', '-m', MSG_PAUSA])
+      await gOk(pasta, [...autorGit(autor()), 'commit', '--no-verify', '-m', MSG_PAUSA])
       wip = true
     }
     await gOk(pasta, ['checkout', base])
@@ -367,7 +368,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, politica = null, ago
         if (!linha) throw new Error('descartar-nao-achou')
         const sha = linha.split('\t')[0]
         if (!/^[0-9a-f]{7,64}$/i.test(sha)) throw new Error('descartar-nao-achou')
-        const r = await g(pasta, [...AUTOR_GIT, 'revert', '-m', '1', '--no-edit', sha])
+        const r = await g(pasta, [...autorGit(autor()), 'revert', '-m', '1', '--no-edit', sha])
         if (r.codigo !== 0) { await g(pasta, ['revert', '--abort']); throw new Error('descartar-conflito') }
         h.status = 'descartada'
         h.descartadaEm = agora().toISOString()

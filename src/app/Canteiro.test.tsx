@@ -144,12 +144,12 @@ test('Canteiro com trava: o cartão diz qual conta e quando volta; a que precisa
   render(<Canteiro modo="canteiro" obras={obras} painel={{ ler: async (p: string) => ({ pct: 40, trava: travas[p as keyof typeof travas] }) }} onAbrir={onAbrir} onNova={() => {}} />)
   const aviso = await screen.findByRole('dialog', { name: /enquanto você estava fora/i })
   expect(within(aviso).getByText(/Loja da ana · precisa de você/)).toBeInTheDocument()
-  expect(within(aviso).getByText(/Agenda da clinica · publica amanhã, sozinho/)).toBeInTheDocument()
+  expect(within(aviso).getByText(/Agenda da clinica · previsão: amanhã, o Atlas confere sozinho/)).toBeInTheDocument()
   await user.click(within(aviso).getByRole('button', { name: /Resolver Loja da ana/ }))
   expect(onAbrir).toHaveBeenCalledWith(expect.objectContaining({ pasta: 'loja-da-ana', etapa: 'obra' }))
   const cartoes = screen.getAllByRole('article')
   expect(within(cartoes.find((c) => /Loja/.test(c.getAttribute('aria-label') ?? ''))!).getByText('PRECISA DE VOCÊ · 1 CLIQUE')).toBeInTheDocument()
-  expect(screen.getByText('PUBLICA AMANHÃ · SOZINHO')).toBeInTheDocument()
+  expect(screen.getByText('PREVISÃO: AMANHÃ · O ATLAS CONFERE SOZINHO')).toBeInTheDocument()
 })
 
 // M51 (Q4Canteiro): quem trabalha, quem espera na fila, e "Mudar a ordem".

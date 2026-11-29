@@ -38,6 +38,11 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # Luiz, 29/11/2026: "tudo que fizemos hoje funcionando no Mac". Os testes do processo principal (git, gh, Vercel, pastas,
+      # autor dos commits) rodam também aqui no macOS, não só no Linux do CI.
+      - name: Testes do processo principal no Mac
+        run: node --test app/*.teste.cjs app/adaptadores/*.teste.cjs
+
       - name: Versão deste Atlas
         run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version --allow-same-version
 

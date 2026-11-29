@@ -39,6 +39,8 @@
 // Testes sem Claude: `node --test app/adaptadores/*.teste.cjs`.
 'use strict'
 const fs = require('node:fs')
+const { autorSalvo } = require('./autor-git.cjs')
+const { garantirSoMain, usaVercel } = require('./vercel-so-main.cjs')
 const path = require('node:path')
 const { caminhoSeguro, criarArquivoExclusivo, envMinimo, executarClaude, iniciarClaudeEmFluxo, resolverClaude } = require('../seguro.cjs')
 const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson, lerTexto, garantirSemConfigDeProjeto } = require('./obra-fs.cjs')
@@ -102,13 +104,15 @@ function prepararGitIsolado(dadosApp, gh = caminhoGh()) {
   fs.mkdirSync(vazio, { recursive: true })
   const url = (p) => p.split('\\').join('/')
   const conf = path.join(dadosApp, 'gitconfig-atlas')
-  // Autor fixo (a config global do cliente não vale aqui) e push para o GitHub pelo login do gh: nenhuma senha em arquivo.
+  // Autor = o login do GitHub do próprio cliente (autor-git.cjs; sem ele a Vercel grátis bloqueia o deploy, Guilherme 29/11/2026).
+  // A config global do cliente não vale aqui. Push para o GitHub pelo login do gh: nenhuma senha em arquivo.
+  const autor = autorSalvo(dadosApp)
   // No arquivo de config, aspas soltas somem na leitura: escapadas (\") elas chegam ao shell e o caminho com espaço funciona.
   const ghConf = gh.split('"').join('\\"')
   const texto = [
     '# Gerado pelo Atlas a cada disparo. Nao editar. Sem segredo.', '[core]', `\thooksPath = "${url(vazio)}"`, '\tfsmonitor = false',
     '[init]', `\ttemplateDir = "${url(vazio)}"`, '\tdefaultBranch = main',
-    '[user]', '\tname = Atlas', '\temail = obra@atlas-ia.app.br',
+    '[user]', `\tname = ${autor.nome}`, `\temail = ${autor.email}`,
     '[credential "https://github.com"]', '\thelper =', `\thelper = !${ghConf} auth git-credential`, '',
   ].join('\n')
   gravarAtomico(conf, texto)
@@ -299,7 +303,7 @@ function opcoesDaFala(fala) {
 
 const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i
 
-function criarConstrucao({ raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null }) {
+function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null }) {
   /** pasta -> { parar, recentes: string[], desde }. M51: mais de uma só quando o cliente escolheu "ao mesmo tempo" (fila-obras.cjs). */
   const linhas = new Map()
   // M41: diário da obra (o Atlas escreve; nunca o Claude). Sem diário injetado, nada muda.
@@ -350,6 +354,7 @@ function criarConstrucao({ raiz, modos, claudeEstado, pluginDir = null, home, ag
     // Sem o kit o Claude não conhece /construir: terminava em segundos e o painel lia "concluiu" (bug de 24/11/2026). Nunca roda assim.
     if (exigirPlugin && !plugin) throw new Error('kit-faltando')
     garantirEspecificacao(cwd)
+    try { if (usaVercel(cwd)) garantirSoMain(cwd) } catch { /* sem disco: a linha segue */ } // só a main publica pela Vercel (limite de 100/dia)
     // node solto continua fora: só os scripts do kit desta obra, pelo caminho exato (kit.cjs comandos).
     let doKit = []
     try { doKit = (comandosDoKit(pasta) || []).filter((c) => typeof c === 'string' && /^Bash\(node "[^"]+\/hooks\/[a-z][a-z0-9-]*\.cjs":\*\)$/.test(c)) } catch { doKit = [] }
@@ -362,6 +367,7 @@ function criarConstrucao({ raiz, modos, claudeEstado, pluginDir = null, home, ag
     pastaAtlas(raiz, pasta)
     let contas = {}
     try { contas = envContas() || {} } catch { /* sem contas ligadas: a linha roda e registra a pendência */ }
+    try { autorDosCommits(dirGit) } catch { /* sem gh: fica o autor guardado ou o padrão */ } // uma pergunta ao gh, só se ainda não houver autor guardado
     const env = envMinimo({ CLAUDE_PROJECT_DIR: cwd, ATLAS_APP: '1', ...envGitIsolado(dirGit), ...contas })
     // Economia de tokens (24/11/2026): o estado da obra vai pronto na entrada; a linha não gasta 8 a 10 passos para se achar.
     let retrato = ''
@@ -521,4 +527,4 @@ function criarConstrucao({ raiz, modos, claudeEstado, pluginDir = null, home, ag
   }
 }
 
-module.exports = { opcoesDaFala, criarConstrucao, envGitIsolado, caminhoGitBash, ARGS_SEM_CONFIG_DE_PROJETO, FERRAMENTAS_NEGADAS, RE_COTA, etapasDoTexto, resumirLinha, previsaoPorEtapas, FERRAMENTAS_LINHA }
+module.exports = { opcoesDaFala, criarConstrucao, envGitIsolado, caminhoGh, caminhoGitBash, ARGS_SEM_CONFIG_DE_PROJETO, FERRAMENTAS_NEGADAS, RE_COTA, etapasDoTexto, resumirLinha, previsaoPorEtapas, FERRAMENTAS_LINHA }
