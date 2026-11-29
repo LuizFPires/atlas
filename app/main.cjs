@@ -185,6 +185,11 @@ const resend = criarResend({
   rdapCom: (d) => require('./adaptadores/nomes.cjs').pedirStatus('rdap.verisign.com', `/com/v1/domain/${d}`, { hostsPermitidos: ['rdap.verisign.com'] }),
 })
 const noAr = criarNoAr({
+  // Cada publicação do "Colocar no ar" entra na conta da Vercel do guarda da linha (publicacoes.cjs).
+  aoPublicar: async (cwd) => {
+    const r = await rodarProcesso('git', ['rev-parse', 'HEAD'], { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1' }), cwd, timeoutMs: 15_000 })
+    require('./adaptadores/publicacoes.cjs').registrar(app.getPath('userData'), { cwd, commit: r && r.codigo === 0 ? String(r.saida || '').trim() : null, origem: 'atlas' })
+  },
   raiz: obras.raiz(), cofre,
   vercel: (args, o = {}) => contasCli.rodarFerramenta('vercel', args, o),
   // A CLI do Supabase só é usada (e só é instalada) quando a obra tem funções do servidor (supabase/functions).

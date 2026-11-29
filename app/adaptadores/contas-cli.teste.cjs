@@ -120,7 +120,11 @@ test('ambiente da linha: chave do Supabase do cofre e as ferramentas do Atlas no
   await contas.recarregar()
   const env = contas.envDaLinha('/usr/bin')
   assert.equal(env.SUPABASE_ACCESS_TOKEN, 'sbp_' + 'c'.repeat(40))
-  assert.ok(env.PATH.startsWith(path.join(dados, 'ferramentas')))
+  // primeiro o guarda do Atlas (o `vercel` que confere antes de publicar), depois as ferramentas
+  const partes = env.PATH.split(path.delimiter)
+  assert.equal(partes[0], path.join(dados, 'guarda'))
+  assert.ok(fs.existsSync(path.join(dados, 'guarda', process.platform === 'win32' ? 'vercel.cmd' : 'vercel')))
+  assert.ok(partes[1].startsWith(path.join(dados, 'ferramentas')))
   assert.ok(env.PATH.endsWith('/usr/bin'))
 })
 
