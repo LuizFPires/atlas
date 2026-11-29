@@ -226,7 +226,7 @@ export function Ideia({ ideia, onVoltar, onConcluir, relatoInicial, esperaMs = 2
           <textarea id="at-ideia-relato" aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} placeholder="Toque no microfone e conte com as suas palavras, olhando o roteiro ao lado. O texto vai aparecendo aqui e dá para corrigir. Se já tem um texto pronto, pode colar aqui." />
           {aoVivo && <p className="at-ideia__aovivo" aria-live="polite"><span>Ouvindo agora:</span> {aoVivo}</p>}
           <div className="at-ideia__rodape">
-            <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-ideia__mic" />
+            <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-ideia__mic" semBolha />
             <div className="at-ideia__mic-txt">
               <b>{voz.gravando ? 'Ouvindo… quando terminar, aperte o microfone de novo' : 'Toque no microfone e conte com as suas palavras'}</b>
               <span>Nada é construído sem você aprovar.</span>

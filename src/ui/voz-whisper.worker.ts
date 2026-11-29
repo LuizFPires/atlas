@@ -16,7 +16,8 @@ if (onnx.wasm) {
   onnx.wasm.wasmPaths = new URL('../ort/', import.meta.url).href
   // Vários núcleos do processador quando o Atlas libera o SharedArrayBuffer (main.cjs); senão, um só, como antes.
   const nucleos = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2
-  onnx.wasm.numThreads = typeof SharedArrayBuffer !== 'undefined' ? Math.max(1, Math.min(4, nucleos - 1)) : 1
+  // Metade dos núcleos (até 4): o resto fica livre para a tela seguir leve enquanto a fala é escrita (Luiz, 29/11/2026).
+  onnx.wasm.numThreads = typeof SharedArrayBuffer !== 'undefined' ? Math.max(1, Math.min(4, Math.floor(nucleos / 2))) : 1
 }
 
 let asr: Promise<AutomaticSpeechRecognitionPipeline> | null = null

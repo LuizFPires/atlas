@@ -28,6 +28,8 @@ export interface TelaDesenhada {
 
 export type Aparelho = 'celular' | 'computador'
 /** ajustar = já funciona e muda; desenhar = existe mas não leva a lugar nenhum; criar = não há nada ali. */
+/** Missão de teste (Luiz, 29/11/2026): uma tarefa real por papel, com os passos e a tela onde cada passo termina. */
+export interface Missao { id: string; papel: string; titulo: string; passos: { texto: string; tela: string }[] }
 export interface SugestaoMarcacao { tipo: 'ajustar' | 'desenhar' | 'criar'; alvo: string; sugestoes: string[] }
 /** Uma das 3 versões de uma tela: o jeito, para quem é boa, o cuidado e o HTML (NÃO CONFIÁVEL: só em iframe sandbox). */
 export interface VersaoDaTela { titulo: string; desc: string; bom: string; cuidado: string; html: string }
@@ -66,6 +68,8 @@ export interface PontePrototipo {
   versoesDaTela?(pasta: string, telaId: string): Promise<VersaoDaTela[]>
   /** Marcação (Milestone 40): o que há no ponto (x, y em pixels da tela) e até 3 ações sugeridas. Não grava nada. */
   sugerirMarcacao?(pasta: string, telaId: string, x: number, y: number): Promise<SugestaoMarcacao>
+  /** Missões de teste da versão atual (3 a 5, por papel). */
+  missoes?(pasta: string): Promise<Missao[]>
   /** "Quero esta": troca só aquela tela numa versão NOVA. */
   escolherVersao?(pasta: string, telaId: string, html: string, titulo: string): Promise<EstadoProto>
   /** Link provisório (7 dias) para abrir o protótipo navegável no celular. `documento` = montarNavegavel(...). */
@@ -311,6 +315,16 @@ export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Pr
       if (y < 120) return { tipo: 'ajustar', alvo: 'Título da tela', sugestoes: ['Trocar o título por um mais curto.', 'Colocar o nome da empresa no topo.'] }
       if (y < 500) return { tipo: 'desenhar', alvo: 'Item da lista', sugestoes: ['Ao tocar no item, abrir o detalhe com tudo dele.', 'Ao tocar no item, abrir um resumo curto com dois botões.', 'Ao tocar no item, mostrar a linha do tempo dele.'] }
       return { tipo: 'criar', alvo: '', sugestoes: ['Colocar aqui um botão "Repetir o último".', 'Colocar aqui uma busca por nome.', 'Colocar aqui um aviso com o resumo do dia.'] }
+    },
+    async missoes(pasta) {
+      const o = obras.get(pasta)
+      const telas = o?.estado.versoes.find((v) => v.numero === o.estado.atual)?.telas ?? []
+      if (telas.length < 2) throw new Error('sem-telas')
+      const t = (k: number) => telas[Math.min(k, telas.length - 1)].id
+      return [
+        { id: 'm1', papel: 'Cliente', titulo: 'Marque um corte com o Joaquim amanhã às 15h30', passos: [{ texto: 'Abrir o início', tela: t(0) }, { texto: 'Escolher o horário', tela: t(1) }, { texto: 'Confirmar', tela: t(2) }] },
+        { id: 'm2', papel: 'Barbeiro', titulo: 'Veja a sua agenda de amanhã', passos: [{ texto: 'Abrir o início', tela: t(0) }, { texto: 'Ver a agenda', tela: t(1) }] },
+      ]
     },
     async versoesDaTela(pasta, telaId) {
       const o = obras.get(pasta)

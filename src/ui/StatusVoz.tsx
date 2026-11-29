@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { Esperando } from './Progresso'
 import { Icone } from './Icone'
 import { assinarVoz, definirEstadoVoz, estadoVoz } from './voz-motor'
+import { assinarBolhas, bolhasAbertas } from './Microfone'
 import './status-voz.css'
 
 /** Aviso único da voz, para o app inteiro: ouvindo, preparando (primeira vez, com barra), escrevendo ou erro. */
@@ -11,7 +12,10 @@ const ultimasPalavras = (t: string) => { const p = t.trim().split(/\s+/); return
 /** embutido: dentro de um painel (a gaveta da Ajuda, D1), sem flutuar sobre o app. */
 export function StatusVoz({ embutido = false }: { embutido?: boolean }) {
   const e = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
+  const bolhas = useSyncExternalStore(assinarBolhas, bolhasAbertas, bolhasAbertas)
   if (e.fase === 'livre') return null
+  // Enquanto ouve, quem mostra é a bolha junto do microfone (não repete aqui em cima).
+  if (e.fase === 'ouvindo' && bolhas > 0 && !embutido) return null
   if (e.fase === 'erro') {
     return (
       <div className={`at-svoz at-svoz--erro${embutido ? ' at-svoz--embutido' : ''}`} role="alert">

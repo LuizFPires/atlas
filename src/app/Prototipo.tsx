@@ -388,7 +388,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
             <label htmlFor="pedido" className="at-proto__so-leitor">Pedir ajuste</label>
             {marcada && versao && (() => { const n = versao.telas.findIndex((t) => t.id === marcada); return n >= 0 ? <span className="at-proto__chip-tela"><span>TELA {n + 1}</span><button type="button" aria-label="Tirar a tela do pedido" onClick={() => setMarcada(null)}><Icone nome="x" tamanho={12} /></button></span> : null })()}
             <textarea id="pedido" rows={1} value={pedido} onChange={(e) => setPedido(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar() } }} placeholder="Fale o que quer mudar: “troque a cor”, “crie uma tela de estoque”…" />
-            {arquivos && <button type="button" className="at-proto__clipe" aria-label="Mandar foto ou print" onClick={() => void anexar()}><Icone nome="clipe" tamanho={20} /></button>}
+            {arquivos && <button type="button" className="at-proto__clipe at-proto__clipe--txt" aria-label="Mandar foto ou print" title="Mande um print de outro app ou uma foto como exemplo do que você quer" onClick={() => void anexar()}><Icone nome="clipe" tamanho={18} /> Print de exemplo</button>}
             <Botao type="submit" disabled={!pedido.trim() || ocupado || !versao}>{ocupado ? 'Ajustando…' : 'Enviar'}</Botao>
           </>}
     </form>
@@ -551,6 +551,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       {versao && playEm && (
         <UsarSistema obraNome={obra.nome} telas={versao.telas} inicial={playEm} onFechar={() => setPlayEm(null)}
           sugerir={prototipo.sugerirMarcacao ? (id, x, y) => prototipo.sugerirMarcacao!(obra.pasta, id, x, y) : undefined}
+          missoes={prototipo.missoes ? () => prototipo.missoes!(obra.pasta) : undefined}
           onMandar={async (texto) => {
             setErro('')
             setMsgs((m) => [...m, { quem: 'VOCÊ', txt: 'Mandei as marcações do protótipo.' }])

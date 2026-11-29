@@ -53,6 +53,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:prototipo:voltar': { excecao: 'Voltar a uma versão antiga compara as versões lado a lado. Pelo celular, peça o ajuste em palavras ("volte o botão como estava").' },
   'atlas:prototipo:relato': { interno: 'lê o relato guardado' }, 'atlas:prototipo:versoes': { mostra: 'projeto' },
   'atlas:prototipo:marcacao': { excecao: 'Marcar um ponto exato na tela com o mouse. Pelo celular, o ajuste é falado.' },
+  'atlas:prototipo:missoes': { excecao: 'Testar com missões é usar as telas no tamanho real, ao lado do roteiro. Pelo celular, o teste é o link do protótipo e o ajuste é falado.' },
   'atlas:prototipo:escolher': { excecao: 'Comparar 3 versões de uma tela lado a lado precisa da tela grande. Pelo celular, o ajuste é falado.' },
   'atlas:prototipo:link': { interno: 'link do protótipo para o celular' }, 'atlas:prototipo:whatsapp': { interno: 'manda o link do protótipo pelo WhatsApp' },
   'atlas:prototipo:progresso': { mostra: 'projeto (telas ficando prontas)' }, 'atlas:prototipo:mapear': { celular: ['obra_nova'] }, 'atlas:prototipo:pintar': { celular: ['obra_nova'] },
