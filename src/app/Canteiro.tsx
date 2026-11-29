@@ -42,7 +42,7 @@ function vivoDa(l: LeituraPainel | null, parouEm: string | null | undefined): Vi
   // Trava de uma conta (T1Travas): o selo diz qual conta e quando volta; âmbar só quando precisa de você.
   if (l.trava) {
     const f = fichaDaTrava(l.trava)
-    return { selo: f.selo, linha: f.linha, volta: f.volta, acao: f.precisaDeVoce ? 'Resolver agora' : 'Abrir a obra', tom: f.precisaDeVoce ? 'ambar' : l.trava.tipo === 'github-minutos' ? 'lime' : 'cinza', travaVoce: f.precisaDeVoce, travaResumo: f.precisaDeVoce ? 'precisa de você' : f.volta.toLocaleLowerCase('pt-BR').replace(' · ', ', '), travaLinha: f.linha }
+    return { selo: f.selo, linha: f.linha, volta: f.volta, acao: f.precisaDeVoce ? 'Resolver agora' : 'Abrir a obra', tom: f.precisaDeVoce ? 'ambar' : l.trava.tipo === 'github-minutos' ? 'lime' : 'cinza', travaVoce: f.precisaDeVoce, travaResumo: f.precisaDeVoce ? 'precisa de você' : f.volta.toLocaleLowerCase('pt-BR').replace(' · ', ', ').replace(/\batlas\b/g, 'Atlas'), travaLinha: f.linha }
   }
   // M51 (Q4Canteiro): esperando a vez; começa sozinha quando a da frente ficar pronta.
   if (l.naFila) return { selo: 'NA FILA', linha: `Na fila: começa sozinha quando a obra ${l.naFila.nome} ficar pronta.`, acao: 'Abrir a obra', tom: 'ambar' }
