@@ -148,7 +148,7 @@
 .at-proto__chip-tela button { width: 20px; height: 20px; border-radius: 10px; border: none; background: transparent; color: inherit; display: grid; place-items: center; cursor: pointer; }
 
 /* ---- P5: usar o sistema em tela cheia ------------------------------------------------------------------------------------- */
-.at-play { position: fixed; inset: 0; z-index: 45; background: radial-gradient(circle at 50% 40%, #1E2125, #0B0C0D 70%); color: #EDEFEA; display: grid; grid-template-rows: auto 1fr auto; font-family: var(--font-text); animation: at-play-entra 0.2s ease; }
+.at-play { position: fixed; inset: 0; z-index: 45; background: radial-gradient(circle at 50% 40%, #1E2125, #0B0C0D 70%); color: #EDEFEA; display: grid; grid-template-rows: auto auto 1fr auto; font-family: var(--font-text); animation: at-play-entra 0.2s ease; }
 @keyframes at-play-entra { from { opacity: 0; } to { opacity: 1; } }
 .at-play__topo { padding: 20px 24px 0; display: flex; }
 .at-play__topo, .at-play__numeros { pointer-events: auto; }
@@ -158,12 +158,12 @@
 .at-play__tit { display: flex; flex-direction: column; gap: 2px; }
 .at-play__tit span { font: 500 11px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.12em; color: #8E968C; }
 .at-play__tit b { font-size: 15px; }
-.at-play__numeros { position: absolute; top: 20px; right: 24px; display: flex; gap: 6px; padding: 6px; border-radius: 14px; background: rgba(20, 22, 25, 0.86); border: 1px solid #2C3036; }
+.at-play__numeros { position: static; margin: 12px 24px 0; justify-self: center; max-width: calc(100% - 48px); flex-wrap: wrap; justify-content: center; display: flex; gap: 4px; padding: 6px; border-radius: 14px; background: rgba(20, 22, 25, 0.86); border: 1px solid #2C3036; }
 .at-play__numeros button { min-width: 36px; height: 36px; border-radius: 10px; border: none; background: transparent; color: #EDEFEA; font: 700 14px var(--font-mono, 'Geist Mono', monospace); cursor: pointer; }
 .at-play__numeros .at-play__n--on { background: #C6F135; color: #141619; }
 .at-play__palco { min-height: 0; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 12px 24px; }
 .at-play__aparelho { height: 100%; min-width: 0; display: flex; align-items: center; justify-content: center; flex: 0 1 auto; }
-.at-play__aparelho .at-proto__celular { height: min(78vh, 868px); width: calc(min(78vh, 868px) * 414 / 868); flex: none; }
+.at-play__aparelho .at-proto__celular { height: min(66vh, 820px); width: calc(min(66vh, 820px) * 414 / 868); flex: none; }
 .at-play__aparelho .at-proto__computador { width: min(70vw, 1280px); }
 .at-play__seta { flex: none; width: 52px; height: 52px; border-radius: 26px; border: 1px solid #2C3036; background: rgba(20, 22, 25, 0.86); color: #EDEFEA; font-size: 24px; cursor: pointer; }
 .at-play__rodape { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 24px 22px; }
@@ -297,3 +297,22 @@
 .at-proto__mini-vazio .at-prog__vivo { position: absolute; z-index: 1; top: 12px; right: 12px; }
 .at-play__olhando { flex-direction: column; align-items: stretch; gap: 8px; }
 .at-proto__ja-contou { max-width: 640px; margin: 12px auto 0; text-align: center; color: var(--mute); font-size: 15px; line-height: 1.5; }
+
+/* Luiz (29/11/2026): várias telas à vista no "Usar o sistema", com legenda embaixo; a do meio é a que se usa. */
+.at-play__foco { min-height: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.at-play__foco .at-play__aparelho { height: auto; }
+.at-play__vizinhas { display: flex; gap: 22px; align-items: center; }
+.at-play__vizinha { opacity: 0.62; transition: opacity .2s ease; }
+.at-play__vizinha:hover, .at-play__vizinha:focus-visible { opacity: 1; }
+.at-play__vizinha--longe { opacity: 0.38; }
+.at-play__legenda { font: 500 12px var(--font-text); color: #8E968C; white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.at-play__legenda--foco { font-size: 13px; font-weight: 600; color: #EDEFEA; max-width: none; }
+.at-play__foco .at-proto__celular { box-shadow: 0 0 0 2px #C6F135, 0 30px 70px rgba(0, 0, 0, 0.55); border-radius: 44px; }
+@media (max-width: 1500px) { .at-play__vizinha--longe { display: none; } }
+@media (max-width: 1100px) { .at-play__vizinhas { display: none; } }
+.at-play { grid-template-rows: auto auto minmax(0, 1fr); }
+.at-play__numeros { gap: 2px; padding: 5px; }
+.at-play__numeros button { min-width: 30px; height: 30px; padding: 0 4px; font-size: 13px; border-radius: 8px; }
+.at-play__rodape { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.at-play__rodape > * { pointer-events: auto; }
+.at-play__palco { padding-bottom: 16px; }

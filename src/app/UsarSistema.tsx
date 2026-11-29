@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, useVoz } from '../ui'
 import { CelularPreview, ComputadorPreview } from './Prototipo'
-import { aparelhoDaTela, type SugestaoMarcacao, type TelaDesenhada } from './ponte-prototipo'
+import { aparelhoDaTela, montarSrcDoc, SANDBOX_PREVIEW, type SugestaoMarcacao, type TelaDesenhada } from './ponte-prototipo'
 import { ALTURA_CELULAR, ALTURA_COMPUTADOR, LARGURA_CELULAR, LARGURA_COMPUTADOR } from './tamanhos-tela'
 
 interface Props {
@@ -117,6 +117,25 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
   const doMesmo = telas.filter((x) => aparelhoDaTela(x) === aparelhoDaTela(t))
   const inicialDaPrevia = doMesmo.some((x) => x.id === abriu) ? abriu : t.id
   const avisoDaPrevia = { nonce, onTela: aoMudarTela, irPara }
+  // Luiz (29/11/2026): até 2 telas de cada lado, pequenas e sem toque (só olhar), com a legenda embaixo; tocar leva até ela.
+  const vizinhas = (lado: -1 | 1) => {
+    if (aparelhoDaTela(t) !== 'celular') return null
+    const js = (lado < 0 ? [i - 2, i - 1] : [i + 1, i + 2]).filter((j) => j >= 0 && j < total && aparelhoDaTela(telas[j]) === 'celular')
+    if (!js.length) return <div className="at-play__vizinhas" />
+    return (
+      <div className="at-play__vizinhas" role="group" aria-label="Telas vizinhas">
+        {js.map((j) => {
+          const doc = montarSrcDoc(telas[j].html)
+          return (
+            <button key={telas[j].id} type="button" className={`at-proto__mini-abrir at-play__vizinha${Math.abs(j - i) > 1 ? ' at-play__vizinha--longe' : ''}`} aria-label={`Ver a tela ${j + 1} · ${telas[j].nome}`} onClick={() => vai(j)}>
+              <div className="at-proto__mini-celular">{doc && <iframe title={`Miniatura: ${telas[j].nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} />}</div>
+              <span className="at-play__legenda">Tela {j + 1} · {telas[j].nome}</span>
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
   const mudar = (id: number, f: (m: Marca) => Marca) => setMarcas((ms) => ms.map((m) => (m.id === id ? f(m) : m)))
 
   const fincar = (e: React.MouseEvent) => {
@@ -187,6 +206,8 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
       </div>
       <div className="at-play__palco">
         <button type="button" className="at-play__seta" aria-label="Tela anterior" onClick={() => vai((i + total - 1) % total)}>‹</button>
+        {vizinhas(-1)}
+        <div className="at-play__foco">
         <div className={`at-play__aparelho${marcando ? ' at-play__aparelho--marcando' : ''}`} ref={aparelho}>
           {aparelhoDaTela(t) === 'computador'
             ? <ComputadorPreview key={`computador-${inicialDaPrevia}`} telas={doMesmo} inicial={inicialDaPrevia} realce={realce} aviso={avisoDaPrevia} titulo={`Tela ${t.nome} no computador (dá para clicar e navegar)`} />
@@ -199,6 +220,9 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
             </button>
           ))}
         </div>
+        <span className="at-play__legenda at-play__legenda--foco">Tela {i + 1} · {t.nome}</span>
+        </div>
+        {vizinhas(1)}
         <button type="button" className="at-play__seta" aria-label="Próxima tela" onClick={() => vai((i + 1) % total)}>›</button>
       </div>
 
