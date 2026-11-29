@@ -126,6 +126,8 @@ const CAMINHOS = {
       <path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.6C3.6 8.4 2 12 2 12s3.6 7 10 7c1.6 0 3-.4 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
     </>
   ),
+  qrcode: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2h-2M7 7h0M17 7h0M7 17h0" />,
+  bandeira: <path d="M5 21V4M5 4h12l-2.5 4L17 12H5" />,
   alvo: (
     <>
       <circle cx="12" cy="12" r="7" />

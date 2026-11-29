@@ -546,7 +546,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   }} />
   else if (ativo === 'obras' && fluxo === 'contas' && ligandoContas && ponteLigar) conteudo = <LigarContas ponte={ponteLigar} navegador={modoFixture() ? undefined : ponte.navegador} onVoltar={() => setLigandoContas(false)} onContinuar={() => { setLigandoContas(false); setFluxo('aprovar') }} resend={ponteResend} />
   else if (ativo === 'obras' && fluxo === 'contas' && ponteLigar && !outrasContas && situacaoContas === undefined) conteudo = <ConferindoContas />
-  else if (ativo === 'obras' && fluxo === 'contas' && ponteLigar && !outrasContas && situacaoContas && todasLigadas(situacaoContas)) conteudo = <ContasProntas situacao={situacaoContas} onVoltar={() => setFluxo('telas')} onContinuar={() => setFluxo('aprovar')} onOutras={() => setOutrasContas(true)} />
+  else if (ativo === 'obras' && fluxo === 'contas' && ponteLigar && !outrasContas && situacaoContas && todasLigadas(situacaoContas)) conteudo = <ContasProntas situacao={situacaoContas} onContinuar={() => setFluxo('aprovar')} onOutras={() => setOutrasContas(true)} />
   else if (ativo === 'obras' && fluxo === 'contas') conteudo = <Contas contas={ponteContas} navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={() => { if (ponteLigar) setLigandoContas(true); else setFluxo('aprovar') }} onPedirAjuda={pedirAjudaPasso} />
   else if (ativo === 'retomar') conteudo = paradaF12
     ? <Retomar obra={paradaF12} outras={outrasF12} nome={dono || undefined} retomar={ponteRetomar} onContinuou={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra') }} onAgoraNao={() => setAtivo('obras')} />

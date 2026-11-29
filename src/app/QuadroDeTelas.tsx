@@ -44,6 +44,10 @@ function useTelasVisiveis(ids: string[]) {
   return { visivel: (id: string) => !temIO || visiveis.has(id), guardar, total: ids.length }
 }
 
+/** Aro do iPhone (em px da tela de 390): vidro preto em volta e o raio do canto da tela. */
+const BORDA = 14
+const RAIO = 50
+
 export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
   const [z, setZ] = useState(1) // índice em ZOOMS: começa em 40%
   const zoom = ZOOMS[z]
@@ -74,7 +78,7 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
           : <button type="button" className="at-quadro__todas" aria-label="Ver todas as telas em tela cheia" title="Ver todas as telas em tela cheia" onClick={abrirCheia}><span>Ver todas</span></button>}
         {cheia && <em className="at-quadro__conta">{telas.length} {telas.length === 1 ? 'tela' : 'telas'}</em>}
       </div>
-      <ol className="at-quadro__palco">
+      <ol className="at-quadro__palco" style={{ ["--col" as string]: `${Math.round(LARGURA_CELULAR * zoom + 2 * (BORDA * zoom + 4))}px` }}>
         {telas.map((t, i) => {
           const pc = aparelhoDaTela(t) === 'computador'
           const w = pc ? LARGURA_COMPUTADOR : LARGURA_CELULAR
@@ -83,19 +87,22 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
           const doc = perto ? montarSrcDoc(t.html) : null
           const on = marcada === t.id
           return (
-            <li key={t.id} className="at-quadro__item">
+            <li key={t.id} className="at-quadro__item" style={{ width: pc ? w * zoom : w * zoom + 2 * (BORDA * zoom + 4) }}>
               <button type="button" className={`at-quadro__num${on ? ' at-quadro__num--on' : ''}`} aria-label={`Tela ${i + 1} · ${t.nome}`} aria-pressed={on}
                 onClick={() => onMarcar(on ? null : t.id)} title="Marcar esta tela para pedir uma mudança">
                 <b>{i + 1}</b><span>{t.nome}</span>
               </button>
+              {/* Luiz (29/11/2026): iPhone de verdade, um aro só: borda de titânio, vidro preto, ilha dinâmica, botões laterais. */}
+              <div className={pc ? 'at-quadro__semaro' : 'at-quadro__iphone'} style={pc ? undefined : ({ '--borda': `${BORDA * zoom + 3}px`, '--raio': `${RAIO * zoom}px` } as React.CSSProperties)}>
               <div ref={guardar(t.id)} data-tela={t.id} className={`at-quadro__moldura${pc ? ' at-quadro__moldura--pc' : ''}${on ? ' at-quadro__moldura--on' : ''}`} style={{ width: w * zoom, height: h * zoom }}>
-                {!perto
-                  ? <div className="at-quadro__longe" aria-hidden="true"><span>{i + 1}</span></div>
-                  : doc === null
-                  ? <div className="at-proto__seguro" role="img" aria-label="Tela grande demais para mostrar">Tela grande demais para mostrar aqui.</div>
-                  : <iframe title={`Tela ${i + 1}: ${t.nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1}
-                      style={{ width: w, height: h, transform: `scale(${zoom})` }} />}
-                <button type="button" className="at-quadro__abrir" aria-label={`Usar o sistema a partir da tela ${i + 1}`} onClick={() => onUsar(t.id)} />
+                  {!perto
+                    ? <div className="at-quadro__longe" aria-hidden="true"><span>{i + 1}</span></div>
+                    : doc === null
+                    ? <div className="at-proto__seguro" role="img" aria-label="Tela grande demais para mostrar">Tela grande demais para mostrar aqui.</div>
+                    : <iframe title={`Tela ${i + 1}: ${t.nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1}
+                        style={{ width: w, height: h, transform: `scale(${zoom})` }} />}
+                  <button type="button" className="at-quadro__abrir" aria-label={`Usar o sistema a partir da tela ${i + 1}`} onClick={() => onUsar(t.id)} />
+                </div>
               </div>
               {t.origem && <em className="at-proto__origem">VEIO DA ABA {t.origem.toLocaleUpperCase('pt-BR')}</em>}
             </li>

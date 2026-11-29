@@ -25,7 +25,8 @@ const palavras = (t: string) => t.split(/\s+/).filter(Boolean).length
 
 interface Props {
   ideia: PonteIdeia
-  onVoltar: () => void
+  /** Sem uso desde 29/11/2026 (a faixa das etapas volta). */
+  onVoltar?: () => void
   /** relato (com as respostas do que faltou) e o título curto sugerido ('' se o Claude não respondeu). */
   /** paraVender (M64): o cliente confirmou se é para vender a outras empresas (ausente = o Atlas não soube dizer). */
   onConcluir: (r: { relato: string; titulo: string; paraVender?: boolean }) => void | Promise<void>
@@ -49,7 +50,7 @@ export const ITENS_VENDA = ['Os dados de cada empresa separados desde o começo'
 export const MARCA_VENDA = '## Para vender a outras empresas'
 const BLOCO_VENDA = [`${MARCA_VENDA} (confirmado pelo cliente)`, '- Os dados de cada empresa separados desde o começo (várias empresas no mesmo sistema, cada uma vê só o que é dela).', '- Cadastro sozinho para quem assinar (a empresa e o dono nascem com o pagamento ou no plano grátis).', '- Planos e limites (grátis, mensal, anual).', '- Termos de uso e política de privacidade (LGPD) para o público.'].join('\n')
 
-export function Ideia({ ideia, onVoltar, onConcluir, relatoInicial, esperaMs = 2500, onPlanilha, politica = politicaIndisponivel }: Props) {
+export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPlanilha, politica = politicaIndisponivel }: Props) {
   const [rascunho, setRascunho] = useState<Rascunho>(() => { const r = lerRascunho(); return relatoInicial && !r.relato ? { ...r, relato: relatoInicial } : r })
   const [erro, setErro] = useState('')
   const [cobertos, setCobertos] = useState<Partial<Record<IdTopico, string>>>({})
@@ -193,7 +194,6 @@ export function Ideia({ ideia, onVoltar, onConcluir, relatoInicial, esperaMs = 2
         </div>
         <div className="at-ideia__topo-acoes">
           {onPlanilha && <Botao variante="secundario" onClick={onPlanilha}>Tenho uma planilha →</Botao>}
-          <Botao variante="secundario" onClick={onVoltar}>← Minhas obras</Botao>
         </div>
       </header>
       <div className="at-ideia__grade">

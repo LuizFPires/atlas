@@ -37,10 +37,11 @@ test('deixa claro que depois de começar ainda dá para ajustar (nota u08)', asy
   expect(screen.getByText(/Ajustes entram no pós-obra, sem perder nada/)).toBeInTheDocument()
 })
 
-test('voltar leva ao batismo', async () => {
-  const { user, onVoltar } = montar()
-  await user.click(await screen.findByRole('button', { name: 'Voltar ao protótipo' }))
-  expect(onVoltar).toHaveBeenCalled()
+// Luiz (29/11/2026): sem botão de voltar nas telas do caminho; volta-se pela faixa das etapas.
+test('não tem botão de voltar (a faixa das etapas faz isso)', async () => {
+  montar()
+  await screen.findByRole('button', { name: 'Começar a obra' })
+  expect(screen.queryByRole('button', { name: /Voltar/ })).toBeNull()
 })
 
 test('sem o planejador ligado, avisa com calma e não finge', async () => {

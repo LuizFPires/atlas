@@ -215,3 +215,10 @@ test('já tenho nome: batizar não espera as sugestões do Claude terminarem', a
   await user.click(batizar)
   expect(onConcluir).toHaveBeenCalled()
 })
+
+// Luiz (29/11/2026): sem botão de voltar; a faixa das etapas no topo faz isso.
+test('não tem botão de voltar', async () => {
+  montar()
+  await screen.findByRole('heading', { name: 'Hora do batismo.' })
+  expect(screen.queryByRole('button', { name: /Voltar/ })).toBeNull()
+})

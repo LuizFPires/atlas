@@ -74,10 +74,10 @@ test('sentimentos são marcados e desmarcados', async () => {
   expect(screen.getByRole('button', { name: 'Confiança' })).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('voltar chama onVoltar', async () => {
-  const { onVoltar } = montar()
-  await clicar('← Voltar')
-  expect(onVoltar).toHaveBeenCalled()
+// Luiz (29/11/2026): sem "← Voltar"; volta-se pela faixa das etapas.
+test('não tem botão de voltar antes de escolher', () => {
+  montar()
+  expect(screen.queryByRole('button', { name: /Voltar/ })).toBeNull()
 })
 
 describe('3 estilos e design system', () => {
@@ -160,7 +160,7 @@ describe('3 estilos e design system', () => {
     await userEvent.click((await screen.findAllByRole('radio'))[0])
     await userEvent.click(screen.getByRole('button', { name: /e desenhar as telas →/ }))
     await screen.findByText(/guardado!/)
-    await clicar('← Voltar')
+    await clicar('← Escolher outro estilo')
     expect(onVoltar).not.toHaveBeenCalled()
     expect(screen.getAllByRole('radio')).toHaveLength(3)
     expect(screen.queryByText(/guardado!/)).toBeNull()

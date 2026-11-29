@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Prototipo } from './Prototipo'
 import { ESTILOS_EXEMPLO } from './ponte-estilo'
 import { criarPrototipoFixture } from './ponte-prototipo'
+const abrirPedido = async (u: { click: (e: Element) => Promise<void> }) => { if (!screen.queryByLabelText('Pedir ajuste')) await u.click((await screen.findAllByRole('button', { name: /^Pedir mudança/ })).at(-1)!) }
 
 // Milestone 40 (P4 e P5 aprovados pelo Luiz em 24/11/2026): o protótipo abre num QUADRO NEGRO com todas as telas numeradas, e o
 // Play ("Usar o sistema") abre o sistema em tela cheia, com setas, números e o pedido ligado à tela.
@@ -56,6 +57,7 @@ test('tocar no número da tela põe "TELA N" no pedido; o ajuste vai dizendo qua
   const { user, quadro, prototipo } = await abrir()
   await user.click(within(quadro).getByRole('button', { name: 'Tela 2 · Agenda do dia' }))
   expect(screen.getByText('TELA 2')).toBeInTheDocument()
+  await abrirPedido(user)
   await user.type(screen.getByLabelText('Pedir ajuste'), 'aumente o botão')
   await user.click(screen.getByRole('button', { name: 'Enviar' }))
   expect(await screen.findByText(/Versão 2/)).toBeInTheDocument()
@@ -64,7 +66,7 @@ test('tocar no número da tela põe "TELA N" no pedido; o ajuste vai dizendo qua
 
 test('"Usar o sistema" abre em tela cheia, passa de tela pelas setas e números, e o Esc fecha', async () => {
   const { user } = await abrir()
-  await user.click(screen.getByRole('button', { name: /^Usar o sistema$/ }))
+  await user.click(screen.getByRole('button', { name: /^Testar$/ }))
   const play = screen.getByRole('dialog', { name: 'Usando o sistema' })
   expect(play).toHaveTextContent('Tela 1 de 4 · Marcar horário')
   await user.click(within(play).getByRole('button', { name: 'Próxima tela' }))
@@ -77,21 +79,24 @@ test('"Usar o sistema" abre em tela cheia, passa de tela pelas setas e números,
   expect(screen.queryByRole('dialog', { name: 'Usando o sistema' })).toBeNull()
 })
 
-test('na tela cheia, "Pedir mudança nesta tela" volta com a tela marcada no pedido', async () => {
-  const { user } = await abrir()
-  await user.click(screen.getByRole('button', { name: /^Usar o sistema$/ }))
+test('na tela cheia, "Pedir mudança nesta tela" fica na própria tela e o Atlas faz ali mesmo', async () => {
+  const { user, prototipo } = await abrir()
+  await user.click(screen.getByRole('button', { name: /^Testar$/ }))
   const play = screen.getByRole('dialog', { name: 'Usando o sistema' })
   await user.click(within(play).getByRole('button', { name: 'Próxima tela' }))
-  await user.click(within(play).getByRole('button', { name: /Pedir mudança nesta tela/ }))
-  expect(screen.queryByRole('dialog', { name: 'Usando o sistema' })).toBeNull()
-  expect(screen.getByText('TELA 2')).toBeInTheDocument()
-  await waitFor(() => expect(screen.getByLabelText('Pedir ajuste')).toHaveFocus())
+  await user.click(within(play).getByRole('button', { name: 'Pedir mudança nesta tela' }))
+  const balao = within(play).getByRole('dialog', { name: 'Pedido para a tela 2' })
+  await user.type(within(balao).getByRole('textbox'), 'Botão maior')
+  await user.click(within(balao).getByRole('button', { name: 'Mandar para o Atlas fazer' }))
+  expect(await screen.findByText(/O ajuste foi feito/)).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Usando o sistema' })).toBeInTheDocument()
+  expect((prototipo as unknown as { pedidos: string[] }).pedidos.at(-1)).toContain('na tela toda: Botão maior')
 })
 
 test('marcações no "Usar o sistema": aceitar a sugestão e mandar vira uma versão nova do protótipo', async () => {
   const { user, prototipo } = await abrir()
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 390, height: 844, right: 390, bottom: 844, x: 0, y: 0, toJSON: () => ({}) } as DOMRect)
-  await user.click(screen.getByRole('button', { name: /^Usar o sistema$/ }))
+  await user.click(screen.getByRole('button', { name: /^Testar$/ }))
   await user.click(screen.getByRole('button', { name: 'Marcar um ponto' }))
   fireEvent.click(screen.getByRole('button', { name: 'Escolher o lugar da marcação' }), { clientX: 100, clientY: 300 })
   await user.click(await screen.findByRole('button', { name: 'Aceitar' }))
@@ -100,4 +105,13 @@ test('marcações no "Usar o sistema": aceitar a sugestão e mandar vira uma ver
   expect((prototipo as unknown as { pedidos: string[] }).pedidos.at(-1)).toContain('Marcações do cliente no protótipo')
   expect((await prototipo.estado(obra.pasta)).versoes).toHaveLength(2)
   vi.restoreAllMocks()
+})
+
+test('o quadro é a vista de sempre; tocar numa tela abre o teste em tela cheia a partir dela', async () => {
+  const { user } = await abrir()
+  const quadro = await screen.findByRole('region', { name: 'Quadro de telas' })
+  const abrirTela = within(quadro).getAllByRole('button', { name: /^Usar o sistema a partir da tela / })
+  expect(abrirTela.length).toBeGreaterThan(1)
+  await user.click(abrirTela[1])
+  expect(screen.getByRole('dialog', { name: 'Usando o sistema' })).toHaveTextContent(/Tela 2 de/)
 })
