@@ -302,3 +302,19 @@ describe('Resend e o olhar guiado', () => {
     expect(site()).toHaveClass('at-contas__site--aceso')
   })
 })
+
+// Luiz, 29/11/2026 (20:09): religar uma conta que caiu também no modelo novo (antes era a tela antiga "Ligar a este computador").
+test('religar: começa no ligar da conta que caiu, botão final volta à obra e dá para sair', async () => {
+  const onContinuar = vi.fn(); const onVoltar = vi.fn()
+  const f = criarLigarContasFixture(['github', 'hosp'])
+  render(<TemaProvider><Contas contas={criarContasFixture()} ligar={f} jaExistem rotuloFim="Tudo ligado · Voltar à obra →" onVoltar={onVoltar} onContinuar={onContinuar} sondagemMs={20} /></TemaProvider>)
+  expect(await screen.findByText(/CONTA 2 DE 4 · SUPABASE/)).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Ligar o Supabase a este computador' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ligar o Supabase →' }))
+  await userEvent.type(screen.getByLabelText('Chave do Supabase'), 'sbp_' + 'a'.repeat(40))
+  await userEvent.click(screen.getByRole('button', { name: 'Pronto' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Tudo ligado · Voltar à obra →' }))
+  expect(onContinuar).toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: '← Voltar à obra' }))
+  expect(onVoltar).toHaveBeenCalled()
+})

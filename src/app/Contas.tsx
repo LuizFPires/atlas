@@ -38,13 +38,17 @@ interface Props {
   apenas?: string[]
   /** As contas já existem (sistema trazido): começa direto no "ligar" de cada uma. */
   jaExistem?: boolean
+  /** Texto do botão do fim (religar: "Tudo ligado · Voltar à obra →"). */
+  rotuloFim?: string
+  /** Sair sem terminar (religar, a partir da obra). */
+  onVoltar?: () => void
 }
 
 /** Com o site de verdade ao lado, o 1º passo "o Atlas abre o site" sai (o site já abre na página de criar conta). */
 const passosDe = (x: (typeof CONTAS)[number], comNav: boolean) => (comNav && x.passos[0]?.quem === 'atlas' ? x.passos.slice(1) : x.passos)
 
 /** F04: abrir as contas (prototipo/F04Contas). GitHub, Supabase e Vercel, uma por vez, um passo por vez. As contas são do próprio cliente. */
-export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem }: Props) {
+export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem, rotuloFim = 'Último passo →', onVoltar }: Props) {
   // Só as contas que o sistema usa ("Já tenho um sistema", 29/11/2026); sem `apenas`, todas.
   const chaveApenas = apenas ? apenas.join(',') : ''
   const LISTA = useMemo(() => (chaveApenas ? CONTAS.filter((x) => chaveApenas.split(',').includes(x.id)) : CONTAS), [chaveApenas])
@@ -170,7 +174,10 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
     setLigadas((l) => ({ ...l, [id]: true }))
     setFeitas((f) => ({ ...f, [id]: true }))
     const proxima = LISTA.findIndex((x, i) => i > contaRef.current && !x.opcional && !ligadas[x.id] && x.id !== id)
+    const antes = LISTA.findIndex((x) => !x.opcional && !ligadas[x.id] && x.id !== id)
     if (proxima >= 0) ir(proxima)
+    else if (antes >= 0) ir(antes)
+    else { const ult = LISTA.map((x) => !x.opcional).lastIndexOf(true); setNoResend(false); trocarConta(ult); setPasso(passosDe(LISTA[ult], comNav).length - 1) }
   }
   // Onde está a ação agora (Luiz, 29/11/2026: a borda brilhando conduz o olhar): no site ao lado ou no botão daqui.
   const alvoSite = comNav && !c.opcional && !noResend && (mostrarLigar ? ligEstado === 'esperando' : p?.quem === 'voce')
@@ -249,6 +256,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 {!c.opcional && !noResend && (
                   <div className="at-contas__links">
                     {!feitas[c.id] && !mostrarLigar && <button type="button" className="at-ativ__link" onClick={jaTenho}>Já tenho conta {c.id === 'hosp' ? 'na Vercel' : `no ${c.nome}`}</button>}
+                    {onVoltar && <button type="button" className="at-ativ__link" onClick={onVoltar}>← Voltar à obra</button>}
                     {!(ligar && ligadas[c.id] && ultimo) && <button type="button" className="at-ativ__link at-claude__nao-consegui" onClick={() => setAjuda(!ajuda)} aria-expanded={ajuda}>Não consegui fazer este passo</button>}
                   </div>
                 )}
@@ -259,7 +267,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                     ? <><span className="at-ativ__txt">{TEXTO_OPCIONAL.nota}</span><Botao onClick={onContinuar}>Último passo →</Botao></>
                     : <>
                         <Botao variante="secundario" onClick={voltar} disabled={conta === 0 && passo === 0}>← Voltar</Botao>
-                        {fim ? <Botao className={precisaLigar ? '' : 'at-contas__chama'} onClick={onContinuar} disabled={precisaLigar}>Último passo →</Botao> : <Botao className={!alvoSite && !mostrarLigar ? 'at-contas__chama' : ''} onClick={() => void avancar()} disabled={mostrarLigar}>{mostrarLigar ? 'Próxima conta →' : passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
+                        {fim ? <Botao className={precisaLigar ? '' : 'at-contas__chama'} onClick={onContinuar} disabled={precisaLigar}>{rotuloFim}</Botao> : <Botao className={!alvoSite && !mostrarLigar ? 'at-contas__chama' : ''} onClick={() => void avancar()} disabled={mostrarLigar}>{mostrarLigar ? 'Próxima conta →' : passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
                       </>}
                 </div>
               </div>
