@@ -1,4 +1,5 @@
 import { textoAvanco } from './avanco'
+import { LoteIsometrico } from './LoteIsometrico'
 import { textoDaTrava } from './explicar-trava'
 import { palavras } from './plataforma'
 import { useEffect, useMemo, useState } from 'react'
@@ -25,27 +26,6 @@ const PASSO: Record<Exclude<EtapaObra, 'obra'>, { n: number; proximo: string }> 
   batismo: { n: 3, proximo: 'escolher o nome' },
   telas: { n: 4, proximo: 'conferir o protótipo' },
   aprovar: { n: 5, proximo: 'abrir as contas' },
-}
-
-/** Capa da obra que falta terminar (Luiz, 26/11/2026, opção A): o lote com tapume, dois cones e a placa "EM CONSTRUÇÃO". Sem o
- *  nome: na placa ele era cortado e repetia o título do cartão. A placa fica no meio e embaixo, longe do selo e da lixeira. */
-function PlacaDeObra() {
-  return (
-    <svg className="at-ct__placa" viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <rect className="at-ct__ceu" width="400" height="150" />
-      <circle className="at-ct__lua" cx="356" cy="58" r="10" />
-      <path className="at-ct__terra" d="M0 122 H400 V150 H0 Z" />
-      <path className="at-ct__terra-linha" d="M0 122 H400" />
-      <g className="at-ct__tapume"><rect x="-6" y="96" width="60" height="26" /><rect x="58" y="96" width="60" height="26" /></g>
-      <path className="at-ct__faixa" d="M-6 109 H118" />
-      <path className="at-ct__poste" d="M178 104 V122 M262 104 V122" />
-      <rect className="at-ct__placa-fundo" x="160" y="60" width="120" height="46" rx="5" />
-      <text className="at-ct__placa-txt" x="220" y="80" textAnchor="middle">EM</text>
-      <text className="at-ct__placa-txt" x="220" y="96" textAnchor="middle">CONSTRUÇÃO</text>
-      <path className="at-ct__cone" d="M128 122 L138 88 L148 122 Z" /><path className="at-ct__cone-faixa" d="M132 110 H144 M135 99 H141" /><rect className="at-ct__cone" x="124" y="120" width="28" height="4" />
-      <path className="at-ct__cone" d="M300 122 L307 99 L314 122 Z" /><path className="at-ct__cone-faixa" d="M303 113 H311" />
-    </svg>
-  )
 }
 
 /** O que o painel da obra diz (só o que o cartão usa). */
@@ -301,7 +281,7 @@ function Cartao({ o, enderecoDe, onAbrir, onExcluir }: { o: Lida; enderecoDe?: (
       <button type="button" className="at-ct__abrir" onClick={onAbrir}>
         <span className="at-ct__cena">
           {inacabada
-            ? <PlacaDeObra />
+            ? <LoteIsometrico />
             : <RetratoCanteiro pasta={o.pasta} endereco={enderecoDe ? enderecoDe() : null} vivo={emCima} />}
           <span className="at-ct__selo"><span className="at-ct__ponto" aria-hidden="true" />{selo}</span>
         </span>

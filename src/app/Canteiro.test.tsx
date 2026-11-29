@@ -26,10 +26,10 @@ test('Canteiro: só as obras vivas (inacabadas primeiro), com o que falta e o pr
   expect(within(cartoes[1]).getByText(/Próximo: escolher o visual/)).toBeInTheDocument()
   // Luiz, 26/11/2026 (opção A): a capa é só o lote com cones e a placa "EM CONSTRUÇÃO". O nome fica no texto do cartão
   // (na placa ele era cortado e repetia o título).
-  const placa = cartoes[0].querySelector('.at-ct__placa')!
+  // Luiz, 29/11/2026: a capa virou uma cena 3D (lote isométrico com fundação, grua, cones e a placa).
+  const placa = cartoes[0].querySelector('.at-ct__lote')!
   expect(placa.textContent).toBe('EMCONSTRUÇÃO')
-  expect(placa.querySelectorAll('path.at-ct__cone')).toHaveLength(2)
-  expect(cartoes[1].querySelector('.at-ct__placa')!.textContent).not.toContain('Orcamentos')
+  expect(cartoes[1].querySelector('.at-ct__lote')!.textContent).not.toContain('Orcamentos')
   expect(within(cartoes[2]).getByText('64,00%')).toBeInTheDocument()
   expect(screen.queryByText(/Barbearia do ze/)).toBeNull()
 })
