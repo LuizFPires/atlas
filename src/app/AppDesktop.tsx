@@ -482,7 +482,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   }
   if (tela === TELA_CLAUDE) return com(<Claude claude={ponteClaude} onContinuar={() => { const v = voltarDoClaude.current; voltarDoClaude.current = null; setTela(v ?? TELA_CELULAR) }} onPedirAjuda={() => abrirAjuda({ origem: 'menu', onde: 'a conexão com o Claude' })} />)
   // Caminho novo (23/11/2026): as contas saíram da instalação e vêm antes de começar a construção (fluxo 'contas'). --tela=F04 ainda abre.
-  if (tela === TELA_CONTAS) return com(<Contas contas={ponteContas} ligar={ponteLigar ?? undefined} navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={() => setTela(TELA_CELULAR)} onPedirAjuda={pedirAjudaPasso} />)
+  if (tela === TELA_CONTAS) return com(<Contas contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={() => setTela(TELA_CELULAR)} onPedirAjuda={pedirAjudaPasso} />)
   if (tela === TELA_CELULAR) return com(<Celular celular={ponteCelular} onVoltar={() => setTela(TELA_CLAUDE)} onConcluir={() => setTela('F05')} />)
   if (tela === TELA_RETOMAR && paradaF12) {
     return com(
@@ -548,7 +548,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'obras' && fluxo === 'contas' && ponteLigar && !outrasContas && situacaoContas === undefined) conteudo = <ConferindoContas />
   else if (ativo === 'obras' && fluxo === 'contas' && ponteLigar && !outrasContas && situacaoContas && todasLigadas(situacaoContas)) conteudo = <ContasProntas situacao={situacaoContas} onContinuar={() => setFluxo('aprovar')} onOutras={() => setOutrasContas(true)} />
   // Criar e ligar juntos (Luiz, 29/11/2026): a tela das contas já liga cada uma; ao terminar, segue direto.
-  else if (ativo === 'obras' && fluxo === 'contas') conteudo = <Contas contas={ponteContas} ligar={ponteLigar ?? undefined} navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={() => setFluxo('aprovar')} onPedirAjuda={pedirAjudaPasso} />
+  else if (ativo === 'obras' && fluxo === 'contas') conteudo = <Contas contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={() => setFluxo('aprovar')} onPedirAjuda={pedirAjudaPasso} />
   else if (ativo === 'retomar') conteudo = paradaF12
     ? <Retomar obra={paradaF12} outras={outrasF12} nome={dono || undefined} retomar={ponteRetomar} onContinuou={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra') }} onAgoraNao={() => setAtivo('obras')} />
     : <SemObra rotulo="COMO RETOMAR" titulo="Nenhuma obra parada agora." texto="Se o computador desligar ou a cota do Claude acabar, a obra para no ponto em que estava. Quando você abrir o Atlas pelo ícone, ele mostra a obra aqui, com um botão só: Continuar obra." onIrObras={() => setAtivo('obras')} />

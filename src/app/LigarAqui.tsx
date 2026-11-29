@@ -14,7 +14,7 @@ import './ligar-contas.css'
  * liga o Supabase… fica menos confuso"). Mesmo caminho da tela "Ligar as contas" (PonteLigarContas): GitHub e Vercel por código,
  * Supabase pela chave. O site usado é o mesmo aberto ao lado.
  */
-export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, sondagemMs = 3000 }: {
+export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstado, sondagemMs = 3000 }: {
   ponte: PonteLigarContas
   conta: ContaLigavel
   /** "o GitHub", "o Supabase", "a Vercel". */
@@ -22,6 +22,8 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, sondage
   onde: () => Retangulo
   urlSite: string
   onLigado: (usuario: string | null) => void
+  /** Para a tela saber onde está a ação (o botão aqui ou o site ao lado) e acender a borda certa. */
+  onEstado?: (e: 'pendente' | 'esperando' | 'erro') => void
   sondagemMs?: number
 }) {
   const [estado, setEstado] = useState<'pendente' | 'esperando' | 'erro'>('pendente')
@@ -31,6 +33,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, sondage
   const [chave, setChave] = useState('')
   const [aviso, setAviso] = useState('')
   const [testando, setTestando] = useState(false)
+  useEffect(() => { onEstado?.(estado) }, [estado, onEstado])
 
   // Código: confere de tempos em tempos se a pessoa já confirmou no site.
   useEffect(() => {
@@ -78,8 +81,8 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, sondage
       <div className="at-claude__prog"><span className="at-claude__prog-n">ÚLTIMO PASSO · LIGAR</span><span className="at-contas__selo at-contas__selo--voce">VOCÊ</span></div>
       {estado !== 'esperando' ? (
         <>
-          <span className="at-claude__faca">Agora ligue a conta a este computador. Isso dá a permissão para o Atlas guardar, anotar e publicar daqui.</span>
-          <Botao onClick={() => void ligar()}>{estado === 'erro' ? 'Tentar de novo' : `Ligar ${nome} →`}</Botao>
+          <span className="at-claude__faca">Conta pronta! Agora ligue {nome} a este computador. Isso dá a permissão para o Atlas guardar, anotar e publicar daqui.</span>
+          <Botao className="at-contas__chama" onClick={() => void ligar()}>{estado === 'erro' ? 'Tentar de novo' : `Ligar ${nome} →`}</Botao>
         </>
       ) : conta === 'supabase' ? (
         <>
