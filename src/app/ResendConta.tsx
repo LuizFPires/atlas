@@ -16,6 +16,10 @@ interface Props {
   sondagemMs?: number
   /** De quanto em quanto tempo procura a compra na Vercel (testes). */
   sondagemCompraMs?: number
+  /** 'passo': dentro da trilha das contas, no mesmo jeito dos outros passos (Luiz, 29/11/2026). 'linha': a linha da tela de religar. */
+  modo?: 'linha' | 'passo'
+  /** Avisa quando a ação passou para o site ao lado (a tela acende a borda dele). */
+  onNoSite?: (sim: boolean) => void
 }
 
 const AVISO_CHAVE: Record<string, string> = {
@@ -33,7 +37,7 @@ const PROVEDORES: { id: string; nome: string; como: string }[] = [
 ]
 const copiar = (t: string) => { try { void navigator.clipboard?.writeText(t) } catch { /* sem área de transferência */ } }
 
-export function ResendConta({ ponte, onde, sondagemMs = 60_000, sondagemCompraMs }: Props) {
+export function ResendConta({ ponte, onde, sondagemMs = 60_000, sondagemCompraMs, modo = 'linha', onNoSite }: Props) {
   const [s, setS] = useState<SituacaoResend | null>(null)
   const [aberto, setAberto] = useState(false)
   const [chave, setChave] = useState('')
@@ -49,6 +53,8 @@ export function ResendConta({ ponte, onde, sondagemMs = 60_000, sondagemCompraMs
     return () => clearInterval(id)
   }, [s, ponte, sondagemMs])
 
+  const noSite = aberto && !!s && !s.ligado
+  useEffect(() => { onNoSite?.(noSite) }, [noSite, onNoSite])
   if (!s) return null
   const ligar = () => { setAberto(true); setAviso(''); if (ponte.abrirChaves && onde) void ponte.abrirChaves(onde()).catch(() => {}) }
   const enviarChave = async () => {
@@ -63,7 +69,10 @@ export function ResendConta({ ponte, onde, sondagemMs = 60_000, sondagemCompraMs
   const verificado = s.ligado && s.estado === 'verificado'
   const sub = verificado ? `E-mails saindo de ${s.remetente}` : s.ligado ? (s.dominio ? `Esperando o domínio ${s.dominio} confirmar` : 'Ligado · falta o seu domínio') : 'Opcional · recomendada'
   return (
-    <div className={`at-ligar__linha at-rs${aberto || (s.ligado && !verificado) ? ' at-ligar__linha--ativa' : ''}`} aria-label="Resend, o carteiro" role="group">
+    <div className={modo === 'passo' ? 'at-rs at-rs--passo' : `at-ligar__linha at-rs${aberto || (s.ligado && !verificado) ? ' at-ligar__linha--ativa' : ''}`} aria-label="Resend, o carteiro" role="group">
+      {modo === 'passo' ? (
+        <div className="at-claude__prog"><span className="at-claude__prog-n">{verificado ? 'PRONTO' : !s.ligado ? 'PASSO 1 DE 2 · CRIAR E LIGAR' : 'PASSO 2 DE 2 · O SEU DOMÍNIO'}</span><span className="at-contas__selo at-contas__selo--voce">VOCÊ</span></div>
+      ) : (
       <div className="at-ligar__topo">
         <span className={`at-ligar__bola at-ligar__bola--${verificado ? 'ligado' : s.ligado ? 'esperando' : 'pendente'}`} aria-hidden="true">{verificado ? <Icone nome="check" tamanho={16} /> : s.ligado ? '…' : '○'}</span>
         <div className="at-ligar__nome">
@@ -72,8 +81,14 @@ export function ResendConta({ ponte, onde, sondagemMs = 60_000, sondagemCompraMs
         </div>
         {!s.ligado && !aberto && <Botao variante="secundario" className="at-contas__chama" onClick={ligar} aria-label="Ligar o Resend">Ligar →</Botao>}
       </div>
+      )}
 
-      {!s.ligado && !aberto && <span className="at-rs__por">Manda os e-mails do seu sistema para qualquer pessoa: senha, convites e avisos. Grátis até 100 e-mails por dia. Sem ele, o sistema só manda e-mail para quem é da sua equipe no Supabase.</span>}
+      {modo === 'passo' && !s.ligado && !aberto && <>
+        <span className="at-claude__faca">O Resend é o carteiro: manda os e-mails do seu sistema (senha, convites e avisos) para qualquer pessoa.</span>
+        <span className="at-ativ__txt">Opcional e recomendado. Grátis até 100 e-mails por dia.</span>
+        <Botao className="at-contas__chama" onClick={ligar} aria-label="Ligar o Resend">Criar e ligar o Resend →</Botao>
+      </>}
+      {modo === 'linha' && !s.ligado && !aberto && <span className="at-rs__por">Manda os e-mails do seu sistema para qualquer pessoa: senha, convites e avisos. Grátis até 100 e-mails por dia. Sem ele, o sistema só manda e-mail para quem é da sua equipe no Supabase.</span>}
 
       {!s.ligado && aberto && (
         <div className="at-ligar__caixa">

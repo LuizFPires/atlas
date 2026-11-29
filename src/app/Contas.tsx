@@ -61,6 +61,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   const [urlSite, setUrlSite] = useState('')
   const raiz = useRef<HTMLDivElement>(null)
   const [noResend, setNoResend] = useState(false)
+  const [resendNoSite, setResendNoSite] = useState(false)
   const [ligEstado, setLigEstado] = useState<'pendente' | 'esperando' | 'erro'>('pendente')
   const areaResend = useRef<HTMLDivElement>(null)
   useEffect(() => (ligar ? navegador?.aoMudarPagina((p) => { if (!p.conta && !p.guia) setUrlSite(p.url) }) : undefined), [navegador, ligar])
@@ -203,10 +204,12 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
 
               <div className="at-contas__agora">
                 <span className="at-claude__rotulo">{noResend ? `CONTA ${totalContas} DE ${totalContas} · RESEND` : `CONTA ${conta + 1} DE ${totalContas} · ${c.nome.toUpperCase()}`}</span>
-                {noResend && resend && <ResendConta ponte={resend} onde={() => { const r = areaResend.current?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }} />}
+                {noResend && resend && <ResendConta modo="passo" onNoSite={setResendNoSite} ponte={resend} onde={() => { const r = areaResend.current?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }} />}
                 {!noResend && !c.opcional && p && (
                   <>
-                    {!mostrarLigar && <CartaoPasso passo={p} n={passo + 1} total={passos.length} />}
+                    {!mostrarLigar && (ligar && ligadas[c.id] && ultimo
+                      ? <div className="at-claude__passo" aria-live="polite"><div className="at-claude__prog"><span className="at-claude__prog-n">PRONTO</span><span className="at-contas__selo at-contas__selo--atlas">O ATLAS</span></div><span className="at-claude__faca">{fim ? 'As três contas estão criadas e ligadas. Você conseguiu!' : `${c.id === 'hosp' ? 'A Vercel está criada e ligada' : `O ${c.nome} está criado e ligado`} a este computador.`}</span></div>
+                      : <CartaoPasso passo={p} n={passo + 1} total={passos.length} />)}
                     {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel} nome={c.id === 'hosp' ? 'a Vercel' : `o ${c.nome}`}
                       onde={() => { const r = (raiz.current?.querySelector('.at-nav__area') ?? raiz.current?.querySelector('.at-guia__site, .at-contas__previa'))?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }}
                       urlSite={urlSite} onLigado={() => aoLigar(c.id)} onEstado={setLigEstado} sondagemMs={Math.min(sondagemMs, 3000)} />}
@@ -237,7 +240,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 {!c.opcional && !noResend && (
                   <div className="at-contas__links">
                     {!feitas[c.id] && !mostrarLigar && <button type="button" className="at-ativ__link" onClick={jaTenho}>Já tenho conta {c.id === 'hosp' ? 'na Vercel' : `no ${c.nome}`}</button>}
-                    <button type="button" className="at-ativ__link at-claude__nao-consegui" onClick={() => setAjuda(!ajuda)} aria-expanded={ajuda}>Não consegui fazer este passo</button>
+                    {!(ligar && ligadas[c.id] && ultimo) && <button type="button" className="at-ativ__link at-claude__nao-consegui" onClick={() => setAjuda(!ajuda)} aria-expanded={ajuda}>Não consegui fazer este passo</button>}
                   </div>
                 )}
                 <div className="at-ativ__rodape at-claude__acoes at-contas__fixo">
@@ -247,16 +250,21 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                     ? <><span className="at-ativ__txt">{TEXTO_OPCIONAL.nota}</span><Botao onClick={onContinuar}>Último passo →</Botao></>
                     : <>
                         <Botao variante="secundario" onClick={voltar} disabled={conta === 0 && passo === 0}>← Voltar</Botao>
-                        {fim ? <Botao onClick={onContinuar} disabled={precisaLigar}>Último passo →</Botao> : <Botao className={!alvoSite && !mostrarLigar ? 'at-contas__chama' : ''} onClick={() => void avancar()} disabled={mostrarLigar}>{mostrarLigar ? 'Próxima conta →' : passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
+                        {fim ? <Botao className={precisaLigar ? '' : 'at-contas__chama'} onClick={onContinuar} disabled={precisaLigar}>Último passo →</Botao> : <Botao className={!alvoSite && !mostrarLigar ? 'at-contas__chama' : ''} onClick={() => void avancar()} disabled={mostrarLigar}>{mostrarLigar ? 'Próxima conta →' : passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
                       </>}
                 </div>
               </div>
             </div>
             {noResend
-              ? <div className="at-contas__site"><div ref={areaResend} className="at-nav at-contas__resend-area" aria-label="Site do Resend"><span className="at-ativ__txt">O site do Resend abre aqui quando você tocar em Ligar.</span></div></div>
+              ? <div className={`at-contas__site${resendNoSite ? ' at-contas__site--aceso' : ''}`}><div className="at-nav">
+                  <div className="at-nav__barra"><span className="at-nav__url"><Icone nome="cadeado" tamanho={13} /> resend.com</span></div>
+                  <div ref={areaResend} className="at-nav__area at-contas__vazio" aria-label="Site do Resend"><span>O site do Resend abre aqui quando você tocar em <b>Criar e ligar o Resend</b>.</span></div>
+                </div></div>
               : navegador && !c.opcional
                 ? <div className={`at-contas__site${alvoSite ? ' at-contas__site--aceso' : ''}`}><NavegadorEmbutido navegador={navegador} conta={c.id} onPronta={prontaNoSite} /></div>
-                : p && <PreviaSite site={p.site} />}
+                : c.opcional
+                  ? <div className="at-contas__depois" role="note"><span className="at-contas__depois-ic" aria-hidden="true"><Icone nome="moeda" tamanho={40} /></span><b>Cobrar dos clientes fica para quando você quiser vender.</b><span>Nesse dia, o site do Stripe ou do Asaas abre aqui ao lado e o Atlas ensina clique por clique, como fez com as outras contas. O dinheiro cai sempre na sua conta.</span></div>
+                  : p && <PreviaSite site={p.site} />}
           </div>
         </section>
       </div>
