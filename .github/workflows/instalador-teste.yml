@@ -2,15 +2,16 @@
 # que ele instala. Serve para o Luiz e convidados de confiança: o Windows vai avisar "editor desconhecido".
 # O instalador assinado (Azure Trusted Signing) continua sendo o `npm run instalador`, com as credenciais.
 name: Instalador de teste (Windows)
+# O app usa todo o src/ (menu, ui, tema...): qualquer mudança ali gera versão nova (Luiz, 28/11/2026).
 # Em PR que mexe no app ou no instalador: só gera e confere que instala. O arquivo que a página entrega (no Supabase) só é
 # trocado pela main ou por disparo manual, para nunca servir código que ainda não foi aprovado.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['app/**', 'instalador/**', 'src/app/**', '.github/workflows/instalador-teste.yml']
+    paths: ['app/**', 'instalador/**', 'src/**', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', '.github/workflows/instalador-teste.yml']
   pull_request:
-    paths: ['app/**', 'instalador/**', 'src/app/**', '.github/workflows/instalador-teste.yml']
+    paths: ['app/**', 'instalador/**', 'src/**', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', '.github/workflows/instalador-teste.yml']
 
 # contents: write é só para apagar a release antiga do GitHub (passo temporário, ver abaixo).
 permissions:
