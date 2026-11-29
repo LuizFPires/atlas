@@ -203,3 +203,15 @@ test('"Sugerir outros": mostra que o Atlas está pensando (botão e aviso) até 
   expect(await screen.findByRole('button', { name: /Sugerir outros/ })).toBeEnabled()
   expect(screen.queryByText('O Claude está pensando em outros nomes')).toBeNull()
 })
+
+// Luiz, 28/11/2026: com "Já tenho nome e logomarca", o "Batizar" ficava travado enquanto o Claude ainda pensava nas sugestões.
+test('já tenho nome: batizar não espera as sugestões do Claude terminarem', async () => {
+  const lento: PonteBatismo = { ...criarBatismoFixture(), sugerir: () => new Promise(() => {}) }
+  const { user, onConcluir } = montar(lento)
+  await user.click(screen.getByRole('button', { name: 'Já tenho nome e logomarca' }))
+  await user.type(screen.getByLabelText('Qual o nome do sistema?'), 'Barbearia-IA')
+  const batizar = screen.getByRole('button', { name: /Batizar como "Barbearia-IA"/ })
+  expect(batizar).toBeEnabled()
+  await user.click(batizar)
+  expect(onConcluir).toHaveBeenCalled()
+})

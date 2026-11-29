@@ -121,7 +121,9 @@ export function Batismo({ obra, batismo, nomes: conferidor, arquivos, onVoltar, 
   const [escolhido, setEscolhido] = useState('')
   const [erro, setErro] = useState('')
   const [pronto, setPronto] = useState(false)
+  // "pensando" = o Claude ainda sugere nomes; "batizando" = gravando a marca. Separados: quem já tem nome não espera as sugestões.
   const [ocupado, setOcupado] = useState(false)
+  const [batizando, setBatizando] = useState(false)
   const [ideia, setIdeia] = useState('')
   const [falando, setFalando] = useState(false)
   const [modo, setModo] = useState<'sugerir' | 'tenho'>('sugerir')
@@ -172,8 +174,8 @@ export function Batismo({ obra, batismo, nomes: conferidor, arquivos, onVoltar, 
   }
 
   const batizar = async () => {
-    if ((modo === 'tenho' ? !nomeLimpo : !atual) || ocupado) return
-    setOcupado(true)
+    if ((modo === 'tenho' ? !nomeLimpo : !atual) || batizando || (modo === 'sugerir' && ocupado)) return
+    setBatizando(true)
     setErro('')
     const marca: Marca = modo === 'tenho'
       ? { origem: 'cliente', nome: nomeLimpo, slogan: '', logo: meuLogo ? { arquivo: meuLogo } : null }
@@ -182,7 +184,7 @@ export function Batismo({ obra, batismo, nomes: conferidor, arquivos, onVoltar, 
       const { caminho } = await batismo.batizar(obra.pasta, marca)
       if (onConcluir) onConcluir(marca, caminho)
       else onVoltar()
-    } catch (x) { setErro(recadoDoErroBatismo(x)) } finally { setOcupado(false) }
+    } catch (x) { setErro(recadoDoErroBatismo(x)) } finally { setBatizando(false) }
   }
 
   return (
@@ -251,7 +253,7 @@ export function Batismo({ obra, batismo, nomes: conferidor, arquivos, onVoltar, 
 
         <div className="at-bat__rodape">
           <Botao variante="secundario" onClick={onVoltar}>← Voltar às telas</Botao>
-          <Botao disabled={(modo === 'tenho' ? !nomeLimpo : !atual) || ocupado} onClick={() => void batizar()}>Batizar como "{(modo === 'tenho' ? nomeLimpo : atual?.nome) || '…'}" →</Botao>
+          <Botao disabled={(modo === 'tenho' ? !nomeLimpo : (!atual || ocupado)) || batizando} onClick={() => void batizar()}>Batizar como "{(modo === 'tenho' ? nomeLimpo : atual?.nome) || '…'}" →</Botao>
         </div>
       </div>
       {modo === 'tenho'
