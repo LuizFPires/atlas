@@ -64,6 +64,13 @@ function realceDoSite(url) {
   if (u.hostname === 'github.com' && /^\/signup/.test(u.pathname)) {
     return `${ANIMA} form input[type=email], form input[type=password], form input[name="user[login]"], form input#login, form [type=submit] { ${ANEL} }`
   }
+  // Supabase e Vercel (Luiz, 29/11/2026): o botão "Continue with GitHub" acende. Seletores conferidos no site em 29/11/2026.
+  if (u.hostname === 'supabase.com' && /^\/dashboard\/sign-(in|up)/.test(u.pathname)) {
+    return `${ANIMA} fieldset div.relative:first-child > div.w-full > button[data-size="large"][type="button"] { ${ANEL} }`
+  }
+  if (u.hostname === 'vercel.com' && /^\/(signup|login)/.test(u.pathname)) {
+    return `${ANIMA} [data-testid="login/github-button"] { ${ANEL} }`
+  }
   if (u.hostname === 'vercel.com' && /^\/(device|oauth\/device)/.test(u.pathname)) {
     return `${ANIMA} main form input:not([type=hidden]), main form [type=submit] { ${ANEL} }`
   }

@@ -82,3 +82,16 @@
 @media (prefers-reduced-motion: reduce) { .at-contas__gaveta { animation: none; } }
 /* A frase de calma do passo vai para a gaveta ("ESTE PASSO"): na frente fica só o que fazer. */
 .at-contas__agora .at-claude__passo > .at-ativ__txt { display: none; }
+/* Luiz, 29/11/2026: "organiza melhor o tamanho dos textos para não ter esses scrolls no meio da tela". A coluna cabe inteira:
+   trilha mais baixa, frase do passo menor e a tradução numa linha corrida (antes virava três colunas espremidas). */
+.at-contas__col { gap: 14px; padding: 18px 20px; }
+.at-contas__trilha--pe .at-contas__aba { min-height: 46px; }
+.at-contas__agora { gap: 10px; padding-top: 14px; }
+.at-contas__agora .at-claude__faca { font-size: 18px; line-height: 1.35; }
+.at-contas__agora .at-claude__palavra { display: block; line-height: 1.45; padding: 8px 12px; }
+.at-contas__agora .at-claude__palavra svg { vertical-align: -3px; margin-right: 6px; }
+@media (max-height: 820px) {
+  .at-contas__aba-txt small { display: none; }
+  .at-contas__trilha--pe .at-contas__aba { min-height: 38px; }
+  .at-contas__agora .at-claude__faca { font-size: 17px; }
+}

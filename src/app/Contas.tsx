@@ -28,6 +28,9 @@ interface Props {
   navegador?: PonteNavegador
 }
 
+/** Com o site de verdade ao lado, o 1º passo "o Atlas abre o site" sai (o site já abre na página de criar conta). */
+const passosDe = (x: (typeof CONTAS)[number], comNav: boolean) => (comNav && x.passos[0]?.quem === 'atlas' ? x.passos.slice(1) : x.passos)
+
 /** F04: abrir as contas (prototipo/F04Contas). GitHub, Supabase e Vercel, uma por vez, um passo por vez. As contas são do próprio cliente. */
 export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador }: Props) {
   const [conta, setConta] = useState(0)
@@ -43,9 +46,13 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   const contaRef = useRef(0) // conta atual, sempre em dia: resultados de outra conta são ignorados
   const trocarConta = (n: number) => { contaRef.current = n; setConta(n) }
 
+  // Com o site de verdade ao lado (Luiz, 29/11/2026): o 1º passo "clique no botão verde, o Atlas abre o site" sai, porque o site
+  // já abre na página de criar conta. O guia começa no que a pessoa faz lá.
+  const comNav = !!navegador
   const c = CONTAS[conta]
-  const p = c.passos[Math.min(passo, c.passos.length - 1)]
-  const ultimo = passo === c.passos.length - 1
+  const passos = passosDe(c, comNav)
+  const p = passos[Math.min(passo, passos.length - 1)]
+  const ultimo = passo === passos.length - 1
   const fim = ultimo && conta === CONTAS.length - 2 // última conta obrigatória (Vercel)
 
   // Detecção sozinha: ao abrir, vê o que já está pronto; depois, enquanto o cliente faz a conta no site, olha de tempos em tempos.
@@ -60,11 +67,11 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
       if (primeira >= 0) { trocarConta(primeira); setPasso(0) }
       else { // tudo pronto: mostra o "Pronto!" da última conta obrigatória
         const ult = CONTAS_OBRIGATORIAS.length - 1
-        trocarConta(ult); setPasso(CONTAS[ult].passos.length - 1); setDetectada(CONTAS[ult].id)
+        trocarConta(ult); setPasso(passosDe(CONTAS[ult], comNav).length - 1); setDetectada(CONTAS[ult].id)
       }
     })()
     return () => { vivo = false }
-  }, [contas])
+  }, [contas, comNav])
 
   const idAtual = CONTAS[conta].id
   const jaFeita = !!feitas[idAtual]
@@ -76,11 +83,11 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
         if (!vivo || !ok || contaRef.current !== conta) return
         setFeitas((f) => ({ ...f, [idAtual]: true }))
         setDetectada(idAtual)
-        setPasso(CONTAS[conta].passos.length - 1)
+        setPasso(passosDe(CONTAS[conta], comNav).length - 1)
       }).catch(() => {})
     }, sondagemMs)
     return () => { vivo = false; clearInterval(id) }
-  }, [conta, idAtual, jaFeita, contas, sondagemMs])
+  }, [conta, idAtual, jaFeita, contas, sondagemMs, comNav])
 
   // O site avisou que a conta ficou pronta (navegador dentro do Atlas): verde na hora, sem esperar a próxima olhada.
   const prontaNoSite = (id: IdConta) => {
@@ -88,7 +95,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
     if (atual.opcional || atual.id !== id) return
     setFeitas((f) => ({ ...f, [id]: true }))
     setDetectada(id)
-    setPasso(atual.passos.length - 1)
+    setPasso(passosDe(atual, comNav).length - 1)
   }
 
   const ir = (nova: number) => { trocarConta(nova); setPasso(0); setAviso(''); setDetectada(null); setAjuda(false) }
@@ -141,8 +148,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 <span className="at-claude__rotulo">CONTA {conta + 1} DE {CONTAS.length} · {c.nome.toUpperCase()}</span>
                 {!c.opcional && p && (
                   <>
-                    <CartaoPasso passo={p} n={passo + 1} total={c.passos.length} />
-                    {navegador && passo === 0 && <p className="at-contas__aqui"><Icone nome="seta" tamanho={16} /> O site já está aberto aqui ao lado: é ali que você clica.</p>}
+                    <CartaoPasso passo={p} n={passo + 1} total={passos.length} />
                     {detectada === c.id && <p className="at-contas__detectada" role="status"><Icone nome="check" tamanho={16} /> O Atlas viu sozinho: a sua conta do {c.nome} está pronta.</p>}
                     {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
                   </>
@@ -160,7 +166,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                   <b>Tudo bem, acontece com todo mundo.</b>
                   <div className="at-claude__ajuda-acoes">
                     {VIDEOS[c.id] && <Botao onClick={() => setVideo(true)}><Icone nome="play" tamanho={16} /> Ver este passo em vídeo (40 s)</Botao>}
-                    <Botao variante="secundario" onClick={() => onPedirAjuda?.({ origem: 'F04', conta: c.nome, passo: passo + 1, totalPassos: c.passos.length, print: { url: p.site.url, titulo: p.site.titulo, botaoCerto: p.site.itens.find((i) => i.destaque)?.txt } })}><Icone nome="ajuda" tamanho={16} /> Pedir ajuda ao Atlas (mande um print)</Botao>
+                    <Botao variante="secundario" onClick={() => onPedirAjuda?.({ origem: 'F04', conta: c.nome, passo: passo + 1, totalPassos: passos.length, print: { url: p.site.url, titulo: p.site.titulo, botaoCerto: p.site.itens.find((i) => i.destaque)?.txt } })}><Icone nome="ajuda" tamanho={16} /> Pedir ajuda ao Atlas (mande um print)</Botao>
                   </div>
                 </div>
               )}

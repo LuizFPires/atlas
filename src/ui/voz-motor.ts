@@ -1,4 +1,5 @@
 import { criarAcumulador } from './voz-pcm'
+import { registrarPassada, vozLenta } from './voz-ritmo'
 // Motor de voz do Atlas. Dois caminhos:
 //  - Site (navegador comum): reconhecimento de fala do próprio navegador (voz.ts).
 //  - Atlas instalado (Electron): o reconhecimento do navegador NÃO funciona dentro de apps Electron (erro "network"),
@@ -129,8 +130,11 @@ function criarTranscritorWhisper(modelo: string = MODELO_BOM): Transcritor {
   let seq = 0
   const pendentes = new Map<number, { ok: (t: string) => void; erro: (e: Error) => void }>()
   let aoProgresso: (pct: number) => void = () => {}
+  // "Lento" é lido uma vez, quando o Worker nasce: no meio do uso o modelo não troca (nada de baixar outro modelo na hora).
+  let lenta = false
   const obter = () => {
     if (worker) return worker
+    lenta = modelo === MODELO_BOM && vozLenta()
     worker = new Worker(new URL('./voz-whisper.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (ev: MessageEvent) => {
       const m = ev.data as { tipo: string; id?: number; texto?: string; pct?: number; erro?: string }
@@ -147,7 +151,7 @@ function criarTranscritorWhisper(modelo: string = MODELO_BOM): Transcritor {
   const pedir = (msg: Record<string, unknown>, transferir: Transferable[] = []) => new Promise<string>((ok, erro) => {
     const id = ++seq
     pendentes.set(id, { ok, erro })
-    obter().postMessage({ ...msg, id, modelo }, transferir)
+    obter().postMessage({ ...msg, id, modelo, lenta }, transferir)
   })
   return {
     preparar(onProgresso) {
@@ -155,6 +159,11 @@ function criarTranscritorWhisper(modelo: string = MODELO_BOM): Transcritor {
       if (!pronto) pronto = pedir({ tipo: 'preparar' }).then(() => undefined).catch((e) => { pronto = null; throw e })
       return pronto
     },
-    transcrever: (audio) => pedir({ tipo: 'transcrever', audio }, [audio.buffer]),
+    transcrever: (audio) => {
+      const t0 = Date.now()
+      const p = pedir({ tipo: 'transcrever', audio }, [audio.buffer])
+      if (modelo === MODELO_BOM) void p.then(() => registrarPassada(Date.now() - t0)).catch(() => {})
+      return p
+    },
   }
 }

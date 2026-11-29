@@ -35,13 +35,13 @@ const progresso = (p: { status?: string; file?: string; loaded?: number; total?:
 }
 
 /** Placa de vídeo (WebGPU): o Whisper grande (voz-modelo.ts). Sem ela, ou se falhar, o small no processador (wasm, q8). */
-async function criarPipeline(modelo: string) {
+async function criarPipeline(modelo: string, lenta: boolean) {
   const gpu = (self.navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features?: Set<string> } | null> } }).gpu
   if (gpu) {
     try {
       const placa = await gpu.requestAdapter()
       if (placa) {
-        const e = escolherModelo(modelo, { placa: true, f16: !!placa.features?.has('shader-f16') })
+        const e = escolherModelo(modelo, { placa: true, f16: !!placa.features?.has('shader-f16'), lenta })
         return await criar('automatic-speech-recognition', e.modelo, { device: e.device, dtype: e.dtype, progress_callback: progresso })
       }
     } catch { /* placa sem suporte: segue no processador */ }
@@ -50,10 +50,11 @@ async function criarPipeline(modelo: string) {
   return criar('automatic-speech-recognition', e.modelo, { dtype: e.dtype, device: e.device, progress_callback: progresso })
 }
 
-function carregar(modelo: string) {
-  if (!asr || modeloCarregado !== modelo) {
-    modeloCarregado = modelo
-    asr = criarPipeline(modelo)
+function carregar(modelo: string, lenta: boolean) {
+  const chave = `${modelo}|${lenta}`
+  if (!asr || modeloCarregado !== chave) {
+    modeloCarregado = chave
+    asr = criarPipeline(modelo, lenta)
     asr.catch(() => { asr = null })
   }
   return asr
@@ -64,17 +65,18 @@ let fila: Promise<unknown> = Promise.resolve()
 self.onmessage = (ev: MessageEvent) => { fila = fila.then(() => tratar(ev)) }
 
 async function tratar(ev: MessageEvent) {
-  const m = ev.data as { tipo: string; id: number; audio?: Float32Array; modelo?: string }
+  const m = ev.data as { tipo: string; id: number; audio?: Float32Array; modelo?: string; lenta?: boolean }
+  const lenta = m.lenta === true
   const modelo = typeof m.modelo === 'string' && /^onnx-community\/whisper-[a-z0-9.-]+$/.test(m.modelo) ? m.modelo : MODELO
   try {
     if (m.tipo === 'preparar') {
-      await carregar(modelo)
+      await carregar(modelo, lenta)
       self.postMessage({ tipo: 'progresso', pct: 100 })
       self.postMessage({ tipo: 'texto', id: m.id, texto: '' })
       return
     }
     if (m.tipo === 'transcrever' && m.audio) {
-      const t = await carregar(modelo)
+      const t = await carregar(modelo, lenta)
       const r = await t(m.audio, { language: 'portuguese', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 })
       const texto = limparTranscricao(Array.isArray(r) ? r.map((x) => x.text).join(' ') : r.text)
       self.postMessage({ tipo: 'texto', id: m.id, texto })

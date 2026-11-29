@@ -15,32 +15,35 @@ const montar = (arquivos: ArquivosFixture = criarArquivosFixture()) => {
   return { arquivos, onVoltar }
 }
 const clicar = (n: string | RegExp) => userEvent.click(screen.getByRole('button', { name: n }))
-/** Responde a pergunta da vez na barra de baixo da conversa. */
+/** Escreve as referências no 1º cartão e anota. */
 const responder = async (txt: string) => {
-  await userEvent.type(screen.getByRole('textbox', { name: 'Sua resposta' }), txt)
-  await clicar('Enviar')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Sites ou apps que você acha bonitos' }), txt)
+  await clicar('Anotar')
 }
 const colar = responder
 
-// Luiz (29/11/2026): opção B do quadro, "Conversa com o Atlas". O Atlas pergunta; a pessoa responde falando ou escrevendo.
-test('o Atlas pergunta em balões; a resposta vem pela barra de baixo, com microfone e print', () => {
+// Luiz (29/11/2026, 14:48): opção A do quadro, 3 cartões em sequência. O cartão da vez acende; o seguinte vem depois.
+test('três cartões em sequência: do que você gosta, o que o cliente sente, escolha o estilo', () => {
   montar()
   expect(screen.getByRole('heading', { name: 'Que visual combina com a sua barbearia?' })).toBeInTheDocument()
-  const conversa = screen.getByRole('log', { name: 'Conversa com o Atlas' })
-  expect(conversa).toHaveTextContent('quais sites ou apps você acha bonitos')
-  expect(conversa).toHaveTextContent('Pode falar só o nome')
+  const gosta = screen.getByRole('region', { name: 'Do que você gosta' })
+  expect(gosta).toHaveClass('at-estilo__passo--vez')
+  expect(gosta).toHaveTextContent('Só o nome já basta')
+  expect(screen.getByRole('region', { name: 'O que o cliente sente' })).toHaveClass('at-estilo__passo--depois')
+  expect(screen.getByRole('region', { name: 'Escolha o estilo' })).toBeInTheDocument()
   expect(screen.getByText(/OBRA · AGENDA DA BARBEARIA DO ZÉ/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Falar' })).toBeInTheDocument()
+  expect(within(gosta).getByRole('button', { name: 'Falar' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Mandar print' })).toBeInTheDocument()
   expect(screen.queryByText(/cara/)).toBeNull()
 })
 
-test('a pessoa fala só os nomes: o Atlas separa as marcas e mostra o que entendeu; depois pergunta o sentimento', async () => {
+test('a pessoa fala só os nomes: o Atlas separa as marcas e mostra o que entendeu; depois acende o cartão do sentimento', async () => {
   montar()
   await responder('Eu gosto da loja da Apple, da Simpla e do Airbnb')
   const lista = screen.getByRole('list', { name: 'Referências que o Atlas entendeu' })
   expect(within(lista).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/Apple.*apple\.com/), expect.stringMatching(/Simpla/), expect.stringMatching(/Airbnb.*airbnb\.com\.br/)])
-  expect(screen.getByRole('log', { name: 'Conversa com o Atlas' })).toHaveTextContent('o que o seu cliente deve sentir')
+  expect(screen.getByRole('region', { name: 'O que o cliente sente' })).toHaveClass('at-estilo__passo--vez')
+  expect(screen.getByRole('region', { name: 'Do que você gosta' })).toHaveClass('at-estilo__passo--feito')
   await clicar('Tirar Simpla')
   expect(within(lista).getAllByRole('listitem')).toHaveLength(2)
 })
@@ -76,15 +79,16 @@ test('no máximo 3 referências', async () => {
   expect(screen.queryByText('google.com')).toBeNull()
 })
 
-test('sentimentos são marcados e desmarcados; o que a pessoa escreve depois vira o "do seu jeito"', async () => {
+test('sentimentos são marcados e desmarcados; dá para falar do seu jeito em vez de tocar', async () => {
   montar()
   await colar('aesop.com')
   await clicar('Confiança')
   expect(screen.getByRole('button', { name: 'Confiança' })).toHaveAttribute('aria-pressed', 'true')
   await clicar('Confiança')
   expect(screen.getByRole('button', { name: 'Confiança' })).toHaveAttribute('aria-pressed', 'false')
-  await responder('barbearia de bairro, mas com capricho')
-  expect(screen.getByRole('complementary', { name: 'O que o Atlas já sabe' })).toHaveTextContent('barbearia de bairro, mas com capricho')
+  expect(screen.queryByRole('button', { name: 'Mostrar 3 estilos' })).toBeNull()
+  await userEvent.type(screen.getByRole('textbox', { name: /Ou fale do seu jeito/ }), 'barbearia de bairro, mas com capricho')
+  expect(screen.getByRole('button', { name: 'Mostrar 3 estilos' })).toBeInTheDocument()
 })
 
 // Luiz (29/11/2026): sem "← Voltar"; volta-se pela faixa das etapas.
@@ -125,8 +129,10 @@ describe('3 estilos e design system', () => {
     montarCompleto()
     await preencher()
     await clicar('Mostrar 3 estilos')
-    const [primeiro] = await screen.findAllByRole('radio')
-    const tela = within(primeiro).getByLabelText('Tela inicial do sistema neste estilo')
+    await screen.findAllByRole('radio')
+    const vitrine = screen.getByRole('region', { name: /Como fica o estilo/ })
+    expect(within(vitrine).getByLabelText('Tela de marcar horário neste estilo')).toHaveTextContent('Confirmar')
+    const tela = within(vitrine).getByLabelText('Tela inicial do sistema neste estilo')
     expect(tela).toHaveTextContent('Barbearia do Zé')
     expect(tela).toHaveTextContent('Próximo horário')
     expect(tela).toHaveTextContent('Corte de cabelo')

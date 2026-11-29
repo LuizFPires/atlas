@@ -91,26 +91,6 @@
 .at-estilo__paleta-tit b { color: var(--text); }
 .at-estilo__avancar { margin-left: auto; }
 /* Prévia da tela inicial do sistema em cada estilo (PreviaEstilo.tsx, Luiz 29/11/2026). */
-.at-pe { width: 100%; height: 384px; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; text-align: left; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
-.at-pe__topo { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 2px; }
-.at-pe__hora { font-size: 10px; font-weight: 600; opacity: .8; margin-bottom: 6px; }
-.at-pe__oi { font-size: 12px; opacity: .85; }
-.at-pe__tit { font-size: 17px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.at-pe__corpo { flex: 1; min-height: 0; overflow: hidden; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
-.at-pe__cartao { padding: 10px 12px; display: flex; flex-direction: column; gap: 1px; }
-.at-pe__cartao span { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; opacity: .85; }
-.at-pe__cartao b { font-size: 20px; font-weight: 800; line-height: 1.15; }
-.at-pe__cartao small { font-size: 11px; opacity: .9; }
-.at-pe__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
-.at-pe__lista li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; }
-.at-pe__lista li > span { display: flex; flex-direction: column; min-width: 0; }
-.at-pe__lista b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.at-pe__lista small { font-size: 10px; }
-.at-pe__lista em { font-style: normal; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.at-pe__botao { margin-top: auto; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
-.at-pe__abas { display: flex; justify-content: space-around; padding: 7px 6px 9px; }
-.at-pe__abas span { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9.5px; }
-.at-pe__abas i { width: 14px; height: 14px; border-radius: 4px; display: block; }
 
 /* Conversa com o Atlas (Luiz, 29/11/2026: opção B do quadro). */
 .at-estilo__grade:has(> .at-estilo__conversa) { grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr); }
@@ -167,3 +147,111 @@
 .at-estilo__tenho-campos { display: flex; flex-direction: column; gap: 14px; }
 @media (max-width: 1100px) { .at-estilo__ups, .at-estilo__tenho-2 { grid-template-columns: minmax(0, 1fr); } }
 .at-estilo__sub--miuda { font-size: 13px; color: var(--mute2); }
+
+/* Três cartões em sequência (Luiz, 29/11/2026, 14:48: opção A do quadro, EstiloCartoes). O cartão da vez acende em verde. */
+.at-estilo__cartoes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 10px; min-height: clamp(440px, calc(100vh - 330px), 620px); }
+.at-estilo__seta { align-self: center; color: var(--mute2); display: grid; place-items: center; }
+.at-estilo__passo { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px; border-radius: 20px; border: 1px solid var(--card-b); background: var(--card); transition: border-color .2s, background .2s, opacity .2s; }
+.at-estilo__passo--vez { border: 2px solid var(--lime); background: color-mix(in srgb, var(--lime) 4%, var(--card)); }
+.at-estilo__passo--depois { opacity: 0.55; }
+.at-estilo__passo-cab { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 17px; }
+.at-estilo__passo-n { flex: none; width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; font: 700 13px var(--font-mono); border: 2px solid var(--card-b); color: var(--mute); }
+.at-estilo__passo--vez .at-estilo__passo-n { border-color: var(--lime); color: var(--lime-txt); }
+.at-estilo__passo--feito .at-estilo__passo-n { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
+.at-estilo__passo .at-estilo__sub b { color: var(--text); }
+.at-estilo__passo .at-estilo__barra { padding: 0; border: none; background: none; gap: 8px; border-radius: 16px; }
+.at-estilo__passo .at-estilo__barra textarea { min-height: 48px; }
+.at-estilo__passo .at-estilo__barra-mic { width: 44px; height: 44px; }
+.at-estilo__passo .at-estilo__barra > .at-botao { min-height: 48px; padding: 0 16px; }
+.at-estilo__passo .at-estilo__achados { flex-direction: column; flex-wrap: nowrap; }
+.at-estilo__passo .at-estilo__achado { padding: 0 4px 0 8px; }
+.at-estilo__passo .at-estilo__achado-txt { flex: 1; }
+.at-estilo__passo .at-estilo__aviso { margin: 0; }
+.at-estilo__print { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; border: none; background: none; padding: 0; color: var(--lime-txt); font: 600 14px var(--font-text); cursor: pointer; }
+.at-estilo__print:disabled { opacity: .5; cursor: default; }
+.at-estilo__passo .at-estilo__sentir { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 2px; }
+.at-estilo__passo .at-estilo__chip { justify-content: space-between; height: 44px; border-radius: 12px; background: var(--input); }
+.at-estilo__passo .at-estilo__chip--on { background: var(--soft); color: var(--lime-txt); }
+.at-estilo__passo .at-estilo__chip:disabled { cursor: default; }
+.at-estilo__mostrar { margin-top: auto; align-self: stretch; }
+.at-estilo__fantasmas { display: flex; flex-direction: column; gap: 10px; }
+.at-estilo__fantasmas > span { display: flex; align-items: center; gap: 8px; height: 58px; padding: 0 12px; border-radius: 12px; border: 1px dashed var(--card-b); }
+.at-estilo__fantasmas i { width: 18px; height: 18px; border-radius: 9px; background: var(--card-b); }
+.at-estilo__fantasmas i:first-child { width: 6px; height: 34px; border-radius: 3px; margin-right: 6px; }
+@media (max-width: 1100px) { .at-estilo__cartoes { grid-template-columns: minmax(0, 1fr); } .at-estilo__seta { display: none; } }
+
+/* Os 3 estilos em largura toda, com a tela do sistema em tamanho de verdade (Luiz, 29/11/2026: "a prévia tem que ser como vai
+   ficar de fato"). As respostas viram um resumo em cima. */
+.at-estilo__resumo { display: flex; align-items: center; gap: 10px 26px; flex-wrap: wrap; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--card-b); background: var(--card); font-size: 14px; color: var(--mute); }
+.at-estilo__resumo b { color: var(--text); margin-right: 6px; }
+.at-estilo__resumo .at-estilo__mais { margin-left: auto; }
+.at-estilo__estilos .at-estilo__tres { gap: 18px; }
+.at-estilo__estilos .at-estilo__opcao { padding: 16px; gap: 14px; border-radius: 20px; align-items: stretch; }
+.at-estilo__opcao-txt { display: flex; flex-direction: column; gap: 8px; }
+.at-estilo__opcao-nome { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.at-estilo__opcao-nome b { font-size: 18px; }
+.at-estilo__opcao-sel { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--lime-txt); }
+.at-estilo__opcao-de { font-size: 14px; line-height: 1.5; color: var(--mute); }
+.at-estilo__estilos .at-estilo__bolas { display: flex; gap: 6px; }
+
+/* Prévia do estilo: o celular é desenhado em tamanho de verdade (375 × 720) e reduzido inteiro para caber (PreviaEstilo.tsx). */
+.at-pe-caixa { position: relative; width: 100%; height: var(--pe-alto, clamp(340px, calc(100vh - 470px), 560px)); overflow: hidden; border-radius: 14px; background: var(--card2); }
+.at-pe { position: absolute; top: 12px; left: 50%; transform-origin: top center; box-sizing: border-box; border-radius: 40px; overflow: hidden; display: flex; flex-direction: column; text-align: left; box-shadow: 0 0 0 8px #0c0d0e, 0 18px 40px rgba(0,0,0,.35); }
+.at-pe__topo { padding: 14px 22px 22px; display: flex; flex-direction: column; gap: 14px; }
+.at-pe__status { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; padding: 0 6px; }
+.at-pe__sinais { display: inline-flex; align-items: flex-end; gap: 2px; }
+.at-pe__sinais i { width: 3px; background: currentColor; border-radius: 1px; }
+.at-pe__sinais i:nth-child(1) { height: 5px; } .at-pe__sinais i:nth-child(2) { height: 8px; } .at-pe__sinais i:nth-child(3) { height: 11px; }
+.at-pe__sinais b { width: 22px; height: 11px; margin-left: 6px; border: 1.5px solid currentColor; border-radius: 3px; box-sizing: border-box; }
+.at-pe__cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.at-pe__cab-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.at-pe__oi { font-size: 15px; opacity: .85; }
+.at-pe__tit { font-size: 26px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-pe__avatar { flex: none; width: 42px; height: 42px; border-radius: 21px; border: 1.5px solid; display: grid; place-items: center; font-size: 16px; font-weight: 700; opacity: .9; }
+.at-pe__corpo { flex: 1; min-height: 0; overflow: hidden; padding: 18px 20px 14px; display: flex; flex-direction: column; gap: 12px; }
+.at-pe__cartao { padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; }
+.at-pe__cartao span { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
+.at-pe__cartao b { font-size: 36px; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; }
+.at-pe__cartao small { font-size: 14px; opacity: .9; }
+.at-pe__secao { margin-top: 4px; font-size: 16px; font-weight: 700; }
+.at-pe__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.at-pe__lista li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.at-pe__ini { flex: none; width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; font-size: 15px; font-weight: 700; }
+.at-pe__item { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.at-pe__item b { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-pe__item small { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-pe__lista em { font-style: normal; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.at-pe__botao { margin-top: auto; flex: none; height: 54px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; }
+.at-pe__abas { flex: none; display: flex; justify-content: space-around; padding: 10px 8px 22px; }
+.at-pe__abas span { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+.at-pe__topo--fino { padding-bottom: 16px; }
+.at-pe__voltar { font-size: 30px; line-height: 1; width: 24px; }
+.at-pe__tit--m { font-size: 19px; text-align: center; flex: 1; }
+.at-pe__dias { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.at-pe__dias span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; }
+.at-pe__dias small { font-size: 12px; opacity: .8; }
+.at-pe__dias b { font-size: 18px; }
+.at-pe__horas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.at-pe__horas span { display: grid; place-items: center; height: 42px; font-size: 15px; }
+/* Escolha do estilo (Luiz, 29/11/2026): à esquerda os 3 estilos; à direita, grande, duas telas do sistema pintadas com o escolhido. */
+.at-estilo__resumo-tit { flex-basis: 100%; order: -1; margin: 0 0 2px; font-size: 16px; color: var(--text); }
+.at-estilo__escolha { display: grid; grid-template-columns: minmax(300px, 0.75fr) minmax(0, 1.25fr); gap: 20px; align-items: stretch; }
+.at-estilo__lista-estilos { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.at-estilo__lista-estilos .at-estilo__tres { display: flex; flex-direction: column; gap: 10px; }
+.at-estilo__escolha .at-estilo__opcao { flex-direction: row; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; }
+.at-estilo__faixa { flex: none; display: flex; flex-direction: column; width: 46px; height: 64px; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--card-b); }
+.at-estilo__faixa i { flex: 1; } .at-estilo__faixa i:nth-child(3) { flex: 1.4; }
+.at-estilo__escolha .at-estilo__opcao-txt { flex: 1; min-width: 0; gap: 4px; }
+.at-estilo__escolha .at-estilo__opcao-nome b { font-size: 17px; }
+.at-estilo__escolha .at-estilo__opcao-de { font-size: 13.5px; line-height: 1.45; }
+.at-estilo__lista-estilos > .at-botao { align-self: stretch; }
+.at-estilo__vitrine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-radius: 20px; background: var(--card2); border: 1px solid var(--card-b); overflow: hidden; --pe-alto: clamp(340px, calc(100vh - 390px), 720px); justify-content: center; grid-template-columns: repeat(2, minmax(0, 380px)); }
+.at-estilo__vitrine .at-pe-caixa { background: transparent; border-radius: 0; }
+.at-estilo__vitrine .at-pe { top: 20px; }
+@media (max-width: 1100px) { .at-estilo__escolha { grid-template-columns: minmax(0, 1fr); } }
+@media (max-height: 880px) {
+  .at-estilo__escolha .at-estilo__opcao { padding: 10px 12px; }
+  .at-estilo__faixa { height: 50px; width: 40px; }
+  .at-estilo__lista-estilos, .at-estilo__lista-estilos .at-estilo__tres { gap: 8px; }
+  .at-estilo__resumo { padding: 10px 16px; }
+}

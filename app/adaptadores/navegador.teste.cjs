@@ -166,3 +166,18 @@ test('criar a conta do GitHub (Luiz, 28/11/2026, no Mac): o site acende os campo
   assert.match(css, /\[type=submit\]/)
   assert.doesNotMatch(css, /<script|javascript:|url\(/i, 'só estilo, sem script nem imagem de fora')
 })
+
+// Luiz, 29/11/2026 ("cadê aquela sinalização de colorir a borda?"): no Supabase e na Vercel o botão "Continue with GitHub" também
+// acende. Seletores conferidos no site de verdade em 29/11/2026.
+test('Supabase e Vercel: o botão Continue with GitHub acende, só com estilo', () => {
+  const { realceDoSite } = require('./navegador.cjs')
+  const sb = realceDoSite('https://supabase.com/dashboard/sign-in')
+  assert.ok(sb)
+  assert.match(sb, /fieldset div\.relative:first-child > div\.w-full > button\[data-size="large"\]\[type="button"\]/)
+  assert.ok(realceDoSite('https://supabase.com/dashboard/sign-up'))
+  const vc = realceDoSite('https://vercel.com/signup')
+  assert.match(vc, /\[data-testid="login\/github-button"\]/)
+  assert.ok(realceDoSite('https://vercel.com/login'))
+  assert.equal(realceDoSite('https://supabase.com/dashboard/projects'), null)
+  for (const c of [sb, vc]) assert.doesNotMatch(c, /<script|javascript:|url\(/i)
+})

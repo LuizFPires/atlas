@@ -113,3 +113,36 @@
 .at-obras__barra span { display: block; height: 100%; background: var(--lime); }
 .at-obras__continuar { margin-top: auto; height: 44px; font-size: 15px; }
 .at-obras__vazio { margin: 0; color: var(--mute); font-size: 15px; }
+
+/* Luiz, 29/11/2026: a tela de Nova obra cabe sem rolar numa tela comum de notebook/monitor. Textos e espaços mais justos. */
+.at-obras { gap: 16px; }
+.at-obras__cab h1 { font-size: 28px; }
+.at-obras__topo { gap: 16px; }
+.at-obras__primeira { padding: 22px 24px; gap: 10px; }
+.at-obras__primeira h2 { font-size: 22px; }
+.at-obras__primeira p { font-size: 14.5px; line-height: 1.5; }
+.at-obras__acao { height: 48px; }
+.at-obras__predio { padding: 14px 20px; gap: 8px; }
+.at-obras__predio figcaption { font-size: 14px; }
+.at-obras__predio .at-predio { max-height: 190px; }
+.at-obras__casa { padding: 18px 22px; gap: 12px; }
+.at-obras__casa-cab h2 { font-size: 20px; }
+.at-obras__casa-cab > span { font-size: 14px; }
+.at-obras__etapas { gap: 10px; }
+.at-obras__etapa { padding: 12px 14px; gap: 8px; }
+.at-obras__etapa-cab b { font-size: 16px; }
+.at-obras__bola { width: 26px; height: 26px; font-size: 13px; }
+.at-obras__etapa-txt { font-size: 13px; line-height: 1.4; }
+.at-obras__nota { font-size: 13px; }
+@media (max-height: 880px) {
+  .at-obras { gap: 12px; }
+  .at-obras__cab h1 { font-size: 26px; }
+  .at-obras__primeira { padding: 18px 22px; }
+  .at-obras__predio .at-predio { max-height: 140px; }
+  .at-obras__primeira p, .at-obras__pasta { font-size: 14px; line-height: 1.45; }
+  .at-obras__acao { height: 44px; }
+  .at-obras__casa { padding: 16px 20px; gap: 10px; }
+  .at-obras__etapa { gap: 6px; }
+  .at-obras__etapa-txt { line-height: 1.35; }
+  .at-obras__casa-cab { gap: 2px; }
+}
