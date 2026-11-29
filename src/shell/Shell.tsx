@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
-import { Icone, type NomeIcone } from '../ui'
+import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Botao, Icone, type NomeIcone } from '../ui'
 import { useTema } from '../tema/tema'
 import { Monograma, NomeAtlas } from '../marca/Marca'
 import './shell.css'
@@ -56,20 +57,28 @@ type Props = {
 /** Menu lateral sempre escuro, com um botão fixo só: "Falar com o Atlas" (abre a Ajuda já ouvindo; decisão no PLAN, M13). */
 export function Shell({ ativo, onNavegar, onFalar, licenca, plano, modelo, onComprar, onTrocarConta, onConectarClaude, topo, children }: Props) {
   const [trocando, setTrocando] = useState(false)
-  // "Usar outro e-mail" vale para licença ativa, teste e cortesia (Luiz, 28/11/2026).
-  const trocarConta = onTrocarConta ? (
-    <>
-      {!trocando && <button type="button" className="at-licenca__trocar" onClick={() => setTrocando(true)}>Usar outro e-mail</button>}
-      {trocando && (
-        <div className="at-licenca__confirma" role="group" aria-label="Trocar o e-mail do Atlas">
-          <span>Sair desta conta neste computador e entrar com outro e-mail? As obras continuam na pasta.</span>
-          <span className="at-licenca__botoes">
-            <button type="button" onClick={onTrocarConta}>Sim, trocar</button>
-            <button type="button" onClick={() => setTrocando(false)}>Não</button>
-          </span>
+  // "Usar outro e-mail" vale para licença ativa, teste e cortesia (Luiz, 28/11/2026). A confirmação abre no meio da tela:
+  // dentro do menu ela ficava espremida e cortada embaixo.
+  useEffect(() => {
+    if (!trocando) return
+    const sair = (e: KeyboardEvent) => { if (e.key === 'Escape') setTrocando(false) }
+    window.addEventListener('keydown', sair)
+    return () => window.removeEventListener('keydown', sair)
+  }, [trocando])
+  const trocarConta = onTrocarConta ? <button type="button" className="at-licenca__trocar" onClick={() => setTrocando(true)}>Usar outro e-mail</button> : null
+  const janelaTrocar = onTrocarConta && trocando ? createPortal(
+    <div className="at-trocar__fundo" onClick={() => setTrocando(false)}>
+      <div className="at-trocar" role="dialog" aria-modal="true" aria-labelledby="at-trocar-tit" onClick={(e) => e.stopPropagation()}>
+        <h2 id="at-trocar-tit">Entrar com outro e-mail?</h2>
+        <p>O Atlas sai desta conta neste computador e volta para a tela de entrada. Lá você coloca o outro e-mail e o código que chega nele.</p>
+        <p>As suas obras continuam na pasta.</p>
+        <div className="at-trocar__acoes">
+          <Botao onClick={onTrocarConta} autoFocus>Sim, trocar</Botao>
+          <Botao variante="secundario" onClick={() => setTrocando(false)}>Não</Botao>
         </div>
-      )}
-    </>
+      </div>
+    </div>,
+    document.body,
   ) : null
   const { tema } = useTema()
   const [aberto, setAberto] = useState(lerAberto)
@@ -132,6 +141,7 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, modelo, onCom
           )}
         </div>
       </aside>
+      {janelaTrocar}
       <main className="at-conteudo">{topo}{children}</main>
     </div>
   )

@@ -126,9 +126,9 @@ test('licença: "Usar outro e-mail" pede confirmação antes de sair da conta ne
   await userEvent.click(screen.getByRole('button', { name: 'Abrir o menu' }))
   await userEvent.click(screen.getByRole('button', { name: 'Usar outro e-mail' }))
   expect(trocar).not.toHaveBeenCalled()
-  expect(screen.getByText(/As obras continuam na pasta/)).toBeInTheDocument()
+  expect(screen.getByText(/obras continuam na pasta/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Não' }))
-  expect(screen.queryByText(/As obras continuam na pasta/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/obras continuam na pasta/)).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Usar outro e-mail' }))
   await userEvent.click(screen.getByRole('button', { name: 'Sim, trocar' }))
   expect(trocar).toHaveBeenCalled()
@@ -142,4 +142,14 @@ test('cortesia: o cartão do prazo também tem "Usar outro e-mail", com confirma
   await userEvent.click(screen.getByRole('button', { name: 'Usar outro e-mail' }))
   await userEvent.click(screen.getByRole('button', { name: 'Sim, trocar' }))
   expect(trocar).toHaveBeenCalled()
+})
+
+// Luiz, 28/11/2026: a confirmação dentro do menu ficava espremida e cortada embaixo. Agora é uma janela no meio da tela.
+test('trocar e-mail: a confirmação abre como janela no meio da tela (fora do menu) e fecha com Esc', async () => {
+  render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} licenca={{ estado: 'contando', rotulo: 'CORTESIA', titulo: 'Faltam 8 dias', sub: null }} onTrocarConta={() => {}} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Usar outro e-mail' }))
+  const janela = screen.getByRole('dialog', { name: 'Entrar com outro e-mail?' })
+  expect(janela.closest('aside')).toBeNull()
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
