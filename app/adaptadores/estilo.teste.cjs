@@ -113,3 +113,12 @@ test('propor: devolve a amostra da tela inicial (limpa e curta) e pede para ler 
   const sem = montar(TRES)
   assert.equal((await sem.e.propor({ referencias: [], sentimentos: [], extra: '' }, 'obra'))[0].tela, undefined)
 })
+
+// Luiz, 29/11/2026: a referência pode ser só o nome da marca; ela vai como dado e o pedido explica o que fazer com ela.
+test('propor: marca falada pelo nome vai como dado, com a instrução de usar o que o Claude já sabe', async () => {
+  const { e, chamadas } = montar(TRES)
+  await e.propor({ referencias: [{ tipo: 'fala', valor: 'marca: Simpla' }], sentimentos: ['Confiança'], extra: '' }, 'obra')
+  const { o } = chamadas[0]
+  assert.ok(o.entrada.includes('- fala: marca: Simpla'))
+  assert.ok(o.entrada.includes('use o que você já sabe do visual dela'))
+})

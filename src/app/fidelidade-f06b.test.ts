@@ -1,3 +1,5 @@
+// Luiz, 29/11/2026: a parte "Me ajude a criar" virou conversa com o Atlas (opção B do quadro) e o título virou "Que visual combina
+// com a sua barbearia?"; esses textos saíram desta conferência (decisão registrada no PLAN.md).
 // Fidelidade com o protótipo F06bEstilo: os textos que o cliente lê, os 3 estilos de exemplo e as opções batem com a tela desenhada.
 // Diferenças conscientes: ícones SVG no lugar dos emojis (📎 🖼 🎨 📘), "anotado" no lugar de "✓ lido" (o app ainda não abriu o link),
 // o painel dos 3 estilos só aparece depois de "Mostrar 3 estilos" e, no modo "Já tenho", o painel da direita explica o que o Atlas faz.
@@ -28,13 +30,7 @@ test('os 3 estilos de exemplo têm as mesmas cores, cantos e textos do protótip
 
 test('textos fixos da tela batem com o protótipo', () => {
   for (const t of [
-    'Qual é a cara do seu sistema?',
-    'Antes de desenhar as telas, vamos escolher as cores, as letras e o jeito dos botões. Assim o protótipo já nasce com a cara da sua barbearia.',
     'PROJETO · AGENDA DA BARBEARIA DO ZÉ',
-    'Pode ser de qualquer ramo: uma loja, um banco, um restaurante. Vale link ou print da tela.',
-    'Mandar print',
-    'Falar o que você gosta',
-    'O que o seu cliente deve sentir ao abrir o sistema?',
     'Mande o que você já tem',
     'O Atlas lê tudo e monta o design system do seu sistema a partir disso.',
     'Escolher arquivo',

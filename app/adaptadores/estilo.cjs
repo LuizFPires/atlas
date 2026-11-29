@@ -91,6 +91,7 @@ function montarPedidoPropor(entrada) {
     '',
     'Proponha 3 estilos visuais DIFERENTES para o sistema do cliente, a partir das referências e do sentimento abaixo.',
     'Se houver prints em estilo/referencias, você pode olhá-los. Links são só texto: não tente abrir.',
+    'Referência "marca: Nome" é só o nome de uma marca (o cliente falou, sem link): use o que você já sabe do visual dela. Não tente buscar na internet.',
     'Leia prototipo/relato.md (o que o cliente contou do sistema) e, em cada estilo, mande em "tela" os textos da TELA INICIAL desse sistema, como ela vai ser de verdade (os mesmos textos nos 3): título, saudação, um cartão de destaque (rótulo, valor, detalhe), 3 itens de lista (nome, detalhe, valor), o botão principal e 4 abas do menu de baixo. Textos curtos, em português, do negócio dele. Sem relato, invente com base nas referências.',
     `Responda SOMENTE com um array JSON de 3 itens, sem texto antes nem depois, no formato: [{"id":"curto-sem-espaco","nome":"até 40 letras","de":"até 160 letras: de onde veio a inspiração, em português simples","fundo":"#rrggbb","topo":"#rrggbb","topoTxt":"#rrggbb","destaque":"#rrggbb","destTxt":"#rrggbb","linha":"#rrggbb","raio":"10px","fonte":"uma de: ${Object.keys(FONTES).join(' | ')}","tela":{"titulo":"...","saudacao":"...","cartao":{"rotulo":"...","valor":"...","detalhe":"..."},"itens":[{"nome":"...","detalhe":"...","valor":"..."}],"botao":"...","abas":["...","...","...","..."]}}]`,
     '',

@@ -55,3 +55,59 @@ export const linkCurto = (link: string) => {
     return r.length > 48 ? `${r.slice(0, 47)}…` : r
   } catch { return link }
 }
+
+// ---- Conversa do estilo (Luiz, 29/11/2026: opção B do quadro) ----
+// A referência pode ser só o nome da marca: "gosto da loja da Apple, da Simpla e do Airbnb". O Atlas separa os nomes aqui mesmo
+// (na hora, sem esperar ninguém) e o Claude, ao montar os estilos, usa o que já sabe de cada marca. Links colados seguem valendo.
+
+/** Uma referência entendida: um link colado ou o nome de uma marca (com o site, se for uma marca conhecida). */
+export interface RefEntendida { tipo: 'link' | 'nome'; nome: string; site?: string }
+
+/** Marcas que muita gente cita: o cartão já mostra o site certo. As outras ficam só com o nome (o Claude conhece). */
+const SITES: Record<string, string> = {
+  apple: 'apple.com', airbnb: 'airbnb.com.br', nubank: 'nubank.com.br', aesop: 'aesop.com', google: 'google.com', amazon: 'amazon.com.br',
+  netflix: 'netflix.com', spotify: 'spotify.com', ifood: 'ifood.com.br', 'mercado livre': 'mercadolivre.com.br', magalu: 'magazineluiza.com.br',
+  'magazine luiza': 'magazineluiza.com.br', natura: 'natura.com.br', itau: 'itau.com.br', inter: 'bancointer.com.br', 'banco inter': 'bancointer.com.br',
+  uber: 'uber.com', notion: 'notion.so', stripe: 'stripe.com', starbucks: 'starbucks.com.br', nike: 'nike.com.br', zara: 'zara.com',
+  'c6 bank': 'c6bank.com.br', picpay: 'picpay.com', rappi: 'rappi.com.br', booking: 'booking.com', instagram: 'instagram.com', duolingo: 'duolingo.com',
+  'o boticario': 'boticario.com.br', boticario: 'boticario.com.br', havaianas: 'havaianas.com.br', osklen: 'osklen.com.br', farm: 'farmrio.com.br',
+}
+const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+/** Palavras de ligação que a pessoa fala antes do nome ("eu gosto da loja da", "o app do", "o site da"). */
+const ANTES = /^(?:(?:eu|tambem|também|muito|mais|bastante)\s+)*(?:(?:gosto|curto|adoro|amo|acho\s+(?:bonit[oa]s?|lind[oa]s?)|prefiro|uso|sigo|tipo|como)\s+)*(?:(?:muito|bastante)\s+)?(?:(?:d[aoe]s?|o|a|os|as|um|uma|de)\s+)?(?:(?:loja|site|app|aplicativo|marca|pagina|página|perfil|instagram)\s+(?:d[aoe]s?|de)\s+)?(?:(?:d[aoe]s?|o|a|os|as)\s+)?/i
+
+export function entenderReferencias(texto: string): RefEntendida[] {
+  const out: RefEntendida[] = []
+  const vistos = new Set<string>()
+  for (const parte of texto.normalize('NFC').split(/[,;\n]|\s+e\s+|\s+ou\s+|\s+&\s+/i)) {
+    const limpo = parte.trim().replace(/[.!?…]+$/, '').trim()
+    if (!limpo) continue
+    const pareceLink = /^\S+\.\S+$/.test(limpo) || /^https?:\/\//i.test(limpo)
+    const link = pareceLink ? normalizarLink(limpo) : null
+    let r: RefEntendida
+    if (link) r = { tipo: 'link', nome: linkCurto(link), site: link }
+    else {
+      const nome = limpo.replace(ANTES, '').replace(/\s+/g, ' ').trim()
+      if (!nome || nome.length > 40 || /[<>{}]/.test(nome)) continue
+      const site = SITES[sem(nome)]
+      r = site ? { tipo: 'nome', nome, site } : { tipo: 'nome', nome }
+    }
+    const chave = sem(r.nome)
+    if (vistos.has(chave)) continue
+    vistos.add(chave)
+    out.push(r)
+  }
+  return out
+}
+
+/** "a sua barbearia", "o seu restaurante"... pelo nome da obra; sem pista, "o seu negócio". */
+const NEGOCIOS: [RegExp, string][] = [
+  [/barbearia/, 'a sua barbearia'], [/restaurante/, 'o seu restaurante'], [/academia/, 'a sua academia'], [/clinica/, 'a sua clínica'],
+  [/salao/, 'o seu salão'], [/oficina/, 'a sua oficina'], [/escola/, 'a sua escola'], [/padaria/, 'a sua padaria'], [/pet ?shop/, 'o seu pet shop'],
+  [/loja/, 'a sua loja'], [/lanchonete/, 'a sua lanchonete'], [/pizzaria/, 'a sua pizzaria'], [/consultorio/, 'o seu consultório'],
+  [/hamburgueria/, 'a sua hamburgueria'], [/cafeteria/, 'a sua cafeteria'], [/estudio/, 'o seu estúdio'], [/construtora/, 'a sua construtora'],
+]
+export function seuNegocio(nomeDaObra: string): string {
+  const n = sem(nomeDaObra)
+  return NEGOCIOS.find(([re]) => re.test(n))?.[1] ?? 'o seu negócio'
+}
