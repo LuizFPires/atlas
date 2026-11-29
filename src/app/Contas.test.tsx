@@ -4,6 +4,7 @@ import { TemaProvider } from '../tema/tema'
 import { Contas } from './Contas'
 import { criarContasFixture, type ContasFixture } from './ponte-contas'
 import { criarLigarContasFixture } from './ponte-ligar-contas'
+import { criarResendFixture } from './ponte-resend'
 
 const montar = (c: ContasFixture = criarContasFixture(), p: Partial<React.ComponentProps<typeof Contas>> = {}) => {
   const onContinuar = vi.fn()
@@ -270,5 +271,34 @@ describe('criar e ligar juntos', () => {
     const { onContinuar } = montarComLigar(['github', 'supabase', 'hosp'])
     await userEvent.click(await screen.findByRole('button', { name: 'Último passo →' }))
     expect(onContinuar).toHaveBeenCalled()
+  })
+})
+
+// Luiz, 29/11/2026 (17:18): "tudo que é conta deve ser criada e ligada no mesmo fluxo, uma única vez" (o Resend volta para cá)
+// e "a borda brilhando, conduzindo o olhar para o lugar certo, é o novo modelo".
+describe('Resend e o olhar guiado', () => {
+  test('o Resend (opcional) entra na trilha das contas e liga ali mesmo', async () => {
+    render(<TemaProvider><Contas contas={criarContasFixture()} ligar={criarLigarContasFixture()} resend={criarResendFixture()} onContinuar={() => {}} sondagemMs={20} /></TemaProvider>)
+    const trilha = screen.getByRole('list', { name: 'As contas' })
+    expect(trilha).toHaveTextContent('Resend')
+    expect(trilha).toHaveTextContent('O carteiro')
+    await userEvent.click(within(trilha).getByRole('button', { name: /Resend/ }))
+    expect(screen.getByText(/CONTA 5 DE 5 · RESEND/)).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Resend, o carteiro' })).toBeInTheDocument()
+  })
+  test('passo feito no site: o site ao lado brilha; passo do Atlas: o botão brilha', async () => {
+    const { n } = (() => {
+      const n = { abrir: vi.fn(async () => {}), posicionar: vi.fn(async () => {}), mostrar: vi.fn(async () => {}), voltar: vi.fn(async () => {}), recarregar: vi.fn(async () => {}), fora: vi.fn(async () => {}), fechar: vi.fn(async () => {}), aoMudarPagina: vi.fn(() => () => {}) }
+      return { n }
+    })()
+    render(<TemaProvider><Contas contas={criarContasFixture()} ligar={criarLigarContasFixture()} navegador={n} onContinuar={() => {}} sondagemMs={20} /></TemaProvider>)
+    const site = () => screen.getByLabelText('Site da conta').closest('.at-contas__site')
+    expect(site()).toHaveClass('at-contas__site--aceso')
+    for (let i = 0; i < 3; i++) await userEvent.click(screen.getByRole('button', { name: 'Fiz isso →' }))
+    expect(site()).not.toHaveClass('at-contas__site--aceso')
+    expect(screen.getByRole('button', { name: 'Ligar o GitHub →' })).toHaveClass('at-contas__chama')
+    await userEvent.click(screen.getByRole('button', { name: 'Ligar o GitHub →' }))
+    expect(await screen.findByText('4F2A-9C1B')).toBeInTheDocument()
+    expect(site()).toHaveClass('at-contas__site--aceso')
   })
 })

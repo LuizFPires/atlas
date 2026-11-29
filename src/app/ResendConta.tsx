@@ -70,7 +70,7 @@ export function ResendConta({ ponte, onde, sondagemMs = 60_000, sondagemCompraMs
           <b>Resend <span>· o carteiro</span></b>
           <span className={verificado ? 'at-ligar__ok' : s.ligado ? 'at-ligar__sub' : 'at-rs__opc'}>{sub}</span>
         </div>
-        {!s.ligado && !aberto && <Botao variante="secundario" onClick={ligar} aria-label="Ligar o Resend">Ligar →</Botao>}
+        {!s.ligado && !aberto && <Botao variante="secundario" className="at-contas__chama" onClick={ligar} aria-label="Ligar o Resend">Ligar →</Botao>}
       </div>
 
       {!s.ligado && !aberto && <span className="at-rs__por">Manda os e-mails do seu sistema para qualquer pessoa: senha, convites e avisos. Grátis até 100 e-mails por dia. Sem ele, o sistema só manda e-mail para quem é da sua equipe no Supabase.</span>}

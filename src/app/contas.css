@@ -95,3 +95,14 @@
   .at-contas__trilha--pe .at-contas__aba { min-height: 38px; }
   .at-contas__agora .at-claude__faca { font-size: 17px; }
 }
+/* Olhar guiado (Luiz, 29/11/2026, 17:18: "a borda brilhando conduzindo o olhar é o novo modelo"): acende o lugar da ação.
+   Passo no site → o site ao lado brilha; passo aqui → o botão brilha. */
+.at-contas__site { min-height: 0; display: flex; flex-direction: column; border-radius: 16px; transition: box-shadow .2s; }
+.at-contas__site--aceso { animation: at-contas-luz 1.6s ease-in-out infinite; }
+.at-contas__site--aceso .at-nav { border-color: var(--lime); }
+.at-contas__chama { animation: at-contas-luz 1.6s ease-in-out infinite; }
+@keyframes at-contas-luz { 0%, 100% { box-shadow: 0 0 0 2px var(--lime), 0 0 0 7px rgb(198 241 53 / 0.18), 0 0 30px rgb(198 241 53 / 0.22); } 50% { box-shadow: 0 0 0 2px var(--lime), 0 0 0 12px rgb(198 241 53 / 0.06), 0 0 46px rgb(198 241 53 / 0.32); } }
+@media (prefers-reduced-motion: reduce) { .at-contas__site--aceso, .at-contas__chama { animation: none; box-shadow: 0 0 0 2px var(--lime); } }
+.at-contas__resend-area { align-items: center; justify-content: center; background: var(--card); padding: 24px; text-align: center; }
+.at-contas__agora .at-rs { border: none; background: transparent; padding: 0; }
+.at-contas__agora { padding-left: 12px; padding-right: 12px; padding-bottom: 14px; margin: 0 -12px; }
