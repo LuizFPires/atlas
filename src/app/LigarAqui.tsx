@@ -81,7 +81,8 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
       <div className="at-claude__prog"><span className="at-claude__prog-n">ÚLTIMO PASSO · LIGAR</span><span className="at-contas__selo at-contas__selo--voce">VOCÊ</span></div>
       {estado !== 'esperando' ? (
         <>
-          <span className="at-claude__faca">Conta pronta! Agora ligue {nome} a este computador. Isso dá a permissão para o Atlas guardar, anotar e publicar daqui.</span>
+          <span className="at-claude__faca">Conta pronta! Agora ligue {nome} a este computador.</span>
+          <span className="at-ativ__txt">É a permissão para o Atlas guardar, anotar e publicar daqui.</span>
           <Botao className="at-contas__chama" onClick={() => void ligar()}>{estado === 'erro' ? 'Tentar de novo' : `Ligar ${nome} →`}</Botao>
         </>
       ) : conta === 'supabase' ? (

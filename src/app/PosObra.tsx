@@ -10,6 +10,8 @@ import { SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type 
 import './posobra.css'
 
 interface Props {
+  /** O pedido já escrito (ex.: a primeira melhoria de um sistema trazido). */
+  textoInicial?: string
   obra: { nome: string; pasta: string }
   posobra: PontePosObra
   arquivos?: PonteArquivos
@@ -47,7 +49,7 @@ const ERROS_CONTROLE: Record<string, string> = {
  * F14: pós-obra. O cliente conta, com as palavras dele, o que quer mudar (falando, escrevendo ou mandando um print).
  * Tudo o que ele diz é DADO para o Claude (o adaptador delimita); o print é só uma imagem guardada na pasta da obra.
  */
-export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr }: Props) {
+export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial }: Props) {
   const [avisoHist, setAvisoHist] = useState('')
   const [abrindo, setAbrindo] = useState<'teste' | 'noar' | null>(null)
   const agirHist = async (qual: 'teste' | 'noar', f?: () => Promise<void>) => {
@@ -57,7 +59,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   }
   const [bloqueio, setBloqueio] = useState<ResultadoPolitica | null>(null)
   const [tipo, setTipo] = useState<TipoPedido>('mudar')
-  const [texto, setTexto] = useState('')
+  const [texto, setTexto] = useState(textoInicial ?? '')
   const [prints, setPrints] = useState<string[]>([])
   const [erro, setErro] = useState('')
   const [travou, setTravou] = useState<string | null>(null) // código do último "Pode fazer" que não saiu

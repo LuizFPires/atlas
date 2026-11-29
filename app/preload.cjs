@@ -221,6 +221,14 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     validar: (token) => chamar('atlas:importar:validar', String(token)),
     receber: (pasta, token) => chamar('atlas:importar:receber', String(pasta), String(token)),
   },
+  // "Já tenho um sistema": o renderer recebe só nomes e um token opaco; o caminho da pasta fica no processo principal.
+  sistema: {
+    repos: () => chamar('atlas:sistema:repos'),
+    escolherPasta: () => chamar('atlas:sistema:pasta'),
+    trazer: (origem) => chamar('atlas:sistema:trazer', origem && typeof origem === 'object' ? { tipo: String(origem.tipo), repo: origem.repo === undefined ? undefined : String(origem.repo), token: origem.token === undefined ? undefined : String(origem.token) } : null),
+    analisar: (pasta) => chamar('atlas:sistema:analisar', String(pasta)),
+    adotar: (pasta, nome) => chamar('atlas:sistema:adotar', String(pasta), String(nome)),
+  },
   ocorrencias: {
     ler: (pasta) => chamar('atlas:ocorrencias:ler', String(pasta)),
     avisar: (pasta, id) => chamar('atlas:ocorrencias:avisar', String(pasta), Number(id)),

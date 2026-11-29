@@ -17,6 +17,7 @@ import type { PonteCota } from './ponte-cota'
 import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteCelular } from './ponte-celular'
 import type { PonteImportar } from './ponte-importar'
+import type { PonteSistema } from './ponte-sistema'
 import type { PonteAjuda } from './ponte-ajuda'
 import type { PonteCasosAdmin } from './ponte-ajuda-casos'
 import type { PontePublicar } from './ponte-publicar'
@@ -85,6 +86,8 @@ export interface PonteDesktop {
   ocorrencias?: PonteOcorrencias
   celular?: PonteCelular
   importar?: PonteImportar
+  /** "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas (sistema-existente.cjs). */
+  sistema?: PonteSistema
   ajuda?: PonteAjuda
   casos?: PonteCasosAdmin
   publicar?: PontePublicar

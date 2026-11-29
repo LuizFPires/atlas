@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Botao, Icone } from '../ui'
 import type { PedidoAjudaPasso } from './ajuda-passo'
 import { CartaoPasso, PreviaSite } from './GuiaConta'
@@ -9,7 +9,7 @@ import { LigarAqui } from './LigarAqui'
 import { ResendConta } from './ResendConta'
 import type { PonteResend } from './ponte-resend'
 import { CONTAS, TEXTO_OPCIONAL, type IdConta } from './contas-passos'
-import { CONTAS_OBRIGATORIAS, type ContaObrigatoria, type PonteContas } from './ponte-contas'
+import type { ContaObrigatoria, PonteContas } from './ponte-contas'
 import './app.css'
 import './claude.css'
 import './contas.css'
@@ -34,16 +34,25 @@ interface Props {
   ligar?: PonteLigarContas
   /** Resend, o carteiro (opcional): também criado e ligado aqui, uma vez só (Luiz, 29/11/2026). */
   resend?: PonteResend
+  /** Só estas contas aparecem (ids de CONTAS e 'resend'): o sistema trazido usa só algumas. */
+  apenas?: string[]
+  /** As contas já existem (sistema trazido): começa direto no "ligar" de cada uma. */
+  jaExistem?: boolean
 }
 
 /** Com o site de verdade ao lado, o 1º passo "o Atlas abre o site" sai (o site já abre na página de criar conta). */
 const passosDe = (x: (typeof CONTAS)[number], comNav: boolean) => (comNav && x.passos[0]?.quem === 'atlas' ? x.passos.slice(1) : x.passos)
 
 /** F04: abrir as contas (prototipo/F04Contas). GitHub, Supabase e Vercel, uma por vez, um passo por vez. As contas são do próprio cliente. */
-export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend }: Props) {
+export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem }: Props) {
+  // Só as contas que o sistema usa ("Já tenho um sistema", 29/11/2026); sem `apenas`, todas.
+  const chaveApenas = apenas ? apenas.join(',') : ''
+  const LISTA = useMemo(() => (chaveApenas ? CONTAS.filter((x) => chaveApenas.split(',').includes(x.id)) : CONTAS), [chaveApenas])
+  const OBRIG = useMemo(() => LISTA.filter((x) => !x.opcional).map((x) => x.id as ContaObrigatoria), [LISTA])
+  const comResend = !!resend && (!chaveApenas || chaveApenas.split(',').includes('resend'))
   const [conta, setConta] = useState(0)
   const [passo, setPasso] = useState(0)
-  const [feitas, setFeitas] = useState<Partial<Record<IdConta, boolean>>>({})
+  const [feitas, setFeitas] = useState<Partial<Record<IdConta, boolean>>>(() => (jaExistem ? Object.fromEntries(LISTA.filter((x) => !x.opcional).map((x) => [x.id, true])) : {}))
   const [aviso, setAviso] = useState('')
   const [ajuda, setAjuda] = useState(false)
   const [video, setVideo] = useState(false)
@@ -72,61 +81,61 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
     void ligar.situacao().then((s) => {
       if (!vivo) return
       const ja: Partial<Record<IdConta, boolean>> = {}
-      for (const id of CONTAS_OBRIGATORIAS) if (s[id as ContaLigavel]?.ligado) ja[id] = true
+      for (const id of OBRIG) if (s[id as ContaLigavel]?.ligado) ja[id] = true
       setLigadas(ja)
       if (!Object.keys(ja).length) return
       setFeitas((f) => ({ ...f, ...ja }))
       // A primeira conta ainda não ligada; se já foi criada, a tela mostra direto o "ligar" dela.
-      const primeira = CONTAS.findIndex((x) => !x.opcional && !ja[x.id])
-      const alvo = primeira >= 0 ? primeira : CONTAS_OBRIGATORIAS.length - 1
-      trocarConta(alvo); setPasso(primeira >= 0 ? 0 : passosDe(CONTAS[alvo], comNav).length - 1)
+      const primeira = LISTA.findIndex((x) => !x.opcional && !ja[x.id])
+      const alvo = primeira >= 0 ? primeira : OBRIG.length - 1
+      trocarConta(alvo); setPasso(primeira >= 0 ? 0 : passosDe(LISTA[alvo], comNav).length - 1)
     }, () => {})
     return () => { vivo = false }
-  }, [ligar, comNav])
-  const c = CONTAS[conta]
+  }, [ligar, comNav, LISTA, OBRIG])
+  const c = LISTA[conta]
   const passos = passosDe(c, comNav)
   const p = passos[Math.min(passo, passos.length - 1)]
   const ultimo = passo === passos.length - 1
-  const fim = ultimo && conta === CONTAS.length - 2 // última conta obrigatória (Vercel)
+  const fim = ultimo && conta === LISTA.map((x) => !x.opcional).lastIndexOf(true) // última conta obrigatória
 
   // Detecção sozinha: ao abrir, vê o que já está pronto; depois, enquanto o cliente faz a conta no site, olha de tempos em tempos.
   useEffect(() => {
     let vivo = true
     void (async () => {
       const prontas: Partial<Record<IdConta, boolean>> = {}
-      for (const id of CONTAS_OBRIGATORIAS) prontas[id] = await contas.pronta(id).catch(() => false)
-      if (!vivo || !CONTAS_OBRIGATORIAS.some((id) => prontas[id])) return
+      for (const id of OBRIG) prontas[id] = await contas.pronta(id).catch(() => false)
+      if (!vivo || !OBRIG.some((id) => prontas[id])) return
       setFeitas((f) => ({ ...f, ...prontas }))
       if (ligar) return // com o ligar junto, quem decide onde começar é a conta ainda não ligada (abaixo)
-      const primeira = CONTAS.findIndex((x) => !x.opcional && !prontas[x.id])
+      const primeira = LISTA.findIndex((x) => !x.opcional && !prontas[x.id])
       if (primeira >= 0) { trocarConta(primeira); setPasso(0) }
       else { // tudo pronto: mostra o "Pronto!" da última conta obrigatória
-        const ult = CONTAS_OBRIGATORIAS.length - 1
-        trocarConta(ult); setPasso(passosDe(CONTAS[ult], comNav).length - 1); setDetectada(CONTAS[ult].id)
+        const ult = OBRIG.length - 1
+        trocarConta(ult); setPasso(passosDe(LISTA[ult], comNav).length - 1); setDetectada(LISTA[ult].id)
       }
     })()
     return () => { vivo = false }
-  }, [contas, comNav, ligar])
+  }, [contas, comNav, ligar, LISTA, OBRIG])
 
-  const idAtual = CONTAS[conta].id
+  const idAtual = LISTA[conta].id
   const jaFeita = !!feitas[idAtual]
   useEffect(() => {
-    if (CONTAS[conta].opcional || jaFeita) return
+    if (LISTA[conta].opcional || jaFeita) return
     let vivo = true
     const id = setInterval(() => {
       void contas.pronta(idAtual as ContaObrigatoria).then((ok) => {
         if (!vivo || !ok || contaRef.current !== conta) return
         setFeitas((f) => ({ ...f, [idAtual]: true }))
         setDetectada(idAtual)
-        setPasso(passosDe(CONTAS[conta], comNav).length - 1)
+        setPasso(passosDe(LISTA[conta], comNav).length - 1)
       }).catch(() => {})
     }, sondagemMs)
     return () => { vivo = false; clearInterval(id) }
-  }, [conta, idAtual, jaFeita, contas, sondagemMs, comNav])
+  }, [conta, idAtual, jaFeita, contas, sondagemMs, comNav, LISTA])
 
   // O site avisou que a conta ficou pronta (navegador dentro do Atlas): verde na hora, sem esperar a próxima olhada.
   const prontaNoSite = (id: IdConta) => {
-    const atual = CONTAS[contaRef.current]
+    const atual = LISTA[contaRef.current]
     if (atual.opcional || atual.id !== id) return
     setFeitas((f) => ({ ...f, [id]: true }))
     setDetectada(id)
@@ -151,7 +160,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
     setFeitas((f) => ({ ...f, [c.id]: true }))
     // Com o ligar junto: quem já tem a conta vai direto ao "ligar" dela.
     if (ligar && !ligadas[c.id]) { setPasso(passos.length - 1); setAjuda(false); return }
-    const proxima = CONTAS.findIndex((x, i) => i > conta && !x.opcional && !feitas[x.id])
+    const proxima = LISTA.findIndex((x, i) => i > conta && !x.opcional && !feitas[x.id])
     if (proxima >= 0) ir(proxima)
     else onContinuar()
   }
@@ -160,12 +169,12 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   const aoLigar = (id: IdConta) => {
     setLigadas((l) => ({ ...l, [id]: true }))
     setFeitas((f) => ({ ...f, [id]: true }))
-    const proxima = CONTAS.findIndex((x, i) => i > contaRef.current && !x.opcional && !ligadas[x.id] && x.id !== id)
+    const proxima = LISTA.findIndex((x, i) => i > contaRef.current && !x.opcional && !ligadas[x.id] && x.id !== id)
     if (proxima >= 0) ir(proxima)
   }
   // Onde está a ação agora (Luiz, 29/11/2026: a borda brilhando conduz o olhar): no site ao lado ou no botão daqui.
   const alvoSite = comNav && !c.opcional && !noResend && (mostrarLigar ? ligEstado === 'esperando' : p?.quem === 'voce')
-  const totalContas = CONTAS.length + (resend ? 1 : 0)
+  const totalContas = LISTA.length + (comResend ? 1 : 0)
   const voltar = () => {
     setAviso('')
     if (passo > 0) { setPasso(passo - 1); setAjuda(false) }
@@ -180,21 +189,21 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
             {/* Opção A do quadro (Luiz, 29/11/2026): trilha em pé, só o passo da vez e o botão sempre embaixo, sem rolar. */}
             <div className="at-claude__col at-contas__col">
               <ol className="at-contas__trilha at-contas__trilha--pe" aria-label="As contas">
-                {CONTAS.map((x, i) => (
-                  <li key={x.id} className={`${i === conta && !noResend ? 'at-contas__item--atual' : ''} ${feitas[x.id] ? 'at-contas__item--feito' : ''}`}>
-                    {i > 0 && <span className={`at-contas__conector${feitas[CONTAS[i - 1].id] ? ' at-contas__conector--feito' : ''}`} aria-hidden="true" />}
-                    <button type="button" className={`at-contas__aba ${i === conta && !noResend ? 'at-contas__aba--atual' : ''} ${feitas[x.id] ? 'at-contas__aba--feita' : ''}`} aria-current={i === conta && !noResend ? 'step' : undefined} onClick={() => ir(i)}>
+                {LISTA.map((x, i) => (
+                  <li key={x.id} className={`${i === conta && !noResend ? 'at-contas__item--atual' : ''} ${(ligar ? ligadas[x.id] : feitas[x.id]) ? 'at-contas__item--feito' : ''}`}>
+                    {i > 0 && <span className={`at-contas__conector${feitas[LISTA[i - 1].id] ? ' at-contas__conector--feito' : ''}`} aria-hidden="true" />}
+                    <button type="button" className={`at-contas__aba ${i === conta && !noResend ? 'at-contas__aba--atual' : ''} ${(ligar ? ligadas[x.id] : feitas[x.id]) ? 'at-contas__aba--feita' : ''}`} aria-current={i === conta && !noResend ? 'step' : undefined} onClick={() => ir(i)}>
                       <span className="at-contas__aba-bola">{(ligar ? ligadas[x.id] : feitas[x.id]) ? <Icone nome="check" tamanho={12} /> : i + 1}</span>
                       <span className="at-contas__aba-txt"><b>{x.nome}</b><small>{x.papel}{ligar ? (ligadas[x.id] ? ' · ligado' : feitas[x.id] ? ' · criada' : '') : feitas[x.id] ? ' · ligado' : ''}</small></span>
                     </button>
                     <button type="button" className="at-contas__info" aria-label={`Saber mais sobre o ${x.id === 'hosp' ? 'Vercel' : x.nome}`} title="O que é e para que serve" onClick={() => setSobre(x.id)}><Icone nome="info" tamanho={18} /></button>
                   </li>
                 ))}
-                {resend && (
+                {comResend && (
                   <li className={noResend ? 'at-contas__item--atual' : ''}>
                     <span className="at-contas__conector" aria-hidden="true" />
                     <button type="button" className={`at-contas__aba ${noResend ? 'at-contas__aba--atual' : ''}`} aria-current={noResend ? 'step' : undefined} onClick={() => { setNoResend(true); setAjuda(false); setAviso('') }}>
-                      <span className="at-contas__aba-bola">{CONTAS.length + 1}</span>
+                      <span className="at-contas__aba-bola">{LISTA.length + 1}</span>
                       <span className="at-contas__aba-txt"><b>Resend</b><small>O carteiro · opcional</small></span>
                     </button>
                     <span />
@@ -245,7 +254,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 )}
                 <div className="at-ativ__rodape at-claude__acoes at-contas__fixo">
                   {noResend
-                    ? <><Botao variante="secundario" onClick={() => setNoResend(false)}>← Voltar</Botao><Botao onClick={onContinuar} disabled={!!ligar && CONTAS_OBRIGATORIAS.some((id) => !ligadas[id])}>Último passo →</Botao></>
+                    ? <><Botao variante="secundario" onClick={() => setNoResend(false)}>← Voltar</Botao><Botao onClick={onContinuar} disabled={!!ligar && OBRIG.some((id) => !ligadas[id])}>Último passo →</Botao></>
                     : c.opcional
                     ? <><span className="at-ativ__txt">{TEXTO_OPCIONAL.nota}</span><Botao onClick={onContinuar}>Último passo →</Botao></>
                     : <>
@@ -269,7 +278,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
         </section>
       </div>
       {sobre && (() => {
-        const x = CONTAS.find((k) => k.id === sobre)!
+        const x = LISTA.find((k) => k.id === sobre)!
         const nome = x.id === 'hosp' ? 'Vercel' : x.nome
         return (
           <div className="at-contas__gaveta-fundo" onClick={() => setSobre(null)}>

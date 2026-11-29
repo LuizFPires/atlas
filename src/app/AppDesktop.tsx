@@ -23,6 +23,8 @@ import { criarLigarContasFixture, type PonteLigarContas, type SituacaoContas } f
 import { criarResendFixture, type PonteResend } from './ponte-resend'
 import { criarTravasFixture, type PonteTravas } from './ponte-travas'
 import { Obras as ListaObras, type ObraParaContinuar } from './Obras'
+import { TrazerSistema } from './TrazerSistema'
+import { criarSistemaFixture, sistemaIndisponivel, type PonteSistema } from './ponte-sistema'
 import { Canteiro } from './Canteiro'
 import { AbasDaObra } from './AbasDaObra'
 import { UsarOSistema } from './UsarOSistema'
@@ -146,7 +148,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const [paradaF12, setParadaF12] = useState<ObraParada | null>(null)
   const [outrasF12, setOutrasF12] = useState<ObraParada[]>([])
   // Dentro de Minhas obras: lista (F05), nova obra (F06) ou trazer protótipo (F06c, do M15).
-  const [fluxo, setFluxo] = useState<'lista' | 'ideia' | 'planilha' | 'trazer' | 'estilo' | 'telas' | 'batismo' | 'contas' | 'aprovar' | 'publicar' | 'publicando' | 'entrega' | 'guia'>('lista')
+  const [fluxo, setFluxo] = useState<'lista' | 'ideia' | 'planilha' | 'trazer' | 'sistema' | 'estilo' | 'telas' | 'batismo' | 'contas' | 'aprovar' | 'publicar' | 'publicando' | 'entrega' | 'guia'>('lista')
   const [obraAtual, setObraAtual] = useState<ObraDoEstilo | null>(null)
   // A obra que acabou de nascer em "Nova obra": o Voltar do estilo volta para ela ("Obra começada!"), não para o início.
   // Caminho novo: o relato da obra criada agora (para o Voltar do estilo mostrar de novo a ideia). null = obra que veio de Minhas obras.
@@ -242,6 +244,9 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const ponteEstilo = useMemo<PonteEstilo>(() => estilo ?? (modoFixture() ? criarEstiloFixture(ponteObras.raiz()) : (ponte.estilo ?? estiloIndisponivel)), [estilo, ponteObras, ponte])
 
   // Idem para o .zip que vem de outra IA (não confiável): sem adaptador real, não finge que recebeu nem abre nada.
+  const ponteSistema = useMemo<PonteSistema>(() => (modoFixture() ? criarSistemaFixture() : (ponte.sistema ?? sistemaIndisponivel)), [ponte])
+  // Primeira melhoria de um sistema trazido: vai pronta para o Pedir mudança.
+  const [melhoriaInicial, setMelhoriaInicial] = useState<string | undefined>(undefined)
   const ponteImportar = useMemo<PonteImportar>(() => importar ?? (modoFixture() ? criarImportarFixture(ponteObras.raiz()) : (ponte.importar ?? importarIndisponivel)), [importar, ponteObras, ponte])
 
   // Idem para o Claude que desenha e ajusta as telas (HTML não confiável: só em iframe sandbox): sem adaptador real, não finge.
@@ -511,7 +516,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'obras' && fluxo === 'batismo' && obraAtual) conteudo = <Batismo obra={obraAtual} batismo={ponteBatismo} nomes={ponteNomes} arquivos={ponteArquivos} onVoltar={() => setFluxo('estilo')} onConcluir={() => setFluxo('telas')} />
   else if (ativo === 'cronograma') conteudo = obraAtual ? <CronogramaDaObra obra={obraAtual} painel={pontePainel} /> : <p>Escolha uma obra para ver o cronograma dela.</p>
   else if (ativo === 'desempenho') conteudo = obraAtual ? <DesempenhoDaObra obra={obraAtual} painel={pontePainel} posobra={pontePosObra} /> : <p>Escolha uma obra para ver o desempenho dela.</p>
-  else if (ativo === 'posobra') conteudo = obraAtual ? <PosObra obra={obraAtual} posobra={pontePosObra} politica={pontePolitica} arquivos={ponteArquivos} licenca={ponteLicenca} onAcompanhar={() => setAtivo('obra')} onVerTeste={() => pontePainel.abrirTeste(obraAtual.pasta)} onColocarNoAr={async () => {
+  else if (ativo === 'posobra') conteudo = obraAtual ? <PosObra key={melhoriaInicial ?? ''} textoInicial={melhoriaInicial} obra={obraAtual} posobra={pontePosObra} politica={pontePolitica} arquivos={ponteArquivos} licenca={ponteLicenca} onAcompanhar={() => setAtivo('obra')} onVerTeste={() => pontePainel.abrirTeste(obraAtual.pasta)} onColocarNoAr={async () => {
     // Aprovar antes: obra já publicada => publica de novo com o mesmo nome (vistoria, banco, publicar e teste); senão, abre o Colocar no ar.
     const e = await ponteNoAr.estado(obraAtual.pasta)
     // Já publicada: pelo "Publicar agora", que para a linha e publica a base (nunca o que está pela metade) e depois devolve a obra.
@@ -570,7 +575,12 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'prontos') conteudo = <AppsProntos apps={ponteAppsProntos} abrirPagamento={abrirPagamento} onMontar={montarAppPronto} prateleira={ponte.appsProntos?.enviar ? { obras: () => ponteObras.listar(), enviar: (p, seg) => ponte.appsProntos!.enviar!(p, seg) } : undefined} />
   else if (ativo === 'lancamentos') conteudo = <Lancamentos lancamento={ponteLancamento} vendas={ponteVendas.indisponivel ? undefined : ponteVendas} onAbrir={setLancObra} />
   else if (ativo === 'canteiro' || ativo === 'concluidas') conteudo = <Canteiro modo={ativo} obras={ponteObras} painel={pontePainel} retomar={ponteRetomar} construcao={pontesModo.construcao} plano={planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max') ? 'max' : 'pro'} onAbrir={continuarObra} onNova={() => { setAtivo('obras'); setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} />
-  else if (ativo === 'obras') conteudo = <ListaObras obras={ponteObras} painel={pontePainel} nome={dono || undefined} onComecar={() => { setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} onTrazer={() => setFluxo('trazer')} onVerCanteiro={() => setAtivo('canteiro')} />
+  // "Já tenho um sistema" (Luiz, 29/11/2026, protótipo aprovado): traz, olha, liga só as contas que o sistema usa e abre o Pedir mudança.
+  else if (ativo === 'obras' && fluxo === 'sistema') conteudo = <TrazerSistema sistema={ponteSistema} raiz={ponteObras.raiz()}
+    contas={(apenas, seguir) => <Contas contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} apenas={apenas} jaExistem navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={seguir} onPedirAjuda={pedirAjudaPasso} />}
+    onVerCanteiro={() => { setFluxo('lista'); setAtivo('concluidas') }}
+    onMelhorar={(o, texto) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setMelhoriaInicial(texto); setFluxo('lista'); setAtivo('posobra') }} />
+  else if (ativo === 'obras') conteudo = <ListaObras obras={ponteObras} painel={pontePainel} nome={dono || undefined} onComecar={() => { setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} onTrazer={() => setFluxo('trazer')} onTrazerSistema={() => setFluxo('sistema')} onVerCanteiro={() => setAtivo('canteiro')} />
   // Dentro da obra (Milestone 37): nome no topo, volta ao Canteiro e as partes (Construção, Protótipo, Pedir mudança).
   // M50: na Construção as abas moram na linha do título do Painel (PalcoObra); nas outras partes, a linha própria continua.
   if (obraAtual && (ativo === 'cronograma' || ativo === 'desempenho' || ativo === 'prototipo' || ativo === 'posobra' || ativo === 'testar' || ativo === 'usar')) {
