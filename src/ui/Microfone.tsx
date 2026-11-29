@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from './Icone'
+import { Esperando } from './Progresso'
 import { assinarVoz, estadoVoz } from './voz-motor'
 import './ui.css'
 
@@ -23,7 +24,16 @@ export function Microfone({ gravando, onAlternar, className = '', en = false, se
   const botao = useRef<HTMLButtonElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number; embaixo: boolean } | null>(null)
   const voz = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
-  const mostrar = gravando && !semBolha
+  // Luiz (29/11/2026): depois de parar, o "escrevendo" continua NESTA bolha (só no microfone que gravou), com as palavras já
+  // ouvidas; antes ia para um aviso lá em cima, longe dos olhos, e parecia que nada tinha acontecido.
+  const [gravou, setGravou] = useState(false)
+  const [ouvido, setOuvido] = useState('')
+  // Ajuste durante a renderização (padrão do React para estado que segue uma prop): sem efeito, sem ref.
+  if (gravando && !gravou) setGravou(true)
+  if (!gravando && gravou && (voz.fase === 'livre' || voz.fase === 'erro')) { setGravou(false); setOuvido('') }
+  if (gravando && voz.fase === 'ouvindo' && voz.rascunho && voz.rascunho !== ouvido) setOuvido(voz.rascunho)
+  const escrevendo = !gravando && gravou && (voz.fase === 'escrevendo' || voz.fase === 'preparando')
+  const mostrar = (gravando || escrevendo) && !semBolha
   useLayoutEffect(() => {
     if (!mostrar) return
     const medir = () => {
@@ -45,10 +55,20 @@ export function Microfone({ gravando, onAlternar, className = '', en = false, se
         <Icone nome="microfone" />
       </button>
       {mostrar && pos && typeof document !== 'undefined' && createPortal(
-        <div className={`at-mic-aovivo${pos.embaixo ? ' at-mic-aovivo--embaixo' : ''}`} style={{ left: pos.left, top: pos.top }} aria-live="polite">
+        <div className={`at-mic-aovivo${pos.embaixo ? ' at-mic-aovivo--embaixo' : ''}${escrevendo ? ' at-mic-aovivo--escrevendo' : ''}`} style={{ left: pos.left, top: pos.top }} aria-live="polite">
+          {escrevendo ? (
+            <>
+              <span className="at-mic-aovivo__rot"><i aria-hidden="true" />{en ? 'WRITING WHAT YOU SAID' : 'ESCREVENDO O QUE VOCÊ FALOU'}</span>
+              {ouvido && <span className="at-mic-aovivo__txt">{fimDaFala(ouvido)}</span>}
+              {voz.fase === 'preparando'
+                ? <span className="at-mic-aovivo__fim">{en ? 'Getting the voice ready (first time only).' : `Preparando a voz do Atlas (só na primeira vez)${voz.progresso ? ` · ${voz.progresso}%` : ''}.`}</span>
+                : <Esperando rotulo={en ? 'Writing' : 'Escrevendo a fala'} agora={en ? 'Turning speech into text' : 'O texto já já aparece no campo'} costume={[2, 10]} />}
+            </>
+          ) : <>
           <span className="at-mic-aovivo__rot"><i aria-hidden="true" />{en ? 'LISTENING' : 'OUVINDO AGORA'}</span>
           <span className="at-mic-aovivo__txt">{rascunho || (en ? 'Speak freely: the text shows up as you talk.' : 'Fale à vontade: o texto vai aparecendo enquanto você fala.')}</span>
           <span className="at-mic-aovivo__fim">{en ? 'Tap the microphone again to finish.' : 'Para terminar, toque de novo no microfone.'}</span>
+          </>}
         </div>,
         document.body,
       )}

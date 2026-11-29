@@ -15,7 +15,8 @@ export function StatusVoz({ embutido = false }: { embutido?: boolean }) {
   const bolhas = useSyncExternalStore(assinarBolhas, bolhasAbertas, bolhasAbertas)
   if (e.fase === 'livre') return null
   // Enquanto ouve, quem mostra é a bolha junto do microfone (não repete aqui em cima).
-  if (e.fase === 'ouvindo' && bolhas > 0 && !embutido) return null
+  // Enquanto ouve e enquanto escreve, quem mostra é a bolha junto do microfone que gravou (Luiz, 29/11/2026).
+  if ((e.fase === 'ouvindo' || e.fase === 'escrevendo' || e.fase === 'preparando') && bolhas > 0 && !embutido) return null
   if (e.fase === 'erro') {
     return (
       <div className={`at-svoz at-svoz--erro${embutido ? ' at-svoz--embutido' : ''}`} role="alert">

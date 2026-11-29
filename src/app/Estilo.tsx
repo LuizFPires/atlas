@@ -187,7 +187,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
       <div className="at-estilo__modos" role="group" aria-label="Como você quer começar">
         {MODOS.map((m) => <button key={m.id} type="button" aria-pressed={modo === m.id} className={`at-estilo__modo ${modo === m.id ? 'at-estilo__modo--on' : ''}`} onClick={() => { setModo(m.id); setErro(''); setAviso(''); setGuardado(null) }}>{m.nome}</button>)}
       </div>
-      <div className="at-estilo__grade">
+      <div className={`at-estilo__grade${modo === 'tenho' ? ' at-estilo__grade--uma' : ''}`}>
       {modo === 'criar' && (
       <div className="at-estilo__conversa">
         <div className="at-estilo__falas" ref={falas} role="log" aria-label="Conversa com o Atlas">
@@ -212,7 +212,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
           {refs.length > 0 && (
             <Balao>
               E o que o seu cliente deve sentir ao abrir o sistema? Toque em um ou mais, ou fale do seu jeito.
-              <div className="at-estilo__sentir" role="group" aria-label="O que o cliente deve sentir">
+              <div className={`at-estilo__sentir${faltaSentir ? ' at-estilo__chama' : ''}`} role="group" aria-label="O que o cliente deve sentir">
                 {SENTIMENTOS.map((s) => {
                   const on = sentir.includes(s)
                   return <button key={s} type="button" aria-pressed={on} className={`at-estilo__chip ${on ? 'at-estilo__chip--on' : ''}`} onClick={() => alternarSentir(s)}>{on && <Icone nome="check" tamanho={14} />}{s}</button>
@@ -224,7 +224,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
           {refs.length > 0 && !faltaSentir && !propostos && ocupado === '' && <Balao>Pronto! Já dá para eu montar 3 estilos. Toque em <b>Mostrar 3 estilos</b>.</Balao>}
         </div>
         {aviso && <p className="at-nova__erro at-estilo__aviso" role="alert">{aviso}</p>}
-        <form className="at-estilo__barra" onSubmit={(e) => { e.preventDefault(); enviar() }}>
+        <form className={`at-estilo__barra${vez === 'refs' && !refs.length ? ' at-estilo__chama' : ''}`} onSubmit={(e) => { e.preventDefault(); enviar() }}>
           <Microfone gravando={gravando} onAlternar={alternar} className="at-estilo__barra-mic" />
           <label htmlFor="at-estilo-resposta" className="at-estilo__so-leitor">Sua resposta</label>
           <textarea id="at-estilo-resposta" rows={1} value={resposta} onChange={(e) => setResposta(e.target.value)}
@@ -237,50 +237,49 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
       </div>
       )}
 
+      {/* Luiz (29/11/2026): "Já tenho" ocupa a largura toda (sem a coluna da direita só com texto) e cabe sem rolar. */}
       {modo === 'tenho' && (
-        <div className="at-estilo__card">
-          <b className="at-estilo__tit">Mande o que você já tem</b>
-          <span className="at-estilo__sub">O Atlas lê tudo e monta o design system do seu sistema a partir disso.</span>
-          {UPLOADS.map((u) => {
-            const nomes = enviados[u.id] ?? []
-            return (
-              <div key={u.id} className="at-estilo__up">
-                <button type="button" className={`at-estilo__upload ${nomes.length ? 'at-estilo__upload--ok' : ''}`} onClick={() => subir(u.id)} aria-label={`${u.nome}: escolher arquivo`}>
-                  <span className="at-estilo__upload-ic"><Icone nome={u.icone} tamanho={24} /></span>
-                  <span className="at-estilo__upload-txt"><b>{u.nome}</b><span>{u.desc}</span></span>
-                  <span className="at-estilo__upload-go">Escolher arquivo</span>
-                </button>
-                {nomes.length > 0 && (
-                  <ul className="at-estilo__enviados" aria-label={`Arquivos de ${u.nome}`}>
-                    {nomes.map((n) => (
-                      <li key={n}><Icone nome="check" tamanho={14} /> {n}{u.id === 'manual' && n === prontoDS && <em> · design system pronto</em>}
-                        <button type="button" className="at-estilo__tirar" aria-label={`Tirar ${n}`} onClick={() => tirarEnvio(u.id, n)}><Icone nome="x" tamanho={14} /></button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )
-          })}
-          <div className="at-estilo__paleta">
-            <span className="at-estilo__paleta-tit"><b>As cores da sua marca</b> (opcional)</span>
-            <PaletaCores cores={paleta} onChange={setPaleta} />
+        <div className="at-estilo__card at-estilo__tenho">
+          <div className="at-estilo__tenho-cab">
+            <b className="at-estilo__tit">Mande o que você já tem</b>
+            <span className="at-estilo__sub">O Atlas lê tudo e monta o design system do seu sistema a partir disso.</span>
+            <span className="at-estilo__sub at-estilo__sub--miuda">Mandou um <b>design-system.md</b> pronto? Ele usa do jeito que veio. Os arquivos ficam na pasta da obra, no seu computador.</span>
           </div>
-          <CampoFalado rotulo="Ou conte as cores com as suas palavras" obs="(opcional)" valor={coresTxt} onChange={setCoresTxt} placeholder="Ex.: azul-marinho com detalhes dourados" />
-          <CampoFalado rotulo="Link do manual ou do Figma" obs="(opcional)" valor={figma} onChange={setFigma} placeholder="figma.com/..." />
+          <div className="at-estilo__ups">
+            {UPLOADS.map((u) => {
+              const nomes = enviados[u.id] ?? []
+              return (
+                <div key={u.id} className="at-estilo__up">
+                  <button type="button" className={`at-estilo__upload ${nomes.length ? 'at-estilo__upload--ok' : ''}`} onClick={() => subir(u.id)} aria-label={`${u.nome}: escolher arquivo`}>
+                    <span className="at-estilo__upload-ic"><Icone nome={u.icone} tamanho={24} /></span>
+                    <span className="at-estilo__upload-txt"><b>{u.nome}</b><span>{u.desc}</span></span>
+                    <span className="at-estilo__upload-go">Escolher arquivo</span>
+                  </button>
+                  {nomes.length > 0 && (
+                    <ul className="at-estilo__enviados" aria-label={`Arquivos de ${u.nome}`}>
+                      {nomes.map((n) => (
+                        <li key={n}><Icone nome="check" tamanho={14} /> {n}{u.id === 'manual' && n === prontoDS && <em> · design system pronto</em>}
+                          <button type="button" className="at-estilo__tirar" aria-label={`Tirar ${n}`} onClick={() => tirarEnvio(u.id, n)}><Icone nome="x" tamanho={14} /></button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <div className="at-estilo__tenho-2">
+            <div className="at-estilo__paleta">
+              <span className="at-estilo__paleta-tit"><b>As cores da sua marca</b> (opcional)</span>
+              <PaletaCores cores={paleta} onChange={setPaleta} />
+            </div>
+            <div className="at-estilo__tenho-campos">
+              <CampoFalado rotulo="Ou conte as cores com as suas palavras" obs="(opcional)" valor={coresTxt} onChange={setCoresTxt} placeholder="Ex.: azul-marinho com detalhes dourados" />
+              <CampoFalado rotulo="Link do manual ou do Figma" obs="(opcional)" valor={figma} onChange={setFigma} placeholder="figma.com/..." />
+            </div>
+          </div>
           {aviso && <p className="at-nova__erro" role="alert">{aviso}</p>}
         </div>
-      )}
-
-      {modo === 'tenho' && (
-        <section className="at-estilo__estilos" aria-label="O que o Atlas faz com o que você mandou">
-          <div className="at-estilo__estilos-cab"><b>O que o Atlas vai fazer</b></div>
-          <div className="at-estilo__vazio">
-            <span>Eu leio a logo, as cores e o manual e escrevo o design system do seu sistema na pasta da obra.</span>
-            <span>Se você mandar um <b>design-system.md</b> pronto, eu uso ele do jeito que veio.</span>
-            <span>Seus arquivos ficam na pasta da obra, no seu computador. O Atlas e o Claude leem esses arquivos para criar o seu estilo.</span>
-          </div>
-        </section>
       )}
 
       {modo === 'criar' && <section className="at-estilo__estilos" aria-label="Estilos">
@@ -307,7 +306,8 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
             <span className="at-estilo__sabe-dica">Os 3 estilos aparecem aqui assim que você responder.</span>
           </aside>
         )}
-        <Botao onClick={propor} disabled={ocupado !== ''}>{ocupado === 'propondo' ? 'Montando os estilos…' : propostos ? 'Montar os 3 estilos de novo' : 'Mostrar 3 estilos'}</Botao>
+        {/* Luiz (29/11/2026): o botão só aparece depois da conversa (referência e sentimento) e chega piscando. */}
+        {(!faltaRef && !faltaSentir) && <Botao className={!propostos && ocupado === '' ? 'at-estilo__chama' : ''} onClick={propor} disabled={ocupado !== ''}>{ocupado === 'propondo' ? 'Montando os estilos…' : propostos ? 'Montar os 3 estilos de novo' : 'Mostrar 3 estilos'}</Botao>}
       </section>}
       </div>
 

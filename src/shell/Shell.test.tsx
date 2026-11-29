@@ -153,3 +153,11 @@ test('trocar e-mail: a confirmação abre como janela no meio da tela (fora do m
   await userEvent.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
+
+// Luiz (29/11/2026): o botão de ajuda tinha o mesmo microfone das telas e confundia. Agora é um atendente com fone (pedido de
+// ajuda); o microfone fica só onde se fala.
+test('o botão "Falar com o Atlas" usa o ícone de atendente, não o de microfone', () => {
+  render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} />)
+  const b = screen.getByRole('button', { name: /Falar com o Atlas/ })
+  expect(b.querySelector('svg')).toHaveAttribute('data-icone', 'atendente')
+})

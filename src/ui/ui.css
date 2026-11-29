@@ -49,3 +49,8 @@
 .at-mic-aovivo__txt { font-size: 15px; line-height: 1.45; }
 .at-mic-aovivo__fim { font-size: 12px; color: #9AA0A6; }
 @media (prefers-reduced-motion: reduce) { .at-mic-aovivo__rot i { animation: none; } }
+/* Escrevendo (Luiz, 29/11/2026): a mesma bolha, em lime, enquanto a fala vira texto. */
+.at-mic-aovivo--escrevendo { border-color: var(--lime, #C6F135); }
+.at-mic-aovivo--escrevendo .at-mic-aovivo__rot { color: var(--lime, #C6F135); }
+.at-mic-aovivo--escrevendo .at-mic-aovivo__rot i { background: var(--lime, #C6F135); }
+.at-mic-aovivo--escrevendo .at-mic-aovivo__txt { color: #B4BBB2; font-style: italic; }

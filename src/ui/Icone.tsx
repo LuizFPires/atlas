@@ -127,6 +127,9 @@ const CAMINHOS = {
     </>
   ),
   qrcode: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2h-2M7 7h0M17 7h0M7 17h0" />,
+  // Atendente com fone (Luiz, 29/11/2026): o botão de ajuda do menu; o microfone fica só onde se fala.
+  atendente: <><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><path d="M4 14h3v5H5.5A1.5 1.5 0 0 1 4 17.5zM20 14h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5z" /><path d="M18 19c0 1.7-2 2.5-5 2.5h-1" /></>,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.1" /></>,
   bandeira: <path d="M5 21V4M5 4h12l-2.5 4L17 12H5" />,
   alvo: (
     <>
@@ -155,7 +158,7 @@ export type NomeIcone = keyof typeof CAMINHOS
 
 export function Icone({ nome, tamanho = 20, ...resto }: { nome: NomeIcone; tamanho?: number } & Omit<SVGProps<SVGSVGElement>, 'name'>) {
   return (
-    <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...resto}>
+    <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icone={nome} {...resto}>
       {CAMINHOS[nome]}
     </svg>
   )

@@ -41,3 +41,44 @@
 .at-contas__jatenho span { display: flex; flex-direction: column; gap: 2px; }
 .at-contas__jatenho b { font-size: 15px; color: var(--text); }
 .at-contas__jatenho small { font-size: 13px; color: var(--mute); }
+
+/* Opção A do quadro (Luiz, 29/11/2026): trilha em pé à esquerda, só o passo da vez, rodapé sempre à vista (sem rolar) e a
+   explicação de cada conta numa gaveta à direita ("Saber mais"). */
+.at-contas-tela { min-height: 0; height: calc(100vh - 150px); }
+.at-contas-tela .at-contas__corpo { padding: 4px 0 0; min-height: 0; }
+.at-contas-tela .at-contas__grade, .at-contas-tela .at-contas__grade--nav { grid-template-columns: minmax(320px, 360px) minmax(0, 1fr); gap: 22px; min-height: 0; height: 100%; }
+.at-contas__col { min-height: 0; display: flex; flex-direction: column; gap: 18px; padding: 22px; border: 1px solid var(--card-b); border-radius: 22px; background: var(--card); box-sizing: border-box; overflow: hidden; }
+.at-contas__trilha--pe { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 0; }
+.at-contas__trilha--pe li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; position: relative; }
+.at-contas__trilha--pe .at-contas__conector { position: absolute; left: 14px; top: -10px; width: 2px; height: 20px; margin: 0; }
+.at-contas__trilha--pe .at-contas__aba { height: auto; min-height: 54px; padding: 6px 8px 6px 0; border: none; border-radius: 12px; background: transparent; gap: 12px; text-align: left; }
+.at-contas__trilha--pe .at-contas__aba-bola { flex: none; width: 30px; height: 30px; border-radius: 15px; font: 700 12px var(--font-mono); background: transparent; border: 2px solid var(--card-b); color: var(--mute); }
+.at-contas__trilha--pe .at-contas__aba--atual .at-contas__aba-bola { border-color: var(--lime); color: var(--lime-txt); background: transparent; }
+.at-contas__trilha--pe .at-contas__aba--feita .at-contas__aba-bola { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
+.at-contas__aba-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.at-contas__aba-txt b { font-size: 15px; }
+.at-contas__aba-txt small { font-size: 12px; font-weight: 500; color: var(--mute); }
+.at-contas__aba--atual .at-contas__aba-txt b { color: var(--lime-txt); }
+.at-contas__trilha--pe li:not(.at-contas__item--atual):not(.at-contas__item--feito) .at-contas__aba-txt { opacity: 0.6; }
+.at-contas__info { width: 32px; height: 32px; border-radius: 16px; border: 1px solid transparent; background: transparent; color: var(--mute); display: grid; place-items: center; cursor: pointer; }
+.at-contas__info:hover, .at-contas__info:focus-visible { color: var(--lime-txt); border-color: var(--card-b); outline: none; }
+.at-contas__agora { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid var(--card-b); min-height: 0; overflow-y: auto; }
+.at-contas__agora .at-claude__passo { background: transparent; border: none; padding: 0; }
+.at-contas__agora .at-claude__faca { font-size: 20px; line-height: 1.3; }
+.at-contas__pe { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.at-contas__links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.at-contas__links .at-ativ__link { font-size: 13px; }
+.at-contas__pe .at-contas__fixo { margin-top: 0; padding-top: 0; display: flex; gap: 10px; }
+.at-contas__pe .at-contas__fixo > .at-botao:last-child { flex: 1; }
+/* Gaveta "Saber mais", à direita, por cima de tudo */
+.at-contas__gaveta-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.45); display: flex; justify-content: flex-end; }
+.at-contas__gaveta { width: min(440px, 92vw); height: 100%; box-sizing: border-box; overflow-y: auto; background: var(--card); border-left: 1px solid var(--card-b); padding: 26px; display: flex; flex-direction: column; gap: 14px; box-shadow: -20px 0 50px rgba(0, 0, 0, 0.4); animation: at-gaveta-entra 0.2s ease-out; }
+.at-contas__gaveta-cab { display: flex; align-items: center; justify-content: space-between; }
+.at-contas__gaveta-x { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--card-b); background: transparent; color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.at-contas__gaveta h2 { margin: 4px 0 0; font-size: 26px; line-height: 1.2; }
+.at-contas__gaveta p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--mute); }
+.at-contas__gaveta section { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--card-b); }
+@keyframes at-gaveta-entra { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .at-contas__gaveta { animation: none; } }
+/* A frase de calma do passo vai para a gaveta ("ESTE PASSO"): na frente fica só o que fazer. */
+.at-contas__agora .at-claude__passo > .at-ativ__txt { display: none; }
