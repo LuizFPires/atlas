@@ -44,7 +44,7 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
    - primeiro com `verificar`;
    - se ele devolver `DECISÃO` de criar repositório, ofereça "Criar repositório privado `<nome da pasta>` (Recomendado)". No automático, `⏩ Auto:` e siga. Com o sim, chame de novo com `preparar, criar repositório privado <nome>`;
    - se ele devolver `USUÁRIO`, mostre o passo exato ao usuário e **pare até ele dizer que fez** (vale também no automático: só ele pode instalar ou fazer login). Depois, chame o `despachante` de novo com `preparar`;
-   - com `CI: ausente`, avise uma vez que o merge vai seguir os critérios de verificação do projeto, sem CI, e ofereça pedir ao implementador do primeiro milestone um workflow básico de testes.
+   - com `CI: ausente`, avise uma vez que o merge vai seguir os critérios de verificação do projeto, sem CI, e ofereça pedir ao implementador do primeiro milestone um workflow básico de testes. O workflow roda em `push` só na `main` e em `pull_request` (não nos dois para o mesmo ramo), com `concurrency: { group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: true }`: economiza os minutos grátis do GitHub. Na obra do Atlas, o Atlas acerta isso sozinho nas formas simples.
    Só avance com `STATUS: pronto`.
 5. **Confira com a realidade**, porque o estado pode estar velho. Descubra a branch base pelas regras e pelo remoto (não assuma `main`):
    - `git branch --show-current`, `git status --short`, `git log --oneline <base>..HEAD`
@@ -131,7 +131,7 @@ Na obra, quando chove, a concretagem fica para amanhã e a equipe segue com o qu
 | Login caiu neste computador | `GitHub`, `Vercel` ou `Supabase` | `conta desligada deste computador` | sem data | seguir com o resto; o usuário liga de novo pela tela das contas |
 Na obra do Atlas (`ATLAS_APP=1`), **nunca** peça comando ao usuário para nenhuma delas: a ficha do Atlas explica e resolve.
 
-**Prevenção (Vercel)**: publique só quando um milestone termina (merge na `main`), não a cada PR. Ao ligar o projeto na Vercel, crie `vercel.json` com `"ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" != \"main\" ]"` para pular as prévias das outras branches.
+**Prevenção (Vercel)**: publique só quando um milestone termina (merge na `main`), não a cada PR. Ao ligar o projeto na Vercel, o `vercel.json` precisa de `"git": { "deploymentEnabled": { "**": false, "main": true, "master": true } }` (só a main publica pelo GitHub; os outros ramos nem criam publicação). Na obra do Atlas (`ATLAS_APP=1`) o próprio Atlas garante isso e o comando `vercel` passa por um guarda: ele recusa publicar de ramo de trabalho, não publica de novo a mesma versão e para perto do limite de 100 por 24 h. Quando o `vercel` responder com uma linha que começa por `Atlas:`, faça o que ela diz (siga, ou registre a ocorrência da Vercel com o `--liberar-em` que ela trouxer).
 
 **Se tudo o que resta depender de ocorrências abertas**: pare, mostre `node .claude/hooks/ocorrencias.cjs listar` e ofereça **"Agendar a retomada para <horário de liberação> (Recomendado)"**. Use a ferramenta de agendamento que a sessão oferecer (tarefa agendada), com o prompt: `Rode /construir no projeto <caminho>. Comece pelo plantonista: confira as ocorrências vencidas.` Se não houver ferramenta de agendamento, diga ao usuário o horário exato para digitar `/construir`. No automático, agende sem perguntar e registre `⏩ Auto: retomada agendada para <horário>`.
 

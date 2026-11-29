@@ -41,6 +41,7 @@
 const fs = require('node:fs')
 const { autorSalvo } = require('./autor-git.cjs')
 const { garantirSoMain, usaVercel } = require('./vercel-so-main.cjs')
+const { economizarCi } = require('./ci-economia.cjs')
 const path = require('node:path')
 const { caminhoSeguro, criarArquivoExclusivo, envMinimo, executarClaude, iniciarClaudeEmFluxo, resolverClaude } = require('../seguro.cjs')
 const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson, lerTexto, garantirSemConfigDeProjeto } = require('./obra-fs.cjs')
@@ -355,6 +356,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     if (exigirPlugin && !plugin) throw new Error('kit-faltando')
     garantirEspecificacao(cwd)
     try { if (usaVercel(cwd)) garantirSoMain(cwd) } catch { /* sem disco: a linha segue */ } // só a main publica pela Vercel (limite de 100/dia)
+    try { economizarCi(cwd) } catch { /* segue */ } // minutos do GitHub: push só na main e execução nova cancela a velha (ci-economia.cjs)
     // node solto continua fora: só os scripts do kit desta obra, pelo caminho exato (kit.cjs comandos).
     let doKit = []
     try { doKit = (comandosDoKit(pasta) || []).filter((c) => typeof c === 'string' && /^Bash\(node "[^"]+\/hooks\/[a-z][a-z0-9-]*\.cjs":\*\)$/.test(c)) } catch { doKit = [] }

@@ -119,6 +119,13 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, rodar = rodarProc
     try { return await rodar(f.cmd, [...f.pre, ...args], { env: { ...env, ...f.env, ...extra }, timeoutMs, ...opcoes }) } catch { return { codigo: 1, saida: '' } }
   }
 
+  let guardaPronto
+  const montarGuardaUmaVez = () => {
+    if (guardaPronto !== undefined) return guardaPronto
+    try { guardaPronto = require('./publicacoes.cjs').montarGuarda({ dir: path.join(dadosApp, 'guarda'), dadosApp, real: path.join(pastaFerr, 'node_modules', 'vercel', 'dist', 'vc.js'), execPath, plataforma }) } catch { guardaPronto = null }
+    return guardaPronto
+  }
+
   const self = {
     CHAVE_SUPABASE,
 
@@ -257,7 +264,10 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, rodar = rodarProc
 
     /** Ambiente extra da linha de produção: ferramentas no PATH e a chave do Supabase (só se existir). */
     envDaLinha(pathAtual = env.PATH || env.Path || '') {
-      const out = { PATH: [binFerr, pathAtual].filter(Boolean).join(path.delimiter) }
+      // O `vercel` da linha passa pelo guarda do Atlas (publicacoes.cjs): só a main publica, a mesma versão não sai duas vezes e
+      // perto do limite de 100 por 24 h a linha para de publicar. Sem o guarda montado, a linha segue com a CLI direto.
+      const guarda = montarGuardaUmaVez()
+      const out = { PATH: [guarda, binFerr, pathAtual].filter(Boolean).join(path.delimiter) }
       if (chaveCache) out.SUPABASE_ACCESS_TOKEN = chaveCache
       return out
     },
