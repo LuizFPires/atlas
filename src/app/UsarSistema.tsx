@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, useVoz } from '../ui'
 import { CelularPreview, ComputadorPreview } from './Prototipo'
-import { aparelhoDaTela, montarSrcDoc, SANDBOX_PREVIEW, type SugestaoMarcacao, type TelaDesenhada } from './ponte-prototipo'
+import { aparelhoDaTela, montarSrcDoc, SANDBOX_PREVIEW, type Missao, type SugestaoMarcacao, type TelaDesenhada } from './ponte-prototipo'
 import { ALTURA_CELULAR, ALTURA_COMPUTADOR, LARGURA_CELULAR, LARGURA_COMPUTADOR } from './tamanhos-tela'
 
 interface Props {
@@ -22,6 +22,8 @@ interface Props {
   sugerir?: (telaId: string, x: number, y: number) => Promise<SugestaoMarcacao>
   /** Manda todas as marcações juntas (vira uma versão nova). */
   onMandar?: (pedido: string) => Promise<void>
+  /** Missões de teste (Luiz, 29/11/2026): sem, o botão "Testar com missões" não aparece. */
+  missoes?: () => Promise<Missao[]>
 }
 
 interface Marca {
@@ -47,7 +49,7 @@ const TIPO: Record<SugestaoMarcacao['tipo'], { rotulo: string; classe: string; s
 
 const tamanho = (t: TelaDesenhada) => (aparelhoDaTela(t) === 'computador' ? { w: LARGURA_COMPUTADOR, h: ALTURA_COMPUTADOR } : { w: LARGURA_CELULAR, h: ALTURA_CELULAR })
 
-export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca, sugerir, onMandar }: Props) {
+export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca, sugerir, onMandar, missoes }: Props) {
   const [i, setI] = useState(Math.max(0, telas.findIndex((t) => t.id === inicial)))
   const [realce, setRealce] = useState(true)
   const [marcando, setMarcando] = useState(false)
@@ -57,6 +59,11 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
   const [aviso, setAviso] = useState('')
   const [falha, setFalha] = useState('')
   const [geo, setGeo] = useState({ left: 0, top: 0, escala: 1 })
+  // Missões de teste: a lista vem do Atlas; `feitos` = passos já cumpridos da missão da vez; `travou` = aviso de "parece que travou".
+  const [mis, setMis] = useState<{ aberto: boolean; lista: Missao[] | null; erro: string; atual: number; feitos: number; fim: Record<string, 'certo' | 'pulada'> }>({ aberto: false, lista: null, erro: '', atual: 0, feitos: 0, fim: {} })
+  const [travou, setTravou] = useState<'falta' | 'tempo' | null>(null)
+  // Fluidez (Luiz, 29/11/2026: "muito lento"): as vizinhas só desenham depois que a pessoa para de trocar de tela (350 ms).
+  const [assentada, setAssentada] = useState(-1)
   // A prévia conta qual tela está aberta (script do Atlas com nonce; o HTML das telas continua sem script). Tocar num botão
   // dentro do protótipo muda `i` sem recarregar; os números e as setas do app mandam a prévia para a tela pedida (irPara).
   const [nonce] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''))
@@ -67,22 +74,81 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
   const aparelho = useRef<HTMLDivElement>(null)
   const t = telas[Math.min(i, telas.length - 1)]
   const total = telas.length
+  // Chegou na tela do próximo passo da missão: ele fica verde sozinho; no último, a missão "deu certo".
+  const avancar = useCallback((telaId: string) => setMis((x) => {
+    const m = x.aberto && x.lista ? x.lista[x.atual] : undefined
+    if (!m || x.fim[m.id] || x.feitos >= m.passos.length || m.passos[x.feitos].tela !== telaId) return x
+    const feitos = x.feitos + 1
+    return { ...x, feitos, fim: feitos >= m.passos.length ? { ...x.fim, [m.id]: 'certo' } : x.fim }
+  }), [])
   const vai = useCallback((j: number) => {
     const alvo = telas[j]
     if (!alvo) return
     setI(j)
+    avancar(alvo.id)
     const naPrevia = telas.find((x) => x.id === abriu)
     if (naPrevia && aparelhoDaTela(naPrevia) === aparelhoDaTela(alvo)) setIrPara((r) => ({ id: alvo.id, n: (r?.n ?? 0) + 1 }))
     else { setAbriu(alvo.id); setIrPara(null) }
-  }, [telas, abriu])
+  }, [telas, abriu, avancar])
   const aoMudarTela = useCallback((id: string) => {
     const j = telas.findIndex((x) => x.id === id)
-    if (j >= 0) setI(j) // "falta" (ainda não desenhada): fica na última tela conhecida
-  }, [telas])
+    if (j >= 0) { setI(j); avancar(id) } // "falta" (ainda não desenhada): fica na última tela conhecida
+    else if (id === 'falta') setTravou((v) => v ?? 'falta') // na missão, botão sem destino vira aviso (o efeito abaixo filtra)
+  }, [telas, avancar])
   const editando = marcas.find((m) => m.id === ed) ?? null
+  useEffect(() => { const h = setTimeout(() => setAssentada(i), 350); return () => clearTimeout(h) }, [i])
   // Ao abrir uma marcação, o cursor já vai para o campo: a pessoa fala ou escreve na hora (Luiz, 29/11/2026).
   useEffect(() => { if (ed === null) return; const t = setTimeout(() => document.getElementById('at-nota')?.focus(), 0); return () => clearTimeout(t) }, [ed])
   const voz = useVoz((falado) => { if (ed !== null) setMarcas((ms) => ms.map((m) => (m.id === ed ? { ...m, texto: [m.texto, falado].filter(Boolean).join(' ') } : m))) })
+
+  // ---- Missões de teste (Luiz, 29/11/2026: Teste 2 do quadro, aprovado) ----
+  const missao = mis.aberto && mis.lista ? mis.lista[mis.atual] ?? null : null
+  const terminou = !!missao && mis.feitos >= missao.passos.length
+  const naMissao = !!missao && !terminou && !mis.fim[missao.id]
+  const comecar = useCallback((lista: Missao[], k: number) => {
+    const m = lista[k]
+    if (!m) return
+    setTravou(null)
+    setMis((x) => ({ ...x, lista, atual: k, feitos: 1 }))
+    const j = telas.findIndex((x) => x.id === m.passos[0].tela)
+    if (j >= 0) vai(j)
+  }, [telas, vai])
+  // Parado no mesmo passo por 90 s: pergunta se travou (sem tirar a pessoa de onde está).
+  useEffect(() => {
+    if (!naMissao) return
+    const h = setTimeout(() => setTravou((v) => v ?? 'tempo'), 90_000)
+    return () => clearTimeout(h)
+  }, [naMissao, mis.atual, mis.feitos])
+  const abrirMissoes = () => {
+    if (!missoes) return
+    setMarcando(false); setEd(null)
+    if (mis.lista) { setMis((x) => ({ ...x, aberto: true })); return }
+    setMis((x) => ({ ...x, aberto: true, erro: '' }))
+    missoes().then((lista) => { setMis((x) => ({ ...x, lista })); comecar(lista, 0) }, (e) => setMis((x) => ({ ...x, erro: textoDaTrava(e, 'Não consegui montar as missões agora. Tente de novo daqui a pouco.') })))
+  }
+  const seguirMissao = (pular: boolean) => {
+    if (!mis.lista || !missao) return
+    if (pular) setMis((x) => ({ ...x, fim: { ...x.fim, [missao.id]: x.fim[missao.id] ?? 'pulada' } }))
+    const k = mis.lista.findIndex((m, idx) => idx > mis.atual && !mis.fim[m.id])
+    if (k >= 0) comecar(mis.lista, k)
+    else setMis((x) => ({ ...x, atual: x.lista ? x.lista.length : 0 }))
+  }
+
+  const anotarTrava = () => {
+    if (!t || !missao) return
+    const id = proximo.current++
+    const prox = missao.passos[mis.feitos]?.texto ?? ''
+    const texto = `Na missão "${missao.titulo}", um botão desta tela ainda não leva a lugar nenhum${prox ? ` (o próximo passo era: ${prox})` : ''}. Desenhar o que falta.`
+    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, fase: 'guardada', tipo: 'desenhar', alvo: '', sugestoes: [], idx: 0, texto }])
+    setTravou(null)
+  }
+  const falarDaTrava = () => {
+    if (!t) return
+    const id = proximo.current++
+    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, fase: 'escrevendo', tipo: 'criar', alvo: '', sugestoes: [], idx: 0, texto: '' }])
+    setEd(id)
+    setTravou(null)
+  }
 
   // Onde a tela está desenhada (o iframe reduzido): para pôr os pinos no lugar e medir o toque.
   const medir = useCallback(() => {
@@ -120,12 +186,13 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
   // Luiz (29/11/2026): até 2 telas de cada lado, pequenas e sem toque (só olhar), com a legenda embaixo; tocar leva até ela.
   const vizinhas = (lado: -1 | 1) => {
     if (aparelhoDaTela(t) !== 'celular') return null
+    if (mis.aberto && lado < 0) return <div className="at-play__vizinhas" />
     const js = (lado < 0 ? [i - 2, i - 1] : [i + 1, i + 2]).filter((j) => j >= 0 && j < total && aparelhoDaTela(telas[j]) === 'celular')
     if (!js.length) return <div className="at-play__vizinhas" />
     return (
       <div className="at-play__vizinhas" role="group" aria-label="Telas vizinhas">
         {js.map((j) => {
-          const doc = montarSrcDoc(telas[j].html)
+          const doc = assentada === i ? montarSrcDoc(telas[j].html) : null
           return (
             <button key={telas[j].id} type="button" className={`at-proto__mini-abrir at-play__vizinha${Math.abs(j - i) > 1 ? ' at-play__vizinha--longe' : ''}`} aria-label={`Ver a tela ${j + 1} · ${telas[j].nome}`} onClick={() => vai(j)}>
               <div className="at-proto__mini-celular">{doc && <iframe title={`Miniatura: ${telas[j].nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} />}</div>
@@ -192,6 +259,9 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
       <div className="at-play__topo">
         <button ref={fechar} type="button" className="at-play__fechar" aria-label="Sair da tela cheia" onClick={onFechar}><Icone nome="x" tamanho={18} /></button>
         <div className="at-play__tit"><span>{obraNome.toLocaleUpperCase('pt-BR')} · USANDO O SISTEMA</span><b>Tela {i + 1} de {total} · {t.nome}</b></div>
+        {missoes && (mis.aberto
+          ? <button type="button" className="at-play__missoes-btn" onClick={() => { setMis((x) => ({ ...x, aberto: false })); setTravou(null) }}>Voltar ao uso livre</button>
+          : <button type="button" className="at-play__missoes-btn at-play__missoes-btn--on" onClick={abrirMissoes}><Icone nome="alvo" tamanho={16} /> Testar com missões</button>)}
       </div>
       {marcando && (
         <div className="at-play__faixa" role="status">
@@ -282,13 +352,63 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
         {!editando && !guardadas.length && aviso && <p className="at-play__aviso" role="status"><b>Pronto.</b> {aviso}</p>}
       </div>
 
+      {mis.aberto && (
+        <aside className="at-play__missoes" aria-label="Missões de teste">
+          <span className="at-play__m-rot">TESTAR O PROTÓTIPO · MISSÕES</span>
+          {!mis.lista && !mis.erro && <div className="at-play__olhando" role="status"><span>O Atlas está montando as missões a partir do que você contou…</span><Esperando rotulo="Montando as missões" agora="Lendo o que você contou" costume={[15, 60]} /></div>}
+          {mis.erro && <p className="at-play__falha" role="alert">{mis.erro}</p>}
+          {mis.lista && missao && (
+            <div className="at-play__m-cartao">
+              <span className="at-play__m-rot at-play__m-rot--lime">MISSÃO {mis.atual + 1} DE {mis.lista.length} · COMO {missao.papel.toLocaleUpperCase('pt-BR')}</span>
+              <b>{missao.titulo}</b>
+              <ol>
+                {missao.passos.map((p, k) => (
+                  <li key={k} data-estado={k < mis.feitos ? 'feito' : k === mis.feitos ? 'agora' : 'depois'}><span className="at-play__m-bola" aria-hidden="true" />{p.texto}</li>
+                ))}
+              </ol>
+              {terminou
+                ? <div className="at-play__m-certo" role="status"><b>Deu certo!</b> Você fez a missão inteira.<button type="button" className="at-play__prim" onClick={() => seguirMissao(false)}>{mis.lista.some((m, idx) => idx > mis.atual && !mis.fim[m.id]) ? 'Próxima missão' : 'Ver o resumo'}</button></div>
+                : <button type="button" className="at-play__sec" onClick={() => seguirMissao(true)}>Pular esta missão</button>}
+            </div>
+          )}
+          {mis.lista && !missao && (
+            <div className="at-play__m-cartao" role="status">
+              <b>{Object.values(mis.fim).filter((v) => v === 'certo').length} de {mis.lista.length} missões deram certo</b>
+              <span>{guardadas.length ? `${guardadas.length === 1 ? '1 ajuste anotado' : `${guardadas.length} ajustes anotados`}: mande para o Atlas fazer na lista ao lado.` : 'Nenhum ajuste anotado.'}</span>
+              <button type="button" className="at-play__sec" onClick={() => mis.lista && comecar(mis.lista, 0)}>Fazer de novo</button>
+            </div>
+          )}
+          {mis.lista && (
+            <ul className="at-play__m-lista">
+              {mis.lista.map((m, k) => {
+                const st = mis.fim[m.id] === 'certo' ? 'DEU CERTO' : mis.fim[m.id] === 'pulada' ? 'PULADA' : k === mis.atual ? 'AGORA' : 'A FAZER'
+                return <li key={m.id} data-st={st}><em>{st}</em>Como {m.papel.toLocaleLowerCase('pt-BR')}: {m.titulo}</li>
+              })}
+            </ul>
+          )}
+        </aside>
+      )}
+      {naMissao && travou && (
+        <div className="at-play__travou" role="alertdialog" aria-label="Parece que você travou aqui">
+          <span className="at-play__m-rot at-play__m-rot--laranja">PARECE QUE VOCÊ TRAVOU AQUI</span>
+          <span>{travou === 'falta' ? 'Esse botão ainda não leva a lugar nenhum. Posso anotar para o Atlas desenhar o que falta.' : `Faz um tempo que você está nesta tela. O próximo passo era: ${missao?.passos[mis.feitos]?.texto ?? ''}.`}</span>
+          <div className="at-play__acoes">
+            {travou === 'falta' && <button type="button" className="at-play__prim" onClick={() => anotarTrava()}>Certo, anota</button>}
+            <button type="button" className={travou === 'falta' ? 'at-play__sec' : 'at-play__prim'} onClick={() => falarDaTrava()}>Falar do meu jeito</button>
+            {travou === 'tempo' && <button type="button" className="at-play__sec" onClick={() => setTravou(null)}>Não, estou olhando</button>}
+          </div>
+        </div>
+      )}
+
       <div className="at-play__rodape">
+        {!mis.aberto ? (
         <div className="at-play__dica">
           <b>Use como se fosse de verdade</b>
           <span>A bolinha verde mostra o que já funciona. Quer criar ou mudar alguma coisa? Marque o lugar e explique.</span>
           <button type="button" className="at-play__marcar" aria-pressed={marcando} onClick={() => { setMarcando((v) => !v); setEd(null) }}><Icone nome="alvo" tamanho={16} /> Marcar um ponto</button>
           <button type="button" className="at-play__realce" aria-pressed={realce} onClick={() => setRealce((r) => !r)}>{realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'}</button>
         </div>
+        ) : <span />}
         <button type="button" className="at-play__pedir" onClick={() => onPedirMudanca(t.id)}>
           <span className="at-play__mic" aria-hidden="true"><Icone nome="microfone" tamanho={18} /></span>
           <span className="at-play__chip">TELA {i + 1}</span>

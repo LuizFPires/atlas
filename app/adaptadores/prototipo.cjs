@@ -174,6 +174,36 @@ function pedidoMarcacao(tela, pastaVersao, x, y) {
   ].join('\n')
 }
 
+/** Missões de teste (Luiz, 29/11/2026): o Claude tira do relato o que cada tipo de pessoa faria, passo a passo, em telas que existem. */
+function pedidoMissoes(telas) {
+  return [
+    REGRA_CONTEUDO_CLIENTE,
+    'Leia prototipo/relato.md (o que o dono contou do sistema). Monte de 3 a 5 MISSÕES de teste para ele usar o protótipo como cada tipo de pessoa usaria (cliente, funcionário, dono...): cada missão é uma tarefa real e curta ("Como cliente, marque um corte com o Joaquim amanhã às 15h30").',
+    'Cada missão tem de 2 a 6 passos, na ordem. Cada passo diz o que a pessoa faz, em até 8 palavras, e em qual TELA ela fica depois desse passo (o id, só da lista abaixo).',
+    'Telas do protótipo (id: nome):',
+    ...telas.map((t) => `- ${t.id}: ${umaLinha(t.nome, 60)}`),
+    'Você não grava nada e não roda comandos.',
+    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"missoes":[{"papel":"Cliente","titulo":"Marque um corte com o Joaquim amanhã às 15h30","passos":[{"texto":"Abrir Marcar horário","tela":"id"}]}]}',
+  ].join('\n')
+}
+
+const semTag = (t, max) => umaLinha(String(t ?? '').replace(/<[^>]*>?/g, ''), max)
+/** Valida as missões (dado de fora): só telas que existem, 2 a 6 passos, até 5 missões. Lança 'missoes-invalidas'. */
+function missoesDoJson(obj, ids) {
+  const out = []
+  for (const m of obj && Array.isArray(obj.missoes) ? obj.missoes : []) {
+    if (!m || !Array.isArray(m.passos)) continue
+    const passos = m.passos.slice(0, 6).map((x) => ({ texto: semTag(x && x.texto, 70), tela: String(x && x.tela) }))
+    if (passos.length < 2 || passos.some((x) => !x.texto || !ids.has(x.tela))) continue
+    const titulo = semTag(m.titulo, 110)
+    if (!titulo) continue
+    out.push({ id: `m${out.length + 1}`, papel: semTag(m.papel, 24) || 'Cliente', titulo, passos })
+    if (out.length === 5) break
+  }
+  if (!out.length) throw new Error('missoes-invalidas')
+  return out
+}
+
 /** Valida a sugestão (dado de fora). Lança 'sugestao-invalida'. */
 function marcacaoDoJson(obj) {
   const tipos = ['ajustar', 'desenhar', 'criar']
@@ -603,6 +633,23 @@ function criarPrototipo({ raiz, disparo }) {
         const bruto = extrairJson(await disparo.perguntar(pasta, pedidoMarcacao(tela, nomeVersao(atual.numero), px, py), { timeoutMs: 180_000, maxSaida: 200_000, tipo: 'protótipo · marcação' }), 'objeto')
         return marcacaoDoJson(bruto)
       })
+    },
+
+    /** Missões de teste da versão atual. Guardadas em prototipo/missoes/vNNN.json: abrir de novo é na hora. Sem trava da obra
+     *  (só lê as telas): dá para testar enquanto o Atlas ainda pinta o resto. */
+    async missoes(pasta) {
+      pasta = String(pasta)
+      const e = ler(pasta)
+      const atual = e.versoes.find((v) => v.numero === e.atual)
+      if (!atual || !atual.telas.length) throw new Error('sem-telas')
+      const ids = new Set(atual.telas.map((t) => t.id))
+      const guardado = caminhoSeguro(raiz, pasta, 'prototipo', 'missoes', `${nomeVersao(atual.numero)}.json`)
+      try { return missoesDoJson(JSON.parse(fs.readFileSync(guardado, 'utf8')), ids) } catch { /* ainda não tem: pergunta */ }
+      const bruto = extrairJson(await disparo.perguntar(pasta, pedidoMissoes(atual.telas), { timeoutMs: 240_000, maxSaida: 300_000, tipo: 'protótipo · missões de teste' }), 'objeto')
+      const m = missoesDoJson(bruto, ids)
+      fs.mkdirSync(caminhoSeguro(raiz, pasta, 'prototipo', 'missoes'), { recursive: true })
+      gravarAtomico(guardado, JSON.stringify({ missoes: m }) + '\n')
+      return m
     },
 
     /** "Quero esta": troca só aquela tela numa versão NOVA (o nome e o aparelho da tela ficam). */

@@ -316,3 +316,28 @@
 .at-play__rodape { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
 .at-play__rodape > * { pointer-events: auto; }
 .at-play__palco { padding-bottom: 16px; }
+/* Missões de teste (Luiz, 29/11/2026: Teste 2 do quadro). */
+.at-play__topo .at-play__missoes-btn { margin-left: auto; height: 42px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 12px; border: 1px solid #2C3036; background: #1E2125; color: #EDEFEA; font: 600 14px var(--font-text); cursor: pointer; }
+.at-play__topo .at-play__missoes-btn--on { border-color: #C6F135; color: #C6F135; }
+.at-play__missoes { position: absolute; z-index: 3; left: 24px; top: 150px; bottom: 24px; width: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; background: rgba(20, 22, 25, 0.97); border: 1px solid #2C3036; box-sizing: border-box; }
+.at-play__m-rot { font: 500 11px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.12em; color: #8E968C; }
+.at-play__m-rot--lime { color: #C6F135; }
+.at-play__m-rot--laranja { color: #FFB86B; }
+.at-play__m-cartao { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid #C6F135; background: #171A12; }
+.at-play__m-cartao > b { font-size: 16px; line-height: 1.35; }
+.at-play__m-cartao ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.at-play__m-cartao li { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #8E968C; }
+.at-play__m-cartao li[data-estado='feito'], .at-play__m-cartao li[data-estado='agora'] { color: #EDEFEA; }
+.at-play__m-bola { flex: none; width: 18px; height: 18px; border-radius: 9px; border: 2px solid #3A3E44; box-sizing: border-box; }
+li[data-estado='feito'] .at-play__m-bola { background: #C6F135; border-color: #C6F135; }
+li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
+.at-play__m-certo { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.at-play__m-certo b { color: #C6F135; }
+.at-play__m-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.at-play__m-lista li { display: flex; gap: 10px; align-items: baseline; padding: 9px 11px; border: 1px solid #24272B; border-radius: 11px; font-size: 13px; color: #C9CDD1; }
+.at-play__m-lista em { flex: none; font: 600 10px var(--font-mono, 'Geist Mono', monospace); font-style: normal; color: #8E968C; }
+.at-play__m-lista li[data-st='DEU CERTO'] em { color: #C6F135; }
+.at-play__m-lista li[data-st='AGORA'] em { color: #FFB86B; }
+.at-play__travou { position: absolute; z-index: 4; left: 50%; top: 150px; transform: translateX(-50%); width: 360px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid #FFB86B; background: rgba(20, 22, 25, 0.97); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); font-size: 14px; line-height: 1.5; }
+/* Luiz (29/11/2026): o clipe sozinho não dizia para que serve. */
+.at-proto__clipe.at-proto__clipe--txt { width: auto; padding: 0 12px; gap: 6px; display: inline-flex; align-items: center; font: 600 13px var(--font-text); white-space: nowrap; }

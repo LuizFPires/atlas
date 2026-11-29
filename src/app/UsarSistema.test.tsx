@@ -148,3 +148,62 @@ test('mostra as telas vizinhas dos lados, com "Tela N · nome" embaixo; tocar nu
   expect(screen.getByText(`Tela 2 · ${telas[1].nome}`, { selector: '.at-play__legenda--foco' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: `Ver a tela 1 · ${telas[0].nome}` })).toBeInTheDocument()
 })
+
+// Luiz (29/11/2026): o uso livre continua igual; no canto de cima à direita, "Testar com missões" (Teste 2 do quadro, aprovado).
+describe('missões de teste', () => {
+  async function abrirComMissoes() {
+    const p = criarPrototipoFixture()
+    const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
+    const telas = e.versoes[0].telas
+    const user = userEvent.setup()
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onPedirMudanca={() => {}}
+      missoes={() => p.missoes!('obra')} onMandar={async () => {}} /></TemaProvider>)
+    const frame = () => document.querySelector<HTMLIFrameElement>('.at-play__aparelho iframe')!
+    const avisar = (id: string) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: { tipo: 'atlas:tela', id }, source: frame().contentWindow })) })
+    return { user, telas, avisar }
+  }
+
+  test('o uso livre segue igual; "Testar com missões" abre a lista, e a missão começa na tela do 1º passo', async () => {
+    const { user } = await abrirComMissoes()
+    expect(screen.getByRole('button', { name: 'Marcar um ponto' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Testar com missões' }))
+    const painel = await screen.findByRole('complementary', { name: 'Missões de teste' })
+    expect(await within(painel).findByText('Marque um corte com o Joaquim amanhã às 15h30')).toBeInTheDocument()
+    expect(within(painel).getByText(/MISSÃO 1 DE 2 · COMO CLIENTE/)).toBeInTheDocument()
+  })
+
+  test('os passos ficam verdes sozinhos conforme a pessoa navega; no último, a missão "deu certo" e vem a próxima', async () => {
+    const { user, telas, avisar } = await abrirComMissoes()
+    await user.click(screen.getByRole('button', { name: 'Testar com missões' }))
+    const painel = await screen.findByRole('complementary', { name: 'Missões de teste' })
+    await within(painel).findByText(/MISSÃO 1 DE 2/)
+    const passo = (t: string) => within(painel).getByText(t).closest('li')!
+    expect(passo('Abrir o início')).toHaveAttribute('data-estado', 'feito')
+    expect(passo('Escolher o horário')).toHaveAttribute('data-estado', 'agora')
+    avisar(telas[1].id)
+    expect(passo('Escolher o horário')).toHaveAttribute('data-estado', 'feito')
+    avisar(telas[2].id)
+    expect(await within(painel).findByText(/Deu certo!/)).toBeInTheDocument()
+    await user.click(within(painel).getByRole('button', { name: 'Próxima missão' }))
+    expect(within(painel).getByText(/MISSÃO 2 DE 2 · COMO BARBEIRO/)).toBeInTheDocument()
+  })
+
+  test('botão que não leva a nada: o Atlas avisa e "Certo, anota" vira uma marcação guardada', async () => {
+    const { user, avisar } = await abrirComMissoes()
+    await user.click(screen.getByRole('button', { name: 'Testar com missões' }))
+    await screen.findByText(/MISSÃO 1 DE 2/)
+    avisar('falta')
+    const alerta = await screen.findByRole('alertdialog', { name: 'Parece que você travou aqui' })
+    await user.click(within(alerta).getByRole('button', { name: 'Certo, anota' }))
+    expect(screen.getByRole('region', { name: 'Suas marcações' })).toHaveTextContent(/ainda não leva a lugar nenhum/)
+  })
+
+  test('"Pular esta missão" segue para a próxima', async () => {
+    const { user } = await abrirComMissoes()
+    await user.click(screen.getByRole('button', { name: 'Testar com missões' }))
+    const painel = await screen.findByRole('complementary', { name: 'Missões de teste' })
+    await within(painel).findByText(/MISSÃO 1 DE 2/)
+    await user.click(within(painel).getByRole('button', { name: 'Pular esta missão' }))
+    expect(within(painel).getByText(/MISSÃO 2 DE 2/)).toBeInTheDocument()
+  })
+})

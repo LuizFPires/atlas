@@ -41,3 +41,11 @@
 .at-campo-ajuda { font-size: 13px; color: var(--mute2); }
 .at-mic--campo { width: 50px; height: 50px; border-radius: 12px; background: var(--lime); border: none; color: var(--on-lime); }
 .at-mic--campo.at-mic--gravando { background: var(--gravando); color: #fff; }
+/* Bolha "ouvindo agora" junto do microfone (Luiz, 29/11/2026: o mesmo jeito de falar em todo o Atlas). */
+.at-mic-aovivo { position: fixed; z-index: 95; width: 400px; max-width: calc(100vw - 24px); transform: translateY(-100%); display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 1px solid #F05A4F; background: rgba(20, 22, 25, 0.97); color: #EDEFEA; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); pointer-events: none; font-family: var(--font-text); }
+.at-mic-aovivo--embaixo { transform: none; }
+.at-mic-aovivo__rot { display: flex; align-items: center; gap: 8px; font: 600 10px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.12em; color: #F05A4F; }
+.at-mic-aovivo__rot i { width: 8px; height: 8px; border-radius: 4px; background: #F05A4F; animation: at-pulso 1.2s ease-out infinite; }
+.at-mic-aovivo__txt { font-size: 15px; line-height: 1.45; }
+.at-mic-aovivo__fim { font-size: 12px; color: #9AA0A6; }
+@media (prefers-reduced-motion: reduce) { .at-mic-aovivo__rot i { animation: none; } }

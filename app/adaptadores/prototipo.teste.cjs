@@ -587,3 +587,33 @@ test('desenhar sem relato novo usa o que o cliente já contou (relato.md): não 
   await p.mapear('obra', 'Barbearia', '').catch(() => {})
   assert.ok(chamadas.some((c) => /Agenda de cortes com lembrete/.test(String(c.o.entrada))), 'o pedido ao Claude leva o relato salvo')
 })
+
+// Luiz (29/11/2026): "Testar com missões" no "Usar o sistema". O Claude tira do relato 3 a 5 missões por papel, cada passo numa
+// tela que existe; guardadas por versão (abrir de novo é na hora).
+describe('missões de teste', () => {
+  test('missoes: valida (telas que existem, 2 a 6 passos, até 5 missões), guarda por versão e não chama o Claude de novo', async () => {
+    const { p, responder, chamadas, raiz } = montar()
+    await p.desenhar('obra', 'B', ESTILO, 'quero marcar horário')
+    responder({ missoes: [
+      { papel: 'Cliente', titulo: 'Marque um corte', passos: [{ texto: 'Abrir o início', tela: 'inicio' }, { texto: 'Ver a agenda', tela: 'agenda' }] },
+      { papel: 'Dono', titulo: 'Tela que não existe', passos: [{ texto: 'x', tela: 'nao-existe' }, { texto: 'y', tela: 'inicio' }] },
+      { papel: 'Barbeiro', titulo: 'Um passo só', passos: [{ texto: 'x', tela: 'inicio' }] },
+      { papel: 'Cliente <b>', titulo: 'Ver a agenda <script>', passos: [{ texto: 'Abrir', tela: 'inicio' }, { texto: 'Agenda', tela: 'agenda' }] },
+    ] })
+    const m = await p.missoes('obra')
+    assert.equal(m.length, 2)
+    assert.deepEqual(m[0], { id: 'm1', papel: 'Cliente', titulo: 'Marque um corte', passos: [{ texto: 'Abrir o início', tela: 'inicio' }, { texto: 'Ver a agenda', tela: 'agenda' }] })
+    assert.ok(!m[1].titulo.includes('<') && !m[1].papel.includes('<'))
+    assert.match(chamadas.at(-1).o.entrada, /prototipo\/relato\.md/)
+    assert.ok(fs.existsSync(path.join(raiz, 'obra', 'prototipo', 'missoes', 'v001.json')))
+    const n = chamadas.length
+    assert.deepEqual(await p.missoes('obra'), m)
+    assert.equal(chamadas.length, n)
+  })
+  test('missoes: sem nenhuma missão válida, recusa', async () => {
+    const { p, responder } = montar()
+    await p.desenhar('obra', 'B', ESTILO)
+    responder({ missoes: [] })
+    await assert.rejects(p.missoes('obra'), /missoes-invalidas/)
+  })
+})
