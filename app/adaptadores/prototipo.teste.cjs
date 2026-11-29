@@ -610,6 +610,18 @@ describe('missões de teste', () => {
     assert.deepEqual(await p.missoes('obra'), m)
     assert.equal(chamadas.length, n)
   })
+  // Guilherme, 29/11/2026: na obra que já está em construção (tem o .git que a linha criou), as missões davam
+  // "obra-com-config-suspeita". O Claude aqui só lê (sem Bash): o .git da obra não roda nada.
+  test('missoes: obra já em construção (com .git) também monta; config de projeto continua barrada', async () => {
+    const { p, responder, raiz } = montar()
+    await p.desenhar('obra', 'B', ESTILO, 'quero marcar horário')
+    fs.mkdirSync(path.join(raiz, 'obra', '.git'))
+    responder({ missoes: [{ papel: 'Cliente', titulo: 'Marque um corte', passos: [{ texto: 'Abrir', tela: 'inicio' }, { texto: 'Agenda', tela: 'agenda' }] }] })
+    assert.equal((await p.missoes('obra')).length, 1)
+    fs.rmSync(path.join(raiz, 'obra', 'prototipo', 'missoes'), { recursive: true })
+    fs.writeFileSync(path.join(raiz, 'obra', 'CLAUDE.md'), '# de fora')
+    await assert.rejects(p.missoes('obra'), /obra-com-config-suspeita/)
+  })
   test('missoes: sem nenhuma missão válida, recusa', async () => {
     const { p, responder } = montar()
     await p.desenhar('obra', 'B', ESTILO)

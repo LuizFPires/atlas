@@ -67,16 +67,17 @@ export function fichaDaTrava(t: TravaObra, agora: Date = new Date()): FichaTrava
       }
     }
     case 'vercel-limite': {
+      // A hora é a que a Vercel informa e pode mudar: ela conta as publicações das últimas 24 h (Guilherme, 29/11/2026).
       const q = quando ?? 'amanhã'
       return {
         precisaDeVoce: false, selo: q.startsWith('hoje') ? 'PUBLICA MAIS TARDE' : 'PUBLICA AMANHÃ',
-        linha: 'A vitrine (Vercel) já publicou o máximo de vezes de hoje. A obra segue construindo.',
-        volta: `PUBLICA ${q.toUpperCase()} · SOZINHO`,
-        titulo: `A Vercel já publicou o máximo de hoje. ${q[0].toUpperCase()}${q.slice(1)} publica sozinha.`,
+        linha: 'A vitrine (Vercel) já publicou o máximo por agora. A obra segue construindo.',
+        volta: `PREVISÃO: ${q.toUpperCase()} · O ATLAS CONFERE SOZINHO`,
+        titulo: `A Vercel já publicou o máximo por agora. Ela prevê liberar ${q}.`,
         blocos: [
-          { rotulo: 'O QUE ACONTECEU', texto: 'No plano grátis, a Vercel deixa colocar o sistema no ar até 100 vezes por dia. Hoje esse número acabou.' },
-          { rotulo: 'PASSA SOZINHO?', texto: `Sim. ${q[0].toUpperCase()}${q.slice(1)} o Atlas publica a versão mais nova. Você não precisa fazer nada.` },
-          { rotulo: 'O QUE O ATLAS FAZ', texto: 'Continua construindo e testando. E daqui para frente publica só quando uma etapa inteira termina, para não chegar no limite de novo.' },
+          { rotulo: 'O QUE ACONTECEU', texto: 'No plano grátis, a Vercel deixa colocar o sistema no ar até 100 vezes a cada 24 horas. Esse número acabou.' },
+          { rotulo: 'PASSA SOZINHO?', texto: `Sim. A Vercel conta as publicações das últimas 24 horas, então a hora que ela informa pode mudar. Hoje ela prevê ${q}. O Atlas confere sozinho e publica a versão mais nova assim que ela liberar. Você não precisa fazer nada.` },
+          { rotulo: 'O QUE O ATLAS FAZ', texto: 'Continua construindo e testando. E daqui para frente só a versão principal vai para a Vercel (uma vez por etapa terminada), para não chegar no limite de novo.' },
         ],
         opcoes: [
           { nome: 'Esperar', desc: 'Nada muda para você. O que já está no ar continua no ar.', botao: 'Combinado ✓', acao: 'feito', recomendado: true },

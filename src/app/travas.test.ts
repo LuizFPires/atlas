@@ -20,11 +20,17 @@ test('GitHub sem minutos: segue sozinho, conferir aqui é o recomendado e já es
   expect(f.opcoes.find((o) => o.acao === 'publico')?.atencao).toBe(true)
 })
 
-test('Vercel no limite: publica sozinha na hora marcada', () => {
+// Guilherme, 29/11/2026: "ontem falou 24 h, agora jogou para as 15 h". A hora é a que a Vercel informa e pode mudar (a conta
+// dela é das últimas 24 h); a tela fala em previsão, nunca em promessa.
+test('Vercel no limite: a hora aparece como previsão da Vercel, e o Atlas confere sozinho', () => {
   const f = fichaDaTrava({ id: 2, tipo: 'vercel-limite', servico: 'Vercel', liberaEm: new Date(2026, 10, 25, 9).toISOString() }, agora)
   expect(f.precisaDeVoce).toBe(false)
-  expect(f.volta).toBe('PUBLICA AMANHÃ ÀS 9H · SOZINHO')
-  expect(f.titulo).toMatch(/Amanhã às 9h publica sozinha/)
+  expect(f.volta).toBe('PREVISÃO: AMANHÃ ÀS 9H · O ATLAS CONFERE SOZINHO')
+  expect(f.titulo).toBe('A Vercel já publicou o máximo por agora. Ela prevê liberar amanhã às 9h.')
+  const passa = f.blocos.find((b) => b.rotulo === 'PASSA SOZINHO?')!.texto
+  expect(passa).toMatch(/últimas 24 horas/)
+  expect(passa).toMatch(/pode mudar/)
+  expect(f.blocos.find((b) => b.rotulo === 'O QUE O ATLAS FAZ')!.texto).toMatch(/só a versão principal/)
 })
 
 test('Supabase dormindo e conta desligada precisam de você, com o botão certo', () => {

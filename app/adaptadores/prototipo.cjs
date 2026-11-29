@@ -561,7 +561,7 @@ function criarPrototipo({ raiz, disparo }) {
         const e = ler(pasta)
         const atual = e.versoes.find((v) => v.numero === e.atual)
         if (!atual) throw new Error('sem-prototipo')
-        const bruto = extrairJson(await disparo.perguntar(pasta, pedidoAjustar(String(pedido), atual.telas.map((t) => `${t.id} (${t.nome}, ${t.aparelho ?? "celular"})`), atual.numero), { timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · ajuste' }), 'objeto')
+        const bruto = extrairJson(await disparo.perguntar(pasta, pedidoAjustar(String(pedido), atual.telas.map((t) => `${t.id} (${t.nome}, ${t.aparelho ?? "celular"})`), atual.numero), { permitirGit: true, timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · ajuste' }), 'objeto')
         // Pedido grande: veio só o plano. O Atlas desenha em partes de LOTE, até LOTES_JUNTOS ao mesmo tempo (como no 1º desenho).
         const plano = planoDoJson(bruto)
         if (plano) {
@@ -572,7 +572,7 @@ function criarPrototipo({ raiz, disparo }) {
           const feitas = new Map()
           const trabalhador = async () => {
             for (let l = lotes.shift(); l; l = lotes.shift()) {
-              const parte = telasDoJson({ ...extrairJson(await disparo.perguntar(pasta, pedidoLoteAjuste(String(pedido), mapa, l, referencia, anexosDaObra(raiz, pasta)), { timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · ajuste' }), 'objeto') })
+              const parte = telasDoJson({ ...extrairJson(await disparo.perguntar(pasta, pedidoLoteAjuste(String(pedido), mapa, l, referencia, anexosDaObra(raiz, pasta)), { permitirGit: true, timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · ajuste' }), 'objeto') })
               const pedidos = new Map(l.map((t) => [t.id, t]))
               for (const t of parte.telas) if (pedidos.has(t.id)) feitas.set(t.id, { ...t, nome: pedidos.get(t.id).nome, aparelho: pedidos.get(t.id).aparelho }) // nome e aparelho: os do plano
             }
@@ -611,7 +611,7 @@ function criarPrototipo({ raiz, disparo }) {
         const atual = e.versoes.find((v) => v.numero === e.atual)
         const tela = atual?.telas.find((t) => t.id === String(telaId))
         if (!tela) throw new Error('tela-inexistente')
-        const bruto = extrairJson(await disparo.perguntar(pasta, pedidoVersoes(tela, nomeVersao(atual.numero)), { timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · 3 versões' }), 'objeto')
+        const bruto = extrairJson(await disparo.perguntar(pasta, pedidoVersoes(tela, nomeVersao(atual.numero)), { permitirGit: true, timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · 3 versões' }), 'objeto')
         const v = versoesDoJson(bruto)
         // Guardadas na obra para o "misturar" ("a foto da 3 com os passos da 2"): o Claude lê daqui no ajuste.
         fs.mkdirSync(caminhoSeguro(raiz, pasta, 'prototipo', 'comparar'), { recursive: true })
@@ -630,11 +630,13 @@ function criarPrototipo({ raiz, disparo }) {
         const atual = e.versoes.find((v) => v.numero === e.atual)
         const tela = atual?.telas.find((t) => t.id === String(telaId))
         if (!tela) throw new Error('tela-inexistente')
-        const bruto = extrairJson(await disparo.perguntar(pasta, pedidoMarcacao(tela, nomeVersao(atual.numero), px, py), { timeoutMs: 180_000, maxSaida: 200_000, tipo: 'protótipo · marcação' }), 'objeto')
+        const bruto = extrairJson(await disparo.perguntar(pasta, pedidoMarcacao(tela, nomeVersao(atual.numero), px, py), { permitirGit: true, timeoutMs: 180_000, maxSaida: 200_000, tipo: 'protótipo · marcação' }), 'objeto')
         return marcacaoDoJson(bruto)
       })
     },
 
+    // Pedidos sobre um protótipo que já existe (ajustar, versões, marcação, missões) aceitam o .git que a linha criou: a obra
+    // pode já estar em construção (Guilherme, 29/11/2026). O Claude aqui só lê, sem Bash: o .git não roda nada; .claude/CLAUDE.md seguem barrados.
     /** Missões de teste da versão atual. Guardadas em prototipo/missoes/vNNN.json: abrir de novo é na hora. Sem trava da obra
      *  (só lê as telas): dá para testar enquanto o Atlas ainda pinta o resto. */
     async missoes(pasta) {
@@ -645,7 +647,7 @@ function criarPrototipo({ raiz, disparo }) {
       const ids = new Set(atual.telas.map((t) => t.id))
       const guardado = caminhoSeguro(raiz, pasta, 'prototipo', 'missoes', `${nomeVersao(atual.numero)}.json`)
       try { return missoesDoJson(JSON.parse(fs.readFileSync(guardado, 'utf8')), ids) } catch { /* ainda não tem: pergunta */ }
-      const bruto = extrairJson(await disparo.perguntar(pasta, pedidoMissoes(atual.telas), { timeoutMs: 240_000, maxSaida: 300_000, tipo: 'protótipo · missões de teste' }), 'objeto')
+      const bruto = extrairJson(await disparo.perguntar(pasta, pedidoMissoes(atual.telas), { permitirGit: true, timeoutMs: 240_000, maxSaida: 300_000, tipo: 'protótipo · missões de teste' }), 'objeto')
       const m = missoesDoJson(bruto, ids)
       fs.mkdirSync(caminhoSeguro(raiz, pasta, 'prototipo', 'missoes'), { recursive: true })
       gravarAtomico(guardado, JSON.stringify({ missoes: m }) + '\n')
