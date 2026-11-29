@@ -104,7 +104,7 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, modelo, onCom
         </nav>
         <div className="at-lateral__fixo">
           <button type="button" className="at-falar" onClick={onFalar} title="Falar com o Atlas">
-            <Icone nome="microfone" />
+            <Icone nome="atendente" />
             <span className="at-lateral__texto">Falar com o Atlas</span>
           </button>
           {plano && (

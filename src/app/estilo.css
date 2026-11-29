@@ -150,3 +150,20 @@
 @media (max-width: 1100px) { .at-estilo__grade:has(> .at-estilo__conversa) { grid-template-columns: minmax(0, 1fr); } }
 .at-estilo__barra-mic { width: 50px; height: 50px; }
 .at-estilo__barra-mic:not(.at-mic--gravando) { background: var(--lime); color: var(--on-lime); border-color: var(--lime); box-shadow: 0 0 0 5px color-mix(in srgb, var(--lime) 16%, transparent); }
+/* O lugar da vez pisca (Luiz, 29/11/2026): primeiro a barra de resposta, depois os sentimentos, por fim o "Mostrar 3 estilos". */
+.at-estilo__chama { animation: at-estilo-chama 1.8s ease-in-out infinite; }
+.at-estilo__barra.at-estilo__chama textarea { border-color: var(--lime); }
+.at-estilo__sentir.at-estilo__chama { border-radius: 14px; }
+@keyframes at-estilo-chama { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lime) 0%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--lime) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .at-estilo__chama { animation: none; box-shadow: 0 0 0 2px var(--lime); } }
+/* "Já tenho" em largura toda (Luiz, 29/11/2026): envios lado a lado; cores e campos em duas colunas; sem rolar. */
+.at-estilo__grade--uma { grid-template-columns: minmax(0, 1fr); }
+.at-estilo__tenho { gap: 18px; padding: 24px; }
+.at-estilo__tenho-cab { display: flex; flex-direction: column; gap: 6px; }
+.at-estilo__ups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.at-estilo__ups .at-estilo__upload { height: 100%; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px; }
+.at-estilo__ups .at-estilo__upload-go { margin-left: 0; margin-top: auto; }
+.at-estilo__tenho-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.at-estilo__tenho-campos { display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 1100px) { .at-estilo__ups, .at-estilo__tenho-2 { grid-template-columns: minmax(0, 1fr); } }
+.at-estilo__sub--miuda { font-size: 13px; color: var(--mute2); }

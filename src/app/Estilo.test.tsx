@@ -106,13 +106,17 @@ describe('3 estilos e design system', () => {
     await clicar('Tradição')
   }
 
-  test('sem nenhuma referência ou sem sentimento não propõe; uma referência já basta', async () => {
+  // Luiz (29/11/2026): o botão só aparece depois da conversa (referência e sentimento); antes, o que pisca é onde responder.
+  test('"Mostrar 3 estilos" só aparece com referência e sentimento; antes, pisca o lugar de responder', async () => {
     const { est } = montarCompleto()
-    await clicar('Mostrar 3 estilos')
-    expect(screen.getByRole('alert')).toHaveTextContent('pelo menos 1 referência')
+    expect(screen.queryByRole('button', { name: 'Mostrar 3 estilos' })).toBeNull()
+    expect(document.querySelector('.at-estilo__barra')).toHaveClass('at-estilo__chama')
     await colar('aesop.com')
-    await clicar('Mostrar 3 estilos')
-    expect(screen.getByRole('alert')).toHaveTextContent('jeito que o seu cliente deve se sentir')
+    expect(screen.queryByRole('button', { name: 'Mostrar 3 estilos' })).toBeNull()
+    expect(document.querySelector('.at-estilo__barra')).not.toHaveClass('at-estilo__chama')
+    expect(screen.getByRole('group', { name: 'O que o cliente deve sentir' })).toHaveClass('at-estilo__chama')
+    await clicar('Confiança')
+    expect(screen.getByRole('button', { name: 'Mostrar 3 estilos' })).toHaveClass('at-estilo__chama')
     expect(est.pedidos).toHaveLength(0)
   })
 

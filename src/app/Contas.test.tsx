@@ -39,7 +39,7 @@ test('voltar, abas e pagamentos opcionais', async () => {
   await clicar('Abrir o site →')
   await clicar('← Voltar')
   expect(screen.getByText('PASSO 1 DE 5')).toBeInTheDocument()
-  await clicar(/Pagamentos/)
+  await clicar(/^4\s*Pagamentos/)
   expect(screen.getByText('Você não precisa fazer isso agora.')).toBeInTheDocument()
   await clicar('Último passo →')
   expect(onContinuar).toHaveBeenCalled()
@@ -84,7 +84,7 @@ test('"Próxima conta →" sem sinal de pronta não marca a conta como feita', a
   await clicar('Abrir o site →')
   for (let i = 0; i < 3; i++) await clicar('Fiz isso →')
   await clicar('Próxima conta →')
-  expect(screen.getByRole('button', { name: /GitHub/ })).not.toHaveClass('at-contas__aba--feita')
+  expect(screen.getByRole('button', { name: /^1\s*GitHub/ })).not.toHaveClass('at-contas__aba--feita')
 })
 
 test('sem detecção (adaptador indisponível) nada é dado como pronto', async () => {
@@ -176,15 +176,34 @@ test('Voltar e Fiz isso ficam fixos no rodapé, depois de "Não consegui" e da a
 
 // Luiz, 24/11/2026: tela das contas em toda a largura (sem a moldura cinza), sem o logo repetido e sem a lista de passos da
 // instalação à esquerda; as contas viram bolinhas em linha, ligadas, no topo.
-test('tela larga: sem moldura, sem logo nem passos da instalação; as contas são uma trilha de bolinhas no topo', () => {
+// Luiz, 29/11/2026 (opção A do quadro): trilha das contas em pé, à esquerda, ao lado do site; só o passo da vez na frente.
+// O que é cada conta, para que o Atlas usa e quanto custa saem da frente e vão para a gaveta "Saber mais" (nada se perde).
+test('tela limpa: as contas numa trilha em pé, com o papel de cada uma; só o passo da vez e o botão sempre embaixo', () => {
   const { container } = render(<TemaProvider><Contas contas={criarContasFixture()} onContinuar={() => {}} /></TemaProvider>)
   expect(container.querySelector('.at-ativ-fundo')).toBeNull()
   expect(container.querySelector('.at-ativ__lado')).toBeNull()
-  expect(screen.queryByText('Confirmar e-mail')).toBeNull()
   const trilha = screen.getByRole('list', { name: 'As contas' })
   expect(trilha).toHaveClass('at-contas__trilha')
   expect(trilha.querySelectorAll('li')).toHaveLength(4)
-  expect(trilha.querySelectorAll('.at-contas__conector')).toHaveLength(3)
+  expect(trilha).toHaveTextContent('O cofre')
+  expect(trilha).toHaveTextContent('O caderno')
+  expect(trilha).toHaveTextContent('A vitrine')
+  expect(trilha).toHaveTextContent('Só se for vender')
+  // a explicação longa não fica mais na frente
+  expect(screen.queryByText(/É onde fica guardado o seu sistema/)).toBeNull()
+})
+
+test('"Saber mais" abre a gaveta da direita com o que é a conta, para que o Atlas usa e quanto custa', async () => {
+  montar()
+  await clicar('Saber mais sobre o Supabase')
+  const gaveta = screen.getByRole('dialog', { name: 'Sobre o Supabase' })
+  expect(gaveta).toHaveTextContent('O Supabase é um caderno.')
+  expect(gaveta).toHaveTextContent(/o nome dos clientes, os horários marcados/)
+  expect(gaveta).toHaveTextContent(/PARA QUE O ATLAS USA/)
+  expect(gaveta).toHaveTextContent(/QUANTO CUSTA/)
+  expect(gaveta).toHaveTextContent(/O Atlas nunca vê a sua senha/)
+  await clicar('Fechar a explicação')
+  expect(screen.queryByRole('dialog', { name: 'Sobre o Supabase' })).toBeNull()
 })
 
 test('"Já tenho conta": pula a criação de cada conta e, na última, segue para ligar', async () => {

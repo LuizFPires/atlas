@@ -37,6 +37,8 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   const [ajuda, setAjuda] = useState(false)
   const [video, setVideo] = useState(false)
   const [detectada, setDetectada] = useState<IdConta | null>(null)
+  // Gaveta "Saber mais" (Luiz, 29/11/2026): a explicação de cada conta sai da frente, mas continua a um clique.
+  const [sobre, setSobre] = useState<IdConta | null>(null)
 
   const contaRef = useRef(0) // conta atual, sempre em dia: resultados de outra conta são ignorados
   const trocarConta = (n: number) => { contaRef.current = n; setConta(n) }
@@ -119,67 +121,67 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
     <div className="at-contas-tela">
       <div className="at-contas">
         <section className="at-contas__corpo">
-          {/* As contas em linha, ligadas, no topo (Luiz, 24/11/2026): mais largura para o site ao lado. */}
-          <ol className="at-contas__trilha" aria-label="As contas">
-            {CONTAS.map((x, i) => (
-              <li key={x.id}>
-                {i > 0 && <span className={`at-contas__conector${feitas[CONTAS[i - 1].id] ? ' at-contas__conector--feito' : ''}`} aria-hidden="true" />}
-                <button type="button" className={`at-contas__aba ${i === conta ? 'at-contas__aba--atual' : ''} ${feitas[x.id] ? 'at-contas__aba--feita' : ''}`} aria-current={i === conta ? 'step' : undefined} onClick={() => ir(i)}>
-                  <span className="at-contas__aba-bola">{feitas[x.id] ? <Icone nome="check" tamanho={12} /> : i + 1}</span>
-                  {x.nome}
-                </button>
-              </li>
-            ))}
-          </ol>
           <div className={`at-contas__grade ${navegador && !c.opcional ? 'at-contas__grade--nav' : ''}`}>
-            <div className="at-claude__col">
-              <div className="at-claude__cab">
+            {/* Opção A do quadro (Luiz, 29/11/2026): trilha em pé, só o passo da vez e o botão sempre embaixo, sem rolar. */}
+            <div className="at-claude__col at-contas__col">
+              <ol className="at-contas__trilha at-contas__trilha--pe" aria-label="As contas">
+                {CONTAS.map((x, i) => (
+                  <li key={x.id} className={`${i === conta ? 'at-contas__item--atual' : ''} ${feitas[x.id] ? 'at-contas__item--feito' : ''}`}>
+                    {i > 0 && <span className={`at-contas__conector${feitas[CONTAS[i - 1].id] ? ' at-contas__conector--feito' : ''}`} aria-hidden="true" />}
+                    <button type="button" className={`at-contas__aba ${i === conta ? 'at-contas__aba--atual' : ''} ${feitas[x.id] ? 'at-contas__aba--feita' : ''}`} aria-current={i === conta ? 'step' : undefined} onClick={() => ir(i)}>
+                      <span className="at-contas__aba-bola">{feitas[x.id] ? <Icone nome="check" tamanho={12} /> : i + 1}</span>
+                      <span className="at-contas__aba-txt"><b>{x.nome}</b><small>{x.papel}{feitas[x.id] ? ' · ligado' : ''}</small></span>
+                    </button>
+                    <button type="button" className="at-contas__info" aria-label={`Saber mais sobre o ${x.id === 'hosp' ? 'Vercel' : x.nome}`} title="O que é e para que serve" onClick={() => setSobre(x.id)}><Icone nome="info" tamanho={18} /></button>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="at-contas__agora">
                 <span className="at-claude__rotulo">CONTA {conta + 1} DE {CONTAS.length} · {c.nome.toUpperCase()}</span>
-                <h1>{c.oque}</h1>
-                <span className="at-ativ__txt">{c.porque}</span>
-              </div>
-              {!c.opcional && !feitas[c.id] && (
-                <button type="button" className="at-contas__jatenho" onClick={jaTenho}>
-                  <Icone nome="check" tamanho={16} /><span><b>Já tenho conta {c.id === 'hosp' ? 'na Vercel' : `no ${c.nome}`}</b><small>Pular a criação. No fim, o Atlas só liga a sua conta a este computador.</small></span>
-                </button>
-              )}
-
-              {!c.opcional && p && (
-                <>
-                  <CartaoPasso passo={p} n={passo + 1} total={c.passos.length} />
-                  {navegador && passo === 0 && <p className="at-contas__aqui"><Icone nome="seta" tamanho={16} /> O site do {c.id === 'hosp' ? 'Vercel' : c.nome} já está aberto aqui ao lado: é ali que você clica. Se preferir, use "Abrir no meu navegador".</p>}
-                  {detectada === c.id && <p className="at-contas__detectada" role="status"><Icone nome="check" tamanho={16} /> O Atlas viu sozinho: a sua conta do {c.nome} está pronta.</p>}
-                  {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
-                  <button type="button" className="at-ativ__link at-claude__nao-consegui" onClick={() => setAjuda(!ajuda)} aria-expanded={ajuda}>Não consegui fazer este passo</button>
-                  {ajuda && (
-                    <div className="at-claude__ajuda">
-                      <b>Tudo bem, acontece com todo mundo.</b>
-                      <div className="at-claude__ajuda-acoes">
-                        {VIDEOS[c.id] && <Botao onClick={() => setVideo(true)}><Icone nome="play" tamanho={16} /> Ver este passo em vídeo (40 s)</Botao>}
-                        <Botao variante="secundario" onClick={() => onPedirAjuda?.({ origem: 'F04', conta: c.nome, passo: passo + 1, totalPassos: c.passos.length, print: { url: p.site.url, titulo: p.site.titulo, botaoCerto: p.site.itens.find((i) => i.destaque)?.txt } })}><Icone nome="ajuda" tamanho={16} /> Pedir ajuda ao Atlas (mande um print)</Botao>
-                      </div>
-                    </div>
-                  )}
-                  {/* Rodapé fixo (Luiz, 24/11/2026): Voltar e Fiz isso sempre no mesmo lugar, dá para clicar em sequência sem mexer o mouse. */}
-                  <div className="at-ativ__rodape at-claude__acoes at-contas__fixo">
-                    <Botao variante="secundario" onClick={voltar} disabled={conta === 0 && passo === 0}>← Voltar</Botao>
-                    {fim ? <Botao onClick={onContinuar}>Último passo →</Botao> : <Botao onClick={() => void avancar()}>{passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
-                  </div>
-                </>
-              )}
-
-              {c.opcional && (
-                <>
+                {!c.opcional && p && (
+                  <>
+                    <CartaoPasso passo={p} n={passo + 1} total={c.passos.length} />
+                    {navegador && passo === 0 && <p className="at-contas__aqui"><Icone nome="seta" tamanho={16} /> O site já está aberto aqui ao lado: é ali que você clica.</p>}
+                    {detectada === c.id && <p className="at-contas__detectada" role="status"><Icone nome="check" tamanho={16} /> O Atlas viu sozinho: a sua conta do {c.nome} está pronta.</p>}
+                    {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
+                  </>
+                )}
+                {c.opcional && (
                   <div className="at-contas__opcional">
                     <b>{TEXTO_OPCIONAL.titulo}</b>
                     <span className="at-ativ__txt">{TEXTO_OPCIONAL.texto}</span>
                   </div>
-                  <div className="at-ativ__rodape at-claude__acoes at-contas__fixo">
-                    <Botao onClick={onContinuar}>Último passo →</Botao>
-                    <span className="at-ativ__txt">{TEXTO_OPCIONAL.nota}</span>
+                )}
+              </div>
+
+              {ajuda && !c.opcional && (
+                <div className="at-claude__ajuda">
+                  <b>Tudo bem, acontece com todo mundo.</b>
+                  <div className="at-claude__ajuda-acoes">
+                    {VIDEOS[c.id] && <Botao onClick={() => setVideo(true)}><Icone nome="play" tamanho={16} /> Ver este passo em vídeo (40 s)</Botao>}
+                    <Botao variante="secundario" onClick={() => onPedirAjuda?.({ origem: 'F04', conta: c.nome, passo: passo + 1, totalPassos: c.passos.length, print: { url: p.site.url, titulo: p.site.titulo, botaoCerto: p.site.itens.find((i) => i.destaque)?.txt } })}><Icone nome="ajuda" tamanho={16} /> Pedir ajuda ao Atlas (mande um print)</Botao>
                   </div>
-                </>
+                </div>
               )}
+
+              {/* Rodapé fixo (Luiz, 24/11 e 29/11/2026): sempre à vista, sem rolar; os atalhos pequenos ficam logo acima. */}
+              <div className="at-contas__pe">
+                {!c.opcional && (
+                  <div className="at-contas__links">
+                    {!feitas[c.id] && <button type="button" className="at-ativ__link" onClick={jaTenho}>Já tenho conta {c.id === 'hosp' ? 'na Vercel' : `no ${c.nome}`}</button>}
+                    <button type="button" className="at-ativ__link at-claude__nao-consegui" onClick={() => setAjuda(!ajuda)} aria-expanded={ajuda}>Não consegui fazer este passo</button>
+                  </div>
+                )}
+                <div className="at-ativ__rodape at-claude__acoes at-contas__fixo">
+                  {c.opcional
+                    ? <><span className="at-ativ__txt">{TEXTO_OPCIONAL.nota}</span><Botao onClick={onContinuar}>Último passo →</Botao></>
+                    : <>
+                        <Botao variante="secundario" onClick={voltar} disabled={conta === 0 && passo === 0}>← Voltar</Botao>
+                        {fim ? <Botao onClick={onContinuar}>Último passo →</Botao> : <Botao onClick={() => void avancar()}>{passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
+                      </>}
+                </div>
+              </div>
             </div>
             {navegador && !c.opcional
               ? <NavegadorEmbutido navegador={navegador} conta={c.id} onPronta={prontaNoSite} />
@@ -187,6 +189,26 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
           </div>
         </section>
       </div>
+      {sobre && (() => {
+        const x = CONTAS.find((k) => k.id === sobre)!
+        const nome = x.id === 'hosp' ? 'Vercel' : x.nome
+        return (
+          <div className="at-contas__gaveta-fundo" onClick={() => setSobre(null)}>
+            <aside role="dialog" aria-modal="true" aria-label={`Sobre o ${nome}`} className="at-contas__gaveta" onClick={(e) => e.stopPropagation()}>
+              <div className="at-contas__gaveta-cab">
+                <span className="at-claude__rotulo">{x.papel.toUpperCase()} · {nome.toUpperCase()}</span>
+                <button type="button" className="at-contas__gaveta-x" aria-label="Fechar a explicação" onClick={() => setSobre(null)}><Icone nome="x" tamanho={18} /></button>
+              </div>
+              <h2>{x.oque}</h2>
+              <p>{x.porque}</p>
+              <section><span className="at-claude__rotulo">PARA QUE O ATLAS USA</span><p>{x.usa}</p></section>
+              <section><span className="at-claude__rotulo">QUANTO CUSTA</span><p>{x.custo}</p></section>
+              <section><span className="at-claude__rotulo">A SUA SENHA</span><p>A conta é sua, em seu nome. O Atlas nunca vê a sua senha: ele só confere, neste computador, se a conta está ligada.</p></section>
+              {x.id === c.id && !c.opcional && p && p.calma && <section><span className="at-claude__rotulo">ESTE PASSO</span><p>{p.calma}</p></section>}
+            </aside>
+          </div>
+        )
+      })()}
       {video && VIDEOS[c.id] && (
         <div className="at-claude__video-fundo" onClick={() => setVideo(false)}>
           <div role="dialog" aria-modal="true" aria-label={`Conta do ${c.id === 'hosp' ? 'Vercel' : c.nome} em vídeo`} className="at-claude__video" onClick={(e) => e.stopPropagation()}>
