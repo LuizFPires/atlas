@@ -2,7 +2,7 @@
 // R$ 590 / US$ 590 cada, pagamento único; no anual, Team leva 1 e Master leva 2 sem pagar. O app que é seu vira uma obra sua.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bolinha, CampoFalado } from '../ui'
-import { prateleira, ROTULO_FORMATO } from '../web/conteudo'
+import { prateleira as CATALOGO, ROTULO_FORMATO } from '../web/conteudo'
 import { dinheiro } from '../web/planos'
 import { textoDaTrava } from './explicar-trava'
 import type { PonteAppsProntos, SegmentoApp, SituacaoApps } from './apps-prontos'
@@ -13,6 +13,8 @@ interface Props {
   abrirPagamento: (url: string) => Promise<void>
   /** O app já é seu: montar como obra (pasta nova em Atlas/Obras) com o nome do negócio. */
   onMontar?: (segmento: SegmentoApp, nome: string) => Promise<string | void>
+  /** Só para o administrador do Atlas: mandar uma obra (construída aqui, antes de ir ao ar) para a prateleira. */
+  prateleira?: { obras: () => Promise<string[]>; enviar: (pasta: string, segmento: SegmentoApp) => Promise<{ arquivos: number }> }
 }
 
 /** A frase do servidor (já em português de leigo) aparece como veio; código interno passa pela explicação das travas. */
@@ -21,7 +23,7 @@ const frase = (e: unknown, oQue: string) => { const m = e instanceof Error ? e.m
 const ESPERA_MS = 5000
 const ESPERA_MAX = 120 // ~10 minutos conferindo se o pagamento passou
 
-export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
+export function AppsProntos({ apps, abrirPagamento, onMontar, prateleira }: Props) {
   const [s, setS] = useState<SituacaoApps | null>(null)
   const [falhou, setFalhou] = useState(false)
   const [aviso, setAviso] = useState('')
@@ -101,7 +103,7 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
       </p>
       {aviso && <p role="status" className="at-prontos__aviso">{aviso}</p>}
       <div className="at-prontos__grade">
-        {prateleira.map((x) => {
+        {CATALOGO.map((x) => {
           const seg = x.segmento as SegmentoApp
           return (
             <section key={seg} className={`at-prontos__card${meu(seg) ? ' at-prontos__card--meu' : ''}`}>
@@ -131,7 +133,38 @@ export function AppsProntos({ apps, abrirPagamento, onMontar }: Props) {
           )
         })}
       </div>
+      <p className="at-prontos__nota"><b>Como chega:</b> o app vem construído e pronto para usar na sua empresa, ainda fora do ar. Colocar no ar é com você, com as suas contas (endereço na internet, app no celular, nas lojas): o Atlas guia cada passo, como em qualquer obra.</p>
+      {s.admin && prateleira && <EnvioPrateleira prateleira={prateleira} />}
       <p className="at-prontos__nota"><b>Uma coisa justa de dizer:</b> cada app pronto é de uma empresa só, a sua. Dividir o acesso é dividir os mesmos dados (clientes, vendas, agenda) com quem usar junto.</p>
     </main>
+  )
+}
+
+/** Só o administrador: a obra construída no Atlas (até antes de ir ao ar) vai para a prateleira. */
+function EnvioPrateleira({ prateleira }: { prateleira: NonNullable<Props['prateleira']> }) {
+  const [obras, setObras] = useState<string[]>([])
+  const [pasta, setPasta] = useState('')
+  const [seg, setSeg] = useState<SegmentoApp | ''>('')
+  const [estado, setEstado] = useState<{ indo: boolean; recado: string }>({ indo: false, recado: '' })
+  useEffect(() => { let vivo = true; void prateleira.obras().then((o) => { if (vivo) setObras(o) }, () => {}); return () => { vivo = false } }, [prateleira])
+  const enviar = async () => {
+    if (!pasta || !seg || estado.indo) return
+    setEstado({ indo: true, recado: 'Mandando os arquivos da obra…' })
+    try {
+      const r = await prateleira.enviar(pasta, seg)
+      setEstado({ indo: false, recado: `Pronto: ${r.arquivos} arquivos na prateleira. Quem comprar este app recebe esta versão.` })
+    } catch (e) { setEstado({ indo: false, recado: frase(e, 'Não consegui mandar agora.') }) }
+  }
+  return (
+    <section className="at-prontos__envio" aria-label="Mandar uma obra para a prateleira">
+      <h2>Mandar uma obra para a prateleira</h2>
+      <p>Só você vê isto. Construa o app no Atlas até antes de colocar no ar e mande aqui: quem comprar recebe esta obra e coloca no ar com as contas dele.</p>
+      <div className="at-prontos__envio-linha">
+        <label>Obra<select value={pasta} onChange={(e) => setPasta(e.target.value)}><option value="">Escolha</option>{obras.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>
+        <label>Ramo na prateleira<select value={seg} onChange={(e) => setSeg(e.target.value as SegmentoApp)}><option value="">Escolha</option>{CATALOGO.map((x) => <option key={x.segmento} value={x.segmento}>{x.nome}</option>)}</select></label>
+        <button type="button" className="at-prontos__acao at-prontos__acao--compra" disabled={!pasta || !seg || estado.indo} onClick={() => void enviar()}>Mandar para a prateleira</button>
+      </div>
+      {estado.recado && <p role="status">{estado.recado}</p>}
+    </section>
   )
 }

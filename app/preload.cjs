@@ -37,7 +37,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   // Compra de dentro do app: o processo principal só abre a página de pagamento da Stripe.
   pagamento: { abrir: (url) => chamar('atlas:pagamento:abrir', String(url)) },
   // M82: o app pronto que é do cliente vira uma obra nova (o processo principal busca os arquivos no servidor e grava).
-  appsProntos: { montar: (segmento, nome) => chamar('atlas:prontos:montar', String(segmento), String(nome)) },
+  appsProntos: { montar: (segmento, nome) => chamar('atlas:prontos:montar', String(segmento), String(nome)), enviar: (pasta, segmento) => chamar('atlas:prontos:enviar', String(pasta), String(segmento)) },
   // Código do link de instalação chegando com o app já aberto (atlas://ativar?t=...): o processo principal valida e avisa a tela.
   aoReceberLink: (aviso) => { ipcRenderer.on('atlas:link', (_e, t) => { if (typeof aviso === 'function') aviso(String(t)) }) },
   // Chamadas ao servidor de licenças pelo processo principal (a tela em file:// é barrada pelo CORS). Rota e cabeçalhos são revalidados lá.

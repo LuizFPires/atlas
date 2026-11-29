@@ -1,6 +1,6 @@
 // Roteador das APIs S4 (sem dependência de Deno: testável com Request/Response padrão).
 import { abrirLink, baixarInstalador, reenviarParaComputador } from './abertura.ts'
-import { type CarregarApp, comprarAppPronto, comprarAppProntoPortal, entregarAppPronto, pegarAppIncluso, pegarAppInclusoPortal, situacaoAppsProntos, situacaoAppsProntosPortal } from './apps-prontos.ts'
+import { type CarregarApp, comprarAppPronto, comprarAppProntoPortal, entregarAppPronto, enviarArquivoPrateleira, iniciarEnvioPrateleira, type PortaPrateleira, publicarEnvioPrateleira, pegarAppIncluso, pegarAppInclusoPortal, situacaoAppsProntos, situacaoAppsProntosPortal } from './apps-prontos.ts'
 import { assinaturaDaObra, registrarObraPublicada } from './obras-assinatura.ts'
 import { resumoDaLicenca } from './licenca-resumo.ts'
 import { registrarCasoAjuda } from './ajuda-caso.ts'
@@ -36,6 +36,8 @@ export interface Contexto {
   carregarKit: CarregarKit
   /** M82: arquivos dos apps prontos (pasta privada). Sem ele, a entrega responde "em preparo". */
   carregarApp?: CarregarApp
+  /** Mandar obras para a prateleira (pasta privada apps-prontos, rascunho em _rascunho/). */
+  prateleira?: PortaPrateleira
   /** Atualização automática do app: manifesto + endereço temporário do .exe. Ausente = "nada a atualizar". */
   atualizacao?: FontesAtualizacao
   /** Links provisórios do protótipo (pasta privada). Ausente = "link indisponível". */
@@ -304,7 +306,18 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         return json(await assinaturaDaObra(ctx.deps, s('chave')), 200, { 'Cache-Control': 'public, max-age=900' })
       // M82: apps prontos dentro do Atlas (situação, pegar o incluso no anual, comprar). Licença pela credencial do computador.
       case '/apps-prontos/situacao':
-        return json(await situacaoAppsProntos(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }), 200, { 'Cache-Control': 'no-store' })
+        return json(await situacaoAppsProntos(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }, ctx.admin?.emailsAdmin ?? []), 200, { 'Cache-Control': 'no-store' })
+      // Mandar uma obra para a prateleira (só o administrador): rascunho → arquivos → publicar.
+      case '/apps-prontos/envio/iniciar':
+      case '/apps-prontos/envio/arquivo':
+      case '/apps-prontos/envio/publicar': {
+        if (!ctx.prateleira) return json({ erro: 'prateleira_indisponivel', mensagem: 'A prateleira não está ligada no servidor.' }, 503)
+        const dp = { ...ctx.deps, emailsAdmin: ctx.admin?.emailsAdmin ?? [], prateleira: ctx.prateleira }
+        const cred = { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, segmento: s('segmento') }
+        if (rota === '/apps-prontos/envio/iniciar') return json(await iniciarEnvioPrateleira(dp, cred))
+        if (rota === '/apps-prontos/envio/arquivo') return json(await enviarArquivoPrateleira(dp, { ...cred, caminho: s('caminho'), conteudo: (b as Record<string, unknown>).conteudo, base64: (b as Record<string, unknown>).base64 }))
+        return json(await publicarEnvioPrateleira(dp, cred))
+      }
       case '/apps-prontos/pegar':
         return json(await pegarAppIncluso(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, segmento: s('segmento') }))
       case '/apps-prontos/comprar':

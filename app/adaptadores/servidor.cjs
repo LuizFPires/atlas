@@ -22,7 +22,9 @@ const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/at
   // M82: apps prontos dentro do Atlas.
   '/apps-prontos/situacao', '/apps-prontos/pegar', '/apps-prontos/comprar', '/apps-prontos/entregar',
   // Regra B: o "Colocar no ar" registra a obra no servidor do Atlas.
-  '/obras/registrar']
+  '/obras/registrar',
+  // Só o administrador: mandar uma obra para a prateleira.
+  '/apps-prontos/envio/iniciar', '/apps-prontos/envio/arquivo', '/apps-prontos/envio/publicar']
 const MAX_CORPO = 20_000
 const MAX_RESPOSTA = 20_000
 // Limites próprios: as telas do protótipo sobem (até 1,5 MB), a foto de referência desce (até ~2,8 MB em base64) e a lista de
@@ -34,6 +36,7 @@ const LIMITES = {
   '/status-obras/publicar': { corpo: 80_000, resposta: MAX_RESPOSTA },
   // M82: os arquivos do app pronto descem de uma vez (código do app; imagens em base64).
   '/apps-prontos/entregar': { corpo: MAX_CORPO, resposta: 25_000_000 },
+  '/apps-prontos/envio/arquivo': { corpo: 12_000_000, resposta: MAX_RESPOSTA },
 }
 
 function enderecoDaApi(bruto) {
@@ -60,7 +63,7 @@ function criarServidor({ api = process.env.ATLAS_API_URL, buscar = globalThis.fe
       const disp = cabecalhos && typeof cabecalhos === 'object' ? cabecalhos['X-Atlas-Dispositivo'] : undefined
       if (typeof disp === 'string' && disp && disp.length <= 500 && !/[\r\n]/.test(disp)) headers['X-Atlas-Dispositivo'] = disp
       try {
-        const r = await buscar(`${base}${rota}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(rota === '/celular/projeto' || rota === '/celular/referencia' || rota === '/apps-prontos/entregar' ? 60_000 : 15_000), headers, body: texto })
+        const r = await buscar(`${base}${rota}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(rota === '/celular/projeto' || rota === '/celular/referencia' || rota === '/apps-prontos/entregar' || rota === '/apps-prontos/envio/arquivo' ? 60_000 : 15_000), headers, body: texto })
         return { status: r.status, corpo: (await r.text()).slice(0, lim.resposta) }
       } catch { throw new Error('sem-conexao') }
     },

@@ -30,7 +30,7 @@ export type TextosVendas = {
   testar: { mono: string; titulo: string; texto: string; limites: string; video: string }
   etapas: Array<{ n: string; nome: string; txt: string }>
   etapasNota: string
-  prontoPreco: { gratis: string; dentro: string; tela: (nome: string, n: number) => string }
+  prontoPreco: { gratis: string; dentro: string; comoChega: string; tela: (nome: string, n: number) => string }
   fala: { mono: string; titulo: string; texto: string; ouvindo: string; citacao: string; entendeu: string }
   recebeCab: { mono: string; titulo: string }
   recebe: Array<{ t: string; d: string }>
@@ -77,7 +77,7 @@ const pt: TextosVendas = {
   como: { mono: 'Depois dos seus 3 passos', titulo: 'O Atlas faz o resto, da ideia até o sistema no ar.', texto: 'E ainda testa a sua ideia com pessoas antes de construir, para você saber se o mercado quer.' },
   etapas: PT.etapas,
   etapasNota: PT.etapasNota,
-  prontoPreco: { gratis: 'Inclusos no Team anual (1 app) e no Master anual (2 apps).', dentro: 'Você escolhe e pega o seu dentro do Atlas (em breve).', tela: (nome, n) => `${nome}: tela ${n} do app de exemplo` },
+  prontoPreco: { gratis: 'Inclusos no Team anual (1 app) e no Master anual (2 apps).', dentro: 'Você escolhe e pega o seu dentro do Atlas (em breve).', comoChega: 'Como chega: o app vem construído e pronto para usar na sua empresa, ainda fora do ar. Colocar no ar é com você, com as suas contas (endereço na internet, app nas lojas), e o Atlas guia cada passo.', tela: (nome, n) => `${nome}: tela ${n} do app de exemplo` },
   fala: { mono: 'Você não precisa digitar', titulo: 'Fale como se estivesse com um amigo na mesa de um restaurante.', texto: 'Tudo no Atlas pode ser falado: o que você quer, o que mudar, o que não ficou bom. Ele entende, escreve e mostra para você conferir.', ouvindo: 'Ouvindo… 0:18', citacao: 'Olha, hoje o pessoal marca pelo WhatsApp e vira uma bagunça. Queria que o cliente escolhesse o barbeiro e o horário sozinho, e que eu visse tudo no meu celular.', entendeu: 'O Atlas entendeu: agenda online com escolha de barbeiro e painel do dono.' },
   recebeCab: { mono: 'O que você recebe', titulo: 'Tudo o que precisa para construir quantos sistemas quiser.' },
   recebe: PT.recebe,
@@ -152,7 +152,7 @@ const en: TextosVendas = {
     { n: '5', nome: 'Changes', txt: 'Want to change something? Just ask, out loud. It goes live when you approve.' },
   ],
   etapasNota: 'You just check and approve. On your first project, you connect your accounts (GitHub, Supabase and Vercel) with one click each; Atlas shows you where.',
-  prontoPreco: { gratis: 'Included on Team yearly (1 app) and Master yearly (2 apps).', dentro: 'You pick and get yours inside Atlas (coming soon).', tela: (nome, n) => `${nome}: screen ${n} of the example app` },
+  prontoPreco: { gratis: 'Included on Team yearly (1 app) and Master yearly (2 apps).', dentro: 'You pick and get yours inside Atlas (coming soon).', comoChega: 'How it arrives: the app comes built and ready to use in your business, not live yet. Going live is up to you, with your own accounts (web address, app stores), and Atlas guides every step.', tela: (nome, n) => `${nome}: screen ${n} of the example app` },
   fala: { mono: 'No typing needed', titulo: 'Talk like you’re chatting with a friend over dinner.', texto: 'Everything in Atlas can be spoken: what you want, what to change, what you don’t like. It understands, writes it down and shows you to check.', ouvindo: 'Listening… 0:18', citacao: 'Right now people book by text and it’s a mess. I want customers to pick the barber and the time on their own, and I want to see everything on my phone.', entendeu: 'Atlas got it: online booking with barber choice and an owner dashboard.' },
   recebeCab: { mono: 'What you get', titulo: 'Everything you need to build as many systems as you want.' },
   recebe: [

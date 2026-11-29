@@ -114,7 +114,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
       <section id="pronto" className="v-sec">
         <div className="v-cab"><span className="v-mono">{T.pronto.mono}</span><h2>{T.pronto.titulo}</h2><p>{T.pronto.texto}</p></div>
         <VitrineProntos itens={T.prateleira} telas={TELAS_PRONTO} en={en} verPlanos={en ? 'See the plans' : 'Ver os planos'} />
-        <p className="v-pronto-aviso"><b>{T.prontoPreco.gratis}</b> {T.prontoPreco.dentro} <b>{T.pronto.avisoNegrito}</b> {T.pronto.aviso}</p>
+        <p className="v-pronto-aviso"><b>{T.prontoPreco.gratis}</b> {T.prontoPreco.dentro} {T.prontoPreco.comoChega} <b>{T.pronto.avisoNegrito}</b> {T.pronto.aviso}</p>
       </section>
 
       <section id="como-funciona" className="v-sec v-band">

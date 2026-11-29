@@ -4,7 +4,7 @@ import { cabecalhoDispositivo, lerAtivacao } from './ativacao-api'
 import type { PonteDesktop } from './ponte'
 
 export type SegmentoApp = 'barbearia' | 'restaurante' | 'mercearia' | 'academia'
-export interface SituacaoApps { valor: number; moeda: 'brl' | 'usd'; inclusos: number; inclusos_usados: number; meus: Array<{ segmento: SegmentoApp; origem: 'compra' | 'incluso' }>; /** os que já podem ser pegos ou comprados (os outros: em breve) */ disponiveis?: SegmentoApp[] }
+export interface SituacaoApps { valor: number; moeda: 'brl' | 'usd'; inclusos: number; inclusos_usados: number; meus: Array<{ segmento: SegmentoApp; origem: 'compra' | 'incluso' }>; /** os que já podem ser pegos ou comprados (os outros: em breve) */ disponiveis?: SegmentoApp[]; /** administrador do Atlas */ admin?: boolean }
 export interface PonteAppsProntos {
   situacao(): Promise<SituacaoApps>
   /** Pega um app incluso no plano anual. */

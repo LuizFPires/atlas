@@ -85,3 +85,25 @@ test('app ainda em preparo: aparece com "Em breve", sem botão de pegar nem de c
   expect(screen.queryByRole('button', { name: 'Pegar o meu: Academia' })).toBeNull()
   expect(screen.getAllByText('EM BREVE')).toHaveLength(3)
 })
+
+// Luiz, 28/11/2026: os apps prontos são construídos no próprio Atlas e o administrador manda a obra para a prateleira.
+test('administrador: escolhe a obra e o ramo e manda para a prateleira', async () => {
+  const enviar = vi.fn(async () => ({ arquivos: 42 }))
+  render(<AppsProntos apps={criarAppsProntosFixture({ ...situacao(), admin: true })} abrirPagamento={vi.fn()} prateleira={{ obras: async () => ['barbearia-do-ze', 'outra'], enviar }} />)
+  fireEvent.change(await screen.findByLabelText('Obra'), { target: { value: 'barbearia-do-ze' } })
+  fireEvent.change(screen.getByLabelText('Ramo na prateleira'), { target: { value: 'barbearia' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Mandar para a prateleira' }))
+  await waitFor(() => expect(enviar).toHaveBeenCalledWith('barbearia-do-ze', 'barbearia'))
+  expect(await screen.findByText(/42 arquivos/)).toBeInTheDocument()
+})
+
+test('quem não é administrador não vê a parte de mandar para a prateleira', async () => {
+  render(<AppsProntos apps={criarAppsProntosFixture(situacao())} abrirPagamento={vi.fn()} prateleira={{ obras: async () => [], enviar: vi.fn() }} />)
+  await screen.findByRole('heading', { name: 'Barbearia' })
+  expect(screen.queryByRole('button', { name: 'Mandar para a prateleira' })).toBeNull()
+})
+
+test('deixa claro: o app pronto vem pronto para usar e quem coloca no ar é o cliente, com as contas dele', async () => {
+  render(<AppsProntos apps={criarAppsProntosFixture(situacao())} abrirPagamento={vi.fn()} />)
+  expect(await screen.findByText(/Colocar no ar é com você/)).toBeInTheDocument()
+})

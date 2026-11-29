@@ -25,6 +25,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:obras:criar': { celular: ['obra_nova'] },
   // M82: o celular pega/compra pelo servidor (Portal) e pede ao notebook para montar como obra.
   'atlas:prontos:montar': { celular: ['app_pronto'] },
+  'atlas:prontos:enviar': { excecao: 'Ferramenta só do administrador do Atlas: lê a pasta inteira de uma obra no computador e manda para a prateleira. Não faz a obra de nenhum cliente andar.' },
   'atlas:obras:abrir': { interno: 'abre a pasta no Explorador' },
   'atlas:obras:excluir': { excecao: 'Excluir uma obra não tem volta (vai para a Lixeira do computador). Fica no computador, com a confirmação na tela.' },
   'atlas:claude:login': { excecao: 'Entrar no Claude é sempre no site da Anthropic, no computador onde a obra roda (regra da Anthropic: o Atlas nunca faz o login do Claude por ninguém). O celular mostra o motivo e a Ajuda explica.' },

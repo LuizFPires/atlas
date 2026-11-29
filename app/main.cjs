@@ -309,6 +309,8 @@ handle('atlas:hash', () => hash())
 // Compra de dentro do app: abre no navegador do cliente SÓ a página de pagamento da Stripe (o endereço vem do servidor e é revalidado aqui).
 // M82: app pronto vira obra nova (arquivos do servidor, com a marca do cliente).
 handle('atlas:prontos:montar', (segmento, nome) => appPronto.montar(String(segmento), String(nome).slice(0, 80)))
+// Só o administrador (o servidor confere): manda a pasta de uma obra para a prateleira.
+handle('atlas:prontos:enviar', (pasta, segmento) => appPronto.enviarParaPrateleira(String(pasta), String(segmento)))
 handle('atlas:pagamento:abrir', (url) => abrirExterno(shell, String(url), HOSTS_PAGAMENTO))
 // Chamadas da tela ao servidor de licenças (ativação, licença): rota de lista fechada e base fixa, revalidadas em servidor.cjs.
 handle('atlas:servidor:postar', (rota, corpo, cabecalhos) => servidor.postar(rota, corpo, cabecalhos))
