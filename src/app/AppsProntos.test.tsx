@@ -90,7 +90,8 @@ test('app ainda em preparo: aparece com "Em breve", sem botão de pegar nem de c
 test('administrador: escolhe a obra e o ramo e manda para a prateleira', async () => {
   const enviar = vi.fn(async () => ({ arquivos: 42 }))
   render(<AppsProntos apps={criarAppsProntosFixture({ ...situacao(), admin: true })} abrirPagamento={vi.fn()} prateleira={{ obras: async () => ['barbearia-do-ze', 'outra'], enviar }} />)
-  fireEvent.change(await screen.findByLabelText('Obra'), { target: { value: 'barbearia-do-ze' } })
+  await screen.findByRole('option', { name: 'barbearia-do-ze' }) // a lista das obras chega depois
+  fireEvent.change(screen.getByLabelText('Obra'), { target: { value: 'barbearia-do-ze' } })
   fireEvent.change(screen.getByLabelText('Ramo na prateleira'), { target: { value: 'barbearia' } })
   fireEvent.click(screen.getByRole('button', { name: 'Mandar para a prateleira' }))
   await waitFor(() => expect(enviar).toHaveBeenCalledWith('barbearia-do-ze', 'barbearia'))
