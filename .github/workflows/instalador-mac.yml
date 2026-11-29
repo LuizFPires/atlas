@@ -14,9 +14,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['app/**', 'instalador/**', 'src/app/**', '.github/workflows/instalador-mac.yml']
+    paths: ['app/**', 'instalador/**', 'src/**', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', '.github/workflows/instalador-mac.yml']
   pull_request:
-    paths: ['app/**', 'instalador/**', 'src/app/**', '.github/workflows/instalador-mac.yml']
+    paths: ['app/**', 'instalador/**', 'src/**', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', '.github/workflows/instalador-mac.yml']
 
 permissions:
   contents: read
