@@ -287,6 +287,8 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
             <div className="at-estilo__tenho-campos">
               <CampoFalado rotulo="Ou conte as cores com as suas palavras" obs="(opcional)" valor={coresTxt} onChange={setCoresTxt} placeholder="Ex.: azul-marinho com detalhes dourados" />
               <CampoFalado rotulo="Link do manual ou do Figma" obs="(opcional)" valor={figma} onChange={setFigma} placeholder="figma.com/..." />
+              {/* Luiz (29/11/2026): o botão de seguir fica aqui, à vista, sem precisar rolar até o rodapé. */}
+              {!guardado && <Botao className={temIdentidade ? 'at-estilo__chama at-estilo__tenho-ir' : 'at-estilo__tenho-ir'} disabled={!temIdentidade || ocupado !== ''} onClick={usarIdentidade}>{ocupado === 'guardando' ? 'Guardando…' : 'Usar a minha identidade e seguir para o nome →'}</Botao>}
             </div>
           </div>
           {aviso && <p className="at-nova__erro" role="alert">{aviso}</p>}
@@ -345,9 +347,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
         {guardado && <Botao variante="secundario" onClick={() => setGuardado(null)}>← Escolher outro estilo</Botao>}
         {guardado
           ? <Botao onClick={() => onConcluir?.(guardado)}>Seguir para o nome →</Botao>
-          : modo === 'tenho'
-            ? <Botao disabled={!temIdentidade || ocupado !== ''} onClick={usarIdentidade}>{ocupado === 'guardando' ? 'Guardando…' : 'Usar a minha identidade e seguir para o nome →'}</Botao>
-            : null}
+          : null}
         <span>Vira o design system do seu sistema. Dá para ajustar depois.</span>
         {onAvancar && !guardado && <Botao variante="secundario" className="at-estilo__avancar" onClick={onAvancar}>Manter o visual de agora e seguir →</Botao>}
       </div>

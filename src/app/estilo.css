@@ -284,3 +284,15 @@
 .at-estilo__tela { margin: 0; display: flex; flex-direction: column; min-width: 0; }
 .at-estilo__tela figcaption { text-align: center; padding: 0 0 14px; font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mute2); }
 .at-estilo__passo .at-estilo__achado { min-height: 42px; }
+/* "Já tenho" sem rolar (Luiz, 29/11/2026): envios em faixas baixas, cores menores e o botão de seguir dentro do cartão. */
+.at-estilo__tenho { gap: 14px; padding: 20px 22px; }
+.at-estilo__ups .at-estilo__upload { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; }
+.at-estilo__ups .at-estilo__upload-go { margin-left: auto; margin-top: 0; }
+.at-estilo__ups .at-estilo__upload-txt span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.at-estilo__tenho .at-paleta { gap: 8px; }
+.at-estilo__tenho .at-paleta__vaga { padding: 6px 8px; }
+.at-estilo__tenho .at-paleta__amostra { width: 32px; height: 32px; }
+.at-estilo__tenho .at-paleta__sugestoes { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
+.at-estilo__tenho .at-paleta__sug { height: 30px; min-height: 0; aspect-ratio: auto; }
+.at-estilo__tenho-ir { margin-top: 4px; align-self: stretch; }
+.at-estilo__tenho { gap: 12px; padding: 16px 22px; } .at-estilo__tenho-cab { gap: 4px; }
