@@ -12,11 +12,14 @@ const montar = (ideia: PonteIdeia, onConcluir = vi.fn()) => {
 const roteiro = () => screen.getByRole('list', { name: 'Roteiro da conversa' })
 const topico = (nome: RegExp) => within(roteiro()).getByText(nome).closest('li')!
 
-test('o roteiro mostra os 7 tópicos; o 1º é o da vez e os outros esperam', () => {
+// Luiz (29/11/2026): o roteiro é só um guia para ler enquanto fala; nenhum tópico "da vez" (parecia que tinha de cumprir um por um).
+test('o roteiro mostra os 7 tópicos todos iguais, com a dica de cada um, e sem "pular"', () => {
   montar({ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) })
   expect(within(roteiro()).getAllByRole('listitem')).toHaveLength(7)
-  expect(topico(/Qual problema você resolve\?/)).toHaveAttribute('data-estado', 'agora')
-  expect(topico(/Quem vai usar\?/)).toHaveAttribute('data-estado', 'depois')
+  for (const li of within(roteiro()).getAllByRole('listitem')) expect(li).toHaveAttribute('data-estado', 'depois')
+  expect(within(topico(/Quem vai usar\?/)).getByText(/./, { selector: '.at-ideia__dica' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Pular este tópico' })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Conte do seu jeito, na ordem que quiser.' })).toBeInTheDocument()
 })
 
 test('a pessoa conta: depois de uma pausa o Atlas confere e as bolinhas dos tópicos respondidos ficam verdes', async () => {
@@ -27,14 +30,7 @@ test('a pessoa conta: depois de uma pausa o Atlas confere e as bolinhas dos tóp
   expect(conferir).toHaveBeenCalledWith('hoje o ponto é no papel e os pedreiros vão usar', false)
   expect(topico(/Qual problema você resolve\?/)).toHaveAttribute('data-estado', 'feito')
   expect(topico(/Qual problema você resolve\?/)).toHaveTextContent('Ponto no papel.')
-  expect(topico(/O que a pessoa faz primeiro\?/)).toHaveAttribute('data-estado', 'agora')
-})
-
-test('"Pular este tópico" passa para o próximo', async () => {
-  montar({ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) })
-  await userEvent.click(screen.getByRole('button', { name: 'Pular este tópico' }))
-  expect(topico(/Qual problema você resolve\?/)).toHaveAttribute('data-estado', 'pulado')
-  expect(topico(/Quem vai usar\?/)).toHaveAttribute('data-estado', 'agora')
+  expect(topico(/O que a pessoa faz primeiro\?/)).toHaveAttribute('data-estado', 'depois')
 })
 
 test('com pouca coisa contada não dá para seguir; contando mais, segue', async () => {
