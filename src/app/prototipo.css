@@ -345,3 +345,43 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-proto__dica-print svg { flex: none; color: var(--lime-txt, var(--lime)); }
 .at-proto__dica-print b { color: var(--text); }
 .at-proto__dica-print button { flex: none; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 13px var(--font-text); cursor: pointer; }
+/* Luiz (29/11/2026): só o microfone no canto de baixo à esquerda; os pedidos numa gaveta à direita, com o histórico. */
+.at-proto__fala { position: fixed; z-index: 30; left: calc(var(--menu-w, 76px) + 24px); bottom: 24px; display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 6px; border-radius: 999px; background: var(--card); border: 1px solid var(--card-b); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); }
+.at-proto__fala-mic { width: 60px; height: 60px; border-radius: 30px; border: none; background: var(--lime); color: var(--on-lime); display: grid; place-items: center; cursor: pointer; box-shadow: 0 0 0 6px color-mix(in srgb, var(--lime) 18%, transparent); }
+.at-proto__fala-txt { border: none; background: transparent; color: var(--text); font: 600 15px var(--font-text); cursor: pointer; padding: 8px 4px; }
+.at-proto__gaveta { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 14px; padding: 20px; box-sizing: border-box; background: var(--card); border-left: 1px solid var(--card-b); box-shadow: -24px 0 60px rgba(0, 0, 0, 0.35); animation: at-gaveta-entra 0.2s ease; }
+@keyframes at-gaveta-entra { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .at-proto__gaveta { animation: none; } }
+.at-proto__gaveta-cab { display: flex; align-items: center; justify-content: space-between; }
+.at-proto__gaveta-cab b { font-size: 18px; }
+.at-proto__gaveta-x { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--card-b); background: transparent; color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.at-proto__gaveta-form { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; }
+.at-proto__gaveta-form textarea { height: 34vh; min-height: 160px; resize: none; box-sizing: border-box; padding: 14px; border-radius: 14px; border: 1px solid var(--card-b); background: var(--input); color: var(--text); font: 16px/1.55 var(--font-text); outline: none; }
+.at-proto__gaveta-form textarea:focus { border-color: var(--lime); }
+.at-proto__gaveta-acoes { display: flex; align-items: center; gap: 10px; }
+.at-proto__gaveta-acoes .at-botao { margin-left: auto; }
+.at-proto__gaveta-mic:not(.at-mic--gravando) { background: var(--lime); color: var(--on-lime); border-color: var(--lime); }
+.at-proto__clipe-dica { position: relative; display: inline-flex; }
+.at-proto__clipe-dica [role='tooltip'] { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: 260px; padding: 10px 12px; border-radius: 12px; background: var(--card2); border: 1px solid var(--card-b); color: var(--text); font: 13px/1.45 var(--font-text); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; transition: opacity .15s ease; z-index: 2; }
+.at-proto__clipe-dica:hover [role='tooltip'], .at-proto__clipe-dica:focus-within [role='tooltip'] { opacity: 1; }
+.at-proto__historico { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; scrollbar-width: thin; }
+.at-proto__historico-tit { font: 600 11px var(--font-mono); letter-spacing: 0.12em; color: var(--mute2); }
+.at-proto__historico .at-proto__msgs { max-width: none; }
+.at-proto__fala-balao { position: absolute; left: 0; bottom: calc(100% + 12px); width: 380px; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-b); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); font-size: 14px; line-height: 1.45; color: var(--mute); }
+.at-proto__fala-balao b { flex: none; font: 600 10px var(--font-mono); letter-spacing: 0.12em; color: var(--lime-txt, var(--lime)); padding-top: 3px; }
+.at-proto__fala-balao button { flex: none; width: 26px; height: 26px; border-radius: 13px; border: 1px solid var(--card-b); background: transparent; color: var(--mute); display: grid; place-items: center; cursor: pointer; }
+/* Luiz (29/11/2026): missões — rolagem à esquerda em lima sobre preto; passos clicáveis; protótipos para a direita; marcar sempre à mão. */
+.at-play__missoes { direction: rtl; scrollbar-color: #C6F135 #000; scrollbar-width: thin; }
+.at-play__missoes > * { direction: ltr; }
+.at-play__missoes::-webkit-scrollbar { width: 8px; }
+.at-play__missoes::-webkit-scrollbar-track { background: #000; border-radius: 4px; }
+.at-play__missoes::-webkit-scrollbar-thumb { background: #C6F135; border-radius: 4px; }
+.at-play__m-cartao li { display: block; }
+.at-play__m-cartao li button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; cursor: pointer; color: inherit; }
+.at-play__m-cartao li button:hover, .at-play__m-cartao li button:focus-visible { background: rgba(198, 241, 53, 0.08); outline: none; }
+.at-play__m-fora { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid #FFB86B; background: rgba(255, 184, 107, 0.08); font-size: 13px; color: #EDEFEA; }
+.at-play__m-marcar { position: sticky; bottom: 0; flex: none; height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border: none; border-radius: 12px; background: #C6F135; color: #141619; font: 700 14px var(--font-text); cursor: pointer; box-shadow: 0 -12px 20px rgba(20, 22, 25, 0.9); }
+.at-play__m-marcar[aria-pressed='true'] { background: #FFFFFF; }
+.at-play--missoes .at-play__palco { padding-left: 400px; }
+.at-play--missoes .at-play__seta[aria-label='Tela anterior'] { margin-left: 8px; }
+@media (max-width: 1300px) { .at-play--missoes .at-play__vizinhas { display: none; } }

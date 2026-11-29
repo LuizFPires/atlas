@@ -167,8 +167,16 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const [pedido, setPedido] = useState('')
   const [prints, setPrints] = useState<string[]>([])
   // Luiz (29/11/2026): o "Print de exemplo" fica, mas explicado. A dica aparece até a pessoa fechar ou mandar o primeiro print.
-  const [dicaPrint, setDicaPrint] = useState(() => { try { return localStorage.getItem('atlas:dica-print') !== '1' } catch { return true } })
-  const fecharDicaPrint = () => { setDicaPrint(false); try { localStorage.setItem('atlas:dica-print', '1') } catch { /* sem armazenamento */ } }
+  // Luiz (29/11/2026): só o microfone no canto de baixo à esquerda; tocar abre a gaveta da direita (altura inteira) onde a fala vira
+  // texto, com o histórico dos pedidos (o mais recente em cima). O clipe fica discreto, com a explicação no passar do mouse.
+  const [gaveta, setGaveta] = useState(false)
+  const [vistas, setVistas] = useState(0) // mensagens já vistas: a última do Claude aparece num balão junto do microfone
+  const abrirGaveta = (falar: boolean) => {
+    setGaveta(true)
+    setVistas(Number.MAX_SAFE_INTEGER)
+    if (falar && suportado && !gravando) alternar()
+    requestAnimationFrame(() => document.getElementById('pedido')?.focus())
+  }
   const [ocupado, setOcupado] = useState(false)
   // Microfone: a transcrição cai no campo e continua editável antes de enviar.
   const { gravando, alternar, suportado } = useVoz((falado) => setPedido((p) => [p, falado].filter(Boolean).join(' ')))
@@ -301,7 +309,6 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       if (!a) return
       const g = await arquivos.guardar(obra.pasta, 'estilo/referencias', a.token)
       setPrints((l) => [...l, g.nome])
-      fecharDicaPrint()
       setErro('')
     } catch (e) { setErro(textoDaTrava(e, 'Não consegui pegar essa imagem (você pode descrever com palavras).')) }
   }
@@ -535,7 +542,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
             : <CelularPreview html={tela.html} telas={telasAqui} inicial={tela.id} realce={realce} aviso={aviso} titulo={`Tela ${tela.nome} no celular (dá para tocar e navegar)`} />}
           {!semDicas && (
             <DicaDoAtlas key={tela.id} dicas={dicasDaTela(tela, versao.telas)} onDispensar={() => setSemDicas(true)}
-              onUsar={(d) => { if (d.tipo === 'versoes' && prototipo.versoesDaTela) { setComparando(tela.id); return } setPedido(d.pedido); requestAnimationFrame(() => { const c = document.getElementById('pedido') as HTMLTextAreaElement | null; c?.focus(); c?.setSelectionRange(c.value.length, c.value.length) }) }} />
+              onUsar={(d) => { if (d.tipo === 'versoes' && prototipo.versoesDaTela) { setComparando(tela.id); return } setPedido(d.pedido); setGaveta(true); requestAnimationFrame(() => { const c = document.getElementById('pedido') as HTMLTextAreaElement | null; c?.focus(); c?.setSelectionRange(c.value.length, c.value.length) }) }} />
           )}
           {estado.versoes.length > 1 && (
             <div className="at-proto__versoes" role="group" aria-label="Versões do protótipo">
@@ -549,7 +556,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       )}
 
       {versao && !comparando && vista === 'quadro' && (
-        <QuadroDeTelas telas={versao.telas} marcada={marcada} onMarcar={setMarcada} onUsar={(id) => setPlayEm(id)} />
+        <QuadroDeTelas telas={versao.telas} marcada={marcada} onMarcar={(id) => { setMarcada(id); if (id) abrirGaveta(false) }} onUsar={(id) => setPlayEm(id)} />
       )}
 
       {versao && playEm && (
@@ -565,29 +572,50 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
               setMsgs((m) => [...m, { quem: 'CLAUDE', txt: r.resposta }])
             } catch (x) { setErro(recadoDoErroProto(x)); throw x }
           }}
-          onPedirMudanca={(id) => { setPlayEm(null); setMarcada(id); requestAnimationFrame(() => document.getElementById('pedido')?.focus()) }} />
+          onPedirMudanca={(id) => { setPlayEm(null); setMarcada(id); abrirGaveta(false) }} />
       )}
 
-      {!pedeRelato && (
-        <div className="at-proto__rodape">
-          {msgs.length > 0 && (
-            <ul className="at-proto__msgs" aria-live="polite" aria-label="Conversa com o Claude">
-              {msgs.slice(-2).map((m, i) => (
-                <li key={`${msgs.length}-${i}`} className={`at-proto__msg ${m.quem === 'VOCÊ' ? 'at-proto__msg--eu' : ''}`}><b>{m.quem}</b>{m.txt}</li>
-              ))}
-            </ul>
-          )}
-          {!suportado && <span className="at-proto__dica">Este computador não liberou o microfone. Pode digitar normalmente.</span>}
-          {prints.length > 0 && <span className="at-proto__dica">Vai junto: {prints.join(', ')}</span>}
-          {arquivos && dicaPrint && versao && !desenhando && (
-            <div className="at-proto__dica-print" role="note" aria-label="Para que serve o Print de exemplo">
-              <Icone nome="clipe" tamanho={18} />
-              <span><b>Print de exemplo:</b> mande o print de um app ou site que você gosta e diga o que quer igual, como “quero a agenda parecida com esta” ou “usa estas cores”. O Claude olha a imagem quando for ajustar as telas.</span>
-              <button type="button" onClick={fecharDicaPrint}>Entendi</button>
-            </div>
-          )}
-          {!desenhando && pronto && versao && barra(false)}
+      {!pedeRelato && !desenhando && pronto && versao && !gaveta && (
+        <div className="at-proto__fala">
+          {(() => { const ult = [...msgs].reverse().find((m) => m.quem === 'CLAUDE'); return ult && msgs.length > vistas ? <div className="at-proto__fala-balao" role="status"><b>CLAUDE</b><span>{ult.txt}</span><button type="button" aria-label="Fechar o recado" onClick={() => setVistas(msgs.length)}><Icone nome="x" tamanho={14} /></button></div> : null })()}
+          <button type="button" className="at-proto__fala-mic" aria-label="Pedir mudança falando" onClick={() => abrirGaveta(true)}><Icone nome="microfone" tamanho={26} /></button>
+          <button type="button" className="at-proto__fala-txt" onClick={() => abrirGaveta(false)}>Pedir mudança{msgs.some((m) => m.quem === 'VOCÊ') ? ` · ${msgs.filter((m) => m.quem === 'VOCÊ').length}` : ''}</button>
         </div>
+      )}
+      {!pedeRelato && gaveta && (
+        <aside className="at-proto__gaveta" aria-label="Pedidos ao Atlas">
+          <div className="at-proto__gaveta-cab">
+            <b>Pedir mudança</b>
+            <button type="button" className="at-proto__gaveta-x" aria-label="Fechar os pedidos" onClick={() => { if (gravando) alternar(); setGaveta(false); setVistas(msgs.length) }}><Icone nome="x" tamanho={18} /></button>
+          </div>
+          <form className="at-proto__gaveta-form" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
+            {marcada && versao && (() => { const n = versao.telas.findIndex((t) => t.id === marcada); return n >= 0 ? <span className="at-proto__chip-tela"><span>TELA {n + 1}</span><button type="button" aria-label="Tirar a tela do pedido" onClick={() => setMarcada(null)}><Icone nome="x" tamanho={12} /></button></span> : null })()}
+            <label htmlFor="pedido" className="at-proto__so-leitor">Pedir ajuste</label>
+            <textarea id="pedido" value={pedido} onChange={(e) => setPedido(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar() } }} placeholder="Fale ou escreva o que quer mudar: “troque a cor”, “crie uma tela de estoque”…" />
+            {!suportado && <span className="at-proto__dica">Este computador não liberou o microfone. Pode digitar normalmente.</span>}
+            {prints.length > 0 && <span className="at-proto__dica">Vai junto: {prints.join(', ')}</span>}
+            <div className="at-proto__gaveta-acoes">
+              <Microfone gravando={gravando} onAlternar={alternar} className="at-proto__gaveta-mic" />
+              {arquivos && (
+                <span className="at-proto__clipe-dica">
+                  <button type="button" className="at-proto__clipe" aria-label="Mandar foto ou print" aria-describedby="at-dica-clipe" onClick={() => void anexar()}><Icone nome="clipe" tamanho={18} /></button>
+                  <span role="tooltip" id="at-dica-clipe">Print de exemplo: mande o print de um app ou site que você gosta e diga o que quer igual. O Claude olha a imagem ao ajustar as telas.</span>
+                </span>
+              )}
+              <Botao type="submit" disabled={!pedido.trim() || ocupado || !versao}>{ocupado ? 'Ajustando…' : 'Enviar'}</Botao>
+            </div>
+          </form>
+          {msgs.length > 0 && (
+            <section className="at-proto__historico" aria-label="Seus pedidos">
+              <span className="at-proto__historico-tit">SEUS PEDIDOS</span>
+              <ul className="at-proto__msgs" aria-live="polite" aria-label="Conversa com o Claude">
+                {[...msgs].reverse().map((m, i) => (
+                  <li key={`${msgs.length - i}`} className={`at-proto__msg ${m.quem === 'VOCÊ' ? 'at-proto__msg--eu' : ''}`}><b>{m.quem}</b>{m.txt}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
       )}
     </div>
   )

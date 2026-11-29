@@ -4,6 +4,7 @@ import { TemaProvider } from '../tema/tema'
 import { Prototipo } from './Prototipo'
 import { ESTILOS_EXEMPLO } from './ponte-estilo'
 import { criarPrototipoFixture } from './ponte-prototipo'
+const abrirPedido = async (u: { click: (e: Element) => Promise<void> }) => { if (!screen.queryByLabelText('Pedir ajuste')) await u.click((await screen.findAllByRole('button', { name: /^Pedir mudança/ })).at(-1)!) }
 
 // Milestone 40 (P4 e P5 aprovados pelo Luiz em 24/11/2026): o protótipo abre num QUADRO NEGRO com todas as telas numeradas, e o
 // Play ("Usar o sistema") abre o sistema em tela cheia, com setas, números e o pedido ligado à tela.
@@ -56,6 +57,7 @@ test('tocar no número da tela põe "TELA N" no pedido; o ajuste vai dizendo qua
   const { user, quadro, prototipo } = await abrir()
   await user.click(within(quadro).getByRole('button', { name: 'Tela 2 · Agenda do dia' }))
   expect(screen.getByText('TELA 2')).toBeInTheDocument()
+  await abrirPedido(user)
   await user.type(screen.getByLabelText('Pedir ajuste'), 'aumente o botão')
   await user.click(screen.getByRole('button', { name: 'Enviar' }))
   expect(await screen.findByText(/Versão 2/)).toBeInTheDocument()

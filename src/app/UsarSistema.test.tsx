@@ -206,4 +206,19 @@ describe('missões de teste', () => {
     await user.click(within(painel).getByRole('button', { name: 'Pular esta missão' }))
     expect(within(painel).getByText(/MISSÃO 2 DE 2/)).toBeInTheDocument()
   })
+
+  // Luiz (29/11/2026): tocar num passo leva até a tela onde ele se faz; saiu do caminho, "Voltar para este passo"; marcar sempre à mão.
+  test('tocar num passo leva à tela onde ele se faz; fora do caminho aparece "Voltar para este passo"; "Marcar algo" fica sempre no painel', async () => {
+    const { user, telas, avisar } = await abrirComMissoes()
+    await user.click(screen.getByRole('button', { name: 'Testar com missões' }))
+    const painel = await screen.findByRole('complementary', { name: 'Missões de teste' })
+    await within(painel).findByText(/MISSÃO 1 DE 2/)
+    await user.click(within(painel).getByRole('button', { name: 'Passo 3: Confirmar' }))
+    expect(screen.getByText(`Tela 2 · ${telas[1].nome}`, { selector: '.at-play__legenda--foco' })).toBeInTheDocument()
+    expect(within(painel).getByText('Confirmar').closest('li')).toHaveAttribute('data-estado', 'agora')
+    avisar(telas[3].id)
+    await user.click(within(painel).getByRole('button', { name: 'Voltar para este passo' }))
+    expect(screen.getByText(`Tela 2 · ${telas[1].nome}`, { selector: '.at-play__legenda--foco' })).toBeInTheDocument()
+    expect(within(painel).getByRole('button', { name: /Marcar algo que não gostei/ })).toBeInTheDocument()
+  })
 })

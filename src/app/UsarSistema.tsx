@@ -126,6 +126,17 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
     setMis((x) => ({ ...x, aberto: true, erro: '' }))
     missoes().then((lista) => { setMis((x) => ({ ...x, lista })); comecar(lista, 0) }, (e) => setMis((x) => ({ ...x, erro: textoDaTrava(e, 'Não consegui montar as missões agora. Tente de novo daqui a pouco.') })))
   }
+  // Tocar num passo: vai para a tela onde ele se faz (a do passo anterior) e retoma dali.
+  const irParaPasso = (k: number) => {
+    if (!missao) return
+    const alvo = k === 0 ? missao.passos[0].tela : missao.passos[k - 1].tela
+    setTravou(null)
+    setMis((x) => { const fim = { ...x.fim }; delete fim[missao.id]; return { ...x, feitos: Math.max(k, k === 0 ? 1 : k), fim } })
+    const j = telas.findIndex((x) => x.id === alvo)
+    if (j >= 0) vai(j)
+  }
+  const esperada = missao ? missao.passos[Math.max(0, Math.min(mis.feitos, missao.passos.length) - 1)].tela : ''
+  const foraDoCaminho = naMissao && !!t && t.id !== esperada
   const seguirMissao = (pular: boolean) => {
     if (!mis.lista || !missao) return
     if (pular) setMis((x) => ({ ...x, fim: { ...x.fim, [missao.id]: x.fim[missao.id] ?? 'pulada' } }))
@@ -255,7 +266,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
   }
 
   return (
-    <div className="at-play" role="dialog" aria-modal="true" aria-label="Usando o sistema">
+    <div className={`at-play${mis.aberto ? ' at-play--missoes' : ''}`} role="dialog" aria-modal="true" aria-label="Usando o sistema">
       <div className="at-play__topo">
         <button ref={fechar} type="button" className="at-play__fechar" aria-label="Sair da tela cheia" onClick={onFechar}><Icone nome="x" tamanho={18} /></button>
         <div className="at-play__tit"><span>{obraNome.toLocaleUpperCase('pt-BR')} · USANDO O SISTEMA</span><b>Tela {i + 1} de {total} · {t.nome}</b></div>
@@ -363,9 +374,17 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
               <b>{missao.titulo}</b>
               <ol>
                 {missao.passos.map((p, k) => (
-                  <li key={k} data-estado={k < mis.feitos ? 'feito' : k === mis.feitos ? 'agora' : 'depois'}><span className="at-play__m-bola" aria-hidden="true" />{p.texto}</li>
+                  <li key={k} data-estado={k < mis.feitos ? 'feito' : k === mis.feitos ? 'agora' : 'depois'}>
+                    <button type="button" aria-label={`Passo ${k + 1}: ${p.texto}`} onClick={() => irParaPasso(k)}><span className="at-play__m-bola" aria-hidden="true" /><span>{p.texto}</span></button>
+                  </li>
                 ))}
               </ol>
+              {foraDoCaminho && (
+                <div className="at-play__m-fora" role="status">
+                  <span>Esta tela não é a do passo da vez.</span>
+                  <button type="button" className="at-play__prim" onClick={() => irParaPasso(mis.feitos)}>Voltar para este passo</button>
+                </div>
+              )}
               {terminou
                 ? <div className="at-play__m-certo" role="status"><b>Deu certo!</b> Você fez a missão inteira.<button type="button" className="at-play__prim" onClick={() => seguirMissao(false)}>{mis.lista.some((m, idx) => idx > mis.atual && !mis.fim[m.id]) ? 'Próxima missão' : 'Ver o resumo'}</button></div>
                 : <button type="button" className="at-play__sec" onClick={() => seguirMissao(true)}>Pular esta missão</button>}
@@ -378,6 +397,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
               <button type="button" className="at-play__sec" onClick={() => mis.lista && comecar(mis.lista, 0)}>Fazer de novo</button>
             </div>
           )}
+          <button type="button" className="at-play__m-marcar" aria-pressed={marcando} onClick={() => { setMarcando((v) => !v); setEd(null) }}><Icone nome="alvo" tamanho={16} /> Marcar algo que não gostei</button>
           {mis.lista && (
             <ul className="at-play__m-lista">
               {mis.lista.map((m, k) => {
