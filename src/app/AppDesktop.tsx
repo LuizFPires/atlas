@@ -398,7 +398,9 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const trocarConta = useCallback(() => {
     void ponte.cofre.apagar(CHAVE_COFRE).catch(() => {}).then(() => {
       try { localStorage.removeItem(CHAVE_ENCERRADO) } catch { /* sem armazenamento: nada a limpar */ }
-      if (modoFixture()) setTela(TELA_ATIVACAO); else window.location.reload()
+      // Sem recarregar a página: a janela do Atlas bloqueia navegação (will-navigate) e o reload não acontecia (Luiz, 28/11/2026).
+      setDono('')
+      setTela(TELA_ATIVACAO)
     })
   }, [ponte])
   const contextoLicenca = useMemo(() => ({ cartao: licencaNoApp.cartao, comprar: abrirCompra, trocarConta }), [licencaNoApp.cartao, abrirCompra, trocarConta])
