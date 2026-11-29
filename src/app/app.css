@@ -57,3 +57,6 @@
 .at-prep__item--agora .at-prep__rotulo, .at-prep__item--esperando-voce .at-prep__rotulo { color: #F2B84B; }
 .at-prep__item--erro { border: 2px solid #E5484D; }
 .at-prep__item--erro .at-prep__bola { background: #E5484D; color: #fff; }
+.at-ativ__planob { margin-top: 8px; }
+.at-ativ__planob summary { cursor: pointer; font-weight: 600; color: var(--lime-txt, var(--lime)); }
+.at-ativ__planob[open] summary { margin-bottom: 8px; }

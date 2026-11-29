@@ -124,23 +124,29 @@ function SemBilhete({ mac, en, onColarLink }: { mac: boolean; en: boolean; onCol
   const [erroColar, setErroColar] = useState('')
   const botao = mac ? (en ? 'I dragged it: open Atlas' : 'Já arrastei: abrir o Atlas') : (en ? 'Allow Atlas on this computer' : 'Liberar o Atlas neste computador')
   return (
-    <div className="at-ativ__form" role="region" aria-label={en ? 'Open from the email link' : 'Abrir pelo link do e-mail'}>
-      <h1>{en ? 'Open Atlas from the email link' : 'Falta abrir pelo link do e-mail'}</h1>
+    <div className="at-ativ__form" role="region" aria-label={en ? 'Click the button in the email' : 'Clique no botão do e-mail'}>
+      <h1>{en ? 'Click the button in the email' : 'Clique no botão do e-mail'}</h1>
       <p className="at-ativ__txt">{en
-        ? 'To unlock this computer, Atlas needs the email link to reach it. It’s one click on the page you downloaded from.'
-        : 'Para liberar este computador, o Atlas precisa receber o link do e-mail. É um clique na página de onde você baixou.'}</p>
+        ? 'To unlock this computer, open on this computer the Atlas email with your access and click its button. No need to install again.'
+        : 'Para liberar este computador, abra neste computador o e-mail do Atlas com o seu acesso e clique no botão dele. Não precisa instalar de novo.'}</p>
       <ol className="at-ativ__txt">
-        <li>{en ? 'In this computer’s browser, go back to the email link page (or open the email link again; it still works).' : 'No navegador deste computador, volte à página do link do e-mail (ou abra o link do e-mail de novo; ele ainda vale).'}</li>
-        <li>{en ? 'Click ' : 'Clique em '}<b>“{botao}”</b>{mac ? '' : (en ? ' (under “Did Atlas ask to allow this computer?”)' : ' (em “O Atlas pediu para liberar este computador?”)')}.</li>
-        <li>{en ? 'When the browser asks to open Atlas, say yes. The code goes to your email by itself.' : 'Quando o navegador perguntar se pode abrir o Atlas, diga que sim. O código vai sozinho para o seu e-mail.'}</li>
+        <li>{en ? 'In the email, click ' : 'No e-mail, clique em '}<b>{en ? '“Install Atlas on this computer”' : '“Instalar o Atlas neste computador”'}</b>.</li>
+        <li>{en ? 'On the page that opens, click ' : 'Na página que abrir, clique em '}<b>“{botao}”</b>.</li>
+        <li>{en ? 'When the browser asks to open Atlas, say yes. The code arrives in your email.' : 'Quando o navegador perguntar se pode abrir o Atlas, diga que sim. O código chega no seu e-mail.'}</li>
       </ol>
-      <p className="at-ativ__txt">{en ? 'You can leave Atlas open: it picks up the link right here.' : 'Pode deixar o Atlas aberto: ele recebe o link aqui mesmo.'}</p>
+      <p className="at-ativ__txt">{en ? 'You can leave Atlas open.' : 'Pode deixar o Atlas aberto.'}</p>
       {onColarLink && (
-        <form onSubmit={(e) => { e.preventDefault(); setErroColar(onColarLink(colado) ? '' : (en ? 'That isn’t the email link. Copy the whole link from the email (it starts with https://) and paste it here.' : 'Isso não é o link do e-mail. Copie o link inteiro do e-mail (começa com https://) e cole aqui.')) }}>
-          <CampoFalado en={en} rotulo={en ? 'Or paste the email link here' : 'Ou cole aqui o link do e-mail'} valor={colado} onChange={setColado} placeholder="https://atlas-ia.app.br/…" />
-          {erroColar && <p className="at-ativ__erro" role="alert">{erroColar}</p>}
-          <div className="at-ativ__rodape"><Botao type="submit" disabled={!colado.trim()}>{en ? 'Use this link' : 'Usar este link'}</Botao></div>
-        </form>
+        <details className="at-ativ__planob">
+          <summary>{en ? 'The browser didn’t open Atlas?' : 'O navegador não abriu o Atlas?'}</summary>
+          <p className="at-ativ__txt">{en
+            ? 'In the email, right-click “Install Atlas on this computer”, choose “Copy link address” and paste it below.'
+            : 'No e-mail, clique com o botão direito em “Instalar o Atlas neste computador”, escolha “Copiar endereço do link” e cole aqui embaixo.'}</p>
+          <form onSubmit={(e) => { e.preventDefault(); setErroColar(onColarLink(colado) ? '' : (en ? 'That isn’t the address of the email button. Right-click the button in the email, choose “Copy link address” and paste it here.' : 'Isso não é o endereço do botão do e-mail. Clique com o botão direito no botão do e-mail, escolha “Copiar endereço do link” e cole aqui.')) }}>
+            <CampoFalado en={en} rotulo={en ? 'Address copied from the email button' : 'Endereço copiado do botão do e-mail'} valor={colado} onChange={setColado} placeholder="https://atlas-ia.app.br/…" />
+            {erroColar && <p className="at-ativ__erro" role="alert">{erroColar}</p>}
+            <div className="at-ativ__rodape"><Botao type="submit" disabled={!colado.trim()}>{en ? 'Use this address' : 'Usar este endereço'}</Botao></div>
+          </form>
+        </details>
       )}
       <p className="aviso-email">{en ? 'Lost the email or the link expired (48 hours)? On the Atlas website, open your account and tap “Send access again”.' : 'Não acha o e-mail ou o link venceu (48 horas)? No site do Atlas, entre na sua conta e toque em “Enviar o acesso de novo”.'}</p>
     </div>
