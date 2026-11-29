@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Prototipo } from './Prototipo'
@@ -79,15 +79,18 @@ test('"Usar o sistema" abre em tela cheia, passa de tela pelas setas e números,
   expect(screen.queryByRole('dialog', { name: 'Usando o sistema' })).toBeNull()
 })
 
-test('na tela cheia, "Pedir mudança nesta tela" volta com a tela marcada no pedido', async () => {
-  const { user } = await abrir()
+test('na tela cheia, "Pedir mudança nesta tela" fica na própria tela e o Atlas faz ali mesmo', async () => {
+  const { user, prototipo } = await abrir()
   await user.click(screen.getByRole('button', { name: /^Usar o sistema$/ }))
   const play = screen.getByRole('dialog', { name: 'Usando o sistema' })
   await user.click(within(play).getByRole('button', { name: 'Próxima tela' }))
-  await user.click(within(play).getByRole('button', { name: /Pedir mudança nesta tela/ }))
-  expect(screen.queryByRole('dialog', { name: 'Usando o sistema' })).toBeNull()
-  expect(screen.getByText('TELA 2')).toBeInTheDocument()
-  await waitFor(() => expect(screen.getByLabelText('Pedir ajuste')).toHaveFocus())
+  await user.click(within(play).getByRole('button', { name: 'Pedir mudança nesta tela' }))
+  const balao = within(play).getByRole('dialog', { name: 'Pedido para a tela 2' })
+  await user.type(within(balao).getByRole('textbox'), 'Botão maior')
+  await user.click(within(balao).getByRole('button', { name: 'Mandar para o Atlas fazer' }))
+  expect(await screen.findByText(/O ajuste foi feito/)).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Usando o sistema' })).toBeInTheDocument()
+  expect((prototipo as unknown as { pedidos: string[] }).pedidos.at(-1)).toContain('na tela toda: Botão maior')
 })
 
 test('marcações no "Usar o sistema": aceitar a sugestão e mandar vira uma versão nova do protótipo', async () => {

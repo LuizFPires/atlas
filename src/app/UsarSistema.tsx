@@ -1,6 +1,7 @@
 // "Usar o sistema" (P5, aprovado pelo Luiz em 24/11/2026): o protótipo em tela cheia, como se fosse de verdade. Setas e números
 import { Esperando } from '../ui/Progresso'
-// passam de tela em tela; a bolinha verde piscando mostra o que já funciona; "Pedir mudança nesta tela" volta com a tela marcada.
+// passam de tela em tela; a bolinha verde piscando mostra o que já funciona. Ferramentas no canto de baixo à direita (Luiz, 29/11/2026):
+// Marcar um ponto, Pedir mudança nesta tela (fica aqui mesmo, falando) e Testar com missões, cada uma com um balão no hover.
 // Marcações (Milestone 40): "Marcar um ponto" põe um pino onde a pessoa tocar; o Atlas diz o que há ali (ajustar o que existe,
 // desenhar o que falta ou criar algo novo) e sugere a ação (Aceitar, Sugerir outra, Editar por texto ou voz). Todas vão juntas em
 // "Mandar para o Atlas fazer", que vira uma versão nova do protótipo. O HTML da tela continua só no iframe (sandbox só com o script do Atlas, por nonce; as telas não rodam script): o ponto
@@ -17,7 +18,6 @@ interface Props {
   telas: TelaDesenhada[]
   inicial: string
   onFechar: () => void
-  onPedirMudanca: (id: string) => void
   /** O Atlas olha o ponto e sugere. Sem: a marcação pede o texto direto. */
   sugerir?: (telaId: string, x: number, y: number) => Promise<SugestaoMarcacao>
   /** Manda todas as marcações juntas (vira uma versão nova). */
@@ -39,6 +39,8 @@ interface Marca {
   texto: string
   /** A sugestão do Atlas ainda está chegando (em segundo plano; a pessoa já pode falar). */
   buscando?: boolean
+  /** Pedido para a tela toda (sem ponto): o microfone do canto, ou o aviso de trava da missão. */
+  geral?: boolean
 }
 
 const TIPO: Record<SugestaoMarcacao['tipo'], { rotulo: string; classe: string; sobre: (alvo: string) => string; pergunta: string }> = {
@@ -49,7 +51,7 @@ const TIPO: Record<SugestaoMarcacao['tipo'], { rotulo: string; classe: string; s
 
 const tamanho = (t: TelaDesenhada) => (aparelhoDaTela(t) === 'computador' ? { w: LARGURA_COMPUTADOR, h: ALTURA_COMPUTADOR } : { w: LARGURA_CELULAR, h: ALTURA_CELULAR })
 
-export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca, sugerir, onMandar, missoes }: Props) {
+export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMandar, missoes }: Props) {
   const [i, setI] = useState(Math.max(0, telas.findIndex((t) => t.id === inicial)))
   const [realce, setRealce] = useState(true)
   const [marcando, setMarcando] = useState(false)
@@ -150,13 +152,13 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
     const id = proximo.current++
     const prox = missao.passos[mis.feitos]?.texto ?? ''
     const texto = `Na missão "${missao.titulo}", um botão desta tela ainda não leva a lugar nenhum${prox ? ` (o próximo passo era: ${prox})` : ''}. Desenhar o que falta.`
-    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, fase: 'guardada', tipo: 'desenhar', alvo: '', sugestoes: [], idx: 0, texto }])
+    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, geral: true, fase: 'guardada', tipo: 'desenhar', alvo: '', sugestoes: [], idx: 0, texto }])
     setTravou(null)
   }
   const falarDaTrava = () => {
     if (!t) return
     const id = proximo.current++
-    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, fase: 'escrevendo', tipo: 'criar', alvo: '', sugestoes: [], idx: 0, texto: '' }])
+    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, geral: true, fase: 'escrevendo', tipo: 'criar', alvo: '', sugestoes: [], idx: 0, texto: '' }])
     setEd(id)
     setTravou(null)
   }
@@ -238,23 +240,36 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
     }
   }
 
+  // Microfone do canto: pedido para a tela toda, aqui mesmo (sem voltar para a tela anterior); já começa ouvindo.
+  const pedirNaTela = () => {
+    const id = proximo.current++
+    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, geral: true, fase: 'escrevendo', tipo: 'ajustar', alvo: '', sugestoes: [], idx: 0, texto: '' }])
+    setEd(id)
+    setMarcando(false)
+    setAviso('')
+    if (voz.suportado && !voz.gravando) voz.alternar()
+  }
+  const alternarMissoes = () => { if (mis.aberto) { setMis((x) => ({ ...x, aberto: false })); setTravou(null) } else abrirMissoes() }
+
   const guardadas = marcas.filter((m) => m.fase === 'guardada')
   const numero = (m: Marca) => marcas.indexOf(m) + 1
   const telaN = (id: string) => telas.findIndex((x) => x.id === id) + 1
 
-  const mandar = async () => {
-    if (!onMandar || !guardadas.length || trabalhando) return
-    const linhas = guardadas.map((m, k) => {
+  const mandar = async (junto?: Marca) => {
+    const todas = junto ? [...guardadas, junto] : guardadas
+    if (!onMandar || !todas.length || trabalhando) return
+    const linhas = todas.map((m, k) => {
       const n = telaN(m.telaId)
-      return `${k + 1}. Tela ${n} (${telas[n - 1]?.nome ?? m.telaId}), no ponto x=${m.x}, y=${m.y} [${m.tipo}${m.alvo ? `: ${m.alvo}` : ''}]: ${m.texto}`
+      const onde = m.geral ? 'na tela toda' : `no ponto x=${m.x}, y=${m.y} [${m.tipo}${m.alvo ? `: ${m.alvo}` : ''}]`
+      return `${k + 1}. Tela ${n} (${telas[n - 1]?.nome ?? m.telaId}), ${onde}: ${m.texto}`
     })
     const pedido = ['Marcações do cliente no protótipo. Faça todas: crie o que falta e ajuste o que já existe, ligando as telas entre si.', ...linhas].join('\n')
     setTrabalhando(true)
     setFalha('')
     try {
       await onMandar(pedido)
-      const n = guardadas.length
-      setMarcas((ms) => ms.filter((m) => m.fase !== 'guardada'))
+      const n = todas.length
+      setMarcas((ms) => ms.filter((m) => m.fase !== 'guardada' && m.id !== junto?.id))
       setEd(null)
       setAviso(`${n === 1 ? 'O ajuste foi feito' : `Os ${n} ajustes foram feitos`}. As bolinhas novas já estão na tela.`)
     } catch (e) {
@@ -270,9 +285,6 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
       <div className="at-play__topo">
         <button ref={fechar} type="button" className="at-play__fechar" aria-label="Sair da tela cheia" onClick={onFechar}><Icone nome="x" tamanho={18} /></button>
         <div className="at-play__tit"><span>{obraNome.toLocaleUpperCase('pt-BR')} · USANDO O SISTEMA</span><b>Tela {i + 1} de {total} · {t.nome}</b></div>
-        {missoes && (mis.aberto
-          ? <button type="button" className="at-play__missoes-btn" onClick={() => { setMis((x) => ({ ...x, aberto: false })); setTravou(null) }}>Voltar ao uso livre</button>
-          : <button type="button" className="at-play__missoes-btn at-play__missoes-btn--on" onClick={abrirMissoes}><Icone nome="alvo" tamanho={16} /> Testar com missões</button>)}
       </div>
       {marcando && (
         <div className="at-play__faixa" role="status">
@@ -294,7 +306,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
             ? <ComputadorPreview key={`computador-${inicialDaPrevia}`} telas={doMesmo} inicial={inicialDaPrevia} realce={realce} aviso={avisoDaPrevia} titulo={`Tela ${t.nome} no computador (dá para clicar e navegar)`} />
             : <CelularPreview key={`celular-${inicialDaPrevia}`} html={t.html} telas={doMesmo} inicial={inicialDaPrevia} realce={realce} aviso={avisoDaPrevia} titulo={`Tela ${t.nome} no celular (dá para tocar e navegar)`} />}
           {marcando && <button type="button" className="at-play__alvo" aria-label="Escolher o lugar da marcação" onClick={fincar} />}
-          {marcas.filter((m) => m.telaId === t.id).map((m) => (
+          {marcas.filter((m) => m.telaId === t.id && !m.geral).map((m) => (
             <button key={m.id} type="button" className={`at-play__pino${m.id === ed ? ' at-play__pino--on' : ''}`} aria-label={`Marcação ${numero(m)}`}
               style={{ left: geo.left + m.x * geo.escala, top: geo.top + m.y * geo.escala }} onClick={() => { setEd(m.id); setMarcando(false) }}>
               <span>{numero(m)}</span>
@@ -312,16 +324,25 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
           const k = TIPO[editando.tipo]
           const n = numero(editando)
           return (
-            <div className="at-play__balao" role="dialog" aria-label={`Marcação ${n}`}>
-              <div className="at-play__balao-tit"><span className="at-play__bola">{n}</span><span>MARCAÇÃO {n} · TELA {telaN(editando.telaId)}</span></div>
+            <div className="at-play__balao" role="dialog" aria-label={editando.geral ? `Pedido para a tela ${telaN(editando.telaId)}` : `Marcação ${n}`}>
+              <div className="at-play__balao-tit">
+                {editando.geral
+                  ? <><span className="at-play__bola"><Icone nome="microfone" tamanho={12} /></span><span>PEDIDO PARA A TELA {telaN(editando.telaId)} · A TELA TODA</span></>
+                  : <><span className="at-play__bola">{n}</span><span>MARCAÇÃO {n} · TELA {telaN(editando.telaId)}</span></>}
+              </div>
               {/* Luiz (29/11/2026): ouvir a pessoa primeiro. O campo com o microfone vem na hora; a sugestão chega embaixo. */}
-              <label htmlFor="at-nota" className="at-play__pergunta">O que você quer aqui?</label>
+              <label htmlFor="at-nota" className="at-play__pergunta">{editando.geral ? 'O que você quer mudar nesta tela?' : 'O que você quer aqui?'}</label>
               <div className="at-play__campo">
                 <textarea id="at-nota" rows={4} autoFocus value={editando.texto} onChange={(e) => { const v = e.target.value; mudar(editando.id, (m) => ({ ...m, texto: v })) }} placeholder="Fale ou escreva do seu jeito: o que mudar, o que deve acontecer, o que falta." />
                 <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-play__mic-campo" />
               </div>
               <div className="at-play__acoes">
-                <button type="button" className="at-play__prim" disabled={!editando.texto.trim()} onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: m.texto.trim() })); setEd(null) }}>Guardar marcação</button>
+                {editando.geral && onMandar
+                  ? <>
+                      <button type="button" className="at-play__prim" disabled={!editando.texto.trim() || trabalhando} onClick={() => { if (voz.gravando) voz.alternar(); void mandar({ ...editando, fase: 'guardada', texto: editando.texto.trim() }) }}>Mandar para o Atlas fazer</button>
+                      <button type="button" className="at-play__sec" disabled={!editando.texto.trim()} onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: m.texto.trim() })); setEd(null) }}>Guardar e marcar mais</button>
+                    </>
+                  : <button type="button" className="at-play__prim" disabled={!editando.texto.trim()} onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: m.texto.trim() })); setEd(null) }}>{editando.geral ? 'Guardar pedido' : 'Guardar marcação'}</button>}
               </div>
               {editando.buscando && (
                 <div className="at-play__olhando" role="status"><span>O Atlas também está olhando este ponto para sugerir…</span><Esperando rotulo="Olhando o ponto marcado" agora="Lendo a tela" costume={[10, 40]} /></div>
@@ -340,7 +361,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
                   </div>
                 </>
               )}
-              <button type="button" className="at-play__tirar" onClick={() => { setMarcas((ms) => ms.filter((m) => m.id !== editando.id)); setEd(null) }}>Tirar a marcação</button>
+              <button type="button" className="at-play__tirar" onClick={() => { setMarcas((ms) => ms.filter((m) => m.id !== editando.id)); setEd(null) }}>{editando.geral ? 'Desistir deste pedido' : 'Tirar a marcação'}</button>
             </div>
           )
         })()}
@@ -350,7 +371,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
             {guardadas.map((m) => (
               <button key={m.id} type="button" className="at-play__item" onClick={() => { vai(telaN(m.telaId) - 1); setEd(m.id) }}>
                 <span className="at-play__bola">{numero(m)}</span>
-                <span><em>TELA {telaN(m.telaId)} · {m.tipo === 'ajustar' ? 'AJUSTAR' : m.tipo === 'desenhar' ? 'DESENHAR' : 'CRIAR'}</em>{m.texto}</span>
+                <span><em>TELA {telaN(m.telaId)} · {m.geral ? 'A TELA TODA' : m.tipo === 'ajustar' ? 'AJUSTAR' : m.tipo === 'desenhar' ? 'DESENHAR' : 'CRIAR'}</em>{m.texto}</span>
               </button>
             ))}
             {trabalhando
@@ -421,20 +442,29 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
       )}
 
       <div className="at-play__rodape">
-        {!mis.aberto ? (
-        <div className="at-play__dica">
-          <b>Use como se fosse de verdade</b>
-          <span>A bolinha verde mostra o que já funciona. Quer criar ou mudar alguma coisa? Marque o lugar e explique.</span>
-          <button type="button" className="at-play__marcar" aria-pressed={marcando} onClick={() => { setMarcando((v) => !v); setEd(null) }}><Icone nome="alvo" tamanho={16} /> Marcar um ponto</button>
-          <button type="button" className="at-play__realce" aria-pressed={realce} onClick={() => setRealce((r) => !r)}>{realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'}</button>
+        {mis.aberto ? <span /> : <button type="button" className="at-play__realce" aria-pressed={realce} onClick={() => setRealce((r) => !r)}>{realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'}</button>}
+        <div className="at-play__ferramentas" role="toolbar" aria-label="Ferramentas do teste">
+          <Ferramenta id="marcar" icone="alvo" curto="Marcar" nome="Marcar um ponto" ligado={marcando} onClick={() => { setMarcando((v) => !v); setEd(null) }}
+            dica="Toque num lugar da tela e diga o que quer criar ou mudar ali. O Atlas olha o ponto e sugere." />
+          <Ferramenta id="pedir" icone="microfone" curto="Pedir mudança" nome="Pedir mudança nesta tela" destaque ligado={!!editando?.geral} onClick={pedirNaTela}
+            dica={`Fale o que quer mudar na tela ${i + 1} inteira. O Atlas faz aqui mesmo, sem sair desta tela.`} />
+          {missoes && <Ferramenta id="missoes" icone="bandeira" curto={mis.aberto ? 'Uso livre' : 'Missões'} nome={mis.aberto ? 'Voltar ao uso livre' : 'Testar com missões'} ligado={mis.aberto} onClick={alternarMissoes}
+            dica={mis.aberto ? 'Sai das missões e volta a usar o protótipo do seu jeito.' : 'O Atlas dá tarefas curtas, como um cliente de verdade faria, e mostra onde você travou.'} />}
         </div>
-        ) : <span />}
-        <button type="button" className="at-play__pedir" onClick={() => onPedirMudanca(t.id)}>
-          <span className="at-play__mic" aria-hidden="true"><Icone nome="microfone" tamanho={18} /></span>
-          <span className="at-play__chip">TELA {i + 1}</span>
-          Pedir mudança nesta tela
-        </button>
       </div>
+    </div>
+  )
+}
+
+// Botão do canto: ícone + texto curto; o balão (role tooltip) explica no hover e no foco do teclado.
+function Ferramenta({ id, icone, curto, nome, dica, ligado, destaque, onClick }: { id: string; icone: 'alvo' | 'microfone' | 'bandeira'; curto: string; nome: string; dica: string; ligado: boolean; destaque?: boolean; onClick: () => void }) {
+  return (
+    <div className="at-play__ferr">
+      <button type="button" className={`at-play__ferr-btn${destaque ? ' at-play__ferr-btn--destaque' : ''}`} aria-label={nome} aria-pressed={ligado} aria-describedby={`at-ferr-${id}`} onClick={onClick}>
+        <span className="at-play__ferr-ico" aria-hidden="true"><Icone nome={icone} tamanho={20} /></span>
+        <span className="at-play__ferr-txt" aria-hidden="true">{curto}</span>
+      </button>
+      <span role="tooltip" id={`at-ferr-${id}`} className="at-play__ferr-dica"><b>{nome}</b>{dica}</span>
     </div>
   )
 }

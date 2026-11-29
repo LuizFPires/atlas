@@ -18,7 +18,7 @@ async function abrir() {
   const telas = e.versoes[0].telas
   const mandar = vi.fn<(pedido: string) => Promise<void>>(async () => {})
   const user = userEvent.setup()
-  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onPedirMudanca={() => {}}
+  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}}
     sugerir={(id, x, y) => p.sugerirMarcacao!('obra', id, x, y)} onMandar={mandar} /></TemaProvider>)
   return { user, mandar, telas }
 }
@@ -123,7 +123,7 @@ test('marcar: o campo para falar/escrever aparece na hora; a sugestão chega emb
   let soltar: () => void = () => {}
   const sugerir = (id: string, x: number, y: number) => new Promise<Awaited<ReturnType<NonNullable<typeof p.sugerirMarcacao>>>>((ok) => { soltar = () => void p.sugerirMarcacao!('obra', id, x, y).then(ok) })
   const user = userEvent.setup()
-  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onPedirMudanca={() => {}} sugerir={sugerir} onMandar={async () => {}} /></TemaProvider>)
+  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} sugerir={sugerir} onMandar={async () => {}} /></TemaProvider>)
   await marcar(user, 100, 300)
   const balao = await screen.findByRole('dialog', { name: 'Marcação 1' })
   const campo = within(balao).getByRole('textbox', { name: 'O que você quer aqui?' })
@@ -156,7 +156,7 @@ describe('missões de teste', () => {
     const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
     const telas = e.versoes[0].telas
     const user = userEvent.setup()
-    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onPedirMudanca={() => {}}
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}}
       missoes={() => p.missoes!('obra')} onMandar={async () => {}} /></TemaProvider>)
     const frame = () => document.querySelector<HTMLIFrameElement>('.at-play__aparelho iframe')!
     const avisar = (id: string) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: { tipo: 'atlas:tela', id }, source: frame().contentWindow })) })
@@ -220,5 +220,54 @@ describe('missões de teste', () => {
     await user.click(within(painel).getByRole('button', { name: 'Voltar para este passo' }))
     expect(screen.getByText(`Tela 2 · ${telas[1].nome}`, { selector: '.at-play__legenda--foco' })).toBeInTheDocument()
     expect(within(painel).getByRole('button', { name: /Marcar algo que não gostei/ })).toBeInTheDocument()
+  })
+})
+
+// Luiz (29/11/2026): as três ferramentas ficam no canto de baixo à direita, só ícone e texto curto; no hover, um balão explica.
+// "Pedir mudança" fica nesta tela (não volta para a anterior): o Atlas resolve ali mesmo.
+describe('ferramentas no canto', () => {
+  async function abrirTudo() {
+    const p = criarPrototipoFixture()
+    const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
+    const telas = e.versoes[0].telas
+    const mandar = vi.fn<(pedido: string) => Promise<void>>(async () => {})
+    const user = userEvent.setup()
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}}
+      missoes={() => p.missoes!('obra')} onMandar={mandar} /></TemaProvider>)
+    return { user, mandar, telas }
+  }
+
+  test('marcar, pedir mudança e missões ficam juntos no canto, cada um com um balão explicando', async () => {
+    await abrirTudo()
+    const grupo = screen.getByRole('toolbar', { name: 'Ferramentas do teste' })
+    for (const nome of ['Marcar um ponto', 'Pedir mudança nesta tela', 'Testar com missões']) {
+      const b = within(grupo).getByRole('button', { name: nome })
+      const dica = document.getElementById(b.getAttribute('aria-describedby') ?? '')
+      expect(dica).toHaveAttribute('role', 'tooltip')
+      expect(dica?.textContent?.length).toBeGreaterThan(20)
+    }
+    expect(screen.getAllByRole('button', { name: 'Testar com missões' })).toHaveLength(1)
+  })
+
+  test('"Pedir mudança nesta tela" abre o pedido aqui mesmo e manda para o Atlas sem sair da tela', async () => {
+    const { user, mandar, telas } = await abrirTudo()
+    await user.click(screen.getByRole('button', { name: 'Pedir mudança nesta tela' }))
+    const balao = screen.getByRole('dialog', { name: 'Pedido para a tela 1' })
+    await user.type(within(balao).getByRole('textbox'), 'Deixe o botão maior')
+    await user.click(within(balao).getByRole('button', { name: 'Mandar para o Atlas fazer' }))
+    expect(mandar).toHaveBeenCalledTimes(1)
+    expect(mandar.mock.calls[0][0]).toContain(`Tela 1 (${telas[0].nome}), na tela toda: Deixe o botão maior`)
+    expect(screen.getByRole('dialog', { name: 'Usando o sistema' })).toBeInTheDocument()
+    expect(await screen.findByText(/O ajuste foi feito/)).toBeInTheDocument()
+  })
+
+  test('com as missões abertas, o mesmo botão volta ao uso livre', async () => {
+    const { user } = await abrirTudo()
+    await user.click(screen.getByRole('button', { name: 'Testar com missões' }))
+    await screen.findByRole('complementary', { name: 'Missões de teste' })
+    const b = screen.getByRole('button', { name: 'Voltar ao uso livre' })
+    expect(b).toHaveAttribute('aria-pressed', 'true')
+    await user.click(b)
+    expect(screen.queryByRole('complementary', { name: 'Missões de teste' })).toBeNull()
   })
 })

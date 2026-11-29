@@ -317,8 +317,6 @@
 .at-play__rodape > * { pointer-events: auto; }
 .at-play__palco { padding-bottom: 16px; }
 /* Missões de teste (Luiz, 29/11/2026: Teste 2 do quadro). */
-.at-play__topo .at-play__missoes-btn { margin-left: auto; height: 42px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 12px; border: 1px solid #2C3036; background: #1E2125; color: #EDEFEA; font: 600 14px var(--font-text); cursor: pointer; }
-.at-play__topo .at-play__missoes-btn--on { border-color: #C6F135; color: #C6F135; }
 .at-play__missoes { position: absolute; z-index: 3; left: 24px; top: 150px; bottom: 24px; width: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; background: rgba(20, 22, 25, 0.97); border: 1px solid #2C3036; box-sizing: border-box; }
 .at-play__m-rot { font: 500 11px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.12em; color: #8E968C; }
 .at-play__m-rot--lime { color: #C6F135; }
@@ -400,3 +398,25 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-quadro--cheia .at-quadro__num { gap: 8px; align-items: flex-start; }
 .at-quadro--cheia .at-quadro__num b { min-width: 24px; height: 24px; font-size: 11px; }
 .at-quadro--cheia .at-quadro__num span { font-size: 12px; line-height: 1.3; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: left; }
+
+/* Ferramentas do teste no canto de baixo à direita (Luiz, 29/11/2026): ícone + texto curto; o balão explica no hover. */
+.at-play__rodape { align-items: flex-end; }
+.at-play__rodape > .at-play__realce { align-self: flex-end; margin-bottom: 6px; }
+.at-play__ferramentas { display: flex; gap: 4px; padding: 6px; border-radius: 20px; background: rgba(20, 22, 25, 0.92); border: 1px solid #2C3036; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); }
+.at-play__ferr { position: relative; }
+.at-play__ferr-btn { width: 84px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px 7px; border-radius: 14px; border: 1px solid transparent; background: transparent; color: #B4BBB2; font: 600 11.5px var(--font-text); cursor: pointer; transition: background .15s ease, color .15s ease; }
+.at-play__ferr-btn:hover, .at-play__ferr-btn:focus-visible { background: #1E2125; color: #EDEFEA; outline: none; }
+.at-play__ferr-btn:focus-visible { border-color: #C6F135; }
+.at-play__ferr-ico { width: 42px; height: 42px; border-radius: 21px; display: grid; place-items: center; background: #23272C; color: #EDEFEA; border: 1px solid #343940; transition: transform .15s ease; }
+.at-play__ferr-btn:hover .at-play__ferr-ico { transform: translateY(-1px); }
+.at-play__ferr-btn--destaque .at-play__ferr-ico { background: #C6F135; color: #141619; border-color: #C6F135; box-shadow: 0 0 0 4px rgba(198, 241, 53, 0.14); }
+.at-play__ferr-btn[aria-pressed='true'] { color: #C6F135; }
+.at-play__ferr-btn[aria-pressed='true'] .at-play__ferr-ico { border-color: #C6F135; background: rgba(198, 241, 53, 0.12); color: #C6F135; }
+.at-play__ferr-btn--destaque[aria-pressed='true'] .at-play__ferr-ico { background: #C6F135; color: #141619; }
+.at-play__ferr-txt { white-space: nowrap; }
+.at-play__ferr-dica { position: absolute; right: -6px; bottom: calc(100% + 16px); width: 250px; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: #F4F6EF; color: #3A3F45; font: 13px/1.45 var(--font-text); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity .15s ease, transform .15s ease; z-index: 4; }
+.at-play__ferr-dica b { color: #141619; font-size: 13.5px; }
+.at-play__ferr-dica::after { content: ''; position: absolute; right: 38px; top: 100%; border: 8px solid transparent; border-top-color: #F4F6EF; }
+.at-play__ferr:hover .at-play__ferr-dica, .at-play__ferr:has(:focus-visible) .at-play__ferr-dica { opacity: 1; transform: none; }
+.at-play__ferr:has([aria-pressed='true']) .at-play__ferr-dica { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .at-play__ferr-dica, .at-play__ferr-ico { transition: none; } }
