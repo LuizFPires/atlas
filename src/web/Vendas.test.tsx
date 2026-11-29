@@ -39,7 +39,7 @@ test('vitrine Comece pronto: 4 exemplares, sem preço na página (o valor só ap
   for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
   expect(container.querySelectorAll('#pronto img')).toHaveLength(0)
   // cada app pronto diz o que vem (app + sistema web, só app ou só web).
-  expect(screen.getByText('App no celular + sistema web')).toBeInTheDocument()
+  expect(screen.getByText('App + Web')).toBeInTheDocument()
   expect(container.querySelector('#pronto')?.textContent).not.toMatch(/R\$|590/)
   expect(screen.queryByRole('link', { name: /Ver os planos: / })).toBeNull()
   expect(screen.getByText(/Inclusos no Team anual \(1 app\) e no Master anual \(2 apps\)/)).toBeInTheDocument()

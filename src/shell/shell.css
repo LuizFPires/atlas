@@ -95,3 +95,5 @@
   .at-lateral__alternar { display: none; }
   .at-lateral--recolhida .at-item { width: auto; height: auto; padding: 9px 12px; }
 }
+.at-teste .at-licenca__trocar { margin: 6px 0 0; align-self: center; }
+.at-lateral--recolhida .at-teste .at-licenca__trocar, .at-lateral--recolhida .at-teste .at-licenca__confirma { display: none; }

@@ -9,7 +9,7 @@ test('mostra os 4 apps com o preço (só aqui dentro) e o que o plano inclui', a
   render(<AppsProntos apps={apps} abrirPagamento={vi.fn()} />)
   for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(await screen.findByRole('heading', { name: n })).toBeInTheDocument()
   expect(screen.getByText(/O seu plano inclui 1 app pronto/)).toBeInTheDocument()
-  expect(screen.getAllByText('App no celular + sistema web')).toHaveLength(4)
+  expect(screen.getAllByText('App + Web')).toHaveLength(4)
   expect(screen.getAllByRole('button', { name: /Pegar o meu/ })).toHaveLength(4)
 })
 

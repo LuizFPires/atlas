@@ -13,7 +13,7 @@ test('opção B (Luiz, 28/11/2026): ramos agrupados à esquerda; o escolhido mos
   expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Barbearia')
   expect(screen.getAllByRole('img')).toHaveLength(6)
   expect(screen.getByText('Tela 6')).toBeInTheDocument()
-  expect(screen.getByText('App no celular + sistema web')).toBeInTheDocument()
+  expect(screen.getByText('App + Web')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Próximas telas' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Telas anteriores' })).toBeInTheDocument()
 })
@@ -30,6 +30,6 @@ test('trocar de ramo troca a vitrine; ramo sem telas ainda avisa que chegam em b
 test('em inglês', () => {
   render(<VitrineProntos itens={prateleira} telas={telas} en />)
   expect(screen.getByRole('navigation', { name: 'Industries' })).toBeInTheDocument()
-  expect(screen.getByText('Mobile app + web system')).toBeInTheDocument()
+  expect(screen.getByText('App + Web')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Next screens' })).toBeInTheDocument()
 })
