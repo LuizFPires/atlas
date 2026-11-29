@@ -35,6 +35,8 @@ interface Marca {
   sugestoes: string[]
   idx: number
   texto: string
+  /** A sugestão do Atlas ainda está chegando (em segundo plano; a pessoa já pode falar). */
+  buscando?: boolean
 }
 
 const TIPO: Record<SugestaoMarcacao['tipo'], { rotulo: string; classe: string; sobre: (alvo: string) => string; pergunta: string }> = {
@@ -78,6 +80,8 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
     if (j >= 0) setI(j) // "falta" (ainda não desenhada): fica na última tela conhecida
   }, [telas])
   const editando = marcas.find((m) => m.id === ed) ?? null
+  // Ao abrir uma marcação, o cursor já vai para o campo: a pessoa fala ou escreve na hora (Luiz, 29/11/2026).
+  useEffect(() => { if (ed === null) return; const t = setTimeout(() => document.getElementById('at-nota')?.focus(), 0); return () => clearTimeout(t) }, [ed])
   const voz = useVoz((falado) => { if (ed !== null) setMarcas((ms) => ms.map((m) => (m.id === ed ? { ...m, texto: [m.texto, falado].filter(Boolean).join(' ') } : m))) })
 
   // Onde a tela está desenhada (o iframe reduzido): para pôr os pinos no lugar e medir o toque.
@@ -124,15 +128,15 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
     if (x < 0 || y < 0 || x > w || y > h) return
     setGeo(m.g)
     const id = proximo.current++
-    const nova: Marca = { id, telaId: t.id, x, y, fase: sugerir ? 'olhando' : 'escrevendo', tipo: 'criar', alvo: '', sugestoes: [], idx: 0, texto: '' }
+    const nova: Marca = { id, telaId: t.id, x, y, fase: 'escrevendo', buscando: !!sugerir, tipo: 'criar', alvo: '', sugestoes: [], idx: 0, texto: '' }
     setMarcas((ms) => [...ms, nova])
     setEd(id)
     setMarcando(false)
     setAviso('')
     if (sugerir) {
       sugerir(t.id, x, y).then(
-        (s) => mudar(id, (mm) => (mm.fase === 'olhando' ? { ...mm, fase: 'sugestao', tipo: s.tipo, alvo: s.alvo, sugestoes: s.sugestoes, idx: 0 } : mm)),
-        () => mudar(id, (mm) => (mm.fase === 'olhando' ? { ...mm, fase: 'escrevendo' } : mm)),
+        (s) => mudar(id, (mm) => ({ ...mm, buscando: false, tipo: s.tipo, alvo: s.alvo, sugestoes: s.sugestoes, idx: 0 })),
+        () => mudar(id, (mm) => ({ ...mm, buscando: false })),
       )
     }
   }
@@ -205,38 +209,32 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onPedirMudanca
           return (
             <div className="at-play__balao" role="dialog" aria-label={`Marcação ${n}`}>
               <div className="at-play__balao-tit"><span className="at-play__bola">{n}</span><span>MARCAÇÃO {n} · TELA {telaN(editando.telaId)}</span></div>
-              {editando.fase === 'olhando'
-                ? <div className="at-play__olhando" role="status"><span>O Atlas está olhando este ponto…</span><Esperando rotulo="Olhando o ponto marcado" agora="Lendo a tela e o pedido" costume={[10, 40]} /></div>
-                : (
-                  <>
-                    {sugerir && <div className={`at-play__tipo at-play__tipo--${k.classe}`}><b>{k.rotulo}</b><span>{k.sobre(editando.alvo)}</span></div>}
-                    {editando.fase === 'sugestao' && (
-                      <>
-                        <div className="at-play__sug">
-                          <span className="at-play__sug-tit"><Icone nome="brilho" tamanho={14} /> O ATLAS SUGERE · {editando.idx + 1} DE {editando.sugestoes.length}</span>
-                          <span>{editando.sugestoes[editando.idx]}</span>
-                        </div>
-                        <div className="at-play__acoes">
-                          <button type="button" className="at-play__prim" onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: m.sugestoes[m.idx] })); setEd(null) }}>Aceitar</button>
-                          {editando.sugestoes.length > 1 && <button type="button" className="at-play__sec" onClick={() => mudar(editando.id, (m) => ({ ...m, idx: (m.idx + 1) % m.sugestoes.length }))}>Sugerir outra</button>}
-                          <button type="button" className="at-play__sec" onClick={() => mudar(editando.id, (m) => ({ ...m, fase: 'escrevendo', texto: m.sugestoes[m.idx] }))}>Editar</button>
-                        </div>
-                      </>
-                    )}
-                    {(editando.fase === 'escrevendo' || editando.fase === 'guardada') && (
-                      <>
-                        <label htmlFor="at-nota" className="at-play__pergunta">{k.pergunta}</label>
-                        <div className="at-play__campo">
-                          <textarea id="at-nota" rows={4} value={editando.texto} onChange={(e) => { const v = e.target.value; mudar(editando.id, (m) => ({ ...m, texto: v })) }} placeholder="Escreva ou fale do seu jeito." />
-                          <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-play__mic-campo" />
-                        </div>
-                        <div className="at-play__acoes">
-                          <button type="button" className="at-play__prim" disabled={!editando.texto.trim()} onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: m.texto.trim() })); setEd(null) }}>Guardar marcação</button>
-                        </div>
-                      </>
-                    )}
-                  </>
-                )}
+              {/* Luiz (29/11/2026): ouvir a pessoa primeiro. O campo com o microfone vem na hora; a sugestão chega embaixo. */}
+              <label htmlFor="at-nota" className="at-play__pergunta">O que você quer aqui?</label>
+              <div className="at-play__campo">
+                <textarea id="at-nota" rows={4} autoFocus value={editando.texto} onChange={(e) => { const v = e.target.value; mudar(editando.id, (m) => ({ ...m, texto: v })) }} placeholder="Fale ou escreva do seu jeito: o que mudar, o que deve acontecer, o que falta." />
+                <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-play__mic-campo" />
+              </div>
+              <div className="at-play__acoes">
+                <button type="button" className="at-play__prim" disabled={!editando.texto.trim()} onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: m.texto.trim() })); setEd(null) }}>Guardar marcação</button>
+              </div>
+              {editando.buscando && (
+                <div className="at-play__olhando" role="status"><span>O Atlas também está olhando este ponto para sugerir…</span><Esperando rotulo="Olhando o ponto marcado" agora="Lendo a tela" costume={[10, 40]} /></div>
+              )}
+              {!editando.buscando && editando.sugestoes.length > 0 && (
+                <>
+                  {sugerir && <div className={`at-play__tipo at-play__tipo--${k.classe}`}><b>{k.rotulo}</b><span>{k.sobre(editando.alvo)}</span></div>}
+                  <div className="at-play__sug">
+                    <span className="at-play__sug-tit"><Icone nome="brilho" tamanho={14} /> O ATLAS SUGERE · {editando.idx + 1} DE {editando.sugestoes.length}</span>
+                    <span>{editando.sugestoes[editando.idx]}</span>
+                  </div>
+                  <div className="at-play__acoes">
+                    <button type="button" className="at-play__sec" onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: [m.texto.trim(), m.sugestoes[m.idx]].filter(Boolean).join('. ') })); setEd(null) }}>Aceitar</button>
+                    {editando.sugestoes.length > 1 && <button type="button" className="at-play__sec" onClick={() => mudar(editando.id, (m) => ({ ...m, idx: (m.idx + 1) % m.sugestoes.length }))}>Sugerir outra</button>}
+                    <button type="button" className="at-play__sec" onClick={() => { mudar(editando.id, (m) => ({ ...m, texto: [m.texto.trim(), m.sugestoes[m.idx]].filter(Boolean).join('. ') })); requestAnimationFrame(() => document.getElementById('at-nota')?.focus()) }}>Editar</button>
+                  </div>
+                </>
+              )}
               <button type="button" className="at-play__tirar" onClick={() => { setMarcas((ms) => ms.filter((m) => m.id !== editando.id)); setEd(null) }}>Tirar a marcação</button>
             </div>
           )

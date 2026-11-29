@@ -113,3 +113,27 @@ test('tocar num botão dentro do protótipo: o topo, os números e a marcação 
   avisar('falta') // "ainda não foi desenhada": continua na última tela conhecida
   expect(screen.getByText(`Tela 3 de ${telas.length} · ${telas[2].nome}`)).toBeInTheDocument()
 })
+
+// Luiz (29/11/2026): "vamos ouvir o usuário primeiro". Ao marcar, o campo com o microfone já aparece; a sugestão do Atlas chega
+// em segundo plano, embaixo, sem travar quem já está falando.
+test('marcar: o campo para falar/escrever aparece na hora; a sugestão chega embaixo e não apaga o que a pessoa já escreveu', async () => {
+  const p = criarPrototipoFixture()
+  const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
+  const telas = e.versoes[0].telas
+  let soltar: () => void = () => {}
+  const sugerir = (id: string, x: number, y: number) => new Promise<Awaited<ReturnType<NonNullable<typeof p.sugerirMarcacao>>>>((ok) => { soltar = () => void p.sugerirMarcacao!('obra', id, x, y).then(ok) })
+  const user = userEvent.setup()
+  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onPedirMudanca={() => {}} sugerir={sugerir} onMandar={async () => {}} /></TemaProvider>)
+  await marcar(user, 100, 300)
+  const balao = await screen.findByRole('dialog', { name: 'Marcação 1' })
+  const campo = within(balao).getByRole('textbox', { name: 'O que você quer aqui?' })
+  await waitFor(() => expect(campo).toHaveFocus())
+  expect(within(balao).getByRole('button', { name: 'Falar' })).toBeInTheDocument()
+  expect(within(balao).getByRole('status')).toHaveTextContent(/O Atlas também está olhando este ponto/)
+  await user.type(campo, 'Mostrar o telefone do cliente')
+  await act(async () => { soltar(); await new Promise((r) => setTimeout(r, 0)) })
+  expect(await within(balao).findByText(/O ATLAS SUGERE/)).toBeInTheDocument()
+  expect(campo).toHaveValue('Mostrar o telefone do cliente')
+  await user.click(within(balao).getByRole('button', { name: 'Guardar marcação' }))
+  expect(screen.getByRole('region', { name: 'Suas marcações' })).toHaveTextContent('Mostrar o telefone do cliente')
+})
