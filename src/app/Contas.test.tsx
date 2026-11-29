@@ -1,8 +1,9 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Contas } from './Contas'
 import { criarContasFixture, type ContasFixture } from './ponte-contas'
+import { criarLigarContasFixture } from './ponte-ligar-contas'
 
 const montar = (c: ContasFixture = criarContasFixture(), p: Partial<React.ComponentProps<typeof Contas>> = {}) => {
   const onContinuar = vi.fn()
@@ -228,4 +229,46 @@ test('"Já tenho conta": pula a criação de cada conta e, na última, segue par
   expect(screen.getByText('CONTA 3 DE 4 · HOSPEDAGEM')).toBeInTheDocument()
   await clicar(/Já tenho conta na Vercel/)
   expect(onContinuar).toHaveBeenCalled()
+})
+
+// Luiz, 29/11/2026 (15:36): criar e ligar no mesmo momento. Cria o GitHub e já liga; depois o Supabase; depois a Vercel.
+describe('criar e ligar juntos', () => {
+  const montarComLigar = (ligadas: ('github' | 'supabase' | 'hosp')[] = []) => {
+    const f = criarLigarContasFixture(ligadas)
+    const onContinuar = vi.fn()
+    render(<TemaProvider><Contas contas={criarContasFixture()} ligar={f} onContinuar={onContinuar} sondagemMs={20} /></TemaProvider>)
+    return { f, onContinuar }
+  }
+  test('no fim de cada conta, o Atlas liga ali mesmo; só segue depois de ligada', async () => {
+    const { f } = montarComLigar()
+    await clicar('Abrir o site →')
+    for (let i = 0; i < 3; i++) await clicar('Fiz isso →')
+    const caixa = screen.getByRole('region', { name: 'Ligar o GitHub a este computador' })
+    expect(screen.getByRole('button', { name: 'Próxima conta →' })).toBeDisabled()
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Ligar o GitHub →' }))
+    expect(await screen.findByText('4F2A-9C1B')).toBeInTheDocument()
+    f.confirmar('github')
+    expect(await screen.findByText('CONTA 2 DE 4 · SUPABASE')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'As contas' })).getByText(/O cofre · ligado/)).toBeInTheDocument()
+  })
+  test('"Já tenho conta": pula o criar e vai direto ao ligar daquela conta', async () => {
+    montarComLigar()
+    await clicar('Já tenho conta no GitHub')
+    expect(screen.getByText('CONTA 1 DE 4 · GITHUB')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Ligar o GitHub a este computador' })).toBeInTheDocument()
+  })
+  test('Supabase: a chave colada liga e a conta segue', async () => {
+    montarComLigar(['github'])
+    expect(await screen.findByText('CONTA 2 DE 4 · SUPABASE')).toBeInTheDocument()
+    await clicar('Já tenho conta no Supabase')
+    await userEvent.click(screen.getByRole('button', { name: 'Ligar o Supabase →' }))
+    await userEvent.type(screen.getByLabelText('Chave do Supabase'), 'sbp_' + 'a'.repeat(40))
+    await clicar('Pronto')
+    expect(await screen.findByText('CONTA 3 DE 4 · HOSPEDAGEM')).toBeInTheDocument()
+  })
+  test('tudo já ligado: o botão do fim leva adiante', async () => {
+    const { onContinuar } = montarComLigar(['github', 'supabase', 'hosp'])
+    await userEvent.click(await screen.findByRole('button', { name: 'Último passo →' }))
+    expect(onContinuar).toHaveBeenCalled()
+  })
 })

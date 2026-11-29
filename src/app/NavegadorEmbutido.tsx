@@ -32,7 +32,8 @@ export function NavegadorEmbutido({ navegador, conta, guia, onPronta, onPagina }
   useEffect(() => { pronta.current = onPronta; pagina.current = onPagina })
 
   useEffect(() => navegador.aoMudarPagina((p) => {
-    if (guia ? p.guia !== guia : (!p.conta || p.conta !== conta)) return
+    // Sem conta nem guia: a página do "ligar" (código do aparelho, chaves), aberta no mesmo site ao lado; só atualiza o endereço.
+    if (guia ? p.guia !== guia : (p.conta ? p.conta !== conta : !!p.guia)) return
     setUrl(p.url)
     pagina.current?.(p.url)
     if (p.pronta && p.conta) pronta.current?.(p.conta)

@@ -249,14 +249,14 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
 }
 
 /** "Abrir no meu navegador" é o plano B: só aparece depois de 1 minuto, para não puxar o olhar para fora do Atlas (Rafael, 28/11/2026). */
-function PlanoB({ desde, onAbrir }: { desde: number | null; onAbrir: () => void }) {
+export function PlanoB({ desde, onAbrir }: { desde: number | null; onAbrir: () => void }) {
   const agora = useRelogio()
   if (desde !== null && agora - desde < 60_000) return null
   return <button type="button" className="at-ativ__link at-ligar__planob" onClick={onAbrir}>O site não abriu direito? Abrir no meu navegador</button>
 }
 
 /** Quanto o código ainda vale (a barra esvazia) e o sinal de vida da conferência automática. */
-function ValidadeCodigo({ desde, cadaS }: { desde: number | null; cadaS: number }) {
+export function ValidadeCodigo({ desde, cadaS }: { desde: number | null; cadaS: number }) {
   const agora = useRelogio()
   const resta = desde ? Math.max(0, VALIDADE_CODIGO_S - Math.floor((agora - desde) / 1000)) : VALIDADE_CODIGO_S
   const mmss = `${Math.floor(resta / 60)}:${String(resta % 60).padStart(2, '0')}`
@@ -268,7 +268,7 @@ function ValidadeCodigo({ desde, cadaS }: { desde: number | null; cadaS: number 
 }
 
 /** A instrução do Supabase de acordo com a página aberta ao lado. Antes era sempre "Generate new token", mesmo com o site no "entrar". */
-function PassoSupabase({ pagina, dica, onAbrirChaves }: { pagina: ReturnType<typeof paginaSupabase>; dica: { en: string; pt: string }; onAbrirChaves: () => void }) {
+export function PassoSupabase({ pagina, dica, onAbrirChaves }: { pagina: ReturnType<typeof paginaSupabase>; dica: { en: string; pt: string }; onAbrirChaves: () => void }) {
   if (pagina === 'entrar') return <>
     <span>Primeiro, entre no Supabase: no site ao lado, clique em <b>Continue with GitHub</b> (o botão aceso). Depois o site mostra a página das chaves.</span>
     <span className="at-ligar__trad"><b>Continue with GitHub</b> quer dizer <b>"Entrar com o GitHub"</b></span>
