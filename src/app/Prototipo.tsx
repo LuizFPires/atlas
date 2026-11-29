@@ -166,6 +166,9 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const iniciou = useRef(false)
   const [pedido, setPedido] = useState('')
   const [prints, setPrints] = useState<string[]>([])
+  // Luiz (29/11/2026): o "Print de exemplo" fica, mas explicado. A dica aparece até a pessoa fechar ou mandar o primeiro print.
+  const [dicaPrint, setDicaPrint] = useState(() => { try { return localStorage.getItem('atlas:dica-print') !== '1' } catch { return true } })
+  const fecharDicaPrint = () => { setDicaPrint(false); try { localStorage.setItem('atlas:dica-print', '1') } catch { /* sem armazenamento */ } }
   const [ocupado, setOcupado] = useState(false)
   // Microfone: a transcrição cai no campo e continua editável antes de enviar.
   const { gravando, alternar, suportado } = useVoz((falado) => setPedido((p) => [p, falado].filter(Boolean).join(' ')))
@@ -298,6 +301,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       if (!a) return
       const g = await arquivos.guardar(obra.pasta, 'estilo/referencias', a.token)
       setPrints((l) => [...l, g.nome])
+      fecharDicaPrint()
       setErro('')
     } catch (e) { setErro(textoDaTrava(e, 'Não consegui pegar essa imagem (você pode descrever com palavras).')) }
   }
@@ -388,7 +392,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
             <label htmlFor="pedido" className="at-proto__so-leitor">Pedir ajuste</label>
             {marcada && versao && (() => { const n = versao.telas.findIndex((t) => t.id === marcada); return n >= 0 ? <span className="at-proto__chip-tela"><span>TELA {n + 1}</span><button type="button" aria-label="Tirar a tela do pedido" onClick={() => setMarcada(null)}><Icone nome="x" tamanho={12} /></button></span> : null })()}
             <textarea id="pedido" rows={1} value={pedido} onChange={(e) => setPedido(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar() } }} placeholder="Fale o que quer mudar: “troque a cor”, “crie uma tela de estoque”…" />
-            {arquivos && <button type="button" className="at-proto__clipe at-proto__clipe--txt" aria-label="Mandar foto ou print" title="Mande um print de outro app ou uma foto como exemplo do que você quer" onClick={() => void anexar()}><Icone nome="clipe" tamanho={18} /> Print de exemplo</button>}
+            {arquivos && <button type="button" className="at-proto__clipe at-proto__clipe--txt" aria-label="Mandar foto ou print" title="Mande o print de um app ou site que você gosta, como exemplo do que quer no seu" onClick={() => void anexar()}><Icone nome="clipe" tamanho={18} /> Print de exemplo</button>}
             <Botao type="submit" disabled={!pedido.trim() || ocupado || !versao}>{ocupado ? 'Ajustando…' : 'Enviar'}</Botao>
           </>}
     </form>
@@ -575,6 +579,13 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           )}
           {!suportado && <span className="at-proto__dica">Este computador não liberou o microfone. Pode digitar normalmente.</span>}
           {prints.length > 0 && <span className="at-proto__dica">Vai junto: {prints.join(', ')}</span>}
+          {arquivos && dicaPrint && versao && !desenhando && (
+            <div className="at-proto__dica-print" role="note" aria-label="Para que serve o Print de exemplo">
+              <Icone nome="clipe" tamanho={18} />
+              <span><b>Print de exemplo:</b> mande o print de um app ou site que você gosta e diga o que quer igual, como “quero a agenda parecida com esta” ou “usa estas cores”. O Claude olha a imagem quando for ajustar as telas.</span>
+              <button type="button" onClick={fecharDicaPrint}>Entendi</button>
+            </div>
+          )}
           {!desenhando && pronto && versao && barra(false)}
         </div>
       )}
