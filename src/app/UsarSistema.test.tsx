@@ -88,7 +88,7 @@ test('"Tirar a marcação" apaga o pino', async () => {
 // continuava em "Tela 1" e a marcação ia para a tela errada. Agora a prévia conta qual tela está aberta (script do Atlas com nonce).
 test('tocar num botão dentro do protótipo: o topo, os números e a marcação seguem a tela aberta; o app não recarrega a prévia', async () => {
   const { user, mandar, telas } = await abrir()
-  const frame = document.querySelector('iframe')!
+  const frame = document.querySelector<HTMLIFrameElement>('.at-play__aparelho iframe')!
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts')
   expect(frame.getAttribute('srcdoc')).toMatch(/<script nonce="[A-Za-z0-9]{16,64}">/)
   const pedidos: unknown[] = []
@@ -98,7 +98,7 @@ test('tocar num botão dentro do protótipo: o topo, os números e a marcação 
   expect(screen.getByText(`Tela 1 de ${telas.length} · ${telas[0].nome}`)).toBeInTheDocument()
   avisar(telas[1].id)
   expect(screen.getByText(`Tela 2 de ${telas.length} · ${telas[1].nome}`)).toBeInTheDocument()
-  expect(document.querySelector('iframe')).toBe(frame) // mesma prévia: a navegação de dentro não recarrega
+  expect(document.querySelector<HTMLIFrameElement>('.at-play__aparelho iframe')).toBe(frame) // mesma prévia: a navegação de dentro não recarrega
   await marcar(user, 100, 300)
   const balao = await screen.findByRole('dialog', { name: 'Marcação 1' })
   await within(balao).findByText(/O ATLAS SUGERE/)
@@ -109,7 +109,7 @@ test('tocar num botão dentro do protótipo: o topo, os números e a marcação 
   // Os números do app levam a prévia à tela pedida sem recarregar
   await user.click(screen.getByRole('button', { name: 'Ir para a tela 3' }))
   expect(pedidos).toContainEqual({ tipo: 'atlas:ir', id: telas[2].id })
-  expect(document.querySelector('iframe')).toBe(frame)
+  expect(document.querySelector<HTMLIFrameElement>('.at-play__aparelho iframe')).toBe(frame)
   avisar('falta') // "ainda não foi desenhada": continua na última tela conhecida
   expect(screen.getByText(`Tela 3 de ${telas.length} · ${telas[2].nome}`)).toBeInTheDocument()
 })
@@ -136,4 +136,15 @@ test('marcar: o campo para falar/escrever aparece na hora; a sugestão chega emb
   expect(campo).toHaveValue('Mostrar o telefone do cliente')
   await user.click(within(balao).getByRole('button', { name: 'Guardar marcação' }))
   expect(screen.getByRole('region', { name: 'Suas marcações' })).toHaveTextContent('Mostrar o telefone do cliente')
+})
+
+// Luiz (29/11/2026): ver mais telas ao mesmo tempo, com a legenda embaixo de cada uma; os números ficam numa faixa própria.
+test('mostra as telas vizinhas dos lados, com "Tela N · nome" embaixo; tocar numa vizinha vai para ela', async () => {
+  const { user, telas } = await abrir()
+  expect(screen.getAllByRole('group', { name: 'Telas vizinhas' }).length).toBeGreaterThan(0)
+  expect(screen.getByRole('button', { name: `Ver a tela 2 · ${telas[1].nome}` })).toBeInTheDocument()
+  expect(screen.getByText(`Tela 1 · ${telas[0].nome}`, { selector: '.at-play__legenda--foco' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: `Ver a tela 2 · ${telas[1].nome}` }))
+  expect(screen.getByText(`Tela 2 · ${telas[1].nome}`, { selector: '.at-play__legenda--foco' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: `Ver a tela 1 · ${telas[0].nome}` })).toBeInTheDocument()
 })

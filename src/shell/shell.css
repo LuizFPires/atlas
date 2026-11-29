@@ -2,7 +2,7 @@
 .at-conteudo { flex: 1; min-width: 0; padding: 32px; }
 
 .at-lateral {
-  width: 248px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin;
+  width: 248px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
   padding: 24px 16px; background: var(--side); border-right: 1px solid var(--side-border);
   display: flex; flex-direction: column; gap: 6px; color: #edefea;
 }
