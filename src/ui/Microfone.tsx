@@ -12,6 +12,13 @@ const mudouBolha = (d: number) => { abertas += d; ouvintesBolha.forEach((f) => f
 export const assinarBolhas = (f: () => void) => { ouvintesBolha.add(f); return () => { ouvintesBolha.delete(f) } }
 export const bolhasAbertas = () => abertas
 
+/** Onde a bolha fica: começa na borda esquerda do microfone (nunca por cima do menu, que fica à esquerda dele) e não passa da
+ *  direita da janela; perto do topo, vai para baixo do botão (Luiz, 29/11/2026). */
+export function posicaoBolha(r: { left: number; top: number; width: number; bottom: number }, largura: number) {
+  const embaixo = r.top < 150
+  return { left: Math.max(12, Math.min(r.left - 8, largura - 412)), top: embaixo ? r.bottom + 10 : r.top - 10, embaixo }
+}
+
 /** Últimas palavras do rascunho ao vivo (cabe em duas linhas e acompanha a fala). */
 const fimDaFala = (t: string) => { const p = t.trim().split(/\s+/).filter(Boolean); return p.length > 24 ? `…${p.slice(-24).join(' ')}` : p.join(' ') }
 
@@ -39,8 +46,7 @@ export function Microfone({ gravando, onAlternar, className = '', en = false, se
     const medir = () => {
       const r = botao.current?.getBoundingClientRect()
       if (!r) return
-      const embaixo = r.top < 150
-      setPos({ left: Math.min(Math.max(12, r.left + r.width / 2 - 200), window.innerWidth - 412), top: embaixo ? r.bottom + 10 : r.top - 10, embaixo })
+      setPos(posicaoBolha(r, window.innerWidth))
     }
     medir()
     mudouBolha(1)
@@ -59,7 +65,7 @@ export function Microfone({ gravando, onAlternar, className = '', en = false, se
           {escrevendo ? (
             <>
               <span className="at-mic-aovivo__rot"><i aria-hidden="true" />{en ? 'WRITING WHAT YOU SAID' : 'ESCREVENDO O QUE VOCÊ FALOU'}</span>
-              {ouvido && <span className="at-mic-aovivo__txt">{fimDaFala(ouvido)}</span>}
+              {(voz.rascunho || ouvido) && <span className="at-mic-aovivo__txt">{fimDaFala(voz.rascunho || ouvido)}</span>}
               {voz.fase === 'preparando'
                 ? <span className="at-mic-aovivo__fim">{en ? 'Getting the voice ready (first time only).' : `Preparando a voz do Atlas (só na primeira vez)${voz.progresso ? ` · ${voz.progresso}%` : ''}.`}</span>
                 : <Esperando rotulo={en ? 'Writing' : 'Escrevendo a fala'} agora={en ? 'Turning speech into text' : 'O texto já já aparece no campo'} costume={[2, 10]} />}

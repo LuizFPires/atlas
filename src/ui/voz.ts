@@ -107,7 +107,8 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
     if (g) {
       gravacao.current = null
       setGravando(false)
-      definirEstadoVoz({ fase: 'escrevendo' })
+      // As palavras já ouvidas continuam na bolha enquanto o texto bom termina (Luiz, 29/11/2026).
+      definirEstadoVoz({ fase: 'escrevendo', rascunho: estadoVoz().rascunho })
       const ep = emPartes.current
       emPartes.current = null
       if (ep) { clearInterval(ep.timer); clearInterval(ep.rascunho) }
@@ -116,9 +117,15 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
           const audio = await g.parar()
           // Só silêncio e nada escrito durante a fala: o microfone não mandou som. Diz isso (antes o aviso sumia calado).
           if (!entregou.current && soSilencio(audio)) { definirEstadoVoz({ fase: 'erro', recado: recadoSemSom() }); return }
+          // O finalzinho aparece na hora, pelo Whisper rápido, enquanto o bom termina (antes a bolha ficava vazia).
+          const r = transcritorRapido()
+          const resto = (ep ? ep.partes.pendente(audio) : audio).slice(-12 * 16000)
+          if (r && resto.length > 0.3 * 16000) {
+            void r.transcrever(resto).then((x) => { if (estadoVoz().fase === 'escrevendo' && x.trim()) definirEstadoVoz({ fase: 'escrevendo', rascunho: x.trim() }) }).catch(() => {})
+          }
           const t = transcritorAtual()
           await t.preparar((pct) => { if (pct < 100) definirEstadoVoz({ fase: 'preparando', progresso: pct }) })
-          definirEstadoVoz({ fase: 'escrevendo' })
+          if (estadoVoz().fase !== 'escrevendo') definirEstadoVoz({ fase: 'escrevendo', rascunho: estadoVoz().rascunho })
           // Os trechos já falados foram sendo escritos durante a gravação; aqui falta só o finalzinho.
           const texto = (ep ? await ep.partes.terminar(audio) : await t.transcrever(audio)).trim()
           if (texto) { definirEstadoVoz({ fase: 'livre' }); cb.current(texto) }
@@ -144,7 +151,7 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
         // Texto ao vivo (23/11/2026): a cada 1,5 s olha se já tem um trecho de uns 4 s terminado num respiro; ele vai para o campo
         // assim que o Whisper bom escreve, sempre na ordem da fala. Ao parar, falta só o finalzinho.
         if (g.parcial) {
-          const partes = criarTranscricaoEmPartes(transcritorAtual(), { minSegundos: 3, aoPronto: (x) => { entregou.current = true; cb.current(x) } })
+          const partes = criarTranscricaoEmPartes(transcritorAtual(), { minSegundos: 5, aoPronto: (x) => { entregou.current = true; cb.current(x) } })
           const timer = setInterval(() => { void g.parcial!().then((a) => partes.adiantar(a)).catch(() => {}) }, 1000)
           emPartes.current = { partes, timer }
           // Rascunho ao vivo ("sem delay na fala"): a cada ~1 s o Whisper rápido escreve o trecho ainda não confirmado, e ele

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, CampoFalado, Icone, Microfone, useVoz } from '../ui'
 import type { PonteArquivos } from './ponte-arquivos'
@@ -42,9 +42,7 @@ const SEM_CLAUDE = 'O Claude ainda não está conectado neste computador. É ele
 
 export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props) {
   const [refs, setRefs] = useState<Ref[]>([])
-  // Conversa (Luiz, 29/11/2026, opção B): o Atlas pergunta; a resposta vem pela barra de baixo. `respostas` = o que a pessoa disse.
   const [resposta, setResposta] = useState('')
-  const [respostas, setRespostas] = useState<string[]>([])
   const [sentir, setSentir] = useState<string[]>([])
   const [extra, setExtra] = useState('')
   const [aviso, setAviso] = useState('')
@@ -66,25 +64,17 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
   const { gravando, alternar, suportado } = useVoz((falado) => setResposta((v) => [v, falado].filter(Boolean).join(' ')))
   const total = refs.length
   const cheio = total >= MAX_REFERENCIAS
-  // A pergunta da vez: primeiro as referências; com pelo menos uma, o sentimento (e o que vier escrito vira o "do seu jeito").
-  const [vez, setVez] = useState<'refs' | 'sentir'>('refs')
-  // A conversa rola sozinha até a última fala (a barra de resposta fica sempre à vista embaixo).
-  const falas = useRef<HTMLDivElement>(null)
-  useEffect(() => { const f = falas.current; if (f) f.scrollTop = f.scrollHeight }, [refs.length, respostas.length, sentir.length, vez])
 
   const enviar = () => {
     const t = resposta.trim()
     if (!t) return
     if (gravando) alternar()
     setResposta('')
-    setRespostas((r) => [...r, t])
-    if (vez === 'sentir') { setExtra((x) => [x, t].filter(Boolean).join('. ')); return }
     const novas = entenderReferencias(t).filter((n) => !refs.some((r) => r.texto.toLowerCase() === n.nome.toLowerCase()))
     if (!novas.length) { setAviso('Não entendi um nome de site ou app aí. Pode falar só o nome, tipo "Apple" ou "Nubank".'); return }
     const cabem = novas.slice(0, Math.max(0, MAX_REFERENCIAS - refs.length))
     setAviso(cabem.length < novas.length ? 'Três referências já bastam. Fiquei com as primeiras.' : '')
     setRefs([...refs, ...cabem.map((n): Ref => n.tipo === 'link' ? { tipo: 'link', valor: n.site!, texto: n.nome } : { tipo: 'nome', valor: n.nome, texto: n.nome, site: n.site })])
-    if (refs.length + cabem.length > 0) setVez('sentir')
   }
 
   const mandarPrint = async () => {
@@ -95,7 +85,6 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
       const g = await arquivos.guardar(obra.pasta, 'estilo/referencias', a.token)
       setAviso('')
       setRefs((r) => [...r, { tipo: 'print', valor: g.nome, texto: `Print: ${g.nome}` }])
-      setVez('sentir')
     } catch (e) { setAviso(recadoPrint(e)) }
   }
 
@@ -107,6 +96,8 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
   })
   const faltaRef = total < MIN_REFERENCIAS
   const faltaSentir = sentir.length === 0 && !extra.trim()
+  // Com os estilos pedidos, os dois cartões viram um resumo e os 3 estilos ganham a largura toda (prévia em tamanho de verdade).
+  const emEstilos = !!propostos || ocupado === 'propondo'
 
   // Não bloqueia pelo cartão do menu (a leitura dele pode estar velha, caso do Guilherme em 23/11/2026): quem diz se está
   // conectado é o próprio Claude, na hora de montar os estilos.
@@ -181,59 +172,68 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
       <div className="at-estilo__fases"><span className="at-estilo__proj">OBRA · {obra.nome.toUpperCase()}</span></div>
       <header className="at-estilo__cab">
         <h1>Que visual combina com {seuNegocio(obra.nome)}?</h1>
-        <span>Antes de desenhar as telas, vamos escolher as cores, as letras e o jeito dos botões. Assim o protótipo já nasce com o jeito {seuNegocio(obra.nome).replace(/^a /, 'da ').replace(/^o /, 'do ')}.</span>
+        {!(modo === 'criar' && emEstilos) && <span>Antes de desenhar as telas, vamos escolher as cores, as letras e o jeito dos botões. Assim o protótipo já nasce com o jeito {seuNegocio(obra.nome).replace(/^a /, 'da ').replace(/^o /, 'do ')}.</span>}
       </header>
 
       <div className="at-estilo__modos" role="group" aria-label="Como você quer começar">
         {MODOS.map((m) => <button key={m.id} type="button" aria-pressed={modo === m.id} className={`at-estilo__modo ${modo === m.id ? 'at-estilo__modo--on' : ''}`} onClick={() => { setModo(m.id); setErro(''); setAviso(''); setGuardado(null) }}>{m.nome}</button>)}
       </div>
-      <div className={`at-estilo__grade${modo === 'tenho' ? ' at-estilo__grade--uma' : ''}`}>
-      {modo === 'criar' && (
-      <div className="at-estilo__conversa">
-        <div className="at-estilo__falas" ref={falas} role="log" aria-label="Conversa com o Atlas">
-          <Balao>Me conta: quais sites ou apps você acha bonitos? Pode ser de qualquer ramo. <b>Pode falar só o nome</b>, que eu acho o site.</Balao>
-          {respostas[0] && <Balao voce>{respostas[0]}</Balao>}
+      <div className="at-estilo__grade at-estilo__grade--uma">
+      {/* Luiz (29/11/2026, 14:48): troca da conversa pelos 3 cartões em sequência (opção A do quadro, EstiloCartoes). O cartão da
+          vez acende em verde; o seguinte só pisca quando chega a vez dele. */}
+      {modo === 'criar' && !emEstilos && (
+      <div className="at-estilo__cartoes">
+        <section className={`at-estilo__passo${faltaRef ? ' at-estilo__passo--vez' : ' at-estilo__passo--feito'}`} aria-label="Do que você gosta">
+          <h2 className="at-estilo__passo-cab"><span className="at-estilo__passo-n" aria-hidden="true">{faltaRef ? '1' : <Icone nome="check" tamanho={14} />}</span>Do que você gosta</h2>
+          <span className="at-estilo__sub">Diga quais sites ou apps você acha bonitos, de qualquer ramo. <b>Só o nome já basta</b>: o Atlas acha o site.</span>
+          <form className={`at-estilo__barra${faltaRef ? ' at-estilo__chama' : ''}`} onSubmit={(e) => { e.preventDefault(); enviar() }}>
+            <Microfone gravando={gravando} onAlternar={alternar} className="at-estilo__barra-mic" />
+            <label htmlFor="at-estilo-resposta" className="at-estilo__so-leitor">Sites ou apps que você acha bonitos</label>
+            <textarea id="at-estilo-resposta" rows={1} value={resposta} onChange={(e) => setResposta(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }}
+              placeholder="Ex.: loja da Apple, Simpla e Airbnb" disabled={cheio} />
+            <Botao type="submit" disabled={!resposta.trim() || cheio}>Anotar</Botao>
+          </form>
           {refs.length > 0 && (
-            <Balao>
-              {refs.length === 1 ? 'Anotei esta. Confere se é isso:' : `Anotei estas ${refs.length}. Confere se é isso:`}
-              <ul className="at-estilo__achados" aria-label="Referências que o Atlas entendeu">
-                {refs.map((r) => (
-                  <li key={r.texto} className="at-estilo__achado">
-                    <span className="at-estilo__achado-ic" aria-hidden="true">{r.texto.slice(0, 1).toUpperCase()}</span>
-                    <span className="at-estilo__achado-txt"><b>{r.texto}</b>{r.tipo === 'nome' && <em>{r.site ?? 'o Atlas conhece pelo nome'}</em>}</span>
-                    <span className="at-estilo__achado-ok" aria-hidden="true"><Icone nome="check" tamanho={14} /></span>
-                    <button type="button" className="at-estilo__tirar" aria-label={`Tirar ${r.texto}`} onClick={() => { const resto = refs.filter((x) => x !== r); setRefs(resto); if (!resto.length) setVez('refs') }}><Icone nome="x" tamanho={14} /></button>
-                  </li>
-                ))}
-              </ul>
-              {!cheio && vez === 'sentir' && <button type="button" className="at-estilo__mais" onClick={() => setVez('refs')}>Quero mandar mais uma</button>}
-            </Balao>
+            <ul className="at-estilo__achados" aria-label="Referências que o Atlas entendeu">
+              {refs.map((r) => (
+                <li key={r.texto} className="at-estilo__achado">
+                  <span className="at-estilo__achado-ic" aria-hidden="true">{r.texto.slice(0, 1).toUpperCase()}</span>
+                  <span className="at-estilo__achado-txt"><b>{r.texto}</b>{r.tipo === 'nome' && <em>{r.site ?? 'o Atlas conhece pelo nome'}</em>}</span>
+                  <span className="at-estilo__achado-ok" aria-hidden="true"><Icone nome="check" tamanho={14} /></span>
+                  <button type="button" className="at-estilo__tirar" aria-label={`Tirar ${r.texto}`} onClick={() => setRefs(refs.filter((x) => x !== r))}><Icone nome="x" tamanho={14} /></button>
+                </li>
+              ))}
+            </ul>
           )}
-          {refs.length > 0 && (
-            <Balao>
-              E o que o seu cliente deve sentir ao abrir o sistema? Toque em um ou mais, ou fale do seu jeito.
-              <div className={`at-estilo__sentir${faltaSentir ? ' at-estilo__chama' : ''}`} role="group" aria-label="O que o cliente deve sentir">
-                {SENTIMENTOS.map((s) => {
-                  const on = sentir.includes(s)
-                  return <button key={s} type="button" aria-pressed={on} className={`at-estilo__chip ${on ? 'at-estilo__chip--on' : ''}`} onClick={() => alternarSentir(s)}>{on && <Icone nome="check" tamanho={14} />}{s}</button>
-                })}
-              </div>
-            </Balao>
-          )}
-          {respostas.slice(1).map((r, k) => <Balao key={k} voce>{r}</Balao>)}
-          {refs.length > 0 && !faltaSentir && !propostos && ocupado === '' && <Balao>Pronto! Já dá para eu montar 3 estilos. Toque em <b>Mostrar 3 estilos</b>.</Balao>}
-        </div>
-        {aviso && <p className="at-nova__erro at-estilo__aviso" role="alert">{aviso}</p>}
-        <form className={`at-estilo__barra${vez === 'refs' && !refs.length ? ' at-estilo__chama' : ''}`} onSubmit={(e) => { e.preventDefault(); enviar() }}>
-          <Microfone gravando={gravando} onAlternar={alternar} className="at-estilo__barra-mic" />
-          <label htmlFor="at-estilo-resposta" className="at-estilo__so-leitor">Sua resposta</label>
-          <textarea id="at-estilo-resposta" rows={1} value={resposta} onChange={(e) => setResposta(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }}
-            placeholder={vez === 'refs' ? 'Ex.: gosto da loja da Apple, da Simpla e do Airbnb' : 'Quer dizer do seu jeito? Ex.: barbearia de bairro, mas com capricho'} />
-          <button type="button" className="at-estilo__barra-clipe" aria-label="Mandar print" title="Mandar o print de um app ou site que você gosta" onClick={mandarPrint}><Icone nome="clipe" tamanho={18} /></button>
-          <Botao type="submit" disabled={!resposta.trim()}>Enviar</Botao>
-        </form>
-        {!suportado && <span className="at-estilo__sub">Este computador não liberou o microfone. Pode digitar normalmente.</span>}
+          {aviso && <p className="at-nova__erro at-estilo__aviso" role="alert">{aviso}</p>}
+          <button type="button" className="at-estilo__print" aria-label="Mandar print" onClick={mandarPrint} disabled={cheio}><Icone nome="clipe" tamanho={16} /> Ou mande o print de um app que você gosta</button>
+          {!suportado && <span className="at-estilo__sub">Este computador não liberou o microfone. Pode digitar normalmente.</span>}
+        </section>
+
+        <span className="at-estilo__seta" aria-hidden="true"><Icone nome="seta" tamanho={18} /></span>
+
+        <section className={`at-estilo__passo${faltaRef ? ' at-estilo__passo--depois' : faltaSentir ? ' at-estilo__passo--vez' : ' at-estilo__passo--vez at-estilo__passo--feito'}`} aria-label="O que o cliente sente">
+          <h2 className="at-estilo__passo-cab"><span className="at-estilo__passo-n" aria-hidden="true">{!faltaRef && !faltaSentir ? <Icone nome="check" tamanho={14} /> : '2'}</span>O que o cliente sente</h2>
+          <span className="at-estilo__sub">O que o seu cliente deve sentir ao abrir o sistema? Toque em um ou mais.</span>
+          <div className={`at-estilo__sentir${!faltaRef && faltaSentir ? ' at-estilo__chama' : ''}`} role="group" aria-label="O que o cliente deve sentir">
+            {SENTIMENTOS.map((s) => {
+              const on = sentir.includes(s)
+              return <button key={s} type="button" aria-pressed={on} disabled={faltaRef} className={`at-estilo__chip ${on ? 'at-estilo__chip--on' : ''}`} onClick={() => alternarSentir(s)}>{s}{on && <Icone nome="check" tamanho={14} />}</button>
+            })}
+          </div>
+          <CampoFalado rotulo="Ou fale do seu jeito" obs="(opcional)" valor={extra} onChange={setExtra} placeholder="Ex.: barbearia de bairro, mas com capricho" />
+          {/* Luiz (29/11/2026): o botão só aparece com referência e sentimento, e chega piscando. */}
+          {!faltaRef && !faltaSentir && <Botao className="at-estilo__chama at-estilo__mostrar" onClick={propor} disabled={ocupado !== ''}>Mostrar 3 estilos</Botao>}
+        </section>
+
+        <span className="at-estilo__seta" aria-hidden="true"><Icone nome="seta" tamanho={18} /></span>
+
+        <section className="at-estilo__passo at-estilo__passo--depois" aria-label="Escolha o estilo">
+          <h2 className="at-estilo__passo-cab"><span className="at-estilo__passo-n" aria-hidden="true">3</span>Escolha o estilo</h2>
+          <span className="at-estilo__sub">O Atlas monta 3 estilos com a tela inicial do seu sistema já pintada. Você toca no que mais gostar.</span>
+          <div className="at-estilo__fantasmas" aria-hidden="true">{[0, 1, 2].map((k) => <span key={k}><i /><i /><i /></span>)}</div>
+        </section>
       </div>
       )}
 
@@ -282,32 +282,41 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
         </div>
       )}
 
-      {modo === 'criar' && <section className="at-estilo__estilos" aria-label="Estilos">
-        {(propostos || ocupado === 'propondo') && <div className="at-estilo__estilos-cab"><b>O Atlas montou 3 estilos para você</b><span>toque para escolher</span></div>}
-        {ocupado === 'propondo' ? (
+      {modo === 'criar' && emEstilos && <section className="at-estilo__estilos" aria-label="Estilos">
+        <div className="at-estilo__resumo">
+          <span><b>Você gosta de</b> {refs.map((r) => r.texto).join(', ')}</span>
+          <span><b>O cliente deve sentir</b> {[sentir.join(', '), extra.trim()].filter(Boolean).join(' · ')}</span>
+          <button type="button" className="at-estilo__mais" onClick={() => { setPropostos(null); setGuardado(null) }} disabled={ocupado !== ''}>Mudar as respostas</button>
+          <b className="at-estilo__resumo-tit">{ocupado === 'propondo' ? 'Montando 3 estilos para você…' : 'O Atlas montou 3 estilos: toque no que mais gostar'}</b>
+        </div>
+        {ocupado === 'propondo' && !propostos ? (
           <Pintor />
-        ) : propostos ? (
-          <div className="at-estilo__tres" role="radiogroup" aria-label="Escolha um estilo">
-            {propostos.map((e) => (
-              <button key={e.id} type="button" role="radio" aria-checked={e.id === escolhido} className={`at-estilo__opcao ${e.id === escolhido ? 'at-estilo__opcao--on' : ''}`} onClick={() => { setEscolhido(e.id); setGuardado(null) }}>
-                <PreviaEstilo estilo={e} />
-                <div className="at-estilo__bolas" aria-hidden="true"><span style={{ background: e.topo }} /><span style={{ background: e.destaque }} /><span style={{ background: e.fundo }} /></div>
-                <b>{e.nome}</b>
-                <span>{e.de}</span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <aside className="at-estilo__sabe" aria-label="O que o Atlas já sabe">
-            <span className="at-estilo__sabe-rot">O QUE O ATLAS JÁ SABE</span>
-            <span className="at-estilo__sabe-linha"><span>Referências</span><b className={total >= MIN_REFERENCIAS ? 'at-estilo__sabe-ok' : ''}>{total} de {MAX_REFERENCIAS}{total >= MIN_REFERENCIAS ? ' ✓' : ''}</b></span>
-            <span className="at-estilo__sabe-linha"><span>O cliente deve sentir</span><b>{sentir.length ? sentir.join(', ') : '—'}</b></span>
-            <span className="at-estilo__sabe-linha"><span>Do seu jeito</span>{extra ? <b>{extra}</b> : <em>opcional</em>}</span>
-            <span className="at-estilo__sabe-dica">Os 3 estilos aparecem aqui assim que você responder.</span>
-          </aside>
-        )}
-        {/* Luiz (29/11/2026): o botão só aparece depois da conversa (referência e sentimento) e chega piscando. */}
-        {(!faltaRef && !faltaSentir) && <Botao className={!propostos && ocupado === '' ? 'at-estilo__chama' : ''} onClick={propor} disabled={ocupado !== ''}>{ocupado === 'propondo' ? 'Montando os estilos…' : propostos ? 'Montar os 3 estilos de novo' : 'Mostrar 3 estilos'}</Botao>}
+        ) : propostos && (() => {
+          const sel = propostos.find((p) => p.id === escolhido) ?? propostos[0]
+          return (
+            <div className="at-estilo__escolha">
+              <div className="at-estilo__lista-estilos">
+                <div className="at-estilo__tres" role="radiogroup" aria-label="Escolha um estilo">
+                  {propostos.map((e) => (
+                    <button key={e.id} type="button" role="radio" aria-checked={e.id === escolhido} className={`at-estilo__opcao ${e.id === escolhido ? 'at-estilo__opcao--on' : ''}`} onClick={() => { setEscolhido(e.id); setGuardado(null) }}>
+                      <span className="at-estilo__faixa" aria-hidden="true"><i style={{ background: e.topo }} /><i style={{ background: e.destaque }} /><i style={{ background: e.fundo }} /></span>
+                      <span className="at-estilo__opcao-txt">
+                        <span className="at-estilo__opcao-nome"><b style={{ fontFamily: e.fonte }}>{e.nome}</b>{e.id === escolhido && <span className="at-estilo__opcao-sel"><Icone nome="check" tamanho={14} /> Escolhido</span>}</span>
+                        <span className="at-estilo__opcao-de">{e.de}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {!guardado && <Botao disabled={ocupado !== ''} onClick={usar}>{ocupado === 'guardando' ? 'Guardando…' : `Usar "${sel.nome}" e desenhar as telas →`}</Botao>}
+                <Botao variante="secundario" onClick={propor} disabled={ocupado !== ''}>{ocupado === 'propondo' ? 'Montando os estilos…' : 'Montar outros 3 estilos'}</Botao>
+              </div>
+              <div className="at-estilo__vitrine" role="region" aria-label={`Como fica o estilo ${sel.nome}`}>
+                <PreviaEstilo estilo={sel} />
+                <PreviaEstilo estilo={sel} tela="marcar" />
+              </div>
+            </div>
+          )
+        })()}
       </section>}
       </div>
 
@@ -326,7 +335,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
           ? <Botao onClick={() => onConcluir?.(guardado)}>Seguir para o nome →</Botao>
           : modo === 'tenho'
             ? <Botao disabled={!temIdentidade || ocupado !== ''} onClick={usarIdentidade}>{ocupado === 'guardando' ? 'Guardando…' : 'Usar a minha identidade e seguir para o nome →'}</Botao>
-            : propostos && <Botao disabled={ocupado !== ''} onClick={usar}>{ocupado === 'guardando' ? 'Guardando…' : `Usar "${propostos?.find((p) => p.id === escolhido)?.nome ?? ''}" e desenhar as telas →`}</Botao>}
+            : null}
         <span>Vira o design system do seu sistema. Dá para ajustar depois.</span>
         {onAvancar && !guardado && <Botao variante="secundario" className="at-estilo__avancar" onClick={onAvancar}>Manter o visual de agora e seguir →</Botao>}
       </div>
@@ -334,9 +343,3 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
   )
 }
 
-/** Um balão da conversa: do Atlas (à esquerda, com a bolinha "A") ou da pessoa (à direita, verde). */
-function Balao({ voce = false, children }: { voce?: boolean; children: React.ReactNode }) {
-  return voce
-    ? <div className="at-estilo__balao at-estilo__balao--voce"><span className="at-estilo__balao-rot">VOCÊ</span>{children}</div>
-    : <div className="at-estilo__balao-linha"><span className="at-estilo__balao-a" aria-hidden="true">A</span><div className="at-estilo__balao">{children}</div></div>
-}

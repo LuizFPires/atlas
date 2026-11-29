@@ -33,8 +33,8 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   expect(await screen.findByRole('heading', { name: /Que visual combina com/ })).toBeInTheDocument()
   expect(obras.criadas).toHaveLength(1)
   // Escolhe o estilo: vai para o nome (as telas são pintadas em segundo plano). Do nome, Voltar volta para o estilo.
-  await user.type(await screen.findByRole('textbox', { name: 'Sua resposta' }), 'aesop.com')
-  await user.click(screen.getByRole('button', { name: 'Enviar' }))
+  await user.type(await screen.findByRole('textbox', { name: 'Sites ou apps que você acha bonitos' }), 'aesop.com')
+  await user.click(screen.getByRole('button', { name: 'Anotar' }))
   await user.click(screen.getByRole('button', { name: 'Confiança' }))
   await user.click(screen.getByRole('button', { name: 'Mostrar 3 estilos' }))
   await user.click(await screen.findByRole('button', { name: /e desenhar as telas/ }, { timeout: 4000 }))

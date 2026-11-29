@@ -147,9 +147,23 @@ describe('com o navegador dentro do Atlas', () => {
     montar(c, { navegador: n })
     expect(screen.getByLabelText('Site da conta')).toBeInTheDocument()
     expect(n.abrir).toHaveBeenCalledWith('github', expect.anything())
-    expect(screen.getByText(/já está aberto aqui ao lado/)).toBeInTheDocument()
+    // Luiz, 29/11/2026: o site já abre na página de criar conta; o passo "clique no botão verde, o Atlas abre o site" sai.
+    expect(screen.queryByText(/Clique no botão verde/)).toBeNull()
+    expect(screen.getByText('PASSO 1 DE 4')).toBeInTheDocument()
+    expect(screen.getByText(/escreva o seu e-mail/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Fiz isso →' }))
     expect(c.abertos).toEqual([])
+  })
+
+  test('Supabase e Vercel começam direto no "Continue with GitHub" (o site já está aberto ao lado)', async () => {
+    const { n } = navFalso()
+    montar(criarContasFixture(), { navegador: n })
+    await userEvent.click(screen.getByRole('button', { name: /^2\s*Supabase/ }))
+    expect(screen.getByText('PASSO 1 DE 3')).toBeInTheDocument()
+    expect(screen.getByText(/Clique em Continue with GitHub/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^3\s*Hospedagem/ }))
+    expect(screen.getByText(/Clique em Continue with GitHub/)).toBeInTheDocument()
+    expect(screen.queryByText(/botão verde/)).toBeNull()
   })
 
   test('a conta ficou pronta no site: o passo fica verde sozinho, sem esperar', async () => {

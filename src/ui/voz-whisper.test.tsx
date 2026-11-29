@@ -134,3 +134,23 @@ test('o microfone mandou só silêncio: diz isso (não some calado) e não chama
   expect(chamadas.some((c) => c.startsWith('transcrever'))).toBe(false)
 })
 
+
+// Luiz, 29/11/2026 (14:43): ao parar, a bolha "escrevendo" ficava sem nenhuma palavra enquanto o Whisper bom terminava. Agora o
+// rápido escreve o finalzinho na hora e as palavras aparecem na bolha até o texto bom chegar ao campo.
+test('ao parar, o finalzinho aparece na hora (modelo rápido) enquanto o bom termina', async () => {
+  const TAXA = 16000
+  const audio = Float32Array.from({ length: 2 * TAXA }, (_, i) => Math.sin(i / 3) * 0.5)
+  let soltar: (t: string) => void = () => {}
+  const bom: Transcritor = { preparar: async () => {}, transcrever: () => new Promise<string>((ok) => { soltar = ok }) }
+  const rapido: Transcritor = { preparar: async () => {}, transcrever: async () => 'quero uma agenda' }
+  usarMotorDeVoz(bom, async () => ({ parar: async () => audio, cancelar: () => {}, parcial: async () => audio }), { forcar: true, rapido })
+  const falado: string[] = []
+  const { result } = renderHook(() => useVoz((x) => falado.push(x)))
+  await act(async () => { result.current.alternar() })
+  await waitFor(() => expect(result.current.gravando).toBe(true))
+  await act(async () => { result.current.alternar() })
+  await waitFor(() => expect(estadoVoz()).toMatchObject({ fase: 'escrevendo', rascunho: 'quero uma agenda' }))
+  await act(async () => { soltar('Quero uma agenda.') })
+  await waitFor(() => expect(falado).toEqual(['Quero uma agenda.']))
+  expect(estadoVoz().fase).toBe('livre')
+})

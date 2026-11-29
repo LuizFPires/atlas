@@ -12,3 +12,9 @@ test('o rascunho ao vivo continua no tiny, rápido', () => {
   expect(escolherModelo('onnx-community/whisper-tiny', { placa: true, f16: true }).modelo).toBe('onnx-community/whisper-tiny')
   expect(escolherModelo('onnx-community/whisper-tiny', { placa: false, f16: false }).device).toBe('wasm')
 })
+
+// Luiz, 29/11/2026 ("levando mais que o normal"): placa fraca deixa o Whisper grande lento. Quando o Atlas mede que ele está
+// lento neste computador, passa a usar o small na própria placa: bem mais rápido e ainda bom em português.
+test('placa lenta: o texto confirmado passa para o small na placa', () => {
+  expect(escolherModelo('onnx-community/whisper-small', { placa: true, f16: true, lenta: true })).toEqual({ modelo: 'onnx-community/whisper-small', device: 'webgpu', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' } })
+})
