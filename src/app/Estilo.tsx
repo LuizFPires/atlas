@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
-import { Botao, CampoFalado, Icone, Microfone, useVoz } from '../ui'
+import { Botao, CampoFalado, Icone } from '../ui'
 import type { PonteArquivos } from './ponte-arquivos'
 import type { EntradaEstilo, EstiloProposto, PonteEstilo } from './ponte-estilo'
 import { entenderReferencias, MAX_REFERENCIAS, MIN_REFERENCIAS, MODOS, normalizarLink, seuNegocio, SENTIMENTOS, UPLOADS } from './estilo-dados'
@@ -44,7 +44,9 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
   const [refs, setRefs] = useState<Ref[]>([])
   const [resposta, setResposta] = useState('')
   const [sentir, setSentir] = useState<string[]>([])
-  const [extra, setExtra] = useState('')
+  // Sentimentos escritos pela pessoa (Luiz, 29/11/2026, 15:22): entram na lista, já marcados, junto dos prontos.
+  const [proprios, setProprios] = useState<string[]>([])
+  const [novoSentir, setNovoSentir] = useState('')
   const [aviso, setAviso] = useState('')
   const [propostos, setPropostos] = useState<EstiloProposto[] | null>(null)
   const [escolhido, setEscolhido] = useState('')
@@ -61,24 +63,22 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
   // Nome REALMENTE gravado na raiz da obra do design-system.md pronto ('' = não veio nenhum).
   const [prontoDS, setProntoDS] = useState('')
 
-  const { gravando, alternar, suportado } = useVoz((falado) => setResposta((v) => [v, falado].filter(Boolean).join(' ')))
   const total = refs.length
   const cheio = total >= MAX_REFERENCIAS
 
   const enviar = () => {
     const t = resposta.trim()
     if (!t) return
-    if (gravando) alternar()
     setResposta('')
     const novas = entenderReferencias(t).filter((n) => !refs.some((r) => r.texto.toLowerCase() === n.nome.toLowerCase()))
     if (!novas.length) { setAviso('Não entendi um nome de site ou app aí. Pode falar só o nome, tipo "Apple" ou "Nubank".'); return }
     const cabem = novas.slice(0, Math.max(0, MAX_REFERENCIAS - refs.length))
-    setAviso(cabem.length < novas.length ? 'Três referências já bastam. Fiquei com as primeiras.' : '')
+    setAviso(cabem.length < novas.length ? 'Oito referências já bastam. Fiquei com as primeiras.' : '')
     setRefs([...refs, ...cabem.map((n): Ref => n.tipo === 'link' ? { tipo: 'link', valor: n.site!, texto: n.nome } : { tipo: 'nome', valor: n.nome, texto: n.nome, site: n.site })])
   }
 
   const mandarPrint = async () => {
-    if (cheio) { setAviso('Três referências já bastam. Tire uma para colocar outra.'); return }
+    if (cheio) { setAviso('Oito referências já bastam. Tire uma para colocar outra.'); return }
     try {
       const a = await arquivos.escolher('imagem')
       if (!a) return
@@ -92,10 +92,10 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
     // O nome de marca vai como "fala": o Claude usa o que já sabe dela (links seguem sendo só texto para ele).
     referencias: refs.map((r) => (r.tipo === 'nome' ? { tipo: 'fala' as const, valor: `marca: ${r.valor}${r.site ? ` (${r.site})` : ''}` } : { tipo: r.tipo, valor: r.valor })),
     sentimentos: sentir,
-    extra: extra.trim(),
+    extra: '',
   })
   const faltaRef = total < MIN_REFERENCIAS
-  const faltaSentir = sentir.length === 0 && !extra.trim()
+  const faltaSentir = sentir.length === 0
   // Com os estilos pedidos, os dois cartões viram um resumo e os 3 estilos ganham a largura toda (prévia em tamanho de verdade).
   const emEstilos = !!propostos || ocupado === 'propondo'
 
@@ -164,6 +164,15 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
     finally { setOcupado('') }
   }
 
+  const somarSentir = () => {
+    const t = novoSentir.trim().replace(/\s+/g, ' ').slice(0, 40)
+    if (!t) return
+    setNovoSentir('')
+    const ja = [...SENTIMENTOS, ...proprios].find((x) => x.toLowerCase() === t.toLowerCase())
+    if (!ja) setProprios((p) => [...p, t])
+    const nome = ja ?? t
+    setSentir((v) => (v.includes(nome) ? v : [...v, nome]))
+  }
   const alternarSentir = (s: string) => setSentir(sentir.includes(s) ? sentir.filter((x) => x !== s) : [...sentir, s])
 
   return (
@@ -186,13 +195,12 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
         <section className={`at-estilo__passo${faltaRef ? ' at-estilo__passo--vez' : ' at-estilo__passo--feito'}`} aria-label="Do que você gosta">
           <h2 className="at-estilo__passo-cab"><span className="at-estilo__passo-n" aria-hidden="true">{faltaRef ? '1' : <Icone nome="check" tamanho={14} />}</span>Do que você gosta</h2>
           <span className="at-estilo__sub">Diga quais sites ou apps você acha bonitos, de qualquer ramo. <b>Só o nome já basta</b>: o Atlas acha o site.</span>
-          <form className={`at-estilo__barra${faltaRef ? ' at-estilo__chama' : ''}`} onSubmit={(e) => { e.preventDefault(); enviar() }}>
-            <Microfone gravando={gravando} onAlternar={alternar} className="at-estilo__barra-mic" />
+          {/* Luiz (29/11/2026, 15:20): sem microfone aqui. Digita, dá Enter e a referência cai logo embaixo, no cartão de sempre, com o x para tirar. */}
+          <form className={`at-estilo__digita${faltaRef ? ' at-estilo__chama' : ''}`} onSubmit={(e) => { e.preventDefault(); enviar() }}>
             <label htmlFor="at-estilo-resposta" className="at-estilo__so-leitor">Sites ou apps que você acha bonitos</label>
-            <textarea id="at-estilo-resposta" rows={1} value={resposta} onChange={(e) => setResposta(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() } }}
-              placeholder="Ex.: loja da Apple, Simpla e Airbnb" disabled={cheio} />
-            <Botao type="submit" disabled={!resposta.trim() || cheio}>Anotar</Botao>
+            <input id="at-estilo-resposta" type="text" value={resposta} onChange={(e) => setResposta(e.target.value)} disabled={cheio} autoComplete="off"
+              placeholder={cheio ? 'Oito já bastam' : 'Digite um nome e aperte Enter'} />
+            <span className="at-estilo__enter" aria-hidden="true">Enter ↵</span>
           </form>
           {refs.length > 0 && (
             <ul className="at-estilo__achados" aria-label="Referências que o Atlas entendeu">
@@ -208,21 +216,24 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
           )}
           {aviso && <p className="at-nova__erro at-estilo__aviso" role="alert">{aviso}</p>}
           <button type="button" className="at-estilo__print" aria-label="Mandar print" onClick={mandarPrint} disabled={cheio}><Icone nome="clipe" tamanho={16} /> Ou mande o print de um app que você gosta</button>
-          {!suportado && <span className="at-estilo__sub">Este computador não liberou o microfone. Pode digitar normalmente.</span>}
         </section>
 
         <span className="at-estilo__seta" aria-hidden="true"><Icone nome="seta" tamanho={18} /></span>
 
         <section className={`at-estilo__passo${faltaRef ? ' at-estilo__passo--depois' : faltaSentir ? ' at-estilo__passo--vez' : ' at-estilo__passo--vez at-estilo__passo--feito'}`} aria-label="O que o cliente sente">
           <h2 className="at-estilo__passo-cab"><span className="at-estilo__passo-n" aria-hidden="true">{!faltaRef && !faltaSentir ? <Icone nome="check" tamanho={14} /> : '2'}</span>O que o cliente sente</h2>
-          <span className="at-estilo__sub">O que o seu cliente deve sentir ao abrir o sistema? Toque em um ou mais.</span>
+          <span className="at-estilo__sub">O que o seu cliente deve sentir ao abrir o sistema? Toque em um ou mais itens, ou escreva o que você deseja.</span>
+          <form className="at-estilo__digita" onSubmit={(e) => { e.preventDefault(); somarSentir() }}>
+            <label htmlFor="at-estilo-sentir" className="at-estilo__so-leitor">Escreva o que você deseja</label>
+            <input id="at-estilo-sentir" type="text" value={novoSentir} onChange={(e) => setNovoSentir(e.target.value)} disabled={faltaRef} autoComplete="off" maxLength={40} placeholder="Ex.: tecnologia, acolhimento…" />
+            <span className="at-estilo__enter" aria-hidden="true">Enter ↵</span>
+          </form>
           <div className={`at-estilo__sentir${!faltaRef && faltaSentir ? ' at-estilo__chama' : ''}`} role="group" aria-label="O que o cliente deve sentir">
-            {SENTIMENTOS.map((s) => {
+            {[...SENTIMENTOS, ...proprios].map((s) => {
               const on = sentir.includes(s)
               return <button key={s} type="button" aria-pressed={on} disabled={faltaRef} className={`at-estilo__chip ${on ? 'at-estilo__chip--on' : ''}`} onClick={() => alternarSentir(s)}>{s}{on && <Icone nome="check" tamanho={14} />}</button>
             })}
           </div>
-          <CampoFalado rotulo="Ou fale do seu jeito" obs="(opcional)" valor={extra} onChange={setExtra} placeholder="Ex.: barbearia de bairro, mas com capricho" />
           {/* Luiz (29/11/2026): o botão só aparece com referência e sentimento, e chega piscando. */}
           {!faltaRef && !faltaSentir && <Botao className="at-estilo__chama at-estilo__mostrar" onClick={propor} disabled={ocupado !== ''}>Mostrar 3 estilos</Botao>}
         </section>
@@ -285,7 +296,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
       {modo === 'criar' && emEstilos && <section className="at-estilo__estilos" aria-label="Estilos">
         <div className="at-estilo__resumo">
           <span><b>Você gosta de</b> {refs.map((r) => r.texto).join(', ')}</span>
-          <span><b>O cliente deve sentir</b> {[sentir.join(', '), extra.trim()].filter(Boolean).join(' · ')}</span>
+          <span><b>O cliente deve sentir</b> {sentir.join(', ')}</span>
           <button type="button" className="at-estilo__mais" onClick={() => { setPropostos(null); setGuardado(null) }} disabled={ocupado !== ''}>Mudar as respostas</button>
           <b className="at-estilo__resumo-tit">{ocupado === 'propondo' ? 'Montando 3 estilos para você…' : 'O Atlas montou 3 estilos: toque no que mais gostar'}</b>
         </div>
@@ -311,8 +322,9 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
                 <Botao variante="secundario" onClick={propor} disabled={ocupado !== ''}>{ocupado === 'propondo' ? 'Montando os estilos…' : 'Montar outros 3 estilos'}</Botao>
               </div>
               <div className="at-estilo__vitrine" role="region" aria-label={`Como fica o estilo ${sel.nome}`}>
-                <PreviaEstilo estilo={sel} />
-                <PreviaEstilo estilo={sel} tela="marcar" />
+                <figure className="at-estilo__tela"><PreviaEstilo estilo={sel} /><figcaption>Início</figcaption></figure>
+                <figure className="at-estilo__tela"><PreviaEstilo estilo={sel} tela="marcar" /><figcaption>Marcar horário</figcaption></figure>
+                <figure className="at-estilo__tela"><PreviaEstilo estilo={sel} tela="caixa" /><figcaption>{sel.tela?.abas[3] ?? 'Caixa'}</figcaption></figure>
               </div>
             </div>
           )

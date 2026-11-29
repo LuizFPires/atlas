@@ -15,10 +15,9 @@ const montar = (arquivos: ArquivosFixture = criarArquivosFixture()) => {
   return { arquivos, onVoltar }
 }
 const clicar = (n: string | RegExp) => userEvent.click(screen.getByRole('button', { name: n }))
-/** Escreve as referências no 1º cartão e anota. */
+/** Escreve as referências no 1º cartão e dá Enter. */
 const responder = async (txt: string) => {
-  await userEvent.type(screen.getByRole('textbox', { name: 'Sites ou apps que você acha bonitos' }), txt)
-  await clicar('Anotar')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Sites ou apps que você acha bonitos' }), `${txt}{Enter}`)
 }
 const colar = responder
 
@@ -32,7 +31,9 @@ test('três cartões em sequência: do que você gosta, o que o cliente sente, e
   expect(screen.getByRole('region', { name: 'O que o cliente sente' })).toHaveClass('at-estilo__passo--depois')
   expect(screen.getByRole('region', { name: 'Escolha o estilo' })).toBeInTheDocument()
   expect(screen.getByText(/OBRA · AGENDA DA BARBEARIA DO ZÉ/)).toBeInTheDocument()
-  expect(within(gosta).getByRole('button', { name: 'Falar' })).toBeInTheDocument()
+  // Luiz (29/11/2026, 15:20): aqui não tem microfone; digita, dá Enter e a referência cai como etiqueta embaixo.
+  expect(within(gosta).queryByRole('button', { name: 'Falar' })).toBeNull()
+  expect(within(gosta).queryByRole('button', { name: 'Anotar' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Mandar print' })).toBeInTheDocument()
   expect(screen.queryByText(/cara/)).toBeNull()
 })
@@ -72,23 +73,38 @@ test('arquivo que não é imagem recebe recado calmo e não é guardado', async 
   expect(arquivos.guardados).toEqual([])
 })
 
-test('no máximo 3 referências', async () => {
+test('cada Enter vira uma etiqueta embaixo, com x para tirar; cabem várias (até 8)', async () => {
   montar()
-  await colar('aesop.com, nubank.com.br, apple.com, google.com')
-  expect(screen.getByRole('alert')).toHaveTextContent('Três referências já bastam')
-  expect(screen.queryByText('google.com')).toBeNull()
+  await colar('Apple')
+  await colar('Airbnb')
+  const lista = screen.getByRole('list', { name: 'Referências que o Atlas entendeu' })
+  expect(within(lista).getAllByRole('listitem')).toHaveLength(2)
+  expect(screen.getByRole('textbox', { name: 'Sites ou apps que você acha bonitos' })).toHaveValue('')
+  await colar('Nubank, Simpla, Aesop, Netflix, Spotify, Uber, Google')
+  expect(within(lista).getAllByRole('listitem')).toHaveLength(8)
+  expect(screen.getByRole('alert')).toHaveTextContent('Oito referências já bastam')
 })
 
-test('sentimentos são marcados e desmarcados; dá para falar do seu jeito em vez de tocar', async () => {
-  montar()
+// Luiz (29/11/2026, 15:22): o campo do sentimento fica logo abaixo da pergunta; digita, Enter e vira mais um item, já marcado,
+// junto dos que vêm prontos. Sem microfone aqui.
+test('sentimentos: toca nos prontos ou escreve um seu, dá Enter e ele entra na lista já marcado', async () => {
+  const est = criarEstiloFixture()
+  render(<TemaProvider><Estilo obra={OBRA} arquivos={criarArquivosFixture()} estilo={est} onVoltar={() => {}} /></TemaProvider>)
   await colar('aesop.com')
+  const sente = screen.getByRole('region', { name: 'O que o cliente sente' })
+  expect(sente).toHaveTextContent('Toque em um ou mais itens, ou escreva o que você deseja')
+  expect(within(sente).queryByRole('button', { name: 'Falar' })).toBeNull()
   await clicar('Confiança')
   expect(screen.getByRole('button', { name: 'Confiança' })).toHaveAttribute('aria-pressed', 'true')
   await clicar('Confiança')
   expect(screen.getByRole('button', { name: 'Confiança' })).toHaveAttribute('aria-pressed', 'false')
   expect(screen.queryByRole('button', { name: 'Mostrar 3 estilos' })).toBeNull()
-  await userEvent.type(screen.getByRole('textbox', { name: /Ou fale do seu jeito/ }), 'barbearia de bairro, mas com capricho')
-  expect(screen.getByRole('button', { name: 'Mostrar 3 estilos' })).toBeInTheDocument()
+  const campo = within(sente).getByRole('textbox', { name: 'Escreva o que você deseja' })
+  await userEvent.type(campo, 'Tecnologia{Enter}')
+  expect(campo).toHaveValue('')
+  expect(screen.getByRole('button', { name: 'Tecnologia' })).toHaveAttribute('aria-pressed', 'true')
+  await clicar('Mostrar 3 estilos')
+  expect(est.pedidos[0].sentimentos).toEqual(['Tecnologia'])
 })
 
 // Luiz (29/11/2026): sem "← Voltar"; volta-se pela faixa das etapas.
@@ -114,10 +130,10 @@ describe('3 estilos e design system', () => {
   test('"Mostrar 3 estilos" só aparece com referência e sentimento; antes, pisca o lugar de responder', async () => {
     const { est } = montarCompleto()
     expect(screen.queryByRole('button', { name: 'Mostrar 3 estilos' })).toBeNull()
-    expect(document.querySelector('.at-estilo__barra')).toHaveClass('at-estilo__chama')
+    expect(document.querySelector('.at-estilo__digita')).toHaveClass('at-estilo__chama')
     await colar('aesop.com')
     expect(screen.queryByRole('button', { name: 'Mostrar 3 estilos' })).toBeNull()
-    expect(document.querySelector('.at-estilo__barra')).not.toHaveClass('at-estilo__chama')
+    expect(document.querySelector('.at-estilo__digita')).not.toHaveClass('at-estilo__chama')
     expect(screen.getByRole('group', { name: 'O que o cliente deve sentir' })).toHaveClass('at-estilo__chama')
     await clicar('Confiança')
     expect(screen.getByRole('button', { name: 'Mostrar 3 estilos' })).toHaveClass('at-estilo__chama')

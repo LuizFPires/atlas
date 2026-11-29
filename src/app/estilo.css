@@ -235,7 +235,7 @@
 .at-pe__horas span { display: grid; place-items: center; height: 42px; font-size: 15px; }
 /* Escolha do estilo (Luiz, 29/11/2026): à esquerda os 3 estilos; à direita, grande, duas telas do sistema pintadas com o escolhido. */
 .at-estilo__resumo-tit { flex-basis: 100%; order: -1; margin: 0 0 2px; font-size: 16px; color: var(--text); }
-.at-estilo__escolha { display: grid; grid-template-columns: minmax(300px, 0.75fr) minmax(0, 1.25fr); gap: 20px; align-items: stretch; }
+.at-estilo__escolha { display: grid; grid-template-columns: minmax(300px, 0.62fr) minmax(0, 1.38fr); gap: 20px; align-items: stretch; }
 .at-estilo__lista-estilos { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .at-estilo__lista-estilos .at-estilo__tres { display: flex; flex-direction: column; gap: 10px; }
 .at-estilo__escolha .at-estilo__opcao { flex-direction: row; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; }
@@ -245,7 +245,7 @@
 .at-estilo__escolha .at-estilo__opcao-nome b { font-size: 17px; }
 .at-estilo__escolha .at-estilo__opcao-de { font-size: 13.5px; line-height: 1.45; }
 .at-estilo__lista-estilos > .at-botao { align-self: stretch; }
-.at-estilo__vitrine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-radius: 20px; background: var(--card2); border: 1px solid var(--card-b); overflow: hidden; --pe-alto: clamp(340px, calc(100vh - 390px), 720px); justify-content: center; grid-template-columns: repeat(2, minmax(0, 380px)); }
+.at-estilo__vitrine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-radius: 20px; background: var(--card2); border: 1px solid var(--card-b); overflow: hidden; --pe-alto: clamp(340px, calc(100vh - 416px), 720px); }
 .at-estilo__vitrine .at-pe-caixa { background: transparent; border-radius: 0; }
 .at-estilo__vitrine .at-pe { top: 20px; }
 @media (max-width: 1100px) { .at-estilo__escolha { grid-template-columns: minmax(0, 1fr); } }
@@ -255,3 +255,32 @@
   .at-estilo__lista-estilos, .at-estilo__lista-estilos .at-estilo__tres { gap: 8px; }
   .at-estilo__resumo { padding: 10px 16px; }
 }
+/* Referências (Luiz, 29/11/2026, 15:20): digita, Enter, a referência cai embaixo; a lista rola se passar do cartão. */
+.at-estilo__digita { position: relative; border-radius: 14px; }
+.at-estilo__digita input { width: 100%; box-sizing: border-box; height: 52px; padding: 0 84px 0 16px; border-radius: 14px; border: 1px solid var(--card-b); background: var(--input); color: var(--text); font: 16px var(--font-text); }
+.at-estilo__digita.at-estilo__chama input { border-color: var(--lime); }
+.at-estilo__digita input:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
+.at-estilo__enter { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font: 600 11px var(--font-mono); letter-spacing: .06em; color: var(--mute2); padding: 4px 8px; border: 1px solid var(--card-b); border-radius: 6px; pointer-events: none; }
+.at-estilo__passo .at-estilo__achados { min-height: 0; overflow-y: auto; }
+.at-estilo__cartoes { height: clamp(440px, calc(100vh - 330px), 620px); min-height: 0; }
+.at-estilo__passo { min-height: 0; overflow: hidden; }
+.at-estilo__passo .at-estilo__achados { flex: 0 1 auto; }
+.at-estilo__passo .at-estilo__achado { flex: none; }
+.at-estilo__passo .at-estilo__sentir { min-height: 0; overflow-y: auto; align-content: start; }
+.at-estilo__passo .at-estilo__chip { flex: none; }
+.at-estilo__passo .at-estilo__chip > :first-child, .at-estilo__passo .at-estilo__chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-pe__seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; gap: 4px; }
+.at-pe__seg span { display: grid; place-items: center; height: 36px; font-size: 14px; }
+.at-pe__total { padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.at-pe__total > span { font-size: 13px; }
+.at-pe__total > b { font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
+.at-pe__total > small { font-size: 13px; font-weight: 600; }
+.at-pe__barras { margin-top: 12px; height: 120px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; align-items: end; }
+.at-pe__barras span { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+.at-pe__barras i { width: 100%; display: block; }
+.at-pe__barras small { font-size: 11px; }
+/* Três telas por vez na vitrine (Luiz, 29/11/2026, 15:23), cada uma com o nome embaixo. */
+.at-estilo__vitrine { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; padding: 0 8px; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--lime) 6%, var(--card2)), var(--card2) 70%); }
+.at-estilo__tela { margin: 0; display: flex; flex-direction: column; min-width: 0; }
+.at-estilo__tela figcaption { text-align: center; padding: 0 0 14px; font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mute2); }
+.at-estilo__passo .at-estilo__achado { min-height: 42px; }

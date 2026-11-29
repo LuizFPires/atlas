@@ -8,7 +8,8 @@ export const FASES = [
   { n: '3', nome: 'Nome e marca' },
 ] as const
 
-export const MAX_REFERENCIAS = 3
+// 29/11/2026 (Luiz: "vai enchendo a tela de várias referências"): até 8.
+export const MAX_REFERENCIAS = 8
 // 23/11/2026 (Luiz): "Referência pode deixar com pelo menos uma".
 export const MIN_REFERENCIAS = 1
 

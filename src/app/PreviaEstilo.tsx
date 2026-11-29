@@ -24,7 +24,7 @@ const ICONES = [
  * protótipo usa, e só então reduzida para caber no cartão. Antes era desenhada já pequena e o texto se espremia.
  * Os textos vêm do Claude (lidos do relato), já limpos no adaptador; aqui viram só texto, nunca HTML.
  */
-export function PreviaEstilo({ estilo: e, tela = 'inicio' }: { estilo: EstiloProposto; tela?: 'inicio' | 'marcar' }) {
+export function PreviaEstilo({ estilo: e, tela = 'inicio' }: { estilo: EstiloProposto; tela?: 'inicio' | 'marcar' | 'caixa' }) {
   const caixa = useRef<HTMLDivElement>(null)
   const [k, setK] = useState(0.6)
   useLayoutEffect(() => {
@@ -49,11 +49,39 @@ export function PreviaEstilo({ estilo: e, tela = 'inicio' }: { estilo: EstiloPro
   const raio = e.raio
   const corValor = e.destaque === e.fundo ? texto : e.destaque
   const celular: CSSProperties = { width: CELULAR.largura, height: CELULAR.altura, background: e.fundo, color: texto, fontFamily: e.fonte, transform: `translateX(-50%) scale(${k})` }
+  const aba = tela === 'inicio' ? 0 : tela === 'marcar' ? 1 : 3
   const inicial = (s: string) => s.trim().slice(0, 1).toUpperCase()
   return (
     <div className="at-pe-caixa" ref={caixa}>
-      <div className="at-pe" style={celular} aria-label={tela === 'inicio' ? 'Tela inicial do sistema neste estilo' : 'Tela de marcar horário neste estilo'} role="img">
-        {tela === 'inicio' ? <>
+      <div className="at-pe" style={celular} aria-label={tela === 'inicio' ? 'Tela inicial do sistema neste estilo' : tela === 'marcar' ? 'Tela de marcar horário neste estilo' : 'Tela do caixa neste estilo'} role="img">
+        {tela === 'caixa' ? <>
+        <div className="at-pe__topo at-pe__topo--fino" style={{ background: e.topo, color: e.topoTxt }}>
+          <div className="at-pe__status"><span>9:41</span><span className="at-pe__sinais" aria-hidden="true"><i /><i /><i /><b /></span></div>
+          <div className="at-pe__cab"><b className="at-pe__tit">{t.abas[3] ?? 'Caixa'}</b></div>
+        </div>
+        <div className="at-pe__corpo">
+          <div className="at-pe__seg" style={{ background: sup, borderRadius: raio, border: `1px solid ${e.linha}` }}>
+            {['Hoje', 'Semana', 'Mês'].map((x, n) => <span key={x} style={{ borderRadius: raio, background: n === 1 ? e.destaque : 'transparent', color: n === 1 ? e.destTxt : suave, fontWeight: n === 1 ? 700 : 500 }}>{x}</span>)}
+          </div>
+          <div className="at-pe__total" style={{ border: `1px solid ${e.linha}`, borderRadius: raio, background: sup }}>
+            <span style={{ color: suave }}>Entrou na semana</span>
+            <b>R$ 2.380,00</b>
+            <small style={{ color: corValor }}>▲ 12% que a semana passada</small>
+            <div className="at-pe__barras" aria-hidden="true">
+              {[42, 58, 35, 70, 88, 100, 30].map((h, n) => <span key={n}><i style={{ height: `${h}%`, background: n === 5 ? e.destaque : e.linha, borderRadius: Math.min(6, parseInt(raio) || 4) }} /><small style={{ color: suave }}>{'STQQSSD'[n]}</small></span>)}
+            </div>
+          </div>
+          <span className="at-pe__secao">Últimos pagamentos</span>
+          <ul className="at-pe__lista">
+            {t.itens.slice(0, 2).map((i) => (
+              <li key={i.nome} style={{ background: sup, border: `1px solid ${e.linha}`, borderRadius: raio }}>
+                <span className="at-pe__item"><b>{i.nome}</b><small style={{ color: suave }}>Pix · hoje</small></span>
+                {i.valor && <em style={{ color: corValor }}>{i.valor}</em>}
+              </li>
+            ))}
+          </ul>
+        </div>
+        </> : tela === 'inicio' ? <>
         <div className="at-pe__topo" style={{ background: e.topo, color: e.topoTxt }}>
           <div className="at-pe__status"><span>9:41</span><span className="at-pe__sinais" aria-hidden="true"><i /><i /><i /><b /></span></div>
           <div className="at-pe__cab">
@@ -112,7 +140,7 @@ export function PreviaEstilo({ estilo: e, tela = 'inicio' }: { estilo: EstiloPro
         </>}
         <div className="at-pe__abas" style={{ borderTop: `1px solid ${e.linha}`, background: e.fundo }}>
           {t.abas.slice(0, 4).map((a, i) => (
-            <span key={a} style={{ color: i === 0 ? corValor : suave, fontWeight: i === 0 ? 700 : 500 }}>
+            <span key={a} style={{ color: i === aba ? corValor : suave, fontWeight: i === aba ? 700 : 500 }}>
               <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONES[i % ICONES.length]} /></svg>
               {a}
             </span>
