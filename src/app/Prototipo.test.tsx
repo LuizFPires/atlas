@@ -566,3 +566,18 @@ test('desenho em segundo plano: deixa claro que a ideia já foi contada e não m
   expect(screen.queryByRole('textbox', { name: 'Pedir ajuste' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'Conte tudo o que você imagina' })).toBeNull()
 })
+
+// Luiz (29/11/2026): manter o "Print de exemplo", mas dizer claramente o que ele faz e como ajuda no protótipo.
+test('"Print de exemplo" explica para que serve; a explicação some quando a pessoa fecha', async () => {
+  const { criarArquivosFixture } = await import('./ponte-arquivos')
+  const p = criarPrototipoFixture()
+  await p.desenhar(obra.pasta, obra.nome, ESTILOS_EXEMPLO[0], 'x')
+  const user = userEvent.setup()
+  localStorage.removeItem('atlas:dica-print')
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={obra} estilo={ESTILOS_EXEMPLO[0]} prototipo={p} arquivos={criarArquivosFixture()} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+  const dica = await screen.findByRole('note', { name: 'Para que serve o Print de exemplo' })
+  expect(dica).toHaveTextContent(/print de um app ou site que você gosta/)
+  expect(dica).toHaveTextContent(/“quero a agenda parecida com esta”/)
+  await user.click(within(dica).getByRole('button', { name: 'Entendi' }))
+  expect(screen.queryByRole('note', { name: 'Para que serve o Print de exemplo' })).toBeNull()
+})

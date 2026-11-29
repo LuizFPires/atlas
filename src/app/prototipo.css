@@ -341,3 +341,7 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play__travou { position: absolute; z-index: 4; left: 50%; top: 150px; transform: translateX(-50%); width: 360px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid #FFB86B; background: rgba(20, 22, 25, 0.97); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6); font-size: 14px; line-height: 1.5; }
 /* Luiz (29/11/2026): o clipe sozinho não dizia para que serve. */
 .at-proto__clipe.at-proto__clipe--txt { width: auto; padding: 0 12px; gap: 6px; display: inline-flex; align-items: center; font: 600 13px var(--font-text); white-space: nowrap; }
+.at-proto__dica-print { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--card-b); background: var(--card); color: var(--mute); font-size: 13px; line-height: 1.45; max-width: 760px; }
+.at-proto__dica-print svg { flex: none; color: var(--lime-txt, var(--lime)); }
+.at-proto__dica-print b { color: var(--text); }
+.at-proto__dica-print button { flex: none; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 13px var(--font-text); cursor: pointer; }
