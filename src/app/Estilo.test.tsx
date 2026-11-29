@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Estilo } from './Estilo'
@@ -102,6 +102,20 @@ describe('3 estilos e design system', () => {
     await clicar('Mostrar 3 estilos')
     expect(screen.getByRole('alert')).toHaveTextContent('jeito que o seu cliente deve se sentir')
     expect(est.pedidos).toHaveLength(0)
+  })
+
+  // Luiz (29/11/2026): ver as cores numa tela de verdade do sistema, não em caixinhas.
+  test('cada estilo mostra a tela inicial do próprio sistema com as cores dele', async () => {
+    montarCompleto()
+    await preencher()
+    await clicar('Mostrar 3 estilos')
+    const [primeiro] = await screen.findAllByRole('radio')
+    const tela = within(primeiro).getByLabelText('Tela inicial do sistema neste estilo')
+    expect(tela).toHaveTextContent('Barbearia do Zé')
+    expect(tela).toHaveTextContent('Próximo horário')
+    expect(tela).toHaveTextContent('Corte de cabelo')
+    expect(tela).toHaveTextContent('Marcar horário')
+    expect(tela).toHaveTextContent('Agenda')
   })
 
   test('enquanto monta os estilos, um pincel pinta a tela do sistema; quando chegam, os 3 aparecem', async () => {

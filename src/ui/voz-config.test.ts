@@ -9,6 +9,7 @@ test('o teste de voz do CI usa o mesmo modelo e as mesmas opções do Whisper do
   expect(script).toContain(`MODELO = '${modelo}'`)
   expect(worker).toContain("language: 'portuguese', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5")
   expect(script).toContain("language: 'portuguese', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5")
-  expect(worker).toContain("dtype: 'q8'")
+  // Sem placa (como no CI): o small q8, escolhido em voz-modelo.ts.
+  expect(fs.readFileSync('src/ui/voz-modelo.ts', 'utf8')).toContain("dtype: 'q8'")
   expect(script).toContain("dtype: 'q8'")
 })

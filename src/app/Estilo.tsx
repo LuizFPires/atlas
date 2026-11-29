@@ -8,6 +8,7 @@ import { ContextoConectarClaude } from './conectar-claude'
 import { PaletaCores } from './PaletaCores'
 import { Pintor } from './Pintor'
 import './estilo.css'
+import { PreviaEstilo } from './PreviaEstilo'
 
 /** A obra que acabou de ser criada (nome e subpasta dentro de Atlas\Obras). */
 export interface ObraDoEstilo { nome: string; pasta: string }
@@ -279,20 +280,7 @@ export function Estilo({ obra, arquivos, estilo, onVoltar, onConcluir, onAvancar
           <div className="at-estilo__tres" role="radiogroup" aria-label="Escolha um estilo">
             {propostos.map((e) => (
               <button key={e.id} type="button" role="radio" aria-checked={e.id === escolhido} className={`at-estilo__opcao ${e.id === escolhido ? 'at-estilo__opcao--on' : ''}`} onClick={() => { setEscolhido(e.id); setGuardado(null) }}>
-                <div className="at-estilo__previa" style={{ background: e.fundo }}>
-                  <div className="at-estilo__previa-topo" style={{ background: e.topo, color: e.topoTxt, fontFamily: e.fonte }}>Marcar horário</div>
-                  <div className="at-estilo__previa-corpo">
-                    <div className="at-estilo__previa-linha">
-                      <span style={{ borderRadius: e.raio, background: e.topo }} />
-                      <span style={{ borderRadius: e.raio, border: `1px solid ${e.linha}` }} />
-                      <span style={{ borderRadius: e.raio, border: `1px solid ${e.linha}` }} />
-                    </div>
-                    <div className="at-estilo__previa-grade">
-                      {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} style={{ borderRadius: e.raio, ...(i === 4 ? { background: e.destaque } : { border: `1px solid ${e.linha}` }) }} />)}
-                    </div>
-                    <span className="at-estilo__previa-botao" style={{ borderRadius: e.raio, background: e.destaque, color: e.destTxt }}>Marcar</span>
-                  </div>
-                </div>
+                <PreviaEstilo estilo={e} />
                 <div className="at-estilo__bolas" aria-hidden="true"><span style={{ background: e.topo }} /><span style={{ background: e.destaque }} /><span style={{ background: e.fundo }} /></div>
                 <b>{e.nome}</b>
                 <span>{e.de}</span>

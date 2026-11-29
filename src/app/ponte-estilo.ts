@@ -30,6 +30,25 @@ export interface EstiloProposto {
   linha: string
   raio: string
   fonte: string
+  /** A tela inicial do próprio sistema, em textos (Luiz, 29/11/2026): o cartão mostra as cores numa tela de verdade. */
+  tela?: TelaAmostra
+}
+
+export interface TelaAmostra {
+  titulo: string
+  saudacao: string
+  cartao: { rotulo: string; valor: string; detalhe: string }
+  itens: { nome: string; detalhe: string; valor: string }[]
+  botao: string
+  abas: string[]
+}
+
+/** Amostra de exemplo (barbearia) para o modo de teste e quando o Claude não mandar a tela. */
+export const TELA_EXEMPLO: TelaAmostra = {
+  titulo: 'Barbearia do Zé', saudacao: 'Boa tarde, Zé',
+  cartao: { rotulo: 'Próximo horário', valor: '14:30', detalhe: 'Corte com Joaquim' },
+  itens: [{ nome: 'Corte de cabelo', detalhe: '30 min', valor: 'R$ 45' }, { nome: 'Barba', detalhe: '20 min', valor: 'R$ 30' }, { nome: 'Corte + barba', detalhe: '50 min', valor: 'R$ 70' }],
+  botao: 'Marcar horário', abas: ['Início', 'Agenda', 'Clientes', 'Caixa'],
 }
 
 /** O que o cliente já tem: arquivos subidos (nomes dentro da obra) e as cores, se escreveu. */
@@ -163,7 +182,7 @@ export function criarEstiloFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Estil
     pedidos,
     escritos,
     existentes,
-    async propor(entrada) { pedidos.push(entrada); return ESTILOS_EXEMPLO.map((e) => ({ ...e })) },
+    async propor(entrada) { pedidos.push(entrada); return ESTILOS_EXEMPLO.map((e) => ({ ...e, tela: TELA_EXEMPLO })) },
     async materializar(pasta, origem) {
       if (!/^[a-z0-9][a-z0-9-]*$/.test(pasta)) throw new Error('pasta-invalida')
       // O design-system.md pronto do cliente prevalece: já está na obra, não se gera nem se grava esqueleto.

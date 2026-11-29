@@ -90,3 +90,24 @@
 .at-estilo__paleta-tit { font-size: 15px; color: var(--mute); }
 .at-estilo__paleta-tit b { color: var(--text); }
 .at-estilo__avancar { margin-left: auto; }
+/* Prévia da tela inicial do sistema em cada estilo (PreviaEstilo.tsx, Luiz 29/11/2026). */
+.at-pe { width: 100%; height: 384px; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; text-align: left; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.at-pe__topo { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 2px; }
+.at-pe__hora { font-size: 10px; font-weight: 600; opacity: .8; margin-bottom: 6px; }
+.at-pe__oi { font-size: 12px; opacity: .85; }
+.at-pe__tit { font-size: 17px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-pe__corpo { flex: 1; min-height: 0; overflow: hidden; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+.at-pe__cartao { padding: 10px 12px; display: flex; flex-direction: column; gap: 1px; }
+.at-pe__cartao span { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; opacity: .85; }
+.at-pe__cartao b { font-size: 20px; font-weight: 800; line-height: 1.15; }
+.at-pe__cartao small { font-size: 11px; opacity: .9; }
+.at-pe__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.at-pe__lista li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; }
+.at-pe__lista li > span { display: flex; flex-direction: column; min-width: 0; }
+.at-pe__lista b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-pe__lista small { font-size: 10px; }
+.at-pe__lista em { font-style: normal; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.at-pe__botao { margin-top: auto; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+.at-pe__abas { display: flex; justify-content: space-around; padding: 7px 6px 9px; }
+.at-pe__abas span { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9.5px; }
+.at-pe__abas i { width: 14px; height: 14px; border-radius: 4px; display: block; }

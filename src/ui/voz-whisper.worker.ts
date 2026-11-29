@@ -1,8 +1,9 @@
 // Worker do Whisper (transcrição no computador). Roda fora da tela para não travar nada.
-// Modelo: whisper-small (multilíngue), quantizado q8: no teste do CI acertou a frase inteira; o base errava palavras. Baixado uma vez do Hugging Face e guardado no cache do app.
+// Modelo: com placa de vídeo, o whisper-large-v3-turbo; sem placa, o whisper-small q8 (voz-modelo.ts, Luiz 29/11/2026). Baixado uma vez do Hugging Face e guardado no cache do app.
 // Os arquivos do motor (onnxruntime .wasm) vão junto do app em ./ort/ (nada de CDN): ver o plugin em vite.config.ts.
 import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers'
 import { limparTranscricao } from './voz-partes'
+import { escolherModelo } from './voz-modelo'
 
 // Qual modelo vem em cada mensagem (voz-motor.ts): o bom (small) confirma o texto; o rápido (base) faz o rascunho ao vivo.
 // Cada um roda no seu próprio Worker. Sem modelo na mensagem: o bom.
@@ -32,17 +33,20 @@ const progresso = (p: { status?: string; file?: string; loaded?: number; total?:
   self.postMessage({ tipo: 'progresso', pct: t ? Math.min(99, Math.round((c / t) * 100)) : 0 })
 }
 
-/** Placa de vídeo (WebGPU) quando o computador tem: várias vezes mais rápido. Sem ela, ou se falhar, o processador (wasm, q8). */
+/** Placa de vídeo (WebGPU): o Whisper grande (voz-modelo.ts). Sem ela, ou se falhar, o small no processador (wasm, q8). */
 async function criarPipeline(modelo: string) {
-  const gpu = (self.navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
+  const gpu = (self.navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features?: Set<string> } | null> } }).gpu
   if (gpu) {
     try {
-      if (await gpu.requestAdapter()) {
-        return await criar('automatic-speech-recognition', modelo, { device: 'webgpu', dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' }, progress_callback: progresso })
+      const placa = await gpu.requestAdapter()
+      if (placa) {
+        const e = escolherModelo(modelo, { placa: true, f16: !!placa.features?.has('shader-f16') })
+        return await criar('automatic-speech-recognition', e.modelo, { device: e.device, dtype: e.dtype, progress_callback: progresso })
       }
     } catch { /* placa sem suporte: segue no processador */ }
   }
-  return criar('automatic-speech-recognition', modelo, { dtype: 'q8', device: 'wasm', progress_callback: progresso })
+  const e = escolherModelo(modelo, { placa: false, f16: false })
+  return criar('automatic-speech-recognition', e.modelo, { dtype: e.dtype, device: e.device, progress_callback: progresso })
 }
 
 function carregar(modelo: string) {
