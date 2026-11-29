@@ -556,3 +556,13 @@ describe('Voltar e caminho acima da prévia (M35, P1Computador)', () => {
     expect(voltar).toBeDisabled()
   })
 })
+
+// Luiz, 28/11/2026: na etapa do protótipo parecia que era para contar a ideia de novo (só aparecia a barra de pedir mudança).
+test('desenho em segundo plano: deixa claro que a ideia já foi contada e não mostra a barra de mudança antes das telas', async () => {
+  const base = criarPrototipoFixture()
+  const p: PontePrototipo = { ...base, progresso: async () => ({ fase: 'mapeando', mapa: [], telas: [] }) }
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={obra} estilo={ESTILOS_EXEMPLO[0]} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+  expect(await screen.findByText(/Você já contou a sua ideia na etapa 1/)).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Pedir ajuste' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Conte tudo o que você imagina' })).toBeNull()
+})

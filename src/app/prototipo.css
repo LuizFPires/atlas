@@ -296,3 +296,4 @@
 .at-proto__mini-vazio .at-proto__mini-fila { position: relative; z-index: 1; font: 600 11px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute2); }
 .at-proto__mini-vazio .at-prog__vivo { position: absolute; z-index: 1; top: 12px; right: 12px; }
 .at-play__olhando { flex-direction: column; align-items: stretch; gap: 8px; }
+.at-proto__ja-contou { max-width: 640px; margin: 12px auto 0; text-align: center; color: var(--mute); font-size: 15px; line-height: 1.5; }
