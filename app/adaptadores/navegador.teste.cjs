@@ -181,3 +181,14 @@ test('Supabase e Vercel: o botão Continue with GitHub acende, só com estilo', 
   assert.equal(realceDoSite('https://supabase.com/dashboard/projects'), null)
   for (const c of [sb, vc]) assert.doesNotMatch(c, /<script|javascript:|url\(/i)
 })
+
+// Luiz, 29/11/2026: no "Ligar as contas" a tela precisa saber em que página o site está para a instrução ser fiel ao que aparece
+// (ex.: o Supabase abriu no "entrar", não na página das chaves). Sem conta nem guia, avisa só o endereço.
+test('abrirEndereco: a cada página avisa o endereço (sem conta, sem "pronta")', async () => {
+  const avisos = []
+  const criarView = () => { const ev = {}; return { loadURL(u) { (ev['did-navigate'] || []).forEach((f) => f({}, u)) }, setBounds() {}, setVisible() {}, destruir() {}, on(n, f) { (ev[n] = ev[n] || []).push(f) }, voltar() {}, recarregar() {} } }
+  const nav = criarNavegador({ criarView, avisar: (d) => avisos.push(d), abrirFora: () => {}, logadoNoGithub: async () => true })
+  await nav.abrirEndereco('https://supabase.com/dashboard/sign-in', { x: 0, y: 0, width: 400, height: 600 })
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(avisos, [{ url: 'https://supabase.com/dashboard/sign-in', pronta: false }])
+})

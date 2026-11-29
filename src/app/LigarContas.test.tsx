@@ -114,3 +114,47 @@ test('foco: com o site aberto, o site acende ("É aqui") e o plano B do navegado
   expect(screen.getByRole('note')).toHaveTextContent('GitHub ligado! Agora o Supabase.')
   expect(screen.getByRole('button', { name: 'Ligar o Supabase' }).closest('.at-ligar__linha')).toHaveClass('at-ligar__alvo')
 })
+
+// Luiz, 29/11/2026: o site do Supabase abriu no "Welcome back" (entrar) e a instrução dizia "Generate new token". A instrução
+// segue a página que está aberta ao lado.
+describe('Supabase: a instrução segue a página aberta no site ao lado', () => {
+  function navFalso() {
+    let ouvinte: ((p: { url: string; pronta: boolean; conta?: 'github' }) => void) | null = null
+    const n = {
+      abrir: vi.fn(async () => {}), posicionar: vi.fn(async () => {}), mostrar: vi.fn(async () => {}), voltar: vi.fn(async () => {}),
+      recarregar: vi.fn(async () => {}), fora: vi.fn(async () => {}), fechar: vi.fn(async () => {}),
+      aoMudarPagina: vi.fn((f: typeof ouvinte) => { ouvinte = f; return () => { ouvinte = null } }),
+    }
+    return { n, pagina: (url: string) => act(() => { ouvinte?.({ url, pronta: false }) }) }
+  }
+  test('entrar → Continue with GitHub; Authorize; painel → abrir a página das chaves; chaves → Generate new token', async () => {
+    const f = criarLigarContasFixture(['github'])
+    const abrirChaves = vi.spyOn(f, 'abrirChaves')
+    const { n, pagina } = navFalso()
+    render(<TemaProvider><LigarContas ponte={f} navegador={n} onContinuar={() => {}} onVoltar={() => {}} sondagemMs={20} /></TemaProvider>)
+    await espera()
+    await userEvent.click(screen.getByRole('button', { name: 'Ligar o Supabase' }))
+    await pagina('https://supabase.com/dashboard/sign-in')
+    expect(screen.getByText(/Primeiro, entre no Supabase/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Continue with GitHub/, { selector: 'b' }).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Generate new token/)).toBeNull()
+    await pagina('https://github.com/login/oauth/authorize?client_id=x')
+    expect(screen.getByText(/Authorize supabase/)).toBeInTheDocument()
+    await pagina('https://supabase.com/dashboard/projects')
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir a página das chaves' }))
+    expect(abrirChaves).toHaveBeenCalledTimes(2)
+    await pagina('https://supabase.com/dashboard/account/tokens')
+    expect(screen.getAllByText(/Generate new token/).length).toBeGreaterThan(0)
+  })
+  test('quando a página rola, o site ao lado acompanha (não fica para trás)', async () => {
+    const f = criarLigarContasFixture(['github'])
+    const { n } = navFalso()
+    render(<TemaProvider><LigarContas ponte={f} navegador={n} onContinuar={() => {}} onVoltar={() => {}} sondagemMs={20} /></TemaProvider>)
+    await espera()
+    await userEvent.click(screen.getByRole('button', { name: 'Ligar o Supabase' }))
+    n.posicionar.mockClear()
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    await espera(40)
+    expect(n.posicionar).toHaveBeenCalled()
+  })
+})

@@ -42,3 +42,14 @@
 .at-ligar__aqui { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--soft); border: 1px solid var(--lime); font-size: 14px; color: var(--text); }
 .at-ligar__planob { align-self: flex-start; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .at-ligar__alvo, .at-ligar__site--aceso .at-ligar__area, .at-ligar__pulso::after { animation: none; } }
+
+/* Sem rolar a página (Luiz, 29/11/2026: "rolou a tela do Atlas e o site do Supabase ficou para trás"): a tela cabe na janela;
+   se a lista da esquerda passar do espaço, só ela rola, e o site ao lado fica parado no lugar dele. */
+.at-contas-tela:has(.at-ligar__lista) { height: calc(100vh - 150px); }
+.at-contas-tela:has(.at-ligar__lista) .at-contas { height: 100%; }
+.at-contas-tela:has(.at-ligar__lista) .at-contas__corpo { height: 100%; display: flex; flex-direction: column; gap: 14px; }
+.at-contas-tela:has(.at-ligar__lista) .at-claude__cab h1 { font-size: 28px; }
+.at-contas-tela:has(.at-ligar__lista) .at-contas__grade { flex: 1; min-height: 0; height: auto; align-items: stretch; }
+.at-ligar__lista { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px 4px 2px; }
+.at-ligar__site { min-height: 0; }
+.at-contas-tela .at-ligar__area { min-height: 0; }
