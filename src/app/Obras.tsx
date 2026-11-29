@@ -20,11 +20,13 @@ interface Props {
   onComecar: (ideia?: string) => void
   /** "Já tenho um protótipo": encaminha ao F06c (milestone 15). */
   onTrazer: () => void
+  /** "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas. */
+  onTrazerSistema?: () => void
 }
 
 /** F05: minhas obras (prototipo/F05Obras). O primeiro passo vem no topo, com o prédio subindo ao lado; a analogia da casa logo
  *  abaixo. Diferente do protótipo por decisão do Luiz (22/11/2026): sem a seção "Ideias para barbearias" (PLAN, Milestone 13). */
-export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onVerCanteiro }: Props) {
+export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistema, onVerCanteiro }: Props) {
   const [feitas, setFeitas] = useState<string[]>([])
   const [aviso, setAviso] = useState('')
   useEffect(() => {
@@ -60,6 +62,7 @@ export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onVerCanteiro 
           <div className="at-obras__acoes">
             <button type="button" className="at-obras__acao at-obras__acao--principal" onClick={() => onComecar()}>Começar do zero →</button>
             <button type="button" className="at-obras__acao" onClick={onTrazer}>Já tenho um protótipo</button>
+            {onTrazerSistema && <button type="button" className="at-obras__acao" onClick={onTrazerSistema}>Já tenho um sistema</button>}
           </div>
           <span className="at-obras__pasta">
             Cada obra vira um sistema separado, com o seu próprio endereço. Todas ficam guardadas na pasta <b>Atlas\Obras</b>, no seu computador.{' '}

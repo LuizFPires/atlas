@@ -116,6 +116,8 @@ const ocorrencias = criarOcorrencias({ raiz: obras.raiz(), cofre })
 const celular = criarCelular({ dados: require('node:path').join(app.getPath('userData'), 'celular') })
 // Importar (F06c): o .zip de outra IA é NÃO CONFIÁVEL; descompacta com todas as defesas (ver adaptadores/importar.cjs).
 const importar = criarImportar({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal })
+// "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas (cópia em Atlas\Obras; o original não muda). Ver sistema-existente.cjs.
+const sistemaExistente = require('./adaptadores/sistema-existente.cjs').criarSistemaExistente({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal, gh: require('./adaptadores/construcao.cjs').caminhoGh() })
 const retomar = criarRetomar({ raiz: obras.raiz(), painel, cota, construcao, fila: filaObras })
 // Bloco "criação de projeto": o Claude destes passos é só leitor (projeto-comum.cjs); o git isolado é o mesmo da construção.
 const disparo = criarDisparo({ recursos: recursosClaude, modelo: () => modelo.args(), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
@@ -414,6 +416,11 @@ handle('atlas:celular:aplicar', (prefs) => celular.aplicar(prefs))
 
 // Trazer protótipo de outra IA (F06c): escolher o .zip (token opaco), validar SEM gravar e receber (descompactar com as defesas).
 handle('atlas:importar:escolher', () => importar.escolherZip())
+handle('atlas:sistema:repos', () => sistemaExistente.repos())
+handle('atlas:sistema:pasta', () => sistemaExistente.escolherPasta())
+handle('atlas:sistema:trazer', (origem) => sistemaExistente.trazer(origem && typeof origem === 'object' ? { tipo: String(origem.tipo), repo: origem.repo === undefined ? undefined : String(origem.repo), token: origem.token === undefined ? undefined : String(origem.token) } : null))
+handle('atlas:sistema:analisar', (pasta) => sistemaExistente.analisar(String(pasta)))
+handle('atlas:sistema:adotar', (pasta, nome) => sistemaExistente.adotar(String(pasta), String(nome)))
 handle('atlas:importar:validar', (token) => importar.validar(String(token)))
 handle('atlas:importar:receber', (pasta, token) => importar.receber(String(pasta), String(token)))
 

@@ -106,6 +106,10 @@ const EXPLICACOES: Record<string, Explicacao> = {
 
   // Arquivos trazidos pelo cliente
   'grande-demais': { houve: 'O arquivo é grande demais para o Atlas receber.', fazer: 'Mande uma versão menor (ou em partes).' },
+  'nao-clonou': { houve: 'Não consegui copiar o repositório do GitHub.', fazer: 'Confira a internet e se o GitHub está ligado nas Contas do Atlas, e tente de novo.' },
+  'nao-e-pasta': { houve: 'O que você escolheu não é uma pasta.', fazer: 'Escolha a pasta onde o sistema está guardado.' },
+  'pasta-das-obras': { houve: 'Essa pasta já é a pasta das obras do Atlas.', fazer: 'Escolha a pasta onde o sistema está.' },
+  'repo-invalido': { houve: 'Esse nome de repositório não é válido.', fazer: 'Escolha o repositório na lista do Atlas.' },
   'tipo-nao-aceito': { houve: 'Esse tipo de arquivo não é aceito aqui.', fazer: 'Mande em PDF, imagem, planilha (Excel/CSV) ou texto.' },
   'arquivo-nao-aceito': { houve: 'Esse arquivo não é aceito aqui.', fazer: 'Mande em PDF, imagem, planilha (Excel/CSV) ou texto.' },
   'zip-bomba': { houve: 'O arquivo compactado se expande demais e foi recusado por segurança.', fazer: 'Mande os arquivos soltos, sem compactar.' },

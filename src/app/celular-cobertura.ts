@@ -47,6 +47,8 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:ocorrencias:resolver': { celular: ['ocorrencia'] }, 'atlas:ocorrencias:adiar': { celular: ['ocorrencia'] },
   'atlas:celular:endereco': { interno: 'endereço do app do celular' }, 'atlas:celular:aplicar': { interno: 'preferências de avisos do celular' },
   'atlas:importar:escolher': { excecao: 'Trazer um protótipo de outra IA lê um .zip do computador. Pelo celular, a obra nova começa pela ideia falada e por fotos.' },
+  'atlas:sistema:pasta': { excecao: 'Trazer um sistema que já existe copia uma pasta ou um repositório para a pasta das obras deste computador. Pelo celular, a obra trazida aparece no Canteiro e aceita "Pedir mudança" como as outras.' },
+  'atlas:sistema:repos': { excecao: 'parte de atlas:sistema:pasta' }, 'atlas:sistema:trazer': { excecao: 'parte de atlas:sistema:pasta' }, 'atlas:sistema:analisar': { excecao: 'parte de atlas:sistema:pasta' }, 'atlas:sistema:adotar': { excecao: 'parte de atlas:sistema:pasta' },
   'atlas:importar:validar': { excecao: 'parte de atlas:importar:escolher' }, 'atlas:importar:receber': { excecao: 'parte de atlas:importar:escolher' },
   'atlas:estilo:propor': { celular: ['obra_nova'] }, 'atlas:estilo:materializar': { celular: ['obra_nova'] },
   'atlas:prototipo:estado': { mostra: 'projeto (telas navegáveis)' }, 'atlas:prototipo:desenhar': { celular: ['obra_nova'] }, 'atlas:prototipo:ajustar': { celular: ['ajuste'] },
