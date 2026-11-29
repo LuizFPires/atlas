@@ -420,3 +420,6 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play__ferr:hover .at-play__ferr-dica, .at-play__ferr:has(:focus-visible) .at-play__ferr-dica { opacity: 1; transform: none; }
 .at-play__ferr:has([aria-pressed='true']) .at-play__ferr-dica { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .at-play__ferr-dica, .at-play__ferr-ico { transition: none; } }
+
+/* "Telas aprovadas" no canto de baixo à direita (Luiz, 29/11/2026); o microfone fica no canto esquerdo. */
+.at-proto__aprovadas { position: fixed; z-index: 30; right: 28px; bottom: 24px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); }

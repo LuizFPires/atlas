@@ -150,7 +150,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const [relato, setRelato] = useState('')
   const [desenhando, setDesenhando] = useState(false)
   const [andamento, setAndamento] = useState<ProgressoProto | null>(null)
-  const [vista, setVista] = useState<'quadro' | 'navegar'>(vistaInicial)
+  const [vista] = useState<'quadro' | 'navegar'>(vistaInicial) // "Uma tela por vez" só para os testes antigos (vistaInicial)
   // P4/P5: a tela marcada no quadro (vira "TELA N" no pedido) e o Play em tela cheia (a partir de qual tela).
   const [marcada, setMarcada] = useState<string | null>(null)
   const [playEm, setPlayEm] = useState<string | null>(null)
@@ -414,20 +414,15 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           <span className="at-proto__rotulo">O protótipo{estilo ? ` · Estilo "${estilo.nome}"` : ''}{versao ? ` · Versão ${versao.numero}` : ''}</span>
           <h1>{obra.nome}</h1>
         </div>
-        {versao && (
-          <div className="at-proto__vistas" role="group" aria-label="Como ver o protótipo">
-            <button type="button" aria-pressed={vista === 'quadro'} onClick={() => setVista('quadro')}>Quadro de telas ({versao.telas.length})</button>
-            <button type="button" aria-pressed={vista === 'navegar'} onClick={() => setVista('navegar')}>Uma tela por vez</button>
-          </div>
-        )}
+        {/* Luiz (29/11/2026): sempre o quadro (sem "Uma tela por vez"); sem "← Voltar" (a faixa das etapas faz isso);
+            Testar e Ver no celular na linha do título; "Telas aprovadas" desce para o canto de baixo à direita. */}
         <div className="at-proto__acoes">
-          {versao && <Botao variante="secundario" onClick={() => setPlayEm(marcada ?? versao.telas[0].id)}><Icone nome="play" tamanho={16} /> Usar o sistema</Botao>}
-          {versao && prototipo.linkCelular && <Botao variante="secundario" onClick={() => setCelular(true)}>Ver no celular</Botao>}
           {anterior && <Botao variante="secundario" disabled={ocupado} onClick={() => void irPara(anterior.numero)}>↶ Voltar à versão {anterior.numero}</Botao>}
-          <Botao variante="secundario" onClick={onVoltar}>← Voltar</Botao>
-          <Botao disabled={!versao} onClick={() => onConcluir ? onConcluir() : onVoltar()}>Telas aprovadas: abrir as contas →</Botao>
+          {versao && <Botao variante="secundario" onClick={() => setPlayEm(marcada ?? versao.telas[0].id)}><Icone nome="play" tamanho={16} /> Testar</Botao>}
+          {versao && prototipo.linkCelular && <Botao variante="secundario" onClick={() => setCelular(true)}><Icone nome="qrcode" tamanho={16} /> Ver no celular</Botao>}
         </div>
       </header>
+      {versao && !gaveta && <Botao className="at-proto__aprovadas" onClick={() => onConcluir ? onConcluir() : onVoltar()}>Telas aprovadas: abrir as contas →</Botao>}
 
       {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
       {celular && versao && prototipo.linkCelular && (

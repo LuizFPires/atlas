@@ -17,7 +17,8 @@ interface Props {
   obra: ObraDoEstilo
   arquivos: PonteArquivos
   estilo: PonteEstilo
-  onVoltar: () => void
+  /** Sem uso desde 29/11/2026 (a faixa das etapas volta). */
+  onVoltar?: () => void
   /** Depois que o design system foi guardado na pasta da obra. */
   onConcluir?: (resultado: { estilo: EstiloProposto | null; caminho: string }) => void
   /** A obra já tem visual (voltou pela faixa das etapas): seguir sem mudar nada. */
@@ -38,7 +39,7 @@ const recadoUpload = (e: unknown) => recado(e, 'PNG, JPG, WEBP, PDF ou o design-
 /** F06b: estilo do sistema (projeto 1/3). Referências (link, print ou fala) e o sentimento desejado. */
 const SEM_CLAUDE = 'O Claude ainda não está conectado neste computador. É ele quem monta os estilos: conecte agora (leva um clique) e depois toque em Mostrar 3 estilos de novo. Suas referências continuam aqui.'
 
-export function Estilo({ obra, arquivos, estilo, onVoltar, onConcluir, onAvancar }: Props) {
+export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props) {
   const [refs, setRefs] = useState<Ref[]>([])
   const [link, setLink] = useState('')
   const [fala, setFala] = useState('')
@@ -305,7 +306,7 @@ export function Estilo({ obra, arquivos, estilo, onVoltar, onConcluir, onAvancar
         </div>
       )}
       <div className="at-estilo__rodape">
-        <Botao variante="secundario" onClick={() => (guardado ? setGuardado(null) : onVoltar())}>← Voltar</Botao>
+        {guardado && <Botao variante="secundario" onClick={() => setGuardado(null)}>← Escolher outro estilo</Botao>}
         {guardado
           ? <Botao onClick={() => onConcluir?.(guardado)}>Seguir para o nome →</Botao>
           : modo === 'tenho'

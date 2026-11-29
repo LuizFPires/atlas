@@ -24,8 +24,9 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   await user.click(seguir)
   expect(await screen.findByRole('heading', { name: 'Qual é a cara do seu sistema?' })).toBeInTheDocument()
   expect(obras.criadas).toHaveLength(1)
-  // Do estilo, Voltar volta para a ideia, com o que já tinha contado.
-  await user.click(screen.getByRole('button', { name: '← Voltar' }))
+  // Luiz (29/11/2026): sem botão Voltar nas telas; volta-se pela faixa das etapas no topo, com o que já tinha contado.
+  expect(screen.queryByRole('button', { name: /Voltar/ })).toBeNull()
+  await user.click(screen.getByRole('button', { name: '1 · A ideia' }))
   expect(await screen.findByRole('textbox', { name: 'O que você contou' })).toHaveValue(RELATO)
   await user.click(screen.getByRole('button', { name: /Pronto: começar o protótipo/ }))
   await user.click(await screen.findByRole('button', { name: /Seguir para o visual/ }))
@@ -39,6 +40,7 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   await user.click(await screen.findByRole('button', { name: /e desenhar as telas/ }, { timeout: 4000 }))
   await user.click(await screen.findByRole('button', { name: 'Seguir para o nome →' }, { timeout: 4000 }))
   expect(await screen.findByRole('heading', { name: 'Hora do batismo.' }, { timeout: 4000 })).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: /Voltar/ }))
+  expect(screen.queryByRole('button', { name: /Voltar/ })).toBeNull()
+  await user.click(screen.getByRole('button', { name: '2 · O visual' }))
   expect(await screen.findByRole('heading', { name: 'Qual é a cara do seu sistema?' })).toBeInTheDocument()
 }, 30000)

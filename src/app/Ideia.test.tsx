@@ -154,3 +154,9 @@ test('depois de uma pausa com o mínimo contado, o "Pronto" segue na hora, sem p
   await vi.waitFor(() => expect(onConcluir).toHaveBeenCalledWith({ relato, titulo: 'Agenda' }))
   expect(conferir.mock.calls.length).toBe(antes)
 })
+
+// Luiz (29/11/2026): sem botão de voltar ("← Minhas obras"); o menu e a faixa das etapas fazem isso.
+test('não tem botão de voltar', () => {
+  montar({ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) })
+  expect(screen.queryByRole('button', { name: /Voltar|Minhas obras/ })).toBeNull()
+})

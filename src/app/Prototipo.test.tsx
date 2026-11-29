@@ -59,12 +59,19 @@ test('troca de aba muda a tela do celular', async () => {
   expect(screen.getByTitle(/Tela Agenda do dia no celular/).getAttribute('srcdoc')).toContain('Agenda de hoje')
 })
 
-test('Voltar e o botão final avisam quem chamou', async () => {
+// Luiz (29/11/2026): sem "← Voltar" (a faixa das etapas faz isso), sem a troca Quadro/Uma tela por vez; "Testar" e
+// "Ver no celular" sobem para a linha do título; "Telas aprovadas" desce para o canto de baixo à direita.
+test('o topo só tem Testar e Ver no celular; o botão final fica embaixo e avisa quem chamou', async () => {
   const { user, onVoltar, onConcluir } = await montar()
-  await user.click(await screen.findByRole('button', { name: /Telas aprovadas: abrir as contas/ }))
+  const fim = await screen.findByRole('button', { name: /Telas aprovadas: abrir as contas/ })
+  expect(fim.closest('header')).toBeNull()
+  await user.click(fim)
   expect(onConcluir).toHaveBeenCalledTimes(1)
-  await user.click(screen.getByRole('button', { name: /← Voltar/ }))
-  expect(onVoltar).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('button', { name: /← Voltar/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Uma tela por vez/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Quadro de telas/ })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Testar' }).closest('header')).not.toBeNull()
+  expect(onVoltar).not.toHaveBeenCalled()
 })
 
 test('sem adaptador real não finge: explica com calma', async () => {
@@ -271,17 +278,6 @@ describe('palco do protótipo', () => {
     expect(within(mapa).queryByTitle('Miniatura: Agenda')).toBeNull() // ainda desenhando
     soltar()
     expect(await screen.findByRole('region', { name: 'Preview do celular' })).toBeInTheDocument()
-  })
-
-  test('"Quadro de telas" mostra todas as telas numeradas; tocar numa abre o sistema em tela cheia a partir dela', async () => {
-    const { user } = await montar()
-    await screen.findByRole('region', { name: 'Preview do celular' })
-    await user.click(screen.getByRole('button', { name: /Quadro de telas/ }))
-    const quadro = screen.getByRole('region', { name: 'Quadro de telas' })
-    const abrir = within(quadro).getAllByRole('button', { name: /^Usar o sistema a partir da tela / })
-    expect(abrir.length).toBeGreaterThan(1)
-    await user.click(abrir[1])
-    expect(screen.getByRole('dialog', { name: 'Usando o sistema' })).toHaveTextContent(/Tela 2 de/)
   })
 
   test('a barra de voz fica embaixo, com o microfone, nas duas fases (relato e ajustes)', async () => {

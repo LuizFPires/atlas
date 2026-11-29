@@ -22,7 +22,8 @@ interface Props {
   /** Preferência do modo, guardada na pasta da obra (o painel da obra, M19, lê a mesma). */
   modos: PonteModoObra
   /** Volta ao protótipo (batismo). */
-  onVoltar: () => void
+  /** Sem uso desde 29/11/2026 (a faixa das etapas volta). */
+  onVoltar?: () => void
   /** Depois que a obra começou (PLAN.md gerado e construção disparada no modo escolhido): segue para o painel da obra (M19); até lá, volta às obras. */
   onComecou?: () => void
   tampa?: PonteTampa
@@ -62,7 +63,7 @@ export function textoCota(pausas: number): string {
 }
 
 /** F08: aprovar e começar a obra. Mostra etapas, prazo no plano do cliente e consumo da cota. */
-export function Aprovar({ obra, construcao, claude, modos, onVoltar, onComecou, tampa, onTestarIdeia }: Props) {
+export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onTestarIdeia }: Props) {
   const [plano, setPlano] = useState<Plano | undefined>()
   const [plan, setPlan] = useState<Planejamento | null>(null)
   const [erro, setErro] = useState('')
@@ -216,7 +217,6 @@ export function Aprovar({ obra, construcao, claude, modos, onVoltar, onComecou, 
                 </div>
               )}
               <div className="at-apr__rodape">
-                <Botao variante="secundario" onClick={onVoltar}>Voltar ao protótipo</Botao>
                 <Botao className="at-apr__comecar" disabled={ocupado || !!comecou} onClick={() => void pedirComecar()}>{ocupado ? 'Começando a obra…' : 'Começar a obra'}</Botao>
               </div>
             </div>

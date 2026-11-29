@@ -252,7 +252,6 @@ export function Batismo({ obra, batismo, nomes: conferidor, arquivos, onVoltar, 
         )}
 
         <div className="at-bat__rodape">
-          <Botao variante="secundario" onClick={onVoltar}>← Voltar às telas</Botao>
           <Botao disabled={(modo === 'tenho' ? !nomeLimpo : (!atual || ocupado)) || batizando} onClick={() => void batizar()}>Batizar como "{(modo === 'tenho' ? nomeLimpo : atual?.nome) || '…'}" →</Botao>
         </div>
       </div>
