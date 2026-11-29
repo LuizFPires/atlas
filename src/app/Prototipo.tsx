@@ -246,6 +246,18 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     // eslint-disable-next-line react-hooks/exhaustive-deps -- roda uma vez por obra (iniciou); seguirSegundoPlano muda a cada render
   }, [prototipo, obra])
 
+  // Sem telas, sem desenho acompanhado e sem pedir o relato (ex.: o trabalho em segundo plano ainda não tinha começado ao abrir):
+  // continua olhando e passa a acompanhar assim que o Atlas começa (Luiz, 28/11/2026: a tela parecia parada).
+  const esperandoInicio = pronto && !estado.versoes.length && !desenhando && !pedeRelato
+  useEffect(() => {
+    if (!esperandoInicio || !prototipo.progresso) return
+    const t = setInterval(() => {
+      void prototipo.progresso?.(obra.pasta).then((a) => { if (a?.fase) { clearInterval(t); void seguirSegundoPlano(a.fase) } }, () => {})
+    }, 2000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seguirSegundoPlano muda a cada render
+  }, [esperandoInicio, prototipo, obra.pasta])
+
   // Desenha a partir do relato. Sem um dos 3 estilos (veio de "Já tenho a minha identidade visual"): o Claude segue o design-system.md.
   const retomou = useRef(false)
   const desenhar = async () => {
@@ -434,9 +446,17 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
         </section>
       )}
 
+      {pronto && !versao && !desenhando && !pedeRelato && (
+        <section className="at-proto__palco at-proto__palco--obra" aria-label="Telas sendo desenhadas">
+          <Trabalhando titulo="O Atlas está começando a desenhar as suas telas" segundos={480} etapas={['Lendo tudo o que você contou', 'Montando o mapa de telas', 'Desenhando as telas no seu estilo']} />
+          <p className="at-proto__ja-contou">Você já contou a sua ideia na etapa 1. Aqui é só acompanhar: as telas aparecem uma a uma e, quando ficarem prontas, você navega e pede o que quiser mudar.</p>
+        </section>
+      )}
+
       {desenhando && (
         <section className="at-proto__palco at-proto__palco--obra" aria-label="Telas sendo desenhadas">
           <Trabalhando titulo="O Claude está desenhando as telas" segundos={480} andamento={prototipo.progresso ? (seg) => andamentoDoDesenho({ segundos: seg, total: mapaAoVivo.length, prontas: mapaAoVivo.filter((m) => prontasAoVivo.has(m.id)).length, segundosAteMapa: mapaSaiuEm.current }) : undefined} etapas={['Lendo tudo o que você contou', 'Montando o mapa de telas: nada do que você falou fica de fora', 'Desenhando as telas, em lotes, no seu estilo', 'Ligando as telas entre si para dar para navegar', 'Caprichando nos detalhes e conferindo tudo']} />
+          <p className="at-proto__ja-contou">Você já contou a sua ideia na etapa 1. Aqui é só acompanhar: as telas aparecem uma a uma e, quando ficarem prontas, você navega e pede o que quiser mudar.</p>
           {mapaAoVivo.length > 0
             ? <ul className="at-proto__galeria" aria-label="Mapa de telas">
                 {mapaAoVivo.map((m) => {
@@ -554,7 +574,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           )}
           {!suportado && <span className="at-proto__dica">Este computador não liberou o microfone. Pode digitar normalmente.</span>}
           {prints.length > 0 && <span className="at-proto__dica">Vai junto: {prints.join(', ')}</span>}
-          {!desenhando && pronto && barra(false)}
+          {!desenhando && pronto && versao && barra(false)}
         </div>
       )}
     </div>
