@@ -4,6 +4,7 @@ import { textoDaTrava } from './explicar-trava'
 import { palavras } from './plataforma'
 import { Botao, Icone } from '../ui'
 import type { PonteNavegador, Retangulo } from './ponte-navegador'
+import { paginaSupabase } from './ligar-passo'
 import type { ContaLigavel, EstadoLigacao, PonteLigarContas } from './ponte-ligar-contas'
 import './app.css'
 import './claude.css'
@@ -56,6 +57,9 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
   const [aviso, setAviso] = useState('')
   const [testando, setTestando] = useState(false)
   const area = useRef<HTMLDivElement>(null)
+  // Em que página o site ao lado está: a instrução do Supabase segue o que aparece na tela (Luiz, 29/11/2026).
+  const [urlSite, setUrlSite] = useState('')
+  useEffect(() => navegador?.aoMudarPagina((p) => { if (!p.conta && !p.guia) setUrlSite(p.url) }), [navegador])
 
   const mudar = (c: ContaLigavel, l: Partial<Linha>) => setLinhas((x) => ({ ...x, [c]: { ...x[c], ...l } }))
 
@@ -133,6 +137,19 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
   const feitas = LINHAS.filter((l) => linhas[l.id].estado === 'ligado').length
   const faltam = LINHAS.length - feitas
   const foco = LINHAS.find((l) => linhas[l.id].estado === 'esperando') ?? null
+  const temFoco = !!foco
+  // O site ao lado acompanha a tela: ao rolar, ao mudar o tamanho da janela ou o tamanho da área (Luiz, 29/11/2026: "rolou a
+  // tela do Atlas e o Supabase ficou para trás").
+  useEffect(() => {
+    if (!navegador || !temFoco) return
+    let quadro = 0
+    const mover = () => { cancelAnimationFrame(quadro); quadro = requestAnimationFrame(() => { void navegador.posicionar(ret(area.current)).catch(() => {}) }) }
+    window.addEventListener('scroll', mover, true)
+    window.addEventListener('resize', mover)
+    const ro = typeof ResizeObserver !== 'undefined' && area.current ? new ResizeObserver(mover) : null
+    if (ro && area.current) ro.observe(area.current)
+    return () => { cancelAnimationFrame(quadro); window.removeEventListener('scroll', mover, true); window.removeEventListener('resize', mover); ro?.disconnect() }
+  }, [navegador, temFoco])
   // Foco (Luiz, 28/11/2026, opção A, depois do Rafael não achar onde clicar): só o próximo passo fica aceso; o resto desfoca.
   const alvo = foco ?? LINHAS.find((l) => linhas[l.id].estado !== 'ligado') ?? null
   const comFoco = faltam > 0 && !!alvo
@@ -193,8 +210,7 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
 
                     {x.estado === 'esperando' && l.tipo === 'chave' && (
                       <div className="at-ligar__caixa">
-                        <span>No site ao lado, clique em <b>Generate new token</b>, escreva <b>Atlas</b> no nome, clique em <b>Generate token</b> e copie a chave. Depois cole aqui.</span>
-                        <span className="at-ligar__trad"><b>{l.dica.en}</b> quer dizer <b>"{l.dica.pt}"</b></span>
+                        <PassoSupabase pagina={paginaSupabase(urlSite)} dica={l.dica} onAbrirChaves={() => void ponte.abrirChaves(ret(area.current)).catch(() => {})} />
                         <div className="at-ligar__campo">
                           <label htmlFor="chave-supabase" className="at-ligar__oculto">Chave do Supabase</label>
                           <input id="chave-supabase" type="password" autoComplete="off" spellCheck={false} placeholder="sbp_…" value={chave} onChange={(e) => setChave(e.target.value)} />
@@ -249,4 +265,25 @@ function ValidadeCodigo({ desde, cadaS }: { desde: number | null; cadaS: number 
       agora={resta > 0 ? `Código vale mais ${mmss}` : 'O código venceu'}
       pulso={resta > 0 ? `Conferindo a cada ${cadaS} s se você já confirmou` : 'Toque em Tentar de novo para pegar um código novo'} />
   )
+}
+
+/** A instrução do Supabase de acordo com a página aberta ao lado. Antes era sempre "Generate new token", mesmo com o site no "entrar". */
+function PassoSupabase({ pagina, dica, onAbrirChaves }: { pagina: ReturnType<typeof paginaSupabase>; dica: { en: string; pt: string }; onAbrirChaves: () => void }) {
+  if (pagina === 'entrar') return <>
+    <span>Primeiro, entre no Supabase: no site ao lado, clique em <b>Continue with GitHub</b> (o botão aceso). Depois o site mostra a página das chaves.</span>
+    <span className="at-ligar__trad"><b>Continue with GitHub</b> quer dizer <b>"Entrar com o GitHub"</b></span>
+  </>
+  if (pagina === 'github-entrar') return <span>O GitHub pediu para você entrar. No site ao lado, escreva o seu e-mail e a sua senha do GitHub e clique em <b>Sign in</b>. A senha vai direto para o GitHub: o Atlas não vê.</span>
+  if (pagina === 'autorizar') return <>
+    <span>No site ao lado, clique no botão verde <b>Authorize supabase</b>. Isso só deixa o Supabase saber quem você é.</span>
+    <span className="at-ligar__trad"><b>Authorize</b> quer dizer <b>"Permitir"</b></span>
+  </>
+  if (pagina === 'painel') return <>
+    <span>Pronto, você entrou! Agora toque aqui para o site ao lado ir até a página das chaves.</span>
+    <Botao variante="secundario" onClick={onAbrirChaves}>Abrir a página das chaves</Botao>
+  </>
+  return <>
+    <span>No site ao lado, clique em <b>Generate new token</b>, escreva <b>Atlas</b> no nome, clique em <b>Generate token</b> e copie a chave. Depois cole aqui.</span>
+    <span className="at-ligar__trad"><b>{dica.en}</b> quer dizer <b>"{dica.pt}"</b></span>
+  </>
 }

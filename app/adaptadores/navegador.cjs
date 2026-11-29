@@ -94,7 +94,8 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub }) {
     const css = realceDoSite(url)
     if (css && view && typeof view.inserirCSS === 'function') { try { view.inserirCSS(css) } catch { /* página fechou */ } }
     if (guiaAtual) { avisar({ guia: guiaAtual, url: String(url).slice(0, 300), pronta: false }); return }
-    if (!contaAtual) return
+    // Ligar as contas (abrirEndereco): só o endereço, para a tela dar a instrução certa para a página que está aberta.
+    if (!contaAtual) { avisar({ url: String(url).slice(0, 300), pronta: false }); return }
     const conta = contaAtual
     const logado = conta === 'github' ? await logadoNoGithub().catch(() => false) : false
     const pronta = contaPronta(conta, url, logado)
