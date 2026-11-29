@@ -2,7 +2,7 @@
 // Apps prontos dentro do Atlas (M82, Luiz 28/11/2026): R$ 590 / US$ 590 cada, comprados de dentro do Atlas;
 // inclusos só no anual (Team 1, Master 2). O preço só aparece dentro do Atlas.
 import { describe, expect, it } from 'vitest'
-import { comprarAppPronto, entregarAppPronto, pegarAppIncluso, situacaoAppsProntos } from '../functions/_shared/apps-prontos.ts'
+import { comprarAppPronto, entregarAppPronto, enviarArquivoPrateleira, iniciarEnvioPrateleira, pegarAppIncluso, publicarEnvioPrateleira, situacaoAppsProntos } from '../functions/_shared/apps-prontos.ts'
 import { processarWebhook } from '../functions/_shared/pagamento/webhook.ts'
 import { H1, H2, TOKEN } from './helpers.ts'
 import { assinarStripe, CONTA, evento, montarPag } from './helpers-pagamento.ts'
@@ -183,5 +183,43 @@ describe('só vende o app que já está pronto no servidor', () => {
   it('sem a lista (teste e demonstração): os 4 contam como disponíveis', async () => {
     const m = await comPlano('team', 'anual')
     expect((await situacaoAppsProntos(m.deps, cred())).disponiveis).toEqual(['barbearia', 'restaurante', 'mercearia', 'academia'])
+  })
+})
+
+describe('mandar uma obra para a prateleira (só o administrador do Atlas)', () => {
+  function armazem() {
+    const rascunho = new Map<string, Map<string, { conteudo: string; base64?: boolean }>>()
+    const vivo = new Map<string, Map<string, { conteudo: string; base64?: boolean }>>()
+    return {
+      rascunho, vivo,
+      async gravarRascunho(seg: string, caminho: string, a: { conteudo: string; base64?: boolean }) { if (!rascunho.has(seg)) rascunho.set(seg, new Map()); rascunho.get(seg)!.set(caminho, a) },
+      async limparRascunho(seg: string) { rascunho.delete(seg) },
+      async publicarRascunho(seg: string) { const r = rascunho.get(seg); if (!r || r.size === 0) return 0; vivo.set(seg, r); rascunho.delete(seg); return r.size },
+    }
+  }
+  const credAdmin = { email: 'ana@loja.com', computador_hash: H1, token_dispositivo: TOKEN }
+
+  it('o administrador começa, manda os arquivos e publica; o app fica disponível com os arquivos novos', async () => {
+    const m = await comPlano('master', 'anual')
+    const a = armazem()
+    const d = { ...m.deps, emailsAdmin: ['ana@loja.com'], prateleira: a }
+    await iniciarEnvioPrateleira(d, { ...credAdmin, segmento: 'barbearia' })
+    await enviarArquivoPrateleira(d, { ...credAdmin, segmento: 'barbearia', caminho: 'src/App.tsx', conteudo: 'x', base64: false })
+    await enviarArquivoPrateleira(d, { ...credAdmin, segmento: 'barbearia', caminho: 'public/i.png', conteudo: 'iVBO', base64: true })
+    expect(a.vivo.size).toBe(0)
+    expect((await situacaoAppsProntos(m.deps, credAdmin, ['ana@loja.com'])).admin).toBe(true)
+    expect((await situacaoAppsProntos(m.deps, credAdmin, ['outro@x.com'])).admin).toBeUndefined()
+    expect(await publicarEnvioPrateleira(d, { ...credAdmin, segmento: 'barbearia' })).toEqual({ segmento: 'barbearia', arquivos: 2 })
+    expect([...a.vivo.get('barbearia')!.keys()]).toEqual(['src/App.tsx', 'public/i.png'])
+  })
+  it('quem não é administrador, caminho perigoso ou arquivo de agente/segredo: recusa', async () => {
+    const m = await comPlano('master', 'anual')
+    const a = armazem()
+    await expect(iniciarEnvioPrateleira({ ...m.deps, emailsAdmin: ['luiz@atlas.com'], prateleira: a }, { ...credAdmin, segmento: 'barbearia' })).rejects.toMatchObject({ codigo: 'so_admin' })
+    const d = { ...m.deps, emailsAdmin: ['ana@loja.com'], prateleira: a }
+    for (const caminho of ['../x', 'CLAUDE.md', '.claude/a.md', '.env', '.env.local', '.vercel/project.json', '.atlas/no-ar.json', 'node_modules/a.js', '.git/HEAD']) {
+      await expect(enviarArquivoPrateleira(d, { ...credAdmin, segmento: 'barbearia', caminho, conteudo: 'x', base64: false }), caminho).rejects.toMatchObject({ codigo: 'arquivo_recusado' })
+    }
+    await expect(publicarEnvioPrateleira(d, { ...credAdmin, segmento: 'barbearia' })).rejects.toMatchObject({ codigo: 'envio_vazio' })
   })
 })

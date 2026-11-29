@@ -8,7 +8,7 @@ import { clienteLogado, type DepsPortal } from './portal.ts'
 import { type AppProntoDaLicenca, type Deps, ErroRegra, HASH_RE, type Licenca } from './tipos.ts'
 
 export interface Credencial { email: string; computador_hash: string; token_dispositivo: string }
-export interface SituacaoAppsProntos { valor: number; moeda: 'brl' | 'usd'; inclusos: number; inclusos_usados: number; meus: AppProntoDaLicenca[]; /** os que já podem ser pegos ou comprados */ disponiveis: SegmentoPrateleira[] }
+export interface SituacaoAppsProntos { valor: number; moeda: 'brl' | 'usd'; inclusos: number; inclusos_usados: number; meus: AppProntoDaLicenca[]; /** os que já podem ser pegos ou comprados */ disponiveis: SegmentoPrateleira[]; /** é o administrador do Atlas (pode mandar obras para a prateleira) */ admin?: boolean }
 
 const negado = () => new ErroRegra('negado', 'A licença deste computador não foi reconhecida (ela vale para um computador ativo por vez). Confira no portal do Atlas qual computador está ativo.', 401)
 
@@ -46,8 +46,12 @@ async function inclusosDa(d: Deps, lic: Licenca) {
   return appsIncluidos(plano, ciclo)
 }
 
-export async function situacaoAppsProntos(d: Deps, a: Credencial): Promise<SituacaoAppsProntos> {
-  return situacaoDa(d, await licencaDoComputador(d, a))
+export async function situacaoAppsProntos(d: Deps, a: Credencial, emailsAdmin: readonly string[] = []): Promise<SituacaoAppsProntos> {
+  const lic = await licencaDoComputador(d, a)
+  const s = await situacaoDa(d, lic)
+  // O administrador vê, na mesma tela, como mandar uma obra para a prateleira.
+  const email = ((await d.store.clientePorId(lic.cliente_id))?.email_compra ?? '').trim().toLowerCase()
+  return emailsAdmin.length && email && emailsAdmin.includes(email) ? { ...s, admin: true } : s
 }
 
 async function situacaoDa(d: Deps, lic: Licenca): Promise<SituacaoAppsProntos> {
@@ -169,3 +173,52 @@ export async function entregarAppPronto(d: Deps, carregar: CarregarApp, a: Crede
 export const situacaoAppsProntosPortal = async (d: DepsPortal, jwt: string) => situacaoDa(d, (await clienteLogado(d, jwt)).licenca)
 export const pegarAppInclusoPortal = async (d: DepsPortal, jwt: string, segmento: unknown) => pegarDa(d, (await clienteLogado(d, jwt)).licenca, segmento)
 export const comprarAppProntoPortal = async (d: DepsPortal, jwt: string, segmento: unknown, contaId: string) => comprarDa(d, (await clienteLogado(d, jwt)).licenca, segmento, contaId)
+
+// ── Mandar uma obra para a prateleira (Luiz, 28/11/2026) ──
+// Os apps prontos são construídos no próprio Atlas, até antes de ir ao ar (sem Vercel, sem domínio, sem lojas): quem compra
+// é que coloca no ar, com as contas dele. O administrador manda a pasta da obra pelo Atlas do computador: os arquivos vão
+// para um RASCUNHO e só entram na prateleira no "publicar" (quem compra nunca recebe um app pela metade).
+export interface PortaPrateleira {
+  gravarRascunho(segmento: SegmentoPrateleira, caminho: string, a: { conteudo: string; base64?: boolean }): Promise<void>
+  limparRascunho(segmento: SegmentoPrateleira): Promise<void>
+  /** Troca o app da prateleira pelo rascunho inteiro. Devolve quantos arquivos ficaram (0 = rascunho vazio, nada mudou). */
+  publicarRascunho(segmento: SegmentoPrateleira): Promise<number>
+}
+export type DepsPrateleira = Deps & { emailsAdmin: readonly string[]; prateleira: PortaPrateleira }
+
+/** O que nunca vai para a prateleira: instruções de agente, segredos, ligação com o ar (Vercel, registro do Atlas) e lixo de build. */
+const FORA_DA_PRATELEIRA = /(^|\/)(claude\.md|claude\.local\.md|\.claude|\.mcp\.json|\.env(\..*)?|\.vercel|\.atlas|\.git|node_modules|dist|\.supabase|\.temp)(\/|$)/i
+const MAX_ARQUIVO_PRATELEIRA = 8 * 1024 * 1024
+
+async function soAdmin(d: DepsPrateleira, a: Credencial) {
+  const lic = await licencaDoComputador(d, a)
+  const cliente = await d.store.clientePorId(lic.cliente_id)
+  const email = (cliente?.email_compra ?? '').trim().toLowerCase()
+  if (!email || !d.emailsAdmin.includes(email)) throw new ErroRegra('so_admin', 'Só o administrador do Atlas manda apps para a prateleira.', 403)
+}
+
+export async function iniciarEnvioPrateleira(d: DepsPrateleira, a: Credencial & { segmento: unknown }) {
+  await soAdmin(d, a)
+  const segmento = segmentoDe(a.segmento)
+  await d.prateleira.limparRascunho(segmento)
+  return { segmento }
+}
+
+export async function enviarArquivoPrateleira(d: DepsPrateleira, a: Credencial & { segmento: unknown; caminho: unknown; conteudo: unknown; base64: unknown }) {
+  await soAdmin(d, a)
+  const segmento = segmentoDe(a.segmento)
+  const caminho = typeof a.caminho === 'string' ? a.caminho : ''
+  if (!caminhoDeAppSeguro(caminho) || FORA_DA_PRATELEIRA.test(caminho) || typeof a.conteudo !== 'string' || a.conteudo.length > MAX_ARQUIVO_PRATELEIRA) {
+    throw new ErroRegra('arquivo_recusado', `Esse arquivo não vai para a prateleira: ${caminho.slice(0, 120)}`, 400)
+  }
+  await d.prateleira.gravarRascunho(segmento, caminho, { conteudo: a.conteudo, ...(a.base64 === true ? { base64: true } : {}) })
+  return { ok: true }
+}
+
+export async function publicarEnvioPrateleira(d: DepsPrateleira, a: Credencial & { segmento: unknown }) {
+  await soAdmin(d, a)
+  const segmento = segmentoDe(a.segmento)
+  const arquivos = await d.prateleira.publicarRascunho(segmento)
+  if (arquivos === 0) throw new ErroRegra('envio_vazio', 'Nenhum arquivo chegou. Mande a obra de novo.', 409)
+  return { segmento, arquivos }
+}

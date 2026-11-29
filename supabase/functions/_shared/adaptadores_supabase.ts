@@ -524,6 +524,32 @@ export function criarAppsDisponiveis() {
   }
 }
 
+/** Mandar obras para a prateleira: rascunho em '_rascunho/<segmento>/' e troca só no publicar (tudo de uma vez). */
+export function criarPrateleira() {
+  const bucket = () => db().storage.from(Deno.env.get('ATLAS_APPS_BUCKET') ?? 'apps-prontos')
+  const rasc = (seg: string) => `_rascunho/${seg}`
+  const listar = async (prefixo: string) => { try { return await listarRecursivo(bucket(), prefixo) } catch { return [] } }
+  const apagar = async (caminhos: string[]) => { for (let i = 0; i < caminhos.length; i += 100) ok(await bucket().remove(caminhos.slice(i, i + 100)), 'prateleira.remove') }
+  return {
+    async gravarRascunho(seg: string, caminho: string, a: { conteudo: string; base64?: boolean }) {
+      const corpo = a.base64 ? Uint8Array.from(atob(a.conteudo), (c) => c.charCodeAt(0)) : new TextEncoder().encode(a.conteudo)
+      ok(await bucket().upload(`${rasc(seg)}/${caminho}`, corpo, { upsert: true, contentType: 'application/octet-stream' }), 'prateleira.upload')
+    },
+    async limparRascunho(seg: string) {
+      // Primeira vez: cria a pasta PRIVADA (já existe = segue).
+      await db().storage.createBucket(Deno.env.get('ATLAS_APPS_BUCKET') ?? 'apps-prontos', { public: false }).catch(() => {})
+      await apagar(await listar(rasc(seg)))
+    },
+    async publicarRascunho(seg: string) {
+      const novos = await listar(rasc(seg))
+      if (novos.length === 0) return 0
+      await apagar(await listar(seg))
+      for (const c of novos) ok(await bucket().move(c, `${seg}/${c.slice(rasc(seg).length + 1)}`), 'prateleira.move')
+      return novos.length
+    },
+  }
+}
+
 /** M82: arquivos do app pronto (pasta PRIVADA ATLAS_APPS_BUCKET, padrão 'apps-prontos', layout '<segmento>/...').
  *  Sem a pasta ou vazia = [] (o app ainda está em preparo). Imagens e fontes vão em base64; o resto como texto. Só em memória. */
 export function criarCarregarApp() {

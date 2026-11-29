@@ -61,3 +61,30 @@ test('recusa do servidor vira a mensagem dele; sem ativação, sem internet', as
   await assert.rejects(() => montar({ resposta: new Error('sem-conexao') }).p.montar('barbearia', 'Zé'), /sem-conexao/)
   await assert.rejects(() => montar().p.montar('loterica', 'Zé'), /segmento-invalido/)
 })
+
+test('mandar a obra para a prateleira: rascunho, cada arquivo (imagem em base64) e publicar; segredo, agente e ligação com o ar ficam de fora', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-envio-'))
+  const g = (c, v) => { const f = path.join(raiz, 'barbearia', ...c.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, v) }
+  g('src/App.tsx', 'export default 1'); g('public/icone.png', Buffer.from([0x89, 0x50])); g('PLAN.md', '# p')
+  g('CLAUDE.md', 'x'); g('.claude/agents/a.md', 'x'); g('.env', 'SEGREDO=1'); g('.env.local', 'x'); g('.vercel/project.json', '{}'); g('.atlas/no-ar.json', '{}'); g('node_modules/a/index.js', 'x'); g('dist/index.html', 'x'); g('.git/HEAD', 'x')
+  const chamadas = []
+  const servidor = { postar: async (rota, corpo) => { chamadas.push({ rota, corpo }); return { status: 200, corpo: JSON.stringify(rota.endsWith('publicar') ? { segmento: 'barbearia', arquivos: 3 } : { ok: true }) } } }
+  const p = criarAppPronto({ raiz, obras: criarObras({ raiz }), servidor, cofre: { ler: async () => JSON.stringify({ token: 'tok', email: 'luiz@x.com' }) }, hash: () => 'a'.repeat(64) })
+  const r = await p.enviarParaPrateleira('barbearia', 'barbearia')
+  assert.deepEqual(r, { segmento: 'barbearia', arquivos: 3 })
+  assert.equal(chamadas[0].rota, '/apps-prontos/envio/iniciar')
+  assert.equal(chamadas.at(-1).rota, '/apps-prontos/envio/publicar')
+  const enviados = chamadas.filter((c) => c.rota === '/apps-prontos/envio/arquivo').map((c) => [c.corpo.caminho, c.corpo.base64])
+  assert.deepEqual(enviados.sort(), [['PLAN.md', false], ['public/icone.png', true], ['src/App.tsx', false]])
+  assert.ok(chamadas.every((c) => c.corpo.segmento === 'barbearia' && c.corpo.computador_hash === 'a'.repeat(64)))
+})
+
+test('mandar para a prateleira: recusa do servidor (não é o administrador) vira a frase dele e nada é publicado', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-envio-'))
+  fs.mkdirSync(path.join(raiz, 'b')); fs.writeFileSync(path.join(raiz, 'b', 'a.ts'), 'x')
+  const chamadas = []
+  const servidor = { postar: async (rota) => { chamadas.push(rota); return { status: 403, corpo: JSON.stringify({ erro: 'so_admin', mensagem: 'Só o administrador do Atlas manda apps para a prateleira.' }) } } }
+  const p = criarAppPronto({ raiz, obras: criarObras({ raiz }), servidor, cofre: { ler: async () => JSON.stringify({ token: 'tok', email: 'x@x.com' }) }, hash: () => 'a'.repeat(64) })
+  await assert.rejects(() => p.enviarParaPrateleira('b', 'barbearia'), /Só o administrador/)
+  assert.deepEqual(chamadas, ['/apps-prontos/envio/iniciar'])
+})

@@ -42,6 +42,9 @@ const EXPLICACOES: Record<string, Explicacao> = {
   // M82: montar um app pronto como obra.
   'nao-ativado': { houve: 'Este computador ainda não está ativado no Atlas.', fazer: 'Termine a ativação (o código chega no seu e-mail) e tente de novo.' },
   'app-invalido': { houve: 'Os arquivos do app pronto vieram errados do nosso lado, então nada foi gravado no seu computador.', fazer: 'Tente de novo daqui a pouco. Se continuar, use o Falar com o Atlas.' },
+  'obra-vazia': { houve: 'A pasta dessa obra está vazia (ou só tem arquivos que não vão para a prateleira).', fazer: 'Confira se escolheu a obra certa e tente de novo.' },
+  'obra-grande-demais': { houve: 'A obra tem arquivos demais para ir à prateleira de uma vez.', fazer: 'Use o Falar com o Atlas para ver o que pode sair da pasta antes de mandar.' },
+  'arquivo-grande-demais': { houve: 'Um arquivo da obra passa de 8 MB e não vai para a prateleira.', fazer: 'Diminua essa imagem ou vídeo (ou tire da obra) e mande de novo.' },
   'segmento-invalido': { houve: 'Esse app pronto não está na lista do Atlas.', fazer: 'Volte para Apps prontos no menu e escolha um dos apps da lista.' },
   'sem-licenca': { houve: 'O servidor do Atlas não reconheceu a licença deste computador.', fazer: 'Confira a internet e a assinatura em Conta. Se a licença estiver em outro computador, ela vale para um computador ativo por vez.' },
   'claude-nao-logado': { houve: 'O Claude não está conectado neste computador.', fazer: 'Abra a tela Claude no menu, entre com a sua conta do Claude e tente de novo.' },

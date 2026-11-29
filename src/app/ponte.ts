@@ -64,7 +64,7 @@ export interface PonteDesktop {
   /** Compra de dentro do app: abre no navegador do cliente a página de pagamento (o processo principal só aceita a da Stripe). */
   pagamento?: { abrir(url: string): Promise<void> }
   /** M82: monta o app pronto (que é do cliente) como obra nova; devolve a pasta criada. */
-  appsProntos?: { montar(segmento: string, nome: string): Promise<{ pasta: string; nome: string }> }
+  appsProntos?: { montar(segmento: string, nome: string): Promise<{ pasta: string; nome: string }>; enviar?(pasta: string, segmento: string): Promise<{ segmento: string; arquivos: number }> }
   /** Chamadas ao servidor de licenças pelo processo principal (a tela, em file://, é barrada pelo CORS do servidor). */
   servidor?: PonteServidor
   arquivos?: PonteArquivos

@@ -154,3 +154,9 @@ test('Testar a ideia em inglês', () => {
   const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} idioma="en" /></TemaProvider>)
   expect((container.querySelector('#testar') as HTMLElement).textContent).toMatch(/simulated people/)
 })
+
+// Luiz, 28/11/2026: o app pronto vem construído e pronto para usar, ainda fora do ar; colocar no ar é do cliente, com as contas dele.
+test('vitrine deixa claro como o app pronto chega', () => {
+  const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
+  expect((container.querySelector('#pronto') as HTMLElement).textContent).toMatch(/pronto para usar na sua empresa, ainda fora do ar\. Colocar no ar é com você/)
+})
