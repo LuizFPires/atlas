@@ -2,7 +2,7 @@
 .at-conteudo { flex: 1; min-width: 0; padding: 32px; }
 
 .at-lateral {
-  width: 248px; flex-shrink: 0; position: sticky; top: 0; height: 100vh;
+  width: 248px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin;
   padding: 24px 16px; background: var(--side); border-right: 1px solid var(--side-border);
   display: flex; flex-direction: column; gap: 6px; color: #edefea;
 }
@@ -32,9 +32,9 @@
 .at-licenca { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--side-mute); padding: 0 6px; }
 .at-licenca__linha { display: flex; align-items: center; gap: 8px; }
 .at-licenca__trocar { align-self: flex-start; margin-left: 16px; padding: 0; border: none; background: none; color: var(--side-mute); font: 12px var(--font-text); text-decoration: underline; cursor: pointer; }
-.at-licenca__confirma { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--side-lime); font-size: 12px; line-height: 1.4; }
-.at-licenca__botoes { display: flex; gap: 6px; }
-.at-licenca__botoes button { min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--side-mute); background: none; color: inherit; font: 600 12px var(--font-text); cursor: pointer; }
+
+
+
 .at-licenca__entrega { padding-left: 16px; font-size: 12px; color: var(--side-lime); }
 .at-licenca__ponto { width: 8px; height: 8px; border-radius: 4px; background: var(--side-lime); }
 /* Contador do teste grátis / cortesia, com a compra de dentro do Atlas. */
@@ -97,3 +97,8 @@
 }
 .at-teste .at-licenca__trocar { margin: 6px 0 0; align-self: center; }
 .at-lateral--recolhida .at-teste .at-licenca__trocar, .at-lateral--recolhida .at-teste .at-licenca__confirma { display: none; }
+.at-trocar__fundo { position: fixed; inset: 0; z-index: 90; background: rgba(10, 11, 12, 0.6); display: grid; place-items: center; padding: 24px; }
+.at-trocar { width: min(440px, 100%); background: var(--card); color: var(--text); border: 1px solid var(--card-b); border-radius: 18px; padding: 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+.at-trocar h2 { margin: 0 0 10px; font: 600 20px var(--font-text); }
+.at-trocar p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; color: var(--mute); }
+.at-trocar__acoes { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
