@@ -107,3 +107,16 @@ describe('cortesia ou teste vencido: o Atlas inteiro fica travado', () => {
     } finally { vi.useRealTimers() }
   })
 })
+
+// Luiz, 28/11/2026: "Sim, trocar" não fazia nada no Atlas instalado (a janela bloqueia o recarregar). Agora vai direto à tela de entrada.
+test('cortesia: "Sim, trocar" apaga a ativação deste computador e abre a tela de entrada, sem recarregar', async () => {
+  const cofre = criarCofreMemoria({ [CHAVE_COFRE]: JSON.stringify({ token: 't', email: 'ana@loja.com', nome: 'Ana' }) })
+  vi.stubEnv('DEV', false) // como no Atlas instalado (fora do modo de teste)
+  render(<TemaProvider><AppDesktop ponte={criarPonteFixture([], cofre)} api={api} resumoLicenca={async () => teste} /></TemaProvider>)
+  await screen.findByRole('status', { name: 'Seu acesso ao Atlas' })
+  await userEvent.click(screen.getByRole('button', { name: 'Usar outro e-mail' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sim, trocar' }))
+  expect(await screen.findByText('Vamos ativar o seu Atlas')).toBeInTheDocument()
+  expect(await cofre.ler(CHAVE_COFRE)).toBeNull()
+  vi.unstubAllEnvs()
+})
