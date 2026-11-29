@@ -129,3 +129,32 @@ test('o primeiro passo diz que o Atlas faz aplicativo, sistema ou site (M35)', (
   montar({ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) })
   expect(screen.getByText('Aplicativo, sistema ou site: o Atlas faz os três.')).toBeInTheDocument()
 })
+
+// Luiz (29/11/2026): o texto tem que ir aparecendo enquanto a pessoa fala, na própria caixa da ideia (não só no aviso).
+test('enquanto ouve, as palavras ao vivo aparecem dentro do cartão da ideia', async () => {
+  const { definirEstadoVoz } = await import('../ui/voz-motor')
+  montar({ conferir: async () => ({ cobertos: [], faltam: [] }) })
+  act(() => definirEstadoVoz({ fase: 'ouvindo', rascunho: 'o cliente escolhe o barbeiro' }))
+  const cartao = screen.getByRole('region', { name: 'A sua ideia' })
+  expect(within(cartao).getByText(/o cliente escolhe o barbeiro/)).toBeInTheDocument()
+  act(() => definirEstadoVoz({ fase: 'livre' }))
+  expect(within(cartao).queryByText(/o cliente escolhe o barbeiro/)).toBeNull()
+})
+
+test('o microfone é o destaque; "Conte um pouco mais" fica apagado (secundário) até ter o mínimo', () => {
+  montar({ conferir: async () => ({ cobertos: [], faltam: [] }) })
+  expect(screen.getByRole('button', { name: 'Conte um pouco mais…' })).toHaveClass('at-botao--secundario')
+})
+
+// Luiz (29/11/2026): "o Atlas está muito lento". A conferência final já sai na pausa; o "Pronto" usa a que ficou pronta.
+test('depois de uma pausa com o mínimo contado, o "Pronto" segue na hora, sem perguntar ao Claude de novo', async () => {
+  const conferir = vi.fn(async (_r: string, fim?: boolean) => (fim ? { cobertos: [{ id: 'problema' as const, resumo: 'Agenda' }], faltam: [], titulo: 'Agenda' } : { cobertos: [], faltam: [] }))
+  const { onConcluir } = montar({ conferir })
+  const relato = 'uma agenda para a barbearia com horários, barbeiros, lembrete no whatsapp e cadastro de clientes'
+  await userEvent.type(screen.getByRole('textbox', { name: 'O que você contou' }), relato)
+  await vi.waitFor(() => expect(conferir).toHaveBeenCalledWith(relato, true))
+  const antes = conferir.mock.calls.length
+  await userEvent.click(screen.getByRole('button', { name: /Pronto: começar o protótipo/ }))
+  await vi.waitFor(() => expect(onConcluir).toHaveBeenCalledWith({ relato, titulo: 'Agenda' }))
+  expect(conferir.mock.calls.length).toBe(antes)
+})

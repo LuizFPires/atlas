@@ -1,5 +1,12 @@
 /* Caminho novo · passo 1: a ideia (prototipo/caminho-novo/CN1Ideia, CN2Complemento). Tokens do design system; verde = feito. */
-.at-ideia { display: flex; flex-direction: column; gap: 18px; min-height: calc(100vh - 64px); }
+.at-ideia { display: flex; flex-direction: column; gap: 14px; min-height: calc(100vh - 64px); }
+/* Luiz (29/11/2026): a tela da ideia cabe na janela, sem rolar a página; só o campo do texto rola (e o roteiro, se precisar). */
+.at-conteudo:has(> .at-ideia:not(.at-ideia--faltou)) { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; padding-top: 24px; padding-bottom: 20px; }
+.at-conteudo > .at-ideia:not(.at-ideia--faltou) { flex: 1; min-height: 0; }
+.at-ideia:not(.at-ideia--faltou) .at-ideia__grade { min-height: 0; }
+.at-ideia:not(.at-ideia--faltou) .at-ideia__roteiro { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.at-ideia:not(.at-ideia--faltou) .at-ideia__cartao { min-height: 0; }
+.at-ideia:not(.at-ideia--faltou) .at-ideia__relato { min-height: 120px; overflow-y: auto; }
 .at-ideia__topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .at-ideia__topo h1 { margin: 4px 0 0; font-size: 26px; }
 .at-ideia__sub { display: block; margin-top: 4px; font-size: 14px; color: var(--mute); }
@@ -7,9 +14,9 @@
 .at-ideia__rotulo--lime { color: var(--lime-txt); }
 .at-ideia__grade { flex: 1; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; min-height: 0; }
 .at-ideia__roteiro { background: var(--card); border: 1px solid var(--card-b); border-radius: 20px; padding: 22px 20px; display: flex; flex-direction: column; gap: 6px; }
-.at-ideia__roteiro > p { margin: 2px 0 12px; font-size: 14px; line-height: 1.5; color: var(--mute); }
+.at-ideia__roteiro > p { margin: 2px 0 8px; font-size: 14px; line-height: 1.5; color: var(--mute); }
 .at-ideia__roteiro ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.at-ideia__topico { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding-bottom: 14px; }
+.at-ideia__topico { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding-bottom: 10px; }
 .at-ideia__topico > div { display: flex; flex-direction: column; gap: 3px; padding-top: 3px; }
 .at-ideia__topico b { font-size: 15px; font-weight: 500; color: var(--mute2); }
 .at-ideia__topico[data-estado='agora'] b { font-weight: 700; color: var(--text); }
@@ -19,7 +26,7 @@
 .at-ideia__topico[data-estado='feito'] .at-ideia__bola { background: var(--lime); border-color: var(--lime); }
 .at-ideia__topico[data-estado='pulado'] .at-ideia__bola { border-style: dashed; }
 .at-ideia__dica { font-size: 13px; line-height: 1.45; color: var(--mute); }
-.at-ideia__resumo { font-size: 13px; color: var(--lime-txt); }
+.at-ideia__resumo { font-size: 13px; line-height: 1.35; color: var(--lime-txt); }
 .at-ideia__pular { align-self: flex-start; margin-top: 4px; padding: 0; min-height: 28px; border: 0; background: none; color: var(--mute2); font: 600 13px var(--font-text); text-decoration: underline; cursor: pointer; }
 .at-ideia__cartao { background: var(--card); border: 1px solid var(--card-b); border-radius: 20px; display: flex; flex-direction: column; overflow: hidden; }
 .at-ideia__cab-relato { padding: 22px 26px 0; display: flex; align-items: baseline; gap: 14px; }
@@ -29,6 +36,8 @@
 .at-ideia__relato:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
 .at-ideia__rodape { border-top: 1px solid var(--line); padding: 18px 26px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .at-ideia__mic.at-mic { width: 68px; height: 68px; }
+/* Luiz (29/11/2026): o microfone é o botão principal desta tela: verde com o ícone preto. */
+.at-ideia__mic.at-mic:not(.at-mic--gravando) { background: var(--lime); border-color: var(--lime); color: var(--on-lime); box-shadow: 0 0 0 6px color-mix(in srgb, var(--lime) 18%, transparent); }
 .at-ideia__mic-txt { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 200px; }
 .at-ideia__mic-txt span { font-size: 13px; color: var(--mute); }
 .at-ideia--faltou .at-ideia__cartao { padding: 26px; gap: 18px; max-width: 860px; }
@@ -44,3 +53,5 @@
 
 /* M64 — para vender ou para usar */
 .at-ideia__venda { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.at-ideia__aovivo { margin: -6px 26px 10px; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--card-b); color: var(--mute); font: 16px/1.5 var(--font-text); max-height: 3.2em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.at-ideia__aovivo span { font: 600 11px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: #F05A4F; margin-right: 6px; }

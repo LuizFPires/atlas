@@ -65,7 +65,7 @@ export const gravacaoSuportada = () =>
   typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
 export function transcritorAtual(): Transcritor {
-  if (!transcritor) transcritor = criarTranscritorWhisper(temPlaca() ? MODELO_BOM : MODELO_BOM_SEM_PLACA)
+  if (!transcritor) transcritor = criarTranscritorWhisper(MODELO_BOM) // o Worker escolhe: grande com placa, small sem (voz-modelo.ts)
   return transcritor
 }
 /** Whisper pequeno e rápido, só para o rascunho ao vivo (a pessoa vê as palavras quase na hora; o bom corrige depois). */
@@ -121,10 +121,7 @@ async function gravarDoMicrofone(): Promise<Gravacao> {
 /** Whisper num Worker (não trava a tela). O modelo é baixado uma vez e fica guardado no computador. */
 /** Modelos: o bom confirma o texto; o rápido (base) desenha o rascunho ao vivo. Cada um no seu Worker (não disputam fila). */
 export const MODELO_BOM = 'onnx-community/whisper-small'
-/** Sem placa de vídeo (WebGPU), o small leva segundos demais no processador: usa o base, ~3x mais rápido (Luiz, 23/11/2026). */
-export const MODELO_BOM_SEM_PLACA = 'onnx-community/whisper-base'
 export const MODELO_RAPIDO = 'onnx-community/whisper-tiny'
-const temPlaca = () => typeof navigator !== 'undefined' && 'gpu' in navigator
 
 function criarTranscritorWhisper(modelo: string = MODELO_BOM): Transcritor {
   let worker: Worker | null = null

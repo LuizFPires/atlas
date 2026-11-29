@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, CampoFalado, Icone, Microfone, useVoz } from '../ui'
+import { assinarVoz, estadoVoz } from '../ui/voz-motor'
 import { TOPICOS, type Conferencia, type IdTopico, type PonteIdeia } from './ponte-ideia'
 import { BloqueioPolitica } from './BloqueioPolitica'
 import { politicaIndisponivel, type PontePolitica } from './ponte-politica'
@@ -57,18 +58,26 @@ export function Ideia({ ideia, onVoltar, onConcluir, relatoInicial, esperaMs = 2
   const [faltou, setFaltou] = useState<{ itens: Conferencia['faltam']; titulo: string }>({ itens: [], titulo: '' })
   const [respostas, setRespostas] = useState<string[]>([])
   const { relato, pulados } = rascunho
+  // Texto ao vivo (Luiz, 29/11/2026): o que o Whisper rápido já ouviu aparece dentro do cartão, enquanto a pessoa fala.
+  const vozAgora = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
+  const aoVivo = vozAgora.fase === 'ouvindo' ? (vozAgora.rascunho ?? '').trim().split(/\s+/).slice(-30).join(' ') : ''
 
   const mudar = (r: Partial<Rascunho>) => setRascunho((a) => { const n = { ...a, ...r }; guardar(n); return n })
   const voz = useVoz((falado) => setRascunho((a) => { const n = { ...a, relato: [a.relato, falado].filter(Boolean).join(' ') }; guardar(n); return n }))
 
   // Conferência do roteiro depois de uma pausa. Uma por vez; o que chegar depois de uma resposta velha não apaga o que já ficou verde.
   const conferindo = useRef(false)
+  const adiantada = useRef<{ texto: string; p: Promise<Conferencia> } | null>(null)
   useEffect(() => {
     if (etapa !== 'contar' || !relato.trim()) return
     const t = setTimeout(() => {
       if (conferindo.current) return
       conferindo.current = true
-      void ideia.conferir(relato, false)
+      // Já com o mínimo contado, a conferência da pausa é a COMPLETA (fim): o "Pronto" reaproveita se o texto não mudou (Luiz, 29/11/2026).
+      const completa = palavras(relato) >= MIN_PALAVRAS
+      const p = ideia.conferir(relato, completa)
+      if (completa) adiantada.current = { texto: relato, p }
+      void p
         .then((c) => setCobertos((a) => { const n = { ...a }; for (const x of c.cobertos) n[x.id] = x.resumo; return n }), () => {})
         .finally(() => { conferindo.current = false })
     }, esperaMs)
@@ -95,7 +104,8 @@ export function Ideia({ ideia, onVoltar, onConcluir, relatoInicial, esperaMs = 2
   const terminar = async () => {
     if (voz.gravando) voz.alternar()
     setEtapa('conferindo')
-    const c: Conferencia | null = await ideia.conferir(relato, true).catch(() => null)
+    const pronta = adiantada.current?.texto === relato ? adiantada.current.p : null
+    const c: Conferencia | null = await (pronta ?? ideia.conferir(relato, true)).catch(() => (pronta ? ideia.conferir(relato, true).catch(() => null) : null))
     const titulo = c?.titulo ?? ''
     // M65: o Atlas não constrói outro Atlas — a ideia não vira obra.
     if (c?.politica?.bloqueia) { setSinaisPolitica(c.politica.sinais); setEtapa('politica'); return }
@@ -215,13 +225,14 @@ export function Ideia({ ideia, onVoltar, onConcluir, relatoInicial, esperaMs = 2
           </div>
           <label htmlFor="at-ideia-relato" className="at-ideia__escondido">O que você contou</label>
           <textarea id="at-ideia-relato" aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} placeholder="Toque no microfone e conte com as suas palavras. O texto vai aparecendo aqui, e dá para corrigir depois." />
+          {aoVivo && <p className="at-ideia__aovivo" aria-live="polite"><span>Ouvindo agora:</span> {aoVivo}</p>}
           <div className="at-ideia__rodape">
             <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-ideia__mic" />
             <div className="at-ideia__mic-txt">
-              <b>{voz.gravando ? 'Ouvindo… o texto aparece a cada pausa' : 'Toque no microfone e conte com as suas palavras'}</b>
+              <b>{voz.gravando ? 'Ouvindo… quando terminar, aperte o microfone de novo' : 'Toque no microfone e conte com as suas palavras'}</b>
               <span>Nada é construído sem você aprovar.</span>
             </div>
-            <Botao onClick={() => void terminar()} disabled={!pronto || etapa === 'conferindo'}>
+            <Botao variante={pronto ? 'principal' : 'secundario'} onClick={() => void terminar()} disabled={!pronto || etapa === 'conferindo'}>
               {etapa === 'conferindo' ? 'Conferindo o que você contou…' : pronto ? 'Pronto: começar o protótipo →' : 'Conte um pouco mais…'}
             </Botao>
           </div>

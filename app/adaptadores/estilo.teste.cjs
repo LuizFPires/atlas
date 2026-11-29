@@ -99,3 +99,17 @@ test('materializar identidade sem pronto: esqueleto em nome livre, arquivos filt
   assert.ok(md.includes('estilo/identidade/logo.png') && md.includes('ok-2.pdf') && !md.includes('x\n'))
   assert.ok(r.caminho.startsWith(path.join(raiz, 'obra')))
 })
+
+// Luiz (29/11/2026): cada estilo vem com a tela inicial do próprio sistema (lida do relato), para ver as cores de verdade.
+test('propor: devolve a amostra da tela inicial (limpa e curta) e pede para ler o relato da obra', async () => {
+  const tela = { titulo: 'Agenda da barbearia', saudacao: 'Olá, Zé <script>', cartao: { rotulo: 'Próximo horário', valor: '14:30', detalhe: 'Corte com Joaquim' }, itens: [{ nome: 'Corte', detalhe: '30 min', valor: 'R$ 45' }, { nome: 'Barba', detalhe: '20 min', valor: 'R$ 30' }, { nome: 'Combo', detalhe: '50 min', valor: 'R$ 70' }, { nome: 'Extra', detalhe: 'x', valor: 'y' }], botao: 'Marcar horário', abas: ['Início', 'Agenda', 'Clientes', 'Caixa', 'Mais'] }
+  const { e, chamadas } = montar(TRES.map((x) => ({ ...x, tela })))
+  const r = await e.propor({ referencias: [], sentimentos: [], extra: '' }, 'obra')
+  assert.equal(r[0].tela.titulo, 'Agenda da barbearia')
+  assert.equal(r[0].tela.itens.length, 3)
+  assert.equal(r[0].tela.abas.length, 4)
+  assert.ok(!r[0].tela.saudacao.includes('<'))
+  assert.ok(chamadas[0].o.entrada.includes('prototipo/relato.md'))
+  const sem = montar(TRES)
+  assert.equal((await sem.e.propor({ referencias: [], sentimentos: [], extra: '' }, 'obra'))[0].tela, undefined)
+})

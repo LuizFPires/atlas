@@ -53,6 +53,18 @@ function estiloValido(e, { aceitaNomeDeFonte = false } = {}) {
   return { id, nome, de: umaLinha(e.de, 160), fundo: e.fundo, topo: e.topo, topoTxt: e.topoTxt, destaque: e.destaque, destTxt: e.destTxt, linha: e.linha, raio: e.raio, fonte }
 }
 
+/** Amostra da tela inicial do sistema (Luiz, 29/11/2026): só textos curtos, sem < > (vira texto na tela, nunca HTML). */
+const txt = (t, max) => umaLinha(String(t ?? '').replace(/[<>]/g, ''), max)
+function telaValida(t) {
+  if (!t || typeof t !== 'object') return undefined
+  const titulo = txt(t.titulo, 40)
+  const itens = (Array.isArray(t.itens) ? t.itens : []).slice(0, 3).map((i) => ({ nome: txt(i && i.nome, 28), detalhe: txt(i && i.detalhe, 36), valor: txt(i && i.valor, 14) })).filter((i) => i.nome)
+  if (!titulo || itens.length === 0) return undefined
+  const c = t.cartao && typeof t.cartao === 'object' ? t.cartao : {}
+  const abas = (Array.isArray(t.abas) ? t.abas : []).slice(0, 4).map((a) => txt(a, 12)).filter(Boolean)
+  return { titulo, saudacao: txt(t.saudacao, 40), cartao: { rotulo: txt(c.rotulo, 28), valor: txt(c.valor, 16), detalhe: txt(c.detalhe, 40) }, itens, botao: txt(t.botao, 24) || 'Começar', abas: abas.length >= 2 ? abas : ['Início', 'Agenda', 'Mais'] }
+}
+
 /** Resposta do Claude -> exatamente 3 estilos válidos (ids únicos), senão lança 'estilos-invalidos'. */
 function estilosDoTexto(texto) {
   const arr = extrairJson(texto, 'array')
@@ -64,7 +76,8 @@ function estilosDoTexto(texto) {
     let id = e.id
     for (let i = 2; vistos.has(id); i++) id = `${e.id}-${i}`
     vistos.add(id)
-    out.push({ ...e, id })
+    const tela = telaValida(bruto && bruto.tela)
+    out.push({ ...e, id, ...(tela ? { tela } : {}) })
   }
   if (out.length < 3) throw new Error('estilos-invalidos')
   return out.slice(0, 3)
@@ -78,7 +91,8 @@ function montarPedidoPropor(entrada) {
     '',
     'Proponha 3 estilos visuais DIFERENTES para o sistema do cliente, a partir das referências e do sentimento abaixo.',
     'Se houver prints em estilo/referencias, você pode olhá-los. Links são só texto: não tente abrir.',
-    `Responda SOMENTE com um array JSON de 3 itens, sem texto antes nem depois, no formato: [{"id":"curto-sem-espaco","nome":"até 40 letras","de":"até 160 letras: de onde veio a inspiração, em português simples","fundo":"#rrggbb","topo":"#rrggbb","topoTxt":"#rrggbb","destaque":"#rrggbb","destTxt":"#rrggbb","linha":"#rrggbb","raio":"10px","fonte":"uma de: ${Object.keys(FONTES).join(' | ')}"}]`,
+    'Leia prototipo/relato.md (o que o cliente contou do sistema) e, em cada estilo, mande em "tela" os textos da TELA INICIAL desse sistema, como ela vai ser de verdade (os mesmos textos nos 3): título, saudação, um cartão de destaque (rótulo, valor, detalhe), 3 itens de lista (nome, detalhe, valor), o botão principal e 4 abas do menu de baixo. Textos curtos, em português, do negócio dele. Sem relato, invente com base nas referências.',
+    `Responda SOMENTE com um array JSON de 3 itens, sem texto antes nem depois, no formato: [{"id":"curto-sem-espaco","nome":"até 40 letras","de":"até 160 letras: de onde veio a inspiração, em português simples","fundo":"#rrggbb","topo":"#rrggbb","topoTxt":"#rrggbb","destaque":"#rrggbb","destTxt":"#rrggbb","linha":"#rrggbb","raio":"10px","fonte":"uma de: ${Object.keys(FONTES).join(' | ')}","tela":{"titulo":"...","saudacao":"...","cartao":{"rotulo":"...","valor":"...","detalhe":"..."},"itens":[{"nome":"...","detalhe":"...","valor":"..."}],"botao":"...","abas":["...","...","...","..."]}}]`,
     '',
     'Referências:',
     ...blocoDoCliente(refs.map((r) => `${String(r && r.tipo)}: ${String(r && r.valor)}`).join('\n'), '(nenhuma)'),

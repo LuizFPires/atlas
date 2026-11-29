@@ -102,3 +102,13 @@
 .at-trocar h2 { margin: 0 0 10px; font: 600 20px var(--font-text); }
 .at-trocar p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; color: var(--mute); }
 .at-trocar__acoes { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+/* Luiz (29/11/2026): o menu cabe em telas baixas sem barra de rolagem. */
+@media (min-width: 901px) and (max-height: 860px) {
+  .at-lateral:not(.at-lateral--recolhida) { padding-top: 18px; padding-bottom: 14px; }
+  .at-lateral:not(.at-lateral--recolhida) .at-lateral__marca { padding-bottom: 14px; }
+  .at-lateral:not(.at-lateral--recolhida) .at-item { padding-top: 8px; padding-bottom: 8px; }
+  .at-lateral:not(.at-lateral--recolhida) .at-falar { height: 44px; }
+  .at-plano { padding: 11px 14px; gap: 4px; }
+  .at-teste { padding: 11px 14px; }
+  .at-teste__comprar { margin-top: 6px; padding: 8px 12px; }
+}
