@@ -111,3 +111,42 @@
 .at-pe__abas { display: flex; justify-content: space-around; padding: 7px 6px 9px; }
 .at-pe__abas span { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9.5px; }
 .at-pe__abas i { width: 14px; height: 14px; border-radius: 4px; display: block; }
+
+/* Conversa com o Atlas (Luiz, 29/11/2026: opção B do quadro). */
+.at-estilo__grade:has(> .at-estilo__conversa) { grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr); }
+.at-estilo__conversa { display: flex; flex-direction: column; min-width: 0; height: clamp(420px, calc(100vh - 300px), 720px); border: 1px solid var(--card-b); border-radius: 22px; background: var(--card); overflow: hidden; }
+.at-estilo__falas { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 22px; }
+.at-estilo__balao-linha { display: flex; gap: 12px; align-items: flex-start; max-width: 620px; }
+.at-estilo__balao-a { flex: none; width: 34px; height: 34px; border-radius: 17px; border: 1px solid var(--lime); background: var(--card2); color: var(--lime-txt); display: grid; place-items: center; font: 800 13px var(--font-text); }
+.at-estilo__balao { display: block; padding: 14px 16px; border-radius: 4px 16px 16px 16px; background: var(--card2); font-size: 15px; line-height: 1.5; color: var(--text); min-width: 0; }
+.at-estilo__balao--voce { align-self: flex-end; max-width: 520px; border-radius: 16px 4px 16px 16px; background: var(--soft); border: 1px solid var(--lime); }
+.at-estilo__balao .at-estilo__achados, .at-estilo__balao .at-estilo__sentir, .at-estilo__balao .at-estilo__mais { margin-top: 12px; }
+.at-estilo__balao-rot { display: block; margin-bottom: 4px; font: 600 10px var(--font-mono); letter-spacing: 0.1em; color: var(--lime-txt); }
+.at-estilo__achados { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.at-estilo__achado { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 6px; border-radius: 12px; border: 1px solid var(--card-b); background: var(--card); }
+.at-estilo__achado-ic { flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--input); border: 1px solid var(--card-b); display: grid; place-items: center; font: 700 13px var(--font-text); color: var(--mute); }
+.at-estilo__achado-txt { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.at-estilo__achado-txt b { font-size: 14px; }
+.at-estilo__achado-txt em { font: 500 11px var(--font-mono); font-style: normal; color: var(--mute); }
+.at-estilo__achado-ok { color: var(--lime-txt); display: inline-flex; }
+.at-estilo__mais { display: block; border: none; background: none; padding: 0; color: var(--lime-txt); font: 600 14px var(--font-text); text-decoration: underline; cursor: pointer; }
+.at-estilo__aviso { margin: 0 22px 10px; }
+.at-estilo__barra { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-top: 1px solid var(--card-b); background: var(--card2); }
+.at-estilo__barra textarea { flex: 1; min-width: 0; min-height: 50px; max-height: 120px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--card-b); background: var(--input); color: var(--text); padding: 13px 16px; font: 15px/1.5 var(--font-text); resize: none; }
+.at-estilo__barra textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
+.at-estilo__barra-mic { flex: none; }
+.at-estilo__barra-clipe { flex: none; width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--card-b); background: transparent; color: var(--mute); display: grid; place-items: center; cursor: pointer; }
+.at-estilo__barra-clipe:hover { color: var(--text); border-color: var(--mute2); }
+.at-estilo__barra > .at-botao { flex: none; min-height: 50px; }
+.at-estilo__so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.at-estilo__sabe { display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--card-b); border-radius: 16px; background: var(--card); }
+.at-estilo__sabe-rot { font: 600 11px var(--font-mono); letter-spacing: 0.12em; color: var(--mute2); }
+.at-estilo__sabe-linha { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--mute); }
+.at-estilo__sabe-linha b { color: var(--text); text-align: right; }
+.at-estilo__sabe-linha em { font-style: normal; color: var(--mute2); }
+.at-estilo__sabe-ok { color: var(--lime-txt) !important; }
+.at-estilo__sabe-dica { margin-top: 6px; padding: 18px; border: 1px dashed var(--card-b); border-radius: 12px; text-align: center; font-size: 14px; color: var(--mute); }
+.at-estilo__estilos > .at-botao { align-self: stretch; }
+@media (max-width: 1100px) { .at-estilo__grade:has(> .at-estilo__conversa) { grid-template-columns: minmax(0, 1fr); } }
+.at-estilo__barra-mic { width: 50px; height: 50px; }
+.at-estilo__barra-mic:not(.at-mic--gravando) { background: var(--lime); color: var(--on-lime); border-color: var(--lime); box-shadow: 0 0 0 5px color-mix(in srgb, var(--lime) 16%, transparent); }

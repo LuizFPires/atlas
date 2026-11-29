@@ -20,7 +20,7 @@ test('obra que só ganhou nome: Continuar abre a escolha do estilo', async () =>
   await userEvent.click(await screen.findByRole('link', { name: 'Canteiro de obras' }))
   const cartao = await screen.findByRole('article', { name: /^Cartao de ponto: falta terminar/ })
   await userEvent.click(within(cartao).getByRole('button'))
-  expect(await screen.findByRole('heading', { name: /Qual é a cara do seu sistema\?/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /Que visual combina com/ })).toBeInTheDocument()
 })
 
 test('obra com nome e protótipo: Continuar abre as telas para conferir', async () => {
@@ -50,7 +50,7 @@ test('dentro do caminho, as etapas já feitas são botões: do protótipo dá pa
   await userEvent.click(within(await screen.findByRole('article', { name: /^Agenda do ze/ })).getByRole('button'))
   await screen.findByText(/^O protótipo/, { selector: '.at-proto__rotulo' })
   await userEvent.click(screen.getByRole('button', { name: /2 · O visual/i }))
-  expect(await screen.findByRole('heading', { name: /Qual é a cara do seu sistema\?/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /Que visual combina com/ })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: /4 · O protótipo/i }))
   expect(await screen.findByText(/^O protótipo/, { selector: '.at-proto__rotulo' })).toBeInTheDocument()
 })
