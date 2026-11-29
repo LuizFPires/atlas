@@ -441,7 +441,7 @@ test('Apps prontos pelo celular: pega o incluso e pede ao notebook para montar c
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Apps prontos/ }))
-  expect(await screen.findAllByText('App no celular + sistema web')).toHaveLength(4)
+  expect(await screen.findAllByText('App + Web')).toHaveLength(4)
   await userEvent.click(screen.getByRole('button', { name: 'Pegar o meu: Academia' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Montar como obra: Academia' }))
   await userEvent.type(screen.getByLabelText(/Como se chama o seu negócio/), 'Corpo em Dia')

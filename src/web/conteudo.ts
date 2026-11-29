@@ -35,8 +35,8 @@ export const GRUPOS_PRONTO: Array<{ id: GrupoPronto; pt: string; en: string }> =
  *  Aparece na página de vendas e dentro do Atlas, para ninguém comprar esperando outra coisa. */
 export type FormatoPronto = 'app_e_web' | 'app' | 'web'
 export const ROTULO_FORMATO: Record<'pt' | 'en', Record<FormatoPronto, string>> = {
-  pt: { app_e_web: 'App no celular + sistema web', app: 'Só app no celular', web: 'Só sistema web' },
-  en: { app_e_web: 'Mobile app + web system', app: 'Mobile app only', web: 'Web system only' },
+  pt: { app_e_web: 'App + Web', app: 'Só app', web: 'Só web' },
+  en: { app_e_web: 'App + Web', app: 'App only', web: 'Web only' },
 }
 
 /** Vitrine "Comece pronto" (M32): um app já feito por segmento de lançamento. Os 4 de lançamento: app + sistema web (Luiz, 28/11/2026). */

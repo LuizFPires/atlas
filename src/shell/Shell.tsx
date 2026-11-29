@@ -56,6 +56,21 @@ type Props = {
 /** Menu lateral sempre escuro, com um botão fixo só: "Falar com o Atlas" (abre a Ajuda já ouvindo; decisão no PLAN, M13). */
 export function Shell({ ativo, onNavegar, onFalar, licenca, plano, modelo, onComprar, onTrocarConta, onConectarClaude, topo, children }: Props) {
   const [trocando, setTrocando] = useState(false)
+  // "Usar outro e-mail" vale para licença ativa, teste e cortesia (Luiz, 28/11/2026).
+  const trocarConta = onTrocarConta ? (
+    <>
+      {!trocando && <button type="button" className="at-licenca__trocar" onClick={() => setTrocando(true)}>Usar outro e-mail</button>}
+      {trocando && (
+        <div className="at-licenca__confirma" role="group" aria-label="Trocar o e-mail do Atlas">
+          <span>Sair desta conta neste computador e entrar com outro e-mail? As obras continuam na pasta.</span>
+          <span className="at-licenca__botoes">
+            <button type="button" onClick={onTrocarConta}>Sim, trocar</button>
+            <button type="button" onClick={() => setTrocando(false)}>Não</button>
+          </span>
+        </div>
+      )}
+    </>
+  ) : null
   const { tema } = useTema()
   const [aberto, setAberto] = useState(lerAberto)
   const alternar = () => setAberto((a) => { try { localStorage.setItem(CHAVE_MENU, a ? '0' : '1') } catch { /* sem armazenamento */ } return !a })
@@ -106,21 +121,13 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, modelo, onCom
               <span className="at-teste__titulo">{licenca.titulo}</span>
               {licenca.sub && <span className="at-teste__sub">{licenca.sub}</span>}
               {onComprar && <button type="button" className="at-teste__comprar" onClick={onComprar}>Quero o Atlas</button>}
+              {trocarConta}
             </div>
           ) : (
             <div className="at-licenca">
               <span className="at-licenca__linha"><span className="at-licenca__ponto" />Licença ativa · este computador</span>
               {licenca?.estado === 'ativa' && licenca.entrega && <span className="at-licenca__entrega">{licenca.entrega}</span>}
-              {onTrocarConta && !trocando && <button type="button" className="at-licenca__trocar" onClick={() => setTrocando(true)}>Usar outro e-mail</button>}
-              {onTrocarConta && trocando && (
-                <div className="at-licenca__confirma" role="group" aria-label="Trocar o e-mail do Atlas">
-                  <span>Sair desta conta neste computador e entrar com outro e-mail? As obras continuam na pasta.</span>
-                  <span className="at-licenca__botoes">
-                    <button type="button" onClick={onTrocarConta}>Sim, trocar</button>
-                    <button type="button" onClick={() => setTrocando(false)}>Não</button>
-                  </span>
-                </div>
-              )}
+              {trocarConta}
             </div>
           )}
         </div>

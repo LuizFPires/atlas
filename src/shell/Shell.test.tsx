@@ -133,3 +133,13 @@ test('licença: "Usar outro e-mail" pede confirmação antes de sair da conta ne
   await userEvent.click(screen.getByRole('button', { name: 'Sim, trocar' }))
   expect(trocar).toHaveBeenCalled()
 })
+
+// Luiz, 28/11/2026: na cortesia o botão não aparecia (o menu mostra o cartão do prazo, não o da licença).
+test('cortesia: o cartão do prazo também tem "Usar outro e-mail", com confirmação', async () => {
+  const trocar = vi.fn()
+  render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} licenca={{ estado: 'contando', rotulo: 'CORTESIA', titulo: 'Faltam 8 dias', sub: 'Vence em 05/12' }} onComprar={() => {}} onTrocarConta={trocar} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir o menu' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Usar outro e-mail' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sim, trocar' }))
+  expect(trocar).toHaveBeenCalled()
+})
