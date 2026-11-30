@@ -7,6 +7,7 @@ import { verificarAssinaturaStripe } from './assinatura-stripe.ts'
 import { cicloDe, type DepsPagamento, MAX_PARCELAS, planoDe, valorDoPlano, mercadoDe, moedaDo, planoDoTipo, SEGMENTOS_PRATELEIRA, type TipoProduto, valorBaseNoMercado } from './config.ts'
 import { marcarAtraso, sairDoAtraso } from './atraso.ts'
 import { appProntoPago } from '../apps-prontos.ts'
+import { assinaturaAtualizada } from '../troca-plano.ts'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Obj = Record<string, any>
@@ -62,6 +63,10 @@ async function tratar(d: DepsPagamento, contaId: string, tipo: string, o: Obj): 
       return true
     case 'customer.subscription.deleted':
       await assinaturaEncerrada(d, contaId, o)
+      return true
+    case 'customer.subscription.updated':
+      // M81: troca de plano (a descida agendada começou, ou a subida foi confirmada).
+      await assinaturaAtualizada(d, contaId, o, await d.store.licencaPorGateway(contaId, { assinatura: idDe(o) }))
       return true
     case 'charge.refunded':
       await estornado(d, contaId, o)

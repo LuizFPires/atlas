@@ -3,7 +3,7 @@
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
-import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, ConviteTeste, Testador } from './tipos.ts'
+import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
   clientes: Cliente[] = []
@@ -194,6 +194,9 @@ export class StoreMemoria implements Store {
     return { licenca, nova: true }
   }
   async definirPlanoLicenca(id: string, plano: 'start' | 'team' | 'master', ciclo: 'mensal' | 'anual') { const l = this.licencas.find((x) => x.id === id); if (l) { l.plano = plano; l.ciclo = ciclo } }
+  trocasPlano = new Map<string, TrocaPlanoPendente>()
+  async trocaPlanoPendente(id: string) { return this.trocasPlano.get(id) ?? null }
+  async definirTrocaPlanoPendente(id: string, t: TrocaPlanoPendente | null) { if (t) this.trocasPlano.set(id, { ...t, desligar: [...t.desligar] }); else this.trocasPlano.delete(id) }
   async planoDaLicenca(id: string) { const l = this.licencas.find((x) => x.id === id); return { plano: l?.plano ?? 'start' as const, ciclo: l?.ciclo ?? 'mensal' as const } }
   obrasPublicadas: Array<{ chave: string; licenca_id: string; obra_id: string; criado_em: Date }> = []
   async registrarObraPublicada(lid: string, obra: string, chave: string, agora: Date) {

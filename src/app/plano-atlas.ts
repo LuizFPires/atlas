@@ -48,3 +48,7 @@ export const TEXTO_RECURSO: Record<RecursoPlano, string> = {
 }
 
 export const PAGINA_PLANOS = 'https://atlas-ia.app.br/#preco'
+/** M81: quem já assina troca de plano na própria conta (vale na hora e cobra só a diferença). */
+export const CONTA_TROCAR_PLANO = 'https://atlas-ia.app.br/conta'
+/** O app sabe se a licença é uma assinatura paga em dia (aí o aviso leva à conta, não à página de compra). */
+export const ContextoAssinante = createContext(false)

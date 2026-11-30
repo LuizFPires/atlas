@@ -13,6 +13,8 @@ export interface LicencaNoApp {
   cartao: CartaoLicenca
   /** A licença virou paga enquanto o app esperava o pagamento. */
   pagou: boolean
+  /** M81: assinatura paga em dia. Subir de plano é trocar na conta (cobra só a diferença), nunca uma assinatura nova. */
+  assinante: boolean
   /** Chamar depois de abrir a página de pagamento: liga a conferência rápida. */
   esperarPagamento(): void
   /** Lê agora (ex.: logo depois de ativar o computador). */
@@ -74,7 +76,7 @@ export function useLicencaNoApp(ler: () => Promise<ResumoLicenca | null>): Licen
   }, [esperando, conferir])
 
   const esperarPagamento = useCallback(() => { esperandoRef.current = true; setPagou(false); setEsperando(true) }, [])
-  return { cartao: cartaoDaLicenca(resumo), pagou, esperarPagamento, conferir, encerrado, plano: planoDoResumo(resumo) }
+  return { cartao: cartaoDaLicenca(resumo), pagou, assinante: resumo?.tipo === 'paga' && !resumo.parada, esperarPagamento, conferir, encerrado, plano: planoDoResumo(resumo) }
 }
 
 /** O que as telas com menu lateral precisam: o cartão e como abrir a compra. Ausente = sem contador. */

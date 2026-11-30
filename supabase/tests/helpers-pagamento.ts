@@ -18,9 +18,13 @@ export function montarPag(status: 'ativa' | 'atrasada' | 'pausada' | 'cancelada'
   const falhar = { proxima: false }
   const sessoesPorChave = new Map<string, string>()
   const parcelasPorPi = new Map<string, number>() // pi → nº de parcelas usado (installments); vazio = à vista
+  /** Respostas sob medida por teste (M81): devolve null para cair nas respostas padrão abaixo. */
+  const responder: { fn: ((url: string, init: { method: string; body?: string }) => { status: number; corpo: unknown } | null) | null } = { fn: null }
   const fetchFalso: FetchFn = async (url, init) => {
     chamadas.push({ url, ...init })
     if (falhar.proxima) { falhar.proxima = false; return { status: 500, json: async () => ({ error: { code: 'api_error' } }) } }
+    const sob = responder.fn?.(url, init)
+    if (sob) return { status: sob.status, json: async () => sob.corpo }
     const pim = url.match(/\/v1\/payment_intents\/([^?]+)/)
     if (pim) {
       const n = parcelasPorPi.get(decodeURIComponent(pim[1]))
@@ -45,7 +49,7 @@ export function montarPag(status: 'ativa' | 'atrasada' | 'pausada' | 'cancelada'
     stripe: (sk) => criarStripeApi(sk, fetchFalso),
     enviarAvisoAtraso: async (email, aviso) => { avisos.push({ email, aviso }) },
   }
-  return { ...m, deps, chamadas, avisos, falhar, parcelasPorPi }
+  return { ...m, deps, chamadas, avisos, falhar, parcelasPorPi, responder }
 }
 
 /** Assina um corpo como a Stripe faz: t=<ts>,v1=HMAC_SHA256(segredo, `${ts}.${corpo}`). */

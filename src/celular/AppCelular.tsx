@@ -752,6 +752,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
       <button type="button" aria-current={tela === 'obras' ? 'page' : undefined} onClick={irObras}><Icone nome="obra" />Obras</button>
       <button type="button" onClick={() => { setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}><Icone nome="microfone" />Nova obra</button>
       {api.appsProntos && <button type="button" aria-current={tela === 'prontos' ? 'page' : undefined} onClick={() => setTela('prontos')}><Icone nome="brilho" />Apps prontos</button>}
+      {/* M81: plano e computadores ficam em Minha conta (a mesma do computador): trocar de plano e desligar computador pelo celular. */}
+      <a className="cel-menu__link" href="/conta" aria-label="Minha conta: plano e computadores"><Icone nome="computador" />Conta</a>
       <label className="cel-menu__foto"><Icone nome="imagem" />Foto para a Ajuda<input type="file" accept="image/*" capture="environment" aria-label="Foto para a Ajuda do Atlas" onChange={(e) => void fotoAjuda(e.target.files?.[0])} /></label>
       <button type="button" onClick={() => { api.sair(); faceId.desligar(); setTela('entrar') }}><Icone nome="x" />Sair</button>
       {avisoFoto && <p className="cel-menu__aviso" role="status">{avisoFoto}</p>}

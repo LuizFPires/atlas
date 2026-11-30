@@ -261,6 +261,16 @@ export function criarStoreSupabase() {
     },
 
     async definirPlanoLicenca(id: string, plano: 'start' | 'team' | 'master', ciclo: 'mensal' | 'anual') { ok(await t('licencas').update({ plano, ciclo }).eq('id', id), 'definirPlanoLicenca') },
+    // M81 (0044): troca de plano agendada (jsonb). Lida à parte, como o plano.
+    async trocaPlanoPendente(id: string) {
+      const r = await t('licencas').select('troca_plano').eq('id', id).maybeSingle()
+      const v = !r.error ? r.data?.troca_plano : null
+      if (!v || (v.plano !== 'start' && v.plano !== 'team' && v.plano !== 'master') || !v.em) return null
+      return { plano: v.plano, ciclo: v.ciclo === 'anual' ? 'anual' as const : 'mensal' as const, em: new Date(v.em), desligar: Array.isArray(v.desligar) ? v.desligar.filter((x: unknown) => typeof x === 'string') : [], agenda_ref: String(v.agenda_ref ?? '') }
+    },
+    async definirTrocaPlanoPendente(id: string, v: any) {
+      ok(await t('licencas').update({ troca_plano: v ? { plano: v.plano, ciclo: v.ciclo, em: iso(v.em), desligar: v.desligar, agenda_ref: v.agenda_ref } : null }).eq('id', id), 'definirTrocaPlanoPendente')
+    },
     // Lido à parte (fora do C_LICENCA), como o idioma: antes da 0040 = start mensal.
     async planoDaLicenca(id: string) {
       const r = await t('licencas').select('plano,ciclo').eq('id', id).maybeSingle()
