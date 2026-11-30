@@ -21,11 +21,12 @@ import type { PonteArquivos } from './ponte-arquivos'
 import type { ObraStatus } from '../web/obras-status'
 import type { PonteTestar } from './ponte-testar'
 import { montarResumoTeste, type ResumoTesteCelular } from './teste-celular'
+import { esquecerContas, lerContasPedidas, pedirContas, type ContaNova } from './contas-pedidas'
 import type { ContaLigavel, PonteLigarContas, SituacaoContas } from './ponte-ligar-contas'
 import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
 import type { TravaObra } from './travas'
-import { PASSOS_NO_AR, type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
+import { passosDaObra, type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
 import { SemLicencaError, executarComLicenca, recadoLicenca, type PedidoPosObra, type PlanoPosObra, type PonteLicenca, type PontePosObra, type StatusPedido } from './ponte-posobra'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
@@ -80,6 +81,8 @@ export interface NotebookCelular {
   /** Versão do Atlas neste notebook e a versão nova já baixada (pronta para instalar), se houver. */
   versao?: string | null
   versaoNova?: string | null
+  /** Contas novas que uma obra pediu e ainda não estão ligadas (Fly.io, 29/11/2026). Atlas antigo: não manda. */
+  pedidas?: ContaNova[]
 }
 export interface OcorrenciaCelular { id: number; titulo: string; motivo: string; minutos: number; passos: { titulo: string; desc: string }[]; campo: { rotulo: string; dica: string } | null }
 export interface NoArCelular {
@@ -386,6 +389,14 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       }
       case 'chave_conta': {
         if (!p.contas) throw new ErroLeigo(ATUALIZE)
+        if (ped.dados.conta === 'fly') {
+          // Fly.io (29/11/2026): a mesma chave cifrada, conferida no próprio Fly.io pelo notebook.
+          if (!p.contas.chaveFly) throw new ErroLeigo(ATUALIZE)
+          const f = await p.contas.chaveFly(await abrirCifra(ped.dados.cifra))
+          if (!f.ok) throw new ErroLeigo(f.motivo === 'formato' ? 'Essa chave não tem o formato do Fly.io (começa com FlyV1 fm2_). Copie de novo.' : f.motivo === 'recusada' ? 'O Fly.io recusou essa chave. Crie uma nova no site (Create token) e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
+          esquecerContas(['fly'])
+          return contasLigadas()
+        }
         const r = await p.contas.chaveSupabase(await abrirCifra(ped.dados.cifra))
         if (!r.ok) throw new ErroLeigo(r.motivo === 'formato' ? 'Essa chave não tem o formato do Supabase (começa com sbp_). Copie de novo.' : r.motivo === 'recusada' ? 'O Supabase recusou essa chave. Crie uma nova no site e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
         return contasLigadas()
@@ -423,7 +434,10 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         const etapa = ped.dados.etapa
         if (etapa === 'entender') {
           const pedido: PedidoPosObra = { tipo: 'mudar', texto: String(ped.dados.texto ?? ''), prints: [] }
-          planos.set(ped.obra_id, { pedido, plano: await p.posobra.entender(o.pasta, pedido) })
+          const plano = await p.posobra.entender(o.pasta, pedido)
+          planos.set(ped.obra_id, { pedido, plano })
+          // Conta nova pedida pela mudança: o celular passa a mostrar "falta ligar o Fly.io" (se já estiver ligada, some sozinha).
+          if (plano.contasNovas?.length) { pedirContas(plano.contasNovas); await publicarNotebook(true) }
         } else if (etapa === 'fazer') {
           const pl = planos.get(ped.obra_id)
           if (!pl) throw new ErroLeigo('O notebook não lembra mais o que você pediu (o Atlas foi reaberto). Peça a mudança de novo, por favor.')
@@ -537,6 +551,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       else {
         const a = await p.noAr.conferirAntes(pasta).catch(() => null)
         aviso = !a ? null
+          : a.precisaRobo && !a.roboLigado ? (pedirContas(['fly']), 'Este sistema tem um robô que mora no Fly.io, e a conta ainda não está ligada. Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.')
           : a.precisaBanco && !a.contaLigada ? 'Falta ligar o Supabase (o caderno do sistema). Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.'
             : a.precisaBanco && a.bancoNovo && a.bancosAtivos !== null && a.bancosAtivos >= 2 ? `A sua conta grátis do Supabase já tem ${a.bancosAtivos} bancos ativos (o limite é 2). Pause no site do Supabase um projeto que você não usa e volte aqui.` : null
         antes.set(pasta, { em: Date.now(), aviso })
@@ -544,7 +559,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     }
     return {
       fase: est.fase, nome: est.nome, endereco: est.endereco, novidade, sugestao, aviso,
-      passos: PASSOS_NO_AR.map((q) => ({ titulo: q.titulo, estado: est.passos.find((x) => x.id === q.id)?.estado ?? 'falta' })),
+      passos: passosDaObra(est).map((q) => ({ titulo: q.titulo, estado: est.passos.find((x) => x.id === q.id)?.estado ?? 'falta' })),
       achados: est.achados.slice(0, 8).map((a) => a.slice(0, 300)),
       erro: est.erro ? textoDaTrava(est.erro.motivo, 'Colocar no ar').slice(0, 400) : null,
     }
@@ -601,7 +616,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const tampa = p.tampa && windows ? await p.tampa.ajustada().catch(() => null) : null
     const versao = p.atualizacao?.situacao ? (await p.atualizacao.situacao().catch(() => null))?.versaoAtual ?? null : null
     const versaoNova = p.atualizacao ? await p.atualizacao.pronta().catch(() => null) : null
-    const n: NotebookCelular = { contas: contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova }
+    if (contasCache.s?.fly?.ligado) esquecerContas(['fly'])
+    const pedidas = lerContasPedidas()
+    const n: NotebookCelular = { contas: contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)

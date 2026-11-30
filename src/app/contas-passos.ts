@@ -3,7 +3,7 @@
 // O site é em inglês: cada palavra em inglês vem traduzida (en -> pt).
 // Os nomes dos botões dos sites reais precisam ser conferidos no /entregar (app/PENDENTE-ENTREGAR.md).
 
-export type IdConta = 'github' | 'supabase' | 'hosp' | 'pag'
+export type IdConta = 'github' | 'supabase' | 'hosp' | 'pag' | 'fly'
 /** Quem faz o passo: o cliente (VOCÊ) ou o próprio Atlas (O ATLAS). */
 export type Quem = 'voce' | 'atlas'
 export const ROTULO_QUEM: Record<Quem, string> = { voce: 'VOCÊ', atlas: 'O ATLAS' }
@@ -32,6 +32,8 @@ export interface Conta {
   usa: string
   custo: string
   opcional?: boolean
+  /** Só aparece quando a obra precisa (Fly.io, 29/11/2026): fica fora da lista de sempre. */
+  soQuandoPrecisa?: boolean
   passos: PassoConta[]
 }
 
@@ -68,3 +70,22 @@ export const TEXTO_OPCIONAL = {
   texto: 'Se um dia o seu sistema for cobrar dos clientes, o Atlas te chama e ensina passo a passo, igual fez agora.',
   nota: 'Pagamentos fica para depois.',
 }
+
+/**
+ * Contas que só aparecem quando a obra (ou uma mudança) precisa (Luiz, 29/11/2026, quadros Fly*): a trilha abre só com elas.
+ * Fly.io: o funcionário dos fundos, um robô ligado o tempo todo (lembretes, tarefas agendadas). Botões conferidos no site em
+ * 29/11/2026: "Sign up with GitHub" (o protótipo dizia "Continue with GitHub"; vale o site, decisão no PLAN).
+ */
+export const CONTAS_QUANDO_PRECISA: Conta[] = [
+  { id: 'fly', nome: 'Fly.io', papel: 'O funcionário dos fundos', soQuandoPrecisa: true,
+    usa: 'O Atlas coloca ali o robô do seu sistema: a parte que trabalha sozinha o tempo todo, sem ninguém clicar (mandar lembretes, rodar tarefas na hora certa).',
+    custo: 'O plano grátis dá US$ 5 de uso por mês. Um robô pequeno usa cerca de US$ 2,19 por mês, então costuma caber no grátis. Ele pede um cartão de crédito; se um dia passar, a cobrança é no seu cartão e o Atlas avisa antes.',
+    oque: 'O Fly.io é o funcionário dos fundos.', porque: 'É onde fica o robô do seu sistema, ligado dia e noite, fazendo sozinho o que precisa ser feito na hora certa.', passos: [
+      { quem: 'atlas', faca: 'Clique no botão verde. O Atlas vai abrir o site do Fly.io.', calma: 'Você não vai precisar de senha nova: vai entrar com o GitHub.', site: { url: 'fly.io/app/sign-up', titulo: 'Sign Up', itens: [B('Sign up with GitHub', true, 'este aqui')] }, en: 'Sign up', pt: 'Criar conta' },
+      { quem: 'voce', faca: 'No site ao lado, clique em Sign up with GitHub, o botão aceso.', calma: 'Assim você entra usando a conta do GitHub. Uma senha a menos para lembrar.', site: { url: 'fly.io/app/sign-up', titulo: 'Sign Up', itens: [B('Sign up with GitHub', true), B('Sign up with Google'), B('Sign up with email')] }, en: 'Sign up with GitHub', pt: 'Criar conta com o GitHub' },
+      { quem: 'voce', faca: 'Vai aparecer uma pergunta do GitHub. Clique no botão verde Authorize.', calma: 'Isso só deixa o Fly.io saber quem você é. É seguro.', site: { url: 'github.com/login/oauth', titulo: 'Authorize Fly.io', itens: [B('Authorize', true), B('Cancel')] }, en: 'Authorize', pt: 'Deixar / Permitir' },
+      { quem: 'atlas', faca: 'Pronto! O Atlas já viu que a sua conta do Fly.io está criada.', calma: 'Falta só pôr o cartão e ligar a conta a este computador.', site: { url: 'fly.io/dashboard', titulo: 'Dashboard', itens: [] } },
+    ] },
+]
+/** Todas as contas que a tela sabe guiar (as de sempre e as que só aparecem quando precisa). */
+export const TODAS_AS_CONTAS: Conta[] = [...CONTAS, ...CONTAS_QUANDO_PRECISA]

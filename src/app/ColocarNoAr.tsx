@@ -10,8 +10,9 @@ import type { Guia } from './guias-site'
 import type { ContaLoja, PonteLojas } from './ponte-lojas'
 import type { DestinoSite } from './ponte-publicar'
 import type { EstadoDominio, PonteDominio } from './ponte-dominio'
-import { COSTUME_NO_AR, CORRIGIVEIS_NO_AR, PASSOS_NO_AR, explicarErro, type AntesDoNoAr, type EstadoNoAr, type PonteNoAr, type SituacaoNomeNoAr } from './ponte-no-ar'
+import { COSTUME_NO_AR, CORRIGIVEIS_NO_AR, PASSOS_NO_AR, explicarErro, passosDaObra, type AntesDoNoAr, type EstadoNoAr, type PonteNoAr, type SituacaoNomeNoAr } from './ponte-no-ar'
 import { AnelEtapa, Progresso, duracaoCurta, pctDoProgresso, useRelogio } from '../ui/Progresso'
+import { pedirContas } from './contas-pedidas'
 import './colocar-no-ar.css'
 
 interface Props {
@@ -29,6 +30,8 @@ interface Props {
   onAjuda?: (contexto: { onde: string; erro?: string }) => void
   /** O erro é de uma conta desligada: abre "As contas" para religar. */
   onLigarContas?: () => void
+  /** Conta nova que esta obra precisa (Fly.io, 29/11/2026): abre a trilha das contas só com ela. */
+  onLigarConta?: (conta: 'fly') => void
   /** De quanto em quanto tempo a tela pergunta como está. */
   intervaloMs?: number
   /** Domínio próprio (M57): com a ponte, "Usar meu domínio" abre aqui mesmo, ao lado do prédio. */
@@ -64,7 +67,7 @@ export function motivoDaCorrecao(codigo: string): string {
   return motivoDoTravamento(codigo, 'Não consegui mandar as correções.')
 }
 
-export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, onDominio, onLojas, onAjuda, onLigarContas, intervaloMs = 2000, dominio, abrirRegistro, onGuiaRegistro, dominioAberto = false, lojas, onGuiaLojas, lojasAberto = false, abrirSiteLojas, onVender, onPronto }: Props) {
+export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, onDominio, onLojas, onAjuda, onLigarContas, onLigarConta, intervaloMs = 2000, dominio, abrirRegistro, onGuiaRegistro, dominioAberto = false, lojas, onGuiaLojas, lojasAberto = false, abrirSiteLojas, onVender, onPronto }: Props) {
   const [vendoDominio, setVendoDominio] = useState(dominioAberto)
   const [vendoLojas, setVendoLojas] = useState(lojasAberto)
   const [enderecoDominio, setEnderecoDominio] = useState<string | null>(null)
@@ -94,12 +97,17 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
     vivo.current = true
     void noAr.estado(obra.pasta).then((e) => { if (vivo.current) setEstado(e) }, () => {})
     void noAr.sugerir(obra.pasta, obra.nome, extra).then((s) => { if (!vivo.current) return; setLivres(s.livres); if (s.nome) { setNome(s.nome); setDigitado(s.nome) } }, () => {})
-    void noAr.conferirAntes?.(obra.pasta).then((a) => { if (vivo.current) setAntes(a) }, () => {})
+    void noAr.conferirAntes?.(obra.pasta).then((a) => {
+      if (a.precisaRobo && !a.roboLigado) pedirContas(['fly']) // o celular também passa a mostrar "falta ligar o Fly.io"
+      if (vivo.current) setAntes(a)
+    }, () => {})
     return () => { vivo.current = false }
   }, [noAr, obra.pasta, obra.nome, extra])
 
   const bancoCheio = Boolean(antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && antes.bancosAtivos !== null && antes.bancosAtivos >= 2)
   const semSupabase = Boolean(antes?.precisaBanco && !antes.contaLigada)
+  const semFly = Boolean(antes?.precisaRobo && !antes.roboLigado)
+  const comRobo = Boolean(antes?.precisaRobo)
 
   // Deu erro de verdade: a Ajuda do Atlas abre sozinha, já sabendo onde parou (uma vez por erro).
   const avisado = useRef('')
@@ -195,7 +203,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
         <span className={`at-noar__selo ${noArAgora || fase === 'parado' ? 'at-noar__selo--ok' : 'at-noar__selo--anda'}`}>{selo}</span>
       </header>
       {painel && estado && temAcompanhamento ? (
-        <PainelAcompanhamento estado={estado} relogio={relogio} onVoltar={() => setPainel(false)} />
+        <PainelAcompanhamento estado={estado} relogio={relogio} onVoltar={() => setPainel(false)} comRobo={comRobo} />
       ) : (
       <div className="at-noar__grade">
         <section className="at-noar__cena" aria-label={`O prédio pronto: ${andares} de ${andares} andares`}>
@@ -222,6 +230,12 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                   <div className="at-noar__antes" role="alert">
                     <span>Este sistema precisa de um banco de dados na sua conta do Supabase, e ela não está ligada a este computador. Sem ela, a publicação para no passo do banco.</span>
                     {onLigarContas && <button type="button" className="at-noar__sec" onClick={onLigarContas}>Ligar a conta do Supabase</button>}
+                  </div>
+                )}
+                {semFly && (
+                  <div className="at-noar__antes" role="alert">
+                    <span>Este sistema tem um robô que trabalha sozinho, e ele mora no Fly.io (o funcionário dos fundos). A conta do Fly.io ainda não está ligada: o Colocar no ar espera por ela.</span>
+                    {onLigarConta && <button type="button" className="at-noar__sec" onClick={() => onLigarConta('fly')}>Criar e ligar o Fly.io →</button>}
                   </div>
                 )}
                 {bancoCheio && (
@@ -277,8 +291,8 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
               {estado?.esperandoCota && (
                 <span className="at-noar__txt" role="status">{`${explicarTrava('claude-cota').houve} ${explicarTrava('claude-cota').fazer}`}</span>
               )}
-              <Total estado={estado} relogio={relogio} />
-              <Passos estado={estado} relogio={relogio} />
+              <Total estado={estado} relogio={relogio} comRobo={comRobo} />
+              <Passos estado={estado} relogio={relogio} comRobo={comRobo} />
             </section>
           )}
 
@@ -312,8 +326,9 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                   <code>{estado.erro.detalhe}</code>
                 </details>
               )}
-              <Passos estado={estado} relogio={relogio} />
+              <Passos estado={estado} relogio={relogio} comRobo={comRobo} />
               {explicarErro(estado.erro.motivo).conta && onLigarContas && <button type="button" className="at-noar__sec" onClick={onLigarContas}>Religar a conta</button>}
+              {estado.erro.motivo === 'fly-desligado' && onLigarConta && <button type="button" className="at-noar__prim" onClick={() => onLigarConta('fly')}>Criar e ligar o Fly.io →</button>}
               {CORRIGIVEIS_NO_AR.includes(estado.erro.motivo)
                 ? <>
                     <button type="button" className="at-noar__prim" onClick={() => void corrigir()}>Corrigir e continuar →</button>
@@ -393,13 +408,14 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
 const ROTULO_ESTADO = { feito: 'feito', agora: 'fazendo agora', pulado: 'não precisa', atencao: 'com aviso', erro: 'parou aqui', falta: 'falta' } as const
 
 /** Quanto do total já foi: etapas feitas + o pedaço da etapa de agora. E quanto falta, pelo tempo de costume. */
-function totalDe(estado: EstadoNoAr, relogio: number) {
-  const n = PASSOS_NO_AR.length
+function totalDe(estado: EstadoNoAr, relogio: number, comRobo = false) {
+  const lista = passosDaObra(estado, comRobo)
+  const n = lista.length
   let feitas = 0
   let fracao = 0
   let faltaS = 0
   let atual = -1
-  PASSOS_NO_AR.forEach((p, i) => {
+  lista.forEach((p, i) => {
     const s = estado.passos.find((x) => x.id === p.id)?.estado ?? 'falta'
     if (s === 'feito' || s === 'pulado' || s === 'atencao') feitas++
     else if (s === 'agora') {
@@ -412,9 +428,9 @@ function totalDe(estado: EstadoNoAr, relogio: number) {
   return { pct: Math.round(((feitas + fracao) / n) * 100), etapa: atual >= 0 ? atual + 1 : Math.min(n, feitas + 1), n, faltaMin: Math.max(1, Math.round(faltaS / 60)) }
 }
 
-function Total({ estado, relogio }: { estado: EstadoNoAr | null; relogio: number }) {
+function Total({ estado, relogio, comRobo = false }: { estado: EstadoNoAr | null; relogio: number; comRobo?: boolean }) {
   if (!estado) return null
-  const t = totalDe(estado, relogio)
+  const t = totalDe(estado, relogio, comRobo)
   return (
     <div className="at-noar__total" role="progressbar" aria-label="Avanço total" aria-valuemin={0} aria-valuemax={100} aria-valuenow={t.pct}>
       <span className="at-noar__total-txt"><span>ETAPA {t.etapa} DE {t.n} · <b>{t.pct}%</b> DO TOTAL</span><span>FALTAM ~{t.faltaMin} MIN</span></span>
@@ -423,12 +439,12 @@ function Total({ estado, relogio }: { estado: EstadoNoAr | null; relogio: number
   )
 }
 
-const FONTE: Partial<Record<string, string>> = { banco: 'do Supabase', publicar: 'da Vercel', github: 'da Vercel', teste: 'do endereço', vistoria: 'do Claude' }
+const FONTE: Partial<Record<string, string>> = { banco: 'do Supabase', publicar: 'da Vercel', robo: 'do Fly.io', github: 'da Vercel', teste: 'do endereço', vistoria: 'do Claude' }
 
-function Passos({ estado, relogio, grande = false }: { estado: EstadoNoAr | null; relogio: number; grande?: boolean }) {
+function Passos({ estado, relogio, grande = false, comRobo = false }: { estado: EstadoNoAr | null; relogio: number; grande?: boolean; comRobo?: boolean }) {
   return (
     <ol className={`at-noar__passos${grande ? ' at-noar__passos--grande' : ''}`}>
-      {PASSOS_NO_AR.map((p, i) => {
+      {passosDaObra(estado, comRobo).map((p, i) => {
         const s = estado?.passos.find((x) => x.id === p.id)?.estado ?? 'falta'
         const sub = s === 'agora' ? estado?.sub ?? null : null
         const dur = estado?.duracoes?.[p.id]
@@ -439,7 +455,7 @@ function Passos({ estado, relogio, grande = false }: { estado: EstadoNoAr | null
               : <span className="at-noar__bola" aria-hidden="true">{s === 'feito' || s === 'pulado' ? ICONE_OK : s === 'erro' || s === 'atencao' ? '!' : i + 1}</span>}
             <span className="at-noar__ptxt">
               <span className="at-noar__ptit"><b>{p.titulo}</b>{s === 'feito' && typeof dur === 'number' && <span className="at-noar__dur">{duracaoCurta(dur / 1000).toUpperCase()}</span>}</span>
-              <span>{s === 'pulado' ? 'Este sistema não usa banco de dados.' : p.sub}</span>
+              <span>{s === 'pulado' ? (p.id === 'robo' ? 'Este sistema não tem robô.' : 'Este sistema não usa banco de dados.') : p.sub}</span>
               {s === 'agora' && (
                 sub
                   ? <Progresso rotulo={p.titulo} agora={sub.texto} pct={sub.pct} inicio={sub.inicio} costume={sub.costume} noticia={sub.noticia} fonte={FONTE[p.id]} relogio={relogio} />
@@ -468,14 +484,14 @@ function Diario({ linhas, titulo, className = '' }: { linhas: { hora: string; te
 }
 
 /** A visão grande (só se a pessoa quiser): todas as etapas com o detalhe e o diário inteiro. A principal continua a do prédio. */
-function PainelAcompanhamento({ estado, relogio, onVoltar }: { estado: EstadoNoAr; relogio: number; onVoltar: () => void }) {
+function PainelAcompanhamento({ estado, relogio, onVoltar, comRobo = false }: { estado: EstadoNoAr; relogio: number; onVoltar: () => void; comRobo?: boolean }) {
   return (
     <section className="at-noar__painel" aria-label="Painel de acompanhamento">
       <div className="at-noar__painel-col">
         <div className="at-noar__card at-noar__card--cheio">
           <span className="at-noar__rot at-noar__rot--lime"><span className="at-noar__pisca" aria-hidden="true" />PAINEL DE ACOMPANHAMENTO · COLOCAR NO AR</span>
-          <Total estado={estado} relogio={relogio} />
-          <Passos estado={estado} relogio={relogio} grande />
+          <Total estado={estado} relogio={relogio} comRobo={comRobo} />
+          <Passos estado={estado} relogio={relogio} comRobo={comRobo} grande />
         </div>
       </div>
       <div className="at-noar__painel-col">

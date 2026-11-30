@@ -299,7 +299,9 @@ export function lerNotebook(x: unknown): NotebookCelular | null {
   const conta = (v: unknown) => { const y = v && typeof v === 'object' ? v as Record<string, unknown> : {}; return { ligado: y.ligado === true, usuario: typeof y.usuario === 'string' ? y.usuario.slice(0, 60) : null } }
   const l = o.login && typeof o.login === 'object' ? o.login as Record<string, unknown> : null
   return {
-    contas: c ? { github: conta(c.github), supabase: conta(c.supabase), hosp: conta(c.hosp) } : null,
+    contas: c ? { github: conta(c.github), supabase: conta(c.supabase), hosp: conta(c.hosp), ...(c.fly ? { fly: conta(c.fly) } : {}) } : null,
+    // Fly.io (29/11/2026): só as contas novas que o Atlas sabe criar.
+    pedidas: Array.isArray(o.pedidas) ? [...new Set(o.pedidas.filter((x): x is 'fly' => x === 'fly'))] : [],
     login: l && (l.conta === 'github' || l.conta === 'hosp') && typeof l.codigo === 'string' && /^[A-Z0-9-]{4,20}$/.test(l.codigo) ? { conta: l.conta, codigo: l.codigo } : null,
     loginErro: typeof o.loginErro === 'string' ? o.loginErro.slice(0, 200) : null,
     chave: lerChavePublica(o.chave),

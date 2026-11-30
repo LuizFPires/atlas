@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Esperando } from '../ui/Progresso'
-import { Botao } from '../ui'
+import { Botao, Icone } from '../ui'
 import { textoDaTrava } from './explicar-trava'
 import { palavras } from './plataforma'
 import { paginaSupabase } from './ligar-passo'
 import { PassoSupabase, PlanoB, ValidadeCodigo } from './LigarContas'
 import type { Retangulo } from './ponte-navegador'
-import type { ContaLigavel, PonteLigarContas } from './ponte-ligar-contas'
+import { chaveFlyValida, type ContaLigavel, type PonteLigarContas } from './ponte-ligar-contas'
 import './ligar-contas.css'
 
 /**
@@ -16,8 +16,9 @@ import './ligar-contas.css'
  */
 export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstado, sondagemMs = 3000 }: {
   ponte: PonteLigarContas
-  conta: ContaLigavel
-  /** "o GitHub", "o Supabase", "a Vercel". */
+  /** 'fly' (29/11/2026): cartão e chave, no mesmo site ao lado. */
+  conta: ContaLigavel | 'fly'
+  /** "o GitHub", "o Supabase", "a Vercel", "o Fly.io". */
   nome: string
   onde: () => Retangulo
   urlSite: string
@@ -33,11 +34,13 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
   const [chave, setChave] = useState('')
   const [aviso, setAviso] = useState('')
   const [testando, setTestando] = useState(false)
+  // Fly.io: primeiro o cartão (o site pede), depois a chave.
+  const [etapaFly, setEtapaFly] = useState<'cartao' | 'chave'>('cartao')
   useEffect(() => { onEstado?.(estado) }, [estado, onEstado])
 
   // Código: confere de tempos em tempos se a pessoa já confirmou no site.
   useEffect(() => {
-    if (estado !== 'esperando' || conta === 'supabase') return
+    if (estado !== 'esperando' || conta === 'supabase' || conta === 'fly') return
     const t = setInterval(() => {
       void ponte.estado(conta).then(async (e) => {
         if (e === 'ligado') { const s = await ponte.situacao().catch(() => null); onLigado(s?.[conta].usuario ?? null) }
@@ -46,13 +49,14 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     }, sondagemMs)
     return () => clearInterval(t)
   }, [estado, conta, ponte, sondagemMs, onLigado])
-  useEffect(() => () => { void ponte.cancelar(conta).catch(() => {}) }, [ponte, conta])
+  useEffect(() => () => { if (conta !== 'fly') void ponte.cancelar(conta).catch(() => {}) }, [ponte, conta])
 
   const ligar = async () => {
     setAviso('')
     setEstado('esperando')
     setDesde(Date.now())
     if (conta === 'supabase') { try { await ponte.abrirChaves(onde()) } catch { /* o plano B resolve */ } return }
+    if (conta === 'fly') { setEtapaFly('cartao'); try { await ponte.abrirFly?.('cartao', onde()) } catch { /* o plano B resolve */ } return }
     setCodigo(null)
     try {
       const r = await ponte.ligar(conta, onde())
@@ -75,6 +79,22 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     } catch (e) { setAviso(textoDaTrava(e, 'Não consegui conferir a chave.')) } finally { setTestando(false) }
   }
 
+  const irParaChaveFly = () => { setAviso(''); setEtapaFly('chave'); void ponte.abrirFly?.('chave', onde()).catch(() => {}) }
+  const enviarChaveFly = async () => {
+    setAviso('')
+    const t = chave.trim()
+    if (!chaveFlyValida(t)) { setAviso('Essa não parece a chave do Fly.io. Ela começa com FlyV1 fm2_ e é bem comprida. Copie de novo pelo botão de copiar do site.'); return }
+    setTestando(true)
+    try {
+      const r = await ponte.chaveFly!(t)
+      if (r.ok) { setChave(''); onLigado(null) }
+      else setAviso(r.motivo === 'sem-internet'
+        ? 'Não consegui falar com o Fly.io agora para conferir a chave (a chave pode estar certa). Confira a internet e toque em Pronto de novo.'
+        : r.motivo === 'formato' ? 'Essa não parece a chave do Fly.io. Copie de novo pelo botão de copiar do site.'
+          : 'O Fly.io não aceitou esta chave. Crie outra no site (Create token) e cole de novo.')
+    } catch (e) { setAviso(textoDaTrava(e, 'Não consegui conferir a chave.')) } finally { setTestando(false) }
+  }
+
   return (
     <section className="at-claude__passo at-contas__ligar" aria-label={`Ligar ${nome} a este computador`}>
       {/* Mesmo jeito dos passos de criar (Luiz, 29/11/2026: "um padrão único para todas as etapas"). */}
@@ -82,8 +102,29 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
       {estado !== 'esperando' ? (
         <>
           <span className="at-claude__faca">Conta pronta! Agora ligue {nome} a este computador.</span>
-          <span className="at-ativ__txt">É a permissão para o Atlas guardar, anotar e publicar daqui.</span>
+          <span className="at-ativ__txt">{conta === 'fly' ? 'É a permissão para o Atlas colocar o robô no ar e cuidar dele.' : 'É a permissão para o Atlas guardar, anotar e publicar daqui.'}</span>
           <Botao className="at-contas__chama" onClick={() => void ligar()}>{estado === 'erro' ? 'Tentar de novo' : `Ligar ${nome} →`}</Botao>
+        </>
+      ) : conta === 'fly' && etapaFly === 'cartao' ? (
+        <>
+          {/* Quadro FlyCartao (Luiz, 29/11/2026): o custo claro antes do cartão. */}
+          <span className="at-claude__faca">O Fly.io pede um cartão de crédito. Coloque o seu no site ao lado.</span>
+          <span className="at-contas__custo">O plano grátis dá <b>US$ 5 de uso por mês</b>. O robô do seu sistema é pequeno (cerca de <b>US$ 2,19 por mês</b>): costuma caber no grátis.</span>
+          <span className="at-ativ__txt">Se um dia passar, a cobrança é no seu cartão e o Atlas avisa antes. O Atlas nunca vê o número do cartão.</span>
+          <Botao onClick={irParaChaveFly}>Já coloquei o cartão →</Botao>
+        </>
+      ) : conta === 'fly' ? (
+        <>
+          <span className="at-claude__faca">No site ao lado, clique em <b>Create token</b> e depois copie a chave que aparecer. Cole aqui embaixo.</span>
+          <span className="at-claude__palavra"><Icone nome="ajuda" tamanho={16} /> <b>Create token</b> quer dizer <b>&quot;Criar uma chave&quot;</b></span>
+          <div className="at-ligar__campo">
+            <label htmlFor="chave-fly-aqui" className="at-ligar__oculto">Chave do Fly.io</label>
+            <input id="chave-fly-aqui" type="password" autoComplete="off" spellCheck={false} placeholder="FlyV1 fm2_…" value={chave} onChange={(e) => setChave(e.target.value)} />
+            <Botao onClick={() => void enviarChaveFly()} disabled={!chave.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
+          </div>
+          <span className="at-ativ__txt">A chave fica guardada {palavras().cofre}, nunca num arquivo.</span>
+          <button type="button" className="at-ativ__link" onClick={() => { setEtapaFly('cartao'); void ponte.abrirFly?.('cartao', onde()).catch(() => {}) }}>← Voltar ao cartão</button>
+          <PlanoB desde={desde} onAbrir={() => void ponte.siteFora('fly')} />
         </>
       ) : conta === 'supabase' ? (
         <>

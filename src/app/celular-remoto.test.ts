@@ -367,6 +367,21 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.aposLigar).toHaveBeenCalledWith(t.pasta)
   })
 
+  test('Fly.io pelo celular (29/11/2026): a chave chega cifrada e liga; o notebook conta ao celular que a obra pediu o Fly.io até ligar', async () => {
+    localStorage.setItem('atlas.contas.pedidas', JSON.stringify(['fly']))
+    const t = await completo()
+    await t.ex.publicarNotebook(true)
+    expect(t.notebooks.at(-1)!.pedidas).toEqual(['fly'])
+    const certa = await cifrarParaNotebook(t.par.publica, 'FlyV1 fm2_' + 'a'.repeat(60))
+    const fila = [[ped(1, 'chave_conta', { conta: 'fly', cifra: certa })]]
+    const ex = criarExecutorRemoto({ ...t.pontes, contas: { ...t.contas, aposLigar: t.aposLigar }, chave: async () => t.par }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    expect((await t.contas.situacao()).fly?.ligado).toBe(true)
+    expect(t.notebooks.at(-1)!.pedidas).toEqual([])
+    localStorage.clear()
+  })
+
   test('ocorrência: o celular vê o passo a passo e resolve com a chave cifrada; "Fazer depois" adia', async () => {
     const t = await completo()
     t.ocorrencias.simular.abrir(OCORRENCIA_EXEMPLO)

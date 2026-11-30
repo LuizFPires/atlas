@@ -449,3 +449,38 @@ test('Apps prontos pelo celular: pega o incluso e pede ao notebook para montar c
   await waitFor(() => expect(api.pedidos.at(-1)).toEqual({ tipo: 'app_pronto', obra_id: '_notebook', dados: { segmento: 'academia', nome: 'Corpo em Dia' } }))
   expect(await screen.findByText(/O notebook vai montar/)).toBeInTheDocument()
 })
+
+// Fly.io pelo celular (Luiz, 29/11/2026: "tudo que faz a obra andar, também pelo celular").
+describe('Fly.io pelo celular', () => {
+  const nbFly = async (extra: Partial<NotebookCelular> = {}): Promise<NotebookCelular> => {
+    const par = await criarChaveDoNotebook()
+    return { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: true, usuario: null }, fly: { ligado: false, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: false, pedidas: ['fly'], ...extra }
+  }
+  test('a obra pediu o Fly.io: aparece em Contas do notebook e a chave vai trancada', async () => {
+    const api = criarApiCelularFixture({ notebook: await nbFly() })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    expect(within(folha).getByRole('link', { name: /Abrir o site do Fly\.io/ })).toHaveAttribute('href', 'https://fly.io/app/sign-up')
+    expect(within(folha).getByText(/US\$ 5 de uso por mês/)).toBeInTheDocument()
+    await userEvent.type(within(folha).getByLabelText('Chave do Fly.io'), 'FlyV1 fm2_' + 'a'.repeat(60))
+    await userEvent.click(within(folha).getByRole('button', { name: 'Mandar a chave do Fly.io para o notebook' }))
+    await waitFor(() => expect(api.pedidos.at(-1)!.tipo).toBe('chave_conta'))
+    const dados = api.pedidos.at(-1)!.dados as { conta: string }
+    expect(dados.conta).toBe('fly')
+    expect(JSON.stringify(dados)).not.toContain('fm2_')
+  })
+  test('nenhuma obra pediu o Fly.io: ele não aparece', async () => {
+    const api = criarApiCelularFixture({ notebook: await nbFly({ pedidas: [], contas: { github: { ligado: false, usuario: null }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: true, usuario: null }, fly: { ligado: false, usuario: null } } }) })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+    expect(screen.queryByText(/Fly\.io/)).not.toBeInTheDocument()
+  })
+})
+
+test('lerNotebook: passa o Fly.io e as contas pedidas (só nomes conhecidos)', () => {
+  const n = lerNotebook({ contas: { github: { ligado: true }, fly: { ligado: true, usuario: null } }, pedidas: ['fly', 'aws', 3] })!
+  expect(n.contas!.fly).toEqual({ ligado: true, usuario: null })
+  expect(n.pedidas).toEqual(['fly'])
+  expect(lerNotebook({ contas: {} })!.pedidas).toEqual([])
+})

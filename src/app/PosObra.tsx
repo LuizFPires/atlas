@@ -7,6 +7,7 @@ import { Icone, Microfone, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
 import { SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido } from './ponte-posobra'
+import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
 import './posobra.css'
 
 interface Props {
@@ -27,6 +28,10 @@ interface Props {
   onVerTeste?: () => Promise<void>
   /** Aprovar antes: publica as mudanças conferidas (Colocar no ar). */
   onColocarNoAr?: () => Promise<void>
+  /** Conta nova pedida pela mudança (Fly.io, 29/11/2026): já está ligada neste computador? */
+  contaLigada?: (conta: ContaNova) => Promise<boolean>
+  /** Abre a trilha das contas só com esta conta. */
+  onLigarConta?: (conta: ContaNova) => void
 }
 
 const ROTULO_STATUS: Record<StatusPedido, string> = { 'no-ar': 'No ar', 'para-conferir': 'Para conferir', 'em-andamento': 'Em andamento', cancelada: 'Cancelada', descartada: 'Descartada' }
@@ -49,7 +54,9 @@ const ERROS_CONTROLE: Record<string, string> = {
  * F14: pós-obra. O cliente conta, com as palavras dele, o que quer mudar (falando, escrevendo ou mandando um print).
  * Tudo o que ele diz é DADO para o Claude (o adaptador delimita); o print é só uma imagem guardada na pasta da obra.
  */
-export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial }: Props) {
+export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta }: Props) {
+  // Contas novas que esta mudança pede e ainda não estão ligadas (o aviso some quando liga).
+  const [faltaConta, setFaltaConta] = useState<ContaNova[]>([])
   const [avisoHist, setAvisoHist] = useState('')
   const [abrindo, setAbrindo] = useState<'teste' | 'noar' | null>(null)
   const agirHist = async (qual: 'teste' | 'noar', f?: () => Promise<void>) => {
@@ -96,7 +103,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     } finally { if (vivo.current) setControlando(false) }
   }
   const vivo = useRef(true)
-  const mudouPedido = () => { reqId.current++; setEntendendo(false); setPlano(); setRecadoLic(''); setFeito(null) }
+  const mudouPedido = () => { reqId.current++; setEntendendo(false); setPlano(); setRecadoLic(''); setFeito(null); setFaltaConta([]) }
   // Microfone: a transcrição cai no campo e continua editável antes de enviar.
   const { gravando, alternar, suportado } = useVoz((falado) => { if (!entendendo) { setTexto((t) => [t, falado].filter(Boolean).join(' ')); mudouPedido() } })
 
@@ -134,6 +141,13 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
       if (id !== reqId.current || !vivo.current) return
       if (p.politica?.bloqueia) { setBloqueio(p.politica); setPlano(); return }
       setExplicado({ plano: p, pedido })
+      setFaltaConta([])
+      if (p.contasNovas?.length) {
+        const falta: ContaNova[] = []
+        for (const c of p.contasNovas) if (!(await (contaLigada?.(c) ?? Promise.resolve(false)).catch(() => false))) falta.push(c)
+        if (id !== reqId.current || !vivo.current) return
+        if (falta.length) { pedirContas(falta); setFaltaConta(falta) }
+      }
     } catch (x) {
       if (id !== reqId.current) return
       setPlano()
@@ -219,6 +233,19 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             {onAcompanhar && <button type="button" className="at-pos__nao" onClick={onAcompanhar}>Ver como está indo</button>}
           </p>
         )}
+        {(plano || feito) && faltaConta.map((c) => (
+          // Conta nova (Luiz, 29/11/2026): antes do OK só explica; depois do "Pode fazer" a mudança já anda e a conta é criada
+          // e ligada enquanto isso (o pedido explicado não se perde ao abrir as contas).
+          <section key={c} className="at-pos__conta" aria-label="Esta mudança precisa de uma conta nova">
+            <span className="at-pos__plano-rot">ESTA MUDANÇA PRECISA DE UMA CONTA NOVA</span>
+            <b>{NOME_CONTA_NOVA[c]}, o funcionário dos fundos.</b>
+            <span>É onde fica o robô que faz isso sozinho, na hora certa. A conta é sua, com o seu GitHub; o Atlas guia clique por clique.</span>
+            <span className="at-pos__conta-nota">Se deixar para depois, a mudança é construída e testada do mesmo jeito. Só o Colocar no ar fica esperando.</span>
+            {plano
+              ? <span className="at-pos__conta-nota">Toque em Pode fazer: a mudança começa e, enquanto isso, você cria e liga o {NOME_CONTA_NOVA[c]}.</span>
+              : onLigarConta && <button type="button" className="at-pos__ok" onClick={() => onLigarConta(c)}>Criar e ligar o {NOME_CONTA_NOVA[c]} →</button>}
+          </section>
+        ))}
         {plano && (
           <section className="at-pos__plano" aria-label="O que o Claude entendeu">
             <span className="at-pos__plano-rot">O CLAUDE ENTENDEU ASSIM</span>

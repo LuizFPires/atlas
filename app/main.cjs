@@ -81,7 +81,7 @@ const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador:
 // Modelo do Claude escolhido pelo cliente (um só para todo o Atlas; recomendado Opus 5.5).
 const modelo = criarModelo({ pasta: app.getPath('userData') })
 // Contas ligadas a este computador (tela C1): gh, Vercel e Supabase. A chave do Supabase fica só no cofre e chega à linha pelo ambiente.
-const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env: envMinimo(), apiSupabase: (m, c, corpo, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiSupabase(m, c, corpo, token) })
+const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env: envMinimo(), apiSupabase: (m, c, corpo, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiSupabase(m, c, corpo, token), apiFly: (m, c, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiFly(m, c, token) })
 // A chave do Supabase só pode ser lida do cofre DEPOIS do "ready": no Windows o safeStorage (DPAPI) não está disponível antes e a
 // leitura falhava em silêncio. Com isso, depois de fechar e abrir o Atlas a linha rodava sem a chave e dizia "o Supabase saiu
 // deste computador", embora a tela das contas mostrasse "Ligado" (Guilherme, 27/11/2026).
@@ -196,6 +196,9 @@ const noAr = criarNoAr({
   vercel: (args, o = {}) => contasCli.rodarFerramenta('vercel', args, o),
   // A CLI do Supabase só é usada (e só é instalada) quando a obra tem funções do servidor (supabase/functions).
   supabase: async (args, o = {}) => { await garantirFerramentas(['supabase']); return contasCli.rodarFerramenta('supabase', args, o) },
+  // O robô (Fly.io, 29/11/2026): o flyctl só é baixado (versão e soma fixas) quando a obra tem robô.
+  fly: async (args, o = {}) => { if (!contasCli.ferramentasProntas(['fly']) && !(await contasCli.instalarFlyctl())) throw Object.assign(new Error('ferramentas-indisponiveis'), { passo: 'robo' }); return contasCli.rodarFerramenta('fly', args, o) },
+  flyLigado: () => contasCli.flyLigado(),
   git: (args, { cwd } = {}) => rodarProcesso('git', args, { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1' }), cwd, timeoutMs: 15_000 }),
   apiSupabase: (metodo, caminho, corpo, token) => pedirApiSupabase(metodo, caminho, corpo, token),
   authSupabase: (ref, metodo, caminho, corpo, chave) => pedirAuthSupabase(ref, metodo, caminho, corpo, chave),
@@ -632,10 +635,17 @@ handle('atlas:contas:ligar', async (conta, b) => {
   return { codigo: r.codigo }
 })
 handle('atlas:contas:siteFora', (conta) => {
-  const u = { github: 'https://github.com/login/device', hosp: 'https://vercel.com/device', supabase: 'https://supabase.com/dashboard/account/tokens' }[String(conta)]
+  const u = { github: 'https://github.com/login/device', hosp: 'https://vercel.com/device', supabase: 'https://supabase.com/dashboard/account/tokens', fly: 'https://fly.io/dashboard/personal/tokens' }[String(conta)]
   if (u) void shell.openExternal(u)
 })
 handle('atlas:contas:abrirChaves', (b) => navegador.abrirEndereco('https://supabase.com/dashboard/account/tokens', b))
+// Fly.io (29/11/2026): o cartão e a chave abrem no mesmo site ao lado; o endereço é fixo aqui, a tela só diz qual página.
+handle('atlas:contas:abrirFly', (pagina, b) => {
+  const u = { cartao: 'https://fly.io/dashboard/personal/billing', chave: 'https://fly.io/dashboard/personal/tokens' }[String(pagina)]
+  if (!u) throw new Error('pagina-invalida')
+  return navegador.abrirEndereco(u, b)
+})
+handle('atlas:contas:chaveFly', async (chave) => contasCli.guardarChaveFly(String(chave ?? '')))
 // Resend: chave, domínio e verificação. Quando o domínio verifica, liga os e-mails de todas as obras já publicadas.
 handle('atlas:resend:situacao', () => resend.situacao())
 handle('atlas:resend:guardarChave', (chave) => resend.guardarChave(String(chave ?? '')))
@@ -674,7 +684,7 @@ handle('atlas:contas:cancelar', (conta) => contasCli.cancelar(String(conta)))
 handle('atlas:contas:aposLigar', async (pasta) => {
   pasta = String(pasta)
   const s = await contasCli.situacao()
-  const ligados = [s.github.ligado && 'github', s.hosp.ligado && 'vercel', s.supabase.ligado && 'supabase'].filter(Boolean)
+  const ligados = [s.github.ligado && 'github', s.hosp.ligado && 'vercel', s.supabase.ligado && 'supabase', s.fly && s.fly.ligado && 'fly'].filter(Boolean)
   const servicos = await ocorrencias.fecharContas(pasta, ligados)
   if (!servicos.length) return { servicos: [], continuou: false }
   let continuou = false

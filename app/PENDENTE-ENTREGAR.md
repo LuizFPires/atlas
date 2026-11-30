@@ -337,3 +337,8 @@ Teste sem Electron/Claude/rede: `node --test app/adaptadores/*.teste.cjs` (ajuda
 - **Aplicar a migration `0029_celular.sql`** no Supabase de produção e **publicar a função `api`** de novo. Sem a migration, as rotas do celular respondem erro de banco.
 - **Conferir no Windows:** com o Atlas aberto e ativado, o celular (atlas-ia.app.br/app) mostra "Ligado"; uma obra nova pedida pelo celular cria a pasta em Atlas\Obras, desenha e as telas aparecem no celular.
 - **Limpeza agendada:** chamar a RPC `limpar_celular(now())` uma vez por dia (pedidos respondidos há mais de 30 dias e fotos não baixadas em 7 dias). Hoje o freio é o limite de 6 fotos e 20 pedidos abertos por licença.
+
+## M86 — Fly.io, o funcionário dos fundos (29/11/2026)
+- **Conferir com uma conta de verdade do Fly.io** (Windows e Mac): "Sign up with GitHub" acende no site ao lado; a página do cartão (fly.io/dashboard/personal/billing) e a da chave (fly.io/dashboard/personal/tokens, botão "Create token") têm esses nomes; a chave colada liga.
+- **flyctl 0.5.0**: baixa do GitHub oficial, a soma confere e o `tar` do sistema abre o .zip no Windows 10/11.
+- **Uma obra com robô** (fly.toml em robo/): o Colocar no ar cria o app, grava o banco e o robô fica no ar com uma máquina só.

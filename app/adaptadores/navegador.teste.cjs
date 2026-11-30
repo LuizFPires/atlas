@@ -10,7 +10,7 @@ test('só os sites das contas abrem dentro do Atlas (https, domínio exato ou su
 })
 
 test('o endereço inicial de cada conta é fixo, nunca vem da tela', () => {
-  assert.deepEqual(Object.keys(SITES), ['github', 'supabase', 'hosp', 'pag'])
+  assert.deepEqual(Object.keys(SITES), ['github', 'supabase', 'hosp', 'pag', 'fly'])
   for (const s of Object.values(SITES)) assert.equal(urlPermitida(s), true)
 })
 
@@ -191,4 +191,17 @@ test('abrirEndereco: a cada página avisa o endereço (sem conta, sem "pronta")'
   await nav.abrirEndereco('https://supabase.com/dashboard/sign-in', { x: 0, y: 0, width: 400, height: 600 })
   await new Promise((r) => setTimeout(r, 0))
   assert.deepEqual(avisos, [{ url: 'https://supabase.com/dashboard/sign-in', pronta: false }])
+})
+
+test('Fly.io (o funcionário dos fundos): o site abre dentro, começa no criar conta e fica pronto ao chegar no painel', () => {
+  const { SITES, urlPermitida, contaPronta, realceDoSite } = require('./navegador.cjs')
+  assert.equal(SITES.fly, 'https://fly.io/app/sign-up')
+  assert.equal(urlPermitida('https://fly.io/dashboard/personal/tokens'), true)
+  assert.equal(urlPermitida('https://fly.io.mal.example/'), false)
+  assert.equal(contaPronta('fly', 'https://fly.io/app/sign-up'), false)
+  assert.equal(contaPronta('fly', 'https://fly.io/app/sign-in'), false)
+  assert.equal(contaPronta('fly', 'https://fly.io/dashboard/personal'), true)
+  assert.equal(contaPronta('fly', 'https://outro.com/dashboard'), false)
+  assert.match(realceDoSite('https://fly.io/app/sign-up'), /github/i)
+  assert.equal(realceDoSite('https://fly.io/docs/'), null)
 })

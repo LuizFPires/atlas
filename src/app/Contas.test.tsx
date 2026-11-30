@@ -318,3 +318,51 @@ test('religar: começa no ligar da conta que caiu, botão final volta à obra e 
   await userEvent.click(screen.getByRole('button', { name: '← Voltar à obra' }))
   expect(onVoltar).toHaveBeenCalled()
 })
+
+// Fly.io (Luiz, 29/11/2026, quadros Fly*): a conta nova aparece só quando a obra precisa; a trilha abre só com ela.
+describe('Fly.io, o funcionário dos fundos', () => {
+  const montarFly = (ligadas: ('github' | 'supabase' | 'hosp' | 'fly')[] = ['github', 'supabase', 'hosp']) => {
+    const f = criarLigarContasFixture(ligadas)
+    const onContinuar = vi.fn()
+    render(<TemaProvider><Contas contas={criarContasFixture()} ligar={f} apenas={['fly']} rotuloFim="Tudo ligado · Voltar à obra →" onContinuar={onContinuar} sondagemMs={20} /></TemaProvider>)
+    return { f, onContinuar }
+  }
+  test('sem `apenas`, a trilha de sempre não mostra o Fly.io', () => {
+    montar()
+    expect(screen.queryByText('Fly.io')).not.toBeInTheDocument()
+  })
+  test('a trilha abre só com o Fly.io, dizendo que esta obra precisa', () => {
+    montarFly()
+    const trilha = screen.getByRole('list', { name: 'As contas' })
+    expect(within(trilha).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(trilha).getByText(/O funcionário dos fundos · esta obra precisa/)).toBeInTheDocument()
+    expect(screen.getByText('CONTA 1 DE 1 · FLY.IO')).toBeInTheDocument()
+  })
+  test('criar com o GitHub, pôr o cartão (com o custo claro) e ligar pela chave; só então o botão do fim leva adiante', async () => {
+    const { f, onContinuar } = montarFly()
+    await clicar('Abrir o site →')
+    await clicar('Fiz isso →'); await clicar('Fiz isso →')
+    const caixa = screen.getByRole('region', { name: 'Ligar o Fly.io a este computador' })
+    expect(screen.getByRole('button', { name: 'Tudo ligado · Voltar à obra →' })).toBeDisabled()
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Ligar o Fly.io →' }))
+    expect(f.abertasFly).toEqual(['cartao'])
+    expect(screen.getByText(/US\$ 5 de uso por mês/)).toBeInTheDocument()
+    expect(screen.getByText(/O Atlas nunca vê o número do cartão/)).toBeInTheDocument()
+    await clicar('Já coloquei o cartão →')
+    expect(f.abertasFly).toEqual(['cartao', 'chave'])
+    await userEvent.type(screen.getByLabelText('Chave do Fly.io'), 'senha')
+    await clicar('Pronto')
+    expect(screen.getByRole('alert')).toHaveTextContent(/não parece a chave do Fly.io/)
+    await userEvent.clear(screen.getByLabelText('Chave do Fly.io'))
+    await userEvent.type(screen.getByLabelText('Chave do Fly.io'), 'FlyV1 fm2_' + 'a'.repeat(60))
+    await clicar('Pronto')
+    expect(await screen.findByText(/O Fly.io está criado e ligado a este computador. Você conseguiu!/)).toBeInTheDocument()
+    await clicar('Tudo ligado · Voltar à obra →')
+    expect(onContinuar).toHaveBeenCalled()
+  })
+  test('Fly.io já ligado: começa pronto e o botão do fim leva adiante', async () => {
+    const { onContinuar } = montarFly(['github', 'supabase', 'hosp', 'fly'])
+    await userEvent.click(await screen.findByRole('button', { name: 'Tudo ligado · Voltar à obra →' }))
+    expect(onContinuar).toHaveBeenCalled()
+  })
+})

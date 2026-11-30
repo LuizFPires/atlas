@@ -97,8 +97,10 @@ function inventariar({ arquivos, pacote }) {
   }
 
   const avisos = []
-  if (temArq(/^fly\.toml$|\/fly\.toml$/)) avisos.push('O sistema tem uma parte que roda num serviço chamado Fly.io (um robô ou servidor separado). Isso o Atlas ainda não publica: essa parte continua funcionando como está, e as mudanças nela ficam com quem fez.')
-  else if (temArq(/(^|\/)Dockerfile$/)) avisos.push('O sistema tem um servidor separado (Dockerfile). O Atlas cuida das telas e do banco; esse servidor continua como está.')
+  // Robô no Fly.io (29/11/2026): onde o "Colocar no ar" procura (no-ar.cjs, ondeRobo) vira conta; em outro lugar, só aviso.
+  const roboFly = temArq(/^((robo|worker|fundos)\/)?fly\.toml$/)
+  if (!roboFly && temArq(/(^|\/)fly\.toml$/)) avisos.push('O sistema tem uma parte que roda num serviço chamado Fly.io (um robô ou servidor separado), numa pasta que o Atlas ainda não publica: essa parte continua funcionando como está, e as mudanças nela ficam com quem fez.')
+  else if (!roboFly && temArq(/(^|\/)Dockerfile$/)) avisos.push('O sistema tem um servidor separado (Dockerfile). O Atlas cuida das telas e do banco; esse servidor continua como está.')
   if (banco === 'Firebase') avisos.push('O banco é o Firebase. O Atlas ainda não liga essa conta: mudanças nas telas funcionam, mas o banco continua como está.')
   if (banco && /Prisma|MongoDB/.test(banco)) avisos.push(`O banco é ${banco}. O Atlas ainda não cuida dele: mudanças nas telas funcionam, mas o banco continua como está.`)
   if (hospedagem === 'Netlify') avisos.push('O sistema está na Netlify. O Atlas publica pela Vercel: na primeira vez, ele publica lá com um endereço novo e o antigo continua no ar até você desligar.')
@@ -108,6 +110,7 @@ function inventariar({ arquivos, pacote }) {
   if (banco === 'Supabase') contas.push('supabase')
   if (hospedagem !== 'Netlify') contas.push('hosp')
   if (tem('resend')) contas.push('resend')
+  if (roboFly) contas.push('fly')
 
   return { arquivos: arquivos.length, stack, banco, hospedagem, telas: telasArq.length, nomesTelas: nomesTelas.slice(0, 8), testes, avisos, contas }
 }

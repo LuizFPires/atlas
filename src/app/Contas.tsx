@@ -4,12 +4,12 @@ import type { PedidoAjudaPasso } from './ajuda-passo'
 import { CartaoPasso, PreviaSite } from './GuiaConta'
 import { NavegadorEmbutido } from './NavegadorEmbutido'
 import type { PonteNavegador } from './ponte-navegador'
-import type { ContaLigavel, PonteLigarContas } from './ponte-ligar-contas'
+import type { ContaLigavel, PonteLigarContas, SituacaoContas } from './ponte-ligar-contas'
 import { LigarAqui } from './LigarAqui'
 import { ResendConta } from './ResendConta'
 import type { PonteResend } from './ponte-resend'
-import { CONTAS, TEXTO_OPCIONAL, type IdConta } from './contas-passos'
-import type { ContaObrigatoria, PonteContas } from './ponte-contas'
+import { CONTAS, TEXTO_OPCIONAL, TODAS_AS_CONTAS, type IdConta } from './contas-passos'
+import type { ContaDoSite, PonteContas } from './ponte-contas'
 import './app.css'
 import './claude.css'
 import './contas.css'
@@ -34,7 +34,8 @@ interface Props {
   ligar?: PonteLigarContas
   /** Resend, o carteiro (opcional): também criado e ligado aqui, uma vez só (Luiz, 29/11/2026). */
   resend?: PonteResend
-  /** Só estas contas aparecem (ids de CONTAS e 'resend'): o sistema trazido usa só algumas. */
+  /** Só estas contas aparecem (ids de CONTAS, 'fly' e 'resend'): o sistema trazido usa só algumas; a mudança que pede o
+   *  Fly.io abre a trilha só com ele (29/11/2026). */
   apenas?: string[]
   /** As contas já existem (sistema trazido): começa direto no "ligar" de cada uma. */
   jaExistem?: boolean
@@ -44,6 +45,11 @@ interface Props {
   onVoltar?: () => void
 }
 
+/** A conta está ligada neste computador? (O Fly.io vem à parte: Atlas antigo não manda.) */
+const ligadaEm = (s: SituacaoContas, id: IdConta) => (id === 'fly' ? !!s.fly?.ligado : !!s[id as ContaLigavel]?.ligado)
+/** "o GitHub", "a Vercel", "o Fly.io". */
+const nomeDe = (x: { id: IdConta; nome: string }) => (x.id === 'hosp' ? 'a Vercel' : `o ${x.nome}`)
+
 /** Com o site de verdade ao lado, o 1º passo "o Atlas abre o site" sai (o site já abre na página de criar conta). */
 const passosDe = (x: (typeof CONTAS)[number], comNav: boolean) => (comNav && x.passos[0]?.quem === 'atlas' ? x.passos.slice(1) : x.passos)
 
@@ -51,8 +57,8 @@ const passosDe = (x: (typeof CONTAS)[number], comNav: boolean) => (comNav && x.p
 export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem, rotuloFim = 'Último passo →', onVoltar }: Props) {
   // Só as contas que o sistema usa ("Já tenho um sistema", 29/11/2026); sem `apenas`, todas.
   const chaveApenas = apenas ? apenas.join(',') : ''
-  const LISTA = useMemo(() => (chaveApenas ? CONTAS.filter((x) => chaveApenas.split(',').includes(x.id)) : CONTAS), [chaveApenas])
-  const OBRIG = useMemo(() => LISTA.filter((x) => !x.opcional).map((x) => x.id as ContaObrigatoria), [LISTA])
+  const LISTA = useMemo(() => (chaveApenas ? TODAS_AS_CONTAS.filter((x) => chaveApenas.split(',').includes(x.id)) : CONTAS), [chaveApenas])
+  const OBRIG = useMemo(() => LISTA.filter((x) => !x.opcional).map((x) => x.id as ContaDoSite), [LISTA])
   const comResend = !!resend && (!chaveApenas || chaveApenas.split(',').includes('resend'))
   const [conta, setConta] = useState(0)
   const [passo, setPasso] = useState(0)
@@ -85,7 +91,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
     void ligar.situacao().then((s) => {
       if (!vivo) return
       const ja: Partial<Record<IdConta, boolean>> = {}
-      for (const id of OBRIG) if (s[id as ContaLigavel]?.ligado) ja[id] = true
+      for (const id of OBRIG) if (ligadaEm(s, id)) ja[id] = true
       setLigadas(ja)
       if (!Object.keys(ja).length) return
       setFeitas((f) => ({ ...f, ...ja }))
@@ -127,7 +133,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
     if (LISTA[conta].opcional || jaFeita) return
     let vivo = true
     const id = setInterval(() => {
-      void contas.pronta(idAtual as ContaObrigatoria).then((ok) => {
+      void contas.pronta(idAtual as ContaDoSite).then((ok) => {
         if (!vivo || !ok || contaRef.current !== conta) return
         setFeitas((f) => ({ ...f, [idAtual]: true }))
         setDetectada(idAtual)
@@ -151,11 +157,11 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   const avancar = async () => {
     setAviso('')
     if (passo === 0 && !navegador) {
-      try { await contas.abrirSite(c.id as ContaObrigatoria) } catch { setAviso(`Não consegui abrir o site do ${c.nome} agora. Abra ele no seu navegador e siga os passos daqui mesmo.`) }
+      try { await contas.abrirSite(c.id as ContaDoSite) } catch { setAviso(`Não consegui abrir o site do ${c.nome} agora. Abra ele no seu navegador e siga os passos daqui mesmo.`) }
     }
     if (!ultimo) { setPasso(passo + 1); setAjuda(false); return }
     // só marca como feita se o Atlas viu sinal de que a conta está pronta
-    const ok = c.opcional ? false : await contas.pronta(c.id as ContaObrigatoria).catch(() => false)
+    const ok = c.opcional ? false : await contas.pronta(c.id as ContaDoSite).catch(() => false)
     if (ok) setFeitas((f) => ({ ...f, [c.id]: true }))
     ir(conta + 1)
   }
@@ -201,7 +207,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                     {i > 0 && <span className={`at-contas__conector${feitas[LISTA[i - 1].id] ? ' at-contas__conector--feito' : ''}`} aria-hidden="true" />}
                     <button type="button" className={`at-contas__aba ${i === conta && !noResend ? 'at-contas__aba--atual' : ''} ${(ligar ? ligadas[x.id] : feitas[x.id]) ? 'at-contas__aba--feita' : ''}`} aria-current={i === conta && !noResend ? 'step' : undefined} onClick={() => ir(i)}>
                       <span className="at-contas__aba-bola">{(ligar ? ligadas[x.id] : feitas[x.id]) ? <Icone nome="check" tamanho={12} /> : i + 1}</span>
-                      <span className="at-contas__aba-txt"><b>{x.nome}</b><small>{x.papel}{ligar ? (ligadas[x.id] ? ' · ligado' : feitas[x.id] ? ' · criada' : '') : feitas[x.id] ? ' · ligado' : ''}</small></span>
+                      <span className="at-contas__aba-txt"><b>{x.nome}</b><small>{x.papel}{ligar ? (ligadas[x.id] ? ' · ligado' : feitas[x.id] ? ' · criada' : x.soQuandoPrecisa ? ' · esta obra precisa' : '') : feitas[x.id] ? ' · ligado' : x.soQuandoPrecisa ? ' · esta obra precisa' : ''}</small></span>
                     </button>
                     <button type="button" className="at-contas__info" aria-label={`Saber mais sobre o ${x.id === 'hosp' ? 'Vercel' : x.nome}`} title="O que é e para que serve" onClick={() => setSobre(x.id)}><Icone nome="info" tamanho={18} /></button>
                   </li>
@@ -224,9 +230,9 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 {!noResend && !c.opcional && p && (
                   <>
                     {!mostrarLigar && (ligar && ligadas[c.id] && ultimo
-                      ? <div className="at-claude__passo" aria-live="polite"><div className="at-claude__prog"><span className="at-claude__prog-n">PRONTO</span><span className="at-contas__selo at-contas__selo--atlas">O ATLAS</span></div><span className="at-claude__faca">{fim ? 'As três contas estão criadas e ligadas. Você conseguiu!' : `${c.id === 'hosp' ? 'A Vercel está criada e ligada' : `O ${c.nome} está criado e ligado`} a este computador.`}</span></div>
+                      ? <div className="at-claude__passo" aria-live="polite"><div className="at-claude__prog"><span className="at-claude__prog-n">PRONTO</span><span className="at-contas__selo at-contas__selo--atlas">O ATLAS</span></div><span className="at-claude__faca">{fim && OBRIG.length === 3 ? 'As três contas estão criadas e ligadas. Você conseguiu!' : fim && OBRIG.length > 1 ? 'As contas estão criadas e ligadas. Você conseguiu!' : `${c.id === 'hosp' ? 'A Vercel está criada e ligada' : `O ${c.nome} está criado e ligado`} a este computador.${fim && OBRIG.length === 1 ? ' Você conseguiu!' : ''}`}</span></div>
                       : <CartaoPasso passo={p} n={passo + 1} total={passos.length} />)}
-                    {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel} nome={c.id === 'hosp' ? 'a Vercel' : `o ${c.nome}`}
+                    {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel | 'fly'} nome={nomeDe(c)}
                       onde={() => { const r = (raiz.current?.querySelector('.at-nav__area') ?? raiz.current?.querySelector('.at-guia__site, .at-contas__previa'))?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }}
                       urlSite={urlSite} onLigado={() => aoLigar(c.id)} onEstado={setLigEstado} sondagemMs={Math.min(sondagemMs, 3000)} />}
                     {detectada === c.id && <p className="at-contas__detectada" role="status"><Icone nome="check" tamanho={16} /> O Atlas viu sozinho: a sua conta do {c.nome} está pronta.</p>}

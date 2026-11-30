@@ -9,6 +9,8 @@ const https = require('node:https')
 const { criarLookupSeguro } = require('./nomes.cjs')
 
 const HOST_API = 'api.supabase.com'
+// Fly.io (29/11/2026): só para conferir a chave que a pessoa colou (lista os apps da organização pessoal).
+const HOST_FLY = 'api.machines.dev'
 const SITE = /^https:\/\/([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)\.vercel\.app\/?$/
 
 function pedir({ host, metodo, caminho, corpo = null, cabecalhos = {}, timeoutMs = 20_000, maxCorpo = 1_000_000, lookup = criarLookupSeguro(), cliente = https }) {
@@ -52,6 +54,17 @@ async function pedirApiSupabase(metodo, caminho, corpo, token, { enviar = pedir 
   try { return JSON.parse(r.corpo || 'null') } catch { throw new Error('supabase-resposta') }
 }
 
+/** Fly.io: SÓ GET em api.machines.dev/v1/apps?org_slug=<org>. A chave vai no cabeçalho (FlyV1 … ou Bearer), nunca no erro. */
+async function pedirApiFly(metodo, caminho, token, { enviar = pedir } = {}) {
+  if (metodo !== 'GET') throw new Error('metodo-invalido')
+  if (typeof caminho !== 'string' || !/^\/v1\/apps\?org_slug=[a-z0-9-]{1,63}$/.test(caminho)) throw new Error('caminho-invalido')
+  if (typeof token !== 'string' || !token) throw new Error('sem-token')
+  const autorizacao = token.startsWith('FlyV1 ') ? token : `Bearer ${token}`
+  const r = await enviar({ host: HOST_FLY, metodo, caminho, cabecalhos: { Accept: 'application/json', Authorization: autorizacao } })
+  if (r.status < 200 || r.status >= 300) throw new Error(`fly-${r.status}`)
+  try { return JSON.parse(r.corpo || 'null') } catch { throw new Error('fly-resposta') }
+}
+
 // Conta do dono (primeiro acesso): SÓ https://<ref>.supabase.co/auth/v1/admin/users. A chave secreta vai no cabeçalho, nunca
 // no endereço nem no erro.
 async function pedirAuthSupabase(ref, metodo, caminho, corpo, chave, { enviar = pedir } = {}) {
@@ -85,4 +98,4 @@ async function sondarDominio(dominio, { enviar = pedir } = {}) {
   return enviar({ host: dominio, metodo: 'GET', caminho: '/', cabecalhos: { Accept: 'text/html' }, maxCorpo: 1000 })
 }
 
-module.exports = { pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
+module.exports = { pedirApiFly, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }

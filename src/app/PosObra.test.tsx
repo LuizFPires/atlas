@@ -293,3 +293,35 @@ test('descartar a pronta que se misturou com outras: explica o que fazer, sem te
   await user.click(screen.getByRole('button', { name: 'Sim, descartar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('se misturou com outras')
 })
+
+// Mudança que pede uma conta nova (Luiz, 29/11/2026): "O Atlas reabre essa pendência na parte de Contas, só para o Fly.io".
+describe('conta nova pedida pela mudança', () => {
+  beforeEach(() => localStorage.clear())
+  const pedirLembrete = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByRole('textbox'), 'Mandar lembrete todo dia às 8h')
+    await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
+    await screen.findByText('O CLAUDE ENTENDEU ASSIM')
+  }
+  test('Fly.io ainda não ligado: explica, oferece criar e ligar e diz que só o Colocar no ar espera', async () => {
+    const onLigarConta = vi.fn()
+    const { user } = montar({ contaLigada: async () => false, onLigarConta })
+    await pedirLembrete(user)
+    const aviso = await screen.findByRole('region', { name: 'Esta mudança precisa de uma conta nova' })
+    expect(within(aviso).getByText(/Fly\.io, o funcionário dos fundos/)).toBeInTheDocument()
+    expect(within(aviso).getByText(/Só o Colocar no ar fica esperando/)).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('atlas.contas.pedidas') || '[]')).toEqual(['fly'])
+    // antes do OK, só explica (abrir as contas agora perderia o pedido explicado)
+    expect(within(aviso).queryByRole('button', { name: 'Criar e ligar o Fly.io →' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pode fazer' }))
+    expect(await screen.findByText(/Combinado! Comecei/)).toBeInTheDocument()
+    const depois = screen.getByRole('region', { name: 'Esta mudança precisa de uma conta nova' })
+    await user.click(within(depois).getByRole('button', { name: 'Criar e ligar o Fly.io →' }))
+    expect(onLigarConta).toHaveBeenCalledWith('fly')
+  })
+  test('Fly.io já ligado: nenhum aviso', async () => {
+    const { user } = montar({ contaLigada: async () => true, onLigarConta: vi.fn() })
+    await pedirLembrete(user)
+    await screen.findByText(/robô que manda os lembretes/)
+    expect(screen.queryByRole('region', { name: 'Esta mudança precisa de uma conta nova' })).not.toBeInTheDocument()
+  })
+})
