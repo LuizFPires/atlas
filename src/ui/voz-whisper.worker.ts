@@ -65,7 +65,7 @@ let fila: Promise<unknown> = Promise.resolve()
 self.onmessage = (ev: MessageEvent) => { fila = fila.then(() => tratar(ev)) }
 
 async function tratar(ev: MessageEvent) {
-  const m = ev.data as { tipo: string; id: number; audio?: Float32Array; modelo?: string; lenta?: boolean }
+  const m = ev.data as { tipo: string; id: number; audio?: Float32Array; modelo?: string; lenta?: boolean; idioma?: string }
   const lenta = m.lenta === true
   const modelo = typeof m.modelo === 'string' && /^onnx-community\/whisper-[a-z0-9.-]+$/.test(m.modelo) ? m.modelo : MODELO
   try {
@@ -77,7 +77,7 @@ async function tratar(ev: MessageEvent) {
     }
     if (m.tipo === 'transcrever' && m.audio) {
       const t = await carregar(modelo, lenta)
-      const r = await t(m.audio, { language: 'portuguese', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 })
+      const r = await t(m.audio, { language: m.idioma === 'en' ? 'english' : 'portuguese', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 })
       const texto = limparTranscricao(Array.isArray(r) ? r.map((x) => x.text).join(' ') : r.text)
       self.postMessage({ tipo: 'texto', id: m.id, texto })
     }

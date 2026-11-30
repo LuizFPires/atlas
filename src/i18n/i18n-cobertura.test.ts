@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { TELAS_EM_INGLES } from './cobertura'
+import { PASTAS_EM_INGLES } from './cobertura'
 import en from './en/app.json'
 import ignorar from './en/ignorar.json'
 
@@ -27,6 +27,8 @@ function comAjudantes(telas: string[]): string[] {
   }
   return [...vistos]
 }
+
+const TELAS_EM_INGLES = PASTAS_EM_INGLES.flatMap((d) => fs.readdirSync(path.join(RAIZ, d)).filter((f) => f.endsWith('.tsx') && !/\.test\.tsx$|teste\.tsx$/.test(f)).map((f) => `${d}/${f}`))
 
 test('as telas traduzidas não têm frase em português sem inglês', () => {
   const achadas = extrair(comAjudantes(TELAS_EM_INGLES), RAIZ)
