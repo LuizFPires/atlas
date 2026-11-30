@@ -31,7 +31,7 @@ interface Props {
   /** O erro é de uma conta desligada: abre "As contas" para religar. */
   onLigarContas?: () => void
   /** Conta nova que esta obra precisa (Fly.io, 29/11/2026): abre a trilha das contas só com ela. */
-  onLigarConta?: (conta: 'fly') => void
+  onLigarConta?: (conta: 'fly' | 'asaas' | 'stripe') => void
   /** De quanto em quanto tempo a tela pergunta como está. */
   intervaloMs?: number
   /** Domínio próprio (M57): com a ponte, "Usar meu domínio" abre aqui mesmo, ao lado do prédio. */
@@ -98,7 +98,8 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
     void noAr.estado(obra.pasta).then((e) => { if (vivo.current) setEstado(e) }, () => {})
     void noAr.sugerir(obra.pasta, obra.nome, extra).then((s) => { if (!vivo.current) return; setLivres(s.livres); if (s.nome) { setNome(s.nome); setDigitado(s.nome) } }, () => {})
     void noAr.conferirAntes?.(obra.pasta).then((a) => {
-      if (a.precisaRobo && !a.roboLigado) pedirContas(['fly']) // o celular também passa a mostrar "falta ligar o Fly.io"
+      if (a.precisaRobo && !a.roboLigado) pedirContas(['fly'])
+      if (a.precisaPagamento && !a.pagamentoLigado) pedirContas(['pagamento']) // o celular também passa a mostrar "falta ligar o Fly.io"
       if (vivo.current) setAntes(a)
     }, () => {})
     return () => { vivo.current = false }
@@ -107,6 +108,13 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
   const bancoCheio = Boolean(antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && antes.bancosAtivos !== null && antes.bancosAtivos >= 2)
   const semSupabase = Boolean(antes?.precisaBanco && !antes.contaLigada)
   const semFly = Boolean(antes?.precisaRobo && !antes.roboLigado)
+  const semPagamento = Boolean(antes?.precisaPagamento && !antes.pagamentoLigado)
+  const botoesPagamento = onLigarConta && (
+    <span className="at-noar__duplo">
+      <button type="button" className="at-noar__prim" onClick={() => onLigarConta('asaas')}>Criar e ligar o Asaas →</button>
+      <button type="button" className="at-noar__sec" onClick={() => onLigarConta('stripe')}>Prefiro o Stripe →</button>
+    </span>
+  )
   const comRobo = Boolean(antes?.precisaRobo)
 
   // Deu erro de verdade: a Ajuda do Atlas abre sozinha, já sabendo onde parou (uma vez por erro).
@@ -232,6 +240,18 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                     {onLigarContas && <button type="button" className="at-noar__sec" onClick={onLigarContas}>Ligar a conta do Supabase</button>}
                   </div>
                 )}
+                {semPagamento && (
+                  <div className="at-noar__antes" role="alert">
+                    <span>Este sistema cobra online. O dinheiro cai numa conta sua: o Asaas (brasileiro, com Pix, recomendado) ou o Stripe. Ela ainda não está ligada: o Colocar no ar espera por ela.</span>
+                    {botoesPagamento}
+                  </div>
+                )}
+                {antes?.precisaPagamento && antes.pagamentoLigado && antes.pagamentoGateway && onLigarConta && (
+                  <div className="at-noar__antes">
+                    <span>Pagamentos: a sua conta do {antes.pagamentoGateway === 'stripe' ? 'Stripe' : 'Asaas'} está ligada{antes.pagamentoTeste ? ', em modo de teste (as cobranças não são de verdade)' : ''}.</span>
+                    <button type="button" className="at-noar__sec" onClick={() => onLigarConta(antes.pagamentoGateway!)}>Trocar a chave do pagamento</button>
+                  </div>
+                )}
                 {semFly && (
                   <div className="at-noar__antes" role="alert">
                     <span>Este sistema tem um robô que trabalha sozinho, e ele mora no Fly.io (o funcionário dos fundos). A conta do Fly.io ainda não está ligada: o Colocar no ar espera por ela.</span>
@@ -328,6 +348,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
               )}
               <Passos estado={estado} relogio={relogio} comRobo={comRobo} />
               {explicarErro(estado.erro.motivo).conta && onLigarContas && <button type="button" className="at-noar__sec" onClick={onLigarContas}>Religar a conta</button>}
+              {(estado.erro.motivo === 'pagamento-desligado' || estado.erro.motivo === 'pagamento-recusada') && botoesPagamento}
               {estado.erro.motivo === 'fly-desligado' && onLigarConta && <button type="button" className="at-noar__prim" onClick={() => onLigarConta('fly')}>Criar e ligar o Fly.io →</button>}
               {CORRIGIVEIS_NO_AR.includes(estado.erro.motivo)
                 ? <>

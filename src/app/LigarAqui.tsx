@@ -6,7 +6,7 @@ import { palavras } from './plataforma'
 import { paginaSupabase } from './ligar-passo'
 import { PassoSupabase, PlanoB, ValidadeCodigo } from './LigarContas'
 import type { Retangulo } from './ponte-navegador'
-import { chaveFlyValida, type ContaLigavel, type PonteLigarContas } from './ponte-ligar-contas'
+import { chaveFlyValida, chavePagamentoDe, type ContaLigavel, type Gateway, type PonteLigarContas } from './ponte-ligar-contas'
 import './ligar-contas.css'
 
 /**
@@ -17,7 +17,7 @@ import './ligar-contas.css'
 export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstado, sondagemMs = 3000 }: {
   ponte: PonteLigarContas
   /** 'fly' (29/11/2026): cartão e chave, no mesmo site ao lado. */
-  conta: ContaLigavel | 'fly'
+  conta: ContaLigavel | 'fly' | Gateway
   /** "o GitHub", "o Supabase", "a Vercel", "o Fly.io". */
   nome: string
   onde: () => Retangulo
@@ -40,7 +40,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
 
   // Código: confere de tempos em tempos se a pessoa já confirmou no site.
   useEffect(() => {
-    if (estado !== 'esperando' || conta === 'supabase' || conta === 'fly') return
+    if (estado !== 'esperando' || conta === 'supabase' || conta === 'fly' || conta === 'asaas' || conta === 'stripe') return
     const t = setInterval(() => {
       void ponte.estado(conta).then(async (e) => {
         if (e === 'ligado') { const s = await ponte.situacao().catch(() => null); onLigado(s?.[conta].usuario ?? null) }
@@ -49,13 +49,14 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     }, sondagemMs)
     return () => clearInterval(t)
   }, [estado, conta, ponte, sondagemMs, onLigado])
-  useEffect(() => () => { if (conta !== 'fly') void ponte.cancelar(conta).catch(() => {}) }, [ponte, conta])
+  useEffect(() => () => { if (conta !== 'fly' && conta !== 'asaas' && conta !== 'stripe') void ponte.cancelar(conta).catch(() => {}) }, [ponte, conta])
 
   const ligar = async () => {
     setAviso('')
     setEstado('esperando')
     setDesde(Date.now())
     if (conta === 'supabase') { try { await ponte.abrirChaves(onde()) } catch { /* o plano B resolve */ } return }
+    if (conta === 'asaas' || conta === 'stripe') { try { await ponte.abrirPagamento?.(conta, onde()) } catch { /* o plano B resolve */ } return }
     if (conta === 'fly') { setEtapaFly('cartao'); try { await ponte.abrirFly?.('cartao', onde()) } catch { /* o plano B resolve */ } return }
     setCodigo(null)
     try {
@@ -95,6 +96,20 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     } catch (e) { setAviso(textoDaTrava(e, 'Não consegui conferir a chave.')) } finally { setTestando(false) }
   }
 
+  const enviarChavePagamento = async () => {
+    setAviso('')
+    const t = chave.trim()
+    const k = chavePagamentoDe(t)
+    const nomeG = conta === 'stripe' ? 'Stripe' : 'Asaas'
+    if (!k || k.gateway !== conta) { setAviso(conta === 'stripe' ? 'Essa não parece a chave secreta do Stripe. Ela começa com sk_ e é bem comprida. Copie de novo no site.' : 'Essa não parece a chave do Asaas. Ela começa com $aact_ e é bem comprida. Copie de novo no site.'); return }
+    setTestando(true)
+    try {
+      const r = await ponte.chavePagamento!(t)
+      if (r.ok) { setChave(''); onLigado(null) }
+      else setAviso(r.motivo === 'sem-internet' ? `Não consegui falar com o ${nomeG} agora para conferir a chave (a chave pode estar certa). Confira a internet e toque em Pronto de novo.` : r.motivo === 'formato' ? `Essa não parece a chave do ${nomeG}. Copie de novo no site.` : `O ${nomeG} não aceitou esta chave. Gere uma nova no site e cole de novo.`)
+    } catch (e) { setAviso(textoDaTrava(e, 'Não consegui conferir a chave.')) } finally { setTestando(false) }
+  }
+
   return (
     <section className="at-claude__passo at-contas__ligar" aria-label={`Ligar ${nome} a este computador`}>
       {/* Mesmo jeito dos passos de criar (Luiz, 29/11/2026: "um padrão único para todas as etapas"). */}
@@ -102,8 +117,22 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
       {estado !== 'esperando' ? (
         <>
           <span className="at-claude__faca">Conta pronta! Agora ligue {nome} a este computador.</span>
-          <span className="at-ativ__txt">{conta === 'fly' ? 'É a permissão para o Atlas colocar o robô no ar e cuidar dele.' : 'É a permissão para o Atlas guardar, anotar e publicar daqui.'}</span>
+          <span className="at-ativ__txt">{conta === 'fly' ? 'É a permissão para o Atlas colocar o robô no ar e cuidar dele.' : conta === 'asaas' || conta === 'stripe' ? 'É a permissão para o seu sistema criar as cobranças e saber quem pagou. O dinheiro continua só na sua conta.' : 'É a permissão para o Atlas guardar, anotar e publicar daqui.'}</span>
           <Botao className="at-contas__chama" onClick={() => void ligar()}>{estado === 'erro' ? 'Tentar de novo' : `Ligar ${nome} →`}</Botao>
+        </>
+      ) : conta === 'asaas' || conta === 'stripe' ? (
+        <>
+          {conta === 'asaas'
+            ? <span className="at-claude__faca">No site ao lado, abra o menu do seu usuário, depois <b>Integrações</b> e <b>Chaves de API</b>, e clique em <b>Gerar nova chave de API</b>. Copie a chave e cole aqui.</span>
+            : <span className="at-claude__faca">No site ao lado, em <b>Chave secreta</b>, clique para revelar e copie. Ela começa com <b>sk_</b>. Cole aqui embaixo.</span>}
+          <span className="at-ativ__txt">{conta === 'asaas' ? 'A chave aparece uma vez só: copie antes de fechar a tela.' : 'Se a chave começar com sk_test_, as cobranças são de teste (de mentira) até você trocar pela de verdade.'}</span>
+          <div className="at-ligar__campo">
+            <label htmlFor="chave-pagamento-aqui" className="at-ligar__oculto">Chave do {conta === 'stripe' ? 'Stripe' : 'Asaas'}</label>
+            <input id="chave-pagamento-aqui" type="password" autoComplete="off" spellCheck={false} placeholder={conta === 'stripe' ? 'sk_…' : '$aact_…'} value={chave} onChange={(e) => setChave(e.target.value)} />
+            <Botao onClick={() => void enviarChavePagamento()} disabled={!chave.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
+          </div>
+          <span className="at-ativ__txt">A chave fica guardada {palavras().cofre}, nunca num arquivo. O Atlas nunca vê o seu dinheiro.</span>
+          <PlanoB desde={desde} onAbrir={() => void ponte.siteFora(conta)} />
         </>
       ) : conta === 'fly' && etapaFly === 'cartao' ? (
         <>

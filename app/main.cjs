@@ -188,8 +188,11 @@ const resend = criarResend({
 })
 // Avisos no celular para os clientes do cliente (29/11/2026): chaves no cofre, segredos e relógio no Supabase do cliente.
 const avisos = require('./adaptadores/avisos.cjs').criarAvisos({ raiz: obras.raiz(), cofre, apiSupabase: (m, c, corpo, token) => pedirApiSupabase(m, c, corpo, token), chamarFuncao: (ref, nome, corpo, token) => require('./adaptadores/no-ar-rede.cjs').chamarFuncao(ref, nome, corpo, token), emailDoDono: () => licenca.email() })
+// Pagamento da obra na conta do cliente (Stripe ou Asaas, 30/11/2026): a chave no cofre; webhook e segredos no "Colocar no ar".
+const pagamentoObra = require('./adaptadores/pagamento-obra.cjs').criarPagamentoObra({ raiz: obras.raiz(), cofre, apiSupabase: (m, c, corpo, token) => pedirApiSupabase(m, c, corpo, token), apiPagamento: (...a) => require('./adaptadores/no-ar-rede.cjs').pedirApiPagamento(...a), emailDoDono: () => licenca.email() })
 const noAr = criarNoAr({
   avisos,
+  pagamento: pagamentoObra,
   // Cada publicação do "Colocar no ar" entra na conta da Vercel do guarda da linha (publicacoes.cjs).
   aoPublicar: async (cwd) => {
     const r = await rodarProcesso('git', ['rev-parse', 'HEAD'], { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1' }), cwd, timeoutMs: 15_000 })
@@ -643,7 +646,7 @@ handle('atlas:contas:ligar', async (conta, b) => {
   return { codigo: r.codigo }
 })
 handle('atlas:contas:siteFora', (conta) => {
-  const u = { github: 'https://github.com/login/device', hosp: 'https://vercel.com/device', supabase: 'https://supabase.com/dashboard/account/tokens', fly: 'https://fly.io/dashboard/personal/tokens' }[String(conta)]
+  const u = { github: 'https://github.com/login/device', hosp: 'https://vercel.com/device', supabase: 'https://supabase.com/dashboard/account/tokens', fly: 'https://fly.io/dashboard/personal/tokens', asaas: 'https://www.asaas.com/', stripe: 'https://dashboard.stripe.com/apikeys' }[String(conta)]
   if (u) void shell.openExternal(u)
 })
 handle('atlas:contas:abrirChaves', (b) => navegador.abrirEndereco('https://supabase.com/dashboard/account/tokens', b))
@@ -654,6 +657,14 @@ handle('atlas:contas:abrirFly', (pagina, b) => {
   return navegador.abrirEndereco(u, b)
 })
 handle('atlas:contas:chaveFly', async (chave) => contasCli.guardarChaveFly(String(chave ?? '')))
+// Pagamento (30/11/2026): a pessoa cola a chave do Stripe ou do Asaas; o gateway sai do começo dela. Endereços fixos aqui.
+handle('atlas:contas:chavePagamento', async (chave) => pagamentoObra.guardarChave(String(chave ?? '')))
+handle('atlas:contas:pagamento', () => pagamentoObra.situacao())
+handle('atlas:contas:abrirPagamento', (gateway, b) => {
+  const u = { asaas: 'https://www.asaas.com/', stripe: 'https://dashboard.stripe.com/apikeys' }[String(gateway)]
+  if (!u) throw new Error('pagina-invalida')
+  return navegador.abrirEndereco(u, b)
+})
 // Resend: chave, domínio e verificação. Quando o domínio verifica, liga os e-mails de todas as obras já publicadas.
 handle('atlas:resend:situacao', () => resend.situacao())
 handle('atlas:resend:guardarChave', (chave) => resend.guardarChave(String(chave ?? '')))

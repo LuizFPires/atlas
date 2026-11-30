@@ -21,6 +21,9 @@ export const SITE_CODIGO = { github: 'https://github.com/login/device', hosp: 'h
 export const SITE_CHAVE_SUPABASE = 'https://supabase.com/dashboard/account/tokens'
 /** Fly.io (29/11/2026): só aparece quando uma obra pede. Criar a conta (com o GitHub), pôr o cartão e criar a chave. */
 export const SITE_FLY = 'https://fly.io/app/sign-up'
+/** Pagamento da obra (30/11/2026): a conta é do dono; ele escolhe uma das duas. */
+export const SITE_ASAAS = 'https://www.asaas.com/onboarding/createAccount'
+export const SITE_STRIPE = 'https://dashboard.stripe.com/register'
 /** A chave só vai com o notebook ligado: a fechadura dele muda quando o Atlas reabre, e a chave trancada com a antiga não abriria. */
 const SO_LIGADO = 'O notebook está desligado. Ligue o notebook (com o Atlas aberto) e mande a chave de novo: ela só vai com ele ligado, para chegar trancada com a fechadura certa.'
 const NOME_CONTA = { github: 'GitHub (o cofre do código)', hosp: 'Vercel (a vitrine)', supabase: 'Supabase (o caderno de dados)' } as const
@@ -41,11 +44,14 @@ function useEnviar(pedir: Pedir, ligado: boolean) {
 
 /** O Fly.io aparece quando uma obra pediu e ele ainda não está ligado. */
 const flyPedido = (nb: NotebookCelular | null | undefined) => !!nb?.pedidas?.includes('fly') && !nb?.contas?.fly?.ligado
+const pagamentoPedido = (nb: NotebookCelular | null | undefined) => !!nb?.pedidas?.includes('pagamento') && !nb?.contas?.pagamento?.ligado
 /** Faltam contas para a obra (GitHub, Vercel e Supabase, e o Fly.io quando uma obra pediu)? */
-export function contasFaltando(nb: NotebookCelular | null | undefined): ('github' | 'hosp' | 'supabase' | 'fly')[] {
+export function contasFaltando(nb: NotebookCelular | null | undefined): ('github' | 'hosp' | 'supabase' | 'fly' | 'pagamento')[] {
   if (!nb?.contas) return []
-  const de = (['github', 'hosp', 'supabase'] as const).filter((c) => !nb.contas![c].ligado)
-  return flyPedido(nb) ? [...de, 'fly'] : de
+  const de: ('github' | 'hosp' | 'supabase' | 'fly' | 'pagamento')[] = (['github', 'hosp', 'supabase'] as const).filter((c) => !nb.contas![c].ligado)
+  if (flyPedido(nb)) de.push('fly')
+  if (pagamentoPedido(nb)) de.push('pagamento')
+  return de
 }
 
 // ── Contas do notebook ──
@@ -53,6 +59,8 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
   const { indo, fazer, avisos, setErro } = useEnviar(pedir, ligado)
   const [chave, setChave] = useState('')
   const [chaveFly, setChaveFly] = useState('')
+  const [chavePag, setChavePag] = useState('')
+  const idPag = useId()
   const [copiado, setCopiado] = useState(false)
   const idChave = useId()
   const idFly = useId()
@@ -66,6 +74,15 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
     const cifra = await cifrarParaNotebook(notebook.chave, t)
     await fazer('chave_conta', { conta: 'supabase', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
     setChave('')
+  }
+  const mandarChavePag = async () => {
+    const t = chavePag.trim()
+    if (!/^((sk|rk)_(test|live)_[A-Za-z0-9]{20,}|\$aact_[A-Za-z0-9_=+/:.-]{20,})$/.test(t)) { setErro('Essa não parece a chave secreta do Asaas ($aact_…) nem do Stripe (sk_…). Copie de novo no site.'); return }
+    if (!ligado) { setErro(SO_LIGADO); return }
+    if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
+    const cifra = await cifrarParaNotebook(notebook.chave, t)
+    await fazer('chave_conta', { conta: 'pagamento', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
+    setChavePag('')
   }
   const mandarChaveFly = async () => {
     const t = chaveFly.trim()
@@ -122,6 +139,19 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
                 <div className="cel-campo"><label htmlFor={idFly} className="cel-rotulo">Chave do Fly.io</label><input id={idFly} value={chaveFly} onChange={(e) => setChaveFly(e.target.value)} autoComplete="off" spellCheck={false} placeholder="FlyV1 fm2_…" /></div>
                 {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
                 <button type="button" className="cel-botao" disabled={indo || !chaveFly.trim() || !ligado} onClick={() => void mandarChaveFly()}>Mandar a chave do Fly.io para o notebook</button>
+              </>}
+            </section>
+          )}
+          {c && (pagamentoPedido(notebook) || c.pagamento?.ligado) && (
+            <section className="cel-cartao cel-contas__item" aria-label="Pagamento (onde o dinheiro das vendas cai)">
+              <span className="cel-forte">Pagamento (onde o dinheiro das vendas cai)</span>
+              {c.pagamento?.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada: {c.pagamento.gateway === 'stripe' ? 'Stripe' : 'Asaas'}{c.pagamento.teste ? ' (modo de teste)' : ''}</span> : <>
+                <span className="cel-sub">Uma obra sua cobra online. O dinheiro cai numa conta sua, no seu nome: escolha uma. O Asaas é brasileiro, com Pix (recomendado). 1. Abra o site e crie a conta. 2. Gere a chave (no Asaas: Integrações, Chaves de API; no Stripe: Chave secreta). 3. Cole aqui.</span>
+                <a className="cel-botao cel-botao--sec" href={SITE_ASAAS} target="_blank" rel="noopener noreferrer">Abrir o site do Asaas ↗</a>
+                <a className="cel-botao cel-botao--sec" href={SITE_STRIPE} target="_blank" rel="noopener noreferrer">Abrir o site do Stripe ↗</a>
+                <div className="cel-campo"><label htmlFor={idPag} className="cel-rotulo">Chave do pagamento</label><input id={idPag} value={chavePag} onChange={(e) => setChavePag(e.target.value)} autoComplete="off" spellCheck={false} placeholder="$aact_… ou sk_…" /></div>
+                {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                <button type="button" className="cel-botao" disabled={indo || !chavePag.trim() || !ligado} onClick={() => void mandarChavePag()}>Mandar a chave do pagamento para o notebook</button>
               </>}
             </section>
           )}

@@ -197,7 +197,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   // Ficha "conta desligada" dentro da obra: liga de novo e volta para a obra.
   const [religandoConta, setReligandoConta] = useState(false)
   // Conta nova que a obra pediu (Fly.io, 29/11/2026): a trilha das contas abre só com ela e volta para onde estava.
-  const [contaNova, setContaNova] = useState<{ conta: ContaNova; volta: 'posobra' | 'noar' } | null>(null)
+  const [contaNova, setContaNova] = useState<{ conta: ContaNova; volta: 'posobra' | 'noar'; trocar?: boolean } | null>(null)
   // Conta religada (27/11/2026): faixa "X ligado de novo. A obra continuou sozinha." e o painel "Publicar agora".
   const [contaVoltou, setContaVoltou] = useState<{ pasta: string; servicos: string[]; continuou: boolean } | null>(null)
   const [publicarAgoraAberto, setPublicarAgoraAberto] = useState(false)
@@ -512,14 +512,22 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   let conteudo: ReactNode
   const sairDaContaNova = (ligou: boolean) => {
     if (!contaNova) return
-    if (ligou) esquecerContas([contaNova.conta])
+    if (ligou) esquecerContas([contaNova.conta === 'fly' ? 'fly' : 'pagamento'])
     const volta = contaNova.volta
     setContaNova(null)
     if (volta === 'noar') { setFluxo('publicar'); setAtivo('obra') } else setAtivo('posobra')
   }
-  const ligadaNova = (conta: ContaNova) => (ponteLigar ? ponteLigar.situacao().then((s) => (conta === 'fly' ? !!s.fly?.ligado : false)) : Promise.resolve(false))
-  const abrirContaNova = ponteLigar?.abrirFly ? (conta: ContaNova, volta: 'posobra' | 'noar') => setContaNova({ conta, volta }) : undefined
-  if (contaNova && obraAtual && ponteLigar) conteudo = <Contas key={`nova-${contaNova.conta}`} contas={ponteContas} ligar={ponteLigar} apenas={[contaNova.conta]} rotuloFim="Tudo ligado · Voltar →" navegador={modoFixture() ? undefined : ponte.navegador} onVoltar={() => sairDaContaNova(false)} onContinuar={() => sairDaContaNova(true)} onPedirAjuda={pedirAjudaPasso} />
+  const ligadaNova = (conta: ContaNova) => (!ponteLigar ? Promise.resolve(false)
+    : conta === 'fly' ? ponteLigar.situacao().then((s) => !!s.fly?.ligado)
+      : (ponteLigar.situacaoPagamento?.() ?? Promise.resolve(null)).then((p) => !!p && p.ligado && p.gateway === conta))
+  // Só abre a conta que este Atlas sabe ligar (o processo principal antigo não tem os canais novos).
+  const abrirContaNova = ponteLigar ? (conta: ContaNova, volta: 'posobra' | 'noar') => {
+    if (!(conta === 'fly' ? ponteLigar.abrirFly : ponteLigar.chavePagamento)) return
+    // Pagamento já ligado (trocar a chave de teste pela de verdade): abre direto no "ligar".
+    if (conta === 'fly') { setContaNova({ conta, volta }); return }
+    void ligadaNova(conta).then((ja) => setContaNova({ conta, volta, trocar: ja }))
+  } : undefined
+  if (contaNova && obraAtual && ponteLigar) conteudo = <Contas key={`nova-${contaNova.conta}`} contas={ponteContas} ligar={ponteLigar} apenas={[contaNova.conta]} jaExistem={contaNova.trocar} trocar={contaNova.trocar} rotuloFim="Tudo ligado · Voltar →" navegador={modoFixture() ? undefined : ponte.navegador} onVoltar={() => sairDaContaNova(false)} onContinuar={() => sairDaContaNova(true)} onPedirAjuda={pedirAjudaPasso} />
   else if (ativo === 'obras' && fluxo === 'trazer') conteudo = <TrazerPrototipo obras={ponteObras} importar={ponteImportar} onVoltar={() => setFluxo('lista')} onConcluir={async ({ pasta, nome }) => {
     // Luiz (26/11/2026): antes voltava para a tela inicial. Agora o protótipo trazido vira a versão 1 e a obra segue nas telas.
     await pontePrototipo.adotarImportado?.(pasta)

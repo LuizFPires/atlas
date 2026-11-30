@@ -113,6 +113,7 @@ const PEDIDO_VISTORIA = [
 const RE_SEM_PERMISSAO = /\b(401|403)\b|unauthori[sz]ed|forbidden|invalid access token/i
 const { RE_INSTAVEL, RE_BUILD } = require('./contas-cli.cjs')
 const { obraTemAvisos } = require('./avisos.cjs')
+const { obraTemPagamento } = require('./pagamento-obra.cjs')
 // A Vercel (plano grátis) recusa publicar quando não reconhece quem assinou a última mudança no GitHub (as mudanças da obra
 // saem assinadas pelo Atlas). Guilherme, 27/11/2026: "Deploy bloqueado".
 const RE_BLOQUEADO = /deployment (was )?blocked|commit author|contributing access|associate the committer|no git user associated|git author .{0,40}(access|member)/i
@@ -156,7 +157,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null }) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null }) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -468,6 +469,17 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, fly = null, f
       sub(e, 'Ligando os avisos no celular', { pct: 97 })
       try { vapid = (await avisos.preparar(pasta, ref, token)).publica; contar(e, 'Avisos no celular ligados.') } catch { e.avisos.push('Os avisos no celular não ficaram prontos agora. O sistema está no ar; o Atlas tenta de novo na próxima publicação.') }
     }
+    // Pagamento na conta do cliente (30/11/2026): webhook e segredos. Sem isso a cobrança não confirma: aqui o erro PARA.
+    if (pagamento && obraTemPagamento(cwd)) {
+      sub(e, 'Ligando os pagamentos na sua conta', { pct: 98 })
+      let r
+      try { r = await pagamento.preparar(pasta, ref, token) } catch (err) {
+        const m = String((err && err.message) || '')
+        throw Object.assign(new Error(/^pagamento-40[13]$/.test(m) ? 'pagamento-recusada' : m === 'pagamento-desligado' ? m : 'pagamento-webhook'), { passo: 'banco' })
+      }
+      contar(e, `Pagamentos ligados na sua conta do ${r.gateway === 'stripe' ? 'Stripe' : 'Asaas'}.`)
+      if (r.teste) e.avisos.push(`Os pagamentos estão em modo de teste: as cobranças não são de verdade. Para cobrar de verdade, toque em "Trocar a chave do pagamento", cole a chave de verdade do ${r.gateway === 'stripe' ? 'Stripe' : 'Asaas'} e coloque no ar de novo.`)
+    }
     contar(e, 'Banco pronto.')
     return { url: `https://${ref}.supabase.co`, chave, vapid }
   }
@@ -656,6 +668,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, fly = null, f
     try {
       // Obra com robô e o Fly.io ainda não ligado: só o "Colocar no ar" espera (nada sobe pela metade).
       if (ondeRobo(cwdDe(pasta)) && !(fly && (await flyLigado()))) throw Object.assign(new Error('fly-desligado'), { passo: 'robo' })
+      // Obra que cobra e a conta de pagamento (Stripe ou Asaas) ainda não ligada: idem.
+      if (pagamento && obraTemPagamento(cwdDe(pasta)) && !(await pagamento.situacao()).ligado) throw Object.assign(new Error('pagamento-desligado'), { passo: 'banco' })
       if (!pularVistoria) {
         marca('vistoria', 'agora')
         sub(e, 'Conferindo segurança, privacidade e acessos', { costume: [60, 180] })
@@ -775,7 +789,10 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, fly = null, f
       const precisaRobo = Boolean(ondeRobo(cwdDe(pasta)))
       let roboLigado = false
       if (precisaRobo) { try { roboLigado = Boolean(fly) && (await flyLigado()) } catch { roboLigado = false } }
-      const robo = { precisaRobo, roboLigado }
+      const precisaPagamento = Boolean(pagamento) && obraTemPagamento(cwdDe(pasta))
+      let pag = { ligado: false, gateway: null, teste: false }
+      if (precisaPagamento) { try { pag = await pagamento.situacao() } catch { pag = { ligado: false, gateway: null, teste: false } } }
+      const robo = { precisaRobo, roboLigado, ...(precisaPagamento ? { precisaPagamento, pagamentoLigado: pag.ligado === true, pagamentoGateway: pag.gateway, pagamentoTeste: pag.teste === true } : {}) }
       if (!fs.existsSync(path.join(cwdDe(pasta), 'supabase'))) return { precisaBanco: false, bancoNovo: false, contaLigada, bancosAtivos: null, ...robo }
       const bancoNovo = !lerRegistro(pasta).ref
       if (!contaLigada || !bancoNovo) return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos: null, ...robo }
