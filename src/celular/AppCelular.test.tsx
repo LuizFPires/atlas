@@ -508,3 +508,18 @@ describe('conta do pagamento pelo celular', () => {
     expect(n.pedidas).toEqual(['pagamento'])
   })
 })
+
+// M31: licença em inglês → o app do celular em inglês (a tela inteira e o lang da página). Lembra para a próxima abertura,
+// assim a tela de entrar também já sai em inglês.
+test('licença em inglês: o celular abre em inglês e lembra na próxima vez', async () => {
+  localStorage.clear()
+  const api = criarApiCelularFixture({ idioma: 'en' })
+  const { unmount } = render(<AppCelular api={api} intervalo={20} />)
+  expect(await screen.findByRole('heading', { name: 'My projects' })).toBeInTheDocument()
+  expect(document.documentElement.lang).toBe('en')
+  unmount()
+  api.sair()
+  render(<AppCelular api={api} intervalo={20} />)
+  expect(await screen.findByLabelText('Email used for your purchase')).toBeInTheDocument()
+  localStorage.clear(); document.documentElement.lang = 'pt-BR'
+})

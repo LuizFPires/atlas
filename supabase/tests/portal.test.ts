@@ -27,6 +27,13 @@ describe('portal — login próprio (item 1)', () => {
     expect((await chamar(m.ctx(), '/portal/eu', JWT_ANA)).status).toBe(200) // segundo acesso: pelo vínculo
   })
 
+  it('licença em inglês: /portal/eu diz o idioma (o app do celular abre em inglês, M31)', async () => {
+    const m = montarPortal()
+    await m.store.definirIdiomaLicenca('l1', 'en')
+    const r = await chamar(m.ctx(), '/portal/eu', JWT_ANA)
+    expect(await r.json()).toEqual({ nome: 'Ana', empresa: '', email: 'ana@loja.com', idioma: 'en' })
+  })
+
   it('e-mail sem compra não entra, e a resposta é igual à de "compra de outro login"', async () => {
     const m = montarPortal()
     const sem = await chamar(m.ctx(), '/portal/eu', JWT_INTRUSO)

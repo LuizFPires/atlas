@@ -63,7 +63,8 @@ export async function clienteLogado(d: DepsPortal, jwt: string, opcoes: { permit
 /** Quem sou eu (item 1): só o que a tela precisa para o cabeçalho. */
 export async function eu(d: DepsPortal, jwt: string) {
   const { cliente } = await clienteLogado(d, jwt)
-  return { nome: cliente.nome_tratamento, empresa: cliente.empresa ?? '', email: cliente.email_compra }
+  // M31: licença em inglês → o app do celular abre em inglês (sem o campo: português).
+  return { nome: cliente.nome_tratamento, empresa: cliente.empresa ?? '', email: cliente.email_compra, ...(await idiomaDoCliente(d, cliente.id)) }
 }
 
 export interface ContaPortal {

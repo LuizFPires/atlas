@@ -10,6 +10,7 @@ import { lerChavePublica } from '../app/cifra-celular'
 import { criarAppsProntosFixture, type PonteAppsProntos, type SegmentoApp, type SituacaoApps } from '../app/apps-prontos'
 import { configCompra } from '../web/compra'
 import type { TravaObra } from '../app/travas'
+import type { Idioma } from '../i18n/idioma'
 export type { TipoPedido }
 import { lerResumoTeste, montarResumoTeste, type ResumoTesteCelular } from '../app/teste-celular'
 
@@ -47,6 +48,8 @@ export interface ApiCelular {
   entrar(email: string, codigo: string): Promise<void>
   sair(): void
   nome(): Promise<string>
+  /** M31: o idioma da licença (inglês = o app do celular em inglês). Ausente = português. */
+  idioma?(): Promise<Idioma>
   estado(): Promise<EstadoCelular>
   obras(): Promise<ObraStatus[]>
   pedir(tipo: TipoPedido, obraId: string | null, dados: object): Promise<{ id: string; obra_id: string }>
@@ -84,6 +87,7 @@ export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
     async entrar(email, codigo) { const r = await portal.entrar(email, codigo); if (!r.ok) throw falha(r) },
     sair: () => portal.sair(),
     async nome() { const r = await portal.eu(); return r.ok ? r.perfil.nome : '' },
+    async idioma() { const r = await portal.eu(); return r.ok && r.perfil.idioma === 'en' ? 'en' : 'pt' },
     async estado() {
       if (!portal.celular) throw new Error('O Atlas no celular ainda não está disponível.')
       const r = await portal.celular()
@@ -133,7 +137,7 @@ export interface ApiCelularFixture extends ApiCelular {
   falharPedido(tipo: TipoPedido, mensagem: string): void
 }
 
-export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean } = {}): ApiCelularFixture {
+export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; idioma?: Idioma } = {}): ApiCelularFixture {
   let logado = opcoes.logado ?? true
   let ligado = opcoes.ligado ?? true
   const pedidos: Array<{ tipo: TipoPedido; obra_id: string; dados: object }> = []
@@ -185,6 +189,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     async entrar(_e, codigo) { if (!/^\d{6,8}$/.test(codigo.replace(/\D/g, ''))) throw new Error('Esse código não confere. Confira os números do e-mail.'); logado = true },
     sair() { logado = false },
     async nome() { return 'Zé' },
+    async idioma() { return opcoes.idioma ?? 'pt' },
     async estado() {
       await andar()
       return { computador: { ligado, visto_em: new Date().toISOString(), ocupado: ligado && [...projetos.values()].some((p) => p.fase === 'desenhando') ? 'Desenhando as telas' : null }, projetos: [...projetos.values()].map((p) => structuredClone(p)),

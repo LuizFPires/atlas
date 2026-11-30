@@ -8,7 +8,7 @@ import type { Personalizacao, PersonalizacaoLida } from './personalizacao'
 
 export type Resp<T = object> = ({ ok: true } & T) | { ok: false; mensagem: string }
 
-export interface PerfilPortal { nome: string; empresa: string; email: string }
+export interface PerfilPortal { nome: string; empresa: string; email: string; /** M31: só vem quando a licença é em inglês. */ idioma?: 'en' }
 
 /** O que a tela de /conta mostra (datas em ISO). Só campos seguros: o servidor nunca manda hash, ref do gateway nem dados de outro cliente. */
 export interface ContaPortal {
@@ -224,7 +224,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     },
     async eu() {
       const r = await servidor<PerfilPortal>('/portal/eu')
-      return r.ok ? { ok: true, perfil: { nome: r.nome ?? '', empresa: r.empresa ?? '', email: r.email ?? '' } } : r
+      return r.ok ? { ok: true, perfil: { nome: r.nome ?? '', empresa: r.empresa ?? '', email: r.email ?? '', ...(r.idioma === 'en' ? { idioma: 'en' as const } : {}) } } : r
     },
     async conta() {
       const r = await servidor<ContaPortal>('/portal/conta')
