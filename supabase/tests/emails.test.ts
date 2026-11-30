@@ -123,3 +123,13 @@ test('remetente de pessoa: "Luiz, do Atlas" com o endereço configurado', async 
   expect(remetentePessoal('ola@atlas-ia.app.br')).toBe('Luiz, do Atlas <ola@atlas-ia.app.br>')
   expect(remetentePessoal('lixo sem arroba')).toBe('lixo sem arroba')
 })
+
+// M31: cortesia para quem fala inglês.
+test('cortesia em inglês: e-mail inteiro em inglês, data americana e o link como veio', () => {
+  const m = montarCortesia({ nome: 'John Smith', validade_em: new Date('2026-12-05T20:00:00Z'), link: 'https://x.test/instalar?t=abc&idioma=en', link_expira_em: new Date('2026-11-23T12:00:00Z'), idioma: 'en' })
+  expect(m.assunto).toMatch(/^John, your link to install Atlas/)
+  expect(m.html).toContain('lang="en-US"')
+  expect(m.html).toContain('Dec 5, 2026')
+  expect(m.html).toContain('href="https://x.test/instalar?t=abc&amp;idioma=en"')
+  expect(m.texto).not.toMatch(/você|acesso|Oi/)
+})

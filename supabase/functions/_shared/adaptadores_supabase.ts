@@ -692,13 +692,13 @@ export async function enviarBoasVindas(email: string, d: { nome: string; empresa
 }
 
 /** Endereço de instalação de um link de uso único (o mesmo no e-mail da cortesia e no "Copiar link" do painel). */
-export function linkInstalar(token: string): string {
+export function linkInstalar(token: string, idioma?: 'en'): string {
   const base = urlPublica(Deno.env.get('ATLAS_INSTALAR_URL'), 'https://atlas-ia.app.br/instalar')
-  return `${base}?t=${encodeURIComponent(token)}`
+  return `${base}?t=${encodeURIComponent(token)}${idioma === 'en' ? '&idioma=en' : ''}` // M31: em inglês, a página de instalação em inglês
 }
 
-export async function enviarCortesia(email: string, d: { token: string; expira_em: Date; validade_em: Date; nome?: string }) {
-  const m = montarCortesia({ nome: d.nome, validade_em: d.validade_em, link_expira_em: d.expira_em, link: linkInstalar(d.token) })
+export async function enviarCortesia(email: string, d: { token: string; expira_em: Date; validade_em: Date; nome?: string; idioma?: 'en' }) {
+  const m = montarCortesia({ nome: d.nome, validade_em: d.validade_em, link_expira_em: d.expira_em, link: linkInstalar(d.token, d.idioma), idioma: d.idioma })
   await enviador({ para: email, assunto: m.assunto, texto: m.texto, html: m.html })
 }
 

@@ -249,7 +249,7 @@ function montarBoasVindasEn(d: DadosBoasVindas): EmailMontado {
   }
 }
 
-export interface DadosCortesia { validade_em: Date; /** Endereço de instalação com o token de uso único. */ link: string; /** Até quando o link vale. */ link_expira_em: Date; /** Nome de quem recebe (só o primeiro vai no assunto). */ nome?: string }
+export interface DadosCortesia { validade_em: Date; /** Endereço de instalação com o token de uso único. */ link: string; /** Até quando o link vale. */ link_expira_em: Date; /** Nome de quem recebe (só o primeiro vai no assunto). */ nome?: string; /** M31: cortesia para quem fala inglês. */ idioma?: 'pt' | 'en' }
 
 /** Quem assina os e-mails de acesso: uma pessoa (o Gmail trata carta de pessoa como conversa, não como propaganda). */
 export const ASSINATURA = 'Luiz, do Atlas'
@@ -270,6 +270,7 @@ const linkTexto = (href: string, rotulo: string) => `<a href="${esc(href)}" styl
 
 /** Cortesia liberada pelo gestor: avisa do acesso liberado, até quando vale e traz o link de instalação. Sem promessa de atendimento humano. */
 export function montarCortesia(d: DadosCortesia): EmailMontado {
+  if (d.idioma === 'en') return cortesiaEn(d)
   const link = linkSeguro(d.link)
   const validade = d.validade_em.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }) // dd/mm/aaaa
   const ate = quando(d.link_expira_em)
@@ -347,6 +348,41 @@ export function montarConfirmacaoDegustacao(d: DadosConfirmacaoDegustacao): Emai
       ...avisoClaudeTexto(),
       '',
       AJUDA,
+    ].join('\n'),
+    html,
+  }
+}
+
+// M31: a mesma carta da cortesia, para quem fala inglês (data americana, hora de Nova York, avisos em inglês).
+function cortesiaEn(d: DadosCortesia): EmailMontado {
+  const link = linkSeguro(d.link)
+  const validade = d.validade_em.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })
+  const ate = quandoEn(d.link_expira_em)
+  const primeiro = soLetras(d.nome ?? '').split(' ')[0] ?? ''
+  const oi = primeiro ? `Hi, ${primeiro}!` : 'Hi!'
+  const html = carta([
+    esc(oi),
+    `I’ve given you access to Atlas, valid until <b>${esc(validade)}</b>. Atlas is the way to build the software for your business without coding. On ${esc(validade)} the access ends on its own and nothing is left to pay.`,
+    `Open this email <b>on the computer where you’ll work</b> and click the link: ${link ? linkTexto(link, 'Install Atlas on this computer') : '(link unavailable)'}. It takes about 10 minutes.`,
+    [`${AVISO_WINDOWS_EN.titulo}:`, ...AVISO_WINDOWS_EN.linhas].map(esc).join('<br>'),
+    [`${AVISO_CLAUDE_EN.titulo}.`, ...AVISO_CLAUDE_EN.linhas].map(esc).join('<br>'),
+    'In Atlas you don’t need to type: just press the microphone and talk.',
+    `The link works once and is valid until ${esc(ate)}. If you got more than one email with a link, use the newest one: the older ones stop working.`,
+    esc(AJUDA_EN),
+    'Best,<br>Luiz, from Atlas',
+  ]).replace('<html lang="pt-BR">', '<html lang="en-US">')
+  return {
+    assunto: `${primeiro ? `${primeiro}, your` : 'Your'} link to install Atlas (until ${validade.replace(/, \d{4}$/, '')})`,
+    texto: [
+      oi, '',
+      `I’ve given you access to Atlas, valid until ${validade}. On ${validade} the access ends on its own, with nothing for you to do.`, '',
+      'Open this email on the computer where you’ll work and click the link below (it takes about 10 minutes):',
+      d.link, '',
+      `The link works once and is valid until ${ate}. If you got more than one email with a link, use the newest one: the older ones stop working.`, '',
+      `${AVISO_CLAUDE_EN.titulo}.`, ...AVISO_CLAUDE_EN.linhas, '',
+      `${AVISO_WINDOWS_EN.titulo}:`, ...AVISO_WINDOWS_EN.linhas, '',
+      AJUDA_EN, '',
+      'Best,', 'Luiz, from Atlas',
     ].join('\n'),
     html,
   }

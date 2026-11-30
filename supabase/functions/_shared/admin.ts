@@ -15,9 +15,9 @@ export interface DepsAdmin extends Deps {
   /** Allowlist de admins (ATLAS_ADMIN_EMAILS, separada por vírgula). */
   emailsAdmin: readonly string[]
   /** Envia o e-mail da cortesia (link de instalação de uso único). Produção: adaptador de e-mail (Resend). Ausente = não envia (email_enviado: false). */
-  enviarCortesia?: (email: string, dados: { token: string; expira_em: Date; validade_em: Date; nome?: string }) => Promise<void>
+  enviarCortesia?: (email: string, dados: { token: string; expira_em: Date; validade_em: Date; nome?: string; idioma?: 'en' }) => Promise<void>
   /** O mesmo endereço de instalação que vai no e-mail (para o gestor copiar e mandar por outro caminho, ex.: WhatsApp). */
-  linkInstalar?: (token: string) => string
+  linkInstalar?: (token: string, idioma?: 'en') => string
 }
 
 export interface IdentidadeAdmin { auth_user_id: string; email: string }
@@ -218,7 +218,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * Tudo é validado AQUI: e-mail válido, vencimento no futuro e até CORTESIA_MAX_DIAS dias. Idempotente (mesmo e-mail renova a cortesia).
  * E-mail que já tem licença paga não é alterado. Fica registrado em ocorrencias_admin (quem, quando, até quando).
  */
-export async function liberarCortesia(d: DepsAdmin, jwt: string, a: { email: unknown; validade_em: unknown; nome?: unknown; silencioso?: unknown }) {
+export async function liberarCortesia(d: DepsAdmin, jwt: string, a: { email: unknown; validade_em: unknown; nome?: unknown; silencioso?: unknown; idioma?: unknown }) {
   const adm = await adminLogado(d, jwt)
   const email = typeof a.email === 'string' ? norm(a.email) : ''
   if (email.length > 254 || !EMAIL_RE.test(email)) throw new ErroRegra('email_invalido', 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.', 400)
@@ -228,12 +228,16 @@ export async function liberarCortesia(d: DepsAdmin, jwt: string, a: { email: unk
   const agora = d.agora()
   if (validade.getTime() <= agora.getTime()) throw new ErroRegra('validade_no_passado', 'A data de vencimento precisa ser no futuro.', 400)
   if (validade.getTime() > agora.getTime() + CORTESIA_MAX_DIAS * 24 * 3600_000) throw new ErroRegra('validade_longe_demais', `A cortesia pode durar no máximo ${CORTESIA_MAX_DIAS} dias.`, 400)
+  // M31: cortesia para quem fala inglês (sem o campo: português, como sempre).
+  if (a.idioma !== undefined && a.idioma !== 'pt' && a.idioma !== 'en') throw new ErroRegra('idioma_invalido', 'Escolha o idioma: português ou inglês.', 400)
   const nome = limparMotivo(a.nome).slice(0, 80) || 'Convidado'
   const r = await d.store.criarCortesia({ email, nome, validade_em: validade, agora })
   if (r.resultado === 'ja_tem_paga') throw new ErroRegra('ja_tem_licenca_paga', 'Essa pessoa já tem uma licença paga. Não precisa de cortesia.', 409)
+  if (a.idioma === 'en' || a.idioma === 'pt') await d.store.definirIdiomaLicenca(r.licenca.id, a.idioma)
+  const idioma = (await d.store.idiomaDaLicenca(r.licenca.id)) === 'en' ? 'en' as const : undefined
   await d.store.inserirOcorrencia({ cliente_id: r.licenca.cliente_id, tipo: 'cortesia', descricao: `Cortesia ${r.resultado === 'criada' ? 'liberada' : 'renovada'} até ${validade.toISOString()}`, autor: adm.email, resolvida: true, criada_em: agora })
   // silencioso (estender prazo): só suprime o aviso; as validações acima valem igual. Só o booleano true conta.
-  const envio = a.silencioso === true ? { email_enviado: false, link: null } : await enviarEmailCortesia(d, email, validade, nome)
+  const envio = a.silencioso === true ? { email_enviado: false, link: null } : await enviarEmailCortesia(d, email, validade, nome, idioma)
   return { ok: true, nova: r.resultado === 'criada', licenca_id: r.licenca.id, validade_em: validade, ...envio }
 }
 
@@ -243,7 +247,7 @@ export async function liberarCortesia(d: DepsAdmin, jwt: string, a: { email: unk
  * Devolve também o link (o mesmo do e-mail) para o gestor copiar: o e-mail pode cair no spam (Luiz, 26/11/2026). Ele sai mesmo
  * se o envio falhar; só não sai se o link nem chegou a ser gerado.
  */
-async function enviarEmailCortesia(d: DepsAdmin, email: string, validade: Date, nome?: string): Promise<{ email_enviado: boolean; link: string | null }> {
+async function enviarEmailCortesia(d: DepsAdmin, email: string, validade: Date, nome?: string, idioma?: 'en'): Promise<{ email_enviado: boolean; link: string | null }> {
   if (!d.enviarCortesia) return { email_enviado: false, link: null }
   let etapa = 'gerar_link'
   let link: string | null = null
@@ -251,9 +255,9 @@ async function enviarEmailCortesia(d: DepsAdmin, email: string, validade: Date, 
     // Só o link mais novo vale (Luiz, 23/11/2026): fecha os abertos e grava o novo na mesma operação.
     const { token, expira_em, registro } = await prepararLink(d, email)
     await d.store.trocarLinks(registro, d.agora())
-    link = d.linkInstalar ? d.linkInstalar(token) : null
+    link = d.linkInstalar ? d.linkInstalar(token, idioma) : null
     etapa = 'enviar'
-    await d.enviarCortesia(email, { token, expira_em, validade_em: validade, nome: nome && nome !== 'Convidado' ? nome : undefined })
+    await d.enviarCortesia(email, { token, expira_em, validade_em: validade, nome: nome && nome !== 'Convidado' ? nome : undefined, ...(idioma ? { idioma } : {}) })
     return { email_enviado: true, link }
   } catch (e) {
     // Só a etapa e o nome do erro (curto, sem mensagem): a mensagem poderia carregar token, chave ou e-mail.
@@ -273,7 +277,8 @@ export async function reenviarCortesia(d: DepsAdmin, jwt: string, a: { email: un
   if (!lic || lic.tipo !== 'cortesia' || lic.status !== 'ativa' || cortesiaVencida(lic, d.agora()) || !lic.validade_em) {
     throw new ErroRegra('sem_cortesia', 'Não há uma cortesia ativa para esse e-mail. Libere a cortesia primeiro.', 404)
   }
-  return { ok: true, ...(await enviarEmailCortesia(d, email, lic.validade_em, cli.nome_tratamento ?? undefined)) }
+  const idioma = (await d.store.idiomaDaLicenca(lic.id)) === 'en' ? 'en' as const : undefined
+  return { ok: true, ...(await enviarEmailCortesia(d, email, lic.validade_em, cli.nome_tratamento ?? undefined, idioma)) }
 }
 
 /** Até quantos dias depois de vencer a cortesia ainda aparece na lista (para renovar e mandar um link novo). */
