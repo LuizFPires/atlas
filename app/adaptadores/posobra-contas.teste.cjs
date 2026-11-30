@@ -50,3 +50,22 @@ test('executar com o Fly.io: o milestone novo ganha a tarefa FIXA do robô (past
   await outro.p.executar('obra', PEDIDO, { ...plano, contasNovas: [] })
   assert.doesNotMatch(fs.readFileSync(path.join(outro.raiz, 'obra', 'PLAN.md'), 'utf8'), /Robô:/)
 })
+
+// Avisos no celular (quadro AvisosPedir, aprovado em 29/11/2026): grátis, sem conta nova; o milestone segue o contrato da skill.
+test('entender: o Claude diz quando a mudança manda aviso no celular (avisoCelular)', async () => {
+  const { p, eventos } = montar({ entendi: 'Você quer lembrete. Vou:', passos: ['Perguntar quem quer'], minutos: 30, avisoCelular: true })
+  const r = await p.entender('obra', PEDIDO)
+  assert.equal(r.avisoCelular, true)
+  assert.match(eventos.claude[0].o.entrada, /avisoCelular/)
+  const sem = montar({ entendi: 'Você quer cor. Vou:', passos: ['Trocar'], minutos: 5, avisoCelular: 'sim' })
+  assert.equal('avisoCelular' in (await sem.p.entender('obra', PEDIDO)), false)
+})
+
+test('executar com aviso no celular: o milestone ganha a tarefa FIXA que manda seguir o contrato da skill notificacoes', async () => {
+  const plano = { entendi: 'Você quer lembrete. Vou:', passos: ['Perguntar quem quer'], minutos: 30, avisoCelular: true }
+  const { p, raiz } = montar(plano)
+  await p.executar('obra', PEDIDO, plano)
+  const md = fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8')
+  assert.ok(validarPlanObra(md).ok, JSON.stringify(validarPlanObra(md).erros))
+  assert.match(md, /- \[ \] Avisos: .*skill notificacoes.*avisos-enviar/)
+})

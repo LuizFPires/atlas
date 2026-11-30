@@ -325,3 +325,14 @@ describe('conta nova pedida pela mudança', () => {
     expect(screen.queryByRole('region', { name: 'Esta mudança precisa de uma conta nova' })).not.toBeInTheDocument()
   })
 })
+
+// Quadro AvisosPedir (aprovado em 29/11/2026): a mudança que manda aviso no celular diz que é grátis e sem conta nova.
+test('aviso no celular: o plano explica que é grátis, sem conta nova, e que no iPhone precisa da tela de início', async () => {
+  const { user } = montar()
+  await user.type(screen.getByRole('textbox'), 'Quero mandar um lembrete um dia antes do horário')
+  await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
+  const card = await screen.findByRole('note', { name: 'Aviso no celular' })
+  expect(within(card).getByText('AVISO NO CELULAR · GRÁTIS, SEM CONTA NOVA')).toBeInTheDocument()
+  expect(within(card).getByText(/No iPhone, o aviso chega quando o cliente instala o sistema na tela de início/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Pode fazer' })).toBeEnabled()
+})
