@@ -14,3 +14,16 @@ test('useTextos escolhe o dicionário do idioma do provedor (sem provedor: portu
   rerender(<ProvedorIdioma value="en"><Oi /></ProvedorIdioma>)
   expect(screen.getByText('Hi')).toBeInTheDocument()
 })
+
+test('em inglês a tela passa pelo dicionário; em português nada muda', async () => {
+  const { usarIdiomaNaTela } = await import('./app')
+  const { container } = render(<main><button type="button">Nova obra</button><p>Minhas obras</p></main>)
+  expect(usarIdiomaNaTela('pt', container)).toBeUndefined()
+  expect(screen.getByRole('button', { name: 'Nova obra' })).toBeInTheDocument()
+  const desligar = usarIdiomaNaTela('en', container)
+  expect(screen.getByRole('button', { name: 'New project' })).toBeInTheDocument()
+  expect(screen.getByText('My projects')).toBeInTheDocument()
+  expect(document.documentElement.lang).toBe('en')
+  desligar?.()
+  usarIdiomaNaTela('pt', container)
+})

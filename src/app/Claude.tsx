@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, Icone } from '../ui'
+import { useIdioma } from '../i18n/app'
 import { LateralPassos } from './Ativacao'
 import { explicarPlano, mostrarConviteMax, NOME_PLANO, TEXTO_CONVITE_MAX } from './claude-plano'
 import type { EstadoClaude, PonteClaude } from './ponte-claude'
@@ -27,6 +28,7 @@ interface Props {
  * Code, o Atlas nunca vê senha, código nem token.
  */
 export function Claude({ claude, onContinuar, onPedirAjuda, sondagemMs = 15000, esperaMs = 2000 }: Props) {
+  const emPortugues = useIdioma() === 'pt'
   const [esperando, setEsperando] = useState(false)
   const [ajuda, setAjuda] = useState(false)
   const [video, setVideo] = useState(false)
@@ -162,7 +164,8 @@ export function Claude({ claude, onContinuar, onPedirAjuda, sondagemMs = 15000, 
                     <li>O seu navegador abre a página do Claude. Clique em Autorizar (lá aparece em inglês: <b>Authorize</b>). Se pedir para entrar, use a conta que você assina.</li>
                     <li>Volte aqui: o Atlas percebe sozinho e segue.</li>
                   </ol>
-                  <span className="at-claude__palavra"><Icone nome="ajuda" tamanho={16} /> <b>Authorize</b> quer dizer <b>&quot;Autorizar&quot;</b></span>
+                  {/* M31: em inglês o botão já se chama Authorize; a dica de tradução só faz sentido em português. */}
+                  {emPortugues && <span className="at-claude__palavra"><Icone nome="ajuda" tamanho={16} /> <b>Authorize</b> quer dizer <b>&quot;Autorizar&quot;</b></span>}
                 </div>
                 {esperando && <p role="status" className="at-claude__esperando"><span className="at-claude__ponto" aria-hidden="true" />Esperando você clicar em Autorizar no navegador…</p>}
                 {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}

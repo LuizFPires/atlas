@@ -5,7 +5,7 @@ import { prepararVozAntes } from '../ui/voz-motor'
 import { Shell, type IdTela } from '../shell/Shell'
 import { ImagemAssinatura } from '../marca/Marca'
 import { Ativacao } from './Ativacao'
-import { idiomaAntesDeAtivar, ProvedorIdioma } from '../i18n/app'
+import { idiomaAntesDeAtivar, ProvedorIdioma, usarIdiomaNaTela } from '../i18n/app'
 import type { Idioma } from '../i18n/idioma'
 import { Claude } from './Claude'
 import type { PedidoAjudaPasso } from './ajuda-passo'
@@ -355,6 +355,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const tokenLink = tokenDoLink || tokenColado
   // M31: o idioma do app. Antes de ativar, português (ou o da licença, assim que o link do e-mail é conferido); depois, o da licença (fixo).
   const [idioma, setIdioma] = useState<Idioma>(() => idiomaAntesDeAtivar())
+  // M31: em inglês, a tela inteira passa pelo dicionário (src/i18n/en) antes de ser pintada.
+  useEffect(() => usarIdiomaNaTela(idioma), [idioma])
   const ativacao = useMemo<AtivacaoApi>(
     () => {
       const base = api ?? (modoFixture() ? criarAtivacaoFixture(ponte) : (() => {
