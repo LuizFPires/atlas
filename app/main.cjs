@@ -361,13 +361,15 @@ handle('atlas:modos:gravar', (pasta, modo) => modos.gravar(String(pasta), String
 
 // Planejar e iniciar a construção (PLAN.md + linha de produção do kit na pasta da obra).
 handle('atlas:construcao:planejar', (pasta, nome) => construcao.planejar(String(pasta), String(nome)))
-handle('atlas:construcao:iniciar', async (pasta, nome, modo, etapas, como) => {
+handle('atlas:construcao:iniciar', async (pasta, nome, modo, etapas, como, caps) => {
   await garantirObra(String(pasta))
-  const r = await construcao.iniciar(String(pasta), String(nome), String(modo), Array.isArray(etapas) ? etapas : [], como ? String(como) : null)
+  const r = await construcao.iniciar(String(pasta), String(nome), String(modo), Array.isArray(etapas) ? etapas : [], como ? String(como) : null, Array.isArray(caps) ? caps.map(String) : undefined)
   // O cronograma (e com ele o Desempenho) nasce junto com a construção, não quando alguém abre a aba (27/11/2026).
   painel.cronograma(String(pasta)).catch(() => {})
   return r
 })
+// O que o sistema tem (quadro CapUsar, 29/11/2026): o registro que a obra ganhou ao começar.
+handle('atlas:capacidades:ler', (pasta) => require('./adaptadores/capacidades.cjs').criarCapacidades({ raiz: obras.raiz() }).ler(String(pasta)))
 // M51: quem está trabalhando e quem espera na fila (com o prazo que falta, para o front mostrar o que muda em cada caminho).
 handle('atlas:fila:estado', async () => {
   const comPrazo = async (pasta) => { let e = null; try { e = await painel.ler(pasta) } catch { /* sem estado */ } return { pasta, nome: nomeDaObra(pasta), restanteMin: e && Number.isFinite(e.restanteMin) ? e.restanteMin : null } }

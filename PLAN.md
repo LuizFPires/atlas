@@ -977,3 +977,18 @@ tela: prototipo-quadro: AvisosPedir, AvisosCliente, AvisosUsar
 
 Notas: Pedido do Luiz (29/11/2026, 21:36 a 21:45; caminho 1 escolhido e protótipo aprovado no quadro). WhatsApp oficial fica para depois, como conta nova que só aparece quando a obra precisa (igual ao Fly.io). DIVERGÊNCIAS DO PROTÓTIPO: (1) o quadro AvisosUsar mostra "Amanhã · 12 às 18h" e "de 41 clientes"; o Atlas mostra "Falhas hoje" e "de N que responderam", porque só sabe o que está nas tabelas dos avisos (quem não respondeu não fica registrado). (2) O botão "Mudar um texto" saiu: mudar o texto de um aviso se pede em Pedir mudança. (3) Os avisos aparecem na ordem do nome (id) do aviso. DECISÕES MINHAS (para o Luiz conferir): (a) as chaves dos avisos ficam no cofre DESTE computador; se a obra for publicada de outro computador, nascem chaves novas e quem já aceitou precisa aceitar de novo; (b) o relógio manda um token próprio dos avisos (só dispara a função), gravado no agendamento do Supabase do cliente; (c) os canais do painel dos avisos ficam só no computador, com o motivo em celular-cobertura.ts: pelo celular, o dono pede a mudança dos avisos em Pedir mudança.
 
+## Milestone 88 — O que o sistema vai ter (entrada, avisos, pagamento e privacidade)
+peso: 2
+spec: SPEC.md
+tela: prototipo-quadro: CapAprovar, CapPagamento, CapUsar
+- [x] Antes de começar: cartão "O que o seu sistema vai ter", com o que é e quanto custa; o que o Atlas viu nas telas e regras aprovadas vem ligado
+- [x] Ligar ou desligar: o que uma escolha exige vem junto e fica preso (pagamento traz a entrada das pessoas); a privacidade vem sempre
+- [x] A etapa só de avisos ou só de pagamento sai quando o dono desliga; a capacidade ligada sem etapa ganha uma (antes da publicação)
+- [x] Começar a obra grava a escolha: linha fixa no PLAN da obra (o que tem, com a skill, e o que ficou fora), tarefa no 1º milestone e .atlas/capacidades.json
+- [x] Usar o sistema: "O que o seu sistema tem", com "Quero isso →" abrindo o Pedir mudança já escrito
+- [x] Pelo celular: construir usa o que o Atlas viu nas telas
+- [ ] Conta do Stripe ou do Asaas no "Colocar no ar" quando a obra tem pagamento (conta nova que só aparece quando precisa, igual ao Fly.io)
+- [ ] Conferir no Windows e no Mac com uma obra de verdade
+
+Notas: Pedido do Luiz (29/11/2026, 23:01 a 23:27; protótipo aprovado no quadro, "Aprovado. Siga"). DIVERGÊNCIAS DO PROTÓTIPO: (1) a previsão de dias continua a do plano montado (não muda quando uma etapa entra ou sai); (2) no CapUsar os itens mostram "TEM" sem os números (quantas pessoas entram, quantos aceitaram): os números dos avisos estão na tela Avisos. DECISÕES MINHAS (para o Luiz conferir): (a) o Atlas acha o que o sistema vai ter pelas palavras das telas e das regras aprovadas (login, senha, cadastro; lembrete, notificação; pagamento, Pix, cartão, sinal); (b) a etapa de login nunca sai sozinha (costuma ser a base da obra); (c) desligar a entrada das pessoas depois de vista nas telas é permitido: o PLAN diz "Fora desta obra" e a linha não constrói; (d) obra começada antes desta escolha não mostra o cartão no Usar o sistema; (e) a conta do Stripe ou do Asaas ainda não abre sozinha no Colocar no ar: fica como próxima tarefa deste milestone.
+

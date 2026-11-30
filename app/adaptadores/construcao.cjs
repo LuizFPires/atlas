@@ -50,6 +50,7 @@ const { lerPlanoDoTexto } = require('./painel.cjs')
 const { retratoDaObra, consumoDoResultado, registrarConsumo } = require('./retrato-obra.cjs')
 const { argsEnxutos } = require('./recursos-claude.cjs')
 const { montarPlanMd, validarPlanNovo, comoDado } = require('./plan-md.cjs')
+const capacidades = require('./capacidades.cjs')
 const { ehModoObra, gravarRecomendadoGlobal } = require('./modo.cjs')
 const { detectarCota } = require('./cota.cjs')
 const { limparFala } = require('./vigia.cjs')
@@ -456,8 +457,9 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       if (r.codigo !== 0) throw new Error('claude-falhou')
       let texto = r.saida
       try { const j = JSON.parse(r.saida); if (j && typeof j.result === 'string') texto = j.result } catch { /* saída já era o texto */ }
-      const etapas = etapasDoTexto(texto)
-      return { etapas, previsao: previsaoPorEtapas(etapas.length) }
+      const etapas = capacidades.marcarEtapas(etapasDoTexto(texto))
+      // O que o sistema vai ter (quadro CapAprovar): o que as telas e as regras aprovadas pedem; o dono confere e muda.
+      return { etapas, previsao: previsaoPorEtapas(etapas.length), capacidades: capacidades.detectar(cwd, etapas) }
     },
 
     /** M51: as obras com a linha rodando agora (o front mostra quem está trabalhando ao oferecer fila / juntas / esta primeiro). */
@@ -467,7 +469,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
      * `como` (M51): o que fazer se outra obra já estiver trabalhando — 'fila', 'juntas' ou 'primeiro'. Sem `como` e com outra obra
      * trabalhando: 'outra-obra-trabalhando' (o front pergunta ao cliente, mostrando o que muda em cada caminho). Nada é gravado.
      */
-    async iniciar(pasta, obraNome, modo, etapas, como = null) {
+    async iniciar(pasta, obraNome, modo, etapas, como = null, caps = undefined) {
       if (!ehModoObra(modo)) throw new Error('modo-invalido')
       if (!Array.isArray(etapas) || etapas.length === 0 || etapas.length > MAX_ETAPAS) throw new Error('sem-etapas')
       const cwd = pastaDaObra(raiz, pasta)
@@ -484,7 +486,9 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
         const frente = outras()
         if (frente.length > 0 && !como) throw new Error('outra-obra-trabalhando')
         if (fs.existsSync(arquivoPlan)) throw new Error('ja-iniciada')
-        const plan = montarPlanMd(obraNome, etapas)
+        // Capacidades escolhidas pelo dono (29/11/2026): linha e tarefa FIXAS no PLAN; sem a escolha (Atlas antigo), como antes.
+        const tem = Array.isArray(caps) ? capacidades.escolhaValida(caps) : null
+        const plan = montarPlanMd(obraNome, etapas, tem ? { linha: capacidades.linhaDoPlan(tem), tarefa: `- [ ] Capacidades: seguir as skills ${tem.join(', ')} (o que o dono escolheu antes de começar)` } : null)
         if (!validarPlanNovo(plan).ok) throw new Error('plan-invalido') // porteiro do formato do painel
         // PLAN primeiro (wx: nunca sobrescreve); se algo falhar depois, desfaz tudo para não deixar a obra meio-iniciada.
         try { criarArquivoExclusivo(arquivoPlan, plan) } catch (e) { throw new Error(e && e.code === 'EEXIST' ? 'ja-iniciada' : 'plan-nao-gravado') }
@@ -493,6 +497,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
         try { antes = fs.readFileSync(recomendado, 'utf8') } catch { /* não existia */ }
         try {
           await modos.gravar(pasta, modo)
+          if (tem) capacidades.criarCapacidades({ raiz }).gravar(pasta, tem)
           gravarRecomendadoGlobal(modo, { home, agora: agora() })
           if (frente.length > 0 && como === 'fila') fila.entrar(pasta, frente[0]) // espera a vez; o vigia começa quando a da frente ficar pronta
           else {
@@ -504,7 +509,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
             religar(pasta, { nova: true })
           }
         } catch (e) {
-          for (const f of [arquivoPlan, caminhoSeguro(raiz, pasta, '.atlas', 'modo.json')]) { try { fs.unlinkSync(f) } catch { /* não existia */ } }
+          for (const f of [arquivoPlan, caminhoSeguro(raiz, pasta, '.atlas', 'modo.json'), caminhoSeguro(raiz, pasta, '.atlas', 'capacidades.json')]) { try { fs.unlinkSync(f) } catch { /* não existia */ } }
           try { if (antes === null) fs.unlinkSync(recomendado); else gravarAtomico(recomendado, antes) } catch { /* melhor esforço */ }
           throw e
         }

@@ -6,6 +6,7 @@
 // Aqui só existem os mocks do modo fixture. O adaptador real (o Claude gerando o PLAN e ligando o roteiro) é pendência de /entregar.
 // Tudo que o cliente escreveu (nome da obra) é DADO: passa por `comoDado` antes de entrar no PLAN.md.
 
+import type { CapacidadeId } from '../kit/capacidades'
 import { comoDado } from './ponte-estilo'
 import { validarPlanNovo } from '../kit/plan-obra'
 import type { Plano } from './ponte-claude'
@@ -83,6 +84,8 @@ export interface Etapa {
   desc: string
   /** Tela do protótipo da obra que esta etapa constrói, se houver (caminho relativo à pasta da obra). */
   tela?: string
+  /** A etapa é só desta capacidade (avisos ou pagamento): se o dono desligar, ela sai da obra (29/11/2026). */
+  cap?: CapacidadeId
 }
 
 export interface PrevisaoPlano {
@@ -96,6 +99,8 @@ export interface Planejamento {
   etapas: Etapa[]
   /** Previsão por plano; o da tela é o do cliente, o outro só serve para o "no Max seria...". */
   previsao: Record<Plano, PrevisaoPlano>
+  /** O que o sistema vai ter, pelo que o Atlas viu nas telas e regras aprovadas. Sem o campo: Atlas antigo (o cartão não aparece). */
+  capacidades?: CapacidadeId[]
 }
 
 export interface ResultadoInicio {
@@ -123,7 +128,9 @@ export interface PonteConstrucao {
    * Gera o PLAN.md da obra (nunca sobrescreve um existente), guarda o modo e inicia a construção nesse modo. Com outra obra
    * trabalhando e sem `como`, falha com 'outra-obra-trabalhando' sem gravar nada (M51).
    */
-  iniciar(pasta: string, obraNome: string, modo: ModoObra, etapas: Etapa[], como?: ComoComecar): Promise<ResultadoInicio>
+  iniciar(pasta: string, obraNome: string, modo: ModoObra, etapas: Etapa[], como?: ComoComecar, capacidades?: CapacidadeId[]): Promise<ResultadoInicio>
+  /** O que o sistema tem (registro da obra, gravado ao começar). null = obra de antes desta escolha. */
+  capacidades?(pasta: string): Promise<{ tem: CapacidadeId[] } | null>
   /** M51: quem trabalha e quem espera. */
   fila?(): Promise<EstadoFila>
   /** M51: "Mudar a ordem" de uma obra que espera na fila. */
@@ -174,11 +181,11 @@ export const ETAPAS_EXEMPLO: Etapa[] = ([
   ['M2', 'Serviços e preços', 'Corte, barba, combos e duração de cada um'],
   ['M3', 'Agenda dos barbeiros', 'Horários de trabalho, folgas e bloqueios'],
   ['M4', 'Cliente marca horário', 'Escolhe barbeiro, dia e hora pelo celular'],
-  ['M5', 'Confirmação por WhatsApp', 'Aviso automático e lembrete no dia'],
-  ['M6', 'Pagamento online', 'Pix ou cartão, direto na sua conta'],
+  ['M5', 'Confirmação por WhatsApp', 'Aviso automático e lembrete no dia', 'notificacoes'],
+  ['M6', 'Pagamento online', 'Pix ou cartão, direto na sua conta', 'pagamento-cliente'],
   ['M7', 'Seu painel', 'Agenda de todos, faturamento do dia'],
   ['M8', 'Publicação', 'No ar, com o endereço da barbearia'],
-] as const).map(([n, nome, desc]) => ({ n, nome, desc }))
+] as const).map(([n, nome, desc, cap]: readonly string[]) => ({ n, nome, desc, ...(cap ? { cap: cap as CapacidadeId } : {}) }))
 
 export const PREVISAO_EXEMPLO: Record<Plano, PrevisaoPlano> = { pro: { dias: 2, pausas: 3 }, max: { dias: 1, pausas: 1 } }
 
@@ -201,7 +208,7 @@ export function criarModoObraFixture(iniciais: Record<string, ModoObra> = {}): M
 
 export interface ConstrucaoFixture extends PonteConstrucao {
   /** Cada início de obra "disparado" (só na memória). */
-  readonly iniciadas: { pasta: string; modo: ModoObra; plan: string; recomendado: { ativo: boolean }; como?: ComoComecar }[]
+  readonly iniciadas: { pasta: string; modo: ModoObra; plan: string; recomendado: { ativo: boolean }; como?: ComoComecar; capacidades?: CapacidadeId[] }[]
   /** M51: obras "trabalhando" no fixture (para simular a escolha fila / juntas / esta primeiro). */
   readonly trabalhandoAgora: { pasta: string; nome: string; restanteMin: number | null }[]
   readonly naFila: { pasta: string; depoisDe: string }[]
@@ -222,8 +229,9 @@ export function criarConstrucaoFixture(modos: PonteModoObra = criarModoObraFixtu
       if (como === 'primeiro') { for (const t of trabalhandoAgora.splice(0)) naFila.push({ pasta: t.pasta, depoisDe: pasta }) }
       trabalhandoAgora.push({ pasta, nome: pasta, restanteMin: null })
     },
-    async planejar() { return { etapas: ETAPAS_EXEMPLO.map((e) => ({ ...e })), previsao: PREVISAO_EXEMPLO } },
-    async iniciar(pasta, obraNome, modo, etapas, como) {
+    async planejar() { return { etapas: ETAPAS_EXEMPLO.map((e) => ({ ...e })), previsao: PREVISAO_EXEMPLO, capacidades: ['login-usuarios', 'notificacoes', 'pagamento-cliente', 'lgpd-basico'] } },
+    async capacidades(pasta) { const i = iniciadas.find((x) => x.pasta === pasta); return i?.capacidades ? { tem: [...i.capacidades] } : null },
+    async iniciar(pasta, obraNome, modo, etapas, como, capacidades) {
       if (!ehModoObra(modo)) throw new Error('modo-invalido')
       if (!etapas.length) throw new Error('sem-etapas')
       if (iniciadas.some((i) => i.pasta === pasta)) throw new Error('ja-iniciada')
@@ -232,7 +240,7 @@ export function criarConstrucaoFixture(modos: PonteModoObra = criarModoObraFixtu
       // Porteiro do formato do painel: PLAN fora do formato nunca começa uma obra.
       if (!validarPlanNovo(plan).ok) throw new Error('plan-invalido')
       await modos.gravar(pasta, modo)
-      iniciadas.push({ pasta, modo, plan, recomendado: paraRecomendado(modo), ...(como ? { como } : {}) })
+      iniciadas.push({ pasta, modo, plan, recomendado: paraRecomendado(modo), ...(como ? { como } : {}), ...(capacidades ? { capacidades: [...capacidades] } : {}) })
       if (trabalhandoAgora.length > 0 && como === 'fila') naFila.push({ pasta, depoisDe: trabalhandoAgora[0].pasta })
       else if (como) { // sem `como` o fixture não passa a contar a obra como "trabalhando" (os testes antigos começam várias obras)
         if (como === 'primeiro') for (const t of trabalhandoAgora.splice(0)) naFila.push({ pasta: t.pasta, depoisDe: pasta })

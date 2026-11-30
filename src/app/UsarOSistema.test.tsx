@@ -180,3 +180,21 @@ describe('avisos aos clientes', () => {
     expect(screen.queryByRole('region', { name: 'Avisos aos seus clientes' })).not.toBeInTheDocument()
   })
 })
+
+// Quadro CapUsar (aprovado pelo Luiz em 29/11/2026): o que o sistema tem e "Quero isso" para o que falta.
+describe('o que o seu sistema tem', () => {
+  test('mostra o que tem e abre o Pedir mudança já escrito para o que falta', async () => {
+    const onPedir = vi.fn()
+    render(<TemaProvider><UsarOSistema obra={obra} noAr={ponte()} capacidades={async () => ({ tem: ['login-usuarios', 'notificacoes', 'lgpd-basico'] })} onPedir={onPedir} /></TemaProvider>)
+    const cartao = await screen.findByRole('region', { name: 'O que o seu sistema tem' })
+    expect(within(within(cartao).getByRole('group', { name: 'Entrada das pessoas' })).getByText('TEM')).toBeInTheDocument()
+    expect(within(within(cartao).getByRole('group', { name: 'Privacidade (LGPD)' })).getByText('TEM')).toBeInTheDocument()
+    await userEvent.click(within(within(cartao).getByRole('group', { name: 'Pagamento online' })).getByRole('button', { name: 'Quero isso →' }))
+    expect(onPedir).toHaveBeenCalledWith(expect.stringMatching(/Pix ou cartão/))
+  })
+  test('obra de antes desta escolha: o cartão não aparece', async () => {
+    render(<TemaProvider><UsarOSistema obra={obra} noAr={ponte()} capacidades={async () => null} onPedir={vi.fn()} /></TemaProvider>)
+    await screen.findByRole('region', { name: 'Usando agora' })
+    expect(screen.queryByRole('region', { name: 'O que o seu sistema tem' })).not.toBeInTheDocument()
+  })
+})

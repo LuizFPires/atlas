@@ -1,6 +1,8 @@
 // Aba "Usar o sistema" (protótipo caminho-novo/U1UsarSistema.dc.html, abas 4 e 5; aprovado pelo Luiz em 28/11/2026).
 // Duas metades: "Usando agora · R$ 0 por mês" (endereço grátis, QR, WhatsApp e as pessoas da equipe) e "Abrir para
 // clientes · só se você quiser" (domínio, e-mails, lojas, vender). O prédio 3D fica na aba Obra.
+import { CapacidadesDoSistema } from './CapacidadesObra'
+import type { CapacidadeId } from '../kit/capacidades'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Icone, type NomeIcone } from '../ui'
 import { AcessoDoDono } from './AcessoDoDono'
@@ -26,11 +28,17 @@ interface Props {
   lerPct?: () => Promise<number>
   /** Avisos no celular para os clientes (29/11/2026): só aparece na obra que tem avisos. */
   avisos?: PonteAvisos
+  /** O que o sistema tem (quadro CapUsar, 29/11/2026). null = obra de antes desta escolha (o cartão não aparece). */
+  capacidades?: () => Promise<{ tem: CapacidadeId[] } | null>
+  /** "Quero isso": abre o Pedir mudança com o pedido já escrito. */
+  onPedir?: (texto: string) => void
 }
 
 const erroDe = (e: unknown) => { const x = explicarTrava(e instanceof Error ? e.message : String(e)); return `${x.houve} ${x.fazer}` }
 
-export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVender, inicio = 'usar', lerPct, avisos }: Props) {
+export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVender, inicio = 'usar', lerPct, avisos, capacidades, onPedir }: Props) {
+  const [tem, setTem] = useState<CapacidadeId[] | null>(null)
+  useEffect(() => { let vivo = true; capacidades?.().then((c) => { if (vivo) setTem(c?.tem ?? null) }, () => {}); return () => { vivo = false } }, [capacidades])
   const [estado, setEstado] = useState<EstadoNoAr | null>(null)
   const [pessoas, setPessoas] = useState<PessoaDaEquipe[] | null>(null)
   const [erroLista, setErroLista] = useState('')
@@ -171,6 +179,7 @@ export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVende
             <button type="button" className="at-acd__sec at-usar__mini" onClick={() => setVendo('avisos')}>Ver e mudar os avisos</button>
           </section>
         )}
+        {tem && <CapacidadesDoSistema tem={tem} onPedir={onPedir} />}
       </section>
       {ladoDireito}
     </div>

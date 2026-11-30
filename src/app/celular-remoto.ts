@@ -333,7 +333,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         if (ped.dados.tampa === true && p.tampa) await p.tampa.ajustar().catch(() => null)
         const plano = await p.construcao.planejar(o.pasta, o.nome)
         await p.modos.gravar(o.pasta, modo)
-        await p.construcao.iniciar(o.pasta, o.nome, modo, plano.etapas)
+        // O que o sistema vai ter (29/11/2026): pelo celular vale o que o Atlas viu nas telas; mudar depois é pelo Pedir mudança.
+        if (plano.capacidades) await p.construcao.iniciar(o.pasta, o.nome, modo, plano.etapas, undefined, plano.capacidades)
+        else await p.construcao.iniciar(o.pasta, o.nome, modo, plano.etapas)
         await canal.projeto(ped.obra_id, vazio(o.nome, 'construindo', { progresso: { feitas: 0, total: plano.etapas.length, atual: plano.etapas[0]?.nome.slice(0, 80) ?? '', telas: [] } }))
         return publicarStatus()
       }
