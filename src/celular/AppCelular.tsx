@@ -2,6 +2,8 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
+import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
+import type { Idioma } from '../i18n/idioma'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icone, type NomeIcone } from '../ui/Icone'
 import { useVoz } from '../ui/voz'
@@ -689,6 +691,8 @@ function AbrirComFaceId({ nome, onConferir, onCodigo }: { nome: string; onConfer
 }
 
 // ── O app ──
+const CHAVE_IDIOMA = 'atlas_celular_idioma'
+
 export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api: ApiCelular; intervalo?: number; faceId?: FaceId }) {
   const [tela, setTela] = useState<Tela>(!api.logado() ? 'entrar' : faceId.ligado() && !faceId.destravado() ? 'faceid-abrir' : 'obras')
   const [estado, setEstado] = useState<EstadoCelular | null>(null)
@@ -702,6 +706,9 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
   const [emailEntrou, setEmailEntrou] = useState('')
   const logado = tela !== 'entrar' && tela !== 'faceid-abrir'
   const viva = useRef(true)
+  // M31: o idioma da licença. Lembrado no celular para a tela de entrar da próxima vez já sair no idioma certo.
+  const [idioma, setIdioma] = useState<Idioma>(() => { try { if (localStorage.getItem(CHAVE_IDIOMA) === 'en') return 'en' } catch { /* sem armazenamento */ } return idiomaAntesDeAtivar() })
+  useEffect(() => usarIdiomaNaTela(idioma), [idioma])
 
   const atualizar = useCallback(async () => {
     const [e, o] = await Promise.all([api.estado().catch(() => null), api.obras().catch(() => null)])
@@ -716,6 +723,11 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     if (!logado) return
     void (async () => { await atualizar() })()
     void api.nome().then((n) => { if (viva.current) setNome(n) }, () => {})
+    void api.idioma?.().then((i) => {
+      if (!viva.current) return
+      setIdioma(i)
+      try { if (i === 'en') localStorage.setItem(CHAVE_IDIOMA, 'en'); else localStorage.removeItem(CHAVE_IDIOMA) } catch { /* sem armazenamento */ }
+    }, () => {})
     const t = setInterval(() => void atualizar(), intervalo)
     // Luiz, 26/11/2026: abriu o app (ou voltou para ele depois de fechar), busca o andamento na hora.
     const voltou = () => { if (document.visibilityState !== 'hidden') void atualizar() }
