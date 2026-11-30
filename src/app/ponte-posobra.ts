@@ -38,6 +38,8 @@ export interface PlanoPosObra {
   politica?: ResultadoPolitica
   /** A mudança precisa de uma conta nova (Fly.io, 29/11/2026). Sem o campo: nenhuma. */
   contasNovas?: ContaNova[]
+  /** A mudança manda aviso no celular para quem usa o sistema (grátis, sem conta nova; 29/11/2026). */
+  avisoCelular?: boolean
 }
 
 export type StatusPedido = 'no-ar' | 'para-conferir' | 'em-andamento' | 'cancelada' | 'descartada'
@@ -206,6 +208,14 @@ export function criarPosObraFixture(): PosObraFixture {
     async entender(_pasta, pedido) {
       const t = textoDaObra(pedido.texto, 160)
       if (!t && !pedido.prints.length) throw new Error('pedido-vazio')
+      if (/lembrete um dia antes/i.test(t)) {
+        return {
+          entendi: 'Você quer que os seus clientes recebam um lembrete no celular um dia antes do horário. Vou:',
+          passos: ['Perguntar a cada cliente, no sistema, se ele quer receber o lembrete.', 'Mandar o lembrete às 18h do dia anterior, só para quem aceitou.', 'Colocar “Não quero mais receber” nos ajustes do sistema.', 'Testar e publicar numa versão de teste para você conferir.'],
+          minutos: 30,
+          avisoCelular: true,
+        }
+      }
       if (/todo dia/i.test(t)) {
         return {
           entendi: 'Você quer mandar um lembrete aos clientes todo dia, sozinho, sem ninguém clicar. Vou:',

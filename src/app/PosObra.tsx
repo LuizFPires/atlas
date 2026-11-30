@@ -252,6 +252,18 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             <p>{plano.entendi}</p>
             <ol>{plano.passos.map((p) => <li key={p}>{p}</li>)}</ol>
             <span className="at-pos__plano-min">Leva cerca de {plano.minutos} minutos. O sistema no ar só muda quando você aprovar.</span>
+            {plano.avisoCelular && (
+              // Quadro AvisosPedir (29/11/2026): o canal padrão é grátis e não pede conta nova; o WhatsApp oficial é à parte.
+              <div className="at-pos__aviso" role="note" aria-label="Aviso no celular">
+                <span className="at-pos__aviso-ic" aria-hidden="true"><Icone nome="sino" tamanho={20} /></span>
+                <span className="at-pos__aviso-txt">
+                  <span className="at-pos__plano-rot">AVISO NO CELULAR · GRÁTIS, SEM CONTA NOVA</span>
+                  <b>O aviso chega no celular de quem usa o seu sistema, como uma mensagem de app.</b>
+                  <span>Não precisa criar conta nenhuma: o Atlas prepara tudo no seu Supabase. No iPhone, o aviso chega quando o cliente instala o sistema na tela de início (pelo QR); o sistema já mostra esse passo para ele.</span>
+                  <span className="at-pos__conta-nota">Quer pelo WhatsApp também? Peça depois: o WhatsApp oficial é uma conta nova, que o Atlas abre quando precisar.</span>
+                </span>
+              </div>
+            )}
             <div className="at-pos__plano-acoes">
               <button type="button" className="at-pos__ok" onClick={() => void aprovar()} disabled={rodando}>{rodando ? 'Conferindo a licença…' : 'Pode fazer'}</button>
               <button type="button" className="at-pos__nao" onClick={() => setPlano()} disabled={rodando}>Não é isso</button>
