@@ -36,7 +36,8 @@ async function enviarAvisosDevidos(d: DepsPagamento, lic: Licenca): Promise<void
   if (!cliente) return
   if (!(await d.store.atualizarLicencaSe(lic.id, { avisos_atraso: enviados + 1 }, { status: 'atrasada', avisos_atraso: enviados }))) return
   try {
-    await d.enviarAvisoAtraso(cliente.email_compra, { n: (enviados + 1) as 1 | 2 | 3, pausa_em: lic.pausa_prevista_em, nome: cliente.nome_tratamento })
+    const idioma = (await d.store.idiomaDaLicenca(lic.id)) === 'en' ? { idioma: 'en' as const } : {}
+    await d.enviarAvisoAtraso(cliente.email_compra, { n: (enviados + 1) as 1 | 2 | 3, pausa_em: lic.pausa_prevista_em, nome: cliente.nome_tratamento, ...idioma })
   } catch {
     // e-mail fora do ar não pode derrubar o webhook nem o job; devolve a reserva e a próxima rodada repete
     await d.store.atualizarLicencaSe(lic.id, { avisos_atraso: enviados }, { status: 'atrasada', avisos_atraso: enviados + 1 })

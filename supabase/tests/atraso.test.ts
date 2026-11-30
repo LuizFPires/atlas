@@ -26,6 +26,12 @@ async function cenario() {
 }
 
 describe('atraso: aviso e pausa em 7 dias', () => {
+  it('licença em inglês (M31): o aviso vai com o idioma da licença', async () => {
+    const { m } = await cenario()
+    await m.store.definirIdiomaLicenca('l1', 'en')
+    await enviar(m, evento('invoice.payment_failed', fatura('in_1')))
+    expect(m.avisos[0]).toMatchObject({ aviso: { n: 1, idioma: 'en' } })
+  })
   it('falha de cobrança abre carência de 7 dias, manda o aviso 1 e o pipeline segue funcionando', async () => {
     const { m, pode } = await cenario()
     await enviar(m, evento('invoice.payment_failed', fatura('in_1')))

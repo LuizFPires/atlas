@@ -4,6 +4,7 @@
 // avisos ligados no celular, só não avisa.
 'use strict'
 const { CHAVE_COFRE, enderecoDaApi } = require('./licenca.cjs')
+const { traduzirSe } = require('../traduzir.cjs')
 
 const TEXTOS = {
   voltou: (obra) => ({ titulo: 'A obra voltou a trabalhar', texto: `A cota do Claude renovou e a obra ${obra} voltou a trabalhar sozinha.` }),
@@ -18,14 +19,22 @@ function textoDoAviso(tipo, obra, motivo) {
 
 /** deps: { cofre, hashComputador, api, buscar (fetch) }. */
 function criarAvisoCelular({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch }) {
+  const guardado = async () => { try { return JSON.parse((await cofre.ler(CHAVE_COFRE)) || 'null') } catch { return null } }
   return {
+    /** M31: título e texto no idioma da licença (o mesmo para o aviso do Windows/Mac). Nunca lança. */
+    async noIdioma(titulo, texto) {
+      const g = await guardado()
+      const idioma = g && g.idioma === 'en' ? 'en' : 'pt'
+      return { titulo: traduzirSe(idioma, titulo), texto: traduzirSe(idioma, texto), idioma }
+    },
     /** true = o servidor aceitou (mesmo que nenhum celular tenha os avisos ligados). Nunca lança. */
     async avisar(titulo, texto) {
       try {
         const base = enderecoDaApi(api)
         if (!base || typeof buscar !== 'function') return false
-        const g = JSON.parse((await cofre.ler(CHAVE_COFRE)) || 'null')
+        const g = await guardado()
         if (!g || typeof g.token !== 'string' || !g.token) return false
+        if (g.idioma === 'en') { titulo = traduzirSe('en', titulo); texto = traduzirSe('en', texto) }
         const r = await buscar(`${base}/celular/avisar`, {
           method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
           headers: { 'Content-Type': 'application/json', 'X-Atlas-Dispositivo': g.token },

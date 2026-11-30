@@ -678,7 +678,7 @@ export async function gerarCodigoEntrada(email: string): Promise<string> {
   return otp
 }
 
-export async function enviarAvisoAtraso(email: string, aviso: { n: 1 | 2 | 3; pausa_em: Date; nome: string }) {
+export async function enviarAvisoAtraso(email: string, aviso: { n: 1 | 2 | 3; pausa_em: Date; nome: string; idioma?: 'en' }) {
   const m = montarAvisoAtraso(aviso)
   await enviador({ para: email, assunto: m.assunto, texto: m.texto, html: m.html })
 }

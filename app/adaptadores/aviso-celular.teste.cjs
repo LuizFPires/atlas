@@ -25,3 +25,12 @@ test('os textos dos avisos (cota voltou, parou, pronta) são de leigo e levam o 
   assert.match(textoDoAviso('parou', 'Barbearia', 'Sem internet.').texto, /Barbearia parou\. Sem internet\./)
   assert.equal(textoDoAviso('pronta', 'Barbearia').titulo, 'A obra ficou pronta')
 })
+
+test('licença em inglês (M31): o aviso vai em inglês', async () => {
+  const chamadas = []
+  const a = criarAvisoCelular({ cofre: cofre({ token: 'tok', email: 'john@shop.com', idioma: 'en' }), hashComputador: async () => 'h', api: 'https://api.test/functions/v1/api', buscar: async (url, init) => { chamadas.push(init); return new Response('{}') } })
+  const t = textoDoAviso('pronta', 'Barbershop')
+  assert.equal(await a.avisar(t.titulo, t.texto), true)
+  assert.deepEqual(JSON.parse(chamadas[0].body), { email: 'john@shop.com', computador_hash: 'h', titulo: 'The project is ready', texto: 'The project Barbershop is ready. Open Atlas to publish.' })
+  assert.deepEqual(await a.noIdioma('A obra parou', 'A linha de produção parou com um erro.'), { titulo: 'The project stopped', texto: 'The production line stopped with an error.', idioma: 'en' })
+})

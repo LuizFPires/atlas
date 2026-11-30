@@ -71,7 +71,7 @@ export interface Segredos {
   segredoWebhook(ref: string): Promise<string | null>
 }
 
-export interface AvisoAtraso { n: 1 | 2 | 3; pausa_em: Date; nome: string }
+export interface AvisoAtraso { n: 1 | 2 | 3; pausa_em: Date; nome: string; /** M31: só vem quando a licença é em inglês. */ idioma?: 'en' }
 
 export interface DepsPagamento extends Deps {
   segredos: Segredos

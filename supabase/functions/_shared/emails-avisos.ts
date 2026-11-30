@@ -61,10 +61,11 @@ function codigoEn(d: { nome?: string; codigo: string; validade_min?: number; fin
   }
 }
 
-export interface DadosAvisoAtraso { n: 1 | 2 | 3; pausa_em: Date; nome: string; link_pagamento?: string }
+export interface DadosAvisoAtraso { n: 1 | 2 | 3; pausa_em: Date; nome: string; link_pagamento?: string; idioma?: 'pt' | 'en' }
 
 /** Aviso de mensalidade atrasada antes da pausa (M3: status 'atrasada', pausa_prevista_em). Avisos 1, 2 e 3. */
 export function montarAvisoAtraso(d: DadosAvisoAtraso, agora: Date = new Date()): EmailMontado {
+  if (d.idioma === 'en') return atrasoEn(d, agora)
   const nome = neutro(d.nome, 60).split(' ')[0]
   const quem = nome ? `${nome}, ` : ''
   const dias = Math.max(0, Math.ceil((d.pausa_em.getTime() - agora.getTime()) / 86_400_000))
@@ -92,5 +93,39 @@ export function montarAvisoAtraso(d: DadosAvisoAtraso, agora: Date = new Date())
       AJUDA,
     ].join('\n'),
     html: moldura({ titulo, subtitulo: 'Sem susto: dá tempo de resolver.', preheader: `Suas obras continuam até ${data}.`, corpo }),
+  }
+}
+
+// M31: o mesmo aviso para quem comprou em inglês (data no formato americano, sem "obra": "project").
+const AJUDA_EN = 'Stuck on a step? Inside Atlas there’s the Atlas Help, which sees what happened and walks you through it.'
+function atrasoEn(d: DadosAvisoAtraso, agora: Date): EmailMontado {
+  const nome = neutro(d.nome, 60).split(' ')[0]
+  const quem = nome ? `${nome}, ` : ''
+  const dias = Math.max(0, Math.ceil((d.pausa_em.getTime() - agora.getTime()) / 86_400_000))
+  const data = d.pausa_em.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' })
+  const prazo = dias <= 1 ? 'by tomorrow' : `in ${dias} days`
+  const ultimo = d.n === 3
+  const titulo = ultimo ? 'Last call: your Atlas subscription' : 'Your Atlas subscription payment didn’t go through'
+  const link = d.link_pagamento ? linkSeguro(d.link_pagamento) : ''
+  const cap = (s: string) => (quem ? s : s.charAt(0).toUpperCase() + s.slice(1))
+  const corpo = [
+    p(`${esc(quem)}${cap('the charge for your subscription didn’t go through (sometimes it’s an expired card or a limit). It happens to everyone.')}`),
+    destaque('relogio', `Your projects keep moving <b style="color:${COR.tinta}">until ${esc(data)}</b> (${esc(prazo)}). After that, Atlas <b style="color:${COR.tinta}">pauses</b> and waits for you to sort it out.`),
+    link ? botao(link, 'Update my payment') : '',
+    caixa('What happens if I do nothing', ['The projects already built stay yours, on your GitHub.', 'Only building new things is paused.', 'Once you pay, Atlas picks up where it left off on its own.']),
+    rodape('The charge is made on the account you used when you bought. Atlas doesn’t keep your card details.'),
+    `<p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(AJUDA_EN)}</p>`,
+  ].join('')
+  return {
+    assunto: ultimo ? 'Last call: your Atlas subscription' : 'Your Atlas subscription needs attention',
+    texto: [
+      `${quem}${cap('the charge for your subscription didn’t go through.')}`,
+      `Your projects keep moving until ${data} (${prazo}). After that, Atlas pauses and waits for you to sort it out.`,
+      'What’s already built stays yours, on your GitHub. Once you pay, Atlas picks up where it left off on its own.',
+      ...(link ? ['', `Update my payment: ${link}`] : []),
+      '',
+      AJUDA_EN,
+    ].join('\n'),
+    html: moldura({ lang: 'en-US', titulo, subtitulo: 'No stress: there’s time to fix it.', preheader: `Your projects keep going until ${data}.`, corpo }),
   }
 }

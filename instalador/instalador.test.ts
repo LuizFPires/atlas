@@ -119,6 +119,7 @@ describe('config do electron-builder e scripts', () => {
     const kit = config.extraResources.filter((r) => r.to.startsWith('kit/')).map((r) => `${r.from}>${r.to}`)
     expect(kit).toEqual(['.claude/canteiro>kit/canteiro', '.claude/hooks>kit/hooks'])
     expect(config.files).toContain('dist-app/**/*')
+    expect(config.files).toContain('src/i18n/en/app.json') // M31: o dicionário em inglês para os avisos do processo principal
     expect(config.files).not.toContain('dist/**/*')
     // A raiz do projeto é a pasta do app: sem isto o electron-builder empacota só app/ e deixa a tela (dist-app) de fora.
     expect(config.directories.app).toBe('.')
