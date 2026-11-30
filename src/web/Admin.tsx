@@ -622,6 +622,7 @@ function Acoes({ api }: { api: AdminApi }) {
 
 function Cortesia({ api, aoMudar }: { api: AdminApi; aoMudar?: () => void }) {
   const [cortesia, setCortesia] = useState({ email: '', data: '' })
+  const [idioma, setIdioma] = useState<'pt' | 'en'>('pt')
   const [erro, setErro] = useState('')
   const [msg, setMsg] = useState('')
   // E-mail que não saiu: guarda para quem reenviar e a data, para o aviso de atenção.
@@ -651,7 +652,7 @@ function Cortesia({ api, aoMudar }: { api: AdminApi; aoMudar?: () => void }) {
   const confirmar = async (ev: React.FormEvent) => {
     ev.preventDefault(); setErro(''); setMsg(''); setFalhou(null); setLink(null)
     if (!cortesia.data) { setErro('Escolha até quando a cortesia vale.'); return }
-    const r = await api.liberarCortesia(cortesia.email, fimDoDiaBrasilia(cortesia.data))
+    const r = await api.liberarCortesia(cortesia.email, fimDoDiaBrasilia(cortesia.data), undefined, idioma)
     if (!r.ok) { setErro(r.mensagem); return } // erro honesto: nada foi liberado
     mostrarLink(r.link)
     const para = cortesia.email.trim().toLowerCase()
@@ -659,6 +660,7 @@ function Cortesia({ api, aoMudar }: { api: AdminApi; aoMudar?: () => void }) {
     if (r.email_enviado) setMsg(`${base} Avisamos a pessoa por e-mail com o link pra instalar. Avise a pessoa: se não achar, olhar nas abas Promoções e Atualizações do Gmail e no spam.`)
     else setFalhou({ email: para, ate: dia(r.validade_em) })
     setCortesia({ email: '', data: '' })
+    setIdioma('pt')
     aoMudar?.()
   }
   return (
@@ -671,6 +673,13 @@ function Cortesia({ api, aoMudar }: { api: AdminApi; aoMudar?: () => void }) {
           <input type="date" value={cortesia.data} min={dataEm(hoje, 0)} max={dataEm(hoje, TETO_DIAS)} onChange={(e) => setCortesia({ ...cortesia, data: e.target.value })} />
         </label>
         <span className="ad-mute2">Pode ser só hoje (vale até 23:59) ou até 179 dias. Costuma ser de 10 a 15.</span>
+        {/* M31: para quem fala inglês, o e-mail, a página de instalação e o Atlas inteiro saem em inglês. */}
+        <label className="ad-campo-data">Idioma do Atlas da pessoa
+          <select value={idioma} onChange={(e) => setIdioma(e.target.value === 'en' ? 'en' : 'pt')}>
+            <option value="pt">Português (Brasil)</option>
+            <option value="en">English (EUA)</option>
+          </select>
+        </label>
         {msg && <p role="status" className="ad-aviso-msg">{msg}</p>}
         {falhou && (
           <div role="status" className="ad-linha">

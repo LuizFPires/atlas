@@ -132,7 +132,7 @@ describe('cortesia — listar e estender', () => {
 })
 
 describe('cortesia — e-mail com link de instalação', () => {
-  type Envio = { email: string; token: string; expira_em: Date; validade_em: Date }
+  type Envio = { email: string; token: string; expira_em: Date; validade_em: Date; idioma?: 'en' }
   async function comEmail(falha = false) {
     const m = await comDoisClientes()
     m.sessoes.set(JWT_LUIZ, { auth_user_id: 'auth-luiz', email: 'luiz@atlas.com' })
@@ -158,6 +158,22 @@ describe('cortesia — e-mail com link de instalação', () => {
     expect(a.enviados[0].token.length).toBeGreaterThan(20)
     expect(a.enviados[0].validade_em.toISOString()).toBe(a.em(10))
     expect(a.store.links).toHaveLength(antes + 1)
+  })
+
+  it('cortesia para quem fala inglês (M31): licença em inglês, e-mail em inglês; reenviar mantém o idioma', async () => {
+    const a = await comEmail()
+    const r = await a.ch('/admin/cortesia', { email: 'john@shop.com', validade_em: a.em(10), nome: 'John', idioma: 'en' })
+    const j = await r.json()
+    expect(r.status).toBe(200)
+    expect(await a.store.idiomaDaLicenca(j.licenca_id)).toBe('en')
+    expect(a.enviados[0]).toMatchObject({ email: 'john@shop.com', idioma: 'en' })
+    await a.ch('/admin/cortesia/reenviar', { email: 'john@shop.com' })
+    expect(a.enviados[1]).toMatchObject({ idioma: 'en' })
+    // sem dizer o idioma: português (como sempre), e um idioma estranho é recusado
+    const pt = await (await a.ch('/admin/cortesia', { email: 'ana2@x.com', validade_em: a.em(10) })).json()
+    expect(await a.store.idiomaDaLicenca(pt.licenca_id)).toBe('pt')
+    expect(a.enviados[2].idioma).toBeUndefined()
+    expect((await a.ch('/admin/cortesia', { email: 'x@x.com', validade_em: a.em(10), idioma: 'fr' })).status).toBe(400)
   })
 
   it('estender em silêncio renova a validade sem gerar link nem mandar e-mail; sem o flag, envia', async () => {

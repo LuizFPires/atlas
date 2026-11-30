@@ -536,6 +536,22 @@ describe('cortesia manual no painel', () => {
     expect(JSON.parse(String(c.init.body))).toEqual({ email: 'amigo@email.com', validade_em: '2026-11-28T02:59:59.000Z' })
   })
 
+  it('cortesia para quem fala inglês (M31): escolher English manda o idioma junto', async () => {
+    sessionStorage.setItem(CHAVE_SESSAO_ADMIN, 'jwt-luiz')
+    const { api, chamadas } = ambiente((url) => (url.endsWith('/admin/cortesia') ? resp({ ok: true, nova: true, validade_em: '2026-11-28T02:59:59.000Z' }) : undefined))
+    montar(api)
+    await irParaCortesias()
+    const form = screen.getByRole('region', { name: 'Liberar cortesia' })
+    expect(within(form).getByLabelText('Idioma do Atlas da pessoa')).toHaveValue('pt')
+    await userEvent.type(within(form).getByLabelText('E-mail da pessoa'), 'john@shop.com')
+    await userEvent.type(within(form).getByLabelText('Vale até'), '2026-11-27')
+    await userEvent.selectOptions(within(form).getByLabelText('Idioma do Atlas da pessoa'), 'en')
+    await userEvent.click(within(form).getByRole('button', { name: 'Liberar cortesia' }))
+    await waitFor(() => expect(chamadas.some((x) => x.url.endsWith('/admin/cortesia'))).toBe(true))
+    const c = chamadas.find((x) => x.url.endsWith('/admin/cortesia'))!
+    expect(JSON.parse(String(c.init.body))).toEqual({ email: 'john@shop.com', validade_em: '2026-11-28T02:59:59.000Z', idioma: 'en' })
+  })
+
   it('dá para liberar cortesia só do dia: o calendário começa hoje (vale até 23:59 de hoje)', async () => {
     sessionStorage.setItem(CHAVE_SESSAO_ADMIN, 'jwt-luiz')
     const { api } = ambiente(() => undefined)

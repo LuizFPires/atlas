@@ -71,7 +71,7 @@ export interface AdminApi {
   liberarTroca(licencaId: string, motivo: string): Promise<Resp<{ ja_liberada: boolean }>>
   resolverOcorrencia(id: string): Promise<Resp>
   /** Libera (ou renova) uma cortesia. `validadeEm` é um instante ISO; o servidor valida tudo de novo. */
-  liberarCortesia(email: string, validadeEm: string, nome?: string): Promise<Resp<{ nova: boolean; validade_em: string; email_enviado: boolean; link?: string | null }>>
+  liberarCortesia(email: string, validadeEm: string, nome?: string, idioma?: 'pt' | 'en'): Promise<Resp<{ nova: boolean; validade_em: string; email_enviado: boolean; link?: string | null }>>
   /** Estende o prazo em silêncio: sem link novo e sem e-mail. */
   estenderCortesia(email: string, validadeEm: string): Promise<Resp<{ nova: boolean; validade_em: string }>>
   /** Cortesias em vigor (não vencidas), para estender o prazo. */
@@ -204,10 +204,10 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       return { ok: true, painel: painel as unknown as PainelAdmin }
     },
     liberarTroca: (licencaId, motivo) => servidor<{ ja_liberada: boolean }>('/admin/liberar-troca', { licenca_id: licencaId, motivo }),
-    liberarCortesia(email, validadeEm, nome) {
+    liberarCortesia(email, validadeEm, nome, idioma) {
       const e = email.trim().toLowerCase()
       if (!EMAIL_RE.test(e)) return Promise.resolve({ ok: false, mensagem: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.' })
-      return servidor<{ nova: boolean; validade_em: string; email_enviado: boolean; link?: string | null }>('/admin/cortesia', { email: e, validade_em: validadeEm, ...(nome?.trim() ? { nome: nome.trim() } : {}) })
+      return servidor<{ nova: boolean; validade_em: string; email_enviado: boolean; link?: string | null }>('/admin/cortesia', { email: e, validade_em: validadeEm, ...(nome?.trim() ? { nome: nome.trim() } : {}), ...(idioma === 'en' ? { idioma } : {}) })
     },
     estenderCortesia(email, validadeEm) {
       const e = email.trim().toLowerCase()
