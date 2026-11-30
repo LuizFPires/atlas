@@ -113,6 +113,16 @@ describe('POST /admin/fluxo-caixa', () => {
     expect(r.saidas_ligado).toBe(false)
   })
 
+  it('licença em inglês (M31): o dólar não entra como real, vai à parte em "dolar"', async () => {
+    const m = await montar()
+    m.store.pagamentos.length = 0
+    await m.store.definirIdiomaLicenca('l1', 'en')
+    pag(m, { ref: 'a', valor: 1700, pago_em: new Date('2026-11-02T15:00:00Z') })
+    pag(m, { ref: 'b', tipo: 'mensalidade', valor: 70, pago_em: new Date('2026-11-12T15:00:00Z') })
+    const r = await m.post('/admin/fluxo-caixa')
+    expect(r.meses[11]).toEqual({ mes: '2026-11', implantacoes: 0, prateleira: 0, mensalidades: 0, total: 0, dolar: 1770 })
+  })
+
   it('estornado, falhou, pendente e fora da janela não entram', async () => {
     const m = await montar()
     m.store.pagamentos.length = 0

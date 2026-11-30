@@ -1022,3 +1022,13 @@ test('regra B: sem resposta do servidor do Atlas, publica mesmo assim (o aviso s
   assert.ok(!chamadas.vercel.some((v) => v.args[0] === 'env' && v.args[2] === 'VITE_ATLAS_OBRA'))
   assert.ok(e.avisos.some((a) => /assinatura do Atlas/.test(a)))
 })
+
+test('licença em inglês (M31): o banco nasce nos EUA (Virgínia), perto de quem vai usar', async () => {
+  const { raiz } = obra()
+  const { d, chamadas } = deps({ cofre: cofreMem({ 'contas/supabase': 'sbp_' + 'a'.repeat(40), 'atlas/dispositivo': JSON.stringify({ token: 't', email: 'john@shop.com', idioma: 'en' }) }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(chamadas.api.find((a) => a.m === 'POST').corpo.region, 'us-east-1')
+  assert.ok(n.estado('ponto').passos.some((p) => (p.detalhes || []).concat(p.texto || '').join(' ').includes('Banco criado no Supabase, nos EUA.')) || JSON.stringify(n.estado('ponto')).includes('Banco criado no Supabase, nos EUA.'))
+})

@@ -116,6 +116,19 @@ describe('painel do admin (F16)', () => {
     expect(document.body.textContent).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u) // sem emoji
   })
 
+  it('licença em inglês (M31): o dólar aparece à parte, nunca somado ao real', async () => {
+    sessionStorage.setItem(CHAVE_SESSAO_ADMIN, 'jwt-luiz')
+    const comDolar = { ...PAINEL, indicadores: { ...PAINEL.indicadores, receita: { ...PAINEL.indicadores.receita, em_dolar: { recorrente_mensal: 140, recebida_no_mes: 1770 } } } }
+    const caixa = { ligado: true, meses: [{ mes: '2026-11', implantacoes: 4800, prateleira: 0, mensalidades: 200, total: 5000, dolar: 1770 }] }
+    const { api } = ambiente((url) => (url.endsWith('/admin/painel') ? resp(comDolar) : url.endsWith('/admin/fluxo-caixa') ? resp(caixa) : undefined))
+    montar(api)
+    await screen.findByRole('heading', { name: 'Visão geral' })
+    expect(screen.getByText('MRR em dólar')).toBeInTheDocument()
+    expect(screen.getByText('US$ 140')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Fluxo de caixa' }))
+    expect(await screen.findByText('+ US$ 1.770')).toBeInTheDocument()
+  })
+
   it('fidelidade ao F16: rótulo ADMINISTRADOR, menu, subtítulo do mês e a ordem dos 5 cartões', async () => {
     sessionStorage.setItem(CHAVE_SESSAO_ADMIN, 'jwt-luiz')
     const { api } = ambiente()

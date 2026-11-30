@@ -30,6 +30,8 @@ const guardarRecolhido = (v: boolean) => { try { localStorage.setItem(CHAVE_MENU
 export const POR_PAGINA = 20
 
 const dinheiro = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+/** M31: dólar das licenças em inglês, sempre à parte do real. */
+const dolares = (v: number) => `US$ ${Math.round(v).toLocaleString('pt-BR')}`
 const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—')
 const mesAno = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' })
 
@@ -407,6 +409,7 @@ function VisaoGeral({ api }: { api: AdminApi }) {
     { nome: 'Clientes ativos', v: String(i.clientes_ativos) },
     { nome: 'Receita recorrente (MRR)', v: dinheiro(g.mrr) },
     { nome: 'Ticket médio', v: g.ticketMedio === null ? '—' : dinheiro(g.ticketMedio) },
+    ...(i.receita.em_dolar ? [{ nome: 'MRR em dólar', v: dolares(i.receita.em_dolar.recorrente_mensal) }] : []),
   ]
   // Obs.: o número de "Ativações no mês" conta as do mês, mas a lista não tem data de ativação; o filtro mostra quem está ativando agora.
   const cartoes: { nome: string; v: string; sub: string; tom: string; filtro: FiltroConta }[] = [
@@ -1024,6 +1027,7 @@ function FluxoCaixa({ api }: { api: AdminApi }) {
       {dado && atual && (
         <>
           <p className="ad-p">Por enquanto só mostramos o que <b>entra</b>: implantações, apps prontos da prateleira e mensalidades. As saídas (despesas) entram numa próxima etapa.
+            {meses.some((m) => m.dolar) && <> O que entrou em dólar (vendas em inglês) aparece à parte, com &quot;+ US$&quot;, fora do total em real.</>}
             {anterior && <> Em {mesCurto(atual.mes)} entrou <b>{dinheiro(atual.total)}</b>, {atual.total >= anterior.total ? 'mais' : 'menos'} que em {mesCurto(anterior.mes)} ({dinheiro(anterior.total)}).</>}</p>
           <section className="ad-card" aria-label="Gráfico dos últimos meses">
             <span className="ad-rotulo">ÚLTIMOS {meses.length} MESES</span>
@@ -1041,7 +1045,7 @@ function FluxoCaixa({ api }: { api: AdminApi }) {
             <div className="ad-tabela ad-tabela--caixa ad-tabela--cab"><span>Mês</span><span>Implantações</span><span>Prateleira</span><span>Mensalidades</span><span>Total</span></div>
             {[...meses].reverse().map((m) => (
               <div key={m.mes} className="ad-tabela ad-tabela--caixa">
-                <b>{mesCurto(m.mes)}</b><span>{dinheiro(m.implantacoes)}</span><span>{dinheiro(m.prateleira)}</span><span>{dinheiro(m.mensalidades)}</span><b>{dinheiro(m.total)}</b>
+                <b>{mesCurto(m.mes)}</b><span>{dinheiro(m.implantacoes)}</span><span>{dinheiro(m.prateleira)}</span><span>{dinheiro(m.mensalidades)}</span><b>{dinheiro(m.total)}{m.dolar ? <span className="ad-mute2"> {`+ ${dolares(m.dolar)}`}</span> : null}</b>
               </div>
             ))}
           </section>
