@@ -7,6 +7,8 @@ import { AcessoDoDono } from './AcessoDoDono'
 import { caminhoQr, enderecoDoSistema, linkWhatsapp, matrizQr, recadoEquipe } from './entrega-dados'
 import { explicarTrava } from './explicar-trava'
 import type { EstadoNoAr, PapelDaEquipe, PessoaDaEquipe, PonteNoAr } from './ponte-no-ar'
+import { AvisosDaObra, useResumoAvisos } from './AvisosDaObra'
+import type { PonteAvisos } from './ponte-avisos'
 import './colocar-no-ar.css'
 import './usar-sistema.css'
 
@@ -22,15 +24,17 @@ interface Props {
   inicio?: 'usar' | 'pessoas'
   /** Quanto da obra já foi construído (aba existe desde o início; Luiz, 28/11/2026). */
   lerPct?: () => Promise<number>
+  /** Avisos no celular para os clientes (29/11/2026): só aparece na obra que tem avisos. */
+  avisos?: PonteAvisos
 }
 
 const erroDe = (e: unknown) => { const x = explicarTrava(e instanceof Error ? e.message : String(e)); return `${x.houve} ${x.fazer}` }
 
-export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVender, inicio = 'usar', lerPct }: Props) {
+export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVender, inicio = 'usar', lerPct, avisos }: Props) {
   const [estado, setEstado] = useState<EstadoNoAr | null>(null)
   const [pessoas, setPessoas] = useState<PessoaDaEquipe[] | null>(null)
   const [erroLista, setErroLista] = useState('')
-  const [vendo, setVendo] = useState<'usar' | 'pessoas'>(inicio)
+  const [vendo, setVendo] = useState<'usar' | 'pessoas' | 'avisos'>(inicio)
   const [trocandoSenha, setTrocandoSenha] = useState(false)
   const [pct, setPct] = useState<number | null>(null)
   useEffect(() => { let vivo = true; lerPct?.().then((n) => { if (vivo) setPct(n) }, () => {}); return () => { vivo = false } }, [lerPct])
@@ -52,6 +56,8 @@ export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVende
   const matriz = useMemo(() => (link ? matrizQr(link) : null), [link])
   const definirSenha = noAr.definirSenha ? (s: string) => noAr.definirSenha!(obra.pasta, s) : undefined
 
+  const { resumo: resumoAvisos, ler: lerAvisos } = useResumoAvisos(avisos, obra.pasta)
+  if (vendo === 'avisos' && avisos) return <AvisosDaObra obra={obra} avisos={avisos} onVoltar={() => { setVendo('usar'); lerAvisos() }} />
   if (vendo === 'pessoas') {
     return <PessoasDaEquipe obra={obra} noAr={noAr} link={link} pessoas={pessoas} erroLista={erroLista} onMudou={lerPessoas} onVoltar={() => setVendo('usar')} />
   }
@@ -158,6 +164,12 @@ export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVende
             ))}
             {pessoas && pessoas.length <= 1 && !erroLista && <span className="at-usar__txt">Ainda só você. Coloque a sua equipe: o Atlas cria a conta e você manda a senha pelo WhatsApp, sem precisar de e-mail chegando.</span>}
           </div>
+        )}
+        {resumoAvisos?.ativo && (
+          <section className="at-noar__card at-usar__avisos" aria-label="Avisos aos seus clientes">
+            <span className="at-usar__avisos-txt"><span className="at-noar__rot">AVISOS AOS SEUS CLIENTES · R$ 0</span><span className="at-usar__txt">{resumoAvisos.aceitaram} aceitaram · {resumoAvisos.hoje} enviados hoje{resumoAvisos.falhas ? ` · ${resumoAvisos.falhas} falharam` : ''}</span></span>
+            <button type="button" className="at-acd__sec at-usar__mini" onClick={() => setVendo('avisos')}>Ver e mudar os avisos</button>
+          </section>
         )}
       </section>
       {ladoDireito}

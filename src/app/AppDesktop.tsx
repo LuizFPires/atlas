@@ -75,6 +75,7 @@ import { criarObrasFixture, obrasIndisponivel, type PonteObras } from './ponte-o
 import { celularIndisponivel, criarCelularFixture, type PonteCelular } from './ponte-celular'
 import { contasIndisponivel, criarContasFixture, type PonteContas } from './ponte-contas'
 import { esquecerContas, type ContaNova } from './contas-pedidas'
+import { criarAvisosFixture } from './ponte-avisos'
 import { claudeIndisponivel, criarClaudeFixture, type PonteClaude } from './ponte-claude'
 import { ContextoPlano, usePlanoNoMenu } from './plano-no-menu'
 import { ContextoConectarClaude } from './conectar-claude'
@@ -332,6 +333,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const pontePublicar = useMemo<PontePublicar>(() => publicar ?? (modoFixture() ? criarPublicarFixture() : (ponte.publicar ?? publicarIndisponivel)), [publicar, ponte])
 
   // Pós-obra (F14): sem adaptador real, não finge que entendeu nem que mexeu na obra.
+  const ponteAvisos = useMemo(() => (modoFixture() ? criarAvisosFixture() : ponte.avisos), [ponte])
   const pontePosObra = useMemo<PontePosObra>(() => posobra ?? (modoFixture() ? criarPosObraFixture() : (ponte.posobra ?? posObraIndisponivel)), [posobra, ponte])
 
   // Licença em dia (S4 /verificar) é exigida ANTES de qualquer correção. Sem adaptador/endereço, nega (fail-closed); nunca finge licença fora do fixture.
@@ -575,7 +577,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'lancamentos' && lancObra && guiaAberto?.volta === 'lancamento') conteudo = <GuiaSite guia={guiaAberto.guia} navegador={modoFixture() ? undefined : ponte.navegador} abrirFora={(d) => pontePublicar.abrirSite(d)} onFim={() => { const p = lancObra; setGuiaAberto(null); void ponteLancamento.contaPronta(p).catch(() => {}) }} onVoltar={() => setGuiaAberto(null)} onAjuda={(p) => { void ponteAjuda.tirarPrint(lancObra).catch(() => null).then((img) => abrirAjuda({ ...contextoDoPasso(p), pasta: lancObra, ...(img ? { print: img } : {}) })) }} />
   else if (ativo === 'lancamentos' && lancObra) conteudo = <Lancamento key={lancObra} obra={{ pasta: lancObra, nome: obraAtual?.pasta === lancObra ? obraAtual.nome : lancObra.charAt(0).toLocaleUpperCase('pt-BR') + lancObra.slice(1) }} lancamento={ponteLancamento} vendas={ponteVendas.indisponivel ? undefined : ponteVendas} onGuia={(g) => setGuiaAberto({ guia: g, volta: 'lancamento' })} onVoltar={() => setLancObra(null)} />
   else if (ativo === 'usar' && obraAtual && religandoConta && ponteLigar) conteudo = <Contas contas={ponteContas} ligar={ponteLigar} resend={ponteResend} jaExistem rotuloFim="Tudo ligado · Voltar a Usar o sistema →" navegador={modoFixture() ? undefined : ponte.navegador} onVoltar={() => voltarDasContas(obraAtual.pasta)} onContinuar={() => voltarDasContas(obraAtual.pasta)} onPedirAjuda={pedirAjudaPasso} />
-  else if (ativo === 'usar' && obraAtual) conteudo = <UsarOSistema key={obraAtual.pasta} obra={obraAtual} noAr={ponteNoAr} lerPct={lerPctDaObra}
+  else if (ativo === 'usar' && obraAtual) conteudo = <UsarOSistema key={obraAtual.pasta} obra={obraAtual} noAr={ponteNoAr} lerPct={lerPctDaObra} avisos={ponteAvisos}
     onDominio={ponteDominio.indisponivel ? undefined : () => { setGuiaAberto(null); setAbrirNoAr('dominio'); setFluxo('publicar'); setAtivo('obra') }}
     onEmails={ponteLigar && ponteResend ? exige('emails', () => setReligandoConta(true)) : undefined}
     onLojas={ponteLojas.indisponivel ? undefined : exige('lojas', () => { setGuiaAberto(null); setAbrirNoAr('lojas'); setFluxo('publicar'); setAtivo('obra') })}

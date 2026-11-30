@@ -151,6 +151,11 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'fly-build': { houve: 'O robô do sistema não conseguiu ser montado no Fly.io: o código dele tem um erro.', fazer: 'Toque em Corrigir e continuar: o Atlas manda o erro para a linha da obra, ela corrige e a publicação continua sozinha.' },
   'vercel-build': { houve: 'A Vercel não conseguiu montar o sistema: o código da obra tem um erro que só aparece na montagem de produção.', fazer: 'Toque em Corrigir e continuar: o Atlas manda o erro para a linha da obra, ela corrige e a publicação continua sozinha.' },
   'supabase-resposta': { houve: 'O Supabase respondeu de um jeito inesperado.', fazer: 'Tente de novo em alguns minutos.' },
+  // Avisos no celular (29/11/2026).
+  'sem-avisos': { houve: 'Este sistema ainda não manda avisos.', fazer: 'Peça em Pedir mudança, com as suas palavras (por exemplo: mandar um lembrete um dia antes do horário).' },
+  'nao-publicada': { houve: 'Os avisos ligam quando o sistema estiver no ar.', fazer: 'Toque em Colocar no ar: o Atlas prepara os avisos no seu Supabase, sem conta nova.' },
+  'aviso-invalido': { houve: 'Não achei esse aviso no sistema.', fazer: 'Volte e abra os avisos de novo.' },
+  'avisos-resposta': { houve: 'O sistema respondeu de um jeito inesperado ao teste dos avisos.', fazer: 'Coloque no ar de novo e mande o teste outra vez.' },
   'fly-resposta': { houve: 'O Fly.io respondeu de um jeito inesperado.', fazer: 'Tente de novo em alguns minutos.' },
   'sem-token-vercel': { houve: 'A sua conta da Vercel (onde o sistema fica publicado) não está ligada a este computador.', fazer: 'Religue a conta e tente de novo.', conta: 'vercel' },
   'vercel-link': { houve: 'A Vercel não aceitou ligar a obra à sua conta.', fazer: 'Religue a conta da Vercel e tente de novo.', conta: 'vercel' },
@@ -246,6 +251,7 @@ function porFamilia(c: string): Explicacao | null {
   if (m) return Number(m[1]) >= 500
     ? { houve: 'O serviço está com problema agora.', fazer: 'Tente de novo em alguns minutos. Nada se perdeu.' }
     : { houve: `O serviço recusou o pedido (código ${m[1]}).`, fazer: 'Toque em Falar com o Atlas: ele já recebe o código.' }
+  if (c.startsWith('avisos-')) return { houve: 'O sistema não conseguiu mandar o aviso de teste agora.', fazer: 'Tente de novo em alguns minutos. Se continuar, coloque no ar de novo: o Atlas religa os avisos.' }
   if (c.startsWith('vercel-')) return { houve: 'A Vercel não aceitou a publicação agora (conta desligada ou a Vercel fora do ar).', fazer: 'Religue a conta da Vercel e tente de novo.', conta: 'vercel' }
   if (c.startsWith('supabase-')) return { houve: 'O Supabase não terminou de preparar o banco.', fazer: 'Tente de novo em alguns minutos.' }
   return null

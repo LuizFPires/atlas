@@ -65,6 +65,15 @@ async function pedirApiFly(metodo, caminho, token, { enviar = pedir } = {}) {
   try { return JSON.parse(r.corpo || 'null') } catch { throw new Error('fly-resposta') }
 }
 
+/** Avisos (29/11/2026): SÓ POST https://<ref>.supabase.co/functions/v1/avisos-enviar, com o token do relógio no cabeçalho. */
+async function chamarFuncao(ref, nome, corpo, token, { enviar = pedir } = {}) {
+  if (typeof ref !== 'string' || !/^[a-z0-9]{10,40}$/.test(ref) || nome !== 'avisos-enviar') throw new Error('caminho-invalido')
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{40,}$/.test(token)) throw new Error('sem-token')
+  const r = await enviar({ host: `${ref}.supabase.co`, metodo: 'POST', caminho: `/functions/v1/${nome}`, corpo: corpo || {}, cabecalhos: { Accept: 'application/json', 'x-atlas-cron': token } })
+  if (r.status < 200 || r.status >= 300) throw new Error(`avisos-${r.status}`)
+  try { return JSON.parse(r.corpo || 'null') } catch { throw new Error('avisos-resposta') }
+}
+
 // Conta do dono (primeiro acesso): SÓ https://<ref>.supabase.co/auth/v1/admin/users. A chave secreta vai no cabeçalho, nunca
 // no endereço nem no erro.
 async function pedirAuthSupabase(ref, metodo, caminho, corpo, chave, { enviar = pedir } = {}) {
@@ -98,4 +107,4 @@ async function sondarDominio(dominio, { enviar = pedir } = {}) {
   return enviar({ host: dominio, metodo: 'GET', caminho: '/', cabecalhos: { Accept: 'text/html' }, maxCorpo: 1000 })
 }
 
-module.exports = { pedirApiFly, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
+module.exports = { chamarFuncao, pedirApiFly, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
