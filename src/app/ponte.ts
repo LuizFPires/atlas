@@ -88,6 +88,8 @@ export interface PonteDesktop {
   importar?: PonteImportar
   /** "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas (sistema-existente.cjs). */
   sistema?: PonteSistema
+  /** Avisos no celular para os clientes do cliente (29/11/2026). */
+  avisos?: import('./ponte-avisos').PonteAvisos
   ajuda?: PonteAjuda
   casos?: PonteCasosAdmin
   publicar?: PontePublicar

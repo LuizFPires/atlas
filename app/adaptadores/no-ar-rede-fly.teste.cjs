@@ -27,3 +27,18 @@ test('pedirApiFly: recusa outro caminho ou método, e 401 vira fly-401 sem a cha
   await assert.rejects(pedirApiFly('GET', '/v1/apps?org_slug=personal', '', { enviar }), /sem-token/)
   await assert.rejects(pedirApiFly('GET', '/v1/apps?org_slug=personal', CHAVE, { enviar }), (e) => e.message === 'fly-401' && !JSON.stringify(e).includes('fm2_'))
 })
+
+test('chamarFuncao (avisos): SÓ https://<ref>.supabase.co/functions/v1/avisos-enviar, token no cabeçalho, nunca no endereço', async () => {
+  const { chamarFuncao } = require('./no-ar-rede.cjs')
+  const pedidos = []
+  const enviar = async (o) => { pedidos.push(o); return { status: 200, corpo: '{"enviados":1}' } }
+  const tk = 'c'.repeat(43)
+  assert.deepEqual(await chamarFuncao('abcdefghijklmnopqrst', 'avisos-enviar', { teste: true }, tk, { enviar }), { enviados: 1 })
+  assert.equal(pedidos[0].host, 'abcdefghijklmnopqrst.supabase.co')
+  assert.equal(pedidos[0].caminho, '/functions/v1/avisos-enviar')
+  assert.equal(pedidos[0].metodo, 'POST')
+  assert.equal(pedidos[0].cabecalhos['x-atlas-cron'], tk)
+  await assert.rejects(chamarFuncao('ABC', 'avisos-enviar', {}, tk, { enviar }), /caminho-invalido/)
+  await assert.rejects(chamarFuncao('abcdefghijklmnopqrst', 'outra', {}, tk, { enviar }), /caminho-invalido/)
+  await assert.rejects(chamarFuncao('abcdefghijklmnopqrst', 'avisos-enviar', {}, tk, { enviar: async () => ({ status: 500, corpo: '' }) }), /avisos-500/)
+})

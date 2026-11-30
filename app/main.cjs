@@ -186,7 +186,10 @@ const resend = criarResend({
   resolvedor: () => { const r = new (require('node:dns').promises.Resolver)({ timeout: 3000, tries: 1 }); r.setServers(['1.1.1.1', '8.8.8.8']); return r },
   rdapCom: (d) => require('./adaptadores/nomes.cjs').pedirStatus('rdap.verisign.com', `/com/v1/domain/${d}`, { hostsPermitidos: ['rdap.verisign.com'] }),
 })
+// Avisos no celular para os clientes do cliente (29/11/2026): chaves no cofre, segredos e relógio no Supabase do cliente.
+const avisos = require('./adaptadores/avisos.cjs').criarAvisos({ raiz: obras.raiz(), cofre, apiSupabase: (m, c, corpo, token) => pedirApiSupabase(m, c, corpo, token), chamarFuncao: (ref, nome, corpo, token) => require('./adaptadores/no-ar-rede.cjs').chamarFuncao(ref, nome, corpo, token), emailDoDono: () => licenca.email() })
 const noAr = criarNoAr({
+  avisos,
   // Cada publicação do "Colocar no ar" entra na conta da Vercel do guarda da linha (publicacoes.cjs).
   aoPublicar: async (cwd) => {
     const r = await rodarProcesso('git', ['rev-parse', 'HEAD'], { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1' }), cwd, timeoutMs: 15_000 })
@@ -506,6 +509,9 @@ handle('atlas:publicar:noar', (slug) => publicar.publicarNoAr(String(slug)))
 handle('atlas:publicar:cartaz', (endereco, pasta) => publicar.gerarCartaz(String(endereco), pasta === undefined ? undefined : String(pasta)))
 handle('atlas:publicar:ler', (pasta) => publicar.lerProgresso(String(pasta)))
 handle('atlas:publicar:gravar', (pasta, p) => publicar.gravarProgresso(String(pasta), p))
+handle('atlas:avisos:resumo', (pasta) => avisos.resumo(String(pasta)))
+handle('atlas:avisos:ligar', (pasta, id, sim) => avisos.ligar(String(pasta), String(id), sim === true))
+handle('atlas:avisos:teste', (pasta) => avisos.teste(String(pasta)))
 handle('atlas:noar:sugerir', async (pasta, obraNome, extra) => { await garantirFerramentas(); return noAr.sugerir(String(pasta), String(obraNome), extra === undefined ? '' : String(extra)) })
 handle('atlas:noar:livre', (nome, pasta) => noAr.nomeLivre(String(nome), pasta === undefined ? null : String(pasta)))
 handle('atlas:noar:iniciar', async (pasta, nome) => { await garantirFerramentas(); return noAr.iniciar(String(pasta), String(nome)) })

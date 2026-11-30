@@ -64,3 +64,34 @@
 .at-usar__passos b { color: var(--text); font-size: 14px; }
 .at-usar__apagado { opacity: 0.6; }
 .at-abobra__pto--off { background: var(--mute2, var(--mute)); box-shadow: none; }
+
+/* Avisos aos clientes (quadro AvisosUsar, 29/11/2026). */
+.at-avisos { display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+.at-avisos__cab { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.at-avisos__tit { margin: 0; font-size: 30px; letter-spacing: -0.01em; }
+.at-avisos__grade { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
+.at-avisos__lista, .at-avisos__numeros { display: flex; flex-direction: column; gap: 12px; }
+.at-avisos__topo { display: flex; align-items: center; gap: 12px; }
+.at-avisos__topo > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.at-avisos__bola { width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; flex: none; background: var(--soft); border: 1px solid var(--lime); color: var(--lime); }
+.at-avisos__item { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; background: var(--card2); }
+.at-avisos__item > span { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.at-avisos__item > span > span { font-size: 14px; opacity: 0.7; }
+.at-avisos__chave { width: 46px; height: 26px; border-radius: 13px; border: none; background: var(--line); position: relative; cursor: pointer; flex: none; padding: 0; }
+.at-avisos__chave i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px; background: var(--mute); transition: left 0.15s; }
+.at-avisos__chave--on { background: var(--lime); }
+.at-avisos__chave--on i { left: 23px; background: var(--on-lime); }
+.at-avisos__chave:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+.at-avisos__calmo { display: flex; align-items: center; gap: 8px; font-size: 14px; opacity: 0.75; }
+.at-avisos__pe { display: flex; gap: 10px; margin-top: 4px; }
+.at-avisos__teste { box-shadow: 0 0 0 2px var(--lime), 0 0 0 8px rgba(198, 241, 53, 0.18), 0 0 30px rgba(198, 241, 53, 0.25); }
+.at-avisos__nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.at-avisos__nums > span { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--card2); }
+.at-avisos__nums b { font-family: var(--font-mono); font-size: 26px; }
+.at-avisos__nums small { font-size: 13px; opacity: 0.7; }
+.at-avisos__iphone, .at-avisos__wa { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; }
+.at-avisos__iphone { background: var(--soft); border: 1px solid var(--lime); }
+.at-avisos__wa { background: var(--card2); }
+.at-avisos__wa > span:last-child { opacity: 0.75; }
+.at-usar__avisos { flex-direction: row !important; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px !important; }
+.at-usar__avisos-txt { display: flex; flex-direction: column; gap: 4px; }

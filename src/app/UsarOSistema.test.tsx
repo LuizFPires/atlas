@@ -159,3 +159,24 @@ test('colocar no ar: quando fica no ar, leva o cliente para "Usar o sistema"', a
   render(<TemaProvider><ColocarNoAr obra={obra} noAr={ponte()} intervaloMs={30} onPronto={pronto} /></TemaProvider>)
   await waitFor(() => expect(pronto).toHaveBeenCalled())
 })
+
+// Avisos no celular (quadro AvisosUsar, aprovado pelo Luiz em 29/11/2026).
+describe('avisos aos clientes', () => {
+  test('obra com avisos: o cartão mostra quantos aceitaram e abre a tela dos avisos', async () => {
+    const { criarAvisosFixture } = await import('./ponte-avisos')
+    const user = userEvent.setup()
+    render(<TemaProvider><UsarOSistema obra={obra} noAr={ponte()} avisos={criarAvisosFixture()} /></TemaProvider>)
+    const cartao = await screen.findByRole('region', { name: 'Avisos aos seus clientes' })
+    expect(within(cartao).getByText(/32 aceitaram · 9 enviados hoje/)).toBeInTheDocument()
+    await user.click(within(cartao).getByRole('button', { name: 'Ver e mudar os avisos' }))
+    expect(await screen.findByRole('heading', { name: 'Avisos' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '← Voltar' }))
+    expect(await screen.findByText('Seu sistema já está funcionando.')).toBeInTheDocument()
+  })
+  test('obra sem avisos: nenhum cartão de avisos', async () => {
+    const { criarAvisosFixture } = await import('./ponte-avisos')
+    render(<TemaProvider><UsarOSistema obra={obra} noAr={ponte()} avisos={criarAvisosFixture({ ativo: false })} /></TemaProvider>)
+    await screen.findByText('Seu sistema já está funcionando.')
+    expect(screen.queryByRole('region', { name: 'Avisos aos seus clientes' })).not.toBeInTheDocument()
+  })
+})

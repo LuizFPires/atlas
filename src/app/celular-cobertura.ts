@@ -19,6 +19,11 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:cofre:guardar': { interno: 'cofre do sistema' }, 'atlas:cofre:ler': { interno: 'cofre do sistema' }, 'atlas:cofre:apagar': { interno: 'cofre do sistema' },
   'atlas:hash': { interno: 'identidade do computador' }, 'atlas:descricao': { interno: 'nome do computador' },
   'atlas:servidor:postar': { interno: 'canal com o servidor (é por ele que o celular fala com o notebook)' },
+  // Avisos aos clientes (29/11/2026): ajuste fino do sistema já no ar, não faz a obra andar. Pelo celular, o mesmo se pede em
+  // "Pedir mudança" (ex.: "parar o aviso de cancelado"), que já existe no celular.
+  'atlas:avisos:resumo': { excecao: 'Painel dos avisos aos clientes: só leitura do sistema no ar; no celular, quem usa o sistema já vê os avisos chegando.' },
+  'atlas:avisos:ligar': { excecao: 'Ligar ou desligar um aviso também se pede em Pedir mudança, que já funciona pelo celular.' },
+  'atlas:avisos:teste': { excecao: 'O teste chega no próprio celular do dono; pelo celular, ele confere pedindo um aviso em Pedir mudança.' },
   'atlas:pagamento:abrir': { excecao: 'Comprar ou renovar o Atlas abre o checkout da loja; no celular, o mesmo checkout abre pelo site do Atlas.' },
   'atlas:arquivos:escolher': { interno: 'escolher arquivo no computador' }, 'atlas:arquivos:guardar': { interno: 'guardar arquivo na pasta da obra' }, 'atlas:arquivos:guardarImagem': { interno: 'as fotos do celular entram por aqui' },
   'atlas:obras:raiz': { interno: 'pasta das obras' }, 'atlas:obras:listar': { mostra: 'status das obras' }, 'atlas:obras:situacao': { mostra: 'obras começadas no computador aparecem no celular como projeto' },

@@ -342,3 +342,7 @@ Teste sem Electron/Claude/rede: `node --test app/adaptadores/*.teste.cjs` (ajuda
 - **Conferir com uma conta de verdade do Fly.io** (Windows e Mac): "Sign up with GitHub" acende no site ao lado; a página do cartão (fly.io/dashboard/personal/billing) e a da chave (fly.io/dashboard/personal/tokens, botão "Create token") têm esses nomes; a chave colada liga.
 - **flyctl 0.5.0**: baixa do GitHub oficial, a soma confere e o `tar` do sistema abre o .zip no Windows 10/11.
 - **Uma obra com robô** (fly.toml em robo/): o Colocar no ar cria o app, grava o banco e o robô fica no ar com uma máquina só.
+
+## M87 — Avisos no celular (29/11/2026)
+- **Uma obra de verdade com avisos**: o Colocar no ar grava os segredos e o agendamento (pg_cron e pg_net ligados no Supabase do cliente); no Android o "Quero receber" pede a permissão e o lembrete chega; no iPhone, só com o sistema na tela de início (iOS 16.4 ou mais novo).
+- **"Mandar um teste para o meu celular"**: chega no celular do dono que aceitou.

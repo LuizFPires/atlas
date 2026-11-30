@@ -112,6 +112,7 @@ const PEDIDO_VISTORIA = [
 // Saída da CLI ao publicar funções: falta de permissão e instabilidade (internet, Supabase fora) NÃO são defeito da obra.
 const RE_SEM_PERMISSAO = /\b(401|403)\b|unauthori[sz]ed|forbidden|invalid access token/i
 const { RE_INSTAVEL, RE_BUILD } = require('./contas-cli.cjs')
+const { obraTemAvisos } = require('./avisos.cjs')
 // A Vercel (plano grátis) recusa publicar quando não reconhece quem assinou a última mudança no GitHub (as mudanças da obra
 // saem assinadas pelo Atlas). Guilherme, 27/11/2026: "Deploy bloqueado".
 const RE_BLOQUEADO = /deployment (was )?blocked|commit author|contributing access|associate the committer|no git user associated|git author .{0,40}(access|member)/i
@@ -155,7 +156,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null }) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null }) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -461,8 +462,14 @@ function criarNoAr({ raiz, cofre, vercel, supabase, fly = null, flyLigado = asyn
       try { chave = chavePublica(await apiSupabase('GET', `/v1/projects/${ref}/api-keys`, null, token)) } catch { chave = null }
     }
     if (!chave) throw Object.assign(new Error('supabase-sem-chave'), { passo: 'banco' })
+    // Avisos no celular (29/11/2026): chaves e relógio no Supabase do cliente. Se falhar, o sistema vai ao ar assim mesmo.
+    let vapid = null
+    if (avisos && obraTemAvisos(cwd)) {
+      sub(e, 'Ligando os avisos no celular', { pct: 97 })
+      try { vapid = (await avisos.preparar(pasta, ref, token)).publica; contar(e, 'Avisos no celular ligados.') } catch { e.avisos.push('Os avisos no celular não ficaram prontos agora. O sistema está no ar; o Atlas tenta de novo na próxima publicação.') }
+    }
     contar(e, 'Banco pronto.')
-    return { url: `https://${ref}.supabase.co`, chave }
+    return { url: `https://${ref}.supabase.co`, chave, vapid }
   }
 
   /** Vercel: tenta de novo (até 3 vezes) quando o erro é internet ou a Vercel instável; erro de verdade (build, conta) volta na hora. */
@@ -492,6 +499,10 @@ function criarNoAr({ raiz, cofre, vercel, supabase, fly = null, flyLigado = asyn
         k++
         sub(e, `Gravando o endereço do banco · ${k} de ${valores.length}`, { pct: 10 + (10 * (k - 1)) / valores.length })
         const r = await vercelTentando(['env', 'add', n, 'production', '--force'], { cwd, entrada: v, timeoutMs: 60_000 })
+        if (r.codigo !== 0) throw Object.assign(new Error('vercel-variaveis'), { passo: 'publicar' })
+      }
+      if (banco.vapid) {
+        const r = await vercelTentando(['env', 'add', 'VITE_VAPID_PUBLIC_KEY', 'production', '--force'], { cwd, entrada: banco.vapid, timeoutMs: 60_000 })
         if (r.codigo !== 0) throw Object.assign(new Error('vercel-variaveis'), { passo: 'publicar' })
       }
       if (nomes.url.length === 0) e.avisos.push('O sistema não diz onde lê o endereço do banco (.env.example). O Atlas publicou mesmo assim.')

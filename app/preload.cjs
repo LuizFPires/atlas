@@ -266,6 +266,12 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     analise: (obra, texto) => chamar('atlas:politica:analise', String(obra), String(texto ?? '')),
     situacao: (obra) => chamar('atlas:politica:situacao', String(obra)),
   },
+  // Avisos no celular (29/11/2026): a tela diz só a obra e o aviso; chaves e endereços ficam no processo principal.
+  avisos: {
+    resumo: (pasta) => chamar('atlas:avisos:resumo', String(pasta)),
+    ligar: (pasta, id, sim) => chamar('atlas:avisos:ligar', String(pasta), String(id), sim === true),
+    teste: (pasta) => chamar('atlas:avisos:teste', String(pasta)),
+  },
   noAr: {
     // Colocar no ar (M56): só pasta e nome; tudo é revalidado no processo principal.
     sugerir: (pasta, obraNome, extra) => chamar('atlas:noar:sugerir', String(pasta), String(obraNome), extra === undefined ? undefined : String(extra)),
