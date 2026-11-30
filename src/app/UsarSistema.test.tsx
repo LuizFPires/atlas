@@ -271,3 +271,27 @@ describe('ferramentas no canto', () => {
     expect(screen.queryByRole('complementary', { name: 'Missões de teste' })).toBeNull()
   })
 })
+
+// Opção 4 (Luiz, 30/11/2026): tela de computador ocupa a tela toda; números numa faixa embaixo e "Telas" abre a lista.
+// A tela de celular continua com os números em cima e as setas dos lados.
+test('tela de computador: faixa embaixo e painel "Telas"; celular continua igual', async () => {
+  const p = criarPrototipoFixture()
+  const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
+  const base = e.versoes[0].telas
+  const web = base.map((t) => ({ ...t, aparelho: 'computador' as const }))
+  const user = userEvent.setup()
+  const { unmount } = render(<TemaProvider><UsarSistema obraNome="Colore" telas={web} inicial={web[0].id} onFechar={() => {}} onMandar={async () => {}} /></TemaProvider>)
+  expect(document.querySelector('.at-play--web')).not.toBeNull()
+  expect(document.querySelector('.at-play__numeros--faixa')).not.toBeNull()
+  expect(document.querySelector('.at-play__seta')).toBeNull()
+  expect(screen.getByLabelText(`Tela 1 de ${web.length}`)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Telas/, expanded: false }))
+  expect(screen.getByRole('button', { name: 'Fechar a lista de telas' })).toBeInTheDocument()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.queryByRole('button', { name: 'Fechar a lista de telas' })).toBeNull()
+  unmount()
+  render(<TemaProvider><UsarSistema obraNome="Colore" telas={base} inicial={base[0].id} onFechar={() => {}} onMandar={async () => {}} /></TemaProvider>)
+  expect(document.querySelector('.at-play--web')).toBeNull()
+  expect(document.querySelectorAll('.at-play__seta')).toHaveLength(2)
+  expect(document.querySelector('.at-play__numeros--faixa')).toBeNull()
+})

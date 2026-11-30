@@ -146,6 +146,8 @@ const CAMINHOS = {
     </>
   ),
   mais: <path d="M12 5v14M5 12h14" />,
+  // Grade de quadradinhos: "todas as telas" (Usar o sistema web, Luiz 30/11/2026).
+  grade: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
   lixeira: (
     <>
       <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />

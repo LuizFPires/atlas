@@ -423,3 +423,48 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 
 /* "Telas aprovadas" no canto de baixo à direita (Luiz, 29/11/2026); o microfone fica no canto esquerdo. */
 .at-proto__aprovadas { position: fixed; z-index: 30; right: 28px; bottom: 24px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); }
+
+/* Usar o sistema · tela de computador (Luiz, 30/11/2026, quadro WebJunto): a tela ocupa quase tudo, a numeração vira uma faixa
+   fina embaixo (segundo plano) e "Telas" abre a lista. Só vale para telas de computador: a de celular segue como antes. */
+.at-play--web { grid-template-rows: auto minmax(0, 1fr) auto; background: #0F1113; }
+.at-play--web .at-play__topo { padding: 10px 16px 8px; }
+.at-play__nav-web { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.at-play__nav-btn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid #2C3036; background: #1A1D21; color: #EDEFEA; font-size: 20px; display: grid; place-items: center; cursor: pointer; }
+.at-play__conta { min-width: 84px; text-align: center; font: 600 13px var(--font-mono, 'Geist Mono', monospace); }
+.at-play__conta i { font-style: normal; color: #6B7178; }
+.at-play__telas { height: 40px; margin-left: 6px; padding: 0 14px; border-radius: 12px; border: 1px solid #2C3036; background: #1A1D21; color: #EDEFEA; font: 600 14px var(--font-text); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.at-play__telas[aria-expanded="true"] { border-color: #C6F135; color: #C6F135; }
+.at-play--web .at-play__palco { padding: 0 16px; gap: 0; }
+.at-play--web .at-play__foco { width: 100%; }
+.at-play--web .at-play__aparelho { width: 100%; height: 100%; }
+.at-play--web .at-play__aparelho .at-proto__computador { width: min(100%, calc((100vh - 120px) * 1280 / 830)); max-height: none; }
+.at-play__numeros--faixa { position: static; margin: 0; justify-self: stretch; max-width: none; flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 2px; padding: 8px 16px; border: none; border-radius: 0; background: transparent; overflow-x: auto; scrollbar-width: none; }
+.at-play__numeros--faixa::-webkit-scrollbar { display: none; }
+.at-play__faixa-rot { flex: none; margin-right: 8px; font: 600 10px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.12em; color: #6B7178; }
+.at-play .at-play__numeros--faixa button { flex: none; min-width: 26px; height: 26px; padding: 0 3px; border-radius: 7px; font: 600 11px var(--font-mono, 'Geist Mono', monospace); color: #6B7178; }
+.at-play .at-play__numeros--faixa button:hover, .at-play .at-play__numeros--faixa button:focus-visible { background: #2A2E33; color: #EDEFEA; }
+.at-play .at-play__numeros--faixa .at-play__n--on { background: #C6F135; color: #141619; }
+.at-play__previa { position: absolute; z-index: 6; bottom: 46px; width: 236px; padding: 8px; box-sizing: border-box; border-radius: 12px; background: #1A1D21; border: 1px solid #2C3036; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 6px; pointer-events: none; font-size: 12px; }
+.at-play__previa b, .at-play__painel-mini b { font-family: var(--font-mono, 'Geist Mono', monospace); color: #C6F135; }
+.at-play__mini-web { position: relative; width: 100%; aspect-ratio: 1280 / 830; border-radius: 8px; overflow: hidden; border: 1px solid #2C3036; background: #0F1113; }
+.at-play__mini-web iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 830px; border: 0; transform: scale(0.1700); transform-origin: 0 0; pointer-events: none; }
+.at-play__mini-web--cel iframe { width: 414px; height: 868px; left: 50%; transform: translateX(-50%) scale(0.18); transform-origin: 50% 0; }
+.at-play__painel { position: absolute; z-index: 6; left: 16px; right: 16px; bottom: 44px; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 18px; background: rgba(20, 22, 25, 0.98); border: 1px solid #2C3036; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); }
+.at-play__painel-topo { display: flex; align-items: center; gap: 12px; }
+.at-play__painel-rot { flex: 1; font: 600 11px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.12em; color: #C6F135; }
+.at-play__busca { display: flex; align-items: center; gap: 8px; width: 260px; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #2C3036; color: #8E968C; }
+.at-play__busca input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: #EDEFEA; font: 400 14px var(--font-text); }
+.at-play__painel-minis { display: flex; gap: 14px; overflow-x: auto; }
+.at-play__painel-mini { flex: none; width: 160px; display: flex; flex-direction: column; gap: 6px; padding: 0; border: none; background: transparent; color: #8E968C; font: 400 12px var(--font-text); text-align: left; cursor: pointer; }
+.at-play__painel-mini span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-play__painel-mini .at-play__mini-web iframe { transform: scale(0.1234); }
+.at-play__painel-mini .at-play__mini-web--cel iframe { transform: translateX(-50%) scale(0.12); }
+.at-play__painel-mini--on .at-play__mini-web { border: 2px solid #C6F135; }
+.at-play__painel-mini--on { color: #EDEFEA; }
+.at-play__painel-nums { display: flex; flex-wrap: wrap; gap: 4px; }
+.at-play__painel-nums button { min-width: 32px; height: 32px; border-radius: 8px; border: none; background: transparent; color: #8E968C; font: 600 12px var(--font-mono, 'Geist Mono', monospace); cursor: pointer; }
+.at-play__painel-nums button:hover { background: #2A2E33; color: #EDEFEA; }
+.at-play__painel-nums .at-play__n--on { background: #C6F135; color: #141619; }
+.at-play--web .at-play__rodape { bottom: 46px; padding: 0 28px 8px; justify-content: flex-end; }
+/* "Esconder as bolinhas" desce para a faixa de baixo (à direita), para não ficar em cima da tela. */
+.at-play--web .at-play__rodape > .at-play__realce { position: absolute; right: 28px; bottom: -38px; margin: 0; padding: 4px 12px; font-size: 12px; }
