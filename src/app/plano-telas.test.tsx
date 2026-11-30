@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { AvisoPlano } from './AvisoPlano'
-import { ContextoPlanoAtlas } from './plano-atlas'
+import { ContextoAssinante, ContextoPlanoAtlas } from './plano-atlas'
 import { TestarIdeia } from './TestarIdeia'
 import { criarTestarFixture } from './ponte-testar'
 
@@ -14,6 +14,14 @@ test('aviso de plano: diz o que é, o plano que libera e o plano de hoje, com o 
   expect(screen.getByRole('link', { name: /Ver os planos/ })).toHaveAttribute('href', 'https://atlas-ia.app.br/#preco')
   fireEvent.click(screen.getByRole('button', { name: 'Agora não' }))
   expect(fechar).toHaveBeenCalled()
+})
+
+// M81: quem já assina troca na própria conta (na hora, só a diferença), nunca abre uma assinatura nova.
+test('aviso de plano para quem já assina: leva ao Minha conta e explica que cobra só a diferença', () => {
+  render(<ContextoAssinante.Provider value><AvisoPlano recurso="vender" plano="start" onFechar={() => {}} /></ContextoAssinante.Provider>)
+  expect(screen.getByRole('link', { name: /Trocar de plano/ })).toHaveAttribute('href', 'https://atlas-ia.app.br/conta')
+  expect(screen.getByText(/cobra só a diferença/)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Ver os planos/ })).toBeNull()
 })
 
 test('Testar a ideia no Start: só até 100 pessoas; as outras quantidades dizem o plano', async () => {

@@ -26,9 +26,29 @@ export interface ContaPortal {
     pode_mudar_pagamento: boolean
   }
   computador: { ativado_em: string } | null
+  /** M81: cada computador ligado (Team e Master têm mais de um). `id` é o da ativação, nunca a identidade da máquina. Ausente em servidor antigo. */
+  computadores?: Array<{ id: string; ativado_em: string }>
+  /** M81: plano, ciclo e a troca marcada para o fim do ciclo. Ausente em servidor antigo. */
+  plano?: PlanoDaConta
   troca: { pode_agora: boolean; proxima_troca_em: string | null }
   pagamentos: Array<{ data: string | null; descricao: string; valor: number; status: 'pendente' | 'pago' | 'falhou' | 'estornado'; tipo: 'implantacao' | 'mensalidade' }>
 }
+
+export type NomePlano = 'start' | 'team' | 'master'
+export type Ciclo = 'mensal' | 'anual'
+export interface PlanoDaConta {
+  plano: NomePlano
+  ciclo: Ciclo
+  valor: number
+  computadores: number
+  pendente: { plano: NomePlano; ciclo: Ciclo; em: string; desligar: number } | null
+  pode_trocar: boolean
+}
+/** M81: o que acontece se trocar (subir cobra a diferença agora; descer muda no fim do ciclo). */
+export type PreviaTroca =
+  | { direcao: 'igual'; valor: number }
+  | { direcao: 'subir'; valor: number; cobra_agora: number | null }
+  | { direcao: 'descer'; valor: number; muda_em: string; desligar_quantos: number }
 
 export interface PortalApi {
   /** Já existe uma sessão aberta nesta aba? */
@@ -44,7 +64,11 @@ export interface PortalApi {
   /** Manda o código de 6 dígitos para o e-mail da compra (começo da troca de computador). */
   pedirCodigoTroca(): Promise<Resp<{ enviado_para: string }>>
   /** Desativa o computador atual (não precisa dele) e manda o link de instalação do novo. */
-  desativarComputador(codigo: string): Promise<Resp<{ enviado_para: string; proxima_troca_em: string }>>
+  desativarComputador(codigo: string, computador?: string): Promise<Resp<{ enviado_para: string; proxima_troca_em: string | null }>>
+  /** M81: trocar de plano (prévia, troca confirmada e desfazer a descida marcada). */
+  previaPlano?(plano: NomePlano, ciclo: Ciclo): Promise<Resp<PreviaTroca>>
+  trocarPlano?(plano: NomePlano, ciclo: Ciclo, desligar: string[]): Promise<Resp<{ direcao: 'subir' | 'descer' | 'igual'; muda_em?: string }>>
+  desfazerTrocaPlano?(): Promise<Resp>
   /** Arrependimento (7 dias, CDC art. 49): devolve tudo e encerra a licença. */
   cancelarCompra(): Promise<Resp<{ estornados: number }>>
   /** Sem fidelidade: para de cobrar; a licença vale até o fim do período pago. */
@@ -213,7 +237,10 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
       return r.ok && !String(r.url).startsWith('https://') ? { ok: false, mensagem: 'O sistema de pagamento devolveu um endereço que o Atlas não reconhece, e por segurança ele não abriu. Tente de novo em alguns minutos; se continuar, use a Ajuda do Atlas.' } : r
     },
     pedirCodigoTroca: () => servidor<{ enviado_para: string }>('/portal/trocar/solicitar-codigo'),
-    desativarComputador: (codigo) => servidor<{ enviado_para: string; proxima_troca_em: string }>('/portal/trocar/desativar', { codigo: codigo.replace(/\s+/g, '') }),
+    desativarComputador: (codigo, computador) => servidor<{ enviado_para: string; proxima_troca_em: string | null }>('/portal/trocar/desativar', { codigo: codigo.replace(/\s+/g, ''), ...(computador ? { computador } : {}) }),
+    previaPlano: (plano, ciclo) => servidor<PreviaTroca>('/portal/plano/previa', { plano, ciclo }),
+    trocarPlano: (plano, ciclo, desligar) => servidor<{ direcao: 'subir' | 'descer' | 'igual'; muda_em?: string }>('/portal/plano/trocar', { plano, ciclo, desligar, confirmar: true }),
+    desfazerTrocaPlano: () => servidor('/portal/plano/desfazer'),
     reenviarAcesso: () => servidor<{ enviado_para: string }>('/portal/reenviar-acesso'),
     async obras() {
       const r = await servidor<{ obras: ObraStatus[] }>('/portal/obras')

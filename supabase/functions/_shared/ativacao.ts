@@ -1,7 +1,7 @@
 // Item 3 — ativação por e-mail + código de 6 dígitos. 1 licença = 1 computador ativo.
 import { codigo6, hmac, iguais, sha256, tokenAleatorio } from './cripto.ts'
 import { consumirLinkOuFalha, validarLink } from './links.ts'
-import { COMPUTADORES, planoDaLicencaOu } from './planos.ts'
+import { COMPUTADORES } from './planos.ts'
 import { type Deps, ErroRegra, type Finalidade, HASH_RE } from './tipos.ts'
 
 export const VALIDADE_CODIGO_MS = 10 * 60_000
@@ -114,7 +114,7 @@ export async function confirmarAtivacao(d: Deps, a: { email: string; codigo: str
   // Planos (0041): Start 1 computador, Team até 2, Master até 4. O mesmo computador ativando de novo não conta como outro.
   const atual = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
   if (!atual) {
-    const limite = COMPUTADORES[planoDaLicencaOu(lic)]
+    const limite = COMPUTADORES[(await d.store.planoDaLicenca(lic.id)).plano]
     if ((await d.store.ativacoesAtivas(lic.id)).length >= limite) {
       throw new ErroRegra('outro_computador', limite === 1
         ? 'Essa licença já está em outro computador. Use "Trocar de computador" no portal.'

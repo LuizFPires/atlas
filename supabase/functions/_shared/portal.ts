@@ -9,6 +9,8 @@ import { cancelarCompra, cancelarMensalidade } from './pagamento/cancelamento.ts
 import { type DepsPagamento, PRAZO_ARREPENDIMENTO_MS, VALOR_MENSALIDADE } from './pagamento/config.ts'
 import { type Cliente, ErroRegra, type Licenca, type StatusLicenca, type StatusPagamento, type TipoPagamento } from './tipos.ts'
 import { INTERVALO_TROCA_MS, registrarTrocaAntecipada } from './troca.ts'
+import { COMPUTADORES } from './planos.ts'
+import { desligar, planoNoPortal, type PlanoPortal, soltarTrocaAntesDeCancelar } from './troca-plano.ts'
 
 /** Quem o Supabase Auth diz que está logado. `email` já vem CONFIRMADO (o login é por código enviado a ele). */
 export interface IdentidadePortal { auth_user_id: string; email: string }
@@ -83,6 +85,10 @@ export interface ContaPortal {
   }
   /** Só data de ativação: o identificador do computador nunca sai do servidor. */
   computador: { ativado_em: Date } | null
+  /** M81: todos os computadores ligados (Team e Master têm mais de um). `id` é o da ativação, nunca o hash do computador. */
+  computadores: Array<{ id: string; ativado_em: Date }>
+  /** M81: plano, ciclo e troca agendada. */
+  plano: PlanoPortal
   troca: { pode_agora: boolean; proxima_troca_em: Date | null }
   pagamentos: Array<{ data: Date | null; descricao: string; valor: number; status: StatusPagamento; tipo: TipoPagamento }>
 }
@@ -106,7 +112,11 @@ export async function proximaTroca(d: DepsPortal, lic: Licenca): Promise<Date | 
 export async function conta(d: DepsPortal, jwt: string): Promise<ContaPortal> {
   const { cliente, licenca: l } = await clienteLogado(d, jwt)
   const agora = d.agora()
-  const [ativ, bloqueadaAte, pags] = await Promise.all([d.store.ativacaoAtiva(l.id), proximaTroca(d, l), d.store.pagamentosDa(l.id)])
+  const [ativos, bloqueadaAte0, pags, plano] = await Promise.all([d.store.ativacoesAtivas(l.id), proximaTroca(d, l), d.store.pagamentosDa(l.id), planoNoPortal(d, l)])
+  const lista = [...ativos].sort((a, b) => a.ativado_em.getTime() - b.ativado_em.getTime())
+  const ativ = lista[0] ?? null
+  // Team e Master: desligar um computador não tem espera (só o código do e-mail).
+  const bloqueadaAte = COMPUTADORES[plano.plano] > 1 ? null : bloqueadaAte0
   const ordenados = [...pags].sort((a, b) => (b.pago_em?.getTime() ?? Infinity) - (a.pago_em?.getTime() ?? Infinity))
   const ativa = l.status !== 'cancelada'
   const mensalidade_ativa = ativa && !!l.gateway_assinatura_ref && !l.mensalidade_encerra_em
@@ -128,6 +138,8 @@ export async function conta(d: DepsPortal, jwt: string): Promise<ContaPortal> {
       pode_mudar_pagamento: ativa && !!l.gateway_cliente_ref && !!l.conta_gateway_id,
     },
     computador: ativ ? { ativado_em: ativ.ativado_em } : null,
+    computadores: lista.map((a) => ({ id: a.id, ativado_em: a.ativado_em })),
+    plano,
     troca: { pode_agora: ativa && !bloqueadaAte, proxima_troca_em: bloqueadaAte },
     pagamentos: ordenados.map((p) => ({ data: p.pago_em, descricao: DESCRICAO[p.tipo], valor: p.valor, status: p.status, tipo: p.tipo })),
   }
@@ -153,11 +165,14 @@ const mascarar = (e: string) => {
 export async function pedirCodigoTroca(d: DepsPortal, jwt: string, ip: string) {
   const { cliente, licenca: l } = await clienteLogado(d, jwt)
   if (l.status === 'cancelada') throw new ErroRegra('sem_licenca', 'Essa licença está cancelada. Para usar o Atlas de novo, faça uma nova assinatura.', 409)
-  const bloqueada = await proximaTroca(d, l)
+  const bloqueada = (await variosComputadores(d, l)) ? null : await proximaTroca(d, l)
   if (bloqueada) { await registrarTrocaAntecipada(d, cliente.id, bloqueada); throw erroLimite(bloqueada) }
   await solicitarCodigo(d, cliente.email_compra, 'troca', ip)
   return { ok: true, enviado_para: mascarar(cliente.email_compra) }
 }
+
+/** M81: Team e Master (mais de um computador) desligam qualquer um, a qualquer hora, só com o código do e-mail. */
+const variosComputadores = async (d: DepsPortal, l: Licenca) => COMPUTADORES[(await d.store.planoDaLicenca(l.id)).plano] > 1
 
 function erroLimite(proxima: Date) {
   const e = new ErroRegra('troca_limite', 'Você já trocou de computador há pouco. Só dá para trocar 1 vez a cada 7 dias.', 429)
@@ -179,9 +194,10 @@ async function enviarNovoAcesso(d: DepsPortal, cliente: Cliente) {
  * Desativa o computador atual SEM precisar dele (roubo, perda, quebra): vale o e-mail + código.
  * Depois manda o link de instalação para o computador novo. Limite: 1 troca a cada 7 dias (override do admin respeitado).
  */
-export async function desativarComputador(d: DepsPortal, jwt: string, codigo: string) {
+export async function desativarComputador(d: DepsPortal, jwt: string, codigo: string, ativacaoId?: unknown) {
   const { cliente, licenca: l } = await clienteLogado(d, jwt)
   if (l.status === 'cancelada') throw new ErroRegra('sem_licenca', 'Essa licença está cancelada. Para usar o Atlas de novo, faça uma nova assinatura.', 409)
+  if (await variosComputadores(d, l)) return desligarUm(d, cliente, l, codigo, ativacaoId)
   const atual = await d.store.ativacaoAtiva(l.id)
   if (!atual) throw new ErroRegra('sem_ativacao', 'Nenhum computador está com a licença agora.', 409)
   const bloqueada = await proximaTroca(d, l)
@@ -201,11 +217,25 @@ export async function desativarComputador(d: DepsPortal, jwt: string, codigo: st
   return { ok: true, enviado_para: mascarar(cliente.email_compra), proxima_troca_em: new Date(d.agora().getTime() + INTERVALO_TROCA_MS) }
 }
 
+/** M81 — Team e Master: desliga o computador escolhido (o código do e-mail confirma que é o dono). Sem espera, quantas vezes precisar. */
+async function desligarUm(d: DepsPortal, cliente: Cliente, l: Licenca, codigo: string, ativacaoId: unknown) {
+  const ativos = await d.store.ativacoesAtivas(l.id)
+  if (!ativos.length) throw new ErroRegra('sem_ativacao', 'Nenhum computador está com a licença agora.', 409)
+  const alvo = typeof ativacaoId === 'string' && ativacaoId ? ativos.find((a) => a.id === ativacaoId) : ativos.length === 1 ? ativos[0] : undefined
+  if (!alvo) throw new ErroRegra('computador_invalido', 'Escolha qual computador desligar. Se a lista mudou, atualize a página.', 400)
+  await consumirCodigo(d, cliente.id, 'troca', typeof codigo === 'string' ? codigo : '')
+  if (!(await desligar(d, l, alvo))) throw new ErroRegra('troca_conflito', 'Não deu para desligar agora. Peça um novo código e tente de novo.', 409)
+  return { ok: true, enviado_para: mascarar(cliente.email_compra), proxima_troca_em: null, desligado: alvo.id }
+}
+
 /** Computador já liberado e o e-mail não chegou: manda o acesso de novo (só sem computador ativo; 3 por hora). */
 export async function reenviarAcesso(d: DepsPortal, jwt: string) {
   const { cliente, licenca: l } = await clienteLogado(d, jwt)
   if (l.status === 'cancelada') throw new ErroRegra('sem_licenca', 'Essa licença está cancelada. Para usar o Atlas de novo, faça uma nova assinatura.', 409)
-  if (await d.store.ativacaoAtiva(l.id)) throw new ErroRegra('ja_ativo', 'Já existe um computador com a licença. Para trocar, desative-o primeiro.', 409)
+  const limite = COMPUTADORES[(await d.store.planoDaLicenca(l.id)).plano]
+  if ((await d.store.ativacoesAtivas(l.id)).length >= limite) {
+    throw new ErroRegra('ja_ativo', limite === 1 ? 'Já existe um computador com a licença. Para trocar, desative-o primeiro.' : `Os ${limite} computadores do seu plano já estão ligados. Para ligar outro, desligue um primeiro.`, 409)
+  }
   if (!(await d.store.tentarEvento(`reenvio:cliente:${cliente.id}`, 3, 60 * 60_000, d.agora()))) {
     throw new ErroRegra('muitas_solicitacoes', 'Você já pediu o acesso algumas vezes. Espere uns minutos e olhe o seu e-mail.', 429)
   }
@@ -223,6 +253,10 @@ export async function cancelarPeloPortal(d: DepsPortal, jwt: string, tipo: 'comp
   if (confirmar !== true) throw new ErroRegra('confirmacao_necessaria', 'Confirme que você quer mesmo cancelar.', 400)
   if (!(await d.store.tentarEvento(`portal:cancelar:${cliente.id}`, 5, 60 * 60_000, d.agora()))) {
     throw new ErroRegra('muitas_solicitacoes', 'Muitas tentativas. Espere um pouco e olhe a sua conta.', 429)
+  }
+  if (tipo === 'mensalidade') {
+    const l = await d.store.licencaDoCliente(cliente.id)
+    if (l) await soltarTrocaAntesDeCancelar(d, l)
   }
   return tipo === 'compra' ? cancelarCompra(d, cliente.email_compra) : cancelarMensalidade(d, cliente.email_compra)
 }

@@ -6,6 +6,7 @@ import { juntarFalaEmail } from './compra'
 import type { ContaPortal, PerfilPortal, PortalApi } from './portal-api'
 import { LinksLegais } from './Legal'
 import { MinhasObras } from './Obras'
+import { Computadores, NOME, PlanoConta } from './PlanoConta'
 import type { PonteStatusObras } from './obras-status'
 import './web.css'
 
@@ -150,6 +151,7 @@ function ContaTela({ api, obras, conta, erro, recarregar, onExcluida }: { api: P
     else setMsgPag(r.mensagem)
   }
   const ativa = l.status === 'ativa'
+  const varios = (conta.plano?.computadores ?? 1) > 1
   return (
     <main className="p-main">
       <h1>Minha conta</h1>
@@ -160,7 +162,9 @@ function ContaTela({ api, obras, conta, erro, recarregar, onExcluida }: { api: P
           <span className="v-mono p-rotulo" id="p-lic">Licença</span>
           <span className={`p-selo${ativa ? '' : ' p-selo--aviso'}`}>● {STATUS_LICENCA[l.status]}</span>
           {l.comprada_em && <span className="c-mute">Implantação paga em {dia(l.comprada_em)}</span>}
-          <span className="c-mute">Manutenção: <b className="p-forte">{dinheiro(l.mensalidade_valor)}/mês</b></span>
+          {conta.plano
+            ? <span className="c-mute">Plano {NOME[conta.plano.plano]}: <b className="p-forte">{dinheiro(conta.plano.valor)}{conta.plano.ciclo === 'anual' ? '/ano' : '/mês'}</b></span>
+            : <span className="c-mute">Manutenção: <b className="p-forte">{dinheiro(l.mensalidade_valor)}/mês</b></span>}
           {l.mensalidade_encerra_em ? (
             <span className="c-mute">Mensalidade cancelada. Sua licença vale até <b className="p-forte">{dia(l.mensalidade_encerra_em)}</b>.</span>
           ) : l.proxima_cobranca_em ? (
@@ -171,10 +175,11 @@ function ContaTela({ api, obras, conta, erro, recarregar, onExcluida }: { api: P
         </section>
 
         <section className="p-card p-larga" aria-labelledby="p-pc">
-          <span className="v-mono p-rotulo" id="p-pc">Computador com a licença</span>
-          <Computador api={api} conta={conta} recarregar={recarregar} />
+          <span className="v-mono p-rotulo" id="p-pc">{varios ? 'Computadores com a licença' : 'Computador com a licença'}</span>
+          {varios ? <Computadores api={api} conta={conta} recarregar={recarregar} /> : <Computador api={api} conta={conta} recarregar={recarregar} />}
         </section>
       </div>
+      <PlanoConta api={api} conta={conta} recarregar={recarregar} />
 
       <section className="p-card" aria-labelledby="p-pg">
         <span className="v-mono p-rotulo" id="p-pg">Pagamentos</span>
@@ -190,8 +195,8 @@ function ContaTela({ api, obras, conta, erro, recarregar, onExcluida }: { api: P
         {l.proxima_cobranca_em && !l.mensalidade_encerra_em && (
           <div className="p-pag">
             <span className="p-pag-data">{dia(l.proxima_cobranca_em)}</span>
-            <span className="p-pag-desc">Manutenção mensal</span>
-            <b>{dinheiro(l.mensalidade_valor)}</b>
+            <span className="p-pag-desc">{conta.plano ? `Plano ${NOME[conta.plano.plano]} ${conta.plano.ciclo}` : 'Manutenção mensal'}</span>
+            <b>{dinheiro(conta.plano?.valor ?? l.mensalidade_valor)}</b>
             <span className="p-pag-st p-pag-st--mute">Agendado</span>
           </div>
         )}

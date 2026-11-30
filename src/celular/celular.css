@@ -130,6 +130,7 @@
 
 /* M58 — foto para a Ajuda */
 /* Luiz, 28/11/2026: no mesmo padrão dos vizinhos (ícone em cima, nome embaixo). */
+.cel-menu__link { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 500 12px 'Geist', sans-serif; color: var(--mute); min-width: 72px; padding: 4px; text-decoration: none; }
 .cel-menu__foto { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 500 12px 'Geist', sans-serif; color: var(--mute); min-width: 72px; padding: 4px; cursor: pointer; white-space: nowrap; }
 .cel-menu__foto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .cel-menu__aviso { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; color: #B4BBB2; }

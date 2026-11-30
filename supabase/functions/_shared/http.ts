@@ -30,6 +30,7 @@ import { decidirPolitica, painelPolitica, pedirAnalise, registrarPolitica, situa
 import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDegustacao, listarDominios, removerDominio, type DepsDegustacao, estadoDegustacao, pedirDegustacao } from './degustacao.ts'
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, type DepsAdmin, euAdmin, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
+import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
 
 export interface Contexto {
   deps: Deps
@@ -184,7 +185,14 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/portal/trocar/solicitar-codigo':
           return json(await pedirCodigoTroca(ctx.portal, jwt, ipDe(req)))
         case '/portal/trocar/desativar':
-          return json(await desativarComputador(ctx.portal, jwt, s('codigo')))
+          return json(await desativarComputador(ctx.portal, jwt, s('codigo'), (b as Record<string, unknown>).computador))
+        // M81: trocar de plano por dentro do Atlas.
+        case '/portal/plano/previa':
+          return json(await previaTroca(ctx.portal, jwt, (b as Record<string, unknown>).plano, (b as Record<string, unknown>).ciclo))
+        case '/portal/plano/trocar':
+          return json(await trocarPlano(ctx.portal, jwt, b as Record<string, unknown>))
+        case '/portal/plano/desfazer':
+          return json(await desfazerTrocaPlano(ctx.portal, jwt))
         case '/portal/reenviar-acesso':
           return json(await reenviarAcesso(ctx.portal, jwt))
         case '/portal/compra/cancelar':

@@ -50,6 +50,15 @@ export interface Licenca {
   /** Ausente = 'mensal'. */
   ciclo?: 'mensal' | 'anual'
 }
+/** M81: descer de plano vale no fim do ciclo pago. `desligar` = ativações que o dono escolheu desligar no dia (ids). */
+export interface TrocaPlanoPendente {
+  plano: 'start' | 'team' | 'master'
+  ciclo: 'mensal' | 'anual'
+  em: Date
+  desligar: string[]
+  /** Id da agenda no gateway (sub_sched_). Nunca sai do servidor. */
+  agenda_ref: string
+}
 export interface Ativacao {
   id: string
   licenca_id: string
@@ -252,6 +261,9 @@ export interface Store {
   definirIdiomaLicenca(licencaId: string, idioma: 'pt' | 'en'): Promise<void>
   /** Planos (0040): grava o plano e o ciclo da licença (na contratação e quando ele troca de plano). */
   definirPlanoLicenca(licencaId: string, plano: 'start' | 'team' | 'master', ciclo: 'mensal' | 'anual'): Promise<void>
+  /** M81 (0044): troca de plano agendada para o fim do ciclo pago (descer de plano). null = nenhuma. */
+  trocaPlanoPendente(licencaId: string): Promise<TrocaPlanoPendente | null>
+  definirTrocaPlanoPendente(licencaId: string, t: TrocaPlanoPendente | null): Promise<void>
   /** Lido à parte (como o idioma): sem a coluna (antes da 0040) = start mensal. */
   planoDaLicenca(licencaId: string): Promise<{ plano: 'start' | 'team' | 'master'; ciclo: 'mensal' | 'anual' }>
   /** M31: idioma da licença ('pt' quando não houver). */
@@ -412,8 +424,8 @@ export class ErroRegra extends Error {
   }
   /** Campos extras da resposta (ex.: proxima_troca_em). */
   extra(): Record<string, unknown> {
-    const { proxima_troca_em } = this as unknown as { proxima_troca_em?: Date }
-    return proxima_troca_em ? { proxima_troca_em } : {}
+    const { proxima_troca_em, desligar_quantos } = this as unknown as { proxima_troca_em?: Date; desligar_quantos?: number }
+    return { ...(proxima_troca_em ? { proxima_troca_em } : {}), ...(typeof desligar_quantos === 'number' ? { desligar_quantos } : {}) }
   }
 }
 
