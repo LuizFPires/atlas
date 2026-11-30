@@ -352,6 +352,5 @@ Teste sem Electron/Claude/rede: `node --test app/adaptadores/*.teste.cjs` (ajuda
 - **Uma obra que cobra**: o Colocar no ar cria o webhook (Stripe devolve whsec_; Asaas aceita o authToken) e grava os segredos PAGAMENTO_* no Supabase; uma cobrança de teste confirma pelo webhook.
 
 ## M81 — Trocar de plano e computadores no Minha conta (30/11/2026)
-- Aplicar a migration 0044 (coluna `troca_plano` em licencas).
 - Na Stripe do Atlas, no webhook que já existe, marcar também o evento `customer.subscription.updated`. Sem ele, a descida de plano marcada não se aplica no dia (a subida não depende dele).
 - Conferir com um cartão de teste: Start → Team (cobra a diferença na hora), Team → Start com 2 computadores (escolhe 1, muda no fim do período), "Manter o plano de hoje", e desligar computador no Team duas vezes seguidas.
