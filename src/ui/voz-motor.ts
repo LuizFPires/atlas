@@ -151,7 +151,9 @@ function criarTranscritorWhisper(modelo: string = MODELO_BOM): Transcritor {
   const pedir = (msg: Record<string, unknown>, transferir: Transferable[] = []) => new Promise<string>((ok, erro) => {
     const id = ++seq
     pendentes.set(id, { ok, erro })
-    obter().postMessage({ ...msg, id, modelo, lenta }, transferir)
+    // M31: quem comprou em inglês fala em inglês (o app marca o idioma em <html lang>).
+    const idioma = typeof document !== 'undefined' && document.documentElement.lang.startsWith('en') ? 'en' : 'pt'
+    obter().postMessage({ ...msg, id, modelo, lenta, idioma }, transferir)
   })
   return {
     preparar(onProgresso) {

@@ -19,7 +19,7 @@ for (const f of arqs) {
       if (ts.isElementAccessExpression(p)) return
       if (ts.isCallExpression(p) && /require|querySelector|getBy|addEventListener|invoke|chamar|includes|startsWith|endsWith|split|replace|join|test|match/.test(p.expression.getText())) {} 
       const s = n.text
-      if (/^[a-z0-9_.:\-\/#@]+$/i.test(s)) return // identificadores/caminhos
+      if (/^[a-z0-9_.:\-\/#@]+$/.test(s) || (/[_.:\/#@]/.test(s) && !s.includes(' '))) return // identificadores/caminhos (palavra com maiúscula = texto de tela)
       if (/^(atlas:|https?:|\.|--|var\(|#)/.test(s)) return
       if (s.includes(' ') || /[À-ú]/.test(s) || /^[A-ZÀ-Ú][a-zà-ú]+$/.test(s)) add(s, n)
     } else if (ts.isTemplateExpression(n)) {
