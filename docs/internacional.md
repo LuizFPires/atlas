@@ -7,7 +7,7 @@ Mapa feito em 30/11/2026, depois das partes 1 a 4 do inglês. Para cada barreira
 
 - **Já em inglês:** página de vendas, compra, cadastro, e-mails de boas-vindas, código e mensalidade atrasada, o app do
   computador inteiro, o app do celular, as mensagens do processo principal e os avisos (Windows/Mac e celular).
-- **Ainda em português:** tudo o que o **Claude escreve** — a Ajuda do Atlas, o "o que eu entendi" da ideia e da
+- **Resolvido em 30/11/2026 (Task 7), antes ficava em português:** tudo o que o **Claude escreve** — a Ajuda do Atlas, o "o que eu entendi" da ideia e da
   planilha, os nomes sugeridos, os laudos, o teste da ideia (pessoas, falas, relatório) e o próprio sistema que a obra
   constrói (as telas do protótipo saem em português do Brasil). É a Task 7: mandar o idioma da licença junto com cada
   pedido ao Claude ("responda em inglês americano"), e o protótipo e a obra nascerem em inglês.
@@ -18,8 +18,8 @@ Mapa feito em 30/11/2026, depois das partes 1 a 4 do inglês. Para cada barreira
 
 ## 2. Suporte
 
-- Continua sendo só a Ajuda do Atlas, sem atendimento humano (regra do produto). Hoje a Ajuda **responde em português**
-  (item 1, Task 7). Com a Task 7 pronta, não há barreira nova.
+- Continua sendo só a Ajuda do Atlas, sem atendimento humano (regra do produto). Com a Task 7, a Ajuda responde em
+  inglês para quem comprou em inglês.
 
 ## 3. Fuso e formato de data
 
@@ -65,5 +65,5 @@ Mapa feito em 30/11/2026, depois das partes 1 a 4 do inglês. Para cada barreira
 ## Ordem que eu sugiro
 
 1. ~~Datas e horas, moedas no admin e banco nos EUA~~ (feitos em 30/11/2026).
-2. Task 7: o Claude falando inglês com quem comprou em inglês. Faço sozinho. É a maior parte.
+2. ~~Task 7: o Claude falando inglês com quem comprou em inglês~~ (feita em 30/11/2026; falta conferir numa obra de verdade).
 3. Com o Luiz: revisão de um nativo, contador (nota e *sales tax*) e advogado (termos e foro).
