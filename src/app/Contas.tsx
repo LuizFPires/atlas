@@ -43,10 +43,12 @@ interface Props {
   rotuloFim?: string
   /** Sair sem terminar (religar, a partir da obra). */
   onVoltar?: () => void
+  /** Trocar a chave (pagamento de teste para o de verdade, 30/11/2026): mesmo ligada, a conta abre no "ligar". */
+  trocar?: boolean
 }
 
 /** A conta está ligada neste computador? (O Fly.io vem à parte: Atlas antigo não manda.) */
-const ligadaEm = (s: SituacaoContas, id: IdConta) => (id === 'fly' ? !!s.fly?.ligado : !!s[id as ContaLigavel]?.ligado)
+const ligadaEm = (s: SituacaoContas, id: IdConta) => (id === 'fly' ? !!s.fly?.ligado : id === 'asaas' || id === 'stripe' ? s.pagamento?.gateway === id && s.pagamento.ligado : !!s[id as ContaLigavel]?.ligado)
 /** "o GitHub", "a Vercel", "o Fly.io". */
 const nomeDe = (x: { id: IdConta; nome: string }) => (x.id === 'hosp' ? 'a Vercel' : `o ${x.nome}`)
 
@@ -54,7 +56,7 @@ const nomeDe = (x: { id: IdConta; nome: string }) => (x.id === 'hosp' ? 'a Verce
 const passosDe = (x: (typeof CONTAS)[number], comNav: boolean) => (comNav && x.passos[0]?.quem === 'atlas' ? x.passos.slice(1) : x.passos)
 
 /** F04: abrir as contas (prototipo/F04Contas). GitHub, Supabase e Vercel, uma por vez, um passo por vez. As contas são do próprio cliente. */
-export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem, rotuloFim = 'Último passo →', onVoltar }: Props) {
+export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem, rotuloFim = 'Último passo →', onVoltar, trocar = false }: Props) {
   // Só as contas que o sistema usa ("Já tenho um sistema", 29/11/2026); sem `apenas`, todas.
   const chaveApenas = apenas ? apenas.join(',') : ''
   const LISTA = useMemo(() => (chaveApenas ? TODAS_AS_CONTAS.filter((x) => chaveApenas.split(',').includes(x.id)) : CONTAS), [chaveApenas])
@@ -88,10 +90,12 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   useEffect(() => {
     if (!ligar) return
     let vivo = true
-    void ligar.situacao().then((s) => {
+    // Pagamento (30/11/2026): a situação vem à parte (o Atlas antigo não manda).
+    void Promise.all([ligar.situacao(), ligar.situacaoPagamento?.().catch(() => null) ?? Promise.resolve(null)]).then(([s0, pag]) => {
+      const s = pag ? { ...s0, pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : s0
       if (!vivo) return
       const ja: Partial<Record<IdConta, boolean>> = {}
-      for (const id of OBRIG) if (ligadaEm(s, id)) ja[id] = true
+      for (const id of OBRIG) if (!trocar && ligadaEm(s, id)) ja[id] = true
       setLigadas(ja)
       if (!Object.keys(ja).length) return
       setFeitas((f) => ({ ...f, ...ja }))
@@ -101,7 +105,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
       trocarConta(alvo); setPasso(primeira >= 0 ? 0 : passosDe(LISTA[alvo], comNav).length - 1)
     }, () => {})
     return () => { vivo = false }
-  }, [ligar, comNav, LISTA, OBRIG])
+  }, [ligar, comNav, LISTA, OBRIG, trocar])
   const c = LISTA[conta]
   const passos = passosDe(c, comNav)
   const p = passos[Math.min(passo, passos.length - 1)]
@@ -232,7 +236,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                     {!mostrarLigar && (ligar && ligadas[c.id] && ultimo
                       ? <div className="at-claude__passo" aria-live="polite"><div className="at-claude__prog"><span className="at-claude__prog-n">PRONTO</span><span className="at-contas__selo at-contas__selo--atlas">O ATLAS</span></div><span className="at-claude__faca">{fim && OBRIG.length === 3 ? 'As três contas estão criadas e ligadas. Você conseguiu!' : fim && OBRIG.length > 1 ? 'As contas estão criadas e ligadas. Você conseguiu!' : `${c.id === 'hosp' ? 'A Vercel está criada e ligada' : `O ${c.nome} está criado e ligado`} a este computador.${fim && OBRIG.length === 1 ? ' Você conseguiu!' : ''}`}</span></div>
                       : <CartaoPasso passo={p} n={passo + 1} total={passos.length} />)}
-                    {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel | 'fly'} nome={nomeDe(c)}
+                    {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel | 'fly' | 'asaas' | 'stripe'} nome={nomeDe(c)}
                       onde={() => { const r = (raiz.current?.querySelector('.at-nav__area') ?? raiz.current?.querySelector('.at-guia__site, .at-contas__previa'))?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }}
                       urlSite={urlSite} onLigado={() => aoLigar(c.id)} onEstado={setLigEstado} sondagemMs={Math.min(sondagemMs, 3000)} />}
                     {detectada === c.id && <p className="at-contas__detectada" role="status"><Icone nome="check" tamanho={16} /> O Atlas viu sozinho: a sua conta do {c.nome} está pronta.</p>}

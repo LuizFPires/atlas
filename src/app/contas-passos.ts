@@ -3,7 +3,7 @@
 // O site é em inglês: cada palavra em inglês vem traduzida (en -> pt).
 // Os nomes dos botões dos sites reais precisam ser conferidos no /entregar (app/PENDENTE-ENTREGAR.md).
 
-export type IdConta = 'github' | 'supabase' | 'hosp' | 'pag' | 'fly'
+export type IdConta = 'github' | 'supabase' | 'hosp' | 'pag' | 'fly' | 'asaas' | 'stripe'
 /** Quem faz o passo: o cliente (VOCÊ) ou o próprio Atlas (O ATLAS). */
 export type Quem = 'voce' | 'atlas'
 export const ROTULO_QUEM: Record<Quem, string> = { voce: 'VOCÊ', atlas: 'O ATLAS' }
@@ -85,6 +85,26 @@ export const CONTAS_QUANDO_PRECISA: Conta[] = [
       { quem: 'voce', faca: 'No site ao lado, clique em Sign up with GitHub, o botão aceso.', calma: 'Assim você entra usando a conta do GitHub. Uma senha a menos para lembrar.', site: { url: 'fly.io/app/sign-up', titulo: 'Sign Up', itens: [B('Sign up with GitHub', true), B('Sign up with Google'), B('Sign up with email')] }, en: 'Sign up with GitHub', pt: 'Criar conta com o GitHub' },
       { quem: 'voce', faca: 'Vai aparecer uma pergunta do GitHub. Clique no botão verde Authorize.', calma: 'Isso só deixa o Fly.io saber quem você é. É seguro.', site: { url: 'github.com/login/oauth', titulo: 'Authorize Fly.io', itens: [B('Authorize', true), B('Cancel')] }, en: 'Authorize', pt: 'Deixar / Permitir' },
       { quem: 'atlas', faca: 'Pronto! O Atlas já viu que a sua conta do Fly.io está criada.', calma: 'Falta só pôr o cartão e ligar a conta a este computador.', site: { url: 'fly.io/dashboard', titulo: 'Dashboard', itens: [] } },
+    ] },
+  // Pagamento da obra na conta do cliente (Luiz, 30/11/2026: "como recomendou"): só na obra que cobra; o dono escolhe uma.
+  // Botões conferidos nos sites em 30/11/2026 (Asaas: "Criar conta", depois Pessoa Física ou Jurídica e o código por WhatsApp/SMS).
+  { id: 'asaas', nome: 'Asaas', papel: 'Onde o dinheiro das vendas cai', soQuandoPrecisa: true,
+    usa: 'O seu sistema cobra por Pix, boleto ou cartão, e o dinheiro cai direto na sua conta do Asaas. Nunca passa pelo Atlas.',
+    custo: 'Sem mensalidade: o Asaas cobra uma taxa só quando você recebe.',
+    oque: 'O Asaas é a sua maquininha online.', porque: 'É brasileiro, em português e com Pix. A conta é no seu nome (CPF ou CNPJ).', passos: [
+      { quem: 'atlas', faca: 'Clique no botão verde. O Atlas vai abrir o site do Asaas.', calma: 'A conta é sua, no seu nome. O Atlas nunca vê o seu dinheiro.', site: { url: 'asaas.com/onboarding/createAccount', titulo: 'Criar conta', itens: [B('Criar conta', true, 'este aqui')] } },
+      { quem: 'voce', faca: 'No site ao lado, digite o seu e-mail, crie uma senha e clique em Criar conta.', calma: 'A senha é só sua: o Atlas não vê nem guarda.', site: { url: 'asaas.com/onboarding/createAccount', titulo: 'Criar conta', itens: [B('Criar conta', true)] } },
+      { quem: 'voce', faca: 'Escolha Pessoa Física ou Pessoa Jurídica e preencha os dados do seu negócio. Vai chegar um código no seu WhatsApp ou SMS.', calma: 'É o Asaas confirmando que é você. Se quiser, dá para clicar em Preencher mais tarde e voltar depois.', site: { url: 'asaas.com/onboarding', titulo: 'Seus dados', itens: [B('Avançar', true), B('Preencher mais tarde')] } },
+      { quem: 'atlas', faca: 'Pronto! A sua conta do Asaas está criada.', calma: 'Falta só ligar a conta a este computador.', site: { url: 'asaas.com', titulo: 'Início', itens: [] } },
+    ] },
+  { id: 'stripe', nome: 'Stripe', papel: 'Onde o dinheiro das vendas cai', soQuandoPrecisa: true,
+    usa: 'O seu sistema cobra por cartão ou Pix, e o dinheiro cai direto na sua conta do Stripe. Nunca passa pelo Atlas.',
+    custo: 'Sem mensalidade: o Stripe cobra uma taxa só quando você recebe.',
+    oque: 'O Stripe é a sua maquininha online.', porque: 'É usado no mundo todo e aceita cartão de fora. A conta é no seu nome.', passos: [
+      { quem: 'atlas', faca: 'Clique no botão verde. O Atlas vai abrir o site do Stripe.', calma: 'A conta é sua, no seu nome. O Atlas nunca vê o seu dinheiro.', site: { url: 'dashboard.stripe.com/register', titulo: 'Criar conta', itens: [B('Criar conta', true, 'este aqui')] } },
+      { quem: 'voce', faca: 'No site ao lado, digite o seu e-mail, o seu nome e uma senha, e clique no botão de criar a conta.', calma: 'A senha é só sua: o Atlas não vê nem guarda.', site: { url: 'dashboard.stripe.com/register', titulo: 'Criar conta', itens: [B('Criar conta', true)] } },
+      { quem: 'voce', faca: 'O Stripe manda um e-mail. Abra e clique no link para confirmar.', calma: 'Depois volte aqui: o Atlas continua de onde parou.', site: { url: 'dashboard.stripe.com', titulo: 'Confirme o e-mail', itens: [] } },
+      { quem: 'atlas', faca: 'Pronto! A sua conta do Stripe está criada.', calma: 'Falta só ligar a conta a este computador.', site: { url: 'dashboard.stripe.com', titulo: 'Início', itens: [] } },
     ] },
 ]
 /** Todas as contas que a tela sabe guiar (as de sempre e as que só aparecem quando precisa). */

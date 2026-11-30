@@ -373,3 +373,35 @@ describe('o robô no Fly.io', () => {
     expect(onLigarConta).toHaveBeenCalledWith('fly')
   })
 })
+
+// Pagamento da obra (30/11/2026): a conta (Asaas ou Stripe) só aparece quando a obra cobra.
+describe('a conta do pagamento', () => {
+  test('obra que cobra e a conta não ligada: avisa antes e oferece o Asaas (recomendado) ou o Stripe', async () => {
+    const user = userEvent.setup()
+    const onLigarConta = vi.fn()
+    montar({ ...criarNoArFixture(), conferirAntes: async () => ({ precisaBanco: true, bancoNovo: false, contaLigada: true, bancosAtivos: null, precisaPagamento: true, pagamentoLigado: false }) }, { onLigarConta })
+    const aviso = await screen.findByRole('alert')
+    expect(aviso).toHaveTextContent(/cobra online/)
+    await user.click(within(aviso).getByRole('button', { name: 'Criar e ligar o Asaas →' }))
+    expect(onLigarConta).toHaveBeenCalledWith('asaas')
+    await user.click(within(aviso).getByRole('button', { name: 'Prefiro o Stripe →' }))
+    expect(onLigarConta).toHaveBeenLastCalledWith('stripe')
+  })
+  test('parou porque a conta do pagamento não está ligada: explica e oferece ligar', async () => {
+    const onLigarConta = vi.fn()
+    const erro: EstadoNoAr = { fase: 'erro', nome: 'ponto', passos: [{ id: 'banco', estado: 'erro' }], achados: [], endereco: null, erro: { passo: 'banco', motivo: 'pagamento-desligado' }, avisos: [] }
+    montar({ ...criarNoArFixture(), estado: async () => erro }, { onLigarConta })
+    expect(await screen.findByText(explicarErro('pagamento-desligado').frase)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Criar e ligar o Asaas →' }))
+    expect(onLigarConta).toHaveBeenCalledWith('asaas')
+  })
+})
+
+test('pagamento ligado em modo de teste: diz isso e deixa trocar a chave', async () => {
+  const user = userEvent.setup()
+  const onLigarConta = vi.fn()
+  montar({ ...criarNoArFixture(), conferirAntes: async () => ({ precisaBanco: true, bancoNovo: false, contaLigada: true, bancosAtivos: null, precisaPagamento: true, pagamentoLigado: true, pagamentoGateway: 'stripe', pagamentoTeste: true }) }, { onLigarConta })
+  expect(await screen.findByText(/sua conta do Stripe está ligada, em modo de teste/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Trocar a chave do pagamento' }))
+  expect(onLigarConta).toHaveBeenCalledWith('stripe')
+})

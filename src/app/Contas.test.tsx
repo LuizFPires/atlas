@@ -366,3 +366,27 @@ describe('Fly.io, o funcionário dos fundos', () => {
     expect(onContinuar).toHaveBeenCalled()
   })
 })
+
+// Pagamento da obra (30/11/2026): Asaas ou Stripe, só quando a obra cobra; a trilha abre só com a escolhida.
+describe('conta do pagamento (Asaas ou Stripe)', () => {
+  test('Asaas: criar no site, ligar pela chave ($aact_…) e o fim leva adiante; chave do Stripe aqui é recusada', async () => {
+    const f = criarLigarContasFixture(['github', 'supabase', 'hosp'])
+    const onContinuar = vi.fn()
+    render(<TemaProvider><Contas contas={criarContasFixture()} ligar={f} apenas={['asaas']} rotuloFim="Tudo ligado · Voltar →" onContinuar={onContinuar} sondagemMs={20} /></TemaProvider>)
+    expect(within(screen.getByRole('list', { name: 'As contas' })).getByText(/Onde o dinheiro das vendas cai · esta obra precisa/)).toBeInTheDocument()
+    await clicar('Abrir o site →')
+    await clicar('Fiz isso →'); await clicar('Fiz isso →')
+    const caixa = screen.getByRole('region', { name: 'Ligar o Asaas a este computador' })
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Ligar o Asaas →' }))
+    expect(screen.getByText(/Gerar nova chave de API/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Chave do Asaas'), 'sk_live_' + 'a'.repeat(40))
+    await clicar('Pronto')
+    expect(screen.getByRole('alert')).toHaveTextContent(/não parece a chave do Asaas/)
+    await userEvent.clear(screen.getByLabelText('Chave do Asaas'))
+    await userEvent.type(screen.getByLabelText('Chave do Asaas'), '$aact_prod_' + 'b'.repeat(60))
+    await clicar('Pronto')
+    expect(await screen.findByText(/O Asaas está criado e ligado a este computador. Você conseguiu!/)).toBeInTheDocument()
+    await clicar('Tudo ligado · Voltar →')
+    expect(onContinuar).toHaveBeenCalled()
+  })
+})

@@ -5,9 +5,25 @@ import type { Retangulo } from './ponte-navegador'
 export type ContaLigavel = 'github' | 'supabase' | 'hosp'
 export type EstadoLigacao = 'pendente' | 'esperando' | 'ligado' | 'erro'
 /** `fly` (29/11/2026): o funcionário dos fundos, só nas obras com robô. Atlas antigo não manda: conta como não ligado. */
-export type SituacaoContas = Record<ContaLigavel, { ligado: boolean; usuario: string | null }> & { fly?: { ligado: boolean; usuario: string | null } }
+export type SituacaoContas = Record<ContaLigavel, { ligado: boolean; usuario: string | null }> & { fly?: { ligado: boolean; usuario: string | null }
+  /** Pagamento da obra (30/11/2026), só no que o notebook manda ao celular. */
+  pagamento?: { ligado: boolean; usuario: null; gateway: 'asaas' | 'stripe' | null; teste: boolean } }
 /** Página do Fly.io aberta no site ao lado: pôr o cartão ou criar a chave. O endereço é fixo no processo principal. */
 export type PaginaFly = 'cartao' | 'chave'
+/** Pagamento da obra na conta do cliente (30/11/2026): Stripe ou Asaas. */
+export type Gateway = 'asaas' | 'stripe'
+export interface SituacaoPagamento { ligado: boolean; gateway: Gateway | null; teste: boolean }
+export type ResultadoChavePagamento = { ok: true; gateway: Gateway; teste: boolean } | { ok: false; motivo: 'formato' | 'recusada' | 'sem-internet' }
+/** O gateway e o modo pela chave (igual ao processo principal, pagamento-obra.cjs); null = não é chave secreta deles. */
+export function chavePagamentoDe(bruta: string): { gateway: Gateway; teste: boolean } | null {
+  const c = bruta.trim()
+  if (c.length > 400) return null
+  let m = /^(sk|rk)_(test|live)_[A-Za-z0-9]{20,}$/.exec(c)
+  if (m) return { gateway: 'stripe', teste: m[2] === 'test' }
+  m = /^\$aact_(?:(prod|hmlg)_)?[A-Za-z0-9_=+/:.-]{20,}$/.exec(c)
+  if (m) return { gateway: 'asaas', teste: m[1] === 'hmlg' }
+  return null
+}
 export type ResultadoChave = { ok: true } | { ok: false; motivo: 'formato' | 'recusada' | 'sem-internet' }
 
 export interface PonteLigarContas {
@@ -16,7 +32,7 @@ export interface PonteLigarContas {
   /** GitHub e Vercel: começa o login; devolve o código que a pessoa cola no site (o site abre ao lado, pelo processo principal). */
   ligar(conta: 'github' | 'hosp', onde: Retangulo): Promise<{ codigo: string }>
   /** Plano B: abre o site no navegador do computador. */
-  siteFora(conta: ContaLigavel | 'fly'): Promise<void>
+  siteFora(conta: ContaLigavel | 'fly' | Gateway): Promise<void>
   /** Supabase: abre a página de chaves ao lado. */
   abrirChaves(onde: Retangulo): Promise<void>
   /** Supabase: o Atlas testa a chave e guarda no cofre. */
@@ -26,6 +42,11 @@ export interface PonteLigarContas {
   abrirFly?(pagina: PaginaFly, onde: Retangulo): Promise<void>
   /** Fly.io: o Atlas testa a chave no próprio Fly.io e guarda no cofre. */
   chaveFly?(chave: string): Promise<ResultadoChave>
+  /** Pagamento: a chave do Stripe ou do Asaas (o Atlas confere no gateway e guarda no cofre). */
+  chavePagamento?(chave: string): Promise<ResultadoChavePagamento>
+  situacaoPagamento?(): Promise<SituacaoPagamento>
+  /** Abre ao lado a página das chaves do gateway. */
+  abrirPagamento?(gateway: Gateway, onde: Retangulo): Promise<void>
   /** Depois de ligar: fecha os avisos "conta saiu" das contas que voltaram e a obra parada por elas continua sozinha. */
   aposLigar?(pasta: string): Promise<{ servicos: string[]; continuou: boolean }>
 }
@@ -40,13 +61,23 @@ const vazia = (): SituacaoContas => ({ github: { ligado: false, usuario: null },
 /** O formato da chave do Fly.io (igual ao do processo principal, contas-cli.cjs). */
 export const chaveFlyValida = (c: string) => c.length <= 4000 && /^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(c)
 
-export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly')[] = []): LigarContasFixture & { readonly abertasFly: PaginaFly[] } {
+export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly' | Gateway)[] = []): LigarContasFixture & { readonly abertasFly: PaginaFly[] } {
   const est: Record<ContaLigavel, EstadoLigacao> = { github: 'pendente', supabase: 'pendente', hosp: 'pendente' }
   let fly = ligadas.includes('fly')
-  for (const c of ligadas) if (c !== 'fly') est[c] = 'ligado'
+  for (const c of ligadas) if (c !== 'fly' && c !== 'asaas' && c !== 'stripe') est[c] = 'ligado'
   const abertasFly: PaginaFly[] = []
+  let pag: SituacaoPagamento = { ligado: false, gateway: null, teste: false }
+  for (const g of ['asaas', 'stripe'] as const) if ((ligadas as string[]).includes(g)) pag = { ligado: true, gateway: g, teste: false }
   return {
     abertasFly,
+    async situacaoPagamento() { return { ...pag } },
+    async abrirPagamento() {},
+    async chavePagamento(chave) {
+      const k = chavePagamentoDe(chave)
+      if (!k) return { ok: false, motivo: 'formato' }
+      pag = { ligado: true, gateway: k.gateway, teste: k.teste }
+      return { ok: true, ...k }
+    },
     async situacao() {
       const s = vazia()
       for (const c of Object.keys(est) as ContaLigavel[]) if (est[c] === 'ligado') s[c] = { ligado: true, usuario: c === 'supabase' ? null : 'ze-barbearia' }

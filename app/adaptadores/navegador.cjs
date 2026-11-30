@@ -24,6 +24,9 @@ const SITES = {
   pag: 'https://dashboard.stripe.com/register',
   // Fly.io (Luiz, 29/11/2026): só na obra que precisa de um robô ligado o tempo todo.
   fly: 'https://fly.io/app/sign-up',
+  // Pagamento da obra na conta do cliente (30/11/2026): só na obra que cobra. A conta é dele, no nome dele.
+  asaas: 'https://www.asaas.com/onboarding/createAccount',
+  stripe: 'https://dashboard.stripe.com/register',
 }
 // M58: guias clique por clique com o site de verdade ao lado. Google (bloqueia login dentro de apps) e Apple (é no iPhone) não abrem aqui.
 const GUIAS_SITE = {
@@ -48,6 +51,8 @@ function contaPronta(conta, url, logadoGithub) {
   if (conta === 'hosp') return u.hostname === 'vercel.com' && (p.startsWith('/new') || p.startsWith('/dashboard') || /^\/[a-z0-9-]+-projects(\/|$)/.test(p))
   if (conta === 'github') return u.hostname === 'github.com' && logadoGithub === true && !/^\/(signup|login|session|sessions)/.test(p)
   if (conta === 'fly') return u.hostname === 'fly.io' && p.startsWith('/dashboard')
+  if (conta === 'asaas') return /(^|\.)asaas\.com$/.test(u.hostname) && !/^\/(onboarding|login)/.test(p) && p !== '/'
+  if (conta === 'stripe') return u.hostname === 'dashboard.stripe.com' && !/^\/(register|login|confirm)/.test(p)
   if (conta === 'pag') return u.hostname === 'dashboard.stripe.com' && !/^\/(register|login)/.test(p)
   return false
 }

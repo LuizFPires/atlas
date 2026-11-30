@@ -484,3 +484,27 @@ test('lerNotebook: passa o Fly.io e as contas pedidas (só nomes conhecidos)', (
   expect(n.pedidas).toEqual(['fly'])
   expect(lerNotebook({ contas: {} })!.pedidas).toEqual([])
 })
+
+// Pagamento da obra pelo celular (30/11/2026): a chave do Asaas ou do Stripe vai trancada para o notebook.
+describe('conta do pagamento pelo celular', () => {
+  test('a obra cobra: "Contas do notebook" mostra os dois sites e manda a chave trancada', async () => {
+    const par = await criarChaveDoNotebook()
+    const nb: NotebookCelular = { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: true, usuario: null }, pagamento: { ligado: false, usuario: null, gateway: null, teste: false } }, login: null, loginErro: null, chave: par.publica, tampa: false, pedidas: ['pagamento'] }
+    const api = criarApiCelularFixture({ notebook: nb })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    expect(within(folha).getByRole('link', { name: /Abrir o site do Asaas/ })).toHaveAttribute('href', 'https://www.asaas.com/onboarding/createAccount')
+    expect(within(folha).getByRole('link', { name: /Abrir o site do Stripe/ })).toHaveAttribute('href', 'https://dashboard.stripe.com/register')
+    await userEvent.type(within(folha).getByLabelText('Chave do pagamento'), '$aact_prod_' + 'a'.repeat(60))
+    await userEvent.click(within(folha).getByRole('button', { name: 'Mandar a chave do pagamento para o notebook' }))
+    await waitFor(() => expect(api.pedidos.at(-1)!.tipo).toBe('chave_conta'))
+    expect((api.pedidos.at(-1)!.dados as { conta: string }).conta).toBe('pagamento')
+    expect(JSON.stringify(api.pedidos.at(-1)!.dados)).not.toContain('aact_')
+  })
+  test('lerNotebook: passa a conta do pagamento e o pedido', () => {
+    const n = lerNotebook({ contas: { github: { ligado: true }, pagamento: { ligado: true, gateway: 'asaas', teste: true } }, pedidas: ['pagamento', 'x'] })!
+    expect(n.contas!.pagamento).toEqual({ ligado: true, usuario: null, gateway: 'asaas', teste: true })
+    expect(n.pedidas).toEqual(['pagamento'])
+  })
+})

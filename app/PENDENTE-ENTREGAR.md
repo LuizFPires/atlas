@@ -346,3 +346,7 @@ Teste sem Electron/Claude/rede: `node --test app/adaptadores/*.teste.cjs` (ajuda
 ## M87 — Avisos no celular (29/11/2026)
 - **Uma obra de verdade com avisos**: o Colocar no ar grava os segredos e o agendamento (pg_cron e pg_net ligados no Supabase do cliente); no Android o "Quero receber" pede a permissão e o lembrete chega; no iPhone, só com o sistema na tela de início (iOS 16.4 ou mais novo).
 - **"Mandar um teste para o meu celular"**: chega no celular do dono que aceitou.
+
+## M88 — Conta do pagamento da obra (30/11/2026)
+- **Conferir com contas de verdade** (Windows e Mac): criar no Asaas e no Stripe pelo site ao lado; o caminho da chave (Asaas: menu do usuário > Integrações > Chaves de API > Gerar nova chave de API; Stripe: Chave secreta); a chave colada liga.
+- **Uma obra que cobra**: o Colocar no ar cria o webhook (Stripe devolve whsec_; Asaas aceita o authToken) e grava os segredos PAGAMENTO_* no Supabase; uma cobrança de teste confirma pelo webhook.

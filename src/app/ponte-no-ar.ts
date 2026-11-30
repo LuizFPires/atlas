@@ -66,6 +66,8 @@ export interface AntesDoNoAr {
   precisaBanco: boolean; bancoNovo: boolean; contaLigada: boolean; bancosAtivos: number | null
   /** A obra tem robô (fly.toml) e o Fly.io está ligado? (29/11/2026). Atlas antigo não manda: sem robô. */
   precisaRobo?: boolean; roboLigado?: boolean
+  /** A obra cobra (capacidade ou função do webhook) e a conta do pagamento está ligada? (30/11/2026) */
+  precisaPagamento?: boolean; pagamentoLigado?: boolean; pagamentoGateway?: 'asaas' | 'stripe' | null; pagamentoTeste?: boolean
 }
 
 export const PASSOS_NO_AR: { id: IdPassoNoAr; titulo: string; sub: string }[] = [

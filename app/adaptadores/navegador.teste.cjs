@@ -10,7 +10,7 @@ test('só os sites das contas abrem dentro do Atlas (https, domínio exato ou su
 })
 
 test('o endereço inicial de cada conta é fixo, nunca vem da tela', () => {
-  assert.deepEqual(Object.keys(SITES), ['github', 'supabase', 'hosp', 'pag', 'fly'])
+  assert.deepEqual(Object.keys(SITES), ['github', 'supabase', 'hosp', 'pag', 'fly', 'asaas', 'stripe'])
   for (const s of Object.values(SITES)) assert.equal(urlPermitida(s), true)
 })
 
@@ -204,4 +204,14 @@ test('Fly.io (o funcionário dos fundos): o site abre dentro, começa no criar c
   assert.equal(contaPronta('fly', 'https://outro.com/dashboard'), false)
   assert.match(realceDoSite('https://fly.io/app/sign-up'), /github/i)
   assert.equal(realceDoSite('https://fly.io/docs/'), null)
+})
+
+test('pagamento da obra (Asaas ou Stripe): abre no criar conta e fica pronto ao chegar no painel', () => {
+  const { SITES, contaPronta } = require('./navegador.cjs')
+  assert.equal(SITES.asaas, 'https://www.asaas.com/onboarding/createAccount')
+  assert.equal(SITES.stripe, 'https://dashboard.stripe.com/register')
+  assert.equal(contaPronta('asaas', 'https://www.asaas.com/onboarding/createAccount'), false)
+  assert.equal(contaPronta('asaas', 'https://www.asaas.com/dashboard'), true)
+  assert.equal(contaPronta('stripe', 'https://dashboard.stripe.com/register'), false)
+  assert.equal(contaPronta('stripe', 'https://dashboard.stripe.com/test/dashboard'), true)
 })

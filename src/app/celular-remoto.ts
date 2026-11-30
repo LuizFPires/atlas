@@ -21,7 +21,7 @@ import type { PonteArquivos } from './ponte-arquivos'
 import type { ObraStatus } from '../web/obras-status'
 import type { PonteTestar } from './ponte-testar'
 import { montarResumoTeste, type ResumoTesteCelular } from './teste-celular'
-import { esquecerContas, lerContasPedidas, pedirContas, type ContaNova } from './contas-pedidas'
+import { esquecerContas, lerContasPedidas, pedirContas, type ContaPedida } from './contas-pedidas'
 import type { ContaLigavel, PonteLigarContas, SituacaoContas } from './ponte-ligar-contas'
 import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
@@ -82,7 +82,7 @@ export interface NotebookCelular {
   versao?: string | null
   versaoNova?: string | null
   /** Contas novas que uma obra pediu e ainda não estão ligadas (Fly.io, 29/11/2026). Atlas antigo: não manda. */
-  pedidas?: ContaNova[]
+  pedidas?: ContaPedida[]
 }
 export interface OcorrenciaCelular { id: number; titulo: string; motivo: string; minutos: number; passos: { titulo: string; desc: string }[]; campo: { rotulo: string; dica: string } | null }
 export interface NoArCelular {
@@ -391,6 +391,14 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       }
       case 'chave_conta': {
         if (!p.contas) throw new ErroLeigo(ATUALIZE)
+        if (ped.dados.conta === 'pagamento') {
+          // Pagamento da obra (30/11/2026): a chave do Stripe ou do Asaas, cifrada; o gateway sai do começo dela.
+          if (!p.contas.chavePagamento) throw new ErroLeigo(ATUALIZE)
+          const g = await p.contas.chavePagamento(await abrirCifra(ped.dados.cifra))
+          if (!g.ok) throw new ErroLeigo(g.motivo === 'formato' ? 'Essa não parece a chave secreta do Asaas ($aact_…) nem do Stripe (sk_…). Copie de novo no site.' : g.motivo === 'recusada' ? 'O site do pagamento recusou essa chave. Gere uma nova e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
+          esquecerContas(['pagamento'])
+          return contasLigadas()
+        }
         if (ped.dados.conta === 'fly') {
           // Fly.io (29/11/2026): a mesma chave cifrada, conferida no próprio Fly.io pelo notebook.
           if (!p.contas.chaveFly) throw new ErroLeigo(ATUALIZE)
@@ -553,6 +561,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       else {
         const a = await p.noAr.conferirAntes(pasta).catch(() => null)
         aviso = !a ? null
+          : a.precisaPagamento && !a.pagamentoLigado ? (pedirContas(['pagamento']), 'Este sistema cobra online, e a conta onde o dinheiro cai (Asaas ou Stripe) ainda não está ligada. Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.')
           : a.precisaRobo && !a.roboLigado ? (pedirContas(['fly']), 'Este sistema tem um robô que mora no Fly.io, e a conta ainda não está ligada. Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.')
           : a.precisaBanco && !a.contaLigada ? 'Falta ligar o Supabase (o caderno do sistema). Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.'
             : a.precisaBanco && a.bancoNovo && a.bancosAtivos !== null && a.bancosAtivos >= 2 ? `A sua conta grátis do Supabase já tem ${a.bancosAtivos} bancos ativos (o limite é 2). Pause no site do Supabase um projeto que você não usa e volte aqui.` : null
@@ -619,8 +628,10 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const versao = p.atualizacao?.situacao ? (await p.atualizacao.situacao().catch(() => null))?.versaoAtual ?? null : null
     const versaoNova = p.atualizacao ? await p.atualizacao.pronta().catch(() => null) : null
     if (contasCache.s?.fly?.ligado) esquecerContas(['fly'])
+    const pag = p.contas?.situacaoPagamento ? await p.contas.situacaoPagamento().catch(() => null) : null
+    if (pag?.ligado) esquecerContas(['pagamento'])
     const pedidas = lerContasPedidas()
-    const n: NotebookCelular = { contas: contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas }
+    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)

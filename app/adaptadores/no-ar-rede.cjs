@@ -13,14 +13,15 @@ const HOST_API = 'api.supabase.com'
 const HOST_FLY = 'api.machines.dev'
 const SITE = /^https:\/\/([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)\.vercel\.app\/?$/
 
-function pedir({ host, metodo, caminho, corpo = null, cabecalhos = {}, timeoutMs = 20_000, maxCorpo = 1_000_000, lookup = criarLookupSeguro(), cliente = https }) {
+function pedir({ host, metodo, caminho, corpo = null, form = null, cabecalhos = {}, timeoutMs = 20_000, maxCorpo = 1_000_000, lookup = criarLookupSeguro(), cliente = https }) {
   return new Promise((resolve, reject) => {
     let fim = false
     const acabar = (fn, v) => { if (fim) return; fim = true; clearTimeout(t); fn(v) }
-    const dados = corpo === null ? null : Buffer.from(JSON.stringify(corpo), 'utf8')
+    // `form` (Stripe): corpo de formulário; senão, JSON.
+    const dados = form !== null ? Buffer.from(String(form), 'utf8') : corpo === null ? null : Buffer.from(JSON.stringify(corpo), 'utf8')
     const req = cliente.request({
       protocol: 'https:', host, port: 443, path: caminho, method: metodo, agent: false, lookup, timeout: timeoutMs, maxHeaderSize: 16384,
-      headers: { 'User-Agent': 'Atlas', Connection: 'close', ...(dados ? { 'Content-Type': 'application/json', 'Content-Length': dados.length } : {}), ...cabecalhos },
+      headers: { 'User-Agent': 'Atlas', Connection: 'close', ...(dados ? { 'Content-Type': form !== null ? 'application/x-www-form-urlencoded' : 'application/json', 'Content-Length': dados.length } : {}), ...cabecalhos },
     }, (res) => {
       let texto = ''
       res.setEncoding('utf8')
@@ -34,6 +35,28 @@ function pedir({ host, metodo, caminho, corpo = null, cabecalhos = {}, timeoutMs
     if (dados) req.write(dados)
     req.end()
   })
+}
+
+// Pagamento da obra na conta do cliente (30/11/2026): SÓ estes caminhos (conferir a chave e criar o webhook).
+const CAMINHOS_PAGAMENTO = {
+  stripe: { GET: ['/v1/balance'], POST: ['/v1/webhook_endpoints'] },
+  asaas: { GET: ['/v3/customers?limit=1'], POST: ['/v3/webhooks'] },
+}
+/** Stripe (Bearer, formulário) ou Asaas (access_token, JSON; o ambiente da chave decide o host). A chave nunca vai no erro. */
+async function pedirApiPagamento(gateway, teste, metodo, caminho, chave, corpo, { enviar = pedir } = {}) {
+  const lista = Object.prototype.hasOwnProperty.call(CAMINHOS_PAGAMENTO, gateway) ? CAMINHOS_PAGAMENTO[gateway] : null
+  if (!lista) throw new Error('gateway-invalido')
+  if (!(Object.prototype.hasOwnProperty.call(lista, metodo) ? lista[metodo] : []).includes(caminho)) throw new Error('caminho-invalido')
+  if (typeof chave !== 'string' || !chave) throw new Error('sem-token')
+  let r
+  if (gateway === 'stripe') {
+    const form = corpo ? Object.entries(corpo).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => `${encodeURIComponent(`${k}[]`)}=${encodeURIComponent(x)}`) : [`${encodeURIComponent(k)}=${encodeURIComponent(v)}`])).join('&') : null
+    r = await enviar({ host: 'api.stripe.com', metodo, caminho, form, cabecalhos: { Accept: 'application/json', Authorization: `Bearer ${chave}` } })
+  } else {
+    r = await enviar({ host: teste ? 'api-sandbox.asaas.com' : 'api.asaas.com', metodo, caminho, corpo: corpo ?? null, cabecalhos: { Accept: 'application/json', access_token: chave } })
+  }
+  if (r.status < 200 || r.status >= 300) throw new Error(`pagamento-${r.status}`)
+  try { return JSON.parse(r.corpo || 'null') } catch { throw new Error('pagamento-resposta') }
 }
 
 async function pedirApiSupabase(metodo, caminho, corpo, token, { enviar = pedir } = {}) {
@@ -107,4 +130,4 @@ async function sondarDominio(dominio, { enviar = pedir } = {}) {
   return enviar({ host: dominio, metodo: 'GET', caminho: '/', cabecalhos: { Accept: 'text/html' }, maxCorpo: 1000 })
 }
 
-module.exports = { chamarFuncao, pedirApiFly, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
+module.exports = { chamarFuncao, pedirApiPagamento, pedirApiFly, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
