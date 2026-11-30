@@ -4830,5 +4830,7 @@
 "Seguiu sozinho para a próxima parte da obra": "Moved on to the next part of the project on its own",
 "A obra está esperando uma coisa que só você pode fazer.": "The project is waiting for something only you can do.",
 "O Atlas religou a obra sozinho (tentativa {0} de {1})": "Atlas restarted the project on its own (try {0} of {1})",
-"Chegou a vez desta obra na fila: o Atlas começou sozinho": "It's this project's turn in the queue: Atlas started on its own"
+"Chegou a vez desta obra na fila: o Atlas começou sozinho": "It's this project's turn in the queue: Atlas started on its own",
+"Criando o banco nos EUA": "Creating the database in the US",
+"Banco criado no Supabase, nos EUA.": "Database created on Supabase, in the US."
 }

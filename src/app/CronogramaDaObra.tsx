@@ -4,16 +4,17 @@
 import { useEffect, useState } from 'react'
 import type { Cronograma, PontePainel } from './ponte-painel'
 import './cronograma.css'
+import { localDaTela } from '../i18n/formato'
 
 interface Props { obra: { nome: string; pasta: string }; painel: PontePainel; agora?: () => Date; sondagemMs?: number }
 
 const dataHora = (iso: string) => {
   const d = new Date(iso)
-  const dia = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '')
+  const dia = d.toLocaleDateString(localDaTela(), { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '')
   const [sem, resto] = dia.split(', ')
-  return `${sem.charAt(0).toLocaleUpperCase('pt-BR')}${sem.slice(1)}, ${resto} · ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+  return `${sem.charAt(0).toLocaleUpperCase('pt-BR')}${sem.slice(1)}, ${resto} · ${d.toLocaleTimeString(localDaTela(), { hour: '2-digit', minute: '2-digit' })}`
 }
-const curta = (iso: string) => { const d = new Date(iso); return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` }
+const curta = (iso: string) => { const d = new Date(iso); return `${d.toLocaleDateString(localDaTela(), { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString(localDaTela(), { hour: '2-digit', minute: '2-digit' })}` }
 const horas = (ms: number) => { const h = Math.round(Math.abs(ms) / 3600_000); return h >= 48 ? `${Math.round(h / 24)} dias` : `${h} h` }
 function falta(ms: number) {
   if (ms <= 0) return 'agora'
@@ -46,7 +47,7 @@ export function CronogramaDaObra({ obra, painel, agora = () => new Date(), sonda
   for (let d = new Date(ini); d.getTime() <= fim; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
     const meia = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
     if (meia < ini && dias.length) continue
-    const nome = new Date(Math.max(meia, ini)).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' }).replace('.', '')
+    const nome = new Date(Math.max(meia, ini)).toLocaleDateString(localDaTela(), { weekday: 'short', day: '2-digit' }).replace('.', '')
     dias.push({ nome: nome.charAt(0).toLocaleUpperCase('pt-BR') + nome.slice(1), pos: x(Math.max(meia, ini)) })
   }
   const atrasou = c.diferencaMs > 0

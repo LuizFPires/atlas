@@ -6,6 +6,7 @@ import type { Desempenho, PontePainel } from './ponte-painel'
 import type { PontePosObra, Revisao } from './ponte-posobra'
 import { GavetaRevisoes, RevisoesLateral } from './RevisoesDaObra'
 import './desempenho.css'
+import { localDaTela } from '../i18n/formato'
 
 interface Props { obra: { nome: string; pasta: string }; painel: PontePainel; posobra?: Pick<PontePosObra, 'revisoes'>; agora?: () => Date; sondagemMs?: number }
 
@@ -16,12 +17,12 @@ const gravarLateral = (v: boolean) => { try { window.localStorage.setItem(CHAVE_
 
 const NOME_PLANO: Record<Desempenho['plano'], string> = { pro: 'Pro', max: 'Max', ultra: 'Ultra' }
 const SOBRE_PLANO: Record<Desempenho['plano'], string> = { pro: 'uma janela de uso a cada 5 h', max: '5 vezes o Pro a cada 5 h', ultra: 'sem a janela de 5 h' }
-const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+const pct = (v: number) => `${v.toLocaleString(localDaTela(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 const hh = (d: Date) => `${String(d.getHours()).padStart(2, '0')}h`
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`
 function quando(iso: string) {
   const d = new Date(iso)
-  const dia = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '')
+  const dia = d.toLocaleDateString(localDaTela(), { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '')
   const [sem, resto] = dia.split(', ')
   return `${sem.charAt(0).toLocaleUpperCase('pt-BR')}${sem.slice(1)}, ${resto} · ~${hh(d)}`
 }
@@ -29,7 +30,7 @@ function quandoCurto(iso: string) {
   const d = new Date(iso)
   const hoje = new Date()
   const mesmoDia = d.toDateString() === hoje.toDateString()
-  return mesmoDia ? hhmm(d) : `${d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')} ${hhmm(d)}`
+  return mesmoDia ? hhmm(d) : `${d.toLocaleDateString(localDaTela(), { weekday: 'short' }).replace('.', '')} ${hhmm(d)}`
 }
 const duracao = (ms: number) => { const m = Math.max(0, Math.round(ms / 60_000)); const h = Math.floor(m / 60); return h >= 24 ? `${Math.round(h / 24)} dias` : h ? `${h}h${String(m % 60).padStart(2, '0')}` : `${m} min` }
 
@@ -149,7 +150,7 @@ function Curva({ d, agora }: { d: Desempenho; agora: number }) {
   for (let h = Math.ceil(t0 / 3600_000) * 3600_000; h <= t1; h += passoH * 3600_000) marcas.push(h)
   const ultimo = d.serie.projetado[d.serie.projetado.length - 1]
   return (
-    <svg className="at-de__svg" viewBox={`0 0 ${W} ${Hh}`} role="img" aria-label={`Curva S do consumo: previsto, realizado até agora (${d.realizadoPct.toLocaleString('pt-BR')}%) e projetado até o término`}>
+    <svg className="at-de__svg" viewBox={`0 0 ${W} ${Hh}`} role="img" aria-label={`Curva S do consumo: previsto, realizado até agora (${d.realizadoPct.toLocaleString(localDaTela())}%) e projetado até o término`}>
       {marcasY(vMax).map((v) => <g key={v}><line className={`at-de__grade${v === 100 ? ' at-de__grade--orc' : ''}`} x1={E} x2={W - 8} y1={y(v)} y2={y(v)} /><text className="at-de__eixo" x={E - 8} y={y(v) + 4} textAnchor="end">{v}%</text>{v === 100 && vMax > 100 && <text className="at-de__eixo at-de__eixo--orc" x={E + 6} y={y(v) - 5}>orçamento previsto</text>}</g>)}
       {(d.semTrabalho ?? []).map((p) => <rect key={`p-${p.inicio}`} data-parada className="at-de__parada" x={x(Math.max(t0, Date.parse(p.inicio)))} y={T} width={Math.max(2, x(Math.min(t1, Date.parse(p.fim))) - x(Math.max(t0, Date.parse(p.inicio))))} height={B - T} />)}
       {marcas.map((h) => <text key={h} className="at-de__eixo" x={x(h)} y={Hh - 8} textAnchor={x(h) > W - 40 ? 'end' : 'middle'}>{hh(new Date(h))}</text>)}

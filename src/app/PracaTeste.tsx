@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AgenteNaCena, EventoConversa, Opiniao } from './ponte-testar'
 import { posicoes, type Pos } from './praca-posicoes'
+import { localDaTela } from '../i18n/formato'
 
 export type FasePraca = 'criando' | 'olhando' | 'conversa' | 'relatorio' | 'pronto'
 interface Props {
@@ -28,7 +29,7 @@ const COR = { usaria: '#4C8DFF', nao: '#FF5A4E', pensando: '#7E857C' }
 const corDe = (r: Opiniao | null) => (r === 'usaria' ? COR.usaria : r === 'nao' ? COR.nao : COR.pensando)
 const rgb = (r: Opiniao | null) => (r === 'usaria' ? '76,141,255' : r === 'nao' ? '255,90,78' : '170,176,168')
 const proj = (W: number, H: number, s: number, x: number, y: number, z: number): [number, number] => [W / 2 + (x - y) * 0.866 * s, H * 0.56 + (x + y) * 0.5 * s - z * s]
-const mil = (n: number) => n.toLocaleString('pt-BR')
+const mil = (n: number) => n.toLocaleString(localDaTela())
 
 interface Arco { de: string; para: string; cor: string; t: number }
 interface Balao { id: number; x: number; y: number; texto: string; cor: string; quem?: string; tipo: 'bal' | 'op' }

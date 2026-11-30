@@ -406,17 +406,20 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
     let senha = null
     try { senha = await cofre.ler(chaveSenha(pasta)) } catch { senha = null }
     if (!ref) {
-      sub(e, 'Criando o banco em São Paulo', { pct: 5 })
+      // M31: licença em inglês = quem usa o sistema está fora do Brasil; o banco nasce nos EUA (Virgínia), perto dele.
+      let fora = false
+      try { fora = JSON.parse((await cofre.ler(require('./licenca.cjs').CHAVE_COFRE)) || 'null')?.idioma === 'en' } catch { fora = false }
+      sub(e, fora ? 'Criando o banco nos EUA' : 'Criando o banco em São Paulo', { pct: 5 })
       const orgs = await apiSupabase('GET', '/v1/organizations', null, token)
       const org = Array.isArray(orgs) ? orgs.find((o) => o && typeof o.slug === 'string') || orgs.find((o) => o && typeof o.id === 'string') : null
       if (!org) throw Object.assign(new Error('supabase-sem-organizacao'), { passo: 'banco' })
       senha = gerarSenha()
       await cofre.guardar(chaveSenha(pasta), senha)
-      const criado = await apiSupabase('POST', '/v1/projects', { name: e.nome, organization_slug: org.slug || org.id, db_pass: senha, region: 'sa-east-1' }, token)
+      const criado = await apiSupabase('POST', '/v1/projects', { name: e.nome, organization_slug: org.slug || org.id, db_pass: senha, region: fora ? 'us-east-1' : 'sa-east-1' }, token)
       ref = criado && typeof criado.id === 'string' ? criado.id : (criado && criado.ref)
       if (typeof ref !== 'string' || !/^[a-z0-9]{10,40}$/.test(ref)) throw Object.assign(new Error('supabase-nao-criou'), { passo: 'banco' })
       gravarRegistro(pasta, { ...reg, nome: e.nome, ref })
-      contar(e, 'Banco criado no Supabase, em São Paulo.')
+      contar(e, fora ? 'Banco criado no Supabase, nos EUA.' : 'Banco criado no Supabase, em São Paulo.')
     }
     for (let i = 0; i < tentativasBanco; i++) {
       // Sem contagem possível: o Supabase só diz "ainda não". A barra anda pelo tempo de costume (10% a 40%).

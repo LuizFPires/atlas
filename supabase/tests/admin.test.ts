@@ -81,6 +81,19 @@ describe('admin — painel: indicadores e lista de atenção', () => {
     expect(corpo.indicadores.clientes_ativos).toBe(base)
     expect(corpo.clientes.find((c: { nome: string }) => c.nome === 'V')).toMatchObject({ situacao: 'cancelada' })
   })
+  it('licença em inglês (M31): mensalidade e recebidos em dólar ficam à parte, sem somar como real', async () => {
+    const a = await montarAdmin()
+    const agora = a.deps.agora()
+    const antes = (await painel(a)).indicadores.receita
+    a.store.clientes.push({ id: 'c9', email_compra: 'john@shop.com', nome_tratamento: 'John' })
+    a.store.licencas.push({ id: 'l9', cliente_id: 'c9', status: 'ativa', pausa_prevista_em: null, troca_liberada_em: null, comprada_em: agora, conta_gateway_id: 'conta-1', gateway_cliente_ref: 'cus_john', gateway_assinatura_ref: 'sub_john' })
+    await a.store.definirIdiomaLicenca('l9', 'en')
+    await a.store.gravarPagamento({ licenca_id: 'l9', conta_gateway_id: 'conta-1', tipo: 'mensalidade', valor: 70, status: 'pago', gateway_ref: 'in_john', gateway_pi: 'pi_in_john', pago_em: agora })
+    const r = (await painel(a)).indicadores.receita
+    expect(r.recorrente_mensal).toBe(antes.recorrente_mensal)
+    expect(r.recebida_no_mes).toBe(antes.recebida_no_mes)
+    expect(r.em_dolar).toEqual({ recorrente_mensal: 70, recebida_no_mes: 70 })
+  })
   it('agrega receita, inadimplência, ativações e travados do próprio Atlas, sem vazar segredo', async () => {
     const a = await montarAdmin()
     const agora = a.deps.agora()

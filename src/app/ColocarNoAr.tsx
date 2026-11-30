@@ -14,6 +14,7 @@ import { COSTUME_NO_AR, CORRIGIVEIS_NO_AR, PASSOS_NO_AR, explicarErro, passosDaO
 import { AnelEtapa, Progresso, duracaoCurta, pctDoProgresso, useRelogio } from '../ui/Progresso'
 import { pedirContas } from './contas-pedidas'
 import './colocar-no-ar.css'
+import { localDaTela, fusoDaTela } from '../i18n/formato'
 
 interface Props {
   obra: { nome: string; pasta: string }
@@ -490,7 +491,7 @@ function Passos({ estado, relogio, grande = false, comRobo = false }: { estado: 
   )
 }
 
-const hora = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'America/Sao_Paulo' }) }
+const hora = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(localDaTela(), { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: fusoDaTela() }) }
 
 function Diario({ linhas, titulo, className = '' }: { linhas: { hora: string; texto: string }[]; titulo: string; className?: string }) {
   const lista = [...linhas].reverse()

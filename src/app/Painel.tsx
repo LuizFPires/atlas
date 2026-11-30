@@ -19,6 +19,7 @@ import { EscolherComeco } from './EscolherComeco'
 import type { EstadoFila, PonteConstrucao } from './ponte-construcao'
 import type { Plano } from './ponte-claude'
 import './painel.css'
+import { localDaTela } from '../i18n/formato'
 
 interface Props {
   obra: ObraDoEstilo
@@ -360,8 +361,8 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
   )
 }
 
-const horaDe = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-const diaEHora = (iso: string) => { const d = new Date(iso); const hoje = new Date().toDateString() === d.toDateString(); return hoje ? `hoje ${horaDe(iso)}` : `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${horaDe(iso)}` }
+const horaDe = (iso: string) => new Date(iso).toLocaleTimeString(localDaTela(), { hour: '2-digit', minute: '2-digit' })
+const diaEHora = (iso: string) => { const d = new Date(iso); const hoje = new Date().toDateString() === d.toDateString(); return hoje ? `hoje ${horaDe(iso)}` : `${d.toLocaleDateString(localDaTela(), { day: '2-digit', month: '2-digit' })} ${horaDe(iso)}` }
 
 const FILTROS: { id: string; nome: string; tipos: LinhaDiario['tipo'][] | null }[] = [
   { id: 'tudo', nome: 'Tudo', tipos: null },

@@ -10,6 +10,7 @@ import { PracaTeste, type FasePraca } from './PracaTeste'
 import { RelatorioTesteView } from './RelatorioTesteView'
 import { AVISO_IA, compararTemas } from './testar-ideia-util'
 import './testar-ideia.css'
+import { localDaTela, fusoDaTela } from '../i18n/formato'
 
 type Tela = { t: 'lista' } | { t: 'novo'; mesmosDe: number | null } | { t: 'teste'; n: number; direto: boolean; entrevistar?: boolean }
 interface Props {
@@ -28,11 +29,11 @@ const pct = (x: number) => `${x}%`
 const quando = (iso: string) => {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
-  const dia = (x: Date) => x.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-  const hora = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
-  return dia(d) === dia(new Date()) ? `hoje, ${hora}` : `${d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })}, ${hora}`
+  const dia = (x: Date) => x.toLocaleDateString(localDaTela(), { timeZone: fusoDaTela() })
+  const hora = d.toLocaleTimeString(localDaTela(), { timeZone: fusoDaTela(), hour: '2-digit', minute: '2-digit' })
+  return dia(d) === dia(new Date()) ? `hoje, ${hora}` : `${d.toLocaleDateString(localDaTela(), { timeZone: fusoDaTela(), day: '2-digit', month: '2-digit' })}, ${hora}`
 }
-const mil = (n: number) => n.toLocaleString('pt-BR')
+const mil = (n: number) => n.toLocaleString(localDaTela())
 
 export function TestarIdeia({ pasta, nome, ponte, lerVersao, revisarPrototipo, onVerPrototipo, onConstruir, ondeAprovar }: Props) {
   const [testes, setTestes] = useState<ResumoTeste[] | null>(null)

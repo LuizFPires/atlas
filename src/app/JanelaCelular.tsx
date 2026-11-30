@@ -4,6 +4,7 @@ import { textoDaTrava } from './explicar-trava'
 import QRCode from 'qrcode'
 import { Botao, Icone } from '../ui'
 import './janela-celular.css'
+import { localDaTela, fusoDaTela } from '../i18n/formato'
 
 interface Props {
   /** Gera o link (servidor do Atlas, 7 dias). */
@@ -37,7 +38,7 @@ export function JanelaCelular({ gerar, whatsapp, onFechar }: Props) {
       try {
         const r = await gerarRef.current()
         const qr = await QRCode.toString(r.url, { type: 'svg', margin: 1, color: { dark: '#141619', light: '#FFFFFF' } })
-        const ate = new Date(r.expira_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
+        const ate = new Date(r.expira_em).toLocaleDateString(localDaTela(), { timeZone: fusoDaTela(), day: '2-digit', month: '2-digit' })
         if (vivo) setE({ fase: 'pronto', url: r.url, ate, qr: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qr)}` })
       } catch (x) { if (vivo) setE({ fase: 'erro', texto: recado(x) }) }
     })()

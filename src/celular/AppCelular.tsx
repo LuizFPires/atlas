@@ -23,12 +23,13 @@ import { CartaoMudanca, CartaoNoAr, CartaoOcorrencia, CartaoTrava, FolhaContas, 
 import { leitorComCache } from './ponte-testar-celular'
 import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
+import { localDaTela, fusoDaTela } from '../i18n/formato'
 
 type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos'
 type Aba = 'andamento' | 'concluidas' | 'paradas' | 'excluidas'
 
 const protegido = (d: string) => d.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'')
-const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h')
+const hora = (iso: string) => new Date(iso).toLocaleTimeString(localDaTela(), { timeZone: fusoDaTela(), hour: '2-digit', minute: '2-digit' }).replace(/^(\d\d):(\d\d)$/, '$1h$2')
 
 function Voltar({ onClick, rotulo }: { onClick: () => void; rotulo: string }) {
   return <button type="button" className="cel-voltar" aria-label={rotulo} onClick={onClick}><Icone nome="chevron" /></button>
@@ -86,7 +87,7 @@ function Entrar({ api, onEntrou }: { api: ApiCelular; onEntrou: (email: string) 
             <label htmlFor={idC} className="cel-rotulo">Código que chegou no e-mail</label>
             <input id={idC} inputMode="numeric" autoComplete="one-time-code" value={codigo} onChange={(e) => setCodigo(e.target.value)} style={{ fontFamily: "'Geist Mono', monospace", letterSpacing: '.3em', fontSize: 22 }} />
             <span className="cel-sub">Mandamos para {email}</span>
-            {(() => { const sa = api.ultimaSaida?.(); return sa ? <span className="cel-sub cel-saida">O login caiu sozinho em {new Date(sa.quando).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · código {sa.motivo}. Se acontecer de novo, mande uma foto desta linha.</span> : null })()}
+            {(() => { const sa = api.ultimaSaida?.(); return sa ? <span className="cel-sub cel-saida">O login caiu sozinho em {new Date(sa.quando).toLocaleString(localDaTela(), { timeZone: fusoDaTela(), day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · código {sa.motivo}. Se acontecer de novo, mande uma foto desta linha.</span> : null })()}
           </div>
         )}
         {erro && <p className="cel-erro" role="alert">{erro}</p>}
@@ -170,7 +171,7 @@ function Obras({ api, estado, obras, nome, onNova, onAbrirObra, onAbrirProjeto, 
       ...projetos.map((p) => ({ id: p.obra_id, nome: p.nome || 'Obra nova', etapa: ETAPA_FASE[p.fase], selo: { texto: SELO_FASE[p.fase], classe: ['telas_prontas', 'nomes_prontos', 'pronto_para_construir', 'erro'].includes(p.fase) ? 'cel-selo--vez' : '' }, pct: p.progresso.total ? Math.round((p.progresso.feitas / p.progresso.total) * 20) : 0, quando: `Atualizado às ${hora(p.atualizado_em)}`, abrir: () => onAbrirProjeto(p.obra_id) })),
       ...obras.filter((o) => o.estado === 'construindo' || o.estado === 'aguardando_aprovacao').map((o) => ({ id: o.id, nome: o.nome, etapa: `Etapa ${o.etapa_atual.numero} de ${o.total_etapas} · ${o.etapa_atual.rotulo}`, selo: selo(o), pct: o.percentual, quando: o.ultima_noticia, abrir: () => onAbrirObra(o.id) })),
     ],
-    concluidas: obras.filter((o) => o.estado === 'pronta' || o.estado === 'no_ar').map((o) => ({ id: o.id, nome: o.nome, etapa: o.estado === 'no_ar' ? 'No ar' : 'Pronta', selo: selo(o), pct: 100, quando: `Desde ${new Date(o.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`, abrir: () => onAbrirObra(o.id) })),
+    concluidas: obras.filter((o) => o.estado === 'pronta' || o.estado === 'no_ar').map((o) => ({ id: o.id, nome: o.nome, etapa: o.estado === 'no_ar' ? 'No ar' : 'Pronta', selo: selo(o), pct: 100, quando: `Desde ${new Date(o.quando).toLocaleDateString(localDaTela(), { timeZone: fusoDaTela() })}`, abrir: () => onAbrirObra(o.id) })),
     paradas: obras.filter((o) => o.estado === 'pausada').map((o) => ({ id: o.id, nome: o.nome, etapa: `Etapa ${o.etapa_atual.numero} de ${o.total_etapas}`, selo: selo(o), pct: o.percentual, quando: o.ultima_noticia, abrir: () => onAbrirObra(o.id) })),
     excluidas: [],
   }

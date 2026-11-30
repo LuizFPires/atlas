@@ -11,6 +11,7 @@ import { GavetaEntrevistas } from './GavetaEntrevistas'
 import { esquecerRevisao, ouvirRevisoes, pedidoDeRevisao, revisaoDe, revisar } from './revisao-teste'
 import type { AgenteNaCena, CenaTeste, ContagemTeste, PonteTestar, RelatorioTeste, ResumoTeste, TemaRelatorio } from './ponte-testar'
 import { AVISO_IA, frasesDoVeredito } from './testar-ideia-util'
+import { localDaTela } from '../i18n/formato'
 
 interface Props {
   rel: RelatorioTeste; resumo: ResumoTeste; nome: string; cena: CenaTeste; pasta: string; ponte: PonteTestar; onVoltar: () => void; onDeNovo: () => void
@@ -23,7 +24,7 @@ interface Props {
   onConstruir?: () => void
   ondeAprovar?: string
 }
-const mil = (n: number) => n.toLocaleString('pt-BR')
+const mil = (n: number) => n.toLocaleString(localDaTela())
 const corDe = (a: AgenteNaCena) => (a.r === 'usaria' ? 'var(--azul)' : a.r === 'nao' ? 'var(--verm)' : '#5A6068')
 const curto = (s: string) => (s.length > 120 ? s.slice(0, 117) + '…' : s)
 

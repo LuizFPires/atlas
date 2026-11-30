@@ -9,7 +9,7 @@ export type Situacao = 'em_dia' | 'atrasada' | 'pausada' | 'cancelada' | 'ativan
 
 export interface IndicadoresAdmin {
   clientes_ativos: number
-  receita: { recorrente_mensal: number; recebida_no_mes: number; implantacoes_recebidas_no_mes: number }
+  receita: { recorrente_mensal: number; recebida_no_mes: number; implantacoes_recebidas_no_mes: number; /** M31: licenças em inglês, em dólar, à parte (ausente = nenhuma). */ em_dolar?: { recorrente_mensal: number; recebida_no_mes: number } }
   ativacoes: { no_mes: number; meta: number; computadores_ativos: number }
   inadimplencia: { atrasadas: number; pausadas: number; valor_em_aberto: number }
   travados: number
@@ -29,7 +29,7 @@ export interface PainelAdmin { gerado_em: string; indicadores: IndicadoresAdmin;
 export interface LinhaEntrega { licenca_id: string; cliente: string; obra_id: string; marca_dagua: string; baixado_em: string }
 export interface LinhaCadastro { licenca_id: string; nome: string; empresa: string; ramo: string; email: string; cadastro_em: string | null; comprada_em: string | null; situacao: 'feito' | 'pendente' }
 
-export interface MesCaixa { mes: string; implantacoes: number; prateleira: number; mensalidades: number }
+export interface MesCaixa { mes: string; implantacoes: number; prateleira: number; mensalidades: number; /** M31: entradas em dólar do mês, fora do total em real. */ dolar?: number }
 /** Entradas por mês (AAAA-MM). Saídas/despesas ainda não existem: ficam para depois. */
 export interface FluxoCaixa { meses: MesCaixa[] }
 

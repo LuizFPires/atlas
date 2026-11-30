@@ -7,6 +7,7 @@ import type { PonteArquivos } from './ponte-arquivos'
 import { politicaIndisponivel, type PontePolitica } from './ponte-politica'
 import type { Entendimento, PontePlanilha, VisaoPlanilha } from './ponte-planilha'
 import './comecar-planilha.css'
+import { localDaTela } from '../i18n/formato'
 
 interface Props {
   planilha: PontePlanilha
@@ -187,7 +188,7 @@ export function ComecarPlanilha({ planilha, arquivos, criarObra, onVoltar, onCon
             <span className="at-pl__rotulo">O QUE VOCÊ CONTROLA</span>
             <div className="at-pl__entidades">
               {ent.entidades.map((e) => (
-                <div key={e.nome} className="at-pl__entidade"><b>{e.nome}</b>{e.quantos !== null && <em>{e.quantos.toLocaleString('pt-BR')}</em>}<span>{e.campos}</span></div>
+                <div key={e.nome} className="at-pl__entidade"><b>{e.nome}</b>{e.quantos !== null && <em>{e.quantos.toLocaleString(localDaTela())}</em>}<span>{e.campos}</span></div>
               ))}
             </div>
             {ent.relacoes.map((r) => <span key={r} className="at-pl__nota">{r}</span>)}

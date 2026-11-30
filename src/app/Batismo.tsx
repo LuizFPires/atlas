@@ -6,6 +6,7 @@ import { type PonteArquivos } from './ponte-arquivos'
 import type { ObraDoEstilo } from './Estilo'
 import { limparNome, LOGOS, resumoDaConferencia, type Conferencia, type Marca, type NomeProposto, type PonteBatismo, type PonteNomes } from './ponte-batismo'
 import './batismo.css'
+import { fusoDaTela, localDaTela } from '../i18n/formato'
 
 interface Props {
   obra: ObraDoEstilo
@@ -73,12 +74,12 @@ const AppIcone = ({ nome }: { nome: string }) => (
   <span className="at-bat__app"><i style={{ background: GLIFOS[nome].bg }}><svg viewBox="0 0 24 24" aria-hidden="true">{GLIFOS[nome].svg}</svg></i><span>{nome}</span></span>
 )
 
-const DATA = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' })
+const data = () => new Intl.DateTimeFormat(localDaTela(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: fusoDaTela() })
 
 /** O celular do cliente (aprovado pelo Luiz em 27/11/2026): aparelho realista, fundo na cor da marca, o app entre os de sempre e
  *  um aviso como os clientes vão receber (com o slogan). Nenhum app de verdade de ninguém: só desenhos genéricos. */
 function CelularMarca({ nome, slogan, logo }: { nome: string; slogan: string; logo: string }) {
-  const [hoje] = useState(() => { const t = DATA.format(new Date()); return t.charAt(0).toUpperCase() + t.slice(1) })
+  const [hoje] = useState(() => { const t = data().format(new Date()); return t.charAt(0).toUpperCase() + t.slice(1) })
   return (
     <aside className="at-bat__lado" aria-label="Como fica no celular">
       <span className="at-bat__dica">Assim fica no celular dos seus clientes:</span>

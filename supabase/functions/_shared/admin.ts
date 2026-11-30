@@ -6,7 +6,7 @@
 import { prepararLink } from './links.ts'
 import { REGIAO_DA_UF, type Regiao, UFS } from './geo.ts'
 import type { IdentidadePortal } from './portal.ts'
-import { VALOR_MENSALIDADE } from './pagamento/config.ts'
+import { PRECOS_USD, VALOR_MENSALIDADE } from './pagamento/config.ts'
 import { type Cliente, type Deps, ErroRegra, type OcorrenciaAdmin } from './tipos.ts'
 
 export interface DepsAdmin extends Deps {
@@ -60,6 +60,12 @@ export async function euAdmin(d: DepsAdmin, jwt: string) {
 
 // ── indicadores ────────────────────────────────────────────────────────────────
 const BRT_MS = 3 * 3600_000
+
+/** M31: licenças em inglês pagam em dólar (os pagamentos não guardam a moeda: ela vem do idioma da licença). */
+async function licencasEmDolar(d: DepsAdmin, ids: string[]): Promise<Set<string>> {
+  const r = await Promise.all(ids.map(async (id) => [id, await d.store.idiomaDaLicenca(id)] as const))
+  return new Set(r.filter(([, i]) => i === 'en').map(([id]) => id))
+}
 /** Primeiro instante do mês corrente no horário de Brasília (UTC-3, sem horário de verão). */
 export function inicioDoMes(agora: Date): Date {
   const l = new Date(agora.getTime() - BRT_MS)
@@ -71,7 +77,7 @@ export type SituacaoCliente = 'em_dia' | 'atrasada' | 'pausada' | 'cancelada' | 
 export interface IndicadoresAdmin {
   /** Clientes com licença em dia (ativa). */
   clientes_ativos: number
-  receita: { recorrente_mensal: number; recebida_no_mes: number; implantacoes_recebidas_no_mes: number }
+  receita: { recorrente_mensal: number; recebida_no_mes: number; implantacoes_recebidas_no_mes: number; em_dolar?: { recorrente_mensal: number; recebida_no_mes: number } }
   ativacoes: { no_mes: number; meta: number; computadores_ativos: number }
   inadimplencia: { atrasadas: number; pausadas: number; valor_em_aberto: number }
   travados: number
@@ -150,8 +156,11 @@ export async function painel(d: DepsAdmin, jwt: string) {
   const peso = (x: LinhaCliente) => (x.travado_em ? 0 : x.situacao === 'atrasada' || x.situacao === 'pausada' ? 1 : 2)
   linhas.sort((a, b) => peso(a) - peso(b) || (b.ultimo_sinal_em?.getTime() ?? 0) - (a.ultimo_sinal_em?.getTime() ?? 0))
 
-  const noMes = pagamentos.filter((p) => p.status === 'pago' && p.pago_em && p.pago_em >= mes)
-  const comMensalidade = licencas.filter((l) => (l.status === 'ativa' || l.status === 'atrasada') && !!l.gateway_assinatura_ref && !l.mensalidade_encerra_em)
+  const dolar = await licencasEmDolar(d, licencas.map((l) => l.id))
+  const pagoNoMes = pagamentos.filter((p) => p.status === 'pago' && p.pago_em && p.pago_em >= mes)
+  const noMes = pagoNoMes.filter((p) => !dolar.has(p.licenca_id))
+  const assinantes = licencas.filter((l) => (l.status === 'ativa' || l.status === 'atrasada') && !!l.gateway_assinatura_ref && !l.mensalidade_encerra_em)
+  const comMensalidade = assinantes.filter((l) => !dolar.has(l.id))
   const primeiraAtivacao = new Map<string, Date>()
   for (const a of ativacoes) {
     const x = primeiraAtivacao.get(a.licenca_id)
@@ -165,14 +174,16 @@ export async function painel(d: DepsAdmin, jwt: string) {
     receita: {
       recorrente_mensal: comMensalidade.length * VALOR_MENSALIDADE,
       recebida_no_mes: noMes.reduce((t, p) => t + p.valor, 0),
-      implantacoes_recebidas_no_mes: noMes.filter((p) => p.tipo === 'implantacao').length,
+      implantacoes_recebidas_no_mes: pagoNoMes.filter((p) => p.tipo === 'implantacao').length,
+      // M31: o dólar à parte (só aparece quando há licença em inglês), para nunca somar US$ como R$.
+      ...(dolar.size ? { em_dolar: { recorrente_mensal: assinantes.filter((l) => dolar.has(l.id)).length * PRECOS_USD.mensalidade, recebida_no_mes: pagoNoMes.filter((p) => dolar.has(p.licenca_id)).reduce((t, p) => t + p.valor, 0) } } : {}),
     },
     ativacoes: {
       no_mes: [...primeiraAtivacao.values()].filter((q) => q >= mes).length,
       meta: META_ATIVACOES_MES,
       computadores_ativos: ativacoes.filter((a) => a.ativo).length,
     },
-    inadimplencia: { atrasadas, pausadas, valor_em_aberto: (atrasadas + pausadas) * VALOR_MENSALIDADE },
+    inadimplencia: { atrasadas, pausadas, valor_em_aberto: licencas.filter((l) => (l.status === 'atrasada' || l.status === 'pausada') && !dolar.has(l.id)).length * VALOR_MENSALIDADE },
     travados: linhas.filter((x) => x.travado_em).length,
     cancelamentos_no_mes: licencas.filter((l) => !!l.cancelada_em && l.cancelada_em >= mes).length,
   }
@@ -411,7 +422,7 @@ export async function mapa(d: DepsAdmin, jwt: string) {
 
 // ── fluxo de caixa (só entradas) ────────────────────────────────────────────────
 export const MESES_DO_FLUXO = 12
-export interface MesCaixa { mes: string; implantacoes: number; prateleira: number; mensalidades: number; total: number }
+export interface MesCaixa { mes: string; implantacoes: number; prateleira: number; mensalidades: number; total: number; /** M31: entradas em dólar do mês (licenças em inglês), à parte. */ dolar?: number }
 
 /** AAAA-MM no horário de Brasília (o mesmo corte do "mês corrente" do painel). */
 const chaveMes = (d: Date) => {
@@ -435,10 +446,13 @@ export async function fluxoCaixa(d: DepsAdmin, jwt: string) {
     const chave = chaveMes(new Date(Date.UTC(l.getUTCFullYear(), l.getUTCMonth() - i, 15) + BRT_MS))
     meses.set(chave, { mes: chave, implantacoes: 0, prateleira: 0, mensalidades: 0, total: 0 })
   }
-  for (const p of await d.store.listarPagamentos()) {
+  const pagamentos = await d.store.listarPagamentos()
+  const dolar = await licencasEmDolar(d, [...new Set(pagamentos.map((p) => p.licenca_id))])
+  for (const p of pagamentos) {
     if (p.status !== 'pago' || !p.pago_em) continue
     const m = meses.get(chaveMes(p.pago_em))
     if (!m) continue // fora da janela
+    if (dolar.has(p.licenca_id)) { m.dolar = (m.dolar ?? 0) + p.valor; continue }
     if (p.tipo === 'mensalidade') m.mensalidades += p.valor
     else if (p.segmento) m.prateleira += p.valor
     else m.implantacoes += p.valor
@@ -447,7 +461,7 @@ export async function fluxoCaixa(d: DepsAdmin, jwt: string) {
   const arred = (n: number) => Math.round(n * 100) / 100
   return {
     ligado: true,
-    meses: [...meses.values()].map((m) => ({ mes: m.mes, implantacoes: arred(m.implantacoes), prateleira: arred(m.prateleira), mensalidades: arred(m.mensalidades), total: arred(m.total) })),
+    meses: [...meses.values()].map((m) => ({ mes: m.mes, implantacoes: arred(m.implantacoes), prateleira: arred(m.prateleira), mensalidades: arred(m.mensalidades), total: arred(m.total), ...(m.dolar ? { dolar: arred(m.dolar) } : {}) })),
     saidas_ligado: false,
     mensagem: 'Só entradas por enquanto: as despesas ainda não são registradas.',
   }
