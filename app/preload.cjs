@@ -339,9 +339,13 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   construcao: {
     planejar: (pasta, obraNome) => chamar('atlas:construcao:planejar', String(pasta), String(obraNome)),
     // etapas: só n/nome/desc/tela como texto; o processo principal revalida tudo.
-    iniciar: (pasta, obraNome, modo, etapas, como) => chamar('atlas:construcao:iniciar', String(pasta), String(obraNome), String(modo),
+    iniciar: (pasta, obraNome, modo, etapas, como, capacidades) => chamar('atlas:construcao:iniciar', String(pasta), String(obraNome), String(modo),
       (Array.isArray(etapas) ? etapas : []).slice(0, 20).map((e) => ({ n: String(e && e.n), nome: String(e && e.nome), desc: String(e && e.desc), ...(e && e.tela ? { tela: String(e.tela) } : {}) })),
-      ['fila', 'juntas', 'primeiro'].includes(como) ? como : ''),
+      ['fila', 'juntas', 'primeiro'].includes(como) ? como : '',
+      // O que o sistema vai ter (29/11/2026): só ids; o processo principal revalida.
+      Array.isArray(capacidades) ? capacidades.slice(0, 8).map(String) : null),
+    // O que o sistema tem (aba Usar o sistema): só leitura do registro da obra.
+    capacidades: (pasta) => chamar('atlas:capacidades:ler', String(pasta)),
     // M51: quem trabalha, quem espera na fila, e "Mudar a ordem".
     fila: () => chamar('atlas:fila:estado'),
     mudarVez: (pasta, como) => chamar('atlas:fila:mudar', String(pasta), String(como)),

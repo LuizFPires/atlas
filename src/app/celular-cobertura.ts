@@ -38,7 +38,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:claude:estado': { mostra: 'momento da obra (o Claude desconectado aparece como defeito)' },
   'atlas:claude:renovar': { excecao: 'Só relê o login do Claude feito no computador (ver atlas:claude:login).' },
   'atlas:modos:ler': { mostra: 'momento.modo' }, 'atlas:modos:gravar': { celular: ['construir', 'modo'] },
-  'atlas:construcao:planejar': { celular: ['construir'] }, 'atlas:construcao:iniciar': { celular: ['construir'] },
+  'atlas:construcao:planejar': { celular: ['construir'] }, 'atlas:construcao:iniciar': { celular: ['construir'] }, 'atlas:capacidades:ler': { excecao: 'só mostra o que o sistema tem; pelo celular o dono pede o que falta em Pedir mudança' },
   'atlas:fila:estado': { mostra: 'momento da obra ("Na fila: começa sozinha quando…")' },
   'atlas:fila:mudar': { excecao: 'Mudar a ordem da fila compara várias obras lado a lado no Canteiro. As obras da fila começam sozinhas, uma depois da outra, sem precisar de ninguém.' },
   'atlas:painel:ler': { mostra: 'status e momento' }, 'atlas:painel:pausar': { celular: ['pausar'] }, 'atlas:painel:continuar': { celular: ['continuar'] },

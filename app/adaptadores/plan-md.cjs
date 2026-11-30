@@ -17,7 +17,8 @@ function comoDado(texto, max = 1500) {
 
 const umaLinha = (t, max, vazio) => comoDado(t, max * 2).join(' ').slice(0, max).trim() || vazio
 
-function montarPlanMd(obraNome, etapas) {
+/** `caps` (29/11/2026): { linha, tarefa } das capacidades escolhidas pelo dono (capacidades.cjs); texto FIXO, nunca do cliente. */
+function montarPlanMd(obraNome, etapas, caps = null) {
   const nome = umaLinha(obraNome, 80, 'Obra')
   const saida = [
     `# PLAN — ${nome}`,
@@ -25,13 +26,14 @@ function montarPlanMd(obraNome, etapas) {
     '',
     'Cada milestone é uma etapa da obra. Detalhe do que construir está em telas.md e regras.md, na pasta da obra (o Atlas gera os dois a partir do protótipo aprovado e de prototipo/relato.md).',
   ]
+  if (caps && caps.linha) saida.push('', caps.linha)
   etapas.forEach((e, i) => {
     const n = i + 1
     const titulo = umaLinha(e.nome, 60, `Etapa ${n}`)
     const desc = umaLinha(e.desc, 160, titulo)
     const tela = typeof e.tela === 'string' && /^[a-zA-Z0-9._\-/]+$/.test(e.tela) && !e.tela.includes('..') && !e.tela.startsWith('/') ? e.tela : ''
     saida.push('', `## Milestone ${n} — ${titulo}`, 'peso: 2', 'spec: regras.md, telas.md', `tela: ${tela}`,
-      `- [ ] Construir: ${desc}`, '- [ ] Testar o que foi feito', '- [ ] Conferir com o protótipo aprovado', 'Notas:')
+      `- [ ] Construir: ${desc}`, ...(n === 1 && caps && caps.tarefa ? [caps.tarefa] : []), '- [ ] Testar o que foi feito', '- [ ] Conferir com o protótipo aprovado', 'Notas:')
   })
   return saida.join('\n') + '\n'
 }

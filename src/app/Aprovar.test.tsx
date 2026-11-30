@@ -226,3 +226,18 @@ test('sem o teste da ideia disponível, o cartão não aparece', async () => {
   await screen.findByText('Base e login')
   expect(screen.queryByRole('region', { name: 'Testar a ideia antes de construir' })).toBeNull()
 })
+
+// Quadros CapAprovar e CapPagamento (aprovados pelo Luiz em 29/11/2026).
+test('o que o sistema vai ter: desligar o pagamento tira a etapa dele e começa a obra com a escolha do dono', async () => {
+  const construcao = criarConstrucaoFixture()
+  const { user } = montar(construcao)
+  const cartao = await screen.findByRole('region', { name: 'O que o seu sistema vai ter' })
+  await user.click(within(within(cartao).getByRole('group', { name: 'Pagamento online' })).getByRole('switch'))
+  expect(screen.getByText('O QUE VAI SER CONSTRUÍDO · 7 ETAPAS')).toBeInTheDocument()
+  expect(screen.queryByText('Pix ou cartão, direto na sua conta')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Começar a obra/ }))
+  await vi.waitFor(() => expect(construcao.iniciadas).toHaveLength(1))
+  expect(construcao.iniciadas[0].capacidades).toEqual(['login-usuarios', 'notificacoes', 'lgpd-basico'])
+  expect(construcao.iniciadas[0].plan).not.toMatch(/Pagamento online/)
+  expect(construcao.iniciadas[0].plan).toMatch(/^## Milestone 7 — Publicação$/m)
+})

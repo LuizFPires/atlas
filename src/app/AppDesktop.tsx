@@ -288,6 +288,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   }, [painel, cota, ocorrencias, ponte])
   const pontePainel = pontesObra.painel
   const pastaAtual = obraAtual?.pasta
+  // O que o sistema tem (quadro CapUsar, 29/11/2026): o registro gravado ao começar a obra.
+  const lerCapacidades = useCallback(() => (pastaAtual && pontesModo.construcao.capacidades ? pontesModo.construcao.capacidades(pastaAtual) : Promise.resolve(null)), [pastaAtual, pontesModo])
   const lerPctDaObra = useCallback(() => (pastaAtual ? pontePainel.ler(pastaAtual).then((e) => e.pct) : Promise.resolve(0)), [pastaAtual, pontePainel])
   const ponteCota = pontesObra.cota
   const ponteOcorrencias = pontesObra.ocorrencias
@@ -577,7 +579,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'lancamentos' && lancObra && guiaAberto?.volta === 'lancamento') conteudo = <GuiaSite guia={guiaAberto.guia} navegador={modoFixture() ? undefined : ponte.navegador} abrirFora={(d) => pontePublicar.abrirSite(d)} onFim={() => { const p = lancObra; setGuiaAberto(null); void ponteLancamento.contaPronta(p).catch(() => {}) }} onVoltar={() => setGuiaAberto(null)} onAjuda={(p) => { void ponteAjuda.tirarPrint(lancObra).catch(() => null).then((img) => abrirAjuda({ ...contextoDoPasso(p), pasta: lancObra, ...(img ? { print: img } : {}) })) }} />
   else if (ativo === 'lancamentos' && lancObra) conteudo = <Lancamento key={lancObra} obra={{ pasta: lancObra, nome: obraAtual?.pasta === lancObra ? obraAtual.nome : lancObra.charAt(0).toLocaleUpperCase('pt-BR') + lancObra.slice(1) }} lancamento={ponteLancamento} vendas={ponteVendas.indisponivel ? undefined : ponteVendas} onGuia={(g) => setGuiaAberto({ guia: g, volta: 'lancamento' })} onVoltar={() => setLancObra(null)} />
   else if (ativo === 'usar' && obraAtual && religandoConta && ponteLigar) conteudo = <Contas contas={ponteContas} ligar={ponteLigar} resend={ponteResend} jaExistem rotuloFim="Tudo ligado · Voltar a Usar o sistema →" navegador={modoFixture() ? undefined : ponte.navegador} onVoltar={() => voltarDasContas(obraAtual.pasta)} onContinuar={() => voltarDasContas(obraAtual.pasta)} onPedirAjuda={pedirAjudaPasso} />
-  else if (ativo === 'usar' && obraAtual) conteudo = <UsarOSistema key={obraAtual.pasta} obra={obraAtual} noAr={ponteNoAr} lerPct={lerPctDaObra} avisos={ponteAvisos}
+  else if (ativo === 'usar' && obraAtual) conteudo = <UsarOSistema key={obraAtual.pasta} obra={obraAtual} noAr={ponteNoAr} lerPct={lerPctDaObra} avisos={ponteAvisos} capacidades={lerCapacidades} onPedir={(texto) => { setMelhoriaInicial(texto); setAtivo('posobra') }}
     onDominio={ponteDominio.indisponivel ? undefined : () => { setGuiaAberto(null); setAbrirNoAr('dominio'); setFluxo('publicar'); setAtivo('obra') }}
     onEmails={ponteLigar && ponteResend ? exige('emails', () => setReligandoConta(true)) : undefined}
     onLojas={ponteLojas.indisponivel ? undefined : exige('lojas', () => { setGuiaAberto(null); setAbrirNoAr('lojas'); setFluxo('publicar'); setAtivo('obra') })}

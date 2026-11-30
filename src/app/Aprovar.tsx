@@ -9,6 +9,8 @@ import { NOME_PLANO } from './claude-plano'
 import { MODO_RECOMENDADO, MODOS_OBRA, PARADAS_REAIS, TEXTO_MODO, type Etapa, type ModoObra, type Planejamento, type PonteConstrucao, type PonteModoObra } from './ponte-construcao'
 import { EscolherComeco } from './EscolherComeco'
 import type { ComoComecar, EstadoFila } from './ponte-construcao'
+import { CapacidadesObra, escolhaCompleta, etapasComCapacidades } from './CapacidadesObra'
+import type { CapacidadeId } from '../kit/capacidades'
 import './aprovar.css'
 
 /** O notebook é o canteiro (TP1Tampa): ajustar a tampa na tomada (powercfg, com o clique da pessoa). Só no Atlas instalado. */
@@ -75,10 +77,12 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
   const [avisoTampa, setAvisoTampa] = useState<null | 'aberto' | 'ajustando' | 'ajustado' | 'nao-deu'>(null)
   // M51: outra obra trabalhando -> o cliente escolhe fila, ao mesmo tempo ou esta primeiro (Q1Escolher).
   const [escolhendo, setEscolhendo] = useState<EstadoFila | null>(null)
+  // O que o sistema vai ter (quadros Cap*, 29/11/2026): o que o Atlas viu nas telas, ajustado pelo dono antes de começar.
+  const [tem, setTem] = useState<CapacidadeId[] | null>(null)
 
   useEffect(() => {
     let vivo = true
-    construcao.planejar(obra.pasta, obra.nome).then((p) => { if (vivo) setPlan(p) }, (x) => { if (vivo) setErro(recadoDoErroAprovar(x)) })
+    construcao.planejar(obra.pasta, obra.nome).then((p) => { if (vivo) { setPlan(p); setTem(p.capacidades ? escolhaCompleta(p.capacidades) : null) } }, (x) => { if (vivo) setErro(recadoDoErroAprovar(x)) })
     claude.estado().then((s) => { if (vivo) setPlano(s.plano) }, () => undefined)
     // Se o cliente já tinha escolhido antes (voltou a esta tela), respeita a escolha dele.
     modos.ler(obra.pasta).then((m) => { if (vivo && m) { setModo(m); setGuardado(true) } }, () => undefined)
@@ -113,7 +117,7 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
     setOcupado(true)
     setErroComecar(null)
     try {
-      const r = await construcao.iniciar(obra.pasta, obra.nome, modo, plan.etapas, como)
+      const r = tem ? await construcao.iniciar(obra.pasta, obra.nome, modo, etapas, como, tem) : await construcao.iniciar(obra.pasta, obra.nome, modo, plan.etapas, como)
       setEscolhendo(null)
       setComecou(r)
       onComecou?.() // deu certo: direto para o painel da obra, onde o prédio começa a subir (ou espera a vez, na fila)
@@ -130,7 +134,8 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
     } finally { setOcupado(false) }
   }
 
-  const etapas: Etapa[] = plan?.etapas ?? []
+  const comCaps = plan && tem ? etapasComCapacidades(plan.etapas, tem) : null
+  const etapas: Etapa[] = comCaps?.etapas ?? plan?.etapas ?? []
   const meu = plano ?? 'pro'
   const previsao = plan?.previsao[meu]
   const outro: Plano = meu === 'pro' ? 'max' : 'pro'
@@ -151,8 +156,11 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
             {etapas.map((e) => (
               <div key={e.n} className="at-apr__etapa"><span>{e.n}</span><div><b>{e.nome}</b><small>{e.desc}</small></div></div>
             ))}
+            {comCaps && comCaps.entraram.length > 0 && <span className="at-apr__mudou">+ {comCaps.entraram.join(' e ')} {comCaps.entraram.length === 1 ? 'entrou' : 'entraram'} na obra.</span>}
+            {comCaps && comCaps.sairam.length > 0 && <span className="at-apr__mudou">− {comCaps.sairam.join(' e ')} {comCaps.sairam.length === 1 ? 'saiu' : 'saíram'} da obra.</span>}
           </section>
           <div className="at-apr__lado">
+            {tem && plan.capacidades && <CapacidadesObra detectadas={plan.capacidades} tem={tem} onMudar={setTem} />}
             {onTestarIdeia && (
               <section className="at-apr__card at-apr__testar" aria-label="Testar a ideia antes de construir">
                 <span className="at-apr__rotulo">O ATLAS SUGERE · ANTES DE CONSTRUIR</span>
