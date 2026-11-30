@@ -64,6 +64,11 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   // Missões de teste: a lista vem do Atlas; `feitos` = passos já cumpridos da missão da vez; `travou` = aviso de "parece que travou".
   const [mis, setMis] = useState<{ aberto: boolean; lista: Missao[] | null; erro: string; atual: number; feitos: number; fim: Record<string, 'certo' | 'pulada'> }>({ aberto: false, lista: null, erro: '', atual: 0, feitos: 0, fim: {} })
   const [travou, setTravou] = useState<'falta' | 'tempo' | null>(null)
+  // Web (Luiz, 30/11/2026, quadro WebJunto): a tela do computador ocupa quase tudo; a numeração vai para uma faixa fina embaixo,
+  // com prévia ao passar o mouse, e "Telas" abre o painel com todas. A tela de celular continua como antes.
+  const [painelTelas, setPainelTelas] = useState(false)
+  const [busca, setBusca] = useState('')
+  const [previa, setPrevia] = useState<{ j: number; x: number } | null>(null)
   // Fluidez (Luiz, 29/11/2026: "muito lento"): as vizinhas só desenham depois que a pessoa para de trocar de tela (350 ms).
   const [assentada, setAssentada] = useState(-1)
   // A prévia conta qual tela está aberta (script do Atlas com nonce; o HTML das telas continua sem script). Tocar num botão
@@ -183,17 +188,38 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   useEffect(() => {
     fechar.current?.focus()
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { if (marcando) setMarcando(false); else onFechar() }
+      if (e.key === 'Escape') { if (painelTelas) setPainelTelas(false); else if (marcando) setMarcando(false); else onFechar() }
       else if ((e.target as HTMLElement | null)?.tagName === 'TEXTAREA') return
       else if (e.key === 'ArrowRight') vai((i + 1) % total)
       else if (e.key === 'ArrowLeft') vai((i + total - 1) % total)
     }
     document.addEventListener('keydown', tecla)
     return () => document.removeEventListener('keydown', tecla)
-  }, [onFechar, total, marcando, vai, i])
+  }, [onFechar, total, marcando, vai, i, painelTelas])
 
   if (!t) return null
   const doMesmo = telas.filter((x) => aparelhoDaTela(x) === aparelhoDaTela(t))
+  const web = aparelhoDaTela(t) === 'computador'
+  const irPelaLista = (j: number) => { setPainelTelas(false); setBusca(''); setPrevia(null); vai(j) }
+  const numeros = (cls: string) => (
+    <div className={cls} role="group" aria-label="Telas">
+      {web && <span className="at-play__faixa-rot" aria-hidden="true">TELAS</span>}
+      {telas.map((x, j) => (
+        <button key={x.id} type="button" aria-label={`Ir para a tela ${j + 1}`} aria-current={j === i ? 'true' : undefined} className={j === i ? 'at-play__n--on' : ''} title={web ? undefined : x.nome} onClick={() => irPelaLista(j)}
+          onMouseEnter={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
+          onMouseLeave={web ? () => setPrevia(null) : undefined}
+          onFocus={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
+          onBlur={web ? () => setPrevia(null) : undefined}>{j + 1}</button>
+      ))}
+    </div>
+  )
+  const miniatura = (j: number) => {
+    const x = telas[j]
+    const doc = montarSrcDoc(x.html)
+    return aparelhoDaTela(x) === 'computador'
+      ? <div className="at-play__mini-web">{doc && <iframe title={`Miniatura: ${x.nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} />}</div>
+      : <div className="at-play__mini-web at-play__mini-web--cel">{doc && <iframe title={`Miniatura: ${x.nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} />}</div>
+  }
   const inicialDaPrevia = doMesmo.some((x) => x.id === abriu) ? abriu : t.id
   const avisoDaPrevia = { nonce, onTela: aoMudarTela, irPara }
   // Luiz (29/11/2026): até 2 telas de cada lado, pequenas e sem toque (só olhar), com a legenda embaixo; tocar leva até ela.
@@ -281,10 +307,18 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   }
 
   return (
-    <div className={`at-play${mis.aberto ? ' at-play--missoes' : ''}`} role="dialog" aria-modal="true" aria-label="Usando o sistema">
+    <div className={`at-play${mis.aberto ? ' at-play--missoes' : ''}${web ? ' at-play--web' : ''}`} role="dialog" aria-modal="true" aria-label="Usando o sistema">
       <div className="at-play__topo">
         <button ref={fechar} type="button" className="at-play__fechar" aria-label="Sair da tela cheia" onClick={onFechar}><Icone nome="x" tamanho={18} /></button>
-        <div className="at-play__tit"><span>{obraNome.toLocaleUpperCase('pt-BR')} · USANDO O SISTEMA</span><b>Tela {i + 1} de {total} · {t.nome}</b></div>
+        <div className="at-play__tit"><span>{obraNome.toLocaleUpperCase('pt-BR')} · USANDO O SISTEMA</span><b>{web ? t.nome : `Tela ${i + 1} de ${total} · ${t.nome}`}</b></div>
+        {web && (
+          <div className="at-play__nav-web">
+            <button type="button" className="at-play__nav-btn" aria-label="Tela anterior" onClick={() => vai((i + total - 1) % total)}>‹</button>
+            <span className="at-play__conta" aria-label={`Tela ${i + 1} de ${total}`}>{i + 1} <i>/ {total}</i></span>
+            <button type="button" className="at-play__nav-btn" aria-label="Próxima tela" onClick={() => vai((i + 1) % total)}>›</button>
+            <button type="button" className="at-play__telas" aria-expanded={painelTelas} onClick={() => setPainelTelas((v) => !v)}><Icone nome="grade" tamanho={17} />Telas</button>
+          </div>
+        )}
       </div>
       {marcando && (
         <div className="at-play__faixa" role="status">
@@ -292,13 +326,9 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
           <button type="button" onClick={() => setMarcando(false)}>Cancelar</button>
         </div>
       )}
-      <div className="at-play__numeros" role="group" aria-label="Telas">
-        {telas.map((x, j) => (
-          <button key={x.id} type="button" aria-label={`Ir para a tela ${j + 1}`} aria-current={j === i ? 'true' : undefined} className={j === i ? 'at-play__n--on' : ''} title={x.nome} onClick={() => vai(j)}>{j + 1}</button>
-        ))}
-      </div>
+      {!web && numeros('at-play__numeros')}
       <div className="at-play__palco">
-        <button type="button" className="at-play__seta" aria-label="Tela anterior" onClick={() => vai((i + total - 1) % total)}>‹</button>
+        {!web && <button type="button" className="at-play__seta" aria-label="Tela anterior" onClick={() => vai((i + total - 1) % total)}>‹</button>}
         {vizinhas(-1)}
         <div className="at-play__foco">
         <div className={`at-play__aparelho${marcando ? ' at-play__aparelho--marcando' : ''}`} ref={aparelho}>
@@ -313,10 +343,10 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
             </button>
           ))}
         </div>
-        <span className="at-play__legenda at-play__legenda--foco">Tela {i + 1} · {t.nome}</span>
+        {!web && <span className="at-play__legenda at-play__legenda--foco">Tela {i + 1} · {t.nome}</span>}
         </div>
         {vizinhas(1)}
-        <button type="button" className="at-play__seta" aria-label="Próxima tela" onClick={() => vai((i + 1) % total)}>›</button>
+        {!web && <button type="button" className="at-play__seta" aria-label="Próxima tela" onClick={() => vai((i + 1) % total)}>›</button>}
       </div>
 
       <div className="at-play__lado">
@@ -441,6 +471,42 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
         </div>
       )}
 
+      {web && numeros('at-play__numeros at-play__numeros--faixa')}
+      {web && previa && telas[previa.j] && (
+        <div className="at-play__previa" aria-hidden="true" style={{ left: Math.max(12, Math.min(previa.x - 118, (typeof window === 'undefined' ? 1440 : window.innerWidth) - 248)) }}>
+          {miniatura(previa.j)}
+          <span><b>{previa.j + 1}</b> · {telas[previa.j].nome}</span>
+        </div>
+      )}
+      {web && painelTelas && (() => {
+        const q = busca.trim().toLocaleLowerCase('pt-BR')
+        const achadas = telas.map((x, j) => ({ x, j })).filter(({ x, j }) => !q || x.nome.toLocaleLowerCase('pt-BR').includes(q) || String(j + 1) === q)
+        const perto = q ? achadas.slice(0, 8) : telas.map((x, j) => ({ x, j })).slice(Math.max(0, Math.min(i - 3, total - 8)), Math.max(0, Math.min(i - 3, total - 8)) + 8)
+        return (
+          <div className="at-play__painel" role="dialog" aria-label="Todas as telas">
+            <div className="at-play__painel-topo">
+              <span className="at-play__painel-rot">TODAS AS TELAS · {total}</span>
+              <label className="at-play__busca"><Icone nome="lupa" tamanho={15} /><input type="text" placeholder="Procurar tela pelo nome" aria-label="Procurar tela pelo nome" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+              <button type="button" className="at-play__nav-btn" aria-label="Fechar a lista de telas" onClick={() => setPainelTelas(false)}><Icone nome="x" tamanho={16} /></button>
+            </div>
+            <div className="at-play__painel-minis">
+              {perto.map(({ x, j }) => (
+                <button key={x.id} type="button" className={`at-play__painel-mini${j === i ? ' at-play__painel-mini--on' : ''}`} aria-label={`Ir para a tela ${j + 1} · ${x.nome}`} onClick={() => irPelaLista(j)}>
+                  {miniatura(j)}
+                  <span><b>{j + 1}</b> · {x.nome}</span>
+                </button>
+              ))}
+              {!perto.length && <span className="at-play__miuda">Nenhuma tela com esse nome.</span>}
+            </div>
+            {!q && (
+              <div className="at-play__painel-nums">
+                {telas.map((x, j) => <button key={x.id} type="button" className={j === i ? 'at-play__n--on' : ''} aria-label={`Tela ${j + 1} · ${x.nome}`} title={x.nome} onClick={() => irPelaLista(j)}>{j + 1}</button>)}
+              </div>
+            )}
+            <span className="at-play__miuda">Toque numa tela para ir até ela. As setas ← → do teclado também passam de tela.</span>
+          </div>
+        )
+      })()}
       <div className="at-play__rodape">
         {mis.aberto ? <span /> : <button type="button" className="at-play__realce" aria-pressed={realce} onClick={() => setRealce((r) => !r)}>{realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'}</button>}
         <div className="at-play__ferramentas" role="toolbar" aria-label="Ferramentas do teste">
