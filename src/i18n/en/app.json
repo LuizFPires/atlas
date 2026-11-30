@@ -1565,7 +1565,7 @@
 "HOJE ·": "TODAY ·",
 "Hoje": "Today",
 "Hoje o sistema só consegue mandar e-mail (como “Esqueci minha senha”) para quem é da sua equipe no Supabase, até 2 por hora. Ligue o Resend para mandar para qualquer pessoa, do seu domínio.": "Right now the system can only email (like \"Forgot my password\") people on your Supabase team, up to 2 per hour. Connect Resend to email anyone, from your domain.",
-"Hoje o {0} está em R$ {1}.": "Today {0} is at R$ {1}.",
+"Hoje o {0} está em R$ {1}.": "Today {0} is at US$ {1}.",
 "Hoje, {0}": "Today, {0}",
 "Hora do batismo.": "Naming time.",
 "Horinha": "Quick slot",
@@ -4812,7 +4812,7 @@
 "não gostou": "didn't like it",
 "ficou em dúvida": "was unsure",
 "Ela não chegou a dizer o que achou.": "They didn't get to say what they thought.",
-"R$ 70 ou mais": "R$ 70 or more",
+"R$ 70 ou mais": "US$ 70 or more",
 "o sistema": "the system",
 "Dono do negócio": "Business owner",
 "Cliente final": "End customer",
@@ -4832,5 +4832,9 @@
 "O Atlas religou a obra sozinho (tentativa {0} de {1})": "Atlas restarted the project on its own (try {0} of {1})",
 "Chegou a vez desta obra na fila: o Atlas começou sozinho": "It's this project's turn in the queue: Atlas started on its own",
 "Criando o banco nos EUA": "Creating the database in the US",
-"Banco criado no Supabase, nos EUA.": "Database created on Supabase, in the US."
+"Banco criado no Supabase, nos EUA.": "Database created on Supabase, in the US.",
+"R$ 0": "US$ 0",
+"até R$ 19": "up to US$ 19",
+"R$ 20 a 39": "US$ 20 to 39",
+"R$ 40 a 69": "US$ 40 to 69"
 }

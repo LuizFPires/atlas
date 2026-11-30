@@ -42,3 +42,10 @@ test('o dicionário não guarda português como se fosse inglês', () => {
   const suspeitas = Object.entries(en as Record<string, string>).filter(([, v]) => /\b(você|obra|não|está|também)\b/i.test(v.replace(/"[^"]*"/g, '')))  // entre aspas: nome de botão de site em português
   expect(suspeitas).toEqual([])
 })
+
+// M31: em inglês o teste da ideia pergunta em dólar (idioma-claude.cjs), então as faixas de preço e o preço de hoje saem em US$.
+test('teste da ideia em inglês: faixas e preço em dólar', () => {
+  const dic = JSON.parse(fs.readFileSync(path.join(__dirname, 'en', 'app.json'), 'utf8')) as Record<string, string>
+  expect(['R$ 0', 'até R$ 19', 'R$ 20 a 39', 'R$ 40 a 69', 'R$ 70 ou mais'].map((pt) => dic[pt])).toEqual(['US$ 0', 'up to US$ 19', 'US$ 20 to 39', 'US$ 40 to 69', 'US$ 70 or more'])
+  expect(dic['Hoje o {0} está em R$ {1}.']).toBe('Today {0} is at US$ {1}.')
+})
