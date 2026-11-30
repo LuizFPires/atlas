@@ -22,6 +22,8 @@ const SITES = {
   supabase: 'https://supabase.com/dashboard/sign-in',
   hosp: 'https://vercel.com/signup',
   pag: 'https://dashboard.stripe.com/register',
+  // Fly.io (Luiz, 29/11/2026): só na obra que precisa de um robô ligado o tempo todo.
+  fly: 'https://fly.io/app/sign-up',
 }
 // M58: guias clique por clique com o site de verdade ao lado. Google (bloqueia login dentro de apps) e Apple (é no iPhone) não abrem aqui.
 const GUIAS_SITE = {
@@ -29,7 +31,7 @@ const GUIAS_SITE = {
   stripe: 'https://dashboard.stripe.com/register',
   asaas: 'https://www.asaas.com/onboarding/createAccount',
 }
-const DOMINIOS = ['github.com', 'supabase.com', 'vercel.com', 'stripe.com', 'registro.br', 'asaas.com', 'resend.com']
+const DOMINIOS = ['github.com', 'supabase.com', 'vercel.com', 'stripe.com', 'registro.br', 'asaas.com', 'resend.com', 'fly.io']
 
 function urlPermitida(url) {
   let u
@@ -45,6 +47,7 @@ function contaPronta(conta, url, logadoGithub) {
   if (conta === 'supabase') return u.hostname === 'supabase.com' && p.startsWith('/dashboard') && !/^\/dashboard\/(sign-in|sign-up|forgot-password)/.test(p)
   if (conta === 'hosp') return u.hostname === 'vercel.com' && (p.startsWith('/new') || p.startsWith('/dashboard') || /^\/[a-z0-9-]+-projects(\/|$)/.test(p))
   if (conta === 'github') return u.hostname === 'github.com' && logadoGithub === true && !/^\/(signup|login|session|sessions)/.test(p)
+  if (conta === 'fly') return u.hostname === 'fly.io' && p.startsWith('/dashboard')
   if (conta === 'pag') return u.hostname === 'dashboard.stripe.com' && !/^\/(register|login)/.test(p)
   return false
 }
@@ -70,6 +73,10 @@ function realceDoSite(url) {
   }
   if (u.hostname === 'vercel.com' && /^\/(signup|login)/.test(u.pathname)) {
     return `${ANIMA} [data-testid="login/github-button"] { ${ANEL} }`
+  }
+  // Fly.io: o "Sign up with GitHub" acende (a ligação com o GitHub é um link para o GitHub no próprio site). Só estilo.
+  if (u.hostname === 'fly.io' && /^\/app\/sign-(up|in)/.test(u.pathname)) {
+    return `${ANIMA} a[href*="github" i], button[value*="github" i], form[action*="github" i] [type=submit] { ${ANEL} }`
   }
   if (u.hostname === 'vercel.com' && /^\/(device|oauth\/device)/.test(u.pathname)) {
     return `${ANIMA} main form input:not([type=hidden]), main form [type=submit] { ${ANEL} }`

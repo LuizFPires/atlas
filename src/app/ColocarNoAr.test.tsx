@@ -343,3 +343,33 @@ describe('obra já publicada com versão nova', () => {
     expect(screen.queryByRole('region', { name: 'Versão nova para publicar' })).toBeNull()
   })
 })
+
+// O robô (Fly.io, o funcionário dos fundos; Luiz, 29/11/2026, quadro FlyNoAr).
+describe('o robô no Fly.io', () => {
+  test('obra sem robô: o passo do Fly.io não aparece', async () => {
+    const user = userEvent.setup()
+    montar(criarNoArFixture({ passoMs: 5 }))
+    await user.click(await screen.findByRole('button', { name: 'Colocar no ar →' }))
+    expect(screen.queryByText('O robô na sua conta do Fly.io')).not.toBeInTheDocument()
+  })
+  test('obra com robô e o Fly.io não ligado: avisa antes e oferece criar e ligar só o Fly.io', async () => {
+    const user = userEvent.setup()
+    const onLigarConta = vi.fn()
+    montar({ ...criarNoArFixture(), conferirAntes: async () => ({ precisaBanco: false, bancoNovo: false, contaLigada: true, bancosAtivos: null, precisaRobo: true, roboLigado: false }) }, { onLigarConta })
+    const aviso = await screen.findByRole('alert')
+    expect(aviso).toHaveTextContent(/robô.*Fly\.io/)
+    await user.click(within(aviso).getByRole('button', { name: 'Criar e ligar o Fly.io →' }))
+    expect(onLigarConta).toHaveBeenCalledWith('fly')
+  })
+  test('parou porque o Fly.io não está ligado: explica e oferece criar e ligar', async () => {
+    const user = userEvent.setup()
+    const onLigarConta = vi.fn()
+    const erro: EstadoNoAr = { fase: 'erro', nome: 'ponto', passos: [{ id: 'robo', estado: 'erro' }], achados: [], endereco: null, erro: { passo: 'robo', motivo: 'fly-desligado' }, avisos: [] }
+    montar({ ...criarNoArFixture(), estado: async () => erro }, { onLigarConta })
+    expect(await screen.findByText(/PAROU NO PASSO: O ROBÔ NA SUA CONTA DO FLY\.IO/)).toBeInTheDocument()
+    expect(screen.getByText(explicarErro('fly-desligado').frase)).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: /O robô na sua conta do Fly\.io: parou aqui/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Criar e ligar o Fly.io →' }))
+    expect(onLigarConta).toHaveBeenCalledWith('fly')
+  })
+})

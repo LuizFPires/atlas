@@ -29,10 +29,15 @@ test('inventário: o que o Atlas não cobre vira aviso (Fly.io, Firebase, Netlif
   const inv = inventariar({ pacote: { dependencies: { next: '14', firebase: '10', resend: '3' } }, arquivos: ['fly.toml', 'netlify.toml', 'app/agenda/page.tsx'] })
   assert.equal(inv.stack[0], 'Next.js')
   assert.equal(inv.banco, 'Firebase')
-  assert.equal(inv.avisos.length, 3)
-  assert.match(inv.avisos[0], /Fly\.io/)
-  assert.deepEqual(inv.contas, ['github', 'resend'])
+  assert.equal(inv.avisos.length, 2, 'o Fly.io agora o Atlas cobre (29/11/2026): vira conta, não aviso')
+  assert.deepEqual(inv.contas, ['github', 'resend', 'fly'])
   assert.deepEqual(inv.nomesTelas, ['Agenda'])
+})
+test('inventário: robô no Fly.io (fly.toml na raiz, em robo/ ou worker/) vira a conta do Fly.io; em outro lugar, aviso', () => {
+  assert.ok(inventariar({ pacote: { dependencies: { react: '18' } }, arquivos: ['robo/fly.toml'] }).contas.includes('fly'))
+  const longe = inventariar({ pacote: { dependencies: { react: '18' } }, arquivos: ['infra/deploy/fly.toml'] })
+  assert.ok(!longe.contas.includes('fly'))
+  assert.match(longe.avisos[0], /Fly\.io/)
 })
 test('PLAN da obra trazida: formato do painel, um milestone, tudo marcado (obra pronta)', () => {
   const md = montarPlanTrazido('Agenda <da> Barbearia', { stack: ['React'], banco: 'Supabase', hospedagem: 'Vercel', telas: 2, testes: 5, nomesTelas: ['Agenda', '## Clientes'] }, new Date(2026, 10, 29))

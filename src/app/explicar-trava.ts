@@ -145,8 +145,13 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'supabase-sem-permissao-banco': { houve: 'A conta do Supabase ligada ao Atlas não deixou mexer no banco desta obra.', fazer: 'Religue a conta do Supabase (entrando com a conta dona do projeto) e tente de novo.', conta: 'supabase' },
   'vercel-404': { houve: 'A Vercel publicou o sistema, mas o endereço abre uma página "404" (não acha a tela inicial).', fazer: 'Toque em Corrigir e continuar: a linha da obra arruma onde a montagem grava as telas e a publicação continua sozinha.' },
   'site-fora': { houve: 'O endereço do sistema não está abrindo (a Vercel responde "404").', fazer: 'Toque em Colocar no ar de novo: o Atlas publica outra vez, testa o endereço e, se for defeito da obra, a linha corrige.' },
+  // O robô no Fly.io (29/11/2026): só nas obras com robô.
+  'fly-desligado': { houve: 'Este sistema tem um robô que trabalha sozinho, e ele mora no Fly.io. A conta do Fly.io ainda não está ligada a este computador.', fazer: 'Toque em Criar e ligar o Fly.io: o Atlas guia clique por clique e, depois, é só tocar em Colocar no ar de novo. O resto do sistema continua como está.' },
+  'fly-deploy': { houve: 'O Fly.io não aceitou colocar o robô no ar agora (pode ser a conta, o cartão ou o próprio Fly.io fora do ar).', fazer: 'Confira no site do Fly.io se o cartão está cadastrado e toque em Tentar de novo. Se continuar, fale com o Atlas.' },
+  'fly-build': { houve: 'O robô do sistema não conseguiu ser montado no Fly.io: o código dele tem um erro.', fazer: 'Toque em Corrigir e continuar: o Atlas manda o erro para a linha da obra, ela corrige e a publicação continua sozinha.' },
   'vercel-build': { houve: 'A Vercel não conseguiu montar o sistema: o código da obra tem um erro que só aparece na montagem de produção.', fazer: 'Toque em Corrigir e continuar: o Atlas manda o erro para a linha da obra, ela corrige e a publicação continua sozinha.' },
   'supabase-resposta': { houve: 'O Supabase respondeu de um jeito inesperado.', fazer: 'Tente de novo em alguns minutos.' },
+  'fly-resposta': { houve: 'O Fly.io respondeu de um jeito inesperado.', fazer: 'Tente de novo em alguns minutos.' },
   'sem-token-vercel': { houve: 'A sua conta da Vercel (onde o sistema fica publicado) não está ligada a este computador.', fazer: 'Religue a conta e tente de novo.', conta: 'vercel' },
   'vercel-link': { houve: 'A Vercel não aceitou ligar a obra à sua conta.', fazer: 'Religue a conta da Vercel e tente de novo.', conta: 'vercel' },
   'vercel-variaveis': { houve: 'A Vercel não aceitou as configurações do banco desta obra.', fazer: 'Religue a conta da Vercel e tente de novo.', conta: 'vercel' },

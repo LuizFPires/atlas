@@ -23,7 +23,21 @@ const { caminhoSeguro } = require('../seguro.cjs')
 const { pastaAtlas, pastaDaObra, gravarAtomico, lerJson } = require('./obra-fs.cjs')
 const { extrairJson, umaLinha } = require('./projeto-comum.cjs')
 
-const PASSOS = ['vistoria', 'banco', 'publicar', 'github', 'teste', 'acesso', 'celular']
+// 'robo' (Luiz, 29/11/2026): o funcionário dos fundos no Fly.io, só na obra que tem fly.toml (senão, pulado).
+const PASSOS = ['vistoria', 'banco', 'publicar', 'robo', 'github', 'teste', 'acesso', 'celular']
+const PASTAS_ROBO = ['robo', 'worker', 'fundos', '.']
+/** Pasta do robô da obra (a que tem fly.toml: robo/, worker/, fundos/ ou a raiz); null = a obra não tem robô. */
+function ondeRobo(cwd) {
+  for (const p of PASTAS_ROBO) { const dir = p === '.' ? cwd : path.join(cwd, p); if (fs.existsSync(path.join(dir, 'fly.toml'))) return dir }
+  return null
+}
+/** O nome do app no fly.toml (só nome válido no Fly.io); null = sem nome ou estranho. */
+function appDoRobo(toml) {
+  const m = /^\s*app\s*=\s*["']([^"']*)["']/m.exec(String(toml || ''))
+  return m && /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(m[1]) ? m[1] : null
+}
+// Erro no código do robô (a linha corrige) x conta ou Fly.io fora.
+const RE_BUILD_FLY = /error building|failed to build|SyntaxError|Module not found|Cannot find module|npm ERR!|exited with code|Dockerfile/i
 const NOME = /^[a-z0-9]([a-z0-9-]{1,46}[a-z0-9])$/
 const CHAVE_SUPABASE = 'contas/supabase'
 const chaveSenha = (pasta) => `no-ar/${crypto.createHash('sha256').update(String(pasta)).digest('hex').slice(0, 16)}/banco`
@@ -141,7 +155,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null }) {
+function criarNoAr({ raiz, cofre, vercel, supabase, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null }) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -157,6 +171,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
     if (j.testado === true) out.testado = true
     if (j.quebrado === true) out.quebrado = true
     if (typeof j.commit === 'string' && /^[0-9a-f]{40}$/.test(j.commit)) out.commit = j.commit
+    if (j.robo && typeof j.robo.app === 'string' && appDoRobo(`app = "${j.robo.app}"`)) out.robo = { app: j.robo.app }
     if (j.email && typeof j.email.dominio === 'string' && /^[a-z0-9.-]{4,190}$/.test(j.email.dominio)) out.email = { dominio: j.email.dominio }
     if (j.acesso && typeof j.acesso.email === 'string' && EMAIL.test(j.acesso.email)) {
       out.acesso = { email: j.acesso.email, novo: j.acesso.novo === true, senha: j.acesso.senha === true }
@@ -331,6 +346,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
     'supabase-migrations': (det) => `As tabelas do banco não subiram no Supabase de verdade (supabase/migrations). Corrija as migrations para que "supabase db push" rode limpo num banco novo, sem apagar dados.${det ? ` Erro do banco: ${det}` : ''}`,
     'vercel-build': (det) => `O sistema não compila na Vercel ("npm run build" falhou). Corrija para que o build de produção passe limpo.${det ? ` Erro do build: ${det}` : ''}`,
     'vercel-404': () => 'A Vercel publicou o sistema, mas a página inicial dá "404 NOT_FOUND": a Vercel não achou o index.html no que foi montado. Confira onde o build grava os arquivos (pasta de saída, "outputDirectory" no vercel.json, ou o projeto numa subpasta) e que "npm run build" gera o index.html na raiz da saída. Corrija para que o endereço abra a tela inicial.',
+    'fly-build': (det) => `O robô do sistema (a pasta com fly.toml) não montou no Fly.io. Corrija o Dockerfile e o código do robô para que "fly deploy --remote-only" monte limpo.${det ? ` Erro: ${det}` : ''}`,
     'supabase-funcoes': (det) => `As funções do servidor (supabase/functions) não subiram no Supabase. Corrija para que "supabase functions deploy" funcione.${det ? ` Erro: ${det}` : ''}`,
   }
 
@@ -519,6 +535,34 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
     return `https://${e.nome}.vercel.app`
   }
 
+  /** O robô no Fly.io: cria o app (se já é dele, segue), grava o banco pela ENTRADA e põe no ar com uma máquina só (custo). */
+  async function passoRobo(pasta, e, banco) {
+    const dir = ondeRobo(cwdDe(pasta))
+    if (!dir) return false
+    let toml = ''
+    try { toml = fs.readFileSync(path.join(dir, 'fly.toml'), 'utf8') } catch { toml = '' }
+    const app = appDoRobo(toml) || `${e.nome}-robo`.slice(0, 63)
+    sub(e, 'Ligando o robô à sua conta do Fly.io', { pct: 5 })
+    await fly(['apps', 'create', app, '--org', 'personal'], { cwd: dir, timeoutMs: 60_000 }) // já existe = segue (é dele)
+    const reg = lerRegistro(pasta)
+    if (banco && reg.ref) {
+      const { secreta } = await chaveSecretaDoBanco(reg.ref)
+      const linhas = [`SUPABASE_URL=${banco.url}`, ...(secreta ? [`SUPABASE_SERVICE_ROLE_KEY=${secreta}`] : [])]
+      sub(e, 'Gravando o endereço do banco no robô', { pct: 15 })
+      const r = await fly(['secrets', 'import', '--stage', '--app', app], { cwd: dir, entrada: `${linhas.join('\n')}\n`, timeoutMs: 60_000 })
+      if (r.codigo !== 0) throw Object.assign(new Error('fly-deploy'), { passo: 'robo', detalhe: resumoDoErro(String(r.saida || '')) })
+    }
+    sub(e, 'Montando o robô no Fly.io', { costume: [90, 300] })
+    const d = await fly(['deploy', '--remote-only', '--yes', '--app', app, '--ha=false'], { cwd: dir, timeoutMs: 900_000 })
+    if (d.codigo !== 0) {
+      const saida = String(d.saida || '')
+      throw Object.assign(new Error(RE_BUILD_FLY.test(saida) ? 'fly-build' : 'fly-deploy'), { passo: 'robo', detalhe: resumoDoErro(saida) })
+    }
+    gravarRegistro(pasta, { ...lerRegistro(pasta), robo: { app } })
+    contar(e, 'O robô está ligado no Fly.io.')
+    return true
+  }
+
   async function passoGithub(pasta) {
     const cwd = cwdDe(pasta)
     const r = await git(['remote', 'get-url', 'origin'], { cwd })
@@ -599,6 +643,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       e.passos[p] = s
     }
     try {
+      // Obra com robô e o Fly.io ainda não ligado: só o "Colocar no ar" espera (nada sobe pela metade).
+      if (ondeRobo(cwdDe(pasta)) && !(fly && (await flyLigado()))) throw Object.assign(new Error('fly-desligado'), { passo: 'robo' })
       if (!pularVistoria) {
         marca('vistoria', 'agora')
         sub(e, 'Conferindo segurança, privacidade e acessos', { costume: [60, 180] })
@@ -615,6 +661,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       // Rafael (28/11/2026): o endereço só vira "no ar" no registro DEPOIS do teste (antes, um teste que falhou ficava "no ar").
       gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome })
       marca('publicar', 'feito')
+      marca('robo', 'agora')
+      marca('robo', (await passoRobo(pasta, e, banco)) ? 'feito' : 'pulado')
       marca('github', 'agora')
       sub(e, 'Ligando a publicação ao seu repositório', { costume: [5, 30] })
       const ligado = await passoGithub(pasta)
@@ -680,7 +728,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       const reg = lerRegistro(pasta)
       if (reg.endereco && reg.quebrado) return { fase: 'erro', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: id === 'teste' ? 'erro' : 'feito' })), achados: [], endereco: null, erro: { passo: 'teste', motivo: 'site-fora' }, avisos: [] }
       if (reg.endereco && !reg.testado) void conferirLegado(pasta, reg)
-      if (reg.endereco) return { fase: 'noar', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: 'feito' })), achados: [], endereco: reg.endereco, erro: null, avisos: [], acesso: reg.acesso || null, email: reg.email || null }
+      if (reg.endereco) return { fase: 'noar', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: id === 'robo' && !reg.robo ? 'pulado' : 'feito' })), achados: [], endereco: reg.endereco, erro: null, avisos: [], acesso: reg.acesso || null, email: reg.email || null }
       return { fase: 'parado', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: 'falta' })), achados: [], endereco: null, erro: null, avisos: [] }
     },
     /**
@@ -713,15 +761,19 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
       let token = null
       try { token = await cofre.ler(CHAVE_SUPABASE) } catch { token = null }
       const contaLigada = Boolean(token)
-      if (!fs.existsSync(path.join(cwdDe(pasta), 'supabase'))) return { precisaBanco: false, bancoNovo: false, contaLigada, bancosAtivos: null }
+      const precisaRobo = Boolean(ondeRobo(cwdDe(pasta)))
+      let roboLigado = false
+      if (precisaRobo) { try { roboLigado = Boolean(fly) && (await flyLigado()) } catch { roboLigado = false } }
+      const robo = { precisaRobo, roboLigado }
+      if (!fs.existsSync(path.join(cwdDe(pasta), 'supabase'))) return { precisaBanco: false, bancoNovo: false, contaLigada, bancosAtivos: null, ...robo }
       const bancoNovo = !lerRegistro(pasta).ref
-      if (!contaLigada || !bancoNovo) return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos: null }
+      if (!contaLigada || !bancoNovo) return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos: null, ...robo }
       let bancosAtivos = null
       try {
         const lista = await apiSupabase('GET', '/v1/projects', null, token)
         if (Array.isArray(lista)) bancosAtivos = lista.filter((p) => p && typeof p.status === 'string' && !/INACTIVE|PAUS|REMOVED|GOING_DOWN|FAILED/.test(p.status)).length
       } catch { bancosAtivos = null }
-      return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos }
+      return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos, ...robo }
     },
     /** Resend verificado: liga os e-mails do sistema desta obra (já publicada). */
     async ligarEmails(pasta) {
@@ -866,4 +918,4 @@ function criarNoAr({ raiz, cofre, vercel, supabase, git, apiSupabase, authSupaba
   }
 }
 
-module.exports = { criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA }
+module.exports = { ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA }

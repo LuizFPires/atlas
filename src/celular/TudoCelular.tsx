@@ -19,6 +19,8 @@ export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promi
 /** Sites oficiais onde a pessoa confirma o código (os mesmos que o Atlas abre ao lado no computador). */
 export const SITE_CODIGO = { github: 'https://github.com/login/device', hosp: 'https://vercel.com/device' } as const
 export const SITE_CHAVE_SUPABASE = 'https://supabase.com/dashboard/account/tokens'
+/** Fly.io (29/11/2026): só aparece quando uma obra pede. Criar a conta (com o GitHub), pôr o cartão e criar a chave. */
+export const SITE_FLY = 'https://fly.io/app/sign-up'
 /** A chave só vai com o notebook ligado: a fechadura dele muda quando o Atlas reabre, e a chave trancada com a antiga não abriria. */
 const SO_LIGADO = 'O notebook está desligado. Ligue o notebook (com o Atlas aberto) e mande a chave de novo: ela só vai com ele ligado, para chegar trancada com a fechadura certa.'
 const NOME_CONTA = { github: 'GitHub (o cofre do código)', hosp: 'Vercel (a vitrine)', supabase: 'Supabase (o caderno de dados)' } as const
@@ -37,18 +39,23 @@ function useEnviar(pedir: Pedir, ligado: boolean) {
   return { indo, fazer, avisos, setErro }
 }
 
-/** Faltam contas para a obra (GitHub, Vercel e Supabase)? */
-export function contasFaltando(nb: NotebookCelular | null | undefined): ('github' | 'hosp' | 'supabase')[] {
+/** O Fly.io aparece quando uma obra pediu e ele ainda não está ligado. */
+const flyPedido = (nb: NotebookCelular | null | undefined) => !!nb?.pedidas?.includes('fly') && !nb?.contas?.fly?.ligado
+/** Faltam contas para a obra (GitHub, Vercel e Supabase, e o Fly.io quando uma obra pediu)? */
+export function contasFaltando(nb: NotebookCelular | null | undefined): ('github' | 'hosp' | 'supabase' | 'fly')[] {
   if (!nb?.contas) return []
-  return (['github', 'hosp', 'supabase'] as const).filter((c) => !nb.contas![c].ligado)
+  const de = (['github', 'hosp', 'supabase'] as const).filter((c) => !nb.contas![c].ligado)
+  return flyPedido(nb) ? [...de, 'fly'] : de
 }
 
 // ── Contas do notebook ──
 export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: NotebookCelular | null | undefined; ligado: boolean; pedir: Pedir; onFechar: () => void }) {
   const { indo, fazer, avisos, setErro } = useEnviar(pedir, ligado)
   const [chave, setChave] = useState('')
+  const [chaveFly, setChaveFly] = useState('')
   const [copiado, setCopiado] = useState(false)
   const idChave = useId()
+  const idFly = useId()
   const c = notebook?.contas
   const login = notebook?.login ?? null
   const mandarChave = async () => {
@@ -59,6 +66,15 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
     const cifra = await cifrarParaNotebook(notebook.chave, t)
     await fazer('chave_conta', { conta: 'supabase', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
     setChave('')
+  }
+  const mandarChaveFly = async () => {
+    const t = chaveFly.trim()
+    if (!/^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(t)) { setErro('Essa chave não tem o formato do Fly.io: ela começa com FlyV1 fm2_. Copie de novo no site.'); return }
+    if (!ligado) { setErro(SO_LIGADO); return }
+    if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
+    const cifra = await cifrarParaNotebook(notebook.chave, t)
+    await fazer('chave_conta', { conta: 'fly', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
+    setChaveFly('')
   }
   return (
     <div className="cel-folha" role="dialog" aria-label="Contas do notebook">
@@ -94,6 +110,18 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
                 <div className="cel-campo"><label htmlFor={idChave} className="cel-rotulo">Chave do Supabase</label><input id={idChave} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} placeholder="sbp_…" /></div>
                 {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
                 <button type="button" className="cel-botao" disabled={indo || !chave.trim() || !ligado} onClick={() => void mandarChave()}>Mandar a chave para o notebook</button>
+              </>}
+            </section>
+          )}
+          {c && (flyPedido(notebook) || c.fly?.ligado) && (
+            <section className="cel-cartao cel-contas__item" aria-label="Fly.io (o funcionário dos fundos)">
+              <span className="cel-forte">Fly.io (o funcionário dos fundos)</span>
+              {c.fly?.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada</span> : <>
+                <span className="cel-sub">Uma obra sua tem um robô que trabalha sozinho, e ele mora aqui. 1. Abra o site e entre com o GitHub (Sign up with GitHub). 2. Coloque um cartão: o plano grátis dá US$ 5 de uso por mês e o robô usa cerca de US$ 2,19. 3. Crie uma chave (Create token), copie e cole aqui.</span>
+                <a className="cel-botao cel-botao--sec" href={SITE_FLY} target="_blank" rel="noopener noreferrer">Abrir o site do Fly.io ↗</a>
+                <div className="cel-campo"><label htmlFor={idFly} className="cel-rotulo">Chave do Fly.io</label><input id={idFly} value={chaveFly} onChange={(e) => setChaveFly(e.target.value)} autoComplete="off" spellCheck={false} placeholder="FlyV1 fm2_…" /></div>
+                {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                <button type="button" className="cel-botao" disabled={indo || !chaveFly.trim() || !ligado} onClick={() => void mandarChaveFly()}>Mandar a chave do Fly.io para o notebook</button>
               </>}
             </section>
           )}

@@ -67,3 +67,8 @@
 .at-pos__confirma > div { display: flex; gap: 8px; justify-content: flex-end; }
 .at-pos__perigo { height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid rgb(240 122 106 / 0.6); background: rgb(240 122 106 / 0.16); color: var(--erro-txt, #FFB4A8); font: 700 14px var(--font-text); cursor: pointer; }
 .at-pos__recado { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--lime); background: var(--soft); font-size: 14px; color: var(--text); }
+
+/* Conta nova pedida pela mudança (Fly.io, 29/11/2026). */
+.at-pos__conta { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 12px; background: var(--soft); border: 1px solid var(--lime); margin-top: 6px; }
+.at-pos__conta-nota { font-size: 13px; color: var(--texto-2, inherit); opacity: 0.85; }
+.at-pos__conta .at-pos__ok { align-self: flex-start; margin-top: 4px; }

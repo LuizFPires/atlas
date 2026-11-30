@@ -96,7 +96,7 @@ test('um clique: vistoria, banco em São Paulo, Vercel com variáveis pela entra
   const e = n.estado('ponto')
   assert.equal(e.fase, 'noar', JSON.stringify(e))
   assert.equal(e.endereco, 'https://ponto.vercel.app')
-  assert.ok(e.passos.every((p) => p.estado === 'feito' || (p.id === 'acesso' && p.estado === 'pulado')), 'sem entrada com senha, o acesso do dono é pulado')
+  assert.ok(e.passos.every((p) => p.estado === 'feito' || ((p.id === 'acesso' || p.id === 'robo') && p.estado === 'pulado')), 'sem entrada com senha, o acesso do dono é pulado; sem fly.toml, o robô também')
   const criar = chamadas.api.find((a) => a.m === 'POST')
   assert.equal(criar.corpo.region, 'sa-east-1')
   assert.equal(criar.corpo.organization_slug, 'ana-org')
@@ -265,13 +265,13 @@ test('conferirAntes: avisa ANTES de começar quanto banco a conta do Supabase j�
   const ativos = [{ status: 'ACTIVE_HEALTHY' }, { status: 'COMING_UP' }, { status: 'INACTIVE' }]
   const { d } = deps({ apiSupabase: async (m, c) => (c === '/v1/projects' ? ativos : null) })
   const n = criarNoAr({ raiz, ...d })
-  assert.deepEqual(await n.conferirAntes('ponto'), { precisaBanco: true, bancoNovo: true, contaLigada: true, bancosAtivos: 2 })
+  assert.deepEqual(await n.conferirAntes('ponto'), { precisaBanco: true, bancoNovo: true, contaLigada: true, bancosAtivos: 2, precisaRobo: false, roboLigado: false })
   // sem pasta supabase: não precisa de banco
   const semBanco = obra({ supabase: false })
-  assert.deepEqual(await criarNoAr({ raiz: semBanco.raiz, ...d }).conferirAntes('ponto'), { precisaBanco: false, bancoNovo: false, contaLigada: true, bancosAtivos: null })
+  assert.deepEqual(await criarNoAr({ raiz: semBanco.raiz, ...d }).conferirAntes('ponto'), { precisaBanco: false, bancoNovo: false, contaLigada: true, bancosAtivos: null, precisaRobo: false, roboLigado: false })
   // conta não ligada: diz isso, sem chamar a API
   const { d: d2, chamadas } = deps({ cofre: cofreMem({}) })
-  assert.deepEqual(await criarNoAr({ raiz, ...d2 }).conferirAntes('ponto'), { precisaBanco: true, bancoNovo: true, contaLigada: false, bancosAtivos: null })
+  assert.deepEqual(await criarNoAr({ raiz, ...d2 }).conferirAntes('ponto'), { precisaBanco: true, bancoNovo: true, contaLigada: false, bancosAtivos: null, precisaRobo: false, roboLigado: false })
   assert.equal(chamadas.api.length, 0)
   // API fora: não trava nada, só não sabe contar
   const { d: d3 } = deps({ apiSupabase: async () => { throw new Error('supabase-500') } })

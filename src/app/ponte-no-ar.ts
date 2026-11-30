@@ -2,7 +2,7 @@ import { explicarTrava } from './explicar-trava'
 // Ponte do "Colocar no ar com um clique" (M56; telas prototipo/caminho-novo/PB1Publicar … PB5NoAr).
 // O processo principal (app/adaptadores/no-ar.cjs) faz tudo nas contas do cliente; a tela só acompanha.
 
-export type IdPassoNoAr = 'vistoria' | 'banco' | 'publicar' | 'github' | 'teste' | 'acesso' | 'celular'
+export type IdPassoNoAr = 'vistoria' | 'banco' | 'publicar' | 'robo' | 'github' | 'teste' | 'acesso' | 'celular'
 export type EstadoPassoNoAr = 'falta' | 'agora' | 'feito' | 'pulado' | 'atencao' | 'erro'
 export type FaseNoAr = 'parado' | 'rodando' | 'vistoria' | 'corrigindo' | 'noar' | 'erro'
 export type SituacaoNomeNoAr = 'livre' | 'ocupado' | 'seu' | 'incerto' | 'invalido'
@@ -35,7 +35,7 @@ export interface EstadoNoAr {
 export interface SubNoAr { texto: string; pct: number | null; costume: [number, number] | null; inicio: number; noticia: number }
 
 /** Tempo de costume de cada etapa (segundos), para o "faltam ~N min". */
-export const COSTUME_NO_AR: Record<IdPassoNoAr, number> = { vistoria: 120, banco: 240, publicar: 180, github: 20, teste: 20, acesso: 10, celular: 1 }
+export const COSTUME_NO_AR: Record<IdPassoNoAr, number> = { vistoria: 120, banco: 240, publicar: 180, robo: 180, github: 20, teste: 20, acesso: 10, celular: 1 }
 
 export interface PonteNoAr {
   readonly indisponivel?: boolean
@@ -62,21 +62,33 @@ export interface PonteNoAr {
 export interface PapelDaEquipe { id: string; nome: string; descricao: string }
 export interface PessoaDaEquipe { id: string; email: string; nome: string; papel: string; voce: boolean; bloqueado: boolean; trocarSenha: boolean }
 
-export interface AntesDoNoAr { precisaBanco: boolean; bancoNovo: boolean; contaLigada: boolean; bancosAtivos: number | null }
+export interface AntesDoNoAr {
+  precisaBanco: boolean; bancoNovo: boolean; contaLigada: boolean; bancosAtivos: number | null
+  /** A obra tem robô (fly.toml) e o Fly.io está ligado? (29/11/2026). Atlas antigo não manda: sem robô. */
+  precisaRobo?: boolean; roboLigado?: boolean
+}
 
 export const PASSOS_NO_AR: { id: IdPassoNoAr; titulo: string; sub: string }[] = [
   { id: 'vistoria', titulo: 'Vistoria final', sub: 'Segurança, privacidade (LGPD) e cada pessoa vendo só o que é dela.' },
   { id: 'banco', titulo: 'Banco de dados na sua conta Supabase', sub: 'Criado em São Paulo, vazio, com as tabelas do sistema.' },
   { id: 'publicar', titulo: 'Publicando na sua conta Vercel', sub: 'Montando o sistema e ligando ao banco.' },
+  // Só aparece na obra que tem robô (Luiz, 29/11/2026, quadro FlyNoAr); nas outras, o passo é pulado e some da tela.
+  { id: 'robo', titulo: 'O robô na sua conta do Fly.io', sub: 'O funcionário dos fundos: trabalha sozinho, sem ninguém clicar.' },
   { id: 'github', titulo: 'Publicação só com a sua aprovação', sub: 'Mudança pedida depois só entra no ar quando você clicar em Colocar no ar.' },
   { id: 'teste', titulo: 'Teste de verdade no endereço', sub: 'O Atlas abre o sistema e confere que ele responde.' },
   { id: 'acesso', titulo: 'Seu acesso de dono', sub: 'O Atlas cria a sua conta no sistema com o seu e-mail.' },
   { id: 'celular', titulo: 'Pronto para instalar no celular', sub: 'Ícone, nome e o QR code para a equipe.' },
 ]
 
+/** Os passos que a tela mostra: o do robô só na obra que tem robô (ou quando ele já andou). */
+export function passosDaObra(estado: EstadoNoAr | null, comRobo = false) {
+  const robo = estado?.passos.find((x) => x.id === 'robo')?.estado ?? 'falta'
+  return PASSOS_NO_AR.filter((p) => p.id !== 'robo' || comRobo || robo === 'agora' || robo === 'feito' || robo === 'erro' || robo === 'atencao')
+}
+
 /** O que dizer quando um passo deu erro: o que houve + o que fazer, do tradutor único (explicar-trava.ts). */
 /** Erros que são defeito da obra: a linha corrige pelo "Corrigir e continuar" (app/adaptadores/no-ar.cjs, CORRIGIVEIS). */
-export const CORRIGIVEIS_NO_AR = ['supabase-migrations', 'supabase-funcoes', 'vercel-build', 'vercel-404']
+export const CORRIGIVEIS_NO_AR = ['supabase-migrations', 'supabase-funcoes', 'vercel-build', 'vercel-404', 'fly-build']
 
 export function explicarErro(motivo: string): { frase: string; fazer: string; conta?: 'supabase' | 'vercel' | 'github' } {
   const x = explicarTrava(motivo)
@@ -89,11 +101,14 @@ const esperaFalsa = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export function criarNoArFixture({ passoMs = 700, reprovar = false, noArCom = null }: { passoMs?: number; reprovar?: boolean; noArCom?: { pasta: string; endereco: string; novidade: boolean } | null } = {}): PonteNoAr {
   const estados = new Map<string, EstadoNoAr>()
   const equipeFixture = new Map<string, PessoaDaEquipe[]>()
-  const ids = PASSOS_NO_AR.map((p) => p.id)
-  const base = (nome: string | null): EstadoNoAr => ({ fase: 'parado', nome, passos: ids.map((id) => ({ id, estado: 'falta' })), achados: [], endereco: null, erro: null, avisos: [] })
+  // A obra de exemplo não tem robô: o passo do Fly.io fica pulado (no fim da lista, para os índices dos outros não mudarem).
+  const PASSOS_FIX = PASSOS_NO_AR.filter((p) => p.id !== 'robo')
+  const ids = PASSOS_FIX.map((p) => p.id)
+  const pulado = { id: 'robo' as const, estado: 'pulado' as const }
+  const base = (nome: string | null): EstadoNoAr => ({ fase: 'parado', nome, passos: [...ids.map((id) => ({ id, estado: 'falta' as const })), pulado], achados: [], endereco: null, erro: null, avisos: [] })
   let reprova = reprovar
   let novidade = noArCom?.novidade ?? false
-  if (noArCom) estados.set(noArCom.pasta, { ...base('ponto'), fase: 'noar', endereco: noArCom.endereco, passos: ids.map((id) => ({ id, estado: 'feito' })) })
+  if (noArCom) estados.set(noArCom.pasta, { ...base('ponto'), fase: 'noar', endereco: noArCom.endereco, passos: [...ids.map((id) => ({ id, estado: 'feito' as const })), pulado] })
   async function andar(pasta: string, desde = 0) {
     const e = estados.get(pasta)
     if (!e) return
@@ -109,7 +124,7 @@ export function criarNoArFixture({ passoMs = 700, reprovar = false, noArCom = nu
       }
       e.sub = null
       e.duracoes[ids[i]] = Date.now() - inicio
-      e.diario.push({ hora: new Date().toISOString(), texto: `${PASSOS_NO_AR[i].titulo}: pronto.` })
+      e.diario.push({ hora: new Date().toISOString(), texto: `${PASSOS_FIX[i].titulo}: pronto.` })
       if (i === 0 && reprova) { e.passos[0].estado = 'atencao'; e.fase = 'vistoria'; e.achados = ['Um funcionário conseguia ver o ponto de outro funcionário. Vai ficar cada um vendo só o seu.', 'Falta a página de privacidade (LGPD) no rodapé do app.']; return }
       e.passos[i].estado = 'feito'
     }

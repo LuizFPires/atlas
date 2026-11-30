@@ -12,6 +12,7 @@ import { REGRA_CONTEUDO_CLIENTE, blocoDoCliente } from './ponte-estilo'
 import { textoDaObra } from './ponte-cota'
 import { cabecalhoDispositivo, lerAtivacao } from './ativacao-api'
 import type { PonteDesktop } from './ponte'
+import type { ContaNova } from './contas-pedidas'
 
 export type TipoPedido = 'mudar' | 'quebrou'
 export const TIPOS_PEDIDO: { id: TipoPedido; nome: string }[] = [
@@ -35,6 +36,8 @@ export interface PlanoPosObra {
   minutos: number
   /** M65: o porteiro bloqueou o pedido (o Atlas não constrói outro Atlas). Com isso, não há plano para executar. */
   politica?: ResultadoPolitica
+  /** A mudança precisa de uma conta nova (Fly.io, 29/11/2026). Sem o campo: nenhuma. */
+  contasNovas?: ContaNova[]
 }
 
 export type StatusPedido = 'no-ar' | 'para-conferir' | 'em-andamento' | 'cancelada' | 'descartada'
@@ -203,6 +206,14 @@ export function criarPosObraFixture(): PosObraFixture {
     async entender(_pasta, pedido) {
       const t = textoDaObra(pedido.texto, 160)
       if (!t && !pedido.prints.length) throw new Error('pedido-vazio')
+      if (/todo dia/i.test(t)) {
+        return {
+          entendi: 'Você quer mandar um lembrete aos clientes todo dia, sozinho, sem ninguém clicar. Vou:',
+          passos: ['Criar o robô que manda os lembretes na hora certa.', 'Ligar o robô ao seu banco de dados.', 'Testar e publicar numa versão de teste para você conferir.'],
+          minutos: 40,
+          contasNovas: ['fly'],
+        }
+      }
       if (/feriado/i.test(t)) {
         return {
           entendi: 'Você quer bloquear a agenda nos feriados, para os clientes não marcarem. Vou:',

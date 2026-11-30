@@ -196,7 +196,7 @@ function Obras({ api, estado, obras, nome, onNova, onAbrirObra, onAbrirProjeto, 
         {contasFaltando(estado?.notebook).length > 0 && (
           <button type="button" className="cel-cartao cel-cartao--aviso cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={() => setContas(true)}>
             <span className="cel-bolinha cel-bolinha--aviso"><Icone nome="alerta" /></span>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}><span className="cel-forte">Contas do notebook</span><span className="cel-sub">Falta ligar {contasFaltando(estado?.notebook).length} de 3. Dá para ligar daqui.</span></span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}><span className="cel-forte">Contas do notebook</span><span className="cel-sub">Falta ligar {contasFaltando(estado?.notebook).length === 1 ? 'uma conta' : `${contasFaltando(estado?.notebook).length} contas`}. Dá para ligar daqui.</span></span>
           </button>
         )}
         {contas && pedirNotebook && <FolhaContas notebook={estado?.notebook} ligado={!!c?.ligado} pedir={pedirNotebook} onFechar={() => setContas(false)} />}

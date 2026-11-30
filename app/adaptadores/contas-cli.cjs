@@ -9,6 +9,9 @@
 //  - Supabase: a chave é conferida pela API HTTPS do Supabase (sem CLI). A CLI dele NÃO faz login sem terminal ("Cannot use automatic login flow inside non-TTY environments"). A pessoa cria
 //    uma chave no site e cola aqui; o Atlas testa com o próprio Supabase e só então guarda no COFRE (DPAPI). Nunca vai a arquivo,
 //    log nem linha de comando: chega à linha de produção pelo ambiente (SUPABASE_ACCESS_TOKEN).
+//  - Fly.io (29/11/2026, só na obra com robô): a pessoa cria a chave no site (Create token) e cola; o Atlas confere na API do
+//    próprio Fly.io (api.machines.dev) e guarda no COFRE. A linha e o "Colocar no ar" recebem pelo ambiente (FLY_API_TOKEN). O flyctl
+//    não existe no npm: é baixado do GitHub oficial com versão e soma SHA-256 fixas (FLYCTL) e só então aberto.
 //
 // FERRAMENTAS: o gh vem do instalador. Vercel, Supabase e a EAS da Expo (lojas, M59) são instaladas pelo Atlas na pasta dele (<userData>\ferramentas), com
 // versão fixa, sem `-g`; a linha as recebe no PATH (o `npx` continua proibido para o Claude).
@@ -22,6 +25,51 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 
 const CHAVE_SUPABASE = 'contas/supabase'
+// Fly.io, o funcionário dos fundos (Luiz, 29/11/2026): só existe na obra que precisa de um robô ligado o tempo todo.
+const CHAVE_FLY = 'contas/fly'
+// flyctl com versão e soma fixas (conferidas no site oficial em 29/11/2026). Arquivo com soma diferente nunca é aberto.
+const FLYCTL = {
+  versao: '0.5.0',
+  somas: {
+    'Windows_x86_64.zip': 'e31154bf480392ac376660096201bebcdfa61091cf5334f2d36eb8e863cd5ce1',
+    'Windows_arm64.zip': '5ccdb7f77efc3df8992c6cb729e0a1edd305c493026f6f21a9786b49e69ce8c2',
+    'macOS_arm64.tar.gz': '61274cbda662b34971e7ad4ab35af8754fe544f622866bc54a8e3134ae675a24',
+    'macOS_x86_64.tar.gz': '8c8b2d49de3c4b3a320693697b388c53f4422c3773e0b916340c7522ae53bb9f',
+    'Linux_x86_64.tar.gz': 'd0e9fcc10f60b12b93344e03b108c974a8c82e56e28fbad8624edefe5c1e504d',
+    'Linux_arm64.tar.gz': '426a6c4fa9a7f136b709a1058c01ee14ae86599b5c42401e661ae150770cedc7',
+  },
+}
+/** O arquivo do flyctl deste computador (ex.: 'Windows_x86_64.zip'). */
+function arquivoFlyctl(plataforma, arch) {
+  const so = plataforma === 'win32' ? 'Windows' : plataforma === 'darwin' ? 'macOS' : 'Linux'
+  const cpu = arch === 'arm64' ? 'arm64' : 'x86_64'
+  return `${so}_${cpu}.${so === 'Windows' ? 'zip' : 'tar.gz'}`
+}
+/** Chave do Fly.io: "FlyV1 fm2_…" (a do painel, pode ter várias partes separadas por vírgula) ou fo1_/fm2_ sozinha. */
+const chaveFlyValida = (c) => typeof c === 'string' && c.length <= 4000 && /^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(c)
+
+/** Baixa só do GitHub oficial do Fly.io (https, segue redirecionamento para o armazenamento do próprio GitHub). */
+function baixarArquivo(url, destino, { saltos = 5 } = {}) {
+  const https = require('node:https')
+  return new Promise((resolve, reject) => {
+    const u = new URL(url)
+    if (u.protocol !== 'https:' || !/(^|\.)github(usercontent)?\.com$/.test(u.hostname)) { reject(new Error('endereco-invalido')); return }
+    const req = https.get(u, { timeout: 60_000 }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && saltos > 0) {
+        res.resume()
+        baixarArquivo(new URL(res.headers.location, u).toString(), destino, { saltos: saltos - 1 }).then(resolve, reject)
+        return
+      }
+      if (res.statusCode !== 200) { res.resume(); reject(new Error(`baixar-${res.statusCode}`)); return }
+      const f = fs.createWriteStream(destino)
+      res.pipe(f)
+      f.on('finish', () => f.close(() => resolve()))
+      f.on('error', reject)
+    })
+    req.on('timeout', () => req.destroy(new Error('timeout')))
+    req.on('error', reject)
+  })
+}
 // Saída de ferramenta que é internet ou serviço instável (vale tentar de novo) x erro de montagem do sistema (não adianta repetir).
 const RE_INSTAVEL = /\b(429|5\d\d)\b|rate limit|ECONN\w*|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|fetch failed|network|timed? ?out|service unavailable|bad gateway/i
 const RE_BUILD = /error TS\d+|Command ".*build.*" exited|Build failed|Module not found|SyntaxError|Failed to compile/i
@@ -98,14 +146,21 @@ function comandoGh(env = process.env, existe = fs.existsSync, plataforma = proce
  * deps: { dadosApp, cofre, rodar(cmd, args, {env, timeoutMs}) → {codigo, saida}, iniciar(cmd, args, {env, onTexto, onFim}) →
  *         {escrever, parar}, plataforma?, env? (base, já mínimo), existe?, execPath? }
  */
-function criarContasCli({ dadosApp, cofre, apiSupabase = null, rodar = rodarProcesso, iniciar = iniciarProcesso, plataforma = process.platform, env = process.env, existe = fs.existsSync, execPath = process.execPath }) {
+function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, baixar = baixarArquivo, rodar = rodarProcesso, iniciar = iniciarProcesso, plataforma = process.platform, arch = process.arch, env = process.env, existe = fs.existsSync, execPath = process.execPath }) {
   const pastaFerr = path.join(dadosApp, 'ferramentas')
   const binFerr = path.join(pastaFerr, 'node_modules', '.bin')
   const estados = {}
   const logins = {}
   // A linha de produção é ligada de forma síncrona: a chave fica em memória (lida do cofre ao abrir e ao guardar), nunca em arquivo.
   let chaveCache = null
-  const recarregar = async () => { try { const c = await cofre.ler(CHAVE_SUPABASE); chaveCache = chaveSupabaseValida(c) ? c : null } catch { chaveCache = null } }
+  let chaveFlyCache = null
+  const pastaFly = path.join(pastaFerr, 'flyctl')
+  const binFly = path.join(pastaFly, plataforma === 'win32' ? 'flyctl.exe' : 'flyctl')
+  const lerFly = async () => { try { const c = await cofre.ler(CHAVE_FLY); chaveFlyCache = chaveFlyValida(c) ? c : null } catch { chaveFlyCache = null } return chaveFlyCache }
+  const recarregar = async () => {
+    try { const c = await cofre.ler(CHAVE_SUPABASE); chaveCache = chaveSupabaseValida(c) ? c : null } catch { chaveCache = null }
+    await lerFly()
+  }
 
   const gh = () => ({ cmd: comandoGh(env, existe, plataforma), pre: [], env: {} })
   // Vercel e Supabase: o script da CLI rodado pelo próprio Node do Electron (sem shell, sem .cmd).
@@ -150,7 +205,29 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, rodar = rodarProc
       }
       return tudo
     },
-    ferramentasProntas: (nomes = ['vercel']) => nomes.every((n) => PACOTES[n] && existe(path.join(pastaFerr, 'node_modules', ...PACOTES[n].script))),
+    ferramentasProntas: (nomes = ['vercel']) => nomes.every((n) => (n === 'fly' ? existe(binFly) : PACOTES[n] && existe(path.join(pastaFerr, 'node_modules', ...PACOTES[n].script)))),
+
+    /**
+     * flyctl (Fly.io): não existe no npm. Baixa do GitHub oficial a versão fixa, confere a soma SHA-256 fixa e só então extrai
+     * (tar do sistema: o do Windows 10+ abre .zip). Soma diferente = apaga e não instala. true = pronto.
+     */
+    async instalarFlyctl() {
+      if (existe(binFly)) return true
+      const nome = arquivoFlyctl(plataforma, arch)
+      const soma = FLYCTL.somas[nome]
+      if (!soma) return false
+      fs.mkdirSync(pastaFly, { recursive: true })
+      const arquivo = path.join(pastaFly, `baixado-${nome}`)
+      try {
+        await baixar(`https://github.com/superfly/flyctl/releases/download/v${FLYCTL.versao}/flyctl_${FLYCTL.versao}_${nome}`, arquivo)
+        const lida = require('node:crypto').createHash('sha256').update(fs.readFileSync(arquivo)).digest('hex')
+        if (lida !== soma) return false
+        const r = await rodar('tar', ['-xf', arquivo], { cwd: pastaFly, env, timeoutMs: 120_000 })
+        if (r.codigo !== 0) return false
+        if (plataforma !== 'win32') { try { fs.chmodSync(binFly, 0o755) } catch { /* sem o arquivo: não ficou pronto */ } }
+        return existe(binFly)
+      } catch { return false } finally { try { fs.rmSync(arquivo, { force: true }) } catch { /* já saiu */ } }
+    },
 
     estado: (conta) => estados[conta] || 'pendente',
 
@@ -221,6 +298,28 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, rodar = rodarProc
       return { ok: true }
     },
 
+    /**
+     * Fly.io: testa a chave com a API do próprio Fly.io (lista os apps da organização pessoal) e só então guarda no cofre.
+     * 401/403 = recusada; sem internet = 'sem-internet'. Nunca vai a arquivo, log nem linha de comando.
+     */
+    async guardarChaveFly(bruta) {
+      const chave = String(bruta ?? '').trim()
+      if (!chaveFlyValida(chave)) return { ok: false, motivo: 'formato' }
+      try {
+        const r = await apiFly('GET', '/v1/apps?org_slug=personal', chave)
+        if (!r || typeof r !== 'object') return { ok: false, motivo: 'sem-internet' }
+      } catch (e) {
+        const m = String((e && e.message) || '')
+        return { ok: false, motivo: m === 'fly-401' || m === 'fly-403' ? 'recusada' : 'sem-internet' }
+      }
+      await cofre.guardar(CHAVE_FLY, chave)
+      chaveFlyCache = chave
+      estados.fly = 'ligado'
+      return { ok: true }
+    },
+    /** Só a pergunta "o Fly.io está ligado?" (para o "Colocar no ar" esperar quando a obra tem robô). */
+    flyLigado: async () => Boolean(await lerFly()),
+
     /** Para a tela: cada conta ligada (perguntando à própria CLI) e com qual usuário. */
     async situacao() {
       const g = await rodarCom(gh(), ['auth', 'status', '--hostname', 'github.com'])
@@ -234,17 +333,25 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, rodar = rodarProc
       else chave = null // só conta como ligado o que a linha consegue usar
       if (ghOk) estados.github = 'ligado'
       if (v.codigo === 0) estados.hosp = 'ligado'
+      const fly = await lerFly()
+      if (fly) estados.fly = 'ligado'
       return {
         github: { ligado: ghOk, usuario: ghOk && conta ? conta[1] : null },
         hosp: { ligado: v.codigo === 0, usuario: v.codigo === 0 ? linhaV : null },
         supabase: { ligado: !!chave, usuario: null },
+        fly: { ligado: !!fly, usuario: null },
       }
     },
 
     /** "Colocar no ar" (no-ar.cjs): roda a CLI da Vercel ou do Supabase do cliente na pasta da obra. Segredo só por `env`/`entrada`. */
     async rodarFerramenta(nome, args, { cwd, env: extra = {}, entrada = null, timeoutMs = 120_000 } = {}) {
-      if (nome !== 'vercel' && nome !== 'supabase' && nome !== 'eas') return { codigo: 1, saida: '' }
+      if (nome !== 'vercel' && nome !== 'supabase' && nome !== 'eas' && nome !== 'fly') return { codigo: 1, saida: '' }
       if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) return { codigo: 1, saida: '' }
+      if (nome === 'fly') {
+        const token = await lerFly()
+        if (!token) return { codigo: 1, saida: 'fly-desligado' }
+        return rodarCom({ cmd: binFly, pre: [], env: {} }, args, { ...extra, FLY_API_TOKEN: token, FLY_NO_UPDATE_CHECK: '1' }, timeoutMs, { cwd, entrada })
+      }
       const f = nome === 'vercel' ? vercel() : nome === 'eas' ? easCli() : supabase()
       return rodarCom(f, args, nome === 'vercel' ? { CI: '1', ...extra } : extra, timeoutMs, { cwd, entrada })
     },
@@ -269,6 +376,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, rodar = rodarProc
       const guarda = montarGuardaUmaVez()
       const out = { PATH: [guarda, binFerr, pathAtual].filter(Boolean).join(path.delimiter) }
       if (chaveCache) out.SUPABASE_ACCESS_TOKEN = chaveCache
+      if (chaveFlyCache) out.FLY_API_TOKEN = chaveFlyCache
       return out
     },
     /** Relê a chave do cofre (ao abrir o app). */
@@ -279,4 +387,4 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, rodar = rodarProc
   return self
 }
 
-module.exports = { RE_INSTAVEL, RE_BUILD, rodarProcesso, comandoGh, criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE }
+module.exports = { RE_INSTAVEL, RE_BUILD, rodarProcesso, comandoGh, criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE, CHAVE_FLY, FLYCTL, chaveFlyValida, arquivoFlyctl, baixarArquivo }
