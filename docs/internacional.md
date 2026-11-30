@@ -24,10 +24,10 @@ Mapa feito em 30/11/2026, depois das partes 1 a 4 do inglês. Para cada barreira
 ## 3. Fuso e formato de data
 
 - Os e-mails em inglês mostram a hora de Nova York (America/New_York).
-- **No app, datas e horas ainda saem no formato brasileiro** (dia/mês, cerca de 64 lugares com 'pt-BR') e, em 17
+- **No app, datas e horas saíam no formato brasileiro** (dia/mês, cerca de 64 lugares com 'pt-BR') e, em 17
   lugares, no horário de Brasília. Um americano lê 03/12 como 12 de março.
-  **O que falta:** uma função única de data e hora que use o formato do idioma e o fuso do próprio computador. Posso
-  fazer sozinho, sem decisão do Luiz.
+  **Resolvido (30/11/2026):** src/i18n/formato.ts: em inglês, formato americano e o fuso do próprio computador; em
+  português, como sempre. Vale para as telas do computador e do celular.
 
 ## 4. Impostos e nota
 
@@ -57,14 +57,13 @@ Mapa feito em 30/11/2026, depois das partes 1 a 4 do inglês. Para cada barreira
 ## 7. O que a obra cria para o cliente
 
 - Banco de dados criado sempre em São Paulo (sa-east-1). Para um cliente nos EUA, o sistema fica mais lento.
-  **O que falta:** criar o banco na Virgínia (us-east-1) quando a licença for em inglês. Posso fazer sozinho.
+  **Resolvido (30/11/2026):** com licença em inglês, o banco nasce na Virgínia (us-east-1).
 - A orientação de domínio fala do Registro.br, e os pagamentos dos clientes do cliente oferecem Asaas e Pix. Para quem
   compra em inglês, o certo é a Vercel para o domínio e o Stripe para os pagamentos. Entra com a Task 7.
 - A skill de privacidade das obras é a LGPD. Para obras fora do Brasil, também entra com a Task 7.
 
 ## Ordem que eu sugiro
 
-1. Datas e horas no formato do idioma (item 3), o painel do admin com as moedas separadas (item 6) e o banco nos EUA
-   (item 7). Faço sozinho.
+1. ~~Datas e horas, moedas no admin e banco nos EUA~~ (feitos em 30/11/2026).
 2. Task 7: o Claude falando inglês com quem comprou em inglês. Faço sozinho. É a maior parte.
 3. Com o Luiz: revisão de um nativo, contador (nota e *sales tax*) e advogado (termos e foro).

@@ -2,6 +2,7 @@
 // tem que ter a oportunidade de tomar uma ação"). Em qualquer situação: um selo (4 estados), uma frase do que está acontecendo e
 // pelo menos uma ação. Trava do próprio Atlas nunca vira "precisa de você": depois das tentativas do vigia é "com defeito".
 import type { Checagem, EstadoObra, OpcaoDecisao, Situacao } from './ponte-painel'
+import { localDaTela } from '../i18n/formato'
 
 export type NivelObra = 'trabalhando' | 'esperando' | 'precisa' | 'defeito' | 'pausada' | 'pronta'
 /** tentar: religar já · continuar: tirar a pausa · planos: site de planos do Claude · esperar: fica como está · ajuda: Ajuda do
@@ -24,7 +25,7 @@ export interface MomentoObra {
   acoes: AcaoObra[]
 }
 
-const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const hora = (iso: string) => new Date(iso).toLocaleTimeString(localDaTela(), { hour: '2-digit', minute: '2-digit' })
 function duracao(ms: number): string {
   const min = Math.max(1, Math.round(ms / 60_000))
   if (min < 60) return `${min} min`

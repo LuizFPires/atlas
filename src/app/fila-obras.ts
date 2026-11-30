@@ -6,6 +6,7 @@
 //              maior quase não segura). Depois que uma termina, a outra volta ao ritmo normal.
 import type { ComoComecar } from './ponte-construcao'
 import type { Plano } from './ponte-claude'
+import { localDaTela } from '../i18n/formato'
 
 export const RITMO_JUNTAS: Record<Plano, number> = { pro: 0.5, max: 0.85 }
 
@@ -33,7 +34,7 @@ export function quando(agora: Date, horas: number): string {
   if (dias <= 0) return `hoje, ${h}`
   if (dias === 1) return `amanhã, ${h}`
   if (dias < 7) return `${DIA[d.getDay()]}, ${h}`
-  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${h}`
+  return `${d.toLocaleDateString(localDaTela(), { day: '2-digit', month: '2-digit' })}, ${h}`
 }
 
 /** Diferença em palavras: "≈ 16 h depois", "mais de 1 dia antes", "quase igual". */

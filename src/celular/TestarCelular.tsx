@@ -6,8 +6,9 @@ import { TestarIdeia } from '../app/TestarIdeia'
 import type { ResumoTesteCelular } from '../app/teste-celular'
 import type { ApiCelular, EstadoCelular } from './api'
 import { criarPonteTestarCelular } from './ponte-testar-celular'
+import { localDaTela } from '../i18n/formato'
 
-const mil = (n: number) => n.toLocaleString('pt-BR')
+const mil = (n: number) => n.toLocaleString(localDaTela())
 
 /** O cartão: convite (sem teste), andamento (rodando) ou o último resultado. */
 export function CartaoTestar({ resumo, nome, convite = false, onAbrir }: { resumo: ResumoTesteCelular | null; nome: string; convite?: boolean; onAbrir: () => void }) {

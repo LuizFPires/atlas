@@ -15,6 +15,7 @@ import { EscolherComeco } from './EscolherComeco'
 import type { ComoComecar, EstadoFila, PonteConstrucao } from './ponte-construcao'
 import type { Plano } from './ponte-claude'
 import './canteiro.css'
+import { localDaTela, fusoDaTela } from '../i18n/formato'
 
 // Canteiro de obras e Obras concluídas (Milestone 37; protótipo prototipo/caminho-novo/K1Canteiro e K2Concluidas, aprovado pelo
 // Luiz em 23/11/2026). O Canteiro mostra só as obras vivas (inacabadas primeiro, depois em construção); as prontas ficam em
@@ -265,7 +266,7 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
   )
 }
 
-const diaDe = (iso: string | null): string | null => { if (!iso) return null; const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) }
+const diaDe = (iso: string | null): string | null => { if (!iso) return null; const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString(localDaTela(), { day: '2-digit', month: '2-digit', timeZone: fusoDaTela() }) }
 
 function Cartao({ o, enderecoDe, onAbrir, onExcluir }: { o: Lida; enderecoDe?: () => string | null; onAbrir: () => void; onExcluir?: () => void }) {
   const [emCima, setEmCima] = useState(false)
