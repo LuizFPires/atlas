@@ -1,5 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Idioma } from './idioma'
+import { criarTradutor, ligarTraducao, type Tradutor } from './traduzir-dom'
+import en from './en/app.json'
 
 // M31 (Luiz, 26/11/2026): o idioma do Atlas instalado. Vem da licença (decidido na compra e fixo depois). Antes de ativar,
 // português, até o servidor dizer o idioma da licença pelo link do e-mail. Sem provedor: português.
@@ -16,4 +18,13 @@ export function idiomaAntesDeAtivar(busca = typeof window === 'undefined' ? '' :
 /** Escolhe o texto do idioma atual a partir de um dicionário { pt, en }. */
 export function useTextos<T>(d: { pt: T; en: T }): T {
   return d[useIdioma()]
+}
+
+let tradutorEn: Tradutor | null = null
+/** M31: liga (inglês) ou deixa como está (português) a tradução da tela inteira. Devolve a limpeza do efeito. */
+export function usarIdiomaNaTela(idioma: Idioma, raiz: Node | null = typeof document === 'undefined' ? null : document.body): (() => void) | undefined {
+  if (typeof document !== 'undefined') document.documentElement.lang = idioma === 'en' ? 'en' : 'pt-BR'
+  if (idioma !== 'en' || !raiz) return undefined
+  tradutorEn ??= criarTradutor(en as Record<string, string>)
+  return ligarTraducao(raiz, tradutorEn)
 }
