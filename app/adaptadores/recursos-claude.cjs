@@ -7,7 +7,7 @@
 'use strict'
 const { executarClaude, resolverClaude } = require('../seguro.cjs')
 
-const OPCOES = ['--tools', '--effort', '--exclude-dynamic-system-prompt-sections']
+const OPCOES = ['--tools', '--effort', '--exclude-dynamic-system-prompt-sections', '--append-system-prompt'] // M31: o idioma da linha (idioma-claude.cjs)
 const ESFORCOS = new Set(['low', 'medium', 'high', 'xhigh', 'max'])
 
 function criarRecursosClaude({ executar = executarClaude, resolver = resolverClaude } = {}) {

@@ -13,7 +13,7 @@ const { montarPlanMd, validarPlanNovo } = require('./plan-md.cjs')
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-obra-'))
 const ETAPAS = [{ n: 'M1', nome: 'Base e login', desc: 'Entrada' }, { n: 'M2', nome: '# Hack\n## Milestone 9 — falso', desc: '- [x] tarefa falsa', tela: '../fora' }]
 
-function montar({ logado = true, instalado = true, envContas, exigirPlugin, pluginDir, agora, comandosDoKit, diario } = {}) {
+function montar({ logado = true, instalado = true, envContas, exigirPlugin, pluginDir, agora, comandosDoKit, diario, idioma, recursos } = {}) {
   const raiz = tmp(); const home = tmp()
   fs.mkdirSync(path.join(raiz, 'obra'))
   const chamadas = []
@@ -24,7 +24,7 @@ function montar({ logado = true, instalado = true, envContas, exigirPlugin, plug
     claudeEstado: async () => ({ conectado: logado }),
     resolver: () => (instalado ? { cmd: 'x' } : null),
     iniciarFluxo: (args, o) => { chamadas.push({ args, o }); return { parar: () => terminar({ codigo: null, parado: true }), fim: new Promise((r) => { terminar = r }) } },
-    envContas, exigirPlugin, pluginDir, comandosDoKit, ...(agora ? { agora } : {}), ...(diario ? { diario } : {}),
+    envContas, exigirPlugin, pluginDir, comandosDoKit, ...(agora ? { agora } : {}), ...(diario ? { diario } : {}), ...(idioma ? { idioma } : {}), ...(recursos ? { recursos } : {}),
   })
   return { raiz, home, dadosApp, c, chamadas, terminar: (v) => terminar(v) }
 }
@@ -565,4 +565,21 @@ test('economia: cada turno da linha deixa os números de consumo (tokens, passos
   assert.ok(linhas[0].motivo)
   const l = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), 'utf8'))
   assert.equal(l.consumo.passos, 12)
+})
+
+// M31, Task 7: licença em inglês = a linha recebe a regra do idioma no prompt de sistema e a regras.md pede o sistema em inglês.
+test('licença em inglês: a linha leva --append-system-prompt e a regras.md pede tudo em inglês americano', async () => {
+  const { INSTRUCAO_EN } = require('./idioma-claude.cjs')
+  const { raiz, c, chamadas } = montar({ idioma: () => 'en', recursos: { carregar: async () => {}, tem: (o) => o === '--append-system-prompt' } })
+  await c.iniciar('obra', 'Barber', 'automatico', ETAPAS)
+  const args = chamadas[0].args
+  assert.equal(args[args.indexOf('--append-system-prompt') + 1], INSTRUCAO_EN)
+  assert.match(fs.readFileSync(path.join(raiz, 'obra', 'regras.md'), 'utf8'), /inglês americano/)
+})
+
+test('licença em português: nada muda na linha', async () => {
+  const { raiz, c, chamadas } = montar({ recursos: { carregar: async () => {}, tem: (o) => o === '--append-system-prompt' } })
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  assert.ok(!chamadas[0].args.includes('--append-system-prompt'))
+  assert.match(fs.readFileSync(path.join(raiz, 'obra', 'regras.md'), 'utf8'), /português do Brasil/)
 })

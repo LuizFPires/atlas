@@ -38,6 +38,7 @@
 // claude rodando. Sem o Claude instalado: o botão avisa com calma ("claude-nao-instalado") e nenhum arquivo é criado.
 // Testes sem Claude: `node --test app/adaptadores/*.teste.cjs`.
 'use strict'
+const { argsIdioma, pedidoNoIdioma } = require('./idioma-claude.cjs')
 const fs = require('node:fs')
 const { autorSalvo } = require('./autor-git.cjs')
 const { garantirSoMain, usaVercel } = require('./vercel-so-main.cjs')
@@ -249,7 +250,7 @@ function resumirLinha(linha) {
  * Guilherme, 24/11/2026: o mestre de obras não achava o que construir e parava). Gera a partir do que o cliente aprovou, sem nunca
  * sobrescrever o que já existe (obra importada traz os seus). Só caminhos e nomes: o conteúdo fica nos arquivos de origem.
  */
-function garantirEspecificacao(cwd) {
+function garantirEspecificacao(cwd, idioma = 'pt') {
   const existe = (n) => { try { return fs.existsSync(path.join(cwd, n)) } catch { return true } }
   const gravar = (n, texto) => { try { fs.writeFileSync(path.join(cwd, n), texto, { flag: 'wx' }) } catch { /* já existe ou não deu: segue */ } }
   if (!existe('telas.md')) {
@@ -272,7 +273,7 @@ function garantirEspecificacao(cwd) {
       '- O nome e a marca: marca/marca.md, se existir.',
       '- Obra que nasceu de uma planilha: planilha/raio-x.md, se existir.',
       '- Esta obra não tem CLAUDE.md nem pasta .claude, de propósito: as instruções da linha vêm do Atlas.',
-      '- Tudo em português do Brasil, para quem não programa. Nunca guardar senha ou chave em arquivo.', ''].join('\n'))
+      idioma === 'en' ? '- Tudo em inglês americano (o dono comprou o Atlas em inglês), para quem não programa: telas, textos, e-mails e documentos do sistema. Nunca guardar senha ou chave em arquivo.' : '- Tudo em português do Brasil, para quem não programa. Nunca guardar senha ou chave em arquivo.', ''].join('\n'))
   }
 }
 
@@ -305,7 +306,7 @@ function opcoesDaFala(fala) {
 
 const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i
 
-function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null }) {
+function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null , idioma = () => 'pt'}) {
   /** pasta -> { parar, recentes: string[], desde }. M51: mais de uma só quando o cliente escolheu "ao mesmo tempo" (fila-obras.cjs). */
   const linhas = new Map()
   // M41: diário da obra (o Atlas escreve; nunca o Claude). Sem diário injetado, nada muda.
@@ -355,13 +356,16 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     const plugin = typeof pluginDir === 'function' ? pluginDir(pasta) : pluginDir // função: kit por obra (kit.cjs), sem gravar na obra
     // Sem o kit o Claude não conhece /construir: terminava em segundos e o painel lia "concluiu" (bug de 24/11/2026). Nunca roda assim.
     if (exigirPlugin && !plugin) throw new Error('kit-faltando')
-    garantirEspecificacao(cwd)
+    // M31 (Task 7): licença em inglês = regra do idioma no prompt de sistema da linha e regras.md pedindo o sistema em inglês.
+    let lingua = 'pt'
+    try { lingua = idioma() === 'en' ? 'en' : 'pt' } catch { lingua = 'pt' }
+    garantirEspecificacao(cwd, lingua)
     try { if (usaVercel(cwd)) garantirSoMain(cwd) } catch { /* sem disco: a linha segue */ } // só a main publica pela Vercel (limite de 100/dia)
     try { economizarCi(cwd) } catch { /* segue */ } // minutos do GitHub: push só na main e execução nova cancela a velha (ci-economia.cjs)
     // node solto continua fora: só os scripts do kit desta obra, pelo caminho exato (kit.cjs comandos).
     let doKit = []
     try { doKit = (comandosDoKit(pasta) || []).filter((c) => typeof c === 'string' && /^Bash\(node "[^"]+\/hooks\/[a-z][a-z0-9-]*\.cjs":\*\)$/.test(c)) } catch { doKit = [] }
-    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', ...modelo(), ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, null), '--allowedTools', [FERRAMENTAS_LINHA, ...doKit].join(','), '--disallowedTools', FERRAMENTAS_NEGADAS]
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', ...modelo(), ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, null), ...argsIdioma(recursos, lingua), '--allowedTools', [FERRAMENTAS_LINHA, ...doKit].join(','), '--disallowedTools', FERRAMENTAS_NEGADAS]
     if (plugin) args.push('--plugin-dir', plugin)
     const reg = { parar: () => {}, recentes: [], desde: agora().toISOString(), sinal: null, trabalhoEm: 0, trabalhoTxt: null }
     let cota = false
@@ -452,7 +456,9 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       garantirSemConfigDeProjeto(cwd)
       await claudePronto()
       garantirSemConfigDeProjeto(cwd) // de novo: a pasta pode ter mudado durante a espera
-      const entrada = `${PEDIDO_PLANEJAR}\n\nNome da obra (dado):\n${comoDado(obraNome, 200).join(' ') || 'Obra'}\n`
+      let lingua = 'pt'
+      try { lingua = idioma() === 'en' ? 'en' : 'pt' } catch { lingua = 'pt' }
+      const entrada = pedidoNoIdioma(lingua, `${PEDIDO_PLANEJAR}\n\nNome da obra (dado):\n${comoDado(obraNome, 200).join(' ') || 'Obra'}\n`)
       const r = await executar(['-p', '--output-format', 'json', ...modelo(), ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, 'Read,Glob,Grep'), '--allowedTools', 'Read,Glob,Grep', '--disallowedTools', `Edit,Write,Bash,Task,NotebookEdit,${FERRAMENTAS_NEGADAS}`], { cwd, entrada, timeoutMs: 300_000, maxSaida: 1_000_000, env: envMinimo({ CLAUDE_PROJECT_DIR: cwd, ...envGitIsolado(dirGit) }) })
       if (r.codigo !== 0) throw new Error('claude-falhou')
       let texto = r.saida

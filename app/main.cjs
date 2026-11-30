@@ -90,13 +90,22 @@ const { criarDiario } = require('./adaptadores/diario.cjs')
 const diario = criarDiario() // M41: diário da obra (.atlas/diario.jsonl), escrito pela linha e pelo vigia
 const { criarAvisoCelular, textoDoAviso } = require('./adaptadores/aviso-celular.cjs')
 // M41: aviso no celular do dono (a cota voltou, a obra parou, a obra ficou pronta). Nunca trava a obra.
+// M31 (Task 7): o idioma da licença (gravado no cofre na ativação). Quem comprou em inglês recebe em inglês tudo o que o Claude
+// escreve. A linha de produção liga sem esperar, então lê o último valor guardado (relido a cada pedido ao Claude e a cada minuto).
+let idiomaDoDono = 'pt'
+const lerIdiomaDoDono = async () => {
+  try { idiomaDoDono = JSON.parse((await cofre.ler(require('./adaptadores/licenca.cjs').CHAVE_COFRE)) || 'null')?.idioma === 'en' ? 'en' : 'pt' } catch { /* fica o último */ }
+  return idiomaDoDono
+}
+void lerIdiomaDoDono()
+setInterval(() => { void lerIdiomaDoDono() }, 60_000).unref()
 const avisoCelular = criarAvisoCelular({ cofre, hashComputador: async () => hash() })
 const nomeDaObra = (pasta) => String(pasta || '').replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toLocaleUpperCase('pt-BR'))
 // M31: o motivo vai traduzido antes de entrar na frase (a frase inteira é traduzida de novo em avisar).
 const avisarNoCelular = (tipo, pasta, motivo) => { void avisoCelular.noIdioma('', motivo || '').then((m) => { const t = textoDoAviso(tipo, nomeDaObra(pasta), m.texto); return avisoCelular.avisar(t.titulo, t.texto) }) }
 // M51: fila das obras (o cliente escolhe fila, ao mesmo tempo ou esta primeiro; fila-obras.cjs).
 const filaObras = require('./adaptadores/fila-obras.cjs').criarFila({ raiz: obras.raiz() })
-const construcao = criarConstrucao({ autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
+const construcao = criarConstrucao({ idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
 // Vigia (24/11/2026): linha que parou sem avançar é religada sozinha (2, 5 e 15 min, com o kit garantido) e, se não der, o painel avisa.
 const { criarDiagnostico } = require('./adaptadores/diagnostico.cjs')
 // M41 (O4): as 10 conferências quando o vigia desiste (internet, Claude, cota, contas, pasta, instruções, disco, trabalho da etapa).
@@ -121,17 +130,17 @@ const importar = criarImportar({ raiz: obras.raiz(), dialog, janela: () => janel
 const sistemaExistente = require('./adaptadores/sistema-existente.cjs').criarSistemaExistente({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal, gh: require('./adaptadores/construcao.cjs').caminhoGh() })
 const retomar = criarRetomar({ raiz: obras.raiz(), painel, cota, construcao, fila: filaObras })
 // Bloco "criação de projeto": o Claude destes passos é só leitor (projeto-comum.cjs); o git isolado é o mesmo da construção.
-const disparo = criarDisparo({ recursos: recursosClaude, modelo: () => modelo.args(), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
+const disparo = criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => modelo.args(), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
 // Economia (24/11/2026): estilo, nomes e Ajuda são pedidos curtos; usam o Opus só no plano Max (no Pro, Sonnet). O protótipo segue o escolhido.
-const disparoLeve = criarDisparo({ recursos: recursosClaude, modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
+const disparoLeve = criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
 // Roteiro da ideia (caminho novo, 23/11/2026): conferência rápida a cada pausa, sempre com o modelo mais rápido (não o da obra).
 // Começar por uma planilha (X1–X3): raio-X aqui no computador; "o que entendi" pelo Claude lendo planilha/raio-x.md da obra.
 const planilhaObra = criarPlanilhaObra({ raiz: obras.raiz(), disparo, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
-const ideia = require('./adaptadores/ideia.cjs').criarIdeia({ disparo: criarDisparo({ recursos: recursosClaude, modelo: () => ['--model', 'claude-haiku-5-5'], raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: () => claude.estado() }) })
+const ideia = require('./adaptadores/ideia.cjs').criarIdeia({ disparo: criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => ['--model', 'claude-haiku-5-5'], raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: () => claude.estado() }) })
 // Testar a ideia (TI1, 28/11/2026): agentes de IA olham o protótipo, no Claude do cliente (modelo rápido, sem pasta: não lê arquivo).
 const testarIdeia = require('./adaptadores/testar-ideia.cjs').criarTestarIdeia({
   raiz: obras.raiz(),
-  disparo: criarDisparo({ recursos: recursosClaude, modelo: () => ['--model', 'claude-haiku-5-5'], raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: () => claude.estado() }),
+  disparo: criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => ['--model', 'claude-haiku-5-5'], raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: () => claude.estado() }),
   avisar: (n) => { if (janelaPrincipal && !janelaPrincipal.isDestroyed()) janelaPrincipal.webContents.send('atlas:testar:mudou', Number(n)) },
   // Aviso no celular (28/11/2026): o teste roda uns 25 minutos; o dono fica sabendo quando terminar.
   aoPronto: (pasta, _n, rel) => { const g = rel && rel.geral; void avisoCelular.noIdioma('O teste da ideia ficou pronto', g ? `${g.pctUsaria}% dos agentes de IA usariam.` : '').then((t) => avisoCelular.avisar(t.titulo, `${String(nomeDaObra(pasta)).slice(0, 60)}: ${t.texto ? `${t.texto} ` : ''}${t.idioma === 'en' ? 'Tap to see the report.' : 'Toque para ver o relatório.'}`)) },

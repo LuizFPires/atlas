@@ -13,6 +13,7 @@
 //
 // COMO TESTAR: `node --test app/adaptadores/*.teste.cjs` (o Claude é simulado por `executar`; não precisa de Windows nem do Claude).
 'use strict'
+const { pedidoNoIdioma } = require('./idioma-claude.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 const { caminhoSeguro, criarArquivoExclusivo, envMinimo, executarClaude, resolverClaude } = require('../seguro.cjs')
@@ -107,7 +108,7 @@ function anotarFalha(dadosApp, codigo, texto) {
   try { fs.mkdirSync(dadosApp, { recursive: true }); fs.writeFileSync(path.join(dadosApp, 'ultima-falha-claude.txt'), `${new Date().toISOString()} ${codigo}\n${semSegredo(texto).slice(-2000)}\n`) } catch { /* só anotação */ }
 }
 
-function criarDisparo({ raiz, dadosApp, claudeEstado, executar = executarClaude, resolver = resolverClaude, modelo = () => [], recursos = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+function criarDisparo({ raiz, dadosApp, claudeEstado, executar = executarClaude, resolver = resolverClaude, modelo = () => [], recursos = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), idioma = async () => 'pt' }) {
   async function claudePronto() {
     if (!resolver(process.env)) throw new Error('claude-nao-instalado')
     let e
@@ -123,6 +124,10 @@ function criarDisparo({ raiz, dadosApp, claudeEstado, executar = executarClaude,
       await claudePronto()
       if (recursos && typeof recursos.carregar === 'function') await recursos.carregar() // uma vez só (fica guardado)
       garantirSemConfigDeProjeto(cwd, { permitirGit }) // de novo: a pasta pode ter mudado durante a espera
+      // M31 (Task 7): licença em inglês = o Claude escreve em inglês o que o cliente lê.
+      let lingua = 'pt'
+      try { lingua = (await idioma()) === 'en' ? 'en' : 'pt' } catch { lingua = 'pt' }
+      pedido = pedidoNoIdioma(lingua, pedido)
       const negadas = [...(pasta === null ? ['Read', 'Glob', 'Grep'] : []), 'Edit', 'Write', 'Bash', 'Task', 'NotebookEdit', 'WebFetch', 'WebSearch', FERRAMENTAS_NEGADAS]
       // Economia: só as ferramentas que o pedido usa vão ao Claude (recursos-claude.cjs; Claude antigo: nada muda).
       const args = ['-p', '--output-format', 'json', ...modelo(), ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, pasta === null ? '' : 'Read,Glob,Grep'), ...(pasta === null ? [] : ['--allowedTools', 'Read,Glob,Grep']), ...(pasta === null ? [] : addDirs.flatMap((d) => ['--add-dir', d])), '--disallowedTools', negadas.join(',')]
