@@ -92,7 +92,8 @@ const { criarAvisoCelular, textoDoAviso } = require('./adaptadores/aviso-celular
 // M41: aviso no celular do dono (a cota voltou, a obra parou, a obra ficou pronta). Nunca trava a obra.
 const avisoCelular = criarAvisoCelular({ cofre, hashComputador: async () => hash() })
 const nomeDaObra = (pasta) => String(pasta || '').replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toLocaleUpperCase('pt-BR'))
-const avisarNoCelular = (tipo, pasta, motivo) => { const t = textoDoAviso(tipo, nomeDaObra(pasta), motivo); void avisoCelular.avisar(t.titulo, t.texto) }
+// M31: o motivo vai traduzido antes de entrar na frase (a frase inteira é traduzida de novo em avisar).
+const avisarNoCelular = (tipo, pasta, motivo) => { void avisoCelular.noIdioma('', motivo || '').then((m) => { const t = textoDoAviso(tipo, nomeDaObra(pasta), m.texto); return avisoCelular.avisar(t.titulo, t.texto) }) }
 // M51: fila das obras (o cliente escolhe fila, ao mesmo tempo ou esta primeiro; fila-obras.cjs).
 const filaObras = require('./adaptadores/fila-obras.cjs').criarFila({ raiz: obras.raiz() })
 const construcao = criarConstrucao({ autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
@@ -104,7 +105,7 @@ const diagnostico = criarDiagnostico({ raiz: obras.raiz(), internet: async () =>
 const vigia = criarVigia({ diario, diagnosticar: (pasta) => diagnostico.diagnosticar(pasta), preCondicoes: (pasta) => diagnostico.podeTrabalhar(pasta), raiz: obras.raiz(), construcao, garantirKit: (pasta) => garantirObra(String(pasta)), listar: () => obras.listar(),
   fila: filaObras, comecarDaFila: async (pasta) => { await garantirObra(String(pasta)); await painel.continuar(String(pasta)) },
   // Desistiu de religar sozinho: avisa NA HORA, mesmo com o Atlas minimizado (o painel também mostra o alerta com o motivo).
-  aoPrecisar: (pasta, motivo) => { avisarNoCelular('parou', pasta, motivo); try { if (Notification.isSupported()) new Notification({ title: 'A obra parou', body: `${motivo} Abra o Atlas: ele mostra o que aconteceu e o que fazer.` }).show() } catch { /* aviso extra */ } } })
+  aoPrecisar: (pasta, motivo) => { avisarNoCelular('parou', pasta, motivo); void avisoCelular.noIdioma('A obra parou', motivo).then((t) => { try { if (Notification.isSupported()) new Notification({ title: t.titulo, body: `${t.texto} ${t.idioma === 'en' ? 'Open Atlas: it shows what happened and what to do.' : 'Abra o Atlas: ele mostra o que aconteceu e o que fazer.'}` }).show() } catch { /* aviso extra */ } }) } })
 const { criarCronograma } = require('./adaptadores/cronograma.cjs')
 const { permissaoDoApp } = require('./permissoes.cjs')
 const painel = criarPainel({ fila: filaObras, vigia, diario, cronograma: criarCronograma(), plano: () => planoClaude, raiz: obras.raiz(), modos, construcao, shell, kitDir: process.env.ATLAS_KIT_DIR || kitDirDoApp({ empacotado: app.isPackaged, recursos: process.resourcesPath }) })
@@ -133,7 +134,7 @@ const testarIdeia = require('./adaptadores/testar-ideia.cjs').criarTestarIdeia({
   disparo: criarDisparo({ recursos: recursosClaude, modelo: () => ['--model', 'claude-haiku-5-5'], raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: () => claude.estado() }),
   avisar: (n) => { if (janelaPrincipal && !janelaPrincipal.isDestroyed()) janelaPrincipal.webContents.send('atlas:testar:mudou', Number(n)) },
   // Aviso no celular (28/11/2026): o teste roda uns 25 minutos; o dono fica sabendo quando terminar.
-  aoPronto: (pasta, _n, rel) => { const g = rel && rel.geral; void avisoCelular.avisar('O teste da ideia ficou pronto', `${String(nomeDaObra(pasta)).slice(0, 60)}: ${g ? `${g.pctUsaria}% dos agentes de IA usariam. ` : ''}Toque para ver o relatório.`) },
+  aoPronto: (pasta, _n, rel) => { const g = rel && rel.geral; void avisoCelular.noIdioma('O teste da ideia ficou pronto', g ? `${g.pctUsaria}% dos agentes de IA usariam.` : '').then((t) => avisoCelular.avisar(t.titulo, `${String(nomeDaObra(pasta)).slice(0, 60)}: ${t.texto ? `${t.texto} ` : ''}${t.idioma === 'en' ? 'Tap to see the report.' : 'Toque para ver o relatório.'}`)) },
 })
 const estilo = criarEstilo({ raiz: obras.raiz(), disparo: disparoLeve })
 const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo })

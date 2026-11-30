@@ -27,6 +27,17 @@ describe('e-mail do código de ativação', () => {
 describe('e-mail de aviso de atraso', () => {
   const agora = new Date('2026-11-18T12:00:00Z')
   const pausa = new Date('2026-11-25T12:00:00Z')
+  it('licença em inglês (M31): o aviso sai em inglês, com a data no formato de fora', () => {
+    const e = montarAvisoAtraso({ n: 1, pausa_em: pausa, nome: 'Ana', link_pagamento: 'https://pagar.exemplo/abc', idioma: 'en' }, agora)
+    expect(e.assunto).toBe('Your Atlas subscription needs attention')
+    expect(e.html).toContain('lang="en-US"')
+    expect(e.html).toContain('Nov 25')
+    expect(e.html).toContain('in 7 days')
+    expect(e.html).toContain('href="https://pagar.exemplo/abc"')
+    expect(e.texto).toContain('picks up where it left off')
+    expect(e.texto).not.toMatch(/mensalidade|obras/)
+    expect(montarAvisoAtraso({ n: 3, pausa_em: pausa, nome: 'Ana', idioma: 'en' }, agora).assunto).toBe('Last call: your Atlas subscription')
+  })
   it('aviso 1 e 2: avisa a data da pausa, diz que volta sozinho e que as obras continuam do cliente', () => {
     const e = montarAvisoAtraso({ n: 1, pausa_em: pausa, nome: 'Ana', link_pagamento: 'https://pagar.exemplo/abc' }, agora)
     expect(e.assunto).toBe('A mensalidade do Atlas precisa de um acerto')
