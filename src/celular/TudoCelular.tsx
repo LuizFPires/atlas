@@ -282,6 +282,7 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanc
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState<string | null>(null)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
+  const [abertoPed, setAbertoPed] = useState<string | null>(null)
   const [desenhoDoc, setDesenhoDoc] = useState<string | null>(null)
   const [desenhoErro, setDesenhoErro] = useState('')
   const idAjuste = useId()
@@ -331,9 +332,9 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanc
         <ul className="cel-mudancas">
           {mudanca!.pedidos.map((p) => (
             <li key={p.id}>
-              <span><b>{p.nome}</b><small>{STATUS_MUDANCA[p.status]}{p.fila === 'fila' ? ' · esperando a vez' : p.fila === 'agora' ? ' · agora' : ''}</small></span>
+              <span>{p.texto ? <button type="button" className="cel-link" style={{ textAlign: 'left', textDecoration: 'none' }} aria-expanded={abertoPed === p.id} onClick={() => setAbertoPed((x) => (x === p.id ? null : p.id))}><b>{p.nome}</b></button> : <b>{p.nome}</b>}<small>{STATUS_MUDANCA[p.status]}{p.fila === 'fila' ? ' · esperando a vez' : p.fila === 'agora' ? ' · agora' : ''}</small>{abertoPed === p.id && p.texto && <small className="cel-pedido-todo">{p.texto}</small>}</span>
               {p.podeCancelar && <button type="button" className="cel-link" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.')}>Cancelar</button>}
-              {p.status === 'para-conferir' && naoFicou !== p.id && <button type="button" className="cel-link" disabled={indo} onClick={() => { setNaoFicou(p.id); setNaoFicouTxt('') }}>Não ficou assim</button>}
+              {(p.status === 'para-conferir' || p.status === 'no-ar') && naoFicou !== p.id && <button type="button" className="cel-link" disabled={indo} onClick={() => { setNaoFicou(p.id); setNaoFicouTxt('') }}>Não ficou assim</button>}
               {p.podeDescartar && <button type="button" className="cel-link" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'descartar', id: p.id }, 'Pedido de descartar enviado.')}>Descartar</button>}
               {naoFicou === p.id && (
                 <span className="cel-campo" style={{ flexBasis: '100%' }}>

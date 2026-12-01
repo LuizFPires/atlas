@@ -283,7 +283,7 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
     m.mudanca = {
       plano: pl && txt(pl.entendi, 600) ? { entendi: txt(pl.entendi, 600), passos: (Array.isArray(pl.passos) ? pl.passos : []).filter((q): q is string => typeof q === 'string').slice(0, 6).map((q) => q.slice(0, 200)), minutos: typeof pl.minutos === 'number' ? pl.minutos : 0, bloqueado: txt(pl.bloqueado, 300) || null } : null,
       previa: (() => { const pv = mu.previa && typeof mu.previa === 'object' ? mu.previa as Record<string, unknown> : null; return pv && typeof pv.desenho === 'number' ? { desenho: pv.desenho, telas: (Array.isArray(pv.telas) ? pv.telas : []).filter((t): t is string => typeof t === 'string').slice(0, 8).map((t) => t.slice(0, 60)) } : null })(),
-      pedidos: lista(mu.pedidos).slice(0, 6).filter((q) => typeof q.id === 'string' && /^[\w.-]{1,64}$/.test(q.id) && STATUS.includes(q.status as string)).map((q) => ({ id: q.id as string, nome: txt(q.nome, 120), status: q.status as 'no-ar', fila: q.fila === 'agora' || q.fila === 'fila' ? q.fila : null, podeCancelar: q.podeCancelar === true, podeDescartar: q.podeDescartar === true })),
+      pedidos: lista(mu.pedidos).slice(0, 6).filter((q) => typeof q.id === 'string' && /^[\w.-]{1,64}$/.test(q.id) && STATUS.includes(q.status as string)).map((q) => ({ id: q.id as string, nome: txt(q.nome, 120), status: q.status as 'no-ar', fila: q.fila === 'agora' || q.fila === 'fila' ? q.fila : null, podeCancelar: q.podeCancelar === true, podeDescartar: q.podeDescartar === true, ...(txt(q.texto, 600) ? { texto: txt(q.texto, 600) } : {}) })),
     }
   }
   return [o.obra_id, m]
