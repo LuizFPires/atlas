@@ -4893,5 +4893,7 @@
 "Peça uma mudança nova contando o que você quer.": "Ask for a new change saying what you want.",
 "O Atlas não achou essa mudança na lista.": "Atlas couldn't find this change in the list.",
 "Abra a lista de pedidos de novo e escolha a mudança outra vez.": "Open the request list again and pick the change once more.",
-"Confira antes: o Atlas só constrói depois do seu OK.": "Check it first: Atlas only builds after your OK."
+"Confira antes: o Atlas só constrói depois do seu OK.": "Check it first: Atlas only builds after your OK.",
+"O QUE VOCÊ PEDIU": "WHAT YOU ASKED FOR",
+"O QUE O ATLAS COMBINOU": "WHAT ATLAS AGREED TO DO"
 }

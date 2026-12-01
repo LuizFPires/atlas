@@ -179,6 +179,17 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     fluxoCaixa: () => ok({ fluxo }),
     radarPirataria: () => ok({ radar: radar() }),
     mapaClientes: () => ok({ mapa: mapa() }),
+    travas: () => ok({ travas: { total_7d: 17, obras: [
+      { licenca_id: 'lic-0007', obra_id: 'orcamento-de-obra', obra_nome: 'Orçamento de obra', cliente: 'Eduardo T.', paradas: 12, sem_avanco: 9, cota: 3, defeitos: 2, pedidos: 1, retomadas: 4, ultima_em: atras(agora, 40 * 60_000), ultimas: [
+        { tipo: 'pedido', texto: 'Pediu a você: falta testar logado no site com a sua conta.', em: atras(agora, 40 * 60_000) },
+        { tipo: 'parada', texto: 'Parou sem conseguir avançar. O Atlas vai tentar de novo sozinho.', em: atras(agora, 2 * HORA) },
+        { tipo: 'defeito', texto: 'O Atlas tentou 3 vezes e não conseguiu continuar sozinho.', em: atras(agora, 3 * HORA) },
+        { tipo: 'parada', texto: 'Parou: a cota do seu plano do Claude acabou. Volta sozinha às 13:30.', em: atras(agora, 9 * HORA) },
+      ] },
+      { licenca_id: 'lic-0011', obra_id: 'banco-de-imagens', obra_nome: 'Banco de imagens', cliente: 'Rafael M.', paradas: 2, sem_avanco: 2, cota: 0, defeitos: 0, pedidos: 0, retomadas: 1, ultima_em: atras(agora, DIA), ultimas: [
+        { tipo: 'parada', texto: 'Parou sem conseguir avançar. O Atlas vai tentar de novo sozinho.', em: atras(agora, DIA) },
+      ] },
+    ] } }),
     politica: () => ok({ politica: { no_mes: casosPolitica.length + 7, casos: casosPolitica } }),
     decidirPolitica(licencaId, obraId, decisao) { casosPolitica = casosPolitica.map((c) => (c.licenca_id === licencaId && c.obra_id === obraId ? { ...c, situacao: decisao === 'liberar' ? 'liberada' : decisao === 'manter' ? 'mantida' : 'recusada' } : c)); return ok({}) },
     resolverSinalRadar(id) { sinaisRadar = sinaisRadar.filter((x) => x.id !== id); return ok({}) },

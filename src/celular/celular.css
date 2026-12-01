@@ -209,3 +209,4 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mudancas li > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .cel-mudancas small { color: var(--mute); font-size: 12px; }
 .cel a.cel-momento__opcao { color: var(--text); text-decoration: none; }
+.cel-pedido-todo { display: block; margin-top: 6px; white-space: pre-wrap; color: var(--text); line-height: 1.45; }

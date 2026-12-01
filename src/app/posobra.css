@@ -30,10 +30,10 @@
 .at-pos__vazio svg { color: var(--lime-txt, var(--lime)); }
 .at-pos__lado > .at-pos__rotulo { padding-bottom: 8px; }
 .at-pos__hist { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid var(--line); }
-.at-pos__hist > div { display: flex; justify-content: space-between; gap: 10px; }
+.at-pos__hist > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .at-pos__hist b { font-size: 15px; }
 .at-pos__hist > span { font-size: 13px; color: var(--mute); }
-.at-pos__st { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--soft); color: var(--lime-txt, var(--lime)); white-space: nowrap; }
+.at-pos__st { flex: none; align-self: flex-start; line-height: 18px; height: 24px; display: inline-flex; align-items: center; box-sizing: border-box; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--soft); color: var(--lime-txt, var(--lime)); white-space: nowrap; }
 .at-pos__st--para-conferir, .at-pos__st--em-andamento { background: var(--card-b); color: var(--text); }
 .at-pos__nota { margin-top: 12px; font-size: 14px; line-height: 1.5; color: var(--mute); }
 .at-pos__plano { background: var(--card2); border: 1px solid var(--lime); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 12px; }
@@ -97,3 +97,11 @@
 .at-pos__naoficou { margin-top: 6px; padding: 12px; border-radius: 12px; border: 1px solid var(--lime); background: var(--card); display: flex; flex-direction: column; gap: 10px; }
 .at-pos__naoficou > div { display: flex; gap: 8px; justify-content: flex-end; }
 .at-pos__ok.at-pos__ok--peq, .at-pos__naoficou .at-pos__ok { height: 40px; font-size: 14px; }
+
+/* Pedido inteiro no histórico (Luiz, 01/12/2026). Selo de status sempre da mesma altura. */
+.at-pos__hist-nome { all: unset; cursor: pointer; display: inline-flex; gap: 8px; align-items: flex-start; text-align: left; color: var(--text); }
+.at-pos__hist-nome:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; border-radius: 6px; }
+.at-pos__hist-mais { color: var(--mute); font-size: 13px; line-height: 22px; }
+.at-pos__hist-todo { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-b); font-size: 14px; line-height: 1.5; color: var(--text); }
+.at-pos__hist-todo p { margin: 0 0 6px; white-space: pre-wrap; }
+.at-pos__hist-todo ol { margin: 0; padding-left: 20px; color: var(--mute); }

@@ -191,13 +191,13 @@ test('revisões (Desempenho): % feito da que está andando (tarefas e tempo, nun
   ;[r] = await em('2026-11-12T10:15:00Z').revisoes('obra')
   assert.equal(r.pct, 50)
   assert.equal(r.minutosAteAgora, 15)
-  // 2 de 3 tarefas marcadas no milestone da revisão: o % das tarefas vale mais que o do tempo
+  // 3 de 4 tarefas marcadas no milestone da revisão: o % das tarefas vale mais que o do tempo
   const arq = path.join(raiz, 'obra', 'PLAN.md')
   const texto = fs.readFileSync(arq, 'utf8')
   const i = texto.lastIndexOf('## Milestone')
-  fs.writeFileSync(arq, texto.slice(0, i) + texto.slice(i).replace('- [ ]', '- [x]').replace('- [ ]', '- [x]'))
+  fs.writeFileSync(arq, texto.slice(0, i) + texto.slice(i).replace('- [ ]', '- [x]').replace('- [ ]', '- [x]').replace('- [ ]', '- [x]'))
   ;[r] = await em('2026-11-12T10:05:00Z').revisoes('obra')
-  assert.equal(r.pct, 67)
+  assert.equal(r.pct, 75)
   ;[r] = await em('2026-11-12T12:00:00Z').revisoes('obra')
   assert.equal(r.pct, 95, 'passou do estimado e ainda não terminou: 95, nunca 100')
   terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:40:00Z' })
@@ -286,4 +286,46 @@ test('"Não ficou assim": ajusta a mesma mudança pronta para conferir, lembrand
   assert.ok(arq.includes('posobra/pedidos/p001.md') && arq.includes('a foto não abre grande'))
   const h = await p.historico('obra')
   assert.ok(h.find((x) => x.id === 'p002').nome.startsWith('Ajuste:'))
+})
+
+// Luiz (01/12/2026, tela do Rafael): o histórico mostra o pedido inteiro (o nome corta em 40 letras) e o que o Atlas combinou.
+test('historico: cada pedido traz o texto inteiro do cliente e o que o Atlas combinou', async () => {
+  const { p } = montarComProto()
+  const longo = 'a pré visualização das imagens não está aparecendo quando eu faço a pesquisa, quero ver como no Google Imagens'
+  await p.executar('obra', { tipo: 'quebrou', texto: longo, prints: [] }, PLANO)
+  const [h] = await p.historico('obra')
+  assert.equal(h.texto, longo)
+  assert.deepEqual(h.combinado, [PLANO.entendi, ...PLANO.passos])
+})
+
+// O Rafael pediu 2 vezes e o Atlas deu "No ar" sem resolver: as miniaturas vinham de outro endereço e só falhavam com dados reais.
+test('milestone do pós-obra: reproduzir antes de mexer e conferir com dados reais (simulação não basta)', async () => {
+  const { p, raiz } = montarComProto()
+  await p.executar('obra', PEDIDO, PLANO)
+  const pl = plan(raiz)
+  assert.match(pl, /- \[ \] Reproduzir antes de mexer: .*dados reais/)
+  assert.match(pl, /- \[ \] Testar o que foi feito: .*dados reais.*simulados não basta/)
+})
+
+test('"Não ficou assim" também vale para mudança que já foi para o ar', async () => {
+  const { p, raiz, terminar } = montarComProto()
+  const r = await p.executar('obra', PEDIDO, PLANO)
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' })
+  const hist = path.join(raiz, 'obra', 'posobra', 'historico.json')
+  const j = JSON.parse(fs.readFileSync(hist, 'utf8'))
+  const lista = Array.isArray(j) ? j : j.pedidos
+  lista.find((x) => x.id === r.id).status = 'no-ar'
+  fs.writeFileSync(hist, JSON.stringify(j))
+  const a = await p.naoFicou('obra', r.id, 'as miniaturas continuam em branco')
+  assert.ok(fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', `${a.id}.md`), 'utf8').includes('já está no ar'))
+})
+
+// Luiz (01/12/2026): "não podemos levar outro problema para o usuário". Ele conta o sintoma; achar a causa é do Atlas.
+test('pedido do pós-obra: o diagnóstico é do Atlas (repetir o passo de verdade, olhar erros e rede), nunca pedir detalhe técnico ao cliente', async () => {
+  const { p, raiz } = montarComProto()
+  const r = await p.executar('obra', { tipo: 'quebrou', texto: 'as fotos da pesquisa aparecem em branco', prints: [] }, PLANO)
+  const arq = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', `${r.id}.md`), 'utf8')
+  assert.match(arq, /O DIAGNÓSTICO É DO ATLAS/)
+  assert.match(arq, /console e a rede/)
+  assert.match(arq, /nunca peça ao cliente/i)
 })

@@ -75,6 +75,7 @@
 //   resolverOcorrencia         UPDATE ocorrencias_admin SET resolvida,resolvida_por,resolvida_em WHERE id AND NOT resolvida RETURNING id
 //   entregasRecentes/DaLicenca/PorMarca   SELECT entregas_kit (licenca_id,obra_id,marca_dagua,baixado_em) ORDER BY baixado_em DESC
 //   salvarConviteTeste / conviteTeste* / registrarTestador / testadoresDoConvite   lojas_convites e lojas_testadores (0032)
+//   registrarTravas / travasRecentes / apagarTravasAntes   UPSERT (ignora repetida) / SELECT / DELETE travas_obras (0045)
 //   registrarEventoPolitica / eventosPolitica* / situacoesPolitica* / definirSituacaoPolitica   politica_eventos e politica_obras (0031)
 //   registrarEventoRadar / eventosRadar / limparEventosRadar   INSERT / SELECT / DELETE radar_eventos (0028; nunca IP: só UF e dispositivo curto)
 //   barradasDeTeste            SELECT degustacoes_dispositivos (dispositivo_hmac,licenca_id,barradas,ultima_barrada_em) WHERE barradas>=n; só 8 chars do HMAC saem
@@ -465,6 +466,13 @@ export function criarStoreSupabase() {
     },
     async eventosPoliticaRecentes(desde: Date, limite: number) {
       return (await ler(() => t('politica_eventos').select('licenca_id,obra_id,onde,texto,criado_em').gte('criado_em', desde.toISOString()).order('criado_em', { ascending: false }).order('id'), limite)).map(eventoPolitica)
+    },
+    async registrarTravas(lista: any[]) {
+      ok(await t('travas_obras').upsert(lista.map((x) => ({ licenca_id: x.licenca_id, obra_id: x.obra_id, obra_nome: x.obra_nome, tipo: x.tipo, texto: x.texto, em: iso(x.em) })), { onConflict: 'licenca_id,obra_id,tipo,em', ignoreDuplicates: true }), 'registrarTravas')
+    },
+    async apagarTravasAntes(licencaId: string, antes: Date) { ok(await t('travas_obras').delete().eq('licenca_id', licencaId).lt('em', iso(antes)), 'apagarTravasAntes') },
+    async travasRecentes(desde: Date, limite: number) {
+      return (await ler(() => t('travas_obras').select('licenca_id,obra_id,obra_nome,tipo,texto,em').gte('em', desde.toISOString()).order('em', { ascending: false }).order('id'), limite)).map((r: any) => ({ ...r, em: new Date(r.em) }))
     },
     async situacoesPolitica(licencaId: string) { return (await ler(() => t('politica_obras').select('licenca_id,obra_id,situacao,desde,decidido_por').eq('licenca_id', licencaId).order('obra_id'))).map(situacaoPolitica) },
     async situacoesPoliticaAbertas() { return (await ler(() => t('politica_obras').select('licenca_id,obra_id,situacao,desde,decidido_por').in('situacao', ['embargada', 'recusada']).order('desde', { ascending: false }).order('obra_id'))).map(situacaoPolitica) },

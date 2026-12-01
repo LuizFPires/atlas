@@ -3,7 +3,7 @@
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
-import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
+import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
   clientes: Cliente[] = []
@@ -348,6 +348,16 @@ export class StoreMemoria implements Store {
   async conviteTesteDaObra(licencaId: string, obraId: string) { const c = this.convitesTeste.find((x) => x.licenca_id === licencaId && x.obra_id === obraId); return c ? { ...c } : null }
   async registrarTestador(t: Testador) { this.testadores.push({ ...t }) }
   async testadoresDoConvite(codigo: string) { return this.testadores.filter((t) => t.codigo === codigo).map((t) => ({ ...t })) }
+  travas: TravaObra[] = []
+  async registrarTravas(lista: TravaObra[]) {
+    for (const t of lista) {
+      if (this.travas.some((x) => x.licenca_id === t.licenca_id && x.obra_id === t.obra_id && x.tipo === t.tipo && x.em.getTime() === t.em.getTime())) continue
+      this.travas.push({ ...t })
+    }
+  }
+  async apagarTravasAntes(licencaId: string, antes: Date) { this.travas = this.travas.filter((t) => t.licenca_id !== licencaId || t.em >= antes) }
+  async travasRecentes(desde: Date, limite: number) { return this.travas.filter((t) => t.em >= desde).sort((a, b) => b.em.getTime() - a.em.getTime()).slice(0, limite).map((t) => ({ ...t })) }
+
   eventosDaPolitica: EventoPolitica[] = []
   situacoesDaPolitica: SituacaoPolitica[] = []
   async registrarEventoPolitica(e: EventoPolitica) { this.eventosDaPolitica.push({ ...e }) }
