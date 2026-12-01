@@ -15,3 +15,5 @@
 .at-pausa__btn { height: 50px; padding: 0 22px; border-radius: 12px; font-size: 16px; }
 .at-pausa__link { background: none; border: 0; padding: 0; color: var(--lime-txt, var(--lime)); font: 15px var(--font-text); cursor: pointer; text-decoration: underline; }
 .at-pausa__nota { font-size: 14px; color: var(--mute2); margin: 0; }
+.at-pausa__fora { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2, transparent); font-size: 14px; color: var(--text); }
+.at-pausa__fora span { color: var(--mute); }

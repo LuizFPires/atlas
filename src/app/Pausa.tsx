@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Botao, Icone } from '../ui'
-import { contagemAteVolta, deveRetomar, horaDeVolta, textoDaObra, type EstadoCota, type PonteCota } from './ponte-cota'
+import { MUITAS_VEZES_COTA, contagemAteVolta, deveRetomar, horaDeVolta, textoDaObra, type EstadoCota, type PonteCota } from './ponte-cota'
 import './pausa.css'
 
 interface Props {
@@ -14,6 +14,8 @@ interface Props {
   onRetomou?: () => void
   /** Abre o site do Claude nos planos (o Atlas não escolhe plano). */
   onVerMax?: () => void
+  /** Quantas vezes a cota acabou nos últimos 7 dias (pelo diário). A partir de 3, explica que o Claude de fora gasta a mesma cota. */
+  vezesNaSemana?: number
   /** De quanto em quanto tempo olha a cota (ms); 0 desliga a sondagem (testes). */
   sondagemMs?: number
   agora?: () => Date
@@ -25,7 +27,7 @@ const agoraReal = () => new Date()
  * F10: pausa pela cota do Claude. Tom CALMO: "pausa por cota não é erro". Mostra a hora de volta e NENHUMA ação obrigatória:
  * quando a cota renova, a obra continua sozinha (nos dois modos da obra).
  */
-export function Pausa({ pasta, cota, inicial = null, onVoltar, onRetomou, onVerMax, sondagemMs = 30000, agora = agoraReal }: Props) {
+export function Pausa({ pasta, cota, vezesNaSemana = 0, inicial = null, onVoltar, onRetomou, onVerMax, sondagemMs = 30000, agora = agoraReal }: Props) {
   const [estado, setEstado] = useState<EstadoCota | null>(inicial)
   const [relogio, setRelogio] = useState(() => agora())
   const [retomada, setRetomada] = useState(false)
@@ -110,6 +112,12 @@ export function Pausa({ pasta, cota, inicial = null, onVoltar, onRetomou, onVerM
           {plano === 'Pro' && onVerMax && <button type="button" className="at-pausa__link" onClick={onVerMax}>Quero terminar mais rápido (ver o plano Max)</button>}
         </div>
         {falhou && <p className="at-pausa__nota" role="status">Não consegui conferir a cota agora. Sem pressa: tento de novo sozinho.</p>}
+        {vezesNaSemana >= MUITAS_VEZES_COTA && (
+          <div className="at-pausa__fora" role="note" aria-label="Por que a cota acaba tanto">
+            <b>A cota acabou {vezesNaSemana} vezes nos últimos 7 dias.</b>
+            <span>Ela é a mesma do Claude que você usa fora do Atlas (no site, no app ou no Claude Code). Usar os dois ao mesmo tempo gasta a mesma cota, e a obra para mais vezes. Se algo da obra precisar de ajuste, peça pelo Atlas: ele já sabe onde a obra está e não começa do zero.</span>
+          </div>
+        )}
         <span className="at-pausa__nota">Avisamos no seu celular quando a obra voltar.</span>
       </div>
     </div>

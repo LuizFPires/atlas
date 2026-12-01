@@ -10,7 +10,7 @@ import { momentoDaObra, type AcaoObra, type MomentoObra } from './momento-obra'
 import { Pausa } from './Pausa'
 import { Ocorrencia } from './Ocorrencia'
 import type { PonteOcorrencias } from './ponte-ocorrencia'
-import type { PonteCota } from './ponte-cota'
+import { vezesQueACotaAcabou, type PonteCota } from './ponte-cota'
 import type { ObraDoEstilo } from './Estilo'
 import { FichaTrava } from './FichaTrava'
 import type { PonteTravas } from './ponte-travas'
@@ -123,6 +123,15 @@ export function Painel({ obra, abas, onCanteiro, filaObras, plano = 'pro', paine
   }, [modoLido, modo, etapaPronta, painel, obra.pasta, atualizar])
 
   const [escolhendo, setEscolhendo] = useState<EstadoFila | null>(null)
+  // Eduardo (01/12/2026): a cota acabava muitas vezes porque ele usava o Claude fora do Atlas ao mesmo tempo. Na pausa, o Atlas conta.
+  const [vezesCota, setVezesCota] = useState(0)
+  const pausaPorCota = sit === 'cota'
+  useEffect(() => {
+    if (!pausaPorCota || !painel.diario) return
+    let vivo = true
+    painel.diario(obra.pasta).then((l) => { if (vivo) setVezesCota(vezesQueACotaAcabou(l, new Date())) }, () => {})
+    return () => { vivo = false }
+  }, [pausaPorCota, painel, obra.pasta])
   const agir = async (fn: () => Promise<void>) => {
     setErro('')
     try { await fn(); await atualizar() } catch (x) {
@@ -151,7 +160,7 @@ export function Painel({ obra, abas, onCanteiro, filaObras, plano = 'pro', paine
   if (dispensada && sit !== dispensada) setDispensada(null)
 
   if (sit === 'cota' && cota && dispensada !== 'cota') {
-    return <Pausa pasta={obra.pasta} cota={cota} onVoltar={() => setDispensada('cota')} onRetomou={() => { void atualizar() }} onVerMax={onVerMax} sondagemMs={sondagemMs} />
+    return <Pausa pasta={obra.pasta} cota={cota} vezesNaSemana={vezesCota} onVoltar={() => setDispensada('cota')} onRetomou={() => { void atualizar() }} onVerMax={onVerMax} sondagemMs={sondagemMs} />
   }
 
   if (sit === 'precisa-de-voce' && ocorrencias && dispensada !== 'precisa-de-voce') {

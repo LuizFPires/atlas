@@ -4894,6 +4894,10 @@
 "O Atlas não achou essa mudança na lista.": "Atlas couldn't find this change in the list.",
 "Abra a lista de pedidos de novo e escolha a mudança outra vez.": "Open the request list again and pick the change once more.",
 "Confira antes: o Atlas só constrói depois do seu OK.": "Check it first: Atlas only builds after your OK.",
+"Por que a cota acaba tanto": "Why the quota runs out so often",
+"A cota acabou": "The quota ran out",
+"vezes nos últimos 7 dias.": "times in the last 7 days.",
+"Ela é a mesma do Claude que você usa fora do Atlas (no site, no app ou no Claude Code). Usar os dois ao mesmo tempo gasta a mesma cota, e a obra para mais vezes. Se algo da obra precisar de ajuste, peça pelo Atlas: ele já sabe onde a obra está e não começa do zero.": "It is the same quota as the Claude you use outside Atlas (on the website, the app or Claude Code). Using both at the same time spends the same quota, and the project stops more often. If something in the project needs fixing, ask through Atlas: it already knows where the project is and doesn't start from scratch.",
 "O QUE VOCÊ PEDIU": "WHAT YOU ASKED FOR",
 "O QUE O ATLAS COMBINOU": "WHAT ATLAS AGREED TO DO"
 }
