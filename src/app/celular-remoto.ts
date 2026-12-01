@@ -11,7 +11,7 @@ import { MAX_DOC_CELULAR, montarNavegavel, type PontePrototipo, type TelaDesenha
 import type { EntradaEstilo, EstiloProposto, PonteEstilo } from './ponte-estilo'
 import type { NomeProposto, PonteBatismo } from './ponte-batismo'
 import type { ModoObra, PonteConstrucao, PonteModoObra } from './ponte-construcao'
-import { situacaoDaObra, type PontePainel } from './ponte-painel'
+import { situacaoDaObra, type LinhaDiario, type PontePainel } from './ponte-painel'
 import { momentoDaObra, type MomentoObra } from './momento-obra'
 import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
@@ -33,6 +33,10 @@ import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
 import { criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from './cifra-celular'
 
+
+/** Uma parada do diário que vai para o painel do Luiz (travas recentes no admin). */
+export interface TravaEnvio { obra_id: string; obra_nome: string; tipo: 'parada' | 'defeito' | 'pedido' | 'retomada'; texto: string; em: string }
+const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', 'retomada']
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
   'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
@@ -58,6 +62,8 @@ export interface CanalRemoto {
   referencia(id: string): Promise<string>
   /** Status das obras (M30): a lista substitui o que o servidor tinha. */
   status(obras: ObraStatus[]): Promise<void>
+  /** Travas recentes no admin: as paradas do diário (parada, defeito, pedido, retomada), já sem o detalhe técnico. */
+  travas?(eventos: TravaEnvio[]): Promise<void>
   /** Testar a ideia: o resumo dos testes de uma obra (substitui o anterior). */
   teste?(obraId: string, resumo: ResumoTesteCelular): Promise<void>
   /** O momento da obra (o mesmo do painel), para o celular destravar a obra. */
@@ -92,7 +98,7 @@ export interface NoArCelular {
 export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
   plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
-  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean }[]
+  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string }[]
   /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
   previa?: { desenho: number; telas: string[] } | null
 }
@@ -610,7 +616,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
       previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: pl.previa.telas.map((t) => t.nome.slice(0, 60)).slice(0, 8) } : null,
-      pedidos: h.slice(0, 6).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar })),
+      pedidos: h.slice(0, 6).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}) })),
     }
   }
   /** Obra começada no computador, com telas e sem construção: o celular aprova, batiza e manda construir também. */
@@ -719,6 +725,18 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     }
   }
 
+  // Travas recentes no admin (Luiz, 01/12/2026): o diário do Eduardo mostrou 4 horas religando sem avançar e ninguém viu.
+  // Manda as paradas novas de cada obra (só o texto em palavras simples, nunca o detalhe técnico); o servidor ignora repetidas.
+  const travaEnviadaAte = new Map<string, string>()
+  async function travasDaObra(id: string, nome: string, pasta: string): Promise<TravaEnvio[]> {
+    if (!p.painel.diario) return []
+    const linhas = await p.painel.diario(pasta).catch(() => [] as LinhaDiario[])
+    const desde = Math.max(Date.now() - 7 * 24 * 60 * 60_000, Date.parse(travaEnviadaAte.get(pasta) ?? '') || 0)
+    return linhas
+      .filter((l) => TIPOS_TRAVA.includes(l.tipo as TravaEnvio['tipo']) && Date.parse(l.em) > desde)
+      .map((l) => ({ obra_id: id, obra_nome: nome.slice(0, 80), tipo: l.tipo as TravaEnvio['tipo'], texto: l.texto.slice(0, 300), em: l.em }))
+  }
+
   // O que foi mandado por último (sem a hora): não reenvia o mesmo andamento; reenvia de qualquer jeito a cada 5 min.
   let ultimoEnvio = { chave: '', em: 0 }
   async function publicarStatus(forcar = false) {
@@ -754,6 +772,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         total_etapas: e.etapas.length, percentual: Math.max(0, Math.min(100, Math.floor(e.pct * 100 + 1e-6) / 100)), estado, ativa_agora: ativa,
         ultima_noticia: noticia.slice(0, 200), quando: new Date().toISOString(),
       })
+      const novas = await travasDaObra(id, (lig?.nome ?? pasta.replace(/-/g, ' ')), pasta)
+      if (novas.length && canal.travas) {
+        try {
+          await canal.travas(novas.slice(-100))
+          travaEnviadaAte.set(pasta, novas.reduce((m2, t) => (t.em > m2 ? t.em : m2), ''))
+        } catch { /* tenta de novo na próxima batida */ }
+      }
       await publicarMomento(id, m, forcar, { modo: modo === 'passo-a-passo' ? 'passo' : 'auto', ...(await extrasDaObra(id, pasta, (lig?.nome ?? pasta.replace(/-/g, ' ')), e, m).catch(() => ({}))) })
     }
     await publicarNotebook(forcar).catch(() => {})

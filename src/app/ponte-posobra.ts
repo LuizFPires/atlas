@@ -60,6 +60,10 @@ export interface PedidoAnterior {
   podeCancelar?: boolean
   /** Pronto e ainda não publicado: pode ser descartado (sai da versão de teste). */
   podeDescartar?: boolean
+  /** O pedido inteiro, com as palavras do cliente (o nome corta em 40 letras; Luiz, 01/12/2026). */
+  texto?: string
+  /** O que o Atlas entendeu e combinou (a primeira linha é o "Você quer…"). */
+  combinado?: string[]
 }
 
 export interface ResultadoExecucao { id: string; nome: string }
@@ -204,7 +208,7 @@ export function montarPedidoPosObra(p: PedidoPosObra): string {
 // ---- Mock do modo fixture -----------------------------------------------------------------------------------------------------
 
 export const HISTORICO_EXEMPLO: PedidoAnterior[] = [
-  { id: 'h1', nome: 'Cor do botão de marcar', data: '12/11 · 18 min', status: 'no-ar' },
+  { id: 'h1', nome: 'Cor do botão de marcar', data: '12/11 · 18 min', status: 'no-ar', texto: 'Cor do botão de marcar: quero o botão de marcar horário em verde, mais forte, para o cliente achar fácil no celular', combinado: ['Você quer o botão de marcar mais fácil de achar. Vou:', 'Trocar a cor do botão para o verde da marca', 'Testar e publicar numa versão de teste'] },
   { id: 'h2', nome: 'Lembrete 2 h antes', data: '09/11 · 41 min', status: 'no-ar' },
   { id: 'h3', nome: 'Relatório de comissão', data: '05/11 · aguardando você', status: 'para-conferir', podeDescartar: true },
 ]
@@ -298,7 +302,7 @@ export function criarPosObraFixture(): PosObraFixture {
     async descartarPrevia() { previaAtual = null; desenhos = 0; return { ok: true } },
     async naoFicou(_pasta, id, texto) {
       const p = lista.find((x) => x.id === id)
-      if (!p || p.status !== 'para-conferir') throw new Error('nao-esta-para-conferir')
+      if (!p || (p.status !== 'para-conferir' && p.status !== 'no-ar')) throw new Error('nao-esta-para-conferir')
       if (!textoDaObra(texto, 10)) throw new Error('pedido-vazio')
       const nome = `Ajuste: ${p.nome}`.slice(0, 40)
       const nid = `p${lista.length + 1}`

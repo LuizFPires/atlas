@@ -4,19 +4,20 @@ import type { NomeIcone } from '../ui/Icone'
 import { Monograma, NomeAtlas } from '../marca/Marca'
 import { juntarFalaEmail } from './compra'
 import { MSG_LINK_VENCIDO, MSG_RECUPERACAO, linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha } from './admin-api'
-import type { AdminApi, CasoPolitica, DecisaoPolitica, PainelPolitica, CortesiaAtiva, DominioBloqueado, FluxoCaixa as FluxoCaixaDado, ItemAtencao, LinhaCadastro, LinhaCliente, LinhaEntrega, PainelAdmin, RadarPirataria, MapaClientes, GravidadeSinal, SinalRadar, TipoSinal, Situacao } from './admin-api'
+import type { AdminApi, CasoPolitica, DecisaoPolitica, PainelPolitica, PainelTravas, TipoTrava, CortesiaAtiva, DominioBloqueado, FluxoCaixa as FluxoCaixaDado, ItemAtencao, LinhaCadastro, LinhaCliente, LinhaEntrega, PainelAdmin, RadarPirataria, MapaClientes, GravidadeSinal, SinalRadar, TipoSinal, Situacao } from './admin-api'
 import { FILTROS, filtrarClientes, fluxoPorMes, indicadoresGerenciais, type FiltroConta } from './admin-calc'
 import { LegendaMapa, MapaBrasil, nomeUf, resumirMapa, textoUf } from './AdminMapa'
 import { NOME_REGIAO } from './mapa-brasil'
 import './admin.css'
 
-type Aba = 'geral' | 'caixa' | 'acoes' | 'radar' | 'politica' | 'mapa' | 'entregas'
+type Aba = 'geral' | 'caixa' | 'acoes' | 'radar' | 'politica' | 'travas' | 'mapa' | 'entregas'
 const MENU: { id: Aba; nome: string; icone: NomeIcone }[] = [
   { id: 'geral', nome: 'Visão geral', icone: 'brilho' },
   { id: 'caixa', nome: 'Fluxo de caixa', icone: 'moeda' },
   { id: 'acoes', nome: 'Ações', icone: 'raio' },
   { id: 'radar', nome: 'Radar', icone: 'escudo' },
   { id: 'politica', nome: 'Política', icone: 'alerta' },
+  { id: 'travas', nome: 'Travas', icone: 'relogio' },
   { id: 'mapa', nome: 'Mapa', icone: 'mapa' },
   { id: 'entregas', nome: 'Marca d’água', icone: 'pasta' },
 ]
@@ -233,6 +234,7 @@ function Painel({ api, email, onSair }: { api: AdminApi; email: string; onSair: 
         {aba === 'acoes' && <Acoes api={api} />}
         {aba === 'radar' && <Radar api={api} />}
         {aba === 'politica' && <Politica api={api} />}
+        {aba === 'travas' && <Travas api={api} />}
         {aba === 'mapa' && <Mapa api={api} />}
         {aba === 'entregas' && <Entregas api={api} />}
       </main>
@@ -835,6 +837,57 @@ const SITUACAO_POLITICA: Record<CasoPolitica['situacao'], { texto: string; class
 }
 const ONDE_POLITICA: Record<string, string> = { ideia: 'Na ideia', prototipo: 'No protótipo', planilha: 'Na planilha', posobra: 'No pedido depois da obra', codigo: 'No código da obra', engano: 'Pedido de análise' }
 const MSG_DECISAO: Record<DecisaoPolitica, string> = { liberar: 'Pronto, obra liberada. O cliente pode seguir.', manter: 'Pronto, o embargo continua.', recusar: 'Pronto, o uso do Atlas foi recusado para essa licença.' }
+
+const TIPO_TRAVA: Record<TipoTrava, { texto: string; classe: string }> = {
+  parada: { texto: 'Parou', classe: 'ad-st--aviso' },
+  defeito: { texto: 'Com defeito', classe: 'ad-st--erro' },
+  pedido: { texto: 'Pediu ao cliente', classe: 'ad-st--neutro' },
+  retomada: { texto: 'Voltou', classe: 'ad-st--ok' },
+}
+
+/** Aba "Travas" (Luiz, 01/12/2026): onde as obras dos clientes emperraram nos últimos 7 dias, sem esperar o cliente reclamar. */
+function Travas({ api }: { api: AdminApi }) {
+  const buscar = useCallback(async () => {
+    const r = await api.travas()
+    return r.ok ? ({ ok: true, v: r.travas } as const) : r
+  }, [api])
+  const { dado, erro } = useCarga<PainelTravas>(buscar)
+  const agora = new Date()
+  return (
+    <>
+      <div className="ad-titulo"><h1>Travas</h1><span className="ad-mute">onde as obras dos clientes emperraram nos últimos 7 dias</span></div>
+      {erro && <p role="alert" className="ad-erro">{erro}</p>}
+      {!dado && !erro && <p role="status" className="ad-mute">Carregando as travas…</p>}
+      {dado && (
+        <>
+          <div className="ad-kpis" role="group" aria-label="Resumo das travas">
+            <div className={`ad-kpi ${dado.obras.some((o) => o.defeitos > 0 || o.sem_avanco >= 5) ? 'ad-kpi--aviso' : ''}`}><span className="ad-kpi-nome">Paradas na semana</span><span className="ad-kpi-v">{dado.total_7d}</span><span className="ad-mute2">somando todas as obras</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">Obras com travas</span><span className="ad-kpi-v">{dado.obras.length}</span><span className="ad-mute2">pararam pelo menos uma vez</span></div>
+          </div>
+          <section className="ad-card" aria-label="Obras com travas">
+            <span className="ad-rotulo">OBRAS</span>
+            {dado.obras.length === 0 && <p className="ad-mute">Nenhuma obra emperrada nos últimos 7 dias. Tudo andando.</p>}
+            {dado.obras.map((o) => (
+              <article key={`${o.licenca_id}/${o.obra_id}`} className="ad-sinal" aria-label={`${o.cliente} — ${o.obra_nome}`}>
+                <div className="ad-sinal-topo">
+                  <span className={`ad-st ${o.defeitos > 0 ? 'ad-st--erro' : 'ad-st--aviso'}`}>{o.defeitos > 0 ? 'Com defeito' : 'Parou'}</span>
+                  <span className="ad-mute2">{quandoFoi(o.ultima_em, agora)}</span>
+                </div>
+                <b>{o.cliente}</b> <span className="ad-mute2">obra {o.obra_nome}</span>
+                <p className="ad-p">{o.sem_avanco} sem avançar · {o.cota} por cota · {o.defeitos} {o.defeitos === 1 ? 'defeito' : 'defeitos'} · {o.pedidos} {o.pedidos === 1 ? 'pedido ao cliente' : 'pedidos ao cliente'}</p>
+                <ul className="ad-lista-travas">
+                  {o.ultimas.map((u, i) => (
+                    <li key={i}><span className={`ad-st ${TIPO_TRAVA[u.tipo].classe}`}>{TIPO_TRAVA[u.tipo].texto}</span> <span className="ad-mute2">{quandoFoi(u.em, agora)}</span> {u.texto}</li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </section>
+        </>
+      )}
+    </>
+  )
+}
 
 /** Aba "Política": obras embargadas porque pediam um sistema que constrói sistemas. A decisão é sempre da equipe. */
 function Politica({ api }: { api: AdminApi }) {
