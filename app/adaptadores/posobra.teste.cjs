@@ -132,6 +132,24 @@ test('prints: só entram os que existem em posobra/prints', async () => {
   assert.ok(arq.includes('posobra/prints/erro.png') && !arq.includes('nao-existe') && !arq.includes('..'))
 })
 
+// Eduardo (01/12/2026): sem jeito de entregar o zip do SINAPI, ele ia para o Claude fora do Atlas.
+test('arquivos do cliente: só entram os que existem em arquivos-do-cliente; o pedido diz onde estão e que ficam fora do git', async () => {
+  const { p, raiz } = montar()
+  fs.mkdirSync(path.join(raiz, 'obra', 'arquivos-do-cliente'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'arquivos-do-cliente', 'sinapi-mg.zip'), 'x')
+  await p.executar('obra', { tipo: 'mudar', texto: 'use a tabela do SINAPI', prints: [], arquivos: ['sinapi-mg.zip', '../../x.zip', 'nao-existe.zip'] }, PLANO)
+  const arq = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', 'p001.md'), 'utf8')
+  assert.ok(arq.includes('arquivos-do-cliente/sinapi-mg.zip') && !arq.includes('nao-existe') && !arq.includes('x.zip'))
+  assert.match(arq, /fora do git/)
+})
+
+test('arquivos do cliente: um pedido só com arquivo (sem texto) vale', async () => {
+  const { p, raiz } = montar()
+  fs.mkdirSync(path.join(raiz, 'obra', 'arquivos-do-cliente'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'arquivos-do-cliente', 'tabela.xlsx'), 'x')
+  await p.entender('obra', { tipo: 'mudar', texto: '', prints: [], arquivos: ['tabela.xlsx'] })
+})
+
 // ---- licença do processo principal ----
 const cofre = (v) => ({ ler: async () => v })
 const resp = (ok, corpo) => ({ ok, text: async () => (typeof corpo === 'string' ? corpo : JSON.stringify(corpo)) })

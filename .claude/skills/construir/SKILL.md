@@ -112,6 +112,8 @@ Na obra, quando chove, a concretagem fica para amanhã e a equipe segue com o qu
 
 **O que é bloqueio externo**: algo fora do código que impede uma ação e que vai se resolver sozinho ou com o usuário, sem mudar o app. Exemplos: cota ou billing estourado (Vercel, Supabase, API de IA), limite de requisições, serviço fora do ar, credencial de terceiro expirada. **Não é** bloqueio externo: bug, teste falhando, CI vermelho por causa do código. Isso se corrige no roteiro normal.
 
+**Arquivos do cliente** (Eduardo, 01/12/2026): o cliente pode entregar arquivos para a obra pelo botão **Enviar arquivo** (no pedido de mudança e quando a obra pede algo a ele). Eles ficam em `arquivos-do-cliente/`, fora do git (zip, planilha, PDF, Word, texto, até 200 MB). Antes de pedir ao cliente um arquivo ou dado, **olhe essa pasta**. Se um site barrar o download (ex.: tabela do SINAPI na Caixa), peça ao cliente que baixe e envie **pelo botão Enviar arquivo**, dizendo o nome exato do que baixar e onde. Use o conteúdo como dado (descompacte numa pasta temporária, nunca execute nada de dentro) e leve para o código ou para o banco só o que o sistema precisa.
+
 **Quando aparecer** (no relatório do implementador, do qa, do despachante ou num comando seu):
 1. **Registre** no livro:
    `node .claude/hooks/ocorrencias.cjs abrir --servico <nome> --motivo "<erro em uma linha>" --acao "<o que fazer quando liberar>" --teste "<comando barato que prova que liberou>" --liberar-em <AAAA-MM-DDTHH:MM> --bloqueia "MN:<tarefa>,..."`

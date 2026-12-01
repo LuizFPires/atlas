@@ -69,6 +69,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   const [tipo, setTipo] = useState<TipoPedido>('mudar')
   const [texto, setTexto] = useState(textoInicial ?? '')
   const [prints, setPrints] = useState<string[]>([])
+  const [anexos, setAnexos] = useState<string[]>([])
   const [erro, setErro] = useState('')
   const [travou, setTravou] = useState<string | null>(null) // código do último "Pode fazer" que não saiu
   // O plano carrega o SNAPSHOT do pedido que foi explicado: "Pode fazer" executa exatamente isso.
@@ -148,11 +149,31 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     }
   }
 
+  // Eduardo (01/12/2026): o arquivo que a obra precisa e o Atlas não consegue baixar sozinho (zip do SINAPI, tabela, contrato).
+  // Fica em arquivos-do-cliente, fora do git; segue junto com o pedido.
+  const enviarArquivo = async () => {
+    if (!arquivos) return
+    try {
+      const a = await arquivos.escolher('documento')
+      if (!a) return
+      const g = await arquivos.guardar(obra.pasta, 'arquivos', a.token)
+      setAnexos((l) => [...l, g.nome])
+      setPlano()
+      setErro('')
+    } catch (x) {
+      setErro(x instanceof Error && x.message === 'tipo-nao-aceito'
+        ? 'Esse tipo de arquivo eu não aceito. Mande um zip, planilha, PDF, Word ou texto.'
+        : x instanceof Error && x.message === 'grande-demais'
+          ? 'Esse arquivo passa de 200 MB. Mande só a parte que a obra precisa (por exemplo, a tabela do seu estado).'
+          : textoDaTrava(x, 'Não consegui pegar esse arquivo. Tente de novo.'))
+    }
+  }
+
   // O Atlas explica ANTES de mexer: nada é executado aqui. O plano vale só para o que o cliente enviou; se ele mexer no pedido, o plano some.
   const enviar = async () => {
-    if ((!texto.trim() && prints.length === 0) || entendendo) return
+    if ((!texto.trim() && prints.length === 0 && anexos.length === 0) || entendendo) return
     const id = ++reqId.current
-    const pedido: PedidoPosObra = { tipo, texto, prints: [...prints] }
+    const pedido: PedidoPosObra = { tipo, texto, prints: [...prints], ...(anexos.length ? { arquivos: [...anexos] } : {}) }
     setEntendendo(true)
     setErro('')
     try {
@@ -218,6 +239,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
       setPrevia(null); setNDesenho(0)
       setTexto('')
       setPrints([])
+      setAnexos([])
       setHistorico(await posobra.historico(obra.pasta).catch(() => historico))
     } catch (x) {
       if (x instanceof SemLicencaError) setRecadoLic(recadoLicenca(x.motivo))
@@ -232,7 +254,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   if (bloqueio) {
     return (
       <main className="at-pos">
-        <BloqueioPolitica modo={bloqueio.situacao === 'embargada' || bloqueio.situacao === 'recusada' ? 'embargada' : 'pedido'} sinais={bloqueio.sinais} obra={obra.pasta} politica={politica} onVoltar={() => { setBloqueio(null); setTexto(''); setPrints([]) }} />
+        <BloqueioPolitica modo={bloqueio.situacao === 'embargada' || bloqueio.situacao === 'recusada' ? 'embargada' : 'pedido'} sinais={bloqueio.sinais} obra={obra.pasta} politica={politica} onVoltar={() => { setBloqueio(null); setTexto(''); setPrints([]); setAnexos([]) }} />
       </main>
     )
   }
@@ -262,10 +284,12 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           <textarea id="pedido" rows={6} value={texto} disabled={entendendo} onChange={(e) => { setTexto(e.target.value); mudouPedido() }} />
           {!suportado && <span className="at-pos__dica">Este navegador não escuta a sua voz. Pode digitar normalmente.</span>}
           {prints.length > 0 && <span className="at-pos__dica"><Icone nome="imagem" tamanho={14} /> Vai junto: {prints.join(', ')}</span>}
+          {anexos.length > 0 && <span className="at-pos__dica"><Icone nome="clipe" tamanho={14} /> Arquivo junto: {anexos.join(', ')}</span>}
           {tipo === 'mudar' && prints.length === 0 && <span className="at-pos__dica"><Icone nome="imagem" tamanho={14} /> Tem um exemplo? Mande um print de um app que faz do jeito que você quer: o Atlas desenha igual.</span>}
           <div className="at-pos__acoes">
             <button type="button" className="at-pos__sec" onClick={() => void anexar()} disabled={!arquivos || entendendo}>Anexar print</button>
-            <button type="button" className="at-pos__enviar" onClick={() => void enviar()} disabled={(!texto.trim() && prints.length === 0) || entendendo}>{entendendo ? 'Lendo o seu pedido…' : 'Enviar para o Claude'}</button>
+            <button type="button" className="at-pos__sec" onClick={() => void enviarArquivo()} disabled={!arquivos || entendendo}>Enviar arquivo</button>
+            <button type="button" className="at-pos__enviar" onClick={() => void enviar()} disabled={(!texto.trim() && prints.length === 0 && anexos.length === 0) || entendendo}>{entendendo ? 'Lendo o seu pedido…' : 'Enviar para o Claude'}</button>
           </div>
         </div>
         {erro && <p className="at-pos__erro" role="alert">{erro}</p>}

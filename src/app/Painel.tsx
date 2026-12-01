@@ -15,6 +15,7 @@ import type { ObraDoEstilo } from './Estilo'
 import { FichaTrava } from './FichaTrava'
 import type { PonteTravas } from './ponte-travas'
 import type { PonteNavegador } from './ponte-navegador'
+import type { PonteArquivos } from './ponte-arquivos'
 import { EscolherComeco } from './EscolherComeco'
 import type { EstadoFila, PonteConstrucao } from './ponte-construcao'
 import type { Plano } from './ponte-claude'
@@ -23,6 +24,8 @@ import { localDaTela } from '../i18n/formato'
 
 interface Props {
   obra: ObraDoEstilo
+  /** Eduardo (01/12/2026): quando a obra pede algo à pessoa (um arquivo que o Atlas não consegue baixar), ela entrega ali mesmo. */
+  arquivos?: PonteArquivos
   /** M50 (PalcoObra): as abas da obra entram na MESMA linha do título, como no protótipo (sobra altura para o prédio). */
   abas?: ReactNode
   /** M50: "← Canteiro de obras" acima do título (no lugar da linha separada das abas). */
@@ -75,7 +78,7 @@ export const recadoDoErroPainel = (e: unknown) => {
 
 
 /** F09: painel da obra. O prédio, o %, o prazo e o "agora na obra"; detalhes técnicos só em "ver detalhes". */
-export function Painel({ obra, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   const [modo, setModo] = useState<ModoObra | null>(null)
   const [modoLido, setModoLido] = useState(false)
@@ -252,7 +255,7 @@ export function Painel({ obra, abas, onCanteiro, filaObras, plano = 'pro', paine
         </section>
         {momento && momento.nivel !== 'pronta' && (
           <div className="at-pn__palco-base">
-            <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas }} recentes={(estado?.diario ?? []).slice(-2).reverse()} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} />
+            <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas }} recentes={(estado?.diario ?? []).slice(-2).reverse()} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
             {/* M50 (Luiz, 25/11/2026): o balão sai do meio do prédio e vira a metade direita da barra de baixo, com o diário. */}
             {momento.nivel === 'trabalhando' && (
               <div className="at-pn__balao at-pn__balao--canto" role="note" aria-label="O que está acontecendo no canteiro">
@@ -322,7 +325,21 @@ export function Painel({ obra, abas, onCanteiro, filaObras, plano = 'pro', paine
 const NOME_ACAO: Record<AcaoObra, string> = { tentar: 'Tentar agora', continuar: 'Continuar obra', planos: 'Ver planos do Claude', esperar: 'Esperar, volta sozinha', ajuda: 'Falar com o Atlas', contas: 'Ligar a conta', diario: 'Ver o diário completo', ok: 'Pode seguir', teste: 'Ver versão de teste' }
 
 /** M41: a faixa do momento. Sempre uma frase do que está acontecendo e pelo menos uma ação (a obra nunca fica no escuro). */
-function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = false }: { m: MomentoObra; fazer: (a: AcaoObra) => void; pode: { planos: boolean; ajuda: boolean; contas: boolean }; recentes?: LinhaDiario[]; escolher?: (rotulo: string) => void; semAcoes?: boolean }) {
+function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = false, enviarArquivo }: { m: MomentoObra; fazer: (a: AcaoObra) => void; pode: { planos: boolean; ajuda: boolean; contas: boolean }; recentes?: LinhaDiario[]; escolher?: (rotulo: string) => void; semAcoes?: boolean; enviarArquivo?: () => Promise<string | null> }) {
+  const [recebidos, setRecebidos] = useState<string[]>([])
+  const [erroArquivo, setErroArquivo] = useState('')
+  const pegarArquivo = async () => {
+    if (!enviarArquivo) return
+    try {
+      const nome = await enviarArquivo()
+      if (nome) { setRecebidos((l) => [...l, nome]); setErroArquivo('') }
+    } catch (x) {
+      const c = x instanceof Error ? x.message : ''
+      setErroArquivo(c === 'tipo-nao-aceito' ? 'Esse tipo de arquivo eu não aceito. Mande um zip, planilha, PDF, Word ou texto.'
+        : c === 'grande-demais' ? 'Esse arquivo passa de 200 MB. Mande só a parte que a obra precisa.'
+          : 'Não consegui pegar esse arquivo. Tente de novo.')
+    }
+  }
   const alerta = m.nivel === 'precisa' || m.nivel === 'defeito'
   const acoes = [...m.acoes, ...(m.acoes.includes('diario') ? [] : ['diario' as AcaoObra])].filter((a) => (a === 'planos' ? pode.planos : a === 'ajuda' ? pode.ajuda : a === 'contas' ? pode.contas : true))
   const nome = (a: AcaoObra) => (a === 'contas' && m.conta ? `Ligar o ${m.conta}` : a === 'ajuda' && m.nivel === 'defeito' ? 'Corrigir com a Ajuda do Atlas' : NOME_ACAO[a])
@@ -342,6 +359,13 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
         <span>{m.texto}</span>
         {recentes.length > 0 && <span className="at-pn__faixa-recentes">{recentes.map((l) => `${horaDe(l.em)} ${l.texto}`).join(' · ')}</span>}
         {m.fala && <span className="at-pn__vigia-fala">“{m.fala}”</span>}
+        {m.nivel === 'precisa' && m.fala && enviarArquivo && (
+          <div className="at-pn__arquivo">
+            <Botao variante="secundario" className="at-pn__btn" onClick={() => void pegarArquivo()}><Icone nome="clipe" tamanho={16} /> Enviar arquivo</Botao>
+            {recebidos.length > 0 && <span role="status">Recebido: {recebidos.join(', ')}. O Atlas usa na obra quando você seguir.</span>}
+            {erroArquivo && <span role="alert">{erroArquivo}</span>}
+          </div>
+        )}
         {m.opcoes && escolher && (
           <div className="at-pn__opcoes" role="group" aria-label="Escolha como seguir">
             {m.opcoes.map((o) => (
