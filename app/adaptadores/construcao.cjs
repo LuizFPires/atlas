@@ -41,7 +41,7 @@
 const { argsIdioma, pedidoNoIdioma } = require('./idioma-claude.cjs')
 const fs = require('node:fs')
 const { autorSalvo } = require('./autor-git.cjs')
-const { garantirSoMain, usaVercel } = require('./vercel-so-main.cjs')
+const { garantirSoMain, garantirFramework, usaVercel } = require('./vercel-so-main.cjs')
 const { economizarCi } = require('./ci-economia.cjs')
 const path = require('node:path')
 const { caminhoSeguro, criarArquivoExclusivo, envMinimo, executarClaude, iniciarClaudeEmFluxo, resolverClaude } = require('../seguro.cjs')
@@ -360,7 +360,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     let lingua = 'pt'
     try { lingua = idioma() === 'en' ? 'en' : 'pt' } catch { lingua = 'pt' }
     garantirEspecificacao(cwd, lingua)
-    try { if (usaVercel(cwd)) garantirSoMain(cwd) } catch { /* sem disco: a linha segue */ } // só a main publica pela Vercel (limite de 100/dia)
+    try { if (usaVercel(cwd)) { garantirSoMain(cwd); garantirFramework(cwd) } } catch { /* sem disco: a linha segue */ } // só a main publica pela Vercel (limite de 100/dia)
     try { economizarCi(cwd) } catch { /* segue */ } // minutos do GitHub: push só na main e execução nova cancela a velha (ci-economia.cjs)
     // node solto continua fora: só os scripts do kit desta obra, pelo caminho exato (kit.cjs comandos).
     let doKit = []
