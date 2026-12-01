@@ -5,6 +5,7 @@
 // Uso:
 //   node .claude/hooks/ocorrencias.cjs abrir --servico Vercel --motivo "cota de deploy estourada" \
 //        --acao "deploy de produção da main" --teste "npx vercel whoami" --liberar-em 2026-11-02T12:00 --bloqueia "M4:5,M5:2"
+//        [--pessoa "passo a passo para o cliente, quando só ele pode resolver"]
 //   node .claude/hooks/ocorrencias.cjs listar            → todas as abertas
 //   node .claude/hooks/ocorrencias.cjs vencidas          → abertas cujo horário de liberação já passou (ou sem horário)
 //   node .claude/hooks/ocorrencias.cjs bloqueia M4       → diz se o milestone depende de alguma ocorrência aberta
@@ -51,6 +52,7 @@ switch (cmd) {
       id: d.proximo_id++, status: 'aberta', servico: a.servico, motivo: a.motivo, acao: a.acao,
       teste: a.teste || null, liberar_em: dataISO(a['liberar-em']),
       bloqueia: (a.bloqueia || '').split(',').map(s => s.trim()).filter(Boolean),
+      ...(a.pessoa ? { pessoa: String(a.pessoa).slice(0, 600) } : {}),
       criada_em: new Date().toISOString(), tentativas: [], resolvida_em: null, nota_final: null,
     };
     d.ocorrencias.push(o); gravar(d);
