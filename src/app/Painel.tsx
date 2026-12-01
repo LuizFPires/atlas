@@ -339,6 +339,7 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
               <button key={o.rotulo} type="button" className={`at-pn__opcao${o.recomendada ? ' at-pn__opcao--rec' : ''}`} onClick={() => escolher(o.rotulo)}>
                 <span className="at-pn__opcao-topo"><b>{o.rotulo}</b>{o.recomendada && <span className="at-pn__opcao-selo">Recomendado</span>}</span>
                 {o.explica && <span className="at-pn__opcao-exp">{o.explica}</span>}
+                {(o.tempo || o.consumo) && <span className="at-pn__opcao-est">{o.tempo && <span>Tempo: {o.tempo}</span>}{o.tempo && o.consumo && ' · '}{o.consumo && <span>Consumo: {o.consumo}</span>}</span>}
                 <span className="at-pn__opcao-ir">Seguir com esta <Icone nome="seta" tamanho={14} /></span>
               </button>
             ))}

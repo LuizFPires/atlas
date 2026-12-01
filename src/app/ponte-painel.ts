@@ -109,7 +109,8 @@ export interface Cronograma { inicio: string; previstoFim: string; esperadoFim: 
 /** fala: o que a linha disse ao parar (quando pede algo à pessoa); conta: a conta que ela pede para ligar. */
 export interface VigiaObra { situacao: 'tentando' | 'precisa-voce'; tentativa: number; de: number; motivo: string; proximaEm?: string; fala?: string; conta?: 'GitHub' | 'Vercel' | 'Supabase'; checagens?: Checagem[]; opcoes?: OpcaoDecisao[] }
 /** Guilherme (24/11/2026): a linha parou perguntando como seguir; cada opção que o cliente pode escolher. */
-export interface OpcaoDecisao { rotulo: string; explica: string; recomendada: boolean }
+/** `tempo` e `consumo`: estimativas curtas da opção ("≈ 25 min", "≈ 120 mil tokens"), quando a linha souber (Luiz, 01/12/2026). */
+export interface OpcaoDecisao { rotulo: string; explica: string; tempo?: string; consumo?: string; recomendada: boolean }
 /** M41 (O4): uma das conferências que o Atlas fez ao desistir de religar sozinho. */
 export interface Checagem { nome: string; ok: boolean; dica?: string }
 

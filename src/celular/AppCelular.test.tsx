@@ -523,3 +523,10 @@ test('licença em inglês: o celular abre em inglês e lembra na próxima vez', 
   expect(await screen.findByLabelText('Email used for your purchase')).toBeInTheDocument()
   localStorage.clear(); document.documentElement.lang = 'pt-BR'
 })
+
+// Luiz (01/12/2026): no celular, cada opção também mostra o tempo e o consumo estimados.
+test('lerMomento leva o tempo e o consumo de cada opção (curtos) até o celular', () => {
+  const [, m] = lerMomento({ obra_id: 'o1', nivel: 'precisa', titulo: 'Escolha', opcoes: [{ rotulo: 'Refazer', explica: 'x', tempo: '≈ 25 min', consumo: '≈ 120 mil tokens', recomendada: true }, { rotulo: 'Seguir', tempo: 'y'.repeat(300) }] })!
+  expect(m.opcoes![0]).toMatchObject({ tempo: '≈ 25 min', consumo: '≈ 120 mil tokens' })
+  expect((m.opcoes![1].tempo ?? '').length).toBeLessThanOrEqual(40)
+})

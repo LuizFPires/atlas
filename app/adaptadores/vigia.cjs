@@ -6,6 +6,12 @@
 // Não mexe em pausa do cliente, cota (cota.cjs cuida), app fechado (Retomar cuida) nem obra pronta.
 // Estado no .atlas/vigia.json da obra (o painel lê). Sem segredo nenhum.
 'use strict'
+/** Tempo e consumo estimados de uma opção (Luiz, 01/12/2026): só texto curto; o resto é descartado. */
+const estimativas = (o) => {
+  const curto = (v) => (typeof v === 'string' && v.trim() && v.length <= 40 ? v.trim() : null)
+  const tempo = curto(o.tempo); const consumo = curto(o.consumo)
+  return { ...(tempo ? { tempo } : {}), ...(consumo ? { consumo } : {}) }
+}
 const path = require('node:path')
 const { pastaDaObra, gravarAtomico, lerJson, lerTexto } = require('./obra-fs.cjs')
 const { marcaDeAvanco } = require('./retrato-obra.cjs')
@@ -154,7 +160,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     if (l.motivo === 'precisa-voce') {
       const fala = limparFala(l.fala)
       const conta = contaDaFala(fala)
-      const opcoes = Array.isArray(l.opcoes) ? l.opcoes.filter((o) => o && typeof o.rotulo === 'string' && o.rotulo).slice(0, 4).map((o) => ({ rotulo: String(o.rotulo).slice(0, 80), explica: String(o.explica || '').slice(0, 200), recomendada: !!o.recomendada })) : []
+      const opcoes = Array.isArray(l.opcoes) ? l.opcoes.filter((o) => o && typeof o.rotulo === 'string' && o.rotulo).slice(0, 4).map((o) => ({ rotulo: String(o.rotulo).slice(0, 80), explica: String(o.explica || '').slice(0, 200), ...estimativas(o), recomendada: !!o.recomendada })) : []
       gravar(pasta, { situacao: 'precisa-voce', tentativa: 0, de: MAX_TENTATIVAS, motivo: opcoes.length ? 'A obra precisa que você escolha como seguir.' : fala ? 'A obra está esperando uma coisa que só você pode fazer.' : 'A obra está esperando você.', ...(fala ? { fala } : {}), ...(conta ? { conta } : {}), ...(opcoes.length ? { opcoes } : {}), fimVisto: fim })
       return
     }
@@ -219,7 +225,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     estado(pasta) {
       const v = ler(pasta)
       if (!v) return null
-      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
+      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
     },
     /** "Tentar agora" do cliente: começa do zero (inclusive a conta de turnos sem avanço). */
     zerar(pasta) { zerar(pasta); try { require('node:fs').unlinkSync(path.join(pastaDaObra(raiz, pasta), '.atlas', 'seguir.json')) } catch { /* não havia */ } },

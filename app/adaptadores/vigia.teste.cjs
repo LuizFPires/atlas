@@ -259,3 +259,12 @@ test('pedido com opções: o painel recebe as opções para o cliente escolher',
   assert.deepEqual(m.ler().opcoes.map((o) => o.rotulo), ['Corrigir e revisar de novo', 'Seguir'])
   assert.equal(m.ler().opcoes[0].recomendada, true)
 })
+
+test('opções de escolha levam o tempo e o consumo estimados até a tela', async () => {
+  const m = montar()
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'linha.json'), JSON.stringify({ versao: 1, estado: 'parou', motivo: 'precisa-voce', codigo: 0, fimEm: new Date().toISOString(), fala: 'Escolha como seguir.', opcoes: [{ rotulo: 'Corrigir', explica: 'x', tempo: '≈ 25 min', consumo: '≈ 120 mil tokens', recomendada: true }, { rotulo: 'Seguir', explica: 'y', tempo: 'x'.repeat(200), recomendada: false }] }))
+  await m.vigia.rodada()
+  const o = m.ler().opcoes
+  assert.equal(o[0].tempo, '≈ 25 min'); assert.equal(o[0].consumo, '≈ 120 mil tokens')
+  assert.ok(!o[1].tempo || o[1].tempo.length <= 40)
+})

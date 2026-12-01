@@ -245,7 +245,7 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
     ...(txt(o.fala, 600) ? { fala: txt(o.fala, 600) } : {}),
     ...(txt(o.conta, 20) ? { conta: txt(o.conta, 20) } : {}),
     checagens: lista(o.checagens).slice(0, 8).map((c) => ({ nome: txt(c.nome, 80), ok: c.ok === true, ...(txt(c.dica, 200) ? { dica: txt(c.dica, 200) } : {}) })).filter((c) => c.nome),
-    opcoes: lista(o.opcoes).slice(0, 4).map((c) => ({ rotulo: txt(c.rotulo, 80), explica: txt(c.explica, 200), recomendada: c.recomendada === true })).filter((c) => c.rotulo),
+    opcoes: lista(o.opcoes).slice(0, 4).map((c) => ({ rotulo: txt(c.rotulo, 80), explica: txt(c.explica, 200), ...(txt(c.tempo, 40) ? { tempo: txt(c.tempo, 40) } : {}), ...(txt(c.consumo, 40) ? { consumo: txt(c.consumo, 40) } : {}), recomendada: c.recomendada === true })).filter((c) => c.rotulo),
     acoes: (Array.isArray(o.acoes) ? o.acoes : []).filter((a): a is MomentoCelular['acoes'][number] => ACOES.includes(a as string)),
     ajuda: lista(o.ajuda).slice(-12).filter((t) => t.de === 'cliente' || t.de === 'atlas').map((t) => ({
       de: t.de as 'cliente' | 'atlas', texto: txt(t.texto, 1200),

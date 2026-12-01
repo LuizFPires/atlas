@@ -4839,5 +4839,9 @@
 "R$ 40 a 69": "US$ 40 to 69",
 "Imagem colada": "Pasted image",
 "Não consegui usar essa imagem. Mande um print em PNG, JPG ou WebP de até 20 MB, ou conte com palavras.": "I couldn't use that image. Send a PNG, JPG or WebP screenshot up to 20 MB, or describe it in words.",
-"Print copiado? Cole aqui com Ctrl+V ou arraste a imagem": "Copied a screenshot? Paste it here with Ctrl+V or drag the image in"
+"Print copiado? Cole aqui com Ctrl+V ou arraste a imagem": "Copied a screenshot? Paste it here with Ctrl+V or drag the image in",
+"Tempo: {0}": "Time: {0}",
+"Consumo: {0}": "Usage: {0}",
+"Tempo:": "Time:",
+"Consumo:": "Usage:"
 }

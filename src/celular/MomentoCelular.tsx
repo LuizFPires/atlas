@@ -42,7 +42,7 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
         <div className="cel-momento__opcoes" role="group" aria-label="Escolha como seguir">
           {m.opcoes.map((o) => (
             <button key={o.rotulo} type="button" disabled={indo} className={`cel-momento__opcao${o.recomendada ? ' cel-momento__opcao--rec' : ''}`} onClick={() => void fazer('decidir', { opcao: o.rotulo }, `Escolha enviada: “${o.rotulo}”. ${quando}`)}>
-              <b>{o.rotulo}{o.recomendada ? ' · recomendada' : ''}</b>{o.explica && <span>{o.explica}</span>}
+              <b>{o.rotulo}{o.recomendada ? ' · recomendada' : ''}</b>{o.explica && <span>{o.explica}</span>}{(o.tempo || o.consumo) && <span className="cel-momento__est">{o.tempo && <span>Tempo: {o.tempo}</span>}{o.tempo && o.consumo && ' · '}{o.consumo && <span>Consumo: {o.consumo}</span>}</span>}
             </button>
           ))}
         </div>

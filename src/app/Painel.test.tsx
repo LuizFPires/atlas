@@ -349,3 +349,16 @@ test('conta religada: a faixa diz que a obra continuou sozinha; "Publicar agora 
   await user.click(screen.getByRole('button', { name: 'Publicar agora ↑' }))
   expect(onPublicarAgora).toHaveBeenCalled()
 })
+
+// Luiz (01/12/2026): cada opção mostra o tempo e o consumo estimados.
+test('escolher como seguir: cada opção mostra o tempo e o consumo estimados', async () => {
+  const { fx } = montar('automatico', { sondagemMs: 30 })
+  fx.simular.vigia({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'A obra precisa que você escolha como seguir.', opcoes: [
+    { rotulo: 'Refazer o login', explica: 'Fica como o protótipo.', tempo: '≈ 25 min', consumo: '≈ 120 mil tokens', recomendada: true },
+    { rotulo: 'Manter só e-mail', explica: 'Mais rápido.', recomendada: false },
+  ] })
+  const grupo = await screen.findByRole('group', { name: 'Escolha como seguir' })
+  const botoes = within(grupo).getAllByRole('button')
+  expect(botoes[0]).toHaveTextContent('Tempo: ≈ 25 min · Consumo: ≈ 120 mil tokens')
+  expect(botoes[1]).not.toHaveTextContent('Tempo:')
+})

@@ -583,3 +583,14 @@ test('licença em português: nada muda na linha', async () => {
   assert.ok(!chamadas[0].args.includes('--append-system-prompt'))
   assert.match(fs.readFileSync(path.join(raiz, 'obra', 'regras.md'), 'utf8'), /português do Brasil/)
 })
+
+// Luiz (01/12/2026): toda escolha mostra o tempo e o consumo estimados de cada opção, e a recomendada é a de melhor resultado.
+test('opcoesDaFala: tempo e consumo estimados de cada opção, normalizados; estimativa estranha some', () => {
+  const { opcoesDaFala } = require('./construcao.cjs')
+  const r = opcoesDaFala('Parei no M4.\nOPÇÃO 1: Refazer o login com Google | Fica como o protótipo | ~25 min | ~120 mil tokens (recomendada)\nOPÇÃO 2: Manter só e-mail | Mais rápido, mas diferente do protótipo | 5 a 10 minutos | 30k tokens\nOPÇÃO 3: Trocar o banco | Muda tudo | 2 horas | 1,5 milhão de tokens\nOPÇÃO 4: Esperar | Nada muda | rapidinho | muitos')
+  assert.deepEqual(r[0], { rotulo: 'Refazer o login com Google', explica: 'Fica como o protótipo', tempo: '≈ 25 min', consumo: '≈ 120 mil tokens', recomendada: true })
+  assert.equal(r[1].tempo, '≈ 5–10 min'); assert.equal(r[1].consumo, '≈ 30 mil tokens')
+  assert.equal(r[2].tempo, '≈ 2 h'); assert.equal(r[2].consumo, '≈ 1,5 milhão de tokens')
+  assert.equal('tempo' in r[3], false); assert.equal('consumo' in r[3], false)
+  for (const o of opcoesDaFala('Preciso que você escolha como seguir.')) { assert.match(o.tempo, /^≈ /); assert.match(o.consumo, /^≈ .* tokens$/) }
+})
