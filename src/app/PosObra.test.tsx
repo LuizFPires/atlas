@@ -386,7 +386,7 @@ describe('"Não ficou assim" na mudança para conferir', () => {
   it('a pessoa conta o que ficou diferente e o Atlas ajusta a mesma mudança', async () => {
     const posobra = criarPosObraFixture()
     const { user } = montar({ posobra })
-    await user.click(await screen.findByRole('button', { name: 'Não ficou assim' }))
+    await user.click((await screen.findAllByRole('button', { name: 'Não ficou assim' }))[2])
     const caixa = screen.getByRole('region', { name: 'O que ficou diferente' })
     await user.type(within(caixa).getByRole('textbox'), 'o relatório não mostra a comissão do sábado')
     await user.click(within(caixa).getByRole('button', { name: /Ajustar esta mudança/ }))
@@ -413,4 +413,22 @@ test('enviar arquivo: programa é recusado com uma frase simples', async () => {
   await user.click(screen.getByRole('button', { name: 'Enviar arquivo' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/zip, planilha, PDF, Word ou texto/)
   expect(arquivos.guardados).toHaveLength(0)
+
+// Luiz (01/12/2026, tela do Rafael): o histórico mostrava só umas 8 palavras do pedido e o selo "No ar" mudava de altura.
+describe('histórico com o pedido inteiro', () => {
+  it('tocar no pedido mostra o texto inteiro e o que o Atlas combinou; tocar de novo fecha', async () => {
+    const { user } = montar()
+    const item = await screen.findByRole('button', { name: /Cor do botão de marcar/ })
+    expect(item).toHaveAttribute('aria-expanded', 'false')
+    await user.click(item)
+    expect(item).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(/quero o botão de marcar horário em verde, mais forte/)).toBeInTheDocument()
+    expect(screen.getByText('Trocar a cor do botão para o verde da marca')).toBeInTheDocument()
+    await user.click(item)
+    expect(screen.queryByText(/quero o botão de marcar horário em verde/)).not.toBeInTheDocument()
+  })
+  it('"Não ficou assim" também aparece na mudança que já está no ar', async () => {
+    montar()
+    expect(await screen.findAllByRole('button', { name: 'Não ficou assim' })).toHaveLength(3)
+  })
 })

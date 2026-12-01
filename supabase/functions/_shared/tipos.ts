@@ -375,6 +375,10 @@ export interface Store {
   eventosPoliticaDaObra(licencaId: string, obraId: string, desde: Date): Promise<EventoPolitica[]>
   /** politica_eventos WHERE criado_em >= desde ORDER BY criado_em DESC LIMIT n (painel). */
   eventosPoliticaRecentes(desde: Date, limite: number): Promise<EventoPolitica[]>
+  /** Travas recentes no admin: grava ignorando repetidas (licença+obra+tipo+em) e lê as desde uma data. */
+  registrarTravas(travas: TravaObra[]): Promise<void>
+  travasRecentes(desde: Date, limite: number): Promise<TravaObra[]>
+  apagarTravasAntes(licencaId: string, antes: Date): Promise<void>
   /** politica_obras da licença (inclui a linha '*' da licença inteira). */
   situacoesPolitica(licencaId: string): Promise<SituacaoPolitica[]>
   /** politica_obras WHERE situacao IN ('embargada','recusada') (painel). */
@@ -392,6 +396,9 @@ export interface Store {
 export type OndePolitica = 'ideia' | 'prototipo' | 'planilha' | 'posobra' | 'codigo' | 'engano'
 export interface ConviteTeste { codigo: string; licenca_id: string; obra_id: string; app_nome: string; grupo_url: string; optin_url: string; criado_em: Date }
 export interface Testador { codigo: string; nome: string; entrou_em: Date }
+export type TipoTrava = 'parada' | 'defeito' | 'pedido' | 'retomada'
+/** Uma parada do diário de uma obra (travas recentes no admin), já limpa pelo servidor. */
+export interface TravaObra { licenca_id: string; obra_id: string; obra_nome: string; tipo: TipoTrava; texto: string; em: Date }
 export interface EventoPolitica { licenca_id: string; obra_id: string; onde: OndePolitica; texto: string; criado_em: Date }
 export interface SituacaoPolitica { licenca_id: string; obra_id: string; situacao: 'embargada' | 'liberada' | 'mantida' | 'recusada'; desde: Date; decidido_por: string | null }
 

@@ -92,6 +92,8 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   const [naoFicouDe, setNaoFicouDe] = useState<PedidoAnterior | null>(null)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
   const [ajustandoMudanca, setAjustandoMudanca] = useState(false)
+  // Pedido aberto no histórico (o texto inteiro; o nome corta em 40 letras).
+  const [aberto, setAberto] = useState<string | null>(null)
   const [historico, setHistorico] = useState<PedidoAnterior[]>([])
   const [confirmar, setConfirmar] = useState<string | null>(null)
   const [controlando, setControlando] = useState(false)
@@ -398,10 +400,21 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           const verbo = h.status === 'para-conferir' ? 'Descartar' : 'Cancelar'
           return (
             <div key={h.id} className={`at-pos__hist${h.fila === 'agora' ? ' at-pos__hist--agora' : ''}${h.status === 'cancelada' || h.status === 'descartada' ? ' at-pos__hist--fora' : ''}`}>
-              <div><b>{textoDaObra(h.nome, 60)}</b><span className={`at-pos__st at-pos__st--${h.status}${h.fila ? ` at-pos__st--${h.fila}` : ''}`}>{rotuloDe(h)}</span></div>
+              <div>
+                {h.texto || h.combinado ? (
+                  <button type="button" className="at-pos__hist-nome" aria-expanded={aberto === h.id} onClick={() => setAberto((x) => (x === h.id ? null : h.id))}><b>{textoDaObra(h.nome, 60)}</b><span className="at-pos__hist-mais" aria-hidden="true">{aberto === h.id ? '▴' : '▾'}</span></button>
+                ) : <b>{textoDaObra(h.nome, 60)}</b>}
+                <span className={`at-pos__st at-pos__st--${h.status}${h.fila ? ` at-pos__st--${h.fila}` : ''}`}>{rotuloDe(h)}</span>
+              </div>
+              {aberto === h.id && (
+                <div className="at-pos__hist-todo">
+                  {h.texto && <><span className="at-pos__plano-rot">O QUE VOCÊ PEDIU</span><p>{textoDaObra(h.texto, 4000)}</p></>}
+                  {h.combinado && h.combinado.length > 0 && <><span className="at-pos__plano-rot">O QUE O ATLAS COMBINOU</span><p>{textoDaObra(h.combinado[0], 400)}</p><ol>{h.combinado.slice(1).map((c, i) => <li key={i}>{textoDaObra(c, 400)}</li>)}</ol></>}
+                </div>
+              )}
               <div className="at-pos__hist-pe">
                 <span>{h.data}</span>
-                {h.status === 'para-conferir' && posobra.naoFicou && naoFicouDe?.id !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando || ajustandoMudanca} onClick={() => { setNaoFicouDe(h); setNaoFicouTxt(''); setConfirmar(null); setRecadoHist(''); setAvisoHist('') }}>Não ficou assim</button>}
+                {(h.status === 'para-conferir' || h.status === 'no-ar') && posobra.naoFicou && naoFicouDe?.id !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando || ajustandoMudanca} onClick={() => { setNaoFicouDe(h); setNaoFicouTxt(''); setConfirmar(null); setRecadoHist(''); setAvisoHist('') }}>Não ficou assim</button>}
                 {pode && confirmar !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando} onClick={() => { setConfirmar(h.id); setRecadoHist(''); setAvisoHist('') }} aria-label={`${verbo} ${textoDaObra(h.nome, 60)}`}>{verbo}</button>}
               </div>
               {naoFicouDe?.id === h.id && (

@@ -563,3 +563,24 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro' }))
   })
 })
+
+// Travas recentes no admin (Luiz, 01/12/2026): as paradas do diário vão para o painel do Luiz, uma vez cada, sem o detalhe técnico.
+test('manda as paradas do diário da obra para o servidor, uma vez cada, só as dos últimos 7 dias e sem o detalhe', async () => {
+  const { ex, pontes, canal } = montar()
+  const enviadas: Array<Array<Record<string, unknown>>> = []
+  canal.travas = async (ev) => { enviadas.push(ev as unknown as Array<Record<string, unknown>>) }
+  await pontes.obras.criarSubpasta('barbearia')
+  const agora = Date.now()
+  const ha = (min: number) => new Date(agora - min * 60_000).toISOString()
+  pontes.painel.diario = async () => [
+    { em: ha(60 * 24 * 9), tipo: 'parada', texto: 'velha' },
+    { em: ha(30), tipo: 'trabalho', texto: 'trabalhando' },
+    { em: ha(20), tipo: 'parada', texto: 'Parou sem conseguir avançar.', detalhe: 'C:\\Users\\edu\\log.txt' },
+    { em: ha(10), tipo: 'defeito', texto: 'O Atlas tentou 3 vezes.' },
+  ]
+  await ex.publicarStatus()
+  await ex.publicarStatus(true)
+  expect(enviadas).toHaveLength(1)
+  expect(enviadas[0].map((e) => e.tipo)).toEqual(['parada', 'defeito'])
+  expect(enviadas[0][0]).toEqual({ obra_id: 'barbearia', obra_nome: 'barbearia', tipo: 'parada', texto: 'Parou sem conseguir avançar.', em: ha(20) })
+})
