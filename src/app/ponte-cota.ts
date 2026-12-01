@@ -5,6 +5,7 @@
 
 import { comoDado } from './ponte-estilo'
 import type { Plano } from './ponte-claude'
+import type { LinhaDiario } from './ponte-painel'
 
 export interface EstadoCota {
   /** A cota do plano acabou e a obra está esperando. */
@@ -23,6 +24,15 @@ export interface PonteCota {
   /** Continua a obra do ponto em que parou e avisa o celular. Sozinha: nunca depende de um clique do cliente. */
   retomar(pasta: string): Promise<void>
 }
+
+/** Quantas vezes a cota acabou nos últimos `dias` dias, pelas paradas do diário da obra (Eduardo, 01/12/2026: 11 vezes em 5 dias). */
+export function vezesQueACotaAcabou(linhas: readonly LinhaDiario[], agora: Date, dias = 7): number {
+  const desde = agora.getTime() - dias * 86_400_000
+  return linhas.filter((l) => l.tipo === 'parada' && /cota do (seu plano do )?Claude acabou/i.test(l.texto) && Date.parse(l.em) >= desde).length
+}
+
+/** A partir de quantas vezes na semana o Atlas explica que o Claude usado fora do Atlas gasta a mesma cota. */
+export const MUITAS_VEZES_COTA = 3
 
 /** Hora de volta no jeito de gente: "14h", "14h30". */
 export function horaDeVolta(iso: string | null): string | null {
