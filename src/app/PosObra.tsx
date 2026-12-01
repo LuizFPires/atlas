@@ -322,7 +322,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         {desenhando && <p className="at-pos__licenca" role="status">Desenhando como vai ficar… leva uns 2 a 5 minutos. Nada muda no seu sistema enquanto isso.</p>}
         {plano && previa && explicado && (
           <section className="at-pos__previa" aria-label="Como vai ficar">
-            <div className="at-pos__previa-topo"><span className="at-pos__plano-rot">COMO VAI FICAR · DESENHO {nDesenho}</span><span className="at-pos__previa-nota">Desenho {nDesenho}. Confira antes: o Atlas só constrói depois do seu OK.</span></div>
+            <div className="at-pos__previa-topo"><span className="at-pos__plano-rot">COMO VAI FICAR · DESENHO {nDesenho}</span><span className="at-pos__previa-nota">Confira antes: o Atlas só constrói depois do seu OK.</span></div>
             {previa.telas.length === 0 && <span className="at-pos__previa-nota">O desenho não mudou nenhuma tela. Peça um ajuste dizendo o que você quer ver.</span>}
             {previa.telas.map((t) => <ParPrevia key={t.id} tela={t} />)}
             {ajustandoDesenho ? (

@@ -365,7 +365,7 @@ describe('prévia desenhada antes de construir', () => {
     await user.click(within(quadro).getByRole('button', { name: 'Ajustar o desenho' }))
     await user.type(within(quadro).getByLabelText('O que mudar no desenho'), 'setas maiores')
     await user.click(within(quadro).getByRole('button', { name: 'Redesenhar' }))
-    expect(await within(quadro).findByText(/Desenho 2/)).toBeInTheDocument()
+    expect(await within(quadro).findByText(/DESENHO 2/)).toBeInTheDocument()
     await user.click(within(quadro).getByRole('button', { name: 'Desistir' }))
     expect(screen.queryByRole('region', { name: 'Como vai ficar' })).not.toBeInTheDocument()
     expect(await posobra.previaPendente!('x')).toBeNull()

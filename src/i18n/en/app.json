@@ -4872,7 +4872,6 @@
 "Tem um exemplo? Mande um print de um app que faz do jeito que você quer: o Atlas desenha igual.": "Have an example? Send a screenshot of an app that does it the way you want: Atlas draws it the same way.",
 "Desenhando como vai ficar… leva uns 2 a 5 minutos. Nada muda no seu sistema enquanto isso.": "Drawing how it will look… takes about 2 to 5 minutes. Nothing changes in your system meanwhile.",
 "COMO VAI FICAR · DESENHO": "HOW IT WILL LOOK · DRAWING",
-". Confira antes: o Atlas só constrói depois do seu OK.": ". Check it first: Atlas only builds after your OK.",
 "O desenho não mudou nenhuma tela. Peça um ajuste dizendo o que você quer ver.": "The drawing didn't change any screen. Ask for an adjustment saying what you want to see.",
 "Ex.: as setas maiores e a foto ocupando a tela toda": "E.g.: bigger arrows and the photo filling the whole screen",
 "Está assim, pode construir →": "Looks right, go ahead and build →",
@@ -4893,5 +4892,6 @@
 "Essa mudança não está mais esperando você conferir (já foi para o ar ou foi descartada).": "This change is no longer waiting for you to check (it went live or was discarded).",
 "Peça uma mudança nova contando o que você quer.": "Ask for a new change saying what you want.",
 "O Atlas não achou essa mudança na lista.": "Atlas couldn't find this change in the list.",
-"Abra a lista de pedidos de novo e escolha a mudança outra vez.": "Open the request list again and pick the change once more."
+"Abra a lista de pedidos de novo e escolha a mudança outra vez.": "Open the request list again and pick the change once more.",
+"Confira antes: o Atlas só constrói depois do seu OK.": "Check it first: Atlas only builds after your OK."
 }
