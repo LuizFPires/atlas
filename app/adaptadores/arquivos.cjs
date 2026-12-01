@@ -21,11 +21,16 @@ const EXTENSOES = {
   manual: ['pdf', 'md', 'txt', 'png', 'jpg', 'jpeg', 'webp'],
   'design-system': ['md'],
   planilha: ['xlsx', 'xlsm', 'xls', 'csv'],
+  // Eduardo (01/12/2026): o arquivo que a obra precisa e o Atlas não consegue baixar sozinho (zip do SINAPI, tabela, contrato).
+  // Só formatos de dado: nada que execute (sem exe, script, html).
+  documento: ['zip', 'pdf', 'xlsx', 'xlsm', 'xls', 'csv', 'txt', 'json', 'xml', 'docx', 'doc', 'odt', 'ods', 'md', 'png', 'jpg', 'jpeg', 'webp'],
 }
-const DESTINOS = ['estilo/referencias', 'estilo/identidade', 'marca', 'posobra/prints', 'raiz', 'planilha']
+const DESTINOS = ['estilo/referencias', 'estilo/identidade', 'marca', 'posobra/prints', 'raiz', 'planilha', 'arquivos']
 const TAMANHO_MAXIMO = 20 * 1024 * 1024
 // Planilha (começar por uma planilha, X1): até 50 MB; o raio-X tem limites próprios (planilha.cjs).
-const TAMANHO_POR_TIPO = { planilha: 50 * 1024 * 1024 }
+const TAMANHO_POR_TIPO = { planilha: 50 * 1024 * 1024, documento: 200 * 1024 * 1024 }
+// O destino 'arquivos' é a pasta arquivos-do-cliente da obra, sempre fora do git (pode ser grande e é dado do cliente).
+const PASTA_DO_DESTINO = { arquivos: 'arquivos-do-cliente' }
 const maximoDe = (tipo) => TAMANHO_POR_TIPO[tipo] ?? TAMANHO_MAXIMO
 const PASTA_OK = /^[a-z0-9][a-z0-9-]*$/
 
@@ -83,15 +88,19 @@ function criarArquivos({ raiz, dialog, janela = () => null }) {
       if (!extensaoPermitida(a.tipo, a.nome)) throw new Error('tipo-nao-aceito')
       if (destino === 'raiz' && extensaoDe(a.nome) !== 'md') throw new Error('tipo-nao-aceito')
       if (destino === 'planilha' && a.tipo !== 'planilha') throw new Error('tipo-nao-aceito')
+      if ((destino === 'arquivos') !== (a.tipo === 'documento')) throw new Error('tipo-nao-aceito')
       const st = infoDaOrigem(a.origem)
       if (st.size > maximoDe(a.tipo)) throw new Error('grande-demais')
       // A obra precisa existir (criada por PonteObras); as subpastas internas são criadas uma a uma, sem recursive.
       const pastaObra = caminhoSeguro(raiz, pasta)
       if (!fs.existsSync(pastaObra)) throw new Error('pasta-invalida')
       let dir = pastaObra
-      for (const parte of destino === 'raiz' ? [] : destino.split('/')) {
+      for (const parte of destino === 'raiz' ? [] : (PASTA_DO_DESTINO[destino] ?? destino).split('/')) {
         dir = caminhoSeguro(raiz, path.relative(raiz, path.join(dir, parte)))
         try { fs.mkdirSync(dir) } catch (e) { if (e.code !== 'EEXIST') throw e }
+      }
+      if (destino === 'arquivos') {
+        try { criarArquivoExclusivo(caminhoSeguro(raiz, path.relative(raiz, path.join(dir, '.gitignore'))), '*\n') } catch (e) { if (e.code !== 'EEXIST') throw e }
       }
       const seguro = nomeArquivoSeguro(a.nome)
       const ext = extensaoDe(seguro)

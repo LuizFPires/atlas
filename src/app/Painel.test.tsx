@@ -1,3 +1,4 @@
+import { criarArquivosFixture, type PonteArquivos } from './ponte-arquivos'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
@@ -9,13 +10,13 @@ const obra = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda' }
 const agora = () => new Date(2026, 10, 18, 14, 40)
 const PCT = /^54,\d\d%$/
 
-const montar = (modo: ModoObra | null = 'automatico', opcoes: { painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: () => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void } = {}) => {
+const montar = (modo: ModoObra | null = 'automatico', opcoes: { arquivos?: PonteArquivos; painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: () => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void } = {}) => {
   const fx = criarPainelFixture({ agora, endereco: opcoes.endereco })
   const painel = opcoes.painel ?? fx
   const modos = opcoes.modos ?? criarModoObraFixture(modo ? { [obra.pasta]: modo } : {})
   const onPublicar = vi.fn()
   const user = userEvent.setup()
-  render(<TemaProvider><Painel obra={obra} painel={painel} modos={modos} onPublicar={onPublicar} onPedirAjuda={opcoes.onPedirAjuda} onLigarContas={opcoes.onLigarContas} onVerMax={opcoes.onVerMax} onVerCronograma={opcoes.onVerCronograma} sondagemMs={opcoes.sondagemMs ?? 0} /></TemaProvider>)
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={modos} onPublicar={onPublicar} onPedirAjuda={opcoes.onPedirAjuda} onLigarContas={opcoes.onLigarContas} onVerMax={opcoes.onVerMax} onVerCronograma={opcoes.onVerCronograma} arquivos={opcoes.arquivos} sondagemMs={opcoes.sondagemMs ?? 0} /></TemaProvider>)
   return { fx, user, onPublicar, modos }
 }
 
@@ -309,6 +310,20 @@ test('escolher como seguir: as opções aparecem como botões claros, a recomend
   expect(botoes[0]).toHaveTextContent('A equipe corrige o que os revisores apontaram.')
   await user.click(botoes[1])
   expect(fx.chamadas).toContain('decidir:Seguir para a próxima etapa')
+})
+
+// Eduardo (01/12/2026): o Atlas pedia o zip do SINAPI (o site da Caixa barrava o robô) e ele não tinha onde entregar.
+test('precisa de você: dá para enviar um arquivo para a obra ali mesmo, e o Atlas confirma o que recebeu', async () => {
+  const arquivos = criarArquivosFixture()
+  arquivos.fila.push({ nome: 'SINAPI_MG.zip', tamanho: 5000 })
+  const { fx, user } = montar('automatico', { sondagemMs: 30, arquivos })
+  fx.simular.vigia({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'Só falta uma coisa que só você pode fazer.', fala: 'Baixe a tabela do SINAPI de MG no site da Caixa e envie o zip pelo botão Enviar arquivo.', opcoes: [
+    { rotulo: 'Pronto, já fiz e funcionou', explica: 'A obra segue.', recomendada: true },
+    { rotulo: 'Fiz, mas deu erro', explica: 'O Atlas olha o que houve.', recomendada: false },
+  ] })
+  await user.click(await screen.findByRole('button', { name: 'Enviar arquivo' }))
+  expect(await screen.findByText(/Recebido: sinapi-mg\.zip/)).toBeInTheDocument()
+  expect(arquivos.guardados[0]).toMatch(/arquivos-do-cliente.sinapi-mg\.zip$/)
 })
 
 // M54 (Guilherme, 25/11/2026): "Continuar" com outra obra trabalhando respondia "Não consegui fazer isso agora".

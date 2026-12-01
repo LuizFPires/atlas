@@ -4893,5 +4893,13 @@
 "Peça uma mudança nova contando o que você quer.": "Ask for a new change saying what you want.",
 "O Atlas não achou essa mudança na lista.": "Atlas couldn't find this change in the list.",
 "Abra a lista de pedidos de novo e escolha a mudança outra vez.": "Open the request list again and pick the change once more.",
-"Confira antes: o Atlas só constrói depois do seu OK.": "Check it first: Atlas only builds after your OK."
+"Confira antes: o Atlas só constrói depois do seu OK.": "Check it first: Atlas only builds after your OK.",
+"Esse tipo de arquivo eu não aceito. Mande um zip, planilha, PDF, Word ou texto.": "I can't accept this type of file. Send a zip, spreadsheet, PDF, Word or text file.",
+"Esse arquivo passa de 200 MB. Mande só a parte que a obra precisa (por exemplo, a tabela do seu estado).": "This file is over 200 MB. Send only the part the project needs (for example, the table for your state).",
+"Não consegui pegar esse arquivo. Tente de novo.": "I couldn't get this file. Try again.",
+"Arquivo junto:": "File attached:",
+"Enviar arquivo": "Send a file",
+"Esse arquivo passa de 200 MB. Mande só a parte que a obra precisa.": "This file is over 200 MB. Send only the part the project needs.",
+"Recebido:": "Received:",
+". O Atlas usa na obra quando você seguir.": ". Atlas will use it in the project when you continue."
 }

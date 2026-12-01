@@ -393,3 +393,24 @@ describe('"Não ficou assim" na mudança para conferir', () => {
     expect(await screen.findByText(/Ajuste: Relatório de comissão/)).toBeInTheDocument()
   })
 })
+
+// Eduardo (01/12/2026): o site da Caixa barrava o Atlas e ele não tinha como entregar o zip do SINAPI para a obra.
+test('enviar arquivo: zip vai para arquivos-do-cliente e segue junto com o pedido, mesmo sem texto', async () => {
+  const posobra = criarPosObraFixture()
+  const espia = vi.spyOn(posobra, 'entender')
+  const { user, arquivos } = montar({ posobra })
+  arquivos.fila.push({ nome: 'SINAPI_MG_202510.zip', tamanho: 80 * 1024 * 1024 })
+  await user.click(screen.getByRole('button', { name: 'Enviar arquivo' }))
+  expect(await screen.findByText(/Arquivo junto: sinapi-mg-202510\.zip/)).toBeInTheDocument()
+  expect(arquivos.guardados[0]).toMatch(/agenda-da-barbearia-do-ze.arquivos-do-cliente.sinapi-mg-202510\.zip$/)
+  await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
+  expect(espia.mock.calls[0][1]).toMatchObject({ arquivos: ['sinapi-mg-202510.zip'] })
+})
+
+test('enviar arquivo: programa é recusado com uma frase simples', async () => {
+  const { user, arquivos } = montar()
+  arquivos.fila.push({ nome: 'instalar.exe', tamanho: 1000 })
+  await user.click(screen.getByRole('button', { name: 'Enviar arquivo' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/zip, planilha, PDF, Word ou texto/)
+  expect(arquivos.guardados).toHaveLength(0)
+})

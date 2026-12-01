@@ -2,10 +2,10 @@
 // O diálogo de escolher arquivo e a cópia para a subpasta da obra (C:\Users\<nome>\Atlas\Obras\<obra>\...) ficam atrás desta porta,
 // SEMPRE dentro da raiz permitida. Nunca guarda segredo. O adaptador real (dialog.showOpenDialog + fs.copyFile no Electron) é pendência de /entregar.
 
-export type TipoArquivo = 'imagem' | 'logo' | 'cores' | 'manual' | 'design-system' | 'planilha'
+export type TipoArquivo = 'imagem' | 'logo' | 'cores' | 'manual' | 'design-system' | 'planilha' | 'documento'
 
 /** Onde, dentro da subpasta da obra, o arquivo é guardado. */
-export type Destino = 'estilo/referencias' | 'estilo/identidade' | 'marca' | 'posobra/prints' | 'raiz' | 'planilha'
+export type Destino = 'estilo/referencias' | 'estilo/identidade' | 'marca' | 'posobra/prints' | 'raiz' | 'planilha' | 'arquivos'
 
 export interface ArquivoEscolhido {
   nome: string
@@ -41,9 +41,16 @@ export const EXTENSOES: Record<TipoArquivo, readonly string[]> = {
   manual: ['pdf', 'md', 'txt', 'png', 'jpg', 'jpeg', 'webp'],
   'design-system': ['md'],
   planilha: ['xlsx', 'xlsm', 'xls', 'csv'],
+  // Eduardo (01/12/2026): o arquivo que a obra precisa e o Atlas não consegue baixar sozinho. Só formatos de dado.
+  documento: ['zip', 'pdf', 'xlsx', 'xlsm', 'xls', 'csv', 'txt', 'json', 'xml', 'docx', 'doc', 'odt', 'ods', 'md', 'png', 'jpg', 'jpeg', 'webp'],
 }
 
 export const TAMANHO_MAXIMO = 20 * 1024 * 1024
+/** Planilha até 50 MB; documento do cliente (zip do SINAPI etc.) até 200 MB. Espelha app/adaptadores/arquivos.cjs. */
+export const TAMANHO_POR_TIPO: Partial<Record<TipoArquivo, number>> = { planilha: 50 * 1024 * 1024, documento: 200 * 1024 * 1024 }
+export const tamanhoMaximoDe = (tipo: TipoArquivo) => TAMANHO_POR_TIPO[tipo] ?? TAMANHO_MAXIMO
+/** Pasta da obra de cada destino, quando difere do nome do destino. arquivos-do-cliente fica fora do git. */
+const PASTA_DO_DESTINO: Partial<Record<Destino, string>> = { arquivos: 'arquivos-do-cliente' }
 
 export const extensaoDe = (nome: string) => (nome.includes('.') ? nome.slice(nome.lastIndexOf('.') + 1).toLowerCase() : '')
 
@@ -69,7 +76,7 @@ export function nomeArquivoSeguro(nome: string): string {
 export function caminhoNaObra(raiz: string, pasta: string, destino: Destino, nomeFinal: string): string {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(pasta)) throw new Error('pasta-invalida')
   if (!/^[a-z0-9][a-z0-9.-]*$/.test(nomeFinal) || nomeFinal.includes('..')) throw new Error('nome-invalido')
-  const partes = destino === 'raiz' ? [] : destino.split('/')
+  const partes = destino === 'raiz' ? [] : (PASTA_DO_DESTINO[destino] ?? destino).split('/')
   return [raiz, pasta, ...partes, nomeFinal].join('\\')
 }
 
@@ -101,6 +108,7 @@ const EXEMPLO: Record<TipoArquivo, string> = {
   manual: 'manual-da-marca.pdf',
   'design-system': 'design-system.md',
   planilha: 'compras-2026.xlsx',
+  documento: 'tabela-de-precos.zip',
 }
 
 /** Mock do modo fixture: não toca no disco. */
@@ -122,7 +130,7 @@ export function criarArquivosFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Arq
       const a = fila.length ? fila.shift()! : { nome: EXEMPLO[tipo], tamanho: 120_000 }
       if (a === null) return null
       if (!extensaoPermitida(tipo, a.nome)) throw new Error('tipo-nao-aceito')
-      if (a.tamanho > TAMANHO_MAXIMO) throw new Error('grande-demais')
+      if (a.tamanho > tamanhoMaximoDe(tipo)) throw new Error('grande-demais')
       return { ...a, token: registrar(tipo, a) }
     },
     async guardar(pasta, destino, token) {
@@ -130,7 +138,8 @@ export function criarArquivosFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Arq
       if (!a) throw new Error('token-invalido')
       // Revalida: o que vale é o que a porta guardou ao escolher, nunca o que o renderer diz.
       if (!extensaoPermitida(a.tipo, a.nome)) throw new Error('tipo-nao-aceito')
-      if (a.tamanho > TAMANHO_MAXIMO) throw new Error('grande-demais')
+      if (a.tamanho > tamanhoMaximoDe(a.tipo)) throw new Error('grande-demais')
+      if ((destino === 'arquivos') !== (a.tipo === 'documento')) throw new Error('tipo-nao-aceito')
       if (destino === 'raiz' && extensaoDe(a.nome) !== 'md') throw new Error('tipo-nao-aceito')
       const prefixo = caminhoNaObra(raiz, pasta, destino, 'x').slice(0, -1)
       const existentes = guardados.filter((g) => g.startsWith(prefixo)).map((g) => g.slice(prefixo.length))
