@@ -355,6 +355,21 @@ describe('tudo pelo celular', () => {
     expect(m.mudanca!.previa!.telas[1].length).toBeLessThanOrEqual(60)
   })
 
+  // Luiz (01/12/2026): no celular, tocar no pedido mostra o texto inteiro.
+  test('pedido de mudança: tocar mostra o texto inteiro do cliente', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const longo = 'a pré visualização das imagens não está aparecendo quando eu faço a pesquisa, quero igual ao Google Imagens'
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [{ id: 'p1', nome: 'a pré visualização das imagens não', status: 'no-ar', fila: null, podeCancelar: false, podeDescartar: false, texto: longo }] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    const mud = await screen.findByRole('region', { name: 'Pedir mudança' })
+    expect(within(mud).queryByText(longo)).not.toBeInTheDocument()
+    await userEvent.click(within(mud).getByRole('button', { name: 'a pré visualização das imagens não' }))
+    expect(within(mud).getByText(longo)).toBeInTheDocument()
+    expect(within(mud).getByRole('button', { name: 'Não ficou assim' })).toBeInTheDocument()
+  })
+
   test('ocorrência: o passo a passo aparece e a chave vai trancada; "Fazer depois" adia', async () => {
     const ocorrencia = { id: 2, titulo: 'Conecte o WhatsApp da barbearia', motivo: 'Só você pode criar a chave.', minutos: 5, passos: [{ titulo: 'Abra o Meta Business', desc: '' }], campo: { rotulo: 'Chave do WhatsApp', dica: 'Começa com EAA' } }
     const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: 'A obra precisa de uma coisa que só você pode fazer.', texto: '', acoes: ['ajuda'], ajuda: [], ocorrencia } } })
@@ -559,3 +574,4 @@ test('lerMomento leva o tempo e o consumo de cada opção (curtos) até o celula
   expect(m.opcoes![0]).toMatchObject({ tempo: '≈ 25 min', consumo: '≈ 120 mil tokens' })
   expect((m.opcoes![1].tempo ?? '').length).toBeLessThanOrEqual(40)
 })
+
