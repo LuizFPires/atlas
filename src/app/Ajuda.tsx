@@ -140,7 +140,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
       setFechado(true)
       setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: r.naFila
         ? 'Combinado. A obra está trabalhando agora: assim que terminar a parte que está fazendo agora, o Atlas começa esta correção sozinho, antes de qualquer outra coisa. Você acompanha no painel da obra.'
-        : 'Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa. Você acompanha no painel da obra e eu aviso quando ficar pronto para conferir.' }])
+        : 'Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa. Você acompanha no painel da obra; quando ficar pronto, a correção aparece para você conferir em Pedir mudança.' }])
     } catch (e) {
       setCorrigindo('nao')
       setAviso(e instanceof Error && e.message === 'politica-bloqueado' ? 'Esse pedido o Atlas não faz (é um sistema que constrói sistemas).' : textoDaTrava(e, 'Não consegui começar a correção.'))

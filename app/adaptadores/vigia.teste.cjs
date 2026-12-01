@@ -126,11 +126,12 @@ function montarSeguir({ modo = 'automatico', plan = '## Milestone 1 — Base\npe
   fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'estado.json'), JSON.stringify({ versao: 1, ...estado }))
   let t = Date.UTC(2026, 10, 24, 14, 0)
   const religadas = []
+  const linhasDiario = []
   fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), JSON.stringify({ estado: 'parou', motivo: 'concluiu', desde: new Date(t - 40 * 60_000).toISOString(), fimEm: new Date(t).toISOString() }))
-  const vigia = criarVigia({ raiz, construcao: { linha: { rodando: () => false, religar: (p) => religadas.push(p) } }, garantirKit: async () => {}, listar: async () => ['obra'], agora: () => new Date(t), ...(preCondicoes ? { preCondicoes } : {}), ...(correcoes ? { correcoes } : {}) })
+  const vigia = criarVigia({ raiz, construcao: { linha: { rodando: () => false, religar: (p) => religadas.push(p) } }, garantirKit: async () => {}, listar: async () => ['obra'], agora: () => new Date(t), ...(preCondicoes ? { preCondicoes } : {}), ...(correcoes ? { correcoes } : {}), diario: { registrar: (_dir, l) => linhasDiario.push(l) } })
   const concluiu = () => fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), JSON.stringify({ estado: 'parou', motivo: 'concluiu', desde: new Date(t - 40 * 60_000).toISOString(), fimEm: new Date(t).toISOString() }))
   const avancar = () => fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8').replace('- [ ]', '- [x]'))
-  return { vigia, religadas, passar: (ms) => { t += ms }, concluiu, avancar }
+  return { vigia, religadas, diario: linhasDiario, passar: (ms) => { t += ms }, concluiu, avancar }
 }
 
 test('economia: turno que terminou sem avançar nada não é religado na hora; no segundo seguido, pede você', async () => {
@@ -331,4 +332,10 @@ test('correção da Ajuda na fila: com a linha parada, o vigia aplica a correç�
   assert.equal(m.religadas.length, 0) // quem religa é a própria correção
   m.passar(60_000); await m.vigia.rodada()
   assert.deepEqual(aplicadas, ['obra'])
+})
+
+test('correção da Ajuda que não entrou: o diário conta, em palavras simples', async () => {
+  const m = montarSeguir({ correcoes: { pendente: () => true, aplicar: async () => { throw new Error('correcao-nao-entrou') } } })
+  m.passar(60_000); await m.vigia.rodada()
+  assert.ok(m.diario.some((l) => l.tipo === 'defeito' && /correção que você pediu na Ajuda/.test(l.texto)))
 })

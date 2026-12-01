@@ -390,7 +390,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           const conv = (conversasAjuda.get(ped.obra_id) ?? []).map((t) => { const x = { ...t }; delete x.corrigir; return x })
           conv.push({ de: 'atlas', texto: r.naFila
             ? 'Combinado. A obra está trabalhando agora: assim que terminar a parte que está fazendo agora, o Atlas começa esta correção sozinho, antes de qualquer outra coisa.'
-            : 'Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa. Eu aviso quando ficar pronto para conferir.' })
+            : 'Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa. Quando ficar pronto, a correção aparece para você conferir na obra.' })
           conversasAjuda.set(ped.obra_id, conv.slice(-12))
           return publicarStatus(true)
         }
@@ -405,9 +405,11 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         // O Atlas é a solução: o que precisa mexer na obra (ou que a Ajuda não resolveu conversando) vira "Pode corrigir".
         const oQue = r.corrigir || (r.naoResolvido ? SEM_CAUSA_AJUDA : '')
         const turnos = [...conversa.map((x) => ({ de: x.de, texto: x.texto })), { de: 'atlas' as const, texto: r.texto }]
-        if (oQue && p.posobra) ofertasAjuda.set(ped.obra_id, { oQue, turnos })
+        // Só com a obra já em construção (antes disso, o ajuste é no protótipo).
+        const comPlano = !!oQue && !!p.posobra && ((await p.painel.ler(o.pasta).catch(() => null))?.tarefas ?? 0) > 0
+        if (comPlano) ofertasAjuda.set(ped.obra_id, { oQue, turnos })
         for (const t of conversa) delete t.corrigir
-        conversa.push({ de: 'atlas', texto: [r.texto, r.depois].filter(Boolean).join(' '), ...(r.passos?.length ? { passos: r.passos } : {}), ...(r.pagina ? { pagina: urlDaPagina(r.pagina) } : {}), ...(oQue && p.posobra ? { corrigir: true } : {}) })
+        conversa.push({ de: 'atlas', texto: [r.texto, r.depois].filter(Boolean).join(' '), ...(r.passos?.length ? { passos: r.passos } : {}), ...(r.pagina ? { pagina: urlDaPagina(r.pagina) } : {}), ...(comPlano ? { corrigir: true } : {}) })
         conversasAjuda.set(ped.obra_id, conversa.slice(-12))
         // Projeto ainda sem construção (não tem momento no status): a resposta vai num momento só dele.
         if (!ultimoMomento.has(ped.obra_id)) await publicarMomento(ped.obra_id, { nivel: 'defeito', selo: 'Com defeito', rotulo: 'DEU ERRO', titulo: 'Este passo não terminou no notebook.', texto: ultimoErro.get(ped.obra_id) ?? '', acoes: ['ajuda'] }, true)

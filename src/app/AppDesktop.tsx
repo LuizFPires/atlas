@@ -287,6 +287,15 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     }
   }, [painel, cota, ocorrencias, ponte])
   const pontePainel = pontesObra.painel
+  // "Pode corrigir" na Ajuda só quando a obra já tem plano de construção (antes disso, o ajuste é no protótipo).
+  const [obraComPlano, setObraComPlano] = useState<string | null>(null)
+  const pastaAjudaAberta = painelAjuda?.contexto.pasta
+  useEffect(() => {
+    if (!pastaAjudaAberta) return
+    let vivo = true
+    pontePainel.ler(pastaAjudaAberta).then((e) => { if (vivo) setObraComPlano(e && e.tarefas > 0 ? pastaAjudaAberta : null) }, () => { if (vivo) setObraComPlano(null) })
+    return () => { vivo = false }
+  }, [pastaAjudaAberta, pontePainel])
   const pastaAtual = obraAtual?.pasta
   // O que o sistema tem (quadro CapUsar, 29/11/2026): o registro gravado ao começar a obra.
   const lerCapacidades = useCallback(() => (pastaAtual && pontesModo.construcao.capacidades ? pontesModo.construcao.capacidades(pastaAtual) : Promise.resolve(null)), [pastaAtual, pontesModo])
@@ -483,7 +492,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     if (o.etapa === 'telas' && pontePrototipo.adotarImportado) { void pontePrototipo.adotarImportado(o.pasta).catch(() => {}).finally(() => setFluxo('telas')); return }
     setFluxo(o.etapa)
   }
-  const painelDeAjuda = painelAjuda ? <Ajuda key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} onFechar={() => { setPainelAjuda(null); setFotoCelular(null) }} /> : null
+  const painelDeAjuda = painelAjuda ? <Ajuda key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} onFechar={() => { setPainelAjuda(null); setFotoCelular(null) }} /> : null
   // Pagou: o cartão já virou "Licença ativa" e a tela de compra some sozinha.
   const compra = emailCompra && !licencaNoApp.pagou ? <ComprarAtlas aberto email={emailCompra} onFechar={() => setEmailCompra(null)} iniciar={iniciarCompraPeloApp} abrirPagamento={abrirPagamento} onPagamentoAberto={licencaNoApp.esperarPagamento} /> : null
   const com = (n: ReactNode) => <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoModelo.Provider value={modeloNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{compra}{painelDeAjuda ? null : <StatusVoz />}</ContextoLicenca.Provider></ContextoModelo.Provider></ContextoPlano.Provider></ContextoConectarClaude.Provider></ProvedorIdioma>

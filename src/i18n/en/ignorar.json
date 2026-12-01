@@ -787,5 +787,7 @@
 "Pedido feito na Ajuda do Atlas.",
 "O cliente disse:",
 "O que a Ajuda do Atlas viu e o que precisa mudar na obra: {0}",
-"A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija."
+"A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.",
+"Olhei o código da sua obra e achei a causa: as miniaturas vêm de um endereço que o sistema ainda não aceita, então a imagem volta vazia. Isso não é com você: é ajuste no sistema.",
+"O proxy /api/miniatura só aceita upload.wikimedia.org, mas a busca devolve miniaturas de thumb.wikimedia.org (resposta 400). Aceitar os dois endereços e testar a busca com dados reais."
 ]

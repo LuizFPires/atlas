@@ -41,7 +41,15 @@ function lerPlano(raiz) {
     pesoTotal += m.peso; pesoFeito += m.peso * frac;
     tarefas += m.total; feitas += m.feitas;
   }
-  const proximo = milestones.find(m => m.status !== 'concluido') || null;
+  // Correção pedida na Ajuda do Atlas (01/12/2026): algo quebrado que o cliente vê agora vem antes dos pendentes, sem largar o
+  // milestone que está no meio (tarefa já feita ou ciclo do roteiro aberto, etapas 1 a 3).
+  const primeiro = milestones.find(m => m.status !== 'concluido') || null;
+  const correcao = milestones.find(m => m.status === 'pendente' && /^Corre[çc][ãa]o pela Ajuda\b/i.test(m.titulo)) || null;
+  const rot = lerRoteiro(raiz);
+  const nRot = rot && /^M?(\d+)$/i.test(String(rot.milestone || '')) ? Number(String(rot.milestone).replace(/\D/g, '')) : null;
+  const noMeio = (nRot && Number(rot.etapa_concluida) >= 1 && Number(rot.etapa_concluida) <= 3 && milestones.find(m => m.n === nRot && m.status !== 'concluido')) ||
+    (primeiro && primeiro.status === 'andamento' ? primeiro : null);
+  const proximo = noMeio || correcao || primeiro;
   const pctTotal = pesoTotal ? Math.round((pesoFeito / pesoTotal) * 1000) / 10 : 0;
   // Rodada (ampliação): .canteiro/rodada.json {nome, inicio, desde} faz o avanço contar só a partir do milestone `inicio`
   const rodada = lerRodada(raiz);

@@ -406,7 +406,12 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       let p
       try { p = pedidoValido(pasta, primeira.pedido) } catch { gravarAtomico(arquivoFila(pasta), JSON.stringify(resto) + '\n'); return false }
       const pl = { ...primeira.plano, contasNovas: contasNovasDe(primeira.plano && primeira.plano.contasNovas) }
-      await registrar(pasta, p, pl, { correcao: true })
+      try { await registrar(pasta, p, pl, { correcao: true }) } catch (e) {
+        // Passageiro (obra trabalhando, Claude fora, cota): fica na fila e tenta de novo. O resto não vai passar: sai e avisa.
+        if (e && /^(ja-rodando|claude-)/.test(String(e.message))) throw e
+        gravarAtomico(arquivoFila(pasta), JSON.stringify(resto) + '\n')
+        throw new Error('correcao-nao-entrou')
+      }
       gravarAtomico(arquivoFila(pasta), JSON.stringify(resto) + '\n')
       return true
     },

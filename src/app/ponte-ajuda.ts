@@ -216,6 +216,10 @@ export function criarAjudaFixture(): AjudaFixture {
         }
         return normalizarResposta({ texto: 'Vamos por outro caminho. Na mesma tela, escolha "All repositories" (quer dizer "Todas as pastas") e clique em Save.', passos: ['Escolha "All repositories".', 'Clique em Save.'], traducoes: [{ en: 'All repositories', pt: 'Todas as pastas' }], pagina: 'github-apps' })
       }
+      // Demonstração da correção na obra (01/12/2026): algo que não funciona no sistema vira "Pode corrigir".
+      if (contexto.pasta && /n[ãa]o (funciona|aparece|abre|carrega)|quebrou|sumiu|n[ãa]o mostra/i.test(mensagem)) {
+        return normalizarResposta({ texto: 'Olhei o código da sua obra e achei a causa: as miniaturas vêm de um endereço que o sistema ainda não aceita, então a imagem volta vazia. Isso não é com você: é ajuste no sistema.', corrigir: 'O proxy /api/miniatura só aceita upload.wikimedia.org, mas a busca devolve miniaturas de thumb.wikimedia.org (resposta 400). Aceitar os dois endereços e testar a busca com dados reais.' })
+      }
       return normalizarResposta({ texto: 'Entendi. Vou olhar o que aconteceu e já te digo o próximo passo. Se puder, mande um print da tela.' })
     },
     async tirarPrint() { return { url: 'atlas.local/tela', titulo: 'Tela do Atlas' } },

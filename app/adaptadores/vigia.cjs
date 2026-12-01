@@ -146,7 +146,10 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       if (tem) {
         try {
           if (await correcoes.aplicar(pasta)) { zerar(pasta); anotar(pasta, 'retomada', 'Começou a correção que você pediu na Ajuda do Atlas.'); return }
-        } catch { /* tenta na próxima rodada */ }
+        } catch (e) {
+          if (e && e.message === 'correcao-nao-entrou') anotar(pasta, 'defeito', 'Não consegui começar a correção que você pediu na Ajuda do Atlas. Conte de novo na Ajuda o que aconteceu, que o Atlas tenta outra vez.')
+          /* o resto é passageiro: tenta na próxima rodada */
+        }
       }
     }
     // A linha encerrou o turno ("concluiu") com a obra por terminar: no automático a obra segue sozinha (e no passo a passo também,
