@@ -167,7 +167,7 @@ const gitDaObra = (args, { cwd } = {}) => rodarProcesso('git', args, { env: envM
 const autorGit = require('./adaptadores/autor-git.cjs')
 const dirGitIsolado = require('node:path').join(app.getPath('userData'), 'git-isolado')
 void autorGit.atualizarAutor(dirGitIsolado, require('./adaptadores/construcao.cjs').caminhoGh())
-const posobra = criarPosObra({ raiz: obras.raiz(), git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, disparo, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
+const posobra = criarPosObra({ raiz: obras.raiz(), prototipo, git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, disparo, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
 /** Obra embargada: o kit sai do computador e a linha para (o servidor já não entrega o kit de novo). */
 function embargar(pasta) { try { kit.descartar(String(pasta)) } catch { /* já sem kit */ } try { if (construcao.linha.rodando(String(pasta))) painel.pausar(String(pasta)) } catch { /* já parada */ } }
 /** Antes de ligar a linha: sinais no código (camada 4) e o kit da obra (o servidor recusa obra embargada). */
@@ -489,6 +489,10 @@ handle('atlas:nomes:conferir', (nome) => nomes.conferir(String(nome)))
 handle('atlas:posobra:entender', (pasta, pedido) => posobra.entender(String(pasta), pedido))
 handle('atlas:posobra:executar', async (pasta, pedido, plano) => { await garantirObra(String(pasta)); return posobra.executar(String(pasta), pedido, plano) })
 handle('atlas:posobra:historico', (pasta) => posobra.historico(String(pasta)))
+handle('atlas:posobra:previa', async (pasta, pedido, plano, ajuste) => { await garantirObra(String(pasta)); return posobra.previa(String(pasta), pedido, plano, ajuste == null ? undefined : String(ajuste).slice(0, 2000)) })
+handle('atlas:posobra:previaPendente', (pasta) => posobra.previaPendente(String(pasta)))
+handle('atlas:posobra:descartarPrevia', (pasta) => posobra.descartarPrevia(String(pasta)))
+handle('atlas:posobra:naoFicou', async (pasta, id, texto, prints) => { await garantirObra(String(pasta)); return posobra.naoFicou(String(pasta), String(id), String(texto ?? '').slice(0, 4000), Array.isArray(prints) ? prints.map(String).slice(0, 10) : []) })
 handle('atlas:posobra:revisoes', (pasta) => posobra.revisoes(String(pasta)))
 handle('atlas:posobra:cancelar', (pasta, id) => posobra.cancelar(String(pasta), String(id)))
 handle('atlas:posobra:descartar', (pasta, id) => posobra.descartar(String(pasta), String(id)))

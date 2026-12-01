@@ -336,3 +336,60 @@ test('aviso no celular: o plano explica que é grátis, sem conta nova, e que no
   expect(within(card).getByText(/No iPhone, o aviso chega quando o cliente instala o sistema na tela de início/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Pode fazer' })).toBeEnabled()
 })
+
+// Luiz (01/12/2026, caso do Rafael): mudança que mexe na tela é desenhada ANTES de construir; o cliente ajusta ou desiste.
+describe('prévia desenhada antes de construir', () => {
+  const pedir = async (user: ReturnType<typeof userEvent.setup>, texto = 'Quero abrir as fotos grandes, igual o Google Imagens') => {
+    await user.type(screen.getByRole('textbox'), texto)
+    await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
+  }
+  it('desenha sozinho, mostra como está e como vai ficar, e só constrói depois do "pode construir"', async () => {
+    const posobra = criarPosObraFixture()
+    const { user } = montar({ posobra })
+    await pedir(user)
+    const quadro = await screen.findByRole('region', { name: 'Como vai ficar' })
+    expect(within(quadro).getByTitle('Fotos do serviço · como está')).toBeInTheDocument()
+    expect(within(quadro).getByTitle('Fotos do serviço · como vai ficar')).toBeInTheDocument()
+    expect(within(quadro).getByTitle('Fotos do serviço · como vai ficar')).toHaveAttribute('sandbox', '')
+    expect(screen.queryByRole('button', { name: 'Pode fazer' })).not.toBeInTheDocument()
+    expect(posobra.executados).toHaveLength(0)
+    await user.click(within(quadro).getByRole('button', { name: /Está assim, pode construir/ }))
+    expect(await screen.findByText(/Combinado! Comecei/)).toBeInTheDocument()
+    expect(posobra.executados).toHaveLength(1)
+  })
+  it('"Ajustar o desenho" redesenha com o que a pessoa falou; "Desistir" volta tudo', async () => {
+    const posobra = criarPosObraFixture()
+    const { user } = montar({ posobra })
+    await pedir(user)
+    const quadro = await screen.findByRole('region', { name: 'Como vai ficar' })
+    await user.click(within(quadro).getByRole('button', { name: 'Ajustar o desenho' }))
+    await user.type(within(quadro).getByLabelText('O que mudar no desenho'), 'setas maiores')
+    await user.click(within(quadro).getByRole('button', { name: 'Redesenhar' }))
+    expect(await within(quadro).findByText(/Desenho 2/)).toBeInTheDocument()
+    await user.click(within(quadro).getByRole('button', { name: 'Desistir' }))
+    expect(screen.queryByRole('region', { name: 'Como vai ficar' })).not.toBeInTheDocument()
+    expect(await posobra.previaPendente!('x')).toBeNull()
+  })
+  it('conserto que não mexe na tela segue como antes (sem desenho)', async () => {
+    const { user } = montar()
+    await pedir(user, 'Bloquear feriados')
+    expect(await screen.findByRole('button', { name: 'Pode fazer' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Como vai ficar' })).not.toBeInTheDocument()
+  })
+  it('sugere mandar um print de exemplo', () => {
+    montar()
+    expect(screen.getByText(/Tem um exemplo\? Mande um print/)).toBeInTheDocument()
+  })
+})
+
+describe('"Não ficou assim" na mudança para conferir', () => {
+  it('a pessoa conta o que ficou diferente e o Atlas ajusta a mesma mudança', async () => {
+    const posobra = criarPosObraFixture()
+    const { user } = montar({ posobra })
+    await user.click(await screen.findByRole('button', { name: 'Não ficou assim' }))
+    const caixa = screen.getByRole('region', { name: 'O que ficou diferente' })
+    await user.type(within(caixa).getByRole('textbox'), 'o relatório não mostra a comissão do sábado')
+    await user.click(within(caixa).getByRole('button', { name: /Ajustar esta mudança/ }))
+    expect(await screen.findByText(/Ajuste: Relatório de comissão/)).toBeInTheDocument()
+  })
+})

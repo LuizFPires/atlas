@@ -432,6 +432,31 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.momentos.at(-1)!.m.mudanca!.plano).toBeNull()
   })
 
+  // Luiz (01/12/2026): mudança que mexe na tela é desenhada antes, também pelo celular; ajustar, desistir e "Não ficou assim".
+  test('mudança que mexe na tela: o celular recebe o desenho, pede ajuste e só depois manda construir igual a ele', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Abrir as fotos grandes, igual o Google Imagens' })], [ped(2, 'mudanca', { etapa: 'desenho_ajustar', texto: 'setas maiores' })], [ped(3, 'mudanca', { etapa: 'fazer' })]])
+    t.pontes.painel.simular.concluirObra()
+    const previa = vi.spyOn(t.posobra, 'previa')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.momentos.at(-1)!.m.mudanca!.previa).toEqual({ desenho: 1, telas: ['Fotos do serviço'] })
+    expect(t.projetos.at(-1)).toEqual(expect.objectContaining({ p: expect.objectContaining({ fase: 'construindo' }), documento: expect.stringContaining('Foto 3 de 12') }))
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(previa).toHaveBeenLastCalledWith(t.pasta, expect.anything(), expect.anything(), 'setas maiores')
+    expect(t.momentos.at(-1)!.m.mudanca!.previa!.desenho).toBe(2)
+    const executar = vi.spyOn(t.posobra, 'executar')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(executar.mock.calls[0][2]).toEqual(expect.objectContaining({ previa: { versao: 3 } }))
+    expect(t.momentos.at(-1)!.m.mudanca!.previa).toBeNull()
+  })
+
+  test('"Não ficou assim" pelo celular ajusta a mesma mudança pronta para conferir', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'nao_ficou', id: 'h3', texto: 'falta a comissão do sábado' })]])
+    t.pontes.painel.simular.concluirObra()
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    expect((await t.posobra.historico('x'))[0].nome).toMatch(/^Ajuste: Relatório de comissão/)
+  })
+
   test('sem licença em dia, a mudança não roda e o celular recebe o recado', async () => {
     const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Mudar a cor do botão' }), ped(2, 'mudanca', { etapa: 'fazer' })]])
     t.licenca.motivo = 'atrasada'

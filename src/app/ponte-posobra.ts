@@ -40,7 +40,16 @@ export interface PlanoPosObra {
   contasNovas?: ContaNova[]
   /** A mudança manda aviso no celular para quem usa o sistema (grátis, sem conta nova; 29/11/2026). */
   avisoCelular?: boolean
+  /** A mudança muda o que a pessoa vê ou clica: o Atlas desenha antes de construir (Luiz, 01/12/2026). */
+  mexeNaTela?: boolean
+  /** "Está assim, pode construir": a prévia aprovada (a versão desenhada do protótipo). */
+  previa?: { versao: number }
 }
+
+/** Uma tela da prévia: como está (null = tela nova) e como vai ficar. HTML das telas do protótipo (vai para o iframe sem script). */
+export interface TelaPrevia { id: string; nome: string; aparelho: 'celular' | 'computador'; antes: string | null; depois: string }
+/** A prévia desenhada (Luiz, 01/12/2026): `base` = versão da planta antes; `versao` = a desenhada. */
+export interface PreviaPosObra { base: number; versao: number; telas: TelaPrevia[] }
 
 export type StatusPedido = 'no-ar' | 'para-conferir' | 'em-andamento' | 'cancelada' | 'descartada'
 export interface PedidoAnterior {
@@ -85,6 +94,14 @@ export interface PontePosObra {
   descartar?(pasta: string, id: string): Promise<{ ok: true }>
   /** Publica agora o que já está pronto, sem esperar a fila; a obra volta sozinha ao ponto onde estava. */
   publicarAgora?(pasta: string, nome?: string): Promise<{ ok: true }>
+  /** Desenha antes de construir as telas que a mudança mexe (a planta vai para a versão desenhada). `ajuste`: o que mudar no desenho. */
+  previa?(pasta: string, pedido: PedidoPosObra, plano: PlanoPosObra, ajuste?: string): Promise<PreviaPosObra>
+  /** A prévia esperando decisão (o Atlas foi fechado no meio). Sem: null. */
+  previaPendente?(pasta: string): Promise<PreviaPosObra | null>
+  /** "Desistir": a planta volta para como estava. */
+  descartarPrevia?(pasta: string): Promise<{ ok: true }>
+  /** "Não ficou assim": ajusta a mesma mudança pronta para conferir. */
+  naoFicou?(pasta: string, id: string, texto: string, prints?: string[]): Promise<ResultadoExecucao>
   /** Revisões com % feito e tempos, da mais nova para a mais antiga (aba Desempenho). Opcional: sem ela, a lateral não aparece. */
   revisoes?(pasta: string): Promise<Revisao[]>
 }
@@ -203,6 +220,8 @@ export interface PosObraFixture extends PontePosObra { readonly executados: Pedi
 export function criarPosObraFixture(): PosObraFixture {
   const executados: PedidoPosObra[] = []
   const lista: PedidoAnterior[] = [...HISTORICO_EXEMPLO]
+  let previaAtual: PreviaPosObra | null = null
+  let desenhos = 0
   return {
     executados,
     async entender(_pasta, pedido) {
@@ -222,6 +241,14 @@ export function criarPosObraFixture(): PosObraFixture {
           passos: ['Criar o robô que manda os lembretes na hora certa.', 'Ligar o robô ao seu banco de dados.', 'Testar e publicar numa versão de teste para você conferir.'],
           minutos: 40,
           contasNovas: ['fly'],
+        }
+      }
+      if (/foto|imagem|galeria/i.test(t)) {
+        return {
+          entendi: 'Você quer ver as fotos grandes ao tocar, como no Google Imagens. Vou:',
+          passos: ['Tocar numa foto abre ela grande no meio da tela, com o fundo escuro.', 'Setas ‹ › para passar para a próxima e um X (ou Esc) para fechar.', 'Testar e publicar numa versão de teste para você conferir.'],
+          minutos: 40,
+          mexeNaTela: true,
         }
       }
       if (/feriado/i.test(t)) {
@@ -262,8 +289,29 @@ export function criarPosObraFixture(): PosObraFixture {
       return { ok: true }
     },
     async publicarAgora() { return { ok: true } },
+    async previa(_pasta, pedido, _plano, ajuste) {
+      desenhos++
+      previaAtual = { base: 1, versao: 1 + desenhos, telas: [{ id: 'fotos', nome: 'Fotos do serviço', aparelho: 'celular', antes: TELA_ANTES, depois: telaDepois(ajuste ?? textoDaObra(pedido.texto, 60)) }] }
+      return previaAtual
+    },
+    async previaPendente() { return previaAtual },
+    async descartarPrevia() { previaAtual = null; desenhos = 0; return { ok: true } },
+    async naoFicou(_pasta, id, texto) {
+      const p = lista.find((x) => x.id === id)
+      if (!p || p.status !== 'para-conferir') throw new Error('nao-esta-para-conferir')
+      if (!textoDaObra(texto, 10)) throw new Error('pedido-vazio')
+      const nome = `Ajuste: ${p.nome}`.slice(0, 40)
+      const nid = `p${lista.length + 1}`
+      lista.unshift({ id: nid, nome, data: 'hoje · sendo feita', status: 'em-andamento', fila: 'agora', podeCancelar: true })
+      return { id: nid, nome }
+    },
   }
 }
+
+// Prévia de exemplo (modo fixture): a galeria de fotos do caso do Rafael (01/12/2026).
+const ESTILO_PREVIA = '<style>body{margin:0;font-family:system-ui,sans-serif;background:#0B1020;color:#F4F7FC}.t{padding:18px}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}.g i{display:block;aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,#3D74E0,#14254A)}h1{font-size:20px;margin:6px 0}small{color:#8E9BB5}</style>'
+const TELA_ANTES = `${ESTILO_PREVIA}<div class="t"><small>OBRA · FOTOS</small><h1>Fotos do serviço</h1><div class="g">${'<i></i>'.repeat(12)}</div><small style="display:block;margin-top:12px">Toque para baixar a foto.</small></div>`
+const telaDepois = (nota: string) => `${ESTILO_PREVIA}<div class="t" style="position:relative;height:780px"><small>OBRA · FOTOS</small><h1>Fotos do serviço</h1><div class="g" style="opacity:.25">${'<i></i>'.repeat(12)}</div><div style="position:absolute;inset:0;background:rgba(4,8,18,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px"><span style="position:absolute;top:18px;right:18px;font-size:26px">✕</span><div style="display:flex;align-items:center;gap:14px"><span style="font-size:34px">‹</span><i style="display:block;width:280px;height:280px;border-radius:12px;background:linear-gradient(135deg,#6EA8FF,#1A2F6B)"></i><span style="font-size:34px">›</span></div><small>Foto 3 de 12 · ${nota.replace(/[<>&"]/g, '')}</small></div></div>`
 
 /** Sem adaptador real e fora do modo fixture: não finge que entendeu nem que mexeu. */
 export const posObraIndisponivel: PontePosObra = {

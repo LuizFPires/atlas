@@ -27,7 +27,7 @@ import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
 import type { TravaObra } from './travas'
 import { passosDaObra, type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
-import { SemLicencaError, executarComLicenca, recadoLicenca, type PedidoPosObra, type PlanoPosObra, type PonteLicenca, type PontePosObra, type StatusPedido } from './ponte-posobra'
+import { SemLicencaError, executarComLicenca, recadoLicenca, type PedidoPosObra, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido } from './ponte-posobra'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
@@ -93,6 +93,8 @@ export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
   plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
   pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean }[]
+  /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
+  previa?: { desenho: number; telas: string[] } | null
 }
 
 /** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
@@ -222,7 +224,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   let login: { conta: 'github' | 'hosp'; codigo: string; desde: number } | null = null
   let loginErro: string | null = null
   /** O que o Atlas entendeu da mudança pedida pelo celular, esperando o OK (por obra). */
-  const planos = new Map<string, { pedido: PedidoPosObra; plano: PlanoPosObra }>()
+  const planos = new Map<string, { pedido: PedidoPosObra; plano: PlanoPosObra; previa?: PreviaPosObra; desenho?: number }>()
   /** O último pedido de cada obra que deu erro ("Tentar de novo" no celular). */
   const falhou = new Map<string, PedidoRemoto>()
   const ultimoErro = new Map<string, string>()
@@ -446,6 +448,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           const pedido: PedidoPosObra = { tipo: 'mudar', texto: String(ped.dados.texto ?? ''), prints: [] }
           const plano = await p.posobra.entender(o.pasta, pedido)
           planos.set(ped.obra_id, { pedido, plano })
+          // Mexe na tela: desenha antes, como no computador (Luiz, 01/12/2026).
+          if (plano.mexeNaTela && p.posobra.previa && !plano.politica?.bloqueia) await desenharPrevia(ped.obra_id, o)
           // Conta nova pedida pela mudança: o celular passa a mostrar "falta ligar o Fly.io" (se já estiver ligada, some sozinha).
           if (plano.contasNovas?.length) { pedirContas(plano.contasNovas); await publicarNotebook(true) }
         } else if (etapa === 'fazer') {
@@ -453,8 +457,23 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           if (!pl) throw new ErroLeigo('O notebook não lembra mais o que você pediu (o Atlas foi reaberto). Peça a mudança de novo, por favor.')
           if (pl.plano.politica?.bloqueia) throw new ErroLeigo('Esse pedido o Atlas não faz. Veja o motivo na mudança pedida.')
           if (!p.licenca) throw new ErroLeigo(ATUALIZE)
-          try { await executarComLicenca(p.licenca, p.posobra, o.pasta, pl.pedido, pl.plano) } catch (e) { if (e instanceof SemLicencaError) throw new ErroLeigo(recadoLicenca(e.motivo)); throw e }
+          try { await executarComLicenca(p.licenca, p.posobra, o.pasta, pl.pedido, pl.previa ? { ...pl.plano, previa: { versao: pl.previa.versao } } : pl.plano) } catch (e) { if (e instanceof SemLicencaError) throw new ErroLeigo(recadoLicenca(e.motivo)); throw e }
           planos.delete(ped.obra_id)
+        } else if (etapa === 'desenho_ajustar') {
+          const pl = planos.get(ped.obra_id)
+          if (!pl?.previa) throw new ErroLeigo('O notebook não lembra mais o desenho (o Atlas foi reaberto). Peça a mudança de novo, por favor.')
+          const t = String(ped.dados.texto ?? '').slice(0, 2000)
+          if (!t.trim()) throw new ErroLeigo('Conte o que mudar no desenho.')
+          await desenharPrevia(ped.obra_id, o, t)
+        } else if (etapa === 'desistir') {
+          await p.posobra.descartarPrevia?.(o.pasta)
+          planos.delete(ped.obra_id)
+        } else if (etapa === 'nao_ficou') {
+          if (!p.posobra.naoFicou) throw new ErroLeigo(ATUALIZE)
+          if (!p.licenca) throw new ErroLeigo(ATUALIZE)
+          const r = await p.licenca.verificar().catch(() => ({ ok: false as const, motivo: 'sem-conexao' as const }))
+          if (!r.ok) throw new ErroLeigo(recadoLicenca(r.motivo))
+          await p.posobra.naoFicou(o.pasta, String(ped.dados.id), String(ped.dados.texto ?? '').slice(0, 4000), [])
         } else if (etapa === 'descartar') {
           if (!p.posobra.descartar) throw new ErroLeigo(ATUALIZE)
           await p.posobra.descartar(o.pasta, String(ped.dados.id))
@@ -575,11 +594,22 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       erro: est.erro ? textoDaTrava(est.erro.motivo, 'Colocar no ar').slice(0, 400) : null,
     }
   }
+  /** Desenha (ou redesenha com o ajuste) e publica o desenho para o celular abrir (o mesmo visor das telas do protótipo). */
+  async function desenharPrevia(obraId: string, o: ObraLigada, ajuste?: string) {
+    const pl = planos.get(obraId)
+    if (!pl || !p.posobra?.previa) return
+    const pv = await p.posobra.previa(o.pasta, pl.pedido, pl.plano, ajuste)
+    planos.set(obraId, { ...pl, previa: pv, desenho: (pl.desenho ?? 0) + 1 })
+    const telas: TelaDesenhada[] = pv.telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho, html: t.depois }))
+    const doc = telas.length ? montarNavegavel(telas, telas[0].id) : null
+    await canal.projeto(obraId, vazio(o.nome, 'construindo', { progresso: { feitas: telas.length, total: telas.length, atual: '', telas: telas.map((t) => ({ nome: t.nome.slice(0, 60), pronta: true })) } }), doc && doc.length <= MAX_DOC_CELULAR ? doc : undefined).catch(() => {})
+  }
   async function mudancaDaObra(id: string, pasta: string): Promise<MudancaCelular> {
     const h = await p.posobra!.historico(pasta).catch(() => [])
     const pl = planos.get(id)
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
+      previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: pl.previa.telas.map((t) => t.nome.slice(0, 60)).slice(0, 8) } : null,
       pedidos: h.slice(0, 6).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar })),
     }
   }

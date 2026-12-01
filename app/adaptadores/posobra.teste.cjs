@@ -25,7 +25,7 @@ function montar({ licenca = { ok: true }, rodando = false } = {}) {
   let roda = rodando
   const construcao = { linha: { rodando: () => roda, religar: () => { eventos.religar++; roda = true }, ultimoFim: () => fim } }
   const lic = { verificar: async () => { eventos.lic++; return licenca } }
-  return { raiz, eventos, construcao, p: criarPosObra({ raiz, disparo, construcao, licenca: lic, agora: () => new Date('2026-11-12T10:00:00Z') }), terminar: (f) => { roda = false; fim = f } }
+  return { raiz, eventos, construcao, disparo, p: criarPosObra({ raiz, disparo, construcao, licenca: lic, agora: () => new Date('2026-11-12T10:00:00Z') }), terminar: (f) => { roda = false; fim = f } }
 }
 const plan = (raiz) => fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8')
 
@@ -210,4 +210,80 @@ test('revisões (Desempenho): % feito da que está andando (tarefas e tempo, nun
 test('revisões: obra sem pós-obra devolve lista vazia', async () => {
   const { p } = montar()
   assert.deepEqual(await p.revisoes('obra'), [])
+})
+
+// ---- Prévia desenhada e "Não ficou assim" (Luiz, 01/12/2026, caso do Rafael: "igual ao Google Imagens") ----
+function protoFalso() {
+  const tela = (id, html, aparelho = 'celular') => ({ id, nome: id === 'fotos' ? 'Fotos' : 'Início', aparelho, html })
+  const st = { versoes: [{ numero: 1, resumo: 'Primeiras telas', telas: [tela('inicio', '<div>início</div>'), tela('fotos', '<div>grade</div>')] }], atual: 1 }
+  const ev = { ajustar: [], voltar: [] }
+  return {
+    ev, st,
+    estado: async () => JSON.parse(JSON.stringify(st)),
+    ajustar: async (_pasta, texto) => {
+      ev.ajustar.push(texto)
+      const atual = st.versoes.find((v) => v.numero === st.atual)
+      const n = Math.max(...st.versoes.map((v) => v.numero)) + 1
+      st.versoes.push({ numero: n, resumo: 'ajuste', telas: atual.telas.map((t) => (t.id === 'fotos' ? { ...t, html: `<div>foto grande ${n}</div>` } : t)) })
+      st.atual = n
+      return { estado: JSON.parse(JSON.stringify(st)), resposta: 'ok' }
+    },
+    voltar: async (_pasta, n) => { ev.voltar.push(n); st.atual = n; return JSON.parse(JSON.stringify(st)) },
+  }
+}
+function montarComProto(o = {}) {
+  const m = montar(o)
+  const proto = protoFalso()
+  m.p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, prototipo: proto, agora: () => new Date('2026-11-12T10:00:00Z') })
+  return { ...m, proto }
+}
+
+test('entender: diz se a mudança mexe na tela (para o Atlas desenhar antes)', async () => {
+  const m = montar()
+  m.p = criarPosObra({ raiz: m.raiz, disparo: criarDisparo({ raiz: m.raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar: async () => ({ codigo: 0, saida: JSON.stringify({ result: JSON.stringify({ ...PLANO, mexeNaTela: true }) }), erro: '' }), resolver: () => ({ cmd: 'x' }) }), construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) } })
+  assert.equal((await m.p.entender('obra', PEDIDO)).mexeNaTela, true)
+  assert.equal('mexeNaTela' in (await montar().p.entender('obra', PEDIDO)), false)
+})
+
+test('prévia: desenha no protótipo (pedido como dado), mostra só as telas que mudaram, ajusta e desiste voltando a planta', async () => {
+  const { p, proto, raiz } = montarComProto()
+  const pv = await p.previa('obra', PEDIDO, PLANO)
+  assert.equal(pv.base, 1); assert.equal(pv.versao, 2)
+  assert.deepEqual(pv.telas.map((t) => t.id), ['fotos'])
+  assert.equal(pv.telas[0].antes, '<div>grade</div>'); assert.equal(pv.telas[0].depois, '<div>foto grande 2</div>')
+  assert.ok(proto.ev.ajustar[0].includes('Bloquear feriados') && proto.ev.ajustar[0].includes('Criar lista'))
+  assert.deepEqual(await p.previaPendente('obra'), pv)
+  const pv2 = await p.previa('obra', PEDIDO, PLANO, 'as setas maiores')
+  assert.equal(pv2.base, 1); assert.equal(pv2.versao, 3)
+  assert.ok(proto.ev.ajustar[1].includes('as setas maiores'))
+  await p.descartarPrevia('obra')
+  assert.deepEqual(proto.ev.voltar, [1])
+  assert.equal(await p.previaPendente('obra'), null)
+  assert.ok(!fs.existsSync(path.join(raiz, 'obra', 'posobra', 'previa.json')))
+  await assert.rejects(montar().p.previa('obra', PEDIDO, PLANO), /sem-prototipo/)
+})
+
+test('executar com a prévia aprovada: o desenho entra na planta e o pedido manda construir igual a ele', async () => {
+  const { p, raiz } = montarComProto()
+  const pv = await p.previa('obra', PEDIDO, PLANO)
+  await assert.rejects(p.executar('obra', PEDIDO, { ...PLANO, previa: { versao: 99 } }), /previa-invalida/)
+  const r = await p.executar('obra', PEDIDO, { ...PLANO, previa: { versao: pv.versao } })
+  const arq = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', `${r.id}.md`), 'utf8')
+  assert.ok(arq.includes('prototipo/versoes/v002/telas/fotos.html'))
+  assert.match(plan(raiz), /^tela: prototipo\/versoes\/v002\/telas\/fotos\.html$/m)
+  assert.equal(await p.previaPendente('obra'), null)
+})
+
+test('"Não ficou assim": ajusta a mesma mudança pronta para conferir, lembrando o pedido original', async () => {
+  const { p, raiz, terminar } = montarComProto()
+  const r = await p.executar('obra', PEDIDO, PLANO)
+  await assert.rejects(p.naoFicou('obra', r.id, 'a foto não abre grande'), /nao-esta-para-conferir/)
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' })
+  await assert.rejects(p.naoFicou('obra', r.id, '  '), /pedido-vazio/)
+  const a = await p.naoFicou('obra', r.id, 'a foto não abre grande')
+  assert.equal(a.id, 'p002')
+  const arq = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', 'p002.md'), 'utf8')
+  assert.ok(arq.includes('posobra/pedidos/p001.md') && arq.includes('a foto não abre grande'))
+  const h = await p.historico('obra')
+  assert.ok(h.find((x) => x.id === 'p002').nome.startsWith('Ajuste:'))
 })

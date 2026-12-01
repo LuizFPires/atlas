@@ -71,7 +71,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:politica:situacao': { mostra: 'mudança bloqueada aparece no cartão de mudança' },
   'atlas:batismo:sugerir': { celular: ['aprovar_telas'] }, 'atlas:batismo:batizar': { celular: ['nome'] }, 'atlas:nomes:conferir': { sozinho: 'confere nomes livres ao sugerir' },
   'atlas:posobra:entender': { celular: ['mudanca'] }, 'atlas:posobra:executar': { celular: ['mudanca'] }, 'atlas:posobra:historico': { mostra: 'momento.mudanca' },
-  'atlas:posobra:revisoes': { mostra: 'momento.mudanca' }, 'atlas:posobra:cancelar': { celular: ['mudanca'] }, 'atlas:posobra:descartar': { celular: ['mudanca'] }, 'atlas:posobra:publicarAgora': { celular: ['publicar'] },
+  'atlas:posobra:revisoes': { mostra: 'momento.mudanca' }, 'atlas:posobra:cancelar': { celular: ['mudanca'] }, 'atlas:posobra:descartar': { celular: ['mudanca'] }, 'atlas:posobra:previa': { celular: ['mudanca'] }, 'atlas:posobra:previaPendente': { mostra: 'momento.mudanca' }, 'atlas:posobra:descartarPrevia': { celular: ['mudanca'] }, 'atlas:posobra:naoFicou': { celular: ['mudanca'] }, 'atlas:posobra:publicarAgora': { celular: ['publicar'] },
   'atlas:testar:listar': { mostra: 'resumo do teste' }, 'atlas:testar:iniciar': { celular: ['testar'] }, 'atlas:testar:estado': { mostra: 'resumo do teste' },
   'atlas:testar:relatorio': { mostra: 'resumo do teste' }, 'atlas:testar:cena': { mostra: 'resumo do teste' }, 'atlas:testar:entrevistas': { mostra: 'resumo do teste' },
   'atlas:testar:entrevistar': { celular: ['entrevistar'] }, 'atlas:testar:retomar': { celular: ['teste_pausa'] }, 'atlas:testar:pausar': { celular: ['teste_pausa'] }, 'atlas:testar:previa': { mostra: 'tela "Quem vai testar"' },

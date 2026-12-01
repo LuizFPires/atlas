@@ -278,7 +278,14 @@ export function CartaoNoAr({ noar, ligado, pedir, onContas }: { noar: NoArCelula
 
 // ── Pedir mudança depois de pronta ──
 const STATUS_MUDANCA: Record<MudancaCelular['pedidos'][number]['status'], string> = { 'no-ar': 'No ar', 'para-conferir': 'Pronta para conferir', 'em-andamento': 'Fazendo', cancelada: 'Cancelada', descartada: 'Descartada' }
-export function CartaoMudanca({ mudanca, ligado, pedir }: { mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir }) {
+export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string> }) {
+  const [ajuste, setAjuste] = useState('')
+  const [naoFicou, setNaoFicou] = useState<string | null>(null)
+  const [naoFicouTxt, setNaoFicouTxt] = useState('')
+  const [desenhoDoc, setDesenhoDoc] = useState<string | null>(null)
+  const [desenhoErro, setDesenhoErro] = useState('')
+  const idAjuste = useId()
+  const idNaoFicou = useId()
   const { indo, fazer, avisos } = useEnviar(pedir, ligado)
   const [texto, setTexto] = useState('')
   const id = useId()
@@ -293,10 +300,27 @@ export function CartaoMudanca({ mudanca, ligado, pedir }: { mudanca: MudancaCelu
         <span className="cel-momento__txt">{pl.entendi}</span>
         {pl.passos.length > 0 && <ol className="cel-ocorrencia__passos">{pl.passos.map((p) => <li key={p}>{p}</li>)}</ol>}
         {pl.bloqueado ? <p className="cel-sub cel-erro" role="alert">{pl.bloqueado}</p> : <span className="cel-sub">Leva uns {pl.minutos || 30} minutos. O sistema no ar só muda quando você publicar.</span>}
-        <div className="cel-momento__acoes">
-          <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => setTexto('')}>Não era isso (escreva de novo abaixo)</button>
-          {!pl.bloqueado && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'fazer' }, 'Combinado: o Atlas começa a mudança.')}>Pode fazer</button>}
-        </div>
+        {mudanca?.previa ? <>
+          <b className="cel-momento__tit">Como vai ficar</b>
+          <span className="cel-momento__txt">Desenho {mudanca.previa.desenho} · {mudanca.previa.telas.join(', ') || 'nenhuma tela mudou'}. O Atlas só constrói depois do seu OK.</span>
+          {abrirDesenho && !desenhoDoc && <button type="button" className="cel-botao cel-botao--sec" onClick={() => { setDesenhoErro(''); abrirDesenho().then(setDesenhoDoc, (e: Error) => setDesenhoErro(e.message || 'O desenho não abriu.')) }}>Ver o desenho</button>}
+          {desenhoDoc && <iframe className="cel-proto__quadro" title="Como vai ficar" sandbox="" srcDoc={desenhoDoc} referrerPolicy="no-referrer" />}
+          {desenhoErro && <span className="cel-sub cel-erro" role="alert">{desenhoErro}</span>}
+          <div className="cel-campo">
+            <label htmlFor={idAjuste} className="cel-rotulo">O que mudar no desenho</label>
+            <input id={idAjuste} value={ajuste} onChange={(e) => setAjuste(e.target.value)} placeholder="Ex.: as setas maiores" />
+          </div>
+          <div className="cel-momento__acoes">
+            <button type="button" className="cel-botao cel-botao--sec" disabled={indo || ajuste.trim().length < 3} onClick={() => { void fazer('mudanca', { etapa: 'desenho_ajustar', texto: ajuste.trim() }, 'Pedido enviado: o Atlas redesenha e mostra aqui.'); setAjuste(''); setDesenhoDoc(null) }}>Redesenhar</button>
+            <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'desistir' }, 'Combinado: o desenho foi desfeito e nada mudou.')}>Desistir</button>
+            {!pl.bloqueado && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'fazer' }, 'Combinado: o Atlas constrói igual ao desenho.')}>Está assim, pode construir</button>}
+          </div>
+        </> : (
+          <div className="cel-momento__acoes">
+            <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => setTexto('')}>Não era isso (escreva de novo abaixo)</button>
+            {!pl.bloqueado && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'fazer' }, 'Combinado: o Atlas começa a mudança.')}>Pode fazer</button>}
+          </div>
+        )}
       </> : <span className="cel-momento__txt">Fale ou escreva o que quer mudar. O Atlas explica o que entendeu antes de mexer em qualquer coisa.</span>}
       <div className="cel-campo">
         <label htmlFor={id} className="cel-rotulo">O que você quer mudar</label>
@@ -309,7 +333,15 @@ export function CartaoMudanca({ mudanca, ligado, pedir }: { mudanca: MudancaCelu
             <li key={p.id}>
               <span><b>{p.nome}</b><small>{STATUS_MUDANCA[p.status]}{p.fila === 'fila' ? ' · esperando a vez' : p.fila === 'agora' ? ' · agora' : ''}</small></span>
               {p.podeCancelar && <button type="button" className="cel-link" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.')}>Cancelar</button>}
+              {p.status === 'para-conferir' && naoFicou !== p.id && <button type="button" className="cel-link" disabled={indo} onClick={() => { setNaoFicou(p.id); setNaoFicouTxt('') }}>Não ficou assim</button>}
               {p.podeDescartar && <button type="button" className="cel-link" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'descartar', id: p.id }, 'Pedido de descartar enviado.')}>Descartar</button>}
+              {naoFicou === p.id && (
+                <span className="cel-campo" style={{ flexBasis: '100%' }}>
+                  <label htmlFor={idNaoFicou} className="cel-rotulo">O que ficou diferente</label>
+                  <input id={idNaoFicou} value={naoFicouTxt} onChange={(e) => setNaoFicouTxt(e.target.value)} placeholder="Ex.: a foto abre pequena" />
+                  <button type="button" className="cel-botao" disabled={indo || naoFicouTxt.trim().length < 3} onClick={() => { void fazer('mudanca', { etapa: 'nao_ficou', id: p.id, texto: naoFicouTxt.trim() }, 'Combinado: o Atlas ajusta esta mesma mudança.'); setNaoFicou(null) }}>Ajustar esta mudança</button>
+                </span>
+              )}
             </li>
           ))}
         </ul>

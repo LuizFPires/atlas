@@ -185,7 +185,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const pedirAjudaPasso = (p: PedidoAjudaPasso) => abrirAjuda(contextoDoPasso(p))
 
   const pontePlanilha = useMemo<PontePlanilha | null>(() => (modoFixture() ? criarPlanilhaFixture() : (ponte.planilha ?? null)), [ponte])
-  const ponteLigar = useMemo<PonteLigarContas | null>(() => (modoFixture() ? criarLigarContasFixture() : (ponte.ligarContas ?? null)), [ponte])
+  const ponteLigar = useMemo<PonteLigarContas | null>(() => (modoFixture() ? criarLigarContasFixture(['github', 'supabase', 'hosp']) : (ponte.ligarContas ?? null)), [ponte])
   const ponteResend = useMemo<PonteResend | undefined>(() => (modoFixture() ? criarResendFixture() : ponte.resend), [ponte])
   const ponteTestar = useMemo<PonteTestar | undefined>(() => (modoFixture() ? criarTestarFixture() : ponte.testar), [ponte])
   // Depois de criar as contas nos sites, a mesma etapa 'contas' liga cada uma a este computador (C1Contas, 24/11/2026).
@@ -279,7 +279,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
       const fixture = modoFixture()
       return { painel: painel ?? ponte.painel ?? painelIndisponivel, cota: cota ?? (fixture ? criarCotaFixture() : (ponte.cota ?? cotaIndisponivel)), ocorrencias: ocorrencias ?? (fixture ? criarOcorrenciasFixture() : (ponte.ocorrencias ?? ocorrenciasIndisponivel)) }
     }
-    const fx = criarPainelFixture()
+    const w = window as unknown as { __fx?: ReturnType<typeof criarPainelFixture> }; const fx = (w.__fx ??= criarPainelFixture()) // VIDEO-LOCAL
     return {
       painel: fx as PontePainel,
       cota: cota ?? criarCotaFixture((esgotada) => fx.simular.pararPor(esgotada ? 'cota' : null)),
