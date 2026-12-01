@@ -119,6 +119,8 @@ export interface PonteAjuda {
   anexarImagem(pasta?: string): Promise<PrintAjuda | null>
   /** M58: a foto tirada no celular (data URL do canal do celular) vira anexo da Ajuda. null = recusada. */
   fotoDoCelular?(pasta: string | undefined, dataUrl: string): Promise<PrintAjuda | null>
+  /** Print colado (Ctrl+V) ou arrastado para a Ajuda, como data URL. Mesmas travas do anexo. null = recusada. */
+  colarImagem?(pasta: string | undefined, dataUrl: string): Promise<PrintAjuda | null>
 }
 
 const nomeDoPrint = (p: PrintAjuda) => [textoDaObra(p.titulo, 100), textoDaObra(p.url, 120), textoDaObra(p.detalhe, 300)].filter(Boolean).join(' | ')
@@ -164,15 +166,19 @@ export interface AjudaFixture extends PonteAjuda {
   readonly pedidos: string[]
   /** Páginas oficiais abertas (id e o endereço fixo da lista). */
   readonly abertas: { id: PaginaId; url: string }[]
+  /** Imagens coladas ou arrastadas (data URL), na ordem. */
+  readonly colados: string[]
 }
 
 /** Mock do modo fixture: respostas fixas, sem rede. */
 export function criarAjudaFixture(): AjudaFixture {
   const pedidos: string[] = []
   const abertas: { id: PaginaId; url: string }[] = []
+  const colados: string[] = []
   return {
     pedidos,
     abertas,
+    colados,
     async abrirPagina(id) {
       if (!ehPaginaId(id)) throw new Error('pagina-fora-da-lista')
       abertas.push({ id, url: urlDaPagina(id) })
@@ -197,6 +203,7 @@ export function criarAjudaFixture(): AjudaFixture {
     },
     async tirarPrint() { return { url: 'atlas.local/tela', titulo: 'Tela do Atlas' } },
     async anexarImagem() { return { url: 'imagem-anexada', titulo: 'Imagem anexada' } },
+    async colarImagem(_pasta, dataUrl) { colados.push(dataUrl); return { url: 'imagem-colada', titulo: 'Imagem colada' } },
   }
 }
 

@@ -252,3 +252,14 @@ test('fotoDoCelular: só imagem de verdade (JPEG/PNG/WebP), até o tamanho máxi
   assert.equal(await ajuda.fotoDoCelular('obra', 'data:text/html;base64,PGh0bWw+'), null)
   assert.equal(await ajuda.fotoDoCelular('obra', 'lixo'), null)
 })
+
+// Eduardo (01/12/2026): o print copiado (Ctrl+V) ou arrastado chega como data URL e vira anexo, com as mesmas travas da foto do celular.
+test('colarImagem: imagem colada ou arrastada vira anexo; SVG/HTML/lixo recusados', async () => {
+  const { ajuda } = montar()
+  const r = await ajuda.colarImagem('obra', `data:image/png;base64,${PNG.toString('base64')}`)
+  assert.match(r.detalhe, /^imagem anexo-[a-z0-9-]+\.png$/)
+  assert.equal(r.titulo, 'Imagem colada')
+  assert.equal(await ajuda.colarImagem('obra', 'data:image/svg+xml;base64,' + Buffer.from('<svg/>').toString('base64')), null)
+  assert.equal(await ajuda.colarImagem('obra', 'data:image/png;base64,' + Buffer.from('<html>').toString('base64')), null)
+  assert.equal(await ajuda.colarImagem('obra', 'lixo'), null)
+})
