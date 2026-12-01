@@ -20,7 +20,11 @@ interface Props {
   toqueVoz?: number
   /** M58: a foto que chegou do celular (pelo app do Atlas no celular). Cada foto nova entra na conversa. */
   fotoCelular?: PrintAjuda | null
+  /** Luiz (01/12/2026): o que a Ajuda não resolve conversando, o Atlas corrige na própria obra (mesmo caminho do "Pedir mudança"). */
+  corrigir?: (historico: Turno[], oQue: string) => Promise<{ nome: string; naFila?: boolean }>
 }
+
+const SEM_CAUSA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
 
 type Mensagem =
   | { id: number; de: 'cliente'; texto: string; falado: boolean }
@@ -43,7 +47,7 @@ function QuadroPrint({ print }: { print: PrintAjuda }) {
  * F17: a Ajuda do Atlas (prototipo/F17Ajuda), painel lateral de 520 px. Todo o suporte é o próprio Atlas.
  * A conversa vai pela porta `PonteAjuda` (o Claude por baixo); o que o cliente falou, escreveu ou mostrou é DADO.
  */
-export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null }: Props) {
+export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir }: Props) {
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
@@ -53,6 +57,9 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState('')
   const [fechado, setFechado] = useState(false) // "Fiz, deu certo": a conversa terminou bem
+  const [oferta, setOferta] = useState<{ oQue: string; turnos: Turno[] } | null>(null)
+  const [corrigindo, setCorrigindo] = useState<'nao' | 'indo' | 'feito'>('nao')
+  const podeCorrigir = !!corrigir && !!contexto.pasta
   const proximo = useRef(1)
   const caso = useRef<'nao' | 'enviando' | 'enviado'>('nao') // um caso por conversa
   const fim = useRef<HTMLDivElement>(null)
@@ -109,12 +116,35 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: r.texto, resposta: r }])
         const turnos = [...antes, { de: 'cliente' as const, texto: t }, { de: 'atlas' as const, texto: r.texto }]
         const vezes = turnos.filter((x) => x.de === 'cliente' && x.texto === AINDA_NAO_DEU).length
-        if (r.naoResolvido) void anotarCaso('sem-saida', turnos, true)
-        else if (vezes >= 2) void anotarCaso('ainda-nao-deu', turnos, true)
+        if (r.naoResolvido) void anotarCaso('sem-saida', turnos, !podeCorrigir)
+        else if (vezes >= 2) void anotarCaso('ainda-nao-deu', turnos, !podeCorrigir)
+        // O Atlas é a solução: em vez de parar no "não achei", oferece corrigir na própria obra.
+        if (podeCorrigir && corrigindo !== 'indo') {
+          if (r.corrigir) setOferta({ oQue: r.corrigir, turnos })
+          else if (r.naoResolvido || vezes >= 2) setOferta({ oQue: SEM_CAUSA, turnos })
+        }
       }
     } catch (e) {
       if (id === reqId.current) setAviso(textoDaTrava(e, 'Não consegui responder.'))
     } finally { if (id === reqId.current) setOcupado(false) }
+  }
+
+  const comecarCorrecao = async () => {
+    if (!oferta || !corrigir || corrigindo === 'indo') return
+    setCorrigindo('indo')
+    setAviso('')
+    try {
+      const r = await corrigir(oferta.turnos, oferta.oQue)
+      setCorrigindo('feito')
+      setOferta(null)
+      setFechado(true)
+      setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: r.naFila
+        ? 'Combinado. A obra está trabalhando agora: assim que terminar a parte que está fazendo agora, o Atlas começa esta correção sozinho, antes de qualquer outra coisa. Você acompanha no painel da obra.'
+        : 'Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa. Você acompanha no painel da obra e eu aviso quando ficar pronto para conferir.' }])
+    } catch (e) {
+      setCorrigindo('nao')
+      setAviso(e instanceof Error && e.message === 'politica-bloqueado' ? 'Esse pedido o Atlas não faz (é um sistema que constrói sistemas).' : textoDaTrava(e, 'Não consegui começar a correção.'))
+    }
   }
 
   const abrirPagina = async (id: unknown) => {
@@ -224,6 +254,15 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
             )}
           </div>
         ))}
+        {oferta && corrigindo !== 'feito' && (
+          <div className="at-ajuda-p__balao at-ajuda-p__balao--atlas at-ajuda-p__corrige" role="group" aria-label="Corrigir na obra">
+            <b>Isso eu corrijo na própria obra.</b>
+            <span>O Atlas repete o seu passo no sistema de verdade, acha a causa, corrige e testa. Você acompanha no painel da obra.</span>
+            <div className="at-ajuda-p__acoes">
+              <button type="button" className="at-ajuda-p__primario" disabled={corrigindo === 'indo'} onClick={() => void comecarCorrecao()}>{corrigindo === 'indo' ? 'Começando…' : 'Pode corrigir'}</button>
+            </div>
+          </div>
+        )}
         {ocupado && <div className="at-ajuda-p__balao at-ajuda-p__balao--atlas" role="status">Estou olhando…</div>}
         {aviso && <p className="at-ajuda-p__aviso" role="alert">{aviso}</p>}
         <div ref={fim} />

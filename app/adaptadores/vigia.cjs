@@ -99,7 +99,7 @@ const ESPERA_SEM_AVANCO_MS = 5 * 60_000
 const MAX_SEM_AVANCO = 2
 const MOTIVO_SEM_AVANCO = 'A obra terminou dois turnos seguidos sem avançar. Para não gastar sua cota à toa, o Atlas parou de religar sozinho.'
 
-function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new Date(), aoPrecisar = () => {}, diario = null, diagnosticar = null, preCondicoes = null, fila = null, comecarDaFila = null }) {
+function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new Date(), aoPrecisar = () => {}, diario = null, diagnosticar = null, preCondicoes = null, fila = null, comecarDaFila = null, correcoes = null }) {
   /** O que falta para valer a pena religar (internet, Claude, disco). null = pode. Nunca lança. */
   const falta = async (pasta) => {
     if (!preCondicoes) return null
@@ -137,6 +137,17 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     if (l.estado === 'rodando' || construcao.linha.rodando(pasta)) {
       if (v && Date.parse(l.desde) && t - Date.parse(l.desde) >= TRABALHOU_MS) zerar(pasta) // trabalhou de verdade
       return
+    }
+    // Correção pedida na Ajuda (Luiz, 01/12/2026) esperando a linha parar: entra antes de tudo (até com a obra pronta, pausada
+    // ou esperando você). A própria correção religa a linha.
+    if (correcoes) {
+      let tem = false
+      try { tem = !!correcoes.pendente(pasta) } catch { tem = false }
+      if (tem) {
+        try {
+          if (await correcoes.aplicar(pasta)) { zerar(pasta); anotar(pasta, 'retomada', 'Começou a correção que você pediu na Ajuda do Atlas.'); return }
+        } catch { /* tenta na próxima rodada */ }
+      }
     }
     // A linha encerrou o turno ("concluiu") com a obra por terminar: no automático a obra segue sozinha (e no passo a passo também,
     // se a etapa ainda não acabou). Sem isto, a obra do Guilherme ficou "Ninguém trabalhando" depois de abrir a revisão da M1.

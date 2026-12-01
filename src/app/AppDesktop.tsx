@@ -46,7 +46,7 @@ import { Publicando } from './Publicando'
 import { Entrega, type ResumoEntrega } from './Entrega'
 import { PosObra } from './PosObra'
 import { PublicarAgora } from './PublicarAgora'
-import { criarLicencaApi, criarLicencaFixture, criarPosObraFixture, licencaIndisponivel, posObraIndisponivel, type PonteLicenca, type PontePosObra } from './ponte-posobra'
+import { corrigirNaObra, criarLicencaApi, criarLicencaFixture, criarPosObraFixture, licencaIndisponivel, posObraIndisponivel, type PonteLicenca, type PontePosObra } from './ponte-posobra'
 import { criarPublicarFixture, publicarIndisponivel, type PontePublicar } from './ponte-publicar'
 import { criarNoArFixture, noArIndisponivel, type PonteNoAr } from './ponte-no-ar'
 import { criarDominioFixture, dominioIndisponivel, type PonteDominio } from './ponte-dominio'
@@ -483,7 +483,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     if (o.etapa === 'telas' && pontePrototipo.adotarImportado) { void pontePrototipo.adotarImportado(o.pasta).catch(() => {}).finally(() => setFluxo('telas')); return }
     setFluxo(o.etapa)
   }
-  const painelDeAjuda = painelAjuda ? <Ajuda key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} onFechar={() => { setPainelAjuda(null); setFotoCelular(null) }} /> : null
+  const painelDeAjuda = painelAjuda ? <Ajuda key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} onFechar={() => { setPainelAjuda(null); setFotoCelular(null) }} /> : null
   // Pagou: o cartão já virou "Licença ativa" e a tela de compra some sozinha.
   const compra = emailCompra && !licencaNoApp.pagou ? <ComprarAtlas aberto email={emailCompra} onFechar={() => setEmailCompra(null)} iniciar={iniciarCompraPeloApp} abrirPagamento={abrirPagamento} onPagamentoAberto={licencaNoApp.esperarPagamento} /> : null
   const com = (n: ReactNode) => <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoModelo.Provider value={modeloNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{compra}{painelDeAjuda ? null : <StatusVoz />}</ContextoLicenca.Provider></ContextoModelo.Provider></ContextoPlano.Provider></ContextoConectarClaude.Provider></ProvedorIdioma>

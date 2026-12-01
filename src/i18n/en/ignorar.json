@@ -781,5 +781,11 @@
 "Cor do botão de marcar: quero o botão de marcar horário em verde, mais forte, para o cliente achar fácil no celular",
 "Você quer o botão de marcar mais fácil de achar. Vou:",
 "Trocar a cor do botão para o verde da marca",
-"Testar e publicar numa versão de teste"
+"Testar e publicar numa versão de teste",
+"Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa.",
+"Achei a causa: a tela de pastas mudou de nome e o teste quebrou. Isso eu corrijo na própria obra.",
+"Pedido feito na Ajuda do Atlas.",
+"O cliente disse:",
+"O que a Ajuda do Atlas viu e o que precisa mudar na obra: {0}",
+"A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija."
 ]

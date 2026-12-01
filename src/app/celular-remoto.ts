@@ -27,7 +27,7 @@ import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
 import type { TravaObra } from './travas'
 import { passosDaObra, type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
-import { SemLicencaError, executarComLicenca, recadoLicenca, type PedidoPosObra, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido } from './ponte-posobra'
+import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido } from './ponte-posobra'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
@@ -36,6 +36,7 @@ import { criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from './c
 
 /** Uma parada do diário que vai para o painel do Luiz (travas recentes no admin). */
 export interface TravaEnvio { obra_id: string; obra_nome: string; tipo: 'parada' | 'defeito' | 'pedido' | 'retomada'; texto: string; em: string }
+const SEM_CAUSA_AJUDA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
 const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', 'retomada']
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
   'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto'] as const
@@ -106,7 +107,7 @@ export interface MudancaCelular {
 /** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
 export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   /** A conversa com a Ajuda do Atlas feita pelo celular (as últimas mensagens). */
-  ajuda: { de: Turno['de']; texto: string; passos?: string[]; pagina?: string }[]
+  ajuda: { de: Turno['de']; texto: string; passos?: string[]; pagina?: string; /** O Atlas pode corrigir isso na obra: o celular mostra "Pode corrigir". */ corrigir?: boolean }[]
   /** Trava de uma conta (a obra não para; a ficha explica e tem opções). */
   trava?: TravaObra | null
   /** Ocorrência que só o dono resolve (F11): o passo a passo, o campo da chave e "Já fiz" / "Fazer depois". */
@@ -374,6 +375,25 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       case 'ajuda': {
         if (!p.ajuda) throw new ErroLeigo('Este notebook ainda não tem a Ajuda pelo celular. Atualize o Atlas no computador.')
         const o = await ligadaOuPasta(ped.obra_id)
+        // "Pode corrigir" pelo celular (Luiz, 01/12/2026): o notebook guardou o que corrigir; começa a correção na obra.
+        if (ped.dados.acao === 'corrigir') {
+          const of = ofertasAjuda.get(ped.obra_id)
+          if (!of) throw new ErroLeigo('O notebook não lembra mais o que corrigir (o Atlas foi reaberto). Conte de novo o que aconteceu, por favor.')
+          if (!p.posobra || !p.licenca) throw new ErroLeigo(ATUALIZE)
+          let r
+          try { r = await corrigirNaObra(p.posobra, p.licenca, o.pasta, of.turnos, of.oQue) } catch (e) {
+            if (e instanceof SemLicencaError) throw new ErroLeigo(recadoLicenca(e.motivo))
+            if (e instanceof Error && e.message === 'politica-bloqueado') throw new ErroLeigo('Esse pedido o Atlas não faz (é um sistema que constrói sistemas).')
+            throw e
+          }
+          ofertasAjuda.delete(ped.obra_id)
+          const conv = (conversasAjuda.get(ped.obra_id) ?? []).map((t) => { const x = { ...t }; delete x.corrigir; return x })
+          conv.push({ de: 'atlas', texto: r.naFila
+            ? 'Combinado. A obra está trabalhando agora: assim que terminar a parte que está fazendo agora, o Atlas começa esta correção sozinho, antes de qualquer outra coisa.'
+            : 'Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa. Eu aviso quando ficar pronto para conferir.' })
+          conversasAjuda.set(ped.obra_id, conv.slice(-12))
+          return publicarStatus(true)
+        }
         const msg = String(ped.dados.mensagem ?? '').slice(0, 1000)
         const conversa = conversasAjuda.get(ped.obra_id) ?? []
         conversa.push({ de: 'cliente', texto: msg })
@@ -382,7 +402,12 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         const f = falhou.get(ped.obra_id)
         const erro = m ? { titulo: m.titulo, detalhe: [m.texto, m.fala].filter(Boolean).join(' ') } : f ? { titulo: `O pedido "${OCUPADO[f.tipo]}" deu erro no notebook.`, detalhe: ultimoErro.get(ped.obra_id) ?? '' } : null
         const r = await p.ajuda.conversar({ origem: 'erro', obra: o.nome, pasta: o.pasta, onde: 'a obra (o dono está no celular, longe do notebook)', ...(erro ? { erro } : {}) }, conversa.slice(0, -1).map((x) => ({ de: x.de, texto: x.texto })), msg)
-        conversa.push({ de: 'atlas', texto: [r.texto, r.depois].filter(Boolean).join(' '), ...(r.passos?.length ? { passos: r.passos } : {}), ...(r.pagina ? { pagina: urlDaPagina(r.pagina) } : {}) })
+        // O Atlas é a solução: o que precisa mexer na obra (ou que a Ajuda não resolveu conversando) vira "Pode corrigir".
+        const oQue = r.corrigir || (r.naoResolvido ? SEM_CAUSA_AJUDA : '')
+        const turnos = [...conversa.map((x) => ({ de: x.de, texto: x.texto })), { de: 'atlas' as const, texto: r.texto }]
+        if (oQue && p.posobra) ofertasAjuda.set(ped.obra_id, { oQue, turnos })
+        for (const t of conversa) delete t.corrigir
+        conversa.push({ de: 'atlas', texto: [r.texto, r.depois].filter(Boolean).join(' '), ...(r.passos?.length ? { passos: r.passos } : {}), ...(r.pagina ? { pagina: urlDaPagina(r.pagina) } : {}), ...(oQue && p.posobra ? { corrigir: true } : {}) })
         conversasAjuda.set(ped.obra_id, conversa.slice(-12))
         // Projeto ainda sem construção (não tem momento no status): a resposta vai num momento só dele.
         if (!ultimoMomento.has(ped.obra_id)) await publicarMomento(ped.obra_id, { nivel: 'defeito', selo: 'Com defeito', rotulo: 'DEU ERRO', titulo: 'Este passo não terminou no notebook.', texto: ultimoErro.get(ped.obra_id) ?? '', acoes: ['ajuda'] }, true)
@@ -543,6 +568,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
 
   // Destravar pelo celular: a conversa da Ajuda (por obra) e o último momento publicado (só reenvia o que mudou).
   const conversasAjuda = new Map<string, MomentoCelular['ajuda']>()
+  const ofertasAjuda = new Map<string, { oQue: string; turnos: Turno[] }>()
   const ultimoMomento = new Map<string, { chave: string; em: number; m: MomentoObra }>()
   async function publicarMomento(id: string, m: MomentoObra, forcar: boolean, extras: Partial<MomentoCelular> = {}) {
     const { sinal: _s, ...resto } = m

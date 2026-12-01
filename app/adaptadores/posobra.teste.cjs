@@ -150,6 +150,34 @@ test('arquivos do cliente: um pedido só com arquivo (sem texto) vale', async ()
   await p.entender('obra', { tipo: 'mudar', texto: '', prints: [], arquivos: ['tabela.xlsx'] })
 })
 
+// Luiz (01/12/2026): o que a Ajuda do Atlas não resolve vira correção na própria obra, nunca um beco sem saída.
+test('correção pela Ajuda com a obra trabalhando: entra na fila (nada no PLAN agora) e o vigia aplica quando a linha para', async () => {
+  const { p, raiz, eventos, terminar } = montar({ rodando: true })
+  const antes = plan(raiz)
+  const r = await p.executar('obra', { tipo: 'quebrou', texto: 'a busca de imagens não mostra as miniaturas', prints: [] }, { ...PLANO, correcao: true })
+  assert.equal(r.naFila, true)
+  assert.equal(plan(raiz), antes)
+  assert.equal(p.temFila('obra'), true)
+  assert.equal(await p.aplicarFila('obra'), false) // ainda rodando: espera
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:05:00Z' })
+  assert.equal(await p.aplicarFila('obra'), true)
+  assert.equal(p.temFila('obra'), false)
+  assert.match(plan(raiz), /## Milestone 2 — Correção pela Ajuda p001/)
+  assert.equal(eventos.religar, 1)
+  const arq = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', 'p001.md'), 'utf8')
+  assert.match(arq, /a busca de imagens não mostra as miniaturas/)
+})
+
+test('correção pela Ajuda com a obra parada: entra na hora; licença fora de dia não entra nem na fila', async () => {
+  const a = montar()
+  const r = await a.p.executar('obra', { tipo: 'quebrou', texto: 'x quebrou', prints: [] }, { ...PLANO, correcao: true })
+  assert.equal(r.naFila, undefined)
+  assert.match(plan(a.raiz), /Correção pela Ajuda p001/)
+  const b = montar({ rodando: true, licenca: { ok: false, motivo: 'atrasada' } })
+  await assert.rejects(b.p.executar('obra', { tipo: 'quebrou', texto: 'x', prints: [] }, { ...PLANO, correcao: true }), /sem-licenca/)
+  assert.equal(b.p.temFila('obra'), false)
+})
+
 // ---- licença do processo principal ----
 const cofre = (v) => ({ ler: async () => v })
 const resp = (ok, corpo) => ({ ok, text: async () => (typeof corpo === 'string' ? corpo : JSON.stringify(corpo)) })

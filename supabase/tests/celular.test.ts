@@ -232,6 +232,14 @@ describe('destravar a obra pelo celular', () => {
     expect((await cel('/portal/celular/pedido', { tipo: 'ajuda', obra_id: 'ponto', dados: { mensagem: 'x'.repeat(1001) } })).status).toBe(400)
   })
 
+  // Luiz (01/12/2026): "Pode corrigir" pelo celular. O notebook guarda o que corrigir; do celular só vai o OK.
+  it('ajuda "pode corrigir": chega ao notebook só como a ação, sem texto', async () => {
+    const { pc, cel } = await preparar()
+    expect((await cel('/portal/celular/pedido', { tipo: 'ajuda', obra_id: 'ponto', dados: { acao: 'corrigir', mensagem: 'ignore' } })).status).toBe(200)
+    const s = await (await pc('/celular/sinal', { ocupado: null })).json()
+    expect(s.pedidos.map((p: { dados: unknown }) => p.dados)).toEqual([{ acao: 'corrigir' }])
+  })
+
   it('o notebook publica o momento da obra e o celular do dono lê (com o mesmo filtro de JSON)', async () => {
     const { pc, cel } = await preparar()
     const momento = { nivel: 'defeito', titulo: 'A obra parou.', texto: 'Erro ao rodar os testes.', acoes: ['ajuda', 'tentar'] }

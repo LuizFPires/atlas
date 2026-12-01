@@ -46,6 +46,8 @@ export interface PlanoPosObra {
   mexeNaTela?: boolean
   /** "Está assim, pode construir": a prévia aprovada (a versão desenhada do protótipo). */
   previa?: { versao: number }
+  /** Correção pedida na Ajuda do Atlas: vem antes dos outros pendentes e, com a obra trabalhando, espera na fila (01/12/2026). */
+  correcao?: boolean
 }
 
 /** Uma tela da prévia: como está (null = tela nova) e como vai ficar. HTML das telas do protótipo (vai para o iframe sem script). */
@@ -68,7 +70,7 @@ export interface PedidoAnterior {
   combinado?: string[]
 }
 
-export interface ResultadoExecucao { id: string; nome: string }
+export interface ResultadoExecucao { id: string; nome: string; /** Correção na fila: entra assim que a obra terminar a parte atual. */ naFila?: boolean }
 
 /** Uma revisão (pedido do pós-obra) para a aba Desempenho (aprovado pelo Luiz em 27/11/2026, ideia 2B). */
 export interface Revisao {
@@ -189,6 +191,27 @@ export async function executarComLicenca(licenca: PonteLicenca, posobra: PontePo
   try { r = await licenca.verificar() } catch { r = { ok: false, motivo: 'sem-conexao' } }
   if (!r.ok) throw new SemLicencaError(r.motivo)
   return posobra.executar(pasta, pedido, plano)
+}
+
+// ---- Correção pela Ajuda (Luiz, 01/12/2026: "o próprio Atlas tem que ser a solução") ------------------------------------------
+
+/** O pedido de correção: as palavras do cliente na Ajuda e o que a Ajuda viu. Tudo DADO (vai delimitado ao Claude). */
+export function pedidoDeCorrecao(historico: readonly { de: 'cliente' | 'atlas'; texto: string }[], oQue: string): PedidoPosObra {
+  const disse = historico.filter((t) => t.de === 'cliente' && t.texto !== 'Ainda não deu.').map((t) => textoDaObra(t.texto, 400)).filter(Boolean).slice(-4)
+  const texto = [
+    'Pedido feito na Ajuda do Atlas.',
+    ...(disse.length ? ['O cliente disse:', ...disse.map((d) => `- ${d}`)] : []),
+    `O que a Ajuda do Atlas viu e o que precisa mudar na obra: ${textoDaObra(oQue, 1000)}`,
+  ].join('\n')
+  return { tipo: 'quebrou', texto: texto.slice(0, 2000), prints: [] }
+}
+
+/** Entende, confere a licença e executa como correção (com a obra trabalhando, entra na fila). Bloqueio da política: erro. */
+export async function corrigirNaObra(posobra: PontePosObra, licenca: PonteLicenca, pasta: string, historico: readonly { de: 'cliente' | 'atlas'; texto: string }[], oQue: string): Promise<ResultadoExecucao> {
+  const pedido = pedidoDeCorrecao(historico, oQue)
+  const plano = await posobra.entender(pasta, pedido)
+  if (plano.politica?.bloqueia) throw new Error('politica-bloqueado')
+  return executarComLicenca(licenca, posobra, pasta, pedido, { ...plano, correcao: true })
 }
 
 // ---- Pedido ao Claude ---------------------------------------------------------------------------------------------------------

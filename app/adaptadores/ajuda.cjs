@@ -54,6 +54,16 @@ const semAcento = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(
 const prometeHumano = (t) => PROMETE_HUMANO.test(semAcento(t))
 const RECADO_SEM_HUMANO = 'Eu resolvo isto por aqui com você. Me conta com as suas palavras o que aparece na tela, ou manda outro print.'
 
+// Espelho de mandaUsarOutroPrograma (ponte-ajuda.ts).
+const MANDA_OUTRO_PROGRAMA = [
+  /\b(pe[cç]a|pedir|pede|use|usar|usa|abra|abrir|abre)\b[^.!?]{0,30}\bclaude\b[^.!?]{0,20}\b(code|gerar|fazer|escrever|ajustar|corrigir|criar|para|pra)\b/,
+  /\bclaude code\b/,
+  /\b(abra|abrir|abre|rode|rodar|roda|execute|executar|digite|digitar|use|usar)\b[^.!?]{0,30}\b(terminal|prompt de comando|cmd|powershell|vs ?code|visual studio code|cursor|chatgpt|gemini)\b/,
+  /\bno (terminal|prompt de comando|powershell)\b/,
+]
+const mandaUsarOutroPrograma = (t) => { const x = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return MANDA_OUTRO_PROGRAMA.some((r) => r.test(x)) }
+const RECADO_EU_CORRIJO = 'Isso eu corrijo na própria obra, sem você precisar abrir outro programa. Toque em "Pode corrigir".'
+
 function normalizarResposta(bruto) {
   const o = bruto && typeof bruto === 'object' ? bruto : {}
   const limpa = (v, max) => textoDaObra(typeof v === 'string' ? v : '', max)
@@ -65,7 +75,11 @@ function normalizarResposta(bruto) {
     .map((t) => { const x = t && typeof t === 'object' ? t : {}; return { en: textoDaObra(typeof x.en === 'string' ? x.en : '', 40), pt: textoDaObra(typeof x.pt === 'string' ? x.pt : '', 60) } })
     .filter((t) => t.en && t.pt)
   const depois = limpa(o.depois, 200)
-  return { texto, ...(passos.length ? { passos } : {}), ...(traducoes.length ? { traducoes } : {}), ...(depois ? { depois } : {}), ...(ehPaginaId(o.pagina) ? { pagina: o.pagina } : {}), ...(o.naoResolvido === true ? { naoResolvido: true } : {}) }
+  const corrigir = limpa(o.corrigir, 1000)
+  // Luiz (01/12/2026): o Atlas é a solução. Mandar usar outro programa vira correção feita pelo próprio Atlas na obra.
+  const mandaParaFora = campos.some((c) => typeof c === 'string' && mandaUsarOutroPrograma(textoDaObra(c, 100000)))
+  if (mandaParaFora) return { texto: RECADO_EU_CORRIJO, corrigir: corrigir || limpa([o.texto, ...(Array.isArray(o.passos) ? o.passos : [])].filter((x) => typeof x === 'string').join(' '), 1000) }
+  return { texto, ...(passos.length ? { passos } : {}), ...(traducoes.length ? { traducoes } : {}), ...(depois ? { depois } : {}), ...(ehPaginaId(o.pagina) ? { pagina: o.pagina } : {}), ...(o.naoResolvido === true ? { naoResolvido: true } : {}), ...(corrigir ? { corrigir } : {}) }
 }
 
 // ---- espelho de montarPedidoAjuda ------------------------------------------------------------------------------------------
@@ -114,7 +128,8 @@ function sanearHistorico(h) {
 const RE_IMAGEM_DO_PRINT = /^imagem ((?:print|anexo)-[a-z0-9-]{1,60}\.(?:png|jpg|webp))$/
 const INSTRUCAO_JSON = [
   'Responda SOMENTE com um objeto JSON (sem texto fora dele), neste formato:',
-  '{"texto":"frase curta","passos":["no máximo 4 passos curtos"],"traducoes":[{"en":"Save","pt":"Salvar"}],"depois":"frase final opcional","pagina":"id opcional","naoResolvido":false}',
+  '{"texto":"frase curta","passos":["no máximo 4 passos curtos"],"traducoes":[{"en":"Save","pt":"Salvar"}],"depois":"frase final opcional","pagina":"id opcional","naoResolvido":false,"corrigir":"opcional"}',
+  '"corrigir": quando a solução é mexer NA OBRA (código, configuração, dados, publicação, algo que não funciona no sistema), escreva em 1 a 3 frases o que você viu e o que precisa mudar; o Atlas corrige ele mesmo, pelo mesmo caminho da construção, e o "texto" diz isso ao cliente. Nunca peça ao cliente para mexer em código, abrir terminal, editor ou o Claude fora do Atlas: o Atlas é o Claude dele e resolve aqui dentro. Passos para o cliente só quando é algo que só ele pode fazer (entrar na conta dele, clicar num site dele, pagar).',
   `"pagina" é UM destes ids (ou omita): ${Object.keys(PAGINAS_OFICIAIS).join(', ')}. Nunca escreva endereço. "naoResolvido": true só se você não achou saída.`,
   'Você só lê; não altera arquivos nem roda comandos.',
 ].join('\n')

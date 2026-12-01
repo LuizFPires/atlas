@@ -74,6 +74,8 @@ export interface RespostaAjuda {
   pagina?: PaginaId
   /** O Atlas não achou saída: o caso vai para o painel do administrador (ocorrencias_admin). */
   naoResolvido?: boolean
+  /** A solução é mexer na obra (código, configuração, dados, publicação): o que mudar, para o Atlas corrigir ele mesmo. */
+  corrigir?: string
 }
 
 /** Frase que NUNCA pode sair da Ajuda: todo o suporte é o próprio Atlas. */
@@ -86,6 +88,16 @@ const prometeHumano = (t: string) => PROMETE_HUMANO.test(semAcento(t))
 export const RECADO_SEM_HUMANO = 'Eu resolvo isto por aqui com você. Me conta com as suas palavras o que aparece na tela, ou manda outro print.'
 
 /** A resposta do Claude é DADO: vira texto simples, com tamanho limitado, e só mantém a página se estiver na lista fechada. */
+/** Manda o cliente fazer o trabalho num outro programa (Claude por fora, Claude Code, terminal, editor de código, outro chat de IA). */
+const MANDA_OUTRO_PROGRAMA = [
+  /\b(pe[cç]a|pedir|pede|use|usar|usa|abra|abrir|abre)\b[^.!?]{0,30}\bclaude\b[^.!?]{0,20}\b(code|gerar|fazer|escrever|ajustar|corrigir|criar|para|pra)\b/,
+  /\bclaude code\b/,
+  /\b(abra|abrir|abre|rode|rodar|roda|execute|executar|digite|digitar|use|usar)\b[^.!?]{0,30}\b(terminal|prompt de comando|cmd|powershell|vs ?code|visual studio code|cursor|chatgpt|gemini)\b/,
+  /\bno (terminal|prompt de comando|powershell)\b/,
+]
+export const mandaUsarOutroPrograma = (t: string) => { const x = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return MANDA_OUTRO_PROGRAMA.some((r) => r.test(x)) }
+export const RECADO_EU_CORRIJO = 'Isso eu corrijo na própria obra, sem você precisar abrir outro programa. Toque em "Pode corrigir".'
+
 export function normalizarResposta(bruto: unknown): RespostaAjuda {
   const o = (bruto && typeof bruto === 'object' ? bruto : {}) as Record<string, unknown>
   const limpa = (v: unknown, max: number) => {
@@ -102,7 +114,12 @@ export function normalizarResposta(bruto: unknown): RespostaAjuda {
     .map((t) => { const x = (t && typeof t === 'object' ? t : {}) as Record<string, unknown>; return { en: textoDaObra(typeof x.en === 'string' ? x.en : '', 40), pt: textoDaObra(typeof x.pt === 'string' ? x.pt : '', 60) } })
     .filter((t) => t.en && t.pt)
   const depois = limpa(o.depois, 200)
-  return { texto, ...(passos.length ? { passos } : {}), ...(traducoes.length ? { traducoes } : {}), ...(depois ? { depois } : {}), ...(ehPaginaId(o.pagina) ? { pagina: o.pagina } : {}), ...(o.naoResolvido === true ? { naoResolvido: true } : {}) }
+  const corrigir = limpa(o.corrigir, 1000)
+  // Luiz (01/12/2026): o Atlas é a solução. Resposta que manda o cliente usar outro programa (Claude por fora, terminal, editor)
+  // vira correção feita pelo próprio Atlas na obra.
+  const mandaParaFora = campos.some((c) => typeof c === 'string' && mandaUsarOutroPrograma(textoDaObra(c, 100000)))
+  if (mandaParaFora) return { texto: RECADO_EU_CORRIJO, corrigir: corrigir || limpa([o.texto, ...(Array.isArray(o.passos) ? o.passos : [])].filter((x) => typeof x === 'string').join(' '), 1000) }
+  return { texto, ...(passos.length ? { passos } : {}), ...(traducoes.length ? { traducoes } : {}), ...(depois ? { depois } : {}), ...(ehPaginaId(o.pagina) ? { pagina: o.pagina } : {}), ...(o.naoResolvido === true ? { naoResolvido: true } : {}), ...(corrigir ? { corrigir } : {}) }
 }
 
 /** O que o cliente "diz" ao apertar "Ainda não deu". */

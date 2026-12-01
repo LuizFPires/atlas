@@ -157,7 +157,8 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
     // Destravar a obra pelo celular (Luiz, 28/11/2026: "100% das ações têm que poder avançar pelo aplicativo").
     case 'aprovar_etapa': return {}
     case 'decidir': return { opcao: textoLivre(dados.opcao, 1, 80) }
-    case 'ajuda': return { mensagem: textoLivre(dados.mensagem, 1, 1000) }
+    // "Pode corrigir" (01/12/2026): só a ação; o que corrigir o notebook já sabe.
+    case 'ajuda': return dados.acao === 'corrigir' ? { acao: 'corrigir' } : { mensagem: textoLivre(dados.mensagem, 1, 1000) }
     // Tudo pelo celular (Luiz, 28/11/2026: "o telefone precisa ser uma forma do usuário fazer a obra andar").
     // Ligar GitHub/Vercel: o notebook começa o login e publica o código; a pessoa confirma no site, pelo celular.
     case 'ligar_conta':
