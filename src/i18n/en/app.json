@@ -4907,5 +4907,17 @@
 "vezes nos últimos 7 dias.": "times in the last 7 days.",
 "Ela é a mesma do Claude que você usa fora do Atlas (no site, no app ou no Claude Code). Usar os dois ao mesmo tempo gasta a mesma cota, e a obra para mais vezes. Se algo da obra precisar de ajuste, peça pelo Atlas: ele já sabe onde a obra está e não começa do zero.": "It is the same quota as the Claude you use outside Atlas (on the website, the app or Claude Code). Using both at the same time spends the same quota, and the project stops more often. If something in the project needs fixing, ask through Atlas: it already knows where the project is and doesn't start from scratch.",
 "O QUE VOCÊ PEDIU": "WHAT YOU ASKED FOR",
-"O QUE O ATLAS COMBINOU": "WHAT ATLAS AGREED TO DO"
+"O QUE O ATLAS COMBINOU": "WHAT ATLAS AGREED TO DO",
+"Isso eu corrijo na própria obra, sem você precisar abrir outro programa. Toque em \"Pode corrigir\".": "I'll fix this in the project itself, no need for you to open another program. Tap \"Go ahead and fix\".",
+"O notebook não lembra mais o que corrigir (o Atlas foi reaberto). Conte de novo o que aconteceu, por favor.": "The computer no longer remembers what to fix (Atlas was reopened). Please tell me again what happened.",
+"Esse pedido o Atlas não faz (é um sistema que constrói sistemas).": "Atlas doesn't do this request (it's a system that builds systems).",
+"Combinado. A obra está trabalhando agora: assim que terminar a parte que está fazendo agora, o Atlas começa esta correção sozinho, antes de qualquer outra coisa.": "Deal. The project is working right now: as soon as it finishes the part it is doing now, Atlas starts this fix on its own, before anything else.",
+"Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa. Eu aviso quando ficar pronto para conferir.": "Done. Atlas is already fixing this in the project: it repeats your step, finds the cause, fixes it and tests it. I'll let you know when it's ready to check.",
+"Pode corrigir": "Go ahead and fix",
+"Combinado. A obra está trabalhando agora: assim que terminar a parte que está fazendo agora, o Atlas começa esta correção sozinho, antes de qualquer outra coisa. Você acompanha no painel da obra.": "Deal. The project is working right now: as soon as it finishes the part it is doing now, Atlas starts this fix on its own, before anything else. You can follow it on the project panel.",
+"Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa. Você acompanha no painel da obra e eu aviso quando ficar pronto para conferir.": "Done. Atlas is already fixing this in the project: it repeats your step, finds the cause, fixes it and tests it. You can follow it on the project panel and I'll let you know when it's ready to check.",
+"Não consegui começar a correção.": "I couldn't start the fix.",
+"Corrigir na obra": "Fix in the project",
+"Isso eu corrijo na própria obra.": "I'll fix this in the project itself.",
+"O Atlas repete o seu passo no sistema de verdade, acha a causa, corrige e testa. Você acompanha no painel da obra.": "Atlas repeats your step in the real system, finds the cause, fixes it and tests it. You can follow it on the project panel."
 }

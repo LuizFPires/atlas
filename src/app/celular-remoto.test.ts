@@ -317,6 +317,28 @@ describe('destravar a obra pelo celular', () => {
   })
 })
 
+// Luiz (01/12/2026): o que a Ajuda não resolve conversando, o Atlas corrige na obra; pelo celular também ("Pode corrigir").
+test('Ajuda pelo celular: resposta com correção marca "pode corrigir"; o OK do celular começa a correção na obra', async () => {
+  const id = (n: number) => String(n).repeat(32)
+  const m = montar([[pedido({ id: id(1), tipo: 'ajuda', obra_id: 'barbearia', dados: { mensagem: 'as fotos não aparecem' } })], [pedido({ id: id(2), tipo: 'ajuda', obra_id: 'barbearia', dados: { acao: 'corrigir' } })]])
+  const momentos: MomentoCelular[] = []
+  m.canal.momento = async (_o, x) => { momentos.push(structuredClone(x)) }
+  const ajuda = { ...criarAjudaFixture(), conversar: async () => ({ texto: 'Achei a causa: o proxy recusa o endereço das fotos.', corrigir: 'Aceitar o outro endereço no proxy.' }) }
+  const posobra = criarPosObraFixture()
+  const executar = vi.spyOn(posobra, 'executar')
+  const ex = criarExecutorRemoto({ ...m.pontes, ajuda, posobra, licenca: criarLicencaFixture() }, m.canal, m.memoria)
+  await m.pontes.obras.criarSubpasta('barbearia')
+  await ex.batida(); await ex.ocioso()
+  expect(momentos.at(-1)!.ajuda.at(-1)).toMatchObject({ de: 'atlas', corrigir: true })
+  await ex.batida(); await ex.ocioso()
+  expect(executar.mock.calls[0][2]).toMatchObject({ correcao: true })
+  expect(executar.mock.calls[0][1].texto).toContain('Aceitar o outro endereço no proxy.')
+  const ultima = momentos.at(-1)!.ajuda.at(-1)!
+  expect(ultima.texto).toMatch(/já está corrigindo/)
+  expect(ultima.corrigir).toBeUndefined()
+  expect(m.respostas.map((r) => r.estado)).toEqual(['feito', 'feito'])
+})
+
 describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste, repetir)', () => {
   async function completo(fila: PedidoRemoto[][] = []) {
     const m = montar(fila)

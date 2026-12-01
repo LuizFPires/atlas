@@ -78,6 +78,12 @@ function FolhaAjuda({ m, ligado, pedir, onFechar }: { m: MomentoCelular; ligado:
     setErro(null); setCampo('')
     try { await pedir('ajuda', { mensagem: t }); setEsperando(respostas) } catch (e) { setCampo(t); setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.') }
   }
+  // Luiz (01/12/2026): o que precisa mexer na obra, o Atlas corrige. Do celular vai só o OK.
+  const corrigir = async () => {
+    if (pensando) return
+    setErro(null)
+    try { await pedir('ajuda', { acao: 'corrigir' }); setEsperando(respostas) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.') }
+  }
   const sugestoes = m.ajuda.length ? ['Já fiz. E agora?', 'Não entendi, explica de novo'] : ['Por que a obra parou?', 'O que eu faço agora?']
   return (
     <div className="cel-folha" role="dialog" aria-label="Ajuda do Atlas">
@@ -92,6 +98,7 @@ function FolhaAjuda({ m, ligado, pedir, onFechar }: { m: MomentoCelular; ligado:
               {t.texto}
               {t.passos && <ol>{t.passos.map((p) => <li key={p}>{p}</li>)}</ol>}
               {t.pagina && <a href={t.pagina} target="_blank" rel="noopener noreferrer">Abrir a página certa ↗</a>}
+              {t.corrigir && i === m.ajuda.length - 1 && <button type="button" className="cel-botao cel-folha__corrige" disabled={pensando} onClick={() => void corrigir()}>Pode corrigir</button>}
             </div>
           ))}
           {pensando && <div className="cel-folha__msg cel-folha__msg--esp">{ligado ? 'O Atlas está pensando… (uns 20 a 40 segundos)' : 'O notebook está desligado. A Ajuda responde assim que ele ligar.'}</div>}

@@ -254,6 +254,24 @@ test('obra travada: a Ajuda do Atlas responde pelo celular (a mesma do computado
   expect(within(folha).getByText('Toque em Tentar de novo.')).toBeInTheDocument()
 })
 
+// Luiz (01/12/2026): o Atlas corrige na obra o que a Ajuda achou; pelo celular, um toque em "Pode corrigir".
+test('Ajuda pelo celular: "Pode corrigir" manda só o OK; o notebook começa a correção', async () => {
+  const api = criarApiCelularFixture({ travada: true })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Resolver com a Ajuda do Atlas' }))
+  const folha = screen.getByRole('dialog', { name: 'Ajuda do Atlas' })
+  await userEvent.click(within(folha).getByRole('button', { name: 'O que eu faço agora?' }))
+  await userEvent.click(await within(folha).findByRole('button', { name: 'Pode corrigir' }))
+  expect(api.pedidos.at(-1)).toEqual({ tipo: 'ajuda', obra_id: 'o1', dados: { acao: 'corrigir' } })
+  expect(await within(folha).findByText(/já está corrigindo/)).toBeInTheDocument()
+})
+
+test('lerMomento guarda "corrigir" só como sim ou não', () => {
+  const r = lerMomento({ obra_id: 'o1', nivel: 'defeito', titulo: 'Parou', acoes: [], ajuda: [{ de: 'atlas', texto: 'oi', corrigir: 'sim' }, { de: 'atlas', texto: 'ok', corrigir: true }] })!
+  expect(r[1].ajuda).toEqual([{ de: 'atlas', texto: 'oi' }, { de: 'atlas', texto: 'ok', corrigir: true }])
+})
+
 test('lerMomento descarta o que não confere (link que não é https, ação desconhecida)', () => {
   const r = lerMomento({ obra_id: 'o1', nivel: 'defeito', titulo: 'Parou', acoes: ['tentar', 'apagar_tudo'], ajuda: [{ de: 'atlas', texto: 'oi', pagina: 'javascript:alert(1)' }, { de: 'hacker', texto: 'x' }] })!
   expect(r[1].acoes).toEqual(['tentar'])

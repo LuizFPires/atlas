@@ -208,7 +208,9 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
       const mo = momentos.get(obra_id)
       if (ligado && mo && !falhas.has(tipo)) {
         if (tipo === 'continuar' || tipo === 'aprovar_etapa' || tipo === 'decidir') { momentos.set(obra_id, { ...mo, nivel: 'trabalhando', selo: 'Trabalhando', titulo: 'Religando a obra.', texto: '', acoes: ['diario'] }); resultados.set(i, { estado: 'feito', mensagem: '' }) }
-        if (tipo === 'ajuda') { momentos.set(obra_id, { ...mo, ajuda: [...mo.ajuda, { de: 'cliente', texto: d.texto ?? (dados as { mensagem?: string }).mensagem ?? '' }, { de: 'atlas', texto: 'Dois testes da etapa 10 falharam porque a tela de pastas mudou de nome. Eu já corrigi o teste.', passos: ['Toque em Tentar de novo.', 'A obra continua sozinha.'] }] }); resultados.set(i, { estado: 'feito', mensagem: '' }) }
+        if (tipo === 'ajuda' && (dados as { acao?: string }).acao === 'corrigir') { momentos.set(obra_id, { ...mo, ajuda: [...mo.ajuda.map((t) => ({ de: t.de, texto: t.texto, ...(t.passos ? { passos: t.passos } : {}) })), { de: 'atlas', texto: 'Pronto. O Atlas já está corrigindo isso na obra: ele repete o seu passo, acha a causa, corrige e testa.' }] }); resultados.set(i, { estado: 'feito', mensagem: '' }) }
+        else if (tipo === 'ajuda' && (dados as { mensagem?: string }).mensagem === 'O que eu faço agora?') { momentos.set(obra_id, { ...mo, ajuda: [...mo.ajuda, { de: 'cliente', texto: 'O que eu faço agora?' }, { de: 'atlas', texto: 'Achei a causa: a tela de pastas mudou de nome e o teste quebrou. Isso eu corrijo na própria obra.', corrigir: true }] }); resultados.set(i, { estado: 'feito', mensagem: '' }) }
+        else if (tipo === 'ajuda') { momentos.set(obra_id, { ...mo, ajuda: [...mo.ajuda, { de: 'cliente', texto: d.texto ?? (dados as { mensagem?: string }).mensagem ?? '' }, { de: 'atlas', texto: 'Dois testes da etapa 10 falharam porque a tela de pastas mudou de nome. Eu já corrigi o teste.', passos: ['Toque em Tentar de novo.', 'A obra continua sozinha.'] }] }); resultados.set(i, { estado: 'feito', mensagem: '' }) }
       }
       if (ligado && f && !falhas.has(tipo)) {
         if (tipo === 'testar') { const ant = d.mesmos ? (await f.listar(obra_id)).find((t) => t.estado === 'pronto') : null; await f.iniciar(obra_id, { quantidade: (d.quantidade ?? 500) as 500, mesmosDe: ant?.n ?? null }).catch(() => {}); resultados.set(i, { estado: 'feito', mensagem: '' }) }
@@ -252,6 +254,7 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
       ...(Array.isArray(t.passos) ? { passos: (t.passos as unknown[]).filter((p): p is string => typeof p === 'string').slice(0, 4).map((p) => p.slice(0, 220)) } : {}),
       // Só página oficial em https (a lista fechada do notebook); qualquer outra coisa é descartada.
       ...(typeof t.pagina === 'string' && /^https:\/\/[\w.-]+\.[a-z]{2,}(\/|$)/i.test(t.pagina) ? { pagina: t.pagina.slice(0, 300) } : {}),
+      ...(t.de === 'atlas' && t.corrigir === true ? { corrigir: true } : {}),
     })),
   }
   if (!m.checagens?.length) delete m.checagens

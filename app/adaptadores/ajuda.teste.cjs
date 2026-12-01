@@ -55,6 +55,7 @@ test('PARIDADE: páginas, pedido, normalização e segredos == TypeScript', (t) 
     { texto: 'Clique em Salvar', passos: ['a', 'b', 'c', 'd', 'e'], traducoes: [{ en: 'Save', pt: 'Salvar' }, { en: '', pt: 'x' }], depois: 'Depois eu publico.', pagina: 'github-apps', naoResolvido: true },
     { texto: 'Vou chamar um técnico para você' }, { texto: 'ok', passos: ['Fale com o suporte'] }, { texto: 'ok', pagina: 'https://evil.example' }, { texto: 'ok', pagina: '__proto__' },
     { texto: 'x'.repeat(2000), depois: 'y'.repeat(900) }, null, 'texto', 42, { texto: 123 }, { texto: 'ok', traducoes: 'nao' }, { texto: 'sua equipe pode ajudar' }, { texto: 'a​j​ud​a humana' },
+    { texto: 'Achei', corrigir: 'Trocar x\n# y' }, { texto: 'Abra o Claude Code e corrija', passos: ['a'] }, { texto: 'ok', passos: ['Rode no terminal: npm i'] }, { texto: 'Abra o site do Claude e entre na sua conta' },
   ]
   for (const r of respostas) assert.deepEqual(normalizarResposta(r), TS.normalizarResposta(r), JSON.stringify(r))
   for (const s of ['minha senha é abc123', 'sk-abcdefghijkl1234', 'Bearer abcdefg', 'me escreva em a@b.com', 'https://x.com/a?token=1&y=2', 'cartão 4111 1111 1111 1111', 'normal']) assert.equal(tirarSegredos(s), CASOS.tirarSegredos(s), s)
