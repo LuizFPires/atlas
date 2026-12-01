@@ -96,6 +96,8 @@ export interface AdminApi {
   mapaClientes(): Promise<Resp<{ mapa: MapaClientes }>>
   /** M65: tentativas bloqueadas e obras embargadas (o Atlas não constrói outro Atlas). */
   politica(): Promise<Resp<{ politica: PainelPolitica }>>
+  /** Travas recentes: onde as obras dos clientes emperraram nos últimos 7 dias. */
+  travas(): Promise<Resp<{ travas: PainelTravas }>>
   /** A decisão é sempre da equipe: liberar a obra, manter o embargo ou recusar o uso do Atlas. */
   decidirPolitica(licencaId: string, obraId: string, decisao: DecisaoPolitica): Promise<Resp>
   sair(): void
@@ -104,6 +106,9 @@ export interface AdminApi {
 export type DecisaoPolitica = 'liberar' | 'manter' | 'recusar'
 export interface CasoPolitica { licenca_id: string; obra_id: string; cliente: string; bloqueios: number; ultimo: { onde: string; texto: string; quando: string }; analise: string | null; situacao: 'livre' | 'embargada' | 'mantida' | 'recusada' | 'liberada' }
 export interface PainelPolitica { casos: CasoPolitica[]; no_mes: number }
+export type TipoTrava = 'parada' | 'defeito' | 'pedido' | 'retomada'
+export interface ObraTravada { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; paradas: number; sem_avanco: number; cota: number; defeitos: number; pedidos: number; retomadas: number; ultima_em: string; ultimas: Array<{ tipo: TipoTrava; texto: string; em: string }> }
+export interface PainelTravas { obras: ObraTravada[]; total_7d: number }
 
 export const RESUMO_VAZIO: ResumoRadar = { licencas_sob_suspeita: 0, sinais_abertos: 0, por_tipo: { instancia_recusada: 0, troca_frequente: 0, regioes_distantes: 0, degustacao_repetida: 0 } }
 
@@ -240,6 +245,11 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       return { ok: true, radar: { ligado: false, mensagem: 'O Radar ainda está sendo ligado no servidor. Quando estiver pronto, os sinais aparecem aqui sozinhos.', resumo: RESUMO_VAZIO, sinais: [] } }
     },
     resolverSinalRadar: (id) => servidor('/admin/radar/resolver', { id }),
+    async travas() {
+      const r = await servidor<{ obras?: ObraTravada[]; total_7d?: number }>('/admin/travas')
+      if (r.ok && Array.isArray(r.obras)) return { ok: true, travas: { obras: r.obras, total_7d: typeof r.total_7d === 'number' ? r.total_7d : 0 } }
+      return r.ok ? { ok: true, travas: { obras: [], total_7d: 0 } } : r
+    },
     async politica() {
       const r = await servidor<{ casos?: CasoPolitica[]; no_mes?: number }>('/admin/politica')
       if (r.ok && Array.isArray(r.casos)) return { ok: true, politica: { casos: r.casos, no_mes: typeof r.no_mes === 'number' ? r.no_mes : 0 } }
