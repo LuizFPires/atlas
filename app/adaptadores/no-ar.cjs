@@ -502,6 +502,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
     await vercel(['project', 'add', e.nome], { cwd, timeoutMs: 60_000 }) // já existe = segue (é dele)
     // Só a main publica pelo GitHub (Guilherme, 29/11/2026: as prévias dos ramos de trabalho esgotavam as 100 publicações por dia).
     try { require('./vercel-so-main.cjs').garantirSoMain(cwd, { criar: true }) } catch { /* segue: o deploy do Atlas não depende disso */ }
+    // Framework no vercel.json (Eduardo, 01/12/2026): sem ele, projeto "Other" na Vercel procura a pasta public e a publicação pelo GitHub falha.
+    try { require('./vercel-so-main.cjs').garantirFramework(cwd) } catch { /* segue */ }
     const l = await vercelTentando(['link', '--yes', '--project', e.nome], { cwd, timeoutMs: 60_000 })
     if (l.codigo !== 0) throw Object.assign(new Error('vercel-link'), { passo: 'publicar' })
     if (banco) {
