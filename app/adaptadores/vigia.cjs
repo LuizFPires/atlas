@@ -66,6 +66,30 @@ function etapasDoPlan(dir) {
   }
   return ms
 }
+// Eduardo (01/12/2026): 4 horas religando a obra em 98,7% quando só faltava uma coisa que só ele podia fazer. Cada religada gastava
+// cota. Se TUDO o que falta está preso em ocorrência aberta (docs/ocorrencias.json, "bloqueia": ["M13:..."]), religar não adianta:
+//  - ocorrência com "pessoa" (o passo a passo para o cliente): pede uma vez, com "Pronto, já fiz e funcionou" / "Fiz, mas deu erro";
+//  - sem "pessoa" e com hora para liberar (cota, billing, limite do serviço): espera a hora, sem religar nem gastar tentativa.
+const OPCOES_PESSOA = [
+  { rotulo: 'Pronto, já fiz e funcionou', explica: 'O Atlas confere e continua a obra de onde parou.', recomendada: true },
+  { rotulo: 'Fiz, mas deu erro', explica: 'O Atlas procura a causa e te diz o que fazer.', recomendada: false },
+]
+function presoEmOcorrencia(dir, t) {
+  const d = lerJson(path.join(dir, 'docs', 'ocorrencias.json'))
+  const abertas = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === 'aberta' && Array.isArray(o.bloqueia)) : []
+  if (!abertas.length) return null
+  const pendentes = etapasDoPlan(dir).filter((m) => m.total > m.feitas).map((m) => m.n)
+  if (!pendentes.length) return null
+  const ms = (o) => o.bloqueia.map((b) => /^\s*M(\d+)\b/i.exec(String(b))).filter(Boolean).map((x) => Number(x[1]))
+  const travam = abertas.filter((o) => ms(o).some((n) => pendentes.includes(n)))
+  const presos = new Set(travam.flatMap(ms))
+  if (!pendentes.every((n) => presos.has(n))) return null
+  const pessoa = travam.filter((o) => typeof o.pessoa === 'string' && o.pessoa.trim())
+  if (pessoa.length) return { tipo: 'pessoa', fala: limparFala(pessoa.map((o) => o.pessoa).join(' ')) }
+  const horas = travam.map((o) => Date.parse(o.liberar_em)).filter((x) => Number.isFinite(x) && x > t)
+  if (horas.length === travam.length) return { tipo: 'esperar', ate: Math.max(...horas), servico: String(travam[0].servico || 'o serviço').slice(0, 40) }
+  return null
+}
 const SEGUIR_EM_MS = 60_000
 // Economia de tokens (24/11/2026, obra do Guilherme: 65 religadas). Religar só com avanço ou motivo novo:
 //  - turno religado sozinho que terminou sem tarefa, commit, etapa ou PR novo: espera 5 min e tenta UMA vez mais; no segundo
@@ -139,6 +163,13 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
         return
       }
       if (semAvanco > 0 && t < (Date.parse(fimC) || 0) + ESPERA_SEM_AVANCO_MS) return
+      const presoC = presoEmOcorrencia(dir, t)
+      if (presoC && presoC.tipo === 'pessoa') {
+        gravar(pasta, { situacao: 'precisa-voce', tentativa: 0, de: MAX_TENTATIVAS, motivo: 'Só falta uma coisa que só você pode fazer. Para não gastar sua cota à toa, o Atlas espera você.', fala: presoC.fala, opcoes: OPCOES_PESSOA, fimVisto: fimC })
+        anotar(pasta, 'pedido', `Pediu a você: ${presoC.fala}`)
+        return
+      }
+      if (presoC && presoC.tipo === 'esperar' && t < presoC.ate) return
       if (await falta(pasta)) return
       try {
         await garantirKit(pasta)
@@ -162,6 +193,16 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       const conta = contaDaFala(fala)
       const opcoes = Array.isArray(l.opcoes) ? l.opcoes.filter((o) => o && typeof o.rotulo === 'string' && o.rotulo).slice(0, 4).map((o) => ({ rotulo: String(o.rotulo).slice(0, 80), explica: String(o.explica || '').slice(0, 200), ...estimativas(o), recomendada: !!o.recomendada })) : []
       gravar(pasta, { situacao: 'precisa-voce', tentativa: 0, de: MAX_TENTATIVAS, motivo: opcoes.length ? 'A obra precisa que você escolha como seguir.' : fala ? 'A obra está esperando uma coisa que só você pode fazer.' : 'A obra está esperando você.', ...(fala ? { fala } : {}), ...(conta ? { conta } : {}), ...(opcoes.length ? { opcoes } : {}), fimVisto: fim })
+      return
+    }
+    const preso = presoEmOcorrencia(dir, t)
+    if (preso && preso.tipo === 'pessoa') {
+      gravar(pasta, { situacao: 'precisa-voce', tentativa: 0, de: MAX_TENTATIVAS, motivo: 'Só falta uma coisa que só você pode fazer. Para não gastar sua cota à toa, o Atlas espera você.', fala: preso.fala, opcoes: OPCOES_PESSOA, fimVisto: fim })
+      anotar(pasta, 'pedido', `Pediu a você: ${preso.fala}`)
+      return
+    }
+    if (preso && preso.tipo === 'esperar' && t < preso.ate) {
+      if (!v || v.proximaEm !== new Date(preso.ate).toISOString()) gravar(pasta, { situacao: 'tentando', tentativa: v && v.fimVisto === fim ? Number(v.tentativa) || 0 : 0, de: MAX_TENTATIVAS, motivo: `Esperando ${preso.servico} liberar. O Atlas volta sozinho na hora marcada, sem gastar sua cota.`, codigo: l.motivo, fimVisto: fim, proximaEm: new Date(preso.ate).toISOString() })
       return
     }
     let estado = v && v.fimVisto === fim ? v : null
