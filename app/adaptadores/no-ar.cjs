@@ -63,7 +63,9 @@ function variaveisSupabase(textoEnvExample) {
   const nomes = String(textoEnvExample || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => l.split('=')[0].trim()).filter((n) => /^[A-Z][A-Z0-9_]{0,80}$/.test(n))
   const url = nomes.filter((n) => /SUPABASE_URL$/.test(n))
   const chave = nomes.filter((n) => /SUPABASE_(ANON|PUBLISHABLE)(_KEY)?$/.test(n))
-  return { url, chave }
+  // Chave secreta (Eduardo, 01/12/2026): só nome EXATO de servidor; com VITE_/NEXT_PUBLIC_ ela iria para o navegador, então nunca.
+  const secreta = nomes.filter((n) => /^SUPABASE_(SERVICE_ROLE|SECRET)(_KEY)?$/.test(n))
+  return { url, chave, secreta }
 }
 
 /** A chave pública (anon/publishable) da resposta de /v1/projects/<ref>/api-keys. Nunca a secreta. */
@@ -484,7 +486,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       if (r.teste) e.avisos.push(`Os pagamentos estão em modo de teste: as cobranças não são de verdade. Para cobrar de verdade, toque em "Trocar a chave do pagamento", cole a chave de verdade do ${r.gateway === 'stripe' ? 'Stripe' : 'Asaas'} e coloque no ar de novo.`)
     }
     contar(e, 'Banco pronto.')
-    return { url: `https://${ref}.supabase.co`, chave, vapid }
+    return { url: `https://${ref}.supabase.co`, ref, chave, vapid }
   }
 
   /** Vercel: tenta de novo (até 3 vezes) quando o erro é internet ou a Vercel instável; erro de verdade (build, conta) volta na hora. */
@@ -517,6 +519,19 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
         sub(e, `Gravando o endereço do banco · ${k} de ${valores.length}`, { pct: 10 + (10 * (k - 1)) / valores.length })
         const r = await vercelTentando(['env', 'add', n, 'production', '--force'], { cwd, entrada: v, timeoutMs: 60_000 })
         if (r.codigo !== 0) throw Object.assign(new Error('vercel-variaveis'), { passo: 'publicar' })
+      }
+      // Chave secreta do banco (Eduardo, 01/12/2026): as funções de servidor da obra precisam dela; pela entrada, nunca em arquivo.
+      if (nomes.secreta.length && banco.ref) {
+        const { secreta } = await chaveSecretaDoBanco(banco.ref)
+        if (!secreta) e.avisos.push('Não consegui ler a chave secreta do banco: as partes do sistema que rodam no servidor podem falhar. Publique de novo em alguns minutos.')
+        else {
+          for (const n of nomes.secreta) {
+            sub(e, 'Gravando a chave secreta do banco (só no servidor)', { pct: 20 })
+            const r = await vercelTentando(['env', 'add', n, 'production', '--sensitive', '--force'], { cwd, entrada: secreta, timeoutMs: 60_000 })
+            if (r.codigo !== 0) throw Object.assign(new Error('vercel-variaveis'), { passo: 'publicar' })
+          }
+          contar(e, 'Chave secreta do banco gravada na Vercel (só para o servidor).')
+        }
       }
       if (banco.vapid) {
         const r = await vercelTentando(['env', 'add', 'VITE_VAPID_PUBLIC_KEY', 'production', '--force'], { cwd, entrada: banco.vapid, timeoutMs: 60_000 })

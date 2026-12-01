@@ -114,3 +114,39 @@ test('"Voltar ao painel" mostra o painel com o selo calmo, e a retomada segue so
   expect(await screen.findByText(/^● Esperando/)).toBeInTheDocument()
   expect(screen.getByText(/NÃO É ERRO/)).toBeInTheDocument()
 })
+
+// Eduardo (01/12/2026): a cota acabou 11 vezes em 5 dias e ele usava o Claude fora do Atlas ao mesmo tempo, sem saber que é a mesma cota.
+test('conta as vezes que a cota acabou nos últimos 7 dias, pelo diário da obra', async () => {
+  const { vezesQueACotaAcabou } = await import('./ponte-cota')
+  const agora = new Date('2026-12-01T15:00:00Z')
+  const l = (dias: number, texto: string, tipo: 'parada' | 'trabalho' = 'parada') => ({ em: new Date(agora.getTime() - dias * 86_400_000).toISOString(), tipo, texto })
+  expect(vezesQueACotaAcabou([
+    l(1, 'Parou: a cota do seu plano do Claude acabou. Volta sozinha às 13:20.'),
+    l(2, 'Parou: a cota do Claude acabou. Volta às 15:40.'),
+    l(3, 'Aguardando a cota do plano', 'trabalho'),
+    l(4, 'Parou sem conseguir avançar.'),
+    l(9, 'Parou: a cota do seu plano do Claude acabou. Volta sozinha às 00:00.'),
+  ], agora)).toBe(2)
+})
+
+test('cota acabando muitas vezes: avisa que o Claude usado fora do Atlas gasta a mesma cota', () => {
+  montarPausa(criarCotaFixture(), { vezesNaSemana: 5 })
+  const nota = screen.getByRole('note', { name: 'Por que a cota acaba tanto' })
+  expect(nota).toHaveTextContent('A cota acabou 5 vezes nos últimos 7 dias.')
+  expect(nota).toHaveTextContent(/mesma do Claude que você usa fora do Atlas/)
+})
+
+test('cota acabando poucas vezes: sem o aviso', () => {
+  montarPausa(criarCotaFixture(), { vezesNaSemana: 2 })
+  expect(screen.queryByRole('note', { name: 'Por que a cota acaba tanto' })).not.toBeInTheDocument()
+})
+
+test('no painel: a pausa por cota lê o diário completo e mostra o aviso quando a cota acabou muitas vezes', async () => {
+  const fx = criarPainelFixture({ agora: () => hoje(11, 13) })
+  const parou = { tipo: 'parada' as const, texto: 'Parou: a cota do seu plano do Claude acabou. Volta sozinha às 13:20.' }
+  fx.diarioDeExemplo = [1, 2, 3, 4].map((h) => ({ ...parou, em: new Date(Date.now() - h * 3_600_000).toISOString() }))
+  const cota = criarCotaFixture((esgotada) => fx.simular.pararPor(esgotada ? 'cota' : null))
+  render(<TemaProvider><Painel obra={obra} painel={fx} modos={criarModoObraFixture({ agenda: 'automatico' })} cota={cota} sondagemMs={20} /></TemaProvider>)
+  cota.simular.esgotar(hoje(14))
+  expect(await screen.findByRole('note', { name: 'Por que a cota acaba tanto' })).toHaveTextContent('4 vezes')
+})

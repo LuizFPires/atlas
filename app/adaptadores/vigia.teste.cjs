@@ -268,3 +268,54 @@ test('opções de escolha levam o tempo e o consumo estimados até a tela', asyn
   assert.equal(o[0].tempo, '≈ 25 min'); assert.equal(o[0].consumo, '≈ 120 mil tokens')
   assert.ok(!o[1].tempo || o[1].tempo.length <= 40)
 })
+
+// Eduardo (01/12/2026): 4 horas religando a obra (98,7%) quando só faltava uma coisa que só ele podia fazer (testar logado no site).
+// Cada religada gastava cota. Com tudo o que falta preso em ocorrência aberta, o vigia não religa: pede a pessoa uma vez, com o passo.
+function ocorrencias(raiz, lista) {
+  fs.mkdirSync(path.join(raiz, 'obra', 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'docs', 'ocorrencias.json'), JSON.stringify({ proximo_id: 9, ocorrencias: lista }))
+}
+const OC = (o) => ({ id: 1, status: 'aberta', servico: 'Vercel', motivo: 'falta testar o envio logado', acao: 'testar o envio de uma planta no site publicado', teste: null, liberar_em: null, bloqueia: ['M1:publicação'], criada_em: '2026-11-24T08:00:00Z', tentativas: [], resolvida_em: null, nota_final: null, ...o })
+
+test('tudo o que falta preso em ocorrência que precisa da pessoa: não religa e pede uma vez, com o passo a passo e "Pronto, já fiz"', async () => {
+  const m = montar()
+  ocorrencias(m.raiz, [OC({ pessoa: 'Entre no site publicado com o seu e-mail e envie uma planta em PDF. Se aparecer "Lendo a planta", funcionou.' })])
+  m.parou()
+  await m.vigia.rodada()
+  m.passar(30 * MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 0, 'religar só gastaria cota')
+  const e = m.ler()
+  assert.equal(e.situacao, 'precisa-voce')
+  assert.match(e.motivo, /só você pode fazer/)
+  assert.match(e.fala, /Entre no site publicado/)
+  assert.deepEqual(e.opcoes.map((o) => o.rotulo), ['Pronto, já fiz e funcionou', 'Fiz, mas deu erro'])
+})
+
+test('ocorrência de serviço com hora para liberar: espera a hora sem religar nem gastar tentativa', async () => {
+  const m = montar()
+  ocorrencias(m.raiz, [OC({ servico: 'Vercel', motivo: 'limite de publicações do dia', liberar_em: '2026-11-24T12:00:00Z' })])
+  m.parou()
+  await m.vigia.rodada()
+  m.passar(60 * MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 0)
+  const e = m.ler()
+  assert.equal(e.situacao, 'tentando')
+  assert.equal(e.tentativa, 0)
+  assert.equal(e.proximaEm, '2026-11-24T12:00:00.000Z')
+  m.passar(3 * 60 * MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1, 'na hora de liberar, tenta')
+})
+
+test('ocorrência aberta que não prende tudo o que falta: a obra segue normal', async () => {
+  const m = montar()
+  fs.writeFileSync(path.join(m.raiz, 'obra', 'PLAN.md'), '## Milestone 1 — Base\npeso: 1\n- [ ] a\n## Milestone 2 — Mais\npeso: 1\n- [ ] b\n')
+  ocorrencias(m.raiz, [OC({ pessoa: 'algo' })])
+  m.parou()
+  m.passar(2 * MIN); await m.vigia.rodada()
+  m.passar(2 * MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1)
+  const resolvida = montar()
+  ocorrencias(resolvida.raiz, [OC({ status: 'resolvida', pessoa: 'algo' })])
+  resolvida.parou(); resolvida.passar(2 * MIN); await resolvida.vigia.rodada(); resolvida.passar(2 * MIN); await resolvida.vigia.rodada()
+  assert.equal(resolvida.religadas.length, 1)
+})
