@@ -61,7 +61,7 @@ test('nomes: válidos, a partir do nome da obra e sugestões', () => {
 
 test('variáveis do Supabase vêm só pelos NOMES do .env.example', () => {
   const v = variaveisSupabase('# banco\nVITE_SUPABASE_URL=https://x\nVITE_SUPABASE_ANON_KEY=\nSTRIPE_SECRET=\n')
-  assert.deepEqual(v, { url: ['VITE_SUPABASE_URL'], chave: ['VITE_SUPABASE_ANON_KEY'] })
+  assert.deepEqual(v, { url: ['VITE_SUPABASE_URL'], chave: ['VITE_SUPABASE_ANON_KEY'], secreta: [] })
 })
 
 test('chave pública: nunca a service_role', () => {
@@ -1031,4 +1031,27 @@ test('licença em inglês (M31): o banco nasce nos EUA (Virgínia), perto de que
   await n._esperar('ponto')
   assert.equal(chamadas.api.find((a) => a.m === 'POST').corpo.region, 'us-east-1')
   assert.ok(n.estado('ponto').passos.some((p) => (p.detalhes || []).concat(p.texto || '').join(' ').includes('Banco criado no Supabase, nos EUA.')) || JSON.stringify(n.estado('ponto')).includes('Banco criado no Supabase, nos EUA.'))
+})
+
+// Eduardo (01/12/2026): o envio de planta quebrava no site publicado porque o "Colocar no ar" nunca gravava a chave secreta do
+// banco na Vercel (as funções de servidor da obra precisam dela). O Atlas tem as duas contas: grava sozinho, só com nome de servidor.
+test('variáveis secretas: só nomes de servidor; nome que vai para o navegador (VITE_, NEXT_PUBLIC_) nunca recebe a secreta', () => {
+  const v = variaveisSupabase('VITE_SUPABASE_URL=\nSUPABASE_URL=\nSUPABASE_SERVICE_ROLE_KEY=\nSUPABASE_SECRET_KEY=\nVITE_SUPABASE_SERVICE_ROLE_KEY=\nNEXT_PUBLIC_SUPABASE_SECRET_KEY=\n')
+  assert.deepEqual(v.secreta, ['SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY'])
+  assert.deepEqual(variaveisSupabase('VITE_SUPABASE_URL=\n').secreta, [])
+})
+
+test('Colocar no ar grava a chave secreta do banco na Vercel quando o sistema pede (pela entrada, nunca nos argumentos)', async () => {
+  const { raiz } = obra({ envExample: 'VITE_SUPABASE_URL=\nVITE_SUPABASE_ANON_KEY=\nSUPABASE_URL=\nSUPABASE_SERVICE_ROLE_KEY=\n' })
+  const { d, chamadas } = deps()
+  const n = criarNoAr({ raiz, ...d, apiSupabase: comChaves(d.apiSupabase) })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar', JSON.stringify(n.estado('ponto').erro))
+  const envs = chamadas.vercel.filter((v) => v.args[0] === 'env').map((v) => [v.args[2], v.entrada])
+  assert.deepEqual(envs.find(([nome]) => nome === 'SUPABASE_SERVICE_ROLE_KEY'), ['SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_' + 'S'.repeat(40)])
+  assert.ok(envs.some(([nome]) => nome === 'SUPABASE_URL'))
+  assert.ok(!JSON.stringify(chamadas.vercel.map((v) => v.args)).includes('sb_secret_'))
+  const reg = fs.readFileSync(path.join(raiz, 'ponto', '.atlas', 'no-ar.json'), 'utf8')
+  assert.ok(!reg.includes('sb_secret_'), 'a secreta nunca vai para arquivo')
 })
