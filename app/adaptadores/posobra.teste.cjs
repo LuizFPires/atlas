@@ -178,6 +178,15 @@ test('correção pela Ajuda com a obra parada: entra na hora; licença fora de d
   assert.equal(b.p.temFila('obra'), false)
 })
 
+test('correção na fila que não consegue entrar (PLAN fora do formato): sai da fila e avisa, sem tentar para sempre', async () => {
+  const { p, raiz, terminar } = montar({ rodando: true })
+  await p.executar('obra', { tipo: 'quebrou', texto: 'x quebrou', prints: [] }, { ...PLANO, correcao: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'nada aqui')
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:05:00Z' })
+  await assert.rejects(p.aplicarFila('obra'), /correcao-nao-entrou/)
+  assert.equal(p.temFila('obra'), false)
+})
+
 // ---- licença do processo principal ----
 const cofre = (v) => ({ ler: async () => v })
 const resp = (ok, corpo) => ({ ok, text: async () => (typeof corpo === 'string' ? corpo : JSON.stringify(corpo)) })
