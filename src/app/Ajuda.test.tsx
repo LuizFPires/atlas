@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Ajuda } from './Ajuda'
@@ -165,4 +165,39 @@ test('a Ajuda ensina a mandar a foto pelo celular e mostra a foto quando ela che
   expect(screen.getByText(/Foto pelo celular/)).toBeInTheDocument()
   rerender(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} fotoCelular={{ url: 'foto-do-celular', titulo: 'Foto do celular', detalhe: 'imagem anexo-ab12.jpg' }} />)
   expect(await screen.findByText('Foto do celular')).toBeInTheDocument()
+})
+
+// Eduardo (01/12/2026): tinha o print copiado (Win+Shift+S / WhatsApp) e não conseguiu pôr na Ajuda. Agora dá para colar e arrastar.
+describe('colar ou arrastar uma imagem na Ajuda', () => {
+  const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], 'print.png', { type: 'image/png' })
+  it('Ctrl+V com uma imagem copiada vira anexo na conversa', async () => {
+    const ajuda = criarAjudaFixture()
+    render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
+    const campo = screen.getByLabelText('Mensagem para a Ajuda do Atlas')
+    await act(async () => { fireEvent.paste(campo, { clipboardData: { files: [png()], items: [], getData: () => '' } }) })
+    expect(await screen.findByText('Imagem colada')).toBeInTheDocument()
+    expect(ajuda.colados[0]).toMatch(/^data:image\/png;base64,/)
+  })
+  it('arrastar a imagem para a Ajuda também anexa', async () => {
+    const ajuda = criarAjudaFixture()
+    render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
+    await act(async () => { fireEvent.drop(screen.getByLabelText('Ajuda do Atlas'), { dataTransfer: { files: [png()], types: ['Files'] } }) })
+    expect(await screen.findByText('Imagem colada')).toBeInTheDocument()
+  })
+  it('colar texto continua colando texto (não vira anexo)', async () => {
+    const ajuda = criarAjudaFixture()
+    render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
+    await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para a Ajuda do Atlas'), { clipboardData: { files: [], items: [], getData: () => 'erro' } }) })
+    expect(ajuda.colados).toHaveLength(0)
+  })
+  it('imagem recusada avisa em vez de sumir calada', async () => {
+    const ajuda = { ...criarAjudaFixture(), colarImagem: async () => null }
+    render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
+    await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para a Ajuda do Atlas'), { clipboardData: { files: [png()], items: [], getData: () => '' } }) })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/PNG, JPG ou WebP de até 20 MB/)
+  })
+  it('a Ajuda conta que dá para colar o print', () => {
+    render(<Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
+    expect(screen.getByText(/Print copiado\? Cole aqui com Ctrl\+V ou arraste a imagem/)).toBeInTheDocument()
+  })
 })

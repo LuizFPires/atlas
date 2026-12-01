@@ -512,6 +512,7 @@ handle('atlas:ajuda:conversar', (contexto, historico, mensagem) => ajuda.convers
 handle('atlas:ajuda:pagina', (id) => ajuda.abrirPagina(String(id)))
 handle('atlas:ajuda:print', (pasta) => ajuda.tirarPrint(pasta ? String(pasta) : undefined))
 handle('atlas:ajuda:anexar', (pasta) => ajuda.anexarImagem(pasta ? String(pasta) : undefined))
+handle('atlas:ajuda:colar', (pasta, dataUrl) => ajuda.colarImagem(pasta ? String(pasta) : undefined, String(dataUrl ?? '').slice(0, 30_000_000)))
 handle('atlas:ajuda:fotoCelular', (pasta, dataUrl) => ajuda.fotoDoCelular(pasta ? String(pasta) : undefined, String(dataUrl ?? '').slice(0, 4_000_000)))
 handle('atlas:casos:enviar', (caso) => casos.enviar(caso))
 

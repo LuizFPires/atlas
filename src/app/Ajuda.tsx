@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, StatusVoz, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import { montarCaso, type MotivoCaso, type PonteCasosAdmin } from './ponte-ajuda-casos'
 import { AINDA_NAO_DEU, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
 import './ajuda.css'
+
+const RECADO_IMAGEM = 'Não consegui usar essa imagem. Mande um print em PNG, JPG ou WebP de até 20 MB, ou conte com palavras.'
 
 interface Props {
   ajuda: PonteAjuda
@@ -135,6 +137,32 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     if (p) setPrints((l) => [...l, p])
     else setAviso('Não consegui tirar o print agora. Você pode anexar uma imagem ou contar com palavras.')
   }
+  // Print copiado (Win+Shift+S, WhatsApp) colado com Ctrl+V, ou imagem arrastada: vira anexo pelo mesmo caminho seguro do adaptador.
+  const usarArquivo = (f: File) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { setAviso(RECADO_IMAGEM); return }
+    const leitor = new FileReader()
+    leitor.onload = () => {
+      void (async () => {
+        const p = ajuda.colarImagem ? await ajuda.colarImagem(contexto.pasta, String(leitor.result)).catch(() => null) : null
+        if (p) { setAviso(''); setPrints((l) => [...l, p]) } else setAviso(RECADO_IMAGEM)
+      })()
+    }
+    leitor.onerror = () => setAviso(RECADO_IMAGEM)
+    leitor.readAsDataURL(f)
+  }
+  const imagemDe = (lista: FileList | File[] | null | undefined) => Array.from(lista ?? []).find((f) => f.type.startsWith('image/'))
+  const colar = (e: ClipboardEvent<HTMLElement>) => {
+    const f = imagemDe(e.clipboardData?.files)
+    if (!f) return // texto: cola normal
+    e.preventDefault()
+    usarArquivo(f)
+  }
+  const soltar = (e: DragEvent<HTMLElement>) => {
+    const f = imagemDe(e.dataTransfer?.files)
+    if (!f) return
+    e.preventDefault()
+    usarArquivo(f)
+  }
   const anexar = async () => {
     const p = await ajuda.anexarImagem(contexto.pasta).catch(() => null)
     if (p) setPrints((l) => [...l, p])
@@ -150,7 +178,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     )}
     {/* D1: a Ajuda em foco. O resto do Atlas embaça e escurece; tocar nele fecha a Ajuda. */}
     <div className="at-ajuda-p__fundo" aria-hidden="true" onClick={fechar} />
-    <aside className="at-ajuda-p" aria-label="Ajuda do Atlas">
+    <aside className="at-ajuda-p" aria-label="Ajuda do Atlas" onPaste={colar} onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault() }} onDrop={soltar}>
       <header className="at-ajuda-p__topo">
         <span className="at-ajuda-p__logo"><Icone nome="ajuda" tamanho={22} /></span>
         <div className="at-ajuda-p__tit">
@@ -205,6 +233,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         <div className="at-ajuda-p__chips">
           <button type="button" className="at-ajuda-p__chip" onClick={() => void tirar()}><Icone nome="imagem" tamanho={15} /> Tirar print da tela</button>
           <button type="button" className="at-ajuda-p__chip" onClick={() => void anexar()}><Icone nome="clipe" tamanho={15} /> Anexar imagem</button>
+          <span className="at-ajuda-p__dica-cel"><Icone nome="clipe" tamanho={15} /> Print copiado? Cole aqui com Ctrl+V ou arraste a imagem</span>
           <span className="at-ajuda-p__dica-cel" title="No app do Atlas no celular, toque em “Foto para a Ajuda” e tire a foto da tela: ela aparece aqui sozinha."><Icone nome="celular" tamanho={15} /> Foto pelo celular: no Atlas do celular, “Foto para a Ajuda”</span>
         </div>
         <form className="at-ajuda-p__linha" onSubmit={(e) => { e.preventDefault(); void enviar(texto, falado) }}>

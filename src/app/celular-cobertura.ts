@@ -75,7 +75,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:testar:listar': { mostra: 'resumo do teste' }, 'atlas:testar:iniciar': { celular: ['testar'] }, 'atlas:testar:estado': { mostra: 'resumo do teste' },
   'atlas:testar:relatorio': { mostra: 'resumo do teste' }, 'atlas:testar:cena': { mostra: 'resumo do teste' }, 'atlas:testar:entrevistas': { mostra: 'resumo do teste' },
   'atlas:testar:entrevistar': { celular: ['entrevistar'] }, 'atlas:testar:retomar': { celular: ['teste_pausa'] }, 'atlas:testar:pausar': { celular: ['teste_pausa'] }, 'atlas:testar:previa': { mostra: 'tela "Quem vai testar"' },
-  'atlas:ajuda:conversar': { celular: ['ajuda'] }, 'atlas:ajuda:pagina': { interno: 'abre a página da Ajuda' }, 'atlas:ajuda:print': { interno: 'print para a Ajuda' }, 'atlas:ajuda:anexar': { interno: 'anexo da Ajuda' }, 'atlas:ajuda:fotoCelular': { celular: ['foto_ajuda'] },
+  'atlas:ajuda:conversar': { celular: ['ajuda'] }, 'atlas:ajuda:pagina': { interno: 'abre a página da Ajuda' }, 'atlas:ajuda:print': { interno: 'print para a Ajuda' }, 'atlas:ajuda:anexar': { interno: 'anexo da Ajuda' }, 'atlas:ajuda:colar': { interno: 'print colado ou arrastado na Ajuda (no celular é a foto para a Ajuda)' }, 'atlas:ajuda:fotoCelular': { celular: ['foto_ajuda'] },
   'atlas:casos:enviar': { interno: 'casos para a equipe do Atlas (administração)' },
   // Publicação antiga (domínio próprio pelo Registro.br, M12/M57): faz parte de "abrir para clientes".
   'atlas:publicar:site': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:publicar:nome': { excecao: ABRIR_PARA_CLIENTES }, 'atlas:publicar:dns': { excecao: ABRIR_PARA_CLIENTES },

@@ -15,6 +15,7 @@
 //    print só aparece para o cliente na tela; o Claude só o lê (Read) se o cliente seguir a conversa com ele.
 //  anexarImagem(pasta): diálogo do Windows filtrado a png/jpg/webp; confere assinatura da imagem (SVG/HTML/exe renomeado é recusado),
 //    tamanho (20 MB) e que não é link; copia com COPYFILE_EXCL para o mesmo lugar do print.
+//  colarImagem(pasta, dataUrl): o print colado (Ctrl+V) ou arrastado para a Ajuda; mesmas travas e mesmo lugar do anexo.
 //  abrirPagina(id): shell.openExternal SÓ de PAGINAS_OFICIAIS (id da lista fechada, URL fixa aqui dentro). Nunca recebe URL.
 //  casos.enviar(caso): POST {ATLAS_API_URL}/ajuda-caso com o token do dispositivo (cofre) — o servidor grava em ocorrencias_admin.
 //    O cliente_id vem da licença NO SERVIDOR. Tira segredo de novo (defesa em profundidade), https sem redirect, timeout. Endpoint no servidor:
@@ -292,19 +293,24 @@ function criarAjuda({ raiz, dadosApp, disparo, shell, dialog = null, janela = ()
     },
 
     /** M58: a foto tirada no celular (data URL que o canal do celular baixou). Mesmas travas do anexo. null = recusada. */
-    async fotoDoCelular(pasta, dataUrl) {
-      const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''))
-      if (!m || m[2].length * 0.75 > MAX_IMAGEM) return null
-      const buf = Buffer.from(m[2], 'base64')
-      const tipo = tipoDaImagem(buf)
-      if (!tipo) return null
-      let dest
-      try { dest = pastaDePrints(pasta) } catch { return null }
-      const nome = nomeNovo('anexo', tipo)
-      try { fs.writeFileSync(path.join(dest.dir, nome), buf, { flag: 'wx' }) } catch { return null }
-      registrar(nome, dest)
-      return retorno(nome, 'Foto do celular', 'foto-do-celular')
-    },
+    async fotoDoCelular(pasta, dataUrl) { return deDataUrl(pasta, dataUrl, 'Foto do celular', 'foto-do-celular') },
+    /** Print colado (Ctrl+V) ou arrastado para a Ajuda (Eduardo, 01/12/2026). Mesmas travas do anexo. null = recusada. */
+    async colarImagem(pasta, dataUrl) { return deDataUrl(pasta, dataUrl, 'Imagem colada', 'imagem-colada') },
+  }
+
+  // A foto do celular e o print colado chegam como data URL: só JPEG/PNG/WebP de verdade, até MAX_IMAGEM, fora da obra.
+  async function deDataUrl(pasta, dataUrl, titulo, url) {
+    const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''))
+    if (!m || m[2].length * 0.75 > MAX_IMAGEM) return null
+    const buf = Buffer.from(m[2], 'base64')
+    const tipo = tipoDaImagem(buf)
+    if (!tipo) return null
+    let dest
+    try { dest = pastaDePrints(pasta) } catch { return null }
+    const nome = nomeNovo('anexo', tipo)
+    try { fs.writeFileSync(path.join(dest.dir, nome), buf, { flag: 'wx' }) } catch { return null }
+    registrar(nome, dest)
+    return retorno(nome, titulo, url)
   }
 }
 
