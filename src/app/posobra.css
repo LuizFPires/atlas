@@ -77,3 +77,23 @@
 .at-pos__aviso { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--soft); border: 1px solid var(--lime); margin-top: 6px; }
 .at-pos__aviso-ic { width: 40px; height: 40px; flex: none; border-radius: 20px; display: grid; place-items: center; color: var(--lime); border: 1px solid var(--lime); }
 .at-pos__aviso-txt { display: flex; flex-direction: column; gap: 6px; }
+
+/* Prévia desenhada (Luiz, 01/12/2026): como está → como vai ficar, antes de construir. */
+.at-pos__previa { background: var(--card2); border: 1px solid var(--lime); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.at-pos__previa-topo { display: flex; flex-direction: column; gap: 4px; }
+.at-pos__previa-nota { font-size: 14px; line-height: 1.5; color: var(--mute); }
+.at-pos__previa-par { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; }
+.at-pos__previa-par figure { margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.at-pos__previa-par figcaption { font: 500 12px var(--font-mono); letter-spacing: 0.08em; color: var(--mute); text-transform: uppercase; }
+.at-pos__previa-par figcaption b { color: var(--text); text-transform: none; letter-spacing: 0; font-family: var(--font-text); }
+.at-pos__previa-seta { font-size: 28px; color: var(--lime-txt, var(--lime)); }
+.at-pos__previa-quadro { border: 1px solid var(--card-b); border-radius: 18px; background: #fff; width: 100%; }
+.at-pos__previa-quadro--celular { max-width: 300px; aspect-ratio: 390 / 844; }
+.at-pos__previa-quadro--computador { aspect-ratio: 1280 / 800; }
+.at-pos__previa-nova { display: flex; align-items: center; justify-content: center; color: var(--mute); background: var(--card); font-size: 14px; }
+.at-pos__previa-ajuste { display: flex; flex-direction: column; gap: 8px; }
+.at-pos__previa-ajuste label, .at-pos__naoficou label { font-size: 14px; font-weight: 600; color: var(--text); }
+.at-pos__previa-ajuste textarea, .at-pos__naoficou textarea { border-radius: 12px; border: 1px solid var(--card-b); background: var(--card); color: var(--text); padding: 10px 12px; font: 15px var(--font-text); resize: vertical; }
+.at-pos__naoficou { margin-top: 6px; padding: 12px; border-radius: 12px; border: 1px solid var(--lime); background: var(--card); display: flex; flex-direction: column; gap: 10px; }
+.at-pos__naoficou > div { display: flex; gap: 8px; justify-content: flex-end; }
+.at-pos__ok.at-pos__ok--peq, .at-pos__naoficou .at-pos__ok { height: 40px; font-size: 14px; }

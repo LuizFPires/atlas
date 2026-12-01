@@ -326,6 +326,35 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
   })
 
+  // Luiz (01/12/2026): o desenho de como vai ficar e o "Não ficou assim" também pelo celular.
+  test('mudança com desenho: ajustar o desenho, desistir, pode construir; e "Não ficou assim" na que está para conferir', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: { entendi: 'Você quer ver as fotos grandes ao tocar. Vou:', passos: ['Abrir a foto grande'], minutos: 40, bloqueado: null }, previa: { desenho: 2, telas: ['Fotos do serviço'] }, pedidos: [{ id: 'p1', nome: 'Botão maior', status: 'para-conferir', fila: null, podeCancelar: false, podeDescartar: true }] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    const mud = await screen.findByRole('region', { name: 'Pedir mudança' })
+    expect(within(mud).getByText(/Desenho 2 · Fotos do serviço/)).toBeInTheDocument()
+    expect(within(mud).queryByRole('button', { name: 'Pode fazer' })).not.toBeInTheDocument()
+    await userEvent.type(within(mud).getByLabelText('O que mudar no desenho'), 'setas maiores')
+    await userEvent.click(within(mud).getByRole('button', { name: 'Redesenhar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'desenho_ajustar', texto: 'setas maiores' } })
+    await userEvent.click(within(mud).getByRole('button', { name: /Está assim, pode construir/ }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'fazer' } })
+    await userEvent.click(within(mud).getByRole('button', { name: 'Desistir' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'desistir' } })
+    await userEvent.click(within(mud).getByRole('button', { name: 'Não ficou assim' }))
+    await userEvent.type(within(mud).getByLabelText('O que ficou diferente'), 'o botão ficou pequeno')
+    await userEvent.click(within(mud).getByRole('button', { name: /Ajustar esta mudança/ }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'nao_ficou', id: 'p1', texto: 'o botão ficou pequeno' } })
+  })
+
+  test('lerMomento leva o desenho da mudança (curto) até o celular', () => {
+    const [, m] = lerMomento({ obra_id: 'o1', nivel: 'pronta', titulo: 'Pronta', mudanca: { plano: null, previa: { desenho: 3, telas: ['Fotos', 'x'.repeat(300)] }, pedidos: [] } })!
+    expect(m.mudanca!.previa!.desenho).toBe(3)
+    expect(m.mudanca!.previa!.telas[1].length).toBeLessThanOrEqual(60)
+  })
+
   test('ocorrência: o passo a passo aparece e a chave vai trancada; "Fazer depois" adia', async () => {
     const ocorrencia = { id: 2, titulo: 'Conecte o WhatsApp da barbearia', motivo: 'Só você pode criar a chave.', minutos: 5, passos: [{ titulo: 'Abra o Meta Business', desc: '' }], campo: { rotulo: 'Chave do WhatsApp', dica: 'Começa com EAA' } }
     const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: 'A obra precisa de uma coisa que só você pode fazer.', texto: '', acoes: ['ajuda'], ajuda: [], ocorrencia } } })

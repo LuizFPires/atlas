@@ -766,5 +766,15 @@
 "Barbearia três cadeiras",
 "Preparar o canteiro",
 "Obra começando.",
-"Files"
+"Files",
+"Você quer ver as fotos grandes ao tocar, como no Google Imagens. Vou:",
+"Tocar numa foto abre ela grande no meio da tela, com o fundo escuro.",
+"Setas ‹ › para passar para a próxima e um X (ou Esc) para fechar.",
+"Fotos do serviço",
+"Ajuste: {0}",
+"hoje · sendo feita",
+"<style>body{margin:0;font-family:system-ui,sans-serif;background:#0B1020;color:#F4F7FC}.t{padding:18px}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}.g i{display:block;aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,#3D74E0,#14254A)}h1{font-size:20px;margin:6px 0}small{color:#8E9BB5}</style>",
+"{0}<div class=\"t\"><small>OBRA · FOTOS</small><h1>Fotos do serviço</h1><div class=\"g\">{1}</div><small style=\"display:block;margin-top:12px\">Toque para baixar a foto.</small></div>",
+"{0}<div class=\"t\" style=\"position:relative;height:780px\"><small>OBRA · FOTOS</small><h1>Fotos do serviço</h1><div class=\"g\" style=\"opacity:.25\">{1}</div><div style=\"position:absolute;inset:0;background:rgba(4,8,18,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px\"><span style=\"position:absolute;top:18px;right:18px;font-size:26px\">✕</span><div style=\"display:flex;align-items:center;gap:14px\"><span style=\"font-size:34px\">‹</span><i style=\"display:block;width:280px;height:280px;border-radius:12px;background:linear-gradient(135deg,#6EA8FF,#1A2F6B)\"></i><span style=\"font-size:34px\">›</span></div><small>Foto 3 de 12 · {2}</small></div></div>",
+"at-pos__previa-quadro at-pos__previa-quadro--{0}"
 ]

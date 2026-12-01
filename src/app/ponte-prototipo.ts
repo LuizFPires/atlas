@@ -240,7 +240,10 @@ export interface PrototipoFixture extends PontePrototipo {
 }
 
 /** Mock do modo fixture: devolve telas de exemplo no estilo e guarda as versões só na memória. Cor/palavras do pedido mudam a tela de verdade. */
+let RICAS: TelaDesenhada[] | null = null // VIDEO-LOCAL
+if (typeof fetch !== 'undefined') void fetch('/video-telas.json').then((r) => r.json()).then((j) => { RICAS = j }).catch(() => {}) // VIDEO-LOCAL
 export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): PrototipoFixture {
+  let parcial: TelaDesenhada[] | null = null // VIDEO-LOCAL
   const mapas = new Map<string, { id: string; nome: string }[]>()
   const obras = new Map<string, { nome: string; estilo: EstiloProposto; avisos: string[]; destaque?: string; estado: EstadoProto }>()
   const linksGerados: string[] = []
@@ -257,23 +260,25 @@ export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Pr
     async mapear(pasta, obraNome) {
       const salvo = mapas.get(pasta)
       if (salvo) return salvo.map((t) => ({ ...t }))
-      const m = telasDoEstilo(obraNome, ESTILOS_EXEMPLO[0]).map((t) => ({ id: t.id, nome: t.nome }))
+      const m = (RICAS ?? telasDoEstilo(obraNome, ESTILOS_EXEMPLO[0])).map((t) => ({ id: t.id, nome: t.nome })) // VIDEO-LOCAL
       mapas.set(pasta, m)
       return m.map((t) => ({ ...t }))
     },
     async pintar(pasta, obraNome, estilo) {
       if (!mapas.has(pasta)) throw new Error('sem-mapa')
+      if (RICAS) { parcial = []; while (!(window as unknown as { __pintar?: boolean }).__pintar) await new Promise((r) => setTimeout(r, 300)); for (const t of RICAS) { await new Promise((r) => setTimeout(r, 1400)); parcial.push(t) } await new Promise((r) => setTimeout(r, 1500)) } // VIDEO-LOCAL
       return this.desenhar(pasta, obraNome, estilo)
     },
     async progresso(pasta) {
       const m = mapas.get(pasta)
+      if (m && parcial && !obras.get(pasta)?.estado.versoes.length) return { fase: 'pintando' as const, mapa: m.map((t) => ({ ...t })), telas: parcial.map((t) => ({ ...t })) } // VIDEO-LOCAL
       return m && !obras.get(pasta)?.estado.versoes.length ? { fase: 'mapa' as const, mapa: m.map((t) => ({ ...t })), telas: [] } : null
     },
     async desenhar(pasta, obraNome, estilo) {
       const existente = obras.get(pasta)
       if (existente && existente.estado.versoes.length) return copia(existente.estado) // nunca refaz por cima
       const est = estilo ?? ESTILOS_EXEMPLO[0] // fixture: a identidade do cliente vira um estilo de exemplo
-      const v: VersaoProto = { numero: 1, resumo: 'Primeiras telas', telas: telasDoEstilo(obraNome, est) }
+      const v: VersaoProto = { numero: 1, resumo: 'Primeiras telas', telas: RICAS ? RICAS.map((t) => ({ ...t })) : telasDoEstilo(obraNome, est) } // VIDEO-LOCAL
       gravar(pasta, v)
       obras.set(pasta, { nome: obraNome, estilo: est, avisos: [], estado: { versoes: [v], atual: 1 } })
       return copia(obras.get(pasta)!.estado)

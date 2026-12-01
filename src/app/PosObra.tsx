@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Icone, Microfone, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
-import { SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido } from './ponte-posobra'
+import { type PreviaPosObra, type TelaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido } from './ponte-posobra'
 import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
+import { SANDBOX_PREVIEW, montarSrcDoc } from './ponte-prototipo'
 import './posobra.css'
 
 interface Props {
@@ -79,6 +80,17 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   const [recadoLic, setRecadoLic] = useState('')
   const [feito, setFeito] = useState<string | null>(null)
   const [entendendo, setEntendendo] = useState(false)
+  // Prévia desenhada (Luiz, 01/12/2026): mudança que mexe na tela é desenhada ANTES de construir.
+  const [previa, setPrevia] = useState<PreviaPosObra | null>(null)
+  const [desenhando, setDesenhando] = useState(false)
+  const [nDesenho, setNDesenho] = useState(0)
+  const [ajustandoDesenho, setAjustandoDesenho] = useState(false)
+  const [ajusteDesenho, setAjusteDesenho] = useState('')
+  const [pendente, setPendente] = useState(false)
+  // "Não ficou assim" numa mudança para conferir.
+  const [naoFicouDe, setNaoFicouDe] = useState<PedidoAnterior | null>(null)
+  const [naoFicouTxt, setNaoFicouTxt] = useState('')
+  const [ajustandoMudanca, setAjustandoMudanca] = useState(false)
   const [historico, setHistorico] = useState<PedidoAnterior[]>([])
   const [confirmar, setConfirmar] = useState<string | null>(null)
   const [controlando, setControlando] = useState(false)
@@ -103,13 +115,18 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     } finally { if (vivo.current) setControlando(false) }
   }
   const vivo = useRef(true)
-  const mudouPedido = () => { reqId.current++; setEntendendo(false); setPlano(); setRecadoLic(''); setFeito(null); setFaltaConta([]) }
+  const desistir = async () => {
+    setPrevia(null); setNDesenho(0); setAjustandoDesenho(false); setPendente(false)
+    try { await posobra.descartarPrevia?.(obra.pasta) } catch { /* a planta volta na próxima vez */ }
+  }
+  const mudouPedido = () => { reqId.current++; setEntendendo(false); setPlano(); setRecadoLic(''); setFeito(null); setFaltaConta([]); if (previa) void desistir() }
   // Microfone: a transcrição cai no campo e continua editável antes de enviar.
   const { gravando, alternar, suportado } = useVoz((falado) => { if (!entendendo) { setTexto((t) => [t, falado].filter(Boolean).join(' ')); mudouPedido() } })
 
   useEffect(() => {
     vivo.current = true
     posobra.historico(obra.pasta).then((h) => { if (vivo.current) setHistorico(h) }, () => {})
+    posobra.previaPendente?.(obra.pasta).then((p) => { if (vivo.current && p) setPendente(true) }, () => {})
     return () => { vivo.current = false }
   }, [posobra, obra.pasta])
 
@@ -142,6 +159,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
       if (p.politica?.bloqueia) { setBloqueio(p.politica); setPlano(); return }
       setExplicado({ plano: p, pedido })
       setFaltaConta([])
+      if (p.mexeNaTela && pedido.tipo === 'mudar' && posobra.previa) void desenhar(pedido, p)
       if (p.contasNovas?.length) {
         const falta: ContaNova[] = []
         for (const c of p.contasNovas) if (!(await (contaLigada?.(c) ?? Promise.resolve(false)).catch(() => false))) falta.push(c)
@@ -157,6 +175,33 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     } finally { if (id === reqId.current) setEntendendo(false) }
   }
 
+  const desenhar = async (pedido: PedidoPosObra, pl: PlanoPosObra, ajuste?: string) => {
+    if (!posobra.previa) return
+    setDesenhando(true); setErro('')
+    try {
+      const pv = await posobra.previa(obra.pasta, pedido, pl, ajuste)
+      if (!vivo.current) return
+      setPrevia(pv); setNDesenho((n) => n + 1); setAjustandoDesenho(false); setAjusteDesenho(''); setPendente(false)
+    } catch (x) {
+      if (vivo.current) setErro(textoDaTrava(x, 'Não consegui desenhar como vai ficar. Você pode pedir de outro jeito ou tentar de novo.'))
+    } finally { if (vivo.current) setDesenhando(false) }
+  }
+  const pedirAjusteMudanca = async () => {
+    if (!naoFicouDe || !posobra.naoFicou || !naoFicouTxt.trim() || ajustandoMudanca) return
+    setAjustandoMudanca(true); setAvisoHist(''); setRecadoHist('')
+    try {
+      const r = await posobra.naoFicou(obra.pasta, naoFicouDe.id, naoFicouTxt, [])
+      if (!vivo.current) return
+      setNaoFicouDe(null); setNaoFicouTxt('')
+      setRecadoHist(`Combinado: o Atlas está ajustando “${textoDaObra(naoFicouDe.nome, 60)}”. Quando ficar pronto, ela aparece de novo para você conferir.`)
+      void r
+      setHistorico(await posobra.historico(obra.pasta).catch(() => historico))
+    } catch (x) {
+      const c = x instanceof Error ? x.message : ''
+      if (vivo.current) setAvisoHist(x instanceof SemLicencaError || c === 'sem-licenca' ? 'A licença do Atlas não está em dia, então ele não pode mexer agora.' : textoDaTrava(x, 'Não consegui pedir o ajuste agora. Tente de novo em instantes.'))
+    } finally { if (vivo.current) setAjustandoMudanca(false) }
+  }
+
   // "Pode fazer": confere a licença e SÓ ENTÃO roda a correção pelo mesmo pipeline da obra. Sem licença em dia, nada roda.
   const aprovar = async () => {
     if (!explicado || rodando) return
@@ -165,9 +210,10 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     setTravou(null)
     setRecadoLic('')
     try {
-      const r = await executarComLicenca(licenca, posobra, obra.pasta, explicado.pedido, explicado.plano)
+      const r = await executarComLicenca(licenca, posobra, obra.pasta, explicado.pedido, previa ? { ...explicado.plano, previa: { versao: previa.versao } } : explicado.plano)
       setFeito(r.nome)
       setPlano()
+      setPrevia(null); setNDesenho(0)
       setTexto('')
       setPrints([])
       setHistorico(await posobra.historico(obra.pasta).catch(() => historico))
@@ -214,6 +260,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           <textarea id="pedido" rows={6} value={texto} disabled={entendendo} onChange={(e) => { setTexto(e.target.value); mudouPedido() }} />
           {!suportado && <span className="at-pos__dica">Este navegador não escuta a sua voz. Pode digitar normalmente.</span>}
           {prints.length > 0 && <span className="at-pos__dica"><Icone nome="imagem" tamanho={14} /> Vai junto: {prints.join(', ')}</span>}
+          {tipo === 'mudar' && prints.length === 0 && <span className="at-pos__dica"><Icone nome="imagem" tamanho={14} /> Tem um exemplo? Mande um print de um app que faz do jeito que você quer: o Atlas desenha igual.</span>}
           <div className="at-pos__acoes">
             <button type="button" className="at-pos__sec" onClick={() => void anexar()} disabled={!arquivos || entendendo}>Anexar print</button>
             <button type="button" className="at-pos__enviar" onClick={() => void enviar()} disabled={(!texto.trim() && prints.length === 0) || entendendo}>{entendendo ? 'Lendo o seu pedido…' : 'Enviar para o Claude'}</button>
@@ -264,11 +311,41 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
                 </span>
               </div>
             )}
-            <div className="at-pos__plano-acoes">
-              <button type="button" className="at-pos__ok" onClick={() => void aprovar()} disabled={rodando}>{rodando ? 'Conferindo a licença…' : 'Pode fazer'}</button>
-              <button type="button" className="at-pos__nao" onClick={() => setPlano()} disabled={rodando}>Não é isso</button>
-            </div>
+            {!(plano.mexeNaTela && tipo === 'mudar' && posobra.previa) && (
+              <div className="at-pos__plano-acoes">
+                <button type="button" className="at-pos__ok" onClick={() => void aprovar()} disabled={rodando}>{rodando ? 'Conferindo a licença…' : 'Pode fazer'}</button>
+                <button type="button" className="at-pos__nao" onClick={() => setPlano()} disabled={rodando}>Não é isso</button>
+              </div>
+            )}
           </section>
+        )}
+        {desenhando && <p className="at-pos__licenca" role="status">Desenhando como vai ficar… leva uns 2 a 5 minutos. Nada muda no seu sistema enquanto isso.</p>}
+        {plano && previa && explicado && (
+          <section className="at-pos__previa" aria-label="Como vai ficar">
+            <div className="at-pos__previa-topo"><span className="at-pos__plano-rot">COMO VAI FICAR · DESENHO {nDesenho}</span><span className="at-pos__previa-nota">Confira antes: o Atlas só constrói depois do seu OK.</span></div>
+            {previa.telas.length === 0 && <span className="at-pos__previa-nota">O desenho não mudou nenhuma tela. Peça um ajuste dizendo o que você quer ver.</span>}
+            {previa.telas.map((t) => <ParPrevia key={t.id} tela={t} />)}
+            {ajustandoDesenho ? (
+              <div className="at-pos__previa-ajuste">
+                <label htmlFor="ajusteDesenho">O que mudar no desenho</label>
+                <textarea id="ajusteDesenho" rows={3} value={ajusteDesenho} disabled={desenhando} onChange={(e) => setAjusteDesenho(e.target.value)} placeholder="Ex.: as setas maiores e a foto ocupando a tela toda" />
+                <div className="at-pos__plano-acoes">
+                  <button type="button" className="at-pos__ok" disabled={desenhando || !ajusteDesenho.trim()} onClick={() => void desenhar(explicado.pedido, explicado.plano, ajusteDesenho)}>{desenhando ? 'Redesenhando…' : 'Redesenhar'}</button>
+                  <button type="button" className="at-pos__nao" disabled={desenhando} onClick={() => setAjustandoDesenho(false)}>Voltar</button>
+                </div>
+              </div>
+            ) : (
+              <div className="at-pos__plano-acoes">
+                <button type="button" className="at-pos__ok" onClick={() => void aprovar()} disabled={rodando || desenhando}>{rodando ? 'Conferindo a licença…' : 'Está assim, pode construir →'}</button>
+                <button type="button" className="at-pos__sec" onClick={() => setAjustandoDesenho(true)} disabled={rodando || desenhando}>Ajustar o desenho</button>
+                <button type="button" className="at-pos__nao" onClick={() => { void desistir(); setPlano() }} disabled={rodando || desenhando}>Desistir</button>
+              </div>
+            )}
+            <span className="at-pos__previa-nota">Ao construir, este desenho passa a fazer parte do protótipo da obra. Desistir volta o protótipo como estava.</span>
+          </section>
+        )}
+        {pendente && !previa && (
+          <p className="at-pos__licenca" role="status">Ficou um desenho de mudança sem decisão. Peça a mudança de novo para continuar, ou <button type="button" className="at-pos__nao" onClick={() => void desistir()}>desfaça o desenho</button>.</p>
         )}
       </div>
       <aside className="at-pos__lado" aria-label="Pedidos anteriores">
@@ -300,8 +377,19 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
               <div><b>{textoDaObra(h.nome, 60)}</b><span className={`at-pos__st at-pos__st--${h.status}${h.fila ? ` at-pos__st--${h.fila}` : ''}`}>{rotuloDe(h)}</span></div>
               <div className="at-pos__hist-pe">
                 <span>{h.data}</span>
+                {h.status === 'para-conferir' && posobra.naoFicou && naoFicouDe?.id !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando || ajustandoMudanca} onClick={() => { setNaoFicouDe(h); setNaoFicouTxt(''); setConfirmar(null); setRecadoHist(''); setAvisoHist('') }}>Não ficou assim</button>}
                 {pode && confirmar !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando} onClick={() => { setConfirmar(h.id); setRecadoHist(''); setAvisoHist('') }} aria-label={`${verbo} ${textoDaObra(h.nome, 60)}`}>{verbo}</button>}
               </div>
+              {naoFicouDe?.id === h.id && (
+                <section className="at-pos__naoficou" aria-label="O que ficou diferente">
+                  <label htmlFor={`naoficou-${h.id}`}>O que ficou diferente do que você queria? O Atlas corrige esta mesma mudança.</label>
+                  <textarea id={`naoficou-${h.id}`} rows={3} value={naoFicouTxt} disabled={ajustandoMudanca} onChange={(e) => setNaoFicouTxt(e.target.value)} placeholder="Ex.: ao tocar na foto ela abre pequena; queria grande, no meio da tela" />
+                  <div>
+                    <button type="button" className="at-pos__sec" disabled={ajustandoMudanca} onClick={() => setNaoFicouDe(null)}>Voltar</button>
+                    <button type="button" className="at-pos__ok" disabled={ajustandoMudanca || !naoFicouTxt.trim()} onClick={() => void pedirAjusteMudanca()}>{ajustandoMudanca ? 'Pedindo…' : 'Ajustar esta mudança →'}</button>
+                  </div>
+                </section>
+              )}
               {confirmar === h.id && (
                 <div className="at-pos__confirma" role="group" aria-label={`Confirmar: ${verbo.toLowerCase()} ${textoDaObra(h.nome, 60)}`}>
                   <span><b>{verbo} “{textoDaObra(h.nome, 60)}”?</b> {textoConfirmar(h)}</span>
@@ -318,5 +406,20 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         <span className="at-pos__nota">Todo pedido vira uma versão de teste. O sistema no ar só muda quando você confere e clica em "Colocar no ar". Se não gostou, peça a correção aqui.</span>
       </aside>
     </main>
+  )
+}
+
+/** Uma tela da prévia: como está e como vai ficar, lado a lado (iframe sem script, CSP fechada). */
+function ParPrevia({ tela }: { tela: TelaPrevia }) {
+  const doc = (h: string | null) => (h ? montarSrcDoc(h) : null)
+  const antes = doc(tela.antes)
+  const depois = doc(tela.depois)
+  const cls = `at-pos__previa-quadro at-pos__previa-quadro--${tela.aparelho}`
+  return (
+    <div className="at-pos__previa-par">
+      <figure><figcaption>Como está</figcaption>{tela.antes === null ? <div className={`${cls} at-pos__previa-nova`}>Tela nova</div> : antes ? <iframe className={cls} title={`${tela.nome} · como está`} sandbox={SANDBOX_PREVIEW} srcDoc={antes} referrerPolicy="no-referrer" /> : <div className={cls}>Tela grande demais para mostrar aqui.</div>}</figure>
+      <span className="at-pos__previa-seta" aria-hidden="true">→</span>
+      <figure><figcaption>Como vai ficar · <b>{tela.nome}</b></figcaption>{depois ? <iframe className={cls} title={`${tela.nome} · como vai ficar`} sandbox={SANDBOX_PREVIEW} srcDoc={depois} referrerPolicy="no-referrer" /> : <div className={cls}>Tela grande demais para mostrar aqui.</div>}</figure>
+    </div>
   )
 }
