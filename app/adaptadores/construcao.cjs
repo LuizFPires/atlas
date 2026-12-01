@@ -287,17 +287,37 @@ const RE_TRAVA_DO_ATLAS = /\/permissions|update-config|permiss[aãoõ]|num termi
 // pergunta com "OPÇÃO N: rótulo | o que acontece" (a recomendada leva "(recomendada)"). Sem isso, mas com uma pergunta de
 // decisão (ex.: revisores reprovaram duas vezes), o Atlas oferece as opções padrão. A escolha volta com o /construir.
 const RE_PERGUNTA = /escolh[ae] como seguir|como (?:quer|prefere) seguir|preciso que voc[eê] (?:escolha|decida)|paro e pergunto|qual (?:caminho|op[cç][aã]o)/i
+// Luiz (01/12/2026): cada opção traz o tempo e o consumo estimados ("OPÇÃO N: rótulo | o que acontece | ~25 min | ~120 mil tokens"),
+// e a recomendada é a de melhor resultado para o produto do cliente. Estimativa que não se entende é descartada (não inventa).
 const OPCOES_PADRAO = [
-  { rotulo: 'Corrigir e revisar de novo', explica: 'A equipe corrige o que os revisores apontaram e a revisão roda mais uma vez.', recomendada: true },
-  { rotulo: 'Seguir para a próxima etapa', explica: 'O que falta fica anotado no livro de ocorrências e a obra segue; volta nisso depois.', recomendada: false },
+  { rotulo: 'Corrigir e revisar de novo', explica: 'A equipe corrige o que os revisores apontaram e a revisão roda mais uma vez.', tempo: '≈ 20–40 min', consumo: '≈ 150 mil tokens', recomendada: true },
+  { rotulo: 'Seguir para a próxima etapa', explica: 'O que falta fica anotado no livro de ocorrências e a obra segue; volta nisso depois.', tempo: '≈ 1 min', consumo: '≈ 5 mil tokens', recomendada: false },
 ]
+const num = (x) => x.replace('.', ',')
+/** "~25 min", "5 a 10 minutos", "2 horas" → "≈ 25 min", "≈ 5–10 min", "≈ 2 h". Sem número e unidade: null. */
+function tempoEstimado(x) {
+  const m = /(\d+(?:[.,]\d+)?)(?:\s*(?:a|até|-|–)\s*(\d+(?:[.,]\d+)?))?\s*(min(?:utos?)?|h(?:oras?)?|dias?)\b/i.exec(String(x || ''))
+  if (!m) return null
+  const u = /^min/i.test(m[3]) ? 'min' : /^h/i.test(m[3]) ? 'h' : 'dias'
+  return `≈ ${num(m[1])}${m[2] ? `–${num(m[2])}` : ''} ${u}`
+}
+/** "~120 mil tokens", "30k tokens", "1,5 milhão de tokens" → "≈ 120 mil tokens", "≈ 30 mil tokens", "≈ 1,5 milhão de tokens". */
+function consumoEstimado(x) {
+  const m = /(\d+(?:[.,]\d+)?)\s*(k|mil|milh(?:ão|ao|ões|oes)|mi|m)?\s*(?:de\s*)?tokens?\b/i.exec(String(x || ''))
+  if (!m) return null
+  const u = (m[2] || '').toLowerCase()
+  if (!u) { const n = Number(m[1].replace(',', '.')); return n >= 1000 ? `≈ ${Math.round(n / 1000)} mil tokens` : `≈ ${num(m[1])} tokens` }
+  if (u === 'k' || u === 'mil') return `≈ ${num(m[1])} mil tokens`
+  return `≈ ${num(m[1])} ${Number(m[1].replace(',', '.')) >= 2 ? 'milhões' : 'milhão'} de tokens`
+}
 function opcoesDaFala(fala) {
   const t = String(fala || '')
   const opcoes = []
   for (const m of t.matchAll(/^\s*OP[CÇ][AÃ]O\s*\d+\s*:\s*(.+)$/gim)) {
     const recomendada = /\(recomendad[ao]\)/i.test(m[1])
-    const [rot, exp] = m[1].replace(/\s*\(recomendad[ao]\)\s*/i, ' ').split('|').map((x) => x.replace(/[*_`]+/g, '').trim())
-    if (rot) opcoes.push({ rotulo: rot.slice(0, 80), explica: (exp || '').slice(0, 200), recomendada })
+    const [rot, exp, tmp, cons] = m[1].replace(/\s*\(recomendad[ao]\)\s*/i, ' ').split('|').map((x) => x.replace(/[*_`]+/g, '').trim())
+    const tempo = tempoEstimado(tmp); const consumo = consumoEstimado(cons)
+    if (rot) opcoes.push({ rotulo: rot.slice(0, 80), explica: (exp || '').slice(0, 200), ...(tempo ? { tempo } : {}), ...(consumo ? { consumo } : {}), recomendada })
     if (opcoes.length >= 4) break
   }
   if (opcoes.length) return opcoes

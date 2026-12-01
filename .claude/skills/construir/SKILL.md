@@ -170,8 +170,10 @@ Se o milestone (ou o pedido do pós-obra) levar a obra a virar um sistema que co
 
 ## Quando parar e perguntar, mesmo no automático
 No Atlas, o cliente responde tocando num botão. Por isso, sempre que parar para perguntar, termine a mensagem com as opções, uma por linha, neste formato exato (2 a 4 opções; a recomendada primeiro, com "(recomendada)"):
-`OPÇÃO 1: <o que fazer, em até 6 palavras> | <o que acontece, em uma frase simples> (recomendada)`
-`OPÇÃO 2: <o que fazer> | <o que acontece>`
+`OPÇÃO 1: <o que fazer, em até 6 palavras> | <o que acontece, em uma frase simples> | <tempo estimado, ex.: ~25 min> | <consumo estimado, ex.: ~120 mil tokens> (recomendada)`
+`OPÇÃO 2: <o que fazer> | <o que acontece> | <tempo> | <consumo>`
+- Tempo e consumo são estimativas honestas de quanto aquela opção leva e gasta do Claude do cliente (pelo tamanho do trabalho: arquivos, testes, revisão). Em dúvida, dê uma faixa (`~20 a 40 min`).
+- A recomendada é sempre a que deixa o produto do cliente melhor (fiel ao protótipo e ao que ele pediu, seguro, sem gambiarra), mesmo que leve mais tempo ou gaste mais. Nunca recomende uma opção só por ser mais rápida ou mais barata; o tempo e o consumo estão lá para ele decidir sabendo.
 A escolha volta para você junto com o `/construir` ("O cliente escolheu: …"): siga com ela.
 - a pergunta não tem opção recomendada (ex.: não há PLAN e é preciso saber o próximo bloco);
 - verificação ou CI falham duas vezes seguidas depois de correções;

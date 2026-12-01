@@ -195,6 +195,8 @@
 .at-pn__opcao-topo b { font-size: 16px; }
 .at-pn__opcao-selo { margin-left: auto; padding: 3px 8px; border-radius: 999px; background: #C6F135; color: #141619; font: 700 10px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .at-pn__opcao-exp { font-size: 13px; line-height: 1.45; color: #B4BBB2; }
+.at-pn__opcao-est { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11.5px; letter-spacing: .3px; color: #C6F432; }
+:root[data-theme='claro'] .at-pn__faixa:not(.at-pn__palco-base .at-pn__faixa) .at-pn__opcao-est { color: var(--text); }
 .at-pn__opcao-ir { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font: 700 13px var(--font-text); color: #C6F135; }
 :root[data-theme='claro'] .at-pn__faixa:not(.at-pn__palco-base .at-pn__faixa) .at-pn__opcao { color: var(--text); border-color: var(--card-b); background: var(--card2); }
 :root[data-theme='claro'] .at-pn__faixa:not(.at-pn__palco-base .at-pn__faixa) .at-pn__opcao-exp { color: var(--mute); }

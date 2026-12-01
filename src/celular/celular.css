@@ -177,6 +177,7 @@
 .cel-momento__opcoes { display: flex; flex-direction: column; gap: 8px; }
 .cel-momento__opcao { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--cardB); background: var(--card2); font-size: 13px; line-height: 1.4; color: var(--mute); }
 .cel-momento__opcao b { color: var(--text); font-size: 15px; }
+.cel-momento__est { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11.5px; color: var(--lime, #C6F432); }
 .cel-momento__opcao--rec { border-color: var(--lime); background: var(--soft); }
 .cel-momento__acoes { display: flex; flex-direction: column; gap: 8px; }
 .cel-momento__nota { font-size: 13px; line-height: 1.45; margin: 0; }
