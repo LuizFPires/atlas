@@ -413,6 +413,7 @@ test('enviar arquivo: programa é recusado com uma frase simples', async () => {
   await user.click(screen.getByRole('button', { name: 'Enviar arquivo' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/zip, planilha, PDF, Word ou texto/)
   expect(arquivos.guardados).toHaveLength(0)
+})
 
 // Luiz (01/12/2026, tela do Rafael): o histórico mostrava só umas 8 palavras do pedido e o selo "No ar" mudava de altura.
 describe('histórico com o pedido inteiro', () => {
