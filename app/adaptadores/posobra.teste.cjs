@@ -319,3 +319,13 @@ test('"Não ficou assim" também vale para mudança que já foi para o ar', asyn
   const a = await p.naoFicou('obra', r.id, 'as miniaturas continuam em branco')
   assert.ok(fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', `${a.id}.md`), 'utf8').includes('já está no ar'))
 })
+
+// Luiz (01/12/2026): "não podemos levar outro problema para o usuário". Ele conta o sintoma; achar a causa é do Atlas.
+test('pedido do pós-obra: o diagnóstico é do Atlas (repetir o passo de verdade, olhar erros e rede), nunca pedir detalhe técnico ao cliente', async () => {
+  const { p, raiz } = montarComProto()
+  const r = await p.executar('obra', { tipo: 'quebrou', texto: 'as fotos da pesquisa aparecem em branco', prints: [] }, PLANO)
+  const arq = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', `${r.id}.md`), 'utf8')
+  assert.match(arq, /O DIAGNÓSTICO É DO ATLAS/)
+  assert.match(arq, /console e a rede/)
+  assert.match(arq, /nunca peça ao cliente/i)
+})

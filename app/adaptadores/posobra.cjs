@@ -282,6 +282,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         montarPedidoPosObra(p), '',
         'O que o Atlas entendeu e combinou com o cliente:',
         ...blocoDoCliente([pl.entendi, ...pl.passos].join('\n'), '(sem plano)'), '',
+        // Luiz (01/12/2026, caso do Rafael): o cliente conta o sintoma com as palavras dele; achar a causa é trabalho do Atlas.
+        'O DIAGNÓSTICO É DO ATLAS: o cliente é leigo e só descreve o que vê. Abra o sistema de verdade (versão de teste ou o endereço no ar), repita o passo dele com dados reais e olhe o console e a rede (respostas com erro 4xx/5xx, imagens e chamadas que falham) até achar a causa; então corrija a causa, não o sintoma. Nunca peça ao cliente detalhe técnico (endereço, erro, código): se faltar algo que só ele tem, diga em uma frase simples o que é e por quê.', '',
         ...(desenho ? ['DESENHO APROVADO pelo cliente (o sistema tem que ficar igual a ele; são telas do protótipo, só para olhar):', ...telasDoDesenho(desenho).map((c) => `- ${c}`), ''] : []),
         ...(ajusteDe && ID_PEDIDO.test(ajusteDe) ? [`AJUSTE da mudança ${ajusteDe} (${ajusteNoAr ? 'já está no ar' : 'já construída, ainda não publicada'}): o cliente conferiu e disse que não ficou como ele queria (o que ele disse está acima). O pedido original está em posobra/pedidos/${ajusteDe}.md. Corrija a mesma mudança; não comece outra do zero.`, ''] : []),
       ].join('\n')
