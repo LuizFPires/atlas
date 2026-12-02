@@ -108,3 +108,51 @@ test('tira as marcas de ruído que o Whisper inventa ([Música], [Som de fio], (
   expect(limparTranscricao('(risos) oi  ')).toBe('oi')
   expect(limparTranscricao('[Música]')).toBe('')
 })
+
+// Caso do Elias (02/12/2026): falou por muito tempo, o Whisper bom ficou para trás e o campo parecia travado. Quando o atraso do bom
+// passa do limite, os próximos trechos vão para o modelo rápido (o texto acompanha a fala) e o Atlas anota que este computador é lento.
+test('texto acompanha a fala: com o Whisper bom atrasado, os próximos trechos vão para o rápido, sempre na ordem', async () => {
+  const bomResolve: Array<(s: string) => void> = []
+  const bom = { preparar: async () => {}, transcrever: () => new Promise<string>((r) => { bomResolve.push(r) }) }
+  const usadosRapido: number[] = []
+  const rapido = { preparar: async () => {}, transcrever: async (a: Float32Array) => { usadosRapido.push(Math.round(a.length / TAXA)); return `r${usadosRapido.length}` } }
+  const entregues: string[] = []
+  let atrasou = 0
+  const p = criarTranscricaoEmPartes(bom, { minSegundos: 5, reserva: rapido, maxAtrasoSegundos: 8, aoPronto: (x) => entregues.push(x), aoAtraso: () => { atrasou++ } })
+  let audio = juntar(fala(6), silencio(0.5))
+  await p.adiantar(audio) // 1º trecho (~6 s) vai para o bom, que ainda não respondeu
+  audio = juntar(audio, fala(6), silencio(0.5))
+  await p.adiantar(audio) // 2º trecho: o bom tem ~6 s na fila (abaixo de 8): ainda vai para o bom
+  audio = juntar(audio, fala(6), silencio(0.5))
+  await p.adiantar(audio) // 3º: o bom já tem ~13 s na fila: vai para o rápido
+  expect(bomResolve).toHaveLength(2)
+  expect(usadosRapido).toHaveLength(1)
+  expect(atrasou).toBe(1)
+  expect(entregues).toEqual([]) // nada sai fora de ordem: espera o 1º e o 2º
+  bomResolve[0]('b1'); bomResolve[1]('b2')
+  const fim = p.terminar(juntar(audio, fala(2)))
+  await fim
+  expect(entregues).toEqual(['b1', 'b2', 'r1', 'r2']) // o finalzinho também foi pelo rápido (o bom ainda estava atrasado? não: já respondeu)
+})
+
+test('sem reserva, tudo segue no bom (como antes)', async () => {
+  const pedidos: number[] = []
+  const t = { preparar: async () => {}, transcrever: async (a: Float32Array) => { pedidos.push(a.length); return 'x' } }
+  const p = criarTranscricaoEmPartes(t, { minSegundos: 5, maxAtrasoSegundos: 1 })
+  await p.adiantar(juntar(fala(6), silencio(0.5)))
+  await p.adiantar(juntar(fala(6), silencio(0.5), fala(6), silencio(0.5)))
+  expect(pedidos).toHaveLength(2)
+})
+
+// Vídeo do Luiz (02/12/2026): o texto já estava no campo e o aviso "Escrevendo… 98%" seguia lá, esperando o Whisper bom terminar um
+// trecho. Depois de parar, um trecho do bom que demora mais que o limite é escrito pelo rápido (o que chegar primeiro vale).
+test('depois de parar, trecho preso no Whisper bom é escrito pelo rápido em poucos segundos', async () => {
+  const bom = { preparar: async () => {}, transcrever: () => new Promise<string>(() => {}) } // nunca responde
+  const rapido = { preparar: async () => {}, transcrever: async () => 'pelo rápido' }
+  const entregues: string[] = []
+  const p = criarTranscricaoEmPartes(bom, { minSegundos: 5, reserva: rapido, esperaFinalMs: 20, aoPronto: (x) => entregues.push(x) })
+  await p.adiantar(juntar(fala(6), silencio(0.5)))
+  await p.terminar(juntar(fala(6), silencio(0.5), fala(1)))
+  expect(entregues).toEqual(['pelo rápido', 'pelo rápido'])
+  expect(p.progresso().feitos).toBeCloseTo(p.progresso().total, 1)
+})

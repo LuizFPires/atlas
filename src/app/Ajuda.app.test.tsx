@@ -25,7 +25,7 @@ test('D1: com a Ajuda aberta, o aviso da voz aparece só dentro da gaveta (nunca
   await userEvent.click(await screen.findByRole('button', { name: /Falar com o Atlas/ }))
   const gaveta = await screen.findByRole('complementary', { name: 'Ajuda do Atlas' })
   act(() => definirEstadoVoz({ fase: 'escrevendo' }))
-  expect(screen.getAllByText(/Escrevendo o que você falou/)).toHaveLength(1)
-  expect(gaveta).toHaveTextContent(/Escrevendo o que você falou/)
+  expect(document.querySelectorAll('.at-svoz')).toHaveLength(1) // um aviso só
+  expect(gaveta).toHaveTextContent(/Áudio registrado\. Pode seguir/)
   act(() => definirEstadoVoz({ fase: 'livre' }))
 })

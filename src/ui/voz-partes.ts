@@ -32,13 +32,36 @@ export function pontoDeCorte(audio: Float32Array, de: number, ate: number): numb
  * `aoPronto` (texto ao vivo, 23/11/2026): cada trecho vai para o campo assim que fica pronto, sempre na ordem da fala;
  * aí `terminar` entrega o resto por ele e devolve ''. Sem `aoPronto`, tudo volta junto no `terminar` (como antes).
  */
-export function criarTranscricaoEmPartes(t: Transcritor, o: { minSegundos?: number; aoPronto?: (texto: string) => void } = {}) {
+export function criarTranscricaoEmPartes(t: Transcritor, o: { minSegundos?: number; aoPronto?: (texto: string) => void; reserva?: Transcritor | null; maxAtrasoSegundos?: number; aoAtraso?: () => void; esperaFinalMs?: number } = {}) {
   const min = (o.minSegundos ?? 12) * TAXA
+  // Texto acompanha a fala (Luiz, 02/12/2026, caso do Elias): se o Whisper bom acumular mais que isto de fala para escrever, os
+  // próximos trechos vão para o rápido (`reserva`). Sem reserva, tudo segue no bom.
+  const maxAtraso = (o.maxAtrasoSegundos ?? 8) * TAXA
+  let atrasoBom = 0 // amostras mandadas ao bom que ele ainda não devolveu
+  let avisouAtraso = false
+  let total = 0 // amostras mandadas (para o progresso real)
+  let feitas = 0 // amostras já escritas
   let cortado = 0
   const partes: Promise<string>[] = []
+  // Trechos ainda no bom, com uma cópia do áudio (o original vai para o Worker): ao parar, o que demorar é escrito pelo rápido.
+  const noBom = new Set<{ copia: Float32Array; ok: (s: string) => void; n: number }>()
   let fila: Promise<void> = Promise.resolve() // entrega em ordem: cada trecho espera o anterior sair
   const mandar = (seg: Float32Array) => {
-    const p = t.transcrever(seg)
+    const n = seg.length
+    const usarReserva = !!o.reserva && atrasoBom > maxAtraso
+    if (usarReserva && !avisouAtraso) { avisouAtraso = true; try { o.aoAtraso?.() } catch { /* aviso é extra */ } }
+    if (!usarReserva) atrasoBom += n
+    total += n
+    const copia = !usarReserva && o.reserva ? seg.slice() : null
+    const original = (usarReserva ? o.reserva! : t).transcrever(seg)
+    let item: { copia: Float32Array; ok: (s: string) => void; n: number } | null = null
+    let contou = false
+    const p = new Promise<string>((ok, erro) => {
+      if (copia) { item = { copia, ok, n }; noBom.add(item) }
+      original.then(ok, erro)
+    })
+    void p.then(() => { if (!contou) { contou = true; feitas += n } }, () => {})
+    void original.then(() => {}, () => {}).finally(() => { if (!usarReserva) atrasoBom -= n; if (item) noBom.delete(item) })
     p.catch(() => {}) // o erro aparece no terminar(); aqui só evita aviso de promessa sem dono
     partes.push(p)
     if (o.aoPronto) {
@@ -48,6 +71,9 @@ export function criarTranscricaoEmPartes(t: Transcritor, o: { minSegundos?: numb
     }
   }
   return {
+    /** Progresso de verdade (Luiz, 02/12/2026: "o percentual devia acompanhar a velocidade da transcrição"): segundos de fala
+     *  já escritos e mandados para escrever. */
+    progresso: () => ({ feitos: feitas / TAXA, total: total / TAXA }),
     /** O áudio que ainda não foi mandado para o Whisper bom: o que o rascunho ao vivo mostra. */
     pendente: (ateAgora: Float32Array) => ateAgora.subarray(Math.min(cortado, ateAgora.length)),
     /** Recebe o áudio gravado até agora; se já tem um trecho grande o bastante, manda transcrever. */
@@ -62,9 +88,17 @@ export function criarTranscricaoEmPartes(t: Transcritor, o: { minSegundos?: numb
     async terminar(final: Float32Array): Promise<string> {
       const resto = final.slice(Math.min(cortado, final.length))
       if (resto.length > 0.3 * TAXA || partes.length === 0) mandar(resto)
-      if (o.aoPronto) { await fila; return '' }
-      const textos = await Promise.all(partes)
-      return textos.map((s) => s.trim()).filter(Boolean).join(' ')
+      // Ninguém espera minutos (vídeo do Luiz, 02/12/2026): o que ainda estiver no bom depois de `esperaFinalMs` vai também para o
+      // rápido; o primeiro a responder vale.
+      const reserva = o.reserva
+      const limite = reserva && noBom.size ? setTimeout(() => {
+        for (const it of [...noBom]) { noBom.delete(it); void reserva.transcrever(it.copia).then(it.ok, () => {}) }
+      }, o.esperaFinalMs ?? 6000) : null
+      try {
+        if (o.aoPronto) { await fila; return '' }
+        const textos = await Promise.all(partes)
+        return textos.map((s) => s.trim()).filter(Boolean).join(' ')
+      } finally { if (limite) clearTimeout(limite) }
     },
   }
 }

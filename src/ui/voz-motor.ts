@@ -1,5 +1,5 @@
 import { criarAcumulador } from './voz-pcm'
-import { registrarPassada, vozLenta } from './voz-ritmo'
+import { marcarLenta, registrarPassada, vozLenta } from './voz-ritmo'
 // Motor de voz do Atlas. Dois caminhos:
 //  - Site (navegador comum): reconhecimento de fala do próprio navegador (voz.ts).
 //  - Atlas instalado (Electron): o reconhecimento do navegador NÃO funciona dentro de apps Electron (erro "network"),
@@ -8,7 +8,7 @@ import { registrarPassada, vozLenta } from './voz-ritmo'
 // O estado (preparando/ouvindo/escrevendo/erro) é um só para o app inteiro: <StatusVoz/> mostra para o cliente.
 
 export type FaseVoz = 'livre' | 'preparando' | 'ouvindo' | 'escrevendo' | 'erro'
-export interface EstadoVoz { fase: FaseVoz; /** 0..100 enquanto baixa o modelo na primeira vez. */ progresso?: number; recado?: string; /** Enquanto ouve: rascunho ao vivo do trecho ainda não confirmado (modelo rápido). */ rascunho?: string }
+export interface EstadoVoz { fase: FaseVoz; /** 0..100 enquanto baixa o modelo na primeira vez. */ progresso?: number; recado?: string; /** Enquanto ouve: rascunho ao vivo do trecho ainda não confirmado (modelo rápido). */ rascunho?: string; /** Escrevendo: segundos de fala já escritos e o total (progresso de verdade, 02/12/2026). */ escrito?: { feitos: number; total: number } }
 
 let estado: EstadoVoz = { fase: 'livre' }
 const ouvintes = new Set<() => void>()
@@ -49,8 +49,13 @@ let transcritor: Transcritor | null = null
 let rapido: Transcritor | null | undefined
 let gravador: () => Promise<Gravacao> = gravarDoMicrofone
 let forcarWhisper = false
+let agoraMs: () => number = () => Date.now()
+/** Cria de novo o Whisper bom (depois de marcar o computador como lento, o Worker novo já nasce no modo leve). */
+let recriarBom: () => Transcritor = () => criarTranscritorWhisper(MODELO_BOM)
 /** Só para testes: troca o transcritor/gravador e liga o caminho do Atlas instalado. */
-export function usarMotorDeVoz(t: Transcritor | null, g?: () => Promise<Gravacao>, o: { forcar?: boolean; rapido?: Transcritor | null } = {}) {
+export function usarMotorDeVoz(t: Transcritor | null, g?: () => Promise<Gravacao>, o: { forcar?: boolean; rapido?: Transcritor | null; relogio?: () => number; recriarBom?: () => Transcritor } = {}) {
+  agoraMs = o.relogio ?? (() => Date.now())
+  recriarBom = o.recriarBom ?? (() => criarTranscritorWhisper(MODELO_BOM))
   transcritor = t
   rapido = t ? (o.rapido ?? null) : undefined // nos testes, sem `rapido` não há rascunho
   gravador = g ?? gravarDoMicrofone
@@ -89,8 +94,22 @@ export function prepararVozAntes(onPct: (pct: number) => void = () => {}): Promi
   vozAntes ??= Promise.all([
     transcritorAtual().preparar((p) => { pcts[0] = p; avisar() }).then(() => { pcts[0] = 100; avisar() }),
     r ? r.preparar((p) => { pcts[1] = p; avisar() }).then(() => { pcts[1] = 100; avisar() }) : Promise.resolve().then(() => { pcts[1] = 100; avisar() }),
-  ]).then(() => undefined).catch((e) => { vozAntes = null; throw e })
+  ]).then(() => medirVelocidade()).catch((e) => { vozAntes = null; throw e })
   return vozAntes
+}
+
+/** Caso do Elias (02/12/2026): mede o Whisper bom com 6 s de áudio de teste logo depois de preparar. Se ele levar mais que 4,5 s
+ *  (não acompanha a fala), o computador fica marcado como lento e o modelo leve é preparado agora, antes do primeiro microfone. */
+export const LIMITE_TESTE_MS = 4500
+async function medirVelocidade(): Promise<void> {
+  if (vozLenta()) return
+  const amostra = Float32Array.from({ length: 6 * 16000 }, (_, i) => Math.sin(i / 7) * 0.2 * Math.sin(i / 4000))
+  const t0 = agoraMs()
+  try { await transcritorAtual().transcrever(amostra) } catch { return }
+  if (agoraMs() - t0 <= LIMITE_TESTE_MS) return
+  marcarLenta()
+  transcritor = recriarBom()
+  await transcritor.preparar(() => {}).catch(() => {})
 }
 
 /** Grava do microfone direto em números (16 kHz mono, o formato do Whisper), sem decodificar arquivo: pegar o trecho de agora é

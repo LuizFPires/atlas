@@ -4945,5 +4945,11 @@
 "Tente de novo em instantes; se continuar, o Atlas mostra um desenho de como vai ficar no lugar do print.": "Try again in a moment; if it keeps happening, Atlas shows a drawing of how it will look instead of the screenshot.",
 "Conserto pequeno: vai pela via expressa.": "Small fix: it goes through the express lane.",
 "No anual, o valor do ano é cobrado de uma vez no cartão e ocupa o limite do ano. Sem fidelidade: cancele quando quiser.": "On yearly, the full year is charged to your card at once and uses that amount of your credit limit. No lock-in: cancel anytime.",
-"No mensal, a cobrança é mês a mês no cartão, como uma assinatura de streaming: ocupa no limite só o valor do mês. Sem fidelidade: cancele quando quiser.": "On monthly, your card is charged month by month, like a streaming subscription: it only uses one month of your credit limit. No lock-in: cancel anytime."
+"No mensal, a cobrança é mês a mês no cartão, como uma assinatura de streaming: ocupa no limite só o valor do mês. Sem fidelidade: cancele quando quiser.": "On monthly, your card is charged month by month, like a streaming subscription: it only uses one month of your credit limit. No lock-in: cancel anytime.",
+"Faltam {0} s de fala para escrever": "{0} s of speech left to write",
+"Terminando": "Finishing",
+"{0} de {1} s já escritos, na ordem em que você falou.": "{0} of {1} s written, in the order you spoke.",
+"✓ Áudio registrado.": "✓ Audio saved.",
+"Pode seguir: o texto vai aparecendo no campo.": "You can keep going: the text shows up in the field.",
+"✓ ÁUDIO REGISTRADO · ESCREVENDO": "✓ AUDIO SAVED · WRITING IT DOWN"
 }

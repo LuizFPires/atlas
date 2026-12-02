@@ -17,7 +17,7 @@ test('mostra cada fase da voz com palavras simples, e a barra na primeira vez', 
   expect(screen.getByRole('status')).toHaveTextContent(/Preparando a voz do Atlas.*só na primeira vez/i)
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
   act(() => definirEstadoVoz({ fase: 'escrevendo' }))
-  expect(screen.getByRole('status')).toHaveTextContent(/Escrevendo o que você falou/)
+  expect(screen.getByRole('status')).toHaveTextContent(/Áudio registrado\. Pode seguir/)
 })
 
 test('erro: mostra o recado e dá para fechar', () => {

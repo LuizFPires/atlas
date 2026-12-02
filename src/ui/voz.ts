@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { criarTranscricaoEmPartes } from './voz-partes'
+import { marcarLenta } from './voz-ritmo'
 import { definirEstadoVoz, estadoVoz, gravacaoSuportada, iniciarGravacao, noAtlasInstalado, RECADO_NAO_ENTENDI, RECADO_NAO_ESCREVI, recadoSemMicrofone, recadoSemSom, soSilencio, transcritorAtual, transcritorRapido, type Gravacao } from './voz-motor'
 
 // Reconhecimento de fala do navegador (pt-BR). Não há tipos no lib.dom, então declaramos o mínimo.
@@ -98,7 +99,10 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
   const entregou = useRef(false) // algum trecho já foi escrito durante esta gravação
   const cb = useRef(aoFalar)
   useEffect(() => { cb.current = aoFalar })
-  useEffect(() => () => { if (emPartes.current) { clearInterval(emPartes.current.timer); clearInterval(emPartes.current.rascunho) } gravacao.current?.cancelar(); gravacao.current = null; if (estadoVoz().fase === 'ouvindo') definirEstadoVoz({ fase: 'livre' }) }, [])
+  // Saiu da tela (02/12/2026): o aviso de ouvir/escrever some junto e nada desta gravação volta como aviso em outra tela.
+  const montado = useRef(true)
+  useEffect(() => { montado.current = true; return () => { montado.current = false; if (emPartes.current) { clearInterval(emPartes.current.timer); clearInterval(emPartes.current.rascunho) } gravacao.current?.cancelar(); gravacao.current = null; const f = estadoVoz().fase; if (f === 'ouvindo' || f === 'escrevendo') definirEstadoVoz({ fase: 'livre' }) } }, [])
+  const avisar = (e: Parameters<typeof definirEstadoVoz>[0]) => { if (montado.current) definirEstadoVoz(e) }
 
   const suportado = gravacaoSuportada() || noAtlasInstalado()
 
@@ -112,28 +116,33 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
       const ep = emPartes.current
       emPartes.current = null
       if (ep) { clearInterval(ep.timer); clearInterval(ep.rascunho) }
+      // Progresso de verdade (Luiz, 02/12/2026: "travou no 90%"): quantos segundos de fala já foram escritos, de quantos.
+      const contar = ep ? setInterval(() => {
+        const pr = ep.partes.progresso()
+        if (estadoVoz().fase === 'escrevendo' && pr.total > 0) definirEstadoVoz({ ...estadoVoz(), escrito: pr })
+      }, 400) : null
       void (async () => {
         try {
           const audio = await g.parar()
           // Só silêncio e nada escrito durante a fala: o microfone não mandou som. Diz isso (antes o aviso sumia calado).
-          if (!entregou.current && soSilencio(audio)) { definirEstadoVoz({ fase: 'erro', recado: recadoSemSom() }); return }
+          if (!entregou.current && soSilencio(audio)) { avisar({ fase: 'erro', recado: recadoSemSom() }); return }
           // O finalzinho aparece na hora, pelo Whisper rápido, enquanto o bom termina (antes a bolha ficava vazia).
           const r = transcritorRapido()
           const resto = (ep ? ep.partes.pendente(audio) : audio).slice(-12 * 16000)
           if (r && resto.length > 0.3 * 16000) {
-            void r.transcrever(resto).then((x) => { if (estadoVoz().fase === 'escrevendo' && x.trim()) definirEstadoVoz({ fase: 'escrevendo', rascunho: x.trim() }) }).catch(() => {})
+            void r.transcrever(resto).then((x) => { if (estadoVoz().fase === 'escrevendo' && x.trim()) avisar({ fase: 'escrevendo', rascunho: x.trim() }) }).catch(() => {})
           }
           const t = transcritorAtual()
-          await t.preparar((pct) => { if (pct < 100) definirEstadoVoz({ fase: 'preparando', progresso: pct }) })
-          if (estadoVoz().fase !== 'escrevendo') definirEstadoVoz({ fase: 'escrevendo', rascunho: estadoVoz().rascunho })
+          await t.preparar((pct) => { if (pct < 100) avisar({ fase: 'preparando', progresso: pct }) })
+          if (estadoVoz().fase !== 'escrevendo') avisar({ fase: 'escrevendo', rascunho: estadoVoz().rascunho })
           // Os trechos já falados foram sendo escritos durante a gravação; aqui falta só o finalzinho.
           const texto = (ep ? await ep.partes.terminar(audio) : await t.transcrever(audio)).trim()
-          if (texto) { definirEstadoVoz({ fase: 'livre' }); cb.current(texto) }
-          else if (entregou.current) definirEstadoVoz({ fase: 'livre' })
-          else definirEstadoVoz({ fase: 'erro', recado: RECADO_NAO_ENTENDI })
+          if (texto) { avisar({ fase: 'livre' }); cb.current(texto) }
+          else if (entregou.current) avisar({ fase: 'livre' })
+          else avisar({ fase: 'erro', recado: RECADO_NAO_ENTENDI })
         } catch {
-          definirEstadoVoz({ fase: 'erro', recado: RECADO_NAO_ESCREVI })
-        }
+          avisar({ fase: 'erro', recado: RECADO_NAO_ESCREVI })
+        } finally { if (contar) clearInterval(contar) }
       })()
       return
     }
@@ -151,7 +160,8 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
         // Texto ao vivo (23/11/2026): a cada 1,5 s olha se já tem um trecho de uns 4 s terminado num respiro; ele vai para o campo
         // assim que o Whisper bom escreve, sempre na ordem da fala. Ao parar, falta só o finalzinho.
         if (g.parcial) {
-          const partes = criarTranscricaoEmPartes(transcritorAtual(), { minSegundos: 5, aoPronto: (x) => { entregou.current = true; cb.current(x) } })
+          // Texto acompanha a fala (02/12/2026, caso do Elias): se o Whisper bom ficar para trás, os próximos trechos vão para o rápido.
+          const partes = criarTranscricaoEmPartes(transcritorAtual(), { minSegundos: 5, reserva: transcritorRapido(), maxAtrasoSegundos: 8, aoAtraso: marcarLenta, aoPronto: (x) => { entregou.current = true; cb.current(x) } })
           const timer = setInterval(() => { void g.parcial!().then((a) => partes.adiantar(a)).catch(() => {}) }, 1000)
           emPartes.current = { partes, timer }
           // Rascunho ao vivo ("sem delay na fala"): a cada ~1 s o Whisper rápido escreve o trecho ainda não confirmado, e ele

@@ -154,3 +154,20 @@ test('ao parar, o finalzinho aparece na hora (modelo rápido) enquanto o bom ter
   await waitFor(() => expect(falado).toEqual(['Quero uma agenda.']))
   expect(estadoVoz().fase).toBe('livre')
 })
+
+// Foto do Luiz (02/12/2026): a tela já tinha ido para o protótipo e o aviso "Escrevendo… 90%" seguia preso no topo.
+test('saiu da tela enquanto escrevia: o aviso some junto e não volta como erro em outra tela', async () => {
+  let soltar: (s: string) => void = () => {}
+  const t: Transcritor = { preparar: async () => {}, transcrever: () => new Promise<string>((ok) => { soltar = ok }) }
+  const g = async (): Promise<Gravacao> => ({ parar: async () => Float32Array.from({ length: 16000 }, (_, i) => Math.sin(i / 3) * 0.3), cancelar: () => {} })
+  usarMotorDeVoz(t, g, { forcar: true })
+  const { result, unmount } = renderHook(() => useVoz(() => {}))
+  await act(async () => { result.current.alternar() })
+  await waitFor(() => expect(result.current.gravando).toBe(true))
+  await act(async () => { result.current.alternar() })
+  await waitFor(() => expect(estadoVoz().fase).toBe('escrevendo'))
+  unmount()
+  expect(estadoVoz().fase).toBe('livre')
+  await act(async () => { soltar('') }) // terminou vazio depois: não vira "não entendi" em outra tela
+  expect(estadoVoz().fase).toBe('livre')
+})
