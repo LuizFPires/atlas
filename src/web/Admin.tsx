@@ -4,13 +4,13 @@ import type { NomeIcone } from '../ui/Icone'
 import { Monograma, NomeAtlas } from '../marca/Marca'
 import { juntarFalaEmail } from './compra'
 import { MSG_LINK_VENCIDO, MSG_RECUPERACAO, linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha } from './admin-api'
-import type { AdminApi, CasoPolitica, DecisaoPolitica, PainelPolitica, PainelTravas, TipoTrava, CortesiaAtiva, DominioBloqueado, FluxoCaixa as FluxoCaixaDado, ItemAtencao, LinhaCadastro, LinhaCliente, LinhaEntrega, PainelAdmin, RadarPirataria, MapaClientes, GravidadeSinal, SinalRadar, TipoSinal, Situacao } from './admin-api'
+import type { AdminApi, CasoPolitica, DecisaoPolitica, PainelPolitica, PainelTravas, PainelConsumo, TipoTrava, CortesiaAtiva, DominioBloqueado, FluxoCaixa as FluxoCaixaDado, ItemAtencao, LinhaCadastro, LinhaCliente, LinhaEntrega, PainelAdmin, RadarPirataria, MapaClientes, GravidadeSinal, SinalRadar, TipoSinal, Situacao } from './admin-api'
 import { FILTROS, filtrarClientes, fluxoPorMes, indicadoresGerenciais, type FiltroConta } from './admin-calc'
 import { LegendaMapa, MapaBrasil, nomeUf, resumirMapa, textoUf } from './AdminMapa'
 import { NOME_REGIAO } from './mapa-brasil'
 import './admin.css'
 
-type Aba = 'geral' | 'caixa' | 'acoes' | 'radar' | 'politica' | 'travas' | 'mapa' | 'entregas'
+type Aba = 'geral' | 'caixa' | 'acoes' | 'radar' | 'politica' | 'travas' | 'consumo' | 'mapa' | 'entregas'
 const MENU: { id: Aba; nome: string; icone: NomeIcone }[] = [
   { id: 'geral', nome: 'Visão geral', icone: 'brilho' },
   { id: 'caixa', nome: 'Fluxo de caixa', icone: 'moeda' },
@@ -18,6 +18,7 @@ const MENU: { id: Aba; nome: string; icone: NomeIcone }[] = [
   { id: 'radar', nome: 'Radar', icone: 'escudo' },
   { id: 'politica', nome: 'Política', icone: 'alerta' },
   { id: 'travas', nome: 'Travas', icone: 'relogio' },
+  { id: 'consumo', nome: 'Consumo', icone: 'raio' },
   { id: 'mapa', nome: 'Mapa', icone: 'mapa' },
   { id: 'entregas', nome: 'Marca d’água', icone: 'pasta' },
 ]
@@ -235,6 +236,7 @@ function Painel({ api, email, onSair }: { api: AdminApi; email: string; onSair: 
         {aba === 'radar' && <Radar api={api} />}
         {aba === 'politica' && <Politica api={api} />}
         {aba === 'travas' && <Travas api={api} />}
+        {aba === 'consumo' && <Consumo api={api} />}
         {aba === 'mapa' && <Mapa api={api} />}
         {aba === 'entregas' && <Entregas api={api} />}
       </main>
@@ -843,6 +845,54 @@ const TIPO_TRAVA: Record<TipoTrava, { texto: string; classe: string }> = {
   defeito: { texto: 'Com defeito', classe: 'ad-st--erro' },
   pedido: { texto: 'Pediu ao cliente', classe: 'ad-st--neutro' },
   retomada: { texto: 'Voltou', classe: 'ad-st--ok' },
+}
+
+const NOME_TIPO: Record<string, string> = { linha: 'Construção', pedido: 'Protótipo, estilo e mudanças', ajuda: 'Ajuda do Atlas', vistoria: 'Vistoria antes do ar', prototipo: 'Protótipo', estilo: 'Estilo e nomes', outro: 'Outros' }
+const usd = (v: number) => `US$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+/** Aba "Consumo" (Luiz, 01/12/2026): onde a cota do Claude dos clientes foi nos últimos 7 dias (custo equivalente que o Claude Code informa). */
+function Consumo({ api }: { api: AdminApi }) {
+  const buscar = useCallback(async () => {
+    const r = await api.consumo()
+    return r.ok ? ({ ok: true, v: r.consumo } as const) : r
+  }, [api])
+  const { dado, erro } = useCarga<PainelConsumo>(buscar)
+  return (
+    <>
+      <div className="ad-titulo"><h1>Consumo</h1><span className="ad-mute">onde a cota do Claude dos clientes foi nos últimos 7 dias</span></div>
+      {erro && <p role="alert" className="ad-erro">{erro}</p>}
+      {!dado && !erro && <p role="status" className="ad-mute">Carregando o consumo…</p>}
+      {dado && (
+        <>
+          <div className="ad-kpis" role="group" aria-label="Resumo do consumo">
+            <div className="ad-kpi"><span className="ad-kpi-nome">Gasto na semana</span><span className="ad-kpi-v">{usd(dado.total_7d)}</span><span className="ad-mute2">custo equivalente informado pelo Claude Code</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">Obras</span><span className="ad-kpi-v">{dado.obras.length}</span><span className="ad-mute2">com consumo na semana</span></div>
+          </div>
+          {dado.obras.length === 0 && <p className="ad-mute">Ainda não chegou consumo das obras. Ele chega quando os computadores dos clientes atualizarem o Atlas.</p>}
+          {dado.por_tipo.length > 0 && (
+            <section className="ad-card" aria-label="Por tipo de trabalho">
+              <span className="ad-rotulo">POR TIPO DE TRABALHO</span>
+              <ul className="ad-lista-travas">
+                {dado.por_tipo.map((t) => <li key={t.tipo}><b>{NOME_TIPO[t.tipo] ?? t.tipo}</b> <span className="ad-mute2">{usd(t.custo)} · {t.rodadas} {t.rodadas === 1 ? 'rodada' : 'rodadas'} · {dado.total_7d ? Math.round((t.custo / dado.total_7d) * 100) : 0}%</span></li>)}
+              </ul>
+            </section>
+          )}
+          {dado.obras.length > 0 && (
+            <section className="ad-card" aria-label="Por obra">
+              <span className="ad-rotulo">POR OBRA</span>
+              {dado.obras.map((o) => (
+                <article key={`${o.licenca_id}/${o.obra_id}`} className="ad-sinal" aria-label={`${o.cliente} — ${o.obra_nome}`}>
+                  <div className="ad-sinal-topo"><b>{o.cliente}</b> <span className="ad-mute2">obra {o.obra_nome}</span></div>
+                  <p className="ad-p">{usd(o.custo)} · {o.rodadas} {o.rodadas === 1 ? 'rodada' : 'rodadas'} · {o.passos_por_rodada} passos por rodada · cache {o.cache_pct}% · {o.sem_avanco} sem avançar</p>
+                  <span className="ad-mute2">{Object.entries(o.por_tipo).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${NOME_TIPO[t] ?? t} ${usd(v)}`).join(' · ')}</span>
+                </article>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+    </>
+  )
 }
 
 /** Aba "Travas" (Luiz, 01/12/2026): onde as obras dos clientes emperraram nos últimos 7 dias, sem esperar o cliente reclamar. */

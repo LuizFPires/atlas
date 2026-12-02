@@ -9,6 +9,7 @@ import { validarInstancia } from './instancia.ts'
 import { limparRadar, radar, resolverSinal } from './radar.ts'
 import { obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
+import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
 import { baixarReferencia, type CanalCelular, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, type CarregarKit } from './kit.ts'
@@ -152,6 +153,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await verCadastros(ctx.admin, jwt))
         case '/admin/fluxo-caixa':
           return json(await fluxoCaixa(ctx.admin, jwt))
+        case '/admin/consumo':
+          return json(await painelConsumo(ctx.admin, jwt))
         case '/admin/travas':
           return json(await painelTravas(ctx.admin, jwt))
         case '/admin/politica':
@@ -343,6 +346,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         return json(await validarInstancia(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, uf: ctx.ufDoAcesso ? ctx.ufDoAcesso(req) : null }))
       case '/status-obras/publicar':
         return json(await publicarStatusObras(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, obras: (b as Record<string, unknown>).obras }))
+      case '/status-obras/consumo':
+        return json(await enviarConsumo(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, rodadas: (b as Record<string, unknown>).rodadas }))
       case '/status-obras/travas':
         return json(await enviarTravas(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, eventos: (b as Record<string, unknown>).eventos }))
       // M33: o notebook do dono busca os pedidos do celular e publica o resultado.

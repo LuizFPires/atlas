@@ -344,3 +344,19 @@ test('retomarAposConta: a obra parada pela conta continua sozinha, a pergunta ve
   assert.equal(await painel.retomarAposConta('obra', ['Supabase']), false)
   assert.equal(religadas.length, 1)
 })
+
+// Consumo no admin (Luiz, 01/12/2026): o painel entrega só os números de cada rodada (nunca texto), com o tipo de trabalho.
+test('painel: consumo da obra só com números e o tipo (rodada da linha vira "linha")', async () => {
+  const { raiz, painel } = montar()
+  fs.mkdirSync(path.join(raiz, 'obra', '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'consumo.jsonl'), [
+    { inicio: '2026-12-01T10:00:00Z', fim: '2026-12-01T10:30:00Z', motivo: 'concluiu', passos: 40, duracaoMs: 1800000, custoUsd: 1.5, entrada: 10, saida: 20, cacheLido: 300, cacheCriado: 40, modelos: ['claude-sonnet-5-5'], segredo: 'x' },
+    { inicio: '2026-12-01T11:00:00Z', fim: '2026-12-01T11:01:00Z', tipo: 'ajuda', passos: 3, duracaoMs: 60000, custoUsd: 0.2, entrada: 1, saida: 2, cacheLido: 3, cacheCriado: 4 },
+    'linha quebrada',
+  ].map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join('\n') + '\n')
+  const c = await painel.consumo('obra')
+  assert.deepEqual(c, [
+    { fim: '2026-12-01T10:30:00.000Z', tipo: 'linha', motivo: 'concluiu', custo: 1.5, passos: 40, entrada: 10, saida: 20, cache_lido: 300, cache_criado: 40, duracao_ms: 1800000 },
+    { fim: '2026-12-01T11:01:00.000Z', tipo: 'ajuda', motivo: null, custo: 0.2, passos: 3, entrada: 1, saida: 2, cache_lido: 3, cache_criado: 4, duracao_ms: 60000 },
+  ])
+})

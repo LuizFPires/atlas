@@ -1,7 +1,7 @@
 // Modo demonstração do painel do administrador: dados de mentira, em memória, só para olhar e clicar sem servidor.
 // Só entra quando modoFixture() é verdadeiro (dev). Em produção o App usa criarAdminApi() (login + lista de admins no servidor).
 import { ESTADOS } from './mapa-brasil'
-import { RESUMO_VAZIO, type AdminApi, type CasoPolitica, type SinalRadar, type RadarPirataria, type DominioBloqueado, type FluxoCaixa, type MapaClientes, type CidadeCliente, type ItemAtencao, type LinhaCadastro, type LinhaCliente, type LinhaEntrega, type PainelAdmin } from './admin-api'
+import { RESUMO_VAZIO, type AdminApi, type CasoPolitica, type PainelConsumo, type SinalRadar, type RadarPirataria, type DominioBloqueado, type FluxoCaixa, type MapaClientes, type CidadeCliente, type ItemAtencao, type LinhaCadastro, type LinhaCliente, type LinhaEntrega, type PainelAdmin } from './admin-api'
 
 const HORA = 3600_000
 const DIA = 24 * HORA
@@ -179,6 +179,10 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     fluxoCaixa: () => ok({ fluxo }),
     radarPirataria: () => ok({ radar: radar() }),
     mapaClientes: () => ok({ mapa: mapa() }),
+    consumo: () => ok({ consumo: ({ total_7d: 48.37, por_tipo: [{ tipo: 'linha', custo: 41.2, rodadas: 31 }, { tipo: 'pedido', custo: 4.1, rodadas: 9 }, { tipo: 'ajuda', custo: 2.07, rodadas: 14 }, { tipo: 'vistoria', custo: 1, rodadas: 2 }], obras: [
+      { licenca_id: 'lic-0007', obra_id: 'orcamento-de-obra', obra_nome: 'Orçamento de obra', cliente: 'Eduardo T.', custo: 36.5, rodadas: 40, sem_avanco: 9, passos_por_rodada: 52, cache_pct: 91, por_tipo: { linha: 31.9, pedido: 2.6, ajuda: 2 } },
+      { licenca_id: 'lic-0011', obra_id: 'banco-de-imagens', obra_nome: 'Banco de imagens', cliente: 'Rafael M.', custo: 11.87, rodadas: 16, sem_avanco: 1, passos_por_rodada: 38, cache_pct: 87, por_tipo: { linha: 9.3, pedido: 1.5, ajuda: 0.07, vistoria: 1 } },
+    ] }) as PainelConsumo }),
     travas: () => ok({ travas: { total_7d: 17, obras: [
       { licenca_id: 'lic-0007', obra_id: 'orcamento-de-obra', obra_nome: 'Orçamento de obra', cliente: 'Eduardo T.', paradas: 12, sem_avanco: 9, cota: 3, defeitos: 2, pedidos: 1, retomadas: 4, ultima_em: atras(agora, 40 * 60_000), ultimas: [
         { tipo: 'pedido', texto: 'Pediu a você: falta testar logado no site com a sua conta.', em: atras(agora, 40 * 60_000) },

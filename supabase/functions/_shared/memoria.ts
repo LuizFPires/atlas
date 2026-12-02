@@ -3,7 +3,7 @@
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
-import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
+import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
   clientes: Cliente[] = []
@@ -348,6 +348,16 @@ export class StoreMemoria implements Store {
   async conviteTesteDaObra(licencaId: string, obraId: string) { const c = this.convitesTeste.find((x) => x.licenca_id === licencaId && x.obra_id === obraId); return c ? { ...c } : null }
   async registrarTestador(t: Testador) { this.testadores.push({ ...t }) }
   async testadoresDoConvite(codigo: string) { return this.testadores.filter((t) => t.codigo === codigo).map((t) => ({ ...t })) }
+  consumos: ConsumoObra[] = []
+  async registrarConsumos(lista: ConsumoObra[]) {
+    for (const c of lista) {
+      if (this.consumos.some((x) => x.licenca_id === c.licenca_id && x.obra_id === c.obra_id && x.tipo === c.tipo && x.fim.getTime() === c.fim.getTime())) continue
+      this.consumos.push({ ...c })
+    }
+  }
+  async consumosRecentes(desde: Date, limite: number) { return this.consumos.filter((c) => c.fim >= desde).sort((a, b) => b.fim.getTime() - a.fim.getTime()).slice(0, limite).map((c) => ({ ...c })) }
+  async apagarConsumosAntes(licencaId: string, antes: Date) { this.consumos = this.consumos.filter((c) => c.licenca_id !== licencaId || c.fim >= antes) }
+
   travas: TravaObra[] = []
   async registrarTravas(lista: TravaObra[]) {
     for (const t of lista) {

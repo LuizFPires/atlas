@@ -75,6 +75,7 @@
 //   resolverOcorrencia         UPDATE ocorrencias_admin SET resolvida,resolvida_por,resolvida_em WHERE id AND NOT resolvida RETURNING id
 //   entregasRecentes/DaLicenca/PorMarca   SELECT entregas_kit (licenca_id,obra_id,marca_dagua,baixado_em) ORDER BY baixado_em DESC
 //   salvarConviteTeste / conviteTeste* / registrarTestador / testadoresDoConvite   lojas_convites e lojas_testadores (0032)
+//   registrarConsumos / consumosRecentes / apagarConsumosAntes   UPSERT (ignora repetida) / SELECT / DELETE consumo_obras (0046)
 //   registrarTravas / travasRecentes / apagarTravasAntes   UPSERT (ignora repetida) / SELECT / DELETE travas_obras (0045)
 //   registrarEventoPolitica / eventosPolitica* / situacoesPolitica* / definirSituacaoPolitica   politica_eventos e politica_obras (0031)
 //   registrarEventoRadar / eventosRadar / limparEventosRadar   INSERT / SELECT / DELETE radar_eventos (0028; nunca IP: só UF e dispositivo curto)
@@ -470,6 +471,14 @@ export function criarStoreSupabase() {
     async registrarTravas(lista: any[]) {
       ok(await t('travas_obras').upsert(lista.map((x) => ({ licenca_id: x.licenca_id, obra_id: x.obra_id, obra_nome: x.obra_nome, tipo: x.tipo, texto: x.texto, em: iso(x.em) })), { onConflict: 'licenca_id,obra_id,tipo,em', ignoreDuplicates: true }), 'registrarTravas')
     },
+    async registrarConsumos(lista: any[]) {
+      ok(await t('consumo_obras').upsert(lista.map((x) => ({ licenca_id: x.licenca_id, obra_id: x.obra_id, obra_nome: x.obra_nome, tipo: x.tipo, fim: iso(x.fim), custo: x.custo, passos: x.passos, entrada: x.entrada, saida: x.saida, cache_lido: x.cache_lido, cache_criado: x.cache_criado, duracao_ms: x.duracao_ms, motivo: x.motivo })), { onConflict: 'licenca_id,obra_id,tipo,fim', ignoreDuplicates: true }), 'registrarConsumos')
+    },
+    async consumosRecentes(desde: Date, limite: number) {
+      return (await ler(() => t('consumo_obras').select('licenca_id,obra_id,obra_nome,tipo,fim,custo,passos,entrada,saida,cache_lido,cache_criado,duracao_ms,motivo').gte('fim', desde.toISOString()).order('fim', { ascending: false }).order('id'), limite))
+        .map((r: any) => ({ ...r, fim: new Date(r.fim), custo: Number(r.custo), entrada: Number(r.entrada), saida: Number(r.saida), cache_lido: Number(r.cache_lido), cache_criado: Number(r.cache_criado) }))
+    },
+    async apagarConsumosAntes(licencaId: string, antes: Date) { ok(await t('consumo_obras').delete().eq('licenca_id', licencaId).lt('fim', iso(antes)), 'apagarConsumosAntes') },
     async apagarTravasAntes(licencaId: string, antes: Date) { ok(await t('travas_obras').delete().eq('licenca_id', licencaId).lt('em', iso(antes)), 'apagarTravasAntes') },
     async travasRecentes(desde: Date, limite: number) {
       return (await ler(() => t('travas_obras').select('licenca_id,obra_id,obra_nome,tipo,texto,em').gte('em', desde.toISOString()).order('em', { ascending: false }).order('id'), limite)).map((r: any) => ({ ...r, em: new Date(r.em) }))

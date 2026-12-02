@@ -379,6 +379,10 @@ export interface Store {
   registrarTravas(travas: TravaObra[]): Promise<void>
   travasRecentes(desde: Date, limite: number): Promise<TravaObra[]>
   apagarTravasAntes(licencaId: string, antes: Date): Promise<void>
+  /** Consumo no admin: grava ignorando repetidas (licença+obra+tipo+fim), lê desde uma data e apaga as antigas. */
+  registrarConsumos(linhas: ConsumoObra[]): Promise<void>
+  consumosRecentes(desde: Date, limite: number): Promise<ConsumoObra[]>
+  apagarConsumosAntes(licencaId: string, antes: Date): Promise<void>
   /** politica_obras da licença (inclui a linha '*' da licença inteira). */
   situacoesPolitica(licencaId: string): Promise<SituacaoPolitica[]>
   /** politica_obras WHERE situacao IN ('embargada','recusada') (painel). */
@@ -396,6 +400,9 @@ export interface Store {
 export type OndePolitica = 'ideia' | 'prototipo' | 'planilha' | 'posobra' | 'codigo' | 'engano'
 export interface ConviteTeste { codigo: string; licenca_id: string; obra_id: string; app_nome: string; grupo_url: string; optin_url: string; criado_em: Date }
 export interface Testador { codigo: string; nome: string; entrou_em: Date }
+export type TipoConsumo = 'linha' | 'pedido' | 'ajuda' | 'vistoria' | 'prototipo' | 'estilo' | 'outro'
+/** Os números de uma rodada do Claude numa obra (consumo no admin, 01/12/2026). Nunca texto. */
+export interface ConsumoObra { licenca_id: string; obra_id: string; obra_nome: string; tipo: TipoConsumo; fim: Date; custo: number; passos: number; entrada: number; saida: number; cache_lido: number; cache_criado: number; duracao_ms: number; motivo: string | null }
 export type TipoTrava = 'parada' | 'defeito' | 'pedido' | 'retomada'
 /** Uma parada do diário de uma obra (travas recentes no admin), já limpa pelo servidor. */
 export interface TravaObra { licenca_id: string; obra_id: string; obra_nome: string; tipo: TipoTrava; texto: string; em: Date }

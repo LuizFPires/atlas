@@ -18,7 +18,7 @@ const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/at
   // M33: o notebook busca os pedidos do celular e publica o resultado (e o status das obras, do M30).
   '/celular/sinal', '/celular/resposta', '/celular/projeto', '/celular/referencia', '/status-obras/publicar',
   // Travas recentes no admin (01/12/2026): as paradas do diário das obras.
-  '/status-obras/travas',
+  '/status-obras/travas', '/status-obras/consumo',
   // M41: avisos no celular do dono (a cota voltou, a obra parou, a obra ficou pronta).
   '/celular/avisar',
   // M82: apps prontos dentro do Atlas.
@@ -37,6 +37,7 @@ const LIMITES = {
   '/celular/sinal': { corpo: MAX_CORPO, resposta: 300_000 },
   '/status-obras/publicar': { corpo: 80_000, resposta: MAX_RESPOSTA },
   '/status-obras/travas': { corpo: 80_000, resposta: MAX_RESPOSTA },
+  '/status-obras/consumo': { corpo: 80_000, resposta: MAX_RESPOSTA },
   // M82: os arquivos do app pronto descem de uma vez (código do app; imagens em base64).
   '/apps-prontos/entregar': { corpo: MAX_CORPO, resposta: 25_000_000 },
   '/apps-prontos/envio/arquivo': { corpo: 12_000_000, resposta: MAX_RESPOSTA },

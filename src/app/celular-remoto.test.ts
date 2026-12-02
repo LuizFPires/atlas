@@ -619,3 +619,20 @@ test('manda as paradas do diário da obra para o servidor, uma vez cada, só as 
   expect(enviadas[0].map((e) => e.tipo)).toEqual(['parada', 'defeito'])
   expect(enviadas[0][0]).toEqual({ obra_id: 'barbearia', obra_nome: 'barbearia', tipo: 'parada', texto: 'Parou sem conseguir avançar.', em: ha(20) })
 })
+
+// Consumo no admin (Luiz, 01/12/2026): os números de cada rodada vão para o painel do Luiz, uma vez cada, só os dos últimos 7 dias.
+test('manda o consumo da obra (só números) para o servidor, uma vez cada', async () => {
+  const { ex, pontes, canal } = montar()
+  const enviados: Array<Array<Record<string, unknown>>> = []
+  canal.consumo = async (r) => { enviados.push(r as unknown as Array<Record<string, unknown>>) }
+  await pontes.obras.criarSubpasta('barbearia')
+  const agora = Date.now()
+  const ha = (min: number) => new Date(agora - min * 60_000).toISOString()
+  const r = (min: number, tipo: string) => ({ fim: ha(min), tipo, motivo: null, custo: 1, passos: 1, entrada: 1, saida: 1, cache_lido: 1, cache_criado: 1, duracao_ms: 1 })
+  pontes.painel.consumo = async () => [r(60 * 24 * 9, 'linha'), r(30, 'linha'), r(10, 'ajuda')]
+  await ex.publicarStatus()
+  await ex.publicarStatus(true)
+  expect(enviados).toHaveLength(1)
+  expect(enviados[0].map((e) => e.tipo)).toEqual(['linha', 'ajuda'])
+  expect(enviados[0][0]).toMatchObject({ obra_id: 'barbearia', obra_nome: 'barbearia', fim: ha(30) })
+})

@@ -25,7 +25,7 @@ test('a ponte do servidor aceita as rotas do contador e da compra', () => {
   assert.ok(ROTAS.includes('/licenca/resumo'))
   assert.ok(ROTAS.includes('/pagamento/checkout'))
   // 6 rotas da ativação/compra + 5 do celular (M33) + o aviso no celular (M41) + 4 dos apps prontos (M82) + o registro da obra (regra B) + 3 do envio para a prateleira + as travas das obras (01/12/2026).
-  assert.equal(ROTAS.length, 21)
+  assert.equal(ROTAS.length, 22)
   assert.ok(ROTAS.includes('/status-obras/travas'))
   assert.ok(ROTAS.includes('/obras/registrar'))
   for (const r of ['/apps-prontos/situacao', '/apps-prontos/pegar', '/apps-prontos/comprar', '/apps-prontos/entregar']) assert.ok(ROTAS.includes(r))

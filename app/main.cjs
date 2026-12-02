@@ -412,6 +412,7 @@ handle('atlas:painel:modo', (pasta, modo) => painel.aplicarModo(String(pasta), S
 ipcMain.on('atlas:painel:endereco', (e, pasta) => { e.returnValue = confiavel(e) ? painel.enderecoCanteiro(String(pasta)) : null })
 handle('atlas:painel:teste', (pasta) => painel.abrirTeste(String(pasta)))
 handle('atlas:painel:diario', (pasta) => painel.diario(String(pasta)))
+handle('atlas:painel:consumo', (pasta) => painel.consumo(String(pasta)))
 handle('atlas:painel:cronograma', (pasta) => painel.cronograma(String(pasta)))
 handle('atlas:painel:desempenho', (pasta) => painel.desempenho(String(pasta)))
 handle('atlas:painel:decidir', async (pasta, rotulo) => { await garantirObra(String(pasta)); return painel.decidir(String(pasta), String(rotulo ?? '').slice(0, 80)) })
