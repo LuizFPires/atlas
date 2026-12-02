@@ -274,6 +274,19 @@ describe('cortesia — link para copiar (mandar pelo WhatsApp se o e-mail cair n
     expect(j.link).toMatch(/^https:\/\/atlas\.test\/instalar\?t=.{20,}/)
   })
 
+  // Luiz (02/12/2026, versão quebrada): reinstalar sem mandar e-mail de novo; o gestor manda o link pelo WhatsApp.
+  it('link sem e-mail: gera um link novo (o mais novo vale) e NÃO manda e-mail', async () => {
+    const a = await comLink()
+    await a.ch('/admin/cortesia', { email: 'dudu@gmail.com', validade_em: a.em(10) })
+    expect(a.enviados).toHaveLength(1)
+    const r = await (await a.ch('/admin/cortesia/reenviar', { email: 'dudu@gmail.com', sem_email: true })).json()
+    expect(a.enviados).toHaveLength(1) // nenhum e-mail novo
+    expect(r.email_enviado).toBe(false)
+    expect(r.link).toMatch(/^https:\/\/atlas\.test\/instalar\?t=.{20,}/)
+    expect(r.link).not.toContain(encodeURIComponent(a.enviados[0].token))
+    expect((await a.ch('/admin/cortesia/reenviar', { email: 'ninguem@x.com', sem_email: true })).status).toBe(404)
+  })
+
   it('estender em silêncio não gera link nem devolve link', async () => {
     const a = await comLink()
     await a.ch('/admin/cortesia', { email: 'dudu@gmail.com', validade_em: a.em(10) })

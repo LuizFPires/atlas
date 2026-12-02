@@ -497,6 +497,16 @@ describe('aba Cortesias: mudar prazo, link novo e renovar a vencida', () => {
     expect(within(lista).getByRole('button', { name: 'Copiar link' })).toBeInTheDocument()
   })
 
+  // Luiz (02/12/2026): reinstalar sem mandar e-mail de novo (manda pelo WhatsApp).
+  it('"Link sem e-mail": gera outro link SEM mandar e-mail e mostra para copiar', async () => {
+    const { lista, chamadas } = await abrirCom([{ email: 'amigo@x.com', nome: 'Amigo', validade_em: diaIso(5), vencida: false }],
+      (url) => (url.endsWith('/admin/cortesia/reenviar') ? resp({ ok: true, email_enviado: false, link: 'https://atlas-ia.app.br/instalar?t=xyz' }) : undefined))
+    await userEvent.click(await within(lista).findByRole('button', { name: 'Link sem e-mail para amigo@x.com' }))
+    expect(await within(lista).findByText('https://atlas-ia.app.br/instalar?t=xyz')).toBeInTheDocument()
+    expect(within(lista).getByRole('status')).toHaveTextContent('Link novo para amigo@x.com, sem e-mail.')
+    expect(JSON.parse(String(chamadas.find((x) => x.url.endsWith('/admin/cortesia/reenviar'))!.init.body))).toEqual({ email: 'amigo@x.com', sem_email: true })
+  })
+
   it('cortesia vencida: aparece em "Vencidas" e "Renovar" escolhe a nova data, renova e manda link novo', async () => {
     const { lista, chamadas } = await abrirCom([
       { email: 'ativo@x.com', nome: 'Ativo', validade_em: diaIso(5), vencida: false },

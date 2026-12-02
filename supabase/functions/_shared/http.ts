@@ -140,7 +140,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/admin/cortesias':
           return json(await listarCortesias(ctx.admin, jwt))
         case '/admin/cortesia/reenviar':
-          return json(await reenviarCortesia(ctx.admin, jwt, { email: o.email }))
+          return json(await reenviarCortesia(ctx.admin, jwt, { email: o.email, sem_email: o.sem_email }))
         case '/admin/degustacao':
           return json(await configDegustacaoAdmin(ctx.admin, jwt, { ativa: o.ativa, dias: o.dias }))
         case '/admin/dominios':

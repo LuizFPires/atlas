@@ -1356,12 +1356,14 @@ function LinhaCortesia({ api, c, aoFeito, aoErro }: { api: AdminApi; c: Cortesia
       }
     } finally { setIndo(false) }
   }
-  const novoLink = async () => {
+  const novoLink = async (semEmail = false) => {
     if (indo) return
     aoErro(''); setIndo(true)
     try {
-      const r = await api.reenviarCortesia(c.email)
+      const r = await api.reenviarCortesia(c.email, semEmail)
       if (!r.ok) { aoErro(r.mensagem); return }
+      // Link sem e-mail (Luiz, 02/12/2026): para reinstalar, mandando pelo WhatsApp, sem encher a caixa da pessoa.
+      if (semEmail) { await aoFeito(`Link novo para ${c.email}, sem e-mail. Mande pelo WhatsApp: abre no computador dele, vale uma vez e por cerca de 48 horas.`, r.link); return }
       await aoFeito(r.email_enviado ? `Link novo gerado e e-mail reenviado para ${c.email}.` : `Link novo gerado para ${c.email}, mas o e-mail não saiu. Mande o link abaixo pelo WhatsApp.`, r.link)
     } finally { setIndo(false) }
   }
@@ -1378,6 +1380,7 @@ function LinhaCortesia({ api, c, aoFeito, aoErro }: { api: AdminApi; c: Cortesia
         <div className="ad-cort-acoes">
           <button type="button" className="ad-botao" aria-expanded={aberto} aria-label={`${c.vencida ? 'Renovar' : 'Mudar prazo de'} ${c.email}`} onClick={() => { setAberto(!aberto); setData(inicial) }}>{c.vencida ? 'Renovar' : 'Mudar prazo'}</button>
           {!c.vencida && <button type="button" className="ad-botao" aria-label={`Novo link para ${c.email}`} onClick={() => void novoLink()} disabled={indo}>Novo link</button>}
+          {!c.vencida && <button type="button" className="ad-botao" aria-label={`Link sem e-mail para ${c.email}`} onClick={() => void novoLink(true)} disabled={indo}>Link sem e-mail</button>}
         </div>
       </div>
       {aberto && (

@@ -77,7 +77,7 @@ export interface AdminApi {
   /** Cortesias em vigor (não vencidas), para estender o prazo. */
   listarCortesias(): Promise<Resp<{ cortesias: CortesiaAtiva[] }>>
   /** Reenvia o e-mail da cortesia (novo link de instalação). Erro claro se não houver cortesia ativa para o e-mail. */
-  reenviarCortesia(email: string): Promise<Resp<{ email_enviado: boolean; link?: string | null }>>
+  reenviarCortesia(email: string, semEmail?: boolean): Promise<Resp<{ email_enviado: boolean; link?: string | null }>>
   /** Teste grátis: sem argumentos só lê; com `ativa`/`dias` liga, desliga ou ajusta (1 a 30 dias). O servidor valida de novo. */
   degustacao(mudanca?: { ativa?: boolean; dias?: number }): Promise<Resp<{ ativa: boolean; dias: number }>>
   /** Domínios de e-mail descartável bloqueados no teste grátis (a lista que o gestor edita). */
@@ -224,10 +224,10 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       return servidor<{ nova: boolean; validade_em: string }>('/admin/cortesia', { email: e, validade_em: validadeEm, silencioso: true })
     },
     listarCortesias: () => servidor<{ cortesias: CortesiaAtiva[] }>('/admin/cortesias'),
-    reenviarCortesia(email) {
+    reenviarCortesia(email, semEmail) {
       const e = email.trim().toLowerCase()
       if (!EMAIL_RE.test(e)) return Promise.resolve({ ok: false, mensagem: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.' })
-      return servidor<{ email_enviado: boolean; link?: string | null }>('/admin/cortesia/reenviar', { email: e })
+      return servidor<{ email_enviado: boolean; link?: string | null }>('/admin/cortesia/reenviar', semEmail ? { email: e, sem_email: true } : { email: e })
     },
     degustacao: (mudanca = {}) => servidor<{ ativa: boolean; dias: number }>('/admin/degustacao', mudanca),
     dominios: () => servidor<{ dominios: DominioBloqueado[] }>('/admin/dominios'),
