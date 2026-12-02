@@ -160,3 +160,16 @@ test('não tem botão de voltar', () => {
   montar({ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) })
   expect(screen.queryByRole('button', { name: /Voltar|Minhas obras/ })).toBeNull()
 })
+
+// Luiz (02/12/2026): as palavras ouvidas aparecem em cinza no próprio campo, logo depois do que já foi escrito (o campo nunca parado).
+test('enquanto ouve e enquanto escreve, as palavras ouvidas aparecem em cinza no próprio campo, depois do texto já escrito', async () => {
+  const { definirEstadoVoz } = await import('../ui/voz-motor')
+  montar({ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) })
+  await userEvent.type(screen.getByRole('textbox', { name: 'O que você contou' }), 'Quero um app de drinks.')
+  act(() => definirEstadoVoz({ fase: 'escrevendo', rascunho: 'para casamentos e aniversários' }))
+  const campo = screen.getByLabelText('O que você contou')
+  expect(campo).toHaveTextContent('Quero um app de drinks. para casamentos e aniversários')
+  expect(within(campo).getByText('para casamentos e aniversários')).toHaveClass('at-ideia__cinza')
+  act(() => definirEstadoVoz({ fase: 'livre' }))
+  expect(screen.getByRole('textbox', { name: 'O que você contou' })).toHaveValue('Quero um app de drinks.')
+})
