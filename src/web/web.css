@@ -385,6 +385,10 @@
 .v-ag-barra b { font: 700 15px var(--font-mono); }
 .v-ag-resumo { font-size: 18px; }
 .v-ag-resumo b { color: var(--lime-txt); }
+.v-ag-resumo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; margin: 0; }
+.v-ag-quase { font-size: 18px; color: var(--mute); }
+.v-ag-pct { font: 700 44px var(--font-mono); letter-spacing: -0.03em; line-height: 1.1; }
+.v-ag-pos { font-size: 16px; color: var(--mute); }
 .v-sec p.v-ag-nota { font-size: 13px; line-height: 1.5; color: var(--mute2); }
 .v-grade2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 980px) {
@@ -436,7 +440,7 @@
 .v-tabela tbody th { text-align: left; font-weight: 600; width: 40%; }
 .v-tabela tbody th small { display: block; font-weight: 400; font-size: 13px; color: var(--mute); }
 .v-tab-sim { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--lime); color: var(--on-lime); align-items: center; justify-content: center; }
-.v-tab-nao { color: var(--mute2, var(--mute)); }
+.v-tab-nao { color: var(--mute2); }
 .v-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .v-etapas-nota { font-size: 16px; color: var(--mute); line-height: 1.5; margin: 0; }
 .v-pronto-quando { font-size: 13px; color: var(--mute); line-height: 1.4; }
@@ -480,3 +484,31 @@
 .p-botao--inicio { align-self: flex-start; }
 .p-confirma .v-acao { max-width: 100%; white-space: normal; height: auto; min-height: 46px; text-align: center; }
 @media (max-width: 720px) { .p-planos { grid-template-columns: 1fr; } }
+
+/* Página de vendas: a equipe por modelo do Claude (02/12/2026, protótipo F00dEquipe). */
+.v-eq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; align-items: center; }
+.v-eq-texto { display: flex; flex-direction: column; gap: 18px; }
+.v-eq-texto h2 { margin: 0; font-size: 44px; line-height: 1.08; letter-spacing: -0.02em; }
+.v-eq-texto p { margin: 0; font-size: 17px; line-height: 1.55; color: var(--mute); max-width: 520px; }
+.v-eq-lista { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.v-eq-item { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-b); }
+.v-eq-cor { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.v-eq-n { font: 700 34px var(--font-mono); letter-spacing: -0.02em; min-width: 48px; }
+.v-eq-desc { display: flex; flex-direction: column; gap: 2px; }
+.v-eq-desc b { font-size: 17px; }
+.v-eq-desc span { font-size: 14px; color: var(--mute); }
+.v-eq-cor--opus { background: var(--lime); } .v-eq-arco--opus { stroke: var(--lime); }
+.v-eq-cor--sonnet { background: #6F8F1A; } .v-eq-arco--sonnet { stroke: #6F8F1A; }
+.v-eq-cor--haiku { background: var(--mute2); } .v-eq-arco--haiku { stroke: var(--mute2); }
+[data-theme='claro'] .v-eq-cor--sonnet { background: #3F5600; } [data-theme='claro'] .v-eq-arco--sonnet { stroke: #3F5600; }
+.v-eq-fig { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.v-eq-pizza { width: 100%; max-width: 440px; height: auto; }
+.v-eq-total { font: 700 56px var(--font-mono); fill: var(--text); }
+.v-eq-centro { font: 400 15px var(--font-text); fill: var(--mute); }
+.v-eq-fig figcaption { font-size: 13px; color: var(--mute2); text-align: center; max-width: 420px; }
+@media (max-width: 980px) {
+  .v-eq { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .v-eq-fig { order: -1; }
+  .v-eq-pizza { max-width: 300px; }
+  .v-eq-texto h2 { font-size: 32px; }
+}

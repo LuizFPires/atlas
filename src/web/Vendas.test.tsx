@@ -86,9 +86,10 @@ test('seção dos agentes: o mestre de obras coordena especialistas de mesa limp
   expect(desenhos).toHaveLength(2)
   for (const d of desenhos) for (const quem of ['Arquiteta', 'Equipe de execução', 'Inspetor de qualidade', 'Técnico de segurança', 'Eng. de desempenho', 'Despachante']) expect(d).toHaveTextContent(quem)
   expect(sec).toHaveTextContent('22 milhões')
-  expect(sec).toHaveTextContent('8 milhões')
-  expect(sec).toHaveTextContent('64% a menos')
-  expect(sec).toHaveTextContent('mesmo com três revisões a mais por etapa')
+  expect(sec).toHaveTextContent('7 milhões')
+  expect(sec).toHaveTextContent('quase 70% a menos')
+  expect(sec).toHaveTextContent('69% a menos') // a conta exata fica na nota, para quem quiser refazer
+  expect(sec).toHaveTextContent('mesmo com as revisões de cada etapa')
   expect(within(sec).getByRole('note', { name: 'Como fizemos a conta' })).toHaveTextContent('conta simplificada')
   for (const g of ['Um método pronto, no automático', 'A sua cota do Claude rende mais']) expect(within(sec).getByText(g)).toBeInTheDocument()
 })
@@ -159,4 +160,23 @@ test('Testar a ideia em inglês', () => {
 test('vitrine deixa claro como o app pronto chega', () => {
   const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
   expect((container.querySelector('#pronto') as HTMLElement).textContent).toMatch(/pronto para usar na sua empresa, ainda fora do ar\. Colocar no ar é com você/)
+})
+
+// Luiz (02/12/2026): a equipe do Atlas por modelo do Claude, com gráfico de pizza, em português e em inglês.
+describe('seção da equipe por modelo', () => {
+  test('português: total, os três modelos com as quantidades do kit e o gráfico', () => {
+    render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
+    const sec = screen.getByRole('region', { name: 'A equipe do Atlas' })
+    expect(within(sec).getByRole('heading', { name: '16 especialistas de IA. Cada um no modelo certo para o seu trabalho.' })).toBeInTheDocument()
+    expect(sec).toHaveTextContent('4no Opus')
+    expect(sec).toHaveTextContent('11no Sonnet')
+    expect(sec).toHaveTextContent('1no Haiku')
+    expect(within(sec).getByRole('img', { name: /4 especialistas no Opus, 11 no Sonnet e 1 no Haiku, de 16/ })).toBeInTheDocument()
+  })
+  test('inglês', () => {
+    render(<TemaProvider><Vendas onComprar={vi.fn()} idioma="en" /></TemaProvider>)
+    const sec = screen.getByRole('region', { name: 'The Atlas team' })
+    expect(within(sec).getByRole('heading', { name: '16 AI specialists. Each one on the right model for its job.' })).toBeInTheDocument()
+    expect(within(sec).getByRole('img', { name: /4 specialists on Opus, 11 on Sonnet and 1 on Haiku, out of 16/ })).toBeInTheDocument()
+  })
 })

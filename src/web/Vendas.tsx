@@ -3,6 +3,7 @@ import { Bolinha, Icone } from '../ui'
 import { ImagemAssinatura, Monograma, NomeAtlas } from '../marca/Marca'
 import { useTema } from '../tema/tema'
 import { VendasAgentes } from './VendasAgentes'
+import { VendasEquipe } from './VendasEquipe'
 import { TELAS_PRONTO, VIDEO_URL, type SegmentoPronto } from './conteudo'
 import { VitrineProntos } from './TelasDoApp'
 import { TEXTOS_VENDAS } from './textos-vendas'
@@ -141,6 +142,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
 
       {/* M31: os agentes e o teste grátis ainda só existem em português; ficam fora do inglês até a linha de produção falar inglês. */}
       {!en && <VendasAgentes />}
+      <VendasEquipe en={en} />
 
       <section className="v-duas v-duas--igual">
         <div>
