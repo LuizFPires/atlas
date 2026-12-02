@@ -106,6 +106,15 @@ jobs:
           Get-Process -Name Atlas -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not (Test-Path $app) -or -not (Test-Path $obras) -or -not $recebeuNome) { exit 1 }
 
+      # Luiz (02/12/2026): "baixar, instalar, usar" tem de funcionar em qualquer computador. Num Windows sem Node, Git e GitHub
+      # (escondidos desta máquina), o Atlas prepara tudo sozinho, baixando de verdade, e o Claude Code, o Git Bash e o gh respondem.
+      - name: Preparar um Windows limpo (autoteste, downloads de verdade)
+        shell: pwsh
+        timeout-minutes: 20
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/autoteste-preparar-windows.cjs
+
       # A hospedagem saiu do GitHub (a release era pública enquanto o repositório for público). Este passo apaga a release
       # antiga, se ainda existir; depois da primeira rodada pode ser removido junto com o "contents: write" acima.
       - name: Apagar a release antiga do GitHub (se existir)
