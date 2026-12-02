@@ -161,3 +161,9 @@ test('o botão "Falar com o Atlas" usa o ícone de atendente, não o de microfon
   const b = screen.getByRole('button', { name: /Falar com o Atlas/ })
   expect(b.querySelector('svg')).toHaveAttribute('data-icone', 'atendente')
 })
+
+test('cartão do plano sem seletor de modelo (Luiz, 02/12/2026: o modelo é fixo, cada agente tem o seu)', () => {
+  render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} plano={{ valor: 'Max', sub: 'Conectado neste computador' }} />)
+  expect(screen.queryByRole('combobox', { name: /modelo/i })).toBeNull()
+  expect(screen.queryByText(/^Modelo$/i)).toBeNull()
+})

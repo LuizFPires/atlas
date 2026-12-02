@@ -43,8 +43,6 @@ type Props = {
   plano?: { valor: string; sub: string } | null
   /** Claude não conectado: o cartão do plano ganha o botão "Conectar o Claude". */
   onConectarClaude?: () => void
-  /** Modelo do Claude (um só para todo o Atlas). Sem ele, o seletor não aparece. */
-  modelo?: { atual: string; lista: { id: string; nome: string; explica: string; recomendado: boolean }[]; escolher(id: string): void } | null
   /** Com teste/cortesia: abre a compra de dentro do Atlas. Sem ele o botão não aparece. */
   onComprar?: () => void
   /** Sair da conta do Atlas NESTE computador para entrar com outro e-mail (as obras continuam na pasta). */
@@ -55,7 +53,7 @@ type Props = {
 }
 
 /** Menu lateral sempre escuro, com um botão fixo só: "Falar com o Atlas" (abre a Ajuda já ouvindo; decisão no PLAN, M13). */
-export function Shell({ ativo, onNavegar, onFalar, licenca, plano, modelo, onComprar, onTrocarConta, onConectarClaude, topo, children }: Props) {
+export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, onTrocarConta, onConectarClaude, topo, children }: Props) {
   const [trocando, setTrocando] = useState(false)
   // "Usar outro e-mail" vale para licença ativa, teste e cortesia (Luiz, 28/11/2026). A confirmação abre no meio da tela:
   // dentro do menu ela ficava espremida e cortada embaixo.
@@ -113,14 +111,6 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, modelo, onCom
               <span className="at-plano__valor">{plano.valor}</span>
               <span className="at-plano__sub">{plano.sub}</span>
               {plano.valor === 'Não conectado' && onConectarClaude && <button type="button" className="at-plano__conectar" onClick={onConectarClaude}>Conectar o Claude</button>}
-              {modelo && (
-                <label className="at-plano__modelo">
-                  <span className="at-plano__modelo-rot">Modelo</span>
-                  <select aria-label="Modelo do Claude" value={modelo.atual} title={modelo.lista.find((m) => m.id === modelo.atual)?.explica} onChange={(e) => modelo.escolher(e.target.value)}>
-                    {modelo.lista.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.recomendado ? ' (recomendado)' : ''}</option>)}
-                  </select>
-                </label>
-              )}
             </div>
           )}
           {licenca && licenca.estado !== 'ativa' ? (
