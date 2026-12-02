@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { textoDaTrava } from './explicar-trava'
+import { textoDaTrava, comMotivo } from './explicar-trava'
 import { Botao, CampoFalado, Icone } from '../ui'
 import type { PedidoAjudaPasso } from './ajuda-passo'
 import { CartaoPasso, PreviaSite } from './GuiaConta'
@@ -154,7 +154,7 @@ export function Publicando({ obra, selecao, publicar, onConcluir, onPedirAjuda, 
   const avancar = async () => {
     setAviso('')
     if (p.abre) {
-      try { await publicar.abrirSite(p.abre, p.abre === 'registro' && dominioValido(dominio) ? dominio : undefined) } catch { setAviso('Não consegui abrir o site agora. Abra ele no seu navegador e siga os passos daqui mesmo.') }
+      try { await publicar.abrirSite(p.abre, p.abre === 'registro' && dominioValido(dominio) ? dominio : undefined) } catch (e) { setAviso(comMotivo(e, 'Não consegui abrir o site agora. Abra ele no seu navegador e siga os passos daqui mesmo.')) }
     }
     if (!ultimo) { setPasso(passo + 1); return }
     setFeitos((f) => ({ ...f, [g.id]: true }))
