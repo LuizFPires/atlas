@@ -19,6 +19,7 @@ export function PlanosVendas({ onAssinar, en = false, avisoClaude }: { onAssinar
         <button type="button" aria-pressed={ciclo === 'mensal'} onClick={() => setCiclo('mensal')}>{T.mensal}</button>
         <button type="button" aria-pressed={ciclo === 'anual'} onClick={() => setCiclo('anual')}>{T.anual} <span className="v-ciclo-selo">{T.selo}</span></button>
       </div>
+      <p className="v-ciclo-aviso" aria-live="polite">{T.avisoCiclo[ciclo]}</p>
       <div className="v-planos-grade">
         {PLANOS.map((p) => {
           const t = T.planos[p]
