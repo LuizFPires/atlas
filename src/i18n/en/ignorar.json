@@ -631,7 +631,7 @@
 "Verify = confirmar.",
 "Verify email",
 "Vite",
-"Você constrói e vê tudo em prévia desde o primeiro dia. A publicação com o seu endereço e nas lojas libera a partir do 8º dia da compra, quando termina o prazo de 7 dias para desistir.",
+"Quando você quiser. Desde o primeiro dia, o Atlas entrega o sistema funcionando para você e a sua equipe usarem por dentro da empresa, sem publicar nada. Para colocar no ar, com o seu endereço e nas lojas, é só pedir quando estiver pronto: a publicação libera a partir do 8º dia da compra, quando termina o prazo de 7 dias para desistir.",
 "Você controla as compras das obras: cada pedido com os itens, o fornecedor e o status.",
 "Você marcou",
 "Você pede com as suas palavras. O Atlas mostra o que vai mudar e só publica quando você aprovar.",
@@ -795,5 +795,7 @@
 "<span>Não consegui mostrar este print.</span>",
 "at-pos__previa-print at-pos__previa-print--{0}",
 "Feito para quem não programa",
-"Não. O Atlas foi pensado justamente para quem nunca programou e quer ter o próprio sistema. Ele é o jeito fácil de usar o Claude Code, a IA que programa: você conversa, aprova e acompanha, e quem escreve o código é a IA."
+"Não. O Atlas foi pensado justamente para quem nunca programou e quer ter o próprio sistema. Ele é o jeito fácil de usar o Claude Code, a IA que programa: você conversa, aprova e acompanha, e quem escreve o código é a IA.",
+"Posso cancelar quando quiser?",
+"Sim, a qualquer momento, sem multa e sem fidelidade. Você cancela sozinho, na sua conta, com poucos cliques. Nos primeiros 7 dias, devolvemos tudo. Depois disso, a cobrança para e você segue usando até o fim do período já pago: no mensal, até o fim do mês; no anual, até o fim do ano pago. O código das suas obras continua seu."
 ]
