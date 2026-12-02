@@ -46,6 +46,20 @@ async function abrirExterno(shell, url, hosts = HOSTS_OFICIAIS) {
  * Ordem: ATLAS_CLAUDE_EXE; no PATH, claude.exe; ou claude.cmd do npm -> usa o binário/cli.js que o shim aponta
  * (node_modules/@anthropic-ai/claude-code), pois .cmd não roda sem shell. Funciona com espaço no caminho (args em array).
  */
+/** Pastas onde procurar o Claude Code no Windows: o PATH e, depois, onde ele costuma ficar mesmo fora do PATH (Luiz, 02/12/2026:
+ *  o instalador acaba de pôr o Claude Code numa pasta que o Atlas recém-aberto ainda não tem no PATH). */
+function pastasDoClaudeWindows(env) {
+  const w = path.win32
+  const doPath = String(env.PATH || env.Path || '').split(';').filter((d) => d && w.isAbsolute(d))
+  const extras = [
+    env.APPDATA && w.join(env.APPDATA, 'npm'), // npm install -g (o instalador do Atlas)
+    env.USERPROFILE && w.join(env.USERPROFILE, '.local', 'bin'), // instalador oficial do Claude Code
+    env.ProgramFiles && w.join(env.ProgramFiles, 'nodejs'),
+    env.LOCALAPPDATA && w.join(env.LOCALAPPDATA, 'Programs', 'claude'),
+  ].filter(Boolean)
+  return [...new Set([...doPath, ...extras])]
+}
+
 function resolverClaude(env = process.env) {
   const fixo = env.ATLAS_CLAUDE_EXE
   if (fixo) return /\.(cmd|bat)$/i.test(fixo) ? null : { cmd: fixo, prefixo: [], env }
@@ -54,8 +68,7 @@ function resolverClaude(env = process.env) {
     const cmd = require('./plataforma.cjs').acharPrograma('claude', env.PATH)
     return cmd ? { cmd, prefixo: [], env } : null
   }
-  const dirs = String(env.PATH || env.Path || '').split(path.delimiter).filter((d) => d && path.isAbsolute(d))
-  for (const d of dirs) {
+  for (const d of pastasDoClaudeWindows(env)) {
     const exe = path.join(d, 'claude.exe')
     if (fs.existsSync(exe)) return { cmd: exe, prefixo: [], env }
     if (fs.existsSync(path.join(d, 'claude.cmd'))) {
@@ -147,4 +160,4 @@ function iniciarClaudeEmFluxo(args, { cwd, entrada, env = process.env, resolvido
   return { parar, fim }
 }
 
-module.exports = { envMinimo, caminhoSeguro, criarArquivoExclusivo, copiarExclusivo, HOSTS_OFICIAIS, urlOficial, abrirExterno, executarClaude, iniciarClaudeEmFluxo, resolverClaude }
+module.exports = { envMinimo, caminhoSeguro, criarArquivoExclusivo, copiarExclusivo, HOSTS_OFICIAIS, urlOficial, abrirExterno, executarClaude, iniciarClaudeEmFluxo, resolverClaude, pastasDoClaudeWindows }

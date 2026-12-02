@@ -4959,5 +4959,7 @@
 "{0} · primeira previsão: por volta das {1}. Fica mais certa quando o primeiro lote ficar pronto.": "{0} · first estimate: around {1}. It gets more accurate when the first batch is done.",
 "{0} · termina em menos de 1 minuto.": "{0} · done in less than 1 minute.",
 "{0} · termina por volta das {1} ({2}).": "{0} · done around {1} ({2}).",
-"Pedido enviado: o Atlas publica de novo o que está pronto.": "Request sent: Atlas publishes what is ready again."
+"Pedido enviado: o Atlas publica de novo o que está pronto.": "Request sent: Atlas publishes what is ready again.",
+"(código: {0})": "(code: {0})",
+"Não consegui abrir o Claude agora. Feche e abra o Atlas e tente de novo; se continuar, peça ajuda ao Atlas.{0}": "I couldn't open Claude right now. Close and reopen Atlas and try again; if it keeps happening, ask Atlas for help.{0}"
 }
