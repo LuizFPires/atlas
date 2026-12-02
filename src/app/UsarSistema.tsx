@@ -22,6 +22,8 @@ interface Props {
   sugerir?: (telaId: string, x: number, y: number) => Promise<SugestaoMarcacao>
   /** Manda todas as marcações juntas (vira uma versão nova). */
   onMandar?: (pedido: string) => Promise<void>
+  /** Intervalo entre as tentativas quando o Atlas está ocupado com outro pedido da obra (testes usam pouco). */
+  esperaOcupadoMs?: number
   /** Missões de teste (Luiz, 29/11/2026): sem, o botão "Testar com missões" não aparece. */
   missoes?: () => Promise<Missao[]>
 }
@@ -51,7 +53,9 @@ const TIPO: Record<SugestaoMarcacao['tipo'], { rotulo: string; classe: string; s
 
 const tamanho = (t: TelaDesenhada) => (aparelhoDaTela(t) === 'computador' ? { w: LARGURA_COMPUTADOR, h: ALTURA_COMPUTADOR } : { w: LARGURA_CELULAR, h: ALTURA_CELULAR })
 
-export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMandar, missoes }: Props) {
+export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMandar, missoes, esperaOcupadoMs = 5000 }: Props) {
+  const aberto = useRef(true)
+  useEffect(() => () => { aberto.current = false }, [])
   const [i, setI] = useState(Math.max(0, telas.findIndex((t) => t.id === inicial)))
   const [realce, setRealce] = useState(true)
   const [marcando, setMarcando] = useState(false)
@@ -60,6 +64,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   const [trabalhando, setTrabalhando] = useState(false)
   const [aviso, setAviso] = useState('')
   const [falha, setFalha] = useState('')
+  const [esperando, setEsperando] = useState(false) // o Atlas faz outro pedido desta obra: as marcações vão em seguida
   const [geo, setGeo] = useState({ left: 0, top: 0, escala: 1 })
   // Missões de teste: a lista vem do Atlas; `feitos` = passos já cumpridos da missão da vez; `travou` = aviso de "parece que travou".
   const [mis, setMis] = useState<{ aberto: boolean; lista: Missao[] | null; erro: string; atual: number; feitos: number; fim: Record<string, 'certo' | 'pulada'> }>({ aberto: false, lista: null, erro: '', atual: 0, feitos: 0, fim: {} })
@@ -293,13 +298,25 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
     setTrabalhando(true)
     setFalha('')
     try {
-      await onMandar(pedido)
+      // Luiz, 02/12/2026: "código: ocupado" = o Atlas ainda faz outro pedido desta obra. Não é erro: espera e manda sozinho
+      // (até uns 30 minutos; fechar a tela cheia desiste e as marcações ficam guardadas).
+      const limite = Math.max(1, Math.round(30 * 60_000 / esperaOcupadoMs))
+      for (let tentativa = 1; ; tentativa++) {
+        try { await onMandar(pedido); break } catch (e) {
+          if (!/\bocupado\b/.test(String((e as Error)?.message ?? e)) || tentativa >= limite || !aberto.current) throw e
+          setEsperando(true)
+          await new Promise((r) => setTimeout(r, esperaOcupadoMs))
+          if (!aberto.current) return
+        }
+      }
+      setEsperando(false)
       const n = todas.length
       setMarcas((ms) => ms.filter((m) => m.fase !== 'guardada' && m.id !== junto?.id))
       setEd(null)
       setAviso(`${n === 1 ? 'O ajuste foi feito' : `Os ${n} ajustes foram feitos`}. As bolinhas novas já estão na tela.`)
     } catch (e) {
       setAviso('')
+      setEsperando(false)
       setFalha(textoDaTrava(e, 'Não consegui fazer os ajustes. Suas marcações continuam guardadas.'))
     } finally {
       setTrabalhando(false)
@@ -407,6 +424,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
             {trabalhando
               ? <div className="at-play__olhando" role="status"><span>O Atlas está fazendo {guardadas.length === 1 ? 'o ajuste' : `os ${guardadas.length} ajustes`}…</span><Esperando rotulo="Fazendo os ajustes" agora={guardadas.length === 1 ? '1 ajuste' : `${guardadas.length} ajustes`} costume={[60, 60 + 90 * guardadas.length]} /></div>
               : onMandar && <button type="button" className="at-play__prim" onClick={() => void mandar()}>Mandar para o Atlas fazer</button>}
+            {esperando && <p className="at-play__aviso" role="status">O Atlas está terminando outro pedido desta obra. Suas marcações vão logo em seguida, sozinhas: pode continuar usando o sistema.</p>}
             {falha && <p className="at-play__falha" role="alert">{falha}</p>}
             <span className="at-play__miuda">O Atlas cria o que falta e ajusta o que já existe, do jeito que você explicou.</span>
           </section>
