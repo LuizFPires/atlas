@@ -80,6 +80,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   const [rodando, setRodando] = useState(false)
   const [recadoLic, setRecadoLic] = useState('')
   const [feito, setFeito] = useState<string | null>(null)
+  const [naFila, setNaFila] = useState(false) // a obra ainda trabalhava: o pedido entrou na fila (revisão geral, 02/12/2026)
   const [entendendo, setEntendendo] = useState(false)
   // Prévia desenhada (Luiz, 01/12/2026): mudança que mexe na tela é desenhada ANTES de construir.
   const [previa, setPrevia] = useState<PreviaPosObra | null>(null)
@@ -235,6 +236,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     try {
       const r = await executarComLicenca(licenca, posobra, obra.pasta, explicado.pedido, previa ? { ...explicado.plano, previa: { versao: previa.versao } } : explicado.plano)
       setFeito(r.nome)
+      setNaFila(!!r.naFila)
       setPlano()
       setPrevia(null); setNDesenho(0)
       setTexto('')
@@ -302,7 +304,9 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         {recadoLic && <p className="at-pos__licenca" role="status">{recadoLic}</p>}
         {feito && (
           <p className="at-pos__licenca" role="status">
-            Combinado! Comecei “{feito}” numa versão de teste. O sistema no ar só muda quando você aprovar.{' '}
+            {naFila
+              ? <>Combinado! “{feito}” está na fila: a obra está terminando o que já estava fazendo e começa o seu pedido logo em seguida, sozinha. O sistema no ar só muda quando você aprovar.{' '}</>
+              : <>Combinado! Comecei “{feito}” numa versão de teste. O sistema no ar só muda quando você aprovar.{' '}</>}
             {onAcompanhar && <button type="button" className="at-pos__nao" onClick={onAcompanhar}>Ver como está indo</button>}
           </p>
         )}

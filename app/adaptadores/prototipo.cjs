@@ -281,7 +281,7 @@ function pedidoLoteAjuste(pedido, mapa, lote, referencia, anexos = []) {
 }
 
 /** `deps`: { raiz, disparo (criarDisparo de projeto-comum.cjs) }. */
-function criarPrototipo({ raiz, disparo, arquivoRitmo = null }) {
+function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000, esperaVezMaxMs = 60 * 60_000 }) {
   const ocupadas = new Set() // uma geração por obra por vez
   // Relógio do desenho (Luiz, 02/12/2026: "o usuário tem que ter certeza do prazo"). A tela calcula a previsão a partir daqui:
   // quando começou, cada lote (telas, início, fim) e o ritmo medido neste computador nas obras anteriores (arquivoRitmo).
@@ -461,6 +461,18 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null }) {
     ocupadas.add(pasta)
     try { return await fn() } finally { ocupadas.delete(pasta) }
   }
+  /** Pedido do cliente (mudança, versões, marcação, escolha): com outro rodando na mesma obra, ESPERA A VEZ em vez de dar
+   *  "ocupado" (revisão geral, 02/12/2026; o print das marcações). Desiste só depois de esperaVezMaxMs. */
+  async function naVez(pasta, fn) {
+    const limite = Date.now() + esperaVezMaxMs
+    for (;;) {
+      if (!ocupadas.has(pasta)) {
+        try { return await exclusivo(pasta, fn) } catch (e) { if (!e || e.message !== 'ocupado') throw e } // outro pegou a vez antes
+      }
+      if (Date.now() > limite) throw new Error('ocupado')
+      await new Promise((ok) => setTimeout(ok, esperaVezMs))
+    }
+  }
 
   /**
    * Protótipo trazido de outra IA (Luiz, 26/11/2026): o .zip fica em <obra>\prototipo (importar.cjs). Adotar = virar a versão 1
@@ -607,7 +619,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null }) {
 
     ajustar(pasta, pedido) {
       pasta = String(pasta)
-      return exclusivo(pasta, async () => {
+      return naVez(pasta, async () => {
         const linhas = comoDado(String(pedido ?? ''), 2000)
         if (!linhas.length) throw new Error('pedido-vazio')
         const e = ler(pasta)
@@ -658,7 +670,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null }) {
     /** 3 jeitos de uma tela, para comparar. Não grava nada: a escolha vira versão nova em escolherVersao. */
     versoesDaTela(pasta, telaId) {
       pasta = String(pasta)
-      return exclusivo(pasta, async () => {
+      return naVez(pasta, async () => {
         const e = ler(pasta)
         const atual = e.versoes.find((v) => v.numero === e.atual)
         const tela = atual?.telas.find((t) => t.id === String(telaId))
@@ -677,7 +689,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null }) {
       pasta = String(pasta)
       const px = Math.round(Number(x)), py = Math.round(Number(y))
       if (!Number.isFinite(px) || !Number.isFinite(py) || px < 0 || py < 0 || px > 1280 || py > 4000) return Promise.reject(new Error('ponto-invalido'))
-      return exclusivo(pasta, async () => {
+      return naVez(pasta, async () => {
         const e = ler(pasta)
         const atual = e.versoes.find((v) => v.numero === e.atual)
         const tela = atual?.telas.find((t) => t.id === String(telaId))
@@ -709,7 +721,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null }) {
     /** "Quero esta": troca só aquela tela numa versão NOVA (o nome e o aparelho da tela ficam). */
     escolherVersao(pasta, telaId, html, titulo) {
       pasta = String(pasta)
-      return exclusivo(pasta, async () => {
+      return naVez(pasta, async () => {
         const e = ler(pasta)
         const atual = e.versoes.find((v) => v.numero === e.atual)
         const tela = atual?.telas.find((t) => t.id === String(telaId))
