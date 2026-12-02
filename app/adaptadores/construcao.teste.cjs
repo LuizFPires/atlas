@@ -625,3 +625,19 @@ test('resumirLinha: relatório de agente vira frase simples (nunca o texto técn
   assert.equal(texto('STATUS: bloqueado'), 'A equipe encontrou uma trava. O mestre de obras está resolvendo.')
   assert.equal(texto('Vou rodar os testes agora.'), 'Vou rodar os testes agora.') // frase normal continua igual
 })
+
+// Luiz (02/12/2026, performance): o fim do turno avisa na hora (aoFim), para o vigia seguir sem esperar a volta de 1 minuto.
+test('aoFim: quando a linha para, avisa com a obra e o motivo (depois de gravar o linha.json)', async () => {
+  const fins = []
+  let t = Date.UTC(2026, 10, 24, 12, 0)
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-fim-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-fim-h-'))
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  let terminar
+  const c = criarConstrucao({ raiz, home, dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-fim-d-')), modos: criarModo({ raiz }), claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }),
+    iniciarFluxo: () => ({ parar: () => terminar({ codigo: null, parado: true }), fim: new Promise((r) => { terminar = r }) }),
+    agora: () => new Date(t), aoFim: (pasta, motivo) => fins.push({ pasta, motivo, linha: JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), 'utf8')).estado }) })
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  t += 30 * 60_000
+  terminar({ codigo: 0, parado: false }); await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(fins, [{ pasta: 'obra', motivo: 'concluiu', linha: 'parou' }])
+})

@@ -369,3 +369,25 @@ test('painel: consumo leva o gasto de cada agente (só nomes conhecidos e númer
   const [c] = await painel.consumo('obra')
   assert.deepEqual(c.agentes, { coordenador: { custo: 0.5, saida: 2, cache_lido: 3, chamadas: 0 }, implementador: { custo: 1.5, saida: 2, cache_lido: 3, chamadas: 1 } })
 })
+
+// Luiz (02/12/2026, performance): a tela da obra pedia o git a cada 5 s e o Atlas inteiro esperava ele responder (spawnSync).
+// Agora a conta roda em segundo plano: devolve o último valor na hora e atualiza sozinha, no máximo a cada 15 s.
+test('contador de commits: nunca prende o Atlas (responde do cache e conta em segundo plano)', async () => {
+  const { criarContadorDeCommits } = require('./painel.cjs')
+  let t = 0
+  const chamadas = []
+  let responder
+  const c = criarContadorDeCommits({ agora: () => t, contar: (cwd, branch) => { chamadas.push(branch); return new Promise((r) => { responder = r }) } })
+  assert.equal(c('obra', 'feat/m1-base'), 0) // primeira vez: 0 na hora, conta em segundo plano
+  assert.equal(chamadas.length, 1)
+  assert.equal(c('obra', 'feat/m1-base'), 0) // ainda contando: não dispara outra
+  assert.equal(chamadas.length, 1)
+  responder(3); await new Promise((r) => setTimeout(r, 5))
+  assert.equal(c('obra', 'feat/m1-base'), 3)
+  t += 10_000; c('obra', 'feat/m1-base')
+  assert.equal(chamadas.length, 1) // menos de 15 s: usa o que tem
+  t += 6_000; assert.equal(c('obra', 'feat/m1-base'), 3)
+  assert.equal(chamadas.length, 2) // passou de 15 s: conta de novo (em segundo plano)
+  responder(Promise.reject(new Error('git fora'))); await new Promise((r) => setTimeout(r, 5))
+  assert.equal(c('obra', 'feat/m1-base'), 3) // falhou: fica com o último valor
+})

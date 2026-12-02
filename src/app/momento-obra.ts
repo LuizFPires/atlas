@@ -57,7 +57,7 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
 
   const v = e.vigia
   if (v && v.situacao === 'tentando') {
-    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU SOZINHA', titulo: 'A obra parou sozinha. O Atlas já está cuidando disso.', texto: `${v.motivo} Vou religar sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}).`, acoes: ['tentar', 'diario'] }
+    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU SOZINHA', titulo: 'A obra parou sozinha. O Atlas já está cuidando disso.', texto: `${v.motivo} Vou religar sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}).`, acoes: ['diario'] } // 02/12/2026: sem "Tentar agora" (já está tentando; cada toque gastava cota)
   }
   if (v && v.situacao === 'precisa-voce' && v.tentativa > 0) {
     return { nivel: 'defeito', selo: 'Com defeito', rotulo: `O ATLAS TENTOU ${v.tentativa} ${v.tentativa === 1 ? 'VEZ' : 'VEZES'}`, titulo: 'A obra parou. O Atlas não conseguiu continuar sozinho.', texto: `${v.motivo} A Ajuda do Atlas já sabe o que aconteceu e resolve com você.`, ...(v.checagens?.length ? { checagens: v.checagens } : {}), acoes: ['ajuda', 'tentar', 'diario'] }

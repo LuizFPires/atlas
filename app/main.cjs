@@ -132,7 +132,9 @@ const nomeDaObra = (pasta) => String(pasta || '').replace(/[-_]+/g, ' ').replace
 const avisarNoCelular = (tipo, pasta, motivo) => { void avisoCelular.noIdioma('', motivo || '').then((m) => { const t = textoDoAviso(tipo, nomeDaObra(pasta), m.texto); return avisoCelular.avisar(t.titulo, t.texto) }) }
 // M51: fila das obras (o cliente escolhe fila, ao mesmo tempo ou esta primeiro; fila-obras.cjs).
 const filaObras = require('./adaptadores/fila-obras.cjs').criarFila({ raiz: obras.raiz() })
-const construcao = criarConstrucao({ idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
+// Fim de turno avisa o vigia na hora (02/12/2026, performance): a próxima etapa começa em segundos, não na volta de 1 minuto.
+let aoFimDaLinha = () => {}
+const construcao = criarConstrucao({ aoFim: (pasta, motivo) => aoFimDaLinha(pasta, motivo), idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
 // Vigia (24/11/2026): linha que parou sem avançar é religada sozinha (2, 5 e 15 min, com o kit garantido) e, se não der, o painel avisa.
 const { criarDiagnostico } = require('./adaptadores/diagnostico.cjs')
 // M41 (O4): as 10 conferências quando o vigia desiste (internet, Claude, cota, contas, pasta, instruções, disco, trabalho da etapa).
@@ -852,6 +854,7 @@ app.whenReady().then(async () => { try { dominio.retomar((await obras.listar()).
 // Vigia da cota: 20 s depois de abrir (o app pode ter sido ligado com o Windows) e a cada 2 min; só obras paradas POR COTA.
 setTimeout(() => { const v = () => cota.vigiar().catch(() => {}); v(); setInterval(v, 120_000).unref() }, 20_000).unref()
 setTimeout(() => { const v = () => vigia.rodada().catch(() => {}); v(); setInterval(v, 60_000).unref() }, 30_000).unref()
+aoFimDaLinha = (_pasta, motivo) => { if (motivo === 'concluiu') setTimeout(() => { void vigia.rodada().catch(() => {}) }, 15_000).unref() }
 // Histórico da obra sempre em dia, com a tela aberta ou não (27/11/2026): a cada minuto o cronograma de cada obra anota a hora
 // em que cada etapa foi entregue. Antes, a hora só era anotada quando alguém abria a aba, e o Desempenho saía com números errados.
 setTimeout(() => {

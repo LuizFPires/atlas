@@ -187,15 +187,15 @@ test('sem adaptador real não finge andamento: recado calmo', async () => {
 })
 
 describe('vigia (bug de 24/11): a obra nunca fica parada em silêncio', () => {
-  test('tentando de novo: o painel avisa na hora, com a tentativa, e "Tentar agora" religa', async () => {
+  test('tentando de novo: o painel avisa na hora, com a tentativa, sem "Tentar agora" (o Atlas já está tentando)', async () => {
     const { fx, user } = montar('automatico', { sondagemMs: 30 })
     fx.simular.vigia({ situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha de produção ligou, mas não conseguiu trabalhar e parou em seguida.', proximaEm: '2026-11-24T10:05:00.000Z' })
     const aviso = (await screen.findByText(/O Atlas já está cuidando disso/)).closest('section')!
     expect(aviso).toHaveAttribute('aria-label', 'O que está acontecendo agora')
     expect(aviso).toHaveTextContent(/tentativa 1 de 3/)
     expect(screen.queryByText(/a obra está pronta/)).toBeNull()
-    await user.click(within(aviso).getByRole('button', { name: 'Tentar agora' }))
-    expect(fx.chamadas).toContain('continuar')
+    expect(within(aviso).queryByRole('button', { name: 'Tentar agora' })).toBeNull()
+    void user
   })
 
   test('depois de 3 tentativas: alerta honesto (o Atlas não conseguiu sozinho), com o motivo e a Ajuda', async () => {

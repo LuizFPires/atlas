@@ -90,7 +90,7 @@ function presoEmOcorrencia(dir, t) {
   if (horas.length === travam.length) return { tipo: 'esperar', ate: Math.max(...horas), servico: String(travam[0].servico || 'o serviço').slice(0, 40) }
   return null
 }
-const SEGUIR_EM_MS = 60_000
+const SEGUIR_EM_MS = 10_000 // 02/12/2026: era 1 min; o main também chama o vigia logo depois do fim do turno (aoFim da construção)
 // Economia de tokens (24/11/2026, obra do Guilherme: 65 religadas). Religar só com avanço ou motivo novo:
 //  - turno religado sozinho que terminou sem tarefa, commit, etapa ou PR novo: espera 5 min e tenta UMA vez mais; no segundo
 //    seguido, para e pede você (religar de novo só gastaria a cota).
