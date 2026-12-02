@@ -323,6 +323,19 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'colocar', nome: 'orcamentos-rapidos' } })
   })
 
+  // Guilherme (02/12/2026): "pelo app não tem a função publicar, só a tentar novamente". No computador, obra já publicada tem
+  // sempre o "Publicar agora ↑"; o celular agora também, mesmo sem mudança pronta para conferir.
+  test('obra já no ar, sem novidade nem mudança pronta: "Publicar agora" também pelo celular', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'ponto', endereco: 'https://ponto.vercel.app', novidade: false }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    const cartao = await screen.findByRole('region', { name: 'Colocar no ar' })
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Publicar agora' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
+  })
+
   test('no ar com versão nova: "Publicar a versão nova"; pedir mudança mostra o que o Atlas entendeu e "Pode fazer"', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: true }
     const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: { entendi: 'Você quer bloquear a agenda nos feriados.', passos: ['Marcar os feriados'], minutos: 20, bloqueado: null }, pedidos: [{ id: 'p1', nome: 'Botão maior', status: 'para-conferir', fila: null, podeCancelar: false, podeDescartar: true }] } }) } })
