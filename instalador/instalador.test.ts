@@ -136,7 +136,9 @@ describe('config do electron-builder e scripts', () => {
     expect(principal).toMatch(/Menu\.setApplicationMenu\(process\.platform === 'darwin' \? Menu\.buildFromTemplate\(\[\{ role: 'appMenu' \}, \{ role: 'editMenu' \}, \{ role: 'windowMenu' \}\]\) : null\)/)
   })
   it('o aviso de erro não trava a instalação silenciosa', () => {
-    expect(nsh).toMatch(/MessageBox MB_ICONEXCLAMATION "[^"]+" \/SD IDOK/)
+    expect(nsh).toMatch(/MessageBox MB_ICON(EXCLAMATION|INFORMATION) "[^"]+" \/SD IDOK/)
+    // Elias (02/12/2026): o aviso não promete o que não existe; o Atlas termina a preparação ao abrir (preparar-windows.cjs).
+    expect(nsh).toMatch(/o Atlas termina de preparar/)
   })
   it('ps1 só faz bootstrap do Node, aborta em erro e delega ao executarPlano', () => {
     expect(ps1).toContain('OpenJS.NodeJS.LTS')

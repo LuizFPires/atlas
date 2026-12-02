@@ -4961,5 +4961,7 @@
 "{0} · termina por volta das {1} ({2}).": "{0} · done around {1} ({2}).",
 "Pedido enviado: o Atlas publica de novo o que está pronto.": "Request sent: Atlas publishes what is ready again.",
 "(código: {0})": "(code: {0})",
-"Não consegui abrir o Claude agora. Feche e abra o Atlas e tente de novo; se continuar, peça ajuda ao Atlas.{0}": "I couldn't open Claude right now. Close and reopen Atlas and try again; if it keeps happening, ask Atlas for help.{0}"
+"Não consegui abrir o Claude agora. Feche e abra o Atlas e tente de novo; se continuar, peça ajuda ao Atlas.{0}": "I couldn't open Claude right now. Close and reopen Atlas and try again; if it keeps happening, ask Atlas for help.{0}",
+"Faltou o motor do Atlas (Node) para instalar o Claude Code.": "Atlas's engine (Node) was missing to install Claude Code.",
+"Toque em \"Tentar de novo\": o Atlas baixa o motor e segue.": "Tap \"Try again\": Atlas downloads the engine and continues."
 }

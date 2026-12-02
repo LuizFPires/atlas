@@ -128,6 +128,8 @@ function caminhoGh(env = process.env, existe = fs.existsSync, plataforma = proce
     const pf = env.ProgramFiles || env.PROGRAMFILES || 'C:\\Program Files'
     const exe = path.win32.join(pf, 'GitHub CLI', 'gh.exe')
     if (existe(exe)) return `"${exe.split('\\').join('/')}"`
+    const portatil = env.ATLAS_FERRAMENTAS && path.win32.join(env.ATLAS_FERRAMENTAS, 'gh', 'bin', 'gh.exe') // preparar-windows.cjs
+    if (portatil && existe(portatil)) return `"${portatil.split('\\').join('/')}"`
   }
   if (plataforma !== 'win32') { const achado = require('../plataforma.cjs').acharPrograma('gh', env.PATH, existe); if (achado) return achado } // Mac (M46)
   return 'gh'
@@ -144,7 +146,9 @@ function caminhoGitBash(env = process.env, existe = fs.existsSync, plataforma = 
     const bash = path.win32.join(b, 'Git', 'bin', 'bash.exe')
     if (existe(bash)) return bash
   }
-  return null
+  // O Git portátil que o próprio Atlas baixa quando o do sistema não existe (preparar-windows.cjs, Elias 02/12/2026).
+  const portatil = env.ATLAS_FERRAMENTAS && path.win32.join(env.ATLAS_FERRAMENTAS, 'git', 'bin', 'bash.exe')
+  return portatil && existe(portatil) ? portatil : null
 }
 
 /** Variáveis de ambiente do git isolado (ver prepararGitIsolado). */

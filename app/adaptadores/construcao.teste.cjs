@@ -641,3 +641,16 @@ test('aoFim: quando a linha para, avisa com a obra e o motivo (depois de gravar 
   terminar({ codigo: 0, parado: false }); await new Promise((r) => setTimeout(r, 20))
   assert.deepEqual(fins, [{ pasta: 'obra', motivo: 'concluiu', linha: 'parou' }])
 })
+
+// Elias (02/12/2026): sem o Git instalado no sistema, o Atlas usa o Git portátil que ele mesmo baixa (preparar-windows.cjs).
+test('Git Bash e gh: no Windows, também acham as versões portáteis do Atlas (ATLAS_FERRAMENTAS)', () => {
+  const { caminhoGitBash, caminhoGh } = require('./construcao.cjs')
+  const env = { ProgramFiles: 'C:\\Program Files', ATLAS_FERRAMENTAS: 'C:\\Users\\e\\AppData\\Roaming\\Atlas\\ferramentas' }
+  const bash = path.win32.join(env.ATLAS_FERRAMENTAS, 'git', 'bin', 'bash.exe')
+  const gh = path.win32.join(env.ATLAS_FERRAMENTAS, 'gh', 'bin', 'gh.exe')
+  assert.equal(caminhoGitBash(env, (p) => p === bash, 'win32'), bash)
+  assert.equal(caminhoGh(env, (p) => p === gh, 'win32'), `"${gh.split('\\').join('/')}"`)
+  // O do sistema continua valendo primeiro.
+  const sis = path.win32.join('C:\\Program Files', 'Git', 'bin', 'bash.exe')
+  assert.equal(caminhoGitBash(env, (p) => p === sis || p === bash, 'win32'), sis)
+})
