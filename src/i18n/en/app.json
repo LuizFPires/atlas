@@ -4964,6 +4964,10 @@
 "Não consegui abrir o Claude agora. Feche e abra o Atlas e tente de novo; se continuar, peça ajuda ao Atlas.{0}": "I couldn't open Claude right now. Close and reopen Atlas and try again; if it keeps happening, ask Atlas for help.{0}",
 "Faltou o motor do Atlas (Node) para instalar o Claude Code.": "Atlas's engine (Node) was missing to install Claude Code.",
 "Toque em \"Tentar de novo\": o Atlas baixa o motor e segue.": "Tap \"Try again\": Atlas downloads the engine and continues.",
+"{0} {1} de {2} telas. A hora de término aparece assim que o desenho voltar a andar.": "{0} {1} of {2} screens. The finish time shows up as soon as the drawing gets going again.",
+"Telas por aparelho": "Screens by device",
+"Celular · {0}": "Phone · {0}",
+"Computador · {0}": "Computer · {0}",
 "Feche e abra o Atlas: ele termina de preparar o computador sozinho, com o Claude, e você conecta em seguida.": "Close and reopen Atlas: it finishes setting up the computer on its own, including Claude, and then you connect.",
 "O Claude ainda não estava instalado neste computador. O Atlas está instalando agora (leva uns minutos).": "Claude wasn't installed on this computer yet. Atlas is installing it now (it takes a few minutes).",
 "Deixe esta tela aberta: o Atlas tenta conectar de novo sozinho quando terminar.": "Leave this screen open: Atlas tries to connect again on its own when it's done."

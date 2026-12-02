@@ -280,6 +280,28 @@ describe('palco do protótipo', () => {
     expect(await screen.findByRole('region', { name: 'Preview do celular' })).toBeInTheDocument()
   })
 
+  // Luiz (02/12/2026, protótipo do Elias): tela de computador aparecia dentro de um iPhone. Cada uma no seu aparelho, em abas.
+  test('ao vivo: telas de computador em moldura de computador e celular em celular, separadas em duas abas', async () => {
+    const base = criarPrototipoFixture()
+    const p: PontePrototipo = {
+      ...base,
+      desenhar: () => new Promise(() => {}),
+      progresso: async () => ({ mapa: [{ id: 'app', nome: 'App da equipe', aparelho: 'celular' }, { id: 'painel', nome: 'Painel', aparelho: 'computador' }, { id: 'relatorio', nome: 'Relatório', aparelho: 'computador' }], telas: [{ id: 'painel', nome: 'Painel', html: '<div>p</div>', aparelho: 'computador' }] }),
+    }
+    await montar(p)
+    const abas = await screen.findByRole('tablist', { name: 'Telas por aparelho' }, { timeout: 4000 })
+    expect(within(abas).getByRole('tab', { name: /Computador · 2/ })).toHaveAttribute('aria-selected', 'true') // começa onde há mais telas
+    let mapa = screen.getByRole('list', { name: 'Mapa de telas' })
+    expect(within(mapa).getByText('Painel')).toBeInTheDocument()
+    expect(within(mapa).queryByText('App da equipe')).toBeNull()
+    expect(mapa.querySelector('.at-proto__mini-computador')).not.toBeNull()
+    expect(mapa.querySelector('.at-proto__mini-celular')).toBeNull()
+    await userEvent.setup().click(within(abas).getByRole('tab', { name: /Celular · 1/ }))
+    mapa = screen.getByRole('list', { name: 'Mapa de telas' })
+    expect(within(mapa).getByText('App da equipe')).toBeInTheDocument()
+    expect(mapa.querySelector('.at-proto__mini-celular')).not.toBeNull()
+  })
+
   test('a barra de voz fica embaixo, com o microfone, nas duas fases (relato e ajustes)', async () => {
     await montar()
     await screen.findByRole('region', { name: 'Preview do celular' })

@@ -90,3 +90,10 @@ describe('previsão pelo relógio do motor', () => {
     expect(a.desdeMs).toBe(base)
   })
 })
+
+// Luiz (02/12/2026, print do Elias): com o desenho parado, a tela dizia "mais ou menos 155 minutos". Parado não promete prazo.
+test('desenho parado (sem o relógio do motor): diz quantas faltam e não inventa minutos', () => {
+  const a = andamentoDoDesenho({ segundos: 30, total: 38, prontas: 5, segundosAteMapa: 1, parado: true })
+  expect(a.nota).toBe('Faltam 33 de 38 telas. A hora de término aparece assim que o desenho voltar a andar.')
+  expect(a.nota).not.toMatch(/minuto/)
+})
