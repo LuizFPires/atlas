@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Quais revisores a etapa 3 precisa chamar, pelo que o milestone mudou (economia de tokens, decisão do Luiz em 24/11/2026:
 // "seguranca e desempenho só quando forem relevantes"). O qa vale sempre. Sem gastar tokens: lê só a lista de arquivos do git.
-// Uso: node .claude/hooks/revisores.cjs <base>      (ex.: main)  → imprime "qa", "qa seguranca", "qa seguranca desempenho"…
+// Uso: node .claude/hooks/revisores.cjs <base> [--milestone N]  (ex.: main)  → imprime "qa", "qa seguranca", "qa seguranca desempenho"…
+// VIA EXPRESSA (Luiz, 02/12/2026: conserto de uma linha levando 30 minutos): com --milestone N, se o milestone é Pós-obra ou Correção
+// pela Ajuda, tem "VIA EXPRESSA" nas Notas (o Atlas marca quando o conserto é pequeno) e o diff é pequeno de verdade (até 3 arquivos
+// de código e 60 linhas, sem banco nem dependência), imprime "fiscal" ou "fiscal seguranca". Senão, a revisão de sempre.
 'use strict';
 const path = require('path');
 
@@ -31,6 +34,20 @@ function revisoresPara(arquivos) {
   return out;
 }
 
+// Banco e dependências nunca são conserto pequeno.
+const RE_NUNCA_EXPRESSA = [/(^|\/)supabase\//i, /(^|\/)migrations?\//i, /\.sql$/i, /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/i, /(^|\/)\.env/i]
+const RE_POS_OBRA = /^##\s+(?:Milestone\s+|M)\d+\s*[—–:-]\s*(?:Pós-obra|Correção pela Ajuda)\b/im
+/** `bloco`: texto do milestone no PLAN; `mudou`: [{ arquivo, linhas }] (linhas somadas e tiradas). null = revisão de sempre. */
+function revisoresExpressa(bloco, mudou) {
+  const b = String(bloco || '')
+  if (!RE_POS_OBRA.test(b) || !/^Notas:.*\bVIA EXPRESSA\b/m.test(b)) return null
+  const lista = (mudou || []).filter((x) => x && x.arquivo).map((x) => ({ arquivo: String(x.arquivo).split(path.sep).join('/'), linhas: Number(x.linhas) || 0 }))
+  const codigo = lista.filter((x) => !RE_INOFENSIVO.some((r) => r.test(x.arquivo)))
+  if (!codigo.length || codigo.length > 3 || codigo.reduce((n, x) => n + x.linhas, 0) > 60) return null
+  if (codigo.some((x) => RE_NUNCA_EXPRESSA.some((r) => r.test(x.arquivo)))) return null
+  return codigo.some((x) => RE_SEGURANCA.some((r) => r.test(x.arquivo))) ? ['fiscal', 'seguranca'] : ['fiscal']
+}
+
 if (require.main === module) {
   const base = process.argv[2] || 'main';
   if (!/^[\w./-]{1,100}$/.test(base) || base.includes('..')) { console.log('qa seguranca desempenho'); process.exit(0); }
@@ -38,7 +55,18 @@ if (require.main === module) {
   try {
     arquivos = require('child_process').execFileSync('git', ['diff', '--name-only', `${base}...HEAD`], { cwd: process.env.CLAUDE_PROJECT_DIR || process.cwd(), encoding: 'utf8', timeout: 20000 }).split(/\r?\n/);
   } catch { console.log('qa seguranca desempenho'); process.exit(0); } // sem o diff, na dúvida chama os três
+  const iM = process.argv.indexOf('--milestone');
+  if (iM > 0 && /^\d{1,4}$/.test(process.argv[iM + 1] || '')) {
+    try {
+      const cwd = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+      const bloco = require('./plano.cjs').blocoMilestone(cwd, process.argv[iM + 1]);
+      const mudou = require('child_process').execFileSync('git', ['diff', '--numstat', `${base}...HEAD`], { cwd, encoding: 'utf8', timeout: 20000 })
+        .split(/\r?\n/).filter(Boolean).map((l) => { const [a, r, arq] = l.split('\t'); return { arquivo: arq, linhas: (Number(a) || 0) + (Number(r) || 0) }; });
+      const ex = revisoresExpressa(bloco, mudou);
+      if (ex) { console.log(ex.join(' ')); process.exit(0); }
+    } catch { /* na dúvida, a revisão de sempre */ }
+  }
   console.log(revisoresPara(arquivos).join(' '));
 }
 
-module.exports = { revisoresPara };
+module.exports = { revisoresPara, revisoresExpressa };

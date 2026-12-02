@@ -389,6 +389,17 @@ describe('prévia desenhada antes de construir', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(within(quadro).getByRole('button', { name: 'Ajustar como vai ficar' })).toBeInTheDocument()
   })
+  it('conserto pequeno: avisa que vai pela via expressa e manda a marca ao construir', async () => {
+    const posobra = criarPosObraFixture()
+    posobra.entender = async () => ({ entendi: 'Você quer as miniaturas de volta. Vou:', passos: ['Aceitar o endereço das miniaturas'], minutos: 12, pequeno: true })
+    const executar = vi.spyOn(posobra, 'executar')
+    const { user } = montar({ posobra })
+    await pedir(user, 'As miniaturas não aparecem')
+    expect(await screen.findByText(/Conserto pequeno: vai pela via expressa\. Leva cerca de 12 minutos/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pode fazer' }))
+    await screen.findByText(/Combinado! Comecei/)
+    expect(executar.mock.calls[0][2]).toEqual(expect.objectContaining({ pequeno: true }))
+  })
   it('imagem que não é PNG embutido não vai para a tela', async () => {
     const posobra = criarPosObraFixture()
     posobra.previa = async () => ({ base: 0, versao: 1, telas: [], real: { antes: 'https://mal.com/x.png', depois: 'javascript:alert(1)', resumo: '', endereco: '', celular: true, pasta: 'posobra/previas/r1' } })

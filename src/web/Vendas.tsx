@@ -161,9 +161,11 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
         <div>
           <span className="v-mono">{T.recebeCab.mono}</span>
           <h2>{T.recebeCab.titulo}</h2>
-          {T.recebe.map((r) => (
-            <div key={r.t} className="v-item"><span className="v-check"><Icone nome="check" tamanho={14} /></span><span><b>{r.t}</b> <span className="v-mute">{r.d}</span></span></div>
-          ))}
+          <div className="v-recebe-lista">
+            {T.recebe.map((r) => (
+              <div key={r.t} className="v-item"><span className="v-check"><Icone nome="check" tamanho={14} /></span><span><b>{r.t}</b> <span className="v-mute">{r.d}</span></span></div>
+            ))}
+          </div>
         </div>
       </section>
 

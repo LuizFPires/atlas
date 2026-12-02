@@ -29,3 +29,23 @@ test('banco, listas e imagens: chama o desempenho', () => {
 test('nada mudou (lista vazia): só o qa', () => {
   assert.deepEqual(revisoresPara([]), ['qa'])
 })
+
+// Via expressa (Luiz, 02/12/2026: "achei o tempo muito longo" para um conserto de uma linha). Só com a marca do Atlas no
+// milestone E o diff pequeno de verdade E nada que o seguranca revisaria: aí só o fiscal confere. Senão, a revisão de sempre.
+const { revisoresExpressa } = require('../../.claude/hooks/revisores.cjs')
+const BLOCO = '## Milestone 9 — Pós-obra p003\npeso: 1\n- [ ] Construir\nNotas: VIA EXPRESSA (conserto pequeno)'
+test('via expressa: conserto pequeno marcado pelo Atlas → só o fiscal', () => {
+  assert.deepEqual(revisoresExpressa(BLOCO, [{ arquivo: 'src/pages/Fotos.tsx', linhas: 6 }, { arquivo: 'src/pages/Fotos.test.tsx', linhas: 30 }]), ['fiscal'])
+})
+test('via expressa: conserto pequeno que toca em algo de segurança → fiscal e seguranca (sem qa nem desempenho)', () => {
+  assert.deepEqual(revisoresExpressa(BLOCO, [{ arquivo: 'api/miniatura.ts', linhas: 2 }]), ['fiscal', 'seguranca'])
+})
+test('via expressa: sem a marca, diff grande, muitos arquivos ou algo de segurança → revisão de sempre (null)', () => {
+  assert.equal(revisoresExpressa(BLOCO.replace('VIA EXPRESSA', 'nada'), [{ arquivo: 'src/a.tsx', linhas: 2 }]), null)
+  assert.equal(revisoresExpressa(BLOCO, [{ arquivo: 'src/a.tsx', linhas: 61 }]), null)
+  assert.equal(revisoresExpressa(BLOCO, ['a', 'b', 'c', 'd'].map((x) => ({ arquivo: `src/${x}.tsx`, linhas: 1 }))), null)
+  assert.equal(revisoresExpressa(BLOCO, [{ arquivo: 'supabase/migrations/1.sql', linhas: 2 }]), null)
+  assert.equal(revisoresExpressa(BLOCO, [{ arquivo: 'package.json', linhas: 1 }]), null)
+  assert.equal(revisoresExpressa(BLOCO, []), null)
+  assert.equal(revisoresExpressa('## Milestone 9 — Base\nNotas: VIA EXPRESSA', [{ arquivo: 'src/a.tsx', linhas: 2 }]), null) // só no pós-obra
+})

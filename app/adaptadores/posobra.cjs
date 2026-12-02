@@ -74,7 +74,7 @@ function planoDoTexto(texto) {
   if (!entendi || passos.length === 0) throw new Error('plano-invalido')
   const m = Number(o.minutos)
   const contasNovas = contasNovasDe(o.contasNovas)
-  return { entendi, passos, minutos: Number.isFinite(m) ? Math.min(240, Math.max(1, Math.round(m))) : 20, ...(contasNovas.length ? { contasNovas } : {}), ...(o.avisoCelular === true ? { avisoCelular: true } : {}), ...(o.mexeNaTela === true ? { mexeNaTela: true } : {}) }
+  return { entendi, passos, minutos: Number.isFinite(m) ? Math.min(240, Math.max(1, Math.round(m))) : 20, ...(contasNovas.length ? { contasNovas } : {}), ...(o.avisoCelular === true ? { avisoCelular: true } : {}), ...(o.mexeNaTela === true ? { mexeNaTela: true } : {}), ...(o.pequeno === true ? { pequeno: true } : {}) }
 }
 
 // Prévia real: o que o Claude devolve é conferido aqui (passos só no MESMO endereço do sistema; trocas com tamanho limitado).
@@ -417,7 +417,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         '- [ ] Testar o que foi feito: o mesmo passo do cliente funcionando de ponta a ponta com dados reais (teste com dados simulados não basta)',
         '- [ ] Conferir com o protótipo aprovado',
         ...(desenho && desenho.real ? [`- [ ] Conferir com o print aprovado: tirar o print da mesma tela no sistema (versão de teste) e comparar com ${desenho.real.pasta}/depois.png`] : []),
-        'Notas:'].join('\n')
+        pl.pequeno ? 'Notas: VIA EXPRESSA (conserto pequeno, avaliado pelo Atlas ao explicar o pedido): na revisão, o revisores.cjs com --milestone decide se basta o fiscal; se o diff não for pequeno, revisão de sempre.' : 'Notas:'].join('\n')
       const planNovo = planAntes.replace(/\s*$/, '') + '\n' + bloco + '\n'
       const v1 = validarPlanObra(planNovo)
       const errosDoNovo = v1.erros.filter((er) => er.startsWith(`ms${n}-`) && !(er.endsWith('-numeracao') && !v0.ok)) // numeração já torta: segue do maior
@@ -446,7 +446,9 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         'Conta nova: se a mudança precisar de uma parte que trabalha sozinha o tempo todo, sem ninguém clicar (mandar lembrete num horário, tarefa agendada, fila, robô que responde sozinho), e a obra ainda não tem fly.toml, ela precisa do Fly.io: responda "contasNovas":["fly"]. Senão, "contasNovas":[].',
         'Tela: se a mudança muda o que a pessoa VÊ ou onde ela CLICA (tela nova, botão, jeito de mostrar, cores, lista, galeria), responda "mexeNaTela":true; se só conserta algo por trás sem mudar a tela, false. Descreva no "entendi" e nos passos o que a pessoa vai ver e clicar, bem concreto (ex.: "tocar na foto abre ela grande no meio da tela, com setas para passar e um X para fechar"); se o cliente citou outro app como exemplo, diga o que desse app você vai copiar.',
         'Aviso no celular: se a mudança manda recado (lembrete, confirmação, aviso) para as pessoas que usam o sistema, responda "avisoCelular":true; senão, false. Esse aviso é grátis e não precisa de conta nova.',
-        'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"entendi":"frase começando por \'Você quer…\' e terminando com \'Vou:\'","passos":["3 a 6 passos curtos"],"minutos":20,"contasNovas":[],"avisoCelular":false,"mexeNaTela":false,"politica":{"bloqueia":false,"sinais":[]}}',
+        'Conserto pequeno (via expressa): se a mudança é corrigir algo pequeno e localizado (poucas linhas em até 3 arquivos, sem tela nova, sem mexer no banco, em dependências, no login ou no pagamento), responda "pequeno":true; senão, false.',
+        'Minutos: o tempo TOTAL até a mudança ficar pronta na versão de teste (reproduzir, corrigir, testar, esperar os testes automáticos do GitHub e revisar): conserto pequeno, uns 10 a 15; mudança média, 20 a 40; grande, mais.',
+        'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"entendi":"frase começando por \'Você quer…\' e terminando com \'Vou:\'","passos":["3 a 6 passos curtos"],"minutos":20,"contasNovas":[],"avisoCelular":false,"mexeNaTela":false,"pequeno":false,"politica":{"bloqueia":false,"sinais":[]}}',
         '',
       ].join('\n')
       // A obra já foi construída pela linha: o .git dela é aceito (permitirGit); os hooks seguem neutralizados pelo git isolado.
@@ -470,7 +472,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (!lic || lic.ok !== true) { const e = new Error('sem-licenca'); e.motivo = (lic && lic.motivo) || 'negado'; throw e }
       // 2) Revalida o que veio da tela.
       const p = pedidoValido(pasta, pedido)
-      const pl = plano && typeof plano === 'object' ? { entendi: umaLinha(plano.entendi, 400), passos: (Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((s) => umaLinha(s, 200)).filter(Boolean), minutos: Math.min(240, Math.max(1, Math.round(Number(plano.minutos)) || 20)), contasNovas: contasNovasDe(plano.contasNovas), avisoCelular: plano.avisoCelular === true } : null
+      const pl = plano && typeof plano === 'object' ? { entendi: umaLinha(plano.entendi, 400), passos: (Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((s) => umaLinha(s, 200)).filter(Boolean), minutos: Math.min(240, Math.max(1, Math.round(Number(plano.minutos)) || 20)), contasNovas: contasNovasDe(plano.contasNovas), avisoCelular: plano.avisoCelular === true, pequeno: plano.pequeno === true } : null
       if (bloqueados.has(pasta)) throw new Error('politica-bloqueado')
       if (!pl || !pl.entendi || pl.passos.length === 0) throw new Error('plano-invalido')
       // Prévia aprovada (Luiz, 01/12/2026): só vale a que está pendente nesta obra (a planta já está nela).

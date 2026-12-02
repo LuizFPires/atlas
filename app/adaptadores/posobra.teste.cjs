@@ -473,3 +473,18 @@ test('prévia real: sem endereço no ar, sem navegador ou sem troca que pegou, c
   }
   await assert.rejects(montarReal({ nav: navFalso({ trocasFeitas: 0 }) }).p.previa('obra', PEDIDO, PLANO), /sem-prototipo/)
 })
+
+// ---- Via expressa (Luiz, 02/12/2026: "Achei o tempo muito longo" — conserto de uma linha com estimativa de 30 minutos) ----
+test('entender diz se é conserto pequeno; ao fazer, o milestone ganha a marca VIA EXPRESSA (e só ele)', async () => {
+  const m = montar()
+  m.p = criarPosObra({ raiz: m.raiz, disparo: criarDisparo({ raiz: m.raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar: async (_a, o) => { m.eventos.claude.push({ o }); return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify({ ...PLANO, minutos: 12, pequeno: true }) }), erro: '' } }, resolver: () => ({ cmd: 'x' }) }), construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) } })
+  const pl = await m.p.entender('obra', PEDIDO)
+  assert.equal(pl.pequeno, true)
+  assert.match(m.eventos.claude[0].o.entrada, /"pequeno"/)
+  await m.p.executar('obra', PEDIDO, pl)
+  assert.match(plan(m.raiz), /^Notas: VIA EXPRESSA/m)
+  const m2 = montar()
+  assert.equal('pequeno' in (await m2.p.entender('obra', PEDIDO)), false)
+  await m2.p.executar('obra', PEDIDO, PLANO)
+  assert.doesNotMatch(plan(m2.raiz), /VIA EXPRESSA/)
+})
