@@ -23,7 +23,8 @@ const RAMOS_PRINCIPAIS = new Set(['main', 'master'])
 const NAO_PUBLICA = new Set(['whoami', 'ls', 'list', 'env', 'link', 'unlink', 'project', 'projects', 'inspect', 'logs', 'pull', 'domains', 'domain', 'dns', 'certs', 'cert', 'login', 'logout', 'teams', 'team', 'switch', 'help', 'init', 'dev', 'build', 'remove', 'rm', 'secrets', 'git', 'integration', 'integrations', 'telemetry', 'bisect', 'blob', 'cache', 'target', 'targets', 'microfrontends', 'mcp', 'open', 'api', 'curl', 'httpstat', 'guidance', 'redirects', 'routes', 'flags', 'webhooks', 'alias', 'aliases', 'rollback', 'promote'])
 const SO_INFO = new Set(['--version', '-v', '--help', '-h'])
 /** A Vercel recusou pelo autor do commit (plano grátis: e-mail que não é de uma conta do GitHub). Igual ao no-ar.cjs. */
-const RE_BLOQUEADO = /deployment (was )?blocked|commit author|contributing access|associate the committer|no git user associated|git author .{0,40}(access|member)/i
+// TEAM_ACCESS_REQUIRED / "Git author <e-mail> must have access to the team" (Guilherme, 02/12/2026: o e-mail do GitHub é longo).
+const RE_BLOQUEADO = /deployment (was )?blocked|commit author|contributing access|associate the committer|no git user associated|team_access_required|git author .{0,160}?(access|member)|could not be matched to a github account/i
 const RECADO_BLOQUEADO = 'Atlas: a Vercel não reconheceu quem assinou as mudanças. Publicando de novo sem o histórico do GitHub (o código é o mesmo).'
 const RECADO_AINDA_BLOQUEADO = 'Atlas: a Vercel recusou de novo, mesmo sem o histórico do GitHub. Não tente de novo nem mexa no e-mail do git: registre a ocorrência da Vercel ("publicação bloqueada pelo autor do commit") e peça ao dono o botão "Colocar no ar" do Atlas, que confere a conta da Vercel ligada.'
 

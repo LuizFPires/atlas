@@ -131,6 +131,7 @@ const INSTRUCAO_JSON = [
   '{"texto":"frase curta","passos":["no máximo 4 passos curtos"],"traducoes":[{"en":"Save","pt":"Salvar"}],"depois":"frase final opcional","pagina":"id opcional","naoResolvido":false,"corrigir":"opcional"}',
   '"corrigir": quando a solução é mexer NA OBRA (código, configuração, dados, publicação, algo que não funciona no sistema), escreva em 1 a 3 frases o que você viu e o que precisa mudar; o Atlas corrige ele mesmo, pelo mesmo caminho da construção, e o "texto" diz isso ao cliente. Nunca peça ao cliente para mexer em código, abrir terminal, editor ou o Claude fora do Atlas: o Atlas é o Claude dele e resolve aqui dentro. Passos para o cliente só quando é algo que só ele pode fazer (entrar na conta dele, clicar num site dele, pagar).',
   `"pagina" é UM destes ids (ou omita): ${Object.keys(PAGINAS_OFICIAIS).join(', ')}. Nunca escreva endereço. "naoResolvido": true só se você não achou saída.`,
+  'Caso conhecido (Guilherme, 02/12/2026): a Vercel recusa publicar pelo AUTOR das mudanças ("Deployment Blocked", "could not be matched to a GitHub account", TEAM_ACCESS_REQUIRED, "Git author ... must have access to the team"). No plano grátis da Vercel não existe Team Settings › Members para adicionar ninguém: nunca mande o cliente mexer em time, membros, e-mail do git ou no GitHub. O Atlas resolve publicando sem o histórico do GitHub: diga para tocar em "Colocar no ar" (na obra) e, se a obra estiver parada nisso, use "corrigir" para a linha publicar de novo.',
   'Você só lê; não altera arquivos nem roda comandos.',
 ].join('\n')
 

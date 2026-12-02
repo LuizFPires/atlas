@@ -118,7 +118,7 @@ const { obraTemAvisos } = require('./avisos.cjs')
 const { obraTemPagamento } = require('./pagamento-obra.cjs')
 // A Vercel (plano grátis) recusa publicar quando não reconhece quem assinou a última mudança no GitHub (as mudanças da obra
 // saem assinadas pelo Atlas). Guilherme, 27/11/2026: "Deploy bloqueado".
-const RE_BLOQUEADO = /deployment (was )?blocked|commit author|contributing access|associate the committer|no git user associated|git author .{0,40}(access|member)/i
+const { RE_BLOQUEADO } = require('./publicacoes.cjs') // o mesmo filtro da linha (publicacoes.cjs)
 const UUID = /^[0-9a-f-]{36}$/
 const EMAIL = /^[^\s@<>()",;:]{1,64}@[a-z0-9.-]{1,180}\.[a-z]{2,24}$/i
 /** A chave secreta do banco (só em memória, para criar a conta do dono): a nova ('secret') ou a antiga ('service_role'). */
