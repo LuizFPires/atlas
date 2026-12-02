@@ -95,7 +95,7 @@ export interface EstadoObra {
 
 /** M41: uma linha do diário da obra, em português simples (nunca senha nem chave). */
 /** Os números de uma rodada do Claude numa obra (consumo no admin). */
-export interface RodadaConsumo { fim: string; tipo: string; motivo: string | null; custo: number; passos: number; entrada: number; saida: number; cache_lido: number; cache_criado: number; duracao_ms: number }
+export interface RodadaConsumo { fim: string; tipo: string; motivo: string | null; custo: number; passos: number; entrada: number; saida: number; cache_lido: number; cache_criado: number; duracao_ms: number; agentes?: Record<string, { custo: number; saida: number; cache_lido: number; chamadas: number }> }
 
 export interface LinhaDiario { em: string; tipo: 'info' | 'trabalho' | 'parada' | 'pedido' | 'retomada' | 'entrega' | 'defeito'; texto: string; detalhe?: string }
 

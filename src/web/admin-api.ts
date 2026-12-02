@@ -111,8 +111,8 @@ export interface PainelPolitica { casos: CasoPolitica[]; no_mes: number }
 export type TipoTrava = 'parada' | 'defeito' | 'pedido' | 'retomada'
 export interface ObraTravada { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; paradas: number; sem_avanco: number; cota: number; defeitos: number; pedidos: number; retomadas: number; ultima_em: string; ultimas: Array<{ tipo: TipoTrava; texto: string; em: string }> }
 export interface PainelTravas { obras: ObraTravada[]; total_7d: number }
-export interface ObraConsumo { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; custo: number; rodadas: number; sem_avanco: number; passos_por_rodada: number; cache_pct: number; por_tipo: Record<string, number> }
-export interface PainelConsumo { obras: ObraConsumo[]; por_tipo: Array<{ tipo: string; custo: number; rodadas: number }>; total_7d: number }
+export interface ObraConsumo { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; custo: number; rodadas: number; sem_avanco: number; passos_por_rodada: number; cache_pct: number; por_tipo: Record<string, number>; agentes?: Array<{ agente: string; custo: number }> }
+export interface PainelConsumo { obras: ObraConsumo[]; por_tipo: Array<{ tipo: string; custo: number; rodadas: number }>; por_agente: Array<{ agente: string; custo: number; chamadas: number }>; total_7d: number }
 
 export const RESUMO_VAZIO: ResumoRadar = { licencas_sob_suspeita: 0, sinais_abertos: 0, por_tipo: { instancia_recusada: 0, troca_frequente: 0, regioes_distantes: 0, degustacao_repetida: 0 } }
 
@@ -250,9 +250,9 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
     },
     resolverSinalRadar: (id) => servidor('/admin/radar/resolver', { id }),
     async consumo() {
-      const r = await servidor<{ obras?: ObraConsumo[]; por_tipo?: PainelConsumo['por_tipo']; total_7d?: number }>('/admin/consumo')
-      if (r.ok && Array.isArray(r.obras)) return { ok: true, consumo: { obras: r.obras, por_tipo: Array.isArray(r.por_tipo) ? r.por_tipo : [], total_7d: typeof r.total_7d === 'number' ? r.total_7d : 0 } }
-      return r.ok ? { ok: true, consumo: { obras: [], por_tipo: [], total_7d: 0 } } : r
+      const r = await servidor<{ obras?: ObraConsumo[]; por_tipo?: PainelConsumo['por_tipo']; por_agente?: PainelConsumo['por_agente']; total_7d?: number }>('/admin/consumo')
+      if (r.ok && Array.isArray(r.obras)) return { ok: true, consumo: { obras: r.obras, por_tipo: Array.isArray(r.por_tipo) ? r.por_tipo : [], por_agente: Array.isArray(r.por_agente) ? r.por_agente : [], total_7d: typeof r.total_7d === 'number' ? r.total_7d : 0 } }
+      return r.ok ? { ok: true, consumo: { obras: [], por_tipo: [], por_agente: [], total_7d: 0 } } : r
     },
     async travas() {
       const r = await servidor<{ obras?: ObraTravada[]; total_7d?: number }>('/admin/travas')

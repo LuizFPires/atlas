@@ -18,11 +18,15 @@ describe('aba Consumo (onde a cota vai)', () => {
     const obra = within(obras).getByRole('article', { name: /Eduardo T\. — Orçamento de obra/ })
     expect(within(obra).getByText(/cache 91%/)).toBeInTheDocument()
     expect(within(obra).getByText(/9 sem avançar/)).toBeInTheDocument()
+    expect(within(obra).getByText(/Equipe de execução US\$ 22,10/)).toBeInTheDocument()
+    const ag = screen.getByRole('region', { name: 'Por agente' })
+    expect(within(ag).getByText('Equipe de execução')).toBeInTheDocument()
+    expect(within(ag).getByText(/Inspetor de qualidade/)).toBeInTheDocument()
   })
 
   it('sem dados ainda, explica', async () => {
     const api = criarAdminFixture()
-    api.consumo = async () => ({ ok: true, consumo: { obras: [], por_tipo: [], total_7d: 0 } })
+    api.consumo = async () => ({ ok: true, consumo: { obras: [], por_tipo: [], por_agente: [], total_7d: 0 } })
     render(<TemaProvider><Admin api={api} /></TemaProvider>)
     await userEvent.click(await screen.findByRole('link', { name: 'Consumo' }))
     expect(await screen.findByText(/Ainda não chegou consumo/)).toBeInTheDocument()

@@ -78,3 +78,26 @@ test('consumo: lê os números do resultado do Claude e guarda por turno, sem te
   assert.equal(linhas[linhas.length - 1].motivo, 'ultimo')
   assert.doesNotMatch(fs.readFileSync(path.join(d, '.atlas', 'consumo.jsonl'), 'utf8'), /segredo/)
 })
+
+// Consumo por agente (Luiz, 02/12/2026: 83% da cota do Eduardo foi na construção, mas o registro somava tudo junto).
+test('contador de agentes: separa coordenador e cada subagente pelos tokens de cada resposta, e reparte o custo pelo modelo', () => {
+  const { criarContadorDeAgentes } = require('./retrato-obra.cjs')
+  const c = criarContadorDeAgentes()
+  const msg = (id, usage, extra = {}, model = 'claude-sonnet-5-5') => ({ type: 'assistant', message: { id, model, usage, content: [] }, parent_tool_use_id: null, ...extra })
+  c.ver(msg('m1', { input_tokens: 10, output_tokens: 100, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 }))
+  c.ver({ type: 'assistant', parent_tool_use_id: null, message: { id: 'm2', model: 'claude-sonnet-5-5', usage: { input_tokens: 5, output_tokens: 50, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }, content: [{ type: 'tool_use', id: 't1', name: 'Task', input: { subagent_type: 'implementador' } }, { type: 'tool_use', id: 't2', name: 'Agent', input: { subagent_type: 'qa' } }] } })
+  c.ver(msg('m3', { input_tokens: 10, output_tokens: 400, cache_read_input_tokens: 2000, cache_creation_input_tokens: 0 }, { parent_tool_use_id: 't1' }))
+  c.ver(msg('m3', { input_tokens: 10, output_tokens: 400, cache_read_input_tokens: 2000, cache_creation_input_tokens: 0 }, { parent_tool_use_id: 't1' })) // a mesma resposta em dois blocos: conta uma vez
+  c.ver(msg('m4', { input_tokens: 0, output_tokens: 100, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }, { parent_tool_use_id: 't2' }, 'claude-haiku-5-5'))
+  c.ver(msg('m5', { input_tokens: 0, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }, { parent_tool_use_id: 'desconhecido' }))
+  const r = c.fechar({ 'claude-sonnet-5-5': { costUSD: 1 }, 'claude-haiku-5-5': { costUSD: 0.1 } })
+  assert.deepEqual(Object.keys(r).sort(), ['ajudante', 'coordenador', 'implementador', 'qa'])
+  assert.equal(r.implementador.chamadas, 1)
+  assert.equal(r.qa.chamadas, 1)
+  assert.equal(r.implementador.saida, 400)
+  assert.equal(r.coordenador.saida, 150)
+  assert.equal(r.qa.custo, 0.1)
+  const soma = r.coordenador.custo + r.implementador.custo + r.ajudante.custo
+  assert.ok(Math.abs(soma - 1) < 0.001)
+  assert.ok(r.implementador.custo > r.coordenador.custo)
+})

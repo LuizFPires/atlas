@@ -567,6 +567,24 @@ test('economia: cada turno da linha deixa os números de consumo (tokens, passos
   assert.equal(l.consumo.passos, 12)
 })
 
+// Consumo por agente (02/12/2026): a rodada guarda quanto cada agente gastou (coordenador, implementador, qa...).
+test('economia: a rodada guarda o consumo de cada agente, sem texto', async () => {
+  const { raiz, c, chamadas, terminar } = montar()
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  const o = chamadas[0].o
+  o.onLinha(JSON.stringify({ type: 'assistant', parent_tool_use_id: null, message: { id: 'a', model: 'claude-sonnet-5-5', usage: { input_tokens: 1, output_tokens: 10 }, content: [{ type: 'tool_use', id: 'tu1', name: 'Task', input: { subagent_type: 'implementador', prompt: 'segredo' } }] } }))
+  o.onLinha(JSON.stringify({ type: 'assistant', parent_tool_use_id: 'tu1', message: { id: 'b', model: 'claude-sonnet-5-5', usage: { input_tokens: 1, output_tokens: 90 }, content: [{ type: 'text', text: 'segredo' }] } }))
+  o.onLinha(JSON.stringify({ type: 'result', is_error: false, result: 'ok', num_turns: 3, duration_ms: 1000, total_cost_usd: 1, usage: { input_tokens: 2, output_tokens: 100 }, modelUsage: { 'claude-sonnet-5-5': { costUSD: 1 } } }))
+  terminar({ codigo: 0, parado: false })
+  await new Promise((r) => setTimeout(r, 20))
+  const txt = fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'consumo.jsonl'), 'utf8')
+  const l = JSON.parse(txt.trim().split('\n').pop())
+  assert.equal(l.agentes.implementador.chamadas, 1)
+  assert.equal(l.agentes.implementador.saida, 90)
+  assert.ok(l.agentes.implementador.custo > l.agentes.coordenador.custo)
+  assert.ok(!txt.includes('segredo'))
+})
+
 // M31, Task 7: licença em inglês = a linha recebe a regra do idioma no prompt de sistema e a regras.md pede o sistema em inglês.
 test('licença em inglês: a linha leva --append-system-prompt e a regras.md pede tudo em inglês americano', async () => {
   const { INSTRUCAO_EN } = require('./idioma-claude.cjs')

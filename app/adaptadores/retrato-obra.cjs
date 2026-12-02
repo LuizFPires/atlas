@@ -105,6 +105,59 @@ function consumoDoResultado(j) {
   }
 }
 
+/**
+ * Consumo por agente (Luiz, 02/12/2026). Lê o stream-json da linha: as respostas do coordenador vêm sem parent_tool_use_id; as de
+ * cada subagente vêm com o id da chamada (Task/Agent) que o criou. Soma os tokens de cada resposta UMA vez (o stream repete a mesma
+ * resposta em vários blocos) e, no fim, reparte o custo de cada modelo (modelUsage.costUSD do resultado) pelo peso dos tokens
+ * (entrada 1, cache criado 1,25, cache lido 0,1, saída 5). Só números e nomes de agente; nunca texto.
+ */
+function criarContadorDeAgentes() {
+  const chamada = new Map() // id da chamada -> agente
+  const vistas = new Set()
+  const ag = {} // agente -> modelo -> tokens
+  const chamadas = {}
+  const nomeOk = (n) => (typeof n === 'string' && /^[a-z][a-z0-9-]{0,29}$/.test(n) ? n : 'ajudante')
+  const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0)
+  return {
+    ver(j) {
+      if (!j || j.type !== 'assistant' || !j.message || typeof j.message !== 'object') return
+      const m = j.message
+      const quem = j.parent_tool_use_id ? (chamada.get(j.parent_tool_use_id) || 'ajudante') : 'coordenador'
+      for (const c of Array.isArray(m.content) ? m.content : []) {
+        if (c && c.type === 'tool_use' && (c.name === 'Task' || c.name === 'Agent') && typeof c.id === 'string' && !chamada.has(c.id)) {
+          const a = nomeOk(c.input && c.input.subagent_type)
+          chamada.set(c.id, a); chamadas[a] = (chamadas[a] || 0) + 1
+        }
+      }
+      const id = typeof m.id === 'string' ? m.id : null
+      if (!m.usage || (id && vistas.has(id))) return
+      if (id) vistas.add(id)
+      const modelo = typeof m.model === 'string' && /^[\w.-]{1,60}$/.test(m.model) ? m.model : '?'
+      const t = ((ag[quem] ||= {})[modelo] ||= { entrada: 0, saida: 0, cacheLido: 0, cacheCriado: 0 })
+      t.entrada += n(m.usage.input_tokens); t.saida += n(m.usage.output_tokens)
+      t.cacheLido += n(m.usage.cache_read_input_tokens); t.cacheCriado += n(m.usage.cache_creation_input_tokens)
+    },
+    fechar(modelUsage) {
+      const peso = (t) => t.entrada + 1.25 * t.cacheCriado + 0.1 * t.cacheLido + 5 * t.saida
+      const pesoModelo = {}
+      for (const porModelo of Object.values(ag)) for (const [mo, t] of Object.entries(porModelo)) pesoModelo[mo] = (pesoModelo[mo] || 0) + peso(t)
+      const custoModelo = (mo) => n(modelUsage && modelUsage[mo] && modelUsage[mo].costUSD)
+      const out = {}
+      for (const [a, porModelo] of Object.entries(ag)) {
+        const r = { entrada: 0, saida: 0, cacheLido: 0, cacheCriado: 0, custo: 0, chamadas: chamadas[a] || 0 }
+        for (const [mo, t] of Object.entries(porModelo)) {
+          r.entrada += t.entrada; r.saida += t.saida; r.cacheLido += t.cacheLido; r.cacheCriado += t.cacheCriado
+          if (pesoModelo[mo] > 0) r.custo += custoModelo(mo) * (peso(t) / pesoModelo[mo])
+        }
+        r.custo = Math.round(r.custo * 10000) / 10000
+        out[a] = r
+      }
+      for (const [a, k] of Object.entries(chamadas)) if (!out[a]) out[a] = { entrada: 0, saida: 0, cacheLido: 0, cacheCriado: 0, custo: 0, chamadas: k }
+      return out
+    },
+  }
+}
+
 const arqConsumo = (cwd) => path.join(cwd, '.atlas', 'consumo.jsonl')
 function lerConsumo(cwd) {
   const t = lerTexto(arqConsumo(cwd), MAX_CONSUMO * 2000)
@@ -126,4 +179,4 @@ function registrarConsumo(cwd, item) {
   } catch { /* registro é extra */ }
 }
 
-module.exports = { retratoDaObra, marcaDeAvanco, consumoDoResultado, registrarConsumo, lerConsumo, lerGit, MAX_CONSUMO }
+module.exports = { retratoDaObra, marcaDeAvanco, consumoDoResultado, criarContadorDeAgentes, registrarConsumo, lerConsumo, lerGit, MAX_CONSUMO }
