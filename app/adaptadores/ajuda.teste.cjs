@@ -264,3 +264,17 @@ test('colarImagem: imagem colada ou arrastada vira anexo; SVG/HTML/lixo recusado
   assert.equal(await ajuda.colarImagem('obra', 'data:image/png;base64,' + Buffer.from('<html>').toString('base64')), null)
   assert.equal(await ajuda.colarImagem('obra', 'lixo'), null)
 })
+
+// Guilherme, 02/12/2026: a Ajuda mandou adicionar o e-mail em "Team Settings › Members" da Vercel (não existe no plano grátis).
+test('a Ajuda sabe o caso da Vercel que recusa o autor das mudanças: Colocar no ar, sem mexer em time nem em e-mail', async () => {
+  const raiz = tmp(); const dados = tmp()
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  let visto
+  const disparo = criarDisparo({ raiz, dadosApp: dados, claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }), executar: async (args, o) => { visto = { args, o }; return { codigo: 0, saida: JSON.stringify({ result: '{"texto":"ok"}' }) } } })
+  const ajuda = criarAjuda({ raiz, dadosApp: dados, disparo, shell: {} })
+  await ajuda.conversar({ origem: 'menu', pasta: 'obra' }, [], 'deu TEAM_ACCESS_REQUIRED')
+  const e = visto.o.entrada
+  assert.match(e, /TEAM_ACCESS_REQUIRED/)
+  assert.match(e, /Colocar no ar/)
+  assert.match(e, /Team Settings|membros/)
+})

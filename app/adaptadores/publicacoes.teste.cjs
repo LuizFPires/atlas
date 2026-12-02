@@ -103,3 +103,15 @@ test('o guarda: Vercel bloqueou pelo autor do commit -> publica de novo sem o hi
   assert.match(de_novo.stdout, /Colocar no ar/)
   assert.equal(fs.readFileSync(reg, 'utf8').trim().split('\n').length, 2)
 })
+
+// Guilherme, 02/12/2026 (15:22): depois que os commits passaram a sair com o e-mail do GitHub dele (longo), a Vercel recusou com
+// TEAM_ACCESS_REQUIRED ("Git author <e-mail> must have access to the team ... on Vercel") e o Atlas não reconhecia: o filtro só
+// aceitava até 40 letras entre "git author" e "access".
+test('reconhece a recusa pelo autor com e-mail longo e com o código TEAM_ACCESS_REQUIRED', () => {
+  const { RE_BLOQUEADO } = require('./publicacoes.cjs')
+  assert.ok(RE_BLOQUEADO.test("Error: Git author 98765432+guilhermemartins1@users.noreply.github.com must have access to the team Guilherme Martins' projects on Vercel to create deployments."))
+  assert.ok(RE_BLOQUEADO.test('Error: TEAM_ACCESS_REQUIRED'))
+  assert.ok(RE_BLOQUEADO.test('The deployment was blocked because the commit email obra@atlas-ia.app.br could not be matched to a GitHub account.'))
+  assert.ok(!RE_BLOQUEADO.test('Error: Command "npm run build" exited with 1'))
+  assert.strictEqual(require('./no-ar.cjs').RE_BLOQUEADO ?? RE_BLOQUEADO, RE_BLOQUEADO, 'o Colocar no ar usa o mesmo filtro')
+})
