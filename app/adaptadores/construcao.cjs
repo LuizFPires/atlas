@@ -217,6 +217,24 @@ function oQueEstaFazendo(nome, input) {
   return 'Trabalhando na obra'
 }
 
+// Relatório de agente (MILESTONE:/STATUS:/VEREDITO:) nunca vai cru para o painel (caso do Matheus, 02/12/2026): vira uma frase
+// simples. null = não é relatório.
+function fraseDoRelatorio(texto) {
+  const t = String(texto || '')
+  const status = /^\s*STATUS:\s*(concluido|concluído|parcial|bloqueado)/im.exec(t)
+  const veredito = /^\s*VEREDITO:\s*(aprovado|reprovado)/im.exec(t)
+  if (!status && !veredito) return null
+  const m = /^\s*MILESTONE:\s*(\d{1,4})/im.exec(t)
+  const etapa = m ? ` etapa ${m[1]}` : ''
+  if (status) {
+    const s = status[1].toLowerCase()
+    if (s === 'bloqueado') return `A equipe encontrou uma trava${etapa ? ` na${etapa}` : ''}. O mestre de obras está resolvendo.`
+    if (s === 'parcial') return `A equipe fez uma parte${etapa ? ` da${etapa}` : ' da etapa'} e segue com o resto.`
+    return `A equipe terminou a parte dela${etapa ? ` na${etapa}` : ''}. Agora vem a revisão.`
+  }
+  return veredito[1].toLowerCase() === 'aprovado' ? 'A revisão aprovou o que foi feito.' : 'A revisão achou o que corrigir. A equipe já vai ajustar.'
+}
+
 function resumirLinha(linha) {
   let j
   try { j = JSON.parse(linha) } catch { return null }
@@ -233,6 +251,8 @@ function resumirLinha(linha) {
     for (const c of j.message.content) {
       if (c && c.type === 'tool_use' && typeof c.name === 'string') return { texto: oQueEstaFazendo(c.name, c.input) }
       if (c && c.type === 'text' && typeof c.text === 'string') {
+        const r = fraseDoRelatorio(c.text)
+        if (r) return { texto: r }
         const t = comoDado(c.text, 400).join(' ').slice(0, 120)
         if (t) return { texto: t }
       }

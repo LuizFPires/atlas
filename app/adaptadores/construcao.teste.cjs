@@ -612,3 +612,16 @@ test('opcoesDaFala: tempo e consumo estimados de cada opção, normalizados; est
   assert.equal('tempo' in r[3], false); assert.equal('consumo' in r[3], false)
   for (const o of opcoesDaFala('Preciso que você escolha como seguir.')) { assert.match(o.tempo, /^≈ /); assert.match(o.consumo, /^≈ .* tokens$/) }
 })
+
+// Caso do Matheus (02/12/2026): o painel mostrava o relatório cru do agente ("MILESTONE: 4 STATUS: bloqueado COMMITS: ...").
+test('resumirLinha: relatório de agente vira frase simples (nunca o texto técnico)', () => {
+  const texto = (t) => resumirLinha(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: t }] } })).texto
+  const bloq = texto('MILESTONE: 4\nSTATUS: bloqueado\nCOMMITS: nenhum novo. O único commit do milestone continua sendo f5b5a16, do item 1.\nVERIFICAÇÃO: npm test falhou')
+  assert.equal(bloq, 'A equipe encontrou uma trava na etapa 4. O mestre de obras está resolvendo.')
+  assert.equal(texto('MILESTONE: 2\nSTATUS: concluido\nCOMMITS: abc feat'), 'A equipe terminou a parte dela na etapa 2. Agora vem a revisão.')
+  assert.equal(texto('MILESTONE: 3\nSTATUS: parcial'), 'A equipe fez uma parte da etapa 3 e segue com o resto.')
+  assert.equal(texto('VEREDITO: aprovado\nACHADOS: nenhum'), 'A revisão aprovou o que foi feito.')
+  assert.equal(texto('VEREDITO: reprovado\nACHADOS: alto x'), 'A revisão achou o que corrigir. A equipe já vai ajustar.')
+  assert.equal(texto('STATUS: bloqueado'), 'A equipe encontrou uma trava. O mestre de obras está resolvendo.')
+  assert.equal(texto('Vou rodar os testes agora.'), 'Vou rodar os testes agora.') // frase normal continua igual
+})
