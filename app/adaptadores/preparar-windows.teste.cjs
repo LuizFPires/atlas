@@ -34,7 +34,7 @@ function montar({ sistema = {}, shaErrado = false, gitSemDigest = false } = {}) 
   }
   const baixar = async (url) => { chamadas.push(`baixar ${url}`); if (!(url in arquivos)) throw new Error('404'); const v = arquivos[url]; return Buffer.isBuffer(v) ? v : Buffer.from(v) }
   const criar = (f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, '') }
-  const rodar = async (cmd, args) => {
+  const rodar = async (cmd, args, o = {}) => {
     chamadas.push(`${path.win32.basename(cmd)} ${args.join(' ')}`)
     if (path.win32.basename(cmd) === 'tar.exe') {
       const zip = args[1]; const dest = args[3]
@@ -43,6 +43,7 @@ function montar({ sistema = {}, shaErrado = false, gitSemDigest = false } = {}) 
       return { codigo: 0, saida: '' }
     }
     if (cmd.endsWith('.7z.exe')) { const dest = args.find((a) => a.startsWith('-o')).slice(2); criar(path.join(dest, 'cmd', 'git.exe')); criar(path.join(dest, 'bin', 'bash.exe')); return { codigo: 0, saida: '' } }
+    if (cmd.endsWith('node.exe') && args[0].endsWith('npm-cli.js') && !o.pathExtra) return { codigo: 1, saida: "'node' is not recognized" } // como no Windows limpo
     if (cmd.endsWith('node.exe') && args[0].endsWith('npm-cli.js')) { criar(path.join(ferr, 'node', 'claude.cmd')); criar(path.join(ferr, 'node', 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js')); return { codigo: 0, saida: '' } }
     return { codigo: 1, saida: '' }
   }

@@ -21,8 +21,8 @@ const envLimpo = { ...process.env, PATH: `${sys32};${process.env.SystemRoot || '
 for (const k of ['Path', 'PROGRAMFILES']) delete envLimpo[k]
 fs.mkdirSync(envLimpo.APPDATA, { recursive: true }); fs.mkdirSync(envLimpo.LOCALAPPDATA, { recursive: true })
 
-const rodar = (cmd, args, { timeoutMs = 600_000 } = {}) => new Promise((ok) => {
-  const p = spawn(cmd, args, { env: envLimpo, windowsHide: true, shell: false })
+const rodar = (cmd, args, { timeoutMs = 600_000, pathExtra } = {}) => new Promise((ok) => {
+  const p = spawn(cmd, args, { env: pathExtra ? { ...envLimpo, PATH: `${pathExtra};${envLimpo.PATH}` } : envLimpo, windowsHide: true, shell: false })
   let saida = ''
   p.stdout.on('data', (d) => { saida += d }); p.stderr.on('data', (d) => { saida += d })
   const t = setTimeout(() => p.kill(), timeoutMs)

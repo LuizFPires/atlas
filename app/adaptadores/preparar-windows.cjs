@@ -36,7 +36,9 @@ function shaDoGit(rel, nome) {
   return m ? m[1] : null
 }
 
-/** deps: { dadosApp, home, baixar(url) → Buffer, rodar(cmd, args, {timeoutMs}) → {codigo}, arch, env() → variáveis, existe? } */
+/** deps: { dadosApp, home, baixar(url) → Buffer, rodar(cmd, args, {timeoutMs, pathExtra}) → {codigo}, arch, env() → variáveis, existe? }
+ *  pathExtra: pasta que vai na frente do PATH do comando (o Claude Code roda "node install.cjs" ao instalar: o Node tem de estar
+ *  no PATH; autoteste num Windows limpo, 02/12/2026). */
 function criarPrepararWindows({ dadosApp, home, baixar, rodar, arch = process.arch, env = () => process.env, existe = fs.existsSync }) {
   const ferr = path.join(dadosApp, 'ferramentas')
   const tar = () => w.join(env().SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
@@ -132,7 +134,7 @@ function criarPrepararWindows({ dadosApp, home, baixar, rodar, arch = process.ar
       if (!dir) throw new Error('sem-node')
       const prefixo = path.join(ferr, 'node')
       fs.mkdirSync(prefixo, { recursive: true })
-      const r = await rodar(junta(dir, 'node.exe'), [junta(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js'), 'install', '-g', '@anthropic-ai/claude-code', '--prefix', prefixo, '--no-audit', '--no-fund'], { timeoutMs: 600_000 })
+      const r = await rodar(junta(dir, 'node.exe'), [junta(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js'), 'install', '-g', '@anthropic-ai/claude-code', '--prefix', prefixo, '--no-audit', '--no-fund'], { timeoutMs: 600_000, pathExtra: dir })
       if (r.codigo !== 0 || !temClaude()) throw new Error('npm')
     },
     async obras() { fs.mkdirSync(path.join(home, 'Atlas', 'Obras'), { recursive: true }) },
