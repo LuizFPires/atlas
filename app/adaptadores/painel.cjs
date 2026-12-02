@@ -375,6 +375,8 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
         motivo: typeof c.motivo === 'string' && /^[a-z-]{1,30}$/.test(c.motivo) ? c.motivo : null,
         custo: Math.round(n(c.custoUsd) * 10000) / 10000, passos: int(c.passos), entrada: int(c.entrada), saida: int(c.saida),
         cache_lido: int(c.cacheLido), cache_criado: int(c.cacheCriado), duracao_ms: int(c.duracaoMs),
+        ...(c.agentes && typeof c.agentes === 'object' ? { agentes: Object.fromEntries(Object.entries(c.agentes).filter(([a, v]) => /^[a-z][a-z0-9-]{0,29}$/.test(a) && v && typeof v === 'object').slice(0, 20)
+          .map(([a, v]) => [a, { custo: Math.round(n(v.custo) * 10000) / 10000, saida: int(v.saida), cache_lido: int(v.cacheLido), chamadas: int(v.chamadas) }])) } : {}),
       }))
     },
 

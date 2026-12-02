@@ -48,7 +48,7 @@ const { caminhoSeguro, criarArquivoExclusivo, envMinimo, executarClaude, iniciar
 const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson, lerTexto, garantirSemConfigDeProjeto } = require('./obra-fs.cjs')
 const { criarLojaDeParadas } = require('./cota-store.cjs')
 const { lerPlanoDoTexto } = require('./painel.cjs')
-const { retratoDaObra, consumoDoResultado, registrarConsumo } = require('./retrato-obra.cjs')
+const { retratoDaObra, consumoDoResultado, registrarConsumo, criarContadorDeAgentes } = require('./retrato-obra.cjs')
 const { argsEnxutos } = require('./recursos-claude.cjs')
 const { montarPlanMd, validarPlanNovo, comoDado } = require('./plan-md.cjs')
 const capacidades = require('./capacidades.cjs')
@@ -387,7 +387,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     try { doKit = (comandosDoKit(pasta) || []).filter((c) => typeof c === 'string' && /^Bash\(node "[^"]+\/hooks\/[a-z][a-z0-9-]*\.cjs":\*\)$/.test(c)) } catch { doKit = [] }
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', ...modelo(), ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, null), ...argsIdioma(recursos, lingua), '--allowedTools', [FERRAMENTAS_LINHA, ...doKit].join(','), '--disallowedTools', FERRAMENTAS_NEGADAS]
     if (plugin) args.push('--plugin-dir', plugin)
-    const reg = { parar: () => {}, recentes: [], desde: agora().toISOString(), sinal: null, trabalhoEm: 0, trabalhoTxt: null }
+    const reg = { parar: () => {}, recentes: [], desde: agora().toISOString(), sinal: null, trabalhoEm: 0, trabalhoTxt: null, agentes: criarContadorDeAgentes() }
     let cota = false
     let cotaFraca = false
     let voltaEm = null
@@ -410,8 +410,9 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
         try {
           const j = JSON.parse(l)
           if (j && j.type === 'result' && typeof j.result === 'string') reg.fala = comoDado(j.result, 4000).join('\n').slice(0, 1200)
+          reg.agentes.ver(j)
           const consumo = consumoDoResultado(j)
-          if (consumo) reg.consumo = consumo
+          if (consumo) reg.consumo = { ...consumo, agentes: reg.agentes.fechar(j.modelUsage) }
         } catch { /* não é JSON */ }
         reg.sinal = agora().toISOString()
         const s = resumirLinha(l)

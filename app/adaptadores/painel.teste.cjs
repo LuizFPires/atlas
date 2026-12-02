@@ -360,3 +360,12 @@ test('painel: consumo da obra só com números e o tipo (rodada da linha vira "l
     { fim: '2026-12-01T11:01:00.000Z', tipo: 'ajuda', motivo: null, custo: 0.2, passos: 3, entrada: 1, saida: 2, cache_lido: 3, cache_criado: 4, duracao_ms: 60000 },
   ])
 })
+
+test('painel: consumo leva o gasto de cada agente (só nomes conhecidos e números)', async () => {
+  const { raiz, painel } = montar()
+  fs.mkdirSync(path.join(raiz, 'obra', '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'consumo.jsonl'), JSON.stringify({ inicio: '2026-12-01T10:00:00Z', fim: '2026-12-01T10:30:00Z', motivo: 'concluiu', passos: 4, duracaoMs: 1, custoUsd: 2, entrada: 1, saida: 1, cacheLido: 1, cacheCriado: 1,
+    agentes: { coordenador: { entrada: 1, saida: 2, cacheLido: 3, cacheCriado: 4, custo: 0.5, chamadas: 0 }, implementador: { entrada: 1, saida: 2, cacheLido: 3, cacheCriado: 4, custo: 1.5, chamadas: 1 }, 'Nome Estranho!': { custo: 9 } } }) + '\n')
+  const [c] = await painel.consumo('obra')
+  assert.deepEqual(c.agentes, { coordenador: { custo: 0.5, saida: 2, cache_lido: 3, chamadas: 0 }, implementador: { custo: 1.5, saida: 2, cache_lido: 3, chamadas: 1 } })
+})

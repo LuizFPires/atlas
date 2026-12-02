@@ -472,10 +472,10 @@ export function criarStoreSupabase() {
       ok(await t('travas_obras').upsert(lista.map((x) => ({ licenca_id: x.licenca_id, obra_id: x.obra_id, obra_nome: x.obra_nome, tipo: x.tipo, texto: x.texto, em: iso(x.em) })), { onConflict: 'licenca_id,obra_id,tipo,em', ignoreDuplicates: true }), 'registrarTravas')
     },
     async registrarConsumos(lista: any[]) {
-      ok(await t('consumo_obras').upsert(lista.map((x) => ({ licenca_id: x.licenca_id, obra_id: x.obra_id, obra_nome: x.obra_nome, tipo: x.tipo, fim: iso(x.fim), custo: x.custo, passos: x.passos, entrada: x.entrada, saida: x.saida, cache_lido: x.cache_lido, cache_criado: x.cache_criado, duracao_ms: x.duracao_ms, motivo: x.motivo })), { onConflict: 'licenca_id,obra_id,tipo,fim', ignoreDuplicates: true }), 'registrarConsumos')
+      ok(await t('consumo_obras').upsert(lista.map((x) => ({ licenca_id: x.licenca_id, obra_id: x.obra_id, obra_nome: x.obra_nome, tipo: x.tipo, fim: iso(x.fim), custo: x.custo, passos: x.passos, entrada: x.entrada, saida: x.saida, cache_lido: x.cache_lido, cache_criado: x.cache_criado, duracao_ms: x.duracao_ms, motivo: x.motivo, por_agente: x.por_agente ?? {} })), { onConflict: 'licenca_id,obra_id,tipo,fim', ignoreDuplicates: true }), 'registrarConsumos')
     },
     async consumosRecentes(desde: Date, limite: number) {
-      return (await ler(() => t('consumo_obras').select('licenca_id,obra_id,obra_nome,tipo,fim,custo,passos,entrada,saida,cache_lido,cache_criado,duracao_ms,motivo').gte('fim', desde.toISOString()).order('fim', { ascending: false }).order('id'), limite))
+      return (await ler(() => t('consumo_obras').select('licenca_id,obra_id,obra_nome,tipo,fim,custo,passos,entrada,saida,cache_lido,cache_criado,duracao_ms,motivo,por_agente').gte('fim', desde.toISOString()).order('fim', { ascending: false }).order('id'), limite))
         .map((r: any) => ({ ...r, fim: new Date(r.fim), custo: Number(r.custo), entrada: Number(r.entrada), saida: Number(r.saida), cache_lido: Number(r.cache_lido), cache_criado: Number(r.cache_criado) }))
     },
     async apagarConsumosAntes(licencaId: string, antes: Date) { ok(await t('consumo_obras').delete().eq('licenca_id', licencaId).lt('fim', iso(antes)), 'apagarConsumosAntes') },

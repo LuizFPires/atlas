@@ -179,8 +179,8 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     fluxoCaixa: () => ok({ fluxo }),
     radarPirataria: () => ok({ radar: radar() }),
     mapaClientes: () => ok({ mapa: mapa() }),
-    consumo: () => ok({ consumo: ({ total_7d: 48.37, por_tipo: [{ tipo: 'linha', custo: 41.2, rodadas: 31 }, { tipo: 'pedido', custo: 4.1, rodadas: 9 }, { tipo: 'ajuda', custo: 2.07, rodadas: 14 }, { tipo: 'vistoria', custo: 1, rodadas: 2 }], obras: [
-      { licenca_id: 'lic-0007', obra_id: 'orcamento-de-obra', obra_nome: 'Orçamento de obra', cliente: 'Eduardo T.', custo: 36.5, rodadas: 40, sem_avanco: 9, passos_por_rodada: 52, cache_pct: 91, por_tipo: { linha: 31.9, pedido: 2.6, ajuda: 2 } },
+    consumo: () => ok({ consumo: ({ total_7d: 48.37, por_tipo: [{ tipo: 'linha', custo: 41.2, rodadas: 31 }, { tipo: 'pedido', custo: 4.1, rodadas: 9 }, { tipo: 'ajuda', custo: 2.07, rodadas: 14 }, { tipo: 'vistoria', custo: 1, rodadas: 2 }], por_agente: [{ agente: 'implementador', custo: 28.4, chamadas: 22 }, { agente: 'qa', custo: 6.3, chamadas: 20 }, { agente: 'coordenador', custo: 4.1, chamadas: 0 }, { agente: 'seguranca', custo: 1.6, chamadas: 6 }, { agente: 'fiscal', custo: 0.8, chamadas: 3 }], obras: [
+      { licenca_id: 'lic-0007', obra_id: 'orcamento-de-obra', obra_nome: 'Orçamento de obra', cliente: 'Eduardo T.', custo: 36.5, rodadas: 40, sem_avanco: 9, passos_por_rodada: 52, cache_pct: 91, por_tipo: { linha: 31.9, pedido: 2.6, ajuda: 2 }, agentes: [{ agente: 'implementador', custo: 22.1 }, { agente: 'qa', custo: 5.2 }, { agente: 'coordenador', custo: 3.1 }] },
       { licenca_id: 'lic-0011', obra_id: 'banco-de-imagens', obra_nome: 'Banco de imagens', cliente: 'Rafael M.', custo: 11.87, rodadas: 16, sem_avanco: 1, passos_por_rodada: 38, cache_pct: 87, por_tipo: { linha: 9.3, pedido: 1.5, ajuda: 0.07, vistoria: 1 } },
     ] }) as PainelConsumo }),
     travas: () => ok({ travas: { total_7d: 17, obras: [

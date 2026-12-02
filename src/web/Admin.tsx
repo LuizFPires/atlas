@@ -848,6 +848,7 @@ const TIPO_TRAVA: Record<TipoTrava, { texto: string; classe: string }> = {
 }
 
 const NOME_TIPO: Record<string, string> = { linha: 'Construção', pedido: 'Protótipo, estilo e mudanças', ajuda: 'Ajuda do Atlas', vistoria: 'Vistoria antes do ar', prototipo: 'Protótipo', estilo: 'Estilo e nomes', outro: 'Outros' }
+const NOME_AGENTE: Record<string, string> = { coordenador: 'Mestre de obras (coordenador)', implementador: 'Equipe de execução', qa: 'Inspetor de qualidade', fiscal: 'Fiscal ao vivo', seguranca: 'Técnico de segurança', desempenho: 'Engenheiro de desempenho', despachante: 'Despachante (GitHub)', plantonista: 'Plantonista', implantador: 'Publicação', vistoriador: 'Vistoria final', corretor: 'Lojas de apps', incorporador: 'Página de vendas', sindico: 'Painel do dono', ajudante: 'Outros ajudantes' }
 const usd = (v: number) => `US$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 /** Aba "Consumo" (Luiz, 01/12/2026): onde a cota do Claude dos clientes foi nos últimos 7 dias (custo equivalente que o Claude Code informa). */
@@ -877,6 +878,14 @@ function Consumo({ api }: { api: AdminApi }) {
               </ul>
             </section>
           )}
+          {dado.por_agente.length > 0 && (
+            <section className="ad-card" aria-label="Por agente">
+              <span className="ad-rotulo">POR AGENTE (CONSTRUÇÃO)</span>
+              <ul className="ad-lista-travas">
+                {dado.por_agente.map((a) => <li key={a.agente}><b>{NOME_AGENTE[a.agente] ?? a.agente}</b> <span className="ad-mute2">{usd(a.custo)}{a.chamadas ? ` · ${a.chamadas} ${a.chamadas === 1 ? 'chamada' : 'chamadas'} · ${usd(a.custo / a.chamadas)} por chamada` : ''}</span></li>)}
+              </ul>
+            </section>
+          )}
           {dado.obras.length > 0 && (
             <section className="ad-card" aria-label="Por obra">
               <span className="ad-rotulo">POR OBRA</span>
@@ -885,6 +894,7 @@ function Consumo({ api }: { api: AdminApi }) {
                   <div className="ad-sinal-topo"><b>{o.cliente}</b> <span className="ad-mute2">obra {o.obra_nome}</span></div>
                   <p className="ad-p">{usd(o.custo)} · {o.rodadas} {o.rodadas === 1 ? 'rodada' : 'rodadas'} · {o.passos_por_rodada} passos por rodada · cache {o.cache_pct}% · {o.sem_avanco} sem avançar</p>
                   <span className="ad-mute2">{Object.entries(o.por_tipo).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${NOME_TIPO[t] ?? t} ${usd(v)}`).join(' · ')}</span>
+                  {o.agentes && o.agentes.length > 0 && <span className="ad-mute2">{o.agentes.map((a) => `${NOME_AGENTE[a.agente] ?? a.agente} ${usd(a.custo)}`).join(' · ')}</span>}
                 </article>
               ))}
             </section>

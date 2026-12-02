@@ -66,4 +66,18 @@ describe('POST /admin/consumo — onde a cota vai', () => {
     expect(o.custo).toBeCloseTo(3.5)
     expect(o.cache_pct).toBe(90)
   })
+  it('separa por agente (soma de todas as obras) e mostra os 3 que mais gastam em cada obra', async () => {
+    const m = await montar()
+    const agora = m.deps.agora().getTime()
+    const ha = (h: number) => new Date(agora - h * 3_600_000).toISOString()
+    const ag = (c: number, i: number, q: number) => ({ coordenador: { custo: c, saida: 1, cache_lido: 1, chamadas: 0 }, implementador: { custo: i, saida: 1, cache_lido: 1, chamadas: 1 }, qa: { custo: q, saida: 1, cache_lido: 1, chamadas: 1 } })
+    await m.enviar([rodada({ fim: ha(1), custo: 6, agentes: ag(1, 4, 1) }), rodada({ fim: ha(2), custo: 3, agentes: ag(0.5, 2, 0.5) })])
+    const r = await m.post('/admin/consumo')
+    expect(r.por_agente).toEqual([{ agente: 'implementador', custo: 6, chamadas: 2 }, { agente: 'coordenador', custo: 1.5, chamadas: 0 }, { agente: 'qa', custo: 1.5, chamadas: 2 }])
+    expect(r.obras[0].agentes[0]).toEqual({ agente: 'implementador', custo: 6 })
+  })
+  it('agente com nome fora do formato recusa o lote', async () => {
+    const m = await montar()
+    expect((await m.enviar([rodada({ agentes: { 'Nome Ruim': { custo: 1, saida: 1, cache_lido: 1, chamadas: 1 } } })])).status).toBe(400)
+  })
 })
