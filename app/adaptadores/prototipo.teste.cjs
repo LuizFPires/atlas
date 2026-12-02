@@ -650,3 +650,48 @@ describe('missões de teste', () => {
     await assert.rejects(p.missoes('obra'), /missoes-invalidas/)
   })
 })
+
+// Luiz, 02/12/2026: "quero otimizar a estimativa do tempo do protótipo para o usuário ter certeza do prazo". A tela media a
+// velocidade desde que ELA abriu: reaberta com 35 de 40 telas prontas, achava 35 telas em 33 s e dizia "1 minuto".
+// Agora o motor publica o relógio de verdade: quando começou, cada lote (quantas telas, quando começou e terminou) e o
+// ritmo medido neste computador (guardado para a próxima obra).
+test('tempo do desenho: o andamento traz o início real e cada lote, e o ritmo fica guardado para a próxima obra', async () => {
+  const raiz = tmp()
+  fs.mkdirSync(path.join(raiz, 'obra')); fs.mkdirSync(path.join(raiz, 'obra2'))
+  const ids = Array.from({ length: 12 }, (_, i) => `t${i + 1}`)
+  const vistos = []
+  let p = null
+  const executar = async (args, o) => {
+    const pedido = String(o.entrada)
+    vistos.push(p.progresso('obra') ?? p.progresso('obra2'))
+    await new Promise((ok) => setTimeout(ok, 30))
+    let r
+    if (/FASE 2 de 2/.test(pedido)) r = { telas: /\(ids: ([^)]+)\)/.exec(pedido)[1].split(', ').map(tela) }
+    else r = { telas: ids.map((id) => ({ id, nome: `Tela ${id}` })) }
+    return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(r) }), erro: '' }
+  }
+  const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+  const arquivoRitmo = path.join(tmp(), 'ritmo-prototipo.json')
+  const antes = Date.now()
+  p = criarPrototipo({ raiz, disparo, arquivoRitmo })
+  await p.desenhar('obra', 'Colore', ESTILO, 'x')
+  const mapeando = vistos[0]
+  assert.equal(mapeando.fase, 'mapeando')
+  assert.ok(mapeando.tempo.inicioMs >= antes, 'o relógio começa quando o trabalho começou de verdade')
+  assert.equal(mapeando.tempo.previstoLoteMs, null, 'sem histórico neste computador')
+  const noUltimoLote = vistos[vistos.length - 1]
+  assert.equal(noUltimoLote.fase, 'pintando')
+  assert.equal(noUltimoLote.tempo.inicioMs, mapeando.tempo.inicioMs, 'mapa e telas no mesmo relógio')
+  assert.equal(noUltimoLote.tempo.juntos, 3)
+  assert.deepEqual(noUltimoLote.tempo.lotes.map((l) => l.telas), [5, 5, 2])
+  assert.ok(noUltimoLote.tempo.lotes[0].fimMs >= noUltimoLote.tempo.lotes[0].inicioMs + 25, '1º lote terminou e foi medido')
+  assert.ok(noUltimoLote.tempo.lotes.slice(1).every((l) => l.inicioMs !== null && l.fimMs === null), 'os outros estão rodando juntos')
+  assert.ok(noUltimoLote.tempo.agoraMs >= noUltimoLote.tempo.inicioMs)
+  const ritmo = JSON.parse(fs.readFileSync(arquivoRitmo, 'utf8'))
+  assert.ok(ritmo.loteMs >= 25 && ritmo.loteMs < 2000 && ritmo.mapaMs >= 25, 'ritmo guardado')
+  // Próxima obra, neste computador: já começa com a previsão medida.
+  vistos.length = 0
+  p = criarPrototipo({ raiz, disparo, arquivoRitmo })
+  await p.desenhar('obra2', 'Outra', ESTILO, 'x')
+  assert.ok(vistos[0].tempo.previstoLoteMs >= 25 && vistos[0].tempo.previstoMapaMs >= 25)
+})

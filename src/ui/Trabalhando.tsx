@@ -21,18 +21,21 @@ interface Props {
   /** Ilustração animada opcional (ex.: o celular sendo pintado). */
   ilustracao?: ReactNode
   /** Andamento real (ex.: telas prontas de um mapa). Quando dá, manda na barra, na etapa e no recado; null = estimativa pelo relógio. */
-  andamento?: (segundosPassados: number) => { pct: number; etapa: number; nota: string } | null
+  andamento?: (segundosPassados: number) => { pct: number; etapa: number; nota: string; desdeMs?: number } | null
 }
 
 /** Espera do Claude com cara de progresso, para ninguém achar que travou: barra que anda, etapas, tempo passado. */
 export function Trabalhando({ titulo, etapas, segundos, ilustracao, andamento }: Props) {
   const [passados, setPassados] = useState(0)
+  const [agora, setAgora] = useState(() => Date.now())
   useEffect(() => {
     const inicio = Date.now()
-    const t = setInterval(() => setPassados((Date.now() - inicio) / 1000), 500)
+    const t = setInterval(() => { const n = Date.now(); setAgora(n); setPassados((n - inicio) / 1000) }, 500)
     return () => clearInterval(t)
   }, [])
   const real = andamento?.(passados) ?? null
+  // O relógio conta desde o começo de verdade quando a tela que chama sabe (reabrir a tela não zera; Luiz, 02/12/2026).
+  const relogio = real?.desdeMs ? Math.max(passados, (agora - real.desdeMs) / 1000) : passados
   const pct = real ? Math.max(0, Math.min(99, real.pct)) : progressoEstimado(passados, segundos)
   // A etapa atual acompanha a barra; a última fica "agora" até a tela terminar de verdade.
   const atual = real ? Math.max(0, Math.min(etapas.length - 1, real.etapa)) : Math.min(etapas.length - 1, Math.floor((pct / 95) * etapas.length))
@@ -42,7 +45,7 @@ export function Trabalhando({ titulo, etapas, segundos, ilustracao, andamento }:
       <div className="at-trab__corpo">
         <div className="at-trab__cab">
           <b>{titulo}</b>
-          <span className="at-trab__tempo">{tempo(passados)}</span>
+          <span className="at-trab__tempo">{tempo(relogio)}</span>
         </div>
         <div className="at-trab__barra" role="progressbar" aria-label="Andamento" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
           <i style={{ width: `${Math.max(4, pct)}%` }} />
