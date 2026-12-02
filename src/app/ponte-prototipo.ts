@@ -12,6 +12,7 @@
 // Nunca guarda segredo.
 
 import { blocoDoCliente, comoDado, ESTILOS_EXEMPLO, REGRA_CONTEUDO_CLIENTE, type EstiloProposto } from './ponte-estilo'
+import type { TempoDoDesenho } from './andamento-telas'
 
 export interface TelaDesenhada {
   /** Nome curto e seguro ([a-z0-9-]); vira o arquivo telas/<id>.html dentro da versão. */
@@ -86,7 +87,8 @@ export interface PontePrototipo {
 
 /** fase: 'mapeando' (montando o mapa), 'mapa' (mapa pronto, esperando o estilo), 'pintando' (desenhando as telas). */
 /** parado: a pintura começou e parou no meio (sem internet, computador desligado); o Atlas continua sozinho em instantes. */
-export interface ProgressoProto { fase?: 'mapeando' | 'mapa' | 'pintando'; parado?: boolean; mapa: { id: string; nome: string }[]; telas: TelaDesenhada[] }
+/** tempo: o relógio do motor enquanto trabalha (andamento-telas.ts calcula a hora em que termina). */
+export interface ProgressoProto { fase?: 'mapeando' | 'mapa' | 'pintando'; parado?: boolean; mapa: { id: string; nome: string }[]; telas: TelaDesenhada[]; tempo?: TempoDoDesenho }
 
 // ---- Segurança do preview -------------------------------------------------------------------------------------------------
 

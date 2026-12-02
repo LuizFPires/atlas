@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
 import { Microfone } from './Microfone'
 import { useVoz } from './voz'
 import { assinarVoz, estadoVoz } from './voz-motor'
@@ -25,9 +25,11 @@ export function CampoFalado({ rotulo, obs, valor, onChange, placeholder, ajuda, 
   const { gravando, alternar, suportado } = useVoz((falado) => onChange(juntar ? juntar(valor, falado) : [valor, falado].filter(Boolean).join(' ')), en ? 'en-US' : 'pt-BR')
   // Palavras ouvidas em cinza junto do campo de quem está falando (02/12/2026), enquanto ouve e enquanto escreve.
   const voz = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
-  const gravou = useRef(false)
-  useEffect(() => { if (gravando) gravou.current = true; else if (voz.fase !== 'escrevendo') gravou.current = false }, [gravando, voz.fase])
-  const cinza = (gravando || (gravou.current && voz.fase === 'escrevendo')) && (voz.fase === 'ouvindo' || voz.fase === 'escrevendo') ? (voz.rascunho ?? '').trim() : ''
+  // Este campo é o que gravou? (vários campos na mesma tela: o cinza só aparece no de quem falou)
+  const [gravou, setGravou] = useState(false)
+  if (gravando && !gravou) setGravou(true)
+  else if (!gravando && gravou && voz.fase !== 'escrevendo') setGravou(false)
+  const cinza = (gravando || (gravou && voz.fase === 'escrevendo')) && (voz.fase === 'ouvindo' || voz.fase === 'escrevendo') ? (voz.rascunho ?? '').trim() : ''
   return (
     <div className="at-campo">
       <label htmlFor={id} className="at-campo-rotulo">{rotulo} {obs && <span>{obs}</span>}</label>
