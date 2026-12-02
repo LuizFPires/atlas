@@ -71,7 +71,7 @@ test('executar com licença: pedido em arquivo (wx), milestone novo com texto FI
   assert.ok(arq.includes('INÍCIO conteúdo do cliente') && arq.includes('Bloquear feriados'))
   assert.ok(!/^## Milestone 9/m.test(arq))
   assert.equal((await p.historico('obra'))[0].status, 'em-andamento')
-  await assert.rejects(p.executar('obra', PEDIDO, PLANO), /ja-rodando/) // uma linha por vez
+  assert.equal((await p.executar('obra', PEDIDO, PLANO)).naFila, true) // uma linha por vez: o segundo espera na fila (revisão geral, 02/12/2026)
   terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' })
   const h = await p.historico('obra')
   assert.equal(h[0].status, 'para-conferir')
@@ -84,7 +84,7 @@ test('executar com licença: pedido em arquivo (wx), milestone novo com texto FI
 test('executar: linha ocupada, PLAN ausente/inválido e plano/pedido ruins não deixam rastro no PLAN', async () => {
   const a = montar({ rodando: true })
   const antes = plan(a.raiz)
-  await assert.rejects(a.p.executar('obra', PEDIDO, PLANO), /ja-rodando/)
+  assert.equal((await a.p.executar('obra', PEDIDO, PLANO)).naFila, true) // linha ocupada: fila, nada no PLAN agora
   assert.equal(plan(a.raiz), antes)
   const b = montar()
   fs.unlinkSync(path.join(b.raiz, 'obra', 'PLAN.md'))
@@ -507,4 +507,18 @@ test('correção pela Ajuda de novo, com a anterior ainda por fazer: junta na me
   parar()
   await a.p.executar('obra', { tipo: 'quebrou', texto: 'outra coisa', prints: [] }, { ...PLANO, correcao: true })
   assert.equal((plan(a.raiz).match(/Correção pela Ajuda/g) || []).length, 2)
+})
+
+// Revisão geral (02/12/2026): "Pedir mudança" com a obra ainda trabalhando dava erro (ja-rodando, "outra obra está trabalhando").
+// Agora entra na mesma fila da correção pela Ajuda e o vigia aplica quando a linha para, como mudança (não como correção).
+test('pedido de mudança com a obra trabalhando: entra na fila e vira mudança quando a linha para', async () => {
+  const { p, raiz, terminar } = montar({ rodando: true })
+  const antes = plan(raiz)
+  const r = await p.executar('obra', { tipo: 'mudar', texto: 'botão de exportar em PDF', prints: [] }, { ...PLANO })
+  assert.equal(r.naFila, true)
+  assert.equal(plan(raiz), antes, 'nada no PLAN enquanto a linha roda')
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:05:00Z' })
+  assert.equal(await p.aplicarFila('obra'), true)
+  assert.match(plan(raiz), /## Milestone 2 — Pós-obra p001/)
+  assert.doesNotMatch(plan(raiz), /Correção pela Ajuda/)
 })

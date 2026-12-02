@@ -472,3 +472,15 @@ describe('histórico com o pedido inteiro', () => {
     expect(await screen.findAllByRole('button', { name: 'Não ficou assim' })).toHaveLength(3)
   })
 })
+
+// Revisão geral (02/12/2026): com a obra ainda trabalhando, o pedido entra na fila (antes dava erro). A tela diz isso.
+test('obra ainda trabalhando: o pedido entra na fila e a tela explica, sem erro', async () => {
+  const posobra = criarPosObraFixture()
+  const executar = posobra.executar.bind(posobra)
+  posobra.executar = async (...a) => { await executar(...a); return { id: '', nome: 'Feriados', naFila: true } }
+  const { user } = montar({ posobra })
+  await pedirEAprovar(user)
+  expect(await screen.findByText(/está na fila/)).toBeInTheDocument()
+  expect(screen.queryByText(/Combinado! Comecei/)).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
