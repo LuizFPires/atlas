@@ -129,14 +129,39 @@ function avancoFino(p, roteiro, contarCommits) {
   return Math.min(100, Math.floor((pesoFeito / pesoTotal) * 10000 + 1e-6) / 100)
 }
 
-/** Quantos commits a branch da etapa tem a mais que a main (cada item da /construir é um commit). Qualquer falha: 0. */
-function commitsDaBranch(cwd, branch) {
-  if (typeof branch !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/.test(branch) || branch.includes('..')) return 0
-  for (const base of ['main', 'master']) {
-    const r = spawnSync('git', ['rev-list', '--count', `${base}..${branch}`], { cwd, env: envMinimo(), timeout: 3000, windowsHide: true, encoding: 'utf8' })
-    if (r.status === 0) return Number(String(r.stdout).trim()) || 0
+/** Quantos commits a branch da etapa tem a mais que a main (cada item da /construir é um commit). Qualquer falha: 0.
+ *  Sem prender o Atlas (02/12/2026): git em segundo plano. */
+function commitsDaBranchAsync(cwd, branch) {
+  if (typeof branch !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/.test(branch) || branch.includes('..')) return Promise.resolve(0)
+  const um = (base) => new Promise((ok) => {
+    const p = spawn('git', ['rev-list', '--count', `${base}..${branch}`], { cwd, env: envMinimo(), windowsHide: true })
+    let out = ''
+    const limite = setTimeout(() => { try { p.kill() } catch { /* já saiu */ } ok(null) }, 3000)
+    p.stdout.on('data', (d) => { out += d })
+    p.on('error', () => { clearTimeout(limite); ok(null) })
+    p.on('close', (code) => { clearTimeout(limite); ok(code === 0 ? Number(out.trim()) || 0 : null) })
+  })
+  return um('main').then((n) => (n === null ? um('master') : n)).then((n) => n ?? 0)
+}
+
+/** Contador de commits com cache (02/12/2026, performance): a tela da obra pergunta a cada 5 s e antes o Atlas inteiro esperava o
+ *  git responder. Agora devolve o último valor na hora e conta em segundo plano, no máximo a cada 15 s por obra e branch. */
+function criarContadorDeCommits({ contar = commitsDaBranchAsync, agora = () => Date.now(), validadeMs = 15_000 } = {}) {
+  const cache = new Map()
+  return (cwd, branch) => {
+    const k = `${cwd}|${branch}`
+    const c = cache.get(k) || { n: 0, em: -Infinity, contando: false }
+    if (!c.contando && agora() - c.em >= validadeMs) {
+      c.contando = true
+      cache.set(k, c)
+      let pr
+      try { pr = Promise.resolve(contar(cwd, branch)) } catch (e) { pr = Promise.reject(e) }
+      pr.then((n) => { c.n = Number(n) || 0 }, () => { /* fica com o último */ })
+        .finally(() => { c.contando = false; c.em = agora() })
+    }
+    cache.set(k, c)
+    return c.n
   }
-  return 0
 }
 
 function textoRestante(minutos) {
@@ -190,6 +215,7 @@ function kitDirDoApp({ empacotado, recursos }) {
  * (sem nonce: o servidor falso do teste não o conhece). Padrão de kitDir (hooks/ e canteiro/): a pasta .claude do app (ATLAS_KIT_DIR).
  */
 function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null }) {
+  const contadorPadrao = criarContadorDeCommits()
   const hooks = path.join(kitDir, 'hooks')
   const canteiroDir = path.join(kitDir, 'canteiro')
   const linha = construcao.linha
@@ -298,7 +324,7 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       const espera = !acabou && fila ? fila.ler().fila.find((x) => x.pasta === pasta) : null
       const feito = linha.recentes(pasta).slice(-1)[0]
       return {
-        pct: acabou ? 100 : avancoFino(p, lerRoteiroDa(cwd), (branch) => (contarCommits ? contarCommits(cwd, branch) : commitsDaBranch(cwd, branch))), tarefas: p.tarefas, feitas: p.feitas,
+        pct: acabou ? 100 : avancoFino(p, lerRoteiroDa(cwd), (branch) => (contarCommits ? contarCommits(cwd, branch) : contadorPadrao(cwd, branch))), tarefas: p.tarefas, feitas: p.feitas,
         etapa: prox ? { n: prox.n, nome: nomeCurto(prox.titulo) } : null,
         etapas: p.milestones.map((m) => ({ n: m.n, nome: nomeCurto(m.titulo), feitas: m.feitas, total: m.total, pct: m.pct })),
         restante, previsao, restanteMin,
@@ -510,4 +536,4 @@ function responde(porta, nonce = null) {
   })
 }
 
-module.exports = { historicoDaObra, avancoFino, parcialDaEtapa, kitDirDoApp, criarPainel, portaLivre, responde, lerPlanoDoTexto, paradaDeOcorrencias, textoRestante, textoPrevisao, RE_ENDERECO }
+module.exports = { criarContadorDeCommits, historicoDaObra, avancoFino, parcialDaEtapa, kitDirDoApp, criarPainel, portaLivre, responde, lerPlanoDoTexto, paradaDeOcorrencias, textoRestante, textoPrevisao, RE_ENDERECO }

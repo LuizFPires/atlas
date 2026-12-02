@@ -346,7 +346,7 @@ function opcoesDaFala(fala) {
 
 const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i
 
-function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null , idioma = () => 'pt'}) {
+function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, aoFim = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null , idioma = () => 'pt'}) {
   /** pasta -> { parar, recentes: string[], desde }. M51: mais de uma só quando o cliente escolheu "ao mesmo tempo" (fila-obras.cjs). */
   const linhas = new Map()
   // M41: diário da obra (o Atlas escreve; nunca o Claude). Sem diário injetado, nada muda.
@@ -478,6 +478,8 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       if (reg.consumo) registrarConsumo(cwd, { inicio: reg.desde, fim: agora().toISOString(), motivo, ...reg.consumo })
       if (motivo === 'concluiu') { try { const t = lerTexto(path.join(cwd, 'PLAN.md')); if (t !== null && lerPlanoDoTexto(t).pct >= 100) aoAviso('pronta', pasta) } catch { /* aviso é extra */ } }
       gravarLinha(pasta, { estado: 'parou', motivo, codigo, desde: reg.desde, fimEm: agora().toISOString(), ...(reg.consumo ? { consumo: reg.consumo } : {}), ...(motivo === 'cota' && voltaEm ? { voltaEm } : {}), ...(motivo === 'sem-avanco' || motivo === 'erro' || motivo === 'precisa-voce' ? { ultimas, ...(reg.fala ? { fala: reg.fala } : {}) } : {}), ...(motivo === 'precisa-voce' && opcoesDaFala(reg.fala).length ? { opcoes: opcoesDaFala(reg.fala) } : {}) })
+      // 02/12/2026 (performance): avisa na hora que o turno acabou; o main chama o vigia em seguida (não espera a volta de 1 min).
+      try { aoFim(pasta, motivo) } catch { /* aviso é extra */ }
       // Registro do APP (fora da obra) que permite a retomada automática: só em fim por cota de uma linha que o app iniciou, com a obra
       // ainda por terminar e sem pausa do cliente (se uma linha mais nova já roda, ela cuida do próprio registro).
       try {

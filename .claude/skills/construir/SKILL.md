@@ -14,7 +14,7 @@ Em palavras simples: a obra é feita em etapas pequenas (milestones), sempre do 
 | | Você | push, PR **sem merge**, CI |
 | 3 — Revisar e testar | Subagente `qa` (revisão, testes reais, protótipo) sempre; `seguranca` (ataques e vazamento) e `desempenho` (velocidade e desperdício) quando o milestone mexe no que eles revisam, em paralelo | achados por gravidade |
 | | Novo `implementador` | `fix(mN): review fixes — …` |
-| 4 — Merge | Você | medição no PLAN, CI verde, merge, branch apagada |
+| 4 — Merge | Você | CI verde, merge, branch apagada, medição no PLAN (na base) |
 
 ## 0. Modo
 
@@ -45,7 +45,8 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 | PR aberto com CI vermelho | a do estado salvo | **Corrigir o CI** antes de avançar |
 | PR aberto, sem rodada de revisão registrada | 2 | **3 — Revisar e testar** |
 | PR aberto, revisão feita e corrigida | 3 | **4 — Merge**, após CI verde |
-| PR mergeado, branch apagada | 4 | **1 — Planejar** o seguinte |
+| PR mergeado, tarefas do milestone ainda `- [ ]` no PLAN | 4 parcial | **Medição na base** (etapa 4, passo 4) |
+| PR mergeado, branch apagada, medição feita | 4 | **1 — Planejar** o seguinte |
 
 ## 2. As quatro etapas
 
@@ -83,13 +84,13 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 4. Duas reprovações seguidas do mesmo milestone → pare e pergunte, mesmo no automático.
 
 ### Etapa 4 — Merge (você)
-1. **Medição**: no PLAN, troque `- [ ]` por `- [x]` **somente** nas tarefas aprovadas pelos revisores chamados na etapa 3 (todos com VEREDITO aprovado, sem achado alto ou médio em aberto) (Edit pontual). Commit `docs(mN): medição`, push, espere o CI (`esperar-ci.cjs`). É isso que faz o prédio subir no canteiro.
-2. `git status`: nada do milestone sem commit, nada alheio ao trabalho. Avise sobre o que ficou de fora.
-3. Confira o CI da versão atual da branch. **Só faça merge com os checks exigidos verdes e sem bloqueio de revisão.** CI rodando não é sucesso. Sem CI configurado, diga isso e siga os critérios do projeto, sem alegar CI verde.
+1. `git status`: nada do milestone sem commit, nada alheio ao trabalho. Avise sobre o que ficou de fora.
+2. Confira o CI da versão atual da branch. **Só faça merge com os checks exigidos verdes e sem bloqueio de revisão.** CI rodando não é sucesso. Sem CI configurado, diga isso e siga os critérios do projeto, sem alegar CI verde.
    **CI travado por minutos/cobrança do GitHub** (o job nem começa: "recent account payments have failed", "spending limit", "billing"): não é CI vermelho. Registre a trava `github-minutos` (abaixo), rode **aqui** a mesma conferência do workflow (`npm ci` ou `npm install`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, os que existirem) e, se tudo passar, faça o merge com `--subject "Merge pull request #<n>: MN — <título> (conferido no computador: GitHub sem minutos)"`. Nunca deixe o repositório público por conta própria: isso é decisão do usuário, na ficha do Atlas.
-4. `⏩ Auto: merge PR #n` (no automático) e, respeitando o método do projeto:
+3. `⏩ Auto: merge PR #n` (no automático) e, respeitando o método do projeto:
    `gh pr merge <n> --merge --delete-branch --subject "Merge pull request #<n>: MN — <título>"`
-5. Confirme o merge e a remoção da branch. Volte para a base atualizada. Não apague branch usada por outro worktree.
+4. Confirme o merge e a remoção da branch. Volte para a base atualizada (`git pull`). Não apague branch usada por outro worktree.
+5. **Medição, na base** (Luiz, 02/12/2026: antes era um commit na branch e mais uma rodada inteira de CI só para marcar ✓): no PLAN, troque `- [ ]` por `- [x]` **somente** nas tarefas aprovadas pelos revisores chamados na etapa 3 (todos com VEREDITO aprovado, sem achado alto ou médio em aberto) (Edit pontual). Commit `docs(mN): medição` direto na base e `git push origin <base>`, **sem PR e sem esperar o CI** (só o PLAN muda). Se o push for recusado (base protegida), crie `docs/mN-medicao`, abra o PR e faça o merge quando o CI ficar verde. É isso que faz o prédio subir no canteiro.
 6. Resumo de até 4 linhas: o que foi feito, como foi verificado, decisões automáticas, pendências.
 
 ## Bloqueios externos — o livro de ocorrências

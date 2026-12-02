@@ -34,12 +34,13 @@ test('esperando a cota sem a hora de volta: diz que volta sozinha quando renovar
   expect(m.titulo).toBe('A cota do seu plano do Claude acabou. A obra volta sozinha quando a cota renovar.')
 })
 
-test('vigia tentando: esperando, com a hora da próxima tentativa e "Tentar agora"', () => {
+// Caso do Matheus (02/12/2026): com o Atlas já tentando sozinho, cada "Tentar agora" zerava a contagem e gastava a cota à toa.
+test('vigia tentando: esperando, com a hora da próxima tentativa e SEM "Tentar agora" (o Atlas já está tentando)', () => {
   const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', proximaEm: '2026-11-24T15:02:00.000Z' } }, 'andando', AGORA)
   expect(m.nivel).toBe('esperando')
   expect(m.titulo).toBe('A obra parou sozinha. O Atlas já está cuidando disso.')
   expect(m.texto).toMatch(/tentativa 1 de 3/)
-  expect(m.acoes[0]).toBe('tentar')
+  expect(m.acoes).toEqual(['diario'])
 })
 
 test('pedido da linha à pessoa: precisa de você, com a fala e a conta certa', () => {

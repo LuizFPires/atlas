@@ -339,3 +339,15 @@ test('correção da Ajuda que não entrou: o diário conta, em palavras simples'
   m.passar(60_000); await m.vigia.rodada()
   assert.ok(m.diario.some((l) => l.tipo === 'defeito' && /correção que você pediu na Ajuda/.test(l.texto)))
 })
+
+// Luiz (02/12/2026, performance): entre uma etapa e a próxima a obra esperava 1 min + a volta do vigia. Agora segue em segundos.
+test('etapa que avançou: a próxima começa uns 15 s depois do fim do turno (não espera 1 minuto)', async () => {
+  const m = montarSeguir()
+  m.passar(15_000); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1)
+  m.passar(10 * 60_000); m.avancar(); m.concluiu()
+  m.passar(5_000); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1) // logo no fim, ainda não (dá tempo de o git e o PLAN assentarem)
+  m.passar(10_000); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 2)
+})
