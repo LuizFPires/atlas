@@ -102,7 +102,7 @@ function criarPrepararMac({ dadosApp, home, baixar, rodar, arch = process.arch, 
     async claude() {
       if (achado('claude')) return
       const npm = path.join(ferr, 'node', 'bin', 'npm')
-      const r = await rodar(npm, ['install', '-g', '@anthropic-ai/claude-code', '--prefix', path.join(ferr, 'node'), '--no-audit', '--no-fund'], { timeoutMs: 600_000 })
+      const r = await rodar(npm, ['install', '-g', '@anthropic-ai/claude-code', '--prefix', path.join(ferr, 'node'), '--no-audit', '--no-fund'], { timeoutMs: 600_000, pathExtra: path.join(ferr, 'node', 'bin') }) // o npm e o Claude Code chamam "node" pelo nome
       if (r.codigo !== 0 || !existe(path.join(ferr, 'node', 'bin', 'claude'))) throw new Error('npm')
     },
     async obras() { fs.mkdirSync(path.join(home, 'Atlas', 'Obras'), { recursive: true }) },
