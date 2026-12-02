@@ -56,7 +56,7 @@ function estado(RAIZ) {
 
   for (const e of eventos) {
     let papel = PAPEIS.includes(e.agente) ? e.agente : null;
-    if (!papel) papel = 'implementador'; // subagentes genéricos trabalham na obra
+    if (!papel) papel = e.agente === 'fiscal' ? 'qa' : 'implementador'; // o fiscal confere como o inspetor; os genéricos trabalham na obra
     const a = agentes[papel];
     if (e.ev === 'SubagentStart') { a.ativo = true; a.sessoes++; a.ferramenta = 'chegou'; a.alvo = ''; }
     else if (e.ev === 'SubagentStop') { a.ativo = false; a.ferramenta = 'entregou'; a.alvo = ''; }
