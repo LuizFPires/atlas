@@ -40,7 +40,7 @@ export type TextosVendas = {
   ehParaVoce: string[]
   naoEhParaVoce: string[]
   duvidasCab: { mono: string; titulo: string }
-  duvidas: Array<{ p: string; r: string }>
+  duvidas: Array<{ p: string; r: string; chip?: string }>
   depoimentos: string
   final: { titulo: string; apoio: string }
   rodape: { empresa: string; contato: string }
@@ -183,7 +183,7 @@ const en: TextosVendas = {
   ],
   duvidasCab: { mono: 'Questions', titulo: 'Questions from people who have never coded' },
   duvidas: [
-    { p: 'Do I need to know how to code?', r: 'No. You talk, approve and follow along. The AI writes the code.' },
+    { p: 'Do I need to know how to code?', chip: 'Made for people who don’t code', r: 'No. Atlas was designed precisely for people who have never coded and want their own software. It’s the easy way to use Claude Code, the AI that programs: you talk, approve and follow along, and the AI writes the code.' },
     { p: 'How long does a project take?', r: 'Simple software is usually ready in a few days. Atlas shows you the estimate before it starts.' },
     { p: 'Does my computer need to stay on?', r: 'Yes, during the build. It’s the job site. You follow everything from your phone.' },
     { p: 'Do I own the software?', r: 'Yes. The code lives in your account and stays yours even if you stop using Atlas one day.' },

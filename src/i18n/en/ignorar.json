@@ -793,5 +793,7 @@
 "<style>:host{display:block}div{font:16px/1.5 system-ui,sans-serif;background:#F4F5F0;color:#1B1E22;padding:14px;display:flex;flex-direction:column;gap:10px}b{font-size:13px;letter-spacing:.08em}img{width:100%;height:auto;border-radius:10px;border:1px solid #ccc;background:#fff}a{align-self:flex-start;padding:10px 14px;border-radius:12px;background:#1B1E22;color:#fff;text-decoration:none;font-weight:600}</style><div><b>{0}</b>{1}<a href=\"#tela-{2}\">{3}</a></div>",
 "<img src=\"{0}\" alt=\"{1}\">",
 "<span>Não consegui mostrar este print.</span>",
-"at-pos__previa-print at-pos__previa-print--{0}"
+"at-pos__previa-print at-pos__previa-print--{0}",
+"Feito para quem não programa",
+"Não. O Atlas foi pensado justamente para quem nunca programou e quer ter o próprio sistema. Ele é o jeito fácil de usar o Claude Code, a IA que programa: você conversa, aprova e acompanha, e quem escreve o código é a IA."
 ]

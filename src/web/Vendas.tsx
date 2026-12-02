@@ -188,7 +188,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
       <section id="duvidas" className="v-sec">
         <div className="v-cab"><span className="v-mono">{T.duvidasCab.mono}</span><h2>{T.duvidasCab.titulo}</h2></div>
         <div className="v-faq">
-          {T.duvidas.map((q) => <div key={q.p} className="v-card"><b>{q.p}</b><span>{q.r}</span></div>)}
+          {T.duvidas.map((q) => <div key={q.p} className={q.chip ? 'v-card v-card--destaque' : 'v-card'}>{q.chip && <i className="v-chip">{q.chip}</i>}<b>{q.p}</b><span>{q.r}</span></div>)}
         </div>
         <div className="v-depo">{T.depoimentos}</div>
       </section>
