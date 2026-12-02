@@ -62,3 +62,12 @@ test('os novos motivos (conexão com o banco e build na Vercel) têm explicaçã
   expect(explicarTrava('supabase-migrations').fazer).toMatch(/Corrigir e continuar/)
   expect(explicarTrava('supabase-funcoes').fazer).toMatch(/Corrigir e continuar/)
 })
+
+// Revisão geral (Luiz, 02/12/2026): frase própria da tela, mas o motivo de verdade vai junto (o print já diz o que houve).
+test('comMotivo: mantém a frase da tela e junta o código do erro, sem texto cru', async () => {
+  const { comMotivo } = await import('./explicar-trava')
+  expect(comMotivo(new Error('claude-nao-instalado'), 'Não deu agora.')).toBe('Não deu agora. (código: claude-nao-instalado)')
+  expect(comMotivo(new Error('EPERM: operation not permitted, open C:\\x'), 'Não deu.')).toBe('Não deu. (código: EPERM)')
+  expect(comMotivo(new Error(''), 'Não deu.')).toBe('Não deu.')
+  expect(comMotivo(undefined, 'Não deu.')).toBe('Não deu.')
+})

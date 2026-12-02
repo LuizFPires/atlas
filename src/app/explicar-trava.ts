@@ -48,7 +48,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'segmento-invalido': { houve: 'Esse app pronto não está na lista do Atlas.', fazer: 'Volte para Apps prontos no menu e escolha um dos apps da lista.' },
   'sem-licenca': { houve: 'O servidor do Atlas não reconheceu a licença deste computador.', fazer: 'Confira a internet e a assinatura em Conta. Se a licença estiver em outro computador, ela vale para um computador ativo por vez.' },
   'claude-nao-logado': { houve: 'O Claude não está conectado neste computador.', fazer: 'Abra a tela Claude no menu, entre com a sua conta do Claude e tente de novo.' },
-  'claude-nao-instalado': { houve: 'O Claude ainda não está instalado neste computador.', fazer: 'Abra a tela Claude no menu: o Atlas instala e conecta para você.' },
+  'claude-nao-instalado': { houve: 'O Claude ainda não está instalado neste computador.', fazer: 'Feche e abra o Atlas: ele termina de preparar o computador sozinho, com o Claude, e você conecta em seguida.' },
+  'claude-instalando': { houve: 'O Claude ainda não estava instalado neste computador. O Atlas está instalando agora (leva uns minutos).', fazer: 'Deixe esta tela aberta: o Atlas tenta conectar de novo sozinho quando terminar.' },
   'claude-falhou': { houve: 'O Claude não conseguiu terminar esse pedido.', fazer: 'Tente de novo. Se a sua cota do plano acabou, o Atlas pausa e retoma sozinho quando ela renovar.' },
   'claude-cota': { houve: 'A cota do seu plano do Claude acabou por agora.', fazer: 'Não precisa fazer nada: deixe o Atlas aberto e ele continua sozinho de onde parou quando a cota renovar. A Ajuda do Atlas também usa o Claude, então ela volta junto.' },
   'claude-indisponivel': { houve: 'O Claude fechou antes de responder.', fazer: 'Tente de novo. Se repetir, abra a tela Claude no menu e confira se ele está conectado.' },
@@ -282,6 +283,12 @@ export function codigoDe(e: unknown): string {
   // Só o código do começo ("EPERM: operation not permitted, open C:\\..." vira "EPERM"): nunca texto cru nem caminho na tela.
   const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : ''
   return /^([A-Za-z][A-Za-z0-9_-]{1,40})(?=$|[:\s])/.exec(msg.trim())?.[1] ?? ''
+}
+
+/** A frase da própria tela + o código do motivo (revisão geral, 02/12/2026: nenhum erro some sem dizer o que houve). */
+export function comMotivo(e: unknown, frase: string): string {
+  const c = codigoDe(e)
+  return c ? `${frase} (código: ${c})` : frase
 }
 
 /** Frase pronta para a tela: "<o que falhou> <o que houve> <o que fazer> (código: x)". */

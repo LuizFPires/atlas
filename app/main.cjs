@@ -399,7 +399,14 @@ handle('atlas:obras:criar', (nome) => obras.criarSubpasta(String(nome)))
 handle('atlas:obras:abrir', () => obras.abrirPasta())
 handle('atlas:obras:situacao', (pasta) => obras.situacao(String(pasta)))
 handle('atlas:obras:excluir', (pasta) => obras.excluir(String(pasta)))
-handle('atlas:claude:login', () => claude.abrirLogin())
+// Sem o Claude Code no computador (o instalador parou no meio): o Atlas instala agora, pela preparação do computador, e a tela
+// avisa e tenta conectar de novo sozinha (revisão geral, 02/12/2026; antes a tela só prometia "o Atlas instala").
+handle('atlas:claude:login', async () => {
+  try { return await claude.abrirLogin() } catch (e) {
+    if (e && e.message === 'claude-nao-instalado' && prepararMac) { void Promise.resolve(prepararMac.preparar()).catch(() => {}); throw new Error('claude-instalando') }
+    throw e
+  }
+})
 handle('atlas:claude:site', (alvo) => claude.abrirSite(String(alvo)))
 handle('atlas:claude:estado', () => estadoClaude())
 handle('atlas:claude:renovar', () => claude.renovarConexao())

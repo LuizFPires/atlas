@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Esperando, Progresso, useRelogio } from '../ui/Progresso'
-import { textoDaTrava } from './explicar-trava'
+import { textoDaTrava, comMotivo } from './explicar-trava'
 import { palavras } from './plataforma'
 import { Botao, Icone } from '../ui'
 import type { PonteNavegador, Retangulo } from './ponte-navegador'
@@ -114,9 +114,9 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
       let copiado = false
       try { await navigator.clipboard?.writeText(codigo); copiado = true } catch { /* sem área de transferência: a pessoa copia da tela */ }
       mudar(c, { codigo, copiado, desde: agoraMs() })
-    } catch {
+    } catch (e) {
       mudar(c, { estado: 'erro' })
-      setAviso('Não consegui começar a ligação agora. Confira a internet e tente de novo.')
+      setAviso(comMotivo(e, 'Não consegui começar a ligação agora. Confira a internet e tente de novo.'))
     }
   }
 

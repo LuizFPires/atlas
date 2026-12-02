@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Botao, Trabalhando } from '../ui'
 import { montarSrcDoc, SANDBOX_PREVIEW, type TelaDesenhada, type VersaoDaTela } from './ponte-prototipo'
 import { ALTURA_CELULAR, ALTURA_COMPUTADOR, LARGURA_CELULAR, LARGURA_COMPUTADOR, useEscala } from './tamanhos-tela'
+import { comMotivo } from './explicar-trava'
 
 // 3 jeitos de uma tela, lado a lado (Milestone 36; protótipo prototipo/caminho-novo/P3Versoes, aprovado pelo Luiz em 23/11/2026).
 // Nada muda no protótipo até a pessoa escolher ("Quero esta") ou pedir para misturar.
@@ -29,7 +30,7 @@ export function VersoesDaTela({ tela, carregar, onEscolher, onMisturar, onFechar
   }, [rodada])
   const computador = tela.aparelho === 'computador'
   const [w, h] = computador ? [LARGURA_COMPUTADOR, ALTURA_COMPUTADOR] : [LARGURA_CELULAR, ALTURA_CELULAR]
-  const fazer = async (f: () => Promise<void>) => { setOcupado(true); setErro(''); try { await f() } catch { setErro('Não deu certo agora. Tente de novo.'); setOcupado(false) } }
+  const fazer = async (f: () => Promise<void>) => { setOcupado(true); setErro(''); try { await f() } catch (e) { setErro(comMotivo(e, 'Não deu certo agora. Tente de novo.')); setOcupado(false) } }
 
   return (
     <section className="at-versoes" aria-label={`3 jeitos de ${tela.nome}`}>

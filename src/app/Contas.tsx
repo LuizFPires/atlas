@@ -16,6 +16,7 @@ import './contas.css'
 import videoGithub from '../assets/video-conta-github.mp4'
 import videoSupabase from '../assets/video-conta-supabase.mp4'
 import videoHosp from '../assets/video-conta-hosp.mp4'
+import { comMotivo } from './explicar-trava'
 
 /** Vídeo de cada conta (40 s, feito a partir destes mesmos passos; pedido do Luiz, 23/11/2026). Pagamentos fica para depois: sem vídeo. */
 const VIDEOS: Partial<Record<IdConta, string>> = { github: videoGithub, supabase: videoSupabase, hosp: videoHosp }
@@ -161,7 +162,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   const avancar = async () => {
     setAviso('')
     if (passo === 0 && !navegador) {
-      try { await contas.abrirSite(c.id as ContaDoSite) } catch { setAviso(`Não consegui abrir o site do ${c.nome} agora. Abra ele no seu navegador e siga os passos daqui mesmo.`) }
+      try { await contas.abrirSite(c.id as ContaDoSite) } catch (e) { setAviso(comMotivo(e, `Não consegui abrir o site do ${c.nome} agora. Abra ele no seu navegador e siga os passos daqui mesmo.`)) }
     }
     if (!ultimo) { setPasso(passo + 1); setAjuda(false); return }
     // só marca como feita se o Atlas viu sinal de que a conta está pronta
