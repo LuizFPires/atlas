@@ -203,3 +203,12 @@ test('planos: aviso de como o cartão é cobrado em cada ciclo', async () => {
   expect(within(preco).getByText(/ocupa no limite só o valor do mês/)).toBeInTheDocument()
   expect(within(preco).getByText(/Sem fidelidade/)).toBeInTheDocument()
 })
+
+// Luiz (02/12/2026): a seção "Testar a ideia" sem moldura e com o vídeo mais rápido (quem rola a página quer ver movimento).
+test('testar a ideia: vídeo acelerado e sem moldura', () => {
+  montar()
+  const v = document.querySelector('.v-testar-video') as HTMLVideoElement
+  v.dispatchEvent(new Event('loadedmetadata'))
+  expect(v.playbackRate).toBe(1.75)
+  expect(v.defaultPlaybackRate).toBe(1.75)
+})

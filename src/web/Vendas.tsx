@@ -22,6 +22,10 @@ function Comprar({ onComprar, className = '', children }: { onComprar: () => voi
 }
 
 /** Página de vendas (F00 em português, F00VendasEN em inglês — M31). `onComprar` abre a compra no gateway do cliente. */
+// Luiz (02/12/2026): quem rola a página quer ver movimento; o vídeo da praça roda mais rápido.
+const VELOCIDADE_TESTAR = 1.75
+const acelerar = (e: { currentTarget: HTMLVideoElement }) => { e.currentTarget.defaultPlaybackRate = VELOCIDADE_TESTAR; e.currentTarget.playbackRate = VELOCIDADE_TESTAR }
+
 export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'pt' }: { onComprar: () => void; /** Planos (28/11/2026): assinar o plano escolhido. Sem isto, leva aos planos. */ onAssinar?: (plano: IdPlano, ciclo: Ciclo) => void; onComprarPronto?: (segmento: SegmentoPronto) => void; extra?: ReactNode; degustacaoApi?: DegustacaoApi; idioma?: Idioma }) {
   const { tema } = useTema()
   const T = TEXTOS_VENDAS[idioma]
@@ -137,7 +141,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
           <p className="v-testar-limites">{T.testar.limites}</p>
         </div>
         {/* Gravado da própria tela do Atlas (Testar a ideia): Praça, Rede e Mapa de calor por grupo. */}
-        <video className="v-testar-video" src="/vendas/testar-ideia.mp4" poster="/vendas/testar-ideia.jpg" autoPlay muted loop playsInline preload="metadata" aria-label={T.testar.video} />
+        <video className="v-testar-video" onLoadedMetadata={acelerar} src="/vendas/testar-ideia.mp4" poster="/vendas/testar-ideia.jpg" autoPlay muted loop playsInline preload="metadata" aria-label={T.testar.video} />
       </section>
 
       {/* M31: os agentes e o teste grátis ainda só existem em português; ficam fora do inglês até a linha de produção falar inglês. */}
