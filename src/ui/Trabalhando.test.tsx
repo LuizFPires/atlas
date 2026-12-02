@@ -33,3 +33,9 @@ test('com o andamento real: a barra, a etapa e o recado vêm do trabalho, não d
   expect(within(caixa).queryByText(/Leva uns/)).toBeNull()
   expect(within(caixa).getByText('c').closest('li')).toHaveAttribute('data-fase', 'agora')
 })
+
+test('relógio de verdade: com desdeMs (tela reaberta no meio do desenho), conta desde o começo, não desde que a tela abriu', () => {
+  const desde = Date.now() - (12 * 60 + 5) * 1000
+  render(<Trabalhando titulo="Desenhando" etapas={['a', 'b']} segundos={480} andamento={() => ({ pct: 80, etapa: 1, nota: 'Faltam 5 de 40 telas.', desdeMs: desde })} />)
+  expect(screen.getByText(/^12:0[5-6]$/)).toBeInTheDocument()
+})

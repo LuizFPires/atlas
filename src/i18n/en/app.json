@@ -4951,5 +4951,11 @@
 "{0} de {1} s já escritos, na ordem em que você falou.": "{0} of {1} s written, in the order you spoke.",
 "✓ Áudio registrado.": "✓ Audio saved.",
 "Pode seguir: o texto vai aparecendo no campo.": "You can keep going: the text shows up in the field.",
-"✓ ÁUDIO REGISTRADO · ESCREVENDO": "✓ AUDIO SAVED · WRITING IT DOWN"
+"✓ ÁUDIO REGISTRADO · ESCREVENDO": "✓ AUDIO SAVED · WRITING IT DOWN",
+"1 minuto": "1 minute",
+"Montando o mapa de telas: deve sair por volta das {0}. Depois, o Atlas mostra a hora em que as telas ficam prontas.": "Building the screen map: it should be ready around {0}. Then Atlas shows the time the screens will be done.",
+"{0} {1} de {2} telas": "{0} {1} of {2} screens",
+"{0} · primeira previsão: por volta das {1}. Fica mais certa quando o primeiro lote ficar pronto.": "{0} · first estimate: around {1}. It gets more accurate when the first batch is done.",
+"{0} · termina em menos de 1 minuto.": "{0} · done in less than 1 minute.",
+"{0} · termina por volta das {1} ({2}).": "{0} · done around {1} ({2})."
 }

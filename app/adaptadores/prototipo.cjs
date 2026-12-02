@@ -21,6 +21,7 @@
 // Sem Claude: `node --test app/adaptadores/*.teste.cjs`.
 'use strict'
 const fs = require('node:fs')
+const path = require('node:path')
 const { caminhoSeguro, criarArquivoExclusivo } = require('../seguro.cjs')
 const { pastaDaObra, gravarAtomico, lerTexto, lerJson } = require('./obra-fs.cjs')
 const { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, umaLinha, comoDado, extrairJson, garantirSubpasta } = require('./projeto-comum.cjs')
@@ -280,8 +281,29 @@ function pedidoLoteAjuste(pedido, mapa, lote, referencia, anexos = []) {
 }
 
 /** `deps`: { raiz, disparo (criarDisparo de projeto-comum.cjs) }. */
-function criarPrototipo({ raiz, disparo }) {
+function criarPrototipo({ raiz, disparo, arquivoRitmo = null }) {
   const ocupadas = new Set() // uma geração por obra por vez
+  // Relógio do desenho (Luiz, 02/12/2026: "o usuário tem que ter certeza do prazo"). A tela calcula a previsão a partir daqui:
+  // quando começou, cada lote (telas, início, fim) e o ritmo medido neste computador nas obras anteriores (arquivoRitmo).
+  const relogios = new Map() // pasta -> { inicioMs, lotes: [{ telas, inicioMs, fimMs }] }
+  const lerRitmo = () => { try { const r = arquivoRitmo ? lerJson(arquivoRitmo) : null; return { loteMs: Number(r?.loteMs) > 0 ? Number(r.loteMs) : null, mapaMs: Number(r?.mapaMs) > 0 ? Number(r.mapaMs) : null } } catch { return { loteMs: null, mapaMs: null } } }
+  // Média que puxa para o mais recente (o computador e o plano do Claude podem mudar), sem saltar com um lote fora do normal.
+  const guardarRitmo = (campo, ms) => {
+    if (!arquivoRitmo || !(ms > 0)) return
+    try {
+      const r = lerRitmo()
+      const antes = campo === 'lote' ? r.loteMs : r.mapaMs
+      const novo = Math.round(antes ? antes * 0.6 + ms * 0.4 : ms)
+      fs.mkdirSync(path.dirname(arquivoRitmo), { recursive: true })
+      gravarAtomico(arquivoRitmo, JSON.stringify({ versao: 1, loteMs: campo === 'lote' ? novo : r.loteMs, mapaMs: campo === 'mapa' ? novo : r.mapaMs }))
+    } catch { /* melhor esforço: sem ritmo, a tela usa a média de fábrica */ }
+  }
+  const tempoDe = (pasta) => {
+    const r = relogios.get(pasta)
+    if (!r) return null
+    const ritmo = lerRitmo()
+    return { inicioMs: r.inicioMs, agoraMs: Date.now(), juntos: LOTES_JUNTOS, lotes: r.lotes.map((l) => ({ ...l })), previstoLoteMs: ritmo.loteMs, previstoMapaMs: ritmo.mapaMs }
+  }
   const andamento = new Map() // pasta -> { mapa:[{id,nome}], telas:[{id,nome,html}] } enquanto desenha (a tela mostra ao vivo)
 
   function listarVersoes(pasta) {
@@ -369,12 +391,15 @@ function criarPrototipo({ raiz, disparo }) {
   async function fazerMapa(pasta, nome, relato, est = null) {
     const textoRelato = typeof relato === 'string' ? relato.slice(0, 20_000) : ''
     andamento.set(pasta, { fase: 'mapeando', mapa: [], telas: [] })
+    const inicio = Date.now()
+    relogios.set(pasta, { inicioMs: inicio, lotes: [] })
     try {
       garantirSubpasta(raiz, pasta, 'prototipo')
       gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'obra.json'), JSON.stringify({ nome }))
       if (textoRelato.trim()) gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'relato.md'), `# Relato do cliente\n\n${textoRelato.trim()}\n`)
       const mapa = mapaDoJson(extrairJson(await disparo.perguntar(pasta, pedidoMapa(nome, est, textoRelato, anexosDaObra(raiz, pasta)), { timeoutMs: 600_000, maxSaida: 2_000_000, tipo: 'protótipo · mapa' }), 'objeto'))
       gravarAtomico(arqMapa(pasta), JSON.stringify({ versao: 1, telas: mapa }))
+      guardarRitmo('mapa', Date.now() - inicio)
       return mapa
     } finally { andamento.delete(pasta) }
   }
@@ -382,7 +407,9 @@ function criarPrototipo({ raiz, disparo }) {
   // Desenho em lotes. O 1º lote sai sozinho (a 1ª tela vira a referência visual); os outros saem AO MESMO TEMPO,
   // até LOTES_JUNTOS por vez (pedido do Luiz, 23/11/2026: em fila, era bem mais lento que o Claude direto).
   // Telas já no rascunho não são pedidas de novo; com a 1ª tela já pronta, todos os lotes que faltam saem juntos.
-  async function fazerPintura(pasta, nome, est, mapa) {
+  async function fazerPintura(pasta, nome, est, mapa, inicioMs = Date.now()) {
+    const relogio = { inicioMs, lotes: [] }
+    relogios.set(pasta, relogio)
     const resumoMapa = mapa.map((t) => ({ id: t.id, nome: t.nome }))
     garantirSubpasta(raiz, pasta, 'prototipo', 'rascunho')
     const feitas = lerRascunho(pasta, mapa)
@@ -392,6 +419,8 @@ function criarPrototipo({ raiz, disparo }) {
       let falhou = false // um lote falhou: os que rodam juntos não publicam mais nada nem pegam lote novo
       const publicar = () => falhou || andamento.set(pasta, { fase: 'pintando', mapa: resumoMapa, telas: atuais() })
       const desenharLote = async (lote, referencia) => {
+        const medida = relogio.lotes.find((l) => l.ids === lote) ?? { telas: lote.length, inicioMs: null, fimMs: null }
+        medida.inicioMs = Date.now()
         const r = telasDoJson({ ...extrairJson(await disparo.perguntar(pasta, pedidoLote(nome, est, mapa, lote, referencia, anexosDaObra(raiz, pasta)), { timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · telas' }), 'objeto') })
         const pedidos = new Set(lote.map((t) => t.id))
         if (!r.telas.every((t) => pedidos.has(t.id))) throw new Error('telas-invalidas') // nada fora do lote
@@ -401,11 +430,14 @@ function criarPrototipo({ raiz, disparo }) {
           const tela = doMapa ? { ...t, html, aparelho: doMapa.aparelho, ...comOrigem(doMapa.origem) } : { ...t, html } // quem decide o aparelho (e a aba de origem) é o mapa
           feitas.set(t.id, tela); guardarNoRascunho(pasta, tela)
         }
+        medida.fimMs = Date.now()
+        guardarRitmo('lote', medida.fimMs - medida.inicioMs)
         publicar()
       }
       const faltam = mapa.filter((t) => !feitas.has(t.id))
       const lotes = []
       for (let i = 0; i < faltam.length; i += LOTE) lotes.push(faltam.slice(i, i + LOTE))
+      relogio.lotes = lotes.map((l) => ({ ids: l, telas: l.length, inicioMs: null, fimMs: null }))
       if (lotes.length && !feitas.has(mapa[0].id)) await desenharLote(lotes.shift(), null)
       const referencia = feitas.get(mapa[0].id) ?? null
       const trabalhador = async () => {
@@ -420,7 +452,7 @@ function criarPrototipo({ raiz, disparo }) {
       gravarVersao(pasta, 'Primeiras telas', telas)
       limparRascunho(pasta)
       return ler(pasta)
-    } finally { andamento.delete(pasta) }
+    } finally { andamento.delete(pasta); relogios.delete(pasta) }
   }
 
   async function exclusivo(pasta, fn) {
@@ -548,8 +580,9 @@ function criarPrototipo({ raiz, disparo }) {
         const antes = ler(pasta)
         if (antes.versoes.length) return antes // nunca refaz por cima
         const nome = String(obraNome ?? '')
+        const inicio = Date.now()
         const mapa = lerMapa(pasta) ?? await fazerMapa(pasta, nome, relato, estiloValido(estilo))
-        return fazerPintura(pasta, nome, prepararEstilo(pasta, estilo), mapa)
+        return fazerPintura(pasta, nome, prepararEstilo(pasta, estilo), mapa, inicio)
       })
     },
 
@@ -557,7 +590,11 @@ function criarPrototipo({ raiz, disparo }) {
     progresso(pasta) {
       pasta = String(pasta)
       const a = andamento.get(pasta)
-      if (a) return { fase: a.fase, mapa: a.mapa.map((t) => ({ ...t })), telas: a.telas.map((t) => ({ ...t })) }
+      if (a) {
+        const tempo = tempoDe(pasta)
+        if (tempo) for (const l of tempo.lotes) delete l.ids // só números para a tela
+        return { fase: a.fase, mapa: a.mapa.map((t) => ({ ...t })), telas: a.telas.map((t) => ({ ...t })), ...(tempo ? { tempo } : {}) }
+      }
       // Parado com o mapa pronto e nada desenhado ainda (esperando o estilo), ou pintura que parou no meio: o mapa e as telas
       // já prontas continuam visíveis; parado = a pintura tinha começado (ela continua sozinha quando der).
       let desenhado = true

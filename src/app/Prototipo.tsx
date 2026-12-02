@@ -275,8 +275,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const retomou = useRef(false)
   /** Espia o trabalho em segundo plano por até `ms`: a fase, se ele aparecer; senão null. */
   const esperarFase = async (ms: number): Promise<NonNullable<ProgressoProto['fase']> | null> => {
-    const ate = Date.now() + ms
-    while (Date.now() < ate) {
+    for (let i = 0; i < Math.ceil(ms / 1500); i++) {
       const a = await prototipo.progresso?.(obra.pasta).catch(() => null)
       if (a?.fase) return a.fase
       await new Promise((r) => setTimeout(r, 1500))
@@ -478,7 +477,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
 
       {desenhando && (
         <section className="at-proto__palco at-proto__palco--obra" aria-label="Telas sendo desenhadas">
-          <Trabalhando titulo="O Claude está desenhando as telas" segundos={480} andamento={prototipo.progresso ? (seg) => andamentoDoDesenho({ segundos: seg, total: mapaAoVivo.length, prontas: mapaAoVivo.filter((m) => prontasAoVivo.has(m.id)).length, segundosAteMapa: mapaSaiuEm.current }) : undefined} etapas={['Lendo tudo o que você contou', 'Montando o mapa de telas: nada do que você falou fica de fora', 'Desenhando as telas, em lotes, no seu estilo', 'Ligando as telas entre si para dar para navegar', 'Caprichando nos detalhes e conferindo tudo']} />
+          <Trabalhando titulo="O Claude está desenhando as telas" segundos={480} andamento={prototipo.progresso ? (seg) => { const prontas = mapaAoVivo.filter((m) => prontasAoVivo.has(m.id)).length; return andamento?.tempo ? andamentoDoDesenho({ agoraMs: Date.now(), total: mapaAoVivo.length, prontas, tempo: andamento.tempo }) : andamentoDoDesenho({ segundos: seg, total: mapaAoVivo.length, prontas, segundosAteMapa: mapaSaiuEm.current }) } : undefined} etapas={['Lendo tudo o que você contou', 'Montando o mapa de telas: nada do que você falou fica de fora', 'Desenhando as telas, em lotes, no seu estilo', 'Ligando as telas entre si para dar para navegar', 'Caprichando nos detalhes e conferindo tudo']} />
           <p className="at-proto__ja-contou">Você já contou a sua ideia na etapa 1. Aqui é só acompanhar: as telas aparecem uma a uma e, quando ficarem prontas, você navega e pede o que quiser mudar.</p>
           {mapaAoVivo.length > 0
             ? <ul className="at-proto__galeria" aria-label="Mapa de telas">
