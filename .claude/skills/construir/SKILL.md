@@ -68,7 +68,7 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 4. Se o STATUS for parcial ou bloqueado, registre a pendência e decida (ou pergunte) antes de seguir. Se o bloqueio for **externo** (billing, cota, serviço fora do ar), não pare: siga a seção "Bloqueios externos".
 
 ### Etapa 3 — Revisar e testar (subagente independente)
-1. Descubra quem revisa: `node .claude/hooks/revisores.cjs <base>` (lê só a lista de arquivos do diff). O `qa` vale sempre; `seguranca` e `desempenho` só quando a lista disser. Chame **em paralelo** (na mesma mensagem) os revisores da lista, cada um com a mesma entrada:
+1. Descubra quem revisa: `node .claude/hooks/revisores.cjs <base> --milestone N` (lê só a lista de arquivos do diff). O `qa` vale sempre; `seguranca` e `desempenho` só quando a lista disser. **Via expressa**: se a resposta for `fiscal` ou `fiscal seguranca` (conserto pequeno marcado pelo Atlas e diff pequeno de verdade), chame só esses; o aprovado deles com o CI verde basta para a medição, e achados baixos vão para `Notas:` sem nova rodada. Chame **em paralelo** (na mesma mensagem) os revisores da lista, cada um com a mesma entrada:
    `Revise o Milestone N. Base <base>, branch feat/mN-…, PR #n. Itens: <lista>. Tela: <tela: do milestone, se houver>.`
    - `qa`: revisão somente leitura do diff `<base>...HEAD`, roda o projeto, testa o comportamento real e compara com o protótipo quando o milestone mexe em telas. Se o milestone mexer em várias telas, chame um `qa` por tela, cada um só com a sua.
    - `seguranca`: ataques, vazamento de dados, permissões e isolamento entre clientes, segredos e dependências, no que o milestone mudou.
@@ -147,7 +147,7 @@ A escolha volta para você junto com o `/construir` ("O cliente escolheu: …"):
 
 ## Cuidados
 - Nunca faça merge com CI vermelho, force push ou pule hooks (`--no-verify`).
-- Nunca marque tarefa como feita sem aprovação dos revisores chamados na etapa 3 (o `qa` sempre).
+- Nunca marque tarefa como feita sem aprovação dos revisores chamados na etapa 3 (o `qa` sempre, menos na via expressa, em que o `revisores.cjs` responde só `fiscal`).
 - Nunca leia o código você mesmo para "conferir rápido"; para isso existe o `qa`.
 - **Produção só pela skill `entregar`.** Antes de qualquer deploy de produção (`vercel --prod`, migrations no banco de produção, domínio próprio) ou envio às lojas (`eas submit`, TestFlight, Google Play), feito por você, pelo `implementador` ou pelo `plantonista`, leia `.claude/skills/entregar/SKILL.md`. Se ela abrir com "Entregar — ainda travado", a licença ainda não libera a entrega: não publique; a tarefa do PLAN vira bloqueio externo no livro de ocorrências, com o motivo "entrega em produção travada" e a data que a skill informa, e a obra segue com o resto. Prévia e testes estão sempre liberados.
 - Antes de cada ação difícil de desfazer (push, merge, apagar branch), escreva `⏩ Auto: <ação>` no automático.

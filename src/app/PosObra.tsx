@@ -324,7 +324,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             <span className="at-pos__plano-rot">O CLAUDE ENTENDEU ASSIM</span>
             <p>{plano.entendi}</p>
             <ol>{plano.passos.map((p) => <li key={p}>{p}</li>)}</ol>
-            <span className="at-pos__plano-min">Leva cerca de {plano.minutos} minutos. O sistema no ar só muda quando você aprovar.</span>
+            <span className="at-pos__plano-min">{plano.pequeno ? 'Conserto pequeno: vai pela via expressa. ' : ''}Leva cerca de {plano.minutos} minutos. O sistema no ar só muda quando você aprovar.</span>
             {plano.avisoCelular && (
               // Quadro AvisosPedir (29/11/2026): o canal padrão é grátis e não pede conta nova; o WhatsApp oficial é à parte.
               <div className="at-pos__aviso" role="note" aria-label="Aviso no celular">

@@ -44,6 +44,8 @@ export interface PlanoPosObra {
   avisoCelular?: boolean
   /** A mudança muda o que a pessoa vê ou clica: o Atlas desenha antes de construir (Luiz, 01/12/2026). */
   mexeNaTela?: boolean
+  /** Conserto pequeno (02/12/2026): vai pela via expressa (só o fiscal confere, quando o diff for pequeno de verdade). */
+  pequeno?: boolean
   /** "Está assim, pode construir": a prévia aprovada (a versão desenhada do protótipo). */
   previa?: { versao: number }
   /** Correção pedida na Ajuda do Atlas: vem antes dos outros pendentes e, com a obra trabalhando, espera na fila (01/12/2026). */
