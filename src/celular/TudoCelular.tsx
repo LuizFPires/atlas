@@ -254,7 +254,11 @@ export function CartaoNoAr({ noar, ligado, pedir, onContas }: { noar: NoArCelula
         <a className="cel-link" href={noar.endereco} target="_blank" rel="noopener noreferrer">{noar.endereco.replace(/^https:\/\//, '')} ↗</a>
         {noar.novidade
           ? <><span className="cel-momento__txt">Tem mudança nova pronta que ainda não está no ar.</span><button type="button" className="cel-botao" disabled={indo} onClick={() => colocar(noar.nome ?? '')}>Publicar a versão nova</button></>
-          : <span className="cel-sub">Tudo o que está pronto já está no ar.</span>}
+          : <>
+            <span className="cel-sub">Tudo o que está pronto já está no ar.</span>
+            {/* Guilherme (02/12/2026): igual ao "Publicar agora ↑" do computador, para obra já publicada (publica o que está pronto, nunca o que está pela metade). */}
+            <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, 'Pedido enviado: o Atlas publica de novo o que está pronto.')}>Publicar agora</button>
+          </>}
       </>}
       {noar.fase === 'parado' && <>
         <b className="cel-momento__tit">A obra está pronta. Falta colocar no ar.</b>
