@@ -247,8 +247,8 @@ export async function liberarCortesia(d: DepsAdmin, jwt: string, a: { email: unk
  * Devolve também o link (o mesmo do e-mail) para o gestor copiar: o e-mail pode cair no spam (Luiz, 26/11/2026). Ele sai mesmo
  * se o envio falhar; só não sai se o link nem chegou a ser gerado.
  */
-async function enviarEmailCortesia(d: DepsAdmin, email: string, validade: Date, nome?: string, idioma?: 'en'): Promise<{ email_enviado: boolean; link: string | null }> {
-  if (!d.enviarCortesia) return { email_enviado: false, link: null }
+async function enviarEmailCortesia(d: DepsAdmin, email: string, validade: Date, nome?: string, idioma?: 'en', semEmail = false): Promise<{ email_enviado: boolean; link: string | null }> {
+  if (!d.enviarCortesia && !semEmail) return { email_enviado: false, link: null }
   let etapa = 'gerar_link'
   let link: string | null = null
   try {
@@ -256,6 +256,8 @@ async function enviarEmailCortesia(d: DepsAdmin, email: string, validade: Date, 
     const { token, expira_em, registro } = await prepararLink(d, email)
     await d.store.trocarLinks(registro, d.agora())
     link = d.linkInstalar ? d.linkInstalar(token, idioma) : null
+    // Link sem e-mail (Luiz, 02/12/2026): o gestor copia e manda pelo WhatsApp; nenhum e-mail sai.
+    if (semEmail || !d.enviarCortesia) return { email_enviado: false, link }
     etapa = 'enviar'
     await d.enviarCortesia(email, { token, expira_em, validade_em: validade, nome: nome && nome !== 'Convidado' ? nome : undefined, ...(idioma ? { idioma } : {}) })
     return { email_enviado: true, link }
@@ -268,7 +270,7 @@ async function enviarEmailCortesia(d: DepsAdmin, email: string, validade: Date, 
 }
 
 /** Reenvia o e-mail da cortesia (novo link de uso único; o anterior continua valendo até vencer ou ser usado). Exige cortesia ativa e dentro do prazo. */
-export async function reenviarCortesia(d: DepsAdmin, jwt: string, a: { email: unknown }) {
+export async function reenviarCortesia(d: DepsAdmin, jwt: string, a: { email: unknown; sem_email?: unknown }) {
   await adminLogado(d, jwt)
   const email = typeof a.email === 'string' ? norm(a.email) : ''
   if (email.length > 254 || !EMAIL_RE.test(email)) throw new ErroRegra('email_invalido', 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.', 400)
@@ -278,7 +280,7 @@ export async function reenviarCortesia(d: DepsAdmin, jwt: string, a: { email: un
     throw new ErroRegra('sem_cortesia', 'Não há uma cortesia ativa para esse e-mail. Libere a cortesia primeiro.', 404)
   }
   const idioma = (await d.store.idiomaDaLicenca(lic.id)) === 'en' ? 'en' as const : undefined
-  return { ok: true, ...(await enviarEmailCortesia(d, email, lic.validade_em, cli.nome_tratamento ?? undefined, idioma)) }
+  return { ok: true, ...(await enviarEmailCortesia(d, email, lic.validade_em, cli.nome_tratamento ?? undefined, idioma, a.sem_email === true)) }
 }
 
 /** Até quantos dias depois de vencer a cortesia ainda aparece na lista (para renovar e mandar um link novo). */
