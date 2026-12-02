@@ -214,6 +214,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       setErro(PAROU)
     }
     let refazer = false
+    let semResposta = 0 // espiadas seguidas sem resposta (uma só pode ser um tropeço da leitura; luizfsap, 02/12/2026)
     await new Promise<void>((fim) => {
       const t = setInterval(() => {
         void (async () => {
@@ -221,12 +222,13 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           const e = await prototipo.estado(obra.pasta).catch(() => null)
           if (e?.versoes.length) { clearInterval(t); mostrarPrimeiras(e); fim(); return }
           const a = await prototipo.progresso?.(obra.pasta).catch(() => null)
+          semResposta = a ? 0 : semResposta + 1
           if (a?.fase === 'mapa' && !a.parado && prototipo.pintar) { clearInterval(t); fim(); void seguirSegundoPlano('mapa') }
           else if (a?.fase === 'mapa' && a.parado) setErro(PAROU) // o Atlas tenta de novo sozinho (a cada 2 min); segue acompanhando
           else if (a?.fase === 'pintando') setErro('')
           // O trabalho em segundo plano morreu (ex.: o Claude falhou). Luiz (28/11/2026): não pede para contar de novo; desenha
           // de novo a partir do que o cliente já contou (prototipo/relato.md segue junto no pedido). Só pede o relato se falhar.
-          else if (!a) { clearInterval(t); refazer = true; fim() }
+          else if (!a && semResposta >= 4) { clearInterval(t); refazer = true; fim() } // ~6 s sem notícia: aí sim sumiu
         })()
       }, 1500)
     })
@@ -271,6 +273,16 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
 
   // Desenha a partir do relato. Sem um dos 3 estilos (veio de "Já tenho a minha identidade visual"): o Claude segue o design-system.md.
   const retomou = useRef(false)
+  /** Espia o trabalho em segundo plano por até `ms`: a fase, se ele aparecer; senão null. */
+  const esperarFase = async (ms: number): Promise<NonNullable<ProgressoProto['fase']> | null> => {
+    const ate = Date.now() + ms
+    while (Date.now() < ate) {
+      const a = await prototipo.progresso?.(obra.pasta).catch(() => null)
+      if (a?.fase) return a.fase
+      await new Promise((r) => setTimeout(r, 1500))
+    }
+    return null
+  }
   const desenhar = async () => {
     setPedeRelato(false)
     setPronto(false)
@@ -297,6 +309,11 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     } catch (x) {
       // 'ocupado' = o Atlas já está desenhando esta obra em segundo plano (ex.: retomou sozinho): acompanha, sem erro.
       if (/\bocupado\b/.test(x instanceof Error ? x.message : String(x))) { if (espiar) clearInterval(espiar); void seguirSegundoPlano('mapeando'); return }
+      // O Atlas já religou o desenho sozinho em segundo plano? Então acompanha em vez de dizer que parou (luizfsap, 02/12/2026).
+      if (retomou.current) {
+        const volta = await esperarFase(15_000)
+        if (volta) { if (espiar) clearInterval(espiar); retomou.current = false; void seguirSegundoPlano(volta); return }
+      }
       setErro(retomou.current ? 'O desenho das telas parou duas vezes. Conte de novo o que você imagina e o Atlas tenta outra vez.' : recadoDoErroProto(x)); retomou.current = false; setPedeRelato(true)
     }
     if (espiar) clearInterval(espiar); setDesenhando(false); setAndamento(null); setPronto(true)

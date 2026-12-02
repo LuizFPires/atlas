@@ -385,10 +385,51 @@ test('o trabalho em segundo plano sumiu (o Claude falhou): desenha de novo do qu
     desenhar,
   }
   render(<TemaProvider><Prototipo vistaInicial="navegar" obra={{ nome: 'To Live Tickets', pasta: 'tolive' }} estilo={null} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
-  await vi.waitFor(() => expect(desenhar).toHaveBeenCalledWith('tolive', 'To Live Tickets', null, ''), { timeout: 5000 })
+  // 02/12/2026: só depois de ~6 s sem notícia (uma espiada falhando não é "sumiu").
+  await vi.waitFor(() => expect(desenhar).toHaveBeenCalledWith('tolive', 'To Live Tickets', null, ''), { timeout: 10000 })
   expect(await screen.findByRole('button', { name: /Telas aprovadas: abrir as contas/ }, { timeout: 5000 })).toBeInTheDocument()
   expect(screen.queryByText(/Conte de novo/)).toBeNull()
-})
+}, 20000)
+
+// Luiz (02/12/2026, luizfsap): a tela disse "O desenho das telas parou duas vezes" com o mapa ainda saindo; voltando à tela, seguia
+// trabalhando. Uma espiada que falha por um instante não é "o trabalho morreu".
+test('uma espiada que falha por um instante não vira "parou": segue acompanhando, sem desenhar de novo nem pedir o relato', async () => {
+  const TELA = { id: 'inicio', nome: 'Início', html: '<div>oi</div>' }
+  let n = 0
+  let pronto = false
+  const desenhar = vi.fn(async () => { throw new Error('relato-vazio') })
+  const p: PontePrototipo = {
+    ...prototipoIndisponivel,
+    async estado() { return pronto ? { versoes: [{ numero: 1, resumo: 'Primeiras telas', telas: [TELA] }], atual: 1 } : { versoes: [], atual: 0 } },
+    async progresso() { n++; return n === 3 ? null : { fase: 'mapeando', mapa: [], telas: [] } }, // 1 espiada sem resposta no meio
+    desenhar,
+  }
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={{ nome: 'Orçamentos de drinks', pasta: 'drinks' }} estilo={null} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+  expect(await screen.findByRole('status', { name: 'O Claude está desenhando as telas' })).toBeInTheDocument()
+  await new Promise((r) => setTimeout(r, 5000))
+  expect(desenhar).not.toHaveBeenCalled()
+  expect(screen.queryByText(/parou duas vezes|Conte de novo/)).toBeNull()
+  pronto = true
+  expect(await screen.findByRole('button', { name: /Telas aprovadas: abrir as contas/ }, { timeout: 4000 })).toBeInTheDocument()
+}, 15000)
+
+test('redesenhar sozinho falhou mas o Atlas já está desenhando de novo em segundo plano: acompanha, sem "parou duas vezes"', async () => {
+  const TELA = { id: 'inicio', nome: 'Início', html: '<div>oi</div>' }
+  let n = 0
+  let pronto = false
+  const p: PontePrototipo = {
+    ...prototipoIndisponivel,
+    async estado() { return pronto ? { versoes: [{ numero: 1, resumo: 'Primeiras telas', telas: [TELA] }], atual: 1 } : { versoes: [], atual: 0 } },
+    // sumiu de verdade por um tempo (o Atlas religou o desenho sozinho) e depois volta a aparecer
+    async progresso() { n++; return n === 1 || n > 8 ? { fase: 'mapeando', mapa: [], telas: [] } : null },
+    async desenhar() { throw new Error('relato-vazio') },
+  }
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={{ nome: 'Orçamentos de drinks', pasta: 'drinks' }} estilo={null} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+  await new Promise((r) => setTimeout(r, 9000))
+  expect(screen.queryByText(/parou duas vezes/)).toBeNull()
+  pronto = true
+  expect(await screen.findByRole('button', { name: /Telas aprovadas: abrir as contas/ }, { timeout: 5000 })).toBeInTheDocument()
+}, 20000)
 
 test('"Desenhar as telas" com o Atlas já desenhando esta obra (ocupado): acompanha em vez de dar erro', async () => {
   const TELA = { id: 'inicio', nome: 'Início', html: '<div>oi</div>' }
