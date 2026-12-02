@@ -78,6 +78,9 @@ export interface AdminApi {
   listarCortesias(): Promise<Resp<{ cortesias: CortesiaAtiva[] }>>
   /** Reenvia o e-mail da cortesia (novo link de instalação). Erro claro se não houver cortesia ativa para o e-mail. */
   reenviarCortesia(email: string, semEmail?: boolean): Promise<Resp<{ email_enviado: boolean; link?: string | null }>>
+  /** Canal de teste (revisão geral, 02/12/2026): quem recebe as versões novas do Atlas antes de todos. */
+  testadores(): Promise<Resp<{ testadores: { email: string; nome: string }[] }>>
+  definirTestador(email: string, ligado: boolean): Promise<Resp<{ email: string; ligado: boolean }>>
   /** Teste grátis: sem argumentos só lê; com `ativa`/`dias` liga, desliga ou ajusta (1 a 30 dias). O servidor valida de novo. */
   degustacao(mudanca?: { ativa?: boolean; dias?: number }): Promise<Resp<{ ativa: boolean; dias: number }>>
   /** Domínios de e-mail descartável bloqueados no teste grátis (a lista que o gestor edita). */
@@ -228,6 +231,12 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       const e = email.trim().toLowerCase()
       if (!EMAIL_RE.test(e)) return Promise.resolve({ ok: false, mensagem: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.' })
       return servidor<{ email_enviado: boolean; link?: string | null }>('/admin/cortesia/reenviar', semEmail ? { email: e, sem_email: true } : { email: e })
+    },
+    testadores: () => servidor<{ testadores: { email: string; nome: string }[] }>('/admin/testadores'),
+    definirTestador(email, ligado) {
+      const e = email.trim().toLowerCase()
+      if (!EMAIL_RE.test(e)) return Promise.resolve({ ok: false, mensagem: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.' })
+      return servidor<{ email: string; ligado: boolean }>('/admin/testadores/definir', { email: e, ligado })
     },
     degustacao: (mudanca = {}) => servidor<{ ativa: boolean; dias: number }>('/admin/degustacao', mudanca),
     dominios: () => servidor<{ dominios: DominioBloqueado[] }>('/admin/dominios'),

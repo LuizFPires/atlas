@@ -121,6 +121,7 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     }
   }
   const ok = <T extends object>(v: T) => Promise.resolve({ ok: true as const, ...v })
+  const testadores = new Set<string>() // demonstração: canal de teste
   return {
     logado: () => true,
     entrar: () => ok({}),
@@ -134,6 +135,8 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
       return ok({ ja_liberada: ja })
     },
     resolverOcorrencia(id) { atencao = atencao.filter((a) => a.id !== id); return ok({}) },
+    testadores: () => ok({ testadores: [...testadores].map((email) => ({ email, nome: email.split('@')[0] })) }),
+    definirTestador(email, ligado) { const e = email.trim().toLowerCase(); if (ligado) testadores.add(e); else testadores.delete(e); return ok({ email: e, ligado }) },
     listarCortesias() {
       const cortesias = clientes
         .filter((x) => x.tipo === 'cortesia' && x.validade_em && new Date(x.validade_em).getTime() > agora - 90 * 86400_000)

@@ -26,6 +26,10 @@ export class StoreMemoria implements Store {
   async clientePorEmail(e: string) { return this.clientes.find((c) => c.email_compra === e) ?? null }
   async licencaDoCliente(id: string) { return this.licencas.find((l) => l.cliente_id === id) ?? null }
   async licencaPorId(id: string) { return this.licencas.find((l) => l.id === id) ?? null }
+  noCanalTeste = new Set<string>()
+  canalTeste = async (licencaId: string): Promise<boolean> => this.noCanalTeste.has(licencaId)
+  async definirCanalTeste(licencaId: string, ligado: boolean) { if (ligado) this.noCanalTeste.add(licencaId); else this.noCanalTeste.delete(licencaId) }
+  async licencasNoCanalTeste() { return [...this.noCanalTeste] }
   async salvarLicenca(l: Licenca) { const i = this.licencas.findIndex((x) => x.id === l.id); this.licencas[i] = l }
   /** Equivale ao UPDATE condicional: sem await, então é atômico. Troca o objeto (quem segurava o antigo continua com a cópia velha). */
   async atualizarLicencaSe(id: string, set: Partial<Omit<Licenca, 'id' | 'cliente_id'>>, c: CondicaoLicenca) {

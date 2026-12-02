@@ -217,3 +217,21 @@ describe('admin — ações (auditadas, sem IDOR)', () => {
     expect(JSON.stringify(cadastros)).not.toMatch(/auth_user_id|auth-ana/)
   })
 })
+
+// Item 3 da revisão geral (Luiz, 02/12/2026): o gestor escolhe quem recebe as versões novas antes de todos.
+describe('admin — canal de teste', () => {
+  it('marca e tira testador pelo e-mail; a lista mostra quem está; só o admin mexe', async () => {
+    const a = await montarAdmin()
+    const ana = a.store.clientes.find((c) => c.id === 'c1')!.email_compra
+    expect((await chamar(a.ctx(), '/admin/testadores/definir', JWT_ANA, { email: ana, ligado: true })).status).toBe(403)
+    const r = await chamar(a.ctx(), '/admin/testadores/definir', JWT_LUIZ, { email: ana.toUpperCase(), ligado: true })
+    expect(r.status).toBe(200)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const lista = async () => ((await (await chamar(a.ctx(), '/admin/testadores', JWT_LUIZ)).json()) as any).testadores
+    expect(await lista()).toEqual([{ email: ana, nome: expect.any(String) }])
+    await chamar(a.ctx(), '/admin/testadores/definir', JWT_LUIZ, { email: ana, ligado: false })
+    expect(await lista()).toEqual([])
+    const ninguem = await chamar(a.ctx(), '/admin/testadores/definir', JWT_LUIZ, { email: 'ninguem@x.com', ligado: true })
+    expect(ninguem.status).toBe(404)
+  })
+})

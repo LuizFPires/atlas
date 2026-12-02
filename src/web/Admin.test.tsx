@@ -650,3 +650,31 @@ describe('teste grátis (degustação) no painel', () => {
     expect(within(sec).getByText('Desligado')).toBeInTheDocument()
   })
 })
+
+// Item 3 da revisão geral (Luiz, 02/12/2026): versão nova vai primeiro para os testadores.
+describe('aba Versão de teste', () => {
+  it('lista quem recebe a versão nova antes, adiciona pelo e-mail e tira', async () => {
+    sessionStorage.setItem(CHAVE_SESSAO_ADMIN, 'jwt-luiz')
+    let lista = [{ email: 'guilherme@x.com', nome: 'Guilherme' }]
+    const { api, chamadas } = ambiente((url, init) => {
+      if (url.endsWith('/admin/testadores')) return resp({ ok: true, testadores: lista })
+      if (url.endsWith('/admin/testadores/definir')) {
+        const b = JSON.parse(String(init?.body))
+        lista = b.ligado ? [...lista, { email: b.email, nome: 'Elias' }] : lista.filter((t) => t.email !== b.email)
+        return resp({ ok: true, email: b.email, ligado: b.ligado })
+      }
+      return url.endsWith('/admin/cortesias') ? resp({ ok: true, cortesias: [] }) : undefined
+    })
+    montar(api)
+    await irParaAcoes()
+    await userEvent.click(screen.getByRole('tab', { name: 'Versão de teste' }))
+    const sec = await screen.findByRole('region', { name: 'Versão de teste' })
+    expect(await within(sec).findByText('guilherme@x.com')).toBeInTheDocument()
+    await userEvent.type(within(sec).getByLabelText('E-mail do testador'), 'elias@x.com')
+    await userEvent.click(within(sec).getByRole('button', { name: 'Adicionar' }))
+    expect(await within(sec).findByText('elias@x.com')).toBeInTheDocument()
+    await userEvent.click(within(sec).getByRole('button', { name: 'Tirar guilherme@x.com' }))
+    await waitFor(() => expect(within(sec).queryByText('guilherme@x.com')).toBeNull())
+    expect(chamadas.some((x) => x.url.endsWith('/admin/testadores/definir'))).toBe(true)
+  })
+})

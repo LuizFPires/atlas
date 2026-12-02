@@ -145,33 +145,41 @@ jobs:
           # Cria o bucket privado na primeira vez (se já existe, o Supabase responde que é duplicado e seguimos).
           curl -sS -o bucket.json -w 'Criar bucket: HTTP %{http_code}\n' "${auth[@]}" -H 'Content-Type: application/json' -d '{"id":"instalador","name":"instalador","public":false}' "$base/bucket"
           arquivo=$(ls release/Atlas-Instalador-TESTE-*.exe | head -1)
-          codigo=$(curl -sS -o envio.json -w '%{http_code}' -X POST "${auth[@]}" -H 'Content-Type: application/octet-stream' -H 'x-upsert: true' --data-binary "@$arquivo" "$base/object/instalador/Atlas-Instalador.exe")
-          echo "Enviar arquivo: HTTP $codigo"
-          if [ "$codigo" != "200" ]; then
-            cat envio.json; echo
-            [ "$codigo" = "413" ] && echo "::error::O Supabase recusou pelo tamanho. Aumente o limite de tamanho de arquivo nas configuracoes do Storage (o instalador tem mais de 100 MB)."
-            exit 1
-          fi
+          versao=$(node -p "require('./package.json').version")
+          # Canal de teste (revisão geral, 02/12/2026): a versão nova vai para teste/ (só os testadores marcados no admin recebem) e
+          # para versoes-windows/<versao>/ (de onde scripts/promover-versao.cjs a libera para todos depois de algumas horas).
+          # A raiz (o instalador da página e a atualização de todos) só muda pela liberação.
+          for destino in teste "versoes-windows/$versao"; do
+            codigo=$(curl -sS -o envio.json -w '%{http_code}' -X POST "${auth[@]}" -H 'Content-Type: application/octet-stream' -H 'x-upsert: true' --data-binary "@$arquivo" "$base/object/instalador/$destino/Atlas-Instalador.exe")
+            echo "Enviar arquivo para $destino: HTTP $codigo"
+            if [ "$codigo" != "200" ]; then
+              cat envio.json; echo
+              [ "$codigo" = "413" ] && echo "::error::O Supabase recusou pelo tamanho. Aumente o limite de tamanho de arquivo nas configuracoes do Storage (o instalador tem mais de 100 MB)."
+              exit 1
+            fi
+          done
 
           # Atualização automática: o manifesto (versão + impressão digital sha512 + tamanho) vai DEPOIS do .exe, para nunca
           # apontar para um arquivo que ainda não subiu. O app confere a impressão digital antes de instalar.
           node -e "
             const fs = require('fs'), crypto = require('crypto')
             const b = fs.readFileSync(process.argv[1])
-            fs.writeFileSync('atualizacao.json', JSON.stringify({ versao: require('./package.json').version, sha512: crypto.createHash('sha512').update(b).digest('base64'), tamanho: b.length }))
+            fs.writeFileSync('atualizacao.json', JSON.stringify({ versao: require('./package.json').version, sha512: crypto.createHash('sha512').update(b).digest('base64'), tamanho: b.length, publicadoEm: new Date().toISOString() }))
           " "$arquivo"
           cat atualizacao.json; echo
-          codigo=$(curl -sS -o envio-manifesto.json -w '%{http_code}' -X POST "${auth[@]}" -H 'Content-Type: application/json' -H 'x-upsert: true' --data-binary @atualizacao.json "$base/object/instalador/atualizacao.json")
-          echo "Enviar manifesto da atualizacao: HTTP $codigo"
-          if [ "$codigo" != "200" ]; then cat envio-manifesto.json; echo; exit 1; fi
+          for destino in teste "versoes-windows/$versao"; do
+            codigo=$(curl -sS -o envio-manifesto.json -w '%{http_code}' -X POST "${auth[@]}" -H 'Content-Type: application/json' -H 'x-upsert: true' --data-binary @atualizacao.json "$base/object/instalador/$destino/atualizacao.json")
+            echo "Enviar manifesto para $destino: HTTP $codigo"
+            if [ "$codigo" != "200" ]; then cat envio-manifesto.json; echo; exit 1; fi
+          done
 
           # Confere como a página vai receber: endereço temporário baixa o arquivo inteiro, sem nenhuma credencial...
-          assinado=$(curl -sS "${auth[@]}" -H 'Content-Type: application/json' -d '{"expiresIn":600}' "$base/object/sign/instalador/Atlas-Instalador.exe" | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{process.stdout.write(JSON.parse(d).signedURL||'')}catch{}})")
+          assinado=$(curl -sS "${auth[@]}" -H 'Content-Type: application/json' -d '{"expiresIn":600}' "$base/object/sign/instalador/teste/Atlas-Instalador.exe" | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{process.stdout.write(JSON.parse(d).signedURL||'')}catch{}})")
           [ -n "$assinado" ] || { echo "::error::O Supabase nao devolveu o endereco temporario."; exit 1; }
           curl -sS -o baixado.exe -w 'Endereco temporario, sem credencial: HTTP %{http_code}, %{size_download} bytes\n' "$base$assinado"
           cmp baixado.exe "$arquivo" && echo "Arquivo baixado e identico ao gerado"
           # ...e o endereço direto, sem credencial, tem de ser negado (a pasta é privada).
-          direto=$(curl -sS -o /dev/null -w '%{http_code}' "$base/object/public/instalador/Atlas-Instalador.exe")
+          direto=$(curl -sS -o /dev/null -w '%{http_code}' "$base/object/public/instalador/teste/Atlas-Instalador.exe")
           echo "Endereco direto, sem credencial: HTTP $direto"
           if [ "$direto" = "200" ]; then echo "::error::A pasta do instalador esta PUBLICA no Supabase."; exit 1; fi
 

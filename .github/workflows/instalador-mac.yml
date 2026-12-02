@@ -148,14 +148,17 @@ jobs:
           [ -n "$SUPABASE_KEY" ] || { echo "::warning::Sem SUPABASE_SERVICE_ROLE_KEY: nada enviado."; exit 0; }
           base="$SUPABASE_URL/storage/v1"
           auth=(-H "Authorization: Bearer $SUPABASE_KEY" -H "apikey: $SUPABASE_KEY")
-          enviar() { c=$(curl -sS -o envio.json -w '%{http_code}' -X POST "${auth[@]}" -H "Content-Type: $3" -H 'x-upsert: true' --data-binary "@$1" "$base/object/instalador/$2"); echo "$2: HTTP $c"; [ "$c" = "200" ] || { cat envio.json; exit 1; }; }
+          versao=$(node -p "require('./package.json').version")
+          # Canal de teste (revisão geral, 02/12/2026): teste/ (só os testadores) e versoes-mac/<versao>/ (liberada para todos
+          # depois de algumas horas por scripts/promover-versao.cjs). A raiz só muda pela liberação.
+          enviar() { for d in teste "versoes-mac/$versao"; do c=$(curl -sS -o envio.json -w '%{http_code}' -X POST "${auth[@]}" -H "Content-Type: $3" -H 'x-upsert: true' --data-binary "@$1" "$base/object/instalador/$d/$2"); echo "$d/$2: HTTP $c"; [ "$c" = "200" ] || { cat envio.json; exit 1; }; done; }
           dmg=$(ls release/Atlas-*-mac.dmg | head -1); zip=$(ls release/Atlas-*-mac.zip | head -1)
           enviar "$dmg" Atlas.dmg application/octet-stream
           enviar "$zip" Atlas-mac.zip application/zip
           node -e "
             const fs = require('fs'), crypto = require('crypto')
             const b = fs.readFileSync(process.argv[1])
-            fs.writeFileSync('atualizacao-mac.json', JSON.stringify({ versao: require('./package.json').version, sha512: crypto.createHash('sha512').update(b).digest('base64'), tamanho: b.length }))
+            fs.writeFileSync('atualizacao-mac.json', JSON.stringify({ versao: require('./package.json').version, sha512: crypto.createHash('sha512').update(b).digest('base64'), tamanho: b.length, publicadoEm: new Date().toISOString() }))
           " "$zip"
           cat atualizacao-mac.json; echo
           enviar atualizacao-mac.json atualizacao-mac.json application/json
