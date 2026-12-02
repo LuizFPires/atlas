@@ -777,7 +777,7 @@ const powercfg = require('node:path').join(process.env.SystemRoot || 'C:\\Window
 const depsPreparar = {
   dadosApp: app.getPath('userData'), home: os.homedir(),
   baixar: async (url) => { const r = await fetch(url, { headers: { 'User-Agent': 'Atlas', Accept: '*/*' }, redirect: 'follow' }); if (!r.ok) throw new Error(`http-${r.status}`); return Buffer.from(await r.arrayBuffer()) },
-  rodar: (cmd, args, { timeoutMs } = {}) => rodarProcesso(cmd, args, { env: envMinimo(), timeoutMs }),
+  rodar: (cmd, args, { timeoutMs, pathExtra } = {}) => rodarProcesso(cmd, args, { env: envMinimo(pathExtra ? { PATH: `${pathExtra}${path.delimiter}${process.env.PATH || ''}` } : {}), timeoutMs }),
 }
 const prepararMac = process.platform === 'darwin' ? require('./adaptadores/preparar-mac.cjs').criarPrepararMac(depsPreparar)
   : process.platform === 'win32' ? require('./adaptadores/preparar-windows.cjs').criarPrepararWindows(depsPreparar) : null
