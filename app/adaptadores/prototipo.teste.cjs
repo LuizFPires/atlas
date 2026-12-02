@@ -705,3 +705,35 @@ test('andamento ao vivo: o mapa traz o aparelho de cada tela (celular ou computa
   await p.desenhar('obra', 'Colore', ESTILO, 'x')
   assert.deepEqual(visto.mapa, [{ id: 'app', nome: 'App', aparelho: 'celular' }, { id: 'painel', nome: 'Painel', aparelho: 'computador' }])
 })
+
+// Revisão geral (Luiz, 02/12/2026; print "código: ocupado"): pedido do cliente que chega enquanto outro roda na mesma obra
+// espera a vez, em vez de dar erro. Vale para o computador, o celular e o "Testar a ideia".
+test('pedido de mudança durante outro na mesma obra: espera a vez e é feito (sem "ocupado")', async () => {
+  const raiz = tmp(); fs.mkdirSync(path.join(raiz, 'obra'))
+  let soltar = null
+  let n = 0
+  const executar = async () => {
+    n++
+    if (n === 3) await new Promise((ok) => { soltar = ok }) // o 1º ajuste demora
+    const r = n <= 2 ? (n === 1 ? { telas: [{ id: 'inicio', nome: 'Início' }] } : { telas: [tela('inicio')] }) : resp(n)
+    return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(r) }), erro: '' }
+  }
+  const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+  const p = criarPrototipo({ raiz, disparo, esperaVezMs: 5 })
+  await p.desenhar('obra', 'B', ESTILO, 'x')
+  const primeiro = p.ajustar('obra', 'troque a cor')
+  await new Promise((ok) => setTimeout(ok, 20))
+  const segundo = p.ajustar('obra', 'aumente o botão')
+  await new Promise((ok) => setTimeout(ok, 30))
+  soltar()
+  const [a, b] = await Promise.all([primeiro, segundo])
+  assert.equal(a.estado.atual, 2)
+  assert.equal(b.estado.atual, 3, 'o segundo foi feito depois do primeiro')
+})
+
+test('desenho em segundo plano continua recusando duas vezes a mesma obra (a tela acompanha o que já roda)', async () => {
+  const { p } = montar()
+  const um = p.desenhar('obra', 'B', ESTILO, 'x')
+  await assert.rejects(p.desenhar('obra', 'B', ESTILO, 'x'), /ocupado/)
+  await um
+})

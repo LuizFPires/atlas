@@ -508,13 +508,14 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       }
       const correcao = plano.correcao === true
       try { return await registrar(pasta, p, pl, { desenho, correcao }) } catch (e) {
-        // Correção pela Ajuda (Luiz, 01/12/2026) com a obra trabalhando: espera na fila; o vigia aplica quando a linha parar.
-        if (!correcao || !e || e.message !== 'ja-rodando') throw e
+        // Com a obra trabalhando, o pedido espera na fila e o vigia aplica quando a linha parar: a correção pela Ajuda (Luiz,
+        // 01/12/2026) e, desde a revisão geral (02/12/2026), qualquer pedido de mudança (antes dava "ja-rodando").
+        if (!e || e.message !== 'ja-rodando') throw e
         const fila = lerFila(pasta)
         if (fila.length >= 5) throw e
         garantirSubpasta(raiz, pasta, 'posobra')
-        gravarAtomico(arquivoFila(pasta), JSON.stringify([...fila, { pedido: p, plano: pl, criadoEm: agora().toISOString() }]) + '\n')
-        return { id: '', nome: umaLinha(p.texto, 40) || 'Correção', naFila: true }
+        gravarAtomico(arquivoFila(pasta), JSON.stringify([...fila, { pedido: p, plano: pl, correcao, ...(desenho ? { desenho } : {}), criadoEm: agora().toISOString() }]) + '\n')
+        return { id: '', nome: umaLinha(p.texto, 40) || (correcao ? 'Correção' : 'Mudança'), naFila: true }
       }
     },
 
@@ -533,7 +534,9 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       let p
       try { p = pedidoValido(pasta, primeira.pedido) } catch { gravarAtomico(arquivoFila(pasta), JSON.stringify(resto) + '\n'); return false }
       const pl = { ...primeira.plano, contasNovas: contasNovasDe(primeira.plano && primeira.plano.contasNovas) }
-      try { await registrar(pasta, p, pl, { correcao: true }) } catch (e) {
+      // Fila antiga (antes de 02/12/2026) só tinha correção: sem o campo, é correção.
+      const comoCorrecao = primeira.correcao !== false
+      try { await registrar(pasta, p, pl, { correcao: comoCorrecao, ...(primeira.desenho ? { desenho: primeira.desenho } : {}) }) } catch (e) {
         // Passageiro (obra trabalhando, Claude fora, cota): fica na fila e tenta de novo. O resto não vai passar: sai e avisa.
         if (e && /^(ja-rodando|claude-)/.test(String(e.message))) throw e
         gravarAtomico(arquivoFila(pasta), JSON.stringify(resto) + '\n')
