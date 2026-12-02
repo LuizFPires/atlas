@@ -184,10 +184,11 @@ const en: TextosVendas = {
   duvidasCab: { mono: 'Questions', titulo: 'Questions from people who have never coded' },
   duvidas: [
     { p: 'Do I need to know how to code?', chip: 'Made for people who don’t code', r: 'No. Atlas was designed precisely for people who have never coded and want their own software. It’s the easy way to use Claude Code, the AI that programs: you talk, approve and follow along, and the AI writes the code.' },
+    { p: 'Can I cancel anytime?', r: 'Yes, anytime, with no fees and no lock-in. You cancel on your own, in your account, in a few clicks. In the first 7 days, we refund everything. After that, billing stops and you keep using it until the end of the period you already paid for: on monthly, until the end of the month; on yearly, until the end of the paid year. The code of your projects stays yours.' },
     { p: 'How long does a project take?', r: 'Simple software is usually ready in a few days. Atlas shows you the estimate before it starts.' },
-    { p: 'Does my computer need to stay on?', r: 'Yes, during the build. It’s the job site. You follow everything from your phone.' },
+    { p: 'Does my computer need to stay on?', r: 'Not all the time. The build moves forward while it’s on, but if you turn it off nothing is lost: when you turn it back on and open Atlas, it picks up where it left off. And once your software is live, it works on the internet even with your computer off.' },
     { p: 'Do I own the software?', r: 'Yes. The code lives in your account and stays yours even if you stop using Atlas one day.' },
-    { p: 'When does my software go live?', r: 'You build and preview everything from day one. Publishing with your own address and to the app stores unlocks on day 8 after purchase, once the 7-day refund window ends.' },
+    { p: 'When does my software go live?', r: 'Whenever you want. From day one, Atlas delivers working software for you and your team to use inside your company, without publishing anything. To go live, with your own address and in the app stores, just ask when it’s ready: publishing unlocks from day 8 after purchase, when the 7-day withdrawal period ends.' },
     { p: 'What if I want to change something later?', r: 'Just ask in your own words. Atlas shows what will change and only publishes when you approve.' },
     { p: 'Will it run on my computer?', r: 'It runs on Windows 10 or 11 and on Mac, with an internet connection. The installer checks everything for you.' },
   ],

@@ -71,11 +71,23 @@ test('perto do preço: o Atlas só funciona com uma assinatura do Claude, paga �
   expect(aviso).not.toHaveTextContent(/plano Pro|no Max/)
 })
 
-test('dúvidas explicam quando o sistema vai para o ar: prévia desde o 1º dia, publicação a partir do 8º dia da compra', () => {
+test('dúvidas explicam quando o sistema vai para o ar: usar por dentro desde o 1º dia, publicar a partir do 8º dia da compra', () => {
   montar()
   const p = screen.getByText('Quando o meu sistema vai para o ar?')
-  expect(p.parentElement).toHaveTextContent('prévia desde o primeiro dia')
+  expect(p.parentElement).toHaveTextContent('Desde o primeiro dia')
+  expect(p.parentElement).toHaveTextContent('sem publicar nada')
   expect(p.parentElement).toHaveTextContent('a partir do 8º dia da compra')
+})
+
+// Luiz (02/12/2026): cancelamento a qualquer momento, sem multa nem fidelidade; 2ª pergunta, 8 no total.
+test('dúvidas: cancelar quando quiser é a 2ª pergunta e são 8 ao todo', () => {
+  montar()
+  const p = screen.getByText('Posso cancelar quando quiser?')
+  expect(p.parentElement).toHaveTextContent('sem multa e sem fidelidade')
+  expect(p.parentElement).toHaveTextContent('até o fim do período já pago')
+  const cards = p.parentElement!.parentElement!.children
+  expect(cards).toHaveLength(8)
+  expect(cards[1]).toBe(p.parentElement)
 })
 
 test('seção dos agentes: o mestre de obras coordena especialistas de mesa limpa, e a conta de tokens aparece com premissas', () => {
