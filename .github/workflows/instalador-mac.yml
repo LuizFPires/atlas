@@ -43,6 +43,14 @@ jobs:
       - name: Testes do processo principal no Mac
         run: node --test app/*.teste.cjs app/adaptadores/*.teste.cjs
 
+      # Revisão geral (02/12/2026): num Mac sem Node, GitHub e Claude Code (escondidos desta máquina), o Atlas prepara tudo
+      # sozinho, baixando de verdade, e confere que respondem.
+      - name: Preparar um Mac limpo (autoteste, downloads de verdade)
+        timeout-minutes: 20
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/autoteste-preparar-mac.cjs
+
       - name: Versão deste Atlas
         run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version --allow-same-version
 

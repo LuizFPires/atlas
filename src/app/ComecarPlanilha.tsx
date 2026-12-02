@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Esperando, Progresso } from '../ui/Progresso'
-import { textoDaTrava } from './explicar-trava'
+import { textoDaTrava, comMotivo } from './explicar-trava'
 import { Botao, Icone, Microfone, useVoz } from '../ui'
 import { BloqueioPolitica } from './BloqueioPolitica'
 import type { PonteArquivos } from './ponte-arquivos'
@@ -89,7 +89,7 @@ export function ComecarPlanilha({ planilha, arquivos, criarObra, onVoltar, onCon
     if (!obra || !fala.trim()) return
     setErro('')
     setFalando(true)
-    try { setEnt(await planilha.entender(obra.pasta, fala.trim())); setFala('') } catch { setErro('Não consegui juntar o que você falou agora. Tente de novo.') } finally { setFalando(false) }
+    try { setEnt(await planilha.entender(obra.pasta, fala.trim())); setFala('') } catch (e) { setErro(comMotivo(e, 'Não consegui juntar o que você falou agora. Tente de novo.')) } finally { setFalando(false) }
   }
 
   const seguir = async () => {

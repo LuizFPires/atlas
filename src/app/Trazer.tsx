@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { textoDaTrava } from './explicar-trava'
+import { textoDaTrava, comMotivo } from './explicar-trava'
 import { Botao, CampoFalado, Icone } from '../ui'
 import { linkCurto } from './estilo-dados'
 import { normalizarLinkPrototipo, type PonteImportar, type Recebido, type ZipEscolhido } from './ponte-importar'
@@ -55,9 +55,9 @@ export function TrazerPrototipo({ obras, importar, onVoltar, onConcluir }: Props
       await navigator.clipboard.writeText(RECADO)
       setCopiado(true)
       setAviso('')
-    } catch {
+    } catch (e) {
       setCopiado(false)
-      setAviso('Não consegui copiar sozinho. Selecione o texto do recado, copie e cole na outra conversa.')
+      setAviso(comMotivo(e, 'Não consegui copiar sozinho. Selecione o texto do recado, copie e cole na outra conversa.'))
     }
   }
 

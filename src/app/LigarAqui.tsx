@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Esperando } from '../ui/Progresso'
 import { Botao, Icone } from '../ui'
-import { textoDaTrava } from './explicar-trava'
+import { textoDaTrava, comMotivo } from './explicar-trava'
 import { palavras } from './plataforma'
 import { paginaSupabase } from './ligar-passo'
 import { PassoSupabase, PlanoB, ValidadeCodigo } from './LigarContas'
@@ -64,7 +64,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
       let ok = false
       try { await navigator.clipboard?.writeText(r.codigo); ok = true } catch { /* a pessoa copia da tela */ }
       setCodigo(r.codigo); setCopiado(ok)
-    } catch { setEstado('erro'); setAviso('Não consegui começar a ligação agora. Confira a internet e tente de novo.') }
+    } catch (e) { setEstado('erro'); setAviso(comMotivo(e, 'Não consegui começar a ligação agora. Confira a internet e tente de novo.')) }
   }
 
   const enviarChave = async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { textoDaTrava } from './explicar-trava'
+import { codigoDe, textoDaTrava, comMotivo } from './explicar-trava'
 import { Botao, Icone } from '../ui'
 import { useIdioma } from '../i18n/app'
 import { LateralPassos } from './Ativacao'
@@ -19,6 +19,8 @@ interface Props {
   sondagemMs?: number
   /** Enquanto espera o cliente clicar em Autorizar no navegador, de quanto em quanto tempo confere. Padrão: 2 s. */
   esperaMs?: number
+  /** Enquanto o Atlas instala o Claude Code (claude-instalando), de quanto em quanto tempo tenta conectar de novo. Padrão: 30 s. */
+  reTentarInstalacaoMs?: number
 }
 
 /**
@@ -27,7 +29,8 @@ interface Props {
  * (já logado, só pede "Autorizar") e o Atlas percebe sozinho. O login é do próprio cliente: a credencial fica com o Claude
  * Code, o Atlas nunca vê senha, código nem token.
  */
-export function Claude({ claude, onContinuar, onPedirAjuda, sondagemMs = 15000, esperaMs = 2000 }: Props) {
+export function Claude({ claude, onContinuar, onPedirAjuda, sondagemMs = 15000, esperaMs = 2000, reTentarInstalacaoMs = 30_000 }: Props) {
+  const [instalando, setInstalando] = useState(0) // > 0: o Atlas está instalando o Claude Code; a tela tenta conectar de novo sozinha
   const emPortugues = useIdioma() === 'pt'
   const [esperando, setEsperando] = useState(false)
   const [ajuda, setAjuda] = useState(false)
@@ -86,14 +89,24 @@ export function Claude({ claude, onContinuar, onPedirAjuda, sondagemMs = 15000, 
     setAviso('')
     try {
       await claude.abrirLogin()
+      setInstalando(0)
       setEsperando(true)
     } catch (e) {
       setEsperando(false)
+      if (codigoDe(e) === 'claude-instalando') { setAviso(textoDaTrava(e)); setInstalando((n) => n + 1); return }
+      setInstalando(0)
       // O motivo de verdade vai junto (código), para a Ajuda e para quem vê o print saberem o que houve (02/12/2026).
       const cod = e instanceof Error && /^[a-z0-9-]{3,40}$/.test(e.message) ? ` (código: ${e.message})` : ''
       setAviso(`Não consegui abrir o Claude agora. Feche e abra o Atlas e tente de novo; se continuar, peça ajuda ao Atlas.${cod}`)
     }
   }
+  // Revisão geral (02/12/2026): enquanto o Atlas instala o Claude Code, tenta conectar de novo sozinho (até uns 20 minutos).
+  useEffect(() => {
+    if (!instalando || instalando > 40) return
+    const t = setTimeout(() => { void conectarClaude() }, reTentarInstalacaoMs)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- conectarClaude muda a cada render; o gatilho é a contagem
+  }, [instalando, reTentarInstalacaoMs])
   useEffect(() => {
     if (!esperando || estado) return
     let vivo = true
@@ -106,7 +119,7 @@ export function Claude({ claude, onContinuar, onPedirAjuda, sondagemMs = 15000, 
   const aindaNaoTenho = async () => {
     setAviso('')
     setEtapaConta('criando')
-    try { await claude.abrirSite('criar-conta') } catch { setAviso('Não consegui abrir o site do Claude agora. Abra o claude.ai no seu navegador.') }
+    try { await claude.abrirSite('criar-conta') } catch (e) { setAviso(comMotivo(e, 'Não consegui abrir o site do Claude agora. Abra o claude.ai no seu navegador.')) }
   }
   const voltar = () => {
     setAviso('')

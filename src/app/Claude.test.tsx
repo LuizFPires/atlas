@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { AppDesktop } from './AppDesktop'
@@ -205,4 +205,17 @@ test('"Ver este passo em vídeo" abre o vídeo do passo a passo dentro do Atlas'
   expect(video!.getAttribute('src')).toMatch(/video-conectar-claude/)
   await userEvent.click(within(dialogo).getByRole('button', { name: 'Fechar o vídeo' }))
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+// Revisão geral (02/12/2026): sem o Claude Code, o Atlas instala de verdade (preparação do computador) e a tela tenta de novo sozinha.
+test('Claude sendo instalado pelo Atlas: avisa, e conecta sozinho quando a instalação termina', async () => {
+  let vezes = 0
+  const base = criarClaudeFixture()
+  const c = { ...base, abrirLogin: async () => { vezes++; if (vezes < 3) throw new Error('claude-instalando'); return base.abrirLogin() } }
+  render(<TemaProvider><Claude claude={c} onContinuar={() => {}} reTentarInstalacaoMs={20} /></TemaProvider>)
+  await clicar('Já tenho conta e plano →')
+  await clicar('Conectar o Claude')
+  expect(await screen.findByRole('alert')).toHaveTextContent(/O Atlas está instalando agora/)
+  await waitFor(() => expect(vezes).toBeGreaterThanOrEqual(3))
+  await waitFor(() => expect(screen.queryByText(/O Atlas está instalando agora/)).toBeNull())
 })

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Esperando } from '../ui/Progresso'
-import { textoDaTrava } from './explicar-trava'
+import { textoDaTrava, comMotivo } from './explicar-trava'
 import { Botao, Icone } from '../ui'
 import type { PonteNavegador, Retangulo } from './ponte-navegador'
 import type { PonteTravas } from './ponte-travas'
@@ -48,7 +48,7 @@ export function FichaTrava({ pasta, trava, ponte, navegador, onLigarContas, agor
     setResolvendo('site')
     // espera o espaço do site aparecer na tela antes de medir
     await new Promise((r) => setTimeout(r, 0))
-    try { await ponte.site(trava.tipo, ret(area.current)) } catch { setAviso('Não consegui abrir o site aqui. Use "Abrir no meu navegador".') }
+    try { await ponte.site(trava.tipo, ret(area.current)) } catch (e) { setAviso(comMotivo(e, 'Não consegui abrir o site aqui. Use "Abrir no meu navegador".')) }
   }
 
   const agir = (o: OpcaoTrava) => {
