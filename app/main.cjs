@@ -135,7 +135,7 @@ const disparo = criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude
 const disparoLeve = criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
 // Roteiro da ideia (caminho novo, 23/11/2026): conferência rápida a cada pausa, sempre com o modelo mais rápido (não o da obra).
 // Começar por uma planilha (X1–X3): raio-X aqui no computador; "o que entendi" pelo Claude lendo planilha/raio-x.md da obra.
-const planilhaObra = criarPlanilhaObra({ raiz: obras.raiz(), disparo, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
+const planilhaObra = criarPlanilhaObra({ raiz: obras.raiz(), disparo: disparoLeve, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
 const ideia = require('./adaptadores/ideia.cjs').criarIdeia({ disparo: criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => ['--model', 'claude-haiku-5-5'], raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: () => claude.estado() }) })
 // Testar a ideia (TI1, 28/11/2026): agentes de IA olham o protótipo, no Claude do cliente (modelo rápido, sem pasta: não lê arquivo).
 const testarIdeia = require('./adaptadores/testar-ideia.cjs').criarTestarIdeia({
@@ -167,7 +167,7 @@ const gitDaObra = (args, { cwd } = {}) => rodarProcesso('git', args, { env: envM
 const autorGit = require('./adaptadores/autor-git.cjs')
 const dirGitIsolado = require('node:path').join(app.getPath('userData'), 'git-isolado')
 void autorGit.atualizarAutor(dirGitIsolado, require('./adaptadores/construcao.cjs').caminhoGh())
-const posobra = criarPosObra({ raiz: obras.raiz(), prototipo, git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, disparo, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
+const posobra = criarPosObra({ raiz: obras.raiz(), prototipo, git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, disparo: disparoLeve, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
 /** Obra embargada: o kit sai do computador e a linha para (o servidor já não entrega o kit de novo). */
 function embargar(pasta) { try { kit.descartar(String(pasta)) } catch { /* já sem kit */ } try { if (construcao.linha.rodando(String(pasta))) painel.pausar(String(pasta)) } catch { /* já parada */ } }
 /** Antes de ligar a linha: sinais no código (camada 4) e o kit da obra (o servidor recusa obra embargada). */
@@ -221,7 +221,7 @@ const noAr = criarNoAr({
   emailDoDono: () => licenca.email(),
   emailDoSistema: () => resend.paraSupabase(),
   sondar: (url) => sondarSite(url),
-  perguntar: (pasta, pedido) => disparo.perguntar(pasta, pedido, { permitirGit: true, tipo: 'vistoria' }),
+  perguntar: (pasta, pedido) => disparoLeve.perguntar(pasta, pedido, { permitirGit: true, tipo: 'vistoria' }),
   linhaRodando: (pasta) => construcao.linha.rodando(pasta),
   corrigir: async (pasta, achados) => { await garantirObra(String(pasta)); return posobra.executar(pasta, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }) },
   // Regra B: registra a obra no servidor do Atlas (credencial deste computador) e recebe a chave pública da obra.
@@ -266,7 +266,7 @@ const lancamento = require('./adaptadores/lancamento.cjs').criarLancamento({
 // Página de vendas (M61): protótipo com marcações (Claude só leitor); a chave do gateway vai direto à Vercel do cliente.
 const paginaVendas = require('./adaptadores/pagina-vendas.cjs').criarPaginaVendas({
   raiz: obras.raiz(), cofre,
-  perguntar: (pasta, pedido) => disparo.perguntar(String(pasta), pedido),
+  perguntar: (pasta, pedido) => disparoLeve.perguntar(String(pasta), pedido),
   vercel: (args, o = {}) => contasCli.rodarFerramentaTentando('vercel', args, o),
   pedirConstrucao: async (pasta, texto) => { await garantirObra(String(pasta)); return posobra.executar(String(pasta), { tipo: 'mudar', texto }, { entendi: 'Você aprovou a página de vendas. Vou:', passos: ['Construir a página aprovada com o visual do app', 'Ligar a cobrança na sua conta, em modo de teste', 'Fazer uma compra de teste de ponta a ponta'], minutos: 90 }) },
   linhaRodando: (pasta) => construcao.linha.rodando(String(pasta)),
