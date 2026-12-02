@@ -54,3 +54,6 @@
 .at-mic-aovivo--escrevendo .at-mic-aovivo__rot { color: var(--lime, #C6F135); }
 .at-mic-aovivo--escrevendo .at-mic-aovivo__rot i { background: var(--lime, #C6F135); }
 .at-mic-aovivo--escrevendo .at-mic-aovivo__txt { color: #B4BBB2; font-style: italic; }
+
+/* Palavras ouvidas, em cinza, junto do campo de quem está falando (02/12/2026). */
+.at-campo-cinza { display: block; margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--mute); opacity: .8; }

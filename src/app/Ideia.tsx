@@ -61,7 +61,8 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   const { relato, pulados } = rascunho
   // Texto ao vivo (Luiz, 29/11/2026): o que o Whisper rápido já ouviu aparece dentro do cartão, enquanto a pessoa fala.
   const vozAgora = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
-  const aoVivo = vozAgora.fase === 'ouvindo' ? (vozAgora.rascunho ?? '').trim().split(/\s+/).slice(-30).join(' ') : ''
+  // 02/12/2026: também enquanto escreve, e no próprio campo, em cinza, logo depois do que já foi escrito.
+  const aoVivo = vozAgora.fase === 'ouvindo' || vozAgora.fase === 'escrevendo' ? (vozAgora.rascunho ?? '').trim() : ''
 
   const mudar = (r: Partial<Rascunho>) => setRascunho((a) => { const n = { ...a, ...r }; guardar(n); return n })
   const voz = useVoz((falado) => setRascunho((a) => { const n = { ...a, relato: [a.relato, falado].filter(Boolean).join(' ') }; guardar(n); return n }))
@@ -223,8 +224,11 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
             <span className="at-ideia__rotulo">{palavras(relato)} PALAVRAS</span>
           </div>
           <label htmlFor="at-ideia-relato" className="at-ideia__escondido">O que você contou</label>
-          <textarea id="at-ideia-relato" aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} placeholder="Toque no microfone e conte com as suas palavras, olhando o roteiro ao lado. O texto vai aparecendo aqui e dá para corrigir. Se já tem um texto pronto, pode colar aqui." />
-          {aoVivo && <p className="at-ideia__aovivo" aria-live="polite"><span>Ouvindo agora:</span> {aoVivo}</p>}
+          {aoVivo
+            // Enquanto ouve/escreve: o mesmo campo, com o texto já escrito e, em cinza, o que acabou de ser ouvido (vira branco quando o
+            // texto definitivo chega). Ao terminar, volta a ser o campo de digitar.
+            ? <div ref={(el) => { if (el) el.scrollTop = el.scrollHeight }} id="at-ideia-relato" aria-label="O que você contou" className="at-ideia__relato at-ideia__relato--ouvindo" aria-live="polite">{relato}{relato ? ' ' : ''}<span className="at-ideia__cinza">{aoVivo}</span></div>
+            : <textarea id="at-ideia-relato" aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} placeholder="Toque no microfone e conte com as suas palavras, olhando o roteiro ao lado. O texto vai aparecendo aqui e dá para corrigir. Se já tem um texto pronto, pode colar aqui." />}
           <div className="at-ideia__rodape">
             <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-ideia__mic" semBolha />
             <div className="at-ideia__mic-txt">

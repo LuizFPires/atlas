@@ -1,6 +1,7 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { Microfone } from './Microfone'
 import { useVoz } from './voz'
+import { assinarVoz, estadoVoz } from './voz-motor'
 import './ui.css'
 
 interface Props {
@@ -22,6 +23,11 @@ interface Props {
 export function CampoFalado({ rotulo, obs, valor, onChange, placeholder, ajuda, type = 'text', autoComplete, juntar, en = false }: Props) {
   const id = useId()
   const { gravando, alternar, suportado } = useVoz((falado) => onChange(juntar ? juntar(valor, falado) : [valor, falado].filter(Boolean).join(' ')), en ? 'en-US' : 'pt-BR')
+  // Palavras ouvidas em cinza junto do campo de quem está falando (02/12/2026), enquanto ouve e enquanto escreve.
+  const voz = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
+  const gravou = useRef(false)
+  useEffect(() => { if (gravando) gravou.current = true; else if (voz.fase !== 'escrevendo') gravou.current = false }, [gravando, voz.fase])
+  const cinza = (gravando || (gravou.current && voz.fase === 'escrevendo')) && (voz.fase === 'ouvindo' || voz.fase === 'escrevendo') ? (voz.rascunho ?? '').trim() : ''
   return (
     <div className="at-campo">
       <label htmlFor={id} className="at-campo-rotulo">{rotulo} {obs && <span>{obs}</span>}</label>
@@ -29,6 +35,7 @@ export function CampoFalado({ rotulo, obs, valor, onChange, placeholder, ajuda, 
         <input id={id} type={type} value={valor} placeholder={placeholder} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} />
         <Microfone gravando={gravando} onAlternar={alternar} className="at-mic--campo" en={en} />
       </div>
+      {cinza && <span className="at-campo-cinza" aria-live="polite">{cinza}</span>}
       {!suportado && <span className="at-campo-ajuda">{en ? 'This browser can’t hear your voice. Just type instead.' : 'Este navegador não escuta a sua voz. Pode digitar normalmente.'}</span>}
       {ajuda && <span className="at-campo-ajuda">{ajuda}</span>}
     </div>

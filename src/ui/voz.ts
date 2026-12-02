@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { criarTranscricaoEmPartes } from './voz-partes'
-import { marcarLenta } from './voz-ritmo'
+import { marcarLenta, vozLenta } from './voz-ritmo'
 import { definirEstadoVoz, estadoVoz, gravacaoSuportada, iniciarGravacao, noAtlasInstalado, RECADO_NAO_ENTENDI, RECADO_NAO_ESCREVI, recadoSemMicrofone, recadoSemSom, soSilencio, transcritorAtual, transcritorRapido, type Gravacao } from './voz-motor'
 
 // Reconhecimento de fala do navegador (pt-BR). Não há tipos no lib.dom, então declaramos o mínimo.
@@ -178,7 +178,7 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
                 .then((x) => { if (gravacao.current === g && estadoVoz().fase === 'ouvindo') definirEstadoVoz({ fase: 'ouvindo', rascunho: x.trim() || undefined }) })
                 .catch(() => {})
                 .finally(() => { ocupadoR = false })
-            }, 1000)
+            }, vozLenta() ? 3000 : 1000) // 02/12/2026: computador lento, cinza a cada 3 s (não atrasa o texto definitivo)
           }
         }
       } catch {
