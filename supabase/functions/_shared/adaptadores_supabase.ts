@@ -96,7 +96,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { urlPublica } from './url-publica.ts'
 import { montarBoasVindas, montarConfirmacaoDegustacao, montarCortesia, remetentePessoal } from './emails.ts'
 import { montarAvisoAtraso, montarCodigoAtivacao } from './emails-avisos.ts'
-import { ARQUIVO_ATUALIZACAO_MAC, ARQUIVO_MANIFESTO_MAC, criarFonteAtualizacaoStorage, criarLinkInstaladorStorage, lerConfigInstalador } from './instalador-storage.ts'
+import { ARQUIVO_ATUALIZACAO_MAC, ARQUIVO_MANIFESTO, ARQUIVO_MANIFESTO_MAC, criarFonteAtualizacaoStorage, criarLinkInstaladorStorage, lerConfigInstalador } from './instalador-storage.ts'
 import { KIT_EMBUTIDO } from './kit-embutido.ts'
 import { juntarKit } from './kit.ts'
 
@@ -196,6 +196,17 @@ export function criarStoreSupabase() {
     // ── licenças ──
     licencaDoCliente: (id: string) => um(t('licencas').select(C_LICENCA).eq('cliente_id', id).order('criada_em', { ascending: true }), licenca),
     licencaPorId: (id: string) => um(t('licencas').select(C_LICENCA).eq('id', id), licenca),
+    // Canal de teste (0049). Consulta própria: se a coluna ainda não existir, só esta leitura falha (vira false), nunca a licença.
+    async canalTeste(licencaId: string) {
+      const r = await t('licencas').select('canal_teste').eq('id', licencaId).maybeSingle()
+      return !r.error && (r.data as { canal_teste?: boolean } | null)?.canal_teste === true
+    },
+    async definirCanalTeste(licencaId: string, ligado: boolean) {
+      ok(await t('licencas').update({ canal_teste: ligado }).eq('id', licencaId).select('id'), 'definirCanalTeste')
+    },
+    async licencasNoCanalTeste() {
+      return ok(await t('licencas').select('id').eq('canal_teste', true), 'licencasNoCanalTeste').map((x: { id: string }) => x.id)
+    },
     async salvarLicenca(l: any) {
       const r = ok(await t('licencas').update(linhaLicenca(l)).eq('id', l.id).select('id'), 'salvarLicenca')
       if (r.length !== 1) throw new Error('banco (salvarLicenca): licença não encontrada')
@@ -633,7 +644,11 @@ export function criarAtualizacao() {
   if (!cfg) return undefined
   const doBucket = (bucket: string) => db().storage.from(bucket)
   // M48: o Mac tem a sua (o .zip do Atlas.app e o atualizacao-mac.json), na mesma pasta privada.
-  return { windows: criarFonteAtualizacaoStorage(cfg, doBucket), mac: criarFonteAtualizacaoStorage({ ...cfg, arquivo: ARQUIVO_ATUALIZACAO_MAC }, doBucket, ARQUIVO_MANIFESTO_MAC) }
+  const estavel = { windows: criarFonteAtualizacaoStorage(cfg, doBucket), mac: criarFonteAtualizacaoStorage({ ...cfg, arquivo: ARQUIVO_ATUALIZACAO_MAC }, doBucket, ARQUIVO_MANIFESTO_MAC) }
+  // Canal de teste (revisão geral, 02/12/2026): a versão nova sobe primeiro em teste/ (workflow); scripts/promover-versao.cjs a
+  // copia para a raiz (a liberada) depois de algumas horas sem problema.
+  const teste = { windows: criarFonteAtualizacaoStorage({ ...cfg, arquivo: `teste/${cfg.arquivo}` }, doBucket, `teste/${ARQUIVO_MANIFESTO}`), mac: criarFonteAtualizacaoStorage({ ...cfg, arquivo: `teste/${ARQUIVO_ATUALIZACAO_MAC}` }, doBucket, `teste/${ARQUIVO_MANIFESTO_MAC}`) }
+  return { ...estavel, teste }
 }
 
 export function criarInstalador(): { link: (nomeDoDownload: string) => Promise<string | null> } | undefined {

@@ -199,6 +199,11 @@ export interface Store {
   clientePorEmail(email: string): Promise<Cliente | null>
   licencaDoCliente(clienteId: string): Promise<Licenca | null>
   licencaPorId(id: string): Promise<Licenca | null>
+  /** Canal de teste (revisão geral, 02/12/2026): a licença recebe as versões novas antes de todos. Falha = trate como false. */
+  canalTeste?(licencaId: string): Promise<boolean>
+  definirCanalTeste?(licencaId: string, ligado: boolean): Promise<void>
+  /** Ids das licenças no canal de teste. */
+  licencasNoCanalTeste?(): Promise<string[]>
   salvarLicenca(l: Licenca): Promise<void>
   /** Atômico: UPDATE licencas SET <campos de `set`> WHERE id AND <cond>. false = 0 linhas (outro processo mudou antes). */
   atualizarLicencaSe(id: string, set: Partial<Omit<Licenca, 'id' | 'cliente_id'>>, cond: CondicaoLicenca): Promise<boolean>

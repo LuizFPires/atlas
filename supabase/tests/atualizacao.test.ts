@@ -87,3 +87,32 @@ describe('/atualizacao no Mac (M48)', () => {
     expect(await verAtualizacao(m.deps, { windows: win }, { email, computador_hash: H1, token_dispositivo: TOKEN, versao: '0.1.0', sistema: 'mac' })).toEqual({ atualizar: false, motivo: 'sem-configuracao' })
   })
 })
+
+// Item 3 da revisão geral (Luiz, 02/12/2026): versão nova vai primeiro para os testadores; os outros recebem a já liberada.
+describe('/atualizacao: canal de teste', () => {
+  const TESTE = { versao: '0.1.50', sha512: SHA, tamanho: 120_000_000 }
+  const a = { email, computador_hash: H1, token_dispositivo: TOKEN, versao: '0.1.0' }
+  it('quem não é testador recebe a versão liberada, mesmo com uma de teste mais nova', async () => {
+    const m = montar(); await m.ativar()
+    const estavel = fonte(NOVA); const teste = fonte(TESTE)
+    expect(await verAtualizacao(m.deps, { windows: estavel, teste: { windows: teste } }, a)).toMatchObject({ atualizar: true, versao: '0.1.42' })
+    expect(teste.nomes).toEqual([])
+  })
+  it('testador recebe a versão de teste quando ela é a mais nova', async () => {
+    const m = montar(); await m.ativar()
+    await m.store.definirCanalTeste('l1', true)
+    const r = await verAtualizacao(m.deps, { windows: fonte(NOVA), teste: { windows: fonte(TESTE) } }, a)
+    expect(r).toMatchObject({ atualizar: true, versao: '0.1.50' })
+  })
+  it('testador com a de teste mais velha que a liberada (já promovida): recebe a liberada', async () => {
+    const m = montar(); await m.ativar()
+    await m.store.definirCanalTeste('l1', true)
+    const r = await verAtualizacao(m.deps, { windows: fonte({ ...NOVA, versao: '0.1.60' }), teste: { windows: fonte(TESTE) } }, a)
+    expect(r).toMatchObject({ atualizar: true, versao: '0.1.60' })
+  })
+  it('sem saber se é testador (banco sem a coluna): segue o canal liberado, nunca trava', async () => {
+    const m = montar(); await m.ativar()
+    m.store.canalTeste = async () => { throw new Error('column canal_teste does not exist') }
+    expect(await verAtualizacao(m.deps, { windows: fonte(NOVA), teste: { windows: fonte(TESTE) } }, a)).toMatchObject({ versao: '0.1.42' })
+  })
+})

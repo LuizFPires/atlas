@@ -1,0 +1,34 @@
+# Canal de teste (revisão geral, Luiz 02/12/2026): de hora em hora, libera para todos os clientes a versão mais nova do Atlas que já
+# está há pelo menos 3 horas com os testadores (marcados no admin, aba Ações › Versão de teste). Para uma correção urgente, rode
+# à mão com "liberar agora" = sim: a versão de teste mais nova vai para todos na hora.
+name: Liberar versão para todos
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      agora:
+        description: 'Liberar agora, sem esperar as 3 horas (correção urgente)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: liberar-versao
+  cancel-in-progress: false
+jobs:
+  liberar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Liberar a versão que passou pelos testadores
+        env:
+          SUPABASE_URL: https://jwnrzcyudurdrxhjfdua.supabase.co
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          HORAS: '3'
+          AGORA: ${{ inputs.agora && '1' || '0' }}
+        run: node scripts/promover-versao.cjs

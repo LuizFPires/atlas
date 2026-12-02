@@ -36,8 +36,10 @@ export function manifestoValido(m: unknown): Manifesto | null {
   return { versao, sha512, tamanho }
 }
 
-/** M48: uma fonte por sistema. Passar só uma fonte (como antes) vale para o Windows. */
-export type FontesAtualizacao = FonteAtualizacao | { windows?: FonteAtualizacao; mac?: FonteAtualizacao }
+/** M48: uma fonte por sistema. Passar só uma fonte (como antes) vale para o Windows.
+ *  teste (revisão geral, 02/12/2026): as versões novas, antes de serem liberadas para todos; só as licenças no canal de teste. */
+type PorSistema = { windows?: FonteAtualizacao; mac?: FonteAtualizacao }
+export type FontesAtualizacao = FonteAtualizacao | (PorSistema & { teste?: PorSistema })
 
 export async function verAtualizacao(
   d: Deps,
@@ -48,10 +50,16 @@ export async function verAtualizacao(
   const v = await verificar(d, a)
   if (!v.licenca_id) throw new ErroRegra('negado', 'A licença não foi reconhecida, então a atualização não foi liberada. Confira a sua assinatura no portal do Atlas.', 403)
   const mac = a.sistema === 'mac'
-  const porSistema = fontes && !('manifesto' in fontes) ? fontes : { windows: fontes as FonteAtualizacao | undefined }
-  const fonte = mac ? porSistema.mac : porSistema.windows
+  const porSistema: PorSistema & { teste?: PorSistema } = fontes && !('manifesto' in fontes) ? fontes : { windows: fontes as FonteAtualizacao | undefined }
+  let fonte = mac ? porSistema.mac : porSistema.windows
   if (!fonte) return { atualizar: false, motivo: 'sem-configuracao' }
-  const m = manifestoValido(await fonte.manifesto().catch(() => null))
+  let m = manifestoValido(await fonte.manifesto().catch(() => null))
+  // Canal de teste: o testador recebe a versão de teste quando ela é mais nova que a liberada. Qualquer dúvida = a liberada.
+  const fonteTeste = mac ? porSistema.teste?.mac : porSistema.teste?.windows
+  if (fonteTeste && d.store.canalTeste && (await d.store.canalTeste(v.licenca_id).catch(() => false))) {
+    const mt = manifestoValido(await fonteTeste.manifesto().catch(() => null))
+    if (mt && (!m || compararVersoes(mt.versao, m.versao) > 0)) { m = mt; fonte = fonteTeste }
+  }
   if (!m) return { atualizar: false, motivo: 'sem-manifesto' }
   if (compararVersoes(m.versao, a.versao) <= 0) return { atualizar: false, motivo: 'atual' }
   const url = await fonte.link(`Atlas-Atualizacao-${m.versao}.${mac ? 'zip' : 'exe'}`).catch(() => null)

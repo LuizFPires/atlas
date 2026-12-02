@@ -30,7 +30,7 @@ import { cadastrar, type DepsCadastro } from './cadastro.ts'
 import { criarConviteTeste, entrarNoTeste, situacaoTestadores, verConviteTeste } from './lojas.ts'
 import { decidirPolitica, painelPolitica, pedirAnalise, registrarPolitica, situacaoPolitica } from './politica.ts'
 import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDegustacao, listarDominios, removerDominio, type DepsDegustacao, estadoDegustacao, pedirDegustacao } from './degustacao.ts'
-import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, type DepsAdmin, euAdmin, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
+import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
 
@@ -141,6 +141,10 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await listarCortesias(ctx.admin, jwt))
         case '/admin/cortesia/reenviar':
           return json(await reenviarCortesia(ctx.admin, jwt, { email: o.email, sem_email: o.sem_email }))
+        case '/admin/testadores':
+          return json(await listarTestadores(ctx.admin, jwt))
+        case '/admin/testadores/definir':
+          return json(await definirTestador(ctx.admin, jwt, { email: o.email, ligado: o.ligado }))
         case '/admin/degustacao':
           return json(await configDegustacaoAdmin(ctx.admin, jwt, { ativa: o.ativa, dias: o.dias }))
         case '/admin/dominios':

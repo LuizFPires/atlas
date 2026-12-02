@@ -599,7 +599,7 @@ function Atencao({ a, tipo, quando, detalhe, onBaixa, onLiberar, onBloquear }: {
 /** Aba "Ações": duas abas. Geral (teste grátis e e-mails bloqueados) e Cortesias (liberar e gerenciar). Luiz, 26/11/2026: a lista
  *  de cortesias ficava embaixo dos cartões e ninguém achava; agora tem tela própria. */
 function Acoes({ api }: { api: AdminApi }) {
-  const [sub, setSub] = useState<'geral' | 'cortesias'>('geral')
+  const [sub, setSub] = useState<'geral' | 'cortesias' | 'teste'>('geral')
   const [versao, setVersao] = useState(0) // sobe quando uma cortesia nova é liberada, pra lista recarregar
   return (
     <>
@@ -607,7 +607,9 @@ function Acoes({ api }: { api: AdminApi }) {
       <div className="ad-subabas" role="tablist" aria-label="Seções de Ações">
         <button type="button" role="tab" aria-selected={sub === 'geral'} className={sub === 'geral' ? 'ad-subaba ad-subaba--on' : 'ad-subaba'} onClick={() => setSub('geral')}>Geral</button>
         <button type="button" role="tab" aria-selected={sub === 'cortesias'} className={sub === 'cortesias' ? 'ad-subaba ad-subaba--on' : 'ad-subaba'} onClick={() => setSub('cortesias')}>Cortesias</button>
+        <button type="button" role="tab" aria-selected={sub === 'teste'} className={sub === 'teste' ? 'ad-subaba ad-subaba--on' : 'ad-subaba'} onClick={() => setSub('teste')}>Versão de teste</button>
       </div>
+      {sub === 'teste' && <VersaoDeTeste api={api} />}
       {sub === 'geral' && (
         <div className="ad-acoes ad-acoes--2">
           <TesteGratis api={api} />
@@ -621,6 +623,43 @@ function Acoes({ api }: { api: AdminApi }) {
         </div>
       )}
     </>
+  )
+}
+
+/** Canal de teste (revisão geral, 02/12/2026): cada versão nova do Atlas vai primeiro para estas pessoas; os outros clientes
+ *  recebem depois de algumas horas sem problema (scripts/promover-versao.cjs). */
+function VersaoDeTeste({ api }: { api: AdminApi }) {
+  const [lista, setLista] = useState<{ email: string; nome: string }[] | null>(null)
+  const [email, setEmail] = useState('')
+  const [erro, setErro] = useState('')
+  const [indo, setIndo] = useState(false)
+  const recarregar = useCallback(async () => { const r = await api.testadores(); if (r.ok) { setErro(''); setLista(r.testadores) } else setErro(r.mensagem) }, [api])
+  useEffect(() => { void recarregar() }, [recarregar])
+  const definir = async (e: string, ligado: boolean) => {
+    setIndo(true); setErro('')
+    const r = await api.definirTestador(e, ligado)
+    if (!r.ok) setErro(r.mensagem)
+    else { if (ligado) setEmail(''); await recarregar() }
+    setIndo(false)
+  }
+  return (
+    <section className="ad-cartao" aria-label="Versão de teste">
+      <h2>Versão de teste</h2>
+      <p className="ad-mute">Cada versão nova do Atlas chega primeiro para estas pessoas. Os outros clientes recebem a mesma versão algumas horas depois, se nada der errado.</p>
+      <div className="ad-linha-form">
+        <label>E-mail do testador<input aria-label="E-mail do testador" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="pessoa@empresa.com" /></label>
+        <button type="button" className="ad-botao" disabled={indo || !email.trim()} onClick={() => void definir(email, true)}>Adicionar</button>
+      </div>
+      {erro && <p className="ad-erro" role="alert">{erro}</p>}
+      {lista && lista.length === 0 && <p className="ad-mute">Ninguém ainda: as versões novas vão direto para todos depois das horas de espera.</p>}
+      {lista && lista.length > 0 && (
+        <ul className="ad-lista">
+          {lista.map((t) => (
+            <li key={t.email}><span>{t.email}</span> <span className="ad-mute">{t.nome}</span> <button type="button" className="ad-link" disabled={indo} aria-label={`Tirar ${t.email}`} onClick={() => void definir(t.email, false)}>Tirar</button></li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 

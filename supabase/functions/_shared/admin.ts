@@ -283,6 +283,30 @@ export async function reenviarCortesia(d: DepsAdmin, jwt: string, a: { email: un
   return { ok: true, ...(await enviarEmailCortesia(d, email, lic.validade_em, cli.nome_tratamento ?? undefined, idioma, a.sem_email === true)) }
 }
 
+/** Canal de teste (revisão geral, 02/12/2026): quem recebe as versões novas do Atlas antes de todos. */
+export async function listarTestadores(d: DepsAdmin, jwt: string) {
+  await adminLogado(d, jwt)
+  const ids = new Set(d.store.licencasNoCanalTeste ? await d.store.licencasNoCanalTeste() : [])
+  if (!ids.size) return { testadores: [] as Array<{ email: string; nome: string }> }
+  const [clientes, licencas] = await Promise.all([d.store.listarClientes(), d.store.listarLicencas()])
+  const porCliente = new Map(clientes.map((c) => [c.id, c]))
+  const testadores = licencas.filter((l) => ids.has(l.id)).map((l) => porCliente.get(l.cliente_id)).filter((c) => c && !c.excluido_em)
+    .map((c) => ({ email: c!.email_compra, nome: c!.nome_tratamento })).sort((a, b) => a.email.localeCompare(b.email))
+  return { testadores }
+}
+
+export async function definirTestador(d: DepsAdmin, jwt: string, a: { email: unknown; ligado: unknown }) {
+  await adminLogado(d, jwt)
+  const email = typeof a.email === 'string' ? norm(a.email) : ''
+  if (email.length > 254 || !EMAIL_RE.test(email)) throw new ErroRegra('email_invalido', 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.', 400)
+  const cli = await d.store.clientePorEmail(email)
+  const lic = cli && (await d.store.licencaDoCliente(cli.id))
+  if (!lic) throw new ErroRegra('sem_licenca', 'Não achei uma licença do Atlas com esse e-mail.', 404)
+  if (!d.store.definirCanalTeste) throw new ErroRegra('indisponivel', 'O servidor ainda não tem o canal de teste.', 503)
+  await d.store.definirCanalTeste(lic.id, a.ligado === true)
+  return { ok: true, email, ligado: a.ligado === true }
+}
+
 /** Até quantos dias depois de vencer a cortesia ainda aparece na lista (para renovar e mandar um link novo). */
 export const CORTESIA_VENCIDA_VISIVEL_DIAS = 90
 
