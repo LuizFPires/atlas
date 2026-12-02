@@ -87,9 +87,11 @@ export function Claude({ claude, onContinuar, onPedirAjuda, sondagemMs = 15000, 
     try {
       await claude.abrirLogin()
       setEsperando(true)
-    } catch {
+    } catch (e) {
       setEsperando(false)
-      setAviso('Não consegui abrir o Claude agora. Feche e abra o Atlas e tente de novo; se continuar, peça ajuda ao Atlas.')
+      // O motivo de verdade vai junto (código), para a Ajuda e para quem vê o print saberem o que houve (02/12/2026).
+      const cod = e instanceof Error && /^[a-z0-9-]{3,40}$/.test(e.message) ? ` (código: ${e.message})` : ''
+      setAviso(`Não consegui abrir o Claude agora. Feche e abra o Atlas e tente de novo; se continuar, peça ajuda ao Atlas.${cod}`)
     }
   }
   useEffect(() => {

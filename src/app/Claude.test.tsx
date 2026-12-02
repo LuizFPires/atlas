@@ -41,6 +41,8 @@ test('não abriu o login do Claude: avisa com calma e deixa tentar de novo ou pe
   await clicar('Já tenho conta e plano →')
   await clicar('Conectar o Claude')
   expect(await screen.findByRole('alert')).toHaveTextContent(/Não consegui abrir o Claude agora/)
+  // 02/12/2026: o motivo de verdade aparece (o print do Luiz só tinha a frase genérica).
+  expect(screen.getByRole('alert')).toHaveTextContent(/código: claude-nao-instalado/)
   expect(screen.getByRole('button', { name: 'Conectar o Claude' })).toBeEnabled()
   await clicar('Não consegui fazer este passo')
   await clicar(/Pedir ajuda ao Atlas/)
