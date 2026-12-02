@@ -29,7 +29,8 @@ export function validarTravas(entrada: unknown, agora: Date): Array<Omit<TravaOb
   return saida
 }
 
-export async function enviarTravas(d: Deps, a: { email: unknown; computador_hash: unknown; token_dispositivo: string; eventos: unknown }) {
+/** O computador ativo da licença (e-mail + computador + token do dispositivo), com limite de envios por hora. Devolve a licença. */
+export async function licencaDoDispositivo(d: Deps, a: { email: unknown; computador_hash: unknown; token_dispositivo: string }, evento: string, porHora: number): Promise<{ id: string }> {
   const negado = () => new ErroRegra('nao_autorizado', 'A licença não foi reconhecida neste computador (ela vale para um computador ativo por vez). Confira no portal do Atlas qual computador está ativo.', 403)
   if (typeof a.computador_hash !== 'string' || !HASH_RE.test(a.computador_hash)) throw negado()
   if (typeof a.email !== 'string') throw negado()
@@ -39,9 +40,14 @@ export async function enviarTravas(d: Deps, a: { email: unknown; computador_hash
   const ativa = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
   const hashToken = await sha256(a.token_dispositivo || '-')
   if (!ativa || ativa.computador_hash !== a.computador_hash || !ativa.token_hash || !iguais(hashToken, ativa.token_hash)) throw negado()
-  if (!(await d.store.tentarEvento(`travas:${lic.id}`, 120, 60 * 60_000, d.agora()))) {
+  if (!(await d.store.tentarEvento(`${evento}:${lic.id}`, porHora, 60 * 60_000, d.agora()))) {
     throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
   }
+  return lic
+}
+
+export async function enviarTravas(d: Deps, a: { email: unknown; computador_hash: unknown; token_dispositivo: string; eventos: unknown }) {
+  const lic = await licencaDoDispositivo(d, a, 'travas', 120)
   const linhas = validarTravas(a.eventos, d.agora())
   if (linhas.length) await d.store.registrarTravas(linhas.map((l) => ({ ...l, licenca_id: lic.id })))
   // Guardadas por até 30 dias (política de privacidade): cada envio apaga as antigas daquela licença.

@@ -11,7 +11,7 @@ import { MAX_DOC_CELULAR, montarNavegavel, type PontePrototipo, type TelaDesenha
 import type { EntradaEstilo, EstiloProposto, PonteEstilo } from './ponte-estilo'
 import type { NomeProposto, PonteBatismo } from './ponte-batismo'
 import type { ModoObra, PonteConstrucao, PonteModoObra } from './ponte-construcao'
-import { situacaoDaObra, type LinhaDiario, type PontePainel } from './ponte-painel'
+import { situacaoDaObra, type LinhaDiario, type PontePainel, type RodadaConsumo } from './ponte-painel'
 import { momentoDaObra, type MomentoObra } from './momento-obra'
 import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
@@ -65,6 +65,8 @@ export interface CanalRemoto {
   status(obras: ObraStatus[]): Promise<void>
   /** Travas recentes no admin: as paradas do diário (parada, defeito, pedido, retomada), já sem o detalhe técnico. */
   travas?(eventos: TravaEnvio[]): Promise<void>
+  /** Consumo no admin: os números de cada rodada do Claude, com a obra (nunca texto). */
+  consumo?(rodadas: Array<RodadaConsumo & { obra_id: string; obra_nome: string }>): Promise<void>
   /** Testar a ideia: o resumo dos testes de uma obra (substitui o anterior). */
   teste?(obraId: string, resumo: ResumoTesteCelular): Promise<void>
   /** O momento da obra (o mesmo do painel), para o celular destravar a obra. */
@@ -756,6 +758,17 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   // Travas recentes no admin (Luiz, 01/12/2026): o diário do Eduardo mostrou 4 horas religando sem avançar e ninguém viu.
   // Manda as paradas novas de cada obra (só o texto em palavras simples, nunca o detalhe técnico); o servidor ignora repetidas.
   const travaEnviadaAte = new Map<string, string>()
+  const consumoEnviadoAte = new Map<string, string>()
+  async function enviarConsumo(id: string, nome: string, pasta: string) {
+    if (!p.painel.consumo || !canal.consumo) return
+    const desde = Math.max(Date.now() - 7 * 24 * 60 * 60_000, Date.parse(consumoEnviadoAte.get(pasta) ?? '') || 0)
+    const novas = (await p.painel.consumo(pasta).catch(() => [] as RodadaConsumo[])).filter((r) => Date.parse(r.fim) > desde)
+    if (!novas.length) return
+    try {
+      await canal.consumo(novas.slice(-200).map((r) => ({ ...r, obra_id: id, obra_nome: nome.slice(0, 80) })))
+      consumoEnviadoAte.set(pasta, novas.reduce((m2, r) => (r.fim > m2 ? r.fim : m2), ''))
+    } catch { /* tenta de novo na próxima batida */ }
+  }
   async function travasDaObra(id: string, nome: string, pasta: string): Promise<TravaEnvio[]> {
     if (!p.painel.diario) return []
     const linhas = await p.painel.diario(pasta).catch(() => [] as LinhaDiario[])
@@ -807,6 +820,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           travaEnviadaAte.set(pasta, novas.reduce((m2, t) => (t.em > m2 ? t.em : m2), ''))
         } catch { /* tenta de novo na próxima batida */ }
       }
+      await enviarConsumo(id, (lig?.nome ?? pasta.replace(/-/g, ' ')), pasta)
       await publicarMomento(id, m, forcar, { modo: modo === 'passo-a-passo' ? 'passo' : 'auto', ...(await extrasDaObra(id, pasta, (lig?.nome ?? pasta.replace(/-/g, ' ')), e, m).catch(() => ({}))) })
     }
     await publicarNotebook(forcar).catch(() => {})

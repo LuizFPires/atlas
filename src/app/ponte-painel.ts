@@ -94,6 +94,9 @@ export interface EstadoObra {
 }
 
 /** M41: uma linha do diário da obra, em português simples (nunca senha nem chave). */
+/** Os números de uma rodada do Claude numa obra (consumo no admin). */
+export interface RodadaConsumo { fim: string; tipo: string; motivo: string | null; custo: number; passos: number; entrada: number; saida: number; cache_lido: number; cache_criado: number; duracao_ms: number }
+
 export interface LinhaDiario { em: string; tipo: 'info' | 'trabalho' | 'parada' | 'pedido' | 'retomada' | 'entrega' | 'defeito'; texto: string; detalhe?: string }
 
 /** M41: cronograma da obra (aba Cronograma). Datas em ISO. */
@@ -180,6 +183,8 @@ export interface PontePainel {
   abrirTeste(pasta: string): Promise<void>
   /** M41: o diário completo da obra. */
   diario?(pasta: string): Promise<LinhaDiario[]>
+  /** Consumo no admin (01/12/2026): os números de cada rodada do Claude nesta obra (nunca texto). */
+  consumo?(pasta: string): Promise<RodadaConsumo[]>
   /** M41: o cronograma da obra. */
   cronograma?(pasta: string): Promise<Cronograma>
   /** Aba Desempenho: curva S do consumo, ritmo de gasto, pausas previstas e término projetado. */

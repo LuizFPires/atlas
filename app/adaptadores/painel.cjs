@@ -363,6 +363,21 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       return d
     },
 
+    /** Consumo no admin (01/12/2026): só os números de cada rodada do Claude nesta obra e o tipo de trabalho; nunca texto. */
+    async consumo(pasta) {
+      const cwd = pastaDaObra(raiz, pasta)
+      const TIPOS = ['linha', 'pedido', 'ajuda', 'vistoria', 'prototipo', 'estilo']
+      const n = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0)
+      const int = (v) => Math.round(n(v))
+      return require('./retrato-obra.cjs').lerConsumo(cwd).filter((c) => c && Number.isFinite(Date.parse(c.fim))).map((c) => ({
+        fim: new Date(c.fim).toISOString(),
+        tipo: !c.tipo && c.motivo ? 'linha' : TIPOS.includes(c.tipo) ? c.tipo : 'outro',
+        motivo: typeof c.motivo === 'string' && /^[a-z-]{1,30}$/.test(c.motivo) ? c.motivo : null,
+        custo: Math.round(n(c.custoUsd) * 10000) / 10000, passos: int(c.passos), entrada: int(c.entrada), saida: int(c.saida),
+        cache_lido: int(c.cacheLido), cache_criado: int(c.cacheCriado), duracao_ms: int(c.duracaoMs),
+      }))
+    },
+
     /** M41: o diário completo da obra (gaveta "Ver o diário completo"). */
     async diario(pasta) {
       const cwd = pastaDaObra(raiz, pasta)
