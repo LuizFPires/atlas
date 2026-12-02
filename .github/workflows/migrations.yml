@@ -75,8 +75,10 @@ jobs:
           r=$(jq -n --arg q "select
                 (select count(*) from information_schema.tables where table_name in ('politica_eventos','politica_obras','lojas_convites','lojas_testadores'))::int as tabelas,
                 (select count(*) from information_schema.columns where table_name = 'licencas' and column_name = 'idioma')::int as idioma,
-                (select count(*) from atlas_migracoes)::int as aplicadas" '{query: $q}' \
+                (select count(*) from atlas_migracoes)::int as aplicadas,
+                (select count(*) from information_schema.tables t where t.table_schema = 'public' and t.table_name in ('apps_prontos','obras_publicadas','travas_obras','consumo_obras','politica_eventos','lojas_convites') and has_table_privilege('service_role', 'public.' || t.table_name, 'select'))::int as servidor_le" '{query: $q}' \
             | curl -sS -m 60 --fail-with-body -X POST "https://api.supabase.com/v1/projects/$PROJETO/database/query" \
               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' --data-binary @-)
           echo "$r"
-          echo "$r" | jq -e '.[0].tabelas == 4 and .[0].idioma == 1' > /dev/null || { echo "::error::O banco não ficou como esperado."; exit 1; }
+          # 02/12/2026: o servidor (service_role) precisa ler as tabelas novas; sem isso o admin dava erro (Travas, Consumo).
+          echo "$r" | jq -e '.[0].tabelas == 4 and .[0].idioma == 1 and .[0].servidor_le == 6' > /dev/null || { echo "::error::O banco não ficou como esperado."; exit 1; }
