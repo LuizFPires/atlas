@@ -12,14 +12,14 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-async function abrir() {
+async function abrir(fazer: (pedido: string) => Promise<void> = async () => {}) {
   const p = criarPrototipoFixture()
   const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
   const telas = e.versoes[0].telas
-  const mandar = vi.fn<(pedido: string) => Promise<void>>(async () => {})
+  const mandar = vi.fn<(pedido: string) => Promise<void>>(fazer)
   const user = userEvent.setup()
   render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}}
-    sugerir={(id, x, y) => p.sugerirMarcacao!('obra', id, x, y)} onMandar={mandar} /></TemaProvider>)
+    sugerir={(id, x, y) => p.sugerirMarcacao!('obra', id, x, y)} onMandar={mandar} esperaOcupadoMs={20} /></TemaProvider>)
   return { user, mandar, telas }
 }
 const marcar = async (user: ReturnType<typeof userEvent.setup>, x: number, y: number) => {
@@ -294,4 +294,20 @@ test('tela de computador: faixa embaixo e painel "Telas"; celular continua igual
   expect(document.querySelector('.at-play--web')).toBeNull()
   expect(document.querySelectorAll('.at-play__seta')).toHaveLength(2)
   expect(document.querySelector('.at-play__numeros--faixa')).toBeNull()
+})
+
+// Luiz, 02/12/2026 (print): "Não consegui fazer os ajustes... O Atlas ainda está trabalhando no pedido anterior desta obra.
+// (código: ocupado)". Não é erro de quem marcou: as marcações esperam o pedido anterior terminar e vão sozinhas.
+test('Atlas ocupado com outro pedido da obra: as marcações esperam e vão sozinhas, sem mostrar erro', async () => {
+  let livre = false
+  const { user, mandar } = await abrir(async () => { if (!livre) throw new Error('ocupado') })
+  await marcar(user, 100, 300)
+  await user.click(await screen.findByRole('button', { name: 'Aceitar' }))
+  await user.click(screen.getByRole('button', { name: 'Mandar para o Atlas fazer' }))
+  expect(await screen.findByText(/terminando outro pedido desta obra/)).toBeInTheDocument()
+  expect(screen.queryByText(/código: ocupado/)).toBeNull()
+  await waitFor(() => expect(mandar.mock.calls.length).toBeGreaterThanOrEqual(3))
+  livre = true
+  expect(await screen.findByText(/O ajuste foi feito/)).toBeInTheDocument()
+  expect(screen.queryByText(/Não consegui fazer os ajustes/)).toBeNull()
 })
