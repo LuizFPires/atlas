@@ -25,3 +25,17 @@ test('main.cjs: cada nome pedido com const { … } = require(\'./…\') existe n
   assert.ok(vistos > 20, `só ${vistos} nomes conferidos: a busca no main.cjs quebrou`)
   assert.deepEqual(faltam, [])
 })
+
+// Caso do Matheus (02/12/2026): a atualização automática e o socorro ligam ANTES de qualquer outro módulo do app, para que até
+// uma versão que quebra ao abrir consiga baixar a correção sozinha. E o socorro se desliga no fim (o Atlas abriu).
+test('main.cjs: atualização e socorro vêm antes de todo o resto, e o socorro termina no fim do arquivo', () => {
+  const fonte = fs.readFileSync(path.join(__dirname, 'main.cjs'), 'utf8')
+  const socorro = fonte.indexOf("process.on('uncaughtException', erroAoAbrir)")
+  assert.ok(socorro > 0, 'o socorro não está ligado')
+  const requires = [...fonte.matchAll(/require\('\.\/adaptadores\/([^']+)'\)/g)].map((m) => ({ nome: m[1], i: m.index }))
+  const antes = requires.filter((r) => r.i < socorro).map((r) => r.nome)
+  assert.deepEqual(antes, ['atualizador.cjs', 'socorro-inicio.cjs'])
+  const fim = fonte.trimEnd().split('\n').slice(-3).join('\n')
+  assert.match(fim, /socorro\.inicioOk\(\)/)
+  assert.match(fim, /process\.removeListener\('uncaughtException', erroAoAbrir\)/)
+})

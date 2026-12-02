@@ -14,7 +14,41 @@ if (process.platform === 'darwin') {
   const { pastasDeProgramasMac, pathCompleto } = require('./plataforma.cjs')
   process.env.PATH = pathCompleto(process.env.PATH, pastasDeProgramasMac({ home: os.homedir(), dadosApp: app.getPath('userData') }))
 }
+// ATUALIZAÇÃO PRIMEIRO (Luiz, 02/12/2026, caso do Matheus): a atualização automática liga antes de todo o resto. Se algo quebrar
+// enquanto o Atlas abre (até um arquivo que falta), o socorro busca a versão corrigida e instala na hora, sem o cliente
+// precisar baixar o instalador de novo. Aqui em cima, só o mínimo e o que não depende de mais nada.
 const { criarCofre } = require('./cofre.cjs')
+const { criarAtualizador, PRIMEIRA_CONFERENCIA_MS, INTERVALO_CONFERENCIA_MS } = require('./adaptadores/atualizador.cjs')
+const { criarSocorro } = require('./adaptadores/socorro-inicio.cjs')
+// Endereço do servidor do Atlas: vem do config.json gravado na hora de empacotar (scripts/gerar-config-app.mjs).
+// ATLAS_API_URL (ambiente) continua valendo no desenvolvimento. Sem nenhum dos dois, licença e kit negam (falha fechada).
+if (!process.env.ATLAS_API_URL) {
+  try { const c = require('./config.json'); if (c && typeof c.api === 'string') process.env.ATLAS_API_URL = c.api } catch { /* sem config */ }
+}
+const cofre = criarCofre()
+// Atualização automática (atualizador.cjs): Atlas instalado no Windows ou no Mac. Confere 10 s depois de abrir e a cada 2 min;
+// baixa em silêncio e instala quando o Atlas fecha (decisão do Luiz, 22/11/2026).
+const atualizaAqui = app.isPackaged && (process.platform === 'win32' || process.platform === 'darwin')
+const atualizador = criarAtualizador({
+  versaoAtual: app.getVersion(), cofre, api: process.env.ATLAS_API_URL,
+  // Impressão digital: o id da máquina nunca sai em claro, só o SHA-256 (idDaMaquina fica lá embaixo; é function, já existe aqui).
+  hashComputador: async () => crypto.createHash('sha256').update(`atlas:${idDaMaquina()}`).digest('hex'),
+  pasta: path.join(app.getPath('userData'), 'atualizacao'),
+  executar: (cmd, args) => spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref(),
+  // Mac (M48): a versão do Mac é um .zip do Atlas.app; ao fechar, um processo à parte troca o app (plataforma.cjs).
+  sistema: process.platform === 'darwin' ? 'mac' : 'windows',
+  trocarApp: (zip, o) => require('./plataforma.cjs').trocarAppMac(zip, o),
+})
+const socorro = criarSocorro({ atualizador, sair: () => app.quit(), avisar: (titulo, detalhe) => dialog.showErrorBox(titulo, detalhe) })
+const erroAoAbrir = (e) => { void socorro.falhou(e) }
+if (atualizaAqui) {
+  process.on('uncaughtException', erroAoAbrir)
+  const conferir = () => { void atualizador.verificarEBaixar().catch(() => {}) }
+  setTimeout(conferir, PRIMEIRA_CONFERENCIA_MS)
+  setInterval(conferir, INTERVALO_CONFERENCIA_MS).unref()
+  app.on('before-quit', () => { atualizador.instalarAoSair() })
+}
+
 const { criarObras } = require('./adaptadores/obras.cjs')
 const { criarArquivos } = require('./adaptadores/arquivos.cjs')
 const { criarClaude } = require('./adaptadores/claude.cjs')
@@ -25,7 +59,6 @@ const { criarRetomar } = require('./adaptadores/retomar.cjs')
 const { criarDisparo } = require('./adaptadores/projeto-comum.cjs')
 const { criarEstilo } = require('./adaptadores/estilo.cjs')
 const { criarPrototipo } = require('./adaptadores/prototipo.cjs')
-const { criarAtualizador, PRIMEIRA_CONFERENCIA_MS, INTERVALO_CONFERENCIA_MS } = require('./adaptadores/atualizador.cjs')
 const { criarLinkCelular } = require('./adaptadores/link-celular.cjs')
 const { criarModelo } = require('./adaptadores/modelo.cjs')
 const { criarBatismo } = require('./adaptadores/batismo.cjs')
@@ -51,16 +84,10 @@ const { tokenDoLink, comToken } = require('./link-instalacao.cjs')
 const { abrirExterno } = require('./seguro.cjs')
 const { HOSTS_PAGAMENTO } = require('./seguro-puro.cjs')
 
-// Endereço do servidor de licenças: no pacote vem de app/config.json, gravado na geração do instalador (não é segredo).
-// ATLAS_API_URL (ambiente) continua valendo no desenvolvimento. Sem nenhum dos dois, licença e kit negam (falha fechada).
-if (!process.env.ATLAS_API_URL) {
-  try { const c = require('./config.json'); if (c && typeof c.api === 'string') process.env.ATLAS_API_URL = c.api } catch { /* sem config */ }
-}
 
 const argv = process.argv.slice(1)
 // O que a tela enxerga dos argumentos: o código do link (atlas://ativar?t=... ou --token=) vira sempre `--token=<código>`.
 let argvTela = comToken(argv, tokenDoLink(argv))
-const cofre = criarCofre()
 let bloqueio = null
 let janelaPrincipal = null
 
@@ -770,31 +797,15 @@ setTimeout(revisarTravas, 15_000)
 setInterval(revisarTravas, 60 * 60 * 1000).unref()
 
 // Ao fechar: derruba a linha de produção e o canteiro que o Atlas subiu (o PLAN guarda o ponto; Retomar religa depois). O kit é apagado.
-// Atualização automática (atualizador.cjs): só no Atlas instalado no Windows. Confere 10 s depois de abrir e a cada 2 min;
-// baixa em silêncio e instala quando o Atlas fecha (decisão do Luiz, 22/11/2026).
-const atualizador = criarAtualizador({
-  versaoAtual: app.getVersion(), cofre, hashComputador: async () => hash(), api: process.env.ATLAS_API_URL,
-  pasta: require('node:path').join(app.getPath('userData'), 'atualizacao'),
-  executar: (cmd, args) => spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true }).unref(),
-  // Mac (M48): a versão do Mac é um .zip do Atlas.app; ao fechar, um processo à parte troca o app (plataforma.cjs).
-  sistema: process.platform === 'darwin' ? 'mac' : 'windows',
-  trocarApp: (zip, o) => require('./plataforma.cjs').trocarAppMac(zip, o),
-})
-if (app.isPackaged && (process.platform === 'win32' || process.platform === 'darwin')) {
-  const conferir = () => { void atualizador.verificarEBaixar().catch(() => {}) }
-  setTimeout(conferir, PRIMEIRA_CONFERENCIA_MS)
-  setInterval(conferir, INTERVALO_CONFERENCIA_MS).unref()
-}
-
 // Faixa "Nova versão" no topo (NovaVersao.tsx): a tela só recebe o número da versão já baixada e conferida, e pede "atualizar agora".
-const atualizaAqui = app.isPackaged && (process.platform === 'win32' || process.platform === 'darwin')
+// (O atualizador é criado lá no começo do arquivo, antes de todo o resto.)
 handle('atlas:atualizacao:pronta', () => (atualizaAqui ? (atualizador.pronta()?.versao ?? null) : null))
 handle('atlas:atualizacao:situacao', () => (atualizaAqui ? atualizador.ultima() : null))
 handle('atlas:atualizacao:andamento', () => (atualizaAqui ? atualizador.andamento() : null))
 handle('atlas:atualizacao:procurar', async () => { if (!atualizaAqui) return { estado: 'atual', versaoAtual: app.getVersion() }; const r = await atualizador.verificarEBaixar(); return atualizador.ultima() ?? { ...r, versaoAtual: app.getVersion() } })
 handle('atlas:atualizacao:instalar', () => atualizaAqui && atualizador.instalarAgora(() => setTimeout(() => app.quit(), 300)))
 
-app.on('before-quit', () => { contasCli.encerrar(); construcao.encerrar(); painel.encerrar(); kit.descartarTudo(); if (atualizaAqui) atualizador.instalarAoSair() })
+app.on('before-quit', () => { contasCli.encerrar(); construcao.encerrar(); painel.encerrar(); kit.descartarTudo() })
 kit.descartarTudo() // sobra de uma queda anterior
 
 // O computador é o canteiro: durante a obra ele não pode dormir.
@@ -848,3 +859,7 @@ setTimeout(() => {
   void anotar(); setInterval(() => { void anotar() }, 60_000).unref()
 }, 40_000).unref()
 app.on('window-all-closed', () => app.quit())
+
+// Chegou até aqui: o Atlas abriu. Daqui em diante, um erro segue o caminho normal do Electron (o socorro só vale ao abrir).
+socorro.inicioOk()
+process.removeListener('uncaughtException', erroAoAbrir)
