@@ -789,5 +789,9 @@
 "O que a Ajuda do Atlas viu e o que precisa mudar na obra: {0}",
 "A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.",
 "Olhei o código da sua obra e achei a causa: as miniaturas vêm de um endereço que o sistema ainda não aceita, então a imagem volta vazia. Isso não é com você: é ajuste no sistema.",
-"O proxy /api/miniatura só aceita upload.wikimedia.org, mas a busca devolve miniaturas de thumb.wikimedia.org (resposta 400). Aceitar os dois endereços e testar a busca com dados reais."
+"O proxy /api/miniatura só aceita upload.wikimedia.org, mas a busca devolve miniaturas de thumb.wikimedia.org (resposta 400). Aceitar os dois endereços e testar a busca com dados reais.",
+"<style>:host{display:block}div{font:16px/1.5 system-ui,sans-serif;background:#F4F5F0;color:#1B1E22;padding:14px;display:flex;flex-direction:column;gap:10px}b{font-size:13px;letter-spacing:.08em}img{width:100%;height:auto;border-radius:10px;border:1px solid #ccc;background:#fff}a{align-self:flex-start;padding:10px 14px;border-radius:12px;background:#1B1E22;color:#fff;text-decoration:none;font-weight:600}</style><div><b>{0}</b>{1}<a href=\"#tela-{2}\">{3}</a></div>",
+"<img src=\"{0}\" alt=\"{1}\">",
+"<span>Não consegui mostrar este print.</span>",
+"at-pos__previa-print at-pos__previa-print--{0}"
 ]

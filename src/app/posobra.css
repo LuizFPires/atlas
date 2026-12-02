@@ -91,6 +91,14 @@
 .at-pos__previa-quadro--celular { max-width: 300px; aspect-ratio: 390 / 844; }
 .at-pos__previa-quadro--computador { aspect-ratio: 1280 / 800; }
 .at-pos__previa-nova { display: flex; align-items: center; justify-content: center; color: var(--mute); background: var(--card); font-size: 14px; }
+.at-pos__previa-resumo { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text); }
+.at-pos__previa-par--real { align-items: start; }
+.at-pos__previa-print { display: block; width: 100%; max-height: 640px; overflow: auto; padding: 0; border: 1px solid var(--card-b); border-radius: 14px; background: #fff; cursor: zoom-in; }
+.at-pos__previa-print img { display: block; width: 100%; height: auto; }
+.at-pos__previa-print--celular { max-width: 320px; }
+.at-pos__previa-print:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.at-pos__previa-zoom { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.82); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; overflow: auto; cursor: zoom-out; }
+.at-pos__previa-zoom img { max-width: min(1280px, 100%); height: auto; border-radius: 12px; background: #fff; }
 .at-pos__previa-ajuste { display: flex; flex-direction: column; gap: 8px; }
 .at-pos__previa-ajuste label, .at-pos__naoficou label { font-size: 14px; font-weight: 600; color: var(--text); }
 .at-pos__previa-ajuste textarea, .at-pos__naoficou textarea { border-radius: 12px; border: 1px solid var(--card-b); background: var(--card); color: var(--text); padding: 10px 12px; font: 15px var(--font-text); resize: vertical; }

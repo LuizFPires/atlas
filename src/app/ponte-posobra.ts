@@ -53,7 +53,11 @@ export interface PlanoPosObra {
 /** Uma tela da prévia: como está (null = tela nova) e como vai ficar. HTML das telas do protótipo (vai para o iframe sem script). */
 export interface TelaPrevia { id: string; nome: string; aparelho: 'celular' | 'computador'; antes: string | null; depois: string }
 /** A prévia desenhada (Luiz, 01/12/2026): `base` = versão da planta antes; `versao` = a desenhada. */
-export interface PreviaPosObra { base: number; versao: number; telas: TelaPrevia[] }
+/** Prévia REAL (Luiz, 02/12/2026): prints do sistema no ar como está e com a mudança (imagens PNG em data URL). */
+export interface PreviaReal { antes: string; depois: string; resumo: string; endereco: string; celular: boolean; pasta: string }
+export interface PreviaPosObra { base: number; versao: number; telas: TelaPrevia[]; real?: PreviaReal }
+/** Só imagem PNG embutida passa para a tela (nunca um endereço de fora). */
+export const imagemDaPrevia = (s: unknown): string | null => (typeof s === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null)
 
 export type StatusPedido = 'no-ar' | 'para-conferir' | 'em-andamento' | 'cancelada' | 'descartada'
 export interface PedidoAnterior {
