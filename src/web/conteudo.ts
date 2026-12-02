@@ -113,7 +113,7 @@ export const duvidas = [
   // Luiz (02/12/2026): destaque — o Atlas foi pensado para o leigo, o jeito fácil de programar com o Claude Code.
   { p: 'Preciso saber programar?', chip: 'Feito para quem não programa', r: 'Não. O Atlas foi pensado justamente para quem nunca programou e quer ter o próprio sistema. Ele é o jeito fácil de usar o Claude Code, a IA que programa: você conversa, aprova e acompanha, e quem escreve o código é a IA.' },
   { p: 'Quanto tempo leva uma obra?', r: 'Um sistema simples costuma ficar pronto em poucos dias. O Atlas mostra a previsão antes de começar.' },
-  { p: 'O computador precisa ficar ligado?', r: 'Sim, durante a obra. Ele é o canteiro. Você acompanha tudo pelo celular.' },
+  { p: 'O computador precisa ficar ligado?', r: 'Não o tempo todo. A obra anda enquanto ele está ligado, mas se você desligar nada se perde: quando ligar de novo e abrir o Atlas, ela continua de onde parou. E depois que o sistema está no ar, ele funciona na internet mesmo com o computador desligado.' },
   { p: 'O sistema é meu?', r: 'Sim. O código fica na sua conta e continua seu mesmo se um dia você parar de usar o Atlas.' },
   { p: 'Quando o meu sistema vai para o ar?', r: 'Você constrói e vê tudo em prévia desde o primeiro dia. A publicação com o seu endereço e nas lojas libera a partir do 8º dia da compra, quando termina o prazo de 7 dias para desistir.' },
   { p: 'E se eu quiser mudar algo depois?', r: 'Você pede com as suas palavras. O Atlas mostra o que vai mudar e só publica quando você aprovar.' },

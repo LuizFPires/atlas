@@ -185,7 +185,7 @@ const en: TextosVendas = {
   duvidas: [
     { p: 'Do I need to know how to code?', chip: 'Made for people who don’t code', r: 'No. Atlas was designed precisely for people who have never coded and want their own software. It’s the easy way to use Claude Code, the AI that programs: you talk, approve and follow along, and the AI writes the code.' },
     { p: 'How long does a project take?', r: 'Simple software is usually ready in a few days. Atlas shows you the estimate before it starts.' },
-    { p: 'Does my computer need to stay on?', r: 'Yes, during the build. It’s the job site. You follow everything from your phone.' },
+    { p: 'Does my computer need to stay on?', r: 'Not all the time. The build moves forward while it’s on, but if you turn it off nothing is lost: when you turn it back on and open Atlas, it picks up where it left off. And once your software is live, it works on the internet even with your computer off.' },
     { p: 'Do I own the software?', r: 'Yes. The code lives in your account and stays yours even if you stop using Atlas one day.' },
     { p: 'When does my software go live?', r: 'You build and preview everything from day one. Publishing with your own address and to the app stores unlocks on day 8 after purchase, once the 7-day refund window ends.' },
     { p: 'What if I want to change something later?', r: 'Just ask in your own words. Atlas shows what will change and only publishes when you approve.' },
