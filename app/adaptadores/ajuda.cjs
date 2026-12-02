@@ -176,7 +176,7 @@ const CHAVE_COFRE = 'atlas/dispositivo'
 // retrato curto do que os arquivos da obra dizem (PLAN, roteiro da /construir, últimos movimentos do canteiro). É DADO: vai dentro
 // do bloco delimitado, nunca como instrução. Sem nada disso na pasta, não manda nada (não inventa).
 const PARTES = ['planejando', 'fazendo', 'revisando (qualidade, segurança e desempenho)', 'juntando ao projeto e medindo']
-const QUEM = { implementador: 'Equipe de execução', qa: 'Inspetor de qualidade', seguranca: 'Técnico de segurança', desempenho: 'Engenheiro de desempenho', coordenador: 'Mestre de obras', plantonista: 'Plantonista', despachante: 'Despachante do GitHub' }
+const QUEM = { implementador: 'Equipe de execução', qa: 'Inspetor de qualidade', seguranca: 'Técnico de segurança', desempenho: 'Engenheiro de desempenho', coordenador: 'Mestre de obras', plantonista: 'Plantonista', fiscal: 'Fiscal da obra (testa o sistema de verdade)', despachante: 'Despachante do GitHub' }
 const hora = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
 function estadoDaObra(dir, agora = Date.now()) {
   const linhas = []

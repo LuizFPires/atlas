@@ -197,14 +197,14 @@ function etapasDoTexto(texto) {
 /** Resume uma linha do stream-json do Claude numa frase curta e segura; null = nada que valha mostrar. Também sinaliza cota. */
 // O que aparece em "Agora na obra": frase simples para quem não programa, nunca o nome da ferramenta (Luiz, 24/11/2026).
 const FRASE_FERRAMENTA = { Write: 'Escrevendo o código', Edit: 'Ajustando o código', MultiEdit: 'Ajustando o código', NotebookEdit: 'Ajustando o código', Read: 'Lendo os arquivos da obra', Glob: 'Procurando nos arquivos', Grep: 'Procurando nos arquivos', TodoWrite: 'Organizando as tarefas' }
-const FRASE_AGENTE = { implementador: 'Chamando a equipe de execução', qa: 'Chamando o inspetor de qualidade', seguranca: 'Chamando o técnico de segurança', desempenho: 'Chamando o engenheiro de desempenho', despachante: 'Preparando o GitHub da obra', plantonista: 'Conferindo o que estava pendente', implantador: 'Preparando a publicação', vistoriador: 'Fazendo a vistoria final', corretor: 'Preparando o app para as lojas' }
+const FRASE_AGENTE = { implementador: 'Chamando a equipe de execução', qa: 'Chamando o inspetor de qualidade', fiscal: 'Chamando o fiscal para testar o sistema de verdade', seguranca: 'Chamando o técnico de segurança', desempenho: 'Chamando o engenheiro de desempenho', despachante: 'Preparando o GitHub da obra', plantonista: 'Conferindo o que estava pendente', implantador: 'Preparando a publicação', vistoriador: 'Fazendo a vistoria final', corretor: 'Preparando o app para as lojas' }
 const FRASE_COMANDO = [
   [/^git commit\b/, 'Guardando o que foi feito'], [/^git push\b/, 'Enviando para o GitHub'], [/^git (?:pull|fetch)\b/, 'Buscando o que está no GitHub'],
   [/^git (?:checkout|switch|branch)\b/, 'Separando a etapa num ramo próprio'], [/^git (?:merge)\b/, 'Juntando a etapa ao projeto'], [/^git (?:init|remote)\b/, 'Preparando o GitHub da obra'],
   [/^git\b/, 'Conferindo o histórico da obra'], [/^gh pr (?:create)\b/, 'Pedindo a revisão do que foi feito'], [/^gh pr (?:merge)\b/, 'Juntando a etapa ao projeto'],
   [/^gh (?:pr checks|run)\b/, 'Conferindo os testes no GitHub'], [/^gh\b/, 'Conferindo o GitHub'], [/^npm (?:install|ci)\b/, 'Instalando as peças do sistema'],
   [/^npm (?:test|run test)\b/, 'Testando o que foi feito'], [/^npm run build\b/, 'Montando o sistema'], [/^npm run (?:lint|typecheck)\b/, 'Conferindo o código'],
-  [/^node\b.*progresso\.cjs/, 'Conferindo o avanço da obra'], [/^node\b.*ocorrencias\.cjs/, 'Conferindo o que estava pendente'], [/^node\b.*etapa\.cjs/, 'Anotando a etapa da obra'],
+  [/^node\b.*ao-vivo\.cjs/, 'Testando o sistema de verdade, no navegador'], [/^node\b.*progresso\.cjs/, 'Conferindo o avanço da obra'], [/^node\b.*ocorrencias\.cjs/, 'Conferindo o que estava pendente'], [/^node\b.*etapa\.cjs/, 'Anotando a etapa da obra'],
   [/^vercel\b/, 'Publicando o sistema'], [/^supabase\b/, 'Preparando o banco de dados'],
 ]
 function oQueEstaFazendo(nome, input) {
