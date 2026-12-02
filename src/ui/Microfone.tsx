@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from './Icone'
 import { Esperando } from './Progresso'
+import { BarraEscrito } from './BarraEscrito'
 import { assinarVoz, estadoVoz } from './voz-motor'
 import './ui.css'
 
@@ -64,11 +65,11 @@ export function Microfone({ gravando, onAlternar, className = '', en = false, se
         <div className={`at-mic-aovivo${pos.embaixo ? ' at-mic-aovivo--embaixo' : ''}${escrevendo ? ' at-mic-aovivo--escrevendo' : ''}`} style={{ left: pos.left, top: pos.top }} aria-live="polite">
           {escrevendo ? (
             <>
-              <span className="at-mic-aovivo__rot"><i aria-hidden="true" />{en ? 'WRITING WHAT YOU SAID' : 'ESCREVENDO O QUE VOCÊ FALOU'}</span>
+              <span className="at-mic-aovivo__rot"><i aria-hidden="true" />{en ? '✓ AUDIO SAVED · WRITING IT DOWN' : '✓ ÁUDIO REGISTRADO · ESCREVENDO'}</span>
               {(voz.rascunho || ouvido) && <span className="at-mic-aovivo__txt">{fimDaFala(voz.rascunho || ouvido)}</span>}
               {voz.fase === 'preparando'
                 ? <span className="at-mic-aovivo__fim">{en ? 'Getting the voice ready (first time only).' : `Preparando a voz do Atlas (só na primeira vez)${voz.progresso ? ` · ${voz.progresso}%` : ''}.`}</span>
-                : <Esperando rotulo={en ? 'Writing' : 'Escrevendo a fala'} agora={en ? 'Turning speech into text' : 'O texto já já aparece no campo'} costume={[2, 10]} />}
+                : voz.escrito && voz.escrito.total > 0 ? <BarraEscrito escrito={voz.escrito} en={en} /> : <Esperando rotulo={en ? 'Writing' : 'Escrevendo a fala'} agora={en ? 'Turning speech into text' : 'O texto já já aparece no campo'} costume={[2, 10]} />}
             </>
           ) : <>
           <span className="at-mic-aovivo__rot"><i aria-hidden="true" />{en ? 'LISTENING' : 'OUVINDO AGORA'}</span>

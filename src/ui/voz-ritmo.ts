@@ -15,6 +15,8 @@ export function registrarPassada(ms: number) {
   }
 }
 let lentaAqui = false
+/** O texto ficou para trás durante a fala (02/12/2026): este computador fica marcado como lento (vale da próxima vez). */
+export function marcarLenta() { lentaAqui = true; try { localStorage.setItem(CHAVE, '1') } catch { /* só nesta abertura */ } }
 export const vozLenta = (): boolean => lentaAqui || ler()
 /** Só para testes. */
 export function esquecerRitmo() { ultimas = []; lentaAqui = false; try { localStorage.removeItem(CHAVE) } catch { /* nada */ } }

@@ -138,7 +138,7 @@ test('D1: o aviso da voz (ouvindo, escrevendo) aparece dentro da gaveta', () => 
   render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu' }} nome="Zé" onFechar={() => {}} /></TemaProvider>)
   act(() => definirEstadoVoz({ fase: 'escrevendo' }))
   const gaveta = screen.getByRole('complementary', { name: 'Ajuda do Atlas' })
-  expect(gaveta.querySelector('.at-svoz--embutido')).toHaveTextContent(/Escrevendo o que você falou/)
+  expect(gaveta.querySelector('.at-svoz--embutido')).toHaveTextContent(/Áudio registrado\. Pode seguir/)
   act(() => definirEstadoVoz({ fase: 'livre' }))
 })
 
