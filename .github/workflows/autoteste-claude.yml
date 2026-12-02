@@ -1,0 +1,35 @@
+# Item 2 da revisão geral (Luiz, 02/12/2026): o Atlas testado com o Claude de verdade a cada versão — desenhar um protótipo,
+# pedir uma mudança nele e conversar com a Ajuda —, pelo MESMO caminho do app. A chave fica no segredo ANTHROPIC_API_KEY (console
+# da Anthropic, com teto de gasto); usa o modelo mais barato. Sem o segredo, o teste só avisa.
+name: Atlas com o Claude de verdade
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/**', 'scripts/autoteste-claude.cjs', '.github/workflows/autoteste-claude.yml']
+  pull_request:
+    paths: ['app/adaptadores/prototipo.cjs', 'app/adaptadores/ajuda.cjs', 'app/adaptadores/projeto-comum.cjs', 'app/seguro.cjs', 'scripts/autoteste-claude.cjs', '.github/workflows/autoteste-claude.yml']
+permissions:
+  contents: read
+concurrency:
+  group: autoteste-claude-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  claude:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar o Claude Code (oficial)
+        run: npm install -g @anthropic-ai/claude-code && claude --version
+      - name: Protótipo, mudança e Ajuda com o Claude de verdade
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node scripts/autoteste-claude.cjs
