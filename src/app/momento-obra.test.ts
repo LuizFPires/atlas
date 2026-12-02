@@ -83,3 +83,22 @@ test('com defeito: as 10 conferências do diagnóstico vão para a faixa', () =>
   const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'precisa-voce', tentativa: 3, de: 3, motivo: 'Erro.', checagens } }, 'andando', AGORA)
   expect(m.checagens).toEqual(checagens)
 })
+
+// Guilherme (02/12/2026): "enquanto ele estiver tentando corrigir, some essa mensagem de erro da tela; ela fica ali o tempo todo
+// e parece que não está tentando a correção". Com a equipe trabalhando de novo, o aviso antigo do vigia não manda na tela.
+test('vigia ainda marcando "com defeito", mas a equipe voltou a trabalhar: mostra trabalhando, sem o erro', () => {
+  const m = momentoDaObra({ ...base, vigia: { situacao: 'precisa-voce', tentativa: 3, de: 3, motivo: 'A Vercel recusou publicar.' } }, 'andando', AGORA)
+  expect(m.nivel).toBe('trabalhando')
+  expect(m.titulo).toBe('Escrevendo o código')
+  expect(`${m.titulo} ${m.texto}`).not.toMatch(/Vercel|parou|defeito/i)
+})
+
+test('vigia "tentando" com a equipe já trabalhando: trabalhando', () => {
+  const m = momentoDaObra({ ...base, vigia: { situacao: 'tentando', tentativa: 1, de: 3, motivo: 'A linha parou.', proximaEm: '2026-11-24T15:02:00.000Z' } }, 'andando', AGORA)
+  expect(m.nivel).toBe('trabalhando')
+})
+
+test('escolha pendente (opções) continua aparecendo mesmo com alguém na obra', () => {
+  const m = momentoDaObra({ ...base, vigia: { situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: [{ rotulo: 'A', explica: 'a', recomendada: true }] } }, 'andando', AGORA)
+  expect(m.rotulo).toBe('ESCOLHA COMO SEGUIR')
+})

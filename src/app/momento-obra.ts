@@ -55,7 +55,10 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
   if (sit === 'espera-ok') return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'ESPERANDO O SEU OK', titulo: e.etapaPronta ? `Ficou pronta a etapa M${e.etapaPronta.n} · ${e.etapaPronta.nome}.` : 'Uma etapa ficou pronta.', texto: 'Dê uma olhada na versão de teste e diga quando posso seguir para a próxima.', acoes: ['teste', 'ok'] }
   if (sit === 'precisa-de-voce' || sit === 'billing') return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: sit === 'billing' ? 'Uma cobrança ou um acesso de uma conta sua precisa de atenção.' : 'A obra precisa de uma coisa que só você pode fazer.', texto: 'O Atlas explica o passo a passo. Resolvendo, a obra continua sozinha.', acoes: ['ajuda'] }
 
-  const v = e.vigia
+  const quem = e.agora[0]
+  // Guilherme (02/12/2026): com a equipe trabalhando de novo (ex.: a correção pela Ajuda começou), o aviso antigo do vigia
+  // ("parou", "com defeito") não fica na tela parecendo que nada está sendo feito. Escolha pendente continua aparecendo.
+  const v = quem && !e.vigia?.opcoes?.length ? null : e.vigia
   if (v && v.situacao === 'tentando') {
     return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU SOZINHA', titulo: 'A obra parou sozinha. O Atlas já está cuidando disso.', texto: `${v.motivo} Vou religar sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}).`, acoes: ['diario'] } // 02/12/2026: sem "Tentar agora" (já está tentando; cada toque gastava cota)
   }
@@ -70,7 +73,6 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
   }
   // M51: na fila, esperando outra obra ficar pronta. Não é erro e não pede nada.
   if (e.naFila && !e.agora[0]) return { nivel: 'esperando', selo: 'Na fila', rotulo: 'NA FILA', titulo: `Na fila: começa sozinha quando a obra ${e.naFila.nome} ficar pronta.`, texto: 'Você não precisa fazer nada. Para mudar a ordem, use o Canteiro de obras.', acoes: ['diario'] }
-  const quem = e.agora[0]
   if (quem) return { nivel: 'trabalhando', selo: 'Trabalhando', rotulo: 'AGORA NA OBRA', titulo: quem.oque, texto: 'Tudo certo. A equipe está trabalhando, e o Atlas confere sozinho, a cada minuto, se ela continua andando.', sinal: sinalHa(e.sinal, agora), acoes: ['diario'] }
   return { nivel: 'esperando', selo: 'Esperando', rotulo: 'NINGUÉM TRABALHANDO', titulo: 'Ninguém trabalhando agora.', texto: 'O Atlas confere a cada minuto e religa sozinho. Se preferir, religue agora.', acoes: ['tentar', 'diario'] }
 }

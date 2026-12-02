@@ -488,3 +488,23 @@ test('entender diz se é conserto pequeno; ao fazer, o milestone ganha a marca V
   await m2.p.executar('obra', PEDIDO, PLANO)
   assert.doesNotMatch(plan(m2.raiz), /VIA EXPRESSA/)
 })
+
+// Guilherme (02/12/2026): "cada vez que mando uma pergunta no chat ele cria uma etapa nova, mas não sai da 25". Correção pela
+// Ajuda que ainda não começou junta o pedido novo na MESMA etapa, em vez de abrir outra.
+test('correção pela Ajuda de novo, com a anterior ainda por fazer: junta na mesma etapa (sem etapa nova)', async () => {
+  const a = montar()
+  const parar = () => a.terminar({ estado: 'parou', motivo: 'erro', fimEm: '2026-11-12T10:05:00Z' })
+  await a.p.executar('obra', { tipo: 'quebrou', texto: 'a publicação parou', prints: [] }, { ...PLANO, correcao: true })
+  parar()
+  await a.p.executar('obra', { tipo: 'quebrou', texto: 'deu agora esse erro TEAM_ACCESS_REQUIRED', prints: [] }, { ...PLANO, correcao: true })
+  const texto = plan(a.raiz)
+  assert.equal((texto.match(/Correção pela Ajuda/g) || []).length, 1, 'uma etapa só')
+  assert.match(texto, /posobra\/pedidos\/p001\.md/)
+  assert.match(texto, /- \[ \] Construir: aplicar também o pedido do cliente que está em posobra\/pedidos\/p002\.md/)
+  assert.ok(fs.existsSync(path.join(a.raiz, 'obra', 'posobra', 'pedidos', 'p002.md')))
+  // Já começada (alguma tarefa marcada): aí sim, etapa nova.
+  fs.writeFileSync(path.join(a.raiz, 'obra', 'PLAN.md'), texto.replace('- [ ] Construir: aplicar o pedido', '- [x] Construir: aplicar o pedido'))
+  parar()
+  await a.p.executar('obra', { tipo: 'quebrou', texto: 'outra coisa', prints: [] }, { ...PLANO, correcao: true })
+  assert.equal((plan(a.raiz).match(/Correção pela Ajuda/g) || []).length, 2)
+})
