@@ -142,6 +142,27 @@ test('sem limite de 8: mapa de telas primeiro, depois desenho em lotes de 5 com 
   assert.match(pedidoDe(chamadas[3]), /t11[\s\S]*t12/)
 })
 
+// Economia (02/12/2026, consumo do Eduardo: 8 rodadas de telas no Opus = 536 mil tokens de saída, cada tela reescrevendo todo o
+// estilo): o CSS da 1ª tela vira a base. Os lotes seguintes escrevem só o que é novo e o Atlas põe a base em cada tela.
+test('estilo compartilhado: depois da 1ª tela, o Claude não reescreve o CSS base; o Atlas o coloca em cada tela', async () => {
+  const { p, chamadas, emFila } = montar()
+  const ids = Array.from({ length: 7 }, (_, i) => `t${i + 1}`)
+  const BASE = '<style>.btn{background:#123;border-radius:10px}.card{padding:16px}</style>'
+  emFila(
+    { telas: ids.map((id) => ({ id, nome: `Tela ${id}`, descricao: 'x' })) },
+    { telas: ids.slice(0, 5).map((id) => ({ id, nome: id, html: `${BASE}<div class="btn">${id}</div>` })) },
+    { telas: [{ id: 't6', nome: 't6', html: '<style>.so-esta{color:red}</style><div class="card so-esta">t6</div>' }, { id: 't7', nome: 't7', html: '<div class="card">t7</div>' }] },
+  )
+  const e = await p.desenhar('obra', 'Colore', ESTILO, 'telas')
+  assert.match(pedidoDe(chamadas[2]), /NÃO repita/)
+  assert.match(pedidoDe(chamadas[2]), /\.btn\{background:#123/)
+  const t = (id) => e.versoes[0].telas.find((x) => x.id === id).html
+  assert.ok(t('t6').startsWith('<style data-atlas-base>.btn{background:#123;border-radius:10px}.card{padding:16px}</style>'))
+  assert.match(t('t6'), /\.so-esta\{color:red\}/)
+  assert.ok(t('t7').includes('.card{padding:16px}') && t('t7').endsWith('<div class="card">t7</div>'))
+  assert.equal(t('t1'), `${BASE}<div class="btn">t1</div>`) // o 1º lote fica como veio
+})
+
 test('lote que devolve tela fora do pedido é recusado e nada é gravado', async () => {
   const { p, raiz, emFila } = montar()
   emFila({ telas: [{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }] }, { telas: [tela('a'), tela('intrusa')] })

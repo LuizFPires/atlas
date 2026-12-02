@@ -119,7 +119,20 @@ function anexosDaObra(raiz, pasta) {
   return out.length ? ['Arquivos da obra (já estão aqui, inteiros: não precisa abrir estes):', '', ...out] : []
 }
 
+/** Economia (02/12/2026): o CSS da tela de referência vira a base de todas as telas. Só os blocos <style>; '' se não houver. */
+function cssBase(html) {
+  const blocos = [...String(html || '').matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1].trim()).filter(Boolean)
+  return blocos.join('\n')
+}
+/** Põe a base na frente da tela (uma vez só). Se passar do tamanho máximo, a tela fica como veio. */
+function comBase(html, base) {
+  if (!base || html.includes(base)) return html
+  const junto = `<style data-atlas-base>${base}</style>${html}`
+  return junto.length <= MAX_HTML ? junto : html
+}
+
 function pedidoLote(obraNome, estilo, mapa, lote, referencia, anexos = []) {
+  const base = referencia ? cssBase(referencia.html) : ''
   return [
     REGRA_CONTEUDO_CLIENTE,
     `FASE 2 de 2: desenhe AGORA só estas ${lote.length} telas do mapa (ids: ${lote.map((t) => t.id).join(', ')}), no estilo abaixo e seguindo design-system.md, telas.md, regras.md, prototipo/relato.md e planilha/raio-x.md da pasta da obra (se existirem). Obra que nasceu de planilha: use os títulos das colunas, as opções das listas e linhas parecidas com as do exemplo da planilha, para o cliente reconhecer os dados dele.`,
@@ -133,6 +146,7 @@ function pedidoLote(obraNome, estilo, mapa, lote, referencia, anexos = []) {
     ...mapa.map((t) => `- ${t.id} | ${t.nome} | ${t.aparelho ?? "celular"} | ${t.descricao}`),
     '',
     ...(referencia ? ['Tela de referência JÁ desenhada (mantenha EXATAMENTE a mesma linguagem visual: cores, cantos, tipografia, espaçamentos, barra de navegação):', referencia.html, ''] : []),
+    ...(base ? ['CSS BASE (o CSS da tela de referência). O Atlas coloca este CSS em TODAS as telas automaticamente: NÃO repita nada dele no html das telas. Use as MESMAS classes dele; no <style> de cada tela, escreva só o que for novo naquela tela (pode não ter <style> nenhum). Isso economiza a cota do cliente e deixa todas as telas iguais na linguagem visual.', base, ''] : []),
     'Nome da obra:',
     ...blocoDoCliente(obraNome, '(sem nome)'),
     '',
@@ -383,7 +397,8 @@ function criarPrototipo({ raiz, disparo }) {
         if (!r.telas.every((t) => pedidos.has(t.id))) throw new Error('telas-invalidas') // nada fora do lote
         for (const t of r.telas) {
           const doMapa = mapa.find((m) => m.id === t.id)
-          const tela = doMapa ? { ...t, aparelho: doMapa.aparelho, ...comOrigem(doMapa.origem) } : t // quem decide o aparelho (e a aba de origem) é o mapa
+          const html = referencia ? comBase(t.html, cssBase(referencia.html)) : t.html // economia: a base que o Claude não reescreveu
+          const tela = doMapa ? { ...t, html, aparelho: doMapa.aparelho, ...comOrigem(doMapa.origem) } : { ...t, html } // quem decide o aparelho (e a aba de origem) é o mapa
           feitas.set(t.id, tela); guardarNoRascunho(pasta, tela)
         }
         publicar()
