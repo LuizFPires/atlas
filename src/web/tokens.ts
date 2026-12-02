@@ -36,7 +36,9 @@ export const ESTIMATIVA_AGENDAMENTO: PremissasTokens = {
   etapas: 8,
   sozinho: { base: 5_000, trocasPorEtapa: 15, porTroca: 3_000 },
   execucao: { base: 15_000, trocas: 12, porTroca: 3_000 },
-  revisores: 3,
+  // Em média 2 revisores por etapa (02/12/2026): o inspetor de qualidade sempre; segurança e desempenho só quando a etapa mexe
+  // no que eles cuidam (desde 24/11/2026). Vamos conferir com o consumo por agente medido e atualizar se preciso.
+  revisores: 2,
   revisao: { base: 15_000, trocas: 6, porTroca: 3_000 },
   mestre: { base: 8_000, trocas: 10, porTroca: 1_000 },
 }
@@ -50,3 +52,10 @@ export function estimarTokens(p: PremissasTokens): { sozinho: number; atlas: num
 
 /** "22 milhões" — arredonda para milhões inteiros, como a página mostra. */
 export const emMilhoes = (n: number) => `${Math.round(n / 1_000_000)} milhões`
+
+/** Destaque da página (Luiz, 02/12/2026): a 1 ou 2 pontos de um múltiplo de 10, mostra "quase" + o redondo (69% → quase 70%).
+ *  Quem refaz a conta (7 de 22) chega ao mesmo número: o "quase" deixa isso claro. */
+export function destaqueEconomia(pct: number): { quase: boolean; valor: number } {
+  const redondo = Math.ceil(pct / 10) * 10
+  return redondo - pct >= 1 && redondo - pct <= 2 ? { quase: true, valor: redondo } : { quase: false, valor: pct }
+}

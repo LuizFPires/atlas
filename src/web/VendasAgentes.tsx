@@ -2,7 +2,7 @@
 // Mostra o mestre de obras coordenando especialistas que começam com a "mesa limpa" e compara quanto o Claude lê para
 // construir um app de agendamento sozinho, numa conversa longa, e pelo Atlas. Os números vêm de tokens.ts (conta testada).
 import { Icone, type NomeIcone } from '../ui/Icone'
-import { emMilhoes, ESTIMATIVA_AGENDAMENTO, estimarTokens } from './tokens'
+import { destaqueEconomia, emMilhoes, ESTIMATIVA_AGENDAMENTO, estimarTokens } from './tokens'
 
 const EQUIPE: Array<{ nome: string; icone: NomeIcone }> = [
   { nome: 'Arquiteta', icone: 'paleta' },
@@ -52,6 +52,7 @@ export function VendasAgentes() {
   const e = estimarTokens(ESTIMATIVA_AGENDAMENTO)
   const p = ESTIMATIVA_AGENDAMENTO
   const pctAtlas = Math.round((e.atlas / e.sozinho) * 100)
+  const d = destaqueEconomia(e.economiaPct)
   return (
     <section id="por-dentro" className="v-sec" aria-label="Como o Atlas trabalha por dentro">
       <div className="v-cab">
@@ -66,7 +67,7 @@ export function VendasAgentes() {
           <li><b>O mestre lê só o plano.</b><span>Ele sabe em que etapa a obra está e chama o especialista da vez.</span></li>
           <li><b>Cada especialista começa com a mesa limpa.</b><span>Recebe só a etapa dele, não a conversa inteira da obra.</span></li>
           <li><b>Entrega um relatório curto e sai.</b><span>O mestre guarda só o resumo. O resto fica salvo no plano e no GitHub, não na memória.</span></li>
-          <li><b>Toda etapa passa por três revisões.</b><span>Qualidade, segurança e desempenho, antes de o andar subir.</span></li>
+          <li><b>Toda etapa passa por revisão.</b><span>Qualidade sempre; segurança e desempenho quando a etapa mexe no que eles cuidam. Antes de o andar subir.</span></li>
         </ol>
       </div>
 
@@ -87,10 +88,10 @@ export function VendasAgentes() {
             <span className="v-ag-trilho"><span className="v-ag-cheio" style={{ width: `${pctAtlas}%` }} /></span>
             <b>{emMilhoes(e.atlas)} de tokens lidos</b>
           </div>
-          <p className="v-ag-resumo"><b>Cerca de {e.economiaPct}% a menos</b>, mesmo com três revisões a mais por etapa.</p>
+          <p className="v-ag-resumo">{d.quase && <span className="v-ag-quase">quase </span>}<b className="v-ag-pct">{d.valor}% a menos</b><span className="v-ag-pos">, mesmo com as revisões de cada etapa.</span></p>
         </div>
         <p className="v-ag-nota" role="note" aria-label="Como fizemos a conta">
-          Como fizemos a conta: é uma conta simplificada, para mostrar a diferença, não uma promessa. Os dois lados fazem o mesmo trabalho: {p.sozinho.trocasPorEtapa} trocas de mensagens por etapa, cada uma acrescentando cerca de {p.sozinho.porTroca / 1000} mil tokens. Sozinho, tudo numa conversa só. No Atlas, a equipe de execução começa cada etapa com cerca de {p.execucao.base / 1000} mil tokens de regras e arquivos, e os três revisores e o mestre de obras também começam limpos. O gasto real muda com o tamanho do app e com recursos do próprio Claude que resumem conversas longas.
+          Como fizemos a conta: é uma conta simplificada, para mostrar a diferença, não uma promessa. Os dois lados fazem o mesmo trabalho: {p.sozinho.trocasPorEtapa} trocas de mensagens por etapa, cada uma acrescentando cerca de {p.sozinho.porTroca / 1000} mil tokens. Sozinho, tudo numa conversa só. No Atlas, a equipe de execução começa cada etapa com cerca de {p.execucao.base / 1000} mil tokens de regras e arquivos, e os revisores (em média dois por etapa) e o mestre de obras também começam limpos. Sozinho: cerca de {emMilhoes(e.sozinho)}; com o Atlas: cerca de {emMilhoes(e.atlas)} ({e.economiaPct}% a menos). O gasto real muda com o tamanho do app e com recursos do próprio Claude que resumem conversas longas.
         </p>
       </div>
 
