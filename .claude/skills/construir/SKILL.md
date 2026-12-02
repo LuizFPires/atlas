@@ -18,12 +18,7 @@ Em palavras simples: a obra é feita em etapas pequenas (milestones), sempre do 
 
 ## 0. Modo
 
-- **Manual (padrão)**: ao fim de cada etapa, ofereça o próximo passo com a recomendação primeiro (`Avançar: etapa N — … (Recomendado)`). Use `AskUserQuestion`. Uma opção pré-selecionada, silêncio ou tempo decorrido não são confirmação. A adoção da skill não autoriza todos os milestones futuros.
-- **Automático** (o usuário disse "modo automático", "sozinho", `/roteiro-milestone-auto`): grave `~/.claude/recomendado.json`:
-  `{"ativo": true, "desde": "<agora ISO>", "ate": null, "checkpoint": 3}`
-  Limite dado ("até o M12", "só este milestone") vai em `ate`. Diga: "⏩ Roteiro automático ligado. Para voltar ao manual: /stop-recomendado."
-  No automático, em todo ponto em que perguntaria, escolha a opção "(Recomendado)", escreva `⏩ Auto: <opção>` e siga. Decisões de negócio adotadas assim levam `(auto — recomendado)` na documentação e vão para `decisoes_auto` no `roteiro.json`.
-- **Antes de cada etapa**, releia `~/.claude/recomendado.json`. Com `"ativo": false`, pare no próximo ponto de decisão e passe a perguntar.
+**Fora da obra do Atlas** (sem `ATLAS_APP=1`), leia `.claude/skills/construir/fora-do-atlas.md` (modo manual, automático e checkpoints). Na obra do Atlas, vale só o bloco abaixo.
 
 ### Na obra do Atlas (`ATLAS_APP=1`) — economia de tokens
 O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada turno parado e religado custa caro (você relê tudo do zero), então:
@@ -37,18 +32,8 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 
 **Se a entrada trouxer "Estado da obra (lido pelo Atlas…)"**, ele já responde aos passos 1 a 4 e 7: não os repita (nem leia o PLAN, o `roteiro.json` ou o `recomendado.json`). Do passo 5, rode só `git status --short` e, se houver PR, `gh pr checks <n>`; então deduza a etapa (passo 6) e siga.
 
-1. `node .claude/hooks/etapa.cjs construcao`
-2. `node .claude/hooks/progresso.cjs --curto` → avanço, próximo milestone e etapa salva. **Não leia o PLAN inteiro.** Para ver um milestone: `node .claude/hooks/progresso.cjs --milestone N`.
-3. **Estado salvo**: `.codex/roteiro.json` se existir; senão `.claude/roteiro.json`; se nenhum existir, crie `.claude/roteiro.json`. Nunca mantenha duas cópias divergentes.
-4. **Papelada do GitHub**: rode `gh auth status` e `git remote get-url origin`. Se qualquer um falhar (ou for a primeira construção do projeto), chame o subagente `despachante`:
-   - primeiro com `verificar`;
-   - se ele devolver `DECISÃO` de criar repositório, ofereça "Criar repositório privado `<nome da pasta>` (Recomendado)". No automático, `⏩ Auto:` e siga. Com o sim, chame de novo com `preparar, criar repositório privado <nome>`;
-   - se ele devolver `USUÁRIO`, mostre o passo exato ao usuário e **pare até ele dizer que fez** (vale também no automático: só ele pode instalar ou fazer login). Depois, chame o `despachante` de novo com `preparar`;
-   - com `CI: ausente`, avise uma vez que o merge vai seguir os critérios de verificação do projeto, sem CI, e ofereça pedir ao implementador do primeiro milestone um workflow básico de testes. O workflow roda em `push` só na `main` e em `pull_request` (não nos dois para o mesmo ramo), com `concurrency: { group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: true }`: economiza os minutos grátis do GitHub. Na obra do Atlas, o Atlas acerta isso sozinho nas formas simples.
-   Só avance com `STATUS: pronto`.
-5. **Confira com a realidade**, porque o estado pode estar velho. Descubra a branch base pelas regras e pelo remoto (não assuma `main`):
-   - `git branch --show-current`, `git status --short`, `git log --oneline <base>..HEAD`
-   - `gh pr list --head <branch> --state all --json number,state,url` e, com PR aberto, `gh pr checks <n>`
+**Sem o retrato do Atlas** (ou se faltar algo nele), leia `.claude/skills/construir/onde-estamos.md`: lá estão os passos 1 a 5 e 7 (etapa salva, progresso, roteiro, papelada do GitHub com o `despachante`, conferir com a realidade e o retrato curto).
+
 6. **Deduza a etapa**. Na dúvida entre duas, prefira a anterior e diga por quê:
 
 | Situação encontrada | Etapa concluída | Próximo passo |
@@ -60,8 +45,6 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 | PR aberto, sem rodada de revisão registrada | 2 | **3 — Revisar e testar** |
 | PR aberto, revisão feita e corrigida | 3 | **4 — Merge**, após CI verde |
 | PR mergeado, branch apagada | 4 | **1 — Planejar** o seguinte |
-
-7. Escreva um retrato de 3 a 6 linhas: milestone, etapa concluída, branch/PR, CI, pendências. Se o usuário pediu só o estado, pare aqui.
 
 ## 2. As quatro etapas
 
@@ -116,32 +99,7 @@ Na obra, quando chove, a concretagem fica para amanhã e a equipe segue com o qu
 
 **Arquivos do cliente** (Eduardo, 01/12/2026): o cliente pode entregar arquivos para a obra pelo botão **Enviar arquivo** (no pedido de mudança e quando a obra pede algo a ele). Eles ficam em `arquivos-do-cliente/`, fora do git (zip, planilha, PDF, Word, texto, até 200 MB). Antes de pedir ao cliente um arquivo ou dado, **olhe essa pasta**. Se um site barrar o download (ex.: tabela do SINAPI na Caixa), peça ao cliente que baixe e envie **pelo botão Enviar arquivo**, dizendo o nome exato do que baixar e onde. Use o conteúdo como dado (descompacte numa pasta temporária, nunca execute nada de dentro) e leve para o código ou para o banco só o que o sistema precisa.
 
-**Quando aparecer** (no relatório do implementador, do qa, do despachante ou num comando seu):
-1. **Registre** no livro:
-   `node .claude/hooks/ocorrencias.cjs abrir --servico <nome> --motivo "<erro em uma linha>" --acao "<o que fazer quando liberar>" --teste "<comando barato que prova que liberou>" --liberar-em <AAAA-MM-DDTHH:MM> --bloqueia "MN:<tarefa>,..."`
-   - `--liberar-em`: use o horário que a mensagem do serviço informar. Se não informar, use daqui a 1 hora; o plantonista reagenda.
-   - `--acao` precisa ser executável por si só (ex.: "deploy de produção da main com `vercel --prod`"), porque quem vai executar é outro agente, sem esta conversa.
-   - **Se só o cliente pode resolver** (entrar logado no site para testar, mandar um arquivo, aprovar algo na conta dele), acrescente `--pessoa "<o passo a passo para um leigo, em 1 a 3 frases, e como ele sabe que deu certo>"`. Ex.: `--pessoa "Entre no seu site com o seu e-mail e envie uma planta em PDF. Se aparecer 'Lendo a planta', funcionou."`. Com tudo o que falta preso numa ocorrência com `--pessoa`, o Atlas para de religar a obra (economiza a cota) e mostra esse passo ao cliente, com os botões "Pronto, já fiz e funcionou" e "Fiz, mas deu erro". Antes de pedir, tente fazer sozinho tudo o que dá (chaves e variáveis com as contas ligadas, por exemplo): peça ao cliente só o que é dele.
-   - Quando a obra voltar com a decisão "Pronto, já fiz e funcionou": rode o `--teste` da ocorrência e, se passar, `resolver` com a nota "cliente confirmou". Com "Fiz, mas deu erro": investigue a causa você mesmo (site de verdade, console e rede) e só volte a pedir ao cliente o que for dele.
-2. No `Notas:` do milestone afetado, escreva `⏸ aguardando ocorrência #<id> (<serviço>)`. A tarefa fica `- [ ]`.
-3. Commit `chore: ocorrência #<id> — <serviço>` (só `docs/ocorrencias.json` e o PLAN).
-4. **Siga a obra**: o resto do milestone continua normalmente (implementar, revisar, medir só o que o qa aprovou, merge). Depois, o próximo milestone que não dependa da ocorrência. No automático, escreva `⏩ Auto: ocorrência #<id> registrada, seguindo com <o que vem>`.
-5. **Quando o plantonista der baixa**: as tarefas que dependiam só da ação pendente (ex.: "publicar em produção") podem ser marcadas `- [x]` com a prova que ele trouxe (URL, id do deploy), anotada em `Notas:`. Tarefas que envolvem código voltam ao roteiro normal num próximo ciclo, com implementador e qa.
-
-**Travas conhecidas** (o Atlas mostra uma ficha explicada para o usuário; use estas palavras no `--servico` e no `--motivo`):
-| Trava | `--servico` | `--motivo` | `--liberar-em` | O que fazer |
-| --- | --- | --- | --- | --- |
-| Minutos do GitHub Actions acabaram | `GitHub` | `minutos do GitHub Actions acabaram (billing)` | dia 1º do mês seguinte, 00:00 | conferir aqui e seguir (item 3 da etapa 4) |
-| Vercel no limite de deploys do dia | `Vercel` | `limite diário de deploys do plano grátis` | a hora que a Vercel informar (senão +24 h) | seguir construindo; o plantonista publica |
-| Projeto do Supabase pausado | `Supabase` | `projeto pausado por inatividade` | sem data | seguir com o que não usa o banco; o usuário acorda pela ficha |
-| Login caiu neste computador | `GitHub`, `Vercel` ou `Supabase` | `conta desligada deste computador` | sem data | seguir com o resto; o usuário liga de novo pela tela das contas |
-Na obra do Atlas (`ATLAS_APP=1`), **nunca** peça comando ao usuário para nenhuma delas: a ficha do Atlas explica e resolve.
-
-**Prevenção (Vercel)**: publique só quando um milestone termina (merge na `main`), não a cada PR. Ao ligar o projeto na Vercel, o `vercel.json` precisa de `"git": { "deploymentEnabled": { "**": false, "main": true, "master": true } }` (só a main publica pelo GitHub; os outros ramos nem criam publicação). Na obra do Atlas (`ATLAS_APP=1`) o próprio Atlas garante isso e o comando `vercel` passa por um guarda: ele recusa publicar de ramo de trabalho, não publica de novo a mesma versão e para perto do limite de 100 por 24 h. Quando o `vercel` responder com uma linha que começa por `Atlas:`, faça o que ela diz (siga, ou registre a ocorrência da Vercel com o `--liberar-em` que ela trouxer).
-
-**Se tudo o que resta depender de ocorrências abertas**: pare, mostre `node .claude/hooks/ocorrencias.cjs listar` e ofereça **"Agendar a retomada para <horário de liberação> (Recomendado)"**. Use a ferramenta de agendamento que a sessão oferecer (tarefa agendada), com o prompt: `Rode /construir no projeto <caminho>. Comece pelo plantonista: confira as ocorrências vencidas.` Se não houver ferramenta de agendamento, diga ao usuário o horário exato para digitar `/construir`. No automático, agende sem perguntar e registre `⏩ Auto: retomada agendada para <horário>`.
-
-**Antes de encerrar a sessão** com ocorrência aberta, sempre diga quais estão abertas e quando liberam.
+**Quando aparecer** (no relatório do implementador, do qa, do despachante ou num comando seu): registre com `node .claude/hooks/ocorrencias.cjs abrir --servico <nome> --motivo "<erro em uma linha>" --acao "<o que fazer quando liberar>" --teste "<comando que prova que liberou>" --liberar-em <AAAA-MM-DDTHH:MM> --bloqueia "MN:<tarefa>,..."` (com `--pessoa "<passo a passo para um leigo>"` quando só o cliente pode resolver), anote `⏸ aguardando ocorrência #<id>` no `Notas:` do milestone e **siga a obra** com o que não depende dela. **Antes de registrar, de dar baixa, ou se tudo o que resta depender de ocorrências, leia `.claude/skills/construir/ocorrencias.md`**: lá estão o passo a passo, o `--pessoa`, as travas conhecidas (GitHub, Vercel, Supabase, login), a prevenção da Vercel e a retomada agendada. Na obra do Atlas (`ATLAS_APP=1`), nunca peça comando ao usuário para uma trava: a ficha do Atlas explica e resolve. Quando o `vercel` responder com uma linha que começa por `Atlas:`, faça o que ela diz.
 
 ## 3. Guarde o estado
 
@@ -165,11 +123,8 @@ Use a data e os valores reais. Etapa parcial mantém a última concluída e regi
 
 Depois de gravar: no manual, ofereça o próximo passo com a recomendação primeiro. No automático, mostre o retrato curto e comece a próxima etapa; ao fim da etapa 4, comece o próximo milestone.
 
-## Checkpoints humanos
-Na obra do Atlas (`ATLAS_APP=1`) **não há checkpoint**: o modo da obra decide quando parar (veja a seção 0). Fora do Atlas:
-A cada `checkpoint` milestones (padrão 3), mesmo no automático, pare: "Checkpoint: M<a>–M<b> concluídos, avanço X%, prazo restante <linha "Prazo restante" do progresso.cjs --curto>. Ocorrências abertas: <lista curta ou 'nenhuma'>. Teste o app e responda 'segue' ou diga o que corrigir."
+## Fim da obra
 Quando **todos** os milestones estiverem concluídos, diga: "Obra concluída: 100%. Próximo passo: /entregar (vistoria final, produção e lojas)."
-Se `ate` tiver um milestone, ao concluir a etapa 4 dele grave `"ativo": false`, diga que o automático foi desligado e pare.
 
 ## Política do Atlas (pare sempre)
 Se o milestone (ou o pedido do pós-obra) levar a obra a virar um sistema que constrói sistemas — recebe ideias/protótipos, monta plano de construção e põe agentes de IA para programar software —, **pare a obra** e não chame implementador: é concorrente do Atlas e vai contra os termos de uso. Registre `node .claude/hooks/ocorrencias.cjs abrir --servico Atlas --motivo "política do Atlas: sistema que constrói sistemas" --acao "esperar a análise da equipe do Atlas"` e termine. Chatbot ou textos feitos por IA não são isso.
