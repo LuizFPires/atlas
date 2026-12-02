@@ -110,7 +110,8 @@ export const naoEhParaVoce = [
 ]
 
 export const duvidas = [
-  { p: 'Preciso saber programar?', r: 'Não. Você conversa, aprova e acompanha. Quem escreve o código é a IA.' },
+  // Luiz (02/12/2026): destaque — o Atlas foi pensado para o leigo, o jeito fácil de programar com o Claude Code.
+  { p: 'Preciso saber programar?', chip: 'Feito para quem não programa', r: 'Não. O Atlas foi pensado justamente para quem nunca programou e quer ter o próprio sistema. Ele é o jeito fácil de usar o Claude Code, a IA que programa: você conversa, aprova e acompanha, e quem escreve o código é a IA.' },
   { p: 'Quanto tempo leva uma obra?', r: 'Um sistema simples costuma ficar pronto em poucos dias. O Atlas mostra a previsão antes de começar.' },
   { p: 'O computador precisa ficar ligado?', r: 'Sim, durante a obra. Ele é o canteiro. Você acompanha tudo pelo celular.' },
   { p: 'O sistema é meu?', r: 'Sim. O código fica na sua conta e continua seu mesmo se um dia você parar de usar o Atlas.' },

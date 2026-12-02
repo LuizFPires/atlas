@@ -125,6 +125,8 @@
 .v-faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .v-faq .v-card { padding: 20px 22px; }
 .v-faq .v-card > span { font-size: 16px; line-height: 1.55; }
+.v-card--destaque { border-color: var(--lime); background: color-mix(in srgb, var(--lime) 6%, var(--card)); }
+.v-chip { align-self: flex-start; font: 700 11px/1 var(--font-mono); font-style: normal; letter-spacing: 0.12em; text-transform: uppercase; color: var(--on-lime); background: var(--lime); padding: 6px 10px; border-radius: 999px; }
 .v-depo { border: 2px dashed var(--card-b); border-radius: 18px; padding: 22px; font-size: 15px; color: var(--mute2); text-align: center; }
 
 .v-final { margin: 0 var(--pad) 72px; border-radius: 28px; background: var(--lime); color: var(--on-lime); padding: 56px; display: flex; align-items: center; gap: 40px; }
