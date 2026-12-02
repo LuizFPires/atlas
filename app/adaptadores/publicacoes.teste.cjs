@@ -67,3 +67,39 @@ test('o guarda de verdade: ramo de trabalho recusa, repetida responde 0 sem cham
   assert.match(ramo.stdout, /só a versão principal/)
   assert.deepEqual(fs.readFileSync(reg, 'utf8').trim().split('\n'), ['whoami', '--prod --yes'])
 })
+
+// Guilherme, 02/12/2026: a publicação pela linha ficava "Deployment Blocked: the commit email obra@atlas-ia.app.br could not
+// be matched to a GitHub account" (commit antigo, assinado pelo Atlas), e a correção pela Ajuda tentava e parava sempre no mesmo
+// erro. O "Colocar no ar" já publicava de novo sem o histórico do GitHub; o guarda da linha agora faz o mesmo, sozinho.
+test('o guarda: Vercel bloqueou pelo autor do commit -> publica de novo sem o histórico do GitHub, e só uma vez', (t) => {
+  if (process.platform === 'win32') return t.skip('o .cmd é conferido no Windows real')
+  if (spawnSync('git', ['--version']).status !== 0) return t.skip('git indisponível')
+  const dados = tmp(); const dir = tmp(); const obra = tmp()
+  const real = path.join(tmp(), 'vc.js')
+  // A Vercel de mentira: com o git da obra visível, recusa como a de verdade; sem ele, publica.
+  fs.writeFileSync(real, [
+    "const { spawnSync } = require('node:child_process')",
+    "const comGit = spawnSync('git', ['rev-parse', 'HEAD']).status === 0",
+    "require('node:fs').appendFileSync(process.env.REGISTRO, (comGit ? 'com-git ' : 'sem-git ') + process.argv.slice(2).join(' ') + '\\n')",
+    "if (comGit && process.env.SEMPRE !== '1') { console.error('Error: The deployment was blocked because the commit email obra@atlas-ia.app.br could not be matched to a GitHub account.'); process.exit(1) }",
+    "if (process.env.SEMPRE === '1') { console.error('Error: Deployment was blocked: commit author has no access'); process.exit(1) }",
+    "console.log('Production: https://x.vercel.app')",
+  ].join('\n'))
+  const bin = montarGuarda({ dir, dadosApp: dados, real, execPath: process.execPath })
+  const reg = path.join(tmp(), 'chamadas.txt'); fs.writeFileSync(reg, '')
+  const env = { ...process.env, REGISTRO: reg, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@a', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@a' }
+  const sh = (c, extra = {}) => spawnSync('sh', ['-c', c], { cwd: obra, env: { ...env, ...extra }, encoding: 'utf8' })
+  sh('git init -q -b main && git commit -q --allow-empty -m x')
+  const r = sh('vercel --prod --yes')
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /publicando de novo sem o histórico do GitHub/i)
+  assert.match(r.stdout, /x\.vercel\.app/)
+  assert.deepEqual(fs.readFileSync(reg, 'utf8').trim().split('\n'), ['com-git --prod --yes', 'sem-git --prod --yes'])
+  assert.equal(sh('git rev-parse HEAD').status, 0, 'o git da obra continua lá')
+  // Bloqueado de novo, mesmo sem o histórico: para com uma explicação, sem ficar tentando.
+  sh('git commit -q --allow-empty -m y'); fs.writeFileSync(reg, '')
+  const de_novo = sh('vercel --prod --yes', { SEMPRE: '1' })
+  assert.equal(de_novo.status, 1)
+  assert.match(de_novo.stdout, /Colocar no ar/)
+  assert.equal(fs.readFileSync(reg, 'utf8').trim().split('\n').length, 2)
+})
