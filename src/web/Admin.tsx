@@ -634,7 +634,11 @@ function VersaoDeTeste({ api }: { api: AdminApi }) {
   const [erro, setErro] = useState('')
   const [indo, setIndo] = useState(false)
   const recarregar = useCallback(async () => { const r = await api.testadores(); if (r.ok) { setErro(''); setLista(r.testadores) } else setErro(r.mensagem) }, [api])
-  useEffect(() => { void recarregar() }, [recarregar])
+  useEffect(() => {
+    let vivo = true
+    api.testadores().then((r) => { if (!vivo) return; if (r.ok) setLista(r.testadores); else setErro(r.mensagem) }, () => {})
+    return () => { vivo = false }
+  }, [api])
   const definir = async (e: string, ligado: boolean) => {
     setIndo(true); setErro('')
     const r = await api.definirTestador(e, ligado)
