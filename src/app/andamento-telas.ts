@@ -79,13 +79,15 @@ function andamentoPeloRelogio({ agoraMs, total, prontas, tempo }: { agoraMs: num
 }
 
 /** segundos = desde que começou; total = telas no mapa (0 = mapa ainda não saiu); segundosAteMapa = quando o mapa saiu. */
-export function andamentoDoDesenho(e: { segundos: number; total: number; prontas: number; segundosAteMapa: number | null } | { agoraMs: number; total: number; prontas: number; tempo: TempoDoDesenho }): AndamentoDesenho {
+export function andamentoDoDesenho(e: { segundos: number; total: number; prontas: number; segundosAteMapa: number | null; parado?: boolean } | { agoraMs: number; total: number; prontas: number; tempo: TempoDoDesenho }): AndamentoDesenho {
   if ('tempo' in e) return andamentoPeloRelogio(e)
   const { segundos, total, prontas, segundosAteMapa } = e
   if (total <= 0 || segundosAteMapa === null) {
     return { pct: Math.round(10 * (1 - Math.exp(-segundos / 60))), etapa: segundos < 15 ? 0 : 1, nota: 'Montando o mapa de telas. Assim que ele sair, o Atlas mostra quantas telas são e quanto falta.' }
   }
   const feitas = Math.max(0, Math.min(prontas, total))
+  // Parado (sem o relógio do motor): o tempo desde que a tela abriu não diz nada; não promete minutos (print do Elias, 02/12/2026).
+  if (e.parado && feitas < total) return { pct: Math.round(10 + (85 * feitas) / total), etapa: 2, nota: `${total - feitas === 1 ? 'Falta' : 'Faltam'} ${total - feitas} de ${total} telas. A hora de término aparece assim que o desenho voltar a andar.` }
   if (feitas >= total) return { pct: 96, etapa: 4, nota: `Todas as ${total} telas desenhadas. Quase lá: o Claude está conferindo tudo.` }
   const porTela = feitas > 0 ? Math.max(5, (segundos - segundosAteMapa) / feitas) : POR_TELA
   const faltam = total - feitas

@@ -410,7 +410,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null }) {
   async function fazerPintura(pasta, nome, est, mapa, inicioMs = Date.now()) {
     const relogio = { inicioMs, lotes: [] }
     relogios.set(pasta, relogio)
-    const resumoMapa = mapa.map((t) => ({ id: t.id, nome: t.nome }))
+    const resumoMapa = mapa.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho === 'computador' ? 'computador' : 'celular' })) // o aparelho: a miniatura ao vivo certa (02/12/2026)
     garantirSubpasta(raiz, pasta, 'prototipo', 'rascunho')
     const feitas = lerRascunho(pasta, mapa)
     const atuais = () => mapa.filter((t) => feitas.has(t.id)).map((t) => feitas.get(t.id))
@@ -602,7 +602,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null }) {
       const m = desenhado ? null : lerMapa(pasta)
       if (!m) return null
       const prontas = lerRascunho(pasta, m)
-      return { fase: 'mapa', parado: !!lerEstiloSalvo(pasta), mapa: m.map((t) => ({ id: t.id, nome: t.nome })), telas: m.filter((t) => prontas.has(t.id)).map((t) => ({ ...prontas.get(t.id) })) }
+      return { fase: 'mapa', parado: !!lerEstiloSalvo(pasta), mapa: m.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho === 'computador' ? 'computador' : 'celular' })), telas: m.filter((t) => prontas.has(t.id)).map((t) => ({ ...prontas.get(t.id) })) }
     },
 
     ajustar(pasta, pedido) {

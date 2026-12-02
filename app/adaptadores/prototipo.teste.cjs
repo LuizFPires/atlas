@@ -695,3 +695,13 @@ test('tempo do desenho: o andamento traz o início real e cada lote, e o ritmo f
   await p.desenhar('obra2', 'Outra', ESTILO, 'x')
   assert.ok(vistos[0].tempo.previstoLoteMs >= 25 && vistos[0].tempo.previstoMapaMs >= 25)
 })
+
+// Luiz (02/12/2026, protótipo do Elias): as telas de computador apareciam ao vivo dentro de um iPhone. O mapa ao vivo diz o aparelho.
+test('andamento ao vivo: o mapa traz o aparelho de cada tela (celular ou computador)', async () => {
+  const { p, emFila, aoChamar } = montar()
+  emFila({ telas: [{ id: 'app', nome: 'App', aparelho: 'celular' }, { id: 'painel', nome: 'Painel', aparelho: 'computador' }] }, { telas: [tela('app'), tela('painel')] })
+  let visto = null
+  aoChamar((n) => { if (n === 1) visto = p.progresso('obra') })
+  await p.desenhar('obra', 'Colore', ESTILO, 'x')
+  assert.deepEqual(visto.mapa, [{ id: 'app', nome: 'App', aparelho: 'celular' }, { id: 'painel', nome: 'Painel', aparelho: 'computador' }])
+})

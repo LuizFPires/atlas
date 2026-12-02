@@ -421,6 +421,13 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     </form>
   )
   const mapaAoVivo = andamento?.mapa ?? []
+  // Luiz (02/12/2026, protótipo do Elias): cada tela ao vivo no seu aparelho; com os dois, uma aba para cada.
+  const [abaAoVivo, setAbaAoVivo] = useState<Aparelho | null>(null)
+  const nCelular = mapaAoVivo.filter((m) => aparelhoDaTela(m) === 'celular').length
+  const nComputador = mapaAoVivo.length - nCelular
+  const aoVivoDosDois = nCelular > 0 && nComputador > 0
+  const abaVista: Aparelho = abaAoVivo ?? (nComputador > nCelular ? 'computador' : 'celular')
+  const mapaVisto = aoVivoDosDois ? mapaAoVivo.filter((m) => aparelhoDaTela(m) === abaVista) : mapaAoVivo
   const prontasAoVivo = new Map((andamento?.telas ?? []).map((t) => [t.id, t]))
 
   return (
@@ -477,16 +484,26 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
 
       {desenhando && (
         <section className="at-proto__palco at-proto__palco--obra" aria-label="Telas sendo desenhadas">
-          <Trabalhando titulo="O Claude está desenhando as telas" segundos={480} andamento={prototipo.progresso ? (seg) => { const prontas = mapaAoVivo.filter((m) => prontasAoVivo.has(m.id)).length; return andamento?.tempo ? andamentoDoDesenho({ agoraMs: Date.now(), total: mapaAoVivo.length, prontas, tempo: andamento.tempo }) : andamentoDoDesenho({ segundos: seg, total: mapaAoVivo.length, prontas, segundosAteMapa: mapaSaiuEm.current }) } : undefined} etapas={['Lendo tudo o que você contou', 'Montando o mapa de telas: nada do que você falou fica de fora', 'Desenhando as telas, em lotes, no seu estilo', 'Ligando as telas entre si para dar para navegar', 'Caprichando nos detalhes e conferindo tudo']} />
+          <Trabalhando titulo="O Claude está desenhando as telas" segundos={480} andamento={prototipo.progresso ? (seg) => { const prontas = mapaAoVivo.filter((m) => prontasAoVivo.has(m.id)).length; return andamento?.tempo ? andamentoDoDesenho({ agoraMs: Date.now(), total: mapaAoVivo.length, prontas, tempo: andamento.tempo }) : andamentoDoDesenho({ segundos: seg, total: mapaAoVivo.length, prontas, segundosAteMapa: mapaSaiuEm.current, parado: !!andamento?.parado }) } : undefined} etapas={['Lendo tudo o que você contou', 'Montando o mapa de telas: nada do que você falou fica de fora', 'Desenhando as telas, em lotes, no seu estilo', 'Ligando as telas entre si para dar para navegar', 'Caprichando nos detalhes e conferindo tudo']} />
           <p className="at-proto__ja-contou">Você já contou a sua ideia na etapa 1. Aqui é só acompanhar: as telas aparecem uma a uma e, quando ficarem prontas, você navega e pede o que quiser mudar.</p>
+          {aoVivoDosDois && (
+            <div className="at-proto__abas-vivo" role="tablist" aria-label="Telas por aparelho">
+              {(['celular', 'computador'] as const).map((a) => (
+                <button key={a} type="button" role="tab" aria-selected={a === abaVista} className={`at-proto__aparelho ${a === abaVista ? 'at-proto__aparelho--on' : ''}`} onClick={() => setAbaAoVivo(a)}>
+                  <Icone nome={a === 'celular' ? 'celular' : 'computador'} tamanho={18} />
+                  <span>{a === 'celular' ? `Celular · ${nCelular}` : `Computador · ${nComputador}`}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {mapaAoVivo.length > 0
-            ? <ul className="at-proto__galeria" aria-label="Mapa de telas">
-                {mapaAoVivo.map((m) => {
+            ? <ul className={`at-proto__galeria ${abaVista === 'computador' && (aoVivoDosDois || nComputador > 0) ? 'at-proto__galeria--computador' : ''}`} aria-label="Mapa de telas">
+                {mapaVisto.map((m) => {
                   const pronta = prontasAoVivo.get(m.id)
                   const doc = pronta ? montarSrcDoc(pronta.html) : null
                   return (
                     <li key={m.id} className={`at-proto__miniatura ${pronta ? 'at-proto__miniatura--pronta' : ''}`}>
-                      <div className="at-proto__mini-celular">
+                      <div className={aparelhoDaTela(m) === 'computador' ? 'at-proto__mini-computador' : 'at-proto__mini-celular'}>
                         {doc ? <iframe title={`Miniatura: ${m.nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} /> : <div className="at-proto__mini-vazio"><span className="at-prog__vivo" aria-hidden="true" /><span className="at-proto__mini-fila">na fila</span></div>}
                       </div>
                       <span>{m.nome}</span>

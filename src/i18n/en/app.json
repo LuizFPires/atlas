@@ -4963,5 +4963,9 @@
 "(código: {0})": "(code: {0})",
 "Não consegui abrir o Claude agora. Feche e abra o Atlas e tente de novo; se continuar, peça ajuda ao Atlas.{0}": "I couldn't open Claude right now. Close and reopen Atlas and try again; if it keeps happening, ask Atlas for help.{0}",
 "Faltou o motor do Atlas (Node) para instalar o Claude Code.": "Atlas's engine (Node) was missing to install Claude Code.",
-"Toque em \"Tentar de novo\": o Atlas baixa o motor e segue.": "Tap \"Try again\": Atlas downloads the engine and continues."
+"Toque em \"Tentar de novo\": o Atlas baixa o motor e segue.": "Tap \"Try again\": Atlas downloads the engine and continues.",
+"{0} {1} de {2} telas. A hora de término aparece assim que o desenho voltar a andar.": "{0} {1} of {2} screens. The finish time shows up as soon as the drawing gets going again.",
+"Telas por aparelho": "Screens by device",
+"Celular · {0}": "Phone · {0}",
+"Computador · {0}": "Computer · {0}"
 }
