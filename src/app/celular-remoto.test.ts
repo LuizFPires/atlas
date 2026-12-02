@@ -484,6 +484,20 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.momentos.at(-1)!.m.mudanca!.previa).toBeNull()
   })
 
+  // Luiz (02/12/2026): com o sistema no ar, o celular vê os PRINTS de verdade (como está e como vai ficar), não um desenho.
+  test('prévia real: o celular recebe os dois prints no visor e o resumo do que muda', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Abrir as fotos grandes, igual o Google Imagens' })]])
+    t.pontes.painel.simular.concluirObra()
+    const png = (x: string) => 'data:image/png;base64,' + btoa(x)
+    vi.spyOn(t.posobra, 'previa').mockResolvedValue({ base: 0, versao: 1, telas: [], real: { antes: png('A'), depois: png('D'), resumo: 'As fotos abrem grandes.', endereco: 'https://x.app/', celular: true, pasta: 'posobra/previas/r1' } })
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.momentos.at(-1)!.m.mudanca!.previa).toEqual({ desenho: 1, telas: ['Como está hoje', 'Como vai ficar'], real: true, resumo: 'As fotos abrem grandes.' })
+    const doc = t.projetos.at(-1)!.documento!
+    expect(doc).toContain(`<img src="${png('A')}"`)
+    expect(doc).toContain(`<img src="${png('D')}"`)
+    expect(doc).toContain('#tela-como-esta')
+  })
+
   test('"Não ficou assim" pelo celular ajusta a mesma mudança pronta para conferir', async () => {
     const t = await completo([[ped(1, 'mudanca', { etapa: 'nao_ficou', id: 'h3', texto: 'falta a comissão do sábado' })]])
     t.pontes.painel.simular.concluirObra()

@@ -1,183 +1,178 @@
-// Navegador de verdade dentro do Atlas, na tela das contas (pedido do Luiz, 23/11/2026: "abrir o browser de verdade nessa tela
-// lateral do Atlas, para o usuário fazer tudo sem sair do Atlas"). O guia fica à esquerda; o site real (GitHub, Supabase, Vercel,
-// Stripe) à direita. O Claude NÃO entra aqui: o login dele continua no Chrome do cliente (já costuma estar logado lá).
-//
-// SEGURANÇA
-//  - Um navegador só, isolado (main.cjs cria com partition própria 'persist:atlas-contas', sandbox, sem preload, sem Node, sem
-//    permissões de câmera/microfone/arquivo). O Atlas não injeta script nem lê o que a pessoa digita: a senha vai direto ao site.
-//    Só acrescenta ESTILO (realceDoSite) para acender o campo e o botão certos nas páginas de ligar um aparelho.
-//  - Só abre os sites das contas (urlPermitida: https e domínio exato ou subdomínio da lista). Qualquer outro endereço (ex.:
-//    "entrar com o Google", que o Google bloqueia dentro de apps) vai para o navegador do computador (abrirFora).
-//  - O endereço inicial de cada conta é fixo aqui (SITES); a tela só diz QUAL conta.
-//
-// DETECÇÃO (contaPronta): Supabase e Vercel quando a pessoa chega no painel; GitHub quando o login está feito (cookie logged_in
-// do próprio navegador embutido, lido em main.cjs). A tela recebe { conta, url, pronta } a cada página e avança o passo sozinha.
-//
-// COMO TESTAR: `node --test app/adaptadores/navegador.teste.cjs`. No Windows: Obra nova → … → As contas: o site abre na metade
-// direita; criar a conta do GitHub; ao entrar, o passo fica verde sozinho.
+// Print do sistema DE VERDADE (Luiz, 02/12/2026: "Todo usuário, quando for ver essa melhoria, vai ver como tá e como vai ficar
+// direto na tela dele. Não pode ser um desenho esquemático"). Abre o sistema no ar num navegador do computador (Edge ou Chrome,
+// sem janela, perfil novo e vazio: nada das contas do cliente), faz o passo dele, aplica as trocas da melhoria (quando pedidas)
+// e devolve o print da página inteira e uma cópia do HTML da tela (sem scripts) para o Claude saber o que trocar.
+// Mesma técnica do .claude/hooks/ao-vivo.cjs (protocolo do navegador por WebSocket), mas dentro do app: o processo principal nunca
+// executa código vindo do kit da obra.
 'use strict'
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { spawn } = require('node:child_process')
 
-const SITES = {
-  github: 'https://github.com/signup',
-  supabase: 'https://supabase.com/dashboard/sign-in',
-  hosp: 'https://vercel.com/signup',
-  pag: 'https://dashboard.stripe.com/register',
-  // Fly.io (Luiz, 29/11/2026): só na obra que precisa de um robô ligado o tempo todo.
-  fly: 'https://fly.io/app/sign-up',
-  // Pagamento da obra na conta do cliente (30/11/2026): só na obra que cobra. A conta é dele, no nome dele.
-  asaas: 'https://www.asaas.com/onboarding/createAccount',
-  stripe: 'https://dashboard.stripe.com/register',
-}
-// M58: guias clique por clique com o site de verdade ao lado. Google (bloqueia login dentro de apps) e Apple (é no iPhone) não abrem aqui.
-const GUIAS_SITE = {
-  registro: 'https://registro.br/painel/',
-  stripe: 'https://dashboard.stripe.com/register',
-  asaas: 'https://www.asaas.com/onboarding/createAccount',
-}
-const DOMINIOS = ['github.com', 'supabase.com', 'vercel.com', 'stripe.com', 'registro.br', 'asaas.com', 'resend.com', 'fly.io']
-
-function urlPermitida(url) {
-  let u
-  try { u = new URL(String(url)) } catch { return false }
-  if (u.protocol !== 'https:') return false
-  return DOMINIOS.some((d) => u.hostname === d || u.hostname.endsWith(`.${d}`))
+function acharNavegador(env = process.env, plataforma = process.platform, existe = fs.existsSync) {
+  if (env.ATLAS_NAVEGADOR && existe(env.ATLAS_NAVEGADOR)) return env.ATLAS_NAVEGADOR
+  const c = []
+  if (plataforma === 'win32') {
+    for (const base of [env['ProgramFiles(x86)'], env.ProgramFiles, env.LOCALAPPDATA].filter(Boolean)) {
+      c.push(path.join(base, 'Microsoft', 'Edge', 'Application', 'msedge.exe'), path.join(base, 'Google', 'Chrome', 'Application', 'chrome.exe'))
+    }
+  } else if (plataforma === 'darwin') {
+    c.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Chromium.app/Contents/MacOS/Chromium')
+  } else {
+    for (const d of (env.PATH || '').split(':').concat(['/usr/bin', '/usr/local/bin'])) for (const n of ['google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge']) c.push(path.join(d, n))
+  }
+  return c.find((x) => { try { return existe(x) } catch { return false } }) || null
 }
 
-function contaPronta(conta, url, logadoGithub) {
-  let u
-  try { u = new URL(String(url)) } catch { return false }
-  const p = u.pathname
-  if (conta === 'supabase') return u.hostname === 'supabase.com' && p.startsWith('/dashboard') && !/^\/dashboard\/(sign-in|sign-up|forgot-password)/.test(p)
-  if (conta === 'hosp') return u.hostname === 'vercel.com' && (p.startsWith('/new') || p.startsWith('/dashboard') || /^\/[a-z0-9-]+-projects(\/|$)/.test(p))
-  if (conta === 'github') return u.hostname === 'github.com' && logadoGithub === true && !/^\/(signup|login|session|sessions)/.test(p)
-  if (conta === 'fly') return u.hostname === 'fly.io' && p.startsWith('/dashboard')
-  if (conta === 'asaas') return /(^|\.)asaas\.com$/.test(u.hostname) && !/^\/(onboarding|login)/.test(p) && p !== '/'
-  if (conta === 'stripe') return u.hostname === 'dashboard.stripe.com' && !/^\/(register|login|confirm)/.test(p)
-  if (conta === 'pag') return u.hostname === 'dashboard.stripe.com' && !/^\/(register|login)/.test(p)
-  return false
+const enderecoValido = (u) => { try { const x = new URL(u); return x.protocol === 'http:' || x.protocol === 'https:' } catch { return false } }
+
+function conectar(ws) {
+  let id = 0
+  const pendentes = new Map()
+  const ouvintes = []
+  ws.addEventListener('message', (ev) => {
+    let m
+    try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8')) } catch { return }
+    if (m.id && pendentes.has(m.id)) { const p = pendentes.get(m.id); pendentes.delete(m.id); if (m.error) p.nao(new Error(m.error.message)); else p.ok(m.result) }
+    else if (m.method) for (const o of ouvintes) o(m.method, m.params || {})
+  })
+  return {
+    mandar: (method, params = {}, ms = 30_000) => new Promise((ok, nao) => {
+      const n = ++id
+      const t = setTimeout(() => { pendentes.delete(n); nao(new Error(`sem resposta: ${method}`)) }, ms)
+      pendentes.set(n, { ok: (r) => { clearTimeout(t); ok(r) }, nao: (e) => { clearTimeout(t); nao(e) } })
+      ws.send(JSON.stringify({ id: n, method, params }))
+    }),
+    ouvir: (f) => ouvintes.push(f),
+  }
 }
 
-// Foco nas contas (Luiz, 28/11/2026, opção A): nas páginas de ligar um aparelho, o Atlas acende o campo do código e o botão de
-// seguir, para a pessoa saber onde tocar. Só estilo (insertCSS): nenhum script, nada é lido nem preenchido na página.
-const ANEL = 'outline:3px solid #C6F135!important;outline-offset:4px!important;border-radius:6px!important;animation:atlasRealce 1.4s ease-in-out infinite!important'
-const ANIMA = '@keyframes atlasRealce{50%{outline-offset:8px;outline-color:rgba(198,241,53,.45)}}'
-function realceDoSite(url) {
-  let u
-  try { u = new URL(String(url)) } catch { return null }
-  if (u.protocol !== 'https:') return null
-  if (u.hostname === 'github.com' && /^\/login\/(device|oauth)/.test(u.pathname)) {
-    return `${ANIMA} form[action*="/login/device"] input:not([type=hidden]), form[action*="/login/device"] [type=submit], form[action*="/login/oauth"] [type=submit], button[name="authorize"] { ${ANEL} }`
+// Roda NA PÁGINA: acha campos e botões pelo que a pessoa vê, aplica as trocas (sem script nem evento) e tira a cópia do HTML.
+const AJUDANTES = `(() => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' }
+  const norm = (t) => String(t || '').replace(/\\s+/g, ' ').trim().toLowerCase()
+  window.__atlasClicar = (texto) => {
+    const alvo = norm(texto)
+    const todos = [...document.querySelectorAll('button, a, [role=button], input[type=submit], input[type=button], summary, label, [onclick]')].filter(vis)
+    const nome = (e) => norm(e.innerText || e.value || e.getAttribute('aria-label') || e.title)
+    const e = todos.find((x) => nome(x) === alvo) || todos.find((x) => nome(x).includes(alvo))
+    if (!e) return false
+    e.scrollIntoView({ block: 'center' }); e.click(); return true
   }
-  // Criar a conta do GitHub (Luiz, 28/11/2026): os campos (e-mail, senha, usuário) e o botão de criar ficam acesos.
-  if (u.hostname === 'github.com' && /^\/signup/.test(u.pathname)) {
-    return `${ANIMA} form input[type=email], form input[type=password], form input[name="user[login]"], form input#login, form [type=submit] { ${ANEL} }`
+  window.__atlasEscrever = (campo, texto) => {
+    const alvo = norm(campo)
+    const campos = [...document.querySelectorAll('input, textarea, [contenteditable=true]')].filter(vis)
+    const rot = (e) => { const l = e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]'); return norm([e.placeholder, e.getAttribute('aria-label'), e.name, l && l.innerText, e.closest('label') && e.closest('label').innerText].filter(Boolean).join(' | ')) }
+    const e = campos.find((x) => rot(x).split(' | ').includes(alvo)) || campos.find((x) => rot(x).includes(alvo))
+    if (!e) return false
+    e.focus()
+    if (e.isContentEditable) { e.textContent = texto } else {
+      const proto = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, texto)
+    }
+    e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }))
+    if (e.form) e.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    return true
   }
-  // Supabase e Vercel (Luiz, 29/11/2026): o botão "Continue with GitHub" acende. Seletores conferidos no site em 29/11/2026.
-  if (u.hostname === 'supabase.com' && /^\/dashboard\/sign-(in|up)/.test(u.pathname)) {
-    return `${ANIMA} fieldset div.relative:first-child > div.w-full > button[data-size="large"][type="button"] { ${ANEL} }`
+  const limpar = (html) => {
+    const t = document.createElement('template'); t.innerHTML = String(html || '')
+    t.content.querySelectorAll('script, iframe, object, embed, base, meta, link[rel=import]').forEach((x) => x.remove())
+    t.content.querySelectorAll('*').forEach((x) => { for (const a of [...x.attributes]) { if (/^on/i.test(a.name) || /^\\s*javascript:/i.test(a.value)) x.removeAttribute(a.name) } })
+    return t.innerHTML
   }
-  if (u.hostname === 'vercel.com' && /^\/(signup|login)/.test(u.pathname)) {
-    return `${ANIMA} [data-testid="login/github-button"] { ${ANEL} }`
+  window.__atlasTrocar = (trocas) => {
+    let feitas = 0
+    for (const tr of trocas) {
+      if (tr.modo === 'estilo') { const s = document.createElement('style'); s.textContent = String(tr.html || ''); document.head.appendChild(s); feitas++; continue }
+      let alvos = []
+      try { alvos = [...document.querySelectorAll(tr.seletor)].slice(0, 60) } catch { alvos = [] }
+      for (const el of alvos) {
+        const h = limpar(tr.html)
+        if (tr.modo === 'dentro') el.innerHTML = h
+        else if (tr.modo === 'antes') el.insertAdjacentHTML('beforebegin', h)
+        else if (tr.modo === 'depois') el.insertAdjacentHTML('afterend', h)
+        else el.outerHTML = h
+        feitas++
+      }
+    }
+    return feitas
   }
-  // Fly.io: o "Sign up with GitHub" acende (a ligação com o GitHub é um link para o GitHub no próprio site). Só estilo.
-  if (u.hostname === 'fly.io' && /^\/app\/sign-(up|in)/.test(u.pathname)) {
-    return `${ANIMA} a[href*="github" i], button[value*="github" i], form[action*="github" i] [type=submit] { ${ANEL} }`
+  window.__atlasCopia = (max) => {
+    const c = document.documentElement.cloneNode(true)
+    c.querySelectorAll('script, noscript, iframe, svg path, link[rel=preload], link[rel=modulepreload]').forEach((x) => x.remove())
+    c.querySelectorAll('*').forEach((x) => { for (const a of [...x.attributes]) { if (/^on/i.test(a.name)) x.removeAttribute(a.name); else if (a.name === 'style' && a.value.length > 300) x.setAttribute('style', a.value.slice(0, 300)) } })
+    c.querySelectorAll('style').forEach((x) => { if (x.textContent.length > 4000) x.textContent = x.textContent.slice(0, 4000) + ' /* … */' })
+    const h = c.outerHTML
+    return h.length > max ? h.slice(0, max) + '\\n<!-- … (cortado) -->' : h
   }
-  if (u.hostname === 'vercel.com' && /^\/(device|oauth\/device)/.test(u.pathname)) {
-    return `${ANIMA} main form input:not([type=hidden]), main form [type=submit] { ${ANEL} }`
-  }
-  return null
-}
+  return true
+})()`
 
-const posicaoValida = (b) => b && ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(b[k]) && b[k] >= 0 && b[k] <= 20000)
+async function abrir(navegador, { celular }) {
+  const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-previa-'))
+  const proc = spawn(navegador, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${perfil}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--hide-scrollbars', `--window-size=${celular ? '390,844' : '1280,900'}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const fechar = () => { try { proc.kill() } catch { /* já fechou */ } setTimeout(() => { try { fs.rmSync(perfil, { recursive: true, force: true }) } catch { /* fica no temp */ } }, 500).unref() }
+  try {
+    const porta = await new Promise((ok, nao) => {
+      let buf = ''
+      const t = setTimeout(() => nao(new Error('navegador-nao-abriu')), 20_000)
+      proc.stderr.on('data', (d) => { buf += d; const m = /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(buf); if (m) { clearTimeout(t); ok(Number(m[1])) } })
+      proc.on('exit', () => { clearTimeout(t); nao(new Error('navegador-nao-abriu')) })
+    })
+    const lista = await (await fetch(`http://127.0.0.1:${porta}/json/list`)).json()
+    const ws = new WebSocket(lista.find((x) => x.type === 'page').webSocketDebuggerUrl)
+    await new Promise((ok, nao) => { ws.addEventListener('open', ok); ws.addEventListener('error', () => nao(new Error('navegador-nao-abriu'))) })
+    return { cdp: conectar(ws), fechar: () => { try { ws.close() } catch { /* já fechou */ } fechar() } }
+  } catch (e) { fechar(); throw e }
+}
 
 /**
- * deps: { criarView() → view (loadURL, setBounds, setVisible, destruir, on(evento), voltar, recarregar, url),
- *         avisar({conta, url, pronta}), abrirFora(url), logadoNoGithub() → Promise<boolean> }
+ * Print da página inteira (até `alturaMax` px) depois dos passos e das trocas.
+ * @returns {Promise<{ png: Buffer, html: string, titulo: string, endereco: string, passos: boolean[], trocasFeitas: number }>}
  */
-function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub }) {
-  let view = null
-  let contaAtual = null
-  let guiaAtual = null
-  let visivel = false
-  const prontas = new Set()
-
-  const pagina = async (url) => {
-    const css = realceDoSite(url)
-    if (css && view && typeof view.inserirCSS === 'function') { try { view.inserirCSS(css) } catch { /* página fechou */ } }
-    if (guiaAtual) { avisar({ guia: guiaAtual, url: String(url).slice(0, 300), pronta: false }); return }
-    // Ligar as contas (abrirEndereco): só o endereço, para a tela dar a instrução certa para a página que está aberta.
-    if (!contaAtual) { avisar({ url: String(url).slice(0, 300), pronta: false }); return }
-    const conta = contaAtual
-    const logado = conta === 'github' ? await logadoNoGithub().catch(() => false) : false
-    const pronta = contaPronta(conta, url, logado)
-    if (pronta) prontas.add(conta)
-    avisar({ conta, url: String(url).slice(0, 300), pronta })
-  }
-
-  function garantir() {
-    if (view) return view
-    view = criarView()
-    const bloquearFora = (e, url) => { if (!urlPermitida(url)) { e.preventDefault(); if (/^https:\/\//.test(String(url))) abrirFora(String(url)) } }
-    view.on('will-navigate', bloquearFora)
-    view.on('will-redirect', bloquearFora)
-    view.on('did-navigate', (_e, url) => { void pagina(url) })
-    view.on('did-navigate-in-page', (_e, url) => { void pagina(url) })
-    return view
-  }
-
-  return {
-    SITES,
-    async abrir(conta, bounds) {
-      if (!Object.prototype.hasOwnProperty.call(SITES, conta)) throw new Error('conta-invalida')
-      if (!posicaoValida(bounds)) throw new Error('posicao-invalida')
-      const v = garantir()
-      contaAtual = conta
-      guiaAtual = null
-      v.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
-      v.setVisible(true); visivel = true
-      v.loadURL(SITES[conta])
-    },
-    /** M58: o site do guia (endereço fixo aqui). A cada página a tela recebe { guia, url } e decide se o passo andou. */
-    async abrirGuia(guia, bounds) {
-      if (!Object.prototype.hasOwnProperty.call(GUIAS_SITE, guia)) throw new Error('guia-invalido')
-      if (!posicaoValida(bounds)) throw new Error('posicao-invalida')
-      const v = garantir()
-      contaAtual = null
-      guiaAtual = guia
-      v.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
-      v.setVisible(true); visivel = true
-      v.loadURL(GUIAS_SITE[guia])
-    },
-    abrirGuiaNoComputador(guia) { if (Object.prototype.hasOwnProperty.call(GUIAS_SITE, guia)) abrirFora(GUIAS_SITE[guia]) },
-    /** "Falar com o Atlas" num passo: o print é do site que o cliente está vendo (só se estiver à mostra). */
-    async capturar() {
-      if (!view || !visivel || typeof view.capturar !== 'function') return null
-      try { return await view.capturar() } catch { return null }
-    },
-    /** Ligar as contas (contas-cli.cjs): abre o endereço que o PROCESSO PRINCIPAL recebeu da CLI (nunca da tela), só de site das contas. */
-    async abrirEndereco(url, bounds) {
-      if (!urlPermitida(url)) throw new Error('endereco-invalido')
-      if (!posicaoValida(bounds)) throw new Error('posicao-invalida')
-      const v = garantir()
-      contaAtual = null // aqui não há "conta pronta" a detectar: quem diz se ligou é a própria CLI
-      guiaAtual = null
-      v.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
-      v.setVisible(true); visivel = true
-      v.loadURL(String(url))
-    },
-    posicionar(bounds) {
-      if (!view || !posicaoValida(bounds)) return
-      view.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
-    },
-    mostrar(sim) { if (view) { view.setVisible(!!sim); visivel = !!sim } },
-    voltar() { if (view) view.voltar() },
-    recarregar() { if (view) view.recarregar() },
-    /** Abre o site da conta no navegador do computador (botão "abrir no meu navegador"). */
-    abrirNoComputador(conta) { if (Object.prototype.hasOwnProperty.call(SITES, conta)) abrirFora(SITES[conta]) },
-    async pronta(conta) { return prontas.has(conta) },
-    fechar() { if (view) { view.destruir(); view = null; contaAtual = null; guiaAtual = null; visivel = false } },
-  }
+async function capturarTela({ url, passos = [], trocas = [], celular = false, alturaMax = 2400, maxHtml = 120_000, navegador = acharNavegador() }) {
+  if (!enderecoValido(url)) throw new Error('endereco-invalido')
+  if (!navegador) throw new Error('sem-navegador')
+  const { cdp, fechar } = await abrir(navegador, { celular })
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
+  const avaliar = async (expr) => (await cdp.mandar('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.value
+  try {
+    await cdp.mandar('Page.enable'); await cdp.mandar('Runtime.enable')
+    const largura = celular ? 390 : 1280
+    await cdp.mandar('Emulation.setDeviceMetricsOverride', { width: largura, height: celular ? 844 : 900, deviceScaleFactor: celular ? 2 : 1, mobile: celular })
+    let carregou = null
+    cdp.ouvir((m) => { if (m === 'Page.loadEventFired' && carregou) carregou() })
+    const carregar = async (u) => {
+      let limite
+      await Promise.race([new Promise((ok) => { carregou = ok; cdp.mandar('Page.navigate', { url: u }).catch(() => ok()) }), new Promise((ok) => { limite = setTimeout(ok, 30_000) })])
+      clearTimeout(limite)
+      await esperar(1800)
+      await avaliar(AJUDANTES)
+    }
+    await carregar(url)
+    const feitos = []
+    for (const p of passos.slice(0, 12)) {
+      let ok = true
+      if (p.clicar) ok = !!(await avaliar(`window.__atlasClicar(${JSON.stringify(String(p.clicar))})`))
+      else if (p.escrever) ok = !!(await avaliar(`window.__atlasEscrever(${JSON.stringify(String(p.escrever.campo))}, ${JSON.stringify(String(p.escrever.texto ?? ''))})`))
+      else if (p.esperar) await esperar(Math.min(Number(p.esperar) || 0, 10_000))
+      else if (p.ir && enderecoValido(p.ir)) await carregar(p.ir)
+      else ok = false
+      feitos.push(ok)
+      if (!p.esperar) { await esperar(1500); await avaliar(AJUDANTES) }
+    }
+    const trocasFeitas = trocas.length ? Number(await avaliar(`window.__atlasTrocar(${JSON.stringify(trocas)})`)) || 0 : 0
+    if (trocas.length) await esperar(1500) // imagens novas carregando
+    const html = String(await avaliar(`window.__atlasCopia(${Number(maxHtml)})`) || '')
+    const altura = Math.min(alturaMax, Math.max(celular ? 844 : 900, Number(await avaliar('Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)')) || 0))
+    await cdp.mandar('Emulation.setDeviceMetricsOverride', { width: largura, height: altura, deviceScaleFactor: celular ? 2 : 1, mobile: celular })
+    await esperar(400)
+    const shot = await cdp.mandar('Page.captureScreenshot', { format: 'png' })
+    const titulo = String(await avaliar('document.title') || '')
+    const endereco = String(await avaliar('location.href') || url)
+    return { png: Buffer.from(shot.data, 'base64'), html, titulo, endereco, passos: feitos, trocasFeitas }
+  } finally { fechar() }
 }
 
-module.exports = { criarNavegador, SITES, GUIAS_SITE, urlPermitida, contaPronta, realceDoSite }
+module.exports = { acharNavegador, capturarTela, enderecoValido }

@@ -91,6 +91,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'cofre-indisponivel': { houve: 'O cofre do computador, onde o Atlas guarda as chaves das suas contas, não está disponível agora.', fazer: 'Feche e abra o Atlas. Se repetir, reinicie o computador e entre com a sua conta de usuário (não como convidado).' },
   'plan-nao-gravado': { houve: 'O Atlas não conseguiu gravar o plano da obra na pasta dela.', fazer: 'Confira se há espaço no disco e se a pasta Atlas\\Obras não está aberta em outro programa. Depois toque em Tentar de novo.' },
   'previa-invalida': { houve: 'O desenho da mudança mudou enquanto você decidia (ou o Atlas foi reaberto).', fazer: 'Confira o desenho que aparece agora e toque em "Está assim, pode construir" de novo.' },
+  'sem-navegador': { houve: 'O Atlas não achou o Edge nem o Chrome neste computador para tirar o print do seu sistema.', fazer: 'Nada a fazer agora: o Atlas mostra um desenho de como vai ficar no lugar do print.' },
+  'navegador-nao-abriu': { houve: 'O navegador deste computador não abriu a tempo para tirar o print do seu sistema.', fazer: 'Tente de novo em instantes; se continuar, o Atlas mostra um desenho de como vai ficar no lugar do print.' },
   'correcao-nao-entrou': { houve: 'A correção que você pediu na Ajuda não conseguiu entrar no plano da obra.', fazer: 'Conte de novo na Ajuda do Atlas o que aconteceu: ela começa a correção outra vez.' },
   'nao-esta-para-conferir': { houve: 'Essa mudança não está mais esperando você conferir (já foi para o ar ou foi descartada).', fazer: 'Peça uma mudança nova contando o que você quer.' },
   'pedido-inexistente': { houve: 'O Atlas não achou essa mudança na lista.', fazer: 'Abra a lista de pedidos de novo e escolha a mudança outra vez.' },

@@ -384,3 +384,92 @@ test('pedido do pós-obra: o diagnóstico é do Atlas (repetir o passo de verdad
   assert.match(arq, /console e a rede/)
   assert.match(arq, /nunca peça ao cliente/i)
 })
+
+// ---- Prévia REAL (Luiz, 02/12/2026, caso do Rafael: "Não pode ser um desenho esquemático... ele visualize a tela do sistema com a melhoria") ----
+const ROTEIRO = { caminho: '/fotos', passos: [{ clicar: 'Buscar' }, { ir: 'https://outro.site/roubo' }, { ir: '/fotos?q=corte' }, { escrever: { campo: 'Busca', texto: 'corte' } }], celular: false }
+const TROCAS = { resumo: 'As miniaturas voltam a aparecer na grade.', trocas: [{ seletor: '.grade img', modo: 'substituir', html: '<img src="https://upload.wikimedia.org/x.jpg">' }] }
+function navFalso({ trocasFeitas = null, falha = null } = {}) {
+  const ev = []
+  return {
+    ev,
+    async capturarTela(o) {
+      ev.push(o)
+      if (falha) throw new Error(falha)
+      return { png: Buffer.from(o.trocas.length ? 'DEPOIS' : 'ANTES'), html: '<main><div class="grade"><img src="x"></div></main>', titulo: 'Fotos', endereco: o.url, passos: o.passos.map(() => true), trocasFeitas: trocasFeitas ?? o.trocas.length }
+    },
+  }
+}
+function montarReal({ noAr = true, nav = navFalso(), proto = null, respostas = [ROTEIRO, TROCAS] } = {}) {
+  const m = montar()
+  if (noAr) { fs.mkdirSync(path.join(m.raiz, 'obra', '.atlas'), { recursive: true }); fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'no-ar.json'), JSON.stringify({ quando: '2026-11-01T10:00:00Z', endereco: 'https://barbearia.vercel.app' })) }
+  const perguntas = []
+  let i = 0
+  const executar = async (_args, o) => { perguntas.push(o.entrada); const r = respostas[Math.min(i++, respostas.length - 1)]; return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(r) }), erro: '' } }
+  const disparo = criarDisparo({ raiz: m.raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+  let t = Date.parse('2026-11-12T10:00:00Z')
+  m.p = criarPosObra({ raiz: m.raiz, disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, prototipo: proto, navegador: nav, agora: () => new Date(t += 1000) })
+  return { ...m, nav, perguntas }
+}
+
+test('prévia real: print do sistema no ar como está e como vai ficar (trocas do Claude), passos só no mesmo endereço', async () => {
+  const { p, nav, perguntas, raiz } = montarReal()
+  const pv = await p.previa('obra', PEDIDO, PLANO)
+  assert.equal(pv.real.resumo, TROCAS.resumo)
+  assert.equal(pv.real.antes, 'data:image/png;base64,' + Buffer.from('ANTES').toString('base64'))
+  assert.equal(pv.real.depois, 'data:image/png;base64,' + Buffer.from('DEPOIS').toString('base64'))
+  assert.equal(pv.real.endereco, 'https://barbearia.vercel.app/fotos')
+  assert.deepEqual(pv.telas, [])
+  // 1ª ida ao navegador: como está (sem trocas); 2ª: mesmos passos + as trocas.
+  assert.equal(nav.ev.length, 2)
+  assert.equal(nav.ev[0].url, 'https://barbearia.vercel.app/fotos')
+  assert.deepEqual(nav.ev[0].passos, [{ clicar: 'Buscar' }, { ir: 'https://barbearia.vercel.app/fotos?q=corte' }, { escrever: { campo: 'Busca', texto: 'corte' } }])
+  assert.deepEqual(nav.ev[0].trocas, [])
+  assert.deepEqual(nav.ev[1].trocas, TROCAS.trocas)
+  // O pedido e a cópia da tela vão como DADO.
+  assert.ok(perguntas[0].includes('INÍCIO conteúdo do cliente') && perguntas[0].includes('Bloquear feriados'))
+  assert.ok(perguntas[1].includes('<div class="grade">') && perguntas[1].includes('Criar lista'))
+  const dir = path.join(raiz, 'obra', pv.real.pasta)
+  assert.equal(fs.readFileSync(path.join(dir, 'antes.png'), 'utf8'), 'ANTES')
+  assert.equal(fs.readFileSync(path.join(dir, 'depois.png'), 'utf8'), 'DEPOIS')
+  assert.deepEqual(await p.previaPendente('obra'), pv)
+})
+
+test('prévia real: "ajustar" refaz só as trocas (o mesmo caminho) e apaga o print velho; desistir apaga tudo', async () => {
+  const { p, nav, perguntas, raiz } = montarReal({ respostas: [ROTEIRO, TROCAS, { ...TROCAS, resumo: 'Fotos maiores.' }] })
+  const pv = await p.previa('obra', PEDIDO, PLANO)
+  const pv2 = await p.previa('obra', PEDIDO, PLANO, 'fotos maiores')
+  assert.equal(perguntas.length, 3)
+  assert.ok(perguntas[2].includes('fotos maiores'))
+  assert.equal(nav.ev.length, 3) // como está não é refeito
+  assert.equal(pv2.versao, pv.versao + 1)
+  assert.equal(pv2.real.resumo, 'Fotos maiores.')
+  assert.equal(pv2.real.antes, pv.real.antes)
+  assert.ok(!fs.existsSync(path.join(raiz, 'obra', pv.real.pasta)))
+  await p.descartarPrevia('obra')
+  assert.ok(!fs.existsSync(path.join(raiz, 'obra', pv2.real.pasta)))
+  assert.equal(await p.previaPendente('obra'), null)
+})
+
+test('prévia real aprovada: o pedido manda construir igual ao print de como vai ficar', async () => {
+  const { p, raiz } = montarReal()
+  const pv = await p.previa('obra', PEDIDO, PLANO)
+  const r = await p.executar('obra', PEDIDO, { ...PLANO, previa: { versao: pv.versao } })
+  const arq = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', `${r.id}.md`), 'utf8')
+  assert.ok(arq.includes(`${pv.real.pasta}/depois.png`) && arq.includes(`${pv.real.pasta}/antes.png`))
+  assert.ok(arq.includes(TROCAS.resumo))
+  assert.ok(fs.existsSync(path.join(raiz, 'obra', pv.real.pasta, 'depois.png'))) // fica para a obra conferir
+  assert.match(plan(raiz), /^tela: $/m)
+  assert.equal(await p.previaPendente('obra'), null)
+})
+
+test('prévia real: sem endereço no ar, sem navegador ou sem troca que pegou, cai no desenho do protótipo', async () => {
+  for (const o of [{ noAr: false }, { nav: navFalso({ falha: 'sem-navegador' }) }, { nav: navFalso({ trocasFeitas: 0 }) }]) {
+    const proto = protoFalso()
+    const { p, raiz } = montarReal({ ...o, proto })
+    const pv = await p.previa('obra', PEDIDO, PLANO)
+    assert.equal(pv.real, undefined)
+    assert.deepEqual(pv.telas.map((t) => t.id), ['fotos'])
+    assert.ok(!fs.existsSync(path.join(raiz, 'obra', 'posobra', 'previas')) || fs.readdirSync(path.join(raiz, 'obra', 'posobra', 'previas')).length === 0)
+  }
+  await assert.rejects(montarReal({ nav: navFalso({ trocasFeitas: 0 }) }).p.previa('obra', PEDIDO, PLANO), /sem-prototipo/)
+})

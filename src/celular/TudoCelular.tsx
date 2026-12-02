@@ -303,12 +303,14 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanc
         {pl.bloqueado ? <p className="cel-sub cel-erro" role="alert">{pl.bloqueado}</p> : <span className="cel-sub">Leva uns {pl.minutos || 30} minutos. O sistema no ar só muda quando você publicar.</span>}
         {mudanca?.previa ? <>
           <b className="cel-momento__tit">Como vai ficar</b>
-          <span className="cel-momento__txt">Desenho {mudanca.previa.desenho} · {mudanca.previa.telas.join(', ') || 'nenhuma tela mudou'}. O Atlas só constrói depois do seu OK.</span>
-          {abrirDesenho && !desenhoDoc && <button type="button" className="cel-botao cel-botao--sec" onClick={() => { setDesenhoErro(''); abrirDesenho().then(setDesenhoDoc, (e: Error) => setDesenhoErro(e.message || 'O desenho não abriu.')) }}>Ver o desenho</button>}
+          <span className="cel-momento__txt">{mudanca.previa.real
+            ? <>Print do seu sistema de verdade, com a mudança{mudanca.previa.resumo ? <>: {mudanca.previa.resumo}</> : null}. O Atlas só constrói depois do seu OK.</>
+            : <>Desenho {mudanca.previa.desenho} · {mudanca.previa.telas.join(', ') || 'nenhuma tela mudou'}. O Atlas só constrói depois do seu OK.</>}</span>
+          {abrirDesenho && !desenhoDoc && <button type="button" className="cel-botao cel-botao--sec" onClick={() => { setDesenhoErro(''); abrirDesenho().then(setDesenhoDoc, (e: Error) => setDesenhoErro(e.message || 'O desenho não abriu.')) }}>{mudanca.previa.real ? 'Ver como está e como vai ficar' : 'Ver o desenho'}</button>}
           {desenhoDoc && <iframe className="cel-proto__quadro" title="Como vai ficar" sandbox="" srcDoc={desenhoDoc} referrerPolicy="no-referrer" />}
           {desenhoErro && <span className="cel-sub cel-erro" role="alert">{desenhoErro}</span>}
           <div className="cel-campo">
-            <label htmlFor={idAjuste} className="cel-rotulo">O que mudar no desenho</label>
+            <label htmlFor={idAjuste} className="cel-rotulo">{mudanca.previa.real ? 'O que mudar em como vai ficar' : 'O que mudar no desenho'}</label>
             <input id={idAjuste} value={ajuste} onChange={(e) => setAjuste(e.target.value)} placeholder="Ex.: as setas maiores" />
           </div>
           <div className="cel-momento__acoes">

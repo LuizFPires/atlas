@@ -27,7 +27,7 @@ import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
 import type { TravaObra } from './travas'
 import { passosDaObra, type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
-import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido } from './ponte-posobra'
+import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido, imagemDaPrevia } from './ponte-posobra'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
@@ -103,7 +103,7 @@ export interface MudancaCelular {
   plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
   pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string }[]
   /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
-  previa?: { desenho: number; telas: string[] } | null
+  previa?: { desenho: number; telas: string[]; real?: boolean; resumo?: string } | null
 }
 
 /** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
@@ -630,14 +630,22 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       erro: est.erro ? textoDaTrava(est.erro.motivo, 'Colocar no ar').slice(0, 400) : null,
     }
   }
+  /** Prévia REAL (02/12/2026): os dois prints viram duas "telas" do mesmo visor (abre no como vai ficar; um toque troca). */
+  function telasDoPrint(pv: PreviaPosObra): TelaDesenhada[] {
+    const r = pv.real!
+    const aparelho = r.celular ? 'celular' as const : 'computador' as const
+    const tela = (id: string, titulo: string, img: string | null, outra: string, rotuloOutra: string) => ({ id, nome: titulo, aparelho,
+      html: `<style>:host{display:block}div{font:16px/1.5 system-ui,sans-serif;background:#F4F5F0;color:#1B1E22;padding:14px;display:flex;flex-direction:column;gap:10px}b{font-size:13px;letter-spacing:.08em}img{width:100%;height:auto;border-radius:10px;border:1px solid #ccc;background:#fff}a{align-self:flex-start;padding:10px 14px;border-radius:12px;background:#1B1E22;color:#fff;text-decoration:none;font-weight:600}</style><div><b>${titulo.toUpperCase()}</b>${img ? `<img src="${img}" alt="${titulo}">` : '<span>Não consegui mostrar este print.</span>'}<a href="#tela-${outra}">${rotuloOutra}</a></div>` })
+    return [tela('como-esta', 'Como está hoje', imagemDaPrevia(r.antes), 'como-vai-ficar', 'Ver como vai ficar'), tela('como-vai-ficar', 'Como vai ficar', imagemDaPrevia(r.depois), 'como-esta', 'Ver como está hoje')]
+  }
   /** Desenha (ou redesenha com o ajuste) e publica o desenho para o celular abrir (o mesmo visor das telas do protótipo). */
   async function desenharPrevia(obraId: string, o: ObraLigada, ajuste?: string) {
     const pl = planos.get(obraId)
     if (!pl || !p.posobra?.previa) return
     const pv = await p.posobra.previa(o.pasta, pl.pedido, pl.plano, ajuste)
     planos.set(obraId, { ...pl, previa: pv, desenho: (pl.desenho ?? 0) + 1 })
-    const telas: TelaDesenhada[] = pv.telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho, html: t.depois }))
-    const doc = telas.length ? montarNavegavel(telas, telas[0].id) : null
+    const telas: TelaDesenhada[] = pv.real ? telasDoPrint(pv) : pv.telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho, html: t.depois }))
+    const doc = telas.length ? montarNavegavel(telas, telas[telas.length - 1].id) : null
     await canal.projeto(obraId, vazio(o.nome, 'construindo', { progresso: { feitas: telas.length, total: telas.length, atual: '', telas: telas.map((t) => ({ nome: t.nome.slice(0, 60), pronta: true })) } }), doc && doc.length <= MAX_DOC_CELULAR ? doc : undefined).catch(() => {})
   }
   async function mudancaDaObra(id: string, pasta: string): Promise<MudancaCelular> {
@@ -645,7 +653,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const pl = planos.get(id)
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
-      previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: pl.previa.telas.map((t) => t.nome.slice(0, 60)).slice(0, 8) } : null,
+      previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: pl.previa.real ? ['Como está hoje', 'Como vai ficar'] : pl.previa.telas.map((t) => t.nome.slice(0, 60)).slice(0, 8), ...(pl.previa.real ? { real: true, resumo: pl.previa.real.resumo.slice(0, 300) } : {}) } : null,
       pedidos: h.slice(0, 6).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}) })),
     }
   }

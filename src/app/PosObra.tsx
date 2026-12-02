@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icone, Microfone, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
-import { type PreviaPosObra, type TelaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido } from './ponte-posobra'
+import { type PreviaPosObra, type PreviaReal, type TelaPrevia, imagemDaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido } from './ponte-posobra'
 import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
 import { SANDBOX_PREVIEW, montarSrcDoc } from './ponte-prototipo'
 import './posobra.css'
@@ -345,29 +345,30 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             )}
           </section>
         )}
-        {desenhando && <p className="at-pos__licenca" role="status">Desenhando como vai ficar… leva uns 2 a 5 minutos. Nada muda no seu sistema enquanto isso.</p>}
+        {desenhando && <p className="at-pos__licenca" role="status">Preparando como vai ficar: o Atlas abre o seu sistema e tira o print da tela, com a mudança. Leva uns 2 a 5 minutos. Nada muda no seu sistema enquanto isso.</p>}
         {plano && previa && explicado && (
           <section className="at-pos__previa" aria-label="Como vai ficar">
-            <div className="at-pos__previa-topo"><span className="at-pos__plano-rot">COMO VAI FICAR · DESENHO {nDesenho}</span><span className="at-pos__previa-nota">Confira antes: o Atlas só constrói depois do seu OK.</span></div>
-            {previa.telas.length === 0 && <span className="at-pos__previa-nota">O desenho não mudou nenhuma tela. Peça um ajuste dizendo o que você quer ver.</span>}
+            <div className="at-pos__previa-topo"><span className="at-pos__plano-rot">{previa.real ? <>COMO VAI FICAR · NO SEU SISTEMA</> : <>COMO VAI FICAR · DESENHO {nDesenho}</>}</span><span className="at-pos__previa-nota">Confira antes: o Atlas só constrói depois do seu OK.</span></div>
+            {previa.real && <ParReal real={previa.real} />}
+            {!previa.real && previa.telas.length === 0 && <span className="at-pos__previa-nota">O desenho não mudou nenhuma tela. Peça um ajuste dizendo o que você quer ver.</span>}
             {previa.telas.map((t) => <ParPrevia key={t.id} tela={t} />)}
             {ajustandoDesenho ? (
               <div className="at-pos__previa-ajuste">
-                <label htmlFor="ajusteDesenho">O que mudar no desenho</label>
+                <label htmlFor="ajusteDesenho">{previa.real ? 'O que mudar em como vai ficar' : 'O que mudar no desenho'}</label>
                 <textarea id="ajusteDesenho" rows={3} value={ajusteDesenho} disabled={desenhando} onChange={(e) => setAjusteDesenho(e.target.value)} placeholder="Ex.: as setas maiores e a foto ocupando a tela toda" />
                 <div className="at-pos__plano-acoes">
-                  <button type="button" className="at-pos__ok" disabled={desenhando || !ajusteDesenho.trim()} onClick={() => void desenhar(explicado.pedido, explicado.plano, ajusteDesenho)}>{desenhando ? 'Redesenhando…' : 'Redesenhar'}</button>
+                  <button type="button" className="at-pos__ok" disabled={desenhando || !ajusteDesenho.trim()} onClick={() => void desenhar(explicado.pedido, explicado.plano, ajusteDesenho)}>{desenhando ? 'Refazendo…' : previa.real ? 'Refazer o print' : 'Redesenhar'}</button>
                   <button type="button" className="at-pos__nao" disabled={desenhando} onClick={() => setAjustandoDesenho(false)}>Voltar</button>
                 </div>
               </div>
             ) : (
               <div className="at-pos__plano-acoes">
                 <button type="button" className="at-pos__ok" onClick={() => void aprovar()} disabled={rodando || desenhando}>{rodando ? 'Conferindo a licença…' : 'Está assim, pode construir →'}</button>
-                <button type="button" className="at-pos__sec" onClick={() => setAjustandoDesenho(true)} disabled={rodando || desenhando}>Ajustar o desenho</button>
+                <button type="button" className="at-pos__sec" onClick={() => setAjustandoDesenho(true)} disabled={rodando || desenhando}>{previa.real ? 'Ajustar como vai ficar' : 'Ajustar o desenho'}</button>
                 <button type="button" className="at-pos__nao" onClick={() => { void desistir(); setPlano() }} disabled={rodando || desenhando}>Desistir</button>
               </div>
             )}
-            <span className="at-pos__previa-nota">Ao construir, este desenho passa a fazer parte do protótipo da obra. Desistir volta o protótipo como estava.</span>
+            <span className="at-pos__previa-nota">{previa.real ? 'São prints do seu sistema de verdade: à esquerda como está hoje, à direita como vai ficar. Nada mudou no seu sistema ainda.' : 'Ao construir, este desenho passa a fazer parte do protótipo da obra. Desistir volta o protótipo como estava.'}</span>
           </section>
         )}
         {pendente && !previa && (
@@ -443,6 +444,43 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         <span className="at-pos__nota">Todo pedido vira uma versão de teste. O sistema no ar só muda quando você confere e clica em "Colocar no ar". Se não gostou, peça a correção aqui.</span>
       </aside>
     </main>
+  )
+}
+
+/** Prévia REAL: o print do sistema como está e como vai ficar, grandes; tocar abre em tela cheia. */
+function ParReal({ real }: { real: PreviaReal }) {
+  const [grande, setGrande] = useState<'antes' | 'depois' | null>(null)
+  const antes = imagemDaPrevia(real.antes)
+  const depois = imagemDaPrevia(real.depois)
+  useEffect(() => {
+    if (!grande) return
+    const fechar = (e: KeyboardEvent) => { if (e.key === 'Escape') setGrande(null) }
+    window.addEventListener('keydown', fechar)
+    return () => window.removeEventListener('keydown', fechar)
+  }, [grande])
+  const cls = `at-pos__previa-print at-pos__previa-print--${real.celular ? 'celular' : 'computador'}`
+  const quadro = (qual: 'antes' | 'depois', src: string | null, rotulo: string) => (
+    src
+      ? <button type="button" className={cls} onClick={() => setGrande(qual)} aria-label={`${rotulo}: ver grande`}><img src={src} alt={rotulo} /></button>
+      : <div className={`${cls} at-pos__previa-nova`}>Não consegui mostrar este print.</div>
+  )
+  const ver = grande === 'antes' ? antes : grande === 'depois' ? depois : null
+  return (
+    <>
+      {real.resumo && <p className="at-pos__previa-resumo">{textoDaObra(real.resumo, 300)}</p>}
+      <div className="at-pos__previa-par at-pos__previa-par--real">
+        <figure><figcaption>Como está hoje</figcaption>{quadro('antes', antes, 'Seu sistema como está hoje')}</figure>
+        <span className="at-pos__previa-seta" aria-hidden="true">→</span>
+        <figure><figcaption>Como vai ficar</figcaption>{quadro('depois', depois, 'Seu sistema como vai ficar')}</figure>
+      </div>
+      {ver && (
+        <div className="at-pos__previa-zoom" role="dialog" aria-modal="true" aria-label={grande === 'antes' ? 'Como está hoje' : 'Como vai ficar'} onClick={() => setGrande(null)}>
+          <span className="at-pos__plano-rot">{grande === 'antes' ? 'COMO ESTÁ HOJE' : 'COMO VAI FICAR'}</span>
+          <img src={ver} alt={grande === 'antes' ? 'Seu sistema como está hoje' : 'Seu sistema como vai ficar'} />
+          <button type="button" className="at-pos__nao" onClick={() => setGrande(null)}>Fechar</button>
+        </div>
+      )}
+    </>
   )
 }
 

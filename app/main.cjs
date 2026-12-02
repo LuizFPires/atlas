@@ -167,7 +167,7 @@ const gitDaObra = (args, { cwd } = {}) => rodarProcesso('git', args, { env: envM
 const autorGit = require('./adaptadores/autor-git.cjs')
 const dirGitIsolado = require('node:path').join(app.getPath('userData'), 'git-isolado')
 void autorGit.atualizarAutor(dirGitIsolado, require('./adaptadores/construcao.cjs').caminhoGh())
-const posobra = criarPosObra({ raiz: obras.raiz(), prototipo, git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, disparo: disparoLeve, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
+const posobra = criarPosObra({ raiz: obras.raiz(), prototipo, navegador: require('./adaptadores/navegador.cjs'), git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, disparo: disparoLeve, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
 /** Obra embargada: o kit sai do computador e a linha para (o servidor já não entrega o kit de novo). */
 function embargar(pasta) { try { kit.descartar(String(pasta)) } catch { /* já sem kit */ } try { if (construcao.linha.rodando(String(pasta))) painel.pausar(String(pasta)) } catch { /* já parada */ } }
 /** Antes de ligar a linha: sinais no código (camada 4) e o kit da obra (o servidor recusa obra embargada). */
