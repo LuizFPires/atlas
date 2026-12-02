@@ -22,6 +22,10 @@ const RAMOS_PRINCIPAIS = new Set(['main', 'master'])
 /** Subcomandos da CLI da Vercel que NÃO criam publicação. Qualquer outro primeiro argumento (ou nenhum) publica. */
 const NAO_PUBLICA = new Set(['whoami', 'ls', 'list', 'env', 'link', 'unlink', 'project', 'projects', 'inspect', 'logs', 'pull', 'domains', 'domain', 'dns', 'certs', 'cert', 'login', 'logout', 'teams', 'team', 'switch', 'help', 'init', 'dev', 'build', 'remove', 'rm', 'secrets', 'git', 'integration', 'integrations', 'telemetry', 'bisect', 'blob', 'cache', 'target', 'targets', 'microfrontends', 'mcp', 'open', 'api', 'curl', 'httpstat', 'guidance', 'redirects', 'routes', 'flags', 'webhooks', 'alias', 'aliases', 'rollback', 'promote'])
 const SO_INFO = new Set(['--version', '-v', '--help', '-h'])
+/** A Vercel recusou pelo autor do commit (plano grátis: e-mail que não é de uma conta do GitHub). Igual ao no-ar.cjs. */
+const RE_BLOQUEADO = /deployment (was )?blocked|commit author|contributing access|associate the committer|no git user associated|git author .{0,40}(access|member)/i
+const RECADO_BLOQUEADO = 'Atlas: a Vercel não reconheceu quem assinou as mudanças. Publicando de novo sem o histórico do GitHub (o código é o mesmo).'
+const RECADO_AINDA_BLOQUEADO = 'Atlas: a Vercel recusou de novo, mesmo sem o histórico do GitHub. Não tente de novo nem mexa no e-mail do git: registre a ocorrência da Vercel ("publicação bloqueada pelo autor do commit") e peça ao dono o botão "Colocar no ar" do Atlas, que confere a conta da Vercel ligada.'
 
 /** Os argumentos pedem uma publicação nova? (`vercel`, `vercel deploy`, `vercel --prod`, `vercel redeploy`, `vercel ./pasta`) */
 function ehPublicacao(args) {
@@ -103,11 +107,20 @@ function montarGuarda({ dir, dadosApp, real, execPath, plataforma = process.plat
     'const args = process.argv.slice(2)',
     "const git = (a) => { const r = spawnSync('git', a, { encoding: 'utf8' }); return r.status === 0 ? String(r.stdout).trim() : '' }",
     'const rodar = () => spawnSync(process.execPath, [REAL, ...args], { stdio: \'inherit\', env: process.env }).status ?? 1',
+    // Publicação: a saída passa para a linha e fica guardada para ver se a Vercel bloqueou pelo autor do commit (Guilherme, 02/12/2026).
+    'const publicar = (env) => { const r = spawnSync(process.execPath, [REAL, ...args], { stdio: [\'inherit\', \'pipe\', \'pipe\'], env, encoding: \'utf8\', maxBuffer: 64 * 1024 * 1024 }); process.stdout.write(r.stdout || \'\'); process.stderr.write(r.stderr || \'\'); return { codigo: r.status ?? 1, saida: `${r.stdout || \'\'}\\n${r.stderr || \'\'}` } }',
+    "const semGit = () => ({ ...process.env, GIT_DIR: require('node:path').join(require('node:os').tmpdir(), 'atlas-sem-git-nao-existe'), GIT_CEILING_DIRECTORIES: require('node:path').dirname(process.cwd()) })",
     'if (!p.ehPublicacao(args)) process.exit(rodar())',
     "const ramo = git(['rev-parse', '--abbrev-ref', 'HEAD']); const commit = git(['rev-parse', 'HEAD'])",
     'const r = p.podePublicar(DADOS, { cwd: process.cwd(), ramo, commit })',
     "if (!r.ok) { console.log(p.recado(r)); process.exit(r.motivo === 'repetida' ? 0 : 1) }",
-    'const codigo = rodar()',
+    'let d = publicar(process.env)',
+    'if (d.codigo !== 0 && p.RE_BLOQUEADO.test(d.saida)) {',
+    '  console.log(p.RECADO_BLOQUEADO)',
+    '  d = publicar(semGit())',
+    '  if (d.codigo !== 0 && p.RE_BLOQUEADO.test(d.saida)) console.log(p.RECADO_AINDA_BLOQUEADO)',
+    '}',
+    'const codigo = d.codigo',
     "if (codigo === 0) { try { p.registrar(DADOS, { cwd: process.cwd(), commit, origem: 'linha' }) } catch {} }",
     'process.exit(codigo)',
     '',
@@ -124,4 +137,4 @@ function montarGuarda({ dir, dadosApp, real, execPath, plataforma = process.plat
   return dir
 }
 
-module.exports = { ehPublicacao, podePublicar, registrar, recado, montarGuarda, TETO, JANELA_MS }
+module.exports = { ehPublicacao, podePublicar, registrar, recado, montarGuarda, TETO, JANELA_MS, RE_BLOQUEADO, RECADO_BLOQUEADO, RECADO_AINDA_BLOQUEADO }
