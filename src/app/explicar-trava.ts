@@ -227,6 +227,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'impressao-diferente': { houve: 'A atualização baixada não bateu com a original e foi descartada por segurança.', fazer: 'Nada a fazer: o Atlas baixa de novo sozinho.' },
   'impressao-digital': { houve: 'Uma ferramenta baixada não bateu com a original e foi descartada por segurança.', fazer: 'Tente de novo; o download recomeça do zero.' },
   'sem-versao': { houve: 'Não consegui descobrir a versão das ferramentas para baixar.', fazer: 'Confira a internet e tente de novo.' },
+  'sem-node': { houve: 'Faltou o motor do Atlas (Node) para instalar o Claude Code.', fazer: 'Toque em "Tentar de novo": o Atlas baixa o motor e segue.' },
   'npm': { houve: 'Não consegui instalar o Claude neste computador.', fazer: 'Confira a internet e tente de novo; se repetir, toque em Falar com o Atlas.' },
   'git-sem-resposta': { houve: 'A instalação das ferramentas de desenvolvedor do Mac não terminou.', fazer: 'Confirme a janela do Mac que pede para instalar as ferramentas e tente de novo.' },
   'sem-trava': { houve: 'Não há uma trava aberta nesta obra.', fazer: 'Nada a fazer.' },

@@ -27,7 +27,7 @@ function copiarExclusivo(origem, destino) {
 
 /** Variáveis que um processo-filho (Claude, canteiro) realmente precisa. Nada de chaves/tokens do ambiente do app.
  *  Mac (28/11/2026): sem USER o Claude não acha o login no Chaveiro e responde "Not logged in" (claude-falhou nos estilos). */
-const ENV_PERMITIDAS = ['PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'USERNAME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LC_ALL', 'LC_CTYPE', '__CF_USER_TEXT_ENCODING', 'COMPUTERNAME', 'OS', 'PROCESSOR_ARCHITECTURE', 'NUMBER_OF_PROCESSORS', 'LANG', 'TERM', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS', 'CLAUDE_CODE_GIT_BASH_PATH', 'ATLAS_CLAUDE_EXE']
+const ENV_PERMITIDAS = ['PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'PROGRAMDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'USERNAME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LC_ALL', 'LC_CTYPE', '__CF_USER_TEXT_ENCODING', 'COMPUTERNAME', 'OS', 'PROCESSOR_ARCHITECTURE', 'NUMBER_OF_PROCESSORS', 'LANG', 'TERM', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS', 'CLAUDE_CODE_GIT_BASH_PATH', 'ATLAS_CLAUDE_EXE', 'ATLAS_FERRAMENTAS']
 
 /** Ambiente MÍNIMO para filhos: só ENV_PERMITIDAS (comparação sem diferenciar maiúsculas, como o Windows) + `extra`. */
 function envMinimo(extra = {}, origem = process.env) {
@@ -56,6 +56,7 @@ function pastasDoClaudeWindows(env) {
     env.USERPROFILE && w.join(env.USERPROFILE, '.local', 'bin'), // instalador oficial do Claude Code
     env.ProgramFiles && w.join(env.ProgramFiles, 'nodejs'),
     env.LOCALAPPDATA && w.join(env.LOCALAPPDATA, 'Programs', 'claude'),
+    env.ATLAS_FERRAMENTAS && w.join(env.ATLAS_FERRAMENTAS, 'node'), // Claude Code instalado pelo próprio Atlas (preparar-windows.cjs)
   ].filter(Boolean)
   return [...new Set([...doPath, ...extras])]
 }

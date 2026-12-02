@@ -20,6 +20,18 @@ function pastasDeProgramasMac({ home, dadosApp }) {
   ]
 }
 
+/** Windows (Elias, 02/12/2026): as ferramentas portáteis do Atlas (preparar-windows.cjs) primeiro e, depois, onde Node, Git,
+ *  GitHub CLI e Claude Code costumam ficar mesmo quando o PATH do Atlas recém-aberto ainda é o de antes da instalação. */
+function pastasDeProgramasWindows({ env, dadosApp }) {
+  const w = path.win32
+  const pf = env.ProgramFiles || 'C:\\Program Files'
+  return [
+    w.join(dadosApp, 'ferramentas', 'node'), w.join(dadosApp, 'ferramentas', 'git', 'cmd'), w.join(dadosApp, 'ferramentas', 'gh', 'bin'),
+    w.join(pf, 'nodejs'), w.join(pf, 'Git', 'cmd'), w.join(pf, 'GitHub CLI'),
+    env.APPDATA && w.join(env.APPDATA, 'npm'), env.USERPROFILE && w.join(env.USERPROFILE, '.local', 'bin'),
+  ].filter(Boolean)
+}
+
 function pathCompleto(atual, extras, delim = ':') {
   const vistos = new Set()
   const out = []
@@ -92,4 +104,4 @@ function irParaAplicativos(app, plataforma = process.platform) {
   } catch { return false }
 }
 
-module.exports = { irParaAplicativos, pastasDeProgramasMac, pathCompleto, acharPrograma, idDoMac, pararArvore, trocarAppMac, SCRIPT_TROCA }
+module.exports = { irParaAplicativos, pastasDeProgramasMac, pastasDeProgramasWindows, pathCompleto, acharPrograma, idDoMac, pararArvore, trocarAppMac, SCRIPT_TROCA }

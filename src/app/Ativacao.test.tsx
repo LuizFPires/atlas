@@ -192,3 +192,15 @@ describe('sem o bilhete do link do e-mail', () => {
     expect(screen.getByText(/l•••@2liv.com.br/)).toBeInTheDocument()
   })
 })
+
+// Elias (02/12/2026): no Windows, o Atlas também termina a preparação do computador (o que o instalador não fez).
+test('Windows: a mesma preparação passo a passo, falando de "computador", e "Tentar de novo" quando um passo não deu', async () => {
+  montar(api(), { faseInicial: 'instalando', computador: 'PC do Elias · Windows', plataforma: 'windows', preparo: { percentual: 20, pronto: false, passos: [
+    passo('node', 'Motor do Atlas (Node)', 'pronto'), passo('git', 'Git', 'erro', 'x', 'Não consegui baixar agora. Confira a internet e toque em "Tentar de novo".'),
+    passo('gh', 'GitHub', 'fila'), passo('claude', 'Claude Code (oficial)', 'fila'), passo('obras', 'Pasta das obras', 'fila'),
+  ] } })
+  expect(screen.getByRole('progressbar', { name: 'Preparando o seu computador' })).toBeInTheDocument()
+  expect(screen.queryByText(/Mac/)).toBeNull()
+  expect(screen.getByText(/Confira a internet/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+})

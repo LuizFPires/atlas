@@ -49,6 +49,7 @@ const TX = {
     licencaB: 'Este computador vai ficar com a sua licença', licenca: 'Trocou de computador? Você muda isso depois, no portal.', confirmando: 'Confirmando…', confirmar: 'Confirmar e instalar', reenviar: 'Reenviar código',
     instalando: 'Instalando o Atlas', preparando: 'preparando…', tres: (n: string) => `Enquanto instala, 3 coisas para saber${n ? `, ${n}` : ''}.`, continuar: 'Continuar', antivirus: 'O antivírus pediu permissão? Clique em "Permitir".',
     avisoEmail: AVISO_EMAIL,
+    pcT: 'Preparando o seu computador', pcB: 'O computador é o seu canteiro.', pc: 'Enquanto a obra constrói, deixe o computador ligado e na tomada. Se ele desligar, nada se perde: a obra continua de onde parou quando ele voltar.',
     macT: 'Preparando o seu Mac', pronto: 'pronto', minutos: 'uns minutos', macH: (n: string) => `O Atlas instala o resto sozinho${n ? `, ${n}` : ''}. Você só acompanha.`, macLista: 'O que o Atlas está preparando',
     vozT: 'Preparando a voz do Atlas', vozN: 'Voz do Atlas', vozTxt: 'Para você falar em vez de digitar. Só nesta primeira vez; depois funciona até sem internet.', vozErro: 'Não deu para preparar a voz agora (sem internet?). Pode continuar: ela fica pronta sozinha depois.', vozBtn: 'Preparando a voz…',
     macB: 'O Mac é o seu canteiro.', mac: 'Enquanto a obra constrói, deixe a tampa aberta e o carregador ligado. Com a tampa fechada, o Mac dorme e a obra pausa (ela volta sozinha quando você abrir).', tentar: 'Tentar de novo', preparandoBtn: 'Preparando…',
@@ -61,6 +62,7 @@ const TX = {
     licencaB: 'This computer will hold your license', licenca: 'Switching computers? You can change it later in the portal.', confirmando: 'Confirming…', confirmar: 'Confirm and install', reenviar: 'Resend code',
     instalando: 'Installing Atlas', preparando: 'getting ready…', tres: (n: string) => `While it installs, 3 things to know${n ? `, ${n}` : ''}.`, continuar: 'Continue', antivirus: 'Did your antivirus ask for permission? Click "Allow".',
     avisoEmail: 'Can’t find the email? Also check the Promotions and Updates tabs in Gmail and your spam folder.',
+    pcT: 'Getting your computer ready', pcB: 'Your computer is the job site.', pc: 'While the project builds, keep the computer on and plugged in. If it turns off, nothing is lost: the build picks up where it stopped when it comes back.',
     macT: 'Getting your Mac ready', pronto: 'ready', minutos: 'a few minutes', macH: (n: string) => `Atlas installs the rest on its own${n ? `, ${n}` : ''}. You just watch.`, macLista: 'What Atlas is getting ready',
     vozT: 'Getting Atlas’s voice ready', vozN: 'Atlas voice', vozTxt: 'So you can talk instead of typing. Only this first time; after that it works even offline.', vozErro: 'Couldn’t get the voice ready now (no internet?). You can continue: it gets ready on its own later.', vozBtn: 'Getting the voice ready…',
     macB: 'Your Mac is the job site.', mac: 'While the project builds, keep the lid open and the charger plugged in. With the lid closed the Mac sleeps and the build pauses (it picks up again when you open it).', tentar: 'Try again', preparandoBtn: 'Getting ready…',
@@ -259,7 +261,7 @@ export function Ativacao({ api, computador, faseInicial = 'email', emailInicial 
           )}
 
           {fase === 'instalando' && preparo !== undefined && (
-            <PreparandoMac preparo={preparo} nome={nome} onTentar={onTentarPreparo} onContinuar={onContinuar} prepVoz={prepVoz} />
+            <PreparandoMac preparo={preparo} nome={nome} onTentar={onTentarPreparo} onContinuar={onContinuar} prepVoz={prepVoz} windows={plataforma === 'windows'} />
           )}
           {fase === 'instalando' && preparo === undefined && (
             <div className="at-ativ__form">
@@ -294,14 +296,16 @@ const MARCA_PASSO: Record<string, { ic: string; rotulo: string }> = {
 }
 
 /** M47 (tela M5Preparando, aprovada pelo Luiz em 24/11/2026): o Atlas instala o resto sozinho no Mac; o cliente só acompanha. */
-function PreparandoMac({ preparo, nome, onTentar, onContinuar, prepVoz }: { preparo: EstadoPreparo | null; nome: string; onTentar?: () => void; onContinuar: () => void; prepVoz: { pct: number; pronta: boolean; erro: boolean } }) {
+function PreparandoMac({ preparo, nome, onTentar, onContinuar, prepVoz, windows = false }: { preparo: EstadoPreparo | null; nome: string; onTentar?: () => void; onContinuar: () => void; prepVoz: { pct: number; pronta: boolean; erro: boolean }; windows?: boolean }) {
   const T = useTextos(TX)
+  // Windows (Elias, 02/12/2026): a mesma tela do Mac, falando de "computador".
+  const titulo = windows ? T.pcT : T.macT
   const erro = preparo?.passos.find((p) => p.estado === 'erro')
   return (
     <div className="at-ativ__form">
       <div className="at-ativ__progresso">
-        <span className="at-ativ__prog-nome">{T.macT}</span>
-        <div className="at-ativ__barra" role="progressbar" aria-label={T.macT} aria-valuemin={0} aria-valuemax={100} aria-valuenow={preparo?.percentual ?? 0}>
+        <span className="at-ativ__prog-nome">{titulo}</span>
+        <div className="at-ativ__barra" role="progressbar" aria-label={titulo} aria-valuemin={0} aria-valuemax={100} aria-valuenow={preparo?.percentual ?? 0}>
           <div style={{ width: `${preparo?.percentual ?? 0}%` }} />
         </div>
         <span className="at-ativ__prog-resta">{preparo?.pronto ? T.pronto : T.minutos}</span>
@@ -323,7 +327,7 @@ function PreparandoMac({ preparo, nome, onTentar, onContinuar, prepVoz }: { prep
       </ul>
       <div className="at-ativ__dica">
         <span className="at-ativ__dica-icone"><Icone nome="computador" tamanho={22} /></span>
-        <div><b>{T.macB}</b><span>{T.mac}</span></div>
+        <div><b>{windows ? T.pcB : T.macB}</b><span>{windows ? T.pc : T.mac}</span></div>
       </div>
       <div className="at-ativ__rodape">
         {erro

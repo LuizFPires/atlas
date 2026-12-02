@@ -69,3 +69,11 @@ test('irParaAplicativos não mexe em nada no Windows, em desenvolvimento ou já 
   assert.equal(irParaAplicativos({ ...nunca, isInApplicationsFolder: () => true }, 'darwin'), false)
   assert.equal(irParaAplicativos(nunca, 'darwin'), false, 'erro ao mover: segue aberto de onde está')
 })
+
+// Elias (02/12/2026): no Windows, as ferramentas que o Atlas baixa (Node, Git e GitHub portáteis) entram no PATH do Atlas.
+test('Windows: as pastas do Atlas e as do sistema onde Node, Git, GitHub e Claude Code costumam ficar', () => {
+  const { pastasDeProgramasWindows } = require('./plataforma.cjs')
+  const p = pastasDeProgramasWindows({ env: { ProgramFiles: 'C:\\PF', APPDATA: 'C:\\U\\R', USERPROFILE: 'C:\\U' }, dadosApp: 'C:\\U\\R\\Atlas' })
+  assert.deepEqual(p.slice(0, 4), ['C:\\U\\R\\Atlas\\ferramentas\\node', 'C:\\U\\R\\Atlas\\ferramentas\\git\\cmd', 'C:\\U\\R\\Atlas\\ferramentas\\gh\\bin', 'C:\\PF\\nodejs'])
+  for (const d of ['C:\\PF\\Git\\cmd', 'C:\\PF\\GitHub CLI', 'C:\\U\\R\\npm', 'C:\\U\\.local\\bin']) assert.ok(p.includes(d), d)
+})

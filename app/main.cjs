@@ -14,6 +14,13 @@ if (process.platform === 'darwin') {
   const { pastasDeProgramasMac, pathCompleto } = require('./plataforma.cjs')
   process.env.PATH = pathCompleto(process.env.PATH, pastasDeProgramasMac({ home: os.homedir(), dadosApp: app.getPath('userData') }))
 }
+// Windows (Elias, 02/12/2026): as ferramentas portáteis que o Atlas baixa (preparar-windows.cjs) e as pastas onde Node, Git,
+// GitHub e Claude Code costumam ficar entram no PATH, mesmo quando o PATH herdado ainda é o de antes do instalador.
+if (process.platform === 'win32') {
+  const { pastasDeProgramasWindows, pathCompleto } = require('./plataforma.cjs')
+  process.env.ATLAS_FERRAMENTAS = path.join(app.getPath('userData'), 'ferramentas')
+  process.env.PATH = pathCompleto(process.env.PATH, pastasDeProgramasWindows({ env: process.env, dadosApp: app.getPath('userData') }), ';')
+}
 // ATUALIZAÇÃO PRIMEIRO (Luiz, 02/12/2026, caso do Matheus): a atualização automática liga antes de todo o resto. Se algo quebrar
 // enquanto o Atlas abre (até um arquivo que falta), o socorro busca a versão corrigida e instala na hora, sem o cliente
 // precisar baixar o instalador de novo. Aqui em cima, só o mínimo e o que não depende de mais nada.
@@ -764,17 +771,20 @@ handle('atlas:travas:ehPublico', (pasta) => travasAcoes.publico(String(pasta)))
 // O notebook é o canteiro (TP1Tampa): a tampa na tomada vira "não fazer nada" com o clique da pessoa e volta ao normal quando
 // nenhuma obra está em construção (todas com o PLAN em 100% ou sem obra).
 const powercfg = require('node:path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'powercfg.exe')
-// Mac (M47): o primeiro uso prepara o computador (Node, Git da Apple, GitHub, Claude Code e a pasta das obras), sem senha de
-// administrador. No Windows quem faz isso é o instalador.
-const prepararMac = process.platform === 'darwin' ? require('./adaptadores/preparar-mac.cjs').criarPrepararMac({
+// Primeiro uso: o Atlas prepara o computador (Node, Git, GitHub, Claude Code e a pasta das obras), sem senha de administrador.
+// Mac (M47): sempre por aqui. Windows (Elias, 02/12/2026): o instalador tenta pelo winget; o que faltar, o Atlas termina ao abrir.
+// (O nome "prepararMac" dos canais ficou por compatibilidade com a tela; vale para os dois.)
+const depsPreparar = {
   dadosApp: app.getPath('userData'), home: os.homedir(),
   baixar: async (url) => { const r = await fetch(url, { headers: { 'User-Agent': 'Atlas', Accept: '*/*' }, redirect: 'follow' }); if (!r.ok) throw new Error(`http-${r.status}`); return Buffer.from(await r.arrayBuffer()) },
   rodar: (cmd, args, { timeoutMs } = {}) => rodarProcesso(cmd, args, { env: envMinimo(), timeoutMs }),
-}) : null
+}
+const prepararMac = process.platform === 'darwin' ? require('./adaptadores/preparar-mac.cjs').criarPrepararMac(depsPreparar)
+  : process.platform === 'win32' ? require('./adaptadores/preparar-windows.cjs').criarPrepararWindows(depsPreparar) : null
 handle('atlas:prepararMac:estado', () => (prepararMac ? prepararMac.estado() : null))
 handle('atlas:prepararMac:iniciar', () => (prepararMac ? prepararMac.preparar() : null))
-// Revisão Mac x Windows (28/11/2026): no Windows, faltou o Git/GitHub = reinstalar pelo link. No Mac, o Atlas já instalado confere
-// sozinho ao abrir (30 s depois, em segundo plano) e repõe o que sumiu. Só depois da 1ª instalação (a pasta das obras já existe).
+// Revisão Mac x Windows (28/11/2026; Windows também desde 02/12/2026): o Atlas já instalado confere sozinho ao abrir (30 s depois,
+// em segundo plano) e repõe o que sumiu ou o que o instalador não terminou. Só depois da 1ª instalação (a pasta das obras já existe).
 if (prepararMac && app.isPackaged) app.whenReady().then(() => {
   if (!require('node:fs').existsSync(require('node:path').join(os.homedir(), 'Atlas', 'Obras'))) return
   setTimeout(() => { void Promise.resolve(prepararMac.preparar()).catch(() => {}) }, 30_000).unref?.()

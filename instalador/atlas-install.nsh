@@ -11,7 +11,7 @@
   nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\instalador\instalar.ps1"'
   Pop $0
   StrCmp $0 "0" +2 0
-    MessageBox MB_ICONEXCLAMATION "Algo não deu certo na instalação. Abra o Atlas de novo para tentarmos continuar de onde parou." /SD IDOK
+    MessageBox MB_ICONINFORMATION "Falta pouco: o Atlas termina de preparar o seu computador quando abrir (você acompanha cada passo na tela). Clique em OK." /SD IDOK
 
   ; 3) Atalho na Área de Trabalho, chamado só "Atlas" (pedido do Luiz, 24/11/2026), SEM flag. O nome antigo sai ao instalar e ao atualizar.
   Delete "$DESKTOP\Atlas · minhas obras.lnk"
