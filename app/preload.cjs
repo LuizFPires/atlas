@@ -93,10 +93,6 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     propor: (entrada, pasta) => chamar('atlas:estilo:propor', JSON.parse(JSON.stringify(entrada ?? {})), pasta ? String(pasta) : undefined),
     materializar: (pasta, origem) => chamar('atlas:estilo:materializar', String(pasta), JSON.parse(JSON.stringify(origem ?? {}))),
   },
-  modelo: {
-    ler: () => chamar('atlas:modelo:ler'),
-    gravar: (id) => chamar('atlas:modelo:gravar', String(id)),
-  },
   // Navegador dentro do Atlas (tela das contas): a tela diz QUAL conta e ONDE desenhar; o endereço é fixo no processo principal.
   navegador: {
     abrir: (conta, b) => chamar('atlas:navegador:abrir', String(conta), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),

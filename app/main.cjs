@@ -105,8 +105,8 @@ const estadoClaude = async () => { const e = await claude.estado(); if (e && (e.
 const modos = criarModo({ raiz: obras.raiz() })
 // Kit por obra (PonteKit): plugin numa pasta temporária do app (fora da obra e do repositório), descartado ao fechar. Sem API configurada, vale ATLAS_KIT_PLUGIN.
 const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador: async () => hash() })
-// Modelo do Claude escolhido pelo cliente (um só para todo o Atlas; recomendado Opus 5.5).
-const modelo = criarModelo({ pasta: app.getPath('userData') })
+// Modelo do Claude: fixo (Opus 5.5; na construção, Sonnet no plano Pro). O cliente não escolhe (Luiz, 02/12/2026).
+const modelo = criarModelo()
 // Contas ligadas a este computador (tela C1): gh, Vercel e Supabase. A chave do Supabase fica só no cofre e chega à linha pelo ambiente.
 const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env: envMinimo(), apiSupabase: (m, c, corpo, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiSupabase(m, c, corpo, token), apiFly: (m, c, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiFly(m, c, token) })
 // A chave do Supabase só pode ser lida do cofre DEPOIS do "ready": no Windows o safeStorage (DPAPI) não está disponível antes e a
@@ -495,8 +495,6 @@ handle('atlas:prototipo:escolher', (pasta, telaId, html, titulo) => prototipo.es
 const linkCelular = criarLinkCelular({ cofre, hashComputador: async () => hash(), shell })
 handle('atlas:prototipo:link', (nome, documento) => linkCelular.publicar(String(nome), String(documento)))
 handle('atlas:prototipo:whatsapp', (url) => linkCelular.abrirWhatsApp(String(url)))
-handle('atlas:modelo:ler', () => ({ atual: modelo.ler(), lista: modelo.lista() }))
-handle('atlas:modelo:gravar', (id) => modelo.gravar(String(id)))
 handle('atlas:prototipo:progresso', (pasta) => prototipo.progresso(String(pasta)))
 handle('atlas:ideia:conferir', async (relato, fim) => {
   const r = await ideia.conferir(String(relato ?? ''), { fim: fim === true })
