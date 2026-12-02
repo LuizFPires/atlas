@@ -464,7 +464,10 @@
 .v-escolha[aria-checked='true'] { border: 2px solid var(--lime); background: color-mix(in srgb, var(--lime) 10%, var(--input)); }
 .v-modal .v-ciclo { align-self: flex-start; }
 .v-testar-limites { margin-top: 16px; font: 600 15px var(--font-text); color: var(--lime-txt); }
-.v-testar-video { width: 100%; max-width: 620px; justify-self: end; aspect-ratio: 720 / 672; border-radius: 24px; border: 1px solid var(--card-b); background: #0e1012; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); display: block; }
+.v-testar-video { width: 100%; max-width: 620px; justify-self: end; aspect-ratio: 720 / 672; display: block; background: transparent;
+  /* Sem moldura (Luiz, 02/12/2026): as bordas do vídeo se dissolvem no fundo da página. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent), linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent), linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent); mask-composite: intersect; }
 
 /* M81: trocar de plano e computadores (Team e Master) no "Minha conta" */
 .p-plano-hoje { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
