@@ -418,6 +418,7 @@
 .v-planos { gap: 26px; scroll-margin-top: 24px; }
 .v-ciclo { display: inline-flex; align-self: center; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--card-b); gap: 4px; }
 .v-ciclo button { min-height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: transparent; color: var(--mute); font: 600 16px var(--font-text); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.v-ciclo-aviso { align-self: center; margin: 0; max-width: 640px; text-align: center; font-size: 14px; line-height: 1.5; color: var(--mute); }
 .v-ciclo button[aria-pressed='true'] { background: var(--lime); color: var(--on-lime); }
 .v-ciclo-selo { font: 700 12px var(--font-mono); padding: 3px 7px; border-radius: 999px; background: color-mix(in srgb, var(--on-lime) 14%, transparent); }
 .v-ciclo button[aria-pressed='false'] .v-ciclo-selo { background: color-mix(in srgb, var(--lime) 18%, transparent); color: var(--lime-txt); }

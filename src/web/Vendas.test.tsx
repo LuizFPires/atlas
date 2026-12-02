@@ -192,3 +192,14 @@ describe('seção da equipe por modelo', () => {
     expect(within(sec).getByRole('img', { name: /4 specialists on Opus, 11 on Sonnet and 1 on Haiku, out of 16/ })).toBeInTheDocument()
   })
 })
+
+// Luiz (02/12/2026): o anual é cobrado de uma vez e ocupa o limite do cartão; o mensal ocupa só o mês. Dito às claras, sem fidelidade.
+test('planos: aviso de como o cartão é cobrado em cada ciclo', async () => {
+  montar()
+  const user = userEvent.setup()
+  const preco = document.getElementById('preco')!
+  expect(within(preco).getByText(/cobrado de uma vez no cartão e ocupa o limite do ano/)).toBeInTheDocument()
+  await user.click(within(preco).getByRole('button', { name: 'Mensal' }))
+  expect(within(preco).getByText(/ocupa no limite só o valor do mês/)).toBeInTheDocument()
+  expect(within(preco).getByText(/Sem fidelidade/)).toBeInTheDocument()
+})
