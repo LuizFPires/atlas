@@ -74,6 +74,7 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 5. Registre as decisões em `Notas:` do milestone no PLAN e faça um commit `docs(mN): decisões` quando houver mudança.
 
 ### Etapa 2 — Implementar (subagente + você)
+0. **Milestone "Pós-obra" ou "Correção pela Ajuda"** (algo que o cliente vê no sistema de verdade): antes do implementador, chame o `fiscal` com `reproduzir — Milestone N, pedido posobra/pedidos/pNNN.md`. Ele abre o sistema num navegador de verdade, faz o passo do cliente e devolve o que quebrou, com a causa provável. Passe o resumo dele ao implementador em `Decisões`.
 1. Chame o subagente `implementador`:
    `Milestone N, branch feat/mN-…. Itens: <lista numerada da etapa 1>. Decisões: <só as deste milestone>.`
    Não cole SPEC, código nem histórico. Ele sabe o que ler.
@@ -89,6 +90,7 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
    - `qa`: revisão somente leitura do diff `<base>...HEAD`, roda o projeto, testa o comportamento real e compara com o protótipo quando o milestone mexe em telas. Se o milestone mexer em várias telas, chame um `qa` por tela, cada um só com a sua.
    - `seguranca`: ataques, vazamento de dados, permissões e isolamento entre clientes, segredos e dependências, no que o milestone mudou.
    - `desempenho`: consultas, índices, paginação, chamadas repetidas, render, bundle e imagens, no que o milestone mudou.
+   - `fiscal` (milestone "Pós-obra" ou "Correção pela Ajuda"): `confirmar — Milestone N, pedido posobra/pedidos/pNNN.md`. Com `RESULTADO: quebrado`, o milestone está reprovado, mesmo com o `qa` aprovando.
    Quem a lista indicar vale em toda etapa, inclusive no automático; nenhum substitui o outro. Na dúvida (comando falhou), chame os três. O `vistoriador` continua sendo a vistoria final do /entregar.
 2. Achados **altos e médios** (de qualquer revisor chamado) se corrigem sempre; **baixos**, quando baratos. Junte os achados num só pedido e chame um **novo** `implementador`:
    `Corrija os achados do Milestone N: <lista com arquivo:linha>. Commit: fix(mN): review fixes — <resumo>.`
