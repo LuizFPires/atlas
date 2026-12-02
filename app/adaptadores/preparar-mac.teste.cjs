@@ -28,12 +28,13 @@ function montar({ gitPronto = true, ghNoMac = false, claudeNoMac = false, shaErr
   }
   const baixar = async (url) => { chamadas.push(`baixar ${url}`); if (!(url in arquivos)) throw new Error('404'); const v = arquivos[url]; return Buffer.isBuffer(v) ? v : Buffer.from(v) }
   const ferr = path.join(dadosApp, 'ferramentas')
-  const rodar = async (cmd, args) => {
+  const rodar = async (cmd, args, o = {}) => {
     chamadas.push(`${path.basename(cmd)} ${args.join(' ')}`)
     if (cmd.endsWith('xcode-select') && args[0] === '-p') return { codigo: git ? 0 : 2, saida: git ? '/Library/Developer/CommandLineTools' : '' }
     if (cmd.endsWith('xcode-select') && args[0] === '--install') { setTimeout(() => { git = true }, 5); return { codigo: 0, saida: '' } }
     if (cmd.endsWith('tar')) { fs.mkdirSync(path.join(ferr, 'node-v22.9.0-darwin-arm64', 'bin'), { recursive: true }); fs.writeFileSync(path.join(ferr, 'node-v22.9.0-darwin-arm64', 'bin', 'node'), ''); fs.writeFileSync(path.join(ferr, 'node-v22.9.0-darwin-arm64', 'bin', 'npm'), ''); return { codigo: 0, saida: '' } }
     if (cmd.endsWith('ditto')) { const d = args[args.length - 1]; fs.mkdirSync(path.join(d, 'gh_2.80.0_macOS_arm64', 'bin'), { recursive: true }); fs.writeFileSync(path.join(d, 'gh_2.80.0_macOS_arm64', 'bin', 'gh'), ''); return { codigo: 0, saida: '' } }
+    if (cmd.endsWith('npm') && !o.pathExtra) return { codigo: 127, saida: 'env: node: No such file or directory' } // Mac sem Node no PATH
     if (cmd.endsWith('npm')) { fs.writeFileSync(path.join(ferr, 'node', 'bin', 'claude'), ''); return { codigo: 0, saida: '' } }
     return { codigo: 1, saida: '' }
   }
