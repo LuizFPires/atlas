@@ -1,10 +1,14 @@
-# Canal de teste (revisão geral, Luiz 02/12/2026): de hora em hora, libera para todos os clientes a versão mais nova do Atlas que já
+# Canal de teste (revisão geral, Luiz 02/12/2026): de hora em hora e a cada merge na main, libera para todos os clientes a versão mais nova do Atlas que já
 # está há pelo menos 3 horas com os testadores (marcados no admin, aba Ações › Versão de teste). Para uma correção urgente, rode
 # à mão com "liberar agora" = sim: a versão de teste mais nova vai para todos na hora.
 name: Liberar versão para todos
 on:
   schedule:
     - cron: '17 * * * *'
+  # 03/12/2026: o relógio do GitHub nunca disparou neste repositório; a cada merge na main a liberação roda também
+  # (só libera o que já passou as 3 horas com os testadores, então rodar mais vezes não adianta nada antes da hora).
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       agora:
