@@ -100,6 +100,8 @@ const FERRAMENTAS_LINHA = [
   'Bash(printenv ATLAS_APP)', 'Bash(printenv ATLAS_EMAIL_DONO)', 'Bash(npm init:*)',
   // 7ª rodada: o revisor sobe o sistema para ver as telas e precisa desligar o servidor de teste no fim (só o vite, nunca outro).
   'Bash(pkill -f vite)',
+  // 8ª rodada: "npm i" é o mesmo "npm install" (já liberado), escrito curto.
+  'Bash(npm i)', 'Bash(npm i:*)',
 ].join(',')
 /** Negados explícitos (valem mesmo que uma regra de permissão mais larga apareça). Config do projeto/kit não se edita. */
 const FERRAMENTAS_NEGADAS = [
