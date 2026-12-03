@@ -158,6 +158,9 @@ function pedidoLote(obraNome, estilo, mapa, lote, referencia, anexos = []) {
 }
 
 /** 3 versões de UMA tela (Milestone 36): três jeitos diferentes de resolver a mesma tela, para o cliente comparar e escolher. */
+/** O pedido do cliente guardado na versão (a gaveta das Versões mostra "Você pediu"). */
+const MAX_PEDIDO_VERSAO = 600
+
 function pedidoVersoes(tela, pastaVersao) {
   return [
     REGRA_CONTEUDO_CLIENTE,
@@ -324,7 +327,12 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
         if (html === null) continue
         telas.push({ id: t.id, nome: umaLinha(t.nome, 60, t.id), html, aparelho: aparelhoDe(t.aparelho), ...comOrigem(t.origem) })
       }
-      if (telas.length) out.push({ numero, resumo: umaLinha(meta.resumo, 80, 'Versão'), telas })
+      if (!telas.length) continue
+      // Pedido e data (03/12/2026, gaveta das Versões). Versão gravada antes disso: sem pedido, data do versao.json.
+      let em = typeof meta.em === 'string' && !Number.isNaN(Date.parse(meta.em)) ? new Date(meta.em).toISOString() : ''
+      if (!em) { try { em = fs.statSync(caminhoSeguro(raiz, pasta, 'prototipo', 'versoes', nome, 'versao.json')).mtime.toISOString() } catch { em = '' } }
+      const pedido = umaLinha(meta.pedido, MAX_PEDIDO_VERSAO, '')
+      out.push({ numero, resumo: umaLinha(meta.resumo, 80, 'Versão'), ...(pedido ? { pedido } : {}), ...(em ? { em } : {}), telas })
     }
     return out.sort((a, b) => a.numero - b.numero)
   }
@@ -337,7 +345,8 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
   }
 
   /** Grava a próxima versão (mkdir exclusivo + arquivos 'wx' + versao.json por último) e move o ponteiro para ela. */
-  function gravarVersao(pasta, resumo, telas) {
+  function gravarVersao(pasta, resumo, telas, pedido) {
+    const pedidoCurto = umaLinha(pedido, MAX_PEDIDO_VERSAO, '')
     const dirVersoes = garantirSubpasta(raiz, pasta, 'prototipo', 'versoes')
     let maxDisco = 0
     for (const n of fs.readdirSync(dirVersoes)) { const m = /^v(\d{3,4})$/.exec(n); if (m) maxDisco = Math.max(maxDisco, Number(m[1])) }
@@ -346,7 +355,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
       try { fs.mkdirSync(alvo) } catch (e) { if (e.code === 'EEXIST') continue; throw e }
       garantirSubpasta(raiz, pasta, 'prototipo', 'versoes', nomeVersao(numero), 'telas')
       for (const t of telas) criarArquivoExclusivo(caminhoSeguro(raiz, pasta, 'prototipo', 'versoes', nomeVersao(numero), 'telas', `${t.id}.html`), t.html)
-      criarArquivoExclusivo(caminhoSeguro(raiz, pasta, 'prototipo', 'versoes', nomeVersao(numero), 'versao.json'), JSON.stringify({ versao: 1, numero, resumo, telas: telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: aparelhoDe(t.aparelho), ...comOrigem(t.origem) })) }) + '\n')
+      criarArquivoExclusivo(caminhoSeguro(raiz, pasta, 'prototipo', 'versoes', nomeVersao(numero), 'versao.json'), JSON.stringify({ versao: 1, numero, resumo, ...(pedidoCurto ? { pedido: pedidoCurto } : {}), em: new Date().toISOString(), telas: telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: aparelhoDe(t.aparelho), ...comOrigem(t.origem) })) }) + '\n')
       gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'atual.json'), JSON.stringify({ versao: 1, atual: numero }) + '\n')
       return numero
     }
@@ -665,7 +674,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
         const telas = atual.telas.filter((t) => !remover.has(t.id)).map((t) => novas.get(t.id) ?? t)
         for (const t of r.telas) if (!atual.telas.some((x) => x.id === t.id)) telas.push(novas.get(t.id))
         if (!telas.length || telas.length > MAX_TELAS_TOTAL || (!r.telas.length && !remover.size)) throw new Error('telas-invalidas')
-        const numero = gravarVersao(pasta, r.resumo, telas)
+        const numero = gravarVersao(pasta, r.resumo, telas, pedido)
         return { estado: ler(pasta), resposta: r.resposta || `Pronto, fiz o ajuste. Está na versão ${numero}.` }
       })
     },
@@ -736,7 +745,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
         const tela = atual?.telas.find((t) => t.id === String(telaId))
         if (!tela) throw new Error('tela-inexistente')
         const [nova] = telasDoJson({ telas: [{ id: tela.id, nome: tela.nome, html: String(html ?? ''), aparelho: tela.aparelho, origem: tela.origem }] }).telas
-        gravarVersao(pasta, umaLinha(`${tela.nome} escolhido: ${umaLinha(titulo, 40, 'versão')}`, 80, 'Versão escolhida'), atual.telas.map((t) => (t.id === tela.id ? nova : t)))
+        gravarVersao(pasta, umaLinha(`${tela.nome} escolhido: ${umaLinha(titulo, 40, 'versão')}`, 80, 'Versão escolhida'), atual.telas.map((t) => (t.id === tela.id ? nova : t)), `Escolhi o jeito “${umaLinha(titulo, 40, 'novo')}” para a tela ${tela.nome}.`)
         return ler(pasta)
       })
     },

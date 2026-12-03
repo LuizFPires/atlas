@@ -40,6 +40,10 @@ export interface VersaoProto {
   numero: number
   /** Frase curta do que mudou, para o cliente ("Cor do destaque trocada"). */
   resumo: string
+  /** O que o cliente pediu para chegar nesta versão (a primeira não tem). Gaveta das Versões, 03/12/2026. */
+  pedido?: string
+  /** Quando a versão foi feita (ISO). */
+  em?: string
   telas: TelaDesenhada[]
 }
 
@@ -280,7 +284,7 @@ export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Pr
       const existente = obras.get(pasta)
       if (existente && existente.estado.versoes.length) return copia(existente.estado) // nunca refaz por cima
       const est = estilo ?? ESTILOS_EXEMPLO[0] // fixture: a identidade do cliente vira um estilo de exemplo
-      const v: VersaoProto = { numero: 1, resumo: 'Primeiras telas', telas: RICAS ? RICAS.map((t) => ({ ...t })) : telasDoEstilo(obraNome, est) } // VIDEO-LOCAL
+      const v: VersaoProto = { numero: 1, resumo: 'Primeiras telas', em: new Date().toISOString(), telas: RICAS ? RICAS.map((t) => ({ ...t })) : telasDoEstilo(obraNome, est) } // VIDEO-LOCAL
       gravar(pasta, v)
       obras.set(pasta, { nome: obraNome, estilo: est, avisos: [], estado: { versoes: [v], atual: 1 } })
       return copia(obras.get(pasta)!.estado)
@@ -300,7 +304,7 @@ export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Pr
       else avisos.push(`Pedido: ${linhas.join(' ').slice(0, 80)}`)
       const numero = Math.max(...o.estado.versoes.map((v) => v.numero)) + 1
       const resumo = mudaCor ? 'Cor do destaque trocada' : 'Ajuste pedido por você'
-      const v: VersaoProto = { numero, resumo, telas: telasDoEstilo(o.nome, o.estilo, avisos, destaque) }
+      const v: VersaoProto = { numero, resumo, pedido: linhas.join(' ').slice(0, 600), em: new Date().toISOString(), telas: telasDoEstilo(o.nome, o.estilo, avisos, destaque) }
       gravar(pasta, v)
       o.avisos = avisos
       o.destaque = destaque
@@ -350,7 +354,7 @@ export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Pr
       const tela = atual?.telas.find((t) => t.id === telaId)
       if (!o || !atual || !tela) throw new Error('tela-inexistente')
       const numero = Math.max(...o.estado.versoes.map((v) => v.numero)) + 1
-      const v: VersaoProto = { numero, resumo: `${tela.nome} escolhido: ${titulo}`.slice(0, 80), telas: atual.telas.map((t) => (t.id === telaId ? { ...t, html } : { ...t })) }
+      const v: VersaoProto = { numero, resumo: `${tela.nome} escolhido: ${titulo}`.slice(0, 80), pedido: `Escolhi o jeito “${titulo}” para a tela ${tela.nome}.`, em: new Date().toISOString(), telas: atual.telas.map((t) => (t.id === telaId ? { ...t, html } : { ...t })) }
       gravar(pasta, v)
       o.estado = { versoes: [...o.estado.versoes, v], atual: numero }
       return copia(o.estado)
