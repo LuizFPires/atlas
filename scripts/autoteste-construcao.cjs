@@ -135,7 +135,19 @@ async function principal() {
   process.env.GH_TOKEN = S.gh // o autor dos commits vem do login do gh (autor-git.cjs), como no computador do cliente
   const comChave = (o = {}) => ({ ...o, env: { ...(o.env || {}), ANTHROPIC_API_KEY: S.claude } })
   const executar = (args, o) => executarClaude(args, comChave(o))
-  const iniciarFluxo = (args, o) => iniciarClaudeEmFluxo(args, comChave(o))
+  // O que a linha tentou rodar e foi NEGADO (o relatório do teste mostra; é o que mais trava uma obra de cliente).
+  const negados = new Map()
+  const verNegados = (l) => {
+    let j = null
+    try { j = JSON.parse(l) } catch { return }
+    const lista = j && j.type === 'result' && Array.isArray(j.permission_denials) ? j.permission_denials : []
+    for (const d of lista) {
+      const cmd = d && d.tool_input && typeof d.tool_input.command === 'string' ? d.tool_input.command : JSON.stringify((d && d.tool_input) || {}).slice(0, 200)
+      const chave = `${(d && d.tool_name) || '?'}: ${String(cmd).replace(/\s+/g, ' ').slice(0, 220)}`
+      negados.set(chave, (negados.get(chave) || 0) + 1)
+    }
+  }
+  const iniciarFluxo = (args, o) => iniciarClaudeEmFluxo(args, { ...comChave(o), onLinha: (l) => { verNegados(l); if (o && o.onLinha) o.onLinha(l) } })
   const claudeEstado = async () => ({ conectado: true })
   const memoria = new Map()
   const cofre = { ler: async (k) => (memoria.has(k) ? memoria.get(k) : null), guardar: async (k, v) => { memoria.set(k, v) }, apagar: async (k) => { memoria.delete(k) } }
@@ -216,6 +228,11 @@ async function principal() {
     })
     const fim = construcao.linha.ultimoFim(pasta) || {}
     ok('A linha construiu a obra até 100%', pctDoPlan() >= 100, `${historico.join(' → ')}`)
+    if (negados.size) {
+      console.log('   comandos NEGADOS à linha:'); for (const [c, n] of negados) console.log(`     ${n}x ${c}`)
+      linhasResumo.push(`  - comandos negados à linha: ${[...negados].map(([c, n]) => `${n}x \`${c}\``).join('; ')}`)
+    }
+    ok('Nenhum comando de trabalho comum negado à linha', negados.size === 0, negados.size ? `${negados.size} diferentes` : '')
     if (fim.consumo) linhasResumo.push(`  - consumo da linha: ${JSON.stringify(fim.consumo).slice(0, 400)}`)
     const remoto = await rodarProcesso('git', ['remote', 'get-url', 'origin'], { env: envMinimo(), cwd: path.join(raiz, pasta), timeoutMs: 15_000 })
     ok('A obra ficou guardada no GitHub do cliente', remoto.codigo === 0 && /github\.com/.test(remoto.saida), String(remoto.saida || '').trim())
