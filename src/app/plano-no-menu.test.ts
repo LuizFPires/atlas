@@ -14,3 +14,7 @@ test('desconectado ou sem leitura: diz isso, sem cota nem horário inventados', 
   expect(textoDoPlano({ conectado: false })).toEqual({ valor: 'Não conectado', sub: 'Conecte o Claude para construir' })
   expect(textoDoPlano(null)).toBeNull()
 })
+
+test('conectado com e-mail: o cartão mostra QUAL conta do Claude está ligada (para saber o que trocar)', () => {
+  expect(textoDoPlano({ conectado: true, conta: 'ana@empresa.com', assinatura: 'max' })).toEqual({ valor: 'Max', sub: 'Conectado neste computador', conta: 'ana@empresa.com' })
+})

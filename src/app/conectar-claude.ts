@@ -3,3 +3,6 @@
 import { createContext } from 'react'
 
 export const ContextoConectarClaude = createContext<(() => void) | null>(null)
+
+/** "Trocar de conta do Claude" do menu: abre o login oficial do Claude mesmo já conectado. Ausente: o link não aparece. */
+export const ContextoTrocarClaude = createContext<(() => void) | null>(null)
