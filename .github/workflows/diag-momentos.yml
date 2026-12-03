@@ -40,4 +40,11 @@ jobs:
               console.log(`envios ${k} na última hora:`, ev.st, ev.total)
             }
           }
+          const d1 = new Date(Date.now() - 24 * 3600_000).toISOString()
+          const g = await get(`celular_momentos?select=licenca_id,atualizado_em&atualizado_em=gte.${d1}&order=atualizado_em.desc&limit=10`)
+          console.log('GERAL momentos nas últimas 24 h:', g.total, (Array.isArray(g.j) ? g.j : []).map((x) => `${String(x.licenca_id).slice(0, 8)} ${x.atualizado_em}`).join(' | '))
+          const ev = await get(`limites_evento?select=chave,em&chave=like.celular-momento*&order=em.desc&limit=5`)
+          console.log('GERAL últimos envios de momento:', ev.total, (Array.isArray(ev.j) ? ev.j : []).map((x) => `${String(x.chave).slice(0, 24)} ${x.em}`).join(' | '))
+          const ev2 = await get(`limites_evento?select=chave,em&chave=like.*a2001078*&order=em.desc&limit=8`)
+          console.log('eventos desta licença:', (Array.isArray(ev2.j) ? ev2.j : []).map((x) => `${String(x.chave).replace(/:.*/, '')} ${x.em}`).join(' | '))
           JS
