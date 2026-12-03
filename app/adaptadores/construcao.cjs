@@ -87,13 +87,18 @@ const FERRAMENTAS_LINHA = [
   // entregar: só as ferramentas oficiais pelo npx, nunca o npx solto
   'Bash(npx eas-cli:*)', 'Bash(npx expo-doctor:*)', 'Bash(npx vercel:*)', 'Bash(npx supabase:*)',
   'Bash(gh api rate_limit)', 'WebFetch',
+  // Conferências só de leitura (autoteste da construção de verdade, 03/12/2026): o despachante e o coordenador juntam isto num
+  // Bash só ("git --version; pwd; ls -A; cat .gitignore; npm -v") e UMA parte fora da lista negava tudo: a obra nem começava.
+  // Nada aqui grava, roda código ou sai pela rede; ler arquivo o Read já lia. Listar o ambiente (as chaves das contas) segue negado.
+  'Bash(pwd)', 'Bash(ls)', 'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(sort:*)', 'Bash(grep:*)',
+  'Bash(echo:*)', 'Bash(which:*)', 'Bash(where:*)', 'Bash(npm -v)', 'Bash(npm --version)', 'Bash(git check-ignore:*)',
 ].join(',')
 /** Negados explícitos (valem mesmo que uma regra de permissão mais larga apareça). Config do projeto/kit não se edita. */
 const FERRAMENTAS_NEGADAS = [
   'Bash(git -c:*)', 'Bash(git config:*)', 'Bash(node -e:*)', 'Bash(node --eval:*)', 'Bash(node -p:*)', 'Bash(node --print:*)', 'Bash(node -r:*)', 'Bash(node --require:*)', 'Bash(node -i:*)', 'Bash(node --input-type:*)', 'Bash(curl:*)', 'Bash(wget:*)', 'Bash(powershell:*)', 'Bash(cmd:*)',
   'Bash(vercel logout:*)', 'Bash(vercel login:*)', 'Bash(vercel remove:*)', 'Bash(vercel rm:*)', 'Bash(vercel tokens:*)', 'Bash(vercel teams:*)',
   'Bash(supabase logout:*)', 'Bash(supabase login:*)', 'Bash(supabase projects delete:*)', 'Bash(supabase orgs:*)',
-  'Bash(gh auth setup-git:*)', 'Bash(gh auth token:*)',
+  'Bash(gh auth setup-git:*)', 'Bash(gh auth token:*)', 'Bash(env)', 'Bash(env:*)', 'Bash(printenv)', 'Bash(printenv:*)', 'Bash(set)', 'Bash(export)',
   'Write(.claude/**)', 'Edit(.claude/**)', 'Write(CLAUDE.md)', 'Edit(CLAUDE.md)', 'Write(.git/**)', 'Edit(.git/**)',
 ].join(',')
 /**
