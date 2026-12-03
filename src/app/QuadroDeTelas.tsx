@@ -79,6 +79,8 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
   return (
     <section className={`at-quadro${cheia ? ' at-quadro--cheia' : ''}`} aria-label={cheia ? 'Todas as telas do protótipo' : 'Quadro de telas'}
       {...(cheia ? { role: 'dialog', 'aria-modal': true } : {})}>
+      {/* Luiz (03/12/2026): zoom à esquerda e as abas Celular / Computador no canto de cima à direita, na mesma linha. */}
+      <div className="at-quadro__topo">
       <div className="at-quadro__zoom" role="group" aria-label="Tamanho das telas">
         <button type="button" aria-label="Diminuir" disabled={z === 0} onClick={() => setZ((v) => Math.max(0, v - 1))}><Icone nome="zoom-menos" tamanho={16} /></button>
         <span role="status" aria-label="Zoom do quadro">{Math.round(zoom * 100)}%</span>
@@ -98,6 +100,7 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
           ))}
         </div>
       )}
+      </div>
       <ol className="at-quadro__palco" style={{ ["--col" as string]: `${Math.round(soPc ? LARGURA_COMPUTADOR * zoom : LARGURA_CELULAR * zoom + 2 * (BORDA * zoom + 4))}px` }}>
         {vistas.map(({ t, n, pc }) => {
           const i = n - 1
