@@ -98,6 +98,8 @@ const FERRAMENTAS_LINHA = [
   'Bash(npx tsc:*)', 'Bash(npx vitest:*)', 'Bash(npx eslint:*)',
   // 5ª rodada: "echo $ATLAS_APP" é negado ($ no comando); as variáveis DO ATLAS se leem pelo nome exato (nunca o ambiente inteiro).
   'Bash(printenv ATLAS_APP)', 'Bash(printenv ATLAS_EMAIL_DONO)', 'Bash(npm init:*)',
+  // 7ª rodada: o revisor sobe o sistema para ver as telas e precisa desligar o servidor de teste no fim (só o vite, nunca outro).
+  'Bash(pkill -f vite)',
 ].join(',')
 /** Negados explícitos (valem mesmo que uma regra de permissão mais larga apareça). Config do projeto/kit não se edita. */
 const FERRAMENTAS_NEGADAS = [
