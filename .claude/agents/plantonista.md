@@ -36,3 +36,5 @@ AINDA BLOQUEADAS: #id — o que respondeu e próximo horário
 FALHARAM POR OUTRO MOTIVO: #id — erro resumido
 USUÁRIO: o que só ele pode resolver (ex.: aumentar plano da Vercel), se houver
 ```
+
+**Vercel com `TEAM_ACCESS_REQUIRED`** (a publicação automática da `main` recusada pelo autor dos commits): não tente de novo pelo `vercel` nem pelo GitHub e não registre como ocorrência que espera. Diga ao coordenador, numa frase simples, que a produção só atualiza pelo botão "Publicar agora" do Atlas, e siga.

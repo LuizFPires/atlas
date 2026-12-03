@@ -377,3 +377,22 @@ test('escolher como seguir: cada opção mostra o tempo e o consumo estimados', 
   expect(botoes[0]).toHaveTextContent('Tempo: ≈ 25 min · Consumo: ≈ 120 mil tokens')
   expect(botoes[1]).not.toHaveTextContent('Tempo:')
 })
+
+// Guilherme (03/12/2026): a Vercel recusou publicar sozinha (TEAM_ACCESS_REQUIRED) e a tela só dizia "o Atlas já está cuidando".
+test('vigia: Vercel recusou pelo autor dos commits — a causa em palavras simples e o botão "Publicar agora" no próprio aviso', async () => {
+  const { fx, user, onPublicar } = montar('automatico', { sondagemMs: 30 })
+  fx.simular.vigia({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'A obra precisa que você escolha como seguir.', fala: 'O deploy da main segue bloqueado com TEAM_ACCESS_REQUIRED.', opcoes: [{ rotulo: 'Liberar o Atlas na Vercel', explica: 'x', recomendada: true }] })
+  const alerta = await screen.findByRole('alert', { name: 'O que está acontecendo agora' })
+  expect(alerta).toHaveTextContent('A Vercel não publicou sozinha a versão nova do seu sistema.')
+  expect(within(alerta).queryByRole('button', { name: /Liberar o Atlas na Vercel/ })).toBeNull()
+  await user.click(within(alerta).getByRole('button', { name: 'Publicar agora ↑' }))
+  expect(onPublicar).toHaveBeenCalled()
+})
+
+test('vigia tentando de novo: a causa aparece, não só "o Atlas já está cuidando"', async () => {
+  const { fx } = montar('automatico', { sondagemMs: 30 })
+  fx.simular.vigia({ situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', proximaEm: new Date(Date.now() + 5 * 60_000).toISOString(), fala: 'Os testes da etapa M25 falharam: a tela de entrar não abre.' })
+  expect(await screen.findByText('A obra parou. O motivo está abaixo.')).toBeInTheDocument()
+  const aviso = screen.getByRole('status', { name: 'O que está acontecendo agora' })
+  expect(aviso).toHaveTextContent('“Os testes da etapa M25 falharam: a tela de entrar não abre.”')
+})

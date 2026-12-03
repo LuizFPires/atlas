@@ -491,7 +491,11 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
         if (pctAgora < 100) motivo = 'sem-avanco'
       }
       // Parou rápido pedindo algo que só a pessoa faz (ex.: "USUÁRIO: Ligue o GitHub…"): não é falha para tentar de novo, é pedido.
-      if ((motivo === 'sem-avanco' || motivo === 'concluiu') && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || /^\s*OP[CÇ][AÃ]O\s*1\s*:/im.test(reg.fala)) && !RE_TRAVA_DO_ATLAS.test(reg.fala)) {
+      // Guilherme (03/12/2026): com OPÇÕES, só as próprias opções dizem se a trava é do Atlas (uma "permissão negada" citada de
+      // passagem na explicação não esconde as opções do cliente).
+      const linhasOpcao = reg.fala ? reg.fala.split(/\r?\n/).filter((x) => /^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)) : []
+      const travaDoAtlas = linhasOpcao.length ? RE_TRAVA_DO_ATLAS.test(linhasOpcao.join('\n')) : RE_TRAVA_DO_ATLAS.test(reg.fala || '')
+      if ((motivo === 'sem-avanco' || motivo === 'concluiu') && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
         let pctAgora = 0
         try { const t = lerTexto(path.join(cwd, 'PLAN.md')); if (t !== null) pctAgora = lerPlanoDoTexto(t).pct } catch { pctAgora = 0 }
         if (pctAgora < 100) motivo = 'precisa-voce'

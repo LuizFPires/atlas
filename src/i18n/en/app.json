@@ -5039,5 +5039,12 @@
 "{0} saíram": "{0} removed",
 "Nenhuma tela mudou": "No screen changed",
 "HOJE {0}": "TODAY {0}",
-"ONTEM {0}": "YESTERDAY {0}"
+"ONTEM {0}": "YESTERDAY {0}",
+"PRECISA DE VOCÊ · 1 TOQUE": "NEEDS YOU · 1 TAP",
+"A Vercel não publicou sozinha a versão nova do seu sistema.": "Vercel didn't publish the new version of your system on its own.",
+"A Vercel só publica sozinha o que vem de quem é do time dela, e o Atlas não é. Isso não é erro da obra e você não precisa mexer em nada na Vercel. Toque em “Publicar agora”: o Atlas publica direto, e a obra segue sozinha.": "Vercel only publishes on its own what comes from members of its team, and Atlas isn't one. This isn't a project error and you don't need to change anything on Vercel. Tap “Publish now”: Atlas publishes directly and the project carries on by itself.",
+"PAROU · O ATLAS TENTA DE NOVO": "STOPPED · ATLAS WILL TRY AGAIN",
+"A obra parou. O motivo está abaixo.": "The project stopped. The reason is below.",
+"Vou tentar de novo sozinho{0} (tentativa {1} de {2}). Se não der, eu aviso o que fazer.": "I'll try again by myself{0} (attempt {1} of {2}). If it doesn't work, I'll tell you what to do.",
+"Pedido enviado: o Atlas publica a versão nova. {0}": "Request sent: Atlas publishes the new version. {0}"
 }

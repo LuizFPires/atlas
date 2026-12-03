@@ -185,6 +185,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       case 'diario': return setDiarioAberto(true)
       case 'ok': return agir(() => painel.aprovarEtapa(obra.pasta))
       case 'teste': return agir(() => painel.abrirTeste(obra.pasta))
+      case 'publicar': return (onPublicarAgora ?? onPublicar)?.()
     }
   }
   const pendencia = sit === 'precisa-de-voce' || sit === 'billing' ? 'tem uma pendência sua' : sit === 'espera-ok' ? 'esperando o seu OK' : 'nenhuma pendência sua'
@@ -255,7 +256,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         </section>
         {momento && momento.nivel !== 'pronta' && (
           <div className="at-pn__palco-base">
-            <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas }} recentes={(estado?.diario ?? []).slice(-2).reverse()} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
+            <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar) }} recentes={(estado?.diario ?? []).slice(-2).reverse()} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
             {/* M50 (Luiz, 25/11/2026): o balão sai do meio do prédio e vira a metade direita da barra de baixo, com o diário. */}
             {momento.nivel === 'trabalhando' && (
               <div className="at-pn__balao at-pn__balao--canto" role="note" aria-label="O que está acontecendo no canteiro">
@@ -322,10 +323,10 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   )
 }
 
-const NOME_ACAO: Record<AcaoObra, string> = { tentar: 'Tentar agora', continuar: 'Continuar obra', planos: 'Ver planos do Claude', esperar: 'Esperar, volta sozinha', ajuda: 'Falar com o Atlas', contas: 'Ligar a conta', diario: 'Ver o diário completo', ok: 'Pode seguir', teste: 'Ver versão de teste' }
+const NOME_ACAO: Record<AcaoObra, string> = { tentar: 'Tentar agora', continuar: 'Continuar obra', planos: 'Ver planos do Claude', esperar: 'Esperar, volta sozinha', ajuda: 'Falar com o Atlas', contas: 'Ligar a conta', diario: 'Ver o diário completo', ok: 'Pode seguir', teste: 'Ver versão de teste', publicar: 'Publicar agora ↑' }
 
 /** M41: a faixa do momento. Sempre uma frase do que está acontecendo e pelo menos uma ação (a obra nunca fica no escuro). */
-function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = false, enviarArquivo }: { m: MomentoObra; fazer: (a: AcaoObra) => void; pode: { planos: boolean; ajuda: boolean; contas: boolean }; recentes?: LinhaDiario[]; escolher?: (rotulo: string) => void; semAcoes?: boolean; enviarArquivo?: () => Promise<string | null> }) {
+function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = false, enviarArquivo }: { m: MomentoObra; fazer: (a: AcaoObra) => void; pode: { planos: boolean; ajuda: boolean; contas: boolean; publicar?: boolean }; recentes?: LinhaDiario[]; escolher?: (rotulo: string) => void; semAcoes?: boolean; enviarArquivo?: () => Promise<string | null> }) {
   const [recebidos, setRecebidos] = useState<string[]>([])
   const [erroArquivo, setErroArquivo] = useState('')
   const pegarArquivo = async () => {
@@ -341,7 +342,7 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
     }
   }
   const alerta = m.nivel === 'precisa' || m.nivel === 'defeito'
-  const acoes = [...m.acoes, ...(m.acoes.includes('diario') ? [] : ['diario' as AcaoObra])].filter((a) => (a === 'planos' ? pode.planos : a === 'ajuda' ? pode.ajuda : a === 'contas' ? pode.contas : true))
+  const acoes = [...m.acoes, ...(m.acoes.includes('diario') ? [] : ['diario' as AcaoObra])].filter((a) => (a === 'planos' ? pode.planos : a === 'ajuda' ? pode.ajuda : a === 'contas' ? pode.contas : a === 'publicar' ? !!pode.publicar : true))
   const nome = (a: AcaoObra) => (a === 'contas' && m.conta ? `Ligar o ${m.conta}` : a === 'ajuda' && m.nivel === 'defeito' ? 'Corrigir com a Ajuda do Atlas' : NOME_ACAO[a])
   // M50 (PalcoObra): sem opções nem conferências, a faixa é UMA linha — a frase à esquerda e os botões à direita.
   const compacta = !(m.opcoes && escolher) && !m.checagens && !m.fala

@@ -219,12 +219,15 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       if (!v || v.proximaEm !== new Date(preso.ate).toISOString()) gravar(pasta, { situacao: 'tentando', tentativa: v && v.fimVisto === fim ? Number(v.tentativa) || 0 : 0, de: MAX_TENTATIVAS, motivo: `Esperando ${preso.servico} liberar. O Atlas volta sozinho na hora marcada, sem gastar sua cota.`, codigo: l.motivo, fimVisto: fim, proximaEm: new Date(preso.ate).toISOString() })
       return
     }
+    // Luiz (03/12/2026): a causa vai sempre para a tela. O que a linha disse ao parar acompanha o "tentando" e a desistência.
+    const falaLinha = limparFala(l.fala) || (v && typeof v.fala === 'string' ? v.fala : '')
+    const comFala = falaLinha ? { fala: falaLinha } : {}
     let estado = v && v.fimVisto === fim ? v : null
     if (!estado) {
       const tentativa = v ? v.tentativa : 0
-      if (tentativa >= MAX_TENTATIVAS) { gravar(pasta, { situacao: 'precisa-voce', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(v && v.codigo ? v.codigo : l.motivo), fimVisto: fim }); return }
+      if (tentativa >= MAX_TENTATIVAS) { gravar(pasta, { situacao: 'precisa-voce', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(v && v.codigo ? v.codigo : l.motivo), ...comFala, fimVisto: fim }); return }
       const base = Number.isFinite(Date.parse(fim)) ? Date.parse(fim) : t // conta a espera a partir de quando parou
-      estado = { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(l.motivo), codigo: l.motivo, fimVisto: fim, proximaEm: new Date(base + BACKOFF_MIN[tentativa] * 60_000).toISOString() }
+      estado = { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(l.motivo), codigo: l.motivo, ...comFala, fimVisto: fim, proximaEm: new Date(base + BACKOFF_MIN[tentativa] * 60_000).toISOString() }
       gravar(pasta, estado)
     }
     if (t < Date.parse(estado.proximaEm)) return
@@ -238,14 +241,14 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       await garantirKit(pasta)
       construcao.linha.religar(pasta)
       anotar(pasta, 'retomada', `O Atlas religou a obra sozinho (tentativa ${tentativa} de ${MAX_TENTATIVAS})`)
-      gravar(pasta, { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: estado.motivo, codigo: estado.codigo, fimVisto: 'religou', religouEm: new Date(t).toISOString() })
+      gravar(pasta, { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: estado.motivo, codigo: estado.codigo, ...comFala, fimVisto: 'religou', religouEm: new Date(t).toISOString() })
     } catch (e) {
       const cod = e && e.message === 'ja-rodando' ? null : (e && e.message) || 'erro'
       if (!cod) return // outra obra está construindo: espera a vez sem gastar tentativa
       const prox = tentativa < MAX_TENTATIVAS ? new Date(t + BACKOFF_MIN[tentativa] * 60_000).toISOString() : null
       gravar(pasta, prox
-        ? { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(cod), codigo: cod, fimVisto: fim, proximaEm: prox }
-        : { situacao: 'precisa-voce', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(cod), codigo: cod, fimVisto: fim })
+        ? { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(cod), codigo: cod, ...comFala, fimVisto: fim, proximaEm: prox }
+        : { situacao: 'precisa-voce', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(cod), codigo: cod, ...comFala, fimVisto: fim })
     }
   }
 
