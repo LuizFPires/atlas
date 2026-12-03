@@ -74,9 +74,11 @@ const OPCOES_PESSOA = [
   { rotulo: 'Pronto, já fiz e funcionou', explica: 'O Atlas confere e continua a obra de onde parou.', recomendada: true },
   { rotulo: 'Fiz, mas deu erro', explica: 'O Atlas procura a causa e te diz o que fazer.', recomendada: false },
 ]
+// A Vercel que não publica a main sozinha não segura a obra: a linha publica ela mesma (kit). Mesmo filtro do .claude/hooks/ocorrencias.cjs.
+const VERCEL_SEM_ESPERA = (o) => /vercel/i.test(String(o.servico || '')) && !/limite/i.test(String(o.motivo || '')) && /team_?access|must have access|autor|author|bloquead|n[aã]o publica|sem reposit[oó]rio|reposit[oó]rio ligado/i.test(String(o.motivo || ''))
 function presoEmOcorrencia(dir, t) {
   const d = lerJson(path.join(dir, 'docs', 'ocorrencias.json'))
-  const abertas = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === 'aberta' && Array.isArray(o.bloqueia)) : []
+  const abertas = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === 'aberta' && Array.isArray(o.bloqueia) && !VERCEL_SEM_ESPERA(o)) : []
   if (!abertas.length) return null
   const pendentes = etapasDoPlan(dir).filter((m) => m.total > m.feitas).map((m) => m.n)
   if (!pendentes.length) return null

@@ -307,6 +307,18 @@ test('ocorrência de serviço com hora para liberar: espera a hora sem religar n
   assert.equal(m.religadas.length, 1, 'na hora de liberar, tenta')
 })
 
+// Guilherme (03/12/2026, 17:23): a ocorrência velha #6 ("Vercel, TEAMACCESSREQUIRED", liberar 04/12 09:00) deixava a obra parada até
+// o dia seguinte. A Vercel que não publica a main sozinha não se resolve esperando: a própria linha publica (kit). Não se espera por ela.
+test('ocorrência "a Vercel não publica sozinha" (autor/TEAM_ACCESS) não segura a obra: religa em vez de esperar a hora', async () => {
+  const m = montar()
+  ocorrencias(m.raiz, [OC({ id: 6, servico: 'Vercel', motivo: "publicação pelo GitHub recusada pelo autor dos commits (TEAMACCESSREQUIRED)", liberar_em: '2026-12-04T12:00:00Z' })])
+  m.parou()
+  m.passar(2 * MIN); await m.vigia.rodada()
+  m.passar(2 * MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1)
+  assert.notEqual(m.ler().proximaEm, '2026-12-04T12:00:00.000Z')
+})
+
 test('ocorrência aberta que não prende tudo o que falta: a obra segue normal', async () => {
   const m = montar()
   fs.writeFileSync(path.join(m.raiz, 'obra', 'PLAN.md'), '## Milestone 1 — Base\npeso: 1\n- [ ] a\n## Milestone 2 — Mais\npeso: 1\n- [ ] b\n')
