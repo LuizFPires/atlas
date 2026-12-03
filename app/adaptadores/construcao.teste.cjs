@@ -342,6 +342,33 @@ test('pedido de permissão ou de terminal não vira "precisa de você" (a trava 
   assert.equal(l.motivo, 'sem-avanco')
 })
 
+// Obra do Guilherme (03/12/2026, 13:20): a linha explicou a causa e deu 3 opções, mas citou de passagem que um commit "foi negado pela
+// permissão do Bash". A palavra "permissão" fazia o Atlas achar que a trava era dele: escondia a explicação e religava 3 vezes à toa.
+test('fala com OPÇÕES vira "precisa de você" mesmo citando de passagem uma permissão negada', async () => {
+  let t = Date.UTC(2026, 11, 3, 16, 19)
+  const { raiz, c, chamadas, terminar } = montar({ agora: () => new Date(t) })
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  chamadas[0].o.onLinha(JSON.stringify({ type: 'result', is_error: false, result: 'A obra está parada e não consigo avançar sozinho.\nVercel: o deploy da main segue bloqueado com TEAM_ACCESS_REQUIRED.\nLivro de ocorrências: a tentativa foi gravada, mas o commit foi negado pela permissão do Bash.\nOPÇÃO 1: Publicar agora | Toque em Publicar agora no Atlas | ~5 min | ~10 mil tokens (recomendada)\nOPÇÃO 2: Enviar logins de teste | Faço os testes ao vivo | ~30 min | ~150 mil tokens' }))
+  t += 50_000
+  terminar({ codigo: 0, parado: false })
+  await new Promise((r) => setTimeout(r, 20))
+  const l = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), 'utf8'))
+  assert.equal(l.motivo, 'precisa-voce')
+  assert.equal(l.opcoes.length, 2)
+  assert.match(l.fala, /TEAM_ACCESS_REQUIRED/)
+})
+
+test('opção que manda o cliente mexer em permissão ou terminal continua sendo trava do Atlas', async () => {
+  let t = Date.UTC(2026, 11, 3, 16, 19)
+  const { raiz, c, chamadas, terminar } = montar({ agora: () => new Date(t) })
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  chamadas[0].o.onLinha(JSON.stringify({ type: 'result', is_error: false, result: 'Não consigo seguir.\nOPÇÃO 1: Liberar o comando | Libere o comando com /permissions | ~2 min | ~5 mil tokens' }))
+  t += 50_000
+  terminar({ codigo: 0, parado: false })
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), 'utf8')).motivo, 'sem-avanco')
+})
+
 test('a linha pode rodar as ferramentas do kit e os arquivos da obra; node -e e companhia continuam negados', async () => {
   const { c, chamadas } = montar({ comandosDoKit: () => ['Bash(node "C:/kit/obra/hooks/progresso.cjs":*)'] })
   await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)

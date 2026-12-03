@@ -11,7 +11,7 @@ type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void
 
 /** Só aparece quando a obra precisa de alguém (ou parou sozinha e dá para religar). */
 export function precisaAgir(m: MomentoCelular | null | undefined): m is MomentoCelular {
-  return !!m && (m.nivel === 'precisa' || m.nivel === 'defeito' || (m.nivel === 'esperando' && m.acoes.includes('tentar')))
+  return !!m && (m.nivel === 'precisa' || m.nivel === 'defeito' || (m.nivel === 'esperando' && (m.acoes.includes('tentar') || !!m.fala)))
 }
 
 export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onContas?: () => void; /** O motivo já aparece em outro cartão (ocorrência): só os botões. */ soBotoes?: boolean }) {
@@ -48,6 +48,7 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
         </div>
       )}
       <div className="cel-momento__acoes">
+        {m.acoes.includes('publicar') && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, `Pedido enviado: o Atlas publica a versão nova. ${quando}`)}>Publicar agora</button>}
         {m.acoes.includes('ok') && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('aprovar_etapa', undefined, `Combinado: o Atlas segue para a próxima etapa. ${quando}`)}>Pode seguir</button>}
         {(m.acoes.includes('tentar') || m.acoes.includes('continuar')) && <button type="button" className={`cel-botao${m.acoes.includes('ajuda') || m.acoes.includes('ok') ? ' cel-botao--sec' : ''}`} disabled={indo} onClick={() => void fazer('continuar', undefined, `Pedido enviado: o Atlas tenta de novo. ${quando}`)}>Tentar de novo</button>}
         {m.acoes.includes('ajuda') && <button type="button" className="cel-botao" onClick={() => setAjuda(true)}>Resolver com a Ajuda do Atlas</button>}

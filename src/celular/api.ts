@@ -239,7 +239,7 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
   const o = x as Record<string, unknown>
   const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
   const NIVEIS = ['trabalhando', 'esperando', 'precisa', 'defeito', 'pausada', 'pronta']
-  const ACOES = ['tentar', 'continuar', 'planos', 'esperar', 'ajuda', 'contas', 'diario', 'ok', 'teste']
+  const ACOES = ['tentar', 'continuar', 'planos', 'esperar', 'ajuda', 'contas', 'diario', 'ok', 'teste', 'publicar']
   if (typeof o.obra_id !== 'string' || !NIVEIS.includes(o.nivel as string) || !txt(o.titulo, 300)) return null
   const lista = (v: unknown) => (Array.isArray(v) ? v.filter((i) => i && typeof i === 'object') as Record<string, unknown>[] : [])
   const m: MomentoCelular = {

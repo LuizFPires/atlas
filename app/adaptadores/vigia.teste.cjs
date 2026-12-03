@@ -351,3 +351,19 @@ test('etapa que avançou: a próxima começa uns 15 s depois do fim do turno (n�
   m.passar(10_000); await m.vigia.rodada()
   assert.equal(m.religadas.length, 2)
 })
+
+// Luiz (03/12/2026, obra do Guilherme): "quando uma obra parar, o Atlas precisa ser explícito com o usuário da causa". Mesmo
+// tentando de novo sozinho, o painel recebe o que a linha disse (a causa), limpo; e continua lá depois de desistir.
+test('tentando de novo: o painel recebe o que a linha disse; ao desistir, também', async () => {
+  const m = montar()
+  const fala = 'Não consegui avançar porque os testes da etapa M25 falharam três vezes no mesmo ponto: a tela de entrar não abre.'
+  const parouCom = () => { m.parou(); const a = path.join(m.raiz, 'obra', '.atlas', 'linha.json'); fs.writeFileSync(a, JSON.stringify({ ...JSON.parse(fs.readFileSync(a, 'utf8')), fala })) }
+  parouCom()
+  await m.vigia.rodada()
+  assert.equal(m.ler().situacao, 'tentando')
+  assert.equal(m.ler().fala, fala)
+  for (let i = 0; i < MAX_TENTATIVAS; i++) { parouCom(); m.passar(20 * MIN); await m.vigia.rodada() }
+  parouCom(); m.passar(20 * MIN); await m.vigia.rodada()
+  assert.equal(m.ler().situacao, 'precisa-voce')
+  assert.equal(m.ler().fala, fala)
+})

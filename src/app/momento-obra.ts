@@ -7,7 +7,7 @@ import { localDaTela } from '../i18n/formato'
 export type NivelObra = 'trabalhando' | 'esperando' | 'precisa' | 'defeito' | 'pausada' | 'pronta'
 /** tentar: religar já · continuar: tirar a pausa · planos: site de planos do Claude · esperar: fica como está · ajuda: Ajuda do
  *  Atlas · contas: ligar a conta pedida · diario: ver o diário completo · ok: liberar a próxima etapa · teste: versão de teste */
-export type AcaoObra = 'tentar' | 'continuar' | 'planos' | 'esperar' | 'ajuda' | 'contas' | 'diario' | 'ok' | 'teste'
+export type AcaoObra = 'tentar' | 'continuar' | 'planos' | 'esperar' | 'ajuda' | 'contas' | 'diario' | 'ok' | 'teste' | 'publicar'
 
 export interface MomentoObra {
   nivel: NivelObra
@@ -39,6 +39,8 @@ function sinalHa(iso: string | null | undefined, agora: Date): string | undefine
   return s < 60 ? `Último sinal há ${s} s` : `Último sinal há ${duracao(s * 1000)}`
 }
 
+const RE_VERCEL_TIME = /TEAM_ACCESS_REQUIRED|must have access to the team|n[aã]o [ée] membro do time|acesso ao time da Vercel/i
+
 export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Date()): MomentoObra {
   if (sit === 'concluida') return { nivel: 'pronta', selo: 'Obra concluída', rotulo: 'OBRA PRONTA', titulo: 'A obra está pronta.', texto: 'Falta só escolher onde o seu sistema vai morar.', acoes: ['teste'] }
   if (sit === 'pausada') return { nivel: 'pausada', selo: 'Pausada por você', rotulo: 'PAUSADA', titulo: 'Você pausou a obra.', texto: 'Nada se perde. Quando quiser, ela continua exatamente de onde parou.', acoes: ['continuar'] }
@@ -59,11 +61,20 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
   // Guilherme (02/12/2026): com a equipe trabalhando de novo (ex.: a correção pela Ajuda começou), o aviso antigo do vigia
   // ("parou", "com defeito") não fica na tela parecendo que nada está sendo feito. Escolha pendente continua aparecendo.
   const v = quem && !e.vigia?.opcoes?.length ? null : e.vigia
+  // A Vercel recusou publicar sozinha (pelo GitHub) porque o autor dos commits não é do time dela (Guilherme, 03/12/2026). No plano
+  // grátis não dá para pôr ninguém no time: o caminho é o "Publicar agora", que publica direto, sem passar pelo GitHub.
+  if (v && v.fala && RE_VERCEL_TIME.test(v.fala)) {
+    return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ · 1 TOQUE', titulo: 'A Vercel não publicou sozinha a versão nova do seu sistema.', texto: 'A Vercel só publica sozinha o que vem de quem é do time dela, e o Atlas não é. Isso não é erro da obra e você não precisa mexer em nada na Vercel. Toque em “Publicar agora”: o Atlas publica direto, e a obra segue sozinha.', fala: v.fala, acoes: ['publicar', 'ajuda', 'diario'] }
+  }
+  // Luiz (03/12/2026): a causa vai sempre para a tela. Com o que a linha disse, o cartão mostra o motivo e quando tenta de novo.
+  if (v && v.situacao === 'tentando' && v.fala) {
+    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU · O ATLAS TENTA DE NOVO', titulo: 'A obra parou. O motivo está abaixo.', texto: `Vou tentar de novo sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}). Se não der, eu aviso o que fazer.`, fala: v.fala, acoes: ['diario'] }
+  }
   if (v && v.situacao === 'tentando') {
     return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU SOZINHA', titulo: 'A obra parou sozinha. O Atlas já está cuidando disso.', texto: `${v.motivo} Vou religar sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}).`, acoes: ['diario'] } // 02/12/2026: sem "Tentar agora" (já está tentando; cada toque gastava cota)
   }
   if (v && v.situacao === 'precisa-voce' && v.tentativa > 0) {
-    return { nivel: 'defeito', selo: 'Com defeito', rotulo: `O ATLAS TENTOU ${v.tentativa} ${v.tentativa === 1 ? 'VEZ' : 'VEZES'}`, titulo: 'A obra parou. O Atlas não conseguiu continuar sozinho.', texto: `${v.motivo} A Ajuda do Atlas já sabe o que aconteceu e resolve com você.`, ...(v.checagens?.length ? { checagens: v.checagens } : {}), acoes: ['ajuda', 'tentar', 'diario'] }
+    return { nivel: 'defeito', selo: 'Com defeito', rotulo: `O ATLAS TENTOU ${v.tentativa} ${v.tentativa === 1 ? 'VEZ' : 'VEZES'}`, titulo: 'A obra parou. O Atlas não conseguiu continuar sozinho.', texto: `${v.motivo} A Ajuda do Atlas já sabe o que aconteceu e resolve com você.`, ...(v.fala ? { fala: v.fala } : {}), ...(v.checagens?.length ? { checagens: v.checagens } : {}), acoes: ['ajuda', 'tentar', 'diario'] }
   }
   if (v && v.situacao === 'precisa-voce' && v.opcoes?.length) {
     return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'ESCOLHA COMO SEGUIR', titulo: 'A obra precisa que você escolha como seguir.', texto: 'Toque numa das opções abaixo. A obra continua sozinha com a sua escolha.', ...(v.fala ? { fala: v.fala } : {}), opcoes: v.opcoes, acoes: ['ajuda', 'diario'] }

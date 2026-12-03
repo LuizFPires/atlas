@@ -20,6 +20,7 @@ Leia quando for registrar uma ocorrência, dar baixa nela ou quando tudo o que r
 | Minutos do GitHub Actions acabaram | `GitHub` | `minutos do GitHub Actions acabaram (billing)` | dia 1º do mês seguinte, 00:00 | conferir aqui e seguir (item 3 da etapa 4) |
 | Vercel no limite de deploys do dia | `Vercel` | `limite diário de deploys do plano grátis` | a hora que a Vercel informar (senão +24 h) | seguir construindo; o plantonista publica |
 | Projeto do Supabase pausado | `Supabase` | `projeto pausado por inatividade` | sem data | seguir com o que não usa o banco; o usuário acorda pela ficha |
+| A Vercel não publica a `main` sozinha (`TEAM_ACCESS_REQUIRED`, "Git author … must have access to the team") | `Vercel` | `publicação pelo GitHub recusada pelo autor dos commits` | sem data | **não é bloqueio da obra**: siga construindo. Nunca proponha pôr o Atlas no time da Vercel (no plano grátis não existe), trocar o autor ou o e-mail do git. Quando precisar da produção atualizada, pare com `OPÇÃO 1: Publicar agora \| Toque em “Publicar agora” no Atlas: ele publica direto, sem passar pelo GitHub \| ~5 min \| ~0 tokens (recomendada)` |
 | Login caiu neste computador | `GitHub`, `Vercel` ou `Supabase` | `conta desligada deste computador` | sem data | seguir com o resto; o usuário liga de novo pela tela das contas |
 Na obra do Atlas (`ATLAS_APP=1`), **nunca** peça comando ao usuário para nenhuma delas: a ficha do Atlas explica e resolve.
 

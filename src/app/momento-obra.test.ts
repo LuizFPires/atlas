@@ -102,3 +102,33 @@ test('escolha pendente (opções) continua aparecendo mesmo com alguém na obra'
   const m = momentoDaObra({ ...base, vigia: { situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: [{ rotulo: 'A', explica: 'a', recomendada: true }] } }, 'andando', AGORA)
   expect(m.rotulo).toBe('ESCOLHA COMO SEGUIR')
 })
+
+// Luiz (03/12/2026, tela do Guilherme): "quando uma obra parar, o Atlas precisa ser explícito com o usuário da causa".
+test('parou e o Atlas vai tentar de novo: diz a causa (o que a linha disse) e quando tenta de novo', () => {
+  const fala = 'Os testes da etapa M25 falharam três vezes no mesmo ponto: a tela de entrar não abre.'
+  const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 1, de: 3, motivo: 'A linha parou.', proximaEm: '2026-11-24T15:05:00.000Z', fala } }, 'andando', AGORA)
+  expect(m.rotulo).toBe('PAROU · O ATLAS TENTA DE NOVO')
+  expect(m.titulo).toBe('A obra parou. O motivo está abaixo.')
+  expect(m.fala).toBe(fala)
+  expect(m.texto).toMatch(/^Vou tentar de novo sozinho às \d\d:\d\d \(tentativa 2 de 3\)\. Se não der, eu aviso o que fazer\.$/)
+})
+
+test('desistiu depois das tentativas: a causa continua na tela', () => {
+  const fala = 'A tela de entrar não abre.'
+  const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'precisa-voce', tentativa: 3, de: 3, motivo: 'A linha parou com um erro.', fala } }, 'andando', AGORA)
+  expect(m.nivel).toBe('defeito')
+  expect(m.fala).toBe(fala)
+})
+
+// O caso da Vercel (TEAM_ACCESS_REQUIRED): no plano grátis não dá para pôr o Atlas no time; o caminho é o "Publicar agora".
+test('Vercel recusou pelo autor dos commits: explica em palavras simples e oferece "Publicar agora"', () => {
+  const fala = 'O deploy da main segue bloqueado com TEAM_ACCESS_REQUIRED. O autor dos commits não é membro do time da Vercel.'
+  const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'A obra precisa que você escolha como seguir.', fala, opcoes: [{ rotulo: 'Liberar o Atlas na Vercel', explica: 'x', recomendada: true }] } }, 'andando', AGORA)
+  expect(m.nivel).toBe('precisa')
+  expect(m.rotulo).toBe('PRECISA DE VOCÊ · 1 TOQUE')
+  expect(m.titulo).toBe('A Vercel não publicou sozinha a versão nova do seu sistema.')
+  expect(m.texto).toMatch(/Toque em “Publicar agora”/)
+  expect(m.texto).toMatch(/não precisa mexer em nada na Vercel/)
+  expect(m.acoes[0]).toBe('publicar')
+  expect(m.opcoes).toBeUndefined()
+})
