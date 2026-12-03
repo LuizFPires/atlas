@@ -13,7 +13,7 @@ const { montarPlanMd, validarPlanNovo } = require('./plan-md.cjs')
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-obra-'))
 const ETAPAS = [{ n: 'M1', nome: 'Base e login', desc: 'Entrada' }, { n: 'M2', nome: '# Hack\n## Milestone 9 — falso', desc: '- [x] tarefa falsa', tela: '../fora' }]
 
-function montar({ logado = true, instalado = true, envContas, exigirPlugin, pluginDir, agora, comandosDoKit, diario, idioma, recursos } = {}) {
+function montar({ logado = true, instalado = true, envContas, exigirPlugin, pluginDir, agora, comandosDoKit, diario, idioma, recursos, contatoDoDono } = {}) {
   const raiz = tmp(); const home = tmp()
   fs.mkdirSync(path.join(raiz, 'obra'))
   const chamadas = []
@@ -24,7 +24,7 @@ function montar({ logado = true, instalado = true, envContas, exigirPlugin, plug
     claudeEstado: async () => ({ conectado: logado }),
     resolver: () => (instalado ? { cmd: 'x' } : null),
     iniciarFluxo: (args, o) => { chamadas.push({ args, o }); return { parar: () => terminar({ codigo: null, parado: true }), fim: new Promise((r) => { terminar = r }) } },
-    envContas, exigirPlugin, pluginDir, comandosDoKit, ...(agora ? { agora } : {}), ...(diario ? { diario } : {}), ...(idioma ? { idioma } : {}), ...(recursos ? { recursos } : {}),
+    envContas, exigirPlugin, pluginDir, comandosDoKit, ...(agora ? { agora } : {}), ...(diario ? { diario } : {}), ...(idioma ? { idioma } : {}), ...(recursos ? { recursos } : {}), ...(contatoDoDono ? { contatoDoDono } : {}),
   })
   return { raiz, home, dadosApp, c, chamadas, terminar: (v) => terminar(v) }
 }
@@ -676,4 +676,18 @@ test('conferências só de leitura que a linha junta num Bash só estão liberad
   const faltando = vistos.flatMap(partes).filter((p) => !liberado(p))
   assert.deepEqual(faltando, [])
   for (const p of ['env', 'env | grep -i supabase', 'printenv GH_TOKEN', 'npx cowsay oi', 'sed -n 1p x', 'awk 1 x', 'find . -exec rm {} ;']) assert.ok(!liberado(partes(p)[0]), `continua negado (ambiente com as chaves, npx solto, sed/awk/find que rodam comando): ${p}`)
+})
+
+// 4ª rodada do teste de verdade (03/12/2026): a página de privacidade saía com "[e-mail de contato]" e "[CPF/CNPJ]" (a linha não
+// sabia o contato do dono), a vistoria reprovava e "Corrigir e continuar" não tinha como resolver: o cliente ficava preso.
+test('a linha recebe o e-mail do dono (contato da página de privacidade) pelo ambiente; sem e-mail válido, nada', async () => {
+  const { c, chamadas } = montar({ contatoDoDono: () => 'dono@barbearia.com.br' })
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  assert.equal(chamadas[0].o.env.ATLAS_EMAIL_DONO, 'dono@barbearia.com.br')
+  assert.ok(!chamadas[0].args.join(' ').includes('dono@barbearia'))
+  for (const ruim of [null, '', 'sem arroba', 'a@b.c\nX=1']) {
+    const m = montar({ contatoDoDono: () => ruim })
+    await m.c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+    assert.equal(m.chamadas[0].o.env.ATLAS_EMAIL_DONO, undefined, String(ruim))
+  }
 })
