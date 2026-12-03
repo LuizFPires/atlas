@@ -670,8 +670,10 @@ test('conferências só de leitura que a linha junta num Bash só estão liberad
     'git check-ignore -v .env.example', 'wc -c prototipo/relato.md', 'tail -20 PLAN.md',
     // 2ª rodada (03/12/2026): pasta nova, versão de pacote no npm e teste com --prefix
     'mkdir -p src/lib src/telas supabase/migrations', 'npm view vite version 2>&1 | tail -2', 'npm test -- --run 2>&1 | tail -15',
+    // 3ª rodada: conferir tipos e testes pelas ferramentas da própria obra
+    'npx tsc --noEmit 2>&1 | tail -8', 'npx vitest run', 'npx eslint src',
   ]
   const faltando = vistos.flatMap(partes).filter((p) => !liberado(p))
   assert.deepEqual(faltando, [])
-  for (const p of ['env', 'env | grep -i supabase', 'printenv GH_TOKEN']) assert.ok(!liberado(partes(p)[0]), `o ambiente (com as chaves das contas) não pode ser listado: ${p}`)
+  for (const p of ['env', 'env | grep -i supabase', 'printenv GH_TOKEN', 'npx cowsay oi', 'sed -n 1p x', 'awk 1 x', 'find . -exec rm {} ;']) assert.ok(!liberado(partes(p)[0]), `continua negado (ambiente com as chaves, npx solto, sed/awk/find que rodam comando): ${p}`)
 })
