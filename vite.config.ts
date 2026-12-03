@@ -37,6 +37,9 @@ export default defineConfig(({ mode }) => {
         globIgnores: ['sw-versao-antiga.js', 'sw-avisos.js'],
         navigateFallback: null,
         importScripts: ['sw-versao-antiga.js', 'sw-avisos.js'],
+        // O arquivo principal passou de 2 MB (limite padrão) e a montagem na Vercel parou com erro desde 02/12/2026, 19:21:
+        // o site (vendas, admin, celular) ficou na versão antiga. Folga para crescer; dividir o arquivo fica para depois.
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
       manifest: {
         name: 'Atlas',
