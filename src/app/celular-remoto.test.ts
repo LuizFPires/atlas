@@ -1,5 +1,5 @@
 // M33 — o notebook executando os pedidos que vêm do celular (o Claude é sempre o do cliente, aqui no computador).
-import { type MomentoCelular, type NotebookCelular, criarExecutorRemoto, criarMemoriaRemotoFixture, type CanalRemoto, type PedidoRemoto, type ProjetoRemoto } from './celular-remoto'
+import { type MomentoCelular, type NotebookCelular, criarExecutorRemoto, momentoQueCabe, MAX_MOMENTO_BYTES, criarMemoriaRemotoFixture, type CanalRemoto, type PedidoRemoto, type ProjetoRemoto } from './celular-remoto'
 import { criarObrasFixture } from './ponte-obras'
 import { criarPrototipoFixture } from './ponte-prototipo'
 import { criarEstiloFixture } from './ponte-estilo'
@@ -649,4 +649,33 @@ test('manda o consumo da obra (só números) para o servidor, uma vez cada', asy
   expect(enviados).toHaveLength(1)
   expect(enviados[0].map((e) => e.tipo)).toEqual(['linha', 'ajuda'])
   expect(enviados[0][0]).toMatchObject({ obra_id: 'barbearia', obra_nome: 'barbearia', fim: ha(30) })
+})
+
+// Luiz (03/12/2026, obra com 7 correções pela Ajuda): o celular mostrava "o Atlas do notebook está numa versão antiga" e nenhuma
+// opção. O servidor recusa momento acima de 30 KB e a conversa da Ajuda (12 falas de até 1.200 letras) passava disso: o celular
+// ficava sem o motivo e sem os botões. O momento sempre cabe: a conversa encolhe (das mais antigas), as opções nunca saem.
+describe('o momento sempre cabe no limite do servidor', () => {
+  const longo = (n: number) => 'ação útil é já '.repeat(Math.ceil(n / 15)).slice(0, n)
+  const base = {
+    nivel: 'precisa' as const, selo: 'Precisa de você', rotulo: 'ESCOLHA COMO SEGUIR', titulo: 'A obra precisa que você escolha como seguir.', texto: 'Toque numa das opções.',
+    fala: longo(1200), acoes: ['ajuda', 'diario'] as MomentoCelular['acoes'],
+    opcoes: [{ rotulo: 'Autorizar acesso aos sites', explica: longo(200), tempo: '≈ 30–60 min', consumo: '≈ 300 mil tokens', recomendada: true }, { rotulo: 'Enviar as duas planilhas', explica: longo(200), recomendada: false }],
+    ajuda: Array.from({ length: 12 }, (_, i) => ({ de: (i % 2 ? 'atlas' : 'cliente') as 'atlas' | 'cliente', texto: `${i}:${longo(1199)}`, passos: [longo(220), longo(220), longo(220), longo(220)] })),
+  }
+  const bytes = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length
+
+  test('conversa longa encolhe das mais antigas; opções, fala e a última mensagem ficam', () => {
+    expect(bytes(base)).toBeGreaterThan(30_000) // o caso real passava do limite
+    const m = momentoQueCabe(base)
+    expect(bytes(m)).toBeLessThanOrEqual(MAX_MOMENTO_BYTES)
+    expect(m.opcoes).toEqual(base.opcoes)
+    expect(m.fala).toBe(base.fala)
+    expect(m.ajuda.at(-1)!.texto).toBe(base.ajuda.at(-1)!.texto)
+    expect(m.ajuda.length).toBeLessThan(12)
+  })
+
+  test('momento pequeno passa igual', () => {
+    const pequeno = { ...base, ajuda: base.ajuda.slice(-1) }
+    expect(momentoQueCabe(pequeno)).toEqual(pequeno)
+  })
 })
