@@ -141,7 +141,10 @@ const avisarNoCelular = (tipo, pasta, motivo) => { void avisoCelular.noIdioma(''
 const filaObras = require('./adaptadores/fila-obras.cjs').criarFila({ raiz: obras.raiz() })
 // Fim de turno avisa o vigia na hora (02/12/2026, performance): a próxima etapa começa em segundos, não na volta de 1 minuto.
 let aoFimDaLinha = () => {}
-const construcao = criarConstrucao({ aoFim: (pasta, motivo) => aoFimDaLinha(pasta, motivo), idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
+// E-mail do dono (licença): contato da página de privacidade do sistema (LGPD). Relido a cada uso; vale o último que respondeu.
+let emailDoDonoCache = null
+const contatoDoDono = () => { try { licenca.email().then((e) => { if (e) emailDoDonoCache = e }, () => {}) } catch { /* ainda abrindo */ } return emailDoDonoCache }
+const construcao = criarConstrucao({ contatoDoDono, aoFim: (pasta, motivo) => aoFimDaLinha(pasta, motivo), idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
 // Vigia (24/11/2026): linha que parou sem avançar é religada sozinha (2, 5 e 15 min, com o kit garantido) e, se não der, o painel avisa.
 const { criarDiagnostico } = require('./adaptadores/diagnostico.cjs')
 // M41 (O4): as 10 conferências quando o vigia desiste (internet, Claude, cota, contas, pasta, instruções, disco, trabalho da etapa).
@@ -193,6 +196,7 @@ const nomes = criarNomes()
 // Pós-obra: roda pela MESMA linha da obra (construcao.linha) e só com licença em dia, conferida AQUI no processo principal (token do cofre).
 // O endereço da API vem de ATLAS_API_URL (https); sem ele a licença nega (fail-closed) e o pós-obra não executa.
 const licenca = criarLicenca({ cofre, hashComputador: async () => hash() })
+void contatoDoDono() // já deixa o e-mail do dono à mão para a primeira obra
 const servidor = criarServidor()
 const appPronto = require('./adaptadores/app-pronto.cjs').criarAppPronto({ raiz: obras.raiz(), obras, servidor, cofre, hash: () => hash() })
 // M65: o Atlas não constrói outro Atlas. O servidor é a fonte da verdade do embargo (sem kit, a linha não roda).

@@ -170,6 +170,7 @@ async function principal() {
     // As contas que o cliente liga na tela das contas: o GitHub e o Supabase de teste. A Vercel NÃO vai para a linha: ela é a conta
     // principal do Luiz e só o "Colocar no ar" (com o nome atlas-teste-…) publica nela.
     envContas: () => ({ GH_TOKEN: S.gh, SUPABASE_ACCESS_TOKEN: S.supabase }),
+    contatoDoDono: () => process.env.TESTE_EMAIL_DONO || 'megaconstrutora000@gmail.com', // o e-mail da licença no app
   })
 
   let vercelUsada = false

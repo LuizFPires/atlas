@@ -359,7 +359,7 @@ function opcoesDaFala(fala) {
 
 const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i
 
-function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, aoFim = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null , idioma = () => 'pt'}) {
+function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, aoFim = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null , idioma = () => 'pt', contatoDoDono = () => null }) {
   /** pasta -> { parar, recentes: string[], desde }. M51: mais de uma só quando o cliente escolheu "ao mesmo tempo" (fila-obras.cjs). */
   const linhas = new Map()
   // M41: diário da obra (o Atlas escreve; nunca o Claude). Sem diário injetado, nada muda.
@@ -428,7 +428,11 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     let contas = {}
     try { contas = envContas() || {} } catch { /* sem contas ligadas: a linha roda e registra a pendência */ }
     try { autorDosCommits(dirGit) } catch { /* sem gh: fica o autor guardado ou o padrão */ } // uma pergunta ao gh, só se ainda não houver autor guardado
-    const env = envMinimo({ CLAUDE_PROJECT_DIR: cwd, ATLAS_APP: '1', ...envGitIsolado(dirGit), ...contas })
+    // O e-mail do dono (licença do Atlas): contato da página de privacidade (LGPD) do sistema. Sem ele, a linha deixava
+    // "[e-mail de contato]" na página, a vistoria reprovava e o cliente ficava preso (teste de verdade, 03/12/2026).
+    let contato = null
+    try { const e = contatoDoDono(); if (typeof e === 'string' && e.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) contato = e } catch { contato = null }
+    const env = envMinimo({ CLAUDE_PROJECT_DIR: cwd, ATLAS_APP: '1', ...(contato ? { ATLAS_EMAIL_DONO: contato } : {}), ...envGitIsolado(dirGit), ...contas })
     // Economia de tokens (24/11/2026): o estado da obra vai pronto na entrada; a linha não gasta 8 a 10 passos para se achar.
     let retrato = ''
     try {
