@@ -668,6 +668,8 @@ test('conferências só de leitura que a linha junta num Bash só estão liberad
     'git --version; gh --version | head -1; gh auth status 2>&1 | head -3; echo ATLAS=$ATLAS_APP; git rev-parse --show-toplevel 2>&1; pwd; ls -A; cat .gitignore 2>/dev/null; ls .github/workflows 2>&1',
     'node -v && npm -v && ls -a', 'node -v && npm -v; ls -a .. | head; ls .atlas; which supabase', 'npm -v', 'npm --version',
     'git check-ignore -v .env.example', 'wc -c prototipo/relato.md', 'tail -20 PLAN.md',
+    // 2ª rodada (03/12/2026): pasta nova, versão de pacote no npm e teste com --prefix
+    'mkdir -p src/lib src/telas supabase/migrations', 'npm view vite version 2>&1 | tail -2', 'npm test -- --run 2>&1 | tail -15',
   ]
   const faltando = vistos.flatMap(partes).filter((p) => !liberado(p))
   assert.deepEqual(faltando, [])

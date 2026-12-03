@@ -65,10 +65,10 @@ function kitMarcado(arquivos, marca) {
 
 /** Uma etapa só (gasta pouco): a obra inteira, pequena, com banco. */
 function etapasDoTeste() {
-  return [{ n: 'M1', nome: 'Agenda da barbearia funcionando', desc: 'As duas telas do protótipo (agenda do dia e novo horário), com os horários guardados no banco (Supabase), sem login.' }]
+  return [{ n: 'M1', nome: 'Agenda da barbearia funcionando', desc: 'Entrada do dono (e-mail e senha) e as duas telas do protótipo (agenda do dia e novo horário), com os horários guardados no banco (Supabase).' }]
 }
 
-const RELATO = 'Tenho uma barbearia pequena. Quero só DUAS telas no celular: a agenda do dia (horários com o nome do cliente) e o cadastro de um horário novo (nome, serviço e hora). Os horários ficam guardados no banco, para eu ver de qualquer celular. Não precisa de login: é só para mim. Nada além disso.'
+const RELATO = 'Tenho uma barbearia pequena. Quero só DUAS telas no celular: a agenda do dia (horários com o nome do cliente) e o cadastro de um horário novo (nome, serviço e hora). Os horários ficam guardados no banco, para eu ver de qualquer celular. Só eu uso: entro com meu e-mail e senha, e ninguém mais vê a agenda. Nada além disso.'
 const ESTILO = { id: 'teste', nome: 'Claro', de: 'teste', fundo: '#FFFFFF', topo: '#1F2937', topoTxt: '#FFFFFF', destaque: '#2563EB', destTxt: '#FFFFFF', linha: '#E5E7EB', raio: '10px', fonte: "'Geist', system-ui, sans-serif" }
 
 async function principal() {
@@ -206,7 +206,10 @@ async function principal() {
     if (plano) ok('O Atlas propõe as etapas', plano.etapas.length >= 1, plano.etapas.map((e) => e.nome).join(' · '))
 
     // 3. A linha de produção constrói (uma etapa só) e o Atlas faz o papel do vigia e do cliente.
-    await construcao.iniciar(pasta, 'Barbearia do teste', 'automatico', etapasDoTeste())
+    // As capacidades que o Atlas detecta, aceitas como o cliente aceita no quadro "o que o sistema vai ter".
+    const caps = plano && Array.isArray(plano.capacidades) ? plano.capacidades : ['lgpd-basico']
+    linhasResumo.push(`  - capacidades: ${caps.join(', ')}`)
+    await construcao.iniciar(pasta, 'Barbearia do teste', 'automatico', etapasDoTeste(), null, caps)
     const inicio = Date.now()
     const historico = []
     let religadas = 0

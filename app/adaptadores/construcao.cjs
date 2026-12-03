@@ -92,6 +92,8 @@ const FERRAMENTAS_LINHA = [
   // Nada aqui grava, roda código ou sai pela rede; ler arquivo o Read já lia. Listar o ambiente (as chaves das contas) segue negado.
   'Bash(pwd)', 'Bash(ls)', 'Bash(ls:*)', 'Bash(cat:*)', 'Bash(head)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(wc:*)', 'Bash(sort:*)', 'Bash(grep:*)',
   'Bash(echo:*)', 'Bash(which:*)', 'Bash(where:*)', 'Bash(npm -v)', 'Bash(npm --version)', 'Bash(git check-ignore:*)',
+  // 2ª rodada (03/12/2026): criar pastas da obra, ver a versão de um pacote no npm e rodar o teste com opções (mesma confiança do npm test).
+  'Bash(mkdir:*)', 'Bash(npm view:*)', 'Bash(npm test:*)',
 ].join(',')
 /** Negados explícitos (valem mesmo que uma regra de permissão mais larga apareça). Config do projeto/kit não se edita. */
 const FERRAMENTAS_NEGADAS = [
