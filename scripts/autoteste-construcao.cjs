@@ -65,10 +65,10 @@ function kitMarcado(arquivos, marca) {
 
 /** Uma etapa só (gasta pouco): a obra inteira, pequena, com banco. */
 function etapasDoTeste() {
-  return [{ n: 'M1', nome: 'Agenda da barbearia funcionando', desc: 'As duas telas do protótipo (agenda do dia e novo horário), com os horários guardados no banco (Supabase), sem login.' }]
+  return [{ n: 'M1', nome: 'Agenda da barbearia funcionando', desc: 'Entrada do dono (e-mail e senha) e as duas telas do protótipo (agenda do dia e novo horário), com os horários guardados no banco (Supabase).' }]
 }
 
-const RELATO = 'Tenho uma barbearia pequena. Quero só DUAS telas no celular: a agenda do dia (horários com o nome do cliente) e o cadastro de um horário novo (nome, serviço e hora). Os horários ficam guardados no banco, para eu ver de qualquer celular. Não precisa de login: é só para mim. Nada além disso.'
+const RELATO = 'Tenho uma barbearia pequena. Quero só DUAS telas no celular: a agenda do dia (horários com o nome do cliente) e o cadastro de um horário novo (nome, serviço e hora). Os horários ficam guardados no banco, para eu ver de qualquer celular. Só eu uso: entro com meu e-mail e senha, e ninguém mais vê a agenda. Nada além disso.'
 const ESTILO = { id: 'teste', nome: 'Claro', de: 'teste', fundo: '#FFFFFF', topo: '#1F2937', topoTxt: '#FFFFFF', destaque: '#2563EB', destTxt: '#FFFFFF', linha: '#E5E7EB', raio: '10px', fonte: "'Geist', system-ui, sans-serif" }
 
 async function principal() {
@@ -135,7 +135,19 @@ async function principal() {
   process.env.GH_TOKEN = S.gh // o autor dos commits vem do login do gh (autor-git.cjs), como no computador do cliente
   const comChave = (o = {}) => ({ ...o, env: { ...(o.env || {}), ANTHROPIC_API_KEY: S.claude } })
   const executar = (args, o) => executarClaude(args, comChave(o))
-  const iniciarFluxo = (args, o) => iniciarClaudeEmFluxo(args, comChave(o))
+  // O que a linha tentou rodar e foi NEGADO (o relatório do teste mostra; é o que mais trava uma obra de cliente).
+  const negados = new Map()
+  const verNegados = (l) => {
+    let j = null
+    try { j = JSON.parse(l) } catch { return }
+    const lista = j && j.type === 'result' && Array.isArray(j.permission_denials) ? j.permission_denials : []
+    for (const d of lista) {
+      const cmd = d && d.tool_input && typeof d.tool_input.command === 'string' ? d.tool_input.command : JSON.stringify((d && d.tool_input) || {}).slice(0, 200)
+      const chave = `${(d && d.tool_name) || '?'}: ${String(cmd).replace(/\s+/g, ' ').slice(0, 220)}`
+      negados.set(chave, (negados.get(chave) || 0) + 1)
+    }
+  }
+  const iniciarFluxo = (args, o) => iniciarClaudeEmFluxo(args, { ...comChave(o), onLinha: (l) => { verNegados(l); if (o && o.onLinha) o.onLinha(l) } })
   const claudeEstado = async () => ({ conectado: true })
   const memoria = new Map()
   const cofre = { ler: async (k) => (memoria.has(k) ? memoria.get(k) : null), guardar: async (k, v) => { memoria.set(k, v) }, apagar: async (k) => { memoria.delete(k) } }
@@ -194,7 +206,10 @@ async function principal() {
     if (plano) ok('O Atlas propõe as etapas', plano.etapas.length >= 1, plano.etapas.map((e) => e.nome).join(' · '))
 
     // 3. A linha de produção constrói (uma etapa só) e o Atlas faz o papel do vigia e do cliente.
-    await construcao.iniciar(pasta, 'Barbearia do teste', 'automatico', etapasDoTeste())
+    // As capacidades que o Atlas detecta, aceitas como o cliente aceita no quadro "o que o sistema vai ter".
+    const caps = plano && Array.isArray(plano.capacidades) ? plano.capacidades : ['lgpd-basico']
+    linhasResumo.push(`  - capacidades: ${caps.join(', ')}`)
+    await construcao.iniciar(pasta, 'Barbearia do teste', 'automatico', etapasDoTeste(), null, caps)
     const inicio = Date.now()
     const historico = []
     let religadas = 0
@@ -216,6 +231,11 @@ async function principal() {
     })
     const fim = construcao.linha.ultimoFim(pasta) || {}
     ok('A linha construiu a obra até 100%', pctDoPlan() >= 100, `${historico.join(' → ')}`)
+    if (negados.size) {
+      console.log('   comandos NEGADOS à linha:'); for (const [c, n] of negados) console.log(`     ${n}x ${c}`)
+      linhasResumo.push(`  - comandos negados à linha: ${[...negados].map(([c, n]) => `${n}x \`${c}\``).join('; ')}`)
+    }
+    ok('Nenhum comando de trabalho comum negado à linha', negados.size === 0, negados.size ? `${negados.size} diferentes` : '')
     if (fim.consumo) linhasResumo.push(`  - consumo da linha: ${JSON.stringify(fim.consumo).slice(0, 400)}`)
     const remoto = await rodarProcesso('git', ['remote', 'get-url', 'origin'], { env: envMinimo(), cwd: path.join(raiz, pasta), timeoutMs: 15_000 })
     ok('A obra ficou guardada no GitHub do cliente', remoto.codigo === 0 && /github\.com/.test(remoto.saida), String(remoto.saida || '').trim())

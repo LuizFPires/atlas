@@ -654,3 +654,24 @@ test('Git Bash e gh: no Windows, também acham as versões portáteis do Atlas (
   const sis = path.win32.join('C:\\Program Files', 'Git', 'bin', 'bash.exe')
   assert.equal(caminhoGitBash(env, (p) => p === sis || p === bash, 'win32'), sis)
 })
+
+// Autoteste da construção de verdade (03/12/2026): a linha parou antes de começar porque a conferência mais comum do despachante
+// e do coordenador junta comandos só de leitura num Bash só (pwd, ls, cat, echo, which, npm -v). Tudo isso precisa passar.
+test('conferências só de leitura que a linha junta num Bash só estão liberadas (e o ambiente continua fechado)', () => {
+  const { FERRAMENTAS_LINHA, FERRAMENTAS_NEGADAS } = require('./construcao.cjs')
+  const regras = (s) => s.split(',').filter((r) => r.startsWith('Bash(')).map((r) => r.slice(5, -1))
+  const casa = (cmd, r) => (r.endsWith(':*') ? cmd === r.slice(0, -2) || cmd.startsWith(r.slice(0, -2) + ' ') : cmd === r)
+  const ok = regras(FERRAMENTAS_LINHA); const nao = regras(FERRAMENTAS_NEGADAS)
+  const liberado = (p) => ok.some((r) => casa(p, r)) && !nao.some((r) => casa(p, r))
+  const partes = (cmd) => cmd.split(/\s*(?:&&|\|\||;|\|)\s*/).map((p) => p.replace(/\s*2>(?:&1|\/dev\/null)$/, '').trim()).filter(Boolean)
+  const vistos = [
+    'git --version; gh --version | head -1; gh auth status 2>&1 | head -3; echo ATLAS=$ATLAS_APP; git rev-parse --show-toplevel 2>&1; pwd; ls -A; cat .gitignore 2>/dev/null; ls .github/workflows 2>&1',
+    'node -v && npm -v && ls -a', 'node -v && npm -v; ls -a .. | head; ls .atlas; which supabase', 'npm -v', 'npm --version',
+    'git check-ignore -v .env.example', 'wc -c prototipo/relato.md', 'tail -20 PLAN.md',
+    // 2ª rodada (03/12/2026): pasta nova, versão de pacote no npm e teste com --prefix
+    'mkdir -p src/lib src/telas supabase/migrations', 'npm view vite version 2>&1 | tail -2', 'npm test -- --run 2>&1 | tail -15',
+  ]
+  const faltando = vistos.flatMap(partes).filter((p) => !liberado(p))
+  assert.deepEqual(faltando, [])
+  for (const p of ['env', 'env | grep -i supabase', 'printenv GH_TOKEN']) assert.ok(!liberado(partes(p)[0]), `o ambiente (com as chaves das contas) não pode ser listado: ${p}`)
+})
