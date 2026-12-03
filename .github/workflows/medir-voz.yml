@@ -31,5 +31,12 @@ jobs:
           for f in falas/[0-9]*.mp3; do echo "file '$f'" >> lista.txt; echo "file 'falas/pausa.wav'" >> lista.txt; done
           ffmpeg -loglevel error -f concat -safe 0 -i lista.txt -ar 16000 -ac 1 -f f32le fala.f32
           echo "Duração: $(( $(stat -c %s fala.f32) / 4 / 16000 )) s"
-      - name: Medir (tempo real da fala)
+      - name: Medir no navegador (o mesmo motor da janela do Atlas, tempo real da fala)
+        run: |
+          npx vite build -c scripts/medir-voz/web/vite.config.mjs
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+          node scripts/medir-voz/navegador.mjs fala.f32 scripts/medir-voz/fala.txt
+      - name: Medir no Node (motor nativo, mais rápido que o do Atlas; só para comparar)
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         run: node --experimental-strip-types scripts/medir-voz/medir.mjs fala.f32 scripts/medir-voz/fala.txt --threads=2
