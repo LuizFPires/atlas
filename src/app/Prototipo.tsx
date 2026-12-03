@@ -7,6 +7,7 @@ import { Pintor } from './Pintor'
 import { JanelaCelular } from './JanelaCelular'
 import { DicaDoAtlas } from './DicaDoAtlas'
 import { VersoesDaTela } from './VersoesDaTela'
+import { GavetaVersoes } from './GavetaVersoes'
 import { QuadroDeTelas } from './QuadroDeTelas'
 import { UsarSistema } from './UsarSistema'
 import { ALTURA_CELULAR, ALTURA_COMPUTADOR, LARGURA_CELULAR, LARGURA_COMPUTADOR } from './tamanhos-tela'
@@ -368,7 +369,8 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   }
 
   const versao = estado.versoes.find((v) => v.numero === estado.atual)
-  const anterior = [...estado.versoes].reverse().find((v) => v.numero < estado.atual)
+  // Gaveta das Versões (Luiz, 03/12/2026, protótipo aprovado): antes de voltar, o cliente vê o que muda.
+  const [verVersoes, setVerVersoes] = useState(false)
 
   // Desfazer: só muda a versão que o cliente está vendo. Nada é apagado, então dá para voltar para a mais nova também.
   const irPara = async (numero: number) => {
@@ -376,10 +378,12 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     setOcupado(true)
     setErro('')
     try {
+      const saiu = estado.atual
       const e = await prototipo.voltar(obra.pasta, numero)
       setEstado(e)
+      setVerVersoes(false)
       const nova = e.versoes.find((v) => v.numero === e.atual)
-      setMsgs((m) => [...m, { quem: 'CLAUDE', txt: `Pronto, voltei para a versão ${numero}. As outras versões continuam guardadas na pasta da obra; dá para ir e voltar quando quiser.` }])
+      setMsgs((m) => [...m, { quem: 'CLAUDE', txt: `Pronto: o protótipo voltou para a versão ${numero}. A versão ${saiu} continua em Versões; dá para ir e voltar quando quiser.` }])
       if (nova && !nova.telas.some((t) => t.id === aba)) setAba(nova.telas[0]?.id ?? '')
     } catch (x) { setErro(recadoDoErroProto(x)) } finally { setOcupado(false) }
   }
@@ -440,7 +444,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
         {/* Luiz (29/11/2026): sempre o quadro (sem "Uma tela por vez"); sem "← Voltar" (a faixa das etapas faz isso);
             Testar e Ver no celular na linha do título; "Telas aprovadas" desce para o canto de baixo à direita. */}
         <div className="at-proto__acoes">
-          {anterior && <Botao variante="secundario" disabled={ocupado} onClick={() => void irPara(anterior.numero)}>↶ Voltar à versão {anterior.numero}</Botao>}
+          {estado.versoes.length > 1 && <Botao variante="secundario" disabled={ocupado} onClick={() => setVerVersoes(true)}><Icone nome="relogio" tamanho={16} /> Versões · {estado.versoes.length}</Botao>}
           {versao && <Botao variante="secundario" onClick={() => setPlayEm(marcada ?? versao.telas[0].id)}><Icone nome="play" tamanho={16} /> Testar</Botao>}
           {versao && prototipo.linkCelular && <Botao variante="secundario" onClick={() => setCelular(true)}><Icone nome="qrcode" tamanho={16} /> Ver no celular</Botao>}
         </div>
@@ -572,15 +576,11 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
             <DicaDoAtlas key={tela.id} dicas={dicasDaTela(tela, versao.telas)} onDispensar={() => setSemDicas(true)}
               onUsar={(d) => { if (d.tipo === 'versoes' && prototipo.versoesDaTela) { setComparando(tela.id); return } setPedido(d.pedido); setGaveta(true); requestAnimationFrame(() => { const c = document.getElementById('pedido') as HTMLTextAreaElement | null; c?.focus(); c?.setSelectionRange(c.value.length, c.value.length) }) }} />
           )}
-          {estado.versoes.length > 1 && (
-            <div className="at-proto__versoes" role="group" aria-label="Versões do protótipo">
-              <span>Versões guardadas:</span>
-              {estado.versoes.map((v) => (
-                <button key={v.numero} type="button" aria-pressed={v.numero === estado.atual} title={v.resumo} className={`at-proto__versao ${v.numero === estado.atual ? 'at-proto__versao--on' : ''}`} disabled={ocupado} onClick={() => void irPara(v.numero)}>v{v.numero}</button>
-              ))}
-            </div>
-          )}
         </section>
+      )}
+
+      {verVersoes && estado.versoes.length > 1 && (
+        <GavetaVersoes versoes={estado.versoes} atual={estado.atual} ocupado={ocupado} onVoltar={irPara} onFechar={() => setVerVersoes(false)} />
       )}
 
       {versao && !comparando && vista === 'quadro' && (

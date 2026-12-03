@@ -753,3 +753,27 @@ test('resposta torta duas vezes seguidas: aí sim para com o motivo', async () =
   emFila('torto', 'torto de novo')
   await assert.rejects(p.desenhar('obra', 'Barbearia', ESTILO, 'x'), /resposta-invalida/)
 })
+
+// Versões com o pedido e a data (Luiz, 03/12/2026, protótipo das Versões aprovado): a gaveta mostra "Você pediu" e quando.
+test('cada versão guarda o pedido do cliente e quando foi feita; versão antiga sem isso usa a data da pasta', async () => {
+  const { p, raiz, responder } = montar()
+  await p.desenhar('obra', 'B', ESTILO)
+  responder(resp(2))
+  const antes = Date.now()
+  const r = await p.ajustar('obra', '  Troque a cor\ndo botão  ')
+  const [v1, v2] = r.estado.versoes
+  assert.equal(v1.pedido, undefined, 'a primeira não veio de pedido')
+  assert.equal(v2.pedido, 'Troque a cor do botão')
+  assert.ok(Date.parse(v2.em) >= antes - 1000 && Date.parse(v2.em) <= Date.now() + 1000)
+  const meta = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'versoes', 'v002', 'versao.json'), 'utf8'))
+  assert.equal(meta.pedido, 'Troque a cor do botão')
+  // versão gravada antes desta mudança: sem "em" no arquivo → data da pasta
+  const arq1 = path.join(raiz, 'obra', 'prototipo', 'versoes', 'v001', 'versao.json')
+  const m1 = JSON.parse(fs.readFileSync(arq1, 'utf8')); delete m1.em; fs.writeFileSync(arq1, JSON.stringify(m1))
+  const e = await p.estado('obra')
+  assert.ok(!Number.isNaN(Date.parse(e.versoes[0].em)))
+  // pedido enorme fica cortado (a gaveta mostra um resumo)
+  responder(resp(3))
+  const r3 = await p.ajustar('obra', 'x'.repeat(5000))
+  assert.ok(r3.estado.versoes[2].pedido.length <= 600)
+})
