@@ -96,13 +96,15 @@ const FERRAMENTAS_LINHA = [
   'Bash(mkdir:*)', 'Bash(npm view:*)', 'Bash(npm test:*)',
   // 3ª rodada: as ferramentas de conferência instaladas na própria obra (o npx solto segue fora).
   'Bash(npx tsc:*)', 'Bash(npx vitest:*)', 'Bash(npx eslint:*)',
+  // 5ª rodada: "echo $ATLAS_APP" é negado ($ no comando); as variáveis DO ATLAS se leem pelo nome exato (nunca o ambiente inteiro).
+  'Bash(printenv ATLAS_APP)', 'Bash(printenv ATLAS_EMAIL_DONO)', 'Bash(npm init:*)',
 ].join(',')
 /** Negados explícitos (valem mesmo que uma regra de permissão mais larga apareça). Config do projeto/kit não se edita. */
 const FERRAMENTAS_NEGADAS = [
   'Bash(git -c:*)', 'Bash(git config:*)', 'Bash(node -e:*)', 'Bash(node --eval:*)', 'Bash(node -p:*)', 'Bash(node --print:*)', 'Bash(node -r:*)', 'Bash(node --require:*)', 'Bash(node -i:*)', 'Bash(node --input-type:*)', 'Bash(curl:*)', 'Bash(wget:*)', 'Bash(powershell:*)', 'Bash(cmd:*)',
   'Bash(vercel logout:*)', 'Bash(vercel login:*)', 'Bash(vercel remove:*)', 'Bash(vercel rm:*)', 'Bash(vercel tokens:*)', 'Bash(vercel teams:*)',
   'Bash(supabase logout:*)', 'Bash(supabase login:*)', 'Bash(supabase projects delete:*)', 'Bash(supabase orgs:*)',
-  'Bash(gh auth setup-git:*)', 'Bash(gh auth token:*)', 'Bash(env)', 'Bash(env:*)', 'Bash(printenv)', 'Bash(printenv:*)', 'Bash(set)', 'Bash(export)',
+  'Bash(gh auth setup-git:*)', 'Bash(gh auth token:*)', 'Bash(env)', 'Bash(env:*)', 'Bash(printenv)', 'Bash(set)', 'Bash(export)',
   'Write(.claude/**)', 'Edit(.claude/**)', 'Write(CLAUDE.md)', 'Edit(CLAUDE.md)', 'Write(.git/**)', 'Edit(.git/**)',
 ].join(',')
 /**
