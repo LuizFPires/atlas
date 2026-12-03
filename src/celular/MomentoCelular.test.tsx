@@ -19,3 +19,9 @@ test('parou e o Atlas vai tentar de novo: com a causa, o celular também mostra 
   render(<CartaoMomento m={m} ligado pedir={vi.fn()} />)
   expect(screen.getByText('A tela de entrar não abre.')).toBeInTheDocument()
 })
+
+test('o celular aceita a ação "publicar" que chega do notebook (o botão não some no caminho)', async () => {
+  const { lerMomento } = await import('./api')
+  const r = lerMomento({ obra_id: 'ponto', nivel: 'precisa', selo: 'Precisa de você', rotulo: 'X', titulo: 'A Vercel não publicou sozinha a versão nova do seu sistema.', texto: 'y', acoes: ['publicar', 'ajuda'], ajuda: [] })
+  expect(r?.[1].acoes).toEqual(['publicar', 'ajuda'])
+})
