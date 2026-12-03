@@ -24,8 +24,9 @@ test('a lista de pagamento não se mistura com a dos sites oficiais', () => {
 test('a ponte do servidor aceita as rotas do contador e da compra', () => {
   assert.ok(ROTAS.includes('/licenca/resumo'))
   assert.ok(ROTAS.includes('/pagamento/checkout'))
-  // 6 rotas da ativação/compra + 5 do celular (M33) + o aviso no celular (M41) + 4 dos apps prontos (M82) + o registro da obra (regra B) + 3 do envio para a prateleira + as travas das obras (01/12/2026).
-  assert.equal(ROTAS.length, 22)
+  // 6 rotas da ativação/compra + 5 do celular (M33) + o aviso no celular (M41) + 4 dos apps prontos (M82) + o registro da obra (regra B) + 3 do envio para a prateleira + as travas das obras (01/12/2026) + o momento e o teste do celular (03/12/2026).
+  assert.equal(ROTAS.length, 24)
+  for (const r of ['/celular/momento', '/celular/teste']) assert.ok(ROTAS.includes(r))
   assert.ok(ROTAS.includes('/status-obras/travas'))
   assert.ok(ROTAS.includes('/obras/registrar'))
   for (const r of ['/apps-prontos/situacao', '/apps-prontos/pegar', '/apps-prontos/comprar', '/apps-prontos/entregar']) assert.ok(ROTAS.includes(r))
