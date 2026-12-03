@@ -24,6 +24,10 @@ export interface PonteObras {
   situacao?(pasta: string): Promise<SituacaoObra>
   /** Exclui uma obra em andamento (nunca concluída): para a construção e manda a pasta para a Lixeira. */
   excluir?(pasta: string): Promise<void>
+  /** Salva a obra (só a fase de projeto) num arquivo .atlas para enviar a outra pessoa. null = a pessoa cancelou. */
+  exportar?(pasta: string): Promise<{ nome: string; arquivo: string; bytes: number } | null>
+  /** Recebe o arquivo .atlas de outra pessoa como obra nova. null = a pessoa cancelou. */
+  receber?(): Promise<{ pasta: string; nome: string; arquivos: number } | null>
 }
 
 /** Nome de obra vira nome de pasta: sem acento, minúsculo, só letras/números/hífen. Nada de "..", barras ou nomes reservados do Windows. */

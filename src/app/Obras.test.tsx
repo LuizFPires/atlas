@@ -67,3 +67,28 @@ test('com obras já começadas, leva ao Canteiro de obras', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Ver o Canteiro de obras' }))
   expect(onVerCanteiro).toHaveBeenCalled()
 })
+
+// Luiz (03/12/2026): o Elias recebe a obra que o Luiz mandou e continua no Atlas dele.
+test('"Receber de outra pessoa" traz a obra e avisa que ela está no Canteiro', async () => {
+  const o = { ...criarObrasFixture(), receber: vi.fn(async () => ({ pasta: 'academia-do-ze', nome: 'Academia do Zé', arquivos: 12 })) }
+  const onVerCanteiro = vi.fn()
+  render(<TemaProvider><Obras obras={o} onComecar={vi.fn()} onTrazer={vi.fn()} onVerCanteiro={onVerCanteiro} /></TemaProvider>)
+  await userEvent.click(screen.getByRole('button', { name: 'Receber de outra pessoa' }))
+  expect(o.receber).toHaveBeenCalledTimes(1)
+  const aviso = await screen.findByRole('status', { name: 'Obra recebida' })
+  expect(aviso).toHaveTextContent('Academia do Zé chegou')
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir no Canteiro' }))
+  expect(onVerCanteiro).toHaveBeenCalledTimes(1)
+})
+
+test('arquivo que não é de obra do Atlas: explica em palavras simples', async () => {
+  const o = { ...criarObrasFixture(), receber: vi.fn(async () => { throw new Error('pacote-invalido') }) }
+  render(<TemaProvider><Obras obras={o} onComecar={vi.fn()} onTrazer={vi.fn()} /></TemaProvider>)
+  await userEvent.click(screen.getByRole('button', { name: 'Receber de outra pessoa' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/não é uma obra do Atlas/)
+})
+
+test('sem a ponte de receber (navegador), o botão não aparece', () => {
+  montar()
+  expect(screen.queryByRole('button', { name: 'Receber de outra pessoa' })).toBeNull()
+})

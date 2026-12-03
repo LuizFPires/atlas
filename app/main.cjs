@@ -403,6 +403,24 @@ handle('atlas:obras:criar', (nome) => obras.criarSubpasta(String(nome)))
 handle('atlas:obras:abrir', () => obras.abrirPasta())
 handle('atlas:obras:situacao', (pasta) => obras.situacao(String(pasta)))
 handle('atlas:obras:excluir', (pasta) => obras.excluir(String(pasta)))
+// Enviar a obra para outra pessoa e receber a de alguém (Luiz, 03/12/2026: o protótipo dele para o Elias continuar). Só a fase de
+// projeto; o arquivo .atlas é escolhido/salvo pelo diálogo do sistema e o caminho nunca vai à tela (transferir-obra.cjs).
+handle('atlas:obras:exportar', async (pasta) => {
+  const t = require('./adaptadores/transferir-obra.cjs')
+  const nome = String(pasta).replace(/[^a-z0-9-]/gi, '') || 'obra'
+  const r = await dialog.showSaveDialog(janelaPrincipal, { title: 'Salvar a obra para enviar', defaultPath: path.join(app.getPath('downloads'), `${nome}${t.EXTENSAO}`), filters: [{ name: 'Obra do Atlas', extensions: ['atlas'] }] })
+  if (r.canceled || !r.filePath) return null
+  const destino = r.filePath.toLowerCase().endsWith(t.EXTENSAO) ? r.filePath : `${r.filePath}${t.EXTENSAO}`
+  const feito = await t.exportarObra({ raiz: obras.raiz(), pasta: String(pasta), destino })
+  try { shell.showItemInFolder(destino) } catch { /* só um atalho para anexar */ }
+  return { nome: feito.nome, arquivo: path.basename(destino), bytes: feito.bytes }
+})
+handle('atlas:obras:receber', async () => {
+  const t = require('./adaptadores/transferir-obra.cjs')
+  const r = await dialog.showOpenDialog(janelaPrincipal, { title: 'Escolher a obra que você recebeu', properties: ['openFile'], filters: [{ name: 'Obra do Atlas', extensions: ['atlas'] }] })
+  if (r.canceled || !r.filePaths || !r.filePaths[0]) return null
+  return t.receberObra({ raiz: obras.raiz(), arquivo: r.filePaths[0] })
+})
 // Sem o Claude Code no computador (o instalador parou no meio): o Atlas instala agora, pela preparação do computador, e a tela
 // avisa e tenta conectar de novo sozinha (revisão geral, 02/12/2026; antes a tela só prometia "o Atlas instala").
 handle('atlas:claude:login', async () => {

@@ -32,6 +32,8 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:prontos:montar': { celular: ['app_pronto'] },
   'atlas:prontos:enviar': { excecao: 'Ferramenta só do administrador do Atlas: lê a pasta inteira de uma obra no computador e manda para a prateleira. Não faz a obra de nenhum cliente andar.' },
   'atlas:obras:abrir': { interno: 'abre a pasta no Explorador' },
+  'atlas:obras:exportar': { excecao: 'Enviar a obra gera um arquivo no computador (salvar e anexar no WhatsApp ou no e-mail). Fica no computador.' },
+  'atlas:obras:receber': { excecao: 'Receber uma obra é escolher o arquivo .atlas que chegou, guardado no computador. Fica no computador.' },
   'atlas:obras:excluir': { excecao: 'Excluir uma obra não tem volta (vai para a Lixeira do computador). Fica no computador, com a confirmação na tela.' },
   'atlas:claude:login': { excecao: 'Entrar no Claude é sempre no site da Anthropic, no computador onde a obra roda (regra da Anthropic: o Atlas nunca faz o login do Claude por ninguém). O celular mostra o motivo e a Ajuda explica.' },
   'atlas:claude:site': { excecao: 'Abre o site do Claude no computador; no celular, "Ver os planos do Claude" abre o mesmo site.' },

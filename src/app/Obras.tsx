@@ -24,11 +24,22 @@ interface Props {
   onTrazerSistema?: () => void
 }
 
+/** O que dizer quando o arquivo recebido não serve (códigos de app/adaptadores/transferir-obra.cjs). */
+const ERROS_RECEBER: Record<string, string> = {
+  'tipo-nao-aceito': 'Esse arquivo não é uma obra do Atlas. Procure o arquivo que termina em .atlas.',
+  'pacote-invalido': 'Esse arquivo não é uma obra do Atlas, ou chegou estragado. Peça para a pessoa mandar de novo.',
+  'arquivo-nao-aceito': 'Essa obra tem um arquivo que o Atlas não aceita, por segurança. Peça para a pessoa salvar de novo e mandar outra vez.',
+  'caminho-inseguro': 'Essa obra tem um arquivo fora do lugar, e o Atlas não abriu por segurança. Peça para a pessoa mandar de novo.',
+  'grande-demais': 'Essa obra é grande demais para abrir. Peça para a pessoa tirar os arquivos muito pesados e mandar de novo.',
+}
+
 /** F05: minhas obras (prototipo/F05Obras). O primeiro passo vem no topo, com o prédio subindo ao lado; a analogia da casa logo
  *  abaixo. Diferente do protótipo por decisão do Luiz (22/11/2026): sem a seção "Ideias para barbearias" (PLAN, Milestone 13). */
 export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistema, onVerCanteiro }: Props) {
   const [feitas, setFeitas] = useState<string[]>([])
   const [aviso, setAviso] = useState('')
+  const [recebida, setRecebida] = useState<string | null>(null)
+  const [erroReceber, setErroReceber] = useState('')
   useEffect(() => {
     let vivo = true
     void obras.listar().catch(() => [] as string[]).then((l) => { if (vivo) setFeitas(l) })
@@ -39,6 +50,17 @@ export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistem
   const abrir = () => {
     setAviso('')
     obras.abrirPasta().catch(() => setAviso(`Ainda não consigo abrir a pasta por aqui. Ela fica em ${obras.raiz()}.`))
+  }
+
+  const receber = async () => {
+    setRecebida(null); setErroReceber('')
+    try {
+      const r = await obras.receber?.()
+      if (r) { setRecebida(r.nome); setFeitas((l) => [...l, r.pasta]) }
+    } catch (e) {
+      const cod = e instanceof Error ? e.message : ''
+      setErroReceber(Object.entries(ERROS_RECEBER).find(([k]) => cod.includes(k))?.[1] ?? 'Não deu para abrir esse arquivo. Peça para a pessoa salvar de novo e mandar outra vez.')
+    }
   }
 
   return (
@@ -63,7 +85,15 @@ export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistem
             <button type="button" className="at-obras__acao at-obras__acao--principal" onClick={() => onComecar()}>Começar do zero →</button>
             <button type="button" className="at-obras__acao" onClick={onTrazer}>Já tenho um protótipo</button>
             {onTrazerSistema && <button type="button" className="at-obras__acao" onClick={onTrazerSistema}>Já tenho um sistema</button>}
+            {obras.receber && <button type="button" className="at-obras__acao" onClick={() => { void receber() }}>Receber de outra pessoa</button>}
           </div>
+          {recebida && (
+            <p className="at-obras__aviso" role="status" aria-label="Obra recebida">
+              <b>{recebida} chegou.</b> Ela já está no Canteiro, do jeito que a pessoa deixou. É só continuar de onde ela parou.{' '}
+              {onVerCanteiro && <button type="button" className="at-obras__link" onClick={onVerCanteiro}>Abrir no Canteiro</button>}
+            </p>
+          )}
+          {erroReceber && <p className="at-obras__aviso" role="alert">{erroReceber}</p>}
           <span className="at-obras__pasta">
             Cada obra vira um sistema separado, com o seu próprio endereço. Todas ficam guardadas na pasta <b>Atlas\Obras</b>, no seu computador.{' '}
             <button type="button" className="at-obras__link" onClick={abrir}>Abrir a pasta</button>
