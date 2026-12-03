@@ -101,3 +101,17 @@ test('sem como criar a conta de teste: diz o motivo e manda seguir sem pedir log
   assert.match(txt, /ainda não tem banco publicado/)
   assert.match(txt, /nunca peça login ao cliente/i)
 })
+
+// 10ª rodada do teste de verdade (03/12/2026): para conferir a mudança no computador a linha juntou "(npx vite preview &) ; sleep 3;
+// node ao-vivo.cjs ..." num comando só, que o Atlas nega, e o pedido do cliente travou em 75%. Agora o servidor sobe sozinho em
+// segundo plano (ferramenta do Bash) e o ao-vivo ESPERA o endereço local responder (até 60 s), sem "sleep".
+test('endereço local que ainda está subindo: espera responder em vez de falhar', { skip: !acharNavegador() && 'sem Edge/Chrome neste computador' }, async () => {
+  const porta = await new Promise((ok) => { const t = http.createServer().listen(0, '127.0.0.1', () => { const p = t.address().port; t.close(() => ok(p)) }) })
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-'))
+  let s
+  setTimeout(() => { s = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end('<!doctype html><title>Agenda</title><p>Agenda do dia</p>') }).listen(porta, '127.0.0.1') }, 4000)
+  const r = await rodar([`http://127.0.0.1:${porta}/`], obra)
+  s && s.close()
+  assert.equal(r.codigo, 0, r.out + r.err)
+  assert.match(r.out, /Agenda do dia/)
+})
