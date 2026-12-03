@@ -102,6 +102,9 @@ const FERRAMENTAS_LINHA = [
   'Bash(pkill -f vite)',
   // 8ª rodada: "npm i" é o mesmo "npm install" (já liberado), escrito curto.
   'Bash(npm i)', 'Bash(npm i:*)',
+  // 9ª rodada (03/12/2026, 19h): o prettier instalado na própria obra (mesma confiança do eslint). O gh api segue fechado
+  // (só rate_limit): o login do GitHub se lê por "gh auth status".
+  'Bash(npx prettier:*)',
 ].join(',')
 /** Negados explícitos (valem mesmo que uma regra de permissão mais larga apareça). Config do projeto/kit não se edita. */
 const FERRAMENTAS_NEGADAS = [
