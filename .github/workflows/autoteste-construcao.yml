@@ -1,0 +1,39 @@
+# Teste da construção de verdade (Luiz, 03/12/2026): uma barbearia pequena do começo ao fim, como um cliente — protótipo, plano,
+# linha de produção construindo, banco no Supabase, publicação na Vercel e o endereço aberto. Contas: GitHub e Supabase de teste,
+# Vercel principal (só nomes "atlas-teste-…", apagados no fim). Roda uma vez por noite (03h17 em Brasília) e quando mandar
+# (Actions → "Atlas construindo de verdade" → Run workflow). Sem os segredos, só avisa.
+name: Atlas construindo de verdade
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: autoteste-construcao
+  cancel-in-progress: false
+jobs:
+  construcao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar o Claude Code e a CLI da Vercel (oficiais)
+        run: npm install -g @anthropic-ai/claude-code vercel && claude --version && vercel --version
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Do protótipo ao sistema no ar, com o Claude de verdade
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TESTE_GH_TOKEN: ${{ secrets.TESTE_GH_TOKEN }}
+          TESTE_VERCEL_TOKEN: ${{ secrets.TESTE_VERCEL_TOKEN }}
+          TESTE_SUPABASE_TOKEN: ${{ secrets.TESTE_SUPABASE_TOKEN }}
+        run: node scripts/autoteste-construcao.cjs
