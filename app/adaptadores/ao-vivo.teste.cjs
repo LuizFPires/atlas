@@ -65,3 +65,39 @@ test('sem endereço válido, explica e não abre nada', async () => {
   assert.notEqual(r.codigo, 0)
   assert.match(r.out + r.err, /endereço/i)
 })
+
+// Guilherme (03/12/2026): a linha pediu "credenciais de teste" ao cliente. Agora o passo diz QUAL conta de teste usar e o ao-vivo
+// cria a conta na hora (contas-teste.cjs), digita e-mail e senha, e apaga no fim. A senha não sai no resumo nem no relatório.
+test('entra com conta de teste criada na hora, sem mostrar a senha, e apaga a conta no fim', { skip: !acharNavegador() && 'sem Edge/Chrome neste computador' }, async () => {
+  const { vistoria, resumo } = require(HOOK)
+  const SENHA = 'Senha-Secreta-De-Teste-123'
+  const LOGIN = `<!doctype html><html><body><input placeholder="E-mail"><input type="password" placeholder="Senha">
+<button onclick="entrar()">Entrar</button><p id="r"></p><script>
+function entrar(){ const [e,s]=document.querySelectorAll('input'); document.getElementById('r').textContent = s.value==='${SENHA}' ? 'Painel do gestor: '+e.value : 'Senha errada' }
+</script></body></html>`
+  const s = await new Promise((ok) => { const x = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(LOGIN) }).listen(0, '127.0.0.1', () => ok(x)) })
+  const pedidos = []; let apagou = 0
+  const criarContas = async (papeis) => { pedidos.push(papeis); return { contas: { gestor: { email: 'teste-atlas-gestor-abc123@example.com', senha: SENHA } }, apagar: async () => { apagou++; return [] } } }
+  const r = await vistoria(`http://127.0.0.1:${s.address().port}/`, [
+    { escrever: { campo: 'E-mail', conta: 'gestor' } }, { escrever: { campo: 'Senha', senhaDa: 'gestor' } }, { clicar: 'Entrar' },
+  ], { criarContas })
+  s.close()
+  const txt = resumo(r)
+  assert.deepEqual(pedidos, [['gestor']])
+  assert.equal(apagou, 1)
+  assert.match(txt, /Painel do gestor: teste-atlas-gestor-abc123@example\.com/)
+  assert.match(txt, /senha da conta de teste "gestor"/)
+  assert.doesNotMatch(txt, new RegExp(SENHA))
+  assert.doesNotMatch(JSON.stringify(r.rel), new RegExp(SENHA))
+})
+
+test('sem como criar a conta de teste: diz o motivo e manda seguir sem pedir login ao cliente', { skip: !acharNavegador() && 'sem Edge/Chrome neste computador' }, async () => {
+  const { vistoria, resumo } = require(HOOK)
+  const s = await servidor()
+  const criarContas = async () => { throw new Error('A obra ainda não tem banco publicado (faça o Colocar no ar): sem banco, não há onde criar a conta de teste.') }
+  const r = await vistoria(`http://127.0.0.1:${s.address().port}/`, [{ escrever: { campo: 'Buscar desenhos', conta: 'gestor' } }], { criarContas })
+  s.close()
+  const txt = resumo(r)
+  assert.match(txt, /ainda não tem banco publicado/)
+  assert.match(txt, /nunca peça login ao cliente/i)
+})

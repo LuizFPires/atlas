@@ -8,6 +8,8 @@
 //     endereço: http(s). Sem ele, usa o endereço no ar (.atlas/no-ar.json) ou a versão de teste (.atlas/teste.json).
 //     passos.json: [{"ir":"https://..."}, {"escrever":{"campo":"placeholder, rótulo ou nome","texto":"..."}},
 //                   {"clicar":"texto do botão ou link"}, {"esperar":2000}, {"print":"nome"}]
+//     Login: {"escrever":{"campo":"E-mail","conta":"gestor"}} e {"escrever":{"campo":"Senha","senhaDa":"gestor"}} — o comando cria
+//     a conta de teste daquele papel no banco da obra (contas-teste.cjs), digita e apaga no fim. Nunca peça login ao cliente.
 //     --celular: tela de celular (390 x 844).
 // Saída: um resumo curto (passos, erros na página, chamadas com erro, imagens que não carregaram, texto da tela) e a pasta
 // .atlas/ao-vivo/<hora>/ com relatorio.json e os prints (tela-final.png); abra o print com Read para ver a tela.
@@ -122,8 +124,29 @@ async function abrir(navegador, { celular }) {
   return { cdp: conectar(ws), fechar: () => { try { ws.close() } catch { /* já fechou */ } fechar() } }
 }
 
-async function vistoria(endereco, passos, { celular = false, navegador = acharNavegador() } = {}) {
+// Conta de teste (Guilherme, 03/12/2026): {"escrever":{"campo":"E-mail","conta":"gestor"}} e {"escrever":{"campo":"Senha","senhaDa":"gestor"}}.
+// O ao-vivo cria as contas no banco da obra antes dos passos e apaga no fim; a senha fica só aqui na memória.
+function papeisDosPassos(passos) {
+  const s = new Set()
+  for (const p of passos) if (p && p.escrever) for (const k of ['conta', 'senhaDa']) if (p.escrever[k] != null) s.add(String(p.escrever[k]))
+  return [...s]
+}
+function criarContasPadrao(papeis) {
+  const { criarContasDeTeste, refDaObra } = require('./contas-teste.cjs')
+  return criarContasDeTeste(papeis, { ref: refDaObra(RAIZ), token: process.env.SUPABASE_ACCESS_TOKEN })
+}
+
+async function vistoria(endereco, passos, { celular = false, navegador = acharNavegador(), criarContas = criarContasPadrao } = {}) {
   if (!navegador) throw new Error('Não achei o Edge nem o Chrome neste computador. Instale um deles para o Atlas testar o sistema de verdade.')
+  const papeis = papeisDosPassos(passos)
+  let contas = null; let semConta = null
+  if (papeis.length) { try { contas = await criarContas(papeis) } catch (e) { semConta = e.message } }
+  try { return await vistoriaComContas(endereco, passos, { celular, navegador, contas: contas ? contas.contas : {}, semConta }) } finally {
+    if (contas) { try { await contas.apagar() } catch { /* sobra marcada: o próximo teste apaga */ } }
+  }
+}
+
+async function vistoriaComContas(endereco, passos, { celular, navegador, contas, semConta }) {
   const { cdp, fechar } = await abrir(navegador, { celular })
   const pastaRel = path.join('.atlas', 'ao-vivo', new Date().toISOString().replace(/[:.]/g, '-'))
   const pasta = path.join(RAIZ, pastaRel)
@@ -164,7 +187,17 @@ async function vistoria(endereco, passos, { celular = false, navegador = acharNa
       let ok = true; let desc = ''
       if (p.ir) { desc = `ir para ${p.ir}`; if (enderecoValido(p.ir)) await carregar(p.ir); else ok = false }
       else if (p.clicar) { desc = `clicar em "${p.clicar}"`; ok = await avaliar(`window.__atlasClicar(${JSON.stringify(String(p.clicar))})`) }
-      else if (p.escrever) { desc = `escrever em "${p.escrever.campo}"`; ok = await avaliar(`window.__atlasEscrever(${JSON.stringify(String(p.escrever.campo))}, ${JSON.stringify(String(p.escrever.texto ?? ''))})`) }
+      else if (p.escrever) {
+        const campo = String(p.escrever.campo)
+        let texto = p.escrever.texto ?? ''
+        if (p.escrever.conta != null || p.escrever.senhaDa != null) {
+          const papel = String(p.escrever.conta ?? p.escrever.senhaDa)
+          const c = contas[papel]
+          desc = p.escrever.senhaDa != null ? `escrever a senha da conta de teste "${papel}" em "${campo}"` : `escrever o e-mail da conta de teste "${papel}" (${c ? c.email : 'não criada'}) em "${campo}"`
+          texto = c ? (p.escrever.senhaDa != null ? c.senha : c.email) : null
+        } else desc = `escrever em "${campo}"`
+        ok = texto === null ? false : await avaliar(`window.__atlasEscrever(${JSON.stringify(campo)}, ${JSON.stringify(String(texto))})`)
+      }
       else if (p.esperar) { desc = `esperar ${Math.min(Number(p.esperar) || 0, 15000)} ms`; await esperar(Math.min(Number(p.esperar) || 0, 15000)) }
       else if (p.print) { desc = `print "${p.print}"`; await tirar(p.print) }
       else { desc = `passo ${i + 1} desconhecido`; ok = false }
@@ -174,7 +207,7 @@ async function vistoria(endereco, passos, { celular = false, navegador = acharNa
     await esperar(800)
     const retrato = await avaliar('window.__atlasRetrato()')
     await tirar('final')
-    const rel = { endereco, celular, passos: feitos, errosNaPagina: [...new Set(erros)].slice(0, 30), chamadasComErro: [...new Set(rede)].slice(0, 30), ...retrato, prints }
+    const rel = { endereco, celular, semConta, passos: feitos, errosNaPagina: [...new Set(erros)].slice(0, 30), chamadasComErro: [...new Set(rede)].slice(0, 30), ...retrato, prints }
     fs.writeFileSync(path.join(pasta, 'relatorio.json'), JSON.stringify(rel, null, 2) + '\n')
     return { rel, pastaRel }
   } finally { fechar() }
@@ -182,6 +215,7 @@ async function vistoria(endereco, passos, { celular = false, navegador = acharNa
 
 function resumo({ rel, pastaRel }) {
   const l = [`Sistema ao vivo: ${rel.endereco}${rel.celular ? ' (tela de celular)' : ''}`]
+  if (rel.semConta) l.push(`Conta de teste: não deu para criar. ${rel.semConta} Siga sem as telas com login e anote isso; nunca peça login ao cliente.`)
   for (const p of rel.passos) l.push(`- Passo ${p.passo}: ${p.desc} → ${p.ok ? 'ok' : 'NÃO ACHEI o que fazer (confira o texto do botão ou do campo)'}`)
   l.push(`Erros na página: ${rel.errosNaPagina.length}`, ...rel.errosNaPagina.slice(0, 10).map((e) => `  · ${e}`))
   l.push(`Chamadas com erro: ${rel.chamadasComErro.length}`, ...rel.chamadasComErro.slice(0, 10).map((e) => `  · ${e}`))
@@ -213,4 +247,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2))
-module.exports = { acharNavegador, vistoria, resumo }
+module.exports = { acharNavegador, vistoria, resumo, papeisDosPassos }
