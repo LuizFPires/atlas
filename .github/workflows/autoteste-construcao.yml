@@ -25,11 +25,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Instalar o Claude Code e a CLI da Vercel (oficiais)
-        run: npm install -g @anthropic-ai/claude-code vercel && claude --version && vercel --version
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      # Vercel e Supabase nas MESMAS versões que o Atlas instala no computador do cliente (VERSOES em app/adaptadores/contas-cli.cjs),
+      # numa pasta própria como o app faz. Sem "latest": a busca pela última versão já falhou por limite do GitHub (03/12/2026).
+      - name: Instalar o Claude Code e as ferramentas do Atlas (Vercel 66, Supabase 3)
+        run: |
+          npm install -g @anthropic-ai/claude-code && claude --version
+          npm install --prefix "$RUNNER_TEMP/ferramentas" vercel@66 supabase@3
+          echo "$RUNNER_TEMP/ferramentas/node_modules/.bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/ferramentas/node_modules/.bin/vercel" --version && "$RUNNER_TEMP/ferramentas/node_modules/.bin/supabase" --version
       - name: Do protótipo ao sistema no ar, com o Claude de verdade
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -59,3 +59,13 @@ test('a obra do teste tem uma etapa só e o PLAN passa no porteiro do painel', (
   assert.equal(e.length, 1)
   assert.ok(validarPlanNovo(montarPlanMd('Barbearia do teste', e)).ok)
 })
+
+test('o teste usa as mesmas versões da Vercel e do Supabase que o Atlas instala no cliente', () => {
+  const fs = require('node:fs'); const path = require('node:path')
+  const cli = fs.readFileSync(path.join(__dirname, 'adaptadores', 'contas-cli.cjs'), 'utf8')
+  const v = /const VERSOES = \{ vercel: '(\d+)', supabase: '(\d+)'/.exec(cli)
+  assert.ok(v, 'VERSOES em contas-cli.cjs')
+  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'autoteste-construcao.yml'), 'utf8')
+  assert.match(wf, new RegExp(`vercel@${v[1]} supabase@${v[2]}`))
+  assert.doesNotMatch(wf, /version: latest/)
+})
