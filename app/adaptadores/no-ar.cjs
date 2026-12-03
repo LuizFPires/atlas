@@ -189,6 +189,30 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   const versaoAtual = async (cwd) => {
     try { const r = await git(['rev-parse', 'HEAD'], { cwd }); const s = String(r.saida || '').trim(); return r.codigo === 0 && /^[0-9a-f]{40}$/.test(s) ? s : null } catch { return null }
   }
+  /** Guilherme (03/12/2026): a linha faz o merge no GitHub e a main daqui fica para trás; antes de publicar, traz a main do GitHub.
+   *  Só avança (--ff-only): nada daqui é apagado. Sem internet ou com a main daqui diferente, publica o que tem aqui. */
+  async function atualizarDoGitHub(cwd) {
+    try {
+      const r = await git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd })
+      const ramo = String(r.saida || '').trim()
+      if (r.codigo !== 0 || !['main', 'master'].includes(ramo)) return
+      const f = await git(['fetch', 'origin', ramo], { cwd, timeoutMs: 60_000 })
+      if (f.codigo !== 0) return
+      await git(['merge', '--ff-only', `origin/${ramo}`], { cwd, timeoutMs: 60_000 })
+    } catch { /* segue com a versão daqui */ }
+  }
+  const buscouEm = new Map()
+  async function versaoDoGitHub(cwd) {
+    try {
+      const r = await git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd })
+      const ramo = String(r.saida || '').trim()
+      if (r.codigo !== 0 || !['main', 'master'].includes(ramo)) return null
+      if (!buscouEm.has(cwd) || ms() - buscouEm.get(cwd) > 5 * 60_000) { buscouEm.set(cwd, ms()); await git(['fetch', 'origin', ramo], { cwd, timeoutMs: 30_000 }) }
+      const o = await git(['rev-parse', `origin/${ramo}`], { cwd })
+      const s = String(o.saida || '').trim()
+      return o.codigo === 0 && /^[0-9a-f]{40}$/.test(s) ? s : null
+    } catch { return null }
+  }
   // O .git da obra fica FORA da pasta enviada à Vercel só durante a publicação de novo (bloqueio pelo autor).
   const pausaGit = (cwd) => path.join(path.dirname(cwd), `.atlas-git-pausa-${path.basename(cwd)}`)
   const SEM_GIT = (cwd) => ({ GIT_DIR: path.join(pausaGit(cwd), 'nao-existe'), GIT_CEILING_DIRECTORIES: path.dirname(cwd) })
@@ -686,6 +710,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       e.passos[p] = s
     }
     try {
+      await atualizarDoGitHub(cwdDe(pasta))
       // Obra com robô e o Fly.io ainda não ligado: só o "Colocar no ar" espera (nada sobe pela metade).
       if (ondeRobo(cwdDe(pasta)) && !(fly && (await flyLigado()))) throw Object.assign(new Error('fly-desligado'), { passo: 'robo' })
       // Obra que cobra e a conta de pagamento (Stripe ou Asaas) ainda não ligada: idem.
@@ -786,7 +811,12 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       const reg = lerRegistro(pasta)
       const job = jobs.get(pasta)
       if (!reg.endereco || (job && job.fase !== 'noar' && job.fase !== 'erro')) return { temNovidade: false }
-      if (typeof reg.commit === 'string') { const v = await versaoAtual(cwd); return { temNovidade: !!v && v !== reg.commit } }
+      if (typeof reg.commit === 'string') {
+        // A main do GitHub conta (a linha faz o merge lá): olha a versão de lá, buscando no máximo a cada 5 minutos.
+        const remota = await versaoDoGitHub(cwd)
+        const v = remota || (await versaoAtual(cwd))
+        return { temNovidade: !!v && v !== reg.commit }
+      }
       const quando = Date.parse(reg.quando || '')
       if (!Number.isFinite(quando)) return { temNovidade: false }
       try {
