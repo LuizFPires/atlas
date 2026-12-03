@@ -94,6 +94,8 @@ const FERRAMENTAS_LINHA = [
   'Bash(echo:*)', 'Bash(which:*)', 'Bash(where:*)', 'Bash(npm -v)', 'Bash(npm --version)', 'Bash(git check-ignore:*)',
   // 2ª rodada (03/12/2026): criar pastas da obra, ver a versão de um pacote no npm e rodar o teste com opções (mesma confiança do npm test).
   'Bash(mkdir:*)', 'Bash(npm view:*)', 'Bash(npm test:*)',
+  // 3ª rodada: as ferramentas de conferência instaladas na própria obra (o npx solto segue fora).
+  'Bash(npx tsc:*)', 'Bash(npx vitest:*)', 'Bash(npx eslint:*)',
 ].join(',')
 /** Negados explícitos (valem mesmo que uma regra de permissão mais larga apareça). Config do projeto/kit não se edita. */
 const FERRAMENTAS_NEGADAS = [

@@ -175,6 +175,7 @@ async function principal() {
   let vercelUsada = false
   const vercel = (args, o = {}) => { vercelUsada = true; return rodarProcesso('vercel', [...args, '--token', S.vercel], { env: envMinimo({ ...(o.env || {}) }), cwd: o.cwd, timeoutMs: o.timeoutMs || 120_000, entrada: o.entrada ?? null }) }
   const supabase = (args, o = {}) => rodarProcesso('supabase', args, { env: envMinimo({ ...(o.env || {}) }), cwd: o.cwd, timeoutMs: o.timeoutMs || 300_000 })
+  const posobra = require('../app/adaptadores/posobra.cjs').criarPosObra({ raiz, disparo: disparoLeve, construcao, licenca: { verificar: async () => ({ ok: true }) } })
   const noAr = criarNoAr({
     raiz, cofre, vercel, supabase,
     git: (args, { cwd } = {}) => rodarProcesso('git', args, { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1' }), cwd, timeoutMs: 15_000 }),
@@ -182,7 +183,8 @@ async function principal() {
     authSupabase: (ref, m, c, corpo, chave) => pedirAuthSupabase(ref, m, c, corpo, chave),
     sondar: (url) => sondarSite(url),
     perguntar: (p, pedido) => disparoVistoria.perguntar(p, pedido, { permitirGit: true, tipo: 'vistoria' }),
-    corrigir: async () => { throw new Error('sem-correcao-no-teste') },
+    // "Corrigir e continuar" (o cliente na tela da vistoria): o mesmo caminho do app, pelo pós-obra (milestone novo e a linha religa).
+    corrigir: async (p, achados) => posobra.executar(p, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }),
     linhaRodando: (p) => construcao.linha.rodando(p),
   })
 
@@ -246,9 +248,18 @@ async function principal() {
     // 4. Colocar no ar.
     await noAr.iniciar(pasta, pasta)
     let e = noAr.estado(pasta)
+    let correcoes = 0
     await tempo('colocar no ar', async () => {
       const t0 = Date.now()
-      while (e.fase === 'rodando' && Date.now() - t0 < 45 * 60_000) { await esperar(10_000); e = noAr.estado(pasta) }
+      for (;;) {
+        while ((e.fase === 'rodando' || e.fase === 'corrigindo') && Date.now() - t0 < 120 * 60_000) { await esperar(15_000); e = noAr.estado(pasta) }
+        // Vistoria reprovou: o cliente aperta "Corrigir e continuar" (até 2 vezes); a linha corrige e a vistoria roda de novo sozinha.
+        if (e.fase !== 'vistoria' || correcoes >= 2 || Date.now() - t0 >= 120 * 60_000) return
+        correcoes++
+        console.log(`   vistoria reprovou (${correcoes}ª): ${(e.achados || []).join(' | ').slice(0, 600)}`)
+        linhasResumo.push(`  - vistoria reprovou e o cliente apertou "Corrigir e continuar" (${correcoes}ª vez): ${(e.achados || []).join(' | ').slice(0, 400)}`)
+        e = await noAr.corrigir(pasta)
+      }
     })
     console.log('   passos:', JSON.stringify(e.passos), e.erro ? `erro: ${JSON.stringify(e.erro)}` : '', e.achados && e.achados.length ? `achados: ${e.achados.join(' | ')}` : '', e.avisos && e.avisos.length ? `avisos: ${e.avisos.join(' | ')}` : '')
     for (const passo of e.passos || []) if (['vistoria', 'banco', 'publicar', 'teste'].includes(passo.id)) ok(`Colocar no ar · ${passo.id}`, passo.estado === 'feito', passo.estado === 'atencao' && passo.id === 'vistoria' ? `vistoria reprovou: ${(e.achados || []).join(' | ')}` : passo.estado === 'erro' && e.erro ? `${e.erro.motivo}${e.erro.detalhe ? `: ${e.erro.detalhe}` : ''}` : passo.estado)
