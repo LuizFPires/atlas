@@ -209,3 +209,19 @@ test('depois de uma pausa com o mínimo contado, o fim usa a conferência pronta
   await screen.findByRole('heading', { name: 'Entendi assim. Está certo?' })
   expect(conferir.mock.calls.length).toBe(antes)
 })
+
+// M31 (Luiz, 03/12/2026: "funciona perfeitamente para o Atlas em inglês?"): quem comprou em inglês ouve o resumo em inglês.
+test('em inglês, "Ouvir o resumo" lê com a voz em inglês', async () => {
+  const { ProvedorIdioma } = await import('../i18n/app')
+  const falas: { lang: string }[] = []
+  const w = window as unknown as { speechSynthesis?: unknown; SpeechSynthesisUtterance?: unknown }
+  w.speechSynthesis = { cancel: () => {}, speak: (u: { lang: string }) => falas.push(u) }
+  w.SpeechSynthesisUtterance = class { lang = ''; constructor(public text: string) {} }
+  try {
+    render(<TemaProvider><ProvedorIdioma value="en"><Ideia ideia={{ conferir: so({ cobertos: [], faltam: [], titulo: 'Clock', frase: 'A time clock for your crew.' }) }} onVoltar={() => {}} onConcluir={vi.fn()} esperaMs={10} /></ProvedorIdioma></TemaProvider>)
+    await escrever(LONGO)
+    await terminei()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ouvir o resumo' }))
+    expect(falas[0].lang).toBe('en-US')
+  } finally { delete w.speechSynthesis; delete w.SpeechSynthesisUtterance }
+})

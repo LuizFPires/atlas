@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, CampoFalado, Icone, Microfone, useVoz } from '../ui'
 import type { EstadoVoz } from '../ui/voz-motor'
+import { useIdioma } from '../i18n/app'
 import { assinarVoz, estadoVoz } from '../ui/voz-motor'
 import { TOPICOS, type Conferencia, type IdTopico, type PonteIdeia } from './ponte-ideia'
 import { BloqueioPolitica } from './BloqueioPolitica'
@@ -81,6 +82,8 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   const relatoRef = useRef(relato)
   useEffect(() => { relatoRef.current = relato }, [relato])
   const vozAgora = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
+  // M31: quem comprou em inglês fala e ouve em inglês (o Whisper do Atlas instalado já segue o idioma da tela).
+  const lingua = useIdioma() === 'en' ? 'en-US' : 'pt-BR'
 
   const mudar = (r: Partial<Rascunho>) => setRascunho((a) => { const n = { ...a, ...r }; guardar(n); return n })
   // Sem o rascunho cinza (medição de 5 min, 03/12/2026): o processador fica todo para o Whisper bom.
@@ -88,7 +91,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
     const novo = [relatoRef.current, falado].filter(Boolean).join(' ')
     relatoRef.current = novo
     setRascunho((a) => { const n = { ...a, relato: novo }; guardar(n); return n })
-  }, 'pt-BR', { rascunho: false })
+  }, lingua, { rascunho: false })
 
   // Tempo falando (o relógio do microfone grande).
   const [segundos, setSegundos] = useState(0)
@@ -223,7 +226,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
       void concluir([relato, ...corr, ...extras].join('\n\n'), conf.titulo ?? '', conf.venda ? vender : undefined)
     }
     const resumoFalado = [conf.frase ?? '', ...partes.map((p) => `${TITULO_PARTE[p.id]}: ${correcoes[p.id] ?? p.c!.resumo}`)].filter(Boolean).join('. ')
-    const ouvir = () => { try { const u = new SpeechSynthesisUtterance(resumoFalado); u.lang = 'pt-BR'; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u) } catch { /* sem voz no computador */ } }
+    const ouvir = () => { try { const u = new SpeechSynthesisUtterance(resumoFalado); u.lang = lingua; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u) } catch { /* sem voz no computador */ } }
     return (
       <div className="at-ideia at-ideia--faltou at-ideia--entendeu">
         <header className="at-ideia__topo">
