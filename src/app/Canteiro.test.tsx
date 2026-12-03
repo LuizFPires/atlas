@@ -192,3 +192,34 @@ test('retrato do canteiro: com o mouse em cima a obra fica ao vivo; ao sair, vol
   expect(cartao.querySelector('iframe')).not.toBeNull()
   expect(within(cartao).getByText('AO VIVO')).toBeInTheDocument()
 })
+
+// Luiz (03/12/2026): o protótipo dele para o Elias continuar no Atlas do Elias. Só a obra ainda no projeto (antes da construção).
+describe('enviar a obra para outra pessoa', () => {
+  test('obra no projeto tem "Enviar"; o arquivo é salvo e a tela diz o nome e o que fazer com ele', async () => {
+    const enviadas: string[] = []
+    const comEnviar = { ...ponte, exportar: async (p: string) => { enviadas.push(p); return { nome: 'Academia do Zé', arquivo: 'academia-do-ze.atlas', bytes: 2_400_000 } } } as PonteObras
+    render(<Canteiro modo="canteiro" obras={comEnviar} painel={painel} onAbrir={() => {}} onNova={() => {}} />)
+    const cartao = await screen.findByRole('article', { name: /^Academia do ze/ })
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Enviar a obra Academia do ze para outra pessoa' }))
+    expect(enviadas).toEqual(['academia-do-ze'])
+    const aviso = await screen.findByRole('status', { name: 'Obra salva para enviar' })
+    expect(aviso).toHaveTextContent('academia-do-ze.atlas')
+    expect(aviso).toHaveTextContent(/WhatsApp ou e-mail/)
+    expect(aviso).toHaveTextContent(/Receber de outra pessoa/)
+  })
+
+  test('obra já em construção não tem "Enviar"', async () => {
+    const comEnviar = { ...ponte, exportar: async () => null } as unknown as PonteObras
+    render(<Canteiro modo="canteiro" obras={comEnviar} painel={painel} onAbrir={() => {}} onNova={() => {}} />)
+    const cartao = await screen.findByRole('article', { name: /^Meu ponto/ })
+    expect(within(cartao).queryByRole('button', { name: /Enviar a obra/ })).toBeNull()
+  })
+
+  test('cancelou o salvar: nada aparece', async () => {
+    const comEnviar = { ...ponte, exportar: async () => null } as unknown as PonteObras
+    render(<Canteiro modo="canteiro" obras={comEnviar} painel={painel} onAbrir={() => {}} onNova={() => {}} />)
+    const cartao = await screen.findByRole('article', { name: /^Academia do ze/ })
+    await userEvent.click(within(cartao).getByRole('button', { name: /Enviar a obra/ }))
+    expect(screen.queryByRole('status', { name: 'Obra salva para enviar' })).toBeNull()
+  })
+})

@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     abrirPasta: () => chamar('atlas:obras:abrir'),
     situacao: (pasta) => chamar('atlas:obras:situacao', String(pasta)),
     excluir: (pasta) => chamar('atlas:obras:excluir', String(pasta)),
+    exportar: (pasta) => chamar('atlas:obras:exportar', String(pasta)),
+    receber: () => chamar('atlas:obras:receber'),
   },
   claude: {
     abrirLogin: () => chamar('atlas:claude:login'),
