@@ -184,8 +184,9 @@ test('ajuste devolve só o que mudou: as outras telas continuam; dá para remove
 
 test('mapa com mais de 40 telas é recusado', async () => {
   const { p, emFila } = montar()
-  emFila({ telas: Array.from({ length: 41 }, (_, i) => ({ id: `t${i}`, nome: `T${i}` })) })
-  await assert.rejects(p.desenhar('obra', 'Colore', ESTILO, 'x'))
+  const grande = { telas: Array.from({ length: 41 }, (_, i) => ({ id: `t${i}`, nome: `T${i}` })) }
+  emFila(grande, grande) // o Atlas pede de novo uma vez; recusado nas duas
+  await assert.rejects(p.desenhar('obra', 'Colore', ESTILO, 'x'), /mapa-invalido/)
 })
 
 test('andamento ao vivo: o mapa aparece primeiro e cada lote pronto já pode ser visto; no fim, limpa', async () => {
@@ -736,4 +737,19 @@ test('desenho em segundo plano continua recusando duas vezes a mesma obra (a tel
   const um = p.desenhar('obra', 'B', ESTILO, 'x')
   await assert.rejects(p.desenhar('obra', 'B', ESTILO, 'x'), /ocupado/)
   await um
+})
+
+test('resposta torta do Claude (JSON quebrado) no mapa ou num lote: o Atlas pede de novo uma vez, sem o cliente ver erro', async () => {
+  const { p, emFila, chamadas } = montar()
+  emFila('isto não é JSON', { telas: [{ id: 'a', nome: 'A' }] }, '{"telas":[{"id":"a","html":"<div>sem fechar', { telas: [tela('a')] })
+  const e = await p.desenhar('obra', 'Barbearia', ESTILO, 'x')
+  assert.equal(e.atual, 1)
+  assert.equal(e.versoes[0].telas.length, 1)
+  assert.equal(chamadas.length, 4, 'mapa (2 tentativas) + lote (2 tentativas)')
+})
+
+test('resposta torta duas vezes seguidas: aí sim para com o motivo', async () => {
+  const { p, emFila } = montar()
+  emFila('torto', 'torto de novo')
+  await assert.rejects(p.desenhar('obra', 'Barbearia', ESTILO, 'x'), /resposta-invalida/)
 })
