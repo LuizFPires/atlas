@@ -5110,5 +5110,8 @@
 "PAROU · O ATLAS TENTA DE NOVO": "STOPPED · ATLAS WILL TRY AGAIN",
 "A obra parou. O motivo está abaixo.": "The project stopped. The reason is below.",
 "Vou tentar de novo sozinho{0} (tentativa {1} de {2}). Se não der, eu aviso o que fazer.": "I'll try again by myself{0} (attempt {1} of {2}). If it doesn't work, I'll tell you what to do.",
-"Pedido enviado: o Atlas publica a versão nova. {0}": "Request sent: Atlas publishes the new version. {0}"
+"Pedido enviado: o Atlas publica a versão nova. {0}": "Request sent: Atlas publishes the new version. {0}",
+"A versão nova da obra, com tudo o que a equipe terminou desde a última publicação": "The new version of the project, with everything the team finished since the last publish",
+"ainda não está no ar": "not live yet",
+"Não há nada novo para publicar: o que está pronto já está no ar.": "There's nothing new to publish: what's ready is already live."
 }
