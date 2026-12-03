@@ -47,9 +47,13 @@ function tique(raiz, ts = Date.now(), ev = '') {
   return r;
 }
 
-function etapaAtual(raiz) {
+function etapaAtual(raiz, plano) {
   const e = lerJSON(path.join(dirDe(raiz), 'etapa.json'), null);
-  return e && e.etapa ? e.etapa : 'construcao'; // projeto adotado sem etapa.json: está em construção
+  const etapa = e && e.etapa ? e.etapa : 'construcao'; // projeto adotado sem etapa.json: está em construção
+  // Obra que já foi ao ar e voltou a ter trabalho (pedido de mudança, correção pela Ajuda): o PLAN reabriu, então é construção
+  // de novo. Antes a previsão ficava "construção concluída" para sempre (Guilherme, 03/12/2026).
+  if ((etapa === 'lancamento' || etapa === 'entregue') && plano && plano.milestones.length && plano.pct < 100) return 'construcao';
+  return etapa;
 }
 
 function lerAvanco(raiz) {
@@ -61,9 +65,9 @@ function lerAvanco(raiz) {
 
 // Grava um ponto no histórico quando o % muda (só durante a construção).
 function registrarAvanco(raiz, ts = Date.now()) {
-  if (etapaAtual(raiz) !== 'construcao') return;
   const p = lerPlano(raiz);
   if (!p || !p.milestones.length) return;
+  if (etapaAtual(raiz, p) !== 'construcao') return;
   const pts = lerAvanco(raiz);
   const ult = pts[pts.length - 1];
   if (ult && ult.pct === p.pct) return;
@@ -90,7 +94,7 @@ function fmtData(ts) {
 // Estimativa para o painel e para o terminal.
 function calcularPrazo(raiz, agora = Date.now()) {
   const p = lerPlano(raiz);
-  const etapa = etapaAtual(raiz);
+  const etapa = etapaAtual(raiz, p);
   if (!p || !p.milestones.length) return { status: 'sem-plano', texto: 'aparece na construção' };
   if (p.pct >= 100 || etapa === 'lancamento' || etapa === 'entregue') return { status: 'concluido', texto: 'construção concluída', pct: 100 };
   if (etapa !== 'construcao') return { status: 'aguardando', texto: 'começa a medir na construção', pct: p.pct };
