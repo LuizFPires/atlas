@@ -5,7 +5,8 @@ import { readFileSync, existsSync, appendFileSync } from 'node:fs'
 import { join, extname, resolve } from 'node:path'
 import { chromium } from 'playwright'
 
-const [audio, texto] = process.argv.slice(2)
+const [audio, texto] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const SEM = process.argv.includes('--sem-rascunho')
 const dist = resolve('dist-medir-voz')
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8' }
 const srv = createServer((req, res) => {
@@ -19,7 +20,7 @@ const srv = createServer((req, res) => {
 const nav = await chromium.launch()
 const pag = await nav.newPage()
 pag.on('console', (m) => { if (m.type() === 'error') console.log('[console]', m.text().slice(0, 300)) })
-await pag.goto('http://localhost:4177/')
+await pag.goto(`http://localhost:4177/${SEM ? '?semRascunho=1' : ''}`)
 await pag.waitForFunction(() => window.__resultado || window.__erro, null, { timeout: 30 * 60_000, polling: 2000 })
 const r = await pag.evaluate(() => window.__resultado ?? `ERRO: ${window.__erro}`)
 console.log(r)

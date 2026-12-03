@@ -36,7 +36,7 @@ jobs:
           npx vite build -c scripts/medir-voz/web/vite.config.mjs
           npm install --no-save playwright@1
           npx playwright install --with-deps chromium
-          node scripts/medir-voz/navegador.mjs fala.f32 scripts/medir-voz/fala.txt
+          node scripts/medir-voz/navegador.mjs fala.f32 scripts/medir-voz/fala.txt --sem-rascunho
       - name: Medir no Node (motor nativo, mais rápido que o do Atlas; só para comparar)
         if: ${{ github.event_name == 'workflow_dispatch' }}
         run: node --experimental-strip-types scripts/medir-voz/medir.mjs fala.f32 scripts/medir-voz/fala.txt --threads=2

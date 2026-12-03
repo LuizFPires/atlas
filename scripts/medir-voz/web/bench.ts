@@ -28,11 +28,13 @@ function erroPorPalavra(certo: string, escrito: string) {
   return ant[b.length] / Math.max(1, a.length)
 }
 
+const SEM_RASCUNHO = new URLSearchParams(location.search).has('semRascunho')
+
 async function medir() {
   const audio = new Float32Array(await (await fetch('/fala.f32')).arrayBuffer())
   const certo = await (await fetch('/fala.txt')).text()
   const duracao = audio.length / TAXA
-  log(`# No navegador (Chromium, motor da janela do Atlas): ${seg(duracao * 1000)} s de fala`)
+  log(`# No navegador (Chromium, motor da janela do Atlas): ${seg(duracao * 1000)} s de fala${SEM_RASCUNHO ? ', SEM o rascunho cinza' : ', com o rascunho cinza'}`)
   log(`Núcleos: ${navigator.hardwareConcurrency}; isolado (vários núcleos liberados): ${self.crossOriginIsolated}; placa de vídeo: não usada (wasm)`)
   const bom = transcritor('onnx-community/whisper-small'), rapido = transcritor('onnx-community/whisper-tiny')
   const c0 = performance.now(); const th = await bom.preparar(); await rapido.preparar()
@@ -53,7 +55,7 @@ async function medir() {
   const partes = criarTranscricaoEmPartes(rot(bom, 'small'), { minSegundos: 5, maxAtrasoSegundos: 8, reserva: rot(rapido, 'tiny'), aoAtraso: () => { atrasou = agora() }, aoPronto: (s) => { textos.push(s) } })
   let ocupadoR = false, rascunhos = 0
   const tR = setInterval(() => {
-    if (ocupadoR) return
+    if (ocupadoR || SEM_RASCUNHO) return
     const resto = partes.pendente(audio.subarray(0, Math.min(audio.length, Math.floor(agora() * TAXA)))).slice(-12 * TAXA)
     if (resto.length <= 0.4 * TAXA) return
     ocupadoR = true; rascunhos++
