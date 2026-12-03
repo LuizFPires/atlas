@@ -17,7 +17,8 @@ export function StatusVoz({ embutido = false }: { embutido?: boolean }) {
   if (e.fase === 'livre') return null
   // Enquanto ouve, quem mostra é a bolha junto do microfone (não repete aqui em cima).
   // Enquanto ouve e enquanto escreve, quem mostra é a bolha junto do microfone que gravou (Luiz, 29/11/2026).
-  if ((e.fase === 'ouvindo' || e.fase === 'escrevendo' || e.fase === 'preparando') && bolhas > 0 && !embutido) return null
+  // Guilherme (03/12/2026): também dentro da Ajuda (embutido), senão o mesmo "Ouvindo" aparecia duas vezes, um atrás do outro.
+  if ((e.fase === 'ouvindo' || e.fase === 'escrevendo' || e.fase === 'preparando') && bolhas > 0) return null
   if (e.fase === 'erro') {
     return (
       <div className={`at-svoz at-svoz--erro${embutido ? ' at-svoz--embutido' : ''}`} role="alert">

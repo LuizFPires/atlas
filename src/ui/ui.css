@@ -44,6 +44,8 @@
 /* Bolha "ouvindo agora" junto do microfone (Luiz, 29/11/2026: o mesmo jeito de falar em todo o Atlas). */
 .at-mic-aovivo { position: fixed; z-index: 95; width: 400px; max-width: calc(100vw - 24px); transform: translateY(-100%); display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 1px solid #F05A4F; background: rgba(20, 22, 25, 0.97); color: #EDEFEA; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); pointer-events: none; font-family: var(--font-text); }
 .at-mic-aovivo--embaixo { transform: none; }
+.at-mic-aovivo__x { pointer-events: auto; position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: #EDEFEA; display: grid; place-items: center; cursor: pointer; }
+.at-mic-aovivo__x:hover, .at-mic-aovivo__x:focus-visible { background: rgba(255, 255, 255, 0.08); outline: 2px solid #F05A4F; outline-offset: 1px; }
 .at-mic-aovivo__rot { display: flex; align-items: center; gap: 8px; font: 600 10px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.12em; color: #F05A4F; }
 .at-mic-aovivo__rot i { width: 8px; height: 8px; border-radius: 4px; background: #F05A4F; animation: at-pulso 1.2s ease-out infinite; }
 .at-mic-aovivo__txt { font-size: 15px; line-height: 1.45; }

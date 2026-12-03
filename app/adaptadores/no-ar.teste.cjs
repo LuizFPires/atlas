@@ -1055,3 +1055,41 @@ test('Colocar no ar grava a chave secreta do banco na Vercel quando o sistema pe
   const reg = fs.readFileSync(path.join(raiz, 'ponto', '.atlas', 'no-ar.json'), 'utf8')
   assert.ok(!reg.includes('sb_secret_'), 'a secreta nunca vai para arquivo')
 })
+
+// Guilherme (03/12/2026, 15:50): "Publiquei, e em seguida já mandou o recado que a obra parou". A linha faz o merge no GitHub e a
+// main deste computador fica para trás: o "Publicar agora" subiu de novo a versão antiga (ac9017d), e não a 8f3d1fd.
+test('antes de publicar, traz a main do GitHub (só avança, nunca apaga nada daqui)', async () => {
+  const { raiz } = obra({ supabase: false })
+  const ordem = []
+  const { d } = deps({
+    git: async (args) => { ordem.push(`git ${args.join(' ')}`); if (args[0] === 'rev-parse' && args.includes('--abbrev-ref')) return { codigo: 0, saida: 'main\n' }; if (args[0] === 'rev-parse') return { codigo: 0, saida: `${'a'.repeat(40)}\n` }; return { codigo: 0, saida: 'https://github.com/ana/ponto.git\n' } },
+    vercel: async (args) => { ordem.push(`vercel ${args.join(' ')}`); return { codigo: 0, saida: '' } },
+  })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  const fetch = ordem.indexOf('git fetch origin main')
+  const ff = ordem.indexOf('git merge --ff-only origin/main')
+  const deploy = ordem.findIndex((x) => x.startsWith('vercel deploy'))
+  assert.ok(fetch >= 0 && ff > fetch, ordem.join('\n'))
+  assert.ok(deploy > ff)
+})
+
+test('sem internet ou main daqui diferente da do GitHub: publica mesmo assim o que tem aqui', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d, chamadas } = deps({ git: async (args) => (args[0] === 'fetch' ? { codigo: 128, saida: 'fatal: unable to access' } : args.includes('--abbrev-ref') ? { codigo: 0, saida: 'main\n' } : { codigo: 0, saida: 'https://github.com/ana/ponto.git\n' }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.ok(chamadas.vercel.some((v) => v.args[0] === 'deploy'))
+})
+
+test('versão nova: conta a main do GitHub (a linha faz o merge lá), não só a daqui', async () => {
+  const { raiz } = obra({ supabase: false })
+  const aqui = 'a'.repeat(40), la = 'b'.repeat(40)
+  const { d } = deps({ git: async (args) => (args.includes('--abbrev-ref') ? { codigo: 0, saida: 'main\n' } : args[0] === 'rev-parse' && args[1] === 'origin/main' ? { codigo: 0, saida: `${la}\n` } : args[0] === 'rev-parse' ? { codigo: 0, saida: `${aqui}\n` } : args[0] === 'merge' ? { codigo: 1, saida: '' } : { codigo: 0, saida: 'https://github.com/ana/ponto.git\n' }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.deepEqual(await n.novidade('ponto'), { temNovidade: true })
+})

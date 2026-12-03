@@ -43,3 +43,18 @@ test('outro microfone da tela que não gravou não mostra a bolha do escrevendo'
   expect(screen.queryByText('✓ ÁUDIO REGISTRADO · ESCREVENDO')).toBeNull()
   act(() => definirEstadoVoz({ fase: 'livre' }))
 })
+
+// Guilherme (03/12/2026, 15:34): a bolha "Ouvindo agora" ficava por cima do campo da Ajuda, junto com outro aviso igual atrás.
+test('a bolha "ouvindo agora" tem "Fechar" (o microfone segue gravando) e o aviso embutido não repete por trás', async () => {
+  const { default: userEvent } = await import('@testing-library/user-event')
+  const { rerender } = render(<><Microfone gravando={false} onAlternar={() => {}} /><StatusVoz embutido /></>)
+  act(() => definirEstadoVoz({ fase: 'ouvindo' }))
+  rerender(<><Microfone gravando onAlternar={() => {}} /><StatusVoz embutido /></>)
+  expect(screen.getByText('OUVINDO AGORA')).toBeInTheDocument()
+  expect(screen.queryByText(/Ouvindo…/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Fechar o aviso' }))
+  expect(screen.queryByText('OUVINDO AGORA')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Parar de gravar' })).toBeInTheDocument()
+  rerender(<><Microfone gravando={false} onAlternar={() => {}} /><StatusVoz embutido /></>)
+  act(() => definirEstadoVoz({ fase: 'livre' }))
+})

@@ -41,3 +41,16 @@ test('erro ao começar: explica em português e deixa tentar de novo; Esc fecha'
   await user.keyboard('{Escape}')
   expect(onFechar).toHaveBeenCalled()
 })
+
+// Guilherme (03/12/2026, 15:20): "cliquei em publicar agora, mas não tem nenhuma mudança pra subir". As etapas novas da linha
+// (M25 a M28) não apareciam: o painel só listava pedidos de mudança. Com versão nova esperando, o painel diz isso.
+test('versão nova da obra esperando: o painel diz que ela vai para o ar', async () => {
+  render(<TemaProvider><PublicarAgora obra={obra} posobra={{ historico: async () => [], publicarAgora: async () => ({ ok: true }) }} novidade={async () => ({ temNovidade: true })} onFechar={() => {}} onPublicando={() => {}} /></TemaProvider>)
+  const vai = await screen.findByRole('region', { name: 'Vai para o ar' })
+  expect(await within(vai).findByText('A versão nova da obra, com tudo o que a equipe terminou desde a última publicação')).toBeInTheDocument()
+})
+
+test('sem nada novo: o painel avisa que publicar agora não muda o que está no ar', async () => {
+  render(<TemaProvider><PublicarAgora obra={obra} posobra={{ historico: async () => [], publicarAgora: async () => ({ ok: true }) }} novidade={async () => ({ temNovidade: false })} onFechar={() => {}} onPublicando={() => {}} /></TemaProvider>)
+  expect(await screen.findByText(/Não há nada novo para publicar/)).toBeInTheDocument()
+})

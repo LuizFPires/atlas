@@ -255,7 +255,8 @@ const noAr = criarNoAr({
   // O robô (Fly.io, 29/11/2026): o flyctl só é baixado (versão e soma fixas) quando a obra tem robô.
   fly: async (args, o = {}) => { if (!contasCli.ferramentasProntas(['fly']) && !(await contasCli.instalarFlyctl())) throw Object.assign(new Error('ferramentas-indisponiveis'), { passo: 'robo' }); return contasCli.rodarFerramenta('fly', args, o) },
   flyLigado: () => contasCli.flyLigado(),
-  git: (args, { cwd } = {}) => rodarProcesso('git', args, { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1' }), cwd, timeoutMs: 15_000 }),
+  // fetch da main (03/12/2026): com o gh das contas no PATH, para o git entrar no repositório privado do cliente.
+  git: (args, { cwd, timeoutMs = 15_000 } = {}) => rodarProcesso('git', args, { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1', ...contasCli.envDaLinha(process.env.PATH || process.env.Path || '') }), cwd, timeoutMs }),
   apiSupabase: (metodo, caminho, corpo, token) => pedirApiSupabase(metodo, caminho, corpo, token),
   authSupabase: (ref, metodo, caminho, corpo, chave) => pedirAuthSupabase(ref, metodo, caminho, corpo, chave),
   emailDoDono: () => licenca.email(),

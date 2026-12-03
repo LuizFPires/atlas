@@ -37,4 +37,4 @@ FALHARAM POR OUTRO MOTIVO: #id — erro resumido
 USUÁRIO: o que só ele pode resolver (ex.: aumentar plano da Vercel), se houver
 ```
 
-**Vercel com `TEAM_ACCESS_REQUIRED`** (a publicação automática da `main` recusada pelo autor dos commits): não tente de novo pelo `vercel` nem pelo GitHub e não registre como ocorrência que espera. Diga ao coordenador, numa frase simples, que a produção só atualiza pelo botão "Publicar agora" do Atlas, e siga.
+**Vercel com `TEAM_ACCESS_REQUIRED`, "Bloqueado" ou projeto sem repositório ligado** (Guilherme, 03/12/2026: a ocorrência velha de 28/11 parava a obra a cada etapa): a Vercel não publica sozinha, então quem publica é você. Na `main`, rode `vercel deploy --prod --yes` (o Atlas tira o histórico do GitHub sozinho se a Vercel recusar o autor), confira o endereço e dê baixa na ocorrência com a prova (o id da publicação). "Bloqueado" antigo na lista não prova nada: compare o commit da produção com o da `main`. Só se o `vercel` responder `Atlas: a Vercel recusou de novo`, diga ao coordenador, numa frase simples, que a produção só atualiza pelo botão "Publicar agora" do Atlas.

@@ -41,9 +41,14 @@ export function Microfone({ gravando, onAlternar, className = '', en = false, se
   if (!gravando && gravou && (voz.fase === 'livre' || voz.fase === 'erro')) { setGravou(false); setOuvido('') }
   if (gravando && voz.fase === 'ouvindo' && voz.rascunho && voz.rascunho !== ouvido) setOuvido(voz.rascunho)
   const escrevendo = !gravando && gravou && (voz.fase === 'escrevendo' || voz.fase === 'preparando')
-  const mostrar = (gravando || escrevendo) && !semBolha
+  // Guilherme (03/12/2026): a bolha tem "Fechar" (o microfone segue gravando). Fechada, ela continua contando como aberta, para o
+  // aviso geral não aparecer no lugar dela; volta na próxima gravação.
+  const [fechada, setFechada] = useState(false)
+  if (fechada && !gravando && !escrevendo) setFechada(false)
+  const ativa = (gravando || escrevendo) && !semBolha
+  const mostrar = ativa && !fechada
   useLayoutEffect(() => {
-    if (!mostrar) return
+    if (!ativa) return
     const medir = () => {
       const r = botao.current?.getBoundingClientRect()
       if (!r) return
@@ -54,7 +59,7 @@ export function Microfone({ gravando, onAlternar, className = '', en = false, se
     window.addEventListener('resize', medir)
     window.addEventListener('scroll', medir, true)
     return () => { mudouBolha(-1); window.removeEventListener('resize', medir); window.removeEventListener('scroll', medir, true) }
-  }, [mostrar])
+  }, [ativa])
   const rascunho = voz.fase === 'ouvindo' && voz.rascunho ? fimDaFala(voz.rascunho) : ''
   return (
     <>
@@ -63,6 +68,7 @@ export function Microfone({ gravando, onAlternar, className = '', en = false, se
       </button>
       {mostrar && pos && typeof document !== 'undefined' && createPortal(
         <div className={`at-mic-aovivo${pos.embaixo ? ' at-mic-aovivo--embaixo' : ''}${escrevendo ? ' at-mic-aovivo--escrevendo' : ''}`} style={{ left: pos.left, top: pos.top }} aria-live="polite">
+          <button type="button" className="at-mic-aovivo__x" aria-label={en ? 'Close the notice' : 'Fechar o aviso'} onClick={() => setFechada(true)}><Icone nome="x" tamanho={14} /></button>
           {escrevendo ? (
             <>
               <span className="at-mic-aovivo__rot"><i aria-hidden="true" />{en ? '✓ AUDIO SAVED · WRITING IT DOWN' : '✓ ÁUDIO REGISTRADO · ESCREVENDO'}</span>

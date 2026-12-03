@@ -13,6 +13,8 @@ interface Props {
   /** Publicação começou: a tela vai para o acompanhamento do "Colocar no ar". */
   onPublicando: () => void
   onVerTeste?: () => void
+  /** Há versão nova da obra (etapas da linha) ainda fora do ar? (Guilherme, 03/12/2026: o painel só mostrava pedidos de mudança.) */
+  novidade?: () => Promise<{ temNovidade: boolean }>
 }
 
 const ERROS: Record<string, string> = {
@@ -20,11 +22,19 @@ const ERROS: Record<string, string> = {
   'ja-rodando': 'O Atlas ainda está terminando outra ação nesta obra. Tente de novo em instantes.',
 }
 
-export function PublicarAgora({ obra, posobra, endereco, onFechar, onPublicando, onVerTeste }: Props) {
+export function PublicarAgora({ obra, posobra, endereco, onFechar, onPublicando, onVerTeste, novidade }: Props) {
   const [lista, setLista] = useState<PedidoAnterior[] | null>(null)
   const [indo, setIndo] = useState(false)
   const [erro, setErro] = useState('')
   const fechar = useRef<HTMLButtonElement>(null)
+  const [nova, setNova] = useState<boolean | null>(null)
+  const perguntar = useRef(novidade)
+  useEffect(() => { perguntar.current = novidade })
+  useEffect(() => {
+    let vivo = true
+    perguntar.current?.().then((n) => { if (vivo) setNova(n.temNovidade) }, () => { if (vivo) setNova(null) })
+    return () => { vivo = false }
+  }, [obra.pasta])
   useEffect(() => {
     let vivo = true
     posobra.historico(obra.pasta).then((h) => { if (vivo) setLista(h) }, () => { if (vivo) setLista([]) })
@@ -57,7 +67,9 @@ export function PublicarAgora({ obra, posobra, endereco, onFechar, onPublicando,
         <section className="at-pa__grupo at-pa__grupo--vai" aria-label="Vai para o ar">
           <span className="at-pa__rot at-pa__rot--lime">VAI PARA O AR</span>
           <div className="at-pa__li"><span><i aria-hidden="true">✓</i>Tudo o que já está no ar hoje</span>{endereco && <small>{endereco.replace(/^https:\/\//, '')}</small>}</div>
+          {nova && <div className="at-pa__li"><span><i aria-hidden="true">✓</i>A versão nova da obra, com tudo o que a equipe terminou desde a última publicação</span><small>ainda não está no ar</small></div>}
           {prontas.map((h) => <div key={h.id} className="at-pa__li"><span><i aria-hidden="true">✓</i>{textoDaObra(h.nome, 60)}</span><small>pronta para conferir</small></div>)}
+          {nova === false && prontas.length === 0 && lista !== null && <small className="at-pa__dica">Não há nada novo para publicar: o que está pronto já está no ar.</small>}
           {prontas.length > 0 && <small className="at-pa__dica">Não quer alguma? Toque em “Descartar” nela, em Pedir mudança.</small>}
         </section>
         {fora.length > 0 && (
