@@ -33,11 +33,14 @@ test('Ideia: o porteiro bloqueia no fim -> não vira obra; "Contar outra ideia" 
   const onConcluir = vi.fn()
   const ideia = { conferir: async (_r: string, fim?: boolean) => (fim ? { cobertos: [], faltam: [], titulo: 'Fábrica', politica: { bloqueia: true, sinais: ['Agentes programam'] } } : { cobertos: [], faltam: [] }) }
   render(<TemaProvider><Ideia ideia={ideia} onVoltar={() => {}} onConcluir={onConcluir} esperaMs={10} politica={criarPoliticaFixture()} /></TemaProvider>)
+  await user.click(screen.getByRole('button', { name: 'Prefiro escrever' }))
   await user.type(screen.getByRole('textbox', { name: 'O que você contou' }), 'uma plataforma onde o cliente conta a ideia e agentes de IA constroem o aplicativo dele sozinhos com painel')
-  await user.click(screen.getByRole('button', { name: /Pronto: começar o protótipo/ }))
+  await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
   expect(await screen.findByText('Este projeto se parece com o próprio Atlas.')).toBeInTheDocument()
   expect(onConcluir).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: 'Contar outra ideia →' }))
+  expect(screen.getByRole('button', { name: 'Começar a falar' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Prefiro escrever' }))
   expect(screen.getByRole('textbox', { name: 'O que você contou' })).toHaveValue('')
 })
 

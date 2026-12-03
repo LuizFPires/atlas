@@ -91,7 +91,12 @@ function useVozDoNavegador(aoFalar: (texto: string) => void, lang = 'pt-BR') {
  * Microfone no Atlas instalado: grava até a pessoa apertar de novo e transcreve no computador (Whisper).
  * O estado (preparando, ouvindo, escrevendo, erro) vai para o aviso global <StatusVoz/>.
  */
-function useVozWhisper(aoFalar: (texto: string) => void) {
+/** `rascunho: false` (ideia falada, 03/12/2026): sem o cinza ao vivo nem o finalzinho pelo modelo rápido; o processador fica todo
+ *  para o Whisper bom (medição de 5 min: 6% de palavras erradas sem o cinza, 13% com ele). O rápido só entra se o bom atrasar. */
+export interface OpcoesVoz { rascunho?: boolean }
+
+function useVozWhisper(aoFalar: (texto: string) => void, opcoes: OpcoesVoz = {}) {
+  const comRascunho = opcoes.rascunho !== false
   const [gravando, setGravando] = useState(false)
   const gravacao = useRef<Gravacao | null>(null)
   const emPartes = useRef<{ partes: ReturnType<typeof criarTranscricaoEmPartes>; timer: ReturnType<typeof setInterval>; rascunho?: ReturnType<typeof setInterval> } | null>(null)
@@ -127,7 +132,7 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
           // Só silêncio e nada escrito durante a fala: o microfone não mandou som. Diz isso (antes o aviso sumia calado).
           if (!entregou.current && soSilencio(audio)) { avisar({ fase: 'erro', recado: recadoSemSom() }); return }
           // O finalzinho aparece na hora, pelo Whisper rápido, enquanto o bom termina (antes a bolha ficava vazia).
-          const r = transcritorRapido()
+          const r = comRascunho ? transcritorRapido() : null
           const resto = (ep ? ep.partes.pendente(audio) : audio).slice(-12 * 16000)
           if (r && resto.length > 0.3 * 16000) {
             void r.transcrever(resto).then((x) => { if (estadoVoz().fase === 'escrevendo' && x.trim()) avisar({ fase: 'escrevendo', rascunho: x.trim() }) }).catch(() => {})
@@ -166,7 +171,7 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
           emPartes.current = { partes, timer }
           // Rascunho ao vivo ("sem delay na fala"): a cada ~1 s o Whisper rápido escreve o trecho ainda não confirmado, e ele
           // aparece no aviso "Ouvindo…". Um de cada vez: se o anterior ainda não voltou, pula a vez.
-          const r = transcritorRapido()
+          const r = comRascunho ? transcritorRapido() : null
           if (r) {
             void r.preparar(() => {}).catch(() => {})
             let ocupadoR = false
@@ -185,16 +190,16 @@ function useVozWhisper(aoFalar: (texto: string) => void) {
         definirEstadoVoz({ fase: 'erro', recado: recadoSemMicrofone() })
       } finally { ligando.current = false }
     })()
-  }, [])
+  }, [comRascunho])
 
   return { gravando, alternar, suportado }
 }
 
 /** Microfone de um campo de texto: o Atlas instalado usa o Whisper no computador; o site usa a voz do navegador. */
 /** M31: `lang` = idioma da voz do navegador (o site em inglês ouve em inglês). O Whisper do Atlas instalado segue em português. */
-export function useVoz(aoFalar: (texto: string) => void, lang = 'pt-BR') {
+export function useVoz(aoFalar: (texto: string) => void, lang = 'pt-BR', opcoes: OpcoesVoz = {}) {
   const whisper = noAtlasInstalado() || (fabrica() === null && gravacaoSuportada())
   const doNavegador = useVozDoNavegador(aoFalar, lang)
-  const local = useVozWhisper(aoFalar)
+  const local = useVozWhisper(aoFalar, opcoes)
   return whisper ? local : doNavegador
 }

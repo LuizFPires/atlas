@@ -171,3 +171,26 @@ test('saiu da tela enquanto escrevia: o aviso some junto e não volta como erro 
   await act(async () => { soltar('') }) // terminou vazio depois: não vira "não entendi" em outra tela
   expect(estadoVoz().fase).toBe('livre')
 })
+
+// Ideia falada (Luiz, 03/12/2026; medição de 5 min): o rascunho cinza disputava o processador com o Whisper bom e fazia o texto
+// cair no modelo rápido (13% de palavras erradas; sem ele, 6%). Na tela da ideia o texto nem aparece: grava sem rascunho.
+test('sem rascunho: o modelo rápido não roda durante a fala nem ao parar; o texto bom chega igual', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const TAXA = 16000
+    const audio = Float32Array.from({ length: 2 * TAXA }, (_, i) => Math.sin(i / 3) * 0.5)
+    const bom: Transcritor = { preparar: async () => {}, transcrever: async () => 'texto bom' }
+    const rapidos: number[] = []
+    const rapido: Transcritor = { preparar: async () => {}, transcrever: async (a) => { rapidos.push(a.length); return 'cinza' } }
+    usarMotorDeVoz(bom, async () => ({ parar: async () => audio, cancelar: () => {}, parcial: async () => audio }), { forcar: true, rapido })
+    const falado: string[] = []
+    const { result } = renderHook(() => useVoz((x) => falado.push(x), 'pt-BR', { rascunho: false }))
+    await act(async () => { result.current.alternar() })
+    await waitFor(() => expect(result.current.gravando).toBe(true))
+    await act(async () => { await vi.advanceTimersByTimeAsync(3500) })
+    expect(estadoVoz().rascunho).toBeUndefined()
+    await act(async () => { result.current.alternar() })
+    await waitFor(() => expect(falado).toEqual(['texto bom']))
+    expect(rapidos).toEqual([])
+  } finally { vi.useRealTimers() }
+})
