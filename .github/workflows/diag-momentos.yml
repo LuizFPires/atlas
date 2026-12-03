@@ -1,0 +1,36 @@
+# Diagnóstico de uma vez (03/12/2026, autorizado pelo Luiz): por que o celular não recebe o momento da obra "orcamento de obra".
+# Só lê e só imprime metadados (ids curtos, horários, tamanho, nível). Roda no push deste ramo; o ramo é apagado depois.
+name: Diagnóstico do momento no celular
+on:
+  push:
+    branches: [diag-momentos-eduardo]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ler celular_momentos e o limite de envios
+        env:
+          URL: https://jwnrzcyudurdrxhjfdua.supabase.co
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node - <<'JS'
+          const h = { apikey: process.env.KEY, Authorization: `Bearer ${process.env.KEY}` }
+          const get = async (p) => { const r = await fetch(`${process.env.URL}/rest/v1/${p}`, { headers: { ...h, Prefer: 'count=exact' } }); return { st: r.status, total: r.headers.get('content-range'), j: await r.json() } }
+          const alvo = await get('celular_momentos?select=licenca_id,obra_id,atualizado_em,dados&obra_id=ilike.*orcamento*')
+          const lista = Array.isArray(alvo.j) ? alvo.j : []
+          console.log('momentos "orcamento":', alvo.st, lista.length)
+          for (const x of lista) console.log(JSON.stringify({ lic: String(x.licenca_id).slice(0, 8), obra: x.obra_id, em: x.atualizado_em, bytes: JSON.stringify(x.dados || {}).length, nivel: x.dados && x.dados.nivel, rotulo: x.dados && x.dados.rotulo, opcoes: x.dados && Array.isArray(x.dados.opcoes) ? x.dados.opcoes.length : 0 }))
+          for (const lic of [...new Set(lista.map((x) => x.licenca_id))]) {
+            const todos = await get(`celular_momentos?select=obra_id,atualizado_em&licenca_id=eq.${lic}&order=atualizado_em.desc`)
+            const t = Array.isArray(todos.j) ? todos.j : []
+            console.log(`licença ${String(lic).slice(0, 8)}: ${t.length} momentos`)
+            for (const [i, r] of t.slice(0, 30).entries()) console.log(`  ${i + 1}. ${r.atualizado_em} ${r.obra_id}`)
+            const desde = new Date(Date.now() - 3600_000).toISOString()
+            for (const k of ['celular-momento', 'celular-status', 'celular-sinal']) {
+              const ev = await get(`limites_evento?select=id&chave=eq.${k}:${lic}&em=gte.${desde}&limit=1`)
+              console.log(`envios ${k} na última hora:`, ev.st, ev.total)
+            }
+          }
+          JS
