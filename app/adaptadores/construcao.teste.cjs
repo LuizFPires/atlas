@@ -699,10 +699,12 @@ test('conferências só de leitura que a linha junta num Bash só estão liberad
     'mkdir -p src/lib src/telas supabase/migrations', 'npm view vite version 2>&1 | tail -2', 'npm test -- --run 2>&1 | tail -15',
     // 3ª rodada: conferir tipos e testes pelas ferramentas da própria obra
     'npx tsc --noEmit 2>&1 | tail -8', 'npx vitest run', 'npx eslint src',
+    // 9ª rodada (03/12/2026, 19h): formatar com o prettier da própria obra
+    'npx prettier --write src/lib/horarios.ts src/lib/lgpd.ts', 'npx prettier --write . 2>&1 | tail -3',
   ]
   const faltando = vistos.flatMap(partes).filter((p) => !liberado(p))
   assert.deepEqual(faltando, [])
-  for (const p of ['env', 'env | grep -i supabase', 'printenv GH_TOKEN', 'npx cowsay oi', 'sed -n 1p x', 'awk 1 x', 'find . -exec rm {} ;']) assert.ok(!liberado(partes(p)[0]), `continua negado (ambiente com as chaves, npx solto, sed/awk/find que rodam comando): ${p}`)
+  for (const p of ['env', 'env | grep -i supabase', 'printenv GH_TOKEN', 'npx cowsay oi', 'sed -n 1p x', 'awk 1 x', 'find . -exec rm {} ;', 'gh api user/keys -X POST']) assert.ok(!liberado(partes(p)[0]), `continua negado (ambiente com as chaves, npx solto, sed/awk/find que rodam comando): ${p}`)
 })
 
 // 4ª rodada do teste de verdade (03/12/2026): a página de privacidade saía com "[e-mail de contato]" e "[CPF/CNPJ]" (a linha não
