@@ -700,7 +700,7 @@ test('as variáveis do Atlas se leem pelo nome (printenv ATLAS_APP), nunca o amb
   const casa = (cmd, r) => (r.endsWith(':*') ? cmd === r.slice(0, -2) || cmd.startsWith(r.slice(0, -2) + ' ') : cmd === r)
   const ok = regras(FERRAMENTAS_LINHA); const nao = regras(FERRAMENTAS_NEGADAS)
   const liberado = (p) => ok.some((r) => casa(p, r)) && !nao.some((r) => casa(p, r))
-  for (const p of ['printenv ATLAS_APP', 'printenv ATLAS_EMAIL_DONO', 'npm init -y', 'pkill -f vite']) assert.ok(liberado(p), p)
+  for (const p of ['printenv ATLAS_APP', 'printenv ATLAS_EMAIL_DONO', 'npm init -y', 'pkill -f vite', 'npm i -D @types/node@22', 'npm i']) assert.ok(liberado(p), p)
   for (const p of ['pkill -f node', 'pkill claude', 'kill -9 1']) assert.ok(!liberado(p), p)
   for (const p of ['printenv', 'printenv GH_TOKEN', 'printenv SUPABASE_ACCESS_TOKEN', 'env']) assert.ok(!liberado(p), p)
   const kit = ['skills/construir/SKILL.md', 'skills/lgpd-basico/SKILL.md', 'agents/despachante.md'].map((f) => fs.readFileSync(path.join(__dirname, '..', '..', '.claude', f), 'utf8')).join('\n')
