@@ -388,16 +388,22 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
   }
   const guardarNoRascunho = (pasta, t) => gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'rascunho', `${t.id}.json`), JSON.stringify(t))
 
-  async function fazerMapa(pasta, nome, relato, est = null) {
+  // Resposta torta do Claude (JSON quebrado ou fora do formato) acontece de vez em quando (autoteste de 03/12/2026): pede de novo
+  // UMA vez antes de mostrar erro ao cliente. Erro de verdade (sem Claude, cota, tempo) não repete.
+  const TORTA = new Set(['resposta-invalida', 'telas-invalidas', 'mapa-invalido'])
+  async function deNovoSeTorta(f) {
+    try { return await f() } catch (e) { if (!e || !TORTA.has(e.message)) throw e; return f() }
+  }
+
+  async function fazerMapa(pasta, nome, relato, est = null, inicio = Date.now()) {
     const textoRelato = typeof relato === 'string' ? relato.slice(0, 20_000) : ''
     andamento.set(pasta, { fase: 'mapeando', mapa: [], telas: [] })
-    const inicio = Date.now()
     relogios.set(pasta, { inicioMs: inicio, lotes: [] })
     try {
       garantirSubpasta(raiz, pasta, 'prototipo')
       gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'obra.json'), JSON.stringify({ nome }))
       if (textoRelato.trim()) gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'relato.md'), `# Relato do cliente\n\n${textoRelato.trim()}\n`)
-      const mapa = mapaDoJson(extrairJson(await disparo.perguntar(pasta, pedidoMapa(nome, est, textoRelato, anexosDaObra(raiz, pasta)), { timeoutMs: 600_000, maxSaida: 2_000_000, tipo: 'protótipo · mapa' }), 'objeto'))
+      const mapa = await deNovoSeTorta(async () => mapaDoJson(extrairJson(await disparo.perguntar(pasta, pedidoMapa(nome, est, textoRelato, anexosDaObra(raiz, pasta)), { timeoutMs: 600_000, maxSaida: 2_000_000, tipo: 'protótipo · mapa' }), 'objeto')))
       gravarAtomico(arqMapa(pasta), JSON.stringify({ versao: 1, telas: mapa }))
       guardarRitmo('mapa', Date.now() - inicio)
       return mapa
@@ -421,9 +427,12 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
       const desenharLote = async (lote, referencia) => {
         const medida = relogio.lotes.find((l) => l.ids === lote) ?? { telas: lote.length, inicioMs: null, fimMs: null }
         medida.inicioMs = Date.now()
-        const r = telasDoJson({ ...extrairJson(await disparo.perguntar(pasta, pedidoLote(nome, est, mapa, lote, referencia, anexosDaObra(raiz, pasta)), { timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · telas' }), 'objeto') })
         const pedidos = new Set(lote.map((t) => t.id))
-        if (!r.telas.every((t) => pedidos.has(t.id))) throw new Error('telas-invalidas') // nada fora do lote
+        const r = await deNovoSeTorta(async () => {
+          const x = telasDoJson({ ...extrairJson(await disparo.perguntar(pasta, pedidoLote(nome, est, mapa, lote, referencia, anexosDaObra(raiz, pasta)), { timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · telas' }), 'objeto') })
+          if (!x.telas.every((t) => pedidos.has(t.id))) throw new Error('telas-invalidas') // nada fora do lote
+          return x
+        })
         for (const t of r.telas) {
           const doMapa = mapa.find((m) => m.id === t.id)
           const html = referencia ? comBase(t.html, cssBase(referencia.html)) : t.html // economia: a base que o Claude não reescreveu
@@ -593,7 +602,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
         if (antes.versoes.length) return antes // nunca refaz por cima
         const nome = String(obraNome ?? '')
         const inicio = Date.now()
-        const mapa = lerMapa(pasta) ?? await fazerMapa(pasta, nome, relato, estiloValido(estilo))
+        const mapa = lerMapa(pasta) ?? await fazerMapa(pasta, nome, relato, estiloValido(estilo), inicio) // o mesmo relógio do mapa às telas
         return fazerPintura(pasta, nome, prepararEstilo(pasta, estilo), mapa, inicio)
       })
     },
