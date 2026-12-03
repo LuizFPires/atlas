@@ -849,9 +849,14 @@ function abrir() {
   session.defaultSession.setPermissionRequestHandler((wc, permissao, ok, detalhes) => ok(permissaoDoApp(permissao) && doApp(wc.getURL()) && doApp((detalhes && detalhes.requestingUrl) || wc.getURL())))
   session.defaultSession.setPermissionCheckHandler((wc, permissao, origem) => permissaoDoApp(permissao) && doApp((wc && wc.getURL()) || '') && String(origem).startsWith('file://'))
   const janela = new BrowserWindow({
-    width: 1100, height: 780, backgroundColor: '#141619', title: 'Atlas', icon: path.join(__dirname, 'icone.png'),
+    // Luiz (03/12/2026): sempre maximizado. Nasce escondida e aparece já ocupando a tela (sem piscar no tamanho pequeno);
+    // 1100 × 780 fica como o tamanho ao "restaurar" pelo botão da janela.
+    width: 1100, height: 780, show: false, backgroundColor: '#141619', title: 'Atlas', icon: path.join(__dirname, 'icone.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
+  janela.once('ready-to-show', () => { janela.maximize(); janela.show() })
+  // Garantia: se a página demorar (computador lento), a janela aparece mesmo assim em 8 s, maximizada.
+  setTimeout(() => { if (!janela.isDestroyed() && !janela.isVisible()) { janela.maximize(); janela.show() } }, 8000).unref()
   janelaPrincipal = janela
   janela.on('closed', () => { navegador.fechar(); janelaPrincipal = null })
   // Links e janelas novas nunca abrem dentro do app nem fora da allowlist.
