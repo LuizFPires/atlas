@@ -71,3 +71,26 @@ test('no fim, diz se o sistema parece para vender a outras empresas (com o porqu
   await ideia.conferir('x', { fim: true })
   assert.match(String(chamadas[0].o.entrada), /"venda"/)
 })
+
+// "O que o Atlas entendeu" (Luiz, 03/12/2026, protótipo aprovado): no fim, uma frase do sistema e, em cada parte, o trecho que o
+// Atlas ouviu (para a pessoa ver de onde ele tirou aquilo).
+test('no fim, devolve a frase do sistema e o trecho ouvido de cada parte, limpos', async () => {
+  const { chamadas, ideia } = montar({
+    cobertos: [{ id: 'problema', resumo: 'Os pedidos chegam pelo WhatsApp e se perdem.', trecho: 'os pedidos chegam pelo WhatsApp e se perdem' }, { id: 'quem', resumo: 'Clientes pelo celular.' }],
+    faltam: [], titulo: 'Orçamentos de drinks', frase: 'Um sistema de orçamentos de drinks: o cliente pede pelo link e a equipe responde com a proposta em PDF.',
+  })
+  const r = await ideia.conferir('os pedidos chegam pelo WhatsApp e se perdem, o cliente pede pelo celular', { fim: true })
+  assert.equal(r.frase, 'Um sistema de orçamentos de drinks: o cliente pede pelo link e a equipe responde com a proposta em PDF.')
+  assert.deepEqual(r.cobertos[0], { id: 'problema', resumo: 'Os pedidos chegam pelo WhatsApp e se perdem.', trecho: 'os pedidos chegam pelo WhatsApp e se perdem' })
+  assert.deepEqual(r.cobertos[1], { id: 'quem', resumo: 'Clientes pelo celular.' })
+  assert.match(String(chamadas[0].o.entrada), /"frase"/)
+  assert.match(String(chamadas[0].o.entrada), /"trecho"/)
+})
+
+test('durante a fala (pausas), não pede frase nem trecho', async () => {
+  const { chamadas, ideia } = montar({ cobertos: [{ id: 'problema', resumo: 'x', trecho: 'y' }], faltam: [], frase: 'z' })
+  const r = await ideia.conferir('algo')
+  assert.equal(r.frase, undefined)
+  assert.equal(r.cobertos[0].trecho, undefined)
+  assert.doesNotMatch(String(chamadas[0].o.entrada), /"frase"/)
+})
