@@ -78,7 +78,7 @@ import { esquecerContas, type ContaNova } from './contas-pedidas'
 import { criarAvisosFixture } from './ponte-avisos'
 import { claudeIndisponivel, criarClaudeFixture, type PonteClaude } from './ponte-claude'
 import { ContextoPlano, usePlanoNoMenu } from './plano-no-menu'
-import { ContextoConectarClaude } from './conectar-claude'
+import { ContextoConectarClaude, ContextoTrocarClaude } from './conectar-claude'
 import { CHAVE_COFRE, criarAtivacaoApi, criarAtivacaoFixture, lerAtivacao, modoFixture, type AtivacaoApi } from './ativacao-api'
 import { fetchPelaPonte } from './ponte-servidor'
 import { tokenDoTextoColado, useTokenDoLink } from './link-instalacao'
@@ -114,8 +114,9 @@ function Obras({ ativo, onNavegar, onFalar, children }: { ativo: IdTela; onNaveg
   const licenca = useContext(ContextoLicenca)
   const plano = useContext(ContextoPlano)
   const conectarClaude = useContext(ContextoConectarClaude)
+  const trocarClaude = useContext(ContextoTrocarClaude)
   return (
-    <Shell ativo={ativo} onNavegar={onNavegar} onFalar={onFalar ?? (() => {})} licenca={licenca?.cartao} plano={plano} onComprar={licenca?.comprar} onTrocarConta={licenca?.trocarConta} onConectarClaude={conectarClaude ?? undefined} topo={<NovaVersao ponte={ponteDoAmbiente()?.atualizacao} />}>
+    <Shell ativo={ativo} onNavegar={onNavegar} onFalar={onFalar ?? (() => {})} licenca={licenca?.cartao} plano={plano} onComprar={licenca?.comprar} onTrocarConta={licenca?.trocarConta} onConectarClaude={conectarClaude ?? undefined} onTrocarClaude={trocarClaude ?? undefined} topo={<NovaVersao ponte={ponteDoAmbiente()?.atualizacao} />}>
       {children ?? (
         <>
           <p className="rotulo">Minhas obras</p>
@@ -412,6 +413,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const pastaAberta = obraAtual?.pasta ?? null
   const progressoDaObra = useMemo(() => (pastaAberta && pontePrototipo.progresso ? () => pontePrototipo.progresso!(pastaAberta) : undefined), [pastaAberta, pontePrototipo])
   const conectarClaude = useCallback(() => { voltarDoClaude.current = tela; setTela(TELA_CLAUDE) }, [tela])
+  // Trocar de conta do Claude: o mesmo login oficial (o Claude Code troca a credencial ao autorizar); o menu relê a conta ao voltar à janela.
+  const trocarClaude = useCallback(() => { void ponteClaude.abrirLogin().catch(() => {}) }, [ponteClaude])
   // Trocar o e-mail do Atlas neste computador (Luiz, 28/11/2026): apaga só a ativação guardada no cofre e o aviso de acesso
   // encerrado, e recomeça na ativação. As obras ficam onde estão (Atlas/Obras).
   const trocarConta = useCallback(() => {
@@ -491,7 +494,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const painelDeAjuda = painelAjuda ? <Ajuda key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} onFechar={() => { setPainelAjuda(null); setFotoCelular(null) }} /> : null
   // Pagou: o cartão já virou "Licença ativa" e a tela de compra some sozinha.
   const compra = emailCompra && !licencaNoApp.pagou ? <ComprarAtlas aberto email={emailCompra} onFechar={() => setEmailCompra(null)} iniciar={iniciarCompraPeloApp} abrirPagamento={abrirPagamento} onPagamentoAberto={licencaNoApp.esperarPagamento} /> : null
-  const com = (n: ReactNode) => <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{compra}{painelDeAjuda ? null : <StatusVoz />}</ContextoLicenca.Provider></ContextoPlano.Provider></ContextoConectarClaude.Provider></ProvedorIdioma>
+  const com = (n: ReactNode) => <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoTrocarClaude.Provider value={trocarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{compra}{painelDeAjuda ? null : <StatusVoz />}</ContextoLicenca.Provider></ContextoPlano.Provider></ContextoTrocarClaude.Provider></ContextoConectarClaude.Provider></ProvedorIdioma>
   // Cortesia/teste vencido: nada funciona, nenhum menu, nenhuma Ajuda. Só o aviso e a compra (que fecha sozinha ao pagar).
   if (licencaNoApp.encerrado && tela !== TELA_ATIVACAO) {
     return <>{<AcessoEncerrado encerrado={licencaNoApp.encerrado} onComprar={abrirCompra} onTrocarConta={trocarConta} />}{compra}</>

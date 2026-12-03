@@ -40,7 +40,9 @@ type Props = {
   /** Sem este dado (ou com licença paga) a lateral mostra "Licença ativa". Nunca inventar prazo aqui. */
   licenca?: LicencaNoMenu
   /** O que o app leu do Claude do cliente (assinatura). Sem leitura, o cartão não aparece. */
-  plano?: { valor: string; sub: string } | null
+  plano?: { valor: string; sub: string; conta?: string } | null
+  /** Claude conectado: "Trocar de conta do Claude" (com confirmação) abre o login oficial do Claude para entrar em outra conta. */
+  onTrocarClaude?: () => void
   /** Claude não conectado: o cartão do plano ganha o botão "Conectar o Claude". */
   onConectarClaude?: () => void
   /** Com teste/cortesia: abre a compra de dentro do Atlas. Sem ele o botão não aparece. */
@@ -53,16 +55,33 @@ type Props = {
 }
 
 /** Menu lateral sempre escuro, com um botão fixo só: "Falar com o Atlas" (abre a Ajuda já ouvindo; decisão no PLAN, M13). */
-export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, onTrocarConta, onConectarClaude, topo, children }: Props) {
+export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, onTrocarConta, onConectarClaude, onTrocarClaude, topo, children }: Props) {
   const [trocando, setTrocando] = useState(false)
+  const [trocandoClaude, setTrocandoClaude] = useState(false)
   // "Usar outro e-mail" vale para licença ativa, teste e cortesia (Luiz, 28/11/2026). A confirmação abre no meio da tela:
   // dentro do menu ela ficava espremida e cortada embaixo.
   useEffect(() => {
-    if (!trocando) return
-    const sair = (e: KeyboardEvent) => { if (e.key === 'Escape') setTrocando(false) }
+    if (!trocando && !trocandoClaude) return
+    const sair = (e: KeyboardEvent) => { if (e.key === 'Escape') { setTrocando(false); setTrocandoClaude(false) } }
     window.addEventListener('keydown', sair)
     return () => window.removeEventListener('keydown', sair)
-  }, [trocando])
+  }, [trocando, trocandoClaude])
+  // Trocar a conta do Claude (Eduardo/Luiz, 03/12/2026): qualquer conta do Claude serve, o Atlas não confere de quem é.
+  // O login é o oficial do Claude Code (abre o navegador); a conta nova vale a partir da próxima etapa das obras.
+  const janelaTrocarClaude = onTrocarClaude && trocandoClaude ? createPortal(
+    <div className="at-trocar__fundo" onClick={() => setTrocandoClaude(false)}>
+      <div className="at-trocar" role="dialog" aria-modal="true" aria-labelledby="at-trocar-claude-tit" onClick={(e) => e.stopPropagation()}>
+        <h2 id="at-trocar-claude-tit">Trocar de conta do Claude?</h2>
+        <p>O navegador abre na página do Claude. Entre na conta que você quer usar e toque em Autorizar. Se a página abrir na conta de agora, saia dela ali mesmo e entre na outra.</p>
+        <p>As obras continuam: as próximas etapas já usam a conta nova, e obra parada por cota volta sozinha se a conta nova tiver cota.</p>
+        <div className="at-trocar__acoes">
+          <Botao onClick={() => { setTrocandoClaude(false); onTrocarClaude() }} autoFocus>Abrir o Claude</Botao>
+          <Botao variante="secundario" onClick={() => setTrocandoClaude(false)}>Não</Botao>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  ) : null
   const trocarConta = onTrocarConta ? <button type="button" className="at-licenca__trocar" onClick={() => setTrocando(true)}>Usar outro e-mail</button> : null
   const janelaTrocar = onTrocarConta && trocando ? createPortal(
     <div className="at-trocar__fundo" onClick={() => setTrocando(false)}>
@@ -110,6 +129,8 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, on
               <span className="rotulo at-plano__rotulo">Plano Claude</span>
               <span className="at-plano__valor">{plano.valor}</span>
               <span className="at-plano__sub">{plano.sub}</span>
+              {plano.conta && <span className="at-plano__conta" title={plano.conta}>{plano.conta}</span>}
+              {plano.valor !== 'Não conectado' && onTrocarClaude && <button type="button" className="at-plano__trocar" onClick={() => setTrocandoClaude(true)}>Trocar de conta do Claude</button>}
               {plano.valor === 'Não conectado' && onConectarClaude && <button type="button" className="at-plano__conectar" onClick={onConectarClaude}>Conectar o Claude</button>}
             </div>
           )}
@@ -132,6 +153,7 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, on
         </div>
       </aside>
       {janelaTrocar}
+      {janelaTrocarClaude}
       <main className="at-conteudo">{topo}{children}</main>
     </div>
   )
