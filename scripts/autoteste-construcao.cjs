@@ -182,10 +182,11 @@ async function principal() {
     return r
   }
   const supabase = (args, o = {}) => rodarProcesso('supabase', args, { env: envMinimo({ ...(o.env || {}) }), cwd: o.cwd, timeoutMs: o.timeoutMs || 300_000 })
-  const posobra = require('../app/adaptadores/posobra.cjs').criarPosObra({ raiz, disparo: disparoLeve, construcao, licenca: { verificar: async () => ({ ok: true }) } })
+  const gitObra = (args, { cwd } = {}) => rodarProcesso('git', args, { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1', GH_TOKEN: S.gh }), cwd, timeoutMs: 60_000 })
+  let posobra = null // criado depois do noAr (o "Publicar agora" usa o mesmo Colocar no ar)
   const noAr = criarNoAr({
     raiz, cofre, vercel, supabase,
-    git: (args, { cwd } = {}) => rodarProcesso('git', args, { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1' }), cwd, timeoutMs: 15_000 }),
+    git: gitObra,
     apiSupabase: (m, c, corpo, token) => pedirApiSupabase(m, c, corpo, token),
     authSupabase: (ref, m, c, corpo, chave) => pedirAuthSupabase(ref, m, c, corpo, chave),
     sondar: (url) => sondarSite(url),
@@ -194,7 +195,33 @@ async function principal() {
     corrigir: async (p, achados) => posobra.executar(p, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }),
     linhaRodando: (p) => construcao.linha.rodando(p),
   })
+  posobra = require('../app/adaptadores/posobra.cjs').criarPosObra({ raiz, disparo: disparoLeve, construcao, git: gitObra, noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, licenca: { verificar: async () => ({ ok: true }) } })
 
+  // A linha roda e o Atlas faz o papel do vigia e do cliente ("precisa de você": escolhe a recomendada, como na tela).
+  // Guarda o que a linha disse e as opções que ofereceu: pedir login/senha ao cliente é falha (Guilherme, 03/12/2026).
+  const falasDaLinha = []
+  async function rodarLinha(rotulo) {
+    const inicio = Date.now()
+    const historico = []
+    let religadas = 0
+    await tempo(rotulo, async () => {
+      for (;;) {
+        while (construcao.linha.rodando(pasta)) {
+          if (Date.now() - inicio > LIMITE_LINHA_MS) { construcao.linha.parar(pasta); historico.push('passou do tempo-limite'); return }
+          await esperar(15_000)
+        }
+        const fim = construcao.linha.ultimoFim(pasta) || {}
+        historico.push(`${fim.motivo || '?'} (${pctDoPlan()}%)`)
+        falasDaLinha.push([fim.fala || '', ...(Array.isArray(fim.opcoes) ? fim.opcoes.map((o) => `${o && o.rotulo} ${o && o.explica}`) : [])].join(' | '))
+        console.log(`   turno terminou: ${fim.motivo} · PLAN ${pctDoPlan()}%${fim.fala ? ` · "${String(fim.fala).slice(0, 300)}"` : ''}`)
+        if (pctDoPlan() >= 100 || fim.motivo === 'cota' || religadas >= 4 || Date.now() - inicio > LIMITE_LINHA_MS) return
+        religadas++
+        const op = Array.isArray(fim.opcoes) ? (fim.opcoes.find((o) => o && o.recomendada) || fim.opcoes[0]) : null
+        construcao.linha.religar(pasta, op && op.rotulo ? { decisao: op.rotulo } : {})
+      }
+    })
+    return { historico }
+  }
   const pctDoPlan = () => { try { return lerPlanoDoTexto(fs.readFileSync(path.join(raiz, pasta, 'PLAN.md'), 'utf8')).pct } catch { return 0 } }
   let falhou = false
   try {
@@ -219,25 +246,7 @@ async function principal() {
     const caps = plano && Array.isArray(plano.capacidades) ? plano.capacidades : ['lgpd-basico']
     linhasResumo.push(`  - capacidades: ${caps.join(', ')}`)
     await construcao.iniciar(pasta, 'Barbearia do teste', 'automatico', etapasDoTeste(), null, caps)
-    const inicio = Date.now()
-    const historico = []
-    let religadas = 0
-    await tempo('construção', async () => {
-      for (;;) {
-        while (construcao.linha.rodando(pasta)) {
-          if (Date.now() - inicio > LIMITE_LINHA_MS) { construcao.linha.parar(pasta); historico.push('passou do tempo-limite'); return }
-          await esperar(15_000)
-        }
-        const fim = construcao.linha.ultimoFim(pasta) || {}
-        historico.push(`${fim.motivo || '?'} (${pctDoPlan()}%)`)
-        console.log(`   turno terminou: ${fim.motivo} · PLAN ${pctDoPlan()}%${fim.fala ? ` · "${String(fim.fala).slice(0, 300)}"` : ''}`)
-        if (pctDoPlan() >= 100 || fim.motivo === 'cota' || religadas >= 4 || Date.now() - inicio > LIMITE_LINHA_MS) return
-        religadas++
-        // "precisa de você": o cliente escolhe a opção recomendada, como faria na tela.
-        const op = Array.isArray(fim.opcoes) ? (fim.opcoes.find((o) => o && o.recomendada) || fim.opcoes[0]) : null
-        construcao.linha.religar(pasta, op && op.rotulo ? { decisao: op.rotulo } : {})
-      }
-    })
+    const { historico } = await rodarLinha('construção')
     const fim = construcao.linha.ultimoFim(pasta) || {}
     ok('A linha construiu a obra até 100%', pctDoPlan() >= 100, `${historico.join(' → ')}`)
     if (negados.size) {
@@ -272,6 +281,49 @@ async function principal() {
     console.log('   passos:', JSON.stringify(e.passos), e.erro ? `erro: ${JSON.stringify(e.erro)}` : '', e.achados && e.achados.length ? `achados: ${e.achados.join(' | ')}` : '', e.avisos && e.avisos.length ? `avisos: ${e.avisos.join(' | ')}` : '')
     for (const passo of e.passos || []) if (['vistoria', 'banco', 'publicar', 'teste'].includes(passo.id)) ok(`Colocar no ar · ${passo.id}`, passo.estado === 'feito', passo.estado === 'atencao' && passo.id === 'vistoria' ? `vistoria reprovou: ${(e.achados || []).join(' | ')}` : passo.estado === 'erro' && e.erro ? `${e.erro.motivo}${e.erro.detalhe ? `: ${e.erro.detalhe}` : ''}` : passo.estado)
     ok('O sistema está no ar e responde', e.fase === 'noar' && !!e.endereco, e.endereco || e.fase)
+    if (e.fase !== 'noar') throw new Error('nao-publicou')
+
+    // 5. Depois de publicado (as correções de 03/12 à tarde): o cliente pede uma mudança numa tela que só abre com login.
+    //    O fiscal precisa entrar com uma conta de teste criada na hora (nunca pedir login ao cliente) e apagar no fim;
+    //    depois o "Publicar agora" tem de subir a main do GitHub (a linha faz o merge lá), não uma versão velha do computador.
+    const dirObra = path.join(raiz, pasta)
+    try {
+      await posobra.executar(pasta, { tipo: 'mudanca', texto: 'Na agenda do dia, mostre o serviço ao lado do nome do cliente (por exemplo: "João · Corte").' }, { entendi: 'Você quer ver o serviço ao lado do nome na agenda. Vou:', passos: ['Mostrar o serviço ao lado do nome de cada horário na agenda do dia'], minutos: 15 })
+    } catch (x) { ok('Pedir mudança com o sistema no ar', false, x && x.message) }
+    const pos = await rodarLinha('pedido de mudança')
+    ok('A mudança pedida foi construída', pctDoPlan() >= 100, pos.historico.join(' → '))
+    const pediuLogin = falasDaLinha.filter((f) => /credencia|\blogins?\b|\bsenhas?\b/i.test(f) && /(passe|mande|envie|informe|dar|me d[êe]|forne[çc]a|preciso d)/i.test(f))
+    ok('A linha nunca pediu login ou senha ao cliente', pediuLogin.length === 0, pediuLogin.join(' || ').slice(0, 300))
+    const relatorios = []
+    const varrer = (d) => { try { for (const n of fs.readdirSync(d, { withFileTypes: true })) { const c = path.join(d, n.name); if (n.isDirectory()) varrer(c); else if (n.name === 'relatorio.json') relatorios.push(c) } } catch { /* sem pasta */ } }
+    varrer(path.join(dirObra, '.atlas', 'ao-vivo'))
+    const rels = relatorios.map((r) => { try { return JSON.parse(fs.readFileSync(r, 'utf8')) } catch { return null } }).filter(Boolean)
+    const comConta = rels.filter((r) => (r.passos || []).some((x) => /conta de teste/.test(x.desc || '')))
+    ok('O fiscal abriu o sistema de verdade e entrou com conta de teste', comConta.length > 0, `${rels.length} testes ao vivo; ${comConta.length} com conta de teste${rels.find((r) => r.semConta) ? `; sem conta: ${rels.find((r) => r.semConta).semConta}` : ''}`)
+    const reg = (() => { try { return JSON.parse(fs.readFileSync(path.join(dirObra, '.atlas', 'no-ar.json'), 'utf8')) } catch { return {} } })()
+    try {
+      const chaves = json(await sb('GET', `/v1/projects/${reg.ref}/api-keys?reveal=true`))
+      const sec = (Array.isArray(chaves) ? chaves : []).find((k) => k && (k.type === 'secret' || k.name === 'service_role'))
+      const us = sec ? json(await pedir({ host: `${reg.ref}.supabase.co`, metodo: 'GET', caminho: '/auth/v1/admin/users?per_page=200', cabecalhos: { apikey: sec.api_key, Authorization: `Bearer ${sec.api_key}` } })) : null
+      const lista = Array.isArray(us) ? us : (us && us.users) || []
+      const sobras = lista.filter((u) => /^teste-atlas-/.test(u.email || ''))
+      ok('Nenhuma conta de teste ficou no banco do cliente', !!sec && sobras.length === 0, sec ? `${lista.length} contas no banco; ${sobras.length} de teste` : 'não li a chave do banco')
+    } catch (x) { ok('Nenhuma conta de teste ficou no banco do cliente', false, x && x.message) }
+
+    // "Publicar agora": a produção tem de ficar com o mesmo commit da main do GitHub.
+    const mainGh = json(await gh('GET', `/repos/${login}/${pasta}/commits/main`))
+    try { await posobra.publicarAgora(pasta, pasta) } catch (x) { ok('Publicar agora', false, x && x.message) }
+    let ep = noAr.estado(pasta)
+    await tempo('publicar agora', async () => { const t0 = Date.now(); await esperar(5000); ep = noAr.estado(pasta); while (ep.fase === 'rodando' && Date.now() - t0 < 30 * 60_000) { await esperar(10_000); ep = noAr.estado(pasta) } })
+    ok('Publicar agora terminou no ar', ep.fase === 'noar', ep.fase + (ep.erro ? `: ${JSON.stringify(ep.erro)}` : ''))
+    // A versão publicada: a que o Atlas registrou ao publicar (.atlas/no-ar.json) ou, sem ela, a que a Vercel informa.
+    const regDepois = (() => { try { return JSON.parse(fs.readFileSync(path.join(dirObra, '.atlas', 'no-ar.json'), 'utf8')) } catch { return {} } })()
+    const deps = json(await vc('GET', `/v6/deployments?app=${pasta}&target=production&limit=1`))
+    const dep = deps && Array.isArray(deps.deployments) ? deps.deployments[0] : null
+    const shaProd = regDepois.commit || (dep && dep.meta ? (dep.meta.gitCommitSha || dep.meta.githubCommitSha) : null)
+    ok('A produção ficou com a main do GitHub (não uma versão velha)', !!mainGh && !!shaProd && shaProd === mainGh.sha, `produção ${shaProd ? shaProd.slice(0, 7) : '?'} · main ${mainGh && mainGh.sha ? mainGh.sha.slice(0, 7) : '?'}`)
+    const site = await sondarSite(e.endereco).catch(() => null)
+    ok('O sistema continua respondendo depois do Publicar agora', !!site && site.status >= 200 && site.status < 400, site ? `status ${site.status}` : 'sem resposta')
   } catch (x) {
     falhou = true
     if (!checks.length || checks.every(Boolean)) ok('O teste chegou ao fim', false, x && x.message)
