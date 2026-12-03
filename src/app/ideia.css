@@ -60,3 +60,66 @@
 /* Luiz (29/11/2026): todos os tópicos iguais, só um guia de leitura; o verde aparece só no que já foi contado. */
 .at-ideia__topico[data-estado='depois'] b { color: var(--text); font-weight: 600; }
 .at-ideia__topico .at-ideia__dica { font-size: 12.5px; line-height: 1.4; }
+
+/* Ideia falada (Luiz, 03/12/2026; protótipo "O que o Atlas entendeu" aprovado). Microfone grande, sem o texto aparecendo. */
+.at-ideia__falar { align-items: center; justify-content: center; gap: 22px; padding: 32px; text-align: center; }
+.at-ideia__micgrande { width: 168px; height: 168px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--lime); color: var(--on-lime); box-shadow: 0 0 0 10px color-mix(in srgb, var(--lime) 16%, transparent); animation: at-ideia-pulsa 1.8s infinite; }
+.at-ideia__micgrande:focus-visible { outline: 3px solid var(--text); outline-offset: 4px; }
+.at-ideia__micgrande:disabled { opacity: .45; cursor: default; animation: none; }
+.at-ideia__micgrande--on { background: var(--text); animation: none; box-shadow: 0 0 0 10px color-mix(in srgb, var(--text) 10%, transparent); }
+.at-ideia__parar { width: 54px; height: 54px; border-radius: 12px; background: var(--bg, #141619); }
+@keyframes at-ideia-pulsa { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lime) 45%, transparent); } 50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--lime) 0%, transparent); } }
+.at-ideia__falando { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 540px; }
+.at-ideia__falando b { font-size: 21px; font-weight: 600; }
+.at-ideia__falando span { font-size: 15px; line-height: 1.5; color: var(--mute); }
+.at-ideia__tempo { font: 500 28px var(--font-mono); letter-spacing: .04em; }
+.at-ideia__onda { display: flex; align-items: center; gap: 5px; height: 40px; }
+.at-ideia__onda i { width: 6px; height: 40px; border-radius: 3px; background: var(--lime); transform: scaleY(.25); animation: at-ideia-onda .9s ease-in-out infinite; }
+@keyframes at-ideia-onda { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+.at-ideia__link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--mute); font: 500 15px var(--font-text); text-decoration: underline; cursor: pointer; }
+.at-ideia__link:hover { color: var(--text); }
+.at-ideia__espaco { flex: 1; }
+/* A espera, por etapas reais. */
+.at-ideia__espera { width: min(560px, 100%); margin: 8vh auto 0; display: flex; flex-direction: column; gap: 22px; }
+.at-ideia__espera h1 { font-size: 28px; }
+.at-ideia__etapas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.at-ideia__etapa { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-b); }
+.at-ideia__etapa > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.at-ideia__etapa b { font-size: 17px; font-weight: 600; }
+.at-ideia__etapa > span:last-child > span { font-size: 14px; color: var(--mute); }
+.at-ideia__etapa[data-estado='depois'] b { color: var(--mute); }
+.at-ideia__etapa[data-estado='agora'] { border-color: var(--lime); }
+.at-ideia__etapa-bola { width: 30px; height: 30px; flex-shrink: 0; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--line); display: grid; place-items: center; color: var(--on-lime); }
+.at-ideia__etapa[data-estado='agora'] .at-ideia__etapa-bola { border-top-color: var(--lime); animation: at-ideia-gira .9s linear infinite; }
+.at-ideia__etapa[data-estado='feito'] .at-ideia__etapa-bola { background: var(--lime); border-color: var(--lime); }
+@keyframes at-ideia-gira { to { transform: rotate(360deg); } }
+/* O que o Atlas entendeu. */
+.at-ideia--entendeu { gap: 16px; }
+.at-ideia__topo-acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.at-ideia__texto { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--card-b); background: var(--input); display: flex; flex-direction: column; gap: 6px; }
+.at-ideia__texto p { margin: 0; font-size: 15px; line-height: 1.6; max-height: 160px; overflow-y: auto; white-space: pre-wrap; }
+.at-ideia__frase { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-radius: 16px; background: var(--soft); border: 1px solid var(--lime); }
+.at-ideia__frase > div { display: flex; flex-direction: column; gap: 3px; }
+.at-ideia__frase b { font-size: 18px; font-weight: 600; line-height: 1.4; }
+.at-ideia__frase-ico { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--lime); color: var(--on-lime); display: grid; place-items: center; }
+.at-ideia__partes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.at-ideia__parte, .at-ideia__faltou { border-radius: 16px; border: 1px solid var(--card-b); background: var(--card); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.at-ideia__parte p { margin: 0; font-size: 15px; line-height: 1.5; flex: 1; }
+.at-ideia__parte--corrigida { border-color: color-mix(in srgb, var(--lime) 45%, var(--card-b)); }
+.at-ideia__parte--editando { border-color: var(--lime); }
+.at-ideia__parte .at-ideia__rotulo { display: flex; align-items: center; gap: 8px; }
+.at-ideia__selo { margin-left: auto; padding: 2px 7px; border-radius: 6px; background: var(--lime); color: var(--on-lime); font-style: normal; font-weight: 600; }
+.at-ideia__ouvi { font-size: 12px; line-height: 1.4; color: var(--mute); }
+.at-ideia__corrigir { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 13px var(--font-text); cursor: pointer; }
+.at-ideia__parte-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.at-ideia__pendentes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.at-ideia__faltou { border-color: var(--ambar, #F2B84B); }
+.at-ideia__faltou > b { font-size: 16px; }
+.at-ideia__faltou--ok { border-color: color-mix(in srgb, var(--lime) 45%, var(--card-b)); }
+.at-ideia__decidido { margin: 0; font-size: 15px; line-height: 1.5; }
+.at-ideia__escolha { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 14px var(--font-text); cursor: pointer; }
+.at-ideia__escolha--on { border-color: var(--lime); background: var(--soft); }
+.at-ideia__fim { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.at-ideia__fim .at-ideia__dica { flex: 1; text-align: right; }
+@media (prefers-reduced-motion: reduce) { .at-ideia__micgrande, .at-ideia__onda i, .at-ideia__etapa-bola { animation: none !important; } }
+.at-ideia__faltou .at-ideia__link, .at-ideia__parte .at-ideia__link { align-self: flex-start; }
