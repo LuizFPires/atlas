@@ -1,0 +1,35 @@
+# Medição da voz (Luiz, 03/12/2026): 5 minutos de fala em português passando pelo mesmo caminho do Atlas num computador sem placa
+# de vídeo. Grátis (não usa o Claude). Roda quando mandar, ou num push para a branch medir-voz.
+name: Medir a voz
+on:
+  workflow_dispatch:
+  push:
+    branches: [medir-voz]
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q edge-tts
+      - name: 5 minutos de fala natural em português (um parágrafo por vez, com respiro entre eles)
+        run: |
+          mkdir -p falas
+          i=0
+          while IFS= read -r p; do
+            [ -z "$p" ] && continue
+            i=$((i+1))
+            edge-tts --voice pt-BR-AntonioNeural --rate=-8% --text "$p" --write-media "falas/$(printf %02d $i).mp3"
+          done < scripts/medir-voz/fala.txt
+          ffmpeg -loglevel error -f lavfi -i anullsrc=r=16000:cl=mono -t 2 falas/pausa.wav
+          : > lista.txt
+          for f in falas/[0-9]*.mp3; do echo "file '$f'" >> lista.txt; echo "file 'falas/pausa.wav'" >> lista.txt; done
+          ffmpeg -loglevel error -f concat -safe 0 -i lista.txt -ar 16000 -ac 1 -f f32le fala.f32
+          echo "Duração: $(( $(stat -c %s fala.f32) / 4 / 16000 )) s"
+      - name: Medir (tempo real da fala)
+        run: node --experimental-strip-types scripts/medir-voz/medir.mjs fala.f32 scripts/medir-voz/fala.txt --threads=2
