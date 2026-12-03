@@ -691,3 +691,18 @@ test('a linha recebe o e-mail do dono (contato da página de privacidade) pelo a
     assert.equal(m.chamadas[0].o.env.ATLAS_EMAIL_DONO, undefined, String(ruim))
   }
 })
+
+// 5ª rodada (03/12/2026): "echo ATLAS=$ATLAS_APP" é negado pelo Claude Code ($ no comando) e o despachante parava no 1º passo.
+// Ler a variável do Atlas pelo nome exato passa; listar o ambiente inteiro (com as chaves das contas) continua negado.
+test('as variáveis do Atlas se leem pelo nome (printenv ATLAS_APP), nunca o ambiente inteiro; npm init liberado', () => {
+  const { FERRAMENTAS_LINHA, FERRAMENTAS_NEGADAS } = require('./construcao.cjs')
+  const regras = (s) => s.split(',').filter((r) => r.startsWith('Bash(')).map((r) => r.slice(5, -1))
+  const casa = (cmd, r) => (r.endsWith(':*') ? cmd === r.slice(0, -2) || cmd.startsWith(r.slice(0, -2) + ' ') : cmd === r)
+  const ok = regras(FERRAMENTAS_LINHA); const nao = regras(FERRAMENTAS_NEGADAS)
+  const liberado = (p) => ok.some((r) => casa(p, r)) && !nao.some((r) => casa(p, r))
+  for (const p of ['printenv ATLAS_APP', 'printenv ATLAS_EMAIL_DONO', 'npm init -y']) assert.ok(liberado(p), p)
+  for (const p of ['printenv', 'printenv GH_TOKEN', 'printenv SUPABASE_ACCESS_TOKEN', 'env']) assert.ok(!liberado(p), p)
+  const kit = ['skills/construir/SKILL.md', 'skills/lgpd-basico/SKILL.md', 'agents/despachante.md'].map((f) => fs.readFileSync(path.join(__dirname, '..', '..', '.claude', f), 'utf8')).join('\n')
+  assert.ok(!/`[^`]*\$[A-Z_]{3,}[^`]*`/.test(kit), 'o kit não manda rodar comando com $VARIAVEL')
+  assert.match(kit, /printenv ATLAS_APP/)
+})
