@@ -288,7 +288,7 @@ async function principal() {
     //    depois o "Publicar agora" tem de subir a main do GitHub (a linha faz o merge lá), não uma versão velha do computador.
     const dirObra = path.join(raiz, pasta)
     try {
-      await posobra.executar(pasta, { tipo: 'mudanca', texto: 'Na agenda do dia, mostre o serviço ao lado do nome do cliente (por exemplo: "João · Corte").' }, { entendi: 'Você quer ver o serviço ao lado do nome na agenda. Vou:', passos: ['Mostrar o serviço ao lado do nome de cada horário na agenda do dia'], minutos: 15 })
+      await posobra.executar(pasta, { tipo: 'mudar', texto: 'Na agenda do dia, mostre o serviço ao lado do nome do cliente (por exemplo: "João · Corte").' }, { entendi: 'Você quer ver o serviço ao lado do nome na agenda. Vou:', passos: ['Mostrar o serviço ao lado do nome de cada horário na agenda do dia'], minutos: 15 })
     } catch (x) { ok('Pedir mudança com o sistema no ar', false, x && x.message) }
     const pos = await rodarLinha('pedido de mudança')
     ok('A mudança pedida foi construída', pctDoPlan() >= 100, pos.historico.join(' → '))
