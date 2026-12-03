@@ -37,6 +37,10 @@ function dataISO(s) {
   if (isNaN(d)) { console.error(`Data inválida: ${s}. Use AAAA-MM-DDTHH:MM.`); process.exit(1); }
   return d.toISOString();
 }
+// A Vercel que não publica a main sozinha (autor dos commits, TEAM_ACCESS_REQUIRED, projeto sem repositório) não se resolve esperando:
+// a própria linha publica a main (veja .claude/skills/construir/ocorrencias.md). Por isso ela é sempre "vencida" (Guilherme, 03/12/2026).
+// O mesmo filtro está em app/adaptadores/vigia.cjs (VERCEL_SEM_ESPERA).
+const semEspera = o => /vercel/i.test(String(o.servico || '')) && !/limite/i.test(String(o.motivo || '')) && /team_?access|must have access|autor|author|bloquead|n[aã]o publica|sem reposit[oó]rio|reposit[oó]rio ligado/i.test(String(o.motivo || ''));
 const hora = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'sem horário';
 const linha = o => `#${o.id} [${o.servico}] ${o.motivo} → quando liberar: ${o.acao} · libera: ${hora(o.liberar_em)} · bloqueia: ${o.bloqueia.join(', ') || 'nada'} · tentativas: ${o.tentativas.length}`;
 
@@ -64,7 +68,7 @@ switch (cmd) {
     break;
   case 'vencidas': {
     const agora = Date.now();
-    const v = abertas.filter(o => !o.liberar_em || new Date(o.liberar_em).getTime() <= agora);
+    const v = abertas.filter(o => semEspera(o) || !o.liberar_em || new Date(o.liberar_em).getTime() <= agora);
     console.log(v.length ? v.map(linha).join('\n') : 'Nenhuma ocorrência vencida.');
     break;
   }

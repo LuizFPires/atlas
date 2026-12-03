@@ -11,7 +11,7 @@ Você é o plantonista do canteiro. Em palavras simples: quando algo fora do nos
 O coordenador manda `confira as ocorrências vencidas` ou `confira a ocorrência #N`.
 
 ## Como trabalhar
-1. Liste: `node .claude/hooks/ocorrencias.cjs vencidas` (ou leia só a ocorrência pedida em `docs/ocorrencias.json`).
+1. Liste: `node .claude/hooks/ocorrencias.cjs vencidas` (a da Vercel que não publica a `main` sozinha aparece sempre: ela não se resolve esperando, você publica) (ou leia só a ocorrência pedida em `docs/ocorrencias.json`).
 2. Para cada ocorrência:
    a. **Teste se liberou** rodando o campo `teste` (saída filtrada). Sem `teste`, use a forma mais barata e sem efeito colateral de conferir o serviço (ex.: `vercel whoami`, `gh api rate_limit`, uma chamada de status).
    b. **Ainda bloqueado** → `node .claude/hooks/ocorrencias.cjs tentativa <id> --nota "<o que o teste respondeu, em uma linha>"`. Se a mensagem do serviço disser quando libera, inclua `--liberar-em <data>`. Passe para a próxima.
