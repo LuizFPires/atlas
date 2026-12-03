@@ -51,6 +51,16 @@ const RAIO = 50
 export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
   const [z, setZ] = useState(1) // índice em ZOOMS: começa em 40%
   const zoom = ZOOMS[z]
+  // Luiz (03/12/2026): celular e computador misturados se sobrepunham no "Ver todas". Com os dois, uma aba para cada;
+  // a tela guarda o número de sempre (o do protótipo inteiro), para o "TELA 41" do pedido continuar o mesmo.
+  const numeradas = telas.map((t, i) => ({ t, n: i + 1, pc: aparelhoDaTela(t) === 'computador' }))
+  const nPc = numeradas.filter((x) => x.pc).length
+  const nCel = numeradas.length - nPc
+  const dosDois = nPc > 0 && nCel > 0
+  const [aba, setAba] = useState<'celular' | 'computador' | null>(null)
+  const abaVista = aba ?? (nPc > nCel ? 'computador' : 'celular')
+  const vistas = dosDois ? numeradas.filter((x) => x.pc === (abaVista === 'computador')) : numeradas
+  const soPc = vistas.length > 0 && vistas.every((x) => x.pc)
   const { visivel, guardar } = useTelasVisiveis(telas.map((t) => t.id))
   // "Ver todas" (P4 aprovado): o quadro ocupa a janela inteira, as telas em grade, no menor tamanho.
   const [cheia, setCheia] = useState(false)
@@ -76,11 +86,21 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
         {cheia
           ? <button type="button" className="at-quadro__todas" aria-label="Fechar a tela cheia" title="Fechar (Esc)" onClick={fecharCheia}><Icone nome="x" tamanho={16} /><span>Fechar</span></button>
           : <button type="button" className="at-quadro__todas" aria-label="Ver todas as telas em tela cheia" title="Ver todas as telas em tela cheia" onClick={abrirCheia}><span>Ver todas</span></button>}
-        {cheia && <em className="at-quadro__conta">{telas.length} {telas.length === 1 ? 'tela' : 'telas'}</em>}
+        {cheia && <em className="at-quadro__conta">{vistas.length} {vistas.length === 1 ? 'tela' : 'telas'}</em>}
       </div>
-      <ol className="at-quadro__palco" style={{ ["--col" as string]: `${Math.round(LARGURA_CELULAR * zoom + 2 * (BORDA * zoom + 4))}px` }}>
-        {telas.map((t, i) => {
-          const pc = aparelhoDaTela(t) === 'computador'
+      {dosDois && (
+        <div className="at-proto__abas-vivo at-quadro__abas" role="tablist" aria-label="Telas por aparelho">
+          {(['celular', 'computador'] as const).map((a) => (
+            <button key={a} type="button" role="tab" aria-selected={a === abaVista} className={`at-proto__aparelho ${a === abaVista ? 'at-proto__aparelho--on' : ''}`} onClick={() => setAba(a)}>
+              <Icone nome={a === 'celular' ? 'celular' : 'computador'} tamanho={18} />
+              <span>{a === 'celular' ? `Celular · ${nCel}` : `Computador · ${nPc}`}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <ol className="at-quadro__palco" style={{ ["--col" as string]: `${Math.round(soPc ? LARGURA_COMPUTADOR * zoom : LARGURA_CELULAR * zoom + 2 * (BORDA * zoom + 4))}px` }}>
+        {vistas.map(({ t, n, pc }) => {
+          const i = n - 1
           const w = pc ? LARGURA_COMPUTADOR : LARGURA_CELULAR
           const h = pc ? ALTURA_COMPUTADOR : ALTURA_CELULAR
           const perto = visivel(t.id)
