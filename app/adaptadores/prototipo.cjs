@@ -388,10 +388,9 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
   }
   const guardarNoRascunho = (pasta, t) => gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'rascunho', `${t.id}.json`), JSON.stringify(t))
 
-  async function fazerMapa(pasta, nome, relato, est = null) {
+  async function fazerMapa(pasta, nome, relato, est = null, inicio = Date.now()) {
     const textoRelato = typeof relato === 'string' ? relato.slice(0, 20_000) : ''
     andamento.set(pasta, { fase: 'mapeando', mapa: [], telas: [] })
-    const inicio = Date.now()
     relogios.set(pasta, { inicioMs: inicio, lotes: [] })
     try {
       garantirSubpasta(raiz, pasta, 'prototipo')
@@ -593,7 +592,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
         if (antes.versoes.length) return antes // nunca refaz por cima
         const nome = String(obraNome ?? '')
         const inicio = Date.now()
-        const mapa = lerMapa(pasta) ?? await fazerMapa(pasta, nome, relato, estiloValido(estilo))
+        const mapa = lerMapa(pasta) ?? await fazerMapa(pasta, nome, relato, estiloValido(estilo), inicio) // o mesmo relógio do mapa às telas
         return fazerPintura(pasta, nome, prepararEstilo(pasta, estilo), mapa, inicio)
       })
     },
