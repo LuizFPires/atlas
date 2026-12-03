@@ -174,7 +174,13 @@ async function principal() {
   })
 
   let vercelUsada = false
-  const vercel = (args, o = {}) => { vercelUsada = true; return rodarProcesso('vercel', [...args, '--token', S.vercel], { env: envMinimo({ ...(o.env || {}) }), cwd: o.cwd, timeoutMs: o.timeoutMs || 120_000, entrada: o.entrada ?? null }) }
+  const vercel = async (args, o = {}) => {
+    vercelUsada = true
+    const r = await rodarProcesso('vercel', [...args, '--token', S.vercel], { env: envMinimo({ ...(o.env || {}) }), cwd: o.cwd, timeoutMs: o.timeoutMs || 120_000, entrada: o.entrada ?? null })
+    // O que a Vercel respondeu quando recusou (sem a chave): é o que explica um "vercel-link" ou "vercel-deploy".
+    if (r.codigo !== 0) console.log(`   vercel ${args.slice(0, 3).join(' ')} → código ${r.codigo}: ${String(r.saida || '').split(S.vercel).join('***').replace(/\s+/g, ' ').slice(-600)}`)
+    return r
+  }
   const supabase = (args, o = {}) => rodarProcesso('supabase', args, { env: envMinimo({ ...(o.env || {}) }), cwd: o.cwd, timeoutMs: o.timeoutMs || 300_000 })
   const posobra = require('../app/adaptadores/posobra.cjs').criarPosObra({ raiz, disparo: disparoLeve, construcao, licenca: { verificar: async () => ({ ok: true }) } })
   const noAr = criarNoAr({
