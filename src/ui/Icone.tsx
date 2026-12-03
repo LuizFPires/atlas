@@ -153,6 +153,8 @@ const CAMINHOS = {
       <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
     </>
   ),
+  // Seta saindo da caixa: enviar a obra para outra pessoa (Luiz, 03/12/2026).
+  enviar: <path d="M12 3v12M7 8l5-5 5 5M5 14v5h14v-5" />,
   raio: <path d="M13 2 3 14 12 14 11 22 21 10 12 10Z" />,
 } as const
 

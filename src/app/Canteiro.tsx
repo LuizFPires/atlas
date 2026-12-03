@@ -84,6 +84,8 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
   const [ocupado, setOcupado] = useState(false)
   const [erroExcluir, setErroExcluir] = useState('')
   const [avisoTravas, setAvisoTravas] = useState(false)
+  const [enviada, setEnviada] = useState<{ arquivo: string } | null>(null)
+  const [erroEnviar, setErroEnviar] = useState('')
   const excluir = async (o: Lida) => {
     if (!obras.excluir) return
     setOcupado(true)
@@ -132,6 +134,22 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
     .filter((o) => modo === 'concluidas' || filtro === 'todas' || (filtro === 'falta') === (o.fase.etapa !== 'obra'))
     .filter((o) => !termo || o.nome.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '').includes(termo))
 
+  const ERROS_ENVIAR: Record<string, string> = {
+    'obra-em-construcao': 'Esta obra já começou a ser construída. Por enquanto, só dá para enviar obras que ainda estão no projeto.',
+    'obra-vazia': 'Esta obra ainda não tem nada para enviar. Faça o protótipo primeiro.',
+    'obra-grande-demais': 'Esta obra ficou grande demais para um arquivo só. Tire os arquivos muito pesados e tente de novo.',
+  }
+  const enviar = async (o: Lida) => {
+    setErroEnviar(''); setEnviada(null)
+    try {
+      const r = await obras.exportar?.(o.pasta)
+      if (r) setEnviada({ arquivo: r.arquivo })
+    } catch (e) {
+      const cod = e instanceof Error ? e.message : ''
+      setErroEnviar(Object.entries(ERROS_ENVIAR).find(([k]) => cod.includes(k))?.[1] ?? 'Não deu para salvar o arquivo da obra. Tente de novo.')
+    }
+  }
+
   const abrir = async (o: Lida) => {
     // Obra parada com o computador desligado: um clique religa e abre (como o "Continuar obra" do F12).
     if (o.vivo?.religar && retomar) await retomar.continuar({ pasta: o.pasta }).catch(() => {})
@@ -178,6 +196,15 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
       )}
       {lidas !== null && daqui.length > 0 && mostradas.length === 0 && <p className="at-ct__vazio">Nenhuma obra com esse nome.</p>}
 
+      {enviada && (
+        <div className="at-ct__faixa-voce" role="status" aria-label="Obra salva para enviar">
+          <b>Pronto: {nomeDoArquivo(enviada.arquivo)} foi salvo.</b>
+          <span>A pasta abriu com o arquivo marcado. Mande por WhatsApp ou e-mail. A pessoa abre no Atlas dela em Nova obra → Receber de outra pessoa.</span>
+          <button type="button" className="at-ct__cancelar" onClick={() => setEnviada(null)}>Entendi</button>
+        </div>
+      )}
+      {erroEnviar && <p className="at-ct__vazio at-ct__confirma-erro" role="alert">{erroEnviar}</p>}
+
       {modo === 'canteiro' && daqui.some((o) => o.vivo?.travaVoce) && (
         <div className="at-ct__faixa-voce" role="status">
           <b>{daqui.filter((o) => o.vivo?.travaVoce).length === 1 ? '1 obra precisa de você.' : `${daqui.filter((o) => o.vivo?.travaVoce).length} obras precisam de você.`}</b>
@@ -203,7 +230,7 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
       })()}
 
       <div className="at-ct__cartoes">
-        {mostradas.map((o) => <Cartao key={o.pasta} o={o} enderecoDe={!o.fase.concluida && o.fase.etapa === 'obra' && painel?.enderecoCanteiro ? () => painel.enderecoCanteiro?.(o.pasta) ?? null : undefined} onAbrir={() => { void abrir(o) }} onExcluir={modo === 'canteiro' && obras.excluir && !o.fase.concluida ? () => { setErroExcluir(''); setExcluindo(o) } : undefined} />)}
+        {mostradas.map((o) => <Cartao key={o.pasta} o={o} enderecoDe={!o.fase.concluida && o.fase.etapa === 'obra' && painel?.enderecoCanteiro ? () => painel.enderecoCanteiro?.(o.pasta) ?? null : undefined} onAbrir={() => { void abrir(o) }} onExcluir={modo === 'canteiro' && obras.excluir && !o.fase.concluida ? () => { setErroExcluir(''); setExcluindo(o) } : undefined} onEnviar={modo === 'canteiro' && obras.exportar && o.fase.etapa !== 'obra' ? () => { void enviar(o) } : undefined} />)}
       </div>
 
       {avisoTravas && (() => {
@@ -268,7 +295,7 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
 
 const diaDe = (iso: string | null): string | null => { if (!iso) return null; const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString(localDaTela(), { day: '2-digit', month: '2-digit', timeZone: fusoDaTela() }) }
 
-function Cartao({ o, enderecoDe, onAbrir, onExcluir }: { o: Lida; enderecoDe?: () => string | null; onAbrir: () => void; onExcluir?: () => void }) {
+function Cartao({ o, enderecoDe, onAbrir, onExcluir, onEnviar }: { o: Lida; enderecoDe?: () => string | null; onAbrir: () => void; onExcluir?: () => void; onEnviar?: () => void }) {
   const [emCima, setEmCima] = useState(false)
   const { fase } = o
   const inacabada = fase.etapa !== 'obra'
@@ -296,7 +323,13 @@ function Cartao({ o, enderecoDe, onAbrir, onExcluir }: { o: Lida; enderecoDe?: (
           <span className="at-ct__acao">{acao}<Icone nome="seta" tamanho={16} /></span>
         </span>
       </button>
+      {onEnviar && <button type="button" className={`at-ct__lixeira at-ct__enviar${onExcluir ? '' : ' at-ct__enviar--so'}`} aria-label={`Enviar a obra ${o.nome} para outra pessoa`} title="Enviar para outra pessoa continuar" onClick={onEnviar}><Icone nome="enviar" tamanho={16} /></button>}
       {onExcluir && <button type="button" className="at-ct__lixeira" aria-label={`Excluir a obra ${o.nome}`} title="Excluir a obra" onClick={onExcluir}><Icone nome="lixeira" tamanho={16} /></button>}
     </article>
   )
+}
+
+/** Só o nome do arquivo, sem a pasta (Windows ou Mac). */
+function nomeDoArquivo(caminho: string): string {
+  return caminho.split(/[\\/]/).pop() || caminho
 }
