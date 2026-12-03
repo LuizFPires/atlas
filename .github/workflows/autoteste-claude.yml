@@ -2,13 +2,9 @@
 # pedir uma mudança nele e conversar com a Ajuda —, pelo MESMO caminho do app. A chave fica no segredo ANTHROPIC_API_KEY (console
 # da Anthropic, com teto de gasto); usa o modelo mais barato. Sem o segredo, o teste só avisa.
 name: Atlas com o Claude de verdade
+# Gasta crédito da API: roda SÓ quando mandar (Luiz, 03/12/2026: rodava a cada mudança juntada, mais de 10 vezes por dia).
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['app/**', 'scripts/autoteste-claude.cjs', '.github/workflows/autoteste-claude.yml']
-  pull_request:
-    paths: ['app/adaptadores/prototipo.cjs', 'app/adaptadores/ajuda.cjs', 'app/adaptadores/projeto-comum.cjs', 'app/seguro.cjs', 'scripts/autoteste-claude.cjs', '.github/workflows/autoteste-claude.yml']
 permissions:
   contents: read
 concurrency:

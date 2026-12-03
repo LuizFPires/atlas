@@ -1,12 +1,10 @@
 # Teste da construção de verdade (Luiz, 03/12/2026): uma barbearia pequena do começo ao fim, como um cliente — protótipo, plano,
 # linha de produção construindo, banco no Supabase, publicação na Vercel e o endereço aberto. Contas: GitHub e Supabase de teste,
-# Vercel principal (só nomes "atlas-teste-…", apagados no fim). Roda uma vez por noite (03h17 em Brasília) e quando mandar
-# (Actions → "Atlas construindo de verdade" → Run workflow). Sem os segredos, só avisa.
+# Vercel principal (só nomes "atlas-teste-…", apagados no fim). Gasta crédito da API: roda SÓ quando mandar (Luiz, 03/12/2026),
+# antes de liberar versão que mexe na construção, no kit ou na publicação (Actions → "Atlas construindo de verdade" → Run workflow).
 name: Atlas construindo de verdade
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '17 6 * * *'
 permissions:
   contents: read
 concurrency:
