@@ -81,3 +81,26 @@ test('protótipo grande (5 MB) sobe para o celular; e o aviso do celular (M41) �
   await s.postar('/celular/projeto', { documento: 'd'.repeat(5_000_000) }, {})
   await s.postar('/celular/avisar', { titulo: 'A obra voltou', texto: 'x' }, {})
 })
+
+// Eduardo (03/12/2026, 19h58): o celular só mostrava "Tentar de novo". O notebook mandava o momento da obra (motivo, opções e
+// botões) por '/celular/momento', mas a rota não estava na lista do processo principal: a chamada era barrada no próprio
+// computador desde 28/11 e nenhum momento chegou ao servidor. Toda rota que a tela posta tem de estar liberada aqui.
+test('toda rota que a tela posta ao servidor está liberada no processo principal', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const { ROTAS } = require('./servidor.cjs')
+  const src = path.join(__dirname, '..', '..', 'src')
+  const achadas = new Set()
+  const varrer = (d) => { for (const n of fs.readdirSync(d, { withFileTypes: true })) { const c = path.join(d, n.name); if (n.isDirectory()) varrer(c); else if (/\.tsx?$/.test(n.name) && !/\.test\./.test(n.name)) for (const m of fs.readFileSync(c, 'utf8').matchAll(/postar\(\s*'(\/[a-z/-]+)'/g)) achadas.add(m[1]) } }
+  varrer(src)
+  assert.ok(achadas.has('/celular/momento'))
+  const faltam = [...achadas].filter((r) => !ROTAS.includes(r))
+  assert.deepEqual(faltam, [])
+})
+
+test('o momento da obra (até ~30 KB, com a conversa da Ajuda) passa pelo limite de tamanho da rota', async () => {
+  const { s, pedidos } = montar()
+  const r = await s.postar('/celular/momento', { obra_id: 'orcamento-de-obra', momento: { nivel: 'precisa', titulo: 'x', ajuda: [{ de: 'atlas', texto: 'a'.repeat(29_000) }] } }, {})
+  assert.equal(r.status, 200)
+  assert.equal(pedidos.length, 1)
+})
