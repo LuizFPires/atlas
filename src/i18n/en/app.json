@@ -5113,5 +5113,10 @@
 "Pedido enviado: o Atlas publica a versão nova. {0}": "Request sent: Atlas publishes the new version. {0}",
 "A versão nova da obra, com tudo o que a equipe terminou desde a última publicação": "The new version of the project, with everything the team finished since the last publish",
 "ainda não está no ar": "not live yet",
-"Não há nada novo para publicar: o que está pronto já está no ar.": "There's nothing new to publish: what's ready is already live."
+"Não há nada novo para publicar: o que está pronto já está no ar.": "There's nothing new to publish: what's ready is already live.",
+"Trocar de conta do Claude?": "Switch Claude account?",
+"O navegador abre na página do Claude. Entre na conta que você quer usar e toque em Autorizar. Se a página abrir na conta de agora, saia dela ali mesmo e entre na outra.": "Your browser opens the Claude page. Sign in to the account you want to use and tap Authorize. If the page opens in the current account, sign out there and sign in to the other one.",
+"As obras continuam: as próximas etapas já usam a conta nova, e obra parada por cota volta sozinha se a conta nova tiver cota.": "Your projects keep going: the next steps already use the new account, and a project paused by usage limits comes back on its own if the new account has usage left.",
+"Abrir o Claude": "Open Claude",
+"Trocar de conta do Claude": "Switch Claude account"
 }

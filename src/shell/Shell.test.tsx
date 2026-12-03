@@ -167,3 +167,25 @@ test('cartão do plano sem seletor de modelo (Luiz, 02/12/2026: o modelo é fixo
   expect(screen.queryByRole('combobox', { name: /modelo/i })).toBeNull()
   expect(screen.queryByText(/^Modelo$/i)).toBeNull()
 })
+
+// Eduardo/Luiz (03/12/2026): trocar a conta do Claude no mesmo Atlas. Qualquer conta do Claude serve; o Atlas não confere de quem é.
+test('Plano Claude: mostra a conta ligada e "Trocar de conta" pede confirmação antes de abrir o login do Claude', async () => {
+  const trocar = vi.fn()
+  render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} plano={{ valor: 'Pro', sub: 'Conectado neste computador', conta: 'ana@empresa.com' }} onTrocarClaude={trocar} />)
+  expect(screen.getByText('ana@empresa.com')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Trocar de conta do Claude' }))
+  const d = screen.getByRole('dialog', { name: 'Trocar de conta do Claude?' })
+  expect(d).toHaveTextContent('Entre na conta que você quer usar e toque em Autorizar')
+  expect(d).toHaveTextContent('As obras continuam')
+  await userEvent.click(screen.getByRole('button', { name: 'Não' }))
+  expect(trocar).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Trocar de conta do Claude' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir o Claude' }))
+  expect(trocar).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('Plano Claude: sem Claude conectado não há "Trocar de conta" (o botão é Conectar o Claude)', () => {
+  render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} plano={{ valor: 'Não conectado', sub: 'Conecte o Claude para construir' }} onTrocarClaude={() => {}} onConectarClaude={() => {}} />)
+  expect(screen.queryByRole('button', { name: 'Trocar de conta do Claude' })).toBeNull()
+})

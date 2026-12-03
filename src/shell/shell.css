@@ -108,3 +108,8 @@
   .at-teste { padding: 11px 14px; }
   .at-teste__comprar { margin-top: 6px; padding: 8px 12px; }
 }
+
+/* Conta do Claude ligada e "Trocar de conta do Claude" (03/12/2026): link discreto, igual ao "Usar outro e-mail". */
+.at-plano__conta { display: block; margin-top: 2px; color: var(--side-mute); font: 12px var(--font-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-plano__trocar { align-self: flex-start; margin-top: 6px; padding: 0; border: none; background: none; color: var(--side-mute); font: 12px var(--font-text); text-decoration: underline; cursor: pointer; }
+.at-plano__trocar:focus-visible { outline: 2px solid var(--texto, #EDEFEA); outline-offset: 2px; }

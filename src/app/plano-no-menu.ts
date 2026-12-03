@@ -5,13 +5,15 @@
 import { createContext, useEffect, useState } from 'react'
 import type { EstadoClaude, PonteClaude } from './ponte-claude'
 
-export interface PlanoNoMenu { valor: string; sub: string }
+export interface PlanoNoMenu { valor: string; sub: string; conta?: string }
 
 export function textoDoPlano(e: EstadoClaude | null): PlanoNoMenu | null {
   if (!e) return null
   if (!e.conectado) return { valor: 'Não conectado', sub: 'Conecte o Claude para construir' }
   const nome = e.assinatura ?? e.plano
-  return { valor: nome ? nome[0].toUpperCase() + nome.slice(1) : 'Conectado', sub: 'Conectado neste computador' }
+  const p: PlanoNoMenu = { valor: nome ? nome[0].toUpperCase() + nome.slice(1) : 'Conectado', sub: 'Conectado neste computador' }
+  if (e.conta) p.conta = e.conta
+  return p
 }
 
 export const ContextoPlano = createContext<PlanoNoMenu | null>(null)
