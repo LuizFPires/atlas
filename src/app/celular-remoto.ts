@@ -75,6 +75,26 @@ export interface CanalRemoto {
   notebook?(n: NotebookCelular): Promise<void>
 }
 
+/** Teto do servidor para o momento (supabase/functions/_shared/celular.ts, MAX_MOMENTO_BYTES = 30_000), com folga. */
+export const MAX_MOMENTO_BYTES = 28_000
+/**
+ * O momento SEMPRE cabe no limite do servidor (Luiz, 03/12/2026: acima de 30 KB ele era recusado em silêncio e o celular ficava
+ * sem o motivo e sem as opções). O que encolhe é a conversa da Ajuda: sai a mais antiga primeiro; se ainda não couber, os textos
+ * da conversa encurtam. Opções, fala, ações e o resto nunca saem.
+ */
+export function momentoQueCabe<T extends { ajuda?: Array<{ texto: string; passos?: string[] }> }>(m: T): T {
+  const tam = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length
+  if (tam(m) <= MAX_MOMENTO_BYTES || !Array.isArray(m.ajuda)) return m
+  let ajuda = m.ajuda.slice()
+  while (ajuda.length > 1 && tam({ ...m, ajuda }) > MAX_MOMENTO_BYTES) ajuda = ajuda.slice(1)
+  for (const max of [600, 300, 120]) {
+    if (tam({ ...m, ajuda }) <= MAX_MOMENTO_BYTES) break
+    ajuda = ajuda.map((t, i) => (i === ajuda.length - 1 ? t : { ...t, texto: t.texto.slice(0, max), ...(t.passos ? { passos: t.passos.slice(0, 2).map((q) => q.slice(0, 120)) } : {}) }))
+  }
+  if (tam({ ...m, ajuda }) > MAX_MOMENTO_BYTES) ajuda = []
+  return { ...m, ajuda }
+}
+
 /** Id reservado do "momento" do notebook (não é uma obra: as pastas nunca começam com "_"). */
 export const ID_NOTEBOOK = '_notebook'
 /** O que vale para o notebook todo (Luiz, 28/11/2026: tudo que faz a obra andar também pelo celular). */
@@ -577,12 +597,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   async function publicarMomento(id: string, m: MomentoObra, forcar: boolean, extras: Partial<MomentoCelular> = {}) {
     const { sinal: _s, ...resto } = m
     void _s
-    const dados: MomentoCelular = { ...resto, ...extras, ajuda: (conversasAjuda.get(id) ?? []).slice(-12) }
+    const dados: MomentoCelular = momentoQueCabe({ ...resto, ...extras, ajuda: (conversasAjuda.get(id) ?? []).slice(-12) })
     const chave = JSON.stringify(dados)
     const u = ultimoMomento.get(id)
     if (!forcar && u && u.chave === chave && Date.now() - u.em < 5 * 60_000) { u.m = m; return }
-    ultimoMomento.set(id, { chave, em: Date.now(), m })
-    if (canal.momento) await canal.momento(id, dados).catch(() => {})
+    if (!canal.momento) { ultimoMomento.set(id, { chave, em: Date.now(), m }); return }
+    // Só conta como enviado quando o servidor aceitou: recusado, a próxima batida tenta de novo (antes esperava 5 min).
+    try { await canal.momento(id, dados); ultimoMomento.set(id, { chave, em: Date.now(), m }) } catch { ultimoMomento.set(id, { chave: '', em: 0, m }) /* a Ajuda ainda usa o motivo; tenta na próxima batida */ }
   }
 
   // ── Tudo pelo celular: o que cada obra precisa além do momento (trava, ocorrência, no ar, mudanças) ──

@@ -588,7 +588,7 @@ function AvisoNotebookAntigo({ obra, ligado, pedir }: { obra: ObraStatus; ligado
     <section className="cel-cartao cel-cartao--aviso cel-momento" aria-label="O que a obra precisa">
       <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />Precisa de você</span>
       {noticia && <b className="cel-momento__tit">{noticia}</b>}
-      <span className="cel-momento__txt">O Atlas do notebook está numa versão antiga e ainda não manda o motivo para cá. Ele se atualiza sozinho na próxima vez que o Atlas fechar e abrir (ou o notebook reiniciar); depois disso, tudo aparece aqui. Enquanto isso, dá para mandar ele tentar de novo.</span>
+      <span className="cel-momento__txt">Os detalhes desta parada ainda não chegaram do notebook. Toque em “Tentar de novo”: o notebook manda o motivo e as opções para cá em alguns segundos.</span>
       {pedir && <button type="button" className="cel-botao" onClick={() => { setErro(null); void pedir('continuar').then(() => setEnviado(ligado ? 'Pedido enviado: o notebook tenta de novo em até 20 segundos.' : 'O notebook está desligado: ele tenta de novo assim que ligar.'), (e) => setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.')) }}>Tentar de novo</button>}
       {enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}
       {erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}
