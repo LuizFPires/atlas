@@ -65,6 +65,29 @@ const TAREFA_ROBO = '- [ ] Robô: a parte que trabalha sozinha (horário, fila, 
 // Avisos no celular (29/11/2026): grátis, sem conta nova; a linha segue o contrato da skill (o painel Avisos do Atlas lê as tabelas).
 const TAREFA_AVISOS = '- [ ] Avisos: seguir à risca o contrato da skill notificacoes (tabelas avisos_*, "Quero receber" depois da ação, "Não quero mais receber" nos ajustes, função avisos-enviar com horário calmo); o Atlas liga as chaves e o relógio no "Colocar no ar"'
 
+/** Título curto de um pedido para as listas (tela de Mudanças, 03/12/2026): a primeira frase do que precisa mudar, sem cortar
+ *  palavra no meio. Pedido feito na Ajuda: o que a Ajuda viu, não o cabeçalho "Pedido feito na Ajuda do Atlas". */
+function tituloDoPedido(texto, max = 48) {
+  let t = String(texto || '')
+  const m = /precisa mudar na obra:\s*([\s\S]+)/.exec(t)
+  if (m) t = m[1]
+  else t = t.replace(/^Pedido feito na Ajuda do Atlas\.\s*/, '')
+  t = umaLinha(t.split('\n')[0], 400)
+  const frase = /^(.{12,}?)[.!?](\s|$)/.exec(t)
+  if (frase) t = frase[1]
+  if (t.length <= max) return t
+  const corte = t.slice(0, max + 1)
+  const i = corte.lastIndexOf(' ')
+  return `${corte.slice(0, i > 20 ? i : max).replace(/[\s,;:–—-]+$/, '')}…`
+}
+/** De onde o pedido veio: 'ajuda' (correção pela Ajuda), 'print' (só imagem) ou 'pedido'. */
+function origemDoPedido(h, texto) {
+  if (h && ['ajuda', 'print', 'pedido'].includes(h.origem)) return h.origem
+  if ((h && h.correcao === true) || /^Pedido feito na Ajuda do Atlas\./.test(String(texto || ''))) return 'ajuda'
+  if (!String(texto || '').trim() && h && /print/i.test(String(h.nome || ''))) return 'print'
+  return 'pedido'
+}
+
 function planoDoTexto(texto) {
   const o = extrairJson(texto, 'objeto')
   const politica = politicaDoJson(o)
@@ -74,7 +97,7 @@ function planoDoTexto(texto) {
   if (!entendi || passos.length === 0) throw new Error('plano-invalido')
   const m = Number(o.minutos)
   const contasNovas = contasNovasDe(o.contasNovas)
-  return { entendi, passos, minutos: Number.isFinite(m) ? Math.min(240, Math.max(1, Math.round(m))) : 20, ...(contasNovas.length ? { contasNovas } : {}), ...(o.avisoCelular === true ? { avisoCelular: true } : {}), ...(o.mexeNaTela === true ? { mexeNaTela: true } : {}), ...(o.pequeno === true ? { pequeno: true } : {}) }
+  return { entendi, passos, minutos: Number.isFinite(m) ? Math.min(240, Math.max(1, Math.round(m))) : 20, ...(contasNovas.length ? { contasNovas } : {}), ...(o.avisoCelular === true ? { avisoCelular: true } : {}), ...(o.mexeNaTela === true ? { mexeNaTela: true } : {}), ...(o.pequeno === true ? { pequeno: true } : {}), ...(umaLinha(o.titulo, 60) ? { titulo: umaLinha(o.titulo, 60) } : {}) }
 }
 
 // Prévia real: o que o Claude devolve é conferido aqui (passos só no MESMO endereço do sistema; trocas com tamanho limitado).
@@ -452,7 +475,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         throw e
       }
       const nome = nomeDado || umaLinha(p.texto, 40) || 'Mudança pelo print'
-      gravarHistorico(pasta, [...hist, { id, nome, criadoEm: agora().toISOString(), minutos: pl.minutos, status: 'em-andamento', milestone: n, ...(correcao ? { correcao: true } : {}), ...(ajusteDe ? { ajusteDe } : {}), ...(desenho ? (desenho.real ? { previaReal: desenho.real.pasta } : { desenho: desenho.versao, telasDesenho: desenho.telas || [] }) : {}) }])
+      gravarHistorico(pasta, [...hist, { id, nome, ...(pl.titulo ? { titulo: pl.titulo } : {}), origem: origemDoPedido({ correcao, nome }, p.texto), criadoEm: agora().toISOString(), minutos: pl.minutos, status: 'em-andamento', milestone: n, ...(correcao ? { correcao: true } : {}), ...(ajusteDe ? { ajusteDe } : {}), ...(desenho ? (desenho.real ? { previaReal: desenho.real.pasta } : { desenho: desenho.versao, telasDesenho: desenho.telas || [] }) : {}) }])
       if (aprovado) { try { fs.rmSync(arquivoPrevia(pasta), { force: true }) } catch { /* a planta já está certa */ } }
       return { id, nome }
     } finally { emUso.delete(pasta) }
@@ -471,7 +494,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         'Aviso no celular: se a mudança manda recado (lembrete, confirmação, aviso) para as pessoas que usam o sistema, responda "avisoCelular":true; senão, false. Esse aviso é grátis e não precisa de conta nova.',
         'Conserto pequeno (via expressa): se a mudança é corrigir algo pequeno e localizado (poucas linhas em até 3 arquivos, sem tela nova, sem mexer no banco, em dependências, no login ou no pagamento), responda "pequeno":true; senão, false.',
         'Minutos: o tempo TOTAL até a mudança ficar pronta na versão de teste (reproduzir, corrigir, testar, esperar os testes automáticos do GitHub e revisar): conserto pequeno, uns 10 a 15; mudança média, 20 a 40; grande, mais.',
-        'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"entendi":"frase começando por \'Você quer…\' e terminando com \'Vou:\'","passos":["3 a 6 passos curtos"],"minutos":20,"contasNovas":[],"avisoCelular":false,"mexeNaTela":false,"pequeno":false,"politica":{"bloqueia":false,"sinais":[]}}',
+        'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"titulo":"nome curto da mudança, até 40 letras, sem ponto final (ex.: Agenda fechada nos feriados)","entendi":"frase começando por \'Você quer…\' e terminando com \'Vou:\'","passos":["3 a 6 passos curtos"],"minutos":20,"contasNovas":[],"avisoCelular":false,"mexeNaTela":false,"pequeno":false,"politica":{"bloqueia":false,"sinais":[]}}',
         '',
       ].join('\n')
       // A obra já foi construída pela linha: o .git dela é aceito (permitirGit); os hooks seguem neutralizados pelo git isolado.
@@ -495,7 +518,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (!lic || lic.ok !== true) { const e = new Error('sem-licenca'); e.motivo = (lic && lic.motivo) || 'negado'; throw e }
       // 2) Revalida o que veio da tela.
       const p = pedidoValido(pasta, pedido)
-      const pl = plano && typeof plano === 'object' ? { entendi: umaLinha(plano.entendi, 400), passos: (Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((s) => umaLinha(s, 200)).filter(Boolean), minutos: Math.min(240, Math.max(1, Math.round(Number(plano.minutos)) || 20)), contasNovas: contasNovasDe(plano.contasNovas), avisoCelular: plano.avisoCelular === true, pequeno: plano.pequeno === true } : null
+      const pl = plano && typeof plano === 'object' ? { entendi: umaLinha(plano.entendi, 400), passos: (Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((s) => umaLinha(s, 200)).filter(Boolean), minutos: Math.min(240, Math.max(1, Math.round(Number(plano.minutos)) || 20)), contasNovas: contasNovasDe(plano.contasNovas), avisoCelular: plano.avisoCelular === true, pequeno: plano.pequeno === true, ...(umaLinha(plano.titulo, 60) ? { titulo: umaLinha(plano.titulo, 60) } : {}) } : null
       if (bloqueados.has(pasta)) throw new Error('politica-bloqueado')
       if (!pl || !pl.entendi || pl.passos.length === 0) throw new Error('plano-invalido')
       // Prévia aprovada (Luiz, 01/12/2026): só vale a que está pendente nesta obra (a planta já está nela).
@@ -632,6 +655,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         const status = STATUS.includes(h.status) ? h.status : 'em-andamento'
         const andando = status === 'em-andamento'
         const falta = andando && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0
+        const arq = doArquivo(pasta, h.id)
         return {
           id: h.id, nome: umaLinha(h.nome, 40, 'Pedido'),
           data: andando ? `${dataCurta(h.criadoEm)} · ${h.id === atual ? 'sendo feita' : 'na fila'}`
@@ -642,7 +666,12 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           fila: andando ? (h.id === atual ? 'agora' : 'fila') : null,
           podeCancelar: !!falta,
           podeDescartar: status === 'para-conferir',
-          ...doArquivo(pasta, h.id),
+          ...arq,
+          // Tela de Mudanças (03/12/2026): título curto (o do plano, ou tirado do texto), de onde veio, quanto falta e quando ficou pronto.
+          titulo: umaLinha(h.titulo, 60) || tituloDoPedido(arq.texto) || umaLinha(h.nome, 40, 'Pedido'),
+          origem: origemDoPedido(h, arq.texto),
+          ...(andando && h.id === atual ? { pct: pctEmAndamento(pasta, h, agora().getTime()) } : {}),
+          ...(!andando && typeof h.prontoEm === 'string' ? { prontoEm: h.prontoEm } : {}),
         }
       })
     },
@@ -795,4 +824,4 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   return this_
 }
 
-module.exports = { criarPosObra, planoDoTexto, montarPedidoPosObra, blocoDoMilestone, semMilestone }
+module.exports = { criarPosObra, planoDoTexto, montarPedidoPosObra, blocoDoMilestone, semMilestone, tituloDoPedido, origemDoPedido }

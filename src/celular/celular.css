@@ -210,3 +210,40 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mudancas small { color: var(--mute); font-size: 12px; }
 .cel a.cel-momento__opcao { color: var(--text); text-decoration: none; }
 .cel-pedido-todo { display: block; margin-top: 6px; white-space: pre-wrap; color: var(--text); line-height: 1.45; }
+
+/* Mudanças no celular (Luiz, 03/12/2026, protótipo aprovado): por situação, um botão principal, detalhe em tela cheia. */
+.cel-mud { gap: 14px; }
+.cel-mud__prontas { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 16px; background: var(--soft); border: 1px solid var(--lime); }
+.cel-mud__prontas b { font-size: 17px; } .cel-mud__prontas span { font-size: 14px; line-height: 1.45; }
+.cel-mud__pedir { min-height: 92px; display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; border: 1px solid var(--cardB); background: var(--card2); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.cel-mud__pedir-mic { width: 56px; height: 56px; border-radius: 28px; background: var(--lime); color: var(--onLime); display: grid; place-items: center; flex: none; }
+.cel-mud__item-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.cel-mud__item-txt b { font-size: 16px; font-weight: 600; line-height: 1.3; } .cel-mud__item-txt small, .cel-mud__fazendo small { font-size: 13px; color: var(--mute); }
+.cel-mud__meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cel-mud__origem { font-size: 12px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: var(--card2); border: 1px solid var(--cardB); color: var(--mute); }
+.cel-mud__ok { color: var(--limeTxt, var(--lime)) !important; }
+.cel-mud__grupo { display: flex; flex-direction: column; gap: 8px; }
+.cel-mud__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cel-mud__item { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--cardB); background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.cel-mud__fazendo { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--cardB); }
+.cel-mud__fazendo-topo { display: flex; align-items: flex-start; gap: 10px; }
+.cel-mud__mini { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--cardB); background: transparent; color: var(--mute); font: 500 14px 'Geist', sans-serif; cursor: pointer; }
+.cel-mud__barra { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; } .cel-mud__barra div { height: 100%; background: var(--lime); }
+.cel-mud__alternar { min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0; border: 0; background: transparent; color: var(--limeTxt, var(--lime)); font: 500 14px 'Geist', sans-serif; cursor: pointer; }
+.cel-mud__tela { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); animation: cel-folha .2s ease-out; }
+.cel-mud__topo { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 16px 10px; }
+.cel-mud__voltar { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--cardB); background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer; flex: none; }
+.cel-mud__corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.cel-mud__titulo { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
+.cel-mud__pedido { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--card); font-size: 15px; line-height: 1.5; white-space: pre-wrap; }
+.cel-mud__fez { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.45; }
+.cel-mud__confirma { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid var(--erro); font-size: 14px; line-height: 1.45; }
+.cel-botao.cel-mud__perigo { background: var(--erro); color: #141619; }
+.cel-botao.cel-mud__descartar { color: var(--erro); }
+.cel-mud__rodape { display: flex; gap: 10px; padding: 12px 16px calc(18px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.cel-mud__rodape:empty { display: none; }
+.cel-mud__falar { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 0; }
+.cel-mud__mic { width: 120px; height: 120px; border-radius: 60px; border: 0; background: var(--lime); color: var(--onLime); display: grid; place-items: center; cursor: pointer; }
+.cel-mud__mic--gravando { background: #F05A4F; }
+.cel-mud textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--cardB); background: var(--input, #16181B); color: var(--text); font: 400 16px 'Geist', sans-serif; padding: 12px; resize: none; height: 104px; }
+.cel-mud button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }

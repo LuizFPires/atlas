@@ -73,7 +73,7 @@ test('cancelar um pedido da fila: sai do PLAN na hora, a linha segue no que esta
   assert.equal(histDe(cwd).find((h) => h.id === 'p003').status, 'cancelada')
   assert.deepEqual(ev, { parar: 1, religar: 1 })
   const h = await p.historico('obra')
-  assert.deepEqual(h.find((x) => x.id === 'p003'), { id: 'p003', nome: 'Pedido p003', data: '27/11 · cancelada', status: 'cancelada', fila: null, podeCancelar: false, podeDescartar: false })
+  assert.deepEqual(h.find((x) => x.id === 'p003'), { id: 'p003', nome: 'Pedido p003', data: '27/11 · cancelada', status: 'cancelada', fila: null, podeCancelar: false, podeDescartar: false, titulo: 'Pedido p003', origem: 'pedido' })
 })
 
 test('cancelar o que está sendo feito: para a linha, guarda o feito num commit da branch, volta à base com a fila e segue com o próximo', async () => {

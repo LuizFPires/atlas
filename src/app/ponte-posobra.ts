@@ -42,6 +42,8 @@ export interface PlanoPosObra {
   contasNovas?: ContaNova[]
   /** A mudança manda aviso no celular para quem usa o sistema (grátis, sem conta nova; 29/11/2026). */
   avisoCelular?: boolean
+  /** Nome curto da mudança, escrito pelo Atlas (até 60 letras), para as listas. */
+  titulo?: string
   /** A mudança muda o que a pessoa vê ou clica: o Atlas desenha antes de construir (Luiz, 01/12/2026). */
   mexeNaTela?: boolean
   /** Conserto pequeno (02/12/2026): vai pela via expressa (só o fiscal confere, quando o diff for pequeno de verdade). */
@@ -74,6 +76,11 @@ export interface PedidoAnterior {
   texto?: string
   /** O que o Atlas entendeu e combinou (a primeira linha é o "Você quer…"). */
   combinado?: string[]
+  /** Tela de Mudanças (03/12/2026): título curto (do plano ou tirado do texto), de onde veio, quanto já foi feito (só a que está sendo feita) e quando ficou pronta (ISO). */
+  titulo?: string
+  origem?: 'pedido' | 'ajuda' | 'print'
+  pct?: number
+  prontoEm?: string
 }
 
 export interface ResultadoExecucao { id: string; nome: string; /** Correção na fila: entra assim que a obra terminar a parte atual. */ naFila?: boolean }

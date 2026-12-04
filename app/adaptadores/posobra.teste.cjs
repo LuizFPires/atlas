@@ -522,3 +522,50 @@ test('pedido de mudança com a obra trabalhando: entra na fila e vira mudança q
   assert.match(plan(raiz), /## Milestone 2 — Pós-obra p001/)
   assert.doesNotMatch(plan(raiz), /Correção pela Ajuda/)
 })
+
+// Tela de Mudanças no celular (Luiz, 03/12/2026, protótipo aprovado): a lista mostrava o começo cortado do texto ("Pedido feito na
+// Ajuda do Atlas. O client") e não dizia de onde o pedido veio nem quando ficou pronto. O histórico passa a trazer um título curto,
+// a origem (pedido, ajuda, print), quando ficou pronto e quanto falta do que está sendo feito.
+const { tituloDoPedido, origemDoPedido, planoDoTexto } = require('./posobra.cjs')
+
+test('título do pedido: curto, sem cortar palavra no meio; pedido da Ajuda usa o que precisa mudar, não o cabeçalho', () => {
+  assert.equal(tituloDoPedido('Bloquear feriados'), 'Bloquear feriados')
+  const longo = tituloDoPedido('Muitos itens do orçamento ficaram sem preço depois que eu mandei a planilha nova do mês')
+  assert.ok(longo.length <= 49 && longo.endsWith('…') && !/\s…$/.test(longo), longo)
+  assert.ok('Muitos itens do orçamento ficaram sem preço depois que eu mandei a planilha nova do mês'.startsWith(longo.slice(0, -1)))
+  assert.equal(tituloDoPedido('Pedido feito na Ajuda do Atlas.\nO cliente disse:\n- não soma\nO que a Ajuda do Atlas viu e o que precisa mudar na obra: O total do orçamento não soma os itens sem preço. Corrigir a soma.'), 'O total do orçamento não soma os itens sem preço')
+  assert.equal(tituloDoPedido(''), '')
+})
+
+test('origem do pedido: ajuda (correção), print (só imagem) ou pedido', () => {
+  assert.equal(origemDoPedido({ correcao: true }, 'x'), 'ajuda')
+  assert.equal(origemDoPedido({}, 'Pedido feito na Ajuda do Atlas.\nO que…'), 'ajuda')
+  assert.equal(origemDoPedido({ nome: 'Mudança pelo print' }, ''), 'print')
+  assert.equal(origemDoPedido({ origem: 'print' }, 'texto'), 'print')
+  assert.equal(origemDoPedido({ nome: 'Bloquear feriados' }, 'Bloquear feriados'), 'pedido')
+})
+
+test('histórico: título escrito pelo Atlas (do plano), origem, quanto falta do que está sendo feito e quando ficou pronto', async () => {
+  const { p, terminar } = montar()
+  await p.executar('obra', PEDIDO, { ...PLANO, titulo: 'Agenda fechada nos feriados' })
+  let [h] = await p.historico('obra')
+  assert.equal(h.titulo, 'Agenda fechada nos feriados')
+  assert.equal(h.origem, 'pedido')
+  assert.ok(h.pct >= 1 && h.pct <= 95)
+  assert.equal(h.prontoEm, undefined)
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' });
+  [h] = await p.historico('obra')
+  assert.equal(h.prontoEm, '2026-11-12T11:00:00Z')
+  assert.equal(h.pct, undefined)
+  // sem título no plano (pedido antigo): cai no título tirado do texto do cliente
+  const m2 = montar()
+  await m2.p.executar('obra', { tipo: 'mudar', texto: 'Mostrar o serviço ao lado do nome do cliente na agenda do dia inteira', prints: [] }, PLANO)
+  const [h2] = await m2.p.historico('obra')
+  assert.ok(h2.titulo.startsWith('Mostrar o serviço ao lado do nome') && h2.titulo.endsWith('…'))
+})
+
+test('entender: o plano traz o título curto que o Claude escreveu (limpo e cortado)', () => {
+  assert.equal(planoDoTexto(JSON.stringify({ ...PLANO, titulo: '  Agenda fechada\nnos feriados  ' })).titulo, 'Agenda fechada nos feriados')
+  assert.equal('titulo' in planoDoTexto(JSON.stringify(PLANO)), false)
+  assert.ok(planoDoTexto(JSON.stringify({ ...PLANO, titulo: 'x'.repeat(200) })).titulo.length <= 60)
+})
