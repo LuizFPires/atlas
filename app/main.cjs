@@ -210,6 +210,13 @@ const nomes = criarNomes()
 // servidor perceber a mesma licença aberta em dois lugares ao mesmo tempo. Não identifica a pessoa nem o computador.
 const sessaoAtlas = crypto.randomBytes(8).toString('hex')
 const licenca = criarLicenca({ cofre, hashComputador: async () => hash(), chave: chaveServidor, exigirAssinatura: app.isPackaged, sessao: sessaoAtlas })
+// Licença conferida enquanto a obra roda (04/12/2026): bloqueio no admin ou computador desligado em Minha conta param a obra
+// em andamento, não só a próxima. A cada 20 minutos; depois de uma negada, confere de novo em 2 minutos antes de parar.
+const LICENCA_NA_OBRA_MS = 20 * 60_000
+const vigiaLicenca = require('./adaptadores/vigia-licenca.cjs').criarVigiaLicenca({ licenca, construcao,
+  anotar: (pasta, texto) => { try { diario.registrar(require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta)), { tipo: 'parada', texto }) } catch { /* sem diário */ } } })
+const conferirLicencaNaObra = () => { void vigiaLicenca.conferir().then((r) => { if (r === 'conferir-de-novo') setTimeout(conferirLicencaNaObra, 2 * 60_000).unref?.() }, () => {}) }
+setInterval(conferirLicencaNaObra, LICENCA_NA_OBRA_MS).unref?.()
 void contatoDoDono() // já deixa o e-mail do dono à mão para a primeira obra
 // Teste grátis repetido (04/12/2026): outros sinais do aparelho, embaralhados, lidos uma vez por abertura e só usados na ativação.
 let sinaisLidos = null
