@@ -214,3 +214,28 @@ test('main.cjs lê a chave do Supabase só depois do "ready" (antes, o cofre do 
   assert.ok(!/^void contasCli\.recarregar\(\)/m.test(src), 'não pode ler no carregamento do módulo')
   assert.match(src, /app\.whenReady\(\)\.then\(\(\) => contasCli\.recarregar\(\)\)/)
 })
+
+// Eduardo (03/12/2026, 21:34–21:37): a obra parava com "o Supabase recusa a chave deste computador", ele escolhia "Religar o
+// Supabase", o Atlas dizia "Supabase ligado de novo" e a obra parava de novo, em laço. O Atlas dava o Supabase como ligado só pelo
+// FORMATO da chave guardada, sem perguntar ao Supabase. Chave recusada (vencida ou apagada no site) não é conta ligada.
+const CHAVE_OK = 'sbp_' + 'a'.repeat(40)
+test('Supabase: chave guardada que o Supabase recusa (401) NÃO conta como ligada, e a linha deixa de recebê-la', async () => {
+  const cofre = criarCofreMemoria()
+  await cofre.guardar(CHAVE_SUPABASE, CHAVE_OK)
+  const { contas } = montar({ cofre, apiSupabase: async () => { throw new Error('supabase-401') } })
+  const s = await contas.situacao()
+  assert.deepEqual(s.supabase, { ligado: false, usuario: null, recusada: true })
+  assert.equal(contas.envDaLinha('/usr/bin').SUPABASE_ACCESS_TOKEN, undefined)
+})
+
+test('Supabase: chave aceita conta como ligada; sem internet não vira "recusada"; a conferência não se repete a cada leitura', async () => {
+  const cofre = criarCofreMemoria()
+  await cofre.guardar(CHAVE_SUPABASE, CHAVE_OK)
+  const ok = montar({ cofre })
+  assert.deepEqual((await ok.contas.situacao()).supabase, { ligado: true, usuario: null })
+  await ok.contas.situacao()
+  assert.equal(ok.api.length, 1, 'uma conferência serve por alguns minutos')
+  const fora = montar({ cofre, apiSupabase: async () => { throw new Error('sem-conexao') } })
+  assert.deepEqual((await fora.contas.situacao()).supabase, { ligado: true, usuario: null })
+  assert.equal(fora.contas.envDaLinha('/usr/bin').SUPABASE_ACCESS_TOKEN, CHAVE_OK)
+})
