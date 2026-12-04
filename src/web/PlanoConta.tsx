@@ -200,7 +200,7 @@ export function Computadores({ api, conta, recarregar }: { api: PortalApi; conta
     const r = await api.desativarComputador(codigo, alvo)
     setOcupado(false)
     if (!r.ok) return setErro(r.mensagem)
-    setAlvo(null); setCodigo(''); setFeito('Computador desligado. Ele para de construir na hora. Para ligar outro, use o link de instalação do seu e-mail.')
+    setAlvo(null); setCodigo(''); setFeito('Computador desligado. Ele não consegue mais começar nem retomar obras. Se havia uma obra rodando nele agora, ela pode seguir até a próxima parada. Para ligar outro, use o link de instalação do seu e-mail.')
     void recarregar()
   }
   const reenviar = async () => {
