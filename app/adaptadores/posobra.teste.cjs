@@ -73,7 +73,9 @@ test('executar com licença: pedido em arquivo (wx), milestone novo com texto FI
   assert.equal((await p.historico('obra'))[0].status, 'em-andamento')
   assert.equal((await p.executar('obra', PEDIDO, PLANO)).naFila, true) // uma linha por vez: o segundo espera na fila (revisão geral, 02/12/2026)
   terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' })
-  const h = await p.historico('obra')
+  const todos = await p.historico('obra')
+  assert.deepEqual([todos[0].id, todos[0].fila, todos[0].posicao], ['fila-1', 'fila', 1], 'o pedido que espera aparece na lista (04/12/2026)')
+  const h = todos.filter((x) => x.id === 'p001')
   assert.equal(h[0].status, 'para-conferir')
   assert.equal(h[0].data, '12/11 · 30 min')
   const r2 = await p.executar('obra', { ...PEDIDO, texto: 'Outro' }, PLANO)
@@ -645,4 +647,23 @@ test('andamento da mudança: no prazo não diz nada; passou do dobro do previsto
   m.terminar({ estado: 'parou', motivo: 'erro', fimEm: '2026-11-12T09:00:00Z' }) // parada de antes do pedido não é desta mudança
   hora = '2026-11-12T10:05:00Z'
   assert.equal((await p.historico('obra'))[0].andamento, undefined)
+})
+
+// Proposta 5 (Luiz, 04/12/2026): uma mudança por vez, em fila visível: posição e hora prevista de começar.
+test('fila: cada mudança esperando diz a posição e por volta de que horas começa; com a da vez travada, não promete hora', async () => {
+  const m = montar()
+  let hora = '2026-11-12T10:00:00Z'
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date(hora) })
+  await p.executar('obra', PEDIDO, PLANO) // 30 min, sendo feita
+  await p.executar('obra', PEDIDO, { ...PLANO, minutos: 20 })
+  await p.executar('obra', PEDIDO, { ...PLANO, minutos: 10 })
+  let h = await p.historico('obra') // do mais novo ao mais antigo
+  assert.deepEqual(h.map((x) => [x.fila, x.posicao]), [['fila', 2], ['fila', 1], ['agora', undefined]])
+  const t1 = Date.parse(h[1].comecaEm); const t2 = Date.parse(h[0].comecaEm)
+  assert.ok(t1 > Date.parse('2026-11-12T10:19:00Z') && t1 <= Date.parse('2026-11-12T10:31:00Z'), h[1].comecaEm)
+  assert.equal(t2 - t1, 20 * 60_000, 'a segunda começa quando a primeira da fila terminar')
+  hora = '2026-11-12T11:30:00Z' // a da vez passou muito do previsto
+  h = await p.historico('obra')
+  assert.equal(h[2].andamento, 'demorando')
+  assert.deepEqual(h.slice(0, 2).map((x) => [x.posicao, x.comecaEm]), [[2, undefined], [1, undefined]])
 })

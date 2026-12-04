@@ -87,6 +87,9 @@ export interface PedidoAnterior {
   /** Proposta 3 (04/12/2026): a mudança pronta diz se o Atlas conferiu de verdade (o fiscal abriu o sistema neste computador). */
   prova?: ProvaMudanca
   andamento?: AndamentoMudanca
+  /** Proposta 5 (04/12/2026): na fila, a posição (1 = a próxima) e por volta de que horas começa (ISO). */
+  posicao?: number
+  comecaEm?: string
 }
 
 /** Proposta 4 (04/12/2026): a mudança que está sendo feita e travou diz o que houve. */

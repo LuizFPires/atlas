@@ -431,7 +431,7 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto
               </div>
               {p.fila === 'agora' && typeof p.pct === 'number'
                 ? <><div className="cel-mud__barra" aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>Sendo feita agora · {p.pct}%{p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}</small></>
-                : <small>{p.fila === 'fila' ? 'Esperando a vez: começa sozinha quando a anterior terminar' : 'Sendo feita agora'}</small>}
+                : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}` : 'Sendo feita agora'}</small>}
               {p.andamento && <small className="cel-mud__travou">{TEXTO_ANDAMENTO[p.andamento]}</small>}
             </div>
           ))}

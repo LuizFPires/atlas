@@ -510,6 +510,16 @@ describe('tudo pelo celular', () => {
     expect(m.mudanca!.pedidos.map((q) => q.andamento)).toEqual(['cota', undefined])
   })
 
+  test('proposta 5: a mudança na fila diz a posição e por volta de que horas começa', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const pedidos = [{ id: 'fila-1', nome: 'x', titulo: 'Exportar em PDF', status: 'em-andamento' as const, fila: 'fila' as const, podeCancelar: false, podeDescartar: false, posicao: 1, comecaEm: '2026-12-04T00:20:00Z' }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    expect(within(await screen.findByRole('region', { name: 'Mudanças' })).getByText(/1ª da fila: começa sozinha por volta das 21h20/)).toBeInTheDocument()
+  })
+
   test('lerMomento: hora prevista, temPrint e o print pronto (comoFicou) passam limpos', () => {
     const [, m] = lerMomento({ obra_id: 'o1', nivel: 'pronta', titulo: 'Pronta', mudanca: { plano: null, comoFicou: 'p4', pedidos: [{ id: 'p4', nome: 'n', status: 'para-conferir', temPrint: true, terminaEm: 'já já' }, { id: 'p5', nome: 'n', status: 'em-andamento', terminaEm: '2026-12-04T00:20:00.000Z', temPrint: 'sim' }] } })!
     expect(m.mudanca!.comoFicou).toBe('p4')

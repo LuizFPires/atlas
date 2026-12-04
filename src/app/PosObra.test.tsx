@@ -508,3 +508,11 @@ test('mudança sendo feita que passou do previsto ou parou diz o que houve, em p
   montar({ posobra })
   expect(await screen.findByText(/Está demorando mais que o previsto/)).toBeInTheDocument()
 })
+
+// Proposta 5 (Luiz, 04/12/2026): fila visível, com a posição.
+test('mudança esperando mostra a posição na fila', async () => {
+  const posobra = criarPosObraFixture()
+  posobra.historico = async () => [{ id: 'fila-1', nome: 'Exportar em PDF', data: '04/12 · na fila', status: 'em-andamento', fila: 'fila', posicao: 2 }]
+  montar({ posobra })
+  expect(await screen.findByText('2ª da fila')).toBeInTheDocument()
+})

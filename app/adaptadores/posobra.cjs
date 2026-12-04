@@ -693,7 +693,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const lista = atualizar(pasta)
       const plan = lerPlan(pasta)
       const atual = idAtual(pasta, lista, plan)
-      return lista.slice().reverse().map((h) => {
+      const saida = lista.slice().reverse().map((h) => {
         const status = STATUS.includes(h.status) ? h.status : 'em-andamento'
         const andando = status === 'em-andamento'
         const falta = andando && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0
@@ -727,6 +727,28 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           ...(!andando && typeof h.prontoEm === 'string' ? { prontoEm: h.prontoEm } : {}),
         }
       })
+      // Proposta 5 (04/12/2026): fila visível. Cada mudança esperando diz a posição (1 = a próxima) e por volta de que horas
+      // começa: quando a da vez terminar, mais o tempo das que estão na frente. Com a da vez travada, não promete hora.
+      // Os pedidos feitos com a obra trabalhando esperam em posobra/fila.json e NÃO apareciam na lista: o cliente pedia e a
+      // mudança "sumia" até a linha parar. Agora entram na lista, no fim da fila.
+      const esperando = lerFila(pasta).map((f, i) => ({
+        id: `fila-${i + 1}`, nome: umaLinha(f.pedido && f.pedido.texto, 40, f.correcao ? 'Correção' : 'Mudança'),
+        data: `${dataCurta(f.criadoEm || agora().toISOString())} · na fila`, status: 'em-andamento', fila: 'fila', podeCancelar: false, podeDescartar: false,
+        ...(f.pedido && typeof f.pedido.texto === 'string' ? { texto: umaLinha(f.pedido.texto, 600) } : {}),
+        titulo: umaLinha(f.plano && f.plano.titulo, 60) || tituloDoPedido(f.pedido && f.pedido.texto) || 'Mudança',
+        origem: f.correcao ? 'ajuda' : 'pedido', minutos: Number(f.plano && f.plano.minutos) || 20,
+      }))
+      const daVez = saida.find((x) => x.fila === 'agora')
+      let comeca = daVez && daVez.terminaEm ? Date.parse(daVez.terminaEm) : NaN
+      let pos = 0
+      const naOrdem = [...saida.filter((x) => x.fila === 'fila').reverse().map((x) => ({ x, min: Number((lista.find((q) => q.id === x.id) || {}).minutos) || 20 })), ...esperando.map((x) => ({ x, min: x.minutos }))]
+      for (const { x, min } of naOrdem) {
+        x.posicao = ++pos
+        if (Number.isFinite(comeca)) x.comecaEm = new Date(comeca).toISOString()
+        comeca += min * 60_000
+      }
+      for (const x of esperando) delete x.minutos
+      return [...esperando.reverse(), ...saida]
     },
 
     /** O print de como a mudança ficou (data URL), para o celular. Sem print: null. */
