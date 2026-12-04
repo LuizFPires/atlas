@@ -12,7 +12,9 @@ export const TOLERANCIA_OFFLINE_MS = 30 * 60_000
 type LicencaStatus = NonNullable<Awaited<ReturnType<Deps['store']['licencaDoCliente']>>>
 
 /** Matriz única de status (fail-closed), usada por /verificar e /instancia/validar. Só 'ok' libera. */
-export function motivoDaLicenca(lic: Pick<LicencaStatus, 'tipo' | 'status' | 'validade_em' | 'pausa_prevista_em'>, agora: Date): RespostaVerificar['motivo'] {
+export function motivoDaLicenca(lic: Pick<LicencaStatus, 'tipo' | 'status' | 'validade_em' | 'pausa_prevista_em'> & { bloqueada_em?: Date | null }, agora: Date): RespostaVerificar['motivo'] {
+  // Bloqueio pelo admin (contra pirataria, 04/12/2026): nega sem dar detalhe, seja qual for a situação do pagamento.
+  if (lic.bloqueada_em) return 'negado'
   // Cortesia: vale só até validade_em. Venceu (ou veio sem prazo): acesso cai.
   if (lic.tipo === 'cortesia' && lic.status === 'ativa' && (!lic.validade_em || lic.validade_em.getTime() <= agora.getTime())) return 'cortesia_expirada'
   if (lic.status === 'ativa') return 'ok'

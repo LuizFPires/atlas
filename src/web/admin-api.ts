@@ -19,6 +19,8 @@ export interface IndicadoresAdmin {
 export interface LinhaCliente {
   licenca_id: string; nome: string; empresa: string; ramo: string; situacao: Situacao; obras: number
   ultimo_sinal_em: string | null; travado_em: 'cadastro' | 'instalacao' | null
+  /** O admin bloqueou esta licença (contra pirataria). */
+  bloqueada?: boolean
   /** Cortesia do gestor (com vencimento) ou licença paga. Ausente = paga. */
   tipo?: 'paga' | 'cortesia'; validade_em?: string | null
 }
@@ -69,6 +71,8 @@ export interface AdminApi {
   eu(): Promise<Resp<{ email: string }>>
   painel(): Promise<Resp<{ painel: PainelAdmin }>>
   liberarTroca(licencaId: string, motivo: string): Promise<Resp<{ ja_liberada: boolean }>>
+  /** Bloqueia ou desbloqueia a licença: o Atlas do cliente nega até desbloquear. Não mexe em cobrança. */
+  bloquearLicenca(licencaId: string, bloquear: boolean, motivo: string): Promise<Resp<{ bloqueada: boolean }>>
   resolverOcorrencia(id: string): Promise<Resp>
   /** Libera (ou renova) uma cortesia. `validadeEm` é um instante ISO; o servidor valida tudo de novo. */
   liberarCortesia(email: string, validadeEm: string, nome?: string, idioma?: 'pt' | 'en'): Promise<Resp<{ nova: boolean; validade_em: string; email_enviado: boolean; link?: string | null }>>
@@ -216,6 +220,7 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       return { ok: true, painel: painel as unknown as PainelAdmin }
     },
     liberarTroca: (licencaId, motivo) => servidor<{ ja_liberada: boolean }>('/admin/liberar-troca', { licenca_id: licencaId, motivo }),
+    bloquearLicenca: (licencaId, bloquear, motivo) => servidor<{ bloqueada: boolean }>('/admin/licenca/bloquear', { licenca_id: licencaId, bloquear, motivo }),
     liberarCortesia(email, validadeEm, nome, idioma) {
       const e = email.trim().toLowerCase()
       if (!EMAIL_RE.test(e)) return Promise.resolve({ ok: false, mensagem: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.' })
