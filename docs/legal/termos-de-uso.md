@@ -1,6 +1,6 @@
 # Termos de Uso do Atlas
 
-**Versão 1.4 · 4 de dezembro de 2026**
+**Versão 1.5 · 4 de dezembro de 2026**
 
 Estes Termos regulam a contratação e o uso do Atlas, oferecido por **PL Participações LTDA**, CNPJ 30.484.256/0001-82, com sede na Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, CEP 30411-516 ("PL Participações LTDA", "nós"), pelo site **atlas-ia.app.br**. Quem contrata o Atlas é chamado aqui de "Cliente" ou "você".
 
@@ -63,6 +63,8 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 4.4. Depois do prazo do item 3, os valores já pagos (inclusive o do plano anual e o dos apps prontos) não são reembolsados; o Cliente continua usando o Atlas até o fim do período pago.
 
 4.5. O cancelamento e a desistência são livres: o Cliente não precisa informar o motivo. Para confirmar, o portal pede apenas o e-mail da conta, e o Cliente recebe um e-mail com o resumo do que acontece. O Cliente pode contratar o Atlas de novo a qualquer momento e continuar as Obras de onde parou, com ajustes, melhorias e publicações, nas condições e nos preços vigentes na data da nova contratação.
+
+4.6. Se o Cliente contestar no banco ou na operadora do cartão uma cobrança do Atlas (contestação ou "chargeback"), o uso do Atlas fica bloqueado a partir do aviso da contestação, porque o valor contestado deixa de estar pago. Se a contestação for decidida a favor da PL Participações LTDA, o uso é liberado de novo automaticamente. Se a contestação foi um engano, o Cliente pode pedir a liberação pelo e-mail contato@atlas-ia.app.br. O bloqueio não muda a propriedade das Obras (item 7): as Obras já publicadas seguem as regras do item 4.3. Para desistir da compra ou cancelar a assinatura, o caminho é o portal da conta (itens 3 e 4.1), sem necessidade de contestar a cobrança.
 
 ## 5. O que o Cliente precisa ter e fazer
 

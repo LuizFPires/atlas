@@ -1,6 +1,6 @@
 # Atlas Terms of Use
 
-**Version 1.4 · December 4, 2026**
+**Version 1.5 · December 4, 2026**
 
 > English translation for customers of the English site (use-atlas-ai.com). It is under legal review. If there is any difference between this text and the Portuguese original, the Portuguese original prevails.
 
@@ -65,6 +65,8 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 4.4. After the period in item 3, amounts already paid (including the yearly plan and ready-made apps) are not refunded; the Customer keeps using Atlas until the end of the paid period.
 
 4.5. Cancelling and withdrawing are free: the Customer does not need to give a reason. To confirm, the portal only asks for the account email, and the Customer receives an email summarizing what happens. The Customer may subscribe to Atlas again at any time and continue the Projects from where they stopped, with adjustments, improvements and publishing, under the conditions and prices in force on the date of the new subscription.
+
+4.6. If the Customer disputes an Atlas charge with the bank or the card issuer (a dispute or "chargeback"), use of Atlas is blocked from the moment the dispute is notified, because the disputed amount is no longer paid. If the dispute is decided in favor of PL Participações LTDA, use is unblocked automatically. If the dispute was a mistake, the Customer may ask for the unblock by email at contato@atlas-ia.app.br. The block does not change ownership of the Projects (item 7): Projects already published follow the rules in item 4.3. To withdraw from the purchase or cancel the subscription, the way is the account portal (items 3 and 4.1), with no need to dispute the charge.
 
 ## 5. What the Customer needs to have and do
 
