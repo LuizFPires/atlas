@@ -1,5 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { TemaProvider } from '../tema/tema'
 import { Contas } from './Contas'
 import { criarContasFixture, type ContasFixture } from './ponte-contas'
@@ -194,12 +196,23 @@ test('Voltar e Fiz isso ficam fixos no rodapé, depois de "Não consegui" e da a
 // instalação à esquerda; as contas viram bolinhas em linha, ligadas, no topo.
 // Luiz, 29/11/2026 (opção A do quadro): trilha das contas em pé, à esquerda, ao lado do site; só o passo da vez na frente.
 // O que é cada conta, para que o Atlas usa e quanto custa saem da frente e vão para a gaveta "Saber mais" (nada se perde).
-test('tela limpa: as contas numa trilha em pé, com o papel de cada uma; só o passo da vez e o botão sempre embaixo', () => {
+// Luiz, 04/12/2026 ("essa parte da tela está muito comprimida... estrangulada"; protótipo "Ligar as contas (painel sem aperto)"
+// aprovado): as contas viram uma faixa fina no topo do painel, o cartão do passo fica com o resto da altura e o painel tem 460 px.
+test('tela limpa: as contas numa faixa no topo do painel, com o papel de cada uma; só o passo da vez e o botão sempre embaixo', () => {
   const { container } = render(<TemaProvider><Contas contas={criarContasFixture()} onContinuar={() => {}} /></TemaProvider>)
   expect(container.querySelector('.at-ativ-fundo')).toBeNull()
   expect(container.querySelector('.at-ativ__lado')).toBeNull()
   const trilha = screen.getByRole('list', { name: 'As contas' })
   expect(trilha).toHaveClass('at-contas__trilha')
+  expect(trilha).toHaveClass('at-contas__trilha--faixa')
+  expect(trilha).not.toHaveClass('at-contas__trilha--pe')
+  // a faixa só tem as contas: o "Saber mais" é um só, o da conta da vez, no alto do cartão
+  expect(within(trilha).queryByRole('button', { name: /Saber mais/ })).toBeNull()
+  expect(screen.getAllByRole('button', { name: /Saber mais/ })).toHaveLength(1)
+  expect(screen.getByText('LIGAR AS CONTAS')).toBeInTheDocument()
+  const css = readFileSync(join(__dirname, 'contas.css'), 'utf8')
+  expect(css).toMatch(/\.at-contas-tela \.at-contas__grade--nav \{ grid-template-columns: 460px minmax\(0, 1fr\)/)
+  expect(css).toMatch(/\.at-contas__trilha--faixa li \{ flex: 1;/)
   expect(trilha.querySelectorAll('li')).toHaveLength(4)
   expect(trilha).toHaveTextContent('O cofre')
   expect(trilha).toHaveTextContent('O caderno')
@@ -211,6 +224,9 @@ test('tela limpa: as contas numa trilha em pé, com o papel de cada uma; só o p
 
 test('"Saber mais" abre a gaveta da direita com o que é a conta, para que o Atlas usa e quanto custa', async () => {
   montar()
+  await clicar('Saber mais sobre o GitHub')
+  await clicar('Fechar a explicação')
+  await clicar(/^2\s*Supabase/)
   await clicar('Saber mais sobre o Supabase')
   const gaveta = screen.getByRole('dialog', { name: 'Sobre o Supabase' })
   expect(gaveta).toHaveTextContent('O Supabase é um caderno.')
@@ -310,13 +326,35 @@ test('religar: começa no ligar da conta que caiu, botão final volta à obra e 
   render(<TemaProvider><Contas contas={criarContasFixture()} ligar={f} jaExistem rotuloFim="Tudo ligado · Voltar à obra →" onVoltar={onVoltar} onContinuar={onContinuar} sondagemMs={20} /></TemaProvider>)
   expect(await screen.findByText(/CONTA 2 DE 4 · SUPABASE/)).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Ligar o Supabase a este computador' })).toBeInTheDocument()
+  // um só jeito de voltar (04/12/2026): o botão do rodapé; não existe um segundo "Voltar" ao lado dele
+  const sair = screen.getByRole('button', { name: '← Voltar à obra' })
+  expect(sair.closest('div')).toHaveClass('at-contas__fixo')
+  expect(screen.queryByRole('button', { name: '← Voltar' })).toBeNull()
+  await userEvent.click(sair)
+  expect(onVoltar).toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Ligar o Supabase →' }))
   await userEvent.type(screen.getByLabelText('Chave do Supabase'), 'sbp_' + 'a'.repeat(40))
   await userEvent.click(screen.getByRole('button', { name: 'Pronto' }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Tudo ligado · Voltar à obra →' }))
+  // tudo ligado: sobra só o botão grande (e o "Rever uma conta")
+  const fim = await screen.findByRole('button', { name: 'Tudo ligado · Voltar à obra →' })
+  expect(fim.closest('div')!.querySelectorAll('button')).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: /^← Voltar/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Não consegui fazer este passo' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Rever uma conta' }))
+  expect(screen.getByText(/CONTA 1 DE 4 · GITHUB/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Tudo ligado · Voltar à obra →' }))
   expect(onContinuar).toHaveBeenCalled()
-  await userEvent.click(screen.getByRole('button', { name: '← Voltar à obra' }))
-  expect(onVoltar).toHaveBeenCalled()
+})
+
+test('criando uma conta de dentro da obra: no primeiro passo o botão sai para a obra; depois dele, volta um passo', async () => {
+  const onVoltar = vi.fn()
+  render(<TemaProvider><Contas contas={criarContasFixture()} ligar={criarLigarContasFixture([])} apenas={['github']} onVoltar={onVoltar} onContinuar={() => {}} /></TemaProvider>)
+  expect(screen.getByRole('button', { name: '← Voltar à obra' })).toBeInTheDocument()
+  await clicar('Abrir o site →')
+  expect(screen.queryByRole('button', { name: '← Voltar à obra' })).toBeNull()
+  await clicar('← Voltar')
+  await clicar('← Voltar à obra')
+  expect(onVoltar).toHaveBeenCalledTimes(1)
 })
 
 // Fly.io (Luiz, 29/11/2026, quadros Fly*): a conta nova aparece só quando a obra precisa; a trilha abre só com ela.
