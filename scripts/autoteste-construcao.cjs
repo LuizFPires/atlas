@@ -324,6 +324,39 @@ async function principal() {
     ok('A produção ficou com a main do GitHub (não uma versão velha)', !!mainGh && !!shaProd && shaProd === mainGh.sha, `produção ${shaProd ? shaProd.slice(0, 7) : '?'} · main ${mainGh && mainGh.sha ? mainGh.sha.slice(0, 7) : '?'}`)
     const site = await sondarSite(e.endereco).catch(() => null)
     ok('O sistema continua respondendo depois do Publicar agora', !!site && site.status >= 200 && site.status < 400, site ? `status ${site.status}` : 'sem resposta')
+
+    // 6. Obra "envelhecida" (proposta 1, Luiz, 04/12/2026): o cliente de verdade pede mudança numa obra de semanas, com paradas
+    //    velhas no livro (foi assim que travou o Eduardo e o Guilherme). Estraga de propósito e pede outra mudança: o Atlas tem
+    //    de se virar sozinho, sem esperar a parada velha, sem pedir login e sem mostrar texto técnico ao cliente.
+    //    Só roda com OBRA_ANTIGA=1 (mais um turno pago da linha): toda semana, e quando mandar.
+    if (process.env.OBRA_ANTIGA === '1') {
+      const livro = path.join(dirObra, 'docs', 'ocorrencias.json')
+      let d = { versao: 1, proximo_id: 1, ocorrencias: [] }
+      try { const j = JSON.parse(fs.readFileSync(livro, 'utf8')); if (j && Array.isArray(j.ocorrencias)) d = j } catch { /* livro novo */ }
+      const dia = 24 * 60 * 60_000
+      const velha = (o) => { const id = d.proximo_id++; d.ocorrencias.push({ id, bloqueia: [], tentativas: [], status: 'aberta', aberta_em: new Date(Date.now() - 10 * dia).toISOString(), ...o }); return id }
+      // (a) a parada da Vercel que ficava "esperando até a data" (Guilherme, 03/12); (b) uma parada técnica vencida, sem passo a passo de leigo (Eduardo, 03/12).
+      velha({ servico: 'Vercel', motivo: 'a Vercel não publica a main sozinha: o autor do commit não tem acesso ao time (TEAM_ACCESS_REQUIRED)', acao: 'publicar pelo Atlas', liberar_em: new Date(Date.now() + 2 * dia).toISOString() })
+      velha({ servico: 'Sites de preços', motivo: 'acesso negado pela permissão deste computador; busca automática sem prova com dados reais', acao: 'conferir endereços e formato, definir SETOP_MG_URL, testar a busca com dados reais', liberar_em: new Date(Date.now() - 9 * dia).toISOString() })
+      fs.mkdirSync(path.dirname(livro), { recursive: true })
+      fs.writeFileSync(livro, JSON.stringify(d, null, 2) + '\n')
+      const antes = falasDaLinha.length
+      try {
+        await posobra.executar(pasta, { tipo: 'mudar', texto: 'Na agenda do dia, mostre no topo quantos horários tem hoje (por exemplo: "3 horários hoje").' }, { entendi: 'Você quer ver no topo da agenda quantos horários tem no dia. Vou:', passos: ['Mostrar no topo da agenda do dia a quantidade de horários'], minutos: 15 })
+      } catch (x) { ok('Obra antiga: pedir mudança', false, x && x.message) }
+      const ant = await rodarLinha('pedido de mudança em obra antiga')
+      ok('Obra antiga: a mudança foi construída mesmo com paradas velhas no livro', pctDoPlan() >= 100, ant.historico.join(' → '))
+      const falas = falasDaLinha.slice(antes)
+      const pediu = falas.filter((f) => /credencia|\blogins?\b|\bsenhas?\b/i.test(f) && /(passe|mande|envie|informe|dar|me d[êe]|forne[çc]a|preciso d)/i.test(f))
+      ok('Obra antiga: a linha não pediu login nem senha', pediu.length === 0, pediu.join(' || ').slice(0, 300))
+      const liberar = falas.filter((f) => /liberar (o )?(bash|comando|permiss)/i.test(f))
+      ok('Obra antiga: a linha não ofereceu "liberar permissão"', liberar.length === 0, liberar.join(' || ').slice(0, 300))
+      // O que a tela do cliente mostraria agora: nunca o texto técnico da linha.
+      const { criarOcorrencias } = require('../app/adaptadores/ocorrencias.cjs')
+      const tela = await criarOcorrencias({ raiz }).ler(pasta).catch((x) => ({ erro: x && x.message }))
+      const visto = tela ? JSON.stringify([tela.titulo, tela.motivo, tela.passos]) : ''
+      ok('Obra antiga: a tela de parada não mostra texto técnico ao cliente', !/SETOP_MG_URL|TEAM_ACCESS|permissão deste computador/.test(visto) && !(tela && tela.erro), tela ? visto.slice(0, 300) : 'nenhuma parada esperando o cliente')
+    }
   } catch (x) {
     falhou = true
     if (!checks.length || checks.every(Boolean)) ok('O teste chegou ao fim', false, x && x.message)

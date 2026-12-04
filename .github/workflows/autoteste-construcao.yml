@@ -5,6 +5,11 @@
 name: Atlas construindo de verdade
 on:
   workflow_dispatch:
+    inputs:
+      antiga:
+        description: 'Também testar a obra antiga (paradas velhas no livro): mais um turno pago'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 6 * * 0'
 permissions:
@@ -39,4 +44,6 @@ jobs:
           TESTE_GH_TOKEN: ${{ secrets.TESTE_GH_TOKEN }}
           TESTE_VERCEL_TOKEN: ${{ secrets.TESTE_VERCEL_TOKEN }}
           TESTE_SUPABASE_TOKEN: ${{ secrets.TESTE_SUPABASE_TOKEN }}
+          # Obra antiga (proposta 1, 04/12/2026): sempre na rodada semanal; na manual, só quando marcado.
+          OBRA_ANTIGA: ${{ (github.event_name == 'schedule' || inputs.antiga) && '1' || '0' }}
         run: node scripts/autoteste-construcao.cjs
