@@ -110,6 +110,13 @@ jobs:
           Get-Process -Name Atlas -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not (Test-Path $app) -or -not (Test-Path $obras) -or -not $recebeuNome) { exit 1 }
 
+      # Contra pirataria (04/12/2026): o lacre. O Atlas instalado abre; com UMA letra trocada no pacote, não abre.
+      # Se o lacre estragar a abertura do Atlas, o instalador para aqui e nada é publicado.
+      - name: Provar o lacre do pacote (abre intacto, não abre alterado)
+        shell: pwsh
+        timeout-minutes: 6
+        run: node scripts/autoteste-lacre.cjs (Join-Path $env:LOCALAPPDATA 'Programs\Atlas\Atlas.exe') (Join-Path $env:LOCALAPPDATA 'Programs\Atlas\resources')
+
       # Luiz (02/12/2026): "baixar, instalar, usar" tem de funcionar em qualquer computador. Num Windows sem Node, Git e GitHub
       # (escondidos desta máquina), o Atlas prepara tudo sozinho, baixando de verdade, e o Claude Code, o Git Bash e o gh respondem.
       - name: Preparar um Windows limpo (autoteste, downloads de verdade)
