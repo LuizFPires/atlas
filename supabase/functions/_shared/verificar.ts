@@ -1,6 +1,7 @@
 // Item 5 — /verificar: licença em dia + computador ativado + credencial da ativação, com tolerância curta offline.
 // Fail-closed: só libera pelo que está na allowlist; qualquer outra coisa nega.
 import { assinarEd25519, iguais, sha256 } from './cripto.ts'
+import { registrarSessao } from './radar.ts'
 import { type Deps, ErroRegra, HASH_RE } from './tipos.ts'
 import { payloadResposta, type RespostaVerificar } from './verificar-publico.ts'
 
@@ -40,7 +41,7 @@ async function montarResposta(d: Deps, hash: string, pode: boolean, motivo: Resp
 
 export async function verificar(
   d: Deps,
-  a: { email: string; computador_hash: string; token_dispositivo: string },
+  a: { email: string; computador_hash: string; token_dispositivo: string; /** Número da sessão do Atlas (só alimenta o Radar). */ sessao?: unknown },
 ): Promise<RespostaVerificar> {
   if (!HASH_RE.test(a.computador_hash)) throw new ErroRegra('computador_invalido', 'O Atlas deste computador mandou uma identificação que o servidor não reconhece. Atualize o Atlas e tente de novo.')
   const negar = () => montarResposta(d, a.computador_hash, false, 'negado', null)
@@ -52,6 +53,7 @@ export async function verificar(
   const hashToken = await sha256(a.token_dispositivo || '-')
   if (!ativa || ativa.computador_hash !== a.computador_hash || !ativa.token_hash || !iguais(hashToken, ativa.token_hash)) return negar()
 
+  await registrarSessao(d, lic.id, a.computador_hash, a.sessao)
   const motivo = motivoDaLicenca(lic, d.agora())
   // Cortesia vencida: a licença é encerrada (best-effort; o bloqueio não depende disso).
   if (motivo === 'cortesia_expirada') await d.store.atualizarLicencaSe(lic.id, { status: 'cancelada' }, { status: 'ativa' })

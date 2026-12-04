@@ -472,6 +472,15 @@ export function criarStoreSupabase() {
     async baixarSinalRadar(id: string, por: string, quando: Date) {
       ok(await t('radar_baixas').upsert({ sinal_id: id, resolvida_por: por, resolvida_em: iso(quando) }, { onConflict: 'sinal_id' }), 'baixarSinalRadar')
     },
+    async sessoesRadarDe(licencaId: string, dispositivo: string) {
+      const l = ok(await t('radar_sessoes').select('licenca_id,dispositivo,sessao,primeira_em,vista_em').eq('licenca_id', licencaId).eq('dispositivo', dispositivo).order('primeira_em', { ascending: false }).limit(200), 'sessoesRadarDe')
+      return l.map((r: any) => ({ licenca_id: r.licenca_id, dispositivo: r.dispositivo, sessao: r.sessao, primeira_em: new Date(r.primeira_em), vista_em: new Date(r.vista_em) }))
+    },
+    // Só as colunas mandadas mudam: numa sessão já conhecida, primeira_em fica como nasceu.
+    async marcarSessaoRadar(licencaId: string, dispositivo: string, sessao: string, agora: Date) {
+      ok(await t('radar_sessoes').upsert({ licenca_id: licencaId, dispositivo, sessao, vista_em: iso(agora) }, { onConflict: 'licenca_id,dispositivo,sessao' }).select('sessao'), 'marcarSessaoRadar')
+    },
+    async limparSessoesRadar(antes: Date) { return ok(await t('radar_sessoes').delete().lt('vista_em', antes.toISOString()).select('sessao'), 'limparSessoesRadar').length },
     async limparEventosRadar(antes: Date) { return ok(await t('radar_eventos').delete().lt('criado_em', antes.toISOString()).select('id'), 'limparEventosRadar').length },
     async registrarEventoPolitica(e: any) { ok(await t('politica_eventos').insert({ licenca_id: e.licenca_id, obra_id: e.obra_id, onde: e.onde, texto: e.texto, criado_em: iso(e.criado_em) }), 'registrarEventoPolitica') },
     async eventosPoliticaDaObra(licencaId: string, obraId: string, desde: Date) {

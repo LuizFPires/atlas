@@ -28,7 +28,8 @@ function enderecoDaApi(bruto) {
  * `chave`: a chave pública do servidor embutida no pacote. Com ela, só libera resposta ASSINADA pelo servidor de verdade
  * (assinatura-servidor.cjs). `exigirAssinatura` (Atlas instalado): sem chave válida, nega.
  */
-function criarLicenca({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), chave = null, exigirAssinatura = false, agora = () => new Date() }) {
+function criarLicenca({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), chave = null, exigirAssinatura = false, agora = () => new Date(), sessao = null }) {
+  const cabSessao = typeof sessao === 'string' && /^[0-9a-f]{16}$/.test(sessao) ? { 'X-Atlas-Sessao': sessao } : {}
   const comChave = chaveValida(chave)
   return {
     /** O e-mail da licença (o do dono): para criar o acesso dele ao sistema que publicou. null se não houver. */
@@ -57,7 +58,7 @@ function criarLicenca({ cofre, hashComputador, api = process.env.ATLAS_API_URL, 
           hash = await hashComputador()
           r = await buscar(`${base}/verificar`, {
             method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
-            headers: { 'Content-Type': 'application/json', 'X-Atlas-Dispositivo': ativ.token },
+            headers: { 'Content-Type': 'application/json', 'X-Atlas-Dispositivo': ativ.token, ...cabSessao },
             body: JSON.stringify({ email: ativ.email, computador_hash: hash }),
           })
         } catch { r = null }

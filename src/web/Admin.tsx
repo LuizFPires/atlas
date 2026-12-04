@@ -779,6 +779,7 @@ const TIPO_SINAL: Record<TipoSinal, string> = {
   troca_frequente: 'Trocas demais de computador',
   regioes_distantes: 'Lugares muito distantes',
   degustacao_repetida: 'Teste grátis repetido',
+  duas_sessoes: 'Aberta em dois lugares',
 }
 const TIPOS_SINAL = Object.keys(TIPO_SINAL) as TipoSinal[]
 const GRAVIDADE: Record<GravidadeSinal, { texto: string; classe: string; ordem: number }> = {

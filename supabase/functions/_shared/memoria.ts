@@ -3,7 +3,7 @@
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
-import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
+import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
   clientes: Cliente[] = []
@@ -334,6 +334,13 @@ export class StoreMemoria implements Store {
   eventosDoRadar: EventoRadar[] = []
   baixasDoRadar = new Map<string, { por: string; em: Date }>()
   async registrarEventoRadar(e: EventoRadar) { this.eventosDoRadar.push({ ...e }) }
+  sessoesRadar: SessaoRadar[] = []
+  async sessoesRadarDe(licencaId: string, dispositivo: string) { return this.sessoesRadar.filter((x) => x.licenca_id === licencaId && x.dispositivo === dispositivo).map((x) => ({ ...x })) }
+  async marcarSessaoRadar(licencaId: string, dispositivo: string, sessao: string, agora: Date) {
+    const x = this.sessoesRadar.find((y) => y.licenca_id === licencaId && y.dispositivo === dispositivo && y.sessao === sessao)
+    if (x) x.vista_em = agora; else this.sessoesRadar.push({ licenca_id: licencaId, dispositivo, sessao, primeira_em: agora, vista_em: agora })
+  }
+  async limparSessoesRadar(antes: Date) { const n = this.sessoesRadar.length; this.sessoesRadar = this.sessoesRadar.filter((x) => x.vista_em >= antes); return n - this.sessoesRadar.length }
   async eventosRadar(desde: Date) { return this.eventosDoRadar.filter((e) => e.criado_em >= desde).map((e) => ({ ...e })) }
   async barradasDeTeste(desde: Date, minimo: number): Promise<BarradaTeste[]> {
     const saida: BarradaTeste[] = []

@@ -218,7 +218,7 @@ describe('Radar de pirataria', () => {
     expect((await chamar(m.ctx(), '/admin/radar/resolver', JWT_ANA, { id: 'x' })).status).toBe(403)
     expect((await chamar(m.ctx(), '/admin/radar', null)).status).toBe(401)
     const r = await m.post('/admin/radar')
-    expect(r).toEqual({ ligado: true, resumo: { licencas_sob_suspeita: 0, sinais_abertos: 0, por_tipo: { instancia_recusada: 0, troca_frequente: 0, regioes_distantes: 0, degustacao_repetida: 0 } }, sinais: [] })
+    expect(r).toEqual({ ligado: true, resumo: { licencas_sob_suspeita: 0, sinais_abertos: 0, por_tipo: { instancia_recusada: 0, troca_frequente: 0, regioes_distantes: 0, degustacao_repetida: 0, duas_sessoes: 0 } }, sinais: [] })
   })
 
   it('(a) 2º computador barrado: 1 = baixa, 2 = média, 3+ = alta (janela de 7 dias)', async () => {
@@ -282,7 +282,7 @@ describe('Radar de pirataria', () => {
     troca(1); troca(2); troca(3); troca(4); troca(5) // l1 alta
     const r = await m.post('/admin/radar')
     expect(r.sinais.map((x: { tipo: string }) => x.tipo)).toEqual(['troca_frequente', 'instancia_recusada'])
-    expect(r.resumo).toEqual({ licencas_sob_suspeita: 1, sinais_abertos: 2, por_tipo: { instancia_recusada: 1, troca_frequente: 1, regioes_distantes: 0, degustacao_repetida: 0 } })
+    expect(r.resumo).toEqual({ licencas_sob_suspeita: 1, sinais_abertos: 2, por_tipo: { instancia_recusada: 1, troca_frequente: 1, regioes_distantes: 0, degustacao_repetida: 0, duas_sessoes: 0 } })
   })
 
   describe('POST /admin/radar/resolver', () => {
