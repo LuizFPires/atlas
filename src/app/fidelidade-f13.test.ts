@@ -58,6 +58,8 @@ test('F13b: todo texto de passo do protótipo (faca, calma, intro) está no app,
     'Na primeira vez, o Atlas vai pedir para você entrar com o seu Apple ID. Confirme com o código que aparece no seu iPhone.',
     'Esse botão é sempre seu: é você quem decide publicar.',
     'O Atlas acompanha a revisão e avisa no celular. Se a loja pedir alguma mudança, ele explica, ajusta e reenvia.',
+    // Luiz, 04/12/2026 ("Trocar pelas versões honestas sim"): fechado, o Atlas não confere o domínio; o app manda deixar aberto.
+    'Pode levar de alguns minutos a algumas horas. Pode fechar e fazer outra coisa: o Atlas avisa no celular quando estiver no ar.',
   ]
   const faltando = doProto.filter((t) => !doApp.has(t) && !DIFERENCAS_CONSCIENTES.includes(t))
   expect(faltando).toEqual([])

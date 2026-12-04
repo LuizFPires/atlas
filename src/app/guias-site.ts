@@ -57,12 +57,12 @@ export function guiaRegistro({ dominio, servidores = [], registros = [] }: { dom
         traducao: 'Para colar: clique dentro do campo e aperte Ctrl e V juntos (no Mac, Command e V).',
         dica: r.tipo === 'A' ? 'Se já existir uma linha do tipo A com o nome em branco, troque o valor dela em vez de criar outra.' : 'Se já existir uma linha www, troque o valor dela em vez de criar outra.',
       })),
-      { texto: 'Por último, clique em Salvar alterações. A sua parte acabou!', botao: 'Salvar alterações', dica: 'Depois o Atlas espera a internet atualizar (de 10 minutos a algumas horas) e avisa no celular.' },
+      { texto: 'Por último, clique em Salvar alterações. A sua parte acabou!', botao: 'Salvar alterações', dica: 'Depois, deixe o Atlas aberto: ele espera a internet atualizar (de 10 minutos a algumas horas) e avisa quando ficar pronto.' },
     ]
     : [
       { texto: 'Desça a página até a parte DNS e clique em Alterar servidores DNS.', botao: 'Alterar servidores DNS', traducao: 'Servidores DNS são como o endereço do correio: dizem para a internet onde o seu sistema mora.', chega: /dns/i },
       { texto: `Aperte Copiar 1 aqui no Atlas e cole no campo Servidor 1. Depois Copiar 2 no Servidor 2.`, botao: 'Servidor 1', copiar: servidores.map((s, i) => ({ campo: `Servidor ${i + 1}`, valor: s })), traducao: 'Para colar: clique dentro do campo e aperte Ctrl e V juntos (no Mac, Command e V).', dica: 'Se já tiver outros nomes nesses campos, apague e cole os novos. Sobrou um Servidor 3? Deixe em branco.' },
-      { texto: 'Por último, clique em Salvar alterações. A sua parte acabou!', botao: 'Salvar alterações', dica: 'Depois o Atlas espera a internet atualizar (de 10 minutos a algumas horas) e avisa no celular.' },
+      { texto: 'Por último, clique em Salvar alterações. A sua parte acabou!', botao: 'Salvar alterações', dica: 'Depois, deixe o Atlas aberto: ele espera a internet atualizar (de 10 minutos a algumas horas) e avisa quando ficar pronto.' },
     ]
   return {
     id: 'registro', nome: 'Registro.br', rotulo: 'USAR MEU DOMÍNIO NO REGISTRO.BR', onde: 'site', site: 'registro', legenda: 'O site do Registro.br, aberto dentro do Atlas:',
