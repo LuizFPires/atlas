@@ -113,3 +113,14 @@ test('rodarFerramenta fly: só com a chave pelo ambiente, nunca nos argumentos',
   assert.equal(c.env.FLY_API_TOKEN, BOA)
   assert.ok(!c.args.join(' ').includes('fm2_'))
 })
+
+test('guardarChaveFly: colou só o pedaço fm2_… ou com quebra de linha no meio: guarda a chave inteira, do jeito que o Fly.io espera', async () => {
+  const guardadas = []
+  const cofre = { ler: async () => null, guardar: async (k, v) => { guardadas.push(v) }, apagar: async () => {} }
+  const { criarContasCli } = require('./contas-cli.cjs')
+  const contas = criarContasCli({ dadosApp: require('node:os').tmpdir(), cofre, apiFly: async () => ({ apps: [] }) })
+  assert.deepEqual(await contas.guardarChaveFly('fm2_' + 'a'.repeat(40)), { ok: true })
+  assert.equal(guardadas[0], 'FlyV1 fm2_' + 'a'.repeat(40))
+  assert.deepEqual(await contas.guardarChaveFly(`FlyV1  fm2_${'a'.repeat(40)},\n fm2_${'b'.repeat(40)}`), { ok: true })
+  assert.equal(guardadas[1], `FlyV1 fm2_${'a'.repeat(40)},fm2_${'b'.repeat(40)}`)
+})

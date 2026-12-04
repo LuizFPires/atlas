@@ -374,6 +374,8 @@ describe('Fly.io, o funcionário dos fundos', () => {
     const trilha = screen.getByRole('list', { name: 'As contas' })
     expect(within(trilha).getAllByRole('listitem')).toHaveLength(1)
     expect(within(trilha).getByText(/O funcionário dos fundos · esta obra precisa/)).toBeInTheDocument()
+    // Eduardo, 04/12/2026: com uma conta só, a faixa some da vista e o cartão ganha a altura (continua para leitor de tela)
+    expect(trilha).toHaveClass('at-contas__trilha--unica')
     expect(screen.getByText('CONTA 1 DE 1 · FLY.IO')).toBeInTheDocument()
   })
   test('criar com o GitHub, pôr o cartão (com o custo claro) e ligar pela chave; só então o botão do fim leva adiante', async () => {
