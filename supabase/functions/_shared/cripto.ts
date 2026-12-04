@@ -36,6 +36,14 @@ export function importarChavePrivada(pkcs8Base64: string): Promise<CryptoKey> {
   return crypto.subtle.importKey('pkcs8', deB64(pkcs8Base64), 'Ed25519', false, ['sign'])
 }
 
+/** A chave PÚBLICA (crua, 32 bytes, base64) que corresponde à privada. Não é segredo: é ela que vai embutida no app. */
+export async function chavePublicaDe(pkcs8Base64: string): Promise<string> {
+  const sk = await crypto.subtle.importKey('pkcs8', deB64(pkcs8Base64), 'Ed25519', true, ['sign'])
+  const jwk = await crypto.subtle.exportKey('jwk', sk)
+  if (!jwk.x) throw new Error('chave sem parte pública')
+  return btoa(String.fromCharCode(...deB64(jwk.x)))
+}
+
 export async function assinarEd25519(sk: CryptoKey, txt: string): Promise<string> {
   return b64u(await crypto.subtle.sign('Ed25519', sk, enc.encode(txt)))
 }

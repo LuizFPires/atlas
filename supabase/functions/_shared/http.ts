@@ -30,7 +30,7 @@ import { cadastrar, type DepsCadastro } from './cadastro.ts'
 import { criarConviteTeste, entrarNoTeste, situacaoTestadores, verConviteTeste } from './lojas.ts'
 import { decidirPolitica, painelPolitica, pedirAnalise, registrarPolitica, situacaoPolitica } from './politica.ts'
 import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDegustacao, listarDominios, removerDominio, type DepsDegustacao, estadoDegustacao, pedirDegustacao } from './degustacao.ts'
-import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
+import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
 
@@ -118,6 +118,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
     const s = (k: string) => (typeof b[k] === 'string' ? b[k] : '')
     // Credencial da ativação: SOMENTE o cabeçalho X-Atlas-Dispositivo (nunca o corpo, que pode ir para log).
     const dispositivo = req.headers.get('X-Atlas-Dispositivo') ?? ''
+    // Número da sessão do Atlas (sorteado a cada abertura): só alimenta o Radar (mesma licença em dois lugares).
+    const sessao = req.headers.get('X-Atlas-Sessao') ?? undefined
     // Painel do admin (M7): SÓ pessoa admin. JWT validado no servidor + allowlist (admin.ts). O cron /admin/processar-atrasos
     // é a única exceção: é máquina (segredo de serviço), não pessoa, e não devolve dado nenhum de cliente.
     if (rota.startsWith('/admin/') && rota !== '/admin/processar-atrasos') {
@@ -131,6 +133,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await painel(ctx.admin, jwt))
         case '/admin/ocorrencias/resolver':
           return json(await resolverOcorrencia(ctx.admin, jwt, o.id))
+        case '/admin/licenca/bloquear':
+          return json(await bloquearLicenca(ctx.admin, jwt, { licenca_id: o.licenca_id, bloquear: o.bloquear, motivo: o.motivo }))
         case '/admin/liberar-troca':
           return json(await liberarTrocaUrgente(ctx.admin, jwt, { licenca_id: o.licenca_id, motivo: o.motivo }))
         case '/admin/entregas':
@@ -312,11 +316,15 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         if (!ctx.autorizarServico(req)) return json({ erro: 'nao_autorizado' }, 401)
         if (!ctx.pagamento) return json({ erro: 'pagamento_indisponivel' }, 503)
         return json(await processarAtrasos(ctx.pagamento))
+      // Contra pirataria (04/12/2026): a chave PÚBLICA que confere a assinatura do /verificar. Não é segredo; o empacotamento
+      // do Atlas busca aqui e embute no app.
+      case '/chave-publica':
+        return ctx.deps.chavePublica ? json({ chave: ctx.deps.chavePublica }) : json({ erro: 'chave_indisponivel' }, 503)
       case '/verificar':
-        return json(await verificar(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }))
+        return json(await verificar(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, sessao }))
       // Contador do teste no app: só leitura do tipo e da validade da licença, com a credencial do dispositivo.
       case '/licenca/resumo':
-        return json(await resumoDaLicenca(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }))
+        return json(await resumoDaLicenca(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, sessao }))
       // Regra B: o "Colocar no ar" registra a obra; o sistema publicado pergunta se a assinatura está ativa.
       case '/obras/registrar':
         return json(await registrarObraPublicada(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, obra_id: s('obra_id') }))

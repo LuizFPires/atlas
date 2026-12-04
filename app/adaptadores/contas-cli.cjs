@@ -326,7 +326,10 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
      * 401/403 = recusada; sem internet = 'sem-internet'. Nunca vai a arquivo, log nem linha de comando.
      */
     async guardarChaveFly(bruta) {
-      const chave = String(bruta ?? '').trim()
+      // Guarda a chave inteira (com o "FlyV1 " do começo), mesmo que a pessoa tenha colado só o pedaço "fm2_…": é assim que o
+      // Fly.io e a ferramenta dele esperam. Espaços e quebras de linha do copiar e colar saem.
+      const colada = String(bruta ?? '').trim().replace(/\s*,\s*/g, ',').replace(/^FlyV1\s+/, 'FlyV1 ')
+      const chave = /^fm\d_/.test(colada) ? `FlyV1 ${colada}` : colada
       if (!chaveFlyValida(chave)) return { ok: false, motivo: 'formato' }
       try {
         const r = await apiFly('GET', '/v1/apps?org_slug=personal', chave)

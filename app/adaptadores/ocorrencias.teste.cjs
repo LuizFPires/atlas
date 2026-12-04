@@ -214,3 +214,21 @@ test('depois de o Atlas publicar, a parada da Vercel é fechada (e só ela)', as
   assert.match(d.ocorrencias[0].nota_final, /Atlas publicou/)
   assert.deepEqual(await o.fecharDaPublicacao('obra'), { fechadas: 0 })
 })
+
+// Eduardo, 04/12/2026: o detalhe técnico aparecia cortado ("a carga segue manual por…") e não havia como ler o resto.
+test('ler: detalhe técnico comprido vem inteiro em tecnicoInteiro; resolver com arquivos conta à obra o que o cliente mandou', async () => {
+  const { raiz, o } = montar()
+  const fs = require('node:fs'); const path = require('node:path')
+  const longo = 'conferir em https://exemplo.gov.br/obras se passou a haver arquivo publico sem login; se houver, definir SETOP_MG_URL e testar a busca; senao a carga segue manual por planilha enviada pelo cliente na tela de Enviar arquivo, e a obra usa a planilha do mes mais recente que estiver na pasta arquivos'
+  const arq = path.join(raiz, 'obra', 'docs', 'ocorrencias.json')
+  fs.mkdirSync(path.dirname(arq), { recursive: true })
+  fs.writeFileSync(arq, JSON.stringify({ ocorrencias: [{ id: 1, status: 'aberta', servico: 'DER-MG', motivo: 'a consulta fica atras de portal com login', acao: longo }] }))
+  const t = await o.ler('obra')
+  assert.ok(t.tecnico.endsWith('…'))
+  assert.match(t.tecnicoInteiro, /na pasta arquivos$/)
+  await o.resolver('obra', 1, undefined, ['SETOP-2026.xlsx', '../../etc/passwd', 'x'.repeat(300), 'linha\nquebrada.pdf'])
+  const livro = JSON.parse(fs.readFileSync(arq, 'utf8'))
+  assert.equal(livro.ocorrencias[0].status, 'resolvida')
+  assert.match(livro.ocorrencias[0].nota_final, /O cliente enviou pelo Atlas \(pasta arquivos\/ da obra\): SETOP-2026\.xlsx/)
+  assert.doesNotMatch(livro.ocorrencias[0].nota_final, /\.\.\/|\n|x{200}/)
+})

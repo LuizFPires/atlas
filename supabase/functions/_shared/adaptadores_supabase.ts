@@ -137,7 +137,7 @@ async function ler(mk: () => any, limite = Infinity): Promise<any[]> {
 
 // Colunas lidas (só o que o servidor precisa).
 const C_CLIENTE = 'id,email_compra,nome_tratamento,empresa,ramo,cadastro_em,auth_user_id,excluido_em,cidade,uf'
-const C_LICENCA = 'id,cliente_id,status,pausa_prevista_em,troca_liberada_em,comprada_em,avisos_atraso,conta_gateway_id,gateway_cliente_ref,gateway_assinatura_ref,mensalidade_encerra_em,tipo,origem,validade_em,cancelada_em'
+const C_LICENCA = 'id,cliente_id,status,pausa_prevista_em,troca_liberada_em,comprada_em,avisos_atraso,conta_gateway_id,gateway_cliente_ref,gateway_assinatura_ref,mensalidade_encerra_em,tipo,origem,validade_em,cancelada_em,bloqueada_em,bloqueio_motivo'
 const C_ATIVACAO = 'id,licenca_id,computador_hash,token_hash,ativo,ativado_em,desativado_em'
 const C_ATIVACAO_ADMIN = 'id,licenca_id,computador_hash,ativo,ativado_em,desativado_em'
 const C_PAGAMENTO = 'licenca_id,conta_gateway_id,tipo,valor,status,gateway_ref,gateway_pi,pago_em,segmento'
@@ -150,6 +150,7 @@ const licenca = (r: any) => r && {
   comprada_em: dt(r.comprada_em), avisos_atraso: r.avisos_atraso ?? 0, conta_gateway_id: r.conta_gateway_id ?? null,
   gateway_cliente_ref: r.gateway_cliente_ref ?? null, gateway_assinatura_ref: r.gateway_assinatura_ref ?? null, mensalidade_encerra_em: dt(r.mensalidade_encerra_em),
   tipo: r.tipo === 'cortesia' ? 'cortesia' : 'paga', origem: r.origem === 'degustacao' ? 'degustacao' : null, validade_em: dt(r.validade_em), cancelada_em: dt(r.cancelada_em),
+  bloqueada_em: dt(r.bloqueada_em), bloqueio_motivo: r.bloqueio_motivo ?? null,
   ...(r.idioma === 'en' ? { idioma: 'en' as const } : {}),
 }
 const ativacao = (r: any) => r && { id: r.id, licenca_id: r.licenca_id, computador_hash: r.computador_hash, token_hash: r.token_hash ?? null, ativo: r.ativo, ativado_em: new Date(r.ativado_em), desativado_em: dt(r.desativado_em) }
@@ -471,6 +472,15 @@ export function criarStoreSupabase() {
     async baixarSinalRadar(id: string, por: string, quando: Date) {
       ok(await t('radar_baixas').upsert({ sinal_id: id, resolvida_por: por, resolvida_em: iso(quando) }, { onConflict: 'sinal_id' }), 'baixarSinalRadar')
     },
+    async sessoesRadarDe(licencaId: string, dispositivo: string) {
+      const l = ok(await t('radar_sessoes').select('licenca_id,dispositivo,sessao,primeira_em,vista_em').eq('licenca_id', licencaId).eq('dispositivo', dispositivo).order('primeira_em', { ascending: false }).limit(200), 'sessoesRadarDe')
+      return l.map((r: any) => ({ licenca_id: r.licenca_id, dispositivo: r.dispositivo, sessao: r.sessao, primeira_em: new Date(r.primeira_em), vista_em: new Date(r.vista_em) }))
+    },
+    // Só as colunas mandadas mudam: numa sessão já conhecida, primeira_em fica como nasceu.
+    async marcarSessaoRadar(licencaId: string, dispositivo: string, sessao: string, agora: Date) {
+      ok(await t('radar_sessoes').upsert({ licenca_id: licencaId, dispositivo, sessao, vista_em: iso(agora) }, { onConflict: 'licenca_id,dispositivo,sessao' }).select('sessao'), 'marcarSessaoRadar')
+    },
+    async limparSessoesRadar(antes: Date) { return ok(await t('radar_sessoes').delete().lt('vista_em', antes.toISOString()).select('sessao'), 'limparSessoesRadar').length },
     async limparEventosRadar(antes: Date) { return ok(await t('radar_eventos').delete().lt('criado_em', antes.toISOString()).select('id'), 'limparEventosRadar').length },
     async registrarEventoPolitica(e: any) { ok(await t('politica_eventos').insert({ licenca_id: e.licenca_id, obra_id: e.obra_id, onde: e.onde, texto: e.texto, criado_em: iso(e.criado_em) }), 'registrarEventoPolitica') },
     async eventosPoliticaDaObra(licencaId: string, obraId: string, desde: Date) {

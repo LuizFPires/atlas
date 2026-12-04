@@ -19,6 +19,8 @@ export interface IndicadoresAdmin {
 export interface LinhaCliente {
   licenca_id: string; nome: string; empresa: string; ramo: string; situacao: Situacao; obras: number
   ultimo_sinal_em: string | null; travado_em: 'cadastro' | 'instalacao' | null
+  /** O admin bloqueou esta licença (contra pirataria). */
+  bloqueada?: boolean
   /** Cortesia do gestor (com vencimento) ou licença paga. Ausente = paga. */
   tipo?: 'paga' | 'cortesia'; validade_em?: string | null
 }
@@ -33,7 +35,7 @@ export interface MesCaixa { mes: string; implantacoes: number; prateleira: numbe
 /** Entradas por mês (AAAA-MM). Saídas/despesas ainda não existem: ficam para depois. */
 export interface FluxoCaixa { meses: MesCaixa[] }
 
-export type TipoSinal = 'instancia_recusada' | 'troca_frequente' | 'regioes_distantes' | 'degustacao_repetida'
+export type TipoSinal = 'instancia_recusada' | 'troca_frequente' | 'regioes_distantes' | 'degustacao_repetida' | 'duas_sessoes'
 export type GravidadeSinal = 'alta' | 'media' | 'baixa'
 /** Detalhes por tipo. Só informação já resumida: hash CURTO do dispositivo, nunca token, computador_hash inteiro ou IP. */
 export interface DetalhesSinal {
@@ -69,6 +71,8 @@ export interface AdminApi {
   eu(): Promise<Resp<{ email: string }>>
   painel(): Promise<Resp<{ painel: PainelAdmin }>>
   liberarTroca(licencaId: string, motivo: string): Promise<Resp<{ ja_liberada: boolean }>>
+  /** Bloqueia ou desbloqueia a licença: o Atlas do cliente nega até desbloquear. Não mexe em cobrança. */
+  bloquearLicenca(licencaId: string, bloquear: boolean, motivo: string): Promise<Resp<{ bloqueada: boolean }>>
   resolverOcorrencia(id: string): Promise<Resp>
   /** Libera (ou renova) uma cortesia. `validadeEm` é um instante ISO; o servidor valida tudo de novo. */
   liberarCortesia(email: string, validadeEm: string, nome?: string, idioma?: 'pt' | 'en'): Promise<Resp<{ nova: boolean; validade_em: string; email_enviado: boolean; link?: string | null }>>
@@ -117,7 +121,7 @@ export interface PainelTravas { obras: ObraTravada[]; total_7d: number }
 export interface ObraConsumo { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; custo: number; rodadas: number; sem_avanco: number; passos_por_rodada: number; cache_pct: number; por_tipo: Record<string, number>; agentes?: Array<{ agente: string; custo: number }> }
 export interface PainelConsumo { obras: ObraConsumo[]; por_tipo: Array<{ tipo: string; custo: number; rodadas: number }>; por_agente: Array<{ agente: string; custo: number; chamadas: number }>; total_7d: number }
 
-export const RESUMO_VAZIO: ResumoRadar = { licencas_sob_suspeita: 0, sinais_abertos: 0, por_tipo: { instancia_recusada: 0, troca_frequente: 0, regioes_distantes: 0, degustacao_repetida: 0 } }
+export const RESUMO_VAZIO: ResumoRadar = { licencas_sob_suspeita: 0, sinais_abertos: 0, por_tipo: { instancia_recusada: 0, troca_frequente: 0, regioes_distantes: 0, degustacao_repetida: 0, duas_sessoes: 0 } }
 
 export const CHAVE_SESSAO_ADMIN = 'atlas.admin.sessao'
 const MSG_OFF = 'O painel ainda não está aberto por aqui.'
@@ -216,6 +220,7 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       return { ok: true, painel: painel as unknown as PainelAdmin }
     },
     liberarTroca: (licencaId, motivo) => servidor<{ ja_liberada: boolean }>('/admin/liberar-troca', { licenca_id: licencaId, motivo }),
+    bloquearLicenca: (licencaId, bloquear, motivo) => servidor<{ bloqueada: boolean }>('/admin/licenca/bloquear', { licenca_id: licencaId, bloquear, motivo }),
     liberarCortesia(email, validadeEm, nome, idioma) {
       const e = email.trim().toLowerCase()
       if (!EMAIL_RE.test(e)) return Promise.resolve({ ok: false, mensagem: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.' })

@@ -33,6 +33,9 @@ export interface Licenca {
   conta_gateway_id?: string | null
   gateway_cliente_ref?: string | null
   gateway_assinatura_ref?: string | null
+  /** Bloqueio pelo admin (0050, contra pirataria): com data = o Atlas deste cliente nega até o admin desbloquear. Não mexe em cobrança. */
+  bloqueada_em?: Date | null
+  bloqueio_motivo?: string | null
   /** Mensalidade cancelada: a licença segue até aqui e então vira 'cancelada'. */
   mensalidade_encerra_em?: Date | null
   /** Cortesia manual do gestor. Ausente = 'paga' (caminho de sempre). */
@@ -372,6 +375,12 @@ export interface Store {
   baixarSinalRadar(sinalId: string, por: string, quando: Date): Promise<void>
   /** DELETE radar_eventos WHERE criado_em < antes (retenção). Devolve quantas linhas. */
   limparEventosRadar(antes: Date): Promise<number>
+  /** radar_sessoes (0050): as sessões do Atlas vistas por licença e computador (id curto). */
+  sessoesRadarDe(licencaId: string, dispositivo: string): Promise<SessaoRadar[]>
+  /** UPSERT radar_sessoes: nova = nasce agora; conhecida = só atualiza vista_em. */
+  marcarSessaoRadar(licencaId: string, dispositivo: string, sessao: string, agora: Date): Promise<void>
+  /** DELETE radar_sessoes WHERE vista_em < antes. */
+  limparSessoesRadar(antes: Date): Promise<number>
 
   // ── M65: política (o Atlas não constrói outro Atlas) ──
   /** INSERT politica_eventos. */
@@ -415,7 +424,9 @@ export interface EventoPolitica { licenca_id: string; obra_id: string; onde: Ond
 export interface SituacaoPolitica { licenca_id: string; obra_id: string; situacao: 'embargada' | 'liberada' | 'mantida' | 'recusada'; desde: Date; decidido_por: string | null }
 
 /** Radar de pirataria (0028). NUNCA IP: só a UF derivada do acesso e o id CURTO do dispositivo (8 hex). */
-export interface EventoRadar { licenca_id: string; tipo: 'instancia_recusada' | 'acesso'; uf: string | null; dispositivo: string | null; criado_em: Date }
+export interface EventoRadar { licenca_id: string; tipo: 'instancia_recusada' | 'acesso' | 'duas_sessoes'; uf: string | null; dispositivo: string | null; criado_em: Date }
+/** Sessão do Atlas (um número sorteado a cada abertura, só na memória do app). Nunca IP. */
+export interface SessaoRadar { licenca_id: string; dispositivo: string; sessao: string; primeira_em: Date; vista_em: Date }
 /** Computador que o ledger do teste grátis já barrou (degustacoes_dispositivos). `dispositivo` = 8 primeiros caracteres do HMAC. */
 export interface BarradaTeste { dispositivo: string; licenca_id: string; barradas: number; ultima_em: Date }
 
@@ -429,6 +440,8 @@ export interface Deps {
   segredo: string
   /** Chave privada Ed25519 que assina o /verificar (env ATLAS_SIGN_SK). */
   chaveAssinatura: CryptoKey
+  /** A pública correspondente (crua, base64): sai em /chave-publica para ser embutida no app na hora de empacotar. */
+  chavePublica?: string
   /** M82: segmentos cujos arquivos já estão no servidor (só esses podem ser pegos ou comprados). Ausente = todos. */
   appsDisponiveis?: () => Promise<string[]>
 }

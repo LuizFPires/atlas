@@ -169,3 +169,24 @@ describe('ícone redondo', () => {
     expect(buf[grande.off + 25]).toBe(6) // RGBA
   })
 })
+
+// Contra pirataria (Luiz, 04/12/2026, "quero que faça as 3"; "podíamos deixar uma trava"): o lacre do pacote. O Atlas instalado
+// confere se os arquivos dele são os publicados; alterado, não abre. E só carrega o programa de dentro do pacote lacrado.
+describe('lacre do pacote', () => {
+  const f = (config as unknown as { electronFuses?: Record<string, boolean> }).electronFuses ?? {}
+  it('o Atlas confere os próprios arquivos e só abre o pacote lacrado', () => {
+    expect(f.enableEmbeddedAsarIntegrityValidation).toBe(true)
+    expect(f.onlyLoadAppFromAsar).toBe(true)
+  })
+  it('ninguém liga o depurador no Atlas instalado para mexer nele por fora', () => {
+    expect(f.enableNodeCliInspectArguments).toBe(false)
+  })
+  it('o Atlas continua rodando as ferramentas dele como Node (Vercel, painel do canteiro): essa chave NÃO pode ser desligada', () => {
+    expect(f.runAsNode).not.toBe(false)
+    expect(principal).toMatch(/ELECTRON_RUN_AS_NODE|seguro\.cjs/)
+  })
+  it('os dois instaladores provam o lacre de verdade antes de publicar', async () => {
+    const fs = await import('node:fs')
+    for (const w of ['.github/workflows/instalador-teste.yml', '.github/workflows/instalador-mac.yml']) expect(fs.readFileSync(w, 'utf8')).toContain('node scripts/autoteste-lacre.cjs')
+  })
+})

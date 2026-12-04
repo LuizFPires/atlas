@@ -57,7 +57,9 @@ function enderecoDaApi(bruto) {
 }
 
 /** `deps`: { api (string|null), buscar? (fetch) }. */
-function criarServidor({ api = process.env.ATLAS_API_URL, buscar = globalThis.fetch } = {}) {
+function criarServidor({ api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, sessao = null } = {}) {
+  // Número da sessão deste Atlas aberto (sorteado no main.cjs, só na memória): o servidor percebe a mesma licença em dois lugares.
+  const comSessao = typeof sessao === 'string' && /^[0-9a-f]{16}$/.test(sessao)
   return {
     async postar(rota, corpo, cabecalhos) {
       if (typeof rota !== 'string' || !ROTAS.includes(rota)) throw new Error('rota-nao-permitida')
@@ -71,6 +73,7 @@ function criarServidor({ api = process.env.ATLAS_API_URL, buscar = globalThis.fe
       const headers = { 'Content-Type': 'application/json' }
       const disp = cabecalhos && typeof cabecalhos === 'object' ? cabecalhos['X-Atlas-Dispositivo'] : undefined
       if (typeof disp === 'string' && disp && disp.length <= 500 && !/[\r\n]/.test(disp)) headers['X-Atlas-Dispositivo'] = disp
+      if (comSessao) headers['X-Atlas-Sessao'] = sessao
       try {
         const r = await buscar(`${base}${rota}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(rota === '/celular/projeto' || rota === '/celular/referencia' || rota === '/apps-prontos/entregar' || rota === '/apps-prontos/envio/arquivo' ? 60_000 : 15_000), headers, body: texto })
         return { status: r.status, corpo: (await r.text()).slice(0, lim.resposta) }

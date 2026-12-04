@@ -355,6 +355,7 @@ function VisaoGeral({ api }: { api: AdminApi }) {
   const { dado, erro, recarregar } = useCarga<PainelAdmin>(buscar)
   const [cadastros, setCadastros] = useState<Map<string, LinhaCadastro>>(new Map())
   const [liberando, setLiberando] = useState<{ licencaId: string; quem: string; motivo: string } | null>(null)
+  const [bloqueando, setBloqueando] = useState<{ licencaId: string; quem: string; bloquear: boolean; motivo: string } | null>(null)
   const [msg, setMsg] = useState('')
   const [atencaoAberta, setAtencaoAberta] = useState(false)
   const [filtro, setFiltro] = useState<FiltroConta>('todas')
@@ -405,6 +406,14 @@ function VisaoGeral({ api }: { api: AdminApi }) {
     await recarregar()
   }
   // "Liberar troca urgente" abre sempre aqui na Visão geral (acima da lista); se veio do painel de atenção, ele fecha para o formulário aparecer.
+  const confirmarBloqueio = async () => {
+    if (!bloqueando) return
+    const r = await api.bloquearLicenca(bloqueando.licencaId, bloqueando.bloquear, bloqueando.motivo)
+    if (!r.ok) { setMsg(r.mensagem); return }
+    setMsg(bloqueando.bloquear ? `Licença de ${bloqueando.quem} bloqueada. O Atlas dele para de funcionar até você desbloquear.` : `Licença de ${bloqueando.quem} desbloqueada. O Atlas dele volta a funcionar.`)
+    setBloqueando(null)
+    await recarregar()
+  }
   const abrirLiberar = (licencaId: string, quem: string, motivo = '') => { setMsg(''); setAtencaoAberta(false); setLiberando({ licencaId, quem, motivo }) }
 
   const g = indicadoresGerenciais(i)
@@ -459,6 +468,17 @@ function VisaoGeral({ api }: { api: AdminApi }) {
           </div>
         </section>
       )}
+      {bloqueando && (
+        <section className="ad-card" aria-label={bloqueando.bloquear ? 'Bloquear licença' : 'Desbloquear licença'}>
+          <span className="ad-rotulo">{bloqueando.bloquear ? 'BLOQUEAR LICENÇA' : 'DESBLOQUEAR LICENÇA'}</span>
+          <p className="ad-p">{bloqueando.bloquear ? `O Atlas de ${bloqueando.quem} para de funcionar até você desbloquear. A cobrança não muda. Fica registrado no seu nome.` : `O Atlas de ${bloqueando.quem} volta a funcionar. Fica registrado no seu nome.`}</p>
+          <CampoFalado rotulo="Motivo" valor={bloqueando.motivo} onChange={(motivo) => setBloqueando({ ...bloqueando, motivo })} placeholder={bloqueando.bloquear ? 'Ex.: a mesma licença apareceu em dois lugares' : 'Ex.: conversei com o cliente'} />
+          <div className="ad-linha">
+            <button type="button" className="ad-botao ad-botao--lime" onClick={confirmarBloqueio} disabled={bloqueando.motivo.trim().length < 5}>{bloqueando.bloquear ? 'Bloquear agora' : 'Desbloquear agora'}</button>
+            <button type="button" className="ad-botao" onClick={() => setBloqueando(null)}>Cancelar</button>
+          </div>
+        </section>
+      )}
       <section className="ad-card" aria-label="Clientes" ref={listaRef}>
         <span className="ad-rotulo">CLIENTES</span>
         <div className="ad-filtro">
@@ -475,7 +495,7 @@ function VisaoGeral({ api }: { api: AdminApi }) {
         <div className="ad-tabela ad-tabela--cli ad-tabela--cab" role="row"><span>Cliente</span><span>E-mail</span><span className="ad-col-ramo">Ramo</span><span>Cadastro</span><span>Situação</span><span>Obras</span><span>Último sinal</span><span>Ação</span></div>
         {clientes.length === 0 && <p className="ad-mute">Ainda não há clientes.</p>}
         {clientes.length > 0 && visiveis.length === 0 && <p className="ad-mute">Nenhuma conta com esse filtro. Tente outro ou limpe a busca.</p>}
-        {daPagina.map((c) => <LinhaDoCliente key={c.licenca_id} c={c} cad={cadastros.get(c.licenca_id)} agora={agora} onLiberar={() => abrirLiberar(c.licenca_id, c.empresa || c.nome)} />)}
+        {daPagina.map((c) => <LinhaDoCliente key={c.licenca_id} c={c} cad={cadastros.get(c.licenca_id)} agora={agora} onLiberar={() => abrirLiberar(c.licenca_id, c.empresa || c.nome)} onBloquear={() => { setMsg(''); setBloqueando({ licencaId: c.licenca_id, quem: c.empresa || c.nome, bloquear: !c.bloqueada, motivo: c.bloqueada ? '' : 'Suspeita de cópia do Atlas.' }) }} />)}
         {visiveis.length > 0 && (
           <nav className="ad-pagina" aria-label="Páginas da lista de clientes">
             <span aria-live="polite" className="ad-mute2">mostrando {ini + 1}–{ini + daPagina.length} de {visiveis.length}</span>
@@ -496,7 +516,7 @@ function VisaoGeral({ api }: { api: AdminApi }) {
   )
 }
 
-function LinhaDoCliente({ c, cad, agora, onLiberar }: { c: LinhaCliente; cad?: LinhaCadastro; agora: Date; onLiberar: () => void }) {
+function LinhaDoCliente({ c, cad, agora, onLiberar, onBloquear }: { c: LinhaCliente; cad?: LinhaCadastro; agora: Date; onLiberar: () => void; onBloquear: () => void }) {
   const st = SITUACAO[c.situacao]
   const ramo = cad?.ramo || c.ramo
   return (
@@ -508,10 +528,13 @@ function LinhaDoCliente({ c, cad, agora, onLiberar }: { c: LinhaCliente; cad?: L
         ? <span className={`ad-st ${cad.situacao === 'feito' ? 'ad-st--ok' : 'ad-st--aviso'}`}>{cad.situacao === 'feito' ? `Feito em ${dia(cad.cadastro_em)}` : 'Ainda não respondeu'}</span>
         : <span className="ad-mute">—</span>}
       {/* O selo numa linha só; a cortesia embaixo, fora do selo (antes quebrava o selo em duas linhas). */}
-      <span className="ad-sit"><span className={`ad-st ${st.classe}`}>{st.texto}</span>{c.tipo === 'cortesia' && <small className="ad-mute">Cortesia até {dia(c.validade_em ?? null)}</small>}</span>
+      <span className="ad-sit"><span className={`ad-st ${st.classe}`}>{st.texto}</span>{c.bloqueada && <span className="ad-st ad-st--erro">Bloqueada</span>}{c.tipo === 'cortesia' && <small className="ad-mute">Cortesia até {dia(c.validade_em ?? null)}</small>}</span>
       <span>{c.obras > 0 ? `${c.obras} ${c.obras === 1 ? 'entregue' : 'entregues'}` : '—'}</span>
       <span className="ad-mute">{c.travado_em ? `travado em: ${TRAVADO[c.travado_em]}` : quandoFoi(c.ultimo_sinal_em, agora)}</span>
-      <button type="button" className="ad-link" aria-label={`Liberar troca de ${c.empresa || c.nome}`} onClick={onLiberar} disabled={c.situacao === 'cancelada'}>Liberar troca</button>
+      <span className="ad-acoes-cli">
+        <button type="button" className="ad-link" aria-label={`Liberar troca de ${c.empresa || c.nome}`} onClick={onLiberar} disabled={c.situacao === 'cancelada'}>Liberar troca</button>
+        <button type="button" className="ad-link ad-link--mudo" aria-label={`${c.bloqueada ? 'Desbloquear' : 'Bloquear'} a licença de ${c.empresa || c.nome}`} onClick={onBloquear}>{c.bloqueada ? 'Desbloquear' : 'Bloquear'}</button>
+      </span>
     </div>
   )
 }
@@ -756,6 +779,7 @@ const TIPO_SINAL: Record<TipoSinal, string> = {
   troca_frequente: 'Trocas demais de computador',
   regioes_distantes: 'Lugares muito distantes',
   degustacao_repetida: 'Teste grátis repetido',
+  duas_sessoes: 'Aberta em dois lugares',
 }
 const TIPOS_SINAL = Object.keys(TIPO_SINAL) as TipoSinal[]
 const GRAVIDADE: Record<GravidadeSinal, { texto: string; classe: string; ordem: number }> = {

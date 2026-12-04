@@ -62,7 +62,11 @@ jobs:
 
       - name: Endereço do servidor para o processo principal (app/config.json)
         run: |
-          printf '{ "api": "%s" }\n' "$ATLAS_API" > app/config.json
+          set -euo pipefail
+          # Chave PÚBLICA do servidor (não é segredo): o Atlas instalado só aceita "licença em dia" assinada por ele.
+          # Sem a chave o pacote não sai: um Atlas instalado sem ela negaria a licença de todo mundo.
+          CHAVE=$(curl -fsS --retry 5 --retry-delay 10 -X POST "$ATLAS_API/chave-publica" -H 'Content-Type: application/json' -d '{}' | node -e "let s='';process.stdin.on('data',(d)=>{s+=d}).on('end',()=>{const c=JSON.parse(s).chave;if(typeof c!=='string'||!/^[A-Za-z0-9+\/]{43}=\$/.test(c)||Buffer.from(c,'base64').length!==32)process.exit(1);process.stdout.write(c)})")
+          printf '{ "api": "%s", "chave": "%s" }\n' "$ATLAS_API" "$CHAVE" > app/config.json
 
       - name: Assinatura da Apple (só se os segredos existirem)
         id: assinatura
@@ -137,6 +141,11 @@ jobs:
             echo "- Assinado e conferido pela Apple: **$ASSINADO**"
             echo "- Instalou, abriu e registrou atlas://: **sim**"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Contra pirataria (04/12/2026): o lacre. O Atlas instalado abre; com UMA letra trocada no pacote, não abre.
+      - name: Provar o lacre do pacote (abre intacto, não abre alterado)
+        timeout-minutes: 6
+        run: node scripts/autoteste-lacre.cjs /Applications/Atlas.app/Contents/MacOS/Atlas /Applications/Atlas.app/Contents/Resources
 
       # A página entrega o .dmg e a atualização usa o .zip: só a main (ou disparo manual) troca, e SÓ se assinado e conferido
       # pela Apple. Mesma pasta privada do Windows (bucket "instalador"); o manifesto vai depois do .zip.

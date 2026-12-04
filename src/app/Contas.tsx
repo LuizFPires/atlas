@@ -193,6 +193,9 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   // Onde está a ação agora (Luiz, 29/11/2026: a borda brilhando conduz o olhar): no site ao lado ou no botão daqui.
   const alvoSite = comNav && !c.opcional && !noResend && (mostrarLigar ? ligEstado === 'esperando' : p?.quem === 'voce')
   const totalContas = LISTA.length + (comResend ? 1 : 0)
+  // Tudo ligado: sobra só o botão grande. E o "Voltar" é um só: no começo (ou só ligando), ele sai para a obra.
+  const tudoLigado = !!ligar && OBRIG.length > 0 && OBRIG.every((id) => ligadas[id])
+  const sairDaqui = !!onVoltar && (passo === 0 || mostrarLigar || !!feitas[c.id])
   const voltar = () => {
     setAviso('')
     if (passo > 0) { setPasso(passo - 1); setAjuda(false) }
@@ -204,9 +207,11 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
       <div className="at-contas">
         <section className="at-contas__corpo">
           <div className={`at-contas__grade ${navegador && (!c.opcional || noResend) ? 'at-contas__grade--nav' : ''}`}>
-            {/* Opção A do quadro (Luiz, 29/11/2026): trilha em pé, só o passo da vez e o botão sempre embaixo, sem rolar. */}
+            {/* Painel sem aperto (Luiz, 04/12/2026, protótipo aprovado): as contas numa faixa fina no topo, o cartão do passo com
+                o resto da altura e o botão sempre embaixo, sem rolar. */}
             <div className="at-claude__col at-contas__col">
-              <ol className="at-contas__trilha at-contas__trilha--pe" aria-label="As contas">
+              <span className="at-claude__rotulo">{onVoltar ? 'LIGAR AS CONTAS DA OBRA' : 'LIGAR AS CONTAS'}</span>
+              <ol className={`at-contas__trilha at-contas__trilha--faixa${totalContas === 1 ? ' at-contas__trilha--unica' : ''}`} aria-label="As contas">
                 {LISTA.map((x, i) => (
                   <li key={x.id} className={`${i === conta && !noResend ? 'at-contas__item--atual' : ''} ${(ligar ? ligadas[x.id] : feitas[x.id]) ? 'at-contas__item--feito' : ''}`}>
                     {i > 0 && <span className={`at-contas__conector${feitas[LISTA[i - 1].id] ? ' at-contas__conector--feito' : ''}`} aria-hidden="true" />}
@@ -214,7 +219,6 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                       <span className="at-contas__aba-bola">{(ligar ? ligadas[x.id] : feitas[x.id]) ? <Icone nome="check" tamanho={12} /> : i + 1}</span>
                       <span className="at-contas__aba-txt"><b>{x.nome}</b><small>{x.papel}{ligar ? (ligadas[x.id] ? ' · ligado' : feitas[x.id] ? ' · criada' : x.soQuandoPrecisa ? ' · esta obra precisa' : '') : feitas[x.id] ? ' · ligado' : x.soQuandoPrecisa ? ' · esta obra precisa' : ''}</small></span>
                     </button>
-                    <button type="button" className="at-contas__info" aria-label={`Saber mais sobre o ${x.id === 'hosp' ? 'Vercel' : x.nome}`} title="O que é e para que serve" onClick={() => setSobre(x.id)}><Icone nome="info" tamanho={18} /></button>
                   </li>
                 ))}
                 {comResend && (
@@ -224,13 +228,15 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                       <span className="at-contas__aba-bola">{LISTA.length + 1}</span>
                       <span className="at-contas__aba-txt"><b>Resend</b><small>O carteiro · opcional</small></span>
                     </button>
-                    <span />
                   </li>
                 )}
               </ol>
 
               <div className="at-contas__agora">
-                <span className="at-claude__rotulo">{noResend ? `CONTA ${totalContas} DE ${totalContas} · RESEND` : `CONTA ${conta + 1} DE ${totalContas} · ${c.nome.toUpperCase()}`}</span>
+                <div className="at-contas__cab">
+                  <span className="at-claude__rotulo">{noResend ? `CONTA ${totalContas} DE ${totalContas} · RESEND` : `CONTA ${conta + 1} DE ${totalContas} · ${c.nome.toUpperCase()}`}</span>
+                  {!noResend && <button type="button" className="at-contas__info" aria-label={`Saber mais sobre o ${c.id === 'hosp' ? 'Vercel' : c.nome}`} title="O que é e para que serve" onClick={() => setSobre(c.id)}><Icone nome="info" tamanho={18} /></button>}
+                </div>
                 {noResend && resend && <ResendConta modo="passo" onNoSite={setResendNoSite} ponte={resend} onde={() => { const r = areaResend.current?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }} />}
                 {!noResend && !c.opcional && p && (
                   <>
@@ -266,9 +272,12 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
               <div className="at-contas__pe">
                 {!c.opcional && !noResend && (
                   <div className="at-contas__links">
-                    {!feitas[c.id] && !mostrarLigar && <button type="button" className="at-ativ__link" onClick={jaTenho}>Já tenho conta {c.id === 'hosp' ? 'na Vercel' : `no ${c.nome}`}</button>}
-                    {onVoltar && <button type="button" className="at-ativ__link" onClick={onVoltar}>← Voltar à obra</button>}
-                    {!(ligar && ligadas[c.id] && ultimo) && <button type="button" className="at-ativ__link at-claude__nao-consegui" onClick={() => setAjuda(!ajuda)} aria-expanded={ajuda}>Não consegui fazer este passo</button>}
+                    {tudoLigado
+                      ? OBRIG.length > 1 && <button type="button" className="at-ativ__link" onClick={() => ir(0)}>Rever uma conta</button>
+                      : <>
+                          {!feitas[c.id] && !mostrarLigar && <button type="button" className="at-ativ__link" onClick={jaTenho}>Já tenho conta {c.id === 'hosp' ? 'na Vercel' : `no ${c.nome}`}</button>}
+                          {!(ligar && ligadas[c.id] && ultimo) && <button type="button" className="at-ativ__link at-claude__nao-consegui" onClick={() => setAjuda(!ajuda)} aria-expanded={ajuda}>Não consegui fazer este passo</button>}
+                        </>}
                   </div>
                 )}
                 <div className="at-ativ__rodape at-claude__acoes at-contas__fixo">
@@ -276,8 +285,13 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                     ? <><Botao variante="secundario" onClick={() => setNoResend(false)}>← Voltar</Botao><Botao onClick={onContinuar} disabled={!!ligar && OBRIG.some((id) => !ligadas[id])}>Último passo →</Botao></>
                     : c.opcional
                     ? <><span className="at-ativ__txt">{TEXTO_OPCIONAL.nota}</span><Botao onClick={onContinuar}>Último passo →</Botao></>
+                    : tudoLigado
+                    ? <Botao className="at-contas__chama" onClick={onContinuar}>{rotuloFim}</Botao>
                     : <>
-                        <Botao variante="secundario" onClick={voltar} disabled={conta === 0 && passo === 0}>← Voltar</Botao>
+                        {/* Um só jeito de voltar: quando não há passo anterior que faça sentido, o botão sai para a obra. */}
+                        {sairDaqui
+                          ? <Botao variante="secundario" onClick={onVoltar}>← Voltar à obra</Botao>
+                          : <Botao variante="secundario" onClick={voltar} disabled={conta === 0 && passo === 0}>← Voltar</Botao>}
                         {fim ? <Botao className={precisaLigar ? '' : 'at-contas__chama'} onClick={onContinuar} disabled={precisaLigar}>{rotuloFim}</Botao> : <Botao className={!alvoSite && !mostrarLigar ? 'at-contas__chama' : ''} onClick={() => void avancar()} disabled={mostrarLigar}>{mostrarLigar ? 'Próxima conta →' : passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
                       </>}
                 </div>

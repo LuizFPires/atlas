@@ -47,6 +47,7 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
   ]
   let teste = { ativa: true, dias: 5 }
   const trocas = new Set<string>()
+  const bloqueadas = new Set<string>()
   const ativos = () => clientes.filter((x) => x.situacao === 'em_dia' && x.tipo !== 'cortesia').length
   const painel = (): PainelAdmin => ({
     gerado_em: new Date(agora).toISOString(),
@@ -134,6 +135,7 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
       trocas.add(licencaId)
       return ok({ ja_liberada: ja })
     },
+    bloquearLicenca(licencaId, bloquear) { if (bloquear) bloqueadas.add(licencaId); else bloqueadas.delete(licencaId); return ok({ bloqueada: bloquear }) },
     resolverOcorrencia(id) { atencao = atencao.filter((a) => a.id !== id); return ok({}) },
     testadores: () => ok({ testadores: [...testadores].map((email) => ({ email, nome: email.split('@')[0] })) }),
     definirTestador(email, ligado) { const e = email.trim().toLowerCase(); if (ligado) testadores.add(e); else testadores.delete(e); return ok({ email: e, ligado }) },

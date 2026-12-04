@@ -34,7 +34,10 @@ test('main.cjs: atualização e socorro vêm antes de todo o resto, e o socorro 
   assert.ok(socorro > 0, 'o socorro não está ligado')
   const requires = [...fonte.matchAll(/require\('\.\/adaptadores\/([^']+)'\)/g)].map((m) => ({ nome: m[1], i: m.index }))
   const antes = requires.filter((r) => r.i < socorro).map((r) => r.nome)
-  assert.deepEqual(antes, ['atualizador.cjs', 'socorro-inicio.cjs'])
+  // servidor-endereco.cjs (04/12/2026) vem antes porque a atualização precisa do endereço do servidor; ele entra dentro de um
+  // try: se faltar, o Atlas abre do mesmo jeito e o socorro continua valendo.
+  assert.deepEqual(antes, ['atualizador.cjs', 'socorro-inicio.cjs', 'servidor-endereco.cjs'])
+  assert.match(fonte, /try \{ const regra = require\('\.\/adaptadores\/servidor-endereco\.cjs'\)/)
   const fim = fonte.trimEnd().split('\n').slice(-3).join('\n')
   assert.match(fim, /socorro\.inicioOk\(\)/)
   assert.match(fim, /process\.removeListener\('uncaughtException', erroAoAbrir\)/)

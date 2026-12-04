@@ -4,6 +4,11 @@
   "productName": "Atlas",
   "copyright": "Atlas",
   "electronVersion": "45.4.1",
+  "electronFuses": {
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true,
+    "enableNodeCliInspectArguments": false
+  },
   "extraMetadata": {
     "main": "app/main.cjs"
   },

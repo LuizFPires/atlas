@@ -51,7 +51,11 @@ jobs:
       - name: Endereço do servidor para o processo principal (app/config.json)
         shell: bash
         run: |
-          printf '{ "api": "%s" }\n' "$ATLAS_API" > app/config.json
+          set -euo pipefail
+          # Chave PÚBLICA do servidor (não é segredo): o Atlas instalado só aceita "licença em dia" assinada por ele.
+          # Sem a chave o pacote não sai: um Atlas instalado sem ela negaria a licença de todo mundo.
+          CHAVE=$(curl -fsS --retry 5 --retry-delay 10 -X POST "$ATLAS_API/chave-publica" -H 'Content-Type: application/json' -d '{}' | node -e "let s='';process.stdin.on('data',(d)=>{s+=d}).on('end',()=>{const c=JSON.parse(s).chave;if(typeof c!=='string'||!/^[A-Za-z0-9+\/]{43}=\$/.test(c)||Buffer.from(c,'base64').length!==32)process.exit(1);process.stdout.write(c)})")
+          printf '{ "api": "%s", "chave": "%s" }\n' "$ATLAS_API" "$CHAVE" > app/config.json
 
       - name: Config de teste (sem assinatura)
         shell: bash
@@ -105,6 +109,13 @@ jobs:
           "## Instalador de teste`n" + (($r.GetEnumerator() | ForEach-Object { "- {0}: **{1}**" -f $_.Key, $(if ($_.Value) { 'sim' } else { 'NÃO' }) }) -join "`n") >> $env:GITHUB_STEP_SUMMARY
           Get-Process -Name Atlas -ErrorAction SilentlyContinue | Stop-Process -Force
           if (-not (Test-Path $app) -or -not (Test-Path $obras) -or -not $recebeuNome) { exit 1 }
+
+      # Contra pirataria (04/12/2026): o lacre. O Atlas instalado abre; com UMA letra trocada no pacote, não abre.
+      # Se o lacre estragar a abertura do Atlas, o instalador para aqui e nada é publicado.
+      - name: Provar o lacre do pacote (abre intacto, não abre alterado)
+        shell: pwsh
+        timeout-minutes: 6
+        run: node scripts/autoteste-lacre.cjs (Join-Path $env:LOCALAPPDATA 'Programs\Atlas\Atlas.exe') (Join-Path $env:LOCALAPPDATA 'Programs\Atlas\resources')
 
       # Luiz (02/12/2026): "baixar, instalar, usar" tem de funcionar em qualquer computador. Num Windows sem Node, Git e GitHub
       # (escondidos desta máquina), o Atlas prepara tudo sozinho, baixando de verdade, e o Claude Code, o Git Bash e o gh respondem.

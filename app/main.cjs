@@ -29,8 +29,17 @@ const { criarAtualizador, PRIMEIRA_CONFERENCIA_MS, INTERVALO_CONFERENCIA_MS } = 
 const { criarSocorro } = require('./adaptadores/socorro-inicio.cjs')
 // Endereço do servidor do Atlas: vem do config.json gravado na hora de empacotar (scripts/gerar-config-app.mjs).
 // ATLAS_API_URL (ambiente) continua valendo no desenvolvimento. Sem nenhum dos dois, licença e kit negam (falha fechada).
-if (!process.env.ATLAS_API_URL) {
-  try { const c = require('./config.json'); if (c && typeof c.api === 'string') process.env.ATLAS_API_URL = c.api } catch { /* sem config */ }
+// Contra pirataria (04/12/2026): no Atlas INSTALADO as variáveis de ambiente não trocam o servidor nem apontam um kit do disco
+// (servidor-endereco.cjs). Quem lê process.env.ATLAS_API_URL daqui para baixo já recebe o endereço certo, ou nenhum.
+let chaveServidor = null // chave pública do servidor (confere a assinatura do "licença em dia"); só a gravada no pacote
+{
+  let configDoApp = null
+  try { configDoApp = require('./config.json') } catch { /* sem config */ }
+  // Se este arquivo faltar numa versão quebrada, o Atlas ainda abre (o socorro logo abaixo busca a correção): vale só o config.
+  let destino = { api: configDoApp && typeof configDoApp.api === 'string' && /^https:\/\//.test(configDoApp.api) ? configDoApp.api : null, kitLocal: null }
+  try { const regra = require('./adaptadores/servidor-endereco.cjs'); const onde = { empacotado: app.isPackaged, ambiente: process.env, config: configDoApp }; destino = regra.enderecoDoServidor(onde); chaveServidor = regra.chaveDoServidor(onde) } catch { /* fica o config; sem chave, no instalado a licença nega */ }
+  if (destino.api) process.env.ATLAS_API_URL = destino.api; else delete process.env.ATLAS_API_URL
+  if (destino.kitLocal) process.env.ATLAS_KIT_PLUGIN = destino.kitLocal; else delete process.env.ATLAS_KIT_PLUGIN
 }
 const cofre = criarCofre()
 // Atualização automática (atualizador.cjs): Atlas instalado no Windows ou no Mac. Confere 10 s depois de abrir e a cada 2 min;
@@ -113,7 +122,7 @@ let planoClaude = null
 const estadoClaude = async () => { const e = await claude.estado(); if (e && (e.plano === 'pro' || e.plano === 'max')) planoClaude = e.plano; return e }
 const modos = criarModo({ raiz: obras.raiz() })
 // Kit por obra (PonteKit): plugin numa pasta temporária do app (fora da obra e do repositório), descartado ao fechar. Sem API configurada, vale ATLAS_KIT_PLUGIN.
-const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador: async () => hash() })
+const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador: async () => hash(), licencaEmDia: app.isPackaged ? async () => (await licenca.verificar()).ok : null })
 // Modelo do Claude: fixo (Opus 5.5; na construção, Sonnet no plano Pro). O cliente não escolhe (Luiz, 02/12/2026).
 const modelo = criarModelo()
 // Contas ligadas a este computador (tela C1): gh, Vercel e Supabase. A chave do Supabase fica só no cofre e chega à linha pelo ambiente.
@@ -197,9 +206,12 @@ const batismo = criarBatismo({ raiz: obras.raiz(), disparo: disparoLeve })
 const nomes = criarNomes()
 // Pós-obra: roda pela MESMA linha da obra (construcao.linha) e só com licença em dia, conferida AQUI no processo principal (token do cofre).
 // O endereço da API vem de ATLAS_API_URL (https); sem ele a licença nega (fail-closed) e o pós-obra não executa.
-const licenca = criarLicenca({ cofre, hashComputador: async () => hash() })
+// Proteção 3 (04/12/2026): um número sorteado a cada abertura, só na memória. Vai junto nas conferências de licença para o
+// servidor perceber a mesma licença aberta em dois lugares ao mesmo tempo. Não identifica a pessoa nem o computador.
+const sessaoAtlas = crypto.randomBytes(8).toString('hex')
+const licenca = criarLicenca({ cofre, hashComputador: async () => hash(), chave: chaveServidor, exigirAssinatura: app.isPackaged, sessao: sessaoAtlas })
 void contatoDoDono() // já deixa o e-mail do dono à mão para a primeira obra
-const servidor = criarServidor()
+const servidor = criarServidor({ sessao: sessaoAtlas })
 const appPronto = require('./adaptadores/app-pronto.cjs').criarAppPronto({ raiz: obras.raiz(), obras, servidor, cofre, hash: () => hash() })
 // M65: o Atlas não constrói outro Atlas. O servidor é a fonte da verdade do embargo (sem kit, a linha não roda).
 const politica = require('./adaptadores/politica.cjs').criarPolitica({ raiz: obras.raiz(), cofre, hashComputador: async () => hash() })
@@ -244,6 +256,8 @@ const avisos = require('./adaptadores/avisos.cjs').criarAvisos({ raiz: obras.rai
 const pagamentoObra = require('./adaptadores/pagamento-obra.cjs').criarPagamentoObra({ raiz: obras.raiz(), cofre, apiSupabase: (m, c, corpo, token) => pedirApiSupabase(m, c, corpo, token), apiPagamento: (...a) => require('./adaptadores/no-ar-rede.cjs').pedirApiPagamento(...a), emailDoDono: () => licenca.email() })
 const noAr = criarNoAr({
   avisos,
+  // Depois de publicar: entra no sistema no ar como o dono (conta de teste) e confere se ele chega ao painel (Guilherme, 04/12/2026).
+  conferirDono: (a) => require('./adaptadores/conferir-dono.cjs').conferirDono({ ...a, capturar: (o) => require('./adaptadores/print-sistema.cjs').capturarTela(o) }),
   pagamento: pagamentoObra,
   // Cada publicação do "Colocar no ar" entra na conta da Vercel do guarda da linha (publicacoes.cjs).
   aoPublicar: async (cwd) => {
@@ -507,7 +521,7 @@ handle('atlas:cota:retomar', async (pasta) => { await garantirObra(String(pasta)
 // Ocorrências (F11): o único tipo de parada que exige o cliente. resolver recebe a chave (se houver) e a entrega direto ao cofre.
 handle('atlas:ocorrencias:ler', (pasta) => ocorrencias.ler(String(pasta)))
 handle('atlas:ocorrencias:avisar', (pasta, id) => ocorrencias.avisar(String(pasta), Number(id)))
-handle('atlas:ocorrencias:resolver', (pasta, id, segredo) => ocorrencias.resolver(String(pasta), Number(id), segredo === undefined || segredo === null ? undefined : String(segredo)))
+handle('atlas:ocorrencias:resolver', (pasta, id, segredo, arquivos) => ocorrencias.resolver(String(pasta), Number(id), segredo === undefined || segredo === null ? undefined : String(segredo), Array.isArray(arquivos) ? arquivos.filter((n) => typeof n === 'string').slice(0, 10) : undefined))
 handle('atlas:ocorrencias:adiar', (pasta, id) => ocorrencias.adiar(String(pasta), Number(id)))
 
 // Celular (F04b): o endereço é fixo (síncrono, como obras.raiz); aplicar guarda as preferências e diz a verdade sobre a conexão.

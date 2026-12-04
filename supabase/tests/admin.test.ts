@@ -21,7 +21,7 @@ type A = Awaited<ReturnType<typeof montarAdmin>>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const painel = async (a: A) => (await (await chamar(a.ctx(), '/admin/painel', JWT_LUIZ)).json()) as any
 
-const ROTAS = ['/admin/eu', '/admin/painel', '/admin/ocorrencias/resolver', '/admin/liberar-troca', '/admin/entregas', '/admin/cadastros', '/admin/cortesia', '/admin/mapa', '/admin/fluxo-caixa', '/admin/radar', '/admin/radar/resolver', '/admin/qualquer-coisa']
+const ROTAS = ['/admin/licenca/bloquear', '/admin/eu', '/admin/painel', '/admin/ocorrencias/resolver', '/admin/liberar-troca', '/admin/entregas', '/admin/cadastros', '/admin/cortesia', '/admin/mapa', '/admin/fluxo-caixa', '/admin/radar', '/admin/radar/resolver', '/admin/qualquer-coisa']
 
 describe('admin — só o admin entra (segurança)', () => {
   it('sem token, token inválido, cliente comum logado e e-mail parecido: nenhuma rota /admin/* abre', async () => {
@@ -233,5 +233,43 @@ describe('admin — canal de teste', () => {
     expect(await lista()).toEqual([])
     const ninguem = await chamar(a.ctx(), '/admin/testadores/definir', JWT_LUIZ, { email: 'ninguem@x.com', ligado: true })
     expect(ninguem.status).toBe(404)
+  })
+})
+
+// Contra pirataria (Luiz, 04/12/2026: "No painel do admin eu consigo bloquear se eu quiser com um clique?"). O Radar só avisa;
+// quem bloqueia é o Luiz, no botão. Bloqueada = o Atlas daquele cliente nega até ele desbloquear. Não mexe em cobrança.
+describe('admin — bloquear e desbloquear uma licença', () => {
+  const verificar = async (a: A) => {
+    const { sha256 } = await import('../functions/_shared/cripto.ts')
+    const { verificar: v } = await import('../functions/_shared/verificar.ts')
+    const { H1, TOKEN } = await import('./helpers.ts')
+    if (!(await a.store.ativacaoDoComputador('l1', H1))) await a.store.inserirAtivacao('l1', H1, a.deps.agora(), await sha256(TOKEN))
+    const email = a.store.clientes.find((c) => c.id === a.store.licencas.find((l) => l.id === 'l1')!.cliente_id)!.email_compra
+    return v(a.deps, { email, computador_hash: H1, token_dispositivo: TOKEN })
+  }
+  it('bloqueada: o Atlas do cliente nega; desbloqueada: volta a liberar; a cobrança não muda', async () => {
+    const a = await montarAdmin()
+    expect((await verificar(a)).pode_construir).toBe(true)
+    const r = await chamar(a.ctx(), '/admin/licenca/bloquear', JWT_LUIZ, { licenca_id: 'l1', bloquear: true, motivo: 'Radar: mesma licença em dois lugares' })
+    expect(r.status).toBe(200)
+    expect(await r.json()).toMatchObject({ ok: true, bloqueada: true })
+    const lic = a.store.licencas.find((l) => l.id === 'l1')!
+    expect(lic.bloqueada_em).toBeInstanceOf(Date)
+    expect(lic.status).toBe('ativa')
+    const v = await verificar(a)
+    expect(v).toMatchObject({ pode_construir: false, motivo: 'negado' })
+    expect((await painel(a)).clientes.find((c: { licenca_id: string }) => c.licenca_id === 'l1').bloqueada).toBe(true)
+    expect(a.store.ocorrencias.some((o) => o.tipo === 'bloqueio_licenca' && /dois lugares/.test(o.descricao) && o.autor === 'luiz@atlas.com')).toBe(true)
+    const d = await chamar(a.ctx(), '/admin/licenca/bloquear', JWT_LUIZ, { licenca_id: 'l1', bloquear: false, motivo: 'Conversei com o cliente' })
+    expect(await d.json()).toMatchObject({ ok: true, bloqueada: false })
+    expect((await verificar(a)).pode_construir).toBe(true)
+    expect((await painel(a)).clientes.find((c: { licenca_id: string }) => c.licenca_id === 'l1').bloqueada).toBe(false)
+  })
+  it('exige motivo (5 a 300 letras), licença que existe e dizer se bloqueia ou desbloqueia', async () => {
+    const a = await montarAdmin()
+    expect((await chamar(a.ctx(), '/admin/licenca/bloquear', JWT_LUIZ, { licenca_id: 'l1', bloquear: true, motivo: 'x' })).status).toBe(400)
+    expect((await chamar(a.ctx(), '/admin/licenca/bloquear', JWT_LUIZ, { licenca_id: 'l1', motivo: 'sem dizer o quê' })).status).toBe(400)
+    expect((await chamar(a.ctx(), '/admin/licenca/bloquear', JWT_LUIZ, { licenca_id: 'nao-existe', bloquear: true, motivo: 'motivo válido' })).status).toBeGreaterThanOrEqual(400)
+    expect(a.store.licencas.every((l) => !l.bloqueada_em)).toBe(true)
   })
 })

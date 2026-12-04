@@ -13,7 +13,7 @@ test('pedirApiFly: só api.machines.dev, a chave vai no cabeçalho e a resposta 
   assert.equal(HOST_FLY, 'api.machines.dev')
   assert.equal(pedidos[0].host, 'api.machines.dev')
   assert.equal(pedidos[0].caminho, '/v1/apps?org_slug=personal')
-  assert.equal(pedidos[0].cabecalhos.Authorization, CHAVE)
+  assert.equal(pedidos[0].cabecalhos.Authorization, `Bearer ${CHAVE}`)
   assert.ok(!pedidos[0].caminho.includes('fm2_'))
   // chave sem o "FlyV1 " vai como Bearer
   await pedirApiFly('GET', '/v1/apps?org_slug=personal', 'fo1_' + 'b'.repeat(40), { enviar })
@@ -41,4 +41,31 @@ test('chamarFuncao (avisos): SÓ https://<ref>.supabase.co/functions/v1/avisos-e
   await assert.rejects(chamarFuncao('ABC', 'avisos-enviar', {}, tk, { enviar }), /caminho-invalido/)
   await assert.rejects(chamarFuncao('abcdefghijklmnopqrst', 'outra', {}, tk, { enviar }), /caminho-invalido/)
   await assert.rejects(chamarFuncao('abcdefghijklmnopqrst', 'avisos-enviar', {}, tk, { enviar: async () => ({ status: 500, corpo: '' }) }), /avisos-500/)
+})
+
+// Eduardo, 04/12/2026: criou a chave no painel do Fly.io ("Organization Token"), colou e o Atlas disse "O Fly.io não aceitou
+// esta chave". A documentação do Fly.io manda a chave como "Bearer", com o começo "FlyV1 " junto; o Atlas mandava sem "Bearer".
+test('pedirApiFly: a chave do painel (FlyV1 fm2_…) vai como "Bearer FlyV1 fm2_…", como o Fly.io pede', async () => {
+  const vistos = []
+  const enviar = async (o) => { vistos.push(o.cabecalhos.Authorization); return { status: 200, corpo: '{"apps":[]}' } }
+  const painel = 'FlyV1 fm2_' + 'a'.repeat(40) + ',fm2_' + 'b'.repeat(40)
+  await pedirApiFly('GET', '/v1/apps?org_slug=personal', painel, { enviar })
+  assert.equal(vistos[0], `Bearer ${painel}`)
+})
+
+test('pedirApiFly: colou só o pedaço fm2_… (sem o "FlyV1 " do começo): o Atlas completa sozinho', async () => {
+  const vistos = []
+  const enviar = async (o) => { vistos.push(o.cabecalhos.Authorization); return { status: 200, corpo: '{"apps":[]}' } }
+  await pedirApiFly('GET', '/v1/apps?org_slug=personal', 'fm2_' + 'a'.repeat(40), { enviar })
+  assert.equal(vistos[0], 'Bearer FlyV1 fm2_' + 'a'.repeat(40))
+})
+
+test('pedirApiFly: se o Fly.io recusar do primeiro jeito, tenta o outro jeito antes de dizer que a chave é ruim', async () => {
+  const vistos = []
+  const painel = 'FlyV1 fm2_' + 'a'.repeat(40)
+  const enviar = async (o) => { vistos.push(o.cabecalhos.Authorization); return o.cabecalhos.Authorization === painel ? { status: 200, corpo: '{"apps":[]}' } : { status: 401, corpo: '{"error":"x"}' } }
+  assert.deepEqual(await pedirApiFly('GET', '/v1/apps?org_slug=personal', painel, { enviar }), { apps: [] })
+  assert.deepEqual(vistos, [`Bearer ${painel}`, painel])
+  // recusada dos dois jeitos: aí sim é 401, e a chave não aparece no erro
+  await assert.rejects(pedirApiFly('GET', '/v1/apps?org_slug=personal', painel, { enviar: async () => ({ status: 401, corpo: '' }) }), (e) => e.message === 'fly-401' && !e.message.includes('fm2_'))
 })
