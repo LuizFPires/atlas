@@ -3,6 +3,7 @@ import { CampoFalado, Icone } from '../ui'
 import { CHAVE_EMAIL_COMPRA } from './Cadastro'
 import { prateleira } from './conteudo'
 import { iniciarCompra, juntarFalaEmail } from './compra'
+import { sugerirEmail } from './email-conferir'
 import { mascaraDocumento } from './documento'
 import { opcoesParcelas, planoDoTipo, reais, rotuloParcela } from './parcelas'
 import { DOCS_LEGAIS, DOCS_LEGAIS_EN, VERSAO_TERMOS } from './textos-legais'
@@ -19,6 +20,9 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
   const [erro, setErro] = useState('')
   const [indo, setIndo] = useState(false)
   const [aceito, setAceito] = useState(false)
+  // Luiz (04/12/2026): e-mail errado = cartão cobrado e acesso perdido. Antes de pagar, o cliente confere o e-mail em destaque.
+  const [conferindo, setConferindo] = useState(false)
+  const [conferido, setConferido] = useState('')
   const ref = useRef<HTMLDivElement>(null)
   const tipo = segmento ? 'prateleira' : 'implantacao'
   const plano = planoDoTipo(tipo, parcelas)
@@ -32,10 +36,15 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
   }, [aberto, onFechar])
 
   if (!aberto) return null
-  const ir = async (ev: React.FormEvent) => {
-    ev.preventDefault()
+  const ir = async (ev: React.FormEvent | null, jaConferi = false) => {
+    ev?.preventDefault()
     setErro('')
     if (!aceito) { setErro(en ? 'To continue, check that you have read and accept the Privacy Policy and the Terms of Use.' : 'Para continuar, marque que você leu e aceita a Política de Privacidade e os Termos de Uso.'); return }
+    const limpo = email.trim().toLowerCase()
+    // E-mail com formato de e-mail e ainda não conferido: mostra em destaque antes de abrir o pagamento.
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpo) && !jaConferi && conferido !== limpo) { setConferindo(true); return }
+    setConferido(limpo)
+    setConferindo(false)
     setIndo(true)
     const r = await iniciarCompra(email, undefined, undefined, VERSAO_TERMOS, en ? 1 : parcelas, planoAtlas ? undefined : segmento, undefined, en ? 'us' : undefined, en ? undefined : documento, planoAtlas ? { plano: planoAtlas, ciclo } : undefined)
     if (r.ok) {
@@ -44,6 +53,20 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
     }
     else { setErro(r.mensagem); setIndo(false) }
   }
+  const sugestao = sugerirEmail(email)
+  const blocoSugestao = sugestao && !conferindo ? (
+    <button type="button" className="p-link v-sugestao" onClick={() => { setEmail(sugestao); setErro('') }}>{en ? `Did you mean ${sugestao}? Tap to fix.` : `Você quis dizer ${sugestao}? Toque para corrigir.`}</button>
+  ) : null
+  const corrigir = () => { setConferindo(false); setTimeout(() => ref.current?.querySelector<HTMLInputElement>('input[type="email"]')?.focus(), 0) }
+  const blocoConferir = conferindo ? (
+    <div className="p-confirma p-confirma--ok" role="alertdialog" aria-label={en ? 'Check your email' : 'Confira o seu e-mail'}>
+      <span className="c-mute">{en ? 'Is this the right one?' : 'É este mesmo?'}</span>
+      <b className="v-email-grande">{email.trim().toLowerCase()}</b>
+      <span className="c-mute">{en ? 'This is where your Atlas arrives. If one letter is wrong, the access goes to someone else.' : 'É nele que chega o seu Atlas. Se uma letra estiver errada, o acesso vai para outra pessoa.'}</span>
+      <button type="button" className="v-acao" disabled={indo} onClick={() => void ir(null, true)}>{indo ? (en ? 'Opening the payment page…' : 'Abrindo o pagamento…') : en ? 'Yes, go to payment' : 'Sim, ir para o pagamento'}</button>
+      <button type="button" className="v-acao v-acao--contorno" onClick={corrigir}>{en ? 'Fix the email' : 'Corrigir o e-mail'}</button>
+    </div>
+  ) : null
   // Planos: o resumo do que vai ser cobrado (no cartão, renova sozinho; cancela quando quiser).
   const TP = en ? TEXTOS_PLANOS.en : TEXTOS_PLANOS.pt
   const resumoPlano = planoAtlas ? (en
@@ -60,13 +83,15 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
           <p>{segmento ? 'Use the email you check the most: that’s where your app access arrives. Next' : 'Use the email you open on the computer where you’ll build. Next'} you pay by card on a secure page.</p>
           <form onSubmit={ir} noValidate>
             <CampoFalado rotulo="What’s your email?" type="email" autoComplete="email" valor={email} onChange={setEmail} placeholder="you@yourcompany.com" juntar={juntarFalaEmail} en />
+            {blocoSugestao}
             <p className="v-parcelas-nota">{resumoPlano ?? `${segmento ? TEXTOS_VENDAS.en.precoPronto.avista : TEXTOS_VENDAS.en.preco.valorImplantacao}, one payment.`}</p>
             <label className="v-consent">
               <input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
               <span>I have read and accept the <a href={DOCS_LEGAIS_EN.privacidade.caminho} target="_blank" rel="noopener noreferrer">Privacy Policy</a> and the <a href={DOCS_LEGAIS_EN.termos.caminho} target="_blank" rel="noopener noreferrer">Terms of Use</a>.</span>
             </label>
             {erro && <p role="alert" className="v-erro">{erro}</p>}
-            <button type="submit" className="v-acao" disabled={indo || !aceito}>{indo ? 'Opening the payment page…' : <>Go to payment <Icone nome="seta" /></>}</button>
+            {blocoConferir}
+            {!conferindo && <button type="submit" className="v-acao" disabled={indo || !aceito}>{indo ? 'Opening the payment page…' : <>Go to payment <Icone nome="seta" /></>}</button>}
             <button type="button" className="v-acao v-acao--contorno" onClick={onFechar}>Not now</button>
           </form>
         </div>
@@ -81,6 +106,7 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
         <p>{segmento && !planoAtlas ? 'Coloque o e-mail que você mais usa: é nele que chega o acesso ao seu app. Em seguida' : 'Coloque o e-mail que você abre no computador onde vai construir. Em seguida'} você paga {planoAtlas ? 'no cartão' : 'com Pix ou cartão'}, em uma página segura.</p>
         <form onSubmit={ir} noValidate>
           <CampoFalado rotulo="Qual o seu e-mail?" type="email" autoComplete="email" valor={email} onChange={setEmail} placeholder="voce@suaempresa.com.br" juntar={juntarFalaEmail} />
+          {blocoSugestao}
           <CampoFalado rotulo="CPF ou CNPJ de quem compra" valor={documento} onChange={(v) => setDocumento(mascaraDocumento(v))} placeholder="000.000.000-00" juntar={(a, f) => mascaraDocumento(`${a} ${f}`)} ajuda="Vai na nota da compra. O preço em real é para quem tem documento brasileiro; de fora do Brasil, a compra é pela página em inglês, em dólar." />
           {resumoPlano ? <p className="v-parcelas-nota">{resumoPlano}</p> : <>
           <label className="v-parcelas">
@@ -99,7 +125,8 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
             <span>Li e aceito a <a href={DOCS_LEGAIS.privacidade.caminho} target="_blank" rel="noopener noreferrer">Política de Privacidade</a> e os <a href={DOCS_LEGAIS.termos.caminho} target="_blank" rel="noopener noreferrer">Termos de Uso</a>.</span>
           </label>
           {erro && <p role="alert" className="v-erro">{erro}</p>}
-          <button type="submit" className="v-acao" disabled={indo || !aceito}>{indo ? 'Abrindo o pagamento…' : <>Ir para o pagamento <Icone nome="seta" /></>}</button>
+          {blocoConferir}
+          {!conferindo && <button type="submit" className="v-acao" disabled={indo || !aceito}>{indo ? 'Abrindo o pagamento…' : <>Ir para o pagamento <Icone nome="seta" /></>}</button>}
           <button type="button" className="v-acao v-acao--contorno" onClick={onFechar}>Agora não</button>
         </form>
       </div>
