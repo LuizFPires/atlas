@@ -101,7 +101,7 @@ const ESPERA_SEM_AVANCO_MS = 5 * 60_000
 const MAX_SEM_AVANCO = 2
 const MOTIVO_SEM_AVANCO = 'A obra terminou dois turnos seguidos sem avançar. Para não gastar sua cota à toa, o Atlas parou de religar sozinho.'
 
-function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new Date(), aoPrecisar = () => {}, diario = null, diagnosticar = null, preCondicoes = null, fila = null, comecarDaFila = null, correcoes = null }) {
+function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new Date(), aoPrecisar = () => {}, diario = null, diagnosticar = null, preCondicoes = null, fila = null, comecarDaFila = null, correcoes = null, conferencia = null }) {
   /** O que falta para valer a pena religar (internet, Claude, disco). null = pode. Nunca lança. */
   const falta = async (pasta) => {
     if (!preCondicoes) return null
@@ -152,6 +152,15 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
           if (e && e.message === 'correcao-nao-entrou') anotar(pasta, 'defeito', 'Não consegui começar a correção que você pediu na Ajuda do Atlas. Conte de novo na Ajuda o que aconteceu, que o Atlas tenta outra vez.')
           /* o resto é passageiro: tenta na próxima rodada */
         }
+      }
+    }
+    // Conferência automática (Luiz, 04/12/2026): a obra deu uma mudança como pronta sem o fiscal abrir o sistema. O Atlas abre a
+    // tela inicial sozinho e manda a linha conferir aquela mudança. Não vale para obra pausada pelo cliente.
+    if (conferencia) {
+      let falta = false
+      try { falta = !(lerJson(path.join(dir, '.atlas', 'estado.json')) || {}).pausada && !!conferencia.pendente(pasta) } catch { falta = false }
+      if (falta) {
+        try { if (await conferencia.fazer(pasta)) { anotar(pasta, 'info', 'O Atlas está conferindo sozinho a mudança que ficou pronta, antes de você publicar.'); return } } catch { /* passageiro: a mudança segue marcada como não conferida */ }
       }
     }
     // A linha encerrou o turno ("concluiu") com a obra por terminar: no automático a obra segue sozinha (e no passo a passo também,

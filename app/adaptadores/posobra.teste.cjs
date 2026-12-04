@@ -700,3 +700,96 @@ test('cancelar um pedido que espera a vez: sai só ele da fila, a linha nem para
   await assert.rejects(p.cancelar('obra', pdf.id), /nao-cancelavel/, 'cancelar de novo o que já saiu não cancela outro no lugar')
   await assert.rejects(p.cancelar('obra', 'fila-zzzzzzzz'), /pedido-invalido/)
 })
+
+// Conferência automática (Luiz, 04/12/2026, "os dois"): a obra deu a mudança como pronta sem o fiscal abrir o sistema (2 de 9
+// rodadas do teste de verdade). A: o Atlas abre a tela inicial sozinho (sem gastar Claude). B: manda a linha de novo com uma
+// ordem só, conferir aquela mudança. O cliente vê o que foi conferido de verdade.
+function montarConferencia({ abriu = { estado: 'abriu', print: Buffer.from('89504e470d0a1a0a', 'hex') }, licenca = { ok: true } } = {}) {
+  const m = montar()
+  let hora = '2026-11-12T10:00:00Z'
+  const religados = []
+  let roda = false; let fim = null
+  const construcao = { linha: { rodando: () => roda, religar: (pasta, o) => { religados.push(o || null); roda = true }, ultimoFim: () => fim } }
+  const abertos = []
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao, licenca: { verificar: async () => licenca }, agora: () => new Date(hora), abrirSistema: async (pasta) => { abertos.push(pasta); return abriu } })
+  const aoVivo = (h, rel = {}) => {
+    const d = path.join(m.raiz, 'obra', '.atlas', 'ao-vivo', h); fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, 'tela-final.png'), Buffer.from('89504e470d0a1a0a', 'hex'))
+    fs.writeFileSync(path.join(d, 'relatorio.json'), JSON.stringify({ endereco: 'http://localhost:4173/', passos: [], errosNaPagina: [], ...rel }))
+  }
+  return { ...m, p, religados, abertos, aoVivo, relogio: (h) => { hora = h }, terminar: (f) => { roda = false; fim = f } }
+}
+
+test('conferência automática: mudança pronta SEM prova do fiscal está pendente; com prova, ou ainda sendo feita, não', async () => {
+  const c = montarConferencia()
+  await c.p.executar('obra', PEDIDO, PLANO)
+  assert.equal(c.p.conferenciaPendente('obra'), false, 'a linha ainda trabalha')
+  c.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:30:00Z' })
+  c.relogio('2026-11-12T10:31:00Z')
+  assert.equal(c.p.conferenciaPendente('obra'), true)
+  const d = montarConferencia()
+  await d.p.executar('obra', PEDIDO, PLANO)
+  d.aoVivo('2026-11-12T10-20-00-000Z', { passos: [{ passo: 1, desc: 'conta de teste', ok: true }] })
+  d.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:30:00Z' })
+  assert.equal(d.p.conferenciaPendente('obra'), false, 'o fiscal já conferiu')
+})
+
+test('conferência automática: abre a tela inicial sozinho (A) e manda a linha conferir a mudança (B), uma vez só', async () => {
+  const c = montarConferencia()
+  await c.p.executar('obra', PEDIDO, PLANO)
+  c.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:30:00Z' })
+  c.relogio('2026-11-12T10:31:00Z')
+  const antes = c.religados.length
+  assert.equal(await c.p.conferir('obra'), true)
+  assert.deepEqual(c.abertos, ['obra'])
+  assert.deepEqual(c.religados.slice(antes), [{ conferir: { milestone: 2, pedido: 'p001' } }], 'a linha recebe só a ordem de conferir aquele pedido')
+  let [h] = await c.p.historico('obra')
+  assert.deepEqual([h.status, h.prova], ['para-conferir', 'conferindo'], 'enquanto o fiscal confere, a tela diz que está conferindo')
+  assert.equal(c.p.conferenciaPendente('obra'), false, 'não repete')
+  // o fiscal conferiu no turno extra: o relatório é DEPOIS do "pronto" e mesmo assim vale
+  c.aoVivo('2026-11-12T10-36-00-000Z', { passos: [{ passo: 1, desc: 'entrar com conta de teste', ok: true }] })
+  c.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:38:00Z' })
+  c.relogio('2026-11-12T10:39:00Z')
+  ;[h] = await c.p.historico('obra')
+  assert.deepEqual([h.status, h.prova, h.temPrint], ['para-conferir', 'vista', true])
+  assert.equal(c.p.conferenciaPendente('obra'), false)
+})
+
+test('conferência automática: a IA pulou de novo (turno extra sem relatório): fica o que o Atlas viu sozinho, dito com honestidade', async () => {
+  const c = montarConferencia()
+  await c.p.executar('obra', PEDIDO, PLANO)
+  c.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:30:00Z' })
+  c.relogio('2026-11-12T10:31:00Z')
+  await c.p.conferir('obra')
+  c.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:38:00Z' })
+  c.relogio('2026-11-12T10:39:00Z')
+  const [h] = await c.p.historico('obra')
+  assert.equal(h.prova, 'abriu', 'abriu a tela inicial sem erro, mas não conferiu a mudança em si')
+  assert.equal(h.temPrint, true, 'o print da tela inicial que o Atlas tirou')
+  assert.ok((await c.p.comoFicou('obra', 'p001')).imagem.startsWith('data:image/png;base64,'))
+  assert.equal(c.p.conferenciaPendente('obra'), false, 'tentou uma vez; não fica gastando o Claude do cliente')
+})
+
+test('conferência automática: tela inicial vazia = com-erro; não montou e a IA pulou = sem-prova; sem licença em dia não gasta o turno extra', async () => {
+  const vazia = montarConferencia({ abriu: { estado: 'com-erro', motivo: 'tela-vazia' } })
+  await vazia.p.executar('obra', PEDIDO, PLANO)
+  vazia.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:30:00Z' }); vazia.relogio('2026-11-12T10:31:00Z')
+  await vazia.p.conferir('obra')
+  vazia.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:38:00Z' }); vazia.relogio('2026-11-12T10:39:00Z')
+  assert.equal((await vazia.p.historico('obra'))[0].prova, 'com-erro')
+
+  const nada = montarConferencia({ abriu: { estado: 'nao-abriu', motivo: 'nao-montou' } })
+  await nada.p.executar('obra', PEDIDO, PLANO)
+  nada.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:30:00Z' }); nada.relogio('2026-11-12T10:31:00Z')
+  await nada.p.conferir('obra')
+  nada.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:38:00Z' }); nada.relogio('2026-11-12T10:39:00Z')
+  assert.equal((await nada.p.historico('obra'))[0].prova, 'sem-prova')
+
+  const semLic = montarConferencia()
+  await semLic.p.executar('obra', PEDIDO, PLANO)
+  semLic.terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:30:00Z' }); semLic.relogio('2026-11-12T10:31:00Z')
+  const lic = { ok: false, motivo: 'atrasada' }
+  const p2 = criarPosObra({ raiz: semLic.raiz, disparo: semLic.disparo, construcao: { linha: { rodando: () => false, religar: () => { throw new Error('não era para ligar') }, ultimoFim: () => ({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:30:00Z' }) } }, licenca: { verificar: async () => lic }, agora: () => new Date('2026-11-12T10:31:00Z'), abrirSistema: async () => ({ estado: 'abriu' }) })
+  assert.equal(await p2.conferir('obra'), true)
+  assert.equal((await p2.historico('obra'))[0].prova, 'abriu', 'a parte A não gasta nada e vale mesmo sem licença')
+})

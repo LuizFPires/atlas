@@ -3486,6 +3486,8 @@
 "O arquivo não abriu no notebook (o Atlas foi reaberto depois que você mandou). Mande o arquivo de novo, por favor.": "The file didn't open on the laptop (Atlas was reopened after you sent it). Please send the file again.",
 "Esse arquivo passou de 5 MB. Mande um menor, por favor.": "This file is over 5 MB. Please send a smaller one.",
 "O notebook não conseguiu guardar o arquivo. Mande o arquivo de novo, por favor.": "The laptop couldn't save the file. Please send the file again.",
+"O Atlas abriu o sistema neste computador e a tela inicial carregou. A mudança em si não foi conferida passo a passo: olhe com calma antes de publicar.": "Atlas opened the system on this computer and the home screen loaded. The change itself wasn’t checked step by step: look it over calmly before publishing.",
+"O Atlas está conferindo esta mudança agora, sozinho. Leva alguns minutos. Se quiser, espere terminar antes de publicar.": "Atlas is checking this change right now, on its own. It takes a few minutes. If you like, wait for it to finish before publishing.",
 "Tudo ligado · Voltar →": "All connected · Back →",
 "Tudo ligado · Último passo →": "All connected · Last step →",
 "Tudo numa tela só": "All on one screen",

@@ -99,11 +99,14 @@ export const TEXTO_ANDAMENTO: Record<AndamentoMudanca, string> = {
   parada: 'Esta mudança parou antes de terminar. O Atlas mostra o motivo e o próximo passo na tela da obra.',
   cota: 'Pausou porque o limite de uso do Claude acabou por agora. O Atlas retoma sozinho quando o limite voltar: você não precisa fazer nada.',
 }
-export type ProvaMudanca = 'vista' | 'com-erro' | 'sem-prova'
+export type ProvaMudanca = 'vista' | 'com-erro' | 'sem-prova' | 'abriu' | 'conferindo'
 export const TEXTO_PROVA: Record<ProvaMudanca, string> = {
   vista: 'O Atlas abriu o sistema com esta mudança e não achou erro.',
   'com-erro': 'O Atlas abriu o sistema e a tela mostrou erro. Olhe com calma antes de publicar. Se não ficou bom, toque em “Não ficou assim”.',
   'sem-prova': 'O Atlas não conseguiu abrir o sistema para conferir esta mudança. Olhe com calma antes de publicar.',
+  // Conferência automática (Luiz, 04/12/2026): o que o próprio Atlas viu, dito pelo nome certo.
+  abriu: 'O Atlas abriu o sistema neste computador e a tela inicial carregou. A mudança em si não foi conferida passo a passo: olhe com calma antes de publicar.',
+  conferindo: 'O Atlas está conferindo esta mudança agora, sozinho. Leva alguns minutos. Se quiser, espere terminar antes de publicar.',
 }
 
 export interface ResultadoExecucao { id: string; nome: string; /** Correção na fila: entra assim que a obra terminar a parte atual. */ naFila?: boolean }

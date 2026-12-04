@@ -118,7 +118,7 @@ test('linha esperando a pessoa: pede NA HORA (sem gastar 3 tentativas), com a fa
 
 // Obra do Guilherme (24/11, 11:35): a linha trabalhou, abriu o pedido de revisão da M1 e encerrou o turno ("concluiu"). Ninguém
 // religava: "Ninguém trabalhando agora" em 5,00%. No automático a obra segue sozinha até o fim.
-function montarSeguir({ modo = 'automatico', plan = '## Milestone 1 — Base\npeso: 1\n- [ ] a\n- [ ] b\n\n## Milestone 2 — Ponto\npeso: 1\n- [ ] c\n', estado = {}, preCondicoes, correcoes } = {}) {
+function montarSeguir({ modo = 'automatico', plan = '## Milestone 1 — Base\npeso: 1\n- [ ] a\n- [ ] b\n\n## Milestone 2 — Ponto\npeso: 1\n- [ ] c\n', estado = {}, preCondicoes, correcoes, conferencia } = {}) {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vigia-'))
   fs.mkdirSync(path.join(raiz, 'obra', '.atlas'), { recursive: true })
   fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), plan)
@@ -128,7 +128,7 @@ function montarSeguir({ modo = 'automatico', plan = '## Milestone 1 — Base\npe
   const religadas = []
   const linhasDiario = []
   fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), JSON.stringify({ estado: 'parou', motivo: 'concluiu', desde: new Date(t - 40 * 60_000).toISOString(), fimEm: new Date(t).toISOString() }))
-  const vigia = criarVigia({ raiz, construcao: { linha: { rodando: () => false, religar: (p) => religadas.push(p) } }, garantirKit: async () => {}, listar: async () => ['obra'], agora: () => new Date(t), ...(preCondicoes ? { preCondicoes } : {}), ...(correcoes ? { correcoes } : {}), diario: { registrar: (_dir, l) => linhasDiario.push(l) } })
+  const vigia = criarVigia({ raiz, construcao: { linha: { rodando: () => false, religar: (p) => religadas.push(p) } }, garantirKit: async () => {}, listar: async () => ['obra'], agora: () => new Date(t), ...(preCondicoes ? { preCondicoes } : {}), ...(correcoes ? { correcoes } : {}), ...(conferencia ? { conferencia } : {}), diario: { registrar: (_dir, l) => linhasDiario.push(l) } })
   const concluiu = () => fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), JSON.stringify({ estado: 'parou', motivo: 'concluiu', desde: new Date(t - 40 * 60_000).toISOString(), fimEm: new Date(t).toISOString() }))
   const avancar = () => fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8').replace('- [ ]', '- [x]'))
   return { vigia, religadas, diario: linhasDiario, passar: (ms) => { t += ms }, concluiu, avancar }
@@ -344,6 +344,23 @@ test('correção da Ajuda na fila: com a linha parada, o vigia aplica a correç�
   assert.equal(m.religadas.length, 0) // quem religa é a própria correção
   m.passar(60_000); await m.vigia.rodada()
   assert.deepEqual(aplicadas, ['obra'])
+})
+
+// Conferência automática (Luiz, 04/12/2026): mudança pronta sem a prova do fiscal. Com a linha parada, o vigia manda conferir.
+test('conferência automática: com a linha parada e mudança sem conferir, o vigia manda conferir uma vez e conta no diário', async () => {
+  const feitas = []
+  let tem = true
+  const m = montarSeguir({ plan: '## Milestone 1 — Base\npeso: 1\n- [x] a\n', conferencia: { pendente: () => tem, fazer: async (p) => { feitas.push(p); tem = false; return true } } })
+  m.passar(60_000); await m.vigia.rodada()
+  assert.deepEqual(feitas, ['obra'])
+  m.passar(60_000); await m.vigia.rodada()
+  assert.deepEqual(feitas, ['obra'])
+})
+test('conferência automática: obra pausada pelo cliente não é conferida (o turno extra gastaria o Claude dele sem ele querer)', async () => {
+  const feitas = []
+  const m = montarSeguir({ estado: { pausada: true }, conferencia: { pendente: () => true, fazer: async (p) => { feitas.push(p); return true } } })
+  m.passar(60_000); await m.vigia.rodada()
+  assert.deepEqual(feitas, [])
 })
 
 test('correção da Ajuda que não entrou: o diário conta, em palavras simples', async () => {
