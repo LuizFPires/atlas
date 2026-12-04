@@ -182,7 +182,11 @@ async function principal() {
     return r
   }
   const supabase = (args, o = {}) => rodarProcesso('supabase', args, { env: envMinimo({ ...(o.env || {}) }), cwd: o.cwd, timeoutMs: o.timeoutMs || 300_000 })
-  const gitObra = (args, { cwd } = {}) => rodarProcesso('git', args, { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1', GH_TOKEN: S.gh }), cwd, timeoutMs: 60_000 })
+  // O git do teste precisa entrar no repositório privado como o app entra (lá é o gh das contas; aqui, o token de teste num
+  // cabeçalho só do github.com, passado pelo ambiente: nunca em arquivo nem na linha de comando). Sem isto o "buscar a main do
+  // GitHub" falhava calado e o teste publicava a versão do computador (04/12/2026: a publicação quebrada nunca era publicada).
+  const cabecalhoGit = `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${S.gh}`).toString('base64')}`
+  const gitObra = (args, { cwd } = {}) => rodarProcesso('git', args, { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1', GH_TOKEN: S.gh, GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader', GIT_CONFIG_VALUE_0: cabecalhoGit }), cwd, timeoutMs: 60_000 })
   let posobra = null // criado depois do noAr (o "Publicar agora" usa o mesmo Colocar no ar)
   const noAr = criarNoAr({
     raiz, cofre, vercel, supabase,
