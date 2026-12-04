@@ -1,4 +1,4 @@
-import { DOCS_LEGAIS, VERSAO_TERMOS } from './textos-legais'
+import { DOCS_LEGAIS, VERSAO_TERMOS, DOCS_LEGAIS_EN } from './textos-legais'
 
 // Trava da entrega (decisão do Luiz, 22/11/2026): os Termos explicam que a publicação libera a partir do 8º dia.
 test('os Termos explicam a entrega em produção a partir do 8º dia e que o teste grátis não publica', () => {
@@ -8,7 +8,7 @@ test('os Termos explicam a entrega em produção a partir do 8º dia e que o tes
 })
 
 test('mudou o texto, mudou a versão: a versão aceita na compra é a mesma escrita nos Termos', () => {
-  expect(VERSAO_TERMOS).toBe('1.3')
+  expect(VERSAO_TERMOS).toBe('1.4')
   expect(DOCS_LEGAIS.termos.md).toContain(`**Versão ${VERSAO_TERMOS} ·`)
 })
 
@@ -28,4 +28,16 @@ test('os Termos trazem os planos, o anual com 20% e o Atlas parando sem pagament
   expect(t).toMatch(/20% \(vinte por cento\)/)
   expect(t).toMatch(/o Atlas para de funcionar e mostra apenas a opção de contratar de novo/)
   expect(t).not.toMatch(/R\$ 4\.800/)
+})
+
+// Luiz aprovou as duas frases em 04/12/2026 (18h26): o que acontece com a Obra de quem desiste nos 7 dias, e que cancelar é
+// livre e dá para voltar e continuar de onde parou.
+test('Termos 1.4: quem desiste nos 7 dias fica com a Obra guardada, sem publicar; cancelar é livre e dá para voltar', () => {
+  const t = DOCS_LEGAIS.termos.md
+  expect(t).toMatch(/3\.5\. Se o Cliente desistir dentro do prazo do item 3\.1, as Obras que ele construiu continuam sendo dele.*Atlas › Obras.*a partir do 8º dia \(item 3\.3\).*sem publicação/s)
+  expect(t).toMatch(/4\.5\. O cancelamento e a desistência são livres: o Cliente não precisa informar o motivo.*e-mail da conta.*contratar o Atlas de novo a qualquer momento e continuar as Obras de onde parou.*preços vigentes na data da nova contratação/s)
+  expect(t).toContain('**Versão 1.4 · 4 de dezembro de 2026**')
+  const en = DOCS_LEGAIS_EN.termos.md
+  expect(en).toContain('**Version 1.4 · December 4, 2026**')
+  expect(en).toMatch(/3\.5\. If the Customer withdraws.*4\.5\. Cancelling and withdrawing are free/s)
 })

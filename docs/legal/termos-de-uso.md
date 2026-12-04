@@ -1,6 +1,6 @@
 # Termos de Uso do Atlas
 
-**Versão 1.3 · 28 de novembro de 2026**
+**Versão 1.4 · 4 de dezembro de 2026**
 
 Estes Termos regulam a contratação e o uso do Atlas, oferecido por **PL Participações LTDA**, CNPJ 30.484.256/0001-82, com sede na Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, CEP 30411-516 ("PL Participações LTDA", "nós"), pelo site **atlas-ia.app.br**. Quem contrata o Atlas é chamado aqui de "Cliente" ou "você".
 
@@ -50,6 +50,8 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 3.4. O teste grátis do Atlas não inclui a entrega em produção: as Obras feitas no teste ficam em prévia.
 
+3.5. Se o Cliente desistir dentro do prazo do item 3.1, as Obras que ele construiu continuam sendo dele: os arquivos ficam no computador do Cliente, na pasta Atlas › Obras, e nas contas dele (item 7). Como a entrega em produção só fica disponível a partir do 8º dia (item 3.3), essas Obras ficam guardadas, sem publicação. Com a desistência, o Atlas deixa de construir, mudar e publicar Obras.
+
 ## 4. Assinatura, atraso e cancelamento
 
 4.1. A assinatura não tem fidelidade. O Cliente pode cancelá-la a qualquer momento no portal da conta, e o cancelamento vale a partir do próximo ciclo de cobrança (no plano anual, ao fim do ano já pago).
@@ -59,6 +61,8 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 4.3. Sem a assinatura ativa, as Obras já publicadas **continuam funcionando para os clientes do Cliente**, mas deixam de receber melhorias e correções pelo Atlas. A área do dono de cada Obra mostra um aviso fixo e, depois de 30 (trinta) dias sem a assinatura, passa a funcionar de forma limitada até a regularização. Fora isso, cancelar ou pausar a assinatura **não afeta as Obras já construídas**: o código, os dados e os sistemas publicados continuam do Cliente, nas contas dele (item 7). O que deixa de funcionar é o uso do Atlas para construir, mudar ou publicar Obras.
 
 4.4. Depois do prazo do item 3, os valores já pagos (inclusive o do plano anual e o dos apps prontos) não são reembolsados; o Cliente continua usando o Atlas até o fim do período pago.
+
+4.5. O cancelamento e a desistência são livres: o Cliente não precisa informar o motivo. Para confirmar, o portal pede apenas o e-mail da conta, e o Cliente recebe um e-mail com o resumo do que acontece. O Cliente pode contratar o Atlas de novo a qualquer momento e continuar as Obras de onde parou, com ajustes, melhorias e publicações, nas condições e nos preços vigentes na data da nova contratação.
 
 ## 5. O que o Cliente precisa ter e fazer
 
