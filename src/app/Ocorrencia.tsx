@@ -13,6 +13,8 @@ interface Props {
   onAdiada: () => void
   /** Abre a Ajuda do Atlas (nunca atendimento humano). */
   onPedirAjuda?: () => void
+  /** Entrega um arquivo à obra (arquivos-do-cliente) e devolve o nome; null se a pessoa desistiu. O kit manda o cliente usar este botão. */
+  enviarArquivo?: () => Promise<string | null>
 }
 
 const recado = (e: unknown) =>
@@ -25,7 +27,22 @@ const recado = (e: unknown) =>
  * Vale nos DOIS modos da obra: mesmo no automático a obra para aqui e chama o cliente. Tudo o que vem da ocorrência é DADO:
  * entra como texto (o React escapa), sem link, sem imagem de endereço vindo de dado e sem executar nada.
  */
-export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirAjuda }: Props) {
+export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirAjuda, enviarArquivo }: Props) {
+  // Eduardo (04/12/2026): o passo mandava "enviar pelo botão Enviar arquivo" e a tela não tinha o botão.
+  const [enviados, setEnviados] = useState<string[]>([])
+  const [erroArquivo, setErroArquivo] = useState('')
+  const pegarArquivo = async () => {
+    if (!enviarArquivo) return
+    try {
+      const nome = await enviarArquivo()
+      if (nome) { setEnviados((l) => [...l, nome]); setErroArquivo('') }
+    } catch (x) {
+      const c = x instanceof Error ? x.message : ''
+      setErroArquivo(c === 'tipo-nao-aceito' ? 'Esse tipo de arquivo eu não aceito. Mande um zip, planilha, PDF, Word ou texto.'
+        : c === 'grande-demais' ? 'Esse arquivo passa de 200 MB. Mande só a parte que a obra precisa.'
+          : 'Não consegui pegar esse arquivo. Tente de novo.')
+    }
+  }
   const [o, setO] = useState<DadosOcorrencia | null>(null)
   const [carregou, setCarregou] = useState(false)
   const [feito, setFeito] = useState(0)
@@ -127,6 +144,14 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
             )
           })}
         </ol>
+        {enviarArquivo && (
+          <div className="at-oc__arquivo">
+            <Botao variante="secundario" className="at-oc__btn" disabled={ocupado} onClick={() => void pegarArquivo()}>Enviar arquivo</Botao>
+            <span>Se o passo pede um arquivo, é por aqui que você manda. Pode mandar mais de um.</span>
+            {enviados.length > 0 && <p role="status" aria-label="Arquivos enviados" className="at-oc__enviados"><b>Arquivos enviados:</b> {enviados.join(', ')}. O Atlas usa na obra quando você tocar em continuar.</p>}
+            {erroArquivo && <p className="at-oc__erro" role="alert">{erroArquivo}</p>}
+          </div>
+        )}
         {erro && <p className="at-oc__erro" role="alert">{erro}</p>}
         <div className="at-oc__acoes">
           {o.semPasso && !precisaChave
