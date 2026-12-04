@@ -1,6 +1,6 @@
 # Atlas Terms of Use
 
-**Version 1.3 · November 28, 2026**
+**Version 1.4 · December 4, 2026**
 
 > English translation for customers of the English site (use-atlas-ai.com). It is under legal review. If there is any difference between this text and the Portuguese original, the Portuguese original prevails.
 
@@ -52,6 +52,8 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 
 3.4. The Atlas free trial does not include going live: Projects made during the trial stay in preview.
 
+3.5. If the Customer withdraws within the period in item 3.1, the Projects the Customer built remain the Customer's: the files stay on the Customer's computer, in the Atlas › Obras folder, and in the Customer's own accounts (item 7). Since going live only becomes available from the 8th day (item 3.3), those Projects stay saved, without being published. Upon withdrawal, Atlas stops building, changing and publishing Projects.
+
 ## 4. Subscription, late payment and cancellation
 
 4.1. The subscription has no minimum term. The Customer can cancel it at any time in the account portal, and the cancellation takes effect from the next billing cycle (on the yearly plan, at the end of the year already paid).
@@ -61,6 +63,8 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 4.3. Without an active subscription, Projects already published **keep working for the Customer's customers**, but no longer receive improvements and fixes through Atlas. The owner's area of each Project shows a fixed notice and, after 30 (thirty) days without the subscription, works in a limited way until payment is made. Apart from that, cancelling or pausing the subscription **does not affect Projects already built**: the code, the data and the published systems remain the Customer's, in the Customer's accounts (item 7). What stops working is the use of Atlas to build, change or publish Projects.
 
 4.4. After the period in item 3, amounts already paid (including the yearly plan and ready-made apps) are not refunded; the Customer keeps using Atlas until the end of the paid period.
+
+4.5. Cancelling and withdrawing are free: the Customer does not need to give a reason. To confirm, the portal only asks for the account email, and the Customer receives an email summarizing what happens. The Customer may subscribe to Atlas again at any time and continue the Projects from where they stopped, with adjustments, improvements and publishing, under the conditions and prices in force on the date of the new subscription.
 
 ## 5. What the Customer needs to have and do
 
