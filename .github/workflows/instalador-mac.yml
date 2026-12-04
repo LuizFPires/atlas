@@ -142,6 +142,11 @@ jobs:
             echo "- Instalou, abriu e registrou atlas://: **sim**"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # Contra pirataria (04/12/2026): o lacre. O Atlas instalado abre; com UMA letra trocada no pacote, não abre.
+      - name: Provar o lacre do pacote (abre intacto, não abre alterado)
+        timeout-minutes: 6
+        run: node scripts/autoteste-lacre.cjs /Applications/Atlas.app/Contents/MacOS/Atlas /Applications/Atlas.app/Contents/Resources
+
       # A página entrega o .dmg e a atualização usa o .zip: só a main (ou disparo manual) troca, e SÓ se assinado e conferido
       # pela Apple. Mesma pasta privada do Windows (bucket "instalador"); o manifesto vai depois do .zip.
       - name: Enviar para a pasta privada do Supabase
