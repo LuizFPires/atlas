@@ -233,3 +233,15 @@ test('ocorrenciaDoKit: o detalhe técnico comprido não se perde (tecnicoInteiro
   const c = ocorrenciaDoKit({ id: 4, status: 'aberta', servico: 'X', motivo: 'curto', acao: 'pequeno' })!
   expect(c.tecnicoInteiro).toBeUndefined()
 })
+
+test('a tela lembra dos arquivos já enviados (fechou e abriu o Atlas): o botão de continuar já aparece, sem mandar de novo', async () => {
+  const fx = abrir({ ...SEM_PASSO, arquivosEnviados: ['SETOP-2026.xlsx'] })
+  const resolver = vi.spyOn(fx, 'resolver')
+  const user = userEvent.setup()
+  render(<TemaProvider><Ocorrencia pasta="agenda" ocorrencias={fx} onResolvida={() => {}} onAdiada={() => {}} onPedirAjuda={() => {}} enviarArquivo={async () => 'outro.pdf'} /></TemaProvider>)
+  expect(await screen.findByRole('status', { name: 'Arquivos enviados' })).toHaveTextContent('SETOP-2026.xlsx')
+  await user.click(screen.getByRole('button', { name: 'Enviar arquivo' }))
+  await waitFor(() => expect(screen.getByRole('status', { name: 'Arquivos enviados' })).toHaveTextContent('SETOP-2026.xlsx, outro.pdf'))
+  await user.click(screen.getByRole('button', { name: 'Já enviei o arquivo: continuar' }))
+  await waitFor(() => expect(resolver).toHaveBeenCalledWith('agenda', 7, undefined, ['SETOP-2026.xlsx', 'outro.pdf']))
+})

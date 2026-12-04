@@ -29,7 +29,7 @@ const recado = (e: unknown) =>
  */
 export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirAjuda, enviarArquivo }: Props) {
   // Eduardo (04/12/2026): o passo mandava "enviar pelo botão Enviar arquivo" e a tela não tinha o botão.
-  const [enviados, setEnviados] = useState<string[]>([])
+  const [enviadosAgora, setEnviados] = useState<string[]>([])
   const [erroArquivo, setErroArquivo] = useState('')
   const [inteiro, setInteiro] = useState(false)
   const pegarArquivo = async () => {
@@ -45,6 +45,8 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
     }
   }
   const [o, setO] = useState<DadosOcorrencia | null>(null)
+  // O que já chegou por esta parada (mesmo de antes de fechar o Atlas) mais o que foi mandado agora, sem repetir.
+  const enviados = [...new Set([...(o?.arquivosEnviados ?? []), ...enviadosAgora])]
   const [carregou, setCarregou] = useState(false)
   const [feito, setFeito] = useState(0)
   const [chave, setChave] = useState('')

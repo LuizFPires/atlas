@@ -229,6 +229,26 @@ test('ler: detalhe técnico comprido vem inteiro em tecnicoInteiro; resolver com
   await o.resolver('obra', 1, undefined, ['SETOP-2026.xlsx', '../../etc/passwd', 'x'.repeat(300), 'linha\nquebrada.pdf'])
   const livro = JSON.parse(fs.readFileSync(arq, 'utf8'))
   assert.equal(livro.ocorrencias[0].status, 'resolvida')
-  assert.match(livro.ocorrencias[0].nota_final, /O cliente enviou pelo Atlas \(pasta arquivos\/ da obra\): SETOP-2026\.xlsx/)
+  assert.match(livro.ocorrencias[0].nota_final, /O cliente enviou pelo Atlas \(pasta arquivos-do-cliente\/ da obra\): SETOP-2026\.xlsx/)
   assert.doesNotMatch(livro.ocorrencias[0].nota_final, /\.\.\/|\n|x{200}/)
+})
+
+// Luiz, 04/12/2026 ("Sim!" para: a tela de parada lembrar dos arquivos enviados). Antes, fechou o Atlas = precisava mandar de novo
+// para o botão "Já enviei o arquivo: continuar" aparecer.
+test('ler: lembra dos arquivos que o cliente mandou DEPOIS de a parada abrir (arquivos-do-cliente), e só deles', async () => {
+  const { raiz, o } = montar()
+  const fs = require('node:fs'); const path = require('node:path')
+  const obra = path.join(raiz, 'obra')
+  fs.mkdirSync(path.join(obra, 'docs'), { recursive: true })
+  fs.mkdirSync(path.join(obra, 'arquivos-do-cliente'), { recursive: true })
+  const aberta = new Date('2026-12-04T10:00:00Z')
+  fs.writeFileSync(path.join(obra, 'docs', 'ocorrencias.json'), JSON.stringify({ ocorrencias: [{ id: 1, status: 'aberta', servico: 'DER-MG', motivo: 'falta a tabela', acao: 'carga manual', criada_em: aberta.toISOString() }] }))
+  const por = (nome, quando) => { const a = path.join(obra, 'arquivos-do-cliente', nome); fs.writeFileSync(a, 'x'); fs.utimesSync(a, quando, quando) }
+  por('antigo.pdf', new Date('2026-12-01T10:00:00Z'))
+  por('SETOP-2026.xlsx', new Date('2026-12-04T10:20:00Z'))
+  por('.gitignore', new Date('2026-12-04T10:20:00Z'))
+  const t = await o.ler('obra')
+  assert.deepEqual(t.arquivosEnviados, ['SETOP-2026.xlsx'])
+  fs.rmSync(path.join(obra, 'arquivos-do-cliente'), { recursive: true })
+  assert.equal((await o.ler('obra')).arquivosEnviados, undefined)
 })

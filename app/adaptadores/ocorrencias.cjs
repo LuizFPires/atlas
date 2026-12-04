@@ -21,6 +21,8 @@
 // (`node .claude/hooks/ocorrencias.cjs abrir ...` com CLAUDE_PROJECT_DIR=<obra>) e abrir o painel: a tela F11 aparece.
 'use strict'
 const crypto = require('node:crypto')
+const fs = require('node:fs')
+const path = require('node:path')
 const { caminhoSeguro } = require('../seguro.cjs')
 const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson } = require('./obra-fs.cjs')
 const { comoDado } = require('./plan-md.cjs')
@@ -107,6 +109,18 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
     if (!o || o.status !== 'aberta' || !exigeCliente(o)) throw new Error('ocorrencia-inexistente')
     return { d, o }
   }
+  /** Nomes dos arquivos que chegaram em arquivos-do-cliente/ depois de `desde` (os 10 mais novos). Só nomes; nunca o conteúdo. */
+  const arquivosDesde = (pasta, desde) => {
+    const t0 = Date.parse(desde)
+    if (!Number.isFinite(t0)) return []
+    try {
+      const dir = caminhoSeguro(raiz, pasta, 'arquivos-do-cliente')
+      return fs.readdirSync(dir, { withFileTypes: true })
+        .filter((x) => x.isFile() && !x.name.startsWith('.'))
+        .map((x) => ({ nome: x.name, em: fs.statSync(path.join(dir, x.name)).mtimeMs }))
+        .filter((x) => x.em >= t0).sort((a, b) => b.em - a.em).slice(0, 10).map((x) => x.nome)
+    } catch { return [] }
+  }
   const arquivoAvisos = (pasta) => caminhoSeguro(raiz, pasta, '.atlas', 'avisos.json')
   const lerAvisos = (pasta) => { const a = lerJson(arquivoAvisos(pasta)); return a && Array.isArray(a.enviados) ? a.enviados : [] }
 
@@ -114,7 +128,13 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
     async ler(pasta) {
       const d = lerLivro(pasta)
       if (!d) return null
-      for (const o of d.ocorrencias) if (exigeCliente(o)) { const t = ocorrenciaDoKit(o); if (t) return t }
+      for (const o of d.ocorrencias) if (exigeCliente(o)) {
+        const t = ocorrenciaDoKit(o)
+        if (!t) continue
+        // A tela lembra do que o cliente já mandou por esta parada, mesmo depois de fechar o Atlas (04/12/2026).
+        const enviados = arquivosDesde(pasta, o.criada_em)
+        return enviados.length ? { ...t, arquivosEnviados: enviados } : t
+      }
       return null
     },
 
@@ -163,7 +183,7 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
       const nomes = (Array.isArray(arquivos) ? arquivos : []).filter((n) => typeof n === 'string')
         // eslint-disable-next-line no-control-regex
         .map((n) => n.replace(/[\u0000-\u001F\u007F]/g, ' ').split(/[\\/]/).pop().trim()).filter((n) => n && n !== '.' && n !== '..' && n.length <= 160).slice(0, 10)
-      atual.nota_final = nomes.length ? `Resolvida pelo cliente no Atlas. O cliente enviou pelo Atlas (pasta arquivos/ da obra): ${nomes.join(', ')}.` : 'Resolvida pelo cliente no Atlas.'
+      atual.nota_final = nomes.length ? `Resolvida pelo cliente no Atlas. O cliente enviou pelo Atlas (pasta arquivos-do-cliente/ da obra): ${nomes.join(', ')}.` : 'Resolvida pelo cliente no Atlas.'
       gravarLivro(pasta, d)
     },
 
