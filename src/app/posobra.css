@@ -116,4 +116,4 @@
 
 /* Proposta 3 (04/12/2026): a mudança pronta diz se o Atlas conferiu de verdade. */
 .at-pos__prova { margin: 4px 0 2px; font-size: 13px; line-height: 1.45; color: var(--text-2, var(--text)); }
-.at-pos__prova--com-erro, .at-pos__prova--sem-prova { color: var(--aviso-txt); }
+.at-pos__prova--com-erro, .at-pos__prova--sem-prova, .at-pos__prova--abriu { color: var(--aviso-txt); }

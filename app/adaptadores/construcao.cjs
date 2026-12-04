@@ -410,7 +410,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
   }
 
   /** Liga a linha de produção na pasta da obra (a skill /construir retoma do ponto em que o PLAN parou). */
-  function religar(pasta, { nova = false, decisao = null } = {}) {
+  function religar(pasta, { nova = false, decisao = null, conferir = null } = {}) {
     const cwd = pastaDaObra(raiz, pasta)
     if (linhas.has(pasta)) return // já rodando: idempotente
     if (ocupadoPorOutra(pasta)) throw new Error('ja-rodando')
@@ -448,7 +448,11 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       const modoObra = (lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'modo.json')) || {}).modo
       retrato = retratoDaObra(cwd, { modo: modoObra, ultimoFim: lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'linha.json')) })
     } catch { retrato = '' }
-    const pedido = decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, ' ').slice(0, 200)}". Siga com essa escolha.` : '/construir'
+    // Conferência automática (Luiz, 04/12/2026): turno extra com uma ordem só. Texto FIXO; só entram o número do milestone e o
+    // id do pedido, conferidos aqui (nada do cliente).
+    const conf = conferir && Number.isInteger(conferir.milestone) && conferir.milestone > 0 && conferir.milestone < 1000 && /^p\d{3,4}$/.test(String(conferir.pedido)) ? conferir : null
+    const pedidoConferir = conf ? `/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.` : null
+    const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, ' ').slice(0, 200)}". Siga com essa escolha.` : '/construir'
     const r = iniciarFluxo(args, {
       cwd, env, entrada: retrato ? `${pedido}\n\n${retrato}` : pedido,
       onLinha: (l) => {

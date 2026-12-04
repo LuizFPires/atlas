@@ -736,3 +736,20 @@ test('as variáveis do Atlas se leem pelo nome (printenv ATLAS_APP), nunca o amb
   assert.ok(!/`[^`]*\$[A-Z_]{3,}[^`]*`/.test(kit), 'o kit não manda rodar comando com $VARIAVEL')
   assert.match(kit, /printenv ATLAS_APP/)
 })
+
+// Conferência automática (Luiz, 04/12/2026): turno extra com UMA ordem, conferir a mudança que ficou pronta sem a prova do fiscal.
+test('religar para conferir: a linha recebe só a ordem de chamar o fiscal naquele pedido; pedido ou milestone estranho vira /construir comum', async () => {
+  const { c, chamadas, terminar } = montar()
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  terminar({ codigo: 0, parado: false })
+  await new Promise((r) => setTimeout(r, 20))
+  c.linha.religar('obra', { conferir: { milestone: 3, pedido: 'p002' } })
+  const e = chamadas[1].o.entrada
+  assert.match(e, /^\/construir Só confira/)
+  assert.match(e, /confirmar — Milestone 3, pedido posobra\/pedidos\/p002\.md/)
+  assert.match(e, /Não comece nenhum outro milestone/)
+  terminar({ codigo: 0, parado: false })
+  await new Promise((r) => setTimeout(r, 20))
+  c.linha.religar('obra', { conferir: { milestone: '3; rm -rf', pedido: '../x' } })
+  assert.match(chamadas[2].o.entrada, /^\/construir\n/)
+})

@@ -166,7 +166,7 @@ function semMilestone(plan, n) {
   return (plan.slice(0, b.inicio).replace(/\s*$/, '\n\n') + plan.slice(b.fim).replace(/^\s*/, '')).replace(/\s*$/, '') + '\n'
 }
 
-function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, prototipo = null, navegador = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, prototipo = null, navegador = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), abrirSistema = null }) {
   const emUso = new Set()
   const bloqueados = new Set() // pasta: o último pedido entendido foi bloqueado pela política (executar recusa)
 
@@ -350,9 +350,9 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
    *  computador entre o pedido e o pronto: sem relatório = 'sem-prova'; passo que falhou ou erro na página = 'com-erro'; limpo = 'vista'. */
   function provaDaMudanca(pasta, h) {
     let pastas = []
-    try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return 'sem-prova' }
+    try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return provaDaConferencia(h) }
     const iso = (n) => `${n.slice(0, 13)}:${n.slice(14, 16)}:${n.slice(17, 19)}.${n.slice(20, 23)}Z`
-    const de = Date.parse(h.criadoEm); const ate = h.prontoEm ? Date.parse(h.prontoEm) + 60_000 : Infinity
+    const de = Date.parse(h.criadoEm); const ate = fimDaJanela(h)
     for (const n of pastas.slice(0, 60)) {
       const t = Date.parse(iso(n))
       if (!(t >= de && t <= ate)) continue
@@ -363,13 +363,30 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         return falhou ? 'com-erro' : 'vista'
       } catch { /* relatório ilegível: tenta o anterior */ }
     }
-    return 'sem-prova'
+    return provaDaConferencia(h)
   }
+  /** Conferência automática (Luiz, 04/12/2026). Até quando vale um relatório do fiscal para esta mudança: até o "pronto" ou,
+   *  se o Atlas mandou conferir de novo, até o fim desse turno extra (e sem limite enquanto ele roda). */
+  function fimDaJanela(h) {
+    if (!h.prontoEm) return Infinity
+    const c = h.conferencia
+    if (c && c.turno === 'rodando') return Infinity
+    return Math.max(Date.parse(h.prontoEm), c && c.ate ? Date.parse(c.ate) || 0 : 0) + 60_000
+  }
+  /** Sem relatório do fiscal: vale o que o próprio Atlas viu ao abrir a tela inicial (parte A), dito pelo nome certo.
+   *  'conferindo' = o turno extra do fiscal está rodando; 'abriu' = a tela inicial carregou, mas a mudança em si não foi conferida. */
+  function provaDaConferencia(h) {
+    const c = h.conferencia
+    if (!c) return 'sem-prova'
+    if (c.turno === 'rodando') return 'conferindo'
+    return c.abriu === 'abriu' ? 'abriu' : c.abriu === 'com-erro' ? 'com-erro' : 'sem-prova'
+  }
+  const arquivoConferencia = (pasta, id) => caminhoSeguro(raiz, pasta, 'posobra', 'conferencia', `${id}.png`)
   function printDaMudanca(pasta, h) {
     let pastas = []
-    try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return null }
+    try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return printDaConferencia(pasta, h) }
     const iso = (n) => `${n.slice(0, 13)}:${n.slice(14, 16)}:${n.slice(17, 19)}.${n.slice(20, 23)}Z`
-    const de = Date.parse(h.criadoEm); const ate = h.prontoEm ? Date.parse(h.prontoEm) + 60_000 : Infinity
+    const de = Date.parse(h.criadoEm); const ate = fimDaJanela(h)
     for (const n of pastas.slice(0, 60)) {
       const t = Date.parse(iso(n))
       if (!(t >= de && t <= ate)) continue
@@ -382,7 +399,23 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         return { arq, celular: rel.celular === true }
       } catch { /* sem relatório ou sem print: tenta o anterior */ }
     }
-    return null
+    return printDaConferencia(pasta, h)
+  }
+  /** O print da tela inicial que o próprio Atlas tirou na conferência automática (parte A). */
+  function printDaConferencia(pasta, h) {
+    if (!h.conferencia || !ID_PEDIDO.test(String(h.id))) return null
+    try {
+      const arq = arquivoConferencia(pasta, h.id)
+      const st = fs.lstatSync(arq)
+      return st.isFile() && !st.isSymbolicLink() && st.size <= MAX_PRINT && st.size >= 8 ? { arq, celular: false } : null
+    } catch { return null }
+  }
+  function mudancaSemConferencia(pasta) {
+    if (construcao.linha.rodando(pasta)) return null
+    const lista = atualizar(pasta)
+    const t = agora().getTime()
+    const h = [...lista].reverse().find((x) => x.status === 'para-conferir' && !x.conferencia && ID_PEDIDO.test(String(x.id)) && x.prontoEm && t - Date.parse(x.prontoEm) <= 2 * 3600_000 && t >= Date.parse(x.prontoEm) && provaDaMudanca(pasta, x) === 'sem-prova')
+    return h ? { lista, h } : null
   }
   function gravarHistorico(pasta, pedidos) {
     garantirSubpasta(raiz, pasta, 'posobra')
@@ -396,6 +429,12 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     let mudou = false
     for (const h of lista) {
       if (h.status === 'em-andamento' && !construcao.linha.rodando(pasta) && fim && fim.estado === 'parou' && fim.motivo === 'concluiu' && String(fim.fimEm) >= String(h.criadoEm)) { h.status = 'para-conferir'; h.prontoEm = String(fim.fimEm); mudou = true }
+      // Conferência automática: o turno extra do fiscal terminou (ou nem chegou a rodar): fecha a janela da prova.
+      const c = h.conferencia
+      if (c && c.turno === 'rodando' && !construcao.linha.rodando(pasta)) {
+        if (fim && fim.estado === 'parou' && String(fim.fimEm) >= String(c.em)) { c.turno = 'terminou'; c.ate = String(fim.fimEm); mudou = true }
+        else if (agora().getTime() - Date.parse(c.em) > 5 * 60_000) { c.turno = 'nao-rodou'; mudou = true }
+      }
     }
     // Aprovar antes (Luiz, 27/11/2026): o pedido só vai ao ar quando o cliente clica em "Colocar no ar". Publicação feita depois
     // que o pedido ficou pronto (registro .atlas/no-ar.json) => "No ar".
@@ -764,6 +803,42 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const pr = h ? printDaMudanca(pasta, h) : null
       if (!pr) return null
       return { imagem: `data:image/png;base64,${fs.readFileSync(pr.arq).toString('base64')}`, celular: pr.celular }
+    },
+
+    /** Conferência automática (Luiz, 04/12/2026, "os dois"). Há mudança dada como pronta há pouco, sem a prova do fiscal e que
+     *  o Atlas ainda não tentou conferir? Só mudança recente (2 h): as antigas não disparam turno do Claude do cliente. */
+    conferenciaPendente(pasta) {
+      try { return !!mudancaSemConferencia(String(pasta)) } catch { return false }
+    },
+    /** A: o Atlas monta, liga e abre a tela inicial sozinho (sem Claude). B: manda a linha de novo só para o fiscal conferir
+     *  aquele pedido (com a licença em dia). Uma vez por mudança. true = conferiu ou mandou conferir. */
+    async conferir(pasta) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      if (emUso.has(pasta)) return false
+      emUso.add(pasta)
+      try {
+        const achado = mudancaSemConferencia(pasta)
+        if (!achado) return false
+        const { lista, h } = achado
+        h.conferencia = { em: agora().toISOString(), abriu: null, turno: null }
+        gravarHistorico(pasta, lista) // marca ANTES: se o Atlas fechar no meio, não tenta de novo
+        if (abrirSistema) {
+          let r = null
+          try { r = await abrirSistema(pasta) } catch { r = null }
+          h.conferencia.abriu = r && ['abriu', 'com-erro', 'nao-abriu'].includes(r.estado) ? r.estado : 'nao-abriu'
+          if (r && Buffer.isBuffer(r.print) && r.print.length >= 8 && r.print.length <= MAX_PRINT) {
+            try { garantirSubpasta(raiz, pasta, 'posobra', 'conferencia'); gravarAtomico(arquivoConferencia(pasta, h.id), r.print) } catch { /* sem print: fica só o resultado */ }
+          }
+        }
+        let lic = null
+        try { lic = await licenca.verificar() } catch { lic = null }
+        if (lic && lic.ok === true && Number.isInteger(h.milestone) && !construcao.linha.rodando(pasta)) {
+          try { construcao.linha.religar(pasta, { conferir: { milestone: h.milestone, pedido: h.id } }); h.conferencia.turno = 'rodando'; h.conferencia.em = agora().toISOString() } catch { h.conferencia.turno = null }
+        }
+        gravarHistorico(pasta, lista)
+        return true
+      } finally { emUso.delete(pasta) }
     },
 
     async cancelar(pasta, id) {
