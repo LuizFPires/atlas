@@ -70,6 +70,12 @@ export const REENTREGA_MS = 10 * 60_000
 export const MAX_ABERTOS = 20
 export const MAX_REFERENCIAS = 6
 export const MAX_IMAGEM_BYTES = 2 * 1024 * 1024
+// Arquivo que a obra pediu numa parada (planilha, PDF), mandado pelo celular (04/12/2026). Sobe TRANCADO com o cadeado do
+// notebook (o mesmo das chaves): o servidor guarda o embrulho sem conseguir abrir e apaga quando o notebook baixa.
+// DECISÃO MINHA (para o Luiz conferir): até 5 MB e 3 arquivos por parada; maior que isso segue só pelo computador.
+export const MAX_ARQUIVO_BYTES = 5 * 1024 * 1024
+export const MAX_ARQUIVOS_PARADA = 3
+const MARCA_ARQUIVO = 'atlas-cifra:'
 export const MAX_TESTE_BYTES = 60_000
 export const QUANTIDADES_TESTE = [100, 250, 500, 1000]
 const AGENTE_RE = /^a\d{4}$/
@@ -111,6 +117,14 @@ function cifra(v: unknown): { k: string; iv: string; c: string } {
   const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>
   const ok = (x: unknown, min: number, max: number) => typeof x === 'string' && x.length >= min && x.length <= max && B64_RE.test(x)
   if (!ok(o.k, 300, 700) || !ok(o.iv, 16, 16) || !ok(o.c, 24, 6000)) throw invalido()
+  return { k: o.k as string, iv: o.iv as string, c: o.c as string }
+}
+/** O embrulho de um arquivo: mesmo formato da chave trancada, com o miolo do tamanho de um arquivo (até 5 MB). */
+function cifraDeArquivo(v: unknown): { k: string; iv: string; c: string } {
+  const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>
+  const ok = (x: unknown, min: number, max: number) => typeof x === 'string' && x.length >= min && x.length <= max && B64_RE.test(x)
+  // +16 bytes do selo do AES-GCM; em base64 cada 3 bytes viram 4 letras.
+  if (!ok(o.k, 300, 700) || !ok(o.iv, 16, 16) || !ok(o.c, 24, Math.ceil((MAX_ARQUIVO_BYTES + 16) / 3) * 4)) throw invalido('Esse arquivo não deu certo. Pelo celular vai até 5 MB.')
   return { k: o.k as string, iv: o.iv as string, c: o.c as string }
 }
 
@@ -171,7 +185,19 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
     case 'ocorrencia': {
       const id = dados.id
       if (typeof id !== 'number' || !Number.isInteger(id) || id < 1 || id > 1e6 || (dados.acao !== 'resolver' && dados.acao !== 'adiar')) throw invalido()
-      return { id, acao: dados.acao, ...(dados.cifra !== undefined && dados.acao === 'resolver' ? { cifra: cifra(dados.cifra) } : {}) }
+      // Arquivos que a obra pediu (04/12/2026): já subiram trancados; no pedido vão só o id e o nome de cada um.
+      let arquivos: { ref: string; nome: string }[] | undefined
+      if (dados.arquivos !== undefined && dados.acao === 'resolver') {
+        const a = dados.arquivos
+        if (!Array.isArray(a) || a.length < 1 || a.length > MAX_ARQUIVOS_PARADA) throw invalido()
+        arquivos = []
+        for (const x of a as Record<string, unknown>[]) {
+          const nome = x && typeof x === 'object' ? limparTexto(x.nome, 120) : ''
+          if (!x || typeof x.ref !== 'string' || !ID_RE.test(x.ref) || !nome || !(await canal.referenciaExiste(licencaId, x.ref))) throw invalido()
+          arquivos.push({ ref: x.ref, nome })
+        }
+      }
+      return { id, acao: dados.acao, ...(dados.cifra !== undefined && dados.acao === 'resolver' ? { cifra: cifra(dados.cifra) } : {}), ...(arquivos ? { arquivos } : {}) }
     }
     case 'trava': {
       const id = dados.id
@@ -275,9 +301,16 @@ export async function pedirPeloCelular(d: DepsPortal, canal: CanalCelular | unde
   return { id: p.id, obra_id }
 }
 
-export async function enviarReferencia(d: DepsPortal, canal: CanalCelular | undefined, jwt: string, imagem: unknown) {
+export async function enviarReferencia(d: DepsPortal, canal: CanalCelular | undefined, jwt: string, imagem: unknown, arquivo?: unknown) {
   if (!canal) throw indisponivel()
   const lic = await licencaDoCelular(d, jwt)
+  if (arquivo !== undefined) {
+    const c = cifraDeArquivo(arquivo)
+    if ((await canal.contarReferencias(lic.id)) >= MAX_REFERENCIAS) throw new ErroRegra('muitas_solicitacoes', 'Já são 6 arquivos esperando o notebook. Ele baixa quando ligar.', 429)
+    const id = hex(16)
+    await canal.guardarReferencia(id, { licenca_id: lic.id, imagem: MARCA_ARQUIVO + JSON.stringify(c), criada_em: d.agora() })
+    return { id }
+  }
   const m = typeof imagem === 'string' ? /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(imagem) : null
   if (!m || m[2].length * 0.75 > MAX_IMAGEM_BYTES) throw invalido('Essa foto não deu certo. Tente outra, de até 2 MB.')
   if ((await canal.contarReferencias(lic.id)) >= MAX_REFERENCIAS) throw new ErroRegra('muitas_solicitacoes', 'Já são 6 fotos esperando o notebook. Ele baixa quando ligar.', 429)
@@ -376,5 +409,6 @@ export async function baixarReferencia(d: Deps, canal: CanalCelular | undefined,
   if (typeof a.id !== 'string' || !ID_RE.test(a.id)) throw invalido()
   const r = await canal.tirarReferencia(lic, a.id)
   if (!r) throw new ErroRegra('referencia_nao_encontrada', 'Essa foto não está mais aqui.', 404)
+  if (r.imagem.startsWith(MARCA_ARQUIVO)) return { arquivo: JSON.parse(r.imagem.slice(MARCA_ARQUIVO.length)) as { k: string; iv: string; c: string } }
   return { imagem: r.imagem }
 }

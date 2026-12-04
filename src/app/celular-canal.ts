@@ -40,6 +40,11 @@ export function criarCanalRemotoApi(ponte: Pick<PonteDesktop, 'cofre' | 'hashCom
       if (typeof d?.imagem !== 'string') throw new Error('referencia-invalida')
       return d.imagem
     },
+    async arquivo(id) {
+      const a = (await postar('/celular/referencia', { id }))?.arquivo as { k?: unknown; iv?: unknown; c?: unknown } | undefined
+      if (!a || typeof a.k !== 'string' || typeof a.iv !== 'string' || typeof a.c !== 'string') throw new Error('referencia-invalida')
+      return { k: a.k, iv: a.iv, c: a.c }
+    },
     async status(obras) { await postar('/status-obras/publicar', { obras }) },
     async travas(eventos) { await postar('/status-obras/travas', { eventos }) },
     async consumo(rodadas) { await postar('/status-obras/consumo', { rodadas }) },

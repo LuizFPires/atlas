@@ -1,7 +1,4 @@
-// node --test app/adaptadores/arquivos-documento.teste.cjs — Eduardo (01/12/2026): o site da Caixa barrava o Atlas e não havia
-// como entregar o zip do SINAPI para a obra. Agora o cliente envia o arquivo (zip, planilha, PDF...) e ele fica na pasta da obra,
-// fora do git (pode ser grande e é dado do cliente).
-'use strict'
+// Pendência (Luiz, 04/12/2026): o arquivo que a obra pediu numa parada, mandado pelo celular (o notebook já destrancou).
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -9,42 +6,28 @@ const os = require('node:os')
 const path = require('node:path')
 const { criarArquivos } = require('./arquivos.cjs')
 
-function montar(nome, bytes = 10) {
+function montar() {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-doc-'))
-  fs.mkdirSync(path.join(raiz, 'orcamento'))
-  const fora = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-doc-origem-'))
-  const origem = path.join(fora, nome)
-  fs.writeFileSync(origem, Buffer.alloc(bytes, 7))
-  const dialog = { async showOpenDialog() { return { canceled: false, filePaths: [origem] } } }
-  return { raiz, a: criarArquivos({ raiz, dialog }) }
+  fs.mkdirSync(path.join(raiz, 'barbearia'))
+  return { raiz, a: criarArquivos({ raiz, dialog: {} }) }
 }
+const B64 = Buffer.from('nome;preco\ncorte;40\n').toString('base64')
 
-test('documento: aceita zip, guarda em arquivos-do-cliente com um .gitignore que deixa a pasta fora do git', async () => {
-  const { raiz, a } = montar('SINAPI_Preco_Ref_Insumos_MG_202510.zip')
-  const e = await a.escolher('documento')
-  const g = await a.guardar('orcamento', 'arquivos', e.token)
-  assert.equal(g.nome, 'sinapi-preco-ref-insumos-mg-202510.zip')
-  const dir = path.join(raiz, 'orcamento', 'arquivos-do-cliente')
-  assert.ok(fs.existsSync(path.join(dir, g.nome)))
-  assert.equal(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8'), '*\n')
+test('guardarDocumento: vai para arquivos-do-cliente com o nome saneado, sem sobrescrever', async () => {
+  const { raiz, a } = montar()
+  const r1 = await a.guardarDocumento('barbearia', 'Tabela DER-MG 2026.CSV', B64)
+  const r2 = await a.guardarDocumento('barbearia', 'Tabela DER-MG 2026.CSV', B64)
+  assert.equal(r1.nome, 'tabela-der-mg-2026.csv')
+  assert.equal(r2.nome, 'tabela-der-mg-2026-2.csv')
+  assert.equal(fs.readFileSync(path.join(raiz, 'barbearia', 'arquivos-do-cliente', r1.nome), 'utf8'), 'nome;preco\ncorte;40\n')
 })
 
-test('documento: aceita planilha, PDF, Word, CSV, JSON e TXT; recusa programa e script', async () => {
-  for (const n of ['a.xlsx', 'a.pdf', 'a.docx', 'a.csv', 'a.json', 'a.txt']) {
-    const { a } = montar(n)
-    assert.ok(await a.escolher('documento'), n)
-  }
-  for (const n of ['a.exe', 'a.bat', 'a.js', 'a.ps1', 'a.html']) {
-    const { a } = montar(n)
-    await assert.rejects(a.escolher('documento'), /tipo-nao-aceito/, n)
-  }
-})
-
-test('documento: até 200 MB; só vai para arquivos-do-cliente', async () => {
-  const { a } = montar('grande.zip', 10)
-  const e = await a.escolher('documento')
-  await assert.rejects(a.guardar('orcamento', 'estilo/referencias', e.token), /tipo-nao-aceito/)
-  const { a: a2 } = montar('logo.png')
-  const e2 = await a2.escolher('imagem')
-  await assert.rejects(a2.guardar('orcamento', 'arquivos', e2.token), /tipo-nao-aceito/)
+test('guardarDocumento: só formato de dado (nada que execute), até 5 MB, só em obra que existe', async () => {
+  const { a } = montar()
+  for (const nome of ['virus.exe', 'pagina.html', 'script.js', 'sem-extensao', '../../fora.pdf.sh']) await assert.rejects(a.guardarDocumento('barbearia', nome, B64), /tipo-nao-aceito/, nome)
+  await assert.rejects(a.guardarDocumento('barbearia', 'grande.pdf', Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64')), /grande-demais/)
+  await assert.rejects(a.guardarDocumento('barbearia', 'x.pdf', 'não é base64!'), /tipo-nao-aceito/)
+  await assert.rejects(a.guardarDocumento('nao-existe', 'x.pdf', B64), /pasta-invalida/)
+  await assert.rejects(a.guardarDocumento('../fora', 'x.pdf', B64), /pasta-invalida/)
+  assert.equal((await a.guardarDocumento('barbearia', '../../fora.pdf', B64)).nome, 'fora.pdf', 'o caminho do nome é jogado fora')
 })

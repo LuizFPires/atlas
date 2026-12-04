@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   arquivos: {
     escolher: (tipo) => chamar('atlas:arquivos:escolher', String(tipo)),
     guardar: (pasta, destino, token) => chamar('atlas:arquivos:guardar', String(pasta), String(destino), String(token)),
+    guardarDocumento: (pasta, nome, base64) => chamar('atlas:arquivos:guardarDocumento', String(pasta), String(nome), String(base64)),
     guardarImagem: (pasta, nome, dataUrl, destino) => chamar('atlas:arquivos:guardarImagem', String(pasta), String(nome), String(dataUrl), destino === 'posobra/prints' ? 'posobra/prints' : undefined),
   },
   obras: {

@@ -31,7 +31,7 @@ import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, typ
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
-import { criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from './cifra-celular'
+import { b64, criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from './cifra-celular'
 
 
 /** Uma parada do diário que vai para o painel do Luiz (travas recentes no admin). */
@@ -61,6 +61,8 @@ export interface CanalRemoto {
   projeto(obraId: string, p: ProjetoRemoto, documento?: string): Promise<void>
   /** Baixa (e apaga do servidor) uma foto de referência que o celular mandou. Devolve o data URL. */
   referencia(id: string): Promise<string>
+  /** Baixa (e apaga do servidor) um arquivo TRANCADO que o celular mandou numa parada (04/12/2026). Só este notebook abre. */
+  arquivo?(id: string): Promise<Cifra>
   /** Status das obras (M30): a lista substitui o que o servidor tinha. */
   status(obras: ObraStatus[]): Promise<void>
   /** Travas recentes no admin: as paradas do diário (parada, defeito, pedido, retomada), já sem o detalhe técnico. */
@@ -187,7 +189,7 @@ export interface PontesRemoto {
   /** Atualização do Atlas (a mesma do aviso "Versão nova" do computador). */
   atualizacao?: { pronta(): Promise<string | null>; instalar(): Promise<boolean>; situacao?(): Promise<{ versaoAtual: string } | null> }
   /** Para cifrar as chaves que vêm do celular (testes injetam um par conhecido). */
-  chave?: () => Promise<{ publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string> }>
+  chave?: () => Promise<{ publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string>; abrirBytes(c: Cifra): Promise<Uint8Array> }>
 }
 
 const OCUPADO: Record<TipoPedido, string> = {
@@ -250,7 +252,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   const lembrar = (obraId: string, o: ObraLigada) => memoria.gravar({ ...memoria.ler(), [obraId]: o })
 
   // Tudo pelo celular (Luiz, 28/11/2026). O par de chaves fica só na memória (Atlas reaberto = par novo).
-  let par: { publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string> } | null = null
+  let par: { publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string>; abrirBytes(c: Cifra): Promise<Uint8Array> } | null = null
   const minhaChave = async () => (par ??= await (p.chave ?? criarChaveDoNotebook)())
   const abrirCifra = async (v: unknown): Promise<string> => {
     const c = v as Cifra
@@ -498,7 +500,22 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         const o = await ligadaOuPasta(ped.obra_id)
         const id = Number(ped.dados.id)
         if (ped.dados.acao === 'adiar') await p.ocorrencias.adiar(o.pasta, id)
-        else await p.ocorrencias.resolver(o.pasta, id, ped.dados.cifra ? await abrirCifra(ped.dados.cifra) : undefined)
+        else {
+          // Arquivos que a obra pediu, mandados pelo celular (04/12/2026): baixa o embrulho, destranca aqui e guarda na pasta
+          // da obra ANTES de fechar a parada. Se um não abrir, a parada fica aberta e o celular manda de novo.
+          const nomes: string[] = []
+          const lista = Array.isArray(ped.dados.arquivos) ? (ped.dados.arquivos as { ref?: unknown; nome?: unknown }[]).slice(0, 3) : []
+          if (lista.length && (!canal.arquivo || !p.arquivos.guardarDocumento)) throw new ErroLeigo(ATUALIZE)
+          for (const a of lista) {
+            let bytes: Uint8Array
+            try { bytes = await (await minhaChave()).abrirBytes(await canal.arquivo!(String(a.ref))) } catch { throw new ErroLeigo('O arquivo não abriu no notebook (o Atlas foi reaberto depois que você mandou). Mande o arquivo de novo, por favor.') }
+            try { nomes.push((await p.arquivos.guardarDocumento!(o.pasta, String(a.nome ?? 'arquivo'), b64(bytes))).nome) } catch (e) {
+              const m = e instanceof Error ? e.message : ''
+              throw new ErroLeigo(/tipo-nao-aceito/.test(m) ? 'O Atlas não aceita esse tipo de arquivo. Mande planilha, PDF, texto, Word ou foto.' : /grande-demais/.test(m) ? 'Esse arquivo passou de 5 MB. Mande um menor, por favor.' : 'O notebook não conseguiu guardar o arquivo. Mande o arquivo de novo, por favor.')
+            }
+          }
+          await p.ocorrencias.resolver(o.pasta, id, ped.dados.cifra ? await abrirCifra(ped.dados.cifra) : undefined, nomes.length ? nomes : undefined)
+        }
         return publicarStatus(true)
       }
       case 'trava': {

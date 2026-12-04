@@ -577,6 +577,38 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'ocorrencia', obra_id: 'o1', dados: { id: 2, acao: 'adiar' } })
   })
 
+  // Pendência (Luiz, 04/12/2026): planilha e PDF pelo celular numa parada. O arquivo sobe trancado; o pedido leva só id e nome.
+  test('ocorrência: dá para mandar planilha ou PDF pelo celular; vai trancado e o botão vira "Já mandei o arquivo: continuar"', async () => {
+    const ocorrencia = { id: 2, titulo: 'A obra precisa da tabela de preços', motivo: 'O Atlas não conseguiu baixar a tabela sozinho.', minutos: 5, passos: [], campo: null }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: 'A obra precisa de uma coisa que só você pode fazer.', texto: '', acoes: ['ajuda'], ajuda: [], ocorrencia } } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+    const cartao = await screen.findByRole('region', { name: 'Só você pode fazer' })
+    expect(within(cartao).queryByRole('button', { name: 'Já mandei o arquivo: continuar' })).not.toBeInTheDocument()
+    const campo = within(cartao).getByLabelText('Mandar planilha, PDF ou outro arquivo')
+    await userEvent.upload(campo, new File(['nome;preco\ncorte;40\n'], 'Tabela DER-MG.csv', { type: 'text/csv' }))
+    expect(await within(cartao).findByText(/Tabela DER-MG\.csv/)).toBeInTheDocument()
+    expect(api.arquivosEnviados).toHaveLength(1)
+    expect(JSON.stringify(api.arquivosEnviados)).not.toContain(btoa('nome;preco'))
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Já mandei o arquivo: continuar' }))
+    await waitFor(() => expect(api.pedidos.at(-1)!.tipo).toBe('ocorrencia'))
+    expect(api.pedidos.at(-1)!.dados).toEqual({ id: 2, acao: 'resolver', arquivos: [{ ref: expect.stringMatching(/^[0-9a-f]{32}$/), nome: 'Tabela DER-MG.csv' }] })
+  })
+
+  test('ocorrência: arquivo de tipo que não serve ou maior que 5 MB não sobe, e o celular explica', async () => {
+    const ocorrencia = { id: 2, titulo: 'A obra precisa da tabela de preços', motivo: '', minutos: 5, passos: [], campo: null }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: 'x', texto: '', acoes: ['ajuda'], ajuda: [], ocorrencia } } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+    const cartao = await screen.findByRole('region', { name: 'Só você pode fazer' })
+    const campo = within(cartao).getByLabelText('Mandar planilha, PDF ou outro arquivo')
+    await userEvent.upload(campo, new File(['x'], 'programa.exe'), { applyAccept: false })
+    expect(await within(cartao).findByText(/não aceita esse tipo de arquivo/)).toBeInTheDocument()
+    await userEvent.upload(campo, new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'grande.pdf'), { applyAccept: false })
+    expect(await within(cartao).findByText(/passou de 5 MB/)).toBeInTheDocument()
+    expect(api.arquivosEnviados).toHaveLength(0)
+  })
+
   test('trava do GitHub: o site abre no celular e "deixar público" só vai depois de confirmar', async () => {
     const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'trabalhando', selo: 'Trabalhando', rotulo: 'AGORA', titulo: 'Construindo', texto: '', acoes: ['diario'], ajuda: [], trava: { id: 7, tipo: 'github-minutos', servico: 'GitHub', liberaEm: null } } } })
     render(<AppCelular api={api} intervalo={20} />)

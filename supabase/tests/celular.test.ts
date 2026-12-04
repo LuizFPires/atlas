@@ -142,6 +142,37 @@ describe('fotos de referência', () => {
     for (let i = 0; i < 7; i++) ultimo = (await cel('/portal/celular/referencia', { imagem: PNG })).status
     expect(ultimo).toBe(429)
   })
+  // Pendência (Luiz, 04/12/2026): planilha e PDF pelo celular numa parada. O arquivo sobe TRANCADO (só o notebook abre):
+  // o servidor guarda o embrulho sem saber o que tem dentro, e apaga quando o notebook baixa.
+  it('arquivo trancado: o celular manda o embrulho, o notebook baixa uma vez e ele some do servidor', async () => {
+    const { canal, pc, cel } = await preparar()
+    const arquivo = { k: 'A'.repeat(344), iv: 'A'.repeat(16), c: 'B'.repeat(40_000) }
+    const r = await cel('/portal/celular/referencia', { arquivo })
+    expect(r.status).toBe(200)
+    const { id } = await r.json()
+    const b = await (await pc('/celular/referencia', { id })).json()
+    expect(b.arquivo).toEqual(arquivo)
+    expect(b.imagem).toBeUndefined()
+    expect(canal.referencias.size).toBe(0)
+  })
+  it('arquivo trancado: recusa embrulho fora do formato e maior que 5 MB', async () => {
+    const { cel } = await preparar()
+    const k = 'A'.repeat(344), iv = 'A'.repeat(16)
+    expect((await cel('/portal/celular/referencia', { arquivo: { k, iv, c: '<script>' } })).status).toBe(400)
+    expect((await cel('/portal/celular/referencia', { arquivo: { k: 'curta', iv, c: 'B'.repeat(400) } })).status).toBe(400)
+    expect((await cel('/portal/celular/referencia', { arquivo: { k, iv, c: 'B'.repeat(7_100_000) } })).status).toBe(400)
+  })
+  it('parada resolvida com arquivo: o pedido leva até 3 arquivos do próprio dono, com o nome', async () => {
+    const { cel } = await preparar()
+    const arquivo = { k: 'A'.repeat(344), iv: 'A'.repeat(16), c: 'B'.repeat(400) }
+    const { id } = await (await cel('/portal/celular/referencia', { arquivo })).json()
+    const { id: deOutro } = await (await cel('/portal/celular/referencia', { arquivo }, JWT_BETO)).json()
+    const pedir = (arquivos: unknown) => cel('/portal/celular/pedido', { tipo: 'ocorrencia', obra_id: 'c0123456789abcdef', dados: { id: 3, acao: 'resolver', arquivos } })
+    expect((await pedir([{ ref: id, nome: 'Tabela DER-MG 2026.xlsx' }])).status).toBe(200)
+    expect((await pedir([{ ref: deOutro, nome: 'x.pdf' }])).status).toBe(400)
+    expect((await pedir([{ ref: id, nome: '' }])).status).toBe(400)
+    expect((await pedir(Array.from({ length: 4 }, () => ({ ref: id, nome: 'a.pdf' })))).status).toBe(400)
+  })
   it('a foto de um dono não é baixada pelo computador de outro', async () => {
     const { pc, cel } = await preparar()
     const { id } = await (await cel('/portal/celular/referencia', { imagem: PNG }, JWT_BETO)).json()

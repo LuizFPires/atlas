@@ -10,7 +10,7 @@ import { useEffect, useId, useState } from 'react'
 import { Icone } from '../ui/Icone'
 import { useVoz } from '../ui'
 import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } from '../app/celular-remoto'
-import { cifrarParaNotebook } from '../app/cifra-celular'
+import { cifrarBytesParaNotebook, cifrarParaNotebook, type Cifra } from '../app/cifra-celular'
 import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
 import type { TipoPedido } from './api'
 import { TEXTO_ANDAMENTO, TEXTO_PROVA } from '../app/ponte-posobra'
@@ -221,19 +221,43 @@ export function CartaoTrava({ trava, ligado, pedir, onContas }: { trava: TravaOb
 }
 
 // ── Ocorrência: só o dono resolve (F11) ──
-export function CartaoOcorrencia({ oc, notebook, ligado, pedir }: { oc: OcorrenciaCelular; notebook: NotebookCelular | null | undefined; ligado: boolean; pedir: Pedir }) {
+// Arquivo que a obra pediu numa parada (planilha, PDF), mandado pelo celular (Luiz, 04/12/2026). Os mesmos formatos de dado do
+// "Enviar arquivo" do computador, menos o zip (é grande); até 5 MB e 3 arquivos. Vai trancado: só o notebook abre.
+const TIPOS_ARQUIVO = ['pdf', 'xlsx', 'xlsm', 'xls', 'csv', 'txt', 'json', 'xml', 'docx', 'doc', 'odt', 'ods', 'md', 'png', 'jpg', 'jpeg', 'webp']
+const MAX_ARQUIVO = 5 * 1024 * 1024
+
+export function CartaoOcorrencia({ oc, notebook, ligado, pedir, subirArquivo }: { oc: OcorrenciaCelular; notebook: NotebookCelular | null | undefined; ligado: boolean; pedir: Pedir; /** Sobe o arquivo já trancado e devolve o id dele. */ subirArquivo?: (c: Cifra) => Promise<string> }) {
   const { indo, fazer, avisos, setErro } = useEnviar(pedir, ligado)
   const [chave, setChave] = useState('')
   const id = useId()
+  const idArq = useId()
+  const [arquivos, setArquivos] = useState<{ ref: string; nome: string }[]>([])
+  const [subindo, setSubindo] = useState(false)
+  const [avisoArq, setAvisoArq] = useState('')
+  const mandarArquivo = async (f: File | undefined) => {
+    if (!f || !subirArquivo) return
+    const ext = f.name.includes('.') ? f.name.slice(f.name.lastIndexOf('.') + 1).toLowerCase() : ''
+    if (!TIPOS_ARQUIVO.includes(ext)) { setAvisoArq('O Atlas não aceita esse tipo de arquivo. Mande planilha, PDF, texto, Word ou foto.'); return }
+    if (f.size > MAX_ARQUIVO) { setAvisoArq('Esse arquivo passou de 5 MB, que é o máximo pelo celular. Mande um menor ou só a parte que a obra pediu.'); return }
+    if (!notebook?.chave) { setAvisoArq('O notebook ainda não mandou o cadeado para trancar o arquivo. Tente de novo daqui a um minuto.'); return }
+    setSubindo(true); setAvisoArq('Trancando e mandando o arquivo…')
+    try {
+      const ref = await subirArquivo(await cifrarBytesParaNotebook(notebook.chave, new Uint8Array(await f.arrayBuffer())))
+      setArquivos((x) => [...x, { ref, nome: f.name.slice(0, 120) }].slice(0, 3)); setAvisoArq('')
+    } catch (e) { setAvisoArq(e instanceof Error && e.message ? e.message : 'O arquivo não foi. Tente de novo.') } finally { setSubindo(false) }
+  }
+  const comArquivos = arquivos.length ? { arquivos } : {}
   const resolver = async () => {
     if (oc.campo) {
       const t = chave.trim()
       if (!t) { setErro('Cole a chave antes de mandar.'); return }
       if (!ligado) { setErro(SO_LIGADO); return }
       if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
-      await fazer('ocorrencia', { id: oc.id, acao: 'resolver', cifra: await cifrarParaNotebook(notebook.chave, t) }, 'A chave foi, trancada: só o seu notebook abre. A obra continua sozinha.')
+      await fazer('ocorrencia', { id: oc.id, acao: 'resolver', cifra: await cifrarParaNotebook(notebook.chave, t), ...comArquivos }, 'A chave foi, trancada: só o seu notebook abre. A obra continua sozinha.')
       setChave('')
-    } else await fazer('ocorrencia', { id: oc.id, acao: 'resolver' }, 'Combinado: a obra continua sozinha.')
+    } else await fazer('ocorrencia', { id: oc.id, acao: 'resolver', ...comArquivos }, arquivos.length ? 'O arquivo foi, trancado: só o seu notebook abre. A obra continua sozinha com ele.' : 'Combinado: a obra continua sozinha.')
+    // Os embrulhos são de uso único (o notebook baixa e o servidor apaga): se precisar mandar de novo, sobe de novo.
+    setArquivos([])
   }
   // Sem passo a passo de leigo (a linha não escreveu): o celular não oferece "Já fiz" para algo que ninguém explicou.
   const semPasso = oc.passos.length === 0 && !oc.campo
@@ -246,9 +270,21 @@ export function CartaoOcorrencia({ oc, notebook, ligado, pedir }: { oc: Ocorrenc
       {oc.passos.length > 0 && <ol className="cel-ocorrencia__passos">{oc.passos.map((p) => <li key={p.titulo}><b>{p.titulo}</b>{p.desc ? ` ${p.desc}` : ''}</li>)}</ol>}
       {oc.campo && <div className="cel-campo"><label htmlFor={id} className="cel-rotulo">{oc.campo.rotulo}</label><input id={id} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} placeholder={oc.campo.dica} /><span className="cel-sub">Vai trancada: só o seu notebook abre. O servidor do Atlas não vê.</span></div>}
       {oc.campo && !ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+      {subirArquivo && (
+        <div className="cel-campo">
+          <span className="cel-sub">A obra pediu um arquivo (planilha, PDF, tabela)? Mande por aqui. Ele vai trancado: só o seu notebook abre, o servidor do Atlas não vê. Até 5 MB cada, no máximo 3.</span>
+          {arquivos.length > 0 && <span className="cel-sub" role="status"><b>{arquivos.length === 1 ? 'Arquivo pronto para ir:' : 'Arquivos prontos para ir:'}</b> {arquivos.map((a) => a.nome).join(', ')}{'. Agora toque no botão aqui embaixo para a obra continuar.'}</span>}
+          {avisoArq && <span className="cel-sub" role="status">{avisoArq}</span>}
+          {arquivos.length < 3 && <>
+            <input id={idArq} className="cel-mud__arquivo" type="file" accept={TIPOS_ARQUIVO.map((t) => `.${t}`).join(',')} disabled={subindo} onChange={(e) => { void mandarArquivo(e.target.files?.[0]); e.target.value = '' }} />
+            <label htmlFor={idArq} className="cel-botao cel-botao--sec cel-mud__foto">Mandar planilha, PDF ou outro arquivo</label>
+          </>}
+        </div>
+      )}
       <div className="cel-momento__acoes">
-        <button type="button" className={semPasso ? 'cel-botao' : 'cel-botao cel-botao--sec'} disabled={indo} onClick={() => void fazer('ocorrencia', { id: oc.id, acao: 'adiar' }, 'Combinado: a obra segue com o que não depende disso.')}>{semPasso ? 'Seguir a obra sem isso por enquanto' : 'Fazer depois'}</button>
-        {!semPasso && <button type="button" className="cel-botao" disabled={indo || (!!oc.campo && !ligado)} onClick={() => void resolver()}>{oc.campo ? 'Mandar e continuar' : 'Já fiz'}</button>}
+        <button type="button" className={semPasso && !arquivos.length ? 'cel-botao' : 'cel-botao cel-botao--sec'} disabled={indo} onClick={() => void fazer('ocorrencia', { id: oc.id, acao: 'adiar' }, 'Combinado: a obra segue com o que não depende disso.')}>{semPasso ? 'Seguir a obra sem isso por enquanto' : 'Fazer depois'}</button>
+        {!semPasso && <button type="button" className="cel-botao" disabled={indo || subindo || (!!oc.campo && !ligado)} onClick={() => void resolver()}>{oc.campo ? 'Mandar e continuar' : 'Já fiz'}</button>}
+        {semPasso && arquivos.length > 0 && <button type="button" className="cel-botao" disabled={indo || subindo} onClick={() => void resolver()}>Já mandei o arquivo: continuar</button>}
       </div>
       {avisos}
     </section>

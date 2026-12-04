@@ -54,6 +54,8 @@ export interface ApiCelular {
   obras(): Promise<ObraStatus[]>
   pedir(tipo: TipoPedido, obraId: string | null, dados: object): Promise<{ id: string; obra_id: string }>
   foto(dataUrl: string): Promise<string>
+  /** Sobe um arquivo já trancado para o notebook (planilha, PDF que a obra pediu) e devolve o id dele. */
+  arquivo?(cifra: { k: string; iv: string; c: string }): Promise<string>
   /** O documento navegável (já protegido: sem script) das telas do projeto. */
   telas(token: string): Promise<string>
   /** M82: apps prontos (ver, pegar o incluso, comprar). Montar como obra é o pedido 'app_pronto' ao notebook. Ausente = não oferece. */
@@ -101,6 +103,7 @@ export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
       return { id: r.id, obra_id: r.obra_id }
     },
     async foto(dataUrl) { const r = await portal.fotoCelular!(dataUrl); if (!r.ok) throw falha(r); return r.id },
+    ...(portal.arquivoCelular ? { async arquivo(cifra: { k: string; iv: string; c: string }) { const r = await portal.arquivoCelular!(cifra); if (!r.ok) throw falha(r); return r.id } } : {}),
     ...(portal.chaveAvisos && portal.assinarAvisos ? {
       avisos: {
         async chave() { const r = await portal.chaveAvisos!(); if (!r.ok) throw falha(r); return r.chave },
@@ -132,6 +135,7 @@ export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
 
 export interface ApiCelularFixture extends ApiCelular {
   readonly pedidos: Array<{ tipo: TipoPedido; obra_id: string; dados: object }>
+  readonly arquivosEnviados: Array<{ k: string; iv: string; c: string }>
   desligar(): void
   /** Testes: o notebook responde erro, com esta mensagem, aos pedidos deste tipo. */
   falharPedido(tipo: TipoPedido, mensagem: string): void
@@ -141,6 +145,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
   let logado = opcoes.logado ?? true
   let ligado = opcoes.ligado ?? true
   const pedidos: Array<{ tipo: TipoPedido; obra_id: string; dados: object }> = []
+  const arquivosEnviados: Array<{ k: string; iv: string; c: string }> = []
   const falhas = new Map<TipoPedido, string>()
   const projetos = new Map<string, Projeto>()
   const proto = criarPrototipoFixture()
@@ -228,6 +233,8 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
       return { id: String(pedidos.length).padStart(32, '0'), obra_id }
     },
     async foto() { return String(pedidos.length + 1).padStart(32, 'a') },
+    arquivosEnviados,
+    async arquivo(cifra) { arquivosEnviados.push(cifra); return arquivosEnviados.length.toString(16).padStart(32, 'f') },
     async telas() { if (!telasDoc) throw new Error('Essas telas ainda não estão prontas.'); return telasDoc },
   }
   return api
