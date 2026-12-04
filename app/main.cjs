@@ -399,7 +399,7 @@ handle('atlas:descricao', () => {
 // Arquivos da obra, pasta das obras e Claude (portas de base).
 handle('atlas:arquivos:escolher', (tipo) => arquivos.escolher(String(tipo)))
 handle('atlas:arquivos:guardar', (pasta, destino, token) => arquivos.guardar(String(pasta), String(destino), String(token)))
-handle('atlas:arquivos:guardarImagem', (pasta, nome, dataUrl) => arquivos.guardarImagem(String(pasta), String(nome), String(dataUrl)))
+handle('atlas:arquivos:guardarImagem', (pasta, nome, dataUrl, destino) => arquivos.guardarImagem(String(pasta), String(nome), String(dataUrl), destino === 'posobra/prints' ? 'posobra/prints' : 'estilo/referencias'))
 ipcMain.on('atlas:obras:raiz', (e) => { e.returnValue = confiavel(e) ? obras.raiz() : '' })
 handle('atlas:obras:listar', () => obras.listar())
 handle('atlas:obras:criar', (nome) => obras.criarSubpasta(String(nome)))
@@ -562,6 +562,7 @@ handle('atlas:posobra:descartarPrevia', (pasta) => posobra.descartarPrevia(Strin
 handle('atlas:posobra:naoFicou', async (pasta, id, texto, prints) => { await garantirObra(String(pasta)); return posobra.naoFicou(String(pasta), String(id), String(texto ?? '').slice(0, 4000), Array.isArray(prints) ? prints.map(String).slice(0, 10) : []) })
 handle('atlas:posobra:revisoes', (pasta) => posobra.revisoes(String(pasta)))
 handle('atlas:posobra:cancelar', (pasta, id) => posobra.cancelar(String(pasta), String(id)))
+handle('atlas:posobra:comoFicou', (pasta, id) => posobra.comoFicou(String(pasta), String(id)))
 handle('atlas:posobra:descartar', (pasta, id) => posobra.descartar(String(pasta), String(id)))
 handle('atlas:posobra:publicarAgora', (pasta, nome) => posobra.publicarAgora(String(pasta), String(nome ?? '')))
 // Ao abrir: obra que ficou no meio de um "Publicar agora" (o Atlas fechou) volta ao ponto de antes.

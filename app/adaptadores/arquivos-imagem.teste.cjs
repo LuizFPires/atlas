@@ -32,3 +32,13 @@ test('recusa o que não é imagem, imagem grande, pasta de fora e nome com camin
   const r = await a.guardarImagem('barbearia', '../../x', JPG)
   assert.ok(!r.nome.includes('/') && !r.nome.includes('..'))
 })
+
+// Pedir mudança pelo celular com print (Luiz, 03/12/2026): a foto vai para posobra/prints, onde o pedido de mudança procura.
+test('foto do celular para o pedido de mudança: guarda em posobra/prints; destino estranho é recusado', async () => {
+  const { a, raiz } = montar()
+  const r = await a.guardarImagem('barbearia', 'celular-1', JPG, 'posobra/prints')
+  assert.equal(r.nome, 'celular-1.jpg')
+  assert.ok(fs.existsSync(path.join(raiz, 'barbearia', 'posobra', 'prints', 'celular-1.jpg')))
+  await assert.rejects(a.guardarImagem('barbearia', 'x', JPG, '../fora'), /destino-invalido/)
+  await assert.rejects(a.guardarImagem('barbearia', 'x', JPG, 'marca'), /destino-invalido/)
+})

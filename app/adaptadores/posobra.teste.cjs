@@ -569,3 +569,35 @@ test('entender: o plano traz o título curto que o Claude escreveu (limpo e cort
   assert.equal('titulo' in planoDoTexto(JSON.stringify(PLANO)), false)
   assert.ok(planoDoTexto(JSON.stringify({ ...PLANO, titulo: 'x'.repeat(200) })).titulo.length <= 60)
 })
+
+// Itens que faltavam do protótipo de Mudanças no celular (Luiz, 03/12/2026): hora prevista de término e "Ver como ficou".
+test('histórico: a mudança que está sendo feita traz a hora prevista de término', async () => {
+  const { p } = montar()
+  await p.executar('obra', PEDIDO, PLANO) // 30 min, começou agora (10:00)
+  const [h] = await p.historico('obra')
+  const t = Date.parse(h.terminaEm)
+  assert.ok(t > Date.parse('2026-11-12T10:20:00Z') && t <= Date.parse('2026-11-12T10:30:00Z'), h.terminaEm)
+})
+
+test('ver como ficou: o print que o fiscal tirou do sistema no computador, entre o pedido e o pronto; sem print, null', async () => {
+  const { p, raiz, terminar } = montar()
+  await p.executar('obra', PEDIDO, PLANO)
+  const aoVivo = (hora, rel, png = Buffer.from('89504e470d0a1a0a', 'hex')) => {
+    const d = path.join(raiz, 'obra', '.atlas', 'ao-vivo', hora); fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, 'tela-final.png'), png)
+    fs.writeFileSync(path.join(d, 'relatorio.json'), JSON.stringify({ prints: [`.atlas/ao-vivo/${hora}/tela-final.png`], ...rel }))
+  }
+  aoVivo('2026-11-12T09-00-00-000Z', { endereco: 'http://localhost:4173/' }) // antes do pedido: não é desta mudança
+  aoVivo('2026-11-12T10-20-00-000Z', { endereco: 'https://barbearia.vercel.app/' }) // o que está no ar: é o "antes"
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' })
+  assert.equal(await p.comoFicou('obra', 'p001'), null)
+  assert.equal((await p.historico('obra'))[0].temPrint, undefined)
+  aoVivo('2026-11-12T10-40-00-000Z', { endereco: 'http://localhost:4173/agenda', celular: true })
+  const r = await p.comoFicou('obra', 'p001')
+  assert.match(r.imagem, /^data:image\/png;base64,iVBORw0KGgo/)
+  assert.equal(r.celular, true)
+  assert.equal((await p.historico('obra'))[0].temPrint, true)
+  await assert.rejects(p.comoFicou('obra', '../x'), /pedido-invalido/)
+  aoVivo('2026-11-12T10-50-00-000Z', { endereco: 'http://localhost:4173/' }, Buffer.alloc(5_000_000)) // grande demais: fica com o anterior
+  assert.equal((await p.comoFicou('obra', 'p001')).celular, true)
+})

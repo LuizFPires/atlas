@@ -6,7 +6,7 @@
 //  - Colocar no ar / publicar a versão nova / corrigir a vistoria;
 //  - Pedir mudança depois de pronta (o Atlas explica antes, você dá o OK) e publicar ou descartar o que ficou pronto.
 // Nada aqui faz o trabalho: o celular deixa o pedido e o notebook faz, com o Claude do cliente.
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Icone } from '../ui/Icone'
 import { useVoz } from '../ui'
 import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } from '../app/celular-remoto'
@@ -305,7 +305,7 @@ const SetaVoltar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="n
  * (fazendo agora, prontas para conferir, já no ar), com título curto e de onde o pedido veio. Os botões de cada mudança ficam no
  * detalhe (tocar na mudança); na lista há um só botão principal ("Publicar as N prontas") e o "Pedir mudança".
  */
-export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string> }) {
+export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto }: { mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState(false)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
@@ -322,15 +322,33 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanc
   const { indo, fazer, avisos } = useEnviar(pedir, ligado)
   const [texto, setTexto] = useState('')
   const id = useId()
+  const idFoto = useId()
   const { gravando, alternar, suportado } = useVoz((t) => setTexto((c) => [c, t].filter(Boolean).join(' ')))
+  // Print junto do pedido e "Ver como ficou" (03/12/2026).
+  const [fotos, setFotos] = useState<string[]>([])
+  const [fotoAviso, setFotoAviso] = useState('')
+  const [printDoc, setPrintDoc] = useState<string | null>(null)
+  const [esperandoPrint, setEsperandoPrint] = useState<string | null>(null)
+  const printPronto = mudanca?.comoFicou ?? null
+  useEffect(() => {
+    if (!esperandoPrint || printPronto !== esperandoPrint || !abrirDesenho) return
+    let vivo = true
+    abrirDesenho().then((d) => { if (vivo) { setPrintDoc(d); setEsperandoPrint(null) } }, () => { if (vivo) setEsperandoPrint(null) })
+    return () => { vivo = false }
+  }, [esperandoPrint, printPronto, abrirDesenho])
+  const subirFoto = async (f: File | undefined) => {
+    if (!f || !mandarFoto) return
+    setFotoAviso('Mandando o print…')
+    try { const idf = await mandarFoto(f); setFotos((x) => [...x, idf].slice(0, 3)); setFotoAviso('') } catch (e) { setFotoAviso(e instanceof Error ? e.message : 'Esse print não foi. Tente outro.') }
+  }
   const pl = mudanca?.plano ?? null
   const todos = mudanca?.pedidos ?? []
   const fazendo = todos.filter((p) => p.status === 'em-andamento')
   const prontas = todos.filter((p) => p.status === 'para-conferir')
   const noAr = todos.filter((p) => p.status === 'no-ar')
   const sel = aberta ? todos.find((p) => p.id === aberta) ?? null : null
-  const abrir = (pid: string) => { setAberta(pid); setConfirmar(false); setNaoFicou(false); setNaoFicouTxt('') }
-  const fechar = () => { setAberta(null); setConfirmar(false); setNaoFicou(false) }
+  const abrir = (pid: string) => { setAberta(pid); setConfirmar(false); setNaoFicou(false); setNaoFicouTxt(''); setPrintDoc(null); setEsperandoPrint(null) }
+  const fechar = () => { setAberta(null); setConfirmar(false); setNaoFicou(false); setPrintDoc(null); setEsperandoPrint(null) }
   const etiqueta = (p: PedidoMud) => (p.origem ? <span className="cel-mud__origem">{ORIGEM_MUDANCA[p.origem]}</span> : null)
   const linha = (p: PedidoMud, sub: string) => (
     <li key={p.id}>
@@ -395,7 +413,7 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanc
                 {p.podeCancelar && <button type="button" className="cel-mud__mini" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.')}>Cancelar</button>}
               </div>
               {p.fila === 'agora' && typeof p.pct === 'number'
-                ? <><div className="cel-mud__barra" aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>Sendo feita agora · {p.pct}%</small></>
+                ? <><div className="cel-mud__barra" aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>Sendo feita agora · {p.pct}%{p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}</small></>
                 : <small>{p.fila === 'fila' ? 'Esperando a vez: começa sozinha quando a anterior terminar' : 'Sendo feita agora'}</small>}
             </div>
           ))}
@@ -427,6 +445,8 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanc
               <span className="cel-rotulo">O que o Atlas combinou fazer</span>
               <ul className="cel-mud__fez">{sel.combinado!.slice(1).map((c) => <li key={c}>{c}</li>)}</ul>
             </>}
+            {printDoc && <iframe className="cel-proto__quadro" title="Como ficou" sandbox="" srcDoc={printDoc} referrerPolicy="no-referrer" />}
+            {esperandoPrint === sel.id && <p role="status" className="cel-sub">O notebook está mandando o print. Ele abre aqui sozinho em alguns segundos.</p>}
             {naoFicou && (
               <div className="cel-campo">
                 <label htmlFor={idNaoFicou} className="cel-rotulo">O que ficou diferente</label>
@@ -444,6 +464,14 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanc
               </div>
             )}
           </div>
+          {sel.temPrint && !printDoc && (
+            <div className="cel-mud__rodape cel-mud__rodape--principal">
+              <button type="button" className="cel-botao" disabled={indo || esperandoPrint === sel.id} onClick={() => {
+                if (printPronto === sel.id && abrirDesenho) { abrirDesenho().then(setPrintDoc, () => {}); return }
+                setEsperandoPrint(sel.id); void fazer('mudanca', { etapa: 'ver', id: sel.id }, 'Pedido enviado: o notebook manda o print de como ficou.')
+              }}>Ver como ficou</button>
+            </div>
+          )}
           <footer className="cel-mud__rodape">
             {!naoFicou && <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { setNaoFicou(true); setConfirmar(false) }}>Não ficou assim</button>}
             {sel.podeDescartar && !confirmar && <button type="button" className="cel-botao cel-botao--sec cel-mud__descartar" disabled={indo} onClick={() => { setConfirmar(true); setNaoFicou(false) }}>Descartar</button>}
@@ -468,9 +496,15 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanc
               <label htmlFor={id} className="cel-rotulo">O que você quer mudar</label>
               <textarea id={id} rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: bloquear a agenda nos feriados" />
             </div>
+            {fotos.length > 0 && <span className="cel-sub" role="status">{fotos.length === 1 ? '1 print vai junto' : `${fotos.length} prints vão junto`}</span>}
+            {fotoAviso && <span className="cel-sub" role="status">{fotoAviso}</span>}
           </div>
           <footer className="cel-mud__rodape">
-            <button type="button" className="cel-botao" disabled={indo || texto.trim().length < 3} onClick={() => { void fazer('mudanca', { etapa: 'entender', texto: texto.trim() }, 'Pedido enviado: o Atlas explica o que entendeu aqui.'); setTexto(''); setPedindo(false) }}>Mandar o pedido</button>
+            {mandarFoto && fotos.length < 3 && <>
+              <label htmlFor={idFoto} className="cel-botao cel-botao--sec cel-mud__foto">Mandar um print</label>
+              <input id={idFoto} className="cel-mud__arquivo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { void subirFoto(e.target.files?.[0]); e.target.value = '' }} />
+            </>}
+            <button type="button" className="cel-botao" disabled={indo || (texto.trim().length < 3 && fotos.length === 0)} onClick={() => { void fazer('mudanca', { etapa: 'entender', texto: texto.trim(), ...(fotos.length ? { referencias: fotos } : {}) }, 'Pedido enviado: o Atlas explica o que entendeu aqui.'); setTexto(''); setFotos([]); setPedindo(false) }}>Mandar o pedido</button>
           </footer>
         </div>
       )}

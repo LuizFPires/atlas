@@ -427,6 +427,42 @@ describe('tudo pelo celular', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  test('hora prevista, "Ver como ficou" e pedido com print (os 3 itens que faltavam do protótipo)', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const pedidos = [
+      { id: 'p5', nome: 'x', titulo: 'Preços automáticos', status: 'em-andamento' as const, fila: 'agora' as const, podeCancelar: true, podeDescartar: false, pct: 75, terminaEm: '2026-12-04T00:20:00Z' },
+      { id: 'p4', nome: 'x', titulo: 'Itens sem preço', status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true, temPrint: true },
+      { id: 'p3', nome: 'x', titulo: 'Sem print', status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true },
+    ]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    const mud = await screen.findByRole('region', { name: 'Mudanças' })
+    expect(within(mud).getByText(/75% · termina por volta das 21h20/)).toBeInTheDocument()
+    await userEvent.click(within(mud).getByRole('button', { name: /Sem print/ }))
+    expect(within(screen.getByRole('dialog', { name: 'Sem print' })).queryByRole('button', { name: 'Ver como ficou' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar para as mudanças' }))
+    await userEvent.click(within(mud).getByRole('button', { name: /Itens sem preço/ }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Itens sem preço' })).getByRole('button', { name: 'Ver como ficou' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'ver', id: 'p4' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar para as mudanças' }))
+    await userEvent.click(within(mud).getByRole('button', { name: /Pedir mudança/ }))
+    const pedir = screen.getByRole('dialog', { name: 'Pedir mudança' })
+    await userEvent.upload(within(pedir).getByLabelText('Mandar um print'), new File([new Uint8Array([0xff, 0xd8, 0xff])], 'print.jpg', { type: 'image/jpeg' }))
+    expect(await within(pedir).findByText(/1 print vai junto/, {}, { timeout: 5000 })).toBeInTheDocument()
+    await userEvent.click(within(pedir).getByRole('button', { name: 'Mandar o pedido' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'entender', texto: '', referencias: [expect.any(String)] } })
+  })
+
+  test('lerMomento: hora prevista, temPrint e o print pronto (comoFicou) passam limpos', () => {
+    const [, m] = lerMomento({ obra_id: 'o1', nivel: 'pronta', titulo: 'Pronta', mudanca: { plano: null, comoFicou: 'p4', pedidos: [{ id: 'p4', nome: 'n', status: 'para-conferir', temPrint: true, terminaEm: 'já já' }, { id: 'p5', nome: 'n', status: 'em-andamento', terminaEm: '2026-12-04T00:20:00.000Z', temPrint: 'sim' }] } })!
+    expect(m.mudanca!.comoFicou).toBe('p4')
+    expect(m.mudanca!.pedidos[0]).toEqual(expect.objectContaining({ temPrint: true })); expect(m.mudanca!.pedidos[0].terminaEm).toBeUndefined()
+    expect(m.mudanca!.pedidos[1].terminaEm).toBe('2026-12-04T00:20:00.000Z'); expect(m.mudanca!.pedidos[1].temPrint).toBeUndefined()
+    expect(lerMomento({ obra_id: 'o1', nivel: 'pronta', titulo: 'P', mudanca: { plano: null, comoFicou: '../x', pedidos: [] } })![1].mudanca!.comoFicou).toBeUndefined()
+  })
+
   test('lerMomento leva título, origem, andamento e o combinado da mudança (limpos) até o celular', () => {
     const [, m] = lerMomento({ obra_id: 'o1', nivel: 'pronta', titulo: 'Pronta', mudanca: { plano: null, pedidos: [{ id: 'p1', nome: 'n', status: 'para-conferir', titulo: 't'.repeat(200), origem: 'ajuda', pct: 250, prontoEm: '2026-12-03T22:40:00Z', combinado: ['a', 2, 'c'.repeat(500)] }, { id: 'p2', nome: 'n', status: 'no-ar', origem: 'hack', prontoEm: 'ontem' }] } })!
     const [a, b] = m.mudanca!.pedidos

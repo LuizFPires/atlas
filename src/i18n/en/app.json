@@ -5157,5 +5157,17 @@
 "Você não precisa entender a parte técnica. Toque em “Pedir para o Atlas me explicar”: ele olha o caso e te diz, em palavras simples, o que fazer. Se preferir, a obra pode seguir sem isso por enquanto e você resolve depois.": "You don't need to understand the technical part. Tap “Ask Atlas to explain”: it looks at the case and tells you, in plain words, what to do. If you prefer, the build can go on without this for now and you solve it later.",
 "Faça um passo de cada vez. Toque no passo quando terminar, e ele fica marcado. No fim, toque no botão grande aqui embaixo.": "Do one step at a time. Tap the step when you finish it, and it gets ticked. At the end, tap the big button down here.",
 "Pedir para o Atlas me explicar": "Ask Atlas to explain",
-"Ver o detalhe técnico (você não precisa ler: é o que o Atlas usa para te ajudar)": "See the technical detail (you don't need to read it: it's what Atlas uses to help you)"
+"Ver o detalhe técnico (você não precisa ler: é o que o Atlas usa para te ajudar)": "See the technical detail (you don't need to read it: it's what Atlas uses to help you)",
+"Mandando o print…": "Sending the screenshot…",
+"Esse print não foi. Tente outro.": "That screenshot didn't go through. Try another one.",
+"· termina por volta das {0}": "· should finish around {0}",
+"Como ficou": "How it turned out",
+"O notebook está mandando o print. Ele abre aqui sozinho em alguns segundos.": "The laptop is sending the screenshot. It opens here on its own in a few seconds.",
+"Pedido enviado: o notebook manda o print de como ficou.": "Request sent: the laptop sends the screenshot of how it turned out.",
+"1 print vai junto": "1 screenshot attached",
+"{0} prints vão junto": "{0} screenshots attached",
+"Mandar um print": "Send a screenshot",
+"O Atlas não tem um print desta mudança. Ela aparece no seu sistema assim que você publicar.": "Atlas has no screenshot of this change. It shows up in your system as soon as you publish.",
+"O print desta mudança ficou grande demais para o celular.": "The screenshot of this change is too large for the phone.",
+"Print do seu sistema com a mudança, tirado pelo Atlas neste computador. O que está no ar só muda quando você publicar.": "Screenshot of your system with the change, taken by Atlas on this computer. What is live only changes when you publish."
 }

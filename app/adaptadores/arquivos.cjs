@@ -116,8 +116,10 @@ function criarArquivos({ raiz, dialog, janela = () => null }) {
     },
     // M33: foto de referência tirada no CELULAR (o notebook baixou do servidor). Só jpeg/png/webp, até 2 MB, sempre em
     // estilo/referencias da obra, sem sobrescrever. O nome vem do app, mas é saneado do mesmo jeito.
-    async guardarImagem(pasta, nome, dataUrl) {
+    async guardarImagem(pasta, nome, dataUrl, destino = 'estilo/referencias') {
       pasta = String(pasta); nome = String(nome); dataUrl = String(dataUrl)
+      // 03/12/2026: o print do pedido de mudança feito no celular vai para posobra/prints. Só estes dois destinos.
+      if (destino !== 'estilo/referencias' && destino !== 'posobra/prints') throw new Error('destino-invalido')
       const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl)
       if (!m) throw new Error('tipo-nao-aceito')
       const bytes = Buffer.from(m[2], 'base64')
@@ -126,7 +128,7 @@ function criarArquivos({ raiz, dialog, janela = () => null }) {
       const pastaObra = caminhoSeguro(raiz, pasta)
       if (!fs.existsSync(pastaObra)) throw new Error('pasta-invalida')
       let dir = pastaObra
-      for (const parte of ['estilo', 'referencias']) {
+      for (const parte of destino.split('/')) {
         dir = caminhoSeguro(raiz, path.relative(raiz, path.join(dir, parte)))
         try { fs.mkdirSync(dir) } catch (e) { if (e.code !== 'EEXIST') throw e }
       }

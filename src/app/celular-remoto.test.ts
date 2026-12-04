@@ -467,6 +467,30 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.momentos.at(-1)!.m.mudanca!.plano).toBeNull()
   })
 
+  // Itens que faltavam do protótipo de Mudanças no celular (Luiz, 03/12/2026).
+  test('pedir mudança com print pelo celular: a foto vai para os prints do pedido', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Quero o botão igual ao do print', referencias: ['c'.repeat(32)] })], [ped(2, 'mudanca', { etapa: 'fazer' })]])
+    t.pontes.painel.simular.concluirObra()
+    const guardar = vi.spyOn(t.pontes.arquivos, 'guardarImagem')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(guardar).toHaveBeenCalledWith(t.pasta, 'celular-1', expect.stringMatching(/^data:image\//), 'posobra/prints')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.posobra.executados.at(-1)!.prints).toHaveLength(1)
+  })
+
+  test('"Ver como ficou" pelo celular: o notebook manda o print da mudança para o visor e avisa qual é; sem print, frase de leigo', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'ver', id: 'h3' })], [ped(2, 'mudanca', { etapa: 'ver', id: 'h1' })]])
+    t.pontes.painel.simular.concluirObra()
+    t.posobra.comoFicou = async (_p: string, id: string) => (id === 'h3' ? { imagem: 'data:image/png;base64,iVBORw0KGgo=', celular: true } : null)
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    expect(t.projetos.at(-1)!.documento).toContain('data:image/png;base64,iVBORw0KGgo=')
+    await t.ex.publicarStatus()
+    expect(t.momentos.at(-1)!.m.mudanca!.comoFicou).toBe('h3')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro', mensagem: expect.stringMatching(/não tem um print/) }))
+  })
+
   // Luiz (01/12/2026): mudança que mexe na tela é desenhada antes, também pelo celular; ajustar, desistir e "Não ficou assim".
   test('mudança que mexe na tela: o celular recebe o desenho, pede ajuste e só depois manda construir igual a ele', async () => {
     const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Abrir as fotos grandes, igual o Google Imagens' })], [ped(2, 'mudanca', { etapa: 'desenho_ajustar', texto: 'setas maiores' })], [ped(3, 'mudanca', { etapa: 'fazer' })]])
