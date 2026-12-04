@@ -56,6 +56,7 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
   const [avisoChave, setAvisoChave] = useState('')
   const [aviso, setAviso] = useState('')
   const [testando, setTestando] = useState(false)
+  const [colarChave, setColarChave] = useState(false)
   const area = useRef<HTMLDivElement>(null)
   // Em que página o site ao lado está: a instrução do Supabase segue o que aparece na tela (Luiz, 29/11/2026).
   const [urlSite, setUrlSite] = useState('')
@@ -105,7 +106,8 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
     setAviso('')
     if (c === 'supabase') {
       mudar(c, { estado: 'esperando' })
-      try { await ponte.abrirChaves(ret(area.current)) } catch { /* sem site ao lado: o botão "abrir no meu navegador" resolve */ }
+      setColarChave(false)
+      try { await (ponte.supabaseEntrar ? ponte.supabaseEntrar(ret(area.current)) : ponte.abrirChaves(ret(area.current))) } catch { /* sem site ao lado: o botão "abrir no meu navegador" resolve */ }
       return
     }
     mudar(c, { estado: 'esperando', codigo: undefined, copiado: false })
@@ -209,6 +211,12 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
                     )}
 
                     {x.estado === 'esperando' && l.tipo === 'chave' && (
+                      ponte.supabaseEntrar && ponte.supabaseCodigo && !colarChave ? (
+                      <div className="at-ligar__caixa">
+                        <EntrarSupabase ponte={ponte} idCampo="codigo-supabase" abrir={() => ponte.supabaseEntrar!(ret(area.current))} onLigado={() => mudar('supabase', { estado: 'ligado', usuario: null })} onColarChave={() => { setColarChave(true); void ponte.abrirChaves(ret(area.current)).catch(() => {}) }} />
+                        <PlanoB desde={x.desde ?? null} onAbrir={() => void ponte.supabaseEntrar!(null)} />
+                      </div>
+                      ) : (
                       <div className="at-ligar__caixa">
                         <PassoSupabase pagina={paginaSupabase(urlSite)} dica={l.dica} onAbrirChaves={() => void ponte.abrirChaves(ret(area.current)).catch(() => {})} />
                         <div className="at-ligar__campo">
@@ -220,6 +228,7 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
                         <span className="at-ativ__txt">A chave fica guardada {palavras().cofre}, nunca num arquivo. Dá para apagar quando quiser, no próprio site.</span>
                         <PlanoB desde={x.desde ?? null} onAbrir={() => void ponte.siteFora('supabase')} />
                       </div>
+                      )
                     )}
                   </div>
                 )
@@ -268,6 +277,48 @@ export function ValidadeCodigo({ desde, cadaS }: { desde: number | null; cadaS: 
 }
 
 /** A instrução do Supabase de acordo com a página aberta ao lado. Antes era sempre "Generate new token", mesmo com o site no "entrar". */
+const ERRO_CODIGO_SUPABASE: Record<string, string> = {
+  codigo: 'O Supabase não reconheceu esse código. Confira no site ao lado e digite de novo, igualzinho.',
+  'sem-pedido': 'Esse código já passou do tempo. Abri a página de novo: digite o código novo que apareceu.',
+  'sem-internet': 'Não consegui falar com o Supabase agora. Confira a internet e toque em Pronto de novo.',
+  resposta: 'O Supabase respondeu de um jeito que eu não esperava. Toque em "Abrir a página de novo" e digite o código novo.',
+  recusada: 'O Supabase criou a chave, mas recusou na conferência. Toque em "Abrir a página de novo" e digite o código novo.',
+  formato: 'O Supabase respondeu de um jeito que eu não esperava. Toque em "Abrir a página de novo" e digite o código novo.',
+}
+
+/**
+ * Supabase sem criar chave (Luiz, 03/12/2026): a pessoa entra na conta no site e digita o código curto que aparece. O Supabase
+ * cria a chave e o Atlas guarda sozinho. Código vencido: o Atlas abre a página de novo e pede o código novo.
+ */
+export function EntrarSupabase({ ponte, abrir, onLigado, onColarChave, idCampo }: { ponte: PonteLigarContas; abrir: () => Promise<void>; onLigado: () => void; onColarChave: () => void; idCampo: string }) {
+  const [codigo, setCodigo] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [conferindo, setConferindo] = useState(false)
+  const enviar = async () => {
+    setAviso(''); setConferindo(true)
+    try {
+      const r = await ponte.supabaseCodigo!(codigo.trim())
+      if (r.ok) { setCodigo(''); onLigado(); return }
+      if (r.motivo === 'sem-pedido') { setCodigo(''); void abrir().catch(() => {}) }
+      setAviso(ERRO_CODIGO_SUPABASE[r.motivo] ?? ERRO_CODIGO_SUPABASE.resposta)
+    } catch (e) { setAviso(textoDaTrava(e, 'Não consegui conferir o código.')) } finally { setConferindo(false) }
+  }
+  return <>
+    <span>No site ao lado, entre na sua conta do Supabase. Logo depois o site mostra um <b>código curto</b>: digite ele aqui embaixo e pronto.</span>
+    <span className="at-ativ__txt">Você não precisa criar nem copiar chave nenhuma: o Supabase cria e o Atlas guarda sozinho, {palavras().cofre}.</span>
+    <div className="at-ligar__campo">
+      <label htmlFor={idCampo} className="at-ligar__oculto">Código do Supabase</label>
+      <input id={idCampo} autoComplete="off" spellCheck={false} placeholder="Ex.: ab12cd34" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+      <Botao onClick={() => void enviar()} disabled={!codigo.trim() || conferindo}>{conferindo ? 'Conferindo…' : 'Pronto'}</Botao>
+    </div>
+    {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
+    <span className="at-ligar__reserva">
+      <button type="button" className="at-ligar__link" onClick={() => { setAviso(''); void abrir().catch(() => {}) }}>Abrir a página de novo</button>
+      <button type="button" className="at-ligar__link" onClick={onColarChave}>Prefiro colar uma chave</button>
+    </span>
+  </>
+}
+
 export function PassoSupabase({ pagina, dica, onAbrirChaves }: { pagina: ReturnType<typeof paginaSupabase>; dica: { en: string; pt: string }; onAbrirChaves: () => void }) {
   if (pagina === 'entrar') return <>
     <span>Primeiro, entre no Supabase: no site ao lado, clique em <b>Continue with GitHub</b> (o botão aceso). Depois o site mostra a página das chaves.</span>

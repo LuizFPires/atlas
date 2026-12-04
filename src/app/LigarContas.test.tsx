@@ -158,3 +158,41 @@ describe('Supabase: a instrução segue a página aberta no site ao lado', () =>
     expect(n.posicionar).toHaveBeenCalled()
   })
 })
+
+// Luiz (03/12/2026): "Não podemos depender do usuário criar uma chave no Supabase." Com o Atlas novo, a pessoa entra no site e
+// digita só o código curto que aparece; a chave nasce e fica guardada sozinha. Colar chave vira o caminho de reserva.
+describe('Supabase sem criar chave (entrar pelo site e digitar o código)', () => {
+  test('Ligar abre a página de entrada; código errado explica; código certo fica ligado, sem campo de chave', async () => {
+    const f = criarLigarContasFixture([], { entrarSupabase: true })
+    const entrar = vi.spyOn(f, 'supabaseEntrar')
+    montar(f)
+    await espera()
+    await userEvent.click(screen.getByRole('button', { name: 'Ligar o Supabase' }))
+    expect(entrar).toHaveBeenCalledTimes(1)
+    expect(screen.queryByLabelText('Chave do Supabase')).not.toBeInTheDocument()
+    expect(screen.getByText(/entre na sua conta do Supabase/)).toBeInTheDocument()
+    const campo = screen.getByLabelText('Código do Supabase')
+    await userEvent.type(campo, 'errado00')
+    await userEvent.click(screen.getByRole('button', { name: 'Pronto' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('O Supabase não reconheceu esse código')
+    await userEvent.clear(campo)
+    await userEvent.type(campo, 'ab12cd34')
+    await userEvent.click(screen.getByRole('button', { name: 'Pronto' }))
+    expect(await screen.findByText('Ligado')).toBeInTheDocument()
+  })
+
+  test('tempo esgotado: o Atlas abre a página de novo sozinho e pede o código novo; e ainda dá para colar uma chave', async () => {
+    const f = criarLigarContasFixture([], { entrarSupabase: true })
+    const entrar = vi.spyOn(f, 'supabaseEntrar')
+    vi.spyOn(f, 'supabaseCodigo').mockResolvedValueOnce({ ok: false, motivo: 'sem-pedido' })
+    montar(f)
+    await espera()
+    await userEvent.click(screen.getByRole('button', { name: 'Ligar o Supabase' }))
+    await userEvent.type(screen.getByLabelText('Código do Supabase'), 'ab12cd34')
+    await userEvent.click(screen.getByRole('button', { name: 'Pronto' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esse código já passou do tempo')
+    expect(entrar).toHaveBeenCalledTimes(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Prefiro colar uma chave' }))
+    expect(screen.getByLabelText('Chave do Supabase')).toBeInTheDocument()
+  })
+})

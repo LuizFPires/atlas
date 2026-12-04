@@ -37,6 +37,12 @@ export interface PonteLigarContas {
   abrirChaves(onde: Retangulo): Promise<void>
   /** Supabase: o Atlas testa a chave e guarda no cofre. */
   chaveSupabase(chave: string): Promise<ResultadoChave>
+  /** Entrar no Supabase sem criar chave (03/12/2026): abre a página de entrada (no site ao lado, ou no navegador sem `onde`)... */
+  supabaseEntrar?(onde?: Retangulo | null): Promise<void>
+  /** ...e confere o código curto que o site mostrou. O Supabase cria a chave e o Atlas guarda sozinho. */
+  /** Só o endereço de entrada (o celular é quem abre o site). */
+  supabaseEndereco?(): Promise<string>
+  supabaseCodigo?(codigo: string): Promise<{ ok: true } | { ok: false; motivo: 'sem-pedido' | 'codigo' | 'sem-internet' | 'resposta' | 'recusada' | 'formato' }>
   cancelar(conta: ContaLigavel): Promise<void>
   /** Fly.io: abre a página do cartão ou a da chave ao lado. Sem o método: Atlas antigo (o Fly.io não aparece). */
   abrirFly?(pagina: PaginaFly, onde: Retangulo): Promise<void>
@@ -61,7 +67,7 @@ const vazia = (): SituacaoContas => ({ github: { ligado: false, usuario: null },
 /** O formato da chave do Fly.io (igual ao do processo principal, contas-cli.cjs). */
 export const chaveFlyValida = (c: string) => c.length <= 4000 && /^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(c)
 
-export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly' | Gateway)[] = []): LigarContasFixture & { readonly abertasFly: PaginaFly[] } {
+export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly' | Gateway)[] = [], opcoes: { /** O Atlas novo: entrar no site e digitar o código (o código de exemplo é ab12cd34). */ entrarSupabase?: boolean } = {}): LigarContasFixture & { readonly abertasFly: PaginaFly[] } {
   const est: Record<ContaLigavel, EstadoLigacao> = { github: 'pendente', supabase: 'pendente', hosp: 'pendente' }
   let fly = ligadas.includes('fly')
   for (const c of ligadas) if (c !== 'fly' && c !== 'asaas' && c !== 'stripe') est[c] = 'ligado'
@@ -94,6 +100,14 @@ export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly' | Gateway
     async ligar(c) { est[c] = 'esperando'; return { codigo: c === 'github' ? '4F2A-9C1B' : 'WXKD-TPLM' } },
     async siteFora() {},
     async abrirChaves() {},
+    ...(opcoes.entrarSupabase ? {
+      async supabaseEntrar() {},
+      async supabaseCodigo(codigo: string) {
+        if (codigo.trim() !== 'ab12cd34') return { ok: false as const, motivo: 'codigo' as const }
+        est.supabase = 'ligado'
+        return { ok: true as const }
+      },
+    } : {}),
     async chaveSupabase(chave) {
       if (!/^sbp_[a-z0-9]{40}$/i.test(chave.trim())) return { ok: false, motivo: 'formato' }
       est.supabase = 'ligado'

@@ -733,6 +733,17 @@ handle('atlas:contas:siteFora', (conta) => {
   if (u) void shell.openExternal(u)
 })
 handle('atlas:contas:abrirChaves', (b) => navegador.abrirEndereco('https://supabase.com/dashboard/account/tokens', b))
+// Entrar no Supabase sem criar chave (Luiz, 03/12/2026): o mesmo login automático da ferramenta oficial. A página abre no site
+// ao lado (ou no navegador do computador, sem `b`); a pessoa digita só o código curto que o site mostra.
+const supabaseLogin = require('./adaptadores/supabase-login.cjs').criarSupabaseLogin({ guardarChave: (c) => contasCli.guardarChaveSupabase(c) })
+handle('atlas:contas:supabaseEntrar', async (b) => {
+  const { url } = supabaseLogin.iniciar()
+  if (b && typeof b === 'object' && Number.isFinite(Number(b.width))) await navegador.abrirEndereco(url, b)
+  else await shell.openExternal(url)
+})
+// Pelo celular: só o endereço (quem abre o site é o celular). A chave que volta vem trancada: só este computador abre.
+handle('atlas:contas:supabaseEndereco', () => supabaseLogin.iniciar().url)
+handle('atlas:contas:supabaseCodigo', (codigo) => supabaseLogin.confirmar(String(codigo ?? '').slice(0, 80)))
 // Fly.io (29/11/2026): o cartão e a chave abrem no mesmo site ao lado; o endereço é fixo aqui, a tela só diz qual página.
 handle('atlas:contas:abrirFly', (pagina, b) => {
   const u = { cartao: 'https://fly.io/dashboard/personal/billing', chave: 'https://fly.io/dashboard/personal/tokens' }[String(pagina)]

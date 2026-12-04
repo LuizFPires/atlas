@@ -112,6 +112,10 @@ export interface NotebookCelular {
   versaoNova?: string | null
   /** Contas novas que uma obra pediu e ainda não estão ligadas (Fly.io, 29/11/2026). Atlas antigo: não manda. */
   pedidas?: ContaPedida[]
+  /** Supabase sem chave (03/12/2026): este notebook sabe ligar pelo site + código curto. Atlas antigo: não manda. */
+  entrarSupabase?: boolean
+  /** O endereço de entrada do Supabase que a pessoa pediu pelo celular (vale 15 minutos). */
+  supabase?: { url: string }
 }
 export interface OcorrenciaCelular { id: number; titulo: string; motivo: string; minutos: number; passos: { titulo: string; desc: string }[]; campo: { rotulo: string; dica: string } | null }
 export interface NoArCelular {
@@ -254,6 +258,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   }
   let login: { conta: 'github' | 'hosp'; codigo: string; desde: number } | null = null
   let loginErro: string | null = null
+  let supabaseEntrada: { url: string; desde: number } | null = null
   /** O que o Atlas entendeu da mudança pedida pelo celular, esperando o OK (por obra). */
   const planos = new Map<string, { pedido: PedidoPosObra; plano: PlanoPosObra; previa?: PreviaPosObra; desenho?: number }>()
   /** O último pedido de cada obra que deu erro ("Tentar de novo" no celular). */
@@ -464,6 +469,23 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           const f = await p.contas.chaveFly(await abrirCifra(ped.dados.cifra))
           if (!f.ok) throw new ErroLeigo(f.motivo === 'formato' ? 'Essa chave não tem o formato do Fly.io (começa com FlyV1 fm2_). Copie de novo.' : f.motivo === 'recusada' ? 'O Fly.io recusou essa chave. Crie uma nova no site (Create token) e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
           esquecerContas(['fly'])
+          return contasLigadas()
+        }
+        if (ped.dados.conta === 'supabase' && ped.dados.etapa === 'entrar') {
+          // Sem chave (03/12/2026): o notebook cria o pedido de entrada e manda só o endereço; o celular abre o site.
+          if (!p.contas.supabaseEndereco) throw new ErroLeigo(ATUALIZE)
+          supabaseEntrada = { url: await p.contas.supabaseEndereco(), desde: Date.now() }
+          rapidoAte = Date.now() + 10 * 60_000
+          return publicarNotebook(true)
+        }
+        if (ped.dados.conta === 'supabase' && ped.dados.etapa === 'codigo') {
+          if (!p.contas.supabaseCodigo) throw new ErroLeigo(ATUALIZE)
+          const s = await p.contas.supabaseCodigo(String(ped.dados.codigo ?? '').trim().slice(0, 80))
+          if (!s.ok) {
+            if (s.motivo === 'sem-pedido') supabaseEntrada = null
+            throw new ErroLeigo(s.motivo === 'codigo' ? 'O Supabase não reconheceu esse código. Confira no site e digite de novo.' : s.motivo === 'sem-pedido' ? 'Esse pedido de entrada venceu. Toque em “Ligar o Supabase” de novo.' : s.motivo === 'sem-internet' ? 'O notebook está sem internet agora. Tente de novo daqui a pouco.' : 'O Supabase não aceitou a entrada desta vez. Toque em “Ligar o Supabase” de novo.')
+          }
+          supabaseEntrada = null
           return contasLigadas()
         }
         const r = await p.contas.chaveSupabase(await abrirCifra(ped.dados.cifra))
@@ -747,7 +769,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const pag = p.contas?.situacaoPagamento ? await p.contas.situacaoPagamento().catch(() => null) : null
     if (pag?.ligado) esquecerContas(['pagamento'])
     const pedidas = lerContasPedidas()
-    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas }
+    if (supabaseEntrada && (contasCache.s?.supabase?.ligado || Date.now() - supabaseEntrada.desde > 15 * 60_000)) supabaseEntrada = null
+    const semChave = !!(p.contas?.supabaseEndereco && p.contas?.supabaseCodigo)
+    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(semChave ? { entrarSupabase: true } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)

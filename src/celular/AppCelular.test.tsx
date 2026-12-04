@@ -288,6 +288,27 @@ describe('tudo pelo celular', () => {
   const pronta = (extra: Partial<MomentoCelular> = {}): MomentoCelular => ({ nivel: 'pronta', selo: 'Obra concluída', rotulo: 'OBRA PRONTA', titulo: 'A obra está pronta.', texto: '', acoes: ['teste'], ajuda: [], ...extra })
   const noarParado = { fase: 'parado' as const, nome: null, endereco: null, novidade: false, sugestao: 'orcamentos-rapidos', passos: [], achados: [], erro: null, aviso: null }
 
+  // Luiz (03/12/2026): pelo celular também não se cria chave do Supabase: entrar no site e digitar o código curto.
+  test('contas: Supabase sem chave pelo celular (entrar no site, digitar o código); notebook antigo continua com a chave', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb({ entrarSupabase: true }) })
+    const { unmount } = render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    expect(within(folha).queryByLabelText('Chave do Supabase')).not.toBeInTheDocument()
+    await userEvent.click(within(folha).getByRole('button', { name: 'Ligar o Supabase' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'chave_conta', obra_id: '_notebook', dados: { conta: 'supabase', etapa: 'entrar' } })
+    unmount()
+    const URL_ENTRAR = 'https://supabase.com/dashboard/cli/login?session_id=11111111-2222-4333-8444-555555555555&token_name=atlas_x_1&public_key=04ab'
+    const api2 = criarApiCelularFixture({ notebook: await nb({ entrarSupabase: true, supabase: { url: URL_ENTRAR } }) })
+    render(<AppCelular api={api2} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+    const f2 = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    expect(within(f2).getByRole('link', { name: /Entrar no Supabase/ })).toHaveAttribute('href', URL_ENTRAR)
+    await userEvent.type(within(f2).getByLabelText('Código do Supabase'), 'ab12cd34')
+    await userEvent.click(within(f2).getByRole('button', { name: 'Mandar o código' }))
+    expect(api2.pedidos.at(-1)).toEqual({ tipo: 'chave_conta', obra_id: '_notebook', dados: { conta: 'supabase', etapa: 'codigo', codigo: 'ab12cd34' } })
+  })
+
   test('contas: o celular liga o GitHub pelo código e manda a chave do Supabase trancada (o servidor não vê a chave)', async () => {
     const api = criarApiCelularFixture({ notebook: await nb() })
     render(<AppCelular api={api} intervalo={20} />)
