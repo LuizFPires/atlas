@@ -69,7 +69,14 @@ function ocorrenciaDoKit(o) {
     passos: passos.length ? passos : daPessoa,
     campo,
     ...(passos.length || daPessoa.length ? {} : { semPasso: true }),
-    ...(passos.length ? {} : { tecnico: cortar([textoDaObra(o.motivo, 400), acao && `O que falta: ${acao}`].filter(Boolean).join(' · '), 600) }),
+    // Eduardo, 04/12/2026: o detalhe aparecia cortado ("a carga segue manual por…") e não havia como ler o resto. A tela mostra
+    // o começo (`tecnico`) e, quando ele foi cortado, "Ver o texto inteiro" abre tudo (`tecnicoInteiro`).
+    ...(passos.length ? {} : (() => {
+      const acaoInteira = textoDaObra(o.acao, 3000)
+      const inteiro = [textoDaObra(o.motivo, 3000), acaoInteira && `O que falta: ${acaoInteira}`].filter(Boolean).join(' · ')
+      const curto = cortar([textoDaObra(o.motivo, 400), acao && `O que falta: ${acao}`].filter(Boolean).join(' · '), 600)
+      return { tecnico: curto, ...(inteiro && inteiro !== curto ? { tecnicoInteiro: inteiro } : {}) }
+    })()),
   }
 }
 
@@ -133,7 +140,7 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
       return res
     },
 
-    async resolver(pasta, id, segredo) {
+    async resolver(pasta, id, segredo, arquivos) {
       const { o } = achar(pasta, id)
       const temSegredo = segredo !== undefined && segredo !== null && segredo !== ''
       // Ocorrência com `campo` pede uma chave: sem ela NÃO fecha (senão a linha seguiria sem a credencial).
@@ -151,7 +158,12 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
       if (!atual || atual.status !== 'aberta') throw new Error('ocorrencia-inexistente')
       atual.status = 'resolvida'
       atual.resolvida_em = agora().toISOString()
-      atual.nota_final = 'Resolvida pelo cliente no Atlas.'
+      // O cliente mandou arquivos por esta parada (Eduardo, 04/12/2026): a obra precisa saber o que chegou e onde está.
+      // Só o nome do arquivo (sem pasta, sem quebra de linha), no máximo 10.
+      const nomes = (Array.isArray(arquivos) ? arquivos : []).filter((n) => typeof n === 'string')
+        // eslint-disable-next-line no-control-regex
+        .map((n) => n.replace(/[\u0000-\u001F\u007F]/g, ' ').split(/[\\/]/).pop().trim()).filter((n) => n && n !== '.' && n !== '..' && n.length <= 160).slice(0, 10)
+      atual.nota_final = nomes.length ? `Resolvida pelo cliente no Atlas. O cliente enviou pelo Atlas (pasta arquivos/ da obra): ${nomes.join(', ')}.` : 'Resolvida pelo cliente no Atlas.'
       gravarLivro(pasta, d)
     },
 

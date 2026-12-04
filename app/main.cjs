@@ -519,7 +519,7 @@ handle('atlas:cota:retomar', async (pasta) => { await garantirObra(String(pasta)
 // Ocorrências (F11): o único tipo de parada que exige o cliente. resolver recebe a chave (se houver) e a entrega direto ao cofre.
 handle('atlas:ocorrencias:ler', (pasta) => ocorrencias.ler(String(pasta)))
 handle('atlas:ocorrencias:avisar', (pasta, id) => ocorrencias.avisar(String(pasta), Number(id)))
-handle('atlas:ocorrencias:resolver', (pasta, id, segredo) => ocorrencias.resolver(String(pasta), Number(id), segredo === undefined || segredo === null ? undefined : String(segredo)))
+handle('atlas:ocorrencias:resolver', (pasta, id, segredo, arquivos) => ocorrencias.resolver(String(pasta), Number(id), segredo === undefined || segredo === null ? undefined : String(segredo), Array.isArray(arquivos) ? arquivos.filter((n) => typeof n === 'string').slice(0, 10) : undefined))
 handle('atlas:ocorrencias:adiar', (pasta, id) => ocorrencias.adiar(String(pasta), Number(id)))
 
 // Celular (F04b): o endereço é fixo (síncrono, como obras.raiz); aplicar guarda as preferências e diz a verdade sobre a conexão.
