@@ -312,6 +312,10 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         if (!ctx.autorizarServico(req)) return json({ erro: 'nao_autorizado' }, 401)
         if (!ctx.pagamento) return json({ erro: 'pagamento_indisponivel' }, 503)
         return json(await processarAtrasos(ctx.pagamento))
+      // Contra pirataria (04/12/2026): a chave PÚBLICA que confere a assinatura do /verificar. Não é segredo; o empacotamento
+      // do Atlas busca aqui e embute no app.
+      case '/chave-publica':
+        return ctx.deps.chavePublica ? json({ chave: ctx.deps.chavePublica }) : json({ erro: 'chave_indisponivel' }, 503)
       case '/verificar':
         return json(await verificar(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }))
       // Contador do teste no app: só leitura do tipo e da validade da licença, com a credencial do dispositivo.
