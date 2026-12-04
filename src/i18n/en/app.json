@@ -5193,5 +5193,8 @@
 ": digite ele aqui embaixo e pronto.": ": type it down here and that's it.",
 "Você não precisa criar nem copiar chave nenhuma: o Supabase cria e o Atlas guarda sozinho,": "You don't need to create or copy any key: Supabase creates it and Atlas stores it by itself,",
 "Ex.: ab12cd34": "E.g. ab12cd34",
-"Abrir a página de novo": "Open the page again"
+"Abrir a página de novo": "Open the page again",
+"O Atlas abriu o sistema com esta mudança e não achou erro.": "Atlas opened the system with this change and found no error.",
+"O Atlas abriu o sistema e a tela mostrou erro. Olhe com calma antes de publicar. Se não ficou bom, toque em “Não ficou assim”.": "Atlas opened the system and the screen showed an error. Take a careful look before publishing. If it isn't right, tap “It didn't turn out right”.",
+"O Atlas não conseguiu abrir o sistema para conferir esta mudança. Olhe com calma antes de publicar.": "Atlas couldn't open the system to check this change. Take a careful look before publishing."
 }

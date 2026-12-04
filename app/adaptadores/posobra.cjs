@@ -341,6 +341,26 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   /** "Ver como ficou" (03/12/2026): o último print que o fiscal tirou do sistema rodando NESTE computador (localhost), entre o
    *  pedido e o momento em que ficou pronto. Print do endereço no ar é o "antes" e não serve. Sem print: null. */
   const MAX_PRINT = 3_000_000
+  const RE_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i
+  /** Proposta 3 (04/12/2026): "pronta" diz se o Atlas CONFERIU. Vale a ÚLTIMA vez que o fiscal abriu o sistema rodando neste
+   *  computador entre o pedido e o pronto: sem relatório = 'sem-prova'; passo que falhou ou erro na página = 'com-erro'; limpo = 'vista'. */
+  function provaDaMudanca(pasta, h) {
+    let pastas = []
+    try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return 'sem-prova' }
+    const iso = (n) => `${n.slice(0, 13)}:${n.slice(14, 16)}:${n.slice(17, 19)}.${n.slice(20, 23)}Z`
+    const de = Date.parse(h.criadoEm); const ate = h.prontoEm ? Date.parse(h.prontoEm) + 60_000 : Infinity
+    for (const n of pastas.slice(0, 60)) {
+      const t = Date.parse(iso(n))
+      if (!(t >= de && t <= ate)) continue
+      try {
+        const rel = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'relatorio.json'))
+        if (!rel || !RE_LOCAL.test(String(rel.endereco || ''))) continue
+        const falhou = (Array.isArray(rel.passos) && rel.passos.some((x) => x && x.ok === false)) || (Array.isArray(rel.errosNaPagina) && rel.errosNaPagina.length > 0)
+        return falhou ? 'com-erro' : 'vista'
+      } catch { /* relatório ilegível: tenta o anterior */ }
+    }
+    return 'sem-prova'
+  }
   function printDaMudanca(pasta, h) {
     let pastas = []
     try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return null }
@@ -351,7 +371,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (!(t >= de && t <= ate)) continue
       try {
         const rel = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'relatorio.json'))
-        if (!rel || !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(String(rel.endereco || ''))) continue
+        if (!rel || !RE_LOCAL.test(String(rel.endereco || ''))) continue
         const arq = caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'tela-final.png')
         const st = fs.lstatSync(arq)
         if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_PRINT || st.size < 8) continue
@@ -694,6 +714,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           origem: origemDoPedido(h, arq.texto),
           ...(andando && h.id === atual ? (() => { const pct = pctEmAndamento(pasta, h, agora().getTime()); return { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * (Number(h.minutos) || 20))) * 60_000).toISOString() } })() : {}),
           ...(status === 'para-conferir' && printDaMudanca(pasta, h) ? { temPrint: true } : {}),
+          ...(status === 'para-conferir' ? { prova: provaDaMudanca(pasta, h) } : {}),
           ...(!andando && typeof h.prontoEm === 'string' ? { prontoEm: h.prontoEm } : {}),
         }
       })

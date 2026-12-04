@@ -113,3 +113,7 @@
 .at-pos__hist-todo { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-b); font-size: 14px; line-height: 1.5; color: var(--text); }
 .at-pos__hist-todo p { margin: 0 0 6px; white-space: pre-wrap; }
 .at-pos__hist-todo ol { margin: 0; padding-left: 20px; color: var(--mute); }
+
+/* Proposta 3 (04/12/2026): a mudança pronta diz se o Atlas conferiu de verdade. */
+.at-pos__prova { margin: 4px 0 2px; font-size: 13px; line-height: 1.45; color: var(--text-2, var(--text)); }
+.at-pos__prova--com-erro, .at-pos__prova--sem-prova { color: var(--aviso-txt); }

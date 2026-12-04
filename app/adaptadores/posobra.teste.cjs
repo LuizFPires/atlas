@@ -601,3 +601,27 @@ test('ver como ficou: o print que o fiscal tirou do sistema no computador, entre
   aoVivo('2026-11-12T10-50-00-000Z', { endereco: 'http://localhost:4173/' }, Buffer.alloc(5_000_000)) // grande demais: fica com o anterior
   assert.equal((await p.comoFicou('obra', 'p001')).celular, true)
 })
+
+// Proposta 3 (Luiz, 04/12/2026): a mudança não aparece como "pronta" sem dizer se o Atlas CONFERIU de verdade. A prova é o
+// relatório do fiscal no sistema rodando neste computador, entre o pedido e o pronto.
+test('prova da mudança: sem relatório do fiscal = sem-prova; relatório limpo = vista; passo que falhou ou erro na página = com-erro', async () => {
+  const { p, raiz, terminar } = montar()
+  await p.executar('obra', PEDIDO, PLANO)
+  const aoVivo = (hora, rel) => {
+    const d = path.join(raiz, 'obra', '.atlas', 'ao-vivo', hora); fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, 'tela-final.png'), Buffer.from('89504e470d0a1a0a', 'hex'))
+    fs.writeFileSync(path.join(d, 'relatorio.json'), JSON.stringify({ endereco: 'http://localhost:4173/', passos: [], errosNaPagina: [], ...rel }))
+  }
+  assert.equal((await p.historico('obra'))[0].prova, undefined, 'ainda sendo feita: não há o que provar')
+  aoVivo('2026-11-12T10-20-00-000Z', { endereco: 'https://barbearia.vercel.app/' }) // o que está no ar não prova a mudança
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' })
+  assert.equal((await p.historico('obra'))[0].prova, 'sem-prova')
+  aoVivo('2026-11-12T10-30-00-000Z', { passos: [{ passo: 1, desc: 'clicar em Agenda', ok: true }] })
+  assert.equal((await p.historico('obra'))[0].prova, 'vista')
+  aoVivo('2026-11-12T10-40-00-000Z', { passos: [{ passo: 1, desc: 'clicar em Salvar', ok: false }] })
+  assert.equal((await p.historico('obra'))[0].prova, 'com-erro', 'vale a última conferência')
+  aoVivo('2026-11-12T10-50-00-000Z', { errosNaPagina: ['TypeError: x is undefined'] })
+  assert.equal((await p.historico('obra'))[0].prova, 'com-erro')
+  aoVivo('2026-11-12T10-55-00-000Z', { passos: [{ passo: 1, desc: 'ok', ok: true }] })
+  assert.equal((await p.historico('obra'))[0].prova, 'vista')
+})

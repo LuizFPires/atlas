@@ -484,3 +484,19 @@ test('obra ainda trabalhando: o pedido entra na fila e a tela explica, sem erro'
   expect(screen.queryByText(/Combinado! Comecei/)).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()
 })
+
+// Proposta 3 (Luiz, 04/12/2026): "pronta" sempre diz se o Atlas conferiu de verdade.
+test('mudança pronta diz a prova: vista, com erro ou sem conferência; registro antigo (sem a informação) não inventa', async () => {
+  const posobra = criarPosObraFixture()
+  posobra.historico = async () => [
+    { id: 'p1', nome: 'Vista', data: '27/11', status: 'para-conferir', prova: 'vista' },
+    { id: 'p2', nome: 'Com erro', data: '27/11', status: 'para-conferir', prova: 'com-erro' },
+    { id: 'p3', nome: 'Sem prova', data: '27/11', status: 'para-conferir', prova: 'sem-prova' },
+    { id: 'p4', nome: 'Antiga', data: '27/11', status: 'para-conferir' },
+  ]
+  montar({ posobra })
+  expect(await screen.findByText('O Atlas abriu o sistema com esta mudança e não achou erro.')).toBeInTheDocument()
+  expect(screen.getByText(/a tela mostrou erro/)).toBeInTheDocument()
+  expect(screen.getByText(/não conseguiu abrir o sistema para conferir/)).toBeInTheDocument()
+  expect(screen.getAllByText(/O Atlas (abriu|não conseguiu abrir) o sistema/)).toHaveLength(3)
+})

@@ -13,6 +13,7 @@ import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } 
 import { cifrarParaNotebook } from '../app/cifra-celular'
 import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
 import type { TipoPedido } from './api'
+import { TEXTO_PROVA } from '../app/ponte-posobra'
 
 export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 
@@ -456,6 +457,7 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto
           <div className="cel-mud__corpo">
             <b id={idTit} className="cel-mud__titulo">{tituloDaMudanca(sel)}</b>
             <span className="cel-mud__meta">{etiqueta(sel)}{sel.status === 'para-conferir' && <small className="cel-mud__ok">● Pronta{sel.prontoEm ? ` ${quandoPronta(sel.prontoEm)}` : ''}</small>}</span>
+            {sel.status === 'para-conferir' && sel.prova && <p className={`cel-mud__prova cel-mud__prova--${sel.prova}`}>{TEXTO_PROVA[sel.prova]}</p>}
             {sel.texto && <><span className="cel-rotulo">Você pediu</span><p className="cel-mud__pedido">“{sel.texto}”</p></>}
             {(sel.combinado?.length ?? 0) > 1 && <>
               <span className="cel-rotulo">O que o Atlas combinou fazer</span>
