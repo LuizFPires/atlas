@@ -41,8 +41,9 @@ const TX = {
   },
 }
 
-export interface DadosCadastro { nome: string; empresa: string; faz: string; cidade: string; uf: string; email: string }
-export type ResultadoCadastro = { ok: true; enviado_para?: string; email_diferente?: boolean; segmento?: string | null } | { ok: false; mensagem: string }
+export interface DadosCadastro { nome: string; empresa: string; faz: string; cidade: string; uf: string; email: string; /** E-mail diferente do da compra: 'trocar' = vale o digitado agora; 'manter' = vale o da compra. */ corrigir_email?: 'trocar' | 'manter' }
+export type ResultadoCadastro = { ok: true; enviado_para?: string; email_diferente?: boolean; segmento?: string | null; /** O endereço de instalar, para o botão de baixar na própria tela. */ link?: string } | { ok: false; mensagem: string; confirmar_email?: boolean; email_compra?: string }
+export type ResultadoCorrigir = { ok: true; enviado_para?: string; link?: string } | { ok: false; mensagem: string }
 
 /** E-mail da compra guardado só nesta aba, para já vir preenchido na volta do pagamento. */
 export const CHAVE_EMAIL_COMPRA = 'atlas.email_compra'
@@ -56,18 +57,35 @@ const limparEmailGuardado = () => {
 }
 
 /** Cadastro pós-pagamento (F00b): 5 respostas, todas podem ser faladas. */
-export function Cadastro({ onEnviar, temProva = sessionIdDaUrl() !== '', idioma = 'pt' }: { onEnviar: (d: DadosCadastro) => Promise<ResultadoCadastro>; temProva?: boolean; idioma?: Idioma }) {
+export function Cadastro({ onEnviar, onCorrigir, temProva = sessionIdDaUrl() !== '', idioma = 'pt' }: { onEnviar: (d: DadosCadastro) => Promise<ResultadoCadastro>; /** Corrige o e-mail da compra (só na primeira hora) e manda o acesso de novo. */ onCorrigir?: (email: string) => Promise<ResultadoCorrigir>; temProva?: boolean; idioma?: Idioma }) {
   const { tema } = useTema()
   const en = idioma === 'en'
   const T = TX[idioma]
   const [d, setD] = useState<DadosCadastro>({ nome: '', empresa: '', faz: '', cidade: '', uf: '', email: emailGuardado() })
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
-  const [pronto, setPronto] = useState<{ para?: string; diferente?: boolean; segmento?: string | null } | null>(null)
+  const [pronto, setPronto] = useState<{ para?: string; diferente?: boolean; segmento?: string | null; link?: string } | null>(null)
+  // Luiz (04/12/2026): e-mail digitado errado na compra. A tela pergunta qual é o certo e deixa corrigir na primeira hora.
+  const [qual, setQual] = useState<{ compra: string } | null>(null)
+  const [corrigindo, setCorrigindo] = useState(false)
+  const [novoEmail, setNovoEmail] = useState('')
+  const [erroCorrigir, setErroCorrigir] = useState('')
+  const corrigir = async (ev: React.FormEvent) => {
+    ev.preventDefault()
+    if (!onCorrigir) return
+    setErroCorrigir('')
+    const e = novoEmail.trim().toLowerCase()
+    if (!EMAIL_RE.test(e)) return setErroCorrigir(T.email)
+    setEnviando(true)
+    const r = await onCorrigir(e)
+    setEnviando(false)
+    if (r.ok) { setPronto((p) => ({ ...p, para: r.enviado_para ?? e, diferente: false, link: r.link ?? p?.link })); setCorrigindo(false); setNovoEmail('') }
+    else setErroCorrigir(r.mensagem)
+  }
   const mudar = (k: keyof DadosCadastro) => (v: string) => setD((x) => ({ ...x, [k]: v }))
 
-  const enviar = async (ev: React.FormEvent) => {
-    ev.preventDefault()
+  const enviar = async (ev: React.FormEvent | null, escolha?: 'trocar' | 'manter') => {
+    ev?.preventDefault()
     setErro('')
     if (!d.nome.trim()) return setErro(T.nome)
     if (!d.faz.trim()) return setErro(T.faz)
@@ -75,10 +93,11 @@ export function Cadastro({ onEnviar, temProva = sessionIdDaUrl() !== '', idioma 
     if (!en && !d.uf) return setErro(T.uf)
     if (!EMAIL_RE.test(d.email.trim())) return setErro(T.email)
     setEnviando(true)
-    const r = await onEnviar({ nome: d.nome.trim(), empresa: d.empresa.trim(), faz: d.faz.trim(), cidade: d.cidade.trim(), uf: d.uf, email: d.email.trim().toLowerCase() })
+    const r = await onEnviar({ nome: d.nome.trim(), empresa: d.empresa.trim(), faz: d.faz.trim(), cidade: d.cidade.trim(), uf: d.uf, email: d.email.trim().toLowerCase(), ...(escolha ? { corrigir_email: escolha } : {}) })
     setEnviando(false)
-    if (r.ok) { limparEmailGuardado(); setPronto({ para: r.enviado_para, diferente: r.email_diferente, segmento: r.segmento }) }
-    else setErro(r.mensagem)
+    if (r.ok) { limparEmailGuardado(); setQual(null); setPronto({ para: r.enviado_para, diferente: r.email_diferente, segmento: r.segmento, link: r.link }) }
+    else if (r.confirmar_email) setQual({ compra: r.email_compra ?? '' })
+    else { setQual(null); setErro(r.mensagem) }
   }
 
   return (
@@ -111,6 +130,21 @@ export function Cadastro({ onEnviar, temProva = sessionIdDaUrl() !== '', idioma 
             <h2>{T.pronto(d.nome.split(' ')[0])}</h2>
             <p className="c-lead">{T.mandamos} <b>{pronto.para ?? T.daCompra}</b>{T.mandamos2}</p>
             {pronto.diferente && <p className="c-mute">{T.diferente}</p>}
+            {pronto.link && (
+              <>
+                <a className="v-acao" href={pronto.link} data-tema={tema}>{en ? 'Download Atlas now' : 'Baixar o Atlas agora'} <Icone nome="seta" /></a>
+                <p className="c-mute">{en ? 'Open this button on the computer where you’ll build. It is the same link that went to your email.' : 'Abra este botão no computador onde você vai construir. É o mesmo link que foi para o seu e-mail.'}</p>
+              </>
+            )}
+            {onCorrigir && !corrigindo && <button type="button" className="p-link" onClick={() => { setCorrigindo(true); setErroCorrigir('') }}>{en ? 'Is the email wrong? Fix it' : 'O e-mail está errado? Corrigir'}</button>}
+            {onCorrigir && corrigindo && (
+              <form className="p-confirma p-confirma--ok" onSubmit={corrigir} noValidate>
+                <CampoFalado en={en} rotulo={en ? 'What’s the right email?' : 'Qual é o e-mail certo?'} type="email" autoComplete="email" valor={novoEmail} onChange={setNovoEmail} placeholder={T.pEmail} juntar={juntarFalaEmail} ajuda={en ? 'For safety, this only works in the first hour after the purchase. The old email gets a notice.' : 'Por segurança, isso só funciona na primeira hora depois da compra. O e-mail antigo recebe um aviso.'} />
+                {erroCorrigir && <p role="alert" className="v-erro">{erroCorrigir}</p>}
+                <button type="submit" className="v-acao" disabled={enviando} data-tema={tema}>{enviando ? T.enviando : en ? 'Fix it and send again' : 'Corrigir e mandar de novo'}</button>
+                <button type="button" className="p-link" onClick={() => setCorrigindo(false)}>{en ? 'Leave it as it is' : 'Deixar como está'}</button>
+              </form>
+            )}
             {pronto.segmento && (
               <>
                 <p className="c-lead">{T.caraLead}</p>
@@ -142,9 +176,17 @@ export function Cadastro({ onEnviar, temProva = sessionIdDaUrl() !== '', idioma 
               juntar={juntarFalaEmail}
             />
             {erro && <p role="alert" className="v-erro">{erro}</p>}
-            <button type="submit" className="v-acao" disabled={enviando} data-tema={tema}>
+            {qual && (
+              <div className="p-confirma p-confirma--ok" role="alertdialog" aria-label={en ? 'Which email is right?' : 'Qual é o e-mail certo?'}>
+                <b>{en ? 'Which email is right?' : 'Qual é o e-mail certo?'}</b>
+                <span className="c-mute">{en ? `The purchase was made with ${qual.compra}. Now you typed ${d.email.trim().toLowerCase()}. Your Atlas goes to the one you choose.` : `A compra foi feita com ${qual.compra}. Agora você digitou ${d.email.trim().toLowerCase()}. O seu Atlas vai para o que você escolher.`}</span>
+                <button type="button" className="v-acao" disabled={enviando} data-tema={tema} onClick={() => void enviar(null, 'trocar')}>{en ? `The right one is ${d.email.trim().toLowerCase()}` : `O certo é ${d.email.trim().toLowerCase()}`}</button>
+                <button type="button" className="v-acao v-acao--contorno" disabled={enviando} onClick={() => void enviar(null, 'manter')}>{en ? `The purchase one is right (${qual.compra})` : `O da compra está certo (${qual.compra})`}</button>
+              </div>
+            )}
+            {!qual && <button type="submit" className="v-acao" disabled={enviando} data-tema={tema}>
               {enviando ? T.enviando : <>{T.enviar} <Icone nome="seta" /></>}
-            </button>
+            </button>}
             <span className="c-mute" style={{ fontSize: 13, lineHeight: 1.5 }}>{T.chega}</span>
             <span className="c-mute v-rodape-links" style={{ fontSize: 13, margin: 0 }}><LinksLegais novaAba idioma={idioma} /></span>
           </form>

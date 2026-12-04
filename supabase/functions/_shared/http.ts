@@ -26,7 +26,7 @@ import { cancelarCompra, cancelarMensalidade } from './pagamento/cancelamento.ts
 import { processarAtrasos } from './pagamento/atraso.ts'
 import { processarWebhook } from './pagamento/webhook.ts'
 import { lerPersonalizacao, salvarPersonalizacaoDoPortal } from './personalizacao.ts'
-import { cadastrar, type DepsCadastro } from './cadastro.ts'
+import { cadastrar, corrigirEmailDaCompra, type DepsCadastro } from './cadastro.ts'
 import { criarConviteTeste, entrarNoTeste, situacaoTestadores, verConviteTeste } from './lojas.ts'
 import { decidirPolitica, painelPolitica, pedirAnalise, registrarPolitica, situacaoPolitica } from './politica.ts'
 import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDegustacao, listarDominios, removerDominio, type DepsDegustacao, estadoDegustacao, pedirDegustacao } from './degustacao.ts'
@@ -290,8 +290,16 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         if (!(await ctx.cadastro.store.tentarEvento(`cadastro:ip:${ipDe(req)}`, 10, 15 * 60_000, ctx.cadastro.agora()))) {
           return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos.' }, 429)
         }
-        const rc = await cadastrar(ctx.cadastro, { session_id: b.session_id, nome: b.nome, empresa: b.empresa, ramo: b.ramo, email: b.email, cidade: b.cidade, uf: b.uf })
+        const rc = await cadastrar(ctx.cadastro, { session_id: b.session_id, nome: b.nome, empresa: b.empresa, ramo: b.ramo, email: b.email, cidade: b.cidade, uf: b.uf, corrigir_email: b.corrigir_email })
         return json(rc, rc.ok ? 200 : 202)
+      }
+      // E-mail da compra digitado errado (04/12/2026): pública como o cadastro (a prova é o session_id), com limite por IP mais curto.
+      case '/cadastro/corrigir-email': {
+        if (!ctx.cadastro) return json({ erro: 'cadastro_indisponivel' }, 503)
+        if (!(await ctx.cadastro.store.tentarEvento(`cadastro:email:ip:${ipDe(req)}`, 5, 15 * 60_000, ctx.cadastro.agora()))) {
+          return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos.' }, 429)
+        }
+        return json(await corrigirEmailDaCompra(ctx.cadastro, { session_id: b.session_id, email: b.email }))
       }
       // Link de instalação aberto (M5): público, o token é a prova. Só consulta; não consome o link.
       case '/instalar/abrir':

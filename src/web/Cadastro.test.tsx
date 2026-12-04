@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Cadastro } from './Cadastro'
@@ -160,5 +160,57 @@ describe('cadastro em inglês (M31)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Email me my access/ }))
     await waitFor(() => expect(onEnviar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'John', cidade: '', uf: '' })))
     expect(await screen.findByRole('heading', { name: 'Done, John! Check your email.' })).toBeInTheDocument()
+  })
+})
+
+// Luiz (04/12/2026): e-mail digitado errado na compra. A tela mostra o botão de baixar e deixa corrigir o e-mail na primeira hora.
+describe('e-mail da compra errado', () => {
+  const preencher = async (email: string) => {
+    await userEvent.type(screen.getByLabelText(/Como o Atlas vai te chamar/), 'Ana')
+    await userEvent.type(screen.getByLabelText(/O que a sua empresa faz/), 'Loja de roupas')
+    await escolherCidade('campinas', 'Campinas – SP')
+    const campo = screen.getByLabelText(/Qual o seu e-mail/)
+    await userEvent.clear(campo)
+    await userEvent.type(campo, email)
+    await userEvent.click(screen.getByRole('button', { name: /Receber meu acesso/ }))
+  }
+  test('depois do cadastro, o botão de baixar o Atlas aparece na própria tela (não depende do e-mail)', async () => {
+    montar(vi.fn(async () => ({ ok: true, enviado_para: 'a***@loja.com', link: 'https://atlas-ia.app.br/instalar?t=abc' }) as const))
+    await preencher('ana@loja.com')
+    expect(await screen.findByRole('link', { name: /Baixar o Atlas agora/ })).toHaveAttribute('href', 'https://atlas-ia.app.br/instalar?t=abc')
+  })
+  test('e-mail diferente do da compra: a tela pergunta qual é o certo e manda de novo com a escolha', async () => {
+    const onEnviar = vi.fn()
+      .mockResolvedValueOnce({ ok: false, confirmar_email: true, email_compra: 'a***@loja.con', mensagem: 'O e-mail que você digitou agora é diferente do e-mail da compra. Qual é o certo?' })
+      .mockResolvedValueOnce({ ok: true, enviado_para: 'a***@loja.com', link: 'https://atlas-ia.app.br/instalar?t=abc' })
+    montar(onEnviar as never)
+    await preencher('ana@loja.com')
+    const caixa = await screen.findByRole('alertdialog', { name: 'Qual é o e-mail certo?' })
+    expect(within(caixa).getAllByText(/a\*\*\*@loja\.con/).length).toBeGreaterThan(0)
+    await userEvent.click(within(caixa).getByRole('button', { name: /O certo é ana@loja\.com/ }))
+    await waitFor(() => expect(onEnviar).toHaveBeenCalledTimes(2))
+    expect(onEnviar.mock.calls[1][0]).toMatchObject({ email: 'ana@loja.com', corrigir_email: 'trocar' })
+    expect(await screen.findByText(/a\*\*\*@loja\.com/)).toBeInTheDocument()
+  })
+  test('na tela "olhe o seu e-mail": "O e-mail está errado?" abre o conserto, e o acesso vai para o e-mail novo', async () => {
+    const onCorrigir = vi.fn(async () => ({ ok: true, enviado_para: 'a***@loja.com', link: 'https://atlas-ia.app.br/instalar?t=novo' }) as const)
+    render(<TemaProvider><Cadastro onEnviar={vi.fn(async () => ({ ok: true, enviado_para: 'a***@loja.con', link: 'https://atlas-ia.app.br/instalar?t=abc' }) as const)} onCorrigir={onCorrigir} temProva /></TemaProvider>)
+    await preencher('ana@loja.con')
+    await userEvent.click(await screen.findByRole('button', { name: /O e-mail está errado\? Corrigir/ }))
+    await userEvent.type(screen.getByLabelText('Qual é o e-mail certo?'), 'ana@loja.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Corrigir e mandar de novo' }))
+    await waitFor(() => expect(onCorrigir).toHaveBeenCalledWith('ana@loja.com'))
+    expect(await screen.findByText(/a\*\*\*@loja\.com/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Baixar o Atlas agora/ })).toHaveAttribute('href', 'https://atlas-ia.app.br/instalar?t=novo')
+  })
+  test('conserto recusado (passou 1 hora): a tela mostra a frase do servidor e nada muda', async () => {
+    const onCorrigir = vi.fn(async () => ({ ok: false, mensagem: 'Por segurança, o e-mail só pode ser corrigido por aqui na primeira hora depois da compra, e esse prazo já passou.' }) as const)
+    render(<TemaProvider><Cadastro onEnviar={vi.fn(async () => ({ ok: true, enviado_para: 'a***@loja.con' }) as const)} onCorrigir={onCorrigir} temProva /></TemaProvider>)
+    await preencher('ana@loja.con')
+    await userEvent.click(await screen.findByRole('button', { name: /O e-mail está errado\? Corrigir/ }))
+    await userEvent.type(screen.getByLabelText('Qual é o e-mail certo?'), 'ana@loja.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Corrigir e mandar de novo' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/primeira hora/)
+    expect(screen.getByText(/a\*\*\*@loja\.con/)).toBeInTheDocument()
   })
 })
