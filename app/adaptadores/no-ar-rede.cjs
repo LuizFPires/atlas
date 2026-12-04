@@ -78,12 +78,23 @@ async function pedirApiSupabase(metodo, caminho, corpo, token, { enviar = pedir 
 }
 
 /** Fly.io: SÓ GET em api.machines.dev/v1/apps?org_slug=<org>. A chave vai no cabeçalho (FlyV1 … ou Bearer), nunca no erro. */
+/** A chave do Fly.io como ele espera: a do painel começa com "FlyV1 "; quem colou só o pedaço "fm2_…" ganha o começo. */
+const chaveFlyInteira = (c) => (typeof c === 'string' && /^fm\d_/.test(c) ? `FlyV1 ${c}` : c)
+
 async function pedirApiFly(metodo, caminho, token, { enviar = pedir } = {}) {
   if (metodo !== 'GET') throw new Error('metodo-invalido')
   if (typeof caminho !== 'string' || !/^\/v1\/apps\?org_slug=[a-z0-9-]{1,63}$/.test(caminho)) throw new Error('caminho-invalido')
   if (typeof token !== 'string' || !token) throw new Error('sem-token')
-  const autorizacao = token.startsWith('FlyV1 ') ? token : `Bearer ${token}`
-  const r = await enviar({ host: HOST_FLY, metodo, caminho, cabecalhos: { Accept: 'application/json', Authorization: autorizacao } })
+  // Eduardo, 04/12/2026 ("O Fly.io não aceitou esta chave" com a chave recém-criada no painel): o Fly.io pede a chave como
+  // "Bearer", com o começo "FlyV1 " junto (fly.io/auth.md). O Atlas mandava "FlyV1 fm2_…" sem o "Bearer". Agora vai do jeito
+  // da documentação; se for recusada, tenta o jeito antigo antes de dizer que a chave é ruim. Quem colou só "fm2_…" ganha o começo.
+  const inteira = chaveFlyInteira(token)
+  const jeitos = inteira.startsWith('FlyV1 ') ? [`Bearer ${inteira}`, inteira] : [`Bearer ${inteira}`]
+  let r = null
+  for (const autorizacao of jeitos) {
+    r = await enviar({ host: HOST_FLY, metodo, caminho, cabecalhos: { Accept: 'application/json', Authorization: autorizacao } })
+    if (r.status !== 401 && r.status !== 403) break
+  }
   if (r.status < 200 || r.status >= 300) throw new Error(`fly-${r.status}`)
   try { return JSON.parse(r.corpo || 'null') } catch { throw new Error('fly-resposta') }
 }
@@ -130,4 +141,4 @@ async function sondarDominio(dominio, { enviar = pedir } = {}) {
   return enviar({ host: dominio, metodo: 'GET', caminho: '/', cabecalhos: { Accept: 'text/html' }, maxCorpo: 1000 })
 }
 
-module.exports = { chamarFuncao, pedirApiPagamento, pedirApiFly, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
+module.exports = { chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }

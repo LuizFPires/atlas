@@ -211,7 +211,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 o resto da altura e o botão sempre embaixo, sem rolar. */}
             <div className="at-claude__col at-contas__col">
               <span className="at-claude__rotulo">{onVoltar ? 'LIGAR AS CONTAS DA OBRA' : 'LIGAR AS CONTAS'}</span>
-              <ol className="at-contas__trilha at-contas__trilha--faixa" aria-label="As contas">
+              <ol className={`at-contas__trilha at-contas__trilha--faixa${totalContas === 1 ? ' at-contas__trilha--unica' : ''}`} aria-label="As contas">
                 {LISTA.map((x, i) => (
                   <li key={x.id} className={`${i === conta && !noResend ? 'at-contas__item--atual' : ''} ${(ligar ? ligadas[x.id] : feitas[x.id]) ? 'at-contas__item--feito' : ''}`}>
                     {i > 0 && <span className={`at-contas__conector${feitas[LISTA[i - 1].id] ? ' at-contas__conector--feito' : ''}`} aria-hidden="true" />}
