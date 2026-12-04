@@ -311,6 +311,49 @@ describe('degustação — 1 por computador na ativação (migration 0018)', () 
     expect(a.store.licencas[0].origem).toBe('degustacao')
   })
 
+  // Luiz, 04/12/2026 ("Sim!" para fechar o teste grátis repetido): trocar o "número da máquina" no Windows é uma linha no
+  // registro. O Atlas passa a mandar também outros sinais do aparelho (placa, disco, série), já embaralhados. DOIS sinais iguais
+  // aos de um teste anterior = mesmo computador, mesmo com o número da máquina e o e-mail trocados.
+  const S = (n: number) => n.toString(16).padStart(2, '0').repeat(32)
+  const ativarCom = (a: Awaited<ReturnType<typeof ligada>>, t: { token: string; email: string; codigo: string }, hash: string, sinais: unknown) =>
+    confirmarAtivacao(a.deps, { email: t.email, codigo: t.codigo, token: t.token, computador_hash: hash, sinais })
+
+  it('número da máquina e e-mail trocados, mesmo aparelho (2 sinais iguais) = barrado; o código não é gasto', async () => {
+    const a = await ligada()
+    await ativarCom(a, await testar(a, 'ana@exemplo.com', '21.0.0.1'), H1, [S(1), S(2), S(3)])
+    a.avancar(61 * 60_000)
+    const b = await testar(a, 'beto@exemplo.com', '21.0.0.2')
+    await expect(ativarCom(a, b, H2, [S(1), S(2), S(9)])).rejects.toMatchObject({ codigo: 'ja_testou_neste_computador', status: 409 })
+    // o mesmo código ainda vale num aparelho de verdade diferente
+    await expect(ativarCom(a, b, H2, [S(7), S(8), S(9)])).resolves.toBeTruthy()
+  })
+
+  it('UM sinal igual só (placa genérica que repete entre computadores) NÃO barra cliente de boa-fé', async () => {
+    const a = await ligada()
+    await ativarCom(a, await testar(a, 'ana@exemplo.com', '21.0.0.3'), H1, [S(1), S(2), S(3)])
+    a.avancar(61 * 60_000)
+    await expect(ativarCom(a, await testar(a, 'beto@exemplo.com', '21.0.0.4'), H2, [S(1), S(5), S(6)])).resolves.toBeTruthy()
+  })
+
+  it('sinais estranhos são ignorados (Atlas antigo, lixo, demais): vale a regra de sempre e nada quebra', async () => {
+    const a = await ligada()
+    await expect(ativarCom(a, await testar(a, 'ana@exemplo.com', '21.0.0.5'), H1, undefined)).resolves.toBeTruthy()
+    a.avancar(61 * 60_000)
+    await expect(ativarCom(a, await testar(a, 'beto@exemplo.com', '21.0.0.6'), H2, ['xyz', 42, null, S(1).slice(2), ...Array.from({ length: 20 }, (_, i) => S(i + 40))])).resolves.toBeTruthy()
+    // só os 4 primeiros válidos entram no registro
+    expect([...a.store.dispositivosTeste.keys()].length).toBeLessThanOrEqual(2 + 4)
+  })
+
+  it('licença paga nunca é barrada pelos sinais', async () => {
+    const a = await ligada()
+    await ativarCom(a, await testar(a, 'ana@exemplo.com', '21.0.0.7'), H1, [S(1), S(2), S(3)])
+    a.store.clientes.push({ id: 'cp2', email_compra: 'paga2@loja.com', nome_tratamento: 'P' })
+    a.store.licencas.push({ id: 'lp2', cliente_id: 'cp2', status: 'ativa', pausa_prevista_em: null, troca_liberada_em: null })
+    const l = await gerarLink(a.deps, 'paga2@loja.com')
+    await solicitarCodigo(a.deps, 'paga2@loja.com')
+    await expect(ativarCom(a, { token: l.token, email: 'paga2@loja.com', codigo: a.emails[a.emails.length - 1] }, H2, [S(1), S(2), S(3)])).resolves.toBeTruthy()
+  })
+
   it('mesmo computador + outro e-mail = barrado; computador novo passa; o código não é gasto no barrado', async () => {
     const a = await ligada()
     await ativar(a, await testar(a, 'ana@exemplo.com', '6.0.0.2'), H1)
