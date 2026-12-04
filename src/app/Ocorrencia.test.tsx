@@ -193,3 +193,43 @@ test('a tela de parada tem "Enviar arquivo" e mostra os "Arquivos enviados"; err
   await user.click(screen.getByRole('button', { name: /Enviar arquivo/ }))
   expect(await screen.findByText(/Esse tipo de arquivo eu não aceito/)).toBeInTheDocument()
 })
+
+// Eduardo, 04/12/2026 (parada "DER-MG: precisa de você"): mandou a planilha pelo "Enviar arquivo", a tela dizia "o Atlas usa
+// quando você tocar em continuar" e NÃO havia botão de continuar (só "Pedir para o Atlas me explicar" e "Seguir sem isso").
+test('parada sem passo a passo: depois de mandar um arquivo, aparece "Já enviei o arquivo: continuar", que fecha a parada e conta à obra o que chegou', async () => {
+  const fx = abrir(SEM_PASSO)
+  const resolver = vi.spyOn(fx, 'resolver')
+  const onResolvida = vi.fn()
+  const user = userEvent.setup()
+  render(<TemaProvider><Ocorrencia pasta="agenda" ocorrencias={fx} onResolvida={onResolvida} onAdiada={() => {}} onPedirAjuda={() => {}} enviarArquivo={async () => 'SETOP-2026.xlsx'} /></TemaProvider>)
+  await screen.findByRole('heading', { name: 'Sites de preços: precisa de você' })
+  expect(screen.queryByRole('button', { name: 'Já enviei o arquivo: continuar' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Enviar arquivo' }))
+  expect(await screen.findByRole('status', { name: 'Arquivos enviados' })).toHaveTextContent('SETOP-2026.xlsx')
+  await user.click(screen.getByRole('button', { name: 'Já enviei o arquivo: continuar' }))
+  await waitFor(() => expect(onResolvida).toHaveBeenCalled())
+  expect(resolver).toHaveBeenCalledWith('agenda', 7, undefined, ['SETOP-2026.xlsx'])
+  // as outras duas saídas continuam ali para quem não tem o arquivo
+})
+
+test('detalhe técnico comprido: a tela mostra o começo e "Ver o texto inteiro" abre uma janela com tudo', async () => {
+  const inteiro = 'a consulta fica atrás de portal com login. ' + 'Mais uma frase do detalhe. '.repeat(40) + 'FIM DO TEXTO.'
+  const { user } = montar(abrir({ ...SEM_PASSO, tecnico: 'a consulta fica atrás de portal com login…', tecnicoInteiro: inteiro }))
+  await screen.findByRole('heading', { name: 'Sites de preços: precisa de você' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.click(screen.getByText(/Ver o detalhe técnico/))
+  await user.click(screen.getByRole('button', { name: 'Ver o texto inteiro' }))
+  const janela = screen.getByRole('dialog', { name: 'Detalhe técnico inteiro' })
+  expect(janela).toHaveTextContent('FIM DO TEXTO.')
+  await user.click(within(janela).getByRole('button', { name: 'Fechar' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('ocorrenciaDoKit: o detalhe técnico comprido não se perde (tecnicoInteiro) e o curto não ganha botão à toa', () => {
+  const longo = 'conferir em https://exemplo.gov.br/obras se passou a haver arquivo publico sem login; se houver, definir SETOP_MG_URL e testar a busca; senao a carga segue manual por planilha enviada pelo cliente na tela de Enviar arquivo, e a obra usa a planilha do mes mais recente que estiver na pasta arquivos'
+  const t = ocorrenciaDoKit({ id: 3, status: 'aberta', servico: 'DER-MG', motivo: 'a consulta fica atras de portal com login: sem download automatico', acao: longo })!
+  expect(t.tecnico!.endsWith('…')).toBe(true)
+  expect(t.tecnicoInteiro).toContain('na pasta arquivos')
+  const c = ocorrenciaDoKit({ id: 4, status: 'aberta', servico: 'X', motivo: 'curto', acao: 'pequeno' })!
+  expect(c.tecnicoInteiro).toBeUndefined()
+})

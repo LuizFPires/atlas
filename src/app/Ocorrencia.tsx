@@ -31,6 +31,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
   // Eduardo (04/12/2026): o passo mandava "enviar pelo botão Enviar arquivo" e a tela não tinha o botão.
   const [enviados, setEnviados] = useState<string[]>([])
   const [erroArquivo, setErroArquivo] = useState('')
+  const [inteiro, setInteiro] = useState(false)
   const pegarArquivo = async () => {
     if (!enviarArquivo) return
     try {
@@ -105,7 +106,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
   const precisaChave = !!o.campo
   const concluir = () => {
     if (precisaChave && !chave.trim()) { setErro('Cole a chave no campo ao lado antes de continuar.'); return }
-    void agir(() => ocorrencias.resolver(pasta, o.id, precisaChave ? chave.trim() : undefined), () => { setChave(''); onResolvida() })
+    void agir(() => (enviados.length ? ocorrencias.resolver(pasta, o.id, precisaChave ? chave.trim() : undefined, enviados) : ocorrencias.resolver(pasta, o.id, precisaChave ? chave.trim() : undefined)), () => { setChave(''); onResolvida() })
   }
 
   const avisoTxt = !aviso || (aviso.celular && aviso.email)
@@ -148,7 +149,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
           <div className="at-oc__arquivo">
             <Botao variante="secundario" className="at-oc__btn" disabled={ocupado} onClick={() => void pegarArquivo()}>Enviar arquivo</Botao>
             <span>Se o passo pede um arquivo, é por aqui que você manda. Pode mandar mais de um.</span>
-            {enviados.length > 0 && <p role="status" aria-label="Arquivos enviados" className="at-oc__enviados"><b>Arquivos enviados:</b> {enviados.join(', ')}. O Atlas usa na obra quando você tocar em continuar.</p>}
+            {enviados.length > 0 && <p role="status" aria-label="Arquivos enviados" className="at-oc__enviados"><b>Arquivos enviados:</b> {enviados.join(', ')}. {o.semPasso && !precisaChave ? 'Agora toque em “Já enviei o arquivo: continuar”, aqui embaixo.' : 'O Atlas usa na obra quando você tocar em continuar.'}</p>}
             {erroArquivo && <p className="at-oc__erro" role="alert">{erroArquivo}</p>}
           </div>
         )}
@@ -156,7 +157,9 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
         <div className="at-oc__acoes">
           {o.semPasso && !precisaChave
             ? <>
-                {onPedirAjuda && <Botao className="at-oc__btn" disabled={ocupado} onClick={onPedirAjuda}>Pedir para o Atlas me explicar</Botao>}
+                {/* Eduardo, 04/12/2026: mandou a planilha e não havia como continuar. Com arquivo enviado, este é o botão principal. */}
+                {enviados.length > 0 && <Botao className="at-oc__btn" disabled={ocupado} onClick={concluir}>Já enviei o arquivo: continuar</Botao>}
+                {onPedirAjuda && <Botao variante={enviados.length > 0 ? 'secundario' : undefined} className="at-oc__btn" disabled={ocupado} onClick={onPedirAjuda}>Pedir para o Atlas me explicar</Botao>}
                 <button type="button" className="at-oc__link" disabled={ocupado} onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Seguir a obra sem isso por enquanto</button>
               </>
             : <>
@@ -168,7 +171,18 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
           <details className="at-oc__tecnico">
             <summary>Ver o detalhe técnico (você não precisa ler: é o que o Atlas usa para te ajudar)</summary>
             <span>{o.tecnico}</span>
+            {o.tecnicoInteiro && <button type="button" className="at-oc__link at-oc__inteiro" onClick={() => setInteiro(true)}>Ver o texto inteiro</button>}
           </details>
+        )}
+        {inteiro && o.tecnicoInteiro && (
+          <div className="at-oc__janela-fundo" onClick={() => setInteiro(false)}>
+            <div role="dialog" aria-modal="true" aria-label="Detalhe técnico inteiro" className="at-oc__janela" onClick={(e) => e.stopPropagation()}>
+              <b>Detalhe técnico</b>
+              <span className="at-oc__janela-nota">Você não precisa entender isto: é o que o Atlas usa para te ajudar.</span>
+              <p>{o.tecnicoInteiro}</p>
+              <Botao variante="secundario" onClick={() => setInteiro(false)}>Fechar</Botao>
+            </div>
+          </div>
         )}
       </div>
       <aside className="at-oc__lado">

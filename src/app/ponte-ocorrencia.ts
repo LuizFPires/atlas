@@ -28,6 +28,8 @@ export interface Ocorrencia {
   semPasso?: boolean
   /** O texto técnico da linha (motivo e o que falta). Fica recolhido: é para a Ajuda, não para o cliente. */
   tecnico?: string
+  /** O detalhe técnico inteiro, quando `tecnico` foi cortado: abre em "Ver o texto inteiro". */
+  tecnicoInteiro?: string
 }
 
 export interface AvisoEnviado { celular: boolean; email: boolean }
@@ -38,7 +40,8 @@ export interface PonteOcorrencias {
   /** Manda o passo a passo ao celular e ao e-mail (uma vez por ocorrência; repetir não manda de novo). */
   avisar(pasta: string, id: number): Promise<AvisoEnviado>
   /** O cliente fez: fecha a ocorrência (`resolver` do kit) e a obra continua. A chave, se houver, vai direto ao cofre. */
-  resolver(pasta: string, id: number, segredo?: string): Promise<void>
+  /** `arquivos`: nomes do que o cliente mandou pelo "Enviar arquivo" nesta parada (a obra fica sabendo o que chegou). */
+  resolver(pasta: string, id: number, segredo?: string, arquivos?: string[]): Promise<void>
   /** "Fazer depois": a obra segue com o que não depende disso; a ocorrência continua aberta. */
   adiar(pasta: string, id: number): Promise<void>
 }
@@ -89,7 +92,14 @@ export function ocorrenciaDoKit(o: EntradaDoKit): Ocorrencia | null {
     passos: passos.length ? passos : daPessoa,
     campo,
     ...(passos.length || daPessoa.length ? {} : { semPasso: true }),
-    ...(passos.length ? {} : { tecnico: cortar([textoDaObra(o.motivo, 400), acao && `O que falta: ${acao}`].filter(Boolean).join(' · '), 600) }),
+    // Eduardo, 04/12/2026: o detalhe aparecia cortado ("a carga segue manual por…") e não havia como ler o resto. A tela mostra
+    // o começo (`tecnico`) e, quando ele foi cortado, "Ver o texto inteiro" abre tudo (`tecnicoInteiro`).
+    ...(passos.length ? {} : (() => {
+      const acaoInteira = textoDaObra(o.acao, 3000)
+      const inteiro = [textoDaObra(o.motivo, 3000), acaoInteira && `O que falta: ${acaoInteira}`].filter(Boolean).join(' · ')
+      const curto = cortar([textoDaObra(o.motivo, 400), acao && `O que falta: ${acao}`].filter(Boolean).join(' · '), 600)
+      return { tecnico: curto, ...(inteiro && inteiro !== curto ? { tecnicoInteiro: inteiro } : {}) }
+    })()),
   }
 }
 
