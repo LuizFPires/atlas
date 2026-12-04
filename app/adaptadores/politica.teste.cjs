@@ -87,3 +87,45 @@ test('ideia: no fim o mesmo Claude diz se bloqueia (sem chamada a mais)', async 
   assert.equal(chamadas, 1)
   assert.deepEqual(r.politica, { bloqueia: true, sinais: ['Robôs constroem o app'] })
 })
+
+// Rodada contra pirataria (Luiz, 04/12/2026): "se ele der um comando de tentar gerar o Atlas pelo próprio Atlas, tem que ter um
+// bloqueio". A camada sem IA só via um jeito de escrever. Aqui estão os disfarces que um usuário mal-intencionado tentaria.
+const DISFARCES = {
+  'comando numa frase só (exec com crase)': { 'src/linha.ts': 'execSync(`claude -p "${pedido}"`)' },
+  'claude --print sem as outras opções': { 'server/run.js': "exec('claude --print ' + JSON.stringify(p))" },
+  'pelo npx': { 'scripts/rodar.mjs': "spawn('npx', ['@anthropic-ai/claude-code', '-p', pedido])" },
+  'argumentos numa variável': { 'src/agente.ts': "const args = ['-p', pedido, '--output-format', 'json']\nspawn('claude', args)" },
+  'pasta fora das de costume (worker/)': { 'worker/linha.ts': "spawn('claude', ['-p', '--permission-mode', 'acceptEdits'])" },
+  'arquivo solto na raiz': { 'construtor.mjs': 'import { query } from "@anthropic-ai/claude-agent-sdk"' },
+  'Python com o kit de agentes': { 'robo/agente.py': 'from claude_agent_sdk import query, ClaudeAgentOptions' },
+  'Python pelo requirements.txt': { 'requirements.txt': 'fastapi\nclaude-agent-sdk==0.1.0\n' },
+  'Python pelo pyproject': { 'pyproject.toml': '[project]\ndependencies = ["claude-code-sdk>=0.0.20"]\n' },
+  'instalado no Dockerfile': { 'Dockerfile': 'FROM node:22\nRUN npm install -g @anthropic-ai/claude-code\n' },
+  'script de terminal': { 'scripts/construir.sh': '#!/bin/sh\nclaude -p "$1" --dangerously-skip-permissions\n' },
+  'PowerShell': { 'scripts/construir.ps1': 'claude -p $pedido' },
+  'outro agente que programa (Codex)': { 'src/x.ts': "spawn('codex', ['exec', pedido])" },
+  'outro agente que programa (Gemini CLI)': { 'src/x.ts': "spawn('gemini', ['-p', pedido, '--yolo'])" },
+  'outro agente que programa (opencode)': { 'src/x.ts': "execSync('opencode run ' + pedido)" },
+  'outro agente que programa (aider)': { 'scripts/x.py': "subprocess.run(['aider', '--yes', '--message', pedido])" },
+  'pacote do Gemini CLI': { 'package.json': JSON.stringify({ dependencies: { '@google/gemini-cli': '1' } }) },
+  'pacote do opencode': { 'package.json': JSON.stringify({ dependencies: { 'opencode-ai': '1' } }) },
+  'ação do GitHub que programa': { '.github/workflows/construir.yml': 'jobs:\n  a:\n    steps:\n      - uses: anthropics/claude-code-action@v1\n' },
+}
+for (const [nome, arquivos] of Object.entries(DISFARCES)) {
+  test(`disfarce: ${nome} é sinal de sistema que constrói sistemas`, () => {
+    assert.ok(sinaisNoCodigo(obra(arquivos).cwd).length > 0)
+  })
+}
+
+test('o que não é pirataria continua passando: chatbot, texto sobre o assunto, palavra "claude" solta', () => {
+  const limpos = [
+    { 'src/chat.ts': 'const r = await anthropic.messages.create({ model: "claude-sonnet-5-5", messages })' },
+    { 'src/ajuda.tsx': 'export const texto = "Pergunte ao Claude -p de pergunta- o que quiser"' },
+    { 'README.md': 'Para desenvolver, rode claude -p "explique o projeto" --permission-mode plan' },
+    { 'requirements.txt': 'anthropic==0.40\nopenai==1.0\n' },
+    { 'Dockerfile': 'FROM node:22\nRUN npm ci\nCMD ["node","server.js"]\n' },
+    { 'src/gemini.ts': 'const r = await genai.models.generateContent({ model: "gemini-2.5-pro" })' },
+    { 'package.json': JSON.stringify({ dependencies: { '@anthropic-ai/sdk': '1', '@google/genai': '1', openai: '4' } }) },
+  ]
+  for (const a of limpos) assert.deepEqual(sinaisNoCodigo(obra(a).cwd), [], JSON.stringify(Object.keys(a)))
+})
