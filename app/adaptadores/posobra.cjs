@@ -341,6 +341,26 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   /** "Ver como ficou" (03/12/2026): o último print que o fiscal tirou do sistema rodando NESTE computador (localhost), entre o
    *  pedido e o momento em que ficou pronto. Print do endereço no ar é o "antes" e não serve. Sem print: null. */
   const MAX_PRINT = 3_000_000
+  const RE_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i
+  /** Proposta 3 (04/12/2026): "pronta" diz se o Atlas CONFERIU. Vale a ÚLTIMA vez que o fiscal abriu o sistema rodando neste
+   *  computador entre o pedido e o pronto: sem relatório = 'sem-prova'; passo que falhou ou erro na página = 'com-erro'; limpo = 'vista'. */
+  function provaDaMudanca(pasta, h) {
+    let pastas = []
+    try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return 'sem-prova' }
+    const iso = (n) => `${n.slice(0, 13)}:${n.slice(14, 16)}:${n.slice(17, 19)}.${n.slice(20, 23)}Z`
+    const de = Date.parse(h.criadoEm); const ate = h.prontoEm ? Date.parse(h.prontoEm) + 60_000 : Infinity
+    for (const n of pastas.slice(0, 60)) {
+      const t = Date.parse(iso(n))
+      if (!(t >= de && t <= ate)) continue
+      try {
+        const rel = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'relatorio.json'))
+        if (!rel || !RE_LOCAL.test(String(rel.endereco || ''))) continue
+        const falhou = (Array.isArray(rel.passos) && rel.passos.some((x) => x && x.ok === false)) || (Array.isArray(rel.errosNaPagina) && rel.errosNaPagina.length > 0)
+        return falhou ? 'com-erro' : 'vista'
+      } catch { /* relatório ilegível: tenta o anterior */ }
+    }
+    return 'sem-prova'
+  }
   function printDaMudanca(pasta, h) {
     let pastas = []
     try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return null }
@@ -351,7 +371,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (!(t >= de && t <= ate)) continue
       try {
         const rel = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'relatorio.json'))
-        if (!rel || !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(String(rel.endereco || ''))) continue
+        if (!rel || !RE_LOCAL.test(String(rel.endereco || ''))) continue
         const arq = caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'tela-final.png')
         const st = fs.lstatSync(arq)
         if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_PRINT || st.size < 8) continue
@@ -673,7 +693,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const lista = atualizar(pasta)
       const plan = lerPlan(pasta)
       const atual = idAtual(pasta, lista, plan)
-      return lista.slice().reverse().map((h) => {
+      const saida = lista.slice().reverse().map((h) => {
         const status = STATUS.includes(h.status) ? h.status : 'em-andamento'
         const andando = status === 'em-andamento'
         const falta = andando && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0
@@ -692,11 +712,43 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           // Tela de Mudanças (03/12/2026): título curto (o do plano, ou tirado do texto), de onde veio, quanto falta e quando ficou pronto.
           titulo: umaLinha(h.titulo, 60) || tituloDoPedido(arq.texto) || umaLinha(h.nome, 40, 'Pedido'),
           origem: origemDoPedido(h, arq.texto),
-          ...(andando && h.id === atual ? (() => { const pct = pctEmAndamento(pasta, h, agora().getTime()); return { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * (Number(h.minutos) || 20))) * 60_000).toISOString() } })() : {}),
+          ...(andando && h.id === atual ? (() => {
+            const pct = pctEmAndamento(pasta, h, agora().getTime())
+            // Proposta 4 (04/12/2026): mudança que trava não fica muda. Linha parada no meio (depois deste pedido) = 'parada' ou
+            // 'cota'; passou do dobro do previsto = 'demorando'. Nesses casos não promete hora de término.
+            const fim = construcao.linha.ultimoFim(pasta)
+            const parou = !construcao.linha.rodando(pasta) && fim && fim.estado === 'parou' && fim.motivo !== 'concluiu' && String(fim.fimEm) >= String(h.criadoEm)
+            const min = Number(h.minutos) || 20
+            const andamento = parou ? (fim.motivo === 'cota' ? 'cota' : 'parada') : agora().getTime() - Date.parse(h.criadoEm) > 2 * min * 60_000 ? 'demorando' : null
+            return andamento ? { pct, andamento } : { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * min)) * 60_000).toISOString() }
+          })() : {}),
           ...(status === 'para-conferir' && printDaMudanca(pasta, h) ? { temPrint: true } : {}),
+          ...(status === 'para-conferir' ? { prova: provaDaMudanca(pasta, h) } : {}),
           ...(!andando && typeof h.prontoEm === 'string' ? { prontoEm: h.prontoEm } : {}),
         }
       })
+      // Proposta 5 (04/12/2026): fila visível. Cada mudança esperando diz a posição (1 = a próxima) e por volta de que horas
+      // começa: quando a da vez terminar, mais o tempo das que estão na frente. Com a da vez travada, não promete hora.
+      // Os pedidos feitos com a obra trabalhando esperam em posobra/fila.json e NÃO apareciam na lista: o cliente pedia e a
+      // mudança "sumia" até a linha parar. Agora entram na lista, no fim da fila.
+      const esperando = lerFila(pasta).map((f, i) => ({
+        id: `fila-${i + 1}`, nome: umaLinha(f.pedido && f.pedido.texto, 40, f.correcao ? 'Correção' : 'Mudança'),
+        data: `${dataCurta(f.criadoEm || agora().toISOString())} · na fila`, status: 'em-andamento', fila: 'fila', podeCancelar: false, podeDescartar: false,
+        ...(f.pedido && typeof f.pedido.texto === 'string' ? { texto: umaLinha(f.pedido.texto, 600) } : {}),
+        titulo: umaLinha(f.plano && f.plano.titulo, 60) || tituloDoPedido(f.pedido && f.pedido.texto) || 'Mudança',
+        origem: f.correcao ? 'ajuda' : 'pedido', minutos: Number(f.plano && f.plano.minutos) || 20,
+      }))
+      const daVez = saida.find((x) => x.fila === 'agora')
+      let comeca = daVez && daVez.terminaEm ? Date.parse(daVez.terminaEm) : NaN
+      let pos = 0
+      const naOrdem = [...saida.filter((x) => x.fila === 'fila').reverse().map((x) => ({ x, min: Number((lista.find((q) => q.id === x.id) || {}).minutos) || 20 })), ...esperando.map((x) => ({ x, min: x.minutos }))]
+      for (const { x, min } of naOrdem) {
+        x.posicao = ++pos
+        if (Number.isFinite(comeca)) x.comecaEm = new Date(comeca).toISOString()
+        comeca += min * 60_000
+      }
+      for (const x of esperando) delete x.minutos
+      return [...esperando.reverse(), ...saida]
     },
 
     /** O print de como a mudança ficou (data URL), para o celular. Sem print: null. */
@@ -815,6 +867,15 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         }
       })()
       return { ok: true }
+    },
+
+    /** Conserto sozinho (04/12/2026): espera o "Publicar agora" devolver a obra (até ~2 min) antes de a linha receber a correção.
+     *  Com a obra ainda pausada, o pedido cairia na fila e a publicação seria repetida igual, quebrada. */
+    async aguardarLivre(pasta) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      for (let i = 0; i < 120 && (emUso.has(pasta) || lerJson(arquivoPausa(pasta))); i++) await esperar(1000)
+      return { ok: !emUso.has(pasta) && !lerJson(arquivoPausa(pasta)) }
     },
 
     /** Devolve a obra ao ponto de antes do "Publicar agora" (se ficou pendente: o Atlas fechou no meio) e religa a linha. */

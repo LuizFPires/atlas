@@ -251,3 +251,9 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud__rodape--principal + .cel-mud__rodape { border-top: 0; }
 .cel-mud__arquivo { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .cel-mud__foto { cursor: pointer; } .cel-mud__arquivo:focus-visible + .cel-mud__foto, .cel-mud__foto:focus-within { outline: 2px solid var(--lime); outline-offset: 2px; }
+
+/* Proposta 3 (04/12/2026): a mudança pronta diz se o Atlas conferiu de verdade. */
+.cel-mud__prova { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; border: 1px solid var(--card-b); background: var(--card); color: var(--text); }
+.cel-mud__prova--vista { border-color: var(--lime-b, var(--card-b)); }
+.cel-mud__prova--com-erro, .cel-mud__prova--sem-prova { border-color: var(--aviso); }
+.cel-mud__travou { display: block; margin-top: 4px; color: var(--aviso-txt); line-height: 1.4; }

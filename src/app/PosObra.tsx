@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icone, Microfone, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
-import { type PreviaPosObra, type PreviaReal, type TelaPrevia, imagemDaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido } from './ponte-posobra'
+import { type PreviaPosObra, type PreviaReal, type TelaPrevia, imagemDaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
 import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
 import { SANDBOX_PREVIEW, montarSrcDoc } from './ponte-prototipo'
 import './posobra.css'
@@ -36,7 +36,7 @@ interface Props {
 }
 
 const ROTULO_STATUS: Record<StatusPedido, string> = { 'no-ar': 'No ar', 'para-conferir': 'Para conferir', 'em-andamento': 'Em andamento', cancelada: 'Cancelada', descartada: 'Descartada' }
-const rotuloDe = (h: PedidoAnterior) => (h.status === 'em-andamento' && h.fila === 'agora' ? 'Sendo feita' : h.status === 'em-andamento' && h.fila === 'fila' ? 'Na fila' : ROTULO_STATUS[h.status])
+const rotuloDe = (h: PedidoAnterior) => (h.status === 'em-andamento' && h.fila === 'agora' ? 'Sendo feita' : h.status === 'em-andamento' && h.fila === 'fila' ? (h.posicao ? `${h.posicao}ª da fila` : 'Na fila') : ROTULO_STATUS[h.status])
 /** Cancelar e descartar (Guilherme, 27/11/2026): o que acontece, em português, antes de confirmar. */
 const textoConfirmar = (h: PedidoAnterior) => h.status === 'para-conferir'
   ? 'Ela não vai para o ar e o Atlas desfaz na versão de teste. O que está no ar não muda.'
@@ -411,6 +411,8 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
                 ) : <b>{textoDaObra(h.nome, 60)}</b>}
                 <span className={`at-pos__st at-pos__st--${h.status}${h.fila ? ` at-pos__st--${h.fila}` : ''}`}>{rotuloDe(h)}</span>
               </div>
+              {h.status === 'em-andamento' && h.andamento && <p className={`at-pos__prova at-pos__prova--${h.andamento === 'demorando' ? 'vista' : 'sem-prova'}`}>{TEXTO_ANDAMENTO[h.andamento]}</p>}
+              {h.status === 'para-conferir' && h.prova && <p className={`at-pos__prova at-pos__prova--${h.prova}`}>{TEXTO_PROVA[h.prova]}</p>}
               {aberto === h.id && (
                 <div className="at-pos__hist-todo">
                   {h.texto && <><span className="at-pos__plano-rot">O QUE VOCÊ PEDIU</span><p>{textoDaObra(h.texto, 4000)}</p></>}

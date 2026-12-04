@@ -13,6 +13,7 @@ import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } 
 import { cifrarParaNotebook } from '../app/cifra-celular'
 import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
 import type { TipoPedido } from './api'
+import { TEXTO_ANDAMENTO, TEXTO_PROVA } from '../app/ponte-posobra'
 
 export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 
@@ -287,7 +288,7 @@ export function CartaoNoAr({ noar, ligado, pedir, onContas }: { noar: NoArCelula
         <button type="button" className="cel-botao" disabled={indo || !nome.trim()} onClick={() => colocar(nome)}>Colocar no ar</button>
       </>}
       {(rodando || noar.fase === 'vistoria' || noar.fase === 'erro') && <>
-        <b className="cel-momento__tit">{rodando ? 'Colocando no ar…' : noar.fase === 'vistoria' ? 'A vistoria achou pontos para corrigir.' : 'Colocar no ar parou.'}</b>
+        <b className="cel-momento__tit">{noar.fase === 'corrigindo' ? 'Deu um problema ao colocar no ar. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.' : rodando ? 'Colocando no ar…' : noar.fase === 'vistoria' ? 'A vistoria achou pontos para corrigir.' : 'Colocar no ar parou.'}</b>
         <ul className="cel-momento__chec">{noar.passos.map((p) => <li key={p.titulo} className={p.estado === 'feito' || p.estado === 'pulado' ? 'ok' : p.estado === 'erro' || p.estado === 'atencao' ? 'nao' : ''}><span aria-hidden="true">{p.estado === 'feito' ? '✓' : p.estado === 'agora' ? '…' : p.estado === 'erro' ? '✗' : '·'}</span><span>{p.titulo}</span></li>)}</ul>
         {noar.achados.length > 0 && <ul className="cel-ocorrencia__passos">{noar.achados.map((a) => <li key={a}>{a}</li>)}</ul>}
         {noar.erro && <span className="cel-momento__txt">{noar.erro}</span>}
@@ -430,7 +431,8 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto
               </div>
               {p.fila === 'agora' && typeof p.pct === 'number'
                 ? <><div className="cel-mud__barra" aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>Sendo feita agora · {p.pct}%{p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}</small></>
-                : <small>{p.fila === 'fila' ? 'Esperando a vez: começa sozinha quando a anterior terminar' : 'Sendo feita agora'}</small>}
+                : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}` : 'Sendo feita agora'}</small>}
+              {p.andamento && <small className="cel-mud__travou">{TEXTO_ANDAMENTO[p.andamento]}</small>}
             </div>
           ))}
         </div>
@@ -456,6 +458,7 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto
           <div className="cel-mud__corpo">
             <b id={idTit} className="cel-mud__titulo">{tituloDaMudanca(sel)}</b>
             <span className="cel-mud__meta">{etiqueta(sel)}{sel.status === 'para-conferir' && <small className="cel-mud__ok">● Pronta{sel.prontoEm ? ` ${quandoPronta(sel.prontoEm)}` : ''}</small>}</span>
+            {sel.status === 'para-conferir' && sel.prova && <p className={`cel-mud__prova cel-mud__prova--${sel.prova}`}>{TEXTO_PROVA[sel.prova]}</p>}
             {sel.texto && <><span className="cel-rotulo">Você pediu</span><p className="cel-mud__pedido">“{sel.texto}”</p></>}
             {(sel.combinado?.length ?? 0) > 1 && <>
               <span className="cel-rotulo">O que o Atlas combinou fazer</span>

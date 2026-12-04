@@ -125,7 +125,7 @@ export interface NoArCelular {
 export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
   plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
-  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[]; terminaEm?: string; temPrint?: boolean }[]
+  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[]; terminaEm?: string; temPrint?: boolean; /** Proposta 3: o Atlas conferiu de verdade? */ prova?: 'vista' | 'com-erro' | 'sem-prova'; /** Proposta 4: travou? */ andamento?: 'demorando' | 'parada' | 'cota'; /** Proposta 5: fila visível. */ posicao?: number; comecaEm?: string }[]
   /** O print de "como ficou" desta mudança (id) já está no visor do celular (03/12/2026). */
   comoFicou?: string
   /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
@@ -258,6 +258,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   }
   let login: { conta: 'github' | 'hosp'; codigo: string; desde: number } | null = null
   let loginErro: string | null = null
+  const momentoFalhas = new Map<string, { n: number; avisadoEm: number }>()
   let supabaseEntrada: { url: string; desde: number } | null = null
   /** O que o Atlas entendeu da mudança pedida pelo celular, esperando o OK (por obra). */
   const planos = new Map<string, { pedido: PedidoPosObra; plano: PlanoPosObra; previa?: PreviaPosObra; desenho?: number }>()
@@ -644,7 +645,18 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     if (!forcar && u && u.chave === chave && Date.now() - u.em < 5 * 60_000) { u.m = m; return }
     if (!canal.momento) { ultimoMomento.set(id, { chave, em: Date.now(), m }); return }
     // Só conta como enviado quando o servidor aceitou: recusado, a próxima batida tenta de novo (antes esperava 5 min).
-    try { await canal.momento(id, dados); ultimoMomento.set(id, { chave, em: Date.now(), m }) } catch { ultimoMomento.set(id, { chave: '', em: 0, m }) /* a Ajuda ainda usa o motivo; tenta na próxima batida */ }
+    try { await canal.momento(id, dados); ultimoMomento.set(id, { chave, em: Date.now(), m }); momentoFalhas.delete(id) } catch (e) {
+      ultimoMomento.set(id, { chave: '', em: 0, m }) // a Ajuda ainda usa o motivo; tenta na próxima batida
+      // Falha calada nunca mais (auditoria de 03/12/2026): na 3ª recusa seguida o caso vai para o painel do admin, uma vez por hora.
+      const f = momentoFalhas.get(id) ?? { n: 0, avisadoEm: 0 }
+      f.n += 1
+      if (f.n >= 3 && Date.now() - f.avisadoEm > 60 * 60_000 && canal.travas) {
+        const motivo = (e instanceof Error ? e.message : String(e)).replace(/[^\w .:/-]/g, ' ').slice(0, 80)
+        const nome = (memoria.ler()[id]?.nome ?? id).slice(0, 80)
+        try { await canal.travas([{ obra_id: id, obra_nome: nome, tipo: 'defeito', texto: `O celular não recebeu a situação desta obra: ${f.n} envios recusados em seguida (${motivo}).`, em: new Date().toISOString() }]); f.avisadoEm = Date.now() } catch { /* tenta na próxima */ }
+      }
+      momentoFalhas.set(id, f)
+    }
   }
 
   // ── Tudo pelo celular: o que cada obra precisa além do momento (trava, ocorrência, no ar, mudanças) ──
@@ -717,7 +729,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
       previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: pl.previa.real ? ['Como está hoje', 'Como vai ficar'] : pl.previa.telas.map((t) => t.nome.slice(0, 60)).slice(0, 8), ...(pl.previa.real ? { real: true, resumo: pl.previa.real.resumo.slice(0, 300) } : {}) } : null,
-      pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}) })),
+      pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
     }
   }

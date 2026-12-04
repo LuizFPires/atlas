@@ -84,6 +84,26 @@ export interface PedidoAnterior {
   /** Hora prevista de término da que está sendo feita (ISO) e se há print de como ficou. */
   terminaEm?: string
   temPrint?: boolean
+  /** Proposta 3 (04/12/2026): a mudança pronta diz se o Atlas conferiu de verdade (o fiscal abriu o sistema neste computador). */
+  prova?: ProvaMudanca
+  andamento?: AndamentoMudanca
+  /** Proposta 5 (04/12/2026): na fila, a posição (1 = a próxima) e por volta de que horas começa (ISO). */
+  posicao?: number
+  comecaEm?: string
+}
+
+/** Proposta 4 (04/12/2026): a mudança que está sendo feita e travou diz o que houve. */
+export type AndamentoMudanca = 'demorando' | 'parada' | 'cota'
+export const TEXTO_ANDAMENTO: Record<AndamentoMudanca, string> = {
+  demorando: 'Está demorando mais que o previsto. O Atlas continua trabalhando nela: você não precisa fazer nada.',
+  parada: 'Esta mudança parou antes de terminar. O Atlas mostra o motivo e o próximo passo na tela da obra.',
+  cota: 'Pausou porque o limite de uso do Claude acabou por agora. O Atlas retoma sozinho quando o limite voltar: você não precisa fazer nada.',
+}
+export type ProvaMudanca = 'vista' | 'com-erro' | 'sem-prova'
+export const TEXTO_PROVA: Record<ProvaMudanca, string> = {
+  vista: 'O Atlas abriu o sistema com esta mudança e não achou erro.',
+  'com-erro': 'O Atlas abriu o sistema e a tela mostrou erro. Olhe com calma antes de publicar. Se não ficou bom, toque em “Não ficou assim”.',
+  'sem-prova': 'O Atlas não conseguiu abrir o sistema para conferir esta mudança. Olhe com calma antes de publicar.',
 }
 
 export interface ResultadoExecucao { id: string; nome: string; /** Correção na fila: entra assim que a obra terminar a parte atual. */ naFila?: boolean }

@@ -73,7 +73,9 @@ test('executar com licença: pedido em arquivo (wx), milestone novo com texto FI
   assert.equal((await p.historico('obra'))[0].status, 'em-andamento')
   assert.equal((await p.executar('obra', PEDIDO, PLANO)).naFila, true) // uma linha por vez: o segundo espera na fila (revisão geral, 02/12/2026)
   terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' })
-  const h = await p.historico('obra')
+  const todos = await p.historico('obra')
+  assert.deepEqual([todos[0].id, todos[0].fila, todos[0].posicao], ['fila-1', 'fila', 1], 'o pedido que espera aparece na lista (04/12/2026)')
+  const h = todos.filter((x) => x.id === 'p001')
   assert.equal(h[0].status, 'para-conferir')
   assert.equal(h[0].data, '12/11 · 30 min')
   const r2 = await p.executar('obra', { ...PEDIDO, texto: 'Outro' }, PLANO)
@@ -600,4 +602,80 @@ test('ver como ficou: o print que o fiscal tirou do sistema no computador, entre
   await assert.rejects(p.comoFicou('obra', '../x'), /pedido-invalido/)
   aoVivo('2026-11-12T10-50-00-000Z', { endereco: 'http://localhost:4173/' }, Buffer.alloc(5_000_000)) // grande demais: fica com o anterior
   assert.equal((await p.comoFicou('obra', 'p001')).celular, true)
+})
+
+// Proposta 3 (Luiz, 04/12/2026): a mudança não aparece como "pronta" sem dizer se o Atlas CONFERIU de verdade. A prova é o
+// relatório do fiscal no sistema rodando neste computador, entre o pedido e o pronto.
+test('prova da mudança: sem relatório do fiscal = sem-prova; relatório limpo = vista; passo que falhou ou erro na página = com-erro', async () => {
+  const { p, raiz, terminar } = montar()
+  await p.executar('obra', PEDIDO, PLANO)
+  const aoVivo = (hora, rel) => {
+    const d = path.join(raiz, 'obra', '.atlas', 'ao-vivo', hora); fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, 'tela-final.png'), Buffer.from('89504e470d0a1a0a', 'hex'))
+    fs.writeFileSync(path.join(d, 'relatorio.json'), JSON.stringify({ endereco: 'http://localhost:4173/', passos: [], errosNaPagina: [], ...rel }))
+  }
+  assert.equal((await p.historico('obra'))[0].prova, undefined, 'ainda sendo feita: não há o que provar')
+  aoVivo('2026-11-12T10-20-00-000Z', { endereco: 'https://barbearia.vercel.app/' }) // o que está no ar não prova a mudança
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' })
+  assert.equal((await p.historico('obra'))[0].prova, 'sem-prova')
+  aoVivo('2026-11-12T10-30-00-000Z', { passos: [{ passo: 1, desc: 'clicar em Agenda', ok: true }] })
+  assert.equal((await p.historico('obra'))[0].prova, 'vista')
+  aoVivo('2026-11-12T10-40-00-000Z', { passos: [{ passo: 1, desc: 'clicar em Salvar', ok: false }] })
+  assert.equal((await p.historico('obra'))[0].prova, 'com-erro', 'vale a última conferência')
+  aoVivo('2026-11-12T10-50-00-000Z', { errosNaPagina: ['TypeError: x is undefined'] })
+  assert.equal((await p.historico('obra'))[0].prova, 'com-erro')
+  aoVivo('2026-11-12T10-55-00-000Z', { passos: [{ passo: 1, desc: 'ok', ok: true }] })
+  assert.equal((await p.historico('obra'))[0].prova, 'vista')
+})
+
+// Proposta 4 (Luiz, 04/12/2026): mudança que trava não fica muda. Passou muito do previsto ou a linha parou no meio: a lista diz.
+test('andamento da mudança: no prazo não diz nada; passou do dobro do previsto = demorando (sem prometer hora); linha parada = parada; cota = cota', async () => {
+  const m = montar()
+  let hora = '2026-11-12T10:00:00Z'
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date(hora) })
+  await p.executar('obra', PEDIDO, PLANO) // 30 min previstos
+  let [h] = await p.historico('obra')
+  assert.equal(h.andamento, undefined); assert.ok(h.terminaEm)
+  hora = '2026-11-12T11:10:00Z' // 70 min: mais que o dobro
+  ;[h] = await p.historico('obra')
+  assert.equal(h.andamento, 'demorando'); assert.equal(h.terminaEm, undefined, 'não promete hora que já errou')
+  m.terminar({ estado: 'parou', motivo: 'erro', fimEm: '2026-11-12T11:12:00Z' })
+  ;[h] = await p.historico('obra')
+  assert.equal(h.andamento, 'parada'); assert.equal(h.terminaEm, undefined)
+  m.terminar({ estado: 'parou', motivo: 'cota', fimEm: '2026-11-12T11:12:00Z' })
+  assert.equal((await p.historico('obra'))[0].andamento, 'cota')
+  m.terminar({ estado: 'parou', motivo: 'erro', fimEm: '2026-11-12T09:00:00Z' }) // parada de antes do pedido não é desta mudança
+  hora = '2026-11-12T10:05:00Z'
+  assert.equal((await p.historico('obra'))[0].andamento, undefined)
+})
+
+// Proposta 5 (Luiz, 04/12/2026): uma mudança por vez, em fila visível: posição e hora prevista de começar.
+test('fila: cada mudança esperando diz a posição e por volta de que horas começa; com a da vez travada, não promete hora', async () => {
+  const m = montar()
+  let hora = '2026-11-12T10:00:00Z'
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date(hora) })
+  await p.executar('obra', PEDIDO, PLANO) // 30 min, sendo feita
+  await p.executar('obra', PEDIDO, { ...PLANO, minutos: 20 })
+  await p.executar('obra', PEDIDO, { ...PLANO, minutos: 10 })
+  let h = await p.historico('obra') // do mais novo ao mais antigo
+  assert.deepEqual(h.map((x) => [x.fila, x.posicao]), [['fila', 2], ['fila', 1], ['agora', undefined]])
+  const t1 = Date.parse(h[1].comecaEm); const t2 = Date.parse(h[0].comecaEm)
+  assert.ok(t1 > Date.parse('2026-11-12T10:19:00Z') && t1 <= Date.parse('2026-11-12T10:31:00Z'), h[1].comecaEm)
+  assert.equal(t2 - t1, 20 * 60_000, 'a segunda começa quando a primeira da fila terminar')
+  hora = '2026-11-12T11:30:00Z' // a da vez passou muito do previsto
+  h = await p.historico('obra')
+  assert.equal(h[2].andamento, 'demorando')
+  assert.deepEqual(h.slice(0, 2).map((x) => [x.posicao, x.comecaEm]), [[2, undefined], [1, undefined]])
+})
+
+test('aguardarLivre: sem publicação em andamento volta na hora; com a obra pausada pelo "Publicar agora", espera a pausa acabar', async () => {
+  const { p, raiz } = montar()
+  await p.aguardarLivre('obra')
+  fs.mkdirSync(path.join(raiz, 'obra', '.atlas'), { recursive: true })
+  const pausa = path.join(raiz, 'obra', '.atlas', 'pausa-publicar.json')
+  let voltas = 0
+  const p2 = criarPosObra({ raiz, disparo: {}, construcao: { linha: { rodando: () => false, ultimoFim: () => null } }, licenca: { verificar: async () => ({ ok: true }) }, esperar: async () => { if (++voltas === 3) fs.rmSync(pausa, { force: true }) } })
+  fs.writeFileSync(pausa, '{"branch":"x"}')
+  await p2.aguardarLivre('obra')
+  assert.equal(voltas, 3)
 })

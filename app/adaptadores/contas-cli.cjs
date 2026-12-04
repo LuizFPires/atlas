@@ -157,7 +157,28 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
   let chaveFlyCache = null
   const pastaFly = path.join(pastaFerr, 'flyctl')
   const binFly = path.join(pastaFly, plataforma === 'win32' ? 'flyctl.exe' : 'flyctl')
-  const lerFly = async () => { try { const c = await cofre.ler(CHAVE_FLY); chaveFlyCache = chaveFlyValida(c) ? c : null } catch { chaveFlyCache = null } return chaveFlyCache }
+  // Auditoria "afirma sem conferir" (03/12/2026): como no Supabase, o próprio Fly.io diz se a chave guardada ainda vale
+  // (conferência guardada por 5 min). Recusada (401/403) = não ligado, e a linha deixa de recebê-la. Sem internet não é recusa.
+  let flyConferida = null
+  let flyRecusada = false
+  const lerFly = async () => {
+    let c = null
+    try { c = await cofre.ler(CHAVE_FLY) } catch { /* cofre indisponível = não ligado */ }
+    if (!chaveFlyValida(c)) { flyRecusada = false; chaveFlyCache = null; return null }
+    if (apiFly) {
+      const agora = Date.now()
+      if (!flyConferida || flyConferida.chave !== c || agora - flyConferida.em > 5 * 60_000) {
+        try { await apiFly('GET', '/v1/apps?org_slug=personal', c); flyConferida = { chave: c, em: agora, ok: true } } catch (e) {
+          const m = String((e && e.message) || '')
+          flyConferida = m === 'fly-401' || m === 'fly-403' ? { chave: c, em: agora, ok: false } : null
+        }
+      }
+    }
+    flyRecusada = !!(flyConferida && flyConferida.chave === c && flyConferida.ok === false)
+    if (flyRecusada && estados.fly === 'ligado') delete estados.fly
+    chaveFlyCache = flyRecusada ? null : c
+    return chaveFlyCache
+  }
   const recarregar = async () => {
     try { const c = await cofre.ler(CHAVE_SUPABASE); chaveCache = chaveSupabaseValida(c) ? c : null } catch { chaveCache = null }
     await lerFly()
@@ -316,6 +337,8 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
       }
       await cofre.guardar(CHAVE_FLY, chave)
       chaveFlyCache = chave
+      flyConferida = { chave, em: Date.now(), ok: true }
+      flyRecusada = false
       estados.fly = 'ligado'
       return { ok: true }
     },
@@ -356,7 +379,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
         github: { ligado: ghOk, usuario: ghOk && conta ? conta[1] : null },
         hosp: { ligado: v.codigo === 0, usuario: v.codigo === 0 ? linhaV : null },
         supabase: { ligado: !!chave, usuario: null, ...(recusada ? { recusada: true } : {}) },
-        fly: { ligado: !!fly, usuario: null },
+        fly: { ligado: !!fly, usuario: null, ...(flyRecusada ? { recusada: true } : {}) },
       }
     },
 

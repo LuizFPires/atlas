@@ -422,6 +422,20 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.notebooks.at(-1)!.supabase).toBeUndefined()
   })
 
+  // Auditoria "afirma sem conferir" (Luiz, 03/12/2026): o envio do momento falhava calado (foi assim que o celular do Eduardo
+  // ficou dias só com "Tentar de novo" e ninguém soube). Três recusas seguidas viram um caso no painel do Luiz, uma vez só.
+  test('o servidor recusa o momento 3 vezes seguidas: o caso vai para o painel do admin, com o motivo, uma vez só', async () => {
+    const t = await completo()
+    const enviadas: Array<{ obra_id: string; tipo: string; texto: string }> = []
+    t.canal.momento = async () => { throw new Error('servidor-400') }
+    t.canal.travas = async (e) => { enviadas.push(...e) }
+    for (let i = 0; i < 5; i++) await t.ex.publicarStatus(true)
+    const casos = enviadas.filter((x) => /celular não recebeu/i.test(x.texto))
+    expect(casos).toHaveLength(1)
+    expect(casos[0]).toMatchObject({ obra_id: 'barbearia', tipo: 'defeito' })
+    expect(casos[0].texto).toMatch(/servidor-400/)
+  })
+
   test('Fly.io pelo celular (29/11/2026): a chave chega cifrada e liga; o notebook conta ao celular que a obra pediu o Fly.io até ligar', async () => {
     localStorage.setItem('atlas.contas.pedidas', JSON.stringify(['fly']))
     const t = await completo()

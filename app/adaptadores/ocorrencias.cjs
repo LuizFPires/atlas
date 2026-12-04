@@ -74,7 +74,11 @@ function ocorrenciaDoKit(o) {
 }
 
 /** Esta entrada aberta é um caso do cliente (nem cota, que é F10, nem cobrança, nem trava conhecida, que tem ficha própria)? */
-const exigeCliente = (o) => o && o.status === 'aberta' && !tipoDaTrava(o) && Number.isInteger(o.id) && !RE_COTA.test(`${str(o.servico)} ${str(o.motivo)}`) && !RE_COBRANCA.test(`${str(o.servico)} ${str(o.motivo)}`)
+// A Vercel que "não publica a main sozinha" (autor do commit sem acesso ao time, sem repositório ligado): quem resolve é o próprio
+// Atlas, publicando. Nunca chama o cliente e é fechada quando o Atlas publica. Mesmo filtro do kit (.claude/hooks/ocorrencias.cjs)
+// e do vigia (vigia.cjs).
+const VERCEL_DO_ATLAS = (o) => /vercel/i.test(str(o.servico)) && !/limite/i.test(str(o.motivo)) && /team_?access|must have access|autor|author|bloquead|n[aã]o publica|sem reposit[oó]rio|reposit[oó]rio ligado/i.test(str(o.motivo))
+const exigeCliente = (o) => o && o.status === 'aberta' && !tipoDaTrava(o) && !VERCEL_DO_ATLAS(o) && Number.isInteger(o.id) && !RE_COTA.test(`${str(o.servico)} ${str(o.motivo)}`) && !RE_COBRANCA.test(`${str(o.servico)} ${str(o.motivo)}`)
 
 /**
  * `deps`: { raiz, cofre ({guardar}), canais?: { celular?, email? }, agora? }
@@ -169,6 +173,17 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
       }
       if (fechados.size) gravarLivro(pasta, d)
       return [...fechados]
+    },
+
+    /** O Atlas acabou de publicar: fecha as paradas que a própria publicação resolve (a Vercel que não publica sozinha). */
+    async fecharDaPublicacao(pasta) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      const d = lerLivro(pasta)
+      const alvo = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === 'aberta' && VERCEL_DO_ATLAS(o)) : []
+      for (const o of alvo) { o.status = 'resolvida'; o.resolvida_em = agora().toISOString(); o.nota_final = 'O Atlas publicou o sistema pelo "Colocar no ar".' }
+      if (alvo.length) gravarLivro(pasta, d)
+      return { fechadas: alvo.length }
     },
 
     async adiar(pasta, id) {

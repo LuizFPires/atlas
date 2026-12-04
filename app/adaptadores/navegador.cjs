@@ -95,14 +95,26 @@ const posicaoValida = (b) => b && ['x', 'y', 'width', 'height'].every((k) => Num
  * deps: { criarView() → view (loadURL, setBounds, setVisible, destruir, on(evento), voltar, recarregar, url),
  *         avisar({conta, url, pronta}), abrirFora(url), logadoNoGithub() → Promise<boolean> }
  */
-function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub }) {
+function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub, repetir = (f) => { const t = setInterval(() => { void f() }, 2000); if (typeof t.unref === 'function') t.unref(); return () => clearInterval(t) } }) {
   let view = null
   let contaAtual = null
   let guiaAtual = null
   let visivel = false
   const prontas = new Set()
+  // Quem abriu o endereço pode pedir para olhar a página (endereço e texto): é assim que o Atlas lê sozinho o código do Supabase.
+  let observador = null
+  let pararDeOlhar = null
+  const olhar = async (url) => {
+    const o = observador
+    if (!o || !view) return
+    let texto = ''
+    try { if (typeof view.lerTexto === 'function') texto = String((await view.lerTexto()) || '') } catch { texto = '' }
+    if (observador === o) { try { await o(String(url || ''), texto) } catch { /* quem olha não derruba o navegador */ } }
+  }
+  const soltarObservador = () => { observador = null; if (pararDeOlhar) { try { pararDeOlhar() } catch { /* já parou */ } pararDeOlhar = null } }
 
   const pagina = async (url) => {
+    if (observador) void olhar(url)
     const css = realceDoSite(url)
     if (css && view && typeof view.inserirCSS === 'function') { try { view.inserirCSS(css) } catch { /* página fechou */ } }
     if (guiaAtual) { avisar({ guia: guiaAtual, url: String(url).slice(0, 300), pronta: false }); return }
@@ -132,6 +144,7 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub }) {
       if (!Object.prototype.hasOwnProperty.call(SITES, conta)) throw new Error('conta-invalida')
       if (!posicaoValida(bounds)) throw new Error('posicao-invalida')
       const v = garantir()
+      soltarObservador()
       contaAtual = conta
       guiaAtual = null
       v.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
@@ -143,6 +156,7 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub }) {
       if (!Object.prototype.hasOwnProperty.call(GUIAS_SITE, guia)) throw new Error('guia-invalido')
       if (!posicaoValida(bounds)) throw new Error('posicao-invalida')
       const v = garantir()
+      soltarObservador()
       contaAtual = null
       guiaAtual = guia
       v.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
@@ -156,10 +170,15 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub }) {
       try { return await view.capturar() } catch { return null }
     },
     /** Ligar as contas (contas-cli.cjs): abre o endereço que o PROCESSO PRINCIPAL recebeu da CLI (nunca da tela), só de site das contas. */
-    async abrirEndereco(url, bounds) {
+    async abrirEndereco(url, bounds, { observar = null } = {}) {
       if (!urlPermitida(url)) throw new Error('endereco-invalido')
       if (!posicaoValida(bounds)) throw new Error('posicao-invalida')
       const v = garantir()
+      soltarObservador()
+      if (typeof observar === 'function') {
+        observador = observar
+        pararDeOlhar = repetir(() => olhar(view && typeof view.url === 'function' ? view.url() : ''))
+      }
       contaAtual = null // aqui não há "conta pronta" a detectar: quem diz se ligou é a própria CLI
       guiaAtual = null
       v.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
@@ -176,7 +195,7 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub }) {
     /** Abre o site da conta no navegador do computador (botão "abrir no meu navegador"). */
     abrirNoComputador(conta) { if (Object.prototype.hasOwnProperty.call(SITES, conta)) abrirFora(SITES[conta]) },
     async pronta(conta) { return prontas.has(conta) },
-    fechar() { if (view) { view.destruir(); view = null; contaAtual = null; guiaAtual = null; visivel = false } },
+    fechar() { soltarObservador(); if (view) { view.destruir(); view = null; contaAtual = null; guiaAtual = null; visivel = false } },
   }
 }
 
