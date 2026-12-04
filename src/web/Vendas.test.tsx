@@ -80,14 +80,15 @@ test('dúvidas explicam quando o sistema vai para o ar: usar por dentro desde o 
 })
 
 // Luiz (02/12/2026): cancelamento a qualquer momento, sem multa nem fidelidade; 2ª pergunta, 8 no total.
-test('dúvidas: cancelar quando quiser é a 2ª pergunta e são 8 ao todo', () => {
+test('dúvidas: cancelar quando quiser é a 2ª pergunta, a do pagamento que não passa vem logo depois, e são 9 ao todo', () => {
   montar()
   const p = screen.getByText('Posso cancelar quando quiser?')
   expect(p.parentElement).toHaveTextContent('sem multa e sem fidelidade')
   expect(p.parentElement).toHaveTextContent('até o fim do período já pago')
   const cards = p.parentElement!.parentElement!.children
-  expect(cards).toHaveLength(8)
+  expect(cards).toHaveLength(9)
   expect(cards[1]).toBe(p.parentElement)
+  expect(cards[2]).toHaveTextContent('E se o pagamento não passar?')
 })
 
 test('seção dos agentes: o mestre de obras coordena especialistas de mesa limpa, e a conta de tokens aparece com premissas', () => {
