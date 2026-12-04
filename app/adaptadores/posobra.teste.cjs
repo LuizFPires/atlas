@@ -625,3 +625,24 @@ test('prova da mudança: sem relatório do fiscal = sem-prova; relatório limpo 
   aoVivo('2026-11-12T10-55-00-000Z', { passos: [{ passo: 1, desc: 'ok', ok: true }] })
   assert.equal((await p.historico('obra'))[0].prova, 'vista')
 })
+
+// Proposta 4 (Luiz, 04/12/2026): mudança que trava não fica muda. Passou muito do previsto ou a linha parou no meio: a lista diz.
+test('andamento da mudança: no prazo não diz nada; passou do dobro do previsto = demorando (sem prometer hora); linha parada = parada; cota = cota', async () => {
+  const m = montar()
+  let hora = '2026-11-12T10:00:00Z'
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date(hora) })
+  await p.executar('obra', PEDIDO, PLANO) // 30 min previstos
+  let [h] = await p.historico('obra')
+  assert.equal(h.andamento, undefined); assert.ok(h.terminaEm)
+  hora = '2026-11-12T11:10:00Z' // 70 min: mais que o dobro
+  ;[h] = await p.historico('obra')
+  assert.equal(h.andamento, 'demorando'); assert.equal(h.terminaEm, undefined, 'não promete hora que já errou')
+  m.terminar({ estado: 'parou', motivo: 'erro', fimEm: '2026-11-12T11:12:00Z' })
+  ;[h] = await p.historico('obra')
+  assert.equal(h.andamento, 'parada'); assert.equal(h.terminaEm, undefined)
+  m.terminar({ estado: 'parou', motivo: 'cota', fimEm: '2026-11-12T11:12:00Z' })
+  assert.equal((await p.historico('obra'))[0].andamento, 'cota')
+  m.terminar({ estado: 'parou', motivo: 'erro', fimEm: '2026-11-12T09:00:00Z' }) // parada de antes do pedido não é desta mudança
+  hora = '2026-11-12T10:05:00Z'
+  assert.equal((await p.historico('obra'))[0].andamento, undefined)
+})

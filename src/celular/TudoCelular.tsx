@@ -13,7 +13,7 @@ import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } 
 import { cifrarParaNotebook } from '../app/cifra-celular'
 import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
 import type { TipoPedido } from './api'
-import { TEXTO_PROVA } from '../app/ponte-posobra'
+import { TEXTO_ANDAMENTO, TEXTO_PROVA } from '../app/ponte-posobra'
 
 export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 
@@ -432,6 +432,7 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto
               {p.fila === 'agora' && typeof p.pct === 'number'
                 ? <><div className="cel-mud__barra" aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>Sendo feita agora · {p.pct}%{p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}</small></>
                 : <small>{p.fila === 'fila' ? 'Esperando a vez: começa sozinha quando a anterior terminar' : 'Sendo feita agora'}</small>}
+              {p.andamento && <small className="cel-mud__travou">{TEXTO_ANDAMENTO[p.andamento]}</small>}
             </div>
           ))}
         </div>

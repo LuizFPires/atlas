@@ -712,7 +712,16 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           // Tela de Mudanças (03/12/2026): título curto (o do plano, ou tirado do texto), de onde veio, quanto falta e quando ficou pronto.
           titulo: umaLinha(h.titulo, 60) || tituloDoPedido(arq.texto) || umaLinha(h.nome, 40, 'Pedido'),
           origem: origemDoPedido(h, arq.texto),
-          ...(andando && h.id === atual ? (() => { const pct = pctEmAndamento(pasta, h, agora().getTime()); return { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * (Number(h.minutos) || 20))) * 60_000).toISOString() } })() : {}),
+          ...(andando && h.id === atual ? (() => {
+            const pct = pctEmAndamento(pasta, h, agora().getTime())
+            // Proposta 4 (04/12/2026): mudança que trava não fica muda. Linha parada no meio (depois deste pedido) = 'parada' ou
+            // 'cota'; passou do dobro do previsto = 'demorando'. Nesses casos não promete hora de término.
+            const fim = construcao.linha.ultimoFim(pasta)
+            const parou = !construcao.linha.rodando(pasta) && fim && fim.estado === 'parou' && fim.motivo !== 'concluiu' && String(fim.fimEm) >= String(h.criadoEm)
+            const min = Number(h.minutos) || 20
+            const andamento = parou ? (fim.motivo === 'cota' ? 'cota' : 'parada') : agora().getTime() - Date.parse(h.criadoEm) > 2 * min * 60_000 ? 'demorando' : null
+            return andamento ? { pct, andamento } : { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * min)) * 60_000).toISOString() }
+          })() : {}),
           ...(status === 'para-conferir' && printDaMudanca(pasta, h) ? { temPrint: true } : {}),
           ...(status === 'para-conferir' ? { prova: provaDaMudanca(pasta, h) } : {}),
           ...(!andando && typeof h.prontoEm === 'string' ? { prontoEm: h.prontoEm } : {}),

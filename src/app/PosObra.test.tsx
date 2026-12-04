@@ -500,3 +500,11 @@ test('mudança pronta diz a prova: vista, com erro ou sem conferência; registro
   expect(screen.getByText(/não conseguiu abrir o sistema para conferir/)).toBeInTheDocument()
   expect(screen.getAllByText(/O Atlas (abriu|não conseguiu abrir) o sistema/)).toHaveLength(3)
 })
+
+// Proposta 4 (Luiz, 04/12/2026): mudança que trava não fica muda.
+test('mudança sendo feita que passou do previsto ou parou diz o que houve, em palavras simples', async () => {
+  const posobra = criarPosObraFixture()
+  posobra.historico = async () => [{ id: 'p1', nome: 'Devagar', data: '27/11 · sendo feita', status: 'em-andamento', fila: 'agora', andamento: 'demorando' }]
+  montar({ posobra })
+  expect(await screen.findByText(/Está demorando mais que o previsto/)).toBeInTheDocument()
+})

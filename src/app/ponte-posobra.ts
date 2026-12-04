@@ -86,8 +86,16 @@ export interface PedidoAnterior {
   temPrint?: boolean
   /** Proposta 3 (04/12/2026): a mudança pronta diz se o Atlas conferiu de verdade (o fiscal abriu o sistema neste computador). */
   prova?: ProvaMudanca
+  andamento?: AndamentoMudanca
 }
 
+/** Proposta 4 (04/12/2026): a mudança que está sendo feita e travou diz o que houve. */
+export type AndamentoMudanca = 'demorando' | 'parada' | 'cota'
+export const TEXTO_ANDAMENTO: Record<AndamentoMudanca, string> = {
+  demorando: 'Está demorando mais que o previsto. O Atlas continua trabalhando nela: você não precisa fazer nada.',
+  parada: 'Esta mudança parou antes de terminar. O Atlas mostra o motivo e o próximo passo na tela da obra.',
+  cota: 'Pausou porque o limite de uso do Claude acabou por agora. O Atlas retoma sozinho quando o limite voltar: você não precisa fazer nada.',
+}
 export type ProvaMudanca = 'vista' | 'com-erro' | 'sem-prova'
 export const TEXTO_PROVA: Record<ProvaMudanca, string> = {
   vista: 'O Atlas abriu o sistema com esta mudança e não achou erro.',

@@ -5196,5 +5196,8 @@
 "Abrir a página de novo": "Open the page again",
 "O Atlas abriu o sistema com esta mudança e não achou erro.": "Atlas opened the system with this change and found no error.",
 "O Atlas abriu o sistema e a tela mostrou erro. Olhe com calma antes de publicar. Se não ficou bom, toque em “Não ficou assim”.": "Atlas opened the system and the screen showed an error. Take a careful look before publishing. If it isn't right, tap “It didn't turn out right”.",
-"O Atlas não conseguiu abrir o sistema para conferir esta mudança. Olhe com calma antes de publicar.": "Atlas couldn't open the system to check this change. Take a careful look before publishing."
+"O Atlas não conseguiu abrir o sistema para conferir esta mudança. Olhe com calma antes de publicar.": "Atlas couldn't open the system to check this change. Take a careful look before publishing.",
+"Está demorando mais que o previsto. O Atlas continua trabalhando nela: você não precisa fazer nada.": "It's taking longer than expected. Atlas is still working on it: you don't need to do anything.",
+"Esta mudança parou antes de terminar. O Atlas mostra o motivo e o próximo passo na tela da obra.": "This change stopped before finishing. Atlas shows the reason and the next step on the build screen.",
+"Pausou porque o limite de uso do Claude acabou por agora. O Atlas retoma sozinho quando o limite voltar: você não precisa fazer nada.": "It paused because the Claude usage limit ran out for now. Atlas resumes by itself when the limit comes back: you don't need to do anything."
 }

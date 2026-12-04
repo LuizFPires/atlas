@@ -256,3 +256,4 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud__prova { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; border: 1px solid var(--card-b); background: var(--card); color: var(--text); }
 .cel-mud__prova--vista { border-color: var(--lime-b, var(--card-b)); }
 .cel-mud__prova--com-erro, .cel-mud__prova--sem-prova { border-color: var(--aviso); }
+.cel-mud__travou { display: block; margin-top: 4px; color: var(--aviso-txt); line-height: 1.4; }

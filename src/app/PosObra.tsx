@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icone, Microfone, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
-import { type PreviaPosObra, type PreviaReal, type TelaPrevia, imagemDaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_PROVA } from './ponte-posobra'
+import { type PreviaPosObra, type PreviaReal, type TelaPrevia, imagemDaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
 import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
 import { SANDBOX_PREVIEW, montarSrcDoc } from './ponte-prototipo'
 import './posobra.css'
@@ -411,6 +411,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
                 ) : <b>{textoDaObra(h.nome, 60)}</b>}
                 <span className={`at-pos__st at-pos__st--${h.status}${h.fila ? ` at-pos__st--${h.fila}` : ''}`}>{rotuloDe(h)}</span>
               </div>
+              {h.status === 'em-andamento' && h.andamento && <p className={`at-pos__prova at-pos__prova--${h.andamento === 'demorando' ? 'vista' : 'sem-prova'}`}>{TEXTO_ANDAMENTO[h.andamento]}</p>}
               {h.status === 'para-conferir' && h.prova && <p className={`at-pos__prova at-pos__prova--${h.prova}`}>{TEXTO_PROVA[h.prova]}</p>}
               {aberto === h.id && (
                 <div className="at-pos__hist-todo">
