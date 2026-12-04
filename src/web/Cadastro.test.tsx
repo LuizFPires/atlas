@@ -46,16 +46,15 @@ test('a transcrição é editável: o texto falado cai no campo e dá para mudar
 
 test('valida antes de enviar e mostra a tela de e-mail depois de enviar', async () => {
   const onEnviar = montar()
+  // 04/12/2026: sem cidade e estado o botão nem libera; com eles, as outras respostas são conferidas ao tocar.
+  expect(screen.getByRole('button', { name: /Receber meu acesso/ })).toBeDisabled()
+  await escolherCidade('campinas', 'Campinas – SP')
   await userEvent.click(screen.getByRole('button', { name: /Receber meu acesso/ }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/como o Atlas vai te chamar/i)
   expect(onEnviar).not.toHaveBeenCalled()
   await userEvent.type(screen.getByLabelText(/Como o Atlas vai te chamar/), 'Zé')
   await userEvent.type(screen.getByLabelText(/O que a sua empresa faz/), 'Barbearia')
   await userEvent.type(screen.getByLabelText(/Qual o seu e-mail/), 'ze@barbearia.com.br')
-  await userEvent.click(screen.getByRole('button', { name: /Receber meu acesso/ }))
-  expect(await screen.findByRole('alert')).toHaveTextContent(/de qual cidade você é/i)
-  expect(onEnviar).not.toHaveBeenCalled()
-  await escolherCidade('campinas', 'Campinas – SP')
   await userEvent.click(screen.getByRole('button', { name: /Receber meu acesso/ }))
   await waitFor(() => expect(onEnviar).toHaveBeenCalledWith({ nome: 'Zé', empresa: '', faz: 'Barbearia', cidade: 'Campinas', uf: 'SP', email: 'ze@barbearia.com.br' }))
   expect(await screen.findByRole('status')).toHaveTextContent(/Olhe o seu e-mail/)
@@ -134,8 +133,8 @@ test('cidade que não existe: avisa com gentileza e não deixa enviar sem escolh
   expect(await screen.findByText(/Não achei essa cidade/)).toBeInTheDocument()
   await userEvent.type(screen.getByLabelText(/Como o Atlas vai te chamar/), 'Zé')
   await userEvent.type(screen.getByLabelText(/O que a sua empresa faz/), 'Barbearia')
-  await userEvent.click(screen.getByRole('button', { name: /Receber meu acesso/ }))
-  expect(await screen.findByRole('alert')).toHaveTextContent(/escolha a sua cidade na lista/i)
+  expect(screen.getByRole('button', { name: /Receber meu acesso/ })).toBeDisabled()
+  expect(screen.getByRole('note')).toHaveTextContent(/Escolha a sua cidade na lista para liberar o botão/)
   expect(onEnviar).not.toHaveBeenCalled()
 })
 
@@ -213,4 +212,27 @@ describe('e-mail da compra errado', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/primeira hora/)
     expect(screen.getByText(/a\*\*\*@loja\.con/)).toBeInTheDocument()
   })
+})
+
+// Luiz (04/12/2026): a cidade e o estado alimentam o mapa do admin. O botão só libera com os dois escolhidos na lista.
+test('o botão de receber o acesso só libera depois de escolher a cidade e o estado, e a tela diz por quê', async () => {
+  const onEnviar = montar()
+  const botao = screen.getByRole('button', { name: /Receber meu acesso/ })
+  await userEvent.type(screen.getByLabelText(/Como o Atlas vai te chamar/), 'Ana')
+  await userEvent.type(screen.getByLabelText(/O que a sua empresa faz/), 'Loja de roupas')
+  await userEvent.type(screen.getByLabelText(/Qual o seu e-mail/), 'ana@loja.com')
+  expect(botao).toBeDisabled()
+  expect(screen.getByText(/Escolha a sua cidade na lista para liberar o botão/)).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText(/De qual cidade/), 'campinas')
+  expect(botao).toBeDisabled() // digitou, mas ainda não escolheu na lista: sem estado
+  await userEvent.click(await screen.findByRole('option', { name: 'Campinas – SP' }))
+  expect(botao).toBeEnabled()
+  expect(screen.queryByText(/Escolha a sua cidade na lista para liberar o botão/)).not.toBeInTheDocument()
+  await userEvent.click(botao)
+  await waitFor(() => expect(onEnviar).toHaveBeenCalledWith(expect.objectContaining({ cidade: 'Campinas', uf: 'SP' })))
+})
+
+test('em inglês não há cidade: o botão já vem liberado', () => {
+  render(<TemaProvider><Cadastro idioma="en" onEnviar={vi.fn()} temProva /></TemaProvider>)
+  expect(screen.getByRole('button', { name: /Email me my access/ })).toBeEnabled()
 })

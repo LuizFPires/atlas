@@ -83,6 +83,8 @@ export function Cadastro({ onEnviar, onCorrigir, temProva = sessionIdDaUrl() !==
     else setErroCorrigir(r.mensagem)
   }
   const mudar = (k: keyof DadosCadastro) => (v: string) => setD((x) => ({ ...x, [k]: v }))
+  // Luiz (04/12/2026): cidade e estado alimentam o mapa do admin. Sem os dois escolhidos na lista, o botão não libera (só no Brasil).
+  const faltaCidade = !en && (!d.cidade.trim() || !d.uf)
 
   const enviar = async (ev: React.FormEvent | null, escolha?: 'trocar' | 'manter') => {
     ev?.preventDefault()
@@ -184,7 +186,8 @@ export function Cadastro({ onEnviar, onCorrigir, temProva = sessionIdDaUrl() !==
                 <button type="button" className="v-acao v-acao--contorno" disabled={enviando} onClick={() => void enviar(null, 'manter')}>{en ? `The purchase one is right (${qual.compra})` : `O da compra está certo (${qual.compra})`}</button>
               </div>
             )}
-            {!qual && <button type="submit" className="v-acao" disabled={enviando} data-tema={tema}>
+            {!qual && faltaCidade && <span className="c-mute" role="note" style={{ fontSize: 13, lineHeight: 1.5 }}>Escolha a sua cidade na lista para liberar o botão. O estado vem junto.</span>}
+            {!qual && <button type="submit" className="v-acao" disabled={enviando || faltaCidade} data-tema={tema}>
               {enviando ? T.enviando : <>{T.enviar} <Icone nome="seta" /></>}
             </button>}
             <span className="c-mute" style={{ fontSize: 13, lineHeight: 1.5 }}>{T.chega}</span>
