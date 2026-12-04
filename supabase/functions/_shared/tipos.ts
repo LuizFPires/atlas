@@ -333,6 +333,9 @@ export interface Store {
   /** Marca a sessão como paga (upsert: cria se o webhook chegar sem registro prévio). */
   marcarSessaoPaga(contaId: string, sessaoId: string, email: string): Promise<void>
   sessaoPorId(sessaoId: string): Promise<SessaoCheckout | null>
+  /** E-mail da compra digitado errado (04/12/2026): a conta, a sessão da compra e o aceite dos termos passam para o e-mail novo.
+   *  false = o e-mail novo já é de outro cliente (nada muda). */
+  trocarEmailDoCliente(clienteId: string, sessaoId: string, novo: string): Promise<boolean>
   /** LGPD: grava o aceite dos Termos/Política (versão + quando) para o e-mail da compra. Falhou = lança (a compra não segue sem o registro). */
   registrarConsentimento(email: string, versao: string, origem: 'checkout', quando: Date): Promise<void>
   /** LGPD: apaga/anonimiza os dados pessoais do cliente de forma atômica (RPC excluir_conta). false = cliente não encontrado. */

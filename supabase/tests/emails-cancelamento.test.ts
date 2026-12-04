@@ -23,13 +23,12 @@ describe('e-mail de confirmação do cancelamento', () => {
   })
 })
 
-describe('e-mail da compra diz como cancelar (Luiz, 04/12/2026: "fácil tanto entrar quanto sair")', () => {
-  it('em português e em inglês, no texto e no HTML', async () => {
+// Luiz (04/12/2026, 17h14): cancelar fica só no site, "senão o usuário fica lembrando que pode cancelar a qualquer momento".
+describe('e-mail da compra não fala de cancelamento', () => {
+  it('nem em português nem em inglês', async () => {
     const { montarBoasVindas } = await import('../functions/_shared/emails.ts')
     const base = { nome: 'Ana', empresa: 'Loja', ramo: 'Roupas', expira_em: new Date('2026-12-06T12:00:00Z'), link_instalacao: 'https://atlas-ia.app.br/instalar?t=abc' }
-    const pt = montarBoasVindas(base)
-    for (const corpo of [pt.texto, pt.html.replace(/<[^>]+>/g, '')]) { expect(corpo).toMatch(/cancelar quando quiser, sem multa e sem fidelidade/); expect(corpo).toMatch(/atlas-ia\.app\.br\/conta/) }
-    const en = montarBoasVindas({ ...base, idioma: 'en' })
-    expect(en.texto).toMatch(/cancel anytime, with no fee/i)
+    expect(montarBoasVindas(base).texto).not.toMatch(/cancel/i)
+    expect(montarBoasVindas({ ...base, idioma: 'en' }).texto).not.toMatch(/cancel/i)
   })
 })

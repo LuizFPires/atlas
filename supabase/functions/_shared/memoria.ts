@@ -440,6 +440,13 @@ export class StoreMemoria implements Store {
     return true
   }
   async sessaoPorId(id: string) { return this.sessoes.find((s) => s.sessao_id === id) ?? null }
+  async trocarEmailDoCliente(clienteId: string, sessaoId: string, novo: string) {
+    const cli = this.clientes.find((c) => c.id === clienteId)
+    if (!cli || this.clientes.some((c) => c.id !== clienteId && c.email_compra === novo)) return false
+    cli.email_compra = novo
+    for (const s of this.sessoes) if (s.sessao_id === sessaoId) s.email = novo
+    return true
+  }
   async invalidarLinks(clienteId: string, quando: Date) {
     for (const l of this.links) if (l.cliente_id === clienteId && !l.usado_em) l.usado_em = quando
   }

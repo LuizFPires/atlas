@@ -158,7 +158,6 @@ export function montarBoasVindas(d: DadosBoasVindas): EmailMontado {
       destaque('microfone', `<b style="color:${COR.tinta}">Você não vai precisar digitar.</b> No Atlas, tudo pode ser falado. É só apertar o microfone e conversar como se estivesse com um amigo na mesa de um restaurante.`),
       rodape(`O botão funciona uma vez só e vale até ${esc(ate)} (48 horas). Abriu no celular? Toque em "Enviar para o meu computador".`),
       `<p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(AJUDA)}</p>`,
-      `<p style="margin:8px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(COMO_CANCELAR)}</p>`,
     ].join(''),
   })
   return {
@@ -178,8 +177,6 @@ export function montarBoasVindas(d: DadosBoasVindas): EmailMontado {
       ...avisoWindowsTexto(),
       '',
       AJUDA,
-      '',
-      COMO_CANCELAR,
     ].join('\n'),
     html,
   }
@@ -203,9 +200,6 @@ export const AVISO_CLAUDE_EN = {
     'Don’t have one yet? Create the account and subscribe on the Claude website. Atlas walks you through connecting it.',
   ],
 }
-/** Luiz (04/12/2026): entrar e sair têm de ser fáceis. O e-mail da compra já diz como cancelar. */
-export const COMO_CANCELAR = 'Você pode cancelar quando quiser, sem multa e sem fidelidade, na sua conta: atlas-ia.app.br/conta. Não perguntamos o motivo.'
-export const COMO_CANCELAR_EN = 'You can cancel anytime, with no fee and no lock-in, in your account: atlas-ia.app.br/conta. We don’t ask why.'
 export const AJUDA_EN = 'Stuck on a step? Inside Atlas there’s the Atlas Help, which sees what happened and walks you through it.'
 
 function montarBoasVindasEn(d: DadosBoasVindas): EmailMontado {
@@ -231,7 +225,6 @@ function montarBoasVindasEn(d: DadosBoasVindas): EmailMontado {
       destaque('microfone', `<b style="color:${COR.tinta}">You won’t need to type.</b> In Atlas, everything can be spoken. Just tap the microphone and talk like you’re chatting with a friend over dinner.`),
       rodape(`The button works once and is valid until ${esc(ate)} (48 hours). Opened it on your phone? Tap "Send to my computer".`),
       `<p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(AJUDA_EN)}</p>`,
-      `<p style="margin:8px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(COMO_CANCELAR_EN)}</p>`,
     ].join(''),
   })
   return {
@@ -251,8 +244,6 @@ function montarBoasVindasEn(d: DadosBoasVindas): EmailMontado {
       `${AVISO_WINDOWS_EN.titulo}:`, ...AVISO_WINDOWS_EN.linhas,
       '',
       AJUDA_EN,
-      '',
-      COMO_CANCELAR_EN,
     ].join('\n'),
     html,
   }

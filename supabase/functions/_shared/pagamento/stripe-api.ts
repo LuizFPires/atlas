@@ -14,6 +14,8 @@ export interface StripeApi {
   /** imediato=false → cancela só no fim do período já pago. */
   cancelarAssinatura(subId: string, imediato: boolean): Promise<{ encerra_em: Date | null }>
   reembolsar(paymentIntent: string, chaveIdempotencia: string): Promise<void>
+  /** E-mail da compra corrigido (04/12/2026): os recibos das próximas cobranças vão para o e-mail certo. */
+  atualizarEmailCliente(clienteRef: string, email: string): Promise<void>
   /** Portal de cobrança da Stripe (trocar cartão/forma de pagamento) do cliente final. Devolve a URL https. */
   criarPortalCobranca(clienteRef: string, urlRetorno: string): Promise<string>
   /** Em quantas parcelas o cartão foi cobrado (do plano de installments). null quando à vista/sem installments. */
@@ -91,6 +93,9 @@ export function criarStripeApi(chaveSecreta: string, fetchFn: FetchFn, base = 'h
         if ((e as { stripe?: string }).stripe === 'resource_missing') return { encerra_em: null }
         throw e
       }
+    },
+    async atualizarEmailCliente(clienteRef, email) {
+      await chamar('POST', `/v1/customers/${encodeURIComponent(clienteRef)}`, { email })
     },
     async criarPortalCobranca(clienteRef, urlRetorno) {
       const s = await chamar('POST', '/v1/billing_portal/sessions', { customer: clienteRef, return_url: urlRetorno })

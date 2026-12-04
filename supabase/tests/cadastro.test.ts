@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { cadastrar, type BoasVindas, type DepsCadastro } from '../functions/_shared/cadastro.ts'
+import { cadastrar, corrigirEmailDaCompra, type BoasVindas, type DepsCadastro } from '../functions/_shared/cadastro.ts'
 import { montarBoasVindas } from '../functions/_shared/emails.ts'
 import { type Contexto, tratar } from '../functions/_shared/http.ts'
 import { ErroRegra } from '../functions/_shared/tipos.ts'
@@ -215,5 +215,91 @@ describe('cadastro de quem comprou em dólar (M31)', () => {
     await en.m.store.definirIdiomaLicenca(en.m.store.licencas[0].id, 'en')
     await cadastrar(en.deps, pedido)
     expect(en.enviados[0].dados.idioma).toBe('en')
+  })
+})
+
+// Luiz (04/12/2026): quem digitou o e-mail errado na compra ("gmail.con") pagava e ficava sem o acesso.
+describe('e-mail da compra digitado errado', () => {
+  const HORA = 3600_000
+  function errado() {
+    const x = pronto()
+    const cli = x.m.store.clientes[0]
+    cli.email_compra = 'ana@loja.con'
+    x.m.store.sessoes[0].email = 'ana@loja.con'
+    x.m.store.licencas[0].comprada_em = new Date(x.m.deps.agora().getTime() - 5 * 60_000)
+    const avisos: Array<{ antigo: string; novo: string }> = []
+    const gateway: string[] = []
+    const deps: DepsCadastro = { ...x.deps, linkInstalar: (t) => `https://atlas-ia.app.br/instalar?t=${t}`, avisarTrocaDeEmail: async (antigo, novo) => { avisos.push({ antigo, novo }) }, atualizarEmailNoGateway: async (_lic, novo) => { gateway.push(novo) } }
+    return { ...x, deps, avisos, gateway, cli }
+  }
+  const ped = { ...pedido, email: 'ana@loja.com' }
+
+  it('o acesso também aparece na tela: a resposta do cadastro leva o link de instalar', async () => {
+    const { deps, enviados } = pronto()
+    const r = await cadastrar({ ...deps, linkInstalar: (t) => `https://atlas-ia.app.br/instalar?t=${t}` }, pedido)
+    expect(r).toMatchObject({ ok: true, link: `https://atlas-ia.app.br/instalar?t=${enviados[0].dados.token}` })
+  })
+  it('e-mail digitado diferente do da compra, na primeira hora: antes de mandar, pergunta qual é o certo (nada é gravado nem enviado)', async () => {
+    const { m, deps, enviados } = errado()
+    const r = await cadastrar(deps, ped)
+    expect(r).toEqual({ ok: false, confirmar_email: true, email_compra: 'a***@loja.con', mensagem: expect.stringMatching(/Qual é o certo/) })
+    expect(enviados).toHaveLength(0)
+    expect(m.store.clientes[0].cadastro_em ?? null).toBeNull()
+  })
+  it('"o certo é o que digitei agora": a conta passa para o e-mail novo, o acesso vai para ele, o antigo é avisado e o recibo também muda', async () => {
+    const { m, deps, enviados, avisos, gateway } = errado()
+    const r = await cadastrar(deps, { ...ped, corrigir_email: 'trocar' })
+    expect(r).toMatchObject({ ok: true, enviado_para: 'a***@loja.com', email_diferente: false })
+    expect(m.store.clientes[0].email_compra).toBe('ana@loja.com')
+    expect(m.store.sessoes[0].email).toBe('ana@loja.com')
+    expect(enviados.map((e) => e.email)).toEqual(['ana@loja.com'])
+    expect(avisos).toEqual([{ antigo: 'ana@loja.con', novo: 'a***@loja.com' }])
+    expect(gateway).toEqual(['ana@loja.com'])
+    expect(m.store.ocorrencias.at(-1)).toMatchObject({ tipo: 'email_corrigido' })
+  })
+  it('"o da compra está certo": segue como antes, para o e-mail da compra', async () => {
+    const { m, deps, enviados } = errado()
+    expect(await cadastrar(deps, { ...ped, corrigir_email: 'manter' })).toMatchObject({ ok: true, enviado_para: 'a***@loja.con', email_diferente: true })
+    expect(m.store.clientes[0].email_compra).toBe('ana@loja.con')
+    expect(enviados.map((e) => e.email)).toEqual(['ana@loja.con'])
+  })
+  it('passou 1 hora da compra: não troca mais por aqui (quem achou o endereço depois não leva a conta)', async () => {
+    const { m, deps, enviados } = errado()
+    m.store.licencas[0].comprada_em = new Date(m.deps.agora().getTime() - HORA - 1000)
+    expect(await cadastrar(deps, { ...ped, corrigir_email: 'trocar' })).toMatchObject({ ok: true, enviado_para: 'a***@loja.con', email_diferente: true })
+    expect(m.store.clientes[0].email_compra).toBe('ana@loja.con')
+    expect(enviados.map((e) => e.email)).toEqual(['ana@loja.con'])
+  })
+  it('o e-mail novo já é de outro cliente: recusa e não muda nada', async () => {
+    const { m, deps, enviados } = errado()
+    m.store.clientes.push({ id: 'c-outro', email_compra: 'ana@loja.com', nome_tratamento: 'Outra' })
+    await expect(cadastrar(deps, { ...ped, corrigir_email: 'trocar' })).rejects.toMatchObject({ codigo: 'email_em_uso' })
+    expect(m.store.clientes[0].email_compra).toBe('ana@loja.con')
+    expect(enviados).toHaveLength(0)
+  })
+  it('depois do cadastro feito (tela "olhe o seu e-mail"), ainda na primeira hora: corrige, manda o acesso de novo e devolve o link', async () => {
+    const { m, deps, enviados, avisos } = errado()
+    await cadastrar(deps, { ...ped, corrigir_email: 'manter' })
+    const r = await corrigirEmailDaCompra(deps, { session_id: SID, email: ' Ana@Loja.com ' })
+    expect(r).toMatchObject({ ok: true, enviado_para: 'a***@loja.com', link: expect.stringContaining('/instalar?t=') })
+    expect(m.store.clientes[0].email_compra).toBe('ana@loja.com')
+    expect(enviados.map((e) => e.email)).toEqual(['ana@loja.con', 'ana@loja.com'])
+    expect(m.store.links.filter((l) => !l.usado_em)).toHaveLength(1)
+    expect(avisos).toHaveLength(1)
+  })
+  it('corrigir: sem prova da compra, e-mail sem formato, igual ao atual ou fora da primeira hora não muda nada', async () => {
+    const { m, deps } = errado()
+    await expect(corrigirEmailDaCompra(deps, { session_id: 'cs_test_naoexiste1', email: 'x@y.com' })).rejects.toMatchObject({ codigo: 'cadastro_indisponivel' })
+    await expect(corrigirEmailDaCompra(deps, { session_id: SID, email: 'ana' })).rejects.toMatchObject({ codigo: 'email_invalido' })
+    await expect(corrigirEmailDaCompra(deps, { session_id: SID, email: 'ana@loja.con' })).rejects.toMatchObject({ codigo: 'email_igual' })
+    m.store.licencas[0].comprada_em = new Date(m.deps.agora().getTime() - HORA - 1000)
+    await expect(corrigirEmailDaCompra(deps, { session_id: SID, email: 'ana@loja.com' })).rejects.toMatchObject({ codigo: 'fora_do_prazo' })
+    expect(m.store.clientes[0].email_compra).toBe('ana@loja.con')
+  })
+  it('corrigir: no máximo 2 trocas por compra', async () => {
+    const { deps } = errado()
+    await corrigirEmailDaCompra(deps, { session_id: SID, email: 'ana@loja.com' })
+    await corrigirEmailDaCompra(deps, { session_id: SID, email: 'ana2@loja.com' })
+    await expect(corrigirEmailDaCompra(deps, { session_id: SID, email: 'ana3@loja.com' })).rejects.toMatchObject({ codigo: 'muitas_solicitacoes' })
   })
 })

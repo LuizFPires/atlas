@@ -8,7 +8,7 @@ import type { Ciclo, IdPlano } from './web/planos'
 import { Cadastro } from './web/Cadastro'
 import { PassoApp } from './web/PassoApp'
 import { criarPersonalizacaoFixture, criarPersonalizacaoPortal } from './web/personalizacao'
-import { enviarCadastro } from './web/cadastro-api'
+import { corrigirEmail, enviarCadastro } from './web/cadastro-api'
 import { Portal } from './web/Portal'
 import { criarPortalApi } from './web/portal-api'
 import { criarStatusObrasFixture, criarStatusObrasPortal } from './web/obras-status'
@@ -69,9 +69,9 @@ export default function App() {
   const caminho = window.location.pathname.replace(/\/+$/, '') || '/'
   if (caminho.startsWith('/app')) return <Aplicativo />
   // A Stripe devolve o comprador em /compra/sucesso; /comecar é o endereço público do cadastro.
-  if (caminho === '/comecar' || caminho === '/compra/sucesso') return <Cadastro onEnviar={enviarCadastro} />
+  if (caminho === '/comecar' || caminho === '/compra/sucesso') return <Cadastro onEnviar={enviarCadastro} onCorrigir={corrigirEmail} />
   // M31: quem comprou em dólar volta para o cadastro em inglês (e quem desistiu, para a página em inglês).
-  if (caminho === '/en/compra/sucesso' || caminho === '/en/start') return <Cadastro idioma="en" onEnviar={enviarCadastro} />
+  if (caminho === '/en/compra/sucesso' || caminho === '/en/start') return <Cadastro idioma="en" onEnviar={enviarCadastro} onCorrigir={corrigirEmail} />
   if (caminho === '/en/compra/cancelada') return <PaginaVendas idioma="en" />
   // Compra feita de dentro do Atlas instalado: a Stripe devolve aqui (sem cadastro de novo).
   if (caminho === '/compra/pelo-app') return <CompraPeloApp />
