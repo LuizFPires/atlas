@@ -258,6 +258,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   }
   let login: { conta: 'github' | 'hosp'; codigo: string; desde: number } | null = null
   let loginErro: string | null = null
+  const momentoFalhas = new Map<string, { n: number; avisadoEm: number }>()
   let supabaseEntrada: { url: string; desde: number } | null = null
   /** O que o Atlas entendeu da mudança pedida pelo celular, esperando o OK (por obra). */
   const planos = new Map<string, { pedido: PedidoPosObra; plano: PlanoPosObra; previa?: PreviaPosObra; desenho?: number }>()
@@ -644,7 +645,18 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     if (!forcar && u && u.chave === chave && Date.now() - u.em < 5 * 60_000) { u.m = m; return }
     if (!canal.momento) { ultimoMomento.set(id, { chave, em: Date.now(), m }); return }
     // Só conta como enviado quando o servidor aceitou: recusado, a próxima batida tenta de novo (antes esperava 5 min).
-    try { await canal.momento(id, dados); ultimoMomento.set(id, { chave, em: Date.now(), m }) } catch { ultimoMomento.set(id, { chave: '', em: 0, m }) /* a Ajuda ainda usa o motivo; tenta na próxima batida */ }
+    try { await canal.momento(id, dados); ultimoMomento.set(id, { chave, em: Date.now(), m }); momentoFalhas.delete(id) } catch (e) {
+      ultimoMomento.set(id, { chave: '', em: 0, m }) // a Ajuda ainda usa o motivo; tenta na próxima batida
+      // Falha calada nunca mais (auditoria de 03/12/2026): na 3ª recusa seguida o caso vai para o painel do admin, uma vez por hora.
+      const f = momentoFalhas.get(id) ?? { n: 0, avisadoEm: 0 }
+      f.n += 1
+      if (f.n >= 3 && Date.now() - f.avisadoEm > 60 * 60_000 && canal.travas) {
+        const motivo = (e instanceof Error ? e.message : String(e)).replace(/[^\w .:/-]/g, ' ').slice(0, 80)
+        const nome = (memoria.ler()[id]?.nome ?? id).slice(0, 80)
+        try { await canal.travas([{ obra_id: id, obra_nome: nome, tipo: 'defeito', texto: `O celular não recebeu a situação desta obra: ${f.n} envios recusados em seguida (${motivo}).`, em: new Date().toISOString() }]); f.avisadoEm = Date.now() } catch { /* tenta na próxima */ }
+      }
+      momentoFalhas.set(id, f)
+    }
   }
 
   // ── Tudo pelo celular: o que cada obra precisa além do momento (trava, ocorrência, no ar, mudanças) ──

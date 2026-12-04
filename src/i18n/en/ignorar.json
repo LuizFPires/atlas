@@ -811,5 +811,6 @@
 "Your computer is the job site.",
 "While the project builds, keep the computer on and plugged in. If it turns off, nothing is lost: the build picks up where it stopped when it comes back.",
 "Close the notice",
-"<style>:host{display:block}div{font:16px/1.5 system-ui,sans-serif;background:#F4F5F0;color:#1B1E22;padding:14px;display:flex;flex-direction:column;gap:10px}b{font-size:13px;letter-spacing:.08em}img{width:100%;height:auto;border-radius:10px;border:1px solid #ccc;background:#fff}</style><div><b>{0}</b><img alt=\"{1}\" src=\"{2}\"><span>{3}</span></div>"
+"<style>:host{display:block}div{font:16px/1.5 system-ui,sans-serif;background:#F4F5F0;color:#1B1E22;padding:14px;display:flex;flex-direction:column;gap:10px}b{font-size:13px;letter-spacing:.08em}img{width:100%;height:auto;border-radius:10px;border:1px solid #ccc;background:#fff}</style><div><b>{0}</b><img alt=\"{1}\" src=\"{2}\"><span>{3}</span></div>",
+"O celular não recebeu a situação desta obra: {0} envios recusados em seguida ({1})."
 ]

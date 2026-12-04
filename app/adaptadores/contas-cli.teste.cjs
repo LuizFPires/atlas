@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE } = require('./contas-cli.cjs')
+const { criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE, CHAVE_FLY } = require('./contas-cli.cjs')
 const { criarCofreMemoria } = require('../cofre.cjs')
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-contas-'))
@@ -238,4 +238,30 @@ test('Supabase: chave aceita conta como ligada; sem internet não vira "recusada
   const fora = montar({ cofre, apiSupabase: async () => { throw new Error('sem-conexao') } })
   assert.deepEqual((await fora.contas.situacao()).supabase, { ligado: true, usuario: null })
   assert.equal(fora.contas.envDaLinha('/usr/bin').SUPABASE_ACCESS_TOKEN, CHAVE_OK)
+})
+
+// Auditoria "afirma sem conferir" (Luiz, 03/12/2026): o Fly.io tinha o mesmo defeito do Supabase. Contava como ligado só por
+// existir uma chave guardada com o formato certo, sem perguntar ao Fly.io se ela ainda vale.
+const FLY_OK = 'fm2_' + 'a'.repeat(40)
+const comFly = async (apiFly) => {
+  const cofre = criarCofreMemoria()
+  await cofre.guardar(CHAVE_FLY, FLY_OK)
+  const chamadas = []
+  const contas = criarContasCli({ dadosApp: tmp(), cofre, rodar: async () => ({ codigo: 1, saida: '' }), iniciar: processosFalsos().iniciar, plataforma: 'linux', env: { PATH: '/usr/bin' }, existe: () => true, apiSupabase: async () => [], apiFly: async (...a) => { chamadas.push(a); return apiFly(...a) } })
+  return { contas, chamadas }
+}
+test('Fly.io: chave guardada que o Fly.io recusa (401) NÃO conta como ligada, e a linha deixa de recebê-la', async () => {
+  const { contas } = await comFly(async () => { throw new Error('fly-401') })
+  assert.deepEqual((await contas.situacao()).fly, { ligado: false, usuario: null, recusada: true })
+  assert.equal(contas.envDaLinha('/usr/bin').FLY_API_TOKEN, undefined)
+  assert.equal(await contas.flyLigado(), false)
+})
+test('Fly.io: chave aceita conta como ligada; sem internet não vira "recusada"; a conferência não se repete a cada leitura', async () => {
+  const ok = await comFly(async () => ({ apps: [] }))
+  assert.deepEqual((await ok.contas.situacao()).fly, { ligado: true, usuario: null })
+  await ok.contas.situacao()
+  assert.equal(ok.chamadas.length, 1)
+  const fora = await comFly(async () => { throw new Error('sem-conexao') })
+  assert.deepEqual((await fora.contas.situacao()).fly, { ligado: true, usuario: null })
+  assert.equal(fora.contas.envDaLinha('/usr/bin').FLY_API_TOKEN, FLY_OK)
 })
