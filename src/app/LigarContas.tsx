@@ -290,7 +290,17 @@ const ERRO_CODIGO_SUPABASE: Record<string, string> = {
  * Supabase sem criar chave (Luiz, 03/12/2026): a pessoa entra na conta no site e digita o código curto que aparece. O Supabase
  * cria a chave e o Atlas guarda sozinho. Código vencido: o Atlas abre a página de novo e pede o código novo.
  */
-export function EntrarSupabase({ ponte, abrir, onLigado, onColarChave, idCampo }: { ponte: PonteLigarContas; abrir: () => Promise<void>; onLigado: () => void; onColarChave: () => void; idCampo: string }) {
+export function EntrarSupabase({ ponte, abrir, onLigado, onColarChave, idCampo, intervaloMs = 1500 }: { ponte: PonteLigarContas; abrir: () => Promise<void>; onLigado: () => void; onColarChave: () => void; idCampo: string; intervaloMs?: number }) {
+  // O cliente só entra na conta (Luiz, 04/12/2026): o Atlas lê o código no site ao lado e liga sozinho. A tela pergunta de tempos
+  // em tempos se já ligou; o campo do código fica como reserva (site aberto no navegador do computador, ou leitura que não achou).
+  const ligou = useRef(onLigado)
+  ligou.current = onLigado
+  useEffect(() => {
+    if (!ponte.supabaseSozinho) return
+    let vivo = true
+    const t = setInterval(() => { void ponte.supabaseSozinho!().then((r) => { if (vivo && r.ligado) { vivo = false; clearInterval(t); ligou.current() } }, () => {}) }, intervaloMs)
+    return () => { vivo = false; clearInterval(t) }
+  }, [ponte, intervaloMs])
   const [codigo, setCodigo] = useState('')
   const [aviso, setAviso] = useState('')
   const [conferindo, setConferindo] = useState(false)
@@ -304,7 +314,12 @@ export function EntrarSupabase({ ponte, abrir, onLigado, onColarChave, idCampo }
     } catch (e) { setAviso(textoDaTrava(e, 'Não consegui conferir o código.')) } finally { setConferindo(false) }
   }
   return <>
-    <span>No site ao lado, entre na sua conta do Supabase. Logo depois o site mostra um <b>código curto</b>: digite ele aqui embaixo e pronto.</span>
+    {ponte.supabaseSozinho
+      ? <>
+          <span>No site ao lado, entre na sua conta do Supabase. É só isso: o Atlas pega o código que o site mostra e liga sozinho.</span>
+          <span className="at-ativ__txt">Se não ligar alguns segundos depois de você entrar, digite aqui embaixo o código curto que o site mostrar.</span>
+        </>
+      : <span>No site ao lado, entre na sua conta do Supabase. Logo depois o site mostra um <b>código curto</b>: digite ele aqui embaixo e pronto.</span>}
     <span className="at-ativ__txt">Você não precisa criar nem copiar chave nenhuma: o Supabase cria e o Atlas guarda sozinho, {palavras().cofre}.</span>
     <div className="at-ligar__campo">
       <label htmlFor={idCampo} className="at-ligar__oculto">Código do Supabase</label>

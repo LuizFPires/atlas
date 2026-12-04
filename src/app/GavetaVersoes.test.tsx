@@ -58,3 +58,23 @@ test('a versão atual não compara; voltar e continuar fazem o que dizem', async
   await userEvent.click(within(gaveta).getByRole('button', { name: 'Continuar na versão 3' }))
   expect(onFechar).toHaveBeenCalled()
 })
+
+// Luiz (04/12/2026, print do Atlas instalado): a gaveta abriu toda quebrada, "não corresponde em NADA ao protótipo". A gaveta nova
+// usava os mesmos nomes de classe (.at-versoes, .at-versoes__lista…) de uma tela antiga em prototipo.css; no app montado as regras
+// antigas (grade de 3 colunas) entravam por cima. No teste e no print de conferência só a folha nova carregava, e parecia certo.
+test('a gaveta tem nomes de classe só dela: nenhuma outra folha de estilo do app mexe neles', async () => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const raiz = path.resolve(__dirname, '..')
+  const folhas: string[] = []
+  const varrer = (d: string) => { for (const n of fs.readdirSync(d, { withFileTypes: true })) { const c = path.join(d, n.name); if (n.isDirectory()) varrer(c); else if (n.name.endsWith('.css')) folhas.push(c) } }
+  varrer(raiz)
+  const minha = folhas.find((f) => f.endsWith('gaveta-versoes.css'))!
+  const classes = new Set([...fs.readFileSync(minha, 'utf8').matchAll(/\.(at-[a-z0-9]+)(?:__|--|[\s{:.,>])/g)].map((m) => m[1]))
+  expect([...classes]).toEqual(['at-gv'])
+  const intrusas = folhas.filter((f) => f !== minha && /\.at-gv(?:__|--|[\s{:.,>])/.test(fs.readFileSync(f, 'utf8'))).map((f) => path.basename(f))
+  expect(intrusas).toEqual([])
+  const { container } = render(<GavetaVersoes versoes={VERSOES} atual={3} onVoltar={() => {}} onFechar={() => {}} />)
+  const usadas = [...container.querySelectorAll('[class]')].flatMap((el) => [...el.classList])
+  expect(usadas.filter((c) => !c.startsWith('at-gv') && c.startsWith('at-versoes'))).toEqual([])
+})

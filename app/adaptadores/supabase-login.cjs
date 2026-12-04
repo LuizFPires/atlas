@@ -61,4 +61,54 @@ function criarSupabaseLogin({ buscar = globalThis.fetch, guardarChave, agora = (
   }
 }
 
-module.exports = { criarSupabaseLogin, PAINEL }
+/**
+ * O código curto que o site do Supabase mostra depois que a pessoa entra (Luiz, 04/12/2026: o cliente só entra na conta; o Atlas
+ * lê o código sozinho). Só vale na página de entrada do Supabase. Primeiro o do endereço (?device_code=…), depois o que, no texto
+ * da página, parece código (8 letras e números com pelo menos um número). No máximo 4 candidatos.
+ */
+function codigosDaPagina(url, texto) {
+  let u = null
+  try { u = new URL(String(url)) } catch { return [] }
+  if (u.protocol !== 'https:' || u.hostname !== 'supabase.com' || !u.pathname.replace(/\/+$/, '').endsWith('/dashboard/cli/login')) return []
+  const achados = []
+  const por = (c) => { if (typeof c === 'string' && /^[A-Za-z0-9]{6,12}$/.test(c) && /\d/.test(c) && !achados.includes(c) && achados.length < 4) achados.push(c) }
+  por(u.searchParams.get('device_code'))
+  const palavras = String(texto || '').slice(0, 6000).split(/[^A-Za-z0-9]+/)
+  for (const p of palavras) if (/^[0-9a-f]{8}$/i.test(p)) por(p)
+  return achados
+}
+
+/** Confirma sozinho os códigos que aparecem (cada um uma vez, no máximo 6 tentativas por entrada) e avisa quando liga. */
+/** A pessoa já entrou no Supabase, mas está no painel (o site não voltou para a página do código)? */
+function noPainelDoSupabase(url) {
+  try { const u = new URL(String(url)); return u.protocol === 'https:' && u.hostname === 'supabase.com' && /^\/dashboard\/(organizations|projects|org\/|project\/|account)/.test(u.pathname) } catch { return false }
+}
+
+function criarLeitorDeCodigo({ confirmar, aoLigar, voltar = null }) {
+  let voltas = 0
+  const tentados = new Set()
+  let ligado = false
+  let ocupado = false
+  return {
+    async olhar(url, texto) {
+      if (ligado || ocupado) return
+      ocupado = true
+      try {
+        // Entrou e caiu no painel: volta sozinho para a página do código (no máximo 2 vezes, para não brigar com a pessoa).
+        if (voltar && voltas < 2 && noPainelDoSupabase(url)) { voltas++; try { voltar() } catch { /* a tela tem "Abrir a página de novo" */ } return }
+        for (const c of codigosDaPagina(url, texto)) {
+          if (tentados.has(c) || tentados.size >= 6) continue
+          tentados.add(c)
+          let r = null
+          try { r = await confirmar(c) } catch { r = null }
+          if (r && r.ok) { ligado = true; try { aoLigar() } catch { /* a tela confere sozinha */ } return }
+          if (!r || r.motivo === 'sem-internet') tentados.delete(c) // não foi o código que errou: tenta de novo na próxima batida
+          if (r && r.motivo === 'sem-pedido') return
+        }
+      } finally { ocupado = false }
+    },
+    situacao: () => ({ ligado }),
+  }
+}
+
+module.exports = { criarSupabaseLogin, PAINEL, codigosDaPagina, criarLeitorDeCodigo }

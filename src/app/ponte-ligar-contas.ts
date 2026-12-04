@@ -42,6 +42,8 @@ export interface PonteLigarContas {
   /** ...e confere o código curto que o site mostrou. O Supabase cria a chave e o Atlas guarda sozinho. */
   /** Só o endereço de entrada (o celular é quem abre o site). */
   supabaseEndereco?(): Promise<string>
+  /** O Atlas leu o código no site ao lado e ligou sozinho? (04/12/2026: o cliente só entra na conta.) */
+  supabaseSozinho?(): Promise<{ ligado: boolean }>
   supabaseCodigo?(codigo: string): Promise<{ ok: true } | { ok: false; motivo: 'sem-pedido' | 'codigo' | 'sem-internet' | 'resposta' | 'recusada' | 'formato' }>
   cancelar(conta: ContaLigavel): Promise<void>
   /** Fly.io: abre a página do cartão ou a da chave ao lado. Sem o método: Atlas antigo (o Fly.io não aparece). */

@@ -215,3 +215,22 @@ test('pagamento da obra (Asaas ou Stripe): abre no criar conta e fica pronto ao 
   assert.equal(contaPronta('stripe', 'https://dashboard.stripe.com/register'), false)
   assert.equal(contaPronta('stripe', 'https://dashboard.stripe.com/test/dashboard'), true)
 })
+
+// Luiz (04/12/2026): o Atlas lê o código do Supabase sozinho. Quem abre o endereço pode pedir para "olhar" cada página (endereço e
+// texto), e de tempos em tempos enquanto ela está aberta (o código aparece sem a página mudar de endereço).
+test('abrirEndereco com observador: recebe o endereço e o texto a cada página e a cada batida; para ao abrir outra coisa ou fechar', async () => {
+  const vistos = []
+  let bater = null, parou = 0
+  const criarView = () => { const ev = {}; let atual = ''; return { loadURL(u) { atual = u; (ev['did-navigate'] || []).forEach((f) => f({}, u)) }, url: () => atual, lerTexto: async () => `texto de ${atual}`, setBounds() {}, setVisible() {}, destruir() {}, on(n, f) { (ev[n] = ev[n] || []).push(f) }, voltar() {}, recarregar() {} } }
+  const nav = criarNavegador({ criarView, avisar: () => {}, abrirFora: () => {}, logadoNoGithub: async () => true, repetir: (f) => { bater = f; return () => { parou++; bater = null } } })
+  const B = { x: 0, y: 0, width: 400, height: 600 }
+  await nav.abrirEndereco('https://supabase.com/dashboard/cli/login?session_id=x', B, { observar: async (url, texto) => { vistos.push([url, texto]) } })
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(vistos, [['https://supabase.com/dashboard/cli/login?session_id=x', 'texto de https://supabase.com/dashboard/cli/login?session_id=x']])
+  await bater()
+  assert.equal(vistos.length, 2)
+  await nav.abrir('github', B)
+  assert.equal(parou, 1)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(vistos.length, 2, 'outra página aberta: ninguém mais olha')
+})

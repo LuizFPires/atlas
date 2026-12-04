@@ -702,6 +702,9 @@ const navegador = criarNavegador({
       voltar: () => { if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack() },
       recarregar: () => wc.reload(),
       capturar: async () => (await wc.capturePage()).toPNG(),
+      // Ler o código do Supabase sozinho (04/12/2026): só o endereço e o texto visível da página; nada é escrito nela.
+      url: () => { try { return wc.getURL() } catch { return '' } },
+      lerTexto: async () => { try { return String(await wc.executeJavaScript('document.body ? document.body.innerText.slice(0, 6000) : ""', false)) } catch { return '' } },
       inserirCSS: (css) => { void wc.insertCSS(String(css)).catch(() => {}) },
       destruir: () => { try { janelaPrincipal?.contentView.removeChildView(v) } catch { /* janela já fechou */ } wc.close() },
     }
@@ -746,12 +749,22 @@ handle('atlas:contas:abrirChaves', (b) => navegador.abrirEndereco('https://supab
 // Entrar no Supabase sem criar chave (Luiz, 03/12/2026): o mesmo login automático da ferramenta oficial. A página abre no site
 // ao lado (ou no navegador do computador, sem `b`); a pessoa digita só o código curto que o site mostra.
 const supabaseLogin = require('./adaptadores/supabase-login.cjs').criarSupabaseLogin({ guardarChave: (c) => contasCli.guardarChaveSupabase(c) })
+// O cliente só entra na conta (Luiz, 04/12/2026): com o site aberto DENTRO do Atlas, o leitor olha a página, acha o código curto
+// e confirma sozinho. O campo do código continua na tela como reserva (e é o caminho quando o site abre no navegador do computador).
+let leitorSupabase = null
 handle('atlas:contas:supabaseEntrar', async (b) => {
   const { url } = supabaseLogin.iniciar()
-  if (b && typeof b === 'object' && Number.isFinite(Number(b.width))) await navegador.abrirEndereco(url, b)
+  const { criarLeitorDeCodigo } = require('./adaptadores/supabase-login.cjs')
+  const dentro = b && typeof b === 'object' && Number.isFinite(Number(b.width))
+  const observar = (u, texto) => leitor.olhar(u, texto)
+  // Entrou e o Supabase levou para o painel: o Atlas abre de novo a página do código (a mesma entrada, que vale 15 minutos).
+  leitorSupabase = criarLeitorDeCodigo({ confirmar: (c) => supabaseLogin.confirmar(c), aoLigar: () => {}, voltar: () => { if (dentro) void navegador.abrirEndereco(url, b, { observar }).catch(() => {}) } })
+  const leitor = leitorSupabase
+  if (dentro) await navegador.abrirEndereco(url, b, { observar })
   else await shell.openExternal(url)
 })
-// Pelo celular: só o endereço (quem abre o site é o celular). A chave que volta vem trancada: só este computador abre.
+// A tela pergunta de 2 em 2 segundos se o Atlas já ligou sozinho (só um sim ou não guardado aqui; não chama serviço nenhum).
+handle('atlas:contas:supabaseSozinho', () => (leitorSupabase ? leitorSupabase.situacao() : { ligado: false }))
 handle('atlas:contas:supabaseEndereco', () => supabaseLogin.iniciar().url)
 handle('atlas:contas:supabaseCodigo', (codigo) => supabaseLogin.confirmar(String(codigo ?? '').slice(0, 80)))
 // Fly.io (29/11/2026): o cartão e a chave abrem no mesmo site ao lado; o endereço é fixo aqui, a tela só diz qual página.

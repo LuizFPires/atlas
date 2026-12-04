@@ -181,6 +181,21 @@ describe('Supabase sem criar chave (entrar pelo site e digitar o código)', () =
     expect(await screen.findByText('Ligado')).toBeInTheDocument()
   })
 
+  // Luiz (04/12/2026): "o Atlas sozinho não consegue resolver tudo?" O cliente só entra na conta: o Atlas lê o código e liga.
+  test('o Atlas leu o código no site ao lado: a conta fica ligada sem a pessoa digitar nada', async () => {
+    const f = criarLigarContasFixture([], { entrarSupabase: true })
+    let leu = false
+    const sozinho = vi.fn(async () => ({ ligado: leu }))
+    montar({ ...f, supabaseSozinho: sozinho })
+    await espera()
+    await userEvent.click(screen.getByRole('button', { name: 'Ligar o Supabase' }))
+    expect(screen.getByText(/o Atlas pega o código que o site mostra e liga sozinho/)).toBeInTheDocument()
+    expect(screen.queryByText('Ligado')).not.toBeInTheDocument()
+    leu = true
+    expect(await screen.findByText('Ligado', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(sozinho).toHaveBeenCalled()
+  })
+
   test('tempo esgotado: o Atlas abre a página de novo sozinho e pede o código novo; e ainda dá para colar uma chave', async () => {
     const f = criarLigarContasFixture([], { entrarSupabase: true })
     const entrar = vi.spyOn(f, 'supabaseEntrar')

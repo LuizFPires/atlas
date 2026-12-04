@@ -155,6 +155,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     chaveSupabase: (chave) => chamar('atlas:contas:chaveSupabase', String(chave ?? '')),
     supabaseEntrar: (b) => chamar('atlas:contas:supabaseEntrar', b ? { x: Number(b.x), y: Number(b.y), width: Number(b.width), height: Number(b.height) } : null),
     supabaseEndereco: () => chamar('atlas:contas:supabaseEndereco'),
+    supabaseSozinho: () => chamar('atlas:contas:supabaseSozinho'),
     supabaseCodigo: (codigo) => chamar('atlas:contas:supabaseCodigo', String(codigo ?? '')),
     abrirFly: (pagina, b) => chamar('atlas:contas:abrirFly', String(pagina), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
     chaveFly: (chave) => chamar('atlas:contas:chaveFly', String(chave ?? '')),

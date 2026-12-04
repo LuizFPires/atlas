@@ -74,3 +74,52 @@ test('sem internet não é código errado; resposta que não decifra ou não é 
   assert.deepEqual(await m.login.confirmar('ab12cd34'), { ok: false, motivo: 'resposta' })
   assert.deepEqual(m.guardadas, [])
 })
+
+// Luiz (04/12/2026): "o Atlas sozinho não consegue resolver tudo? Sem precisar do usuário clicar, colar, abrir página?" O cliente só
+// entra na conta dele: o Atlas lê o código que o site mostra (no endereço ou no texto da página) e confirma sozinho.
+const { codigosDaPagina, criarLeitorDeCodigo } = require('./supabase-login.cjs')
+const PAG = 'https://supabase.com/dashboard/cli/login'
+
+test('códigos da página: o do endereço vem primeiro; do texto, só o que parece código; fora da página de entrada, nada', () => {
+  assert.deepEqual(codigosDaPagina(`${PAG}?device_code=ab12cd34`, ''), ['ab12cd34'])
+  assert.deepEqual(codigosDaPagina(`${PAG}?session_id=x`, 'Your Supabase Account is being authorized\nEnter this verification code in your terminal\n9f3a1c0e\nDashboard Docs'), ['9f3a1c0e'])
+  assert.deepEqual(codigosDaPagina(`${PAG}?device_code=ab12cd34`, 'código 9f3a1c0e'), ['ab12cd34', '9f3a1c0e'])
+  assert.deepEqual(codigosDaPagina('https://supabase.com/dashboard/sign-in', '9f3a1c0e'), [])
+  assert.deepEqual(codigosDaPagina('https://evil.example/dashboard/cli/login?device_code=ab12cd34', '9f3a1c0e'), [])
+  assert.deepEqual(codigosDaPagina(`${PAG}?device_code=<script>`, 'Continue with GitHub Dashboard authorized'), [])
+  assert.ok(codigosDaPagina(PAG, Array.from({ length: 40 }, (_, i) => `a1b2c3d${i % 10}`).join(' ')).length <= 4)
+})
+
+test('leitor: confirma sozinho o código da página, uma vez por código, e avisa quando liga', async () => {
+  const tentados = []
+  let ligou = 0
+  const leitor = criarLeitorDeCodigo({ confirmar: async (c) => { tentados.push(c); return c === '9f3a1c0e' ? { ok: true } : { ok: false, motivo: 'codigo' } }, aoLigar: () => { ligou++ } })
+  await leitor.olhar(`${PAG}?session_id=x`, 'Entre na sua conta')
+  assert.deepEqual(tentados, [])
+  await leitor.olhar(`${PAG}?device_code=ab12cd34`, 'verification code 9f3a1c0e')
+  await leitor.olhar(`${PAG}?device_code=ab12cd34`, 'verification code 9f3a1c0e')
+  assert.deepEqual(tentados, ['ab12cd34', '9f3a1c0e'])
+  assert.equal(ligou, 1)
+  assert.deepEqual(leitor.situacao(), { ligado: true })
+})
+
+test('leitor: desiste depois de poucas tentativas erradas (não fica batendo no Supabase) e não tenta de novo sem internet no mesmo segundo', async () => {
+  let n = 0
+  const leitor = criarLeitorDeCodigo({ confirmar: async () => { n++; return { ok: false, motivo: 'codigo' } }, aoLigar: () => {} })
+  for (let i = 0; i < 30; i++) await leitor.olhar(`${PAG}?device_code=aaaa${1000 + i}`, '')
+  assert.ok(n <= 6, String(n))
+  assert.deepEqual(leitor.situacao(), { ligado: false })
+})
+
+test('leitor: a pessoa entrou e o Supabase a levou para o painel (não para o código): o Atlas volta à página do código, no máximo 2 vezes', async () => {
+  let voltas = 0
+  const leitor = criarLeitorDeCodigo({ confirmar: async () => ({ ok: false, motivo: 'codigo' }), aoLigar: () => {}, voltar: () => { voltas++ } })
+  await leitor.olhar('https://supabase.com/dashboard/sign-in', '')
+  assert.equal(voltas, 0, 'ainda entrando: não mexe')
+  await leitor.olhar('https://supabase.com/dashboard/organizations', '')
+  await leitor.olhar('https://supabase.com/dashboard/org/abc', '')
+  await leitor.olhar('https://supabase.com/dashboard/projects', '')
+  assert.equal(voltas, 2)
+  await leitor.olhar('https://github.com/login', '')
+  assert.equal(voltas, 2)
+})
