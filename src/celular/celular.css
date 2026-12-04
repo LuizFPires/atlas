@@ -247,3 +247,7 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud__mic--gravando { background: #F05A4F; }
 .cel-mud textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--cardB); background: var(--input, #16181B); color: var(--text); font: 400 16px 'Geist', sans-serif; padding: 12px; resize: none; height: 104px; }
 .cel-mud button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.cel-mud__rodape--principal { border-top: 1px solid var(--line); padding-bottom: 0; }
+.cel-mud__rodape--principal + .cel-mud__rodape { border-top: 0; }
+.cel-mud__arquivo { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.cel-mud__foto { cursor: pointer; } .cel-mud__arquivo:focus-visible + .cel-mud__foto, .cel-mud__foto:focus-within { outline: 2px solid var(--lime); outline-offset: 2px; }

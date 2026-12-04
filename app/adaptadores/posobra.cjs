@@ -338,6 +338,28 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     const combinado = bloco('O que o Atlas entendeu e combinou com o cliente:').slice(0, 12).map((l) => l.slice(0, 400))
     return { ...(texto ? { texto } : {}), ...(combinado.length ? { combinado } : {}) }
   }
+  /** "Ver como ficou" (03/12/2026): o último print que o fiscal tirou do sistema rodando NESTE computador (localhost), entre o
+   *  pedido e o momento em que ficou pronto. Print do endereço no ar é o "antes" e não serve. Sem print: null. */
+  const MAX_PRINT = 3_000_000
+  function printDaMudanca(pasta, h) {
+    let pastas = []
+    try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return null }
+    const iso = (n) => `${n.slice(0, 13)}:${n.slice(14, 16)}:${n.slice(17, 19)}.${n.slice(20, 23)}Z`
+    const de = Date.parse(h.criadoEm); const ate = h.prontoEm ? Date.parse(h.prontoEm) + 60_000 : Infinity
+    for (const n of pastas.slice(0, 60)) {
+      const t = Date.parse(iso(n))
+      if (!(t >= de && t <= ate)) continue
+      try {
+        const rel = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'relatorio.json'))
+        if (!rel || !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(String(rel.endereco || ''))) continue
+        const arq = caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'tela-final.png')
+        const st = fs.lstatSync(arq)
+        if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_PRINT || st.size < 8) continue
+        return { arq, celular: rel.celular === true }
+      } catch { /* sem relatório ou sem print: tenta o anterior */ }
+    }
+    return null
+  }
   function gravarHistorico(pasta, pedidos) {
     garantirSubpasta(raiz, pasta, 'posobra')
     gravarAtomico(arquivoHistorico(pasta), JSON.stringify({ versao: 1, pedidos }) + '\n')
@@ -670,10 +692,22 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           // Tela de Mudanças (03/12/2026): título curto (o do plano, ou tirado do texto), de onde veio, quanto falta e quando ficou pronto.
           titulo: umaLinha(h.titulo, 60) || tituloDoPedido(arq.texto) || umaLinha(h.nome, 40, 'Pedido'),
           origem: origemDoPedido(h, arq.texto),
-          ...(andando && h.id === atual ? { pct: pctEmAndamento(pasta, h, agora().getTime()) } : {}),
+          ...(andando && h.id === atual ? (() => { const pct = pctEmAndamento(pasta, h, agora().getTime()); return { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * (Number(h.minutos) || 20))) * 60_000).toISOString() } })() : {}),
+          ...(status === 'para-conferir' && printDaMudanca(pasta, h) ? { temPrint: true } : {}),
           ...(!andando && typeof h.prontoEm === 'string' ? { prontoEm: h.prontoEm } : {}),
         }
       })
+    },
+
+    /** O print de como a mudança ficou (data URL), para o celular. Sem print: null. */
+    async comoFicou(pasta, id) {
+      pasta = String(pasta); id = String(id)
+      pastaDaObra(raiz, pasta)
+      if (!ID_PEDIDO.test(id)) throw new Error('pedido-invalido')
+      const h = atualizar(pasta).find((x) => x.id === id)
+      const pr = h ? printDaMudanca(pasta, h) : null
+      if (!pr) return null
+      return { imagem: `data:image/png;base64,${fs.readFileSync(pr.arq).toString('base64')}`, celular: pr.celular }
     },
 
     async cancelar(pasta, id) {

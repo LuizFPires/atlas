@@ -81,6 +81,9 @@ export interface PedidoAnterior {
   origem?: 'pedido' | 'ajuda' | 'print'
   pct?: number
   prontoEm?: string
+  /** Hora prevista de término da que está sendo feita (ISO) e se há print de como ficou. */
+  terminaEm?: string
+  temPrint?: boolean
 }
 
 export interface ResultadoExecucao { id: string; nome: string; /** Correção na fila: entra assim que a obra terminar a parte atual. */ naFila?: boolean }
@@ -111,6 +114,8 @@ export interface PontePosObra {
   historico(pasta: string): Promise<PedidoAnterior[]>
   /** Tira o pedido da fila na hora (Guilherme, 27/11/2026). Se a linha estava nele, para e segue com o próximo. */
   cancelar?(pasta: string, id: string): Promise<{ ok: true; continuou: boolean }>
+  /** "Ver como ficou" (03/12/2026): o print que o Atlas tirou do sistema com a mudança, neste computador. Sem print: null. */
+  comoFicou?(pasta: string, id: string): Promise<{ imagem: string; celular: boolean } | null>
   /** Mudança pronta, ainda não publicada, sai da versão de teste. */
   descartar?(pasta: string, id: string): Promise<{ ok: true }>
   /** Publica agora o que já está pronto, sem esperar a fila; a obra volta sozinha ao ponto onde estava. */

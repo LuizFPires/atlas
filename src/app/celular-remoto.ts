@@ -121,7 +121,9 @@ export interface NoArCelular {
 export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
   plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
-  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[] }[]
+  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[]; terminaEm?: string; temPrint?: boolean }[]
+  /** O print de "como ficou" desta mudança (id) já está no visor do celular (03/12/2026). */
+  comoFicou?: string
   /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
   previa?: { desenho: number; telas: string[]; real?: boolean; resumo?: string } | null
 }
@@ -500,7 +502,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         const o = await ligadaOuPasta(ped.obra_id)
         const etapa = ped.dados.etapa
         if (etapa === 'entender') {
-          const pedido: PedidoPosObra = { tipo: 'mudar', texto: String(ped.dados.texto ?? ''), prints: [] }
+          // Print mandado pelo celular (03/12/2026): o notebook baixa a foto e guarda nos prints do pedido.
+          const prints: string[] = []
+          for (const [i, ref] of (Array.isArray(ped.dados.referencias) ? ped.dados.referencias : []).slice(0, 3).entries()) {
+            if (typeof ref !== 'string' || !p.arquivos.guardarImagem) break
+            prints.push((await p.arquivos.guardarImagem(o.pasta, `celular-${i + 1}`, await canal.referencia(ref), 'posobra/prints')).nome)
+          }
+          const pedido: PedidoPosObra = { tipo: 'mudar', texto: String(ped.dados.texto ?? ''), prints }
           const plano = await p.posobra.entender(o.pasta, pedido)
           planos.set(ped.obra_id, { pedido, plano })
           // Mexe na tela: desenha antes, como no computador (Luiz, 01/12/2026).
@@ -532,6 +540,17 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         } else if (etapa === 'descartar') {
           if (!p.posobra.descartar) throw new ErroLeigo(ATUALIZE)
           await p.posobra.descartar(o.pasta, String(ped.dados.id))
+        } else if (etapa === 'ver') {
+          // "Ver como ficou": o print que o Atlas tirou da mudança vai para o visor do celular (o mesmo do desenho).
+          if (!p.posobra.comoFicou) throw new ErroLeigo(ATUALIZE)
+          const id = String(ped.dados.id)
+          const r = await p.posobra.comoFicou(o.pasta, id)
+          if (!r || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(r.imagem)) throw new ErroLeigo('O Atlas não tem um print desta mudança. Ela aparece no seu sistema assim que você publicar.')
+          const tela: TelaDesenhada = { id: 'como-ficou', nome: 'Como ficou', aparelho: r.celular ? 'celular' : 'computador', html: `<style>:host{display:block}div{font:16px/1.5 system-ui,sans-serif;background:#F4F5F0;color:#1B1E22;padding:14px;display:flex;flex-direction:column;gap:10px}b{font-size:13px;letter-spacing:.08em}img{width:100%;height:auto;border-radius:10px;border:1px solid #ccc;background:#fff}</style><div><b>${'Como ficou'.toUpperCase()}</b><img alt="${'Como ficou'}" src="${r.imagem}"><span>${'Print do seu sistema com a mudança, tirado pelo Atlas neste computador. O que está no ar só muda quando você publicar.'}</span></div>` }
+          const doc = montarNavegavel([tela], tela.id)
+          if (!doc || doc.length > MAX_DOC_CELULAR) throw new ErroLeigo('O print desta mudança ficou grande demais para o celular.')
+          await canal.projeto(ped.obra_id, vazio(o.nome, 'construindo', { progresso: { feitas: 1, total: 1, atual: '', telas: [{ nome: 'Como ficou', pronta: true }] } }), doc)
+          printNoVisor.set(ped.obra_id, id)
         } else if (etapa === 'cancelar') {
           if (!p.posobra.cancelar) throw new ErroLeigo(ATUALIZE)
           await p.posobra.cancelar(o.pasta, String(ped.dados.id))
@@ -669,13 +688,15 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const doc = telas.length ? montarNavegavel(telas, telas[telas.length - 1].id) : null
     await canal.projeto(obraId, vazio(o.nome, 'construindo', { progresso: { feitas: telas.length, total: telas.length, atual: '', telas: telas.map((t) => ({ nome: t.nome.slice(0, 60), pronta: true })) } }), doc && doc.length <= MAX_DOC_CELULAR ? doc : undefined).catch(() => {})
   }
+  const printNoVisor = new Map<string, string>()
   async function mudancaDaObra(id: string, pasta: string): Promise<MudancaCelular> {
     const h = await p.posobra!.historico(pasta).catch(() => [])
     const pl = planos.get(id)
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
       previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: pl.previa.real ? ['Como está hoje', 'Como vai ficar'] : pl.previa.telas.map((t) => t.nome.slice(0, 60)).slice(0, 8), ...(pl.previa.real ? { real: true, resumo: pl.previa.real.resumo.slice(0, 300) } : {}) } : null,
-      pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}) })),
+      pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}) })),
+      ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
     }
   }
   /** Obra começada no computador, com telas e sem construção: o celular aprova, batiza e manda construir também. */

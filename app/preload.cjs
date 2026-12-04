@@ -47,7 +47,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   arquivos: {
     escolher: (tipo) => chamar('atlas:arquivos:escolher', String(tipo)),
     guardar: (pasta, destino, token) => chamar('atlas:arquivos:guardar', String(pasta), String(destino), String(token)),
-    guardarImagem: (pasta, nome, dataUrl) => chamar('atlas:arquivos:guardarImagem', String(pasta), String(nome), String(dataUrl)),
+    guardarImagem: (pasta, nome, dataUrl, destino) => chamar('atlas:arquivos:guardarImagem', String(pasta), String(nome), String(dataUrl), destino === 'posobra/prints' ? 'posobra/prints' : undefined),
   },
   obras: {
     // raiz() é síncrona na porta; o valor é fixo (home\Atlas\Obras), então lemos uma vez.
@@ -210,6 +210,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     naoFicou: (pasta, id, texto, prints) => chamar('atlas:posobra:naoFicou', String(pasta), String(id), String(texto ?? ''), Array.isArray(prints) ? prints.map(String) : []),
     revisoes: (pasta) => chamar('atlas:posobra:revisoes', String(pasta)),
     cancelar: (pasta, id) => chamar('atlas:posobra:cancelar', String(pasta), String(id)),
+    comoFicou: (pasta, id) => chamar('atlas:posobra:comoFicou', String(pasta), String(id)),
     descartar: (pasta, id) => chamar('atlas:posobra:descartar', String(pasta), String(id)),
     publicarAgora: (pasta, nome) => chamar('atlas:posobra:publicarAgora', String(pasta), String(nome ?? '')),
   },
