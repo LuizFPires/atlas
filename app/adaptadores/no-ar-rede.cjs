@@ -116,7 +116,9 @@ async function pedirAuthSupabase(ref, metodo, caminho, corpo, chave, { enviar = 
   const ok = (metodo === 'POST' && caminho === '/auth/v1/admin/users')
     || (metodo === 'GET' && /^\/auth\/v1\/admin\/users\?page=\d{1,3}&per_page=\d{1,4}$/.test(caminho))
     || (metodo === 'PUT' && /^\/auth\/v1\/admin\/users\/[0-9a-f-]{36}$/.test(caminho))
-  if (!['POST', 'GET', 'PUT'].includes(metodo)) throw new Error('metodo-invalido')
+    // DELETE: só para apagar a conta de TESTE que o Atlas cria para conferir o acesso do dono (conferir-dono.cjs).
+    || (metodo === 'DELETE' && /^\/auth\/v1\/admin\/users\/[0-9a-f-]{36}$/.test(caminho))
+  if (!['POST', 'GET', 'PUT', 'DELETE'].includes(metodo)) throw new Error('metodo-invalido')
   if (!ok) throw new Error('caminho-invalido')
   if (typeof chave !== 'string' || !chave) throw new Error('sem-token')
   const r = await enviar({ host: `${ref}.supabase.co`, metodo, caminho, corpo, cabecalhos: { Accept: 'application/json', apikey: chave, Authorization: `Bearer ${chave}` } })

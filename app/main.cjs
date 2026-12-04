@@ -256,6 +256,8 @@ const avisos = require('./adaptadores/avisos.cjs').criarAvisos({ raiz: obras.rai
 const pagamentoObra = require('./adaptadores/pagamento-obra.cjs').criarPagamentoObra({ raiz: obras.raiz(), cofre, apiSupabase: (m, c, corpo, token) => pedirApiSupabase(m, c, corpo, token), apiPagamento: (...a) => require('./adaptadores/no-ar-rede.cjs').pedirApiPagamento(...a), emailDoDono: () => licenca.email() })
 const noAr = criarNoAr({
   avisos,
+  // Depois de publicar: entra no sistema no ar como o dono (conta de teste) e confere se ele chega ao painel (Guilherme, 04/12/2026).
+  conferirDono: (a) => require('./adaptadores/conferir-dono.cjs').conferirDono({ ...a, capturar: (o) => require('./adaptadores/print-sistema.cjs').capturarTela(o) }),
   pagamento: pagamentoObra,
   // Cada publicação do "Colocar no ar" entra na conta da Vercel do guarda da linha (publicacoes.cjs).
   aoPublicar: async (cwd) => {

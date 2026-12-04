@@ -198,6 +198,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'nome-ocupado': { houve: 'Esse nome de endereço já é de outra pessoa.', fazer: 'Escolha um dos nomes sugeridos ou escreva outro.' },
   'nome-invalido': { houve: 'Esse nome não serve como endereço de internet.', fazer: 'Use só letras, números e hífen, sem acento nem espaço.' },
   'sem-nome-livre': { houve: 'Não achei um nome livre parecido com o da obra.', fazer: 'Escreva outro nome para o endereço.' },
+  'dono-nao-entra': { houve: 'O sistema foi publicado, mas o Atlas entrou como o dono e não chegou ao painel: o sistema tratou o dono como alguém sem acesso. O Atlas não diz que está pronto sem conferir isso.', fazer: 'O Atlas já tentou consertar sozinho uma vez. Toque em Corrigir e continuar para a linha da obra tentar de novo; se repetir, toque em Falar com o Atlas.' },
   'teste-falhou': { houve: 'O sistema foi publicado, mas não respondeu no teste. O Atlas não diz que está no ar sem conferir.', fazer: 'O Atlas já tentou consertar sozinho uma vez. Toque em Corrigir e continuar para a linha da obra tentar de novo; se repetir, toque em Falar com o Atlas.' },
   'ferramentas-indisponiveis': { houve: 'Falta neste computador uma ferramenta que o Atlas usa para publicar (da Vercel, do Supabase ou da Expo), e a instalação não terminou (tentei 2 vezes).', fazer: 'Confira a internet e tente de novo; o Atlas instala sozinho.' },
   'gh-falhou': { houve: 'O GitHub não aceitou o pedido.', fazer: 'Religue a conta do GitHub e tente de novo.', conta: 'github' },

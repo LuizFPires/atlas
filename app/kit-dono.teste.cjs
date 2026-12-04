@@ -16,6 +16,7 @@ test('login: quem manda em tudo se chama "dono", entra sem depender de ninguém 
   assert.match(s, /O dono nunca depende de outra pessoa/)
   assert.match(s, /sem linha em nenhuma outra tabela/)
   assert.match(s, /Proibido tela sem saída/)
+  assert.match(s, /data-atlas="painel-dono"/)
   assert.match(s, /diga QUEM libera/)
 })
 

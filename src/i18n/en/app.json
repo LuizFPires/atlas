@@ -3470,6 +3470,7 @@
 "Detalhe técnico inteiro": "Full technical detail",
 "Detalhe técnico": "Technical detail",
 "Você não precisa entender isto: é o que o Atlas usa para te ajudar.": "You do not need to understand this: it is what Atlas uses to help you.",
+"O sistema foi publicado, mas o Atlas entrou como o dono e não chegou ao painel: o sistema tratou o dono como alguém sem acesso. O Atlas não diz que está pronto sem conferir isso.": "The system was published, but Atlas signed in as the owner and did not reach the dashboard: the system treated the owner as someone without access. Atlas does not say it is ready without checking this.",
 "Tudo ligado · Voltar →": "All connected · Back →",
 "Tudo ligado · Último passo →": "All connected · Last step →",
 "Tudo numa tela só": "All on one screen",
