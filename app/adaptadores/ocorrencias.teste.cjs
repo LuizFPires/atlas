@@ -21,7 +21,7 @@ function montar({ cofreFalha = false, canais } = {}) {
   return { raiz, guardados, o: criarOcorrencias({ raiz, cofre, canais }) }
 }
 function abrir(raiz, extra = {}) {
-  hook(raiz, 'abrir', '--servico', 'Meta Business', '--motivo', 'precisa da chave do WhatsApp', '--acao', 'colar a chave')
+  hook(raiz, 'abrir', '--servico', 'Meta Business', '--motivo', 'precisa da chave do WhatsApp', '--acao', 'colar a chave', '--liberar-em', '2030-01-01T00:00')
   if (Object.keys(extra).length) {
     const d = JSON.parse(fs.readFileSync(livro(raiz), 'utf8'))
     Object.assign(d.ocorrencias[d.ocorrencias.length - 1], extra)
@@ -36,7 +36,50 @@ test('ler: livro real do kit vira a tela, e sem livro/sem aberta devolve null', 
   const t = await o.ler('obra')
   assert.equal(t.id, 1)
   assert.equal(t.titulo, 'Meta Business: precisa de você')
-  assert.deepEqual(t.passos, [{ titulo: 'colar a chave', desc: '' }])
+  // Eduardo (03/12/2026): sem passo a passo de leigo, o texto técnico da linha NUNCA vira o passo da tela.
+  assert.deepEqual(t.passos, [])
+  assert.equal(t.semPasso, true)
+  assert.doesNotMatch(t.motivo, /chave do WhatsApp/)
+  assert.match(t.tecnico, /precisa da chave do WhatsApp/)
+  assert.match(t.tecnico, /colar a chave/)
+})
+
+// Eduardo (03/12/2026): a tela mostrou "conferir endereços e formato, definir SETOP_MG_URL… preencher os se" (texto da linha, cortado).
+test('ler: o passo a passo do cliente vem do --pessoa, um passo por frase; motivo e ação técnicos ficam só no detalhe', async () => {
+  const { raiz, o } = montar()
+  hook(raiz, 'abrir', '--servico', 'Sites de preços', '--motivo', 'acesso à Caixa e ao SETOP-MG negado; busca automática sem prova com dados reais', '--acao', 'conferir endereços e formato, definir SETOP_MG_URL, testar a busca',
+    '--pessoa', '1. Abra o site da Caixa e baixe a tabela SINAPI de Minas Gerais. 2. Mande o arquivo para o Atlas pelo botão Falar com o Atlas. Deu certo quando o Atlas responder que recebeu.')
+  const t = await o.ler('obra')
+  assert.deepEqual(t.passos.map((p) => p.titulo), ['Abra o site da Caixa e baixe a tabela SINAPI de Minas Gerais.', 'Mande o arquivo para o Atlas pelo botão Falar com o Atlas.', 'Deu certo quando o Atlas responder que recebeu.'])
+  assert.equal(t.semPasso, undefined)
+  assert.doesNotMatch(JSON.stringify([t.motivo, t.passos]), /SETOP_MG_URL|sem prova/)
+  assert.match(t.tecnico, /SETOP_MG_URL/)
+})
+
+test('ler: texto comprido corta na palavra inteira, com reticências (nunca "preencher os se")', async () => {
+  const { raiz, o } = montar()
+  hook(raiz, 'abrir', '--servico', 'Site', '--motivo', 'm', '--acao', 'a', '--pessoa', 'Entre no site e ' + 'confira cada linha da tabela com calma '.repeat(12))
+  const p = (await o.ler('obra')).passos[0].titulo
+  assert.ok(p.length <= 221)
+  assert.match(p, /(calma|tabela|linha|cada|confira|com|da)…$/)
+})
+
+test('kit: abrir sem --pessoa e sem --liberar-em é recusado (ou espera, ou explica ao cliente)', () => {
+  const { raiz } = montar()
+  assert.throws(() => execFileSync(process.execPath, [HOOK, 'abrir', '--servico', 'Sites de preços', '--motivo', 'acesso negado', '--acao', 'testar a busca'], { env: { ...process.env, CLAUDE_PROJECT_DIR: path.join(raiz, 'obra') }, encoding: 'utf8', stdio: 'pipe' }), /--pessoa/)
+  assert.equal(fs.existsSync(livro(raiz)) && JSON.parse(fs.readFileSync(livro(raiz), 'utf8')).ocorrencias.length > 0, false)
+})
+
+test('resolver/adiar: dois registros com o mesmo número (um já fechado) acham o que está aberto', async () => {
+  const { raiz, o } = montar()
+  abrir(raiz); abrir(raiz)
+  const d = JSON.parse(fs.readFileSync(livro(raiz), 'utf8'))
+  d.ocorrencias[0].status = 'resolvida'; d.ocorrencias[1].id = d.ocorrencias[0].id
+  fs.writeFileSync(livro(raiz), JSON.stringify(d, null, 2) + '\n')
+  const t = await o.ler('obra')
+  await o.adiar('obra', t.id)
+  await o.resolver('obra', t.id)
+  assert.equal(await o.ler('obra'), null)
 })
 
 test('ler: conteúdo da ocorrência é DADO (sem HTML/markdown/link clicável) e passos extras são limpos', async () => {
@@ -51,8 +94,8 @@ test('ler: conteúdo da ocorrência é DADO (sem HTML/markdown/link clicável) e
 
 test('ler: cota e cobrança ficam de fora (têm tela própria)', async () => {
   const { raiz, o } = montar()
-  hook(raiz, 'abrir', '--servico', 'Claude', '--motivo', 'cota estourada', '--acao', 'esperar')
-  hook(raiz, 'abrir', '--servico', 'Vercel', '--motivo', 'cobrança pendente', '--acao', 'pagar')
+  hook(raiz, 'abrir', '--liberar-em', '2030-01-01T00:00', '--servico', 'Claude', '--motivo', 'cota estourada', '--acao', 'esperar')
+  hook(raiz, 'abrir', '--liberar-em', '2030-01-01T00:00', '--servico', 'Vercel', '--motivo', 'cobrança pendente', '--acao', 'pagar')
   assert.equal(await o.ler('obra'), null)
   await assert.rejects(o.resolver('obra', 1), /ocorrencia-inexistente/)
 })
@@ -143,9 +186,9 @@ test('trava conhecida (ex.: Supabase dormindo) não abre a tela genérica F11: e
 
 test('fecharContas: conta religada fecha só as travas "conta desligada" daquele serviço (o resto fica aberto)', async () => {
   const { raiz, o } = montar()
-  hook(raiz, 'abrir', '--servico', 'Supabase', '--motivo', 'conta desligada deste computador', '--acao', 'ligar')
-  hook(raiz, 'abrir', '--servico', 'Vercel', '--motivo', 'conta desligada deste computador', '--acao', 'ligar')
-  hook(raiz, 'abrir', '--servico', 'Supabase', '--motivo', 'projeto pausado por falta de uso', '--acao', 'acordar')
+  hook(raiz, 'abrir', '--liberar-em', '2030-01-01T00:00', '--servico', 'Supabase', '--motivo', 'conta desligada deste computador', '--acao', 'ligar')
+  hook(raiz, 'abrir', '--liberar-em', '2030-01-01T00:00', '--servico', 'Vercel', '--motivo', 'conta desligada deste computador', '--acao', 'ligar')
+  hook(raiz, 'abrir', '--liberar-em', '2030-01-01T00:00', '--servico', 'Supabase', '--motivo', 'projeto pausado por falta de uso', '--acao', 'acordar')
   assert.deepEqual(await o.fecharContas('obra', ['supabase']), ['Supabase'])
   const d = JSON.parse(fs.readFileSync(livro(raiz), 'utf8')).ocorrencias
   assert.deepEqual(d.map((x) => x.status), ['resolvida', 'aberta', 'aberta'])

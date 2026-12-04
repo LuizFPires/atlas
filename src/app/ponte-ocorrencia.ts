@@ -24,6 +24,10 @@ export interface Ocorrencia {
   passos: PassoOcorrencia[]
   /** Campo para colar uma chave/credencial (vai ao cofre, nunca a arquivo). */
   campo?: { rotulo: string; dica: string }
+  /** A linha não escreveu o passo a passo de leigo: a tela não finge passo; o Atlas explica pela Ajuda. */
+  semPasso?: boolean
+  /** O texto técnico da linha (motivo e o que falta). Fica recolhido: é para a Ajuda, não para o cliente. */
+  tecnico?: string
 }
 
 export interface AvisoEnviado { celular: boolean; email: boolean }
@@ -46,6 +50,8 @@ export interface EntradaDoKit {
   servico?: string
   motivo?: string
   acao?: string
+  /** O passo a passo de leigo que a linha escreveu (`--pessoa`). */
+  pessoa?: string
   passos?: { titulo?: unknown; desc?: unknown; print?: unknown }[]
   minutos?: unknown
   campo?: { rotulo?: unknown; dica?: unknown }
@@ -53,23 +59,37 @@ export interface EntradaDoKit {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
+const cortar = (t: string, max: number) => {
+  if (t.length <= max) return t
+  const c = t.slice(0, max)
+  const i = c.lastIndexOf(' ')
+  return (i > max / 2 ? c.slice(0, i) : c).replace(/[\s,;:.]+$/, '') + '…'
+}
+const passosDaPessoa = (txt: unknown): PassoOcorrencia[] => str(txt).replace(/(^|\s)\d{1,2}[.)]\s+/g, '\n').split(/\n|(?<=[.!?])\s+(?=[\p{Lu}"“])/u)
+  .map((s) => cortar(textoDaObra(s, 400), 220)).filter(Boolean).slice(0, 8).map((titulo) => ({ titulo, desc: '' }))
+export const MOTIVO_COM_PASSOS = 'Falta uma coisa que só você consegue fazer. Siga os passos abaixo, um de cada vez.'
+export const MOTIVO_SEM_PASSOS = 'O Atlas tentou resolver isto sozinho e não conseguiu.'
+
 /** Traduz a entrada do kit para a tela. Tudo vira texto simples de uma linha; sem passos, a "ação" do kit vira o único passo. */
 export function ocorrenciaDoKit(o: EntradaDoKit): Ocorrencia | null {
   if (!o || o.status !== 'aberta' || !Number.isInteger(o.id)) return null
   const passos = (Array.isArray(o.passos) ? o.passos : []).slice(0, 12)
     .map((p) => ({ titulo: textoDaObra(str(p?.titulo), 100), desc: textoDaObra(str(p?.desc), 220), print: str(p?.print) ? textoDaObra(str(p?.print), 100) : undefined }))
     .filter((p) => p.titulo)
-  const acao = textoDaObra(o.acao, 200)
+  const acao = cortar(textoDaObra(o.acao, 400), 200)
+  const daPessoa = passos.length ? [] : passosDaPessoa(o.pessoa)
   const min = typeof o.minutos === 'number' && o.minutos > 0 ? Math.min(Math.round(o.minutos), 240) : 5
   const campo = o.campo && str(o.campo.rotulo) ? { rotulo: textoDaObra(str(o.campo.rotulo), 80), dica: textoDaObra(str(o.campo.dica), 160) } : undefined
   const servico = textoDaObra(o.servico, 60)
   return {
     id: o.id,
     titulo: servico ? `${servico}: precisa de você` : 'Precisa de você',
-    motivo: textoDaObra(o.motivo, 400) || 'Só você pode resolver isto, porque é a sua conta.',
+    motivo: passos.length ? (textoDaObra(o.motivo, 400) || 'Só você pode resolver isto, porque é a sua conta.') : daPessoa.length ? MOTIVO_COM_PASSOS : MOTIVO_SEM_PASSOS,
     minutos: min,
-    passos: passos.length ? passos : acao ? [{ titulo: acao, desc: '' }] : [],
+    passos: passos.length ? passos : daPessoa,
     campo,
+    ...(passos.length || daPessoa.length ? {} : { semPasso: true }),
+    ...(passos.length ? {} : { tecnico: cortar([textoDaObra(o.motivo, 400), acao && `O que falta: ${acao}`].filter(Boolean).join(' · '), 600) }),
   }
 }
 

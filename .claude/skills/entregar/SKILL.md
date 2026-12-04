@@ -53,7 +53,7 @@ Chame o `vistoriador`: `Vistoria final. Alvo: <web|mobile|web+mobile>. Stack: <r
 Chame o `implantador`: `Implante em <ambiente>. Stack: <resumo>. Supabase: <ref>. Domínio: <domínio>. Variáveis do laudo: <nomes>.`
 - `USUÁRIO` no relatório → mostre o passo exato e **pare até ele confirmar** (login, variável de ambiente, DNS). Depois chame o implantador de novo.
 - `DECISÃO` (ex.: migration destrutiva) → pergunte. Mesmo no automático, nada destrutivo sem o usuário.
-- `BLOQUEIO EXTERNO` → abra ocorrência (`ocorrencias.cjs abrir ... --acao "rodar o implantador em <ambiente> a partir do passo X"`) e siga com o que der (por exemplo, as lojas).
+- `BLOQUEIO EXTERNO` → abra ocorrência (`ocorrencias.cjs abrir ... --acao "rodar o implantador em <ambiente> a partir do passo X" --liberar-em <quando o serviço volta>`) e siga com o que der (por exemplo, as lojas).
 - Homologação aprovada pelo usuário → repita em produção.
 
 ## 5. Lojas (só se houver app mobile)

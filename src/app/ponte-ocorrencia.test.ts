@@ -14,12 +14,15 @@ test('lê uma entrada real do livro do kit e a resolve com o comando do kit', as
   const raiz = fs.mkdtempSync(`${tmp}${sep}atlas-oc-`)
   try {
     const cli = (...a: string[]) => execFileSync('node', ['.claude/hooks/ocorrencias.cjs', ...a], { env: { ...env.env, CLAUDE_PROJECT_DIR: raiz }, encoding: 'utf8' })
-    cli('abrir', '--servico', 'Meta Business', '--motivo', 'Falta a chave do WhatsApp', '--acao', 'Criar a chave de acesso e colar no Atlas', '--bloqueia', 'M5:2')
+    cli('abrir', '--liberar-em', '2030-01-01T00:00', '--servico', 'Meta Business', '--motivo', 'Falta a chave do WhatsApp', '--acao', 'Criar a chave de acesso e colar no Atlas', '--bloqueia', 'M5:2')
     const livro = () => JSON.parse(fs.readFileSync(`${raiz}${sep}docs${sep}ocorrencias.json`, 'utf8')) as { ocorrencias: EntradaDoKit[] }
     const o = ocorrenciaDoKit(livro().ocorrencias[0])!
     expect(o.titulo).toBe('Meta Business: precisa de você')
-    expect(o.motivo).toBe('Falta a chave do WhatsApp')
-    expect(o.passos).toEqual([{ titulo: 'Criar a chave de acesso e colar no Atlas', desc: '', print: undefined }])
+    // Eduardo (03/12/2026): motivo e ação da linha são técnicos; sem --pessoa não viram texto nem passo da tela.
+    expect(o.motivo).toBe('O Atlas tentou resolver isto sozinho e não conseguiu.')
+    expect(o.passos).toEqual([])
+    expect(o.semPasso).toBe(true)
+    expect(o.tecnico).toBe('Falta a chave do WhatsApp · O que falta: Criar a chave de acesso e colar no Atlas')
     cli('resolver', String(o.id), '--nota', 'cliente colou a chave')
     expect(ocorrenciaDoKit(livro().ocorrencias[0])).toBeNull()
   } finally { fs.rmSync(raiz, { recursive: true, force: true }) }

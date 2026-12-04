@@ -218,17 +218,20 @@ export function CartaoOcorrencia({ oc, notebook, ligado, pedir }: { oc: Ocorrenc
       setChave('')
     } else await fazer('ocorrencia', { id: oc.id, acao: 'resolver' }, 'Combinado: a obra continua sozinha.')
   }
+  // Sem passo a passo de leigo (a linha não escreveu): o celular não oferece "Já fiz" para algo que ninguém explicou.
+  const semPasso = oc.passos.length === 0 && !oc.campo
   return (
     <section className="cel-cartao cel-momento cel-cartao--aviso" aria-label="Só você pode fazer">
       <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />Só você pode fazer · ~{oc.minutos || 5} min</span>
       <b className="cel-momento__tit">{oc.titulo}</b>
       {oc.motivo && <span className="cel-momento__txt">{oc.motivo}</span>}
+      {semPasso && <span className="cel-momento__txt">Você não precisa entender a parte técnica. Toque no botão abaixo e a obra segue sem isso. Se quiser que o Atlas te explique o que fazer, abra o menu e mande uma foto desta tela em “Foto para a Ajuda”.</span>}
       {oc.passos.length > 0 && <ol className="cel-ocorrencia__passos">{oc.passos.map((p) => <li key={p.titulo}><b>{p.titulo}</b>{p.desc ? ` ${p.desc}` : ''}</li>)}</ol>}
       {oc.campo && <div className="cel-campo"><label htmlFor={id} className="cel-rotulo">{oc.campo.rotulo}</label><input id={id} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} placeholder={oc.campo.dica} /><span className="cel-sub">Vai trancada: só o seu notebook abre. O servidor do Atlas não vê.</span></div>}
       {oc.campo && !ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
       <div className="cel-momento__acoes">
-        <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer('ocorrencia', { id: oc.id, acao: 'adiar' }, 'Combinado: a obra segue com o que não depende disso.')}>Fazer depois</button>
-        <button type="button" className="cel-botao" disabled={indo || (!!oc.campo && !ligado)} onClick={() => void resolver()}>{oc.campo ? 'Mandar e continuar' : 'Já fiz'}</button>
+        <button type="button" className={semPasso ? 'cel-botao' : 'cel-botao cel-botao--sec'} disabled={indo} onClick={() => void fazer('ocorrencia', { id: oc.id, acao: 'adiar' }, 'Combinado: a obra segue com o que não depende disso.')}>{semPasso ? 'Seguir a obra sem isso por enquanto' : 'Fazer depois'}</button>
+        {!semPasso && <button type="button" className="cel-botao" disabled={indo || (!!oc.campo && !ligado)} onClick={() => void resolver()}>{oc.campo ? 'Mandar e continuar' : 'Já fiz'}</button>}
       </div>
       {avisos}
     </section>

@@ -26,3 +26,8 @@
 .at-oc__rotulo { font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--mute2); }
 .at-oc__nota { font-size: 13px; color: var(--mute); }
 .at-oc__aviso { font-size: 14px; color: var(--mute2); }
+
+/* Eduardo (03/12/2026): o texto técnico da linha fica recolhido; a tela fala só em palavras de leigo. */
+.at-oc__tecnico { margin-top: 18px; font-size: 13px; color: var(--at-texto-3, var(--at-texto-2)); }
+.at-oc__tecnico summary { cursor: pointer; }
+.at-oc__tecnico span { display: block; margin-top: 8px; overflow-wrap: anywhere; }

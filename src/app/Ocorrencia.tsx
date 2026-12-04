@@ -33,6 +33,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
   const [aviso, setAviso] = useState<AvisoEnviado | null>(null)
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [jaResolvida, setJaResolvida] = useState(false)
   const avisada = useRef<number | null>(null)
 
   useEffect(() => {
@@ -53,10 +54,24 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
     return () => { vivo = false }
   }, [o, ocorrencias, pasta])
 
+  // Depois de cada ação a tela RELÊ o livro: mostra a próxima parada, ou diz que está resolvido. Nunca fica numa ocorrência velha
+  // (Eduardo, 03/12/2026: a obra já tinha fechado a parada e o botão respondeu "defeito do Atlas (ocorrencia-inexistente)").
   const agir = async (fn: () => Promise<void>, depois: () => void) => {
     setErro('')
     setOcupado(true)
-    try { await fn(); depois() } catch (x) { setErro(recado(x)) } finally { setOcupado(false) }
+    try {
+      try { await fn() } catch (x) {
+        if (!(x instanceof Error && x.message === 'ocorrencia-inexistente')) throw x
+        const agora = await ocorrencias.ler(pasta).catch(() => null)
+        if (agora && o && agora.id === o.id) throw x
+        setO(agora); setFeito(0); setJaResolvida(!agora)
+        onResolvida()
+        return
+      }
+      const prox = await ocorrencias.ler(pasta).catch(() => null)
+      if (prox && o && prox.id !== o.id) { setO(prox); setFeito(0) }
+      depois()
+    } catch (x) { setErro(recado(x)) } finally { setOcupado(false) }
   }
 
   if (!carregou) return <p role="status">O Atlas está preparando o passo a passo…</p>
@@ -64,7 +79,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
     return (
       <div className="at-oc">
         {erro && <p className="at-oc__erro" role="alert">{erro}</p>}
-        {!erro && <p role="status">Não há nada esperando por você agora.</p>}
+        {!erro && <p role="status">{jaResolvida ? 'Isto já foi resolvido. Você não precisa fazer mais nada: a obra continua sozinha.' : 'Não há nada esperando por você agora.'}</p>}
         <div><Botao className="at-oc__btn" onClick={onAdiada}>Voltar ao painel</Botao></div>
       </div>
     )
@@ -80,7 +95,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
     ? 'Também mandamos este passo a passo para o seu e-mail e celular.'
     : aviso.celular ? 'Também mandamos este passo a passo para o seu celular.'
       : aviso.email ? 'Também mandamos este passo a passo para o seu e-mail.'
-        : 'Não consegui avisar no celular nem no e-mail agora. O passo a passo está aqui, quando você puder.'
+        : 'O passo a passo fica guardado aqui. Pode sair e voltar quando quiser: nada se perde.'
 
   return (
     <div className="at-oc">
@@ -88,6 +103,10 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
         <span className="at-oc__selo"><Icone nome="relogio" tamanho={14} /> A obra precisa de você · {o.minutos} {o.minutos === 1 ? 'minuto' : 'minutos'}</span>
         <h1>{o.titulo}</h1>
         <p className="at-oc__texto">{o.motivo}</p>
+        {o.semPasso && (
+          <p className="at-oc__texto">Você não precisa entender a parte técnica. Toque em “Pedir para o Atlas me explicar”: ele olha o caso e te diz, em palavras simples, o que fazer. Se preferir, a obra pode seguir sem isso por enquanto e você resolve depois.</p>
+        )}
+        {o.passos.length > 0 && <p className="at-oc__texto at-oc__como">Faça um passo de cada vez. Toque no passo quando terminar, e ele fica marcado. No fim, toque no botão grande aqui embaixo.</p>}
         <ol className="at-oc__passos" aria-label="Passo a passo">
           {o.passos.map((p, i) => {
             const ok = i < feito
@@ -110,9 +129,22 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
         </ol>
         {erro && <p className="at-oc__erro" role="alert">{erro}</p>}
         <div className="at-oc__acoes">
-          <Botao className="at-oc__btn" disabled={ocupado} onClick={concluir}>{precisaChave ? 'Já colei a chave: continuar' : 'Já fiz: continuar'}</Botao>
-          <button type="button" className="at-oc__link" disabled={ocupado} onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Fazer depois (a obra segue sem isso)</button>
+          {o.semPasso && !precisaChave
+            ? <>
+                {onPedirAjuda && <Botao className="at-oc__btn" disabled={ocupado} onClick={onPedirAjuda}>Pedir para o Atlas me explicar</Botao>}
+                <button type="button" className="at-oc__link" disabled={ocupado} onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Seguir a obra sem isso por enquanto</button>
+              </>
+            : <>
+                <Botao className="at-oc__btn" disabled={ocupado} onClick={concluir}>{precisaChave ? 'Já colei a chave: continuar' : 'Já fiz: continuar'}</Botao>
+                <button type="button" className="at-oc__link" disabled={ocupado} onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Fazer depois (a obra segue sem isso)</button>
+              </>}
         </div>
+        {o.tecnico && (
+          <details className="at-oc__tecnico">
+            <summary>Ver o detalhe técnico (você não precisa ler: é o que o Atlas usa para te ajudar)</summary>
+            <span>{o.tecnico}</span>
+          </details>
+        )}
       </div>
       <aside className="at-oc__lado">
         {o.campo && (
