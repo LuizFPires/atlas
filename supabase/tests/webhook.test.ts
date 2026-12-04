@@ -140,6 +140,45 @@ describe('webhook: estorno, cancelamento e eventos desconhecidos', () => {
     await enviar(m, evento('charge.refunded', { payment_intent: 'pi_1', amount: 480000, amount_refunded: 480000 }))
     expect(m.store.pagamentos[0].status).toBe('estornado')
   })
+  // Luiz (04/12/2026): "quando o usuário contesta que é uma fraude, dinheiro devolvido, ele não tem direito ao Atlas mais não".
+  it('contestação no banco (chargeback): a licença é bloqueada na hora, com o motivo, e vira aviso para o admin', async () => {
+    const m = await comCompra()
+    const lic = () => m.store.licencas.find((l) => l.conta_gateway_id === CONTA)!
+    expect(lic().bloqueada_em ?? null).toBeNull()
+    expect(await enviar(m, evento('charge.dispute.created', { id: 'dp_1', payment_intent: 'pi_1', amount: 480000, reason: 'fraudulent', status: 'needs_response' }))).toEqual({ ok: true })
+    expect(lic().bloqueada_em).toBeInstanceOf(Date)
+    expect(lic().bloqueio_motivo).toMatch(/contestou a cobrança no banco/)
+    expect(m.store.ocorrencias.at(-1)).toMatchObject({ cliente_id: lic().cliente_id, tipo: 'contestacao' })
+    // repetir o aviso não cria outra ocorrência nem muda a data do bloqueio
+    const quando = lic().bloqueada_em
+    const n = m.store.ocorrencias.length
+    await enviar(m, { ...evento('charge.dispute.created', { id: 'dp_1', payment_intent: 'pi_1', amount: 480000 }), id: 'evt_outro' })
+    expect(lic().bloqueada_em).toBe(quando)
+    expect(m.store.ocorrencias).toHaveLength(n)
+  })
+  it('contestação que o banco decide a favor do Atlas (o dinheiro fica): desbloqueia sozinho; perdida, continua bloqueada', async () => {
+    const m = await comCompra()
+    const lic = () => m.store.licencas.find((l) => l.conta_gateway_id === CONTA)!
+    await enviar(m, evento('charge.dispute.created', { id: 'dp_1', payment_intent: 'pi_1', amount: 480000 }))
+    await enviar(m, { ...evento('charge.dispute.closed', { id: 'dp_1', payment_intent: 'pi_1', status: 'lost' }), id: 'evt_perdeu' })
+    expect(lic().bloqueada_em).toBeInstanceOf(Date)
+    await enviar(m, { ...evento('charge.dispute.closed', { id: 'dp_1', payment_intent: 'pi_1', status: 'won' }), id: 'evt_ganhou' })
+    expect(lic().bloqueada_em ?? null).toBeNull()
+    expect(m.store.ocorrencias.at(-1)).toMatchObject({ tipo: 'contestacao' })
+  })
+  it('contestação ganha NÃO desfaz um bloqueio feito pelo Luiz no painel por outro motivo', async () => {
+    const m = await comCompra()
+    const l = m.store.licencas.find((x) => x.conta_gateway_id === CONTA)!
+    Object.assign(l, { bloqueada_em: new Date('2026-11-20T00:00:00Z'), bloqueio_motivo: 'Uso em dois lugares' })
+    await enviar(m, evento('charge.dispute.closed', { id: 'dp_1', payment_intent: 'pi_1', status: 'won' }))
+    expect(l.bloqueada_em).toEqual(new Date('2026-11-20T00:00:00Z'))
+  })
+  it('contestação de um pagamento de OUTRA conta não bloqueia ninguém aqui', async () => {
+    const m = await comCompra()
+    m.store.contas.push({ id: 'conta-2', conta_stripe_id: 'acct_2', segredo_ref: 'CLIENTE1', modo: 'teste' })
+    await enviar(m, evento('charge.dispute.created', { id: 'dp_9', payment_intent: 'pi_1', amount: 480000 }), 'conta-2')
+    expect(m.store.licencas.every((x) => !x.bloqueada_em)).toBe(true)
+  })
   it('assinatura encerrada cancela a licença', async () => {
     const m = await comCompra()
     await enviar(m, evento('invoice.paid', fatura()))
