@@ -229,7 +229,7 @@ async function main(argv) {
   const iP = argv.indexOf('--passos')
   const arqPassos = iP > -1 ? argv[iP + 1] : null
   const celular = argv.includes('--celular')
-  const pos = argv.filter((a, i) => !a.startsWith('--') && i !== iP + 1)
+  const pos = argv.filter((a, i) => !a.startsWith('--') && !(iP > -1 && i === iP + 1)) // sem --passos, o 1º argumento é o endereço
   const endereco = pos[0] || enderecoDaObra()
   if (!endereco || !enderecoValido(endereco)) {
     console.log('Sem endereço válido (só http ou https). Passe o endereço do sistema (versão de teste, endereço no ar ou http://localhost:<porta> com o sistema rodando).')
@@ -240,6 +240,13 @@ async function main(argv) {
     const j = lerJson(path.resolve(RAIZ, arqPassos))
     if (!Array.isArray(j)) { console.log(`Não consegui ler os passos em ${arqPassos} (precisa ser uma lista em JSON).`); process.exitCode = 2; return }
     passos = j
+  }
+  // Sistema rodando neste computador (npm run preview em segundo plano): espera o endereço responder, sem "sleep" (até 60 s).
+  if (/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(endereco)) {
+    const fim = Date.now() + 60_000
+    let pronto = false
+    while (!pronto && Date.now() < fim) { try { await fetch(endereco, { signal: AbortSignal.timeout(3000) }); pronto = true } catch { await new Promise((r) => setTimeout(r, 1000)) } }
+    if (!pronto) { console.log(`O sistema não respondeu em ${endereco} depois de 60 s. Confira se "npm run preview" está rodando em segundo plano (ferramenta do Bash, run_in_background) e a porta.`); process.exitCode = 1; return }
   }
   try { console.log(resumo(await vistoria(endereco, passos, { celular }))) } catch (e) {
     console.log(`Não consegui abrir o sistema ao vivo: ${e.message}`); process.exitCode = 1

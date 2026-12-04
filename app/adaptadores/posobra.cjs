@@ -434,8 +434,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         ...(pl.avisoCelular ? [TAREFA_AVISOS] : []),
         ...(pl.contasNovas.includes('fly') ? [TAREFA_ROBO] : []),
         // Rafael (01/12/2026): 2 pedidos deram "No ar" sem resolver; o defeito só aparecia com dados reais (miniaturas de outro endereço).
-        '- [ ] Reproduzir antes de mexer: fazer o mesmo passo do cliente no sistema de verdade (versão de teste ou endereço no ar), com dados reais (APIs e serviços de verdade, sem simulação), e anotar o que acontece',
-        '- [ ] Testar o que foi feito: o mesmo passo do cliente funcionando de ponta a ponta com dados reais (teste com dados simulados não basta)',
+        '- [ ] Reproduzir antes de mexer: fazer o mesmo passo do cliente no sistema de verdade (o endereço no ar), com dados reais (APIs e serviços de verdade, sem simulação), e anotar o que acontece',
+        '- [ ] Testar o que foi feito: o mesmo passo do cliente funcionando de ponta a ponta com dados reais, no sistema rodando neste computador (teste com dados simulados não basta)',
         '- [ ] Conferir com o protótipo aprovado',
         ...(desenho && desenho.real ? [`- [ ] Conferir com o print aprovado: tirar o print da mesma tela no sistema (versão de teste) e comparar com ${desenho.real.pasta}/depois.png`] : []),
         pl.pequeno ? 'Notas: VIA EXPRESSA (conserto pequeno, avaliado pelo Atlas ao explicar o pedido): na revisão, o revisores.cjs com --milestone decide se basta o fiscal; se o diff não for pequeno, revisão de sempre.' : 'Notas:'].join('\n')
