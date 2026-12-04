@@ -159,7 +159,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false}) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null}) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -769,6 +769,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       // corrige, o Atlas espera ela terminar e publica de novo. Se o conserto não pode começar, fica o erro explicado de sempre.
       if (corrigirSozinho && CORRIGIVEIS[e.erro.motivo] && !autoTentou.has(pasta)) {
         autoTentou.add(pasta)
+        // O "Publicar agora" segura a obra fora da branch dela até ver que a publicação parou: espera ele devolver.
+        try { if (antesDeCorrigir) await antesDeCorrigir(pasta) } catch { /* segue: no pior caso o pedido entra na fila */ }
         try { await corrigir(pasta, [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || '', e)]) } catch { return }
         e.fase = 'corrigindo'
         e.sozinho = true

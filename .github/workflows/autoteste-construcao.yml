@@ -10,6 +10,10 @@ on:
         description: 'Também testar a obra antiga (paradas velhas no livro): mais um turno pago'
         type: boolean
         default: false
+      quebrada:
+        description: 'Também testar a publicação quebrada (o Atlas conserta sozinho): mais um turno pago'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 6 * * 0'
 permissions:
@@ -46,4 +50,6 @@ jobs:
           TESTE_SUPABASE_TOKEN: ${{ secrets.TESTE_SUPABASE_TOKEN }}
           # Obra antiga (proposta 1, 04/12/2026): sempre na rodada semanal; na manual, só quando marcado.
           OBRA_ANTIGA: ${{ (github.event_name == 'schedule' || inputs.antiga) && '1' || '0' }}
+          # Publicação quebrada e conserto sozinho (04/12/2026): idem.
+          PUBLICACAO_QUEBRADA: ${{ (github.event_name == 'schedule' || inputs.quebrada) && '1' || '0' }}
         run: node scripts/autoteste-construcao.cjs

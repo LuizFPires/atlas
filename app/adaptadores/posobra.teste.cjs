@@ -667,3 +667,15 @@ test('fila: cada mudança esperando diz a posição e por volta de que horas com
   assert.equal(h[2].andamento, 'demorando')
   assert.deepEqual(h.slice(0, 2).map((x) => [x.posicao, x.comecaEm]), [[2, undefined], [1, undefined]])
 })
+
+test('aguardarLivre: sem publicação em andamento volta na hora; com a obra pausada pelo "Publicar agora", espera a pausa acabar', async () => {
+  const { p, raiz } = montar()
+  await p.aguardarLivre('obra')
+  fs.mkdirSync(path.join(raiz, 'obra', '.atlas'), { recursive: true })
+  const pausa = path.join(raiz, 'obra', '.atlas', 'pausa-publicar.json')
+  let voltas = 0
+  const p2 = criarPosObra({ raiz, disparo: {}, construcao: { linha: { rodando: () => false, ultimoFim: () => null } }, licenca: { verificar: async () => ({ ok: true }) }, esperar: async () => { if (++voltas === 3) fs.rmSync(pausa, { force: true }) } })
+  fs.writeFileSync(pausa, '{"branch":"x"}')
+  await p2.aguardarLivre('obra')
+  assert.equal(voltas, 3)
+})

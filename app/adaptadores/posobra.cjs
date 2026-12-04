@@ -869,6 +869,15 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       return { ok: true }
     },
 
+    /** Conserto sozinho (04/12/2026): espera o "Publicar agora" devolver a obra (até ~2 min) antes de a linha receber a correção.
+     *  Com a obra ainda pausada, o pedido cairia na fila e a publicação seria repetida igual, quebrada. */
+    async aguardarLivre(pasta) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      for (let i = 0; i < 120 && (emUso.has(pasta) || lerJson(arquivoPausa(pasta))); i++) await esperar(1000)
+      return { ok: !emUso.has(pasta) && !lerJson(arquivoPausa(pasta)) }
+    },
+
     /** Devolve a obra ao ponto de antes do "Publicar agora" (se ficou pendente: o Atlas fechou no meio) e religa a linha. */
     async recuperar(pasta) {
       pasta = String(pasta)

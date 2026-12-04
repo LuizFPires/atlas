@@ -1147,3 +1147,14 @@ test('conserto sozinho: se o conserto não pode começar (sem licença), fica o 
   await n._esperar('ponto')
   assert.equal(n.estado('ponto').fase, 'erro')
 })
+
+test('conserto sozinho: antes de mandar a linha corrigir, espera a obra ser devolvida do "Publicar agora" (senão o pedido cai na fila e o Atlas publica de novo a mesma coisa quebrada)', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d, corrigidos } = depsQuebraDepois()
+  const ordem = []
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true, antesDeCorrigir: async (p) => { ordem.push(`livre:${p}`) }, corrigir: async (p, a) => { ordem.push('corrigir'); return d.corrigir(p, a) } })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.deepEqual(ordem, ['livre:ponto', 'corrigir'])
+  assert.equal(corrigidos.length, 1)
+})

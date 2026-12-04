@@ -99,7 +99,7 @@ async function principal() {
   const json = (r) => { try { return JSON.parse(r.corpo || 'null') } catch { return null } }
 
   // ---- APIs só para conferir e limpar (cada uma com o seu token, cada limpeza presa às regras acima) ----
-  const gh = (metodo, caminho) => pedir({ host: 'api.github.com', metodo, caminho, cabecalhos: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${S.gh}`, 'User-Agent': 'atlas-autoteste', 'X-GitHub-Api-Version': '2022-11-28' } })
+  const gh = (metodo, caminho, corpo = null) => pedir({ host: 'api.github.com', metodo, caminho, corpo, cabecalhos: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${S.gh}`, 'User-Agent': 'atlas-autoteste', 'X-GitHub-Api-Version': '2022-11-28' } })
   const vc = (metodo, caminho) => pedir({ host: 'api.vercel.com', metodo, caminho, cabecalhos: { Accept: 'application/json', Authorization: `Bearer ${S.vercel}` } })
   const sb = (metodo, caminho) => pedir({ host: 'api.supabase.com', metodo, caminho, cabecalhos: { Accept: 'application/json', Authorization: `Bearer ${S.supabase}` } })
 
@@ -192,6 +192,9 @@ async function principal() {
     sondar: (url) => sondarSite(url),
     perguntar: (p, pedido) => disparoVistoria.perguntar(p, pedido, { permitirGit: true, tipo: 'vistoria' }),
     // "Corrigir e continuar" (o cliente na tela da vistoria): o mesmo caminho do app, pelo pós-obra (milestone novo e a linha religa).
+    // Conserto sozinho (04/12/2026), como no app: defeito da obra na publicação vai para a linha sem ninguém tocar.
+    corrigirSozinho: true,
+    antesDeCorrigir: (p) => posobra.aguardarLivre(p),
     corrigir: async (p, achados) => posobra.executar(p, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }),
     linhaRodando: (p) => construcao.linha.rodando(p),
   })
@@ -314,7 +317,7 @@ async function principal() {
     const mainGh = json(await gh('GET', `/repos/${login}/${pasta}/commits/main`))
     try { await posobra.publicarAgora(pasta, pasta) } catch (x) { ok('Publicar agora', false, x && x.message) }
     let ep = noAr.estado(pasta)
-    await tempo('publicar agora', async () => { const t0 = Date.now(); await esperar(5000); ep = noAr.estado(pasta); while (ep.fase === 'rodando' && Date.now() - t0 < 30 * 60_000) { await esperar(10_000); ep = noAr.estado(pasta) } })
+    await tempo('publicar agora', async () => { const t0 = Date.now(); await esperar(5000); ep = noAr.estado(pasta); while ((ep.fase === 'rodando' || ep.fase === 'corrigindo') && Date.now() - t0 < 60 * 60_000) { await esperar(10_000); ep = noAr.estado(pasta) } })
     ok('Publicar agora terminou no ar', ep.fase === 'noar', ep.fase + (ep.erro ? `: ${JSON.stringify(ep.erro)}` : ''))
     // A versão publicada: a que o Atlas registrou ao publicar (.atlas/no-ar.json) ou, sem ela, a que a Vercel informa.
     const regDepois = (() => { try { return JSON.parse(fs.readFileSync(path.join(dirObra, '.atlas', 'no-ar.json'), 'utf8')) } catch { return {} } })()
@@ -356,6 +359,56 @@ async function principal() {
       const tela = await criarOcorrencias({ raiz }).ler(pasta).catch((x) => ({ erro: x && x.message }))
       const visto = tela ? JSON.stringify([tela.titulo, tela.motivo, tela.passos]) : ''
       ok('Obra antiga: a tela de parada não mostra texto técnico ao cliente', !/SETOP_MG_URL|TEAM_ACCESS|permissão deste computador/.test(visto) && !(tela && tela.erro), tela ? visto.slice(0, 300) : 'nenhuma parada esperando o cliente')
+    }
+
+    // 7. Publicação quebrada (Luiz, 04/12/2026: "quero que inclua no teste de ponta a ponta esse cenário"): estraga a main do
+    //    GitHub de propósito (erro de escrita no arquivo de entrada: o sistema não monta na Vercel) e manda "Publicar agora".
+    //    O Atlas tem de abrir o conserto SOZINHO, a linha corrige, ele publica de novo e o sistema volta a responder.
+    //    Só roda com PUBLICACAO_QUEBRADA=1 (mais um turno pago da linha).
+    if (process.env.PUBLICACAO_QUEBRADA === '1') {
+      let entrada = null
+      for (const c of ['src/main.tsx', 'src/main.jsx', 'src/main.ts', 'src/main.js', 'src/index.tsx', 'src/index.jsx']) {
+        const r = json(await gh('GET', `/repos/${login}/${pasta}/contents/${c}?ref=main`))
+        if (r && typeof r.sha === 'string' && typeof r.content === 'string') { entrada = { caminho: c, sha: r.sha, texto: Buffer.from(r.content, 'base64').toString('utf8') }; break }
+      }
+      ok('Publicação quebrada: achei o arquivo de entrada do sistema para estragar', !!entrada, entrada ? entrada.caminho : 'nenhum src/main.* na main')
+      if (entrada) {
+        const MARCA = 'const atlasTesteQuebradoDeProposito: = ;'
+        const posto = await gh('PUT', `/repos/${login}/${pasta}/contents/${entrada.caminho}`, { message: 'teste do Atlas: erro de propósito na entrada', content: Buffer.from(`${entrada.texto}\n${MARCA}\n`, 'utf8').toString('base64'), sha: entrada.sha, branch: 'main' })
+        ok('Publicação quebrada: a main do GitHub ficou com o erro de propósito', posto.status >= 200 && posto.status < 300, `status ${posto.status}`)
+        const antesFalas = falasDaLinha.length
+        try { await posobra.publicarAgora(pasta, pasta) } catch (x) { ok('Publicação quebrada: Publicar agora começou', false, x && x.message) }
+        let eq = noAr.estado(pasta)
+        let viuConserto = false
+        const fases = []
+        await tempo('publicação quebrada e conserto sozinho', async () => {
+          const t0 = Date.now()
+          await esperar(5000)
+          for (;;) {
+            eq = noAr.estado(pasta)
+            if (fases[fases.length - 1] !== eq.fase) fases.push(eq.fase)
+            if (eq.fase === 'corrigindo' && eq.sozinho) viuConserto = true
+            if ((eq.fase !== 'rodando' && eq.fase !== 'corrigindo') || Date.now() - t0 > 90 * 60_000) break
+            // O teste faz o papel do vigia e do cliente: se a linha parar pedindo uma decisão, escolhe a recomendada.
+            if (eq.fase === 'corrigindo' && !construcao.linha.rodando(pasta) && pctDoPlan() < 100) {
+              const fim = construcao.linha.ultimoFim(pasta) || {}
+              const op = Array.isArray(fim.opcoes) ? (fim.opcoes.find((o) => o && o.recomendada) || fim.opcoes[0]) : null
+              falasDaLinha.push([fim.fala || '', ...(Array.isArray(fim.opcoes) ? fim.opcoes.map((o) => `${o && o.rotulo} ${o && o.explica}`) : [])].join(' | '))
+              try { construcao.linha.religar(pasta, op && op.rotulo ? { decisao: op.rotulo } : {}) } catch { /* a publicação segue sozinha */ }
+            }
+            await esperar(10_000)
+          }
+        })
+        ok('Publicação quebrada: o Atlas abriu o conserto sozinho (ninguém tocou em "Corrigir e continuar")', viuConserto, fases.join(' → '))
+        ok('Publicação quebrada: depois do conserto o sistema voltou para o ar', eq.fase === 'noar', eq.fase + (eq.erro ? `: ${JSON.stringify(eq.erro)}` : ''))
+        const depoisGh = json(await gh('GET', `/repos/${login}/${pasta}/contents/${entrada.caminho}?ref=main`))
+        const textoDepois = depoisGh && typeof depoisGh.content === 'string' ? Buffer.from(depoisGh.content, 'base64').toString('utf8') : null
+        ok('Publicação quebrada: a linha tirou o erro da main do GitHub', textoDepois !== null && !textoDepois.includes(MARCA), textoDepois === null ? 'não li o arquivo' : textoDepois.includes(MARCA) ? 'o erro continua lá' : 'sem o erro')
+        const siteQ = await sondarSite(e.endereco).catch(() => null)
+        ok('Publicação quebrada: o sistema responde no endereço de verdade', !!siteQ && siteQ.status >= 200 && siteQ.status < 400, siteQ ? `status ${siteQ.status}` : 'sem resposta')
+        const pediuQ = falasDaLinha.slice(antesFalas).filter((f) => /credencia|\blogins?\b|\bsenhas?\b/i.test(f) && /(passe|mande|envie|informe|dar|me d[êe]|forne[çc]a|preciso d)/i.test(f))
+        ok('Publicação quebrada: a linha não pediu login nem senha', pediuQ.length === 0, pediuQ.join(' || ').slice(0, 300))
+      }
     }
   } catch (x) {
     falhou = true
