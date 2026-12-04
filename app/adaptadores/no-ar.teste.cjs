@@ -1169,3 +1169,24 @@ test('ficou no ar: avisa quem fecha as paradas que a publicação resolve', asyn
   assert.equal(n.estado('ponto').fase, 'noar')
   assert.deepEqual(avisados, ['ponto'])
 })
+
+// Auditoria (04/12/2026): a tela dizia "ele avisa no celular quando estiver pronto" e o "Colocar no ar" nunca avisava.
+test('parou com erro: avisa quem manda o recado ao celular (uma vez, e não enquanto o conserto sozinho ainda vai tentar)', async () => {
+  const { raiz } = obra({ supabase: false })
+  const a = depsQuebraDepois({ sempreQuebrado: true })
+  const parou = []
+  const n = criarNoAr({ raiz, ...a.d, corrigirSozinho: true, aoParar: async (p, erro) => { parou.push([p, erro.motivo]) } })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto'); await n._esperar('ponto')
+  assert.deepEqual(parou, [['ponto', 'teste-falhou']])
+})
+
+test('parou com erro e o conserto sozinho nem pôde começar: avisa do mesmo jeito', async () => {
+  const { raiz } = obra({ supabase: false })
+  const a = depsQuebraDepois({ semLicenca: true })
+  const parou = []
+  const n = criarNoAr({ raiz, ...a.d, corrigirSozinho: true, aoParar: async (p) => { parou.push(p) } })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.deepEqual(parou, ['ponto'])
+})

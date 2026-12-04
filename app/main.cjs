@@ -269,7 +269,12 @@ const noAr = criarNoAr({
   // Conserto sozinho (Luiz, 04/12/2026): defeito da obra na publicação não espera o cliente tocar em "Corrigir e continuar".
   corrigirSozinho: true,
   // A parada "a Vercel não publica a main sozinha" se resolve quando o Atlas publica: fecha aqui (04/12/2026).
-  aoFicarNoAr: (pasta) => ocorrencias.fecharDaPublicacao(String(pasta)),
+  aoFicarNoAr: async (pasta) => {
+    // A tela promete avisar no celular quando terminar (auditoria de 04/12/2026: prometia e não avisava).
+    void avisoCelular.avisar('O sistema está no ar', `${nomeDaObra(String(pasta))} já abre no endereço de verdade. Abra o Atlas para ver.`)
+    return ocorrencias.fecharDaPublicacao(String(pasta))
+  },
+  aoParar: async (pasta) => { void avisoCelular.avisar('Colocar no ar parou', `${nomeDaObra(String(pasta))} ainda não está no ar. Abra o Atlas: ele explica o motivo e o que fazer.`) },
   antesDeCorrigir: (pasta) => posobra.aguardarLivre(String(pasta)),
   corrigir: async (pasta, achados) => { await garantirObra(String(pasta)); return posobra.executar(pasta, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }) },
   // Regra B: registra a obra no servidor do Atlas (credencial deste computador) e recebe a chave pública da obra.
