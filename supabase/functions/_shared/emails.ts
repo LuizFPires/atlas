@@ -158,6 +158,7 @@ export function montarBoasVindas(d: DadosBoasVindas): EmailMontado {
       destaque('microfone', `<b style="color:${COR.tinta}">Você não vai precisar digitar.</b> No Atlas, tudo pode ser falado. É só apertar o microfone e conversar como se estivesse com um amigo na mesa de um restaurante.`),
       rodape(`O botão funciona uma vez só e vale até ${esc(ate)} (48 horas). Abriu no celular? Toque em "Enviar para o meu computador".`),
       `<p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(AJUDA)}</p>`,
+      `<p style="margin:8px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(COMO_CANCELAR)}</p>`,
     ].join(''),
   })
   return {
@@ -177,6 +178,8 @@ export function montarBoasVindas(d: DadosBoasVindas): EmailMontado {
       ...avisoWindowsTexto(),
       '',
       AJUDA,
+      '',
+      COMO_CANCELAR,
     ].join('\n'),
     html,
   }
@@ -200,6 +203,9 @@ export const AVISO_CLAUDE_EN = {
     'Don’t have one yet? Create the account and subscribe on the Claude website. Atlas walks you through connecting it.',
   ],
 }
+/** Luiz (04/12/2026): entrar e sair têm de ser fáceis. O e-mail da compra já diz como cancelar. */
+export const COMO_CANCELAR = 'Você pode cancelar quando quiser, sem multa e sem fidelidade, na sua conta: atlas-ia.app.br/conta. Não perguntamos o motivo.'
+export const COMO_CANCELAR_EN = 'You can cancel anytime, with no fee and no lock-in, in your account: atlas-ia.app.br/conta. We don’t ask why.'
 export const AJUDA_EN = 'Stuck on a step? Inside Atlas there’s the Atlas Help, which sees what happened and walks you through it.'
 
 function montarBoasVindasEn(d: DadosBoasVindas): EmailMontado {
@@ -225,6 +231,7 @@ function montarBoasVindasEn(d: DadosBoasVindas): EmailMontado {
       destaque('microfone', `<b style="color:${COR.tinta}">You won’t need to type.</b> In Atlas, everything can be spoken. Just tap the microphone and talk like you’re chatting with a friend over dinner.`),
       rodape(`The button works once and is valid until ${esc(ate)} (48 hours). Opened it on your phone? Tap "Send to my computer".`),
       `<p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(AJUDA_EN)}</p>`,
+      `<p style="margin:8px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(COMO_CANCELAR_EN)}</p>`,
     ].join(''),
   })
   return {
@@ -244,6 +251,8 @@ function montarBoasVindasEn(d: DadosBoasVindas): EmailMontado {
       `${AVISO_WINDOWS_EN.titulo}:`, ...AVISO_WINDOWS_EN.linhas,
       '',
       AJUDA_EN,
+      '',
+      COMO_CANCELAR_EN,
     ].join('\n'),
     html,
   }
@@ -384,6 +393,66 @@ function cortesiaEn(d: DadosCortesia): EmailMontado {
       AJUDA_EN, '',
       'Best,', 'Luiz, from Atlas',
     ].join('\n'),
+    html,
+  }
+}
+
+// ── Confirmação de cancelamento (Luiz, 04/12/2026) ──
+// Cancelar é livre, a qualquer momento, sem perguntar o motivo. O e-mail repete por escrito o que a tela de confirmação
+// mostrou (protótipo aprovado em 04/12/2026): o que é do cliente e onde está, o que deixa de funcionar e que dá para voltar.
+export interface DadosCancelamento { tipo: 'compra' | 'mensalidade'; nome: string; /** Até quando a licença vale (assinatura). Nulo = encerrada agora. */ encerra_em: Date | null; idioma?: 'pt' | 'en' }
+
+const diaBR = (d: Date) => d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' })
+const diaEN = (d: Date) => d.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })
+
+export function montarCancelamento(d: DadosCancelamento): EmailMontado {
+  const en = d.idioma === 'en'
+  const nome = soLetras(d.nome)
+  const ate = d.encerra_em ? (en ? diaEN(d.encerra_em) : diaBR(d.encerra_em)) : null
+  const compra = d.tipo === 'compra'
+  const itens: Array<[string, string]> = en
+    ? compra
+      ? [
+        ['Your money comes back in full', 'We refund everything you paid, to the same payment method. It can take a few days to show on your statement.'],
+        ['What you built is yours', 'The files stay on your computer, in the Atlas › Obras folder, and in your GitHub. Nobody deletes them.'],
+        ['It does not go live', 'Publishing only unlocks from the 8th day, with the subscription paid. Since you cancelled before that, the system stays saved, without publishing.'],
+        ['Atlas stops building now', 'On your computer, Atlas no longer builds or adjusts your system.'],
+        ['You can come back anytime', 'Subscribe again and continue from where you stopped: adjustments, improvements and publishing.'],
+      ]
+      : [
+        ['Billing stops', ate ? `You keep using Atlas until ${ate}, the end of the period you already paid. After that we charge nothing else.` : 'We charge nothing else. Your license ended now.'],
+        ['What you built is yours', 'The files stay on your computer, in the Atlas › Obras folder, and in your GitHub. Nobody deletes them.'],
+        ['What is already live stays live', 'Your customers keep using it. Your owner area shows a notice and, 30 days after the end, becomes read-only.'],
+        ['Atlas stops building', ate ? `After ${ate}, you can no longer adjust, improve or publish anything new.` : 'You can no longer adjust, improve or publish anything new.'],
+        ['You can come back anytime', 'Subscribe again and continue from where you stopped: adjustments, improvements and publishing.'],
+      ]
+    : compra
+      ? [
+        ['O dinheiro volta inteiro', 'Devolvemos tudo o que você pagou, na mesma forma de pagamento. O estorno pode levar alguns dias para aparecer na fatura.'],
+        ['O que você construiu é seu', 'Os arquivos ficam no seu computador, na pasta Atlas › Obras, e no seu GitHub. Ninguém apaga.'],
+        ['Ele não vai para o ar', 'A publicação só libera a partir do 8º dia, com a assinatura paga. Como você desistiu antes disso, o sistema fica guardado, sem publicar.'],
+        ['O Atlas para de construir agora', 'No seu computador, o Atlas deixa de construir e de ajustar o seu sistema.'],
+        ['Dá para voltar quando quiser', 'É só assinar de novo e continuar de onde parou: ajustes, melhorias e a publicação.'],
+      ]
+      : [
+        ['A cobrança para', ate ? `Você usa o Atlas até ${ate}, o fim do período que já pagou. Não vamos cobrar mais nada.` : 'Não vamos cobrar mais nada. A sua licença foi encerrada agora.'],
+        ['O que você construiu é seu', 'Os arquivos ficam no seu computador, na pasta Atlas › Obras, e no seu GitHub. Ninguém apaga.'],
+        ['O que já está no ar continua no ar', 'Os seus clientes seguem usando. A sua área de dono mostra um aviso e, 30 dias depois do fim, fica só para consulta.'],
+        ['O Atlas para de construir', ate ? `Depois de ${ate}, não dá para ajustar, melhorar nem publicar coisa nova.` : 'Não dá mais para ajustar, melhorar nem publicar coisa nova.'],
+        ['Dá para voltar quando quiser', 'É só assinar de novo e continuar de onde parou: ajustes, melhorias e publicações.'],
+      ]
+  const titulo = en ? (compra ? 'Your purchase was cancelled' : 'Your subscription was cancelled') : compra ? 'A sua compra foi cancelada' : 'A sua assinatura foi cancelada'
+  const abre = en
+    ? `${nome ? `Hi, ${nome}. ` : ''}Done: ${compra ? 'your purchase is cancelled' : 'your subscription is cancelled'}, as you asked. Here is what happens now, in writing.`
+    : `${nome ? `Oi, ${nome}. ` : ''}Pronto: ${compra ? 'a sua compra foi cancelada' : 'a sua assinatura foi cancelada'}, como você pediu. Aqui está, por escrito, o que acontece agora.`
+  const fecha = en ? 'If it was not you who cancelled, sign in to your account on the Atlas website and check.' : 'Se não foi você quem cancelou, entre na sua conta no site do Atlas e confira.'
+  const html = moldura({
+    titulo, subtitulo: abre, preheader: en ? 'What happens to what you built.' : 'O que acontece com o que você construiu.', ...(en ? { lang: 'en' } : {}),
+    corpo: [...itens.map(([t, x]) => caixa(t, [x])), `<p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">${esc(fecha)}</p>`].join(''),
+  })
+  return {
+    assunto: en ? (compra ? 'Your Atlas purchase was cancelled' : 'Your Atlas subscription was cancelled') : compra ? 'A sua compra do Atlas foi cancelada' : 'A sua assinatura do Atlas foi cancelada',
+    texto: [abre, '', ...itens.flatMap(([t, x]) => [`${t}.`, x, '']), fecha, '', 'Atlas'].join('\n'),
     html,
   }
 }

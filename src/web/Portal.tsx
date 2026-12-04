@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useId } from 'react'
 import { AVISO_EMAIL } from '../ui/aviso-email'
 import { CampoFalado, Icone } from '../ui'
 import { Monograma, NomeAtlas } from '../marca/Marca'
@@ -208,70 +208,120 @@ function ContaTela({ api, obras, conta, erro, recarregar, onExcluida }: { api: P
   )
 }
 
-/** Cancelar compra (7 dias) e cancelar mensalidade (sem fidelidade), sempre com uma confirmação antes. */
+/** Ícones de traço das bolinhas do cancelamento (nunca emoji). */
+const TRACOS_CANCELAR = {
+  volta: <><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 5v4h4" /></>,
+  pasta: <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />,
+  trava: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></>,
+  pausa: <><circle cx="12" cy="12" r="8.5" /><path d="M10 9v6M14 9v6" /></>,
+  seta: <><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>,
+  cal: <><rect x="4" y="5.5" width="16" height="14" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></>,
+  globo: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17" /></>,
+}
+function ItemCancelar({ icone, titulo, children }: { icone: keyof typeof TRACOS_CANCELAR; titulo: string; children: React.ReactNode }) {
+  return (
+    <div className="p-cn-item">
+      <span className="p-cn-bola" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">{TRACOS_CANCELAR[icone]}</svg></span>
+      <div><b>{titulo}</b><p className="c-mute">{children}</p></div>
+    </div>
+  )
+}
+
+/** Cancelar compra (7 dias) e cancelar a assinatura (sem fidelidade). Protótipo aprovado pelo Luiz em 04/12/2026: a confirmação
+ *  diz o que acontece com o que o cliente construiu, não pergunta o motivo e pede o e-mail da conta. */
 function Cancelamentos({ api, conta, recarregar }: { api: PortalApi; conta: ContaPortal; recarregar: () => Promise<void> }) {
   const { licenca: l } = conta
   const [pedindo, setPedindo] = useState<'compra' | 'mensalidade' | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const [feito, setFeito] = useState('')
+  const [email, setEmail] = useState('')
+  const idEmail = useId()
 
   if (l.status === 'cancelada' && !feito) {
-    return <section className="p-card" aria-labelledby="p-cn"><span className="v-mono p-rotulo" id="p-cn">Cancelamento</span><p className="p-p c-mute">Essa licença está cancelada.</p></section>
+    return <section className="p-card" aria-labelledby="p-cn"><span className="v-mono p-rotulo" id="p-cn">Cancelamento</span><p className="p-p c-mute">Essa licença está cancelada. O que você construiu continua seu, na pasta Atlas › Obras do seu computador e no seu GitHub. Para continuar de onde parou, é só assinar de novo.</p></section>
   }
   if (!l.pode_cancelar_compra && !l.pode_cancelar_mensalidade && !feito) return null
 
+  const abrir = (qual: 'compra' | 'mensalidade') => { setPedindo(qual); setErro(''); setEmail('') }
   const confirmar = async () => {
     if (!pedindo) return
-    setErro(''); setOcupado(true)
+    setErro('')
+    const digitado = email.trim().toLowerCase()
+    if (digitado !== conta.perfil.email.trim().toLowerCase()) return setErro('O e-mail digitado não é o desta conta. Confira e digite de novo.')
+    setOcupado(true)
+    const escrito = ' Mandamos um e-mail com tudo isto por escrito.'
     if (pedindo === 'compra') {
-      const r = await api.cancelarCompra()
+      const r = await api.cancelarCompra(digitado)
       setOcupado(false)
       if (!r.ok) return setErro(r.mensagem)
-      setFeito('Compra cancelada. Devolvemos o que você pagou, na mesma forma de pagamento. O estorno pode levar alguns dias para aparecer na fatura ou no extrato.')
+      setFeito(`Compra cancelada. Devolvemos o que você pagou, na mesma forma de pagamento. O estorno pode levar alguns dias para aparecer na fatura ou no extrato. O que você construiu continua seu, na pasta Atlas › Obras do seu computador e no seu GitHub.${escrito}`)
     } else {
-      const r = await api.cancelarMensalidade()
+      const r = await api.cancelarMensalidade(digitado)
       setOcupado(false)
       if (!r.ok) return setErro(r.mensagem)
-      setFeito(`Mensalidade cancelada. Não vamos cobrar mais. Sua licença continua valendo até ${dia(r.encerra_em)}.`)
+      setFeito(`Assinatura cancelada. Não vamos cobrar mais. Sua licença continua valendo até ${dia(r.encerra_em)}. O que você construiu continua seu, e você pode voltar quando quiser.${escrito}`)
     }
     setPedindo(null)
     void recarregar()
   }
+  const ate = dia(l.proxima_cobranca_em)
+  const titulo = pedindo === 'compra' ? 'Desistir da compra' : 'Cancelar a assinatura'
 
   return (
     <section className="p-card" aria-labelledby="p-cn">
       <span className="v-mono p-rotulo" id="p-cn">Cancelamento</span>
       {feito && <p className="p-liberada" role="status">{feito}</p>}
-      {l.pode_cancelar_compra && !feito && (
+      {l.pode_cancelar_compra && !feito && pedindo !== 'compra' && (
         <div className="p-cancela">
           <div className="p-cancela-txt">
             <b>Desistir da compra</b>
             <span className="c-mute">Você tem 7 dias para desistir, sem dar explicação (Código de Defesa do Consumidor, art. 49). Prazo até {dia(l.arrependimento_ate)}. Devolvemos tudo o que você pagou.</span>
           </div>
-          {pedindo !== 'compra' && <button type="button" className="p-botao p-botao--perigo" onClick={() => { setPedindo('compra'); setErro('') }}>Cancelar a compra</button>}
+          <button type="button" className="p-botao p-botao--perigo" onClick={() => abrir('compra')}>Cancelar a compra</button>
         </div>
       )}
-      {l.pode_cancelar_mensalidade && !feito && (
+      {l.pode_cancelar_mensalidade && !feito && pedindo !== 'mensalidade' && (
         <div className="p-cancela">
           <div className="p-cancela-txt">
-            <b>Cancelar a mensalidade</b>
-            <span className="c-mute">Sem fidelidade e sem multa. Paramos de cobrar e a licença vale até o fim do período que você já pagou. As suas obras continuam sendo suas, no seu GitHub.</span>
+            <b>Cancelar a assinatura</b>
+            <span className="c-mute">Sem fidelidade e sem multa, quando você quiser. Paramos de cobrar e a licença vale até o fim do período que você já pagou. As suas obras continuam sendo suas, no seu GitHub.</span>
           </div>
-          {pedindo !== 'mensalidade' && <button type="button" className="p-botao" onClick={() => { setPedindo('mensalidade'); setErro('') }}>Cancelar a mensalidade</button>}
+          <button type="button" className="p-botao" onClick={() => abrir('mensalidade')}>Cancelar a assinatura</button>
         </div>
       )}
       {pedindo && (
-        <div className="p-confirma" role="alertdialog" aria-label="Confirmar cancelamento">
-          <b>{pedindo === 'compra' ? 'Tem certeza que quer desistir da compra?' : 'Tem certeza que quer cancelar a mensalidade?'}</b>
-          <span className="c-mute">{pedindo === 'compra' ? 'A licença é encerrada agora e o dinheiro volta para você.' : 'Isso não pode ser desfeito por aqui.'}</span>
-          <div className="p-linha">
-            <button type="button" className="p-botao p-botao--perigo" disabled={ocupado} onClick={confirmar}>{ocupado ? 'Um instante…' : 'Sim, cancelar'}</button>
-            <button type="button" className="p-link" onClick={() => setPedindo(null)}>Não, voltar</button>
+        <div className="p-confirma p-cn" role="alertdialog" aria-label={titulo}>
+          <b className="p-cn-titulo">{titulo}</b>
+          <span className="c-mute">{pedindo === 'compra' ? 'Você pode desistir quando quiser, sem explicar por quê. Veja o que acontece:' : 'Sem multa e sem fidelidade. Você pode cancelar quando quiser, sem explicar por quê. Veja o que acontece:'}</span>
+          <div className="p-cn-lista">
+            {pedindo === 'compra' ? <>
+              <ItemCancelar icone="volta" titulo="O dinheiro volta inteiro">Devolvemos tudo o que você pagou, na mesma forma de pagamento.</ItemCancelar>
+              <ItemCancelar icone="pasta" titulo="O que você construiu é seu">Os arquivos ficam no seu computador, na pasta <b>Atlas › Obras</b>, e no seu GitHub. Ninguém apaga.</ItemCancelar>
+              <ItemCancelar icone="trava" titulo="Ele não vai para o ar">A publicação só libera a partir do 8º dia, com a assinatura paga. Desistindo agora, o sistema fica guardado, sem publicar.</ItemCancelar>
+              <ItemCancelar icone="pausa" titulo="O Atlas para de construir agora">No seu computador, o Atlas deixa de construir e de ajustar o seu sistema.</ItemCancelar>
+              <ItemCancelar icone="seta" titulo="Dá para voltar quando quiser">Assinou de novo, continua de onde parou: ajustes, melhorias e a publicação.</ItemCancelar>
+            </> : <>
+              <ItemCancelar icone="cal" titulo="A cobrança para">{ate ? <>Você usa o Atlas até <b>{ate}</b>, o fim do período que já pagou. Depois disso não cobramos mais nada.</> : 'Não cobramos mais nada. Você usa o Atlas até o fim do período que já pagou.'}</ItemCancelar>
+              <ItemCancelar icone="pasta" titulo="O que você construiu é seu">Os arquivos ficam no seu computador, na pasta <b>Atlas › Obras</b>, e no seu GitHub. Ninguém apaga.</ItemCancelar>
+              <ItemCancelar icone="globo" titulo="O que já está no ar continua no ar">Os seus clientes seguem usando. A sua área de dono mostra um aviso e, 30 dias depois do fim, fica só para consulta.</ItemCancelar>
+              <ItemCancelar icone="pausa" titulo="O Atlas para de construir">{ate ? `Depois de ${ate}, não dá para ajustar, melhorar nem publicar coisa nova.` : 'Depois do fim do período pago, não dá para ajustar, melhorar nem publicar coisa nova.'}</ItemCancelar>
+              <ItemCancelar icone="seta" titulo="Dá para voltar quando quiser">Assinou de novo, continua de onde parou: ajustes, melhorias e publicações.</ItemCancelar>
+            </>}
           </div>
+          <div className="p-cn-confirmar">
+            <span className="v-mono p-rotulo">Para confirmar</span>
+            <label htmlFor={idEmail}><b>Digite o e-mail da sua conta</b></label>
+            <input id={idEmail} className="p-cn-campo" type="email" autoComplete="email" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@suaempresa.com.br" />
+            <span className="c-mute">É só para ter certeza de que é você. Não perguntamos o motivo.</span>
+            {erro && <span role="alert" className="v-erro">{erro}</span>}
+            <button type="button" className="p-botao p-botao--perigo p-cn-botao" disabled={ocupado} onClick={confirmar}>{ocupado ? 'Um instante…' : titulo}</button>
+            <button type="button" className="v-acao p-cn-botao" onClick={() => setPedindo(null)}>Não quero cancelar: voltar</button>
+          </div>
+          <span className="c-mute p-cn-nota">Depois de confirmar, você recebe um e-mail com tudo isto por escrito.</span>
         </div>
       )}
-      {erro && <span role="alert" className="v-erro">{erro}</span>}
+      {!pedindo && erro && <span role="alert" className="v-erro">{erro}</span>}
     </section>
   )
 }

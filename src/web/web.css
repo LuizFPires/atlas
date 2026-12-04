@@ -519,3 +519,17 @@
   .v-eq-pizza { max-width: 300px; }
   .v-eq-texto h2 { font-size: 32px; }
 }
+
+/* Confirmação do cancelamento (protótipo aprovado em 04/12/2026): o que acontece, o e-mail da conta e os dois botões. */
+.p-cn { border-color: var(--line); gap: 14px; }
+.p-cn-titulo { font-size: 22px; line-height: 1.15; }
+.p-cn-lista { display: flex; flex-direction: column; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.p-cn-item { display: flex; gap: 12px; align-items: flex-start; }
+.p-cn-item p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; }
+.p-cn-item p b { color: var(--text); }
+.p-cn-bola { flex: none; width: 32px; height: 32px; border-radius: 16px; background: var(--lime); color: #141619; display: grid; place-items: center; }
+.p-cn-confirmar { display: flex; flex-direction: column; gap: 10px; background: var(--soft); border: 1px solid var(--lime); border-radius: 16px; padding: 16px; }
+.p-cn-campo { height: 52px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); color: var(--text); padding: 0 14px; font: inherit; font-size: 16px; }
+.p-cn-campo:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.p-cn-botao { min-height: 52px; width: 100%; max-width: 100%; justify-content: center; }
+.p-cn-nota { text-align: center; font-size: 13px; }

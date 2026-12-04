@@ -20,6 +20,8 @@ export interface DepsPortal extends DepsPagamento, DepsCadastro {
   autenticarPortal: (jwt: string) => Promise<IdentidadePortal | null>
   /** LGPD: apaga o usuário do Supabase Auth (login + sessões). Produção: DELETE /auth/v1/admin/users/<id> com a service_role. Falhou = lança. */
   removerUsuarioAuth: (authUserId: string) => Promise<void>
+  /** Luiz (04/12/2026): confirma o cancelamento por e-mail, com o que acontece com o que o cliente construiu. Falhar não desfaz nada. */
+  enviarCancelamento?: (email: string, d: { tipo: 'compra' | 'mensalidade'; nome: string; encerra_em: Date | null; idioma?: 'en' }) => Promise<void>
 }
 
 const norm = (e: string) => e.trim().toLowerCase()
@@ -249,9 +251,13 @@ export async function reenviarAcesso(d: DepsPortal, jwt: string) {
  * O e-mail usado é o do cliente LOGADO (nunca o do corpo) e o estorno sai da conta Stripe do próprio cliente (M3).
  * Exige `confirmar: true` explícito: um clique perdido não devolve nem cancela nada.
  */
-export async function cancelarPeloPortal(d: DepsPortal, jwt: string, tipo: 'compra' | 'mensalidade', confirmar: unknown) {
+export async function cancelarPeloPortal(d: DepsPortal, jwt: string, tipo: 'compra' | 'mensalidade', confirmar: unknown, emailConfirmacao?: unknown) {
   const { cliente } = await clienteLogado(d, jwt)
   if (confirmar !== true) throw new ErroRegra('confirmacao_necessaria', 'Confirme que você quer mesmo cancelar.', 400)
+  // O e-mail digitado na tela só confere que é a própria pessoa (não escolhe quem cancela: é sempre o dono do login).
+  if (emailConfirmacao !== undefined && (typeof emailConfirmacao !== 'string' || norm(emailConfirmacao) !== norm(cliente.email_compra))) {
+    throw new ErroRegra('email_nao_confere', 'O e-mail digitado não é o desta conta. Confira e digite de novo.', 400)
+  }
   if (!(await d.store.tentarEvento(`portal:cancelar:${cliente.id}`, 5, 60 * 60_000, d.agora()))) {
     throw new ErroRegra('muitas_solicitacoes', 'Muitas tentativas. Espere um pouco e olhe a sua conta.', 429)
   }
@@ -259,7 +265,13 @@ export async function cancelarPeloPortal(d: DepsPortal, jwt: string, tipo: 'comp
     const l = await d.store.licencaDoCliente(cliente.id)
     if (l) await soltarTrocaAntesDeCancelar(d, l)
   }
-  return tipo === 'compra' ? cancelarCompra(d, cliente.email_compra) : cancelarMensalidade(d, cliente.email_compra)
+  const r = tipo === 'compra' ? await cancelarCompra(d, cliente.email_compra) : await cancelarMensalidade(d, cliente.email_compra)
+  try {
+    const lic = await d.store.licencaDoCliente(cliente.id)
+    const idioma = lic ? await d.store.idiomaDaLicenca(lic.id) : null
+    await d.enviarCancelamento?.(cliente.email_compra, { tipo, nome: cliente.nome_tratamento, encerra_em: 'encerra_em' in r ? r.encerra_em : null, ...(idioma === 'en' ? { idioma } : {}) })
+  } catch { /* o cancelamento já valeu; o e-mail é só a confirmação */ }
+  return r
 }
 
 /**
