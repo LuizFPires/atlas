@@ -29,8 +29,16 @@ const { criarAtualizador, PRIMEIRA_CONFERENCIA_MS, INTERVALO_CONFERENCIA_MS } = 
 const { criarSocorro } = require('./adaptadores/socorro-inicio.cjs')
 // Endereço do servidor do Atlas: vem do config.json gravado na hora de empacotar (scripts/gerar-config-app.mjs).
 // ATLAS_API_URL (ambiente) continua valendo no desenvolvimento. Sem nenhum dos dois, licença e kit negam (falha fechada).
-if (!process.env.ATLAS_API_URL) {
-  try { const c = require('./config.json'); if (c && typeof c.api === 'string') process.env.ATLAS_API_URL = c.api } catch { /* sem config */ }
+// Contra pirataria (04/12/2026): no Atlas INSTALADO as variáveis de ambiente não trocam o servidor nem apontam um kit do disco
+// (servidor-endereco.cjs). Quem lê process.env.ATLAS_API_URL daqui para baixo já recebe o endereço certo, ou nenhum.
+{
+  let configDoApp = null
+  try { configDoApp = require('./config.json') } catch { /* sem config */ }
+  // Se este arquivo faltar numa versão quebrada, o Atlas ainda abre (o socorro logo abaixo busca a correção): vale só o config.
+  let destino = { api: configDoApp && typeof configDoApp.api === 'string' && /^https:\/\//.test(configDoApp.api) ? configDoApp.api : null, kitLocal: null }
+  try { destino = require('./adaptadores/servidor-endereco.cjs').enderecoDoServidor({ empacotado: app.isPackaged, ambiente: process.env, config: configDoApp }) } catch { /* fica o config */ }
+  if (destino.api) process.env.ATLAS_API_URL = destino.api; else delete process.env.ATLAS_API_URL
+  if (destino.kitLocal) process.env.ATLAS_KIT_PLUGIN = destino.kitLocal; else delete process.env.ATLAS_KIT_PLUGIN
 }
 const cofre = criarCofre()
 // Atualização automática (atualizador.cjs): Atlas instalado no Windows ou no Mac. Confere 10 s depois de abrir e a cada 2 min;

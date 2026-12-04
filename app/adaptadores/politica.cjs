@@ -41,28 +41,56 @@ function politicaDoJson(j) {
 }
 
 // ── Camada 4: sinais no código (determinístico, sem IA) ─────────────────────────────────────────────────────────────────────
-const PACOTES = [/^@anthropic-ai\/claude-code$/, /^@anthropic-ai\/claude-agent-sdk$/, /^@anthropic-ai\/claude-code-sdk$/, /^@openai\/codex/, /^aider/, /^@?openhands/, /^gpt-engineer/, /^@?smol-ai\/developer/]
+// Rodada contra pirataria (04/12/2026): a lista só via UM jeito de escrever. Agora cobre os disfarces mais prováveis: o comando numa
+// frase só, pelo npx, com os argumentos numa variável, em Python, em script de terminal, no Dockerfile, numa ação do GitHub, em
+// qualquer pasta da obra, e os outros agentes que programam (Codex, Gemini CLI, opencode, aider…). O SDK comum (chatbot) continua
+// NÃO sendo sinal. É uma rede a mais: quem decide de verdade é o porteiro (camadas 2 e 3) e o embargo no servidor (camada 5).
+const AGENTES = 'claude|codex|gemini|opencode|aider|goose|cursor-agent|qwen|crush|amp'
+const PACOTES = [/^@anthropic-ai\/claude-code$/, /^@anthropic-ai\/claude-agent-sdk$/, /^@anthropic-ai\/claude-code-sdk$/, /^@openai\/codex/, /^aider/, /^@?openhands/, /^gpt-engineer/, /^@?smol-ai\/developer/,
+  /^@google\/gemini-cli$/, /^opencode-ai$/, /^@sourcegraph\/amp$/, /^@continuedev\/cli$/, /^cline$/, /^open-interpreter/]
+const RODA_CLAUDE = 'O sistema roda o Claude Code para programar'
+const RODA_AGENTE = 'O sistema roda um agente que programa'
+const USA_KIT = 'O sistema usa o kit de agentes que programam'
+/** Em arquivos de código (js/ts/py). */
 const TRECHOS = [
-  { re: /["'`]claude["'`]\s*,\s*\[[^\]]*["'`]-p["'`]/, sinal: 'O sistema roda o Claude Code para programar' },
-  { re: /\bclaude\s+(-p|--print)\b[^\n]{0,80}--(permission-mode|dangerously-skip-permissions|allowedTools)/, sinal: 'O sistema roda o Claude Code para programar' },
-  { re: /\bfrom\s+["']@anthropic-ai\/claude-(agent|code)-sdk["']|require\(\s*["']@anthropic-ai\/claude-(agent|code)-sdk["']\s*\)/, sinal: 'O sistema usa o kit de agentes que programam' },
-  { re: /\bcodex\s+exec\b/, sinal: 'O sistema roda um agente que programa' },
+  { re: /["'`]claude["'`]\s*,\s*\[[^\]]*["'`]-p["'`]/, sinal: RODA_CLAUDE },
+  { re: /\bclaude\s+(-p|--print)\b[^\n]{0,80}--(permission-mode|dangerously-skip-permissions|allowedTools)/, sinal: RODA_CLAUDE },
+  { re: /\bfrom\s+["']@anthropic-ai\/claude-(agent|code)-sdk["']|require\(\s*["']@anthropic-ai\/claude-(agent|code)-sdk["']\s*\)/, sinal: USA_KIT },
+  { re: /\bcodex\s+exec\b/, sinal: RODA_AGENTE },
+  // Qualquer jeito de MANDAR RODAR o programa de um agente: spawn('claude', args), exec(`claude -p …`), subprocess.run(['aider', …]).
+  { re: new RegExp(`\\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync|execa|run|Popen|call|check_output|check_call|system)\\w*\\s*\\(\\s*[\\[(]?\\s*["'\`](?:npx\\s+(?:-y\\s+)?)?(?:${AGENTES})(?:\\.cmd|\\.exe)?(?=["'\`\\s])`), sinal: RODA_AGENTE },
+  // O pacote do agente citado dentro do código (npx, import dinâmico, instalação em tempo de execução).
+  { re: /@anthropic-ai\/claude-(?:code|agent-sdk|code-sdk)\b|@openai\/codex\b|@google\/gemini-cli\b|\bopencode-ai\b/, sinal: USA_KIT },
+  { re: /\b(?:from|import)\s+claude_(?:agent|code)_sdk\b/, sinal: USA_KIT },
 ]
-const PASTAS_CODIGO = ['src', 'app', 'api', 'server', 'lib', 'supabase/functions', 'functions', 'scripts']
+/** Em script de terminal, Dockerfile e fluxo do GitHub: o comando aparece solto na linha. */
+const TRECHOS_TERMINAL = [
+  { re: new RegExp(`(?:^|[;&|]|\\bRUN\\b|\\brun:)\\s*(?:npx\\s+(?:-y\\s+)?)?(?:${AGENTES})\\s+(?:-p|--print|exec|run|--message|--yes|--yolo)\\b`, 'm'), sinal: RODA_AGENTE },
+  { re: /@anthropic-ai\/claude-code\b|@openai\/codex\b|@google\/gemini-cli\b|\bopencode-ai\b|\baider-chat\b/, sinal: USA_KIT },
+  { re: /\buses:\s*(?:anthropics\/claude-code(?:-base)?-action|openai\/codex-action)\b/, sinal: RODA_AGENTE },
+]
+/** Listas de pacotes do Python. */
+const RE_PYTHON = /\b(?:claude-agent-sdk|claude-code-sdk|aider-chat|open-interpreter|gpt-engineer)\b/
 const EXT = /\.(c|m)?(j|t)sx?$|\.py$/
+const TERMINAL = /\.(sh|bash|zsh|ps1|bat|cmd)$|^Dockerfile(\..+)?$|\.dockerfile$|\.ya?ml$/i
+const LISTA_PYTHON = /^(requirements[\w.-]*\.txt|pyproject\.toml|Pipfile|setup\.py|setup\.cfg)$/
+/** Pastas que não são o código do sistema (dependências, saída de build, coisas do Atlas e do cliente, documentação). */
+const FORA = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', 'docs', 'prototipo', 'posobra', 'arquivos-do-cliente', 'estilo', '__pycache__', 'venv'])
 
-function* arquivosDeCodigo(raizObra, limite = 3000) {
+function* arquivosDeCodigo(raizObra, limite = 4000) {
   let n = 0
-  const pilha = PASTAS_CODIGO.map((p) => path.join(raizObra, p)).filter((p) => { try { return fs.lstatSync(p).isDirectory() } catch { return false } })
+  const pilha = [raizObra]
   while (pilha.length && n < limite) {
     const dir = pilha.pop()
     let itens = []
     try { itens = fs.readdirSync(dir, { withFileTypes: true }) } catch { continue }
     for (const it of itens) {
-      if (it.isSymbolicLink() || it.name === 'node_modules' || it.name.startsWith('.')) continue
+      if (it.isSymbolicLink() || FORA.has(it.name)) continue
+      // Pastas escondidas ficam de fora, menos os fluxos do GitHub (é onde uma ação que programa se esconde).
+      if (it.name.startsWith('.') && !(it.isDirectory() && it.name === '.github')) continue
       const p = path.join(dir, it.name)
       if (it.isDirectory()) pilha.push(p)
-      else if (it.isFile() && EXT.test(it.name)) { n++; yield p }
+      else if (it.isFile() && (EXT.test(it.name) || TERMINAL.test(it.name) || LISTA_PYTHON.test(it.name))) { n++; yield p }
     }
   }
 }
@@ -78,7 +106,9 @@ function sinaisNoCodigo(raizObra) {
   for (const arq of arquivosDeCodigo(raizObra)) {
     let t = ''
     try { const st = fs.statSync(arq); if (st.size > 400_000) continue; t = fs.readFileSync(arq, 'utf8') } catch { continue }
-    for (const { re, sinal } of TRECHOS) if (re.test(t)) sinais.add(sinal)
+    const nome = path.basename(arq)
+    if (LISTA_PYTHON.test(nome)) { if (RE_PYTHON.test(t)) sinais.add(USA_KIT) }
+    else for (const { re, sinal } of (EXT.test(nome) ? TRECHOS : TRECHOS_TERMINAL)) if (re.test(t)) sinais.add(sinal)
     if (sinais.size >= 3) break
   }
   return [...sinais]
