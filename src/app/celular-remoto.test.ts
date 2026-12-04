@@ -402,6 +402,26 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.aposLigar).toHaveBeenCalledWith(t.pasta)
   })
 
+  // Luiz (03/12/2026): Supabase sem criar chave, também pelo celular: o notebook manda o endereço de entrada, a pessoa entra no
+  // site pelo próprio celular e digita o código curto; o notebook confere e guarda a chave.
+  test('Supabase pelo celular sem chave: "entrar" publica o endereço; código errado vira frase de leigo; código certo liga', async () => {
+    const t = await completo()
+    const URL_ENTRAR = 'https://supabase.com/dashboard/cli/login?session_id=11111111-2222-4333-8444-555555555555&token_name=atlas_x_1&public_key=04ab'
+    const contas = { ...t.contas, aposLigar: t.aposLigar, supabaseEndereco: async () => URL_ENTRAR, supabaseCodigo: async (c: string) => (c === 'ab12cd34' ? (await t.contas.chaveSupabase('sbp_' + 'a'.repeat(40)), { ok: true as const }) : { ok: false as const, motivo: 'codigo' as const }) }
+    const fila = [[ped(1, 'chave_conta', { conta: 'supabase', etapa: 'entrar' })], [ped(2, 'chave_conta', { conta: 'supabase', etapa: 'codigo', codigo: 'errado00' })], [ped(3, 'chave_conta', { conta: 'supabase', etapa: 'codigo', codigo: 'ab12cd34' })]]
+    const ex = criarExecutorRemoto({ ...t.pontes, contas }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    expect(t.notebooks.at(-1)!.supabase).toEqual({ url: URL_ENTRAR })
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro', mensagem: expect.stringMatching(/não reconheceu esse código/) }))
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    expect((await t.contas.situacao()).supabase.ligado).toBe(true)
+    await ex.publicarNotebook(true)
+    expect(t.notebooks.at(-1)!.supabase).toBeUndefined()
+  })
+
   test('Fly.io pelo celular (29/11/2026): a chave chega cifrada e liga; o notebook conta ao celular que a obra pediu o Fly.io até ligar', async () => {
     localStorage.setItem('atlas.contas.pedidas', JSON.stringify(['fly']))
     const t = await completo()

@@ -4,7 +4,7 @@ import { Botao, Icone } from '../ui'
 import { textoDaTrava, comMotivo } from './explicar-trava'
 import { palavras } from './plataforma'
 import { paginaSupabase } from './ligar-passo'
-import { PassoSupabase, PlanoB, ValidadeCodigo } from './LigarContas'
+import { EntrarSupabase, PassoSupabase, PlanoB, ValidadeCodigo } from './LigarContas'
 import type { Retangulo } from './ponte-navegador'
 import { chaveFlyValida, chavePagamentoDe, type ContaLigavel, type Gateway, type PonteLigarContas } from './ponte-ligar-contas'
 import './ligar-contas.css'
@@ -34,6 +34,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
   const [chave, setChave] = useState('')
   const [aviso, setAviso] = useState('')
   const [testando, setTestando] = useState(false)
+  const [colarChave, setColarChave] = useState(false)
   // Fly.io: primeiro o cartão (o site pede), depois a chave.
   const [etapaFly, setEtapaFly] = useState<'cartao' | 'chave'>('cartao')
   useEffect(() => { onEstado?.(estado) }, [estado, onEstado])
@@ -55,7 +56,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     setAviso('')
     setEstado('esperando')
     setDesde(Date.now())
-    if (conta === 'supabase') { try { await ponte.abrirChaves(onde()) } catch { /* o plano B resolve */ } return }
+    if (conta === 'supabase') { setColarChave(false); try { await (ponte.supabaseEntrar ? ponte.supabaseEntrar(onde()) : ponte.abrirChaves(onde())) } catch { /* o plano B resolve */ } return }
     if (conta === 'asaas' || conta === 'stripe') { try { await ponte.abrirPagamento?.(conta, onde()) } catch { /* o plano B resolve */ } return }
     if (conta === 'fly') { setEtapaFly('cartao'); try { await ponte.abrirFly?.('cartao', onde()) } catch { /* o plano B resolve */ } return }
     setCodigo(null)
@@ -154,6 +155,11 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
           <span className="at-ativ__txt">A chave fica guardada {palavras().cofre}, nunca num arquivo.</span>
           <button type="button" className="at-ativ__link" onClick={() => { setEtapaFly('cartao'); void ponte.abrirFly?.('cartao', onde()).catch(() => {}) }}>← Voltar ao cartão</button>
           <PlanoB desde={desde} onAbrir={() => void ponte.siteFora('fly')} />
+        </>
+      ) : conta === 'supabase' && ponte.supabaseEntrar && ponte.supabaseCodigo && !colarChave ? (
+        <>
+          <EntrarSupabase ponte={ponte} idCampo="codigo-supabase-aqui" abrir={() => ponte.supabaseEntrar!(onde())} onLigado={() => onLigado(null)} onColarChave={() => { setColarChave(true); void ponte.abrirChaves(onde()).catch(() => {}) }} />
+          <PlanoB desde={desde} onAbrir={() => void ponte.supabaseEntrar!(null)} />
         </>
       ) : conta === 'supabase' ? (
         <>

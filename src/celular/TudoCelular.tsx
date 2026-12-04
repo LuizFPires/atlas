@@ -64,6 +64,9 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
   const [copiado, setCopiado] = useState(false)
   const idChave = useId()
   const idFly = useId()
+  const idCodSb = useId()
+  const [codSb, setCodSb] = useState('')
+  const [colarSb, setColarSb] = useState(false)
   const c = notebook?.contas
   const login = notebook?.login ?? null
   const mandarChave = async () => {
@@ -121,7 +124,20 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
           {c && (
             <section className="cel-cartao cel-contas__item" aria-label={NOME_CONTA.supabase}>
               <span className="cel-forte">{NOME_CONTA.supabase}</span>
-              {c.supabase.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada</span> : <>
+              {c.supabase.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada</span> : notebook?.entrarSupabase && !colarSb ? (
+                notebook.supabase ? <>
+                  <span className="cel-sub">1. Toque em “Entrar no Supabase” e entre na sua conta. 2. O site mostra um código curto. 3. Volte aqui, digite o código e mande. Você não cria chave nenhuma.</span>
+                  <a className="cel-botao cel-botao--sec" href={notebook.supabase.url} target="_blank" rel="noopener noreferrer">Entrar no Supabase ↗</a>
+                  <div className="cel-campo"><label htmlFor={idCodSb} className="cel-rotulo">Código do Supabase</label><input id={idCodSb} value={codSb} onChange={(e) => setCodSb(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} /></div>
+                  {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                  <button type="button" className="cel-botao" disabled={indo || !codSb.trim() || !ligado} onClick={() => void fazer('chave_conta', { conta: 'supabase', etapa: 'codigo', codigo: codSb.trim() }, 'Código enviado: o notebook está conferindo.').then(() => setCodSb(''))}>Mandar o código</button>
+                </> : <>
+                  <span className="cel-sub">Você entra na sua conta do Supabase pelo site e confirma um código curto. Não precisa criar chave.</span>
+                  {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                  <button type="button" className="cel-botao" disabled={indo || !ligado} onClick={() => void fazer('chave_conta', { conta: 'supabase', etapa: 'entrar' }, 'Pedido enviado: o botão de entrar aparece aqui.')}>Ligar o Supabase</button>
+                  <button type="button" className="cel-voltar" onClick={() => setColarSb(true)}>Prefiro colar uma chave</button>
+                </>
+              ) : <>
                 <span className="cel-sub">1. Abra o site e crie uma chave (Generate new token). 2. Copie e cole aqui. Ela vai trancada: só o seu notebook abre.</span>
                 <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_SUPABASE} target="_blank" rel="noopener noreferrer">Abrir o site do Supabase ↗</a>
                 <div className="cel-campo"><label htmlFor={idChave} className="cel-rotulo">Chave do Supabase</label><input id={idChave} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} placeholder="sbp_…" /></div>

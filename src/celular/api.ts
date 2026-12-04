@@ -316,6 +316,9 @@ export function lerNotebook(x: unknown): NotebookCelular | null {
     login: l && (l.conta === 'github' || l.conta === 'hosp') && typeof l.codigo === 'string' && /^[A-Z0-9-]{4,20}$/.test(l.codigo) ? { conta: l.conta, codigo: l.codigo } : null,
     loginErro: typeof o.loginErro === 'string' ? o.loginErro.slice(0, 200) : null,
     chave: lerChavePublica(o.chave),
+    // Supabase sem chave: só o endereço oficial de entrada passa (nunca um link qualquer vindo do servidor).
+    ...(o.entrarSupabase === true ? { entrarSupabase: true } : {}),
+    ...(o.supabase && typeof o.supabase === 'object' && typeof (o.supabase as { url?: unknown }).url === 'string' && /^https:\/\/supabase\.com\/dashboard\/cli\/login\?[A-Za-z0-9_=&%.-]{20,600}$/.test((o.supabase as { url: string }).url) ? { supabase: { url: (o.supabase as { url: string }).url } } : {}),
     tampa: typeof o.tampa === 'boolean' ? o.tampa : null,
     versao: typeof o.versao === 'string' && /^\d+\.\d+\.\d+$/.test(o.versao) ? o.versao : null,
     versaoNova: typeof o.versaoNova === 'string' && /^\d+\.\d+\.\d+$/.test(o.versaoNova) ? o.versaoNova : null,
