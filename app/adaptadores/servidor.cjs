@@ -57,13 +57,20 @@ function enderecoDaApi(bruto) {
 }
 
 /** `deps`: { api (string|null), buscar? (fetch) }. */
-function criarServidor({ api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, sessao = null } = {}) {
+function criarServidor({ api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, sessao = null, sinais = null } = {}) {
   // Número da sessão deste Atlas aberto (sorteado no main.cjs, só na memória): o servidor percebe a mesma licença em dois lugares.
   const comSessao = typeof sessao === 'string' && /^[0-9a-f]{16}$/.test(sessao)
   return {
     async postar(rota, corpo, cabecalhos) {
       if (typeof rota !== 'string' || !ROTAS.includes(rota)) throw new Error('rota-nao-permitida')
       if (corpo === null || typeof corpo !== 'object' || Array.isArray(corpo)) throw new Error('corpo-invalido')
+      // Ativação: os outros sinais do aparelho (sinais-aparelho.cjs) entram AQUI, no processo principal; o que a tela mandar
+      // nesse campo é descartado. Ler os sinais falhou = lista vazia, e a ativação segue igual.
+      if (rota === '/ativar/confirmar' && typeof sinais === 'function') {
+        let lista = []
+        try { const l = await sinais(); lista = (Array.isArray(l) ? l : []).filter((x) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)).slice(0, 4) } catch { lista = [] }
+        corpo = { ...corpo, sinais: lista }
+      }
       let texto
       try { texto = JSON.stringify(corpo) } catch { throw new Error('corpo-invalido') }
       const lim = LIMITES[rota] ?? { corpo: MAX_CORPO, resposta: MAX_RESPOSTA }

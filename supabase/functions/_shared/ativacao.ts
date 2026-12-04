@@ -16,6 +16,13 @@ const norm = (e: string) => e.trim().toLowerCase()
 
 /** HMAC do computador para o ledger de teste grátis (domínio 'dispositivo:'; sem o segredo não dá para reverter). */
 export const hashDispositivo = (d: Deps, computadorHash: string) => hmac(d.segredo, `dispositivo:${computadorHash}`)
+export const SINAIS_PARA_BARRAR = 2
+const SINAL_RE = /^[0-9a-f]{64}$/
+/** Até 4 sinais válidos (sha256 em hex, já feitos pelo app), sem repetir, como HMAC do domínio 'sinal:'. Lixo é ignorado. */
+export async function hashSinais(d: Deps, bruto: unknown): Promise<string[]> {
+  const validos = [...new Set((Array.isArray(bruto) ? bruto : []).filter((x): x is string => typeof x === 'string' && SINAL_RE.test(x)))].slice(0, 4)
+  return Promise.all(validos.map((x) => hmac(d.segredo, `sinal:${x}`)))
+}
 /** A trava "1 teste por computador" vale só para teste grátis de verdade: cortesia E origem degustacao. Compra nunca entra. */
 export const ehTesteGratis = (l: { tipo?: string; origem?: string | null }) => l.tipo === 'cortesia' && l.origem === 'degustacao'
 export const MSG_JA_TESTOU = 'Este computador já usou o teste grátis do Atlas. Para continuar por aqui, é só assinar; seu teste fica por conta da casa, mas o próximo é pago.'
@@ -101,7 +108,7 @@ export async function consumirCodigo(d: Deps, clienteId: string, finalidade: Fin
   await d.store.limparEventos(chave)
 }
 
-export async function confirmarAtivacao(d: Deps, a: { email: string; codigo: string; token: string; computador_hash: string }) {
+export async function confirmarAtivacao(d: Deps, a: { email: string; codigo: string; token: string; computador_hash: string; /** Outros sinais do aparelho, já embaralhados pelo app (até 4). Só valem para o teste grátis. */ sinais?: unknown }) {
   if (!HASH_RE.test(a.computador_hash)) throw new ErroRegra('computador_invalido', 'O Atlas deste computador mandou uma identificação que o servidor não reconhece. Atualize o Atlas e tente de novo.')
   const link = await validarLink(d, a.token)
   // Sem e-mail (veio pelo link, com o código automático): o dono é quem recebeu o link.
@@ -127,6 +134,18 @@ export async function confirmarAtivacao(d: Deps, a: { email: string; codigo: str
     await d.store.registrarBarradaDispositivo(dispositivo, d.agora()) // alimenta a auto-auditoria (bloco C)
     throw new ErroRegra('ja_testou_neste_computador', MSG_JA_TESTOU, 409)
   }
+  // Teste grátis repetido (04/12/2026): trocar o "número da máquina" é fácil. O app manda outros sinais do aparelho (placa,
+  // disco, série), já embaralhados; aqui viram HMAC, como o computador. DOIS sinais que outro teste já usou = mesmo aparelho.
+  // Um só não barra: há placas genéricas com o mesmo número em computadores diferentes.
+  const sinais = dispositivo ? await hashSinais(d, a.sinais) : []
+  if (!atual && sinais.length) {
+    let iguais = 0
+    for (const h of sinais) if (await d.store.computadorJaTestou(h, lic.id)) iguais++
+    if (iguais >= SINAIS_PARA_BARRAR) {
+      await d.store.registrarBarradaDispositivo(dispositivo!, d.agora())
+      throw new ErroRegra('ja_testou_neste_computador', MSG_JA_TESTOU, 409)
+    }
+  }
   await consumirCodigo(d, cliente.id, 'ativacao', a.codigo)
   await consumirLinkOuFalha(d, link.id)
   // Segredo da ativação: devolvido uma única vez ao app; no banco fica só o hash.
@@ -136,6 +155,8 @@ export async function confirmarAtivacao(d: Deps, a: { email: string; codigo: str
   else {
     if (dispositivo && !(await d.store.registrarDispositivoTeste(dispositivo, lic.id, d.agora()))) throw new ErroRegra('ja_testou_neste_computador', MSG_JA_TESTOU, 409)
     await d.store.inserirAtivacao(lic.id, a.computador_hash, d.agora(), tokenHash)
+    // Os sinais entram no mesmo registro do computador (o primeiro teste que usou fica dono; os outros só contam).
+    for (const h of sinais) await d.store.registrarDispositivoTeste(h, lic.id, d.agora()).catch(() => false)
   }
   // M31: o app passa a falar o idioma da licença (decidido na compra, fixo depois).
   const idioma = await d.store.idiomaDaLicenca(lic.id)

@@ -269,7 +269,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       case '/ativar/solicitar-codigo-link':
         return json(await solicitarCodigoPeloLink(ctx.deps, s('token'), ipDe(req)))
       case '/ativar/confirmar':
-        return json(await confirmarAtivacao(ctx.deps, { email: s('email'), codigo: s('codigo'), token: s('token'), computador_hash: s('computador_hash') }))
+        return json(await confirmarAtivacao(ctx.deps, { email: s('email'), codigo: s('codigo'), token: s('token'), computador_hash: s('computador_hash'), sinais: (b as Record<string, unknown>).sinais }))
       case '/trocar-computador/solicitar-codigo':
         return json(await solicitarCodigo(ctx.deps, s('email'), 'troca', ipDe(req)))
       case '/trocar-computador':

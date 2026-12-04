@@ -211,7 +211,10 @@ const nomes = criarNomes()
 const sessaoAtlas = crypto.randomBytes(8).toString('hex')
 const licenca = criarLicenca({ cofre, hashComputador: async () => hash(), chave: chaveServidor, exigirAssinatura: app.isPackaged, sessao: sessaoAtlas })
 void contatoDoDono() // já deixa o e-mail do dono à mão para a primeira obra
-const servidor = criarServidor({ sessao: sessaoAtlas })
+// Teste grátis repetido (04/12/2026): outros sinais do aparelho, embaralhados, lidos uma vez por abertura e só usados na ativação.
+let sinaisLidos = null
+const sinaisDoAparelho = () => (sinaisLidos ??= require('./adaptadores/sinais-aparelho.cjs').lerSinais({ rodar: (cmd, args, o) => rodarProcesso(cmd, args, { env: envMinimo(), timeoutMs: (o && o.timeoutMs) || 12_000 }) }))
+const servidor = criarServidor({ sessao: sessaoAtlas, sinais: () => sinaisDoAparelho() })
 const appPronto = require('./adaptadores/app-pronto.cjs').criarAppPronto({ raiz: obras.raiz(), obras, servidor, cofre, hash: () => hash() })
 // M65: o Atlas não constrói outro Atlas. O servidor é a fonte da verdade do embargo (sem kit, a linha não roda).
 const politica = require('./adaptadores/politica.cjs').criarPolitica({ raiz: obras.raiz(), cofre, hashComputador: async () => hash() })

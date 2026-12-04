@@ -38,7 +38,7 @@ test('a conferência de licença do processo principal também leva a sessão', 
 test('main.cjs: sorteia a sessão uma vez por abertura, na memória, e entrega aos dois', () => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8')
   assert.match(main, /const sessaoAtlas = crypto\.randomBytes\(8\)\.toString\('hex'\)/)
-  assert.match(main, /criarServidor\(\{ sessao: sessaoAtlas \}\)/)
+  assert.match(main, /criarServidor\(\{ sessao: sessaoAtlas[,} ]/)
   assert.match(main, /criarLicenca\(\{[^}]*sessao: sessaoAtlas/)
   assert.doesNotMatch(main, /sessaoAtlas[^\n]*(writeFile|cofre\.gravar)/)
   // a sessão nasce ANTES de quem usa (senão o Atlas nem abre: "Cannot access 'sessaoAtlas' before initialization")
