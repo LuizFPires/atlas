@@ -33,3 +33,17 @@ test('o app usa esta regra antes de qualquer outra coisa ler o endereço', () =>
   assert.ok(regra < primeiroUso, 'a regra vem antes de quem usa o endereço')
   assert.doesNotMatch(main, /if \(!process\.env\.ATLAS_API_URL\) \{/, 'a regra antiga (a variável ganha) saiu')
 })
+
+test('chave do servidor: instalado só aceita a gravada no pacote; estragada = sem chave', () => {
+  const { chaveDoServidor } = require('./servidor-endereco.cjs')
+  const boa = Buffer.alloc(32, 7).toString('base64')
+  assert.equal(chaveDoServidor({ empacotado: true, ambiente: { ATLAS_CHAVE_SERVIDOR: Buffer.alloc(32, 9).toString('base64') }, config: { chave: boa } }), boa)
+  for (const config of [null, {}, { chave: '' }, { chave: 'abc' }, { chave: 42 }]) assert.equal(chaveDoServidor({ empacotado: true, ambiente: { ATLAS_CHAVE_SERVIDOR: boa }, config }), null)
+  assert.equal(chaveDoServidor({ empacotado: false, ambiente: { ATLAS_CHAVE_SERVIDOR: boa }, config: null }), boa)
+})
+
+test('main.cjs: a licença recebe a chave e exige assinatura no instalado; o kit confere a licença antes', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8')
+  assert.match(main, /criarLicenca\(\{[^}]*chave: chaveServidor, exigirAssinatura: app\.isPackaged/)
+  assert.match(main, /criarKit\(\{.*licencaEmDia: app\.isPackaged \?/)
+})

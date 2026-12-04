@@ -31,12 +31,13 @@ const { criarSocorro } = require('./adaptadores/socorro-inicio.cjs')
 // ATLAS_API_URL (ambiente) continua valendo no desenvolvimento. Sem nenhum dos dois, licença e kit negam (falha fechada).
 // Contra pirataria (04/12/2026): no Atlas INSTALADO as variáveis de ambiente não trocam o servidor nem apontam um kit do disco
 // (servidor-endereco.cjs). Quem lê process.env.ATLAS_API_URL daqui para baixo já recebe o endereço certo, ou nenhum.
+let chaveServidor = null // chave pública do servidor (confere a assinatura do "licença em dia"); só a gravada no pacote
 {
   let configDoApp = null
   try { configDoApp = require('./config.json') } catch { /* sem config */ }
   // Se este arquivo faltar numa versão quebrada, o Atlas ainda abre (o socorro logo abaixo busca a correção): vale só o config.
   let destino = { api: configDoApp && typeof configDoApp.api === 'string' && /^https:\/\//.test(configDoApp.api) ? configDoApp.api : null, kitLocal: null }
-  try { destino = require('./adaptadores/servidor-endereco.cjs').enderecoDoServidor({ empacotado: app.isPackaged, ambiente: process.env, config: configDoApp }) } catch { /* fica o config */ }
+  try { const regra = require('./adaptadores/servidor-endereco.cjs'); const onde = { empacotado: app.isPackaged, ambiente: process.env, config: configDoApp }; destino = regra.enderecoDoServidor(onde); chaveServidor = regra.chaveDoServidor(onde) } catch { /* fica o config; sem chave, no instalado a licença nega */ }
   if (destino.api) process.env.ATLAS_API_URL = destino.api; else delete process.env.ATLAS_API_URL
   if (destino.kitLocal) process.env.ATLAS_KIT_PLUGIN = destino.kitLocal; else delete process.env.ATLAS_KIT_PLUGIN
 }
@@ -121,7 +122,7 @@ let planoClaude = null
 const estadoClaude = async () => { const e = await claude.estado(); if (e && (e.plano === 'pro' || e.plano === 'max')) planoClaude = e.plano; return e }
 const modos = criarModo({ raiz: obras.raiz() })
 // Kit por obra (PonteKit): plugin numa pasta temporária do app (fora da obra e do repositório), descartado ao fechar. Sem API configurada, vale ATLAS_KIT_PLUGIN.
-const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador: async () => hash() })
+const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador: async () => hash(), licencaEmDia: app.isPackaged ? async () => (await licenca.verificar()).ok : null })
 // Modelo do Claude: fixo (Opus 5.5; na construção, Sonnet no plano Pro). O cliente não escolhe (Luiz, 02/12/2026).
 const modelo = criarModelo()
 // Contas ligadas a este computador (tela C1): gh, Vercel e Supabase. A chave do Supabase fica só no cofre e chega à linha pelo ambiente.
@@ -205,7 +206,7 @@ const batismo = criarBatismo({ raiz: obras.raiz(), disparo: disparoLeve })
 const nomes = criarNomes()
 // Pós-obra: roda pela MESMA linha da obra (construcao.linha) e só com licença em dia, conferida AQUI no processo principal (token do cofre).
 // O endereço da API vem de ATLAS_API_URL (https); sem ele a licença nega (fail-closed) e o pós-obra não executa.
-const licenca = criarLicenca({ cofre, hashComputador: async () => hash() })
+const licenca = criarLicenca({ cofre, hashComputador: async () => hash(), chave: chaveServidor, exigirAssinatura: app.isPackaged })
 void contatoDoDono() // já deixa o e-mail do dono à mão para a primeira obra
 const servidor = criarServidor()
 const appPronto = require('./adaptadores/app-pronto.cjs').criarAppPronto({ raiz: obras.raiz(), obras, servidor, cofre, hash: () => hash() })
