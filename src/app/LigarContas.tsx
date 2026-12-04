@@ -294,7 +294,7 @@ export function EntrarSupabase({ ponte, abrir, onLigado, onColarChave, idCampo, 
   // O cliente só entra na conta (Luiz, 04/12/2026): o Atlas lê o código no site ao lado e liga sozinho. A tela pergunta de tempos
   // em tempos se já ligou; o campo do código fica como reserva (site aberto no navegador do computador, ou leitura que não achou).
   const ligou = useRef(onLigado)
-  ligou.current = onLigado
+  useEffect(() => { ligou.current = onLigado }, [onLigado])
   useEffect(() => {
     if (!ponte.supabaseSozinho) return
     let vivo = true
