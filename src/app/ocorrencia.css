@@ -35,3 +35,12 @@
 /* Eduardo (04/12/2026): enviar arquivo na própria tela de parada. */
 .at-oc__arquivo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 4px; font-size: 14px; color: var(--mute); }
 .at-oc__enviados { flex-basis: 100%; margin: 0; color: var(--text); }
+
+/* Detalhe técnico inteiro (Eduardo, 04/12/2026: o texto aparecia cortado e não havia como ler o resto). */
+.at-oc__inteiro { display: block; margin-top: 8px; }
+.at-oc__janela-fundo { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; padding: 24px; }
+.at-oc__janela { width: min(680px, 100%); max-height: min(80vh, 640px); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 18px; background: var(--card); border: 1px solid var(--card-b); color: var(--text); }
+.at-oc__janela b { font-size: 18px; }
+.at-oc__janela-nota { font-size: 13px; color: var(--mute); }
+.at-oc__janela p { margin: 0; flex: 1; min-height: 0; overflow-y: auto; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.at-oc__janela .at-botao { align-self: flex-end; }
