@@ -142,8 +142,12 @@ const MSG = {
   negado: 'Não foi possível liberar o kit agora. Confira a sua licença.',
 }
 
-/** `deps`: { dadosApp, cofre, hashComputador (async () => hex), api (string|null), buscar? (fetch) }. */
-function criarKit({ dadosApp, cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+/**
+ * `deps`: { dadosApp, cofre, hashComputador (async () => hex), api (string|null), buscar? (fetch), licencaEmDia? }.
+ * `licencaEmDia` (async () => boolean; Atlas instalado): a licença é conferida ANTES de pedir o kit, com a assinatura do servidor
+ * de verdade (licenca.cjs). Sem isso, um servidor falso com um kit copiado bastava para a obra começar.
+ */
+function criarKit({ dadosApp, cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), licencaEmDia = null }) {
   const base = path.join(dadosApp, 'kit-temp')
   const dirs = new Map() // obraId -> pasta do plugin (só memória)
   const nomeDir = (obraId) => crypto.createHash('sha256').update(`kit:${obraId}`).digest('hex').slice(0, 24)
@@ -193,6 +197,7 @@ function criarKit({ dadosApp, cofre, hashComputador, api = process.env.ATLAS_API
         if (g && typeof g.token === 'string' && g.token) ativ = { token: g.token, email: typeof g.email === 'string' ? g.email : '' }
       } catch { /* cofre indisponível = sem licença */ }
       if (!ativ) return { ok: false, mensagem: MSG.ativar }
+      if (licencaEmDia && !(await Promise.resolve().then(licencaEmDia).catch(() => false))) return { ok: false, mensagem: MSG.negado }
       let texto
       let ok
       // Servidor que pisca (sem internet por um instante, erro 5xx): tenta 3 vezes antes de parar a obra (27/11/2026).

@@ -10,6 +10,8 @@
 // apontando para o servidor de licenças, ativar o app e pedir uma mudança no pós-obra; licença em pausa => o pedido não executa.
 'use strict'
 
+const { confere, chaveValida } = require('./assinatura-servidor.cjs')
+
 const CHAVE_COFRE = 'atlas/dispositivo' // igual a CHAVE_COFRE de src/app/ativacao-api.ts
 const MAX_RESPOSTA = 20_000
 
@@ -21,8 +23,13 @@ function enderecoDaApi(bruto) {
   return u.toString().replace(/\/+$/, '')
 }
 
-/** `deps`: { cofre, hashComputador (async () => hex), api (string|null), buscar? (fetch) }. */
-function criarLicenca({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+/**
+ * `deps`: { cofre, hashComputador (async () => hex), api (string|null), buscar? (fetch), chave?, exigirAssinatura? }.
+ * `chave`: a chave pública do servidor embutida no pacote. Com ela, só libera resposta ASSINADA pelo servidor de verdade
+ * (assinatura-servidor.cjs). `exigirAssinatura` (Atlas instalado): sem chave válida, nega.
+ */
+function criarLicenca({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), chave = null, exigirAssinatura = false, agora = () => new Date() }) {
+  const comChave = chaveValida(chave)
   return {
     /** O e-mail da licença (o do dono): para criar o acesso dele ao sistema que publicou. null se não houver. */
     async email() {
@@ -45,11 +52,13 @@ function criarLicenca({ cofre, hashComputador, api = process.env.ATLAS_API_URL, 
       // Servidor que pisca (sem internet por um instante, erro 5xx) não é licença negada: tenta 3 vezes (27/11/2026).
       for (let i = 0; ; i++) {
         let r
+        let hash = ''
         try {
+          hash = await hashComputador()
           r = await buscar(`${base}/verificar`, {
             method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
             headers: { 'Content-Type': 'application/json', 'X-Atlas-Dispositivo': ativ.token },
-            body: JSON.stringify({ email: ativ.email, computador_hash: await hashComputador() }),
+            body: JSON.stringify({ email: ativ.email, computador_hash: hash }),
           })
         } catch { r = null }
         if (!r || (typeof r.status === 'number' && r.status >= 500)) {
@@ -62,7 +71,11 @@ function criarLicenca({ cofre, hashComputador, api = process.env.ATLAS_API_URL, 
         if (!r.ok || texto.length > MAX_RESPOSTA) return { ok: false, motivo: 'negado' }
         let d = null
         try { d = JSON.parse(texto) } catch { /* resposta estranha */ }
-        if (d && d.pode_construir === true && d.motivo === 'ok') return { ok: true }
+        if (d && d.pode_construir === true && d.motivo === 'ok') {
+          // Servidor falso responde "ok", mas não assina como o de verdade.
+          if (comChave ? !confere({ chave, resposta: d, hash, agora: agora() }) : exigirAssinatura) return { ok: false, motivo: 'negado' }
+          return { ok: true }
+        }
         return { ok: false, motivo: 'negado' }
       }
     },

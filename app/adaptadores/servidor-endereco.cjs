@@ -23,4 +23,12 @@ function enderecoDoServidor({ empacotado, ambiente = {}, config = null }) {
   return { api: https(ambiente.ATLAS_API_URL) || doConfig, kitLocal: typeof ambiente.ATLAS_KIT_PLUGIN === 'string' && ambiente.ATLAS_KIT_PLUGIN ? ambiente.ATLAS_KIT_PLUGIN : null }
 }
 
-module.exports = { enderecoDoServidor }
+/** A chave pública do servidor (assinatura-servidor.cjs): no instalado, só a gravada no pacote; estragada = sem chave. */
+function chaveDoServidor({ empacotado, ambiente = {}, config = null }) {
+  const { chaveValida } = require('./assinatura-servidor.cjs')
+  const doConfig = config && typeof config === 'object' && chaveValida(config.chave) ? config.chave : null
+  if (empacotado) return doConfig
+  return chaveValida(ambiente.ATLAS_CHAVE_SERVIDOR) ? ambiente.ATLAS_CHAVE_SERVIDOR : doConfig
+}
+
+module.exports = { enderecoDoServidor, chaveDoServidor }
