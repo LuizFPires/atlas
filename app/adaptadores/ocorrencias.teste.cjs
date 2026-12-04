@@ -196,3 +196,21 @@ test('fecharContas: conta religada fecha só as travas "conta desligada" daquele
   assert.deepEqual(await o.fecharContas('obra', ['supabase']), [], 'nada mais a fechar')
   assert.deepEqual(await o.fecharContas('obra', []), [])
 })
+
+// Teste de obra antiga (04/12/2026): a parada "a Vercel não publica a main sozinha" ficava aberta para sempre e podia chamar o
+// cliente ("Vercel: precisa de você") por algo que é o próprio Atlas que resolve, publicando.
+const abrirVercel = (raiz) => hook(raiz, 'abrir', '--servico', 'Vercel', '--motivo', 'a Vercel não publica a main sozinha: o autor do commit não tem acesso ao time (TEAM_ACCESS_REQUIRED)', '--acao', 'publicar pelo Atlas', '--liberar-em', '2030-01-01T00:00')
+test('parada da Vercel que o Atlas resolve publicando nunca chama o cliente', async () => {
+  const { raiz, o } = montar()
+  abrirVercel(raiz)
+  assert.equal(await o.ler('obra'), null)
+})
+test('depois de o Atlas publicar, a parada da Vercel é fechada (e só ela)', async () => {
+  const { raiz, o } = montar()
+  abrirVercel(raiz); abrir(raiz)
+  assert.deepEqual(await o.fecharDaPublicacao('obra'), { fechadas: 1 })
+  const d = JSON.parse(fs.readFileSync(livro(raiz), 'utf8'))
+  assert.deepEqual(d.ocorrencias.map((x) => x.status), ['resolvida', 'aberta'])
+  assert.match(d.ocorrencias[0].nota_final, /Atlas publicou/)
+  assert.deepEqual(await o.fecharDaPublicacao('obra'), { fechadas: 0 })
+})

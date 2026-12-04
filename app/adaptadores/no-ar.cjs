@@ -159,7 +159,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null}) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null}) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -759,6 +759,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       if (commit) gravarRegistro(pasta, { ...lerRegistro(pasta), commit })
       e.fase = 'noar'
       autoTentou.delete(pasta)
+      // Paradas que a própria publicação resolve (a Vercel que "não publica sozinha") são fechadas aqui (04/12/2026).
+      if (aoFicarNoAr) { try { await aoFicarNoAr(pasta) } catch { /* o sistema já está no ar */ } }
     } catch (err) {
       const passo = err && err.passo && PASSOS.includes(err.passo) ? err.passo : PASSOS.find((p) => e.passos[p] === 'agora') || 'publicar'
       marca(passo, 'erro')

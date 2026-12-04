@@ -194,6 +194,7 @@ async function principal() {
     // "Corrigir e continuar" (o cliente na tela da vistoria): o mesmo caminho do app, pelo pós-obra (milestone novo e a linha religa).
     // Conserto sozinho (04/12/2026), como no app: defeito da obra na publicação vai para a linha sem ninguém tocar.
     corrigirSozinho: true,
+    aoFicarNoAr: (p) => require('../app/adaptadores/ocorrencias.cjs').criarOcorrencias({ raiz }).fecharDaPublicacao(p),
     antesDeCorrigir: (p) => posobra.aguardarLivre(p),
     corrigir: async (p, achados) => posobra.executar(p, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }),
     linhaRodando: (p) => construcao.linha.rodando(p),

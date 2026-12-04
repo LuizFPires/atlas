@@ -1158,3 +1158,14 @@ test('conserto sozinho: antes de mandar a linha corrigir, espera a obra ser devo
   assert.deepEqual(ordem, ['livre:ponto', 'corrigir'])
   assert.equal(corrigidos.length, 1)
 })
+
+test('ficou no ar: avisa quem fecha as paradas que a publicação resolve', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d } = deps({})
+  const avisados = []
+  const n = criarNoAr({ raiz, ...d, aoFicarNoAr: async (p) => { avisados.push(p) } })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar')
+  assert.deepEqual(avisados, ['ponto'])
+})
