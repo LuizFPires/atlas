@@ -71,6 +71,13 @@ async function tratar(d: DepsPagamento, contaId: string, tipo: string, o: Obj): 
     case 'charge.refunded':
       await estornado(d, contaId, o)
       return true
+    // Luiz (04/12/2026): quem contesta a cobrança no banco recebe o dinheiro de volta e perde o direito de usar o Atlas.
+    case 'charge.dispute.created':
+      await contestado(d, contaId, o)
+      return true
+    case 'charge.dispute.closed':
+      await contestacaoEncerrada(d, contaId, o)
+      return true
     default:
       return false
   }
@@ -219,6 +226,37 @@ async function assinaturaEncerrada(d: DepsPagamento, contaId: string, sub: Obj) 
   const lic = await d.store.licencaPorGateway(contaId, { assinatura: idDe(sub) })
   if (!lic || lic.status === 'cancelada') return
   await d.store.atualizarLicencaSe(lic.id, { status: 'cancelada', pausa_prevista_em: null, cancelada_em: lic.cancelada_em ?? d.agora() }, { status_diferente: 'cancelada' }) // vale o PRIMEIRO pedido
+}
+
+export const MOTIVO_CONTESTACAO = 'O cliente contestou a cobrança no banco (o banco devolve o dinheiro a ele).'
+
+/** As licenças desta conta ligadas ao pagamento contestado (o mesmo pi_ em outra conta nunca é tocado). */
+async function licencasDoPagamento(d: DepsPagamento, contaId: string, o: Obj) {
+  const pi = idDe(o.payment_intent)
+  if (!pi) return []
+  const ids = [...new Set((await d.store.pagamentosPorPi(contaId, pi)).map((p) => p.licenca_id))]
+  const lics = await Promise.all(ids.map((id) => d.store.licencaPorId(id)))
+  return lics.filter((l): l is NonNullable<typeof l> => !!l && l.conta_gateway_id === contaId)
+}
+
+/** Contestação aberta: bloqueia o uso na hora (o /verificar passa a negar) e avisa o admin. Repetir não muda nada. */
+async function contestado(d: DepsPagamento, contaId: string, o: Obj) {
+  for (const lic of await licencasDoPagamento(d, contaId, o)) {
+    if (lic.bloqueada_em) continue
+    await d.store.atualizarLicencaSe(lic.id, { bloqueada_em: d.agora(), bloqueio_motivo: MOTIVO_CONTESTACAO }, {})
+    try { await d.store.inserirOcorrencia({ cliente_id: lic.cliente_id, tipo: 'contestacao', descricao: 'Contestou a cobrança no banco. A licença foi bloqueada sozinha. Se foi engano dele, desbloqueie pelo painel.' }) } catch { /* o aviso não derruba o bloqueio */ }
+  }
+}
+
+/** Contestação encerrada: se o banco decidiu a favor do Atlas (o dinheiro ficou), tira o bloqueio que a contestação pôs.
+ *  Bloqueio por outro motivo (posto pelo admin) não é desfeito aqui. Perdida: continua bloqueada. */
+async function contestacaoEncerrada(d: DepsPagamento, contaId: string, o: Obj) {
+  if (o.status !== 'won') return
+  for (const lic of await licencasDoPagamento(d, contaId, o)) {
+    if (!lic.bloqueada_em || lic.bloqueio_motivo !== MOTIVO_CONTESTACAO) continue
+    await d.store.atualizarLicencaSe(lic.id, { bloqueada_em: null, bloqueio_motivo: null }, {})
+    try { await d.store.inserirOcorrencia({ cliente_id: lic.cliente_id, tipo: 'contestacao', descricao: 'O banco decidiu a contestação a favor do Atlas (o pagamento ficou). A licença foi desbloqueada sozinha.' }) } catch { /* idem */ }
+  }
 }
 
 async function estornado(d: DepsPagamento, contaId: string, ch: Obj) {
