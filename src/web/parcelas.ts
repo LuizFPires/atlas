@@ -1,5 +1,5 @@
 // Parcelamento da implantação no cartão (espelho de supabase/functions/_shared/pagamento/config.ts).
-// Regra: até 10x; 1–3x sem juros; 4x+ com juros de 2% a.m. (PMT). A mensalidade (R$ 200) é cobrada à parte.
+// Regra: até 10x; 1–3x sem juros; 4x+ com juros de 2% a.m. (PMT).
 // O preço de verdade é calculado no servidor; aqui é só para mostrar as opções. Um teste garante que batem.
 
 export const VALOR_IMPLANTACAO = 4800

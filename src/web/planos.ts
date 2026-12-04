@@ -34,7 +34,7 @@ export const TEXTOS_PLANOS = {
     mensal: 'Mensal', anual: 'Anual', selo: '−20%',
     porMes: '/mês', porAno: '/ano', noAnual: (v: string) => `${v} por mês no anual`, cobradoAnual: (v: string) => `cobrado ${v} por ano`,
     // Luiz (02/12/2026): como o cartão é cobrado, às claras.
-    avisoCiclo: { anual: 'No anual, o valor do ano é cobrado de uma vez no cartão e ocupa o limite do ano. Sem fidelidade: cancele quando quiser.', mensal: 'No mensal, a cobrança é mês a mês no cartão, como uma assinatura de streaming: ocupa no limite só o valor do mês. Sem fidelidade: cancele quando quiser.' },
+    avisoCiclo: { anual: 'No anual, o valor do ano é cobrado de uma vez no cartão e ocupa o limite do ano. Sem fidelidade: você cancela a renovação quando quiser. Depois dos 7 dias de desistência, o ano já pago vale até o fim e não há devolução do restante.', mensal: 'No mensal, a cobrança é mês a mês no cartão, como uma assinatura de streaming: ocupa no limite só o valor do mês. Sem fidelidade: cancele quando quiser.' },
     apps: (n: number) => (n === 1 ? `1 app pronto incluso · em breve` : `${n} apps prontos inclusos · em breve`),
     assinar: (nome: string) => `Assinar o ${nome}`,
     tabelaTitulo: 'Compare os planos',
@@ -65,7 +65,7 @@ export const TEXTOS_PLANOS = {
     texto: 'No setup fee. Subscribe, install and start your first build the same day. If you stop paying, Atlas stops: your system stays online for your customers, but with no improvements, and the owner’s area is limited after 30 days.',
     mensal: 'Monthly', anual: 'Yearly', selo: '−20%',
     porMes: '/month', porAno: '/year', noAnual: (v: string) => `${v} a month, billed yearly`, cobradoAnual: (v: string) => `billed ${v} a year`,
-    avisoCiclo: { anual: 'On yearly, the full year is charged to your card at once and uses that amount of your credit limit. No lock-in: cancel anytime.', mensal: 'On monthly, your card is charged month by month, like a streaming subscription: it only uses one month of your credit limit. No lock-in: cancel anytime.' },
+    avisoCiclo: { anual: 'On yearly, the full year is charged to your card at once and uses that amount of your credit limit. No lock-in: cancel the renewal anytime. After the 7-day withdrawal period, the year you paid for stays valid until its end and the remainder is not refunded.', mensal: 'On monthly, your card is charged month by month, like a streaming subscription: it only uses one month of your credit limit. No lock-in: cancel anytime.' },
     apps: (n: number) => (n === 1 ? `1 ready-made app included · coming soon` : `${n} ready-made apps included · coming soon`),
     assinar: (nome: string) => `Get ${nome}`,
     tabelaTitulo: 'Compare the plans',

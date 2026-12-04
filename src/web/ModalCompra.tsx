@@ -60,7 +60,7 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
           <p>{segmento ? 'Use the email you check the most: that’s where your app access arrives. Next' : 'Use the email you open on the computer where you’ll build. Next'} you pay by card on a secure page.</p>
           <form onSubmit={ir} noValidate>
             <CampoFalado rotulo="What’s your email?" type="email" autoComplete="email" valor={email} onChange={setEmail} placeholder="you@yourcompany.com" juntar={juntarFalaEmail} en />
-            <p className="v-parcelas-nota">{resumoPlano ?? `${segmento ? TEXTOS_VENDAS.en.precoPronto.avista : TEXTOS_VENDAS.en.preco.valorImplantacao}, one payment. The ${TEXTOS_VENDAS.en.preco.valorMensal}/month plan is billed separately, starting in month 2.`}</p>
+            <p className="v-parcelas-nota">{resumoPlano ?? `${segmento ? TEXTOS_VENDAS.en.precoPronto.avista : TEXTOS_VENDAS.en.preco.valorImplantacao}, one payment.`}</p>
             <label className="v-consent">
               <input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
               <span>I have read and accept the <a href={DOCS_LEGAIS_EN.privacidade.caminho} target="_blank" rel="noopener noreferrer">Privacy Policy</a> and the <a href={DOCS_LEGAIS_EN.termos.caminho} target="_blank" rel="noopener noreferrer">Terms of Use</a>.</span>
@@ -91,7 +91,7 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
           </label>
           <p className="v-parcelas-nota">
             {plano.parcelas > 1 ? `${plano.parcelas}x de ${reais(plano.parcela)} — total ${reais(plano.total)}. ` : `À vista: ${reais(plano.total)}. `}
-            {plano.temJuros ? 'Acima de 3x, com juros de 2% ao mês.' : 'Até 3x sem juros.'} No Pix, é à vista. A mensalidade de R$ 200/mês é cobrada à parte, a partir do 2º mês.
+            {plano.temJuros ? 'Acima de 3x, com juros de 2% ao mês.' : 'Até 3x sem juros.'} No Pix, é à vista.
           </p>
           </>}
           <label className="v-consent">
