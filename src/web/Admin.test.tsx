@@ -190,6 +190,32 @@ describe('painel do admin (F16)', () => {
     expect(JSON.parse(String(c.init.body))).toEqual({ licenca_id: 'l7', motivo: 'Cliente pediu a troca antes do prazo de 7 dias.' })
   })
 
+  // Luiz, 04/12/2026: "No painel do admin eu consigo bloquear se eu quiser com um clique?"
+  it('bloquear uma licença: botão na linha do cliente, motivo já preenchido, confirma e avisa; a bloqueada mostra o selo e "Desbloquear"', async () => {
+    sessionStorage.setItem(CHAVE_SESSAO_ADMIN, 'jwt-luiz')
+    let bloqueada = false
+    const { api, chamadas } = ambiente((url) => {
+      if (url.endsWith('/admin/licenca/bloquear')) { bloqueada = !bloqueada; return resp({ ok: true, bloqueada, ja_estava: false }) }
+      if (url.endsWith('/admin/painel')) return resp({ ...PAINEL, clientes: PAINEL.clientes.map((c) => (c.licenca_id === 'l2' ? { ...c, bloqueada } : c)) })
+      return undefined
+    })
+    montar(api)
+    await userEvent.click(await screen.findByRole('button', { name: 'Bloquear a licença de Barbearia do Zé' }))
+    const form = screen.getByRole('region', { name: 'Bloquear licença' })
+    expect(form).toHaveTextContent('O Atlas de Barbearia do Zé para de funcionar até você desbloquear. A cobrança não muda.')
+    expect(within(form).getByLabelText('Motivo')).toHaveValue('Suspeita de cópia do Atlas.')
+    await userEvent.click(within(form).getByRole('button', { name: 'Bloquear agora' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Licença de Barbearia do Zé bloqueada.'))
+    const c = chamadas.find((x) => x.url.endsWith('/admin/licenca/bloquear'))!
+    expect(JSON.parse(String(c.init.body))).toEqual({ licenca_id: 'l2', bloquear: true, motivo: 'Suspeita de cópia do Atlas.' })
+    expect(await screen.findByText('Bloqueada')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Desbloquear a licença de Barbearia do Zé' }))
+    const volta = screen.getByRole('region', { name: 'Desbloquear licença' })
+    await userEvent.type(within(volta).getByLabelText('Motivo'), 'Conversei com o cliente')
+    await userEvent.click(within(volta).getByRole('button', { name: 'Desbloquear agora' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Licença de Barbearia do Zé desbloqueada.'))
+  })
+
   it('"Já resolvi" dá baixa na ocorrência', async () => {
     sessionStorage.setItem(CHAVE_SESSAO_ADMIN, 'jwt-luiz')
     const { api, chamadas } = ambiente()

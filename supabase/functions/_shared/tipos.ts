@@ -33,6 +33,9 @@ export interface Licenca {
   conta_gateway_id?: string | null
   gateway_cliente_ref?: string | null
   gateway_assinatura_ref?: string | null
+  /** Bloqueio pelo admin (0050, contra pirataria): com data = o Atlas deste cliente nega até o admin desbloquear. Não mexe em cobrança. */
+  bloqueada_em?: Date | null
+  bloqueio_motivo?: string | null
   /** Mensalidade cancelada: a licença segue até aqui e então vira 'cancelada'. */
   mensalidade_encerra_em?: Date | null
   /** Cortesia manual do gestor. Ausente = 'paga' (caminho de sempre). */

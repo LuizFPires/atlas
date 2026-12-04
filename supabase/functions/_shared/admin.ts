@@ -99,6 +99,8 @@ export interface LinhaCliente {
   ultimo_sinal_em: Date | null
   /** Onde o cliente parou, se está travado. */
   travado_em: 'cadastro' | 'instalacao' | null
+  /** O admin bloqueou esta licença (contra pirataria): o Atlas do cliente nega até desbloquear. */
+  bloqueada: boolean
 }
 
 export interface ItemAtencao {
@@ -150,6 +152,7 @@ export async function painel(d: DepsAdmin, jwt: string) {
       obras: new Set(entregasL.map((e) => e.obra_id)).size,
       ultimo_sinal_em: sinal,
       travado_em: travado ? (c.cadastro_em ? 'instalacao' : 'cadastro') : null,
+      bloqueada: !!l.bloqueada_em,
     })
   }
   // Travados primeiro, depois atrasados, depois o sinal mais recente.
@@ -346,6 +349,26 @@ const limparMotivo = (m: unknown) => (typeof m === 'string' ? [...m].map((ch) =>
  * Liberar troca urgente: ignora UMA vez o limite de 1 troca a cada 7 dias (o M2/M6 consomem o override na troca).
  * Exige motivo (vai para o registro) e grava quem/quando em ocorrencias_admin. Idempotente: liberar de novo não duplica.
  */
+/**
+ * Botão "Bloquear esta licença" / "Desbloquear" (Luiz, 04/12/2026). O Radar só avisa; quem bloqueia é o admin, aqui.
+ * Bloqueada = /verificar, kit, celular e instância negam. Não cancela, não pausa e não mexe em cobrança. Fica registrado quem e por quê.
+ */
+export async function bloquearLicenca(d: DepsAdmin, jwt: string, a: { licenca_id: unknown; bloquear: unknown; motivo: unknown }) {
+  const adm = await adminLogado(d, jwt)
+  if (typeof a.licenca_id !== 'string' || !ID_RE.test(a.licenca_id)) throw new ErroRegra('licenca_invalida', 'A licença não foi reconhecida. Abra o painel de novo.', 400)
+  if (typeof a.bloquear !== 'boolean') throw new ErroRegra('pedido_invalido', 'Diga se é para bloquear ou desbloquear.', 400)
+  const motivo = limparMotivo(a.motivo)
+  if (motivo.length < 5 || motivo.length > 300) throw new ErroRegra('motivo_invalido', 'Conte o motivo em poucas palavras (de 5 a 300 letras).', 400)
+  const lic = await d.store.licencaPorId(a.licenca_id)
+  if (!lic) throw new ErroRegra('sem_licenca', 'Não achamos essa licença.', 404)
+  if (!!lic.bloqueada_em === a.bloquear) return { ok: true, bloqueada: a.bloquear, ja_estava: true }
+  if (!(await d.store.atualizarLicencaSe(lic.id, { bloqueada_em: a.bloquear ? d.agora() : null, bloqueio_motivo: a.bloquear ? motivo : null }, {}))) {
+    throw new ErroRegra('bloqueio_conflito', 'A licença mudou agora há pouco. Abra o painel de novo.', 409)
+  }
+  await d.store.inserirOcorrencia({ cliente_id: lic.cliente_id, tipo: 'bloqueio_licenca', descricao: `${a.bloquear ? 'Licença bloqueada' : 'Licença desbloqueada'}: ${motivo}`, autor: adm.email, resolvida: true, criada_em: d.agora() })
+  return { ok: true, bloqueada: a.bloquear, ja_estava: false }
+}
+
 export async function liberarTrocaUrgente(d: DepsAdmin, jwt: string, a: { licenca_id: unknown; motivo: unknown }) {
   const adm = await adminLogado(d, jwt)
   if (typeof a.licenca_id !== 'string' || !ID_RE.test(a.licenca_id)) throw new ErroRegra('licenca_invalida', 'A licença não foi reconhecida. Confira a sua assinatura no portal do Atlas e tente de novo.', 400)

@@ -30,7 +30,7 @@ import { cadastrar, type DepsCadastro } from './cadastro.ts'
 import { criarConviteTeste, entrarNoTeste, situacaoTestadores, verConviteTeste } from './lojas.ts'
 import { decidirPolitica, painelPolitica, pedirAnalise, registrarPolitica, situacaoPolitica } from './politica.ts'
 import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDegustacao, listarDominios, removerDominio, type DepsDegustacao, estadoDegustacao, pedirDegustacao } from './degustacao.ts'
-import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
+import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
 
@@ -131,6 +131,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await painel(ctx.admin, jwt))
         case '/admin/ocorrencias/resolver':
           return json(await resolverOcorrencia(ctx.admin, jwt, o.id))
+        case '/admin/licenca/bloquear':
+          return json(await bloquearLicenca(ctx.admin, jwt, { licenca_id: o.licenca_id, bloquear: o.bloquear, motivo: o.motivo }))
         case '/admin/liberar-troca':
           return json(await liberarTrocaUrgente(ctx.admin, jwt, { licenca_id: o.licenca_id, motivo: o.motivo }))
         case '/admin/entregas':
