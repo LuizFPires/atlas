@@ -400,6 +400,12 @@ async function principal() {
             await esperar(10_000)
           }
         })
+        // O que o computador tinha na hora: sem isto não dá para saber se o erro do GitHub chegou a ser publicado.
+        const gq = async (...a) => { try { const r = await gitObra(a, { cwd: dirObra }); return `${r.codigo}:${String(r.saida || '').trim().split('\n').slice(-2).join(' / ').slice(0, 200)}` } catch (x) { return `falhou:${x && x.message}` } }
+        console.log('   git:', JSON.stringify({ ramo: await gq('rev-parse', '--abbrev-ref', 'HEAD'), aqui: await gq('rev-parse', 'HEAD'), github: await gq('rev-parse', 'origin/main'), fetch: await gq('fetch', 'origin', 'main'), estado: await gq('status', '-sb') }), 'avisos:', (eq.avisos || []).join(' | '), eq.erro ? `erro: ${JSON.stringify(eq.erro)}` : '')
+        const shaQuebrado = json(posto) && json(posto).commit ? json(posto).commit.sha : null
+        const regQ = (() => { try { return JSON.parse(fs.readFileSync(path.join(dirObra, '.atlas', 'no-ar.json'), 'utf8')) } catch { return {} } })()
+        ok('Publicação quebrada: a versão com o erro chegou a este computador para ser publicada', fases.includes('corrigindo') || fases.includes('erro') || regQ.commit === shaQuebrado, `fases ${fases.join(' → ')}; avisos: ${(eq.avisos || []).join(' | ').slice(0, 200) || 'nenhum'}`)
         ok('Publicação quebrada: o Atlas abriu o conserto sozinho (ninguém tocou em "Corrigir e continuar")', viuConserto, fases.join(' → '))
         ok('Publicação quebrada: depois do conserto o sistema voltou para o ar', eq.fase === 'noar', eq.fase + (eq.erro ? `: ${JSON.stringify(eq.erro)}` : ''))
         const depoisGh = json(await gh('GET', `/repos/${login}/${pasta}/contents/${entrada.caminho}?ref=main`))

@@ -1082,6 +1082,8 @@ test('sem internet ou main daqui diferente da do GitHub: publica mesmo assim o q
   await n.iniciar('ponto', 'ponto')
   await n._esperar('ponto')
   assert.ok(chamadas.vercel.some((v) => v.args[0] === 'deploy'))
+  // Auditoria (04/12/2026): publicava a versão deste computador calado. Agora diz que não trouxe a mais nova do GitHub.
+  assert.ok(n.estado('ponto').avisos.some((a) => /não consegui buscar a versão mais nova no GitHub/i.test(a)), n.estado('ponto').avisos.join(' | '))
 })
 
 test('versão nova: conta a main do GitHub (a linha faz o merge lá), não só a daqui', async () => {

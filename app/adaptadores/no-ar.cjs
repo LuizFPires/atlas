@@ -195,11 +195,12 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
     try {
       const r = await git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd })
       const ramo = String(r.saida || '').trim()
-      if (r.codigo !== 0 || !['main', 'master'].includes(ramo)) return
+      if (r.codigo !== 0 || !['main', 'master'].includes(ramo)) return 'fora-da-main'
       const f = await git(['fetch', 'origin', ramo], { cwd, timeoutMs: 60_000 })
-      if (f.codigo !== 0) return
-      await git(['merge', '--ff-only', `origin/${ramo}`], { cwd, timeoutMs: 60_000 })
-    } catch { /* segue com a versão daqui */ }
+      if (f.codigo !== 0) return 'sem-github'
+      const m = await git(['merge', '--ff-only', `origin/${ramo}`], { cwd, timeoutMs: 60_000 })
+      return m && m.codigo !== 0 ? 'diferente' : 'ok'
+    } catch { return 'sem-github' /* segue com a versão daqui */ }
   }
   const buscouEm = new Map()
   async function versaoDoGitHub(cwd) {
@@ -713,7 +714,10 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       e.passos[p] = s
     }
     try {
-      await atualizarDoGitHub(cwdDe(pasta))
+      // Auditoria (04/12/2026): se a versão mais nova do GitHub não veio, a publicação segue com a deste computador, mas DIZ.
+      const veio = await atualizarDoGitHub(cwdDe(pasta))
+      if (veio === 'sem-github') e.avisos.push('Não consegui buscar a versão mais nova no GitHub agora. Publiquei a versão que está neste computador; se faltar alguma mudança, toque em Publicar de novo daqui a pouco.')
+      else if (veio === 'diferente') e.avisos.push('A versão deste computador está diferente da que está no GitHub. Publiquei a deste computador; se faltar alguma mudança, toque em Falar com o Atlas.')
       // Obra com robô e o Fly.io ainda não ligado: só o "Colocar no ar" espera (nada sobe pela metade).
       if (ondeRobo(cwdDe(pasta)) && !(fly && (await flyLigado()))) throw Object.assign(new Error('fly-desligado'), { passo: 'robo' })
       // Obra que cobra e a conta de pagamento (Stripe ou Asaas) ainda não ligada: idem.
