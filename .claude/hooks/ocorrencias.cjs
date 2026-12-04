@@ -52,6 +52,12 @@ const abertas = d.ocorrencias.filter(o => o.status === 'aberta');
 switch (cmd) {
   case 'abrir': {
     for (const c of ['servico', 'motivo', 'acao']) if (!a[c]) { console.error(`Falta --${c}`); process.exit(1); }
+    // Eduardo (03/12/2026): o cliente caiu numa tela com o seu texto técnico e não soube o que fazer. Toda ocorrência ou se resolve
+    // esperando (--liberar-em) ou é o cliente que resolve, e aí ele precisa do passo a passo em palavras de leigo (--pessoa).
+    if (!a['liberar-em'] && !a.pessoa && !/pol[ií]tica do Atlas/i.test(String(a.motivo))) {
+      console.error('Falta --liberar-em ou --pessoa. Se o serviço volta sozinho, informe --liberar-em <AAAA-MM-DDTHH:MM>. Se só o cliente resolve, escreva --pessoa "<passo a passo para quem nunca programou, 1 a 3 frases curtas, cada uma com UMA ação (onde clicar, o que baixar, onde colocar), sem nome de variável, comando ou sigla técnica, e como ele sabe que deu certo>". Permissão negada neste computador NÃO é ocorrência: use outro caminho ou siga sem isso.');
+      process.exit(1);
+    }
     const o = {
       id: d.proximo_id++, status: 'aberta', servico: a.servico, motivo: a.motivo, acao: a.acao,
       teste: a.teste || null, liberar_em: dataISO(a['liberar-em']),

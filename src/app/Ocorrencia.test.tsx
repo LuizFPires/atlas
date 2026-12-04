@@ -74,11 +74,6 @@ test('a Ajuda do Atlas é o apoio (nunca atendimento humano)', async () => {
   expect(document.body.textContent).not.toMatch(/atendente|suporte humano|ligue para|fale com a gente/i)
 })
 
-test('se o aviso não saiu, a tela diz isso sem alarme e o passo a passo continua aqui', async () => {
-  montar(abrir(OCORRENCIA_EXEMPLO, true))
-  expect(await screen.findByText(/Não consegui avisar no celular nem no e-mail agora/)).toBeInTheDocument()
-})
-
 test('conteúdo de serviço externo é DADO: nada de HTML, link ou comando executado', async () => {
   const o = ocorrenciaDoKit({
     id: 9, status: 'aberta', servico: '<script>alert(1)</script>Stripe',
@@ -132,4 +127,54 @@ test('"fazer depois" volta ao painel com o selo, e a obra segue', async () => {
   await user.click(screen.getByRole('button', { name: 'Pausar obra' }))
   await user.click(await screen.findByRole('button', { name: /Fazer depois/ }))
   expect(await screen.findByText(/^54,\d\d%$/)).toBeInTheDocument()
+})
+
+// Eduardo (03/12/2026): caiu numa tela com texto da linha de produção e um erro "ocorrencia-inexistente". Nunca mais.
+const SEM_PASSO: Dados = { id: 7, titulo: 'Sites de preços: precisa de você', motivo: 'O Atlas tentou resolver isto sozinho e não conseguiu.', minutos: 5, passos: [], semPasso: true, tecnico: 'acesso negado; definir SETOP_MG_URL' }
+
+test('sem passo a passo de leigo: a tela não finge passo; o botão principal pede a explicação ao Atlas e o técnico fica recolhido', async () => {
+  const { user, onPedirAjuda } = montar(abrir(SEM_PASSO))
+  expect(await screen.findByRole('heading', { name: 'Sites de preços: precisa de você' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Já fiz/ })).not.toBeInTheDocument()
+  expect(screen.getByText(/Você não precisa entender a parte técnica/)).toBeInTheDocument()
+  expect(screen.getByText('acesso negado; definir SETOP_MG_URL').closest('details')).not.toHaveAttribute('open')
+  await user.click(screen.getByRole('button', { name: 'Pedir para o Atlas me explicar' }))
+  expect(onPedirAjuda).toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Seguir a obra sem isso por enquanto' })).toBeInTheDocument()
+})
+
+test('"Já fiz" quando a obra já tinha resolvido sozinha: nada de "defeito do Atlas"; a tela avisa que está resolvido e a obra continua', async () => {
+  const fx = abrir({ ...OCORRENCIA_EXEMPLO, campo: undefined })
+  const { user, onResolvida } = montar(fx)
+  await screen.findByRole('heading', { name: 'Conecte o WhatsApp da barbearia' })
+  await fx.resolver('agenda', 2) // a linha fechou por conta própria enquanto a tela estava aberta
+  await user.click(screen.getByRole('button', { name: 'Já fiz: continuar' }))
+  await waitFor(() => expect(onResolvida).toHaveBeenCalled())
+  expect(screen.queryByText(/defeito do Atlas/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/ocorrencia-inexistente/)).not.toBeInTheDocument()
+})
+
+test('resolveu uma e há outra esperando: a tela passa para a próxima (não fica na antiga)', async () => {
+  const fx = abrir({ ...OCORRENCIA_EXEMPLO, campo: undefined })
+  const { user } = montar(fx)
+  await screen.findByRole('heading', { name: 'Conecte o WhatsApp da barbearia' })
+  const original = fx.resolver.bind(fx)
+  fx.resolver = async (p, id, s) => { await original(p, id, s); fx.simular.abrir(SEM_PASSO) }
+  await user.click(screen.getByRole('button', { name: 'Já fiz: continuar' }))
+  expect(await screen.findByRole('heading', { name: 'Sites de preços: precisa de você' })).toBeInTheDocument()
+})
+
+test('sem canal de aviso ligado: a tela não diz "não consegui"; diz onde o passo a passo fica', async () => {
+  montar(abrir(OCORRENCIA_EXEMPLO, true))
+  expect(await screen.findByText(/O passo a passo fica guardado aqui/)).toBeInTheDocument()
+  expect(screen.queryByText(/Não consegui avisar/)).not.toBeInTheDocument()
+})
+
+test('ocorrenciaDoKit (espelho do computador): --pessoa vira os passos; sem ele, semPasso e o técnico à parte', () => {
+  const com = ocorrenciaDoKit({ id: 1, status: 'aberta', servico: 'Sites de preços', motivo: 'acesso negado', acao: 'definir SETOP_MG_URL', pessoa: '1. Abra o site da Caixa. 2. Baixe a tabela.' })!
+  expect(com.passos.map((p) => p.titulo)).toEqual(['Abra o site da Caixa.', 'Baixe a tabela.'])
+  expect(com.motivo).not.toMatch(/negado/)
+  const sem = ocorrenciaDoKit({ id: 1, status: 'aberta', servico: 'Sites de preços', motivo: 'acesso negado', acao: 'definir SETOP_MG_URL' })!
+  expect(sem).toMatchObject({ passos: [], semPasso: true })
+  expect(sem.tecnico).toMatch(/SETOP_MG_URL/)
 })

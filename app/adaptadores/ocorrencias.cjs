@@ -35,23 +35,41 @@ const str = (v) => (typeof v === 'string' ? v : '')
 /** Igual a textoDaObra (ponte-cota.ts): uma linha, sem marcação, tamanho limitado. */
 const textoDaObra = (t, max = 120) => comoDado(str(t), max).join(' ').slice(0, max).trim()
 
+/** Corta na palavra inteira, com reticências (Eduardo, 03/12/2026: a tela mostrou "preencher os se"). */
+const cortar = (t, max) => {
+  if (t.length <= max) return t
+  const c = t.slice(0, max)
+  const i = c.lastIndexOf(' ')
+  return (i > max / 2 ? c.slice(0, i) : c).replace(/[\s,;:.]+$/, '') + '…'
+}
+/** O `--pessoa` do kit (passo a passo de leigo) vira um passo por frase. "1. … 2. …" também separa. */
+const passosDaPessoa = (txt) => str(txt).replace(/(^|\s)\d{1,2}[.)]\s+/g, '\n').split(/\n|(?<=[.!?])\s+(?=[\p{Lu}"“])/u)
+  .map((s) => cortar(textoDaObra(s, 400), 220)).filter(Boolean).slice(0, 8).map((titulo) => ({ titulo, desc: '' }))
+const MOTIVO_COM_PASSOS = 'Falta uma coisa que só você consegue fazer. Siga os passos abaixo, um de cada vez.'
+const MOTIVO_SEM_PASSOS = 'O Atlas tentou resolver isto sozinho e não conseguiu.'
+
 /** Espelho de ocorrenciaDoKit (src/app/ponte-ocorrencia.ts). Manter em sincronia. */
 function ocorrenciaDoKit(o) {
   if (!o || o.status !== 'aberta' || !Number.isInteger(o.id)) return null
   const passos = (Array.isArray(o.passos) ? o.passos : []).slice(0, 12)
     .map((p) => ({ titulo: textoDaObra(p && p.titulo, 100), desc: textoDaObra(p && p.desc, 220), print: str(p && p.print) ? textoDaObra(p.print, 100) : undefined }))
     .filter((p) => p.titulo)
-  const acao = textoDaObra(o.acao, 200)
+  const acao = cortar(textoDaObra(o.acao, 400), 200)
+  const daPessoa = passos.length ? [] : passosDaPessoa(o.pessoa)
   const min = typeof o.minutos === 'number' && o.minutos > 0 ? Math.min(Math.round(o.minutos), 240) : 5
   const campo = o.campo && str(o.campo.rotulo) ? { rotulo: textoDaObra(o.campo.rotulo, 80), dica: textoDaObra(o.campo.dica, 160) } : undefined
   const servico = textoDaObra(o.servico, 60)
   return {
     id: o.id,
     titulo: servico ? `${servico}: precisa de você` : 'Precisa de você',
-    motivo: textoDaObra(o.motivo, 400) || 'Só você pode resolver isto, porque é a sua conta.',
+    // Só a ocorrência com passos próprios (feita para a tela) mostra o motivo como veio. O motivo e a ação que a linha escreve são
+    // técnicos ("definir SETOP_MG_URL"): nunca viram texto nem passo da tela; ficam em `tecnico`, recolhidos, para a Ajuda.
+    motivo: passos.length ? (textoDaObra(o.motivo, 400) || 'Só você pode resolver isto, porque é a sua conta.') : daPessoa.length ? MOTIVO_COM_PASSOS : MOTIVO_SEM_PASSOS,
     minutos: min,
-    passos: passos.length ? passos : acao ? [{ titulo: acao, desc: '' }] : [],
+    passos: passos.length ? passos : daPessoa,
     campo,
+    ...(passos.length || daPessoa.length ? {} : { semPasso: true }),
+    ...(passos.length ? {} : { tecnico: cortar([textoDaObra(o.motivo, 400), acao && `O que falta: ${acao}`].filter(Boolean).join(' · '), 600) }),
   }
 }
 
@@ -73,7 +91,8 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
   const achar = (pasta, id) => {
     if (!Number.isInteger(id)) throw new Error('ocorrencia-inexistente')
     const d = lerLivro(pasta)
-    const o = d && d.ocorrencias.find((x) => x && x.id === id)
+    // O aberto com este número (a linha às vezes repete um número já fechado: "ocorrencia-inexistente" na cara do cliente).
+    const o = d && d.ocorrencias.find((x) => x && x.id === id && x.status === 'aberta')
     if (!o || o.status !== 'aberta' || !exigeCliente(o)) throw new Error('ocorrencia-inexistente')
     return { d, o }
   }
@@ -124,7 +143,7 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
       }
       // Relê logo antes de gravar (a linha pode ter escrito no livro enquanto o cliente resolvia).
       const d = lerLivro(pasta)
-      const atual = d && d.ocorrencias.find((x) => x && x.id === id)
+      const atual = d && d.ocorrencias.find((x) => x && x.id === id && x.status === 'aberta')
       if (!atual || atual.status !== 'aberta') throw new Error('ocorrencia-inexistente')
       atual.status = 'resolvida'
       atual.resolvida_em = agora().toISOString()
@@ -155,7 +174,7 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
     async adiar(pasta, id) {
       achar(pasta, id)
       const d = lerLivro(pasta)
-      const atual = d && d.ocorrencias.find((x) => x && x.id === id)
+      const atual = d && d.ocorrencias.find((x) => x && x.id === id && x.status === 'aberta')
       if (!atual || atual.status !== 'aberta') throw new Error('ocorrencia-inexistente')
       if (!Array.isArray(atual.tentativas)) atual.tentativas = []
       atual.tentativas.push({ em: agora().toISOString(), nota: 'Adiada pelo cliente no Atlas.' })

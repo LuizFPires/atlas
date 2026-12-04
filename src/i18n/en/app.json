@@ -5146,5 +5146,16 @@
 "Fale do seu jeito o que quer mudar ou o que não está funcionando. O Atlas explica o que entendeu antes de mexer em qualquer coisa.": "Say in your own words what you want to change or what isn't working. Atlas explains what it understood before touching anything.",
 "Estou ouvindo… toque de novo para terminar": "I'm listening… tap again to finish",
 "Toque e fale": "Tap and speak",
-"Mudanças": "Changes"
+"Mudanças": "Changes",
+"Você não precisa entender a parte técnica. Toque no botão abaixo e a obra segue sem isso. Se quiser que o Atlas te explique o que fazer, abra o menu e mande uma foto desta tela em “Foto para a Ajuda”.": "You don't need to understand the technical part. Tap the button below and the build goes on without this. If you want Atlas to explain what to do, open the menu and send a photo of this screen in “Photo for Help”.",
+"Seguir a obra sem isso por enquanto": "Carry on with the build without this for now",
+"Falta uma coisa que só você consegue fazer. Siga os passos abaixo, um de cada vez.": "One thing is missing that only you can do. Follow the steps below, one at a time.",
+"O Atlas tentou resolver isto sozinho e não conseguiu.": "Atlas tried to solve this on its own and couldn't.",
+"O que falta: {0}": "What is missing: {0}",
+"Isto já foi resolvido. Você não precisa fazer mais nada: a obra continua sozinha.": "This is already solved. You don't need to do anything else: the build carries on by itself.",
+"O passo a passo fica guardado aqui. Pode sair e voltar quando quiser: nada se perde.": "The step-by-step stays saved here. You can leave and come back whenever you like: nothing is lost.",
+"Você não precisa entender a parte técnica. Toque em “Pedir para o Atlas me explicar”: ele olha o caso e te diz, em palavras simples, o que fazer. Se preferir, a obra pode seguir sem isso por enquanto e você resolve depois.": "You don't need to understand the technical part. Tap “Ask Atlas to explain”: it looks at the case and tells you, in plain words, what to do. If you prefer, the build can go on without this for now and you solve it later.",
+"Faça um passo de cada vez. Toque no passo quando terminar, e ele fica marcado. No fim, toque no botão grande aqui embaixo.": "Do one step at a time. Tap the step when you finish it, and it gets ticked. At the end, tap the big button down here.",
+"Pedir para o Atlas me explicar": "Ask Atlas to explain",
+"Ver o detalhe técnico (você não precisa ler: é o que o Atlas usa para te ajudar)": "See the technical detail (you don't need to read it: it's what Atlas uses to help you)"
 }
