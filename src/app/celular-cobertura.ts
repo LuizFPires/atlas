@@ -25,7 +25,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:avisos:ligar': { excecao: 'Ligar ou desligar um aviso também se pede em Pedir mudança, que já funciona pelo celular.' },
   'atlas:avisos:teste': { excecao: 'O teste chega no próprio celular do dono; pelo celular, ele confere pedindo um aviso em Pedir mudança.' },
   'atlas:pagamento:abrir': { excecao: 'Comprar ou renovar o Atlas abre o checkout da loja; no celular, o mesmo checkout abre pelo site do Atlas.' },
-  'atlas:arquivos:escolher': { interno: 'escolher arquivo no computador' }, 'atlas:arquivos:guardar': { interno: 'guardar arquivo na pasta da obra' }, 'atlas:arquivos:guardarImagem': { interno: 'as fotos do celular entram por aqui' },
+  'atlas:arquivos:escolher': { interno: 'escolher arquivo no computador' }, 'atlas:arquivos:guardar': { interno: 'guardar arquivo na pasta da obra' }, 'atlas:arquivos:guardarImagem': { interno: 'as fotos do celular entram por aqui' }, 'atlas:arquivos:guardarDocumento': { interno: 'o arquivo que a obra pediu numa parada, mandado pelo celular, entra por aqui' },
   'atlas:obras:raiz': { interno: 'pasta das obras' }, 'atlas:obras:listar': { mostra: 'status das obras' }, 'atlas:obras:situacao': { mostra: 'obras começadas no computador aparecem no celular como projeto' },
   'atlas:obras:criar': { celular: ['obra_nova'] },
   // M82: o celular pega/compra pelo servidor (Portal) e pede ao notebook para montar como obra.

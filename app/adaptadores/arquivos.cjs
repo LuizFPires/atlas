@@ -142,6 +142,31 @@ function criarArquivos({ raiz, dialog, janela = () => null }) {
       }
       throw new Error('sem-nome-livre')
     },
+
+    // Pendência (Luiz, 04/12/2026): o arquivo que a obra pediu numa parada (planilha, PDF), mandado pelo CELULAR. Chega aqui
+    // já destrancado pelo notebook. Só formato de dado (os mesmos do "Enviar arquivo" do computador), até 5 MB, sempre em
+    // arquivos-do-cliente (fora do git), sem sobrescrever.
+    async guardarDocumento(pasta, nome, base64) {
+      pasta = String(pasta); nome = String(nome); base64 = String(base64)
+      if (!extensaoPermitida('documento', nome) || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw new Error('tipo-nao-aceito')
+      const bytes = Buffer.from(base64, 'base64')
+      if (bytes.length > 5 * 1024 * 1024) throw new Error('grande-demais')
+      if (!PASTA_OK.test(pasta)) throw new Error('pasta-invalida')
+      const pastaObra = caminhoSeguro(raiz, pasta)
+      if (!fs.existsSync(pastaObra)) throw new Error('pasta-invalida')
+      const dir = caminhoSeguro(raiz, path.relative(raiz, path.join(pastaObra, PASTA_DO_DESTINO.arquivos)))
+      try { fs.mkdirSync(dir) } catch (e) { if (e.code !== 'EEXIST') throw e }
+      const seguro = nomeArquivoSeguro(nome)
+      const ext = extensaoDe(seguro)
+      const miolo = seguro.slice(0, seguro.lastIndexOf('.')) || 'arquivo'
+      for (let i = 1; i < 1000; i++) {
+        const final = i === 1 ? `${miolo}.${ext}` : `${miolo}-${i}.${ext}`
+        const caminho = caminhoSeguro(raiz, path.relative(raiz, path.join(dir, final)))
+        try { criarArquivoExclusivo(caminho, bytes) } catch (e) { if (e.code === 'EEXIST') continue; throw e }
+        return { nome: final, caminho }
+      }
+      throw new Error('sem-nome-livre')
+    },
   }
 }
 
