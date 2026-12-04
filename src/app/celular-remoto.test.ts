@@ -16,7 +16,7 @@ import { criarOcorrenciasFixture, OCORRENCIA_EXEMPLO } from './ponte-ocorrencia'
 import { criarTravasFixture } from './ponte-travas'
 import { criarNoArFixture } from './ponte-no-ar'
 import { criarLicencaFixture, criarPosObraFixture } from './ponte-posobra'
-import { cifrarParaNotebook, criarChaveDoNotebook } from './cifra-celular'
+import { cifrarBytesParaNotebook, cifrarParaNotebook, criarChaveDoNotebook } from './cifra-celular'
 
 const JPG = 'data:image/jpeg;base64,/9j/4AAQ'
 const relato = 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado no caderno.'
@@ -462,6 +462,39 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     await ex.batida(); await ex.ocioso()
     expect(t.ocorrencias.chamadas).toContain('resolver')
     expect(t.ocorrencias.segredosEntregues).toBe(1)
+  })
+
+  // Pendência (Luiz, 04/12/2026): planilha e PDF pelo celular numa parada. O arquivo chega trancado e só o notebook abre.
+  test('ocorrência com arquivo pelo celular: o notebook baixa, destranca, guarda na pasta da obra e a obra continua sabendo o nome', async () => {
+    const t = await completo()
+    t.ocorrencias.simular.abrir(OCORRENCIA_EXEMPLO)
+    const conteudo = new TextEncoder().encode('nome;preco\ncorte;40\n')
+    const cifra = await cifrarBytesParaNotebook(t.par.publica, conteudo)
+    const guardados: Array<[string, string, string]> = []
+    const resolvidos: Array<string[] | undefined> = []
+    const baixados: string[] = []
+    const ex = criarExecutorRemoto({
+      ...t.pontes, chave: async () => t.par,
+      arquivos: { ...t.pontes.arquivos, guardarDocumento: async (pasta, nome, b64) => { guardados.push([pasta, nome, b64]); return { nome: 'tabela-der-mg.csv', caminho: 'x' } } },
+      ocorrencias: { ...t.ocorrencias, resolver: async (pp, id, seg, arqs) => { resolvidos.push(arqs); return t.ocorrencias.resolver(pp, id, seg, arqs) } },
+    }, { ...t.canal, arquivo: async (id) => { baixados.push(id); return cifra }, sinal: (() => { let v = true; return async () => (v ? (v = false, [ped(1, 'ocorrencia', { id: OCORRENCIA_EXEMPLO.id, acao: 'resolver', arquivos: [{ ref: 'd'.repeat(32), nome: 'Tabela DER-MG.csv' }] })]) : []) })() }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(baixados).toEqual(['d'.repeat(32)])
+    expect(guardados).toEqual([[t.pasta, 'Tabela DER-MG.csv', btoa('nome;preco\ncorte;40\n')]])
+    expect(resolvidos).toEqual([['tabela-der-mg.csv']])
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'feito' }))
+  })
+
+  test('ocorrência com arquivo que o notebook não consegue abrir (Atlas reaberto): não resolve a parada e pede para mandar de novo', async () => {
+    const t = await completo()
+    t.ocorrencias.simular.abrir(OCORRENCIA_EXEMPLO)
+    const outro = await criarChaveDoNotebook()
+    const cifra = await cifrarBytesParaNotebook(outro.publica, new Uint8Array([1, 2, 3]))
+    const ex = criarExecutorRemoto({ ...t.pontes, chave: async () => t.par, ocorrencias: t.ocorrencias, arquivos: { ...t.pontes.arquivos, guardarDocumento: async () => ({ nome: 'x.pdf', caminho: 'x' }) } },
+      { ...t.canal, arquivo: async () => cifra, sinal: (() => { let v = true; return async () => (v ? (v = false, [ped(1, 'ocorrencia', { id: OCORRENCIA_EXEMPLO.id, acao: 'resolver', arquivos: [{ ref: 'd'.repeat(32), nome: 'a.pdf' }] })]) : []) })() }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(t.ocorrencias.chamadas).not.toContain('resolver')
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro', mensagem: expect.stringMatching(/Mande o arquivo de novo/) }))
   })
 
   test('trava do GitHub: o celular recebe a trava e "deixar público" chega ao notebook', async () => {

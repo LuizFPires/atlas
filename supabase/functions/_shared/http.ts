@@ -240,7 +240,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/portal/celular/push/assinar':
           return json(await assinarPush(ctx.portal, ctx.push, ctx.chavePublicaPush, jwt, (b as Record<string, unknown>).assinatura))
         case '/portal/celular/referencia':
-          return json(await enviarReferencia(ctx.portal, ctx.celular, jwt, (b as Record<string, unknown>).imagem))
+          return json(await enviarReferencia(ctx.portal, ctx.celular, jwt, (b as Record<string, unknown>).imagem, (b as Record<string, unknown>).arquivo))
         default:
           return json({ erro: 'nao_encontrado' }, 404)
       }

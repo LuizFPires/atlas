@@ -433,6 +433,7 @@ handle('atlas:descricao', () => {
 // Arquivos da obra, pasta das obras e Claude (portas de base).
 handle('atlas:arquivos:escolher', (tipo) => arquivos.escolher(String(tipo)))
 handle('atlas:arquivos:guardar', (pasta, destino, token) => arquivos.guardar(String(pasta), String(destino), String(token)))
+handle('atlas:arquivos:guardarDocumento', (pasta, nome, base64) => arquivos.guardarDocumento(String(pasta), String(nome), String(base64)))
 handle('atlas:arquivos:guardarImagem', (pasta, nome, dataUrl, destino) => arquivos.guardarImagem(String(pasta), String(nome), String(dataUrl), destino === 'posobra/prints' ? 'posobra/prints' : 'estilo/referencias'))
 ipcMain.on('atlas:obras:raiz', (e) => { e.returnValue = confiavel(e) ? obras.raiz() : '' })
 handle('atlas:obras:listar', () => obras.listar())
