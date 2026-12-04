@@ -438,6 +438,17 @@ export function criarStoreSupabase() {
       }
       throw new Error('banco (marcarSessaoPaga): não foi possível gravar a sessão')
     },
+    // E-mail da compra digitado errado (04/12/2026). email_compra é único: 23505 = o e-mail novo já é de outro cliente.
+    async trocarEmailDoCliente(clienteId: string, sessaoId: string, novo: string) {
+      const antes = ok(await t('clientes').select('email_compra').eq('id', clienteId).maybeSingle(), 'trocarEmailDoCliente ler') as { email_compra: string } | null
+      if (!antes) return false
+      const r = await t('clientes').update({ email_compra: novo }).eq('id', clienteId)
+      if (r.error?.code === '23505') return false
+      ok(r, 'trocarEmailDoCliente')
+      ok(await t('sessoes_checkout').update({ email: novo }).eq('sessao_id', sessaoId), 'trocarEmailDoCliente sessao')
+      ok(await t('consentimentos').update({ email: novo }).eq('email', antes.email_compra), 'trocarEmailDoCliente aceite')
+      return true
+    },
     sessaoPorId: (id: string) => um(t('sessoes_checkout').select('conta_gateway_id,sessao_id,email,paga').eq('sessao_id', id), (r: any) => r && { conta_gateway_id: r.conta_gateway_id, sessao_id: r.sessao_id, email: r.email, paga: r.paga }),
 
     // ── painel do administrador (M7): só colunas seguras ──
@@ -731,6 +742,12 @@ export async function enviarBoasVindas(email: string, d: { nome: string; empresa
   const link = `${base}?t=${encodeURIComponent(d.token)}${d.idioma === 'en' ? '&idioma=en' : ''}`
   const m = montarBoasVindas({ nome: d.nome, empresa: d.empresa, ramo: d.ramo, expira_em: d.expira_em, link_instalacao: link, idioma: d.idioma })
   await enviador({ para: email, assunto: m.assunto, texto: m.texto, html: m.html })
+}
+
+/** E-mail da compra corrigido (04/12/2026): avisa o e-mail ANTIGO, sem link e sem o e-mail novo inteiro. */
+export async function avisarTrocaDeEmail(antigo: string, novoMascarado: string) {
+  const texto = `Olá.\n\nO e-mail de uma compra do Atlas feita com este endereço foi corrigido para ${novoMascarado}, a pedido de quem pagou, logo depois da compra.\n\nDaqui em diante, o acesso e os avisos do Atlas vão para o e-mail novo. Se foi você quem corrigiu, não precisa fazer nada.\n\nSe você não reconhece essa compra, pode ignorar este aviso: este endereço não tem mais nenhuma conta do Atlas.\n\nAtlas`
+  await enviador({ para: antigo, assunto: 'O e-mail da sua compra do Atlas foi corrigido', texto, html: `<p>${texto.replace(/\n\n/g, '</p><p>')}</p>` })
 }
 
 /** Endereço de instalação de um link de uso único (o mesmo no e-mail da cortesia e no "Copiar link" do painel). */

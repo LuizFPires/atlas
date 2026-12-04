@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { medicaoAnonima } from './medicao'
 import { ModalCompra } from './ModalCompra'
@@ -43,6 +43,44 @@ describe('compra', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Li e aceito/ }))
     await userEvent.click(screen.getByRole('button', { name: /Ir para o pagamento/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/Confira o e-mail/)
+  })
+})
+
+// Luiz (04/12/2026): e-mail errado = cartão cobrado e acesso perdido. Antes de pagar, o Atlas sugere o conserto e faz conferir.
+describe('conferir o e-mail antes de pagar', () => {
+  const preencher = async (email: string) => {
+    await userEvent.type(screen.getByLabelText(/Qual o seu e-mail/), email)
+    await userEvent.type(screen.getByLabelText(/CPF ou CNPJ de quem compra/), '52998224725')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Li e aceito/ }))
+  }
+  test('erro de digitação: o Atlas pergunta "Você quis dizer…?" e um toque corrige', async () => {
+    render(<ModalCompra aberto onFechar={() => {}} abrirPagamento={() => {}} />)
+    await preencher('luiz@gmail.con')
+    await userEvent.click(screen.getByRole('button', { name: /Você quis dizer luiz@gmail\.com\?/ }))
+    expect(screen.getByLabelText(/Qual o seu e-mail/)).toHaveValue('luiz@gmail.com')
+    expect(screen.queryByRole('button', { name: /Você quis dizer/ })).not.toBeInTheDocument()
+  })
+  test('antes de ir ao pagamento, mostra o e-mail em destaque e só segue depois do "Sim"; "Corrigir" volta ao campo', async () => {
+    const abrir = vi.fn()
+    const f = vi.fn(() => resp(200, { url: 'https://checkout.stripe.com/c/pay/cs_9' }))
+    vi.stubGlobal('fetch', f)
+    vi.stubEnv('VITE_API_URL', 'https://api.atlas.test/functions/v1'); vi.stubEnv('VITE_CONTA_ID', 'conta-1')
+    render(<ModalCompra aberto plano="team" ciclo="mensal" onFechar={() => {}} abrirPagamento={abrir} />)
+    await preencher('ana@loja.com')
+    await userEvent.click(screen.getByRole('button', { name: /Ir para o pagamento/ }))
+    const caixa = await screen.findByRole('alertdialog', { name: 'Confira o seu e-mail' })
+    expect(within(caixa).getByText('ana@loja.com')).toBeInTheDocument()
+    expect(within(caixa).getByText(/É nele que chega o seu Atlas/)).toBeInTheDocument()
+    expect(abrir).not.toHaveBeenCalled()
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Corrigir o e-mail' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/Qual o seu e-mail/)).toHaveFocus()
+    expect(f).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: /Ir para o pagamento/ }))
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Confira o seu e-mail' })).getByRole('button', { name: 'Sim, ir para o pagamento' }))
+    await waitFor(() => expect(abrir).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/cs_9'))
+    expect(f).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals(); vi.unstubAllEnvs()
   })
 })
 
