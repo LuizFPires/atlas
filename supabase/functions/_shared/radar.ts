@@ -6,7 +6,7 @@ import { sha256 } from './cripto.ts'
 import { REGIAO_DA_UF } from './geo.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
 
-export type TipoSinal = 'instancia_recusada' | 'troca_frequente' | 'regioes_distantes' | 'degustacao_repetida'
+export type TipoSinal = 'instancia_recusada' | 'troca_frequente' | 'regioes_distantes' | 'degustacao_repetida' | 'duas_sessoes'
 export type GravidadeSinal = 'alta' | 'media' | 'baixa'
 export interface DetalhesSinal { regioes?: [string, string]; trocas?: number; dias?: number; dispositivo_hash?: string; tentativas?: number }
 export interface SinalRadar { id: string; tipo: TipoSinal; gravidade: GravidadeSinal; licenca_id: string | null; cliente: string; descricao: string; quando: Date; detalhes: DetalhesSinal }
@@ -61,6 +61,28 @@ export async function registrarAcesso(d: Deps, licencaId: string, uf: string | n
   } catch { /* idem */ }
 }
 
+// Mesma licença em dois lugares ao mesmo tempo (proteção 3, 04/12/2026). Cada vez que o Atlas abre, ele sorteia um número de
+// sessão (só na memória). Num computador só, a sessão antiga morre quando a nova nasce. Uma sessão ANTIGA que continua aparecendo
+// depois de uma mais nova ter nascido = duas cópias vivas com o mesmo número de máquina e a mesma chave (computador clonado).
+// Sempre ALTA: não há explicação inocente comum (a única é o Atlas aberto em dois usuários do mesmo Windows). SÓ AVISA.
+const SESSAO_RE = /^[0-9a-f]{16}$/
+export const SESSAO = { confere_a_cada_min: 10, avisa_a_cada_horas: 6, janela_dias: 7 }
+/** Chamado só DEPOIS da credencial conferida. Nunca derruba a resposta ao cliente; nunca guarda IP nem o número da máquina. */
+export async function registrarSessao(d: Deps, licencaId: string, computadorHash: string, sessao: unknown) {
+  if (typeof sessao !== 'string' || !SESSAO_RE.test(sessao)) return
+  try {
+    const agora = d.agora()
+    if (!(await d.store.tentarEvento(`radar:sessao:${licencaId}:${sessao}`, 1, SESSAO.confere_a_cada_min * 60_000, agora))) return
+    const disp = await dispositivoCurto(computadorHash)
+    const vistas = await d.store.sessoesRadarDe(licencaId, disp)
+    const esta = vistas.find((x) => x.sessao === sessao)
+    await d.store.marcarSessaoRadar(licencaId, disp, sessao, agora)
+    if (!esta || !vistas.some((x) => x.sessao !== sessao && x.primeira_em.getTime() > esta.primeira_em.getTime())) return
+    if (!(await d.store.tentarEvento(`radar:duas:${licencaId}`, 1, SESSAO.avisa_a_cada_horas * HORA, agora))) return
+    await d.store.registrarEventoRadar({ licenca_id: licencaId, tipo: 'duas_sessoes', uf: null, dispositivo: disp, criado_em: agora })
+  } catch { /* o Radar nunca atrapalha o cliente */ }
+}
+
 // ── leitura ────────────────────────────────────────────────────────────────────────────────────────────
 interface Calculo { sinais: SinalRadar[] }
 
@@ -98,6 +120,22 @@ async function calcular(d: DepsAdmin): Promise<Calculo> {
       descricao: `Uma cópia do app tentou rodar em outro computador com esta licença (${veses(n)} nos últimos ${RECUSA.janela_dias} dias). O Atlas barrou: a licença continua só no computador de sempre.`,
       quando: lista.reduce((m, e) => (e.criado_em > m ? e.criado_em : m), lista[0].criado_em),
       detalhes: { tentativas: n, ...(principal ? { dispositivo_hash: principal } : {}) },
+    })
+  }
+
+  // (a2) mesma licença aberta em dois lugares ao mesmo tempo
+  const dupla = new Map<string, typeof eventos>()
+  for (const e of eventos) {
+    if (e.tipo !== 'duas_sessoes' || e.criado_em.getTime() < agora.getTime() - SESSAO.janela_dias * DIA) continue
+    dupla.set(e.licenca_id, [...(dupla.get(e.licenca_id) ?? []), e])
+  }
+  for (const [licId, lista] of dupla) {
+    if (!lic.has(licId)) continue
+    sinais.push({
+      id: `duas_sessoes:${licId}`, tipo: 'duas_sessoes', licenca_id: licId, cliente: rotulo(licId), gravidade: 'alta',
+      descricao: `Esta licença esteve aberta em dois lugares ao mesmo tempo (${veses(lista.length)} nos últimos ${SESSAO.janela_dias} dias). Isso acontece quando o computador é copiado inteiro para outro. O Atlas não bloqueou: se quiser, bloqueie a licença na lista de clientes.`,
+      quando: lista.reduce((m, e) => (e.criado_em > m ? e.criado_em : m), lista[0].criado_em),
+      detalhes: { tentativas: lista.length, ...(lista[0].dispositivo ? { dispositivo_hash: lista[0].dispositivo } : {}) },
     })
   }
 
@@ -167,7 +205,7 @@ export async function radar(d: DepsAdmin, jwt: string) {
   const baixas = new Map((await d.store.baixasRadar()).map((b) => [b.sinal_id, b.resolvida_em]))
   const { sinais } = await calcular(d)
   const abertos = sinais.filter((x) => aberto(x, baixas)).sort((a, b) => ORDEM[a.gravidade] - ORDEM[b.gravidade] || b.quando.getTime() - a.quando.getTime())
-  const por_tipo: Record<TipoSinal, number> = { instancia_recusada: 0, troca_frequente: 0, regioes_distantes: 0, degustacao_repetida: 0 }
+  const por_tipo: Record<TipoSinal, number> = { instancia_recusada: 0, troca_frequente: 0, regioes_distantes: 0, degustacao_repetida: 0, duas_sessoes: 0 }
   for (const x of abertos) por_tipo[x.tipo]++
   const resumo: ResumoRadar = { licencas_sob_suspeita: new Set(abertos.map((x) => x.licenca_id).filter(Boolean)).size, sinais_abertos: abertos.length, por_tipo }
   return { ligado: true, resumo, sinais: abertos.slice(0, 200) }
@@ -189,4 +227,4 @@ export async function resolverSinal(d: DepsAdmin, jwt: string, id: unknown) {
 }
 
 /** Retenção (chamada pelo agendador diário): apaga eventos mais velhos que RETENCAO_DIAS. */
-export const limparRadar = (d: Deps) => d.store.limparEventosRadar(new Date(d.agora().getTime() - RETENCAO_DIAS * DIA))
+export const limparRadar = async (d: Deps) => { const antes = new Date(d.agora().getTime() - RETENCAO_DIAS * DIA); await d.store.limparSessoesRadar(antes).catch(() => 0); return d.store.limparEventosRadar(antes) }

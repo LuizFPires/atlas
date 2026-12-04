@@ -118,6 +118,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
     const s = (k: string) => (typeof b[k] === 'string' ? b[k] : '')
     // Credencial da ativação: SOMENTE o cabeçalho X-Atlas-Dispositivo (nunca o corpo, que pode ir para log).
     const dispositivo = req.headers.get('X-Atlas-Dispositivo') ?? ''
+    // Número da sessão do Atlas (sorteado a cada abertura): só alimenta o Radar (mesma licença em dois lugares).
+    const sessao = req.headers.get('X-Atlas-Sessao') ?? undefined
     // Painel do admin (M7): SÓ pessoa admin. JWT validado no servidor + allowlist (admin.ts). O cron /admin/processar-atrasos
     // é a única exceção: é máquina (segredo de serviço), não pessoa, e não devolve dado nenhum de cliente.
     if (rota.startsWith('/admin/') && rota !== '/admin/processar-atrasos') {
@@ -319,10 +321,10 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       case '/chave-publica':
         return ctx.deps.chavePublica ? json({ chave: ctx.deps.chavePublica }) : json({ erro: 'chave_indisponivel' }, 503)
       case '/verificar':
-        return json(await verificar(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }))
+        return json(await verificar(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, sessao }))
       // Contador do teste no app: só leitura do tipo e da validade da licença, com a credencial do dispositivo.
       case '/licenca/resumo':
-        return json(await resumoDaLicenca(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo }))
+        return json(await resumoDaLicenca(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, sessao }))
       // Regra B: o "Colocar no ar" registra a obra; o sistema publicado pergunta se a assinatura está ativa.
       case '/obras/registrar':
         return json(await registrarObraPublicada(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, obra_id: s('obra_id') }))

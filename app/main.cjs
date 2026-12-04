@@ -206,9 +206,12 @@ const batismo = criarBatismo({ raiz: obras.raiz(), disparo: disparoLeve })
 const nomes = criarNomes()
 // Pós-obra: roda pela MESMA linha da obra (construcao.linha) e só com licença em dia, conferida AQUI no processo principal (token do cofre).
 // O endereço da API vem de ATLAS_API_URL (https); sem ele a licença nega (fail-closed) e o pós-obra não executa.
-const licenca = criarLicenca({ cofre, hashComputador: async () => hash(), chave: chaveServidor, exigirAssinatura: app.isPackaged })
+// Proteção 3 (04/12/2026): um número sorteado a cada abertura, só na memória. Vai junto nas conferências de licença para o
+// servidor perceber a mesma licença aberta em dois lugares ao mesmo tempo. Não identifica a pessoa nem o computador.
+const sessaoAtlas = crypto.randomBytes(8).toString('hex')
+const licenca = criarLicenca({ cofre, hashComputador: async () => hash(), chave: chaveServidor, exigirAssinatura: app.isPackaged, sessao: sessaoAtlas })
 void contatoDoDono() // já deixa o e-mail do dono à mão para a primeira obra
-const servidor = criarServidor()
+const servidor = criarServidor({ sessao: sessaoAtlas })
 const appPronto = require('./adaptadores/app-pronto.cjs').criarAppPronto({ raiz: obras.raiz(), obras, servidor, cofre, hash: () => hash() })
 // M65: o Atlas não constrói outro Atlas. O servidor é a fonte da verdade do embargo (sem kit, a linha não roda).
 const politica = require('./adaptadores/politica.cjs').criarPolitica({ raiz: obras.raiz(), cofre, hashComputador: async () => hash() })

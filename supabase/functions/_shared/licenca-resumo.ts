@@ -1,6 +1,7 @@
 // /licenca/resumo — o que o app instalado precisa para mostrar o contador do teste: tipo da licença e até quando vale.
 // Só responde para o computador ativado (mesma credencial do /verificar). Não libera nem bloqueia nada: quem decide se a obra
 // pode rodar continua sendo o /verificar. Aqui é só leitura, e a recusa é sempre genérica.
+import { registrarSessao } from './radar.ts'
 import { iguais, sha256 } from './cripto.ts'
 import { situacaoDaEntrega } from './entrega.ts'
 import { type Deps, ErroRegra, HASH_RE } from './tipos.ts'
@@ -25,7 +26,7 @@ export interface ResumoLicenca {
 
 const negado = () => new ErroRegra('negado', 'A licença deste computador não foi reconhecida (ela vale para um computador ativo por vez). Confira no portal do Atlas qual computador está ativo.', 401)
 
-export async function resumoDaLicenca(d: Deps, a: { email: string; computador_hash: string; token_dispositivo: string }): Promise<ResumoLicenca> {
+export async function resumoDaLicenca(d: Deps, a: { email: string; computador_hash: string; token_dispositivo: string; sessao?: unknown }): Promise<ResumoLicenca> {
   if (!HASH_RE.test(a.computador_hash ?? '')) throw negado()
   const cliente = await d.store.clientePorEmail((a.email ?? '').trim().toLowerCase())
   const lic = cliente && (await d.store.licencaDoCliente(cliente.id))
@@ -33,6 +34,7 @@ export async function resumoDaLicenca(d: Deps, a: { email: string; computador_ha
   const ativa = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
   const hashToken = await sha256(a.token_dispositivo || '-')
   if (!ativa || ativa.computador_hash !== a.computador_hash || !ativa.token_hash || !iguais(hashToken, ativa.token_hash)) throw negado()
+  await registrarSessao(d, lic.id, a.computador_hash, a.sessao)
 
   const agora = d.agora()
   if (lic.tipo !== 'cortesia') {
