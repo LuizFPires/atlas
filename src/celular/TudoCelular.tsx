@@ -8,7 +8,7 @@
 // Nada aqui faz o trabalho: o celular deixa o pedido e o notebook faz, com o Claude do cliente.
 import { useId, useState } from 'react'
 import { Icone } from '../ui/Icone'
-import { Microfone, useVoz } from '../ui'
+import { useVoz } from '../ui'
 import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } from '../app/celular-remoto'
 import { cifrarParaNotebook } from '../app/cifra-celular'
 import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
@@ -282,25 +282,65 @@ export function CartaoNoAr({ noar, ligado, pedir, onContas }: { noar: NoArCelula
 
 // ── Pedir mudança depois de pronta ──
 const STATUS_MUDANCA: Record<MudancaCelular['pedidos'][number]['status'], string> = { 'no-ar': 'No ar', 'para-conferir': 'Pronta para conferir', 'em-andamento': 'Fazendo', cancelada: 'Cancelada', descartada: 'Descartada' }
+type PedidoMud = MudancaCelular['pedidos'][number]
+const ORIGEM_MUDANCA: Record<NonNullable<PedidoMud['origem']>, string> = { pedido: 'Pedido', ajuda: 'Pela Ajuda', print: 'Pelo print' }
+const tituloDaMudanca = (p: PedidoMud) => p.titulo || p.nome
+/** "hoje, 19h40" · "ontem, 16h10" · "02/12, 11h42" (horário de Brasília). */
+function quandoPronta(iso: string | undefined, agora = new Date()): string {
+  const d = iso ? new Date(iso) : null
+  if (!d || Number.isNaN(d.getTime())) return ''
+  const dia = (x: Date) => x.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
+  const hora = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h')
+  const quando = dia(d) === dia(agora) ? 'hoje' : dia(d) === dia(new Date(agora.getTime() - 86_400_000)) ? 'ontem' : dia(d)
+  return `${quando}, ${hora}`
+}
+const Seta = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+const SetaVoltar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+
+/**
+ * Mudanças da obra no celular (Luiz, 03/12/2026, protótipo "Atlas · Mudanças no celular" aprovado): separadas por situação
+ * (fazendo agora, prontas para conferir, já no ar), com título curto e de onde o pedido veio. Os botões de cada mudança ficam no
+ * detalhe (tocar na mudança); na lista há um só botão principal ("Publicar as N prontas") e o "Pedir mudança".
+ */
 export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
-  const [naoFicou, setNaoFicou] = useState<string | null>(null)
+  const [naoFicou, setNaoFicou] = useState(false)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
-  const [abertoPed, setAbertoPed] = useState<string | null>(null)
+  const [aberta, setAberta] = useState<string | null>(null)
+  const [confirmar, setConfirmar] = useState(false)
+  const [pedindo, setPedindo] = useState(false)
+  const [verNoAr, setVerNoAr] = useState(false)
   const [desenhoDoc, setDesenhoDoc] = useState<string | null>(null)
   const [desenhoErro, setDesenhoErro] = useState('')
   const idAjuste = useId()
   const idNaoFicou = useId()
+  const idTit = useId()
+  const idPedir = useId()
   const { indo, fazer, avisos } = useEnviar(pedir, ligado)
   const [texto, setTexto] = useState('')
   const id = useId()
   const { gravando, alternar, suportado } = useVoz((t) => setTexto((c) => [c, t].filter(Boolean).join(' ')))
   const pl = mudanca?.plano ?? null
-  const prontas = (mudanca?.pedidos ?? []).filter((p) => p.status === 'para-conferir')
+  const todos = mudanca?.pedidos ?? []
+  const fazendo = todos.filter((p) => p.status === 'em-andamento')
+  const prontas = todos.filter((p) => p.status === 'para-conferir')
+  const noAr = todos.filter((p) => p.status === 'no-ar')
+  const sel = aberta ? todos.find((p) => p.id === aberta) ?? null : null
+  const abrir = (pid: string) => { setAberta(pid); setConfirmar(false); setNaoFicou(false); setNaoFicouTxt('') }
+  const fechar = () => { setAberta(null); setConfirmar(false); setNaoFicou(false) }
+  const etiqueta = (p: PedidoMud) => (p.origem ? <span className="cel-mud__origem">{ORIGEM_MUDANCA[p.origem]}</span> : null)
+  const linha = (p: PedidoMud, sub: string) => (
+    <li key={p.id}>
+      <button type="button" className="cel-mud__item" onClick={() => abrir(p.id)}>
+        <span className="cel-mud__item-txt"><b>{tituloDaMudanca(p)}</b><span className="cel-mud__meta">{etiqueta(p)}{sub && <small>{sub}</small>}</span></span>
+        <Seta />
+      </button>
+    </li>
+  )
   return (
-    <section className="cel-cartao cel-momento" aria-label="Pedir mudança">
-      <span className="cel-forte cel-momento__selo"><Icone nome="microfone" />Pedir mudança</span>
-      {pl ? <>
+    <section className="cel-cartao cel-momento cel-mud" aria-label="Mudanças">
+      <span className="cel-forte cel-momento__selo"><Icone nome="microfone" />Mudanças</span>
+      {pl && <>
         <b className="cel-momento__tit">O Atlas entendeu assim:</b>
         <span className="cel-momento__txt">{pl.entendi}</span>
         {pl.passos.length > 0 && <ol className="cel-ocorrencia__passos">{pl.passos.map((p) => <li key={p}>{p}</li>)}</ol>}
@@ -324,37 +364,113 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho }: { mudanc
           </div>
         </> : (
           <div className="cel-momento__acoes">
-            <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => setTexto('')}>Não era isso (escreva de novo abaixo)</button>
+            <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { setTexto(''); setPedindo(true) }}>Não era isso, pedir de novo</button>
             {!pl.bloqueado && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'fazer' }, 'Combinado: o Atlas começa a mudança.')}>Pode fazer</button>}
           </div>
         )}
-      </> : <span className="cel-momento__txt">Fale ou escreva o que quer mudar. O Atlas explica o que entendeu antes de mexer em qualquer coisa.</span>}
-      <div className="cel-campo">
-        <label htmlFor={id} className="cel-rotulo">O que você quer mudar</label>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input id={id} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: bloquear a agenda nos feriados" />{suportado && <Microfone gravando={gravando} onAlternar={alternar} />}</div>
-      </div>
-      <button type="button" className="cel-botao" disabled={indo || texto.trim().length < 3} onClick={() => { void fazer('mudanca', { etapa: 'entender', texto: texto.trim() }, 'Pedido enviado: o Atlas explica o que entendeu aqui.'); setTexto('') }}>Mandar o pedido</button>
-      {(mudanca?.pedidos ?? []).length > 0 && (
-        <ul className="cel-mudancas">
-          {mudanca!.pedidos.map((p) => (
-            <li key={p.id}>
-              <span>{p.texto ? <button type="button" className="cel-link" style={{ textAlign: 'left', textDecoration: 'none' }} aria-expanded={abertoPed === p.id} onClick={() => setAbertoPed((x) => (x === p.id ? null : p.id))}><b>{p.nome}</b></button> : <b>{p.nome}</b>}<small>{STATUS_MUDANCA[p.status]}{p.fila === 'fila' ? ' · esperando a vez' : p.fila === 'agora' ? ' · agora' : ''}</small>{abertoPed === p.id && p.texto && <small className="cel-pedido-todo">{p.texto}</small>}</span>
-              {p.podeCancelar && <button type="button" className="cel-link" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.')}>Cancelar</button>}
-              {(p.status === 'para-conferir' || p.status === 'no-ar') && naoFicou !== p.id && <button type="button" className="cel-link" disabled={indo} onClick={() => { setNaoFicou(p.id); setNaoFicouTxt('') }}>Não ficou assim</button>}
-              {p.podeDescartar && <button type="button" className="cel-link" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'descartar', id: p.id }, 'Pedido de descartar enviado.')}>Descartar</button>}
-              {naoFicou === p.id && (
-                <span className="cel-campo" style={{ flexBasis: '100%' }}>
-                  <label htmlFor={idNaoFicou} className="cel-rotulo">O que ficou diferente</label>
-                  <input id={idNaoFicou} value={naoFicouTxt} onChange={(e) => setNaoFicouTxt(e.target.value)} placeholder="Ex.: a foto abre pequena" />
-                  <button type="button" className="cel-botao" disabled={indo || naoFicouTxt.trim().length < 3} onClick={() => { void fazer('mudanca', { etapa: 'nao_ficou', id: p.id, texto: naoFicouTxt.trim() }, 'Combinado: o Atlas ajusta esta mesma mudança.'); setNaoFicou(null) }}>Ajustar esta mudança</button>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+      </>}
+      {prontas.length > 0 && (
+        <div className="cel-mud__prontas">
+          <b>{prontas.length === 1 ? '1 mudança pronta para conferir' : `${prontas.length} mudanças prontas para conferir`}</b>
+          <span>O sistema no ar só muda quando você publicar.</span>
+          <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, 'Pedido enviado: o Atlas publica as mudanças prontas.')}>{prontas.length === 1 ? 'Publicar a mudança pronta' : `Publicar as ${prontas.length} prontas`}</button>
+        </div>
       )}
-      {prontas.length > 0 && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, 'Pedido enviado: o Atlas publica as mudanças prontas.')}>Publicar agora o que está pronto</button>}
+      <button type="button" className="cel-mud__pedir" onClick={() => setPedindo(true)}>
+        <span className="cel-mud__pedir-mic" aria-hidden="true"><Icone nome="microfone" tamanho={28} /></span>
+        <span className="cel-mud__item-txt"><b>Pedir mudança</b><small>Fale ou escreva o que quer mudar</small></span>
+        <Seta />
+      </button>
       {avisos}
+      {fazendo.length > 0 && (
+        <div role="group" aria-label={`Fazendo agora · ${fazendo.length}`} className="cel-mud__grupo">
+          <span className="cel-rotulo" aria-hidden="true">Fazendo agora · {fazendo.length}</span>
+          {fazendo.map((p) => (
+            <div key={p.id} className="cel-mud__fazendo">
+              <div className="cel-mud__fazendo-topo">
+                <span className="cel-mud__item-txt"><b>{tituloDaMudanca(p)}</b><span className="cel-mud__meta">{etiqueta(p)}</span></span>
+                {p.podeCancelar && <button type="button" className="cel-mud__mini" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.')}>Cancelar</button>}
+              </div>
+              {p.fila === 'agora' && typeof p.pct === 'number'
+                ? <><div className="cel-mud__barra" aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>Sendo feita agora · {p.pct}%</small></>
+                : <small>{p.fila === 'fila' ? 'Esperando a vez: começa sozinha quando a anterior terminar' : 'Sendo feita agora'}</small>}
+            </div>
+          ))}
+        </div>
+      )}
+      {prontas.length > 0 && (
+        <div role="group" aria-label={`Prontas para conferir · ${prontas.length}`} className="cel-mud__grupo">
+          <span className="cel-rotulo" aria-hidden="true">Prontas para conferir · {prontas.length}</span>
+          <ul className="cel-mud__lista">{prontas.map((p) => linha(p, p.prontoEm ? `Pronta ${quandoPronta(p.prontoEm)}` : 'Pronta'))}</ul>
+        </div>
+      )}
+      {noAr.length > 0 && (
+        <div className="cel-mud__grupo">
+          <button type="button" className="cel-mud__alternar" aria-expanded={verNoAr} onClick={() => setVerNoAr((v) => !v)}><span className="cel-rotulo">Já no ar · {noAr.length}</span><span>{verNoAr ? 'Esconder' : 'Mostrar'}</span></button>
+          {verNoAr && <ul className="cel-mud__lista">{noAr.map((p) => linha(p, 'No ar'))}</ul>}
+        </div>
+      )}
+      {sel && (
+        <div className="cel-mud__tela" role="dialog" aria-modal="true" aria-labelledby={idTit}>
+          <header className="cel-mud__topo">
+            <button type="button" className="cel-mud__voltar" aria-label="Voltar para as mudanças" onClick={fechar}><SetaVoltar /></button>
+            <span className="cel-rotulo">{STATUS_MUDANCA[sel.status]}</span>
+          </header>
+          <div className="cel-mud__corpo">
+            <b id={idTit} className="cel-mud__titulo">{tituloDaMudanca(sel)}</b>
+            <span className="cel-mud__meta">{etiqueta(sel)}{sel.status === 'para-conferir' && <small className="cel-mud__ok">● Pronta{sel.prontoEm ? ` ${quandoPronta(sel.prontoEm)}` : ''}</small>}</span>
+            {sel.texto && <><span className="cel-rotulo">Você pediu</span><p className="cel-mud__pedido">“{sel.texto}”</p></>}
+            {(sel.combinado?.length ?? 0) > 1 && <>
+              <span className="cel-rotulo">O que o Atlas combinou fazer</span>
+              <ul className="cel-mud__fez">{sel.combinado!.slice(1).map((c) => <li key={c}>{c}</li>)}</ul>
+            </>}
+            {naoFicou && (
+              <div className="cel-campo">
+                <label htmlFor={idNaoFicou} className="cel-rotulo">O que ficou diferente</label>
+                <input id={idNaoFicou} value={naoFicouTxt} onChange={(e) => setNaoFicouTxt(e.target.value)} placeholder="Ex.: a foto abre pequena" />
+                <button type="button" className="cel-botao" disabled={indo || naoFicouTxt.trim().length < 3} onClick={() => { void fazer('mudanca', { etapa: 'nao_ficou', id: sel.id, texto: naoFicouTxt.trim() }, 'Combinado: o Atlas ajusta esta mesma mudança.'); fechar() }}>Ajustar esta mudança</button>
+              </div>
+            )}
+            {confirmar && (
+              <div role="alert" className="cel-mud__confirma">
+                <span>Descartar desfaz esta mudança. O que está no ar não muda. Quer mesmo?</span>
+                <div className="cel-momento__acoes">
+                  <button type="button" className="cel-botao cel-mud__perigo" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'descartar', id: sel.id }, 'Pedido de descartar enviado.'); fechar() }}>Sim, descartar</button>
+                  <button type="button" className="cel-botao cel-botao--sec" onClick={() => setConfirmar(false)}>Não</button>
+                </div>
+              </div>
+            )}
+          </div>
+          <footer className="cel-mud__rodape">
+            {!naoFicou && <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { setNaoFicou(true); setConfirmar(false) }}>Não ficou assim</button>}
+            {sel.podeDescartar && !confirmar && <button type="button" className="cel-botao cel-botao--sec cel-mud__descartar" disabled={indo} onClick={() => { setConfirmar(true); setNaoFicou(false) }}>Descartar</button>}
+          </footer>
+        </div>
+      )}
+      {pedindo && (
+        <div className="cel-mud__tela" role="dialog" aria-modal="true" aria-labelledby={idPedir}>
+          <header className="cel-mud__topo">
+            <button type="button" className="cel-mud__voltar" aria-label="Voltar para as mudanças" onClick={() => setPedindo(false)}><SetaVoltar /></button>
+            <b id={idPedir} className="cel-mud__titulo">Pedir mudança</b>
+          </header>
+          <div className="cel-mud__corpo">
+            <span className="cel-momento__txt">Fale do seu jeito o que quer mudar ou o que não está funcionando. O Atlas explica o que entendeu antes de mexer em qualquer coisa.</span>
+            {suportado && (
+              <div className="cel-mud__falar">
+                <button type="button" className={`cel-mud__mic${gravando ? ' cel-mud__mic--gravando' : ''}`} aria-label={gravando ? 'Terminei de falar' : 'Começar a falar'} aria-pressed={gravando} onClick={alternar}><Icone nome="microfone" tamanho={44} /></button>
+                <span className="cel-sub">{gravando ? 'Estou ouvindo… toque de novo para terminar' : 'Toque e fale'}</span>
+              </div>
+            )}
+            <div className="cel-campo">
+              <label htmlFor={id} className="cel-rotulo">O que você quer mudar</label>
+              <textarea id={id} rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: bloquear a agenda nos feriados" />
+            </div>
+          </div>
+          <footer className="cel-mud__rodape">
+            <button type="button" className="cel-botao" disabled={indo || texto.trim().length < 3} onClick={() => { void fazer('mudanca', { etapa: 'entender', texto: texto.trim() }, 'Pedido enviado: o Atlas explica o que entendeu aqui.'); setTexto(''); setPedindo(false) }}>Mandar o pedido</button>
+          </footer>
+        </div>
+      )}
     </section>
   )
 }
