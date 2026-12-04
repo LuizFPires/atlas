@@ -1093,3 +1093,57 @@ test('versão nova: conta a main do GitHub (a linha faz o merge lá), não só a
   await n._esperar('ponto')
   assert.deepEqual(await n.novidade('ponto'), { temNovidade: true })
 })
+
+// Luiz (04/12/2026): "a gente não deveria fazer de tudo para resolver o problema e avançar?" Publicou e deu problema que é defeito
+// da obra: o Atlas abre o conserto sozinho (uma vez por tentativa de publicar), sem o cliente tocar em nada, e publica de novo.
+const depsQuebraDepois = (extra = {}) => {
+  let deploys = 0
+  const corrigidos = []
+  let rodando = 1
+  const { d } = deps({
+    vercel: async (a) => { if (a[0] === 'deploy') deploys++; return { codigo: 0, saida: '' } },
+    sondar: async () => (deploys === 0 ? { status: 404, cabecalhos: { 'x-vercel-error': 'DEPLOYMENT_NOT_FOUND' } } : deploys === 1 || extra.sempreQuebrado ? { status: 500, cabecalhos: {}, corpo: '' } : { status: 200, cabecalhos: {}, corpo: '<!doctype html><html></html>' }),
+    corrigir: async (p, a) => { if (extra.semLicenca) throw new Error('sem-licenca'); corrigidos.push([p, a]); rodando = 1 },
+    linhaRodando: () => rodando-- > 0,
+  })
+  return { d, corrigidos, deploys: () => deploys }
+}
+test('conserto sozinho: publicou e o sistema não respondeu no teste: a linha corrige sem ninguém tocar e o Atlas publica de novo', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d, corrigidos, deploys } = depsQuebraDepois()
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(corrigidos.length, 1, 'abriu o conserto sem o cliente pedir')
+  assert.match(corrigidos[0][1][0], /não respondeu/)
+  assert.match(corrigidos[0][1][0], /ponto\.vercel\.app/)
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar', 'depois do conserto, publicou de novo e conferiu')
+  assert.equal(deploys(), 2)
+})
+test('conserto sozinho: no meio, a tela sabe que o Atlas está consertando por conta própria', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d } = depsQuebraDepois()
+  let solto = null
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true, linhaRodando: () => true, esperar: () => new Promise((r) => { solto = r }) })
+  await n.iniciar('ponto', 'ponto')
+  for (let i = 0; i < 400 && n.estado('ponto').fase !== 'corrigindo'; i++) { if (solto) { const s = solto; solto = null; s() } await new Promise((r) => setImmediate(r)) }
+  assert.deepEqual([n.estado('ponto').fase, n.estado('ponto').sozinho], ['corrigindo', true])
+})
+test('conserto sozinho: só uma vez por tentativa; se quebrar de novo fica o erro explicado (não entra em laço)', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d, corrigidos } = depsQuebraDepois({ sempreQuebrado: true })
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto'); await n._esperar('ponto')
+  assert.equal(corrigidos.length, 1)
+  assert.deepEqual([n.estado('ponto').fase, n.estado('ponto').erro.motivo], ['erro', 'teste-falhou'])
+})
+test('conserto sozinho: se o conserto não pode começar (sem licença), fica o erro de sempre', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d } = depsQuebraDepois({ semLicenca: true })
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'erro')
+})

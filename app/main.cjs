@@ -266,6 +266,8 @@ const noAr = criarNoAr({
   sondar: (url) => sondarSite(url),
   perguntar: (pasta, pedido) => disparoLeve.perguntar(pasta, pedido, { permitirGit: true, tipo: 'vistoria' }),
   linhaRodando: (pasta) => construcao.linha.rodando(pasta),
+  // Conserto sozinho (Luiz, 04/12/2026): defeito da obra na publicação não espera o cliente tocar em "Corrigir e continuar".
+  corrigirSozinho: true,
   corrigir: async (pasta, achados) => { await garantirObra(String(pasta)); return posobra.executar(pasta, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }) },
   // Regra B: registra a obra no servidor do Atlas (credencial deste computador) e recebe a chave pública da obra.
   apiAtlas: /^https:\/\//.test(process.env.ATLAS_API_URL || '') ? String(process.env.ATLAS_API_URL).replace(/\/+$/, '') : null,

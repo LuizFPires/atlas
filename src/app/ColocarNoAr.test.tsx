@@ -405,3 +405,11 @@ test('pagamento ligado em modo de teste: diz isso e deixa trocar a chave', async
   await user.click(screen.getByRole('button', { name: 'Trocar a chave do pagamento' }))
   expect(onLigarConta).toHaveBeenCalledWith('stripe')
 })
+
+// Luiz (04/12/2026): publicou e deu problema: o Atlas conserta sozinho e diz isso em palavras simples.
+test('conserto sozinho: a tela diz que deu problema, que o Atlas já está consertando e que a pessoa não precisa fazer nada', async () => {
+  const base = await criarNoArFixture().estado('ponto')
+  montar({ ...criarNoArFixture(), estado: async () => ({ ...base, fase: 'corrigindo', sozinho: true, erro: null }) })
+  expect(await screen.findByText(/A publicação deu problema\. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada\./)).toBeInTheDocument()
+  expect(screen.getByText('DEU PROBLEMA · O ATLAS JÁ ESTÁ CONSERTANDO')).toBeInTheDocument()
+})

@@ -5206,5 +5206,9 @@
 " por volta das {0}": " around {0}",
 "por volta das {0}": "around {0}",
 " quando a anterior terminar": " when the previous one finishes",
-"quando a anterior terminar": "when the previous one finishes"
+"quando a anterior terminar": "when the previous one finishes",
+"DEU PROBLEMA · O ATLAS JÁ ESTÁ CONSERTANDO": "SOMETHING WENT WRONG · ATLAS IS ALREADY FIXING IT",
+"A publicação deu problema. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.": "Publishing ran into a problem. Atlas is already fixing it and will publish again when it's done: you don't need to do anything.",
+"Deu um problema ao colocar no ar. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.": "Something went wrong while going live. Atlas is already fixing it and will publish again when it's done: you don't need to do anything.",
+"O Atlas já tentou consertar sozinho uma vez. Toque em Corrigir e continuar para a linha da obra tentar de novo; se repetir, toque em Falar com o Atlas.": "Atlas already tried to fix it by itself once. Tap Fix and continue so the build line tries again; if it repeats, tap Talk to Atlas."
 }

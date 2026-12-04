@@ -159,7 +159,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null }) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false}) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -342,7 +342,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   }
 
   const novoEstado = (nome) => ({ fase: 'rodando', nome, passos: Object.fromEntries(PASSOS.map((p) => [p, 'falta'])), achados: [], endereco: null, erro: null, avisos: [], acesso: null, email: null, esperandoCota: false, sub: null, duracoes: {}, diario: [], inicioPasso: null })
-  const publico = (e) => e && ({ fase: e.fase, nome: e.nome, passos: PASSOS.map((id) => ({ id, estado: e.passos[id] })), achados: [...e.achados], endereco: e.endereco, erro: e.erro, avisos: [...e.avisos], acesso: e.acesso ? { ...e.acesso } : null, email: e.email ? { ...e.email } : null, esperandoCota: e.esperandoCota === true, sub: e.sub ? { ...e.sub } : null, duracoes: { ...(e.duracoes || {}) }, diario: (e.diario || []).map((l) => ({ ...l })) })
+  const publico = (e) => e && ({ ...(e.sozinho ? { sozinho: true } : {}), fase: e.fase, nome: e.nome, passos: PASSOS.map((id) => ({ id, estado: e.passos[id] })), achados: [...e.achados], endereco: e.endereco, erro: e.erro, avisos: [...e.avisos], acesso: e.acesso ? { ...e.acesso } : null, email: e.email ? { ...e.email } : null, esperandoCota: e.esperandoCota === true, sub: e.sub ? { ...e.sub } : null, duracoes: { ...(e.duracoes || {}) }, diario: (e.diario || []).map((l) => ({ ...l })) })
 
   // Acompanhamento (PG1Progresso, 27/11/2026): o que a etapa faz agora, quanto já foi DE VERDADE e o diário com hora.
   const ms = () => agora().getTime()
@@ -375,6 +375,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
     'vercel-build': (det) => `O sistema não compila na Vercel ("npm run build" falhou). Corrija para que o build de produção passe limpo.${det ? ` Erro do build: ${det}` : ''}`,
     'vercel-404': () => 'A Vercel publicou o sistema, mas a página inicial dá "404 NOT_FOUND": a Vercel não achou o index.html no que foi montado. Confira onde o build grava os arquivos (pasta de saída, "outputDirectory" no vercel.json, ou o projeto numa subpasta) e que "npm run build" gera o index.html na raiz da saída. Corrija para que o endereço abra a tela inicial.',
     'fly-build': (det) => `O robô do sistema (a pasta com fly.toml) não montou no Fly.io. Corrija o Dockerfile e o código do robô para que "fly deploy --remote-only" monte limpo.${det ? ` Erro: ${det}` : ''}`,
+    // Publicou e não respondeu (04/12/2026): quase sempre é defeito da obra (página em branco, erro ao abrir, variável faltando).
+    'teste-falhou': (det, e) => `O sistema foi publicado em https://${e && e.nome ? e.nome : 'o-endereco'}.vercel.app, mas a página inicial não respondeu no teste depois de publicar (o Atlas tentou por alguns minutos). Descubra a causa (erro ao abrir a página, variável de ambiente faltando, rota inicial, arquivo de configuração da Vercel) rodando o sistema como em produção ("npm run build" e "npm run preview"), corrija e confira com o fiscal que a página inicial abre.`,
     'supabase-funcoes': (det) => `As funções do servidor (supabase/functions) não subiram no Supabase. Corrija para que "supabase functions deploy" funcione.${det ? ` Erro: ${det}` : ''}`,
   }
 
@@ -703,6 +705,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
     return p
   }
 
+  const autoTentou = new Set()
   async function rodar(pasta, e, { pularVistoria = false } = {}) {
     const marca = (p, s) => {
       if (s === 'agora') { e.inicioPasso = ms(); e.sub = null }
@@ -755,11 +758,28 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       const commit = await versaoAtual(cwdDe(pasta))
       if (commit) gravarRegistro(pasta, { ...lerRegistro(pasta), commit })
       e.fase = 'noar'
+      autoTentou.delete(pasta)
     } catch (err) {
       const passo = err && err.passo && PASSOS.includes(err.passo) ? err.passo : PASSOS.find((p) => e.passos[p] === 'agora') || 'publicar'
       marca(passo, 'erro')
       e.fase = 'erro'
       e.erro = { passo, motivo: String((err && err.message) || 'falhou').slice(0, 60), ...(err && typeof err.detalhe === 'string' && err.detalhe ? { detalhe: err.detalhe } : {}) }
+      // Conserto sozinho (Luiz, 04/12/2026: "fazer de tudo para resolver o problema e avançar"): defeito da obra que a linha
+      // corrige não espera o cliente tocar em "Corrigir e continuar". Uma vez por tentativa de publicar (sem laço): a linha
+      // corrige, o Atlas espera ela terminar e publica de novo. Se o conserto não pode começar, fica o erro explicado de sempre.
+      if (corrigirSozinho && CORRIGIVEIS[e.erro.motivo] && !autoTentou.has(pasta)) {
+        autoTentou.add(pasta)
+        try { await corrigir(pasta, [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || '', e)]) } catch { return }
+        e.fase = 'corrigindo'
+        e.sozinho = true
+        e.achados = []
+        await esperar(15_000)
+        for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000)
+        const nome = e.nome
+        delete e.sozinho
+        Object.assign(e, novoEstado(nome))
+        return rodar(pasta, e)
+      }
     }
   }
 
@@ -788,6 +808,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       if (situacao === 'ocupado' || situacao === 'invalido') throw new Error('nome-ocupado')
       const e = novoEstado(nome)
       jobs.set(pasta, e)
+      autoTentou.delete(pasta) // tentativa nova do cliente: o conserto sozinho vale de novo, uma vez
       e.promessa = rodar(pasta, e)
       return publico(e)
     },
@@ -975,7 +996,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       pasta = String(pasta)
       const e = jobs.get(pasta)
       // Corrige pela linha: os pontos da vistoria OU um erro que é defeito da obra (tabelas ou funções do banco que não subiram).
-      const doBanco = e && e.fase === 'erro' && e.erro && CORRIGIVEIS[e.erro.motivo] ? [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || '')] : null
+      const doBanco = e && e.fase === 'erro' && e.erro && CORRIGIVEIS[e.erro.motivo] ? [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || '', e)] : null
       if (!e || (!doBanco && (e.fase !== 'vistoria' || e.achados.length === 0))) throw new Error('nada-para-corrigir')
       await corrigir(pasta, doBanco || e.achados)
       e.fase = 'corrigindo'

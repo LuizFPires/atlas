@@ -9,6 +9,8 @@ export type SituacaoNomeNoAr = 'livre' | 'ocupado' | 'seu' | 'incerto' | 'invali
 
 export interface EstadoNoAr {
   fase: FaseNoAr
+  /** Fase 'corrigindo' que o Atlas abriu por conta própria (04/12/2026): a publicação deu problema e ele já está consertando. */
+  sozinho?: boolean
   nome: string | null
   passos: { id: IdPassoNoAr; estado: EstadoPassoNoAr }[]
   /** Pontos da vistoria, em português simples (só na fase 'vistoria'). */
@@ -90,7 +92,7 @@ export function passosDaObra(estado: EstadoNoAr | null, comRobo = false) {
 
 /** O que dizer quando um passo deu erro: o que houve + o que fazer, do tradutor único (explicar-trava.ts). */
 /** Erros que são defeito da obra: a linha corrige pelo "Corrigir e continuar" (app/adaptadores/no-ar.cjs, CORRIGIVEIS). */
-export const CORRIGIVEIS_NO_AR = ['supabase-migrations', 'supabase-funcoes', 'vercel-build', 'vercel-404', 'fly-build']
+export const CORRIGIVEIS_NO_AR = ['supabase-migrations', 'supabase-funcoes', 'vercel-build', 'vercel-404', 'fly-build', 'teste-falhou']
 
 export function explicarErro(motivo: string): { frase: string; fazer: string; conta?: 'supabase' | 'vercel' | 'github' } {
   const x = explicarTrava(motivo)

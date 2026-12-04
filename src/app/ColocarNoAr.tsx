@@ -307,8 +307,8 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
 
           {(fase === 'rodando' || fase === 'corrigindo') && (
             <section className="at-noar__card at-noar__card--cheio">
-              <span className="at-noar__rot at-noar__rot--lime"><span className="at-noar__pisca" aria-hidden="true" />{fase === 'corrigindo' ? 'CORRIGINDO ANTES DE ABRIR AS PORTAS' : 'COLOCANDO NO AR · O ATLAS FAZ SOZINHO'}</span>
-              <b className="at-noar__tit at-noar__tit--m">{fase === 'corrigindo' ? 'O Atlas está corrigindo pela linha da obra. Quando terminar, ele confere de novo e continua sozinho.' : 'Pode deixar o Atlas trabalhando. Ele avisa no celular quando estiver pronto.'}</b>
+              <span className="at-noar__rot at-noar__rot--lime"><span className="at-noar__pisca" aria-hidden="true" />{fase === 'corrigindo' ? (estado?.sozinho ? 'DEU PROBLEMA · O ATLAS JÁ ESTÁ CONSERTANDO' : 'CORRIGINDO ANTES DE ABRIR AS PORTAS') : 'COLOCANDO NO AR · O ATLAS FAZ SOZINHO'}</span>
+              <b className="at-noar__tit at-noar__tit--m">{fase === 'corrigindo' ? (estado?.sozinho ? 'A publicação deu problema. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.' : 'O Atlas está corrigindo pela linha da obra. Quando terminar, ele confere de novo e continua sozinho.') : 'Pode deixar o Atlas trabalhando. Ele avisa no celular quando estiver pronto.'}</b>
               {estado?.esperandoCota && (
                 <span className="at-noar__txt" role="status">{`${explicarTrava('claude-cota').houve} ${explicarTrava('claude-cota').fazer}`}</span>
               )}
