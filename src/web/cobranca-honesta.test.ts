@@ -20,3 +20,16 @@ test('o texto do modelo antigo de preço (mensalidade de R$ 200 a partir do 2º 
   expect(f).not.toMatch(/billed separately/)
   expect(readFileSync(join(__dirname, 'parcelas.ts'), 'utf8')).not.toMatch(/R\$ 200/)
 })
+
+// Luiz (04/12/2026): "travar por inadimplência, automaticamente, e deixar isso bem comunicado para o futuro cliente".
+// A regra já existia (Termos 4.2 e 4.3); faltava a pergunta no site.
+test('o site diz o que acontece quando o pagamento não passa, em português e em inglês', async () => {
+  const { TEXTOS_VENDAS } = await import('./textos-vendas')
+  const pt = TEXTOS_VENDAS.pt.duvidas.find((d) => d.p === 'E se o pagamento não passar?')
+  expect(pt?.r).toMatch(/avisos por e-mail.*7 dias.*o Atlas para de construir até o pagamento entrar.*continua funcionando para os seus clientes.*continua seu/s)
+  const en = TEXTOS_VENDAS.en.duvidas.find((d) => /payment doesn’t go through/i.test(d.p))
+  expect(en?.r).toMatch(/7 days.*stops building/s)
+  // fica logo depois da pergunta do cancelamento
+  const i = TEXTOS_VENDAS.pt.duvidas.findIndex((d) => d.p === 'Posso cancelar quando quiser?')
+  expect(TEXTOS_VENDAS.pt.duvidas[i + 1].p).toBe('E se o pagamento não passar?')
+})
