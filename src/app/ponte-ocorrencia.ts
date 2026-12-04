@@ -30,6 +30,8 @@ export interface Ocorrencia {
   tecnico?: string
   /** O detalhe técnico inteiro, quando `tecnico` foi cortado: abre em "Ver o texto inteiro". */
   tecnicoInteiro?: string
+  /** O que o cliente já mandou por esta parada (nomes), mesmo de antes de fechar o Atlas. */
+  arquivosEnviados?: string[]
 }
 
 export interface AvisoEnviado { celular: boolean; email: boolean }
