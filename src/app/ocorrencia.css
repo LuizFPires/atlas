@@ -31,3 +31,7 @@
 .at-oc__tecnico { margin-top: 18px; font-size: 13px; color: var(--at-texto-3, var(--at-texto-2)); }
 .at-oc__tecnico summary { cursor: pointer; }
 .at-oc__tecnico span { display: block; margin-top: 8px; overflow-wrap: anywhere; }
+
+/* Eduardo (04/12/2026): enviar arquivo na própria tela de parada. */
+.at-oc__arquivo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 4px; font-size: 14px; color: var(--mute); }
+.at-oc__enviados { flex-basis: 100%; margin: 0; color: var(--text); }

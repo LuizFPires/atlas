@@ -5212,5 +5212,9 @@
 "Deu um problema ao colocar no ar. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.": "Something went wrong while going live. Atlas is already fixing it and will publish again when it's done: you don't need to do anything.",
 "O Atlas já tentou consertar sozinho uma vez. Toque em Corrigir e continuar para a linha da obra tentar de novo; se repetir, toque em Falar com o Atlas.": "Atlas already tried to fix it by itself once. Tap Fix and continue so the build line tries again; if it repeats, tap Talk to Atlas.",
 "No site ao lado, entre na sua conta do Supabase. É só isso: o Atlas pega o código que o site mostra e liga sozinho.": "On the site beside this, sign in to your Supabase account. That's all: Atlas picks up the code the site shows and connects by itself.",
-"Se não ligar alguns segundos depois de você entrar, digite aqui embaixo o código curto que o site mostrar.": "If it doesn't connect a few seconds after you sign in, type down here the short code the site shows."
+"Se não ligar alguns segundos depois de você entrar, digite aqui embaixo o código curto que o site mostrar.": "If it doesn't connect a few seconds after you sign in, type down here the short code the site shows.",
+"Se o passo pede um arquivo, é por aqui que você manda. Pode mandar mais de um.": "If the step asks for a file, this is where you send it. You can send more than one.",
+"Arquivos enviados:": "Files sent:",
+"Arquivos enviados": "Files sent",
+". O Atlas usa na obra quando você tocar em continuar.": ". Atlas uses them in the build when you tap continue."
 }

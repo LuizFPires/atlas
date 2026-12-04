@@ -178,3 +178,18 @@ test('ocorrenciaDoKit (espelho do computador): --pessoa vira os passos; sem ele,
   expect(sem).toMatchObject({ passos: [], semPasso: true })
   expect(sem.tecnico).toMatch(/SETOP_MG_URL/)
 })
+
+// Eduardo (04/12/2026, 07h35): o passo dizia "envie pelo botão Enviar arquivo" e "deu certo quando aparecer em Arquivos enviados",
+// mas esta tela não tinha o botão (ele só existia na pergunta da linha e no pedido de mudança). Agora tem, com a lista.
+test('a tela de parada tem "Enviar arquivo" e mostra os "Arquivos enviados"; erro de tipo vem em palavras simples', async () => {
+  const fx = abrir({ ...OCORRENCIA_EXEMPLO, campo: undefined })
+  const user = userEvent.setup()
+  const nomes = ['SETOP-Oliveira.xlsx']
+  const enviarArquivo = vi.fn(async () => { const n = nomes.shift(); if (!n) throw new Error('tipo-nao-aceito'); return n })
+  render(<TemaProvider><Ocorrencia pasta="agenda" ocorrencias={fx} onResolvida={() => {}} onAdiada={() => {}} enviarArquivo={enviarArquivo} /></TemaProvider>)
+  await user.click(await screen.findByRole('button', { name: /Enviar arquivo/ }))
+  const lista = await screen.findByRole('status', { name: 'Arquivos enviados' })
+  expect(lista).toHaveTextContent('SETOP-Oliveira.xlsx')
+  await user.click(screen.getByRole('button', { name: /Enviar arquivo/ }))
+  expect(await screen.findByText(/Esse tipo de arquivo eu não aceito/)).toBeInTheDocument()
+})
