@@ -153,6 +153,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
   const logins = {}
   // A linha de produção é ligada de forma síncrona: a chave fica em memória (lida do cofre ao abrir e ao guardar), nunca em arquivo.
   let chaveCache = null
+  let conferida = null // { chave, em, ok }: a última vez que o Supabase respondeu sobre a chave guardada
   let chaveFlyCache = null
   const pastaFly = path.join(pastaFerr, 'flyctl')
   const binFly = path.join(pastaFly, plataforma === 'win32' ? 'flyctl.exe' : 'flyctl')
@@ -294,6 +295,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
       }
       await cofre.guardar(CHAVE_SUPABASE, chave)
       chaveCache = chave
+      conferida = { chave, em: Date.now(), ok: true }
       estados.supabase = 'ligado'
       return { ok: true }
     },
@@ -329,8 +331,23 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
       const linhaV = String(v.saida || '').split(/\r?\n/).map((l) => l.replace(/^>\s*/, '').trim()).filter(Boolean).pop() || null
       let chave = null
       try { chave = await cofre.ler(CHAVE_SUPABASE) } catch { /* cofre indisponível = não ligado */ }
-      if (chaveSupabaseValida(chave)) chaveCache = chave // a tela diz "Ligado": a linha também passa a receber a chave
-      else chave = null // só conta como ligado o que a linha consegue usar
+      // Eduardo (03/12/2026): chave com formato certo mas RECUSADA pelo Supabase (vencida ou apagada no site) contava como ligada;
+      // a obra "religava" e parava de novo, em laço. Agora o próprio Supabase diz se a chave vale (conferência guardada por 5 min).
+      // Sem internet não é recusa: continua valendo o que estava.
+      let recusada = false
+      if (!chaveSupabaseValida(chave)) chave = null
+      else if (apiSupabase) {
+        const agora = Date.now()
+        if (!conferida || conferida.chave !== chave || agora - conferida.em > 5 * 60_000) {
+          try { await apiSupabase('GET', '/v1/projects', null, chave); conferida = { chave, em: agora, ok: true } } catch (e) {
+            const m = String((e && e.message) || '')
+            conferida = m === 'supabase-401' || m === 'supabase-403' ? { chave, em: agora, ok: false } : null
+          }
+        }
+        if (conferida && conferida.chave === chave && conferida.ok === false) recusada = true
+      }
+      if (recusada) { chave = null; chaveCache = null; if (estados.supabase === 'ligado') delete estados.supabase }
+      else if (chave) chaveCache = chave // a tela diz "Ligado": a linha também passa a receber a chave
       if (ghOk) estados.github = 'ligado'
       if (v.codigo === 0) estados.hosp = 'ligado'
       const fly = await lerFly()
@@ -338,7 +355,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
       return {
         github: { ligado: ghOk, usuario: ghOk && conta ? conta[1] : null },
         hosp: { ligado: v.codigo === 0, usuario: v.codigo === 0 ? linhaV : null },
-        supabase: { ligado: !!chave, usuario: null },
+        supabase: { ligado: !!chave, usuario: null, ...(recusada ? { recusada: true } : {}) },
         fly: { ligado: !!fly, usuario: null },
       }
     },
