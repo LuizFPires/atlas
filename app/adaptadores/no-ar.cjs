@@ -159,7 +159,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null}) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null}) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -302,6 +302,27 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   /** Primeiro acesso (Guilherme, 27/11/2026): o sistema só entra por convite e ninguém criava a conta do dono. O Atlas cria a
    *  conta com o e-mail da licença (confirmada, sem senha, papel "dono" no app_metadata, que só o servidor muda). A senha o
    *  dono cria em "Esqueci minha senha" na tela de entrada. O Atlas não define, não vê e não guarda senha. */
+  /**
+   * Depois de publicar: o Atlas entra no sistema NO AR como o dono (conta de teste, apagada no fim) e confere se ele chega ao
+   * painel (conferir-dono.cjs; Guilherme, 04/12/2026). Trancado = erro 'dono-nao-entra', que a linha corrige. Não deu para
+   * conferir (sem navegador, sem tela de entrada) nunca reprova.
+   */
+  async function passoDono(pasta, e, endereco) {
+    if (!conferirDono) return 'pulado'
+    const reg = lerRegistro(pasta)
+    if (!reg.ref || !authSupabase || !usaLogin(cwdDe(pasta))) return 'pulado'
+    let secreta = null
+    let r = null
+    try {
+      ({ secreta } = await chaveSecretaDoBanco(reg.ref))
+      if (!secreta) return 'pulado'
+      sub(e, 'Conferindo se você consegue entrar no seu sistema', { costume: [15, 60] })
+      r = await conferirDono({ ref: reg.ref, secreta, endereco, authSupabase })
+    } catch { return 'nao-conferiu' } finally { secreta = null }
+    if (r && r.resultado === 'trancado') throw Object.assign(new Error('dono-nao-entra'), { passo: 'acesso', detalhe: String(r.detalhe || '').slice(0, 300) })
+    if (r && r.resultado === 'entrou') contar(e, 'O Atlas entrou no sistema como o dono e chegou ao painel.')
+    return r ? r.resultado : 'nao-conferiu'
+  }
   async function passoAcesso(pasta, e) {
     const reg = lerRegistro(pasta)
     if (!reg.ref || !authSupabase || !usaLogin(cwdDe(pasta))) return 'pulado'
@@ -378,6 +399,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
     'fly-build': (det) => `O robô do sistema (a pasta com fly.toml) não montou no Fly.io. Corrija o Dockerfile e o código do robô para que "fly deploy --remote-only" monte limpo.${det ? ` Erro: ${det}` : ''}`,
     // Publicou e não respondeu (04/12/2026): quase sempre é defeito da obra (página em branco, erro ao abrir, variável faltando).
     'teste-falhou': (det, e) => `O sistema foi publicado em https://${e && e.nome ? e.nome : 'o-endereco'}.vercel.app, mas a página inicial não respondeu no teste depois de publicar (o Atlas tentou por alguns minutos). Descubra a causa (erro ao abrir a página, variável de ambiente faltando, rota inicial, arquivo de configuração da Vercel) rodando o sistema como em produção ("npm run build" e "npm run preview"), corrija e confira com o fiscal que a página inicial abre.`,
+    // Guilherme, 04/12/2026: o dono ficou trancado para fora do próprio sistema.
+    'dono-nao-entra': (det, e) => `O sistema está no ar em https://${e && e.nome ? e.nome : 'o-endereco'}.vercel.app, mas o DONO não consegue usar: o Atlas entrou com uma conta que só tem app_metadata.papel = 'dono' (igual à que o Atlas cria para o dono, sem cadastro em nenhuma outra tabela) e, em vez do painel, a tela mostrou: "${det || 'um aviso de acesso não liberado'}". Corrija conforme a skill login-usuarios ("O dono sempre entra"): o papel de quem manda em tudo tem id 'dono'; o dono chega ao painel no primeiro acesso sem depender de outra pessoa nem de cadastro extra (o gatilho cria o que faltar); a primeira tela do dono tem data-atlas="painel-dono" no elemento de fora; nenhuma tela sem saída. Se o banco no ar precisa de ajuste (migration), ele vai junto. Confira com o fiscal entrando como a conta de teste 'dono'.`,
     'supabase-funcoes': (det) => `As funções do servidor (supabase/functions) não subiram no Supabase. Corrija para que "supabase functions deploy" funcione.${det ? ` Erro: ${det}` : ''}`,
   }
 
@@ -755,6 +778,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       marca('acesso', 'agora')
       let acesso = 'atencao'
       try { acesso = await passoAcesso(pasta, e) } catch { e.avisos.push('Não consegui criar o seu acesso ao sistema agora. Tente "Colocar no ar" de novo mais tarde.') }
+      // O dono consegue entrar? Trancado para fora = a publicação NÃO fica como pronta: a linha corrige (uma vez, sozinha).
+      if (acesso !== 'pulado') await passoDono(pasta, e, endereco)
       marca('acesso', acesso)
       marca('celular', 'feito')
       e.endereco = endereco
