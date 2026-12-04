@@ -429,6 +429,8 @@ export interface Deps {
   segredo: string
   /** Chave privada Ed25519 que assina o /verificar (env ATLAS_SIGN_SK). */
   chaveAssinatura: CryptoKey
+  /** A pública correspondente (crua, base64): sai em /chave-publica para ser embutida no app na hora de empacotar. */
+  chavePublica?: string
   /** M82: segmentos cujos arquivos já estão no servidor (só esses podem ser pegos ou comprados). Ausente = todos. */
   appsDisponiveis?: () => Promise<string[]>
 }

@@ -2,7 +2,7 @@
 // Segredos vêm do ambiente do Supabase (nunca de arquivo). O adaptador Store do Supabase e o
 // carregador do kit (bucket privado) entram aqui no deploy (incluindo enviarAvisoAtraso, S10).
 // @ts-nocheck
-import { importarChavePrivada } from '../_shared/cripto.ts'
+import { chavePublicaDe, importarChavePrivada } from '../_shared/cripto.ts'
 import { lerEmailsAdmin } from '../_shared/admin.ts'
 import { ufDoCabecalhoConfiavel } from '../_shared/geo.ts'
 import { tratar } from '../_shared/http.ts'
@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   const { criarStoreSupabase, criarCarregarKit, criarCarregarApp, criarAppsDisponiveis, criarPrateleira, enviarCodigo } = await import('../_shared/adaptadores_supabase.ts')
   const { criarCanalPush, criarEnvioPush } = await import('../_shared/adaptadores_supabase.ts')
   const { criarArmazemPrototipos, criarCanalCelular, criarAtualizacao, criarInstalador, criarInstaladorMac, enviarAvisoAtraso, enviarBoasVindas, enviarConfirmacaoDegustacao, enviarCortesia, linkInstalar, gerarCodigoEntrada, enviarCodigoEntrada } = await import('../_shared/adaptadores_supabase.ts')
-  const deps = { store: criarStoreSupabase(), agora: () => new Date(), enviarCodigoPorEmail: enviarCodigo, segredo, chaveAssinatura: await importarChavePrivada(sk), appsDisponiveis: criarAppsDisponiveis() }
+  const deps = { store: criarStoreSupabase(), agora: () => new Date(), enviarCodigoPorEmail: enviarCodigo, segredo, chaveAssinatura: await importarChavePrivada(sk), chavePublica: await chavePublicaDe(sk).catch(() => undefined), appsDisponiveis: criarAppsDisponiveis() }
   // Pagamento: a conta Stripe é SEMPRE do cliente. Chaves por conta (STRIPE_<ref>_SK / STRIPE_<ref>_WHSEC) vêm dos
   // segredos do Supabase, resolvidas por referência guardada em contas_gateway. Nunca uma conta central do Luiz.
   const segredos = {
