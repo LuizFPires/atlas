@@ -210,9 +210,9 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/portal/reenviar-acesso':
           return json(await reenviarAcesso(ctx.portal, jwt))
         case '/portal/compra/cancelar':
-          return json(await cancelarPeloPortal(ctx.portal, jwt, 'compra', (b as Record<string, unknown>).confirmar))
+          return json(await cancelarPeloPortal(ctx.portal, jwt, 'compra', (b as Record<string, unknown>).confirmar, (b as Record<string, unknown>).email_confirmacao))
         case '/portal/mensalidade/cancelar':
-          return json(await cancelarPeloPortal(ctx.portal, jwt, 'mensalidade', (b as Record<string, unknown>).confirmar))
+          return json(await cancelarPeloPortal(ctx.portal, jwt, 'mensalidade', (b as Record<string, unknown>).confirmar, (b as Record<string, unknown>).email_confirmacao))
         case '/portal/conta/excluir':
           return json(await excluirConta(ctx.portal, jwt, (b as Record<string, unknown>).confirmar))
         case '/portal/forma-pagamento':

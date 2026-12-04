@@ -50,7 +50,8 @@ Deno.serve(async (req) => {
     if (!r.ok && r.status !== 404) throw new Error(`auth admin delete: ${r.status}`)
   }
   const degustacao = { ...deps, enviarConfirmacaoDegustacao }
-  const portal = { ...pagamento, ...cadastro, autenticarPortal, removerUsuarioAuth, gerarCodigoEntrada, enviarCodigoEntrada }
+  const { enviarCancelamento } = await import('../_shared/adaptadores_supabase.ts')
+  const portal = { ...pagamento, ...cadastro, autenticarPortal, removerUsuarioAuth, gerarCodigoEntrada, enviarCodigoEntrada, enviarCancelamento }
   // Painel do admin (M7): mesma validação de JWT do portal + allowlist ATLAS_ADMIN_EMAILS (vazia = ninguém entra).
   const admin = { ...deps, enviarCortesia, linkInstalar, autenticarPortal, emailsAdmin: lerEmailsAdmin(Deno.env.get('ATLAS_ADMIN_EMAILS')) }
   return tratar(

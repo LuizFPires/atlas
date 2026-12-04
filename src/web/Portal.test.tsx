@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Portal } from './Portal'
@@ -182,7 +182,8 @@ describe('trocar de computador (item 3)', () => {
 })
 
 describe('cancelar compra e mensalidade (item 4)', () => {
-  test('desistir da compra pede confirmação, manda confirmar:true e mostra o resultado', async () => {
+  // Protótipo aprovado pelo Luiz em 04/12/2026: a confirmação diz o que acontece, não pergunta o motivo e pede o e-mail da conta.
+  test('desistir da compra: a tela diz o que acontece, pede o e-mail da conta e só então cancela', async () => {
     let conta: unknown = CONTA
     const { api, f } = sessaoAberta({
       '/portal/eu': () => resp(CONTA.perfil),
@@ -194,28 +195,45 @@ describe('cancelar compra e mensalidade (item 4)', () => {
     })
     render(<TemaProvider><Portal api={api} /></TemaProvider>)
     await userEvent.click(await screen.findByRole('button', { name: 'Cancelar a compra' }))
-    expect(screen.getByText('Tem certeza que quer desistir da compra?')).toBeInTheDocument()
+    const caixa = screen.getByRole('alertdialog', { name: 'Desistir da compra' })
+    for (const t of ['O dinheiro volta inteiro', 'O que você construiu é seu', 'Ele não vai para o ar', 'O Atlas para de construir agora', 'Dá para voltar quando quiser']) expect(within(caixa).getByText(t)).toBeInTheDocument()
+    expect(within(caixa).getByText(/Atlas › Obras/)).toBeInTheDocument()
+    expect(within(caixa).getByText(/a partir do 8º dia/)).toBeInTheDocument()
+    expect(within(caixa).getByText(/Não perguntamos o motivo/)).toBeInTheDocument()
     expect(f.mock.calls.some(([u]) => String(u).includes('/cancelar'))).toBe(false) // nada sai antes de confirmar
-    await userEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }))
+    // e-mail errado: não sai nada e a tela explica
+    await userEvent.type(within(caixa).getByLabelText('Digite o e-mail da sua conta'), 'outro@barbearia.com')
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Desistir da compra' }))
+    expect(await within(caixa).findByRole('alert')).toHaveTextContent(/não é o desta conta/)
+    expect(f.mock.calls.some(([u]) => String(u).includes('/cancelar'))).toBe(false)
+    await userEvent.clear(within(caixa).getByLabelText('Digite o e-mail da sua conta'))
+    await userEvent.type(within(caixa).getByLabelText('Digite o e-mail da sua conta'), ' Ze@Barbearia.com')
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Desistir da compra' }))
     expect(await screen.findByText(/Compra cancelada\. Devolvemos o que você pagou/)).toBeInTheDocument()
+    expect(screen.getByText(/Mandamos um e-mail com tudo isto por escrito/)).toBeInTheDocument()
     const chamada = (f.mock.calls as unknown as Array<[string, RequestInit]>).find(([u]) => u.endsWith('/portal/compra/cancelar'))!
-    expect(chamada[1].body).toBe('{"confirmar":true}')
+    expect(JSON.parse(chamada[1].body as string)).toEqual({ confirmar: true, email_confirmacao: 'ze@barbearia.com' })
   })
 
-  test('cancelar mensalidade: sem fidelidade, e informa até quando a licença vale', async () => {
+  test('cancelar a assinatura: diz até quando vale, que o que está no ar continua e que dá para voltar', async () => {
     const { api } = sessaoAberta({
       '/portal/eu': () => resp(CONTA.perfil),
       '/portal/conta': () => resp({ ...CONTA, licenca: { ...CONTA.licenca, pode_cancelar_compra: false } }),
-      '/portal/mensalidade/cancelar': () => resp({ ok: true, encerra_em: '2026-12-05T00:00:00.000Z' }),
+      '/portal/mensalidade/cancelar': () => resp({ ok: true, encerra_em: '2026-12-18T12:00:00.000Z' }),
     })
     render(<TemaProvider><Portal api={api} /></TemaProvider>)
     expect(screen.queryByRole('button', { name: 'Cancelar a compra' })).toBeNull()
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar a mensalidade' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }))
-    expect(await screen.findByText(/Sua licença continua valendo até 04\/12\/2026|Sua licença continua valendo até 05\/12\/2026/)).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar a assinatura' }))
+    const caixa = screen.getByRole('alertdialog', { name: 'Cancelar a assinatura' })
+    for (const t of ['A cobrança para', 'O que você construiu é seu', 'O que já está no ar continua no ar', 'O Atlas para de construir', 'Dá para voltar quando quiser']) expect(within(caixa).getByText(t)).toBeInTheDocument()
+    expect(within(caixa).getAllByText(/18\/12\/2026/).length).toBeGreaterThan(0)
+    expect(within(caixa).getByText(/30 dias depois do fim, fica só para consulta/)).toBeInTheDocument()
+    await userEvent.type(within(caixa).getByLabelText('Digite o e-mail da sua conta'), 'ze@barbearia.com')
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Cancelar a assinatura' }))
+    expect(await screen.findByText(/Sua licença continua valendo até 18\/12\/2026/)).toBeInTheDocument()
   })
 
-  test('"Não, voltar" desiste do pedido; erro do servidor aparece em linguagem simples', async () => {
+  test('"Não quero cancelar: voltar" desiste do pedido; erro do servidor aparece em linguagem simples', async () => {
     const { api } = sessaoAberta({
       '/portal/eu': () => resp(CONTA.perfil),
       '/portal/conta': () => resp(CONTA),
@@ -223,10 +241,12 @@ describe('cancelar compra e mensalidade (item 4)', () => {
     })
     render(<TemaProvider><Portal api={api} /></TemaProvider>)
     await userEvent.click(await screen.findByRole('button', { name: 'Cancelar a compra' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Não, voltar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Não quero cancelar: voltar' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar a compra' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }))
+    const caixa = screen.getByRole('alertdialog')
+    await userEvent.type(within(caixa).getByLabelText('Digite o e-mail da sua conta'), 'ze@barbearia.com')
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Desistir da compra' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('O prazo de 7 dias')
   })
 

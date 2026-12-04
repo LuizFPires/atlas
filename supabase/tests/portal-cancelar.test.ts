@@ -101,4 +101,35 @@ describe('portal — cancelar compra e mensalidade (item 4)', () => {
     expect(m.store.licencas.find((l) => l.id === 'l1')?.status).toBe('ativa')
     expect((await chamar(m.ctx(), '/portal/compra/cancelar', JWT_ANA, { confirmar: true })).status).toBe(200)
   })
+
+  // Luiz (04/12/2026): cancelamento livre, sem perguntar motivo; para confirmar, o cliente digita o e-mail da conta, e depois
+  // recebe por e-mail o que acontece (o que é dele, onde está, que não publica antes do 8º dia, e que pode voltar).
+  it('e-mail de confirmação digitado: precisa ser o da própria conta (não escolhe outro cliente, só confere que é ele)', async () => {
+    const m = await comDoisClientes()
+    for (const rota of ['/portal/compra/cancelar', '/portal/mensalidade/cancelar']) {
+      const r = await chamar(m.ctx(), rota, JWT_ANA, { confirmar: true, email_confirmacao: 'beto@outra.com' })
+      expect(r.status).toBe(400)
+      expect((await r.json()).erro).toBe('email_nao_confere')
+    }
+    expect(m.chamadas).toHaveLength(0)
+    expect(m.store.licencas.every((l) => l.status === 'ativa')).toBe(true)
+    const email = m.store.clientes.find((c) => c.id === 'c1')!.email_compra
+    expect((await chamar(m.ctx(), '/portal/mensalidade/cancelar', JWT_ANA, { confirmar: true, email_confirmacao: ` ${email.toUpperCase()} ` })).status).toBe(200)
+  })
+
+  it('depois de cancelar, manda o e-mail de confirmação certo para cada caso; falha no e-mail não desfaz o cancelamento', async () => {
+    const a = await comDoisClientes()
+    const enviados: Array<{ email: string; tipo: string; encerra_em: Date | null }> = []
+    a.deps.enviarCancelamento = async (email, d) => { enviados.push({ email, tipo: d.tipo, encerra_em: d.encerra_em }) }
+    const emailAna = a.store.clientes.find((c) => c.id === 'c1')!.email_compra
+    expect((await chamar(a.ctx(), '/portal/mensalidade/cancelar', JWT_ANA, { confirmar: true })).status).toBe(200)
+    expect(enviados).toEqual([{ email: emailAna, tipo: 'mensalidade', encerra_em: new Date('2026-12-05T00:00:00Z') }])
+
+    const b = await comDoisClientes()
+    b.deps.enviarCancelamento = async () => { throw new Error('e-mail fora do ar') }
+    b.avancar(2 * DIA)
+    const r = await chamar(b.ctx(), '/portal/compra/cancelar', JWT_ANA, { confirmar: true })
+    expect(r.status).toBe(200)
+    expect(b.store.licencas.find((l) => l.id === 'l1')?.status).toBe('cancelada')
+  })
 })

@@ -94,7 +94,7 @@ import type { CanalPush, EnvioPush } from './push.ts'
 import type { AppProntoDaLicenca } from './tipos.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { urlPublica } from './url-publica.ts'
-import { montarBoasVindas, montarConfirmacaoDegustacao, montarCortesia, remetentePessoal } from './emails.ts'
+import { montarBoasVindas, montarCancelamento, montarConfirmacaoDegustacao, montarCortesia, remetentePessoal } from './emails.ts'
 import { montarAvisoAtraso, montarCodigoAtivacao } from './emails-avisos.ts'
 import { ARQUIVO_ATUALIZACAO_MAC, ARQUIVO_MANIFESTO, ARQUIVO_MANIFESTO_MAC, criarFonteAtualizacaoStorage, criarLinkInstaladorStorage, lerConfigInstalador } from './instalador-storage.ts'
 import { KIT_EMBUTIDO } from './kit-embutido.ts'
@@ -698,6 +698,12 @@ export const enviadorResend: EnviadorEmail = async (m) => {
 let enviador: EnviadorEmail = enviadorResend
 /** Troca o provedor de e-mail (ex.: outro serviço) sem mexer no resto. */
 export function definirEnviadorEmail(e: EnviadorEmail) { enviador = e }
+
+/** Confirmação do cancelamento (04/12/2026): o que acontece com o que o cliente construiu, por escrito. */
+export async function enviarCancelamento(email: string, d: { tipo: 'compra' | 'mensalidade'; nome: string; encerra_em: Date | null; idioma?: 'en' }) {
+  const m = montarCancelamento(d)
+  await enviador({ para: email, assunto: m.assunto, texto: m.texto, html: m.html })
+}
 
 export async function enviarCodigo(email: string, codigo: string, idioma?: 'pt' | 'en') {
   const m = montarCodigoAtivacao({ codigo, idioma })
