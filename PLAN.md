@@ -992,3 +992,65 @@ tela: prototipo-quadro: CapAprovar, CapPagamento, CapUsar
 
 Notas: Pedido do Luiz (29/11/2026, 23:01 a 23:27; protótipo aprovado no quadro, "Aprovado. Siga"). DIVERGÊNCIAS DO PROTÓTIPO: (1) a previsão de dias continua a do plano montado (não muda quando uma etapa entra ou sai); (2) no CapUsar os itens mostram "TEM" sem os números (quantas pessoas entram, quantos aceitaram): os números dos avisos estão na tela Avisos. DECISÕES MINHAS (para o Luiz conferir): (a) o Atlas acha o que o sistema vai ter pelas palavras das telas e das regras aprovadas (login, senha, cadastro; lembrete, notificação; pagamento, Pix, cartão, sinal); (b) a etapa de login nunca sai sozinha (costuma ser a base da obra); (c) desligar a entrada das pessoas depois de vista nas telas é permitido: o PLAN diz "Fora desta obra" e a linha não constrói; (d) obra começada antes desta escolha não mostra o cartão no Usar o sistema; (e) a conta do Stripe ou do Asaas ainda não abre sozinha no Colocar no ar: fica como próxima tarefa deste milestone. CONTA DO PAGAMENTO (Luiz, 30/11/2026: "Está autorizado executar como recomendou"): sem quadro novo; segue o modelo do Fly.io. DECISÕES MINHAS: (f) o Asaas é o recomendado (brasileiro, Pix, em português) e o Stripe fica como "Prefiro o Stripe"; (g) o Atlas reconhece o gateway e o modo pelo começo da chave (sk_/rk_ = Stripe; $aact_ = Asaas; sk_test_ e $aact_hmlg_ = teste) e aceita a de teste, avisando que as cobranças não são de verdade; (h) sem a conta ligada, o Colocar no ar para antes de publicar qualquer parte; (i) o webhook é criado uma vez por chave e o segredo dele fica no cofre; (j) contrato com a obra na skill pagamento-cliente (PAGAMENTO_GATEWAY, PAGAMENTO_MODO, PAGAMENTO_CHAVE, PAGAMENTO_WEBHOOK_SEGREDO; funções pagamento-cobrar e pagamento-webhook). PENDENTE: conferir com contas de verdade o caminho da chave no Asaas (Integrações > Chaves de API) e no Stripe (Chave secreta).
 
+
+## Milestone 89 — Representantes: o painel do Luiz
+peso: 3
+spec: SPEC.md
+tela: docs/prototipos/representantes (gerar-painel.py: admin-1, admin-2)
+- [ ] Aba "Representantes" no painel do administrador: lista com clientes, faturamento do mês, faixa, quanto recebe e situação
+- [ ] Novo representante: nome, cidade, e-mail, telefone, link e código de venda próprios
+- [ ] Tela de um representante: faixa do mês, carteira, clientes, link e código
+- [ ] Venda só entra na carteira pelo link ou pelo código do representante; "Ligar um cliente a ele à mão" e a lista de vendas sem representante
+- [ ] Suspender (para de receber vendas novas) e desligar (segue recebendo por até 12 meses, com o percentual do dia da saída)
+
+Notas: Pedido do Luiz (04/12/2026, 17h03 a 21h15). REGRAS FECHADAS PELO LUIZ: faixas como na tabela do PDF "Programa de Representantes Atlas" (v3); a faixa de cada mês é a que a carteira fechou no mês anterior e o primeiro mês paga 20,00%; depois do desligamento recebe por até 12 meses com o percentual congelado, e má conduta não tira os 12 meses; a carteira é do Atlas; a venda vai para o representante somente se o cliente entrar pelo link dele, sem prazo (21h00); o mapa é só do Brasil. PENDENTE DO LUIZ: validar as 6 telas do painel (mandadas às 18h31). DECISÕES MINHAS (para o Luiz conferir): (a) o link aberto fica lembrado no aparelho do cliente sem prazo, e outro aparelho sem o link não conta; (b) se o cliente abriu o link de dois representantes, vale o último; (c) quem conversou com o representante e comprou sem o link só entra na carteira se o Luiz ligar à mão.
+
+## Milestone 90 — Representantes: a parte de cada um separada sozinha em cada cobrança
+peso: 3
+spec: SPEC.md
+tela: docs/prototipos/representantes (gerar-painel.py: rep-4)
+- [ ] Conta para receber do representante ligada no gateway (conta conectada), pelo próprio representante
+- [ ] Em cada pagamento do cliente, a parte do representante é separada sozinha, pela faixa do mês
+- [ ] Plano anual: a parte sai quando o cliente paga o ano
+- [ ] Fechamento do mês: a carteira fecha, e a faixa do mês seguinte fica gravada
+- [ ] Estorno, contestação e cancelamento nos primeiros 7 dias desfazem a parte do representante
+
+Notas: Decisão do Luiz (04/12/2026, 16h06): "divisão em cada cobrança queria que fosse automático para cada representante" e "quero pagar o que eu receber (split)". Caminho técnico: Stripe Connect (contas conectadas com transferência). PENDENTE DO LUIZ: contador e advogado sobre nota fiscal com a divisão. DECISÃO MINHA (para o Luiz conferir): o último item (desfazer a parte no estorno) não foi pedido; sem ele o representante ficaria com dinheiro de uma venda devolvida.
+
+## Milestone 91 — Painel do representante
+peso: 3
+spec: SPEC.md
+tela: docs/prototipos/representantes (gerar-painel.py: rep-1 a rep-4)
+- [ ] Entrada do representante no site, separada da do cliente
+- [ ] Início: quanto recebe no mês, faixa, quanto falta para a próxima, link e código, mapa do Brasil com os clientes dele
+- [ ] Clientes: quem está na carteira, plano, situação do pagamento e quanto rende
+- [ ] Propostas: quadro de colunas com arrastar e soltar (contato novo, conversa marcada, conversando, proposta enviada, fechou) e "Mover" no celular
+- [ ] Recebimentos: mês a mês e os últimos pagamentos
+
+Notas: Pedido do Luiz (04/12/2026, 17h04): painel com login, compradores, situação de cada compra, pagamentos, carteira, mapa e quadro com arrastar e soltar. PENDENTE DO LUIZ (perguntado às 18h31, sem resposta): o representante vê os clientes atrasados? vê e-mail e telefone do cliente? entra por e-mail e código, sem senha? Não construir antes das respostas.
+
+## Milestone 92 — Agenda do representante e conversa marcada
+peso: 2
+spec: SPEC.md
+tela: docs/prototipos/representantes (gerar-agendamento.py: r1, r2, r3)
+- [ ] "Meus horários": os dias e as horas em que o representante atende
+- [ ] Travar um horário, um dia inteiro ou vários dias seguidos; horário travado nunca é oferecido
+- [ ] Ao travar dias com conversa marcada: manter ou passar para outro representante, com aviso ao cliente
+- [ ] "Estou disponível agora" para o "Falar agora no WhatsApp" do site
+- [ ] Conversa marcada: resumo do cliente, "Para você se preparar", chamar no WhatsApp, mandar o link de venda, trocar o horário e "Não consigo atender"
+- [ ] A conversa marcada entra sozinha no quadro de Propostas
+
+Notas: Pedidos do Luiz (04/12/2026, 19h16 a 21h15): agendar em vez de só falar; agenda simples dentro do Atlas, lida pelo assistente; dias travados ficam fora da oferta; o cliente passa um resumo antes da reunião, para o representante se preparar. Telas mandadas às 21h08 e 21h13; resposta "Ok, siga". DECISÕES MINHAS (para o Luiz conferir): (a) "Estou disponível agora" desliga sozinho em 2 horas; (b) se o representante da vez está travado, a conversa vai para o próximo da fila; (c) convite por e-mail aos dois, com lembrete um dia antes e uma hora antes; (d) "Ver o exemplo de estoque" depende de sistemas de exemplo que o Atlas ainda não tem, e fica fora deste milestone.
+
+## Milestone 93 — Assistente de IA no site: tira dúvida, guarda o contato e marca a conversa
+peso: 3
+spec: SPEC.md
+tela: docs/prototipos/representantes (gerar-agendamento.py: s1, s2, s2b, s3, s4)
+- [ ] Conversa no site que responde dúvidas de quem ainda não comprou, por texto ou por voz, sempre dizendo que é inteligência artificial
+- [ ] "Agendar uma conversa" com um representante, dito com todas as letras que é uma pessoa: o assistente lê a agenda e propõe horários livres
+- [ ] Guarda nome, e-mail e WhatsApp do visitante e reserva o horário na hora
+- [ ] Resumo antes de marcar: três perguntas curtas, o cliente confere, e pode pular
+- [ ] Fila dos representantes: cada conversa nova vai para o próximo da vez
+- [ ] "Falar agora no WhatsApp" só aparece com representante disponível; sem ninguém, oferece agendar
+
+Notas: Pedido do Luiz (04/12/2026, 17h08, 18h46, 19h16, 20h10 e 21h10). EXCEÇÃO DECIDIDA PELO LUIZ: nas vendas existe atendimento por pessoa (representante); o suporte continua sendo só a Ajuda do Atlas. DECISÕES MINHAS (para o Luiz conferir): (a) o resumo é opcional ("Pular as perguntas"), para não criar barreira; (b) no "Falar agora", sem resposta em 10 minutos outro representante assume; (c) o contato sem representante definido aparece para o Luiz no painel. Fica para depois, por decisão do Luiz: o mesmo assistente no WhatsApp.
