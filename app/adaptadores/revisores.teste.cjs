@@ -5,8 +5,16 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { revisoresPara } = require('../../.claude/hooks/revisores.cjs')
 
-test('só tela e estilo: só o qa', () => {
-  assert.deepEqual(revisoresPara(['src/pages/Inicio.tsx', 'src/components/Botao.tsx', 'src/styles/tema.css']), ['qa'])
+// Luiz, 05/12/2026 ("máximo de segurança"; item 4 aprovado sabendo do gasto maior): o seguranca entra em TODA etapa que mexe em
+// código. Só aparência pura (estilo, imagem, fonte), documentação e teste ficam sem ele.
+test('tela é código (pode buscar e mostrar dados): chama o seguranca', () => {
+  assert.deepEqual(revisoresPara(['src/pages/Inicio.tsx', 'src/components/Botao.tsx', 'src/styles/tema.css']), ['qa', 'seguranca'])
+  assert.ok(revisoresPara(['src/pages/ListaDeClientes.tsx']).includes('seguranca'))
+  assert.ok(revisoresPara(['index.html']).includes('seguranca'))
+})
+
+test('só aparência (estilo, imagem, fonte): sem o seguranca', () => {
+  assert.ok(!revisoresPara(['src/styles/tema.css', 'public/fundo.jpg', 'public/logo.svg', 'src/fontes/geist.woff2']).includes('seguranca'))
 })
 
 test('só documentação e testes: só o qa (mesmo com nome que lembra segurança)', () => {
@@ -23,7 +31,6 @@ test('banco, listas e imagens: chama o desempenho', () => {
   assert.deepEqual(revisoresPara(['supabase/migrations/0003_agenda.sql']), ['qa', 'seguranca', 'desempenho'])
   assert.ok(revisoresPara(['src/pages/ListaDeClientes.tsx']).includes('desempenho'))
   assert.ok(revisoresPara(['public/fundo.jpg']).includes('desempenho'))
-  assert.ok(!revisoresPara(['src/pages/ListaDeClientes.tsx']).includes('seguranca'))
 })
 
 test('nada mudou (lista vazia): só o qa', () => {

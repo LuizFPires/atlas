@@ -141,7 +141,9 @@ test('religar reaproveita o projeto do Supabase (não cria outro)', async () => 
   await n.iniciar('ponto', 'ponto')
   await n._esperar('ponto')
   assert.equal(n.estado('ponto').fase, 'noar')
-  assert.ok(!chamadas.api.some((a) => a.m === 'POST'))
+  // Não cria projeto nem muda nada: os únicos POST são as consultas (só leitura) das trancas do banco.
+  assert.ok(!chamadas.api.some((a) => a.m === 'POST' && !a.c.endsWith('/database/query')))
+  assert.ok(chamadas.sql.every((q) => /^select\b/i.test(q)))
 })
 
 test('vistoria reprovada: para antes de publicar e mostra os pontos; corrigir manda pela linha', async () => {
@@ -205,7 +207,7 @@ test('GitHub sem remoto: publica e avisa (não trava)', async () => {
   const e = n.estado('ponto')
   assert.equal(e.fase, 'noar')
   assert.equal(e.passos.find((p) => p.id === 'github').estado, 'atencao')
-  assert.equal(e.avisos.length, 1)
+  assert.equal(e.avisos.filter((a) => !/navegador/i.test(a)).length, 1, JSON.stringify(e.avisos))
 })
 
 test('estado depois de reabrir o app: o registro diz que está no ar', () => {
@@ -1191,4 +1193,142 @@ test('parou com erro e o conserto sozinho nem pôde começar: avisa do mesmo jei
   await n.iniciar('ponto', 'ponto')
   await n._esperar('ponto')
   assert.deepEqual(parou, ['ponto'])
+})
+
+// ───────────── Segurança das obras (Luiz, 05/12/2026): conferência automática, sem IA, no "Colocar no ar" ─────────────
+const { CONSULTAS: CONSULTAS_SEG } = require('./seguranca-auto.cjs')
+const bancoDeVerdade = (r) => (q) => (q === CONSULTAS_SEG.tabelas ? r.tabelas || [] : q === CONSULTAS_SEG.politicas ? r.politicas || [] : q === CONSULTAS_SEG.baldes ? r.baldes || [] : [])
+
+test('segurança: tabela sem tranca no banco de verdade para ANTES de publicar o site, com o ponto em português', async () => {
+  const { raiz } = obraComMigrations()
+  const { d, chamadas } = deps({ query: bancoDeVerdade({ tabelas: [{ nome: 'marcacoes', tipo: 'r', rls: false, opcoes: '' }, { nome: 'funcionarios', tipo: 'r', rls: true, opcoes: '' }] }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'vistoria', JSON.stringify(e))
+  assert.equal(e.achados.length, 1)
+  assert.match(e.achados[0], /"marcacoes".*sem tranca/)
+  assert.ok(!chamadas.vercel.some((v) => v.args[0] === 'deploy'), 'o site não foi publicado')
+  // "Corrigir" manda os pontos pela linha da obra, como na vistoria.
+  let mandou = null
+  const { d: d2 } = deps({ query: bancoDeVerdade({ tabelas: [{ nome: 'marcacoes', tipo: 'r', rls: false, opcoes: '' }] }), corrigir: async (_p, achados) => { mandou = achados } })
+  const n2 = criarNoAr({ raiz, ...d2 })
+  await n2.iniciar('ponto', 'ponto'); await n2._esperar('ponto')
+  await n2.corrigir('ponto')
+  assert.match(mandou[0], /marcacoes/)
+})
+
+test('segurança: banco trancado e com regras de dono publica normalmente', async () => {
+  const { raiz } = obraComMigrations()
+  const { d } = deps({ query: bancoDeVerdade({ tabelas: [{ nome: 'marcacoes', tipo: 'r', rls: true, opcoes: '' }], politicas: [{ tabela: 'marcacoes', nome: 'dono', cmd: 'SELECT', papeis: 'authenticated', usando: '(auth.uid() = dono)', conferindo: '' }] }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar', JSON.stringify(n.estado('ponto')))
+})
+
+test('segurança: tabela pública declarada em docs/seguranca.json (com motivo) não segura a publicação', async () => {
+  const { raiz, cwd } = obraComMigrations()
+  fs.mkdirSync(path.join(cwd, 'docs'), { recursive: true })
+  fs.writeFileSync(path.join(cwd, 'docs', 'seguranca.json'), JSON.stringify({ publico: [{ tabela: 'marcacoes', quem: 'todos', pode: ['ler'], motivo: 'quadro público de horários' }] }))
+  const aberto = { tabelas: [{ nome: 'marcacoes', tipo: 'r', rls: true, opcoes: '' }], politicas: [{ tabela: 'marcacoes', nome: 'todos', cmd: 'SELECT', papeis: 'public', usando: 'true', conferindo: '' }] }
+  const { d } = deps({ query: bancoDeVerdade(aberto), lerDeFora: async () => ({ status: 200, linhas: 3 }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar', JSON.stringify(n.estado('ponto')))
+})
+
+test('segurança: tentativa de fora (sem login) que consegue ler uma tabela não declarada segura a publicação', async () => {
+  const { raiz } = obraComMigrations()
+  const pediu = []
+  const { d, chamadas } = deps({
+    query: bancoDeVerdade({ tabelas: [{ nome: 'marcacoes', tipo: 'r', rls: true, opcoes: '' }, { nome: 'funcionarios', tipo: 'r', rls: true, opcoes: '' }] }),
+    lerDeFora: async (ref, chave, tabela) => { pediu.push({ ref, chave, tabela }); return tabela === 'funcionarios' ? { status: 200, linhas: 1 } : { status: 200, linhas: 0 } },
+  })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'vistoria', JSON.stringify(e))
+  assert.match(e.achados[0], /"funcionarios"/)
+  assert.match(e.achados[0], /sem entrar no sistema/)
+  assert.deepEqual(pediu.map((p) => p.tabela), ['marcacoes', 'funcionarios'])
+  assert.ok(pediu.every((p) => p.ref === 'abcdefghijklmnopqrst' && p.chave === 'A'.repeat(40)), 'usa só a chave pública')
+  assert.ok(!chamadas.vercel.some((v) => v.args[0] === 'deploy'))
+})
+
+test('segurança: se a conferência do banco não rodar, publica mas AVISA que não conferiu (nunca diz que conferiu)', async () => {
+  const { raiz } = obraComMigrations()
+  const { d } = deps({ query: (q) => { if (Object.values(CONSULTAS_SEG).includes(q)) throw new Error('supabase-500'); return [] } })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar', JSON.stringify(e))
+  assert.ok(e.avisos.some((a) => /não consegui conferir as trancas do banco/i.test(a)), JSON.stringify(e.avisos))
+})
+
+test('segurança: chave secreta nos arquivos guardados reprova na hora, sem gastar a vistoria do Claude', async () => {
+  const { raiz, cwd } = obra()
+  fs.mkdirSync(path.join(cwd, 'src'))
+  fs.writeFileSync(path.join(cwd, 'src', 'pagar.ts'), `const chave = "${'sk_' + 'live_' + 'a1B2c3D4e5F6g7H8i9J0k1L2'}"\n`)
+  let perguntou = 0
+  const { d, chamadas } = deps({ git: async (args) => (args[0] === 'ls-files' ? { codigo: 0, saida: 'src/pagar.ts\n.env.example\n' } : { codigo: 0, saida: 'https://github.com/ana/ponto.git\n' }), perguntar: async () => { perguntou++; return APROVADO } })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'vistoria', JSON.stringify(e))
+  assert.match(e.achados[0], /src\/pagar\.ts, linha 1/)
+  assert.equal(perguntou, 0)
+  assert.equal(chamadas.api.length, 0, 'nem o banco foi tocado')
+})
+
+test('segurança: obra sem git (ou git falhando) procura as chaves andando pela pasta, sem olhar o .env local nem node_modules', async () => {
+  const { raiz, cwd } = obra()
+  fs.mkdirSync(path.join(cwd, 'src')); fs.mkdirSync(path.join(cwd, 'node_modules', 'x'), { recursive: true })
+  const chave = 'sk_' + 'live_' + 'a1B2c3D4e5F6g7H8i9J0k1L2'
+  fs.writeFileSync(path.join(cwd, '.env'), `STRIPE=${chave}\n`)
+  fs.writeFileSync(path.join(cwd, 'node_modules', 'x', 'a.js'), `"${chave}"`)
+  const { d } = deps({ git: async () => ({ codigo: 128, saida: 'fatal: not a git repository' }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar', JSON.stringify(n.estado('ponto')))
+  fs.writeFileSync(path.join(cwd, 'src', 'pagar.ts'), `const k = "${chave}"`)
+  const n2 = criarNoAr({ raiz, ...deps({ git: async () => ({ codigo: 128, saida: '' }) }).d })
+  await n2.iniciar('ponto', 'ponto'); await n2._esperar('ponto')
+  assert.equal(n2.estado('ponto').fase, 'vistoria')
+  assert.match(n2.estado('ponto').achados[0], /src\/pagar\.ts/)
+})
+
+test('segurança: proteções do navegador faltando viram um aviso só, sem segurar a publicação', async () => {
+  const { raiz } = obra()
+  const { d } = deps()
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar', JSON.stringify(e))
+  assert.equal(e.avisos.filter((a) => /proteç(ão|ões) do navegador/i.test(a)).length, 1, JSON.stringify(e.avisos))
+  const completos = { 'strict-transport-security': 'max-age=1', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
+  const x = deps()
+  const d2 = { ...x.d, sondar: async () => (x.chamadas.vercel.some((v) => v.args[0] === 'deploy') ? { status: 200, cabecalhos: completos, corpo: '<!doctype html><html></html>' } : { status: 404, cabecalhos: { 'x-vercel-error': 'DEPLOYMENT_NOT_FOUND' }, corpo: '' }) }
+  const n2 = criarNoAr({ raiz: obra().raiz, ...d2 })
+  await n2.iniciar('ponto', 'ponto'); await n2._esperar('ponto')
+  assert.equal(n2.estado('ponto').avisos.filter((a) => /navegador/i.test(a)).length, 0, JSON.stringify(n2.estado('ponto').avisos))
+})
+
+test('segurança: a vistoria do Claude olha o sistema INTEIRO contra ataque, não só segredos e tranca', () => {
+  const { PEDIDO_VISTORIA } = require('./no-ar.cjs')
+  for (const re of [/trocando o (id|n[uú]mero)/i, /servidor/i, /inje[cç][aã]o/i, /webhook|aviso de pagamento/i, /docs\/seguranca\.json/, /limite de tentativas/i, /Só LEIA/]) assert.match(PEDIDO_VISTORIA, re)
+})
+
+test('rede: ler de fora só fala com <ref>.supabase.co/rest/v1/<tabela>, só GET, só 1 linha, e devolve só a contagem', async () => {
+  const { lerDeForaSupabase } = require('./no-ar-rede.cjs')
+  const pedidos = []
+  const enviar = async (p) => { pedidos.push(p); return { status: 200, cabecalhos: {}, corpo: JSON.stringify([{ id: 1, cpf: '123' }]) } }
+  const r = await lerDeForaSupabase('abcdefghijklmnopqrst', 'A'.repeat(40), 'clientes', { enviar })
+  assert.deepEqual(r, { status: 200, linhas: 1 })
+  assert.equal(pedidos[0].host, 'abcdefghijklmnopqrst.supabase.co')
+  assert.equal(pedidos[0].metodo, 'GET')
+  assert.equal(pedidos[0].caminho, '/rest/v1/clientes?select=*&limit=1')
+  await assert.rejects(lerDeForaSupabase('abcdefghijklmnopqrst', 'A'.repeat(40), 'clientes?x=1', { enviar }), /caminho-invalido/)
+  await assert.rejects(lerDeForaSupabase('mal.com/x', 'A'.repeat(40), 'clientes', { enviar }), /caminho-invalido/)
+  assert.deepEqual(await lerDeForaSupabase('abcdefghijklmnopqrst', 'A'.repeat(40), 'clientes', { enviar: async () => ({ status: 401, cabecalhos: {}, corpo: '{"message":"x"}' }) }), { status: 401, linhas: 0 })
 })

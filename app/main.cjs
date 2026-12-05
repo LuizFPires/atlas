@@ -250,7 +250,7 @@ const casos = criarCasos({ cofre, hashComputador: async () => hash() })
 const publicar = criarPublicar({ raiz: obras.raiz(), shell, cofre })
 // Colocar no ar com um clique (M56): contas do cliente já ligadas (contas-cli), Claude só leitor na vistoria, correções pela linha da obra.
 const { criarNoAr } = require('./adaptadores/no-ar.cjs')
-const { pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir: pedirHttps } = require('./adaptadores/no-ar-rede.cjs')
+const { pedirApiSupabase, pedirAuthSupabase, sondarSite, lerDeForaSupabase, sondarDominio, pedir: pedirHttps } = require('./adaptadores/no-ar-rede.cjs')
 // Resend, o carteiro (28/11/2026): 4ª conta, opcional, para o sistema mandar e-mail para qualquer pessoa.
 const { criarResend } = require('./adaptadores/resend.cjs')
 const resend = criarResend({
@@ -288,6 +288,7 @@ const noAr = criarNoAr({
   emailDoDono: () => licenca.email(),
   emailDoSistema: () => resend.paraSupabase(),
   sondar: (url) => sondarSite(url),
+  lerDeFora: (ref, chave, tabela) => lerDeForaSupabase(ref, chave, tabela),
   perguntar: (pasta, pedido) => disparoLeve.perguntar(pasta, pedido, { permitirGit: true, tipo: 'vistoria' }),
   linhaRodando: (pasta) => construcao.linha.rodando(pasta),
   // Conserto sozinho (Luiz, 04/12/2026): defeito da obra na publicação não espera o cliente tocar em "Corrigir e continuar".

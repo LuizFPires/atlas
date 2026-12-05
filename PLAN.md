@@ -1060,3 +1060,21 @@ tela: docs/prototipos/representantes (gerar-agendamento.py: s1, s2, s2b, s3, s4)
 - [ ] "Falar agora no WhatsApp" só aparece com representante disponível; sem ninguém, oferece agendar
 
 Notas: Pedido do Luiz (04/12/2026, 17h08, 18h46, 19h16, 20h10 e 21h10). EXCEÇÃO DECIDIDA PELO LUIZ: nas vendas existe atendimento por pessoa (representante); o suporte continua sendo só a Ajuda do Atlas. DECISÕES MINHAS (para o Luiz conferir): (a) o resumo é opcional ("Pular as perguntas"), para não criar barreira; (b) no "Falar agora", sem resposta em 10 minutos outro representante assume; (c) o contato sem representante definido aparece para o Luiz no painel. Fica para depois, por decisão do Luiz: o mesmo assistente no WhatsApp.
+
+## Milestone 94 — Segurança das obras: conferência por máquina, vistoria do sistema inteiro e proteções de base
+peso: 3
+spec: SPEC.md
+tela: prototipo/F13bPublicando.dc.html
+- [x] Conferência automática, sem IA: chave secreta nos arquivos da obra reprova antes da vistoria
+- [x] Conferência automática no banco de verdade, antes de o site ir ao ar: tabela sem tranca, regra aberta, visão que fura a tranca, pasta de arquivos pública
+- [x] Tentativa de fora: o Atlas tenta ler cada tabela sem login, só com a chave pública
+- [x] O que é público de propósito fica em docs/seguranca.json, com motivo
+- [x] Proteções do navegador faltando viram aviso depois de publicar
+- [x] Vistoria final olha o sistema inteiro (quem pode o quê, injeção, dinheiro, entrada de fora)
+- [x] Capacidade obrigatória seguranca-base no kit, em toda obra
+- [x] Documentação da obra com a seção "Segurança: quem pode ver e mudar o quê"
+- [x] Técnico de segurança em toda etapa que mexe em código
+- [ ] Revisão mensal depois da entrega (pacotes e trancas)
+- [ ] Teste de ataque numa obra pronta de verdade
+
+Notas: Pedido do Luiz (05/12/2026, 15h41): "os produtos construídos no Atlas tenham o máximo de segurança contra ataques cibernéticos, vazamentos de dados". Revisão entregue às 15h45; ele respondeu "Vamos fazer do 1 ao 4" (15h47), sabendo que o item 4 aumenta o gasto de tokens por obra. O QUE MUDOU: seguranca-auto.cjs (igual no app e no kit) confere por regra fixa; o "Colocar no ar" procura chave secreta antes de gastar a vistoria, confere as trancas no banco de verdade logo depois de criar as tabelas e ANTES de publicar o site, e tenta ler cada tabela de fora; ponto aberto para a publicação e vai para a linha corrigir, como a vistoria. SUBSTITUI a decisão de 24/11/2026 ("seguranca só quando relevante"): agora o seguranca entra em toda etapa com código; a via expressa (02/12) continua igual. DECISÕES MINHAS (para o Luiz conferir): (a) proteções do navegador faltando só AVISAM, não seguram a publicação, porque as obras já publicadas não têm e uma proteção mal ajustada pode quebrar a tela; (b) pacote com falha crítica bloqueia e com falha grave vira ressalva, só na revisão do kit (o "Colocar no ar" ainda não confere pacotes); (c) verificação em duas etapas para o dono fica opcional, só quando o cliente pedir; (d) obra antiga com tabela aberta ou regra "vale para todo mundo" sem declaração passa a ser segurada na próxima publicação, até a linha corrigir ou declarar com motivo; (e) senha mínima continua 8 caracteres. O QUE NÃO FOI CONFERIDO: nada disso rodou num Supabase de verdade (as consultas ao banco e a tentativa de fora só rodaram com respostas simuladas); nenhuma obra real passou pela conferência nova; a receita de Content-Security-Policy não foi testada num app publicado. NÃO PROMETER ao cliente "impossível de invadir": o que o Atlas garante é o processo (conferência por máquina + vistoria + tentativa de fora antes de abrir).

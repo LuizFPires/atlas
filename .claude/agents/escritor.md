@@ -26,6 +26,11 @@ Gere quatro arquivos na raiz do projeto. Cada informação mora em **um lugar s�
 | `PLAN.md` | Quando: milestones e tarefas, no formato obrigatório abaixo | Detalhe técnico (aponte para a seção da SPEC) |
 | `CLAUDE.md` | Regras curtas que valem em todo turno. **Máximo 60 linhas.** | Qualquer coisa que já esteja nos outros |
 
+### Segurança (obrigatório)
+- A `SPEC.md` tem a seção **`Segurança: quem pode ver e mudar o quê`**: uma tabela com cada tipo de dado (tabela do banco), quem lê, quem cria, quem muda e quem apaga (dono, equipe, o próprio cliente, todo mundo), e o que é público de propósito, com o motivo. Todo milestone que cria tabela, função de servidor ou formulário público lista essa seção em `spec:`.
+- Gere `docs/seguranca.json` com o que é público de propósito (formato na skill `seguranca-base`); se nada é público, `{"publico":[],"arquivos_publicos":[]}`.
+- No CLAUDE.md, inclua literalmente: `Segurança: siga a skill seguranca-base. Toda tabela com tranca (RLS); o que é público fica em docs/seguranca.json com motivo.`
+
 ### Referência ao protótipo (obrigatório)
 - No topo de PRD, SPEC e PLAN: `Fonte da verdade: prototipo/ (aprovado em AAAA-MM-DD)`.
 - No PRD, cada tela cita o arquivo do protótipo correspondente (ex.: `prototipo/index.html#tela-login`).

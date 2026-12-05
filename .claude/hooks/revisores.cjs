@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Quais revisores a etapa 3 precisa chamar, pelo que o milestone mudou (economia de tokens, decisão do Luiz em 24/11/2026:
-// "seguranca e desempenho só quando forem relevantes"). O qa vale sempre. Sem gastar tokens: lê só a lista de arquivos do git.
+// "seguranca e desempenho só quando forem relevantes"; em 05/12/2026 o seguranca passou a valer em toda etapa com código). O qa vale sempre. Sem gastar tokens: lê só a lista de arquivos do git.
 // Uso: node .claude/hooks/revisores.cjs <base> [--milestone N]  (ex.: main)  → imprime "qa", "qa seguranca", "qa seguranca desempenho"…
 // VIA EXPRESSA (Luiz, 02/12/2026: conserto de uma linha levando 30 minutos): com --milestone N, se o milestone é Pós-obra ou Correção
 // pela Ajuda, tem "VIA EXPRESSA" nas Notas (o Atlas marca quando o conserto é pequeno) e o diff é pequeno de verdade (até 3 arquivos
@@ -25,11 +25,16 @@ const RE_DESEMPENHO = [
 // Só isto mudou? Então nem a regra acima vale (documentação e testes não abrem brecha nem pesam no app).
 const RE_INOFENSIVO = [/\.(md|txt)$/i, /(^|\/)(docs|prototipo)\//i, /\.(test|spec|teste)\.[cm]?[jt]sx?$/i, /(^|\/)(tests?|__tests__|e2e)\//i, /(^|\/)\.atlas\//i];
 
+// Aparência pura: estilo, imagem, fonte, vídeo. Não busca dado nem fala com servidor.
+const RE_SO_APARENCIA = /\.(css|scss|sass|less|svg|png|jpe?g|webp|gif|ico|avif|woff2?|ttf|otf|mp4|webm)$/i;
+
 function revisoresPara(arquivos) {
   const lista = (arquivos || []).map((a) => String(a).trim().split(path.sep).join('/')).filter(Boolean);
   const relevantes = lista.filter((a) => !RE_INOFENSIVO.some((r) => r.test(a)));
   const out = ['qa'];
-  if (relevantes.some((a) => RE_SEGURANCA.some((r) => r.test(a)))) out.push('seguranca');
+  // Luiz, 05/12/2026 ("máximo de segurança contra ataques e vazamentos", sabendo do gasto maior): o seguranca entra em toda
+  // etapa que mexe em código (uma tela também busca e mostra dados). Só aparência pura fica sem ele.
+  if (relevantes.some((a) => !RE_SO_APARENCIA.test(a))) out.push('seguranca');
   if (relevantes.some((a) => RE_DESEMPENHO.some((r) => r.test(a)))) out.push('desempenho');
   return out;
 }
