@@ -3,7 +3,7 @@
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
-import type { Representante, AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
+import type { AtividadeRep, ContatoRep, NegocioRep, Representante, AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
   clientes: Cliente[] = []
@@ -463,6 +463,41 @@ export class StoreMemoria implements Store {
     if (cli) cli.cadastro_em = null
   }
 
+  contatosRep: ContatoRep[] = []
+  negociosRep: NegocioRep[] = []
+  atividadesRep: AtividadeRep[] = []
+  async contatosDoRep(repId: string) { return this.contatosRep.filter((c) => c.representante_id === repId).sort((a, b) => b.criado_em.getTime() - a.criado_em.getTime()).map((c) => ({ ...c })) }
+  async criarContatoRep(c: Omit<ContatoRep, 'id'>) { const n = { ...c, id: this.id() }; this.contatosRep.push(n); return { ...n } }
+  async atualizarContatoRep(repId: string, id: string, set: Partial<ContatoRep>) {
+    const c = this.contatosRep.find((x) => x.id === id && x.representante_id === repId)
+    if (!c) return null
+    Object.assign(c, set)
+    return { ...c }
+  }
+  async apagarContatoRep(repId: string, id: string) {
+    const i = this.contatosRep.findIndex((x) => x.id === id && x.representante_id === repId)
+    if (i < 0) return false
+    this.contatosRep.splice(i, 1)
+    this.atividadesRep = this.atividadesRep.filter((a) => a.contato_id !== id) // on delete cascade
+    for (const n of this.negociosRep) if (n.contato_id === id) n.contato_id = null // on delete set null
+    return true
+  }
+  async negociosDoRep(repId: string) { return this.negociosRep.filter((n) => n.representante_id === repId).sort((a, b) => a.posicao - b.posicao).map((n) => ({ ...n })) }
+  async criarNegocioRep(n: Omit<NegocioRep, 'id'>) { const novo = { ...n, id: this.id() }; this.negociosRep.push(novo); return { ...novo } }
+  async atualizarNegocioRep(repId: string, id: string, set: Partial<NegocioRep>) {
+    const n = this.negociosRep.find((x) => x.id === id && x.representante_id === repId)
+    if (!n) return null
+    Object.assign(n, set)
+    return { ...n }
+  }
+  async apagarNegocioRep(repId: string, id: string) {
+    const i = this.negociosRep.findIndex((x) => x.id === id && x.representante_id === repId)
+    if (i < 0) return false
+    this.negociosRep.splice(i, 1)
+    return true
+  }
+  async atividadesDoContatoRep(repId: string, contatoId: string) { return this.atividadesRep.filter((a) => a.representante_id === repId && a.contato_id === contatoId).sort((a, b) => b.ocorreu_em.getTime() - a.ocorreu_em.getTime()).map((a) => ({ ...a })) }
+  async criarAtividadeRep(a: Omit<AtividadeRep, 'id'>) { const n = { ...a, id: this.id() }; this.atividadesRep.push(n); return { ...n } }
   representantes: Representante[] = []
   async listarRepresentantes() { return this.representantes.map((r) => ({ ...r })) }
   async criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'>) {

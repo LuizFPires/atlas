@@ -164,6 +164,12 @@ const troca = (r: any) => ({ licenca_id: r.licenca_id, de_hash: r.de_hash, para_
 const conviteTeste = (r: any) => ({ codigo: r.codigo, licenca_id: r.licenca_id, obra_id: r.obra_id, app_nome: r.app_nome, grupo_url: r.grupo_url, optin_url: r.optin_url, criado_em: new Date(r.criado_em) })
 const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida'
 const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida) })
+const C_CONTATO_REP = 'id,representante_id,nome,email,telefone,empresa,cargo,cidade,uf,situacao,origem,criado_em'
+const contatoRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, nome: r.nome, email: r.email ?? null, telefone: r.telefone ?? null, empresa: r.empresa ?? null, cargo: r.cargo ?? null, cidade: r.cidade ?? null, uf: r.uf ?? null, situacao: r.situacao, origem: r.origem, criado_em: new Date(r.criado_em) })
+const C_NEGOCIO_REP = 'id,representante_id,contato_id,titulo,valor,etapa,prazo,posicao,criado_em'
+const negocioRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, contato_id: r.contato_id ?? null, titulo: r.titulo, valor: Number(r.valor), etapa: r.etapa, prazo: r.prazo ?? null, posicao: Number(r.posicao), criado_em: new Date(r.criado_em) })
+const C_ATIVIDADE_REP = 'id,representante_id,contato_id,tipo,descricao,ocorreu_em'
+const atividadeRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, contato_id: r.contato_id, tipo: r.tipo, descricao: r.descricao, ocorreu_em: new Date(r.ocorreu_em) })
 const C_CONVITE = 'codigo,licenca_id,obra_id,app_nome,grupo_url,optin_url,criado_em'
 const eventoPolitica = (r: any) => ({ licenca_id: r.licenca_id, obra_id: r.obra_id, onde: r.onde, texto: r.texto, criado_em: new Date(r.criado_em) })
 const situacaoPolitica = (r: any) => ({ licenca_id: r.licenca_id, obra_id: r.obra_id, situacao: r.situacao, desde: new Date(r.desde), decidido_por: r.decidido_por ?? null })
@@ -530,6 +536,39 @@ export function criarStoreSupabase() {
     async conviteTesteDaObra(licencaId: string, obraId: string) { const l = await ler(() => t('lojas_convites').select(C_CONVITE).eq('licenca_id', licencaId).eq('obra_id', obraId), 1); return l[0] ? conviteTeste(l[0]) : null },
     async registrarTestador(x: any) { ok(await t('lojas_testadores').insert({ codigo: x.codigo, nome: x.nome, entrou_em: iso(x.entrou_em) }), 'registrarTestador') },
     async testadoresDoConvite(codigo: string) { return (await ler(() => t('lojas_testadores').select('codigo,nome,entrou_em').eq('codigo', codigo).order('entrou_em').order('id'), 500)).map((r: any) => ({ codigo: r.codigo, nome: r.nome, entrou_em: new Date(r.entrou_em) })) },
+    // ── M91 parte 2: CRM do representante (0054). Todo filtro leva representante_id. ──
+    async contatosDoRep(repId: string) { return (await ler(() => t('representante_contatos').select(C_CONTATO_REP).eq('representante_id', repId).order('criado_em', { ascending: false }).order('id'), 2000)).map(contatoRep) },
+    async criarContatoRep(c: any) {
+      return contatoRep(ok(await t('representante_contatos').insert({ representante_id: c.representante_id, nome: c.nome, email: c.email, telefone: c.telefone, empresa: c.empresa, cargo: c.cargo, cidade: c.cidade, uf: c.uf, situacao: c.situacao, origem: c.origem, criado_em: iso(c.criado_em) }).select(C_CONTATO_REP).single(), 'criarContatoRep'))
+    },
+    async atualizarContatoRep(repId: string, id: string, set: any) {
+      const campos: Record<string, unknown> = { atualizado_em: new Date().toISOString() }
+      for (const k of ['nome', 'email', 'telefone', 'empresa', 'cargo', 'cidade', 'uf', 'situacao']) if (set[k] !== undefined) campos[k] = set[k]
+      const x = ok(await t('representante_contatos').update(campos).eq('id', id).eq('representante_id', repId).select(C_CONTATO_REP).maybeSingle(), 'atualizarContatoRep')
+      return x ? contatoRep(x) : null
+    },
+    async apagarContatoRep(repId: string, id: string) {
+      const x = ok(await t('representante_contatos').delete().eq('id', id).eq('representante_id', repId).select('id'), 'apagarContatoRep')
+      return Array.isArray(x) && x.length > 0
+    },
+    async negociosDoRep(repId: string) { return (await ler(() => t('representante_negocios').select(C_NEGOCIO_REP).eq('representante_id', repId).order('posicao').order('id'), 2000)).map(negocioRep) },
+    async criarNegocioRep(n: any) {
+      return negocioRep(ok(await t('representante_negocios').insert({ representante_id: n.representante_id, contato_id: n.contato_id, titulo: n.titulo, valor: n.valor, etapa: n.etapa, prazo: n.prazo, posicao: n.posicao, criado_em: iso(n.criado_em) }).select(C_NEGOCIO_REP).single(), 'criarNegocioRep'))
+    },
+    async atualizarNegocioRep(repId: string, id: string, set: any) {
+      const campos: Record<string, unknown> = { atualizado_em: new Date().toISOString() }
+      for (const k of ['contato_id', 'titulo', 'valor', 'etapa', 'prazo', 'posicao']) if (set[k] !== undefined) campos[k] = set[k]
+      const x = ok(await t('representante_negocios').update(campos).eq('id', id).eq('representante_id', repId).select(C_NEGOCIO_REP).maybeSingle(), 'atualizarNegocioRep')
+      return x ? negocioRep(x) : null
+    },
+    async apagarNegocioRep(repId: string, id: string) {
+      const x = ok(await t('representante_negocios').delete().eq('id', id).eq('representante_id', repId).select('id'), 'apagarNegocioRep')
+      return Array.isArray(x) && x.length > 0
+    },
+    async atividadesDoContatoRep(repId: string, contatoId: string) { return (await ler(() => t('representante_atividades').select(C_ATIVIDADE_REP).eq('representante_id', repId).eq('contato_id', contatoId).order('ocorreu_em', { ascending: false }).order('id'), 2000)).map(atividadeRep) },
+    async criarAtividadeRep(a: any) {
+      return atividadeRep(ok(await t('representante_atividades').insert({ representante_id: a.representante_id, contato_id: a.contato_id, tipo: a.tipo, descricao: a.descricao, ocorreu_em: iso(a.ocorreu_em) }).select(C_ATIVIDADE_REP).single(), 'criarAtividadeRep'))
+    },
     async listarRepresentantes() { return (await ler(() => t('representantes').select(C_REP).order('criado_em').order('id'), 2000)).map(representante) },
     async criarRepresentante(r: any) {
       const x = await t('representantes').insert({ nome: r.nome, cidade: r.cidade, uf: r.uf, email: r.email, telefone: r.telefone, codigo: r.codigo, criado_em: iso(r.criado_em) }).select(C_REP).single()
