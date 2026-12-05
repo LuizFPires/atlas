@@ -318,7 +318,7 @@ export class StoreMemoria implements Store {
     if (i < 0) { this.pagamentos.push({ ...p }); return null }
     const antes = this.pagamentos[i].status
     if (antes === 'estornado' && p.status !== 'estornado') return antes // upsert condicional: WHERE status <> 'estornado'
-    this.pagamentos[i] = { ...p }
+    this.pagamentos[i] = { ...p, taxa_gateway: p.taxa_gateway ?? this.pagamentos[i].taxa_gateway ?? null } // a taxa já lida não se perde na reentrega
     return antes
   }
   async pagamentoPorRef(conta: string, ref: string) { return this.pagamentos.find((p) => p.conta_gateway_id === conta && p.gateway_ref === ref) ?? null }
@@ -327,6 +327,10 @@ export class StoreMemoria implements Store {
   async atualizarStatusPagamento(conta: string, ref: string, status: StatusPagamento) {
     const p = this.pagamentos.find((x) => x.conta_gateway_id === conta && x.gateway_ref === ref)
     if (p) p.status = status
+  }
+  async gravarTaxaPagamento(conta: string, ref: string, taxa: number) {
+    const p = this.pagamentos.find((x) => x.conta_gateway_id === conta && x.gateway_ref === ref)
+    if (p) p.taxa_gateway = taxa
   }
   async licencasAtrasadas() { return this.licencas.filter((l) => l.status === 'atrasada') }
   async licencasEncerramentoVencido(agora: Date) { return this.licencas.filter((l) => l.status !== 'cancelada' && l.mensalidade_encerra_em && l.mensalidade_encerra_em <= agora) }

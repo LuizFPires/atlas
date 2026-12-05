@@ -6,7 +6,7 @@ import { lerEmailsAdmin } from '../functions/_shared/admin.ts'
 import { criarCheckout } from '../functions/_shared/pagamento/checkout.ts'
 import { processarWebhook } from '../functions/_shared/pagamento/webhook.ts'
 import { faixaDe, limparCodigo } from '../functions/_shared/representantes.ts'
-import { assinarStripe, CONTA, evento, montarPag } from './helpers-pagamento.ts'
+import { assinarStripe, CONTA, evento, montarPag, SK_TESTE } from './helpers-pagamento.ts'
 import { chamar, comDoisClientes, JWT_ANA } from './helpers-portal.ts'
 
 const JWT_LUIZ = 'jwt-luiz'
@@ -220,5 +220,61 @@ describe('admin: um representante, ligar à mão, suspender e desligar', () => {
     expect((await m.post('/admin/representantes')).representantes[0]).toMatchObject({ faixa: 30, recebe_mes: 1440 })
     Object.assign(m.store.representantes[0], { desligado_em: new Date('2025-11-01T12:00:00Z') })
     expect((await m.post('/admin/representantes')).representantes[0]).toMatchObject({ faixa: 0, recebe_mes: 0 })
+  })
+})
+
+// M90 (Luiz, 04/12/2026): o faturamento BRUTO da carteira define a faixa; o percentual é aplicado sobre o LÍQUIDO
+// (o que os clientes pagaram, menos a taxa do meio de pagamento; estorno fica de fora).
+describe('participação sobre o valor líquido', () => {
+  const faturaPaga = (id: string, pi: string | null) => ({ id, customer: 'cus_ana', subscription: 'sub_ana', amount_paid: 29700, amount_due: 29700, currency: 'brl', payment_intent: pi, billing_reason: 'subscription_cycle', lines: { data: [{ period: { end: 1800000000 } }] } })
+  const comAna = () => {
+    const m = montarPag()
+    Object.assign(m.store.licencas[0], { conta_gateway_id: CONTA, gateway_cliente_ref: 'cus_ana', gateway_assinatura_ref: 'sub_ana' })
+    return m
+  }
+  it('a Stripe informa a taxa pelo pagamento (em centavos) e ela é lida em reais', async () => {
+    const m = comAna()
+    m.responder.fn = (url) => (url.includes('/v1/payment_intents/pi_1') ? { status: 200, corpo: { id: 'pi_1', latest_charge: { balance_transaction: { fee: 1215 } } } } : null)
+    expect(await m.deps.stripe(SK_TESTE).taxaDoPagamento('pi_1')).toBe(12.15)
+    expect(m.chamadas.at(-1)?.url).toContain('expand[]=latest_charge.balance_transaction')
+    m.responder.fn = () => ({ status: 200, corpo: { id: 'pi_2', latest_charge: { balance_transaction: null } } })
+    expect(await m.deps.stripe(SK_TESTE).taxaDoPagamento('pi_2')).toBeNull()
+    expect(await m.deps.stripe(SK_TESTE).taxaDoPagamento('')).toBeNull()
+  })
+  it('fatura paga guarda a taxa junto do pagamento', async () => {
+    const m = comAna()
+    m.responder.fn = (url) => (url.includes('/v1/payment_intents/pi_9') ? { status: 200, corpo: { id: 'pi_9', latest_charge: { balance_transaction: { fee: 1215 } } } } : null)
+    await webhook(m, evento('invoice.paid', faturaPaga('in_9', 'pi_9')))
+    expect(m.store.pagamentos.find((p) => p.gateway_ref === 'in_9')).toMatchObject({ status: 'pago', valor: 297, taxa_gateway: 12.15 })
+  })
+  it('se a Stripe não responder a taxa, o pagamento é gravado do mesmo jeito (taxa fica em branco)', async () => {
+    const m = comAna()
+    m.responder.fn = (url) => (url.includes('/v1/payment_intents/') ? { status: 500, corpo: { error: { code: 'api_error' } } } : null)
+    const r = await webhook(m, evento('invoice.paid', faturaPaga('in_8', 'pi_8')))
+    expect(r.ok).toBe(true)
+    const p = m.store.pagamentos.find((x) => x.gateway_ref === 'in_8')
+    expect(p?.status).toBe('pago')
+    expect(p?.taxa_gateway ?? null).toBeNull()
+  })
+  it('no admin: a faixa vem do bruto do mês anterior e o "recebe" é o percentual do líquido', async () => {
+    const m = await montar()
+    const { representante } = await m.post('/admin/representantes/criar', MARINA)
+    Object.assign(m.store.representantes[0], { criado_em: new Date('2026-09-10T12:00:00Z') })
+    Object.assign(m.store.clientes[0], { representante_id: representante.id })
+    await m.store.gravarPagamento({ licenca_id: 'l1', conta_gateway_id: CONTA, tipo: 'mensalidade', valor: 76000, status: 'pago', gateway_ref: 'in_out', gateway_pi: 'pi_out', pago_em: new Date('2026-10-15T12:00:00Z') })
+    await m.store.gravarTaxaPagamento(CONTA, 'in_out', 3000) // líquido de outubro seria 73.000, mas a faixa olha o bruto (76.000 → 22,5%)
+    const novembro = m.store.pagamentos.find((p) => p.licenca_id === 'l1' && p.status === 'pago' && p.gateway_ref !== 'in_out')
+    if (!novembro) throw new Error('cenário sem o pagamento de novembro')
+    await m.store.gravarTaxaPagamento(novembro.conta_gateway_id, novembro.gateway_ref, 200)
+    const r = await m.post('/admin/representantes')
+    expect(r.representantes[0]).toMatchObject({ faturou_mes: 4800, taxa_mes: 200, liquido_mes: 4600, fechou_mes_anterior: 76000, faixa: 22.5, recebe_mes: 1035, pagamentos_sem_taxa: 0 })
+    expect(r.resumo).toMatchObject({ faturamento_carteiras: 4800, liquido_carteiras: 4600, vai_para_representantes: 1035 })
+  })
+  it('pagamento ainda sem taxa lida entra pelo valor cheio e é contado como pendente', async () => {
+    const m = await montar()
+    const { representante } = await m.post('/admin/representantes/criar', MARINA)
+    Object.assign(m.store.clientes[0], { representante_id: representante.id })
+    const r = await m.post('/admin/representantes')
+    expect(r.representantes[0]).toMatchObject({ faturou_mes: 4800, taxa_mes: 0, liquido_mes: 4800, recebe_mes: 960, pagamentos_sem_taxa: 1 })
   })
 })

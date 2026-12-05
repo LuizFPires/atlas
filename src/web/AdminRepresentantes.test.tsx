@@ -23,16 +23,27 @@ describe('aba Representantes', () => {
     expect(within(marina).getByText('438')).toBeInTheDocument()
     expect(within(marina).getByText('R$ 130.086,00')).toBeInTheDocument()
     expect(within(marina).getByText('25,00%')).toBeInTheDocument()
-    expect(within(marina).getByText('R$ 32.521,50')).toBeInTheDocument()
+    expect(within(marina).getByText('R$ 31.223,89')).toBeInTheDocument() // 25,00% do líquido (bruto menos a taxa)
     expect(within(marina).getByText('Ativo')).toBeInTheDocument()
     expect(within(lista).getByText('Suspenso')).toBeInTheDocument()
     expect(within(lista).getByText('Desligado')).toBeInTheDocument()
     expect(screen.getByText(/A faixa de cada mês é a que a carteira fechou no mês anterior/)).toBeInTheDocument()
+    expect(screen.getByText(/O faturamento bruto define a faixa; o percentual é aplicado sobre o líquido/)).toBeInTheDocument()
+    expect(within(resumo).getByText(/líquido, depois da taxa: R\$ 244.088,14/)).toBeInTheDocument()
+  })
+
+  it('pagamento ainda sem a taxa lida: a tela avisa que entrou pelo valor cheio', async () => {
+    const api = criarAdminFixture()
+    const ver = api.verRepresentante
+    api.verRepresentante = async (id) => { const r = await ver(id); return r.ok ? { ...r, representante: { ...r.representante, pagamentos_sem_taxa: 2 } } : r }
+    await abrir(api)
+    await userEvent.click(await screen.findByRole('button', { name: /Marina Duarte/ }))
+    expect(await screen.findByText(/2 pagamentos deste mês ainda estão sem a taxa lida/)).toBeInTheDocument()
   })
 
   it('sem nenhum representante, explica o que fazer', async () => {
     const api = criarAdminFixture()
-    api.representantes = async () => ({ ok: true, representantes: [], sem_representante: [], resumo: { ativos: 0, suspensos: 0, desligados: 0, clientes_carteiras: 0, clientes_atlas: 0, faturamento_carteiras: 0, vai_para_representantes: 0 } })
+    api.representantes = async () => ({ ok: true, representantes: [], sem_representante: [], resumo: { ativos: 0, suspensos: 0, desligados: 0, clientes_carteiras: 0, clientes_atlas: 0, faturamento_carteiras: 0, liquido_carteiras: 0, vai_para_representantes: 0 } })
     await abrir(api)
     expect(await screen.findByText(/Você ainda não tem representantes/)).toBeInTheDocument()
   })
@@ -72,6 +83,8 @@ describe('aba Representantes', () => {
     expect(within(clientes).getByText('Padaria Trigo de Ouro')).toBeInTheDocument()
     expect(within(clientes).getByText('Atrasado')).toBeInTheDocument()
     expect(screen.getByText(/A carteira é do Atlas/)).toBeInTheDocument()
+    expect(screen.getByText(/25,00% do líquido de R\$ 124.895,57/)).toBeInTheDocument()
+    expect(screen.getByText(/taxa do meio de pagamento: R\$ 5.190,43/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Voltar aos representantes/ }))
     expect(await screen.findByRole('region', { name: 'Lista dos representantes' })).toBeInTheDocument()
   })

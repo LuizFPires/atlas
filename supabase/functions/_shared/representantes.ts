@@ -53,7 +53,7 @@ export async function atribuirVenda(d: Pick<Deps, 'store' | 'agora'>, clienteId:
 }
 
 interface Base { clientes: Cliente[]; licencas: Licenca[]; pagamentos: Pagamento[]; agora: Date }
-interface Conta { clientes: number; faturou_mes: number; fechou_mes_anterior: number; faixa: number; recebe_mes: number; recebe_ate: string | null }
+interface Conta { clientes: number; faturou_mes: number; taxa_mes: number; liquido_mes: number; pagamentos_sem_taxa: number; fechou_mes_anterior: number; faixa: number; recebe_mes: number; recebe_ate: string | null }
 
 function contaDe(r: Representante, b: Base): Conta & { carteira: Cliente[]; pagoNoMes: Map<string, number> } {
   const carteira = b.clientes.filter((c) => c.representante_id === r.id && !c.excluido_em)
@@ -63,12 +63,19 @@ function contaDe(r: Representante, b: Base): Conta & { carteira: Cliente[]; pago
   const anterior = mesAnterior(mes)
   const pagoNoMes = new Map<string, number>()
   let faturou = 0
+  let taxa = 0
+  let semTaxa = 0
   let fechou = 0
   for (const p of b.pagamentos) {
     const cliente = clienteDaLicenca.get(p.licenca_id)
     if (!cliente || p.status !== 'pago' || !p.pago_em) continue
     const k = chaveMes(p.pago_em)
-    if (k === mes) { faturou += p.valor; pagoNoMes.set(cliente, (pagoNoMes.get(cliente) ?? 0) + p.valor) }
+    if (k === mes) {
+      faturou += p.valor
+      pagoNoMes.set(cliente, (pagoNoMes.get(cliente) ?? 0) + p.valor)
+      if (p.taxa_gateway === null || p.taxa_gateway === undefined) semTaxa += 1
+      else taxa += Math.min(p.taxa_gateway, p.valor)
+    }
     else if (k === anterior) fechou += p.valor
   }
   let faixa: number
@@ -80,13 +87,15 @@ function contaDe(r: Representante, b: Base): Conta & { carteira: Cliente[]; pago
   } else {
     faixa = chaveMes(r.criado_em) === mes ? FAIXA_INICIAL : faixaDe(fechou)
   }
-  return { carteira, pagoNoMes, clientes: carteira.length, faturou_mes: centavos(faturou), fechou_mes_anterior: centavos(fechou), faixa, recebe_mes: centavos((faturou * faixa) / 100), recebe_ate }
+  // Decisão do Luiz (04/12/2026): o BRUTO define a faixa; o percentual é aplicado sobre o LÍQUIDO (bruto − taxa; estorno já ficou de fora).
+  const liquido = faturou - taxa
+  return { carteira, pagoNoMes, clientes: carteira.length, faturou_mes: centavos(faturou), taxa_mes: centavos(taxa), liquido_mes: centavos(liquido), pagamentos_sem_taxa: semTaxa, fechou_mes_anterior: centavos(fechou), faixa, recebe_mes: centavos((liquido * faixa) / 100), recebe_ate }
 }
 
 const linha = (r: Representante, c: Conta) => ({
   id: r.id, nome: r.nome, cidade: r.cidade, uf: r.uf, email: r.email, telefone: r.telefone, codigo: r.codigo, link: SITE_REPRESENTANTE + r.codigo,
   situacao: r.situacao, criado_em: r.criado_em, suspenso_em: r.suspenso_em, desligado_em: r.desligado_em, percentual_saida: r.percentual_saida,
-  clientes: c.clientes, faturou_mes: c.faturou_mes, fechou_mes_anterior: c.fechou_mes_anterior, faixa: c.faixa, recebe_mes: c.recebe_mes, recebe_ate: c.recebe_ate,
+  clientes: c.clientes, faturou_mes: c.faturou_mes, taxa_mes: c.taxa_mes, liquido_mes: c.liquido_mes, pagamentos_sem_taxa: c.pagamentos_sem_taxa, fechou_mes_anterior: c.fechou_mes_anterior, faixa: c.faixa, recebe_mes: c.recebe_mes, recebe_ate: c.recebe_ate,
 })
 
 async function base(d: DepsAdmin): Promise<Base> {
@@ -109,6 +118,7 @@ export async function listarRepresentantes(d: DepsAdmin, jwt: string) {
       clientes_carteiras: representantes.reduce((n, r) => n + r.clientes, 0),
       clientes_atlas: b.clientes.filter(pagante).length,
       faturamento_carteiras: centavos(representantes.reduce((n, r) => n + r.faturou_mes, 0)),
+      liquido_carteiras: centavos(representantes.reduce((n, r) => n + r.liquido_mes, 0)),
       vai_para_representantes: centavos(representantes.reduce((n, r) => n + r.recebe_mes, 0)),
     },
     sem_representante: b.clientes

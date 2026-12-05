@@ -142,7 +142,7 @@ const C_CLIENTE = 'id,email_compra,nome_tratamento,empresa,ramo,cadastro_em,auth
 const C_LICENCA = 'id,cliente_id,status,pausa_prevista_em,troca_liberada_em,comprada_em,avisos_atraso,conta_gateway_id,gateway_cliente_ref,gateway_assinatura_ref,mensalidade_encerra_em,tipo,origem,validade_em,cancelada_em,bloqueada_em,bloqueio_motivo'
 const C_ATIVACAO = 'id,licenca_id,computador_hash,token_hash,ativo,ativado_em,desativado_em'
 const C_ATIVACAO_ADMIN = 'id,licenca_id,computador_hash,ativo,ativado_em,desativado_em'
-const C_PAGAMENTO = 'licenca_id,conta_gateway_id,tipo,valor,status,gateway_ref,gateway_pi,pago_em,segmento'
+const C_PAGAMENTO = 'licenca_id,conta_gateway_id,tipo,valor,status,gateway_ref,gateway_pi,pago_em,segmento,taxa_gateway'
 const C_ENTREGA = 'licenca_id,obra_id,marca_dagua,baixado_em'
 const C_OCORRENCIA = 'id,cliente_id,tipo,descricao,autor,resolvida,criada_em,resolvida_por,resolvida_em,chave'
 
@@ -156,7 +156,7 @@ const licenca = (r: any) => r && {
   ...(r.idioma === 'en' ? { idioma: 'en' as const } : {}),
 }
 const ativacao = (r: any) => r && { id: r.id, licenca_id: r.licenca_id, computador_hash: r.computador_hash, token_hash: r.token_hash ?? null, ativo: r.ativo, ativado_em: new Date(r.ativado_em), desativado_em: dt(r.desativado_em) }
-const pagamento = (r: any) => r && { licenca_id: r.licenca_id, conta_gateway_id: r.conta_gateway_id ?? '', tipo: r.tipo, valor: Number(r.valor), status: r.status, gateway_ref: r.gateway_ref ?? '', gateway_pi: r.gateway_pi ?? null, pago_em: dt(r.pago_em), segmento: r.segmento ?? null }
+const pagamento = (r: any) => r && { licenca_id: r.licenca_id, conta_gateway_id: r.conta_gateway_id ?? '', tipo: r.tipo, valor: Number(r.valor), status: r.status, gateway_ref: r.gateway_ref ?? '', gateway_pi: r.gateway_pi ?? null, pago_em: dt(r.pago_em), segmento: r.segmento ?? null, taxa_gateway: r.taxa_gateway === null || r.taxa_gateway === undefined ? null : Number(r.taxa_gateway) }
 const entrega = (r: any) => ({ licenca_id: r.licenca_id, obra_id: r.obra_id, marca_dagua: r.marca_dagua, baixado_em: new Date(r.baixado_em) })
 const codigo = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, finalidade: r.finalidade, codigo_hash: r.codigo_hash, tentativas: r.tentativas, expira_em: new Date(r.expira_em), usado_em: dt(r.usado_em) }
 const link = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, token_hash: r.token_hash, expira_em: new Date(r.expira_em), usado_em: dt(r.usado_em) }
@@ -423,6 +423,9 @@ export function criarStoreSupabase() {
     async pagamentosDa(lid: string) { return (await ler(() => t('pagamentos').select(C_PAGAMENTO).eq('licenca_id', lid).order('id'))).map(pagamento) },
     async atualizarStatusPagamento(conta: string, ref: string, status: string) {
       ok(await t('pagamentos').update({ status }).eq('conta_gateway_id', conta).eq('gateway_ref', ref), 'atualizarStatusPagamento')
+    },
+    async gravarTaxaPagamento(conta: string, ref: string, taxa: number) {
+      ok(await t('pagamentos').update({ taxa_gateway: taxa }).eq('conta_gateway_id', conta).eq('gateway_ref', ref), 'gravarTaxaPagamento')
     },
     async registrarConsentimento(email: string, versao: string, origem: string, quando: Date) {
       ok(await t('consentimentos').insert({ email, versao_termos: versao, origem, aceito_em: iso(quando) }), 'registrarConsentimento')
