@@ -5,11 +5,12 @@ import { Monograma, NomeAtlas } from '../marca/Marca'
 import { CampoSenha } from './Admin'
 import { juntarFalaEmail } from './compra'
 import { linkDeRecuperacaoComErro, MSG_LINK_VENCIDO, MSG_SENHA_ENVIADA, tokenDeRecuperacao, validarNovaSenha, type MeuCliente, type PainelDoRepresentante, type RepresentanteApi, type SituacaoRep } from './representante-api'
+import { Contatos, NegociosNoInicio, Propostas } from './RepresentanteCrm'
 import './admin.css'
 
 // M91 — Painel do representante (Luiz, 04 e 05/12/2026). Entra com e-mail e senha. Vê só a carteira dele:
 // quanto recebe no mês, a faixa, os clientes (inclusive os atrasados) e os recebimentos mês a mês.
-// Propostas (quadro), agenda e o envio da nota fiscal são os próximos passos e ainda não aparecem aqui.
+// Propostas (quadro) e Contatos vêm do Pipeflow CRM do Luiz (RepresentanteCrm.tsx). Agenda e envio da nota fiscal são os próximos passos.
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
@@ -24,9 +25,11 @@ const SITUACAO_CLIENTE: Record<MeuCliente['situacao'], { texto: string; classe: 
   pausada: { texto: 'Pausado', classe: 'ad-st--aviso' },
   cancelada: { texto: 'Cancelou', classe: 'ad-st--erro' },
 }
-type Aba = 'inicio' | 'clientes' | 'recebimentos'
+type Aba = 'inicio' | 'propostas' | 'contatos' | 'clientes' | 'recebimentos'
 const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'inicio', nome: 'Início', icone: 'grade' },
+  { id: 'propostas', nome: 'Propostas', icone: 'alvo' },
+  { id: 'contatos', nome: 'Contatos', icone: 'atendente' },
   { id: 'clientes', nome: 'Clientes', icone: 'pessoas' },
   { id: 'recebimentos', nome: 'Recebimentos', icone: 'moeda' },
 ]
@@ -172,9 +175,12 @@ function Painel({ api, nome, situacao, onSair }: { api: RepresentanteApi; nome: 
         {situacao === 'suspenso' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">Você está suspenso: o seu link não recebe vendas novas por enquanto. A sua carteira e os seus recebimentos continuam valendo.</p>}
         {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. {p?.representante.recebe_ate ? `Você segue recebendo pelos clientes que trouxe até ${dia(p.representante.recebe_ate)}, com o percentual do dia da saída.` : ''}</p>}
         {erro && <p role="alert" className="ad-erro">{erro}</p>}
-        {!p && !erro && <p role="status" className="ad-mute">Carregando a sua carteira…</p>}
+        {!p && !erro && (aba === 'inicio' || aba === 'clientes' || aba === 'recebimentos') && <p role="status" className="ad-mute">Carregando a sua carteira…</p>}
         {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">a sua carteira hoje</span></div>}
         {p && aba === 'inicio' && <Inicio p={p} />}
+        {p && aba === 'inicio' && <NegociosNoInicio api={api} />}
+        {aba === 'propostas' && <Propostas api={api} podeMexer={situacao !== 'desligado'} />}
+        {aba === 'contatos' && <Contatos api={api} podeMexer={situacao !== 'desligado'} />}
         {p && aba === 'clientes' && <Clientes p={p} />}
         {p && aba === 'recebimentos' && <Recebimentos p={p} />}
       </main>

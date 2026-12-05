@@ -3,6 +3,7 @@
 // A senha só vai no corpo da chamada de entrar; nunca é guardada nem registrada. O token fica só nesta aba (sessionStorage).
 import { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO } from './admin-api'
 import { configPortal, type ConfigPortal } from './portal-api'
+import type { Atividade, Contato, EtapaNegocio, Negocio, SituacaoContato, TipoAtividade } from './representante-crm'
 import { semMensagem } from './sem-mensagem'
 
 export { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO }
@@ -26,8 +27,20 @@ export interface RepresentanteApi {
   definirNovaSenha(token: string, senha: string): Promise<Resp>
   eu(): Promise<Resp<{ nome: string; email: string; situacao: SituacaoRep }>>
   painel(): Promise<Resp<PainelDoRepresentante>>
+  // ── CRM (M91 parte 2): contatos, quadro de negócios e histórico. Tudo só de quem está logado. ──
+  crm(): Promise<Resp<{ contatos: Contato[]; negocios: Negocio[] }>>
+  salvarContato(c: DadosContato): Promise<Resp<{ contato: Contato }>>
+  apagarContato(id: string): Promise<Resp>
+  historico(contatoId: string): Promise<Resp<{ atividades: Atividade[] }>>
+  criarAtividade(a: { contato_id: string; tipo: TipoAtividade; descricao: string; ocorreu_em?: string }): Promise<Resp<{ atividade: Atividade }>>
+  salvarNegocio(n: DadosNegocio): Promise<Resp<{ negocio: Negocio }>>
+  /** Arrastar e soltar (ou "Mover"): só a etapa e a posição do cartão. */
+  moverNegocio(id: string, etapa: EtapaNegocio, posicao: number): Promise<Resp<{ negocio: Negocio }>>
+  apagarNegocio(id: string): Promise<Resp>
   sair(): void
 }
+export interface DadosContato { id?: string; nome: string; email?: string; telefone?: string; empresa?: string; cargo?: string; cidade?: string; uf?: string; situacao?: SituacaoContato }
+export interface DadosNegocio { id?: string; titulo: string; valor: number | string; etapa?: EtapaNegocio; prazo?: string | null; contato_id?: string | null }
 
 export const CHAVE_SESSAO_REPRESENTANTE = 'atlas.representante.sessao'
 export const MSG_SENHA_ENVIADA = 'Se esse e-mail for de um representante, enviamos um link para você criar a sua senha. Olhe a sua caixa de entrada (e o spam).'
@@ -53,10 +66,10 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
     return { r, d: (await r.json().catch(() => ({}))) as Record<string, unknown> }
   }
   /** POST autenticado. 401/403 derrubam a sessão local: quem não é representante não fica com token guardado. */
-  const servidor = async <T extends object>(rota: string): Promise<Resp<T>> => {
+  const servidor = async <T extends object>(rota: string, corpo: object = {}): Promise<Resp<T>> => {
     if (!cfg || !token) return { ok: false, mensagem: MSG_OFF }
     try {
-      const r = await f(`${cfg.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: '{}' })
+      const r = await f(`${cfg.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(corpo) })
       const c = (await r.json().catch(() => ({}))) as Record<string, unknown> & { mensagem?: string }
       if (r.status === 401 || r.status === 403) { token = ''; guardar(''); return { ok: false, mensagem: c.mensagem ?? 'Entre de novo.' } }
       if (!r.ok) return { ok: false, mensagem: c.mensagem ?? semMensagem(r.status) }
@@ -111,6 +124,19 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
       if (!r.representante || !Array.isArray(r.clientes) || !Array.isArray(r.recebimentos)) return { ok: false, mensagem: 'O seu painel ainda está sendo ligado no servidor. Tente de novo em alguns minutos.' }
       return { ok: true, representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos }
     },
+    async crm() {
+      const r = await servidor<{ contatos?: Contato[]; negocios?: Negocio[] }>('/representante/crm')
+      if (!r.ok) return r
+      if (!Array.isArray(r.contatos) || !Array.isArray(r.negocios)) return { ok: false, mensagem: 'Os seus contatos e negócios ainda estão sendo ligados no servidor. Tente de novo em alguns minutos.' }
+      return { ok: true, contatos: r.contatos, negocios: r.negocios }
+    },
+    salvarContato: (c) => servidor<{ contato: Contato }>('/representante/crm/contato/salvar', c),
+    apagarContato: (id) => servidor('/representante/crm/contato/apagar', { id }),
+    historico: (id) => servidor<{ atividades: Atividade[] }>('/representante/crm/contato/historico', { id }),
+    criarAtividade: (a) => servidor<{ atividade: Atividade }>('/representante/crm/atividade/criar', a),
+    salvarNegocio: (n) => servidor<{ negocio: Negocio }>('/representante/crm/negocio/salvar', n),
+    moverNegocio: (id, etapa, posicao) => servidor<{ negocio: Negocio }>('/representante/crm/negocio/mover', { id, etapa, posicao }),
+    apagarNegocio: (id) => servidor('/representante/crm/negocio/apagar', { id }),
     sair() { token = ''; guardar('') },
   }
 }

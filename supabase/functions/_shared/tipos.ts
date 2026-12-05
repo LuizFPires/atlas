@@ -40,6 +40,45 @@ export interface Representante {
   desligado_em: Date | null
   percentual_saida: number | null
 }
+// ── M91 parte 2: CRM do representante (0054), aproveitando o Pipeflow CRM do Luiz ──
+export type SituacaoContatoRep = 'novo' | 'em_contato' | 'convertido' | 'perdido'
+export interface ContatoRep {
+  id: string
+  representante_id: string
+  nome: string
+  email: string | null
+  telefone: string | null
+  empresa: string | null
+  cargo: string | null
+  cidade: string | null
+  uf: string | null
+  situacao: SituacaoContatoRep
+  origem: 'manual' | 'site'
+  criado_em: Date
+}
+export type EtapaNegocioRep = 'novo' | 'conversa_marcada' | 'conversando' | 'proposta' | 'negociacao' | 'ganho' | 'perdido'
+export interface NegocioRep {
+  id: string
+  representante_id: string
+  contato_id: string | null
+  titulo: string
+  valor: number
+  etapa: EtapaNegocioRep
+  /** AAAA-MM-DD, ou nulo. */
+  prazo: string | null
+  /** Ordem dentro da coluna (número com casas: média dos vizinhos ao soltar). */
+  posicao: number
+  criado_em: Date
+}
+export type TipoAtividadeRep = 'ligacao' | 'whatsapp' | 'email' | 'reuniao' | 'nota'
+export interface AtividadeRep {
+  id: string
+  representante_id: string
+  contato_id: string
+  tipo: TipoAtividadeRep
+  descricao: string
+  ocorreu_em: Date
+}
 export interface Licenca {
   id: string
   cliente_id: string
@@ -446,6 +485,22 @@ export interface Store {
   atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida'>>): Promise<Representante | null>
   /** UPDATE clientes SET representante_id, representante_codigo, representante_origem, representante_ligado_em WHERE id. */
   ligarRepresentante(clienteId: string, l: { representante_id: string | null; codigo: string | null; origem: 'link' | 'manual' | null; quando: Date | null }): Promise<void>
+
+  // ── M91 parte 2: CRM do representante (0054). TODA leitura e escrita leva o representante_id: ninguém mexe no que é de outro. ──
+  contatosDoRep(repId: string): Promise<ContatoRep[]>
+  criarContatoRep(c: Omit<ContatoRep, 'id'>): Promise<ContatoRep>
+  /** UPDATE … WHERE id AND representante_id. null = não existe (ou é de outro). */
+  atualizarContatoRep(repId: string, id: string, set: Partial<Omit<ContatoRep, 'id' | 'representante_id' | 'criado_em' | 'origem'>>): Promise<ContatoRep | null>
+  /** DELETE … WHERE id AND representante_id. O histórico vai junto e os negócios ficam sem contato (regra do banco). false = não existia. */
+  apagarContatoRep(repId: string, id: string): Promise<boolean>
+  /** Na ordem das posições (menor primeiro). */
+  negociosDoRep(repId: string): Promise<NegocioRep[]>
+  criarNegocioRep(n: Omit<NegocioRep, 'id'>): Promise<NegocioRep>
+  atualizarNegocioRep(repId: string, id: string, set: Partial<Omit<NegocioRep, 'id' | 'representante_id' | 'criado_em'>>): Promise<NegocioRep | null>
+  apagarNegocioRep(repId: string, id: string): Promise<boolean>
+  /** Do mais novo para o mais velho. */
+  atividadesDoContatoRep(repId: string, contatoId: string): Promise<AtividadeRep[]>
+  criarAtividadeRep(a: Omit<AtividadeRep, 'id'>): Promise<AtividadeRep>
 }
 
 export type OndePolitica = 'ideia' | 'prototipo' | 'planilha' | 'posobra' | 'codigo' | 'engano'

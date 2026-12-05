@@ -19,6 +19,7 @@ import { type DepsEntrada, pedirCodigoEntrada } from './entrada.ts'
 import { trocarComputador } from './troca.ts'
 import { verificar } from './verificar.ts'
 import { criarCheckout } from './pagamento/checkout.ts'
+import { apagarContato, apagarNegocio, criarAtividade, crmDoRepresentante, historicoDoContato, moverNegocio, salvarContato, salvarNegocio } from './representante-crm.ts'
 import { euRepresentante, painelRepresentante } from './representante-painel.ts'
 import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, verRepresentante } from './representantes.ts'
 import { type FontesAtualizacao, verAtualizacao } from './atualizacao.ts'
@@ -125,10 +126,24 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
     // Painel do admin (M7): SÓ pessoa admin. JWT validado no servidor + allowlist (admin.ts). O cron /admin/processar-atrasos
     // é a única exceção: é máquina (segredo de serviço), não pessoa, e não devolve dado nenhum de cliente.
     // M91: painel do representante. Mesmo login do Atlas; quem é representante o servidor decide pelo e-mail.
-    if (rota === '/representante/eu' || rota === '/representante/painel') {
+    if (rota.startsWith('/representante/')) {
       if (!ctx.admin) return json({ erro: 'painel_indisponivel' }, 503)
       const jwtRep = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
-      return json(rota === '/representante/eu' ? await euRepresentante(ctx.admin, jwtRep) : await painelRepresentante(ctx.admin, jwtRep))
+      const o = (b ?? {}) as Record<string, unknown>
+      switch (rota) {
+        case '/representante/eu': return json(await euRepresentante(ctx.admin, jwtRep))
+        case '/representante/painel': return json(await painelRepresentante(ctx.admin, jwtRep))
+        // CRM do representante (M91 parte 2): tudo só de quem está logado.
+        case '/representante/crm': return json(await crmDoRepresentante(ctx.admin, jwtRep))
+        case '/representante/crm/contato/salvar': return json(await salvarContato(ctx.admin, jwtRep, o))
+        case '/representante/crm/contato/apagar': return json(await apagarContato(ctx.admin, jwtRep, { id: o.id }))
+        case '/representante/crm/contato/historico': return json(await historicoDoContato(ctx.admin, jwtRep, { id: o.id }))
+        case '/representante/crm/atividade/criar': return json(await criarAtividade(ctx.admin, jwtRep, { contato_id: o.contato_id, tipo: o.tipo, descricao: o.descricao, ocorreu_em: o.ocorreu_em }))
+        case '/representante/crm/negocio/salvar': return json(await salvarNegocio(ctx.admin, jwtRep, o))
+        case '/representante/crm/negocio/mover': return json(await moverNegocio(ctx.admin, jwtRep, { id: o.id, etapa: o.etapa, posicao: o.posicao }))
+        case '/representante/crm/negocio/apagar': return json(await apagarNegocio(ctx.admin, jwtRep, { id: o.id }))
+      }
+      return json({ erro: 'nao_encontrado' }, 404)
     }
     if (rota.startsWith('/admin/') && rota !== '/admin/processar-atrasos') {
       if (!ctx.admin) return json({ erro: 'admin_indisponivel' }, 503)

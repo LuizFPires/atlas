@@ -236,3 +236,51 @@ button.ad-rank-linha:focus-visible { outline: 2px solid var(--lime); outline-off
 /* M91 — painel do representante: no celular o cabeçalho da tabela some, então cada número leva o seu rótulo. */
 .rp-rot { display: none; font-size: 11px; color: var(--mute2); }
 @media (max-width: 900px) { .rp-rot { display: block; } }
+
+/* M91 parte 2 — CRM do representante (quadro de Propostas, Contatos e números), vindo do Pipeflow CRM do Luiz com a identidade do Atlas. */
+.crm-e--novo { --crm-cor: var(--mute2); }
+.crm-e--marcada { --crm-cor: #6aa9ff; }
+.crm-e--conversando { --crm-cor: #4fd1c5; }
+.crm-e--proposta { --crm-cor: var(--aviso); }
+.crm-e--negociacao { --crm-cor: #b794f4; }
+.crm-e--ganho { --crm-cor: var(--lime); }
+.crm-e--perdido { --crm-cor: var(--erro); }
+.crm-quadro { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x proximity; align-items: flex-start; }
+.crm-coluna { flex: 0 0 264px; scroll-snap-align: start; background: var(--card); border: 1px solid var(--card-b); border-top: 3px solid var(--crm-cor); border-radius: 14px; padding: 12px; display: grid; gap: 8px; }
+.crm-coluna--alvo { border-color: var(--lime); background: var(--soft); }
+.crm-coluna-cab { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.crm-coluna-cab b { flex: 1; }
+.crm-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--crm-cor); }
+.crm-coluna-total { font-size: 13px; color: var(--mute); }
+.crm-coluna-corpo { display: grid; gap: 8px; min-height: 64px; }
+.crm-vazia { border: 1px dashed var(--line); border-radius: 10px; padding: 16px 8px; text-align: center; font-size: 13px; color: var(--mute2); }
+.crm-cartao { background: var(--bg); border: 1px solid var(--card-b); border-left: 3px solid var(--crm-cor, var(--lime)); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; font-size: 13px; touch-action: manipulation; }
+.crm-cartao--pega { cursor: grab; }
+.crm-cartao--pega:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.crm-cartao--saindo { opacity: 0.35; }
+.crm-cartao--no-ar { cursor: grabbing; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35); border-color: var(--lime); }
+.crm-cartao-titulo { font-size: 14px; }
+.crm-cartao-valor { font-size: 14px; color: var(--lime-txt); }
+.crm-cartao-acoes { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.crm-mover { flex: 1 1 100%; }
+.crm-mover select { width: 100%; font: inherit; font-size: 13px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; min-height: 40px; }
+.crm-link-apagar { color: var(--erro); }
+.crm-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.crm-prazo { font-size: 12px; color: var(--mute2); }
+.crm-prazo--perto { color: var(--aviso-txt); font-weight: 600; }
+.crm-prazo--vencido { color: var(--erro); font-weight: 600; }
+.crm-filtros { align-items: flex-end; flex-wrap: wrap; }
+.crm-filtros > :first-child { flex: 1 1 240px; }
+.crm-nova-atividade { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-bottom: 12px; }
+.crm-historico { list-style: none; margin: 0; padding: 0; display: grid; }
+.crm-historico li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.crm-historico li p { flex: 1 1 100%; margin: 0; }
+.crm-duas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.crm-funil-linha { display: grid; grid-template-columns: 130px minmax(0, 1fr) 28px; gap: 10px; align-items: center; font-size: 13px; padding: 5px 0; }
+.crm-funil-trilho { height: 10px; border-radius: 6px; background: var(--card-b); overflow: hidden; }
+.crm-funil-barra { display: block; height: 100%; min-width: 2px; border-radius: 6px; background: var(--crm-cor); }
+.crm-funil-linha .ad-num { text-align: right; }
+@media (max-width: 900px) {
+  .crm-coluna { flex-basis: 82vw; }
+  .crm-nova-atividade, .crm-duas { grid-template-columns: minmax(0, 1fr); }
+}
