@@ -31,6 +31,8 @@ interface Props {
   onConcluir?: () => void
   /** Como o protótipo abre: o quadro negro com todas as telas (P4, padrão) ou uma tela por vez. */
   vistaInicial?: 'quadro' | 'navegar'
+  /** Pedido já escrito na caixa de mudar (vem do "Quero mudar algo" da tela de aprovar, quando falta uma tela). */
+  pedidoInicial?: string
 }
 
 interface Msg { quem: 'CLAUDE' | 'VOCÊ'; txt: string }
@@ -140,7 +142,7 @@ export function ComputadorPreview({ telas, inicial, titulo, realce = false, avis
 const PAROU = 'O desenho parou no meio: sem internet ou o Claude não respondeu. Nada se perdeu: o protótipo continua sozinho quando der. Deixe o Atlas aberto.'
 
 /** F07: telas desenhadas com o Claude no estilo escolhido, com o celular ao lado. */
-export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro' }: Props) {
+export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro', pedidoInicial = '' }: Props) {
   const [estado, setEstado] = useState<EstadoProto>({ versoes: [], atual: 0 })
   const [aba, setAba] = useState('')
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -165,7 +167,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const [comparando, setComparando] = useState<string | null>(null)
   const [celular, setCelular] = useState(false)
   const iniciou = useRef(false)
-  const [pedido, setPedido] = useState('')
+  const [pedido, setPedido] = useState(pedidoInicial)
   const [prints, setPrints] = useState<string[]>([])
   // Luiz (29/11/2026): o "Print de exemplo" fica, mas explicado. A dica aparece até a pessoa fechar ou mandar o primeiro print.
   // Luiz (29/11/2026): só o microfone no canto de baixo à esquerda; tocar abre a gaveta da direita (altura inteira) onde a fala vira

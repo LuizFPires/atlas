@@ -478,6 +478,8 @@ handle('atlas:modos:gravar', (pasta, modo) => modos.gravar(String(pasta), String
 
 // Planejar e iniciar a construção (PLAN.md + linha de produção do kit na pasta da obra).
 handle('atlas:construcao:planejar', (pasta, nome) => construcao.planejar(String(pasta), String(nome)))
+// "Quero mudar algo" na tela de aprovar (05/12/2026): refaz o plano a partir da fala do dono. Só leitura; nada é gravado.
+handle('atlas:construcao:replanejar', (pasta, nome, etapas, pedido) => construcao.replanejar(String(pasta), String(nome), Array.isArray(etapas) ? etapas : [], String(pedido ?? '').slice(0, 2000)))
 handle('atlas:construcao:iniciar', async (pasta, nome, modo, etapas, como, caps) => {
   await garantirObra(String(pasta))
   const r = await construcao.iniciar(String(pasta), String(nome), String(modo), Array.isArray(etapas) ? etapas : [], como ? String(como) : null, Array.isArray(caps) ? caps.map(String) : undefined)

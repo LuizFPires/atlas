@@ -5246,5 +5246,22 @@
 "Arquivos enviados": "Files sent",
 ". O Atlas usa na obra quando você tocar em continuar.": ". Atlas uses them in the build when you tap continue.",
 "Escrevendo o que cada etapa entrega": "Writing what each stage delivers",
-"O que a etapa {0} entrega": "What the {0} stage delivers"
+"O que a etapa {0} entrega": "What the {0} stage delivers",
+"Não consegui mudar o plano agora. O plano de antes continua valendo. Tente de novo, ou fale de outro jeito.": "I couldn't change the plan right now. The previous plan still stands. Try again, or say it another way.",
+"MUDOU": "CHANGED",
+"Depois do seu pedido": "After your request",
+"O QUE MUDOU NO PLANO": "WHAT CHANGED IN THE PLAN",
+"O que mudou no plano": "What changed in the plan",
+"Não mudei nada no plano: não entendi o que você pediu. Toque em \"Quero mudar algo\" e fale de outro jeito.": "I didn't change anything in the plan: I didn't understand your request. Tap \"I want to change something\" and say it another way.",
+"Desenhar no protótipo": "Draw it in the prototype",
+"Desenhar no protótipo →": "Draw it in the prototype →",
+"Pedir uma mudança no plano": "Ask for a change to the plan",
+"Ex.: tira o relatório e acrescenta controle de fiado.": "E.g.: remove the report and add store credit tracking.",
+"Pode tirar, acrescentar ou mudar. Fale do seu jeito, ou escreva. O que você falou aparece aqui e dá para corrigir antes de mandar.": "You can remove, add or change things. Say it your way, or type. What you said shows up here and you can fix it before sending.",
+"Mudar o plano": "Change the plan",
+"O Atlas está mudando o plano": "Atlas is changing the plan",
+"Entendendo o que você pediu": "Understanding what you asked for",
+"Mudando as etapas do plano": "Changing the stages of the plan",
+"Vendo se precisa de alguma tela nova": "Checking whether a new screen is needed",
+"Conferindo e mostrando o que mudou": "Checking and showing what changed"
 }

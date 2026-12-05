@@ -351,6 +351,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   },
   construcao: {
     planejar: (pasta, obraNome) => chamar('atlas:construcao:planejar', String(pasta), String(obraNome)),
+    replanejar: (pasta, obraNome, etapas, pedido) => chamar('atlas:construcao:replanejar', String(pasta), String(obraNome), Array.isArray(etapas) ? etapas : [], String(pedido)),
     // etapas: só n/nome/desc/tela como texto; o processo principal revalida tudo.
     iniciar: (pasta, obraNome, modo, etapas, como, capacidades) => chamar('atlas:construcao:iniciar', String(pasta), String(obraNome), String(modo),
       (Array.isArray(etapas) ? etapas : []).slice(0, 20).map((e) => ({ n: String(e && e.n), nome: String(e && e.nome), desc: String(e && e.desc), ...(e && e.tela ? { tela: String(e.tela) } : {}) })),

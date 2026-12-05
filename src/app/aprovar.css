@@ -56,3 +56,19 @@
 .at-apr__entregas { list-style: none; margin: 6px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 5px; }
 .at-apr__entregas li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--text); }
 .at-apr__entregas li::before { content: ''; flex: none; width: 14px; height: 14px; margin-top: 3px; border-radius: 4px; border: 1.5px solid var(--mute2, var(--mute)); }
+
+/* "Quero mudar algo" (05/12/2026): caixa de falar, linhas do que mudou e a marca na etapa. */
+.at-apr__marca { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin-left: 8px; border-radius: 10px; background: var(--lime); color: var(--on-lime, #141619); font: 600 10px var(--font-mono); letter-spacing: 0.08em; font-style: normal; vertical-align: middle; }
+.at-apr__rotulo--lime { color: var(--lime-txt, var(--lime)); }
+.at-apr__quero { width: 100%; }
+.at-apr__pedir { gap: 12px; border-color: var(--lime); }
+.at-apr__fala { display: flex; gap: 10px; align-items: flex-start; }
+.at-apr__fala textarea { flex: 1; min-height: 76px; resize: vertical; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; }
+.at-apr__fala textarea:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.at-apr__pedir-botoes { display: flex; gap: 10px; flex-wrap: wrap; }
+.at-apr__pedir-botoes > * { flex: 1 1 160px; }
+.at-apr__mudancas { gap: 10px; }
+.at-apr__linhas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.at-apr__linhas li { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--lime); background: var(--soft); font-size: 15px; }
+.at-apr__linhas li[data-tipo="saiu"] { border-color: var(--line); background: transparent; }
+.at-apr__telanova { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--aviso, #E0A93B); font-size: 15px; }
