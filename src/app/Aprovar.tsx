@@ -1,14 +1,14 @@
 import { mensagemPolitica } from './ponte-politica'
 import { textoDaTrava } from './explicar-trava'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { palavras } from './plataforma'
-import { Botao, Icone, Trabalhando } from '../ui'
+import { Botao, Icone, Microfone, Trabalhando, useVoz } from '../ui'
 import type { ObraDoEstilo } from './Estilo'
 import type { PonteClaude, Plano } from './ponte-claude'
 import { NOME_PLANO } from './claude-plano'
 import { MODO_RECOMENDADO, MODOS_OBRA, PARADAS_REAIS, TEXTO_MODO, type Etapa, type ModoObra, type Planejamento, type PonteConstrucao, type PonteModoObra } from './ponte-construcao'
 import { EscolherComeco } from './EscolherComeco'
-import type { ComoComecar, EstadoFila } from './ponte-construcao'
+import type { ComoComecar, EstadoFila, MudancaDoPlano } from './ponte-construcao'
 import { CapacidadesObra, escolhaCompleta, etapasComCapacidades } from './CapacidadesObra'
 import type { CapacidadeId } from '../kit/capacidades'
 import './aprovar.css'
@@ -26,6 +26,8 @@ interface Props {
   /** Volta ao protótipo (batismo). */
   /** Sem uso desde 29/11/2026 (a faixa das etapas volta). */
   onVoltar?: () => void
+  /** "Quero mudar algo" pediu uma tela que não existe: leva ao protótipo com o pedido já escrito. */
+  onDesenhar?: (pedido: string) => void
   /** Depois que a obra começou (PLAN.md gerado e construção disparada no modo escolhido): segue para o painel da obra (M19); até lá, volta às obras. */
   onComecou?: () => void
   tampa?: PonteTampa
@@ -65,7 +67,7 @@ export function textoCota(pausas: number): string {
 }
 
 /** F08: aprovar e começar a obra. Mostra etapas, prazo no plano do cliente e consumo da cota. */
-export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onTestarIdeia }: Props) {
+export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onTestarIdeia, onDesenhar }: Props) {
   const [plano, setPlano] = useState<Plano | undefined>()
   const [plan, setPlan] = useState<Planejamento | null>(null)
   const [erro, setErro] = useState('')
@@ -79,6 +81,15 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
   const [escolhendo, setEscolhendo] = useState<EstadoFila | null>(null)
   // O que o sistema vai ter (quadros Cap*, 29/11/2026): o que o Atlas viu nas telas, ajustado pelo dono antes de começar.
   const [tem, setTem] = useState<CapacidadeId[] | null>(null)
+  // "Quero mudar algo" (05/12/2026): o dono fala, o plano é refeito e o Atlas diz o que mudou. O plano de antes fica até o novo chegar.
+  const [mudar, setMudar] = useState<'fechado' | 'aberto' | 'mudando'>('fechado')
+  const [pedido, setPedido] = useState('')
+  const [mudanca, setMudanca] = useState<{ linhas: MudancaDoPlano[]; telaNova: string; pedido: string; antes: Etapa[] } | null>(null)
+  const [erroMudar, setErroMudar] = useState('')
+  const voz = useVoz((falado) => setPedido((p) => [p, falado].filter(Boolean).join(' ')))
+  // O que mudou aparece perto do botão de começar, longe do plano: a tela desce até ele uma vez, quando o plano novo chega.
+  const refMudancas = useRef<HTMLElement | null>(null)
+  useEffect(() => { const el = refMudancas.current; if (mudanca && el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [mudanca])
 
   useEffect(() => {
     let vivo = true
@@ -88,6 +99,29 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
     modos.ler(obra.pasta).then((m) => { if (vivo && m) { setModo(m); setGuardado(true) } }, () => undefined)
     return () => { vivo = false }
   }, [construcao, claude, modos, obra.pasta, obra.nome])
+
+  const mudarOPlano = async () => {
+    const texto = pedido.trim()
+    if (!plan || !construcao.replanejar || texto.length < 3 || mudar === 'mudando') return
+    setMudar('mudando')
+    setErroMudar('')
+    try {
+      const antes = etapas
+      const novo = await construcao.replanejar(obra.pasta, obra.nome, antes, texto)
+      setPlan({ etapas: novo.etapas, previsao: novo.previsao, ...(novo.capacidades ? { capacidades: novo.capacidades } : {}) })
+      // Avisos e pagamento têm etapa própria: se o pedido tirou a etapa, a capacidade sai junto (senão ela voltaria sozinha).
+      const base = novo.capacidades ?? tem
+      if (base) setTem(escolhaCompleta(base.filter((id) => (id !== 'notificacoes' && id !== 'pagamento-cliente') || novo.etapas.some((e) => e.cap === id))))
+      setMudanca({ linhas: novo.mudou, telaNova: novo.telaNova, pedido: texto, antes })
+      setPedido('')
+      setMudar('fechado')
+    } catch {
+      setErroMudar('Não consegui mudar o plano agora. O plano de antes continua valendo. Tente de novo, ou fale de outro jeito.')
+      setMudar('aberto')
+    }
+  }
+  /** A etapa é nova ou mudou em relação ao plano de antes do pedido? */
+  const etapaMudou = (e: Etapa) => !!mudanca && !mudanca.antes.some((a) => a.nome === e.nome && a.desc === e.desc && JSON.stringify(a.tarefas ?? []) === JSON.stringify(e.tarefas ?? []))
 
   const escolher = async (novo: ModoObra) => {
     const anterior = modo
@@ -154,7 +188,7 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
           <section className="at-apr__card" aria-label="O que vai ser construído">
             <span className="at-apr__rotulo">O QUE VAI SER CONSTRUÍDO · {etapas.length} ETAPAS</span>
             {etapas.map((e) => (
-              <div key={e.n} className="at-apr__etapa"><span>{e.n}</span><div><b>{e.nome}</b><small>{e.desc}</small>
+              <div key={e.n} className="at-apr__etapa"><span>{e.n}</span><div><b>{e.nome}{etapaMudou(e) && <em className="at-apr__marca">MUDOU</em>}</b><small>{e.desc}</small>
                 {e.tarefas && e.tarefas.length > 0 && <ul className="at-apr__entregas" aria-label={`O que a etapa ${e.nome} entrega`}>{e.tarefas.map((t) => <li key={t}>{t}</li>)}</ul>}
               </div></div>
             ))}
@@ -219,6 +253,37 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
                 {onComecou && <> <button type="button" className="at-apr__link" onClick={onComecou}>Ver minhas obras</button></>}
               </p>
             )}
+            {mudanca && mudar === 'fechado' && (
+              <section className="at-apr__card at-apr__mudancas" aria-label="Depois do seu pedido" ref={refMudancas}>
+                <span className="at-apr__rotulo at-apr__rotulo--lime">O QUE MUDOU NO PLANO</span>
+                {mudanca.linhas.length > 0
+                  ? <ul className="at-apr__linhas" aria-label="O que mudou no plano">{mudanca.linhas.map((m) => <li key={m.tipo + m.texto} data-tipo={m.tipo}>{m.tipo === 'entrou' ? '+ ' : m.tipo === 'saiu' ? '− ' : ''}{m.texto}</li>)}</ul>
+                  : <span className="at-apr__texto" role="status">Não mudei nada no plano: não entendi o que você pediu. Toque em "Quero mudar algo" e fale de outro jeito.</span>}
+                {mudanca.telaNova && (
+                  <div className="at-apr__telanova">
+                    <span>{mudanca.telaNova}</span>
+                    {onDesenhar && <button type="button" className="at-apr__link" aria-label="Desenhar no protótipo" onClick={() => onDesenhar(mudanca.pedido)}>Desenhar no protótipo →</button>}
+                  </div>
+                )}
+              </section>
+            )}
+            {construcao.replanejar && !comecou && mudar === 'fechado' && <Botao variante="secundario" className="at-apr__quero" onClick={() => { setMudar('aberto'); setErroMudar('') }}>Quero mudar algo</Botao>}
+            {mudar === 'aberto' && (
+              <div className="at-apr__card at-apr__pedir" role="group" aria-label="Pedir uma mudança no plano">
+                <label className="at-apr__rotulo at-apr__rotulo--lime" htmlFor="apr-pedido">O que você quer mudar?</label>
+                <div className="at-apr__fala">
+                  <textarea id="apr-pedido" rows={3} value={pedido} onChange={(e) => setPedido(e.target.value)} placeholder="Ex.: tira o relatório e acrescenta controle de fiado." />
+                  {voz.suportado && <Microfone gravando={voz.gravando} onAlternar={voz.alternar} />}
+                </div>
+                <span className="at-apr__texto">Pode tirar, acrescentar ou mudar. Fale do seu jeito, ou escreva. O que você falou aparece aqui e dá para corrigir antes de mandar.</span>
+                {erroMudar && <span className="at-apr__erro at-apr__erro--perto" role="alert">{erroMudar}</span>}
+                <div className="at-apr__pedir-botoes">
+                  <Botao disabled={pedido.trim().length < 3} onClick={() => void mudarOPlano()}>Mudar o plano</Botao>
+                  <Botao variante="secundario" onClick={() => { setMudar('fechado'); setErroMudar('') }}>Deixar como está</Botao>
+                </div>
+              </div>
+            )}
+            {mudar === 'mudando' && <Trabalhando titulo="O Atlas está mudando o plano" segundos={90} etapas={['Entendendo o que você pediu', 'Mudando as etapas do plano', 'Vendo se precisa de alguma tela nova', 'Conferindo e mostrando o que mudou']} />}
             <div className="at-apr__fim" role="group" aria-label="Começar a obra">
               {erroComecar && (
                 <div className="at-apr__erro at-apr__erro--perto" role="alert">
@@ -227,7 +292,7 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
                 </div>
               )}
               <div className="at-apr__rodape">
-                <Botao className="at-apr__comecar" disabled={ocupado || !!comecou} onClick={() => void pedirComecar()}>{ocupado ? 'Começando a obra…' : 'Começar a obra'}</Botao>
+                <Botao className="at-apr__comecar" disabled={ocupado || !!comecou || mudar === 'mudando'} onClick={() => void pedirComecar()}>{ocupado ? 'Começando a obra…' : 'Começar a obra'}</Botao>
               </div>
             </div>
           </div>

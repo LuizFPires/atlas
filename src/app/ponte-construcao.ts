@@ -109,6 +109,11 @@ export interface Planejamento {
   capacidades?: CapacidadeId[]
 }
 
+/** Uma linha do que mudou no plano depois do "Quero mudar algo". */
+export interface MudancaDoPlano { tipo: 'entrou' | 'saiu' | 'mudou'; texto: string }
+/** O plano refeito a pedido do dono, antes de começar (05/12/2026). `telaNova`: frase dizendo a tela que falta no protótipo ('' = nenhuma). */
+export interface PlanoMudado extends Planejamento { mudou: MudancaDoPlano[]; telaNova: string }
+
 export interface ResultadoInicio {
   /** Caminho do PLAN.md gravado na pasta da obra (só para mostrar). */
   plan: string
@@ -135,6 +140,8 @@ export interface PonteConstrucao {
    * trabalhando e sem `como`, falha com 'outra-obra-trabalhando' sem gravar nada (M51).
    */
   iniciar(pasta: string, obraNome: string, modo: ModoObra, etapas: Etapa[], como?: ComoComecar, capacidades?: CapacidadeId[]): Promise<ResultadoInicio>
+  /** "Quero mudar algo": refaz o plano a partir do que o dono falou. Nada é gravado. Sem a função: Atlas antigo (o botão não aparece). */
+  replanejar?(pasta: string, obraNome: string, etapas: Etapa[], pedido: string): Promise<PlanoMudado>
   /** O que o sistema tem (registro da obra, gravado ao começar). null = obra de antes desta escolha. */
   capacidades?(pasta: string): Promise<{ tem: CapacidadeId[] } | null>
   /** M51: quem trabalha e quem espera. */
@@ -253,6 +260,12 @@ export function criarConstrucaoFixture(modos: PonteModoObra = criarModoObraFixtu
       trabalhandoAgora.push({ pasta, nome: pasta, restanteMin: null })
     },
     async planejar() { return { etapas: ETAPAS_EXEMPLO.map((e) => ({ ...e })), previsao: PREVISAO_EXEMPLO, capacidades: ['login-usuarios', 'notificacoes', 'pagamento-cliente', 'lgpd-basico'] } },
+    // Demonstração: tira a última entrega da etapa 7 e acrescenta o que foi pedido, para a tela mostrar o caminho inteiro.
+    async replanejar(_pasta, _nome, etapas, pedido) {
+      const curto = comoDado(pedido, 60).join(' ') || 'o que você pediu'
+      const novas = etapas.map((e) => (e.n === 'M7' ? { ...e, nome: 'Seu painel e o pedido novo', tarefas: [...(e.tarefas ?? []).slice(0, 2), `Novo: ${curto}`] } : { ...e }))
+      return { etapas: novas, previsao: PREVISAO_EXEMPLO, capacidades: ['login-usuarios', 'notificacoes', 'pagamento-cliente', 'lgpd-basico'], mudou: [{ tipo: 'entrou', texto: `"${curto}" entrou na etapa 7` }, { tipo: 'saiu', texto: 'Só o dono vê o faturamento saiu da etapa 7' }], telaNova: /tela/i.test(pedido) ? 'Isso precisa de uma tela nova.' : '' }
+    },
     async capacidades(pasta) { const i = iniciadas.find((x) => x.pasta === pasta); return i?.capacidades ? { tem: [...i.capacidades] } : null },
     async iniciar(pasta, obraNome, modo, etapas, como, capacidades) {
       if (!ehModoObra(modo)) throw new Error('modo-invalido')

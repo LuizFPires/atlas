@@ -259,3 +259,103 @@ test('a espera do plano mostra o passo novo "Escrevendo o que cada etapa entrega
   expect(within(espera).getByText('Escrevendo o que cada etapa entrega')).toBeInTheDocument()
   expect(within(espera).getByRole('progressbar', { name: 'Andamento' })).toBeInTheDocument()
 })
+
+// "Quero mudar algo" (protótipo aprovado pelo Luiz em 05/12/2026, 18h43): o cliente fala, o plano é refeito, o Atlas diz o que mudou.
+const NOVO_PLANO = (extra: Partial<Awaited<ReturnType<NonNullable<PonteConstrucao['replanejar']>>>> = {}) => ({
+  etapas: [{ n: 'M1', nome: 'Base e login', desc: 'Entrada para você, os barbeiros e os clientes', tarefas: ['O dono entra com e-mail e senha', 'O barbeiro entra e vê só a agenda dele', 'Esqueci a senha funciona'] }, { n: 'M2', nome: 'Agenda e fiado', desc: 'Agenda e controle de fiado', tarefas: ['Anotar o fiado', 'Marcar quando pagar', 'Ver quem deve'] }],
+  previsao: { pro: { dias: 1, pausas: 1 }, max: { dias: 1, pausas: 0 } },
+  mudou: [{ tipo: 'entrou' as const, texto: 'Controle de fiado entrou na etapa 2' }, { tipo: 'saiu' as const, texto: 'O pagamento online saiu da obra' }, { tipo: 'mudou' as const, texto: 'O desconto ficou sem senha' }],
+  telaNova: '',
+  ...extra,
+})
+
+test('"Quero mudar algo": abre a caixa de falar; "Deixar como está" fecha sem chamar nada', async () => {
+  const replanejar = vi.fn()
+  const { user } = montar({ ...criarConstrucaoFixture(), replanejar })
+  await user.click(await screen.findByRole('button', { name: 'Quero mudar algo' }))
+  const caixa = screen.getByRole('group', { name: 'Pedir uma mudança no plano' })
+  expect(within(caixa).getByRole('button', { name: 'Mudar o plano' })).toBeDisabled()
+  expect(within(caixa).getByText(/Pode tirar, acrescentar ou mudar/)).toBeInTheDocument()
+  await user.click(within(caixa).getByRole('button', { name: 'Deixar como está' }))
+  expect(screen.queryByRole('group', { name: 'Pedir uma mudança no plano' })).not.toBeInTheDocument()
+  expect(replanejar).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Começar a obra' })).toBeEnabled()
+})
+
+test('mudar o plano: espera com barra, plano novo na tela, linhas do que mudou e a etapa marcada como MUDOU', async () => {
+  let soltar: (v: ReturnType<typeof NOVO_PLANO>) => void = () => {}
+  const replanejar = vi.fn(() => new Promise<ReturnType<typeof NOVO_PLANO>>((r) => { soltar = r }))
+  const { user } = montar({ ...criarConstrucaoFixture(), replanejar })
+  await user.click(await screen.findByRole('button', { name: 'Quero mudar algo' }))
+  await user.type(screen.getByLabelText('O que você quer mudar?'), 'Tira o pagamento e acrescenta fiado')
+  await user.click(screen.getByRole('button', { name: 'Mudar o plano' }))
+  const espera = await screen.findByRole('status', { name: 'O Atlas está mudando o plano' })
+  expect(within(espera).getByRole('progressbar', { name: 'Andamento' })).toBeInTheDocument()
+  expect(within(espera).getByText('Entendendo o que você pediu')).toBeInTheDocument()
+  const plano = () => screen.getByRole('region', { name: 'O que vai ser construído' })
+  expect(within(plano()).getByText('Pagamento online')).toBeInTheDocument() // o plano de antes continua na tela
+  expect(screen.getByRole('button', { name: 'Começar a obra' })).toBeDisabled()
+  expect(replanejar).toHaveBeenCalledWith(obra.pasta, obra.nome, expect.arrayContaining([expect.objectContaining({ nome: 'Base e login' })]), 'Tira o pagamento e acrescenta fiado')
+  soltar(NOVO_PLANO())
+  const mudou = await screen.findByRole('list', { name: 'O que mudou no plano' })
+  expect(within(mudou).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['+ Controle de fiado entrou na etapa 2', '− O pagamento online saiu da obra', 'O desconto ficou sem senha'])
+  expect(within(plano()).queryByText('Pagamento online')).not.toBeInTheDocument()
+  expect(screen.getByText('O QUE VAI SER CONSTRUÍDO · 2 ETAPAS')).toBeInTheDocument()
+  const m2 = screen.getByText('Agenda e fiado').closest('.at-apr__etapa') as HTMLElement
+  expect(within(m2).getByText('MUDOU')).toBeInTheDocument()
+  expect(within(screen.getByText('Base e login').closest('.at-apr__etapa') as HTMLElement).queryByText('MUDOU')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Começar a obra' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Quero mudar algo' })).toBeInTheDocument() // dá para pedir de novo
+})
+
+test('começar depois de mudar usa o plano NOVO', async () => {
+  const c = criarConstrucaoFixture()
+  const iniciar = vi.spyOn(c, 'iniciar')
+  const { user } = montar({ ...c, iniciar: c.iniciar, replanejar: async () => NOVO_PLANO() })
+  await user.click(await screen.findByRole('button', { name: 'Quero mudar algo' }))
+  await user.type(screen.getByLabelText('O que você quer mudar?'), 'acrescenta fiado')
+  await user.click(screen.getByRole('button', { name: 'Mudar o plano' }))
+  await screen.findByRole('list', { name: 'O que mudou no plano' })
+  try { localStorage.setItem('atlas:tampa:eu-cuido', '1') } catch { /* sem armazenamento */ }
+  await user.click(screen.getByRole('button', { name: 'Começar a obra' }))
+  await vi.waitFor(() => expect(iniciar).toHaveBeenCalled())
+  expect(iniciar.mock.calls[0][3].map((e) => e.nome)).toEqual(['Base e login', 'Agenda e fiado'])
+})
+
+test('pedido que precisa de tela nova: a linha avisa e o atalho leva ao protótipo com o pedido', async () => {
+  const onDesenhar = vi.fn()
+  const user = userEvent.setup()
+  render(<TemaProvider><Aprovar obra={obra} construcao={{ ...criarConstrucaoFixture(), replanejar: async () => NOVO_PLANO({ telaNova: 'O fiado precisa de uma tela nova.' }) }} claude={criarClaudeFixture({ conectado: true, plano: 'pro' })} modos={criarModoObraFixture()} onDesenhar={onDesenhar} /></TemaProvider>)
+  await user.click(await screen.findByRole('button', { name: 'Quero mudar algo' }))
+  await user.type(screen.getByLabelText('O que você quer mudar?'), 'acrescenta fiado')
+  await user.click(screen.getByRole('button', { name: 'Mudar o plano' }))
+  expect(await screen.findByText('O fiado precisa de uma tela nova.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Desenhar no protótipo' }))
+  expect(onDesenhar).toHaveBeenCalledWith('acrescenta fiado')
+})
+
+test('falhou ao mudar: diz isso, mantém o plano de antes e não perde o que o cliente falou', async () => {
+  const { user } = montar({ ...criarConstrucaoFixture(), replanejar: async () => { throw new Error('plano-invalido') } })
+  await user.click(await screen.findByRole('button', { name: 'Quero mudar algo' }))
+  await user.type(screen.getByLabelText('O que você quer mudar?'), 'blá blá')
+  await user.click(screen.getByRole('button', { name: 'Mudar o plano' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Não consegui mudar o plano agora\. O plano de antes continua valendo/)
+  expect(within(screen.getByRole('region', { name: 'O que vai ser construído' })).getByText('Pagamento online')).toBeInTheDocument()
+  expect(screen.getByLabelText('O que você quer mudar?')).toHaveValue('blá blá')
+})
+
+test('o Atlas não entendeu o pedido (nada mudou): avisa em vez de fingir que mudou', async () => {
+  const { user } = montar({ ...criarConstrucaoFixture(), replanejar: async () => NOVO_PLANO({ mudou: [] }) })
+  await user.click(await screen.findByRole('button', { name: 'Quero mudar algo' }))
+  await user.type(screen.getByLabelText('O que você quer mudar?'), 'hum')
+  await user.click(screen.getByRole('button', { name: 'Mudar o plano' }))
+  expect(await screen.findByText(/Não mudei nada no plano/)).toBeInTheDocument()
+  expect(screen.queryByRole('list', { name: 'O que mudou no plano' })).not.toBeInTheDocument()
+})
+
+test('Atlas antigo (sem a função de mudar o plano): o botão não aparece', async () => {
+  const c = criarConstrucaoFixture()
+  montar({ ...c, replanejar: undefined })
+  await screen.findByText('Base e login')
+  expect(screen.queryByRole('button', { name: 'Quero mudar algo' })).not.toBeInTheDocument()
+})
