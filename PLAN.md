@@ -1078,3 +1078,25 @@ tela: prototipo/F13bPublicando.dc.html
 - [ ] Teste de ataque numa obra pronta de verdade
 
 Notas: Pedido do Luiz (05/12/2026, 15h41): "os produtos construídos no Atlas tenham o máximo de segurança contra ataques cibernéticos, vazamentos de dados". Revisão entregue às 15h45; ele respondeu "Vamos fazer do 1 ao 4" (15h47), sabendo que o item 4 aumenta o gasto de tokens por obra. O QUE MUDOU: seguranca-auto.cjs (igual no app e no kit) confere por regra fixa; o "Colocar no ar" procura chave secreta antes de gastar a vistoria, confere as trancas no banco de verdade logo depois de criar as tabelas e ANTES de publicar o site, e tenta ler cada tabela de fora; ponto aberto para a publicação e vai para a linha corrigir, como a vistoria. SUBSTITUI a decisão de 24/11/2026 ("seguranca só quando relevante"): agora o seguranca entra em toda etapa com código; a via expressa (02/12) continua igual. DECISÕES MINHAS (para o Luiz conferir): (a) proteções do navegador faltando só AVISAM, não seguram a publicação, porque as obras já publicadas não têm e uma proteção mal ajustada pode quebrar a tela; (b) pacote com falha crítica bloqueia e com falha grave vira ressalva, só na revisão do kit (o "Colocar no ar" ainda não confere pacotes); (c) verificação em duas etapas para o dono fica opcional, só quando o cliente pedir; (d) obra antiga com tabela aberta ou regra "vale para todo mundo" sem declaração passa a ser segurada na próxima publicação, até a linha corrigir ou declarar com motivo; (e) senha mínima continua 8 caracteres. O QUE NÃO FOI CONFERIDO: nada disso rodou num Supabase de verdade (as consultas ao banco e a tentativa de fora só rodaram com respostas simuladas); nenhuma obra real passou pela conferência nova; a receita de Content-Security-Policy não foi testada num app publicado. NÃO PROMETER ao cliente "impossível de invadir": o que o Atlas garante é o processo (conferência por máquina + vistoria + tentativa de fora antes de abrir).
+
+## Milestone 95 — Revisão agente a agente: pontos fracos e melhorias
+peso: 3
+spec: SPEC.md
+tela: prototipo/F08Aprovar.dc.html
+- [x] 1. designer: design system completo por regra fixa, leitura conferida, regras de celular, cobrança na revisão
+- [ ] 2. escritor
+- [ ] 3. revisor
+- [ ] 4. despachante
+- [ ] 5. implementador
+- [ ] 6. qa
+- [ ] 7. seguranca (base feita no Milestone 94)
+- [ ] 8. desempenho
+- [ ] 9. fiscal
+- [ ] 10. plantonista
+- [ ] 11. vistoriador (base feita no Milestone 94)
+- [ ] 12. implantador
+- [ ] 13. corretor
+- [ ] 14. incorporador
+- [ ] 15. sindico
+
+Notas: Pedido do Luiz (05/12/2026, 16h28): "analise agente a agente do ATLAS buscando pontos fracos e oportunidades de melhoria"; um por vez, ele aprova as propostas de cada um antes de eu construir. 1. DESIGNER (aprovado às 16h57, "Pode executar os 5"): ACHADO: o app não usa o agente designer; quem escolhe o visual da obra do cliente é a tela "3 estilos" (estilo.cjs), que gravava só 4 cores, 1 letra e o canto. FEITO: design-system.cjs (igual no app e no kit) gera o arquivo completo por regra fixa, sem IA: cores de texto, cartão, erro, sucesso e aviso, escala de letras, espaços, componentes, regras de celular (toque de 44px) e o bloco de variáveis CSS; confere a leitura (contraste 4,5) e troca só a cor do TEXTO ilegível em cima do topo ou do botão (a cor escolhida não muda); o agente designer passou a usar o mesmo molde e o modelo sonnet; o implementador usa as variáveis; o qa cobra. DECISÕES MINHAS (para o Luiz conferir): (a) estilo ilegível é ajustado, não descartado (não existe rodada nova de espera); (b) cor, letra ou espaço solto no código é achado médio do qa, ou seja, reprova a etapa (o Luiz perguntou do tempo de espera às 17h01 e respondeu "Siga" depois de saber que isso pode custar uma rodada de correção); (c) o caminho "o cliente trouxe a identidade pronta" continua com o esqueleto antigo. (d) com o designer no sonnet, a página de vendas passa a mostrar sozinha "3 no Opus, 12 no Sonnet, 1 no Haiku" (antes 4, 11 e 1): o número é contado do kit. O QUE NÃO FOI CONFERIDO: nenhuma obra foi construída com o arquivo novo; não vi uma tela real feita com as variáveis; o tempo a mais na revisão não foi medido.

@@ -174,3 +174,29 @@ describe('segurança das obras', () => {
     expect(e3).toMatch(/`seguranca`[^\n]*toda etapa que mexe em código/)
   })
 })
+
+// Revisão agente a agente (Luiz, 05/12/2026) — 1. designer.
+describe('designer: design system completo, legível e cobrado depois', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+
+  test('o designer escolhe pouco e gera o arquivo pelo mesmo molde do app, num modelo mais barato', () => {
+    const f = frontmatter(agente('designer'))
+    expect(f.model).toBe('sonnet')
+    expect(f.tools).toMatch(/Bash/)
+    const t = agente('designer')
+    expect(t).toMatch(/node \.claude\/hooks\/design-system\.cjs/)
+    for (const re of [/AJUSTE/, /contraste|dá para ler/i, /celular/i, /Origem: (reaproveitado|criado)/]) expect(t).toMatch(re)
+  })
+
+  test('quem constrói usa as variáveis do design system, nunca valor solto', () => {
+    expect(agente('implementador')).toMatch(/var\(--/)
+    expect(agente('implementador')).toMatch(/design-system\.md/)
+  })
+
+  test('o qa cobra o design system em toda etapa com tela (cor, letra e espaço soltos são achado)', () => {
+    const t = agente('qa')
+    expect(t).toMatch(/\*\*Design system\*\*/)
+    expect(t).toMatch(/var\(--/)
+    expect(t).toMatch(/44px/)
+  })
+})
