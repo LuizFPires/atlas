@@ -89,12 +89,15 @@ function laudoDoTexto(texto) {
 
 const PEDIDO_VISTORIA = [
   'Você é o vistoriador (habite-se). Esta obra vai para a internet agora. Só LEIA: não altere nada.',
-  'Confira e aponte só o que impede abrir ao público:',
-  '1. Segredos no código (chaves, tokens, service_role, arquivos .env versionados). A service_role nunca no front.',
-  '2. Toda tabela com dados de pessoas em supabase/migrations tem RLS ligado e políticas (cada pessoa vê só o que é dela).',
-  '3. Existe página de privacidade (LGPD) se o app tem cadastro; existe jeito de apagar a conta.',
-  '4. O .env.example lista todas as variáveis que o app lê.',
-  'Explique cada problema em uma frase em português simples, para quem não programa (ex.: "Um funcionário conseguia ver o ponto de outro funcionário.").',
+  'O Atlas já conferiu por máquina se há chave secreta nos arquivos e vai conferir as trancas das tabelas no banco de verdade. Você olha o sistema INTEIRO atrás do que só lendo se descobre. Aponte só o que impede abrir ao público:',
+  '1. Quem pode o quê: toda função do servidor (supabase/functions, rotas de API) e toda consulta confere quem está logado e de quem é o dado? Trocando o id ou o número no endereço ou no pedido, uma pessoa consegue ver ou mudar o dado de outra? O que é só do dono é conferido no servidor, não só escondido na tela?',
+  '2. Banco: toda tabela com dados de pessoas em supabase/migrations tem RLS ligado e regras que olham de quem é o dado. Leia docs/seguranca.json: cada tabela ou pasta declarada pública faz sentido ser pública e o motivo é verdadeiro? Dado de pessoa (nome, e-mail, telefone, CPF, endereço) declarado público é ponto que impede.',
+  '3. Injeção: SQL montado com texto que veio do usuário; texto do usuário colocado na página como HTML (dangerouslySetInnerHTML, innerHTML, eval); redirecionamento para endereço vindo do usuário.',
+  '4. Segredos: service_role ou chave de pagamento usada em código que roda no navegador ou no celular; segredo em log ou em mensagem de erro.',
+  '5. Dinheiro e entrada de fora: aviso de pagamento (webhook) com a assinatura conferida; valor e situação decididos no servidor; envio de arquivo com tipo e tamanho conferidos; formulário público e código de acesso com limite de tentativas.',
+  '6. Existe página de privacidade (LGPD) se o app tem cadastro; existe jeito de apagar a conta.',
+  '7. O .env.example lista todas as variáveis que o app lê.',
+  'Explique cada problema em uma frase em português simples, para quem não programa (ex.: "Um funcionário conseguia ver o ponto de outro funcionário."), e diga o arquivo.',
   'Responda SOMENTE com JSON: {"laudo":"aprovado|aprovado-com-ressalvas|reprovado","bloqueia":["frase simples"]}',
 ].join('\n')
 
@@ -106,6 +109,7 @@ const PEDIDO_VISTORIA = [
  *  git(args, {cwd}) -> {codigo, saida}
  *  apiSupabase(metodo, caminho, corpo|null, token) -> json            (só api.supabase.com)
  *  sondar(url) -> {status, cabecalhos, corpo}                         (só https://<nome>.vercel.app)
+ *  lerDeFora(ref, chave pública, tabela) -> {status, linhas}          (tentativa de leitura SEM login, só <ref>.supabase.co/rest/v1)
  *  perguntar(pasta, pedido) -> texto                                  (disparo só leitor)
  *  corrigir(pasta, achados[]) -> void                                 (posobra pela linha da obra)
  *  linhaRodando(pasta) -> boolean                                     (a correção ainda está na linha?)
@@ -116,6 +120,7 @@ const RE_SEM_PERMISSAO = /\b(401|403)\b|unauthori[sz]ed|forbidden|invalid access
 const { RE_INSTAVEL, RE_BUILD } = require('./contas-cli.cjs')
 const { obraTemAvisos } = require('./avisos.cjs')
 const { obraTemPagamento } = require('./pagamento-obra.cjs')
+const seguranca = require('./seguranca-auto.cjs')
 // A Vercel (plano grátis) recusa publicar quando não reconhece quem assinou a última mudança no GitHub (as mudanças da obra
 // saem assinadas pelo Atlas). Guilherme, 27/11/2026: "Deploy bloqueado".
 const { RE_BLOQUEADO } = require('./publicacoes.cjs') // o mesmo filtro da linha (publicacoes.cjs)
@@ -159,7 +164,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null}) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null}) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -685,6 +690,61 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
     return false
   }
 
+  // ───── Segurança das obras (Luiz, 05/12/2026): conferência por máquina, sem IA (seguranca-auto.cjs) ─────
+  /** Chave secreta nos arquivos guardados no repositório? Devolve os pontos (vazio = nada achado). */
+  async function segredosNosArquivos(pasta) {
+    const cwd = cwdDe(pasta)
+    let nomes = null
+    try { const r = await git(['ls-files'], { cwd }); nomes = r.codigo === 0 ? String(r.saida || '').split(/\r?\n/).filter(Boolean) : null } catch { nomes = null }
+    // Sem git (ou git falhando): anda pela pasta. Aqui o .env local é normal (não está guardado em lugar nenhum), então fica de fora.
+    if (!nomes) {
+      nomes = []
+      const FORA = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.atlas', '.vercel', '.canteiro', 'planilha', 'coverage'])
+      const andar = (rel, nivel) => {
+        let itens = []
+        try { itens = fs.readdirSync(path.join(cwd, rel), { withFileTypes: true }) } catch { return }
+        for (const it of itens) {
+          if (nomes.length >= 4000) return
+          const r = rel ? `${rel}/${it.name}` : it.name
+          if (it.isDirectory()) { if (!FORA.has(it.name) && nivel < 6) andar(r, nivel + 1) }
+          else if (it.isFile() && !/^\.env(\.|$)/.test(it.name)) nomes.push(r)
+        }
+      }
+      andar('', 0)
+    }
+    const r = seguranca.conferirPasta(cwd, { listar: () => nomes })
+    // As migrations são conferidas no banco de verdade (depois do passo do banco), que é o que vale: aqui só os segredos.
+    const pontos = r.bloqueia.filter((x) => !/^(A tabela|Na tabela|A visão|A pasta de arquivos) "/.test(x))
+    return pontos
+  }
+  /** O banco de verdade está trancado? Lê as trancas e as regras e TENTA ler cada tabela de fora, sem login. */
+  async function trancasDoBanco(pasta, e, banco) {
+    const cwd = cwdDe(pasta)
+    let token = null
+    try { token = await cofre.ler(CHAVE_SUPABASE) } catch { token = null }
+    let texto = null
+    try { texto = fs.readFileSync(path.join(cwd, 'docs', 'seguranca.json'), 'utf8').slice(0, 200_000) } catch { texto = null }
+    const declaracao = seguranca.lerDeclaracao(texto)
+    const ler = async (query) => { try { const r = await apiSupabase('POST', `/v1/projects/${banco.ref}/database/query`, { query }, token); return Array.isArray(r) ? r : null } catch { return null } }
+    const dados = { tabelas: await ler(seguranca.CONSULTAS.tabelas), politicas: await ler(seguranca.CONSULTAS.politicas), baldes: await ler(seguranca.CONSULTAS.baldes) }
+    const r = seguranca.avaliarBanco(dados, declaracao)
+    const pontos = [...r.bloqueia]
+    if (lerDeFora && Array.isArray(dados.tabelas)) {
+      for (const t of dados.tabelas.slice(0, 80)) {
+        if (!t || typeof t.nome !== 'string' || !/^[a-z_][a-z0-9_]{0,62}$/i.test(t.nome)) continue
+        if (declaracao.publico.some((p) => p.tabela === t.nome.toLowerCase() && p.quem === 'todos' && p.pode.includes('ler'))) continue
+        if (pontos.some((x) => x.includes(`"${t.nome}"`))) continue
+        try {
+          const x = await lerDeFora(banco.ref, banco.chave, t.nome)
+          if (x && x.status === 200 && x.linhas > 0) pontos.push(`O Atlas tentou ler "${t.nome}" de fora, sem entrar no sistema, e conseguiu: os dados estão abertos para qualquer pessoa na internet. Conserto: a regra de acesso passa a olhar de quem é o dado; se a tabela é pública de propósito, declarar em docs/seguranca.json com o motivo.`)
+        } catch { /* sem resposta: a leitura das trancas acima é o que vale */ }
+      }
+    }
+    if (r.naoConferido.length) e.avisos.push('Não consegui conferir as trancas do banco agora (o Supabase não respondeu). O sistema foi publicado sem essa conferência; o Atlas confere de novo na próxima publicação.')
+    else contar(e, 'Trancas do banco conferidas no banco de verdade.')
+    return pontos.slice(0, 12)
+  }
+
   /** A vistoria usa o Claude. Cota acabou ('claude-cota'): não é erro, a obra espera renovar sozinha (a tela mostra que está
    *  esperando) e continua de onde parou. Depois de ~7 dias tentando, vira erro explicado com "Tentar de novo". */
   async function vistoriaEsperandoCota(pasta, e) {
@@ -747,6 +807,9 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       if (pagamento && obraTemPagamento(cwdDe(pasta)) && !(await pagamento.situacao()).ligado) throw Object.assign(new Error('pagamento-desligado'), { passo: 'banco' })
       if (!pularVistoria) {
         marca('vistoria', 'agora')
+        sub(e, 'Procurando chaves secretas nos arquivos', { costume: [2, 20] })
+        const chaves = await segredosNosArquivos(pasta)
+        if (chaves.length) { marca('vistoria', 'atencao'); e.achados = chaves; e.fase = 'vistoria'; return }
         sub(e, 'Conferindo segurança, privacidade e acessos', { costume: [60, 180] })
         const laudo = laudoDoTexto(await vistoriaEsperandoCota(pasta, e))
         if (laudo.laudo === 'reprovado') { marca('vistoria', 'atencao'); e.achados = laudo.achados; e.fase = 'vistoria'; return }
@@ -755,6 +818,12 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       marca('vistoria', 'feito')
       marca('banco', 'agora')
       const banco = await passoBanco(pasta, e)
+      if (banco) {
+        // Antes de o site ir ao ar: o banco de verdade está trancado? Ponto aberto para aqui, como na vistoria (a linha corrige).
+        sub(e, 'Conferindo as trancas do banco de verdade', { pct: 99 })
+        const abertos = await trancasDoBanco(pasta, e, banco)
+        if (abertos.length) { marca('banco', 'atencao'); e.achados = abertos; e.fase = 'vistoria'; return }
+      }
       marca('banco', banco ? 'feito' : 'pulado')
       marca('publicar', 'agora')
       const endereco = await passoPublicar(pasta, e, banco)
@@ -774,6 +843,11 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       if (!ok) { marcarQuebrado(pasta, endereco); throw Object.assign(new Error('teste-falhou'), { passo: 'teste' }) }
       gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome, endereco, quando: agora().toISOString(), testado: true, quebrado: false })
       contar(e, 'O sistema respondeu no endereço de verdade.')
+      // Proteções do navegador (cabeçalhos): avisa o que falta, sem segurar a publicação (obras antigas ainda não têm).
+      try {
+        const falta = seguranca.avaliarCabecalhos((await sondar(`${endereco}/`)).cabecalhos)
+        if (falta.length) e.avisos.push(`O site está no ar, mas ${falta.length === 1 ? 'falta 1 proteção do navegador' : `faltam ${falta.length} proteções do navegador`} (contra site falso e código de fora). Peça em "Falar com o Atlas": "ligar as proteções do navegador".`)
+      } catch { /* o teste acima já passou; sem resposta agora, fica para a próxima publicação */ }
       marca('teste', 'feito')
       marca('acesso', 'agora')
       let acesso = 'atencao'

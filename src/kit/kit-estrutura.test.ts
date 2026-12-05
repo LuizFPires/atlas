@@ -21,7 +21,7 @@ function frontmatter(t: string): Record<string, string> {
 }
 
 const AGENTES = ['corretor', 'designer', 'desempenho', 'despachante', 'escritor', 'fiscal', 'implantador', 'implementador', 'incorporador', 'plantonista', 'qa', 'revisor', 'seguranca', 'sindico', 'vistoriador']
-const SKILLS = ['adotar', 'briefing', 'canteiro', 'construir', 'documentar', 'entregar', 'linha', 'prototipo', 'stop-recomendado', 'login-usuarios', 'notificacoes', 'pagamento-cliente', 'lgpd-basico']
+const SKILLS = ['adotar', 'briefing', 'canteiro', 'construir', 'documentar', 'entregar', 'linha', 'prototipo', 'stop-recomendado', 'login-usuarios', 'notificacoes', 'pagamento-cliente', 'lgpd-basico', 'seguranca-base']
 
 test.each(AGENTES)('agente %s mantém nome e descrição (gatilho)', (a) => {
   const f = frontmatter(fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8'))
@@ -134,5 +134,43 @@ describe('canteiro 3D: retrato para o cartão do Canteiro de obras', () => {
     expect(cena).toMatch(/ev\.data\.tipo !== 'atlas:retrato'/)
     expect(cena).toMatch(/renderer\.render\(cena, camera\);\s*\n\s*const imagem = renderer\.domElement\.toDataURL\('image\/jpeg'/)
     expect(cena).toMatch(/removeEventListener\('message', aoPedirRetrato\)/)
+  })
+})
+
+// Luiz, 05/12/2026: "os produtos construídos no Atlas tenham o máximo de segurança contra ataques e vazamentos".
+describe('segurança das obras', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const skill = (s: string) => fs.readFileSync(`${raiz}/skills/${s}/SKILL.md`, 'utf8')
+
+  test('a capacidade seguranca-base existe, é obrigatória e cobre as proteções de base', () => {
+    const f = frontmatter(skill('seguranca-base'))
+    expect(f.name).toBe('seguranca-base')
+    expect(f.description).toMatch(/obrigatória/i)
+    const t = skill('seguranca-base')
+    for (const re of [/docs\/seguranca\.json/, /row level security/i, /security_invoker/, /Content-Security-Policy/, /frame-ancestors/, /nosniff/, /limite de tentativas/i, /valida[çc][ãa]o no servidor/i, /service_role/, /pasta.*privada|bucket.*privad/i, /hooks\/seguranca-auto\.cjs/, /motivo/]) expect(t).toMatch(re)
+  })
+
+  test('quem constrói aplica a seguranca-base em toda obra', () => {
+    expect(agente('implementador')).toMatch(/skill `seguranca-base`/)
+  })
+
+  test('a documentação da obra nasce com a seção de segurança (quem pode ver e mudar o quê)', () => {
+    const t = agente('escritor')
+    expect(t).toMatch(/Segurança: quem pode ver e mudar o quê/)
+    expect(t).toMatch(/docs\/seguranca\.json/)
+  })
+
+  test('os revisores rodam a conferência por máquina antes de ler o código', () => {
+    for (const a of ['seguranca', 'vistoriador']) expect(agente(a)).toMatch(/node \.claude\/hooks\/seguranca-auto\.cjs --pacotes/)
+  })
+
+  test('a vistoria final olha o sistema inteiro contra ataque (não só segredos e tranca)', () => {
+    const t = agente('vistoriador')
+    for (const re of [/sistema inteiro/i, /trocando o id/i, /inje[çc][ãa]o/i, /webhook/i, /limite de tentativas/i, /cabeçalhos/i, /docs\/seguranca\.json/]) expect(t).toMatch(re)
+  })
+
+  test('o seguranca entra em toda etapa que mexe em código (o /construir diz isso)', () => {
+    const e3 = skill('construir').split('### Etapa 3')[1].split('### Etapa 4')[0]
+    expect(e3).toMatch(/`seguranca`[^\n]*toda etapa que mexe em código/)
   })
 })

@@ -36,6 +36,7 @@ Se existir `planilha/` na pasta da obra: os campos, opções e regras do sistema
 
 ## Política do Atlas (vale sempre, não se discute)
 Nunca construa um sistema que constrói sistemas: algo que recebe ideias ou protótipos, monta um plano de construção e põe agentes de IA para programar software (Claude Code, Agent SDK, Codex e parecidos). Isso é concorrente do Atlas e vai contra os termos de uso. Chatbot, atendimento, textos, orçamento ou resumo feitos por IA podem. Se uma tarefa levar a isso, não faça: responda `STATUS: bloqueado` e, em BLOQUEIO, `política do Atlas: sistema que constrói sistemas`.
+Toda obra que guarda dados ou tem servidor segue a skill `seguranca-base` (tranca em toda tabela, o que é público declarado em `docs/seguranca.json` com motivo, validação e limite de tentativas no servidor, proteções do navegador). Antes de entregar a etapa, rode `node .claude/hooks/seguranca-auto.cjs` e corrija o que vier em `bloqueia`.
 Toda obra com área do dono (painel, administração) leva o aviso da assinatura do Atlas: aplique a skill `aviso-assinatura`. Ele aparece só para o dono e nunca bloqueia os clientes do dono.
 
 ## Resposta final (máximo 12 linhas, sem código)

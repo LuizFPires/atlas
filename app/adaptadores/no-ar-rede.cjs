@@ -143,4 +143,15 @@ async function sondarDominio(dominio, { enviar = pedir } = {}) {
   return enviar({ host: dominio, metodo: 'GET', caminho: '/', cabecalhos: { Accept: 'text/html' }, maxCorpo: 1000 })
 }
 
-module.exports = { chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
+// Segurança das obras (05/12/2026): o Atlas TENTA ler uma tabela de fora, sem login, só com a chave pública, como um estranho faria.
+// Só GET em <ref>.supabase.co/rest/v1/<tabela>, 1 linha. Devolve só o status e quantas linhas vieram: o conteúdo nunca sai daqui.
+async function lerDeForaSupabase(ref, chave, tabela, { enviar = pedir } = {}) {
+  if (typeof ref !== 'string' || !/^[a-z0-9]{10,40}$/.test(ref) || typeof tabela !== 'string' || !/^[a-z_][a-z0-9_]{0,62}$/i.test(tabela)) throw new Error('caminho-invalido')
+  if (typeof chave !== 'string' || !chave) throw new Error('sem-token')
+  const r = await enviar({ host: `${ref}.supabase.co`, metodo: 'GET', caminho: `/rest/v1/${tabela}?select=*&limit=1`, cabecalhos: { Accept: 'application/json', apikey: chave, Authorization: `Bearer ${chave}` }, maxCorpo: 50_000 })
+  let linhas = 0
+  if (r.status === 200) { try { const j = JSON.parse(r.corpo || '[]'); linhas = Array.isArray(j) ? j.length : 0 } catch { linhas = /^\s*\[\s*\{/.test(String(r.corpo || '')) ? 1 : 0 } }
+  return { status: r.status, linhas }
+}
+
+module.exports = { lerDeForaSupabase, chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
