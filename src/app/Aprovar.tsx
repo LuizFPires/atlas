@@ -148,13 +148,15 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
         <h1>Pronto para a obra. Confira antes de começar.</h1>
       </header>
       {erro && <p className="at-apr__erro" role="alert">{erro}</p>}
-      {!plan && !erro && <Trabalhando titulo="O Atlas está montando o plano da obra" segundos={90} etapas={['Lendo as telas aprovadas do protótipo', 'Dividindo a obra em etapas', 'Calculando o prazo no seu plano do Claude', 'Conferindo o plano antes de mostrar']} />}
+      {!plan && !erro && <Trabalhando titulo="O Atlas está montando o plano da obra" segundos={120} etapas={['Lendo as telas aprovadas do protótipo', 'Dividindo a obra em etapas', 'Escrevendo o que cada etapa entrega', 'Calculando o prazo no seu plano do Claude', 'Conferindo o plano antes de mostrar']} />}
       {plan && (
         <div className="at-apr__grade">
           <section className="at-apr__card" aria-label="O que vai ser construído">
             <span className="at-apr__rotulo">O QUE VAI SER CONSTRUÍDO · {etapas.length} ETAPAS</span>
             {etapas.map((e) => (
-              <div key={e.n} className="at-apr__etapa"><span>{e.n}</span><div><b>{e.nome}</b><small>{e.desc}</small></div></div>
+              <div key={e.n} className="at-apr__etapa"><span>{e.n}</span><div><b>{e.nome}</b><small>{e.desc}</small>
+                {e.tarefas && e.tarefas.length > 0 && <ul className="at-apr__entregas" aria-label={`O que a etapa ${e.nome} entrega`}>{e.tarefas.map((t) => <li key={t}>{t}</li>)}</ul>}
+              </div></div>
             ))}
             {comCaps && comCaps.entraram.length > 0 && <span className="at-apr__mudou">+ {comCaps.entraram.join(' e ')} {comCaps.entraram.length === 1 ? 'entrou' : 'entraram'} na obra.</span>}
             {comCaps && comCaps.sairam.length > 0 && <span className="at-apr__mudou">− {comCaps.sairam.join(' e ')} {comCaps.sairam.length === 1 ? 'saiu' : 'saíram'} da obra.</span>}

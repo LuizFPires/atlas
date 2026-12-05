@@ -86,6 +86,12 @@ export interface Etapa {
   tela?: string
   /** A etapa é só desta capacidade (avisos ou pagamento): se o dono desligar, ela sai da obra (29/11/2026). */
   cap?: CapacidadeId
+  /** O que a etapa entrega (05/12/2026): 3 a 6 frases curtas que o dono confere. Plano antigo não tem. */
+  tarefas?: string[]
+  /** 1 (simples) a 3 (pesada). Sem ele, 2. */
+  peso?: 1 | 2 | 3
+  /** As telas do protótipo que a etapa constrói (além de `tela`). */
+  telas?: string[]
 }
 
 export interface PrevisaoPlano {
@@ -141,6 +147,12 @@ export interface PonteConstrucao {
 
 const umaLinha = (t: string, max: number, vazio: string) => comoDado(t, max * 2).join(' ').slice(0, max).trim() || vazio
 
+/** Espelho de tarefasLimpas (app/adaptadores/plan-md.cjs): até 6 entregas, uma linha cada, sem marca de tarefa vinda de fora. */
+export function tarefasLimpas(lista: unknown): string[] {
+  if (!Array.isArray(lista)) return []
+  return lista.filter((t): t is string => typeof t === 'string').map((t) => comoDado(t, 240).join(' ').replace(/^\[[ xX]?\]\s*/, '').replace(/^[\s#>*+\-=|~_]+/, '').slice(0, 90).trim()).filter(Boolean).slice(0, 6)
+}
+
 /**
  * PLAN.md no formato que o painel do canteiro lê: "## Milestone N — título", `peso:`, `spec:`, `tela:`, tarefas "- [ ]" e `Notas:`.
  * Cada etapa vira um milestone. O texto do cliente é normalizado para uma linha (nada de cabeçalho ou tarefa falsa vindo dele).
@@ -151,21 +163,21 @@ export function montarPlanMd(obraNome: string, etapas: readonly Etapa[]): string
     `# PLAN — ${nome}`,
     'Fonte da verdade: prototipo/ (aprovado pelo cliente)',
     '',
-    'Cada milestone é uma etapa da obra. Detalhe do que construir está em telas.md e regras.md, na pasta da obra.',
+    'Cada milestone é uma etapa da obra. Detalhe do que construir está em projeto.md (o projeto da obra: dados, quem pode o quê e regras), telas.md e regras.md, na pasta da obra.',
   ]
   etapas.forEach((e, i) => {
     const n = i + 1
     const titulo = umaLinha(e.nome, 60, `Etapa ${n}`)
     const desc = umaLinha(e.desc, 160, titulo)
     const tela = e.tela && /^[a-zA-Z0-9._\-/]+$/.test(e.tela) && !e.tela.includes('..') && !e.tela.startsWith('/') ? e.tela : ''
+    const entregas = tarefasLimpas(e.tarefas)
     saida.push(
       '',
       `## Milestone ${n} — ${titulo}`,
-      'peso: 2',
-      'spec: regras.md, telas.md',
+      `peso: ${e.peso === 1 || e.peso === 2 || e.peso === 3 ? e.peso : 2}`,
+      'spec: projeto.md, regras.md, telas.md',
       `tela: ${tela}`,
-      `- [ ] Construir: ${desc}`,
-      '- [ ] Testar o que foi feito',
+      ...(entregas.length ? entregas.map((t) => `- [ ] ${t}`) : [`- [ ] Construir: ${desc}`, '- [ ] Testar o que foi feito']),
       '- [ ] Conferir com o protótipo aprovado',
       'Notas:',
     )
@@ -174,6 +186,17 @@ export function montarPlanMd(obraNome: string, etapas: readonly Etapa[]): string
 }
 
 // ---- Mocks do modo fixture ------------------------------------------------------------------------------------------------------
+
+/** O que cada etapa de exemplo entrega (05/12/2026). A última fica sem, como num plano antigo. */
+const ENTREGAS_EXEMPLO: Record<string, string[]> = {
+  M1: ['O dono entra com e-mail e senha', 'O barbeiro entra e vê só a agenda dele', 'Esqueci a senha funciona'],
+  M2: ['Cadastrar corte, barba e combo com preço', 'Cada serviço tem a sua duração', 'Só o dono muda os preços'],
+  M3: ['Cada barbeiro tem os seus horários', 'Marcar folga e bloquear um horário', 'Horário bloqueado não aparece para o cliente'],
+  M4: ['O cliente escolhe barbeiro, dia e hora', 'Dois clientes não pegam o mesmo horário', 'O cliente vê e desmarca o que marcou'],
+  M5: ['Aviso de confirmação ao marcar', 'Lembrete no dia do horário', 'Quem não quer aviso para de receber'],
+  M6: ['Pagar com Pix ou cartão ao marcar', 'O dinheiro cai na conta do dono', 'O horário só confirma depois do pagamento'],
+  M7: ['A agenda de todos num lugar só', 'Faturamento do dia e do mês', 'Só o dono vê o faturamento'],
+}
 
 /** As 8 etapas de exemplo do protótipo (barbearia). */
 export const ETAPAS_EXEMPLO: Etapa[] = ([
@@ -185,7 +208,7 @@ export const ETAPAS_EXEMPLO: Etapa[] = ([
   ['M6', 'Pagamento online', 'Pix ou cartão, direto na sua conta', 'pagamento-cliente'],
   ['M7', 'Seu painel', 'Agenda de todos, faturamento do dia'],
   ['M8', 'Publicação', 'No ar, com o endereço da barbearia'],
-] as const).map(([n, nome, desc, cap]: readonly string[]) => ({ n, nome, desc, ...(cap ? { cap: cap as CapacidadeId } : {}) }))
+] as const).map(([n, nome, desc, cap]: readonly string[]) => ({ n, nome, desc, ...(cap ? { cap: cap as CapacidadeId } : {}), ...(ENTREGAS_EXEMPLO[n] ? { tarefas: ENTREGAS_EXEMPLO[n] } : {}) }))
 
 export const PREVISAO_EXEMPLO: Record<Plano, PrevisaoPlano> = { pro: { dias: 2, pausas: 3 }, max: { dias: 1, pausas: 1 } }
 

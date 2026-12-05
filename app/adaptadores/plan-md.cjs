@@ -17,6 +17,13 @@ function comoDado(texto, max = 1500) {
 
 const umaLinha = (t, max, vazio) => comoDado(t, max * 2).join(' ').slice(0, max).trim() || vazio
 
+/** O que a etapa entrega (05/12/2026): até 6 frases curtas, uma linha cada, sem marca de tarefa nem cabeçalho vindos de fora. */
+function tarefasLimpas(lista) {
+  if (!Array.isArray(lista)) return []
+  return lista.filter((t) => typeof t === 'string').map((t) => comoDado(t, 240).join(' ').replace(/^\[[ xX]?\]\s*/, '').replace(/^[\s#>*+\-=|~_]+/, '').slice(0, 90).trim()).filter(Boolean).slice(0, 6)
+}
+const pesoValido = (p) => (p === 1 || p === 2 || p === 3 ? p : 2)
+
 /** `caps` (29/11/2026): { linha, tarefa } das capacidades escolhidas pelo dono (capacidades.cjs); texto FIXO, nunca do cliente. */
 function montarPlanMd(obraNome, etapas, caps = null) {
   const nome = umaLinha(obraNome, 80, 'Obra')
@@ -24,7 +31,7 @@ function montarPlanMd(obraNome, etapas, caps = null) {
     `# PLAN — ${nome}`,
     'Fonte da verdade: prototipo/ (aprovado pelo cliente)',
     '',
-    'Cada milestone é uma etapa da obra. Detalhe do que construir está em telas.md e regras.md, na pasta da obra (o Atlas gera os dois a partir do protótipo aprovado e de prototipo/relato.md).',
+    'Cada milestone é uma etapa da obra. Detalhe do que construir está em projeto.md (o projeto da obra: dados, quem pode o quê e regras), telas.md e regras.md, na pasta da obra.',
   ]
   if (caps && caps.linha) saida.push('', caps.linha)
   etapas.forEach((e, i) => {
@@ -32,8 +39,11 @@ function montarPlanMd(obraNome, etapas, caps = null) {
     const titulo = umaLinha(e.nome, 60, `Etapa ${n}`)
     const desc = umaLinha(e.desc, 160, titulo)
     const tela = typeof e.tela === 'string' && /^[a-zA-Z0-9._\-/]+$/.test(e.tela) && !e.tela.includes('..') && !e.tela.startsWith('/') ? e.tela : ''
-    saida.push('', `## Milestone ${n} — ${titulo}`, 'peso: 2', 'spec: regras.md, telas.md', `tela: ${tela}`,
-      `- [ ] Construir: ${desc}`, ...(n === 1 && caps && caps.tarefa ? [caps.tarefa] : []), '- [ ] Testar o que foi feito', '- [ ] Conferir com o protótipo aprovado', 'Notas:')
+    // Com as entregas da etapa (05/12/2026): uma tarefa por entrega e o peso dela. Sem elas (plano antigo): as três de sempre.
+    const entregas = tarefasLimpas(e.tarefas)
+    const cap = n === 1 && caps && caps.tarefa ? [caps.tarefa] : []
+    saida.push('', `## Milestone ${n} — ${titulo}`, `peso: ${pesoValido(e.peso)}`, 'spec: projeto.md, regras.md, telas.md', `tela: ${tela}`,
+      ...(entregas.length ? [...entregas.map((t) => `- [ ] ${t}`), ...cap] : [`- [ ] Construir: ${desc}`, ...cap, '- [ ] Testar o que foi feito']), '- [ ] Conferir com o protótipo aprovado', 'Notas:')
   })
   return saida.join('\n') + '\n'
 }
@@ -79,4 +89,4 @@ function validarPlanNovo(md) {
   return r
 }
 
-module.exports = { montarPlanMd, validarPlanObra, validarPlanNovo, comoDado }
+module.exports = { montarPlanMd, validarPlanObra, validarPlanNovo, comoDado, tarefasLimpas, pesoValido }

@@ -28,13 +28,13 @@ test('o painel lê o PLAN.md gerado: 8 milestones, peso, tarefas abertas e 0%', 
   comPlan(montarPlanMd('Agenda da Barbearia do Zé', ETAPAS_EXEMPLO), (raiz) => {
     const p = lerPlano(raiz)!
     expect(p.milestones).toHaveLength(8)
-    expect(p.milestones[0]).toMatchObject({ n: 1, titulo: 'Base e login', peso: 2, total: 3, feitas: 0 })
-    expect(p.tarefas).toBe(24)
+    expect(p.milestones[0]).toMatchObject({ n: 1, titulo: 'Base e login', peso: 2, total: 4, feitas: 0 })
+    expect(p.tarefas).toBe(31)
     expect(p.pct).toBe(0)
     const bloco = blocoMilestone(raiz, 3)!
     expect(bloco).toContain('peso: 2')
-    expect(bloco).toContain('spec: regras.md, telas.md')
-    expect(bloco).toContain('- [ ] Construir: Horários de trabalho, folgas e bloqueios')
+    expect(bloco).toContain('spec: projeto.md, regras.md, telas.md')
+    expect(bloco).toContain('- [ ] Cada barbeiro tem os seus horários')
   })
 })
 

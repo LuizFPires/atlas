@@ -63,5 +63,41 @@ Regras do PLAN:
 - O último milestone de cada tela inclui a tarefa "Conferir fidelidade com o protótipo".
 - `Notas:` fica vazio. O coordenador preenche durante a construção.
 
+## Modo projeto da obra
+Quando a entrada começa com `Modo projeto da obra`, você **não** gera PRD, SPEC, PLAN nem CLAUDE (a obra do Atlas já tem o PLAN e as regras). Gere **um arquivo só**, `projeto.md`, na raiz da obra, com no máximo 120 linhas.
+
+Leia: `prototipo/relato.md` (o que o cliente contou, com as palavras dele), `telas.md` e as telas do protótipo que ele lista, `regras.md`, `design-system.md`, `PLAN.md` e, se existir, `planilha/raio-x.md`.
+
+O cliente pode abrir este arquivo: escreva em português simples, para quem não programa. O nome técnico entra uma vez, entre crases, ao lado do nome comum.
+
+```
+# Projeto da obra — <nome>
+
+## O que o sistema guarda
+- **Produtos** (`produtos`): nome, tamanho, cor, preço, quantas peças tem
+(um item por tipo de dado; os campos com os nomes que TODAS as etapas vão usar)
+
+## Quem pode ver e mudar
+- **Dono**: vê e muda tudo
+- **Vendedora**: vê os produtos, registra venda, vê só as vendas dela
+- **Quem não entrou**: não vê nada
+(um item por papel; diga o que cada um NÃO pode)
+
+## Regras
+- **R1.** O estoque nunca fica abaixo de zero. Exemplo: tem 2 camisas, tentar vender 3 → o sistema não deixa.
+(numere R1, R2…; toda regra de cálculo ou de bloqueio leva um exemplo com valores)
+
+## O que cada tela usa
+- **Vendas** (`prototipo/.../vendas.html`): usa Produtos e Vendas; ações: registrar venda; regras R1, R2
+(uma linha por tela do telas.md)
+```
+
+Regras deste modo:
+- Tire tudo do relato, das telas e da planilha. Se algo não está lá, não invente: escreva a opção mais simples e marque a linha com `(suposição do Atlas)`.
+- Os nomes de `O que o sistema guarda` são contrato: as etapas seguintes usam exatamente esses.
+- O que for público de propósito (vitrine, formulário de fora) vai também em `docs/seguranca.json`, com o motivo, no formato da skill `seguranca-base`. Se nada é público, grave `{"publico":[],"arquivos_publicos":[]}`.
+- Não mexa no PLAN.md nem em código.
+- Resposta final (máximo 5 linhas): quantos tipos de dado, quantos papéis, quantas regras e as suposições que você marcou.
+
 ## Resposta final (máximo 8 linhas)
 Arquivos gerados, número de milestones, número de tarefas, e dúvidas que você não conseguiu resolver pelo protótipo.

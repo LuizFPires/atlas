@@ -5244,5 +5244,7 @@
 "Se o passo pede um arquivo, é por aqui que você manda. Pode mandar mais de um.": "If the step asks for a file, this is where you send it. You can send more than one.",
 "Arquivos enviados:": "Files sent:",
 "Arquivos enviados": "Files sent",
-". O Atlas usa na obra quando você tocar em continuar.": ". Atlas uses them in the build when you tap continue."
+". O Atlas usa na obra quando você tocar em continuar.": ". Atlas uses them in the build when you tap continue.",
+"Escrevendo o que cada etapa entrega": "Writing what each stage delivers",
+"O que a etapa {0} entrega": "What the {0} stage delivers"
 }
