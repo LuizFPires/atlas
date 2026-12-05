@@ -48,7 +48,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:painel:aprovar': { celular: ['aprovar_etapa'] }, 'atlas:painel:modo': { celular: ['modo'] }, 'atlas:painel:decidir': { celular: ['decidir'] },
   'atlas:painel:endereco': { interno: 'canteiro 3D local' },
   'atlas:painel:teste': { excecao: 'A versão de teste roda só dentro do notebook (127.0.0.1). Pelo celular a pessoa segue ("Pode seguir") e confere depois; pedir mudança continua aberto.' },
-  'atlas:painel:diario': { mostra: 'notícias da obra' }, 'atlas:painel:consumo': { interno: 'números do consumo da obra que vão para o painel do administrador' }, 'atlas:painel:cronograma': { mostra: 'etapas e % no status' }, 'atlas:painel:desempenho': { mostra: 'leitura (aba Desempenho do computador)' },
+  'atlas:painel:diario': { mostra: 'notícias da obra' }, 'atlas:painel:projeto': { excecao: 'O projeto da obra é leitura opcional (ninguém precisa ler nem aprovar). Pelo celular o dono acompanha o avanço e as notícias da obra; para corrigir algo, fala em Pedir mudança.' }, 'atlas:painel:consumo': { interno: 'números do consumo da obra que vão para o painel do administrador' }, 'atlas:painel:cronograma': { mostra: 'etapas e % no status' }, 'atlas:painel:desempenho': { mostra: 'leitura (aba Desempenho do computador)' },
   'atlas:retomar:andamento': { mostra: 'status' }, 'atlas:retomar:paradas': { mostra: 'status' }, 'atlas:retomar:continuar': { celular: ['continuar'] },
   'atlas:cota:ler': { mostra: 'momento (parada pela cota, com a hora de volta)' }, 'atlas:cota:retomar': { celular: ['continuar'] },
   'atlas:ocorrencias:ler': { mostra: 'momento.ocorrencia' }, 'atlas:ocorrencias:avisar': { sozinho: 'o aviso vai ao celular e ao e-mail sem clique' },

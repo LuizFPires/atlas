@@ -844,5 +844,18 @@
 "Novo: {0}",
 "\"{0}\" entrou na etapa 7",
 "Só o dono vê o faturamento saiu da etapa 7",
-"Isso precisa de uma tela nova."
+"Isso precisa de uma tela nova.",
+"O que o sistema guarda",
+"nome, preço e duração",
+"Horários marcados",
+"cliente, barbeiro, dia, hora e se já pagou",
+"Pessoas",
+"o dono, os barbeiros e os clientes",
+"Quem pode ver e mudar",
+"vê só a agenda dele",
+"vê e desmarca só o que ele marcou",
+"Regras",
+"Dois clientes não pegam o mesmo horário. Exemplo: 15h com o Zé já marcado → some da lista.",
+"O horário só confirma depois do pagamento.",
+"Só o dono muda os preços."
 ]

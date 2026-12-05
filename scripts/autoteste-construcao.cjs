@@ -65,7 +65,7 @@ function kitMarcado(arquivos, marca) {
 
 /** Uma etapa só (gasta pouco): a obra inteira, pequena, com banco. */
 function etapasDoTeste() {
-  return [{ n: 'M1', nome: 'Agenda da barbearia funcionando', desc: 'Entrada do dono (e-mail e senha) e as duas telas do protótipo (agenda do dia e novo horário), com os horários guardados no banco (Supabase).' }]
+  return [{ n: 'M1', nome: 'Agenda da barbearia funcionando', desc: 'Entrada do dono (e-mail e senha) e as duas telas do protótipo (agenda do dia e novo horário), com os horários guardados no banco (Supabase).', peso: 2, tarefas: ['O dono entra com e-mail e senha', 'A agenda do dia mostra os horários com o nome do cliente', 'Cadastrar um horário novo (nome, serviço e hora)', 'Os horários ficam guardados no banco'] }]
 }
 
 const RELATO = 'Tenho uma barbearia pequena. Quero só DUAS telas no celular: a agenda do dia (horários com o nome do cliente) e o cadastro de um horário novo (nome, serviço e hora). Os horários ficam guardados no banco, para eu ver de qualquer celular. Só eu uso: entro com meu e-mail e senha, e ninguém mais vê a agenda. Nada além disso.'
@@ -254,7 +254,16 @@ async function principal() {
     const caps = plano && Array.isArray(plano.capacidades) ? plano.capacidades : ['lgpd-basico']
     linhasResumo.push(`  - capacidades: ${caps.join(', ')}`)
     await construcao.iniciar(pasta, 'Barbearia do teste', 'automatico', etapasDoTeste(), null, caps)
+    const inicioDaObra = Date.now()
     const { historico } = await rodarLinha('construção')
+    // Projeto da obra (05/12/2026): a linha escreve projeto.md antes da primeira etapa. Aviso (não falha): a obra segue sem ele.
+    try {
+      const arq = path.join(raiz, pasta, 'projeto.md')
+      const st = fs.statSync(arq)
+      const s = Math.max(0, Math.round((st.mtimeMs - inicioDaObra) / 1000))
+      const partes = (fs.readFileSync(arq, 'utf8').match(/^## (O que o sistema guarda|Quem pode ver e mudar|Regras|O que cada tela usa)/gm) || []).length
+      linhasResumo.push(`  - projeto da obra: escrito ${Math.floor(s / 60)} min ${s % 60} s depois de a obra começar, com ${partes} de 4 partes`)
+    } catch { linhasResumo.push('  - projeto da obra: NÃO foi escrito'); console.log('::warning::A linha não escreveu o projeto da obra (projeto.md)') }
     const fim = construcao.linha.ultimoFim(pasta) || {}
     ok('A linha construiu a obra até 100%', pctDoPlan() >= 100, `${historico.join(' → ')}`)
     if (negados.size) {

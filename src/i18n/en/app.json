@@ -5263,5 +5263,18 @@
 "Entendendo o que você pediu": "Understanding what you asked for",
 "Mudando as etapas do plano": "Changing the stages of the plan",
 "Vendo se precisa de alguma tela nova": "Checking whether a new screen is needed",
-"Conferindo e mostrando o que mudou": "Checking and showing what changed"
+"Conferindo e mostrando o que mudou": "Checking and showing what changed",
+"Escrevendo o projeto da obra…": "Writing the project plan…",
+"Ver o projeto da obra: {0} e {1}": "See the project plan: {0} and {1}",
+"tipo de dado": "kind of data",
+"tipos de dado": "kinds of data",
+"Projeto ·": "Project ·",
+"Projeto da obra": "Project plan",
+"PROJETO DA OBRA": "PROJECT PLAN",
+"O que o seu sistema guarda e as regras dele": "What your system stores and its rules",
+"Fechar o projeto": "Close the project plan",
+"O Atlas escreveu sozinho quando a obra começou. Você não precisa ler nem aprovar. Quem constrói cada etapa segue este projeto.": "Atlas wrote this on its own when the build started. You don't need to read or approve it. Whoever builds each stage follows this plan.",
+"Algo está errado? Falar com o Atlas": "Something wrong? Talk to Atlas",
+"regra": "rule",
+"regras": "rules"
 }

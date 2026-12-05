@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Botao, Icone } from '../ui'
 import { Canteiro3D } from './Canteiro3D'
 import { MODO_RECOMENDADO, MODOS_OBRA, PARADAS_REAIS, TEXTO_MODO, type ModoObra, type PonteModoObra } from './ponte-construcao'
-import { situacaoDaObra, type EstadoObra, type LinhaDiario, type PontePainel, type Situacao } from './ponte-painel'
+import { situacaoDaObra, type EstadoObra, type LinhaDiario, type PontePainel, type ProjetoDaObra, type Situacao } from './ponte-painel'
 import { momentoDaObra, type AcaoObra, type MomentoObra } from './momento-obra'
 import { Pausa } from './Pausa'
 import { Ocorrencia } from './Ocorrencia'
@@ -88,6 +88,9 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   const [dispensada, setDispensada] = useState<Situacao | null>(null)
   const [diarioAberto, setDiarioAberto] = useState(false)
   const [andares, setAndares] = useState(false)
+  // O projeto da obra (05/12/2026): o dono vê se quiser. Lido junto com o estado, até ficar escrito.
+  const [projeto, setProjeto] = useState<ProjetoDaObra | null>(null)
+  const [verProjeto, setVerProjeto] = useState(false)
   const liberada = useRef<number | null>(null)
   const palcoRef = useRef<HTMLElement | null>(null)
   // M50: o protótipo foi desenhado num palco de ~1136 × 794. Em telas menores (notebook com zoom do Windows) os cartões encolhem na
@@ -100,13 +103,16 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
     return () => ro.disconnect()
   }, [])
 
+  const lerProjeto = useCallback(() => { if (painel.projeto) painel.projeto(obra.pasta).then((p) => setProjeto((antes) => (antes?.estado === 'escrito' && p?.estado === 'escrito' ? antes : p)), () => undefined) }, [painel, obra.pasta])
   const atualizar = useCallback(async () => {
     try { setEstado(await painel.ler(obra.pasta)) } catch (x) { setErro(recadoDoErroPainel(x)) }
-  }, [painel, obra.pasta])
+    lerProjeto()
+  }, [painel, obra.pasta, lerProjeto])
 
   useEffect(() => {
     let vivo = true
     painel.ler(obra.pasta).then((e) => { if (vivo) setEstado(e) }, (x) => { if (vivo) setErro(recadoDoErroPainel(x)) })
+    lerProjeto()
     modos.ler(obra.pasta).then((m) => { if (vivo) { setModo(m); setModoLido(true) } }, () => { if (vivo) setModoLido(true) })
     if (!sondagemMs) return () => { vivo = false }
     const id = setInterval(() => { void atualizar() }, sondagemMs)
@@ -248,6 +254,12 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
               <Icone nome="obra" tamanho={16} />Andares · {estado.etapas.filter((e) => e.total > 0 && e.feitas === e.total).length} de {estado.etapas.length} prontos
             </button>
           )}
+          {projeto?.estado === 'escrevendo' && <span className="at-pn__chip-projeto at-pn__chip-projeto--escrevendo" role="status"><span className="at-pn__faixa-pulso" aria-hidden="true" />Escrevendo o projeto da obra…</span>}
+          {projeto?.estado === 'escrito' && (
+            <button type="button" className="at-pn__chip-andares at-pn__chip-projeto" aria-haspopup="dialog" aria-label={`Ver o projeto da obra: ${plural(projeto.dados, 'tipo de dado', 'tipos de dado')} e ${plural(projeto.regras, 'regra', 'regras')}`} onClick={() => setVerProjeto(true)}>
+              <Icone nome="livro" tamanho={16} />Projeto · {plural(projeto.regras, 'regra', 'regras')}
+            </button>
+          )}
         </section>
         <section className="at-pn__hud at-pn__hud--dir" aria-label="Prazo da obra">
           <span className="at-pn__mini">TÉRMINO ESPERADO</span>
@@ -309,6 +321,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         </div>
       )}
 
+      {verProjeto && projeto?.estado === 'escrito' && <GavetaProjeto projeto={projeto} onFechar={() => setVerProjeto(false)} onPedirAjuda={onPedirAjuda ? () => { setVerProjeto(false); onPedirAjuda() } : undefined} />}
       {andares && estado && <GavetaAndares etapas={estado.etapas} onFechar={() => setAndares(false)} onVerCronograma={onVerCronograma ? () => { setAndares(false); onVerCronograma() } : undefined} />}
       {diarioAberto && <DiarioCompleto pasta={obra.pasta} painel={painel} recentes={estado?.diario ?? []} onFechar={() => setDiarioAberto(false)} />}
 
@@ -437,6 +450,30 @@ function DiarioCompleto({ pasta, painel, recentes, onFechar }: { pasta: string; 
 }
 
 /** M43: a gaveta dos andares. Cada etapa é um andar, de baixo (térreo) para cima: pronto verde, atual piscando, os que faltam apagados. */
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+
+/** O projeto da obra, para quem quiser ver (05/12/2026). Só leitura: para corrigir, o dono fala com o Atlas. */
+function GavetaProjeto({ projeto, onFechar, onPedirAjuda }: { projeto: Extract<ProjetoDaObra, { estado: 'escrito' }>; onFechar: () => void; onPedirAjuda?: () => void }) {
+  return (
+    <div className="at-pn__gaveta-fundo" onClick={onFechar}>
+      <aside className="at-pn__gaveta at-pn__gaveta--projeto" role="dialog" aria-modal="true" aria-label="Projeto da obra" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onFechar() }}>
+        <div className="at-pn__gaveta-cab">
+          <div><span className="at-pn__rotulo">PROJETO DA OBRA</span><b className="at-pn__gaveta-tit">O que o seu sistema guarda e as regras dele</b></div>
+          <button type="button" className="at-pn__gaveta-x" aria-label="Fechar o projeto" autoFocus onClick={onFechar}><Icone nome="x" tamanho={18} /></button>
+        </div>
+        <span className="at-pn__texto">O Atlas escreveu sozinho quando a obra começou. Você não precisa ler nem aprovar. Quem constrói cada etapa segue este projeto.</span>
+        {projeto.partes.map((p) => (
+          <section key={p.titulo} className="at-pn__proj-parte">
+            <h3 className="at-pn__rotulo at-pn__proj-tit">{p.titulo}</h3>
+            <ul className="at-pn__proj-linhas">{p.linhas.map((l) => <li key={l.forte + l.texto}>{l.forte && <b>{l.forte}</b>}{l.forte && l.texto ? ' ' : ''}<span>{l.texto}</span></li>)}</ul>
+          </section>
+        ))}
+        {onPedirAjuda && <Botao variante="secundario" onClick={onPedirAjuda}>Algo está errado? Falar com o Atlas</Botao>}
+      </aside>
+    </div>
+  )
+}
+
 function GavetaAndares({ etapas, onFechar, onVerCronograma }: { etapas: EstadoObra['etapas']; onFechar: () => void; onVerCronograma?: () => void }) {
   const atual = etapas.find((e) => !(e.total > 0 && e.feitas === e.total))
   const andares = etapas.map((e) => {
