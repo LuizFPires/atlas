@@ -49,4 +49,6 @@ alter table representante_contatos enable row level security;
 alter table representante_negocios enable row level security;
 alter table representante_atividades enable row level security;
 revoke all on representante_contatos, representante_negocios, representante_atividades from public, anon, authenticated;
-grant select, insert, update, delete on representante_contatos, representante_negocios, representante_atividades to service_role;
+grant select, insert, update, delete on representante_contatos to service_role;
+grant select, insert, update, delete on representante_negocios to service_role;
+grant select, insert, update, delete on representante_atividades to service_role;
