@@ -18,6 +18,8 @@ export interface DepsAdmin extends Deps {
   enviarCortesia?: (email: string, dados: { token: string; expira_em: Date; validade_em: Date; nome?: string; idioma?: 'en' }) => Promise<void>
   /** O mesmo endereço de instalação que vai no e-mail (para o gestor copiar e mandar por outro caminho, ex.: WhatsApp). */
   linkInstalar?: (token: string, idioma?: 'en') => string
+  /** M91: garante que existe um login (Supabase Auth) com este e-mail, já confirmado e SEM senha. Já existir não é erro. Falhou = lança. */
+  criarLoginRepresentante?: (email: string) => Promise<void>
 }
 
 export interface IdentidadeAdmin { auth_user_id: string; email: string }

@@ -232,3 +232,7 @@ button.ad-rank-linha:focus-visible { outline: 2px solid var(--lime); outline-off
   .ad-tabela--rep, .ad-tabela--cart, .ad-rep-campos, .ad-rep-pend { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ad-dir { text-align: left; justify-self: start; }
 }
+
+/* M91 — painel do representante: no celular o cabeçalho da tabela some, então cada número leva o seu rótulo. */
+.rp-rot { display: none; font-size: 11px; color: var(--mute2); }
+@media (max-width: 900px) { .rp-rot { display: block; } }

@@ -112,7 +112,10 @@ export interface AdminApi {
   /** M89: representantes (quem vende o Atlas), com o resumo e as vendas que chegaram sem representante definido. */
   representantes(): Promise<Resp<PainelRepresentantes>>
   verRepresentante(id: string): Promise<Resp<{ representante: LinhaRepresentante; clientes: ClienteDaCarteira[] }>>
-  criarRepresentante(d: NovoRepresentante): Promise<Resp<{ representante: LinhaRepresentante }>>
+  /** `login_pronto` = o login do painel do representante (e-mail + senha) já existe; ele cria a senha pelo "Criar ou trocar a minha senha". */
+  criarRepresentante(d: NovoRepresentante): Promise<Resp<{ representante: LinhaRepresentante; login_pronto?: boolean }>>
+  /** Cria de novo o login do painel do representante (quando falhou na criação). Não mexe em senha. */
+  prepararLoginRepresentante(id: string): Promise<Resp<{ login_pronto: boolean }>>
   /** Suspender, reativar ou desligar (desligar é definitivo; o servidor guarda o percentual do dia). */
   situacaoRepresentante(id: string, situacao: SituacaoRepresentante): Promise<Resp<{ representante: LinhaRepresentante }>>
   /** Liga um cliente (pelo e-mail da compra) a um representante. `id` nulo = deixar sem representante. */
@@ -317,7 +320,8 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       return { ok: true, representantes: r.representantes, resumo: r.resumo, sem_representante: Array.isArray(r.sem_representante) ? r.sem_representante : [] }
     },
     verRepresentante: (id) => servidor<{ representante: LinhaRepresentante; clientes: ClienteDaCarteira[] }>('/admin/representantes/ver', { id }),
-    criarRepresentante: (d) => servidor<{ representante: LinhaRepresentante }>('/admin/representantes/criar', { ...d }),
+    criarRepresentante: (d) => servidor<{ representante: LinhaRepresentante; login_pronto?: boolean }>('/admin/representantes/criar', { ...d }),
+    prepararLoginRepresentante: (id) => servidor<{ login_pronto: boolean }>('/admin/representantes/login', { id }),
     situacaoRepresentante: (id, situacao) => servidor<{ representante: LinhaRepresentante }>('/admin/representantes/situacao', { id, situacao }),
     ligarClienteRepresentante: (id, email) => servidor('/admin/representantes/ligar', { id, email: email.trim().toLowerCase() }),
     sair() { token = ''; guardar('') },

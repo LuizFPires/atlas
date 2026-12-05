@@ -1,0 +1,254 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { CampoFalado, Icone } from '../ui'
+import type { NomeIcone } from '../ui/Icone'
+import { Monograma, NomeAtlas } from '../marca/Marca'
+import { CampoSenha } from './Admin'
+import { juntarFalaEmail } from './compra'
+import { linkDeRecuperacaoComErro, MSG_LINK_VENCIDO, MSG_SENHA_ENVIADA, tokenDeRecuperacao, validarNovaSenha, type MeuCliente, type PainelDoRepresentante, type RepresentanteApi, type SituacaoRep } from './representante-api'
+import './admin.css'
+
+// M91 — Painel do representante (Luiz, 04 e 05/12/2026). Entra com e-mail e senha. Vê só a carteira dele:
+// quanto recebe no mês, a faixa, os clientes (inclusive os atrasados) e os recebimentos mês a mês.
+// Propostas (quadro), agenda e o envio da nota fiscal são os próximos passos e ainda não aparecem aqui.
+
+const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '')
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+const nomeDoMes = (chave: string) => { const [a, m] = chave.split('-').map(Number); return `${MESES[m - 1] ?? chave} de ${a}` }
+const semHttps = (link: string) => link.replace(/^https?:\/\//, '')
+const PLANO = { start: 'Start', team: 'Team', master: 'Master' } as const
+const SITUACAO_CLIENTE: Record<MeuCliente['situacao'], { texto: string; classe: string }> = {
+  em_dia: { texto: 'Em dia', classe: 'ad-st--ok' },
+  atrasada: { texto: 'Atrasado', classe: 'ad-st--aviso' },
+  pausada: { texto: 'Pausado', classe: 'ad-st--aviso' },
+  cancelada: { texto: 'Cancelou', classe: 'ad-st--erro' },
+}
+type Aba = 'inicio' | 'clientes' | 'recebimentos'
+const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
+  { id: 'inicio', nome: 'Início', icone: 'grade' },
+  { id: 'clientes', nome: 'Clientes', icone: 'pessoas' },
+  { id: 'recebimentos', nome: 'Recebimentos', icone: 'moeda' },
+]
+
+export function Representante({ api }: { api: RepresentanteApi }) {
+  const [nome, setNome] = useState<string | null>(null)
+  const [situacao, setSituacao] = useState<SituacaoRep>('ativo')
+  const [carregando, setCarregando] = useState(api.logado())
+  const [aviso, setAviso] = useState('')
+  const [info, setInfo] = useState('')
+  // Link do e-mail de criar senha: o token vem no #hash. Lemos uma vez e apagamos do endereço.
+  const [recuperacao, setRecuperacao] = useState<{ token: string; vencido: boolean } | null>(() => {
+    const h = window.location.hash
+    const token = tokenDeRecuperacao(h)
+    return token || linkDeRecuperacaoComErro(h) ? { token, vencido: !token } : null
+  })
+  useEffect(() => {
+    if (recuperacao) window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  }, [recuperacao])
+  useEffect(() => {
+    if (recuperacao || !api.logado()) return
+    let vivo = true
+    api.eu().then((r) => {
+      if (!vivo) return
+      if (r.ok) { setNome(r.nome); setSituacao(r.situacao) } else setAviso(r.mensagem)
+      setCarregando(false)
+    })
+    return () => { vivo = false }
+  }, [api, recuperacao])
+
+  if (recuperacao) return <NovaSenha api={api} token={recuperacao.token} vencido={recuperacao.vencido} onVoltar={(msg) => { setRecuperacao(null); setInfo(msg) }} />
+  if (carregando) return <div className="ad-solo"><p role="status" className="ad-mute">Abrindo o seu painel…</p></div>
+  if (nome === null) return <Entrada api={api} aviso={aviso} info={info} onEntrou={(n, s) => { setNome(n); setSituacao(s); setInfo('') }} />
+  return <Painel api={api} nome={nome} situacao={situacao} onSair={() => { api.sair(); setNome(null); setAviso('') }} />
+}
+
+const Marca = () => <div className="ad-marca"><Monograma fundo="escuro" largura={40} altura={22} /><NomeAtlas fundo="escuro" largura={96} altura={14} /></div>
+
+function Entrada({ api, aviso, info: infoInicial, onEntrou }: { api: RepresentanteApi; aviso: string; info: string; onEntrou: (nome: string, situacao: SituacaoRep) => void }) {
+  const [email, setEmail] = useState('')
+  const [senha, setSenha] = useState('')
+  const [erro, setErro] = useState(aviso)
+  const [info, setInfo] = useState(infoInicial)
+  const [ocupado, setOcupado] = useState(false)
+
+  const pedirSenha = async () => {
+    setErro(''); setInfo(''); setOcupado(true)
+    const r = await api.recuperarSenha(email)
+    setOcupado(false)
+    if (r.ok) setInfo(MSG_SENHA_ENVIADA); else setErro(r.mensagem)
+  }
+  const confirmar = async (ev: FormEvent) => {
+    ev.preventDefault(); setErro(''); setInfo(''); setOcupado(true)
+    const r = await api.entrar(email, senha)
+    if (!r.ok) { setOcupado(false); setErro(r.mensagem); return }
+    const eu = await api.eu() // o servidor decide se é representante; se não for, a sessão já cai
+    setOcupado(false); setSenha('')
+    if (eu.ok) onEntrou(eu.nome, eu.situacao); else setErro(eu.mensagem)
+  }
+  return (
+    <div className="ad-solo">
+      <form className="ad-login" onSubmit={confirmar} noValidate>
+        <Marca />
+        <span className="ad-rotulo-lime">REPRESENTANTE</span>
+        <h1>Entrar no seu painel</h1>
+        <CampoFalado rotulo="Seu e-mail" type="email" autoComplete="email" valor={email} onChange={setEmail} placeholder="voce@exemplo.com.br" juntar={juntarFalaEmail} />
+        <CampoSenha id="rp-senha" rotulo="Senha" autoComplete="current-password" valor={senha} onChange={setSenha} />
+        {erro && <p role="alert" className="ad-erro">{erro}</p>}
+        {info && <p role="status" className="ad-info">{info}</p>}
+        <button type="submit" className="ad-botao ad-botao--lime" disabled={ocupado}>{ocupado ? 'Um instante…' : <>Entrar <Icone nome="seta" /></>}</button>
+        <button type="button" className="ad-link ad-link--centro" disabled={ocupado} onClick={pedirSenha}>Criar ou trocar a minha senha</button>
+        <p className="ad-mute2">É o seu primeiro acesso? Escreva o seu e-mail e toque em “Criar ou trocar a minha senha”. Você recebe um link no e-mail para escolher a senha. Use o mesmo e-mail do seu cadastro de representante.</p>
+      </form>
+    </div>
+  )
+}
+
+function NovaSenha({ api, token, vencido, onVoltar }: { api: RepresentanteApi; token: string; vencido: boolean; onVoltar: (aviso: string) => void }) {
+  const [senha, setSenha] = useState('')
+  const [conf, setConf] = useState('')
+  const [erro, setErro] = useState(vencido ? MSG_LINK_VENCIDO.replace('“Esqueci minha senha”', '“Criar ou trocar a minha senha”') : '')
+  const [ocupado, setOcupado] = useState(false)
+  const gravar = async (ev: FormEvent) => {
+    ev.preventDefault(); setErro('')
+    const falha = validarNovaSenha(senha, conf)
+    if (falha) { setErro(falha); return }
+    setOcupado(true)
+    const r = await api.definirNovaSenha(token, senha)
+    setOcupado(false)
+    if (!r.ok) { setErro(r.mensagem); return }
+    setSenha(''); setConf('')
+    onVoltar('Senha salva. Agora é só entrar.')
+  }
+  return (
+    <div className="ad-solo">
+      <form className="ad-login" onSubmit={gravar} noValidate>
+        <Marca />
+        <span className="ad-rotulo-lime">REPRESENTANTE</span>
+        <h1>Crie a sua senha</h1>
+        {!vencido && (
+          <>
+            <CampoSenha id="rp-nova-senha" rotulo="Senha nova" autoComplete="new-password" valor={senha} onChange={setSenha} />
+            <CampoSenha id="rp-nova-senha2" rotulo="Repita a senha nova" autoComplete="new-password" valor={conf} onChange={setConf} />
+            <p className="ad-mute">Use pelo menos 8 caracteres. Só você deve saber essa senha.</p>
+          </>
+        )}
+        {erro && <p role="alert" className="ad-erro">{erro}</p>}
+        {!vencido && <button type="submit" className="ad-botao ad-botao--lime" disabled={ocupado}>{ocupado ? 'Um instante…' : <>Salvar a minha senha <Icone nome="seta" /></>}</button>}
+        <button type="button" className="ad-link ad-link--centro" onClick={() => onVoltar('')}>Voltar para a entrada</button>
+      </form>
+    </div>
+  )
+}
+
+function Painel({ api, nome, situacao, onSair }: { api: RepresentanteApi; nome: string; situacao: SituacaoRep; onSair: () => void }) {
+  const [aba, setAba] = useState<Aba>('inicio')
+  const [p, setP] = useState<PainelDoRepresentante | null>(null)
+  const [erro, setErro] = useState('')
+  useEffect(() => {
+    let vivo = true
+    api.painel().then((r) => {
+      if (!vivo) return
+      if (r.ok) setP({ representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos }); else setErro(r.mensagem)
+    })
+    return () => { vivo = false }
+  }, [api])
+  const primeiroNome = nome.trim().split(/\s+/)[0]
+  return (
+    <div className="ad rp">
+      <aside className="ad-lateral">
+        <Marca />
+        <span className="ad-rotulo-lime">REPRESENTANTE</span>
+        <nav aria-label="Menu do representante">
+          {MENU.map((m) => (
+            <a key={m.id} href={`#/${m.id}`} className={`ad-item ${aba === m.id ? 'ad-item--ativo' : ''}`} aria-current={aba === m.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setAba(m.id) }}>
+              <Icone nome={m.icone} tamanho={20} /><span>{m.nome}</span>
+            </a>
+          ))}
+        </nav>
+        <div className="ad-eu"><span>{nome}</span><button type="button" className="ad-link" onClick={onSair}>Sair</button></div>
+      </aside>
+      <main className="ad-main">
+        {situacao === 'suspenso' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">Você está suspenso: o seu link não recebe vendas novas por enquanto. A sua carteira e os seus recebimentos continuam valendo.</p>}
+        {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. {p?.representante.recebe_ate ? `Você segue recebendo pelos clientes que trouxe até ${dia(p.representante.recebe_ate)}, com o percentual do dia da saída.` : ''}</p>}
+        {erro && <p role="alert" className="ad-erro">{erro}</p>}
+        {!p && !erro && <p role="status" className="ad-mute">Carregando a sua carteira…</p>}
+        {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">a sua carteira hoje</span></div>}
+        {p && aba === 'inicio' && <Inicio p={p} />}
+        {p && aba === 'clientes' && <Clientes p={p} />}
+        {p && aba === 'recebimentos' && <Recebimentos p={p} />}
+      </main>
+    </div>
+  )
+}
+
+function Inicio({ p }: { p: PainelDoRepresentante }) {
+  const r = p.representante
+  const [copiado, setCopiado] = useState(false)
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(r.link); setCopiado(true) } catch { setCopiado(false) }
+  }
+  return (
+    <>
+      <div className="ad-kpis" role="group" aria-label="Seu mês até agora">
+        <div className="ad-kpi"><span className="ad-kpi-nome">Você recebe neste mês</span><span className="ad-kpi-v">{reais(r.recebe_mes)}</span><span className="ad-mute2">{pct(r.faixa)} do valor líquido de {reais(r.liquido_mes)}</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Sua faixa neste mês</span><span className="ad-kpi-v">{pct(r.faixa)}</span><span className="ad-mute2">a carteira fechou o mês passado com {reais(r.fechou_mes_anterior)}</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Clientes na carteira</span><span className="ad-kpi-v">{r.clientes.toLocaleString('pt-BR')}</span><span className="ad-mute2">veja cada um em “Clientes”</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">A carteira faturou no mês</span><span className="ad-kpi-v">{reais(r.faturou_mes)}</span><span className="ad-mute2">valor cheio, até hoje</span></div>
+      </div>
+      {r.proxima && <p className="ad-aviso-msg">Faltam {reais(r.proxima.falta)} de faturamento neste mês para a sua faixa do mês que vem subir para {pct(r.proxima.faixa)}.</p>}
+      {!r.proxima && r.situacao !== 'desligado' && <p className="ad-aviso-msg">A sua carteira já está na faixa mais alta do programa.</p>}
+      <section className="ad-card" aria-label="Seu link de venda">
+        <span className="ad-rotulo">SEU LINK DE VENDA</span>
+        <p className="ad-p"><span className="ad-num">{semHttps(r.link)}</span> · código <span className="ad-num">{r.codigo}</span></p>
+        <div className="ad-linha">
+          <button type="button" className="ad-botao ad-botao--lime" onClick={copiar}>Copiar o meu link</button>
+          {copiado && <span role="status" className="ad-mute">Link copiado. Agora é só colar na conversa com o cliente.</span>}
+        </div>
+        <p className="ad-mute2">A venda só é sua pelo seu link: quem assina por ele entra na sua carteira sozinho. Quem compra direto no site, sem o link, não entra.</p>
+      </section>
+      <p className="ad-mute2">O faturamento bruto da carteira define a faixa. O percentual é aplicado sobre o valor líquido: o que os clientes pagaram, menos a taxa do meio de pagamento e as devoluções. A faixa de cada mês é a que a carteira fechou no mês anterior.</p>
+    </>
+  )
+}
+
+function Clientes({ p }: { p: PainelDoRepresentante }) {
+  return (
+    <>
+      <div className="ad-titulo"><h1>Clientes</h1><span className="ad-mute">quem está na sua carteira</span></div>
+      <section className="ad-card" aria-label="Clientes da sua carteira">
+        {p.clientes.length === 0 && <p className="ad-mute">Você ainda não tem clientes na carteira. Mande o seu link de venda: quem assinar por ele aparece aqui.</p>}
+        {p.clientes.length > 0 && <div className="ad-tabela ad-tabela--cart ad-tabela--cab" aria-hidden="true"><span>Cliente</span><span>Plano</span><span className="ad-dir">Rende para você no mês</span><span className="ad-dir">Situação</span></div>}
+        {p.clientes.map((c) => (
+          <div key={c.email} className="ad-tabela ad-tabela--cart" role="group" aria-label={c.nome}>
+            <span><b>{c.nome}</b><br /><span className="ad-mute2">{[c.email, [c.cidade, c.uf].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</span></span>
+            <span className="ad-mute">{c.plano ? `${PLANO[c.plano]} · ${c.ciclo ?? ''}` : 'sem plano'}</span>
+            <span className="ad-dir"><span className="rp-rot">Rende para você no mês</span><span className="ad-num">{reais(c.rende_mes)}</span></span>
+            <span className="ad-dir"><span className={`ad-st ${SITUACAO_CLIENTE[c.situacao].classe}`}>{SITUACAO_CLIENTE[c.situacao].texto}</span></span>
+          </div>
+        ))}
+        <p className="ad-mute2">Cliente atrasado ou que cancelou não rende enquanto não pagar. A carteira é do Atlas: você tem direito à participação, nas regras do programa.</p>
+      </section>
+    </>
+  )
+}
+
+function Recebimentos({ p }: { p: PainelDoRepresentante }) {
+  return (
+    <>
+      <div className="ad-titulo"><h1>Recebimentos</h1><span className="ad-mute">mês a mês</span></div>
+      <section className="ad-card" aria-label="Recebimentos mês a mês">
+        <div className="ad-tabela ad-tabela--cart ad-tabela--cab" aria-hidden="true"><span>Mês</span><span>Faixa</span><span className="ad-dir">Valor líquido da carteira</span><span className="ad-dir">Sua parte</span></div>
+        {p.recebimentos.map((m) => (
+          <div key={m.mes} className="ad-tabela ad-tabela--cart" role="group" aria-label={`${nomeDoMes(m.mes)}${m.fechado ? '' : ' (mês em andamento)'}`}>
+            <span><b>{nomeDoMes(m.mes)}</b><br /><span className="ad-mute2">{m.fechado ? 'mês fechado' : 'mês em andamento, até hoje'}</span></span>
+            <span><span className="rp-rot">Faixa</span><span className="ad-num">{pct(m.faixa)}</span></span>
+            <span className="ad-dir"><span className="rp-rot">Valor líquido da carteira</span><span className="ad-num">{reais(m.liquido)}</span></span>
+            <span className="ad-dir"><span className="rp-rot">Sua parte</span><span className="ad-num">{reais(m.valor)}</span></span>
+          </div>
+        ))}
+        <p className="ad-mute2">O pagamento é liberado uma vez por mês, depois que a nota fiscal do mês é conferida. Sem a nota, o valor fica guardado até ela chegar. O envio da nota por este painel ainda não está disponível.</p>
+      </section>
+    </>
+  )
+}

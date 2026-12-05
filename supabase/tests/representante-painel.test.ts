@@ -1,0 +1,137 @@
+// @vitest-environment node
+// M91 — Painel do representante (Luiz, 04 e 05/12/2026). Entra com e-mail e senha (o mesmo login do Atlas); o servidor decide
+// quem é representante pelo e-mail. Ele vê só a carteira dele: clientes (inclusive os atrasados, com e-mail), faixa e recebimentos.
+import { describe, expect, it } from 'vitest'
+import { lerEmailsAdmin } from '../functions/_shared/admin.ts'
+import { CONTA } from './helpers-pagamento.ts'
+import { chamar, comDoisClientes, JWT_ANA } from './helpers-portal.ts'
+
+const JWT_LUIZ = 'jwt-luiz'
+const JWT_MARINA = 'jwt-marina'
+const JWT_CAIO = 'jwt-caio'
+const MARINA = { nome: 'Marina Duarte', cidade: 'Belo Horizonte', uf: 'MG', email: 'marina@exemplo.com.br', telefone: '(31) 90000-0000', codigo: 'marina' }
+
+async function montar() {
+  const m = await comDoisClientes()
+  m.sessoes.set(JWT_LUIZ, { auth_user_id: 'auth-luiz', email: 'luiz@atlas.com' })
+  m.sessoes.set(JWT_MARINA, { auth_user_id: 'auth-marina', email: 'marina@exemplo.com.br' })
+  m.sessoes.set(JWT_CAIO, { auth_user_id: 'auth-caio', email: 'caio@exemplo.com.br' })
+  const logins: string[] = []
+  const falharLogin = { agora: false }
+  const admin = { ...m.deps, emailsAdmin: lerEmailsAdmin('luiz@atlas.com'), criarLoginRepresentante: async (email: string) => { if (falharLogin.agora) throw new Error('auth fora'); logins.push(email) } }
+  const bruto = (rota: string, corpo: object = {}, jwt: string | null = JWT_MARINA) => chamar(m.ctx({ admin }), rota, jwt, corpo)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const post = async (rota: string, corpo: object = {}, jwt: string | null = JWT_MARINA): Promise<any> => (await bruto(rota, corpo, jwt)).json()
+  const criar = async (dados: object = MARINA) => (await post('/admin/representantes/criar', dados, JWT_LUIZ)).representante
+  return { ...m, bruto, post, criar, logins, falharLogin }
+}
+
+describe('criar o representante já prepara o login dele', () => {
+  it('o servidor cria o login (sem senha) com o e-mail do representante e avisa que está pronto', async () => {
+    const m = await montar()
+    const r = await m.post('/admin/representantes/criar', MARINA, JWT_LUIZ)
+    expect(m.logins).toEqual(['marina@exemplo.com.br'])
+    expect(r.login_pronto).toBe(true)
+  })
+  it('se o login não pôde ser criado, o representante é criado do mesmo jeito e o admin fica sabendo', async () => {
+    const m = await montar()
+    m.falharLogin.agora = true
+    const r = await m.post('/admin/representantes/criar', MARINA, JWT_LUIZ)
+    expect(r.representante.codigo).toBe('marina')
+    expect(r.login_pronto).toBe(false)
+    expect(m.store.representantes).toHaveLength(1)
+  })
+})
+
+describe('preparar o login de novo (quando falhou na criação)', () => {
+  it('o admin pede de novo e o login é criado; cliente do portal não pode pedir', async () => {
+    const m = await montar()
+    m.falharLogin.agora = true
+    const rep = await m.criar()
+    m.falharLogin.agora = false
+    expect((await m.bruto('/admin/representantes/login', { id: rep.id }, JWT_ANA)).status).toBe(403)
+    expect(await m.post('/admin/representantes/login', { id: rep.id }, JWT_LUIZ)).toMatchObject({ login_pronto: true })
+    expect(m.logins).toEqual(['marina@exemplo.com.br'])
+    m.falharLogin.agora = true
+    expect(await m.post('/admin/representantes/login', { id: rep.id }, JWT_LUIZ)).toMatchObject({ login_pronto: false })
+  })
+})
+
+describe('quem entra no painel do representante', () => {
+  it('sem login 401; quem não é representante (cliente, ou mesmo o administrador) 403', async () => {
+    const m = await montar()
+    await m.criar()
+    expect((await m.bruto('/representante/eu', {}, null)).status).toBe(401)
+    for (const jwt of [JWT_ANA, JWT_LUIZ, JWT_CAIO]) {
+      const r = await m.bruto('/representante/painel', {}, jwt)
+      expect(r.status).toBe(403)
+      expect((await r.json()).erro).toBe('nao_representante')
+    }
+  })
+  it('o representante entra e recebe o próprio nome e situação', async () => {
+    const m = await montar()
+    await m.criar()
+    expect(await m.post('/representante/eu')).toMatchObject({ nome: 'Marina Duarte', email: 'marina@exemplo.com.br', situacao: 'ativo' })
+  })
+  it('suspenso e desligado continuam entrando (para ver a carteira e o que têm a receber)', async () => {
+    const m = await montar()
+    await m.criar()
+    Object.assign(m.store.representantes[0], { situacao: 'suspenso' })
+    expect((await m.post('/representante/eu')).situacao).toBe('suspenso')
+    Object.assign(m.store.representantes[0], { situacao: 'desligado', desligado_em: new Date('2026-11-01T12:00:00Z'), percentual_saida: 20 })
+    expect((await m.post('/representante/eu')).situacao).toBe('desligado')
+  })
+})
+
+describe('o que o representante vê', () => {
+  async function comCarteira() {
+    const m = await montar()
+    const marina = await m.criar()
+    const caio = await m.criar({ ...MARINA, nome: 'Caio Figueiredo', email: 'caio@exemplo.com.br', codigo: 'caio' })
+    for (const r of m.store.representantes) Object.assign(r, { criado_em: new Date('2026-08-10T12:00:00Z') })
+    Object.assign(m.store.clientes[0], { representante_id: marina.id, empresa: 'Loja da Ana', cidade: 'Contagem', uf: 'MG' })
+    Object.assign(m.store.clientes[1], { representante_id: caio.id, empresa: 'Oficina do Beto' })
+    Object.assign(m.store.licencas[0], { plano: 'team', ciclo: 'mensal' })
+    const pagar = (ref: string, valor: number, quando: string, taxa?: number) => m.store.gravarPagamento({ licenca_id: 'l1', conta_gateway_id: CONTA, tipo: 'mensalidade', valor, status: 'pago', gateway_ref: ref, gateway_pi: `pi_${ref}`, pago_em: new Date(quando), taxa_gateway: taxa })
+    await pagar('in_set', 1000, '2026-09-15T12:00:00Z', 40)
+    await pagar('in_out', 80000, '2026-10-15T12:00:00Z', 3000)
+    return { ...m, marina, caio }
+  }
+  it('início: carteira, faixa do mês, quanto recebe (sobre o líquido), link, código e quanto falta para a próxima faixa', async () => {
+    const m = await comCarteira() // novembro: Ana pagou R$ 4.800 (sem taxa lida); outubro fechou em R$ 80.000 → 22,5%
+    const r = await m.post('/representante/painel')
+    expect(r.representante).toMatchObject({ nome: 'Marina Duarte', codigo: 'marina', link: 'https://atlas-ia.app.br/r/marina', situacao: 'ativo', clientes: 1, faturou_mes: 4800, liquido_mes: 4800, fechou_mes_anterior: 80000, faixa: 22.5, recebe_mes: 1080 })
+    expect(r.representante.proxima).toEqual({ faixa: 22.5, falta: 70200 }) // com R$ 4.800 no mês, faltam R$ 70.200 para os R$ 75.000 (22,5% no mês que vem)
+  })
+  it('clientes: só os da carteira dele, com e-mail, cidade, plano, situação e quanto cada um rende', async () => {
+    const m = await comCarteira()
+    Object.assign(m.store.licencas[0], { status: 'atrasada' })
+    const r = await m.post('/representante/painel')
+    expect(r.clientes).toEqual([{ nome: 'Loja da Ana', email: 'ana@loja.com', cidade: 'Contagem', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'atrasada', pagou_mes: 4800, rende_mes: 1080 }])
+    expect(JSON.stringify(r)).not.toContain('Oficina do Beto')
+    expect(JSON.stringify(r)).not.toContain('beto@outra.com')
+  })
+  it('recebimentos: os últimos meses, do mais novo para o mais velho, cada um com a faixa que valia', async () => {
+    const m = await comCarteira()
+    const r = await m.post('/representante/painel')
+    expect(r.recebimentos.slice(0, 3)).toEqual([
+      { mes: '2026-11', faturou: 4800, liquido: 4800, faixa: 22.5, valor: 1080, fechado: false },
+      { mes: '2026-10', faturou: 80000, liquido: 77000, faixa: 20, valor: 15400, fechado: true }, // setembro fechou em R$ 1.000 → 20%
+      { mes: '2026-09', faturou: 1000, liquido: 960, faixa: 20, valor: 192, fechado: true },
+    ])
+    expect(r.recebimentos).toHaveLength(4) // de agosto (mês em que entrou) até novembro
+    expect(r.recebimentos[3]).toEqual({ mes: '2026-08', faturou: 0, liquido: 0, faixa: 20, valor: 0, fechado: true })
+  })
+  it('na faixa mais alta não existe "próxima"', async () => {
+    const m = await comCarteira()
+    await m.store.gravarPagamento({ licenca_id: 'l1', conta_gateway_id: CONTA, tipo: 'mensalidade', valor: 400000, status: 'pago', gateway_ref: 'in_big', gateway_pi: 'pi_big', pago_em: new Date('2026-11-10T12:00:00Z') })
+    expect((await m.post('/representante/painel')).representante.proxima).toBeNull()
+  })
+  it('um representante nunca recebe dados da carteira do outro', async () => {
+    const m = await comCarteira()
+    const r = await m.post('/representante/painel', {}, JWT_CAIO)
+    expect(r.representante.nome).toBe('Caio Figueiredo')
+    expect(r.clientes.map((c: { nome: string }) => c.nome)).toEqual(['Oficina do Beto'])
+    expect(JSON.stringify(r)).not.toContain('Loja da Ana')
+  })
+})
