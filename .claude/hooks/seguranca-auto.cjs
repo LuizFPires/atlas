@@ -13,9 +13,9 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-/** Consultas (só leitura) que o "Colocar no ar" faz no banco de verdade do cliente. */
+/** Consultas (só leitura) que o "Colocar no ar" faz no banco de verdade do cliente. Tabela que veio de extensão (mapas etc.) fica de fora. */
 const CONSULTAS = {
-  tabelas: "select c.relname as nome, c.relkind as tipo, c.relrowsecurity as rls, coalesce(array_to_string(c.reloptions, ','), '') as opcoes from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p', 'v') order by 1",
+  tabelas: "select c.relname as nome, c.relkind as tipo, c.relrowsecurity as rls, coalesce(array_to_string(c.reloptions, ','), '') as opcoes from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p', 'v') and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e') order by 1",
   politicas: "select tablename as tabela, policyname as nome, cmd, array_to_string(roles, ',') as papeis, coalesce(qual, '') as usando, coalesce(with_check, '') as conferindo from pg_policies where schemaname = 'public' order by 1, 2",
   baldes: 'select id, public as publico from storage.buckets order by 1',
 }
