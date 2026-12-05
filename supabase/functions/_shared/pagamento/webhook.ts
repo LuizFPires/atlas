@@ -1,6 +1,7 @@
 // Item 2 — webhook da Stripe do cliente: confirma pagamento e atualiza licença/pagamentos.
 // Ordem: conta → assinatura (corpo bruto) → idempotência por evento → tratamento. Falha ao tratar libera o evento
 // e devolve 500 para a Stripe reenviar. Eventos desconhecidos respondem 200 (não adianta reenviar).
+import { atribuirVenda } from '../representantes.ts'
 import type { Licenca, Pagamento, TipoPagamento } from '../tipos.ts'
 import { ErroRegra } from '../tipos.ts'
 import { verificarAssinaturaStripe } from './assinatura-stripe.ts'
@@ -123,6 +124,7 @@ async function sessaoPaga(d: DepsPagamento, contaId: string, s: Obj) {
   // Qual app pronto foi comprado (só prateleira, e só um segmento conhecido; senão nulo).
   const segmento = tipoProduto === 'prateleira' && (SEGMENTOS_PRATELEIRA as readonly string[]).includes(String(meta.atlas_segmento)) ? String(meta.atlas_segmento) : null
   const emailN = email.trim().toLowerCase()
+  const jaEra = await jaEraCliente(d, emailN)
   const { licenca } = await d.store.criarCompra({
     email: emailN,
     nome: str(s.customer_details?.name)?.split(' ')[0] ?? emailN.split('@')[0],
@@ -133,6 +135,7 @@ async function sessaoPaga(d: DepsPagamento, contaId: string, s: Obj) {
   })
   // Licença de outra conta (ou sem conta) para este e-mail: não grava nada nem mexe no estado dela.
   if (licenca.conta_gateway_id !== contaId) throw new ErroRegra('conta_divergente', 'Esse e-mail já tem uma licença comprada por outra conta de pagamento. Use outro e-mail ou a Ajuda do Atlas para juntar as compras.', 409)
+  if (!jaEra) await atribuirVenda(d, licenca.cliente_id, meta.atlas_rep)
   // M31: o idioma nasce na compra e não muda mais (quem comprou em dólar usa o Atlas em inglês).
   if (mercado === 'us' && licenca.idioma !== 'en') { await d.store.definirIdiomaLicenca(licenca.id, 'en'); licenca.idioma = 'en' }
   // gravarPagamento é atômico (upsert condicional: nunca sobrescreve 'estornado') e devolve o estado anterior.
@@ -159,6 +162,13 @@ async function sessaoPaga(d: DepsPagamento, contaId: string, s: Obj) {
   if (licenca.status !== 'ativa') await sairDoAtraso(d, licenca)
 }
 
+/** M89: quem já tinha licença paga antes desta compra não muda de carteira por comprar de novo com o link de alguém. Teste grátis não conta. */
+async function jaEraCliente(d: DepsPagamento, email: string): Promise<boolean> {
+  const c = await d.store.clientePorEmail(email)
+  const l = c ? await d.store.licencaDoCliente(c.id) : null
+  return !!l && l.tipo !== 'cortesia'
+}
+
 /** Planos (Luiz, 28/11/2026): a contratação é a própria assinatura. Pagou o 1º mês (ou o ano) → licença ativa com o plano. */
 async function assinaturaContratada(d: DepsPagamento, contaId: string, s: Obj) {
   const meta = (s.metadata ?? {}) as Obj
@@ -172,8 +182,10 @@ async function assinaturaContratada(d: DepsPagamento, contaId: string, s: Obj) {
   if (!email) throw new ErroRegra('sessao_incompleta', 'Não achamos o pagamento desta compra. Volte pela página de pagamento; se já pagou, espere 1 minuto e recarregue.', 400)
   const emailN = email.trim().toLowerCase()
   const agora = d.agora()
+  const jaEra = await jaEraCliente(d, emailN)
   const { licenca } = await d.store.criarCompra({ email: emailN, nome: str(s.customer_details?.name)?.split(' ')[0] ?? emailN.split('@')[0], valor: reais(s.amount_total), conta_gateway_id: contaId, gateway_cliente_ref: idDe(s.customer), agora })
   if (licenca.conta_gateway_id !== contaId) throw new ErroRegra('conta_divergente', 'Esse e-mail já tem uma licença comprada por outra conta de pagamento. Use outro e-mail ou a Ajuda do Atlas para juntar as compras.', 409)
+  if (!jaEra) await atribuirVenda(d, licenca.cliente_id, meta.atlas_rep)
   if (mercado === 'us' && licenca.idioma !== 'en') { await d.store.definirIdiomaLicenca(licenca.id, 'en'); licenca.idioma = 'en' }
   await d.store.definirPlanoLicenca(licenca.id, plano, ciclo)
   await d.store.atualizarLicencaSe(licenca.id, { status: 'ativa', gateway_assinatura_ref: idDe(s.subscription), gateway_cliente_ref: idDe(s.customer) ?? licenca.gateway_cliente_ref, mensalidade_encerra_em: null, cancelada_em: null, pausa_prevista_em: null, avisos_atraso: 0 }, {})

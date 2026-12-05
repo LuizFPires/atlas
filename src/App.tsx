@@ -1,3 +1,4 @@
+import { guardarLinkDoRepresentante } from './web/representante-link'
 import { VerPrototipo } from './web/VerPrototipo'
 import { ConviteTeste } from './web/ConviteTeste'
 import { lazy, Suspense, useEffect, useState } from 'react'
@@ -66,7 +67,9 @@ function PaginaVendas({ idioma = 'pt' }: { idioma?: Idioma }) {
 export default function App() {
   // Dentro do app desktop (Electron) o endereço é um arquivo; ?desktop=1 simula isso no navegador (modo fixture).
   if (noAppDesktop() || new URLSearchParams(window.location.search).has('desktop')) return <AppDesktop />
-  const caminho = window.location.pathname.replace(/\/+$/, '') || '/'
+  let caminho = window.location.pathname.replace(/\/+$/, '') || '/'
+  // M89: link do representante (/r/<código>). Guarda o código neste aparelho e mostra a página de vendas.
+  if (guardarLinkDoRepresentante(caminho)) { window.history.replaceState(null, '', '/'); caminho = '/' }
   if (caminho.startsWith('/app')) return <Aplicativo />
   // A Stripe devolve o comprador em /compra/sucesso; /comecar é o endereço público do cadastro.
   if (caminho === '/comecar' || caminho === '/compra/sucesso') return <Cadastro onEnviar={enviarCadastro} onCorrigir={corrigirEmail} />

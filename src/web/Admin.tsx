@@ -8,9 +8,10 @@ import type { AdminApi, CasoPolitica, DecisaoPolitica, PainelPolitica, PainelTra
 import { FILTROS, filtrarClientes, fluxoPorMes, indicadoresGerenciais, type FiltroConta } from './admin-calc'
 import { LegendaMapa, MapaBrasil, nomeUf, resumirMapa, textoUf } from './AdminMapa'
 import { NOME_REGIAO } from './mapa-brasil'
+import { Representantes } from './AdminRepresentantes'
 import './admin.css'
 
-type Aba = 'geral' | 'caixa' | 'acoes' | 'radar' | 'politica' | 'travas' | 'consumo' | 'mapa' | 'entregas'
+type Aba = 'geral' | 'caixa' | 'acoes' | 'radar' | 'politica' | 'travas' | 'consumo' | 'mapa' | 'representantes' | 'entregas'
 const MENU: { id: Aba; nome: string; icone: NomeIcone }[] = [
   { id: 'geral', nome: 'Visão geral', icone: 'brilho' },
   { id: 'caixa', nome: 'Fluxo de caixa', icone: 'moeda' },
@@ -20,6 +21,7 @@ const MENU: { id: Aba; nome: string; icone: NomeIcone }[] = [
   { id: 'travas', nome: 'Travas', icone: 'relogio' },
   { id: 'consumo', nome: 'Consumo', icone: 'raio' },
   { id: 'mapa', nome: 'Mapa', icone: 'mapa' },
+  { id: 'representantes', nome: 'Representantes', icone: 'pessoas' },
   { id: 'entregas', nome: 'Marca d’água', icone: 'pasta' },
 ]
 
@@ -238,6 +240,7 @@ function Painel({ api, email, onSair }: { api: AdminApi; email: string; onSair: 
         {aba === 'travas' && <Travas api={api} />}
         {aba === 'consumo' && <Consumo api={api} />}
         {aba === 'mapa' && <Mapa api={api} />}
+        {aba === 'representantes' && <Representantes api={api} />}
         {aba === 'entregas' && <Entregas api={api} />}
       </main>
     </div>

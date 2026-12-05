@@ -74,6 +74,8 @@
 //   ocorrenciasAbertas         SELECT ocorrencias_admin WHERE NOT resolvida ORDER BY criada_em DESC LIMIT n
 //   resolverOcorrencia         UPDATE ocorrencias_admin SET resolvida,resolvida_por,resolvida_em WHERE id AND NOT resolvida RETURNING id
 //   entregasRecentes/DaLicenca/PorMarca   SELECT entregas_kit (licenca_id,obra_id,marca_dagua,baixado_em) ORDER BY baixado_em DESC
+//   listarRepresentantes / criarRepresentante / atualizarRepresentante   SELECT / INSERT / UPDATE representantes (0052)
+//   ligarRepresentante         UPDATE clientes SET representante_id,representante_codigo,representante_origem,representante_ligado_em WHERE id (0052)
 //   salvarConviteTeste / conviteTeste* / registrarTestador / testadoresDoConvite   lojas_convites e lojas_testadores (0032)
 //   registrarConsumos / consumosRecentes / apagarConsumosAntes   UPSERT (ignora repetida) / SELECT / DELETE consumo_obras (0046)
 //   registrarTravas / travasRecentes / apagarTravasAntes   UPSERT (ignora repetida) / SELECT / DELETE travas_obras (0045)
@@ -136,7 +138,7 @@ async function ler(mk: () => any, limite = Infinity): Promise<any[]> {
 }
 
 // Colunas lidas (só o que o servidor precisa).
-const C_CLIENTE = 'id,email_compra,nome_tratamento,empresa,ramo,cadastro_em,auth_user_id,excluido_em,cidade,uf'
+const C_CLIENTE = 'id,email_compra,nome_tratamento,empresa,ramo,cadastro_em,auth_user_id,excluido_em,cidade,uf,representante_id,representante_codigo,representante_origem,representante_ligado_em'
 const C_LICENCA = 'id,cliente_id,status,pausa_prevista_em,troca_liberada_em,comprada_em,avisos_atraso,conta_gateway_id,gateway_cliente_ref,gateway_assinatura_ref,mensalidade_encerra_em,tipo,origem,validade_em,cancelada_em,bloqueada_em,bloqueio_motivo'
 const C_ATIVACAO = 'id,licenca_id,computador_hash,token_hash,ativo,ativado_em,desativado_em'
 const C_ATIVACAO_ADMIN = 'id,licenca_id,computador_hash,ativo,ativado_em,desativado_em'
@@ -144,7 +146,7 @@ const C_PAGAMENTO = 'licenca_id,conta_gateway_id,tipo,valor,status,gateway_ref,g
 const C_ENTREGA = 'licenca_id,obra_id,marca_dagua,baixado_em'
 const C_OCORRENCIA = 'id,cliente_id,tipo,descricao,autor,resolvida,criada_em,resolvida_por,resolvida_em,chave'
 
-const cliente = (r: any) => r && { id: r.id, email_compra: r.email_compra, nome_tratamento: r.nome_tratamento, empresa: r.empresa, ramo: r.ramo, cadastro_em: dt(r.cadastro_em), auth_user_id: r.auth_user_id, excluido_em: dt(r.excluido_em), cidade: r.cidade ?? null, uf: r.uf ?? null }
+const cliente = (r: any) => r && { id: r.id, email_compra: r.email_compra, nome_tratamento: r.nome_tratamento, empresa: r.empresa, ramo: r.ramo, cadastro_em: dt(r.cadastro_em), auth_user_id: r.auth_user_id, excluido_em: dt(r.excluido_em), cidade: r.cidade ?? null, uf: r.uf ?? null, representante_id: r.representante_id ?? null, representante_codigo: r.representante_codigo ?? null, representante_origem: r.representante_origem ?? null, representante_ligado_em: dt(r.representante_ligado_em) }
 const licenca = (r: any) => r && {
   id: r.id, cliente_id: r.cliente_id, status: r.status, pausa_prevista_em: dt(r.pausa_prevista_em), troca_liberada_em: dt(r.troca_liberada_em),
   comprada_em: dt(r.comprada_em), avisos_atraso: r.avisos_atraso ?? 0, conta_gateway_id: r.conta_gateway_id ?? null,
@@ -160,6 +162,8 @@ const codigo = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, finalidade
 const link = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, token_hash: r.token_hash, expira_em: new Date(r.expira_em), usado_em: dt(r.usado_em) }
 const troca = (r: any) => ({ licenca_id: r.licenca_id, de_hash: r.de_hash, para_hash: r.para_hash ?? null, feita_em: new Date(r.feita_em), por_admin: r.por_admin })
 const conviteTeste = (r: any) => ({ codigo: r.codigo, licenca_id: r.licenca_id, obra_id: r.obra_id, app_nome: r.app_nome, grupo_url: r.grupo_url, optin_url: r.optin_url, criado_em: new Date(r.criado_em) })
+const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida'
+const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida) })
 const C_CONVITE = 'codigo,licenca_id,obra_id,app_nome,grupo_url,optin_url,criado_em'
 const eventoPolitica = (r: any) => ({ licenca_id: r.licenca_id, obra_id: r.obra_id, onde: r.onde, texto: r.texto, criado_em: new Date(r.criado_em) })
 const situacaoPolitica = (r: any) => ({ licenca_id: r.licenca_id, obra_id: r.obra_id, situacao: r.situacao, desde: new Date(r.desde), decidido_por: r.decidido_por ?? null })
@@ -523,6 +527,24 @@ export function criarStoreSupabase() {
     async conviteTesteDaObra(licencaId: string, obraId: string) { const l = await ler(() => t('lojas_convites').select(C_CONVITE).eq('licenca_id', licencaId).eq('obra_id', obraId), 1); return l[0] ? conviteTeste(l[0]) : null },
     async registrarTestador(x: any) { ok(await t('lojas_testadores').insert({ codigo: x.codigo, nome: x.nome, entrou_em: iso(x.entrou_em) }), 'registrarTestador') },
     async testadoresDoConvite(codigo: string) { return (await ler(() => t('lojas_testadores').select('codigo,nome,entrou_em').eq('codigo', codigo).order('entrou_em').order('id'), 500)).map((r: any) => ({ codigo: r.codigo, nome: r.nome, entrou_em: new Date(r.entrou_em) })) },
+    async listarRepresentantes() { return (await ler(() => t('representantes').select(C_REP).order('criado_em').order('id'), 2000)).map(representante) },
+    async criarRepresentante(r: any) {
+      const x = await t('representantes').insert({ nome: r.nome, cidade: r.cidade, uf: r.uf, email: r.email, telefone: r.telefone, codigo: r.codigo, criado_em: iso(r.criado_em) }).select(C_REP).single()
+      if (x.error?.code === '23505') return /email/i.test(`${x.error.message ?? ''} ${x.error.details ?? ''}`) ? 'email_em_uso' : 'codigo_em_uso'
+      return representante(ok(x, 'criarRepresentante'))
+    },
+    async atualizarRepresentante(id: string, set: any) {
+      const campos: Record<string, unknown> = {}
+      if (set.situacao !== undefined) campos.situacao = set.situacao
+      if (set.suspenso_em !== undefined) campos.suspenso_em = set.suspenso_em ? iso(set.suspenso_em) : null
+      if (set.desligado_em !== undefined) campos.desligado_em = set.desligado_em ? iso(set.desligado_em) : null
+      if (set.percentual_saida !== undefined) campos.percentual_saida = set.percentual_saida
+      const x = ok(await t('representantes').update(campos).eq('id', id).select(C_REP).maybeSingle(), 'atualizarRepresentante')
+      return x ? representante(x) : null
+    },
+    async ligarRepresentante(clienteId: string, l: any) {
+      ok(await t('clientes').update({ representante_id: l.representante_id, representante_codigo: l.codigo, representante_origem: l.origem, representante_ligado_em: l.quando ? iso(l.quando) : null }).eq('id', clienteId), 'ligarRepresentante')
+    },
     async entregasPorMarca(marca: string) { return (await ler(() => t('entregas_kit').select(C_ENTREGA).eq('marca_dagua', marca).order('baixado_em', { ascending: false }).order('id'))).map(entrega) },
   }
 }

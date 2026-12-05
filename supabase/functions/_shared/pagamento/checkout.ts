@@ -1,6 +1,7 @@
 // Item 1 — Checkout + Billing na conta Stripe DO CLIENTE.
 // Implantação: pagamento único, Pix + cartão. Mensalidade: assinatura recorrente (cartão; a Stripe
 // ainda não cobra Pix em modo assinatura). O dinheiro cai direto na conta do cliente.
+import { limparCodigo } from '../representantes.ts'
 import { ErroRegra } from '../tipos.ts'
 import { documentoBR } from '../documento.ts'
 import { cicloDe, type DepsPagamento, type Mercado, mercadoDe, planoDe, PRECOS_USD, planoDoTipo, SEGMENTOS_PRATELEIRA, type SegmentoPrateleira, VALOR_MENSALIDADE, valorDoPlano } from './config.ts'
@@ -36,6 +37,8 @@ export interface PedidoCheckout {
   licenca_id?: string
   /** LGPD: versão dos Termos/Política que o comprador aceitou. Obrigatória na implantação (sem aceite, sem pagamento). */
   aceite_termos_versao?: string
+  /** M89: código do representante que trouxe o comprador (do link /r/<código>). Fora do formato é ignorado: nunca trava a compra. */
+  representante?: string
   /** 'app' = compra feita de dentro do Atlas instalado: o retorno vai para /compra/pelo-app (sem cadastro de novo). */
   origem?: 'app'
   /** M31: 'us' = compra em dólar (página em inglês). Ausente ou desconhecido = Brasil, em real. */
@@ -65,6 +68,8 @@ export async function criarCheckout(d: DepsPagamento, p: PedidoCheckout): Promis
   const mercado = mercadoDe(p.mercado)
   const base = { ...urlsDeRetorno(conta.base_retorno, p.tipo === 'implantacao' || p.tipo === 'assinatura' ? p.origem : undefined, mercado), locale: mercado === 'us' ? 'en' : 'pt-BR', branding_settings: MARCA_CHECKOUT }
   if (mercado === 'us') meta.atlas_mercado = 'us'
+  const rep = limparCodigo(p.representante)
+  if (rep && p.tipo !== 'mensalidade') meta.atlas_rep = rep
 
   // Planos (Luiz, 28/11/2026): sem implantação. A contratação já é a assinatura (1º mês ou 1º ano pago na hora); a licença
   // nasce no webhook, igual à compra de antes. Assinatura na Stripe é só cartão (Pix não cobra em modo assinatura).

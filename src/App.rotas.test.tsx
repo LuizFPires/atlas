@@ -14,3 +14,11 @@ test('/compra/pelo-app/cancelada avisa que nada foi cobrado', () => {
   abrir('/compra/pelo-app/cancelada')
   expect(screen.getByRole('heading', { name: 'Nada foi cobrado.' })).toBeInTheDocument()
 })
+
+test('/r/<código> guarda o código do representante neste aparelho e mostra a página de vendas', () => {
+  localStorage.clear()
+  abrir('/r/MARINA')
+  expect(localStorage.getItem('atlas.representante')).toBe('marina')
+  expect(window.location.pathname).toBe('/')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sem saber programar')
+})
