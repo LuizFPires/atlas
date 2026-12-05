@@ -200,3 +200,37 @@ describe('designer: design system completo, legível e cobrado depois', () => {
     expect(t).toMatch(/44px/)
   })
 })
+
+// Revisão agente a agente (Luiz, 05/12/2026) — 2. escritor: o projeto da obra, escrito sozinho antes da primeira etapa.
+describe('escritor: projeto da obra', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const construir = () => fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+
+  test('o escritor sabe escrever o projeto.md da obra do Atlas, em português simples, com as quatro partes', () => {
+    const t = agente('escritor')
+    expect(t).toMatch(/## Modo projeto da obra/)
+    for (const re of [/projeto\.md/, /## O que o sistema guarda/, /## Quem pode ver e mudar/, /## Regras/, /\*\*R1\.\*\*/, /Exemplo:/, /## O que cada tela usa/, /docs\/seguranca\.json/, /não invente/i, /120 linhas/]) expect(t).toMatch(re)
+  })
+
+  test('a /construir manda escrever o projeto antes da primeira etapa, sem perguntar nada ao cliente', () => {
+    const t = construir()
+    expect(t).toMatch(/### Projeto da obra/)
+    expect(t).toMatch(/`escritor`/)
+    expect(t).toMatch(/projeto\.md/)
+    expect(t).toMatch(/sem perguntar|não pergunte/i)
+    expect(t.indexOf('### Projeto da obra')).toBeLessThan(t.indexOf('### Etapa 1'))
+  })
+
+  test('quem constrói lê o projeto, segue os nomes dele e transforma cada regra em teste', () => {
+    const t = agente('implementador')
+    expect(t).toMatch(/projeto\.md/)
+    expect(t).toMatch(/cada regra \(R1, R2/i)
+    expect(t).toMatch(/atualize o `projeto\.md`/)
+  })
+
+  test('o qa confere as entregas da etapa e as regras do projeto', () => {
+    const t = agente('qa')
+    expect(t).toMatch(/projeto\.md/)
+    expect(t).toMatch(/regra.*sem teste/i)
+  })
+})

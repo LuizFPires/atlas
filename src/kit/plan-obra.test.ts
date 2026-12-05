@@ -9,7 +9,7 @@ interface Leitor { lerPlano(raiz: string): { milestones: unknown[]; tarefas: num
 
 test('o PLAN gerado pelo Atlas (montarPlanMd) passa na validação', () => {
   const r = validarPlanNovo(montarPlanMd('Agenda da Barbearia do Zé', ETAPAS_EXEMPLO))
-  expect(r).toMatchObject({ ok: true, milestones: 8, tarefas: 24, erros: [] })
+  expect(r).toMatchObject({ ok: true, milestones: 8, tarefas: 31, erros: [] })
 })
 
 test('o validador e o leitor do painel concordam sobre quantos milestones e tarefas existem', async () => {
@@ -36,7 +36,7 @@ test.each([
   ['sem fonte da verdade', BOM.replace('Fonte da verdade: prototipo/ (aprovado pelo cliente)', '')],
   ['milestone sem peso', BOM.replace(/^peso: 2\r?\n/m, '')],
   ['peso fora de 1 a 3', BOM.replace('peso: 2', 'peso: 9')],
-  ['sem spec', BOM.replace('spec: regras.md, telas.md\n', '')],
+  ['sem spec', BOM.replace('spec: projeto.md, regras.md, telas.md\n', '')],
   ['sem tela', BOM.replace('tela: \n', '')],
   ['sem Notas', BOM.replace('Notas:\n', '')],
   ['numeração fora de ordem', BOM.replace('## Milestone 2', '## Milestone 5')],
@@ -50,8 +50,8 @@ test.each([
 })
 
 test('plano novo não pode vir com tarefa já marcada', () => {
-  expect(validarPlanNovo(BOM.replace('- [ ] Construir', '- [x] Construir')).ok).toBe(false)
-  expect(validarPlanObra(BOM.replace('- [ ] Construir', '- [x] Construir')).ok).toBe(true)
+  expect(validarPlanNovo(BOM.replace('- [ ] ', '- [x] ')).ok).toBe(false)
+  expect(validarPlanObra(BOM.replace('- [ ] ', '- [x] ')).ok).toBe(true)
 })
 
 test('o início da obra (fixture) só aceita etapas que geram PLAN válido', async () => {

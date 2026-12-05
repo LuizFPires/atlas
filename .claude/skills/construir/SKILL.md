@@ -51,6 +51,12 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 
 ## 2. As quatro etapas
 
+### Projeto da obra (uma vez, antes da primeira etapa)
+Se o PLAN cita `projeto.md` em `spec:` e o arquivo `projeto.md` ainda não existe na pasta da obra, escreva-o **antes** de planejar o primeiro milestone pendente. É o projeto no papel antes de levantar parede: cada etapa é feita por uma turma de memória limpa, e sem ele cada uma deduz os dados e as regras de novo, com nomes diferentes.
+1. Na base, chame o subagente `escritor`: `Modo projeto da obra. Escreva projeto.md a partir de prototipo/relato.md, telas.md, regras.md, design-system.md e do PLAN.md.`
+2. Com o arquivo pronto: `git add projeto.md docs/seguranca.json` (o que existir) e commit `docs: projeto da obra`, na base. Siga para a Etapa 1.
+Faça isso sozinho, sem perguntar nada ao cliente e sem esperar aprovação: ele lê o projeto se quiser, pelo Atlas. Se o `escritor` falhar duas vezes, registre em `Notas:` do primeiro milestone e siga sem o projeto (a obra não para por causa dele). PLAN que não cita `projeto.md` (obra antiga): não escreva.
+
 ### Etapa 1 — Planejar (você)
 0. **Livro de ocorrências**: rode `node .claude/hooks/ocorrencias.cjs vencidas`. Se listar alguma, chame o subagente `plantonista` com `confira as ocorrências vencidas` antes de seguir. Depois rode `node .claude/hooks/ocorrencias.cjs bloqueia MN`: as tarefas que dependem de ocorrência aberta **ficam fora** dos itens deste ciclo (seção "Bloqueios externos"). Se o milestone inteiro depender, pule para o próximo milestone que não dependa, e diga por quê.
 1. Leia `CLAUDE.md` e **só o bloco do milestone** (`progresso.cjs --milestone N`). Não abra SPEC nem código: isso é trabalho do implementador.

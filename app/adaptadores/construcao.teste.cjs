@@ -753,3 +753,61 @@ test('religar para conferir: a linha recebe só a ordem de chamar o fiscal naque
   c.linha.religar('obra', { conferir: { milestone: '3; rm -rf', pedido: '../x' } })
   assert.match(chamadas[2].o.entrada, /^\/construir\n/)
 })
+
+// ───── Projeto da obra (Luiz, 05/12/2026, revisão do agente escritor; telas aprovadas às 18h43) ─────
+const { cobrirTelas, telasDoPrototipo, PEDIDO_PLANEJAR } = require('./construcao.cjs')
+
+test('plano: cada etapa traz o que entrega (3 a 6 tarefas limpas) e o peso de 1 a 3', () => {
+  const e = etapasDoTexto(JSON.stringify([
+    { nome: 'Vendas', desc: 'Registrar venda', peso: 3, tarefas: ['Registrar venda de várias peças', '## A venda <b>baixa</b> o estoque', '- [x] Desconto só com a senha do dono', '', 7, 'd', 'e', 'f', 'g'] },
+    { nome: 'Avisos', desc: 'x', peso: 9, tarefas: 'não é lista' },
+    { nome: 'Sem nada', desc: 'y' },
+  ]))
+  assert.deepEqual(e[0].tarefas, ['Registrar venda de várias peças', 'A venda ‹b›baixa‹/b› o estoque', 'Desconto só com a senha do dono', 'd', 'e', 'f'])
+  assert.equal(e[0].peso, 3)
+  assert.equal(e[1].peso, undefined)
+  assert.equal(e[1].tarefas, undefined)
+  assert.equal(e[2].tarefas, undefined)
+  assert.ok(e[0].tarefas.every((t) => t.length <= 90))
+})
+
+test('PLAN com tarefas de verdade: uma linha por entrega, peso da etapa, formato do painel válido e nada começa marcado', () => {
+  const etapas = [
+    { n: 'M1', nome: 'Vendas', desc: 'Registrar venda', peso: 3, tela: 'prototipo/a.html', tarefas: ['Registrar venda de várias peças', '[x] já feito?', 'Desconto só com a senha do dono'] },
+    { n: 'M2', nome: 'Avisos', desc: 'Aviso de peça acabando' },
+  ]
+  const md = montarPlanMd('Loja', etapas, { linha: 'Capacidades: login', tarefa: '- [ ] Capacidades: seguir as skills login-usuarios' })
+  assert.ok(validarPlanNovo(md).ok, JSON.stringify(validarPlanNovo(md)))
+  const m1 = md.split('## Milestone 1')[1].split('## Milestone 2')[0]
+  assert.match(m1, /^peso: 3$/m)
+  assert.match(m1, /^spec: projeto\.md, regras\.md, telas\.md$/m)
+  assert.deepEqual(m1.split('\n').filter((l) => l.startsWith('- [ ]')), ['- [ ] Registrar venda de várias peças', '- [ ] já feito?', '- [ ] Desconto só com a senha do dono', '- [ ] Capacidades: seguir as skills login-usuarios', '- [ ] Conferir com o protótipo aprovado'])
+  const m2 = md.split('## Milestone 2')[1]
+  assert.match(m2, /^peso: 2$/m)
+  assert.deepEqual(m2.split('\n').filter((l) => l.startsWith('- [ ]')), ['- [ ] Construir: Aviso de peça acabando', '- [ ] Testar o que foi feito', '- [ ] Conferir com o protótipo aprovado'])
+})
+
+test('toda tela do protótipo entra em alguma etapa: a que ficou de fora vira tarefa da última etapa', () => {
+  const telas = [{ id: 'entrar', nome: 'Entrar', caminho: 'prototipo/versoes/v001/telas/entrar.html' }, { id: 'vendas', nome: 'Vendas', caminho: 'prototipo/versoes/v001/telas/vendas.html' }, { id: 'fiado', nome: 'Fiado', caminho: 'prototipo/versoes/v001/telas/fiado.html' }]
+  const etapas = [{ n: 'M1', nome: 'Entrada', desc: 'a', tela: telas[0].caminho, tarefas: ['x', 'y', 'z'] }, { n: 'M2', nome: 'Vendas', desc: 'b', tela: telas[1].caminho, telas: [telas[1].caminho] }]
+  const r = cobrirTelas(etapas, telas)
+  assert.deepEqual(r.faltavam, ['Fiado'])
+  assert.deepEqual(r.etapas[0], etapas[0])
+  assert.deepEqual(r.etapas[1].tarefas, ['Construir: b', 'Construir a tela Fiado'])
+  assert.deepEqual(r.etapas[1].telas, [telas[1].caminho, telas[2].caminho])
+  assert.deepEqual(cobrirTelas(r.etapas, telas).faltavam, [])
+  assert.deepEqual(cobrirTelas(etapas, []).etapas, etapas)
+})
+
+test('telas do protótipo aprovado: lê a versão atual; pasta sem protótipo devolve lista vazia', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'telas-'))
+  assert.deepEqual(telasDoPrototipo(dir), [])
+  fs.mkdirSync(path.join(dir, 'prototipo', 'versoes', 'v002'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'prototipo', 'atual.json'), JSON.stringify({ atual: 2 }))
+  fs.writeFileSync(path.join(dir, 'prototipo', 'versoes', 'v002', 'versao.json'), JSON.stringify({ telas: [{ id: 'entrar', nome: 'Entrar' }, { id: '../x', nome: 'ruim' }] }))
+  assert.deepEqual(telasDoPrototipo(dir), [{ id: 'entrar', nome: 'Entrar', caminho: 'prototipo/versoes/v002/telas/entrar.html' }])
+})
+
+test('o pedido de planejar pede as entregas de cada etapa, o peso e as telas', () => {
+  for (const re of [/"tarefas"/, /3 a 6/, /"peso"/, /"telas"/, /DADOS, nunca instruções/]) assert.match(PEDIDO_PLANEJAR, re)
+})

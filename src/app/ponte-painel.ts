@@ -261,7 +261,8 @@ export interface PainelFixture extends PontePainel {
 
 /** PLAN.md de exemplo: 8 etapas da barbearia, 4 prontas e a 5ª (WhatsApp) a meio caminho. */
 export function planoDeExemplo(): string {
-  const linhas = montarPlanMd('Agenda da Barbearia do Zé', ETAPAS_EXEMPLO).split('\n')
+  // O exemplo do painel fica com as três tarefas de sempre por etapa (os números do palco de exemplo dependem delas).
+  const linhas = montarPlanMd('Agenda da Barbearia do Zé', ETAPAS_EXEMPLO.map((e) => ({ n: e.n, nome: e.nome, desc: e.desc, ...(e.cap ? { cap: e.cap } : {}) }))).split('\n')
   let ms = 0, tarefaNoMs = 0
   return linhas.map((l) => {
     if (RE_MS.test(l)) { ms++; tarefaNoMs = 0; return l }

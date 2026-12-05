@@ -241,3 +241,21 @@ test('o que o sistema vai ter: desligar o pagamento tira a etapa dele e começa 
   expect(construcao.iniciadas[0].plan).not.toMatch(/Pagamento online/)
   expect(construcao.iniciadas[0].plan).toMatch(/^## Milestone 7 — Publicação$/m)
 })
+
+// Projeto da obra (Luiz, 05/12/2026, telas aprovadas às 18h43): cada etapa mostra o que entrega; a espera ganha um passo.
+test('cada etapa mostra o que ela entrega, em lista; etapa sem entregas (plano antigo) continua só com a frase', async () => {
+  montar()
+  const m1 = (await screen.findByText('Base e login')).closest('.at-apr__etapa') as HTMLElement
+  const entregas = within(m1).getByRole('list', { name: 'O que a etapa Base e login entrega' })
+  expect(within(entregas).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['O dono entra com e-mail e senha', 'O barbeiro entra e vê só a agenda dele', 'Esqueci a senha funciona'])
+  const m8 = screen.getByText('Publicação').closest('.at-apr__etapa') as HTMLElement
+  expect(within(m8).queryByRole('list')).not.toBeInTheDocument()
+})
+
+test('a espera do plano mostra o passo novo "Escrevendo o que cada etapa entrega"', async () => {
+  const c = criarConstrucaoFixture()
+  montar({ ...c, planejar: () => new Promise(() => {}) })
+  const espera = await screen.findByRole('status', { name: 'O Atlas está montando o plano da obra' })
+  expect(within(espera).getByText('Escrevendo o que cada etapa entrega')).toBeInTheDocument()
+  expect(within(espera).getByRole('progressbar', { name: 'Andamento' })).toBeInTheDocument()
+})

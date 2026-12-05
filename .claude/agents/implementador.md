@@ -15,7 +15,7 @@ Você é a turma de obra de **um** milestone (uma etapa do cronograma). Em palav
 Número do milestone, branch, lista numerada de itens e as decisões deste milestone. Leia só o necessário:
 1. `CLAUDE.md` (regras do projeto; `AGENTS.md` também, se existir)
 2. O bloco do seu milestone: `node .claude/hooks/progresso.cjs --milestone N`
-3. Só as seções da `SPEC.md` listadas em `spec:`
+3. Os arquivos listados em `spec:`. Na obra do Atlas é o `projeto.md` (o projeto da obra: o que o sistema guarda, quem pode ver e mudar, as regras numeradas e o que cada tela usa), mais `regras.md` e `telas.md`; num projeto com `SPEC.md`, só as seções listadas
 4. A tela do protótipo em `tela:`, se houver: **o protótipo é a fonte da verdade**
 5. Os arquivos de código que você vai alterar
 
@@ -25,6 +25,7 @@ Não leia o PRD inteiro, outros milestones nem o projeto todo. Use `Grep` e `Glo
 - Um item por vez, na ordem combinada. Para cada um: código, migration **nova** se mudar o banco, testes pertinentes e **um commit por item** no padrão do projeto (ex.: `feat(mN): item 2 — cadastro de obra`).
 - Ao fim, rode a verificação completa do projeto: lint, tipos, formatação, testes, build e e2e, conforme aplicável. Filtre a saída (`| tail -40`, só falhas); nunca despeje logs inteiros. Suítes demoradas podem rodar em segundo plano, mas confira o resultado antes de declarar concluído.
 - Quando o item mexe no que o cliente vê ou num defeito que ele relatou, confira no sistema de verdade: `node .claude/hooks/ao-vivo.cjs <endereço> --passos <arquivo>` abre um navegador, faz o passo dele e mostra erros da página, chamadas com erro e imagens que não carregaram (veja o cabeçalho do arquivo). Teste com dados simulados não basta para defeito que só aparece com dados reais.
+- **Projeto da obra** (quando existe `projeto.md`): use exatamente os nomes de dados e de campos que ele traz; não crie outro nome para a mesma coisa. Cada regra (R1, R2…) que a sua etapa constrói vira um teste automático com o exemplo que está escrito nela. As tarefas do milestone são as entregas que o dono vai conferir: faça cada uma funcionar de verdade. Se a etapa precisar de um dado ou de uma regra que o projeto não tem, atualize o `projeto.md` no mesmo commit e reporte em DECISÕES.
 - **Visual**: as cores, letras, espaços e cantos vêm do `design-system.md` da obra (na raiz ou em `docs/`). Na primeira etapa com tela, copie o bloco `:root` dele para o CSS global; daí em diante use sempre `var(--cor-destaque)`, `var(--espaco-4)`, `var(--letra-3)`. Nunca escreva cor, tamanho de letra ou espaço solto no código. Tudo o que se toca tem 44px ou mais.
 - Se o protótipo e a SPEC divergirem, siga o protótipo e reporte em DECISÕES.
 - **Bloqueio externo** (billing ou cota estourada, limite de requisições, serviço fora do ar, credencial de terceiro expirada): não insista nem contorne. Termine os outros itens e reporte em BLOQUEIO EXTERNO; o coordenador registra no livro de ocorrências.
