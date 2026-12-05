@@ -19,6 +19,7 @@ import { type DepsEntrada, pedirCodigoEntrada } from './entrada.ts'
 import { trocarComputador } from './troca.ts'
 import { verificar } from './verificar.ts'
 import { criarCheckout } from './pagamento/checkout.ts'
+import { criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, verRepresentante } from './representantes.ts'
 import { type FontesAtualizacao, verAtualizacao } from './atualizacao.ts'
 import { type ArmazemPrototipos, publicarPrototipo, verPrototipo } from './prototipo-link.ts'
 import type { DepsPagamento } from './pagamento/config.ts'
@@ -159,6 +160,16 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await removerDominio(ctx.admin, jwt, { dominio: o.dominio }))
         case '/admin/cadastros':
           return json(await verCadastros(ctx.admin, jwt))
+        case '/admin/representantes':
+          return json(await listarRepresentantes(ctx.admin, jwt))
+        case '/admin/representantes/ver':
+          return json(await verRepresentante(ctx.admin, jwt, { id: o.id }))
+        case '/admin/representantes/criar':
+          return json(await criarRepresentante(ctx.admin, jwt, { nome: o.nome, cidade: o.cidade, uf: o.uf, email: o.email, telefone: o.telefone, codigo: o.codigo }))
+        case '/admin/representantes/situacao':
+          return json(await mudarSituacao(ctx.admin, jwt, { id: o.id, situacao: o.situacao }))
+        case '/admin/representantes/ligar':
+          return json(await ligarCliente(ctx.admin, jwt, { id: o.id, email: o.email }))
         case '/admin/fluxo-caixa':
           return json(await fluxoCaixa(ctx.admin, jwt))
         case '/admin/consumo':
@@ -282,7 +293,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         if (tipo !== 'mensalidade' && !(await ctx.pagamento.store.tentarEvento(`checkout:ip:${ipDe(req)}`, 10, 15 * 60_000, ctx.pagamento.agora()))) {
           return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos.' }, 429)
         }
-        return json(await criarCheckout(ctx.pagamento, { conta_id: s('conta_id'), tipo, segmento: s('segmento'), plano: s('plano'), ciclo: s('ciclo'), email: s('email'), documento: s('documento'), parcelas: Number((b as Record<string, unknown>).parcelas) || 1, licenca_id: s('licenca_id'), aceite_termos_versao: (b as Record<string, unknown>).aceite_termos === true ? s('versao_termos') : '', ...(s('origem') === 'app' ? { origem: 'app' as const } : {}), ...(s('mercado') === 'us' ? { mercado: 'us' as const } : {}) }))
+        return json(await criarCheckout(ctx.pagamento, { conta_id: s('conta_id'), tipo, segmento: s('segmento'), plano: s('plano'), ciclo: s('ciclo'), email: s('email'), representante: s('representante'), documento: s('documento'), parcelas: Number((b as Record<string, unknown>).parcelas) || 1, licenca_id: s('licenca_id'), aceite_termos_versao: (b as Record<string, unknown>).aceite_termos === true ? s('versao_termos') : '', ...(s('origem') === 'app' ? { origem: 'app' as const } : {}), ...(s('mercado') === 'us' ? { mercado: 'us' as const } : {}) }))
       }
       case '/cadastro': {
         if (!ctx.cadastro) return json({ erro: 'cadastro_indisponivel' }, 503)

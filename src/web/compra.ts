@@ -4,6 +4,7 @@
 
 import { falaParaEmail } from '../ui'
 import { documentoBR } from './documento'
+import { codigoDoRepresentante } from './representante-link'
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -44,11 +45,12 @@ export async function iniciarCompra(email: string, cfg: ConfigCompra | null = co
   const doc = mercado === 'us' ? null : documentoBR(documento)
   if (mercado !== 'us' && !doc) return { ok: false, mensagem: M.documento }
   if (!cfg) return { ok: false, mensagem: M.fechada }
+  const rep = codigoDoRepresentante()
   try {
     const r = await f(`${cfg.api}/pagamento/checkout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ conta_id: cfg.contaId, ...(assinatura ? { tipo: 'assinatura', plano: assinatura.plano, ciclo: assinatura.ciclo } : { tipo: segmento ? 'prateleira' : 'implantacao', ...(segmento ? { segmento } : {}), parcelas }), email: e, aceite_termos: true, versao_termos: versaoAceita, ...(origem ? { origem } : {}), ...(mercado ? { mercado } : {}), ...(doc ? { documento: doc.digitos } : {}) }),
+      body: JSON.stringify({ conta_id: cfg.contaId, ...(assinatura ? { tipo: 'assinatura', plano: assinatura.plano, ciclo: assinatura.ciclo } : { tipo: segmento ? 'prateleira' : 'implantacao', ...(segmento ? { segmento } : {}), parcelas }), email: e, aceite_termos: true, versao_termos: versaoAceita, ...(origem ? { origem } : {}), ...(mercado ? { mercado } : {}), ...(doc ? { documento: doc.digitos } : {}), ...(rep ? { representante: rep } : {}) }),
     })
     const corpo = (await r.json().catch(() => ({}))) as { url?: string; mensagem?: string }
     if (r.ok && corpo.url && corpo.url.startsWith('https://')) return { ok: true, url: corpo.url }

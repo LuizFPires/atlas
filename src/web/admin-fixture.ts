@@ -1,7 +1,7 @@
 // Modo demonstração do painel do administrador: dados de mentira, em memória, só para olhar e clicar sem servidor.
 // Só entra quando modoFixture() é verdadeiro (dev). Em produção o App usa criarAdminApi() (login + lista de admins no servidor).
 import { ESTADOS } from './mapa-brasil'
-import { RESUMO_VAZIO, type AdminApi, type CasoPolitica, type PainelConsumo, type SinalRadar, type RadarPirataria, type DominioBloqueado, type FluxoCaixa, type MapaClientes, type CidadeCliente, type ItemAtencao, type LinhaCadastro, type LinhaCliente, type LinhaEntrega, type PainelAdmin } from './admin-api'
+import { RESUMO_VAZIO, type AdminApi, type LinhaRepresentante, type ClienteDaCarteira, type VendaSemRepresentante, type CasoPolitica, type PainelConsumo, type SinalRadar, type RadarPirataria, type DominioBloqueado, type FluxoCaixa, type MapaClientes, type CidadeCliente, type ItemAtencao, type LinhaCadastro, type LinhaCliente, type LinhaEntrega, type PainelAdmin } from './admin-api'
 
 const HORA = 3600_000
 const DIA = 24 * HORA
@@ -122,6 +122,34 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     }
   }
   const ok = <T extends object>(v: T) => Promise.resolve({ ok: true as const, ...v })
+  // M89: representantes de demonstração (os mesmos números do protótipo aprovado).
+  const rep = (id: string, nome: string, cidade: string, uf: string, clientes: number, faturou: number, fechou: number, faixa: number, situacao: LinhaRepresentante['situacao'], extra: Partial<LinhaRepresentante> = {}): LinhaRepresentante => ({
+    id: `rep-${id}`, nome, cidade, uf, email: `${id}@exemplo.com.br`, telefone: '(31) 90000-0000', codigo: id, link: `https://atlas-ia.app.br/r/${id}`, situacao, criado_em: new Date(agora - 270 * DIA).toISOString(), desligado_em: null, percentual_saida: null,
+    clientes, faturou_mes: faturou, fechou_mes_anterior: fechou, faixa, recebe_mes: Math.round(faturou * faixa) / 100, recebe_ate: null, ...extra,
+  })
+  let reps: LinhaRepresentante[] = [
+    rep('marina', 'Marina Duarte', 'Belo Horizonte', 'MG', 438, 130086, 124740, 25, 'ativo'),
+    rep('caio', 'Caio Figueiredo', 'Campinas', 'SP', 262, 77814, 76032, 22.5, 'ativo'),
+    rep('helena', 'Helena Prado', 'Recife', 'PE', 97, 28809, 27621, 20, 'ativo'),
+    rep('otavio', 'Otávio Nunes', 'Curitiba', 'PR', 41, 12177, 12474, 20, 'suspenso'),
+    rep('bruna', 'Bruna Teles', 'Goiânia', 'GO', 18, 5346, 5346, 20, 'desligado', { desligado_em: new Date(agora - 30 * DIA).toISOString(), percentual_saida: 20, recebe_ate: new Date(agora + 335 * DIA).toISOString() }),
+  ]
+  let semRep: VendaSemRepresentante[] = [
+    { cliente_id: 'cli-zeca', nome: 'Mercearia do Zeca', email: 'zeca@exemplo.com.br', codigo: 'marin' },
+    { cliente_id: 'cli-fio', nome: 'Ateliê Fio Fino', email: 'fio@exemplo.com.br', codigo: 'otavio' },
+  ]
+  const carteira: ClienteDaCarteira[] = [
+    { cliente_id: 'cli-1', nome: 'Padaria Trigo de Ouro', email: 'trigo@exemplo.com.br', plano: 'team', ciclo: 'mensal', pagou_mes: 297, situacao: 'em_dia', origem: 'link' },
+    { cliente_id: 'cli-2', nome: 'Clínica Sorriso Certo', email: 'sorriso@exemplo.com.br', plano: 'master', ciclo: 'anual', pagou_mes: 3811.2, situacao: 'em_dia', origem: 'link' },
+    { cliente_id: 'cli-3', nome: 'Oficina do Tonho', email: 'tonho@exemplo.com.br', plano: 'start', ciclo: 'mensal', pagou_mes: 0, situacao: 'atrasada', origem: 'link' },
+    { cliente_id: 'cli-4', nome: 'Studio Corpo Leve', email: 'corpo@exemplo.com.br', plano: 'team', ciclo: 'mensal', pagou_mes: 297, situacao: 'em_dia', origem: 'manual' },
+    { cliente_id: 'cli-5', nome: 'Mercadinho Bom Preço', email: 'bompreco@exemplo.com.br', plano: 'team', ciclo: 'mensal', pagou_mes: 0, situacao: 'cancelada', origem: 'link' },
+  ]
+  const resumoReps = () => {
+    const conta = (x: LinhaRepresentante['situacao']) => reps.filter((r) => r.situacao === x).length
+    return { ativos: conta('ativo'), suspensos: conta('suspenso'), desligados: conta('desligado'), clientes_carteiras: reps.reduce((n, r) => n + r.clientes, 0), clientes_atlas: 1203, faturamento_carteiras: reps.reduce((n, r) => n + r.faturou_mes, 0), vai_para_representantes: Math.round(reps.reduce((n, r) => n + r.recebe_mes, 0) * 100) / 100 }
+  }
+  const naoAchou = () => Promise.resolve({ ok: false as const, mensagem: 'Não achei esse representante. Volte à lista e abra de novo.' })
   const testadores = new Set<string>() // demonstração: canal de teste
   return {
     logado: () => true,
@@ -202,6 +230,31 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     politica: () => ok({ politica: { no_mes: casosPolitica.length + 7, casos: casosPolitica } }),
     decidirPolitica(licencaId, obraId, decisao) { casosPolitica = casosPolitica.map((c) => (c.licenca_id === licencaId && c.obra_id === obraId ? { ...c, situacao: decisao === 'liberar' ? 'liberada' : decisao === 'manter' ? 'mantida' : 'recusada' } : c)); return ok({}) },
     resolverSinalRadar(id) { sinaisRadar = sinaisRadar.filter((x) => x.id !== id); return ok({}) },
+    representantes: () => ok({ representantes: reps, resumo: resumoReps(), sem_representante: semRep }),
+    verRepresentante(id) {
+      const r = reps.find((x) => x.id === id)
+      return r ? ok({ representante: r, clientes: r.clientes > 0 ? carteira : [] }) : naoAchou()
+    },
+    criarRepresentante(d) {
+      const codigo = d.codigo.trim().toLowerCase()
+      if (reps.some((r) => r.codigo === codigo)) return Promise.resolve({ ok: false as const, mensagem: 'Esse código já é de outro representante. Escolha outro.' })
+      const novo = rep(codigo, d.nome.trim(), d.cidade ?? '', d.uf ?? '', 0, 0, 0, 20, 'ativo', { email: d.email.trim().toLowerCase(), telefone: d.telefone ?? null, criado_em: new Date(agora).toISOString() })
+      reps = [...reps, novo]
+      return ok({ representante: novo })
+    },
+    situacaoRepresentante(id, situacao) {
+      const r = reps.find((x) => x.id === id)
+      if (!r) return naoAchou()
+      if (r.situacao === 'desligado') return Promise.resolve({ ok: false as const, mensagem: 'Esse representante já foi desligado. Para ele voltar a vender, crie um cadastro novo.' })
+      const novo: LinhaRepresentante = situacao === 'desligado' ? { ...r, situacao, desligado_em: new Date(agora).toISOString(), percentual_saida: r.faixa, recebe_ate: new Date(agora + 365 * DIA).toISOString() } : { ...r, situacao }
+      reps = reps.map((x) => (x.id === id ? novo : x))
+      return ok({ representante: novo })
+    },
+    ligarClienteRepresentante(id, email) {
+      if (id && !reps.some((r) => r.id === id)) return naoAchou()
+      semRep = semRep.filter((v) => v.email !== email.trim().toLowerCase())
+      return ok({})
+    },
     sair() { /* demonstração: não há sessão para encerrar */ },
   }
 }

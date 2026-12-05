@@ -109,8 +109,28 @@ export interface AdminApi {
   consumo(): Promise<Resp<{ consumo: PainelConsumo }>>
   /** A decisão é sempre da equipe: liberar a obra, manter o embargo ou recusar o uso do Atlas. */
   decidirPolitica(licencaId: string, obraId: string, decisao: DecisaoPolitica): Promise<Resp>
+  /** M89: representantes (quem vende o Atlas), com o resumo e as vendas que chegaram sem representante definido. */
+  representantes(): Promise<Resp<PainelRepresentantes>>
+  verRepresentante(id: string): Promise<Resp<{ representante: LinhaRepresentante; clientes: ClienteDaCarteira[] }>>
+  criarRepresentante(d: NovoRepresentante): Promise<Resp<{ representante: LinhaRepresentante }>>
+  /** Suspender, reativar ou desligar (desligar é definitivo; o servidor guarda o percentual do dia). */
+  situacaoRepresentante(id: string, situacao: SituacaoRepresentante): Promise<Resp<{ representante: LinhaRepresentante }>>
+  /** Liga um cliente (pelo e-mail da compra) a um representante. `id` nulo = deixar sem representante. */
+  ligarClienteRepresentante(id: string | null, email: string): Promise<Resp>
   sair(): void
 }
+
+export type SituacaoRepresentante = 'ativo' | 'suspenso' | 'desligado'
+export interface LinhaRepresentante {
+  id: string; nome: string; cidade: string | null; uf: string | null; email: string; telefone: string | null; codigo: string; link: string
+  situacao: SituacaoRepresentante; criado_em: string; desligado_em: string | null; percentual_saida: number | null
+  clientes: number; faturou_mes: number; fechou_mes_anterior: number; faixa: number; recebe_mes: number; recebe_ate: string | null
+}
+export interface ResumoRepresentantes { ativos: number; suspensos: number; desligados: number; clientes_carteiras: number; clientes_atlas: number; faturamento_carteiras: number; vai_para_representantes: number }
+export interface VendaSemRepresentante { cliente_id: string; nome: string; email: string; codigo: string }
+export interface PainelRepresentantes { representantes: LinhaRepresentante[]; resumo: ResumoRepresentantes; sem_representante: VendaSemRepresentante[] }
+export interface ClienteDaCarteira { cliente_id: string; nome: string; email: string; plano: 'start' | 'team' | 'master' | null; ciclo: 'mensal' | 'anual' | null; pagou_mes: number; situacao: 'em_dia' | 'atrasada' | 'pausada' | 'cancelada'; origem: 'link' | 'manual' | null }
+export interface NovoRepresentante { nome: string; cidade?: string; uf?: string; email: string; telefone?: string; codigo: string }
 
 export type DecisaoPolitica = 'liberar' | 'manter' | 'recusar'
 export interface CasoPolitica { licenca_id: string; obra_id: string; cliente: string; bloqueios: number; ultimo: { onde: string; texto: string; quando: string }; analise: string | null; situacao: 'livre' | 'embargada' | 'mantida' | 'recusada' | 'liberada' }
@@ -289,6 +309,16 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       // Rota ainda não existe e o servidor ainda não guarda a região do comprador (pendência): estado honesto, sem ponto inventado.
       return { ok: true, mapa: { ligado: false, mensagem: 'O Mapa ainda está sendo ligado: o Atlas precisa passar a guardar o estado de quem compra (só o estado, nunca o endereço). Quando estiver pronto, os estados se pintam aqui sozinhos.', total: 0, por_uf: [], atualizado_em: '' } }
     },
+    async representantes() {
+      const r = await servidor<Partial<PainelRepresentantes>>('/admin/representantes')
+      if (!r.ok) return r
+      if (!Array.isArray(r.representantes) || !r.resumo) return { ok: false, mensagem: 'A lista de representantes ainda está sendo ligada no servidor. Tente de novo em alguns minutos.' }
+      return { ok: true, representantes: r.representantes, resumo: r.resumo, sem_representante: Array.isArray(r.sem_representante) ? r.sem_representante : [] }
+    },
+    verRepresentante: (id) => servidor<{ representante: LinhaRepresentante; clientes: ClienteDaCarteira[] }>('/admin/representantes/ver', { id }),
+    criarRepresentante: (d) => servidor<{ representante: LinhaRepresentante }>('/admin/representantes/criar', { ...d }),
+    situacaoRepresentante: (id, situacao) => servidor<{ representante: LinhaRepresentante }>('/admin/representantes/situacao', { id, situacao }),
+    ligarClienteRepresentante: (id, email) => servidor('/admin/representantes/ligar', { id, email: email.trim().toLowerCase() }),
     sair() { token = ''; guardar('') },
   }
 }

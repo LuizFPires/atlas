@@ -18,6 +18,27 @@ export interface Cliente {
   /** Cidade e UF que o cliente informou no cadastro (0026). Nunca derivadas de IP. Nulos em cadastros antigos. */
   cidade?: string | null
   uf?: string | null
+  /** M89 (0052): de qual representante é este cliente; o código que chegou com a compra; como foi ligado e quando. */
+  representante_id?: string | null
+  representante_codigo?: string | null
+  representante_origem?: 'link' | 'manual' | null
+  representante_ligado_em?: Date | null
+}
+export type SituacaoRepresentante = 'ativo' | 'suspenso' | 'desligado'
+/** M89: quem vende o Atlas. `percentual_saida` = faixa do dia do desligamento (vale pelos 12 meses seguintes). */
+export interface Representante {
+  id: string
+  nome: string
+  cidade: string | null
+  uf: string | null
+  email: string
+  telefone: string | null
+  codigo: string
+  situacao: SituacaoRepresentante
+  criado_em: Date
+  suspenso_em: Date | null
+  desligado_em: Date | null
+  percentual_saida: number | null
 }
 export interface Licenca {
   id: string
@@ -412,6 +433,15 @@ export interface Store {
   conviteTesteDaObra(licencaId: string, obraId: string): Promise<ConviteTeste | null>
   registrarTestador(t: Testador): Promise<void>
   testadoresDoConvite(codigo: string): Promise<Testador[]>
+
+  // ── M89: representantes (0052) ──
+  listarRepresentantes(): Promise<Representante[]>
+  /** INSERT representantes. Código ou e-mail repetido não lança: devolve qual dos dois já existe. */
+  criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'>): Promise<Representante | 'codigo_em_uso' | 'email_em_uso'>
+  /** UPDATE representantes SET … WHERE id. null = não existe. */
+  atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida'>>): Promise<Representante | null>
+  /** UPDATE clientes SET representante_id, representante_codigo, representante_origem, representante_ligado_em WHERE id. */
+  ligarRepresentante(clienteId: string, l: { representante_id: string | null; codigo: string | null; origem: 'link' | 'manual' | null; quando: Date | null }): Promise<void>
 }
 
 export type OndePolitica = 'ideia' | 'prototipo' | 'planilha' | 'posobra' | 'codigo' | 'engano'

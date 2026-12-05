@@ -3,7 +3,7 @@
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
-import type { AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
+import type { Representante, AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
   clientes: Cliente[] = []
@@ -459,6 +459,25 @@ export class StoreMemoria implements Store {
     if (cli) cli.cadastro_em = null
   }
 
+  representantes: Representante[] = []
+  async listarRepresentantes() { return this.representantes.map((r) => ({ ...r })) }
+  async criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'>) {
+    if (this.representantes.some((x) => x.codigo === r.codigo)) return 'codigo_em_uso' as const
+    if (this.representantes.some((x) => x.email === r.email)) return 'email_em_uso' as const
+    const novo: Representante = { ...r, id: this.id(), situacao: 'ativo', suspenso_em: null, desligado_em: null, percentual_saida: null }
+    this.representantes.push(novo)
+    return { ...novo }
+  }
+  async atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida'>>) {
+    const r = this.representantes.find((x) => x.id === id)
+    if (!r) return null
+    Object.assign(r, set)
+    return { ...r }
+  }
+  async ligarRepresentante(clienteId: string, l: { representante_id: string | null; codigo: string | null; origem: 'link' | 'manual' | null; quando: Date | null }) {
+    const c = this.clientes.find((x) => x.id === clienteId)
+    if (c) Object.assign(c, { representante_id: l.representante_id, representante_codigo: l.codigo, representante_origem: l.origem, representante_ligado_em: l.quando })
+  }
   async listarClientes() { return this.clientes.map((c) => ({ ...c })) }
   async listarLicencas() { return this.licencas.map((l) => ({ ...l })) }
   async listarPagamentos() { return this.pagamentos.map((p) => ({ ...p })) }
