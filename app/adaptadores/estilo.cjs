@@ -18,6 +18,7 @@
 const fs = require('node:fs')
 const { caminhoSeguro } = require('../seguro.cjs')
 const { pastaDaObra } = require('./obra-fs.cjs')
+const designSystem = require('./design-system.cjs')
 const { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, umaLinha, extrairJson, gravarSemSobrescrever } = require('./projeto-comum.cjs')
 
 /** Lista fechada de letras (o Claude escolhe o NOME; o valor CSS é nosso). Os valores batem com ESTILOS_EXEMPLO do front. */
@@ -71,8 +72,10 @@ function estilosDoTexto(texto) {
   const vistos = new Set()
   const out = []
   for (const bruto of arr) {
-    const e = estiloValido(bruto, { aceitaNomeDeFonte: true })
-    if (!e) continue
+    const lido = estiloValido(bruto, { aceitaNomeDeFonte: true })
+    if (!lido) continue
+    // Dá para ler? Texto ilegível em cima do topo ou do botão é trocado aqui, antes de o cliente ver (design-system.cjs).
+    const e = designSystem.acertarEstilo(lido).estilo
     let id = e.id
     for (let i = 2; vistos.has(id); i++) id = `${e.id}-${i}`
     vistos.add(id)
@@ -117,15 +120,8 @@ function montarDesignSystemMd(origem) {
     ].join('\n')
   }
   const e = origem.estilo
-  return [
-    '# Design system da obra', '', `> ${REGRA_CONTEUDO_CLIENTE}`, '',
-    `Estilo: ${e.nome}. ${e.de}`,
-    'Sentimento desejado:',
-    ...blocoDoCliente(origem.sentimentos.join('\n'), 'não informado'), '',
-    '## Cores', `- fundo: ${e.fundo}`, `- topo: ${e.topo} (texto ${e.topoTxt})`, `- destaque: ${e.destaque} (texto ${e.destTxt})`, `- linhas: ${e.linha}`, '',
-    '## Letras', `- fonte: ${e.fonte}`, '',
-    '## Botões e caixas', `- cantos: ${e.raio}`, '',
-  ].join('\n')
+  // Completo e por regra fixa (05/12/2026): cores conferidas, letras, espaços, componentes, celular e as variáveis CSS.
+  return designSystem.montarDesignSystem(e, { cabecalho: [`> ${REGRA_CONTEUDO_CLIENTE}`], sentimentos: blocoDoCliente(origem.sentimentos.join('\n'), 'não informado') })
 }
 
 const NOME_ARQ_ENTRADA = /^[a-z0-9][a-z0-9.-]*\.md$/

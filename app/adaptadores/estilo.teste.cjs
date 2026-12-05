@@ -122,3 +122,27 @@ test('propor: marca falada pelo nome vai como dado, com a instrução de usar o 
   assert.ok(o.entrada.includes('- fala: marca: Simpla'))
   assert.ok(o.entrada.includes('use o que você já sabe do visual dela'))
 })
+
+// Revisão do agente designer (Luiz, 05/12/2026): o estilo precisa dar para LER e o arquivo da obra precisa sair completo.
+const { contraste } = require('./design-system.cjs')
+
+test('propor: estilo com texto que não dá para ler volta com o texto trocado (a cor escolhida não muda)', async () => {
+  const ilegivel = { ...UM, id: 'x', nome: 'Sol', destaque: '#F2E94E', destTxt: '#FFFFFF', topo: '#EFEFEF', topoTxt: '#FFFFFF' }
+  const { e } = montar([ilegivel, TRES[1], TRES[2]])
+  const tres = await e.propor({ referencias: [], sentimentos: [] }, null)
+  assert.equal(tres.length, 3)
+  assert.equal(tres[0].destaque, '#F2E94E')
+  for (const s of tres) {
+    assert.ok(contraste(s.destaque, s.destTxt) >= 4.5, `${s.nome}: botão`)
+    assert.ok(contraste(s.topo, s.topoTxt) >= 4.5, `${s.nome}: topo`)
+  }
+})
+
+test('materializar: o design-system.md da obra sai completo (letras, espaços, componentes, celular e variáveis), com a regra do conteúdo do cliente', async () => {
+  const { e } = montar(TRES)
+  const { caminho } = await e.materializar('obra', { tipo: 'estilo', estilo: { ...UM, fonte: "'Fraunces', Georgia, serif" }, entrada: { sentimentos: ['Confiança'] } })
+  const md = fs.readFileSync(caminho, 'utf8')
+  for (const re of [/^# Design system da obra/m, /^> /m, /Estilo: Couro\. Quente/, /- Confiança/, /^## Cores/m, /- fundo: #FBF7F2/, /- erro: #/, /^## Letras/m, /^## Espaços/m, /^## Componentes/m, /^## No celular/m, /44px/, /^:root \{/m, /--cor-destaque: #B5651D;/, /--fonte: 'Fraunces', Georgia, serif;/]) assert.match(md, re)
+  const txt = /--cor-destaque-texto: (#[0-9A-F]{6});/.exec(md)[1]
+  assert.ok(contraste('#B5651D', txt) >= 4.5, 'o texto do botão gravado dá para ler')
+})
