@@ -124,9 +124,10 @@ export type SituacaoRepresentante = 'ativo' | 'suspenso' | 'desligado'
 export interface LinhaRepresentante {
   id: string; nome: string; cidade: string | null; uf: string | null; email: string; telefone: string | null; codigo: string; link: string
   situacao: SituacaoRepresentante; criado_em: string; desligado_em: string | null; percentual_saida: number | null
-  clientes: number; faturou_mes: number; fechou_mes_anterior: number; faixa: number; recebe_mes: number; recebe_ate: string | null
+  /** `faturou_mes` é o bruto (define a faixa do mês seguinte). `liquido_mes` = bruto − `taxa_mes`; `recebe_mes` = faixa × líquido. */
+  clientes: number; faturou_mes: number; taxa_mes: number; liquido_mes: number; pagamentos_sem_taxa: number; fechou_mes_anterior: number; faixa: number; recebe_mes: number; recebe_ate: string | null
 }
-export interface ResumoRepresentantes { ativos: number; suspensos: number; desligados: number; clientes_carteiras: number; clientes_atlas: number; faturamento_carteiras: number; vai_para_representantes: number }
+export interface ResumoRepresentantes { ativos: number; suspensos: number; desligados: number; clientes_carteiras: number; clientes_atlas: number; faturamento_carteiras: number; liquido_carteiras: number; vai_para_representantes: number }
 export interface VendaSemRepresentante { cliente_id: string; nome: string; email: string; codigo: string }
 export interface PainelRepresentantes { representantes: LinhaRepresentante[]; resumo: ResumoRepresentantes; sem_representante: VendaSemRepresentante[] }
 export interface ClienteDaCarteira { cliente_id: string; nome: string; email: string; plano: 'start' | 'team' | 'master' | null; ciclo: 'mensal' | 'anual' | null; pagou_mes: number; situacao: 'em_dia' | 'atrasada' | 'pausada' | 'cancelada'; origem: 'link' | 'manual' | null }

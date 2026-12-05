@@ -107,6 +107,8 @@ export interface Pagamento {
   /** payment_intent usado para estornar (fatura → pi_…). */
   gateway_pi: string | null
   pago_em: Date | null
+  /** M90 (0053): quanto o meio de pagamento cobrou neste pagamento, em reais. Nulo/ausente = ainda não lida. */
+  taxa_gateway?: number | null
   /** App pronto comprado na prateleira (M32). Ausente/nulo = implantação do zero ou mensalidade. */
   segmento?: string | null
 }
@@ -312,6 +314,8 @@ export interface Store {
   pagamentosPorPi(contaId: string, pi: string): Promise<Pagamento[]>
   pagamentosDa(licencaId: string): Promise<Pagamento[]>
   atualizarStatusPagamento(contaId: string, ref: string, status: StatusPagamento): Promise<void>
+  /** M90: UPDATE pagamentos SET taxa_gateway WHERE (conta_gateway_id, gateway_ref). Não mexe em mais nada. */
+  gravarTaxaPagamento(contaId: string, ref: string, taxa: number): Promise<void>
   licencasAtrasadas(): Promise<Licenca[]>
   /** Mensalidade cancelada cujo período pago já acabou (mensalidade_encerra_em <= agora) e ainda não 'cancelada'. */
   licencasEncerramentoVencido(agora: Date): Promise<Licenca[]>

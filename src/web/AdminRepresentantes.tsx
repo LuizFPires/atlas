@@ -57,7 +57,7 @@ export function Representantes({ api }: { api: AdminApi }) {
           <div className="ad-kpis" role="group" aria-label="Resumo dos representantes">
             <div className="ad-kpi"><span className="ad-kpi-nome">Representantes ativos</span><span className="ad-kpi-v">{r.ativos}</span><span className="ad-mute2">{r.suspensos} {r.suspensos === 1 ? 'suspenso' : 'suspensos'} · {r.desligados} {r.desligados === 1 ? 'desligado' : 'desligados'}</span></div>
             <div className="ad-kpi"><span className="ad-kpi-nome">Clientes nas carteiras</span><span className="ad-kpi-v">{r.clientes_carteiras.toLocaleString('pt-BR')}</span><span className="ad-mute2">de {r.clientes_atlas.toLocaleString('pt-BR')} clientes do Atlas</span></div>
-            <div className="ad-kpi"><span className="ad-kpi-nome">Faturamento das carteiras</span><span className="ad-kpi-v">{reais(r.faturamento_carteiras)}</span><span className="ad-mute2">neste mês, até hoje</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">Faturamento das carteiras</span><span className="ad-kpi-v">{reais(r.faturamento_carteiras)}</span><span className="ad-mute2">líquido, depois da taxa: {reais(r.liquido_carteiras)}</span></div>
             <div className="ad-kpi"><span className="ad-kpi-nome">Vai para os representantes</span><span className="ad-kpi-v">{reais(r.vai_para_representantes)}</span><span className="ad-mute2">a parte deles neste mês</span></div>
           </div>
 
@@ -90,7 +90,7 @@ export function Representantes({ api }: { api: AdminApi }) {
                 <span className="ad-dir"><span className={`ad-st ${SITUACAO[x.situacao].classe}`}>{SITUACAO[x.situacao].texto}</span></span>
               </button>
             ))}
-            <p className="ad-mute2">A faixa de cada mês é a que a carteira fechou no mês anterior. No primeiro mês do representante, é 20,00%. Toque em um representante para ver a carteira, suspender ou desligar.</p>
+            <p className="ad-mute2">A faixa de cada mês é a que a carteira fechou no mês anterior. No primeiro mês do representante, é 20,00%. O faturamento bruto define a faixa; o percentual é aplicado sobre o líquido (o que os clientes pagaram, menos a taxa do meio de pagamento e as devoluções). Toque em um representante para ver a carteira, suspender ou desligar.</p>
           </section>
         </>
       )}
@@ -216,9 +216,10 @@ function UmRepresentante({ api, id, onVoltar }: { api: AdminApi; id: string; onV
           <div className="ad-kpis" role="group" aria-label="Carteira do representante">
             <div className="ad-kpi"><span className="ad-kpi-nome">Faixa deste mês</span><span className="ad-kpi-v">{pct(rep.faixa)}</span><span className="ad-mute2">{rep.situacao === 'desligado' ? (rep.faixa > 0 ? `percentual do dia da saída, até ${dia(rep.recebe_ate)}` : 'os 12 meses depois da saída já passaram') : `a carteira fechou o mês anterior com ${reais(rep.fechou_mes_anterior)}`}</span></div>
             <div className="ad-kpi"><span className="ad-kpi-nome">Clientes na carteira</span><span className="ad-kpi-v">{rep.clientes.toLocaleString('pt-BR')}</span><span className="ad-mute2">representante desde {dia(rep.criado_em)}</span></div>
-            <div className="ad-kpi"><span className="ad-kpi-nome">Faturou no mês</span><span className="ad-kpi-v">{reais(rep.faturou_mes)}</span><span className="ad-mute2">até hoje</span></div>
-            <div className="ad-kpi"><span className="ad-kpi-nome">Recebe no mês</span><span className="ad-kpi-v">{reais(rep.recebe_mes)}</span><span className="ad-mute2">{pct(rep.faixa)} do que a carteira faturou</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">Faturou no mês</span><span className="ad-kpi-v">{reais(rep.faturou_mes)}</span><span className="ad-mute2">taxa do meio de pagamento: {reais(rep.taxa_mes)}</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">Recebe no mês</span><span className="ad-kpi-v">{reais(rep.recebe_mes)}</span><span className="ad-mute2">{pct(rep.faixa)} do líquido de {reais(rep.liquido_mes)}</span></div>
           </div>
+          {rep.pagamentos_sem_taxa > 0 && <p role="status" className="ad-mute">{rep.pagamentos_sem_taxa === 1 ? '1 pagamento deste mês ainda está sem a taxa lida' : `${rep.pagamentos_sem_taxa} pagamentos deste mês ainda estão sem a taxa lida`}: por enquanto {rep.pagamentos_sem_taxa === 1 ? 'entrou' : 'entraram'} pelo valor cheio, então o “Recebe no mês” pode estar um pouco acima do real.</p>}
 
           <section className="ad-card" aria-label="Link e código de venda">
             <span className="ad-rotulo">LINK E CÓDIGO DE VENDA</span>

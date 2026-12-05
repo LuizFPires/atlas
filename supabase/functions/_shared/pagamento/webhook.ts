@@ -218,9 +218,21 @@ async function faturaPaga(d: DepsPagamento, contaId: string, f: Obj) {
   const p: Pagamento = { licenca_id: lic.id, conta_gateway_id: contaId, ...dadosFatura(f), valor: reais(f.amount_paid), status: 'pago', pago_em: agora }
   const antes = await d.store.gravarPagamento(p)
   if (antes === 'estornado') await d.store.atualizarStatusPagamento(contaId, p.gateway_ref, 'estornado') // estorno não é desfeito por reentrega
+  else await guardarTaxa(d, contaId, p)
   if (lic.status === 'cancelada') return
   if (!lic.gateway_assinatura_ref && idDe(f.subscription)) await d.store.atualizarLicencaSe(lic.id, { gateway_assinatura_ref: idDe(f.subscription) }, { status_diferente: 'cancelada' })
   await sairDoAtraso(d, (await d.store.licencaPorId(lic.id)) ?? lic)
+}
+
+/** M90: guarda a taxa que a Stripe cobrou neste pagamento. Nunca derruba o aviso: sem a taxa, o pagamento vale do mesmo jeito. */
+async function guardarTaxa(d: DepsPagamento, contaId: string, p: Pagamento) {
+  if (!p.gateway_pi) return
+  try {
+    const conta = await d.store.contaGateway(contaId)
+    const sk = conta ? await d.segredos.chaveSecreta(conta.segredo_ref) : null
+    const taxa = sk ? await d.stripe(sk).taxaDoPagamento(p.gateway_pi) : null
+    if (taxa !== null) await d.store.gravarTaxaPagamento(contaId, p.gateway_ref, taxa)
+  } catch { /* a Stripe não respondeu agora: a taxa fica em branco e o painel avisa */ }
 }
 
 async function faturaFalhou(d: DepsPagamento, contaId: string, f: Obj) {

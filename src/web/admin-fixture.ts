@@ -122,10 +122,12 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     }
   }
   const ok = <T extends object>(v: T) => Promise.resolve({ ok: true as const, ...v })
-  // M89: representantes de demonstração (os mesmos números do protótipo aprovado).
+  // M89: representantes de demonstração (os mesmos números do protótipo aprovado). M90: taxa de exemplo de 3,99%.
+  const c2 = (v: number) => Math.round(v * 100) / 100
+  const taxaDemo = (bruto: number) => c2(bruto * 0.0399)
   const rep = (id: string, nome: string, cidade: string, uf: string, clientes: number, faturou: number, fechou: number, faixa: number, situacao: LinhaRepresentante['situacao'], extra: Partial<LinhaRepresentante> = {}): LinhaRepresentante => ({
     id: `rep-${id}`, nome, cidade, uf, email: `${id}@exemplo.com.br`, telefone: '(31) 90000-0000', codigo: id, link: `https://atlas-ia.app.br/r/${id}`, situacao, criado_em: new Date(agora - 270 * DIA).toISOString(), desligado_em: null, percentual_saida: null,
-    clientes, faturou_mes: faturou, fechou_mes_anterior: fechou, faixa, recebe_mes: Math.round(faturou * faixa) / 100, recebe_ate: null, ...extra,
+    clientes, faturou_mes: faturou, taxa_mes: taxaDemo(faturou), liquido_mes: c2(faturou - taxaDemo(faturou)), pagamentos_sem_taxa: 0, fechou_mes_anterior: fechou, faixa, recebe_mes: c2(((faturou - taxaDemo(faturou)) * faixa) / 100), recebe_ate: null, ...extra,
   })
   let reps: LinhaRepresentante[] = [
     rep('marina', 'Marina Duarte', 'Belo Horizonte', 'MG', 438, 130086, 124740, 25, 'ativo'),
@@ -147,7 +149,7 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
   ]
   const resumoReps = () => {
     const conta = (x: LinhaRepresentante['situacao']) => reps.filter((r) => r.situacao === x).length
-    return { ativos: conta('ativo'), suspensos: conta('suspenso'), desligados: conta('desligado'), clientes_carteiras: reps.reduce((n, r) => n + r.clientes, 0), clientes_atlas: 1203, faturamento_carteiras: reps.reduce((n, r) => n + r.faturou_mes, 0), vai_para_representantes: Math.round(reps.reduce((n, r) => n + r.recebe_mes, 0) * 100) / 100 }
+    return { ativos: conta('ativo'), suspensos: conta('suspenso'), desligados: conta('desligado'), clientes_carteiras: reps.reduce((n, r) => n + r.clientes, 0), clientes_atlas: 1203, faturamento_carteiras: reps.reduce((n, r) => n + r.faturou_mes, 0), liquido_carteiras: c2(reps.reduce((n, r) => n + r.liquido_mes, 0)), vai_para_representantes: Math.round(reps.reduce((n, r) => n + r.recebe_mes, 0) * 100) / 100 }
   }
   const naoAchou = () => Promise.resolve({ ok: false as const, mensagem: 'Não achei esse representante. Volte à lista e abra de novo.' })
   const testadores = new Set<string>() // demonstração: canal de teste

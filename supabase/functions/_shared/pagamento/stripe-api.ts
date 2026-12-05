@@ -20,6 +20,8 @@ export interface StripeApi {
   criarPortalCobranca(clienteRef: string, urlRetorno: string): Promise<string>
   /** Em quantas parcelas o cartão foi cobrado (do plano de installments). null quando à vista/sem installments. */
   parcelasDoPagamento(paymentIntent: string): Promise<number | null>
+  /** M90: quanto a Stripe cobrou de taxa neste pagamento, em reais (do balance_transaction). null = ainda não informado. */
+  taxaDoPagamento(paymentIntent: string): Promise<number | null>
   /** M81: o item da assinatura (para trocar de plano sem criar outra assinatura). */
   lerAssinatura(subId: string): Promise<AssinaturaLida>
   /** M81 (subir): troca o preço do item na hora e cobra só a diferença proporcional (proration always_invoice). */
@@ -174,6 +176,12 @@ export function criarStripeApi(chaveSecreta: string, fetchFn: FetchFn, base = 'h
       const p = await chamar('GET', `/v1/payment_intents/${encodeURIComponent(pi)}?expand[]=latest_charge`, null)
       const n = Number(p?.latest_charge?.payment_method_details?.card?.installments?.plan?.count)
       return Number.isFinite(n) && n > 0 ? n : null
+    },
+    async taxaDoPagamento(pi) {
+      if (!pi) return null
+      const p = await chamar('GET', `/v1/payment_intents/${encodeURIComponent(pi)}?expand[]=latest_charge.balance_transaction`, null)
+      const fee = p?.latest_charge?.balance_transaction?.fee
+      return typeof fee === 'number' && Number.isFinite(fee) && fee >= 0 ? Math.round(fee) / 100 : null
     },
   }
   return api
