@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     enderecoCanteiro: (pasta) => ipcRenderer.sendSync('atlas:painel:endereco', String(pasta)),
     abrirTeste: (pasta) => chamar('atlas:painel:teste', String(pasta)),
     diario: (pasta) => chamar('atlas:painel:diario', String(pasta)),
+    projeto: (pasta) => chamar('atlas:painel:projeto', String(pasta)),
     consumo: (pasta) => chamar('atlas:painel:consumo', String(pasta)),
     cronograma: (pasta) => chamar('atlas:painel:cronograma', String(pasta)),
     desempenho: (pasta) => chamar('atlas:painel:desempenho', String(pasta)),

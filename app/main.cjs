@@ -518,6 +518,8 @@ handle('atlas:painel:modo', (pasta, modo) => painel.aplicarModo(String(pasta), S
 ipcMain.on('atlas:painel:endereco', (e, pasta) => { e.returnValue = confiavel(e) ? painel.enderecoCanteiro(String(pasta)) : null })
 handle('atlas:painel:teste', (pasta) => painel.abrirTeste(String(pasta)))
 handle('atlas:painel:diario', (pasta) => painel.diario(String(pasta)))
+// O projeto da obra para o dono ler (05/12/2026). Só leitura de <obra>\\projeto.md, já limpo.
+handle('atlas:painel:projeto', (pasta) => painel.projeto(String(pasta)))
 handle('atlas:painel:consumo', (pasta) => painel.consumo(String(pasta)))
 handle('atlas:painel:cronograma', (pasta) => painel.cronograma(String(pasta)))
 handle('atlas:painel:desempenho', (pasta) => painel.desempenho(String(pasta)))

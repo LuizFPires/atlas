@@ -163,6 +163,11 @@ export interface Desempenho {
   serie: { previsto: PontoCurva[]; realizado: PontoCurva[]; projetado: PontoCurva[] }
 }
 
+/** Uma linha do projeto: o nome em destaque (Produtos, Dono, R1.) e o texto simples. */
+export interface LinhaDoProjeto { forte: string; texto: string }
+/** O projeto.md da obra, já limpo para a tela. 'escrevendo': o plano cita o projeto e a linha ainda não o gravou. */
+export type ProjetoDaObra = { estado: 'escrevendo' } | { estado: 'escrito'; partes: Array<{ titulo: string; linhas: LinhaDoProjeto[] }>; dados: number; papeis: number; regras: number }
+
 export interface PontePainel {
   /** Lê o andamento da obra (PLAN.md da pasta, prazo, quem trabalha). */
   ler(pasta: string): Promise<EstadoObra>
@@ -183,6 +188,8 @@ export interface PontePainel {
   abrirTeste(pasta: string): Promise<void>
   /** M41: o diário completo da obra. */
   diario?(pasta: string): Promise<LinhaDiario[]>
+  /** O projeto da obra para o dono ler (05/12/2026). null = obra de antes do projeto. Sem a função: Atlas antigo. */
+  projeto?(pasta: string): Promise<ProjetoDaObra | null>
   /** Consumo no admin (01/12/2026): os números de cada rodada do Claude nesta obra (nunca texto). */
   consumo?(pasta: string): Promise<RodadaConsumo[]>
   /** M41: o cronograma da obra. */
@@ -335,6 +342,13 @@ export function criarPainelFixture(opcoes: { plan?: string; agora?: () => Date; 
       }
     },
     async diario() { return f.diarioDeExemplo.slice() },
+    async projeto() {
+      return { estado: 'escrito', dados: 3, papeis: 3, regras: 3, partes: [
+        { titulo: 'O que o sistema guarda', linhas: [{ forte: 'Serviços', texto: 'nome, preço e duração' }, { forte: 'Horários marcados', texto: 'cliente, barbeiro, dia, hora e se já pagou' }, { forte: 'Pessoas', texto: 'o dono, os barbeiros e os clientes' }] },
+        { titulo: 'Quem pode ver e mudar', linhas: [{ forte: 'Dono', texto: 'vê e muda tudo' }, { forte: 'Barbeiro', texto: 'vê só a agenda dele' }, { forte: 'Cliente', texto: 'vê e desmarca só o que ele marcou' }] },
+        { titulo: 'Regras', linhas: [{ forte: 'R1.', texto: 'Dois clientes não pegam o mesmo horário. Exemplo: 15h com o Zé já marcado → some da lista.' }, { forte: 'R2.', texto: 'O horário só confirma depois do pagamento.' }, { forte: 'R3.', texto: 'Só o dono muda os preços.' }] },
+      ] }
+    },
     async desempenho() {
       // Exemplo (o mesmo do protótipo aprovado): 19h41, 14,2% gasto, 2 pausas da cota até ~09h do dia seguinte.
       const H = 3600_000

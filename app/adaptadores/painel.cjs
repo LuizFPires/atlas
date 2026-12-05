@@ -214,6 +214,38 @@ function kitDirDoApp({ empacotado, recursos }) {
  * `porta` (teste): fixa a porta; padrão = porta livre aleatória a cada subida. `subir` (teste): substitui o spawn do canteiro
  * (sem nonce: o servidor falso do teste não o conhece). Padrão de kitDir (hooks/ e canteiro/): a pasta .claude do app (ATLAS_KIT_DIR).
  */
+// ───── Projeto da obra (05/12/2026): o projeto.md que a linha escreve antes da primeira etapa, pronto para o dono ler ─────
+const PARTES_DO_PROJETO = ['O que o sistema guarda', 'Quem pode ver e mudar', 'Regras', 'O que cada tela usa']
+const limpo = (t, max) => String(t).replace(/\(\s*`[^`]*`\s*\)/g, '').replace(/<[^>]*>/g, '').replace(/[<>`*]/g, '').replace(/\s+/g, ' ').trim().slice(0, max)
+/**
+ * projeto.md → { partes: [{ titulo, linhas: [{ forte, texto }] }], dados, papeis, regras }. Só as quatro partes conhecidas e só as
+ * linhas de lista; o nome técnico entre crases sai (o dono não precisa dele). Sem nenhuma parte: null (não há o que mostrar).
+ */
+function lerProjetoMd(md) {
+  const partes = []
+  let atual = null
+  for (const bruta of String(md || '').slice(0, 400_000).split(/\r?\n/)) {
+    const t = /^##\s+(.+?)\s*$/.exec(bruta)
+    if (t) {
+      const titulo = PARTES_DO_PROJETO.find((x) => t[1].toLowerCase().startsWith(x.toLowerCase()))
+      atual = titulo && !partes.some((x) => x.titulo === titulo) ? { titulo, linhas: [] } : null
+      if (atual) partes.push(atual)
+      continue
+    }
+    if (!atual || atual.linhas.length >= 60) continue
+    const l = /^\s*[-*]\s+(.*)$/.exec(bruta)
+    if (!l) continue
+    const m = /^\*\*(.+?)\*\*\s*(.*)$/.exec(l[1])
+    const forte = m ? limpo(m[1], 60) : ''
+    const texto = limpo((m ? m[2] : l[1]).replace(/^\s*\(\s*`[^`]*`\s*\)/, '').replace(/^\s*[:—–-]\s*/, ''), 300)
+    if (forte || texto) atual.linhas.push({ forte, texto: texto.replace(/^[:—–-]\s*/, '') })
+  }
+  const com = partes.filter((x) => x.linhas.length > 0)
+  if (!com.length) return null
+  const quantas = (titulo) => (com.find((x) => x.titulo === titulo) || { linhas: [] }).linhas.length
+  return { partes: com, dados: quantas(PARTES_DO_PROJETO[0]), papeis: quantas(PARTES_DO_PROJETO[1]), regras: quantas(PARTES_DO_PROJETO[2]) }
+}
+
 function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null }) {
   const contadorPadrao = criarContadorDeCommits()
   const hooks = path.join(kitDir, 'hooks')
@@ -406,6 +438,18 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       }))
     },
 
+    /**
+     * O projeto da obra para o dono ler: { estado: 'escrito', partes, dados, papeis, regras }, { estado: 'escrevendo' } (o plano
+     * cita o projeto e a linha ainda não o gravou) ou null (obra de antes do projeto, ou arquivo sem as partes).
+     */
+    async projeto(pasta) {
+      const cwd = pastaDaObra(raiz, pasta)
+      const ler = (nome) => { try { const a = path.join(cwd, nome); const st = fs.lstatSync(a); return st.isFile() && !st.isSymbolicLink() && st.size <= 400_000 ? fs.readFileSync(a, 'utf8') : null } catch { return null } }
+      const md = ler('projeto.md')
+      if (md !== null) { const p = lerProjetoMd(md); return p ? { estado: 'escrito', ...p } : null }
+      return /^spec:.*\bprojeto\.md\b/m.test(ler('PLAN.md') || '') ? { estado: 'escrevendo' } : null
+    },
+
     /** M41: o diário completo da obra (gaveta "Ver o diário completo"). */
     async diario(pasta) {
       const cwd = pastaDaObra(raiz, pasta)
@@ -536,4 +580,4 @@ function responde(porta, nonce = null) {
   })
 }
 
-module.exports = { criarContadorDeCommits, historicoDaObra, avancoFino, parcialDaEtapa, kitDirDoApp, criarPainel, portaLivre, responde, lerPlanoDoTexto, paradaDeOcorrencias, textoRestante, textoPrevisao, RE_ENDERECO }
+module.exports = { lerProjetoMd, criarContadorDeCommits, historicoDaObra, avancoFino, parcialDaEtapa, kitDirDoApp, criarPainel, portaLivre, responde, lerPlanoDoTexto, paradaDeOcorrencias, textoRestante, textoPrevisao, RE_ENDERECO }

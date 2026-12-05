@@ -391,3 +391,41 @@ test('contador de commits: nunca prende o Atlas (responde do cache e conta em se
   responder(Promise.reject(new Error('git fora'))); await new Promise((r) => setTimeout(r, 5))
   assert.equal(c('obra', 'feat/m1-base'), 3) // falhou: fica com o último valor
 })
+
+// ───── Projeto da obra no painel (protótipo aprovado pelo Luiz em 05/12/2026, 18h43) ─────
+const { lerProjetoMd } = require('./painel.cjs')
+const PROJETO_MD = ['# Projeto da obra — Loja da Ju', '', '## O que o sistema guarda', '- **Produtos** (`produtos`): nome, tamanho, cor', '- **Vendas** (`vendas`): quem vendeu, quando', '(um item por tipo de dado)', '', '## Quem pode ver e mudar', '- **Dono**: vê e muda tudo', '- **Quem não entrou**: não vê nada', '', '## Regras', '- **R1.** O estoque nunca fica abaixo de zero. Exemplo: tem 2, vender 3 → não deixa.', '- **R2.** Avisa com 3 peças ou menos. <script>alert(1)</script>', '', '## O que cada tela usa', '- **Vendas** (`prototipo/x.html`): usa Produtos; regras R1', '', '## Seção inventada', '- não entra'].join('\n')
+
+test('projeto.md vira as quatro partes em texto limpo, sem os nomes técnicos e sem HTML', () => {
+  const p = lerProjetoMd(PROJETO_MD)
+  assert.deepEqual(p.partes.map((x) => x.titulo), ['O que o sistema guarda', 'Quem pode ver e mudar', 'Regras', 'O que cada tela usa'])
+  assert.deepEqual(p.partes[0].linhas, [{ forte: 'Produtos', texto: 'nome, tamanho, cor' }, { forte: 'Vendas', texto: 'quem vendeu, quando' }])
+  assert.deepEqual(p.partes[1].linhas[1], { forte: 'Quem não entrou', texto: 'não vê nada' })
+  assert.equal(p.partes[2].linhas[0].forte, 'R1.')
+  assert.match(p.partes[2].linhas[0].texto, /^O estoque nunca fica abaixo de zero\. Exemplo: tem 2, vender 3 → não deixa\.$/)
+  assert.ok(!/[<>`]/.test(JSON.stringify(p)))
+  assert.equal(p.partes[3].linhas[0].texto, 'usa Produtos; regras R1')
+  assert.deepEqual({ dados: p.dados, papeis: p.papeis, regras: p.regras }, { dados: 2, papeis: 2, regras: 2 })
+})
+
+test('projeto.md vazio, torto ou enorme não quebra: sem as partes, não há projeto para mostrar', () => {
+  assert.equal(lerProjetoMd(''), null)
+  assert.equal(lerProjetoMd('# só um título\ntexto solto'), null)
+  const grande = lerProjetoMd('## Regras\n' + Array.from({ length: 500 }, (_, i) => `- **R${i}.** regra ${'x'.repeat(500)}`).join('\n'))
+  assert.equal(grande.partes[0].linhas.length, 60)
+  assert.ok(grande.partes[0].linhas[0].texto.length <= 300)
+})
+
+test('painel.projeto: escrito, escrevendo (o plano cita e o arquivo ainda não existe) ou nada (obra antiga)', async () => {
+  const { painel, raiz } = montar()
+  const cwd = path.join(raiz, 'obra')
+  fs.writeFileSync(path.join(cwd, 'PLAN.md'), '# PLAN — X\nFonte da verdade: prototipo/\n\n## Milestone 1 — A\npeso: 2\nspec: regras.md, telas.md\ntela: \n- [ ] a\nNotas:\n')
+  assert.equal(await painel.projeto('obra'), null)
+  fs.writeFileSync(path.join(cwd, 'PLAN.md'), '# PLAN — X\nFonte da verdade: prototipo/\n\n## Milestone 1 — A\npeso: 2\nspec: projeto.md, regras.md, telas.md\ntela: \n- [ ] a\nNotas:\n')
+  assert.deepEqual(await painel.projeto('obra'), { estado: 'escrevendo' })
+  fs.writeFileSync(path.join(cwd, 'projeto.md'), PROJETO_MD)
+  const p = await painel.projeto('obra')
+  assert.equal(p.estado, 'escrito')
+  assert.equal(p.regras, 2)
+  await assert.rejects(painel.projeto('../fora'), /obra-invalida/)
+})

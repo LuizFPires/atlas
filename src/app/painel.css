@@ -244,3 +244,11 @@
 .at-pn__voltou b { font-size: 16px; }
 .at-pn__voltou span { font-size: 13px; color: var(--mute); }
 .at-pn__voltou-ok { min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 13px var(--font-text); cursor: pointer; }
+
+/* Projeto da obra (05/12/2026): botão discreto ao lado dos andares e a gaveta de leitura. */
+.at-pn__chip-projeto { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.28); color: #EDEFEA; }
+.at-pn__chip-projeto--escrevendo { align-self: flex-start; margin-top: 4px; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.28); font: 600 13px var(--font-text); cursor: default; }
+.at-pn__proj-parte { display: flex; flex-direction: column; gap: 8px; }
+.at-pn__proj-tit { margin: 0; color: var(--lime-txt, var(--lime)); }
+.at-pn__proj-linhas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.at-pn__proj-linhas li { font-size: 15px; line-height: 1.45; }

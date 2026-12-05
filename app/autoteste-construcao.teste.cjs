@@ -58,6 +58,10 @@ test('a obra do teste tem uma etapa só e o PLAN passa no porteiro do painel', (
   const e = etapasDoTeste()
   assert.equal(e.length, 1)
   assert.ok(validarPlanNovo(montarPlanMd('Barbearia do teste', e)).ok)
+  // 05/12/2026: a etapa do teste traz as entregas, como o plano de verdade (o PLAN cita o projeto da obra e a linha o escreve).
+  const md = montarPlanMd('Barbearia do teste', e)
+  assert.match(md, /^spec: projeto\.md, regras\.md, telas\.md$/m)
+  assert.match(md, /^- \[ \] O dono entra com e-mail e senha$/m)
 })
 
 test('o teste usa as mesmas versões da Vercel e do Supabase que o Atlas instala no cliente', () => {

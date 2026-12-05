@@ -396,3 +396,42 @@ test('vigia tentando de novo: a causa aparece, não só "o Atlas já está cuida
   const aviso = screen.getByRole('status', { name: 'O que está acontecendo agora' })
   expect(aviso).toHaveTextContent('“Os testes da etapa M25 falharam: a tela de entrar não abre.”')
 })
+
+// Projeto da obra no painel (protótipo aprovado pelo Luiz em 05/12/2026, 18h43): o dono vê se quiser; nunca precisa aprovar.
+const PROJETO_EX = { estado: 'escrito' as const, dados: 2, papeis: 2, regras: 1, partes: [
+  { titulo: 'O que o sistema guarda', linhas: [{ forte: 'Produtos', texto: 'nome, tamanho, cor' }, { forte: 'Vendas', texto: 'quem vendeu, quando' }] },
+  { titulo: 'Quem pode ver e mudar', linhas: [{ forte: 'Dono', texto: 'vê e muda tudo' }, { forte: 'Quem não entrou', texto: 'não vê nada' }] },
+  { titulo: 'Regras', linhas: [{ forte: 'R1.', texto: 'O estoque nunca fica abaixo de zero.' }] },
+] }
+
+test('projeto escrito: um botão discreto no palco abre a gaveta com as partes, em português simples', async () => {
+  const fx = criarPainelFixture({ agora })
+  const onPedirAjuda = vi.fn()
+  const { user } = montar('automatico', { painel: { ...fx, enderecoCanteiro: fx.enderecoCanteiro, projeto: async () => PROJETO_EX }, onPedirAjuda })
+  const botao = await screen.findByRole('button', { name: 'Ver o projeto da obra: 2 tipos de dado e 1 regra' })
+  await user.click(botao)
+  const gaveta = screen.getByRole('dialog', { name: 'Projeto da obra' })
+  expect(within(gaveta).getByText(/O Atlas escreveu sozinho quando a obra começou\. Você não precisa ler nem aprovar\./)).toBeInTheDocument()
+  expect(within(gaveta).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['O que o sistema guarda', 'Quem pode ver e mudar', 'Regras'])
+  expect(within(gaveta).getByText('nome, tamanho, cor')).toBeInTheDocument()
+  expect(within(gaveta).getByText('R1.')).toBeInTheDocument()
+  await user.click(within(gaveta).getByRole('button', { name: 'Algo está errado? Falar com o Atlas' }))
+  expect(onPedirAjuda).toHaveBeenCalled()
+  await user.click(within(gaveta).getByRole('button', { name: 'Fechar o projeto' }))
+  expect(screen.queryByRole('dialog', { name: 'Projeto da obra' })).not.toBeInTheDocument()
+})
+
+test('projeto sendo escrito: o palco avisa, sem botão e sem pedir nada', async () => {
+  const fx = criarPainelFixture({ agora })
+  montar('automatico', { painel: { ...fx, enderecoCanteiro: fx.enderecoCanteiro, projeto: async () => ({ estado: 'escrevendo' as const }) } })
+  expect(await screen.findByText('Escrevendo o projeto da obra…')).toHaveAttribute('role', 'status')
+  expect(screen.queryByRole('button', { name: /Ver o projeto da obra/ })).not.toBeInTheDocument()
+})
+
+test('obra de antes do projeto (ou Atlas antigo): nada aparece', async () => {
+  const fx = criarPainelFixture({ agora })
+  montar('automatico', { painel: { ...fx, enderecoCanteiro: fx.enderecoCanteiro, projeto: async () => null } })
+  await screen.findByRole('region', { name: 'Palco da obra' })
+  await new Promise((r) => setTimeout(r, 30))
+  expect(screen.queryByText(/projeto da obra/i)).not.toBeInTheDocument()
+})
