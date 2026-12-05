@@ -1023,13 +1023,15 @@ Notas: Decisão do Luiz (04/12/2026, 16h06): "divisão em cada cobrança queria 
 peso: 3
 spec: SPEC.md
 tela: docs/prototipos/representantes (gerar-painel.py: rep-1 a rep-4)
-- [ ] Entrada do representante no site, separada da do cliente
-- [ ] Início: quanto recebe no mês, faixa, quanto falta para a próxima, link e código, mapa do Brasil com os clientes dele
-- [ ] Clientes: quem está na carteira, plano, situação do pagamento e quanto rende
+- [x] Entrada do representante no site, separada da do cliente
+- [x] Início: quanto recebe no mês, faixa, quanto falta para a próxima, link e código
+- [ ] Início: mapa do Brasil com os clientes dele
+- [x] Clientes: quem está na carteira, plano, situação do pagamento e quanto rende
 - [ ] Propostas: quadro de colunas com arrastar e soltar (contato novo, conversa marcada, conversando, proposta enviada, fechou) e "Mover" no celular
-- [ ] Recebimentos: mês a mês e os últimos pagamentos
+- [x] Recebimentos: mês a mês, com a faixa que valia
+- [ ] Recebimentos: os últimos pagamentos, um a um
 
-Notas: Pedido do Luiz (04/12/2026, 17h04): painel com login, compradores, situação de cada compra, pagamentos, carteira, mapa e quadro com arrastar e soltar. PENDENTE DO LUIZ (perguntado às 18h31, sem resposta): o representante vê os clientes atrasados? vê e-mail e telefone do cliente? entra por e-mail e código, sem senha? Não construir antes das respostas.
+Notas: Pedido do Luiz (04/12/2026, 17h04): painel com login, compradores, situação de cada compra, pagamentos, carteira, mapa e quadro com arrastar e soltar. PENDENTE DO LUIZ (perguntado às 18h31, sem resposta): o representante vê os clientes atrasados? vê e-mail e telefone do cliente? entra por e-mail e código, sem senha? Não construir antes das respostas. RESPOSTAS DO LUIZ: (04/12, 21h32) o representante vê os clientes atrasados e vê o e-mail do cliente; (05/12, 13h21) entra com E-MAIL E SENHA (não com código). FEITO EM 05/12/2026 (primeira parte): endereço atlas-ia.app.br/representante; entrada com e-mail e senha pelo mesmo login do Atlas; "Criar ou trocar a minha senha" manda o link por e-mail; ao criar o representante, o admin já prepara o login dele (e tem o botão "Preparar o login do painel" se falhar); Início, Clientes e Recebimentos, só leitura e só da carteira de quem entrou. DECISÕES MINHAS (para o Luiz conferir): (a) suspenso e desligado continuam entrando, para ver a carteira e o que têm a receber; (b) o telefone do cliente não aparece porque o Atlas não guarda telefone de cliente; (c) "quanto rende" de cada cliente é a parte dele no "recebe do mês" (proporcional ao que pagou); (d) o painel mostra até 12 meses de recebimentos. FALTA: quadro de Propostas, mapa, últimos pagamentos um a um, envio da nota fiscal. PENDENTE DO LUIZ: pôr https://atlas-ia.app.br/representante na lista de endereços de volta do login (Supabase, Authentication, URL Configuration, Redirect URLs); sem isso o link de criar a senha pode abrir a página inicial (o site só conserta sozinho quando o pedido foi feito no mesmo aparelho, nas últimas 24 horas). NUNCA VISTO NO AR: o e-mail de criar a senha sai do Supabase com o texto padrão dele e nunca foi recebido por um representante de verdade.
 
 ## Milestone 92 — Agenda do representante e conversa marcada
 peso: 2

@@ -104,7 +104,7 @@ export function Admin({ api }: { api: AdminApi }) {
 }
 
 /** Campo de senha com o olho que mostra/oculta o que foi digitado. A senha nunca é guardada nem registrada. */
-function CampoSenha({ id, rotulo, autoComplete, valor, onChange }: { id: string; rotulo: string; autoComplete: string; valor: string; onChange: (v: string) => void }) {
+export function CampoSenha({ id, rotulo, autoComplete, valor, onChange }: { id: string; rotulo: string; autoComplete: string; valor: string; onChange: (v: string) => void }) {
   const [visivel, setVisivel] = useState(false)
   return (
     <div className="at-campo">

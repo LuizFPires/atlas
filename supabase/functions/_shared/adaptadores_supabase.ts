@@ -762,6 +762,16 @@ export async function gerarCodigoEntrada(email: string): Promise<string> {
   return otp
 }
 
+/** M91: garante o login do representante no Supabase Auth, já confirmado e SEM senha (ele cria a senha pelo "Primeiro acesso").
+ *  422 = já existe um login com esse e-mail (por exemplo, ele também é cliente): não é erro. */
+export async function criarLoginRepresentante(email: string): Promise<void> {
+  const url = Deno.env.get('SUPABASE_URL')
+  const chave = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!url || !chave) throw new Error('auth não configurado')
+  const c = await fetch(`${url}/auth/v1/admin/users`, { method: 'POST', headers: { Authorization: `Bearer ${chave}`, apikey: chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, email_confirm: true }) })
+  if (!c.ok && c.status !== 422) throw new Error(`auth admin users: ${c.status}`)
+}
+
 export async function enviarAvisoAtraso(email: string, aviso: { n: 1 | 2 | 3; pausa_em: Date; nome: string; idioma?: 'en' }) {
   const m = montarAvisoAtraso(aviso)
   await enviador({ para: email, assunto: m.assunto, texto: m.texto, html: m.html })

@@ -30,12 +30,12 @@ export function limparCodigo(v: unknown): string | null {
 
 // O mês do programa é o de Brasília (UTC−3, sem horário de verão).
 const FUSO_MS = 3 * 3600_000
-const chaveMes = (d: Date) => new Date(d.getTime() - FUSO_MS).toISOString().slice(0, 7)
-const mesAnterior = (chave: string) => {
+export const chaveMes = (d: Date) => new Date(d.getTime() - FUSO_MS).toISOString().slice(0, 7)
+export const mesAnterior = (chave: string) => {
   const [a, m] = chave.split('-').map(Number)
   return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`
 }
-const centavos = (v: number) => Math.round(v * 100) / 100
+export const centavos = (v: number) => Math.round(v * 100) / 100
 const maisMeses = (d: Date, meses: number) => { const x = new Date(d); x.setUTCMonth(x.getUTCMonth() + meses); return x }
 
 /**
@@ -52,14 +52,15 @@ export async function atribuirVenda(d: Pick<Deps, 'store' | 'agora'>, clienteId:
   await d.store.ligarRepresentante(clienteId, { representante_id: ativo?.id ?? null, codigo, origem: ativo ? 'link' : null, quando: ativo ? d.agora() : null })
 }
 
-interface Base { clientes: Cliente[]; licencas: Licenca[]; pagamentos: Pagamento[]; agora: Date }
+export interface Base { clientes: Cliente[]; licencas: Licenca[]; pagamentos: Pagamento[]; agora: Date }
 interface Conta { clientes: number; faturou_mes: number; taxa_mes: number; liquido_mes: number; pagamentos_sem_taxa: number; fechou_mes_anterior: number; faixa: number; recebe_mes: number; recebe_ate: string | null }
-
-function contaDe(r: Representante, b: Base): Conta & { carteira: Cliente[]; pagoNoMes: Map<string, number> } {
+/** A conta de um mês (padrão: o mês de agora). O BRUTO do mês anterior define a faixa; o percentual incide sobre o LÍQUIDO do mês. */
+export function contaDe(r: Representante, b: Base, mesPedido?: string): Conta & { carteira: Cliente[]; pagoNoMes: Map<string, number> } {
   const carteira = b.clientes.filter((c) => c.representante_id === r.id && !c.excluido_em)
   const licDoCliente = new Map(b.licencas.map((l) => [l.cliente_id, l.id]))
   const clienteDaLicenca = new Map(carteira.map((c) => [licDoCliente.get(c.id), c.id]))
-  const mes = chaveMes(b.agora)
+  const mesAtual = chaveMes(b.agora)
+  const mes = mesPedido ?? mesAtual
   const anterior = mesAnterior(mes)
   const pagoNoMes = new Map<string, number>()
   let faturou = 0
@@ -80,25 +81,27 @@ function contaDe(r: Representante, b: Base): Conta & { carteira: Cliente[]; pago
   }
   let faixa: number
   let recebe_ate: string | null = null
-  if (r.situacao === 'desligado') {
-    const fim = r.desligado_em ? maisMeses(r.desligado_em, MESES_APOS_SAIDA) : null
-    recebe_ate = fim ? fim.toISOString() : null
-    faixa = fim && b.agora < fim ? (r.percentual_saida ?? FAIXA_INICIAL) : 0
+  if (r.situacao === 'desligado' && r.desligado_em && mes >= chaveMes(r.desligado_em)) {
+    const fim = maisMeses(r.desligado_em, MESES_APOS_SAIDA)
+    recebe_ate = fim.toISOString()
+    faixa = mes < chaveMes(fim) || (mes === mesAtual && b.agora < fim) ? (r.percentual_saida ?? FAIXA_INICIAL) : 0
+  } else if (r.situacao === 'desligado' && !r.desligado_em) {
+    faixa = 0
   } else {
-    faixa = chaveMes(r.criado_em) === mes ? FAIXA_INICIAL : faixaDe(fechou)
+    faixa = chaveMes(r.criado_em) >= mes ? FAIXA_INICIAL : faixaDe(fechou)
   }
   // Decisão do Luiz (04/12/2026): o BRUTO define a faixa; o percentual é aplicado sobre o LÍQUIDO (bruto − taxa; estorno já ficou de fora).
   const liquido = faturou - taxa
   return { carteira, pagoNoMes, clientes: carteira.length, faturou_mes: centavos(faturou), taxa_mes: centavos(taxa), liquido_mes: centavos(liquido), pagamentos_sem_taxa: semTaxa, fechou_mes_anterior: centavos(fechou), faixa, recebe_mes: centavos((liquido * faixa) / 100), recebe_ate }
 }
 
-const linha = (r: Representante, c: Conta) => ({
+export const linha = (r: Representante, c: Conta) => ({
   id: r.id, nome: r.nome, cidade: r.cidade, uf: r.uf, email: r.email, telefone: r.telefone, codigo: r.codigo, link: SITE_REPRESENTANTE + r.codigo,
   situacao: r.situacao, criado_em: r.criado_em, suspenso_em: r.suspenso_em, desligado_em: r.desligado_em, percentual_saida: r.percentual_saida,
   clientes: c.clientes, faturou_mes: c.faturou_mes, taxa_mes: c.taxa_mes, liquido_mes: c.liquido_mes, pagamentos_sem_taxa: c.pagamentos_sem_taxa, fechou_mes_anterior: c.fechou_mes_anterior, faixa: c.faixa, recebe_mes: c.recebe_mes, recebe_ate: c.recebe_ate,
 })
 
-async function base(d: DepsAdmin): Promise<Base> {
+export async function base(d: Pick<DepsAdmin, 'store' | 'agora'>): Promise<Base> {
   const [clientes, licencas, pagamentos] = await Promise.all([d.store.listarClientes(), d.store.listarLicencas(), d.store.listarPagamentos()])
   return { clientes, licencas, pagamentos, agora: d.agora() }
 }
@@ -166,7 +169,20 @@ export async function criarRepresentante(d: DepsAdmin, jwt: string, p: { nome?: 
   const r = await d.store.criarRepresentante({ nome, cidade: texto(p.cidade, 80) || null, uf: (UFS as readonly string[]).includes(uf) ? uf : null, email, telefone: telefone.length >= 8 ? telefone : null, codigo, criado_em: d.agora() })
   if (r === 'codigo_em_uso') throw new ErroRegra('codigo_em_uso', 'Esse código já é de outro representante. Escolha outro.', 409)
   if (r === 'email_em_uso') throw new ErroRegra('email_em_uso', 'Esse e-mail já é de outro representante.', 409)
-  return { representante: linha(r, contaDe(r, await base(d))) }
+  // M91: o representante entra com e-mail e senha. O login nasce aqui, sem senha; ele cria a senha pelo "Primeiro acesso" do painel.
+  let login_pronto = false
+  if (d.criarLoginRepresentante) {
+    try { await d.criarLoginRepresentante(r.email); login_pronto = true } catch { /* o admin vê o aviso e o representante pede a senha depois */ }
+  }
+  return { representante: linha(r, contaDe(r, await base(d))), login_pronto }
+}
+
+/** M91: cria de novo o login do painel (quando a criação falhou na hora do cadastro). Não muda senha nem apaga nada. */
+export async function prepararLogin(d: DepsAdmin, jwt: string, p: { id?: unknown }) {
+  await adminLogado(d, jwt)
+  const r = await acharRep(d, p.id)
+  if (!d.criarLoginRepresentante) return { login_pronto: false }
+  try { await d.criarLoginRepresentante(r.email); return { login_pronto: true } } catch { return { login_pronto: false } }
 }
 
 /** Suspender (para de receber vendas novas), reativar, ou desligar (definitivo: guarda o percentual do dia). */

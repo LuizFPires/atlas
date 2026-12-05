@@ -19,7 +19,8 @@ import { type DepsEntrada, pedirCodigoEntrada } from './entrada.ts'
 import { trocarComputador } from './troca.ts'
 import { verificar } from './verificar.ts'
 import { criarCheckout } from './pagamento/checkout.ts'
-import { criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, verRepresentante } from './representantes.ts'
+import { euRepresentante, painelRepresentante } from './representante-painel.ts'
+import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, verRepresentante } from './representantes.ts'
 import { type FontesAtualizacao, verAtualizacao } from './atualizacao.ts'
 import { type ArmazemPrototipos, publicarPrototipo, verPrototipo } from './prototipo-link.ts'
 import type { DepsPagamento } from './pagamento/config.ts'
@@ -123,6 +124,12 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
     const sessao = req.headers.get('X-Atlas-Sessao') ?? undefined
     // Painel do admin (M7): SÓ pessoa admin. JWT validado no servidor + allowlist (admin.ts). O cron /admin/processar-atrasos
     // é a única exceção: é máquina (segredo de serviço), não pessoa, e não devolve dado nenhum de cliente.
+    // M91: painel do representante. Mesmo login do Atlas; quem é representante o servidor decide pelo e-mail.
+    if (rota === '/representante/eu' || rota === '/representante/painel') {
+      if (!ctx.admin) return json({ erro: 'painel_indisponivel' }, 503)
+      const jwtRep = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+      return json(rota === '/representante/eu' ? await euRepresentante(ctx.admin, jwtRep) : await painelRepresentante(ctx.admin, jwtRep))
+    }
     if (rota.startsWith('/admin/') && rota !== '/admin/processar-atrasos') {
       if (!ctx.admin) return json({ erro: 'admin_indisponivel' }, 503)
       const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
@@ -168,6 +175,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await criarRepresentante(ctx.admin, jwt, { nome: o.nome, cidade: o.cidade, uf: o.uf, email: o.email, telefone: o.telefone, codigo: o.codigo }))
         case '/admin/representantes/situacao':
           return json(await mudarSituacao(ctx.admin, jwt, { id: o.id, situacao: o.situacao }))
+        case '/admin/representantes/login':
+          return json(await prepararLogin(ctx.admin, jwt, { id: o.id }))
         case '/admin/representantes/ligar':
           return json(await ligarCliente(ctx.admin, jwt, { id: o.id, email: o.email }))
         case '/admin/fluxo-caixa':

@@ -242,8 +242,9 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
       if (reps.some((r) => r.codigo === codigo)) return Promise.resolve({ ok: false as const, mensagem: 'Esse código já é de outro representante. Escolha outro.' })
       const novo = rep(codigo, d.nome.trim(), d.cidade ?? '', d.uf ?? '', 0, 0, 0, 20, 'ativo', { email: d.email.trim().toLowerCase(), telefone: d.telefone ?? null, criado_em: new Date(agora).toISOString() })
       reps = [...reps, novo]
-      return ok({ representante: novo })
+      return ok({ representante: novo, login_pronto: true })
     },
+    prepararLoginRepresentante: (id) => (reps.some((r) => r.id === id) ? ok({ login_pronto: true }) : naoAchou()),
     situacaoRepresentante(id, situacao) {
       const r = reps.find((x) => x.id === id)
       if (!r) return naoAchou()

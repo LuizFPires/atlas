@@ -18,6 +18,9 @@ import { Admin } from './web/Admin'
 import { ConfirmarDegustacao } from './web/Degustacao'
 import { Instalar } from './web/Instalar'
 import { CompraPeloApp } from './web/CompraPeloApp'
+import { Representante } from './web/Representante'
+import { criarRepresentanteApi, linkDeRecuperacaoComErro, pediuSenhaHaPouco, tokenDeRecuperacao } from './web/representante-api'
+import { criarRepresentanteFixture } from './web/representante-fixture'
 import { criarAdminApi } from './web/admin-api'
 import { criarAdminFixture } from './web/admin-fixture'
 import { PaginaLegal } from './web/Legal'
@@ -37,6 +40,7 @@ const AppAcademia = lazy(() => import('./modelos/academia/AppAcademia').then((m)
 const faceIdCelular = criarFaceIdNavegador()
 const portalApi = criarPortalApi(undefined, undefined, { lembrar: typeof window !== 'undefined' && window.location.pathname.startsWith('/app') })
 const adminApi = modoFixture() ? criarAdminFixture() : criarAdminApi()
+const representanteApi = modoFixture() ? criarRepresentanteFixture() : criarRepresentanteApi()
 // Personalização do app pronto (M32 b): em produção grava pela rota /portal/personalizacao (escopada pelo login).
 const personalizacao = modoFixture() ? criarPersonalizacaoFixture() : criarPersonalizacaoPortal(portalApi)
 // Status das obras no celular (M30 relay): em produção lê o resumo que o computador publicou, pela rota /portal/obras
@@ -70,6 +74,11 @@ export default function App() {
   let caminho = window.location.pathname.replace(/\/+$/, '') || '/'
   // M89: link do representante (/r/<código>). Guarda o código neste aparelho e mostra a página de vendas.
   if (guardarLinkDoRepresentante(caminho)) { window.history.replaceState(null, '', '/'); caminho = '/' }
+  // M91: o link de criar senha do representante pode cair na página inicial. Se foi ele quem pediu neste aparelho, vai para o painel dele.
+  if (caminho === '/' && pediuSenhaHaPouco() && (tokenDeRecuperacao(window.location.hash) || linkDeRecuperacaoComErro(window.location.hash))) {
+    window.history.replaceState(null, '', `/representante${window.location.hash}`)
+    caminho = '/representante'
+  }
   if (caminho.startsWith('/app')) return <Aplicativo />
   // A Stripe devolve o comprador em /compra/sucesso; /comecar é o endereço público do cadastro.
   if (caminho === '/comecar' || caminho === '/compra/sucesso') return <Cadastro onEnviar={enviarCadastro} onCorrigir={corrigirEmail} />
@@ -95,6 +104,8 @@ export default function App() {
   if (teste) return <ConviteTeste codigo={teste[1]} />
   // Painel do administrador: o link existe para todos, mas só o servidor decide quem entra (JWT + allowlist).
   if (caminho === '/admin') return <Admin api={adminApi} />
+  // Painel do representante (M91): entra com e-mail e senha; quem é representante o servidor decide.
+  if (caminho === '/representante') return <Representante api={representanteApi} />
   // Demonstração do app-modelo da barbearia (M32 d1): só em modo fixture (desenvolvimento ou VITE_FIXTURE=1). Em produção a rota não existe.
   if (caminho === '/modelo/barbearia' && modoFixture()) return <Suspense fallback={null}><AppBarbearia /></Suspense>
   // Demonstração do app-modelo do restaurante (M32 d2): mesma regra, só em modo fixture.

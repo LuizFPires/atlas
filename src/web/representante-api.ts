@@ -1,0 +1,116 @@
+// M91 — Painel do representante: cliente da API. O login é o mesmo do Atlas (Supabase Auth, e-mail + senha).
+// Quem é representante o servidor decide (o e-mail do login tem de ser o de um representante cadastrado).
+// A senha só vai no corpo da chamada de entrar; nunca é guardada nem registrada. O token fica só nesta aba (sessionStorage).
+import { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO } from './admin-api'
+import { configPortal, type ConfigPortal } from './portal-api'
+import { semMensagem } from './sem-mensagem'
+
+export { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO }
+export type Resp<T extends object = object> = ({ ok: true } & T) | { ok: false; mensagem: string }
+export type SituacaoRep = 'ativo' | 'suspenso' | 'desligado'
+export interface MeuResumo {
+  nome: string; cidade: string | null; uf: string | null; codigo: string; link: string; situacao: SituacaoRep; desligado_em: string | null; recebe_ate: string | null
+  clientes: number; faturou_mes: number; liquido_mes: number; fechou_mes_anterior: number; faixa: number; recebe_mes: number
+  /** Quanto falta de faturamento bruto neste mês para o próximo degrau (que vale no mês seguinte). null = já está no mais alto. */
+  proxima: { faixa: number; falta: number } | null
+}
+export interface MeuCliente { nome: string; email: string; cidade: string | null; uf: string | null; plano: 'start' | 'team' | 'master' | null; ciclo: 'mensal' | 'anual' | null; situacao: 'em_dia' | 'atrasada' | 'pausada' | 'cancelada'; pagou_mes: number; rende_mes: number }
+export interface MeuMes { mes: string; faturou: number; liquido: number; faixa: number; valor: number; fechado: boolean }
+export interface PainelDoRepresentante { representante: MeuResumo; clientes: MeuCliente[]; recebimentos: MeuMes[] }
+
+export interface RepresentanteApi {
+  logado(): boolean
+  entrar(email: string, senha: string): Promise<Resp>
+  /** Pede o e-mail de criar/trocar a senha. Resposta neutra: nunca revela se o e-mail é de representante. */
+  recuperarSenha(email: string): Promise<Resp>
+  definirNovaSenha(token: string, senha: string): Promise<Resp>
+  eu(): Promise<Resp<{ nome: string; email: string; situacao: SituacaoRep }>>
+  painel(): Promise<Resp<PainelDoRepresentante>>
+  sair(): void
+}
+
+export const CHAVE_SESSAO_REPRESENTANTE = 'atlas.representante.sessao'
+export const MSG_SENHA_ENVIADA = 'Se esse e-mail for de um representante, enviamos um link para você criar a sua senha. Olhe a sua caixa de entrada (e o spam).'
+const MSG_OFF = 'O painel ainda não está aberto por aqui.'
+const MSG_REDE = 'Sem conexão com o servidor. Veja a sua internet e tente de novo.'
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Marca, neste aparelho, que o representante pediu o link de criar a senha. Se o link do e-mail cair na página inicial
+ *  (o Supabase faz isso quando o endereço de volta não está na lista dele), o site sabe mandar para o painel certo. */
+const CHAVE_SENHA_PEDIDA = 'atlas.representante.senha-pedida'
+const marcarPedidoDeSenha = () => { try { localStorage.setItem(CHAVE_SENHA_PEDIDA, String(Date.now())) } catch { /* sem armazenamento: vale o endereço de volta */ } }
+export function pediuSenhaHaPouco(agora = Date.now()): boolean {
+  try { const t = Number(localStorage.getItem(CHAVE_SENHA_PEDIDA)); return Number.isFinite(t) && t > 0 && agora - t < 24 * 3600_000 } catch { return false }
+}
+
+const ler = () => { try { return sessionStorage.getItem(CHAVE_SESSAO_REPRESENTANTE) ?? '' } catch { return '' } }
+const guardar = (t: string) => { try { if (t) sessionStorage.setItem(CHAVE_SESSAO_REPRESENTANTE, t); else sessionStorage.removeItem(CHAVE_SESSAO_REPRESENTANTE) } catch { /* vale só nesta carga */ } }
+
+export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(), f: typeof fetch = fetch): RepresentanteApi {
+  let token = ler()
+  const auth = async (caminho: string, corpo: object) => {
+    const r = await f(`${cfg!.authUrl}${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg!.anonKey }, body: JSON.stringify(corpo) })
+    return { r, d: (await r.json().catch(() => ({}))) as Record<string, unknown> }
+  }
+  /** POST autenticado. 401/403 derrubam a sessão local: quem não é representante não fica com token guardado. */
+  const servidor = async <T extends object>(rota: string): Promise<Resp<T>> => {
+    if (!cfg || !token) return { ok: false, mensagem: MSG_OFF }
+    try {
+      const r = await f(`${cfg.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: '{}' })
+      const c = (await r.json().catch(() => ({}))) as Record<string, unknown> & { mensagem?: string }
+      if (r.status === 401 || r.status === 403) { token = ''; guardar(''); return { ok: false, mensagem: c.mensagem ?? 'Entre de novo.' } }
+      if (!r.ok) return { ok: false, mensagem: c.mensagem ?? semMensagem(r.status) }
+      return { ok: true, ...(c as T) }
+    } catch { return { ok: false, mensagem: MSG_REDE } }
+  }
+  return {
+    logado: () => token !== '',
+    async entrar(email, senha) {
+      const e = email.trim().toLowerCase()
+      if (!EMAIL_RE.test(e)) return { ok: false, mensagem: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.' }
+      if (!senha) return { ok: false, mensagem: 'Digite a sua senha.' }
+      if (!cfg) return { ok: false, mensagem: MSG_OFF }
+      try {
+        const { r, d } = await auth('/token?grant_type=password', { email: e, password: senha })
+        if (r.status === 429) return { ok: false, mensagem: 'Tentativas demais. Espere uns minutos e tente de novo.' }
+        const t = d.access_token
+        if (!r.ok || typeof t !== 'string') return { ok: false, mensagem: 'E-mail ou senha incorretos. Se é o seu primeiro acesso, toque em “Criar ou trocar a minha senha”.' }
+        token = t
+        guardar(t)
+        return { ok: true }
+      } catch { return { ok: false, mensagem: MSG_REDE } }
+    },
+    async recuperarSenha(email) {
+      const e = email.trim().toLowerCase()
+      if (!EMAIL_RE.test(e)) return { ok: false, mensagem: 'Escreva o seu e-mail no campo acima e toque de novo em “Criar ou trocar a minha senha”.' }
+      if (!cfg) return { ok: false, mensagem: MSG_OFF }
+      try {
+        const volta = encodeURIComponent(`${globalThis.location?.origin ?? ''}/representante`)
+        const { r } = await auth(`/recover?redirect_to=${volta}`, { email: e })
+        if (r.status === 429) return { ok: false, mensagem: 'Pedidos demais. Espere uns minutos e tente de novo.' }
+        marcarPedidoDeSenha()
+        return { ok: true } // resposta neutra: não revela se o e-mail existe nem se é de representante
+      } catch { return { ok: false, mensagem: MSG_REDE } }
+    },
+    async definirNovaSenha(tokenRecuperacao, senha) {
+      const falha = validarNovaSenha(senha, senha)
+      if (falha) return { ok: false, mensagem: falha }
+      if (!cfg) return { ok: false, mensagem: MSG_OFF }
+      try {
+        const r = await f(`${cfg.authUrl}/user`, { method: 'PUT', headers: { 'Content-Type': 'application/json', apikey: cfg.anonKey, Authorization: `Bearer ${tokenRecuperacao}` }, body: JSON.stringify({ password: senha }) })
+        if (r.status === 401 || r.status === 403) return { ok: false, mensagem: MSG_LINK_VENCIDO }
+        if (r.status === 422) return { ok: false, mensagem: 'Essa senha não foi aceita. Escolha uma diferente da anterior e mais difícil de adivinhar.' }
+        if (!r.ok) return { ok: false, mensagem: semMensagem(r.status) }
+        return { ok: true }
+      } catch { return { ok: false, mensagem: MSG_REDE } }
+    },
+    eu: () => servidor<{ nome: string; email: string; situacao: SituacaoRep }>('/representante/eu'),
+    async painel() {
+      const r = await servidor<Partial<PainelDoRepresentante>>('/representante/painel')
+      if (!r.ok) return r
+      if (!r.representante || !Array.isArray(r.clientes) || !Array.isArray(r.recebimentos)) return { ok: false, mensagem: 'O seu painel ainda está sendo ligado no servidor. Tente de novo em alguns minutos.' }
+      return { ok: true, representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos }
+    },
+    sair() { token = ''; guardar('') },
+  }
+}

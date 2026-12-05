@@ -65,7 +65,7 @@ export function Representantes({ api }: { api: AdminApi }) {
             <button type="button" className="ad-botao ad-botao--lime" onClick={() => { setCriando(true); setAviso('') }}>Novo representante</button>
             {aviso && <span role="status" className="ad-mute">{aviso}</span>}
           </div>
-          {criando && <NovoRepresentante api={api} onFechar={() => setCriando(false)} onCriado={(novo) => { setCriando(false); setAviso(`${novo.nome} já pode vender. Link de venda: ${semHttps(novo.link)}`); void carregar() }} />}
+          {criando && <NovoRepresentante api={api} onFechar={() => setCriando(false)} onCriado={(novo, loginPronto) => { setCriando(false); setAviso(`${novo.nome} já pode vender. Link de venda: ${semHttps(novo.link)}. ${loginPronto ? 'Para entrar no painel, peça para abrir atlas-ia.app.br/representante e tocar em “Criar ou trocar a minha senha”.' : 'Atenção: o login do painel não pôde ser criado agora. O link de venda já funciona. Para o painel, abra este representante na lista e toque em “Preparar o login do painel”.'}`); void carregar() }} />}
 
           {painel.sem_representante.length > 0 && (
             <SemRepresentante api={api} vendas={painel.sem_representante} ativos={ativos} onMudou={carregar} />
@@ -98,7 +98,7 @@ export function Representantes({ api }: { api: AdminApi }) {
   )
 }
 
-function NovoRepresentante({ api, onFechar, onCriado }: { api: AdminApi; onFechar: () => void; onCriado: (r: LinhaRepresentante) => void }) {
+function NovoRepresentante({ api, onFechar, onCriado }: { api: AdminApi; onFechar: () => void; onCriado: (r: LinhaRepresentante, loginPronto: boolean) => void }) {
   const [d, setD] = useState({ nome: '', email: '', telefone: '', cidade: '', uf: '', codigo: '' })
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -109,7 +109,7 @@ function NovoRepresentante({ api, onFechar, onCriado }: { api: AdminApi; onFecha
     setEnviando(true)
     const r = await api.criarRepresentante({ nome: d.nome, email: d.email, telefone: d.telefone || undefined, cidade: d.cidade || undefined, uf: d.uf || undefined, codigo: d.codigo })
     setEnviando(false)
-    if (r.ok) onCriado(r.representante)
+    if (r.ok) onCriado(r.representante, r.login_pronto !== false)
     else setErro(r.mensagem)
   }
   return (
@@ -176,6 +176,12 @@ function UmRepresentante({ api, id, onVoltar }: { api: AdminApi; id: string; onV
   const [confirmando, setConfirmando] = useState(false)
   const [email, setEmail] = useState('')
   const [aviso, setAviso] = useState('')
+  const [avisoLogin, setAvisoLogin] = useState('')
+  const prepararLogin = async () => {
+    const r = await api.prepararLoginRepresentante(id)
+    if (!r.ok) { setAvisoLogin(r.mensagem); return }
+    setAvisoLogin(r.login_pronto ? 'Login pronto. Peça para abrir atlas-ia.app.br/representante e tocar em “Criar ou trocar a minha senha”.' : 'Não deu para criar o login agora. Tente de novo daqui a alguns minutos.')
+  }
 
   const aplicar = useCallback((r: Awaited<ReturnType<AdminApi['verRepresentante']>>) => {
     if (r.ok) { setRep(r.representante); setClientes(r.clientes); setErro('') } else setErro(r.mensagem)
@@ -232,6 +238,16 @@ function UmRepresentante({ api, id, onVoltar }: { api: AdminApi; id: string; onV
               </form>
             )}
             {aviso && <p role="status" className="ad-p">{aviso}</p>}
+          </section>
+
+          <section className="ad-card" aria-label="Painel do representante">
+            <span className="ad-rotulo">PAINEL DO REPRESENTANTE</span>
+            <p className="ad-p">Ele entra em <span className="ad-num">atlas-ia.app.br/representante</span> com o e-mail {rep.email} e a senha que ele mesmo cria. No primeiro acesso, ele toca em “Criar ou trocar a minha senha”.</p>
+            <div className="ad-linha">
+              <button type="button" className="ad-botao" onClick={() => void prepararLogin()}>Preparar o login do painel</button>
+              <span className="ad-mute2">Use se ele disser que o e-mail de criar a senha não chegou. Não muda a senha de ninguém.</span>
+            </div>
+            {avisoLogin && <p role="status" className="ad-p">{avisoLogin}</p>}
           </section>
 
           <section className="ad-card" aria-label="Clientes da carteira">

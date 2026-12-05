@@ -58,7 +58,32 @@ describe('aba Representantes', () => {
     expect(within(form).getByText('atlas-ia.app.br/r/paula')).toBeInTheDocument()
     await userEvent.click(within(form).getByRole('button', { name: 'Criar representante' }))
     expect(await screen.findByText(/Paula Lima já pode vender/)).toBeInTheDocument()
+    expect(screen.getByText(/Para entrar no painel, peça para abrir atlas-ia.app.br\/representante e tocar em “Criar ou trocar a minha senha”/)).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Lista dos representantes' })).getByRole('button', { name: /Paula Lima/ })).toBeInTheDocument()
+  })
+
+  it('se o login do representante não pôde ser criado, o admin é avisado', async () => {
+    const api = criarAdminFixture()
+    const criar = api.criarRepresentante
+    api.criarRepresentante = async (d) => { const r = await criar(d); return r.ok ? { ...r, login_pronto: false } : r }
+    await abrir(api)
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo representante' }))
+    const form = screen.getByRole('form', { name: 'Novo representante' })
+    await userEvent.type(within(form).getByLabelText('Nome'), 'Paula Lima')
+    await userEvent.type(within(form).getByLabelText('E-mail'), 'paula@exemplo.com.br')
+    await userEvent.type(within(form).getByLabelText('Código de venda'), 'paula')
+    await userEvent.click(within(form).getByRole('button', { name: 'Criar representante' }))
+    expect(await screen.findByText(/o login do painel não pôde ser criado agora/)).toBeInTheDocument()
+  })
+
+  it('na tela do representante dá para preparar o login do painel de novo', async () => {
+    const api = await abrir()
+    const pedidos: string[] = []
+    api.prepararLoginRepresentante = async (id) => { pedidos.push(id); return { ok: true, login_pronto: true } }
+    await userEvent.click(await screen.findByRole('button', { name: /Marina Duarte/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Preparar o login do painel' }))
+    expect(await screen.findByText(/Login pronto. Peça para abrir atlas-ia.app.br\/representante e tocar em “Criar ou trocar a minha senha”/)).toBeInTheDocument()
+    expect(pedidos).toEqual(['rep-marina'])
   })
 
   it('o erro do servidor aparece na tela, sem fechar o formulário', async () => {
