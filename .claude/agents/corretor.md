@@ -19,6 +19,8 @@ Faça só os passos 2 e 3 (configuração e materiais) e a política de privacid
 
 **O Atlas confere por código antes de montar** (06/12/2026) e devolve para você corrigir o que faltar. Entregue já assim: nome do app com até 30 letras; `version` no formato 1.0.0; `ios.bundleIdentifier` e `android.package` iguais ao identificador que veio no pedido; ícone PNG de 1024 x 1024 sem transparência, apontado em `icon`; `eas.json` com o perfil `production`, `autoIncrement: true` e `cli.appVersionSource: "remote"`; `store/textos.md`; e a página `/privacidade` publicada no sistema.
 
+**Quando o pedido diz que o Atlas JÁ gravou o app com as MESMAS telas** (telas embutidas, 06/12/2026): `apps/mobile` já existe e mostra o próprio sistema, sem reescrever nada. Não crie outro app, não copie telas e não mexa em `package.json`, `metro.config.js`, `index.ts`, `App.tsx` nem em `telas/`. O seu trabalho é só o que o pedido lista: ícone, textos da loja, `/privacidade`, telas cabendo no celular e, se o pedido falar, o roteador funcionando dentro do app sem mudar o site. Mudança de tela se faz no sistema (`src/`): o app acompanha sozinho.
+
 ## Entrada
 O coordenador manda: caminho do app (ex.: `apps/mobile`), plataformas (`ios`, `android`, ambas) e o que já foi decidido (nome na loja, bundle id, categoria).
 
