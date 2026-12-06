@@ -151,14 +151,19 @@ async function principal() {
   // agentes chamados e cada comando do ao-vivo com o começo da resposta. Só nomes de agente e saída do próprio comando: nenhuma chave.
   const diario = { agentes: [], aoVivo: [] }
   const pendentes = new Map()
+  const emCurso = new Map()
   const verDiario = (l) => {
     let j = null
     try { j = JSON.parse(l) } catch { return }
     const partes = j && j.message && Array.isArray(j.message.content) ? j.message.content : []
     for (const c of partes) {
       if (c && c.type === 'tool_use' && c.input) {
-        if (typeof c.input.subagent_type === 'string') diario.agentes.push(`${c.input.subagent_type}: ${String(c.input.description || c.input.prompt || '').replace(/\s+/g, ' ').slice(0, 80)}`)
+        if (typeof c.input.subagent_type === 'string') { const nome = `${c.input.subagent_type}: ${String(c.input.description || c.input.prompt || '').replace(/\s+/g, ' ').slice(0, 80)}`; diario.agentes.push(nome); emCurso.set(c.id, { nome, t: Date.now() }) }
         if (typeof c.input.command === 'string' && /ao-vivo\.cjs/.test(c.input.command)) pendentes.set(c.id, c.input.command.replace(/\s+/g, ' ').slice(0, 260))
+      } else if (c && c.type === 'tool_result' && emCurso.has(c.tool_use_id)) {
+        // Quanto tempo cada agente levou (06/12/2026: a construção foi de 465 s para 1246 s numa rodada e o registro não dizia onde).
+        const x = emCurso.get(c.tool_use_id); emCurso.delete(c.tool_use_id)
+        const i = diario.agentes.lastIndexOf(x.nome); if (i > -1) diario.agentes[i] = `${x.nome} (${Math.round((Date.now() - x.t) / 1000)} s)`
       } else if (c && c.type === 'tool_result' && pendentes.has(c.tool_use_id)) {
         const saida = Array.isArray(c.content) ? c.content.map((x) => (x && x.text) || '').join(' ') : String(c.content || '')
         diario.aoVivo.push(`${pendentes.get(c.tool_use_id)} → ${saida.replace(/\s+/g, ' ').slice(0, 400)}`)

@@ -664,3 +664,13 @@ describe('banco de amostra: quem escreve, quem confere e quem guarda', () => {
     expect(agente('fiscal')).toMatch(/AMOSTRA: …/)
   })
 })
+
+// Rodada paga de 06/12/2026 (17h13): a tela só oferecia horários de hoje, já tinha passado das 19h, e a obra parou esperando o outro dia.
+test('conferência que não chega ao fim por causa da hora ou por falta de dado não segura a obra', () => {
+  const fiscal = fs.readFileSync(`${raiz}/agents/fiscal.md`, 'utf8')
+  expect(fiscal).toMatch(/Não deu para chegar ao ponto por causa da hora ou por falta de dado/)
+  expect(fiscal).toMatch(/nunca peça para esperar o relógio/)
+  const skill = fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+  expect(skill).toMatch(/\*\*Nunca\*\* abra ocorrência para esperar o relógio/)
+  expect(skill).toMatch(/conferido até <passo>: <motivo>/)
+})
