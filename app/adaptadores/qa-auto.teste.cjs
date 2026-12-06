@@ -106,3 +106,23 @@ test('o resumo mostra a capacidade sem prova como achado médio, com o conserto'
   assert.match(t, /^qa-auto: 1 achado\./)
   assert.match(t, /- \[média\] capacidade sem prova — Privacidade \(LGPD\): falta a página de privacidade\./)
 })
+
+// Banco de amostra (06/12/2026): tabela nova sem registro de exemplo deixa a tela vazia no teste; a máquina avisa na etapa.
+const { amostraSemRegistros } = require('../../.claude/hooks/qa-auto.cjs')
+const DADOS_TS = "export const TABELAS: Record<string, Linha[]> = {\n  clientes: [{ id: 'c1', nome: 'João' }],\n  \"horarios\": [\n    { id: 'h1' },\n  ],\n  servicos: [],\n}\nexport const FUNCOES = {}\n"
+const MIG = ['create table public.clientes (id uuid primary key);\ncreate table if not exists horarios (id uuid primary key);', 'create table public.servicos (id uuid primary key);\ncreate table public.avisos (id uuid primary key);\ncreate table auth_copia.x (id int);']
+
+test('tabela do banco sem registro de exemplo (ou com a lista vazia) é apontada pelo nome', () => {
+  assert.deepEqual(amostraSemRegistros({ migrations: MIG, dados: DADOS_TS }), ['avisos', 'servicos'])
+})
+
+test('obra sem banco de amostra (fundação antiga) ou sem tabela nenhuma não é cobrada', () => {
+  assert.deepEqual(amostraSemRegistros({ migrations: MIG, dados: null }), [])
+  assert.deepEqual(amostraSemRegistros({ migrations: [], dados: DADOS_TS }), [])
+})
+
+test('o resumo diz qual tabela ficou sem exemplo e o que fazer', () => {
+  const t = resumo({ amostra: ['avisos'] })
+  assert.match(t, /^qa-auto: 1 achado\./)
+  assert.match(t, /- \[média\] amostra sem registros — tabela avisos: acrescente de 3 a 6 linhas de exemplo em src\/amostra\/dados\.ts/)
+})

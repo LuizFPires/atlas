@@ -227,6 +227,31 @@ function tamanhoDaRevisao(arquivos, suspeitas = []) {
   return (arquivos || []).map((x) => String(x).split(path.sep).join('/')).some((x) => !RE_FORA_DA_ETAPA.test(x) && RE_SENSIVEL.some((r) => r.test(x))) ? 'completa' : 'curta'
 }
 
+// ───────────── banco de amostra (só para o teste antes de existir banco) ─────────────
+const RE_TESTE_AMOSTRA = /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)(__tests__|tests?)\//
+const DA_FUNDACAO = /^src\/(lib\/(supabase|amostra)\.ts|amostra\/|vite-env\.d\.ts$)/
+const CONFIG_QUE_VAI_AO_AR = /^(vercel\.json|package\.json|vite\.config\.[cm]?[jt]s|\.env(\..+)?|\.github\/workflows\/[^/]+\.ya?ml)$/
+/**
+ * Os registros de exemplo e a conta de amostra não podem valer no sistema de verdade. Duas coisas bloqueiam:
+ * a amostra ligada numa configuração que vai para o ar, e código do sistema usando a amostra direto (só a ligação com o banco,
+ * src/lib/supabase.ts, pode conhecê-la; os testes automáticos também podem).
+ */
+function amostraForaDoLugar(arquivos) {
+  const achados = []
+  for (const a of Array.isArray(arquivos) ? arquivos : []) {
+    const nome = String((a && a.arquivo) || '').split(path.sep).join('/')
+    const texto = String((a && a.conteudo) || '')
+    if (!nome || !texto) continue
+    if (CONFIG_QUE_VAI_AO_AR.test(nome)) {
+      if (/VITE_ATLAS_AMOSTRA/.test(texto)) achados.push(`Os dados de amostra ligados em ${nome}: essa configuração (VITE_ATLAS_AMOSTRA) só existe no teste do Atlas e nunca pode ir para o ar. Tire a linha.`)
+      continue
+    }
+    if (!/^src\//.test(nome) || DA_FUNDACAO.test(nome) || RE_TESTE_AMOSTRA.test(nome)) continue
+    if (/from\s+['"][^'"]*\/amostra(\/[^'"]*)?['"]|VITE_ATLAS_AMOSTRA|@amostra\.test|SENHA_DA_AMOSTRA/.test(texto)) achados.push(`${nome} usa os dados de amostra direto. Só a ligação com o banco (src/lib/supabase.ts) conhece a amostra: a tela usa sempre o \`supabase\` de lá, e nunca cita a conta de amostra.`)
+  }
+  return achados.slice(0, 6)
+}
+
 function conferirPasta(cwd, opcoes = {}) {
   const { listar } = opcoes
   // pacotes: null = não pedido (ou obra sem pacotes); undefined (pedido e não rodou) = não conferido; {criticas, altas} = resultado.
@@ -248,7 +273,7 @@ function conferirPasta(cwd, opcoes = {}) {
   if (pacotes && pacotes.criticas > 0) banco.bloqueia.push(`O sistema usa ${pacotes.criticas} ${pacotes.criticas === 1 ? 'peça pronta (pacote) com falha crítica conhecida' : 'peças prontas (pacotes) com falha crítica conhecida'}. Atualize os pacotes ("npm audit" mostra quais).`)
   if (pacotes && pacotes.altas > 0) ressalvas.push(`O sistema usa ${pacotes.altas} ${pacotes.altas === 1 ? 'pacote com falha grave conhecida' : 'pacotes com falha grave conhecida'}. Atualize quando der ("npm audit" mostra quais).`)
   if (pacotes === undefined) naoConferido.push('Os pacotes do sistema não foram conferidos contra a lista de falhas conhecidas.')
-  return { bloqueia: [...procurarSegredos(arquivos), ...banco.bloqueia].slice(0, 12), ressalvas, naoConferido: [...naoConferido, ...banco.naoConferido] }
+  return { bloqueia: [...procurarSegredos(arquivos), ...amostraForaDoLugar(arquivos), ...banco.bloqueia].slice(0, 12), ressalvas, naoConferido: [...naoConferido, ...banco.naoConferido] }
 }
 
 if (require.main === module) {
@@ -280,4 +305,4 @@ if (require.main === module) {
   process.exit(r.bloqueia.length ? 1 : 0)
 }
 
-module.exports = { CONSULTAS, lerDeclaracao, avaliarBanco, analisarSql, procurarSegredos, avaliarCabecalhos, conferirPasta, padroesPerigosos, tamanhoDaRevisao }
+module.exports = { CONSULTAS, lerDeclaracao, avaliarBanco, analisarSql, procurarSegredos, amostraForaDoLugar, avaliarCabecalhos, conferirPasta, padroesPerigosos, tamanhoDaRevisao }

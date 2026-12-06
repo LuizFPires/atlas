@@ -16,7 +16,7 @@ const arqs = () => arquivosDaFundacao({ nome: 'Loja da Ju', designSystem: DS })
 
 test('a fundação traz o que toda obra precisa antes da primeira tela, e nada do negócio do cliente', () => {
   const a = arqs()
-  assert.deepEqual(Object.keys(a).sort(), ['.env.example', '.github/workflows/ci.yml', '.gitignore', 'index.html', 'package.json', 'src/App.test.tsx', 'src/App.tsx', 'src/lib/supabase.ts', 'src/main.tsx', 'src/styles/base.css', 'src/styles/tokens.css', 'src/teste-preparo.ts', 'src/vite-env.d.ts', 'tsconfig.json', 'vercel.json', 'vite.config.ts'].sort())
+  assert.deepEqual(Object.keys(a).sort(), ['.env.example', '.github/workflows/ci.yml', '.gitignore', 'index.html', 'package.json', 'src/App.test.tsx', 'src/App.tsx', 'src/amostra/dados.ts', 'src/lib/amostra.ts', 'src/lib/supabase.ts', 'src/main.tsx', 'src/styles/base.css', 'src/styles/tokens.css', 'src/teste-preparo.ts', 'src/vite-env.d.ts', 'tsconfig.json', 'vercel.json', 'vite.config.ts'].sort())
   for (const [nome, texto] of Object.entries(a)) { assert.equal(typeof texto, 'string', nome); assert.ok(texto.length > 0 && texto.endsWith('\n'), nome) }
   assert.ok(!Object.keys(a).some((n) => n.startsWith('supabase/') || n.includes('migrations')), 'tabela é do projeto da obra')
 })
@@ -113,4 +113,16 @@ test('gravar: link simbólico no caminho ou falha no meio desfaz o que gravou (a
   assert.deepEqual(fs.readdirSync(fora), [], 'nada foi escrito fora da obra')
   assert.ok(!fs.existsSync(path.join(cwd, 'package.json')), 'o que tinha sido gravado foi desfeito')
   assert.ok(!fs.existsSync(path.join(cwd, '.atlas', 'fundacao.json')))
+})
+
+// Banco de amostra (Luiz, 06/12/2026, 16h29: "Sim" ao caminho A): as telas com login abrem no teste antes de existir o banco de verdade.
+test('a fundação leva o banco de amostra: só liga com VITE_ATLAS_AMOSTRA=1 e começa sem nenhum registro (nada do cliente)', () => {
+  const a = arqs()
+  assert.match(a['src/lib/supabase.ts'], /import\.meta\.env\.VITE_ATLAS_AMOSTRA === '1'/)
+  assert.match(a['src/lib/supabase.ts'], /criarBancoDeAmostra\(\{ tabelas: TABELAS, funcoes: FUNCOES \}\)/)
+  assert.match(a['src/lib/amostra.ts'], /export function criarBancoDeAmostra/)
+  assert.match(a['src/amostra/dados.ts'], /export const TABELAS: Record<string, Linha\[\]> = \{\}/)
+  assert.match(a['src/vite-env.d.ts'], /VITE_ATLAS_AMOSTRA/)
+  assert.doesNotMatch(a['.env.example'], /AMOSTRA/, 'a amostra nunca é uma configuração do sistema no ar')
+  assert.doesNotMatch(a['vercel.json'] + a['package.json'] + a['.github/workflows/ci.yml'], /AMOSTRA/)
 })

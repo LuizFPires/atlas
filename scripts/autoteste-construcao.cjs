@@ -303,6 +303,14 @@ async function principal() {
       linhasResumo.push(`  - fundação: ${reg.arquivos.length} arquivos gravados por código; conferência ${reg.conferida === true ? `passou ${s} s depois de a obra começar` : reg.conferida === 'falhou' ? 'FALHOU (a obra seguiu)' : 'não foi rodada pela linha'}`)
       if (reg.conferida !== true) console.log('::warning::A fundação da obra não foi conferida com sucesso (.atlas/fundacao.json)')
     } catch { linhasResumo.push('  - fundação: NÃO foi gravada'); console.log('::warning::O Atlas não gravou a fundação da obra') }
+    // Banco de amostra (06/12/2026): a linha escreveu registros de exemplo para o inspetor ver as telas de dentro? Aviso (não falha).
+    try {
+      const dadosAmostra = fs.readFileSync(path.join(raiz, pasta, 'src', 'amostra', 'dados.ts'), 'utf8')
+      const comLinhas = [...dadosAmostra.matchAll(/^\s*["']?([a-z_][a-z0-9_]*)["']?\s*:\s*\[\s*[^\]\s]/gim)].map((m) => m[1])
+      linhasResumo.push(`  - banco de amostra: ${comLinhas.length ? `registros de exemplo em ${comLinhas.join(', ')}` : 'NENHUMA tabela com registro de exemplo'}`)
+      console.log(`   banco de amostra: ${comLinhas.length ? comLinhas.join(', ') : 'nenhuma tabela com registro de exemplo'}`)
+      if (!comLinhas.length) console.log('::warning::A linha não escreveu registros de exemplo (src/amostra/dados.ts): o inspetor não viu as telas de dentro')
+    } catch { linhasResumo.push('  - banco de amostra: a obra não tem (src/amostra/dados.ts)'); console.log('::warning::A obra nasceu sem o banco de amostra') }
     const fim = construcao.linha.ultimoFim(pasta) || {}
     ok('A linha construiu a obra até 100%', pctDoPlan() >= 100, `${historico.join(' → ')}`)
     if (negados.size) {
