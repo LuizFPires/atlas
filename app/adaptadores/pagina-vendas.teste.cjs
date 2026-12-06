@@ -5,6 +5,13 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { criarPaginaVendas, chaveValida, htmlSeguro } = require('./pagina-vendas.cjs')
+const { sistemaDeVendaDeExemplo } = require('./venda-exemplo.util.cjs')
+
+/** A linha "constrói": grava na obra um sistema que passa na conferência antes da compra de teste. */
+function construir(raiz, pasta, sobre = {}) {
+  const gw = JSON.parse(fs.readFileSync(path.join(raiz, pasta, '.atlas', 'lancamento.json'), 'utf8')).gateway
+  for (const [rel, t] of Object.entries({ ...sistemaDeVendaDeExemplo(gw), ...sobre })) { const a = path.join(raiz, pasta, rel); fs.mkdirSync(path.dirname(a), { recursive: true }); if (t === null) fs.rmSync(a, { force: true }); else fs.writeFileSync(a, t) }
+}
 
 const HTML1 = '<!doctype html><html><body><h1>O ponto da sua equipe no celular</h1><a href="#precos">Testar grátis</a></body></html>'
 const HTML2 = HTML1.replace('O ponto da sua equipe no celular', 'Bata o ponto pelo celular em 3 segundos')
@@ -29,7 +36,7 @@ function deps(raiz, over = {}) {
       raiz,
       perguntar: async (pasta, pedido) => { chamadas.perguntas.push(pedido); return JSON.stringify(resposta) },
       vercel: async (args, o) => { chamadas.vercel.push({ args, entrada: o.entrada }); return { codigo: 0, saida: '' } },
-      pedirConstrucao: async (pasta, texto) => { chamadas.pedidos.push(texto) },
+      pedirConstrucao: async (pasta, texto) => { chamadas.pedidos.push(texto); if (/incorporador|Corrija/.test(texto)) construir(raiz, pasta) },
       linhaRodando: () => false,
       testar: async (url, token) => { chamadas.sondas.push({ url, token }); return { ok: true, etapas: ['pagou', 'conta criada', 'acesso no e-mail'] } },
       esperar: async () => {},
@@ -177,4 +184,84 @@ test('números: sem painel ou sem resposta = null (nunca inventa)', async () => 
   const raiz = obra()
   const { d } = deps(raiz, { cofre: cofreMem(), resumo: async () => { throw new Error('fora') } })
   assert.equal(await criarPaginaVendas(d).numeros('ponto'), null)
+})
+
+// ---- Revisão do incorporador (06/12/2026): conferência por código antes da compra de teste, e a chave já ligada em "Contas" -------
+test('conferência antes da compra de teste: faltou algo, o Atlas pede a correção UMA vez com os pontos; corrigido, faz a compra', async () => {
+  const raiz = obra()
+  const { d, chamadas } = deps(raiz)
+  d.pedirConstrucao = async (pasta, texto) => { chamadas.pedidos.push(texto); construir(raiz, pasta, chamadas.pedidos.length === 1 ? { 'api/vendas/compra-teste.ts': null, 'src/App.tsx': "export const rotas = ['/vendas', '/privacidade']" } : {}) }
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  await p.aprovar('ponto', '$aact_hmlg_' + 'x'.repeat(30))
+  await p._esperar('ponto')
+  assert.equal(chamadas.pedidos.length, 2)
+  assert.match(chamadas.pedidos[1], /^Corrija antes da compra de teste/)
+  assert.match(chamadas.pedidos[1], /1\) .*termos de uso/)
+  assert.match(chamadas.pedidos[1], /2\) .*compra de teste/)
+  assert.equal(chamadas.sondas.length, 1)
+  assert.equal((await p.estado('ponto')).fase, 'teste-ok')
+})
+
+test('continua faltando depois da correção: não faz a compra de teste e diz o que falta, em frase pronta', async () => {
+  const raiz = obra()
+  const { d, chamadas } = deps(raiz)
+  d.pedirConstrucao = async (pasta, texto) => { chamadas.pedidos.push(texto); construir(raiz, pasta, { 'supabase/migrations/001.sql': "create table public.funcionarios (id uuid primary key, nome text);" }) }
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  await p.aprovar('ponto', '$aact_hmlg_' + 'x'.repeat(30))
+  await p._esperar('ponto')
+  const e = await p.estado('ponto')
+  assert.equal(chamadas.pedidos.length, 2)
+  assert.equal(chamadas.sondas.length, 0)
+  assert.equal(e.fase, 'teste-falhou')
+  assert.equal(e.erro, 'O sistema ainda não está pronto para vender: ele ainda guarda tudo junto, sem separar os dados de cada empresa cliente.')
+})
+
+test('o preço da página aprovada tem de existir no sistema', async () => {
+  const raiz = obra()
+  const { d, chamadas, responder } = deps(raiz)
+  responder({ html: HTML1.replace('</body>', '<p>Mensal R$ 79/mês</p></body>'), resumo: 'v1' })
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  await p.aprovar('ponto', '$aact_hmlg_' + 'x'.repeat(30))
+  await p._esperar('ponto')
+  assert.match(chamadas.pedidos[1], /R\$ 79,00/)
+  assert.equal((await p.estado('ponto')).fase, 'teste-falhou')
+})
+
+test('chave já ligada em "Contas" (mesmo gateway, mesmo modo): a tela fica sabendo e o Atlas usa sem pedir de novo', async () => {
+  const raiz = obra({ gateway: 'stripe' })
+  const ligada = { v: 'sk_test_' + 'c'.repeat(30) }
+  const { d, chamadas } = deps(raiz, { chaveDeContas: async () => ligada.v })
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  assert.deepEqual((await p.estado('ponto')).chaveLigada, { teste: true, real: false })
+  await p.aprovar('ponto', '')
+  await p._esperar('ponto')
+  assert.equal(chamadas.vercel.find((c) => c.args[2] === 'STRIPE_SECRET_KEY').entrada, ligada.v)
+  ligada.v = 'sk_live_' + 'r'.repeat(30)
+  assert.deepEqual((await p.estado('ponto')).chaveLigada, { teste: false, real: true })
+  const e = await p.abrir('ponto', '')
+  assert.equal(e.fase, 'aberta')
+  assert.equal(chamadas.vercel.filter((c) => c.args[2] === 'STRIPE_SECRET_KEY').at(-1).entrada, ligada.v)
+})
+
+test('chave ligada de OUTRO gateway ou de outro modo não serve: continua pedindo; e a chave digitada sempre vale mais', async () => {
+  const raiz = obra({ gateway: 'asaas' })
+  const { d, chamadas } = deps(raiz, { chaveDeContas: async () => 'sk_test_' + 'c'.repeat(30) })
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  assert.deepEqual((await p.estado('ponto')).chaveLigada, { teste: false, real: false })
+  await assert.rejects(p.aprovar('ponto', ''), /chave-invalida/)
+  await p.aprovar('ponto', '$aact_hmlg_' + 'd'.repeat(30))
+  await p._esperar('ponto')
+  assert.equal(chamadas.vercel.find((c) => c.args[2] === 'ASAAS_API_KEY').entrada, '$aact_hmlg_' + 'd'.repeat(30))
+})
+
+test('sem "Contas" (ou o cofre falhou): nada muda, a tela pede a chave como sempre', async () => {
+  const raiz = obra()
+  const { d } = deps(raiz, { chaveDeContas: async () => { throw new Error() } })
+  const p = criarPaginaVendas(d)
+  assert.deepEqual((await p.estado('ponto')).chaveLigada, { teste: false, real: false })
 })
