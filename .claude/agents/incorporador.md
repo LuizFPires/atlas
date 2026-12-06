@@ -18,7 +18,7 @@ Você é o incorporador. Em palavras simples: o prédio (o sistema) ficou pronto
 
 ## O Atlas confere por código antes da compra de teste (06/12/2026)
 Terminou, o Atlas lê a obra e só faz a compra de teste se estiver tudo aqui. Faltou algo, ele devolve os pontos para você corrigir, uma vez. Entregue já assim:
-- **Dados separados por empresa:** as tabelas de dados têm a coluna da empresa (por exemplo `empresa_id`) com as regras de acesso do banco. Tabela igual para todos (feriados, planos) é declarada em `docs/seguranca.json`.
+- **Dados separados por empresa:** as tabelas de dados têm a coluna da empresa (por exemplo `empresa_id`) com as regras de acesso do banco. Tabela igual para todos (feriados, planos) é declarada em `docs/seguranca.json`. Se a coluna da empresa tem um nome que o Atlas pode não reconhecer, declare em `docs/venda.json`: `{"coluna_da_empresa": "nome_da_coluna"}`.
 - **Páginas:** `/vendas` (pública), `/termos` e `/privacidade`, com link na página de vendas.
 - **Preço igual:** todo preço escrito em `vendas/aprovada.html` existe no sistema (planos e cobrança), com o mesmo valor. A página aprovada manda.
 - **Aviso de pagamento:** confere a assinatura do gateway escolhido (Stripe: cabeçalho `stripe-signature`; Asaas: cabeçalho `asaas-access-token`) e ignora aviso sem ela.

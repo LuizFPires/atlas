@@ -87,3 +87,27 @@ test('pasta com link simbólico ou sem nada: não quebra', () => {
   fs.symlinkSync(os.tmpdir(), path.join(raiz, 'src'))
   assert.ok(conferirVenda(raiz, { html: PAGINA, gateway: 'asaas' }).bloqueia.length >= 3)
 })
+
+// Nome próprio do negócio (barbearia_id, academia_id): não pode virar bloqueio falso (achado na revisão, 06/12/2026, 13h).
+test('várias empresas: coluna com o nome do negócio (barbearia_id) é reconhecida quando está na maioria das tabelas', () => {
+  const raiz = pasta({ 'supabase/migrations/001.sql': 'create table public.barbearias (id uuid primary key, nome text);\ncreate table public.clientes (id uuid primary key, barbearia_id uuid not null references public.barbearias(id), user_id uuid);\ncreate table public.horarios (id uuid primary key, barbearia_id uuid not null, cliente_id uuid, user_id uuid);\ncreate table public.servicos (id uuid primary key, barbearia_id uuid not null);' })
+  assert.deepEqual(variasEmpresas(raiz), { tabelas: 4, coluna: 'barbearia_id', com: ['clientes', 'horarios', 'servicos'], sem: [] })
+})
+
+test('várias empresas: coluna de pessoa (user_id, criado_por) ou ligação comum (cliente_id em poucas tabelas) não é confundida com a da empresa', () => {
+  const raiz = pasta({ 'supabase/migrations/001.sql': 'create table public.clientes (id uuid primary key, user_id uuid);\ncreate table public.pedidos (id uuid primary key, user_id uuid, cliente_id uuid);\ncreate table public.itens (id uuid primary key, user_id uuid, pedido_id uuid);\ncreate table public.notas (id uuid primary key, user_id uuid, criado_por uuid);' })
+  assert.equal(variasEmpresas(raiz).coluna, null)
+})
+
+test('várias empresas: a linha pode declarar a coluna em docs/venda.json; só vale se a coluna existir de verdade', () => {
+  const sql = 'create table public.unidades_de_negocio (id uuid primary key);\ncreate table public.a (id uuid primary key, un_id uuid);\ncreate table public.b (id uuid primary key, x int);\ncreate table public.c (id uuid primary key, y int);'
+  assert.equal(variasEmpresas(pasta({ 'supabase/migrations/001.sql': sql })).coluna, null)
+  assert.equal(variasEmpresas(pasta({ 'supabase/migrations/001.sql': sql, 'docs/venda.json': '{"coluna_da_empresa":"un_id"}' })).coluna, 'un_id')
+  assert.equal(variasEmpresas(pasta({ 'supabase/migrations/001.sql': sql, 'docs/venda.json': '{"coluna_da_empresa":"nao_existe_id"}' })).coluna, null)
+})
+
+test('o bloqueio de "não separa por empresa" ensina a declarar a coluna quando ela tem outro nome', () => {
+  const a = sistemaDeVendaDeExemplo('asaas')
+  a['supabase/migrations/001.sql'] = "create table public.funcionarios (id uuid primary key, nome text);\ncreate table public.planos (id text primary key, preco_centavos int);\ninsert into public.planos values ('mensal', 4900), ('anual', 47000);"
+  assert.match(conferirVenda(pasta(a), { html: PAGINA, gateway: 'asaas' }).bloqueia[0], /docs\/venda\.json/)
+})
