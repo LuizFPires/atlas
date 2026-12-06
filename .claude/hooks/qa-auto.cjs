@@ -80,15 +80,33 @@ function capacidadesSemProva({ tarefas = '', arquivos = [] } = {}) {
   return faltas
 }
 
-function resumo({ aparencia = [], regras = [], telas = [], capacidades = [] }) {
+/**
+ * Banco de amostra: quais tabelas do banco (migrations) ainda não têm registro de exemplo em src/amostra/dados.ts.
+ * Sem exemplo, a tela dessa tabela abre vazia no teste e ninguém vê como ela fica. Obra sem amostra (dados = null) não é cobrada.
+ */
+function amostraSemRegistros({ migrations = [], dados = null } = {}) {
+  if (typeof dados !== 'string') return []
+  const tabelas = new Set()
+  for (const sql of migrations) {
+    const limpo = String(sql || '').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ')
+    for (const m of limpo.matchAll(/create\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?(?:"?([a-z_][a-z0-9_]*)"?\.)?"?([a-z_][a-z0-9_]*)"?/gi)) if (!m[1] || m[1].toLowerCase() === 'public') tabelas.add(m[2].toLowerCase())
+    for (const m of limpo.matchAll(/drop\s+table\s+(?:if\s+exists\s+)?(?:"?public"?\.)?"?([a-z_][a-z0-9_]*)"?/gi)) tabelas.delete(m[1].toLowerCase())
+  }
+  const comLinhas = new Set()
+  for (const m of dados.matchAll(/^\s*["']?([a-z_][a-z0-9_]*)["']?\s*:\s*\[\s*([^\]\s])/gim)) comLinhas.add(m[1].toLowerCase())
+  return [...tabelas].filter((t) => !comLinhas.has(t)).sort()
+}
+
+function resumo({ aparencia = [], regras = [], telas = [], capacidades = [], amostra = [] }) {
   const tela = `tela: ${telas.length ? 'mexeu (abra o sistema de verdade)' : 'não mexeu'}`
-  const n = aparencia.length + regras.length + capacidades.length
+  const n = aparencia.length + regras.length + capacidades.length + amostra.length
   if (!n) return `qa-auto: limpo. ${tela}`
   return [
     `qa-auto: ${n} achado${n > 1 ? 's' : ''}. ${tela}`,
     ...aparencia.map((a) => `- [aparência] ${a.arquivo}:${a.linha} — valor solto: ${a.trecho}. Conserto: usar a variável do design system (var(--…)).`),
     ...regras.map((r) => `- [média] regra ${r} sem teste. Conserto: um teste com o exemplo da regra e "${r}" no nome.`),
     ...capacidades.map((c) => `- [média] capacidade sem prova — ${c}`),
+    ...amostra.map((t) => `- [média] amostra sem registros — tabela ${t}: acrescente de 3 a 6 linhas de exemplo em src/amostra/dados.ts (dados inventados, com os mesmos nomes de campo), para a tela dela abrir preenchida no teste.`),
   ].join('\n')
 }
 
@@ -118,7 +136,16 @@ function conferirPasta(cwd, base, milestone) {
       try { const p = path.join(cwd, a); if (fs.statSync(p).size <= 300_000) doSistema.push({ arquivo: a.split(path.sep).join('/'), texto: fs.readFileSync(p, 'utf8') }) } catch { /* arquivo que saiu */ }
     }
   }
-  return { aparencia: temDesign ? aparenciaSolta(diff) : [], regras: regrasSemTeste({ diff, tarefas, testes }), telas: telasDoDiff(arquivos), capacidades: capacidadesSemProva({ tarefas, arquivos: doSistema }) }
+  let dados = null
+  // Depois que a obra vai ao ar, o teste usa o banco de verdade: a amostra deixa de ser cobrada.
+  try { dados = fs.existsSync(path.join(cwd, '.atlas', 'no-ar.json')) ? null : fs.readFileSync(path.join(cwd, 'src', 'amostra', 'dados.ts'), 'utf8') } catch { dados = null }
+  const migrations = []
+  if (dados !== null) {
+    for (const a of git(['ls-files', 'supabase/migrations']).split(/\r?\n/).filter((x) => /\.sql$/i.test(x)).sort().slice(0, 300)) {
+      try { const p = path.join(cwd, a); if (fs.statSync(p).size <= 500_000) migrations.push(fs.readFileSync(p, 'utf8')) } catch { /* arquivo que saiu */ }
+    }
+  }
+  return { aparencia: temDesign ? aparenciaSolta(diff) : [], regras: regrasSemTeste({ diff, tarefas, testes }), telas: telasDoDiff(arquivos), capacidades: capacidadesSemProva({ tarefas, arquivos: doSistema }), amostra: amostraSemRegistros({ migrations, dados }) }
 }
 
 if (require.main === module) {
@@ -132,4 +159,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { aparenciaSolta, regrasSemTeste, telasDoDiff, capacidadesSemProva, resumo, conferirPasta }
+module.exports = { aparenciaSolta, regrasSemTeste, telasDoDiff, capacidadesSemProva, amostraSemRegistros, resumo, conferirPasta }

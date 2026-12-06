@@ -11,7 +11,7 @@ const path = require('node:path')
 const designSystem = require('./design-system.cjs')
 
 /** Muda quando as peças ou os arquivos da fundação mudam (fica no registro da obra). */
-const VERSAO_DA_FUNDACAO = 1
+const VERSAO_DA_FUNDACAO = 2 // 2 (06/12/2026): banco de amostra para conferir as telas antes de existir o banco de verdade
 
 // Versões fixas: as mesmas que o próprio Atlas usa e testa todo dia (mais a ligação com o Supabase).
 const PECAS = {
@@ -106,7 +106,7 @@ function arquivosDaFundacao({ nome, designSystem: md } = {}) {
       '      - run: npm run build',
       '',
     ].join('\n'),
-    'src/vite-env.d.ts': ['/// <reference types="vite/client" />', '', 'interface ImportMetaEnv {', '  readonly VITE_SUPABASE_URL?: string', '  readonly VITE_SUPABASE_ANON_KEY?: string', '}', ''].join('\n'),
+    'src/vite-env.d.ts': ['/// <reference types="vite/client" />', '', 'interface ImportMetaEnv {', '  readonly VITE_SUPABASE_URL?: string', '  readonly VITE_SUPABASE_ANON_KEY?: string', '  readonly VITE_ATLAS_AMOSTRA?: string', '}', ''].join('\n'),
     'src/teste-preparo.ts': ["import '@testing-library/jest-dom/vitest'", ''].join('\n'),
     'src/main.tsx': ["import { StrictMode } from 'react'", "import { createRoot } from 'react-dom/client'", "import './styles/tokens.css'", "import './styles/base.css'", "import { App } from './App'", '', "createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)", ''].join('\n'),
     'src/App.tsx': [
@@ -134,13 +134,38 @@ function arquivosDaFundacao({ nome, designSystem: md } = {}) {
     ].join('\n'),
     'src/lib/supabase.ts': [
       "import { createClient, type SupabaseClient } from '@supabase/supabase-js'",
+      "import { criarBancoDeAmostra } from './amostra'",
+      "import { FUNCOES, TABELAS } from '../amostra/dados'",
       '',
       '// Ligação com o banco, só com a chave PÚBLICA. Chave secreta nunca entra em código que roda no navegador.',
       '// Sem as configurações (ex.: nos testes), `supabase` fica null: quem usa confere antes.',
       'const url = import.meta.env.VITE_SUPABASE_URL',
       'const chave = import.meta.env.VITE_SUPABASE_ANON_KEY',
       '',
-      'export const supabase: SupabaseClient | null = url && chave ? createClient(url, chave) : null',
+      '// Banco de amostra: só quando o Atlas monta o sistema para conferir as telas antes de existir o banco de verdade',
+      '// (VITE_ATLAS_AMOSTRA=1). No sistema de verdade essa configuração não existe e a amostra nem entra no pacote.',
+      '// Use sempre `supabase` daqui; nunca importe a amostra em outro arquivo do sistema.',
+      "const amostra = import.meta.env.VITE_ATLAS_AMOSTRA === '1'",
+      '',
+      'export const supabase: SupabaseClient | null = amostra',
+      '  ? (criarBancoDeAmostra({ tabelas: TABELAS, funcoes: FUNCOES }) as unknown as SupabaseClient)',
+      '  : url && chave ? createClient(url, chave) : null',
+      '',
+    ].join('\n'),
+    'src/lib/amostra.ts': fs.readFileSync(path.join(__dirname, 'fundacao-pecas', 'amostra.ts'), 'utf8'),
+    'src/amostra/dados.ts': [
+      '// REGISTROS DE EXEMPLO (amostra). Servem só para o Atlas abrir e conferir as telas antes de existir o banco de verdade.',
+      '// Nunca vão para o sistema no ar e nunca são dados de gente de verdade: invente nomes, telefones e valores.',
+      '//',
+      '// TABELAS: para cada tabela do projeto da obra, de 3 a 6 linhas, com os MESMOS nomes de tabela e de campo do projeto.md e das',
+      '// migrations (inclua casos que a tela mostra diferente: um feito e um pendente, um atrasado, um vazio).',
+      '// Quem entra pela amostra tem o id "amostra-<papel>" (ex.: "amostra-dono"): use esse id nas linhas que são "da pessoa".',
+      '// FUNCOES: versão simples de cada função do servidor que a tela chama (rpc ou functions.invoke), devolvendo o mesmo formato.',
+      'type Linha = Record<string, unknown>',
+      '',
+      'export const TABELAS: Record<string, Linha[]> = {}',
+      '',
+      'export const FUNCOES: Record<string, (args: any, quem: { id: string; papel: string; email: string } | null) => unknown> = {}',
       '',
     ].join('\n'),
     'src/styles/tokens.css': tokensCss(md),

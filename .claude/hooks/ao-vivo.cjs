@@ -284,6 +284,13 @@ function avisoDeNaoAbriu(e) {
   return [`NÃO DEU PARA ABRIR: ${codigo}`, `AVISO AO DONO: ${AVISOS[codigo]}`, `PARA A LINHA: ${corta((e && e.message) || e, 200)}. Não é defeito do sistema da obra: não vire achado nem pare a etapa.`].join('\n')
 }
 
+// A conta de amostra (igual à da fundação da obra, src/lib/amostra.ts): "<papel>@amostra.test" com esta senha.
+const SENHA_DA_AMOSTRA = 'amostra-atlas'
+/** A obra nasceu com o banco de amostra da fundação? (o arquivo existe e a ligação com o banco sabe ligá-lo) */
+function temAmostra(raiz) {
+  try { return fs.existsSync(path.join(raiz, 'src', 'lib', 'amostra.ts')) && /VITE_ATLAS_AMOSTRA/.test(fs.readFileSync(path.join(raiz, 'src', 'lib', 'supabase.ts'), 'utf8')) } catch { return false }
+}
+
 const COMO_USAR = [
   'Teste do sistema na tela, em um comando só (rode sozinho na chamada, sem gravar arquivo antes e sem timeout: a obra nega o comando inteiro quando uma parte não é liberada).',
   '  Sistema deste computador:  node .claude/hooks/ao-vivo.cjs --local --os-dois --passos-json \'[{"ir":"/agenda"},{"print":"agenda"}]\'',
@@ -336,12 +343,20 @@ async function main(argv) {
   }
   // --local: monta o sistema e serve daqui mesmo, num comando só (sem servidor em segundo plano, sem pkill).
   let servidor = null
+  let contasDaAmostra = null
   let endereco = pos[0] || (local ? null : enderecoDaObra())
   if (local) {
     // O sistema é montado com as configurações PÚBLICAS do banco já publicado (só no ambiente da montagem, nunca em arquivo):
     // sem isso a tela com login não abre e a conferência "depois de mexer" não vale (pente-fino de 06/12/2026).
     let cfg = { env: {}, motivo: 'sem-conta' }
     try { cfg = await require('./contas-teste.cjs').configuracoesPublicas(RAIZ, { token: process.env.SUPABASE_ACCESS_TOKEN }) } catch { /* segue sem o banco */ }
+    // Banco de amostra (06/12/2026): obra que ainda não foi ao ar e nasceu com a fundação nova abre com os registros de exemplo.
+    // A conta de teste de cada papel vira a conta de amostra daquele papel. Depois que a obra vai ao ar, vale o banco de verdade.
+    if (cfg.motivo === 'sem-banco' && temAmostra(RAIZ)) {
+      cfg = { env: { VITE_ATLAS_AMOSTRA: '1' }, motivo: null }
+      contasDaAmostra = async (papeis) => ({ contas: Object.fromEntries(papeis.map((p) => [p, { email: `${String(p).toLowerCase()}@amostra.test`, senha: SENHA_DA_AMOSTRA }])), apagar: async () => [] })
+      avisosDosPassos.push('AMOSTRA: esta obra ainda não foi colocada no ar, então as telas abrem com os registros de exemplo de src/amostra/dados.ts, e a conta de teste é a conta de amostra do papel. Não é o banco de verdade: o que cada pessoa pode ver e mudar é provado no "Colocar no ar". Tela que aparece vazia por falta de registro de exemplo é achado da amostra (falta a linha em dados.ts), não do sistema.')
+    }
     if (cfg.motivo === 'sem-banco') avisosDosPassos.push('SEM BANCO AINDA: esta obra ainda não foi colocada no ar, então o banco dela ainda não existe. As telas que pedem login não abrem neste teste; isso não é defeito do sistema. Confira essas telas pelo código e pelos testes automáticos e diga isso no resultado.')
     else if (cfg.motivo) avisosDosPassos.push('SEM O BANCO NESTE TESTE: não consegui ler as configurações do banco da obra neste computador. As telas que pedem login podem não abrir; isso não é defeito do sistema. Diga isso no resultado.')
     const m = montarObra(RAIZ, cfg.env)
@@ -362,7 +377,7 @@ async function main(argv) {
     }
     for (const a of avisosDosPassos) console.log(a)
     for (const celular of tamanhos) {
-      try { console.log(resumo(await vistoria(endereco, passos, { celular }))) } catch (e) { console.log(avisoDeNaoAbriu(e)); process.exitCode = 1; break }
+      try { console.log(resumo(await vistoria(endereco, passos, contasDaAmostra ? { celular, criarContas: contasDaAmostra } : { celular }))) } catch (e) { console.log(avisoDeNaoAbriu(e)); process.exitCode = 1; break }
     }
   } finally { if (servidor) servidor.sv.close() }
 }

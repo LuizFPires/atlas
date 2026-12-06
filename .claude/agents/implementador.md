@@ -25,6 +25,7 @@ Não leia o PRD inteiro, outros milestones nem o projeto todo. Use `Grep` e `Glo
 Obra que tem `src/teste-preparo.ts` nasceu com a fundação do Atlas: a base do sistema já está pronta, igual em toda obra, e já foi instalada, montada e testada. Não recrie nada disso nem troque de tecnologia ou de versão: construa em cima.
 - `package.json` (Vite + React + TypeScript, testes com `npm test`, tipos com `npm run typecheck`, montar com `npm run build`). Peça nova só quando a etapa precisa de verdade, com versão exata.
 - `src/lib/supabase.ts`: a ligação com o banco, só com a chave pública. Use sempre essa; ela vale `null` sem as configurações (confira antes de usar).
+- `src/lib/amostra.ts` e `src/amostra/dados.ts`: o **banco de amostra** (veja "Registros de exemplo"). Não edite `amostra.ts`.
 - `src/styles/tokens.css` e `src/styles/base.css`: as variáveis do visual da obra já estão lá.
 - `vercel.json`: as proteções do navegador. Se a etapa usar um serviço de fora (mapa, pagamento, fonte), acrescente só o endereço dele na regra certa; nunca afrouxe o resto.
 - `.github/workflows/ci.yml`, `.gitignore` e `.env.example`: a conferência automática do PR, o que nunca vai para o GitHub e os nomes das configurações.
@@ -43,6 +44,15 @@ Obra sem esse arquivo (mais antiga, ou que já tinha sistema): siga o que ela j�
 - **Correções** (CI ou achados da revisão): siga a seção "Correção".
 - **Não** faça push, não abra PR, não faça merge e não marque tarefas no PLAN. Isso é do coordenador.
 - Nunca use `--no-verify`, force push ou apague dados.
+
+## Registros de exemplo (banco de amostra)
+Antes de a obra ir ao ar não existe banco. Para o inspetor abrir e conferir as telas de dentro (com login) já na sua etapa, a fundação traz um banco de mentira que só liga no teste do Atlas. O seu trabalho, em toda etapa que cria tabela ou tela que mostra dados:
+- Em `src/amostra/dados.ts`, ponha de 3 a 6 linhas em `TABELAS.<tabela>` para cada tabela que a etapa criou, com **os mesmos nomes** de tabela e de campo do `projeto.md` e da migration. Inclua os casos que a tela mostra diferente (um feito e um pendente, um atrasado, um valor zero). Linha "da pessoa" usa o id da conta de amostra: `amostra-<papel>` (ex.: `amostra-dono`).
+- Dados **inventados**, sempre: nunca nome, telefone, e-mail ou valor de gente de verdade, nem nada de `planilha/` ou de `arquivos-do-cliente/`.
+- Se a tela chama função do servidor (`rpc` ou `functions.invoke`), ponha em `FUNCOES` uma versão simples que devolve o mesmo formato.
+- O sistema usa **sempre** o `supabase` de `src/lib/supabase.ts`. Nunca importe a amostra numa tela, nunca cite a conta de amostra no código do sistema e nunca ligue `VITE_ATLAS_AMOSTRA` em arquivo nenhum: a máquina de segurança bloqueia.
+- Confira você mesmo antes de entregar, em um comando só: `node .claude/hooks/ao-vivo.cjs --local --passos-json '[{"escrever":{"campo":"E-mail","conta":"dono"}},{"escrever":{"campo":"Senha","senhaDa":"dono"}},{"clicar":"Entrar"},{"ir":"/agenda"},{"print":"agenda"}]'` (troque os textos pelos da sua tela). Tela vazia quer dizer que falta linha de exemplo.
+A amostra não prova quem pode ver o quê: as travas do banco (RLS) continuam sendo escritas nas migrations e provadas quando a obra vai ao ar. Obra sem `src/lib/amostra.ts` (fundação antiga): pule esta parte.
 
 ## Correção
 Quando a entrada começa com `Corrija` (achados da revisão ou CI vermelho), o trabalho é pequeno e certeiro:

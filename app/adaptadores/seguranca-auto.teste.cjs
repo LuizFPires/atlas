@@ -196,3 +196,45 @@ test('etapa que mexe em login, banco, pagamento, servidor ou pacotes pede revis�
 test('achado da máquina (padrão perigoso) torna a revisão completa mesmo em etapa só de tela', () => {
   assert.equal(tamanhoDaRevisao(['src/telas/Recado.tsx'], [{ tipo: 'texto-vira-pagina' }]), 'completa')
 })
+
+// Banco de amostra (06/12/2026): os registros de exemplo e a conta de amostra nunca podem valer no sistema de verdade.
+const os = require('node:os')
+const { amostraForaDoLugar, conferirPasta } = require('./seguranca-auto.cjs')
+const FUNDACAO_OK = [
+  { arquivo: 'src/lib/supabase.ts', conteudo: "import { criarBancoDeAmostra } from './amostra'\nconst amostra = import.meta.env.VITE_ATLAS_AMOSTRA === '1'" },
+  { arquivo: 'src/lib/amostra.ts', conteudo: "export const SENHA_DA_AMOSTRA = 'amostra-atlas'" },
+  { arquivo: 'src/amostra/dados.ts', conteudo: 'export const TABELAS = {}' },
+  { arquivo: 'src/vite-env.d.ts', conteudo: 'readonly VITE_ATLAS_AMOSTRA?: string' },
+  { arquivo: 'src/telas/Agenda.tsx', conteudo: "import { supabase } from '../lib/supabase'" },
+]
+
+test('amostra no lugar (só a fundação a conhece): nada a apontar', () => {
+  assert.deepEqual(amostraForaDoLugar(FUNDACAO_OK), [])
+})
+
+test('amostra LIGADA numa configuração que vai para o ar (vercel.json, package.json, .env.example, CI): bloqueia', () => {
+  for (const arquivo of ['vercel.json', 'package.json', '.env.example', '.env.production', '.github/workflows/ci.yml', 'vite.config.ts']) {
+    const r = amostraForaDoLugar([...FUNDACAO_OK, { arquivo, conteudo: 'VITE_ATLAS_AMOSTRA=1' }])
+    assert.equal(r.length, 1, arquivo)
+    assert.match(r[0], /dados de amostra ligados/)
+    assert.match(r[0], new RegExp(arquivo.replace(/[.]/g, '\\.')))
+  }
+})
+
+test('tela do sistema usando a amostra direto (importa a amostra, ou cita a conta de amostra): bloqueia; teste automático pode', () => {
+  const r = amostraForaDoLugar([...FUNDACAO_OK,
+    { arquivo: 'src/telas/Agenda.tsx', conteudo: "import { TABELAS } from '../amostra/dados'" },
+    { arquivo: 'src/telas/Entrar.tsx', conteudo: "const padrao = 'dono@amostra.test'" },
+    { arquivo: 'src/telas/Agenda.test.tsx', conteudo: "import { TABELAS } from '../amostra/dados'" },
+  ])
+  assert.equal(r.length, 2)
+  assert.match(r[0], /src\/telas\/Agenda\.tsx/)
+  assert.match(r[1], /src\/telas\/Entrar\.tsx/)
+})
+
+test('a conferência da pasta inteira leva o achado da amostra para o que bloqueia', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seg-amostra-'))
+  fs.writeFileSync(path.join(dir, 'vercel.json'), '{"build":{"env":{"VITE_ATLAS_AMOSTRA":"1"}}}')
+  const r = conferirPasta(dir, { listar: () => ['vercel.json'] })
+  assert.match(r.bloqueia.join('\n'), /dados de amostra ligados/)
+})

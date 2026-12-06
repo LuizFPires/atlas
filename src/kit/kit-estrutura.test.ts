@@ -640,3 +640,27 @@ describe('pente-fino: os agentes não se atrapalham', () => {
     expect(agente('implementador')).not.toMatch(/ao-vivo\.cjs <endereço> --passos <arquivo>/)
   })
 })
+
+// Banco de amostra (Luiz, 06/12/2026, 16h29: caminho A): o qa vê as telas de dentro antes de existir banco de verdade.
+describe('banco de amostra: quem escreve, quem confere e quem guarda', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  test('implementador: registros de exemplo inventados, com os nomes do projeto, e nunca a amostra dentro do sistema', () => {
+    const t = agente('implementador')
+    expect(t).toMatch(/## Registros de exemplo \(banco de amostra\)/)
+    expect(t).toMatch(/src\/amostra\/dados\.ts/)
+    expect(t).toMatch(/Dados \*\*inventados\*\*, sempre/)
+    expect(t).toMatch(/Nunca importe a amostra numa tela/)
+    expect(t).toMatch(/amostra-<papel>/)
+  })
+  test('qa: com a amostra abre todas as telas; tela vazia por falta de exemplo é achado; a amostra não prova as travas', () => {
+    const t = agente('qa')
+    expect(t).toMatch(/AMOSTRA: …/)
+    expect(t).toMatch(/abra \*\*todas\*\* as telas da etapa/)
+    expect(t).toMatch(/amostra: falta registro de exemplo/)
+    expect(t).toMatch(/A amostra não prova as travas do banco/)
+  })
+  test('segurança e fiscal sabem o que é a amostra', () => {
+    expect(agente('seguranca')).toMatch(/banco de amostra fora do lugar/)
+    expect(agente('fiscal')).toMatch(/AMOSTRA: …/)
+  })
+})

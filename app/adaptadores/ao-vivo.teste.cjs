@@ -311,3 +311,46 @@ test('{"ir":"/"} abre a tela inicial do próprio sistema (não é passo falho)',
   assert.match(r.out, /Passo 2: ir para \/agenda\?dia=1 → ok/)
   assert.doesNotMatch(r.out, /NÃO ACHEI/)
 })
+
+// Banco de amostra (Luiz, 06/12/2026, 16h29): antes de a obra ir ao ar, o "--local" monta o sistema com os registros de exemplo
+// e a conta de teste do papel vira a conta de amostra; o qa passa a ver as telas de dentro, não só a entrada.
+function obraComAmostra() {
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-amostra-'))
+  fs.mkdirSync(path.join(obra, 'src', 'lib'), { recursive: true })
+  fs.writeFileSync(path.join(obra, 'src', 'lib', 'amostra.ts'), 'export function criarBancoDeAmostra() {}\n')
+  fs.writeFileSync(path.join(obra, 'src', 'lib', 'supabase.ts'), "const amostra = import.meta.env.VITE_ATLAS_AMOSTRA === '1'\n")
+  fs.writeFileSync(path.join(obra, 'package.json'), JSON.stringify({ name: 'o', private: true, scripts: { build: 'node montar.js' } }))
+  // "Sistema" de mentira: com a amostra ligada, a entrada aceita a conta de amostra e mostra a agenda; sem ela, diz "Sem banco".
+  const pagina = "<!doctype html><html><head><title>Obra</title></head><body><h1 id=t></h1><div id=f><label>E-mail<input aria-label='E-mail' id=e></label><label>Senha<input aria-label='Senha' id=s type=password></label><button id=b>Entrar</button></div><script>var A=__AMOSTRA__;document.getElementById('t').textContent=A?'Entrar':'Sem banco';if(!A)document.getElementById('f').remove();else document.getElementById('b').onclick=function(){var e=document.getElementById('e').value,s=document.getElementById('s').value;var m=e.split('@');if(m[1]==='amostra.test'&&s==='amostra-atlas'){document.getElementById('t').textContent='Agenda do dia ('+m[0]+')';document.getElementById('f').remove()}else{document.getElementById('t').textContent='E-mail ou senha errados'}}</script></body></html>"
+  fs.writeFileSync(path.join(obra, 'montar.js'), `const fs=require('fs');fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/index.html',${JSON.stringify(pagina)}.replace('__AMOSTRA__',process.env.VITE_ATLAS_AMOSTRA==='1'?'true':'false'))`)
+  return obra
+}
+const PASSOS_DONO = '[{"escrever":{"campo":"E-mail","conta":"dono"}},{"escrever":{"campo":"Senha","senhaDa":"dono"}},{"clicar":"Entrar"},{"esperar":300}]'
+
+test('obra com banco de amostra que ainda não foi ao ar: o --local liga a amostra e a conta de teste entra de verdade', { skip: semNavFiscal }, async () => {
+  const obra = obraComAmostra()
+  const r = await rodar(['--local', '--passos-json', PASSOS_DONO], obra)
+  assert.equal(r.codigo, 0, r.out + r.err)
+  assert.match(r.out, /AMOSTRA: esta obra ainda não foi colocada no ar/)
+  assert.match(r.out, /registros de exemplo/)
+  assert.doesNotMatch(r.out, /SEM BANCO AINDA/)
+  assert.match(r.out, /conta de teste "dono" \(dono@amostra\.test\)/)
+  assert.match(r.out, /Agenda do dia \(dono\)/)
+  assert.doesNotMatch(r.out + r.err, /amostra-atlas/, 'a senha da amostra não aparece na saída')
+})
+
+test('obra SEM banco de amostra (fundação antiga) que ainda não foi ao ar: continua o aviso SEM BANCO AINDA', { skip: semNavFiscal }, async () => {
+  const obra = obraComAmostra()
+  fs.rmSync(path.join(obra, 'src', 'lib', 'amostra.ts'))
+  const r = await rodar(['--local', '--passos-json', '[{"esperar":50}]'], obra)
+  assert.match(r.out, /SEM BANCO AINDA/)
+  assert.match(r.out, /Sem banco/)
+  assert.doesNotMatch(r.out, /AMOSTRA: esta obra/)
+})
+
+test('a senha da conta de amostra é a mesma no teste na tela e na fundação', () => {
+  const peca = fs.readFileSync(path.join(__dirname, 'fundacao-pecas', 'amostra.ts'), 'utf8')
+  const hook = fs.readFileSync(HOOK, 'utf8')
+  const daPeca = /SENHA_DA_AMOSTRA = '([^']+)'/.exec(peca)[1]
+  assert.equal(/SENHA_DA_AMOSTRA = '([^']+)'/.exec(hook)[1], daPeca)
+})
