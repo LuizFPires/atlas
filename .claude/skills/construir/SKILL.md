@@ -51,11 +51,20 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 
 ## 2. As quatro etapas
 
-### Fundação da obra (uma vez, antes de tudo)
+### Papelada do GitHub (uma vez, antes de tudo)
+O GitHub é o cofre onde o código do cliente fica guardado. Obra nova ainda não tem cofre, e criar é trabalho de código, não seu:
+1. Se o retrato disser `Repositório no GitHub: ligado` (ou, sem retrato, `git remote get-url origin` responder), pule esta parte.
+2. Senão, rode `node .claude/hooks/papelada.cjs` (no Bash). Ele cria o repositório da obra neste computador (nunca usa o de uma pasta acima), garante a lista do que nunca sobe (segredos, planilha e arquivos do cliente), guarda a primeira versão e cria o repositório **privado** na conta do cliente. Não faça esses passos na mão.
+3. `papelada: pronta` → siga.
+4. `papelada: nome repetido` → pare e pergunte ao dono: escreva a explicação e as linhas `OPÇÃO N:` como vieram, sem trocar as palavras, e encerre o turno. Nunca escolha o nome sozinho nem use o repositório que já existe. Quando a escolha voltar ("O cliente escolheu: Chamar de <nome>"), rode `node .claude/hooks/papelada.cjs --nome <nome>`.
+5. `papelada: parou` com `AVISO AO DONO: …` → escreva a frase ao dono como está e faça o que a linha `PARA A LINHA` diz. Só o dono resolve; não tente contornar.
+6. `papelada: falhou em …` → chame o `despachante` com `preparar: <a resposta do script>`. Se ele também não resolver, é "Quando parar e perguntar".
+
+### Fundação da obra (uma vez, depois da papelada)
 Obra nova já nasce com a base do sistema gravada pelo Atlas (por código, sem IA: o sistema abre, liga no banco, tem as cores do estilo, as proteções e os testes). Falta só instalar as peças e conferir, e isso também é por código:
 1. Na base, rode `node .claude/hooks/fundacao.cjs` (no Bash, com timeout de 600000). Ele instala, monta e testa, e responde em uma linha.
 2. `fundacao: nada a fazer` → siga. É obra sem fundação nova, ou já conferida.
-3. `fundacao: pronta` → rode o `git add …` que a linha mostra, commit `chore: fundação da obra` e `git push origin <base>` (se houver remoto). Escreva uma linha: `Fundação pronta: o sistema já abre e os testes passam.`
+3. `fundacao: pronta` → rode o `git add …` que a linha mostra, commit `chore: fundação da obra` e `git push origin <base>`. Escreva uma linha: `Fundação pronta: o sistema já abre e os testes passam.`
 4. `fundacao: falhou …` → a obra não para: registre em `Notas:` do primeiro milestone `fundação: falhou ao <passo>` e passe isso ao primeiro `implementador` em `Decisões`, para ele acertar a base no primeiro item. Não tente de novo aqui.
 Faça isso sozinho, sem esperar ninguém.
 
@@ -161,6 +170,7 @@ No Atlas, o cliente responde tocando num botão. Por isso, sempre que parar para
 - Tempo e consumo são estimativas honestas de quanto aquela opção leva e gasta do Claude do cliente (pelo tamanho do trabalho: arquivos, testes, revisão). Em dúvida, dê uma faixa (`~20 a 40 min`).
 - A recomendada é sempre a que deixa o produto do cliente melhor (fiel ao protótipo e ao que ele pediu, seguro, sem gambiarra), mesmo que leve mais tempo ou gaste mais. Nunca recomende uma opção só por ser mais rápida ou mais barata; o tempo e o consumo estão lá para ele decidir sabendo.
 A escolha volta para você junto com o `/construir` ("O cliente escolheu: …"): siga com ela.
+- a papelada respondeu `nome repetido` (o dono escolhe o nome do repositório; as opções vêm prontas do script);
 - a pergunta não tem opção recomendada (ex.: não há PLAN e é preciso saber o próximo bloco);
 - verificação ou CI falham duas vezes seguidas depois de correções;
 - o `qa` reprovou duas vezes o mesmo milestone;

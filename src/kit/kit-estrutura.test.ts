@@ -394,3 +394,50 @@ describe('qa: máquina primeiro, tela de verdade sempre, sem rodada à toa', () 
     for (const re of [/- \[ \]/, /Notas/, /outro milestone|outra etapa/, /gosto/i]) expect(t).toMatch(re)
   })
 })
+
+// Revisão agente a agente (Luiz, 06/12/2026, "Aprovado os 5 itens" às 07h23) — 4. despachante: a papelada do GitHub por código.
+describe('despachante: a papelada do GitHub é feita por código, antes de tudo', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const construir = () => fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+
+  test('a /construir roda a papelada uma vez, antes da fundação e do projeto', () => {
+    const t = construir()
+    expect(t.indexOf('### Papelada do GitHub')).toBeGreaterThan(0)
+    expect(t.indexOf('### Papelada do GitHub')).toBeLessThan(t.indexOf('### Fundação da obra'))
+    const p = t.split('### Papelada do GitHub')[1].split('### Fundação da obra')[0]
+    expect(p).toMatch(/node \.claude\/hooks\/papelada\.cjs/)
+    expect(p).toMatch(/Repositório no GitHub: ligado/)
+    expect(p).toMatch(/papelada: pronta/)
+  })
+
+  test('nome repetido: para e pergunta ao dono com a explicação e as opções como vieram (decisão do Luiz), e depois cria com o nome escolhido', () => {
+    const p = construir().split('### Papelada do GitHub')[1].split('### Fundação da obra')[0]
+    expect(p).toMatch(/nome repetido/)
+    expect(p).toMatch(/pare e pergunte/i)
+    expect(p).toMatch(/como vieram/)
+    expect(p).toMatch(/--nome/)
+    expect(p).toMatch(/nunca escolha o nome sozinho/i)
+    expect(construir().split('## Quando parar e perguntar')[1]).toMatch(/nome repetido/)
+  })
+
+  test('o que só o dono resolve chega como aviso pronto; falha desconhecida vai para o despachante', () => {
+    const p = construir().split('### Papelada do GitHub')[1].split('### Fundação da obra')[0]
+    expect(p).toMatch(/AVISO AO DONO/)
+    expect(p).toMatch(/como está/)
+    expect(p).toMatch(/papelada: falhou[^\n]*`despachante`/)
+  })
+
+  test('a fundação e o projeto contam com o repositório já existir', () => {
+    const f = construir().split('### Fundação da obra')[1].split('### Projeto da obra')[0]
+    expect(f).not.toMatch(/se houver remoto/)
+  })
+
+  test('o despachante começa pelo script e só investiga o que ele não resolveu; nunca torna público nem usa a pasta de cima', () => {
+    const t = agente('despachante')
+    expect(t).toMatch(/node \.claude\/hooks\/papelada\.cjs/)
+    expect(t).toMatch(/só investigue/i)
+    expect(t).toMatch(/privado/)
+    expect(t).toMatch(/pasta ACIMA/)
+    expect(t).not.toMatch(/Reinstale o Atlas pelo link do e-mail; o instalador traz o Git"/)
+  })
+})

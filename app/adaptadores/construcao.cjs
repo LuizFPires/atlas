@@ -308,7 +308,7 @@ const FRASE_COMANDO = [
   [/^git\b/, 'Conferindo o histórico da obra'], [/^gh pr (?:create)\b/, 'Pedindo a revisão do que foi feito'], [/^gh pr (?:merge)\b/, 'Juntando a etapa ao projeto'],
   [/^gh (?:pr checks|run)\b/, 'Conferindo os testes no GitHub'], [/^gh\b/, 'Conferindo o GitHub'], [/^npm (?:install|ci)\b/, 'Instalando as peças do sistema'],
   [/^npm (?:test|run test)\b/, 'Testando o que foi feito'], [/^npm run build\b/, 'Montando o sistema'], [/^npm run (?:lint|typecheck)\b/, 'Conferindo o código'],
-  [/^node\b.*ao-vivo\.cjs/, 'Testando o sistema de verdade, no navegador'], [/^node\b.*fundacao\.cjs/, 'Preparando a fundação: instalando, montando e testando'], [/^node\b.*qa-auto\.cjs/, 'Conferindo o acabamento'], [/^node\b.*progresso\.cjs/, 'Conferindo o avanço da obra'], [/^node\b.*ocorrencias\.cjs/, 'Conferindo o que estava pendente'], [/^node\b.*etapa\.cjs/, 'Anotando a etapa da obra'],
+  [/^node\b.*ao-vivo\.cjs/, 'Testando o sistema de verdade, no navegador'], [/^node\b.*fundacao\.cjs/, 'Preparando a fundação: instalando, montando e testando'], [/^node\b.*papelada\.cjs/, 'Preparando o GitHub da obra'], [/^node\b.*qa-auto\.cjs/, 'Conferindo o acabamento'], [/^node\b.*progresso\.cjs/, 'Conferindo o avanço da obra'], [/^node\b.*ocorrencias\.cjs/, 'Conferindo o que estava pendente'], [/^node\b.*etapa\.cjs/, 'Anotando a etapa da obra'],
   [/^vercel\b/, 'Publicando o sistema'], [/^supabase\b/, 'Preparando o banco de dados'],
 ]
 function oQueEstaFazendo(nome, input) {
