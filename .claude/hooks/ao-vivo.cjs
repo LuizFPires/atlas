@@ -70,12 +70,12 @@ function servirPasta(dir) {
 }
 
 /** Monta o sistema da obra (npm run build). { ok, pasta } ou { ok: false, saida }. Obra sem montagem (página pura): serve a raiz. */
-function montarObra(cwd) {
+function montarObra(cwd, configuracoes = {}) {
   let temBuild = false
   try { temBuild = !!JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf8')).scripts.build } catch { temBuild = false }
   if (!temBuild) return fs.existsSync(path.join(cwd, 'index.html')) ? { ok: true, pasta: cwd } : { ok: false, saida: 'A obra não tem "npm run build" nem index.html na raiz.' }
   const win = process.platform === 'win32'
-  const r = require('node:child_process').spawnSync(win ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd, encoding: 'utf8', timeout: 300000, maxBuffer: 20_000_000, shell: win })
+  const r = require('node:child_process').spawnSync(win ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd, encoding: 'utf8', timeout: 300000, maxBuffer: 20_000_000, shell: win, env: { ...process.env, ...configuracoes } })
   if (r.status !== 0) return { ok: false, saida: `${r.stdout || ''}\n${r.stderr || ''}`.trim().slice(-900) }
   return fs.existsSync(path.join(cwd, 'dist', 'index.html')) ? { ok: true, pasta: path.join(cwd, 'dist') } : { ok: false, saida: 'Montou, mas não achei dist/index.html.' }
 }
@@ -338,7 +338,13 @@ async function main(argv) {
   let servidor = null
   let endereco = pos[0] || (local ? null : enderecoDaObra())
   if (local) {
-    const m = montarObra(RAIZ)
+    // O sistema é montado com as configurações PÚBLICAS do banco já publicado (só no ambiente da montagem, nunca em arquivo):
+    // sem isso a tela com login não abre e a conferência "depois de mexer" não vale (pente-fino de 06/12/2026).
+    let cfg = { env: {}, motivo: 'sem-conta' }
+    try { cfg = await require('./contas-teste.cjs').configuracoesPublicas(RAIZ, { token: process.env.SUPABASE_ACCESS_TOKEN }) } catch { /* segue sem o banco */ }
+    if (cfg.motivo === 'sem-banco') avisosDosPassos.push('SEM BANCO AINDA: esta obra ainda não foi colocada no ar, então o banco dela ainda não existe. As telas que pedem login não abrem neste teste; isso não é defeito do sistema. Confira essas telas pelo código e pelos testes automáticos e diga isso no resultado.')
+    else if (cfg.motivo) avisosDosPassos.push('SEM O BANCO NESTE TESTE: não consegui ler as configurações do banco da obra neste computador. As telas que pedem login podem não abrir; isso não é defeito do sistema. Diga isso no resultado.')
+    const m = montarObra(RAIZ, cfg.env)
     if (!m.ok) { console.log(`O sistema não montou: isso é defeito da obra, não do navegador. Fim da saída:\n${m.saida}`); process.exitCode = 1; return }
     try { servidor = await servirPasta(m.pasta); endereco = servidor.url } catch (e) { console.log(`Não consegui abrir o sistema neste computador: ${corta(e && e.message, 200)}`); process.exitCode = 1; return }
   }

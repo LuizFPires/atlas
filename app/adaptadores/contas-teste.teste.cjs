@@ -89,3 +89,44 @@ test('o ref vem do registro da publicação (.atlas/no-ar.json), que não guarda
   fs.writeFileSync(path.join(obra, '.atlas', 'no-ar.json'), JSON.stringify({ ref: 'evil.com/x' }))
   assert.equal(refDaObra(obra), null)
 })
+
+// Pente-fino de 06/12/2026: o "testar deste computador" (--local) montava o sistema SEM o endereço do banco, então a tela com login
+// nunca abria e a conferência depois de mexer não valia. Agora a montagem recebe as configurações PÚBLICAS do banco já publicado.
+const { configuracoesPublicas } = require('../../.claude/hooks/contas-teste.cjs')
+function obraComExemplo(texto, ref = 'abcdefghijklmnopqrst') {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cfg-'))
+  if (texto !== null) fs.writeFileSync(path.join(d, '.env.example'), texto)
+  if (ref) { fs.mkdirSync(path.join(d, '.atlas')); fs.writeFileSync(path.join(d, '.atlas', 'no-ar.json'), JSON.stringify({ ref })) }
+  return d
+}
+const chavesFalsas = async (url, init) => ({ ok: true, json: async () => ([{ name: 'anon', api_key: 'eyJ' + 'a'.repeat(40) }, { type: 'publishable', api_key: 'sb_publishable_' + 'b'.repeat(30) }, { type: 'secret', api_key: 'sb_secret_' + 'c'.repeat(30) }, { name: 'service_role', api_key: 'eyJ' + 'd'.repeat(40) }]), _url: url, _init: init })
+
+test('configurações públicas: endereço do banco e chave PÚBLICA nos nomes que a obra usa; a secreta nunca', async () => {
+  const d = obraComExemplo('# banco\nVITE_SUPABASE_URL=\nVITE_SUPABASE_ANON_KEY=\nSUPABASE_SERVICE_ROLE_KEY=\nSTRIPE_SECRET_KEY=\n')
+  const r = await configuracoesPublicas(d, { token: 't', fetch: chavesFalsas })
+  assert.deepEqual(r.env, { VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co', VITE_SUPABASE_ANON_KEY: 'sb_publishable_' + 'b'.repeat(30) })
+  assert.equal(r.motivo, null)
+  assert.doesNotMatch(JSON.stringify(r), /sb_secret_|eyJd/)
+})
+
+test('configurações públicas: obra que ainda não foi ao ar não tem banco; diz isso em frase pronta e não chama a rede', async () => {
+  let chamou = false
+  const r = await configuracoesPublicas(obraComExemplo('VITE_SUPABASE_URL=\n', null), { token: 't', fetch: async () => { chamou = true; return { ok: false } } })
+  assert.deepEqual(r.env, {})
+  assert.equal(r.motivo, 'sem-banco')
+  assert.equal(chamou, false)
+})
+
+test('configurações públicas: sem a conta do Supabase ligada, ou com a rede fora, monta sem o banco e diz o motivo', async () => {
+  const d = obraComExemplo('VITE_SUPABASE_URL=\nVITE_SUPABASE_ANON_KEY=\n')
+  assert.equal((await configuracoesPublicas(d, { token: '', fetch: chavesFalsas })).motivo, 'sem-conta')
+  const r = await configuracoesPublicas(d, { token: 't', fetch: async () => { throw new Error('rede') } })
+  assert.equal(r.motivo, 'sem-chave')
+  assert.deepEqual(r.env, { VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' })
+})
+
+test('configurações públicas: nome de servidor com a palavra ANON não recebe nada se não for nome público de tela', async () => {
+  const d = obraComExemplo('SUPABASE_URL=\nSUPABASE_ANON_KEY=\nNEXT_PUBLIC_SUPABASE_URL=\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=\n')
+  const r = await configuracoesPublicas(d, { token: 't', fetch: chavesFalsas })
+  assert.deepEqual(Object.keys(r.env).sort(), ['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'NEXT_PUBLIC_SUPABASE_URL'])
+})

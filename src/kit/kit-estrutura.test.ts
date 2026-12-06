@@ -607,3 +607,36 @@ describe('plantonista: a espera cresce sozinha, o que é do dono não o chama e 
     expect(t.indexOf('TEAM_ACCESS_REQUIRED')).toBeLessThan(t.indexOf('## Resposta final'))
   })
 })
+
+// Pente-fino de 06/12/2026 (do primeiro ao último agente, depois das 15 revisões): o que um agente promete tem de caber no que o
+// outro faz. Achados do teste pago: comando composto negado (ninguém testava na tela) e privacidade vista só na vistoria final.
+describe('pente-fino: os agentes não se atrapalham', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+
+  test.each(AGENTES)('agente %s: quem usa o Bash sabe que a obra só libera comando simples', (a) => {
+    const t = agente(a)
+    if (!/Bash/.test(frontmatter(t).tools)) return
+    expect(/Comandos na obra do Atlas\.|só aceita comandos conhecidos|só libera comandos simples/.test(t)).toBe(true)
+  })
+
+  test('agente que não tem como gravar arquivo não é mandado gravar arquivo de passos', () => {
+    for (const a of AGENTES) {
+      const t = agente(a)
+      if (/\bWrite\b/.test(frontmatter(t).tools)) continue
+      expect(t, a).not.toMatch(/escreva em `\.atlas\/ao-vivo\/passos\.json`|Escreva um arquivo de passos/)
+    }
+  })
+
+  test('obra sem banco ainda: o qa e o fiscal sabem que tela com login não abre antes do "Colocar no ar" e que isso não é achado', () => {
+    expect(agente('qa')).toMatch(/SEM BANCO AINDA/)
+    expect(agente('qa')).toMatch(/não é achado nem reprova/)
+    expect(agente('fiscal')).toMatch(/SEM BANCO AINDA/)
+    expect(agente('fiscal')).not.toMatch(/o `\.env` local/)
+  })
+
+  test('privacidade conferida na etapa, não só na vistoria final: o implementador roda a conferência com o número do milestone', () => {
+    expect(agente('implementador')).toMatch(/qa-auto\.cjs main --milestone N/)
+    expect(agente('implementador')).toMatch(/--local --passos-json/)
+    expect(agente('implementador')).not.toMatch(/ao-vivo\.cjs <endereço> --passos <arquivo>/)
+  })
+})

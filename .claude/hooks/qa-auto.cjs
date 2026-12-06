@@ -63,14 +63,32 @@ function telasDoDiff(arquivos) {
   return (arquivos || []).map((a) => String(a).trim().split(path.sep).join('/')).filter((a) => a && !RE_TESTE.test(a) && !/(^|\/)(prototipo|docs)\//i.test(a) && (RE_ESTILO.test(a) || RE_TELA_EM_CODIGO.test(a)))
 }
 
-function resumo({ aparencia = [], regras = [], telas = [] }) {
+/**
+ * A tarefa "Capacidades: seguir as skills …" desta etapa foi feita de verdade? Hoje confere a privacidade (LGPD), que é a que a
+ * vistoria final reprova: página de privacidade e, quando o sistema tem cadastro ou login, o jeito de a pessoa apagar a própria conta.
+ * É busca nos arquivos (sem IA): acha o que falta cedo, na etapa, e não só na hora de colocar no ar.
+ */
+function capacidadesSemProva({ tarefas = '', arquivos = [] } = {}) {
+  const linha = /^\s*- \[[ x]\]\s*Capacidades:[^\n]*/im.exec(String(tarefas))
+  if (!linha || !/\blgpd-basico\b/.test(linha[0])) return []
+  const telas = (arquivos || []).filter((a) => a && /^src\//.test(a.arquivo) && !RE_TESTE.test(a.arquivo))
+  const tudo = telas.map((a) => `${a.arquivo}\n${a.texto}`).join('\n')
+  const faltas = []
+  if (!/privacidade/i.test(tudo)) faltas.push('Privacidade (LGPD): falta a página de privacidade (rota /privacidade, com link na tela de entrada ou no rodapé). Siga a skill lgpd-basico.')
+  const temCadastro = /auth\s*\.\s*(signUp|signInWith[A-Za-z]+|admin)\b/.test(tudo)
+  if (temCadastro && !/(apagar|excluir|deletar|remover)[^\n]{0,40}\bconta\b/i.test(tudo)) faltas.push('Privacidade (LGPD): falta o jeito de a pessoa apagar a própria conta e os dados dela (botão dentro do sistema, com confirmação). Siga a skill lgpd-basico.')
+  return faltas
+}
+
+function resumo({ aparencia = [], regras = [], telas = [], capacidades = [] }) {
   const tela = `tela: ${telas.length ? 'mexeu (abra o sistema de verdade)' : 'não mexeu'}`
-  const n = aparencia.length + regras.length
+  const n = aparencia.length + regras.length + capacidades.length
   if (!n) return `qa-auto: limpo. ${tela}`
   return [
     `qa-auto: ${n} achado${n > 1 ? 's' : ''}. ${tela}`,
     ...aparencia.map((a) => `- [aparência] ${a.arquivo}:${a.linha} — valor solto: ${a.trecho}. Conserto: usar a variável do design system (var(--…)).`),
     ...regras.map((r) => `- [média] regra ${r} sem teste. Conserto: um teste com o exemplo da regra e "${r}" no nome.`),
+    ...capacidades.map((c) => `- [média] capacidade sem prova — ${c}`),
   ].join('\n')
 }
 
@@ -93,7 +111,14 @@ function conferirPasta(cwd, base, milestone) {
   }
   // Só cobra as variáveis de quem tem design system (obra antiga ou adotada sem ele segue o que já usa).
   const temDesign = ['design-system.md', path.join('docs', 'design-system.md'), path.join('src', 'styles', 'tokens.css')].some((f) => fs.existsSync(path.join(cwd, f)))
-  return { aparencia: temDesign ? aparenciaSolta(diff) : [], regras: regrasSemTeste({ diff, tarefas: tarefasDoMilestone(cwd, milestone), testes }), telas: telasDoDiff(arquivos) }
+  const tarefas = tarefasDoMilestone(cwd, milestone)
+  const doSistema = []
+  if (/Capacidades:/i.test(tarefas)) {
+    for (const a of git(['ls-files', 'src']).split(/\r?\n/).filter((x) => /\.(tsx?|jsx?)$/.test(x)).slice(0, 800)) {
+      try { const p = path.join(cwd, a); if (fs.statSync(p).size <= 300_000) doSistema.push({ arquivo: a.split(path.sep).join('/'), texto: fs.readFileSync(p, 'utf8') }) } catch { /* arquivo que saiu */ }
+    }
+  }
+  return { aparencia: temDesign ? aparenciaSolta(diff) : [], regras: regrasSemTeste({ diff, tarefas, testes }), telas: telasDoDiff(arquivos), capacidades: capacidadesSemProva({ tarefas, arquivos: doSistema }) }
 }
 
 if (require.main === module) {
@@ -107,4 +132,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { aparenciaSolta, regrasSemTeste, telasDoDiff, resumo, conferirPasta }
+module.exports = { aparenciaSolta, regrasSemTeste, telasDoDiff, capacidadesSemProva, resumo, conferirPasta }
