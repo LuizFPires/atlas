@@ -52,6 +52,7 @@ const { retratoDaObra, consumoDoResultado, registrarConsumo, criarContadorDeAgen
 const { argsEnxutos } = require('./recursos-claude.cjs')
 const { montarPlanMd, validarPlanNovo, comoDado, tarefasLimpas } = require('./plan-md.cjs')
 const capacidades = require('./capacidades.cjs')
+const { gravarFundacao } = require('./fundacao.cjs')
 const { ehModoObra, gravarRecomendadoGlobal } = require('./modo.cjs')
 const { detectarCota } = require('./cota.cjs')
 const { limparFala } = require('./vigia.cjs')
@@ -307,7 +308,7 @@ const FRASE_COMANDO = [
   [/^git\b/, 'Conferindo o histórico da obra'], [/^gh pr (?:create)\b/, 'Pedindo a revisão do que foi feito'], [/^gh pr (?:merge)\b/, 'Juntando a etapa ao projeto'],
   [/^gh (?:pr checks|run)\b/, 'Conferindo os testes no GitHub'], [/^gh\b/, 'Conferindo o GitHub'], [/^npm (?:install|ci)\b/, 'Instalando as peças do sistema'],
   [/^npm (?:test|run test)\b/, 'Testando o que foi feito'], [/^npm run build\b/, 'Montando o sistema'], [/^npm run (?:lint|typecheck)\b/, 'Conferindo o código'],
-  [/^node\b.*ao-vivo\.cjs/, 'Testando o sistema de verdade, no navegador'], [/^node\b.*progresso\.cjs/, 'Conferindo o avanço da obra'], [/^node\b.*ocorrencias\.cjs/, 'Conferindo o que estava pendente'], [/^node\b.*etapa\.cjs/, 'Anotando a etapa da obra'],
+  [/^node\b.*ao-vivo\.cjs/, 'Testando o sistema de verdade, no navegador'], [/^node\b.*fundacao\.cjs/, 'Preparando a fundação: instalando, montando e testando'], [/^node\b.*progresso\.cjs/, 'Conferindo o avanço da obra'], [/^node\b.*ocorrencias\.cjs/, 'Conferindo o que estava pendente'], [/^node\b.*etapa\.cjs/, 'Anotando a etapa da obra'],
   [/^vercel\b/, 'Publicando o sistema'], [/^supabase\b/, 'Preparando o banco de dados'],
 ]
 function oQueEstaFazendo(nome, input) {
@@ -687,6 +688,8 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
           await modos.gravar(pasta, modo)
           if (tem) capacidades.criarCapacidades({ raiz }).gravar(pasta, tem)
           gravarRecomendadoGlobal(modo, { home, agora: agora() })
+          // Fundação pronta (06/12/2026): a base do sistema nasce por código, sem IA. Só em obra sem sistema; falhar aqui nunca segura a obra.
+          try { gravarFundacao(caminhoSeguro(raiz, pasta), { nome: obraNome }) } catch { /* a linha monta a base como antes */ }
           if (frente.length > 0 && como === 'fila') fila.entrar(pasta, frente[0]) // espera a vez; o vigia começa quando a da frente ficar pronta
           else {
             if (frente.length > 0 && como === 'juntas') fila.juntar([...frente, pasta])
