@@ -462,10 +462,11 @@ function GavetaProjeto({ projeto, onFechar, onPedirAjuda }: { projeto: Extract<P
           <button type="button" className="at-pn__gaveta-x" aria-label="Fechar o projeto" autoFocus onClick={onFechar}><Icone nome="x" tamanho={18} /></button>
         </div>
         <span className="at-pn__texto">O Atlas escreveu sozinho quando a obra começou. Você não precisa ler nem aprovar. Quem constrói cada etapa segue este projeto.</span>
+        {(projeto.suposicoes ?? 0) > 0 && <span className="at-pn__proj-sup-nota">{`Em ${plural(projeto.suposicoes ?? 0, 'ponto', 'pontos')} o Atlas supôs o mais simples, porque você não tinha contado. Se estiver errado, é só falar.`}</span>}
         {projeto.partes.map((p) => (
           <section key={p.titulo} className="at-pn__proj-parte">
             <h3 className="at-pn__rotulo at-pn__proj-tit">{p.titulo}</h3>
-            <ul className="at-pn__proj-linhas">{p.linhas.map((l) => <li key={l.forte + l.texto}>{l.forte && <b>{l.forte}</b>}{l.forte && l.texto ? ' ' : ''}<span>{l.texto}</span></li>)}</ul>
+            <ul className="at-pn__proj-linhas">{p.linhas.map((l) => <li key={l.forte + l.texto}>{l.forte && <b>{l.forte}</b>}{l.forte && l.texto ? ' ' : ''}<span>{l.texto}</span>{l.suposicao && <em className="at-pn__proj-sup">suposição do Atlas</em>}</li>)}</ul>
           </section>
         ))}
         {onPedirAjuda && <Botao variante="secundario" onClick={onPedirAjuda}>Algo está errado? Falar com o Atlas</Botao>}

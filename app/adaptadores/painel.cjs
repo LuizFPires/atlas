@@ -235,15 +235,19 @@ function lerProjetoMd(md) {
     if (!atual || atual.linhas.length >= 60) continue
     const l = /^\s*[-*]\s+(.*)$/.exec(bruta)
     if (!l) continue
+    // O que o escritor supôs (o dono não tinha contado) vem marcado; a marca sai do texto e vira um sinal na tela.
+    const RE_SUP = /\s*\(\s*suposição do Atlas\s*\)\.?/gi
+    const suposicao = RE_SUP.test(l[1])
+    l[1] = l[1].replace(RE_SUP, (x) => (/\)\.$/.test(x) ? '.' : ''))
     const m = /^\*\*(.+?)\*\*\s*(.*)$/.exec(l[1])
     const forte = m ? limpo(m[1], 60) : ''
     const texto = limpo((m ? m[2] : l[1]).replace(/^\s*\(\s*`[^`]*`\s*\)/, '').replace(/^\s*[:—–-]\s*/, ''), 300)
-    if (forte || texto) atual.linhas.push({ forte, texto: texto.replace(/^[:—–-]\s*/, '') })
+    if (forte || texto) atual.linhas.push({ forte, texto: texto.replace(/^[:—–-]\s*/, ''), ...(suposicao ? { suposicao: true } : {}) })
   }
   const com = partes.filter((x) => x.linhas.length > 0)
   if (!com.length) return null
   const quantas = (titulo) => (com.find((x) => x.titulo === titulo) || { linhas: [] }).linhas.length
-  return { partes: com, dados: quantas(PARTES_DO_PROJETO[0]), papeis: quantas(PARTES_DO_PROJETO[1]), regras: quantas(PARTES_DO_PROJETO[2]) }
+  return { partes: com, dados: quantas(PARTES_DO_PROJETO[0]), papeis: quantas(PARTES_DO_PROJETO[1]), regras: quantas(PARTES_DO_PROJETO[2]), suposicoes: com.reduce((n, x) => n + x.linhas.filter((y) => y.suposicao).length, 0) }
 }
 
 function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null }) {

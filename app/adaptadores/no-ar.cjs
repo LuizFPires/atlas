@@ -87,16 +87,21 @@ function laudoDoTexto(texto) {
   return { laudo, achados: laudo === 'reprovado' ? achados : [] }
 }
 
+// Os pontos que a vistoria lê. UM LUGAR SÓ (05/12/2026): o agente vistoriador do kit traz estas mesmas frases (kit-estrutura.test.ts
+// confere), para toda melhoria valer na vistoria do app e na de quem usa o kit direto.
+const ITENS_DA_VISTORIA = [
+  'Quem pode o quê: toda função do servidor (supabase/functions, rotas de API) e toda consulta confere quem está logado e de quem é o dado? Trocando o id ou o número no endereço ou no pedido, uma pessoa consegue ver ou mudar o dado de outra? O que é só do dono é conferido no servidor, não só escondido na tela?',
+  'Banco: toda tabela com dados de pessoas em supabase/migrations tem RLS ligado e regras que olham de quem é o dado. Leia docs/seguranca.json: cada tabela ou pasta declarada pública faz sentido ser pública e o motivo é verdadeiro? Dado de pessoa (nome, e-mail, telefone, CPF, endereço) declarado público é ponto que impede.',
+  'Injeção: SQL montado com texto que veio do usuário; texto do usuário colocado na página como HTML (dangerouslySetInnerHTML, innerHTML, eval); redirecionamento para endereço vindo do usuário.',
+  'Segredos: service_role ou chave de pagamento usada em código que roda no navegador ou no celular; segredo em log ou em mensagem de erro.',
+  'Dinheiro e entrada de fora: aviso de pagamento (webhook) com a assinatura conferida; valor e situação decididos no servidor; envio de arquivo com tipo e tamanho conferidos; formulário público e código de acesso com limite de tentativas.',
+  'Existe página de privacidade (LGPD) se o app tem cadastro; existe jeito de apagar a conta.',
+  'O .env.example lista todas as variáveis que o app lê.',
+]
 const PEDIDO_VISTORIA = [
   'Você é o vistoriador (habite-se). Esta obra vai para a internet agora. Só LEIA: não altere nada.',
   'O Atlas já conferiu por máquina se há chave secreta nos arquivos e vai conferir as trancas das tabelas no banco de verdade. Você olha o sistema INTEIRO atrás do que só lendo se descobre. Aponte só o que impede abrir ao público:',
-  '1. Quem pode o quê: toda função do servidor (supabase/functions, rotas de API) e toda consulta confere quem está logado e de quem é o dado? Trocando o id ou o número no endereço ou no pedido, uma pessoa consegue ver ou mudar o dado de outra? O que é só do dono é conferido no servidor, não só escondido na tela?',
-  '2. Banco: toda tabela com dados de pessoas em supabase/migrations tem RLS ligado e regras que olham de quem é o dado. Leia docs/seguranca.json: cada tabela ou pasta declarada pública faz sentido ser pública e o motivo é verdadeiro? Dado de pessoa (nome, e-mail, telefone, CPF, endereço) declarado público é ponto que impede.',
-  '3. Injeção: SQL montado com texto que veio do usuário; texto do usuário colocado na página como HTML (dangerouslySetInnerHTML, innerHTML, eval); redirecionamento para endereço vindo do usuário.',
-  '4. Segredos: service_role ou chave de pagamento usada em código que roda no navegador ou no celular; segredo em log ou em mensagem de erro.',
-  '5. Dinheiro e entrada de fora: aviso de pagamento (webhook) com a assinatura conferida; valor e situação decididos no servidor; envio de arquivo com tipo e tamanho conferidos; formulário público e código de acesso com limite de tentativas.',
-  '6. Existe página de privacidade (LGPD) se o app tem cadastro; existe jeito de apagar a conta.',
-  '7. O .env.example lista todas as variáveis que o app lê.',
+  ...ITENS_DA_VISTORIA.map((t, i) => `${i + 1}. ${t}`),
   'Explique cada problema em uma frase em português simples, para quem não programa (ex.: "Um funcionário conseguia ver o ponto de outro funcionário."), e diga o arquivo.',
   'Responda SOMENTE com JSON: {"laudo":"aprovado|aprovado-com-ressalvas|reprovado","bloqueia":["frase simples"]}',
 ].join('\n')
@@ -1129,4 +1134,4 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   }
 }
 
-module.exports = { ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA }
+module.exports = { ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA, ITENS_DA_VISTORIA }

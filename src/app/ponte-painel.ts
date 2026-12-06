@@ -164,9 +164,9 @@ export interface Desempenho {
 }
 
 /** Uma linha do projeto: o nome em destaque (Produtos, Dono, R1.) e o texto simples. */
-export interface LinhaDoProjeto { forte: string; texto: string }
+export interface LinhaDoProjeto { forte: string; texto: string; /** O Atlas supôs (o dono não tinha contado). */ suposicao?: boolean }
 /** O projeto.md da obra, já limpo para a tela. 'escrevendo': o plano cita o projeto e a linha ainda não o gravou. */
-export type ProjetoDaObra = { estado: 'escrevendo' } | { estado: 'escrito'; partes: Array<{ titulo: string; linhas: LinhaDoProjeto[] }>; dados: number; papeis: number; regras: number }
+export type ProjetoDaObra = { estado: 'escrevendo' } | { estado: 'escrito'; partes: Array<{ titulo: string; linhas: LinhaDoProjeto[] }>; dados: number; papeis: number; regras: number; /** Quantas linhas o Atlas supôs. */ suposicoes?: number }
 
 export interface PontePainel {
   /** Lê o andamento da obra (PLAN.md da pasta, prazo, quem trabalha). */
