@@ -23,6 +23,7 @@ const { caminhoSeguro } = require('../seguro.cjs')
 const { pastaAtlas, pastaDaObra, gravarAtomico, lerJson } = require('./obra-fs.cjs')
 const { enderecoDaApi } = require('./licenca.cjs')
 const { conferirApp } = require('./loja-conferir.cjs')
+const { gravarCasca } = require('./loja-casca.cjs')
 
 const CHAVE_DISPOSITIVO = 'atlas/dispositivo'
 const CHAVE_EXPO = 'lojas/expo'
@@ -52,12 +53,24 @@ const PEDIDO_APP = [
   'materiais em apps/mobile/store/ e a política de privacidade publicada no site em /privacidade.',
   'NÃO rode o build nem o envio (eas build/submit): o Atlas faz isso depois, com as chaves do cliente. Nunca grave chave em arquivo.',
 ].join(' ')
+// O jeito novo (06/12/2026): o Atlas já gravou o app com as MESMAS telas (loja-casca.cjs); a linha faz só o que pede julgamento.
+const PEDIDO_EMBUTIDO = [
+  'Termine a versão de app deste sistema para as lojas (App Store e Google Play), seguindo o agente corretor.',
+  'O Atlas JÁ gravou em apps/mobile um app que mostra as MESMAS telas do sistema, embutidas (um código só).',
+  'Não reescreva telas nem crie outro app, e não mexa em package.json, metro.config.js, index.ts, App.tsx nem na pasta telas/ de apps/mobile.',
+  'Falta você fazer: 1) o ícone em apps/mobile/assets/icon.png (PNG de 1024x1024, sem transparência, com a marca do sistema);',
+  '2) os textos da loja em apps/mobile/store/textos.md; 3) a política de privacidade publicada no site em /privacidade;',
+  '4) conferir no celular (largura de 390) que toda tela do sistema cabe e funciona com o dedo, e corrigir no próprio sistema o que não couber.',
+  '{ROTEADOR}',
+  'O identificador do app é {PACOTE} e já está gravado. NÃO rode o build nem o envio (eas build/submit): o Atlas faz isso depois, com as chaves do cliente. Nunca grave chave em arquivo.',
+].join(' ')
+const PEDIDO_ROTEADOR = '5) o sistema usa o roteador de endereço de site (BrowserRouter), que não funciona dentro do app: faça o sistema usar o roteador de memória ou de # só quando estiver dentro do app (existe window.ReactNativeWebView); no navegador o site continua igual, com os mesmos endereços.'
 const BUILD_ID = /^[A-Za-z0-9-]{4,80}$/
 const AAB_RE = /^https:\/\/(expo\.dev|[a-z0-9-]+\.expo\.dev)\/artifacts\/[A-Za-z0-9/._-]{1,200}\.aab$/
 const jsonDe = (s) => { const t = String(s || ''); const i = Math.min(...['[', '{'].map((c) => (t.indexOf(c) < 0 ? Infinity : t.indexOf(c)))); if (!Number.isFinite(i)) return null; try { return JSON.parse(t.slice(i)) } catch { return null } }
 
-/** deps: { raiz, cofre, hashComputador, api, buscar, eas, pedirConstrucao, linhaRodando, esperar, avisar } */
-function criarLojas({ raiz, cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, eas = null, pedirConstrucao = null, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), avisar = async () => {}, intervaloMs = 120_000, tentativas = 180 }) {
+/** deps: { raiz, cofre, hashComputador, api, buscar, eas, pedirConstrucao, linhaRodando, telasEmbutidas, esperar, avisar } */
+function criarLojas({ raiz, cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, eas = null, pedirConstrucao = null, linhaRodando = () => false, telasEmbutidas = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), avisar = async () => {}, intervaloMs = 120_000, tentativas = 180 }) {
   const trabalhos = new Map()
   const base = enderecoDaApi(api)
   const arquivo = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'lojas.json')
@@ -131,7 +144,12 @@ function criarLojas({ raiz, cofre, hashComputador, api = process.env.ATLAS_API_U
     const falhou = (erro) => mudarEnvio(pasta, { fase: 'erro', erro })
     try {
       mudarEnvio(pasta, { fase: 'preparando', erro: null })
-      await pedirConstrucao(pasta, PEDIDO_APP.replace('{PACOTE}', pacoteDoNome(nome)))
+      // Telas embutidas: só com a chave ligada (ainda não validado num aparelho nem na revisão da Apple). Não deu para embutir
+      // (sistema sem entrada conhecida, ou a obra já tem um app feito do outro jeito): segue o caminho de sempre, o reserva.
+      let casca = { gravada: false }
+      if (telasEmbutidas()) { try { casca = gravarCasca(pastaDaObra(raiz, pasta), { nome, pacote: pacoteDoNome(nome) }) } catch { casca = { gravada: false } } }
+      const pedido = casca.gravada ? PEDIDO_EMBUTIDO.replace('{ROTEADOR}', casca.enderecoDoNavegador ? PEDIDO_ROTEADOR : '').replace(/ {2,}/g, ' ') : PEDIDO_APP
+      await pedirConstrucao(pasta, pedido.replace('{PACOTE}', pacoteDoNome(nome)))
       await esperar(15_000)
       for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000)
       const app = path.join(pastaDaObra(raiz, pasta), 'apps', 'mobile')

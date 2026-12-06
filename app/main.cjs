@@ -336,6 +336,8 @@ const lojas = criarLojas({
   eas: (args, o = {}) => contasCli.rodarFerramentaTentando('eas', args, o),
   pedirConstrucao: async (pasta, texto) => { await garantirObra(String(pasta)); return posobra.executar(String(pasta), { tipo: 'mudar', texto }, { entendi: 'Você quer o sistema nas lojas de aplicativos. Vou:', passos: ['Montar a versão de app com as mesmas telas', 'Preparar ícone, textos e a política de privacidade', 'Testar antes de mandar às lojas'], minutos: 60 }) },
   linhaRodando: (pasta) => construcao.linha.rodando(String(pasta)),
+  // Telas embutidas (06/12/2026): o jeito novo das lojas fica DESLIGADO até a validação com um app de verdade (PLAN M95, item 13).
+  telasEmbutidas: () => process.env.ATLAS_LOJAS_TELAS_EMBUTIDAS === '1',
   avisar: (titulo, texto) => avisoCelular.avisar(titulo, texto),
 })
 

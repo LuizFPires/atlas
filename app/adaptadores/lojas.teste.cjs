@@ -86,7 +86,7 @@ test('convite dos testadores: só grupo do Google; pede ao servidor com o opt-in
 // ---- M59 parte 2: montar a versão de app e mandar para os testes das lojas ----------------------------------------------------
 const ASC = { keyId: 'ABC123DEF4', issuerId: '69a6de70-03db-47e3-e053-5b8c7c11a4d1', teamId: 'A1B2C3D4E5', p8: P8 }
 
-const { appDeExemplo } = require('./loja-exemplo.util.cjs')
+const { appDeExemplo, pngDeTeste } = require('./loja-exemplo.util.cjs')
 function comEnvio(over = {}) {
   const base = deps()
   const eas = []
@@ -206,4 +206,62 @@ test('continua incompleta depois da correção: para com um erro honesto, sem ga
   assert.equal(e.envio.erro, 'app-incompleto')
   assert.equal(c.pedidos.length, 2)
   assert.ok(!c.eas.some((x) => x.args[0] === 'build'))
+})
+
+// Telas embutidas (06/12/2026): o jeito novo, guardado por uma chave até a validação com um app de verdade.
+function sistemaNaObra(c, pasta = 'ponto') {
+  const src = path.join(c.d.raiz, pasta, 'src')
+  fs.mkdirSync(src, { recursive: true })
+  fs.writeFileSync(path.join(src, 'main.tsx'), "import './base.css'\nimport { App } from './App'\n")
+  fs.writeFileSync(path.join(src, 'App.tsx'), 'export function App() { return null }\n')
+  fs.writeFileSync(path.join(src, 'base.css'), 'body{}')
+}
+
+test('telas embutidas DESLIGADAS (padrão): nada muda, a linha recebe o pedido de sempre e o Atlas não grava app nenhum', async () => {
+  const c = comEnvio(); sistemaNaObra(c)
+  let tinhaApp = null
+  const pedir = c.d.pedirConstrucao
+  c.d.pedirConstrucao = async (p, t) => { if (tinhaApp === null) tinhaApp = fs.existsSync(path.join(c.d.raiz, p, 'apps', 'mobile')); return pedir(p, t) }
+  const l = criarLojas(c.d); await c.d.cofre.guardar('lojas/expo', 'expo_token_de_teste_1234567890')
+  await l.montar('ponto'); await l._esperar('ponto')
+  assert.equal(tinhaApp, false)
+  assert.match(c.pedidos[0], /Monte a versão de app/)
+})
+
+test('telas embutidas LIGADAS: o Atlas grava o app com as mesmas telas ANTES de chamar a linha, e pede a ela só o que falta', async () => {
+  const c = comEnvio({ telasEmbutidas: () => true }); sistemaNaObra(c)
+  let telaAntes = null
+  const pedir = c.d.pedirConstrucao
+  c.d.pedirConstrucao = async (p, t) => {
+    const dir = path.join(c.d.raiz, p, 'apps', 'mobile')
+    if (telaAntes === null) telaAntes = fs.existsSync(path.join(dir, 'telas', 'Sistema.tsx'))
+    c.pedidos.push(t)
+    fs.mkdirSync(path.join(dir, 'assets'), { recursive: true }); fs.mkdirSync(path.join(dir, 'store'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'assets', 'icon.png'), pngDeTeste(1024, 1024)); fs.writeFileSync(path.join(dir, 'store', 'textos.md'), '# Textos\n')
+    fs.writeFileSync(path.join(c.d.raiz, p, 'src', 'Privacidade.tsx'), 'export const rota = "/privacidade"\n')
+  }
+  const l = criarLojas(c.d); await c.d.cofre.guardar('lojas/expo', 'expo_token_de_teste_1234567890')
+  await l.montar('ponto'); await l._esperar('ponto')
+  assert.equal(telaAntes, true)
+  assert.equal(c.pedidos.length, 1)
+  assert.match(c.pedidos[0], /MESMAS telas/)
+  assert.match(c.pedidos[0], /Não reescreva/)
+  assert.doesNotMatch(c.pedidos[0], /Monte a versão de app/)
+  assert.ok(c.eas.some((x) => x.args[0] === 'build'))
+})
+
+test('telas embutidas LIGADAS, mas o sistema não dá para embutir: cai no caminho reserva (o pedido de sempre)', async () => {
+  const c = comEnvio({ telasEmbutidas: () => true })
+  const l = criarLojas(c.d); await c.d.cofre.guardar('lojas/expo', 'expo_token_de_teste_1234567890')
+  await l.montar('ponto'); await l._esperar('ponto')
+  assert.match(c.pedidos[0], /Monte a versão de app/)
+})
+
+test('telas embutidas: sistema com roteador de endereço de site → o pedido manda a linha fazer funcionar dentro do app sem mudar o site', async () => {
+  const c = comEnvio({ telasEmbutidas: () => true }); sistemaNaObra(c)
+  fs.writeFileSync(path.join(c.d.raiz, 'ponto', 'src', 'rotas.tsx'), "import { BrowserRouter } from 'react-router-dom'\n")
+  const l = criarLojas(c.d); await c.d.cofre.guardar('lojas/expo', 'expo_token_de_teste_1234567890')
+  await l.montar('ponto'); await l._esperar('ponto')
+  assert.match(c.pedidos[0], /BrowserRouter/)
+  assert.match(c.pedidos[0], /site continua igual/)
 })
