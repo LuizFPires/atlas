@@ -76,4 +76,11 @@ describe('o painel do Síndico (M62, LC5)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Abrir as vendas/ }))
     expect(await screen.findByText(/AS VENDAS ESTÃO ABERTAS/)).toBeInTheDocument()
   })
+  it('painel com a porta aberta: a tela diz o motivo em palavras simples (revisão do síndico, 06/12/2026)', async () => {
+    const vendas = criarVendasFixture({ passoMs: 5 })
+    vendas.estado = async () => ({ fase: 'aberta', versao: 1, html: '<p>x</p>', resumo: '', etapas: [], erro: null, painel: 'erro', painelUrl: null, painelMotivo: 'porta-aberta' })
+    render(<PaginaVendas obra={obra} gateway="stripe" vendas={vendas} onGuia={() => {}} intervaloMs={10} />)
+    expect(await screen.findByText(/achou a porta aberta: qualquer pessoa conseguiria ver os seus números/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Montar o meu painel de dono/ })).toBeInTheDocument()
+  })
 })

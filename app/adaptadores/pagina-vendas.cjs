@@ -24,6 +24,7 @@ const { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, extrairJson, garantirSubpasta } 
 const MAX_HTML = 300_000
 const PERIGOSO = /<\s*(script|iframe|object|embed)\b|\son[a-z]+\s*=|javascript:/i
 const PAINEL = ['nada', 'construindo', 'pronto', 'erro']
+const MOTIVOS_PAINEL = ['porta-aberta']
 const FASES = ['nada', 'pronta', 'aprovada', 'construindo', 'testando', 'teste-ok', 'teste-falhou', 'abrindo', 'aberta', 'erro']
 
 const htmlSeguro = (h) => typeof h === 'string' && h.length > 20 && h.length <= MAX_HTML && !PERIGOSO.test(h)
@@ -63,10 +64,14 @@ const PEDIDO_SINDICO = [
   'Siga o agente sindico e monte o painel do dono deste sistema (rota /dono, só para o papel dono, conferido no servidor e por RLS):',
   'números do topo (clientes pagando, quanto entra por mês, atrasados, no plano grátis); lista de empresas com filtros (todos, em dia, atrasados, grátis) e ações (abrir, cobrar de novo, oferecer plano);',
   'preços e planos editáveis (grátis, mensal, anual; parcelamento só no Asaas) e "liberar acesso grátis" por empresa e prazo;',
+  'preço num lugar só: a página /vendas lê os preços do mesmo lugar que este painel edita (mudou aqui, mudou lá); se a página ainda tem preço escrito à mão, troque;',
   'situação de cada empresa só pelo aviso (webhook) do gateway com assinatura conferida; atraso com tolerância (padrão 5 dias, editável) e bloqueio automático, que libera sozinho ao pagar;',
-  'tudo também por voz (transcrição editável; a frase vira a ação com confirmação antes de gravar).',
-  'Crie também GET /api/vendas/resumo: só responde se o cabeçalho x-atlas-teste for igual à variável ATLAS_TESTE_TOKEN e devolve JSON {pagando, mes (centavos), atrasados, gratis}, sem nome nem dado de cliente.',
+  'o bloqueio é calculado na hora em que a empresa entra (vencimento + tolerância já passou e não pagou = bloqueada), sem tarefa agendada nem relógio que pode parar;',
+  'voz: todo campo de texto do painel aceita ditado pelo microfone do navegador, com transcrição editável antes de gravar; nada de inteligência artificial dentro do sistema nem chave de IA.',
+  'Crie também GET /api/vendas/resumo: só responde se o cabeçalho x-atlas-teste for igual à variável ATLAS_TESTE_TOKEN e devolve JSON {pagando, mes (centavos), atrasados, gratis}, sem nome nem dado de cliente. Sem o cabeçalho, ou com ele errado, devolve 404 e nenhum número: o Atlas confere isso depois.',
 ].join(' ')
+// Porta do painel (06/12/2026): o Atlas tentou ler os números sem o código e o sistema respondeu. Frase pronta para a linha.
+const PEDIDO_PORTA = 'Corrija agora (siga o agente sindico): o painel do dono está com a porta aberta. O Atlas pediu GET /api/vendas/resumo SEM o cabeçalho x-atlas-teste (e também com um código errado) e o sistema devolveu os números. Assim qualquer pessoa na internet veria quanto o dono fatura. Essa rota só pode responder quando o cabeçalho x-atlas-teste for exatamente igual à variável ATLAS_TESTE_TOKEN (comparação de tamanho fixo); em qualquer outro caso, 404 sem número nenhum. Confira também que /dono e os dados dele só abrem para o papel dono, no servidor e por RLS.'
 
 /** deps: raiz, perguntar(pasta, pedido) (Claude só leitor), vercel(args,{cwd,entrada}), pedirConstrucao(pasta, texto), linhaRodando(pasta),
  *  testar(url, token) -> {ok, etapas, erro?, naoPronto?}, esperar(ms), gerarToken() */
@@ -78,7 +83,7 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
     let j = null
     try { j = lerJson(arqEstado(pasta)) } catch { j = null }
     const o = j && typeof j === 'object' ? j : {}
-    return { painel: PAINEL.includes(o.painel) ? o.painel : 'nada', fase: FASES.includes(o.fase) ? o.fase : 'nada', etapas: Array.isArray(o.etapas) ? o.etapas.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)).slice(0, 10) : [], erro: typeof o.erro === 'string' ? o.erro.slice(0, 500) : null,
+    return { painel: PAINEL.includes(o.painel) ? o.painel : 'nada', painelMotivo: o.painel === 'erro' && MOTIVOS_PAINEL.includes(o.painelMotivo) ? o.painelMotivo : null, fase: FASES.includes(o.fase) ? o.fase : 'nada', etapas: Array.isArray(o.etapas) ? o.etapas.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)).slice(0, 10) : [], erro: typeof o.erro === 'string' ? o.erro.slice(0, 500) : null,
       // Cobrança pronta: a obra usa a peça do Atlas? E a marca (nunca a chave nem o segredo) do aviso já cadastrado em cada modo.
       kit: o.kit === true, aviso: { teste: marcaOk(o.aviso && o.aviso.teste), real: marcaOk(o.aviso && o.aviso.real) } }
   }
@@ -170,6 +175,19 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
     await porNaVercel(pasta, 'VENDAS_AVISO_SEGREDO', segredo)
     await porNaVercel(pasta, 'VENDAS_GATEWAY', gw)
     gravarEstado(pasta, { aviso: { ...lerEstado(pasta).aviso, [modo]: marca } })
+  }
+
+  /** O resumo do painel responde números a quem NÃO tem o código? Sem resposta (rede fora) não conta como aberta. */
+  async function portaAberta(pasta) {
+    const s = site(pasta)
+    if (!s) return false
+    for (const t of [null, crypto.randomBytes(32).toString('base64url')]) {
+      try {
+        const r = await resumo(`${s}/api/vendas/resumo`, t)
+        if (r && typeof r === 'object' && [r.pagando, r.mes, r.atrasados, r.gratis].some((v) => Number.isFinite(v))) return true
+      } catch { /* não respondeu: não é porta aberta */ }
+    }
+    return false
   }
 
   async function pedir(pasta, texto) {
@@ -306,15 +324,24 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
       pastaDaObra(raiz, pasta)
       if (lerEstado(pasta).fase !== 'aberta') throw new Error('vendas-fechadas')
       if (trabalhos.has(pasta)) throw new Error('ja-construindo')
-      gravarEstado(pasta, { painel: 'construindo' })
+      gravarEstado(pasta, { painel: 'construindo', painelMotivo: null })
       const p = (async () => {
         try {
           await pedirConstrucao(pasta, PEDIDO_SINDICO)
           await esperar(15_000)
           for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000)
-          let n = null
-          for (let i = 0; i < tentativasTeste && !n; i++) { n = await this.numeros(pasta); if (!n) await esperar(60_000) }
-          gravarEstado(pasta, { painel: n ? 'pronto' : 'erro' })
+          const esperarNumeros = async () => { let n = null; for (let i = 0; i < tentativasTeste && !n; i++) { n = await this.numeros(pasta); if (!n) await esperar(60_000) } return n }
+          let n = await esperarNumeros()
+          // Porta do painel: com os números respondendo, o Atlas tenta ler SEM o código e com um código errado. Respondeu número =
+          // qualquer pessoa veria o faturamento do dono: a linha corrige UMA vez; continuou, o painel não fica pronto.
+          let aberta = !!n && (await portaAberta(pasta))
+          if (aberta) {
+            await pedirConstrucao(pasta, PEDIDO_PORTA)
+            await esperarALinha(pasta)
+            n = await esperarNumeros()
+            aberta = !n || (await portaAberta(pasta))
+          }
+          gravarEstado(pasta, n && !aberta ? { painel: 'pronto', painelMotivo: null } : { painel: 'erro', painelMotivo: n && aberta ? 'porta-aberta' : null })
         } catch { gravarEstado(pasta, { painel: 'erro' }) }
       })().finally(() => trabalhos.delete(pasta))
       trabalhos.set(pasta, p)

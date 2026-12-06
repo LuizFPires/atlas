@@ -371,7 +371,7 @@ const paginaVendas = require('./adaptadores/pagina-vendas.cjs').criarPaginaVenda
   // Números do painel do dono (M62): SÓ o endereço do próprio site, com o código do Atlas no cabeçalho.
   resumo: async (url, token) => {
     if (!/^https:\/\/[a-z0-9-]+\.vercel\.app\/api\/vendas\/resumo$/.test(url)) throw new Error('endereco-invalido')
-    const r = await fetch(url, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(20_000), headers: { 'x-atlas-teste': token } })
+    const r = await fetch(url, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(20_000), headers: typeof token === 'string' && token ? { 'x-atlas-teste': token } : {} })
     if (!r.ok) return null
     return r.json()
   },

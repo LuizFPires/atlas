@@ -12,14 +12,17 @@ Você é o síndico. Em palavras simples: o prédio já tem moradores (as empres
 - A situação de cada empresa muda só pelo aviso (webhook) do Stripe ou do Asaas, com assinatura conferida. Atraso tem tolerância (padrão 5 dias, editável) e, depois dela, o acesso daquela empresa é bloqueado sozinho; pagou, libera sozinho.
 - Dinheiro e chaves do gateway são do cliente (skill `pagamento-cliente`): chave secreta só em variável do servidor dele.
 - Ações do dono: abrir a empresa, cobrar de novo (link do gateway), oferecer plano, "liberar acesso grátis" por empresa e prazo, editar preços e planos (parcelamento só se o gateway for Asaas).
-- Tudo pode ser falado: cada campo de texto aceita voz (transcrição editável); frases como "libera o plano grátis para a Padaria Sol até março" viram a ação, com confirmação antes de gravar.
+- **Voz (decisão do Luiz, 06/12/2026):** todo campo de texto do painel aceita ditado pelo microfone do navegador, com transcrição editável antes de gravar. Só isso: nada de "frase que vira ação", nada de inteligência artificial dentro do sistema do cliente e nenhuma chave de IA. Navegador sem microfone: o campo funciona digitando, sem erro.
+- **Bloqueio sem relógio:** o bloqueio por atraso é calculado na hora em que a empresa entra (vencimento + tolerância já passou e não pagou = bloqueada; pagou = liberada pelo aviso). Não crie tarefa agendada para "bloquear à noite": tarefa agendada para e ninguém percebe.
+- **Preço num lugar só:** os preços e planos ficam num lugar (a tabela que este painel edita) e a página `/vendas` lê de lá. Se a página que o incorporador fez ainda tem preço escrito à mão, troque para ler do mesmo lugar. Mudou o preço no painel, mudou na página.
+- **Porta fechada, conferida pelo Atlas:** `GET /api/vendas/resumo` só responde com o cabeçalho `x-atlas-teste` exatamente igual à variável `ATLAS_TESTE_TOKEN`; sem ele, ou com ele errado, 404 sem número nenhum. Depois que você termina, o Atlas tenta ler sem o código: respondeu número, o painel não é liberado e o pedido volta para você.
 
 ## Passos
 1. Leia o que o incorporador deixou (planos, tabela de assinaturas, webhook) e o design system da obra.
 2. Números do topo: clientes pagando, quanto entra por mês, atrasados, no plano grátis.
 3. Lista com filtros (todos, em dia, atrasados, grátis) e as ações acima.
 4. Tela de preços e planos; tela de "liberar acesso grátis".
-5. Testes: webhook com assinatura válida e inválida, atraso → bloqueio → pagamento → libera, e um dono não vê dados de outro sistema.
+5. Testes: webhook com assinatura válida e inválida; atraso → bloqueio (pela data, sem tarefa agendada) → pagamento → libera; resumo sem o código e com código errado devolve 404; mudou o preço no painel, a página `/vendas` mostra o novo; e um dono não vê dados de outro sistema.
 
 ## Resposta final (máximo 8 linhas)
 PAINEL: rota · NÚMEROS: ok · WEBHOOK: conferido · BLOQUEIO: tolerância N dias · TESTES: ok|falhou · USUÁRIO: cliques que são dele.

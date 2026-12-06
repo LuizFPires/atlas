@@ -2,6 +2,8 @@ import { textoDaTrava } from './explicar-trava'
 // Ponte da página de vendas (M61; prototipo/caminho-novo/LC4Pagina). O adaptador real é app/adaptadores/pagina-vendas.cjs.
 export type FaseVendas = 'nada' | 'pronta' | 'aprovada' | 'construindo' | 'testando' | 'teste-ok' | 'teste-falhou' | 'abrindo' | 'aberta' | 'erro'
 export interface EstadoVendas { fase: FaseVendas; versao: number; html: string; resumo: string; etapas: string[]; erro: string | null; painel: 'nada' | 'construindo' | 'pronto' | 'erro'; painelUrl: string | null
+  /** Por que o painel não ficou pronto, quando o Atlas sabe dizer. 'porta-aberta' = os números respondiam sem o código. */
+  painelMotivo?: 'porta-aberta' | null
   /** A conta do gateway já ligada em "Contas" serve (mesmo gateway)? Aí a tela não pede a chave de novo. */
   chaveLigada?: { teste: boolean; real: boolean } }
 /** Números do topo do painel do dono (M62). `mes` em centavos. */

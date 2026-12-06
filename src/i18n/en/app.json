@@ -1009,6 +1009,7 @@
 "DOMÍNIO PRÓPRIO NO AR": "OWN DOMAIN LIVE",
 "DOMÍNIOS NA SUA VERCEL": "DOMAINS ON YOUR VERCEL",
 "Da última vez o painel não ficou pronto. Pode tentar de novo.": "Last time the dashboard wasn't ready. You can try again.",
+"O Atlas conferiu o painel e achou a porta aberta: qualquer pessoa conseguiria ver os seus números. Por isso ele não liberou. Toque de novo: o Atlas manda corrigir e confere outra vez.": "Atlas checked the panel and found the door open: anyone could see your numbers. So it did not release it. Tap again: Atlas has it fixed and checks once more.",
 "Dados (endereço)": "Dados (address)",
 "Dados (nome)": "Dados (name)",
 "Dados de mentirinha": "Pretend data",
