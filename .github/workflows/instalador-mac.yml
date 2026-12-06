@@ -41,7 +41,7 @@ jobs:
       # Luiz, 29/11/2026: "tudo que fizemos hoje funcionando no Mac". Os testes do processo principal (git, gh, Vercel, pastas,
       # autor dos commits) rodam também aqui no macOS, não só no Linux do CI.
       - name: Testes do processo principal no Mac
-        run: node --test app/*.teste.cjs app/adaptadores/*.teste.cjs
+        run: node --test app/*.teste.cjs app/adaptadores/*.teste.cjs scripts/*.teste.cjs
 
       # Revisão geral (02/12/2026): num Mac sem Node, GitHub e Claude Code (escondidos desta máquina), o Atlas prepara tudo
       # sozinho, baixando de verdade, e confere que respondem.
