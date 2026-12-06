@@ -250,7 +250,7 @@ const casos = criarCasos({ cofre, hashComputador: async () => hash() })
 const publicar = criarPublicar({ raiz: obras.raiz(), shell, cofre })
 // Colocar no ar com um clique (M56): contas do cliente já ligadas (contas-cli), Claude só leitor na vistoria, correções pela linha da obra.
 const { criarNoAr } = require('./adaptadores/no-ar.cjs')
-const { pedirApiSupabase, pedirAuthSupabase, sondarSite, lerDeForaSupabase, sondarDominio, pedir: pedirHttps } = require('./adaptadores/no-ar-rede.cjs')
+const { pedirApiSupabase, pedirAuthSupabase, sondarSite, lerDeForaSupabase, entrarSupabase, restDaObra, sondarDominio, pedir: pedirHttps } = require('./adaptadores/no-ar-rede.cjs')
 // Resend, o carteiro (28/11/2026): 4ª conta, opcional, para o sistema mandar e-mail para qualquer pessoa.
 const { criarResend } = require('./adaptadores/resend.cjs')
 const resend = criarResend({
@@ -289,6 +289,8 @@ const noAr = criarNoAr({
   emailDoSistema: () => resend.paraSupabase(),
   sondar: (url) => sondarSite(url),
   lerDeFora: (ref, chave, tabela) => lerDeForaSupabase(ref, chave, tabela),
+  // Teste do vizinho (06/12/2026): contas de teste do Atlas tentam alcançar o dado uma da outra no banco de verdade.
+  vizinho: { entrar: (ref, chave, email, senha) => entrarSupabase(ref, chave, email, senha), rest: (ref, chave, portador, metodo, tabela, filtro, corpo) => restDaObra(ref, chave, portador, metodo, tabela, filtro, corpo) },
   perguntar: (pasta, pedido) => disparoLeve.perguntar(pasta, pedido, { permitirGit: true, tipo: 'vistoria' }),
   linhaRodando: (pasta) => construcao.linha.rodando(pasta),
   // Conserto sozinho (Luiz, 04/12/2026): defeito da obra na publicação não espera o cliente tocar em "Corrigir e continuar".

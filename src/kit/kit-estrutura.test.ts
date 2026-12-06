@@ -441,3 +441,40 @@ describe('despachante: a papelada do GitHub é feita por código, antes de tudo'
     expect(t).not.toMatch(/Reinstale o Atlas pelo link do e-mail; o instalador traz o Git"/)
   })
 })
+
+// Revisão agente a agente (Luiz, 06/12/2026, "Vamos fazer todos os itens, inclusive o 4" às 08h29) — 7. seguranca.
+describe('seguranca: a máquina aponta, a revisão é proporcional e o furo entre contas se prova tentando', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+
+  test('1. a máquina roda com o que a etapa mudou e entrega as suspeitas com arquivo e linha; o técnico julga', () => {
+    const t = agente('seguranca')
+    expect(t).toMatch(/node \.claude\/hooks\/seguranca-auto\.cjs --pacotes --base <base>/)
+    expect(t).toMatch(/`suspeitas`/)
+    expect(t).toMatch(/suspeita não é veredito|não é veredito/i)
+  })
+
+  test('2. o técnico não repete a busca de segredos nem a conferência de pacotes que a máquina já fez', () => {
+    const t = agente('seguranca')
+    expect(t).not.toMatch(/git grep -nIE/)
+    expect(t).not.toMatch(/Rode `npm audit/)
+    expect(t).toMatch(/a máquina já (conferiu|procurou)/)
+  })
+
+  test('3. revisão proporcional: completa em área sensível, curta em etapa só de tela; o técnico entra em toda etapa', () => {
+    const t = agente('seguranca')
+    expect(t).toMatch(/## Tamanho da revisão/)
+    const p = t.split('## Tamanho da revisão')[1].split('\n## ')[0]
+    expect(p).toMatch(/`revisao`/)
+    expect(p).toMatch(/completa/)
+    expect(p).toMatch(/curta/)
+    expect(p).toMatch(/na dúvida, completa/i)
+  })
+
+  test('4. cliente ver o dado do outro: na etapa o técnico confere as regras tabela por tabela; a prova de verdade é o teste do vizinho do Atlas, ao colocar no ar', () => {
+    const t = agente('seguranca')
+    expect(t).toMatch(/## Um cliente não alcança o dado do outro/)
+    const p = t.split('## Um cliente não alcança o dado do outro')[1].split('\n## ')[0]
+    for (const re of [/ler, criar, mudar e apagar/, /teste do vizinho/i, /Colocar no ar/, /achado \*\*alto\*\*/, /teste automático/]) expect(p).toMatch(re)
+    expect(p).not.toMatch(/crie (duas )?contas/i) // durante a obra ainda não existe banco: quem tenta de verdade é o Atlas, por código
+  })
+})

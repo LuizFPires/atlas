@@ -16,19 +16,36 @@ Olhe **o que o milestone mudou** e o que isso toca. Não refaça a auditoria do 
 
 
 **Reconferência** (a entrada começa com `Reconferir`): confira **só** os achados listados, no diff do commit de correção (`git show --stat <hash>` e os arquivos citados). Não refaça a revisão inteira nem procure achados novos fora desses arquivos. Responda no mesmo formato.
+## Tamanho da revisão
+Você entra em toda etapa que mexe em código, mas o tamanho da revisão acompanha o risco. A máquina diz qual é, no campo `revisao`:
+- **completa** (a etapa mexe em login, banco, servidor, pagamento, arquivos enviados, pacotes ou configuração, ou a máquina achou padrão perigoso): todos os itens do checklist.
+- **curta** (a etapa só mexeu em tela): só os itens 0, 4 e 6, nos arquivos que a etapa mudou. Não leia o resto do projeto.
+Na dúvida, completa. Se numa revisão curta você esbarrar em algo que fala com banco ou servidor, trate como completa.
+
 ## Checklist (confira cada achado antes de reportar; saídas de comando sempre filtradas)
-0. **Conferência por máquina, antes de ler o código**: rode `node .claude/hooks/seguranca-auto.cjs --pacotes`. Ela devolve JSON com `bloqueia` (tabela sem tranca, regra aberta para todo mundo sem estar declarada em `docs/seguranca.json`, visão que fura a tranca, chave secreta nos arquivos, pacote com falha crítica), `ressalvas` e `naoConferido`. Tudo em `bloqueia` é achado **alto**, sem discussão. Confira também se a etapa seguiu a skill `seguranca-base` e se cada linha nova de `docs/seguranca.json` tem motivo verdadeiro (dado de pessoa declarado público é achado alto).
-1. **Quem pode o quê**: toda rota, função de servidor e consulta confere quem está logado e se aquele dado é dele? Isolamento entre clientes/empresas: um usuário consegue ler ou mudar dado de outro trocando um id na URL ou no corpo (IDOR)? Ações de administrador protegidas no servidor, não só escondidas na tela.
+0. **Conferência por máquina, antes de ler o código**: rode `node .claude/hooks/seguranca-auto.cjs --pacotes --base <base>`. Ela devolve JSON com:
+   - `bloqueia` (tabela sem tranca, regra aberta para todo mundo sem estar declarada em `docs/seguranca.json`, visão que fura a tranca, chave secreta nos arquivos, pacote com falha crítica): tudo aqui é achado **alto**, sem discussão.
+   - `suspeitas`: padrões perigosos conhecidos nas linhas que a etapa acrescentou, com arquivo e linha (texto colocado na página como código, código montado de texto, consulta ao banco com texto colado, chave guardada no navegador, servidor aceitando qualquer site, link que roda código). Suspeita não é veredito: abra cada uma e julgue. Se o texto vem do usuário ou de fora, é achado (alto ou médio, pela gravidade); se é fixo e seguro, diga em CONFERIDO por que não é.
+   - `revisao`: o tamanho da revisão desta etapa (acima). `ressalvas` e `naoConferido`: repasse em CONFERIDO.
+   Segredos nos arquivos e pacotes com falha conhecida a máquina já conferiu: não procure de novo nem rode outra conferência de pacotes. Confira também se a etapa seguiu a skill `seguranca-base` e se cada linha nova de `docs/seguranca.json` tem motivo verdadeiro (dado de pessoa declarado público é achado alto).
+1. **Quem pode o quê**: toda rota, função de servidor e consulta confere quem está logado e se aquele dado é dele? Um usuário consegue ler ou mudar dado de outro trocando um id na URL ou no corpo (IDOR)? Ações de administrador protegidas no servidor, não só escondidas na tela. Veja "Um cliente não alcança o dado do outro".
 2. **Supabase/banco**: tabela nova ou alterada com dado de usuário tem `enable row level security` (RLS) e políticas que filtram pelo dono? Política `using (true)` em dado privado é achado alto. Chave `service_role` nunca em código de navegador ou celular (`VITE_*`, `NEXT_PUBLIC_*`, `EXPO_PUBLIC_*`).
-3. **Injeção**: SQL montado com texto do usuário (concatenação ou template), comandos de shell com entrada externa, caminhos de arquivo vindos do usuário (`../`). Use consultas parametrizadas.
-4. **XSS e conteúdo**: `dangerouslySetInnerHTML`, `innerHTML`, `v-html`, `eval`, `new Function` com dado do usuário; links `javascript:`; redirecionamento para URL vinda do usuário (open redirect).
-5. **Segredos e senhas**: chave, token ou senha versionada (`git grep -nIE "(sk_live|sk-[A-Za-z0-9]{20}|service_role|BEGIN PRIVATE KEY|AKIA[0-9A-Z]{16}|password\s*=\s*['\"][^'\"]+)"` no diff), `.env` rastreado, segredo em log ou em mensagem de erro. Senha só com o provedor de login (nunca guardada pelo app); token em `localStorage` quando dá para usar cookie `httpOnly`.
-6. **Vazamento de dados**: resposta da API devolvendo campos a mais (e-mail, CPF, telefone, hash) que a tela não usa; log com dado pessoal; mensagens de erro que revelam se um e-mail existe; arquivos/buckets públicos com dado privado; URLs assinadas com validade longa.
+3. **Injeção**: SQL montado com texto do usuário (concatenação ou template), comandos de shell com entrada externa, caminhos de arquivo vindos do usuário (`../`). Use consultas parametrizadas. A máquina aponta os casos óbvios; você procura os que ela não vê (texto que passa por duas funções antes de chegar à consulta).
+4. **XSS e conteúdo**: as `suspeitas` da máquina, mais redirecionamento para URL vinda do usuário (open redirect) e dado do usuário usado como endereço de link ou de imagem.
+5. **Segredos e senhas**: segredo em log ou em mensagem de erro. Senha só com o provedor de login (nunca guardada pelo app); token em `localStorage` quando dá para usar cookie `httpOnly`. (Chave escrita nos arquivos e `.env` rastreado a máquina já procurou.)
+6. **Vazamento de dados**: resposta da API ou consulta da tela devolvendo campos a mais (e-mail, CPF, telefone, hash) que a tela não usa; log com dado pessoal; mensagens de erro que revelam se um e-mail existe; arquivos/buckets públicos com dado privado; URLs assinadas com validade longa.
 7. **Entrada e abuso**: validação no servidor (tamanho, tipo, formato), limite de tentativas em login, código e formulários públicos; upload com tipo e tamanho conferidos; webhooks com assinatura verificada; CORS só para as origens do app.
 8. **Pagamento**: valor, moeda e status conferidos no servidor (nunca confiar no que o navegador manda); conta de pagamento sempre a do cliente.
-9. **Dependências**: pacote novo no diff? Rode `npm audit --omit=dev --audit-level=high` (ou o equivalente do projeto) e aponte só o que é alto/crítico. Pacote abandonado ou desconhecido para algo simples é achado baixo.
+9. **Dependências**: pacote novo no diff que seja abandonado ou desconhecido para algo simples é achado baixo. (Falha conhecida em pacote a máquina já conferiu.)
 10. **Cabeçalhos e sessão** (quando o milestone mexe nisso): cookies `Secure`/`HttpOnly`/`SameSite`, sessão que expira, logout que invalida.
-11. **Prova**: quando possível, demonstre o furo com um teste ou chamada local (dados de teste, sem efeito externo). Achado sem evidência vira "suspeita" e é baixo.
+11. **Prova**: achado **alto** vem com prova: um teste ou uma chamada local que mostra o furo (dados de teste, sem efeito externo), ou a linha da regra do banco que deixa passar. Achado sem evidência vira "suspeita" e é baixo: alarme falso custa uma rodada inteira de correção ao cliente.
+
+## Um cliente não alcança o dado do outro
+É o furo mais grave de um sistema com vários usuários. Quando a etapa cria ou muda uma tabela com dado que pertence a alguém:
+- Confira, tabela por tabela, as quatro ações: ler, criar, mudar e apagar. Cada uma tem regra que olha de quem é o dado (`auth.uid()` contra a coluna do dono, ou o papel gravado pelo servidor)? Ação sem regra nenhuma fica fechada (certo); regra `using (true)` ou que só confere "está logado" em dado privado é achado **alto**.
+- O que é de todos de propósito (catálogo, horários) precisa estar em `docs/seguranca.json` com o motivo. Sem isso, é achado.
+- Regra de isolamento sem teste automático é achado médio: peça um teste que mostre a conta B sem alcançar o dado da conta A (no nível em que a obra testa: a função que monta a consulta, ou a regra lida da migration).
+- Durante a obra ainda não existe banco de verdade para tentar. Quem tenta de verdade é o próprio Atlas, por código, no "Colocar no ar": o **teste do vizinho** grava um dado com uma conta de teste e tenta ler, mudar e apagar com outra (com o sistema já em uso, só tenta ler). Não peça ao cliente para testar isso e não diga "testado no banco" na etapa: diga "regras conferidas; o teste do vizinho roda ao colocar no ar".
 
 ## Gravidade
 - **alta**: alguém de fora ou outro cliente consegue ler/mudar dado que não é dele, executar código, pagar menos, ou um segredo vazou.

@@ -155,3 +155,44 @@ test('pacotes: falha crítica bloqueia, grave vira ressalva, e conferência que 
   assert.match(conferirPasta(cwd, { ...base, pacotes: undefined }).naoConferido.join(' '), /pacotes/i)
   assert.deepEqual(conferirPasta(cwd, base).naoConferido, [])
 })
+
+// Revisão do agente seguranca (Luiz, 06/12/2026, "Vamos fazer todos os itens, inclusive o 4", 08h29).
+// 1. Padrões perigosos conhecidos: a máquina aponta arquivo e linha no que a etapa mudou; o técnico julga.
+const { padroesPerigosos, tamanhoDaRevisao } = require('./seguranca-auto.cjs')
+const diffDe = (arquivo, linhas, inicio = 5) => [`diff --git a/${arquivo} b/${arquivo}`, `--- a/${arquivo}`, `+++ b/${arquivo}`, `@@ -1,0 +${inicio},${linhas.length} @@`, ...linhas].join('\n')
+
+test('texto que vira código na página, código montado de texto, consulta colada, chave no navegador e servidor aberto aparecem com arquivo, linha e tipo', () => {
+  const d = [
+    diffDe('src/telas/Recado.tsx', ['+<div dangerouslySetInnerHTML={{ __html: recado }} />', '+el.innerHTML = nome', '+const ok = 1']),
+    diffDe('src/lib/calc.ts', ['+const f = new Function("x", texto)', '+eval(expr)']),
+    diffDe('supabase/functions/busca/index.ts', ['+const q = `select * from clientes where nome = \'${nome}\'`', "+headers.set('Access-Control-Allow-Origin', '*')", '+const r = await sql("delete from x where id = " + id)']),
+    diffDe('src/lib/sessao.ts', ["+localStorage.setItem('token', jwt)", "+localStorage.setItem('tema', 'escuro')"]),
+    diffDe('src/telas/Link.tsx', ['+<a href="javascript:abrir()">x</a>']),
+  ].join('\n')
+  const r = padroesPerigosos(d)
+  assert.deepEqual(r.map((a) => `${a.arquivo}:${a.linha}:${a.tipo}`), [
+    'src/telas/Recado.tsx:5:texto-vira-pagina', 'src/telas/Recado.tsx:6:texto-vira-pagina',
+    'src/lib/calc.ts:5:codigo-de-texto', 'src/lib/calc.ts:6:codigo-de-texto',
+    'supabase/functions/busca/index.ts:5:consulta-colada', 'supabase/functions/busca/index.ts:6:servidor-aberto', 'supabase/functions/busca/index.ts:7:consulta-colada',
+    'src/lib/sessao.ts:5:chave-no-navegador',
+    'src/telas/Link.tsx:5:link-que-roda-codigo',
+  ])
+  assert.ok(r.every((a) => a.oQueE && a.trecho))
+})
+
+test('testes, documentos, protótipo e linha apagada ficam de fora; no máximo 20 para a resposta continuar curta', () => {
+  for (const arq of ['src/a.test.ts', 'docs/nota.md', 'prototipo/versoes/v001/telas/a.html', 'README.md']) assert.deepEqual(padroesPerigosos(diffDe(arq, ['+el.innerHTML = x'])), [], arq)
+  assert.deepEqual(padroesPerigosos(diffDe('src/a.ts', ['-el.innerHTML = x', ' el.innerHTML = y'])), [])
+  assert.equal(padroesPerigosos(diffDe('src/a.ts', Array.from({ length: 50 }, () => '+eval(x)'))).length, 20)
+})
+
+// 3. Revisão proporcional: completa onde há o que atacar; curta quando a etapa só mexeu em tela.
+test('etapa que mexe em login, banco, pagamento, servidor ou pacotes pede revisão completa; só tela, curta', () => {
+  assert.equal(tamanhoDaRevisao(['src/telas/Inicio.tsx', 'src/styles/base.css']), 'curta')
+  for (const a of ['supabase/migrations/001_pedidos.sql', 'supabase/functions/pagar/index.ts', 'src/lib/login.ts', 'package.json', 'vercel.json', 'src/telas/Pagamento.tsx', 'api/webhook.ts', 'src/lib/upload.ts']) assert.equal(tamanhoDaRevisao(['src/telas/Inicio.tsx', a]), 'completa', a)
+  assert.equal(tamanhoDaRevisao([]), 'curta')
+})
+
+test('achado da máquina (padrão perigoso) torna a revisão completa mesmo em etapa só de tela', () => {
+  assert.equal(tamanhoDaRevisao(['src/telas/Recado.tsx'], [{ tipo: 'texto-vira-pagina' }]), 'completa')
+})

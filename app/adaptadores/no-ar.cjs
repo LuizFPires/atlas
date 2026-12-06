@@ -130,6 +130,7 @@ const seguranca = require('./seguranca-auto.cjs')
 // saem assinadas pelo Atlas). Guilherme, 27/11/2026: "Deploy bloqueado".
 const { RE_BLOQUEADO } = require('./publicacoes.cjs') // o mesmo filtro da linha (publicacoes.cjs)
 const UUID = /^[0-9a-f-]{36}$/
+const { testeDoVizinho, CONSULTA_COLUNAS } = require('./teste-vizinho.cjs')
 const EMAIL = /^[^\s@<>()",;:]{1,64}@[a-z0-9.-]{1,180}\.[a-z]{2,24}$/i
 /** A chave secreta do banco (só em memória, para criar a conta do dono): a nova ('secret') ou a antiga ('service_role'). */
 function chaveSecreta(lista) {
@@ -169,7 +170,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null}) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null}) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -743,6 +744,38 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
           const x = await lerDeFora(banco.ref, banco.chave, t.nome)
           if (x && x.status === 200 && x.linhas > 0) pontos.push(`O Atlas tentou ler "${t.nome}" de fora, sem entrar no sistema, e conseguiu: os dados estão abertos para qualquer pessoa na internet. Conserto: a regra de acesso passa a olhar de quem é o dado; se a tabela é pública de propósito, declarar em docs/seguranca.json com o motivo.`)
         } catch { /* sem resposta: a leitura das trancas acima é o que vale */ }
+      }
+    }
+    // Teste do vizinho (Luiz, 06/12/2026): ler as regras ajuda, mas só TENTAR prova. Com contas de teste do Atlas, no banco de
+    // verdade: banco sem ninguém usando = grava uma linha de teste e tenta com a outra conta; com gente = só tenta ler.
+    if (vizinho && authSupabase && Array.isArray(dados.tabelas) && dados.tabelas.some((t) => t && t.tipo === 'r')) {
+      sub(e, 'Testando se um cliente alcança o dado do outro', { pct: 99 })
+      let v = null
+      try {
+        const { secreta } = await chaveSecretaDoBanco(banco.ref)
+        if (secreta) {
+          const usuarios = (x) => (Array.isArray(x) ? x : (x && Array.isArray(x.users) ? x.users : []))
+          const rede = {
+            listarContas: async () => usuarios(await authSupabase(banco.ref, 'GET', '/auth/v1/admin/users?page=1&per_page=200', null, secreta)).map((u) => u && u.email),
+            criarConta: async (email, senha) => {
+              const c = await authSupabase(banco.ref, 'POST', '/auth/v1/admin/users', { email, password: senha, email_confirm: true }, secreta)
+              const id = c && (c.id || (c.user && c.user.id))
+              if (typeof id !== 'string' || !UUID.test(id)) throw new Error() // sem id: o teste do vizinho conta como não feito (fica só aqui dentro)
+              return id
+            },
+            apagarConta: (id) => authSupabase(banco.ref, 'DELETE', `/auth/v1/admin/users/${id}`, null, secreta),
+            entrar: (email, senha) => vizinho.entrar(banco.ref, banco.chave, email, senha),
+            rest: (metodo, tabela, filtro, corpo, jwt) => vizinho.rest(banco.ref, banco.chave, jwt || secreta, metodo, tabela, filtro, corpo),
+          }
+          v = await testeDoVizinho({ tabelas: dados.tabelas.filter((t) => t && t.tipo === 'r'), colunas: (await ler(CONSULTA_COLUNAS)) || [], declaracao, rede, gerarSenha, pular: dados.tabelas.filter((t) => t && pontos.some((x) => x.includes(`"${t.nome}"`))).map((t) => t.nome) })
+          pontos.push(...v.pontos)
+        }
+      } catch { v = null }
+      if (!v || !v.feito) e.avisos.push('Não consegui fazer agora o teste do vizinho (o Atlas tenta, com contas de teste, alcançar o dado de uma conta usando outra). Você não precisa fazer nada: o sistema foi publicado com as outras conferências de segurança, e o Atlas tenta de novo sozinho na próxima publicação.')
+      else if (!v.pontos.length) {
+        if (v.modo === 'so-leitura') contar(e, 'Teste do vizinho feito: uma conta nova não enxerga dados de outras pessoas.')
+        else if (v.gravou.length) contar(e, `Teste do vizinho feito: uma conta não alcança o dado da outra (${v.gravou.length === 1 ? '1 tabela testada' : `${v.gravou.length} tabelas testadas`} gravando e tentando).`)
+        else if (v.modo === 'completo') contar(e, 'Teste do vizinho: não deu para gravar um dado de teste sozinho em nenhuma tabela; valeram as regras do banco, já conferidas.')
       }
     }
     if (r.naoConferido.length) e.avisos.push('Não consegui conferir as trancas do banco agora (o Supabase não respondeu). O sistema foi publicado sem essa conferência; o Atlas confere de novo na próxima publicação.')
