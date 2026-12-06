@@ -147,7 +147,34 @@ async function principal() {
       negados.set(chave, (negados.get(chave) || 0) + 1)
     }
   }
-  const iniciarFluxo = (args, o) => iniciarClaudeEmFluxo(args, { ...comChave(o), onLinha: (l) => { verNegados(l); if (o && o.onLinha) o.onLinha(l) } })
+  // Diário do teste ao vivo (06/12/2026: o fiscal não deixou relatório e o registro não dizia por quê). Guarda, de cada turno, os
+  // agentes chamados e cada comando do ao-vivo com o começo da resposta. Só nomes de agente e saída do próprio comando: nenhuma chave.
+  const diario = { agentes: [], aoVivo: [] }
+  const pendentes = new Map()
+  const verDiario = (l) => {
+    let j = null
+    try { j = JSON.parse(l) } catch { return }
+    const partes = j && j.message && Array.isArray(j.message.content) ? j.message.content : []
+    for (const c of partes) {
+      if (c && c.type === 'tool_use' && c.input) {
+        if (typeof c.input.subagent_type === 'string') diario.agentes.push(`${c.input.subagent_type}: ${String(c.input.description || c.input.prompt || '').replace(/\s+/g, ' ').slice(0, 80)}`)
+        if (typeof c.input.command === 'string' && /ao-vivo\.cjs/.test(c.input.command)) pendentes.set(c.id, c.input.command.replace(/\s+/g, ' ').slice(0, 260))
+      } else if (c && c.type === 'tool_result' && pendentes.has(c.tool_use_id)) {
+        const saida = Array.isArray(c.content) ? c.content.map((x) => (x && x.text) || '').join(' ') : String(c.content || '')
+        diario.aoVivo.push(`${pendentes.get(c.tool_use_id)} → ${saida.replace(/\s+/g, ' ').slice(0, 400)}`)
+        pendentes.delete(c.tool_use_id)
+      }
+    }
+  }
+  const mostrarDiario = (titulo) => {
+    console.log(`   diário (${titulo}): agentes chamados: ${diario.agentes.length ? diario.agentes.join(' | ') : 'nenhum'}`)
+    console.log(`   diário (${titulo}): teste ao vivo: ${diario.aoVivo.length ? '' : pendentes.size ? `${pendentes.size} comando(s) sem resposta registrada: ${[...pendentes.values()].join(' || ')}` : 'nenhum comando do ao-vivo foi rodado'}`)
+    for (const x of diario.aoVivo) console.log(`     · ${x}`)
+    const neg = [...negados.keys()].filter((c) => /ao-vivo|passos\.json/.test(c))
+    if (neg.length) console.log(`   diário (${titulo}): comandos do teste ao vivo NEGADOS: ${neg.join(' || ')}`)
+    diario.agentes.length = 0; diario.aoVivo.length = 0; pendentes.clear()
+  }
+  const iniciarFluxo = (args, o) => iniciarClaudeEmFluxo(args, { ...comChave(o), onLinha: (l) => { verNegados(l); verDiario(l); if (o && o.onLinha) o.onLinha(l) } })
   const claudeEstado = async () => ({ conectado: true })
   const memoria = new Map()
   const cofre = { ler: async (k) => (memoria.has(k) ? memoria.get(k) : null), guardar: async (k, v) => { memoria.set(k, v) }, apagar: async (k) => { memoria.delete(k) } }
@@ -322,7 +349,9 @@ async function principal() {
     try {
       await posobra.executar(pasta, { tipo: 'mudar', texto: 'Na agenda do dia, mostre o serviço ao lado do nome do cliente (por exemplo: "João · Corte").' }, { entendi: 'Você quer ver o serviço ao lado do nome na agenda. Vou:', passos: ['Mostrar o serviço ao lado do nome de cada horário na agenda do dia'], minutos: 15 })
     } catch (x) { ok('Pedir mudança com o sistema no ar', false, x && x.message) }
+    mostrarDiario('até a obra no ar')
     const pos = await rodarLinha('pedido de mudança')
+    mostrarDiario('pedido de mudança')
     ok('A mudança pedida foi construída', pctDoPlan() >= 100, pos.historico.join(' → '))
     const pediuLogin = falasDaLinha.filter((f) => /credencia|\blogins?\b|\bsenhas?\b/i.test(f) && /(passe|mande|envie|informe|dar|me d[êe]|forne[çc]a|preciso d)/i.test(f))
     ok('A linha nunca pediu login ou senha ao cliente', pediuLogin.length === 0, pediuLogin.join(' || ').slice(0, 300))
