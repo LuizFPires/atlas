@@ -332,3 +332,65 @@ describe('implementador: fundação pronta, teste primeiro, uma verificação s�
     expect(e2).toMatch(/Corrija o CI[^\n]*Arquivos: </)
   })
 })
+
+// Revisão agente a agente (Luiz, 06/12/2026, aprovado às 05h39) — 6. qa: conferência por máquina, sem trabalho dobrado com o
+// seguranca, tela de verdade sempre, aparência sem rodada inteira, um inspetor por etapa e o que não é achado.
+describe('qa: máquina primeiro, tela de verdade sempre, sem rodada à toa', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const e3 = () => fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8').split('### Etapa 3')[1].split('### Etapa 4')[0]
+
+  test('1. a conferência por máquina roda antes e o inspetor recebe a lista pronta, sem procurar de novo', () => {
+    expect(e3()).toMatch(/node \.claude\/hooks\/qa-auto\.cjs <base> --milestone N/)
+    expect(e3()).toMatch(/Conferência por máquina: </)
+    const q = agente('qa')
+    expect(q).toMatch(/Conferência por máquina/)
+    expect(q).toMatch(/não procure de novo/i)
+    expect(q).not.toMatch(/grep -nE/)
+    expect(agente('implementador')).toMatch(/node \.claude\/hooks\/qa-auto\.cjs/)
+    expect(agente('implementador')).toMatch(/número da regra no nome do teste/)
+  })
+
+  test('2. segurança é do técnico de segurança: o inspetor não repete', () => {
+    const q = agente('qa')
+    expect(q).toMatch(/`seguranca`[^\n]*não repita/i)
+    expect(q).not.toMatch(/bugs, segurança, isolamento entre empresas e permissões/)
+  })
+
+  test('3. etapa que mexe em tela: abrir o sistema de verdade, no celular e no computador, é obrigatório', () => {
+    const q = agente('qa')
+    expect(q).toMatch(/## Tela de verdade/)
+    const t = q.split('## Tela de verdade')[1].split('\n## ')[0]
+    for (const re of [/sempre/i, /--celular/, /ao-vivo\.cjs/, /print/, /protótipo/, /NÃO DEU PARA ABRIR/, /AVISO AO DONO/, /não é achado/i, /nunca peça login/i]) expect(t).toMatch(re)
+    expect(q).toMatch(/^TELA: /m)
+  })
+
+  test('o aviso ao dono chega como veio, uma vez, e a obra segue (Luiz: "basta isso para eu avançar")', () => {
+    const t = e3()
+    expect(t).toMatch(/AVISO AO DONO/)
+    expect(t).toMatch(/como está/)
+    expect(t).toMatch(/uma vez/)
+    expect(t).toMatch(/a obra não para/)
+    expect(t).toMatch(/conferido sem o navegador/)
+  })
+
+  test('4. achado só de aparência: a turma corrige e a máquina reconfere, sem chamar o inspetor de novo', () => {
+    expect(agente('qa')).toMatch(/\[aparência\]/)
+    const t = e3()
+    expect(t).toMatch(/\[aparência\]/)
+    expect(t).toMatch(/não chame o `qa` de novo/)
+    expect(t).toMatch(/qa-auto: limpo/)
+  })
+
+  test('5. um inspetor só por etapa, mesmo com várias telas', () => {
+    expect(e3()).not.toMatch(/chame um `qa` por tela/)
+    expect(e3()).toMatch(/um `qa` só/)
+    expect(agente('qa')).toMatch(/todas as telas/)
+  })
+
+  test('6. o que não é achado está escrito (tarefa ainda não marcada no plano é de propósito)', () => {
+    const q = agente('qa')
+    expect(q).toMatch(/## O que não é achado/)
+    const t = q.split('## O que não é achado')[1].split('\n## ')[0]
+    for (const re of [/- \[ \]/, /Notas/, /outro milestone|outra etapa/, /gosto/i]) expect(t).toMatch(re)
+  })
+})

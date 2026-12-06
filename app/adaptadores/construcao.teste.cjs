@@ -100,6 +100,7 @@ test('o que aparece em "Agora na obra" é frase simples, nunca nome de ferrament
   assert.equal(ferramenta('Bash', { command: 'gh pr create --title x' }), 'Pedindo a revisão do que foi feito')
   assert.equal(ferramenta('Bash', { command: 'node "C:/kit/hooks/progresso.cjs" --curto' }), 'Conferindo o avanço da obra')
   assert.equal(ferramenta('Bash', { command: 'node "C:/kit/hooks/fundacao.cjs"' }), 'Preparando a fundação: instalando, montando e testando')
+  assert.equal(ferramenta('Bash', { command: 'node "C:/kit/hooks/qa-auto.cjs" main --milestone 2' }), 'Conferindo o acabamento')
   assert.equal(ferramenta('Bash', { command: 'vercel deploy' }), 'Publicando o sistema')
   assert.equal(ferramenta('Bash', { command: 'algo-estranho' }), 'Trabalhando na obra')
   assert.equal(ferramenta('FerramentaNova'), 'Trabalhando na obra')

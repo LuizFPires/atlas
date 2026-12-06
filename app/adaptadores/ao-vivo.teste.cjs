@@ -115,3 +115,34 @@ test('endereço local que ainda está subindo: espera responder em vez de falhar
   assert.equal(r.codigo, 0, r.out + r.err)
   assert.match(r.out, /Agenda do dia/)
 })
+
+// Luiz (06/12/2026, revisão do agente qa): quando o navegador não abre, a obra segue, mas o dono precisa ler o que houve, o que o
+// Atlas já está fazendo e o que basta ele fazer ("não estou conseguindo abrir o navegador. Basta isso para eu avançar").
+test('sem Edge nem Chrome: a falha vem marcada e o aviso ao dono diz o que basta fazer, sem parar a obra', async () => {
+  const { vistoria, avisoDeNaoAbriu } = require(HOOK)
+  let erro = null
+  try { await vistoria('http://localhost:1', [], { navegador: null }) } catch (e) { erro = e }
+  assert.equal(erro && erro.codigo, 'sem-navegador')
+  const t = avisoDeNaoAbriu(erro)
+  assert.match(t, /^NÃO DEU PARA ABRIR: sem-navegador\nAVISO AO DONO: /)
+  const aviso = t.split('AVISO AO DONO: ')[1].split('\n')[0]
+  assert.match(aviso, /^Não estou conseguindo abrir o navegador para testar o seu sistema na tela/)
+  assert.match(aviso, /A obra não parou/)
+  assert.match(aviso, /Basta instalar o Google Chrome/)
+  assert.match(aviso, /google\.com\/chrome/)
+  assert.match(aviso, /tento de novo sozinho/)
+  assert.ok(aviso.length < 420)
+  assert.ok(!/abra o notebook|suporte|atendente|terminal|comando/i.test(aviso))
+})
+
+test('navegador existe mas não abriu desta vez: o dono não precisa fazer nada, e o aviso diz isso', () => {
+  const { avisoDeNaoAbriu } = require(HOOK)
+  const t = avisoDeNaoAbriu(new Error('connect ECONNREFUSED 127.0.0.1:9222'))
+  assert.match(t, /^NÃO DEU PARA ABRIR: navegador-nao-abriu\nAVISO AO DONO: /)
+  const aviso = t.split('AVISO AO DONO: ')[1].split('\n')[0]
+  assert.match(aviso, /Você não precisa fazer nada/)
+  assert.match(aviso, /A obra não parou/)
+  assert.match(aviso, /tento de novo sozinho/)
+  assert.ok(!/ECONNREFUSED/.test(aviso))
+  assert.match(t, /PARA A LINHA: connect ECONNREFUSED/)
+})
