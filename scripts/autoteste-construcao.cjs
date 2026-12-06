@@ -13,6 +13,7 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { criarDiarioDeAgentes } = require('./diario-agentes.cjs')
 
 const PREFIXO = 'atlas-teste-'
 const RE_TESTE = /^atlas-teste-[a-z0-9][a-z0-9-]*$/
@@ -149,21 +150,19 @@ async function principal() {
   }
   // Diário do teste ao vivo (06/12/2026: o fiscal não deixou relatório e o registro não dizia por quê). Guarda, de cada turno, os
   // agentes chamados e cada comando do ao-vivo com o começo da resposta. Só nomes de agente e saída do próprio comando: nenhuma chave.
-  const diario = { agentes: [], aoVivo: [] }
+  const diario = { aoVivo: [] }
   const pendentes = new Map()
-  const emCurso = new Map()
+  // Quanto tempo cada agente levou e em que segundo do turno começou (06/12/2026: a construção foi de 465 s para 1246 s numa
+  // rodada e o registro não dizia onde; depois, no pedido de mudança, todos saíram "0 s"). A conta mora em diario-agentes.cjs.
+  const agentesDoTurno = criarDiarioDeAgentes()
   const verDiario = (l) => {
+    agentesDoTurno.ver(l)
     let j = null
     try { j = JSON.parse(l) } catch { return }
     const partes = j && j.message && Array.isArray(j.message.content) ? j.message.content : []
     for (const c of partes) {
       if (c && c.type === 'tool_use' && c.input) {
-        if (typeof c.input.subagent_type === 'string') { const nome = `${c.input.subagent_type}: ${String(c.input.description || c.input.prompt || '').replace(/\s+/g, ' ').slice(0, 80)}`; diario.agentes.push(nome); emCurso.set(c.id, { nome, t: Date.now() }) }
         if (typeof c.input.command === 'string' && /ao-vivo\.cjs/.test(c.input.command)) pendentes.set(c.id, c.input.command.replace(/\s+/g, ' ').slice(0, 260))
-      } else if (c && c.type === 'tool_result' && emCurso.has(c.tool_use_id)) {
-        // Quanto tempo cada agente levou (06/12/2026: a construção foi de 465 s para 1246 s numa rodada e o registro não dizia onde).
-        const x = emCurso.get(c.tool_use_id); emCurso.delete(c.tool_use_id)
-        const i = diario.agentes.lastIndexOf(x.nome); if (i > -1) diario.agentes[i] = `${x.nome} (${Math.round((Date.now() - x.t) / 1000)} s)`
       } else if (c && c.type === 'tool_result' && pendentes.has(c.tool_use_id)) {
         const saida = Array.isArray(c.content) ? c.content.map((x) => (x && x.text) || '').join(' ') : String(c.content || '')
         diario.aoVivo.push(`${pendentes.get(c.tool_use_id)} → ${saida.replace(/\s+/g, ' ').slice(0, 400)}`)
@@ -172,12 +171,12 @@ async function principal() {
     }
   }
   const mostrarDiario = (titulo) => {
-    console.log(`   diário (${titulo}): agentes chamados: ${diario.agentes.length ? diario.agentes.join(' | ') : 'nenhum'}`)
+    { const ag = agentesDoTurno.linhas(); console.log(`   diário (${titulo}): agentes chamados: ${ag.length ? ag.join(' | ') : 'nenhum'}`) }
     console.log(`   diário (${titulo}): teste ao vivo: ${diario.aoVivo.length ? '' : pendentes.size ? `${pendentes.size} comando(s) sem resposta registrada: ${[...pendentes.values()].join(' || ')}` : 'nenhum comando do ao-vivo foi rodado'}`)
     for (const x of diario.aoVivo) console.log(`     · ${x}`)
     const neg = [...negados.keys()].filter((c) => /ao-vivo|passos\.json/.test(c))
     if (neg.length) console.log(`   diário (${titulo}): comandos do teste ao vivo NEGADOS: ${neg.join(' || ')}`)
-    diario.agentes.length = 0; diario.aoVivo.length = 0; pendentes.clear()
+    agentesDoTurno.limpar(); diario.aoVivo.length = 0; pendentes.clear()
   }
   const iniciarFluxo = (args, o) => iniciarClaudeEmFluxo(args, { ...comChave(o), onLinha: (l) => { verNegados(l); verDiario(l); if (o && o.onLinha) o.onLinha(l) } })
   const claudeEstado = async () => ({ conectado: true })
