@@ -429,3 +429,9 @@ test('painel.projeto: escrito, escrevendo (o plano cita e o arquivo ainda não e
   assert.equal(p.regras, 2)
   await assert.rejects(painel.projeto('../fora'), /obra-invalida/)
 })
+
+test('projeto.md: a linha marcada como suposição do Atlas chega marcada à tela, sem o texto da marca', () => {
+  const p = lerProjetoMd('## Regras\n- **R1.** A vendedora vê as vendas dela (suposição do Atlas)\n- **R2.** Sem suposição\n')
+  assert.deepEqual(p.partes[0].linhas, [{ forte: 'R1.', texto: 'A vendedora vê as vendas dela', suposicao: true }, { forte: 'R2.', texto: 'Sem suposição' }])
+  assert.equal(p.suposicoes, 1)
+})
