@@ -1332,3 +1332,127 @@ test('rede: ler de fora só fala com <ref>.supabase.co/rest/v1/<tabela>, só GET
   await assert.rejects(lerDeForaSupabase('mal.com/x', 'A'.repeat(40), 'clientes', { enviar }), /caminho-invalido/)
   assert.deepEqual(await lerDeForaSupabase('abcdefghijklmnopqrst', 'A'.repeat(40), 'clientes', { enviar: async () => ({ status: 401, cabecalhos: {}, corpo: '{"message":"x"}' }) }), { status: 401, linhas: 0 })
 })
+
+// Teste do vizinho (06/12/2026): a rede das contas de teste. Só <ref>.supabase.co, só os caminhos certos, e o JWT/senha nunca
+// saem em erro.
+test('rede: entrar com a conta de teste só fala com <ref>.supabase.co/auth/v1/token e devolve só o JWT', async () => {
+  const { entrarSupabase } = require('./no-ar-rede.cjs')
+  const pedidos = []
+  const enviar = async (p) => { pedidos.push(p); return { status: 200, cabecalhos: {}, corpo: JSON.stringify({ access_token: 'jwt.de.teste', refresh_token: 'x', user: { id: 'u' } }) } }
+  assert.equal(await entrarSupabase('abcdefghijklmnopqrst', 'A'.repeat(40), 'teste-atlas-vizinho-b-abc123@example.com', 'senha', { enviar }), 'jwt.de.teste')
+  assert.equal(pedidos[0].host, 'abcdefghijklmnopqrst.supabase.co')
+  assert.equal(pedidos[0].metodo, 'POST')
+  assert.equal(pedidos[0].caminho, '/auth/v1/token?grant_type=password')
+  assert.deepEqual(pedidos[0].corpo, { email: 'teste-atlas-vizinho-b-abc123@example.com', password: 'senha' })
+  // só conta de TESTE do Atlas: nunca tenta entrar como gente de verdade
+  await assert.rejects(entrarSupabase('abcdefghijklmnopqrst', 'A'.repeat(40), 'dono@barbearia.com.br', 'senha', { enviar }), /conta-invalida/)
+  await assert.rejects(entrarSupabase('mal.com/x', 'A'.repeat(40), 'teste-atlas-vizinho-b-abc123@example.com', 'senha', { enviar }), /caminho-invalido/)
+  const falha = await entrarSupabase('abcdefghijklmnopqrst', 'A'.repeat(40), 'teste-atlas-vizinho-b-abc123@example.com', 'senha-secreta', { enviar: async () => ({ status: 400, cabecalhos: {}, corpo: '{"error":"invalid_grant"}' }) }).catch((e) => e)
+  assert.match(falha.message, /supabase-400/)
+  assert.ok(!/senha-secreta/.test(JSON.stringify(falha) + falha.message))
+})
+
+test('rede: as tentativas do teste do vizinho só alcançam /rest/v1/<tabela>, com filtro só por id, e devolvem as linhas', async () => {
+  const { restDaObra } = require('./no-ar-rede.cjs')
+  const pedidos = []
+  const enviar = async (p) => { pedidos.push(p); return { status: 200, cabecalhos: {}, corpo: JSON.stringify([{ id: 'a1', nome: 'x' }]) } }
+  const ref = 'abcdefghijklmnopqrst'; const chave = 'A'.repeat(40)
+  assert.deepEqual(await restDaObra(ref, chave, 'jwt.b', 'GET', 'clientes', null, null, { enviar }), { status: 200, linhas: [{ id: 'a1', nome: 'x' }] })
+  assert.equal(pedidos[0].caminho, '/rest/v1/clientes?select=*&limit=5')
+  assert.equal(pedidos[0].cabecalhos.apikey, chave)
+  assert.equal(pedidos[0].cabecalhos.Authorization, 'Bearer jwt.b')
+  await restDaObra(ref, chave, 'jwt.b', 'PATCH', 'clientes', 'id=eq.11111111-1111-4111-8111-111111111111', { nome: 'teste-atlas-b' }, { enviar })
+  assert.equal(pedidos[1].caminho, '/rest/v1/clientes?id=eq.11111111-1111-4111-8111-111111111111')
+  assert.equal(pedidos[1].cabecalhos.Prefer, 'return=representation')
+  await restDaObra(ref, chave, 'jwt.a', 'POST', 'clientes', null, { nome: 'teste-atlas' }, { enviar })
+  assert.equal(pedidos[2].caminho, '/rest/v1/clientes')
+  // mudar ou apagar SEM filtro por id mexeria na tabela inteira: recusado antes de sair
+  await assert.rejects(restDaObra(ref, chave, 'jwt.b', 'DELETE', 'clientes', null, null, { enviar }), /caminho-invalido/)
+  await assert.rejects(restDaObra(ref, chave, 'jwt.b', 'PATCH', 'clientes', 'nome=like.*', {}, { enviar }), /caminho-invalido/)
+  await assert.rejects(restDaObra(ref, chave, 'jwt.b', 'GET', 'clientes?select=senha', null, null, { enviar }), /caminho-invalido/)
+  await assert.rejects(restDaObra(ref, chave, 'jwt.b', 'PUT', 'clientes', null, null, { enviar }), /metodo-invalido/)
+  await assert.rejects(restDaObra('mal.com/x', chave, 'jwt.b', 'GET', 'clientes', null, null, { enviar }), /caminho-invalido/)
+  assert.equal(pedidos.length, 3)
+  assert.deepEqual(await restDaObra(ref, chave, 'jwt.b', 'GET', 'clientes', null, null, { enviar: async () => ({ status: 401, cabecalhos: {}, corpo: '{"message":"JWT expired"}' }) }), { status: 401, linhas: [] })
+})
+
+// Teste do vizinho no "Colocar no ar" (Luiz, 06/12/2026): antes de publicar, o Atlas TENTA, no banco de verdade, alcançar com
+// uma conta de teste o dado de outra. Achou = para como na vistoria (a linha corrige). Não deu para testar = publica e avisa.
+const { CONSULTA_COLUNAS: Q_COLUNAS } = require('./teste-vizinho.cjs')
+function mundoDoVizinho({ regra, quebraEntrar = false } = {}) {
+  const contas = new Map(); const linhas = []; const auth = []
+  let n = 0
+  const authSupabase = async (ref, m, c, corpo, chave) => {
+    auth.push({ m, c, chave })
+    if (m === 'GET') return { users: [...contas].map(([id, email]) => ({ id, email })) }
+    if (m === 'POST') { const id = `0000000${++n}-0000-4000-8000-000000000000`; contas.set(id, corpo.email); return { id } }
+    if (m === 'DELETE') { contas.delete(c.split('/').pop()); return {} }
+    return {}
+  }
+  const vizinho = {
+    entrar: async (ref, chave, email) => { if (quebraEntrar) throw new Error('supabase-500'); return `jwt:${[...contas].find(([, e]) => e === email)[0]}` },
+    rest: async (ref, chave, portador, metodo, tabela, filtro, corpo) => {
+      const quem = portador.startsWith('jwt:') ? portador.slice(4) : 'servidor'
+      const pode = (acao, l) => quem === 'servidor' || regra(acao, quem, l)
+      const alvo = (l) => { const m = /^id=eq\.(.+)$/.exec(filtro || ''); return l.tabela === tabela && (m ? l.id === m[1] : true) }
+      if (metodo === 'GET') return { status: 200, linhas: linhas.filter((l) => alvo(l) && pode('ler', l)) }
+      if (metodo === 'POST') { const l = { id: `linha-${linhas.length}`, tabela, ...corpo }; if (!pode('criar', l)) return { status: 403, linhas: [] }; linhas.push(l); return { status: 201, linhas: [l] } }
+      const ls = linhas.filter((l) => alvo(l) && pode(metodo === 'PATCH' ? 'mudar' : 'apagar', l))
+      if (metodo === 'DELETE') for (const l of ls) linhas.splice(linhas.indexOf(l), 1)
+      return { status: 200, linhas: ls }
+    },
+  }
+  return { authSupabase, vizinho, contas, linhas, auth }
+}
+const TABELA_MARCACOES = { tabelas: [{ nome: 'marcacoes', tipo: 'r', rls: true, opcoes: '' }], politicas: [{ tabela: 'marcacoes', nome: 'dono', cmd: 'ALL', papeis: 'authenticated', usando: '(auth.uid() = dono)', conferindo: '(auth.uid() = dono)' }] }
+const COLUNAS_MARCACOES = [{ tabela: 'marcacoes', coluna: 'id', tipo: 'uuid', obrigatoria: true, tem_padrao: true, aponta_para: null, chave: true }, { tabela: 'marcacoes', coluna: 'dono', tipo: 'uuid', obrigatoria: true, tem_padrao: false, aponta_para: 'auth.users', chave: false }, { tabela: 'marcacoes', coluna: 'obs', tipo: 'text', obrigatoria: true, tem_padrao: false, aponta_para: null, chave: false }]
+const consultaComColunas = (q) => (q === Q_COLUNAS ? COLUNAS_MARCACOES : bancoDeVerdade(TABELA_MARCACOES)(q))
+const comSecreta = (api) => async (m, c, corpo, token) => (c.includes('/api-keys') ? [{ name: 'service_role', api_key: 'S'.repeat(40) }, { name: 'anon', api_key: 'A'.repeat(40) }] : api(m, c, corpo, token))
+
+test('teste do vizinho: uma conta alcança o dado da outra no banco de verdade = não publica, e o achado vai para a linha corrigir', async () => {
+  const { raiz } = obraComMigrations()
+  const m = mundoDoVizinho({ regra: () => true }) // as regras parecem certas no papel, mas o banco deixa tudo
+  const { d, chamadas } = deps({ query: consultaComColunas })
+  const n = criarNoAr({ raiz, ...d, apiSupabase: comSecreta(d.apiSupabase), authSupabase: m.authSupabase, vizinho: m.vizinho })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'vistoria', JSON.stringify(e))
+  assert.equal(e.achados.length, 1)
+  assert.match(e.achados[0], /teste do vizinho.*"marcacoes".*ler, mudar e apagar/)
+  assert.ok(!chamadas.vercel.some((v) => v.args[0] === 'deploy'), 'o site não foi publicado')
+  assert.equal(m.contas.size, 0, 'as contas de teste foram apagadas')
+  assert.equal(m.linhas.length, 0, 'a linha de teste foi apagada')
+})
+
+test('teste do vizinho: tranca certa no banco de verdade publica normalmente e o diário conta que testou', async () => {
+  const { raiz } = obraComMigrations()
+  const m = mundoDoVizinho({ regra: (acao, quem, l) => l.dono === quem })
+  const { d } = deps({ query: consultaComColunas })
+  const n = criarNoAr({ raiz, ...d, apiSupabase: comSecreta(d.apiSupabase), authSupabase: m.authSupabase, vizinho: m.vizinho })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar', JSON.stringify(e))
+  assert.ok(JSON.stringify(e).includes('Teste do vizinho feito: uma conta não alcança o dado da outra'), JSON.stringify(e).slice(0, 600))
+  assert.equal(m.linhas.length, 0)
+})
+
+test('teste do vizinho: se não der para testar (rede, chave), publica e AVISA que não testou; nunca diz que testou', async () => {
+  const { raiz } = obraComMigrations()
+  const m = mundoDoVizinho({ regra: () => true, quebraEntrar: true })
+  const { d } = deps({ query: consultaComColunas })
+  const n = criarNoAr({ raiz, ...d, apiSupabase: comSecreta(d.apiSupabase), authSupabase: m.authSupabase, vizinho: m.vizinho })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar', JSON.stringify(e))
+  assert.ok(e.avisos.some((a) => /teste do vizinho/i.test(a) && /Você não precisa fazer nada/.test(a)), JSON.stringify(e.avisos))
+  assert.ok(!JSON.stringify(e).includes('Teste do vizinho feito'))
+  assert.equal(m.contas.size, 0)
+})
+
+test('teste do vizinho: sem a peça ligada (Atlas antigo, obra sem banco) nada muda', async () => {
+  const { raiz } = obraComMigrations()
+  const { d } = deps({ query: consultaComColunas })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar')
+})

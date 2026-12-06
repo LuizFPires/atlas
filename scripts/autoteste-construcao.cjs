@@ -79,7 +79,7 @@ async function principal() {
   const { criarKit } = require('../app/adaptadores/kit.cjs')
   const { criarNoAr } = require('../app/adaptadores/no-ar.cjs')
   const { CHAVE_SUPABASE, rodarProcesso } = require('../app/adaptadores/contas-cli.cjs')
-  const { pedir, pedirApiSupabase, pedirAuthSupabase, sondarSite } = require('../app/adaptadores/no-ar-rede.cjs')
+  const { pedir, pedirApiSupabase, pedirAuthSupabase, sondarSite, lerDeForaSupabase, entrarSupabase, restDaObra } = require('../app/adaptadores/no-ar-rede.cjs')
   const { lerPlanoDoTexto } = require('../app/adaptadores/painel.cjs')
   const { lerKitDoRepositorio } = await import('./gerar-kit-embutido.mjs')
 
@@ -193,6 +193,9 @@ async function principal() {
     git: gitObra,
     apiSupabase: (m, c, corpo, token) => pedirApiSupabase(m, c, corpo, token),
     authSupabase: (ref, m, c, corpo, chave) => pedirAuthSupabase(ref, m, c, corpo, chave),
+    // Como no app: tentativa de leitura de fora e o teste do vizinho, no banco de teste de verdade (06/12/2026).
+    lerDeFora: (ref, chave, tabela) => lerDeForaSupabase(ref, chave, tabela),
+    vizinho: { entrar: (ref, chave, email, senha) => entrarSupabase(ref, chave, email, senha), rest: (ref, chave, portador, metodo, tabela, filtro, corpo) => restDaObra(ref, chave, portador, metodo, tabela, filtro, corpo) },
     sondar: (url) => sondarSite(url),
     perguntar: (p, pedido) => disparoVistoria.perguntar(p, pedido, { permitirGit: true, tipo: 'vistoria' }),
     // "Corrigir e continuar" (o cliente na tela da vistoria): o mesmo caminho do app, pelo pós-obra (milestone novo e a linha religa).
@@ -305,6 +308,9 @@ async function principal() {
     })
     console.log('   passos:', JSON.stringify(e.passos), e.erro ? `erro: ${JSON.stringify(e.erro)}` : '', e.achados && e.achados.length ? `achados: ${e.achados.join(' | ')}` : '', e.avisos && e.avisos.length ? `avisos: ${e.avisos.join(' | ')}` : '')
     for (const passo of e.passos || []) if (['vistoria', 'banco', 'publicar', 'teste'].includes(passo.id)) ok(`Colocar no ar · ${passo.id}`, passo.estado === 'feito', passo.estado === 'atencao' && passo.id === 'vistoria' ? `vistoria reprovou: ${(e.achados || []).join(' | ')}` : passo.estado === 'erro' && e.erro ? `${e.erro.motivo}${e.erro.detalhe ? `: ${e.erro.detalhe}` : ''}` : passo.estado)
+    // Teste do vizinho (06/12/2026): aviso, não falha. Diz o que o Atlas conseguiu provar no banco de teste de verdade.
+    { const tudo = JSON.stringify(e); const m = /Teste do vizinho[^"\\]{0,200}/.exec(tudo); const naoFez = (e.avisos || []).find((x) => /teste do vizinho/i.test(x))
+      linhasResumo.push(`  - teste do vizinho: ${m ? m[0] : naoFez ? 'NÃO rodou (o Atlas avisou o dono)' : (e.achados || []).some((x) => /teste do vizinho/i.test(x)) ? 'achou furo e segurou a publicação' : 'sem registro'}`) }
     ok('O sistema está no ar e responde', e.fase === 'noar' && !!e.endereco, e.endereco || e.fase)
     if (e.fase !== 'noar') throw new Error('nao-publicou')
 

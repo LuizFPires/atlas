@@ -182,6 +182,51 @@ function avaliarCabecalhos(cabecalhos) {
 }
 
 // ───────────── uso na obra (revisores do kit) ─────────────
+// ---- Por etapa (revisão do agente seguranca, 06/12/2026) -------------------------------------------------------------------
+// Padrões perigosos conhecidos nas linhas que a etapa ACRESCENTOU. São suspeitas, não veredito: a máquina aponta, o técnico julga.
+const PADROES_PERIGOSOS = [
+  ['texto-vira-pagina', /dangerouslySetInnerHTML|\.(?:inner|outer)HTML\s*=|insertAdjacentHTML\s*\(|\bv-html\b|document\.write\s*\(/, 'texto colocado na página como código; se vier do usuário, é a porta do ataque de página (XSS)'],
+  ['codigo-de-texto', /\beval\s*\(|new\s+Function\s*\(|set(?:Timeout|Interval)\s*\(\s*['"`]/, 'código montado a partir de texto; com texto de fora, executa o que o atacante escrever'],
+  ['consulta-colada', /\b(?:select|insert\s+into|update|delete\s+from)\b[^\n]*(?:\$\{|['"]\s*\+)/i, 'consulta ao banco montada com texto colado; use consulta com parâmetros'],
+  ['chave-no-navegador', /(?:local|session)Storage\.setItem\s*\(\s*['"`][^'"`]*(?:token|jwt|senha|password|secret|chave)/i, 'chave de acesso guardada onde qualquer código da página lê'],
+  ['servidor-aberto', /Access-Control-Allow-Origin['"]?\s*[,:]\s*['"]\*|\borigin\s*:\s*(?:['"]\*['"]|true)\b|\bcors\s*\(\s*\)/i, 'servidor aceitando chamada de qualquer site; libere só os endereços do sistema'],
+  ['link-que-roda-codigo', /(?:href|src)\s*=\s*["'{`]*\s*javascript:/i, 'link que executa código em vez de abrir um endereço'],
+]
+const RE_FORA_DA_ETAPA = /\.(test|spec|teste)\.[cm]?[jt]sx?$|(^|\/)(tests?|__tests__|e2e|docs|prototipo|node_modules|dist)\/|\.(md|txt)$/i
+
+/** [{ arquivo, linha, tipo, oQueE, trecho }] a partir de um diff unificado (git diff -U0 base...HEAD). No máximo 20. */
+function padroesPerigosos(diff) {
+  const achados = []
+  let arquivo = null
+  let linha = 0
+  for (const l of String(diff || '').split(/\r?\n/)) {
+    if (l.startsWith('+++ ')) { arquivo = l.slice(4).replace(/^b\//, '').trim(); continue }
+    if (l.startsWith('--- ') || l.startsWith('diff --git')) continue
+    const h = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l)
+    if (h) { linha = Number(h[1]); continue }
+    if (!arquivo || arquivo === '/dev/null' || l.startsWith('-')) continue
+    const n = linha++
+    if (!l.startsWith('+') || RE_FORA_DA_ETAPA.test(arquivo)) continue
+    const p = PADROES_PERIGOSOS.find(([, re]) => re.test(l))
+    if (p && achados.length < 20) achados.push({ arquivo, linha: n, tipo: p[0], oQueE: p[2], trecho: l.slice(1).trim().slice(0, 90) })
+  }
+  return achados
+}
+
+// Onde há o que atacar: entrada de gente de fora, dados de clientes, segredos, permissões, dependências, dinheiro.
+const RE_SENSIVEL = [
+  /(^|\/)supabase\//i, /(^|\/)migrations?\//i, /\.sql$/i, /(^|\/)(api|functions|server|backend|edge)\//i,
+  /auth|login|logout|senha|password|token|sess(ao|ion)|permiss|role|rls|polic(y|ies)|admin|convite|invite/i,
+  /(^|\/)\.env|secret|segredo|credenc|chave|key\b/i, /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/i,
+  /(^|\/)(vercel\.json|netlify\.toml|middleware\.[jt]s|app\.json|eas\.json)$/i,
+  /upload|storage|arquivo|file|cookie|cors|crypto|webhook|pagamento|payment|checkout|cobran|pix|stripe|mercado-?pago/i,
+]
+/** 'completa' quando a etapa mexe em área sensível ou a máquina achou padrão perigoso; 'curta' quando só mexeu em tela. */
+function tamanhoDaRevisao(arquivos, suspeitas = []) {
+  if (suspeitas && suspeitas.length) return 'completa'
+  return (arquivos || []).map((x) => String(x).split(path.sep).join('/')).some((x) => !RE_FORA_DA_ETAPA.test(x) && RE_SENSIVEL.some((r) => r.test(x))) ? 'completa' : 'curta'
+}
+
 function conferirPasta(cwd, opcoes = {}) {
   const { listar } = opcoes
   // pacotes: null = não pedido (ou obra sem pacotes); undefined (pedido e não rodou) = não conferido; {criticas, altas} = resultado.
@@ -220,8 +265,19 @@ if (require.main === module) {
     } catch { pacotes = undefined }
   } else pacotes = null // não pedido, ou obra sem package-lock.json
   const r = conferirPasta(cwd, { listar, pacotes })
+  // --base <base>: o que a ETAPA mudou (padrões perigosos e o tamanho da revisão). Sem isso, só a conferência da obra inteira.
+  const iB = process.argv.indexOf('--base')
+  const base = iB > -1 ? process.argv[iB + 1] : null
+  if (base && /^[\w./-]+$/.test(base)) {
+    try {
+      const git = (args) => cp.execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 30_000_000 })
+      const suspeitas = padroesPerigosos(git(['diff', '-U0', `${base}...HEAD`]))
+      r.suspeitas = suspeitas.map((a) => `${a.arquivo}:${a.linha} — ${a.tipo}: ${a.oQueE}. Trecho: ${a.trecho}`)
+      r.revisao = tamanhoDaRevisao(git(['diff', '--name-only', `${base}...HEAD`]).split(/\r?\n/).filter(Boolean), suspeitas)
+    } catch { r.naoConferido.push('Não deu para ler o que a etapa mudou; faça a revisão completa.'); r.revisao = 'completa' }
+  }
   console.log(JSON.stringify(r, null, 2))
   process.exit(r.bloqueia.length ? 1 : 0)
 }
 
-module.exports = { CONSULTAS, lerDeclaracao, avaliarBanco, analisarSql, procurarSegredos, avaliarCabecalhos, conferirPasta }
+module.exports = { CONSULTAS, lerDeclaracao, avaliarBanco, analisarSql, procurarSegredos, avaliarCabecalhos, conferirPasta, padroesPerigosos, tamanhoDaRevisao }

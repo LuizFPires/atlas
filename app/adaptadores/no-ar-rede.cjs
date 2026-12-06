@@ -154,4 +154,35 @@ async function lerDeForaSupabase(ref, chave, tabela, { enviar = pedir } = {}) {
   return { status: r.status, linhas }
 }
 
-module.exports = { lerDeForaSupabase, chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
+// Teste do vizinho (06/12/2026, teste-vizinho.cjs): o Atlas entra com uma conta de TESTE dele (nunca de gente de verdade) e
+// tenta ler, mudar e apagar. Só https://<ref>.supabase.co; mudar e apagar só com filtro por id (nunca a tabela inteira).
+const RE_CONTA_TESTE = /^teste-atlas-[a-z0-9_-]{1,20}-[a-f0-9]{6}@example\.com$/i
+async function entrarSupabase(ref, chave, email, senha, { enviar = pedir } = {}) {
+  if (typeof ref !== 'string' || !/^[a-z0-9]{10,40}$/.test(ref)) throw new Error('caminho-invalido')
+  if (typeof email !== 'string' || !RE_CONTA_TESTE.test(email) || typeof senha !== 'string' || !senha) throw new Error('conta-invalida')
+  if (typeof chave !== 'string' || !chave) throw new Error('sem-token')
+  const r = await enviar({ host: `${ref}.supabase.co`, metodo: 'POST', caminho: '/auth/v1/token?grant_type=password', corpo: { email, password: senha }, cabecalhos: { Accept: 'application/json', apikey: chave }, maxCorpo: 50_000 })
+  if (r.status < 200 || r.status >= 300) throw new Error(`supabase-${r.status}`)
+  let jwt = null
+  try { jwt = JSON.parse(r.corpo || '{}').access_token } catch { jwt = null }
+  if (typeof jwt !== 'string' || !jwt) throw new Error('supabase-sem-sessao')
+  return jwt
+}
+/** portador: o JWT da conta de teste, ou a chave secreta do servidor (só para a faxina da linha de teste). */
+async function restDaObra(ref, chave, portador, metodo, tabela, filtro, corpo, { enviar = pedir } = {}) {
+  if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(metodo)) throw new Error('metodo-invalido')
+  if (typeof ref !== 'string' || !/^[a-z0-9]{10,40}$/.test(ref) || typeof tabela !== 'string' || !/^[a-z_][a-z0-9_]{0,62}$/i.test(tabela)) throw new Error('caminho-invalido')
+  const porId = typeof filtro === 'string' && /^id=eq\.[\w-]{1,64}$/.test(filtro)
+  if (filtro !== null && filtro !== undefined && !porId) throw new Error('caminho-invalido')
+  if ((metodo === 'PATCH' || metodo === 'DELETE') && !porId) throw new Error('caminho-invalido') // nunca a tabela inteira
+  if (metodo === 'POST' && porId) throw new Error('caminho-invalido')
+  if (typeof chave !== 'string' || !chave || typeof portador !== 'string' || !portador) throw new Error('sem-token')
+  const caminho = `/rest/v1/${tabela}${porId ? `?${filtro}` : metodo === 'GET' ? '?select=*&limit=5' : ''}`
+  const cabecalhos = { Accept: 'application/json', apikey: chave, Authorization: `Bearer ${portador}`, ...(metodo === 'GET' ? {} : { Prefer: 'return=representation' }) }
+  const r = await enviar({ host: `${ref}.supabase.co`, metodo, caminho, corpo: metodo === 'POST' || metodo === 'PATCH' ? corpo : null, cabecalhos, maxCorpo: 200_000 })
+  let linhas = []
+  if (r.status >= 200 && r.status < 300) { try { const j = JSON.parse(r.corpo || '[]'); linhas = Array.isArray(j) ? j : [] } catch { linhas = [] } }
+  return { status: r.status, linhas }
+}
+
+module.exports = { entrarSupabase, restDaObra, lerDeForaSupabase, chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
