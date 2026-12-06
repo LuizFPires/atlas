@@ -177,20 +177,25 @@ test('vitrine deixa claro como o app pronto chega', () => {
 
 // Luiz (02/12/2026): a equipe do Atlas por modelo do Claude, com gráfico de pizza, em português e em inglês.
 describe('seção da equipe por modelo', () => {
-  test('português: total, os três modelos com as quantidades do kit e o gráfico', () => {
+  test('português: total, os modelos com as quantidades do kit e o gráfico (sem o Haiku desde 06/12/2026)', () => {
     render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
     const sec = screen.getByRole('region', { name: 'A equipe do Atlas' })
     expect(within(sec).getByRole('heading', { name: '14 especialistas de IA. Cada um no modelo certo para o seu trabalho.' })).toBeInTheDocument()
     expect(sec).toHaveTextContent('2no Opus')
-    expect(sec).toHaveTextContent('11no Sonnet')
-    expect(sec).toHaveTextContent('1no Haiku')
-    expect(within(sec).getByRole('img', { name: /2 especialistas no Opus, 11 no Sonnet e 1 no Haiku, de 14/ })).toBeInTheDocument()
+    expect(sec).toHaveTextContent('12no Sonnet')
+    expect(sec).not.toHaveTextContent('Haiku')
+    expect(sec).not.toHaveTextContent('mais leve')
+    expect(sec).toHaveTextContent('Quem constrói, confere e fica de plantão usa o modelo rápido e preciso.')
+    expect(sec).toHaveTextContent('Opus e Sonnet são modelos do Claude, da Anthropic.')
+    expect(within(sec).getByRole('img', { name: 'Gráfico de pizza da equipe do Atlas: 2 especialistas no Opus e 12 no Sonnet, de 14.' })).toBeInTheDocument()
   })
   test('inglês', () => {
     render(<TemaProvider><Vendas onComprar={vi.fn()} idioma="en" /></TemaProvider>)
     const sec = screen.getByRole('region', { name: 'The Atlas team' })
     expect(within(sec).getByRole('heading', { name: '14 AI specialists. Each one on the right model for its job.' })).toBeInTheDocument()
-    expect(within(sec).getByRole('img', { name: /2 specialists on Opus, 11 on Sonnet and 1 on Haiku, out of 14/ })).toBeInTheDocument()
+    expect(within(sec).getByRole('img', { name: 'Pie chart of the Atlas team: 2 specialists on Opus and 12 on Sonnet, out of 14.' })).toBeInTheDocument()
+    expect(sec).not.toHaveTextContent('Haiku')
+    expect(sec).toHaveTextContent('The ones who build, check and stay on call use the fast, precise model.')
   })
 })
 
