@@ -130,6 +130,9 @@ const seguranca = require('./seguranca-auto.cjs')
 // saem assinadas pelo Atlas). Guilherme, 27/11/2026: "Deploy bloqueado".
 const { RE_BLOQUEADO } = require('./publicacoes.cjs') // o mesmo filtro da linha (publicacoes.cjs)
 const UUID = /^[0-9a-f-]{36}$/
+// Acima disto o Atlas AVISA que o sistema abre devagar (não segura a publicação): 4 s para abrir ou 2 MB baixados.
+const LENTO_MS = 4000
+const PESADO_KB = 2000
 const { testeDoVizinho, CONSULTA_COLUNAS } = require('./teste-vizinho.cjs')
 const EMAIL = /^[^\s@<>()",;:]{1,64}@[a-z0-9.-]{1,180}\.[a-z]{2,24}$/i
 /** A chave secreta do banco (só em memória, para criar a conta do dono): a nova ('secret') ou a antiga ('service_role'). */
@@ -170,7 +173,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null}) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null}) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -886,6 +889,21 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
         const falta = seguranca.avaliarCabecalhos((await sondar(`${endereco}/`)).cabecalhos)
         if (falta.length) e.avisos.push(`O site está no ar, mas ${falta.length === 1 ? 'falta 1 proteção do navegador' : `faltam ${falta.length} proteções do navegador`} (contra site falso e código de fora). Peça em "Falar com o Atlas": "ligar as proteções do navegador".`)
       } catch { /* o teste acima já passou; sem resposta agora, fica para a próxima publicação */ }
+      // Velocidade de verdade (06/12/2026): quanto demora para abrir em tela de celular. Conta no diário; devagar = só avisa
+      // (decisão do Luiz: ainda não há limite testado para segurar a publicação). Sem conseguir medir, não diz nada.
+      if (medirVelocidade) {
+        sub(e, 'Medindo em quanto tempo o sistema abre no celular', { costume: [5, 30] })
+        try {
+          const v = await medirVelocidade(`${endereco}/`)
+          if (v && v.ms > 0) {
+            const seg = (Math.round(v.ms / 100) / 10).toFixed(1).replace('.', ',')
+            const plural = Math.round(v.ms / 100) / 10 >= 2 ? 'segundos' : 'segundo'
+            const kb = Math.max(0, Math.round(Number(v.kb) || 0))
+            if (v.ms > LENTO_MS || kb > PESADO_KB) e.avisos.push(`Seu sistema está no ar, mas demorou ${seg} ${plural} para abrir em tela de celular e pesa ${kb} KB (medido daqui, pela internet deste computador). Você não precisa fazer nada agora. Se quiser que abra mais rápido, peça em "Pedir mudança": "deixe o sistema mais rápido para abrir".`)
+            else contar(e, `Seu sistema abre em ${seg} ${plural} em tela de celular e pesa ${kb} KB (medido daqui, pela internet deste computador).`)
+          }
+        } catch { /* sem navegador ou sem resposta: nunca invento número */ }
+      }
       marca('teste', 'feito')
       marca('acesso', 'agora')
       let acesso = 'atencao'

@@ -193,6 +193,7 @@ async function principal() {
     git: gitObra,
     apiSupabase: (m, c, corpo, token) => pedirApiSupabase(m, c, corpo, token),
     authSupabase: (ref, m, c, corpo, chave) => pedirAuthSupabase(ref, m, c, corpo, chave),
+    medirVelocidade: (url) => require('../app/adaptadores/print-sistema.cjs').medirAbertura({ url }),
     // Como no app: tentativa de leitura de fora e o teste do vizinho, no banco de teste de verdade (06/12/2026).
     lerDeFora: (ref, chave, tabela) => lerDeForaSupabase(ref, chave, tabela),
     vizinho: { entrar: (ref, chave, email, senha) => entrarSupabase(ref, chave, email, senha), rest: (ref, chave, portador, metodo, tabela, filtro, corpo) => restDaObra(ref, chave, portador, metodo, tabela, filtro, corpo) },

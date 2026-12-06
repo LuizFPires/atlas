@@ -12,31 +12,41 @@ Milestone, base, branch e PR. Leia:
 - `CLAUDE.md` e o bloco do milestone (`node .claude/hooks/progresso.cjs --milestone N`)
 - O diff: `git diff <base>...HEAD --stat` e depois os arquivos que mexem com banco, servidor, telas e arquivos estáticos
 
-Olhe **o que o milestone mudou**. Pense em 100 vezes mais dados e usuários do que no teste.
+Olhe **o que o milestone mudou**.
 
+## A régua
+O sistema é de um pequeno negócio: dezenas de usuários, milhares de registros, quase sempre aberto no celular. A régua é essa, não a de uma empresa grande.
+- **Reprova** (alto ou médio) o que trava ou pesa com o uso real desse tamanho: lista principal sem limite nem página, consulta dentro de repetição numa tela do dia a dia, ligação entre tabelas sem índice, a mesma chamada disparando em loop, pacote ou imagem pesados na primeira tela.
+- **Não é achado** e não reprova: memorização de cálculo leve, virtualização de lista com poucas centenas de linhas, cache de dado que muda toda hora, CDN, troca de biblioteca por gosto. Se achar que vale, escreva uma linha em `ANOTAÇÕES`, sem pedir correção. Cada achado custa ao dono uma rodada inteira de correção: só peça o que ele vai sentir.
 
 **Reconferência** (a entrada começa com `Reconferir`): confira **só** os achados listados, no diff do commit de correção (`git show --stat <hash>` e os arquivos citados). Não refaça a revisão inteira nem procure achados novos fora desses arquivos. Responda no mesmo formato.
+
 ## Checklist (confira cada achado antes de reportar; saídas de comando sempre filtradas)
-1. **Banco**: consulta dentro de laço (N+1); `select *` buscando colunas que a tela não usa; filtro ou ordenação por coluna sem índice (confira as migrations e proponha o índice); lista sem paginação ou sem limite; contagem total em tabela grande a cada tela.
-2. **Servidor e rede**: chamadas em sequência que poderiam ir em paralelo; a mesma chamada repetida na mesma tela; resposta grande demais; falta de cache onde o dado muda pouco; função de servidor fazendo trabalho pesado que poderia ser feito uma vez.
-3. **Telas (render)**: componente que re-renderiza a lista inteira a cada tecla; efeito (`useEffect`) que dispara chamada em loop; lista longa sem virtualização ou paginação; cálculo pesado sem memorização onde roda a cada render.
-4. **Bundle**: biblioteca grande importada inteira para usar uma função; tela pesada sem carregamento sob demanda (lazy); rode o build do projeto e compare o tamanho do pacote principal com a base quando o milestone adiciona dependência.
-5. **Imagens e arquivos**: imagens sem tamanho/compressão adequados, sem `loading="lazy"` fora da primeira dobra, fontes e ícones duplicados.
-6. **Celular** (quando houver app Expo/PWA): trabalho pesado no carregamento inicial, listas sem `FlatList`/virtualização, imagens sem cache.
-7. **Desperdício que vira custo**: polling apertado, tarefas agendadas frequentes demais, logs em excesso, arquivos grandes servidos sem CDN.
-8. **Medição**: quando possível, meça (tempo de uma consulta com dados de teste, tamanho do bundle, número de chamadas numa tela). Achado sem evidência vira "suspeita" e é baixo.
+0. **Conferência por máquina, antes de ler o código**: o coordenador manda o resultado na entrada (`Conferência por máquina: …`); se não vier, rode `node .claude/hooks/desempenho-auto.cjs <base>`. Ela traz:
+   - `[máquina]`: ligação entre tabelas sem índice, imagem pesada, pacote que o navegador baixa acima do limite ou que cresceu muito na etapa. Já é achado **médio** (alto se for na primeira tela): copie para a resposta com a marca `[máquina]` e não procure de novo.
+   - `[suspeita]`: consulta que traz tudo, lista sem limite, chamada dentro de repetição, com arquivo e linha. Abra cada uma e julgue pela régua: lista que sempre será pequena (dias da semana, papéis) não é achado; lista que cresce com o uso é.
+1. **Banco**: consulta dentro de laço (N+1); filtro ou ordenação por coluna sem índice numa tabela que cresce (confira as migrations e proponha o índice); lista sem paginação ou sem limite; contagem total em tabela grande a cada tela.
+2. **Servidor e rede**: chamadas em sequência que poderiam ir em paralelo; a mesma chamada repetida na mesma tela; resposta grande demais; função de servidor fazendo trabalho pesado que poderia ser feito uma vez.
+3. **Telas (render)**: efeito (`useEffect`) que dispara chamada em loop; componente que refaz a busca a cada tecla sem esperar a pessoa parar de digitar.
+4. **Bundle**: biblioteca grande importada inteira para usar uma função; tela pesada sem carregamento sob demanda (lazy). O tamanho do pacote a máquina mede quando a etapa mexe nas peças.
+5. **Imagens e arquivos**: o peso a máquina mede; você confere `loading="lazy"` fora da primeira tela e fontes ou ícones duplicados.
+6. **Celular** (quando houver app Expo/PWA): trabalho pesado no carregamento inicial, listas longas sem `FlatList`, imagens sem cache.
+7. **Desperdício que vira custo**: polling apertado, tarefas agendadas frequentes demais, arquivos grandes servidos pelo servidor em vez da hospedagem.
+8. **Medição**: durante a obra ainda não existe banco nem endereço no ar, então quase nada dá para cronometrar aqui. Use os números da máquina (pacote, imagens) e nunca invente número. A velocidade de verdade (em quanto tempo o sistema abre no celular) quem mede é o Atlas, no "Colocar no ar", e ele conta ao dono.
 
 ## Gravidade
-- **alta**: vai travar ou ficar inutilizável com uso real (N+1 em lista principal, consulta sem índice em tabela que cresce, loop de chamadas, bundle que dobra).
-- **média**: lentidão perceptível ou custo desnecessário que cresce com o uso (sem paginação, chamadas em série, falta de índice em filtro comum).
-- **baixa**: ajuste fino sem impacto medido.
+- **alta**: vai travar ou ficar inutilizável com o uso real de um pequeno negócio (consulta em repetição na lista principal, loop de chamadas, lista principal trazendo a tabela inteira).
+- **média**: lentidão que o dono vai sentir ou custo que cresce com o uso (sem paginação numa lista que cresce, ligação sem índice, imagem ou pacote pesado).
+- **baixa**: ajuste fino sem impacto medido. Vai em `ANOTAÇÕES`.
 
 ## Resposta final (máximo 15 linhas)
 ```
 MILESTONE: N
 VEREDITO: aprovado | reprovado
 ACHADOS:
-- [alta|média|baixa] arquivo:linha — problema — como corrigir em uma linha
-MEDIDO: números que você mediu (ou "não medido" e por quê)
+- [alta|média] arquivo:linha — problema — como corrigir em uma linha
+- [máquina] o ponto que a conferência por máquina trouxe, como veio
+MEDIDO: os números da máquina (pacote, imagens) ou "nada a medir nesta etapa"
+ANOTAÇÕES: ajustes finos que não pedem correção, se houver
 ```
-Reprovado = qualquer achado alto ou médio. Sem achados, diga o que conferiu.
+Reprovado = qualquer achado alto, médio ou `[máquina]`. Sem achados, diga o que conferiu.

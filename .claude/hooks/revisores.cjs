@@ -28,14 +28,16 @@ const RE_INOFENSIVO = [/\.(md|txt)$/i, /(^|\/)(docs|prototipo)\//i, /\.(test|spe
 // Aparência pura: estilo, imagem, fonte, vídeo. Não busca dado nem fala com servidor.
 const RE_SO_APARENCIA = /\.(css|scss|sass|less|svg|png|jpe?g|webp|gif|ico|avif|woff2?|ttf|otf|mp4|webm)$/i;
 
-function revisoresPara(arquivos) {
+/** `mexe` (06/12/2026): o que a conferência de desempenho por máquina leu do CONTEÚDO da etapa (consulta banco, chama servidor,
+ *  traz imagem ou pacote). Com ele em mãos, é ele que decide o desempenho; sem ele (não deu para ler), vale o nome do arquivo. */
+function revisoresPara(arquivos, { mexe } = {}) {
   const lista = (arquivos || []).map((a) => String(a).trim().split(path.sep).join('/')).filter(Boolean);
   const relevantes = lista.filter((a) => !RE_INOFENSIVO.some((r) => r.test(a)));
   const out = ['qa'];
   // Luiz, 05/12/2026 ("máximo de segurança contra ataques e vazamentos", sabendo do gasto maior): o seguranca entra em toda
   // etapa que mexe em código (uma tela também busca e mostra dados). Só aparência pura fica sem ele.
   if (relevantes.some((a) => !RE_SO_APARENCIA.test(a))) out.push('seguranca');
-  if (relevantes.some((a) => RE_DESEMPENHO.some((r) => r.test(a)))) out.push('desempenho');
+  if (typeof mexe === 'boolean' ? mexe : relevantes.some((a) => RE_DESEMPENHO.some((r) => r.test(a)))) out.push('desempenho');
   return out;
 }
 
@@ -71,7 +73,12 @@ if (require.main === module) {
       if (ex) { console.log(ex.join(' ')); process.exit(0); }
     } catch { /* na dúvida, a revisão de sempre */ }
   }
-  console.log(revisoresPara(arquivos).join(' '));
+  let mexe;
+  try {
+    const diff = require('child_process').execFileSync('git', ['diff', '-U0', `${base}...HEAD`], { cwd: process.env.CLAUDE_PROJECT_DIR || process.cwd(), encoding: 'utf8', timeout: 20000, maxBuffer: 30000000 });
+    mexe = require('./desempenho-auto.cjs').mexeEmDados(diff, arquivos);
+  } catch { mexe = undefined; } // sem o conteúdo, decide pelo nome do arquivo
+  console.log(revisoresPara(arquivos, { mexe }).join(' '));
 }
 
 module.exports = { revisoresPara, revisoresExpressa };

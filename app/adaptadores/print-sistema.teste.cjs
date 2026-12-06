@@ -40,3 +40,23 @@ test('depois: aplica as trocas da melhoria na tela real (sem script nem evento) 
 test('endereço que não é http(s) é recusado antes de abrir qualquer coisa', async () => {
   await assert.rejects(capturarTela({ url: 'file:///etc/passwd' }), /endereco-invalido/)
 })
+
+// Revisão do agente desempenho (Luiz, 06/12/2026): ninguém media o sistema de verdade. Depois de publicar, o Atlas abre o
+// endereço em tela de celular e mede quanto demora para abrir e quanto pesa.
+test('medir a abertura: tempo até a página carregar, peso baixado e número de pedidos, em tela de celular', { skip: semNav }, async () => {
+  const { medirAbertura } = require('./print-sistema.cjs')
+  const peso = 'x'.repeat(50_000)
+  const s = await new Promise((ok) => { const sv = http.createServer((q, r) => { if (q.url === '/app.js') { r.writeHead(200, { 'content-type': 'text/javascript' }); r.end(`window.p="${peso}"`) } else { r.writeHead(200, { 'content-type': 'text/html' }); r.end('<!doctype html><html><head><title>t</title><script src="/app.js"></script></head><body>oi</body></html>') } }).listen(0, '127.0.0.1', () => ok(sv)) })
+  try {
+    const r = await medirAbertura({ url: `http://127.0.0.1:${s.address().port}/` })
+    assert.ok(r.ms > 0 && r.ms < 20_000, JSON.stringify(r))
+    assert.ok(r.kb >= 45 && r.kb < 200, JSON.stringify(r))
+    assert.ok(r.pedidos >= 2 && r.pedidos <= 3, JSON.stringify(r)) // a página, o script e, às vezes, o ícone que o navegador pede sozinho
+    assert.equal(r.largura, 390)
+  } finally { s.close() }
+})
+
+test('medir a abertura: endereço que não é http(s) é recusado antes de abrir qualquer coisa', async () => {
+  const { medirAbertura } = require('./print-sistema.cjs')
+  await assert.rejects(medirAbertura({ url: 'file:///etc/passwd' }), /endereco-invalido/)
+})

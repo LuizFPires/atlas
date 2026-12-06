@@ -56,3 +56,10 @@ test('via expressa: sem a marca, diff grande, muitos arquivos ou algo de seguran
   assert.equal(revisoresExpressa(BLOCO, []), null)
   assert.equal(revisoresExpressa('## Milestone 9 — Base\nNotas: VIA EXPRESSA', [{ arquivo: 'src/a.tsx', linhas: 2 }]), null) // só no pós-obra
 })
+
+// Revisão do agente desempenho (06/12/2026): o engenheiro entra pelo que a etapa FAZ, não pelo nome do arquivo.
+test('com o conteúdo da etapa em mãos, o desempenho entra só se ela mexe em dados (o nome do arquivo não decide mais)', () => {
+  assert.deepEqual(revisoresPara(['src/telas/Agenda.tsx'], { mexe: true }), ['qa', 'seguranca', 'desempenho'])
+  assert.deepEqual(revisoresPara(['src/pages/ListaDeClientes.tsx'], { mexe: false }), ['qa', 'seguranca'])
+  assert.deepEqual(revisoresPara(['docs/nota.md'], { mexe: false }), ['qa'])
+})

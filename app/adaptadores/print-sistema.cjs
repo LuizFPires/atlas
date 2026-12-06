@@ -175,4 +175,27 @@ async function capturarTela({ url, passos = [], trocas = [], celular = false, al
   } finally { fechar() }
 }
 
-module.exports = { acharNavegador, capturarTela, enderecoValido }
+/**
+ * Quanto o sistema demora para abrir e quanto pesa, em tela de celular (revisão do agente desempenho, 06/12/2026).
+ * Medido daqui, pela internet deste computador, com o navegador vazio (sem nada guardado de visitas anteriores).
+ * @returns {Promise<{ ms: number, kb: number, pedidos: number, largura: number }>}
+ */
+async function medirAbertura({ url, navegador = acharNavegador() }) {
+  if (!enderecoValido(url)) throw new Error('endereco-invalido')
+  if (!navegador) throw new Error('sem-navegador')
+  const { cdp, fechar } = await abrir(navegador, { celular: true })
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
+  try {
+    await cdp.mandar('Page.enable'); await cdp.mandar('Runtime.enable')
+    await cdp.mandar('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+    let limite
+    await Promise.race([new Promise((ok) => { cdp.ouvir((m) => { if (m === 'Page.loadEventFired') ok() }); cdp.mandar('Page.navigate', { url }).catch(() => ok()) }), new Promise((ok) => { limite = setTimeout(ok, 30_000) })])
+    clearTimeout(limite)
+    await esperar(1500) // o que a página busca logo depois de abrir (dados da primeira tela) entra na conta do peso
+    const r = (await cdp.mandar('Runtime.evaluate', { returnByValue: true, expression: `(() => { const n = performance.getEntriesByType('navigation')[0]; const rs = performance.getEntriesByType('resource'); const peso = (e) => e.transferSize || e.encodedBodySize || 0; return { ms: Math.round(n ? (n.loadEventEnd || n.domContentLoadedEventEnd || n.responseEnd || 0) : 0), bytes: (n ? peso(n) : 0) + rs.reduce((s, x) => s + peso(x), 0), pedidos: rs.length + (n ? 1 : 0) } })()` })).result.value || {}
+    if (!(r.ms > 0)) throw new Error() // não mediu: quem chamou não diz nada (fica só aqui dentro)
+    return { ms: r.ms, kb: Math.round((Number(r.bytes) || 0) / 1024), pedidos: Number(r.pedidos) || 0, largura: 390 }
+  } finally { fechar() }
+}
+
+module.exports = { acharNavegador, capturarTela, medirAbertura, enderecoValido }
