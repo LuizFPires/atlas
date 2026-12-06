@@ -72,3 +72,37 @@ test('obra sem design system (antiga ou adotada) não é cobrada pelas variávei
   assert.equal(conferirPasta(d, 'main', null).aparencia.length, 1)
   assert.deepEqual(conferirPasta(d, 'main', null).telas, ['style.css'])
 })
+
+// Pente-fino de 06/12/2026: no teste pago das 12h44 a etapa marcou "Capacidades: seguir as skills … lgpd-basico" como feita sem
+// página de privacidade nem jeito de apagar a conta; só a vistoria final viu, e o "Colocar no ar" levou 22 minutos em vez de 1.
+const { capacidadesSemProva } = require('../../.claude/hooks/qa-auto.cjs')
+const TAREFA = '- [ ] Entrada do dono\n- [ ] Capacidades: seguir as skills login-usuarios, lgpd-basico (o que o dono escolheu antes de começar)\nNotas:'
+const LOGIN = { arquivo: 'src/Entrar.tsx', texto: 'await supabase.auth.signInWithPassword({ email, password })' }
+
+test('privacidade prometida na etapa e não feita: falta a página e, com cadastro, o jeito de apagar a conta', () => {
+  const r = capacidadesSemProva({ tarefas: TAREFA, arquivos: [LOGIN, { arquivo: 'src/App.tsx', texto: 'export function App() {}' }] })
+  assert.equal(r.length, 2)
+  assert.match(r[0], /página de privacidade/)
+  assert.match(r[1], /apagar a própria conta/)
+})
+
+test('privacidade feita: página de privacidade e botão de apagar a conta passam limpo', () => {
+  const arquivos = [LOGIN, { arquivo: 'src/telas/Privacidade.tsx', texto: '<h1>Política de privacidade</h1>' }, { arquivo: 'src/telas/Conta.tsx', texto: '<button>Apagar a minha conta</button>' }]
+  assert.deepEqual(capacidadesSemProva({ tarefas: TAREFA, arquivos }), [])
+})
+
+test('sistema sem cadastro nem login (cardápio): só a página de privacidade é cobrada', () => {
+  assert.deepEqual(capacidadesSemProva({ tarefas: TAREFA, arquivos: [{ arquivo: 'src/rotas.tsx', texto: "{ path: '/privacidade' }" }] }), [])
+  assert.equal(capacidadesSemProva({ tarefas: TAREFA, arquivos: [{ arquivo: 'src/App.tsx', texto: 'x' }] }).length, 1)
+})
+
+test('etapa que não traz a tarefa das capacidades (ou obra sem a privacidade na lista) não é cobrada', () => {
+  assert.deepEqual(capacidadesSemProva({ tarefas: '- [ ] Agenda do dia\nNotas:', arquivos: [LOGIN] }), [])
+  assert.deepEqual(capacidadesSemProva({ tarefas: '- [ ] Capacidades: seguir as skills notificacoes (o que o dono escolheu)', arquivos: [LOGIN] }), [])
+})
+
+test('o resumo mostra a capacidade sem prova como achado médio, com o conserto', () => {
+  const t = resumo({ capacidades: ['Privacidade (LGPD): falta a página de privacidade.'] })
+  assert.match(t, /^qa-auto: 1 achado\./)
+  assert.match(t, /- \[média\] capacidade sem prova — Privacidade \(LGPD\): falta a página de privacidade\./)
+})

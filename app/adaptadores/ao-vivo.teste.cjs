@@ -280,3 +280,24 @@ test('--help (ou -h): mostra como usar em um comando só e não abre nada', asyn
   assert.match(r.out, /um comando só/)
   assert.doesNotMatch(r.out, /Sem endereço válido/)
 })
+
+// Pente-fino de 06/12/2026: a montagem do "--local" recebe as configurações públicas do banco (senão a tela com login não abre).
+test('montarObra: as configurações públicas chegam à montagem e nada é gravado em arquivo', () => {
+  const { montarObra } = require(HOOK)
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-env-'))
+  fs.writeFileSync(path.join(obra, 'package.json'), JSON.stringify({ name: 'o', private: true, scripts: { build: 'node montar.js' } }))
+  fs.writeFileSync(path.join(obra, 'montar.js'), "const fs=require('fs');fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/index.html','<!doctype html><p>'+(process.env.VITE_SUPABASE_URL||'SEM BANCO')+'</p>')")
+  assert.equal(montarObra(obra).ok, true)
+  assert.match(fs.readFileSync(path.join(obra, 'dist', 'index.html'), 'utf8'), /SEM BANCO/)
+  assert.equal(montarObra(obra, { VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' }).ok, true)
+  assert.match(fs.readFileSync(path.join(obra, 'dist', 'index.html'), 'utf8'), /abcdefghijklmnopqrst\.supabase\.co/)
+  assert.deepEqual(fs.readdirSync(obra).filter((n) => n.startsWith('.env')), [])
+})
+
+test('--local numa obra que ainda não foi ao ar: avisa em frase pronta que as telas com login não abrem agora (não é defeito)', { skip: semNavFiscal }, async () => {
+  const obra = obraQueMonta()
+  const r = await rodar(['--local', '--passos-json', '[{"esperar":50}]'], obra)
+  assert.equal(r.codigo, 0, r.out + r.err)
+  assert.match(r.out, /SEM BANCO AINDA: esta obra ainda não foi colocada no ar/)
+  assert.match(r.out, /não é defeito/)
+})
