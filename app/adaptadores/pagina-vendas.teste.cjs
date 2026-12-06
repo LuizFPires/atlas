@@ -265,3 +265,107 @@ test('sem "Contas" (ou o cofre falhou): nada muda, a tela pede a chave como semp
   const p = criarPaginaVendas(d)
   assert.deepEqual((await p.estado('ponto')).chaveLigada, { teste: false, real: false })
 })
+
+// ---- Cobrança pronta por código (06/12/2026, item 2 da revisão do incorporador): DESLIGADA até uma compra de teste de verdade ------
+function gatewayFalso() {
+  const chamadas = []
+  return { chamadas, apiPagamento: async (gateway, teste, metodo, caminho, chave, corpo) => { chamadas.push({ gateway, teste, metodo, caminho, chave, corpo }); return gateway === 'stripe' ? { id: `we_${chamadas.length}`, secret: 'whsec_' + String(chamadas.length).repeat(24) } : { id: `wh_${chamadas.length}` } } }
+}
+
+test('cobrança pronta DESLIGADA (padrão): nada muda; o Atlas não grava peça nem cadastra aviso', async () => {
+  const raiz = obra({ gateway: 'stripe' })
+  const g = gatewayFalso()
+  const { d, chamadas } = deps(raiz, { apiPagamento: g.apiPagamento })
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  await p.aprovar('ponto', 'sk_test_' + 'x'.repeat(30))
+  await p._esperar('ponto')
+  assert.equal(g.chamadas.length, 0)
+  assert.doesNotMatch(chamadas.pedidos[0], /api\/_vendas\/gateway\.ts/)
+  assert.ok(!chamadas.vercel.some((c) => c.args[2] === 'VENDAS_AVISO_SEGREDO'))
+})
+
+test('cobrança pronta LIGADA (Stripe): o Atlas grava a peça, cadastra o aviso no gateway, entrega o segredo ao servidor e pede à linha só o resto', async () => {
+  const raiz = obra({ gateway: 'stripe' })
+  const g = gatewayFalso()
+  const { d, chamadas } = deps(raiz, { apiPagamento: g.apiPagamento, cobrancaPronta: () => true })
+  let pecaAntes = null
+  const pedir = d.pedirConstrucao
+  d.pedirConstrucao = async (pasta, texto) => { if (pecaAntes === null) pecaAntes = fs.existsSync(path.join(raiz, pasta, 'api', '_vendas', 'gateway.ts')); return pedir(pasta, texto) }
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  await p.aprovar('ponto', 'sk_test_' + 'x'.repeat(30))
+  await p._esperar('ponto')
+  assert.equal(pecaAntes, true)
+  assert.match(fs.readFileSync(path.join(raiz, 'ponto', 'api', '_vendas', 'gateway.ts'), 'utf8'), /export function conferirAviso/)
+  assert.deepEqual(g.chamadas.map((c) => [c.gateway, c.teste, c.metodo, c.caminho]), [['stripe', true, 'POST', '/v1/webhook_endpoints']])
+  assert.equal(g.chamadas[0].corpo.url, 'https://pontoampla.vercel.app/api/vendas/webhook')
+  assert.ok(g.chamadas[0].corpo.enabled_events.includes('invoice.paid'))
+  const env = (n) => chamadas.vercel.find((c) => c.args[2] === n)
+  assert.equal(env('VENDAS_AVISO_SEGREDO').entrada, 'whsec_' + '1'.repeat(24))
+  assert.equal(env('VENDAS_GATEWAY').entrada, 'stripe')
+  assert.match(chamadas.pedidos[0], /api\/_vendas\/gateway\.ts/)
+  assert.match(chamadas.pedidos[0], /não mexa/i)
+  assert.match(chamadas.pedidos[0], /pagarDeTeste/)
+  assert.equal((await p.estado('ponto')).fase, 'teste-ok')
+  const guardado = fs.readdirSync(path.join(raiz, 'ponto', '.atlas')).map((f) => fs.readFileSync(path.join(raiz, 'ponto', '.atlas', f), 'utf8')).join('')
+  assert.doesNotMatch(guardado, /whsec_|sk_test_/)
+})
+
+test('cobrança pronta LIGADA (Asaas): o Atlas inventa o código do aviso (32+ letras), cadastra e entrega; de novo com a mesma chave não cadastra outra vez', async () => {
+  const raiz = obra({ gateway: 'asaas' })
+  const g = gatewayFalso()
+  const { d, chamadas } = deps(raiz, { apiPagamento: g.apiPagamento, cobrancaPronta: () => true, emailDoDono: async () => 'dono@ponto.example' })
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  await p.aprovar('ponto', '$aact_hmlg_' + 'x'.repeat(30))
+  await p._esperar('ponto')
+  assert.equal(g.chamadas.length, 1)
+  const c = g.chamadas[0]
+  assert.equal(c.caminho, '/v3/webhooks')
+  assert.equal(c.corpo.url, 'https://pontoampla.vercel.app/api/vendas/webhook')
+  assert.ok(c.corpo.authToken.length >= 32 && !/\s/.test(c.corpo.authToken))
+  assert.equal(c.corpo.email, 'dono@ponto.example')
+  assert.ok(c.corpo.events.includes('PAYMENT_RECEIVED') && c.corpo.events.includes('SUBSCRIPTION_DELETED'))
+  assert.equal(chamadas.vercel.find((x) => x.args[2] === 'VENDAS_AVISO_SEGREDO').entrada, c.corpo.authToken)
+  // "Construir e testar de novo" com a mesma chave: o aviso já está cadastrado
+  await p.aprovar('ponto', '$aact_hmlg_' + 'x'.repeat(30))
+  await p._esperar('ponto')
+  assert.equal(g.chamadas.length, 1)
+})
+
+test('cobrança pronta: ao abrir com a chave de verdade, o aviso é cadastrado de novo no modo de verdade ANTES de publicar', async () => {
+  const raiz = obra({ gateway: 'stripe' })
+  const g = gatewayFalso()
+  const { d, chamadas } = deps(raiz, { apiPagamento: g.apiPagamento, cobrancaPronta: () => true })
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  await p.aprovar('ponto', 'sk_test_' + 'x'.repeat(30))
+  await p._esperar('ponto')
+  await p.abrir('ponto', 'sk_live_' + 'y'.repeat(30))
+  assert.deepEqual(g.chamadas.map((c) => c.teste), [true, false])
+  const ordem = chamadas.vercel.map((c) => (c.args[0] === 'deploy' ? 'deploy' : c.args[2]))
+  assert.ok(ordem.lastIndexOf('VENDAS_AVISO_SEGREDO') < ordem.lastIndexOf('deploy'))
+  assert.equal(chamadas.vercel.filter((c) => c.args[2] === 'VENDAS_AVISO_SEGREDO').at(-1).entrada, 'whsec_' + '2'.repeat(24))
+})
+
+test('cobrança pronta: o gateway não aceitou cadastrar o aviso → para com erro claro, sem chamar a linha', async () => {
+  const raiz = obra({ gateway: 'stripe' })
+  const { d, chamadas } = deps(raiz, { cobrancaPronta: () => true, apiPagamento: async () => { throw new Error('pagamento-401') } })
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  await assert.rejects(p.aprovar('ponto', 'sk_test_' + 'x'.repeat(30)), /gateway-aviso/)
+  assert.equal(chamadas.pedidos.length, 0)
+})
+
+test('cobrança pronta: pasta api que é link simbólico não é seguida (a peça não é gravada fora da obra)', async () => {
+  const raiz = obra({ gateway: 'stripe' })
+  const fora = fs.mkdtempSync(path.join(os.tmpdir(), 'fora-'))
+  fs.symlinkSync(fora, path.join(raiz, 'ponto', 'api'))
+  const g = gatewayFalso()
+  const { d } = deps(raiz, { apiPagamento: g.apiPagamento, cobrancaPronta: () => true })
+  const p = criarPaginaVendas(d)
+  await p.desenhar('ponto', 'Ponto')
+  await assert.rejects(p.aprovar('ponto', 'sk_test_' + 'x'.repeat(30)))
+  assert.deepEqual(fs.readdirSync(fora), [])
+})

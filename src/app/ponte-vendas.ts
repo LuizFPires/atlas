@@ -26,6 +26,7 @@ export interface PonteVendas {
 export function explicarErroVendas(m: string): string {
   if (m === 'chave-invalida') return 'Essa chave não parece certa. Confira se é a do modo certo (teste ou de verdade) e copie de novo, inteira.'
   if (m === 'vercel-variaveis' || m === 'vercel-deploy') return 'A Vercel não aceitou agora. Confira se a conta da Vercel continua ligada e tente de novo.'
+  if (m === 'gateway-aviso') return 'Não consegui cadastrar o aviso de pagamento na sua conta do gateway. Confira se a chave está inteira e se é a do modo certo, e tente de novo.'
   if (m === 'teste-nao-passou') return 'Antes de abrir, a compra de teste precisa dar certo.'
   if (m === 'obra-fora-do-ar') return 'Primeiro o sistema precisa estar no ar.'
   return textoDaTrava(m, 'Não deu certo agora.')

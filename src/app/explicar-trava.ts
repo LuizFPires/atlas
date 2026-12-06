@@ -214,6 +214,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'sem-pagina': { houve: 'A página de vendas ainda não foi montada.', fazer: 'Toque em Montar a página.' },
   'sem-marcacoes': { houve: 'Não há marcações na página para mandar.', fazer: 'Marque na página o que quer mudar e mande de novo.' },
   'teste-nao-passou': { houve: 'A página de vendas ainda não passou no teste.', fazer: 'Espere o teste terminar ou peça a correção.' },
+  'gateway-aviso': { houve: 'Não consegui cadastrar o aviso de pagamento na sua conta do gateway.', fazer: 'Confira se a chave está inteira e se é a do modo certo, e tente de novo.' },
   'vendas-fechadas': { houve: 'As vendas desta página ainda não foram abertas.', fazer: 'Toque em Aprovar e publicar quando estiver tudo certo.' },
   'sem-painel': { houve: 'O painel do dono ainda não está no ar.', fazer: 'Ele fica pronto junto com a página de vendas.' },
   'falta-expo': { houve: 'Falta ligar a sua conta da Expo (usada para montar o app das lojas).', fazer: 'Ligue a conta da Expo na tela das lojas e tente de novo.' },
