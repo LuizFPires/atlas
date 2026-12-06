@@ -285,7 +285,7 @@ function avisoDeNaoAbriu(e) {
 }
 
 const COMO_USAR = [
-  'Teste do sistema na tela, em um comando só (não junte com &&, >, echo, mkdir nem timeout: a obra nega comando composto).',
+  'Teste do sistema na tela, em um comando só (rode sozinho na chamada, sem gravar arquivo antes e sem timeout: a obra nega o comando inteiro quando uma parte não é liberada).',
   '  Sistema deste computador:  node .claude/hooks/ao-vivo.cjs --local --os-dois --passos-json \'[{"ir":"/agenda"},{"print":"agenda"}]\'',
   '  Sistema no ar:             node .claude/hooks/ao-vivo.cjs <endereço> --os-dois --passos-json \'[…]\'   (sem endereço: o endereço no ar da obra)',
   '  Pedido do cliente:         … --pedido pNNN --momento reproduzir   e depois   --local --os-dois --pedido pNNN --momento confirmar (repete os mesmos passos)',

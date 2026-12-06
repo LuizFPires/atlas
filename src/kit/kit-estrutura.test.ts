@@ -546,7 +546,7 @@ describe('fiscal: um comando só, mesmos passos, dados de verdade protegidos', (
     for (const nome of ['fiscal', 'qa']) {
       const t = agente(nome)
       expect(t).toMatch(/--passos-json '/)
-      expect(t).toMatch(/a obra nega comando composto/)
+      expect(t).toMatch(/a obra nega o comando inteiro quando uma parte dele não é liberada/)
       expect(t).not.toMatch(/--passos \.atlas\/ao-vivo\/passos\.json/)
     }
   })
