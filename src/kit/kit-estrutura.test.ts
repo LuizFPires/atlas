@@ -234,3 +234,37 @@ describe('escritor: projeto da obra', () => {
     expect(t).toMatch(/regra.*sem teste/i)
   })
 })
+
+// Revisão agente a agente (Luiz, 05/12/2026, 20h57: "siga assim") — 3. revisor ligado à obra e vistoriador unificado com o app.
+describe('revisor na obra e vistoria com um texto só', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const construir = () => fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+
+  test('a /construir confere o projeto por máquina e, se reprovar, chama o revisor UMA vez; a obra nunca para por isso', () => {
+    const t = construir().split('### Projeto da obra')[1].split('### Etapa 1')[0]
+    expect(t).toMatch(/node \.claude\/hooks\/projeto-conferir\.cjs/)
+    expect(t).toMatch(/`revisor`/)
+    expect(t).toMatch(/uma vez/i)
+    expect(t).toMatch(/`Notas:`/)
+    expect(t).toMatch(/sem perguntar nada ao cliente/)
+  })
+
+  test('o revisor tem o modo projeto da obra, usa a conferência por máquina e roda no sonnet', () => {
+    const f = frontmatter(agente('revisor'))
+    expect(f.model).toBe('sonnet')
+    expect(f.tools).toMatch(/Bash/)
+    const t = agente('revisor')
+    expect(t).toMatch(/## Modo projeto da obra/)
+    expect(t).toMatch(/node \.claude\/hooks\/projeto-conferir\.cjs/)
+    expect(t).toMatch(/não invente/i)
+    expect(t).toMatch(/\(suposição do Atlas\)/)
+  })
+
+  test('a vistoria do app e a do agente vistoriador são o MESMO texto (melhorou num, melhorou no outro)', async () => {
+    const { createRequire } = await import('node:module')
+    const { ITENS_DA_VISTORIA } = createRequire(import.meta.url)('../../app/adaptadores/no-ar.cjs') as { ITENS_DA_VISTORIA: string[] }
+    expect(ITENS_DA_VISTORIA.length).toBeGreaterThanOrEqual(7)
+    const bloco = agente('vistoriador').split('<!-- vistoria-do-app:inicio -->')[1]?.split('<!-- vistoria-do-app:fim -->')[0] ?? ''
+    expect(bloco.trim().split('\n').map((l) => l.trim()).filter(Boolean)).toEqual(ITENS_DA_VISTORIA)
+  })
+})

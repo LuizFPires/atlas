@@ -54,7 +54,9 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 ### Projeto da obra (uma vez, antes da primeira etapa)
 Se o PLAN cita `projeto.md` em `spec:` e o arquivo `projeto.md` ainda não existe na pasta da obra, escreva-o **antes** de planejar o primeiro milestone pendente. É o projeto no papel antes de levantar parede: cada etapa é feita por uma turma de memória limpa, e sem ele cada uma deduz os dados e as regras de novo, com nomes diferentes.
 1. Na base, chame o subagente `escritor`: `Modo projeto da obra. Escreva projeto.md a partir de prototipo/relato.md, telas.md, regras.md, design-system.md e do PLAN.md.`
-2. Com o arquivo pronto: `git add projeto.md docs/seguranca.json` (o que existir) e commit `docs: projeto da obra`, na base. Siga para a Etapa 1.
+2. Confira por máquina: `node .claude/hooks/projeto-conferir.cjs`. Ele devolve JSON com `faltas` (parte que falta, tela aprovada que o projeto não cita, regra sem número ou sem exemplo) e `suposicoes`.
+3. Com faltas, chame o subagente `revisor`, uma vez só: `Modo projeto da obra. Corrija projeto.md: <as faltas, uma por linha>.` Rode a conferência de novo. Se ainda houver falta, copie as que sobraram para `Notas:` do primeiro milestone e siga: quem constrói cada etapa completa o projeto quando precisar.
+4. `git add projeto.md docs/seguranca.json` (o que existir) e commit `docs: projeto da obra`, na base. Siga para a Etapa 1.
 Faça isso sozinho, sem perguntar nada ao cliente e sem esperar aprovação: ele lê o projeto se quiser, pelo Atlas. Se o `escritor` falhar duas vezes, registre em `Notas:` do primeiro milestone e siga sem o projeto (a obra não para por causa dele). PLAN que não cita `projeto.md` (obra antiga): não escreva.
 
 ### Etapa 1 — Planejar (você)

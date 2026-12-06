@@ -252,3 +252,6 @@
 .at-pn__proj-tit { margin: 0; color: var(--lime-txt, var(--lime)); }
 .at-pn__proj-linhas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .at-pn__proj-linhas li { font-size: 15px; line-height: 1.45; }
+
+.at-pn__proj-aviso { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--aviso, #E0A93B); font-size: 14px; }
+.at-pn__proj-supos { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin-left: 8px; border-radius: 10px; border: 1px solid var(--aviso, #E0A93B); color: var(--aviso-txt, #E0A93B); font: 600 11px var(--font-text); font-style: normal; vertical-align: middle; white-space: nowrap; }

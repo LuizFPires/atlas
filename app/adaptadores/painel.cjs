@@ -216,6 +216,7 @@ function kitDirDoApp({ empacotado, recursos }) {
  */
 // ───── Projeto da obra (05/12/2026): o projeto.md que a linha escreve antes da primeira etapa, pronto para o dono ler ─────
 const PARTES_DO_PROJETO = ['O que o sistema guarda', 'Quem pode ver e mudar', 'Regras', 'O que cada tela usa']
+const MARCA_SUPOSICAO = /\s*\(suposi[çc][ãa]o do Atlas\)\s*/i
 const limpo = (t, max) => String(t).replace(/\(\s*`[^`]*`\s*\)/g, '').replace(/<[^>]*>/g, '').replace(/[<>`*]/g, '').replace(/\s+/g, ' ').trim().slice(0, max)
 /**
  * projeto.md → { partes: [{ titulo, linhas: [{ forte, texto }] }], dados, papeis, regras }. Só as quatro partes conhecidas e só as
@@ -235,15 +236,18 @@ function lerProjetoMd(md) {
     if (!atual || atual.linhas.length >= 60) continue
     const l = /^\s*[-*]\s+(.*)$/.exec(bruta)
     if (!l) continue
+    // O que o escritor supôs (não estava no relato nem nas telas) vem marcado: a tela mostra a marca, sem o texto dela.
+    const suposicao = MARCA_SUPOSICAO.test(l[1])
+    if (suposicao) l[1] = l[1].replace(MARCA_SUPOSICAO, ' ')
     const m = /^\*\*(.+?)\*\*\s*(.*)$/.exec(l[1])
     const forte = m ? limpo(m[1], 60) : ''
     const texto = limpo((m ? m[2] : l[1]).replace(/^\s*\(\s*`[^`]*`\s*\)/, '').replace(/^\s*[:—–-]\s*/, ''), 300)
-    if (forte || texto) atual.linhas.push({ forte, texto: texto.replace(/^[:—–-]\s*/, '') })
+    if (forte || texto) atual.linhas.push({ forte, texto: texto.replace(/^[:—–-]\s*/, ''), ...(suposicao ? { suposicao: true } : {}) })
   }
   const com = partes.filter((x) => x.linhas.length > 0)
   if (!com.length) return null
   const quantas = (titulo) => (com.find((x) => x.titulo === titulo) || { linhas: [] }).linhas.length
-  return { partes: com, dados: quantas(PARTES_DO_PROJETO[0]), papeis: quantas(PARTES_DO_PROJETO[1]), regras: quantas(PARTES_DO_PROJETO[2]) }
+  return { partes: com, dados: quantas(PARTES_DO_PROJETO[0]), papeis: quantas(PARTES_DO_PROJETO[1]), regras: quantas(PARTES_DO_PROJETO[2]), suposicoes: com.reduce((n, x) => n + x.linhas.filter((l) => l.suposicao).length, 0) }
 }
 
 function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null }) {
