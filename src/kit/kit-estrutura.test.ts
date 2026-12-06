@@ -521,3 +521,49 @@ describe('desempenho: a máquina mede e aponta, a régua é a do pequeno negóci
     expect(t).toMatch(/não invente número|nunca invente número/i)
   })
 })
+
+// Revisão agente a agente (Luiz, 06/12/2026, "Aprovo os 5 e vamos de opção A" às 09h36) — 9. fiscal.
+describe('fiscal: um comando só, mesmos passos, dados de verdade protegidos', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const construir = () => fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+
+  test('1. conferir no computador é um comando só (--local): sem servidor em segundo plano, sem pkill', () => {
+    const t = agente('fiscal')
+    expect(t).toMatch(/ao-vivo\.cjs --local/)
+    expect(t).not.toMatch(/run_in_background/)
+    expect(t).not.toMatch(/pkill/)
+    expect(t).not.toMatch(/npm run preview/)
+  })
+
+  test('2. o "antes" guarda os passos e o "depois" repete os mesmos', () => {
+    const t = agente('fiscal')
+    expect(t).toMatch(/--pedido pNNN --momento reproduzir/)
+    expect(t).toMatch(/--pedido pNNN --momento confirmar/)
+    expect(t).toMatch(/mesmos passos/i)
+  })
+
+  test('3. não reproduziu: tenta de novo e, sem ver o defeito, para e pergunta ao dono com botões (opção A do Luiz)', () => {
+    const t = agente('fiscal')
+    expect(t).toMatch(/RESULTADO: [^\n]*não reproduziu/)
+    expect(t).toMatch(/como o dono|conta do dono/i)
+    const c = construir()
+    expect(c).toMatch(/não reproduziu/)
+    expect(c).toMatch(/Não consegui ver o problema que você contou/)
+    expect(c).toMatch(/Em qual tela ele aparece\?/)
+    expect(c.split('## Quando parar e perguntar')[1]).toMatch(/não reproduziu/)
+    expect(c).toMatch(/não mande consertar o que ninguém viu quebrado/i)
+  })
+
+  test('4. dados e pessoas de verdade: só conta de teste, dado marcado e apagado, nunca apaga, cobra ou avisa gente real', () => {
+    const t = agente('fiscal')
+    expect(t).toMatch(/## Dados e pessoas de verdade/)
+    const p = t.split('## Dados e pessoas de verdade')[1].split('\n## ')[0]
+    for (const re of [/teste-atlas/, /nunca (mude|apague)/i, /"seguro": true/, /conferido até/i, /cobra|cobran/i, /mensagem/i]) expect(p).toMatch(re)
+  })
+
+  test('5. sempre nos dois tamanhos, e o aviso do navegador segue como veio', () => {
+    const t = agente('fiscal')
+    expect(t).toMatch(/--os-dois/)
+    expect(t).toMatch(/AVISO AO DONO/)
+  })
+})

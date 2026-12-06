@@ -52,11 +52,11 @@ test('abre o sistema, faz os passos do cliente e conta o que quebrou (erro na p�
 test('passo que não acha o botão diz qual foi, sem travar', { skip: !acharNavegador() && 'sem Edge/Chrome neste computador' }, async () => {
   const s = await servidor()
   const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-'))
-  fs.writeFileSync(path.join(obra, 'p.json'), JSON.stringify([{ clicar: 'Comprar agora' }]))
+  fs.writeFileSync(path.join(obra, 'p.json'), JSON.stringify([{ clicar: 'Ver detalhes' }]))
   const r = await rodar([`http://127.0.0.1:${s.address().port}/`, '--passos', 'p.json'], obra)
   s.close()
   assert.equal(r.codigo, 0, r.err)
-  assert.match(r.out, /Comprar agora.*NÃO ACHEI/)
+  assert.match(r.out, /Ver detalhes.*NÃO ACHEI/)
 })
 
 test('sem endereço válido, explica e não abre nada', async () => {
@@ -145,4 +145,101 @@ test('navegador existe mas não abriu desta vez: o dono não precisa fazer nada,
   assert.match(aviso, /tento de novo sozinho/)
   assert.ok(!/ECONNREFUSED/.test(aviso))
   assert.match(t, /PARA A LINHA: connect ECONNREFUSED/)
+})
+
+// Revisão do agente fiscal (Luiz, 06/12/2026: "Aprovo os 5 e vamos de opção A", 09h36).
+const semNavFiscal = !acharNavegador() && 'sem Edge/Chrome neste computador'
+const PAGINA_PERIGO = `<!doctype html><html><head><title>Pedidos</title></head><body><p id="s">nada</p>
+<button onclick="document.getElementById('s').textContent='APAGOU'">Apagar pedido</button>
+<button onclick="document.getElementById('s').textContent='ENVIOU'">Enviar lembrete por WhatsApp</button>
+<button onclick="document.getElementById('s').textContent='SALVOU'">Salvar</button></body></html>`
+const servirTexto = (html) => new Promise((ok) => { const s = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(html) }).listen(0, '127.0.0.1', () => ok(s)) })
+
+// 4. O teste roda no banco de verdade do dono: nunca apagar registro real nem mandar cobrança ou mensagem a uma pessoa de verdade.
+test('botão que apaga, cobra ou manda mensagem a alguém: o fiscal PARA antes de clicar e diz por quê; "Salvar" segue normal', { skip: semNavFiscal }, async () => {
+  const s = await servirTexto(PAGINA_PERIGO)
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-'))
+  try {
+    fs.writeFileSync(path.join(obra, 'p.json'), JSON.stringify([{ clicar: 'Apagar pedido' }, { clicar: 'Enviar lembrete por WhatsApp' }, { clicar: 'Salvar' }]))
+    const r = await rodar([`http://127.0.0.1:${s.address().port}/`, '--passos', 'p.json'], obra)
+    assert.match(r.out, /Passo 1: .*PAREI antes de clicar em "Apagar pedido"/)
+    assert.match(r.out, /Passo 2: .*PAREI antes de clicar em "Enviar lembrete por WhatsApp"/)
+    assert.match(r.out, /Passo 3: clicar em "Salvar" → ok/)
+    assert.match(r.out, /SALVOU/)
+    assert.ok(!/APAGOU|ENVIOU/.test(r.out))
+  } finally { s.close() }
+})
+
+test('com "seguro": true (dado que a própria conta de teste criou neste teste), o clique acontece', { skip: semNavFiscal }, async () => {
+  const s = await servirTexto(PAGINA_PERIGO)
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-'))
+  try {
+    fs.writeFileSync(path.join(obra, 'p.json'), JSON.stringify([{ clicar: 'Apagar pedido', seguro: true }]))
+    const r = await rodar([`http://127.0.0.1:${s.address().port}/`, '--passos', 'p.json'], obra)
+    assert.match(r.out, /APAGOU/)
+  } finally { s.close() }
+})
+
+test('quais botões são perigosos: apagar, cobrar e avisar gente de verdade; salvar, entrar, buscar e "Enviar" de formulário, não', () => {
+  const { passoPerigoso } = require(HOOK)
+  for (const t of ['Apagar', 'Excluir cliente', 'Remover item', 'Deletar', 'Pagar agora', 'Cobrar', 'Finalizar compra', 'Enviar lembrete', 'Enviar por WhatsApp', 'Mandar mensagem', 'Disparar e-mails', 'Cancelar agendamento', 'Estornar']) assert.equal(passoPerigoso(t), true, t)
+  for (const t of ['Salvar', 'Entrar', 'Buscar', 'Enviar', 'Cancelar', 'Novo pedido', 'Fechar', 'Agendar', 'Filtrar por pagamento']) assert.equal(passoPerigoso(t), false, t)
+})
+
+// 1. Um comando só: monta o sistema, abre daqui mesmo, faz os passos e fecha. Sem servidor em segundo plano.
+function obraQueMonta() {
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-local-'))
+  fs.writeFileSync(path.join(obra, 'package.json'), JSON.stringify({ name: 'o', private: true, scripts: { build: 'node montar.js' } }))
+  fs.writeFileSync(path.join(obra, 'montar.js'), "const fs=require('fs');fs.mkdirSync('dist/assets',{recursive:true});fs.writeFileSync('dist/index.html','<!doctype html><html><head><title>Obra local</title><script src=\"/assets/a.js\"></script></head><body><h1 id=t>inicio</h1></body></html>');fs.writeFileSync('dist/assets/a.js','document.addEventListener(\"DOMContentLoaded\",()=>{if(location.pathname===\"/agenda\")document.getElementById(\"t\").textContent=\"tela da agenda\"})')")
+  return obra
+}
+test('--local: monta, serve a pasta montada daqui mesmo (com as rotas do sistema) e fecha tudo no fim', { skip: semNavFiscal }, async () => {
+  const obra = obraQueMonta()
+  fs.writeFileSync(path.join(obra, 'p.json'), JSON.stringify([{ ir: '/agenda' }]))
+  const r = await rodar(['--local', '--passos', 'p.json'], obra)
+  assert.equal(r.codigo, 0, r.out + r.err)
+  assert.match(r.out, /Sistema ao vivo: http:\/\/127\.0\.0\.1:\d+/)
+  assert.match(r.out, /Passo 1: ir para \/agenda → ok/)
+  assert.match(r.out, /tela da agenda/)
+  assert.match(r.out, /Erros na página: 0/)
+})
+
+test('--local: se o sistema não monta, diz que é defeito da obra (com o fim da saída) e não abre navegador', async () => {
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-local-'))
+  fs.writeFileSync(path.join(obra, 'package.json'), JSON.stringify({ name: 'o', private: true, scripts: { build: 'node -e "console.error(\'erro TS2304 no arquivo x\');process.exit(1)"' } }))
+  const r = await rodar(['--local'], obra)
+  assert.notEqual(r.codigo, 0)
+  assert.match(r.out, /O sistema não montou/)
+  assert.match(r.out, /TS2304/)
+  assert.ok(!/NÃO DEU PARA ABRIR/.test(r.out))
+})
+
+// 5. Sempre nos dois tamanhos, numa chamada só.
+test('--os-dois: confere no computador e em tela de celular na mesma chamada (monta uma vez só)', { skip: semNavFiscal }, async () => {
+  const obra = obraQueMonta()
+  const r = await rodar(['--local', '--os-dois'], obra)
+  assert.equal(r.codigo, 0, r.out + r.err)
+  assert.equal((r.out.match(/^Sistema ao vivo: /gm) || []).length, 2)
+  assert.equal((r.out.match(/\(tela de celular\)/g) || []).length, 1)
+})
+
+// 2. O "antes" e o "depois" fazem exatamente os mesmos passos.
+test('--pedido: os passos do "antes" ficam guardados e o "depois" repete os mesmos sem precisar escrever de novo', { skip: semNavFiscal }, async () => {
+  const s = await servirTexto(PAGINA_PERIGO)
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-'))
+  try {
+    const url = `http://127.0.0.1:${s.address().port}/`
+    fs.writeFileSync(path.join(obra, 'p.json'), JSON.stringify([{ clicar: 'Salvar' }]))
+    const antes = await rodar([url, '--passos', 'p.json', '--pedido', 'p007', '--momento', 'reproduzir'], obra)
+    assert.match(antes.out, /Passos guardados para o "depois"/)
+    fs.rmSync(path.join(obra, 'p.json'))
+    const depois = await rodar([url, '--pedido', 'p007', '--momento', 'confirmar'], obra)
+    assert.match(depois.out, /Mesmos passos do "antes": sim/)
+    assert.match(depois.out, /Passo 1: clicar em "Salvar" → ok/)
+    fs.writeFileSync(path.join(obra, 'outro.json'), JSON.stringify([{ clicar: 'Buscar' }]))
+    const diferente = await rodar([url, '--passos', 'outro.json', '--pedido', 'p007', '--momento', 'confirmar'], obra)
+    assert.match(diferente.out, /ATENÇÃO: os passos do "depois" são diferentes dos do "antes"/)
+    const semAntes = await rodar([url, '--pedido', '../x', '--momento', 'confirmar'], obra)
+    assert.match(semAntes.out, /pedido inválido/i)
+  } finally { s.close() }
 })

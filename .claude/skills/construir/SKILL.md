@@ -85,7 +85,7 @@ Faça isso sozinho, sem perguntar nada ao cliente e sem esperar aprovação: ele
 5. Registre as decisões em `Notas:` do milestone no PLAN e faça um commit `docs(mN): decisões` quando houver mudança.
 
 ### Etapa 2 — Implementar (subagente + você)
-0. **Milestone "Pós-obra" ou "Correção pela Ajuda"** (algo que o cliente vê no sistema de verdade): antes do implementador, chame o `fiscal` com `reproduzir — Milestone N, pedido posobra/pedidos/pNNN.md`. Ele abre o sistema num navegador de verdade, faz o passo do cliente e devolve o que quebrou, com a causa provável. Passe o resumo dele ao implementador em `Decisões`.
+0. **Milestone "Pós-obra" ou "Correção pela Ajuda"** (algo que o cliente vê no sistema de verdade): antes do implementador, chame o `fiscal` com `reproduzir — Milestone N, pedido posobra/pedidos/pNNN.md`. Ele abre o sistema num navegador de verdade, faz o passo do cliente e devolve o que quebrou, com a causa provável. Passe o resumo dele ao implementador em `Decisões`. **Se ele responder `RESULTADO: não reproduziu`** (fez o caminho do cliente, como o dono e nos dois tamanhos, e funcionou), não mande consertar o que ninguém viu quebrado: pare e pergunte ao dono, com estas palavras: "Não consegui ver o problema que você contou. Fiz o mesmo caminho no computador e no celular e funcionou. Em qual tela ele aparece?", seguidas das opções (uma `OPÇÃO N:` por tela provável do sistema, até 3, com o nome que o dono vê; e a última `OPÇÃO N: Já voltou a funcionar | Fecho este pedido sem mexer em nada | na hora | nada`). Com a tela escolhida, chame o `fiscal` de novo dizendo a tela; com "Já voltou a funcionar", marque o milestone como resolvido sem mudança, com a nota `não reproduziu; o dono confirmou que voltou`.
 1. Chame o subagente `implementador`:
    `Milestone N, branch feat/mN-…. Itens: <lista numerada da etapa 1>. Decisões: <só as deste milestone>.`
    Não cole SPEC, código nem histórico. Ele sabe o que ler.
@@ -170,6 +170,7 @@ No Atlas, o cliente responde tocando num botão. Por isso, sempre que parar para
 - Tempo e consumo são estimativas honestas de quanto aquela opção leva e gasta do Claude do cliente (pelo tamanho do trabalho: arquivos, testes, revisão). Em dúvida, dê uma faixa (`~20 a 40 min`).
 - A recomendada é sempre a que deixa o produto do cliente melhor (fiel ao protótipo e ao que ele pediu, seguro, sem gambiarra), mesmo que leve mais tempo ou gaste mais. Nunca recomende uma opção só por ser mais rápida ou mais barata; o tempo e o consumo estão lá para ele decidir sabendo.
 A escolha volta para você junto com o `/construir` ("O cliente escolheu: …"): siga com ela.
+- o `fiscal` respondeu `não reproduziu` num pedido de conserto (a pergunta e as opções estão na Etapa 2);
 - a papelada respondeu `nome repetido` (o dono escolhe o nome do repositório; as opções vêm prontas do script);
 - a pergunta não tem opção recomendada (ex.: não há PLAN e é preciso saber o próximo bloco);
 - verificação ou CI falham duas vezes seguidas depois de correções;

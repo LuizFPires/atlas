@@ -5,6 +5,9 @@
 //
 // Uso:
 //   node .claude/hooks/ao-vivo.cjs [endereço] [--passos passos.json] [--celular]
+//     --local: monta o sistema da obra e abre daqui mesmo, num comando só (sem servidor em segundo plano). --os-dois: computador e celular.
+//     --pedido pNNN --momento reproduzir|confirmar: o "antes" guarda os passos; o "depois" (sem --passos) repete os mesmos.
+//     Botão que apaga, cobra ou avisa alguém não é clicado, a não ser com "seguro": true no passo (só dado criado pelo teste).
 //     endereço: http(s). Sem ele, usa o endereço no ar (.atlas/no-ar.json) ou a versão de teste (.atlas/teste.json).
 //     passos.json: [{"ir":"https://..."}, {"escrever":{"campo":"placeholder, rótulo ou nome","texto":"..."}},
 //                   {"clicar":"texto do botão ou link"}, {"esperar":2000}, {"print":"nome"}]
@@ -37,6 +40,43 @@ function acharNavegador(env = process.env, plataforma = process.platform, existe
     for (const d of (env.PATH || '').split(':').concat(['/usr/bin', '/usr/local/bin'])) for (const n of ['google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge']) c.push(path.join(d, n))
   }
   return c.find((x) => { try { return existe(x) } catch { return false } }) || null
+}
+
+// Fiscal (06/12/2026): o teste roda no banco de verdade do dono. Botão que apaga, cobra ou manda mensagem a alguém NÃO é clicado,
+// a não ser que o passo traga "seguro": true (só para dado que a própria conta de teste criou neste mesmo teste).
+const RE_PERIGO = /\b(apagar|excluir|deletar|remover|estornar|reembolsar|pagar|cobrar|comprar|finalizar (?:a )?compra|disparar|notificar|mandar (?:um |uma |o |a )?(?:mensagem|e-?mails?|lembrete|sms|whatsapp|cobran[çc]a|aviso)|enviar (?:um |uma |o |a )?(?:mensagem|e-?mails?|lembrete|sms|cobran[çc]a|aviso|convite)|enviar (?:por|pelo|no) (?:whatsapp|e-?mail|sms)|cancelar (?:o |a )?(?:agendamento|pedido|assinatura|plano|reserva|consulta|hor[áa]rio))(?![\wÀ-ÿ])/i
+const passoPerigoso = (texto) => RE_PERIGO.test(String(texto || ''))
+
+/** Serve uma pasta montada (dist) daqui mesmo, com as rotas do sistema caindo no index.html. Sem processo em segundo plano. */
+function servirPasta(dir) {
+  const http = require('node:http')
+  const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.map': 'application/json', '.txt': 'text/plain; charset=utf-8' }
+  const raiz = fs.realpathSync(dir)
+  return new Promise((ok, nao) => {
+    const sv = http.createServer((req, res) => {
+      let rel = '/'
+      try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname) } catch { rel = '/' }
+      let arq = path.join(raiz, path.normalize(rel).replace(/^([/\\]|\.\.)+/, ''))
+      const dentro = (x) => { try { const r = fs.realpathSync(x); return (r === raiz || r.startsWith(raiz + path.sep)) && fs.statSync(r).isFile() } catch { return false } }
+      if (!dentro(arq) || /(^|[/\\])\.[^/\\]/.test(path.relative(raiz, arq))) arq = path.join(raiz, 'index.html') // rota do sistema (ou fora da pasta): a página inicial
+      if (!dentro(arq)) { res.writeHead(404); res.end('nao achei'); return }
+      res.writeHead(200, { 'content-type': TIPOS[path.extname(arq).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store' })
+      fs.createReadStream(arq).pipe(res)
+    })
+    sv.on('error', nao)
+    sv.listen(0, '127.0.0.1', () => ok({ sv, url: `http://127.0.0.1:${sv.address().port}` }))
+  })
+}
+
+/** Monta o sistema da obra (npm run build). { ok, pasta } ou { ok: false, saida }. Obra sem montagem (página pura): serve a raiz. */
+function montarObra(cwd) {
+  let temBuild = false
+  try { temBuild = !!JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf8')).scripts.build } catch { temBuild = false }
+  if (!temBuild) return fs.existsSync(path.join(cwd, 'index.html')) ? { ok: true, pasta: cwd } : { ok: false, saida: 'A obra não tem "npm run build" nem index.html na raiz.' }
+  const win = process.platform === 'win32'
+  const r = require('node:child_process').spawnSync(win ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd, encoding: 'utf8', timeout: 300000, maxBuffer: 20_000_000, shell: win })
+  if (r.status !== 0) return { ok: false, saida: `${r.stdout || ''}\n${r.stderr || ''}`.trim().slice(-900) }
+  return fs.existsSync(path.join(cwd, 'dist', 'index.html')) ? { ok: true, pasta: path.join(cwd, 'dist') } : { ok: false, saida: 'Montou, mas não achei dist/index.html.' }
 }
 
 function lerJson(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')) } catch { return null } }
@@ -185,7 +225,14 @@ async function vistoriaComContas(endereco, passos, { celular, navegador, contas,
     await carregar(endereco)
     for (const [i, p] of passos.slice(0, 30).entries()) {
       let ok = true; let desc = ''
-      if (p.ir) { desc = `ir para ${p.ir}`; if (enderecoValido(p.ir)) await carregar(p.ir); else ok = false }
+      let parou = false
+      if (p.ir) {
+        desc = `ir para ${p.ir}`
+        // caminho do próprio sistema ("/agenda") vale junto do endereço que está sendo testado
+        const alvo = typeof p.ir === 'string' && /^\/[^/\\]/.test(p.ir) ? new URL(p.ir, endereco).href : p.ir
+        if (enderecoValido(alvo)) await carregar(alvo); else ok = false
+      }
+      else if (p.clicar && p.seguro !== true && passoPerigoso(p.clicar)) { desc = `PAREI antes de clicar em "${p.clicar}"`; ok = false; parou = true }
       else if (p.clicar) { desc = `clicar em "${p.clicar}"`; ok = await avaliar(`window.__atlasClicar(${JSON.stringify(String(p.clicar))})`) }
       else if (p.escrever) {
         const campo = String(p.escrever.campo)
@@ -201,7 +248,7 @@ async function vistoriaComContas(endereco, passos, { celular, navegador, contas,
       else if (p.esperar) { desc = `esperar ${Math.min(Number(p.esperar) || 0, 15000)} ms`; await esperar(Math.min(Number(p.esperar) || 0, 15000)) }
       else if (p.print) { desc = `print "${p.print}"`; await tirar(p.print) }
       else { desc = `passo ${i + 1} desconhecido`; ok = false }
-      feitos.push({ passo: i + 1, desc, ok: !!ok })
+      feitos.push({ passo: i + 1, desc, ok: !!ok, ...(parou ? { parou: true } : {}) })
       if (!p.esperar && !p.print) { await esperar(1200); await avaliar(AJUDANTES) }
     }
     await esperar(800)
@@ -216,7 +263,7 @@ async function vistoriaComContas(endereco, passos, { celular, navegador, contas,
 function resumo({ rel, pastaRel }) {
   const l = [`Sistema ao vivo: ${rel.endereco}${rel.celular ? ' (tela de celular)' : ''}`]
   if (rel.semConta) l.push(`Conta de teste: não deu para criar. ${rel.semConta} Siga sem as telas com login e anote isso; nunca peça login ao cliente.`)
-  for (const p of rel.passos) l.push(`- Passo ${p.passo}: ${p.desc} → ${p.ok ? 'ok' : 'NÃO ACHEI o que fazer (confira o texto do botão ou do campo)'}`)
+  for (const p of rel.passos) l.push(`- Passo ${p.passo}: ${p.desc} → ${p.ok ? 'ok' : p.parou ? 'não cliquei: esse botão pode apagar um registro, cobrar ou avisar uma pessoa de verdade. Diga "conferido até aqui" no resultado' : 'NÃO ACHEI o que fazer (confira o texto do botão ou do campo)'}`)
   l.push(`Erros na página: ${rel.errosNaPagina.length}`, ...rel.errosNaPagina.slice(0, 10).map((e) => `  · ${e}`))
   l.push(`Chamadas com erro: ${rel.chamadasComErro.length}`, ...rel.chamadasComErro.slice(0, 10).map((e) => `  · ${e}`))
   l.push(`Imagens que não carregaram: ${rel.imagensQuebradas.length}`, ...rel.imagensQuebradas.slice(0, 5).map((e) => `  · ${corta(e, 200)}`))
@@ -237,32 +284,62 @@ function avisoDeNaoAbriu(e) {
 }
 
 async function main(argv) {
-  const iP = argv.indexOf('--passos')
-  const arqPassos = iP > -1 ? argv[iP + 1] : null
-  const celular = argv.includes('--celular')
-  const pos = argv.filter((a, i) => !a.startsWith('--') && !(iP > -1 && i === iP + 1)) // sem --passos, o 1º argumento é o endereço
-  const endereco = pos[0] || enderecoDaObra()
-  if (!endereco || !enderecoValido(endereco)) {
-    console.log('Sem endereço válido (só http ou https). Passe o endereço do sistema (versão de teste, endereço no ar ou http://localhost:<porta> com o sistema rodando).')
-    process.exitCode = 2; return
-  }
+  const valorDe = (nome) => { const i = argv.indexOf(nome); return i > -1 ? argv[i + 1] : null }
+  const COM_VALOR = ['--passos', '--pedido', '--momento']
+  const arqPassos = valorDe('--passos')
+  const pedido = valorDe('--pedido')
+  const momento = valorDe('--momento')
+  const local = argv.includes('--local')
+  const tamanhos = argv.includes('--os-dois') ? [false, true] : [argv.includes('--celular')]
+  const pos = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && COM_VALOR.includes(argv[i - 1]))) // o 1º argumento solto é o endereço
+  if (pedido !== null && !/^p\d{1,6}$/i.test(String(pedido))) { console.log('Pedido inválido: use o número do pedido (ex.: --pedido p007).'); process.exitCode = 2; return }
   let passos = []
   if (arqPassos) {
     const j = lerJson(path.resolve(RAIZ, arqPassos))
     if (!Array.isArray(j)) { console.log(`Não consegui ler os passos em ${arqPassos} (precisa ser uma lista em JSON).`); process.exitCode = 2; return }
     passos = j
   }
-  // Sistema rodando neste computador (npm run preview em segundo plano): espera o endereço responder, sem "sleep" (até 60 s).
-  if (/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(endereco)) {
-    const fim = Date.now() + 60_000
-    let pronto = false
-    while (!pronto && Date.now() < fim) { try { await fetch(endereco, { signal: AbortSignal.timeout(3000) }); pronto = true } catch { await new Promise((r) => setTimeout(r, 1000)) } }
-    if (!pronto) { console.log(`O sistema não respondeu em ${endereco} depois de 60 s. Confira se "npm run preview" está rodando em segundo plano (ferramenta do Bash, run_in_background) e a porta.`); process.exitCode = 1; return }
+  // O "antes" e o "depois" de um pedido fazem exatamente os mesmos passos (fiscal, 06/12/2026).
+  const avisosDosPassos = []
+  if (pedido) {
+    const guardado = path.join(RAIZ, '.atlas', 'ao-vivo', `passos-${String(pedido).toLowerCase()}.json`)
+    if (momento === 'reproduzir' && arqPassos) {
+      try { fs.mkdirSync(path.dirname(guardado), { recursive: true }); fs.writeFileSync(guardado, JSON.stringify(passos, null, 2) + '\n'); avisosDosPassos.push(`Passos guardados para o "depois" (${path.relative(RAIZ, guardado)}).`) } catch { /* sem disco: o depois escreve de novo */ }
+    } else if (momento === 'confirmar') {
+      const antes = lerJson(guardado)
+      if (Array.isArray(antes)) {
+        if (!arqPassos) { passos = antes; avisosDosPassos.push('Mesmos passos do "antes": sim') }
+        else if (JSON.stringify(antes) === JSON.stringify(passos)) avisosDosPassos.push('Mesmos passos do "antes": sim')
+        else avisosDosPassos.push('ATENÇÃO: os passos do "depois" são diferentes dos do "antes". O certo é repetir os mesmos (rode sem --passos); se mudou de propósito, diga por quê no resultado.')
+      } else avisosDosPassos.push('Não achei os passos do "antes" deste pedido: escreva os passos e diga isso no resultado.')
+    }
   }
-  try { console.log(resumo(await vistoria(endereco, passos, { celular }))) } catch (e) {
-    console.log(avisoDeNaoAbriu(e)); process.exitCode = 1
+  // --local: monta o sistema e serve daqui mesmo, num comando só (sem servidor em segundo plano, sem pkill).
+  let servidor = null
+  let endereco = pos[0] || (local ? null : enderecoDaObra())
+  if (local) {
+    const m = montarObra(RAIZ)
+    if (!m.ok) { console.log(`O sistema não montou: isso é defeito da obra, não do navegador. Fim da saída:\n${m.saida}`); process.exitCode = 1; return }
+    try { servidor = await servirPasta(m.pasta); endereco = servidor.url } catch (e) { console.log(`Não consegui abrir o sistema neste computador: ${corta(e && e.message, 200)}`); process.exitCode = 1; return }
   }
+  try {
+    if (!endereco || !enderecoValido(endereco)) {
+      console.log('Sem endereço válido (só http ou https). Passe o endereço do sistema (endereço no ar), ou use --local para testar o sistema deste computador.')
+      process.exitCode = 2; return
+    }
+    // Endereço deste computador que ainda está subindo: espera responder, sem "sleep" (até 60 s).
+    if (!servidor && /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(endereco)) {
+      const fim = Date.now() + 60_000
+      let pronto = false
+      while (!pronto && Date.now() < fim) { try { await fetch(endereco, { signal: AbortSignal.timeout(3000) }); pronto = true } catch { await new Promise((r) => setTimeout(r, 1000)) } }
+      if (!pronto) { console.log(`O sistema não respondeu em ${endereco} depois de 60 s. Use --local: ele monta e abre o sistema sozinho.`); process.exitCode = 1; return }
+    }
+    for (const a of avisosDosPassos) console.log(a)
+    for (const celular of tamanhos) {
+      try { console.log(resumo(await vistoria(endereco, passos, { celular }))) } catch (e) { console.log(avisoDeNaoAbriu(e)); process.exitCode = 1; break }
+    }
+  } finally { if (servidor) servidor.sv.close() }
 }
 
 if (require.main === module) main(process.argv.slice(2))
-module.exports = { acharNavegador, vistoria, resumo, papeisDosPassos, avisoDeNaoAbriu }
+module.exports = { acharNavegador, vistoria, resumo, papeisDosPassos, avisoDeNaoAbriu, passoPerigoso, servirPasta, montarObra }
