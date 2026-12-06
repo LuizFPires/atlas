@@ -33,6 +33,8 @@ export function PaginaVendas({ obra, gateway, vendas, onGuia, intervaloMs = 15_0
   const [aviso, setAviso] = useState('')
   const area = useRef<HTMLDivElement>(null)
   const gw = NOME_GW[gateway]
+  // Conta já ligada em "Contas" (mesmo gateway): a tela não pede a chave de novo.
+  const ligada = e?.chaveLigada ?? { teste: false, real: false }
 
   useEffect(() => {
     let vivo = true
@@ -120,12 +122,18 @@ export function PaginaVendas({ obra, gateway, vendas, onGuia, intervaloMs = 15_0
           <section className="at-noar__card at-noar__card--cheio">
             <span className="at-noar__rot at-noar__rot--lime">ANTES DE ABRIR · UMA COMPRA DE TESTE</span>
             <span className="at-noar__txt">O Incorporador constrói a página aprovada e liga a cobrança no modo de teste do {gw}. Depois o Atlas compra como um cliente, sem dinheiro de verdade: pagou → a conta é criada → o acesso chega no e-mail.</span>
-            <button type="button" className="at-lojas__guia" onClick={() => onGuia(guiaChaveGateway(gateway, 'teste'))}>Pegar a chave de teste do {gw} (passo a passo) →</button>
-            <span className="at-lojas__campo">
-              <input aria-label={`Chave de teste do ${gw}`} placeholder={gateway === 'stripe' ? 'sk_test_…' : '$aact_hmlg_…'} value={chaveTeste} onChange={(x) => setChaveTeste(x.target.value)} autoComplete="off" spellCheck={false} />
-            </span>
-            <button type="button" className="at-noar__prim" disabled={ocupado || !chaveTeste.trim()} onClick={() => void fazer(() => vendas.aprovar(obra.pasta, chaveTeste), () => setChaveTeste(''))}>Construir e testar</button>
-            <span className="at-noar__nota">A chave vai direto para o servidor do seu sistema. O Atlas não guarda nenhuma cópia.</span>
+            {ligada.teste ? (
+              <span className="at-noar__txt">Vou usar a conta do {gw} que você já ligou em "Contas", no modo de teste. Não precisa colar a chave de novo.</span>
+            ) : (
+              <>
+                <button type="button" className="at-lojas__guia" onClick={() => onGuia(guiaChaveGateway(gateway, 'teste'))}>Pegar a chave de teste do {gw} (passo a passo) →</button>
+                <span className="at-lojas__campo">
+                  <input aria-label={`Chave de teste do ${gw}`} placeholder={gateway === 'stripe' ? 'sk_test_…' : '$aact_hmlg_…'} value={chaveTeste} onChange={(x) => setChaveTeste(x.target.value)} autoComplete="off" spellCheck={false} />
+                </span>
+              </>
+            )}
+            <button type="button" className="at-noar__prim" disabled={ocupado || (!ligada.teste && !chaveTeste.trim())} onClick={() => void fazer(() => vendas.aprovar(obra.pasta, ligada.teste ? '' : chaveTeste), () => setChaveTeste(''))}>Construir e testar</button>
+            <span className="at-noar__nota">{ligada.teste ? 'É a mesma chave de teste que já está guardada neste computador. Ela vai direto para o servidor do seu sistema.' : 'A chave vai direto para o servidor do seu sistema. O Atlas não guarda nenhuma cópia.'}</span>
             <button type="button" className="at-noar__sec" onClick={() => setAprovando(false)}>Voltar a marcar</button>
             {aviso && <p className="at-noar__nota" role="alert">{aviso}</p>}
           </section>
@@ -147,11 +155,17 @@ export function PaginaVendas({ obra, gateway, vendas, onGuia, intervaloMs = 15_0
             {e.fase === 'teste-ok' && (
               <>
                 <span className="at-noar__txt">Agora é com a chave de verdade: a partir daí, as compras cobram de verdade e o dinheiro cai na sua conta do {gw}.</span>
-                <button type="button" className="at-lojas__guia" onClick={() => onGuia(guiaChaveGateway(gateway, 'real'))}>Pegar a chave de verdade do {gw} (passo a passo) →</button>
-                <span className="at-lojas__campo">
-                  <input aria-label={`Chave de verdade do ${gw}`} placeholder={gateway === 'stripe' ? 'sk_live_…' : '$aact_prod_…'} value={chaveReal} onChange={(x) => setChaveReal(x.target.value)} autoComplete="off" spellCheck={false} />
-                </span>
-                <button type="button" className="at-noar__prim" disabled={ocupado || !chaveReal.trim()} onClick={() => void fazer(() => vendas.abrir(obra.pasta, chaveReal), () => setChaveReal(''))}>Abrir as vendas →</button>
+                {ligada.real ? (
+                  <span className="at-noar__txt">Vou usar a conta do {gw} que você já ligou em "Contas", agora de verdade. Não precisa colar a chave de novo.</span>
+                ) : (
+                  <>
+                    <button type="button" className="at-lojas__guia" onClick={() => onGuia(guiaChaveGateway(gateway, 'real'))}>Pegar a chave de verdade do {gw} (passo a passo) →</button>
+                    <span className="at-lojas__campo">
+                      <input aria-label={`Chave de verdade do ${gw}`} placeholder={gateway === 'stripe' ? 'sk_live_…' : '$aact_prod_…'} value={chaveReal} onChange={(x) => setChaveReal(x.target.value)} autoComplete="off" spellCheck={false} />
+                    </span>
+                  </>
+                )}
+                <button type="button" className="at-noar__prim" disabled={ocupado || (!ligada.real && !chaveReal.trim())} onClick={() => void fazer(() => vendas.abrir(obra.pasta, ligada.real ? '' : chaveReal), () => setChaveReal(''))}>Abrir as vendas →</button>
               </>
             )}
             {aviso && <p className="at-noar__nota" role="alert">{aviso}</p>}

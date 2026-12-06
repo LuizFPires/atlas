@@ -350,6 +350,8 @@ const lancamento = require('./adaptadores/lancamento.cjs').criarLancamento({
 // Página de vendas (M61): protótipo com marcações (Claude só leitor); a chave do gateway vai direto à Vercel do cliente.
 const paginaVendas = require('./adaptadores/pagina-vendas.cjs').criarPaginaVendas({
   raiz: obras.raiz(), cofre,
+  // A conta de pagamento que o dono já ligou em "Contas": se servir (mesmo gateway e modo), o lançamento não pede a chave de novo.
+  chaveDeContas: () => cofre.ler(require('./adaptadores/pagamento-obra.cjs').CHAVE_PAGAMENTO),
   perguntar: (pasta, pedido) => disparoLeve.perguntar(String(pasta), pedido),
   vercel: (args, o = {}) => contasCli.rodarFerramentaTentando('vercel', args, o),
   pedirConstrucao: async (pasta, texto) => { await garantirObra(String(pasta)); return posobra.executar(String(pasta), { tipo: 'mudar', texto }, { entendi: 'Você aprovou a página de vendas. Vou:', passos: ['Construir a página aprovada com o visual do app', 'Ligar a cobrança na sua conta, em modo de teste', 'Fazer uma compra de teste de ponta a ponta'], minutos: 90 }) },

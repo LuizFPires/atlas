@@ -18,6 +18,7 @@ const fs = require('node:fs')
 const crypto = require('node:crypto')
 const { caminhoSeguro } = require('../seguro.cjs')
 const { pastaAtlas, pastaDaObra, gravarAtomico, lerJson, lerTexto } = require('./obra-fs.cjs')
+const { conferirVenda } = require('./venda-conferir.cjs')
 const { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, extrairJson, garantirSubpasta } = require('./projeto-comum.cjs')
 
 const MAX_HTML = 300_000
@@ -54,14 +55,14 @@ const PEDIDO_SINDICO = [
 
 /** deps: raiz, perguntar(pasta, pedido) (Claude só leitor), vercel(args,{cwd,entrada}), pedirConstrucao(pasta, texto), linhaRodando(pasta),
  *  testar(url, token) -> {ok, etapas, erro?, naoPronto?}, esperar(ms), gerarToken() */
-function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRodando = () => false, testar, resumo = async () => null, cofre = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), gerarToken = () => crypto.randomBytes(32).toString('base64url'), tentativasTeste = 30 }) {
+function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRodando = () => false, testar, resumo = async () => null, cofre = null, chaveDeContas = async () => null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), gerarToken = () => crypto.randomBytes(32).toString('base64url'), tentativasTeste = 30 }) {
   const trabalhos = new Map()
   const arqEstado = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'vendas.json')
   const lerEstado = (pasta) => {
     let j = null
     try { j = lerJson(arqEstado(pasta)) } catch { j = null }
     const o = j && typeof j === 'object' ? j : {}
-    return { painel: PAINEL.includes(o.painel) ? o.painel : 'nada', fase: FASES.includes(o.fase) ? o.fase : 'nada', etapas: Array.isArray(o.etapas) ? o.etapas.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)).slice(0, 10) : [], erro: typeof o.erro === 'string' ? o.erro.slice(0, 200) : null }
+    return { painel: PAINEL.includes(o.painel) ? o.painel : 'nada', fase: FASES.includes(o.fase) ? o.fase : 'nada', etapas: Array.isArray(o.etapas) ? o.etapas.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)).slice(0, 10) : [], erro: typeof o.erro === 'string' ? o.erro.slice(0, 500) : null }
   }
   const gravarEstado = (pasta, m) => { pastaAtlas(raiz, String(pasta)); gravarAtomico(arqEstado(pasta), JSON.stringify({ versao: 1, ...lerEstado(pasta), ...m }) + '\n') }
   const dirVersao = (pasta, n) => caminhoSeguro(raiz, String(pasta), 'vendas', 'versoes', `v${String(n).padStart(3, '0')}`)
@@ -89,6 +90,7 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
     try { j = lerJson(caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')) } catch { j = null }
     return j && typeof j.endereco === 'string' && /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(j.endereco) ? j.endereco : null
   }
+  const leiaInteiro = (pasta, ...p) => { try { return lerTexto(caminhoSeguro(raiz, String(pasta), ...p)).slice(0, MAX_HTML) } catch { return '' } }
   const leia = (pasta, ...p) => { try { return lerTexto(caminhoSeguro(raiz, String(pasta), ...p)).slice(0, 20_000) } catch { return '' } }
 
   function gravarVersao(pasta, html, resumo) {
@@ -107,6 +109,17 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
   const chaveCodigo = (pasta) => `vendas/codigo/${pasta}`
   const codigo = async (pasta) => { if (!cofre) return null; try { const v = await cofre.ler(chaveCodigo(pasta)); return typeof v === 'string' && v ? v : null } catch { return null } }
 
+  // A chave que o dono JÁ ligou em "Contas" (cofre deste computador). Só serve se for do gateway escolhido e do modo pedido.
+  const chaveLigadaDe = async (pasta, modo) => {
+    const gw = lancamento(pasta)
+    let k = null
+    try { k = await chaveDeContas() } catch { k = null }
+    k = typeof k === 'string' ? k.trim() : ''
+    return gw && chaveValida(gw, modo, k) ? k : null
+  }
+  const ver = async (pasta) => ({ ...publico(pasta), chaveLigada: { teste: !!(await chaveLigadaDe(pasta, 'teste')), real: !!(await chaveLigadaDe(pasta, 'real')) } })
+  const esperarALinha = async (pasta) => { await esperar(15_000); for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000) }
+
   async function pedir(pasta, texto) {
     const r = extrairJson(await perguntar(String(pasta), texto))
     if (!r || typeof r.html !== 'string') throw new Error('pagina-invalida')
@@ -118,8 +131,18 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
     try {
       gravarEstado(pasta, { fase: 'construindo', etapas: [], erro: null })
       await pedirConstrucao(pasta, PEDIDO_INCORPORADOR(gw))
-      await esperar(15_000)
-      for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000)
+      await esperarALinha(pasta)
+      // Conferência por código ANTES da compra de teste (06/12/2026): separa por empresa, termos, privacidade, /vendas, preço igual
+      // ao da página aprovada, aviso de pagamento com assinatura. Faltou algo: a linha corrige UMA vez; continuou, frase pronta.
+      const aprovada = leiaInteiro(pasta, 'vendas', 'aprovada.html')
+      const conferir = () => { try { return conferirVenda(pastaDaObra(raiz, pasta), { html: aprovada, gateway: gw }) } catch { return { bloqueia: [], dono: [] } } }
+      let c = conferir()
+      if (c.bloqueia.length) {
+        await pedirConstrucao(pasta, `Corrija antes da compra de teste (siga o agente incorporador). O Atlas conferiu e achou: ${c.bloqueia.map((x, i) => `${i + 1}) ${x}`).join(' ')}`)
+        await esperarALinha(pasta)
+        c = conferir()
+        if (c.bloqueia.length) { gravarEstado(pasta, { fase: 'teste-falhou', etapas: [], erro: `O sistema ainda não está pronto para vender: ${c.dono.slice(0, 3).join('; ')}.` }); return }
+      }
       gravarEstado(pasta, { fase: 'testando' })
       const token = trabalhos.get(`${pasta}:token`)
       const url = `${site(pasta)}/api/vendas/compra-teste`
@@ -140,7 +163,7 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
   }
 
   return {
-    async estado(pasta) { pastaDaObra(raiz, String(pasta)); return publico(pasta) },
+    async estado(pasta) { pastaDaObra(raiz, String(pasta)); return ver(pasta) },
     async desenhar(pasta, obraNome) {
       pastaDaObra(raiz, String(pasta))
       const gw = lancamento(pasta)
@@ -154,7 +177,7 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
       ].join('\n')
       const r = await pedir(pasta, pedido)
       gravarVersao(pasta, r.html, r.resumo)
-      return publico(pasta)
+      return ver(pasta)
     },
     async ajustar(pasta, marcacoes) {
       pastaDaObra(raiz, String(pasta))
@@ -175,7 +198,7 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
       ].join('\n')
       const r = await pedir(pasta, pedido)
       gravarVersao(pasta, r.html, r.resumo)
-      return publico(pasta)
+      return ver(pasta)
     },
     /** "Aprovar e publicar": a chave de TESTE vai para a Vercel; o Incorporador constrói; o Atlas faz a compra de teste. Não espera. */
     async aprovar(pasta, chaveTeste) {
@@ -185,10 +208,12 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
       const a = atual(pasta)
       if (!gw || !a) throw new Error('sem-pagina')
       if (!site(pasta)) throw new Error('obra-fora-do-ar')
-      if (!chaveValida(gw, 'teste', String(chaveTeste || '').trim())) throw new Error('chave-invalida')
+      // Sem chave digitada: vale a que o dono já ligou em "Contas", se for de teste e do mesmo gateway (não cola duas vezes).
+      chaveTeste = String(chaveTeste || '').trim() || (await chaveLigadaDe(pasta, 'teste')) || ''
+      if (!chaveValida(gw, 'teste', chaveTeste)) throw new Error('chave-invalida')
       if (trabalhos.has(pasta)) throw new Error('ja-construindo')
       const token = gerarToken()
-      await porNaVercel(pasta, VARS[gw].chave, String(chaveTeste).trim())
+      await porNaVercel(pasta, VARS[gw].chave, chaveTeste)
       if (VARS[gw].ambiente) await porNaVercel(pasta, VARS[gw].ambiente, 'sandbox')
       await porNaVercel(pasta, 'ATLAS_TESTE_TOKEN', token)
       // O código do Atlas (não é chave de pagamento) fica no cofre para o resumo do painel do dono (M62).
@@ -198,23 +223,24 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
       trabalhos.set(`${pasta}:token`, token)
       const p = construirETestar(pasta).finally(() => trabalhos.delete(pasta))
       trabalhos.set(pasta, p)
-      return publico(pasta)
+      return ver(pasta)
     },
     /** Abrir as vendas de verdade: só com a compra de teste ok. */
     async abrir(pasta, chaveReal) {
       pasta = String(pasta)
       const gw = lancamento(pasta)
       if (lerEstado(pasta).fase !== 'teste-ok' && lerEstado(pasta).fase !== 'aberta') throw new Error('teste-nao-passou')
-      if (!gw || !chaveValida(gw, 'real', String(chaveReal || '').trim())) throw new Error('chave-invalida')
+      chaveReal = String(chaveReal || '').trim() || (await chaveLigadaDe(pasta, 'real')) || ''
+      if (!gw || !chaveValida(gw, 'real', chaveReal)) throw new Error('chave-invalida')
       gravarEstado(pasta, { fase: 'abrindo' })
       try {
-        await porNaVercel(pasta, VARS[gw].chave, String(chaveReal).trim())
+        await porNaVercel(pasta, VARS[gw].chave, chaveReal)
         if (VARS[gw].ambiente) await porNaVercel(pasta, VARS[gw].ambiente, 'producao')
         const d = await vercel(['deploy', '--prod', '--yes'], { cwd: pastaDaObra(raiz, pasta), timeoutMs: 900_000 })
         if (d.codigo !== 0) throw new Error('vercel-deploy')
       } catch (e) { gravarEstado(pasta, { fase: 'teste-ok', erro: 'não consegui abrir as vendas agora' }); throw e }
       gravarEstado(pasta, { fase: 'aberta', erro: null })
-      return publico(pasta)
+      return ver(pasta)
     },
     /** M62: o painel do dono (Síndico), no sistema do cliente. Só com as vendas abertas. Não espera. */
     async montarPainel(pasta) {
@@ -234,7 +260,7 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
         } catch { gravarEstado(pasta, { painel: 'erro' }) }
       })().finally(() => trabalhos.delete(pasta))
       trabalhos.set(pasta, p)
-      return publico(pasta)
+      return ver(pasta)
     },
     /** Os números do topo, lidos do sistema do cliente (sem nome de ninguém). null = sem painel ou sem resposta: nunca inventa. */
     async numeros(pasta) {

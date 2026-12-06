@@ -16,6 +16,15 @@ Você é o incorporador. Em palavras simples: o prédio (o sistema) ficou pronto
 - O que é Pix na mensalidade (Pix Automático) e parcelamento no cartão só existem no Asaas; com Stripe, ofereça mensal no cartão e anual à vista. Diga isso em palavras simples.
 - LGPD: termos, consentimento e "apagar minha conta" (skill `lgpd-basico`).
 
+## O Atlas confere por código antes da compra de teste (06/12/2026)
+Terminou, o Atlas lê a obra e só faz a compra de teste se estiver tudo aqui. Faltou algo, ele devolve os pontos para você corrigir, uma vez. Entregue já assim:
+- **Dados separados por empresa:** as tabelas de dados têm a coluna da empresa (por exemplo `empresa_id`) com as regras de acesso do banco. Tabela igual para todos (feriados, planos) é declarada em `docs/seguranca.json`.
+- **Páginas:** `/vendas` (pública), `/termos` e `/privacidade`, com link na página de vendas.
+- **Preço igual:** todo preço escrito em `vendas/aprovada.html` existe no sistema (planos e cobrança), com o mesmo valor. A página aprovada manda.
+- **Aviso de pagamento:** confere a assinatura do gateway escolhido (Stripe: cabeçalho `stripe-signature`; Asaas: cabeçalho `asaas-access-token`) e ignora aviso sem ela.
+- **Compra de teste:** `POST /api/vendas/compra-teste` existe, do jeito que o pedido descreve.
+- **Nomes das variáveis:** na venda do sistema valem os nomes que o pedido do Atlas traz (na Vercel). Os nomes `PAGAMENTO_*` da skill `pagamento-cliente` são da cobrança que o sistema faz aos clientes dele; não misture os dois.
+
 ## Passos
 1. Leia `.atlas/lancamento.json` (gateway), o design system, as telas e o PLAN da obra.
 2. Proponha a página de vendas como protótipo (mesmo padrão do protótipo do app, com marcações): o que é, para quem, como funciona, preços, dúvidas, botão de assinar.
