@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// Conferência do acabamento por máquina, sem IA (Luiz, 06/12/2026, revisão do agente qa).
+// O que uma busca acha não gasta o inspetor: valor de aparência solto no código (cor, tamanho de letra) e regra do projeto
+// (R1, R2…) que a etapa construiu sem um teste com o número dela. Também diz se a etapa mexeu em tela.
+// Uso: node .claude/hooks/qa-auto.cjs <base> [--milestone N]     (ex.: main --milestone 2)
+//   qa-auto: limpo. tela: não mexeu
+//   qa-auto: 2 achados … [aparência] arquivo:linha — valor solto: …   [média] regra R4 sem teste …
+'use strict'
+const fs = require('node:fs')
+const path = require('node:path')
+const cp = require('node:child_process')
+
+const RE_TESTE = /\.(test|spec|teste)\.[cm]?[jt]sx?$|(^|\/)(tests?|__tests__|e2e)\//i
+const RE_FORA = /(^|\/)(prototipo|docs|node_modules|dist|\.atlas|\.github)\/|(^|\/)(tokens|design-system[^/]*)\.[a-z]+$|\.(md|txt|json|svg|png|jpe?g|webp|gif|ico|lock|ya?ml)$/i
+const RE_ESTILO = /\.(css|scss|sass|less)$/i
+const RE_TELA_EM_CODIGO = /\.([jt]sx|vue|svelte|html)$/i
+const RE_VALOR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\(|font-size\s*:\s*\d|fontSize\s*:\s*['"]?\d/
+const RE_FALA_DE_APARENCIA = /color|background|border|fill|stroke|shadow|font-?size/i
+const MAXIMO = 30
+
+/** Linhas ACRESCENTADAS com cor ou tamanho de letra escritos direto, fora do arquivo das variáveis. [{ arquivo, linha, trecho }] */
+function aparenciaSolta(diff) {
+  const achados = []
+  let arquivo = null
+  let linha = 0
+  for (const l of String(diff || '').split(/\r?\n/)) {
+    if (l.startsWith('+++ ')) { arquivo = l.slice(4).replace(/^b\//, '').trim(); continue }
+    if (l.startsWith('--- ') || l.startsWith('diff --git')) continue
+    const h = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l)
+    if (h) { linha = Number(h[1]); continue }
+    if (!arquivo || arquivo === '/dev/null') continue
+    if (l.startsWith('-')) continue
+    const n = linha++
+    if (!l.startsWith('+')) continue
+    if (RE_FORA.test(arquivo) || RE_TESTE.test(arquivo)) continue
+    const texto = l.slice(1).replace(/--[\w-]+\s*:[^;{}]*;?/g, ' ') // definir uma variável não é usar valor solto
+    const estilo = RE_ESTILO.test(arquivo)
+    if (!estilo && !RE_TELA_EM_CODIGO.test(arquivo)) continue
+    if (!RE_VALOR.test(texto)) continue
+    if (!estilo && !RE_FALA_DE_APARENCIA.test(texto)) continue
+    if (achados.length < MAXIMO) achados.push({ arquivo, linha: n, trecho: l.slice(1).trim().slice(0, 90) })
+  }
+  return achados
+}
+
+const numerosDeRegra = (t) => [...String(t || '').matchAll(/\bR(\d{1,3})\b/g)].map((m) => Number(m[1]))
+
+/** Regras citadas nas tarefas da etapa ou no código acrescentado, sem nenhum teste que traga o número delas. ['R4', 'R12'] */
+function regrasSemTeste({ diff = '', tarefas = '', testes = [] } = {}) {
+  const citadas = new Set(numerosDeRegra(tarefas))
+  let arquivo = null
+  for (const l of String(diff).split(/\r?\n/)) {
+    if (l.startsWith('+++ ')) { arquivo = l.slice(4).replace(/^b\//, '').trim(); continue }
+    if (!l.startsWith('+') || !arquivo || RE_TESTE.test(arquivo) || /\.(md|txt)$/i.test(arquivo)) continue
+    for (const n of numerosDeRegra(l)) citadas.add(n)
+  }
+  const testadas = new Set(testes.flatMap((t) => numerosDeRegra(t)))
+  return [...citadas].filter((n) => !testadas.has(n)).sort((a, b) => a - b).map((n) => `R${n}`)
+}
+
+/** Os arquivos de tela que a etapa mudou (é o que manda abrir o sistema de verdade). */
+function telasDoDiff(arquivos) {
+  return (arquivos || []).map((a) => String(a).trim().split(path.sep).join('/')).filter((a) => a && !RE_TESTE.test(a) && !/(^|\/)(prototipo|docs)\//i.test(a) && (RE_ESTILO.test(a) || RE_TELA_EM_CODIGO.test(a)))
+}
+
+function resumo({ aparencia = [], regras = [], telas = [] }) {
+  const tela = `tela: ${telas.length ? 'mexeu (abra o sistema de verdade)' : 'não mexeu'}`
+  const n = aparencia.length + regras.length
+  if (!n) return `qa-auto: limpo. ${tela}`
+  return [
+    `qa-auto: ${n} achado${n > 1 ? 's' : ''}. ${tela}`,
+    ...aparencia.map((a) => `- [aparência] ${a.arquivo}:${a.linha} — valor solto: ${a.trecho}. Conserto: usar a variável do design system (var(--…)).`),
+    ...regras.map((r) => `- [média] regra ${r} sem teste. Conserto: um teste com o exemplo da regra e "${r}" no nome.`),
+  ].join('\n')
+}
+
+function tarefasDoMilestone(cwd, n) {
+  if (!n) return ''
+  try {
+    const plan = fs.readFileSync(path.join(cwd, 'PLAN.md'), 'utf8')
+    const m = new RegExp(`^## Milestone ${Number(n)}\\b[^\\n]*\\n([\\s\\S]*?)(?=^## |\\Z)`, 'm').exec(plan + '\n## ')
+    return m ? m[1] : ''
+  } catch { return '' }
+}
+
+function conferirPasta(cwd, base, milestone) {
+  const git = (args) => cp.execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 30_000_000 })
+  const diff = git(['diff', '-U0', `${base}...HEAD`])
+  const arquivos = git(['diff', '--name-only', `${base}...HEAD`]).split(/\r?\n/).filter(Boolean)
+  const testes = []
+  for (const a of git(['ls-files']).split(/\r?\n/).filter((x) => RE_TESTE.test(x)).slice(0, 400)) {
+    try { const p = path.join(cwd, a); if (fs.statSync(p).size <= 300_000) testes.push(fs.readFileSync(p, 'utf8')) } catch { /* arquivo que saiu */ }
+  }
+  // Só cobra as variáveis de quem tem design system (obra antiga ou adotada sem ele segue o que já usa).
+  const temDesign = ['design-system.md', path.join('docs', 'design-system.md'), path.join('src', 'styles', 'tokens.css')].some((f) => fs.existsSync(path.join(cwd, f)))
+  return { aparencia: temDesign ? aparenciaSolta(diff) : [], regras: regrasSemTeste({ diff, tarefas: tarefasDoMilestone(cwd, milestone), testes }), telas: telasDoDiff(arquivos) }
+}
+
+if (require.main === module) {
+  const args = process.argv.slice(2)
+  const iM = args.indexOf('--milestone')
+  const base = args.find((a, i) => !a.startsWith('--') && !(iM > -1 && i === iM + 1))
+  if (!base || !/^[\w./-]+$/.test(base)) { console.log('qa-auto: diga a base (ex.: node .claude/hooks/qa-auto.cjs main --milestone 2)'); process.exitCode = 2 } else {
+    try { console.log(resumo(conferirPasta(process.env.CLAUDE_PROJECT_DIR || process.cwd(), base, iM > -1 ? args[iM + 1] : null))) } catch (e) {
+      console.log(`qa-auto: não consegui conferir (${String((e && e.message) || e).split('\n')[0].slice(0, 160)}). Siga com a revisão normal.`); process.exitCode = 1
+    }
+  }
+}
+
+module.exports = { aparenciaSolta, regrasSemTeste, telasDoDiff, resumo, conferirPasta }

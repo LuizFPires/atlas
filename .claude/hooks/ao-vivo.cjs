@@ -137,7 +137,7 @@ function criarContasPadrao(papeis) {
 }
 
 async function vistoria(endereco, passos, { celular = false, navegador = acharNavegador(), criarContas = criarContasPadrao } = {}) {
-  if (!navegador) throw new Error('Não achei o Edge nem o Chrome neste computador. Instale um deles para o Atlas testar o sistema de verdade.')
+  if (!navegador) throw Object.assign(new Error('Não achei o Edge nem o Chrome neste computador.'), { codigo: 'sem-navegador' })
   const papeis = papeisDosPassos(passos)
   let contas = null; let semConta = null
   if (papeis.length) { try { contas = await criarContas(papeis) } catch (e) { semConta = e.message } }
@@ -225,6 +225,17 @@ function resumo({ rel, pastaRel }) {
   return l.join('\n')
 }
 
+// Luiz (06/12/2026): quando o navegador não abre, a obra segue, mas o dono lê o que houve, o que o Atlas já faz e o que basta
+// ele fazer. A frase vem pronta daqui (não é a IA que redige): a /construir repassa ao dono como está.
+const AVISOS = {
+  'sem-navegador': 'Não estou conseguindo abrir o navegador para testar o seu sistema na tela, porque este computador não tem o Google Chrome nem o Microsoft Edge. A obra não parou: sigo conferindo pelos testes automáticos. Basta instalar o Google Chrome (é grátis, em google.com/chrome) para eu voltar a testar na tela. Não precisa me avisar: na próxima etapa eu tento de novo sozinho.',
+  'navegador-nao-abriu': 'Não estou conseguindo abrir o navegador para testar o seu sistema na tela desta vez. Você não precisa fazer nada. A obra não parou: sigo conferindo pelos testes automáticos e tento de novo sozinho na próxima etapa.',
+}
+function avisoDeNaoAbriu(e) {
+  const codigo = e && e.codigo === 'sem-navegador' ? 'sem-navegador' : 'navegador-nao-abriu'
+  return [`NÃO DEU PARA ABRIR: ${codigo}`, `AVISO AO DONO: ${AVISOS[codigo]}`, `PARA A LINHA: ${corta((e && e.message) || e, 200)}. Não é defeito do sistema da obra: não vire achado nem pare a etapa.`].join('\n')
+}
+
 async function main(argv) {
   const iP = argv.indexOf('--passos')
   const arqPassos = iP > -1 ? argv[iP + 1] : null
@@ -249,9 +260,9 @@ async function main(argv) {
     if (!pronto) { console.log(`O sistema não respondeu em ${endereco} depois de 60 s. Confira se "npm run preview" está rodando em segundo plano (ferramenta do Bash, run_in_background) e a porta.`); process.exitCode = 1; return }
   }
   try { console.log(resumo(await vistoria(endereco, passos, { celular }))) } catch (e) {
-    console.log(`Não consegui abrir o sistema ao vivo: ${e.message}`); process.exitCode = 1
+    console.log(avisoDeNaoAbriu(e)); process.exitCode = 1
   }
 }
 
 if (require.main === module) main(process.argv.slice(2))
-module.exports = { acharNavegador, vistoria, resumo, papeisDosPassos }
+module.exports = { acharNavegador, vistoria, resumo, papeisDosPassos, avisoDeNaoAbriu }
