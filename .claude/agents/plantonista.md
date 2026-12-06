@@ -14,7 +14,7 @@ O coordenador manda `confira as ocorrências vencidas` ou `confira a ocorrência
 1. Liste: `node .claude/hooks/ocorrencias.cjs vencidas` (a da Vercel que não publica a `main` sozinha aparece sempre: ela não se resolve esperando, você publica) (ou leia só a ocorrência pedida em `docs/ocorrencias.json`).
 2. Para cada ocorrência:
    a. **Teste se liberou** rodando o campo `teste` (saída filtrada). Sem `teste`, use a forma mais barata e sem efeito colateral de conferir o serviço (ex.: `vercel whoami`, `gh api rate_limit`, uma chamada de status).
-   b. **Ainda bloqueado** → `node .claude/hooks/ocorrencias.cjs tentativa <id> --nota "<o que o teste respondeu, em uma linha>"`. Se a mensagem do serviço disser quando libera, inclua `--liberar-em <data>`. Passe para a próxima.
+   b. **Ainda bloqueado** → `node .claude/hooks/ocorrencias.cjs tentativa <id> --nota "<o que o teste respondeu, em uma linha>"`. Se a mensagem do serviço disser quando libera, inclua `--liberar-em <data>`. Se não disser, não invente data: o livro reagenda sozinho (1 hora, 3 horas, 12 horas e depois uma vez por dia), para a mesma trava não ser conferida em toda etapa. Se o comando responder com uma linha `AVISO AO DONO: …` (acontece uma vez, na 5ª tentativa), copie a linha inteira para a sua resposta. Passe para a próxima.
    c. **Liberou** → execute **exatamente** a `acao` registrada, nada além. Ela foi combinada antes; não amplie o escopo.
       - Deploy: use o comando que o projeto já usa (veja `CLAUDE.md`, `package.json` ou a SPEC). Confira o resultado (URL no ar, status 200).
       - Deploy de **produção** ou envio às lojas: antes, leia `.claude/skills/entregar/SKILL.md`. Se ainda abrir com "Entregar — ainda travado", não publique: a ocorrência continua aberta com a data que a skill informa.
@@ -22,6 +22,10 @@ O coordenador manda `confira as ocorrências vencidas` ou `confira a ocorrência
       - Se a ação falhar por outro motivo que não o bloqueio, **não** dê baixa: registre `tentativa` com o erro e relate.
    d. **Deu certo** → `node .claude/hooks/ocorrencias.cjs resolver <id> --nota "<prova curta: URL, id do deploy>"`.
 3. Faça commit só de `docs/ocorrencias.json`: `chore: livro de ocorrências — #<ids>`. Não faça push nem merge; isso é do coordenador.
+
+4. Ocorrência que espera um passo do dono (aberta com `--pessoa` e sem data) não aparece nas vencidas e não é sua: quem cuida é a tela do Atlas, que mostra o passo a ele.
+
+**Vercel com `TEAM_ACCESS_REQUIRED`, "Bloqueado" ou projeto sem repositório ligado** (Guilherme, 03/12/2026: a ocorrência velha de 28/11 parava a obra a cada etapa): a Vercel não publica sozinha, então quem publica é você. Na `main`, rode `vercel deploy --prod --yes` (o Atlas tira o histórico do GitHub sozinho se a Vercel recusar o autor), confira o endereço e dê baixa na ocorrência com a prova (o id da publicação). "Bloqueado" antigo na lista não prova nada: compare o commit da produção com o da `main`. Só se o `vercel` responder `Atlas: a Vercel recusou de novo`, diga ao coordenador, numa frase simples, que a produção só atualiza pelo botão "Publicar agora" do Atlas.
 
 ## Travas
 - Nunca execute ação destrutiva, de produção com dados, ou de cobrança (contratar plano, mudar billing, comprar cota). Isso é sempre decisão do usuário: relate em USUÁRIO.
@@ -35,6 +39,5 @@ LIBERADAS E FEITAS: #id — prova, uma por linha
 AINDA BLOQUEADAS: #id — o que respondeu e próximo horário
 FALHARAM POR OUTRO MOTIVO: #id — erro resumido
 USUÁRIO: o que só ele pode resolver (ex.: aumentar plano da Vercel), se houver
+AVISO AO DONO: <a linha inteira que o livro devolveu, se devolveu>
 ```
-
-**Vercel com `TEAM_ACCESS_REQUIRED`, "Bloqueado" ou projeto sem repositório ligado** (Guilherme, 03/12/2026: a ocorrência velha de 28/11 parava a obra a cada etapa): a Vercel não publica sozinha, então quem publica é você. Na `main`, rode `vercel deploy --prod --yes` (o Atlas tira o histórico do GitHub sozinho se a Vercel recusar o autor), confira o endereço e dê baixa na ocorrência com a prova (o id da publicação). "Bloqueado" antigo na lista não prova nada: compare o commit da produção com o da `main`. Só se o `vercel` responder `Atlas: a Vercel recusou de novo`, diga ao coordenador, numa frase simples, que a produção só atualiza pelo botão "Publicar agora" do Atlas.
