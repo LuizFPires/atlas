@@ -567,3 +567,34 @@ describe('fiscal: um comando só, mesmos passos, dados de verdade protegidos', (
     expect(t).toMatch(/AVISO AO DONO/)
   })
 })
+
+// Revisão agente a agente (Luiz, 06/12/2026, "Sim" às 10h10) — 10. plantonista.
+describe('plantonista: a espera cresce sozinha, o que é do dono não o chama e trava longa avisa', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const construir = () => fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+
+  test('1. sem a data do serviço, o plantonista não inventa data: o livro reagenda sozinho', () => {
+    const t = agente('plantonista')
+    expect(t).toMatch(/reagenda sozinho/)
+    expect(t).toMatch(/não invente/i)
+  })
+
+  test('2. o que espera o dono não é dele', () => {
+    expect(agente('plantonista')).toMatch(/espera um passo do dono[^\n]*não aparece/i)
+  })
+
+  test('3. o aviso de trava longa chega ao dono como veio, uma vez', () => {
+    const t = agente('plantonista')
+    expect(t).toMatch(/AVISO AO DONO/)
+    expect(t).toMatch(/^AVISO AO DONO: /m)
+    const e1 = construir().split('### Etapa 1')[1].split('### Etapa 2')[0]
+    expect(e1).toMatch(/AVISO AO DONO/)
+    expect(e1).toMatch(/como está/)
+  })
+
+  test('a regra da Vercel que não publica sozinha fica dentro de "Como trabalhar", antes da resposta final', () => {
+    const t = agente('plantonista')
+    expect(t.indexOf('TEAM_ACCESS_REQUIRED')).toBeGreaterThan(0)
+    expect(t.indexOf('TEAM_ACCESS_REQUIRED')).toBeLessThan(t.indexOf('## Resposta final'))
+  })
+})

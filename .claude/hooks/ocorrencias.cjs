@@ -44,6 +44,8 @@ const semEspera = o => /vercel/i.test(String(o.servico || '')) && !/limite/i.tes
 const hora = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'sem horário';
 const linha = o => `#${o.id} [${o.servico}] ${o.motivo} → quando liberar: ${o.acao} · libera: ${hora(o.liberar_em)} · bloqueia: ${o.bloqueia.join(', ') || 'nada'} · tentativas: ${o.tentativas.length}`;
 
+const ESPERAS_H = [1, 3, 12, 24];
+let avisoAoDono = null;
 const [cmd, ...resto] = process.argv.slice(2);
 const a = args(resto);
 const d = ler();
@@ -74,7 +76,9 @@ switch (cmd) {
     break;
   case 'vencidas': {
     const agora = Date.now();
-    const v = abertas.filter(o => semEspera(o) || !o.liberar_em || new Date(o.liberar_em).getTime() <= agora);
+    // Plantonista (06/12/2026): o que espera um passo do dono (--pessoa, sem data) não é do plantonista; fica no livro até o dono responder.
+    const doDono = o => typeof o.pessoa === 'string' && o.pessoa.trim() && !o.liberar_em;
+    const v = abertas.filter(o => semEspera(o) || (!doDono(o) && (!o.liberar_em || new Date(o.liberar_em).getTime() <= agora)));
     console.log(v.length ? v.map(linha).join('\n') : 'Nenhuma ocorrência vencida.');
     break;
   }
@@ -90,12 +94,23 @@ switch (cmd) {
     if (!o) { console.error('Ocorrência não encontrada.'); process.exit(1); }
     if (cmd === 'tentativa') {
       o.tentativas.push({ em: new Date().toISOString(), nota: a.nota || '' });
+      // Plantonista (06/12/2026): sem a data do serviço, a espera cresce sozinha (1 h, 3 h, 12 h, depois 1 vez por dia).
+      // Antes, a ocorrência que não liberava continuava "vencida" e era reconferida em toda etapa (caso do Guilherme).
       if (a['liberar-em']) o.liberar_em = dataISO(a['liberar-em']);
+      else o.liberar_em = new Date(Date.now() + ESPERAS_H[Math.min(o.tentativas.length, ESPERAS_H.length) - 1] * 3600000).toISOString();
+      // Trava longa não fica muda: na 5ª tentativa, um aviso pronto para o dono, uma vez só. O motivo técnico nunca vai para ele.
+      if (o.tentativas.length >= 5 && !o.avisado_em) {
+        o.avisado_em = new Date().toISOString();
+        const dias = Math.max(1, Math.round((Date.now() - new Date(o.criada_em || Date.now()).getTime()) / 86400000));
+        const nome = String(o.servico || '').replace(/[^\p{L}\p{N} ._-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'um serviço de fora';
+        avisoAoDono = `AVISO AO DONO: Um serviço que o seu sistema usa (${nome}) continua travado há ${dias} ${dias === 1 ? 'dia' : 'dias'}. A obra seguiu com o resto e eu confiro de novo uma vez por dia, sozinho. Você não precisa fazer nada agora; se precisar, eu aviso aqui com o passo a passo.`;
+      }
     } else {
       o.status = 'resolvida'; o.resolvida_em = new Date().toISOString(); o.nota_final = a.nota || '';
     }
     gravar(d);
     console.log((cmd === 'resolver' ? 'Resolvida: ' : 'Tentativa registrada: ') + linha(o));
+    if (avisoAoDono) console.log(avisoAoDono);
     break;
   }
   default:
