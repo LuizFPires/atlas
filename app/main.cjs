@@ -289,6 +289,8 @@ const noAr = criarNoAr({
   emailDoSistema: () => resend.paraSupabase(),
   sondar: (url) => sondarSite(url),
   lerDeFora: (ref, chave, tabela) => lerDeForaSupabase(ref, chave, tabela),
+  // Velocidade de verdade (06/12/2026): o Atlas abre o endereço publicado em tela de celular e mede (print-sistema.cjs).
+  medirVelocidade: (url) => require('./adaptadores/print-sistema.cjs').medirAbertura({ url }),
   // Teste do vizinho (06/12/2026): contas de teste do Atlas tentam alcançar o dado uma da outra no banco de verdade.
   vizinho: { entrar: (ref, chave, email, senha) => entrarSupabase(ref, chave, email, senha), rest: (ref, chave, portador, metodo, tabela, filtro, corpo) => restDaObra(ref, chave, portador, metodo, tabela, filtro, corpo) },
   perguntar: (pasta, pedido) => disparoLeve.perguntar(pasta, pedido, { permitirGit: true, tipo: 'vistoria' }),

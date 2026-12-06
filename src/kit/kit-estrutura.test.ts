@@ -478,3 +478,46 @@ describe('seguranca: a máquina aponta, a revisão é proporcional e o furo entr
     expect(p).not.toMatch(/crie (duas )?contas/i) // durante a obra ainda não existe banco: quem tenta de verdade é o Atlas, por código
   })
 })
+
+// Revisão agente a agente (Luiz, 06/12/2026, "Aprovo e concordo" às 09h05) — 8. desempenho.
+describe('desempenho: a máquina mede e aponta, a régua é a do pequeno negócio', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const e3 = () => fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8').split('### Etapa 3')[1].split('### Etapa 4')[0]
+
+  test('1. a conferência por máquina vem antes: o engenheiro recebe os pontos e as suspeitas e não procura de novo', () => {
+    const t = agente('desempenho')
+    expect(t).toMatch(/node \.claude\/hooks\/desempenho-auto\.cjs <base>/)
+    expect(t).toMatch(/\[máquina\]/)
+    expect(t).toMatch(/\[suspeita\]/)
+    expect(t).toMatch(/não procure de novo/i)
+    expect(agente('implementador')).toMatch(/node \.claude\/hooks\/desempenho-auto\.cjs/)
+  })
+
+  test('2. quem decide se o engenheiro entra é o conteúdo da etapa (o revisores.cjs já lê)', () => {
+    expect(e3()).toMatch(/pelo que a etapa faz/)
+  })
+
+  test('3. régua do pequeno negócio: reprova o que trava com uso real; ajuste fino é anotação, sem rodada', () => {
+    const t = agente('desempenho')
+    expect(t).toMatch(/## A régua/)
+    const r = t.split('## A régua')[1].split('\n## ')[0]
+    expect(r).toMatch(/pequeno negócio/)
+    expect(r).toMatch(/milhares/)
+    expect(r).not.toMatch(/100 vezes/)
+    expect(t).not.toMatch(/Pense em 100 vezes mais dados/)
+    expect(r).toMatch(/não é achado|não reprova/i)
+  })
+
+  test('4. o que a máquina sabe reconferir não chama o engenheiro de novo', () => {
+    const t = e3()
+    expect(t).toMatch(/\[máquina\]/)
+    expect(t).toMatch(/não chame o `desempenho` de novo/)
+    expect(t).toMatch(/desempenho-auto: limpo/)
+  })
+
+  test('5. a velocidade de verdade é medida pelo Atlas ao colocar no ar; o engenheiro não promete número que não mediu', () => {
+    const t = agente('desempenho')
+    expect(t).toMatch(/Colocar no ar/)
+    expect(t).toMatch(/não invente número|nunca invente número/i)
+  })
+})

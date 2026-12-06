@@ -1456,3 +1456,42 @@ test('teste do vizinho: sem a peça ligada (Atlas antigo, obra sem banco) nada m
   await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
   assert.equal(n.estado('ponto').fase, 'noar')
 })
+
+// Velocidade de verdade (Luiz, 06/12/2026, revisão do agente desempenho: "só avisar por enquanto"): depois de publicar, o Atlas
+// mede quanto o sistema demora para abrir em tela de celular. Conta no diário; se abrir devagar, AVISA. Nunca segura a publicação.
+test('velocidade: o diário conta em quanto tempo o sistema abre no celular e quanto pesa, em português simples', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d } = deps()
+  const pediu = []
+  const n = criarNoAr({ raiz, ...d, medirVelocidade: async (url) => { pediu.push(url); return { ms: 1234, kb: 231, pedidos: 9 } } })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar', JSON.stringify(e))
+  assert.deepEqual(pediu, ['https://ponto.vercel.app/'])
+  assert.ok(JSON.stringify(e).includes('Seu sistema abre em 1,2 segundo em tela de celular e pesa 231 KB (medido daqui, pela internet deste computador).'), JSON.stringify(e).slice(0, 900))
+  assert.ok(!e.avisos.some((a) => /devagar|demorou/i.test(a)))
+})
+
+test('velocidade: abriu devagar ou pesado = só avisa, dizendo o que o dono pode pedir; a publicação segue no ar', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d } = deps()
+  const n = criarNoAr({ raiz, ...d, medirVelocidade: async () => ({ ms: 6400, kb: 3100, pedidos: 40 }) })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar')
+  const a = e.avisos.find((x) => /demorou 6,4 segundos/.test(x))
+  assert.ok(a, JSON.stringify(e.avisos))
+  assert.match(a, /Você não precisa fazer nada agora/)
+  assert.match(a, /"Pedir mudança"/)
+  assert.match(a, /deixe o sistema mais rápido para abrir/)
+})
+
+test('velocidade: sem navegador ou sem conseguir medir, nada é dito e nada trava (nunca inventa número)', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d } = deps()
+  const n = criarNoAr({ raiz, ...d, medirVelocidade: async () => { throw new Error('sem-navegador') } })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar')
+  assert.ok(!JSON.stringify(e).includes('Seu sistema abre em'))
+})
