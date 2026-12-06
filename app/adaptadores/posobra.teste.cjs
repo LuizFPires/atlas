@@ -242,7 +242,7 @@ test('pedido conferido: depois que o cliente coloca no ar (registro do "Colocar 
 
 test('revisões (Desempenho): % feito da que está andando (tarefas e tempo, nunca 100 antes de pronta), tempo real e estimado depois', async () => {
   const { raiz, p, construcao, terminar } = montar()
-  await p.executar('obra', PEDIDO, PLANO) // pedido às 10h00, estimado 30 min
+  await p.executar('obra', { tipo: 'quebrou', texto: 'a busca não mostra as miniaturas', prints: [] }, PLANO) // conserto (4 tarefas), pedido às 10h00, estimado 30 min
   const em = (iso) => criarPosObra({ raiz, disparo: null, construcao, licenca: {}, agora: () => new Date(iso) })
   let [r] = await em('2026-11-12T10:00:00Z').revisoes('obra')
   assert.deepEqual({ numero: r.numero, status: r.status, pct: r.pct, ate: r.minutosAteAgora, reais: r.minutosReais, est: r.minutosEstimados }, { numero: 1, status: 'em-andamento', pct: 1, ate: 0, reais: null, est: 30 })
@@ -357,12 +357,28 @@ test('historico: cada pedido traz o texto inteiro do cliente e o que o Atlas com
 })
 
 // O Rafael pediu 2 vezes e o Atlas deu "No ar" sem resolver: as miniaturas vinham de outro endereço e só falhavam com dados reais.
-test('milestone do pós-obra: reproduzir antes de mexer e conferir com dados reais (simulação não basta)', async () => {
+test('milestone de CONSERTO (algo não funciona): reproduzir antes de mexer e conferir com dados reais (simulação não basta)', async () => {
   const { p, raiz } = montarComProto()
-  await p.executar('obra', PEDIDO, PLANO)
+  await p.executar('obra', { tipo: 'quebrou', texto: 'as miniaturas não aparecem na busca', prints: [] }, PLANO)
   const pl = plan(raiz)
   assert.match(pl, /- \[ \] Reproduzir antes de mexer: .*dados reais/)
   assert.match(pl, /- \[ \] Testar o que foi feito: .*dados reais.*simulados não basta/)
+})
+
+// Luiz (06/12/2026, 18h46: "Sim! Vamos de A"): num pedido de MUDANÇA não existe defeito para ver antes; o fiscal confere só depois.
+test('milestone de MUDANÇA: sem a tarefa de reproduzir antes; a conferência depois continua', async () => {
+  const { p, raiz } = montarComProto()
+  await p.executar('obra', { tipo: 'mudar', texto: 'mostre o serviço ao lado do nome na agenda', prints: [] }, PLANO)
+  const pl = plan(raiz)
+  assert.doesNotMatch(pl, /Reproduzir antes de mexer/)
+  assert.match(pl, /- \[ \] Testar o que foi feito: .*dados reais.*simulados não basta/)
+  assert.match(pl, /- \[ \] Conferir com o protótipo aprovado/)
+})
+
+test('correção pedida na Ajuda é conserto mesmo quando chega como mudança: mantém o reproduzir antes', async () => {
+  const { p, raiz } = montarComProto()
+  await p.executar('obra', { tipo: 'mudar', texto: 'o botão de salvar não faz nada', prints: [] }, { ...PLANO, correcao: true })
+  assert.match(plan(raiz), /- \[ \] Reproduzir antes de mexer: .*dados reais/)
 })
 
 test('"Não ficou assim" também vale para mudança que já foi para o ar', async () => {
