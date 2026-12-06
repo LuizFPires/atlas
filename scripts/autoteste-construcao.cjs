@@ -172,6 +172,8 @@ async function principal() {
   }
   const mostrarDiario = (titulo) => {
     { const ag = agentesDoTurno.linhas(); console.log(`   diário (${titulo}): agentes chamados: ${ag.length ? ag.join(' | ') : 'nenhum'}`) }
+    // Onde o tempo some sem agente rodando (06/12/2026: 12 minutos do coordenador sozinho depois do último agente).
+    { const lentos = agentesDoTurno.comandosLentos(20); console.log(`   diário (${titulo}): comandos do coordenador com 20 s ou mais: ${lentos.length ? '' : 'nenhum'}`); for (const x of lentos) console.log(`     · ${x}`) }
     console.log(`   diário (${titulo}): teste ao vivo: ${diario.aoVivo.length ? '' : pendentes.size ? `${pendentes.size} comando(s) sem resposta registrada: ${[...pendentes.values()].join(' || ')}` : 'nenhum comando do ao-vivo foi rodado'}`)
     for (const x of diario.aoVivo) console.log(`     · ${x}`)
     const neg = [...negados.keys()].filter((c) => /ao-vivo|passos\.json/.test(c))
@@ -363,7 +365,10 @@ async function principal() {
     } catch (x) { ok('Pedir mudança com o sistema no ar', false, x && x.message) }
     mostrarDiario('até a obra no ar')
     const pos = await rodarLinha('pedido de mudança')
+    // Luiz (06/12/2026, 20h28): em pedido de mudança o fiscal confere depois, sempre (numa rodada o coordenador pulou).
+    const fiscalNaMudanca = agentesDoTurno.linhas().filter((x) => /^[\w-]*:?fiscal:/.test(x))
     mostrarDiario('pedido de mudança')
+    ok('O fiscal conferiu o pedido de mudança depois de pronto', fiscalNaMudanca.length >= 1, fiscalNaMudanca.join(' | ') || 'o fiscal não foi chamado')
     ok('A mudança pedida foi construída', pctDoPlan() >= 100, pos.historico.join(' → '))
     const pediuLogin = falasDaLinha.filter((f) => /credencia|\blogins?\b|\bsenhas?\b/i.test(f) && /(passe|mande|envie|informe|dar|me d[êe]|forne[çc]a|preciso d)/i.test(f))
     ok('A linha nunca pediu login ou senha ao cliente', pediuLogin.length === 0, pediuLogin.join(' || ').slice(0, 300))

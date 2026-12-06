@@ -375,6 +375,20 @@ test('milestone de MUDANÇA: sem a tarefa de reproduzir antes; a conferência de
   assert.match(pl, /- \[ \] Conferir com o protótipo aprovado/)
 })
 
+// Luiz (06/12/2026, 20h28: "2"): na rodada paga das 19h41 o coordenador pulou o fiscal no pedido de mudança, porque nada na etapa
+// obrigava. A conferência depois vira TAREFA fixa da etapa (regra no código, não lembrança do coordenador).
+test('milestone de MUDANÇA: traz a tarefa fixa de o fiscal conferir depois de pronto', async () => {
+  const { p, raiz } = montarComProto()
+  await p.executar('obra', { tipo: 'mudar', texto: 'mostre o serviço ao lado do nome na agenda', prints: [] }, PLANO)
+  assert.match(plan(raiz), /- \[ \] Conferir depois de pronto \(fiscal\): .*uma vez.*computador e no celular.*tela que mudou/)
+})
+
+test('milestone de CONSERTO: não ganha a tarefa nova (o fiscal já entra pelo "Reproduzir antes de mexer")', async () => {
+  const { p, raiz } = montarComProto()
+  await p.executar('obra', { tipo: 'quebrou', texto: 'o botão salvar não funciona', prints: [] }, PLANO)
+  assert.doesNotMatch(plan(raiz), /Conferir depois de pronto \(fiscal\)/)
+})
+
 test('correção pedida na Ajuda é conserto mesmo quando chega como mudança: mantém o reproduzir antes', async () => {
   const { p, raiz } = montarComProto()
   await p.executar('obra', { tipo: 'mudar', texto: 'o botão de salvar não faz nada', prints: [] }, { ...PLANO, correcao: true })

@@ -676,6 +676,15 @@ test('conferência que não chega ao fim por causa da hora ou por falta de dado 
 })
 
 // Luiz (06/12/2026, 18h46: "Sim! Vamos de A"): pedido de mudança não tem defeito para reproduzir antes.
+// Luiz (06/12/2026, 20h28: "2"): o fiscal no pedido de mudança é tarefa fixa da etapa; o coordenador não pode pular nem marcar sem chamar.
+test('pedido de mudança: a tarefa "Conferir depois de pronto (fiscal)" só é marcada com a resposta do fiscal', () => {
+  const skill = fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+  expect(skill).toMatch(/tarefa `Conferir depois de pronto \(fiscal\)`/)
+  expect(skill).toMatch(/Nunca marque essa tarefa sem ter chamado o `fiscal`/)
+  const fiscal = fs.readFileSync(`${raiz}/agents/fiscal.md`, 'utf8')
+  expect(fiscal).toMatch(/termine na tela que mudou, com um print dela/)
+})
+
 test('pedido de mudança: o fiscal confere só depois; conserto continua antes e depois', () => {
   const skill = fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
   expect(skill).toMatch(/que traz a tarefa `Reproduzir antes de mexer`/)
