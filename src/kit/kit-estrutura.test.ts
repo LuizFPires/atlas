@@ -269,3 +269,66 @@ describe('revisor e vistoriador trabalham nas obras do app', () => {
     for (const item of ITENS_DA_VISTORIA) { expect(t).toContain(item); expect(PEDIDO_VISTORIA).toContain(item) }
   })
 })
+
+// Revisão agente a agente (Luiz, 06/12/2026, "Sim" às 04h56) — 5. implementador: fundação pronta, teste antes do código,
+// uma verificação só e correção enxuta.
+describe('implementador: fundação pronta, teste primeiro, uma verificação só, correção enxuta', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const construir = () => fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+
+  test('a /construir confere a fundação por código, uma vez, antes de tudo, sem perguntar e sem parar a obra', () => {
+    const t = construir()
+    expect(t.indexOf('### Fundação da obra')).toBeGreaterThan(0)
+    expect(t.indexOf('### Fundação da obra')).toBeLessThan(t.indexOf('### Projeto da obra'))
+    const f = t.split('### Fundação da obra')[1].split('### Projeto da obra')[0]
+    expect(f).toMatch(/node \.claude\/hooks\/fundacao\.cjs/)
+    expect(f).toMatch(/600000/)
+    expect(f).toMatch(/chore: fundação da obra/)
+    expect(f).toMatch(/Fundação pronta: o sistema já abre e os testes passam\./)
+    expect(f).toMatch(/a obra não para/)
+    expect(f).not.toMatch(/AskUserQuestion|pergunte ao cliente/)
+  })
+
+  test('o implementador constrói em cima da fundação: não recria a base nem troca tecnologia ou versão', () => {
+    const t = agente('implementador')
+    expect(t).toMatch(/## Fundação/)
+    const f = t.split('## Fundação')[1].split('\n## ')[0]
+    for (const re of [/src\/teste-preparo\.ts/, /não recrie/i, /nem troque/i, /src\/lib\/supabase\.ts/, /src\/styles\/tokens\.css/, /vercel\.json/, /App\.tsx/]) expect(f).toMatch(re)
+  })
+
+  test('teste antes do código: para cada regra e cada entrega, o teste é escrito e visto falhar primeiro', () => {
+    const t = agente('implementador')
+    expect(t).toMatch(/\*\*Teste primeiro\*\*/)
+    const p = t.split('**Teste primeiro**')[1].split('\n- ')[0]
+    expect(p).toMatch(/veja (ele )?falhar/i)
+    expect(p).toMatch(/só então/i)
+    expect(p).toMatch(/R1, R2/)
+    expect(p).toMatch(/entrega/)
+  })
+
+  test('uma verificação só: o implementador roda o rápido; montar e o resto ficam com a conferência automática do PR', () => {
+    const t = agente('implementador')
+    expect(t).not.toMatch(/verificação completa do projeto: lint, tipos, formatação, testes, build e e2e/)
+    expect(t).toMatch(/npm run typecheck/)
+    expect(t).toMatch(/uma vez/)
+    expect(t).toMatch(/conferência automática/)
+    const q = agente('qa')
+    expect(q).toMatch(/não rode de novo/i)
+    expect(q).toMatch(/conferência automática/)
+    const e2 = construir().split('### Etapa 2')[1].split('### Etapa 3')[0]
+    expect(e2).toMatch(/ausente[^\n]*npm run build/)
+  })
+
+  test('correção enxuta: quem corrige recebe os achados e os arquivos, e lê só isso', () => {
+    const t = agente('implementador')
+    expect(t).toMatch(/## Correção/)
+    const c = t.split('## Correção')[1].split('\n## ')[0]
+    expect(c).toMatch(/só os arquivos/i)
+    expect(c).toMatch(/não releia/i)
+    expect(c).toMatch(/fix\(mN\): review fixes/)
+    const e3 = construir().split('### Etapa 3')[1].split('### Etapa 4')[0]
+    expect(e3).toMatch(/Arquivos: </)
+    const e2 = construir().split('### Etapa 2')[1].split('### Etapa 3')[0]
+    expect(e2).toMatch(/Corrija o CI[^\n]*Arquivos: </)
+  })
+})

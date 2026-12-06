@@ -99,6 +99,7 @@ test('o que aparece em "Agora na obra" é frase simples, nunca nome de ferrament
   assert.equal(ferramenta('Bash', { command: 'npm run build' }), 'Montando o sistema')
   assert.equal(ferramenta('Bash', { command: 'gh pr create --title x' }), 'Pedindo a revisão do que foi feito')
   assert.equal(ferramenta('Bash', { command: 'node "C:/kit/hooks/progresso.cjs" --curto' }), 'Conferindo o avanço da obra')
+  assert.equal(ferramenta('Bash', { command: 'node "C:/kit/hooks/fundacao.cjs"' }), 'Preparando a fundação: instalando, montando e testando')
   assert.equal(ferramenta('Bash', { command: 'vercel deploy' }), 'Publicando o sistema')
   assert.equal(ferramenta('Bash', { command: 'algo-estranho' }), 'Trabalhando na obra')
   assert.equal(ferramenta('FerramentaNova'), 'Trabalhando na obra')
@@ -866,4 +867,37 @@ test('replanejar: só leitura, devolve o plano novo com o que mudou; pedido vazi
   assert.match(a, /--disallowedTools Edit,Write,Bash/)
   assert.match(chamadas[0].o.entrada, /Tira o relatório/)
   await assert.rejects(c.replanejar('../fora', 'Loja', PLANO2, 'x y z'), /obra-invalida/)
+})
+
+// Fundação pronta (06/12/2026): obra nova já começa com a base gravada por código, sem IA.
+test('iniciar grava a fundação na obra nova, com o nome dela e as cores do estilo escolhido', async () => {
+  const { raiz, c } = montar()
+  const { montarDesignSystem } = require('./design-system.cjs')
+  const estilo = { fundo: '#FBF3EA', topo: '#4A2C17', topoTxt: '#FFFFFF', destaque: '#A35A18', destTxt: '#FFFFFF', linha: '#E4D2BF', raio: '14px', fonte: 'Georgia, serif' }
+  fs.writeFileSync(path.join(raiz, 'obra', 'design-system.md'), montarDesignSystem(estilo))
+  await c.iniciar('obra', 'Barbearia do Zé', 'automatico', ETAPAS)
+  const obra = path.join(raiz, 'obra')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(obra, 'package.json'), 'utf8')).name, 'barbearia-do-ze')
+  assert.match(fs.readFileSync(path.join(obra, 'src', 'styles', 'tokens.css'), 'utf8'), /--cor-destaque: #A35A18;/)
+  const reg = JSON.parse(fs.readFileSync(path.join(obra, '.atlas', 'fundacao.json'), 'utf8'))
+  assert.equal(reg.conferida, false)
+  assert.ok(reg.arquivos.includes('vercel.json'))
+})
+
+test('obra que já tem sistema começa como antes: a fundação não toca em nada', async () => {
+  const { raiz, c, chamadas } = montar()
+  fs.writeFileSync(path.join(raiz, 'obra', 'package.json'), '{"name":"do-cliente"}\n')
+  await c.iniciar('obra', 'B', 'automatico', ETAPAS)
+  assert.equal(fs.readFileSync(path.join(raiz, 'obra', 'package.json'), 'utf8'), '{"name":"do-cliente"}\n')
+  assert.ok(!fs.existsSync(path.join(raiz, 'obra', 'src')) && !fs.existsSync(path.join(raiz, 'obra', '.atlas', 'fundacao.json')))
+  assert.equal(chamadas.length, 1)
+})
+
+test('a fundação que não grava nunca impede a obra de começar', async () => {
+  const { raiz, c, chamadas } = montar()
+  const fora = tmp()
+  fs.symlinkSync(fora, path.join(raiz, 'obra', 'src'))
+  await c.iniciar('obra', 'B', 'automatico', ETAPAS)
+  assert.deepEqual(fs.readdirSync(fora), [])
+  assert.equal(chamadas.length, 1)
 })

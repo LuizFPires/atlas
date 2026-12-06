@@ -10,7 +10,7 @@ Em palavras simples: a obra é feita em etapas pequenas (milestones), sempre do 
 | Etapa | Quem faz | Resultado |
 |---|---|---|
 | 1 — Planejar | Você | branch `feat/mN-…`, lista de itens, decisões registradas |
-| 2 — Implementar | Subagente `implementador` | um commit por item, verificação completa |
+| 2 — Implementar | Subagente `implementador` | um commit por item, teste antes do código |
 | | Você | push, PR **sem merge**, CI |
 | 3 — Revisar e testar | Subagente `qa` (revisão, testes reais, protótipo) sempre; `seguranca` (ataques e vazamento) em toda etapa que mexe em código; `desempenho` (velocidade e desperdício) quando o milestone mexe no que ele revisa, em paralelo | achados por gravidade |
 | | Novo `implementador` | `fix(mN): review fixes — …` |
@@ -51,6 +51,14 @@ O Atlas roda você sem ninguém no terminal e acompanha tudo pelo painel. Cada t
 
 ## 2. As quatro etapas
 
+### Fundação da obra (uma vez, antes de tudo)
+Obra nova já nasce com a base do sistema gravada pelo Atlas (por código, sem IA: o sistema abre, liga no banco, tem as cores do estilo, as proteções e os testes). Falta só instalar as peças e conferir, e isso também é por código:
+1. Na base, rode `node .claude/hooks/fundacao.cjs` (no Bash, com timeout de 600000). Ele instala, monta e testa, e responde em uma linha.
+2. `fundacao: nada a fazer` → siga. É obra sem fundação nova, ou já conferida.
+3. `fundacao: pronta` → rode o `git add …` que a linha mostra, commit `chore: fundação da obra` e `git push origin <base>` (se houver remoto). Escreva uma linha: `Fundação pronta: o sistema já abre e os testes passam.`
+4. `fundacao: falhou …` → a obra não para: registre em `Notas:` do primeiro milestone `fundação: falhou ao <passo>` e passe isso ao primeiro `implementador` em `Decisões`, para ele acertar a base no primeiro item. Não tente de novo aqui.
+Faça isso sozinho, sem esperar ninguém.
+
 ### Projeto da obra (uma vez, antes da primeira etapa)
 Se o PLAN cita `projeto.md` em `spec:` e o arquivo `projeto.md` ainda não existe na pasta da obra, escreva-o **antes** de planejar o primeiro milestone pendente. É o projeto no papel antes de levantar parede: cada etapa é feita por uma turma de memória limpa, e sem ele cada uma deduz os dados e as regras de novo, com nomes diferentes.
 1. Na base, chame o subagente `escritor`: `Modo projeto da obra. Escreva projeto.md a partir de prototipo/relato.md, telas.md, regras.md, design-system.md e do PLAN.md.`
@@ -75,7 +83,7 @@ Faça isso sozinho, sem perguntar nada ao cliente e sem esperar aprovação: ele
 2. Com o relatório dele (STATUS concluido): `git push -u origin <branch>` e abra o PR para a base **sem merge**:
    `gh pr create --base <base> --title "MN — <título>" --body "<itens e decisões>"`
    Se o PR já existir, só faça push.
-3. Espere o CI com `node .claude/hooks/esperar-ci.cjs <n>` (no Bash, com timeout de 600000; se voltar "ainda rodando", rode de novo): ele espera calado e devolve uma linha (verde, vermelho com o nome do que falhou, ausente ou travado pela cobrança). **Nunca use `gh pr checks --watch`** (reimprime a tabela a cada 10 s e enche a conversa). Para ver uma falha, só `gh run view <id> --log-failed | tail -60`. CI vermelho → chame um **novo** `implementador` com `Corrija o CI do PR #n do Milestone N: <falha resumida>`.
+3. Espere o CI com `node .claude/hooks/esperar-ci.cjs <n>` (no Bash, com timeout de 600000; se voltar "ainda rodando", rode de novo): ele espera calado e devolve uma linha (verde, vermelho com o nome do que falhou, ausente ou travado pela cobrança). **Nunca use `gh pr checks --watch`** (reimprime a tabela a cada 10 s e enche a conversa). Para ver uma falha, só `gh run view <id> --log-failed | tail -60`. CI vermelho → chame um **novo** `implementador` com `Corrija o CI do PR #n do Milestone N: <falha resumida>. Arquivos: <os que a falha cita>.` CI ausente (a obra não tem conferência automática) → rode aqui, uma vez, `npm run build` e `npm test`; falhou, é o mesmo pedido de correção.
 4. Se o STATUS for parcial ou bloqueado, **o Atlas resolve antes de pedir** (Luiz, 02/12/2026): o que é da obra (teste ou build falhando, erro no código, item mal entendido, decisão que o plano não fechou) você resolve chamando um **novo** `implementador` com `Destrave o Milestone N: <BLOQUEIO em uma linha>`, até 2 vezes; decisão que o plano não fechou, você escolhe a opção mais segura e simples, registra em `Notas:` e segue. Só pare quando faltar algo que **só o dono** pode dar (login das contas dele no GitHub, Vercel ou Supabase, pagamento, arquivo dele). Login para **testar o sistema da obra** não é do dono: o `fiscal` cria contas de teste sozinho (veja `.claude/agents/fiscal.md`); nunca ofereça opção pedindo logins, senhas ou "credenciais de teste" ao cliente: aí use "Quando parar e perguntar", em português simples, sem colar o relatório. Se o bloqueio for **externo** (billing, cota, serviço fora do ar), não pare: siga a seção "Bloqueios externos".
 
 ### Etapa 3 — Revisar e testar (subagente independente)
@@ -88,7 +96,8 @@ Faça isso sozinho, sem perguntar nada ao cliente e sem esperar aprovação: ele
    - `fiscal` (milestone "Pós-obra" ou "Correção pela Ajuda"): `confirmar — Milestone N, pedido posobra/pedidos/pNNN.md`. Com `RESULTADO: quebrado`, o milestone está reprovado, mesmo com o `qa` aprovando. Com `RESULTADO: não deu para abrir` (navegador ou servidor, não o sistema), **a obra não para por isso**: com os testes automáticos, o build e o `qa` aprovados, marque as tarefas de conferência com a nota `conferido sem o navegador: <motivo>` em `Notas:` e siga. O cliente ainda vê a mudança em "Ver como ficou" antes de publicar. Nunca pare pedindo login da Vercel, versão de teste ou qualquer conta para conferir; conta que caiu é a ocorrência `conta desligada deste computador` (a ficha do Atlas resolve).
    Quem a lista indicar vale em toda etapa, inclusive no automático; nenhum substitui o outro. Na dúvida (comando falhou), chame os três. O `vistoriador` continua sendo a vistoria final do /entregar.
 2. Achados **altos e médios** (de qualquer revisor chamado) se corrigem sempre; **baixos**, quando baratos. Junte os achados num só pedido e chame um **novo** `implementador`:
-   `Corrija os achados do Milestone N: <lista com arquivo:linha>. Commit: fix(mN): review fixes — <resumo>.`
+   `Corrija os achados do Milestone N: <lista com arquivo:linha>. Arquivos: <só os citados nos achados>. Commit: fix(mN): review fixes — <resumo>.`
+   Ele lê só esses arquivos: não cole o milestone, o projeto nem o relatório inteiro dos revisores.
    Se uma migration já foi commitada, a correção vem numa migration nova. Achados aceitos sem correção vão para `Notas:` com o motivo.
 3. Push e espere o CI (`esperar-ci.cjs`). Depois da correção, chame de novo **só** o revisor que reprovou (ou os que reprovaram), com a entrada `Reconferir o Milestone N, PR #n, commit <hash da correção>: <lista dos achados corrigidos>`: ele confere só esses achados, não a obra toda. Não crie commit vazio nem repita verificações sem mudança que justifique.
 4. Duas reprovações seguidas do mesmo milestone → pare e pergunte, mesmo no automático.

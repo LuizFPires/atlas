@@ -264,6 +264,14 @@ async function principal() {
       const partes = (fs.readFileSync(arq, 'utf8').match(/^## (O que o sistema guarda|Quem pode ver e mudar|Regras|O que cada tela usa)/gm) || []).length
       linhasResumo.push(`  - projeto da obra: escrito ${Math.floor(s / 60)} min ${s % 60} s depois de a obra começar, com ${partes} de 4 partes`)
     } catch { linhasResumo.push('  - projeto da obra: NÃO foi escrito'); console.log('::warning::A linha não escreveu o projeto da obra (projeto.md)') }
+    // Fundação pronta (06/12/2026): o Atlas grava a base por código e a linha instala, monta e testa uma vez. Aviso (não falha).
+    try {
+      const arqF = path.join(raiz, pasta, '.atlas', 'fundacao.json')
+      const reg = JSON.parse(fs.readFileSync(arqF, 'utf8'))
+      const s = Math.max(0, Math.round((fs.statSync(arqF).mtimeMs - inicioDaObra) / 1000))
+      linhasResumo.push(`  - fundação: ${reg.arquivos.length} arquivos gravados por código; conferência ${reg.conferida === true ? `passou ${s} s depois de a obra começar` : reg.conferida === 'falhou' ? 'FALHOU (a obra seguiu)' : 'não foi rodada pela linha'}`)
+      if (reg.conferida !== true) console.log('::warning::A fundação da obra não foi conferida com sucesso (.atlas/fundacao.json)')
+    } catch { linhasResumo.push('  - fundação: NÃO foi gravada'); console.log('::warning::O Atlas não gravou a fundação da obra') }
     const fim = construcao.linha.ultimoFim(pasta) || {}
     ok('A linha construiu a obra até 100%', pctDoPlan() >= 100, `${historico.join(' → ')}`)
     if (negados.size) {

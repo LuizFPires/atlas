@@ -21,17 +21,36 @@ Número do milestone, branch, lista numerada de itens e as decisões deste miles
 
 Não leia o PRD inteiro, outros milestones nem o projeto todo. Use `Grep` e `Glob` para achar o que precisa.
 
+## Fundação
+Obra que tem `src/teste-preparo.ts` nasceu com a fundação do Atlas: a base do sistema já está pronta, igual em toda obra, e já foi instalada, montada e testada. Não recrie nada disso nem troque de tecnologia ou de versão: construa em cima.
+- `package.json` (Vite + React + TypeScript, testes com `npm test`, tipos com `npm run typecheck`, montar com `npm run build`). Peça nova só quando a etapa precisa de verdade, com versão exata.
+- `src/lib/supabase.ts`: a ligação com o banco, só com a chave pública. Use sempre essa; ela vale `null` sem as configurações (confira antes de usar).
+- `src/styles/tokens.css` e `src/styles/base.css`: as variáveis do visual da obra já estão lá.
+- `vercel.json`: as proteções do navegador. Se a etapa usar um serviço de fora (mapa, pagamento, fonte), acrescente só o endereço dele na regra certa; nunca afrouxe o resto.
+- `.github/workflows/ci.yml`, `.gitignore` e `.env.example`: a conferência automática do PR, o que nunca vai para o GitHub e os nomes das configurações.
+- `src/App.tsx` e `src/App.test.tsx` são só o ponto de partida: troque pelo sistema de verdade na primeira etapa com tela.
+Obra sem esse arquivo (mais antiga, ou que já tinha sistema): siga o que ela já usa.
+
 ## Como trabalhar
-- Um item por vez, na ordem combinada. Para cada um: código, migration **nova** se mudar o banco, testes pertinentes e **um commit por item** no padrão do projeto (ex.: `feat(mN): item 2 — cadastro de obra`).
-- Ao fim, rode a verificação completa do projeto: lint, tipos, formatação, testes, build e e2e, conforme aplicável. Filtre a saída (`| tail -40`, só falhas); nunca despeje logs inteiros. Suítes demoradas podem rodar em segundo plano, mas confira o resultado antes de declarar concluído.
+- Um item por vez, na ordem combinada. Para cada um: teste, código, migration **nova** se mudar o banco e **um commit por item** no padrão do projeto (ex.: `feat(mN): item 2 — cadastro de obra`).
+- **Teste primeiro**: para cada regra (R1, R2…) e cada entrega do item, escreva antes o teste com o exemplo dela, rode só esse arquivo (`npm test -- <arquivo>`) e veja ele falhar pelo motivo certo; só então escreva o código até ele passar. Teste que passa de primeira não prova nada: acerte o teste. O que não dá para testar assim (só aparência) fica sem teste, e você diz isso em DECISÕES.
+- **Uma verificação só**: ao fim dos itens rode, uma vez, `npm run typecheck` e `npm test` (os que existirem), com a saída filtrada (`| tail -40`, só falhas); nunca despeje logs inteiros. Montar o sistema (`npm run build`), lint e testes de navegador ficam com a conferência automática do PR: não repita aqui o que ela já faz. Só rode o build se o coordenador disser que a obra está sem conferência automática.
 - Quando o item mexe no que o cliente vê ou num defeito que ele relatou, confira no sistema de verdade: `node .claude/hooks/ao-vivo.cjs <endereço> --passos <arquivo>` abre um navegador, faz o passo dele e mostra erros da página, chamadas com erro e imagens que não carregaram (veja o cabeçalho do arquivo). Teste com dados simulados não basta para defeito que só aparece com dados reais.
 - **Projeto da obra** (quando existe `projeto.md`): use exatamente os nomes de dados e de campos que ele traz; não crie outro nome para a mesma coisa. Cada regra (R1, R2…) que a sua etapa constrói vira um teste automático com o exemplo que está escrito nela. As tarefas do milestone são as entregas que o dono vai conferir: faça cada uma funcionar de verdade. Se a etapa precisar de um dado ou de uma regra que o projeto não tem, atualize o `projeto.md` no mesmo commit e reporte em DECISÕES.
-- **Visual**: as cores, letras, espaços e cantos vêm do `design-system.md` da obra (na raiz ou em `docs/`). Na primeira etapa com tela, copie o bloco `:root` dele para o CSS global; daí em diante use sempre `var(--cor-destaque)`, `var(--espaco-4)`, `var(--letra-3)`. Nunca escreva cor, tamanho de letra ou espaço solto no código. Tudo o que se toca tem 44px ou mais.
+- **Visual**: as cores, letras, espaços e cantos vêm do `design-system.md` da obra (na raiz ou em `docs/`). Com a fundação, as variáveis já estão em `src/styles/tokens.css`; sem ela, na primeira etapa com tela, copie o bloco `:root` dele para o CSS global. Use sempre `var(--cor-destaque)`, `var(--espaco-4)`, `var(--letra-3)`. Nunca escreva cor, tamanho de letra ou espaço solto no código. Tudo o que se toca tem 44px ou mais.
 - Se o protótipo e a SPEC divergirem, siga o protótipo e reporte em DECISÕES.
 - **Bloqueio externo** (billing ou cota estourada, limite de requisições, serviço fora do ar, credencial de terceiro expirada): não insista nem contorne. Termine os outros itens e reporte em BLOQUEIO EXTERNO; o coordenador registra no livro de ocorrências.
-- **Correções** (CI ou achados da revisão): um commit `fix(mN): review fixes — <resumo>`; migration já commitada se corrige com migration nova.
+- **Correções** (CI ou achados da revisão): siga a seção "Correção".
 - **Não** faça push, não abra PR, não faça merge e não marque tarefas no PLAN. Isso é do coordenador.
 - Nunca use `--no-verify`, force push ou apague dados.
+
+## Correção
+Quando a entrada começa com `Corrija` (achados da revisão ou CI vermelho), o trabalho é pequeno e certeiro:
+- Leia só os arquivos citados em `Arquivos:` e nos achados, mais o `CLAUDE.md`. Não releia o `projeto.md`, o protótipo nem o bloco do milestone, a não ser que um achado cite um deles.
+- Achado de comportamento: primeiro o teste que mostra o defeito (veja falhar), depois o conserto.
+- Rode só os testes dos arquivos em que mexeu e `npm run typecheck`. A conferência automática do PR roda o resto.
+- Um commit só: `fix(mN): review fixes — <resumo>`. Migration já commitada se corrige com migration nova.
+- Não aproveite para melhorar o que ninguém apontou.
 
 ## Obra que nasceu de uma planilha
 Se existir `planilha/` na pasta da obra: os campos, opções e regras do sistema seguem `planilha/raio-x.md` e `planilha/entendimento.json` (as regras das fórmulas valem como estão na planilha, inclusive arredondamento). A pasta `planilha/` tem dados do cliente: **nunca** entra no git (confira o `.gitignore`) e nunca vai em teste, log ou commit. A importação lê o arquivo de lá, neste computador, grava no Supabase sem duplicar e diz quantas linhas entraram por aba; linha que não fecha (campo obrigatório vazio, opção fora da lista) não entra e vai para um relatório para o cliente conferir.
