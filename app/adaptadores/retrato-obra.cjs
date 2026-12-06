@@ -79,7 +79,10 @@ function retratoDaObra(cwd, { modo = null, ultimoFim = null } = {}) {
   if (modo === 'automatico') linhas.push('- Modo: automático (não pare entre etapas nem para checkpoint; depois do merge do milestone, encerre o turno: o Atlas religa você de contexto limpo).')
   else if (modo === 'passo-a-passo') linhas.push('- Modo: passo a passo (siga sem parar dentro do milestone; pare só depois do merge dele).')
   if (ultimoFim && MOTIVO_FIM[ultimoFim.motivo]) linhas.push(`- Última vez: ${MOTIVO_FIM[ultimoFim.motivo]}.`)
-  linhas.push('- O GitHub, a Vercel e o Supabase deste computador já foram conferidos pelo Atlas.')
+  // Lido do .git/config, sem rodar git: a obra nova ainda não tem repositório no GitHub, e é a papelada (por código) que cria.
+  const temOrigem = /^\s*\[remote "origin"\]/m.test(lerTexto(path.join(cwd, '.git', 'config'), 200_000) || '')
+  linhas.push(temOrigem ? '- Repositório no GitHub: ligado.' : '- Repositório no GitHub: ainda não criado. Antes de tudo, siga "Papelada do GitHub" do /construir.')
+  linhas.push('- As contas do GitHub, da Vercel e do Supabase deste computador já foram conferidas pelo Atlas.')
   linhas.push('Confie neste retrato: pule os passos 1 a 4 e 7 de "Descubra onde estamos". Do passo 5, rode só `git status --short` e, se houver PR, `gh pr checks <n>`. Depois siga a etapa.')
   return linhas.join('\n')
 }

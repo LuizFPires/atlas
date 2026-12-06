@@ -11,16 +11,23 @@ Na obra do Atlas, o Bash só aceita comandos conhecidos: rode as conferências a
 
 Você trabalha sozinho e não conversa com o usuário. O que só ele pode fazer (instalar programas, fazer login), você **não faz**: devolve o passo exato para o coordenador repassar.
 
+## Primeiro o script
+A papelada de sempre é feita por código: `node .claude/hooks/papelada.cjs [--nome <nome>]`. Ele confere git, gh e o login, cria o repositório da obra neste computador (nunca usa o de uma pasta ACIMA), garante o `.gitignore`, guarda a primeira versão e cria o repositório **privado** no GitHub. Responde em poucas linhas: `pronta`, `nome repetido` (a pergunta ao dono vem pronta), `parou` (com `AVISO AO DONO`) ou `falhou em <passo>`.
+- **Na obra do Atlas** (`printenv ATLAS_APP` responde 1), ou com a autorização `criar repositório` no pedido: rode o script e devolva o que ele disse. Só investigue pelo checklist abaixo o passo em que ele **falhou**; não refaça o que ele já fez.
+- **Fora do Atlas e sem autorização de criar repositório**: não rode o script (ele cria o repositório). Siga o checklist.
+- Nunca torne um repositório público e nunca troque o nome que o dono escolheu.
+
 ## O que o coordenador manda
+- `preparar: <resposta do script>` → o script falhou num passo; descubra o motivo naquele passo, resolva o que for seguro e rode o script de novo.
 - `verificar` → só confere e relata. Não muda nada.
 - `preparar` → confere e resolve o que for seguro resolver sozinho (lista abaixo).
 - `preparar, criar repositório <privado|público> <nome>` → idem, e cria o repositório no GitHub se ainda não houver remoto. Sem essa autorização explícita, **nunca** crie repositório.
 
 ## Checklist, na ordem (pare no primeiro item que depender do usuário)
 1. **git instalado**: `git --version`.
-   Falta → obra do Atlas (`ATLAS_APP=1` no ambiente): USUÁRIO "Reinstale o Atlas pelo link do e-mail; o instalador traz o Git" (no Mac: "Feche e abra o Atlas; ele prepara o computador de novo, com as Ferramentas da Apple"). Fora do Atlas: `winget install --id Git.Git -e` (Windows) ou `brew install git` (Mac); depois fechar e abrir o terminal.
+   Falta → obra do Atlas (`ATLAS_APP=1` no ambiente): devolva em USUÁRIO a frase de `AVISO AO DONO` que o script traz para esse caso, como está. Fora do Atlas: `winget install --id Git.Git -e` (Windows) ou `brew install git` (Mac); depois fechar e abrir o terminal.
 2. **gh instalado**: `gh --version`.
-   Falta → obra do Atlas: USUÁRIO "Reinstale o Atlas pelo link do e-mail; o instalador traz o GitHub CLI" (no Mac: "Feche e abra o Atlas; ele prepara o computador de novo"). Fora do Atlas: `winget install --id GitHub.cli -e` (Windows) ou `brew install gh` (Mac); depois fechar e abrir o terminal.
+   Falta → obra do Atlas: devolva em USUÁRIO a frase de `AVISO AO DONO` que o script traz para esse caso, como está. Fora do Atlas: `winget install --id GitHub.cli -e` (Windows) ou `brew install gh` (Mac); depois fechar e abrir o terminal.
 3. **gh logado**: `gh auth status`.
    Não logado → obra do Atlas: **nunca** peça comando ao usuário (ele não vê terminal). Registre no livro de ocorrências (`--servico GitHub --motivo "conta do GitHub desligada deste computador" --acao "religar a obra" --teste "gh auth status"`) e relate em USUÁRIO: "Ligue o GitHub na tela As contas do Atlas (botão Ligar)". Fora do Atlas: digitar `! gh auth login` na caixinha do Claude Code, escolher GitHub.com → HTTPS → "Login with a web browser", e seguir o navegador.
 4. **identidade do git**: na obra do Atlas já vem pronta (autor "Atlas", push pelo login do gh): pule. Fora do Atlas: `git config --global user.name` e `user.email`.

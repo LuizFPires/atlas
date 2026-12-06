@@ -101,3 +101,20 @@ test('contador de agentes: separa coordenador e cada subagente pelos tokens de c
   assert.ok(Math.abs(soma - 1) < 0.001)
   assert.ok(r.implementador.custo > r.coordenador.custo)
 })
+
+// Despachante (06/12/2026): o retrato dizia "o GitHub já foi conferido" e a linha pulava a papelada, mas ninguém criava o
+// repositório da obra nova. Agora o retrato diz, lendo só o .git, se o repositório já está ligado ao GitHub.
+test('retrato: diz se o repositório da obra já está ligado ao GitHub (lido do .git, sem rodar nada)', () => {
+  const d = obra()
+  assert.match(retratoDaObra(d, {}), /Repositório no GitHub: ainda não criado\. Antes de tudo, siga "Papelada do GitHub"/)
+  fs.writeFileSync(path.join(d, '.git', 'config'), '[core]\n\tbare = false\n[remote "origin"]\n\turl = https://github.com/joana/barbearia.git\n')
+  const r = retratoDaObra(d, {})
+  assert.match(r, /Repositório no GitHub: ligado\./)
+  assert.doesNotMatch(r, /ainda não criado/)
+})
+
+test('retrato: obra sem .git nenhum também pede a papelada', () => {
+  const d = obra()
+  fs.rmSync(path.join(d, '.git'), { recursive: true })
+  assert.match(retratoDaObra(d, {}), /Repositório no GitHub: ainda não criado/)
+})
