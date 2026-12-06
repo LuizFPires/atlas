@@ -161,7 +161,7 @@ test('montar o painel: só com as vendas abertas; pede ao Síndico e fica pronto
   const raiz = obra({ gateway: 'stripe' })
   const cofre = cofreMem()
   const resumos = []
-  const { d, chamadas } = deps(raiz, { cofre, resumo: async (url, token) => { resumos.push({ url, token }); return { pagando: 38, mes: 186200, atrasados: 3, gratis: 21 } } })
+  const { d, chamadas } = deps(raiz, { cofre, resumo: async (url, token) => { if (token !== 'T'.repeat(43)) return null; resumos.push({ url, token }); return { pagando: 38, mes: 186200, atrasados: 3, gratis: 21 } } })
   const p = criarPaginaVendas(d)
   await p.desenhar('ponto', 'Ponto')
   await assert.rejects(p.montarPainel('ponto'), /vendas-fechadas/)
@@ -368,4 +368,69 @@ test('cobrança pronta: pasta api que é link simbólico não é seguida (a peç
   await p.desenhar('ponto', 'Ponto')
   await assert.rejects(p.aprovar('ponto', 'sk_test_' + 'x'.repeat(30)))
   assert.deepEqual(fs.readdirSync(fora), [])
+})
+
+// ---- Revisão do síndico (06/12/2026, 13h18: "Aprovo os itens de 1 a 3 e no item 4 vamos de letra A") --------------------------------
+async function comVendasAbertas(over) {
+  const raiz = obra({ gateway: 'stripe' })
+  const x = deps(raiz, { cofre: cofreMem(), ...(typeof over === 'function' ? over(raiz) : over) })
+  const p = criarPaginaVendas(x.d)
+  await p.desenhar('ponto', 'Ponto')
+  await p.aprovar('ponto', 'sk_test_' + 'x'.repeat(30))
+  await p._esperar('ponto')
+  await p.abrir('ponto', 'sk_live_' + 'x'.repeat(30))
+  return { ...x, p }
+}
+const NUMEROS = { pagando: 38, mes: 186200, atrasados: 3, gratis: 21 }
+const CERTO = 'T'.repeat(43)
+
+test('porta do painel: o Atlas tenta ler os números SEM o código e com código errado; fechada, o painel fica pronto', async () => {
+  const tentativas = []
+  const { p, chamadas } = await comVendasAbertas({ resumo: async (url, token) => { tentativas.push(token); return token === CERTO ? NUMEROS : null } })
+  await p.montarPainel('ponto'); await p._esperar('ponto')
+  assert.equal((await p.estado('ponto')).painel, 'pronto')
+  assert.ok(tentativas.includes(null), 'tentou sem código')
+  assert.ok(tentativas.some((t) => typeof t === 'string' && t !== CERTO && t.length >= 20), 'tentou com código errado')
+  assert.equal(chamadas.pedidos.filter((t) => /porta aberta/.test(t)).length, 0)
+})
+
+test('porta do painel ABERTA (responde os números sem o código): a linha corrige uma vez; fechou, fica pronto', async () => {
+  let consertado = false
+  const pedidos = []
+  const { p } = await comVendasAbertas((raiz) => ({
+    resumo: async (url, token) => (token === CERTO || !consertado ? NUMEROS : null),
+    pedirConstrucao: async (pasta, texto) => { pedidos.push(texto); if (/porta aberta/.test(texto)) consertado = true; else if (/incorporador/.test(texto)) construir(raiz, pasta) },
+  }))
+  await p.montarPainel('ponto'); await p._esperar('ponto')
+  const correcoes = pedidos.filter((t) => /porta aberta/.test(t))
+  assert.equal(correcoes.length, 1)
+  assert.match(correcoes[0], /\/api\/vendas\/resumo/)
+  assert.match(correcoes[0], /qualquer pessoa/)
+  assert.equal((await p.estado('ponto')).painel, 'pronto')
+})
+
+test('porta do painel continua aberta depois da correção: o painel NÃO fica pronto e a tela não mostra o endereço', async () => {
+  const { p, chamadas } = await comVendasAbertas({ resumo: async () => NUMEROS })
+  await p.montarPainel('ponto'); await p._esperar('ponto')
+  const e = await p.estado('ponto')
+  assert.equal(e.painel, 'erro')
+  assert.equal(e.painelUrl, null)
+  assert.equal(chamadas.pedidos.filter((t) => /porta aberta/.test(t)).length, 1)
+})
+
+test('porta do painel: sem resposta na tentativa sem código (rede fora) não conta como aberta', async () => {
+  const { p } = await comVendasAbertas({ resumo: async (url, token) => { if (token !== CERTO) throw new Error('rede'); return NUMEROS } })
+  await p.montarPainel('ponto'); await p._esperar('ponto')
+  assert.equal((await p.estado('ponto')).painel, 'pronto')
+})
+
+test('pedido do síndico: bloqueio calculado na hora do acesso, preço num lugar só e voz só como texto editável', async () => {
+  const { p, chamadas } = await comVendasAbertas({ resumo: async (url, token) => (token === CERTO ? NUMEROS : null) })
+  await p.montarPainel('ponto'); await p._esperar('ponto')
+  const t = chamadas.pedidos.find((x) => /agente sindico/.test(x))
+  assert.match(t, /na hora em que a empresa entra/)
+  assert.match(t, /sem tarefa agendada/)
+  assert.match(t, /\/vendas lê os preços/)
+  assert.match(t, /transcrição editável/)
+  assert.doesNotMatch(t, /a frase vira a ação/)
 })

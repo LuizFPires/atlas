@@ -184,7 +184,7 @@ export function PaginaVendas({ obra, gateway, vendas, onGuia, intervaloMs = 15_0
             {e.painel === 'nada' || e.painel === 'erro' ? (
               <>
                 <span className="at-noar__txt">Quem paga, quem atrasou, quem está no plano grátis e quanto entra por mês. Preços editáveis, "liberar acesso grátis" e bloqueio automático de quem atrasa (com tolerância). Fica no seu sistema, só para você.</span>
-                {e.painel === 'erro' && <span className="at-noar__nota" role="alert">Da última vez o painel não ficou pronto. Pode tentar de novo.</span>}
+                {e.painel === 'erro' && <span className="at-noar__nota" role="alert">{e.painelMotivo === 'porta-aberta' ? 'O Atlas conferiu o painel e achou a porta aberta: qualquer pessoa conseguiria ver os seus números. Por isso ele não liberou. Toque de novo: o Atlas manda corrigir e confere outra vez.' : 'Da última vez o painel não ficou pronto. Pode tentar de novo.'}</span>}
                 <button type="button" className="at-noar__prim" disabled={ocupado} onClick={() => void fazer(() => vendas.montarPainel(obra.pasta))}>Montar o meu painel de dono →</button>
               </>
             ) : e.painel === 'construindo' ? (
