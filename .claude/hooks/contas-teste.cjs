@@ -76,4 +76,35 @@ async function criarContasDeTeste(papeis, { ref, token, fetch = globalThis.fetch
   return { contas, apagar }
 }
 
-module.exports = { criarContasDeTeste, refDaObra, RE_EMAIL_TESTE }
+/**
+ * As configurações PÚBLICAS do banco da obra (endereço e chave pública), nos nomes que a obra usa no .env.example, para MONTAR o
+ * sistema neste computador e testar com o banco de verdade (ao-vivo --local). Só nome de tela (VITE_, NEXT_PUBLIC_, PUBLIC_,
+ * EXPO_PUBLIC_); a chave secreta nunca entra aqui. Nada é gravado em arquivo: os valores vão só para o ambiente da montagem.
+ * { env, motivo }: motivo = null | 'sem-banco' (a obra ainda não foi ao ar) | 'sem-conta' | 'sem-chave'.
+ */
+async function configuracoesPublicas(raiz, { token, fetch = globalThis.fetch } = {}) {
+  const ref = refDaObra(raiz)
+  if (!ref) return { env: {}, motivo: 'sem-banco' }
+  let nomes = []
+  try {
+    nomes = fs.readFileSync(path.join(raiz, '.env.example'), 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => l.split('=')[0].trim())
+      .filter((n) => /^(VITE_|NEXT_PUBLIC_|PUBLIC_|EXPO_PUBLIC_)[A-Z0-9_]{1,70}$/.test(n))
+  } catch { nomes = [] }
+  const env = {}
+  for (const n of nomes.filter((x) => /SUPABASE_URL$/.test(x))) env[n] = `https://${ref}.supabase.co`
+  const daChave = nomes.filter((x) => /SUPABASE_(ANON|PUBLISHABLE)(_KEY)?$/.test(x))
+  if (!token) return { env, motivo: 'sem-conta' }
+  let publica = null
+  try {
+    const k = await fetch(`https://api.supabase.com/v1/projects/${ref}/api-keys`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) })
+    const lista = k && k.ok ? await k.json() : null
+    const ok = (x) => x && typeof x.api_key === 'string' && x.api_key.length > 20
+    const achada = Array.isArray(lista) ? (lista.find((x) => ok(x) && x.type === 'publishable') || lista.find((x) => ok(x) && x.name === 'anon')) : null
+    publica = achada ? achada.api_key : null
+  } catch { publica = null }
+  if (!publica) return { env, motivo: 'sem-chave' }
+  for (const n of daChave) env[n] = publica
+  return { env, motivo: null }
+}
+
+module.exports = { criarContasDeTeste, refDaObra, configuracoesPublicas, RE_EMAIL_TESTE }
