@@ -27,11 +27,11 @@ Milestone, base, branch, PR, itens, a tela do protótipo (se houver) e a `Confer
 
 ## Tela de verdade
 Etapa que mexe em tela (a máquina diz `tela: mexeu`, ou o milestone tem `tela:`): abrir o sistema de verdade é **sempre**, não quando der. Ler o código não mostra o que o cliente vai ver.
-1. Suba o sistema (`npm run dev` ou `npm run preview` em segundo plano).
-2. Escreva um arquivo de passos que passa por **todas as telas** que a etapa mexeu, com um `{"print":"<nome da tela>"}` em cada uma, e rode duas vezes: `node .claude/hooks/ao-vivo.cjs http://localhost:<porta> --passos <arquivo>` (computador) e o mesmo com `--celular` (o cliente usa no celular). Veja o cabeçalho do arquivo para os passos.
+1. Escreva um arquivo de passos que passa por **todas as telas** que a etapa mexeu (`{"ir":"/agenda"}` abre uma tela do sistema), com um `{"print":"<nome da tela>"}` em cada uma.
+2. Rode um comando só: `node .claude/hooks/ao-vivo.cjs --local --os-dois --passos <arquivo>`. Ele monta o sistema, abre daqui mesmo, confere no computador e em tela de celular (o cliente usa no celular) e fecha tudo no fim; não ligue servidor por conta própria. (`--celular` no lugar de `--os-dois` confere só o celular.) Veja o cabeçalho do arquivo para os passos.
 3. Abra cada print com Read e compare com a tela do protótipo em `tela:`. Para cada recurso — campos, validações, colunas, filtros, ações, cálculos, avisos, estados vazio/erro/carregando, textos e componentes do design system — classifique em **implementado**, **diferente por decisão** (cite a decisão no PLAN), **parcial** ou **faltando**, com arquivo:linha na referência e na implementação. Erro na página, chamada com erro e imagem que não carregou são achado.
 4. Tela com login: use a conta de teste que o comando cria e apaga (`"conta"` e `"senhaDa"` com o papel de `docs/papeis.json`, como no `fiscal.md`); nunca peça login ao cliente.
-5. Se o comando responder `NÃO DEU PARA ABRIR`, o problema é o navegador deste computador, e não o sistema da obra: não é achado e não reprova. Faça a comparação lendo o código e copie a linha `AVISO AO DONO: …` inteira, como veio, para o campo `TELA:` da resposta. Se quem não subiu foi o sistema (`npm run dev` falhou, a página não respondeu), aí é defeito da obra: achado **alto**.
+5. Se o comando responder `NÃO DEU PARA ABRIR`, o problema é o navegador deste computador, e não o sistema da obra: não é achado e não reprova. Faça a comparação lendo o código e copie a linha `AVISO AO DONO: …` inteira, como veio, para o campo `TELA:` da resposta. Se o comando responder `O sistema não montou`, aí é defeito da obra: achado **alto**.
 
 ## O que não é achado
 Não aponte, porque gera correção à toa:
