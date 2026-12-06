@@ -10,6 +10,7 @@ const RESPOSTA_NA_HORA_MS = 3000
 function criarDiarioDeAgentes({ agora = () => Date.now() } = {}) {
   let inicioDoTurno = null
   let agentes = []
+  let comandos = [] // só os do coordenador (linha sem parent_tool_use_id): é onde o tempo some sem agente nenhum rodando
   const seg = (ms) => Math.round(ms / 1000)
   const textoDe = (conteudo) => (Array.isArray(conteudo) ? conteudo.map((x) => (x && x.text) || '').join(' ') : String(conteudo || '')).replace(/\s+/g, ' ').trim()
 
@@ -26,7 +27,11 @@ function criarDiarioDeAgentes({ agora = () => Date.now() } = {}) {
         const nome = `${c.input.subagent_type}: ${String(c.input.description || c.input.prompt || '').replace(/\s+/g, ' ').slice(0, 80)}`
         agentes.push({ nome, inicio: t, resposta: null, texto: '', sinal: null, chaves: [String(c.id)] })
         destaLinha.add(String(c.id))
+      } else if (c && c.type === 'tool_use' && c.input && typeof c.input.command === 'string' && !j.parent_tool_use_id) {
+        comandos.push({ id: String(c.id), texto: c.input.command.replace(/\s+/g, ' ').trim().slice(0, 160), inicio: t, fim: null })
       } else if (c && c.type === 'tool_result') {
+        const k = comandos.find((x) => x.id === String(c.tool_use_id))
+        if (k) { k.fim = t; continue }
         const a = agentes.find((x) => x.chaves[0] === String(c.tool_use_id))
         if (!a) continue
         a.resposta = t
@@ -51,9 +56,16 @@ function criarDiarioDeAgentes({ agora = () => Date.now() } = {}) {
     })
   }
 
-  function limpar() { agentes = []; inicioDoTurno = null }
+  /** Comandos do coordenador que levaram `minimo` segundos ou mais (ou que não tiveram resposta), na ordem em que rodaram. */
+  function comandosLentos(minimo = 20) {
+    return comandos
+      .filter((k) => k.fim === null || k.fim - k.inicio >= minimo * 1000)
+      .map((k) => `aos ${seg(k.inicio - inicioDoTurno)} s, ${k.fim === null ? 'sem resposta registrada' : `levou ${seg(k.fim - k.inicio)} s`}: ${k.texto}`)
+  }
 
-  return { ver, linhas, limpar }
+  function limpar() { agentes = []; comandos = []; inicioDoTurno = null }
+
+  return { ver, linhas, comandosLentos, limpar }
 }
 
 module.exports = { criarDiarioDeAgentes }

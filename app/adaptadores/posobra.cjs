@@ -547,6 +547,9 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         ...(p.tipo === 'quebrou' || correcao ? ['- [ ] Reproduzir antes de mexer: fazer o mesmo passo do cliente no sistema de verdade (o endereço no ar), com dados reais (APIs e serviços de verdade, sem simulação), e anotar o que acontece'] : []),
         '- [ ] Testar o que foi feito: o mesmo passo do cliente funcionando de ponta a ponta com dados reais, no sistema rodando neste computador (teste com dados simulados não basta)',
         '- [ ] Conferir com o protótipo aprovado',
+        // Luiz (06/12/2026, 20h28, "2"): na rodada paga das 19h41 o coordenador pulou o fiscal no pedido de mudança (nada na etapa
+        // obrigava). Vira tarefa fixa: sem ela marcada o PLAN não chega a 100%. Conserto já chama o fiscal pelo "Reproduzir".
+        ...(p.tipo === 'quebrou' || correcao ? [] : ['- [ ] Conferir depois de pronto (fiscal): repetir o pedido do cliente no sistema rodando neste computador, uma vez, no computador e no celular, terminando na tela que mudou']),
         ...(desenho && desenho.real ? [`- [ ] Conferir com o print aprovado: tirar o print da mesma tela no sistema (versão de teste) e comparar com ${desenho.real.pasta}/depois.png`] : []),
         pl.pequeno ? 'Notas: VIA EXPRESSA (conserto pequeno, avaliado pelo Atlas ao explicar o pedido): na revisão, o revisores.cjs com --milestone decide se basta o fiscal; se o diff não for pequeno, revisão de sempre.' : 'Notas:'].join('\n')
       const planNovo = aberta

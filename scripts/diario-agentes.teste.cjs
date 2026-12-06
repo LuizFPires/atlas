@@ -88,3 +88,45 @@ test('linha que não é JSON ou não tem agente não quebra nem entra na lista',
   d.ver(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'b1', name: 'Bash', input: { command: 'git status' } }] } }))
   assert.deepStrictEqual(d.linhas(), [])
 })
+
+// 06/12/2026 (rodada das 19h41): os agentes terminaram aos 538 s e a construção só aos 1261 s. Os 12 minutos foram do coordenador
+// sozinho, e o diário não dizia em quê. Guarda os comandos demorados do próprio coordenador (não os dos agentes).
+const comando = (id, cmd, pai) => JSON.stringify({ type: 'assistant', ...(pai ? { parent_tool_use_id: pai } : {}), message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command: cmd } }] } })
+
+test('comandos demorados do coordenador: quando começou, quanto levou e o comando', () => {
+  const { d, passar } = comRelogio()
+  d.ver(comando('c1', 'git status'))
+  passar(2)
+  d.ver(resposta('c1', 'limpo'))
+  passar(8)
+  d.ver(comando('c2', 'gh pr checks 3   --watch'))
+  passar(300)
+  d.ver(resposta('c2', 'ok'))
+  assert.deepStrictEqual(d.comandosLentos(20), ['aos 10 s, levou 300 s: gh pr checks 3 --watch'])
+})
+
+test('comando de dentro de um agente não entra na lista do coordenador', () => {
+  const { d, passar } = comRelogio()
+  d.ver(chamada('a1', 'atlas-kit:qa', 'Revisar'))
+  d.ver(comando('c1', 'npm test', 'a1'))
+  passar(90)
+  d.ver(JSON.stringify({ type: 'user', parent_tool_use_id: 'a1', message: { content: [{ type: 'tool_result', tool_use_id: 'c1', content: 'ok' }] } }))
+  assert.deepStrictEqual(d.comandosLentos(20), [])
+})
+
+test('comando do coordenador que não terminou até o fim do turno aparece como sem resposta', () => {
+  const { d, passar } = comRelogio()
+  d.ver(comando('c1', 'gh run watch 9'))
+  passar(40)
+  d.ver(JSON.stringify({ type: 'result' }))
+  assert.deepStrictEqual(d.comandosLentos(20), ['aos 0 s, sem resposta registrada: gh run watch 9'])
+})
+
+test('limpar zera também os comandos do coordenador', () => {
+  const { d, passar } = comRelogio()
+  d.ver(comando('c1', 'gh pr checks 3 --watch'))
+  passar(60)
+  d.ver(resposta('c1', 'ok'))
+  d.limpar()
+  assert.deepStrictEqual(d.comandosLentos(20), [])
+})
