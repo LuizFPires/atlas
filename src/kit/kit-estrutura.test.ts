@@ -234,3 +234,38 @@ describe('escritor: projeto da obra', () => {
     expect(t).toMatch(/regra.*sem teste/i)
   })
 })
+
+// Revisão agente a agente (Luiz, 05/12/2026, "siga assim" às 21h31) — 3. revisor e 11. vistoriador ligados ao app.
+describe('revisor e vistoriador trabalham nas obras do app', () => {
+  const agente = (a: string) => fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')
+  const construir = () => fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+
+  test('depois de escrito, o projeto passa pela conferência por máquina; se reprovar, o revisor corrige uma vez e a obra segue', () => {
+    const t = construir().split('### Projeto da obra')[1].split('### Etapa 1')[0]
+    expect(t).toMatch(/node \.claude\/hooks\/projeto-conferir\.cjs/)
+    expect(t).toMatch(/`revisor`/)
+    expect(t).toMatch(/Modo projeto da obra/)
+    expect(t).toMatch(/uma vez/)
+    expect(t).toMatch(/sem perguntar|não pergunte/i)
+    expect(t).toMatch(/a obra não para/)
+  })
+
+  test('o revisor tem o modo projeto da obra, usa a conferência por máquina e roda no sonnet', () => {
+    const f = frontmatter(agente('revisor'))
+    expect(f.model).toBe('sonnet')
+    expect(f.tools).toMatch(/Bash/)
+    const t = agente('revisor')
+    expect(t).toMatch(/## Modo projeto da obra/)
+    expect(t).toMatch(/node \.claude\/hooks\/projeto-conferir\.cjs/)
+    expect(t).toMatch(/suposição do Atlas/)
+    expect(t).toMatch(/não invente/i)
+  })
+
+  test('a vistoria do app e o agente vistoriador leem os MESMOS pontos (um lugar só para melhorar)', async () => {
+    const { createRequire } = (await import('node:module')) as { createRequire(u: string): (m: string) => unknown }
+    const { ITENS_DA_VISTORIA, PEDIDO_VISTORIA } = createRequire(import.meta.url)('../../app/adaptadores/no-ar.cjs') as { ITENS_DA_VISTORIA: string[]; PEDIDO_VISTORIA: string }
+    expect(ITENS_DA_VISTORIA.length).toBeGreaterThanOrEqual(6)
+    const t = agente('vistoriador')
+    for (const item of ITENS_DA_VISTORIA) { expect(t).toContain(item); expect(PEDIDO_VISTORIA).toContain(item) }
+  })
+})

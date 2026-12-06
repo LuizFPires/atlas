@@ -5,6 +5,13 @@
 export type ModeloClaude = 'opus' | 'sonnet' | 'haiku'
 const AGENTES = import.meta.glob('../../.claude/agents/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
+/**
+ * Agentes do kit que NÃO trabalham na obra feita pelo app (Luiz, 05/12/2026): o visual vem da tela dos 3 estilos e a publicação é
+ * feita por código no "Colocar no ar". Ficam no kit para quem usa o Claude Code direto, mas a página só conta quem trabalha na obra.
+ */
+export const FORA_DA_OBRA = ['designer', 'implantador']
+const daObra = Object.entries(AGENTES).filter(([caminho]) => !FORA_DA_OBRA.some((a) => caminho.endsWith(`/${a}.md`))).map(([, texto]) => texto)
+
 /** Conta os agentes de cada modelo a partir dos textos dos arquivos (frontmatter `model:`). */
 export function contarPorModelo(textos: string[]): Record<ModeloClaude, number> {
   const n: Record<ModeloClaude, number> = { opus: 0, sonnet: 1, haiku: 0 } // 1 = o mestre de obras
@@ -15,4 +22,4 @@ export function contarPorModelo(textos: string[]): Record<ModeloClaude, number> 
   return n
 }
 
-export const EQUIPE_POR_MODELO = contarPorModelo(Object.values(AGENTES))
+export const EQUIPE_POR_MODELO = contarPorModelo(daObra)

@@ -435,3 +435,15 @@ test('obra de antes do projeto (ou Atlas antigo): nada aparece', async () => {
   await new Promise((r) => setTimeout(r, 30))
   expect(screen.queryByText(/projeto da obra/i)).not.toBeInTheDocument()
 })
+
+test('projeto: o que o Atlas supôs aparece marcado, com o convite para corrigir falando (sem pedir aprovação)', async () => {
+  const fx = criarPainelFixture({ agora })
+  const comSuposicao = { ...PROJETO_EX, suposicoes: 1, partes: [PROJETO_EX.partes[0], { titulo: 'Quem pode ver e mudar', linhas: [{ forte: 'Dono', texto: 'vê e muda tudo' }, { forte: 'Vendedora', texto: 'vê só as vendas dela', suposicao: true }] }] }
+  const { user } = montar('automatico', { painel: { ...fx, enderecoCanteiro: fx.enderecoCanteiro, projeto: async () => comSuposicao }, onPedirAjuda: vi.fn() })
+  await user.click(await screen.findByRole('button', { name: /Ver o projeto da obra/ }))
+  const gaveta = screen.getByRole('dialog', { name: 'Projeto da obra' })
+  expect(within(gaveta).getByText(/Em 1 ponto o Atlas supôs o mais simples, porque você não tinha contado\. Se estiver errado, é só falar\./)).toBeInTheDocument()
+  const linha = within(gaveta).getByText('vê só as vendas dela').closest('li') as HTMLElement
+  expect(within(linha).getByText('suposição do Atlas')).toBeInTheDocument()
+  expect(within(within(gaveta).getByText('vê e muda tudo').closest('li') as HTMLElement).queryByText('suposição do Atlas')).not.toBeInTheDocument()
+})

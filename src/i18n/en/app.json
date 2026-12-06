@@ -5276,5 +5276,9 @@
 "O Atlas escreveu sozinho quando a obra começou. Você não precisa ler nem aprovar. Quem constrói cada etapa segue este projeto.": "Atlas wrote this on its own when the build started. You don't need to read or approve it. Whoever builds each stage follows this plan.",
 "Algo está errado? Falar com o Atlas": "Something wrong? Talk to Atlas",
 "regra": "rule",
-"regras": "rules"
+"regras": "rules",
+"Em {0} o Atlas supôs o mais simples, porque você não tinha contado. Se estiver errado, é só falar.": "In {0}, Atlas assumed the simplest option because you hadn't said. If it's wrong, just tell Atlas.",
+"suposição do Atlas": "Atlas's assumption",
+"ponto": "point",
+"pontos": "points"
 }
