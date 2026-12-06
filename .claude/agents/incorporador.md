@@ -25,6 +25,9 @@ Terminou, o Atlas lê a obra e só faz a compra de teste se estiver tudo aqui. F
 - **Compra de teste:** `POST /api/vendas/compra-teste` existe, do jeito que o pedido descreve.
 - **Nomes das variáveis:** na venda do sistema valem os nomes que o pedido do Atlas traz (na Vercel). Os nomes `PAGAMENTO_*` da skill `pagamento-cliente` são da cobrança que o sistema faz aos clientes dele; não misture os dois.
 
+## Quando o pedido diz que o Atlas JÁ gravou `api/_vendas/gateway.ts` (cobrança pronta)
+A ligação com o Stripe ou o Asaas já está na obra e é igual em todo sistema: **não reescreva nem edite esse arquivo**. Leia o começo dele e use o que ele traz (`ambiente`, `criarAssinatura`, `conferirAviso`, `pagarDeTeste`). O aviso de pagamento já foi cadastrado no gateway pelo Atlas e o segredo já está no servidor (`VENDAS_AVISO_SEGREDO`): você não cadastra aviso nem pede chave. O seu trabalho é o que muda de sistema para sistema: a página, os planos e preços, guardar a assinatura de cada empresa e o que acontece quando o aviso chega (nascer a empresa e o dono, liberar, bloquear).
+
 ## Passos
 1. Leia `.atlas/lancamento.json` (gateway), o design system, as telas e o PLAN da obra.
 2. Proponha a página de vendas como protótipo (mesmo padrão do protótipo do app, com marcações): o que é, para quem, como funciona, preços, dúvidas, botão de assinar.

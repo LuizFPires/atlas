@@ -352,6 +352,9 @@ const paginaVendas = require('./adaptadores/pagina-vendas.cjs').criarPaginaVenda
   raiz: obras.raiz(), cofre,
   // A conta de pagamento que o dono já ligou em "Contas": se servir (mesmo gateway e modo), o lançamento não pede a chave de novo.
   chaveDeContas: () => cofre.ler(require('./adaptadores/pagamento-obra.cjs').CHAVE_PAGAMENTO),
+  // Cobrança pronta por código (06/12/2026): DESLIGADA até uma compra de teste de verdade num gateway (PLAN M95, item 14).
+  cobrancaPronta: () => process.env.ATLAS_VENDA_COBRANCA_PRONTA === '1',
+  apiPagamento: (...a) => require('./adaptadores/no-ar-rede.cjs').pedirApiPagamento(...a), emailDoDono: () => licenca.email(),
   perguntar: (pasta, pedido) => disparoLeve.perguntar(String(pasta), pedido),
   vercel: (args, o = {}) => contasCli.rodarFerramentaTentando('vercel', args, o),
   pedirConstrucao: async (pasta, texto) => { await garantirObra(String(pasta)); return posobra.executar(String(pasta), { tipo: 'mudar', texto }, { entendi: 'Você aprovou a página de vendas. Vou:', passos: ['Construir a página aprovada com o visual do app', 'Ligar a cobrança na sua conta, em modo de teste', 'Fazer uma compra de teste de ponta a ponta'], minutos: 90 }) },

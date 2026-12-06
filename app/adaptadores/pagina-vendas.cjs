@@ -44,6 +44,21 @@ const PEDIDO_INCORPORADOR = (gateway) => [
   'Crie também POST /api/vendas/compra-teste: só responde se o cabeçalho x-atlas-teste for igual à variável ATLAS_TESTE_TOKEN E a chave do gateway for de teste; faz uma compra de ponta a ponta no modo de testes do gateway (cria a cobrança, paga com o meio de teste do gateway, espera o aviso, confere que a conta da empresa nasceu e que o e-mail de acesso saiu) e devolve JSON {ok, etapas:[...], erro?}. Com chave de verdade, devolve 404.',
 ].join(' ')
 
+// Cobrança pronta por código (06/12/2026): a ligação com o gateway é igual em toda obra, então o Atlas grava (venda-kit/gateway.ts),
+// cadastra o aviso de pagamento no gateway e entrega o segredo ao servidor. A linha fica com o que é de cada sistema.
+const ARQ_KIT = require('node:path').join(__dirname, 'venda-kit', 'gateway.ts')
+const EVENTOS_VENDA = {
+  stripe: ['checkout.session.completed', 'invoice.paid', 'invoice.payment_failed', 'customer.subscription.deleted', 'charge.refunded'],
+  asaas: ['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED', 'PAYMENT_OVERDUE', 'PAYMENT_REFUNDED', 'PAYMENT_DELETED', 'SUBSCRIPTION_DELETED', 'SUBSCRIPTION_INACTIVATED'],
+}
+const PEDIDO_COM_KIT = (gateway) => [
+  `Siga o agente incorporador e construa a página de vendas aprovada pelo cliente: vendas/aprovada.html é o desenho APROVADO (mesmo texto e visual; use o design system do app). Rota pública /vendas.`,
+  `O Atlas JÁ gravou em api/_vendas/gateway.ts a ligação com o ${gateway === 'stripe' ? 'Stripe' : 'Asaas'} (não mexa nesse arquivo; leia o começo dele). Use o que ele traz, sem escrever de novo: ambiente() lê as variáveis do servidor; criarAssinatura() no botão de assinar (devolve o endereço onde o comprador paga); conferirAviso() no aviso de pagamento; pagarDeTeste() na compra de teste.`,
+  'O aviso de pagamento JÁ está cadastrado no gateway pelo Atlas, apontando para POST /api/vendas/webhook, e o segredo dele já está no servidor (variável VENDAS_AVISO_SEGREDO): crie essa rota, leia o corpo CRU (o texto como chegou, antes de qualquer JSON.parse) e passe para conferirAviso() com os cabeçalhos. Devolveu null: responda 400 e não faça nada. Aviso repetido (mesmo idDoAviso) não pode valer duas vezes.',
+  'É seu, porque muda de sistema para sistema: os planos e os preços (os mesmos da página aprovada), guardar a assinatura de cada empresa (com o idDaAssinatura), e o que acontece em cada aviso: pago → a empresa e o usuário dono nascem (ou o acesso é liberado) e o e-mail de acesso sai; atrasado e cancelado → a situação da empresa muda. A empresa e o dono nascem só depois do pagamento (ou no plano grátis); cada empresa vê só os dados dela.',
+  'Crie também POST /api/vendas/compra-teste: só responde se o cabeçalho x-atlas-teste for igual à variável ATLAS_TESTE_TOKEN E ambiente().teste for verdadeiro; chama pagarDeTeste(), espera o aviso chegar, confere que a conta da empresa nasceu e que o e-mail de acesso saiu, e devolve JSON {ok, etapas:[...], erro?}. Com chave de verdade, devolve 404. Nunca grave chave em arquivo.',
+].join(' ')
+
 const PEDIDO_SINDICO = [
   'Siga o agente sindico e monte o painel do dono deste sistema (rota /dono, só para o papel dono, conferido no servidor e por RLS):',
   'números do topo (clientes pagando, quanto entra por mês, atrasados, no plano grátis); lista de empresas com filtros (todos, em dia, atrasados, grátis) e ações (abrir, cobrar de novo, oferecer plano);',
@@ -55,14 +70,17 @@ const PEDIDO_SINDICO = [
 
 /** deps: raiz, perguntar(pasta, pedido) (Claude só leitor), vercel(args,{cwd,entrada}), pedirConstrucao(pasta, texto), linhaRodando(pasta),
  *  testar(url, token) -> {ok, etapas, erro?, naoPronto?}, esperar(ms), gerarToken() */
-function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRodando = () => false, testar, resumo = async () => null, cofre = null, chaveDeContas = async () => null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), gerarToken = () => crypto.randomBytes(32).toString('base64url'), tentativasTeste = 30 }) {
+function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRodando = () => false, testar, resumo = async () => null, cofre = null, chaveDeContas = async () => null, cobrancaPronta = () => false, apiPagamento = null, emailDoDono = async () => null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), gerarToken = () => crypto.randomBytes(32).toString('base64url'), tentativasTeste = 30 }) {
   const trabalhos = new Map()
+  const marcaOk = (m) => (typeof m === 'string' && /^[a-f0-9]{16}$/.test(m) ? m : null)
   const arqEstado = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'vendas.json')
   const lerEstado = (pasta) => {
     let j = null
     try { j = lerJson(arqEstado(pasta)) } catch { j = null }
     const o = j && typeof j === 'object' ? j : {}
-    return { painel: PAINEL.includes(o.painel) ? o.painel : 'nada', fase: FASES.includes(o.fase) ? o.fase : 'nada', etapas: Array.isArray(o.etapas) ? o.etapas.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)).slice(0, 10) : [], erro: typeof o.erro === 'string' ? o.erro.slice(0, 500) : null }
+    return { painel: PAINEL.includes(o.painel) ? o.painel : 'nada', fase: FASES.includes(o.fase) ? o.fase : 'nada', etapas: Array.isArray(o.etapas) ? o.etapas.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)).slice(0, 10) : [], erro: typeof o.erro === 'string' ? o.erro.slice(0, 500) : null,
+      // Cobrança pronta: a obra usa a peça do Atlas? E a marca (nunca a chave nem o segredo) do aviso já cadastrado em cada modo.
+      kit: o.kit === true, aviso: { teste: marcaOk(o.aviso && o.aviso.teste), real: marcaOk(o.aviso && o.aviso.real) } }
   }
   const gravarEstado = (pasta, m) => { pastaAtlas(raiz, String(pasta)); gravarAtomico(arqEstado(pasta), JSON.stringify({ versao: 1, ...lerEstado(pasta), ...m }) + '\n') }
   const dirVersao = (pasta, n) => caminhoSeguro(raiz, String(pasta), 'vendas', 'versoes', `v${String(n).padStart(3, '0')}`)
@@ -105,7 +123,7 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
     gravarEstado(pasta, { fase: 'pronta', erro: null })
   }
 
-  const publico = (pasta) => { const a = atual(pasta); const e = lerEstado(pasta); const s = site(pasta); return { ...e, fase: a ? e.fase : 'nada', versao: a ? a.versao : 0, html: a ? a.html : '', resumo: a ? a.resumo : '', painelUrl: e.painel === 'pronto' && s ? `${s}/dono` : null } }
+  const publico = (pasta) => { const a = atual(pasta); const { kit: _k, aviso: _a, ...e } = lerEstado(pasta); const s = site(pasta); return { ...e, fase: a ? e.fase : 'nada', versao: a ? a.versao : 0, html: a ? a.html : '', resumo: a ? a.resumo : '', painelUrl: e.painel === 'pronto' && s ? `${s}/dono` : null } }
   const chaveCodigo = (pasta) => `vendas/codigo/${pasta}`
   const codigo = async (pasta) => { if (!cofre) return null; try { const v = await cofre.ler(chaveCodigo(pasta)); return typeof v === 'string' && v ? v : null } catch { return null } }
 
@@ -120,6 +138,40 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
   const ver = async (pasta) => ({ ...publico(pasta), chaveLigada: { teste: !!(await chaveLigadaDe(pasta, 'teste')), real: !!(await chaveLigadaDe(pasta, 'real')) } })
   const esperarALinha = async (pasta) => { await esperar(15_000); for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000) }
 
+  /** Grava na obra a ligação pronta com o gateway (api/_vendas/gateway.ts). Não segue link simbólico; regrava sempre (é do Atlas). */
+  function gravarKit(pasta) {
+    const dir = garantirSubpasta(raiz, String(pasta), 'api', '_vendas')
+    const alvo = `${dir}/gateway.ts`
+    try { if (fs.lstatSync(alvo).isSymbolicLink()) throw new Error('caminho-invalido') } catch (e) { if (e.code !== 'ENOENT') throw e }
+    fs.writeFileSync(alvo, fs.readFileSync(ARQ_KIT, 'utf8'))
+  }
+
+  /** Cadastra no gateway o endereço do aviso de pagamento da venda e entrega o segredo ao servidor do sistema. Uma vez por chave. */
+  async function registrarAviso(pasta, gw, chave, teste) {
+    if (!apiPagamento) throw new Error('gateway-aviso')
+    const url = `${site(pasta)}/api/vendas/webhook`
+    const modo = teste ? 'teste' : 'real'
+    const marca = crypto.createHash('sha256').update(`${chave}|${url}`).digest('hex').slice(0, 16)
+    if (lerEstado(pasta).aviso[modo] === marca) return
+    let segredo = null
+    try {
+      if (gw === 'stripe') {
+        const r = await apiPagamento('stripe', teste, 'POST', '/v1/webhook_endpoints', chave, { url, enabled_events: EVENTOS_VENDA.stripe, description: 'Atlas: assinaturas de quem compra o sistema' })
+        segredo = r && typeof r.secret === 'string' && /^whsec_[A-Za-z0-9]{10,}$/.test(r.secret) ? r.secret : null
+      } else {
+        segredo = crypto.randomBytes(36).toString('base64url')
+        let email = null
+        try { email = await emailDoDono() } catch { email = null }
+        await apiPagamento('asaas', teste, 'POST', '/v3/webhooks', chave, { name: 'Atlas: assinaturas de quem compra o sistema', url, enabled: true, interrupted: false, apiVersion: 3, authToken: segredo, sendType: 'SEQUENTIALLY', events: EVENTOS_VENDA.asaas,
+          ...(typeof email === 'string' && /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email) ? { email } : {}) })
+      }
+    } catch { segredo = null }
+    if (!segredo) throw new Error('gateway-aviso')
+    await porNaVercel(pasta, 'VENDAS_AVISO_SEGREDO', segredo)
+    await porNaVercel(pasta, 'VENDAS_GATEWAY', gw)
+    gravarEstado(pasta, { aviso: { ...lerEstado(pasta).aviso, [modo]: marca } })
+  }
+
   async function pedir(pasta, texto) {
     const r = extrairJson(await perguntar(String(pasta), texto))
     if (!r || typeof r.html !== 'string') throw new Error('pagina-invalida')
@@ -130,7 +182,7 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
     const gw = lancamento(pasta)
     try {
       gravarEstado(pasta, { fase: 'construindo', etapas: [], erro: null })
-      await pedirConstrucao(pasta, PEDIDO_INCORPORADOR(gw))
+      await pedirConstrucao(pasta, lerEstado(pasta).kit ? PEDIDO_COM_KIT(gw) : PEDIDO_INCORPORADOR(gw))
       await esperarALinha(pasta)
       // Conferência por código ANTES da compra de teste (06/12/2026): separa por empresa, termos, privacidade, /vendas, preço igual
       // ao da página aprovada, aviso de pagamento com assinatura. Faltou algo: a linha corrige UMA vez; continuou, frase pronta.
@@ -213,6 +265,11 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
       if (!chaveValida(gw, 'teste', chaveTeste)) throw new Error('chave-invalida')
       if (trabalhos.has(pasta)) throw new Error('ja-construindo')
       const token = gerarToken()
+      // Cobrança pronta (só com a chave ligada): a peça entra na obra e o aviso é cadastrado ANTES de a linha começar.
+      const comKit = !!cobrancaPronta()
+      if (comKit) gravarKit(pasta)
+      gravarEstado(pasta, { kit: comKit })
+      if (comKit) await registrarAviso(pasta, gw, chaveTeste, true)
       await porNaVercel(pasta, VARS[gw].chave, chaveTeste)
       if (VARS[gw].ambiente) await porNaVercel(pasta, VARS[gw].ambiente, 'sandbox')
       await porNaVercel(pasta, 'ATLAS_TESTE_TOKEN', token)
@@ -234,6 +291,7 @@ function criarPaginaVendas({ raiz, perguntar, vercel, pedirConstrucao, linhaRoda
       if (!gw || !chaveValida(gw, 'real', chaveReal)) throw new Error('chave-invalida')
       gravarEstado(pasta, { fase: 'abrindo' })
       try {
+        if (lerEstado(pasta).kit) await registrarAviso(pasta, gw, chaveReal, false)
         await porNaVercel(pasta, VARS[gw].chave, chaveReal)
         if (VARS[gw].ambiente) await porNaVercel(pasta, VARS[gw].ambiente, 'producao')
         const d = await vercel(['deploy', '--prod', '--yes'], { cwd: pastaDaObra(raiz, pasta), timeoutMs: 900_000 })
