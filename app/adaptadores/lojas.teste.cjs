@@ -86,6 +86,7 @@ test('convite dos testadores: só grupo do Google; pede ao servidor com o opt-in
 // ---- M59 parte 2: montar a versão de app e mandar para os testes das lojas ----------------------------------------------------
 const ASC = { keyId: 'ABC123DEF4', issuerId: '69a6de70-03db-47e3-e053-5b8c7c11a4d1', teamId: 'A1B2C3D4E5', p8: P8 }
 
+const { appDeExemplo } = require('./loja-exemplo.util.cjs')
 function comEnvio(over = {}) {
   const base = deps()
   const eas = []
@@ -94,7 +95,15 @@ function comEnvio(over = {}) {
   const status = { ios: 'IN_PROGRESS', android: 'IN_PROGRESS' }
   const d = {
     ...base.d,
-    pedirConstrucao: async (pasta, texto) => { pedidos.push(texto); rodando = true; fs.mkdirSync(path.join(base.d.raiz, pasta, 'apps', 'mobile'), { recursive: true }); fs.writeFileSync(path.join(base.d.raiz, pasta, 'apps', 'mobile', 'app.json'), '{}'); fs.writeFileSync(path.join(base.d.raiz, pasta, 'apps', 'mobile', 'eas.json'), '{}'); rodando = false },
+    // A linha entrega a versão de app. `appRuim`: quantas vezes ela entrega incompleta (sem ícone nem identificador) antes de acertar.
+    pedirConstrucao: async (pasta, texto) => {
+      pedidos.push(texto); rodando = true
+      const dir = path.join(base.d.raiz, pasta, 'apps', 'mobile')
+      fs.mkdirSync(path.join(base.d.raiz, pasta, 'src'), { recursive: true }); fs.writeFileSync(path.join(base.d.raiz, pasta, 'src', 'Privacidade.tsx'), 'export const rota = "/privacidade"\n')
+      if (pedidos.length <= (over.appRuim || 0)) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'app.json'), '{}'); fs.writeFileSync(path.join(dir, 'eas.json'), '{}') }
+      else appDeExemplo(dir, (/package = ([a-z0-9.]+)/.exec(pedidos[0]) || [])[1])
+      rodando = false
+    },
     linhaRodando: () => rodando,
     eas: async (args, o) => {
       const p8 = o.env.EXPO_ASC_API_KEY_PATH ? fs.readFileSync(o.env.EXPO_ASC_API_KEY_PATH, 'utf8') : null
@@ -170,4 +179,31 @@ test('o 1º envio do Google é do cliente; marcado, a versão fica no teste das 
   assert.equal(await l.linkAab('ponto'), 'https://expo.dev/artifacts/eas/abc.aab')
   await l.googleEnviado('ponto')
   assert.equal((await l.estado('ponto')).envio.fase, 'teste')
+})
+
+// Corretor (06/12/2026): conferência por código antes de gastar a montagem na nuvem.
+test('versão de app incompleta: o Atlas NÃO monta; pede à linha para corrigir, uma vez, com os pontos; corrigida, monta', async () => {
+  const c = comEnvio({ appRuim: 1 })
+  const l = criarLojas(c.d)
+  await c.d.cofre.guardar('lojas/expo', 'expo_token_de_teste_1234567890')
+  await l.montar('ponto')
+  await l._esperar('ponto')
+  assert.equal(c.pedidos.length, 2)
+  assert.match(c.pedidos[1], /^Corrija a versão de app antes da montagem na nuvem/)
+  assert.match(c.pedidos[1], /ícone/)
+  assert.match(c.pedidos[1], /identificador/)
+  assert.ok(c.eas.some((x) => x.args[0] === 'build'), 'depois de corrigida, montou')
+})
+
+test('continua incompleta depois da correção: para com um erro honesto, sem gastar a montagem', async () => {
+  const c = comEnvio({ appRuim: 9 })
+  const l = criarLojas(c.d)
+  await c.d.cofre.guardar('lojas/expo', 'expo_token_de_teste_1234567890')
+  await l.montar('ponto')
+  await l._esperar('ponto')
+  const e = await l.estado('ponto')
+  assert.equal(e.envio.fase, 'erro')
+  assert.equal(e.envio.erro, 'app-incompleto')
+  assert.equal(c.pedidos.length, 2)
+  assert.ok(!c.eas.some((x) => x.args[0] === 'build'))
 })

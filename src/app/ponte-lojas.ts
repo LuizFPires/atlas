@@ -43,6 +43,7 @@ export function explicarErroLojas(motivo: string): string {
   if (motivo === 'eas-build') return 'A montagem na nuvem (Expo) não terminou. Toque em "Tentar de novo"; se continuar, fale com o Atlas.'
   if (motivo === 'eas-submit-ios') return 'A versão de iPhone ficou pronta, mas a Apple não aceitou o envio. Confira a chave da App Store Connect.'
   if (motivo === 'sem-app') return 'A versão de app não ficou pronta na obra. Toque em "Tentar de novo".'
+  if (motivo === 'app-incompleto') return 'A versão de app ficou com pendências que as lojas recusam (ícone, nome, identificador ou política de privacidade). O Atlas tentou corrigir sozinho e não conseguiu. Toque em "Tentar de novo": ele corrige e confere outra vez antes de montar.'
   return textoDaTrava(motivo, 'Não deu certo agora.')
 }
 

@@ -22,6 +22,7 @@ const crypto = require('node:crypto')
 const { caminhoSeguro } = require('../seguro.cjs')
 const { pastaAtlas, pastaDaObra, gravarAtomico, lerJson } = require('./obra-fs.cjs')
 const { enderecoDaApi } = require('./licenca.cjs')
+const { conferirApp } = require('./loja-conferir.cjs')
 
 const CHAVE_DISPOSITIVO = 'atlas/dispositivo'
 const CHAVE_EXPO = 'lojas/expo'
@@ -135,6 +136,17 @@ function criarLojas({ raiz, cofre, hashComputador, api = process.env.ATLAS_API_U
       for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000)
       const app = path.join(pastaDaObra(raiz, pasta), 'apps', 'mobile')
       if (!fs.existsSync(path.join(app, 'app.json')) || !fs.existsSync(path.join(app, 'eas.json'))) return falhou('sem-app')
+      // Corretor (06/12/2026): conferência por código ANTES de gastar a montagem na nuvem (ícone, nome, identificador, receita da
+      // montagem, textos e política de privacidade). Faltou algo: a linha corrige UMA vez, com os pontos; continuou, erro honesto.
+      const conferir = () => { try { return conferirApp(app, { pacote: pacoteDoNome(nome), raizObra: pastaDaObra(raiz, pasta) }).bloqueia } catch { return [] } }
+      let pontos = conferir()
+      if (pontos.length) {
+        await pedirConstrucao(pasta, `Corrija a versão de app antes da montagem na nuvem (apps/mobile). O Atlas conferiu e achou: ${pontos.map((x, i) => `${i + 1}) ${x}`).join(' ')} Não rode o build nem o envio.`)
+        await esperar(15_000)
+        for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000)
+        pontos = conferir()
+        if (pontos.length) return falhou('app-incompleto')
+      }
       let asc = null
       try { asc = JSON.parse((await cofre.ler(CHAVE_ASC)) || 'null') } catch { asc = null }
       const comIos = !!(asc && chaveAscValida(asc) && asc.teamId)

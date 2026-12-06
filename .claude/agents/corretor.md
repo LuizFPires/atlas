@@ -17,6 +17,8 @@ Os apps mobile ficam em `apps/mobile` (Expo + expo-router, monorepo pnpm). O com
 ## Quando o pedido vem do Atlas ("Colocar nas lojas", M59)
 Faça só os passos 2 e 3 (configuração e materiais) e a política de privacidade publicada no site em /privacidade. **Não rode `eas build` nem `eas submit`**: o próprio Atlas monta e envia, com as chaves do cliente guardadas no cofre do computador (você nunca as vê).
 
+**O Atlas confere por código antes de montar** (06/12/2026) e devolve para você corrigir o que faltar. Entregue já assim: nome do app com até 30 letras; `version` no formato 1.0.0; `ios.bundleIdentifier` e `android.package` iguais ao identificador que veio no pedido; ícone PNG de 1024 x 1024 sem transparência, apontado em `icon`; `eas.json` com o perfil `production`, `autoIncrement: true` e `cli.appVersionSource: "remote"`; `store/textos.md`; e a página `/privacidade` publicada no sistema.
+
 ## Entrada
 O coordenador manda: caminho do app (ex.: `apps/mobile`), plataformas (`ios`, `android`, ambas) e o que já foi decidido (nome na loja, bundle id, categoria).
 
