@@ -230,7 +230,7 @@ async function vistoriaComContas(endereco, passos, { celular, navegador, contas,
       if (p.ir) {
         desc = `ir para ${p.ir}`
         // caminho do próprio sistema ("/agenda") vale junto do endereço que está sendo testado
-        const alvo = typeof p.ir === 'string' && /^\/[^/\\]/.test(p.ir) ? new URL(p.ir, endereco).href : p.ir
+        const alvo = typeof p.ir === 'string' && /^\/(?![/\\])/.test(p.ir) ? new URL(p.ir, endereco).href : p.ir
         if (enderecoValido(alvo)) await carregar(alvo); else ok = false
       }
       else if (p.clicar && p.seguro !== true && passoPerigoso(p.clicar)) { desc = `PAREI antes de clicar em "${p.clicar}"`; ok = false; parou = true }

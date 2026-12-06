@@ -301,3 +301,13 @@ test('--local numa obra que ainda não foi ao ar: avisa em frase pronta que as t
   assert.match(r.out, /SEM BANCO AINDA: esta obra ainda não foi colocada no ar/)
   assert.match(r.out, /não é defeito/)
 })
+
+// Teste pago de 06/12/2026 (15h15): {"ir":"/"} respondia "NÃO ACHEI o que fazer", embora a tela inicial abrisse.
+test('{"ir":"/"} abre a tela inicial do próprio sistema (não é passo falho)', { skip: semNavFiscal }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-raiz-'))
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>Loja</title><h1>Entrar</h1>')
+  const r = await rodar(['--local', '--passos-json', '[{"ir":"/"},{"ir":"/agenda?dia=1"}]'], dir)
+  assert.match(r.out, /Passo 1: ir para \/ → ok/)
+  assert.match(r.out, /Passo 2: ir para \/agenda\?dia=1 → ok/)
+  assert.doesNotMatch(r.out, /NÃO ACHEI/)
+})
