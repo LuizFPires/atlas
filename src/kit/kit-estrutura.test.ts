@@ -674,3 +674,14 @@ test('conferência que não chega ao fim por causa da hora ou por falta de dado 
   expect(skill).toMatch(/\*\*Nunca\*\* abra ocorrência para esperar o relógio/)
   expect(skill).toMatch(/conferido até <passo>: <motivo>/)
 })
+
+// Luiz (06/12/2026, 18h46: "Sim! Vamos de A"): pedido de mudança não tem defeito para reproduzir antes.
+test('pedido de mudança: o fiscal confere só depois; conserto continua antes e depois', () => {
+  const skill = fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+  expect(skill).toMatch(/que traz a tarefa `Reproduzir antes de mexer`/)
+  expect(skill).toMatch(/Sem essa tarefa, o pedido é uma mudança/)
+  const fiscal = fs.readFileSync(`${raiz}/agents/fiscal.md`, 'utf8')
+  expect(fiscal).toMatch(/\*\*Conserto ou mudança\?\*\*/)
+  expect(fiscal).toMatch(/tem só o `confirmar`/)
+  expect(fiscal).toMatch(/rode \*\*uma vez\*\*/)
+})
