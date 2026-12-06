@@ -243,3 +243,40 @@ test('--pedido: os passos do "antes" ficam guardados e o "depois" repete os mesm
     assert.match(semAntes.out, /pedido inválido/i)
   } finally { s.close() }
 })
+
+// 06/12/2026 (teste pago das 13h45): o qa e o fiscal escreviam o arquivo de passos com "echo > arquivo && node …" e a obra NEGAVA o
+// comando (só comando simples é liberado). Resultado: nenhum teste na tela. Agora os passos vão na própria linha do comando.
+test('--passos-json: os passos vão na própria linha do comando, sem arquivo (um comando simples, que a obra libera)', { skip: semNavFiscal }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-json-'))
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>Loja</title><h1>Agenda do dia</h1>')
+  const r = await rodar(['--local', '--os-dois', '--passos-json', '[{"ir":"/"},{"print":"agenda"}]'], dir)
+  assert.equal(r.codigo, 0, r.out)
+  assert.match(r.out, /Passo 1: ir para \//)
+  assert.equal((r.out.match(/Relatório: /g) || []).length, 2)
+})
+
+test('--passos-json com --pedido e --momento reproduzir: guarda os passos para o "depois", igual ao arquivo', { skip: semNavFiscal }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-json-'))
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>Loja</title><h1>Agenda</h1>')
+  const antes = await rodar(['--local', '--passos-json', '[{"esperar":50}]', '--pedido', 'p007', '--momento', 'reproduzir'], dir)
+  assert.equal(antes.codigo, 0, antes.out)
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, '.atlas', 'ao-vivo', 'passos-p007.json'), 'utf8')), [{ esperar: 50 }])
+  const depois = await rodar(['--local', '--pedido', 'p007', '--momento', 'confirmar'], dir)
+  assert.match(depois.out, /Mesmos passos do "antes": sim/)
+})
+
+test('--passos-json que não é uma lista em JSON: diz o que fazer e não abre nada', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-json-'))
+  const r = await rodar(['--local', '--passos-json', '{ir: /}'], dir)
+  assert.equal(r.codigo, 2)
+  assert.match(r.out, /--passos-json precisa ser uma lista em JSON/)
+})
+
+test('--help (ou -h): mostra como usar em um comando só e não abre nada', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-json-'))
+  const r = await rodar(['--help'], dir)
+  assert.equal(r.codigo, 0)
+  assert.match(r.out, /--passos-json/)
+  assert.match(r.out, /um comando só/)
+  assert.doesNotMatch(r.out, /Sem endereço válido/)
+})
