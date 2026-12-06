@@ -542,6 +542,15 @@ describe('fiscal: um comando só, mesmos passos, dados de verdade protegidos', (
     expect(t).toMatch(/mesmos passos/i)
   })
 
+  test('passos na própria linha do comando: qa e fiscal não criam arquivo com echo/cat nem juntam comandos (teste pago de 06/12/2026)', () => {
+    for (const nome of ['fiscal', 'qa']) {
+      const t = agente(nome)
+      expect(t).toMatch(/--passos-json '/)
+      expect(t).toMatch(/a obra nega comando composto/)
+      expect(t).not.toMatch(/--passos \.atlas\/ao-vivo\/passos\.json/)
+    }
+  })
+
   test('3. não reproduziu: tenta de novo e, sem ver o defeito, para e pergunta ao dono com botões (opção A do Luiz)', () => {
     const t = agente('fiscal')
     expect(t).toMatch(/RESULTADO: [^\n]*não reproduziu/)

@@ -6,6 +6,7 @@
 // Uso:
 //   node .claude/hooks/ao-vivo.cjs [endereço] [--passos passos.json] [--celular]
 //     --local: monta o sistema da obra e abre daqui mesmo, num comando só (sem servidor em segundo plano). --os-dois: computador e celular.
+//     --passos-json '<lista>': os passos na própria linha (a obra só libera comando simples; não crie arquivo com echo/cat).
 //     --pedido pNNN --momento reproduzir|confirmar: o "antes" guarda os passos; o "depois" (sem --passos) repete os mesmos.
 //     Botão que apaga, cobra ou avisa alguém não é clicado, a não ser com "seguro": true no passo (só dado criado pelo teste).
 //     endereço: http(s). Sem ele, usa o endereço no ar (.atlas/no-ar.json) ou a versão de teste (.atlas/teste.json).
@@ -283,10 +284,21 @@ function avisoDeNaoAbriu(e) {
   return [`NÃO DEU PARA ABRIR: ${codigo}`, `AVISO AO DONO: ${AVISOS[codigo]}`, `PARA A LINHA: ${corta((e && e.message) || e, 200)}. Não é defeito do sistema da obra: não vire achado nem pare a etapa.`].join('\n')
 }
 
+const COMO_USAR = [
+  'Teste do sistema na tela, em um comando só (não junte com &&, >, echo, mkdir nem timeout: a obra nega comando composto).',
+  '  Sistema deste computador:  node .claude/hooks/ao-vivo.cjs --local --os-dois --passos-json \'[{"ir":"/agenda"},{"print":"agenda"}]\'',
+  '  Sistema no ar:             node .claude/hooks/ao-vivo.cjs <endereço> --os-dois --passos-json \'[…]\'   (sem endereço: o endereço no ar da obra)',
+  '  Pedido do cliente:         … --pedido pNNN --momento reproduzir   e depois   --local --os-dois --pedido pNNN --momento confirmar (repete os mesmos passos)',
+  'Passos: {"ir":"/rota"} {"clicar":"texto do botão"} {"escrever":{"campo":"E-mail","texto":"…"}} {"escrever":{"campo":"E-mail","conta":"dono"}} {"escrever":{"campo":"Senha","senhaDa":"dono"}} {"esperar":1000} {"print":"nome"}',
+  '--os-dois: computador e celular. --celular: só celular. --passos <arquivo>: os passos num arquivo já existente.',
+].join('\n')
+
 async function main(argv) {
   const valorDe = (nome) => { const i = argv.indexOf(nome); return i > -1 ? argv[i + 1] : null }
-  const COM_VALOR = ['--passos', '--pedido', '--momento']
+  if (argv.includes('--help') || argv.includes('-h')) { console.log(COMO_USAR); return }
+  const COM_VALOR = ['--passos', '--passos-json', '--pedido', '--momento']
   const arqPassos = valorDe('--passos')
+  const passosNaLinha = valorDe('--passos-json')
   const pedido = valorDe('--pedido')
   const momento = valorDe('--momento')
   const local = argv.includes('--local')
@@ -299,16 +311,24 @@ async function main(argv) {
     if (!Array.isArray(j)) { console.log(`Não consegui ler os passos em ${arqPassos} (precisa ser uma lista em JSON).`); process.exitCode = 2; return }
     passos = j
   }
+  // Passos na própria linha do comando (06/12/2026): a obra só libera comando simples; "echo > arquivo && node …" é negado.
+  if (passosNaLinha !== null) {
+    let j = null
+    try { j = JSON.parse(passosNaLinha) } catch { j = null }
+    if (!Array.isArray(j)) { console.log(`--passos-json precisa ser uma lista em JSON entre aspas simples. Exemplo: --passos-json '[{"ir":"/agenda"},{"print":"agenda"}]'`); process.exitCode = 2; return }
+    passos = j
+  }
+  const temPassos = !!arqPassos || passosNaLinha !== null
   // O "antes" e o "depois" de um pedido fazem exatamente os mesmos passos (fiscal, 06/12/2026).
   const avisosDosPassos = []
   if (pedido) {
     const guardado = path.join(RAIZ, '.atlas', 'ao-vivo', `passos-${String(pedido).toLowerCase()}.json`)
-    if (momento === 'reproduzir' && arqPassos) {
+    if (momento === 'reproduzir' && temPassos) {
       try { fs.mkdirSync(path.dirname(guardado), { recursive: true }); fs.writeFileSync(guardado, JSON.stringify(passos, null, 2) + '\n'); avisosDosPassos.push(`Passos guardados para o "depois" (${path.relative(RAIZ, guardado)}).`) } catch { /* sem disco: o depois escreve de novo */ }
     } else if (momento === 'confirmar') {
       const antes = lerJson(guardado)
       if (Array.isArray(antes)) {
-        if (!arqPassos) { passos = antes; avisosDosPassos.push('Mesmos passos do "antes": sim') }
+        if (!temPassos) { passos = antes; avisosDosPassos.push('Mesmos passos do "antes": sim') }
         else if (JSON.stringify(antes) === JSON.stringify(passos)) avisosDosPassos.push('Mesmos passos do "antes": sim')
         else avisosDosPassos.push('ATENÇÃO: os passos do "depois" são diferentes dos do "antes". O certo é repetir os mesmos (rode sem --passos); se mudou de propósito, diga por quê no resultado.')
       } else avisosDosPassos.push('Não achei os passos do "antes" deste pedido: escreva os passos e diga isso no resultado.')
