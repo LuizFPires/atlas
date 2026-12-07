@@ -91,6 +91,7 @@
 // Invariantes: nenhum segredo em arquivo; pagamento é da conta do cliente (chaves STRIPE_<ref>_* resolvidas no index.ts);
 // marca d'água e aviso de licença são do /entregar-kit (kit.ts), não daqui.
 
+import type { AppGithub, CanalNuvem } from './nuvem.ts'
 import type { CanalVez, Vez } from './vez.ts'
 import type { CanalCelular, Pedido } from './celular.ts'
 import type { CanalPush, EnvioPush } from './push.ts'
@@ -975,4 +976,24 @@ export function criarCanalVez(): CanalVez {
       return r.length > 0
     },
   }
+}
+
+/** M96: obras com a nuvem ligada (tabela nuvem_obras). Ligar de novo substitui a linha (e a chave velha para de valer). */
+export function criarCanalNuvem(): CanalNuvem {
+  const t = () => db().from('nuvem_obras')
+  return {
+    async guardar(o) {
+      ok(await t().upsert({ licenca_id: o.licenca_id, obra_id: o.obra_id, repo: o.repo, chave_hash: o.chave_hash, ligada_em: iso(o.ligada_em) }, { onConflict: 'licenca_id,obra_id' }), 'nuvem guardar')
+    },
+    async porChave(h) {
+      const r = ok(await t().select('licenca_id,obra_id,repo,chave_hash,ligada_em').eq('chave_hash', h).maybeSingle(), 'nuvem porChave') as any
+      return r ? { ...r, ligada_em: new Date(r.ligada_em) } : null
+    },
+  }
+}
+
+/** M96: o app do Atlas no GitHub. Só existe com os três segredos criados pelo Luiz; sem eles, as rotas da nuvem respondem 503. */
+export function lerAppGithub(): AppGithub | undefined {
+  const id = Deno.env.get('ATLAS_GITHUB_APP_ID'); const nome = Deno.env.get('ATLAS_GITHUB_APP_NOME'); const chave = Deno.env.get('ATLAS_GITHUB_APP_CHAVE')
+  return id && nome && chave ? { id, nome, chave } : undefined
 }

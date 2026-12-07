@@ -65,9 +65,9 @@ test('a barra de instalação mostra o progresso vindo do instalador', () => {
   expect(screen.getByText('faltam ~2 min')).toBeInTheDocument()
 })
 
-test('os 5 passos do painel e o passo atual', () => {
+test('os 6 passos do painel e o passo atual', () => {
   montar(api())
-  expect(screen.getAllByRole('listitem')).toHaveLength(5)
+  expect(screen.getAllByRole('listitem')).toHaveLength(6)
   expect(screen.getByText('Confirmar e-mail').closest('li')).toHaveAttribute('aria-current', 'step')
 })
 

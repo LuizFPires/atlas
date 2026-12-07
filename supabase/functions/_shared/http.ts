@@ -36,6 +36,7 @@ import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDe
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
+import { type AppGithub, autenticarMaquina, type CanalNuvem, ligarNuvem, situacaoNuvem } from './nuvem.ts'
 import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, verVez, vezIndisponivel } from './vez.ts'
 
 export interface Contexto {
@@ -53,6 +54,9 @@ export interface Contexto {
   celular?: CanalCelular
   /** M96: a vez da obra (computador ou nuvem do GitHub do dono). Ausente = rotas /nuvem/vez/* respondem 503. */
   vez?: CanalVez
+  /** M96: as obras com a nuvem ligada (chave da nuvem) e o app do Atlas no GitHub (segredos do Luiz). */
+  nuvem?: CanalNuvem
+  githubApp?: AppGithub
   /** M41: avisos no celular (Web Push). Ausentes = rotas de aviso respondem 503 (o resto segue normal). */
   push?: CanalPush
   enviarPush?: EnvioPush
@@ -421,6 +425,25 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         if (rota === '/nuvem/vez/pegar') return json(await pegarVez(ctx.vez, lic, alvo.obraId, alvo.lugar, agora))
         if (rota === '/nuvem/vez/bater') return json(await baterVez(ctx.vez, lic, alvo.obraId, alvo.lugar, agora))
         return json(await soltarVez(ctx.vez, lic, alvo.obraId, alvo.lugar))
+      }
+      // M96: ligar a nuvem de uma obra (o computador do dono) e a situação do app do Atlas no GitHub dele.
+      case '/nuvem/ligar': {
+        const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
+        return json(await ligarNuvem(ctx.deps, ctx.nuvem, ctx.githubApp, lic, (b as Record<string, unknown>).repo), 200, { 'Cache-Control': 'no-store' })
+      }
+      case '/nuvem/situacao':
+        await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
+        return json(await situacaoNuvem(ctx.deps, ctx.githubApp, (b as Record<string, unknown>).repo, (b as Record<string, unknown>).dono))
+      // M96: a máquina da nuvem (GitHub do cliente), com a chave da nuvem no cabeçalho X-Atlas-Nuvem.
+      case '/nuvem/maquina/vez/pegar':
+      case '/nuvem/maquina/vez/bater':
+      case '/nuvem/maquina/vez/soltar': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        if (!ctx.vez) throw vezIndisponivel()
+        const agora = ctx.deps.agora()
+        if (rota.endsWith('/pegar')) return json(await pegarVez(ctx.vez, o.licenca_id, o.obra_id, 'nuvem', agora))
+        if (rota.endsWith('/bater')) return json(await baterVez(ctx.vez, o.licenca_id, o.obra_id, 'nuvem', agora))
+        return json(await soltarVez(ctx.vez, o.licenca_id, o.obra_id, 'nuvem'))
       }
       // M33: o notebook do dono busca os pedidos do celular e publica o resultado.
       case '/celular/sinal':

@@ -205,6 +205,14 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     // só o NOME vai ao processo principal; o host e o caminho da consulta são fixos lá (anti-SSRF, ver adaptadores/nomes.cjs).
     conferir: (nome) => chamar('atlas:nomes:conferir', String(nome)),
   },
+  // M96: obra na nuvem do GitHub (computador ou nuvem; a chave do Claude vai para o cofre do computador, nunca para a tela).
+  nuvem: {
+    config: () => chamar('atlas:nuvem:config'),
+    escolher: (escolha) => chamar('atlas:nuvem:escolher', escolha === 'nuvem' ? 'nuvem' : 'computador'),
+    autorizarClaude: () => chamar('atlas:nuvem:autorizarClaude'),
+    app: () => chamar('atlas:nuvem:app'),
+    instalarApp: () => chamar('atlas:nuvem:instalarApp'),
+  },
   // Revisão geral (Luiz, 07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto.
   revisao: {
     estado: (pasta) => chamar('atlas:revisao:estado', String(pasta)),

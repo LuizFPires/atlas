@@ -2,6 +2,8 @@ export const TELA_ATIVACAO = 'F02'
 export const TELA_CLAUDE = 'F03'
 export const TELA_CONTAS = 'F04'
 export const TELA_CELULAR = 'F04b'
+/** M96: onde a obra vai trabalhar (computador ou nuvem do GitHub). Último passo da instalação. */
+export const TELA_NUVEM = 'F04c'
 export const TELA_OBRAS = 'F05'
 export const TELA_RETOMAR = 'F12'
 

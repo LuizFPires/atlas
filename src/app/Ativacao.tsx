@@ -23,7 +23,7 @@ export type FaseAtivacao = 'email' | 'codigo' | 'instalando'
 /** Progresso da instalação (vem do instalador, M8). Sem dado, a barra fica em "preparando". */
 export interface ProgressoInstalacao { percentual: number; restante: string }
 
-const PASSOS = { pt: ['Confirmar e-mail', 'Instalar', 'Conectar o Claude', 'Abrir as contas', 'Acompanhar pelo celular'], en: ['Confirm email', 'Install', 'Connect Claude', 'Open the accounts', 'Follow on your phone'] }
+const PASSOS = { pt: ['Confirmar e-mail', 'Instalar', 'Conectar o Claude', 'Abrir as contas', 'Acompanhar pelo celular', 'Onde a obra trabalha'], en: ['Confirm email', 'Install', 'Connect Claude', 'Open the accounts', 'Follow on your phone', 'Where the project works'] }
 
 const NUMEROS: Record<string, string> = { zero: '0', um: '1', uma: '1', dois: '2', duas: '2', tres: '3', três: '3', quatro: '4', cinco: '5', seis: '6', sete: '7', oito: '8', nove: '9',
   // M31: o código também pode ser falado em inglês.

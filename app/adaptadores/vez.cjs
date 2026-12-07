@@ -47,6 +47,24 @@ function idDaObra(repo) {
   return 'g' + crypto.createHash('sha256').update(String(repo).toLowerCase()).digest('hex').slice(0, 32)
 }
 
+/** POST ao servidor do Atlas com a credencial da ativação deste computador (cabeçalho, nunca o corpo). Lança se não der. */
+function criarChamada({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch }) {
+  return async (rota, corpo) => {
+    const b = enderecoDaApi(api)
+    if (!b || typeof buscar !== 'function') throw new Error('servidor-indisponivel')
+    let g = null
+    try { g = JSON.parse((await cofre.ler(CHAVE_COFRE)) || 'null') } catch { g = null }
+    if (!g || typeof g.token !== 'string' || !g.token) throw new Error('servidor-indisponivel')
+    const r = await buscar(`${b}${rota}`, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20_000),
+      headers: { 'Content-Type': 'application/json', 'X-Atlas-Dispositivo': g.token },
+      body: JSON.stringify({ email: typeof g.email === 'string' ? g.email : '', computador_hash: await hashComputador(), ...corpo }),
+    })
+    if (!r.ok) throw new Error(`servidor-${r.status}`)
+    return r.json()
+  }
+}
+
 /** deps: { cofre, hashComputador, api, buscar, ligada (a nuvem está ligada nesta licença?), repoDe (pasta -> 'dono/repo'|null), agora,
  *  estado (estado-obra.cjs: trazer/guardar/puxar), dirDe (pasta -> pasta completa da obra) } */
 function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, ligada = () => false, repoDe = () => null, agora = () => new Date(), estado = null, dirDe = (p) => p }) {
@@ -54,20 +72,8 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
   const ativa = (pasta) => { try { return ligada() === true && !!obraDe(pasta) } catch { return false } }
   const obraDe = (pasta) => { try { const r = repoDe(pasta); return r ? idDaObra(r) : null } catch { return null } }
 
-  async function chamar(rota, pasta, lugar = 'computador') {
-    const b = enderecoDaApi(api)
-    if (!b || typeof buscar !== 'function') throw new Error('servidor-indisponivel')
-    let g = null
-    try { g = JSON.parse((await cofre.ler(CHAVE_COFRE)) || 'null') } catch { g = null }
-    if (!g || typeof g.token !== 'string' || !g.token) throw new Error('servidor-indisponivel')
-    const r = await buscar(`${b}/nuvem/vez/${rota}`, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
-      headers: { 'Content-Type': 'application/json', 'X-Atlas-Dispositivo': g.token },
-      body: JSON.stringify({ email: typeof g.email === 'string' ? g.email : '', computador_hash: await hashComputador(), obra_id: obraDe(pasta), lugar }),
-    })
-    if (!r.ok) throw new Error(`servidor-${r.status}`)
-    return r.json()
-  }
+  const postar = criarChamada({ cofre, hashComputador, api, buscar })
+  const chamar = (rota, pasta, lugar = 'computador') => postar(`/nuvem/vez/${rota}`, { obra_id: obraDe(pasta), lugar })
 
   return {
     podeLigar(pasta) {
@@ -128,4 +134,4 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
   }
 }
 
-module.exports = { criarVez, idDaObra, repoDoRemoto, repoDaPasta, VALE_MS }
+module.exports = { criarChamada, criarVez, idDaObra, repoDoRemoto, repoDaPasta, VALE_MS }
