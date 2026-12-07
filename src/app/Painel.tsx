@@ -60,6 +60,10 @@ interface Props {
   /** M54: com outra obra trabalhando, "Tentar agora"/"Continuar" oferece fila, ao mesmo tempo ou esta primeiro (como na M51). */
   filaObras?: Pick<PonteConstrucao, 'fila' | 'mudarVez'>
   plano?: Plano
+  /** Opção A (07/12/2026): "Pedir mudança" na coluna de ações leva à parte Pedir mudança da obra. */
+  onPedirMudanca?: () => void
+  /** Opção A: "Gasto da cota" no diário leva ao Desempenho (que deixou de ser aba). */
+  onVerDesempenho?: () => void
 }
 
 /** "10:05" no horário de Brasília. */
@@ -78,7 +82,7 @@ export const recadoDoErroPainel = (e: unknown) => {
 
 
 /** F09: painel da obra. O prédio, o %, o prazo e o "agora na obra"; detalhes técnicos só em "ver detalhes". */
-export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   const [modo, setModo] = useState<ModoObra | null>(null)
   const [modoLido, setModoLido] = useState(false)
@@ -207,13 +211,6 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         </div>
         {abas}
         {momento && <span className={`at-pn__selo at-pn__selo--${momento.nivel}`} role="status" aria-label={`Situação da obra: ${momento.selo}`}>● {momento.selo}{momento.nivel !== 'pronta' ? ` · ${pctTxt}%` : ''}</span>}
-        <div className="at-pn__acoes">
-          {onLigarContas && !concluida && <Botao variante="secundario" className="at-pn__btn" onClick={onLigarContas}>Contas ligadas</Botao>}
-          {(sit === 'andando' || sit === 'espera-ok') && <Botao variante="secundario" className="at-pn__btn" onClick={() => agir(() => painel.pausar(obra.pasta))}>Pausar obra</Botao>}
-          {concluida && <Botao variante="secundario" className="at-pn__btn" onClick={() => agir(() => painel.abrirTeste(obra.pasta))}>Ver como ficou</Botao>}
-          {onPublicarAgora && <Botao variante="secundario" className="at-pn__btn at-pn__btn--novo" onClick={onPublicarAgora}>Publicar agora ↑</Botao>}
-          {estado?.temTeste && !concluida && <Botao className="at-pn__btn" onClick={() => agir(() => painel.abrirTeste(obra.pasta))}>Ver versão de teste</Botao>}
-        </div>
       </div>
 
       {contaVoltou && contaVoltou.servicos.length > 0 && (
@@ -241,7 +238,11 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         </div>
       )}
 
-      {/* M43 (PalcoObra aprovado em 24/11/2026): o prédio é o palco; os números e a frase do momento flutuam por cima dele. */}
+      {/* Opção A (Luiz, 07/12/2026, 06h41): o prédio à esquerda, com o diário embaixo; à direita, o que precisa do dono, a situação
+          e o que ele pode fazer. Antes eram 7 abas, 3 botões soltos no topo e a frase do momento por cima do prédio. */}
+      <div className="at-pn__grade">
+      <div className="at-pn__esq">
+      {/* M43 (PalcoObra aprovado em 24/11/2026): o prédio é o palco; os números flutuam por cima dele. */}
       <section className="at-pn__palco" aria-label="Palco da obra" ref={palcoRef}>
         <Canteiro3D endereco={painel.enderecoCanteiro(obra.pasta)} pct={pct} balao={null} />
         <section className="at-pn__hud at-pn__hud--esq" aria-label="Avanço da obra">
@@ -266,21 +267,59 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           <b>{estado?.previsao ?? (concluida ? 'Pronta' : 'Calculando…')}</b>
           <span className="at-pn__hud-sub">{estado?.restante ? `faltam ${estado.restante} de trabalho` : concluida ? 'Nada falta' : 'aparece depois do 1º avanço medido'}</span>
         </section>
-        {momento && momento.nivel !== 'pronta' && (
-          <div className="at-pn__palco-base">
-            <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar) }} recentes={(estado?.diario ?? []).slice(-2).reverse()} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
-            {/* M50 (Luiz, 25/11/2026): o balão sai do meio do prédio e vira a metade direita da barra de baixo, com o diário. */}
-            {momento.nivel === 'trabalhando' && (
-              <div className="at-pn__balao at-pn__balao--canto" role="note" aria-label="O que está acontecendo no canteiro">
-                <div className="at-pn__balao-txt"><b>Mestre de obras</b><span>{momento.titulo}</span></div>
-                <Botao variante="secundario" className="at-pn__btn" onClick={() => fazer('diario')}>{NOME_ACAO.diario}</Botao>
-              </div>
-            )}
-          </div>
-        )}
       </section>
 
-      <section className="at-pn__modo" aria-label="Modo da obra">
+      <section className="at-pn__diario" aria-label="Diário da obra">
+        <div className="at-pn__diario-cab">
+          <span className="at-pn__rotulo">DIÁRIO DA OBRA</span>
+          <span className="at-pn__diario-links">
+            <button type="button" onClick={() => setDiarioAberto(true)}>Ver tudo</button>
+            {onVerCronograma && <button type="button" onClick={onVerCronograma}>Cronograma</button>}
+            {onVerDesempenho && <button type="button" onClick={onVerDesempenho}>Gasto da cota</button>}
+          </span>
+        </div>
+        {(estado?.diario ?? []).slice(-3).reverse().length === 0 && <span className="at-pn__diario-vazio">O diário começa quando a obra der o primeiro passo.</span>}
+        {(estado?.diario ?? []).slice(-3).reverse().map((l, i) => <span key={`${l.em}-${i}`} className="at-pn__diario-linha"><span className="at-pn__diario-hora">{horaDe(l.em)}</span>{l.texto}</span>)}
+      </section>
+      </div>
+
+      <aside className="at-pn__lado" aria-label="Situação e ações da obra">
+        {modoLido && !modo && !concluida && (
+          <section className="at-pn__precisa" aria-label="Precisa de você">
+            <span className="at-pn__precisa-cab"><Icone nome="alerta" tamanho={18} /><b>Precisa de você</b></span>
+            <span>A obra espera o seu OK a cada etapa porque você ainda não escolheu o modo. Quer que ela siga sozinha?</span>
+            <span className="at-pn__precisa-acoes">
+              <Botao className="at-pn__btn" onClick={() => void trocarModo('automatico')}>Seguir sozinha</Botao>
+              <Botao variante="secundario" className="at-pn__btn" onClick={() => void trocarModo('passo-a-passo')}>Eu aprovo cada etapa</Botao>
+            </span>
+          </section>
+        )}
+        {momento && momento.nivel !== 'pronta' && (
+          <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar) }} recentes={[]} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
+        )}
+        <div className="at-pn__acoes-a" role="group" aria-label="O que você pode fazer">
+          <span className="at-pn__rotulo">O QUE VOCÊ PODE FAZER</span>
+          {estado?.temTeste && (
+            <button type="button" className="at-pn__acao" onClick={() => agir(() => painel.abrirTeste(obra.pasta))}>
+              <span className="at-pn__acao-bola"><Icone nome="olho" tamanho={17} /></span><span><b>{concluida ? 'Ver como ficou' : 'Ver como está ficando'}</b><small>A versão de teste, no navegador</small></span><Icone nome="seta" tamanho={14} />
+            </button>
+          )}
+          {onPedirMudanca && (
+            <button type="button" className="at-pn__acao" onClick={onPedirMudanca}>
+              <span className="at-pn__acao-bola"><Icone nome="microfone" tamanho={17} /></span><span><b>Pedir mudança</b><small>Fale ou escreva o que quer</small></span><Icone nome="seta" tamanho={14} />
+            </button>
+          )}
+          {onPublicarAgora && (
+            <button type="button" className="at-pn__acao" onClick={onPublicarAgora}>
+              <span className="at-pn__acao-bola"><Icone nome="enviar" tamanho={17} /></span><span><b>Publicar agora</b><small>Leva ao ar o que já está pronto</small></span><Icone nome="seta" tamanho={14} />
+            </button>
+          )}
+        </div>
+        <div className="at-pn__discreto">
+          {(sit === 'andando' || sit === 'espera-ok') && <button type="button" onClick={() => agir(() => painel.pausar(obra.pasta))}>Pausar obra</button>}
+          {onLigarContas && !concluida && <button type="button" onClick={onLigarContas}>Contas ligadas</button>}
+        </div>
+      <section className="at-pn__modo at-pn__modo--a" aria-label="Modo da obra">
         <span className="at-pn__rotulo">MODO DA OBRA</span>
         <div role="radiogroup" aria-label="Modo da obra" className="at-pn__modo-seg">
           {MODOS_OBRA.map((m) => (
@@ -297,6 +336,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         </span>
         {aviso && <span className="at-pn__modo-aviso" role="status">{aviso}</span>}
       </section>
+      </aside>
+      </div>
 
       {explicando && (
         <div className="at-pn__gaveta-fundo" onClick={() => setExplicando(false)}>
