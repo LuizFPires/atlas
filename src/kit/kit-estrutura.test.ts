@@ -685,6 +685,15 @@ test('pedido de mudança: a tarefa "Conferir depois de pronto (fiscal)" só é m
   expect(fiscal).toMatch(/termine na tela que mudou, com um print dela/)
 })
 
+// 07/12/2026 (rodada paga das 21h18 de 06/12): o fiscal foi chamado duas vezes no mesmo pedido, a segunda "só para o celular".
+test('pedido de mudança: um comando só cobre computador e celular, e o coordenador não chama o fiscal de novo para o celular', () => {
+  const fiscal = fs.readFileSync(`${raiz}/agents/fiscal.md`, 'utf8')
+  expect(fiscal).toMatch(/--local --os-dois --pedido pNNN --momento confirmar --passos-json/)
+  expect(fiscal).toMatch(/No resultado, diga as duas telas: `computador: … · celular: …`/)
+  const skill = fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+  expect(skill).toMatch(/Não chame o `fiscal` de novo só para o celular/)
+})
+
 test('pedido de mudança: o fiscal confere só depois; conserto continua antes e depois', () => {
   const skill = fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
   expect(skill).toMatch(/que traz a tarefa `Reproduzir antes de mexer`/)

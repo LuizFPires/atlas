@@ -265,6 +265,24 @@ test('--passos-json com --pedido e --momento reproduzir: guarda os passos para o
   assert.match(depois.out, /Mesmos passos do "antes": sim/)
 })
 
+// 07/12/2026 (teste pago das 21h18 de 06/12): em pedido de MUDANÇA o fiscal confere só depois, então não existe "antes".
+// A frase antiga ("Não achei os passos do antes… diga isso no resultado") soava como falha e o fiscal foi chamado duas vezes.
+test('--momento confirmar sem "antes" guardado e com passos: é o normal do pedido de mudança, sem frase de falha', { skip: semNavFiscal }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-mud-'))
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>Loja</title><h1>Agenda</h1>')
+  const r = await rodar(['--local', '--passos-json', '[{"esperar":50}]', '--pedido', 'p001', '--momento', 'confirmar'], dir)
+  assert.equal(r.codigo, 0, r.out)
+  assert.doesNotMatch(r.out, /Não achei os passos/)
+  assert.match(r.out, /Pedido de mudança: não houve conferência antes, valem os passos escritos agora\./)
+})
+
+test('--momento confirmar sem "antes" guardado e SEM passos: não abre nada e diz como escrever os passos', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-mud-'))
+  const r = await rodar(['--local', '--pedido', 'p001', '--momento', 'confirmar'], dir)
+  assert.equal(r.codigo, 2, r.out)
+  assert.match(r.out, /Faltam os passos: este pedido não tem passos guardados\. Escreva com --passos-json/)
+})
+
 test('--passos-json que não é uma lista em JSON: diz o que fazer e não abre nada', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-json-'))
   const r = await rodar(['--local', '--passos-json', '{ir: /}'], dir)
