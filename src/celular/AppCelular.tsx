@@ -2,6 +2,7 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
+import { CartaoNuvem, rotuloDoLugar } from './NuvemCelular'
 import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
 import type { Idioma } from '../i18n/idioma'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -10,7 +11,7 @@ import { useVoz } from '../ui/voz'
 import { Monograma } from '../marca/Marca'
 import canteiro from '../assets/canteiro-3d.jpg'
 import type { ObraStatus } from '../web/obras-status'
-import type { ApiCelular, EstadoCelular, PedidoResumo, Projeto, TipoPedido, Visual } from './api'
+import type { ApiCelular, EstadoCelular, LugarDaObra, PedidoResumo, Projeto, TipoPedido, Visual } from './api'
 import { textoAvanco } from '../app/avanco'
 import { ambienteDoNavegador, ligarAvisos, situacaoDosAvisos, type SituacaoAvisos } from './avisos'
 import { semFaceId, type FaceId } from './faceid'
@@ -525,7 +526,7 @@ function avisoDoPedido(p: PedidoResumo | null, obra: ObraStatus | null): { texto
   return { texto: pausa ? 'Pedido de pausa enviado. O notebook para em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).' : 'Pedido enviado. O notebook continua a obra em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).', erro: false }
 }
 
-function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook, abrirDesenho, mandarFoto, subirArquivo }: { abrirDesenho?: () => Promise<string>; mandarFoto?: (f: File) => Promise<string>; subirArquivo?: (c: { k: string; iv: string; c: string }) => Promise<string>; obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {
+function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook, abrirDesenho, mandarFoto, subirArquivo, nuvem }: { nuvem?: LugarDaObra | null; abrirDesenho?: () => Promise<string>; mandarFoto?: (f: File) => Promise<string>; subirArquivo?: (c: { k: string; iv: string; c: string }) => Promise<string>; obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {
   const aviso = avisoDoPedido(pedido, obra)
   const [contas, setContas] = useState(false)
   const [indo, setIndo] = useState(false)
@@ -541,7 +542,7 @@ function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, test
       <header className="cel-topo">
         <Voltar onClick={onVoltar} rotulo="Voltar para Minhas obras" />
         <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}><span className="cel-forte" style={{ fontSize: 17 }}>{nome}</span>
-          <span className="cel-sub"><span className={`cel-ponto ${pausada ? 'cel-ponto--off' : 'cel-ponto--vivo'}`} />{!obra ? 'Começando a obra no notebook' : pausada ? 'Parada' : obra.estado === 'pronta' ? 'Pronta' : obra.ativa_agora ? 'Construindo agora no notebook' : 'Em andamento no notebook'}</span></span>
+          <span className="cel-sub"><span className={`cel-ponto ${pausada ? 'cel-ponto--off' : 'cel-ponto--vivo'}`} />{!obra ? 'Começando a obra no notebook' : pausada ? 'Parada' : obra.estado === 'pronta' ? 'Pronta' : rotuloDoLugar(nuvem, obra.ativa_agora ? 'Construindo agora no notebook' : 'Em andamento no notebook')}</span></span>
       </header>
       {/* M08b (aprovado em 25/11/2026): o prédio em primeiro plano, desenhado com os números da obra (um andar por etapa). */}
       <div className="cel-corpo cel-obra">
@@ -553,6 +554,7 @@ function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, test
         </section>
         {/* Rafael (28/11/2026): o motivo de verdade e os mesmos botões do notebook. Sem o momento (notebook antigo), o aviso de antes. */}
         {/* Tudo pelo celular (Luiz, 28/11/2026): o que só o dono resolve, a trava de uma conta, colocar no ar e pedir mudança. */}
+        <CartaoNuvem nuvem={nuvem} ligado={ligado} />
         {momento?.ocorrencia && pedir && <CartaoOcorrencia oc={momento.ocorrencia} notebook={notebook} ligado={ligado} pedir={pedir} subirArquivo={subirArquivo} />}
         {precisaAgir(momento) && pedir && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} soBotoes={!!momento.ocorrencia} />}
         {momento?.trava && pedir && <CartaoTrava trava={momento.trava} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
@@ -841,7 +843,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     // O mais novo (o servidor manda do mais novo para o mais velho; pela data, para não depender da ordem).
     const pedidoDaObra = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && (p.tipo === 'pausar' || p.tipo === 'continuar'))
       .sort((a, b) => b.criado_em.localeCompare(a.criado_em) || b.id.localeCompare(a.id))[0] ?? null
-    return <ObraTela obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} mandarFoto={async (f) => api.foto(await reduzirFoto(f, 2500))} subirArquivo={api.arquivo ? (c) => api.arquivo!(c) : undefined} abrirDesenho={projeto?.telas_token ? async () => { const d = await api.telas(projeto.telas_token!); if (!protegido(d)) throw new Error('O desenho não abriu.'); return d } : undefined} />
+    return <ObraTela nuvem={estado?.nuvem?.[obraId] ?? null} obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} mandarFoto={async (f) => api.foto(await reduzirFoto(f, 2500))} subirArquivo={api.arquivo ? (c) => api.arquivo!(c) : undefined} abrirDesenho={projeto?.telas_token ? async () => { const d = await api.telas(projeto.telas_token!); if (!protegido(d)) throw new Error('O desenho não abriu.'); return d } : undefined} />
   }
   if (tela === 'testar' && obraId) {
     const nomeObra = obras.find((o) => o.id === obraId)?.nome ?? projeto?.nome ?? 'Obra'

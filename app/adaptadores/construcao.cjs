@@ -477,6 +477,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
   const dirGit = path.join(dadosApp, 'git-isolado')
   /** Paradas por cota vistas pelo APP, fora da obra (cota-store.cjs): a retomada automática só confia nisto. */
   const paradas = criarLojaDeParadas({ raiz, dadosApp })
+  let encerrando = false // M96: o Atlas está fechando (a vez fica para vencer e a nuvem assumir)
   let iniciando = false // reserva durante iniciar() (há awaits entre a conferência e o religar)
   /** M51: outra obra trabalhando impede esta? Só não impede quando todas (esta e as que rodam) foram marcadas "ao mesmo tempo". */
   const ocupadoPorOutra = (pasta) => { const outras = [...linhas.keys()].filter((p) => p !== pasta); return outras.length > 0 && !(fila.junta(pasta) && outras.every((p) => fila.junta(p))) }
@@ -575,7 +576,8 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     paradas.apagar(pasta) // religou: o registro de parada por cota acabou (um novo fim por cota grava de novo)
     r.fim.then(({ codigo, parado }) => {
       if (linhas.get(pasta) === reg) linhas.delete(pasta) // não apaga uma linha mais nova (pausar + continuar rápido)
-      if (vez && !linhas.has(pasta)) { try { Promise.resolve(vez.soltar(pasta)).catch(() => {}) } catch { /* a vez vence sozinha */ } }
+      // Fechar o Atlas no meio do trabalho NÃO solta a vez: ela vence em 3 minutos e a nuvem do GitHub assume a obra.
+      if (vez && !linhas.has(pasta) && !encerrando) { try { Promise.resolve(vez.soltar(pasta)).catch(() => {}) } catch { /* a vez vence sozinha */ } }
       // Sinal fraco de limite (erro rate_limit no meio) só conta se a linha acabou com falha; com sucesso foi só um tropeço que passou.
       let motivo = parado ? 'pausada' : cota || (cotaFraca && codigo !== 0) ? 'cota' : codigo === 0 ? 'concluiu' : codigo === null ? 'fechou' : 'erro'
       // "Concluiu" em poucos minutos com a obra por terminar não é fim: é a linha que não conseguiu trabalhar (o vigia insiste e avisa).
@@ -713,7 +715,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     },
 
     /** Ao fechar o app: derruba a linha em andamento (o PLAN guarda o ponto; Retomar religa na próxima abertura). */
-    encerrar() { for (const [pasta, l] of [...linhas]) { linhas.delete(pasta); l.parar() } },
+    encerrar() { encerrando = true; for (const [pasta, l] of [...linhas]) { linhas.delete(pasta); l.parar() } },
 
     /** Usado por PontePainel/PonteRetomar: a mesma linha de produção, sem criar PLAN nem mexer no modo. */
     linha: {

@@ -27,8 +27,12 @@ export interface Projeto {
   atualizado_em: string
 }
 export interface PedidoResumo { id: string; tipo: TipoPedido; obra_id: string; estado: 'pendente' | 'entregue' | 'feito' | 'erro'; mensagem: string; criado_em: string }
+/** M96: quem está com a obra agora (computador do dono, nuvem do GitHub dele ou ninguém). */
+export interface LugarDaObra { com: 'computador' | 'nuvem' | null; desde: string | null }
 export interface EstadoCelular {
   computador: { ligado: boolean; visto_em: string | null; ocupado: string | null }
+  /** M96: por id da obra, só as obras com a nuvem ligada. */
+  nuvem?: Record<string, LugarDaObra>
   projetos: Projeto[]
   pedidos: PedidoResumo[]
   /** Testar a ideia: o resumo que o notebook publicou de cada obra (por id da obra). */
@@ -78,6 +82,12 @@ export function lerEstado(d: Record<string, unknown>): EstadoCelular {
     momentos: Object.fromEntries((Array.isArray(d.momentos) ? d.momentos : []).flatMap((x) => { const m = lerMomento(x); return m ? [m] : [] })),
     notebook: lerNotebook((Array.isArray(d.momentos) ? d.momentos : []).find((x) => x && typeof x === 'object' && (x as { obra_id?: unknown }).obra_id === ID_NOTEBOOK)),
     testes: Object.fromEntries((Array.isArray(d.testes) ? d.testes : []).flatMap((t) => { const id = t && typeof t === 'object' ? (t as { obra_id?: unknown }).obra_id : null; const r = lerResumoTeste(t); return typeof id === 'string' && r ? [[id, r]] : [] })),
+    nuvem: Object.fromEntries((Array.isArray(d.nuvem) ? d.nuvem : []).flatMap((x) => {
+      if (!x || typeof x !== 'object' || typeof (x as { obra_id?: unknown }).obra_id !== 'string') return []
+      const o = x as { obra_id: string; com?: unknown; desde?: unknown }
+      const com = o.com === 'nuvem' || o.com === 'computador' ? o.com : null
+      return [[o.obra_id, { com, desde: com && typeof o.desde === 'string' ? o.desde : null }]]
+    })),
   }
 }
 

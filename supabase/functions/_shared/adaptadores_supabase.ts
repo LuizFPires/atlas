@@ -983,10 +983,18 @@ export function criarCanalNuvem(): CanalNuvem {
   const t = () => db().from('nuvem_obras')
   return {
     async guardar(o) {
-      ok(await t().upsert({ licenca_id: o.licenca_id, obra_id: o.obra_id, repo: o.repo, chave_hash: o.chave_hash, ligada_em: iso(o.ligada_em) }, { onConflict: 'licenca_id,obra_id' }), 'nuvem guardar')
+      ok(await t().upsert({ licenca_id: o.licenca_id, obra_id: o.obra_id, repo: o.repo, chave_hash: o.chave_hash, ligada_em: iso(o.ligada_em), obra_celular: o.obra_celular ?? null }, { onConflict: 'licenca_id,obra_id' }), 'nuvem guardar')
     },
     async porChave(h) {
-      const r = ok(await t().select('licenca_id,obra_id,repo,chave_hash,ligada_em').eq('chave_hash', h).maybeSingle(), 'nuvem porChave') as any
+      const r = ok(await t().select('licenca_id,obra_id,repo,chave_hash,ligada_em,obra_celular').eq('chave_hash', h).maybeSingle(), 'nuvem porChave') as any
+      return r ? { ...r, ligada_em: new Date(r.ligada_em) } : null
+    },
+    async daLicenca(l) {
+      const r = ok(await t().select('licenca_id,obra_id,repo,chave_hash,ligada_em,obra_celular').eq('licenca_id', l).limit(200), 'nuvem daLicenca') as any[]
+      return r.map((x) => ({ ...x, ligada_em: new Date(x.ligada_em) }))
+    },
+    async porObraCelular(l, oc) {
+      const r = ok(await t().select('licenca_id,obra_id,repo,chave_hash,ligada_em,obra_celular').eq('licenca_id', l).eq('obra_celular', oc).order('ligada_em', { ascending: false }).limit(1).maybeSingle(), 'nuvem porObraCelular') as any
       return r ? { ...r, ligada_em: new Date(r.ligada_em) } : null
     },
   }

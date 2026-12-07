@@ -974,7 +974,7 @@ const ligarNuvemDasObras = async () => {
     let dir; try { dir = dirDaObraVez(pasta) } catch { continue }
     const repo = repoDaPasta(dir)
     if (!repo || nuvemCfg.obraLigada(dir)) continue
-    try { await nuvemCfg.ligarObra(dir, repo) } catch { /* tenta na próxima volta */ }
+    try { await nuvemCfg.ligarObra(dir, repo, String(pasta)) } catch { /* tenta na próxima volta */ }
   }
 }
 setTimeout(() => { void ligarNuvemDasObras().catch(() => {}) }, 45_000).unref()

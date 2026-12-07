@@ -61,7 +61,7 @@ test('o cliente não autorizou o Claude (ou fechou a janela): nada vai para o co
 test('ligar a obra: guarda as duas chaves no cofre do GitHub do repositório (sem mais cliques) e marca a obra', async () => {
   const { n, obra, gh, claude, servidor } = montar()
   await n.autorizarClaude()
-  const r = await n.ligarObra(obra, 'ana/agenda')
+  const r = await n.ligarObra(obra, 'ana/agenda', 'agenda-da-barbearia')
   assert.deepEqual(r, { ok: true, instalar_url: 'https://github.com/apps/atlas-ia/installations/new' })
   assert.equal(claude.length, 1)
   assert.deepEqual(gh.slice(0, 2).map((g) => g.args), [
@@ -77,7 +77,7 @@ test('ligar a obra: guarda as duas chaves no cofre do GitHub do repositório (se
   // Os segredos vão SÓ pela entrada do gh, nunca nos argumentos nem em arquivo.
   assert.equal(gh[0].entrada, TOKEN)
   assert.equal(gh[1].entrada, 'an_' + '1'.repeat(64))
-  assert.deepEqual(servidor[0], { rota: '/nuvem/ligar', corpo: { repo: 'ana/agenda' } })
+  assert.deepEqual(servidor[0], { rota: '/nuvem/ligar', corpo: { repo: 'ana/agenda', obra_celular: 'agenda-da-barbearia' } })
   const marca = JSON.parse(fs.readFileSync(path.join(obra, '.atlas', 'nuvem.json'), 'utf8'))
   assert.deepEqual(marca, { versao: 1, repo: 'ana/agenda', obra_id: 'g' + '0'.repeat(32), ligadaEm: '2026-12-07T12:00:00.000Z' })
   const tudo = fs.readdirSync(obra, { recursive: true }).map((f) => { try { return fs.readFileSync(path.join(obra, f), 'utf8') } catch { return '' } }).join('\n')
