@@ -157,13 +157,15 @@ function CartaoAvisos({ api }: { api: ApiCelular }) {
   )
 }
 
-function Obras({ api, estado, obras, nome, onNova, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook }: {
-  api?: ApiCelular; estado: EstadoCelular | null; obras: ObraStatus[]; nome: string; onNova: () => void; onAbrirObra: (id: string) => void; onAbrirProjeto: (id: string) => void; onNotebook: () => void; menu: ReactNode
+function Obras({ estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook, contasAbertas, onContas }: {
+  api?: ApiCelular; onProntos?: () => void; contasAbertas?: boolean; onContas?: (aberta: boolean) => void; estado: EstadoCelular | null; obras: ObraStatus[]; nome: string; onNova: () => void; onAbrirObra: (id: string) => void; onAbrirProjeto: (id: string) => void; onNotebook: () => void; menu: ReactNode
   /** Pedido que vale para o notebook todo (ligar uma conta). */
   pedirNotebook?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 }) {
   const [aba, setAba] = useState<Aba>('andamento')
-  const [contas, setContas] = useState(false)
+  const [contasLocal, setContasLocal] = useState(false)
+  const contas = contasAbertas ?? contasLocal
+  const setContas = onContas ?? setContasLocal
   const idsObras = new Set(obras.map((o) => o.id))
   const projetos = (estado?.projetos ?? []).filter((p) => p.fase !== 'construindo' || !idsObras.has(p.obra_id))
   const lista: Record<Aba, Array<{ id: string; nome: string; etapa: string; selo: { texto: string; classe: string }; pct: number; quando: string; abrir: () => void }>> = {
@@ -203,11 +205,12 @@ function Obras({ api, estado, obras, nome, onNova, onAbrirObra, onAbrirProjeto, 
           </button>
         )}
         {contas && pedirNotebook && <FolhaContas notebook={estado?.notebook} ligado={!!c?.ligado} pedir={pedirNotebook} onFechar={() => setContas(false)} />}
-        {api && <CartaoAvisos api={api} />}
+        {/* Opção A (07/12/2026): os avisos moram em Conta; a tela inicial fica com o que pede ação e as obras. */}
         <button type="button" className="cel-novo" onClick={onNova}>
           <span className="cel-bolinha"><Icone nome="microfone" tamanho={24} /></span>
           <span><b>Começar uma obra nova</b><span>Conte a ideia falando. O notebook desenha as telas.</span></span>
         </button>
+        {onProntos && <button type="button" className="cel-link cel-link--centro" onClick={onProntos}>Ou comece de um app pronto</button>}
         <div className="cel-abas" role="tablist" aria-label="Situação das obras">
           {([['andamento', 'Em andamento'], ['concluidas', 'Concluídas'], ['paradas', 'Paradas'], ['excluidas', 'Excluídas']] as const).map(([id, n]) => (
             <button key={id} type="button" role="tab" className="cel-aba" aria-selected={aba === id} onClick={() => setAba(id)}>{n} <span style={{ fontFamily: "'Geist Mono', monospace", opacity: 0.75 }}>{lista[id].length}</span></button>
@@ -751,6 +754,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
   const irObras = () => { setTela('obras'); setObraId(null) }
   // M58: a foto vai para a Ajuda do Atlas no computador (o notebook baixa e mostra na conversa).
   const [avisoFoto, setAvisoFoto] = useState('')
+  const [folha, setFolha] = useState<'ajuda' | 'conta' | null>(null)
+  const [contasAbertas, setContasAbertas] = useState(false)
   const fotoAjuda = async (f: File | undefined) => {
     if (!f) return
     setAvisoFoto('Mandando a foto…')
@@ -760,18 +765,47 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
       setAvisoFoto('A foto foi para a Ajuda do Atlas no computador. Ela aparece lá quando o computador estiver ligado.')
     } catch (e) { setAvisoFoto((e as Error).message || 'Essa foto não foi. Tente outra.') }
   }
-  const menu = (
+  // Opção A (Luiz, 07/12/2026): 4 itens de uma ou duas palavras. Foto vai para dentro de Ajuda; plano, contas, avisos e Sair, para
+  // dentro de Conta; apps prontos viram um link embaixo de "Começar uma obra nova".
+  const barraMenu = (
     <nav className="cel-menu" aria-label="Menu">
-      <button type="button" aria-current={tela === 'obras' ? 'page' : undefined} onClick={irObras}><Icone nome="obra" />Obras</button>
-      <button type="button" onClick={() => { setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}><Icone nome="microfone" />Nova obra</button>
-      {api.appsProntos && <button type="button" aria-current={tela === 'prontos' ? 'page' : undefined} onClick={() => setTela('prontos')}><Icone nome="brilho" />Apps prontos</button>}
-      {/* M81: plano e computadores ficam em Minha conta (a mesma do computador): trocar de plano e desligar computador pelo celular. */}
-      <a className="cel-menu__link" href="/conta" aria-label="Minha conta: plano e computadores"><Icone nome="computador" />Conta</a>
-      <label className="cel-menu__foto"><Icone nome="imagem" />Foto para a Ajuda<input type="file" accept="image/*" capture="environment" aria-label="Foto para a Ajuda do Atlas" onChange={(e) => void fotoAjuda(e.target.files?.[0])} /></label>
-      <button type="button" onClick={() => { api.sair(); faceId.desligar(); setTela('entrar') }}><Icone nome="x" />Sair</button>
-      {avisoFoto && <p className="cel-menu__aviso" role="status">{avisoFoto}</p>}
+      <button type="button" aria-current={tela === 'obras' && !folha ? 'page' : undefined} onClick={() => { setFolha(null); irObras() }}><Icone nome="obra" />Obras</button>
+      <button type="button" onClick={() => { setFolha(null); setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}><Icone nome="microfone" />Nova obra</button>
+      <button type="button" aria-current={folha === 'ajuda' ? 'page' : undefined} onClick={() => setFolha('ajuda')}><Icone nome="ajuda" />Ajuda</button>
+      <button type="button" aria-current={folha === 'conta' ? 'page' : undefined} onClick={() => setFolha('conta')}><Icone nome="pessoas" />Conta</button>
     </nav>
   )
+  const folhaMenu = folha === 'ajuda' ? (
+    <div className="cel-folha" role="dialog" aria-label="Ajuda">
+      <div className="cel-folha__fundo" onClick={() => setFolha(null)} />
+      <div className="cel-folha__in cel-folha__in--curta">
+        <span className="cel-folha__alca" aria-hidden="true" />
+        <div className="cel-folha__topo"><span className="cel-rotulo">Ajuda do Atlas</span><button type="button" className="cel-voltar" aria-label="Fechar a Ajuda" onClick={() => setFolha(null)}>✕</button></div>
+        <label className="cel-cartao cel-item">
+          <span className="cel-bolinha"><Icone nome="imagem" /></span>
+          <span className="cel-item__txt"><span className="cel-forte">Mandar uma foto</span><span className="cel-sub">Tire uma foto do que deu errado. Ela vai para a Ajuda do Atlas.</span></span>
+          <input type="file" accept="image/*" capture="environment" aria-label="Foto para a Ajuda do Atlas" onChange={(e) => void fotoAjuda(e.target.files?.[0])} />
+        </label>
+        {avisoFoto && <p className="cel-sub" role="status">{avisoFoto}</p>}
+      </div>
+    </div>
+  ) : folha === 'conta' ? (
+    <div className="cel-folha" role="dialog" aria-label="Conta">
+      <div className="cel-folha__fundo" onClick={() => setFolha(null)} />
+      <div className="cel-folha__in cel-folha__in--curta">
+        <span className="cel-folha__alca" aria-hidden="true" />
+        <div className="cel-folha__topo"><span className="cel-rotulo">Conta</span><button type="button" className="cel-voltar" aria-label="Fechar a conta" onClick={() => setFolha(null)}>✕</button></div>
+        <div className="cel-folha__chat">
+          {/* M81: plano e computadores ficam em Minha conta (a mesma do computador). */}
+          <a className="cel-cartao cel-item" href="/conta"><span className="cel-bolinha"><Icone nome="computador" /></span><span className="cel-item__txt"><span className="cel-forte">Plano e computadores</span><span className="cel-sub">O que você assinou e onde o Atlas está ligado</span></span></a>
+          <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); irObras(); setContasAbertas(true) }}><span className="cel-bolinha"><Icone nome="cadeado" /></span><span className="cel-item__txt"><span className="cel-forte">Contas do notebook</span><span className="cel-sub">GitHub, Vercel e Supabase</span></span></button>
+          <CartaoAvisos api={api} />
+          <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); api.sair(); faceId.desligar(); setTela('entrar') }}><span className="cel-bolinha cel-bolinha--neutra"><Icone nome="x" /></span><span className="cel-item__txt"><span className="cel-forte">Sair</span><span className="cel-sub">Desligar este celular do Atlas</span></span></button>
+        </div>
+      </div>
+    </div>
+  ) : null
+  const menu = <>{barraMenu}{folhaMenu}</>
 
   if (tela === 'entrar') return <Entrar api={api} onEntrou={(em) => { setEmailEntrou(em); void faceId.disponivel().then((d) => setTela(d && !faceId.ligado() ? 'faceid-ligar' : 'obras'), () => setTela('obras')) }} />
   if (tela === 'faceid-ligar') return <LigarFaceId onAgoraNao={() => setTela('obras')} onLigar={async () => { await faceId.ligar(emailEntrou, nome); setTela('obras') }} />
@@ -836,7 +870,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     return <AprovarTela projeto={projeto} ligado={ligado} onVoltar={irObras} onConstruir={async (modo, tampa) => { await pedir('construir', obraId, { modo, tampa }); setTela('obra') }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('projeto'); setTela('testar') }} notebook={estado?.notebook ?? null} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
   }
   return (
-    <Obras api={api} estado={estado} obras={obras} nome={nome} menu={menu}
+    <Obras api={api} estado={estado} obras={obras} nome={nome} menu={menu} contasAbertas={contasAbertas} onContas={setContasAbertas}
+      onProntos={api.appsProntos ? () => setTela('prontos') : undefined}
       onNova={() => { setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}
       onAbrirObra={(id) => { setObraId(id); setTela('obra') }}
       onAbrirProjeto={(id) => { setObraId(id); setTela('projeto') }}

@@ -117,7 +117,7 @@
 .cel-face-nota { text-align: center; line-height: 1.5; }
 .cel-saida { display: block; margin-top: 8px; font-size: 12px; color: #8E968C; }
 /* M08b · o prédio em primeiro plano (aprovado em 25/11/2026) */
-.cel-obra { flex: 1; min-height: 0; padding-top: 4px; }
+.cel-corpo.cel-obra { flex: 1; min-height: 0; padding-top: 4px; } /* só a tela da obra; o cartão da lista (mesmo nome) esticava quando havia uma obra só (07/12/2026) */
 .cel-predio { position: relative; flex: 1; min-height: 300px; border-radius: 24px; overflow: hidden; background: radial-gradient(120% 80% at 50% 30%, #22303A 0%, #16191C 70%); }
 .cel-predio img { position: absolute; left: 0; right: 0; bottom: 28px; width: 100%; height: 80%; object-fit: contain; object-position: center bottom; }
 .cel-predio-pct { position: absolute; left: 16px; top: 14px; display: flex; flex-direction: column; gap: 2px; }
@@ -260,3 +260,13 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 /* 07/12/2026: ".cel a" pinta todo link de verde; o item "Conta" do menu é um link e parecia sempre aberto. */
 .cel .cel-menu__link { color: var(--mute); }
 .cel .cel-menu__link[aria-current='page'] { color: var(--lime); }
+
+/* Opção A (07/12/2026): menu de 4 itens que nunca quebram linha; folhas curtas de Ajuda e Conta com itens em lista. */
+.cel-menu button { white-space: nowrap; min-width: 0; flex: 1; }
+.cel-folha__in--curta { height: auto; max-height: 88%; }
+.cel-item { display: flex; flex-direction: row; align-items: center; gap: 12px; text-align: left; cursor: pointer; color: inherit; font-family: inherit; text-decoration: none; position: relative; }
+.cel .cel-item { color: var(--text); text-decoration: none; }
+.cel-item__txt { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.cel-item input[type='file'] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.cel-bolinha--neutra { background: var(--card2); color: var(--text); }
+.cel-link--centro { align-self: center; }
