@@ -136,7 +136,7 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
                   <span className="cel-sub">Você entra na sua conta do Supabase pelo site e confirma um código curto. Não precisa criar chave.</span>
                   {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
                   <button type="button" className="cel-botao" disabled={indo || !ligado} onClick={() => void fazer('chave_conta', { conta: 'supabase', etapa: 'entrar' }, 'Pedido enviado: o botão de entrar aparece aqui.')}>Ligar o Supabase</button>
-                  <button type="button" className="cel-voltar" onClick={() => setColarSb(true)}>Prefiro colar uma chave</button>
+                  <button type="button" className="cel-link" onClick={() => setColarSb(true)}>Prefiro colar uma chave</button>
                 </>
               ) : <>
                 <span className="cel-sub">1. Abra o site e crie uma chave (Generate new token). 2. Copie e cole aqui. Ela vai trancada: só o seu notebook abre.</span>
