@@ -5433,5 +5433,12 @@
 "Seu computador está desligado": "Your computer is off",
 "A obra seguiu na nuvem do seu GitHub às {0}.": "The project went on in your GitHub cloud at {0}.",
 "A obra seguiu na nuvem do seu GitHub.": "The project went on in your GitHub cloud.",
-"Você acompanha tudo daqui e a obra segue sozinha.": "You follow everything from here and the project keeps going on its own."
+"Você acompanha tudo daqui e a obra segue sozinha.": "You follow everything from here and the project keeps going on its own.",
+"Ver grande: {0}": "See it large: {0}",
+"Ver grande": "See it large",
+"Tela nova ·": "New screen ·",
+"COMO ESTÁ": "HOW IT IS",
+"{0} · {1} (grande)": "{0} · {1} (large)",
+"como está": "how it is",
+"como vai ficar": "how it will look"
 }

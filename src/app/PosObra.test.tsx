@@ -357,6 +357,22 @@ describe('prévia desenhada antes de construir', () => {
     expect(await screen.findByText(/Combinado! Comecei/)).toBeInTheDocument()
     expect(posobra.executados).toHaveLength(1)
   })
+  // Luiz (07/12/2026): "o usuário precisa ver exatamente como ficará a tela" — a tela inteira, no tamanho de verdade reduzido,
+  // nunca um pedaço cortado; tela nova aparece sozinha e grande; tocar abre do tamanho da janela.
+  it('mostra a tela INTEIRA em escala (largura real do aparelho) e abre grande ao tocar', async () => {
+    const posobra = criarPosObraFixture()
+    const { user } = montar({ posobra })
+    await pedir(user)
+    const quadro = await screen.findByRole('region', { name: 'Como vai ficar' })
+    const depois = within(quadro).getByTitle('Fotos do serviço · como vai ficar')
+    // O desenho é aberto com a largura do aparelho de verdade e só depois reduzido para caber: nada fica cortado.
+    expect(depois).toHaveStyle({ width: '390px', height: '844px' })
+    await user.click(within(quadro).getByRole('button', { name: 'Ver grande: Fotos do serviço · como vai ficar' }))
+    const zoom = screen.getByRole('dialog', { name: 'Como vai ficar · Fotos do serviço' })
+    expect(within(zoom).getByTitle('Fotos do serviço · como vai ficar (grande)')).toBeInTheDocument()
+    await user.click(within(zoom).getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
   it('"Ajustar o desenho" redesenha com o que a pessoa falou; "Desistir" volta tudo', async () => {
     const posobra = criarPosObraFixture()
     const { user } = montar({ posobra })

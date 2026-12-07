@@ -490,17 +490,64 @@ function ParReal({ real }: { real: PreviaReal }) {
   )
 }
 
-/** Uma tela da prévia: como está e como vai ficar, lado a lado (iframe sem script, CSP fechada). */
-function ParPrevia({ tela }: { tela: TelaPrevia }) {
-  const doc = (h: string | null) => (h ? montarSrcDoc(h) : null)
-  const antes = doc(tela.antes)
-  const depois = doc(tela.depois)
-  const cls = `at-pos__previa-quadro at-pos__previa-quadro--${tela.aparelho}`
+/** Tamanho de verdade de cada aparelho: o desenho é aberto nessa largura e só depois reduzido para caber (nada fica cortado). */
+const TAMANHO = { celular: { l: 390, a: 844 }, computador: { l: 1280, a: 800 } } as const
+
+/** A tela inteira, do jeito que vai aparecer no aparelho, reduzida para caber no quadro (iframe sem script, CSP fechada). */
+function TelaEmEscala({ srcDoc, aparelho, titulo, onAbrir }: { srcDoc: string; aparelho: 'celular' | 'computador'; titulo: string; onAbrir: () => void }) {
+  const { l, a } = TAMANHO[aparelho]
+  const ref = useRef<HTMLDivElement>(null)
+  const [escala, setEscala] = useState(aparelho === 'celular' ? 0.62 : 0.4)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const medir = () => { const w = el.clientWidth; if (w > 0) setEscala(Math.min(1, w / l)) }
+    medir()
+    const o = new ResizeObserver(medir)
+    o.observe(el)
+    return () => o.disconnect()
+  }, [l])
   return (
-    <div className="at-pos__previa-par">
-      <figure><figcaption>Como está</figcaption>{tela.antes === null ? <div className={`${cls} at-pos__previa-nova`}>Tela nova</div> : antes ? <iframe className={cls} title={`${tela.nome} · como está`} sandbox={SANDBOX_PREVIEW} srcDoc={antes} referrerPolicy="no-referrer" /> : <div className={cls}>Tela grande demais para mostrar aqui.</div>}</figure>
-      <span className="at-pos__previa-seta" aria-hidden="true">→</span>
-      <figure><figcaption>Como vai ficar · <b>{tela.nome}</b></figcaption>{depois ? <iframe className={cls} title={`${tela.nome} · como vai ficar`} sandbox={SANDBOX_PREVIEW} srcDoc={depois} referrerPolicy="no-referrer" /> : <div className={cls}>Tela grande demais para mostrar aqui.</div>}</figure>
+    <div ref={ref} className={`at-pos__tela at-pos__tela--${aparelho}`} style={{ height: Math.round(a * escala) }}>
+      <iframe title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={srcDoc} referrerPolicy="no-referrer" tabIndex={-1}
+        style={{ width: `${l}px`, height: `${a}px`, transform: `scale(${escala})`, transformOrigin: '0 0' }} />
+      <button type="button" className="at-pos__tela-ver" onClick={onAbrir} aria-label={`Ver grande: ${titulo}`}><span>Ver grande</span></button>
+    </div>
+  )
+}
+
+/** Uma tela da prévia: como está e como vai ficar. Tela nova aparece sozinha e grande. Tocar abre do tamanho da janela. */
+function ParPrevia({ tela }: { tela: TelaPrevia }) {
+  const [grande, setGrande] = useState<'antes' | 'depois' | null>(null)
+  const antes = tela.antes ? montarSrcDoc(tela.antes) : null
+  const depois = tela.depois ? montarSrcDoc(tela.depois) : null
+  const nova = tela.antes === null
+  useEffect(() => {
+    if (!grande) return
+    const fechar = (e: KeyboardEvent) => { if (e.key === 'Escape') setGrande(null) }
+    window.addEventListener('keydown', fechar)
+    return () => window.removeEventListener('keydown', fechar)
+  }, [grande])
+  const grandeDoc = grande === 'antes' ? antes : grande === 'depois' ? depois : null
+  const { l, a } = TAMANHO[tela.aparelho]
+  const semEspaco = <div className={`at-pos__tela at-pos__tela--${tela.aparelho} at-pos__previa-nova`}>Tela grande demais para mostrar aqui.</div>
+  return (
+    <div className={`at-pos__previa-par at-pos__previa-par--${tela.aparelho}${nova ? ' at-pos__previa-par--nova' : ''}`}>
+      {!nova && (
+        <>
+          <figure><figcaption>Como está</figcaption>{antes ? <TelaEmEscala srcDoc={antes} aparelho={tela.aparelho} titulo={`${tela.nome} · como está`} onAbrir={() => setGrande('antes')} /> : semEspaco}</figure>
+          <span className="at-pos__previa-seta" aria-hidden="true">→</span>
+        </>
+      )}
+      <figure><figcaption>{nova ? <>Tela nova · <b>{tela.nome}</b></> : <>Como vai ficar · <b>{tela.nome}</b></>}</figcaption>{depois ? <TelaEmEscala srcDoc={depois} aparelho={tela.aparelho} titulo={`${tela.nome} · como vai ficar`} onAbrir={() => setGrande('depois')} /> : semEspaco}</figure>
+      {grandeDoc && (
+        <div className="at-pos__previa-zoom" role="dialog" aria-modal="true" aria-label={`${grande === 'antes' ? 'Como está' : 'Como vai ficar'} · ${tela.nome}`} onClick={() => setGrande(null)}>
+          <span className="at-pos__plano-rot">{grande === 'antes' ? 'COMO ESTÁ' : 'COMO VAI FICAR'} · {tela.nome.toUpperCase()}</span>
+          <iframe className="at-pos__zoom-tela" title={`${tela.nome} · ${grande === 'antes' ? 'como está' : 'como vai ficar'} (grande)`} sandbox={SANDBOX_PREVIEW} srcDoc={grandeDoc} referrerPolicy="no-referrer"
+            style={{ width: `min(${l}px, 100%)`, height: `min(${a}px, calc(100vh - 140px))` }} onClick={(e) => e.stopPropagation()} />
+          <button type="button" className="at-pos__nao" onClick={() => setGrande(null)}>Fechar</button>
+        </div>
+      )}
     </div>
   )
 }
