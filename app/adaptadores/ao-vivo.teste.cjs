@@ -147,6 +147,124 @@ test('navegador existe mas não abriu desta vez: o dono não precisa fazer nada,
   assert.match(t, /PARA A LINHA: connect ECONNREFUSED/)
 })
 
+// Luiz (07/12/2026, 05h36: "2"): o pedido de mudança fez 13 testes na tela e cada um montava o sistema de novo e abria o
+// computador e depois o celular. Sem perder conferência: não monta de novo quando nada mudou, e as duas telas abrem juntas.
+const obraQueConta = () => {
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-cache-'))
+  fs.writeFileSync(path.join(obra, 'package.json'), JSON.stringify({ name: 'o', private: true, scripts: { build: 'node montar.js' } }))
+  fs.writeFileSync(path.join(obra, 'montar.js'), "const fs=require('fs');fs.appendFileSync('vezes.log','x');fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/index.html','<!doctype html><p>'+fs.readFileSync('src/a.txt','utf8')+'</p>')")
+  fs.mkdirSync(path.join(obra, 'src'))
+  fs.writeFileSync(path.join(obra, 'src', 'a.txt'), 'um')
+  fs.writeFileSync(path.join(obra, '.gitignore'), 'vezes.log\ndist\n')
+  require('node:child_process').execFileSync('git', ['init', '-q'], { cwd: obra })
+  return obra
+}
+const vezes = (obra) => fs.readFileSync(path.join(obra, 'vezes.log'), 'utf8').length
+
+test('montarObra: nada mudou desde a última montagem → não monta de novo e diz que reaproveitou', () => {
+  const { montarObra } = require(HOOK)
+  const obra = obraQueConta()
+  const a = montarObra(obra)
+  assert.equal(a.ok, true); assert.equal(!!a.reaproveitada, false)
+  const b = montarObra(obra)
+  assert.equal(b.ok, true); assert.equal(b.reaproveitada, true)
+  assert.equal(b.pasta, path.join(obra, 'dist'))
+  assert.equal(vezes(obra), 1)
+})
+
+test('montarObra: mudou um arquivo da obra → monta de novo (nunca testa versão velha)', () => {
+  const { montarObra } = require(HOOK)
+  const obra = obraQueConta()
+  montarObra(obra)
+  fs.writeFileSync(path.join(obra, 'src', 'a.txt'), 'dois')
+  const b = montarObra(obra)
+  assert.equal(!!b.reaproveitada, false)
+  assert.equal(vezes(obra), 2)
+  assert.match(fs.readFileSync(path.join(obra, 'dist', 'index.html'), 'utf8'), /dois/)
+})
+
+test('montarObra: arquivo novo, arquivo apagado ou configuração do banco diferente → monta de novo', () => {
+  const { montarObra } = require(HOOK)
+  const obra = obraQueConta()
+  montarObra(obra)
+  fs.writeFileSync(path.join(obra, 'src', 'b.txt'), 'novo')
+  montarObra(obra); assert.equal(vezes(obra), 2)
+  fs.rmSync(path.join(obra, 'src', 'b.txt'))
+  montarObra(obra); assert.equal(vezes(obra), 3)
+  montarObra(obra, { VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' }); assert.equal(vezes(obra), 4)
+  assert.equal(montarObra(obra, { VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co' }).reaproveitada, true)
+})
+
+test('montarObra: a montagem sumiu ou foi mexida por fora → monta de novo', () => {
+  const { montarObra } = require(HOOK)
+  const obra = obraQueConta()
+  montarObra(obra)
+  fs.writeFileSync(path.join(obra, 'dist', 'index.html'), '<p>mexido por fora</p>')
+  montarObra(obra); assert.equal(vezes(obra), 2)
+  fs.rmSync(path.join(obra, 'dist'), { recursive: true })
+  montarObra(obra); assert.equal(vezes(obra), 3)
+})
+
+test('montarObra: obra sem git → monta sempre (sem como saber o que mudou, não arrisca versão velha)', () => {
+  const { montarObra } = require(HOOK)
+  const obra = obraQueConta()
+  fs.rmSync(path.join(obra, '.git'), { recursive: true })
+  montarObra(obra)
+  assert.equal(!!montarObra(obra).reaproveitada, false)
+  assert.equal(vezes(obra), 2)
+})
+
+test('montarObra: montagem que falhou não fica guardada como boa', () => {
+  const { montarObra } = require(HOOK)
+  const obra = obraQueConta()
+  fs.rmSync(path.join(obra, 'src', 'a.txt'))
+  assert.equal(montarObra(obra).ok, false)
+  assert.equal(montarObra(obra).ok, false)
+  assert.equal(vezes(obra), 2)
+})
+
+test('montarObra: a marca da montagem não guarda configuração do banco, só um resumo embaralhado', () => {
+  const { montarObra } = require(HOOK)
+  const obra = obraQueConta()
+  montarObra(obra, { VITE_SUPABASE_URL: 'https://abcdefghijklmnopqrst.supabase.co', VITE_SUPABASE_ANON_KEY: 'chave-publica-123' })
+  const marca = fs.readFileSync(path.join(obra, '.atlas', 'ao-vivo', 'montagem.json'), 'utf8')
+  assert.ok(!/abcdefghijklmnopqrst|chave-publica-123/.test(marca))
+})
+
+test('nasDuasTelas: computador e celular abrem juntos e a resposta sai na ordem de sempre (computador, depois celular)', async () => {
+  const { nasDuasTelas } = require(HOOK)
+  const eventos = []
+  const fazer = async (celular) => { eventos.push(`ini-${celular}`); await new Promise((r) => setTimeout(r, celular ? 20 : 60)); eventos.push(`fim-${celular}`); return `tela-${celular}` }
+  const r = await nasDuasTelas([false, true], fazer)
+  assert.deepEqual(eventos.slice(0, 2), ['ini-false', 'ini-true'])
+  assert.deepEqual(r.map((x) => x.valor), ['tela-false', 'tela-true'])
+})
+
+test('nasDuasTelas: uma tela que não abriu não esconde o resultado da outra', async () => {
+  const { nasDuasTelas } = require(HOOK)
+  const r = await nasDuasTelas([false, true], async (celular) => { if (!celular) throw new Error('não abriu'); return 'celular ok' })
+  assert.equal(r[0].erro.message, 'não abriu')
+  assert.equal(r[1].valor, 'celular ok')
+})
+
+test('carimbos: cada tela ganha uma pasta de relatório diferente, e a do celular fica por último (é o print mais recente)', () => {
+  const { carimbos } = require(HOOK)
+  const c = carimbos(2, new Date('2026-12-07T08:40:00.999Z'))
+  assert.deepEqual(c, ['2026-12-07T08-40-00-999Z', '2026-12-07T08-40-01-000Z'])
+})
+
+test('--os-dois: os dois relatórios ficam em pastas diferentes e a saída traz computador antes do celular', { skip: !acharNavegador() && 'sem Edge/Chrome neste computador' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-duas-'))
+  fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><title>Loja</title><h1>Agenda do dia</h1>')
+  const r = await rodar(['--local', '--os-dois', '--passos-json', '[{"ir":"/"},{"print":"agenda"}]'], dir)
+  assert.equal(r.codigo, 0, r.out)
+  const pastas = [...r.out.matchAll(/Relatório: (\S+)/g)].map((m) => m[1])
+  assert.equal(pastas.length, 2)
+  assert.notEqual(pastas[0], pastas[1])
+  assert.ok(pastas[0] < pastas[1])
+  assert.ok(r.out.indexOf('(tela de celular)') > r.out.indexOf('Relatório: ' + pastas[0]))
+})
+
 // Revisão do agente fiscal (Luiz, 06/12/2026: "Aprovo os 5 e vamos de opção A", 09h36).
 const semNavFiscal = !acharNavegador() && 'sem Edge/Chrome neste computador'
 const PAGINA_PERIGO = `<!doctype html><html><head><title>Pedidos</title></head><body><p id="s">nada</p>

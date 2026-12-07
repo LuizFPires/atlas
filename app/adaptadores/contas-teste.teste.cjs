@@ -25,7 +25,7 @@ function supabaseFalso({ sobras = [] } = {}) {
     if (url === `https://api.supabase.com/v1/projects/${REF}/api-keys?reveal=true`) return json(200, [{ name: 'anon', type: 'legacy', api_key: 'publica-do-banco' }, { name: 'service_role', type: 'legacy', api_key: 'SECRETA-do-banco-da-obra' }])
     if (url.startsWith(`https://${REF}.supabase.co/auth/v1/admin/users`)) {
       if (metodo === 'GET') return json(200, { users: [...usuarios.values()] })
-      if (metodo === 'POST') { const u = { id: `00000000-0000-4000-8000-00000000000${++n}`, ...corpo }; usuarios.set(u.id, u); return json(200, u) }
+      if (metodo === 'POST') { const u = { id: `00000000-0000-4000-8000-00000000000${++n}`, created_at: new Date().toISOString(), ...corpo }; usuarios.set(u.id, u); return json(200, u) }
       if (metodo === 'DELETE') { usuarios.delete(url.split('/').pop()); return json(200, {}) }
     }
     return json(404, {})
@@ -129,4 +129,29 @@ test('configurações públicas: nome de servidor com a palavra ANON não recebe
   const d = obraComExemplo('SUPABASE_URL=\nSUPABASE_ANON_KEY=\nNEXT_PUBLIC_SUPABASE_URL=\nNEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=\n')
   const r = await configuracoesPublicas(d, { token: 't', fetch: chavesFalsas })
   assert.deepEqual(Object.keys(r.env).sort(), ['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'NEXT_PUBLIC_SUPABASE_URL'])
+})
+
+// 07/12/2026 (Luiz, 05h36: "2"): computador e celular passam a abrir juntos, e o qa e o fiscal já rodavam ao mesmo tempo.
+// A limpeza de sobras apagava QUALQUER conta de teste, inclusive a de um teste que estava rodando naquele instante.
+test('conta de teste criada há pouco (outro teste rodando agora) NÃO é apagada como sobra', async () => {
+  const agora = Date.parse('2026-12-07T08:40:00Z')
+  const deAgora = { id: '44444444-4444-4444-8444-444444444444', email: 'teste-atlas-dono-aaa111@example.com', created_at: '2026-12-07T08:39:00Z', app_metadata: { atlas_teste: true } }
+  const velha = { id: '55555555-5555-4555-8555-555555555555', email: 'teste-atlas-dono-bbb222@example.com', created_at: '2026-12-07T08:20:00Z', app_metadata: { atlas_teste: true } }
+  const sb = supabaseFalso({ sobras: [deAgora, velha] })
+  await criarContasDeTeste(['dono'], { ref: REF, token: 'tok', fetch: sb.fetch, agora: () => agora })
+  assert.equal(sb.usuarios.has(deAgora.id), true, 'tem 1 minuto: é de um teste que está rodando')
+  assert.equal(sb.usuarios.has(velha.id), false, 'tem 20 minutos: é sobra de teste que caiu')
+})
+
+test('dois testes ao mesmo tempo no mesmo banco: nenhum apaga a conta do outro, e no fim não sobra nenhuma', async () => {
+  const sb = supabaseFalso()
+  const [a, b] = await Promise.all([
+    criarContasDeTeste(['dono'], { ref: REF, token: 'tok', fetch: sb.fetch }),
+    criarContasDeTeste(['dono'], { ref: REF, token: 'tok', fetch: sb.fetch }),
+  ])
+  const c = await criarContasDeTeste(['dono'], { ref: REF, token: 'tok', fetch: sb.fetch })
+  assert.equal(sb.usuarios.size, 3)
+  assert.notEqual(a.contas.dono.email, b.contas.dono.email)
+  await a.apagar(); await b.apagar(); await c.apagar()
+  assert.equal(sb.usuarios.size, 0)
 })

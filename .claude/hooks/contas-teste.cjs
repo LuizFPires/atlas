@@ -27,7 +27,10 @@ function chaveSecreta(lista) {
   return k ? k.api_key : null
 }
 
-async function criarContasDeTeste(papeis, { ref, token, fetch = globalThis.fetch } = {}) {
+// Sobra = conta de teste de um teste que CAIU. Conta nova é de um teste que está rodando agora (o qa e o fiscal rodam juntos, e o
+// computador e o celular abrem juntos desde 07/12/2026): só apaga o que tem mais de 15 minutos (ou não tem data).
+const IDADE_DA_SOBRA_MS = 15 * 60 * 1000
+async function criarContasDeTeste(papeis, { ref, token, fetch = globalThis.fetch, agora = () => Date.now() } = {}) {
   const lista = [...new Set((papeis || []).map(String))]
   if (!lista.length || lista.some((p) => !RE_PAPEL.test(p))) throw new Error('Papel de conta de teste inválido: use só letras, números, - e _ (ex.: gestor).')
   if (lista.length > MAX_PAPEIS) throw new Error(`No máximo ${MAX_PAPEIS} papéis por teste.`)
@@ -52,7 +55,8 @@ async function criarContasDeTeste(papeis, { ref, token, fetch = globalThis.fetch
     const r = await auth('GET', '?page=1&per_page=200')
     const j = r.ok ? await r.json() : null
     const us = Array.isArray(j) ? j : (j && Array.isArray(j.users) ? j.users : [])
-    for (const u of us) if (u && RE_EMAIL_TESTE.test(u.email || '') && u.app_metadata && u.app_metadata.atlas_teste === true) await apagarUm(u.id, u.email)
+    const velha = (u) => { const t = Date.parse(u.created_at || ''); return !Number.isFinite(t) || agora() - t > IDADE_DA_SOBRA_MS }
+    for (const u of us) if (u && RE_EMAIL_TESTE.test(u.email || '') && u.app_metadata && u.app_metadata.atlas_teste === true && velha(u)) await apagarUm(u.id, u.email)
   } catch { /* sem lista: segue */ }
 
   const contas = {}
