@@ -798,3 +798,19 @@ test('lerMomento leva o tempo e o consumo de cada opção (curtos) até o celula
   expect((m.opcoes![1].tempo ?? '').length).toBeLessThanOrEqual(40)
 })
 
+
+// Luiz (07/12/2026, prints do celular): "Prefiro colar uma chave" usava o estilo do botão redondo de voltar (44 px de largura) e
+// quebrava uma palavra por linha; o "Conta" do menu ficava verde como se estivesse aberto, porque ".cel a" pinta todo link de verde.
+test('celular: "Prefiro colar uma chave" é um link de texto, não o botão redondo de voltar', async () => {
+  const fs = await import('node:fs')
+  const src = fs.readFileSync('src/celular/TudoCelular.tsx', 'utf8')
+  const linha = src.split('\n').find((l) => l.includes('>Prefiro colar uma chave<')) || ''
+  expect(linha).toMatch(/className="cel-link"/)
+})
+
+test('celular: o "Conta" do menu tem a mesma cor dos outros itens (a regra do menu vence a dos links)', async () => {
+  const fs = await import('node:fs')
+  const css = fs.readFileSync('src/celular/celular.css', 'utf8')
+  expect(css).toMatch(/\.cel \.cel-menu__link\s*\{[^}]*color:\s*var\(--mute\)/)
+  expect(css).toMatch(/\.cel \.cel-menu__link\[aria-current='page'\]\s*\{[^}]*color:\s*var\(--lime\)/)
+})

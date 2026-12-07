@@ -257,3 +257,6 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud__prova--vista { border-color: var(--lime-b, var(--card-b)); }
 .cel-mud__prova--com-erro, .cel-mud__prova--sem-prova, .cel-mud__prova--abriu { border-color: var(--aviso); }
 .cel-mud__travou { display: block; margin-top: 4px; color: var(--aviso-txt); line-height: 1.4; }
+/* 07/12/2026: ".cel a" pinta todo link de verde; o item "Conta" do menu é um link e parecia sempre aberto. */
+.cel .cel-menu__link { color: var(--mute); }
+.cel .cel-menu__link[aria-current='page'] { color: var(--lime); }
