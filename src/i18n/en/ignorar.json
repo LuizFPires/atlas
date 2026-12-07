@@ -858,5 +858,7 @@
 "Dois clientes não pegam o mesmo horário. Exemplo: 15h com o Zé já marcado → some da lista.",
 "O horário só confirma depois do pagamento.",
 "Só o dono muda os preços.",
-"Where the project works"
+"Where the project works",
+"min({0}px, 100%)",
+"min({0}px, calc(100vh - 140px))"
 ]

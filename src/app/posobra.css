@@ -87,18 +87,30 @@
 .at-pos__previa-par figcaption { font: 500 12px var(--font-mono); letter-spacing: 0.08em; color: var(--mute); text-transform: uppercase; }
 .at-pos__previa-par figcaption b { color: var(--text); text-transform: none; letter-spacing: 0; font-family: var(--font-text); }
 .at-pos__previa-seta { font-size: 28px; color: var(--lime-txt, var(--lime)); }
-.at-pos__previa-quadro { border: 1px solid var(--card-b); border-radius: 18px; background: #fff; width: 100%; }
-.at-pos__previa-quadro--celular { max-width: 300px; aspect-ratio: 390 / 844; }
-.at-pos__previa-quadro--computador { aspect-ratio: 1280 / 800; }
-.at-pos__previa-nova { display: flex; align-items: center; justify-content: center; color: var(--mute); background: var(--card); font-size: 14px; }
+.at-pos__previa-par figure { min-width: 0; width: 100%; }
+/* A tela inteira em escala: o iframe tem o tamanho real do aparelho e é reduzido para caber (Luiz, 07/12/2026). */
+.at-pos__tela { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--card-b); border-radius: 14px; background: #fff; }
+.at-pos__tela--celular { max-width: 300px; border-radius: 22px; }
+.at-pos__tela iframe { position: absolute; top: 0; left: 0; border: 0; pointer-events: none; background: #fff; }
+.at-pos__tela-ver { position: absolute; inset: 0; border: 0; background: transparent; cursor: zoom-in; display: flex; align-items: flex-end; justify-content: flex-end; padding: 10px; }
+.at-pos__tela-ver span { font: 600 12px var(--font-text); color: #fff; background: rgba(0, 0, 0, .62); padding: 6px 10px; border-radius: 999px; }
+.at-pos__tela-ver:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; border-radius: inherit; }
+/* Tela nova: aparece sozinha e grande (não há "como está"). */
+.at-pos__previa-par--nova { grid-template-columns: 1fr; justify-items: center; }
+.at-pos__previa-par--nova.at-pos__previa-par--computador figure { max-width: 900px; }
+/* Telas de computador lado a lado ficam pequenas demais: uma embaixo da outra, cada uma na largura toda. */
+.at-pos__previa-par--computador:not(.at-pos__previa-par--nova) { grid-template-columns: 1fr; }
+.at-pos__previa-par--computador:not(.at-pos__previa-par--nova) .at-pos__previa-seta { transform: rotate(90deg); justify-self: center; }
+
+.at-pos__previa-nova { min-height: 160px; display: flex; align-items: center; justify-content: center; color: var(--mute); background: var(--card); font-size: 14px; }
 .at-pos__previa-resumo { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text); }
 .at-pos__previa-par--real { align-items: start; }
 .at-pos__previa-print { display: block; width: 100%; max-height: 640px; overflow: auto; padding: 0; border: 1px solid var(--card-b); border-radius: 14px; background: #fff; cursor: zoom-in; }
 .at-pos__previa-print img { display: block; width: 100%; height: auto; }
 .at-pos__previa-print--celular { max-width: 320px; }
 .at-pos__previa-print:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
-.at-pos__previa-zoom { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.82); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; overflow: auto; cursor: zoom-out; }
-.at-pos__previa-zoom img { max-width: min(1280px, 100%); height: auto; border-radius: 12px; background: #fff; }
+
+
 .at-pos__previa-ajuste { display: flex; flex-direction: column; gap: 8px; }
 .at-pos__previa-ajuste label, .at-pos__naoficou label { font-size: 14px; font-weight: 600; color: var(--text); }
 .at-pos__previa-ajuste textarea, .at-pos__naoficou textarea { border-radius: 12px; border: 1px solid var(--card-b); background: var(--card); color: var(--text); padding: 10px 12px; font: 15px var(--font-text); resize: vertical; }
@@ -117,3 +129,21 @@
 /* Proposta 3 (04/12/2026): a mudança pronta diz se o Atlas conferiu de verdade. */
 .at-pos__prova { margin: 4px 0 2px; font-size: 13px; line-height: 1.45; color: var(--text-2, var(--text)); }
 .at-pos__prova--com-erro, .at-pos__prova--sem-prova, .at-pos__prova--abriu { color: var(--aviso-txt); }
+/* Tela cheia da prévia (Luiz, 07/12/2026: "mostra em tela cheia para o usuário ver exatamente como ficará"). */
+.at-pos__cheia { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: #0b0c0e; }
+.at-pos__cheia-topo { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--card-b); background: var(--card2); }
+.at-pos__cheia-topo > .at-pos__nao { margin-left: auto; }
+.at-pos__cheia-abas { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--card-b); }
+.at-pos__cheia-aba { border: 0; border-radius: 999px; padding: 8px 16px; background: transparent; color: var(--mute); font: 600 14px var(--font-text); cursor: pointer; }
+.at-pos__cheia-aba--sel { background: var(--lime); color: var(--on-lime); }
+.at-pos__cheia-palco { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: auto; }
+.at-pos__cheia-palco--computador { align-items: stretch; }
+.at-pos__cheia-palco--celular { padding: 16px; }
+.at-pos__cheia-web { flex: 1; width: 100%; height: 100%; border: 0; background: #fff; }
+.at-pos__cheia-cel { position: relative; overflow: hidden; border-radius: 36px; border: 8px solid #2a2d33; background: #fff; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); box-sizing: content-box; }
+.at-pos__cheia-cel iframe { position: absolute; top: 0; left: 0; border: 0; }
+.at-pos__cheia-img { display: block; margin: auto; background: #fff; }
+.at-pos__cheia-img--computador { width: 100%; max-width: 1600px; height: auto; align-self: flex-start; }
+.at-pos__cheia-img--celular { max-height: 100%; width: auto; border-radius: 28px; }
+.at-pos__cheia-vazio { color: var(--mute); }
+.at-pos__cheia-pe { display: flex; justify-content: center; padding: 12px 20px; border-top: 1px solid var(--card-b); background: var(--card2); }

@@ -2,7 +2,8 @@ import { BloqueioPolitica } from './BloqueioPolitica'
 import { textoDaTrava } from './explicar-trava'
 import { motivoDoTravamento } from './motivo-travou'
 import { politicaIndisponivel, type PontePolitica, type ResultadoPolitica } from './ponte-politica'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Icone, Microfone, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
@@ -261,6 +262,14 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     )
   }
 
+  // Os botões de decisão da prévia: no cartão e também no pé da tela cheia.
+  const decisao = previa && (
+    <div className="at-pos__plano-acoes">
+      <button type="button" className="at-pos__ok" onClick={() => void aprovar()} disabled={rodando || desenhando}>{rodando ? 'Conferindo a licença…' : 'Está assim, pode construir →'}</button>
+      <button type="button" className="at-pos__sec" onClick={() => setAjustandoDesenho(true)} disabled={rodando || desenhando}>{previa.real ? 'Ajustar como vai ficar' : 'Ajustar o desenho'}</button>
+      <button type="button" className="at-pos__nao" onClick={() => { void desistir(); setPlano() }} disabled={rodando || desenhando}>Desistir</button>
+    </div>
+  )
   return (
     <main className="at-pos">
       <header className="at-pos__topo">
@@ -353,9 +362,9 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         {plano && previa && explicado && (
           <section className="at-pos__previa" aria-label="Como vai ficar">
             <div className="at-pos__previa-topo"><span className="at-pos__plano-rot">{previa.real ? <>COMO VAI FICAR · NO SEU SISTEMA</> : <>COMO VAI FICAR · DESENHO {nDesenho}</>}</span><span className="at-pos__previa-nota">Confira antes: o Atlas só constrói depois do seu OK.</span></div>
-            {previa.real && <ParReal real={previa.real} />}
+            {previa.real && <ParReal key={`real-${previa.versao}`} real={previa.real} acoes={decisao} />}
             {!previa.real && previa.telas.length === 0 && <span className="at-pos__previa-nota">O desenho não mudou nenhuma tela. Peça um ajuste dizendo o que você quer ver.</span>}
-            {previa.telas.map((t) => <ParPrevia key={t.id} tela={t} />)}
+            {previa.telas.map((t, i) => <ParPrevia key={`${t.id}-${previa.versao}`} tela={t} abrirSozinha={i === 0} acoes={decisao} />)}
             {ajustandoDesenho ? (
               <div className="at-pos__previa-ajuste">
                 <label htmlFor="ajusteDesenho">{previa.real ? 'O que mudar em como vai ficar' : 'O que mudar no desenho'}</label>
@@ -365,13 +374,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
                   <button type="button" className="at-pos__nao" disabled={desenhando} onClick={() => setAjustandoDesenho(false)}>Voltar</button>
                 </div>
               </div>
-            ) : (
-              <div className="at-pos__plano-acoes">
-                <button type="button" className="at-pos__ok" onClick={() => void aprovar()} disabled={rodando || desenhando}>{rodando ? 'Conferindo a licença…' : 'Está assim, pode construir →'}</button>
-                <button type="button" className="at-pos__sec" onClick={() => setAjustandoDesenho(true)} disabled={rodando || desenhando}>{previa.real ? 'Ajustar como vai ficar' : 'Ajustar o desenho'}</button>
-                <button type="button" className="at-pos__nao" onClick={() => { void desistir(); setPlano() }} disabled={rodando || desenhando}>Desistir</button>
-              </div>
-            )}
+            ) : decisao}
             <span className="at-pos__previa-nota">{previa.real ? 'São prints do seu sistema de verdade: à esquerda como está hoje, à direita como vai ficar. Nada mudou no seu sistema ainda.' : 'Ao construir, este desenho passa a fazer parte do protótipo da obra. Desistir volta o protótipo como estava.'}</span>
           </section>
         )}
@@ -453,24 +456,17 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   )
 }
 
-/** Prévia REAL: o print do sistema como está e como vai ficar, grandes; tocar abre em tela cheia. */
-function ParReal({ real }: { real: PreviaReal }) {
-  const [grande, setGrande] = useState<'antes' | 'depois' | null>(null)
+/** Prévia REAL: o print do sistema como está e como vai ficar; abre sozinha em tela cheia, e tocar abre de novo. */
+function ParReal({ real, acoes }: { real: PreviaReal; acoes?: ReactNode }) {
+  const [cheia, setCheia] = useState<Lado | null>('depois')
   const antes = imagemDaPrevia(real.antes)
   const depois = imagemDaPrevia(real.depois)
-  useEffect(() => {
-    if (!grande) return
-    const fechar = (e: KeyboardEvent) => { if (e.key === 'Escape') setGrande(null) }
-    window.addEventListener('keydown', fechar)
-    return () => window.removeEventListener('keydown', fechar)
-  }, [grande])
   const cls = `at-pos__previa-print at-pos__previa-print--${real.celular ? 'celular' : 'computador'}`
-  const quadro = (qual: 'antes' | 'depois', src: string | null, rotulo: string) => (
+  const quadro = (qual: Lado, src: string | null, rotulo: string) => (
     src
-      ? <button type="button" className={cls} onClick={() => setGrande(qual)} aria-label={`${rotulo}: ver grande`}><img src={src} alt={rotulo} /></button>
+      ? <button type="button" className={cls} onClick={() => setCheia(qual)} aria-label={`${rotulo}: ver em tela cheia`}><img src={src} alt={rotulo} /></button>
       : <div className={`${cls} at-pos__previa-nova`}>Não consegui mostrar este print.</div>
   )
-  const ver = grande === 'antes' ? antes : grande === 'depois' ? depois : null
   return (
     <>
       {real.resumo && <p className="at-pos__previa-resumo">{textoDaObra(real.resumo, 300)}</p>}
@@ -479,28 +475,100 @@ function ParReal({ real }: { real: PreviaReal }) {
         <span className="at-pos__previa-seta" aria-hidden="true">→</span>
         <figure><figcaption>Como vai ficar</figcaption>{quadro('depois', depois, 'Seu sistema como vai ficar')}</figure>
       </div>
-      {ver && (
-        <div className="at-pos__previa-zoom" role="dialog" aria-modal="true" aria-label={grande === 'antes' ? 'Como está hoje' : 'Como vai ficar'} onClick={() => setGrande(null)}>
-          <span className="at-pos__plano-rot">{grande === 'antes' ? 'COMO ESTÁ HOJE' : 'COMO VAI FICAR'}</span>
-          <img src={ver} alt={grande === 'antes' ? 'Seu sistema como está hoje' : 'Seu sistema como vai ficar'} />
-          <button type="button" className="at-pos__nao" onClick={() => setGrande(null)}>Fechar</button>
-        </div>
-      )}
+      {cheia && <TelaCheia nome="Seu sistema" aparelho={real.celular ? 'celular' : 'computador'} docs={{ antes: antes ? { doc: antes, img: true } : null, depois: { doc: depois, img: true } }} inicial={cheia} acoes={acoes} onFechar={() => setCheia(null)} />}
     </>
   )
 }
 
-/** Uma tela da prévia: como está e como vai ficar, lado a lado (iframe sem script, CSP fechada). */
-function ParPrevia({ tela }: { tela: TelaPrevia }) {
-  const doc = (h: string | null) => (h ? montarSrcDoc(h) : null)
-  const antes = doc(tela.antes)
-  const depois = doc(tela.depois)
-  const cls = `at-pos__previa-quadro at-pos__previa-quadro--${tela.aparelho}`
+/** Tamanho de verdade de cada aparelho: o desenho é aberto nessa largura e só depois reduzido para caber (nada fica cortado). */
+const TAMANHO = { celular: { l: 390, a: 844 }, computador: { l: 1280, a: 800 } } as const
+
+/** Escala para caber num quadro: pela largura (cartão) ou pela largura e pela altura (tela cheia). */
+function useEscala(l: number, a: number, porAltura: boolean, inicial: number) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [escala, setEscala] = useState(inicial)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const medir = () => { const w = el.clientWidth; const h = el.clientHeight; if (w > 0) setEscala(Math.min(1, w / l, porAltura && h > 0 ? h / a : 1)) }
+    medir()
+    const o = new ResizeObserver(medir)
+    o.observe(el)
+    return () => o.disconnect()
+  }, [l, a, porAltura])
+  return { ref, escala }
+}
+
+/** A tela inteira, do jeito que vai aparecer no aparelho, reduzida para caber no cartão (iframe sem script, CSP fechada). */
+function TelaEmEscala({ srcDoc, aparelho, titulo, onAbrir }: { srcDoc: string; aparelho: 'celular' | 'computador'; titulo: string; onAbrir: () => void }) {
+  const { l, a } = TAMANHO[aparelho]
+  const { ref, escala } = useEscala(l, a, false, aparelho === 'celular' ? 0.62 : 0.4)
   return (
-    <div className="at-pos__previa-par">
-      <figure><figcaption>Como está</figcaption>{tela.antes === null ? <div className={`${cls} at-pos__previa-nova`}>Tela nova</div> : antes ? <iframe className={cls} title={`${tela.nome} · como está`} sandbox={SANDBOX_PREVIEW} srcDoc={antes} referrerPolicy="no-referrer" /> : <div className={cls}>Tela grande demais para mostrar aqui.</div>}</figure>
-      <span className="at-pos__previa-seta" aria-hidden="true">→</span>
-      <figure><figcaption>Como vai ficar · <b>{tela.nome}</b></figcaption>{depois ? <iframe className={cls} title={`${tela.nome} · como vai ficar`} sandbox={SANDBOX_PREVIEW} srcDoc={depois} referrerPolicy="no-referrer" /> : <div className={cls}>Tela grande demais para mostrar aqui.</div>}</figure>
+    <div ref={ref} className={`at-pos__tela at-pos__tela--${aparelho}`} style={{ height: Math.round(a * escala) }}>
+      <iframe title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={srcDoc} referrerPolicy="no-referrer" tabIndex={-1}
+        style={{ width: `${l}px`, height: `${a}px`, transform: `scale(${escala})`, transformOrigin: '0 0' }} />
+      <button type="button" className="at-pos__tela-ver" onClick={onAbrir} aria-label={`Ver em tela cheia: ${titulo}`}><span>Ver em tela cheia</span></button>
+    </div>
+  )
+}
+
+type Lado = 'antes' | 'depois'
+
+/** Tela cheia (Luiz, 07/12/2026): a tela web ou do celular ocupa a janela, do jeito que o cliente vai ver. Computador: a
+ *  largura toda da janela, com rolagem. Celular: o aparelho em pé, do maior tamanho que cabe. Decide dali mesmo. */
+function TelaCheia({ nome, aparelho, docs, inicial, acoes, onFechar }: { nome: string; aparelho: 'celular' | 'computador'; docs: Record<Lado, { doc: string | null; img?: boolean } | null>; inicial: Lado; acoes?: ReactNode; onFechar: () => void }) {
+  const [lado, setLado] = useState<Lado>(docs[inicial]?.doc ? inicial : 'depois')
+  const { l, a } = TAMANHO[aparelho]
+  const { ref, escala } = useEscala(l, a, true, 0.8)
+  useEffect(() => {
+    const fechar = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
+    window.addEventListener('keydown', fechar)
+    return () => window.removeEventListener('keydown', fechar)
+  }, [onFechar])
+  const atual = docs[lado]
+  const titulo = `${nome} · ${lado === 'antes' ? 'como está' : 'como vai ficar'} (tela cheia)`
+  const conteudo = !atual?.doc ? <p className="at-pos__cheia-vazio">Não consegui mostrar esta tela.</p>
+    : atual.img ? <img className={`at-pos__cheia-img at-pos__cheia-img--${aparelho}`} src={atual.doc} alt={titulo} />
+      : aparelho === 'computador'
+        ? <iframe className="at-pos__cheia-web" title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={atual.doc} referrerPolicy="no-referrer" />
+        : <div className="at-pos__cheia-cel" style={{ width: Math.round(l * escala), height: Math.round(a * escala) }}>
+            <iframe title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={atual.doc} referrerPolicy="no-referrer" style={{ width: `${l}px`, height: `${a}px`, transform: `scale(${escala})`, transformOrigin: '0 0' }} />
+          </div>
+  return createPortal(
+    <div className="at-pos__cheia" role="dialog" aria-modal="true" aria-label={`${nome} em tela cheia`}>
+      <div className="at-pos__cheia-topo">
+        <span className="at-pos__plano-rot">{aparelho === 'celular' ? 'NO CELULAR' : 'NO COMPUTADOR'} · {nome.toUpperCase()}</span>
+        {docs.antes?.doc && (
+          <div role="tablist" aria-label="Qual versão" className="at-pos__cheia-abas">
+            {(['antes', 'depois'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={lado === x} className={lado === x ? 'at-pos__cheia-aba at-pos__cheia-aba--sel' : 'at-pos__cheia-aba'} onClick={() => setLado(x)}>{x === 'antes' ? 'Como está' : 'Como vai ficar'}</button>)}
+          </div>
+        )}
+        <button type="button" className="at-pos__nao" onClick={onFechar}>Fechar</button>
+      </div>
+      <div ref={ref} className={`at-pos__cheia-palco at-pos__cheia-palco--${aparelho}`}>{conteudo}</div>
+      {acoes && <div className="at-pos__cheia-pe" onClick={(e) => { if ((e.target as HTMLElement).closest('button')) onFechar() }}>{acoes}</div>}
+    </div>,
+    document.body,
+  )
+}
+
+/** Uma tela da prévia: como está e como vai ficar. Tela nova aparece sozinha. A primeira abre sozinha em tela cheia. */
+function ParPrevia({ tela, abrirSozinha = false, acoes }: { tela: TelaPrevia; abrirSozinha?: boolean; acoes?: ReactNode }) {
+  const [cheia, setCheia] = useState<Lado | null>(abrirSozinha ? 'depois' : null)
+  const antes = tela.antes ? montarSrcDoc(tela.antes) : null
+  const depois = tela.depois ? montarSrcDoc(tela.depois) : null
+  const nova = tela.antes === null
+  const semEspaco = <div className={`at-pos__tela at-pos__tela--${tela.aparelho} at-pos__previa-nova`}>Tela grande demais para mostrar aqui.</div>
+  return (
+    <div className={`at-pos__previa-par at-pos__previa-par--${tela.aparelho}${nova ? ' at-pos__previa-par--nova' : ''}`}>
+      {!nova && (
+        <>
+          <figure><figcaption>Como está</figcaption>{antes ? <TelaEmEscala srcDoc={antes} aparelho={tela.aparelho} titulo={`${tela.nome} · como está`} onAbrir={() => setCheia('antes')} /> : semEspaco}</figure>
+          <span className="at-pos__previa-seta" aria-hidden="true">→</span>
+        </>
+      )}
+      <figure><figcaption>{nova ? <>Tela nova · <b>{tela.nome}</b></> : <>Como vai ficar · <b>{tela.nome}</b></>}</figcaption>{depois ? <TelaEmEscala srcDoc={depois} aparelho={tela.aparelho} titulo={`${tela.nome} · como vai ficar`} onAbrir={() => setCheia('depois')} /> : semEspaco}</figure>
+      {cheia && <TelaCheia nome={tela.nome} aparelho={tela.aparelho} docs={{ antes: antes ? { doc: antes } : null, depois: { doc: depois } }} inicial={cheia} acoes={acoes} onFechar={() => setCheia(null)} />}
     </div>
   )
 }
