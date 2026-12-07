@@ -904,3 +904,23 @@ test('a fundação que não grava nunca impede a obra de começar', async () => 
   assert.deepEqual(fs.readdirSync(fora), [])
   assert.equal(chamadas.length, 1)
 })
+
+// M96 (07/12/2026): com a nuvem do GitHub ligada, o computador só liga a linha quando está com a vez da obra.
+test('vez da obra: sem a vez, não liga (pede a vez e avisa obra-na-nuvem); com a vez, liga; no fim, solta', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez-h-'))
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  let terminar; let pode = false
+  const pedidos = []; const soltas = []; const disparos = []
+  const vez = { podeLigar: () => pode, pedir: async (p) => { pedidos.push(p); return { pega: false } }, soltar: async (p) => { soltas.push(p) } }
+  const c = criarConstrucao({ raiz, home, dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez-d-')), modos: criarModo({ raiz }), claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }),
+    iniciarFluxo: (a) => { disparos.push(a); return { parar: () => terminar({ codigo: null, parado: true }), fim: new Promise((r) => { terminar = r }) } }, vez })
+  fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('B', ETAPAS))
+  assert.throws(() => c.linha.religar('obra'), /obra-na-nuvem/)
+  assert.deepEqual(pedidos, ['obra'])
+  assert.equal(disparos.length, 0)
+  pode = true
+  c.linha.religar('obra')
+  assert.equal(disparos.length, 1)
+  terminar({ codigo: 0, parado: false }); await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(soltas, ['obra'])
+})

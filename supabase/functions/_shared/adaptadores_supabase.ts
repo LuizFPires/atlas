@@ -91,6 +91,7 @@
 // Invariantes: nenhum segredo em arquivo; pagamento é da conta do cliente (chaves STRIPE_<ref>_* resolvidas no index.ts);
 // marca d'água e aviso de licença são do /entregar-kit (kit.ts), não daqui.
 
+import type { CanalVez, Vez } from './vez.ts'
 import type { CanalCelular, Pedido } from './celular.ts'
 import type { CanalPush, EnvioPush } from './push.ts'
 import type { AppProntoDaLicenca } from './tipos.ts'
@@ -948,4 +949,30 @@ export function criarCanalCelular(): CanalCelular {
 export function criarInstaladorMac(): { link: (nomeDoDownload: string) => Promise<string | null> } | undefined {
   const cfg = lerConfigInstalador((nome) => (nome === 'ATLAS_INSTALADOR_ARQUIVO' ? Deno.env.get('ATLAS_INSTALADOR_MAC_ARQUIVO') : Deno.env.get(nome)))
   return cfg ? { link: criarLinkInstaladorStorage(cfg, (bucket) => db().storage.from(bucket)) } : undefined
+}
+
+/** M96: a vez da obra (tabela obra_vez). `trocar` é comparar-e-trocar num comando só: o update/delete só acontece se a linha ainda
+ *  for igual à lida; o insert falha se outro lado inseriu antes (chave primária). Assim os dois lados nunca pegam a obra juntos. */
+export function criarCanalVez(): CanalVez {
+  const t = () => db().from('obra_vez')
+  const da = (r: any): Vez => ({ lugar: r.lugar, desde: new Date(r.desde), batida: new Date(r.batida), devolver: !!r.devolver })
+  const linha = (v: Vez) => ({ lugar: v.lugar, desde: iso(v.desde), batida: iso(v.batida), devolver: v.devolver })
+  const onde = (q: any, l: string, o: string, v: Vez) => q.eq('licenca_id', l).eq('obra_id', o).eq('lugar', v.lugar).eq('desde', iso(v.desde)).eq('batida', iso(v.batida)).eq('devolver', v.devolver)
+  return {
+    async ler(l, o) {
+      const r = ok(await t().select('lugar,desde,batida,devolver').eq('licenca_id', l).eq('obra_id', o).maybeSingle(), 'vez ler') as any
+      return r ? da(r) : null
+    },
+    async trocar(l, o, antes, depois) {
+      if (!antes && !depois) return true
+      if (!antes) {
+        const r = await t().insert({ licenca_id: l, obra_id: o, ...linha(depois!) })
+        if (r.error?.code === '23505') return false
+        ok(r, 'vez inserir'); return true
+      }
+      const q = depois ? onde(t().update(linha(depois)), l, o, antes) : onde(t().delete(), l, o, antes)
+      const r = ok(await q.select('obra_id'), 'vez trocar') as any[]
+      return r.length > 0
+    },
+  }
 }

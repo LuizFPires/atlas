@@ -11,7 +11,7 @@ import { obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { baixarReferencia, type CanalCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -36,6 +36,7 @@ import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDe
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
+import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, vezIndisponivel } from './vez.ts'
 
 export interface Contexto {
   deps: Deps
@@ -50,6 +51,8 @@ export interface Contexto {
   prototipos?: ArmazemPrototipos
   /** M33: canal celular ↔ notebook (fila de pedidos, sinal, projetos, fotos). Ausente = rotas do celular respondem 503. */
   celular?: CanalCelular
+  /** M96: a vez da obra (computador ou nuvem do GitHub do dono). Ausente = rotas /nuvem/vez/* respondem 503. */
+  vez?: CanalVez
   /** M41: avisos no celular (Web Push). Ausentes = rotas de aviso respondem 503 (o resto segue normal). */
   push?: CanalPush
   enviarPush?: EnvioPush
@@ -405,6 +408,18 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         return json(await enviarConsumo(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, rodadas: (b as Record<string, unknown>).rodadas }))
       case '/status-obras/travas':
         return json(await enviarTravas(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, eventos: (b as Record<string, unknown>).eventos }))
+      // M96: a vez da obra — só um lugar trabalha por vez (computador do dono ou a nuvem do GitHub dele).
+      case '/nuvem/vez/pegar':
+      case '/nuvem/vez/bater':
+      case '/nuvem/vez/soltar': {
+        if (!ctx.vez) throw vezIndisponivel()
+        const alvo = lerAlvo(b as Record<string, unknown>)
+        const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
+        const agora = ctx.deps.agora()
+        if (rota === '/nuvem/vez/pegar') return json(await pegarVez(ctx.vez, lic, alvo.obraId, alvo.lugar, agora))
+        if (rota === '/nuvem/vez/bater') return json(await baterVez(ctx.vez, lic, alvo.obraId, alvo.lugar, agora))
+        return json(await soltarVez(ctx.vez, lic, alvo.obraId, alvo.lugar))
+      }
       // M33: o notebook do dono busca os pedidos do celular e publica o resultado.
       case '/celular/sinal':
         return json(await sinalDoComputador(ctx.deps, ctx.celular, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, ocupado: (b as Record<string, unknown>).ocupado }))

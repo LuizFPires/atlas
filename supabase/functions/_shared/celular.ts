@@ -105,7 +105,7 @@ async function licencaDoCelular(d: DepsPortal, jwt: string) {
   return licenca
 }
 
-async function licencaDoComputador(d: Deps, a: { email: unknown; computador_hash: unknown; token_dispositivo: string }) {
+export async function licencaDoComputador(d: Deps, a: { email: unknown; computador_hash: unknown; token_dispositivo: string }) {
   const v = await verificar(d, { email: typeof a.email === 'string' ? a.email : '', computador_hash: typeof a.computador_hash === 'string' ? a.computador_hash : '', token_dispositivo: a.token_dispositivo })
   if (!v.pode_construir || !v.licenca_id) throw new ErroRegra('nao_autorizado', 'A licença não foi reconhecida neste computador (ela vale para um computador ativo por vez). Confira no portal do Atlas qual computador está ativo.', 403)
   return v.licenca_id

@@ -1,5 +1,6 @@
 // Store em memória: fixture dos testes (sem conexão com Supabase).
 // Os métodos "atômicos" não têm await no meio: em JS cada um roda inteiro, equivalendo ao UPDATE/RPC do Postgres.
+import type { CanalVez, Vez } from './vez.ts'
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
@@ -586,4 +587,20 @@ export function criarCanalCelularMemoria() {
     async referenciaExiste(l, id) { return referencias.get(id)?.licenca_id === l },
   }
   return canal
+}
+
+/** M96: a vez da obra em memória (testes). Chave = `${licenca}:${obra}`. `trocar` compara por igualdade de conteúdo. */
+export function criarCanalVezMemoria() {
+  const dados = new Map<string, Vez>()
+  const igual = (a: Vez | null | undefined, b: Vez | null) => (a ?? null) === null ? b === null : b !== null && a!.lugar === b.lugar && a!.desde.getTime() === b.desde.getTime() && a!.batida.getTime() === b.batida.getTime() && a!.devolver === b.devolver
+  const canal: CanalVez = {
+    async ler(l, o) { const v = dados.get(`${l}:${o}`); return v ? { ...v } : null },
+    async trocar(l, o, antes, depois) {
+      const k = `${l}:${o}`
+      if (!igual(dados.get(k), antes)) return false
+      if (depois) dados.set(k, { ...depois }); else dados.delete(k)
+      return true
+    },
+  }
+  return Object.assign(canal, { dados })
 }
