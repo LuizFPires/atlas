@@ -16,6 +16,8 @@ const CAMINHOS = {
   play: <path d="M8 5l12 7-12 7z" />,
   'seta-esquerda': <path d="M19 12H5M11 18l-6-6 6-6" />,
   recarregar: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />,
+  nuvem: <path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.9 9.1 4.5 4.5 0 0 0 7 18z" />,
+  link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
   cadeado: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
   lua: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   x: <path d="M6 6l12 12M18 6 6 18" />,

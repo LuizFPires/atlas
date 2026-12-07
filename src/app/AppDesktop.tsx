@@ -95,7 +95,9 @@ import { criarAppsProntosApi, criarAppsProntosFixture, type PonteAppsProntos } f
 import { configCompra, iniciarCompra, type ResultadoCompra } from '../web/compra'
 import { criarRevisaoFixture, type PonteRevisao } from './ponte-revisao'
 import { criarPonteFixture, ponteDoAmbiente, type EstadoPreparo, type PonteDesktop } from './ponte'
-import { telaInicial, TELA_ATIVACAO, TELA_CELULAR, TELA_CLAUDE, TELA_CONTAS, TELA_RETOMAR } from './tela'
+import { telaInicial, TELA_ATIVACAO, TELA_CELULAR, TELA_CLAUDE, TELA_CONTAS, TELA_NUVEM, TELA_RETOMAR } from './tela'
+import { OndeTrabalha } from './Nuvem'
+import { criarNuvemFixture, nuvemIndisponivel, type PonteNuvem } from './ponte-nuvem'
 import { useImpedirSono } from './sono'
 
 /** Só em modo fixture (desenvolvimento): `?teste=3` mostra o contador com 3 dias, `?teste=0` mostra o teste vencido. Sem o parâmetro, nada. */
@@ -347,6 +349,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const ponteAvisos = useMemo(() => (modoFixture() ? criarAvisosFixture() : ponte.avisos), [ponte])
   const pontePosObra = useMemo<PontePosObra>(() => posobra ?? (modoFixture() ? criarPosObraFixture() : (ponte.posobra ?? posObraIndisponivel)), [posobra, ponte])
   // Revisão geral (07/12/2026): Atlas antigo sem o canal fica sem o botão (undefined), em vez de mostrar algo que não funciona.
+  const ponteNuvem = useMemo<PonteNuvem>(() => (modoFixture() ? criarNuvemFixture() : (ponte.nuvem ?? nuvemIndisponivel)), [ponte])
   const ponteRevisao = useMemo<PonteRevisao | undefined>(() => revisao ?? (modoFixture() ? criarRevisaoFixture() : ponte.revisao), [revisao, ponte])
 
   // Licença em dia (S4 /verificar) é exigida ANTES de qualquer correção. Sem adaptador/endereço, nega (fail-closed); nunca finge licença fora do fixture.
@@ -510,7 +513,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   if (tela === TELA_CLAUDE) return com(<Claude claude={ponteClaude} onContinuar={() => { const v = voltarDoClaude.current; voltarDoClaude.current = null; setTela(v ?? TELA_CELULAR) }} onPedirAjuda={() => abrirAjuda({ origem: 'menu', onde: 'a conexão com o Claude' })} />)
   // Caminho novo (23/11/2026): as contas saíram da instalação e vêm antes de começar a construção (fluxo 'contas'). --tela=F04 ainda abre.
   if (tela === TELA_CONTAS) return com(<Contas contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={() => setTela(TELA_CELULAR)} onPedirAjuda={pedirAjudaPasso} />)
-  if (tela === TELA_CELULAR) return com(<Celular celular={ponteCelular} onVoltar={() => setTela(TELA_CLAUDE)} onConcluir={() => setTela('F05')} />)
+  if (tela === TELA_CELULAR) return com(<Celular celular={ponteCelular} onVoltar={() => setTela(TELA_CLAUDE)} onConcluir={() => setTela(TELA_NUVEM)} />)
+  if (tela === TELA_NUVEM) return com(<OndeTrabalha nuvem={ponteNuvem} onVoltar={() => setTela(TELA_CELULAR)} onConcluir={() => setTela('F05')} />)
   if (tela === TELA_RETOMAR && paradaF12) {
     return com(
       <Retomar

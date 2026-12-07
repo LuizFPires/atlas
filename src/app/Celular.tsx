@@ -15,7 +15,7 @@ interface Props {
   /** E-mail da conta do Claude do cliente (só para mostrar). */
   conta?: string
   onVoltar: () => void
-  /** Fecha o começo e vai para as obras. */
+  /** Vai para o último passo (onde a obra trabalha). */
   onConcluir: () => void
 }
 
@@ -66,7 +66,7 @@ export function Celular({ celular, armazem, conta = 'zé@barbeariadoze.com.br', 
         <section className="at-cel__corpo">
           <div className="at-cel__col">
             <div className="at-claude__cab">
-              <span className="at-claude__rotulo">ÚLTIMO PASSO</span>
+              <span className="at-claude__rotulo">QUASE LÁ</span>
               <h1>Deixe o computador ligado e acompanhe pelo app do Claude, de onde estiver.</h1>
               <span className="at-ativ__txt">O computador é o <b>canteiro</b>: é nele que ficam os arquivos e as ferramentas do seu sistema. Por isso ele precisa ficar ligado durante a obra. Mas você não precisa ficar na frente dele. Pelo <b>app do Claude no celular</b> você vê tudo e dá ordens, de onde estiver.</span>
             </div>
@@ -96,7 +96,7 @@ export function Celular({ celular, armazem, conta = 'zé@barbeariadoze.com.br', 
             {aviso && <p className="at-cel__aviso-geral" role="status">{aviso}</p>}
             <div className="at-ativ__rodape at-cel__rodape">
               <Botao variante="secundario" onClick={onVoltar}>← Voltar</Botao>
-              <Botao onClick={onConcluir}>Concluir e ir para as obras →</Botao>
+              <Botao onClick={onConcluir}>Continuar →</Botao>
             </div>
           </div>
           <div className="at-cel__lado">

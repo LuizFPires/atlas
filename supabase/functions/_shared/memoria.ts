@@ -1,5 +1,6 @@
 // Store em memória: fixture dos testes (sem conexão com Supabase).
 // Os métodos "atômicos" não têm await no meio: em JS cada um roda inteiro, equivalendo ao UPDATE/RPC do Postgres.
+import type { CanalNuvem, ObraNuvem } from './nuvem.ts'
 import type { CanalVez, Vez } from './vez.ts'
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
@@ -601,6 +602,16 @@ export function criarCanalVezMemoria() {
       if (depois) dados.set(k, { ...depois }); else dados.delete(k)
       return true
     },
+  }
+  return Object.assign(canal, { dados })
+}
+
+/** M96: as obras com a nuvem ligada, em memória (testes). Chave = `${licenca}:${obra}`. */
+export function criarCanalNuvemMemoria() {
+  const dados = new Map<string, ObraNuvem>()
+  const canal: CanalNuvem = {
+    async guardar(o) { dados.set(`${o.licenca_id}:${o.obra_id}`, { ...o }) },
+    async porChave(h) { for (const o of dados.values()) if (o.chave_hash === h) return { ...o }; return null },
   }
   return Object.assign(canal, { dados })
 }

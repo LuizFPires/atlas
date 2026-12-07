@@ -74,6 +74,14 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:politica:situacao': { mostra: 'mudança bloqueada aparece no cartão de mudança' },
   'atlas:batismo:sugerir': { celular: ['aprovar_telas'] }, 'atlas:batismo:batizar': { celular: ['nome'] }, 'atlas:nomes:conferir': { sozinho: 'confere nomes livres ao sugerir' },
   // Revisão geral (Luiz, 07/12/2026): começar, consertar e "Agora não" também pelo celular; o resultado vai no momento da obra.
+  // M96: o jeito de trabalhar (computador ou nuvem) se escolhe na instalação, no computador, porque é lá que o dono autoriza o
+  // Claude (regra da Anthropic: o login do Claude é sempre do próprio dono, no site dela). Depois disso, a nuvem existe justamente
+  // para a obra andar pelo celular com o computador desligado.
+  'atlas:nuvem:config': { interno: 'jeito de trabalhar guardado no computador' },
+  'atlas:nuvem:app': { interno: 'confere se o app do Atlas está no GitHub do dono' },
+  'atlas:nuvem:escolher': { excecao: 'Escolher computador ou nuvem acontece na instalação, no computador, junto com a autorização do Claude (que é sempre no site da Anthropic, no computador do dono). É essa escolha que faz a obra andar pelo celular com o computador desligado.' },
+  'atlas:nuvem:autorizarClaude': { excecao: 'Autorizar o Claude é sempre no site da Anthropic, no computador do dono (regra da Anthropic: o Atlas nunca faz o login do Claude por ninguém).' },
+  'atlas:nuvem:instalarApp': { excecao: 'Liberar o app do Atlas no GitHub é um clique na página do GitHub, feito uma vez na instalação, no computador.' },
   'atlas:revisao:estado': { mostra: 'momento.revisao' }, 'atlas:revisao:iniciar': { celular: ['revisao_geral'] }, 'atlas:revisao:consertar': { celular: ['revisao_geral'] }, 'atlas:revisao:dispensar': { celular: ['revisao_geral'] },
   'atlas:posobra:entender': { celular: ['mudanca'] }, 'atlas:posobra:executar': { celular: ['mudanca'] }, 'atlas:posobra:historico': { mostra: 'momento.mudanca' },
   'atlas:posobra:revisoes': { mostra: 'momento.mudanca' }, 'atlas:posobra:cancelar': { celular: ['mudanca'] }, 'atlas:posobra:comoFicou': { celular: ['mudanca'] }, 'atlas:posobra:descartar': { celular: ['mudanca'] }, 'atlas:posobra:previa': { celular: ['mudanca'] }, 'atlas:posobra:previaPendente': { mostra: 'momento.mudanca' }, 'atlas:posobra:descartarPrevia': { celular: ['mudanca'] }, 'atlas:posobra:naoFicou': { celular: ['mudanca'] }, 'atlas:posobra:publicarAgora': { celular: ['publicar'] },

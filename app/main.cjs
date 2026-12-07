@@ -157,8 +157,15 @@ let emailDoDonoCache = null
 const contatoDoDono = () => { try { licenca.email().then((e) => { if (e) emailDoDonoCache = e }, () => {}) } catch { /* ainda abrindo */ } return emailDoDonoCache }
 // M96: a vez da obra. Com a nuvem do GitHub ligada (Conta), o computador só trabalha numa obra quando está com a vez dela;
 // a nuvem devolve no fim do passo. Nuvem desligada (o padrão): nada muda.
-const { criarVez, repoDaPasta } = require('./adaptadores/vez.cjs')
-const nuvemLigada = () => { try { return JSON.parse(require('node:fs').readFileSync(require('node:path').join(app.getPath('userData'), 'nuvem', 'config.json'), 'utf8')).ligada === true } catch { return false } }
+const { criarVez, repoDaPasta, criarChamada } = require('./adaptadores/vez.cjs')
+// O jeito de trabalhar do dono (tela 1: "Computador ou nuvem" / "Só com o computador ligado") e a chave do Claude no cofre.
+const nuvemCfg = require('./adaptadores/nuvem.cjs').criarNuvem({
+  dados: path.join(app.getPath('userData'), 'nuvem'), cofre,
+  rodarClaude: (args, o) => require('./seguro.cjs').executarClaude(args, o),
+  rodarGh: (args, o) => rodarProcesso(comandoGh(envMinimo()), args, { env: envMinimo(), entrada: o && o.entrada !== undefined ? o.entrada : null, timeoutMs: 30_000 }),
+  chamar: criarChamada({ cofre, hashComputador: async () => hash() }),
+})
+const nuvemLigada = () => nuvemCfg.config().ligada
 const dirDaObraVez = (pasta) => require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta))
 // O estado da obra (roteiro, modo, pedidos de mudança) viaja pelo ramo atlas-estado do GitHub do cliente, com o mesmo git isolado da linha.
 const estadoDaObra = (() => {
@@ -619,6 +626,17 @@ handle('atlas:nomes:conferir', (nome) => nomes.conferir(String(nome)))
 
 // Revisão geral (Luiz, 07/12/2026): conferência do sistema inteiro pelos especialistas; o conserto vira pedido normal (com licença).
 const revisaoGeral = require('./adaptadores/revisao-geral.cjs').criarRevisaoGeral({ raiz: obras.raiz(), posobra })
+// M96: obra na nuvem do GitHub (tela 1 do protótipo aprovado em 07/12/2026).
+handle('atlas:nuvem:config', async () => ({ ...nuvemCfg.config(), claudeAutorizado: await nuvemCfg.claudeAutorizado() }))
+handle('atlas:nuvem:escolher', async (escolha) => { const c = nuvemCfg.escolher(String(escolha)); if (!c.ligada) await nuvemCfg.esquecerClaude(); return { ...c, claudeAutorizado: await nuvemCfg.claudeAutorizado() } })
+handle('atlas:nuvem:autorizarClaude', () => nuvemCfg.autorizarClaude())
+handle('atlas:nuvem:app', async () => { try { return await nuvemCfg.appInstalado() } catch { return null } })
+handle('atlas:nuvem:instalarApp', async () => {
+  const s = await nuvemCfg.appInstalado().catch(() => null)
+  const url = s && typeof s.instalar_url === 'string' && /^https:\/\/github\.com\/apps\/[A-Za-z0-9-]{1,60}\/installations\/new$/.test(s.instalar_url) ? s.instalar_url : null
+  if (!url) throw new Error('nuvem-app-indisponivel')
+  await shell.openExternal(url)
+})
 handle('atlas:revisao:estado', (pasta) => revisaoGeral.estado(String(pasta)))
 handle('atlas:revisao:iniciar', async (pasta) => { await garantirObra(String(pasta)); return revisaoGeral.iniciar(String(pasta)) })
 handle('atlas:revisao:consertar', async (pasta, ids) => { await garantirObra(String(pasta)); return revisaoGeral.consertar(String(pasta), ids === 'todos' ? 'todos' : (Array.isArray(ids) ? ids.map(String).slice(0, 12) : [])) })
@@ -948,6 +966,19 @@ app.on('before-quit', () => { contasCli.encerrar(); construcao.encerrar(); paine
 // M96: fechar o Atlas ou o computador indo dormir: guarda o estado das obras no GitHub, para a nuvem continuar do ponto certo.
 const guardarEstadoDasObras = () => { void obras.listar().then((ps) => vezDaObra.guardar(ps)).catch(() => {}) }
 app.on('before-quit', guardarEstadoDasObras)
+// M96: com a nuvem escolhida e o Claude autorizado, cada obra que já está no GitHub ganha as duas chaves no cofre do GitHub dela
+// (sem clique nenhum). Uma obra por vez; a que falhar tenta de novo na próxima volta.
+const ligarNuvemDasObras = async () => {
+  if (!nuvemLigada() || !(await nuvemCfg.claudeAutorizado())) return
+  for (const pasta of await obras.listar().catch(() => [])) {
+    let dir; try { dir = dirDaObraVez(pasta) } catch { continue }
+    const repo = repoDaPasta(dir)
+    if (!repo || nuvemCfg.obraLigada(dir)) continue
+    try { await nuvemCfg.ligarObra(dir, repo) } catch { /* tenta na próxima volta */ }
+  }
+}
+setTimeout(() => { void ligarNuvemDasObras().catch(() => {}) }, 45_000).unref()
+setInterval(() => { void ligarNuvemDasObras().catch(() => {}) }, 5 * 60_000).unref()
 setInterval(guardarEstadoDasObras, 5 * 60_000).unref() // pedidos de mudança e o diário novos chegam à nuvem em até 5 minutos (sem mudança, nada sobe)
 app.whenReady().then(() => { try { require('electron').powerMonitor.on('suspend', guardarEstadoDasObras) } catch { /* sem powerMonitor */ } })
 kit.descartarTudo() // sobra de uma queda anterior
