@@ -359,19 +359,32 @@ describe('prévia desenhada antes de construir', () => {
   })
   // Luiz (07/12/2026): "o usuário precisa ver exatamente como ficará a tela" — a tela inteira, no tamanho de verdade reduzido,
   // nunca um pedaço cortado; tela nova aparece sozinha e grande; tocar abre do tamanho da janela.
-  it('mostra a tela INTEIRA em escala (largura real do aparelho) e abre grande ao tocar', async () => {
+  it('mostra a tela INTEIRA em escala (largura real do aparelho) no cartão', async () => {
     const posobra = criarPosObraFixture()
     const { user } = montar({ posobra })
     await pedir(user)
     const quadro = await screen.findByRole('region', { name: 'Como vai ficar' })
-    const depois = within(quadro).getByTitle('Fotos do serviço · como vai ficar')
     // O desenho é aberto com a largura do aparelho de verdade e só depois reduzido para caber: nada fica cortado.
-    expect(depois).toHaveStyle({ width: '390px', height: '844px' })
-    await user.click(within(quadro).getByRole('button', { name: 'Ver grande: Fotos do serviço · como vai ficar' }))
-    const zoom = screen.getByRole('dialog', { name: 'Como vai ficar · Fotos do serviço' })
-    expect(within(zoom).getByTitle('Fotos do serviço · como vai ficar (grande)')).toBeInTheDocument()
-    await user.click(within(zoom).getByRole('button', { name: 'Fechar' }))
+    expect(within(quadro).getByTitle('Fotos do serviço · como vai ficar')).toHaveStyle({ width: '390px', height: '844px' })
+  })
+  // Luiz (07/12/2026, 16h07): "Telas web ou mobile mostra em tela cheia para o usuário ver exatamente como ficará".
+  it('a prévia abre SOZINHA em tela cheia; troca entre como está e como vai ficar e decide dali mesmo', async () => {
+    const posobra = criarPosObraFixture()
+    const { user } = montar({ posobra })
+    await pedir(user)
+    const cheia = await screen.findByRole('dialog', { name: 'Fotos do serviço em tela cheia' })
+    expect(within(cheia).getByTitle('Fotos do serviço · como vai ficar (tela cheia)')).toBeInTheDocument()
+    await user.click(within(cheia).getByRole('tab', { name: 'Como está' }))
+    expect(within(cheia).getByTitle('Fotos do serviço · como está (tela cheia)')).toBeInTheDocument()
+    expect(within(cheia).getByRole('tab', { name: 'Como está' })).toHaveAttribute('aria-selected', 'true')
+    await user.click(within(cheia).getByRole('button', { name: 'Fechar' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+    // Reabre pelo cartão e aprova de lá de dentro.
+    const quadro = screen.getByRole('region', { name: 'Como vai ficar' })
+    await user.click(within(quadro).getByRole('button', { name: 'Ver em tela cheia: Fotos do serviço · como vai ficar' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Fotos do serviço em tela cheia' })).getByRole('button', { name: /Está assim, pode construir/ }))
+    expect(await screen.findByText(/Combinado! Comecei/)).toBeInTheDocument()
+    expect(posobra.executados).toHaveLength(1)
   })
   it('"Ajustar o desenho" redesenha com o que a pessoa falou; "Desistir" volta tudo', async () => {
     const posobra = criarPosObraFixture()
@@ -387,7 +400,7 @@ describe('prévia desenhada antes de construir', () => {
     expect(await posobra.previaPendente!('x')).toBeNull()
   })
   // Luiz (02/12/2026): "Não pode ser um desenho esquemático... ele visualize a tela do sistema com a melhoria".
-  it('com o sistema no ar, mostra o PRINT de verdade de como está e de como vai ficar; tocar abre grande', async () => {
+  it('com o sistema no ar, mostra o PRINT de verdade de como está e de como vai ficar, em tela cheia', async () => {
     const posobra = criarPosObraFixture()
     const png = (t: string) => 'data:image/png;base64,' + btoa(t)
     posobra.previa = async () => ({ base: 0, versao: 1, telas: [], real: { antes: png('A'), depois: png('D'), resumo: 'As miniaturas voltam a aparecer na busca.', endereco: 'https://x.vercel.app/fotos', celular: false, pasta: 'posobra/previas/r1' } })
@@ -399,10 +412,13 @@ describe('prévia desenhada antes de construir', () => {
     expect(within(quadro).getByAltText('Seu sistema como está hoje')).toHaveAttribute('src', png('A'))
     expect(within(quadro).getByAltText('Seu sistema como vai ficar')).toHaveAttribute('src', png('D'))
     expect(within(quadro).queryByTitle(/como vai ficar/)).not.toBeInTheDocument() // nada de desenho
-    await user.click(within(quadro).getByRole('button', { name: 'Seu sistema como vai ficar: ver grande' }))
-    const zoom = screen.getByRole('dialog', { name: 'Como vai ficar' })
-    await user.click(within(zoom).getByRole('button', { name: 'Fechar' }))
+    // Abre sozinha em tela cheia (Luiz, 07/12/2026); fecha e reabre pelo print.
+    const cheia = screen.getByRole('dialog', { name: 'Seu sistema em tela cheia' })
+    expect(within(cheia).getByAltText('Seu sistema · como vai ficar (tela cheia)')).toHaveAttribute('src', png('D'))
+    await user.click(within(cheia).getByRole('button', { name: 'Fechar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await user.click(within(quadro).getByRole('button', { name: 'Seu sistema como vai ficar: ver em tela cheia' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Seu sistema em tela cheia' })).getByRole('button', { name: 'Fechar' }))
     expect(within(quadro).getByRole('button', { name: 'Ajustar como vai ficar' })).toBeInTheDocument()
   })
   it('conserto pequeno: avisa que vai pela via expressa e manda a marca ao construir', async () => {
