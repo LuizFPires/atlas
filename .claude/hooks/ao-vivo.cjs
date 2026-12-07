@@ -338,7 +338,15 @@ async function main(argv) {
         if (!temPassos) { passos = antes; avisosDosPassos.push('Mesmos passos do "antes": sim') }
         else if (JSON.stringify(antes) === JSON.stringify(passos)) avisosDosPassos.push('Mesmos passos do "antes": sim')
         else avisosDosPassos.push('ATENÇÃO: os passos do "depois" são diferentes dos do "antes". O certo é repetir os mesmos (rode sem --passos); se mudou de propósito, diga por quê no resultado.')
-      } else avisosDosPassos.push('Não achei os passos do "antes" deste pedido: escreva os passos e diga isso no resultado.')
+      } else if (temPassos) {
+        // Pedido de MUDANÇA: o fiscal confere só depois (Luiz, 06/12/2026), então não existe "antes". Não é falha: a frase
+        // antiga ("Não achei… diga isso no resultado") soava como defeito e a conferência foi pedida duas vezes (07/12/2026).
+        avisosDosPassos.push('Pedido de mudança: não houve conferência antes, valem os passos escritos agora.')
+      } else {
+        console.log(`Faltam os passos: este pedido não tem passos guardados. Escreva com --passos-json '[{"ir":"/"},{"print":"tela"}]' (veja --help).`)
+        process.exitCode = 2
+        return
+      }
     }
   }
   // --local: monta o sistema e serve daqui mesmo, num comando só (sem servidor em segundo plano, sem pkill).

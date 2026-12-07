@@ -172,6 +172,8 @@ async function principal() {
   }
   const mostrarDiario = (titulo) => {
     { const ag = agentesDoTurno.linhas(); console.log(`   diário (${titulo}): agentes chamados: ${ag.length ? ag.join(' | ') : 'nenhum'}`) }
+    // O que o fiscal respondeu (07/12/2026: foi chamado duas vezes no mesmo pedido e o registro não dizia por quê).
+    for (const x of agentesDoTurno.respostas(/^[\w-]*:?fiscal:/, 400)) console.log(`   diário (${titulo}): resposta do fiscal: ${x}`)
     // Onde o tempo some sem agente rodando (06/12/2026: 12 minutos do coordenador sozinho depois do último agente).
     { const lentos = agentesDoTurno.comandosLentos(20); console.log(`   diário (${titulo}): comandos do coordenador com 20 s ou mais: ${lentos.length ? '' : 'nenhum'}`); for (const x of lentos) console.log(`     · ${x}`) }
     console.log(`   diário (${titulo}): teste ao vivo: ${diario.aoVivo.length ? '' : pendentes.size ? `${pendentes.size} comando(s) sem resposta registrada: ${[...pendentes.values()].join(' || ')}` : 'nenhum comando do ao-vivo foi rodado'}`)

@@ -63,9 +63,16 @@ function criarDiarioDeAgentes({ agora = () => Date.now() } = {}) {
       .map((k) => `aos ${seg(k.inicio - inicioDoTurno)} s, ${k.fim === null ? 'sem resposta registrada' : `levou ${seg(k.fim - k.inicio)} s`}: ${k.texto}`)
   }
 
+  /** O fim da resposta (é onde fica o RESULTADO) dos agentes cujo nome casa com `filtro`. Para entender por que alguém foi chamado de novo. */
+  function respostas(filtro, tamanho = 400) {
+    return agentes
+      .filter((a) => a.resposta !== null && filtro.test(a.nome))
+      .map((a) => `${a.nome} → ${a.texto.length > tamanho ? '…' : ''}${a.texto.slice(-tamanho)}`)
+  }
+
   function limpar() { agentes = []; comandos = []; inicioDoTurno = null }
 
-  return { ver, linhas, comandosLentos, limpar }
+  return { ver, linhas, comandosLentos, respostas, limpar }
 }
 
 module.exports = { criarDiarioDeAgentes }

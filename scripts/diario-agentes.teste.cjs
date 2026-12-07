@@ -130,3 +130,25 @@ test('limpar zera também os comandos do coordenador', () => {
   d.limpar()
   assert.deepStrictEqual(d.comandosLentos(20), [])
 })
+
+// 07/12/2026: o fiscal foi chamado duas vezes no pedido de mudança e o registro não dizia o que ele tinha respondido na primeira.
+test('respostas: guarda o fim da resposta dos agentes pedidos (é onde fica o RESULTADO)', () => {
+  const { d, passar } = comRelogio()
+  d.ver(chamada('a1', 'atlas-kit:fiscal', 'Confirmar pedido p001'))
+  passar(80)
+  d.ver(resposta('a1', 'x'.repeat(900) + ' RESULTADO: funciona\ncomputador: ok · celular: ok'))
+  d.ver(chamada('a2', 'atlas-kit:qa', 'Revisar'))
+  passar(10)
+  d.ver(resposta('a2', 'tudo certo'))
+  const r = d.respostas(/fiscal/, 60)
+  assert.strictEqual(r.length, 1)
+  assert.match(r[0], /^atlas-kit:fiscal: Confirmar pedido p001 → …/)
+  assert.match(r[0], /RESULTADO: funciona computador: ok · celular: ok$/)
+  assert.ok(r[0].length < 140)
+})
+
+test('respostas: agente sem resposta não entra', () => {
+  const { d } = comRelogio()
+  d.ver(chamada('a1', 'atlas-kit:fiscal', 'Confirmar'))
+  assert.deepStrictEqual(d.respostas(/fiscal/, 60), [])
+})
