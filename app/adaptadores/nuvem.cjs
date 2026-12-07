@@ -80,7 +80,8 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
     obraLigada(dir) {
       try { return !!JSON.parse(fs.readFileSync(marca(dir), 'utf8')).repo } catch { return false }
     },
-    async ligarObra(dir, repo) {
+    /** obraCelular: o id com que o celular conhece a obra (para o servidor dar a partida na nuvem quando o celular pede). */
+    async ligarObra(dir, repo, obraCelular = null) {
       if (!repoValido(repo)) throw new Error('nuvem-repo-invalido')
       // 1. A chave da assinatura do Claude (autorizada uma vez, guardada no cofre do computador).
       let token = null
@@ -88,7 +89,7 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
       if (!token) throw new Error('nuvem-claude-nao-autorizou')
       try { await segredo('CLAUDE_CODE_OAUTH_TOKEN', repo, token) } finally { token = null }
       // 2. A chave da nuvem (credencial do Atlas para esta obra).
-      const r = await chamar('/nuvem/ligar', { repo })
+      const r = await chamar('/nuvem/ligar', { repo, ...(typeof obraCelular === 'string' && /^[\w.-]{1,64}$/.test(obraCelular) ? { obra_celular: obraCelular } : {}) })
       if (!r || typeof r.chave !== 'string' || !/^an_[0-9a-f]{64}$/.test(r.chave)) throw new Error('servidor-indisponivel')
       await segredo('ATLAS_NUVEM_CHAVE', repo, r.chave)
       // 3. A partida: o arquivo do GitHub Actions (sem segredo e sem as instruções dos agentes), pelo próprio GitHub.

@@ -11,11 +11,13 @@ import { ErroRegra } from './tipos.ts'
 import type { Deps } from './tipos.ts'
 import { motivoDaLicenca } from './verificar.ts'
 
-export interface ObraNuvem { licenca_id: string; obra_id: string; repo: string; chave_hash: string; ligada_em: Date }
+export interface ObraNuvem { licenca_id: string; obra_id: string; repo: string; chave_hash: string; ligada_em: Date; /** O id com que o celular conhece a obra (nome da pasta ou o c… da obra nascida no celular). */ obra_celular?: string | null }
 export interface CanalNuvem {
   /** Uma linha por obra (licença + obra): ligar de novo substitui. */
   guardar(o: ObraNuvem): Promise<void>
   porChave(chaveHash: string): Promise<ObraNuvem | null>
+  porObraCelular(licencaId: string, obraCelular: string): Promise<ObraNuvem | null>
+  daLicenca(licencaId: string): Promise<ObraNuvem[]>
 }
 export interface AppGithub { id: string; nome: string; chave: string; buscar?: (url: string, init?: RequestInit) => Promise<Response> }
 
@@ -38,12 +40,15 @@ const naoAutorizada = () => new ErroRegra('nao_autorizado', 'Chave da nuvem não
 
 const instalarUrl = (app: AppGithub) => `https://github.com/apps/${encodeURIComponent(app.nome)}/installations/new`
 
-export async function ligarNuvem(d: Deps, canal: CanalNuvem | undefined, app: AppGithub | undefined, licencaId: string, repo: unknown) {
+const OBRA_CELULAR = /^[\w.-]{1,64}$/
+
+export async function ligarNuvem(d: Deps, canal: CanalNuvem | undefined, app: AppGithub | undefined, licencaId: string, repo: unknown, obraCelular?: unknown) {
   if (!canal) throw nuvemIndisponivel()
   if (!repoValido(repo)) throw invalido()
+  if (obraCelular !== undefined && obraCelular !== null && (typeof obraCelular !== 'string' || !OBRA_CELULAR.test(obraCelular))) throw invalido()
   const chave = 'an_' + hexDe(crypto.getRandomValues(new Uint8Array(32)).buffer)
   const obra_id = await idDaObra(repo)
-  await canal.guardar({ licenca_id: licencaId, obra_id, repo, chave_hash: await sha256(chave), ligada_em: d.agora() })
+  await canal.guardar({ licenca_id: licencaId, obra_id, repo, chave_hash: await sha256(chave), ligada_em: d.agora(), obra_celular: typeof obraCelular === 'string' ? obraCelular : null })
   return { chave, obra_id, instalar_url: app ? instalarUrl(app) : null }
 }
 
@@ -119,4 +124,41 @@ export async function chaveCurtaDoGithub(d: Deps, app: AppGithub | undefined, re
   const j = await r.json().catch(() => ({}))
   if (!r.ok || typeof j?.token !== 'string') throw new ErroRegra('github_indisponivel', 'O GitHub não respondeu agora. O Atlas tenta de novo sozinho.', 503)
   return { token: j.token as string, expira_em: typeof j.expires_at === 'string' ? j.expires_at : null }
+}
+
+// ── partida sozinha (o celular pediu e o computador está desligado) ──
+
+/** Os pedidos do celular que fazem a obra andar. Os outros esperam o computador (ou são atendidos na nuvem em partes seguintes). */
+export const PEDIDOS_DE_PARTIDA = ['continuar', 'construir', 'repetir', 'aprovar_etapa'] as const
+
+/** Dá a partida na máquina da nuvem do repositório (evento atlas-nuvem do arquivo atlas-nuvem.yml). */
+export async function darPartida(d: Deps, app: AppGithub, repo: string) {
+  const { token } = await chaveCurtaDoGithub(d, app, repo)
+  const buscar = app.buscar ?? fetch
+  const r = await buscar(`https://api.github.com/repos/${repo}/dispatches`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'atlas-ia', 'Content-Type': 'application/json' }, body: JSON.stringify({ event_type: 'atlas-nuvem' }) })
+  if (r.status !== 204 && !r.ok) throw new ErroRegra('github_indisponivel', 'O GitHub não respondeu agora. O Atlas tenta de novo sozinho.', 503)
+}
+
+/** Depois de um pedido do celular: com o computador desligado e a nuvem ligada nesta obra, dá a partida. Nunca lança. */
+export async function partidaSeDesligado(d: Deps, canal: CanalNuvem | undefined, app: AppGithub | undefined, computadorLigado: () => Promise<boolean>, licencaId: string, tipo: string, obraCelular: string): Promise<'partida' | null> {
+  try {
+    if (!canal || !app || !(PEDIDOS_DE_PARTIDA as readonly string[]).includes(tipo)) return null
+    const o = await canal.porObraCelular(licencaId, obraCelular)
+    if (!o || (await computadorLigado())) return null
+    await darPartida(d, app, o.repo)
+    return 'partida'
+  } catch { return null }
+}
+
+/** Para o celular (tela 3): onde cada obra com a nuvem ligada está trabalhando agora. */
+export async function ondeTrabalham(canal: CanalNuvem | undefined, vez: { ler(l: string, o: string): Promise<{ lugar: string; desde: Date; batida: Date } | null> } | undefined, licencaId: string, agora: Date, validaMs: number) {
+  if (!canal || !vez) return []
+  const obras = (await canal.daLicenca(licencaId)).filter((o) => o.obra_celular)
+  return Promise.all(obras.map(async (o) => {
+    const v = await vez.ler(licencaId, o.obra_id)
+    const viva = v && agora.getTime() - v.batida.getTime() <= validaMs
+    // O computador estava com a obra e parou de bater o ponto sem soltar: desligou, dormiu ou o Atlas fechou no meio do trabalho.
+    const sumiu = !!v && !viva && v.lugar === 'computador'
+    return { obra_id: o.obra_celular as string, com: viva ? v!.lugar : null, desde: viva ? v!.desde.toISOString() : null, ...(sumiu ? { sumiu: true, repo: o.repo } : {}) }
+  }))
 }

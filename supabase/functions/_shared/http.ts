@@ -11,7 +11,7 @@ import { obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoComputador, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -36,8 +36,8 @@ import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDe
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
-import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, ligarNuvem, situacaoNuvem } from './nuvem.ts'
-import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, verVez, vezIndisponivel } from './vez.ts'
+import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ligarNuvem, ondeTrabalham, partidaSeDesligado, situacaoNuvem } from './nuvem.ts'
+import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, VEZ_VALIDA_MS, verVez, vezIndisponivel } from './vez.ts'
 
 export interface Contexto {
   deps: Deps
@@ -273,10 +273,29 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/portal/apps-prontos/comprar':
           return json(await comprarAppProntoPortal(ctx.portal, jwt, s('segmento'), s('conta_id')))
         // M33: o celular como controle remoto do notebook do dono.
-        case '/portal/celular':
-          return json(await estadoDoCelular(ctx.portal, ctx.celular, jwt))
-        case '/portal/celular/pedido':
-          return json(await pedirPeloCelular(ctx.portal, ctx.celular, jwt, b as Record<string, unknown>))
+        case '/portal/celular': {
+          const e = await estadoDoCelular(ctx.portal, ctx.celular, jwt)
+          // M96 (tela 3): onde cada obra com a nuvem ligada está trabalhando (computador, nuvem ou ninguém).
+          const lugares = await ondeTrabalham(ctx.nuvem, ctx.vez, e.licenca_id, ctx.deps.agora(), VEZ_VALIDA_MS).catch(() => [])
+          // O computador sumiu no meio do trabalho e continua desligado: a nuvem assume (uma partida por obra a cada 10 minutos).
+          if (!e.computador.ligado && ctx.githubApp) {
+            for (const l of lugares) {
+              if (!('sumiu' in l) || !l.repo) continue
+              if (!(await ctx.deps.store.tentarEvento(`nuvem-partida:${e.licenca_id}:${l.obra_id}`, 1, 10 * 60_000, ctx.deps.agora()))) continue
+              try { await darPartida(ctx.deps, ctx.githubApp, l.repo) } catch { /* tenta na próxima vez que o celular abrir */ }
+            }
+          }
+          const nuvem = lugares.map((l) => ({ obra_id: l.obra_id, com: l.com, desde: l.desde }))
+          return json({ computador: e.computador, projetos: e.projetos, pedidos: e.pedidos, momentos: e.momentos, testes: e.testes, ...(nuvem.length ? { nuvem } : {}) })
+        }
+        case '/portal/celular/pedido': {
+          const r = await pedirPeloCelular(ctx.portal, ctx.celular, jwt, b as Record<string, unknown>)
+          // M96: computador desligado e a nuvem ligada nesta obra: a obra anda na nuvem do GitHub do dono.
+          const lic = r.licenca_id
+          const ligado = async () => { const s = await ctx.celular!.ultimoSinal(lic); return !!s && ctx.deps.agora().getTime() - s.visto_em.getTime() <= LIGADO_MS }
+          const nuvem = await partidaSeDesligado(ctx.deps, ctx.nuvem, ctx.githubApp, ligado, lic, String((b as Record<string, unknown>).tipo), r.obra_id)
+          return json({ id: r.id, obra_id: r.obra_id, ...(nuvem ? { nuvem } : {}) })
+        }
         case '/portal/celular/push/chave':
           return json(chavePublica(ctx.chavePublicaPush))
         case '/portal/celular/push/assinar':
@@ -429,7 +448,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       // M96: ligar a nuvem de uma obra (o computador do dono) e a situação do app do Atlas no GitHub dele.
       case '/nuvem/ligar': {
         const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
-        return json(await ligarNuvem(ctx.deps, ctx.nuvem, ctx.githubApp, lic, (b as Record<string, unknown>).repo), 200, { 'Cache-Control': 'no-store' })
+        return json(await ligarNuvem(ctx.deps, ctx.nuvem, ctx.githubApp, lic, (b as Record<string, unknown>).repo, (b as Record<string, unknown>).obra_celular), 200, { 'Cache-Control': 'no-store' })
       }
       case '/nuvem/situacao':
         await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })

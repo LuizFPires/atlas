@@ -282,6 +282,7 @@ export async function estadoDoCelular(d: DepsPortal, canal: CanalCelular | undef
   const [s, projetos, pedidos, testes, momentos] = await Promise.all([canal.ultimoSinal(lic.id), canal.projetos(lic.id), canal.pedidosRecentes(lic.id, 30), canal.testes(lic.id), canal.momentos(lic.id)])
   const ligado = !!s && d.agora().getTime() - s.visto_em.getTime() <= LIGADO_MS
   return {
+    licenca_id: lic.id,
     computador: { ligado, visto_em: s ? s.visto_em.toISOString() : null, ocupado: ligado ? s!.ocupado : null },
     projetos: projetos.map(projetoParaFora),
     pedidos: pedidos.map(pedidoParaFora),
@@ -306,7 +307,7 @@ export async function pedirPeloCelular(d: DepsPortal, canal: CanalCelular | unde
   }
   const p: Pedido = { id: hex(16), licenca_id: lic.id, tipo, obra_id, dados: limpos, estado: 'pendente', mensagem: '', criado_em: d.agora(), entregue_em: null }
   await canal.criarPedido(p)
-  return { id: p.id, obra_id }
+  return { id: p.id, obra_id, licenca_id: lic.id }
 }
 
 export async function enviarReferencia(d: DepsPortal, canal: CanalCelular | undefined, jwt: string, imagem: unknown, arquivo?: unknown) {

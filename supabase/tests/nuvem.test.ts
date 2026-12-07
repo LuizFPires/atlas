@@ -154,3 +154,90 @@ describe('partida da máquina: o kit da obra e a chave curta do GitHub', () => {
     expect(r.status).toBe(409)
   })
 })
+
+describe('partida sozinha: pedido do celular com o computador desligado', () => {
+  async function comPartida({ computadorLigado = false } = {}) {
+    const m = await comDoisClientes()
+    const nuvem = criarCanalNuvemMemoria()
+    const { criarCanalCelularMemoria } = await import('../functions/_shared/memoria.ts')
+    const celular = criarCanalCelularMemoria()
+    const github: { url: string; corpo: string | null }[] = []
+    const app = { id: '123', nome: 'atlas-ia', chave: PEM_PKCS1, buscar: async (url: string, init?: RequestInit) => {
+      github.push({ url, corpo: (init?.body as string) ?? null })
+      if (url.endsWith('/installation')) return new Response(JSON.stringify({ id: 99 }), { status: 200 })
+      if (url.endsWith('/access_tokens')) return new Response(JSON.stringify({ token: 'ghs_curta' }), { status: 201 })
+      return new Response(null, { status: 204 })
+    } }
+    const c = m.ctx({ nuvem, celular, vez: criarCanalVezMemoria(), githubApp: app })
+    const pc = (rota: string, corpo: object) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
+    await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda-da-barbearia' })
+    if (computadorLigado) await pc('/celular/sinal', { ocupado: null })
+    const { chamar, JWT_ANA } = await import('./helpers-portal.ts')
+    const cel = (corpo: object) => chamar(c, '/portal/celular/pedido', JWT_ANA, corpo)
+    return { cel, github }
+  }
+  it('computador desligado + "Continuar a obra": o servidor dá a partida na nuvem do GitHub do dono', async () => {
+    const { cel, github } = await comPartida()
+    const r = await cel({ tipo: 'continuar', obra_id: 'agenda-da-barbearia', dados: {} })
+    expect(r.status).toBe(200)
+    expect(await r.json()).toMatchObject({ nuvem: 'partida' })
+    const d = github.find((g) => g.url.endsWith('/dispatches'))!
+    expect(d.url).toBe('https://api.github.com/repos/ana/agenda/dispatches')
+    expect(JSON.parse(d.corpo!)).toEqual({ event_type: 'atlas-nuvem' })
+  })
+  it('computador ligado: o pedido fica para ele, sem partida na nuvem', async () => {
+    const { cel, github } = await comPartida({ computadorLigado: true })
+    expect(await (await cel({ tipo: 'continuar', obra_id: 'agenda-da-barbearia', dados: {} })).json()).not.toHaveProperty('nuvem')
+    expect(github.some((g) => g.url.endsWith('/dispatches'))).toBe(false)
+  })
+  it('obra sem a nuvem ligada ou pedido que não faz a obra andar: sem partida', async () => {
+    const { cel, github } = await comPartida()
+    await cel({ tipo: 'continuar', obra_id: 'outra-obra', dados: {} })
+    await cel({ tipo: 'pausar', obra_id: 'agenda-da-barbearia', dados: {} })
+    expect(github.some((g) => g.url.endsWith('/dispatches'))).toBe(false)
+  })
+})
+
+describe('o celular vê onde a obra está trabalhando (tela 3)', () => {
+  it('estado do celular: cada obra com a nuvem ligada diz se está no computador, na nuvem ou parada', async () => {
+    const m = await comDoisClientes()
+    const nuvem = criarCanalNuvemMemoria()
+    const vez = criarCanalVezMemoria()
+    const { criarCanalCelularMemoria } = await import('../functions/_shared/memoria.ts')
+    const c = m.ctx({ nuvem, vez, celular: criarCanalCelularMemoria(), githubApp: undefined })
+    const pc = (rota: string, corpo: object) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
+    const { chave } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda' })).json()
+    await tratar(c, new Request('https://x.test/functions/v1/api/nuvem/maquina/vez/pegar', { method: 'POST', headers: { 'X-Atlas-Nuvem': chave }, body: '{}' }))
+    const { chamar, JWT_ANA } = await import('./helpers-portal.ts')
+    const e = await (await chamar(c, '/portal/celular', JWT_ANA)).json()
+    expect(e.nuvem).toEqual([{ obra_id: 'agenda', com: 'nuvem', desde: m.deps.agora().toISOString() }])
+  })
+})
+
+describe('o computador sumiu no meio da obra (desligou, dormiu, fechou o Atlas)', () => {
+  it('quando o dono abre o celular, a nuvem assume sozinha (uma partida por obra a cada 10 minutos)', async () => {
+    const m = await comDoisClientes()
+    const nuvem = criarCanalNuvemMemoria(); const vez = criarCanalVezMemoria()
+    const { criarCanalCelularMemoria } = await import('../functions/_shared/memoria.ts')
+    const github: string[] = []
+    const app = { id: '123', nome: 'atlas-ia', chave: PEM_PKCS1, buscar: async (url: string) => {
+      github.push(url)
+      if (url.endsWith('/installation')) return new Response(JSON.stringify({ id: 99 }), { status: 200 })
+      if (url.endsWith('/access_tokens')) return new Response(JSON.stringify({ token: 'ghs_curta' }), { status: 201 })
+      return new Response(null, { status: 204 })
+    } }
+    let agora = m.deps.agora()
+    const c = m.ctx({ nuvem, vez, celular: criarCanalCelularMemoria(), githubApp: app, deps: { ...m.deps, agora: () => agora } })
+    const pc = (rota: string, corpo: object) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
+    const { obra_id } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda' })).json()
+    await pc('/nuvem/vez/pegar', { obra_id, lugar: 'computador' })
+    const { chamar, JWT_ANA } = await import('./helpers-portal.ts')
+    // Ainda batendo o ponto: nada acontece.
+    await chamar(c, '/portal/celular', JWT_ANA)
+    expect(github.some((u) => u.endsWith('/dispatches'))).toBe(false)
+    agora = new Date(agora.getTime() + 4 * 60_000)
+    await chamar(c, '/portal/celular', JWT_ANA)
+    await chamar(c, '/portal/celular', JWT_ANA)
+    expect(github.filter((u) => u.endsWith('/dispatches'))).toHaveLength(1)
+  })
+})

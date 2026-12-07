@@ -612,6 +612,8 @@ export function criarCanalNuvemMemoria() {
   const canal: CanalNuvem = {
     async guardar(o) { dados.set(`${o.licenca_id}:${o.obra_id}`, { ...o }) },
     async porChave(h) { for (const o of dados.values()) if (o.chave_hash === h) return { ...o }; return null },
+    async daLicenca(l) { return [...dados.values()].filter((o) => o.licenca_id === l).map((o) => ({ ...o })) },
+    async porObraCelular(l, oc) { for (const o of dados.values()) if (o.licenca_id === l && o.obra_celular === oc) return { ...o }; return null },
   }
   return Object.assign(canal, { dados })
 }

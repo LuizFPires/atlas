@@ -924,3 +924,17 @@ test('vez da obra: sem a vez, não liga (pede a vez e avisa obra-na-nuvem); com 
   terminar({ codigo: 0, parado: false }); await new Promise((r) => setTimeout(r, 20))
   assert.deepEqual(soltas, ['obra'])
 })
+
+test('vez da obra: fechar o Atlas no meio do trabalho não solta a vez (a nuvem assume quando ela vencer)', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez2-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez2-h-'))
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  let terminar
+  const soltas = []
+  const vez = { podeLigar: () => true, pedir: async () => ({ pega: true }), soltar: async (p) => { soltas.push(p) } }
+  const c = criarConstrucao({ raiz, home, dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez2-d-')), modos: criarModo({ raiz }), claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }),
+    iniciarFluxo: () => ({ parar: () => terminar({ codigo: null, parado: true }), fim: new Promise((r) => { terminar = r }) }), vez })
+  fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('B', ETAPAS))
+  c.linha.religar('obra')
+  c.encerrar(); await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(soltas, [])
+})

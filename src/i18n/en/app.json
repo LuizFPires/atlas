@@ -5424,5 +5424,14 @@
 "O Atlas faz sozinho em cada obra. A chave não fica em arquivo nem com o Atlas": "Atlas does this on its own for each project. The key isn't kept in a file or with Atlas",
 "Pagamento de minutos extras, se um dia precisar, é com o GitHub. O Atlas não cobra nada por isso.": "Extra minutes, if you ever need them, are paid to GitHub. Atlas charges nothing for this.",
 "QUASE LÁ": "ALMOST THERE",
-"Onde a obra trabalha": "Where the project works"
+"Onde a obra trabalha": "Where the project works",
+"Trabalhando na nuvem": "Working in the cloud",
+"Onde a obra está trabalhando": "Where the project is working",
+"● Voltando para o computador": "● Going back to the computer",
+"Seu computador ligou. A nuvem termina o passo que estava fazendo, guarda no GitHub e entrega a obra.": "Your computer turned on. The cloud finishes the step it was doing, saves it to GitHub and hands the project over.",
+"Os dois nunca trabalham ao mesmo tempo. Um entrega e só então o outro pega, sempre do ponto mais novo. Assim nenhum arquivo fica desatualizado.": "The two never work at the same time. One hands over and only then the other takes it, always from the newest point. That way no file gets out of date.",
+"Seu computador está desligado": "Your computer is off",
+"A obra seguiu na nuvem do seu GitHub às {0}.": "The project went on in your GitHub cloud at {0}.",
+"A obra seguiu na nuvem do seu GitHub.": "The project went on in your GitHub cloud.",
+"Você acompanha tudo daqui e a obra segue sozinha.": "You follow everything from here and the project keeps going on its own."
 }
