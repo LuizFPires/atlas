@@ -163,6 +163,7 @@ test('Foto para a Ajuda: tira a foto e ela vai para a Ajuda do Atlas no computad
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)
   await screen.findByRole('heading', { name: 'Minhas obras' })
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Ajuda' })) // opção A: a foto mora dentro de Ajuda
   const entrada = screen.getByLabelText('Foto para a Ajuda do Atlas')
   const arq = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], 'tela.jpg', { type: 'image/jpeg' })
   await userEvent.upload(entrada, arq)
@@ -218,13 +219,53 @@ test('notebook desligado: a tela do teste avisa que o teste novo começa quando 
   expect(await screen.findByText(/um teste novo ou uma entrevista começam quando ele ligar/)).toBeInTheDocument()
 })
 
-// Luiz, 28/11/2026: "o ícone das fotos ali ficasse no padrão dos 2 ícones vizinhos".
-test('menu de baixo: "Foto para a Ajuda" no mesmo formato dos vizinhos (ícone em cima, nome embaixo)', async () => {
+// Luiz (07/12/2026, prints e opção A): o menu tinha 6 itens, nomes que quebravam ("Apps prontos", "Foto para a Ajuda") e um
+// "Sair" solto. Agora são 4, de uma ou duas palavras; o resto fica um toque para dentro.
+test('menu de baixo: 4 itens (Obras, Nova obra, Ajuda, Conta), sem "Sair" nem foto soltos', async () => {
   render(<AppCelular api={criarApiCelularFixture()} intervalo={20} />)
   await screen.findByRole('heading', { name: 'Minhas obras' })
-  const foto = screen.getByLabelText('Foto para a Ajuda do Atlas').closest('label')!
-  expect(foto.className).toBe('cel-menu__foto')
-  expect(foto.firstElementChild?.tagName.toLowerCase()).toBe('svg')
+  const menu = screen.getByRole('navigation', { name: 'Menu' })
+  expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Obras', 'Nova obra', 'Ajuda', 'Conta'])
+  expect(within(menu).queryByLabelText('Foto para a Ajuda do Atlas')).toBeNull()
+  expect(within(menu).queryByText('Sair')).toBeNull()
+})
+
+// Um celular que aceita avisos (o jsdom não tem): sem isso o cartão dos avisos nem aparece e o teste não prova nada.
+const comAvisos = () => {
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: new Promise(() => {}) } })
+  Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() {} })
+  Object.defineProperty(window, 'Notification', { configurable: true, value: Object.assign(function Notification() {}, { permission: 'default', requestPermission: async () => 'default' }) })
+  return () => { delete (navigator as unknown as Record<string, unknown>).serviceWorker; delete (window as unknown as Record<string, unknown>).PushManager; delete (window as unknown as Record<string, unknown>).Notification }
+}
+
+test('Conta: plano e computadores, contas do notebook, avisos neste celular e Sair', async () => {
+  const tirar = comAvisos()
+  try {
+  const api = { ...criarApiCelularFixture(), avisos: { chave: async () => 'k', assinar: async () => {} } }
+  const sair = vi.spyOn(api, 'sair')
+  render(<AppCelular api={api} intervalo={20} />)
+  await screen.findByRole('heading', { name: 'Minhas obras' })
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Conta' }))
+  const folha = screen.getByRole('dialog', { name: 'Conta' })
+  expect(within(folha).getByRole('link', { name: /Plano e computadores/ })).toHaveAttribute('href', '/conta')
+  expect(within(folha).getByRole('region', { name: 'Avisos da obra neste celular' })).toBeInTheDocument()
+  await userEvent.click(within(folha).getByRole('button', { name: /Contas do notebook/ }))
+  expect(screen.getByRole('dialog', { name: 'Contas do notebook' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Fechar as contas' }))
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Conta' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Conta' })).getByRole('button', { name: /Sair/ }))
+  expect(sair).toHaveBeenCalled()
+  } finally { tirar() }
+})
+
+test('início: os avisos saem da tela inicial (moram em Conta) e os apps prontos viram um link embaixo de "Começar uma obra nova"', async () => {
+  const tirar = comAvisos()
+  try {
+    render(<AppCelular api={{ ...criarApiCelularFixture(), avisos: { chave: async () => 'k', assinar: async () => {} } }} intervalo={20} />)
+    await screen.findByRole('heading', { name: 'Minhas obras' })
+    expect(screen.queryByRole('region', { name: 'Avisos da obra neste celular' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Ou comece de um app pronto' })).toBeInTheDocument()
+  } finally { tirar() }
 })
 
 // Rafael (28/11/2026): "A obra parou… Abra o Atlas no notebook" e não dava para seguir pelo celular.
@@ -707,7 +748,7 @@ test('chave só vai com o notebook ligado (a fechadura dele muda quando o Atlas 
 test('Apps prontos pelo celular: pega o incluso e pede ao notebook para montar como obra', async () => {
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)
-  await userEvent.click(await screen.findByRole('button', { name: /Apps prontos/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Ou comece de um app pronto' })) // opção A: link embaixo de "Começar uma obra nova"
   expect(await screen.findAllByText('App + Web')).toHaveLength(4)
   await userEvent.click(screen.getByRole('button', { name: 'Pegar o meu: Academia' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Montar como obra: Academia' }))

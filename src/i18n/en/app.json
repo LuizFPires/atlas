@@ -5292,5 +5292,14 @@
 "Em {0} o Atlas supôs o mais simples, porque você não tinha contado. Se estiver errado, é só falar.": "In {0}, Atlas assumed the simplest option because you hadn't said. If it's wrong, just tell Atlas.",
 "suposição do Atlas": "Atlas's assumption",
 "ponto": "point",
-"pontos": "points"
+"pontos": "points",
+"Ou comece de um app pronto": "Or start from a ready-made app",
+"Ajuda": "Help",
+"Mandar uma foto": "Send a photo",
+"Tire uma foto do que deu errado. Ela vai para a Ajuda do Atlas.": "Take a photo of what went wrong. It goes to Atlas Help.",
+"Fechar a conta": "Close account menu",
+"Plano e computadores": "Plan and computers",
+"O que você assinou e onde o Atlas está ligado": "What you subscribed to and where Atlas is running",
+"GitHub, Vercel e Supabase": "GitHub, Vercel and Supabase",
+"Desligar este celular do Atlas": "Sign this phone out of Atlas"
 }
