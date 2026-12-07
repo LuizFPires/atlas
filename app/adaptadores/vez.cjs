@@ -47,8 +47,9 @@ function idDaObra(repo) {
   return 'g' + crypto.createHash('sha256').update(String(repo).toLowerCase()).digest('hex').slice(0, 32)
 }
 
-/** deps: { cofre, hashComputador, api, buscar, ligada (a nuvem está ligada nesta licença?), repoDe (pasta -> 'dono/repo'|null), agora } */
-function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, ligada = () => false, repoDe = () => null, agora = () => new Date() }) {
+/** deps: { cofre, hashComputador, api, buscar, ligada (a nuvem está ligada nesta licença?), repoDe (pasta -> 'dono/repo'|null), agora,
+ *  estado (estado-obra.cjs: trazer/guardar/puxar), dirDe (pasta -> pasta completa da obra) } */
+function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, ligada = () => false, repoDe = () => null, agora = () => new Date(), estado = null, dirDe = (p) => p }) {
   const guardada = new Map() // pasta -> { pega, com, devolver, em }
   const ativa = (pasta) => { try { return ligada() === true && !!obraDe(pasta) } catch { return false } }
   const obraDe = (pasta) => { try { const r = repoDe(pasta); return r ? idDaObra(r) : null } catch { return null } }
@@ -84,6 +85,11 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
       } catch {
         r = { pega: true, com: 'computador', devolver: false, semServidor: true }
       }
+      // Pegou a vez: antes de liberar a linha, traz do GitHub o que a nuvem pode ter feito (estado da obra e a main).
+      // Falhou ao trazer: ainda não libera (a linha trabalharia num ponto velho); tenta de novo no minuto seguinte.
+      if (r.pega && !r.semServidor && estado) {
+        try { await estado.trazer(dirDe(pasta)); await estado.puxar(dirDe(pasta)) } catch { r = { pega: false, com: 'computador', devolver: false, trazendo: true } }
+      }
       guardada.set(pasta, { ...r, em: agora().getTime() })
       return r
     },
@@ -100,9 +106,24 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
       }
     },
     async soltar(pasta) {
-      const tinha = guardada.delete(pasta)
+      const tinha = guardada.get(pasta)
+      guardada.delete(pasta)
       if (!ativa(pasta) || !tinha) return
+      // Entrega guardando antes: a nuvem, se pegar depois, continua do ponto exato.
+      if (estado && tinha.pega) { try { await estado.guardar(dirDe(pasta), 'computador') } catch { /* a nuvem traz o último guardado */ } }
       try { await chamar('soltar', pasta) } catch { /* a vez vence sozinha em 3 minutos */ }
+    },
+    /** Guardar fora da linha (fechar o Atlas, o computador indo dormir, um pedido de mudança novo). Nunca enquanto a nuvem
+     *  está com a obra: aí quem guarda é ela, e o computador sobrescreveria o trabalho dela. */
+    async guardar(pastas) {
+      if (!estado) return
+      for (const pasta of pastas) {
+        if (!ativa(pasta)) continue
+        let com
+        try { com = (await chamar('ver', pasta)).com } catch { continue } // sem servidor: não dá para saber; não arrisca
+        if (com === 'nuvem') continue
+        try { await estado.guardar(dirDe(pasta), 'computador') } catch { /* tenta na próxima */ }
+      }
     },
   }
 }

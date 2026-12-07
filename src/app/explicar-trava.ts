@@ -64,6 +64,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'revisao-em-dia': { houve: 'Nada mudou no sistema desde a última revisão geral.', fazer: 'Não precisa revisar de novo. Veja o resultado da última; depois de uma mudança, o botão volta.' },
   'revisao-sem-achado': { houve: 'Esse ponto não está na lista da última revisão geral.', fazer: 'Abra o resultado de novo e escolha o que consertar na lista.' },
   'revisao-sem-resultado': { houve: 'Esta obra ainda não tem o resultado de uma revisão geral.', fazer: 'Toque em "Fazer a revisão geral" e espere os especialistas terminarem.' },
+  'estado-git': { houve: 'Não deu para trazer do seu GitHub o ponto em que a obra estava.', fazer: 'Confira a internet. O Atlas tenta de novo sozinho a cada minuto e a obra continua de onde parou.' },
   'obra-na-nuvem': { houve: 'A obra está terminando um passo na nuvem do seu GitHub. Só um lugar trabalha por vez, para nenhum arquivo ficar desatualizado.', fazer: 'Não precisa fazer nada: assim que a nuvem guardar o passo, a obra volta para este computador sozinha, em poucos minutos.' },
   'ja-rodando': { houve: 'Outra obra está trabalhando agora neste computador (o Claude trabalha uma obra de cada vez).', fazer: 'Espere ela terminar ou mude a vez no Canteiro de obras. O Atlas retoma sozinho.' },
   'outra-obra-trabalhando': { houve: 'Outra obra está trabalhando agora neste computador (o Claude trabalha uma obra de cada vez).', fazer: 'Escolha se esta obra entra na fila ou passa na frente.' },
