@@ -78,3 +78,9 @@ export async function soltarVez(canal: CanalVez, licencaId: string, obraId: stri
     return { ok: true }
   })
 }
+
+/** Quem está com a obra agora (sem pegar nem marcar nada). Vez vencida conta como ninguém. */
+export async function verVez(canal: CanalVez, licencaId: string, obraId: string, agora: Date) {
+  const atual = await canal.ler(licencaId, obraId)
+  return { com: atual && viva(atual, agora) ? atual.lugar : null }
+}

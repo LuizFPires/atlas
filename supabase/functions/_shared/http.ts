@@ -36,7 +36,7 @@ import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDe
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
-import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, vezIndisponivel } from './vez.ts'
+import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, verVez, vezIndisponivel } from './vez.ts'
 
 export interface Contexto {
   deps: Deps
@@ -410,12 +410,14 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         return json(await enviarTravas(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, eventos: (b as Record<string, unknown>).eventos }))
       // M96: a vez da obra — só um lugar trabalha por vez (computador do dono ou a nuvem do GitHub dele).
       case '/nuvem/vez/pegar':
+      case '/nuvem/vez/ver':
       case '/nuvem/vez/bater':
       case '/nuvem/vez/soltar': {
         if (!ctx.vez) throw vezIndisponivel()
         const alvo = lerAlvo(b as Record<string, unknown>)
         const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
         const agora = ctx.deps.agora()
+        if (rota === '/nuvem/vez/ver') return json(await verVez(ctx.vez, lic, alvo.obraId, agora))
         if (rota === '/nuvem/vez/pegar') return json(await pegarVez(ctx.vez, lic, alvo.obraId, alvo.lugar, agora))
         if (rota === '/nuvem/vez/bater') return json(await baterVez(ctx.vez, lic, alvo.obraId, alvo.lugar, agora))
         return json(await soltarVez(ctx.vez, lic, alvo.obraId, alvo.lugar))

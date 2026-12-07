@@ -1,0 +1,108 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const cp = require('node:child_process')
+const { criarEstadoDaObra, arquivosDoEstado, RAMO } = require('./estado-obra.cjs')
+
+const git = (cwd, ...a) => cp.execFileSync('git', a, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } })
+const rodarGit = async (args, { cwd, entrada } = {}) => {
+  const r = cp.spawnSync('git', args, { cwd, input: entrada, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'Atlas', GIT_AUTHOR_EMAIL: 'atlas@x', GIT_COMMITTER_NAME: 'Atlas', GIT_COMMITTER_EMAIL: 'atlas@x' } })
+  return { codigo: r.status, saida: r.stdout || '', erro: r.stderr || '' }
+}
+const escrever = (d, rel, txt) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), txt) }
+
+/** Um "GitHub" (repositório nu) e duas cópias: o computador e a nuvem. */
+function montar() {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-estado-'))
+  const remoto = path.join(base, 'remoto.git')
+  git(base, 'init', '-q', '--bare', '-b', 'main', remoto)
+  const pc = path.join(base, 'pc')
+  git(base, 'init', '-q', '-b', 'main', pc)
+  escrever(pc, 'README.md', 'oi\n'); escrever(pc, '.gitignore', '.atlas/\nposobra/prints/\n')
+  git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'inicio'); git(pc, 'remote', 'add', 'origin', remoto); git(pc, 'push', '-q', 'origin', 'main')
+  const nuvem = path.join(base, 'nuvem')
+  git(base, 'clone', '-q', remoto, nuvem)
+  return { pc, nuvem, remoto }
+}
+
+test('arquivosDoEstado: só a lista combinada (nada de prints, segredos ou pastas de trabalho), com limite de tamanho', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-estado-l-'))
+  for (const rel of ['.atlas/roteiro.json', '.atlas/modo.json', '.atlas/linha.json', '.atlas/revisao-geral/resultado.json', '.atlas/diario.jsonl', 'posobra/historico.json', 'posobra/fila.json', 'posobra/pedidos/p001.md', '.atlas/ao-vivo/montagem.json', '.atlas/lojas.json', 'posobra/prints/a.png', '.env', '.atlas/qualquer.json']) escrever(d, rel, '{}')
+  escrever(d, '.atlas/consumo.jsonl', 'x'.repeat(3_000_000))
+  assert.deepEqual(arquivosDoEstado(d).sort(), ['.atlas/diario.jsonl', '.atlas/linha.json', '.atlas/modo.json', '.atlas/revisao-geral/resultado.json', '.atlas/roteiro.json', 'posobra/fila.json', 'posobra/historico.json', 'posobra/pedidos/p001.md'])
+})
+
+test('guardar no computador e trazer na nuvem: o estado viaja pelo ramo atlas-estado sem mexer na main nem nos arquivos de trabalho', async () => {
+  const { pc, nuvem, remoto } = montar()
+  escrever(pc, '.atlas/roteiro.json', '{"milestone":3}')
+  escrever(pc, 'posobra/fila.json', '[{"id":"p004"}]')
+  escrever(pc, 'posobra/pedidos/p004.md', 'Trocar a cor do botão\n')
+  escrever(pc, 'trabalho.txt', 'não commitado\n')
+  const a = criarEstadoDaObra({ rodarGit, agora: () => new Date('2026-12-07T12:00:00Z') })
+  assert.equal((await a.guardar(pc, 'computador')).ok, true)
+  assert.equal(git(pc, 'status', '--porcelain').trim(), '?? posobra/\n?? trabalho.txt'.trim())
+  assert.equal(git(pc, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'main')
+  assert.match(git(remoto, 'log', '--oneline', RAMO), /estado da obra \(computador\)/)
+  const b = criarEstadoDaObra({ rodarGit, agora: () => new Date('2026-12-07T12:05:00Z') })
+  const r = await b.trazer(nuvem)
+  assert.deepEqual(r, { ok: true, trouxe: 3, de: 'computador', em: '2026-12-07T12:00:00.000Z' })
+  assert.equal(fs.readFileSync(path.join(nuvem, '.atlas', 'roteiro.json'), 'utf8'), '{"milestone":3}')
+  assert.equal(fs.readFileSync(path.join(nuvem, 'posobra', 'pedidos', 'p004.md'), 'utf8'), 'Trocar a cor do botão\n')
+})
+
+test('trazer de novo o mesmo estado não reescreve; um estado mais novo do outro lado substitui, e o que sumiu lá some aqui', async () => {
+  const { pc, nuvem } = montar()
+  let t = Date.parse('2026-12-07T12:00:00Z')
+  const e = criarEstadoDaObra({ rodarGit, agora: () => new Date(t) })
+  escrever(pc, '.atlas/roteiro.json', '{"milestone":3}'); escrever(pc, 'posobra/fila.json', '[1]')
+  await e.guardar(pc, 'computador')
+  await e.trazer(nuvem)
+  assert.equal((await e.trazer(nuvem)).trouxe, 0)
+  t += 60_000
+  escrever(nuvem, '.atlas/roteiro.json', '{"milestone":4}'); fs.rmSync(path.join(nuvem, 'posobra', 'fila.json'))
+  await e.guardar(nuvem, 'nuvem')
+  const r = await e.trazer(pc)
+  assert.equal(r.de, 'nuvem')
+  assert.equal(fs.readFileSync(path.join(pc, '.atlas', 'roteiro.json'), 'utf8'), '{"milestone":4}')
+  assert.equal(fs.existsSync(path.join(pc, 'posobra', 'fila.json')), false)
+})
+
+test('guardar sem mudança não cria versão nova; sem o ramo lá ainda, trazer não faz nada', async () => {
+  const { pc, nuvem, remoto } = montar()
+  const e = criarEstadoDaObra({ rodarGit })
+  assert.deepEqual(await e.trazer(nuvem), { ok: true, trouxe: 0 })
+  escrever(pc, '.atlas/modo.json', '{"modo":"auto"}')
+  await e.guardar(pc, 'computador')
+  const n1 = git(remoto, 'rev-list', '--count', RAMO).trim()
+  assert.equal((await e.guardar(pc, 'computador')).mudou, false)
+  assert.equal(git(remoto, 'rev-list', '--count', RAMO).trim(), n1)
+})
+
+test('um caminho perigoso vindo do ramo (fora da lista) é ignorado ao trazer', async () => {
+  const { pc, nuvem, remoto } = montar()
+  const e = criarEstadoDaObra({ rodarGit })
+  escrever(pc, '.atlas/modo.json', '{}')
+  await e.guardar(pc, 'computador')
+  // Alguém põe à mão um arquivo fora da lista no ramo: package.json (viraria código rodando) não pode descer.
+  const tmp = path.join(path.dirname(remoto), 'mao'); git(path.dirname(remoto), 'clone', '-q', '-b', RAMO, remoto, tmp)
+  escrever(tmp, 'package.json', '{"scripts":{"postinstall":"x"}}'); git(tmp, 'add', '-A'); git(tmp, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'mao'); git(tmp, 'push', '-q', 'origin', RAMO)
+  await e.trazer(nuvem)
+  assert.equal(fs.existsSync(path.join(nuvem, 'package.json')), false)
+  assert.equal(fs.existsSync(path.join(nuvem, '.atlas', 'modo.json')), true)
+})
+
+test('puxar: a main do computador anda até a da nuvem quando dá (sem mexer em trabalho local nem em outro ramo)', async () => {
+  const { pc, nuvem } = montar()
+  escrever(nuvem, 'tela.html', '<p>nova</p>\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'nuvem fez'); git(nuvem, 'push', '-q', 'origin', 'main')
+  const e = criarEstadoDaObra({ rodarGit })
+  assert.deepEqual(await e.puxar(pc), { ok: true, andou: true })
+  assert.equal(fs.readFileSync(path.join(pc, 'tela.html'), 'utf8'), '<p>nova</p>\n')
+  assert.deepEqual(await e.puxar(pc), { ok: true, andou: false })
+  // Arquivo do git mexido aqui: não puxa por cima (a linha resolve com o git dela).
+  escrever(nuvem, 'tela.html', '<p>outra</p>\n'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'de novo'); git(nuvem, 'push', '-q', 'origin', 'main')
+  escrever(pc, 'README.md', 'mexido\n')
+  assert.deepEqual(await e.puxar(pc), { ok: false, andou: false, motivo: 'mexido' })
+})

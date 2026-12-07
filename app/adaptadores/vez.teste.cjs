@@ -114,3 +114,40 @@ test('repoDaPasta: lê o origin do .git/config da obra (sem rodar git); sem .git
   fs.writeFileSync(path.join(d, '.git', 'config'), '[remote "origin"]\n\turl = https://gitlab.com/ana/agenda.git\n')
   assert.equal(repoDaPasta(d), null)
 })
+
+test('ao pegar a vez, traz o estado da obra do GitHub antes de liberar; falhou ao trazer: ainda não libera', async () => {
+  const ordem = []
+  let falha = true
+  const estado = { trazer: async (d) => { ordem.push(`trazer:${d}`); if (falha) throw new Error('git') ; return { ok: true } }, guardar: async (d, l) => { ordem.push(`guardar:${d}:${l}`) }, puxar: async (d) => { ordem.push(`puxar:${d}`) } }
+  const v = criarVez(base({ buscar: servidorFalso({ pegar: { pega: true, com: 'computador', devolver: false }, soltar: { ok: true } }).buscar, estado, dirDe: (p) => `/obras/${p}` }))
+  await v.pedir('agenda')
+  assert.equal(v.podeLigar('agenda'), false)
+  falha = false
+  await v.pedir('agenda')
+  assert.equal(v.podeLigar('agenda'), true)
+  assert.deepEqual(ordem, ['trazer:/obras/agenda', 'trazer:/obras/agenda', 'puxar:/obras/agenda'])
+  await v.soltar('agenda')
+  assert.equal(ordem.at(-1), 'guardar:/obras/agenda:computador')
+})
+
+test('guardar fora da linha (fechar o Atlas, computador dormindo): só quando a nuvem não está com a obra', async () => {
+  const guardados = []
+  let com = null
+  const estado = { trazer: async () => ({ ok: true }), guardar: async (d) => { guardados.push(d) }, puxar: async () => {} }
+  const s = servidorFalso({ ver: () => ({ com }) })
+  const v = criarVez(base({ buscar: s.buscar, estado, dirDe: (p) => `/obras/${p}` }))
+  await v.guardar(['agenda'])
+  com = 'nuvem'
+  await v.guardar(['agenda'])
+  com = 'computador'
+  await v.guardar(['agenda'])
+  assert.deepEqual(guardados, ['/obras/agenda', '/obras/agenda'])
+})
+
+test('guardar sem servidor: não guarda (não dá para saber se a nuvem está trabalhando)', async () => {
+  const guardados = []
+  const estado = { trazer: async () => ({ ok: true }), guardar: async (d) => { guardados.push(d) }, puxar: async () => {} }
+  const v = criarVez(base({ buscar: servidorFalso({ ver: new Error('rede') }).buscar, estado }))
+  await v.guardar(['agenda'])
+  assert.deepEqual(guardados, [])
+})

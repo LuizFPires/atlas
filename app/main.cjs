@@ -159,7 +159,16 @@ const contatoDoDono = () => { try { licenca.email().then((e) => { if (e) emailDo
 // a nuvem devolve no fim do passo. Nuvem desligada (o padrão): nada muda.
 const { criarVez, repoDaPasta } = require('./adaptadores/vez.cjs')
 const nuvemLigada = () => { try { return JSON.parse(require('node:fs').readFileSync(require('node:path').join(app.getPath('userData'), 'nuvem', 'config.json'), 'utf8')).ligada === true } catch { return false } }
-const vezDaObra = criarVez({ cofre, hashComputador: async () => hash(), ligada: nuvemLigada, repoDe: (pasta) => { try { return repoDaPasta(require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta))) } catch { return null } } })
+const dirDaObraVez = (pasta) => require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta))
+// O estado da obra (roteiro, modo, pedidos de mudança) viaja pelo ramo atlas-estado do GitHub do cliente, com o mesmo git isolado da linha.
+const estadoDaObra = (() => {
+  const { criarEstadoDaObra, rodarGitCom } = require('./adaptadores/estado-obra.cjs')
+  const { envGitIsolado, caminhoGh } = require('./adaptadores/construcao.cjs')
+  let env = null
+  const rodar = (args, o) => { env ??= envMinimo({ ...envGitIsolado(path.join(app.getPath('userData'), 'git-isolado'), caminhoGh()) }); return rodarGitCom(env)(args, o) }
+  return criarEstadoDaObra({ rodarGit: rodar })
+})()
+const vezDaObra = criarVez({ cofre, hashComputador: async () => hash(), ligada: nuvemLigada, estado: estadoDaObra, dirDe: dirDaObraVez, repoDe: (pasta) => { try { return repoDaPasta(dirDaObraVez(pasta)) } catch { return null } } })
 const construcao = criarConstrucao({ vez: vezDaObra, contatoDoDono, aoFim: (pasta, motivo) => aoFimDaLinha(pasta, motivo), idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
 // Vigia (24/11/2026): linha que parou sem avançar é religada sozinha (2, 5 e 15 min, com o kit garantido) e, se não der, o painel avisa.
 const { criarDiagnostico } = require('./adaptadores/diagnostico.cjs')
@@ -936,6 +945,11 @@ handle('atlas:atualizacao:procurar', async () => { if (!atualizaAqui) return { e
 handle('atlas:atualizacao:instalar', () => atualizaAqui && atualizador.instalarAgora(() => setTimeout(() => app.quit(), 300)))
 
 app.on('before-quit', () => { contasCli.encerrar(); construcao.encerrar(); painel.encerrar(); kit.descartarTudo() })
+// M96: fechar o Atlas ou o computador indo dormir: guarda o estado das obras no GitHub, para a nuvem continuar do ponto certo.
+const guardarEstadoDasObras = () => { void obras.listar().then((ps) => vezDaObra.guardar(ps)).catch(() => {}) }
+app.on('before-quit', guardarEstadoDasObras)
+setInterval(guardarEstadoDasObras, 5 * 60_000).unref() // pedidos de mudança e o diário novos chegam à nuvem em até 5 minutos (sem mudança, nada sobe)
+app.whenReady().then(() => { try { require('electron').powerMonitor.on('suspend', guardarEstadoDasObras) } catch { /* sem powerMonitor */ } })
 kit.descartarTudo() // sobra de uma queda anterior
 
 // O computador é o canteiro: durante a obra ele não pode dormir.

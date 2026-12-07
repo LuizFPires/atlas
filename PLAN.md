@@ -1110,7 +1110,7 @@ peso: 5
 spec: SPEC.md
 tela: docs/prototipos/nuvem-da-obra (gerar.py: telas 1 a 7)
 - [x] 1. A vez da obra: o servidor guarda quem está com a obra (computador ou nuvem); um pega, bate o ponto e solta; o computador pede a vez antes de ligar a linha
-- [ ] 2. O estado da obra viaja pelo GitHub do cliente (ramo atlas-estado: roteiro, modo, pedidos de mudança, revisão), sem passar pelo servidor do Atlas
+- [x] 2. O estado da obra viaja pelo GitHub do cliente (ramo atlas-estado: roteiro, modo, pedidos de mudança, revisão), sem passar pelo servidor do Atlas
 - [ ] 3. Ligar a nuvem na instalação (tela 1): o app do Atlas no GitHub do cliente, a chave do Claude guardada no cofre do GitHub e a chave da nuvem da obra
 - [ ] 4. A obra rodando na nuvem: o arquivo do GitHub que dá a partida, o kit baixado com a licença e a linha de produção lá, com o andamento indo para o celular
 - [ ] 5. O celular manda e a nuvem obedece (tela 3): partida sozinha quando o computador está desligado e os pedidos da obra atendidos lá

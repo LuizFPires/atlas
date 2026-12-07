@@ -86,3 +86,14 @@ describe('rotas da vez (computador)', () => {
     expect(r.status).toBe(503)
   })
 })
+
+describe('ver a vez (sem pegar)', () => {
+  it('diz quem está com a obra, sem mudar nada', async () => {
+    const { vez, pc, m } = await preparar()
+    expect(await (await pc('/nuvem/vez/ver', { lugar: 'computador' })).json()).toEqual({ com: null })
+    const lic = m.store.licencas[0].id
+    vez.dados.set(`${lic}:${OBRA}`, { lugar: 'nuvem', desde: m.deps.agora(), batida: m.deps.agora(), devolver: false })
+    expect(await (await pc('/nuvem/vez/ver', { lugar: 'computador' })).json()).toEqual({ com: 'nuvem' })
+    expect(vez.dados.get(`${lic}:${OBRA}`)?.devolver).toBe(false)
+  })
+})
