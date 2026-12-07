@@ -12,7 +12,7 @@ import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
 import { baixarReferencia, type CanalCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
-import { entregarKit, type CarregarKit } from './kit.ts'
+import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
 import { type DepsEntrada, pedirCodigoEntrada } from './entrada.ts'
@@ -36,7 +36,7 @@ import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDe
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
-import { type AppGithub, autenticarMaquina, type CanalNuvem, ligarNuvem, situacaoNuvem } from './nuvem.ts'
+import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, ligarNuvem, situacaoNuvem } from './nuvem.ts'
 import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, verVez, vezIndisponivel } from './vez.ts'
 
 export interface Contexto {
@@ -435,6 +435,17 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
         return json(await situacaoNuvem(ctx.deps, ctx.githubApp, (b as Record<string, unknown>).repo, (b as Record<string, unknown>).dono))
       // M96: a máquina da nuvem (GitHub do cliente), com a chave da nuvem no cabeçalho X-Atlas-Nuvem.
+      case '/nuvem/maquina/kit': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        const lic = await ctx.deps.store.licencaPorId(o.licenca_id)
+        const cliente = lic ? await ctx.deps.store.clientePorId((lic as { cliente_id: string }).cliente_id) : null
+        const k = await kitMarcado(ctx.deps, ctx.carregarKit, o.licenca_id, cliente, o.obra_id)
+        return json({ marca_dagua: k.marca_dagua, arquivos: k.arquivos, entrega: k.entrega, obra_id: o.obra_id, repo: o.repo }, 200, k.cabecalhos)
+      }
+      case '/nuvem/maquina/token': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        return json(await chaveCurtaDoGithub(ctx.deps, ctx.githubApp, o.repo), 200, { 'Cache-Control': 'no-store' })
+      }
       case '/nuvem/maquina/vez/pegar':
       case '/nuvem/maquina/vez/bater':
       case '/nuvem/maquina/vez/soltar': {

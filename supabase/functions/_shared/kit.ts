@@ -78,19 +78,23 @@ export async function entregarKit(
   if (politica === 'recusada') throw new ErroRegra('uso_recusado', 'O uso do Atlas foi encerrado pelos termos de uso.', 403)
   if (politica === 'embargada') throw new ErroRegra('obra_embargada', 'Esta obra está parada enquanto a equipe do Atlas analisa o uso. A resposta chega em até 1 dia útil, por e-mail e no Atlas.', 423)
   const cliente = await d.store.clientePorEmail(a.email.trim().toLowerCase())
-  const marca = await marcaDagua(d, v.licenca_id)
+  return { ...(await kitMarcado(d, carregar, v.licenca_id, cliente, a.obra_id)), valido_ate: v.valido_ate }
+}
+
+/** O kit de uma obra com a marca do cliente (o mesmo para o computador e para a máquina da nuvem do GitHub dele, M96). */
+export async function kitMarcado(d: Deps, carregar: CarregarKit, licencaId: string, cliente: { id: string; nome_tratamento?: string | null } | null, obraId: string) {
+  const marca = await marcaDagua(d, licencaId)
   const nome = cliente?.nome_tratamento ?? 'cliente'
   // Entrega em produção só depois dos 7 dias de arrependimento (teste grátis: nunca; cortesia do gestor: na hora).
   const lic = cliente ? await d.store.licencaDoCliente(cliente.id) : null
   const entrega = situacaoDaEntrega(lic ?? {}, d.agora())
-  const arquivos = aplicarTravaDeEntrega(await carregar(a.obra_id), entrega).map((f) => aplicarMarca(f, nome, marca))
+  const arquivos = aplicarTravaDeEntrega(await carregar(obraId), entrega).map((f) => aplicarMarca(f, nome, marca))
   // Pós-condição do invariante: nenhum arquivo sai sem o aviso no topo e a marca do cliente.
   if (!arquivos.every((f) => temAvisoNoTopo(f, marca))) throw new ErroRegra('kit_invalido', 'Um arquivo do kit não pôde receber a marca do cliente.', 500)
-  await d.store.inserirEntrega({ licenca_id: v.licenca_id, obra_id: a.obra_id, marca_dagua: marca, baixado_em: d.agora() })
+  await d.store.inserirEntrega({ licenca_id: licencaId, obra_id: obraId, marca_dagua: marca, baixado_em: d.agora() })
   return {
     marca_dagua: marca,
     arquivos,
-    valido_ate: v.valido_ate,
     entrega,
     /** O app deve manter só em memória e descartar ao fim da obra. */
     cabecalhos: { 'Cache-Control': 'no-store', 'X-Atlas-Persistir': 'nunca' },

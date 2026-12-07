@@ -16,7 +16,8 @@ function montar({ saidaSetup = `Abra o navegador...\nSeu token: ${TOKEN}\nGuarde
   const n = criarNuvem({
     dados, cofre,
     rodarClaude: async (args) => { claude.push(args); return { codigo: codigoSetup, saida: saidaSetup } },
-    rodarGh: async (args, o) => { gh.push({ args, entrada: o.entrada }); return ghFalha && args.includes(ghFalha) ? { codigo: 1, saida: 'HTTP 403' } : { codigo: 0, saida: '' } },
+    rodarGh: async (args, o) => { gh.push({ args, entrada: o.entrada }); if (ghFalha && args.includes(ghFalha)) return { codigo: 1, saida: 'HTTP 403' }; if (args[0] === 'api' && !args.includes('PUT')) return { codigo: 1, saida: 'Not Found' }; return { codigo: 0, saida: '' } },
+    api: 'https://api.atlas.test/functions/v1/api',
     chamar: async (rota, corpo) => { servidor.push({ rota, corpo }); return rota === '/nuvem/ligar' ? ligar : { app_instalado: true } },
     agora: () => new Date('2026-12-07T12:00:00Z'),
   })
@@ -63,10 +64,16 @@ test('ligar a obra: guarda as duas chaves no cofre do GitHub do repositório (se
   const r = await n.ligarObra(obra, 'ana/agenda')
   assert.deepEqual(r, { ok: true, instalar_url: 'https://github.com/apps/atlas-ia/installations/new' })
   assert.equal(claude.length, 1)
-  assert.deepEqual(gh.map((g) => g.args), [
+  assert.deepEqual(gh.slice(0, 2).map((g) => g.args), [
     ['secret', 'set', 'CLAUDE_CODE_OAUTH_TOKEN', '--repo', 'ana/agenda'],
     ['secret', 'set', 'ATLAS_NUVEM_CHAVE', '--repo', 'ana/agenda'],
   ])
+  // A partida (o arquivo do GitHub Actions) vai pelo próprio GitHub, sem mexer na pasta da obra; nenhum segredo dentro dele.
+  const put = gh.find((g) => g.args.includes('PUT'))
+  assert.deepEqual(put.args.slice(0, 4), ['api', '-X', 'PUT', 'repos/ana/agenda/contents/.github/workflows/atlas-nuvem.yml'])
+  const yml = Buffer.from(put.args[put.args.indexOf('-f', 5) + 1].replace(/^content=/, ''), 'base64').toString()
+  assert.match(yml, /secrets\.CLAUDE_CODE_OAUTH_TOKEN/)
+  assert.ok(!yml.includes(TOKEN) && !yml.includes('an_' + '1'.repeat(64)))
   // Os segredos vão SÓ pela entrada do gh, nunca nos argumentos nem em arquivo.
   assert.equal(gh[0].entrada, TOKEN)
   assert.equal(gh[1].entrada, 'an_' + '1'.repeat(64))

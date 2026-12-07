@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+// M96 — A obra na nuvem do GitHub do cliente (07/12/2026). Roda numa máquina do GitHub Actions do PRÓPRIO cliente, chamada pelo
+// arquivo .github/workflows/atlas-nuvem.yml que o Atlas põe no repositório dele. É o mesmo trabalho que o computador faz:
+//
+//  1. Pede a VEZ da obra ao servidor do Atlas. Se o computador do dono estiver trabalhando, sai sem gastar.
+//  2. Monta o kit (baixado pelo workflow, com a marca do cliente) como plugin do Claude Code, numa pasta temporária da máquina.
+//  3. Pega uma chave curta do app do Atlas só para este repositório (o PR dispara o CI da obra) e liga o gh e o git com ela.
+//  4. Traz do GitHub o estado da obra (ramo atlas-estado) e a main mais nova.
+//  5. Roda a linha de produção: `claude -p /construir`, com as MESMAS ferramentas liberadas e negadas do computador
+//     (nuvem-ferramentas.json, gerado de app/adaptadores/construcao.cjs). O login é o do próprio cliente (CLAUDE_CODE_OAUTH_TOKEN,
+//     gerado por ele no login oficial do Claude Code e guardado no cofre do GitHub dele).
+//  6. Bate o ponto a cada minuto. Se o computador pediu a obra de volta, espera o próximo envio ao GitHub (fim do passo), no
+//     máximo 10 minutos, e para. Se perdeu a vez, para na hora.
+//  7. No fim: guarda o estado da obra no GitHub e solta a vez.
+//
+// Nada aqui grava segredo em arquivo do repositório. A chave curta fica só numa pasta temporária da máquina (que o GitHub apaga
+// no fim) e é trocada a cada 50 minutos.
+'use strict'
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+
+const LEI = 'Lei 9.609/98'
+const FERRAMENTAS_DO_KIT = ['etapa', 'ocorrencias', 'progresso', 'revisores', 'esperar-ci']
+const RAIZES = ['agents', 'skills', 'hooks', 'commands']
+const RE_COTA = /usage limit|limit reached|rate[_ ]limit|out of (?:extra )?usage|5-hour limit|weekly limit/i
+
+/** As instruções mandam rodar "node .claude/hooks/X.cjs"; no plugin, apontam para a pasta dele (o mesmo que app/adaptadores/kit.cjs). */
+function paraOPlugin(texto, raizKit) {
+  return texto
+    .replace(/node \.claude\/hooks\/([a-z][a-z0-9-]*\.cjs)/g, (_m, arq) => `node "${raizKit}/hooks/${arq}"`)
+    .replace(/(^|[^~\w/])\.claude\/skills\//g, (_m, antes) => `${antes}${raizKit}/skills/`)
+    .replace(/(^|[^~\w/])\.claude\/roteiro\.json/g, (_m, antes) => `${antes}.atlas/roteiro.json`)
+}
+
+/** Monta o plugin a partir da pasta onde o workflow gravou o kit (<kit>/.claude/...). Devolve a pasta do plugin. */
+function montarPlugin(kitRaiz, destino) {
+  fs.rmSync(destino, { recursive: true, force: true })
+  fs.mkdirSync(path.join(destino, '.claude-plugin'), { recursive: true })
+  fs.writeFileSync(path.join(destino, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'atlas-kit', version: '1.0.0', description: `Kit do Atlas entregue por obra. Software proprietário (${LEI}).` }, null, 2) + '\n')
+  const raizKit = destino.split(path.sep).join('/')
+  const copiar = (de, para) => {
+    for (const e of fs.readdirSync(de, { withFileTypes: true })) {
+      if (e.isSymbolicLink()) continue
+      const a = path.join(de, e.name); const b = path.join(para, e.name)
+      if (e.isDirectory()) { fs.mkdirSync(b, { recursive: true }); copiar(a, b) }
+      else if (e.isFile()) { const t = fs.readFileSync(a, 'utf8'); fs.writeFileSync(b, /\.md$/i.test(e.name) ? paraOPlugin(t, raizKit) : t) }
+    }
+  }
+  for (const r of RAIZES) { const de = path.join(kitRaiz, '.claude', r); if (fs.existsSync(de)) { fs.mkdirSync(path.join(destino, r), { recursive: true }); copiar(de, path.join(destino, r)) } }
+  if (fs.existsSync(path.join(destino, 'hooks', 'evento.cjs')) && !fs.existsSync(path.join(destino, 'hooks', 'hooks.json'))) {
+    const cmd = { type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/hooks/evento.cjs"', timeout: 5 }
+    const hooks = {}
+    for (const ev of ['PreToolUse', 'PostToolUse', 'SubagentStart', 'SubagentStop', 'Stop', 'UserPromptSubmit']) hooks[ev] = [{ hooks: [cmd] }]
+    fs.writeFileSync(path.join(destino, 'hooks', 'hooks.json'), JSON.stringify({ description: 'Atlas: andamento da obra no canteiro', hooks }, null, 2) + '\n')
+  }
+  return destino
+}
+
+/** Os argumentos da linha: os mesmos do computador (construcao.cjs), com os scripts do kit pelo caminho exato do plugin. */
+function argsDaLinha(plugin, f) {
+  const raiz = plugin.split(path.sep).join('/')
+  const doKit = FERRAMENTAS_DO_KIT.map((n) => `Bash(node "${raiz}/hooks/${n}.cjs":*)`)
+  return ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', ...(f.semConfig || []), '--allowedTools', [f.linha, ...doKit].join(','), '--disallowedTools', f.negadas, '--plugin-dir', plugin]
+}
+
+/** O arquivo de login do gh numa pasta temporária: o gh e o git (pelo `gh auth setup-git`) leem a chave curta dali a cada uso,
+ *  então trocar a chave no meio da obra não exige reiniciar a linha. */
+function gravarLoginGh(dirGh, token) {
+  fs.mkdirSync(dirGh, { recursive: true, mode: 0o700 })
+  fs.writeFileSync(path.join(dirGh, 'hosts.yml'), `github.com:\n    oauth_token: ${token}\n    git_protocol: https\n`, { mode: 0o600 })
+}
+
+/**
+ * deps: { api, chave, dir (repositório), kitRaiz, tmp, buscar, estado (estado-obra.cjs), rodar(cmd, args, op) -> {codigo, saida},
+ *         iniciarClaude(args, op) -> { parar(), fim: Promise<{ codigo, saida }> }, esperar(ms), agora(), log(texto), ferramentas }
+ * Devolve { motivo: 'computador' | 'concluiu' | 'cota' | 'devolveu' | 'perdeu-a-vez' | 'erro' }.
+ */
+async function rodar(d) {
+  const post = async (rota) => {
+    const r = await d.buscar(`${d.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: '{}', redirect: 'error', signal: AbortSignal.timeout(20_000) })
+    if (!r.ok) { const e = new Error(`servidor-${r.status}`); e.status = r.status; throw e }
+    return r.json()
+  }
+  const vez = await post('/nuvem/maquina/vez/pegar')
+  if (!vez.pega) { d.log('O computador do dono está com a obra. A nuvem não precisa trabalhar agora.'); return { motivo: 'computador' } }
+
+  let fim = { motivo: 'erro' }
+  try {
+    const plugin = montarPlugin(d.kitRaiz, path.join(d.tmp, 'plugin'))
+    const dirGh = path.join(d.tmp, 'gh')
+    const renovar = async () => { const t = await post('/nuvem/maquina/token'); gravarLoginGh(dirGh, t.token) }
+    await renovar()
+    const env = { ...d.envBase, GH_CONFIG_DIR: dirGh, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', ATLAS_APP: '1', ATLAS_NUVEM: '1', CLAUDE_PROJECT_DIR: d.dir }
+    await d.rodar('gh', ['auth', 'setup-git'], { cwd: d.dir, env })
+    await d.estado.trazer(d.dir)
+    await d.rodar('git', ['checkout', '-q', 'main'], { cwd: d.dir, env })
+    await d.rodar('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { cwd: d.dir, env })
+
+    const linha = d.iniciarClaude(argsDaLinha(plugin, d.ferramentas), { cwd: d.dir, env, entrada: '/construir' })
+    let acabou = false
+    let saida = ''
+    const terminou = linha.fim.then((r) => { acabou = true; saida = String((r && r.saida) || ''); return r })
+    let devolvendoDesde = null
+    let ultimoEnvio = null
+    let ultimaRenovacao = d.agora().getTime()
+    const envios = async () => { const r = await d.rodar('git', ['ls-remote', '--heads', 'origin'], { cwd: d.dir, env }); return r.codigo === 0 ? r.saida : null }
+    ultimoEnvio = await envios()
+    while (!acabou) {
+      await Promise.race([terminou, d.esperar(60_000)])
+      if (acabou) break
+      let b
+      try { b = await post('/nuvem/maquina/vez/bater') } catch { b = null }
+      if (b && b.com_a_obra === false) { d.log('Perdeu a vez da obra: parando agora.'); linha.parar(); fim = { motivo: 'perdeu-a-vez' }; await terminou; break }
+      if (b && b.devolver && devolvendoDesde === null) { devolvendoDesde = d.agora().getTime(); d.log('O computador ligou: terminando o passo para devolver a obra.') }
+      if (devolvendoDesde !== null) {
+        const agora = await envios()
+        if ((agora !== null && agora !== ultimoEnvio) || d.agora().getTime() - devolvendoDesde >= 10 * 60_000) { linha.parar(); fim = { motivo: 'devolveu' }; await terminou; break }
+      }
+      if (d.agora().getTime() - ultimaRenovacao >= 50 * 60_000) { try { await renovar(); ultimaRenovacao = d.agora().getTime() } catch { /* tenta no próximo minuto */ } }
+    }
+    if (fim.motivo === 'erro') { const r = await terminou; fim = { motivo: RE_COTA.test(saida) ? 'cota' : r && r.codigo === 0 ? 'concluiu' : 'erro' } }
+  } finally {
+    try { await d.estado.guardar(d.dir, 'nuvem') } catch { d.log('Não deu para guardar o estado da obra no GitHub.') }
+    try { await post('/nuvem/maquina/vez/soltar') } catch { /* a vez vence sozinha em 3 minutos */ }
+  }
+  d.log(`Fim do trabalho na nuvem: ${fim.motivo}.`)
+  return fim
+}
+
+module.exports = { rodar, montarPlugin, argsDaLinha, paraOPlugin, gravarLoginGh }
+
+// ── execução de verdade (no GitHub Actions) ──
+if (require.main === module) {
+  const cp = require('node:child_process')
+  const { criarEstadoDaObra, rodarGitCom } = require('./estado-obra.cjs')
+  const api = String(process.env.ATLAS_API_URL || '').replace(/\/+$/, '')
+  const chave = String(process.env.ATLAS_NUVEM_CHAVE || '')
+  const dir = process.env.GITHUB_WORKSPACE || process.cwd()
+  const tmp = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'atlas-'))
+  const envBase = { PATH: process.env.PATH, HOME: process.env.HOME, CLAUDE_CODE_OAUTH_TOKEN: process.env.CLAUDE_CODE_OAUTH_TOKEN, GIT_AUTHOR_NAME: 'Atlas', GIT_AUTHOR_EMAIL: 'atlas@users.noreply.github.com', GIT_COMMITTER_NAME: 'Atlas', GIT_COMMITTER_EMAIL: 'atlas@users.noreply.github.com' }
+  const rodarProc = (cmd, args, op) => new Promise((res) => {
+    const p = cp.spawn(cmd, args, { cwd: op.cwd, env: op.env, stdio: ['ignore', 'pipe', 'pipe'] })
+    let saida = ''
+    p.stdout.on('data', (b) => { saida += b }); p.stderr.on('data', (b) => { saida += b })
+    p.on('close', (c) => res({ codigo: c, saida })); p.on('error', () => res({ codigo: 1, saida }))
+  })
+  const iniciarClaude = (args, op) => {
+    const p = cp.spawn('claude', args, { cwd: op.cwd, env: op.env, stdio: ['pipe', 'pipe', 'pipe'] })
+    p.stdin.end(op.entrada)
+    let saida = ''
+    const guardar = (b) => { saida = (saida + b).slice(-200_000) }
+    p.stdout.on('data', guardar); p.stderr.on('data', guardar)
+    return { parar: () => { try { p.kill('SIGTERM') } catch { /* já saiu */ } }, fim: new Promise((res) => { p.on('close', (c) => res({ codigo: c, saida })); p.on('error', () => res({ codigo: 1, saida })) }) }
+  }
+  const ferramentas = JSON.parse(fs.readFileSync(path.join(__dirname, 'nuvem-ferramentas.json'), 'utf8'))
+  const envGit = { ...envBase, GH_CONFIG_DIR: path.join(tmp, 'gh'), GIT_TERMINAL_PROMPT: '0' }
+  rodar({
+    api, chave, dir, tmp, kitRaiz: process.env.ATLAS_KIT_DIR || path.resolve(__dirname, '..', '..'), envBase, ferramentas,
+    buscar: globalThis.fetch, estado: criarEstadoDaObra({ rodarGit: rodarGitCom(envGit) }), rodar: rodarProc, iniciarClaude,
+    esperar: (ms) => new Promise((r) => setTimeout(r, ms)), agora: () => new Date(), log: (t) => console.log(`[atlas] ${t}`),
+  }).then((r) => { process.exitCode = r.motivo === 'erro' ? 1 : 0 }, (e) => { console.error(`[atlas] parou: ${e && e.message}`); process.exitCode = 1 })
+}

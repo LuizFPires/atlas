@@ -107,3 +107,16 @@ export async function situacaoNuvem(d: Deps, app: AppGithub | undefined, repo: u
   if (!repoValido(repo)) throw invalido()
   return { app_instalado: (await instalacaoDoRepo(app, repo, d.agora())) !== null, instalar_url: instalarUrl(app) }
 }
+
+/** Chave curta (1 hora) do app do Atlas, só para o repositório da obra: a máquina da nuvem abre PR e junta com ela (com a chave
+ *  padrão do GitHub Actions, um PR não dispara o CI da obra e a linha esperaria para sempre). */
+export async function chaveCurtaDoGithub(d: Deps, app: AppGithub | undefined, repo: string) {
+  if (!app) throw nuvemIndisponivel()
+  const inst = await instalacaoDoRepo(app, repo, d.agora())
+  if (inst === null) throw new ErroRegra('nuvem_sem_app', 'O app do Atlas não está liberado neste repositório do GitHub. Libere em Conta, no Atlas.', 409)
+  const buscar = app.buscar ?? fetch
+  const r = await buscar(`https://api.github.com/app/installations/${inst}/access_tokens`, { method: 'POST', headers: { Authorization: `Bearer ${await jwtDoApp(app.id, app.chave, d.agora())}`, Accept: 'application/vnd.github+json', 'User-Agent': 'atlas-ia', 'Content-Type': 'application/json' }, body: JSON.stringify({ repositories: [repo.split('/')[1]] }) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok || typeof j?.token !== 'string') throw new ErroRegra('github_indisponivel', 'O GitHub não respondeu agora. O Atlas tenta de novo sozinho.', 503)
+  return { token: j.token as string, expira_em: typeof j.expires_at === 'string' ? j.expires_at : null }
+}
