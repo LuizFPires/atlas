@@ -575,8 +575,8 @@ export function CartaoRevisao({ revisao: r, ligado, pedir, agora = new Date() }:
   const iniciar = () => fazer('revisao_geral', { acao: 'iniciar' }, 'Pedido enviado: os especialistas começam a conferir.')
   if (r.situacao === 'nunca' && r.convite) {
     return (
-      <section className="cel-cartao cel-cartao--sel cel-linha" aria-label="Revisão geral" style={{ flexDirection: 'column', gap: 10 }}>
-        <span className="cel-linha" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><span className="cel-bolinha"><Icone nome="lupa" /></span><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><span className="cel-forte">Revisão geral</span><span className="cel-sub">O Atlas ficou mais exigente desde que este sistema foi construído.</span></span></span>
+      <section className="cel-cartao cel-cartao--sel cel-linha" aria-label="Revisão geral" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+        <span className="cel-linha" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 12 }}><span className="cel-bolinha"><Icone nome="lupa" /></span><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><span className="cel-forte">Revisão geral</span><span className="cel-sub">O Atlas ficou mais exigente desde que este sistema foi construído.</span></span></span>
         <span className="cel-texto">Quer que os especialistas do Atlas confiram o seu sistema inteiro, do começo ao fim? Eles só olham e testam. Nada muda sem você aprovar.</span>
         <span className="cel-sub">Leva de 20 a 40 minutos e usa a sua cota do Claude. Pode sair desta tela: o Atlas avisa quando terminar.</span>
         <button type="button" className="cel-botao" disabled={indo} onClick={() => void iniciar()}>Fazer a revisão geral</button>
@@ -587,8 +587,8 @@ export function CartaoRevisao({ revisao: r, ligado, pedir, agora = new Date() }:
   }
   const emDia = r.situacao === 'em-dia'
   return (
-    <section className="cel-cartao cel-linha" aria-label="Revisão geral" style={{ flexDirection: 'column', gap: 10 }}>
-      <span className="cel-linha" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <section className="cel-cartao cel-linha" aria-label="Revisão geral" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+      <span className="cel-linha" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 12 }}>
         <span className="cel-bolinha"><Icone nome={emDia ? 'check' : 'lupa'} /></span>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><span className="cel-forte">{emDia ? 'Revisão geral em dia' : 'Revisão geral'}</span><span className="cel-sub">{resumoRevisao(r, agora)}</span></span>
       </span>
