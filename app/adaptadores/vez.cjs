@@ -1,0 +1,110 @@
+// M96 — A vez da obra, lado do computador (07/12/2026).
+//
+// O QUE FAZ
+//  Com a nuvem do GitHub ligada, o computador só liga a linha de produção de uma obra quando está com a VEZ dela no servidor do
+//  Atlas (supabase/functions/_shared/vez.ts). Assim o computador e a nuvem nunca mexem na mesma obra ao mesmo tempo.
+//  - podeLigar(pasta): síncrono, para o religar da construção (construcao.cjs). Responde pelo que foi guardado na última conversa
+//    com o servidor; a vez guardada vale VALE_MS (a batida é a cada minuto; se o computador dormiu, pergunta de novo).
+//  - pedir(pasta): pede a vez. Com a nuvem trabalhando, o servidor marca a nuvem para devolver no fim do passo e o computador espera.
+//  - bater(pastas, parar): batida de ponto das linhas rodando; a que perdeu a vez (ex.: o notebook dormiu e a nuvem assumiu) é parada.
+//  - soltar(pasta): no fim da linha.
+//  Nuvem desligada nesta licença, ou obra ainda sem repositório no GitHub: nada muda (pode ligar, sem perguntar a ninguém).
+//  Sem internet ou servidor fora: o computador segue. É seguro porque a nuvem nunca pega uma obra sem o servidor dar a vez.
+//
+// O id da obra na vez é tirado do repositório do GitHub (dono/nome, sem diferença de maiúsculas): o computador lê do `origin`
+// e a nuvem do GITHUB_REPOSITORY, e os dois chegam ao mesmo número sem combinar nada antes.
+'use strict'
+const crypto = require('node:crypto')
+const { CHAVE_COFRE, enderecoDaApi } = require('./licenca.cjs')
+
+const VALE_MS = 2.5 * 60_000
+const PARTE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,99})$/
+
+/** 'https://github.com/dono/repo(.git)' ou 'git@github.com:dono/repo(.git)' -> 'dono/repo'. Qualquer outra coisa: null. */
+function repoDoRemoto(url) {
+  if (typeof url !== 'string') return null
+  const m = url.trim().match(/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/)
+  if (!m || !PARTE.test(m[1]) || !PARTE.test(m[2]) || m[1].includes('..') || m[2].includes('..')) return null
+  return `${m[1]}/${m[2]}`
+}
+
+/** O repositório do origin lido direto do .git/config da obra (sem rodar o git, que pode estar ocupado pela linha). */
+function repoDaPasta(dirObra) {
+  let txt
+  try { txt = require('node:fs').readFileSync(require('node:path').join(dirObra, '.git', 'config'), 'utf8') } catch { return null }
+  if (txt.length > 200_000) return null
+  let naOrigin = false
+  for (const linha of txt.split(/\r?\n/)) {
+    const sec = linha.match(/^\s*\[(.+)\]\s*$/)
+    if (sec) { naOrigin = /^remote\s+"origin"$/.test(sec[1].trim()); continue }
+    const m = naOrigin && linha.match(/^\s*url\s*=\s*(\S+)\s*$/)
+    if (m) return repoDoRemoto(m[1])
+  }
+  return null
+}
+
+function idDaObra(repo) {
+  return 'g' + crypto.createHash('sha256').update(String(repo).toLowerCase()).digest('hex').slice(0, 32)
+}
+
+/** deps: { cofre, hashComputador, api, buscar, ligada (a nuvem está ligada nesta licença?), repoDe (pasta -> 'dono/repo'|null), agora } */
+function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, ligada = () => false, repoDe = () => null, agora = () => new Date() }) {
+  const guardada = new Map() // pasta -> { pega, com, devolver, em }
+  const ativa = (pasta) => { try { return ligada() === true && !!obraDe(pasta) } catch { return false } }
+  const obraDe = (pasta) => { try { const r = repoDe(pasta); return r ? idDaObra(r) : null } catch { return null } }
+
+  async function chamar(rota, pasta, lugar = 'computador') {
+    const b = enderecoDaApi(api)
+    if (!b || typeof buscar !== 'function') throw new Error('servidor-indisponivel')
+    let g = null
+    try { g = JSON.parse((await cofre.ler(CHAVE_COFRE)) || 'null') } catch { g = null }
+    if (!g || typeof g.token !== 'string' || !g.token) throw new Error('servidor-indisponivel')
+    const r = await buscar(`${b}/nuvem/vez/${rota}`, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
+      headers: { 'Content-Type': 'application/json', 'X-Atlas-Dispositivo': g.token },
+      body: JSON.stringify({ email: typeof g.email === 'string' ? g.email : '', computador_hash: await hashComputador(), obra_id: obraDe(pasta), lugar }),
+    })
+    if (!r.ok) throw new Error(`servidor-${r.status}`)
+    return r.json()
+  }
+
+  return {
+    podeLigar(pasta) {
+      if (!ativa(pasta)) return true
+      const v = guardada.get(pasta)
+      return !!(v && v.pega && agora().getTime() - v.em < VALE_MS)
+    },
+    estado(pasta) { return guardada.get(pasta) || null },
+    async pedir(pasta) {
+      if (!ativa(pasta)) return { pega: true, com: 'computador', devolver: false }
+      let r
+      try {
+        const x = await chamar('pegar', pasta)
+        r = { pega: x.pega === true, com: x.com === 'nuvem' ? 'nuvem' : 'computador', devolver: x.devolver === true }
+      } catch {
+        r = { pega: true, com: 'computador', devolver: false, semServidor: true }
+      }
+      guardada.set(pasta, { ...r, em: agora().getTime() })
+      return r
+    },
+    async bater(pastas, parar) {
+      for (const pasta of pastas) {
+        if (!ativa(pasta)) continue
+        let x
+        try { x = await chamar('bater', pasta) } catch { continue } // sem servidor: segue; a nuvem não pega sem ele
+        if (x && x.com_a_obra === true) guardada.set(pasta, { pega: true, com: 'computador', devolver: false, em: agora().getTime() })
+        else if (x && x.com_a_obra === false) {
+          guardada.set(pasta, { pega: false, com: 'nuvem', devolver: false, em: agora().getTime() })
+          try { parar(pasta) } catch { /* segue para as outras */ }
+        }
+      }
+    },
+    async soltar(pasta) {
+      const tinha = guardada.delete(pasta)
+      if (!ativa(pasta) || !tinha) return
+      try { await chamar('soltar', pasta) } catch { /* a vez vence sozinha em 3 minutos */ }
+    },
+  }
+}
+
+module.exports = { criarVez, idDaObra, repoDoRemoto, repoDaPasta, VALE_MS }

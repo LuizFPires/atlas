@@ -155,7 +155,12 @@ let aoFimDaLinha = () => {}
 // E-mail do dono (licença): contato da página de privacidade do sistema (LGPD). Relido a cada uso; vale o último que respondeu.
 let emailDoDonoCache = null
 const contatoDoDono = () => { try { licenca.email().then((e) => { if (e) emailDoDonoCache = e }, () => {}) } catch { /* ainda abrindo */ } return emailDoDonoCache }
-const construcao = criarConstrucao({ contatoDoDono, aoFim: (pasta, motivo) => aoFimDaLinha(pasta, motivo), idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
+// M96: a vez da obra. Com a nuvem do GitHub ligada (Conta), o computador só trabalha numa obra quando está com a vez dela;
+// a nuvem devolve no fim do passo. Nuvem desligada (o padrão): nada muda.
+const { criarVez, repoDaPasta } = require('./adaptadores/vez.cjs')
+const nuvemLigada = () => { try { return JSON.parse(require('node:fs').readFileSync(require('node:path').join(app.getPath('userData'), 'nuvem', 'config.json'), 'utf8')).ligada === true } catch { return false } }
+const vezDaObra = criarVez({ cofre, hashComputador: async () => hash(), ligada: nuvemLigada, repoDe: (pasta) => { try { return repoDaPasta(require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta))) } catch { return null } } })
+const construcao = criarConstrucao({ vez: vezDaObra, contatoDoDono, aoFim: (pasta, motivo) => aoFimDaLinha(pasta, motivo), idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
 // Vigia (24/11/2026): linha que parou sem avançar é religada sozinha (2, 5 e 15 min, com o kit garantido) e, se não der, o painel avisa.
 const { criarDiagnostico } = require('./adaptadores/diagnostico.cjs')
 // M41 (O4): as 10 conferências quando o vigia desiste (internet, Claude, cota, contas, pasta, instruções, disco, trabalho da etapa).
@@ -982,6 +987,8 @@ app.whenReady().then(async () => { try { dominio.retomar((await obras.listar()).
 // Vigia da cota: 20 s depois de abrir (o app pode ter sido ligado com o Windows) e a cada 2 min; só obras paradas POR COTA.
 setTimeout(() => { const v = () => cota.vigiar().catch(() => {}); v(); setInterval(v, 120_000).unref() }, 20_000).unref()
 setTimeout(() => { const v = () => vigia.rodada().catch(() => {}); v(); setInterval(v, 60_000).unref() }, 30_000).unref()
+// M96: batida de ponto da vez das obras rodando (a cada minuto); a que perdeu a vez para a nuvem é parada e volta pelo vigia.
+setInterval(() => { void vezDaObra.bater(construcao.linha.rodandoTodas(), (pasta) => construcao.linha.parar(pasta)).catch(() => {}) }, 60_000).unref()
 aoFimDaLinha = (_pasta, motivo) => { if (motivo === 'concluiu') setTimeout(() => { void vigia.rodada().catch(() => {}) }, 15_000).unref() }
 // Histórico da obra sempre em dia, com a tela aberta ou não (27/11/2026): a cada minuto o cronograma de cada obra anota a hora
 // em que cada etapa foi entregue. Antes, a hora só era anotada quando alguém abria a aba, e o Desempenho saía com números errados.

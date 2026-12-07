@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
   const sk = Deno.env.get('ATLAS_SIGN_SK')
   if (!segredo || !servico || !sk) return new Response('configuração ausente', { status: 503 })
   const { criarStoreSupabase, criarCarregarKit, criarCarregarApp, criarAppsDisponiveis, criarPrateleira, enviarCodigo } = await import('../_shared/adaptadores_supabase.ts')
-  const { criarCanalPush, criarEnvioPush } = await import('../_shared/adaptadores_supabase.ts')
+  const { criarCanalPush, criarEnvioPush, criarCanalVez } = await import('../_shared/adaptadores_supabase.ts')
   const { criarLoginRepresentante, criarArmazemPrototipos, criarCanalCelular, criarAtualizacao, criarInstalador, criarInstaladorMac, avisarTrocaDeEmail, enviarAvisoAtraso, enviarBoasVindas, enviarConfirmacaoDegustacao, enviarCortesia, linkInstalar, gerarCodigoEntrada, enviarCodigoEntrada } = await import('../_shared/adaptadores_supabase.ts')
   const deps = { store: criarStoreSupabase(), agora: () => new Date(), enviarCodigoPorEmail: enviarCodigo, segredo, chaveAssinatura: await importarChavePrivada(sk), chavePublica: await chavePublicaDe(sk).catch(() => undefined), appsDisponiveis: criarAppsDisponiveis() }
   // Pagamento: a conta Stripe é SEMPRE do cliente. Chaves por conta (STRIPE_<ref>_SK / STRIPE_<ref>_WHSEC) vêm dos
@@ -63,6 +63,8 @@ Deno.serve(async (req) => {
       prototipos: criarArmazemPrototipos(),
       // M33: celular como controle remoto do notebook (tabelas celular_*, migration 0029).
       celular: criarCanalCelular(),
+      // M96: a vez da obra (computador ou nuvem do GitHub do dono), tabela obra_vez da migration 0056.
+      vez: criarCanalVez(),
       // M41: avisos no celular (Web Push, tabela celular_push da migration 0030). As chaves VAPID são segredos do Supabase,
       // criados pelo Luiz; sem elas, só as rotas de aviso respondem 503.
       push: criarCanalPush(),

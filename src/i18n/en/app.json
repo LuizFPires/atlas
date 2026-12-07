@@ -5386,5 +5386,7 @@
 "{0} · em dia": "{0} · up to date",
 "{0} · {1} depois": "{0} · {1} since",
 "Última: {0}": "Last: {0}",
-"Na fila: começa quando a obra terminar o que está fazendo": "Queued: starts when the build finishes what it's doing"
+"Na fila: começa quando a obra terminar o que está fazendo": "Queued: starts when the build finishes what it's doing",
+"A obra está terminando um passo na nuvem do seu GitHub. Só um lugar trabalha por vez, para nenhum arquivo ficar desatualizado.": "The project is finishing a step in your GitHub cloud. Only one place works at a time, so no file gets out of date.",
+"Não precisa fazer nada: assim que a nuvem guardar o passo, a obra volta para este computador sozinha, em poucos minutos.": "Nothing to do: as soon as the cloud saves the step, the project comes back to this computer on its own, in a few minutes."
 }
