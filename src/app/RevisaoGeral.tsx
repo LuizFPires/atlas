@@ -12,11 +12,12 @@ export function useRevisao(ponte: PonteRevisao | undefined, pasta: string, sonda
   const [estado, setEstado] = useState<EstadoRevisao | null>(null)
   const ler = async () => { if (!ponte) return; try { setEstado(await ponte.estado(pasta)) } catch { /* sem a revisão neste Atlas: some da tela */ } }
   useEffect(() => {
-    void ler()
-    if (!ponte || !sondagemMs) return
-    const t = window.setInterval(() => { void ler() }, sondagemMs)
-    return () => window.clearInterval(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!ponte) return
+    let vivo = true
+    const buscar = () => { ponte.estado(pasta).then((e) => { if (vivo) setEstado(e) }, () => { /* sem a revisão neste Atlas: some da tela */ }) }
+    buscar()
+    const t = sondagemMs ? window.setInterval(buscar, sondagemMs) : null
+    return () => { vivo = false; if (t) window.clearInterval(t) }
   }, [ponte, pasta, sondagemMs])
   return { estado, ler }
 }
