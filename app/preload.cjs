@@ -205,6 +205,13 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     // só o NOME vai ao processo principal; o host e o caminho da consulta são fixos lá (anti-SSRF, ver adaptadores/nomes.cjs).
     conferir: (nome) => chamar('atlas:nomes:conferir', String(nome)),
   },
+  // Revisão geral (Luiz, 07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto.
+  revisao: {
+    estado: (pasta) => chamar('atlas:revisao:estado', String(pasta)),
+    iniciar: (pasta) => chamar('atlas:revisao:iniciar', String(pasta)),
+    consertar: (pasta, ids) => chamar('atlas:revisao:consertar', String(pasta), ids === 'todos' ? 'todos' : (Array.isArray(ids) ? ids.map(String).slice(0, 12) : [])),
+    dispensar: (pasta) => chamar('atlas:revisao:dispensar', String(pasta)),
+  },
   posobra: {
     // pedido/plano viram dados puros (texto); o processo principal revalida tudo e CONFERE A LICENÇA de novo antes de executar.
     entender: (pasta, pedido) => chamar('atlas:posobra:entender', String(pasta), JSON.parse(JSON.stringify(pedido ?? {}))),

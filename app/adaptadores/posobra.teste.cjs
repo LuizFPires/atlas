@@ -823,3 +823,34 @@ test('conferência automática: tela inicial vazia = com-erro; não montou e a I
   assert.equal(await p2.conferir('obra'), true)
   assert.equal((await p2.historico('obra'))[0].prova, 'abriu', 'a parte A não gasta nada e vale mesmo sem licença')
 })
+
+// Revisão geral (Luiz, 07/12/2026): o milestone não constrói nada; as tarefas são as conferências dos quatro especialistas
+// e a gravação do resultado. Nada de "Construir", "Reproduzir" ou "Conferir com o protótipo".
+test('revisão geral: milestone "Revisão geral pNNN" com as 5 tarefas fixas de conferência e nenhuma de construir', async () => {
+  const { p, raiz } = montarComProto()
+  const r = await p.executar('obra', { tipo: 'mudar', texto: 'Revisão geral do sistema inteiro', prints: [] }, { entendi: 'Você quer que os especialistas confiram o sistema inteiro. Vou:', passos: ['Conferir segurança, qualidade, desempenho e telas'], minutos: 30, revisao: true })
+  const bloco = plan(raiz).split(/^## /m).find((b) => /Revisão geral p\d{3}/.test(b))
+  assert.ok(bloco, 'tem o milestone da revisão geral')
+  const tarefas = bloco.split('\n').filter((l) => l.startsWith('- [ ] '))
+  assert.deepStrictEqual(tarefas.map((t) => t.slice(6).split(':')[0]), ['Segurança', 'Qualidade', 'Desempenho', 'Telas (fiscal)', 'Guardar o resultado'])
+  assert.doesNotMatch(bloco, /Construir|Reproduzir|Conferir com o protótipo/)
+  assert.match(r.id, /^p\d{3}$/)
+})
+
+test('revisão geral: o histórico guarda que é uma revisão (o Atlas não mostra como "pedido de mudança")', async () => {
+  const { p, raiz } = montarComProto()
+  await p.executar('obra', { tipo: 'mudar', texto: 'Revisão geral do sistema inteiro', prints: [] }, { entendi: 'Você quer a revisão geral. Vou:', passos: ['Conferir'], minutos: 30, revisao: true })
+  const hist = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'historico.json'), 'utf8')).pedidos
+  assert.strictEqual(hist.at(-1).revisao, true)
+  assert.strictEqual(hist.at(-1).nome, 'Revisão geral')
+})
+
+test('revisão geral pedida com a obra trabalhando: espera na fila e, quando a linha para, entra como revisão (não como mudança)', async () => {
+  const { p, raiz, terminar } = montar({ rodando: true })
+  const r = await p.executar('obra', { tipo: 'mudar', texto: 'Revisão geral do sistema inteiro', prints: [] }, { entendi: 'Você quer a revisão geral. Vou:', passos: ['Conferir'], minutos: 30, revisao: true })
+  assert.equal(r.naFila, true)
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:05:00Z' })
+  assert.equal(await p.aplicarFila('obra'), true)
+  assert.match(plan(raiz), /## Milestone 2 — Revisão geral p001/)
+  assert.doesNotMatch(plan(raiz), /Pós-obra p001/)
+})

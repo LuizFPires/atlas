@@ -603,6 +603,13 @@ handle('atlas:batismo:batizar', (pasta, marca) => batismo.batizar(String(pasta),
 // Nomes: conferir endereço livre (.app / .com.br) só por RDAP oficial, anti-SSRF (host fixo, IP público, sem redirect, timeout).
 handle('atlas:nomes:conferir', (nome) => nomes.conferir(String(nome)))
 
+// Revisão geral (Luiz, 07/12/2026): conferência do sistema inteiro pelos especialistas; o conserto vira pedido normal (com licença).
+const revisaoGeral = require('./adaptadores/revisao-geral.cjs').criarRevisaoGeral({ raiz: obras.raiz(), posobra })
+handle('atlas:revisao:estado', (pasta) => revisaoGeral.estado(String(pasta)))
+handle('atlas:revisao:iniciar', async (pasta) => { await garantirObra(String(pasta)); return revisaoGeral.iniciar(String(pasta)) })
+handle('atlas:revisao:consertar', async (pasta, ids) => { await garantirObra(String(pasta)); return revisaoGeral.consertar(String(pasta), ids === 'todos' ? 'todos' : (Array.isArray(ids) ? ids.map(String).slice(0, 12) : [])) })
+handle('atlas:revisao:dispensar', (pasta) => revisaoGeral.dispensar(String(pasta)))
+
 // Pós-obra (F14): entender (só explica) e executar (exige licença em dia; mesmo pipeline da obra).
 handle('atlas:posobra:entender', (pasta, pedido) => posobra.entender(String(pasta), pedido))
 handle('atlas:posobra:executar', async (pasta, pedido, plano) => { await garantirObra(String(pasta)); return posobra.executar(String(pasta), pedido, plano) })

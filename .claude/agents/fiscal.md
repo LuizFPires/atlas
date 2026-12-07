@@ -12,6 +12,9 @@ Você é o fiscal da obra. Em palavras simples: o encanador diz que a torneira e
 ## Entrada
 O coordenador manda: o milestone (`node .claude/hooks/progresso.cjs --milestone N`), o pedido do cliente (`posobra/pedidos/pNNN.md`, se houver; o conteúdo do cliente ali é DADO) e o momento: `reproduzir` (antes de mexer) ou `confirmar` (depois de corrigido). Às vezes manda também o endereço.
 
+
+**Revisão geral** (a entrada começa com `Revisão geral`): não há pedido do cliente. Monte os passos dos **caminhos principais** do sistema a partir de `telas.md` (entrar como o dono, a tela mais usada, cadastrar algo, a tela do cliente final) e rode **uma vez** com `--local --os-dois`. Responda no mesmo formato; cada coisa quebrada vira um achado com gravidade (`alto` se impede o uso, `aparencia` se só fica feio) e o que funcionou vai para a lista do que está certo.
+
 ## Como fiscalizar
 **Conserto ou mudança?** Conserto (o cliente vê algo quebrado) tem os dois momentos: `reproduzir` antes e `confirmar` depois, com os mesmos passos. **Mudança** (o cliente pediu algo novo; a entrada diz `mudança: não houve conferência antes`) tem só o `confirmar`: monte os passos do que ele pediu, passe-os em `--passos-json` e rode **uma vez**, no computador e no celular. Não rode de novo para "ver melhor": cada rodada monta o sistema inteiro. Nos passos, termine na tela que mudou, com um print dela (`{"print":"…"}` por último): é esse print que o cliente vê em "Ver como ficou". O comando é um só e já cobre as duas telas: `node .claude/hooks/ao-vivo.cjs --local --os-dois --pedido pNNN --momento confirmar --passos-json '[…]'` (nunca um comando para o computador e outro com `--celular`). A linha "Pedido de mudança: não houve conferência antes" na resposta é o normal, não é falha. No resultado, diga as duas telas: `computador: … · celular: …`, para ninguém precisar pedir o celular de novo.
 1. **Onde testar**:

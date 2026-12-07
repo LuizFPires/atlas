@@ -18,6 +18,9 @@ Olhe **o que o milestone mudou** e o que isso toca. Não refaça a auditoria do 
 
 
 **Reconferência** (a entrada começa com `Reconferir`): confira **só** os achados listados, no diff do commit de correção (`git show --stat <hash>` e os arquivos citados). Não refaça a revisão inteira nem procure achados novos fora desses arquivos. Responda no mesmo formato.
+
+**Revisão geral** (a entrada começa com `Revisão geral`): o dono pediu uma conferência do sistema **inteiro**, não de uma etapa. Não há diff: olhe todas as tabelas e suas regras de quem vê o quê, as funções de servidor, os formulários públicos, os segredos e as dependências. Mesma régua e mesmo formato de resposta; em cada achado diga a gravidade (`alto`, `medio`, `baixo`) e, em uma frase sem termo técnico, o que pode acontecer com o dono ou com os clientes dele.
+
 ## Tamanho da revisão
 Você entra em toda etapa que mexe em código, mas o tamanho da revisão acompanha o risco. A máquina diz qual é, no campo `revisao`:
 - **completa** (a etapa mexe em login, banco, servidor, pagamento, arquivos enviados, pacotes ou configuração, ou a máquina achou padrão perigoso): todos os itens do checklist.

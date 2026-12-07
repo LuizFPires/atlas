@@ -5,18 +5,19 @@ import { TemaProvider } from '../tema/tema'
 import { Painel } from './Painel'
 import { criarModoObraFixture, type ModoObra, type PonteModoObra } from './ponte-construcao'
 import { criarPainelFixture, painelIndisponivel, type PontePainel } from './ponte-painel'
+import { criarRevisaoFixture, RESULTADO_EXEMPLO, type PonteRevisao } from './ponte-revisao'
 
 const obra = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda' }
 const agora = () => new Date(2026, 10, 18, 14, 40)
 const PCT = /^54,\d\d%$/
 
-const montar = (modo: ModoObra | null = 'automatico', opcoes: { arquivos?: PonteArquivos; painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: () => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void; onPedirMudanca?: () => void; onVerDesempenho?: () => void } = {}) => {
+const montar = (modo: ModoObra | null = 'automatico', opcoes: { arquivos?: PonteArquivos; painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: () => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void; onPedirMudanca?: () => void; onVerDesempenho?: () => void; revisao?: PonteRevisao } = {}) => {
   const fx = criarPainelFixture({ agora, endereco: opcoes.endereco })
   const painel = opcoes.painel ?? fx
   const modos = opcoes.modos ?? criarModoObraFixture(modo ? { [obra.pasta]: modo } : {})
   const onPublicar = vi.fn()
   const user = userEvent.setup()
-  render(<TemaProvider><Painel obra={obra} painel={painel} modos={modos} onPublicar={onPublicar} onPedirAjuda={opcoes.onPedirAjuda} onLigarContas={opcoes.onLigarContas} onVerMax={opcoes.onVerMax} onVerCronograma={opcoes.onVerCronograma} onPedirMudanca={opcoes.onPedirMudanca} onVerDesempenho={opcoes.onVerDesempenho} arquivos={opcoes.arquivos} sondagemMs={opcoes.sondagemMs ?? 0} /></TemaProvider>)
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={modos} onPublicar={onPublicar} onPedirAjuda={opcoes.onPedirAjuda} onLigarContas={opcoes.onLigarContas} onVerMax={opcoes.onVerMax} onVerCronograma={opcoes.onVerCronograma} onPedirMudanca={opcoes.onPedirMudanca} onVerDesempenho={opcoes.onVerDesempenho} revisao={opcoes.revisao} arquivos={opcoes.arquivos} sondagemMs={opcoes.sondagemMs ?? 0} /></TemaProvider>)
   return { fx, user, onPublicar, modos }
 }
 
@@ -491,4 +492,52 @@ test('opção A: o diário fica embaixo do prédio, com o caminho para o cronogr
   await user.click(within(diario).getByRole('button', { name: 'Gasto da cota' }))
   expect(onVerDesempenho).toHaveBeenCalled()
   expect(within(diario).getByRole('button', { name: 'Ver tudo' })).toBeInTheDocument()
+})
+
+// Revisão geral (Luiz, 07/12/2026: protótipo aprovado com a revisão permanente, "pronto para todos").
+test('revisão geral: fica na coluna, sempre; em obra de antes das melhorias, o convite aparece uma vez', async () => {
+  const revisao = criarRevisaoFixture()
+  const { user } = montar('automatico', { revisao })
+  const lado = await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+  const convite = await within(lado).findByRole('region', { name: 'Convite para a revisão geral' })
+  expect(convite).toHaveTextContent('Quer que os especialistas do Atlas confiram o seu sistema inteiro, do começo ao fim?')
+  await user.click(within(convite).getByRole('button', { name: 'Agora não' }))
+  expect(revisao.chamadas).toEqual(['dispensar:agenda'])
+  await waitFor(() => expect(within(lado).queryByRole('region', { name: 'Convite para a revisão geral' })).toBeNull())
+  expect(within(within(lado).getByRole('group', { name: 'O que você pode fazer' })).getByRole('button', { name: /Revisão geral/ })).toBeInTheDocument()
+})
+
+test('revisão geral: a gaveta começa a revisão e mostra os passos enquanto os especialistas conferem', async () => {
+  const revisao = criarRevisaoFixture({ convite: false })
+  const { user } = montar('automatico', { revisao })
+  await user.click(await screen.findByRole('button', { name: /Revisão geral/ }))
+  const gaveta = await screen.findByRole('dialog', { name: 'Revisão geral' })
+  await user.click(within(gaveta).getByRole('button', { name: 'Fazer a revisão geral' }))
+  expect(revisao.chamadas).toEqual(['iniciar:agenda'])
+  expect(await within(gaveta).findByRole('progressbar', { name: 'Avanço da revisão geral' })).toBeInTheDocument()
+  expect(within(gaveta).getByRole('list', { name: 'Passos da revisão' })).toHaveTextContent('Segurança')
+})
+
+test('revisão geral: o resultado, "Consertar tudo" e escolher só alguns', async () => {
+  const revisao = criarRevisaoFixture({ situacao: 'pronta', convite: false, mudancasDesde: 2, ultima: RESULTADO_EXEMPLO })
+  const { user } = montar('automatico', { revisao })
+  await user.click(await screen.findByRole('button', { name: /Revisão geral/ }))
+  const gaveta = await screen.findByRole('dialog', { name: 'Revisão geral' })
+  expect(gaveta).toHaveTextContent('3 pontos para acertar: 2 para consertar e 1 que vale melhorar.')
+  expect(gaveta).toHaveTextContent('CONFERIDO E CERTO')
+  await user.click(within(gaveta).getByRole('button', { name: 'Escolher o que consertar' }))
+  await user.click(within(gaveta).getByRole('checkbox', { name: /A lista de produtos fica lenta/ }))
+  await user.click(within(gaveta).getByRole('button', { name: 'Consertar os escolhidos' }))
+  expect(revisao.chamadas.at(-1)).toBe('consertar:agenda:r3')
+  await user.click(within(gaveta).getByRole('button', { name: 'Consertar tudo' }))
+  expect(revisao.chamadas.at(-1)).toBe('consertar:agenda:todos')
+})
+
+test('revisão geral em dia: não oferece rodar de novo', async () => {
+  const revisao = criarRevisaoFixture({ situacao: 'em-dia', convite: false, mudancasDesde: 0, ultima: RESULTADO_EXEMPLO })
+  const { user } = montar('automatico', { revisao })
+  await user.click(await screen.findByRole('button', { name: /Revisão geral/ }))
+  const gaveta = await screen.findByRole('dialog', { name: 'Revisão geral' })
+  expect(gaveta).toHaveTextContent('Não precisa gastar a sua cota de novo.')
+  expect(within(gaveta).queryByRole('button', { name: 'Fazer a revisão geral' })).toBeNull()
 })

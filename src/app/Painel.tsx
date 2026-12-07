@@ -19,6 +19,8 @@ import type { PonteArquivos } from './ponte-arquivos'
 import { EscolherComeco } from './EscolherComeco'
 import type { EstadoFila, PonteConstrucao } from './ponte-construcao'
 import type { Plano } from './ponte-claude'
+import { ConviteRevisao, GavetaRevisao, useRevisao } from './RevisaoGeral'
+import { resumoRevisao, type PonteRevisao } from './ponte-revisao'
 import './painel.css'
 import { localDaTela } from '../i18n/formato'
 
@@ -64,6 +66,8 @@ interface Props {
   onPedirMudanca?: () => void
   /** Opção A: "Gasto da cota" no diário leva ao Desempenho (que deixou de ser aba). */
   onVerDesempenho?: () => void
+  /** Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */
+  revisao?: PonteRevisao
 }
 
 /** "10:05" no horário de Brasília. */
@@ -82,8 +86,13 @@ export const recadoDoErroPainel = (e: unknown) => {
 
 
 /** F09: painel da obra. O prédio, o %, o prazo e o "agora na obra"; detalhes técnicos só em "ver detalhes". */
-export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
+  // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
+  const rev = useRevisao(revisao, obra.pasta, sondagemMs)
+  const [revAberta, setRevAberta] = useState(false)
+  const [revIndo, setRevIndo] = useState(false)
+  const [revErro, setRevErro] = useState('')
   const [modo, setModo] = useState<ModoObra | null>(null)
   const [modoLido, setModoLido] = useState(false)
   const [explicando, setExplicando] = useState(false) // gaveta (i) com a diferença dos modos
@@ -198,6 +207,10 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       case 'publicar': return (onPublicarAgora ?? onPublicar)?.()
     }
   }
+  const revAgir = async (f: () => Promise<unknown>) => {
+    setRevIndo(true); setRevErro('')
+    try { await f(); await rev.ler() } catch (x) { setRevErro(recadoDoErroPainel(x)) } finally { setRevIndo(false) }
+  }
   const pendencia = sit === 'precisa-de-voce' || sit === 'billing' ? 'tem uma pendência sua' : sit === 'espera-ok' ? 'esperando o seu OK' : 'nenhuma pendência sua'
 
   return (
@@ -297,6 +310,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         {momento && momento.nivel !== 'pronta' && (
           <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar) }} recentes={[]} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
         )}
+        {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
         <div className="at-pn__acoes-a" role="group" aria-label="O que você pode fazer">
           <span className="at-pn__rotulo">O QUE VOCÊ PODE FAZER</span>
           {estado?.temTeste && (
@@ -307,6 +321,11 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           {onPedirMudanca && (
             <button type="button" className="at-pn__acao" onClick={onPedirMudanca}>
               <span className="at-pn__acao-bola"><Icone nome="microfone" tamanho={17} /></span><span><b>Pedir mudança</b><small>Fale ou escreva o que quer</small></span><Icone nome="seta" tamanho={14} />
+            </button>
+          )}
+          {revisao && rev.estado && (
+            <button type="button" className="at-pn__acao" onClick={() => setRevAberta(true)}>
+              <span className="at-pn__acao-bola"><Icone nome="lupa" tamanho={17} /></span><span><b>Revisão geral</b><small>{resumoRevisao(rev.estado)}</small></span><Icone nome="seta" tamanho={14} />
             </button>
           )}
           {onPublicarAgora && (
@@ -364,6 +383,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
 
       {verProjeto && projeto?.estado === 'escrito' && <GavetaProjeto projeto={projeto} onFechar={() => setVerProjeto(false)} onPedirAjuda={onPedirAjuda ? () => { setVerProjeto(false); onPedirAjuda() } : undefined} />}
       {andares && estado && <GavetaAndares etapas={estado.etapas} onFechar={() => setAndares(false)} onVerCronograma={onVerCronograma ? () => { setAndares(false); onVerCronograma() } : undefined} />}
+      {revAberta && revisao && rev.estado && <GavetaRevisao estado={rev.estado} indo={revIndo} erro={revErro} onFechar={() => setRevAberta(false)} onFazer={() => void revAgir(() => revisao.iniciar(obra.pasta))} onConsertar={(ids) => void revAgir(() => revisao.consertar(obra.pasta, ids))} />}
       {diarioAberto && <DiarioCompleto pasta={obra.pasta} painel={painel} recentes={estado?.diario ?? []} onFechar={() => setDiarioAberto(false)} />}
 
       {escolhendo && filaObras?.mudarVez && (() => {

@@ -261,6 +261,17 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel .cel-menu__link { color: var(--mute); }
 .cel .cel-menu__link[aria-current='page'] { color: var(--lime); }
 
+/* Revisão geral (07/12/2026) */
+.cel-cartao--sel { background: #2A3A12; border-color: var(--lime); }
+.cel-passos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.cel-passos li { display: flex; align-items: center; gap: 8px; color: var(--mute); }
+.cel-passos li[data-feito='sim'] { color: var(--text); }
+.cel-passos li[data-feito='sim'] svg { color: var(--lime); }
+.cel-achado { display: flex; flex-direction: column; gap: 6px; }
+.cel-achado__escolha { display: flex; gap: 10px; align-items: flex-start; }
+.cel-achado__escolha input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--lime); }
+.cel-selo--consertar { align-self: flex-start; border: 1px solid #E5604D; color: #F08A7A; background: transparent; }
+.cel-selo--melhorar { align-self: flex-start; border: 1px solid #E0A93B; color: #E0A93B; background: transparent; }
 /* Opção A (07/12/2026): menu de 4 itens que nunca quebram linha; folhas curtas de Ajuda e Conta com itens em lista. */
 .cel-menu button { white-space: nowrap; min-width: 0; flex: 1; }
 .cel-folha__in--curta { height: auto; max-height: 88%; }

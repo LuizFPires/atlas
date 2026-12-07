@@ -703,3 +703,15 @@ test('pedido de mudança: o fiscal confere só depois; conserto continua antes e
   expect(fiscal).toMatch(/tem só o `confirmar`/)
   expect(fiscal).toMatch(/rode \*\*uma vez\*\*/)
 })
+
+// Revisão geral (Luiz, 07/12/2026: "deixa esse botão de revisão geral pronto para todos"). O milestone "Revisão geral pNNN"
+// não constrói nada; os quatro especialistas conferem o sistema inteiro e o hook grava o resultado por regra fixa.
+test('revisão geral: a skill não abre branch nem PR, chama os quatro especialistas e grava pelo hook', () => {
+  const skill = fs.readFileSync(`${raiz}/skills/construir/SKILL.md`, 'utf8')
+  expect(skill).toMatch(/`Revisão geral pNNN` \*\*não constrói nada\*\*/)
+  expect(skill).toMatch(/sem branch, sem implementador, sem PR, sem merge/)
+  expect(skill).toMatch(/node \.claude\/hooks\/revisao-geral\.cjs gravar --json/)
+  expect(skill).toMatch(/Não corrija nada: quem decide o conserto é o dono/)
+  for (const a of ['seguranca', 'qa', 'desempenho', 'fiscal']) expect(fs.readFileSync(`${raiz}/agents/${a}.md`, 'utf8')).toMatch(/\*\*Revisão geral\*\* \(a entrada começa com `Revisão geral`\)/)
+  expect(fs.readFileSync(`${raiz}/agents/desempenho.md`, 'utf8')).toMatch(/desempenho-auto\.cjs --tudo/)
+})

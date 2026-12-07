@@ -16,6 +16,9 @@ Milestone, base, branch e PR. Leia:
 
 Olhe **o que o milestone mudou**.
 
+
+**Revisão geral** (a entrada começa com `Revisão geral`): o dono pediu uma conferência do sistema **inteiro**, não de uma etapa. Rode `node .claude/hooks/desempenho-auto.cjs --tudo` (o sistema todo) e olhe as consultas, os índices, as listas sem página e as imagens do sistema inteiro. Mesma régua do pequeno negócio e mesmo formato; em cada achado diga a gravidade (`alto`, `medio`, `baixo`) e, em uma frase, quando o dono vai sentir (ex.: "com 2 mil produtos a lista demora").
+
 ## A régua
 O sistema é de um pequeno negócio: dezenas de usuários, milhares de registros, quase sempre aberto no celular. A régua é essa, não a de uma empresa grande.
 - **Reprova** (alto ou médio) o que trava ou pesa com o uso real desse tamanho: lista principal sem limite nem página, consulta dentro de repetição numa tela do dia a dia, ligação entre tabelas sem índice, a mesma chamada disparando em loop, pacote ou imagem pesados na primeira tela.
