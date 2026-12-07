@@ -69,15 +69,58 @@ function servirPasta(dir) {
   })
 }
 
-/** Monta o sistema da obra (npm run build). { ok, pasta } ou { ok: false, saida }. Obra sem montagem (página pura): serve a raiz. */
+/**
+ * Impressão digital da obra: os arquivos que o git conhece (rastreados e novos, sem os ignorados), com tamanho e data, mais as
+ * configurações da montagem. Serve para não montar de novo quando nada mudou (Luiz, 07/12/2026). Sem git: null (monta sempre).
+ */
+function impressaoDaObra(cwd, configuracoes = {}) {
+  const r = require('node:child_process').spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd, encoding: 'utf8', timeout: 20000, maxBuffer: 50_000_000 })
+  if (r.status !== 0 || typeof r.stdout !== 'string') return null
+  const h = require('node:crypto').createHash('sha256')
+  for (const arq of r.stdout.split('\0').filter((a) => a && !a.startsWith('.atlas/')).sort()) {
+    let st = null
+    try { st = fs.statSync(path.join(cwd, arq)) } catch { st = null }
+    h.update(`${arq}\0${st ? st.size : 'x'}\0${st ? st.mtimeMs : 'x'}\n`)
+  }
+  const amb = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('VITE_'))), ...configuracoes }
+  for (const k of Object.keys(amb).sort()) h.update(`${k}=${amb[k]}\n`)
+  return h.digest('hex')
+}
+const marcaDaMontagem = (cwd) => path.join(cwd, '.atlas', 'ao-vivo', 'montagem.json')
+const estadoDoDist = (cwd) => { try { const st = fs.statSync(path.join(cwd, 'dist', 'index.html')); return `${st.size}:${st.mtimeMs}` } catch { return null } }
+
+/**
+ * Monta o sistema da obra (npm run build). { ok, pasta, reaproveitada? } ou { ok: false, saida }. Obra sem montagem (página pura): serve a raiz.
+ * Não monta de novo quando nada mudou desde a última montagem boa (mesmos arquivos, mesmas configurações, dist intacto).
+ */
 function montarObra(cwd, configuracoes = {}) {
   let temBuild = false
   try { temBuild = !!JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf8')).scripts.build } catch { temBuild = false }
   if (!temBuild) return fs.existsSync(path.join(cwd, 'index.html')) ? { ok: true, pasta: cwd } : { ok: false, saida: 'A obra não tem "npm run build" nem index.html na raiz.' }
+  const antes = impressaoDaObra(cwd, configuracoes)
+  const marca = lerJson(marcaDaMontagem(cwd))
+  if (antes && marca && marca.impressao === antes && marca.dist && marca.dist === estadoDoDist(cwd)) return { ok: true, pasta: path.join(cwd, 'dist'), reaproveitada: true }
+  try { fs.rmSync(marcaDaMontagem(cwd), { force: true }) } catch { /* sem marca */ }
   const win = process.platform === 'win32'
   const r = require('node:child_process').spawnSync(win ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd, encoding: 'utf8', timeout: 300000, maxBuffer: 20_000_000, shell: win, env: { ...process.env, ...configuracoes } })
   if (r.status !== 0) return { ok: false, saida: `${r.stdout || ''}\n${r.stderr || ''}`.trim().slice(-900) }
-  return fs.existsSync(path.join(cwd, 'dist', 'index.html')) ? { ok: true, pasta: path.join(cwd, 'dist') } : { ok: false, saida: 'Montou, mas não achei dist/index.html.' }
+  if (!fs.existsSync(path.join(cwd, 'dist', 'index.html'))) return { ok: false, saida: 'Montou, mas não achei dist/index.html.' }
+  // Só guarda a marca se a obra ficou igual durante a montagem (alguém mexendo no meio: a próxima monta de novo).
+  if (antes && impressaoDaObra(cwd, configuracoes) === antes) {
+    try { fs.mkdirSync(path.dirname(marcaDaMontagem(cwd)), { recursive: true }); fs.writeFileSync(marcaDaMontagem(cwd), JSON.stringify({ impressao: antes, dist: estadoDoDist(cwd) }) + '\n') } catch { /* sem disco: monta de novo na próxima */ }
+  }
+  return { ok: true, pasta: path.join(cwd, 'dist') }
+}
+
+/** Abre as telas pedidas AO MESMO TEMPO (computador e celular) e devolve na ordem pedida: [{ valor } | { erro }]. */
+async function nasDuasTelas(tamanhos, fazer) {
+  const r = await Promise.allSettled(tamanhos.map((celular, i) => Promise.resolve().then(() => fazer(celular, i))))
+  return r.map((x) => (x.status === 'fulfilled' ? { valor: x.value } : { erro: x.reason }))
+}
+
+/** Nomes das pastas de relatório, um por tela, sempre diferentes e em ordem (o do celular é o mais recente, como era antes). */
+function carimbos(n, base = new Date()) {
+  return Array.from({ length: n }, (_, i) => new Date(base.getTime() + i).toISOString().replace(/[:.]/g, '-'))
 }
 
 function lerJson(p) { try { return JSON.parse(fs.readFileSync(p, 'utf8')) } catch { return null } }
@@ -177,19 +220,19 @@ function criarContasPadrao(papeis) {
   return criarContasDeTeste(papeis, { ref: refDaObra(RAIZ), token: process.env.SUPABASE_ACCESS_TOKEN })
 }
 
-async function vistoria(endereco, passos, { celular = false, navegador = acharNavegador(), criarContas = criarContasPadrao } = {}) {
+async function vistoria(endereco, passos, { celular = false, navegador = acharNavegador(), criarContas = criarContasPadrao, carimbo = null } = {}) {
   if (!navegador) throw Object.assign(new Error('Não achei o Edge nem o Chrome neste computador.'), { codigo: 'sem-navegador' })
   const papeis = papeisDosPassos(passos)
   let contas = null; let semConta = null
   if (papeis.length) { try { contas = await criarContas(papeis) } catch (e) { semConta = e.message } }
-  try { return await vistoriaComContas(endereco, passos, { celular, navegador, contas: contas ? contas.contas : {}, semConta }) } finally {
+  try { return await vistoriaComContas(endereco, passos, { celular, navegador, contas: contas ? contas.contas : {}, semConta, carimbo }) } finally {
     if (contas) { try { await contas.apagar() } catch { /* sobra marcada: o próximo teste apaga */ } }
   }
 }
 
-async function vistoriaComContas(endereco, passos, { celular, navegador, contas, semConta }) {
+async function vistoriaComContas(endereco, passos, { celular, navegador, contas, semConta, carimbo }) {
   const { cdp, fechar } = await abrir(navegador, { celular })
-  const pastaRel = path.join('.atlas', 'ao-vivo', new Date().toISOString().replace(/[:.]/g, '-'))
+  const pastaRel = path.join('.atlas', 'ao-vivo', carimbo || carimbos(1)[0])
   const pasta = path.join(RAIZ, pastaRel)
   fs.mkdirSync(pasta, { recursive: true })
   // Prints podem mostrar dados: nunca vão para o git (mesmo que a obra ainda não ignore .atlas/).
@@ -368,6 +411,7 @@ async function main(argv) {
     if (cfg.motivo === 'sem-banco') avisosDosPassos.push('SEM BANCO AINDA: esta obra ainda não foi colocada no ar, então o banco dela ainda não existe. As telas que pedem login não abrem neste teste; isso não é defeito do sistema. Confira essas telas pelo código e pelos testes automáticos e diga isso no resultado.')
     else if (cfg.motivo) avisosDosPassos.push('SEM O BANCO NESTE TESTE: não consegui ler as configurações do banco da obra neste computador. As telas que pedem login podem não abrir; isso não é defeito do sistema. Diga isso no resultado.')
     const m = montarObra(RAIZ, cfg.env)
+    if (m.reaproveitada) avisosDosPassos.push('Montagem reaproveitada: nenhum arquivo da obra mudou desde o último teste.')
     if (!m.ok) { console.log(`O sistema não montou: isso é defeito da obra, não do navegador. Fim da saída:\n${m.saida}`); process.exitCode = 1; return }
     try { servidor = await servirPasta(m.pasta); endereco = servidor.url } catch (e) { console.log(`Não consegui abrir o sistema neste computador: ${corta(e && e.message, 200)}`); process.exitCode = 1; return }
   }
@@ -384,11 +428,14 @@ async function main(argv) {
       if (!pronto) { console.log(`O sistema não respondeu em ${endereco} depois de 60 s. Use --local: ele monta e abre o sistema sozinho.`); process.exitCode = 1; return }
     }
     for (const a of avisosDosPassos) console.log(a)
-    for (const celular of tamanhos) {
-      try { console.log(resumo(await vistoria(endereco, passos, contasDaAmostra ? { celular, criarContas: contasDaAmostra } : { celular }))) } catch (e) { console.log(avisoDeNaoAbriu(e)); process.exitCode = 1; break }
+    // Computador e celular abrem juntos (Luiz, 07/12/2026): cada tela tem o seu navegador, as suas contas de teste e a sua pasta.
+    const pastas = carimbos(tamanhos.length)
+    const feitas = await nasDuasTelas(tamanhos, (celular, i) => vistoria(endereco, passos, { celular, carimbo: pastas[i], ...(contasDaAmostra ? { criarContas: contasDaAmostra } : {}) }))
+    for (const f of feitas) {
+      if (f.erro) { console.log(avisoDeNaoAbriu(f.erro)); process.exitCode = 1 } else console.log(resumo(f.valor))
     }
   } finally { if (servidor) servidor.sv.close() }
 }
 
 if (require.main === module) main(process.argv.slice(2))
-module.exports = { acharNavegador, vistoria, resumo, papeisDosPassos, avisoDeNaoAbriu, passoPerigoso, servirPasta, montarObra }
+module.exports = { acharNavegador, vistoria, resumo, papeisDosPassos, avisoDeNaoAbriu, passoPerigoso, servirPasta, montarObra, nasDuasTelas, carimbos, impressaoDaObra }
