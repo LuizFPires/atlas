@@ -1,0 +1,111 @@
+'use strict'
+// M96: a máquina da nuvem (.claude/hooks/nuvem-maquina.cjs) e as cópias do kit que precisam ficar iguais às do app.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const RAIZ = path.resolve(__dirname, '..', '..')
+const { rodar, montarPlugin, argsDaLinha } = require('../../.claude/hooks/nuvem-maquina.cjs')
+
+test('as cópias do kit estão em dia: estado da obra igual ao do app e as ferramentas iguais às da linha do computador', () => {
+  assert.equal(fs.readFileSync(path.join(RAIZ, '.claude/hooks/estado-obra.cjs'), 'utf8'), fs.readFileSync(path.join(RAIZ, 'app/adaptadores/estado-obra.cjs'), 'utf8'), 'rode: node scripts/gerar-kit-embutido.mjs')
+  const f = JSON.parse(fs.readFileSync(path.join(RAIZ, '.claude/hooks/nuvem-ferramentas.json'), 'utf8'))
+  const c = require('./construcao.cjs')
+  assert.equal(f.linha, c.FERRAMENTAS_LINHA, 'rode: node scripts/gerar-kit-embutido.mjs')
+  assert.equal(f.negadas, c.FERRAMENTAS_NEGADAS)
+  assert.deepEqual(f.semConfig, c.ARGS_SEM_CONFIG_DE_PROJETO)
+})
+
+test('montarPlugin: o kit vira plugin com os caminhos dos scripts apontando para ele e o hooks.json do canteiro', () => {
+  const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-kit-'))
+  fs.mkdirSync(path.join(kit, '.claude', 'skills', 'construir'), { recursive: true })
+  fs.mkdirSync(path.join(kit, '.claude', 'hooks'), { recursive: true })
+  fs.writeFileSync(path.join(kit, '.claude', 'skills', 'construir', 'SKILL.md'), 'Rode `node .claude/hooks/etapa.cjs` e leia .claude/skills/x.\n')
+  fs.writeFileSync(path.join(kit, '.claude', 'hooks', 'evento.cjs'), 'x')
+  const destino = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-pl-')), 'plugin')
+  montarPlugin(kit, destino)
+  const raiz = destino.split(path.sep).join('/')
+  assert.match(fs.readFileSync(path.join(destino, 'skills', 'construir', 'SKILL.md'), 'utf8'), new RegExp(`node "${raiz}/hooks/etapa.cjs"`))
+  assert.ok(fs.existsSync(path.join(destino, '.claude-plugin', 'plugin.json')))
+  assert.ok(JSON.parse(fs.readFileSync(path.join(destino, 'hooks', 'hooks.json'), 'utf8')).hooks.Stop)
+})
+
+test('argsDaLinha: mesmas regras do computador, com os scripts do kit pelo caminho exato e o plugin', () => {
+  const a = argsDaLinha('/tmp/p', { linha: 'Read,Bash(git status)', negadas: 'Bash(env)', semConfig: ['--setting-sources', 'user'] })
+  assert.deepEqual(a.slice(0, 6), ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits'])
+  assert.ok(a.includes('--setting-sources'))
+  assert.match(a[a.indexOf('--allowedTools') + 1], /^Read,Bash\(git status\),Bash\(node "\/tmp\/p\/hooks\/etapa\.cjs":\*\)/)
+  assert.equal(a[a.indexOf('--disallowedTools') + 1], 'Bash(env)')
+  assert.equal(a.at(-1), '/tmp/p')
+})
+
+/** Um servidor do Atlas falso, uma linha de produção falsa e um relógio que anda quando a máquina espera. */
+function montar({ pegar = { pega: true }, bater = () => ({ com_a_obra: true, devolver: false }), codigoLinha = 0, saidaLinha = '', terminaSozinha = true, envios = ['a'] } = {}) {
+  const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-kit-'))
+  fs.mkdirSync(path.join(kit, '.claude', 'hooks'), { recursive: true })
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-tmp-'))
+  const rotas = []; const comandos = []; const estado = []
+  let t = 0; let parada = false; let terminar
+  let ienvio = 0
+  const fimLinha = new Promise((r) => { terminar = r })
+  const d = {
+    api: 'https://api.test', chave: 'an_x', dir: '/repo', kitRaiz: kit, tmp, envBase: { PATH: '/bin' },
+    ferramentas: { linha: 'Read', negadas: 'Bash(env)', semConfig: [] },
+    buscar: async (url) => {
+      const rota = new URL(url).pathname
+      rotas.push(rota)
+      const r = rota.endsWith('/pegar') ? pegar : rota.endsWith('/bater') ? bater(t) : rota.endsWith('/token') ? { token: 'ghs_curta' } : { ok: true }
+      return { ok: true, status: 200, json: async () => r }
+    },
+    estado: { trazer: async (dir) => { estado.push(`trazer:${dir}`) }, guardar: async (dir, l) => { estado.push(`guardar:${dir}:${l}`) } },
+    rodar: async (cmd, args) => { comandos.push([cmd, ...args].join(' ')); if (args[0] === 'ls-remote') return { codigo: 0, saida: envios[Math.min(ienvio++, envios.length - 1)] }; return { codigo: 0, saida: '' } },
+    iniciarClaude: (args, op) => { comandos.push(`claude ${op.entrada}`); if (terminaSozinha) setImmediate(() => terminar({ codigo: codigoLinha, saida: saidaLinha })); return { parar: () => { parada = true; terminar({ codigo: null, saida: '' }) }, fim: fimLinha } },
+    esperar: async (ms) => { t += ms; await new Promise((r) => setImmediate(r)) },
+    agora: () => new Date(t), log: () => {},
+  }
+  return { d, rotas, comandos, estado, foiParada: () => parada, tmp }
+}
+
+test('com o computador trabalhando, a nuvem sai sem gastar nada', async () => {
+  const m = montar({ pegar: { pega: false, com: 'computador' } })
+  assert.deepEqual(await rodar(m.d), { motivo: 'computador' })
+  assert.deepEqual(m.rotas, ['/nuvem/maquina/vez/pegar'])
+  assert.equal(m.comandos.length, 0)
+})
+
+test('o caminho todo: pega a vez, liga o gh com a chave curta, traz o estado, roda /construir, guarda o estado e solta a vez', async () => {
+  const m = montar()
+  assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
+  assert.deepEqual(m.rotas, ['/nuvem/maquina/vez/pegar', '/nuvem/maquina/token', '/nuvem/maquina/vez/soltar'])
+  assert.deepEqual(m.comandos.slice(0, 3), ['gh auth setup-git', 'git checkout -q main', 'git pull -q --ff-only origin main'])
+  assert.ok(m.comandos.includes('claude /construir'))
+  assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
+  assert.match(fs.readFileSync(path.join(m.tmp, 'gh', 'hosts.yml'), 'utf8'), /oauth_token: ghs_curta/)
+})
+
+test('a cota do Claude acabou: o motivo é cota (o servidor dá a partida de novo quando renovar)', async () => {
+  const m = montar({ codigoLinha: 1, saidaLinha: 'Claude AI usage limit reached|1765220400' })
+  assert.deepEqual(await rodar(m.d), { motivo: 'cota' })
+  assert.equal(m.estado.at(-1), 'guardar:/repo:nuvem')
+})
+
+test('o computador pediu a obra de volta: espera o próximo envio ao GitHub (fim do passo), para, guarda e solta', async () => {
+  const m = montar({ terminaSozinha: false, bater: (t) => ({ com_a_obra: true, devolver: t >= 120_000 }), envios: ['a', 'a', 'a', 'b'] })
+  assert.deepEqual(await rodar(m.d), { motivo: 'devolveu' })
+  assert.equal(m.foiParada(), true)
+  assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
+  assert.equal(m.rotas.at(-1), '/nuvem/maquina/vez/soltar')
+})
+
+test('devolvendo sem nenhum envio: para no máximo em 10 minutos', async () => {
+  const m = montar({ terminaSozinha: false, bater: () => ({ com_a_obra: true, devolver: true }), envios: ['a'] })
+  assert.deepEqual(await rodar(m.d), { motivo: 'devolveu' })
+  assert.ok(m.rotas.filter((r) => r.endsWith('/bater')).length >= 10)
+})
+
+test('perdeu a vez (o servidor deu a obra ao computador): para na hora', async () => {
+  const m = montar({ terminaSozinha: false, bater: () => ({ com_a_obra: false }) })
+  assert.deepEqual(await rodar(m.d), { motivo: 'perdeu-a-vez' })
+  assert.equal(m.foiParada(), true)
+})

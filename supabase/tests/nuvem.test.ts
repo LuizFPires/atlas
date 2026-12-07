@@ -20,7 +20,7 @@ async function preparar(github?: { instalado?: boolean; appConfigurado?: boolean
     id: '123', nome: 'atlas-ia', chave: PEM_PKCS1,
     buscar: async (url: string) => { chamadasGithub.push(url); return new Response(github?.instalado ? JSON.stringify({ id: 99 }) : '{}', { status: github?.instalado ? 200 : 404 }) },
   }
-  const c = m.ctx({ nuvem, vez, githubApp: app })
+  const c = m.ctx({ nuvem, vez, githubApp: app, carregarKit: async () => [{ caminho: '.claude/agents/arquiteto.md', conteudo: '# Arquiteto' }, { caminho: '.claude/hooks/x.cjs', conteudo: 'module.exports = 1' }] })
   const pc = (rota: string, corpo: object = {}) =>
     tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
   const maquina = (rota: string, chave: string, corpo: object = {}) =>
@@ -114,5 +114,43 @@ describe('a máquina da nuvem (com a chave da nuvem)', () => {
     const { chave } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda' })).json()
     Object.assign(m.store.licencas[0], { tipo: 'cortesia', validade_em: new Date(m.deps.agora().getTime() - 1000) })
     expect((await maquina('/nuvem/maquina/vez/pegar', chave)).status).toBe(403)
+  })
+})
+
+describe('partida da máquina: o kit da obra e a chave curta do GitHub', () => {
+  it('entrega o kit com a marca do cliente (como o computador recebe) e registra a entrega', async () => {
+    const { pc, maquina, m } = await preparar({ instalado: true })
+    const { chave } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda' })).json()
+    const r = await maquina('/nuvem/maquina/kit', chave)
+    expect(r.status).toBe(200)
+    expect(r.headers.get('Cache-Control')).toBe('no-store')
+    const j = await r.json()
+    expect(j.arquivos.length).toBeGreaterThan(0)
+    expect(j.repo).toBe('ana/agenda')
+    expect(m.store.entregas.at(-1)).toMatchObject({ licenca_id: m.store.licencas[0].id, obra_id: j.obra_id })
+    expect(j.arquivos.every((f: { conteudo: string }) => f.conteudo.includes('Lei 9.609/98'))).toBe(true)
+  })
+  it('chave curta do GitHub: pede ao GitHub, só para o repositório da obra', async () => {
+    const m = await comDoisClientes()
+    const nuvem = criarCanalNuvemMemoria()
+    const pedidos: { url: string; corpo: string | null }[] = []
+    const app = { id: '123', nome: 'atlas-ia', chave: PEM_PKCS1, buscar: async (url: string, init?: RequestInit) => {
+      pedidos.push({ url, corpo: (init?.body as string) ?? null })
+      if (url.endsWith('/installation')) return new Response(JSON.stringify({ id: 99 }), { status: 200 })
+      return new Response(JSON.stringify({ token: 'ghs_curta', expires_at: '2026-12-07T13:00:00Z' }), { status: 201 })
+    } }
+    const c = m.ctx({ nuvem, vez: criarCanalVezMemoria(), githubApp: app })
+    const pc = (rota: string, corpo: object) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
+    const { chave } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda' })).json()
+    const r = await tratar(c, new Request('https://x.test/functions/v1/api/nuvem/maquina/token', { method: 'POST', headers: { 'X-Atlas-Nuvem': chave }, body: '{}' }))
+    expect(await r.json()).toEqual({ token: 'ghs_curta', expira_em: '2026-12-07T13:00:00Z' })
+    expect(pedidos[1].url).toBe('https://api.github.com/app/installations/99/access_tokens')
+    expect(JSON.parse(pedidos[1].corpo!)).toEqual({ repositories: ['agenda'] })
+  })
+  it('sem o app instalado no repositório: 409 explicando o que falta', async () => {
+    const { pc, maquina } = await preparar({ instalado: false })
+    const { chave } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda' })).json()
+    const r = await maquina('/nuvem/maquina/token', chave)
+    expect(r.status).toBe(409)
   })
 })

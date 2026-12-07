@@ -30,7 +30,7 @@ function tokenDaSaida(saida) {
 /** deps: { dados (pasta <userData>\nuvem), cofre, rodarClaude(args, opções), rodarGh(args, { entrada }), chamar(rota, corpo) (servidor do Atlas), agora } */
 const CHAVE_COFRE = 'atlas/claude-nuvem'
 
-function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, agora = () => new Date() }) {
+function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.env.ATLAS_API_URL, agora = () => new Date() }) {
   const arquivo = () => path.join(dados, 'config.json')
   const marca = (dir) => path.join(dir, '.atlas', 'nuvem.json')
 
@@ -40,6 +40,15 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, agora = () => 
       const escolha = ESCOLHAS.includes(j.escolha) ? j.escolha : null
       return { escolha, ligada: escolha === 'nuvem' }
     } catch { return { escolha: null, ligada: false } }
+  }
+
+  async function instalarWorkflow(repo) {
+    const { workflowDaNuvem, CAMINHO } = require('./nuvem-workflow.cjs')
+    const conteudo = Buffer.from(workflowDaNuvem(String(api || '').replace(/\/+$/, ''))).toString('base64')
+    const atual = await rodarGh(['api', `repos/${repo}/contents/${CAMINHO}`, '--jq', '.sha'], {})
+    const sha = atual && atual.codigo === 0 ? String(atual.saida || '').trim() : ''
+    const r = await rodarGh(['api', '-X', 'PUT', `repos/${repo}/contents/${CAMINHO}`, '-f', 'message=Atlas: partida da obra na nuvem', '-f', `content=${conteudo}`, ...(/^[0-9a-f]{40}$/.test(sha) ? ['-f', `sha=${sha}`] : [])], {})
+    if (!r || r.codigo !== 0) throw new Error('nuvem-github-recusou')
   }
 
   async function segredo(nome, repo, valor) {
@@ -82,7 +91,9 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, agora = () => 
       const r = await chamar('/nuvem/ligar', { repo })
       if (!r || typeof r.chave !== 'string' || !/^an_[0-9a-f]{64}$/.test(r.chave)) throw new Error('servidor-indisponivel')
       await segredo('ATLAS_NUVEM_CHAVE', repo, r.chave)
-      // 3. A marca na obra (sem segredo).
+      // 3. A partida: o arquivo do GitHub Actions (sem segredo e sem as instruções dos agentes), pelo próprio GitHub.
+      await instalarWorkflow(repo)
+      // 4. A marca na obra (sem segredo).
       fs.mkdirSync(path.join(dir, '.atlas'), { recursive: true })
       fs.writeFileSync(marca(dir), JSON.stringify({ versao: 1, repo, obra_id: r.obra_id, ligadaEm: agora().toISOString() }) + '\n')
       return { ok: true, instalar_url: typeof r.instalar_url === 'string' && r.instalar_url.startsWith('https://github.com/apps/') ? r.instalar_url : null }
