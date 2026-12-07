@@ -82,3 +82,18 @@ test('o resumo é curto, com a marca [máquina] no que ela sabe reconferir, e di
 test('coluna de ligação criada depois, com "alter table … add column … references", também conta', () => {
   assert.deepEqual(ligacoesSemIndice([{ arquivo: '1.sql', sql: 'alter table public.licencas\n  add column conta_id uuid references contas(id),\n  add column nota text;\ncreate index on outra (x);' }]), ['licencas.conta_id'])
 })
+
+// Revisão geral (Luiz, 07/12/2026): o sistema inteiro, sem base. "--tudo" compara com a obra vazia: todo o código conta.
+test('--tudo: confere o sistema inteiro (todo o código entra, não só a última mudança)', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const { execFileSync } = require('node:child_process')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dz-tudo-'))
+  const g = (...a) => execFileSync('git', ['-c', 'user.email=a@a', '-c', 'user.name=a', ...a], { cwd: dir })
+  g('init', '-q')
+  fs.mkdirSync(path.join(dir, 'src'))
+  fs.writeFileSync(path.join(dir, 'src', 'Lista.tsx'), "const { data } = await supabase.from('produtos').select('*')\n")
+  g('add', '.'); g('commit', '-qm', 'antigo')
+  fs.writeFileSync(path.join(dir, 'README.md'), 'oi\n')
+  g('add', '.'); g('commit', '-qm', 'novo')
+  const out = execFileSync(process.execPath, [path.join(__dirname, '..', '..', '.claude', 'hooks', 'desempenho-auto.cjs'), '--tudo'], { cwd: dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir } })
+  assert.match(out, /src\/Lista\.tsx/)
+})

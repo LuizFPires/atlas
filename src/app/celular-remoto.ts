@@ -8,6 +8,7 @@
 //  - Toda falha vira resposta 'erro' com frase de leigo; a fila nunca trava.
 //  - Nada de caminho, código ou segredo sai daqui: o status leva só nome, etapa, % e uma frase.
 import { MAX_DOC_CELULAR, montarNavegavel, type PontePrototipo, type TelaDesenhada } from './ponte-prototipo'
+import type { EstadoRevisao, PonteRevisao } from './ponte-revisao'
 import type { EntradaEstilo, EstiloProposto, PonteEstilo } from './ponte-estilo'
 import type { NomeProposto, PonteBatismo } from './ponte-batismo'
 import type { ModoObra, PonteConstrucao, PonteModoObra } from './ponte-construcao'
@@ -39,7 +40,7 @@ export interface TravaEnvio { obra_id: string; obra_nome: string; tipo: 'parada'
 const SEM_CAUSA_AJUDA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
 const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', 'retomada']
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
-  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto'] as const
+  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
 export type FaseProjeto = 'na_fila' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
 
@@ -148,6 +149,8 @@ export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   mudanca?: MudancaCelular | null
   /** Como a obra anda: sozinha (auto) ou parando no fim de cada etapa (passo). */
   modo?: 'auto' | 'passo'
+  /** Revisão geral (07/12/2026): situação, avanço e o último resultado (texto curto, para caber). */
+  revisao?: EstadoRevisao | null
 }
 
 
@@ -181,6 +184,8 @@ export interface PontesRemoto {
   travas?: Pick<PonteTravas, 'deixarPublico'>
   noAr?: PonteNoAr
   posobra?: PontePosObra
+  /** Revisão geral (07/12/2026). */
+  revisao?: PonteRevisao
   licenca?: PonteLicenca
   cota?: PonteCota
   tampa?: PonteTampa
@@ -198,7 +203,7 @@ const OCUPADO: Record<TipoPedido, string> = {
   testar: 'Começando o teste da ideia', entrevistar: 'Entrevistando um agente',
   aprovar_etapa: 'Seguindo para a próxima etapa', decidir: 'Seguindo com a sua escolha', ajuda: 'A Ajuda do Atlas está respondendo',
   ligar_conta: 'Ligando a conta', chave_conta: 'Guardando a chave no cofre', ocorrencia: 'Resolvendo o que a obra pediu', trava: 'Deixando o projeto público',
-  app_pronto: 'Montando o app pronto', publicar: 'Colocando no ar', mudanca: 'Cuidando da mudança', teste_pausa: 'Pausando o teste da ideia', repetir: 'Tentando de novo', modo: 'Mudando o jeito de acompanhar', atualizar: 'Atualizando o Atlas',
+  app_pronto: 'Montando o app pronto', publicar: 'Colocando no ar', mudanca: 'Cuidando da mudança', teste_pausa: 'Pausando o teste da ideia', repetir: 'Tentando de novo', modo: 'Mudando o jeito de acompanhar', atualizar: 'Atualizando o Atlas', revisao_geral: 'Cuidando da revisão geral',
 }
 const NAO_CONHECE = 'Essa obra não está neste notebook. Abra o Atlas no computador onde ela foi criada.'
 const SEM_TESTE = 'Este notebook ainda não tem o teste da ideia. Atualize o Atlas no computador.'
@@ -619,6 +624,20 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         await publicarStatus(true)
         return `O app ${nome} está pronto no notebook. O próximo passo é colocar no ar.`
       }
+      // Revisão geral (Luiz, 07/12/2026): começar, consertar os escolhidos (ou todos) e "Agora não", pelo celular.
+      case 'revisao_geral': {
+        if (!p.revisao) throw new ErroLeigo(ATUALIZE)
+        const acao = ped.dados.acao
+        if (acao !== 'iniciar' && acao !== 'consertar' && acao !== 'dispensar') throw new ErroLeigo('Esse pedido da revisão geral não existe.')
+        const o = await ligadaOuPasta(ped.obra_id)
+        if (acao === 'dispensar') { await p.revisao.dispensar(o.pasta); return publicarStatus(true) }
+        if (acao === 'iniciar') { await p.revisao.iniciar(o.pasta); await publicarStatus(true); return 'Combinado. Os especialistas começaram a conferir o sistema inteiro; o resultado aparece aqui.' }
+        const ids = ped.dados.ids === 'todos' ? 'todos' : Array.isArray(ped.dados.ids) && ped.dados.ids.length > 0 && ped.dados.ids.length <= 12 && ped.dados.ids.every((x: unknown) => typeof x === 'string' && /^r\d{1,2}$/.test(x)) ? ped.dados.ids as string[] : null
+        if (!ids) throw new ErroLeigo('Escolha o que consertar na lista da revisão.')
+        await p.revisao.consertar(o.pasta, ids)
+        await publicarStatus(true)
+        return 'Combinado. O conserto entrou na obra como uma etapa; você acompanha por aqui.'
+      }
       case 'atualizar': {
         if (!p.atualizacao) throw new ErroLeigo(ATUALIZE)
         if (!(await p.atualizacao.pronta().catch(() => null))) throw new ErroLeigo('A versão nova ainda está chegando no notebook. Tente de novo em alguns minutos.')
@@ -688,6 +707,10 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const noar = await noArDaObra(pasta, nome, pronta).catch(() => null)
     if (noar) x.noar = noar
     if ((pronta || noar) && p.posobra) x.mudanca = await mudancaDaObra(id, pasta).catch(() => null)
+    if (p.revisao) {
+      const r = await p.revisao.estado(pasta).catch(() => null)
+      if (r) x.revisao = r.ultima ? { ...r, ultima: { ...r.ultima, achados: r.ultima.achados.map((a) => ({ ...a, explica: a.explica.slice(0, 160), ...(a.onde ? { onde: a.onde.slice(0, 80) } : {}) })) } } : r
+    }
     return x
   }
   async function noArDaObra(pasta: string, nome: string, pronta: boolean): Promise<NoArCelular | null> {

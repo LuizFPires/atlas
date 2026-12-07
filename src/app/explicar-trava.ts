@@ -59,6 +59,11 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'nao-sei': { houve: 'O Claude não conseguiu entender essa parte com segurança.', fazer: 'Conte com outras palavras ou mande mais um exemplo.' },
 
   // Linha de produção (construção)
+  // Revisão geral (07/12/2026)
+  'revisao-em-andamento': { houve: 'A revisão geral desta obra já está rodando.', fazer: 'Espere ela terminar: o resultado aparece aqui, com o que consertar.' },
+  'revisao-em-dia': { houve: 'Nada mudou no sistema desde a última revisão geral.', fazer: 'Não precisa revisar de novo. Veja o resultado da última; depois de uma mudança, o botão volta.' },
+  'revisao-sem-achado': { houve: 'Esse ponto não está na lista da última revisão geral.', fazer: 'Abra o resultado de novo e escolha o que consertar na lista.' },
+  'revisao-sem-resultado': { houve: 'Esta obra ainda não tem o resultado de uma revisão geral.', fazer: 'Toque em "Fazer a revisão geral" e espere os especialistas terminarem.' },
   'ja-rodando': { houve: 'Outra obra está trabalhando agora neste computador (o Claude trabalha uma obra de cada vez).', fazer: 'Espere ela terminar ou mude a vez no Canteiro de obras. O Atlas retoma sozinho.' },
   'outra-obra-trabalhando': { houve: 'Outra obra está trabalhando agora neste computador (o Claude trabalha uma obra de cada vez).', fazer: 'Escolha se esta obra entra na fila ou passa na frente.' },
   'ja-iniciada': { houve: 'Esta obra já começou a ser construída.', fazer: 'Acompanhe pelo Canteiro de obras.' },

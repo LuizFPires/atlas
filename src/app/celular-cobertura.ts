@@ -73,6 +73,8 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:politica:analise': { excecao: '"Acha que é engano? Explique" vai para a equipe do Atlas com o texto do dono; fica no computador, onde o bloqueio aparece com o motivo.' },
   'atlas:politica:situacao': { mostra: 'mudança bloqueada aparece no cartão de mudança' },
   'atlas:batismo:sugerir': { celular: ['aprovar_telas'] }, 'atlas:batismo:batizar': { celular: ['nome'] }, 'atlas:nomes:conferir': { sozinho: 'confere nomes livres ao sugerir' },
+  // Revisão geral (Luiz, 07/12/2026): começar, consertar e "Agora não" também pelo celular; o resultado vai no momento da obra.
+  'atlas:revisao:estado': { mostra: 'momento.revisao' }, 'atlas:revisao:iniciar': { celular: ['revisao_geral'] }, 'atlas:revisao:consertar': { celular: ['revisao_geral'] }, 'atlas:revisao:dispensar': { celular: ['revisao_geral'] },
   'atlas:posobra:entender': { celular: ['mudanca'] }, 'atlas:posobra:executar': { celular: ['mudanca'] }, 'atlas:posobra:historico': { mostra: 'momento.mudanca' },
   'atlas:posobra:revisoes': { mostra: 'momento.mudanca' }, 'atlas:posobra:cancelar': { celular: ['mudanca'] }, 'atlas:posobra:comoFicou': { celular: ['mudanca'] }, 'atlas:posobra:descartar': { celular: ['mudanca'] }, 'atlas:posobra:previa': { celular: ['mudanca'] }, 'atlas:posobra:previaPendente': { mostra: 'momento.mudanca' }, 'atlas:posobra:descartarPrevia': { celular: ['mudanca'] }, 'atlas:posobra:naoFicou': { celular: ['mudanca'] }, 'atlas:posobra:publicarAgora': { celular: ['publicar'] },
   'atlas:testar:listar': { mostra: 'resumo do teste' }, 'atlas:testar:iniciar': { celular: ['testar'] }, 'atlas:testar:estado': { mostra: 'resumo do teste' },

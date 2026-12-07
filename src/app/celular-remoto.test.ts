@@ -770,3 +770,48 @@ describe('o momento sempre cabe no limite do servidor', () => {
     expect(momentoQueCabe(pequeno)).toEqual(pequeno)
   })
 })
+
+// Revisão geral pelo celular (Luiz, 07/12/2026: protótipo aprovado nas telas do celular).
+describe('revisão geral pelo celular', () => {
+  async function comRevisao(fila: PedidoRemoto[][] = [], inicial?: Partial<import('./ponte-revisao').EstadoRevisao>) {
+    const m = montar(fila)
+    const momentos: Array<{ obra: string; m: MomentoCelular }> = []
+    m.canal.momento = async (obra, x) => { momentos.push({ obra, m: structuredClone(x) }) }
+    const { criarRevisaoFixture } = await import('./ponte-revisao')
+    const revisao = criarRevisaoFixture(inicial)
+    const pasta = (await m.pontes.obras.criarSubpasta('barbearia')).pasta
+    const ex = criarExecutorRemoto({ ...m.pontes, revisao }, m.canal, m.memoria)
+    return { ...m, ex, momentos, revisao, pasta }
+  }
+
+  test('"Fazer a revisão geral", "Consertar" e "Agora não" pelo celular chegam ao notebook', async () => {
+    const id = (n: number) => String(n).repeat(32)
+    const t = await comRevisao([[
+      pedido({ id: id(1), tipo: 'revisao_geral', obra_id: 'barbearia', dados: { acao: 'dispensar' } }),
+      pedido({ id: id(2), tipo: 'revisao_geral', obra_id: 'barbearia', dados: { acao: 'iniciar' } }),
+      pedido({ id: id(3), tipo: 'revisao_geral', obra_id: 'barbearia', dados: { acao: 'consertar', ids: ['r1', 'r2'] } }),
+      pedido({ id: id(4), tipo: 'revisao_geral', obra_id: 'barbearia', dados: { acao: 'consertar', ids: 'todos' } }),
+    ]])
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.revisao.chamadas).toEqual([`dispensar:${t.pasta}`, `iniciar:${t.pasta}`, `consertar:${t.pasta}:r1,r2`, `consertar:${t.pasta}:todos`])
+    expect(t.respostas.every((r) => r.estado === 'feito')).toBe(true)
+  })
+
+  test('ação que não existe ou ids estranhos são recusados sem chamar nada', async () => {
+    const t = await comRevisao([[pedido({ tipo: 'revisao_geral', obra_id: 'barbearia', dados: { acao: 'apagar' } }), pedido({ id: 'b'.repeat(32), tipo: 'revisao_geral', obra_id: 'barbearia', dados: { acao: 'consertar', ids: ['../x'] } })]])
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.revisao.chamadas).toEqual([])
+    expect(t.respostas.map((r) => r.estado)).toEqual(['erro', 'erro'])
+  })
+
+  test('o momento da obra leva a revisão: situação, avanço, achados (texto curto) e o convite', async () => {
+    const { RESULTADO_EXEMPLO } = await import('./ponte-revisao')
+    const t = await comRevisao([], { situacao: 'pronta', ultima: RESULTADO_EXEMPLO, mudancasDesde: 2, convite: false })
+    await t.ex.publicarStatus()
+    const r = t.momentos.at(-1)!.m.revisao!
+    expect(r.situacao).toBe('pronta')
+    expect(r.mudancasDesde).toBe(2)
+    expect(r.ultima!.achados.map((a) => a.id)).toEqual(['r1', 'r2', 'r3'])
+    expect(r.ultima!.achados.every((a) => a.explica.length <= 160)).toBe(true)
+  })
+})

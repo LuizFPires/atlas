@@ -19,6 +19,9 @@ Milestone, base, branch, PR, itens, a tela do protótipo (se houver) e a `Confer
 
 **Reconferência** (a entrada começa com `Reconferir`): confira **só** os achados listados, no diff do commit de correção (`git show --stat <hash>` e os arquivos citados). Não refaça a revisão inteira nem procure achados novos fora desses arquivos. Responda no mesmo formato.
 
+
+**Revisão geral** (a entrada começa com `Revisão geral`): o dono pediu uma conferência do sistema **inteiro**, não de uma etapa. Não há diff: rode os testes e o build uma vez, confira cada regra de `regras.md` contra o código e as telas de `telas.md` contra o protótipo. Mesma régua e mesmo formato; em cada achado diga a gravidade (`alto`, `medio`, `baixo`, `aparencia`) e, em uma frase sem termo técnico, o que o dono ou o cliente dele veria.
+
 ## Vistoria
 1. **Revisão do código** (somente leitura): bugs, tratamento de erro, migrations, testes que faltam, regras do CLAUDE.md. Confira cada achado antes de reportar. Ataque, vazamento de dados, permissões e isolamento entre clientes são do `seguranca`, que revisa a mesma etapa ao seu lado: não repita o trabalho dele (se esbarrar em algo grave, aponte em uma linha e siga).
 2. **Comportamento real**: a conferência automática do PR já montou o sistema e rodou todos os testes; não rode de novo `npm test` inteiro nem `npm run build` só para repetir o que ela provou (rode um teste específico quando precisar tirar uma dúvida). Gaste o seu tempo no que ela não vê: as regras nos limites (valor zero, vazio, repetido, fora de ordem), as mensagens de erro e o que cada papel pode e não pode, lendo o código e rodando o teste específico. A tela você vê pelo comando de "Tela de verdade"; não ligue servidor por conta própria (`npm run dev` fica preso e trava a etapa). Use só dados de teste e nenhum efeito externo fora do escopo.

@@ -11,6 +11,7 @@ import type { PonteEstilo } from './ponte-estilo'
 import type { PontePrototipo } from './ponte-prototipo'
 import type { PonteBatismo, PonteNomes } from './ponte-batismo'
 import type { PontePosObra } from './ponte-posobra'
+import type { PonteRevisao } from './ponte-revisao'
 import type { PonteRetomar } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteOcorrencias } from './ponte-ocorrencia'
@@ -79,6 +80,8 @@ export interface PonteDesktop {
   batismo?: PonteBatismo
   nomes?: PonteNomes
   posobra?: PontePosObra
+  /** Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro. */
+  revisao?: PonteRevisao
   cota?: PonteCota
   ocorrencias?: PonteOcorrencias
   celular?: PonteCelular

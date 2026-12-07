@@ -9,7 +9,7 @@ import { type ArmazemPrototipos, guardarTelasDoProjeto } from './prototipo-link.
 import { ErroRegra, type Deps } from './tipos.ts'
 import { motivoDaLicenca, verificar } from './verificar.ts'
 
-export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto'] as const
+export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO)[number]
 export const FASES = ['na_fila', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro'] as const
 export type FaseProjeto = (typeof FASES)[number]
@@ -238,6 +238,14 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       const nome = limparTexto(dados.nome, 60)
       if (!['barbearia', 'restaurante', 'mercearia', 'academia'].includes(dados.segmento as string) || !nome) throw invalido()
       return { segmento: dados.segmento, nome }
+    }
+    // Revisão geral (07/12/2026): começar, consertar os escolhidos (ids da lista ou "todos") e "Agora não".
+    case 'revisao_geral': {
+      if (dados.acao === 'iniciar' || dados.acao === 'dispensar') return { acao: dados.acao }
+      if (dados.acao !== 'consertar') throw invalido()
+      if (dados.ids === 'todos') return { acao: 'consertar', ids: 'todos' }
+      if (!Array.isArray(dados.ids) || dados.ids.length === 0 || dados.ids.length > 12 || !dados.ids.every((x) => typeof x === 'string' && /^r\d{1,2}$/.test(x))) throw invalido()
+      return { acao: 'consertar', ids: dados.ids }
     }
     // O último pedido desta obra deu erro: o notebook roda ele de novo.
     case 'repetir': return {}

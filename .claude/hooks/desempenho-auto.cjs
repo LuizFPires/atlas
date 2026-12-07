@@ -4,6 +4,7 @@
 // é busca por regra fixa: ligação entre tabelas sem índice, consulta que traz tudo, lista sem limite, consulta dentro de repetição.
 // Também diz se o engenheiro de desempenho precisa entrar nesta etapa, pelo que ela FAZ (e não pelo nome do arquivo).
 // Uso: node .claude/hooks/desempenho-auto.cjs <base>      (ex.: main)
+//      node .claude/hooks/desempenho-auto.cjs --tudo     (revisão geral: o sistema inteiro)
 //   desempenho-auto: limpo. engenheiro: não precisa
 //   desempenho-auto: 3 pontos. engenheiro: precisa
 //   - [máquina] …   → a máquina sabe reconferir sozinha depois do conserto
@@ -168,8 +169,10 @@ function medirPacote(cwd) {
 
 function conferirPasta(cwd, base) {
   const git = (args) => cp.execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 30000, maxBuffer: 30_000_000 })
-  const diff = git(['diff', '-U0', `${base}...HEAD`])
-  const arquivos = git(['diff', '--name-only', `${base}...HEAD`]).split(/\r?\n/).filter(Boolean)
+  // Revisão geral (07/12/2026): "--tudo" compara com a árvore vazia do git, então o sistema inteiro entra.
+  const faixa = base === '--tudo' ? ['4b825dc642cb6eb9a060e54bf8d69288fbee4904', 'HEAD'] : [`${base}...HEAD`]
+  const diff = git(['diff', '-U0', ...faixa])
+  const arquivos = git(['diff', '--name-only', ...faixa]).split(/\r?\n/).filter(Boolean)
   let sqls = []
   try { const dir = path.join(cwd, 'supabase', 'migrations'); sqls = fs.readdirSync(dir).filter((f) => /^[\w.-]+\.sql$/.test(f)).sort().map((f) => ({ arquivo: f, sql: fs.readFileSync(path.join(dir, f), 'utf8').slice(0, 1_000_000) })) } catch { sqls = [] }
   const tamanhos = arquivos.map((a) => { try { return { arquivo: a, bytes: fs.statSync(path.join(cwd, a)).size } } catch { return null } }).filter(Boolean)
@@ -195,7 +198,7 @@ function conferirPasta(cwd, base) {
 
 if (require.main === module) {
   const base = process.argv[2]
-  if (!base || !/^[\w./-]{1,100}$/.test(base) || base.includes('..')) { console.log('desempenho-auto: diga a base (ex.: node .claude/hooks/desempenho-auto.cjs main)'); process.exitCode = 2 } else {
+  if (!base || (base !== '--tudo' && (!/^[\w./-]{1,100}$/.test(base) || base.includes('..')))) { console.log('desempenho-auto: diga a base (ex.: node .claude/hooks/desempenho-auto.cjs main)'); process.exitCode = 2 } else {
     try { console.log(resumo(conferirPasta(process.env.CLAUDE_PROJECT_DIR || process.cwd(), base))) } catch (e) {
       console.log(`desempenho-auto: não consegui conferir (${String((e && e.message) || e).split('\n')[0].slice(0, 160)}). engenheiro: precisa`); process.exitCode = 1
     }

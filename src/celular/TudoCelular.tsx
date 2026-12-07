@@ -6,6 +6,7 @@
 //  - Colocar no ar / publicar a versão nova / corrigir a vistoria;
 //  - Pedir mudança depois de pronta (o Atlas explica antes, você dá o OK) e publicar ou descartar o que ficou pronto.
 // Nada aqui faz o trabalho: o celular deixa o pedido e o notebook faz, com o Claude do cliente.
+import { fraseDoResultado, resumoRevisao, type EstadoRevisao, type ResultadoRevisao } from '../app/ponte-revisao'
 import { useEffect, useId, useState } from 'react'
 import { Icone } from '../ui/Icone'
 import { useVoz } from '../ui'
@@ -566,3 +567,74 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto
     </section>
   )
 }
+
+// ── Revisão geral (Luiz, 07/12/2026: protótipo aprovado nas telas do celular, com a revisão permanente) ──
+export function CartaoRevisao({ revisao: r, ligado, pedir, agora = new Date() }: { revisao: EstadoRevisao; ligado: boolean; pedir: Pedir; agora?: Date }) {
+  const { indo, fazer, avisos } = useEnviar(pedir, ligado)
+  const [vendo, setVendo] = useState(false)
+  const iniciar = () => fazer('revisao_geral', { acao: 'iniciar' }, 'Pedido enviado: os especialistas começam a conferir.')
+  if (r.situacao === 'nunca' && r.convite) {
+    return (
+      <section className="cel-cartao cel-cartao--sel cel-linha" aria-label="Revisão geral" style={{ flexDirection: 'column', gap: 10 }}>
+        <span className="cel-linha" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><span className="cel-bolinha"><Icone nome="lupa" /></span><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><span className="cel-forte">Revisão geral</span><span className="cel-sub">O Atlas ficou mais exigente desde que este sistema foi construído.</span></span></span>
+        <span className="cel-texto">Quer que os especialistas do Atlas confiram o seu sistema inteiro, do começo ao fim? Eles só olham e testam. Nada muda sem você aprovar.</span>
+        <span className="cel-sub">Leva de 20 a 40 minutos e usa a sua cota do Claude. Pode sair desta tela: o Atlas avisa quando terminar.</span>
+        <button type="button" className="cel-botao" disabled={indo} onClick={() => void iniciar()}>Fazer a revisão geral</button>
+        <button type="button" className="cel-link cel-link--centro" disabled={indo} onClick={() => void fazer('revisao_geral', { acao: 'dispensar' }, 'Combinado: a revisão fica guardada aqui para quando você quiser.')}>Agora não</button>
+        {avisos}
+      </section>
+    )
+  }
+  const emDia = r.situacao === 'em-dia'
+  return (
+    <section className="cel-cartao cel-linha" aria-label="Revisão geral" style={{ flexDirection: 'column', gap: 10 }}>
+      <span className="cel-linha" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <span className="cel-bolinha"><Icone nome={emDia ? 'check' : 'lupa'} /></span>
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><span className="cel-forte">{emDia ? 'Revisão geral em dia' : 'Revisão geral'}</span><span className="cel-sub">{resumoRevisao(r, agora)}</span></span>
+      </span>
+      {emDia && <span className="cel-sub">O sistema é o mesmo que os especialistas já conferiram. Não precisa gastar a sua cota de novo.</span>}
+      {r.situacao === 'revisando' && <>
+        <span className="cel-barra" role="progressbar" aria-label="Avanço da revisão geral" aria-valuenow={r.pct ?? 0} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${r.pct ?? 0}%` }} /></span>
+        <ul className="cel-passos" aria-label="Passos da revisão">{(r.passos ?? []).map((p) => <li key={p.nome} data-feito={p.feito ? 'sim' : 'nao'}><Icone nome={p.feito ? 'check' : 'relogio'} tamanho={16} />{p.nome}</li>)}</ul>
+        <span className="cel-sub">O seu sistema continua no ar, igual. A revisão só lê e testa.</span>
+      </>}
+      {r.conserto && <span className="cel-sub">O conserto está na obra (pedido {r.conserto.pedido}). Você acompanha pelas notícias da obra.</span>}
+      {r.ultima && r.situacao !== 'revisando' && <button type="button" className="cel-botao cel-botao--sec" onClick={() => setVendo(true)}>Ver o resultado</button>}
+      {(r.situacao === 'nunca' || r.situacao === 'pronta') && <button type="button" className={r.ultima ? 'cel-link cel-link--centro' : 'cel-botao'} disabled={indo} onClick={() => void iniciar()}>Fazer a revisão geral</button>}
+      {avisos}
+      {vendo && r.ultima && <FolhaRevisao r={r.ultima} indo={indo} onFechar={() => setVendo(false)} consertar={(ids) => fazer('revisao_geral', { acao: 'consertar', ids }, 'Pedido enviado: o conserto entra na obra como uma etapa.')} />}
+    </section>
+  )
+}
+
+function FolhaRevisao({ r, indo, onFechar, consertar }: { r: ResultadoRevisao; indo: boolean; onFechar: () => void; consertar: (ids: string[] | 'todos') => Promise<void> }) {
+  const [escolhendo, setEscolhendo] = useState(false)
+  const [marcados, setMarcados] = useState<string[]>([])
+  return (
+    <div className="cel-folha" role="dialog" aria-label="Resultado da revisão geral">
+      <div className="cel-folha__fundo" onClick={onFechar} />
+      <div className="cel-folha__in">
+        <span className="cel-folha__alca" aria-hidden="true" />
+        <div className="cel-folha__topo"><span className="cel-rotulo">Resultado da revisão geral</span><button type="button" className="cel-voltar" aria-label="Fechar o resultado" onClick={onFechar}>✕</button></div>
+        <div className="cel-folha__chat">
+          <p className="cel-texto">{fraseDoResultado(r)}</p>
+          {r.achados.map((a) => (
+            <div key={a.id} className="cel-cartao cel-achado">
+              {escolhendo
+                ? <label className="cel-achado__escolha"><input type="checkbox" checked={marcados.includes(a.id)} onChange={(e) => setMarcados((m) => e.target.checked ? [...m, a.id] : m.filter((x) => x !== a.id))} /><span><b>{a.titulo}</b></span></label>
+                : <span className="cel-forte">{a.titulo}</span>}
+              <span className={`cel-selo ${a.classe === 'consertar' ? 'cel-selo--consertar' : 'cel-selo--melhorar'}`}>{a.classe === 'consertar' ? 'CONSERTAR' : 'MELHORAR'}</span>
+              <span className="cel-sub">{a.explica}</span>
+            </div>
+          ))}
+          {r.certo.length > 0 && <div className="cel-cartao"><span className="cel-rotulo">Conferido e certo</span><span className="cel-sub">{r.certo.join(' · ')}</span></div>}
+        </div>
+        {r.achados.length > 0 && (escolhendo
+          ? <button type="button" className="cel-botao" disabled={indo || marcados.length === 0} onClick={() => void consertar(marcados)}>Consertar os escolhidos</button>
+          : <button type="button" className="cel-botao cel-botao--sec" onClick={() => setEscolhendo(true)}>Escolher o que consertar</button>)}
+        {r.achados.length > 0 && <button type="button" className="cel-botao" disabled={indo} onClick={() => void consertar('todos')}>Consertar tudo</button>}
+      </div>
+    </div>
+  )
+}
+
