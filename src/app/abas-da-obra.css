@@ -17,3 +17,7 @@
 }
 .at-abobra__pto { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 3px rgb(198 241 53 / 0.2); vertical-align: middle; }
 .at-abobra__aba--on .at-abobra__pto { background: var(--on-lime); box-shadow: none; }
+
+/* Opção A (07/12/2026): o caminho para as partes que deixaram de ser aba (Testar a ideia, Cronograma, Desempenho). */
+.at-abobra__sub { all: unset; cursor: pointer; display: inline-flex; align-items: center; margin: -6px 0 14px; font: 600 14px var(--font-text); color: var(--lime); }
+.at-abobra__sub:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: 4px; }

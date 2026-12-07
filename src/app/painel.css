@@ -255,3 +255,45 @@
 
 .at-pn__proj-sup { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin-left: 8px; border-radius: 10px; border: 1px solid var(--aviso, #E0A93B); color: var(--aviso-txt, #E0A93B); font: 600 11px var(--font-text); font-style: normal; white-space: nowrap; }
 .at-pn__proj-sup-nota { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--aviso, #E0A93B); font-size: 14px; }
+
+/* ===== Opção A (Luiz, 07/12/2026, 06h41): prédio e diário à esquerda; coluna da direita com o que precisa do dono, a
+   situação e o que ele pode fazer. Nada solto no topo; a frase do momento mora na coluna (não mais por cima do prédio). ===== */
+.at-pn__grade { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+.at-pn__esq { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.at-pn .at-pn__grade .at-pn__palco { height: clamp(340px, calc(100vh - 330px), 640px); }
+.at-pn__lado { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.at-pn__precisa { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #2A2312; border: 1px solid #E0A93B; font-size: 14px; color: var(--text); }
+.at-pn__precisa-cab { display: flex; align-items: center; gap: 10px; color: #E0A93B; }
+.at-pn__precisa-cab b { color: var(--text); font-size: 15px; }
+.at-pn__precisa-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.at-pn__lado .at-pn__faixa { flex-wrap: wrap; align-items: flex-start; }
+.at-pn__lado .at-pn__faixa-acoes { flex-wrap: wrap; }
+.at-pn__lado .at-pn__faixa--compacta > .at-pn__faixa-acoes { flex-basis: 100%; }
+.at-pn__lado .at-pn__btn { height: 38px; padding: 0 14px; font-size: 13.5px; border-radius: 10px; }
+.at-pn__acoes-a { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.at-pn__acao { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-b); color: var(--text); }
+.at-pn__acao:hover { border-color: var(--lime); }
+.at-pn__acao:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.at-pn__acao > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.at-pn__acao b { font-size: 14.5px; }
+.at-pn__acao small { font-size: 12.5px; color: var(--mute); }
+.at-pn__acao > svg { color: var(--mute); flex: none; }
+.at-pn__acao-bola { flex: none; width: 34px; height: 34px; border-radius: 17px; background: var(--lime); color: var(--on-lime); display: grid; place-items: center; }
+.at-pn__discreto { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 2px 4px; }
+.at-pn__discreto button { all: unset; cursor: pointer; font-size: 13.5px; color: var(--mute); }
+.at-pn__discreto button:hover, .at-pn__discreto button:focus-visible { color: var(--text); text-decoration: underline; }
+.at-pn__modo--a { padding: 10px 14px; border-radius: 14px; gap: 8px 10px; }
+.at-pn__modo--a .at-pn__modo-sub { flex-basis: 100%; font-size: 12.5px; }
+.at-pn__diario { display: flex; flex-direction: column; padding: 12px 18px; border-radius: 18px; background: var(--card); border: 1px solid var(--card-b); }
+.at-pn__diario-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 6px; }
+.at-pn__diario-links { display: flex; gap: 14px; flex-wrap: wrap; }
+.at-pn__diario-links button { all: unset; cursor: pointer; font: 600 13px var(--font-text); color: var(--lime); }
+.at-pn__diario-links button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: 4px; }
+.at-pn__diario-linha { font-size: 13.5px; color: var(--text); padding: 7px 0; border-top: 1px solid var(--line); }
+.at-pn__diario-linha:first-of-type { border-top: 0; }
+.at-pn__diario-hora { font-family: var(--font-mono); color: var(--mute); margin-right: 10px; }
+.at-pn__diario-vazio { font-size: 13.5px; color: var(--mute); padding: 6px 0; }
+@media (max-width: 1100px) {
+  .at-pn__grade { grid-template-columns: minmax(0, 1fr); }
+  .at-pn__lado { order: -1; }
+}

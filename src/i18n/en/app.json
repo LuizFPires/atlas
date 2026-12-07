@@ -5301,5 +5301,20 @@
 "Plano e computadores": "Plan and computers",
 "O que você assinou e onde o Atlas está ligado": "What you subscribed to and where Atlas is running",
 "GitHub, Vercel e Supabase": "GitHub, Vercel and Supabase",
-"Desligar este celular do Atlas": "Sign this phone out of Atlas"
+"Desligar este celular do Atlas": "Sign this phone out of Atlas",
+"Diário da obra": "Build log",
+"Ver tudo": "See all",
+"Gasto da cota": "Quota used",
+"O diário começa quando a obra der o primeiro passo.": "The log starts when the build takes its first step.",
+"Situação e ações da obra": "Build status and actions",
+"A obra espera o seu OK a cada etapa porque você ainda não escolheu o modo. Quer que ela siga sozinha?": "The build waits for your OK at every step because you haven't picked a mode yet. Should it keep going on its own?",
+"Seguir sozinha": "Keep going on its own",
+"Eu aprovo cada etapa": "I'll approve each step",
+"O QUE VOCÊ PODE FAZER": "WHAT YOU CAN DO",
+"Ver como está ficando": "See how it's looking",
+"A versão de teste, no navegador": "The test version, in the browser",
+"Fale ou escreva o que quer": "Say or type what you want",
+"Leva ao ar o que já está pronto": "Puts what's ready online",
+"Testar a ideia com agentes de IA →": "Test the idea with AI agents →",
+"← Voltar às telas do protótipo": "← Back to the prototype screens"
 }

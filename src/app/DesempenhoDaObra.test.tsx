@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { DesempenhoDaObra, marcasY } from './DesempenhoDaObra'
-import { AbasDaObra } from './AbasDaObra'
 import { criarPainelFixture, type Desempenho } from './ponte-painel'
 
 // Aba Desempenho (aprovada pelo Luiz em 26/11/2026): curva S do consumo do plano (previsto, realizado, projetado), ritmo de gasto,
@@ -57,14 +56,7 @@ test('antes de construir: recado calmo', async () => {
   expect(await screen.findByText(/O desempenho aparece quando a construção começar/)).toBeInTheDocument()
 })
 
-test('a aba Desempenho fica ao lado do Cronograma', async () => {
-  const ir = vi.fn()
-  render(<AbasDaObra nome="x" atual="cronograma" onIr={ir} onCanteiro={() => {}} so="abas" />)
-  const abas = screen.getAllByRole('tab').map((t) => t.textContent)
-  expect(abas.indexOf('Desempenho')).toBe(abas.indexOf('Cronograma') + 1)
-  await userEvent.click(screen.getByRole('tab', { name: 'Desempenho' }))
-  expect(ir).toHaveBeenCalledWith('desempenho')
-})
+// 07/12/2026 (opção A): o Desempenho deixou de ser aba; o caminho até ele é o "Gasto da cota" no diário da obra (Painel.test.tsx).
 
 test('didática: diz que a projeção vale com o computador ligado e o Atlas aberto; trecho sem trabalho aparece e é explicado', async () => {
   const H = 3600_000
