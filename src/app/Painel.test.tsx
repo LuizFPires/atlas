@@ -10,13 +10,13 @@ const obra = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda' }
 const agora = () => new Date(2026, 10, 18, 14, 40)
 const PCT = /^54,\d\d%$/
 
-const montar = (modo: ModoObra | null = 'automatico', opcoes: { arquivos?: PonteArquivos; painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: () => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void } = {}) => {
+const montar = (modo: ModoObra | null = 'automatico', opcoes: { arquivos?: PonteArquivos; painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: () => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void; onPedirMudanca?: () => void; onVerDesempenho?: () => void } = {}) => {
   const fx = criarPainelFixture({ agora, endereco: opcoes.endereco })
   const painel = opcoes.painel ?? fx
   const modos = opcoes.modos ?? criarModoObraFixture(modo ? { [obra.pasta]: modo } : {})
   const onPublicar = vi.fn()
   const user = userEvent.setup()
-  render(<TemaProvider><Painel obra={obra} painel={painel} modos={modos} onPublicar={onPublicar} onPedirAjuda={opcoes.onPedirAjuda} onLigarContas={opcoes.onLigarContas} onVerMax={opcoes.onVerMax} onVerCronograma={opcoes.onVerCronograma} arquivos={opcoes.arquivos} sondagemMs={opcoes.sondagemMs ?? 0} /></TemaProvider>)
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={modos} onPublicar={onPublicar} onPedirAjuda={opcoes.onPedirAjuda} onLigarContas={opcoes.onLigarContas} onVerMax={opcoes.onVerMax} onVerCronograma={opcoes.onVerCronograma} onPedirMudanca={opcoes.onPedirMudanca} onVerDesempenho={opcoes.onVerDesempenho} arquivos={opcoes.arquivos} sondagemMs={opcoes.sondagemMs ?? 0} /></TemaProvider>)
   return { fx, user, onPublicar, modos }
 }
 
@@ -30,7 +30,8 @@ test('o palco: o % ponderado, a etapa, quanto falta e quando termina, por cima d
   expect(within(palco).getByText(/≈ 2 h 12/)).toBeInTheDocument()
   expect(within(palco).getByText('Hoje, ~17h')).toBeInTheDocument()
   expect(within(palco).getByRole('img', { name: /Canteiro em 3D/ })).toBeInTheDocument()
-  expect(within(palco).getByRole('status', { name: 'O que está acontecendo agora' })).toHaveTextContent('Construindo a etapa Confirmação por WhatsApp')
+  // Opção A (07/12/2026): a frase do momento saiu de cima do prédio e foi para a coluna da direita.
+  expect(within(screen.getByRole('complementary', { name: 'Situação e ações da obra' })).getByRole('status', { name: 'O que está acontecendo agora' })).toHaveTextContent('Construindo a etapa Confirmação por WhatsApp')
   expect(screen.getByRole('heading', { name: 'Agenda da Barbearia do Zé' })).toBeInTheDocument()
   expect(screen.getByText(/^● Trabalhando/)).toBeInTheDocument()
 })
@@ -178,7 +179,7 @@ test('ao concluir (100%) aparece "Publicar o sistema"; antes disso não aparece'
   expect(screen.getByText('● Obra concluída')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Publicar o sistema →' }))
   expect(onPublicar).toHaveBeenCalled()
-  expect(screen.getByRole('button', { name: 'Ver como ficou' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Ver como ficou/ })).toBeInTheDocument()
 })
 
 test('sem adaptador real não finge andamento: recado calmo', async () => {
@@ -242,8 +243,9 @@ test('as contas da obra têm entrada fixa no painel (Guilherme, 24/11: "Onde fic
 test('diário: últimas linhas na obra e o completo na gaveta, com filtro de paradas', async () => {
   const { user } = montar('automatico')
   const faixa = await screen.findByRole('status', { name: 'O que está acontecendo agora' })
-  expect(within(faixa).getByText(/Escrevendo o código/)).toBeInTheDocument() // as últimas linhas do diário, na barra do palco
-  await user.click(within(screen.getByRole('note', { name: 'O que está acontecendo no canteiro' })).getByRole('button', { name: 'Ver o diário completo' })) // M50: o diário fica na metade direita, com o balão
+  expect(faixa).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Diário da obra' })).getByText(/Escrevendo o código/)).toBeInTheDocument() // opção A: as últimas linhas moram no diário, embaixo do prédio
+  await user.click(within(screen.getByRole('region', { name: 'Diário da obra' })).getByRole('button', { name: 'Ver tudo' })) // opção A: o diário fica embaixo do prédio
   const gaveta = await screen.findByRole('dialog', { name: 'Diário completo da obra' })
   expect(within(gaveta).getByText('Terminou a etapa Agenda do dia')).toBeInTheDocument()
   await user.click(within(gaveta).getByRole('button', { name: 'Paradas' }))
@@ -265,13 +267,12 @@ test('cota: a faixa diz que não é erro e oferece "Ver planos do Claude" (o Atl
   expect(verMax).toHaveBeenCalled()
 })
 
-test('o balão do canteiro diz a mesma coisa que a faixa', async () => {
+// Opção A (07/12/2026): o balão "Mestre de obras" repetia a frase da faixa; saiu. A frase mora na coluna e o diário embaixo do prédio.
+test('sem o balão repetido: a frase do momento aparece uma vez só', async () => {
   montar('automatico')
-  const balao = await screen.findByRole('note', { name: 'O que está acontecendo no canteiro' })
-  expect(balao).toHaveTextContent(/Mestre de obras/)
-  // M50: o balão mora na metade direita da barra de baixo, com o diário (nada flutuando no meio do prédio)
-  expect(balao.closest('.at-pn__palco-base')).not.toBeNull()
-  expect(within(balao).getByRole('button', { name: 'Ver o diário completo' })).toBeInTheDocument()
+  await screen.findByRole('status', { name: 'O que está acontecendo agora' })
+  expect(screen.queryByRole('note', { name: 'O que está acontecendo no canteiro' })).toBeNull()
+  expect(screen.getAllByText('Construindo a etapa Confirmação por WhatsApp')).toHaveLength(1)
 })
 
 // M50 (Luiz, 25/11/2026: "com menos interferência visual"): o balão só aparece com a equipe trabalhando; parada, quem fala é a faixa.
@@ -361,7 +362,7 @@ test('conta religada: a faixa diz que a obra continuou sozinha; "Publicar agora 
   expect(await screen.findByText('Supabase ligado de novo. A obra continuou sozinha.')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Entendi' }))
   expect(onFechar).toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Publicar agora ↑' }))
+  await user.click(screen.getByRole('button', { name: /Publicar agora/ }))
   expect(onPublicarAgora).toHaveBeenCalled()
 })
 
@@ -385,7 +386,7 @@ test('vigia: Vercel recusou pelo autor dos commits — a causa em palavras simpl
   const alerta = await screen.findByRole('alert', { name: 'O que está acontecendo agora' })
   expect(alerta).toHaveTextContent('A Vercel não publicou sozinha a versão nova do seu sistema.')
   expect(within(alerta).queryByRole('button', { name: /Liberar o Atlas na Vercel/ })).toBeNull()
-  await user.click(within(alerta).getByRole('button', { name: 'Publicar agora ↑' }))
+  await user.click(within(alerta).getByRole('button', { name: /Publicar agora/ }))
   expect(onPublicar).toHaveBeenCalled()
 })
 
@@ -446,4 +447,48 @@ test('projeto: o que o Atlas supôs aparece marcado, com o convite para corrigir
   const linha = within(gaveta).getByText('vê só as vendas dela').closest('li') as HTMLElement
   expect(within(linha).getByText('suposição do Atlas')).toBeInTheDocument()
   expect(within(within(gaveta).getByText('vê e muda tudo').closest('li') as HTMLElement).queryByText('suposição do Atlas')).not.toBeInTheDocument()
+})
+
+// Luiz (07/12/2026, 06h41: "Vamos de opção A"): o prédio à esquerda; à direita, o que precisa do dono, a situação e o que ele
+// pode fazer. Nada de botões soltos no topo.
+test('opção A: nenhum botão solto no topo; as ações moram na coluna da direita', async () => {
+  const onPedirMudanca = vi.fn()
+  const { user } = montar('automatico', { onPedirMudanca, onLigarContas: () => {} })
+  const lado = await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+  const acoes = within(lado).getByRole('group', { name: 'O que você pode fazer' })
+  expect(await within(acoes).findByRole('button', { name: /Ver como está ficando/ })).toBeInTheDocument()
+  await user.click(within(acoes).getByRole('button', { name: /Pedir mudança/ }))
+  expect(onPedirMudanca).toHaveBeenCalled()
+  expect(within(lado).getByRole('button', { name: 'Pausar obra' })).toBeInTheDocument()
+  expect(within(lado).getByRole('button', { name: 'Contas ligadas' })).toBeInTheDocument()
+  expect(document.querySelector('.at-pn__topo .at-pn__acoes')).toBeNull()
+})
+
+test('opção A: modo ainda não escolhido aparece primeiro, como "Precisa de você", e um toque resolve', async () => {
+  const { user, modos } = montar(null)
+  const lado = await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+  const precisa = await within(lado).findByRole('region', { name: 'Precisa de você' })
+  expect(precisa).toHaveTextContent(/ainda não escolheu/)
+  await user.click(within(precisa).getByRole('button', { name: 'Seguir sozinha' }))
+  await waitFor(async () => expect(await modos.ler(obra.pasta)).toBe('automatico'))
+  await waitFor(() => expect(within(lado).queryByRole('region', { name: 'Precisa de você' })).toBeNull())
+})
+
+test('opção A: modo já escolhido não ocupa a coluna; fica numa linha discreta com o nome do modo', async () => {
+  montar('automatico')
+  const lado = await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+  expect(within(lado).queryByRole('region', { name: 'Precisa de você' })).toBeNull()
+  expect(within(lado).getByRole('radiogroup', { name: 'Modo da obra' })).toBeInTheDocument()
+})
+
+test('opção A: o diário fica embaixo do prédio, com o caminho para o cronograma e para o gasto da cota', async () => {
+  const onVerCronograma = vi.fn()
+  const onVerDesempenho = vi.fn()
+  const { user } = montar('automatico', { onVerCronograma, onVerDesempenho })
+  const diario = await screen.findByRole('region', { name: 'Diário da obra' })
+  await user.click(within(diario).getByRole('button', { name: 'Cronograma' }))
+  expect(onVerCronograma).toHaveBeenCalled()
+  await user.click(within(diario).getByRole('button', { name: 'Gasto da cota' }))
+  expect(onVerDesempenho).toHaveBeenCalled()
+  expect(within(diario).getByRole('button', { name: 'Ver tudo' })).toBeInTheDocument()
 })

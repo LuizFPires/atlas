@@ -5292,5 +5292,20 @@
 "Em {0} o Atlas supôs o mais simples, porque você não tinha contado. Se estiver errado, é só falar.": "In {0}, Atlas assumed the simplest option because you hadn't said. If it's wrong, just tell Atlas.",
 "suposição do Atlas": "Atlas's assumption",
 "ponto": "point",
-"pontos": "points"
+"pontos": "points",
+"Diário da obra": "Build log",
+"Ver tudo": "See all",
+"Gasto da cota": "Quota used",
+"O diário começa quando a obra der o primeiro passo.": "The log starts when the build takes its first step.",
+"Situação e ações da obra": "Build status and actions",
+"A obra espera o seu OK a cada etapa porque você ainda não escolheu o modo. Quer que ela siga sozinha?": "The build waits for your OK at every step because you haven't picked a mode yet. Should it keep going on its own?",
+"Seguir sozinha": "Keep going on its own",
+"Eu aprovo cada etapa": "I'll approve each step",
+"O QUE VOCÊ PODE FAZER": "WHAT YOU CAN DO",
+"Ver como está ficando": "See how it's looking",
+"A versão de teste, no navegador": "The test version, in the browser",
+"Fale ou escreva o que quer": "Say or type what you want",
+"Leva ao ar o que já está pronto": "Puts what's ready online",
+"Testar a ideia com agentes de IA →": "Test the idea with AI agents →",
+"← Voltar às telas do protótipo": "← Back to the prototype screens"
 }
