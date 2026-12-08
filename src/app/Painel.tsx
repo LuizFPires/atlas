@@ -97,6 +97,15 @@ export const recadoDoErroPainel = (e: unknown) => {
 
 
 /** F09: painel da obra. O prédio, o %, o prazo e o "agora na obra"; detalhes técnicos só em "ver detalhes". */
+/**
+ * Luiz, 08/12/2026: antes do 1º avanço medido, o prazo mostra a previsão que o plano já tinha na tela "Pronto para a obra"
+ * (mesma conta de previsaoPorEtapas, em app/adaptadores/construcao.cjs), em vez de "Calculando…".
+ */
+export function previsaoDoPlano(etapas: number, plano: 'pro' | 'max'): string {
+  const dias = Math.max(1, Math.ceil(etapas / (plano === 'max' ? 8 : 4)))
+  return dias === 1 ? 'Cerca de 1 dia' : `Cerca de ${dias} dias`
+}
+
 export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
@@ -309,8 +318,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         </section>
         <section className="at-pn__hud at-pn__hud--dir" aria-label="Prazo da obra">
           <span className="at-pn__mini">TÉRMINO ESPERADO</span>
-          <b>{estado?.previsao ?? (concluida ? 'Pronta' : 'Calculando…')}</b>
-          <span className="at-pn__hud-sub">{estado?.restante ? `faltam ${estado.restante} de trabalho` : concluida ? 'Nada falta' : 'aparece depois do 1º avanço medido'}</span>
+          <b>{estado?.previsao ?? (concluida ? 'Pronta' : estado?.etapas.length ? previsaoDoPlano(estado.etapas.length, plano) : 'Calculando…')}</b>
+          <span className="at-pn__hud-sub">{estado?.restante ? `faltam ${estado.restante} de trabalho` : concluida ? 'Nada falta' : estado?.etapas.length ? 'previsão do plano · fica exata depois da 1ª etapa' : 'aparece depois do 1º avanço medido'}</span>
         </section>
       </section>
 
