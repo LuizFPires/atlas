@@ -5634,5 +5634,10 @@
 "TRABALHA JUNTO COM": "WORKS ALONGSIDE",
 "Cerca de 1 dia": "About 1 day",
 "Cerca de {0} dias": "About {0} days",
-"previsão do plano · fica exata depois da 1ª etapa": "plan estimate · becomes exact after the 1st stage"
+"previsão do plano · fica exata depois da 1ª etapa": "plan estimate · becomes exact after the 1st stage",
+"1. Abre o site do Claude: você entra na sua conta e clica em Autorizar.": "1. Opens the Claude site: you sign in to your account and click Authorize.",
+"No navegador: entre na sua conta do Claude e clique em Autorizar. Depois volte aqui: o Atlas percebe sozinho.": "In the browser: sign in to your Claude account and click Authorize. Then come back here: Atlas notices on its own.",
+"2. Abre o GitHub: deixe \"All repositories\" marcado e clique no botão verde Install. Assim cada obra nova já nasce liberada.": "2. Opens GitHub: leave \"All repositories\" checked and click the green Install button. That way every new project is already allowed.",
+"Na página do GitHub: deixe \"All repositories\" marcado e clique no botão verde Install. Depois volte aqui: o Atlas confere sozinho.": "On the GitHub page: leave \"All repositories\" checked and click the green Install button. Then come back here: Atlas checks on its own.",
+"3. Você não faz nada: o Atlas faz sozinho em cada obra. A chave não fica em arquivo nem com o Atlas.": "3. Nothing for you to do: Atlas does it on its own for each project. The key is not kept in a file or with Atlas."
 }

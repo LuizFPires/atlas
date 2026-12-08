@@ -66,14 +66,15 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
     onConcluir()
   }
 
-  const item = (icone: 'nuvem' | 'link' | 'cadeado', titulo: string, sub: string, passo: Passo, feito: string, acao?: () => void) => (
+  // Luiz, 08/12/2026: cada passo diz o que fazer na página que abre (antes e enquanto o Atlas espera), sem deixar dúvida.
+  const item = (icone: 'nuvem' | 'link' | 'cadeado', titulo: string, sub: string, passo: Passo, feito: string, acao?: () => void, esperando = 'Esperando você no navegador…') => (
     <div className={`at-nuv__item ${passo === 'feito' ? 'at-nuv__item--feito' : ''}`}>
       <span className="at-nuv__bola" aria-hidden="true"><Icone nome={icone} tamanho={18} /></span>
       <div className="at-nuv__item-txt">
         {acao && passo !== 'feito'
           ? <button type="button" className="at-nuv__acao" onClick={acao} disabled={passo === 'fazendo'}>{titulo}</button>
           : <b>{passo === 'feito' ? feito : titulo}</b>}
-        <span>{passo === 'fazendo' ? 'Esperando você no navegador…' : sub}</span>
+        <span>{passo === 'fazendo' ? esperando : sub}</span>
       </div>
       <span className="at-nuv__marca" aria-hidden="true">{passo === 'feito' ? <Icone nome="check" tamanho={16} /> : passo === 'fazendo' ? '…' : ''}</span>
     </div>
@@ -105,9 +106,9 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
             {escolha === 'nuvem' && (
               <div className="at-nuv__cartao">
                 <span className="at-claude__rotulo">O QUE O ATLAS FAZ AGORA (≈ 1 MINUTO)</span>
-                {item('nuvem', 'Autorizar o Claude na nuvem', 'Você só clica em Autorizar no navegador', claude, 'Claude autorizado', () => { void autorizar() })}
-                {item('link', 'Liberar o Atlas no seu GitHub', 'Um clique: o Atlas só pode dar a partida na obra', github, 'Atlas liberado no GitHub', () => { void liberar() })}
-                {item('cadeado', 'Guardar a chave no cofre do GitHub', 'O Atlas faz sozinho em cada obra. A chave não fica em arquivo nem com o Atlas', 'parado', '')}
+                {item('nuvem', 'Autorizar o Claude na nuvem', '1. Abre o site do Claude: você entra na sua conta e clica em Autorizar.', claude, 'Claude autorizado', () => { void autorizar() }, 'No navegador: entre na sua conta do Claude e clique em Autorizar. Depois volte aqui: o Atlas percebe sozinho.')}
+                {item('link', 'Liberar o Atlas no seu GitHub', '2. Abre o GitHub: deixe "All repositories" marcado e clique no botão verde Install. Assim cada obra nova já nasce liberada.', github, 'Atlas liberado no GitHub', () => { void liberar() }, 'Na página do GitHub: deixe "All repositories" marcado e clique no botão verde Install. Depois volte aqui: o Atlas confere sozinho.')}
+                {item('cadeado', 'Guardar a chave no cofre do GitHub', '3. Você não faz nada: o Atlas faz sozinho em cada obra. A chave não fica em arquivo nem com o Atlas.', 'parado', '')}
               </div>
             )}
             {erro && <p className="at-nuv__erro" role="alert">{erro}</p>}

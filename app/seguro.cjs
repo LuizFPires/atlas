@@ -88,7 +88,7 @@ function resolverClaude(env = process.env) {
  * como flag); texto do cliente só entra por `entrada` (stdin). Sem shell (nunca), com timeout e saída limitada.
  * `cwd` (pasta da obra) deve vir de caminhoSeguro. Executável: resolverClaude (ou `resolvido` injetado em teste).
  */
-function executarClaude(args, { cwd, entrada, timeoutMs = 30_000, maxSaida = 1_000_000, env = process.env, resolvido } = {}) {
+function executarClaude(args, { cwd, entrada, timeoutMs = 30_000, maxSaida = 1_000_000, env = process.env, resolvido, pronto } = {}) {
   if (!Array.isArray(args) || args.some((a) => typeof a !== 'string' || /[\r\n\0]/.test(a))) return Promise.reject(new Error('args-invalidos'))
   const r = resolvido || resolverClaude(env)
   if (!r) return Promise.reject(new Error('claude-nao-instalado'))
@@ -102,7 +102,12 @@ function executarClaude(args, { cwd, entrada, timeoutMs = 30_000, maxSaida = 1_0
     let fim = false
     const t = setTimeout(() => { require('./plataforma.cjs').pararArvore(filho); encerrar(reject, new Error('claude-timeout')) }, timeoutMs)
     function encerrar(fn, v) { if (fim) return; fim = true; clearTimeout(t); fn(v) }
-    filho.stdout.on('data', (d) => { out += d; if (out.length > maxSaida) { filho.kill(); encerrar(reject, new Error('claude-saida-grande')) } })
+    filho.stdout.on('data', (d) => {
+      out += d
+      if (out.length > maxSaida) { filho.kill(); encerrar(reject, new Error('claude-saida-grande')); return }
+      // `pronto(saida)` (08/12/2026): a saída já tem o que precisa e o programa ficou parado esperando tecla: encerra e segue.
+      if (typeof pronto === 'function' && !fim) { let ok = false; try { ok = !!pronto(out) } catch { ok = false } if (ok) { require('./plataforma.cjs').pararArvore(filho); encerrar(resolve, { codigo: null, saida: out, erro: err, parado: true }) } }
+    })
     filho.stderr.on('data', (d) => { err = (err + d).slice(-4000) })
     filho.on('error', (e) => encerrar(reject, new Error(e.code === 'ENOENT' ? 'claude-nao-instalado' : 'claude-falhou')))
     filho.stdin.on('error', () => encerrar(reject, new Error('claude-indisponivel'))) // EPIPE: CLI fechou cedo
