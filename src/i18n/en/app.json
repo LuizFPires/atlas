@@ -5621,5 +5621,11 @@
 "GitHub": "GitHub",
 "no site ao lado, com o seu e-mail e senha do GitHub. Depois o site mostra o campo do código abaixo.": "on the site next to this, with your GitHub email and password. Then the site shows the code field below.",
 "Primeiro, entre na sua conta da Vercel no site ao lado: toque em": "First, sign in to your Vercel account on the site next to this: tap",
-", que é o jeito mais rápido. Depois o site mostra o campo do código abaixo.": ", the fastest way. Then the site shows the code field below."
+", que é o jeito mais rápido. Depois o site mostra o campo do código abaixo.": ", the fastest way. Then the site shows the code field below.",
+"O seu notebook é o canteiro. Se ele desligar, a obra segue na nuvem.": "Your laptop is the work site. If it turns off, the project goes on in the cloud.",
+"Desligou? A obra segue na nuvem": "Turned off? The project goes on in the cloud",
+"do seu GitHub e volta para o notebook quando ele ligar de novo. Nada se perde.": "of your GitHub and comes back to the laptop when it turns on again. Nothing is lost.",
+"Quer que a obra ande com o notebook desligado?": "Want the project to move forward with the laptop off?",
+"O Atlas pode continuar a obra na nuvem do seu GitHub quando o notebook desligar, e ela volta para ele sozinha.": "Atlas can keep working on the project in your GitHub cloud when the laptop turns off, and it comes back to it on its own.",
+"Trabalhar com o notebook desligado": "Work with the laptop off"
 }

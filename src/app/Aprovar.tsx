@@ -1,3 +1,4 @@
+import type { PonteNuvem } from './ponte-nuvem'
 import { mensagemPolitica } from './ponte-politica'
 import { textoDaTrava } from './explicar-trava'
 import { useEffect, useState, useRef } from 'react'
@@ -31,6 +32,10 @@ interface Props {
   /** Depois que a obra começou (PLAN.md gerado e construção disparada no modo escolhido): segue para o painel da obra (M19); até lá, volta às obras. */
   onComecou?: () => void
   tampa?: PonteTampa
+  /** Luiz, 08/12/2026: o aviso "antes de começar" considera a nuvem (obra que anda com o notebook desligado). */
+  nuvem?: PonteNuvem
+  /** Abre a tela "computador ou nuvem" e volta para cá. */
+  onLigarNuvem?: () => void
   /** TI1TestarIdeia (28/11/2026): "Quer ver como 500 clientes reagem?" antes de construir. Opcional: dá para construir direto. */
   onTestarIdeia?: () => void
 }
@@ -67,7 +72,7 @@ export function textoCota(pausas: number): string {
 }
 
 /** F08: aprovar e começar a obra. Mostra etapas, prazo no plano do cliente e consumo da cota. */
-export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onTestarIdeia, onDesenhar }: Props) {
+export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, nuvem, onLigarNuvem, onTestarIdeia, onDesenhar }: Props) {
   const [plano, setPlano] = useState<Plano | undefined>()
   const [plan, setPlan] = useState<Planejamento | null>(null)
   const [erro, setErro] = useState('')
@@ -131,12 +136,14 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
   }
 
   // Antes de começar: "o notebook é o canteiro" (TP1Tampa). Aparece até a tampa estar ajustada ou a pessoa dizer que cuida disso.
+  const [naNuvem, setNaNuvem] = useState(false)
   const pedirComecar = async () => {
     if (!plan || ocupado || comecou) return
     let euCuido = false
     try { euCuido = localStorage.getItem(CHAVE_EU_CUIDO) === '1' } catch { /* sem armazenamento */ }
     const ajustada = tampa ? await tampa.ajustada().catch(() => false) : true
     if (!tampa || ajustada || euCuido) { void comecar(); return }
+    if (nuvem) { try { setNaNuvem((await nuvem.config()).ligada) } catch { setNaNuvem(false) } }
     setAvisoTampa('aberto')
   }
   const ajustarTampa = async () => {
@@ -302,7 +309,7 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
         <div className="at-apr__tampa-fundo">
           <div role="dialog" aria-modal="true" aria-labelledby="apr-tampa-tit" className="at-apr__tampa">
             <span className="at-apr__rotulo">ANTES DE COMEÇAR</span>
-            <h2 id="apr-tampa-tit">O seu notebook é o canteiro. Enquanto ele estiver ligado, a obra anda.</h2>
+            <h2 id="apr-tampa-tit">{naNuvem ? 'O seu notebook é o canteiro. Se ele desligar, a obra segue na nuvem.' : 'O seu notebook é o canteiro. Enquanto ele estiver ligado, a obra anda.'}</h2>
             <ol>
               <li><b>Deixe na tomada.</b> Na bateria, {palavras().sistema} desliga para economizar.</li>
               <li>
@@ -319,7 +326,17 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, onT
                 </div>
                 {avisoTampa === 'nao-deu' && <span className="at-apr__tampa-erro" role="alert">Não consegui ajustar o Windows daqui. Deixe a tampa aberta enquanto a obra anda.</span>}
               </li>
-              <li><b>Desligou? Sem problema.</b> Ao ligar de novo, o Atlas continua de onde parou. Nada se perde.</li>
+              {naNuvem
+                ? <li><b>Desligou? A obra segue na nuvem</b> do seu GitHub e volta para o notebook quando ele ligar de novo. Nada se perde.</li>
+                : <li><b>Desligou? Sem problema.</b> Ao ligar de novo, o Atlas continua de onde parou. Nada se perde.</li>}
+              {!naNuvem && nuvem && onLigarNuvem && (
+                <li>
+                  <b>Quer que a obra ande com o notebook desligado?</b> O Atlas pode continuar a obra na nuvem do seu GitHub quando o notebook desligar, e ela volta para ele sozinha.
+                  <div className="at-apr__tampa-acoes">
+                    <Botao variante="secundario" onClick={() => { setAvisoTampa(null); onLigarNuvem() }}>Trabalhar com o notebook desligado</Botao>
+                  </div>
+                </li>
+              )}
             </ol>
             <div className="at-apr__tampa-acoes">
               <Botao onClick={() => { setAvisoTampa(null); void comecar() }}>Começar a obra →</Botao>
