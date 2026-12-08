@@ -6,6 +6,8 @@
 //   3. roda a máquina da nuvem do kit (nuvem-maquina.cjs), com o login do próprio cliente (segredo CLAUDE_CODE_OAUTH_TOKEN).
 // Quem dá a partida: o servidor do Atlas (pelo app do Atlas no GitHub) quando o computador do dono está desligado; ou o próprio
 // dono, no botão "Run workflow" do GitHub. `concurrency` garante uma máquina por vez nesta obra.
+// Parte 8: o evento atlas-nuvem-abrir (o dono pediu para abrir o código) só confere as senhas, sem instalar o Claude, numa fila
+// separada (não espera a obra terminar).
 'use strict'
 
 const CAMINHO = '.github/workflows/atlas-nuvem.yml'
@@ -33,9 +35,9 @@ name: Atlas na nuvem
 on:
   workflow_dispatch:
   repository_dispatch:
-    types: [atlas-nuvem]
+    types: [atlas-nuvem, atlas-nuvem-abrir]
 concurrency:
-  group: atlas-nuvem
+  group: atlas-nuvem-\${{ github.event.action == 'atlas-nuvem-abrir' && 'abrir' || 'obra' }}
   cancel-in-progress: false
 permissions:
   contents: read
@@ -52,6 +54,7 @@ jobs:
         with:
           node-version: 22
       - name: Claude Code oficial
+        if: github.event.action != 'atlas-nuvem-abrir'
         run: npm install -g @anthropic-ai/claude-code
       - name: Kit desta obra
         env:
@@ -64,6 +67,7 @@ jobs:
           ATLAS_API_URL: ${api}
           ATLAS_NUVEM_CHAVE: \${{ secrets.ATLAS_NUVEM_CHAVE }}
           CLAUDE_CODE_OAUTH_TOKEN: \${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ATLAS_NUVEM_ACAO: \${{ github.event.action }}
         run: node "$ATLAS_KIT_DIR/.claude/hooks/nuvem-maquina.cjs"
 `
 }

@@ -99,7 +99,7 @@ function textoLivre(v: unknown, min: number, max: number): string {
   return limpo
 }
 
-async function licencaDoCelular(d: DepsPortal, jwt: string) {
+export async function licencaDoCelular(d: DepsPortal, jwt: string) {
   const { licenca } = await clienteLogado(d, jwt)
   if (motivoDaLicenca(licenca as never, d.agora()) !== 'ok') throw new ErroRegra('licenca_inativa', 'Seu acesso ao Atlas não está ativo. Fique com o Atlas para continuar.', 403)
   return licenca

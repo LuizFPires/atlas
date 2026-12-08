@@ -128,7 +128,33 @@ async function rodar(d) {
   return fim
 }
 
-module.exports = { rodar, montarPlugin, argsDaLinha, paraOPlugin, gravarLoginGh }
+// ── Parte 8: código aberto por um tempo (o dono pediu no celular, com o "Entendi") ──
+// Quem abre é o servidor do Atlas, pelo app do Atlas no GitHub. Aqui só se confere, por regra fixa, que nada do que JÁ FOI guardado
+// no GitHub (todas as versões, todos os ramos) tem senha, chave ou dado do cliente: quem copia o código copia o histórico junto.
+const RE_NOME_PERIGOSO = /(^|\/)\.env(\.[\w-]+)?$|^(planilha|arquivos-do-cliente)\//i
+const RE_NOME_EXEMPLO = /\.(example|exemplo|sample|template)$/i
+
+async function conferirParaAbrir({ dir, rodar: r }) {
+  const nomes = await r('git', ['log', '--all', '--name-only', '--pretty=format:'], { cwd: dir })
+  const mudancas = await r('git', ['log', '--all', '-p', '--no-color', '--pretty=format:'], { cwd: dir })
+  if (!nomes || nomes.codigo !== 0 || !mudancas || mudancas.codigo !== 0) return { limpo: false, achados: ['Não deu para ler o histórico do código.'] }
+  const achados = []
+  const perigosos = [...new Set(String(nomes.saida).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && RE_NOME_PERIGOSO.test(l) && !RE_NOME_EXEMPLO.test(l)))]
+  for (const n of perigosos.slice(0, 5)) achados.push(`O arquivo "${n}" já foi guardado no GitHub (senhas ou dados do cliente).`)
+  const acrescentado = String(mudancas.saida).split(/\r?\n/).filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1)).join('\n')
+  const { procurarSegredos } = require('./seguranca-auto.cjs')
+  achados.push(...procurarSegredos([{ arquivo: 'histórico', conteudo: acrescentado }]))
+  return { limpo: achados.length === 0, achados }
+}
+
+async function abrirSeLimpo(d) {
+  const c = await conferirParaAbrir(d)
+  const r = await d.buscar(`${d.api}/nuvem/maquina/abrir`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: JSON.stringify({ limpo: c.limpo }), redirect: 'error', signal: AbortSignal.timeout(30_000) })
+  d.log(c.limpo ? (r.ok ? 'Nenhuma senha no código. O Atlas abriu o código até os minutos renovarem.' : `O servidor não abriu (${r.status}).`) : `Achei senha ou dado do cliente no código. O código continua fechado. ${c.achados.length} ponto(s).`)
+  return { limpo: c.limpo, ok: r.ok }
+}
+
+module.exports = { rodar, montarPlugin, argsDaLinha, paraOPlugin, gravarLoginGh, conferirParaAbrir, abrirSeLimpo }
 
 // ── execução de verdade (no GitHub Actions) ──
 if (require.main === module) {
@@ -152,6 +178,11 @@ if (require.main === module) {
     const guardar = (b) => { saida = (saida + b).slice(-200_000) }
     p.stdout.on('data', guardar); p.stderr.on('data', guardar)
     return { parar: () => { try { p.kill('SIGTERM') } catch { /* já saiu */ } }, fim: new Promise((res) => { p.on('close', (c) => res({ codigo: c, saida })); p.on('error', () => res({ codigo: 1, saida })) }) }
+  }
+  if (process.env.ATLAS_NUVEM_ACAO === 'atlas-nuvem-abrir') {
+    abrirSeLimpo({ api, chave, dir, buscar: globalThis.fetch, rodar: rodarProc, log: (t) => console.log(`[atlas] ${t}`) })
+      .then(() => { process.exitCode = 0 }, (e) => { console.error(`[atlas] parou: ${e && e.message}`); process.exitCode = 1 })
+    return
   }
   const ferramentas = JSON.parse(fs.readFileSync(path.join(__dirname, 'nuvem-ferramentas.json'), 'utf8'))
   const envGit = { ...envBase, GH_CONFIG_DIR: path.join(tmp, 'gh'), GIT_TERMINAL_PROMPT: '0' }

@@ -79,7 +79,7 @@ test('ligar a obra: guarda as duas chaves no cofre do GitHub do repositório (se
   assert.equal(gh[1].entrada, 'an_' + '1'.repeat(64))
   assert.deepEqual(servidor[0], { rota: '/nuvem/ligar', corpo: { repo: 'ana/agenda', obra_celular: 'agenda-da-barbearia' } })
   const marca = JSON.parse(fs.readFileSync(path.join(obra, '.atlas', 'nuvem.json'), 'utf8'))
-  assert.deepEqual(marca, { versao: 1, repo: 'ana/agenda', obra_id: 'g' + '0'.repeat(32), ligadaEm: '2026-12-07T12:00:00.000Z' })
+  assert.deepEqual(marca, { versao: 2, repo: 'ana/agenda', obra_id: 'g' + '0'.repeat(32), ligadaEm: '2026-12-07T12:00:00.000Z' })
   const tudo = fs.readdirSync(obra, { recursive: true }).map((f) => { try { return fs.readFileSync(path.join(obra, f), 'utf8') } catch { return '' } }).join('\n')
   assert.ok(!tudo.includes(TOKEN) && !tudo.includes('an_' + '1'.repeat(64)))
   assert.equal(n.obraLigada(obra), true)
@@ -121,4 +121,52 @@ test('appInstalado sem o GitHub ligado no computador: não sabe (null), sem cham
   const n = criarNuvem({ dados, cofre: criarCofreMemoria(), rodarClaude: async () => ({ codigo: 1 }), rodarGh: async () => ({ codigo: 1, saida: 'not logged' }), chamar: async () => { chamou = true } })
   assert.equal(await n.appInstalado(), null)
   assert.equal(chamou, false)
+})
+
+// ── M96 partes 6 a 9 ──
+test('o jeito "só com o computador ligado" (sem esquecer o Claude): avisa o servidor e fica marcado aqui', async () => {
+  const { n, servidor, cofre } = montar()
+  n.escolher('nuvem')
+  await cofre.guardar('atlas/claude-nuvem', TOKEN)
+  await n.jeito('computador')
+  assert.deepEqual(servidor.at(-1), { rota: '/nuvem/jeito', corpo: { jeito: 'computador' } })
+  assert.deepEqual(n.config(), { escolha: 'nuvem', ligada: true, pausada: true })
+  assert.equal(await n.claudeAutorizado(), true)
+  await n.jeito('nuvem')
+  assert.deepEqual(n.config(), { escolha: 'nuvem', ligada: true })
+  await assert.rejects(n.jeito('lixo'), /escolha-invalida/)
+})
+
+test('obraDaPasta: lê a marca (repo e id); obra ligada numa versão antiga do arquivo do GitHub conta como não ligada (o Atlas liga de novo)', async () => {
+  const { n, obra } = montar()
+  assert.equal(n.obraDaPasta(obra), null)
+  fs.mkdirSync(path.join(obra, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(obra, '.atlas', 'nuvem.json'), JSON.stringify({ versao: 1, repo: 'ana/agenda', obra_id: 'g' + '0'.repeat(32) }))
+  assert.equal(n.obraLigada(obra), false)
+  assert.deepEqual(n.obraDaPasta(obra), { repo: 'ana/agenda', obra_id: 'g' + '0'.repeat(32) })
+})
+
+test('mandarMinutos: um número para cada obra ligada; o servidor devolve o jeito de trabalhar trocado pelo celular', async () => {
+  const servidor = []
+  const dados = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-nuvem-'))
+  const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-nuvem-o-'))
+  fs.mkdirSync(path.join(obra, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(obra, '.atlas', 'nuvem.json'), JSON.stringify({ versao: 2, repo: 'ana/agenda', obra_id: 'g' + '0'.repeat(32) }))
+  const n = criarNuvem({ dados, cofre: criarCofreMemoria(), rodarClaude: async () => ({}), agora: () => new Date('2026-12-20T12:00:00Z'),
+    rodarGh: async (args) => args.join(' ') === 'api user' ? { codigo: 0, saida: JSON.stringify({ login: 'ana', plan: { name: 'free' } }) } : args[1].includes('billing') ? { codigo: 0, saida: JSON.stringify({ usageItems: [{ product: 'actions', unitType: 'minutes', quantity: 580 }] }) } : { codigo: 1, saida: '' },
+    chamar: async (rota, corpo) => { servidor.push({ rota, corpo }); return { ok: true, pausada: true } } })
+  n.escolher('nuvem')
+  const m = await n.mandarMinutos([obra, fs.mkdtempSync(path.join(os.tmpdir(), 'sem-nuvem-'))])
+  assert.deepEqual(m, { usados: 580, total: 2000, sobrando: 1420, renova: '2027-01-01', estimado: false })
+  assert.deepEqual(servidor, [{ rota: '/nuvem/minutos', corpo: { obra_id: 'g' + '0'.repeat(32), sobrando: 1420, total: 2000, renova: '2027-01-01', estimado: false } }])
+  assert.equal(n.config().pausada, true)
+})
+
+test('o arquivo do GitHub atende também o pedido de abrir o código (sem instalar o Claude, numa fila separada da obra)', () => {
+  const { workflowDaNuvem } = require('./nuvem-workflow.cjs')
+  const y = workflowDaNuvem('https://api.atlas.test/functions/v1/api')
+  assert.match(y, /types: \[atlas-nuvem, atlas-nuvem-abrir\]/)
+  assert.match(y, /ATLAS_NUVEM_ACAO: \$\{\{ github\.event\.action \}\}/)
+  assert.match(y, /group: atlas-nuvem-\$\{\{ github\.event\.action == 'atlas-nuvem-abrir' && 'abrir' \|\| 'obra' \}\}/)
+  assert.match(y, /name: Claude Code oficial\n\s+if: github\.event\.action != 'atlas-nuvem-abrir'/)
 })

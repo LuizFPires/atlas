@@ -562,3 +562,22 @@ test('melhoria no login: obra que já entra por código não mostra nada', async
   await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
   expect(screen.queryByRole('region', { name: 'Melhoria no login' })).toBeNull()
 })
+
+// M96 partes 6, 7 e 9: obra com a nuvem ligada mostra onde trabalha, os minutos e o jeito de trabalhar.
+test('nuvem: a coluna da obra mostra onde ela trabalha e os minutos; "Só com o computador ligado" troca o jeito', async () => {
+  const { criarNuvemFixture } = await import('./ponte-nuvem')
+  const nuvem = criarNuvemFixture({ escolha: 'nuvem', ligada: true })
+  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
+  const c = await screen.findByRole('region', { name: 'Onde a obra está trabalhando' })
+  expect(await screen.findByRole('region', { name: 'Minutos grátis do GitHub' })).toHaveTextContent('1.420 de 2.000')
+  await userEvent.click(within(c).getByRole('button', { name: 'Só com o computador ligado' }))
+  await waitFor(() => expect(nuvem.pausada).toBe(true))
+  expect(await screen.findByRole('button', { name: 'Usar a nuvem também' })).toBeInTheDocument()
+})
+
+test('nuvem: obra fora da nuvem não mostra nada', async () => {
+  const { criarNuvemFixture } = await import('./ponte-nuvem')
+  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture()} sondagemMs={0} /></TemaProvider>)
+  await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+  expect(screen.queryByRole('region', { name: 'Onde a obra está trabalhando' })).toBeNull()
+})

@@ -398,6 +398,21 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
   })
 
+  test('nuvem: minutos acabando na obra; a escolha vai ao servidor com a obra certa; Conta troca o jeito de trabalhar', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta() }, nuvem: { o2: { com: null, desde: null, minutos: { total: 2000, sobrando: 40, renova: '2027-01-01', estimado: false } } } })
+    const { unmount } = render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    const c = await screen.findByRole('region', { name: 'Os minutos grátis do GitHub estão acabando' })
+    await userEvent.click(within(c).getByRole('button', { name: 'Confirmar' }))
+    expect(api.acoesNuvem.at(-1)).toEqual({ acao: 'escolher', escolha: 'esperar-computador', obra_id: 'o2' })
+    unmount()
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Conta' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Só com o computador ligado/ }))
+    expect(api.acoesNuvem.at(-1)).toEqual({ acao: 'jeito', jeito: 'computador' })
+  })
+
   test('melhoria no login: a obra pronta que manda link por e-mail mostra o cartão; "Aplicar" pede a mudança daquela obra', async () => {
     const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ melhoriaLogin: { texto: 'Troque o link por um código de 6 números.' } }) } })
     render(<AppCelular api={api} intervalo={20} />)

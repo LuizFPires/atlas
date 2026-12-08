@@ -86,6 +86,8 @@ export interface PortalApi {
   /** M33: o celular como controle remoto do notebook (estado, pedidos, fotos e as telas do projeto). */
   celular?(): Promise<Resp<Record<string, unknown>>>
   pedirCelular?(tipo: string, obra_id: string | null, dados: object): Promise<Resp<{ id: string; obra_id: string }>>
+  /** M96 partes 7 a 9: escolhas da nuvem atendidas direto pelo servidor. */
+  nuvemCelular?(acao: Record<string, unknown>): Promise<Resp<{ ok: true }>>
   fotoCelular?(imagem: string): Promise<Resp<{ id: string }>>
   /** Arquivo trancado (só o notebook abre) que a obra pediu numa parada (04/12/2026). */
   arquivoCelular?(arquivo: { k: string; iv: string; c: string }): Promise<Resp<{ id: string }>>
@@ -264,6 +266,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     ultimaSaida: () => (lembrar ? lerSaida() : null),
     celular: () => servidor<Record<string, unknown>>('/portal/celular'),
     pedirCelular: (tipo, obra_id, dados) => servidor<{ id: string; obra_id: string }>('/portal/celular/pedido', { tipo, ...(obra_id ? { obra_id } : {}), dados }),
+    nuvemCelular: (acao) => servidor<{ ok: true }>('/portal/celular/nuvem', acao),
     fotoCelular: (imagem) => servidor<{ id: string }>('/portal/celular/referencia', { imagem }),
     arquivoCelular: (arquivo) => servidor<{ id: string }>('/portal/celular/referencia', { arquivo }),
     chaveAvisos: () => servidor<{ chave: string }>('/portal/celular/push/chave'),

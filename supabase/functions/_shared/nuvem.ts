@@ -10,14 +10,27 @@
 import { ErroRegra } from './tipos.ts'
 import type { Deps } from './tipos.ts'
 import { motivoDaLicenca } from './verificar.ts'
+import { extrasParaOCelular, podeDarPartida } from './nuvem-minutos.ts'
 
-export interface ObraNuvem { licenca_id: string; obra_id: string; repo: string; chave_hash: string; ligada_em: Date; /** O id com que o celular conhece a obra (nome da pasta ou o c… da obra nascida no celular). */ obra_celular?: string | null }
+export interface ObraNuvem {
+  licenca_id: string; obra_id: string; repo: string; chave_hash: string; ligada_em: Date
+  /** O id com que o celular conhece a obra (nome da pasta ou o c… da obra nascida no celular). */
+  obra_celular?: string | null
+  // Partes 6 a 9 (nuvem-minutos.ts): saldo do GitHub, escolha do dono, código aberto e o "só com o computador".
+  minutos_sobrando?: number | null; minutos_total?: number | null; minutos_em?: Date | null; minutos_estimado?: boolean; renova_em?: string | null
+  escolha?: 'esperar-computador' | 'esperar-renovar' | 'comprar' | null
+  abrindo?: boolean; aberto_ate?: Date | null; aberto_bloqueio?: boolean
+  pausada?: boolean
+}
+export type CamposNuvem = Partial<Pick<ObraNuvem, 'minutos_sobrando' | 'minutos_total' | 'minutos_em' | 'minutos_estimado' | 'renova_em' | 'escolha' | 'abrindo' | 'aberto_ate' | 'aberto_bloqueio' | 'pausada'>>
 export interface CanalNuvem {
   /** Uma linha por obra (licença + obra): ligar de novo substitui. */
   guardar(o: ObraNuvem): Promise<void>
   porChave(chaveHash: string): Promise<ObraNuvem | null>
   porObraCelular(licencaId: string, obraCelular: string): Promise<ObraNuvem | null>
   daLicenca(licencaId: string): Promise<ObraNuvem[]>
+  /** Muda só os campos dados. false = a obra não existe. */
+  atualizar(licencaId: string, obraId: string, campos: CamposNuvem): Promise<boolean>
 }
 export interface AppGithub { id: string; nome: string; chave: string; buscar?: (url: string, init?: RequestInit) => Promise<Response> }
 
@@ -48,7 +61,9 @@ export async function ligarNuvem(d: Deps, canal: CanalNuvem | undefined, app: Ap
   if (obraCelular !== undefined && obraCelular !== null && (typeof obraCelular !== 'string' || !OBRA_CELULAR.test(obraCelular))) throw invalido()
   const chave = 'an_' + hexDe(crypto.getRandomValues(new Uint8Array(32)).buffer)
   const obra_id = await idDaObra(repo)
-  await canal.guardar({ licenca_id: licencaId, obra_id, repo, chave_hash: await sha256(chave), ligada_em: d.agora(), obra_celular: typeof obraCelular === 'string' ? obraCelular : null })
+  // "Só com o computador ligado" vale para a licença inteira: obra nova nasce igual às outras.
+  const pausada = (await canal.daLicenca(licencaId)).some((o) => o.pausada)
+  await canal.guardar({ licenca_id: licencaId, obra_id, repo, chave_hash: await sha256(chave), ligada_em: d.agora(), obra_celular: typeof obraCelular === 'string' ? obraCelular : null, ...(pausada ? { pausada: true } : {}) })
   return { chave, obra_id, instalar_url: app ? instalarUrl(app) : null }
 }
 
@@ -144,14 +159,14 @@ export async function partidaSeDesligado(d: Deps, canal: CanalNuvem | undefined,
   try {
     if (!canal || !app || !(PEDIDOS_DE_PARTIDA as readonly string[]).includes(tipo)) return null
     const o = await canal.porObraCelular(licencaId, obraCelular)
-    if (!o || (await computadorLigado())) return null
+    if (!o || !podeDarPartida(o, d.agora()).ok || (await computadorLigado())) return null
     await darPartida(d, app, o.repo)
     return 'partida'
   } catch { return null }
 }
 
 /** Para o celular (tela 3): onde cada obra com a nuvem ligada está trabalhando agora. */
-export async function ondeTrabalham(canal: CanalNuvem | undefined, vez: { ler(l: string, o: string): Promise<{ lugar: string; desde: Date; batida: Date } | null> } | undefined, licencaId: string, agora: Date, validaMs: number) {
+export async function ondeTrabalham(canal: CanalNuvem | undefined, vez: { ler(l: string, o: string): Promise<{ lugar: string; desde: Date; batida: Date; devolver?: boolean } | null> } | undefined, licencaId: string, agora: Date, validaMs: number) {
   if (!canal || !vez) return []
   const obras = (await canal.daLicenca(licencaId)).filter((o) => o.obra_celular)
   return Promise.all(obras.map(async (o) => {
@@ -159,6 +174,8 @@ export async function ondeTrabalham(canal: CanalNuvem | undefined, vez: { ler(l:
     const viva = v && agora.getTime() - v.batida.getTime() <= validaMs
     // O computador estava com a obra e parou de bater o ponto sem soltar: desligou, dormiu ou o Atlas fechou no meio do trabalho.
     const sumiu = !!v && !viva && v.lugar === 'computador'
-    return { obra_id: o.obra_celular as string, com: viva ? v!.lugar : null, desde: viva ? v!.desde.toISOString() : null, ...(sumiu ? { sumiu: true, repo: o.repo } : {}) }
+    // Tela 6: a nuvem está com a obra e o computador já pediu de volta.
+    const devolvendo = !!viva && v!.lugar === 'nuvem' && v!.devolver === true
+    return { obra_id: o.obra_celular as string, com: viva ? v!.lugar : null, desde: viva ? v!.desde.toISOString() : null, ...(devolvendo ? { devolvendo: true } : {}), ...extrasParaOCelular(o), ...(sumiu && podeDarPartida(o, agora).ok ? { sumiu: true, repo: o.repo } : {}) }
   }))
 }

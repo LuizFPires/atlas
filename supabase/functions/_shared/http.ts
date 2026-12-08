@@ -11,7 +11,7 @@ import { obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoComputador, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -37,6 +37,7 @@ import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestad
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
 import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ligarNuvem, ondeTrabalham, partidaSeDesligado, situacaoNuvem } from './nuvem.ts'
+import { acaoDoCelular, fecharSeAberto, fecharVencidos, guardarMinutos, mudarJeito, resultadoDaConferencia } from './nuvem-minutos.ts'
 import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, VEZ_VALIDA_MS, verVez, vezIndisponivel } from './vez.ts'
 
 export interface Contexto {
@@ -276,6 +277,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/portal/celular': {
           const e = await estadoDoCelular(ctx.portal, ctx.celular, jwt)
           // M96 (tela 3): onde cada obra com a nuvem ligada está trabalhando (computador, nuvem ou ninguém).
+          await fecharVencidos(ctx.deps, ctx.nuvem, ctx.githubApp, e.licenca_id).catch(() => {}) // código aberto: fecha sozinho dia 1º
           const lugares = await ondeTrabalham(ctx.nuvem, ctx.vez, e.licenca_id, ctx.deps.agora(), VEZ_VALIDA_MS).catch(() => [])
           // O computador sumiu no meio do trabalho e continua desligado: a nuvem assume (uma partida por obra a cada 10 minutos).
           if (!e.computador.ligado && ctx.githubApp) {
@@ -285,7 +287,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
               try { await darPartida(ctx.deps, ctx.githubApp, l.repo) } catch { /* tenta na próxima vez que o celular abrir */ }
             }
           }
-          const nuvem = lugares.map((l) => ({ obra_id: l.obra_id, com: l.com, desde: l.desde }))
+          const nuvem = lugares.map((l) => { const { sumiu: _s, repo: _r, ...resto } = l as typeof l & { sumiu?: boolean; repo?: string }; void _s; void _r; return resto })
           return json({ computador: e.computador, projetos: e.projetos, pedidos: e.pedidos, momentos: e.momentos, testes: e.testes, ...(nuvem.length ? { nuvem } : {}) })
         }
         case '/portal/celular/pedido': {
@@ -295,6 +297,11 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           const ligado = async () => { const s = await ctx.celular!.ultimoSinal(lic); return !!s && ctx.deps.agora().getTime() - s.visto_em.getTime() <= LIGADO_MS }
           const nuvem = await partidaSeDesligado(ctx.deps, ctx.nuvem, ctx.githubApp, ligado, lic, String((b as Record<string, unknown>).tipo), r.obra_id)
           return json({ id: r.id, obra_id: r.obra_id, ...(nuvem ? { nuvem } : {}) })
+        }
+        // M96 partes 7 a 9: escolha com os minutos acabando, abrir/fechar o código e o jeito de trabalhar (sem esperar o computador).
+        case '/portal/celular/nuvem': {
+          const lic = await licencaDoCelular(ctx.portal, jwt)
+          return json(await acaoDoCelular(ctx.deps, ctx.nuvem, ctx.githubApp, lic.id, b as Record<string, unknown>))
         }
         case '/portal/celular/push/chave':
           return json(chavePublica(ctx.chavePublicaPush))
@@ -441,7 +448,12 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
         const agora = ctx.deps.agora()
         if (rota === '/nuvem/vez/ver') return json(await verVez(ctx.vez, lic, alvo.obraId, agora))
-        if (rota === '/nuvem/vez/pegar') return json(await pegarVez(ctx.vez, lic, alvo.obraId, alvo.lugar, agora))
+        if (rota === '/nuvem/vez/pegar') {
+          const r = await pegarVez(ctx.vez, lic, alvo.obraId, alvo.lugar, agora)
+          // Tela 5: o computador ligou, o código aberto fecha.
+          if (alvo.lugar === 'computador' && ctx.nuvem) { const o = (await ctx.nuvem.daLicenca(lic).catch(() => [])).find((x) => x.obra_id === alvo.obraId); if (o) await fecharSeAberto(ctx.deps, ctx.nuvem, ctx.githubApp, o) }
+          return json(r)
+        }
         if (rota === '/nuvem/vez/bater') return json(await baterVez(ctx.vez, lic, alvo.obraId, alvo.lugar, agora))
         return json(await soltarVez(ctx.vez, lic, alvo.obraId, alvo.lugar))
       }
@@ -449,6 +461,14 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       case '/nuvem/ligar': {
         const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
         return json(await ligarNuvem(ctx.deps, ctx.nuvem, ctx.githubApp, lic, (b as Record<string, unknown>).repo, (b as Record<string, unknown>).obra_celular), 200, { 'Cache-Control': 'no-store' })
+      }
+      case '/nuvem/minutos': {
+        const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
+        return json(await guardarMinutos(ctx.deps, ctx.nuvem, lic, b as Record<string, unknown>))
+      }
+      case '/nuvem/jeito': {
+        const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
+        return json(await mudarJeito(ctx.nuvem, lic, (b as Record<string, unknown>).jeito))
       }
       case '/nuvem/situacao':
         await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
@@ -464,6 +484,10 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       case '/nuvem/maquina/token': {
         const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
         return json(await chaveCurtaDoGithub(ctx.deps, ctx.githubApp, o.repo), 200, { 'Cache-Control': 'no-store' })
+      }
+      case '/nuvem/maquina/abrir': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        return json(await resultadoDaConferencia(ctx.deps, ctx.nuvem!, ctx.githubApp, o, (b as Record<string, unknown>).limpo))
       }
       case '/nuvem/maquina/vez/pegar':
       case '/nuvem/maquina/vez/bater':

@@ -25,3 +25,19 @@
 .at-nuv__erro { margin: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--ambar, #E0A93B); font-size: 13.5px; }
 .at-nuv__calmo { margin: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--card-b); font-size: 13.5px; }
 @media (max-width: 1100px) { .at-nuv__corpo { grid-template-columns: 1fr; } }
+
+/* M96 partes 6, 7 e 9: tela 2 do protótipo (coluna da obra no computador). */
+.at-nv-obra { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-b); font-size: 14px; color: var(--text); }
+.at-nv-obra__lugares { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.at-nv-obra__lugar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--card-b); background: var(--card2); }
+.at-nv-obra__lugar > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.at-nv-obra__lugar small { color: var(--mute); font-size: 12.5px; }
+.at-nv-obra__lugar--ativo { border-color: var(--lime); background: var(--lime-soft, rgba(200, 240, 60, 0.08)); }
+.at-nv-obra__ponto { width: 10px; height: 10px; border-radius: 50%; background: var(--card-b); flex: none; }
+.at-nv-obra__lugar--ativo .at-nv-obra__ponto { background: var(--lime); }
+.at-nv-obra__txt { color: var(--mute); font-size: 13.5px; line-height: 1.45; }
+.at-nv-obra__cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.at-nv-obra__cab b { font-family: var(--mono, 'Geist Mono', monospace); font-weight: 500; }
+.at-nv-obra__barra { display: block; height: 8px; border-radius: 999px; background: var(--card-b); overflow: hidden; }
+.at-nv-obra__barra > span { display: block; height: 100%; background: var(--lime); border-radius: inherit; }
+.at-nv-obra small { color: var(--mute); font-size: 12.5px; }
