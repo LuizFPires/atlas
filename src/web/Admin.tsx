@@ -1251,11 +1251,14 @@ const pct = (n: number, total: number) => (total > 0 ? `${Math.round((n / total)
 
 /** Aba "Mapa": onde os clientes estão, por estado, pra saber onde vale mirar o tráfego. Só agregado por UF. */
 function Mapa({ api }: { api: AdminApi }) {
+  // Filtro por representante (Luiz, 07/12/2026): onde cada um tem mais clientes. '' = todos; 'sem' = vendas sem representante.
+  const [rep, setRep] = useState('')
   const buscar = useCallback(async () => {
-    const r = await api.mapaClientes()
+    const r = await api.mapaClientes(rep || undefined)
     return r.ok ? ({ ok: true, v: r.mapa } as const) : r
-  }, [api])
+  }, [api, rep])
   const { dado, erro } = useCarga<MapaClientes>(buscar)
+  const plural = (n: number) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'cliente' : 'clientes'}`
   const [ativo, setAtivo] = useState<string | null>(null)
   const [escolhido, setEscolhido] = useState<string | null>(null)
   const destaque = ativo ?? escolhido
@@ -1276,6 +1279,15 @@ function Mapa({ api }: { api: AdminApi }) {
       )}
       {dado?.ligado && r && (
         <>
+          {dado.representantes && (
+            <div className="ad-filtro"><label className="ad-campo-data">Representante
+              <select aria-label="Representante" value={rep} onChange={(e) => { setRep(e.target.value); setEscolhido(null) }}>
+                <option value="">Todos os representantes</option>
+                {dado.representantes.map((x) => <option key={x.id} value={x.id}>{x.nome} · {plural(x.clientes)}</option>)}
+                <option value="sem">Sem representante · {plural(dado.sem_representante ?? 0)}</option>
+              </select>
+            </label></div>
+          )}
           <div className="ad-kpis ad-kpis--radar" role="group" aria-label="Resumo do mapa">
             <div className="ad-kpi"><span className="ad-kpi-nome">Clientes no mapa</span><span className="ad-kpi-v">{dado.total}</span><span className="ad-mute2">em {r.ranking.length} {r.ranking.length === 1 ? 'estado' : 'estados'}</span></div>
             <div className="ad-kpi ad-kpi--lime"><span className="ad-kpi-nome">Estado líder</span><span className="ad-kpi-v">{r.lider ? r.lider.uf : '—'}</span><span className="ad-mute2">{r.lider ? `${nomeUf(r.lider.uf)}: ${pct(r.lider.clientes, dado.total)} dos clientes` : 'ainda sem clientes'}</span></div>

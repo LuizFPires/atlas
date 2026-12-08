@@ -73,6 +73,36 @@ describe('aba Mapa', () => {
   })
 })
 
+describe('mapa por representante (Luiz, 07/12/2026)', () => {
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
+  it('escolher um representante mostra só a carteira dele; "Todos" volta', async () => {
+    const api = criarAdminFixture()
+    const pedidos: Array<string | undefined> = []
+    const original = api.mapaClientes.bind(api)
+    api.mapaClientes = async (rep?: string) => { pedidos.push(rep); return original(rep) }
+    montar(api)
+    await irParaMapa()
+    const filtro = await screen.findByRole('combobox', { name: 'Representante' })
+    expect(within(filtro).getByRole('option', { name: /Todos os representantes/ })).toBeInTheDocument()
+    expect(within(filtro).getByRole('option', { name: /Sem representante/ })).toBeInTheDocument()
+    const luiz = within(filtro).getByRole('option', { name: /Marina Duarte · \d+ clientes?/ }) as HTMLOptionElement
+    await userEvent.selectOptions(filtro, luiz)
+    expect(pedidos.at(-1)).toBe(luiz.value)
+    const total = Number((await screen.findByRole('group', { name: 'Resumo do mapa' })).querySelector('.ad-kpi-v')?.textContent)
+    expect(total).toBeGreaterThan(0)
+    await userEvent.selectOptions(filtro, '')
+    expect(pedidos.at(-1)).toBeUndefined()
+  })
+  it('a API manda o representante ao servidor', async () => {
+    const corpos: unknown[] = []
+    globalThis.fetch = vi.fn(async (_u: RequestInfo | URL, init?: RequestInit) => { corpos.push(JSON.parse(String(init?.body ?? '{}'))); return new Response(JSON.stringify({ total: 0, por_uf: [] }), { status: 200 }) }) as typeof fetch
+    sessionStorage.setItem(CHAVE_SESSAO_ADMIN, 'tok')
+    const api = criarAdminApi(cfg)
+    await api.mapaClientes('r-1')
+    expect(corpos.at(-1)).toMatchObject({ representante: 'r-1' })
+  })
+})
+
 describe('bolhas e zoom do mapa', () => {
   it('raio: área proporcional, com mínimo e máximo; zero não tem bolha', () => {
     expect(raioBolha(0, 10)).toBe(0)

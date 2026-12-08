@@ -32,6 +32,20 @@ describe('aba Representantes', () => {
     expect(within(resumo).getByText(/líquido, depois da taxa: R\$ 244.088,14/)).toBeInTheDocument()
   })
 
+  it('busca: acha pelo nome, código, cidade, estado ou e-mail, sem ligar para acento e maiúscula', async () => {
+    await abrir()
+    const lista = await screen.findByRole('region', { name: 'Lista dos representantes' })
+    const busca = within(lista).getByRole('searchbox', { name: 'Buscar representante' })
+    await userEvent.type(busca, 'otavio')
+    expect(within(lista).getByRole('button', { name: /Otávio Nunes/ })).toBeInTheDocument()
+    expect(within(lista).queryByRole('button', { name: /Marina Duarte/ })).toBeNull()
+    expect(within(lista).getByText('1 de 5 representantes')).toBeInTheDocument()
+    await userEvent.clear(busca); await userEvent.type(busca, 'RECIFE')
+    expect(within(lista).getByRole('button', { name: /Helena Prado/ })).toBeInTheDocument()
+    await userEvent.clear(busca); await userEvent.type(busca, 'ninguém assim')
+    expect(within(lista).getByText('Ninguém com “ninguém assim”.')).toBeInTheDocument()
+  })
+
   it('pagamento ainda sem a taxa lida: a tela avisa que entrou pelo valor cheio', async () => {
     const api = criarAdminFixture()
     const ver = api.verRepresentante
