@@ -17,7 +17,7 @@ export function Convite({ api, token: tokenInicial, entrar }: { api: ConviteApi;
   const [token] = useState(tokenInicial)
   useEffect(() => { if (window.location.hash) window.history.replaceState(null, '', window.location.pathname) }, [])
   const [c, setC] = useState<ConviteRep | null>(null)
-  const [erro, setErro] = useState('')
+  const [erro, setErro] = useState(() => (tokenInicial ? '' : 'Este link de convite está incompleto. Abra de novo pelo botão do e-mail.'))
   const [passo, setPasso] = useState<1 | 2>(1)
   const [li, setLi] = useState(false)
   const [senha, setSenha] = useState('')
@@ -27,7 +27,7 @@ export function Convite({ api, token: tokenInicial, entrar }: { api: ConviteApi;
 
   useEffect(() => {
     let vivo = true
-    if (!token) { setErro('Este link de convite está incompleto. Abra de novo pelo botão do e-mail.'); return }
+    if (!token) return
     api.ver(token).then((r) => { if (!vivo) return; if (r.ok) setC(r); else setErro(r.mensagem) })
     return () => { vivo = false }
   }, [api, token])
