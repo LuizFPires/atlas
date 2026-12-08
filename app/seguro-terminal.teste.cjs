@@ -51,12 +51,4 @@ test('demorou demais: encerra e avisa claude-timeout', async () => {
   await assert.rejects(executarClaudeNoTerminal(['setup-token'], { resolvido, pty, timeoutMs: 50 }), /claude-timeout/)
 })
 
-// Só onde o terminal invisível existe de verdade (Windows e Mac, no instalador do GitHub): o programa filho se vê num terminal.
-let ptyReal = null
-try { ptyReal = require('node-pty') } catch { ptyReal = null }
-test('terminal de verdade: o programa filho enxerga um terminal (isTTY)', { skip: !ptyReal && 'node-pty não disponível aqui' }, async () => {
-  const script = `process.stdout.write(process.stdout.isTTY ? 'TERMINAL-OK ${TOKEN}\\n\\nfim' : 'SEM-TERMINAL')`
-  const r = await executarClaudeNoTerminal([], { resolvido: { cmd: process.execPath, prefixo: ['-e', script], env: process.env }, timeoutMs: 20_000 })
-  assert.match(r.saida, /TERMINAL-OK/)
-  assert.ok(require('./adaptadores/nuvem.cjs').tokenDaSaida(r.saida) === TOKEN)
-})
+// O terminal de verdade (Windows e Mac) é conferido por scripts/conferir-pty.cjs no instalador do GitHub (nunca trava o teste).

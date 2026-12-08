@@ -45,6 +45,11 @@ jobs:
 
       # Revisão geral (02/12/2026): num Mac sem Node, GitHub e Claude Code (escondidos desta máquina), o Atlas prepara tudo
       # sozinho, baixando de verdade, e confere que respondem.
+      # 08/12/2026: o terminal invisível (node-pty) do "Autorizar o Claude na nuvem" funciona num Mac de verdade.
+      - name: Terminal invisível (node-pty) funciona
+        timeout-minutes: 3
+        run: node scripts/conferir-pty.cjs
+
       - name: Preparar um Mac limpo (autoteste, downloads de verdade)
         timeout-minutes: 20
         env:
