@@ -77,6 +77,8 @@ export const COBERTURA: Record<string, Cobertura> = {
   // M96: o jeito de trabalhar (computador ou nuvem) se escolhe na instalação, no computador, porque é lá que o dono autoriza o
   // Claude (regra da Anthropic: o login do Claude é sempre do próprio dono, no site dela). Depois disso, a nuvem existe justamente
   // para a obra andar pelo celular com o computador desligado.
+  'atlas:melhoria:login': { mostra: 'momento.melhoriaLogin' },
+  'atlas:melhoria:dispensarLogin': { interno: 'o "Agora não" do computador; no celular o "Agora não" esconde o cartão no próprio celular' },
   'atlas:nuvem:config': { interno: 'jeito de trabalhar guardado no computador' },
   'atlas:nuvem:app': { interno: 'confere se o app do Atlas está no GitHub do dono' },
   'atlas:nuvem:escolher': { excecao: 'Escolher computador ou nuvem acontece na instalação, no computador, junto com a autorização do Claude (que é sempre no site da Anthropic, no computador do dono). É essa escolha que faz a obra andar pelo celular com o computador desligado.' },

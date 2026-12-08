@@ -5450,5 +5450,12 @@
 "NO CELULAR": "ON THE PHONE",
 "NO COMPUTADOR": "ON THE COMPUTER",
 "Qual versão": "Which version",
-"Seu sistema": "Your system"
+"Seu sistema": "Your system",
+"Melhoria no login": "Login improvement",
+"O Atlas ficou melhor desde que este sistema foi construído.": "Atlas has improved since this system was built.",
+"Hoje o sistema manda um link por e-mail para entrar e criar a senha nova. Esse link pode chegar vencido. Trocando por um código de 6 números, a pessoa digita o código e entra.": "Today the system emails a link to sign in and set a new password. That link may arrive already expired. With a 6-digit code instead, the person types the code and gets in.",
+"O pedido já vem escrito. Você vê como a tela vai ficar antes de aprovar.": "The request comes already written. You see how the screen will look before approving.",
+"Pedido enviado: o Atlas mostra aqui o que entendeu.": "Request sent: Atlas shows here what it understood.",
+"Aplicar": "Apply",
+"Melhoria no login: hoje o sistema manda um link por e-mail para entrar e para criar a senha nova, e esse link pode chegar vencido (o antivírus do e-mail gasta o link antes) ou não abrir em outro aparelho. Troque o link por um código de 6 números que chega no e-mail e a pessoa digita na tela de entrada. Vale para entrar, para o \"esqueci a senha\" e para confirmar o cadastro.": "Login improvement: today the system emails a link to sign in and to set a new password, and that link may arrive already expired (the email antivirus uses it up first) or not open on another device. Replace the link with a 6-digit code that arrives by email and the person types on the sign-in screen. It applies to signing in, to \"forgot my password\" and to confirming sign-up."
 }

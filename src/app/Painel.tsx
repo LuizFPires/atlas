@@ -21,6 +21,7 @@ import type { EstadoFila, PonteConstrucao } from './ponte-construcao'
 import type { Plano } from './ponte-claude'
 import { ConviteRevisao, GavetaRevisao, useRevisao } from './RevisaoGeral'
 import { resumoRevisao, type PonteRevisao } from './ponte-revisao'
+import type { EstadoMelhoriaLogin, PonteMelhoria } from './ponte-melhoria'
 import './painel.css'
 import { localDaTela } from '../i18n/formato'
 
@@ -68,6 +69,10 @@ interface Props {
   onVerDesempenho?: () => void
   /** Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */
   revisao?: PonteRevisao
+  /** Melhoria no login (07/12/2026, caminho 2): obra que manda link por e-mail ganha o cartão com o pedido já escrito. */
+  melhoria?: PonteMelhoria
+  /** "Aplicar": leva ao Pedir mudança com o texto pronto (o dono confere a prévia antes). */
+  onAplicarMelhoria?: (texto: string) => void
 }
 
 /** "10:05" no horário de Brasília. */
@@ -86,13 +91,19 @@ export const recadoDoErroPainel = (e: unknown) => {
 
 
 /** F09: painel da obra. O prédio, o %, o prazo e o "agora na obra"; detalhes técnicos só em "ver detalhes". */
-export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao, melhoria, onAplicarMelhoria }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
   const rev = useRevisao(revisao, obra.pasta, sondagemMs)
   const [revAberta, setRevAberta] = useState(false)
   const [revIndo, setRevIndo] = useState(false)
   const [revErro, setRevErro] = useState('')
+  const [melh, setMelh] = useState<EstadoMelhoriaLogin | null>(null)
+  useEffect(() => {
+    let vivo = true
+    if (melhoria) melhoria.login(obra.pasta).then((m) => { if (vivo) setMelh(m) }, () => undefined)
+    return () => { vivo = false }
+  }, [melhoria, obra.pasta])
   const [modo, setModo] = useState<ModoObra | null>(null)
   const [modoLido, setModoLido] = useState(false)
   const [explicando, setExplicando] = useState(false) // gaveta (i) com a diferença dos modos
@@ -311,6 +322,9 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar) }} recentes={[]} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
         )}
         {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
+        {melhoria && onAplicarMelhoria && melh?.mostrar && melh.texto && (
+          <CartaoMelhoriaLogin onAplicar={() => onAplicarMelhoria(melh.texto!)} onAgoraNao={() => { setMelh(null); void melhoria.dispensarLogin(obra.pasta).catch(() => undefined) }} />
+        )}
         <div className="at-pn__acoes-a" role="group" aria-label="O que você pode fazer">
           <span className="at-pn__rotulo">O QUE VOCÊ PODE FAZER</span>
           {estado?.temTeste && (
@@ -566,5 +580,18 @@ function GavetaAndares({ etapas, onFechar, onVerCronograma }: { etapas: EstadoOb
         </div>
       </aside>
     </div>
+  )
+}
+
+/** Melhoria no login (caminho 2): o Atlas achou que o sistema manda link por e-mail; oferece trocar por código, com o pedido pronto. */
+function CartaoMelhoriaLogin({ onAplicar, onAgoraNao }: { onAplicar: () => void; onAgoraNao: () => void }) {
+  return (
+    <section className="at-rg__convite" aria-label="Melhoria no login">
+      <span className="at-rg__cab"><span className="at-pn__acao-bola"><Icone nome="link" tamanho={17} /></span><span><b>Melhoria no login</b><small>O Atlas ficou melhor desde que este sistema foi construído.</small></span></span>
+      <span>Hoje o sistema manda um link por e-mail para entrar e criar a senha nova. Esse link pode chegar vencido. Trocando por um código de 6 números, a pessoa digita o código e entra.</span>
+      <small>O pedido já vem escrito. Você vê como a tela vai ficar antes de aprovar.</small>
+      <Botao className="at-pn__btn" onClick={onAplicar}>Aplicar</Botao>
+      <button type="button" className="at-rg__agora-nao" onClick={onAgoraNao}>Agora não</button>
+    </section>
   )
 }

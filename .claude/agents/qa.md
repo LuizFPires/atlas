@@ -28,7 +28,8 @@ Milestone, base, branch, PR, itens, a tela do protótipo (se houver) e a `Confer
 3. **Itens**: para cada item do milestone, confira no código se foi realmente feito. Não confie no relatório.
 4. **Projeto da obra** (quando existe `projeto.md`): cada tarefa do milestone funciona de verdade, do jeito que o dono leria? Os nomes de dados e campos do diff são os do projeto? Regra sem teste (a máquina lista as que achou; confira se o teste usa o exemplo da regra) é achado **médio**; nome diferente do projeto para o mesmo dado é achado médio.
 5. **Design system** (quando o milestone mexe em tela): a máquina já aponta cor e tamanho de letra soltos (o certo é `var(--cor-…)`, `var(--espaco-…)`, `var(--letra-…)` do `design-system.md`). Você olha o que ela não vê, na tela de verdade: botão, campo ou linha de lista com menos de 44px de altura; estado vazio, carregando e erro faltando numa tela nova. Tudo isso é achado médio, com a marca `[aparência]`.
-6. Saídas de comandos sempre filtradas (só falhas).
+6. **Entrada por e-mail** (Guilherme, 07/12/2026: "o link já nasce expirado"): o diff pede e-mail ao Supabase (`signInWithOtp`, `resetPasswordForEmail`) sem a tela que confere o código (`verifyOtp`), ou passa `emailRedirectTo`/`redirectTo`, ou lê `#access_token`/`?code=` do endereço? É achado **alto**: link no e-mail morre antes do clique (antivírus da empresa) e não abre em outro aparelho. O certo está na skill `login-usuarios` (código de 6 números).
+7. Saídas de comandos sempre filtradas (só falhas).
 
 ## Tela de verdade
 Etapa que mexe em tela (a máquina diz `tela: mexeu`, ou o milestone tem `tela:`): abrir o sistema de verdade é **sempre**, não quando der. Ler o código não mostra o que o cliente vai ver.

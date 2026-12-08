@@ -398,6 +398,16 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
   })
 
+  test('melhoria no login: a obra pronta que manda link por e-mail mostra o cartão; "Aplicar" pede a mudança daquela obra', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ melhoriaLogin: { texto: 'Troque o link por um código de 6 números.' } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    const c = await screen.findByRole('region', { name: 'Melhoria no login' })
+    await userEvent.click(within(c).getByRole('button', { name: 'Aplicar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'entender', texto: 'Troque o link por um código de 6 números.' } })
+  })
+
   test('no ar com versão nova: "Publicar a versão nova"; pedir mudança mostra o que o Atlas entendeu e "Pode fazer"', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: true }
     const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: { entendi: 'Você quer bloquear a agenda nos feriados.', passos: ['Marcar os feriados'], minutos: 20, bloqueado: null }, pedidos: [{ id: 'p1', nome: 'Botão maior', status: 'para-conferir', fila: null, podeCancelar: false, podeDescartar: true }] } }) } })

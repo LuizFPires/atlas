@@ -1,5 +1,6 @@
 // Ponte entre o front (React) e o app desktop (Electron). O front só conhece esta interface:
 // a API do Electron fica atrás dela, então o CI (ubuntu) testa tudo sem empacotar nada.
+import type { PonteMelhoria } from './ponte-melhoria'
 import type { PonteNuvem } from './ponte-nuvem'
 import type { PonteTestar } from './ponte-testar'
 import type { PonteServidor } from './ponte-servidor'
@@ -83,6 +84,8 @@ export interface PonteDesktop {
   posobra?: PontePosObra
   /** Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro. */
   revisao?: PonteRevisao
+  /** Melhoria no login (07/12/2026): trocar o link do e-mail por código. */
+  melhoria?: PonteMelhoria
   /** M96: obra na nuvem do GitHub (computador ou nuvem). */
   nuvem?: PonteNuvem
   cota?: PonteCota

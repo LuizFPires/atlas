@@ -1,4 +1,5 @@
 import { criarArquivosFixture, type PonteArquivos } from './ponte-arquivos'
+import { criarMelhoriaFixture, type PonteMelhoria } from './ponte-melhoria'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
@@ -11,13 +12,13 @@ const obra = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda' }
 const agora = () => new Date(2026, 10, 18, 14, 40)
 const PCT = /^54,\d\d%$/
 
-const montar = (modo: ModoObra | null = 'automatico', opcoes: { arquivos?: PonteArquivos; painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: () => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void; onPedirMudanca?: () => void; onVerDesempenho?: () => void; revisao?: PonteRevisao } = {}) => {
+const montar = (modo: ModoObra | null = 'automatico', opcoes: { arquivos?: PonteArquivos; painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: () => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void; onPedirMudanca?: () => void; onVerDesempenho?: () => void; revisao?: PonteRevisao; melhoria?: PonteMelhoria; onAplicarMelhoria?: (t: string) => void } = {}) => {
   const fx = criarPainelFixture({ agora, endereco: opcoes.endereco })
   const painel = opcoes.painel ?? fx
   const modos = opcoes.modos ?? criarModoObraFixture(modo ? { [obra.pasta]: modo } : {})
   const onPublicar = vi.fn()
   const user = userEvent.setup()
-  render(<TemaProvider><Painel obra={obra} painel={painel} modos={modos} onPublicar={onPublicar} onPedirAjuda={opcoes.onPedirAjuda} onLigarContas={opcoes.onLigarContas} onVerMax={opcoes.onVerMax} onVerCronograma={opcoes.onVerCronograma} onPedirMudanca={opcoes.onPedirMudanca} onVerDesempenho={opcoes.onVerDesempenho} revisao={opcoes.revisao} arquivos={opcoes.arquivos} sondagemMs={opcoes.sondagemMs ?? 0} /></TemaProvider>)
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={modos} onPublicar={onPublicar} onPedirAjuda={opcoes.onPedirAjuda} onLigarContas={opcoes.onLigarContas} onVerMax={opcoes.onVerMax} onVerCronograma={opcoes.onVerCronograma} onPedirMudanca={opcoes.onPedirMudanca} onVerDesempenho={opcoes.onVerDesempenho} revisao={opcoes.revisao} melhoria={opcoes.melhoria} onAplicarMelhoria={opcoes.onAplicarMelhoria} arquivos={opcoes.arquivos} sondagemMs={opcoes.sondagemMs ?? 0} /></TemaProvider>)
   return { fx, user, onPublicar, modos }
 }
 
@@ -540,4 +541,24 @@ test('revisão geral em dia: não oferece rodar de novo', async () => {
   const gaveta = await screen.findByRole('dialog', { name: 'Revisão geral' })
   expect(gaveta).toHaveTextContent('Não precisa gastar a sua cota de novo.')
   expect(within(gaveta).queryByRole('button', { name: 'Fazer a revisão geral' })).toBeNull()
+})
+
+// Melhoria no login (Luiz, 07/12/2026, caminho 2): obra que manda link por e-mail ganha o cartão com o pedido já escrito.
+test('melhoria no login: "Aplicar" abre o pedido de mudança já escrito; "Agora não" esconde', async () => {
+  const melhoria = criarMelhoriaFixture()
+  const onAplicarMelhoria = vi.fn()
+  const { user } = montar('automatico', { melhoria, onAplicarMelhoria })
+  const cartao = await screen.findByRole('region', { name: 'Melhoria no login' })
+  expect(cartao).toHaveTextContent('pode chegar vencido')
+  await user.click(within(cartao).getByRole('button', { name: 'Aplicar' }))
+  expect(onAplicarMelhoria).toHaveBeenCalledWith(expect.stringContaining('código de 6 números'))
+  await user.click(within(cartao).getByRole('button', { name: 'Agora não' }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Melhoria no login' })).toBeNull())
+  expect(melhoria.dispensadas).toEqual([obra.pasta])
+})
+
+test('melhoria no login: obra que já entra por código não mostra nada', async () => {
+  montar('automatico', { melhoria: criarMelhoriaFixture(false), onAplicarMelhoria: vi.fn() })
+  await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+  expect(screen.queryByRole('region', { name: 'Melhoria no login' })).toBeNull()
 })
