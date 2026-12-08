@@ -5,6 +5,7 @@ import type { ObraStatus } from '../web/obras-status'
 import { criarPrototipoFixture, montarNavegavel } from '../app/ponte-prototipo'
 import { ESTILOS_EXEMPLO } from '../app/ponte-estilo'
 import { criarTestarFixture, type PonteTestar } from '../app/ponte-testar'
+import type { EstadoRevisao } from '../app/ponte-revisao'
 import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular, type TipoPedido } from '../app/celular-remoto'
 import { lerChavePublica } from '../app/cifra-celular'
 import { criarAppsProntosFixture, type PonteAppsProntos, type SegmentoApp, type SituacaoApps } from '../app/apps-prontos'
@@ -307,7 +308,38 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
       ...(typeof mu.comoFicou === 'string' && /^[\w.-]{1,64}$/.test(mu.comoFicou) ? { comoFicou: mu.comoFicou } : {}),
     }
   }
+  const ml = o.melhoriaLogin && typeof o.melhoriaLogin === 'object' ? o.melhoriaLogin as Record<string, unknown> : null
+  if (ml && txt(ml.texto, 600)) m.melhoriaLogin = { texto: txt(ml.texto, 600) }
+  const rv = lerRevisao(o.revisao)
+  if (rv) m.revisao = rv
   return [o.obra_id, m]
+}
+
+/** Revisão geral vinda do servidor: só o que confere passa. */
+function lerRevisao(x: unknown): EstadoRevisao | null {
+  if (!x || typeof x !== 'object') return null
+  const r = x as Record<string, unknown>
+  const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
+  if (!['nunca', 'revisando', 'pronta', 'em-dia'].includes(r.situacao as string)) return null
+  const lista = (v: unknown) => (Array.isArray(v) ? v.filter((i) => i && typeof i === 'object') as Record<string, unknown>[] : [])
+  const iso = (v: unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v))
+  const e: EstadoRevisao = { situacao: r.situacao as EstadoRevisao['situacao'], convite: r.convite === true, mudancasDesde: typeof r.mudancasDesde === 'number' && Number.isInteger(r.mudancasDesde) && r.mudancasDesde >= 0 ? r.mudancasDesde : null }
+  if (Array.isArray(r.passos)) e.passos = lista(r.passos).slice(0, 8).map((q) => ({ nome: txt(q.nome, 60), feito: q.feito === true })).filter((q) => q.nome)
+  if (typeof r.pct === 'number' && Number.isFinite(r.pct)) e.pct = Math.max(0, Math.min(100, Math.round(r.pct)))
+  if (r.naFila === true) e.naFila = true
+  const c = r.conserto && typeof r.conserto === 'object' ? r.conserto as Record<string, unknown> : null
+  if (c && typeof c.pedido === 'string' && /^[\w.-]{1,64}$/.test(c.pedido) && iso(c.em)) e.conserto = { pedido: c.pedido, em: c.em as string }
+  const u = r.ultima && typeof r.ultima === 'object' ? r.ultima as Record<string, unknown> : null
+  if (u && iso(u.em)) {
+    const QUEM = ['seguranca', 'qa', 'desempenho', 'fiscal']
+    e.ultima = {
+      em: u.em as string, commit: typeof u.commit === 'string' && /^[0-9a-f]{4,40}$/.test(u.commit) ? u.commit : null,
+      certo: (Array.isArray(u.certo) ? u.certo : []).filter((t): t is string => typeof t === 'string').slice(0, 12).map((t) => t.slice(0, 160)),
+      achados: lista(u.achados).slice(0, 40).filter((a) => typeof a.id === 'string' && /^[\w.-]{1,64}$/.test(a.id) && (a.classe === 'consertar' || a.classe === 'melhorar') && QUEM.includes(a.quem as string) && txt(a.titulo, 160))
+        .map((a) => ({ id: a.id as string, classe: a.classe as 'consertar', quem: a.quem as 'qa', titulo: txt(a.titulo, 160), explica: txt(a.explica, 400), ...(txt(a.onde, 80) ? { onde: txt(a.onde, 80) } : {}) })),
+    }
+  }
+  return e
 }
 
 const TIPOS_TRAVA = ['github-minutos', 'vercel-limite', 'supabase-dormindo', 'conta-desligada']

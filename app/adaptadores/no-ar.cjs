@@ -144,7 +144,35 @@ function chaveSecreta(lista) {
 }
 /** O sistema tem entrada com senha (Supabase Auth)? Procura no código (sem node_modules/.git), no máximo 4000 arquivos. */
 function usaLogin(cwd) {
-  const RE = /\.auth\.(signInWithPassword|signInWithOtp|signUp|resetPasswordForEmail|getUser|getSession)\b/
+  return achaNoCodigo(cwd, /\.auth\.(signInWithPassword|signInWithOtp|signUp|resetPasswordForEmail|getUser|getSession)\b/)
+}
+/** Como a pessoa entra por e-mail (Guilherme, 07/12/2026: "o link já nasce expirado"): 'codigo' (o app confere o código de 6
+ *  números, verifyOtp), 'link' (pede e-mail ao Supabase sem conferir código: o e-mail leva um link, que antivírus de e-mail gasta
+ *  e que não abre em outro aparelho) ou null (sem entrada por e-mail). */
+function jeitoDoLogin(cwd) {
+  if (achaNoCodigo(cwd, /\.auth\.verifyOtp\s*\(/)) return 'codigo'
+  if (achaNoCodigo(cwd, /\.auth\.(signInWithOtp|resetPasswordForEmail)\b/)) return 'link'
+  return null
+}
+/** Os e-mails do Supabase do cliente só com o código de 6 números (sem link nenhum), vale 10 minutos. Para sistemas que
+ *  conferem o código (jeitoDoLogin = 'codigo'); num sistema de link, trocar isso quebraria a entrada. */
+function emailsDeCodigo(nome) {
+  const n = String(nome || 'o sistema').replace(/[<>&"']/g, '').slice(0, 60) || 'o sistema'
+  const corpo = (titulo, uso) => `<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;color:#10131a"><h2 style="margin:0 0 16px">${titulo}</h2><p style="font-size:40px;font-weight:800;letter-spacing:8px;background:#eef2f8;border-radius:12px;padding:18px;text-align:center;margin:0 0 16px">{{ .Token }}</p><p style="color:#5b6472">${uso} em ${n}. Ele vale por 10 minutos e só funciona uma vez.</p><p style="color:#5b6472">Não pediu? Pode ignorar este e-mail: ninguém entra sem o código.</p></div>`
+  return {
+    mailer_otp_exp: 600,
+    mailer_otp_length: 6,
+    mailer_subjects_magic_link: `Seu código para entrar: {{ .Token }}`,
+    mailer_templates_magic_link_content: corpo('Seu código para entrar', 'Digite esse código na tela de entrada'),
+    mailer_subjects_recovery: `Seu código para criar a senha nova: {{ .Token }}`,
+    mailer_templates_recovery_content: corpo('Seu código para criar a senha nova', 'Digite esse código na tela de senha nova'),
+    mailer_subjects_confirmation: `Seu código para confirmar o cadastro: {{ .Token }}`,
+    mailer_templates_confirmation_content: corpo('Seu código para confirmar o cadastro', 'Digite esse código para terminar o cadastro'),
+    mailer_subjects_email_change: `Seu código para trocar o e-mail: {{ .Token }}`,
+    mailer_templates_email_change_content: corpo('Seu código para trocar o e-mail', 'Digite esse código para confirmar o e-mail novo'),
+  }
+}
+function achaNoCodigo(cwd, RE) {
   const pilha = [cwd]
   let n = 0
   while (pilha.length && n < 4000) {
@@ -242,7 +270,9 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
 
   /** Os links de senha e confirmação do Supabase apontam para localhost:3000 num projeto novo (Guilherme, 28/11/2026: "não
    *  funcionou o reset de senha"). Aponta para o endereço do sistema, sem trocar um endereço que o cliente já configurou. */
-  async function ajustarLinks(ref, token, endereco) {
+  /** O sistema confere código? Então os e-mails do Supabase dele levam só o código (o nome do sistema entra no texto). */
+  const codigoDe = (pasta, e) => { try { return jeitoDoLogin(cwdDe(pasta)) === 'codigo' ? { nome: (e && e.nome) || lerRegistro(pasta).nome || pasta } : null } catch { return null } }
+  async function ajustarLinks(ref, token, endereco, codigo = null) {
     if (!ref || !token || typeof endereco !== 'string' || !/^https:\/\/[a-z0-9.-]+$/i.test(endereco)) return false
     try {
       const c = (await apiSupabase('GET', `/v1/projects/${ref}/config/auth`, null, token)) || {}
@@ -252,6 +282,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       const corpo = {}
       if (!atual || /localhost|127\.0\.0\.1/i.test(atual)) corpo.site_url = endereco
       if (!lista.includes(novo)) corpo.uri_allow_list = [...lista, novo].join(',')
+      // Sistema que entra por código: os e-mails levam só o código (sem link que morre antes do clique).
+      if (codigo) for (const [k, v] of Object.entries(emailsDeCodigo(codigo.nome))) if (c[k] !== v) corpo[k] = v
       if (!Object.keys(corpo).length) return true
       await apiSupabase('PATCH', `/v1/projects/${ref}/config/auth`, corpo, token)
       return true
@@ -344,7 +376,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       e.acesso = reg.acesso
       let t = null
       try { t = await cofre.ler(CHAVE_SUPABASE) } catch { t = null }
-      await ajustarLinks(reg.ref, t, reg.endereco || e.endereco) // obras publicadas antes de 28/11 também passam a ter os links certos
+      await ajustarLinks(reg.ref, t, reg.endereco || e.endereco, codigoDe(pasta, e)) // obras publicadas antes de 28/11 também passam a ter os links certos
       await ligarEmailSeHouver(pasta, reg.ref, t, e)
       return 'feito'
     }
@@ -358,7 +390,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
     let secreta = null
     try { secreta = token ? chaveSecreta(await apiSupabase('GET', `/v1/projects/${reg.ref}/api-keys?reveal=true`, null, token)) : null } catch { secreta = null }
     if (!secreta) { e.avisos.push('Não consegui criar o seu acesso ao sistema agora. Tente "Colocar no ar" de novo mais tarde.'); return 'atencao' }
-    await ajustarLinks(reg.ref, token, reg.endereco || e.endereco)
+    await ajustarLinks(reg.ref, token, reg.endereco || e.endereco, codigoDe(pasta, e))
     let novo = true
     let id = null
     try {
@@ -1053,7 +1085,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       let token = null
       try { token = await cofre.ler(CHAVE_SUPABASE) } catch { token = null }
       if (!token) return { ok: false, motivo: 'supabase-sem-chave' }
-      await ajustarLinks(reg.ref, token, reg.endereco)
+      await ajustarLinks(reg.ref, token, reg.endereco, codigoDe(pasta, reg))
       await ligarEmailNoBanco(pasta, reg.ref, token, cfg, reg.nome)
       const e = jobs.get(pasta)
       if (e) e.email = { dominio: cfg.dominio }
@@ -1185,4 +1217,4 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   }
 }
 
-module.exports = { ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA, ITENS_DA_VISTORIA }
+module.exports = { jeitoDoLogin, emailsDeCodigo, ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA, ITENS_DA_VISTORIA }

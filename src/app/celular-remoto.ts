@@ -9,6 +9,7 @@
 //  - Nada de caminho, código ou segredo sai daqui: o status leva só nome, etapa, % e uma frase.
 import { MAX_DOC_CELULAR, montarNavegavel, type PontePrototipo, type TelaDesenhada } from './ponte-prototipo'
 import type { EstadoRevisao, PonteRevisao } from './ponte-revisao'
+import type { PonteMelhoria } from './ponte-melhoria'
 import type { EntradaEstilo, EstiloProposto, PonteEstilo } from './ponte-estilo'
 import type { NomeProposto, PonteBatismo } from './ponte-batismo'
 import type { ModoObra, PonteConstrucao, PonteModoObra } from './ponte-construcao'
@@ -151,6 +152,8 @@ export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   modo?: 'auto' | 'passo'
   /** Revisão geral (07/12/2026): situação, avanço e o último resultado (texto curto, para caber). */
   revisao?: EstadoRevisao | null
+  /** Melhoria no login (07/12/2026): o pedido já escrito para trocar o link do e-mail por código. */
+  melhoriaLogin?: { texto: string } | null
 }
 
 
@@ -186,6 +189,7 @@ export interface PontesRemoto {
   posobra?: PontePosObra
   /** Revisão geral (07/12/2026). */
   revisao?: PonteRevisao
+  melhoria?: PonteMelhoria
   licenca?: PonteLicenca
   cota?: PonteCota
   tampa?: PonteTampa
@@ -707,6 +711,10 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const noar = await noArDaObra(pasta, nome, pronta).catch(() => null)
     if (noar) x.noar = noar
     if ((pronta || noar) && p.posobra) x.mudanca = await mudancaDaObra(id, pasta).catch(() => null)
+    if (p.melhoria) {
+      const ml = await p.melhoria.login(pasta).catch(() => null)
+      if (ml?.mostrar && ml.texto) x.melhoriaLogin = { texto: ml.texto.slice(0, 600) }
+    }
     if (p.revisao) {
       const r = await p.revisao.estado(pasta).catch(() => null)
       if (r) x.revisao = r.ultima ? { ...r, ultima: { ...r.ultima, achados: r.ultima.achados.map((a) => ({ ...a, explica: a.explica.slice(0, 160), ...(a.onde ? { onde: a.onde.slice(0, 80) } : {}) })) } } : r

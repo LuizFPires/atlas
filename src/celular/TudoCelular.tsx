@@ -569,6 +569,23 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto
 }
 
 // ── Revisão geral (Luiz, 07/12/2026: protótipo aprovado nas telas do celular, com a revisão permanente) ──
+/** Melhoria no login (caminho 2): o sistema manda link por e-mail; "Aplicar" manda o pedido de mudança já escrito. */
+export function CartaoMelhoriaLogin({ texto, ligado, pedir }: { texto: string; ligado: boolean; pedir: Pedir }) {
+  const { indo, fazer, avisos } = useEnviar(pedir, ligado)
+  const [escondido, setEscondido] = useState(false)
+  if (escondido) return null
+  return (
+    <section className="cel-cartao cel-cartao--sel cel-linha" aria-label="Melhoria no login" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+      <span className="cel-linha" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 12 }}><span className="cel-bolinha"><Icone nome="link" /></span><span style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><span className="cel-forte">Melhoria no login</span><span className="cel-sub">O Atlas ficou melhor desde que este sistema foi construído.</span></span></span>
+      <span className="cel-texto">Hoje o sistema manda um link por e-mail para entrar e criar a senha nova. Esse link pode chegar vencido. Trocando por um código de 6 números, a pessoa digita o código e entra.</span>
+      <span className="cel-sub">O pedido já vem escrito. Você vê como a tela vai ficar antes de aprovar.</span>
+      <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'entender', texto }, 'Pedido enviado: o Atlas mostra aqui o que entendeu.')}>Aplicar</button>
+      <button type="button" className="cel-link cel-link--centro" disabled={indo} onClick={() => setEscondido(true)}>Agora não</button>
+      {avisos}
+    </section>
+  )
+}
+
 export function CartaoRevisao({ revisao: r, ligado, pedir, agora = new Date() }: { revisao: EstadoRevisao; ligado: boolean; pedir: Pedir; agora?: Date }) {
   const { indo, fazer, avisos } = useEnviar(pedir, ligado)
   const [vendo, setVendo] = useState(false)

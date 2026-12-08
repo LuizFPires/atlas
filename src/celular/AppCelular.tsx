@@ -20,7 +20,7 @@ import { CartaoTestar, TelaTestar } from './TestarCelular'
 import { CartaoMomento, precisaAgir } from './MomentoCelular'
 import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular } from '../app/celular-remoto'
 import { AppsProntos } from '../app/AppsProntos'
-import { CartaoMudanca, CartaoNoAr, CartaoOcorrencia, CartaoRevisao, CartaoTrava, FolhaContas, contasFaltando } from './TudoCelular'
+import { CartaoMelhoriaLogin, CartaoMudanca, CartaoNoAr, CartaoOcorrencia, CartaoRevisao, CartaoTrava, FolhaContas, contasFaltando } from './TudoCelular'
 import { leitorComCache } from './ponte-testar-celular'
 import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
@@ -561,6 +561,7 @@ function ObraTela({ obra, projeto, pedido, onVoltar, onPausar, onContinuar, test
         {momento?.noar && pedir && <CartaoNoAr noar={momento.noar} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
         {momento?.noar && pedir && momento.mudanca && <CartaoMudanca mudanca={momento.mudanca} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} />}
         {/* Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */}
+        {momento?.melhoriaLogin && pedir && <CartaoMelhoriaLogin texto={momento.melhoriaLogin.texto} ligado={ligado} pedir={pedir} />}
         {momento?.revisao && pedir && <CartaoRevisao revisao={momento.revisao} ligado={ligado} pedir={pedir} />}
         {contas && pedir && <FolhaContas notebook={notebook} ligado={ligado} pedir={pedir} onFechar={() => setContas(false)} />}
         {!precisaAgir(momento) && obra && (obra.estado === 'aguardando_aprovacao' || /Precisa de você/.test(obra.ultima_noticia)) && (

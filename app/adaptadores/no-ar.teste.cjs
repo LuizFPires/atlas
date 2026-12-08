@@ -1495,3 +1495,51 @@ test('velocidade: sem navegador ou sem conseguir medir, nada é dito e nada trav
   assert.equal(e.fase, 'noar')
   assert.ok(!JSON.stringify(e).includes('Seu sistema abre em'))
 })
+
+// Guilherme (07/12/2026): "o link que chega por e-mail já nasce expirado". Entrada por e-mail passa a ser por CÓDIGO de 6 números.
+test('jeitoDoLogin: código (verifyOtp), link (pede e-mail sem conferir código) ou nenhum', () => {
+  const { jeitoDoLogin } = require('./no-ar.cjs')
+  const { cwd } = obra()
+  assert.equal(jeitoDoLogin(cwd), null)
+  fs.mkdirSync(path.join(cwd, 'src'))
+  fs.writeFileSync(path.join(cwd, 'src', 'entrar.tsx'), "await supabase.auth.resetPasswordForEmail(email, { redirectTo })")
+  assert.equal(jeitoDoLogin(cwd), 'link')
+  fs.writeFileSync(path.join(cwd, 'src', 'codigo.tsx'), "await supabase.auth.verifyOtp({ email, token, type: 'email' })")
+  assert.equal(jeitoDoLogin(cwd), 'codigo')
+})
+
+test('emailsDeCodigo: os e-mails do Supabase mandam só o código ({{ .Token }}), sem link, vale 10 minutos', () => {
+  const { emailsDeCodigo } = require('./no-ar.cjs')
+  const c = emailsDeCodigo('Barbearia do Zé')
+  assert.equal(c.mailer_otp_exp, 600)
+  assert.equal(c.mailer_otp_length, 6)
+  for (const k of ['mailer_templates_magic_link_content', 'mailer_templates_recovery_content', 'mailer_templates_confirmation_content', 'mailer_templates_email_change_content']) {
+    assert.match(c[k], /\{\{ \.Token \}\}/, k)
+    assert.doesNotMatch(c[k], /ConfirmationURL|href=/i, k)
+    assert.match(c[k], /Barbearia do Zé/)
+  }
+  assert.match(c.mailer_subjects_magic_link, /código/i)
+  // Nome com < > & não quebra o e-mail.
+  assert.doesNotMatch(emailsDeCodigo('A<b>&C').mailer_templates_recovery_content, /<b>/)
+})
+
+test('sistema de link: ao publicar, os e-mails do Supabase ficam como estão (trocar quebraria a entrada)', async () => {
+  const { raiz } = obraComLogin()
+  const patches = []
+  const { d } = deps()
+  const n = criarNoAr({ raiz, ...d, apiSupabase: comConfig(d.apiSupabase, { site_url: 'https://ponto.vercel.app', uri_allow_list: 'https://ponto.vercel.app/**' }, patches), emailDoDono: async () => 'gui@exemplo.com', authSupabase: async () => ({ id: UID }) })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.deepEqual(patches, [])
+})
+
+test('sistema que confere código: ao publicar, os e-mails do Supabase passam a levar só o código (10 minutos)', async () => {
+  const { raiz, cwd } = obraComLogin()
+  fs.writeFileSync(path.join(cwd, 'src', 'codigo.tsx'), "await supabase.auth.verifyOtp({ email, token, type: 'email' })")
+  const patches = []
+  const { d } = deps()
+  const n = criarNoAr({ raiz, ...d, apiSupabase: comConfig(d.apiSupabase, { site_url: 'https://ponto.vercel.app', uri_allow_list: 'https://ponto.vercel.app/**' }, patches), emailDoDono: async () => 'gui@exemplo.com', authSupabase: async () => ({ id: UID }) })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.equal(patches.length, 1)
+  assert.match(patches[0].mailer_templates_recovery_content, /\{\{ \.Token \}\}/)
+  assert.equal(patches[0].mailer_otp_exp, 600)
+})

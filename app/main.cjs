@@ -626,6 +626,10 @@ handle('atlas:nomes:conferir', (nome) => nomes.conferir(String(nome)))
 
 // Revisão geral (Luiz, 07/12/2026): conferência do sistema inteiro pelos especialistas; o conserto vira pedido normal (com licença).
 const revisaoGeral = require('./adaptadores/revisao-geral.cjs').criarRevisaoGeral({ raiz: obras.raiz(), posobra })
+// Melhoria no login (07/12/2026): o link do e-mail chega vencido (Guilherme); o Atlas oferece trocar por código.
+const melhoriaLogin = require('./adaptadores/melhoria-login.cjs').criarMelhoriaLogin()
+handle('atlas:melhoria:login', async (pasta) => { try { return melhoriaLogin.estado(require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta))) } catch { return { mostrar: false } } })
+handle('atlas:melhoria:dispensarLogin', async (pasta) => melhoriaLogin.dispensar(require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta))))
 // M96: obra na nuvem do GitHub (tela 1 do protótipo aprovado em 07/12/2026).
 handle('atlas:nuvem:config', async () => ({ ...nuvemCfg.config(), claudeAutorizado: await nuvemCfg.claudeAutorizado() }))
 handle('atlas:nuvem:escolher', async (escolha) => { const c = nuvemCfg.escolher(String(escolha)); if (!c.ligada) await nuvemCfg.esquecerClaude(); return { ...c, claudeAutorizado: await nuvemCfg.claudeAutorizado() } })
