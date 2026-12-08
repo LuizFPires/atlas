@@ -197,3 +197,11 @@ test('licença paga: atalho "Plano e computadores" abre a Minha conta (trocar de
   expect(a).toHaveAttribute('href', 'https://atlas-ia.app.br/conta')
   expect(a).toHaveAttribute('target', '_blank')
 })
+
+test('mostra a versão do Atlas no rodapé, canto direito (e nada quando não sabe)', () => {
+  const { unmount } = render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} versao="0.1.512" />)
+  expect(screen.getByText('Atlas 0.1.512')).toHaveClass('at-versao')
+  unmount()
+  render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} />)
+  expect(document.querySelector('.at-versao')).toBeNull()
+})

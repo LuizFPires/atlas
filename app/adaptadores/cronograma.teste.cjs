@@ -113,3 +113,26 @@ test('cronograma criado tarde (versão antiga) é consertado uma vez com o hist�
   const v2 = c.atualizar(dir, [M(1, 1, 'concluido'), M(2, 1, 'andamento')], { previstoMs: 20 * H, historico: { inicio: new Date(criado - 30 * H).toISOString(), entregas: {} } })
   assert.equal(v2.inicio, ontem)
 })
+
+test('previsto feito pela regra velha (1 dia a cada 4 etapas) é refeito UMA vez pela regra nova, do mesmo começo', () => {
+  const { dir, c, passar } = montar()
+  const etapas = [M(1, 1, 'andamento'), M(2, 1, 'pendente')]
+  const velho = c.atualizar(dir, etapas, { previstoMs: 24 * H }) // sem `regra`: como as obras de antes de 08/12/2026
+  passar(H)
+  const novo = c.atualizar(dir, etapas, { previstoMs: 2 * H, regra: 2 })
+  assert.equal(novo.inicio, velho.inicio)
+  assert.equal(Date.parse(novo.previstoFim) - Date.parse(novo.inicio), 2 * H)
+  passar(H)
+  const depois = c.atualizar(dir, etapas, { previstoMs: 9 * H, regra: 2 })
+  assert.equal(depois.previstoFim, novo.previstoFim) // depois de refeito, volta a não mudar
+})
+
+test('duracaoPrevista: usa o ritmo das obras já medidas (mediana por etapa); sem 3 etapas medidas, a conta por plano', () => {
+  const { duracaoPrevista } = require('./cronograma.cjs')
+  const MIN = 60_000
+  assert.equal(duracaoPrevista({ etapas: 7, plano: 'max', medidas: [] }), 7 * 45 * MIN)
+  assert.equal(duracaoPrevista({ etapas: 7, plano: 'pro', medidas: [] }), 7 * 90 * MIN)
+  assert.equal(duracaoPrevista({ etapas: 7, plano: null, medidas: [] }), 7 * 90 * MIN)
+  assert.equal(duracaoPrevista({ etapas: 4, plano: 'max', medidas: [20 * MIN, 25 * MIN, 30 * MIN, 400 * MIN] }), 4 * 27.5 * MIN)
+  assert.equal(duracaoPrevista({ etapas: 4, plano: 'max', medidas: [20 * MIN, 25 * MIN] }), 4 * 45 * MIN)
+})

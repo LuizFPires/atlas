@@ -438,3 +438,21 @@ test('projeto: o que o Atlas supôs vem marcado (sem a marca no texto) e contado
   assert.equal(p.partes[1].linhas[0].suposicao, true)
   assert.ok(!/suposição do Atlas/i.test(JSON.stringify(p.partes)))
 })
+
+// 08/12/2026 (Luiz): o previsto da curva S nasce em horas de trabalho pelo plano, ou pelo ritmo das obras já feitas aqui.
+test('painel: previsto do cronograma sai do plano (Max 45 min por etapa) e, com obras medidas, do ritmo delas', async () => {
+  const { c, painel } = montar({ plano: () => 'max' })
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  const v = await painel.cronograma('obra')
+  assert.equal(Date.parse(v.previstoFim) - Date.parse(v.inicio), ETAPAS.length * 45 * 60_000)
+  // Outra obra já feita, com 3 etapas medidas de 20 min: a próxima obra nasce com 20 min por etapa.
+  const m2 = montar({ plano: () => 'max' })
+  const feita = path.join(m2.raiz, 'feita', '.atlas')
+  fs.mkdirSync(feita, { recursive: true })
+  const ini = Date.UTC(2026, 11, 1, 12)
+  const real = Object.fromEntries([1, 2, 3].map((n) => [n, { inicio: new Date(ini + (n - 1) * 20 * 60_000).toISOString(), fim: new Date(ini + n * 20 * 60_000).toISOString() }]))
+  fs.writeFileSync(path.join(feita, 'cronograma.json'), JSON.stringify({ versao: 1, inicio: new Date(ini).toISOString(), previsto: [], real, historico: true, regra: 2 }))
+  await m2.c.iniciar('obra', 'Padaria', 'automatico', ETAPAS)
+  const v2 = await m2.painel.cronograma('obra')
+  assert.equal(Date.parse(v2.previstoFim) - Date.parse(v2.inicio), ETAPAS.length * 20 * 60_000)
+})

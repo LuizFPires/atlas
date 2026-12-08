@@ -1165,3 +1165,15 @@ tela: docs/prototipos/plano-no-celular (sem tela nova: ajustes nas telas das con
 - [x] 4. Windows: a ferramenta da Vercel instala com o node.exe + npm-cli.js, sem shell (a pasta "C:\\Users\\Luiz Felipe\\...", com espaço, partia o comando e dava "ferramentas-indisponiveis")
 
 Notas: Pedido do Luiz (08/12/2026, 07h58): "não ficar perguntando toda vez que for criar uma nova obra" e entender que as contas já existem no e-mail dele. Explicado a ele: nenhum dos sites deixa um programa entrar só pelo e-mail; o "sim" é uma vez por computador (o Atlas já guarda). O Supabase já liga só entrando no site (o Atlas lê o código sozinho, desde 04/12); GitHub e Vercel pedem o código curto, e o navegador do Atlas guarda o login, então da segunda vez é só confirmar. Preencher o e-mail sozinho não é aceito por esses sites. Item 4 do pedido (descobrir qual conta está caindo no notebook dele): às 13h12 o print dele mostrou que é a Vercel (o login da linha de comando da Vercel, que é separado do login do Chrome, saiu). Item 3 desta etapa vem do mesmo print: a tela abriu vercel.com/signup (criar conta) para quem já tem conta.
+
+## Milestone 101 — Previsto da curva S em horas de trabalho e versão no rodapé
+peso: 1
+spec: SPEC.md
+tela: sem tela nova (ajuste na Curva S, no prazo do painel e no rodapé)
+- [x] 1. O previsto da curva S nasce em horas de trabalho: mediana das etapas medidas nas obras já feitas neste computador (3 ou mais), senão Max 45 min, Ultra 30 min e Pro 90 min por etapa
+- [x] 2. Obras com o previsto da regra velha (1 dia a cada 4 etapas, sempre pelo Pro) ganham o previsto refeito uma vez, do mesmo começo
+- [x] 3. Antes do 1º avanço medido, o prazo do painel mostra "Cerca de N h de trabalho" pela mesma regra (PR #495)
+- [x] 4. A versão instalada do Atlas aparece discreta no canto direito do rodapé ("Atlas 0.1.512")
+- [ ] 5. A tela "Pronto para a obra" ainda fala em dias (previsaoPorEtapas): passar para horas de trabalho pela mesma regra
+
+Notas: Pedido do Luiz (08/12/2026, 15h13): "como a curva S planeja terminar lá na frente e depois a projeção muda tanto o prazo?". Causa: o previsto era calculado uma vez com 1 dia de calendário a cada 4 etapas e sempre com a conta do Pro; a FIO (7 etapas, Max) ganhou 48 h de previsto contra ~25 min por etapa de verdade. DECISÃO MINHA (para o Luiz conferir): os valores-padrão de 45/30/90 min por etapa (já com as pausas esperadas da cota) e refazer o previsto das obras antigas uma vez. Versão no rodapé: pedido do Luiz (08/12/2026, 15h14).
