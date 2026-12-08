@@ -17,3 +17,21 @@ export function paginaSupabase(url: string): PaginaSupabase {
   if (p.startsWith('/dashboard')) return 'painel'
   return 'entrar'
 }
+
+/**
+ * Ligar com código (GitHub e Vercel): o site às vezes pede para entrar antes de mostrar o campo do código (Luiz, 08/12/2026:
+ * a tela dizia "escreva o código" enquanto o site pedia o e-mail). A instrução segue a página aberta. Endereço desconhecido = código.
+ */
+export type PaginaDoCodigo = 'codigo' | 'entrar' | 'github-entrar'
+export function paginaDoCodigo(conta: string, url: string): PaginaDoCodigo {
+  let u: URL
+  try { u = new URL(url) } catch { return 'codigo' }
+  const p = u.pathname
+  if (u.hostname === 'github.com') {
+    if (p === '/login/device' || p.startsWith('/login/device/')) return 'codigo'
+    if (/^\/(login|session|sessions)(\/|$)/.test(p)) return 'github-entrar'
+    return 'codigo'
+  }
+  if (conta === 'hosp' && u.hostname === 'vercel.com') return /^\/(oauth\/)?device\/?$/.test(p) ? 'codigo' : 'entrar'
+  return 'codigo'
+}

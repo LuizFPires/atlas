@@ -6,6 +6,7 @@ import { TemaProvider } from '../tema/tema'
 import { Contas } from './Contas'
 import { criarContasFixture, type ContasFixture } from './ponte-contas'
 import { criarLigarContasFixture } from './ponte-ligar-contas'
+import type { PaginaNavegador } from './ponte-navegador'
 import { criarResendFixture } from './ponte-resend'
 
 afterEach(() => localStorage.removeItem('atlas:contas-ja-ligaram'))
@@ -457,4 +458,18 @@ test('a conta ligada fica lembrada neste computador', async () => {
   await screen.findByText('CONTA 2 DE 4 · SUPABASE')
   await waitFor(() => expect(JSON.parse(localStorage.getItem('atlas:contas-ja-ligaram') ?? '[]')).toEqual(['github']))
   localStorage.removeItem('atlas:contas-ja-ligaram')
+})
+
+// Luiz, 08/12/2026 (13h59): o site da Vercel pediu para entrar e a tela mandava escrever o código. Agora segue a página.
+test('código: enquanto o site pede para entrar, a tela manda entrar primeiro; na página do código, manda escrever', async () => {
+  let ouvinte: ((p: PaginaNavegador) => void) | null = null
+  const n = { abrir: vi.fn(async () => {}), posicionar: vi.fn(async () => {}), mostrar: vi.fn(async () => {}), voltar: vi.fn(async () => {}), recarregar: vi.fn(async () => {}), fora: vi.fn(async () => {}), fechar: vi.fn(async () => {}), aoMudarPagina: vi.fn((f: typeof ouvinte) => { ouvinte = f; return () => { ouvinte = null } }) }
+  render(<TemaProvider><Contas contas={criarContasFixture()} ligar={criarLigarContasFixture()} navegador={n} jaExistem onContinuar={() => {}} sondagemMs={20} /></TemaProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Ligar o GitHub →' }))
+  expect(await screen.findByText('4F2A-9C1B')).toBeInTheDocument()
+  act(() => ouvinte?.({ url: 'https://github.com/login?return_to=%2Flogin%2Fdevice', pronta: true }))
+  expect(screen.getByRole('note')).toHaveTextContent(/Primeiro, entre no GitHub/)
+  act(() => ouvinte?.({ url: 'https://github.com/login/device', pronta: true }))
+  expect(screen.queryByRole("note")).toBeNull()
+  expect(screen.getByText(/campo aceso/)).toBeInTheDocument()
 })

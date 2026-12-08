@@ -5616,5 +5616,10 @@
 "o Fly.io": "Fly.io",
 "o pagamento da obra": "the project's payments",
 "Falta ligar {0} neste notebook. Dá para ligar daqui.": "{0} still needs to be connected on this laptop. You can connect it from here.",
-"Falta ligar {0} contas. Dá para ligar daqui.": "{0} accounts still need to be connected. You can connect them from here."
+"Falta ligar {0} contas. Dá para ligar daqui.": "{0} accounts still need to be connected. You can connect them from here.",
+"Primeiro, entre no": "First, sign in to",
+"GitHub": "GitHub",
+"no site ao lado, com o seu e-mail e senha do GitHub. Depois o site mostra o campo do código abaixo.": "on the site next to this, with your GitHub email and password. Then the site shows the code field below.",
+"Primeiro, entre na sua conta da Vercel no site ao lado: toque em": "First, sign in to your Vercel account on the site next to this: tap",
+", que é o jeito mais rápido. Depois o site mostra o campo do código abaixo.": ", the fastest way. Then the site shows the code field below."
 }
