@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
-import { Aprovar, textoCota, textoDias } from './Aprovar'
+import { Aprovar, textoCota, textoHoras } from './Aprovar'
 import { criarClaudeFixture, type PonteClaude } from './ponte-claude'
 import { ARQUIVO_MODO, construcaoIndisponivel, criarConstrucaoFixture, criarModoObraFixture, lerModoDoTexto, paraRecomendado, serializarModo, type PonteConstrucao, type PonteModoObra } from './ponte-construcao'
 import { criarNuvemFixture } from './ponte-nuvem'
@@ -20,16 +20,16 @@ test('mostra as 8 etapas, o prazo no plano do cliente e o consumo da cota', asyn
   expect(await screen.findByText('Base e login')).toBeInTheDocument()
   expect(screen.getByText('O QUE VAI SER CONSTRUÍDO · 8 ETAPAS')).toBeInTheDocument()
   expect(screen.getByText('PREVISÃO NO SEU PLANO (PRO)')).toBeInTheDocument()
-  expect(screen.getByText('≈ 2 dias')).toBeInTheDocument()
-  expect(screen.getByText(/No Max seria cerca de 1 dia/)).toBeInTheDocument()
+  expect(screen.getByText('≈ 12 h de trabalho')).toBeInTheDocument()
+  expect(screen.getByText(/No Max seria cerca de 6 h\./)).toBeInTheDocument()
   expect(screen.getByText(/usar a cota do seu plano até o fim umas 3 vezes/)).toBeInTheDocument()
 })
 
 test('no plano Max a previsão muda e compara com o Pro', async () => {
   montar(undefined, criarClaudeFixture({ conectado: true, plano: 'max' }))
   expect(await screen.findByText('PREVISÃO NO SEU PLANO (MAX)')).toBeInTheDocument()
-  expect(screen.getByText('≈ 1 dia')).toBeInTheDocument()
-  expect(screen.getByText(/No Pro seria cerca de 2 dias/)).toBeInTheDocument()
+  expect(screen.getByText('≈ 6 h de trabalho')).toBeInTheDocument()
+  expect(screen.getByText(/No Pro seria cerca de 12 h\./)).toBeInTheDocument()
 })
 
 test('deixa claro que depois de começar ainda dá para ajustar (nota u08)', async () => {
@@ -51,8 +51,8 @@ test('sem o planejador ligado, avisa com calma e não finge', async () => {
 })
 
 test('textos de prazo e cota', () => {
-  expect(textoDias(1)).toBe('≈ 1 dia')
-  expect(textoDias(3)).toBe('≈ 3 dias')
+  expect(textoHoras(1)).toBe('≈ 1 h de trabalho')
+  expect(textoHoras(5)).toBe('≈ 5 h de trabalho')
   expect(textoCota(0)).toMatch(/sem parar/)
   expect(textoCota(1)).toMatch(/até o fim uma vez./)
 })
@@ -264,7 +264,7 @@ test('a espera do plano mostra o passo novo "Escrevendo o que cada etapa entrega
 // "Quero mudar algo" (protótipo aprovado pelo Luiz em 05/12/2026, 18h43): o cliente fala, o plano é refeito, o Atlas diz o que mudou.
 const NOVO_PLANO = (extra: Partial<Awaited<ReturnType<NonNullable<PonteConstrucao['replanejar']>>>> = {}) => ({
   etapas: [{ n: 'M1', nome: 'Base e login', desc: 'Entrada para você, os barbeiros e os clientes', tarefas: ['O dono entra com e-mail e senha', 'O barbeiro entra e vê só a agenda dele', 'Esqueci a senha funciona'] }, { n: 'M2', nome: 'Agenda e fiado', desc: 'Agenda e controle de fiado', tarefas: ['Anotar o fiado', 'Marcar quando pagar', 'Ver quem deve'] }],
-  previsao: { pro: { dias: 1, pausas: 1 }, max: { dias: 1, pausas: 0 } },
+  previsao: { pro: { horas: 2, pausas: 1 }, max: { horas: 1, pausas: 0 } },
   mudou: [{ tipo: 'entrou' as const, texto: 'Controle de fiado entrou na etapa 2' }, { tipo: 'saiu' as const, texto: 'O pagamento online saiu da obra' }, { tipo: 'mudou' as const, texto: 'O desconto ficou sem senha' }],
   telaNova: '',
   ...extra,

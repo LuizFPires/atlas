@@ -38,8 +38,9 @@ test('textos fixos da tela batem com o protótipo', () => {
 test('as 8 etapas de exemplo e a previsão são as do protótipo', () => {
   expect(ETAPAS_EXEMPLO).toHaveLength(8)
   for (const e of ETAPAS_EXEMPLO) for (const campo of [e.n, e.nome, e.desc]) expect(protoLF).toContain(campo)
+  // Divergência do protótipo registrada no PLAN (M101, item 5, Luiz 08/12/2026): o protótipo fala em dias ("≈ 2 dias"); a tela
+  // passou para horas de trabalho, pela mesma regra do previsto da curva S (8 etapas: Pro 12 h, Max 6 h).
   expect(protoLF).toContain('≈ 2 dias')
-  expect(protoLF).toContain('No Max seria cerca de 1 dia.')
-  expect(PREVISAO_EXEMPLO.pro.dias).toBe(2)
-  expect(PREVISAO_EXEMPLO.max.dias).toBe(1)
+  expect(PREVISAO_EXEMPLO.pro.horas).toBe(12)
+  expect(PREVISAO_EXEMPLO.max.horas).toBe(6)
 })

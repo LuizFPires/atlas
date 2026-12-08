@@ -95,8 +95,8 @@ export interface Etapa {
 }
 
 export interface PrevisaoPlano {
-  /** Dias de obra no plano do cliente (nunca tokens). */
-  dias: number
+  /** Horas de trabalho no plano do cliente (nunca tokens). Mesma regra do previsto da curva S. */
+  horas: number
   /** Quantas vezes a cota deve acabar e a obra pausar sozinha (estimativa). */
   pausas: number
 }
@@ -217,7 +217,7 @@ export const ETAPAS_EXEMPLO: Etapa[] = ([
   ['M8', 'Publicação', 'No ar, com o endereço da barbearia'],
 ] as const).map(([n, nome, desc, cap]: readonly string[]) => ({ n, nome, desc, ...(cap ? { cap: cap as CapacidadeId } : {}), ...(ENTREGAS_EXEMPLO[n] ? { tarefas: ENTREGAS_EXEMPLO[n] } : {}) }))
 
-export const PREVISAO_EXEMPLO: Record<Plano, PrevisaoPlano> = { pro: { dias: 2, pausas: 3 }, max: { dias: 1, pausas: 1 } }
+export const PREVISAO_EXEMPLO: Record<Plano, PrevisaoPlano> = { pro: { horas: 12, pausas: 3 }, max: { horas: 6, pausas: 1 } }
 
 export interface ModoObraFixture extends PonteModoObra {
   /** Preferências "gravadas" (só na memória), por pasta. */
