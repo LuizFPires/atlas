@@ -120,7 +120,15 @@ function executarClaude(args, { cwd, entrada, timeoutMs = 30_000, maxSaida = 1_0
 }
 
 /** node-pty (terminal invisível), se existir neste computador. Sem ele, null. */
-function ptyDoSistema() { try { return require('node-pty') } catch { return null } }
+function ptyDoSistema() {
+  let pty = null
+  try { pty = require('node-pty') } catch { return null }
+  // Mac: o spawn-helper do node-pty precisa poder executar (o postinstall já arruma; aqui é a garantia no computador do cliente).
+  if (process.platform === 'darwin') {
+    try { const base = path.dirname(require.resolve('node-pty/package.json')).replace('app.asar', 'app.asar.unpacked'); fs.chmodSync(path.join(base, 'prebuilds', `darwin-${process.arch}`, 'spawn-helper'), 0o755) } catch { /* já está certo ou não dá */ }
+  }
+  return pty
+}
 
 /**
  * 08/12/2026 (notebook do Luiz): `claude setup-token` só desenha a tela, e a chave, num TERMINAL de verdade. Rodando por baixo
