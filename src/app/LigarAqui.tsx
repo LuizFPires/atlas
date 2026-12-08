@@ -3,7 +3,7 @@ import { Esperando } from '../ui/Progresso'
 import { Botao, Icone } from '../ui'
 import { textoDaTrava, comMotivo } from './explicar-trava'
 import { palavras } from './plataforma'
-import { paginaSupabase } from './ligar-passo'
+import { paginaDoCodigo, paginaSupabase } from './ligar-passo'
 import { EntrarSupabase, PassoSupabase, PlanoB, ValidadeCodigo } from './LigarContas'
 import type { Retangulo } from './ponte-navegador'
 import { chaveFlyValida, chavePagamentoDe, type ContaLigavel, type Gateway, type PonteLigarContas } from './ponte-ligar-contas'
@@ -174,7 +174,13 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
         </>
       ) : codigo ? (
         <>
-          <span>{copiado ? <>Já copiamos o código. No site ao lado, toque no <b>campo aceso</b>, cole (<b>{palavras().sistema === 'o Mac' ? '⌘ + V' : 'Ctrl + V'}</b>) e toque em <b>Continue</b>.</> : <>No site ao lado, escreva este código no <b>campo aceso</b> e toque em <b>Continue</b>.</>}</span>
+          {paginaDoCodigo(conta, urlSite) === 'codigo' ? (
+            <span>{copiado ? <>Já copiamos o código. No site ao lado, toque no <b>campo aceso</b>, cole (<b>{palavras().sistema === 'o Mac' ? '⌘ + V' : 'Ctrl + V'}</b>) e toque em <b>Continue</b>.</> : <>No site ao lado, escreva este código no <b>campo aceso</b> e toque em <b>Continue</b>.</>}</span>
+          ) : paginaDoCodigo(conta, urlSite) === 'github-entrar' ? (
+            <span role="note">Primeiro, entre no <b>GitHub</b> no site ao lado, com o seu e-mail e senha do GitHub. Depois o site mostra o campo do código abaixo.</span>
+          ) : (
+            <span role="note">Primeiro, entre na sua conta da Vercel no site ao lado: toque em <b>Continue with GitHub</b>, que é o jeito mais rápido. Depois o site mostra o campo do código abaixo.</span>
+          )}
           <div className="at-ligar__codigo"><span>{codigo}</span>{copiado && <em>✓ COPIADO</em>}</div>
           <span className="at-ligar__espera" role="status"><b>Esperando você confirmar no site… o Atlas percebe sozinho.</b><ValidadeCodigo desde={desde} cadaS={Math.max(1, Math.round(sondagemMs / 1000))} /></span>
           <PlanoB desde={desde} onAbrir={() => void ponte.siteFora(conta)} />
