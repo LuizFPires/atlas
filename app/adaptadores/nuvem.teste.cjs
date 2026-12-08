@@ -38,6 +38,13 @@ test('tokenDaSaida: junta a chave quebrada em linhas e ignora as cores; para na 
   assert.equal(tokenDaSaida(`${TOKEN}\n\nStore`), TOKEN)
 })
 
+// 08/12/2026: no Windows de verdade (ConPTY) as linhas vêm por posição do cursor (ESC[3;1H), não por quebra de linha.
+test('tokenDaSaida: entende a tela do terminal do Windows (linhas por posição do cursor)', () => {
+  const longo = 'sk-ant-oat01-' + 'Ab9_-'.repeat(20) + 'ZZ'
+  const tela = `\u001b[?25l\u001b[2J\u001b[m\u001b[HTERMINAL-OK\u001b[3;1H${longo}\u001b[5;1HStore this token.\u001b]0;C:\\node.exe\u0007\u001b[?25h`
+  assert.equal(tokenDaSaida(tela), longo)
+})
+
 test('autorizar: a chave apareceu mas o Claude Code ficou parado esperando tecla: o Atlas pega a chave e encerra', async () => {
   const visto = []
   const { cofre } = montar()

@@ -30,7 +30,13 @@ const repoValido = (r) => typeof r === 'string' && r.split('/').length === 2 && 
  */
 function tokenDaSaida(saida) {
   if (typeof saida !== 'string') return null
-  const limpo = saida.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '').replace(/\r/g, '')
+  // Terminal do Windows (ConPTY): as linhas vêm por posição do cursor (ESC[3;1H): vira quebra de linha. Títulos (ESC]…BEL) e
+  // cores somem.
+  const limpo = saida
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+    .replace(/\x1b\[[0-9;?]*[HfABEFG]/g, '\n')
+    .replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '')
+    .replace(/\r/g, '')
   const i = limpo.search(/sk-ant-oat\d{2}-/)
   if (i < 0) return null
   const linhas = limpo.slice(i).split('\n')
