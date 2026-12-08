@@ -77,6 +77,8 @@ interface Props {
   onAplicarMelhoria?: (texto: string) => void
   /** M96 partes 6, 7 e 9: obra com a nuvem do GitHub ligada (onde trabalha, minutos, jeito de trabalhar). */
   nuvem?: PonteNuvem
+  /** Quem instalou antes da nuvem (07/12/2026): abre a tela "computador ou nuvem" (tela 1 aprovada). */
+  onLigarNuvem?: () => void
 }
 
 /** "10:05" no horário de Brasília. */
@@ -95,7 +97,7 @@ export const recadoDoErroPainel = (e: unknown) => {
 
 
 /** F09: painel da obra. O prédio, o %, o prazo e o "agora na obra"; detalhes técnicos só em "ver detalhes". */
-export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
   const rev = useRevisao(revisao, obra.pasta, sondagemMs)
@@ -110,6 +112,12 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
     const id = setInterval(lerNuvem, Math.max(sondagemMs, 15_000))
     return () => clearInterval(id)
   }, [lerNuvem, nuvem, sondagemMs])
+  const [semEscolha, setSemEscolha] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    if (nuvem && onLigarNuvem) nuvem.config().then((c) => { if (vivo) setSemEscolha(c.escolha === null) }, () => undefined)
+    return () => { vivo = false }
+  }, [nuvem, onLigarNuvem])
   const trocarJeito = (j: JeitoDeTrabalhar) => { if (nuvem?.jeito) void nuvem.jeito(j).then(lerNuvem, () => undefined) }
   const [melh, setMelh] = useState<EstadoMelhoriaLogin | null>(null)
   useEffect(() => {
@@ -336,6 +344,13 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         )}
         {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
         {nv && <CartaoOndeTrabalha nuvem={nv} onJeito={trocarJeito} />}
+        {!nv && semEscolha && onLigarNuvem && (
+          <section className="at-rg__convite" aria-label="Trabalhar com o computador desligado">
+            <span className="at-rg__cab"><span className="at-pn__acao-bola"><Icone nome="nuvem" tamanho={17} /></span><span><b>Trabalhar com o computador desligado?</b><small>Novo no Atlas.</small></span></span>
+            <span>Desligado o computador, a obra pode seguir na nuvem do seu GitHub. Você manda pelo celular e acompanha tudo de lá.</span>
+            <Botao className="at-pn__btn" onClick={onLigarNuvem}>Ver como funciona</Botao>
+          </section>
+        )}
         {melhoria && onAplicarMelhoria && melh?.mostrar && melh.texto && (
           <CartaoMelhoriaLogin onAplicar={() => onAplicarMelhoria(melh.texto!)} onAgoraNao={() => { setMelh(null); void melhoria.dispensarLogin(obra.pasta).catch(() => undefined) }} />
         )}

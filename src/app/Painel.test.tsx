@@ -581,3 +581,16 @@ test('nuvem: obra fora da nuvem não mostra nada', async () => {
   await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
   expect(screen.queryByRole('region', { name: 'Onde a obra está trabalhando' })).toBeNull()
 })
+
+test('nuvem: quem instalou antes da nuvem vê o convite para ligar; quem já escolheu não vê', async () => {
+  const { criarNuvemFixture } = await import('./ponte-nuvem')
+  const onLigarNuvem = vi.fn()
+  const { unmount } = render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture()} onLigarNuvem={onLigarNuvem} sondagemMs={0} /></TemaProvider>)
+  const c = await screen.findByRole('region', { name: 'Trabalhar com o computador desligado' })
+  await userEvent.click(within(c).getByRole('button', { name: 'Ver como funciona' }))
+  expect(onLigarNuvem).toHaveBeenCalled()
+  unmount()
+  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture({ escolha: 'computador' })} onLigarNuvem={onLigarNuvem} sondagemMs={0} /></TemaProvider>)
+  await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+  expect(screen.queryByRole('region', { name: 'Trabalhar com o computador desligado' })).toBeNull()
+})

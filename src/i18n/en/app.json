@@ -5525,5 +5525,10 @@
 "· Recomendado": "· Recommended",
 "· Tem risco": "· Risky",
 "· estimado": "· estimated",
-"● VOLTANDO PARA O COMPUTADOR": "● GOING BACK TO THE COMPUTER"
+"● VOLTANDO PARA O COMPUTADOR": "● GOING BACK TO THE COMPUTER",
+"Trabalhar com o computador desligado": "Work with the computer off",
+"Trabalhar com o computador desligado?": "Work with the computer off?",
+"Novo no Atlas.": "New in Atlas.",
+"Desligado o computador, a obra pode seguir na nuvem do seu GitHub. Você manda pelo celular e acompanha tudo de lá.": "With the computer off, the project can continue in your GitHub cloud. You give the orders from your phone and follow everything there.",
+"Ver como funciona": "See how it works"
 }
