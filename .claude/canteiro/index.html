@@ -228,6 +228,8 @@ const FUNCAO={
   corretor:{resumo:'Coloca o app nas lojas.',obra:'Anuncia o imóvel e cuida da papelada da venda.',sistema:'Prepara o app, os textos e as telas para a App Store e o Google Play e envia para teste e revisão.',quando:'Na Entrega, se você quiser o app nas lojas.',junto:['implantador','coordenador']}
 };
 function abrirFicha(k){const p=EQUIPE[k],f=FUNCAO[k];if(!p||!f)return;const a=(window.canteiroEstado&&window.canteiroEstado.agentes&&window.canteiroEstado.agentes[k])||{};
+  // Dentro do Atlas (cena=1, num iframe): a ficha abre numa gaveta à direita do app (Luiz, 08/12/2026), não espremida aqui dentro.
+  if(window.parent!==window&&new URLSearchParams(location.search).get('cena')==='1'){window.parent.postMessage({tipo:'atlas-canteiro-ficha',ficha:{k,nome:p.nome,cor:p.cor,agora:a.ativo?'● agora: '+(acao(a)||'trabalhando'):'esperando a vez dele',resumo:f.resumo,obra:f.obra,sistema:f.sistema,quando:f.quando,junto:f.junto.map(j=>({k:j,nome:EQUIPE[j].nome}))}},'*');return}
   document.getElementById('ficha').innerHTML=`<div class="topo"><span class="cap" style="background:${p.cor}"></span><div><h3 id="fichaNome">${esc(p.nome)}</h3><div class="agora">${a.ativo?'● agora: '+esc(acao(a)||'trabalhando'):'esperando a vez dele'}</div></div><button class="fechar" aria-label="Fechar" data-fechar>×</button></div>
   <p class="resumo">${esc(f.resumo)}</p>
   <div class="bl"><small>NA OBRA DE VERDADE</small><p>${esc(f.obra)}</p></div>
@@ -241,6 +243,7 @@ document.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-fec
 document.addEventListener('pointerdown',ev=>{const j=ev.target.closest('.pessoa[data-ag]');if(j)abrirFicha(j.dataset.ag)}); // a lista é redesenhada a cada atualização; pointerdown não perde o clique
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape')return fecharFicha();const j=ev.target.closest&&ev.target.closest('.pessoa[data-ag]');if(j&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();abrirFicha(j.dataset.ag)}});
 window.addEventListener('canteiro:agente',ev=>abrirFicha(ev.detail));
+window.addEventListener('message',ev=>{if(ev.source!==window.parent||!ev.data||ev.data.tipo!=='atlas-canteiro-abrir')return;if(typeof ev.data.k==='string'&&FUNCAO[ev.data.k])abrirFicha(ev.data.k)});
 const VERBO={Read:'lendo',Edit:'construindo',MultiEdit:'construindo',Write:'construindo',Bash:'rodando',Grep:'procurando',Glob:'procurando',Task:'chamando equipe',Agent:'chamando equipe',WebSearch:'pesquisando',WebFetch:'pesquisando',NotebookEdit:'construindo'};
 const fmt=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
 const acao=a=>{const v=VERBO[a.ferramenta]||a.ferramenta||'';const alvo=/^(Task|Agent)$/.test(a.ferramenta)&&EQUIPE[a.alvo]?EQUIPE[a.alvo].nome:a.alvo;return (v+(alvo?' '+alvo:'')).trim()};
