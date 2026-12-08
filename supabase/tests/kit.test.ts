@@ -203,3 +203,34 @@ describe('/entregar-kit: entrega em produção só depois do 8º dia', () => {
     expect(r.entrega).toEqual({ liberada: true, libera_em: null, motivo: 'paga' })
   })
 })
+
+// Luiz, 08/12/2026: o que é do Master ou do Team não pode travar só na tela. O servidor só manda os agentes do plano.
+describe('/entregar-kit: os agentes seguem o plano', () => {
+  const kit: CarregarKit = async () => ['corretor', 'incorporador', 'sindico', 'qa'].map((n) => ({ caminho: `.claude/agents/${n}.md`, conteudo: `---\nname: ${n}\ndescription: ${n} de verdade.\ntools: Bash\n---\n# ${n} de verdade` }))
+  const pedir = async (extra: Record<string, unknown>) => {
+    const m = montar()
+    Object.assign(m.store.licencas[0], extra)
+    await m.ativar()
+    const r = await entregarKit(m.deps, kit, { email, computador_hash: H1, token_dispositivo: TOKEN, obra_id: 'obra-1' })
+    return (n: string) => r.arquivos.find((f) => f.caminho === `.claude/agents/${n}.md`)!.conteudo
+  }
+  it('Start: sem lojas e sem vender; o agente trocado explica qual plano libera', async () => {
+    const a = await pedir({ tipo: 'paga', plano: 'start' })
+    for (const n of ['corretor', 'incorporador', 'sindico']) { expect(a(n)).not.toContain('de verdade'); expect(a(n)).toMatch(new RegExp(`name: ${n}`)) }
+    expect(a('corretor')).toContain('Master')
+    expect(a('incorporador')).toContain('Team')
+    expect(a('qa')).toContain('de verdade')
+  })
+  it('Team: vende, mas as lojas são do Master', async () => {
+    const a = await pedir({ tipo: 'paga', plano: 'team' })
+    expect(a('incorporador')).toContain('de verdade')
+    expect(a('sindico')).toContain('de verdade')
+    expect(a('corretor')).not.toContain('de verdade')
+  })
+  it('Master e cortesia do gestor: tudo', async () => {
+    for (const extra of [{ tipo: 'paga', plano: 'master' }, { tipo: 'cortesia', origem: null, validade_em: new Date('2026-12-30T12:00:00Z') }]) {
+      const a = await pedir(extra)
+      for (const n of ['corretor', 'incorporador', 'sindico']) expect(a(n)).toContain('de verdade')
+    }
+  })
+})

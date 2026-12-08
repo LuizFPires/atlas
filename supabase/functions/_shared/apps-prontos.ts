@@ -3,6 +3,7 @@
 import { iguais, sha256 } from './cripto.ts'
 import { appsIncluidos, type DepsPagamento, SEGMENTOS_PRATELEIRA, type SegmentoPrateleira, VALOR_APP_PRONTO } from './pagamento/config.ts'
 import { MARCA_CHECKOUT } from './pagamento/checkout.ts'
+import { situacaoDaEntrega } from './entrega.ts'
 import { aplicarMarca, aviso, marcaDagua } from './kit.ts'
 import { clienteLogado, type DepsPortal } from './portal.ts'
 import { type AppProntoDaLicenca, type Deps, ErroRegra, HASH_RE, type Licenca } from './tipos.ts'
@@ -157,6 +158,14 @@ export async function entregarAppPronto(d: Deps, carregar: CarregarApp, a: Crede
   const segmento = segmentoDe(a.segmento)
   exigirAssinaturaEmDia(lic)
   if (!(await d.store.appsProntosDaLicenca(lic.id)).some((x) => x.segmento === segmento)) throw new ErroRegra('nao_e_seu', 'Esse app pronto ainda não é seu. Pegue ou compre na tela de apps prontos.', 403)
+  // Luiz, 08/12/2026: o app incluso no anual só chega depois dos 7 dias para desistir (quem desiste não leva o código e o
+  // dinheiro). O comprado à parte é outro pagamento e chega na hora.
+  const meu = (await d.store.appsProntosDaLicenca(lic.id)).find((x) => x.segmento === segmento)!
+  const prazo = situacaoDaEntrega(lic, d.agora())
+  if (meu.origem === 'incluso' && !prazo.liberada && prazo.libera_em) {
+    const dia = new Date(prazo.libera_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
+    throw new ErroRegra('app_no_prazo', `Este app pronto já é seu e chega em ${dia}, quando terminam os 7 dias para desistir da compra. Até lá, ele fica guardado aqui.`, 409)
+  }
   const brutos = await carregar(segmento)
   if (brutos.length === 0) throw new ErroRegra('app_em_preparo', 'Este app pronto ainda está sendo preparado. Ele continua guardado como seu: assim que ficar pronto, é só montar.', 409)
   if (brutos.length > MAX_ARQUIVOS_APP || !brutos.every((f) => caminhoDeAppSeguro(f.caminho) && typeof f.conteudo === 'string')) {

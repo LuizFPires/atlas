@@ -2,7 +2,7 @@
 // O conteúdo só existe em memória e na resposta (Cache-Control: no-store); nada é gravado em disco aqui.
 import { hmac } from './cripto.ts'
 import { semTabelaEhVazio } from './tabela-ausente.ts'
-import { aplicarTravaDeEntrega, situacaoDaEntrega } from './entrega.ts'
+import { aplicarTravaDeEntrega, aplicarTravaDePlano, planoDoKit, situacaoDaEntrega } from './entrega.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
 import { verificar } from './verificar.ts'
 import { situacaoDaObra } from './politica.ts'
@@ -88,7 +88,7 @@ export async function kitMarcado(d: Deps, carregar: CarregarKit, licencaId: stri
   // Entrega em produção só depois dos 7 dias de arrependimento (teste grátis: nunca; cortesia do gestor: na hora).
   const lic = cliente ? await d.store.licencaDoCliente(cliente.id) : null
   const entrega = situacaoDaEntrega(lic ?? {}, d.agora())
-  const arquivos = aplicarTravaDeEntrega(await carregar(obraId), entrega).map((f) => aplicarMarca(f, nome, marca))
+  const arquivos = aplicarTravaDePlano(aplicarTravaDeEntrega(await carregar(obraId), entrega), planoDoKit(lic ?? { tipo: 'paga' })).map((f) => aplicarMarca(f, nome, marca))
   // Pós-condição do invariante: nenhum arquivo sai sem o aviso no topo e a marca do cliente.
   if (!arquivos.every((f) => temAvisoNoTopo(f, marca))) throw new ErroRegra('kit_invalido', 'Um arquivo do kit não pôde receber a marca do cliente.', 500)
   await d.store.inserirEntrega({ licenca_id: licencaId, obra_id: obraId, marca_dagua: marca, baixado_em: d.agora() })
