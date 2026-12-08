@@ -136,3 +136,13 @@ test('duracaoPrevista: usa o ritmo das obras já medidas (mediana por etapa); se
   assert.equal(duracaoPrevista({ etapas: 4, plano: 'max', medidas: [20 * MIN, 25 * MIN, 30 * MIN, 400 * MIN] }), 4 * 27.5 * MIN)
   assert.equal(duracaoPrevista({ etapas: 4, plano: 'max', medidas: [20 * MIN, 25 * MIN] }), 4 * 45 * MIN)
 })
+
+test('previsaoPorEtapas (tela "Pronto para a obra"): horas de trabalho pela mesma regra do previsto da curva S', () => {
+  const { previsaoPorEtapas } = require('./construcao.cjs')
+  const p = previsaoPorEtapas(7)
+  assert.equal(p.max.horas, 5) // 7 × 45 min = 5 h 15
+  assert.equal(p.pro.horas, 11) // 7 × 90 min = 10 h 30
+  assert.equal(previsaoPorEtapas(1).max.horas, 1)
+  assert.ok(p.pro.pausas >= 1)
+  assert.equal('dias' in p.pro, false)
+})

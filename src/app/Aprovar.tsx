@@ -62,8 +62,8 @@ export const recadoDoErroAprovar = (e: unknown) => {
   }
 }
 
-/** Texto do prazo em dias de obra (nunca em tokens). */
-export const textoDias = (dias: number) => `≈ ${dias} ${dias === 1 ? 'dia' : 'dias'}`
+/** Texto do prazo em horas de trabalho (nunca em tokens). Luiz, 08/12/2026: a mesma conta do previsto da curva S. */
+export const textoHoras = (horas: number) => `≈ ${horas} h de trabalho`
 
 /** Texto do consumo da cota, em palavras simples. */
 export function textoCota(pausas: number): string {
@@ -216,8 +216,8 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, nuv
             {previsao && (
               <section className="at-apr__card at-apr__previsao" aria-label="Previsão no seu plano">
                 <span className="at-apr__rotulo">PREVISÃO NO SEU PLANO ({NOME_PLANO[meu].toUpperCase()})</span>
-                <div className="at-apr__dias"><b>{textoDias(previsao.dias)}</b><span>com pausas da cota</span></div>
-                <span className="at-apr__texto">{previsaoOutro ? `No ${NOME_PLANO[outro]} seria cerca de ${previsaoOutro.dias} ${previsaoOutro.dias === 1 ? 'dia' : 'dias'}. ` : ''}Você pode deixar rodando à noite: a obra pausa e volta sozinha.</span>
+                <div className="at-apr__dias"><b>{textoHoras(previsao.horas)}</b><span>com pausas da cota</span></div>
+                <span className="at-apr__texto">{previsaoOutro ? `No ${NOME_PLANO[outro]} seria cerca de ${previsaoOutro.horas} h. ` : ''}Você pode deixar rodando à noite: a obra pausa e volta sozinha.</span>
                 <span className="at-apr__texto">{textoCota(previsao.pausas)}</span>
               </section>
             )}
@@ -345,7 +345,7 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, nuv
         </div>
       )}
       {escolhendo && plan && (
-        <EscolherComeco nova={obra.nome} atual={escolhendo.trabalhando[0]} novaH={plan.previsao[plano ?? 'pro'] ? plan.previsao[plano ?? 'pro'].dias * 24 : null} plano={plano ?? 'pro'} ocupado={ocupado}
+        <EscolherComeco nova={obra.nome} atual={escolhendo.trabalhando[0]} novaH={plan.previsao[plano ?? 'pro'] ? plan.previsao[plano ?? 'pro'].horas : null} plano={plano ?? 'pro'} ocupado={ocupado}
           onEscolher={(c) => void comecar(c)} onCancelar={() => setEscolhendo(null)} />
       )}
     </div>

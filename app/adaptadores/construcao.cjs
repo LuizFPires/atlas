@@ -38,6 +38,7 @@
 // claude rodando. Sem o Claude instalado: o botão avisa com calma ("claude-nao-instalado") e nenhum arquivo é criado.
 // Testes sem Claude: `node --test app/adaptadores/*.teste.cjs`.
 'use strict'
+const { duracaoPrevista } = require('./cronograma.cjs')
 const { argsIdioma, pedidoNoIdioma } = require('./idioma-claude.cjs')
 const fs = require('node:fs')
 const { autorSalvo } = require('./autor-git.cjs')
@@ -241,9 +242,13 @@ function mudancaDoTexto(texto, telas) {
   return { etapas, mudou, telaNova }
 }
 
-/** Estimativa simples (dias de obra e pausas por cota) pelo número de etapas. Heurística de /entregar; ajustar com dados reais. */
+/**
+ * Tela "Pronto para a obra": horas de TRABALHO e pausas da cota pelo número de etapas. Mesma regra do previsto da curva S
+ * (duracaoPrevista, em cronograma.cjs: Max 45 min e Pro 90 min por etapa). Antes (até 08/12/2026) era 1 dia a cada 4 etapas.
+ */
 function previsaoPorEtapas(qtd) {
-  return { pro: { dias: Math.max(1, Math.ceil(qtd / 4)), pausas: Math.max(1, Math.ceil(qtd / 3)) }, max: { dias: Math.max(1, Math.ceil(qtd / 8)), pausas: Math.ceil(qtd / 8) } }
+  const horas = (plano) => Math.max(1, Math.round(duracaoPrevista({ etapas: qtd, plano, medidas: [] }) / 3600_000))
+  return { pro: { horas: horas('pro'), pausas: Math.max(1, Math.ceil(qtd / 3)) }, max: { horas: horas('max'), pausas: Math.ceil(qtd / 8) } }
 }
 
 const caminhoDeTela = (t) => typeof t === 'string' && /^[a-zA-Z0-9._\-/]+$/.test(t) && !t.includes('..') && !t.startsWith('/')
