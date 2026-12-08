@@ -176,6 +176,12 @@ function CartaoAvisos({ api }: { api: ApiCelular }) {
   )
 }
 
+const NOME_CONTA = { github: 'o GitHub', hosp: 'a Vercel', supabase: 'o Supabase', fly: 'o Fly.io', pagamento: 'o pagamento da obra' } as const
+/** Luiz, 08/12/2026: diz qual conta falta (uma) ou quantas (várias). */
+function textoContasFaltando(f: (keyof typeof NOME_CONTA)[]): string {
+  return f.length === 1 ? `Falta ligar ${NOME_CONTA[f[0]]} neste notebook. Dá para ligar daqui.` : `Falta ligar ${f.length} contas. Dá para ligar daqui.`
+}
+
 function Obras({ estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook, contasAbertas, onContas }: {
   api?: ApiCelular; onProntos?: () => void; contasAbertas?: boolean; onContas?: (aberta: boolean) => void; estado: EstadoCelular | null; obras: ObraStatus[]; nome: string; onNova: () => void; onAbrirObra: (id: string) => void; onAbrirProjeto: (id: string) => void; onNotebook: () => void; menu: ReactNode
   /** Pedido que vale para o notebook todo (ligar uma conta). */
@@ -220,7 +226,7 @@ function Obras({ estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirPro
         {contasFaltando(estado?.notebook).length > 0 && (
           <button type="button" className="cel-cartao cel-cartao--aviso cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={() => setContas(true)}>
             <span className="cel-bolinha cel-bolinha--aviso"><Icone nome="alerta" /></span>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}><span className="cel-forte">Contas do notebook</span><span className="cel-sub">Falta ligar {contasFaltando(estado?.notebook).length === 1 ? 'uma conta' : `${contasFaltando(estado?.notebook).length} contas`}. Dá para ligar daqui.</span></span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}><span className="cel-forte">Contas do notebook</span><span className="cel-sub">{textoContasFaltando(contasFaltando(estado?.notebook))}</span></span>
           </button>
         )}
         {contas && pedirNotebook && <FolhaContas notebook={estado?.notebook} ligado={!!c?.ligado} pedir={pedirNotebook} onFechar={() => setContas(false)} />}

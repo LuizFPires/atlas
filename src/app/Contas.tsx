@@ -23,6 +23,8 @@ const VIDEOS: Partial<Record<IdConta, string>> = { github: videoGithub, supabase
 
 interface Props {
   contas: PonteContas
+  /** Luiz, 08/12/2026: uma conta caiu — qual, por quê e que as outras continuam ligadas (ContasProntas.motivoDasContas). */
+  porQue?: string | null
   /** Segue para F04b (acompanhar pelo celular). */
   onContinuar: () => void
   /** De quanto em quanto tempo o Atlas olha sozinho se a conta ficou pronta (leve). Padrão: 5 s. */
@@ -57,7 +59,7 @@ const nomeDe = (x: { id: IdConta; nome: string }) => (x.id === 'hosp' ? 'a Verce
 const passosDe = (x: (typeof CONTAS)[number], comNav: boolean) => (comNav && x.passos[0]?.quem === 'atlas' ? x.passos.slice(1) : x.passos)
 
 /** F04: abrir as contas (prototipo/F04Contas). GitHub, Supabase e Vercel, uma por vez, um passo por vez. As contas são do próprio cliente. */
-export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem, rotuloFim = 'Último passo →', onVoltar, trocar = false }: Props) {
+export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem, rotuloFim = 'Último passo →', onVoltar, trocar = false, porQue }: Props) {
   // Só as contas que o sistema usa ("Já tenho um sistema", 29/11/2026); sem `apenas`, todas.
   const chaveApenas = apenas ? apenas.join(',') : ''
   const LISTA = useMemo(() => (chaveApenas ? TODAS_AS_CONTAS.filter((x) => chaveApenas.split(',').includes(x.id)) : CONTAS), [chaveApenas])
@@ -211,6 +213,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 o resto da altura e o botão sempre embaixo, sem rolar. */}
             <div className="at-claude__col at-contas__col">
               <span className="at-claude__rotulo">{onVoltar ? 'LIGAR AS CONTAS DA OBRA' : 'LIGAR AS CONTAS'}</span>
+              {porQue && <p className="at-contas__porque" role="note">{porQue}</p>}
               <ol className={`at-contas__trilha at-contas__trilha--faixa${totalContas === 1 ? ' at-contas__trilha--unica' : ''}`} aria-label="As contas">
                 {LISTA.map((x, i) => (
                   <li key={x.id} className={`${i === conta && !noResend ? 'at-contas__item--atual' : ''} ${(ligar ? ligadas[x.id] : feitas[x.id]) ? 'at-contas__item--feito' : ''}`}>

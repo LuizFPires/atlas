@@ -172,3 +172,5 @@
   .at-contas__pe { gap: 8px; }
   .at-contas__pe .at-contas__fixo > .at-botao { min-height: 46px; }
 }
+/* Luiz, 08/12/2026: o porquê de uma conta ter caído. */
+.at-contas__porque { margin: 6px 0 2px; padding: 10px 14px; border-radius: 12px; background: var(--card2, rgba(255,255,255,.04)); border: 1px solid var(--line, rgba(255,255,255,.08)); font-size: 13.5px; line-height: 1.45; color: var(--text); }
