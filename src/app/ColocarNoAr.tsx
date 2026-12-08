@@ -100,7 +100,6 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
     void noAr.sugerir(obra.pasta, obra.nome, extra).then((s) => { if (!vivo.current) return; setLivres(s.livres); if (s.nome) { setNome(s.nome); setDigitado(s.nome) } }, () => {})
     void noAr.conferirAntes?.(obra.pasta).then((a) => {
       if (a.precisaRobo && !a.roboLigado) pedirContas(['fly'])
-      if (a.precisaPagamento && !a.pagamentoLigado) pedirContas(['pagamento']) // o celular também passa a mostrar "falta ligar o Fly.io"
       if (vivo.current) setAntes(a)
     }, () => {})
     return () => { vivo.current = false }
@@ -241,11 +240,17 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                     {onLigarContas && <button type="button" className="at-noar__sec" onClick={onLigarContas}>Ligar a conta do Supabase</button>}
                   </div>
                 )}
+                {/* Luiz, 08/12/2026: todo sistema começa grátis (teste com a equipe); a cobrança se liga depois, quando ele quiser. */}
                 {semPagamento && (
-                  <div className="at-noar__antes" role="alert">
-                    <span>Este sistema cobra online. O dinheiro cai numa conta sua: o Asaas (brasileiro, com Pix, recomendado) ou o Stripe. Ela ainda não está ligada: o Colocar no ar espera por ela.</span>
-                    {botoesPagamento}
-                  </div>
+                  <section className="at-noar__antes" aria-label="Cobrança">
+                    <span><b>Começa sem cobrança: o sistema vai ao ar de graça para você testar com a sua equipe.</b> Quando estiver pronto para vender, ligue a cobrança e coloque no ar de novo. O dinheiro cai numa conta sua: o Asaas (brasileiro, com Pix, recomendado) ou o Stripe.</span>
+                    {onLigarConta && (
+                      <span className="at-noar__duplo">
+                        <button type="button" className="at-noar__sec" onClick={() => onLigarConta('asaas')}>Ligar a cobrança agora (Asaas) →</button>
+                        <button type="button" className="at-noar__sec" onClick={() => onLigarConta('stripe')}>Prefiro o Stripe →</button>
+                      </span>
+                    )}
+                  </section>
                 )}
                 {antes?.precisaPagamento && antes.pagamentoLigado && antes.pagamentoGateway && onLigarConta && (
                   <div className="at-noar__antes">

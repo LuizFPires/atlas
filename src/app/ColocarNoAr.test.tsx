@@ -376,15 +376,19 @@ describe('o robô no Fly.io', () => {
 
 // Pagamento da obra (30/11/2026): a conta (Asaas ou Stripe) só aparece quando a obra cobra.
 describe('a conta do pagamento', () => {
-  test('obra que cobra e a conta não ligada: avisa antes e oferece o Asaas (recomendado) ou o Stripe', async () => {
+  // Luiz, 08/12/2026: todo sistema começa grátis (fase de teste com a equipe); a cobrança se liga depois, quando ele quiser.
+  test('obra que cobra e a conta não ligada: vai ao ar sem cobrança (não trava) e deixa ligar a cobrança se quiser', async () => {
     const user = userEvent.setup()
     const onLigarConta = vi.fn()
     montar({ ...criarNoArFixture(), conferirAntes: async () => ({ precisaBanco: true, bancoNovo: false, contaLigada: true, bancosAtivos: null, precisaPagamento: true, pagamentoLigado: false }) }, { onLigarConta })
-    const aviso = await screen.findByRole('alert')
-    expect(aviso).toHaveTextContent(/cobra online/)
-    await user.click(within(aviso).getByRole('button', { name: 'Criar e ligar o Asaas →' }))
+    const cobranca = await screen.findByRole('region', { name: 'Cobrança' })
+    expect(cobranca).toHaveTextContent('Começa sem cobrança: o sistema vai ao ar de graça para você testar com a sua equipe.')
+    expect(cobranca).toHaveTextContent('Quando estiver pronto para vender, ligue a cobrança e coloque no ar de novo.')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: /Colocar no ar/ })).toBeEnabled()
+    await user.click(within(cobranca).getByRole('button', { name: 'Ligar a cobrança agora (Asaas) →' }))
     expect(onLigarConta).toHaveBeenCalledWith('asaas')
-    await user.click(within(aviso).getByRole('button', { name: 'Prefiro o Stripe →' }))
+    await user.click(within(cobranca).getByRole('button', { name: 'Prefiro o Stripe →' }))
     expect(onLigarConta).toHaveBeenLastCalledWith('stripe')
   })
   test('parou porque a conta do pagamento não está ligada: explica e oferece ligar', async () => {
