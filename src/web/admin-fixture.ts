@@ -113,12 +113,19 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     { uf: 'PE', cidade: 'Recife', clientes: 8 }, { uf: 'PE', cidade: 'Caruaru', clientes: 2 },
     { uf: 'DF', cidade: 'Brasília', clientes: 7 }, { uf: 'GO', cidade: 'Goiânia', clientes: 5 }, { uf: 'CE', cidade: 'Fortaleza', clientes: 4 },
   ]
-  const mapa = (): MapaClientes => {
-    const somaUf = (uf: string) => CIDADES_DEMO.filter((c) => c.uf === uf).reduce((s, c) => s + c.clientes, 0)
+  // Demonstração do filtro por representante: cada representante vende no estado dele; o resto é venda sem representante.
+  const REP_DA_UF: Record<string, { id: string; nome: string }> = { MG: { id: 'marina', nome: 'Marina Duarte' }, SP: { id: 'caio', nome: 'Caio Figueiredo' }, PE: { id: 'helena', nome: 'Helena Prado' }, PR: { id: 'otavio', nome: 'Otávio Nunes' } }
+  const mapa = (rep?: string): MapaClientes => {
+    const doRep = (c: CidadeCliente) => (!rep ? true : rep === 'sem' ? !REP_DA_UF[c.uf] : REP_DA_UF[c.uf]?.id === rep)
+    const cidades = CIDADES_DEMO.filter(doRep)
+    const somaUf = (uf: string) => cidades.filter((c) => c.uf === uf).reduce((s, c) => s + c.clientes, 0)
+    const soma = (f: (c: CidadeCliente) => boolean) => CIDADES_DEMO.filter(f).reduce((s, c) => s + c.clientes, 0)
     return {
-      ligado: true, total: CIDADES_DEMO.reduce((s, c) => s + c.clientes, 0), atualizado_em: new Date(agora).toISOString(),
+      ligado: true, total: cidades.reduce((s, c) => s + c.clientes, 0), atualizado_em: new Date(agora).toISOString(),
       por_uf: ESTADOS.map((e) => { const n = somaUf(e.uf); return { uf: e.uf, regiao: e.regiao, clientes: n, compras: Math.ceil(n * 1.3) } }),
-      por_cidade: CIDADES_DEMO.map((c) => ({ ...c })),
+      por_cidade: cidades.map((c) => ({ ...c })),
+      representantes: Object.values(REP_DA_UF).map((r) => ({ ...r, clientes: soma((c) => REP_DA_UF[c.uf]?.id === r.id) })).sort((a, b) => b.clientes - a.clientes),
+      sem_representante: soma((c) => !REP_DA_UF[c.uf]),
     }
   }
   const ok = <T extends object>(v: T) => Promise.resolve({ ok: true as const, ...v })
@@ -213,7 +220,7 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     cadastros: () => ok({ cadastros }),
     fluxoCaixa: () => ok({ fluxo }),
     radarPirataria: () => ok({ radar: radar() }),
-    mapaClientes: () => ok({ mapa: mapa() }),
+    mapaClientes: (rep?: string) => ok({ mapa: mapa(rep) }),
     consumo: () => ok({ consumo: ({ total_7d: 48.37, por_tipo: [{ tipo: 'linha', custo: 41.2, rodadas: 31 }, { tipo: 'pedido', custo: 4.1, rodadas: 9 }, { tipo: 'ajuda', custo: 2.07, rodadas: 14 }, { tipo: 'vistoria', custo: 1, rodadas: 2 }], por_agente: [{ agente: 'implementador', custo: 28.4, chamadas: 22 }, { agente: 'qa', custo: 6.3, chamadas: 20 }, { agente: 'coordenador', custo: 4.1, chamadas: 0 }, { agente: 'seguranca', custo: 1.6, chamadas: 6 }, { agente: 'fiscal', custo: 0.8, chamadas: 3 }], obras: [
       { licenca_id: 'lic-0007', obra_id: 'orcamento-de-obra', obra_nome: 'Orçamento de obra', cliente: 'Eduardo T.', custo: 36.5, rodadas: 40, sem_avanco: 9, passos_por_rodada: 52, cache_pct: 91, por_tipo: { linha: 31.9, pedido: 2.6, ajuda: 2 }, agentes: [{ agente: 'implementador', custo: 22.1 }, { agente: 'qa', custo: 5.2 }, { agente: 'coordenador', custo: 3.1 }] },
       { licenca_id: 'lic-0011', obra_id: 'banco-de-imagens', obra_nome: 'Banco de imagens', cliente: 'Rafael M.', custo: 11.87, rodadas: 16, sem_avanco: 1, passos_por_rodada: 38, cache_pct: 87, por_tipo: { linha: 9.3, pedido: 1.5, ajuda: 0.07, vistoria: 1 } },

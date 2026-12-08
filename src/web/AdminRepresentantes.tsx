@@ -25,6 +25,12 @@ const SITUACAO_CLIENTE: Record<ClienteDaCarteira['situacao'], { texto: string; c
 }
 const PLANO = { start: 'Start', team: 'Team', master: 'Master' } as const
 const limparCodigo = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20)
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** Busca (07/12/2026): nome, código, cidade, estado ou e-mail, sem ligar para acento e maiúscula. */
+export const achaRepresentante = (x: LinhaRepresentante, busca: string) => {
+  const b = semAcento(busca.trim())
+  return !b || semAcento([x.nome, x.codigo, x.cidade, x.uf, x.email].filter(Boolean).join(' ')).includes(b)
+}
 
 export function Representantes({ api }: { api: AdminApi }) {
   const [painel, setPainel] = useState<PainelRepresentantes | null>(null)
@@ -32,6 +38,7 @@ export function Representantes({ api }: { api: AdminApi }) {
   const [aberto, setAberto] = useState<string | null>(null)
   const [criando, setCriando] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [busca, setBusca] = useState('')
 
   const aplicar = useCallback((r: Awaited<ReturnType<AdminApi['representantes']>>) => {
     if (r.ok) { setPainel({ representantes: r.representantes, resumo: r.resumo, sem_representante: r.sem_representante }); setErro('') } else setErro(r.mensagem)
@@ -47,6 +54,7 @@ export function Representantes({ api }: { api: AdminApi }) {
 
   const r = painel?.resumo
   const ativos = painel?.representantes.filter((x) => x.situacao === 'ativo') ?? []
+  const visiveis = painel?.representantes.filter((x) => achaRepresentante(x, busca)) ?? []
   return (
     <>
       <div className="ad-titulo"><h1>Representantes</h1><span className="ad-mute">quem vende o Atlas e quanto cada um carrega</span></div>
@@ -75,11 +83,19 @@ export function Representantes({ api }: { api: AdminApi }) {
             <span className="ad-rotulo">REPRESENTANTES</span>
             {painel.representantes.length === 0 && <p className="ad-mute">Você ainda não tem representantes. Toque em “Novo representante” para criar o primeiro.</p>}
             {painel.representantes.length > 0 && (
+              <div className="ad-filtro">
+                <label className="ad-campo-data">Buscar
+                  <input type="search" aria-label="Buscar representante" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome, código, cidade ou e-mail" autoComplete="off" />
+                </label>
+              </div>
+            )}
+            {busca.trim() && <p aria-live="polite" className="ad-mute2">{visiveis.length === 0 ? `Ninguém com “${busca.trim()}”.` : `${visiveis.length} de ${painel.representantes.length} representantes`}</p>}
+            {painel.representantes.length > 0 && (
               <div className="ad-tabela ad-tabela--rep ad-tabela--cab" aria-hidden="true">
                 <span>Representante</span><span>Cidade</span><span className="ad-dir">Clientes</span><span className="ad-dir">Faturou no mês</span><span className="ad-dir">Faixa</span><span className="ad-dir">Recebe no mês</span><span className="ad-dir">Situação</span>
               </div>
             )}
-            {painel.representantes.map((x) => (
+            {visiveis.map((x) => (
               <button key={x.id} type="button" className="ad-tabela ad-tabela--rep ad-rep-linha" onClick={() => setAberto(x.id)}>
                 <span><b>{x.nome}</b><br /><span className="ad-mute2">código {x.codigo}</span></span>
                 <span className="ad-mute">{[x.cidade, x.uf].filter(Boolean).join(', ')}</span>

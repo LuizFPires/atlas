@@ -442,9 +442,16 @@ export interface CidadeCliente { uf: string; cidade: string; clientes: number }
  * nunca passa do total do estado. `compras` = pagamentos de compra (implantação ou app pronto) recebidos desses clientes; mensalidade não conta.
  * Só agregado: nada de nome, e-mail ou IP sai daqui.
  */
-export async function mapa(d: DepsAdmin, jwt: string) {
+/** representante: id de um representante (só a carteira dele), 'sem' (vendas sem representante) ou nada (todos). */
+export async function mapa(d: DepsAdmin, jwt: string, representante?: unknown) {
   await adminLogado(d, jwt)
-  const [clientes, licencas, pagamentos] = await Promise.all([d.store.listarClientes(), d.store.listarLicencas(), d.store.listarPagamentos()])
+  const [clientes, licencas, pagamentos, reps] = await Promise.all([d.store.listarClientes(), d.store.listarLicencas(), d.store.listarPagamentos(), d.store.listarRepresentantes()])
+  if (representante !== undefined && representante !== null && representante !== '' && representante !== 'sem' && !reps.some((r) => r.id === representante)) {
+    throw new ErroRegra('pedido_invalido', 'Representante não encontrado.', 400)
+  }
+  const filtro = typeof representante === 'string' && representante ? representante : null
+  const porRep = new Map<string, number>()
+  let semRep = 0
   const licDoCliente = new Map(licencas.map((l) => [l.cliente_id, l]))
   const comprasDaLicenca = new Map<string, number>()
   for (const p of pagamentos) if (p.status === 'pago' && p.tipo !== 'mensalidade') comprasDaLicenca.set(p.licenca_id, (comprasDaLicenca.get(p.licenca_id) ?? 0) + 1)
@@ -456,6 +463,9 @@ export async function mapa(d: DepsAdmin, jwt: string) {
     if (!l || c.excluido_em || l.tipo === 'cortesia' || l.status === 'cancelada' || !l.comprada_em) continue
     const linha = c.uf ? porUf.get(c.uf) : undefined
     if (!linha) continue
+    const rep = c.representante_id ?? null
+    if (rep) porRep.set(rep, (porRep.get(rep) ?? 0) + 1); else semRep += 1
+    if (filtro && (filtro === 'sem' ? rep !== null : rep !== filtro)) continue
     linha.clientes += 1
     linha.compras += comprasDaLicenca.get(l.id) ?? 0
     total += 1
@@ -472,6 +482,9 @@ export async function mapa(d: DepsAdmin, jwt: string) {
     total,
     por_uf: [...porUf.values()],
     por_cidade: [...porCidade.values()].sort((a, b) => b.clientes - a.clientes || a.uf.localeCompare(b.uf) || a.cidade.localeCompare(b.cidade, 'pt-BR')),
+    // Para o filtro do mapa (Luiz, 07/12/2026): onde cada representante tem mais clientes. Só nome e contagem.
+    representantes: reps.filter((r) => porRep.has(r.id) || r.situacao === 'ativo').map((r) => ({ id: r.id, nome: r.nome, clientes: porRep.get(r.id) ?? 0 })).sort((a, b) => b.clientes - a.clientes || a.nome.localeCompare(b.nome, 'pt-BR')),
+    sem_representante: semRep,
     atualizado_em: d.agora(),
   }
 }

@@ -217,7 +217,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/admin/radar/resolver':
           return json(await resolverSinal(ctx.admin, jwt, o.id))
         case '/admin/mapa':
-          return json(await mapa(ctx.admin, jwt))
+          return json(await mapa(ctx.admin, jwt, (o as Record<string, unknown>).representante))
         default:
           // Rota /admin/* desconhecida: ainda exige admin antes de dizer qualquer coisa (não revela o que existe).
           await adminLogado(ctx.admin, jwt)

@@ -84,6 +84,36 @@ describe('POST /admin/mapa', () => {
   })
 })
 
+describe('POST /admin/mapa por representante (Luiz, 07/12/2026)', () => {
+  it('a lista dos representantes vem com quantos clientes cada um tem no mapa; filtrar mostra só a carteira dele; "sem" = vendas sem representante', async () => {
+    const m = await montar()
+    const reps = await m.store.listarRepresentantes()
+    const base = { cidade: null, uf: null, telefone: null, link: '', situacao: 'ativo', criado_em: new Date(), desligado_em: null, percentual_saida: null }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const add = async (r: any) => { (m.store as any).representantes.push(r) }
+    await add({ ...base, id: 'r-luiz', nome: 'Luiz Pires', email: 'l@x.com', codigo: 'luiz10' })
+    await add({ ...base, id: 'r-ana', nome: 'Ana Souza', email: 'a@x.com', codigo: 'ana' })
+    void reps
+    Object.assign(m.store.clientes[0], { cidade: 'Campinas', uf: 'SP' })
+    Object.assign(m.store.clientes[1], { cidade: 'Campinas', uf: 'SP' })
+    novoCliente(m, 'bh', { cidade: 'Belo Horizonte', uf: 'MG' })
+    novoCliente(m, 'bet', { cidade: 'Betim', uf: 'MG' })
+    novoCliente(m, 'rec', { cidade: 'Recife', uf: 'PE' })
+    Object.assign(m.store.clientes.find((c) => c.id === 'c-bh')!, { representante_id: 'r-luiz' })
+    Object.assign(m.store.clientes.find((c) => c.id === 'c-bet')!, { representante_id: 'r-luiz' })
+    Object.assign(m.store.clientes.find((c) => c.id === 'c-rec')!, { representante_id: 'r-ana' })
+    const todos = await m.post('/admin/mapa')
+    expect(todos.total).toBe(5)
+    expect(todos.representantes).toEqual([{ id: 'r-luiz', nome: 'Luiz Pires', clientes: 2 }, { id: 'r-ana', nome: 'Ana Souza', clientes: 1 }])
+    expect(todos.sem_representante).toBe(2)
+    const luiz = await m.post('/admin/mapa', { representante: 'r-luiz' })
+    expect(luiz.total).toBe(2)
+    expect(luiz.por_cidade).toEqual([{ uf: 'MG', cidade: 'Belo Horizonte', clientes: 1 }, { uf: 'MG', cidade: 'Betim', clientes: 1 }])
+    expect((await m.post('/admin/mapa', { representante: 'sem' })).total).toBe(2)
+    expect((await chamar(m.ctx(), '/admin/mapa', JWT_LUIZ, { representante: 'r-nao-existe' })).status).toBe(400)
+  })
+})
+
 describe('POST /admin/fluxo-caixa', () => {
   const pag = (m: M, p: Partial<Pagamento> & { ref: string }) =>
     m.store.pagamentos.push({ licenca_id: 'l1', conta_gateway_id: 'conta-1', tipo: 'implantacao', valor: 0, status: 'pago', gateway_ref: p.ref, gateway_pi: null, pago_em: null, ...p })
