@@ -5533,5 +5533,6 @@
 "Ver como funciona": "See how it works",
 "Não consegui desligar os avisos agora: confira a internet do celular e tente de novo.": "I couldn't turn the alerts off right now: check the phone's internet and try again.",
 "Avisos desligados neste celular. Ligue de novo quando quiser.": "Alerts are off on this phone. Turn them back on whenever you want.",
-"Ligue para receber um aviso quando a cota do Claude voltar, quando a obra parar ou quando ficar pronta.": "Turn on to get an alert when the Claude quota is back, when the project stops or when it is ready."
+"Ligue para receber um aviso quando a cota do Claude voltar, quando a obra parar ou quando ficar pronta.": "Turn on to get an alert when the Claude quota is back, when the project stops or when it is ready.",
+"Parado: o notebook está desligado ou com o Atlas fechado. O teste continua sozinho, do ponto em que estava, quando o Atlas abrir de novo no computador.": "Stopped: the laptop is off or Atlas is closed. The test picks up on its own, right where it was, when Atlas opens again on the computer."
 }

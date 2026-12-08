@@ -83,6 +83,20 @@ describe('TestarIdeia', () => {
     expect(screen.getByText(/costuma levar/i)).toBeTruthy()
   })
 
+  // Luiz (07/12/2026, no celular): "Demorou demais e não completou os agentes" — o notebook estava com o Atlas fechado e a barra
+  // seguia andando sozinha até 90%. Com o computador parado, a tela diz a verdade: parado, e continua quando o Atlas abrir.
+  test('computador desligado: a barra não finge que anda e a tela diz que o teste está parado', async () => {
+    const f = criarTestarFixture()
+    const ponte = { ...f, estado: async () => ({ ...(await f.estado('p', 1))!, estado: 'rodando' as const, etapa: 'entender' as const, quantidade: 500, olhados: 0, feitos: 0, termometro: null, criadoEm: new Date(Date.now() - 20 * 60_000).toISOString() }) }
+    render(<TestarIdeia pasta="p" nome="Ponto" ponte={ponte} parado />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir relatório' }))
+    const barra = await screen.findByRole('progressbar', { name: /Andamento do teste/ })
+    expect(Number(barra.getAttribute('aria-valuenow'))).toBeLessThan(10)
+    expect(screen.getByText(/Parado: o notebook está desligado ou com o Atlas fechado/)).toBeTruthy()
+    expect(screen.queryByText(/costuma levar/i)).toBeNull()
+    expect(screen.queryByText(/continua sozinho no computador/)).toBeNull()
+  })
+
   test('pausado pela cota: explica e oferece tentar agora', async () => {
     const f = criarTestarFixture()
     const ponte = { ...f, estado: async () => ({ ...(await f.estado('p', 1))!, estado: 'pausado-cota' as const, etapa: 'olhar' as const }) }

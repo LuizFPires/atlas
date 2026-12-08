@@ -57,7 +57,7 @@ export function TelaTestar({ api, obraId, nome, ler, ligado, onVoltar }: { api: 
       </header>
       {!ligado && <div className="cel-cartao cel-cartao--aviso" style={{ margin: '0 20px' }}><span style={{ fontSize: 14, lineHeight: 1.45 }}>O notebook está desligado ou com o Atlas fechado. Dá para ver os testes já feitos; um teste novo ou uma entrevista começam quando ele ligar.</span></div>}
       <div className="cel-corpo">
-        <TestarIdeia pasta={obraId} nome={nome} ponte={ponte} revisarPrototipo={(p) => ponte.revisarPrototipo(p)} ondeAprovar="no Atlas do computador, na aba Protótipo" />
+        <TestarIdeia pasta={obraId} nome={nome} ponte={ponte} revisarPrototipo={(p) => ponte.revisarPrototipo(p)} ondeAprovar="no Atlas do computador, na aba Protótipo" parado={!ligado} />
       </div>
     </main>
   )
