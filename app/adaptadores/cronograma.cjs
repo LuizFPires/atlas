@@ -59,8 +59,15 @@ function criarCronograma({ agora = () => new Date() } = {}) {
     if (!j) {
       const total = Number.isFinite(o.previstoMs) && o.previstoMs > 0 ? o.previstoMs : lista.length * 6 * 3600_000
       const base = hInicio ?? t
-      j = { versao: 1, inicio: iso(base), porPeso: total / pesoTotal, previsto: fazerPrevisto(base, total), real: preencherEntregas(base), historico: true }
-    } else if (!j.historico && hInicio !== null && hInicio < ms(j.inicio) - 10 * 60_000) {
+      j = { versao: 1, inicio: iso(base), porPeso: total / pesoTotal, previsto: fazerPrevisto(base, total), real: preencherEntregas(base), historico: true, ...(o.regra ? { regra: o.regra } : {}) }
+    } else if (Number.isFinite(o.regra) && (j.regra || 1) < o.regra && Number.isFinite(o.previstoMs) && o.previstoMs > 0) {
+      // 08/12/2026 (Luiz: "a curva S planeja terminar lá na frente e a projeção muda tanto o prazo"): o previsto da regra velha
+      // (1 dia de calendário a cada 4 etapas) é refeito UMA vez pela regra nova, do mesmo começo. O real não muda.
+      j.previsto = fazerPrevisto(ms(j.inicio), o.previstoMs)
+      j.porPeso = o.previstoMs / pesoTotal
+      j.regra = o.regra
+    }
+    if (!j.historico && hInicio !== null && hInicio < ms(j.inicio) - 10 * 60_000) {
       // Criado tarde (antes de 27/11/2026 ele só nascia quando alguém abria a aba): volta o começo para a hora certa, uma vez só.
       const antigo = j.inicio
       const total = j.previsto.length ? ms(j.previsto[j.previsto.length - 1].fim) - ms(j.previsto[0].inicio) : lista.length * (j.porPeso || 6 * 3600_000)
@@ -133,4 +140,16 @@ function criarCronograma({ agora = () => new Date() } = {}) {
   return { atualizar }
 }
 
-module.exports = { criarCronograma }
+// Duração prevista da construção (regra 2, 08/12/2026). Horas de TRABALHO, não dias de calendário:
+//  - com 3 ou mais etapas medidas em obras já feitas neste computador: a mediana delas × número de etapas;
+//  - sem isso, a conta por plano (já com as pausas esperadas da cota): Max 45 min por etapa, Ultra 30, Pro (ou sem saber) 90.
+//  DECISÃO MINHA (para o Luiz conferir): os 45/30/90 min. A FIO andou ~25 min por etapa no Max.
+const MIN_POR_ETAPA = { max: 45, ultra: 30, pro: 90 }
+function duracaoPrevista({ etapas, plano, medidas }) {
+  const n = Math.max(1, Number(etapas) || 1)
+  const m = (medidas || []).filter((x) => Number.isFinite(x) && x > 0).sort((a, b) => a - b)
+  if (m.length >= 3) { const meio = m.length / 2; const mediana = m.length % 2 ? m[Math.floor(meio)] : (m[meio - 1] + m[meio]) / 2; return n * mediana }
+  return n * (MIN_POR_ETAPA[plano] || MIN_POR_ETAPA.pro) * 60_000
+}
+
+module.exports = { duracaoPrevista, criarCronograma }

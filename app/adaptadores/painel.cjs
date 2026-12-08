@@ -33,7 +33,7 @@ const { caminhoSeguro, envMinimo } = require('../seguro.cjs')
 const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson, lerTexto } = require('./obra-fs.cjs')
 const { comoDado } = require('./plan-md.cjs')
 const { ehModoObra, gravarRecomendadoGlobal } = require('./modo.cjs')
-const { criarCronograma } = require('./cronograma.cjs')
+const { criarCronograma, duracaoPrevista } = require('./cronograma.cjs')
 const { calcularDesempenho } = require('./desempenho.cjs')
 
 const RE_MS = /^##\s+(?:Milestone\s+|M)(\d+)\s*[—–:-]\s*(.+?)\s*$/i
@@ -250,6 +250,26 @@ function lerProjetoMd(md) {
   return { partes: com, dados: quantas(PARTES_DO_PROJETO[0]), papeis: quantas(PARTES_DO_PROJETO[1]), regras: quantas(PARTES_DO_PROJETO[2]), suposicoes: com.reduce((n, x) => n + x.linhas.filter((y) => y.suposicao).length, 0) }
 }
 
+const REGRA_PREVISTO = 2
+/** Durações (ms) das etapas medidas pelo Atlas nas OUTRAS obras desta pasta (cronograma.json): base do previsto de uma obra nova. */
+function etapasMedidas(raiz, exceto) {
+  const medidas = []
+  let nomes = []
+  try { nomes = fs.readdirSync(raiz) } catch { return medidas }
+  for (const nome of nomes) {
+    const dir = path.join(raiz, nome)
+    if (path.resolve(dir) === path.resolve(exceto)) continue
+    let j = null
+    try { j = JSON.parse(fs.readFileSync(path.join(dir, '.atlas', 'cronograma.json'), 'utf8')) } catch { continue }
+    for (const r of Object.values((j && j.real) || {})) {
+      if (!r || r.antes || !r.inicio || !r.fim) continue
+      const d = Date.parse(r.fim) - Date.parse(r.inicio)
+      if (Number.isFinite(d) && d > 60_000) medidas.push(d)
+    }
+  }
+  return medidas
+}
+
 function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null }) {
   const contadorPadrao = criarContadorDeCommits()
   const hooks = path.join(kitDir, 'hooks')
@@ -390,13 +410,17 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       let terminoMs = null
       const kit = carregarDoKit(hooks, 'prazo.cjs')
       if (kit && p.pct < 100) { try { const r = kit.calcularPrazo(cwd); if (r && r.status === 'estimado' && Number.isFinite(r.data)) terminoMs = r.data } catch { /* sem ritmo ainda */ } }
-      const qtd = p.milestones.length
-      const previstoMs = Math.max(1, Math.ceil(qtd / 4)) * 24 * 3600_000 // previsaoPorEtapas (plano Pro): o que o Atlas prometeu no começo
       const linhasDiario = diario ? diario.ler(cwd, 500) : []
       // O histórico só é lido quando o cronograma ainda não o usou (nasce agora ou foi criado tarde por uma versão antiga).
       let historico = null
-      try { const j = lerJson(path.join(cwd, '.atlas', 'cronograma.json')); if (!j || !j.historico) historico = historicoDaObra(cwd, linhasDiario) } catch { historico = historicoDaObra(cwd, linhasDiario) }
-      return crono.atualizar(cwd, p.milestones.map((m) => ({ n: m.n, titulo: nomeCurto(m.titulo), peso: m.peso, status: m.status, pct: m.pct })), { previstoMs, terminoMs, pausas: pausasDoDiario(linhasDiario), ...(historico ? { historico } : {}) })
+      let guardado = null
+      try { guardado = lerJson(path.join(cwd, '.atlas', 'cronograma.json')) } catch { guardado = null }
+      if (!guardado || !guardado.historico) historico = historicoDaObra(cwd, linhasDiario)
+      // Previsto (regra 2, 08/12/2026): horas de trabalho pelo ritmo das obras já medidas aqui, ou pelo plano do Claude.
+      // Só é calculado quando o cronograma nasce ou ainda tem o previsto da regra velha (1 dia a cada 4 etapas).
+      const precisaPrevisto = !guardado || (guardado.regra || 1) < REGRA_PREVISTO
+      const previstoMs = precisaPrevisto ? duracaoPrevista({ etapas: p.milestones.length, plano: plano(), medidas: etapasMedidas(raiz, cwd) }) : undefined
+      return crono.atualizar(cwd, p.milestones.map((m) => ({ n: m.n, titulo: nomeCurto(m.titulo), peso: m.peso, status: m.status, pct: m.pct })), { previstoMs, regra: REGRA_PREVISTO, terminoMs, pausas: pausasDoDiario(linhasDiario), ...(historico ? { historico } : {}) })
     },
 
     /** Aba Desempenho (26/11/2026): curva S do consumo, ritmo de gasto, pausas previstas pela cota e término projetado.

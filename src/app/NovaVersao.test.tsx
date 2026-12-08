@@ -104,3 +104,12 @@ test('ao clicar em "Atualizar agora": avisa quanto tempo o Atlas leva para volta
   expect(screen.getByRole('status')).toHaveTextContent(/volta sozinho em uns 20 segundos/)
   expect(screen.getByRole('progressbar')).toBeInTheDocument()
 })
+
+test('useVersaoDoAtlas lê a versão instalada para o rodapé (e fica vazia sem ponte ou com erro)', async () => {
+  const { useVersaoDoAtlas } = await import('./NovaVersao')
+  const Mostra = ({ p }: { p?: Parameters<typeof useVersaoDoAtlas>[0] }) => <span data-testid="v">{useVersaoDoAtlas(p) ?? 'nada'}</span>
+  const { rerender } = render(<Mostra p={{ pronta: async () => null, instalar: async () => false, situacao: async () => ({ estado: 'atual', versaoAtual: '0.1.512' }) }} />)
+  expect(await screen.findByText('0.1.512')).toBeInTheDocument()
+  rerender(<Mostra />)
+  expect(screen.getByTestId('v')).toBeInTheDocument()
+})

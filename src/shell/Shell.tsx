@@ -51,11 +51,13 @@ type Props = {
   onTrocarConta?: () => void
   /** Faixa no topo do conteúdo (ex.: "Nova versão do Atlas pronta"). */
   topo?: ReactNode
+  /** Versão instalada (ex.: "0.1.512"), no canto direito do rodapé (Luiz, 08/12/2026). Sem ela, nada aparece. */
+  versao?: string | null
   children?: ReactNode
 }
 
 /** Menu lateral sempre escuro, com um botão fixo só: "Falar com o Atlas" (abre a Ajuda já ouvindo; decisão no PLAN, M13). */
-export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, onTrocarConta, onConectarClaude, onTrocarClaude, topo, children }: Props) {
+export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, onTrocarConta, onConectarClaude, onTrocarClaude, topo, versao, children }: Props) {
   const [trocando, setTrocando] = useState(false)
   const [trocandoClaude, setTrocandoClaude] = useState(false)
   // "Usar outro e-mail" vale para licença ativa, teste e cortesia (Luiz, 28/11/2026). A confirmação abre no meio da tela:
@@ -157,6 +159,7 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, on
       {janelaTrocar}
       {janelaTrocarClaude}
       <main className="at-conteudo">{topo}{children}</main>
+      {versao && <span className="at-versao">Atlas {versao}</span>}
     </div>
   )
 }

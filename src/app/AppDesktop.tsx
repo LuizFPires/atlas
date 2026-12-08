@@ -10,7 +10,7 @@ import type { Idioma } from '../i18n/idioma'
 import { Claude } from './Claude'
 import type { PedidoAjudaPasso } from './ajuda-passo'
 import { Ajuda } from './Ajuda'
-import { NovaVersao } from './NovaVersao'
+import { NovaVersao, useVersaoDoAtlas } from './NovaVersao'
 import { ajudaIndisponivel, contextoDoPasso, criarAjudaFixture, type ContextoAjuda, type PonteAjuda, type PrintAjuda } from './ponte-ajuda'
 import { casosIndisponivel, criarCasosFixture, type PonteCasosAdmin } from './ponte-ajuda-casos'
 import { Celular } from './Celular'
@@ -119,8 +119,9 @@ function Obras({ ativo, onNavegar, onFalar, children }: { ativo: IdTela; onNaveg
   const plano = useContext(ContextoPlano)
   const conectarClaude = useContext(ContextoConectarClaude)
   const trocarClaude = useContext(ContextoTrocarClaude)
+  const versao = useVersaoDoAtlas(ponteDoAmbiente()?.atualizacao)
   return (
-    <Shell ativo={ativo} onNavegar={onNavegar} onFalar={onFalar ?? (() => {})} licenca={licenca?.cartao} plano={plano} onComprar={licenca?.comprar} onTrocarConta={licenca?.trocarConta} onConectarClaude={conectarClaude ?? undefined} onTrocarClaude={trocarClaude ?? undefined} topo={<NovaVersao ponte={ponteDoAmbiente()?.atualizacao} />}>
+    <Shell ativo={ativo} onNavegar={onNavegar} onFalar={onFalar ?? (() => {})} licenca={licenca?.cartao} plano={plano} onComprar={licenca?.comprar} onTrocarConta={licenca?.trocarConta} onConectarClaude={conectarClaude ?? undefined} onTrocarClaude={trocarClaude ?? undefined} topo={<NovaVersao ponte={ponteDoAmbiente()?.atualizacao} />} versao={versao}>
       {children ?? (
         <>
           <p className="rotulo">Minhas obras</p>

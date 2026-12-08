@@ -152,3 +152,14 @@ export function NovaVersao({ ponte, intervaloMs = 10_000 }: Props) {
     </div>
   )
 }
+
+/** Versão instalada do Atlas, para o canto direito do rodapé (Luiz, 08/12/2026). Lê uma vez; sem ponte ou com erro, null. */
+export function useVersaoDoAtlas(ponte?: PonteAtualizacao): string | null {
+  const [versao, setVersao] = useState<string | null>(null)
+  useEffect(() => {
+    let vivo = true
+    ponte?.situacao?.().then((s) => { if (vivo && s && typeof s.versaoAtual === 'string') setVersao(s.versaoAtual) }).catch(() => { /* sem versão: o rodapé some */ })
+    return () => { vivo = false }
+  }, [ponte])
+  return versao
+}
