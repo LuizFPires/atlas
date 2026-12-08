@@ -23,6 +23,9 @@ import { criarRepresentanteApi, linkDeRecuperacaoComErro, pediuSenhaHaPouco, tok
 import { criarRepresentanteFixture } from './web/representante-fixture'
 import { criarAdminApi } from './web/admin-api'
 import { criarAdminFixture } from './web/admin-fixture'
+import { Login } from './web/Login'
+import { Convite } from './web/Convite'
+import { criarConviteApi, criarConviteFixture, tokenDoConvite } from './web/convite-api'
 import { PaginaLegal } from './web/Legal'
 import { idiomaLegalDoCaminho, idLegalDoCaminho } from './web/textos-legais'
 import { criarFaceIdNavegador } from './celular/faceid'
@@ -41,6 +44,7 @@ const faceIdCelular = criarFaceIdNavegador()
 const portalApi = criarPortalApi(undefined, undefined, { lembrar: typeof window !== 'undefined' && window.location.pathname.startsWith('/app') })
 const adminApi = modoFixture() ? criarAdminFixture() : criarAdminApi()
 const representanteApi = modoFixture() ? criarRepresentanteFixture() : criarRepresentanteApi()
+const conviteApi = modoFixture() ? criarConviteFixture() : criarConviteApi()
 // Personalização do app pronto (M32 b): em produção grava pela rota /portal/personalizacao (escopada pelo login).
 const personalizacao = modoFixture() ? criarPersonalizacaoFixture() : criarPersonalizacaoPortal(portalApi)
 // Status das obras no celular (M30 relay): em produção lê o resumo que o computador publicou, pela rota /portal/obras
@@ -102,6 +106,12 @@ export default function App() {
   // Convite dos testadores do Google (M59): público, o código é a prova; só conta quem tocou "Já instalei".
   const teste = /^\/teste\/([a-z0-9]{10,40})$/.exec(caminho)
   if (teste) return <ConviteTeste codigo={teste[1]} />
+  // Login único (07/12/2026): representante e equipe do Atlas; o servidor diz quem é admin e o resto vai para o painel do representante.
+  if (caminho === '/login') return <Login admin={adminApi} rep={representanteApi} ir={(d) => window.location.assign(d)} />
+  // Convite do representante (07/12/2026): o token vem no #t= do e-mail; lido uma vez e apagado do endereço.
+  if (caminho === '/convite') {
+    return <Convite api={conviteApi} token={tokenDoConvite(window.location.hash)} entrar={async (email, senha) => { const r = await representanteApi.entrar(email, senha); if (r.ok) window.location.assign('/representante'); return r.ok }} />
+  }
   // Painel do administrador: o link existe para todos, mas só o servidor decide quem entra (JWT + allowlist).
   if (caminho === '/admin') return <Admin api={adminApi} />
   // Painel do representante (M91): entra com e-mail e senha; quem é representante o servidor decide.

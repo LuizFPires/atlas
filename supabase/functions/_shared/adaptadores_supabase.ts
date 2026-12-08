@@ -164,8 +164,8 @@ const codigo = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, finalidade
 const link = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, token_hash: r.token_hash, expira_em: new Date(r.expira_em), usado_em: dt(r.usado_em) }
 const troca = (r: any) => ({ licenca_id: r.licenca_id, de_hash: r.de_hash, para_hash: r.para_hash ?? null, feita_em: new Date(r.feita_em), por_admin: r.por_admin })
 const conviteTeste = (r: any) => ({ codigo: r.codigo, licenca_id: r.licenca_id, obra_id: r.obra_id, app_nome: r.app_nome, grupo_url: r.grupo_url, optin_url: r.optin_url, criado_em: new Date(r.criado_em) })
-const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida'
-const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida) })
+const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida,convite_pendente,convite_hash,convite_expira_em,contrato_versao,contrato_aceito_em'
+const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida), convite_pendente: r.convite_pendente === true, convite_hash: r.convite_hash ?? null, convite_expira_em: dt(r.convite_expira_em), contrato_versao: r.contrato_versao ?? null, contrato_aceito_em: dt(r.contrato_aceito_em) })
 const C_CONTATO_REP = 'id,representante_id,nome,email,telefone,empresa,cargo,cidade,uf,situacao,origem,criado_em'
 const contatoRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, nome: r.nome, email: r.email ?? null, telefone: r.telefone ?? null, empresa: r.empresa ?? null, cargo: r.cargo ?? null, cidade: r.cidade ?? null, uf: r.uf ?? null, situacao: r.situacao, origem: r.origem, criado_em: new Date(r.criado_em) })
 const C_NEGOCIO_REP = 'id,representante_id,contato_id,titulo,valor,etapa,prazo,posicao,criado_em'
@@ -583,6 +583,8 @@ export function criarStoreSupabase() {
       if (set.suspenso_em !== undefined) campos.suspenso_em = set.suspenso_em ? iso(set.suspenso_em) : null
       if (set.desligado_em !== undefined) campos.desligado_em = set.desligado_em ? iso(set.desligado_em) : null
       if (set.percentual_saida !== undefined) campos.percentual_saida = set.percentual_saida
+      for (const k of ['convite_pendente', 'convite_hash', 'contrato_versao'] as const) if (set[k] !== undefined) campos[k] = set[k]
+      for (const k of ['convite_expira_em', 'contrato_aceito_em'] as const) if (set[k] !== undefined) campos[k] = set[k] ? iso(set[k]) : null
       const x = ok(await t('representantes').update(campos).eq('id', id).select(C_REP).maybeSingle(), 'atualizarRepresentante')
       return x ? representante(x) : null
     },
@@ -811,6 +813,32 @@ export async function criarLoginRepresentante(email: string): Promise<void> {
   if (!url || !chave) throw new Error('auth não configurado')
   const c = await fetch(`${url}/auth/v1/admin/users`, { method: 'POST', headers: { Authorization: `Bearer ${chave}`, apikey: chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, email_confirm: true }) })
   if (!c.ok && c.status !== 422) throw new Error(`auth admin users: ${c.status}`)
+}
+
+/** Convite do representante (07/12/2026): o e-mail com o link (o token só vai no #, nunca no servidor do site). */
+export async function enviarConviteRepresentante(email: string, c: { nome: string; link: string; expira_em: Date }) {
+  const { montarEmailConvite } = await import('./representante-convite.ts')
+  const m = montarEmailConvite(c)
+  await enviador({ para: email, assunto: m.assunto, texto: m.texto, html: m.html })
+}
+
+/** Convite aceito: cria o login com a senha que o representante escolheu. Já existe (ele também é cliente)? Troca a senha dele,
+ *  porque o convite chegou no e-mail dele (prova que é ele). A senha só passa por aqui, nunca é guardada nem registrada. */
+export async function definirSenhaRepresentante(email: string, senha: string): Promise<void> {
+  const url = Deno.env.get('SUPABASE_URL')
+  const chave = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!url || !chave) throw new Error('auth não configurado')
+  const h = { Authorization: `Bearer ${chave}`, apikey: chave, 'Content-Type': 'application/json' }
+  const c = await fetch(`${url}/auth/v1/admin/users`, { method: 'POST', headers: h, body: JSON.stringify({ email, password: senha, email_confirm: true }) })
+  if (c.ok) return
+  if (c.status !== 422) throw new Error(`auth admin users: ${c.status}`)
+  // Já existe: acha o id (o link gerado aqui NÃO é enviado a ninguém) e troca a senha.
+  const g = await fetch(`${url}/auth/v1/admin/generate_link`, { method: 'POST', headers: h, body: JSON.stringify({ type: 'magiclink', email }) })
+  const j = await g.json().catch(() => ({}))
+  const id = String(j?.id ?? j?.user?.id ?? '')
+  if (!g.ok || !/^[0-9a-f-]{36}$/.test(id)) throw new Error(`auth generate_link: ${g.status}`)
+  const u = await fetch(`${url}/auth/v1/admin/users/${id}`, { method: 'PUT', headers: h, body: JSON.stringify({ password: senha, email_confirm: true }) })
+  if (!u.ok) throw new Error(`auth admin update: ${u.status}`)
 }
 
 export async function enviarAvisoAtraso(email: string, aviso: { n: 1 | 2 | 3; pausa_em: Date; nome: string; idioma?: 'en' }) {

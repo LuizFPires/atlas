@@ -2,11 +2,13 @@
 // Regras fechadas pelo Luiz:
 //  · a venda só entra na carteira quando o cliente chega pelo link/código do representante (ou o Luiz liga à mão no admin);
 //  · a faixa de cada mês é a que a carteira fechou no mês anterior; no primeiro mês do representante é 20%;
-//  · desligado segue recebendo por até 12 meses, com o percentual do dia da saída (má conduta não tira isso);
+//  · desligado recebe só o que os clientes pagaram até o dia da saída, com o percentual do dia (Luiz, 07/12/2026: o contrato fica
+//    só com a indenização da Lei 4.886/65, paga à parte; sem os 12 meses depois da saída);
 //  · a carteira é do Atlas: o representante tem direito à participação, não aos clientes.
 // Toda função de pessoa começa em `adminLogado`. Nada daqui move dinheiro: a divisão em cada cobrança é o Milestone 90.
 import { adminLogado, type DepsAdmin } from './admin.ts'
 import { UFS } from './geo.ts'
+import { mandarConvite } from './representante-convite.ts'
 import { type Cliente, type Deps, ErroRegra, type Licenca, type Pagamento, type Representante, type SituacaoRepresentante } from './tipos.ts'
 
 /** Degraus do programa (PDF "Programa de Representantes Atlas", v3): faturamento mensal da carteira → participação em %. */
@@ -14,8 +16,6 @@ export const FAIXAS: ReadonlyArray<readonly [number, number]> = [
   [350_000, 45], [300_000, 42.5], [270_000, 40], [250_000, 37.5], [230_000, 35], [210_000, 32.5], [170_000, 30], [150_000, 27.5], [120_000, 25], [75_000, 22.5],
 ]
 export const FAIXA_INICIAL = 20
-/** Depois do desligamento, o representante recebe por este tempo. */
-export const MESES_APOS_SAIDA = 12
 export const SITE_REPRESENTANTE = 'https://atlas-ia.app.br/r/'
 
 export const faixaDe = (faturamento: number): number => FAIXAS.find(([piso]) => faturamento >= piso)?.[1] ?? FAIXA_INICIAL
@@ -36,7 +36,6 @@ export const mesAnterior = (chave: string) => {
   return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`
 }
 export const centavos = (v: number) => Math.round(v * 100) / 100
-const maisMeses = (d: Date, meses: number) => { const x = new Date(d); x.setUTCMonth(x.getUTCMonth() + meses); return x }
 
 /**
  * A venda paga chegou com um código. Só liga quem ainda não tem representante nem código guardado.
@@ -48,7 +47,8 @@ export async function atribuirVenda(d: Pick<Deps, 'store' | 'agora'>, clienteId:
   const c = await d.store.clientePorId(clienteId)
   if (!c || c.representante_id || c.representante_codigo) return
   const r = (await d.store.listarRepresentantes()).find((x) => x.codigo === codigo)
-  const ativo = r && r.situacao === 'ativo' ? r : null
+  // Convite (07/12/2026): quem ainda não aceitou o contrato não recebe venda pelo link.
+  const ativo = r && r.situacao === 'ativo' && !r.convite_pendente ? r : null
   await d.store.ligarRepresentante(clienteId, { representante_id: ativo?.id ?? null, codigo, origem: ativo ? 'link' : null, quando: ativo ? d.agora() : null })
 }
 
@@ -67,9 +67,11 @@ export function contaDe(r: Representante, b: Base, mesPedido?: string): Conta & 
   let taxa = 0
   let semTaxa = 0
   let fechou = 0
+  const saida = r.situacao === 'desligado' ? r.desligado_em : null
   for (const p of b.pagamentos) {
     const cliente = clienteDaLicenca.get(p.licenca_id)
     if (!cliente || p.status !== 'pago' || !p.pago_em) continue
+    if (saida && p.pago_em > saida && chaveMes(p.pago_em) === mes) continue // pago depois da saída: não gera participação
     const k = chaveMes(p.pago_em)
     if (k === mes) {
       faturou += p.valor
@@ -82,9 +84,8 @@ export function contaDe(r: Representante, b: Base, mesPedido?: string): Conta & 
   let faixa: number
   let recebe_ate: string | null = null
   if (r.situacao === 'desligado' && r.desligado_em && mes >= chaveMes(r.desligado_em)) {
-    const fim = maisMeses(r.desligado_em, MESES_APOS_SAIDA)
-    recebe_ate = fim.toISOString()
-    faixa = mes < chaveMes(fim) || (mes === mesAtual && b.agora < fim) ? (r.percentual_saida ?? FAIXA_INICIAL) : 0
+    recebe_ate = r.desligado_em.toISOString()
+    faixa = mes === chaveMes(r.desligado_em) ? (r.percentual_saida ?? FAIXA_INICIAL) : 0
   } else if (r.situacao === 'desligado' && !r.desligado_em) {
     faixa = 0
   } else {
@@ -97,7 +98,7 @@ export function contaDe(r: Representante, b: Base, mesPedido?: string): Conta & 
 
 export const linha = (r: Representante, c: Conta) => ({
   id: r.id, nome: r.nome, cidade: r.cidade, uf: r.uf, email: r.email, telefone: r.telefone, codigo: r.codigo, link: SITE_REPRESENTANTE + r.codigo,
-  situacao: r.situacao, criado_em: r.criado_em, suspenso_em: r.suspenso_em, desligado_em: r.desligado_em, percentual_saida: r.percentual_saida,
+  situacao: r.situacao, convite_pendente: !!r.convite_pendente, criado_em: r.criado_em, suspenso_em: r.suspenso_em, desligado_em: r.desligado_em, percentual_saida: r.percentual_saida,
   clientes: c.clientes, faturou_mes: c.faturou_mes, taxa_mes: c.taxa_mes, liquido_mes: c.liquido_mes, pagamentos_sem_taxa: c.pagamentos_sem_taxa, fechou_mes_anterior: c.fechou_mes_anterior, faixa: c.faixa, recebe_mes: c.recebe_mes, recebe_ate: c.recebe_ate,
 })
 
@@ -169,12 +170,10 @@ export async function criarRepresentante(d: DepsAdmin, jwt: string, p: { nome?: 
   const r = await d.store.criarRepresentante({ nome, cidade: texto(p.cidade, 80) || null, uf: (UFS as readonly string[]).includes(uf) ? uf : null, email, telefone: telefone.length >= 8 ? telefone : null, codigo, criado_em: d.agora() })
   if (r === 'codigo_em_uso') throw new ErroRegra('codigo_em_uso', 'Esse código já é de outro representante. Escolha outro.', 409)
   if (r === 'email_em_uso') throw new ErroRegra('email_em_uso', 'Esse e-mail já é de outro representante.', 409)
-  // M91: o representante entra com e-mail e senha. O login nasce aqui, sem senha; ele cria a senha pelo "Primeiro acesso" do painel.
-  let login_pronto = false
-  if (d.criarLoginRepresentante) {
-    try { await d.criarLoginRepresentante(r.email); login_pronto = true } catch { /* o admin vê o aviso e o representante pede a senha depois */ }
-  }
-  return { representante: linha(r, contaDe(r, await base(d))), login_pronto }
+  // Convite (07/12/2026): o representante recebe o e-mail, lê o contrato, aceita e cria a senha. O login nasce no aceite.
+  const convite_enviado = await mandarConvite(d, r)
+  const novo = (await d.store.listarRepresentantes()).find((x) => x.id === r.id) ?? r
+  return { representante: linha(novo, contaDe(novo, await base(d))), convite_enviado }
 }
 
 /** M91: cria de novo o login do painel (quando a criação falhou na hora do cadastro). Não muda senha nem apaga nada. */

@@ -207,7 +207,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
       <footer className="v-rodape">
         <Monograma fundo={tema} largura={34} altura={19} />
         <span>{T.rodape.empresa}</span>
-        <span className="v-rodape-links"><LinksLegais idioma={idioma} /><a href="mailto:contato@atlas-ia.app.br">{T.rodape.contato}</a>{!en && <a href="/admin">Admin</a>}</span>
+        <span className="v-rodape-links"><LinksLegais idioma={idioma} /><a href="mailto:contato@atlas-ia.app.br">{T.rodape.contato}</a>{!en && <a href="/login">Login</a>}</span>
       </footer>
       {extra}
     </div>

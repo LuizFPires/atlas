@@ -39,6 +39,12 @@ export interface Representante {
   suspenso_em: Date | null
   desligado_em: Date | null
   percentual_saida: number | null
+  // Convite (07/12/2026): enquanto pendente, o link de venda não leva venda para a carteira. Só o resumo do token é guardado.
+  convite_pendente?: boolean
+  convite_hash?: string | null
+  convite_expira_em?: Date | null
+  contrato_versao?: string | null
+  contrato_aceito_em?: Date | null
 }
 // ── M91 parte 2: CRM do representante (0054), aproveitando o Pipeflow CRM do Luiz ──
 export type SituacaoContatoRep = 'novo' | 'em_contato' | 'convertido' | 'perdido'
@@ -482,7 +488,7 @@ export interface Store {
   /** INSERT representantes. Código ou e-mail repetido não lança: devolve qual dos dois já existe. */
   criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'>): Promise<Representante | 'codigo_em_uso' | 'email_em_uso'>
   /** UPDATE representantes SET … WHERE id. null = não existe. */
-  atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida'>>): Promise<Representante | null>
+  atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida' | 'convite_pendente' | 'convite_hash' | 'convite_expira_em' | 'contrato_versao' | 'contrato_aceito_em'>>): Promise<Representante | null>
   /** UPDATE clientes SET representante_id, representante_codigo, representante_origem, representante_ligado_em WHERE id. */
   ligarRepresentante(clienteId: string, l: { representante_id: string | null; codigo: string | null; origem: 'link' | 'manual' | null; quando: Date | null }): Promise<void>
 

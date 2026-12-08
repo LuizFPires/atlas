@@ -117,8 +117,10 @@ export interface AdminApi {
   /** M89: representantes (quem vende o Atlas), com o resumo e as vendas que chegaram sem representante definido. */
   representantes(): Promise<Resp<PainelRepresentantes>>
   verRepresentante(id: string): Promise<Resp<{ representante: LinhaRepresentante; clientes: ClienteDaCarteira[] }>>
-  /** `login_pronto` = o login do painel do representante (e-mail + senha) já existe; ele cria a senha pelo "Criar ou trocar a minha senha". */
-  criarRepresentante(d: NovoRepresentante): Promise<Resp<{ representante: LinhaRepresentante; login_pronto?: boolean }>>
+  /** Convite (07/12/2026): `convite_enviado` = o e-mail com o link do contrato saiu. O login nasce quando ele aceita. */
+  criarRepresentante(d: NovoRepresentante): Promise<Resp<{ representante: LinhaRepresentante; convite_enviado?: boolean }>>
+  /** "Mandar o convite de novo": token novo, o anterior para de valer. */
+  reenviarConvite(id: string): Promise<Resp<{ convite_enviado: boolean }>>
   /** Cria de novo o login do painel do representante (quando falhou na criação). Não mexe em senha. */
   prepararLoginRepresentante(id: string): Promise<Resp<{ login_pronto: boolean }>>
   /** Suspender, reativar ou desligar (desligar é definitivo; o servidor guarda o percentual do dia). */
@@ -132,6 +134,8 @@ export type SituacaoRepresentante = 'ativo' | 'suspenso' | 'desligado'
 export interface LinhaRepresentante {
   id: string; nome: string; cidade: string | null; uf: string | null; email: string; telefone: string | null; codigo: string; link: string
   situacao: SituacaoRepresentante; criado_em: string; desligado_em: string | null; percentual_saida: number | null
+  /** Convite (07/12/2026): ainda não aceitou o contrato; o link de venda não leva vendas para a carteira. */
+  convite_pendente?: boolean
   /** `faturou_mes` é o bruto (define a faixa do mês seguinte). `liquido_mes` = bruto − `taxa_mes`; `recebe_mes` = faixa × líquido. */
   clientes: number; faturou_mes: number; taxa_mes: number; liquido_mes: number; pagamentos_sem_taxa: number; fechou_mes_anterior: number; faixa: number; recebe_mes: number; recebe_ate: string | null
 }
@@ -326,7 +330,8 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       return { ok: true, representantes: r.representantes, resumo: r.resumo, sem_representante: Array.isArray(r.sem_representante) ? r.sem_representante : [] }
     },
     verRepresentante: (id) => servidor<{ representante: LinhaRepresentante; clientes: ClienteDaCarteira[] }>('/admin/representantes/ver', { id }),
-    criarRepresentante: (d) => servidor<{ representante: LinhaRepresentante; login_pronto?: boolean }>('/admin/representantes/criar', { ...d }),
+    criarRepresentante: (d) => servidor<{ representante: LinhaRepresentante; convite_enviado?: boolean }>('/admin/representantes/criar', { ...d }),
+    reenviarConvite: (id) => servidor<{ convite_enviado: boolean }>('/admin/representantes/convite', { id }),
     prepararLoginRepresentante: (id) => servidor<{ login_pronto: boolean }>('/admin/representantes/login', { id }),
     situacaoRepresentante: (id, situacao) => servidor<{ representante: LinhaRepresentante }>('/admin/representantes/situacao', { id, situacao }),
     ligarClienteRepresentante: (id, email) => servidor('/admin/representantes/ligar', { id, email: email.trim().toLowerCase() }),

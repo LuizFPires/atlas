@@ -37,6 +37,7 @@ import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestad
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
 import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ligarNuvem, ondeTrabalham, partidaSeDesligado, situacaoNuvem } from './nuvem.ts'
+import { aceitarConvite, reenviarConvite, verConvite } from './representante-convite.ts'
 import { acaoDoCelular, fecharSeAberto, fecharVencidos, guardarMinutos, mudarJeito, resultadoDaConferencia } from './nuvem-minutos.ts'
 import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, VEZ_VALIDA_MS, verVez, vezIndisponivel } from './vez.ts'
 
@@ -134,6 +135,13 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
     // Painel do admin (M7): SÓ pessoa admin. JWT validado no servidor + allowlist (admin.ts). O cron /admin/processar-atrasos
     // é a única exceção: é máquina (segredo de serviço), não pessoa, e não devolve dado nenhum de cliente.
     // M91: painel do representante. Mesmo login do Atlas; quem é representante o servidor decide pelo e-mail.
+    // Convite do representante (07/12/2026): público, só com o token do e-mail. Abrir não gasta; só o aceite usa.
+    if (rota === '/convite-representante/ver' || rota === '/convite-representante/aceitar') {
+      if (!ctx.admin) return json({ erro: 'painel_indisponivel' }, 503)
+      const o = (b ?? {}) as Record<string, unknown>
+      if (!(await ctx.deps.store.tentarEvento(`convite-rep:${ipDe(req) ?? 'sem-ip'}`, 30, 60 * 60_000, ctx.deps.agora()))) return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos e tente de novo.' }, 429)
+      return json(rota.endsWith('/ver') ? await verConvite(ctx.admin, o) : await aceitarConvite(ctx.admin, o), 200, { 'Cache-Control': 'no-store' })
+    }
     if (rota.startsWith('/representante/')) {
       if (!ctx.admin) return json({ erro: 'painel_indisponivel' }, 503)
       const jwtRep = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
@@ -198,6 +206,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await criarRepresentante(ctx.admin, jwt, { nome: o.nome, cidade: o.cidade, uf: o.uf, email: o.email, telefone: o.telefone, codigo: o.codigo }))
         case '/admin/representantes/situacao':
           return json(await mudarSituacao(ctx.admin, jwt, { id: o.id, situacao: o.situacao }))
+        case '/admin/representantes/convite':
+          return json(await reenviarConvite(ctx.admin, jwt, o))
         case '/admin/representantes/login':
           return json(await prepararLogin(ctx.admin, jwt, { id: o.id }))
         case '/admin/representantes/ligar':

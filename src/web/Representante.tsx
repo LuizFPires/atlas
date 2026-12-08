@@ -173,7 +173,7 @@ function Painel({ api, nome, situacao, onSair }: { api: RepresentanteApi; nome: 
       </aside>
       <main className="ad-main">
         {situacao === 'suspenso' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">Você está suspenso: o seu link não recebe vendas novas por enquanto. A sua carteira e os seus recebimentos continuam valendo.</p>}
-        {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. {p?.representante.recebe_ate ? `Você segue recebendo pelos clientes que trouxe até ${dia(p.representante.recebe_ate)}, com o percentual do dia da saída.` : ''}</p>}
+        {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. Você recebe o que os seus clientes pagaram até esse dia, com o percentual do dia da saída. A indenização da lei dos representantes, quando couber, é paga à parte.</p>}
         {erro && <p role="alert" className="ad-erro">{erro}</p>}
         {!p && !erro && (aba === 'inicio' || aba === 'clientes' || aba === 'recebimentos') && <p role="status" className="ad-mute">Carregando a sua carteira…</p>}
         {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">a sua carteira hoje</span></div>}
