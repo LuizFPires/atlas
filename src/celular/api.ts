@@ -76,7 +76,7 @@ export interface ApiCelular {
   /** M96 partes 7 a 9: escolha dos minutos, abrir/fechar o código e o jeito de trabalhar (o servidor atende; sem esperar o computador). */
   nuvem?(acao: Record<string, unknown>): Promise<void>
   /** M41: avisos neste celular (cota voltou, obra parou, obra pronta). Ausente = não oferece. */
-  avisos?: { chave(): Promise<string>; assinar(assinatura: unknown): Promise<void> }
+  avisos?: { chave(): Promise<string>; assinar(assinatura: unknown): Promise<void>; desligar?(endpoint: string): Promise<void> }
 }
 
 const falha = (r: { ok: false; mensagem: string }) => new Error(r.mensagem)
@@ -141,6 +141,7 @@ export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
       avisos: {
         async chave() { const r = await portal.chaveAvisos!(); if (!r.ok) throw falha(r); return r.chave },
         async assinar(a: unknown) { const r = await portal.assinarAvisos!(a); if (!r.ok) throw falha(r) },
+        async desligar(endpoint: string) { if (!portal.desligarAvisos) return; const r = await portal.desligarAvisos(endpoint); if (!r.ok) throw falha(r) },
       },
     } : {}),
     ...(portal.appsProntos ? {

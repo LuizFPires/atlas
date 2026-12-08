@@ -258,6 +258,33 @@ test('Conta: plano e computadores, contas do notebook, avisos neste celular e Sa
   } finally { tirar() }
 })
 
+// Luiz, 07/12/2026: "Avisos da obra não dá pra clicar e não dispara nenhuma ação… não era para ativar ou desativar?"
+test('Conta: os avisos têm um botão de liga e desliga que funciona nos dois sentidos', async () => {
+  const cancelar = vi.fn(async () => true)
+  let assinado: { endpoint: string; unsubscribe: () => Promise<boolean>; toJSON: () => unknown } | null = { endpoint: 'https://fcm.googleapis.com/x', unsubscribe: async () => { assinado = null; return cancelar() }, toJSON: () => ({}) }
+  const pm = { getSubscription: async () => assinado, subscribe: async () => { assinado = { endpoint: 'https://fcm.googleapis.com/y', unsubscribe: async () => true, toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/y' }) }; return assinado } }
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve({ pushManager: pm }) } })
+  Object.defineProperty(window, 'PushManager', { configurable: true, value: function PushManager() {} })
+  Object.defineProperty(window, 'Notification', { configurable: true, value: Object.assign(function Notification() {}, { permission: 'granted', requestPermission: async () => 'granted' }) })
+  try {
+    const desligar = vi.fn(async () => {})
+    const assinar = vi.fn(async () => {})
+    render(<AppCelular api={{ ...criarApiCelularFixture(), avisos: { chave: async () => 'BEgqxOVo6YHskBhALNtMgaDLDmpZVM4DqB8cg-a8Ami4szNXncTmbEvSercIhdZZZQwgRGRs-NbS6BlUDKazaz0', assinar, desligar } }} intervalo={20} />)
+    await screen.findByRole('heading', { name: 'Minhas obras' })
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Conta' }))
+    const chave = await screen.findByRole('switch', { name: 'Avisos da obra' })
+    await waitFor(() => expect(chave).toHaveAttribute('aria-checked', 'true'))
+    await userEvent.click(chave)
+    await waitFor(() => expect(chave).toHaveAttribute('aria-checked', 'false'))
+    expect(cancelar).toHaveBeenCalled()
+    expect(desligar).toHaveBeenCalledWith('https://fcm.googleapis.com/x')
+    expect(screen.getByText(/Avisos desligados neste celular/)).toBeInTheDocument()
+    await userEvent.click(chave)
+    await waitFor(() => expect(chave).toHaveAttribute('aria-checked', 'true'))
+    expect(assinar).toHaveBeenCalledWith({ endpoint: 'https://fcm.googleapis.com/y' })
+  } finally { delete (navigator as unknown as Record<string, unknown>).serviceWorker; delete (window as unknown as Record<string, unknown>).PushManager; delete (window as unknown as Record<string, unknown>).Notification }
+})
+
 test('início: os avisos saem da tela inicial (moram em Conta) e os apps prontos viram um link embaixo de "Começar uma obra nova"', async () => {
   const tirar = comAvisos()
   try {

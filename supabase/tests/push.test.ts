@@ -67,4 +67,19 @@ describe('aviso no celular (Web Push)', () => {
     void t
     expect(enviados).toHaveLength(0)
   })
+
+  // Luiz, 07/12/2026: "Avisos da obra não dá pra clicar… não era para ativar ou desativar?"
+  it('desligar: o celular tira a própria assinatura e o aviso seguinte não chega nele; a de outro cliente fica', async () => {
+    const { enviados, pc, cel, push } = await preparar()
+    await cel('/portal/celular/push/assinar', { assinatura: SUB })
+    await cel('/portal/celular/push/assinar', { assinatura: { ...SUB, endpoint: 'https://fcm.googleapis.com/fcm/send/beto' } }, JWT_BETO)
+    expect((await cel('/portal/celular/push/desligar', { endpoint: 'https://fcm.googleapis.com/fcm/send/beto' })).status).toBe(200)
+    expect((await cel('/portal/celular/push/desligar', { endpoint: SUB.endpoint })).status).toBe(200)
+    const r = await pc('/celular/avisar', { titulo: 'A obra voltou', texto: 'Voltou a trabalhar.', obra_id: 'barbearia' })
+    expect(await r.json()).toEqual({ enviados: 0 })
+    expect(enviados).toHaveLength(0)
+    const todas = await Promise.all(['l1', 'l2'].map((l) => push.listar(l)))
+    expect(todas.flat().map((a) => a.endpoint)).toContain('https://fcm.googleapis.com/fcm/send/beto')
+    expect((await cel('/portal/celular/push/desligar', { endpoint: 42 })).status).toBe(400)
+  })
 })

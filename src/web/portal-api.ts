@@ -94,6 +94,7 @@ export interface PortalApi {
   /** M41: avisos no celular (Web Push): a chave pública e a assinatura deste celular. */
   chaveAvisos?(): Promise<Resp<{ chave: string }>>
   assinarAvisos?(assinatura: unknown): Promise<Resp<{ ok: boolean }>>
+  desligarAvisos?(endpoint: string): Promise<Resp<{ ok: boolean }>>
   verTelas?(token: string): Promise<Resp<{ documento: string }>>
   /** M82: apps prontos pelo celular (a licença vem do login). */
   appsProntos?(): Promise<Resp<Record<string, unknown>>>
@@ -271,6 +272,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     arquivoCelular: (arquivo) => servidor<{ id: string }>('/portal/celular/referencia', { arquivo }),
     chaveAvisos: () => servidor<{ chave: string }>('/portal/celular/push/chave'),
     assinarAvisos: (assinatura) => servidor<{ ok: boolean }>('/portal/celular/push/assinar', { assinatura }),
+    desligarAvisos: (endpoint) => servidor<{ ok: boolean }>('/portal/celular/push/desligar', { endpoint }),
     verTelas: (t) => servidor<{ documento: string }>('/prototipo/ver', { token: t }),
     appsProntos: () => servidor<Record<string, unknown>>('/portal/apps-prontos'),
     pegarAppPronto: (segmento) => servidor<Record<string, unknown>>('/portal/apps-prontos/pegar', { segmento }),
