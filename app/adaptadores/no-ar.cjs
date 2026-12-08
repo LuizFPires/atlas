@@ -1072,11 +1072,20 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       const bancoNovo = !lerRegistro(pasta).ref
       if (!contaLigada || !bancoNovo) return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos: null, ...robo }
       let bancosAtivos = null
+      // 08/12/2026: o banco nasce na 1ª organização (a mesma escolha de passoBanco). Se ela é paga, não há limite de 2 grátis.
+      let org = null
+      let supabasePago = null
+      try {
+        const orgs = await apiSupabase('GET', '/v1/organizations', null, token)
+        org = Array.isArray(orgs) ? orgs.find((o) => o && typeof o.slug === 'string') || orgs.find((o) => o && typeof o.id === 'string') || null : null
+        if (org) { const d = await apiSupabase('GET', `/v1/organizations/${encodeURIComponent(org.slug || org.id)}`, null, token); if (d && typeof d.plan === 'string') supabasePago = d.plan !== 'free' }
+      } catch { org = null; supabasePago = null }
       try {
         const lista = await apiSupabase('GET', '/v1/projects', null, token)
-        if (Array.isArray(lista)) bancosAtivos = lista.filter((p) => p && typeof p.status === 'string' && !/INACTIVE|PAUS|REMOVED|GOING_DOWN|FAILED/.test(p.status)).length
+        const daOrg = (p) => !org || ![p.organization_id, p.organization_slug].some((x) => typeof x === 'string') || [p.organization_id, p.organization_slug].includes(org.slug) || [p.organization_id, p.organization_slug].includes(org.id)
+        if (Array.isArray(lista)) bancosAtivos = lista.filter((p) => p && typeof p.status === 'string' && !/INACTIVE|PAUS|REMOVED|GOING_DOWN|FAILED/.test(p.status) && daOrg(p)).length
       } catch { bancosAtivos = null }
-      return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos, ...robo }
+      return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos, ...(supabasePago !== null ? { supabasePago } : {}), ...robo }
     },
     /** Resend verificado: liga os e-mails do sistema desta obra (já publicada). */
     async ligarEmails(pasta) {

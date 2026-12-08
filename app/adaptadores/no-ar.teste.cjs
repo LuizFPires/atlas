@@ -1543,3 +1543,16 @@ test('sistema que confere código: ao publicar, os e-mails do Supabase passam a 
   assert.match(patches[0].mailer_templates_recovery_content, /\{\{ \.Token \}\}/)
   assert.equal(patches[0].mailer_otp_exp, 600)
 })
+
+// Luiz, 08/12/2026: a conta dele tem 20 bancos ativos numa organização paga e o Atlas avisava "limite grátis = 2".
+test('conferirAntes: organização paga do Supabase não tem o limite de 2 (conta só os bancos da organização que vai receber o banco)', async () => {
+  const { raiz } = obra()
+  const projetos = [...Array(20)].map(() => ({ status: 'ACTIVE_HEALTHY', organization_id: 'org-paga' })).concat([{ status: 'ACTIVE_HEALTHY', organization_id: 'outra' }])
+  const api = async (m, c) => (c === '/v1/projects' ? projetos : c === '/v1/organizations' ? [{ id: 'org-paga', slug: 'org-paga' }] : c === '/v1/organizations/org-paga' ? { plan: 'pro' } : null)
+  const a = await criarNoAr({ raiz, ...deps({ apiSupabase: api }).d }).conferirAntes('ponto')
+  assert.equal(a.bancosAtivos, 20)
+  assert.equal(a.supabasePago, true)
+  const gratis = async (m, c) => (c === '/v1/organizations/org-paga' ? { plan: 'free' } : api(m, c))
+  const b = await criarNoAr({ raiz, ...deps({ apiSupabase: gratis }).d }).conferirAntes('ponto')
+  assert.equal(b.supabasePago, false)
+})

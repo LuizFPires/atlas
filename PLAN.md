@@ -1187,7 +1187,9 @@ tela: sem tela nova (card "Cobrança" no Colocar no ar)
 - [x] 2. Colocar no ar mostra o card "Cobrança": "Começa sem cobrança… quando estiver pronto para vender, ligue a cobrança e coloque no ar de novo", com Asaas (recomendado) ou Stripe
 - [x] 3. Celular: deixa de dizer que falta a conta de pagamento antes de colocar no ar
 - [x] 4. Skill pagamento-cliente: sem PAGAMENTO_GATEWAY a obra funciona liberada para todos (regra fixa `cobrancaLigada()`, com teste dos dois casos)
+- [x] 6. Supabase com organização paga: o Colocar no ar não avisa mais "limite grátis de 2" (conta só os bancos da organização que recebe o banco e diz que ela é paga)
+- [x] 7. Botões mais caprichados: os dois botões da cobrança do mesmo tamanho e forma; na Ajuda, "Tirar print da tela" e "Anexar imagem" numa linha só, com as dicas embaixo
 - [ ] 5. O FIO (obra do Luiz) segue a regra do item 4 quando a cobrança for ligada (hoje ele ainda não tem cobrança no código: a tabela de assinaturas existe, sem gateway)
 
-Notas: Pedido do Luiz (08/12/2026, 17h40): "todo o sistema do Atlas vai seguir um fluxo natural de começar 100% grátis… a gente tem que poder finalizar o sistema, publicá-lo, e aí o usuário escolhe se quer liberar sem cobrança e depois, pelo próprio Atlas, acopla a cobrança". Veio da trava do FIO ("não tinha cadastrado o sistema de pagamento").
+Notas: Pedido do Luiz (08/12/2026, 17h40): "todo o sistema do Atlas vai seguir um fluxo natural de começar 100% grátis… a gente tem que poder finalizar o sistema, publicá-lo, e aí o usuário escolhe se quer liberar sem cobrança e depois, pelo próprio Atlas, acopla a cobrança". Veio da trava do FIO ("não tinha cadastrado o sistema de pagamento"). Itens 6 e 7: prints do Luiz (08/12/2026, 19h01): "melhorar o design desses botões / textos" e o aviso de 20 bancos ativos.
 

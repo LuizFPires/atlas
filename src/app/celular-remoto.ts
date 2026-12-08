@@ -740,7 +740,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         aviso = !a ? null
           : a.precisaRobo && !a.roboLigado ? (pedirContas(['fly']), 'Este sistema tem um robô que mora no Fly.io, e a conta ainda não está ligada. Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.')
           : a.precisaBanco && !a.contaLigada ? 'Falta ligar o Supabase (o caderno do sistema). Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.'
-            : a.precisaBanco && a.bancoNovo && a.bancosAtivos !== null && a.bancosAtivos >= 2 ? `A sua conta grátis do Supabase já tem ${a.bancosAtivos} bancos ativos (o limite é 2). Pause no site do Supabase um projeto que você não usa e volte aqui.` : null
+            : a.precisaBanco && a.bancoNovo && !a.supabasePago && a.bancosAtivos !== null && a.bancosAtivos >= 2 ? `A sua conta grátis do Supabase já tem ${a.bancosAtivos} bancos ativos (o limite é 2). Pause no site do Supabase um projeto que você não usa e volte aqui.` : null
         antes.set(pasta, { em: Date.now(), aviso })
       }
     }

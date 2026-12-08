@@ -23,8 +23,8 @@
 .at-ajuda-p__print-corpo span { font-size: 11px; color: #5f665c; }
 .at-ajuda-p__aviso { margin: 0; background: var(--card2); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
 .at-ajuda-p__rodape { padding: 14px 16px 18px; border-top: 1px solid var(--card-b); display: flex; flex-direction: column; gap: 10px; }
-.at-ajuda-p__chips { display: flex; gap: 8px; }
-.at-ajuda-p__chip { height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 13px var(--font-text); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.at-ajuda-p__chips { display: flex; flex-wrap: wrap; gap: 8px 8px; align-items: center; }
+.at-ajuda-p__chip { flex: 0 0 auto; white-space: nowrap; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 13px var(--font-text); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .at-ajuda-p__linha { display: flex; align-items: center; gap: 8px; }
 .at-ajuda-p__mic { width: 48px; height: 48px; flex: none; border-radius: 24px; }
 .at-ajuda-p__linha input { flex: 1; min-width: 0; height: 48px; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--card-b); background: var(--input); color: var(--text); padding: 0 14px; font: 15px var(--font-text); }
@@ -53,4 +53,5 @@
 @media (prefers-reduced-motion: reduce) { .at-ajuda-p__fundo { animation: none; } }
 
 /* M58 — foto pelo celular */
-.at-ajuda-p__dica-cel { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mute); }
+.at-ajuda-p__dica-cel { flex: 1 1 100%; display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.4; color: var(--mute); }
+/* Luiz, 08/12/2026: os dois botões numa linha (sem quebrar o texto) e as dicas embaixo, uma por linha. */

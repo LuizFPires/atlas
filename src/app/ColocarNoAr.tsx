@@ -105,7 +105,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
     return () => { vivo.current = false }
   }, [noAr, obra.pasta, obra.nome, extra])
 
-  const bancoCheio = Boolean(antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && antes.bancosAtivos !== null && antes.bancosAtivos >= 2)
+  const bancoCheio = Boolean(antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && !antes.supabasePago && antes.bancosAtivos !== null && antes.bancosAtivos >= 2)
   const semSupabase = Boolean(antes?.precisaBanco && !antes.contaLigada)
   const semFly = Boolean(antes?.precisaRobo && !antes.roboLigado)
   const semPagamento = Boolean(antes?.precisaPagamento && !antes.pagamentoLigado)
@@ -270,7 +270,10 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                     <span>Antes de colocar no ar: entre em supabase.com/dashboard, pause ou apague um projeto que você não usa (ou mude para o plano pago) e volte aqui.</span>
                   </div>
                 )}
-                {antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && antes.bancosAtivos !== null && antes.bancosAtivos < 2 && (
+                {antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && antes.supabasePago && (
+                  <span className="at-noar__nota">A sua organização do Supabase é paga: este sistema cria mais 1 banco nela (o Supabase pode cobrar por banco ativo, conforme o seu plano).</span>
+                )}
+                {antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && !antes.supabasePago && antes.bancosAtivos !== null && antes.bancosAtivos < 2 && (
                   <span className="at-noar__nota">Você usa {antes.bancosAtivos} de 2 bancos da conta grátis do Supabase; este sistema vai usar mais 1.</span>
                 )}
                 <button type="button" className="at-noar__prim" disabled={!nome || noAr.indisponivel} onClick={() => void colocar(nome)}>Colocar no ar →</button>

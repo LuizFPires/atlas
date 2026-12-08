@@ -179,6 +179,14 @@ test('antes de colocar no ar: a conta do Supabase já tem 2 bancos ativos → av
   expect(aviso).toHaveTextContent(/pause ou apague um projeto/)
 })
 
+// Luiz, 08/12/2026: 20 bancos numa organização paga do Supabase e o Atlas dizia "limite grátis = 2".
+test('antes de colocar no ar: organização paga do Supabase não trava nem fala em limite grátis', async () => {
+  montar({ ...criarNoArFixture(), conferirAntes: async () => ({ precisaBanco: true, bancoNovo: true, contaLigada: true, bancosAtivos: 20, supabasePago: true }) })
+  expect(await screen.findByText(/A sua organização do Supabase é paga: este sistema cria mais 1 banco nela/)).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByText(/conta grátis/)).toBeNull()
+})
+
 test('antes de colocar no ar: conta do Supabase não ligada → diz e oferece religar; com folga → mostra quantos bancos usa', async () => {
   const user = userEvent.setup()
   const ligar = vi.fn()

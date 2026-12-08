@@ -5645,5 +5645,6 @@
 "Cobrança": "Billing",
 "Começa sem cobrança: o sistema vai ao ar de graça para você testar com a sua equipe.": "Starts without billing: the system goes live for free so you can test it with your team.",
 "Quando estiver pronto para vender, ligue a cobrança e coloque no ar de novo. O dinheiro cai numa conta sua: o Asaas (brasileiro, com Pix, recomendado) ou o Stripe.": "When you are ready to sell, turn billing on and go live again. The money lands in an account of yours: Asaas (Brazilian, with Pix, recommended) or Stripe.",
-"Ligar a cobrança agora (Asaas) →": "Turn billing on now (Asaas) →"
+"Ligar a cobrança agora (Asaas) →": "Turn billing on now (Asaas) →",
+"A sua organização do Supabase é paga: este sistema cria mais 1 banco nela (o Supabase pode cobrar por banco ativo, conforme o seu plano).": "Your Supabase organization is on a paid plan: this system creates 1 more database in it (Supabase may charge per active database, depending on your plan)."
 }

@@ -166,3 +166,7 @@
 .at-acd__txt b { color: var(--text); }
 /* Pagamento da obra: duas escolhas lado a lado (30/11/2026). */
 .at-noar__duplo { display: flex; gap: 10px; flex-wrap: wrap; }
+/* Luiz, 08/12/2026: os dois botões lado a lado com o mesmo tamanho e a mesma forma (um não pode virar "link" solto). */
+.at-noar__duplo > button { flex: 1 1 180px; height: 44px; padding: 0 16px; border-radius: 12px; font: 600 15px var(--font-text); white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; }
+.at-noar__duplo > .at-noar__sec { border: 1px solid var(--card-b); background: color-mix(in srgb, var(--text) 4%, transparent); }
+.at-noar__duplo > .at-noar__sec:first-child { border-color: var(--lime); color: var(--lime); }
