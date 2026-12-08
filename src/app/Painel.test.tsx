@@ -594,3 +594,14 @@ test('nuvem: quem instalou antes da nuvem vê o convite para ligar; quem já esc
   await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
   expect(screen.queryByRole('region', { name: 'Trabalhar com o computador desligado' })).toBeNull()
 })
+
+// Luiz, 08/12/2026 (14h55): "estou achando muito lento… esse cálculo". Antes do 1º avanço medido, mostra a previsão do plano.
+test('prazo: antes do 1º avanço medido, mostra a previsão do plano (e diz que ajusta depois)', async () => {
+  const fx = criarPainelFixture({ agora })
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), previsao: null, restante: null }) }
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={() => {}} plano="max" sondagemMs={0} /></TemaProvider>)
+  const prazo = await screen.findByRole('region', { name: 'Prazo da obra' })
+  await waitFor(() => expect(prazo).toHaveTextContent('Cerca de 1 dia'))
+  expect(prazo).toHaveTextContent('previsão do plano · fica exata depois da 1ª etapa')
+  expect(prazo).not.toHaveTextContent('Calculando')
+})
