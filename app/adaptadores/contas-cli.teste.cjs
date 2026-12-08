@@ -265,3 +265,20 @@ test('Fly.io: chave aceita conta como ligada; sem internet não vira "recusada";
   assert.deepEqual((await fora.contas.situacao()).fly, { ligado: true, usuario: null })
   assert.equal(fora.contas.envDaLinha('/usr/bin').FLY_API_TOKEN, FLY_OK)
 })
+
+// Luiz, 08/12/2026 (13h22): "Não consegui começar a ligação agora (ferramentas-indisponiveis)". No Windows o npm.cmd rodava com
+// shell e a pasta "C:\Users\Luiz Felipe\..." (com espaço) ia partida em dois argumentos: a instalação da Vercel nunca terminava.
+test('Windows: instala com o node.exe + npm-cli.js, sem shell (pasta com espaço no nome do usuário)', async () => {
+  const chamadas = []
+  const dados = 'C:\\Users\\Luiz Felipe\\AppData\\Roaming\\Atlas'
+  const nodeDir = 'C:\\Program Files\\nodejs'
+  const existe = (f) => f === `${nodeDir}\\node.exe` || f === `${nodeDir}\\node_modules\\npm\\bin\\npm-cli.js`
+  const contas = criarContasCli({ dadosApp: dados, cofre: criarCofreMemoria(), plataforma: 'win32', env: { PATH: `${nodeDir};C:\\Windows`, ProgramFiles: 'C:\\Program Files' }, existe, rodar: async (cmd, args, o) => { chamadas.push({ cmd, args, o }); return { codigo: 0, saida: '' } }, iniciar: processosFalsos().iniciar })
+  const fsMk = fs.mkdirSync; fs.mkdirSync = () => {}
+  try { assert.equal(await contas.instalarFerramentas(['vercel']), true) } finally { fs.mkdirSync = fsMk }
+  const c = chamadas.find((x) => x.args.includes('install'))
+  assert.equal(c.cmd, `${nodeDir}\\node.exe`)
+  assert.equal(c.args[0], `${nodeDir}\\node_modules\\npm\\bin\\npm-cli.js`)
+  assert.ok(c.args.includes(path.join(dados, 'ferramentas')), 'a pasta com espaço vai inteira, num argumento só')
+  assert.ok(c.o.env.PATH.startsWith(nodeDir), 'o Node vai na frente do PATH (scripts de instalação chamam "node")')
+})

@@ -196,6 +196,14 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
     try { return await rodar(f.cmd, [...f.pre, ...args], { env: { ...env, ...f.env, ...extra }, timeoutMs, ...opcoes }) } catch { return { codigo: 1, saida: '' } }
   }
 
+  /** Pasta do Node no Windows: o do Atlas (ferramentas/node, do preparo) ou o do sistema (PATH, Arquivos de Programas). */
+  const nodeDoWindows = () => {
+    const tem = (d) => existe(path.win32.join(d, 'node.exe')) && existe(path.win32.join(d, 'node_modules', 'npm', 'bin', 'npm-cli.js'))
+    const doPath = String(env.PATH || env.Path || '').split(';').filter((d) => d && path.win32.isAbsolute(d))
+    const candidatas = [path.join(pastaFerr, 'node'), ...doPath, path.win32.join(env.ProgramFiles || 'C:\\Program Files', 'nodejs')]
+    return candidatas.find(tem) || null
+  }
+
   let guardaPronto
   const montarGuardaUmaVez = () => {
     if (guardaPronto !== undefined) return guardaPronto
@@ -213,14 +221,19 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
      */
     async instalarFerramentas(nomes = ['vercel']) {
       fs.mkdirSync(pastaFerr, { recursive: true })
-      const npm = plataforma === 'win32' ? 'npm.cmd' : 'npm'
+      // Windows (Luiz, 08/12/2026): o npm.cmd precisava de shell, e o shell partia a pasta "C:\Users\Luiz Felipe\..." no espaço —
+      // a Vercel nunca instalava ("ferramentas-indisponiveis"). Agora: node.exe + npm-cli.js, sem shell, cada argumento inteiro.
+      const nodeWin = plataforma === 'win32' ? nodeDoWindows() : null
+      const npm = nodeWin
+        ? { cmd: path.win32.join(nodeWin, 'node.exe'), pre: [path.win32.join(nodeWin, 'node_modules', 'npm', 'bin', 'npm-cli.js')], env: { PATH: `${nodeWin};${env.PATH || env.Path || ''}` } }
+        : { cmd: plataforma === 'win32' ? 'npm.cmd' : 'npm', pre: [], env: {} }
       let tudo = true
       for (const nome of nomes) {
         if (!PACOTES[nome]) { tudo = false; continue }
         if (self.ferramentasProntas([nome])) continue
         let ok = false
         for (let i = 0; i < 2 && !ok; i++) {
-          const r = await rodarCom({ cmd: npm, pre: [], env: {} }, ['install', '--prefix', pastaFerr, '--no-audit', '--no-fund', `${PACOTES[nome].pacote}@${VERSOES[nome]}`], {}, 600_000)
+          const r = await rodarCom(npm, ['install', '--prefix', pastaFerr, '--no-audit', '--no-fund', `${PACOTES[nome].pacote}@${VERSOES[nome]}`], {}, 600_000)
           ok = r.codigo === 0
         }
         if (!ok) tudo = false
