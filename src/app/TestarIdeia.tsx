@@ -23,6 +23,8 @@ interface Props {
   onConstruir?: () => void
   /** Onde o dono aprova a versão nova do protótipo (no celular: "no Atlas do computador, na aba Protótipo"). */
   ondeAprovar?: string
+  /** No celular: o computador está desligado ou com o Atlas fechado. O teste só anda no computador, então a tela diz que parou. */
+  parado?: boolean
 }
 
 const pct = (x: number) => `${x}%`
@@ -35,7 +37,7 @@ const quando = (iso: string) => {
 }
 const mil = (n: number) => n.toLocaleString(localDaTela())
 
-export function TestarIdeia({ pasta, nome, ponte, lerVersao, revisarPrototipo, onVerPrototipo, onConstruir, ondeAprovar }: Props) {
+export function TestarIdeia({ pasta, nome, ponte, lerVersao, revisarPrototipo, onVerPrototipo, onConstruir, ondeAprovar, parado }: Props) {
   const [testes, setTestes] = useState<ResumoTeste[] | null>(null)
   const [tela, setTela] = useState<Tela>({ t: 'lista' })
   const [erro, setErro] = useState<string | null>(null)
@@ -55,7 +57,7 @@ export function TestarIdeia({ pasta, nome, ponte, lerVersao, revisarPrototipo, o
           .then(({ n }) => { void ler(); setTela({ t: 'teste', n, direto: false }) }, (e) => setErro(textoDaTrava(e, 'Começar o teste')))
       }} />
   } else if (tela.t === 'teste') {
-    corpo = <TesteAberto key={tela.n} pasta={pasta} nome={nome} ponte={ponte} n={tela.n} direto={tela.direto} entrevistar={tela.entrevistar} revisarPrototipo={revisarPrototipo} onVerPrototipo={onVerPrototipo} onConstruir={onConstruir} ondeAprovar={ondeAprovar} onVoltar={voltar} onDeNovo={(n) => setTela({ t: 'novo', mesmosDe: n })} />
+    corpo = <TesteAberto key={tela.n} pasta={pasta} nome={nome} ponte={ponte} n={tela.n} direto={tela.direto} entrevistar={tela.entrevistar} revisarPrototipo={revisarPrototipo} onVerPrototipo={onVerPrototipo} onConstruir={onConstruir} ondeAprovar={ondeAprovar} parado={parado} onVoltar={voltar} onDeNovo={(n) => setTela({ t: 'novo', mesmosDe: n })} />
   } else if (!testes.length) corpo = <Convite nome={nome} onTestar={() => setTela({ t: 'novo', mesmosDe: null })} onConstruir={onConstruir} />
   else corpo = <ListaDeTestes pasta={pasta} ponte={ponte} testes={testes} onNovo={() => setTela({ t: 'novo', mesmosDe: null })} onAbrir={(n, entrevistar) => setTela({ t: 'teste', n, direto: true, entrevistar })} onDeNovo={(n) => setTela({ t: 'novo', mesmosDe: n })} />
   return <div className="ti">{corpo}</div>
@@ -179,8 +181,13 @@ const FASES: { etapa: ResumoTeste['etapa'][]; texto: (r: ResumoTeste, telas: str
 ]
 /** Barra de progresso da etapa (Luiz, 28/11/2026): o dono vê quanto já foi e não acha que travou. Na 1ª etapa o Claude lê o
  *  sistema numa pergunta só: a barra anda pelo tempo (costuma 1 a 2 min) e para em 90% até a resposta chegar. */
-function andamentoDoTeste(r: ResumoTeste, agora = Date.now()): { pct: number; texto: string } {
+function andamentoDoTeste(r: ResumoTeste, parado = false, agora = Date.now()): { pct: number; texto: string } {
   const q = Math.max(1, r.quantidade)
+  // Luiz, 07/12/2026: com o Atlas fechado no computador a barra andava sozinha até 90% e parecia travada. Parado é parado.
+  if (parado) {
+    const pct = r.etapa === 'entender' ? 3 : r.etapa === 'agentes' ? 95 : r.etapa === 'olhar' ? Math.round((Math.min(r.olhados, q) / q) * 100) : r.etapa === 'conversa' ? Math.round(((r.rodada || 0) / 6) * 100) : 95
+    return { pct, texto: 'Parado: o notebook está desligado ou com o Atlas fechado. O teste continua sozinho, do ponto em que estava, quando o Atlas abrir de novo no computador.' }
+  }
   if (r.etapa === 'entender' || r.etapa === 'agentes') {
     const passou = Math.max(0, (agora - Date.parse(r.criadoEm)) / 1000)
     const pct = r.etapa === 'agentes' ? 95 : Math.min(90, Math.max(3, Math.round((passou / 90) * 90)))
@@ -193,7 +200,7 @@ function andamentoDoTeste(r: ResumoTeste, agora = Date.now()): { pct: number; te
 
 const faseDaPraca = (e: ResumoTeste['etapa']): FasePraca => (e === 'entender' || e === 'agentes' ? 'criando' : e === 'olhar' ? 'olhando' : e)
 
-function TesteAberto({ pasta, nome, ponte, n, direto, entrevistar, onVoltar, onDeNovo, revisarPrototipo, onVerPrototipo, onConstruir, ondeAprovar }: { pasta: string; nome: string; ponte: PonteTestar; n: number; direto: boolean; entrevistar?: boolean; onVoltar: () => void; onDeNovo: (n: number) => void; revisarPrototipo?: (pedido: string) => Promise<number>; onVerPrototipo?: () => void; onConstruir?: () => void; ondeAprovar?: string }) {
+function TesteAberto({ pasta, nome, ponte, n, direto, entrevistar, onVoltar, onDeNovo, revisarPrototipo, onVerPrototipo, onConstruir, ondeAprovar, parado }: { parado?: boolean; pasta: string; nome: string; ponte: PonteTestar; n: number; direto: boolean; entrevistar?: boolean; onVoltar: () => void; onDeNovo: (n: number) => void; revisarPrototipo?: (pedido: string) => Promise<number>; onVerPrototipo?: () => void; onConstruir?: () => void; ondeAprovar?: string }) {
   const [r, setR] = useState<ResumoTeste | null>(null)
   const [cena, setCena] = useState<CenaTeste>({ agentes: [], eventos: [] })
   const [rel, setRel] = useState<RelatorioTeste | null>(null)
@@ -244,11 +251,11 @@ function TesteAberto({ pasta, nome, ponte, n, direto, entrevistar, onVoltar, onD
           {r.estado === 'pausado-cota' && <div className="ti-aviso" role="status"><span aria-hidden="true">⏸</span><span><b>Pausado: a cota do Claude acabou.</b> O teste continua sozinho quando ela voltar (o Atlas tenta de novo a cada 15 minutos). <button type="button" className="ti-bt mini" onClick={() => void ponte.retomar(pasta, n)}>Tentar agora</button></span></div>}
           {pausadoVoce && <div className="ti-aviso" role="status"><span aria-hidden="true">⏸</span><span><b>Pausado por você.</b> Nada se perde: toque em “Continuar” na cena quando quiser seguir.</span></div>}
           {r.estado === 'erro' && <div className="ti-erro" role="alert">{textoDaTrava(r.motivo ?? 'erro', 'O teste')} <button type="button" className="ti-bt mini" onClick={() => void ponte.retomar(pasta, n)}>Continuar de onde parou</button></div>}
-          {!pronto && (() => { const a = andamentoDoTeste(r); return (
+          {!pronto && (() => { const quieto = !!parado && r.estado === 'rodando'; const a = andamentoDoTeste(r, quieto); return (
             <div className="ti-card ti-andamento" style={{ gap: 6 }}>
               <span className="ti-andamento__txt">{a.texto}</span>
               <div className="ti-barra" role="progressbar" aria-label="Andamento do teste" aria-valuemin={0} aria-valuemax={100} aria-valuenow={a.pct}><i className="p" style={{ width: `${a.pct}%` }} /></div>
-              <span className="ti-nota">Pode sair desta tela ou fechar o app: o teste continua sozinho no computador e o Atlas avisa quando ficar pronto.</span>
+              {!quieto && <span className="ti-nota">Pode sair desta tela ou fechar o app: o teste continua sozinho no computador e o Atlas avisa quando ficar pronto.</span>}
             </div>
           ) })()}
           <div className="ti-card" style={{ gap: 8 }}>
