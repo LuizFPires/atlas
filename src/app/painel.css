@@ -305,3 +305,24 @@
   .at-pn__grade { grid-template-columns: minmax(0, 1fr); }
   .at-pn__lado { order: -1; }
 }
+
+/* Ficha do agente numa gaveta à direita (Luiz, 08/12/2026: antes abria espremida dentro do cartão do 3D). */
+.at-pn__gaveta-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(5, 7, 10, .45); display: flex; justify-content: flex-end; }
+.at-pn__gaveta { width: min(440px, 100%); height: 100%; background: var(--card, #151a21); border-left: 1px solid var(--line, rgba(255,255,255,.08)); box-shadow: -24px 0 60px rgba(0,0,0,.45); display: flex; flex-direction: column; animation: at-gaveta-entra .22s ease-out; }
+@keyframes at-gaveta-entra { from { transform: translateX(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+.at-pn__gaveta-topo { display: flex; align-items: center; gap: 14px; padding: 22px 22px 16px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
+.at-pn__gaveta-cap { width: 44px; height: 44px; border-radius: 50% 50% 30% 30%; box-shadow: inset 0 -7px 0 rgba(0,0,0,.25); flex: none; }
+.at-pn__gaveta-quem { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.at-pn__gaveta-quem b { font-size: 20px; color: var(--text); }
+.at-pn__gaveta-quem small { font-size: 13px; color: var(--mute); }
+.at-pn__gaveta-fechar { all: unset; cursor: pointer; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; font-size: 22px; color: var(--mute); }
+.at-pn__gaveta-fechar:hover { background: rgba(255,255,255,.06); color: var(--text); }
+.at-pn__gaveta-fechar:focus-visible { outline: 2px solid var(--lime); }
+.at-pn__gaveta-corpo { overflow: auto; padding: 18px 22px 26px; display: flex; flex-direction: column; gap: 12px; }
+.at-pn__gaveta-resumo { margin: 0 0 4px; font-size: 16px; line-height: 1.5; color: var(--text); }
+.at-pn__gaveta-bloco { background: rgba(255,255,255,.04); border-radius: 12px; padding: 12px 14px; }
+.at-pn__gaveta-bloco small, .at-pn__gaveta-junto small { display: block; font: 600 11px 'Geist Mono', monospace; letter-spacing: .1em; color: var(--mute2, #8e968c); margin-bottom: 6px; }
+.at-pn__gaveta-bloco p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text); }
+.at-pn__gaveta-junto div { display: flex; flex-wrap: wrap; gap: 6px; }
+.at-pn__gaveta-junto button { all: unset; cursor: pointer; font-size: 13px; padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.06); color: var(--text); }
+.at-pn__gaveta-junto button:hover, .at-pn__gaveta-junto button:focus-visible { background: rgba(198,241,53,.16); color: var(--lime); }
