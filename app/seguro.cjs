@@ -119,6 +119,44 @@ function executarClaude(args, { cwd, entrada, timeoutMs = 30_000, maxSaida = 1_0
   })
 }
 
+/** node-pty (terminal invisível), se existir neste computador. Sem ele, null. */
+function ptyDoSistema() { try { return require('node-pty') } catch { return null } }
+
+/**
+ * 08/12/2026 (notebook do Luiz): `claude setup-token` só desenha a tela, e a chave, num TERMINAL de verdade. Rodando por baixo
+ * (sem terminal) ele não mostra nada. Aqui o CLI roda num terminal invisível (node-pty, o mesmo do VS Code), largo para a chave
+ * não quebrar. `pronto(saida)`: quando a saída já tem o que precisa, espera `esperaMs` (a chave pode chegar em pedaços) e encerra.
+ * Sem node-pty, cai no executarClaude. Devolve { codigo, saida, erro, parado? }.
+ */
+function executarClaudeNoTerminal(args, { timeoutMs = 30_000, maxSaida = 1_000_000, env = process.env, resolvido, pronto, esperaMs = 1500, pty = ptyDoSistema() } = {}) {
+  if (!pty) return executarClaude(args, { timeoutMs, maxSaida, env, resolvido, pronto })
+  if (!Array.isArray(args) || args.some((a) => typeof a !== 'string' || /[\r\n\0]/.test(a))) return Promise.reject(new Error('args-invalidos'))
+  const r = resolvido || resolverClaude(env)
+  if (!r) return Promise.reject(new Error('claude-nao-instalado'))
+  return new Promise((resolve, reject) => {
+    let t1 = null
+    let proc
+    try { proc = pty.spawn(r.cmd, [...r.prefixo, ...args], { name: 'xterm-256color', cols: 400, rows: 60, env: r.env, ...(process.platform === 'win32' ? { useConpty: true } : {}) }) } catch {
+      reject(new Error('claude-falhou')); return
+    }
+    let out = ''
+    let fim = false
+    const encerrar = (fn, v) => { if (fim) return; fim = true; clearTimeout(t); if (t1) clearTimeout(t1); fn(v) }
+    const matar = () => { try { proc.kill() } catch { /* já saiu */ } }
+    const t = setTimeout(() => { matar(); encerrar(reject, new Error('claude-timeout')) }, timeoutMs)
+    proc.onData((d) => {
+      out += d
+      if (out.length > maxSaida) { matar(); encerrar(reject, new Error('claude-saida-grande')); return }
+      if (!t1 && typeof pronto === 'function') {
+        let ok = false
+        try { ok = !!pronto(out) } catch { ok = false }
+        if (ok) t1 = setTimeout(() => { matar(); encerrar(resolve, { codigo: null, saida: out, erro: '', parado: true }) }, esperaMs)
+      }
+    })
+    proc.onExit(({ exitCode }) => encerrar(resolve, { codigo: exitCode, saida: out, erro: '' }))
+  })
+}
+
 /**
  * Roda o Claude Code CLI de forma LONGA (a linha de produção), entregando a saída linha a linha em `onLinha`. Mesmas regras de
  * executarClaude: args fixos, sem shell, texto só por stdin. Sem timeout (a obra dura horas); quem manda parar é `parar()`,
@@ -166,4 +204,4 @@ function iniciarClaudeEmFluxo(args, { cwd, entrada, env = process.env, resolvido
   return { parar, fim }
 }
 
-module.exports = { envMinimo, caminhoSeguro, criarArquivoExclusivo, copiarExclusivo, HOSTS_OFICIAIS, urlOficial, abrirExterno, executarClaude, iniciarClaudeEmFluxo, resolverClaude, pastasDoClaudeWindows }
+module.exports = { envMinimo, caminhoSeguro, criarArquivoExclusivo, copiarExclusivo, HOSTS_OFICIAIS, urlOficial, abrirExterno, executarClaude, executarClaudeNoTerminal, iniciarClaudeEmFluxo, resolverClaude, pastasDoClaudeWindows }

@@ -43,7 +43,8 @@ test('autorizar: a chave apareceu mas o Claude Code ficou parado esperando tecla
   const { cofre } = montar()
   // rodarClaude de verdade recebe `pronto(saida)`: quando devolve true, o Atlas encerra o programa e segue com o que leu.
   const n2 = require('./nuvem.cjs').criarNuvem({ dados: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-nuvem-')), cofre,
-    rodarClaude: async (args, o) => { const saida = `Your OAuth token:\n\n${TOKEN}\n\nStore this token securely. Press Enter`; visto.push(o.pronto(saida.slice(0, 20)), o.pronto(saida)); return { codigo: null, saida, parado: true } },
+    rodarClaude: async () => { throw new Error('o setup-token tem que ir pelo terminal invisível') },
+    rodarClaudeNoTerminal: async (args, o) => { const saida = `Your OAuth token:\n\n${TOKEN}\n\nStore this token securely. Press Enter`; visto.push(o.pronto(saida.slice(0, 20)), o.pronto(saida)); return { codigo: null, saida, parado: true } },
     rodarGh: async () => ({ codigo: 0, saida: '' }), chamar: async () => ({}) })
   assert.equal(await n2.autorizarClaude(), true)
   assert.deepEqual(visto, [false, true])

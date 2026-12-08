@@ -22,6 +22,7 @@
     "dist-app/**/*",
     "src/i18n/en/app.json",
     "package.json",
+    "node_modules/node-pty/**/*",
     "!app/**/*.teste.cjs",
     "!app/PENDENTE-ENTREGAR.md"
   ],
@@ -133,5 +134,8 @@
       "width": 600,
       "height": 400
     }
-  }
+  },
+  "asarUnpack": [
+    "node_modules/node-pty/**/*"
+  ]
 }

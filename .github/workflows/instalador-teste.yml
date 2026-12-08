@@ -73,6 +73,18 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      # 08/12/2026: o `claude setup-token` só mostra a chave num terminal de verdade. Confere, no Windows de verdade, que o terminal
+      # invisível (node-pty) funciona e que ele foi para fora do pacote (os .node, o conpty.dll e o OpenConsole.exe).
+      - name: Terminal invisível (node-pty) funciona e está no pacote
+        shell: pwsh
+        run: |
+          node --test app/seguro-terminal.teste.cjs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $base = 'release/win-unpacked/resources/app.asar.unpacked/node_modules/node-pty'
+          foreach ($f in @('lib/index.js', 'prebuilds/win32-x64/conpty.node', 'prebuilds/win32-x64/pty.node', 'prebuilds/win32-x64/conpty/conpty.dll', 'prebuilds/win32-x64/conpty/OpenConsole.exe')) {
+            if (-not (Test-Path "$base/$f")) { Write-Error "faltou no pacote: $f"; exit 1 }
+          }
+
       - name: Conferir que instala (instalação silenciosa nesta máquina)
         shell: pwsh
         run: |
