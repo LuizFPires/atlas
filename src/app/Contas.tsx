@@ -50,6 +50,17 @@ interface Props {
   trocar?: boolean
 }
 
+const CHAVE_JA_LIGARAM = 'atlas:contas-ja-ligaram'
+/** Guarda (neste computador) as contas que já foram ligadas alguma vez e devolve todas as lembradas. Sem storage: só as de agora. */
+function lembrarContas(agora: IdConta[]): IdConta[] {
+  try {
+    const antes = JSON.parse(localStorage.getItem(CHAVE_JA_LIGARAM) ?? '[]') as unknown
+    const todas = [...new Set([...(Array.isArray(antes) ? antes.filter((x): x is IdConta => typeof x === 'string') : []), ...agora])]
+    if (agora.some((x) => !(Array.isArray(antes) && antes.includes(x)))) localStorage.setItem(CHAVE_JA_LIGARAM, JSON.stringify(todas))
+    return todas
+  } catch { return agora }
+}
+
 /** A conta está ligada neste computador? (O Fly.io vem à parte: Atlas antigo não manda.) */
 const ligadaEm = (s: SituacaoContas, id: IdConta) => (id === 'fly' ? !!s.fly?.ligado : id === 'asaas' || id === 'stripe' ? s.pagamento?.gateway === id && s.pagamento.ligado : !!s[id as ContaLigavel]?.ligado)
 /** "o GitHub", "a Vercel", "o Fly.io". */
@@ -100,12 +111,18 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
       const ja: Partial<Record<IdConta, boolean>> = {}
       for (const id of OBRIG) if (!trocar && ligadaEm(s, id)) ja[id] = true
       setLigadas(ja)
-      if (!Object.keys(ja).length) return
-      setFeitas((f) => ({ ...f, ...ja }))
+      // Luiz, 08/12/2026: a conta que já foi ligada neste computador e caiu já existe — volta direto no "entrar/ligar",
+      // nunca na página de criar conta de novo.
+      const lembradas = lembrarContas(Object.keys(ja) as IdConta[])
+      const criadas: Partial<Record<IdConta, boolean>> = { ...ja }
+      if (!trocar) for (const id of lembradas) if ((OBRIG as readonly IdConta[]).includes(id)) criadas[id] = true
+      if (!Object.keys(criadas).length) return
+      setFeitas((f) => ({ ...f, ...criadas }))
       // A primeira conta ainda não ligada; se já foi criada, a tela mostra direto o "ligar" dela.
       const primeira = LISTA.findIndex((x) => !x.opcional && !ja[x.id])
       const alvo = primeira >= 0 ? primeira : OBRIG.length - 1
-      trocarConta(alvo); setPasso(primeira >= 0 ? 0 : passosDe(LISTA[alvo], comNav).length - 1)
+      trocarConta(alvo)
+      setPasso(primeira < 0 || criadas[LISTA[alvo].id] ? passosDe(LISTA[alvo], comNav).length - 1 : 0)
     }, () => {})
     return () => { vivo = false }
   }, [ligar, comNav, LISTA, OBRIG, trocar])

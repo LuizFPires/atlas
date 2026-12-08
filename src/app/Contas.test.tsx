@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,6 +7,8 @@ import { Contas } from './Contas'
 import { criarContasFixture, type ContasFixture } from './ponte-contas'
 import { criarLigarContasFixture } from './ponte-ligar-contas'
 import { criarResendFixture } from './ponte-resend'
+
+afterEach(() => localStorage.removeItem('atlas:contas-ja-ligaram'))
 
 const montar = (c: ContasFixture = criarContasFixture(), p: Partial<React.ComponentProps<typeof Contas>> = {}) => {
   const onContinuar = vi.fn()
@@ -435,4 +437,24 @@ describe('conta do pagamento (Asaas ou Stripe)', () => {
 test('com o porquê: mostra o motivo no topo', () => {
   montar(criarContasFixture(), { porQue: 'O GitHub e o Supabase continuam ligados. Falta só a Vercel: o login dela saiu.' })
   expect(screen.getByRole('note')).toHaveTextContent('Falta só a Vercel')
+})
+
+// Luiz, 08/12/2026 (13h12): "por que o Atlas não identificou que eu já tenho conta na Vercel?" — a conta que já foi ligada
+// neste computador e caiu volta direto no "entrar" (nada de "criar conta" de novo).
+test('conta que já foi ligada neste computador e caiu: vai direto ao ligar, sem a página de criar conta', async () => {
+  localStorage.setItem('atlas:contas-ja-ligaram', JSON.stringify(['hosp']))
+  try {
+    render(<TemaProvider><Contas contas={criarContasFixture()} ligar={criarLigarContasFixture(['github', 'supabase'])} onContinuar={() => {}} sondagemMs={20} /></TemaProvider>)
+    expect(await screen.findByText('CONTA 3 DE 4 · HOSPEDAGEM')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: /Ligar a Vercel a este computador/ })).toBeInTheDocument()
+    expect(screen.queryByText('Já tenho conta na Vercel')).toBeNull()
+  } finally { localStorage.removeItem('atlas:contas-ja-ligaram') }
+})
+
+test('a conta ligada fica lembrada neste computador', async () => {
+  localStorage.removeItem('atlas:contas-ja-ligaram')
+  render(<TemaProvider><Contas contas={criarContasFixture()} ligar={criarLigarContasFixture(['github'])} onContinuar={() => {}} sondagemMs={20} /></TemaProvider>)
+  await screen.findByText('CONTA 2 DE 4 · SUPABASE')
+  await waitFor(() => expect(JSON.parse(localStorage.getItem('atlas:contas-ja-ligaram') ?? '[]')).toEqual(['github']))
+  localStorage.removeItem('atlas:contas-ja-ligaram')
 })
