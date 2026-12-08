@@ -369,6 +369,13 @@ describe('tudo pelo celular', () => {
   const pronta = (extra: Partial<MomentoCelular> = {}): MomentoCelular => ({ nivel: 'pronta', selo: 'Obra concluída', rotulo: 'OBRA PRONTA', titulo: 'A obra está pronta.', texto: '', acoes: ['teste'], ajuda: [], ...extra })
   const noarParado = { fase: 'parado' as const, nome: null, endereco: null, novidade: false, sugestao: 'orcamentos-rapidos', passos: [], achados: [], erro: null, aviso: null }
 
+  // Luiz, 08/12/2026: dizer QUAL conta caiu (e não só "falta ligar uma conta").
+  test('contas: o aviso da tela inicial diz qual conta falta', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb({ contas: { github: { ligado: true, usuario: 'luiz' }, hosp: { ligado: false, usuario: null }, supabase: { ligado: true, usuario: null } } }) })
+    render(<AppCelular api={api} intervalo={20} />)
+    expect(await screen.findByText(/Falta ligar a Vercel neste notebook/)).toBeInTheDocument()
+  })
+
   // Luiz (03/12/2026): pelo celular também não se cria chave do Supabase: entrar no site e digitar o código curto.
   test('contas: Supabase sem chave pelo celular (entrar no site, digitar o código); notebook antigo continua com a chave', async () => {
     const api = criarApiCelularFixture({ notebook: await nb({ entrarSupabase: true }) })

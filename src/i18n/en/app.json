@@ -5601,5 +5601,20 @@
 "Li e aceito a": "I have read and accept the",
 "e os": "and the",
 "Apple Pay, cartão ou Pix, na página segura da Stripe. 7 dias para desistir e receber tudo de volta.": "Apple Pay, card or Pix, on Stripe's secure page. 7 days to change your mind and get everything back.",
-"não incluso": "not included"
+"não incluso": "not included",
+"o Supabase": "Supabase",
+"continua ligada": "is still connected",
+"continua ligado": "is still connected",
+"continuam ligados": "are still connected",
+"{0} Faltam {1}: é só entrar de novo em cada um, uma vez.": "{0} Still missing: {1}. Just sign in again to each one, once.",
+"a chave dele neste computador foi recusada (venceu ou foi apagada no site)": "its key on this computer was refused (it expired or was deleted on the site)",
+"ele ainda não foi ligado neste computador ou a chave foi apagada": "it was not connected on this computer yet, or the key was deleted",
+"o login dela neste computador saiu (acontece depois de muito tempo sem usar ou quando a senha muda)": "its login on this computer ended (this happens after a long time without use or when the password changes)",
+"o login dele neste computador saiu (acontece quando a senha muda ou o acesso é tirado no site)": "its login on this computer ended (this happens when the password changes or access is removed on the site)",
+"{0} Falta só {1}: {2}. É só entrar de novo, uma vez.": "{0} Only {1} is missing: {2}. Just sign in again, once.",
+"Seguindo sozinho em": "Moving on by itself in",
+"o Fly.io": "Fly.io",
+"o pagamento da obra": "the project's payments",
+"Falta ligar {0} neste notebook. Dá para ligar daqui.": "{0} still needs to be connected on this laptop. You can connect it from here.",
+"Falta ligar {0} contas. Dá para ligar daqui.": "{0} accounts still need to be connected. You can connect them from here."
 }

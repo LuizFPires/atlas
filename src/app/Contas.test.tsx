@@ -430,3 +430,9 @@ describe('conta do pagamento (Asaas ou Stripe)', () => {
     expect(onContinuar).toHaveBeenCalled()
   })
 })
+
+// Luiz, 08/12/2026: quando uma conta caiu, a tela diz qual, por quê e que as outras continuam ligadas.
+test('com o porquê: mostra o motivo no topo', () => {
+  montar(criarContasFixture(), { porQue: 'O GitHub e o Supabase continuam ligados. Falta só a Vercel: o login dela saiu.' })
+  expect(screen.getByRole('note')).toHaveTextContent('Falta só a Vercel')
+})
