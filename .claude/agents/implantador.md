@@ -21,7 +21,7 @@ Na maioria dos projetos, a Vercel publica sozinha a cada merge na `main`. Se o c
 2. **Banco (Supabase)**
    - `supabase link --project-ref <ref de produção>` (o ref vem do coordenador; nunca adivinhe).
    - Mostre o que vai rodar: `supabase db push --dry-run`. Se houver `DROP`, `ALTER ... DROP COLUMN`, `TRUNCATE` ou `DELETE` em tabela com dados, **pare** e relate em DECISÃO. Nunca aplique destrutivo sem o usuário.
-   - Aplique: `supabase db push`. Funções: `supabase functions deploy <nome>` para cada pasta em `supabase/functions`.
+   - Aplique: `supabase db push`. Funções: `supabase functions deploy <nome> --use-api --yes` para cada pasta em `supabase/functions` (o Supabase CLI 3 pede confirmação para mudar o projeto e, sem terminal, recusa com `HostedMutationConsentRequiredError`; o `--yes` vale porque o dono já aprovou a publicação).
 3. **Variáveis de ambiente**: confira que cada variável do laudo existe no provedor (`vercel env ls production`, `flyctl secrets list`). Faltando → relate em USUÁRIO o nome e onde cadastrar. **Nunca** escreva valor de segredo em arquivo, commit ou log.
 4. **Workers e APIs (Fly.io)**, se houver `fly.toml`: `flyctl deploy --remote-only` e `flyctl status`.
 5. **Front (Vercel)**: se o projeto já publica pelo Git, confira o último deploy (`vercel ls --prod | head`) e, se precisar, `vercel --prod`. Se não estiver ligado, `vercel link` e relate em DECISÃO se deve ativar o deploy automático pelo Git.
