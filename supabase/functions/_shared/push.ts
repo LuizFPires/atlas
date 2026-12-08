@@ -53,6 +53,15 @@ export async function assinarPush(d: DepsPortal, canal: CanalPush | undefined, c
   return { ok: true }
 }
 
+/** Desliga os avisos neste celular: tira só a assinatura deste aparelho, e só da licença de quem está logado. */
+export async function desligarPush(d: DepsPortal, canal: CanalPush | undefined, jwt: string, endpoint: unknown) {
+  if (!canal) throw semChave()
+  if (typeof endpoint !== 'string' || !endpoint || endpoint.length > 800) throw invalido()
+  const { licenca } = await clienteLogado(d, jwt) // desligar vale mesmo com a assinatura do Atlas parada
+  await canal.apagar(licenca.id as string, endpoint)
+  return { ok: true }
+}
+
 type Auth = { email: unknown; computador_hash: unknown; token_dispositivo: string }
 
 export async function avisarCelular(d: Deps, canal: CanalPush | undefined, envio: EnvioPush | undefined, a: Auth & { titulo: unknown; texto: unknown }) {

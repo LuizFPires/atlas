@@ -5530,5 +5530,8 @@
 "Trabalhar com o computador desligado?": "Work with the computer off?",
 "Novo no Atlas.": "New in Atlas.",
 "Desligado o computador, a obra pode seguir na nuvem do seu GitHub. Você manda pelo celular e acompanha tudo de lá.": "With the computer off, the project can continue in your GitHub cloud. You give the orders from your phone and follow everything there.",
-"Ver como funciona": "See how it works"
+"Ver como funciona": "See how it works",
+"Não consegui desligar os avisos agora: confira a internet do celular e tente de novo.": "I couldn't turn the alerts off right now: check the phone's internet and try again.",
+"Avisos desligados neste celular. Ligue de novo quando quiser.": "Alerts are off on this phone. Turn them back on whenever you want.",
+"Ligue para receber um aviso quando a cota do Claude voltar, quando a obra parar ou quando ficar pronta.": "Turn on to get an alert when the Claude quota is back, when the project stops or when it is ready."
 }

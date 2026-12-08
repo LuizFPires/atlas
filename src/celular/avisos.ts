@@ -32,6 +32,19 @@ export async function ligarAvisos(d: {
   return 'ligado'
 }
 
+/** Desliga os avisos neste celular: cancela a assinatura do navegador e pede ao servidor para esquecer este aparelho. */
+export async function desligarAvisos(d: {
+  atual: () => Promise<{ endpoint: string; unsubscribe(): Promise<boolean> } | null>
+  enviar: (endpoint: string) => Promise<void>
+}): Promise<'pode-ligar'> {
+  const sub = await d.atual()
+  if (!sub) return 'pode-ligar'
+  const endpoint = sub.endpoint
+  await sub.unsubscribe()
+  await d.enviar(endpoint)
+  return 'pode-ligar'
+}
+
 /** O ambiente real do navegador (fora dos testes). */
 export function ambienteDoNavegador() {
   const nav = typeof navigator !== 'undefined' ? navigator : undefined

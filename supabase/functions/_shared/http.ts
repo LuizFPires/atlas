@@ -10,7 +10,7 @@ import { limparRadar, radar, resolverSinal } from './radar.ts'
 import { obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
-import { assinarPush, avisarCelular, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
+import { assinarPush, avisarCelular, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
 import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
@@ -307,6 +307,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(chavePublica(ctx.chavePublicaPush))
         case '/portal/celular/push/assinar':
           return json(await assinarPush(ctx.portal, ctx.push, ctx.chavePublicaPush, jwt, (b as Record<string, unknown>).assinatura))
+        case '/portal/celular/push/desligar':
+          return json(await desligarPush(ctx.portal, ctx.push, jwt, (b as Record<string, unknown>).endpoint))
         case '/portal/celular/referencia':
           return json(await enviarReferencia(ctx.portal, ctx.celular, jwt, (b as Record<string, unknown>).imagem, (b as Record<string, unknown>).arquivo))
         default:

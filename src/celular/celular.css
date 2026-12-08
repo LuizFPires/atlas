@@ -281,3 +281,10 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-item input[type='file'] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .cel-bolinha--neutra { background: var(--card2); color: var(--text); }
 .cel-link--centro { align-self: center; }
+/* Liga e desliga (avisos da obra): o polegar fica à direita e lima quando ligado. */
+.cel-chave { width: 52px; height: 30px; border-radius: 15px; border: none; background: var(--cardB); position: relative; cursor: pointer; flex: none; padding: 0; }
+.cel-chave i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px; background: var(--mute2); transition: left .15s; }
+.cel-chave--on { background: var(--lime); }
+.cel-chave--on i { left: 25px; background: var(--onLime); }
+.cel-chave:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+.cel-chave:disabled { opacity: .6; cursor: wait; }

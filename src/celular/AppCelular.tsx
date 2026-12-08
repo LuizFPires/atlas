@@ -13,7 +13,7 @@ import canteiro from '../assets/canteiro-3d.jpg'
 import type { ObraStatus } from '../web/obras-status'
 import type { ApiCelular, EstadoCelular, LugarDaObra, PedidoResumo, Projeto, TipoPedido, Visual } from './api'
 import { textoAvanco } from '../app/avanco'
-import { ambienteDoNavegador, ligarAvisos, situacaoDosAvisos, type SituacaoAvisos } from './avisos'
+import { ambienteDoNavegador, desligarAvisos, ligarAvisos, situacaoDosAvisos, type SituacaoAvisos } from './avisos'
 import { semFaceId, type FaceId } from './faceid'
 import { predioSvg } from './predio'
 import { CartaoTestar, TelaTestar } from './TestarCelular'
@@ -122,38 +122,55 @@ function CartaoAvisos({ api }: { api: ApiCelular }) {
   const amb = ambienteDoNavegador()
   const [sit, setSit] = useState<SituacaoAvisos>(() => situacaoDosAvisos(amb))
   const [erro, setErro] = useState('')
+  const [mudando, setMudando] = useState(false)
+  const [desligou, setDesligou] = useState(false)
   useEffect(() => {
     if (!amb.suporta || amb.permissao !== 'granted') return
     navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => { if (s) setSit('ligado') }, () => {})
   }, [amb.suporta, amb.permissao])
   if (!api.avisos || sit === 'sem-suporte') return null
   const ligar = async () => {
+    const r = await ligarAvisos({
+      pedirPermissao: () => Notification.requestPermission(),
+      chave: () => api.avisos!.chave(),
+      assinar: async (o) => (await navigator.serviceWorker.ready).pushManager.subscribe(o),
+      enviar: (a) => api.avisos!.assinar(a),
+    })
+    setSit(r)
+    setDesligou(false)
+  }
+  const desligar = async () => {
+    const r = await desligarAvisos({
+      atual: async () => (await navigator.serviceWorker.ready).pushManager.getSubscription(),
+      enviar: async (endpoint) => { await api.avisos!.desligar?.(endpoint) },
+    })
+    setSit(r)
+    setDesligou(true)
+  }
+  // Luiz, 07/12/2026: "não era para ativar ou desativar avisos?" — um botão de liga e desliga, nos dois sentidos.
+  const trocar = async () => {
     setErro('')
-    try {
-      const r = await ligarAvisos({
-        pedirPermissao: () => Notification.requestPermission(),
-        chave: () => api.avisos!.chave(),
-        assinar: async (o) => (await navigator.serviceWorker.ready).pushManager.subscribe(o),
-        enviar: (a) => api.avisos!.assinar(a),
-      })
-      setSit(r)
-    } catch (e) { setErro((e as Error).message || 'Não consegui ligar os avisos: confira se o celular está com internet e se os avisos do navegador estão permitidos, e tente de novo.') }
+    setMudando(true)
+    try { await (sit === 'ligado' ? desligar() : ligar()) }
+    catch (e) { setErro((e as Error).message || (sit === 'ligado' ? 'Não consegui desligar os avisos agora: confira a internet do celular e tente de novo.' : 'Não consegui ligar os avisos: confira se o celular está com internet e se os avisos do navegador estão permitidos, e tente de novo.')) }
+    finally { setMudando(false) }
   }
   const textos: Record<Exclude<SituacaoAvisos, 'sem-suporte'>, string> = {
-    'pode-ligar': 'Receba um aviso quando a cota do Claude voltar, quando a obra parar ou quando ficar pronta.',
+    'pode-ligar': desligou ? 'Avisos desligados neste celular. Ligue de novo quando quiser.' : 'Ligue para receber um aviso quando a cota do Claude voltar, quando a obra parar ou quando ficar pronta.',
     ligado: 'Avisos ligados neste celular. O Atlas avisa quando a cota voltar, quando a obra parar ou ficar pronta.',
     bloqueado: 'Os avisos estão bloqueados neste celular. Libere nas configurações do navegador para o Atlas poder avisar.',
     'iphone-tela-inicio': 'No iPhone, os avisos só chegam com o Atlas na Tela de Início: no Safari, toque em Compartilhar e em "Adicionar à Tela de Início".',
   }
+  const temChave = sit === 'ligado' || sit === 'pode-ligar'
   return (
     <div className="cel-cartao cel-linha" style={{ flexDirection: 'row', alignItems: 'center' }} role="region" aria-label="Avisos da obra neste celular">
       <span className={`cel-bolinha ${sit === 'ligado' ? '' : 'cel-bolinha--aviso'}`}><Icone nome="sino" /></span>
-      <span style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
         <span className="cel-forte">Avisos da obra</span>
         <span className="cel-sub">{textos[sit as Exclude<SituacaoAvisos, 'sem-suporte'>]}</span>
         {erro && <span className="cel-sub" role="alert">{erro}</span>}
-        {sit === 'pode-ligar' && <button type="button" className="cel-botao" style={{ height: 44, minHeight: 44 }} onClick={() => { void ligar() }}>Receber avisos neste celular</button>}
       </span>
+      {temChave && <button type="button" role="switch" aria-checked={sit === 'ligado'} aria-label="Avisos da obra" className={`cel-chave${sit === 'ligado' ? ' cel-chave--on' : ''}`} disabled={mudando} onClick={() => { void trocar() }}><i /></button>}
     </div>
   )
 }
