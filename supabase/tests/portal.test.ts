@@ -27,6 +27,15 @@ describe('portal — login próprio (item 1)', () => {
     expect((await chamar(m.ctx(), '/portal/eu', JWT_ANA)).status).toBe(200) // segundo acesso: pelo vínculo
   })
 
+  // Luiz, 08/12/2026: no teste grátis o celular oferece "Assine o Atlas".
+  it('teste grátis: a conta diz que é teste; licença paga não traz o campo', async () => {
+    const m = montarPortal()
+    const ler = async () => ((await (await chamar(m.ctx(), '/portal/conta', JWT_ANA)).json()) as { licenca: Record<string, unknown> }).licenca
+    expect((await ler()).teste_gratis).toBeUndefined()
+    Object.assign(m.store.licencas[0], { tipo: 'cortesia', origem: 'degustacao' })
+    expect((await ler()).teste_gratis).toBe(true)
+  })
+
   it('licença em inglês: /portal/eu diz o idioma (o app do celular abre em inglês, M31)', async () => {
     const m = montarPortal()
     await m.store.definirIdiomaLicenca('l1', 'en')

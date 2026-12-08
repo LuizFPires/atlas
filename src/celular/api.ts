@@ -1,6 +1,6 @@
 // M33 — o que o app do celular precisa do servidor do Atlas. Quem trabalha é sempre o notebook do cliente; aqui só se lê o estado
 // e se deixam pedidos. O servidor decide o dono pelo login do Portal. Sem resposta válida, nada é inventado.
-import type { PortalApi } from '../web/portal-api'
+import type { PortalApi, PreviaTroca } from '../web/portal-api'
 import type { ObraStatus } from '../web/obras-status'
 import { criarPrototipoFixture, montarNavegavel } from '../app/ponte-prototipo'
 import { ESTILOS_EXEMPLO } from '../app/ponte-estilo'
@@ -9,7 +9,8 @@ import type { EstadoRevisao } from '../app/ponte-revisao'
 import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular, type TipoPedido } from '../app/celular-remoto'
 import { lerChavePublica } from '../app/cifra-celular'
 import { criarAppsProntosFixture, type PonteAppsProntos, type SegmentoApp, type SituacaoApps } from '../app/apps-prontos'
-import { configCompra } from '../web/compra'
+import { configCompra, iniciarCompra } from '../web/compra'
+import type { PontePlanoCelular } from './PlanoCelular'
 import type { TravaObra } from '../app/travas'
 import type { Idioma } from '../i18n/idioma'
 export type { TipoPedido }
@@ -77,6 +78,8 @@ export interface ApiCelular {
   nuvem?(acao: Record<string, unknown>): Promise<void>
   /** M41: avisos neste celular (cota voltou, obra parou, obra pronta). Ausente = não oferece. */
   avisos?: { chave(): Promise<string>; assinar(assinatura: unknown): Promise<void>; desligar?(endpoint: string): Promise<void> }
+  /** Luiz, 08/12/2026: "Plano e computadores" dentro do app (subir, descer, pagamentos, assinar no teste grátis). Ausente = abre o site. */
+  plano?: PontePlanoCelular
 }
 
 const falha = (r: { ok: false; mensagem: string }) => new Error(r.mensagem)
@@ -113,6 +116,30 @@ export function lerEstado(d: Record<string, unknown>): EstadoCelular {
   }
 }
 
+/** Só abre páginas de pagamento da Stripe (nunca um endereço qualquer vindo da resposta). */
+const STRIPE = /^https:\/\/(checkout|billing)\.stripe\.com\//
+function urlStripe(u: unknown): string {
+  if (typeof u !== 'string' || !STRIPE.test(u)) throw new Error('Não consegui abrir a página de pagamento. Tente de novo em instantes.')
+  return u
+}
+
+function pontePlanoDoPortal(portal: PortalApi): PontePlanoCelular {
+  return {
+    async conta() { const r = await portal.conta(); if (!r.ok) throw falha(r); return r.conta },
+    async previa(plano, ciclo) { const r = await portal.previaPlano!(plano, ciclo); if (!r.ok) throw falha(r); return r as unknown as PreviaTroca },
+    async trocar(plano, ciclo, desligar) { const r = await portal.trocarPlano!(plano, ciclo, desligar); if (!r.ok) throw falha(r); return { direcao: r.direcao, ...(r.muda_em ? { muda_em: r.muda_em } : {}) } },
+    async desfazer() { const r = await portal.desfazerTrocaPlano!(); if (!r.ok) throw falha(r) },
+    async formaPagamento() { const r = await portal.formaPagamento(); if (!r.ok) throw falha(r); return urlStripe(r.url) },
+    async assinar(p) {
+      const eu = await portal.eu()
+      if (!eu.ok) throw falha(eu)
+      const r = await iniciarCompra(eu.perfil.email, configCompra(), fetch, p.versaoTermos, 1, undefined, 'app', undefined, p.documento, { plano: p.plano, ciclo: p.ciclo })
+      if (!r.ok) throw new Error(r.mensagem)
+      return urlStripe(r.url)
+    },
+  }
+}
+
 export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
   return {
     logado: () => portal.logado(),
@@ -144,6 +171,7 @@ export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
         async desligar(endpoint: string) { if (!portal.desligarAvisos) return; const r = await portal.desligarAvisos(endpoint); if (!r.ok) throw falha(r) },
       },
     } : {}),
+    ...(portal.previaPlano && portal.trocarPlano && portal.desfazerTrocaPlano ? { plano: pontePlanoDoPortal(portal) } : {}),
     ...(portal.appsProntos ? {
       appsProntos: {
         async situacao() { const r = await portal.appsProntos!(); if (!r.ok) throw falha(r); return r as unknown as SituacaoApps },

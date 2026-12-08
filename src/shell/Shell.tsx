@@ -147,6 +147,8 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, on
             <div className="at-licenca">
               <span className="at-licenca__linha"><span className="at-licenca__ponto" />Licença ativa · este computador</span>
               {licenca?.estado === 'ativa' && licenca.entrega && <span className="at-licenca__entrega">{licenca.entrega}</span>}
+              {/* Luiz, 08/12/2026: subir e descer de plano, computadores e pagamentos (Minha conta, no navegador). */}
+              <a className="at-licenca__plano" href="https://atlas-ia.app.br/conta" target="_blank" rel="noopener noreferrer">Plano e computadores</a>
               {trocarConta}
             </div>
           )}

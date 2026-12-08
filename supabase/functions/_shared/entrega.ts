@@ -65,3 +65,39 @@ export function aplicarTravaDeEntrega(arquivos: ArquivoKit[], s: SituacaoEntrega
   if (s.liberada) return arquivos
   return [...arquivos.filter((f) => !DA_ENTREGA(f.caminho)), skillEntregaTravada(s)]
 }
+
+// ── Os agentes seguem o plano (Luiz, 08/12/2026) ──
+// Lojas (corretor) são do Master; vender o sistema (incorporador e síndico) é do Team para cima. Travar só na tela não basta:
+// sem internet o app libera tudo e quem desce de plano continuaria com os agentes. O servidor só manda o que o plano tem;
+// no lugar do agente vai um aviso com o mesmo nome, para o coordenador explicar ao dono em vez de tentar fazer à mão.
+type PlanoKit = 'start' | 'team' | 'master'
+const AGENTES_DO_PLANO: Record<string, { plano: PlanoKit; oque: string }> = {
+  corretor: { plano: 'master', oque: 'mandar o app para a App Store e o Google Play' },
+  incorporador: { plano: 'team', oque: 'vender o sistema para outras empresas (página de vendas e cobrança)' },
+  sindico: { plano: 'team', oque: 'o painel do dono do sistema vendido' },
+}
+const ORDEM: Record<PlanoKit, number> = { start: 0, team: 1, master: 2 }
+const NOME: Record<PlanoKit, string> = { start: 'Start', team: 'Team', master: 'Master' }
+
+/** O plano que vale para o kit. Cortesia do gestor = Master; teste grátis = Start; paga sem plano gravado (só antes da 0040) = não trava. */
+export function planoDoKit(l: Pick<Licenca, 'tipo' | 'origem'> & { plano?: PlanoKit | null }): PlanoKit {
+  if (l.tipo === 'cortesia') return l.origem === 'degustacao' ? 'start' : 'master'
+  return l.plano ?? 'master'
+}
+
+function agenteForaDoPlano(nome: string, precisa: PlanoKit, oque: string, plano: PlanoKit): ArquivoKit {
+  const porque = `No plano ${NOME[plano]} o Atlas não faz isto: ${oque}. Isso faz parte do plano ${NOME[precisa]}. Dá para trocar de plano em Conta › Plano e computadores, no celular ou no computador.`
+  return {
+    caminho: `.claude/agents/${nome}.md`,
+    conteudo: `---\nname: ${nome}\ndescription: Fora do plano desta licença (${oque}). Não executa; só explica ao usuário.\ntools: Read\n---\n\n# ${nome} — fora do plano\n\n${porque}\n\n## O que fazer\n1. Diga ao usuário, com estas palavras: "${porque}"\n2. **Não** faça esta parte à mão nem com outro agente. O que já foi feito continua de quem fez.\n3. Siga com o resto da obra que não depende disto.\n`,
+  }
+}
+
+/** Troca os agentes que o plano não tem pelo aviso (os que a trava de entrega já tirou continuam fora). */
+export function aplicarTravaDePlano(arquivos: ArquivoKit[], plano: PlanoKit): ArquivoKit[] {
+  return arquivos.map((f) => {
+    const m = /^(?:\.claude\/)?agents\/([a-z]+)\.md$/.exec(f.caminho)
+    const regra = m ? AGENTES_DO_PLANO[m[1]] : undefined
+    return regra && ORDEM[plano] < ORDEM[regra.plano] ? agenteForaDoPlano(m![1], regra.plano, regra.oque, plano) : f
+  })
+}

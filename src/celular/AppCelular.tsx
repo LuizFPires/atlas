@@ -17,6 +17,7 @@ import { ambienteDoNavegador, desligarAvisos, ligarAvisos, situacaoDosAvisos, ty
 import { semFaceId, type FaceId } from './faceid'
 import { predioSvg } from './predio'
 import { CartaoTestar, TelaTestar } from './TestarCelular'
+import { PlanoCelular } from './PlanoCelular'
 import { CartaoMomento, precisaAgir } from './MomentoCelular'
 import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular } from '../app/celular-remoto'
 import { AppsProntos } from '../app/AppsProntos'
@@ -26,7 +27,7 @@ import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
 import { localDaTela, fusoDaTela } from '../i18n/formato'
 
-type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos'
+type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos' | 'plano'
 type Aba = 'andamento' | 'concluidas' | 'paradas' | 'excluidas'
 
 const protegido = (d: string) => d.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'')
@@ -818,8 +819,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
         <span className="cel-folha__alca" aria-hidden="true" />
         <div className="cel-folha__topo"><span className="cel-rotulo">Conta</span><button type="button" className="cel-voltar" aria-label="Fechar a conta" onClick={() => setFolha(null)}>✕</button></div>
         <div className="cel-folha__chat">
-          {/* M81: plano e computadores ficam em Minha conta (a mesma do computador). */}
-          <a className="cel-cartao cel-item" href="/conta"><span className="cel-bolinha"><Icone nome="computador" /></span><span className="cel-item__txt"><span className="cel-forte">Plano e computadores</span><span className="cel-sub">O que você assinou e onde o Atlas está ligado</span></span></a>
+          {/* Luiz, 08/12/2026: plano e computadores numa tela do próprio app (sem o site, que não tinha como voltar). */}
+          {api.plano ? <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); setTela('plano') }}><span className="cel-bolinha"><Icone nome="computador" /></span><span className="cel-item__txt"><span className="cel-forte">Plano e computadores</span><span className="cel-sub">O que você assinou e onde o Atlas está ligado</span></span></button> : <a className="cel-cartao cel-item" href="/conta"><span className="cel-bolinha"><Icone nome="computador" /></span><span className="cel-item__txt"><span className="cel-forte">Plano e computadores</span><span className="cel-sub">O que você assinou e onde o Atlas está ligado</span></span></a>}
           <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); irObras(); setContasAbertas(true) }}><span className="cel-bolinha"><Icone nome="cadeado" /></span><span className="cel-item__txt"><span className="cel-forte">Contas do notebook</span><span className="cel-sub">GitHub, Vercel e Supabase</span></span></button>
           {api.nuvem && estado?.nuvem && Object.keys(estado.nuvem).length > 0 && <JeitoNaConta pausada={Object.values(estado.nuvem).some((n) => n.pausada)} acao={async (a) => { await api.nuvem!(a) }} />}
           <CartaoAvisos api={api} />
@@ -856,6 +857,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
       </div>
     )
   }
+  if (tela === 'plano' && api.plano) return <PlanoCelular ponte={api.plano} onVoltar={irObras} abrirPagamento={(url) => window.location.assign(url)} />
   if (tela === 'desligado') return <Desligado visto={estado?.computador.visto_em ?? null} onVoltar={irObras} />
   if ((tela === 'obra' || (tela === 'projeto' && projeto?.fase === 'construindo')) && obraId) {
     const obra = obras.find((o) => o.id === obraId) ?? null

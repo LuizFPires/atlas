@@ -288,3 +288,49 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-chave--on i { left: 25px; background: var(--onLime); }
 .cel-chave:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
 .cel-chave:disabled { opacity: .6; cursor: wait; }
+/* Plano e computadores (Luiz, 08/12/2026; protótipo em docs/prototipos/plano-no-celular). */
+.cel-plano { min-height: 100dvh; display: flex; flex-direction: column; }
+.cel-plano .cel-corpo { padding-top: 4px; gap: 14px; }
+.cel-titulo { margin: 0; font: 700 26px/1.2 'Geist', sans-serif; letter-spacing: -.01em; color: var(--text); }
+.cel-pl-linha { display: flex; align-items: center; gap: 12px; }
+.cel-pl-botoes { display: flex; gap: 10px; }
+.cel-pl-botoes .cel-botao { flex: 1; height: 48px; min-height: 48px; font-size: 15px; }
+.cel-pl-pendente { border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.45; background: #3A2C10; color: #F2D49A; border: 1px solid #5E4618; }
+.cel-pl-erro { border-radius: 14px; padding: 14px; background: #3A1714; border: 1px solid #6B2620; color: #FFD9D5; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; gap: 8px; }
+.cel-pl-erro b { color: #fff; }
+.cel-pl-erro__botao { background: var(--erro); color: #fff; height: 46px; min-height: 46px; font-size: 15px; }
+.cel-pl-pagamentos { list-style: none; margin: 0; padding: 4px 16px; gap: 0; }
+.cel-pl-pagamentos li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.cel-pl-pagamentos li:last-child { border-bottom: 0; }
+.cel-pl-data { font: 500 12.5px 'Geist Mono', monospace; color: var(--mute2); }
+.cel-pl-desc { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cel-pl-valor { font: 600 14px 'Geist Mono', monospace; color: var(--text); white-space: nowrap; }
+.cel-et { font: 600 10.5px 'Geist Mono', monospace; letter-spacing: .06em; text-transform: uppercase; border-radius: 9px; padding: 4px 8px; white-space: nowrap; }
+.cel-et--pago { background: #1F2A14; color: var(--lime); border: 1px solid #3C5214; }
+.cel-et--erro { background: #3A1714; color: #FF8A80; border: 1px solid #6B2620; }
+.cel-et--espera { background: #3A2C12; color: var(--aviso); border: 1px solid #5E4618; }
+.cel-et--proxima { color: var(--mute); border: 1px dashed #4A4F56; }
+.cel-et--devolvido { background: var(--card2); color: var(--mute); border: 1px solid var(--cardB); }
+.cel-pl-ciclo { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--card); }
+.cel-pl-ciclo button { flex: 1; height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--mute); font: 600 14px 'Geist', sans-serif; cursor: pointer; }
+.cel-pl-ciclo button[aria-pressed='true'] { background: var(--lime); color: var(--onLime); }
+.cel-pl-plano { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; width: 100%; cursor: pointer; color: var(--text); font: inherit; }
+.cel-pl-plano:disabled { opacity: .7; cursor: default; }
+.cel-pl-plano--sel { border: 1.5px solid var(--lime); background: #1F2A14; }
+.cel-pl-preco { font: 600 20px 'Geist Mono', monospace; white-space: nowrap; flex: none; }
+.cel-pl-nota { margin: 0; border-radius: 14px; padding: 12px 14px; background: var(--card2); color: var(--mute); font-size: 14px; line-height: 1.45; }
+.cel-pl-nota b { color: var(--text); }
+.cel-pl-perde { list-style: none; margin: 0; padding: 12px 16px; gap: 8px; }
+.cel-pl-perde li { color: var(--mute); font-size: 14px; line-height: 1.4; padding-left: 14px; position: relative; }
+.cel-pl-perde li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 3px; background: var(--erro); }
+.cel-pl-desligar { margin: 0; gap: 4px; }
+.cel-pl-desligar legend { padding: 0 4px; line-height: 1.5; }
+.cel-pl-marca { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; font-size: 14.5px; line-height: 1.45; color: var(--text); cursor: pointer; }
+.cel-pl-marca input { width: 22px; height: 22px; accent-color: var(--lime); flex: none; margin: 0; }
+.cel-pl-campo { display: flex; flex-direction: column; gap: 6px; }
+.cel-pl-campo input { height: 52px; border-radius: 12px; border: 1px solid var(--cardB); background: var(--input); color: var(--text); padding: 0 14px; font: 500 17px 'Geist Mono', monospace; }
+.cel-pl-link { border: 0; background: transparent; color: var(--lime); font: 600 14px 'Geist', sans-serif; padding: 10px 0; cursor: pointer; text-decoration: none; }
+.cel-pl-link--mudo, .cel a.cel-pl-link--mudo { color: var(--mute); }
+.cel-pl-feito { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 40px; text-align: center; }
+.cel-pl-pcs { padding: 12px 16px; gap: 6px; }
+.cel-pl-selo { margin-left: 8px; font-size: 10.5px; padding: 3px 8px; }

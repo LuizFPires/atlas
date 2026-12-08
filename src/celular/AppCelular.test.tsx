@@ -285,6 +285,19 @@ test('Conta: os avisos têm um botão de liga e desliga que funciona nos dois se
   } finally { delete (navigator as unknown as Record<string, unknown>).serviceWorker; delete (window as unknown as Record<string, unknown>).PushManager; delete (window as unknown as Record<string, unknown>).Notification }
 })
 
+// Luiz, 08/12/2026: "Plano e computadores" abria o site sem voltar para o app; agora é uma tela do app.
+test('Conta › Plano e computadores abre a tela do app e o Voltar volta para as obras', async () => {
+  const conta = { perfil: { nome: 'Ana', empresa: '', email: 'a@b.com' }, licenca: { status: 'ativa', comprada_em: null, mensalidade_valor: 297, mensalidade_ativa: true, mensalidade_encerra_em: null, proxima_cobranca_em: null, arrependimento_ate: null, pode_cancelar_compra: false, pode_cancelar_mensalidade: false, pode_mudar_pagamento: false }, computador: null, computadores: [], plano: { plano: 'team', ciclo: 'mensal', valor: 297, computadores: 2, pendente: null, pode_trocar: true }, troca: { pode_agora: true, proxima_troca_em: null }, pagamentos: [] }
+  const plano = { conta: async () => conta, previa: vi.fn(), trocar: vi.fn(), desfazer: vi.fn(), formaPagamento: vi.fn(), assinar: vi.fn() }
+  render(<AppCelular api={{ ...criarApiCelularFixture(), plano: plano as never }} intervalo={20} />)
+  await screen.findByRole('heading', { name: 'Minhas obras' })
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Conta' }))
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Conta' })).getByRole('button', { name: /Plano e computadores/ }))
+  expect(await screen.findByText('Plano Team · mensal')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+  expect(await screen.findByRole('heading', { name: 'Minhas obras' })).toBeInTheDocument()
+})
+
 test('início: os avisos saem da tela inicial (moram em Conta) e os apps prontos viram um link embaixo de "Começar uma obra nova"', async () => {
   const tirar = comAvisos()
   try {

@@ -137,6 +137,21 @@ describe('entregar o app pronto (montar como obra)', () => {
     expect(por('package.json').conteudo).toBe(modelo[3].conteudo) // JSON fica como está (não aceita comentário)
     expect(por('public/icone.png')).toEqual({ caminho: 'public/icone.png', conteudo: 'iVBORw0KGgo=', base64: true })
   })
+  // Luiz, 08/12/2026: assinar o anual, pegar os apps inclusos e desistir nos 7 dias levava o código e o dinheiro de volta.
+  it('incluso só chega depois dos 7 dias para desistir; o comprado à parte chega na hora', async () => {
+    const m0 = montarPag()
+    const agora = m0.deps.agora()
+    const m = await comPlano('master', 'anual', { comprada_em: new Date(agora.getTime() - 2 * 86400_000) })
+    await pegarAppIncluso(m.deps, { ...cred(), segmento: 'barbearia' })
+    const e = await entregarAppPronto(m.deps, carregar, { ...cred(), segmento: 'barbearia' }).catch((x) => x)
+    expect(e).toMatchObject({ codigo: 'app_no_prazo', status: 409 })
+    expect(e.message).toMatch(/7 dias/)
+    await m.store.registrarAppPronto({ licenca_id: 'l1', segmento: 'restaurante', origem: 'compra', sessao_ref: 'cs_x' }, agora)
+    const carregar2 = async () => modelo
+    expect((await entregarAppPronto(m.deps, carregar2, { ...cred(), segmento: 'restaurante' })).segmento).toBe('restaurante')
+    Object.assign(m.store.licencas[0], { comprada_em: new Date(agora.getTime() - 8 * 86400_000) })
+    expect((await entregarAppPronto(m.deps, carregar, { ...cred(), segmento: 'barbearia' })).segmento).toBe('barbearia')
+  })
   it('app ainda em preparo (sem arquivos no servidor): avisa sem quebrar', async () => {
     const m = await comPlano('team', 'anual')
     await pegarAppIncluso(m.deps, { ...cred(), segmento: 'academia' })

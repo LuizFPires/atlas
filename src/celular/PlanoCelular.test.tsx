@@ -1,0 +1,114 @@
+// Luiz, 08/12/2026: "Plano e computadores" vira uma tela do app do celular (antes abria o site, sem voltar para o app).
+// Subir e descer de plano, os últimos pagamentos com etiqueta e, no teste grátis, assinar ali mesmo.
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { PlanoCelular, type PontePlanoCelular } from './PlanoCelular'
+import type { ContaPortal } from '../web/portal-api'
+
+const pag = (data: string, status: 'pago' | 'falhou' | 'pendente' | 'estornado' = 'pago', valor = 297) => ({ data, descricao: 'Mensalidade', valor, status, tipo: 'mensalidade' as const })
+
+function conta(extra: Partial<ContaPortal> = {}, lic: Partial<ContaPortal['licenca']> = {}): ContaPortal {
+  return {
+    perfil: { nome: 'Ana', empresa: '', email: 'ana@loja.com' },
+    licenca: { status: 'ativa', comprada_em: '2026-05-28T12:00:00Z', mensalidade_valor: 297, mensalidade_ativa: true, mensalidade_encerra_em: null, proxima_cobranca_em: '2026-12-28T12:00:00Z', arrependimento_ate: null, pode_cancelar_compra: false, pode_cancelar_mensalidade: true, pode_mudar_pagamento: true, ...lic },
+    computador: { ativado_em: '2026-06-01T12:00:00Z' },
+    computadores: [{ id: 'a1', ativado_em: '2026-06-01T12:00:00Z' }],
+    plano: { plano: 'team', ciclo: 'mensal', valor: 297, computadores: 2, pendente: null, pode_trocar: true },
+    troca: { pode_agora: true, proxima_troca_em: null },
+    pagamentos: ['2026-11-28', '2026-10-28', '2026-09-28', '2026-08-28', '2026-07-28', '2026-06-28', '2026-05-28', '2026-04-28'].map((d) => pag(`${d}T12:00:00Z`)),
+    ...extra,
+  }
+}
+
+function ponte(c: ContaPortal, o: Partial<PontePlanoCelular> = {}): PontePlanoCelular {
+  let atual = c
+  return {
+    conta: vi.fn(async () => atual),
+    previa: vi.fn(async (plano) => (plano === 'master' ? { direcao: 'subir' as const, valor: 397, cobra_agora: 66.7 } : { direcao: 'descer' as const, valor: plano === 'team' ? 297 : 197, muda_em: '2026-12-28T12:00:00Z', desligar_quantos: plano === 'start' ? 1 : 0 })),
+    trocar: vi.fn(async (plano, ciclo) => {
+      const subir = plano === 'master' && atual.plano!.plano !== 'master'
+      if (subir) atual = { ...atual, plano: { ...atual.plano!, plano, ciclo, valor: 397, computadores: 4 } }
+      else atual = { ...atual, plano: { ...atual.plano!, pendente: { plano, ciclo, em: '2026-12-28T12:00:00Z', desligar: 1 } } }
+      return subir ? { direcao: 'subir' as const } : { direcao: 'descer' as const, muda_em: '2026-12-28T12:00:00Z' }
+    }),
+    desfazer: vi.fn(async () => { atual = { ...atual, plano: { ...atual.plano!, pendente: null } } }),
+    formaPagamento: vi.fn(async () => 'https://billing.stripe.com/p/x'),
+    assinar: vi.fn(async () => 'https://checkout.stripe.com/c/pay/x'),
+    ...o,
+  }
+}
+
+test('assinante: plano, computadores e só a próxima mais os últimos 6 pagamentos, cada um com a etiqueta; voltar volta para o app', async () => {
+  const onVoltar = vi.fn()
+  render(<PlanoCelular ponte={ponte(conta())} onVoltar={onVoltar} abrirPagamento={vi.fn()} />)
+  expect(await screen.findByText('Plano Team · mensal')).toBeInTheDocument()
+  expect(screen.getByText(/1 de 2/)).toBeInTheDocument()
+  const lista = screen.getByRole('list', { name: 'Pagamentos' })
+  const linhas = within(lista).getAllByRole('listitem')
+  expect(linhas).toHaveLength(7)
+  expect(within(linhas[0]).getByText('Próxima')).toBeInTheDocument()
+  expect(within(linhas[1]).getByText('Pago')).toBeInTheDocument()
+  expect(within(lista).queryByText(/28\/04/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+  expect(onVoltar).toHaveBeenCalled()
+})
+
+test('pagamento que não passou: etiqueta vermelha e o aviso com "Pagar agora" abre a página segura', async () => {
+  const c = conta({ pagamentos: [pag('2026-11-28T12:00:00Z', 'falhou'), pag('2026-10-28T12:00:00Z'), pag('2026-10-03T12:00:00Z', 'pendente'), pag('2026-09-28T12:00:00Z', 'estornado')] }, { status: 'atrasada' })
+  const abrir = vi.fn()
+  render(<PlanoCelular ponte={ponte(c)} onVoltar={vi.fn()} abrirPagamento={abrir} />)
+  const aviso = await screen.findByRole('alert')
+  expect(aviso).toHaveTextContent(/não passou/)
+  const lista = screen.getByRole('list', { name: 'Pagamentos' })
+  for (const t of ['Não passou', 'Aguardando', 'Devolvido']) expect(within(lista).getByText(t)).toBeInTheDocument()
+  await userEvent.click(within(aviso).getByRole('button', { name: /Pagar agora/ }))
+  await waitFor(() => expect(abrir).toHaveBeenCalledWith('https://billing.stripe.com/p/x'))
+})
+
+test('subir: escolhe o Master, vê quanto cobra hoje e confirma; o preço fica numa linha só', async () => {
+  const p = ponte(conta())
+  render(<PlanoCelular ponte={p} onVoltar={vi.fn()} abrirPagamento={vi.fn()} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Trocar de plano' }))
+  await userEvent.click(screen.getByRole('radio', { name: /Master/ }))
+  expect(await screen.findByText(/diferença dos dias que faltam/)).toHaveTextContent(/R\$\s66,70/)
+  await userEvent.click(screen.getByRole('button', { name: /Subir para o Master/ }))
+  expect(p.trocar).toHaveBeenCalledWith('master', 'mensal', [])
+  expect(await screen.findByRole('heading', { name: 'Agora você está no Master' })).toBeInTheDocument()
+})
+
+test('descer: mostra o que deixa de ter, que nada é apagado e que os apps prontos continuam seus; escolhe o computador que para; dá para voltar atrás', async () => {
+  const c = conta({ plano: { plano: 'master', ciclo: 'mensal', valor: 397, computadores: 4, pendente: null, pode_trocar: true }, computadores: [{ id: 'a1', ativado_em: '2026-06-01T12:00:00Z' }, { id: 'a2', ativado_em: '2026-07-01T12:00:00Z' }, { id: 'a3', ativado_em: '2026-08-01T12:00:00Z' }] })
+  const p = ponte(c, { previa: vi.fn(async () => ({ direcao: 'descer' as const, valor: 297, muda_em: '2026-12-28T12:00:00Z', desligar_quantos: 1 })) })
+  render(<PlanoCelular ponte={p} onVoltar={vi.fn()} abrirPagamento={vi.fn()} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Trocar de plano' }))
+  await userEvent.click(screen.getByRole('radio', { name: /Team/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Ver o que muda' }))
+  expect(screen.getByRole('heading', { name: /Mudar para o Team em 28\/12/ })).toBeInTheDocument()
+  const perde = screen.getByRole('list', { name: 'O que deixa de ter' })
+  expect(within(perde).getByText(/App Store e Google Play/)).toBeInTheDocument()
+  expect(screen.getByText(/apps prontos que você pegou continuam seus/)).toBeInTheDocument()
+  const confirmar = screen.getByRole('button', { name: /Confirmar a mudança em 28\/12/ })
+  expect(confirmar).toBeDisabled()
+  await userEvent.click(screen.getByRole('checkbox', { name: /Computador 2/ }))
+  await userEvent.click(confirmar)
+  expect(p.trocar).toHaveBeenCalledWith('team', 'mensal', ['a2'])
+  expect(await screen.findByText(/muda para o Team/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Manter o Master' }))
+  expect(p.desfazer).toHaveBeenCalled()
+  await waitFor(() => expect(screen.queryByText(/muda para o Team/)).toBeNull())
+})
+
+test('teste grátis: "Assine o Atlas" com os planos, CPF e o aceite; abre o pagamento seguro', async () => {
+  const c = conta({ plano: { plano: 'start', ciclo: 'mensal', valor: 0, computadores: 1, pendente: null, pode_trocar: false }, pagamentos: [] }, { teste_gratis: true, proxima_cobranca_em: null, mensalidade_ativa: false })
+  const p = ponte(c)
+  const abrir = vi.fn()
+  render(<PlanoCelular ponte={p} onVoltar={vi.fn()} abrirPagamento={abrir} />)
+  expect(await screen.findByRole('heading', { name: 'Assine o Atlas' })).toBeInTheDocument()
+  const botao = screen.getByRole('button', { name: /Assinar o Team/ })
+  expect(botao).toBeDisabled()
+  await userEvent.type(screen.getByLabelText(/CPF ou CNPJ/), '52998224725')
+  await userEvent.click(screen.getByRole('checkbox', { name: /Li e aceito/ }))
+  await userEvent.click(botao)
+  expect(p.assinar).toHaveBeenCalledWith(expect.objectContaining({ plano: 'team', ciclo: 'anual', documento: '529.982.247-25' }))
+  await waitFor(() => expect(abrir).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/x'))
+})

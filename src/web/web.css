@@ -538,3 +538,7 @@
 /* Conferir o e-mail antes de pagar (04/12/2026): o e-mail em destaque e a sugestão de conserto. */
 .v-email-grande { font-size: 20px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
 .v-sugestao { text-align: left; color: var(--lime); }
+/* Luiz, 08/12/2026: o que deixa de ter ao descer de plano. */
+.p-perde { margin: 4px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--mute); font-size: 14px; }
+.p-pag-st--erro { color: #E5604D; }
+.p-pag-st--espera { color: #C98A1B; }

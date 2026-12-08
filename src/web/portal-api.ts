@@ -24,6 +24,8 @@ export interface ContaPortal {
     pode_cancelar_compra: boolean
     pode_cancelar_mensalidade: boolean
     pode_mudar_pagamento: boolean
+    /** Teste grátis: o celular oferece "Assine o Atlas" em vez de trocar de plano. */
+    teste_gratis?: true
   }
   computador: { ativado_em: string } | null
   /** M81: cada computador ligado (Team e Master têm mais de um). `id` é o da ativação, nunca a identidade da máquina. Ausente em servidor antigo. */
