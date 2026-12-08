@@ -1175,5 +1175,6 @@ tela: sem tela nova (ajuste na Curva S, no prazo do painel e no rodapé)
 - [x] 3. Antes do 1º avanço medido, o prazo do painel mostra "Cerca de N h de trabalho" pela mesma regra (PR #495)
 - [x] 4. A versão instalada do Atlas aparece discreta no canto direito do rodapé ("Atlas 0.1.512")
 - [x] 5. A tela "Pronto para a obra" fala em horas de trabalho pela mesma regra ("≈ 6 h de trabalho"; "No Pro seria cerca de 12 h.")
+- [x] 6. Autorizar o Claude na nuvem: o `claude setup-token` roda num terminal invisível (node-pty), porque sem terminal ele não mostra a chave; o instalador de teste confere o terminal no Windows de verdade
 
 Notas: Pedido do Luiz (08/12/2026, 15h13): "como a curva S planeja terminar lá na frente e depois a projeção muda tanto o prazo?". Causa: o previsto era calculado uma vez com 1 dia de calendário a cada 4 etapas e sempre com a conta do Pro; a FIO (7 etapas, Max) ganhou 48 h de previsto contra ~25 min por etapa de verdade. DECISÃO MINHA (para o Luiz conferir): os valores-padrão de 45/30/90 min por etapa (já com as pausas esperadas da cota) e refazer o previsto das obras antigas uma vez. Versão no rodapé: pedido do Luiz (08/12/2026, 15h14). Item 5: "sim" do Luiz (08/12/2026, 15h59). DIVERGÊNCIA DO PROTÓTIPO (decisão do Luiz): a tela F08 do protótipo mostra "≈ 2 dias"; o app passou para horas de trabalho.

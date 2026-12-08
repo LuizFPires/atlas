@@ -30,7 +30,13 @@ const repoValido = (r) => typeof r === 'string' && r.split('/').length === 2 && 
  */
 function tokenDaSaida(saida) {
   if (typeof saida !== 'string') return null
-  const limpo = saida.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '').replace(/\r/g, '')
+  // Terminal do Windows (ConPTY): as linhas vêm por posição do cursor (ESC[3;1H): vira quebra de linha. Títulos (ESC]…BEL) e
+  // cores somem.
+  const limpo = saida
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+    .replace(/\x1b\[[0-9;?]*[HfABEFG]/g, '\n')
+    .replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '')
+    .replace(/\r/g, '')
   const i = limpo.search(/sk-ant-oat\d{2}-/)
   if (i < 0) return null
   const linhas = limpo.slice(i).split('\n')
@@ -45,10 +51,10 @@ function tokenDaSaida(saida) {
   return m && m[0] === t ? t : null
 }
 
-/** deps: { dados (pasta <userData>\nuvem), cofre, rodarClaude(args, opções), rodarGh(args, { entrada }), chamar(rota, corpo) (servidor do Atlas), agora } */
+/** deps: { dados (pasta <userData>\nuvem), cofre, rodarClaude(args, opções), rodarClaudeNoTerminal (o setup-token só fala num terminal), rodarGh(args, { entrada }), chamar(rota, corpo) (servidor do Atlas), agora } */
 const CHAVE_COFRE = 'atlas/claude-nuvem'
 
-function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.env.ATLAS_API_URL, agora = () => new Date() }) {
+function criarNuvem({ dados, cofre, rodarClaude, rodarClaudeNoTerminal = rodarClaude, rodarGh, chamar, api = process.env.ATLAS_API_URL, agora = () => new Date() }) {
   const arquivo = () => path.join(dados, 'config.json')
   const marca = (dir) => path.join(dir, '.atlas', 'nuvem.json')
 
@@ -122,10 +128,10 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
     /** O dono autoriza o Claude no navegador (login oficial do Claude Code). true = a chave está no cofre. */
     async autorizarClaude() {
       let token = null
-      // Sem terminal o Claude Code pode mostrar a chave e ficar parado esperando uma tecla: `pronto` diz quando a chave já apareceu
-      // inteira (linha em branco depois dela) e o Atlas encerra o programa e segue com o que leu.
-      const pronto = (saida) => !!tokenDaSaida(saida) && /sk-ant-oat\d{2}-[\s\S]*\n[ \t]*\n/.test(String(saida).replace(/\r/g, ''))
-      try { const r = await rodarClaude(['setup-token'], { timeoutMs: 10 * 60_000, maxSaida: 200_000, pronto }); token = r && (r.codigo === 0 || r.parado) ? tokenDaSaida(r.saida) : null } catch { token = null }
+      // O Claude Code mostra a chave e fica parado esperando tecla: quando ela aparece, o terminal invisível espera um instante (ela
+      // pode chegar em pedaços), encerra o programa e o Atlas lê a chave inteira do que veio.
+      const pronto = (saida) => !!tokenDaSaida(saida)
+      try { const r = await rodarClaudeNoTerminal(['setup-token'], { timeoutMs: 10 * 60_000, maxSaida: 200_000, pronto }); token = r && (r.codigo === 0 || r.parado) ? tokenDaSaida(r.saida) : null } catch { token = null }
       if (!token) throw new Error('nuvem-claude-nao-autorizou')
       try { await cofre.guardar(CHAVE_COFRE, token) } finally { token = null }
       return true

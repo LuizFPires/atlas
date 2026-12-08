@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "instalador": "npm exec --package=electron-builder@26.18.0 -- electron-builder --config instalador/electron-builder.json --win nsis",
-    "build:app": "tsc -b && vite build --mode app"
+    "build:app": "tsc -b && vite build --mode app",
+    "postinstall": "node scripts/pty-permissao.cjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -44,5 +45,8 @@
     "vite": "^8.3.8",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.1"
+  },
+  "optionalDependencies": {
+    "node-pty": "1.1.0"
   }
 }

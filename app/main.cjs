@@ -162,6 +162,8 @@ const { criarVez, repoDaPasta, criarChamada } = require('./adaptadores/vez.cjs')
 const nuvemCfg = require('./adaptadores/nuvem.cjs').criarNuvem({
   dados: path.join(app.getPath('userData'), 'nuvem'), cofre,
   rodarClaude: (args, o) => require('./seguro.cjs').executarClaude(args, o),
+  // 08/12/2026: o `claude setup-token` só mostra a chave num terminal de verdade: roda num terminal invisível (node-pty).
+  rodarClaudeNoTerminal: (args, o) => require('./seguro.cjs').executarClaudeNoTerminal(args, o),
   rodarGh: (args, o) => rodarProcesso(comandoGh(envMinimo()), args, { env: envMinimo(), entrada: o && o.entrada !== undefined ? o.entrada : null, timeoutMs: 30_000 }),
   chamar: criarChamada({ cofre, hashComputador: async () => hash() }),
 })

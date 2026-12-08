@@ -22,6 +22,7 @@
     "dist-app/**/*",
     "src/i18n/en/app.json",
     "package.json",
+    "node_modules/node-pty/**/*",
     "!app/**/*.teste.cjs",
     "!app/PENDENTE-ENTREGAR.md"
   ],
@@ -113,7 +114,8 @@
     "extendInfo": {
       "NSMicrophoneUsageDescription": "O Atlas usa o microfone para você falar em vez de digitar."
     },
-    "notarize": true
+    "notarize": true,
+    "x64ArchFiles": "Contents/Resources/app.asar.unpacked/node_modules/node-pty/prebuilds/**"
   },
   "dmg": {
     "title": "Atlas",
@@ -133,5 +135,8 @@
       "width": 600,
       "height": 400
     }
-  }
+  },
+  "asarUnpack": [
+    "node_modules/node-pty/**/*"
+  ]
 }
