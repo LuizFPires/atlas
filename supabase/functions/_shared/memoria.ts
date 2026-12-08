@@ -610,10 +610,11 @@ export function criarCanalVezMemoria() {
 export function criarCanalNuvemMemoria() {
   const dados = new Map<string, ObraNuvem>()
   const canal: CanalNuvem = {
-    async guardar(o) { dados.set(`${o.licenca_id}:${o.obra_id}`, { ...o }) },
+    async guardar(o) { const k = `${o.licenca_id}:${o.obra_id}`; dados.set(k, { ...dados.get(k), ...o }) }, // como o upsert do banco: o resto da linha fica
     async porChave(h) { for (const o of dados.values()) if (o.chave_hash === h) return { ...o }; return null },
     async daLicenca(l) { return [...dados.values()].filter((o) => o.licenca_id === l).map((o) => ({ ...o })) },
     async porObraCelular(l, oc) { for (const o of dados.values()) if (o.licenca_id === l && o.obra_celular === oc) return { ...o }; return null },
+    async atualizar(l, id, campos) { const o = dados.get(`${l}:${id}`); if (!o) return false; dados.set(`${l}:${id}`, { ...o, ...campos }); return true },
   }
   return Object.assign(canal, { dados })
 }

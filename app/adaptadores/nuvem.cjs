@@ -17,6 +17,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 const ESCOLHAS = ['computador', 'nuvem']
+/** Versão do arquivo do GitHub (atlas-nuvem.yml). Obra marcada com versão menor é ligada de novo (chaves e arquivo novos). */
+const WORKFLOW_VERSAO = 2
 const TOKEN_RE = /sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,400}/
 const PARTE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,99})$/
 const repoValido = (r) => typeof r === 'string' && r.split('/').length === 2 && r.split('/').every((x) => PARTE.test(x) && !x.includes('..'))
@@ -38,7 +40,7 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
     try {
       const j = JSON.parse(fs.readFileSync(arquivo(), 'utf8'))
       const escolha = ESCOLHAS.includes(j.escolha) ? j.escolha : null
-      return { escolha, ligada: escolha === 'nuvem' }
+      return { escolha, ligada: escolha === 'nuvem', ...(escolha === 'nuvem' && j.pausada === true ? { pausada: true } : {}) }
     } catch { return { escolha: null, ligada: false } }
   }
 
@@ -51,6 +53,14 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
     if (!r || r.codigo !== 0) throw new Error('nuvem-github-recusou')
   }
 
+  const gravarConfig = (c) => {
+    fs.mkdirSync(dados, { recursive: true })
+    const tmp = `${arquivo()}.${process.pid}.tmp`
+    fs.writeFileSync(tmp, JSON.stringify({ versao: 1, ...c, em: agora().toISOString() }) + '\n')
+    fs.renameSync(tmp, arquivo())
+  }
+  const lerMarca = (dir) => { try { return JSON.parse(fs.readFileSync(marca(dir), 'utf8')) } catch { return null } }
+
   async function segredo(nome, repo, valor) {
     const r = await rodarGh(['secret', 'set', nome, '--repo', repo], { entrada: valor })
     if (!r || r.codigo !== 0) throw new Error('nuvem-github-recusou')
@@ -60,11 +70,38 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
     config,
     escolher(escolha) {
       if (!ESCOLHAS.includes(escolha)) throw new Error('escolha-invalida')
-      fs.mkdirSync(dados, { recursive: true })
-      const tmp = `${arquivo()}.${process.pid}.tmp`
-      fs.writeFileSync(tmp, JSON.stringify({ versao: 1, escolha, ligada: escolha === 'nuvem', em: agora().toISOString() }) + '\n')
-      fs.renameSync(tmp, arquivo())
+      gravarConfig({ escolha, ligada: escolha === 'nuvem' })
       return config()
+    },
+    /** Parte 9: "Só com o computador ligado" (computador) ou "computador e nuvem" (nuvem), sem esquecer o Claude nem desligar as
+     *  obras no GitHub. Vale na hora para todas as obras (o servidor para de dar a partida). */
+    async jeito(valor) {
+      if (!ESCOLHAS.includes(valor)) throw new Error('escolha-invalida')
+      await chamar('/nuvem/jeito', { jeito: valor })
+      gravarConfig({ escolha: 'nuvem', ligada: true, pausada: valor === 'computador' })
+      return config()
+    },
+    /** A obra está ligada à nuvem? {repo, obra_id} ou null. */
+    obraDaPasta(dir) {
+      const m = lerMarca(dir)
+      return m && repoValido(m.repo) && /^g[0-9a-f]{32}$/.test(String(m.obra_id)) ? { repo: m.repo, obra_id: m.obra_id } : null
+    },
+    /** Parte 7: conta os minutos do GitHub do dono e manda o saldo para cada obra ligada. O servidor devolve o jeito de trabalhar
+     *  (o dono pode ter trocado pelo celular): fica igual aqui. */
+    async mandarMinutos(dirs) {
+      const obras = dirs.map((d) => this.obraDaPasta(d)).filter(Boolean)
+      if (!obras.length) return null
+      const { minutosDoGithub } = require('./minutos.cjs')
+      const m = await minutosDoGithub({ gh: (args) => rodarGh(args, {}), agora, repos: obras.map((o) => o.repo) })
+      if (!m) return null
+      let pausada = null
+      for (const o of obras) {
+        const r = await chamar('/nuvem/minutos', { obra_id: o.obra_id, sobrando: m.sobrando, total: m.total, renova: m.renova, estimado: m.estimado }).catch(() => null)
+        if (r && typeof r.pausada === 'boolean') pausada = r.pausada
+      }
+      const c = config()
+      if (pausada !== null && c.ligada && !!c.pausada !== pausada) gravarConfig({ escolha: 'nuvem', ligada: true, pausada })
+      return m
     },
     /** O dono autoriza o Claude no navegador (login oficial do Claude Code). true = a chave está no cofre. */
     async autorizarClaude() {
@@ -78,7 +115,8 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
     /** Desligar a nuvem neste computador também apaga a chave do cofre (as obras já ligadas continuam com a delas no GitHub). */
     async esquecerClaude() { try { await cofre.apagar(CHAVE_COFRE) } catch { /* já não tinha */ } },
     obraLigada(dir) {
-      try { return !!JSON.parse(fs.readFileSync(marca(dir), 'utf8')).repo } catch { return false }
+      const m = lerMarca(dir)
+      return !!(m && m.repo && Number(m.versao) >= WORKFLOW_VERSAO)
     },
     /** obraCelular: o id com que o celular conhece a obra (para o servidor dar a partida na nuvem quando o celular pede). */
     async ligarObra(dir, repo, obraCelular = null) {
@@ -96,7 +134,7 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
       await instalarWorkflow(repo)
       // 4. A marca na obra (sem segredo).
       fs.mkdirSync(path.join(dir, '.atlas'), { recursive: true })
-      fs.writeFileSync(marca(dir), JSON.stringify({ versao: 1, repo, obra_id: r.obra_id, ligadaEm: agora().toISOString() }) + '\n')
+      fs.writeFileSync(marca(dir), JSON.stringify({ versao: WORKFLOW_VERSAO, repo, obra_id: r.obra_id, ligadaEm: agora().toISOString() }) + '\n')
       return { ok: true, instalar_url: typeof r.instalar_url === 'string' && r.instalar_url.startsWith('https://github.com/apps/') ? r.instalar_url : null }
     },
     /** O app do Atlas está instalado na conta do GitHub do dono? null = não dá para saber (GitHub não ligado no computador). */
@@ -114,4 +152,4 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
   }
 }
 
-module.exports = { criarNuvem, tokenDaSaida }
+module.exports = { criarNuvem, tokenDaSaida, WORKFLOW_VERSAO }

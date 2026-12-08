@@ -109,3 +109,33 @@ test('perdeu a vez (o servidor deu a obra ao computador): para na hora', async (
   assert.deepEqual(await rodar(m.d), { motivo: 'perdeu-a-vez' })
   assert.equal(m.foiParada(), true)
 })
+
+// ── Parte 8: código aberto por um tempo. A própria máquina confere as senhas antes (tudo o que já foi guardado no GitHub). ──
+const { conferirParaAbrir, abrirSeLimpo } = require('../../.claude/hooks/nuvem-maquina.cjs')
+const gitFalso = (respostas) => async (cmd, args) => {
+  const k = args.join(' ')
+  for (const [p, v] of Object.entries(respostas)) if (k.startsWith(p)) return v
+  return { codigo: 1, saida: '' }
+}
+test('conferirParaAbrir: histórico limpo', async () => {
+  const r = await conferirParaAbrir({ dir: '/x', rodar: gitFalso({ 'log --all --name-only': { codigo: 0, saida: 'src/App.tsx\n.env.example\nREADME.md\n' }, 'log --all -p': { codigo: 0, saida: '+const a = 1\n+VITE_SUPABASE_URL=https://x.supabase.co\n' } }) })
+  assert.deepEqual(r, { limpo: true, achados: [] })
+})
+test('conferirParaAbrir: .env guardado um dia (mesmo apagado depois) ou chave no histórico: não abre', async () => {
+  const comEnv = await conferirParaAbrir({ dir: '/x', rodar: gitFalso({ 'log --all --name-only': { codigo: 0, saida: 'src/App.tsx\n.env\n' }, 'log --all -p': { codigo: 0, saida: '+x\n' } }) })
+  assert.equal(comEnv.limpo, false)
+  const comChave = await conferirParaAbrir({ dir: '/x', rodar: gitFalso({ 'log --all --name-only': { codigo: 0, saida: 'src/pagar.ts\n' }, 'log --all -p': { codigo: 0, saida: `+const k = "sk_live_${'a'.repeat(24)}"\n` } }) })
+  assert.equal(comChave.limpo, false)
+  const planilha = await conferirParaAbrir({ dir: '/x', rodar: gitFalso({ 'log --all --name-only': { codigo: 0, saida: 'planilha/clientes.xlsx\n' }, 'log --all -p': { codigo: 0, saida: '' } }) })
+  assert.equal(planilha.limpo, false)
+})
+test('conferirParaAbrir: git falhou = não abre (na dúvida, fechado)', async () => {
+  assert.equal((await conferirParaAbrir({ dir: '/x', rodar: gitFalso({}) })).limpo, false)
+})
+test('abrirSeLimpo: manda o resultado ao servidor (quem abre é o servidor, pelo app do Atlas)', async () => {
+  const chamadas = []
+  const buscar = async (url, op) => { chamadas.push({ url, corpo: JSON.parse(op.body), chave: op.headers['X-Atlas-Nuvem'] }); return new Response(JSON.stringify({ aberto_ate: '2027-01-01T03:00:00.000Z' }), { status: 200 }) }
+  const r = await abrirSeLimpo({ api: 'https://api.test', chave: 'an_x', dir: '/x', buscar, log: () => {}, rodar: gitFalso({ 'log --all --name-only': { codigo: 0, saida: 'a.ts\n' }, 'log --all -p': { codigo: 0, saida: '+a\n' } }) })
+  assert.deepEqual(chamadas, [{ url: 'https://api.test/nuvem/maquina/abrir', corpo: { limpo: true }, chave: 'an_x' }])
+  assert.equal(r.limpo, true)
+})

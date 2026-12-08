@@ -641,6 +641,26 @@ handle('atlas:nuvem:instalarApp', async () => {
   if (!url) throw new Error('nuvem-app-indisponivel')
   await shell.openExternal(url)
 })
+// M96 partes 6, 7 e 9: onde a obra está (computador, nuvem, voltando), o saldo do GitHub e "só com o computador ligado".
+let ultimosMinutos = null
+const contarMinutos = async () => {
+  if (!nuvemLigada()) return
+  const dirs = (await obras.listar().catch(() => [])).map((p) => { try { return dirDaObraVez(p) } catch { return null } }).filter(Boolean)
+  const m = await nuvemCfg.mandarMinutos(dirs).catch(() => null)
+  if (m) ultimosMinutos = m
+}
+setTimeout(() => { void contarMinutos() }, 60_000).unref()
+setInterval(() => { void contarMinutos() }, 30 * 60_000).unref()
+handle('atlas:nuvem:obra', async (pasta) => {
+  const c = nuvemCfg.config()
+  if (!c.ligada) return null
+  let o = null
+  try { o = nuvemCfg.obraDaPasta(dirDaObraVez(String(pasta))) } catch { o = null }
+  if (!o) return null
+  const ver = await criarChamada({ cofre, hashComputador: async () => hash() })('/nuvem/vez/ver', { obra_id: o.obra_id, lugar: 'computador' }).catch(() => null)
+  return { com: ver && (ver.com === 'computador' || ver.com === 'nuvem') ? ver.com : null, devolvendo: !!(ver && ver.devolvendo), minutos: ultimosMinutos, pausada: !!c.pausada }
+})
+handle('atlas:nuvem:jeito', async (valor) => { const c = await nuvemCfg.jeito(String(valor)); return { ...c, claudeAutorizado: await nuvemCfg.claudeAutorizado() } })
 handle('atlas:revisao:estado', (pasta) => revisaoGeral.estado(String(pasta)))
 handle('atlas:revisao:iniciar', async (pasta) => { await garantirObra(String(pasta)); return revisaoGeral.iniciar(String(pasta)) })
 handle('atlas:revisao:consertar', async (pasta, ids) => { await garantirObra(String(pasta)); return revisaoGeral.consertar(String(pasta), ids === 'todos' ? 'todos' : (Array.isArray(ids) ? ids.map(String).slice(0, 12) : [])) })

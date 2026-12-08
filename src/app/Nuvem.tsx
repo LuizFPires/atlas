@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Botao, Icone } from '../ui'
 import { LateralPassos } from './Ativacao'
 import { codigoDe, explicarTrava } from './explicar-trava'
-import type { JeitoDeTrabalhar, PonteNuvem } from './ponte-nuvem'
+import type { JeitoDeTrabalhar, NuvemDaObra, PonteNuvem } from './ponte-nuvem'
+import { pctUsado, textoMinutos } from './nuvem-textos'
 import './app.css'
 import './claude.css'
 import './contas.css'
@@ -119,5 +120,38 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
         </section>
       </div>
     </div>
+  )
+}
+
+/** Tela 2 (e a 6 no computador): onde a obra está trabalhando, o saldo do GitHub e o jeito de trabalhar (parte 9). */
+export function CartaoOndeTrabalha({ nuvem: n, onJeito }: { nuvem: NuvemDaObra; onJeito: (j: JeitoDeTrabalhar) => void }) {
+  const lugar = (id: JeitoDeTrabalhar, icone: 'computador' | 'nuvem', nome: string, sub: string) => (
+    <li className={`at-nv-obra__lugar${n.com === id ? ' at-nv-obra__lugar--ativo' : ''}`} aria-current={n.com === id ? true : undefined}>
+      <span className="at-pn__acao-bola"><Icone nome={icone} tamanho={17} /></span>
+      <span><b>{nome}</b><small>{sub}</small></span>
+      <span className="at-nv-obra__ponto" aria-hidden="true" />
+    </li>
+  )
+  return (
+    <>
+      <section className="at-nv-obra" aria-label="Onde a obra está trabalhando">
+        <span className="at-pn__rotulo">{n.devolvendo ? '● VOLTANDO PARA O COMPUTADOR' : 'ONDE A OBRA ESTÁ TRABALHANDO'}</span>
+        <ul className="at-nv-obra__lugares">
+          {lugar('computador', 'computador', 'Neste computador', 'Mais rápido e não gasta minutos')}
+          {lugar('nuvem', 'nuvem', 'Nuvem do GitHub', n.pausada ? 'Desligada por você' : 'Assume sozinha se você desligar')}
+        </ul>
+        {n.devolvendo
+          ? <span className="at-nv-obra__txt">A nuvem termina a etapa que estava fazendo, guarda no GitHub e entrega a obra. Leva no máximo 10 minutos. Os dois nunca trabalham ao mesmo tempo.</span>
+          : <span className="at-nv-obra__txt">{n.pausada ? 'Só com o computador ligado. Desligado, a obra espera o computador ligar.' : 'Pode desligar quando quiser. O Atlas guarda o trabalho no GitHub e a nuvem continua do mesmo ponto em 1 a 2 minutos.'}</span>}
+        <button type="button" className="at-rg__agora-nao" onClick={() => onJeito(n.pausada ? 'nuvem' : 'computador')}>{n.pausada ? 'Usar a nuvem também' : 'Só com o computador ligado'}</button>
+      </section>
+      {n.minutos && !n.pausada && (
+        <section className="at-nv-obra" aria-label="Minutos grátis do GitHub">
+          <span className="at-nv-obra__cab"><span className="at-pn__rotulo">MINUTOS GRÁTIS DO GITHUB</span><b>{pctUsado(n.minutos)}% usado</b></span>
+          <span className="at-nv-obra__barra" role="progressbar" aria-label="Minutos do GitHub usados" aria-valuenow={pctUsado(n.minutos)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pctUsado(n.minutos)}%` }} /></span>
+          <small>{textoMinutos(n.minutos)}</small>
+        </section>
+      )}
+    </>
   )
 }

@@ -5,6 +5,10 @@
 export type JeitoDeTrabalhar = 'computador' | 'nuvem'
 export interface ConfigNuvem { escolha: JeitoDeTrabalhar | null; ligada: boolean; claudeAutorizado: boolean }
 export interface AppNoGithub { app_instalado: boolean; instalar_url?: string }
+/** Partes 6 a 9: saldo dos minutos grátis do GitHub do dono (o computador conta; estimado = somado pelas máquinas das obras). */
+export interface MinutosGithub { total: number; sobrando: number; renova: string | null; estimado: boolean }
+/** Onde a obra está agora (computador, nuvem ou ninguém), se a nuvem está devolvendo e o "só com o computador ligado". */
+export interface NuvemDaObra { com: JeitoDeTrabalhar | null; devolvendo: boolean; minutos: MinutosGithub | null; pausada: boolean }
 
 export interface PonteNuvem {
   config(): Promise<ConfigNuvem>
@@ -15,9 +19,13 @@ export interface PonteNuvem {
   app(): Promise<AppNoGithub | null>
   /** Abre a página do GitHub para instalar o app do Atlas na conta do dono. */
   instalarApp(): Promise<void>
+  /** null = esta obra não está na nuvem (ou a nuvem está desligada neste computador). */
+  obra?(pasta: string): Promise<NuvemDaObra | null>
+  /** "Só com o computador ligado" (computador) ou "computador e nuvem" (nuvem). Não esquece o Claude. */
+  jeito?(valor: JeitoDeTrabalhar): Promise<ConfigNuvem & { pausada?: boolean }>
 }
 
-export function criarNuvemFixture(inicio: Partial<ConfigNuvem> = {}, { appInstalado = false } = {}): PonteNuvem & { appInstalado: boolean } {
+export function criarNuvemFixture(inicio: Partial<ConfigNuvem> = {}, { appInstalado = false } = {}): PonteNuvem & { appInstalado: boolean; pausada: boolean } {
   let c: ConfigNuvem = { escolha: null, ligada: false, claudeAutorizado: false, ...inicio }
   const f = {
     appInstalado,
@@ -26,6 +34,9 @@ export function criarNuvemFixture(inicio: Partial<ConfigNuvem> = {}, { appInstal
     async autorizarClaude() { c = { ...c, claudeAutorizado: true }; return true },
     async app() { return { app_instalado: f.appInstalado, instalar_url: 'https://github.com/apps/atlas-ia/installations/new' } },
     async instalarApp() { f.appInstalado = true },
+    pausada: false,
+    async obra() { return c.ligada ? { com: 'computador' as const, devolvendo: false, minutos: { total: 2000, sobrando: 1420, renova: '2027-01-01', estimado: false }, pausada: f.pausada } : null },
+    async jeito(v: JeitoDeTrabalhar) { f.pausada = v === 'computador'; return { ...c, pausada: f.pausada } },
   }
   return f
 }

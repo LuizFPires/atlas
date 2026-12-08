@@ -981,21 +981,29 @@ export function criarCanalVez(): CanalVez {
 /** M96: obras com a nuvem ligada (tabela nuvem_obras). Ligar de novo substitui a linha (e a chave velha para de valer). */
 export function criarCanalNuvem(): CanalNuvem {
   const t = () => db().from('nuvem_obras')
+  const COLS = 'licenca_id,obra_id,repo,chave_hash,ligada_em,obra_celular,minutos_sobrando,minutos_total,minutos_em,minutos_estimado,renova_em,escolha,abrindo,aberto_ate,aberto_bloqueio,pausada'
+  const de = (x: any) => ({ ...x, ligada_em: new Date(x.ligada_em), minutos_em: x.minutos_em ? new Date(x.minutos_em) : null, aberto_ate: x.aberto_ate ? new Date(x.aberto_ate) : null })
   return {
     async guardar(o) {
-      ok(await t().upsert({ licenca_id: o.licenca_id, obra_id: o.obra_id, repo: o.repo, chave_hash: o.chave_hash, ligada_em: iso(o.ligada_em), obra_celular: o.obra_celular ?? null }, { onConflict: 'licenca_id,obra_id' }), 'nuvem guardar')
+      ok(await t().upsert({ licenca_id: o.licenca_id, obra_id: o.obra_id, repo: o.repo, chave_hash: o.chave_hash, ligada_em: iso(o.ligada_em), obra_celular: o.obra_celular ?? null, ...(o.pausada ? { pausada: true } : {}) }, { onConflict: 'licenca_id,obra_id' }), 'nuvem guardar')
     },
     async porChave(h) {
-      const r = ok(await t().select('licenca_id,obra_id,repo,chave_hash,ligada_em,obra_celular').eq('chave_hash', h).maybeSingle(), 'nuvem porChave') as any
-      return r ? { ...r, ligada_em: new Date(r.ligada_em) } : null
+      const r = ok(await t().select(COLS).eq('chave_hash', h).maybeSingle(), 'nuvem porChave') as any
+      return r ? de(r) : null
     },
     async daLicenca(l) {
-      const r = ok(await t().select('licenca_id,obra_id,repo,chave_hash,ligada_em,obra_celular').eq('licenca_id', l).limit(200), 'nuvem daLicenca') as any[]
-      return r.map((x) => ({ ...x, ligada_em: new Date(x.ligada_em) }))
+      const r = ok(await t().select(COLS).eq('licenca_id', l).limit(200), 'nuvem daLicenca') as any[]
+      return r.map(de)
     },
     async porObraCelular(l, oc) {
-      const r = ok(await t().select('licenca_id,obra_id,repo,chave_hash,ligada_em,obra_celular').eq('licenca_id', l).eq('obra_celular', oc).order('ligada_em', { ascending: false }).limit(1).maybeSingle(), 'nuvem porObraCelular') as any
-      return r ? { ...r, ligada_em: new Date(r.ligada_em) } : null
+      const r = ok(await t().select(COLS).eq('licenca_id', l).eq('obra_celular', oc).order('ligada_em', { ascending: false }).limit(1).maybeSingle(), 'nuvem porObraCelular') as any
+      return r ? de(r) : null
+    },
+    async atualizar(l, id, campos) {
+      const linha: Record<string, unknown> = { ...campos }
+      for (const k of ['minutos_em', 'aberto_ate'] as const) if (k in campos) linha[k] = campos[k] ? iso(campos[k] as Date) : null
+      const r = ok(await t().update(linha).eq('licenca_id', l).eq('obra_id', id).select('obra_id'), 'nuvem atualizar') as any[]
+      return r.length > 0
     },
   }
 }

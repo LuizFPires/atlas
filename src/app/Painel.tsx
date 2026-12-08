@@ -22,6 +22,8 @@ import type { Plano } from './ponte-claude'
 import { ConviteRevisao, GavetaRevisao, useRevisao } from './RevisaoGeral'
 import { resumoRevisao, type PonteRevisao } from './ponte-revisao'
 import type { EstadoMelhoriaLogin, PonteMelhoria } from './ponte-melhoria'
+import type { JeitoDeTrabalhar, NuvemDaObra, PonteNuvem } from './ponte-nuvem'
+import { CartaoOndeTrabalha } from './Nuvem'
 import './painel.css'
 import { localDaTela } from '../i18n/formato'
 
@@ -73,6 +75,8 @@ interface Props {
   melhoria?: PonteMelhoria
   /** "Aplicar": leva ao Pedir mudança com o texto pronto (o dono confere a prévia antes). */
   onAplicarMelhoria?: (texto: string) => void
+  /** M96 partes 6, 7 e 9: obra com a nuvem do GitHub ligada (onde trabalha, minutos, jeito de trabalhar). */
+  nuvem?: PonteNuvem
 }
 
 /** "10:05" no horário de Brasília. */
@@ -91,13 +95,22 @@ export const recadoDoErroPainel = (e: unknown) => {
 
 
 /** F09: painel da obra. O prédio, o %, o prazo e o "agora na obra"; detalhes técnicos só em "ver detalhes". */
-export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao, melhoria, onAplicarMelhoria }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
   const rev = useRevisao(revisao, obra.pasta, sondagemMs)
   const [revAberta, setRevAberta] = useState(false)
   const [revIndo, setRevIndo] = useState(false)
   const [revErro, setRevErro] = useState('')
+  const [nv, setNv] = useState<NuvemDaObra | null>(null)
+  const lerNuvem = useCallback(() => { if (nuvem?.obra) nuvem.obra(obra.pasta).then(setNv, () => undefined) }, [nuvem, obra.pasta])
+  useEffect(() => {
+    lerNuvem()
+    if (!sondagemMs || !nuvem?.obra) return
+    const id = setInterval(lerNuvem, Math.max(sondagemMs, 15_000))
+    return () => clearInterval(id)
+  }, [lerNuvem, nuvem, sondagemMs])
+  const trocarJeito = (j: JeitoDeTrabalhar) => { if (nuvem?.jeito) void nuvem.jeito(j).then(lerNuvem, () => undefined) }
   const [melh, setMelh] = useState<EstadoMelhoriaLogin | null>(null)
   useEffect(() => {
     let vivo = true
@@ -322,6 +335,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar) }} recentes={[]} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
         )}
         {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
+        {nv && <CartaoOndeTrabalha nuvem={nv} onJeito={trocarJeito} />}
         {melhoria && onAplicarMelhoria && melh?.mostrar && melh.texto && (
           <CartaoMelhoriaLogin onAplicar={() => onAplicarMelhoria(melh.texto!)} onAgoraNao={() => { setMelh(null); void melhoria.dispensarLogin(obra.pasta).catch(() => undefined) }} />
         )}
