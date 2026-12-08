@@ -17,7 +17,7 @@ Deno.serve(async (req) => {
   if (!segredo || !servico || !sk) return new Response('configuração ausente', { status: 503 })
   const { criarStoreSupabase, criarCarregarKit, criarCarregarApp, criarAppsDisponiveis, criarPrateleira, enviarCodigo } = await import('../_shared/adaptadores_supabase.ts')
   const { criarCanalPush, criarEnvioPush, criarCanalVez, criarCanalNuvem, lerAppGithub } = await import('../_shared/adaptadores_supabase.ts')
-  const { criarLoginRepresentante, criarArmazemPrototipos, criarCanalCelular, criarAtualizacao, criarInstalador, criarInstaladorMac, avisarTrocaDeEmail, enviarAvisoAtraso, enviarBoasVindas, enviarConfirmacaoDegustacao, enviarCortesia, linkInstalar, gerarCodigoEntrada, enviarCodigoEntrada } = await import('../_shared/adaptadores_supabase.ts')
+  const { criarLoginRepresentante, enviarConviteRepresentante, definirSenhaRepresentante, criarArmazemPrototipos, criarCanalCelular, criarAtualizacao, criarInstalador, criarInstaladorMac, avisarTrocaDeEmail, enviarAvisoAtraso, enviarBoasVindas, enviarConfirmacaoDegustacao, enviarCortesia, linkInstalar, gerarCodigoEntrada, enviarCodigoEntrada } = await import('../_shared/adaptadores_supabase.ts')
   const deps = { store: criarStoreSupabase(), agora: () => new Date(), enviarCodigoPorEmail: enviarCodigo, segredo, chaveAssinatura: await importarChavePrivada(sk), chavePublica: await chavePublicaDe(sk).catch(() => undefined), appsDisponiveis: criarAppsDisponiveis() }
   // Pagamento: a conta Stripe é SEMPRE do cliente. Chaves por conta (STRIPE_<ref>_SK / STRIPE_<ref>_WHSEC) vêm dos
   // segredos do Supabase, resolvidas por referência guardada em contas_gateway. Nunca uma conta central do Luiz.
@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   const { enviarCancelamento } = await import('../_shared/adaptadores_supabase.ts')
   const portal = { ...pagamento, ...cadastro, autenticarPortal, removerUsuarioAuth, gerarCodigoEntrada, enviarCodigoEntrada, enviarCancelamento }
   // Painel do admin (M7): mesma validação de JWT do portal + allowlist ATLAS_ADMIN_EMAILS (vazia = ninguém entra).
-  const admin = { ...deps, enviarCortesia, linkInstalar, autenticarPortal, criarLoginRepresentante, emailsAdmin: lerEmailsAdmin(Deno.env.get('ATLAS_ADMIN_EMAILS')) }
+  const admin = { ...deps, enviarCortesia, linkInstalar, autenticarPortal, criarLoginRepresentante, enviarConviteRepresentante, definirSenhaRepresentante, emailsAdmin: lerEmailsAdmin(Deno.env.get('ATLAS_ADMIN_EMAILS')) }
   return tratar(
     {
       deps,

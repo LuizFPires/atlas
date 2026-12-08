@@ -509,7 +509,7 @@ export class StoreMemoria implements Store {
     this.representantes.push(novo)
     return { ...novo }
   }
-  async atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida'>>) {
+  async atualizarRepresentante(id: string, set: Parameters<Store['atualizarRepresentante']>[1]) {
     const r = this.representantes.find((x) => x.id === id)
     if (!r) return null
     Object.assign(r, set)

@@ -20,6 +20,9 @@ export interface DepsAdmin extends Deps {
   linkInstalar?: (token: string, idioma?: 'en') => string
   /** M91: garante que existe um login (Supabase Auth) com este e-mail, já confirmado e SEM senha. Já existir não é erro. Falhou = lança. */
   criarLoginRepresentante?: (email: string) => Promise<void>
+  /** Convite do representante (07/12/2026): o e-mail com o link e a senha criada no aceite. */
+  enviarConviteRepresentante?: (email: string, c: { nome: string; link: string; expira_em: Date }) => Promise<void>
+  definirSenhaRepresentante?: (email: string, senha: string) => Promise<void>
 }
 
 export interface IdentidadeAdmin { auth_user_id: string; email: string }

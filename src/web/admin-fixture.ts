@@ -141,7 +141,7 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     rep('caio', 'Caio Figueiredo', 'Campinas', 'SP', 262, 77814, 76032, 22.5, 'ativo'),
     rep('helena', 'Helena Prado', 'Recife', 'PE', 97, 28809, 27621, 20, 'ativo'),
     rep('otavio', 'Otávio Nunes', 'Curitiba', 'PR', 41, 12177, 12474, 20, 'suspenso'),
-    rep('bruna', 'Bruna Teles', 'Goiânia', 'GO', 18, 5346, 5346, 20, 'desligado', { desligado_em: new Date(agora - 30 * DIA).toISOString(), percentual_saida: 20, recebe_ate: new Date(agora + 335 * DIA).toISOString() }),
+    rep('bruna', 'Bruna Teles', 'Goiânia', 'GO', 18, 5346, 5346, 20, 'desligado', { desligado_em: new Date(agora - 30 * DIA).toISOString(), percentual_saida: 20, recebe_ate: new Date(agora - 30 * DIA).toISOString() }),
   ]
   let semRep: VendaSemRepresentante[] = [
     { cliente_id: 'cli-zeca', nome: 'Mercearia do Zeca', email: 'zeca@exemplo.com.br', codigo: 'marin' },
@@ -247,16 +247,17 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     criarRepresentante(d) {
       const codigo = d.codigo.trim().toLowerCase()
       if (reps.some((r) => r.codigo === codigo)) return Promise.resolve({ ok: false as const, mensagem: 'Esse código já é de outro representante. Escolha outro.' })
-      const novo = rep(codigo, d.nome.trim(), d.cidade ?? '', d.uf ?? '', 0, 0, 0, 20, 'ativo', { email: d.email.trim().toLowerCase(), telefone: d.telefone ?? null, criado_em: new Date(agora).toISOString() })
+      const novo = rep(codigo, d.nome.trim(), d.cidade ?? '', d.uf ?? '', 0, 0, 0, 20, 'ativo', { email: d.email.trim().toLowerCase(), telefone: d.telefone ?? null, criado_em: new Date(agora).toISOString(), convite_pendente: true })
       reps = [...reps, novo]
-      return ok({ representante: novo, login_pronto: true })
+      return ok({ representante: novo, convite_enviado: true })
     },
     prepararLoginRepresentante: (id) => (reps.some((r) => r.id === id) ? ok({ login_pronto: true }) : naoAchou()),
+    reenviarConvite: (id) => (reps.some((r) => r.id === id) ? ok({ convite_enviado: true }) : naoAchou()),
     situacaoRepresentante(id, situacao) {
       const r = reps.find((x) => x.id === id)
       if (!r) return naoAchou()
       if (r.situacao === 'desligado') return Promise.resolve({ ok: false as const, mensagem: 'Esse representante já foi desligado. Para ele voltar a vender, crie um cadastro novo.' })
-      const novo: LinhaRepresentante = situacao === 'desligado' ? { ...r, situacao, desligado_em: new Date(agora).toISOString(), percentual_saida: r.faixa, recebe_ate: new Date(agora + 365 * DIA).toISOString() } : { ...r, situacao }
+      const novo: LinhaRepresentante = situacao === 'desligado' ? { ...r, situacao, desligado_em: new Date(agora).toISOString(), percentual_saida: r.faixa, recebe_ate: new Date(agora).toISOString() } : { ...r, situacao }
       reps = reps.map((x) => (x.id === id ? novo : x))
       return ok({ representante: novo })
     },

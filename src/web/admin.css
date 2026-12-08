@@ -284,3 +284,12 @@ button.ad-rank-linha:focus-visible { outline: 2px solid var(--lime); outline-off
   .crm-coluna { flex-basis: 82vw; }
   .crm-nova-atividade, .crm-duas { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Convite do representante (07/12/2026). */
+.ad-convite { max-width: 640px; }
+.ad-convite-contrato { max-height: 320px; overflow-y: auto; background: var(--bg); border: 1px solid var(--card-b); border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.6; color: var(--mute); }
+.ad-convite-contrato p { margin: 0 0 8px; }
+.ad-convite-aceite { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; cursor: pointer; }
+.ad-convite-aceite input { width: 20px; height: 20px; accent-color: var(--lime); flex: none; margin-top: 1px; }
+.ad-convite-form { display: flex; flex-direction: column; gap: 16px; }
+.ad-card--ok { border-color: var(--lime); display: flex; flex-direction: column; gap: 6px; }

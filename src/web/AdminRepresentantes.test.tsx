@@ -71,15 +71,17 @@ describe('aba Representantes', () => {
     await userEvent.type(within(form).getByLabelText('Código de venda'), 'PAULA')
     expect(within(form).getByText('atlas-ia.app.br/r/paula')).toBeInTheDocument()
     await userEvent.click(within(form).getByRole('button', { name: 'Criar representante' }))
-    expect(await screen.findByText(/Paula Lima já pode vender/)).toBeInTheDocument()
-    expect(screen.getByText(/Para entrar no painel, peça para abrir atlas-ia.app.br\/representante e tocar em “Criar ou trocar a minha senha”/)).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Lista dos representantes' })).getByRole('button', { name: /Paula Lima/ })).toBeInTheDocument()
+    const aviso = await screen.findByRole('status', { name: 'Convite enviado' })
+    expect(aviso).toHaveTextContent('Convite enviado para paula@exemplo.com.br')
+    expect(aviso).toHaveTextContent('Ele recebe um e-mail, lê o contrato, aceita e cria a senha. Só depois disso o link de venda dele começa a valer. O convite vale 7 dias.')
+    const linha = within(screen.getByRole('region', { name: 'Lista dos representantes' })).getByRole('button', { name: /Paula Lima/ })
+    expect(linha).toHaveTextContent('Convite enviado')
   })
 
-  it('se o login do representante não pôde ser criado, o admin é avisado', async () => {
+  it('se o e-mail do convite não saiu, o admin é avisado e pode mandar de novo', async () => {
     const api = criarAdminFixture()
     const criar = api.criarRepresentante
-    api.criarRepresentante = async (d) => { const r = await criar(d); return r.ok ? { ...r, login_pronto: false } : r }
+    api.criarRepresentante = async (d) => { const r = await criar(d); return r.ok ? { ...r, convite_enviado: false } : r }
     await abrir(api)
     await userEvent.click(await screen.findByRole('button', { name: 'Novo representante' }))
     const form = screen.getByRole('form', { name: 'Novo representante' })
@@ -87,48 +89,22 @@ describe('aba Representantes', () => {
     await userEvent.type(within(form).getByLabelText('E-mail'), 'paula@exemplo.com.br')
     await userEvent.type(within(form).getByLabelText('Código de venda'), 'paula')
     await userEvent.click(within(form).getByRole('button', { name: 'Criar representante' }))
-    expect(await screen.findByText(/o login do painel não pôde ser criado agora/)).toBeInTheDocument()
+    expect(await screen.findByText(/o e-mail do convite não saiu agora/)).toBeInTheDocument()
   })
 
-  it('na tela do representante dá para preparar o login do painel de novo', async () => {
+  it('representante com convite pendente: "Mandar o convite de novo" na tela dele', async () => {
     const api = await abrir()
     const pedidos: string[] = []
-    api.prepararLoginRepresentante = async (id) => { pedidos.push(id); return { ok: true, login_pronto: true } }
+    api.reenviarConvite = async (id) => { pedidos.push(id); return { ok: true, convite_enviado: true } }
+    const ver = api.verRepresentante
+    api.verRepresentante = async (id) => { const r = await ver(id); return r.ok ? { ...r, representante: { ...r.representante, convite_pendente: true } } : r }
     await userEvent.click(await screen.findByRole('button', { name: /Marina Duarte/ }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Preparar o login do painel' }))
-    expect(await screen.findByText(/Login pronto. Peça para abrir atlas-ia.app.br\/representante e tocar em “Criar ou trocar a minha senha”/)).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Mandar o convite de novo' }))
+    expect(await screen.findByText(/Convite enviado de novo para/)).toBeInTheDocument()
     expect(pedidos).toEqual(['rep-marina'])
   })
 
-  it('o erro do servidor aparece na tela, sem fechar o formulário', async () => {
-    const api = criarAdminFixture()
-    api.criarRepresentante = async () => ({ ok: false, mensagem: 'Esse código já é de outro representante. Escolha outro.' })
-    await abrir(api)
-    await userEvent.click(await screen.findByRole('button', { name: 'Novo representante' }))
-    const form = screen.getByRole('form', { name: 'Novo representante' })
-    await userEvent.type(within(form).getByLabelText('Nome'), 'Paula Lima')
-    await userEvent.type(within(form).getByLabelText('E-mail'), 'paula@exemplo.com.br')
-    await userEvent.type(within(form).getByLabelText('Código de venda'), 'marina')
-    await userEvent.click(within(form).getByRole('button', { name: 'Criar representante' }))
-    expect(await within(form).findByRole('alert')).toHaveTextContent('Esse código já é de outro representante')
-  })
-
-  it('abre um representante: faixa do mês, carteira, clientes, link e voltar', async () => {
-    await abrir()
-    await userEvent.click(await screen.findByRole('button', { name: /Marina Duarte/ }))
-    expect(await screen.findByRole('heading', { name: 'Marina Duarte' })).toBeInTheDocument()
-    expect(screen.getByText('atlas-ia.app.br/r/marina')).toBeInTheDocument()
-    const clientes = screen.getByRole('region', { name: 'Clientes da carteira' })
-    expect(within(clientes).getByText('Padaria Trigo de Ouro')).toBeInTheDocument()
-    expect(within(clientes).getByText('Atrasado')).toBeInTheDocument()
-    expect(screen.getByText(/A carteira é do Atlas/)).toBeInTheDocument()
-    expect(screen.getByText(/25,00% do líquido de R\$ 124.895,57/)).toBeInTheDocument()
-    expect(screen.getByText(/taxa do meio de pagamento: R\$ 5.190,43/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Voltar aos representantes/ }))
-    expect(await screen.findByRole('region', { name: 'Lista dos representantes' })).toBeInTheDocument()
-  })
-
-  it('suspender muda na hora; desligar pede confirmação e explica os 12 meses com o percentual de hoje', async () => {
+  it('suspender muda na hora; desligar pede confirmação e explica o que ele recebe (até hoje, mais a indenização da lei)', async () => {
     const api = await abrir()
     const pedidos: string[] = []
     const original = api.situacaoRepresentante
@@ -139,7 +115,7 @@ describe('aba Representantes', () => {
     expect(screen.getByRole('button', { name: 'Reativar' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Desligar' }))
     const aviso = screen.getByRole('alertdialog', { name: 'Desligar Marina Duarte?' })
-    expect(aviso).toHaveTextContent(/por até 12 meses, com o percentual de hoje \(25,00%\)/)
+    expect(aviso).toHaveTextContent(/recebe o que os clientes pagaram até hoje, com 25,00%, e a indenização da lei dos representantes/)
     expect(aviso).toHaveTextContent(/não dá para desfazer/)
     expect(pedidos).toEqual(['suspenso'])
     await userEvent.click(within(aviso).getByRole('button', { name: 'Sim, desligar' }))

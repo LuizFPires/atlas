@@ -207,17 +207,21 @@ describe('admin: um representante, ligar à mão, suspender e desligar', () => {
     expect((await m.post('/admin/representantes/situacao', { id: representante.id, situacao: 'ativo' })).representante.situacao).toBe('ativo')
     const d = await m.post('/admin/representantes/situacao', { id: representante.id, situacao: 'desligado' })
     expect(d.representante).toMatchObject({ situacao: 'desligado', percentual_saida: 25, faixa: 25 })
-    expect(d.representante.recebe_ate).toBe('2027-11-18T12:00:00.000Z')
+    expect(d.representante.recebe_ate).toBe(m.store.representantes[0].desligado_em!.toISOString()) // 07/12/2026: só até o dia da saída
     const volta = await m.bruto('/admin/representantes/situacao', { id: representante.id, situacao: 'ativo' })
     expect(volta.status).toBe(409)
     expect(m.store.representantes[0].situacao).toBe('desligado')
   })
-  it('desligado segue recebendo com o percentual da saída por 12 meses; depois disso, zero', async () => {
+  // Luiz (07/12/2026): o contrato fica só com a indenização da Lei 4.886/65; sem participação depois da saída.
+  it('desligado recebe só o que os clientes pagaram até o dia da saída, com o percentual da saída; depois, zero', async () => {
     const m = await montar()
     const { representante } = await m.post('/admin/representantes/criar', MARINA)
     Object.assign(m.store.clientes[0], { representante_id: representante.id })
-    Object.assign(m.store.representantes[0], { situacao: 'desligado', desligado_em: new Date('2026-06-01T12:00:00Z'), percentual_saida: 30 })
+    const hora = 3600_000
+    Object.assign(m.store.representantes[0], { situacao: 'desligado', desligado_em: new Date(m.deps.agora().getTime() + hora), percentual_saida: 30 })
     expect((await m.post('/admin/representantes')).representantes[0]).toMatchObject({ faixa: 30, recebe_mes: 1440 })
+    Object.assign(m.store.representantes[0], { desligado_em: new Date(m.deps.agora().getTime() - hora) })
+    expect((await m.post('/admin/representantes')).representantes[0]).toMatchObject({ recebe_mes: 0 })
     Object.assign(m.store.representantes[0], { desligado_em: new Date('2025-11-01T12:00:00Z') })
     expect((await m.post('/admin/representantes')).representantes[0]).toMatchObject({ faixa: 0, recebe_mes: 0 })
   })

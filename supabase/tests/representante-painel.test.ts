@@ -26,19 +26,13 @@ async function montar() {
   return { ...m, bruto, post, criar, logins, falharLogin }
 }
 
-describe('criar o representante já prepara o login dele', () => {
-  it('o servidor cria o login (sem senha) com o e-mail do representante e avisa que está pronto', async () => {
+describe('criar o representante manda o convite (07/12/2026): o login nasce no aceite do contrato', () => {
+  it('criar não cria mais o login sem senha; o representante é criado mesmo se o e-mail do convite não sair', async () => {
     const m = await montar()
     const r = await m.post('/admin/representantes/criar', MARINA, JWT_LUIZ)
-    expect(m.logins).toEqual(['marina@exemplo.com.br'])
-    expect(r.login_pronto).toBe(true)
-  })
-  it('se o login não pôde ser criado, o representante é criado do mesmo jeito e o admin fica sabendo', async () => {
-    const m = await montar()
-    m.falharLogin.agora = true
-    const r = await m.post('/admin/representantes/criar', MARINA, JWT_LUIZ)
-    expect(r.representante.codigo).toBe('marina')
-    expect(r.login_pronto).toBe(false)
+    expect(m.logins).toEqual([])
+    expect(r.representante).toMatchObject({ codigo: 'marina', convite_pendente: true })
+    expect(r.convite_enviado).toBe(false) // este teste não liga o envio de e-mail
     expect(m.store.representantes).toHaveLength(1)
   })
 })

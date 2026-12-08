@@ -39,6 +39,7 @@ export function Representantes({ api }: { api: AdminApi }) {
   const [criando, setCriando] = useState(false)
   const [aviso, setAviso] = useState('')
   const [busca, setBusca] = useState('')
+  const [convite, setConvite] = useState<{ email: string } | null>(null)
 
   const aplicar = useCallback((r: Awaited<ReturnType<AdminApi['representantes']>>) => {
     if (r.ok) { setPainel({ representantes: r.representantes, resumo: r.resumo, sem_representante: r.sem_representante }); setErro('') } else setErro(r.mensagem)
@@ -73,7 +74,13 @@ export function Representantes({ api }: { api: AdminApi }) {
             <button type="button" className="ad-botao ad-botao--lime" onClick={() => { setCriando(true); setAviso('') }}>Novo representante</button>
             {aviso && <span role="status" className="ad-mute">{aviso}</span>}
           </div>
-          {criando && <NovoRepresentante api={api} onFechar={() => setCriando(false)} onCriado={(novo, loginPronto) => { setCriando(false); setAviso(`${novo.nome} já pode vender. Link de venda: ${semHttps(novo.link)}. ${loginPronto ? 'Para entrar no painel, peça para abrir atlas-ia.app.br/representante e tocar em “Criar ou trocar a minha senha”.' : 'Atenção: o login do painel não pôde ser criado agora. O link de venda já funciona. Para o painel, abra este representante na lista e toque em “Preparar o login do painel”.'}`); void carregar() }} />}
+          {criando && <NovoRepresentante api={api} onFechar={() => setCriando(false)} onCriado={(novo, enviado) => { setCriando(false); setConvite(enviado ? { email: novo.email } : null); setAviso(enviado ? '' : `${novo.nome} foi criado, mas o e-mail do convite não saiu agora. Abra ${novo.nome} na lista e toque em “Mandar o convite de novo”.`); void carregar() }} />}
+          {convite && (
+            <section className="ad-card ad-card--ok" role="status" aria-label="Convite enviado">
+              <b>Convite enviado para {convite.email}</b>
+              <span className="ad-mute">Ele recebe um e-mail, lê o contrato, aceita e cria a senha. Só depois disso o link de venda dele começa a valer. O convite vale 7 dias.</span>
+            </section>
+          )}
 
           {painel.sem_representante.length > 0 && (
             <SemRepresentante api={api} vendas={painel.sem_representante} ativos={ativos} onMudou={carregar} />
@@ -103,7 +110,7 @@ export function Representantes({ api }: { api: AdminApi }) {
                 <span className="ad-dir ad-num">{reais(x.faturou_mes)}</span>
                 <span className="ad-dir ad-num">{pct(x.faixa)}</span>
                 <span className="ad-dir ad-num">{reais(x.recebe_mes)}</span>
-                <span className="ad-dir"><span className={`ad-st ${SITUACAO[x.situacao].classe}`}>{SITUACAO[x.situacao].texto}</span></span>
+                <span className="ad-dir">{x.convite_pendente && x.situacao !== 'desligado' ? <span className="ad-st ad-st--aviso">Convite enviado</span> : <span className={`ad-st ${SITUACAO[x.situacao].classe}`}>{SITUACAO[x.situacao].texto}</span>}</span>
               </button>
             ))}
             <p className="ad-mute2">A faixa de cada mês é a que a carteira fechou no mês anterior. No primeiro mês do representante, é 20,00%. O faturamento bruto define a faixa; o percentual é aplicado sobre o líquido (o que os clientes pagaram, menos a taxa do meio de pagamento e as devoluções). Toque em um representante para ver a carteira, suspender ou desligar.</p>
@@ -114,7 +121,7 @@ export function Representantes({ api }: { api: AdminApi }) {
   )
 }
 
-function NovoRepresentante({ api, onFechar, onCriado }: { api: AdminApi; onFechar: () => void; onCriado: (r: LinhaRepresentante, loginPronto: boolean) => void }) {
+function NovoRepresentante({ api, onFechar, onCriado }: { api: AdminApi; onFechar: () => void; onCriado: (r: LinhaRepresentante, conviteEnviado: boolean) => void }) {
   const [d, setD] = useState({ nome: '', email: '', telefone: '', cidade: '', uf: '', codigo: '' })
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -125,7 +132,7 @@ function NovoRepresentante({ api, onFechar, onCriado }: { api: AdminApi; onFecha
     setEnviando(true)
     const r = await api.criarRepresentante({ nome: d.nome, email: d.email, telefone: d.telefone || undefined, cidade: d.cidade || undefined, uf: d.uf || undefined, codigo: d.codigo })
     setEnviando(false)
-    if (r.ok) onCriado(r.representante, r.login_pronto !== false)
+    if (r.ok) onCriado(r.representante, r.convite_enviado !== false)
     else setErro(r.mensagem)
   }
   return (
@@ -193,10 +200,10 @@ function UmRepresentante({ api, id, onVoltar }: { api: AdminApi; id: string; onV
   const [email, setEmail] = useState('')
   const [aviso, setAviso] = useState('')
   const [avisoLogin, setAvisoLogin] = useState('')
-  const prepararLogin = async () => {
-    const r = await api.prepararLoginRepresentante(id)
+  const reenviar = async () => {
+    const r = await api.reenviarConvite(id)
     if (!r.ok) { setAvisoLogin(r.mensagem); return }
-    setAvisoLogin(r.login_pronto ? 'Login pronto. Peça para abrir atlas-ia.app.br/representante e tocar em “Criar ou trocar a minha senha”.' : 'Não deu para criar o login agora. Tente de novo daqui a alguns minutos.')
+    setAvisoLogin(r.convite_enviado ? `Convite enviado de novo para ${rep?.email ?? 'o e-mail dele'}. O anterior parou de valer.` : 'O e-mail não saiu agora. Tente de novo daqui a alguns minutos.')
   }
 
   const aplicar = useCallback((r: Awaited<ReturnType<AdminApi['verRepresentante']>>) => {
@@ -236,7 +243,7 @@ function UmRepresentante({ api, id, onVoltar }: { api: AdminApi; id: string; onV
             <span className={`ad-st ${SITUACAO[rep.situacao].classe}`}>{SITUACAO[rep.situacao].texto}</span>
           </div>
           <div className="ad-kpis" role="group" aria-label="Carteira do representante">
-            <div className="ad-kpi"><span className="ad-kpi-nome">Faixa deste mês</span><span className="ad-kpi-v">{pct(rep.faixa)}</span><span className="ad-mute2">{rep.situacao === 'desligado' ? (rep.faixa > 0 ? `percentual do dia da saída, até ${dia(rep.recebe_ate)}` : 'os 12 meses depois da saída já passaram') : `a carteira fechou o mês anterior com ${reais(rep.fechou_mes_anterior)}`}</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">Faixa deste mês</span><span className="ad-kpi-v">{pct(rep.faixa)}</span><span className="ad-mute2">{rep.situacao === 'desligado' ? (rep.faixa > 0 ? `percentual do dia da saída, sobre o que foi pago até ${dia(rep.recebe_ate)}` : 'não recebe mais: a parceria terminou') : `a carteira fechou o mês anterior com ${reais(rep.fechou_mes_anterior)}`}</span></div>
             <div className="ad-kpi"><span className="ad-kpi-nome">Clientes na carteira</span><span className="ad-kpi-v">{rep.clientes.toLocaleString('pt-BR')}</span><span className="ad-mute2">representante desde {dia(rep.criado_em)}</span></div>
             <div className="ad-kpi"><span className="ad-kpi-nome">Faturou no mês</span><span className="ad-kpi-v">{reais(rep.faturou_mes)}</span><span className="ad-mute2">taxa do meio de pagamento: {reais(rep.taxa_mes)}</span></div>
             <div className="ad-kpi"><span className="ad-kpi-nome">Recebe no mês</span><span className="ad-kpi-v">{reais(rep.recebe_mes)}</span><span className="ad-mute2">{pct(rep.faixa)} do líquido de {reais(rep.liquido_mes)}</span></div>
@@ -258,11 +265,13 @@ function UmRepresentante({ api, id, onVoltar }: { api: AdminApi; id: string; onV
 
           <section className="ad-card" aria-label="Painel do representante">
             <span className="ad-rotulo">PAINEL DO REPRESENTANTE</span>
-            <p className="ad-p">Ele entra em <span className="ad-num">atlas-ia.app.br/representante</span> com o e-mail {rep.email} e a senha que ele mesmo cria. No primeiro acesso, ele toca em “Criar ou trocar a minha senha”.</p>
-            <div className="ad-linha">
-              <button type="button" className="ad-botao" onClick={() => void prepararLogin()}>Preparar o login do painel</button>
-              <span className="ad-mute2">Use se ele disser que o e-mail de criar a senha não chegou. Não muda a senha de ninguém.</span>
-            </div>
+            {rep.convite_pendente && rep.situacao !== 'desligado' ? <>
+              <p className="ad-p">O convite foi para {rep.email}. Ele ainda não aceitou o contrato: até lá, o link de venda não leva vendas para a carteira dele.</p>
+              <div className="ad-linha">
+                <button type="button" className="ad-botao" onClick={() => void reenviar()}>Mandar o convite de novo</button>
+                <span className="ad-mute2">Use se o e-mail não chegou ou o convite venceu (vale 7 dias). O anterior para de valer.</span>
+              </div>
+            </> : <p className="ad-p">Ele entra em <span className="ad-num">atlas-ia.app.br/login</span> com o e-mail {rep.email} e a senha que criou ao aceitar o contrato.</p>}
             {avisoLogin && <p role="status" className="ad-p">{avisoLogin}</p>}
           </section>
 
@@ -284,7 +293,7 @@ function UmRepresentante({ api, id, onVoltar }: { api: AdminApi; id: string; onV
           {rep.situacao === 'desligado' ? (
             <section className="ad-card" aria-label="Parceria encerrada">
               <span className="ad-rotulo">PARCERIA ENCERRADA</span>
-              <p className="ad-p">Desligado em {dia(rep.desligado_em)}. Segue recebendo pelos clientes que trouxe até {dia(rep.recebe_ate)}, com {pct(rep.percentual_saida ?? rep.faixa)}.</p>
+              <p className="ad-p">Desligado em {dia(rep.desligado_em)}. Recebe o que os clientes pagaram até esse dia, com {pct(rep.percentual_saida ?? rep.faixa)}. A indenização da lei dos representantes (quando couber) é paga à parte.</p>
             </section>
           ) : (
             <section className="ad-card" aria-label="Se der problema">
@@ -302,7 +311,7 @@ function UmRepresentante({ api, id, onVoltar }: { api: AdminApi; id: string; onV
               {confirmando && (
                 <div role="alertdialog" aria-label={`Desligar ${rep.nome}?`} className="ad-rep-confirma">
                   <b>Desligar {rep.nome}?</b>
-                  <p className="ad-p">A parceria termina agora. Ele para de receber vendas novas e segue recebendo pelos clientes que trouxe por até 12 meses, com o percentual de hoje ({pct(rep.faixa)}). Isso não dá para desfazer: para voltar a vender, seria um cadastro novo.</p>
+                  <p className="ad-p">A parceria termina agora. Ele recebe o que os clientes pagaram até hoje, com {pct(rep.faixa)}, e a indenização da lei dos representantes quando o desligamento não é por justa causa (1/12 de tudo o que ele recebeu, paga à parte). Confira o aviso de 30 dias do contrato. Isso não dá para desfazer: para voltar a vender, seria um cadastro novo.</p>
                   <div className="ad-linha">
                     <button type="button" className="ad-botao ad-botao--aviso" onClick={() => void mudar('desligado')}>Sim, desligar</button>
                     <button type="button" className="ad-botao" onClick={() => setConfirmando(false)}>Não desligar</button>
