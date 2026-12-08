@@ -5641,5 +5641,10 @@
 "Na página do GitHub: deixe \"All repositories\" marcado e clique no botão verde Install. Depois volte aqui: o Atlas confere sozinho.": "On the GitHub page: leave \"All repositories\" checked and click the green Install button. Then come back here: Atlas checks on its own.",
 "3. Você não faz nada: o Atlas faz sozinho em cada obra. A chave não fica em arquivo nem com o Atlas.": "3. Nothing for you to do: Atlas does it on its own for each project. The key is not kept in a file or with Atlas.",
 "≈ {0} h de trabalho": "≈ {0} h of work",
-"No {0} seria cerca de {1} h.": "On {0} it would be about {1} h."
+"No {0} seria cerca de {1} h.": "On {0} it would be about {1} h.",
+"Cobrança": "Billing",
+"Começa sem cobrança: o sistema vai ao ar de graça para você testar com a sua equipe.": "Starts without billing: the system goes live for free so you can test it with your team.",
+"Quando estiver pronto para vender, ligue a cobrança e coloque no ar de novo. O dinheiro cai numa conta sua: o Asaas (brasileiro, com Pix, recomendado) ou o Stripe.": "When you are ready to sell, turn billing on and go live again. The money lands in an account of yours: Asaas (Brazilian, with Pix, recommended) or Stripe.",
+"Ligar a cobrança agora (Asaas) →": "Turn billing on now (Asaas) →",
+"A sua organização do Supabase é paga: este sistema cria mais 1 banco nela (o Supabase pode cobrar por banco ativo, conforme o seu plano).": "Your Supabase organization is on a paid plan: this system creates 1 more database in it (Supabase may charge per active database, depending on your plan)."
 }

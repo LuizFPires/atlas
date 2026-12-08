@@ -571,7 +571,11 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       try { vapid = (await avisos.preparar(pasta, ref, token)).publica; contar(e, 'Avisos no celular ligados.') } catch { e.avisos.push('Os avisos no celular não ficaram prontos agora. O sistema está no ar; o Atlas tenta de novo na próxima publicação.') }
     }
     // Pagamento na conta do cliente (30/11/2026): webhook e segredos. Sem isso a cobrança não confirma: aqui o erro PARA.
-    if (pagamento && obraTemPagamento(cwd)) {
+    let cobrancaLigada = false
+    if (pagamento && obraTemPagamento(cwd)) { try { cobrancaLigada = (await pagamento.situacao()).ligado === true } catch { cobrancaLigada = false } }
+    if (pagamento && obraTemPagamento(cwd) && !cobrancaLigada) {
+      e.avisos.push('Está no ar sem cobrança (fase de teste): todo mundo usa de graça. Quando quiser cobrar, é só tocar em Colocar no ar de novo: lá aparece Ligar a cobrança (a conta onde o dinheiro cai, Asaas ou Stripe).')
+    } else if (pagamento && obraTemPagamento(cwd)) {
       sub(e, 'Ligando os pagamentos na sua conta', { pct: 98 })
       let r
       try { r = await pagamento.preparar(pasta, ref, token) } catch (err) {
@@ -876,8 +880,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       else if (veio === 'diferente') e.avisos.push('A versão deste computador está diferente da que está no GitHub. Publiquei a deste computador; se faltar alguma mudança, toque em Falar com o Atlas.')
       // Obra com robô e o Fly.io ainda não ligado: só o "Colocar no ar" espera (nada sobe pela metade).
       if (ondeRobo(cwdDe(pasta)) && !(fly && (await flyLigado()))) throw Object.assign(new Error('fly-desligado'), { passo: 'robo' })
-      // Obra que cobra e a conta de pagamento (Stripe ou Asaas) ainda não ligada: idem.
-      if (pagamento && obraTemPagamento(cwdDe(pasta)) && !(await pagamento.situacao()).ligado) throw Object.assign(new Error('pagamento-desligado'), { passo: 'banco' })
+      // Obra que cobra e a conta de pagamento ainda não ligada (Luiz, 08/12/2026): NÃO trava. Todo sistema começa grátis, na fase de
+      // teste com a equipe; a cobrança se liga depois (passoBanco avisa como).
       if (!pularVistoria) {
         marca('vistoria', 'agora')
         sub(e, 'Procurando chaves secretas nos arquivos', { costume: [2, 20] })
@@ -1068,11 +1072,20 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       const bancoNovo = !lerRegistro(pasta).ref
       if (!contaLigada || !bancoNovo) return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos: null, ...robo }
       let bancosAtivos = null
+      // 08/12/2026: o banco nasce na 1ª organização (a mesma escolha de passoBanco). Se ela é paga, não há limite de 2 grátis.
+      let org = null
+      let supabasePago = null
+      try {
+        const orgs = await apiSupabase('GET', '/v1/organizations', null, token)
+        org = Array.isArray(orgs) ? orgs.find((o) => o && typeof o.slug === 'string') || orgs.find((o) => o && typeof o.id === 'string') || null : null
+        if (org) { const d = await apiSupabase('GET', `/v1/organizations/${encodeURIComponent(org.slug || org.id)}`, null, token); if (d && typeof d.plan === 'string') supabasePago = d.plan !== 'free' }
+      } catch { org = null; supabasePago = null }
       try {
         const lista = await apiSupabase('GET', '/v1/projects', null, token)
-        if (Array.isArray(lista)) bancosAtivos = lista.filter((p) => p && typeof p.status === 'string' && !/INACTIVE|PAUS|REMOVED|GOING_DOWN|FAILED/.test(p.status)).length
+        const daOrg = (p) => !org || ![p.organization_id, p.organization_slug].some((x) => typeof x === 'string') || [p.organization_id, p.organization_slug].includes(org.slug) || [p.organization_id, p.organization_slug].includes(org.id)
+        if (Array.isArray(lista)) bancosAtivos = lista.filter((p) => p && typeof p.status === 'string' && !/INACTIVE|PAUS|REMOVED|GOING_DOWN|FAILED/.test(p.status) && daOrg(p)).length
       } catch { bancosAtivos = null }
-      return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos, ...robo }
+      return { precisaBanco: true, bancoNovo, contaLigada, bancosAtivos, ...(supabasePago !== null ? { supabasePago } : {}), ...robo }
     },
     /** Resend verificado: liga os e-mails do sistema desta obra (já publicada). */
     async ligarEmails(pasta) {

@@ -1178,3 +1178,18 @@ tela: sem tela nova (ajuste na Curva S, no prazo do painel e no rodapé)
 - [x] 6. Autorizar o Claude na nuvem: o `claude setup-token` roda num terminal invisível (node-pty), porque sem terminal ele não mostra a chave; o instalador de teste confere o terminal no Windows de verdade
 
 Notas: Pedido do Luiz (08/12/2026, 15h13): "como a curva S planeja terminar lá na frente e depois a projeção muda tanto o prazo?". Causa: o previsto era calculado uma vez com 1 dia de calendário a cada 4 etapas e sempre com a conta do Pro; a FIO (7 etapas, Max) ganhou 48 h de previsto contra ~25 min por etapa de verdade. DECISÃO MINHA (para o Luiz conferir): os valores-padrão de 45/30/90 min por etapa (já com as pausas esperadas da cota) e refazer o previsto das obras antigas uma vez. Versão no rodapé: pedido do Luiz (08/12/2026, 15h14). Item 5: "sim" do Luiz (08/12/2026, 15h59). DIVERGÊNCIA DO PROTÓTIPO (decisão do Luiz): a tela F08 do protótipo mostra "≈ 2 dias"; o app passou para horas de trabalho.
+
+## Milestone 102 — Colocar no ar sem cobrança e ligar a cobrança depois
+peso: 1
+spec: SPEC.md
+tela: sem tela nova (card "Cobrança" no Colocar no ar)
+- [x] 1. Obra que cobra e a conta de pagamento não ligada: vai ao ar sem cobrança (fase de teste), com o aviso de como ligar depois; não trava mais
+- [x] 2. Colocar no ar mostra o card "Cobrança": "Começa sem cobrança… quando estiver pronto para vender, ligue a cobrança e coloque no ar de novo", com Asaas (recomendado) ou Stripe
+- [x] 3. Celular: deixa de dizer que falta a conta de pagamento antes de colocar no ar
+- [x] 4. Skill pagamento-cliente: sem PAGAMENTO_GATEWAY a obra funciona liberada para todos (regra fixa `cobrancaLigada()`, com teste dos dois casos)
+- [x] 6. Supabase com organização paga: o Colocar no ar não avisa mais "limite grátis de 2" (conta só os bancos da organização que recebe o banco e diz que ela é paga)
+- [x] 7. Botões mais caprichados: os dois botões da cobrança do mesmo tamanho e forma; na Ajuda, "Tirar print da tela" e "Anexar imagem" numa linha só, com as dicas embaixo
+- [ ] 5. O FIO (obra do Luiz) segue a regra do item 4 quando a cobrança for ligada (hoje ele ainda não tem cobrança no código: a tabela de assinaturas existe, sem gateway)
+
+Notas: Pedido do Luiz (08/12/2026, 17h40): "todo o sistema do Atlas vai seguir um fluxo natural de começar 100% grátis… a gente tem que poder finalizar o sistema, publicá-lo, e aí o usuário escolhe se quer liberar sem cobrança e depois, pelo próprio Atlas, acopla a cobrança". Veio da trava do FIO ("não tinha cadastrado o sistema de pagamento"). Itens 6 e 7: prints do Luiz (08/12/2026, 19h01): "melhorar o design desses botões / textos" e o aviso de 20 bancos ativos.
+

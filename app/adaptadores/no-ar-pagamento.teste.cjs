@@ -43,16 +43,17 @@ const pagFalso = ({ ligado = true, teste = false, falha = null } = {}) => {
   return { chamadas, situacao: async () => ({ ligado, gateway: ligado ? 'asaas' : null, teste }), preparar: async (pasta, ref) => { chamadas.push({ pasta, ref }); if (falha) throw new Error(falha); return { gateway: 'asaas', teste } } }
 }
 
-test('obra que cobra e a conta de pagamento não ligada: só o "Colocar no ar" espera, nada sobe', async () => {
+// Luiz, 08/12/2026: "colocar no ar sem cobrança e depois o usuário liga quando quiser a cobrança".
+test('obra que cobra e a conta de pagamento não ligada: vai ao ar sem cobrança (fase de teste) e diz como ligar depois', async () => {
   const { raiz } = obra()
   const pag = pagFalso({ ligado: false })
-  const { d, vercel } = deps(pag)
-  const n = criarNoAr({ raiz, ...d })
+  const n = criarNoAr({ raiz, ...deps(pag).d })
   await n.iniciar('agenda', 'agenda-ze')
   await n._esperar('agenda')
-  assert.deepEqual(n.estado('agenda').erro, { passo: 'banco', motivo: 'pagamento-desligado' })
-  assert.equal(vercel.length, 0)
+  const e = n.estado('agenda')
+  assert.equal(e.fase, 'noar', JSON.stringify(e.erro))
   assert.equal(pag.chamadas.length, 0)
+  assert.ok(e.avisos.some((a) => /sem cobrança/.test(a) && /Ligar a cobrança/.test(a)))
 })
 
 test('obra que cobra com a conta ligada: liga os pagamentos no banco pronto; em modo de teste, avisa', async () => {
