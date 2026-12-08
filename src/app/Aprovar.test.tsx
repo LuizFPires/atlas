@@ -4,6 +4,7 @@ import { TemaProvider } from '../tema/tema'
 import { Aprovar, textoCota, textoDias } from './Aprovar'
 import { criarClaudeFixture, type PonteClaude } from './ponte-claude'
 import { ARQUIVO_MODO, construcaoIndisponivel, criarConstrucaoFixture, criarModoObraFixture, lerModoDoTexto, paraRecomendado, serializarModo, type PonteConstrucao, type PonteModoObra } from './ponte-construcao'
+import { criarNuvemFixture } from './ponte-nuvem'
 
 const obra = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda-da-barbearia-do-ze' }
 const montar = (construcao: PonteConstrucao = criarConstrucaoFixture(), claude: PonteClaude = criarClaudeFixture({ conectado: true, plano: 'pro' }), modos: PonteModoObra = criarModoObraFixture()) => {
@@ -358,4 +359,29 @@ test('Atlas antigo (sem a função de mudar o plano): o botão não aparece', as
   montar({ ...c, replanejar: undefined })
   await screen.findByText('Base e login')
   expect(screen.queryByRole('button', { name: 'Quero mudar algo' })).not.toBeInTheDocument()
+})
+
+// Luiz, 08/12/2026 (14h11): "e a função de rodar com o notebook desligado? essa tela tem que considerar essa opção".
+test('antes de começar: sem a nuvem, oferece trabalhar com o notebook desligado', async () => {
+  const user = userEvent.setup()
+  const onLigarNuvem = vi.fn()
+  const tampa = { ajustada: vi.fn(async () => false), ajustar: vi.fn(async () => ({ ok: true as const })) }
+  render(<TemaProvider><Aprovar obra={obra} construcao={criarConstrucaoFixture()} claude={criarClaudeFixture({ conectado: true, plano: 'pro' })} modos={criarModoObraFixture()} onVoltar={() => {}} tampa={tampa} nuvem={criarNuvemFixture()} onLigarNuvem={onLigarNuvem} /></TemaProvider>)
+  await screen.findByText('Base e login')
+  await user.click(screen.getByRole('button', { name: 'Começar a obra' }))
+  const d = await screen.findByRole('dialog', { name: /O seu notebook é o canteiro/ })
+  expect(await within(d).findByText(/Quer que a obra ande com o notebook desligado\?/)).toBeInTheDocument()
+  await user.click(within(d).getByRole('button', { name: 'Trabalhar com o notebook desligado' }))
+  expect(onLigarNuvem).toHaveBeenCalled()
+})
+
+test('antes de começar: com a nuvem ligada, diz que a obra segue na nuvem quando o notebook desliga', async () => {
+  const user = userEvent.setup()
+  const tampa = { ajustada: vi.fn(async () => false), ajustar: vi.fn(async () => ({ ok: true as const })) }
+  render(<TemaProvider><Aprovar obra={obra} construcao={criarConstrucaoFixture()} claude={criarClaudeFixture({ conectado: true, plano: 'pro' })} modos={criarModoObraFixture()} onVoltar={() => {}} tampa={tampa} nuvem={criarNuvemFixture({ escolha: 'nuvem', ligada: true, claudeAutorizado: true })} onLigarNuvem={() => {}} /></TemaProvider>)
+  await screen.findByText('Base e login')
+  await user.click(screen.getByRole('button', { name: 'Começar a obra' }))
+  const d = await screen.findByRole('dialog', { name: /a obra segue na nuvem/ })
+  expect(within(d).getByText(/Desligou\? A obra segue na nuvem/)).toBeInTheDocument()
+  expect(within(d).queryByRole('button', { name: 'Trabalhar com o notebook desligado' })).toBeNull()
 })
