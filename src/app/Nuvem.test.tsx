@@ -56,3 +56,19 @@ test('sem a nuvem disponível ainda (servidor sem o app): avisa com calma e deix
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   await waitFor(() => expect(onConcluir).toHaveBeenCalled())
 })
+
+// Luiz, 08/12/2026 (15h40): "temos que ser mais didáticos… para o usuário não ter dúvida do que fazer".
+test('cada passo diz o que fazer na página que abre, enquanto o Atlas espera', async () => {
+  let soltarClaude = () => {}, soltarGithub = () => {}
+  const fx = criarNuvemFixture()
+  const nuvem: PonteNuvem = { ...fx, autorizarClaude: () => new Promise((r) => { soltarClaude = () => r(true) }), instalarApp: () => new Promise((r) => { soltarGithub = () => r(undefined as never) }) }
+  montar(nuvem)
+  expect(await screen.findByText(/1\. Abre o site do Claude: você entra na sua conta e clica em Autorizar/)).toBeInTheDocument()
+  expect(screen.getByText(/2\. Abre o GitHub: deixe "All repositories" marcado e clique no botão verde Install/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Autorizar o Claude na nuvem' }))
+  expect(await screen.findByText('No navegador: entre na sua conta do Claude e clique em Autorizar. Depois volte aqui: o Atlas percebe sozinho.')).toBeInTheDocument()
+  soltarClaude()
+  await userEvent.click(await screen.findByRole('button', { name: 'Liberar o Atlas no seu GitHub' }))
+  expect(await screen.findByText('Na página do GitHub: deixe "All repositories" marcado e clique no botão verde Install. Depois volte aqui: o Atlas confere sozinho.')).toBeInTheDocument()
+  soltarGithub()
+})

@@ -23,10 +23,26 @@ const TOKEN_RE = /sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,400}/
 const PARTE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,99})$/
 const repoValido = (r) => typeof r === 'string' && r.split('/').length === 2 && r.split('/').every((x) => PARTE.test(x) && !x.includes('..'))
 
+/**
+ * A chave do Claude na saída do `claude setup-token`. Sem terminal (08/12/2026, notebook do Luiz) o Claude Code desenha a tela com
+ * cores e quebra a chave na largura da janela: tira as cores e, enquanto a linha anterior veio cheia (60+ letras), junta a
+ * seguinte se ela for só pedaço de chave. Para na linha em branco (o texto que vem depois, "Store this token…", também é letra).
+ */
 function tokenDaSaida(saida) {
   if (typeof saida !== 'string') return null
-  const m = saida.match(TOKEN_RE)
-  return m ? m[0] : null
+  const limpo = saida.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '').replace(/\r/g, '')
+  const i = limpo.search(/sk-ant-oat\d{2}-/)
+  if (i < 0) return null
+  const linhas = limpo.slice(i).split('\n')
+  let t = ''
+  for (const [k, l] of linhas.entries()) {
+    const parte = k === 0 ? (l.match(/^[A-Za-z0-9_-]+/) || [''])[0] : l.trim()
+    if (k > 0 && (!parte || !/^[A-Za-z0-9_-]+$/.test(parte) || linhas[k - 1].trimEnd().length < 60)) break // só linha cheia quebra
+    t += parte
+    if (k === 0 && parte.length < l.trimEnd().length) break // a chave acabou no meio da linha
+  }
+  const m = t.match(TOKEN_RE)
+  return m && m[0] === t ? t : null
 }
 
 /** deps: { dados (pasta <userData>\nuvem), cofre, rodarClaude(args, opções), rodarGh(args, { entrada }), chamar(rota, corpo) (servidor do Atlas), agora } */
@@ -106,7 +122,10 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarGh, chamar, api = process.
     /** O dono autoriza o Claude no navegador (login oficial do Claude Code). true = a chave está no cofre. */
     async autorizarClaude() {
       let token = null
-      try { const r = await rodarClaude(['setup-token'], { timeoutMs: 10 * 60_000, maxSaida: 200_000 }); token = r && r.codigo === 0 ? tokenDaSaida(r.saida) : null } catch { token = null }
+      // Sem terminal o Claude Code pode mostrar a chave e ficar parado esperando uma tecla: `pronto` diz quando a chave já apareceu
+      // inteira (linha em branco depois dela) e o Atlas encerra o programa e segue com o que leu.
+      const pronto = (saida) => !!tokenDaSaida(saida) && /sk-ant-oat\d{2}-[\s\S]*\n[ \t]*\n/.test(String(saida).replace(/\r/g, ''))
+      try { const r = await rodarClaude(['setup-token'], { timeoutMs: 10 * 60_000, maxSaida: 200_000, pronto }); token = r && (r.codigo === 0 || r.parado) ? tokenDaSaida(r.saida) : null } catch { token = null }
       if (!token) throw new Error('nuvem-claude-nao-autorizou')
       try { await cofre.guardar(CHAVE_COFRE, token) } finally { token = null }
       return true

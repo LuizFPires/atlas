@@ -30,6 +30,26 @@ test('tokenDaSaida: acha o token do Claude no meio do texto; sem token, null', (
   assert.equal(tokenDaSaida(null), null)
 })
 
+// 08/12/2026 (15h39, notebook do Luiz): sem terminal o Claude Code desenha a tela com cores e quebra a chave na largura de 80.
+test('tokenDaSaida: junta a chave quebrada em linhas e ignora as cores; para na linha em branco', () => {
+  const longo = 'sk-ant-oat01-' + 'Ab9_-'.repeat(20) + 'ZZ'
+  const quebrado = `\x1b[32m✓ Long-lived authentication token created successfully!\x1b[39m\n\nYour OAuth token (valid for 1 year):\n\n\x1b[33m${longo.slice(0, 80)}\r\n${longo.slice(80)}\x1b[39m\n\nStore this token securely.`
+  assert.equal(tokenDaSaida(quebrado), longo)
+  assert.equal(tokenDaSaida(`${TOKEN}\n\nStore`), TOKEN)
+})
+
+test('autorizar: a chave apareceu mas o Claude Code ficou parado esperando tecla: o Atlas pega a chave e encerra', async () => {
+  const visto = []
+  const { cofre } = montar()
+  // rodarClaude de verdade recebe `pronto(saida)`: quando devolve true, o Atlas encerra o programa e segue com o que leu.
+  const n2 = require('./nuvem.cjs').criarNuvem({ dados: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-nuvem-')), cofre,
+    rodarClaude: async (args, o) => { const saida = `Your OAuth token:\n\n${TOKEN}\n\nStore this token securely. Press Enter`; visto.push(o.pronto(saida.slice(0, 20)), o.pronto(saida)); return { codigo: null, saida, parado: true } },
+    rodarGh: async () => ({ codigo: 0, saida: '' }), chamar: async () => ({}) })
+  assert.equal(await n2.autorizarClaude(), true)
+  assert.deepEqual(visto, [false, true])
+  assert.equal(await cofre.ler('atlas/claude-nuvem'), TOKEN)
+})
+
 test('escolha do jeito de trabalhar: começa sem escolha; "nuvem" liga, "computador" desliga; lixo é recusado', () => {
   const { n, dados } = montar()
   assert.deepEqual(n.config(), { escolha: null, ligada: false })
