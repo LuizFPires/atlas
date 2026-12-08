@@ -85,6 +85,8 @@ export interface ContaPortal {
     pode_cancelar_compra: boolean
     pode_cancelar_mensalidade: boolean
     pode_mudar_pagamento: boolean
+    /** Teste grátis (cortesia do degustação): o celular oferece assinar. Ausente = não é teste. */
+    teste_gratis?: true
   }
   /** Só data de ativação: o identificador do computador nunca sai do servidor. */
   computador: { ativado_em: Date } | null
@@ -139,6 +141,8 @@ export async function conta(d: DepsPortal, jwt: string): Promise<ContaPortal> {
       pode_cancelar_compra: ativa && !!arrependimento_ate && agora <= arrependimento_ate,
       pode_cancelar_mensalidade: mensalidade_ativa,
       pode_mudar_pagamento: ativa && !!l.gateway_cliente_ref && !!l.conta_gateway_id,
+      // Luiz, 08/12/2026: no teste grátis o celular mostra "Assine o Atlas" (em vez de trocar de plano).
+      ...(l.tipo === 'cortesia' && l.origem === 'degustacao' ? { teste_gratis: true } : {}),
     },
     computador: ativ ? { ativado_em: ativ.ativado_em } : null,
     computadores: lista.map((a) => ({ id: a.id, ativado_em: a.ativado_em })),

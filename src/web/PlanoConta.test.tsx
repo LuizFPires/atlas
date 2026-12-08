@@ -69,6 +69,9 @@ describe('seu plano', () => {
     const caixa = await screen.findByRole('alertdialog', { name: 'Confirmar a troca de plano' })
     expect(within(caixa).getByText(/Muda no dia 28\/12\/2026 para o Start mensal/)).toBeInTheDocument()
     expect(within(caixa).getByText(/sem devolução/)).toBeInTheDocument()
+    // Luiz, 08/12/2026: antes de confirmar, o que deixa de ter e que os apps prontos continuam do dono.
+    expect(within(within(caixa).getByRole('list', { name: 'O que deixa de ter' })).getByText(/Vender o sistema para outras empresas/)).toBeInTheDocument()
+    expect(within(caixa).getByText(/apps prontos que você pegou continuam seus/)).toBeInTheDocument()
     const confirmar = within(caixa).getByRole('button', { name: /Confirmar a mudança em 28\/12\/2026/ })
     expect(confirmar).toBeDisabled()
     await userEvent.click(within(caixa).getByRole('checkbox', { name: /Computador 2/ }))

@@ -91,3 +91,19 @@ export const TEXTOS_PLANOS = {
     ] as LinhaTabela[],
   },
 }
+
+/**
+ * Luiz, 08/12/2026: antes de descer de plano, o dono vê o que deixa de ter (da mesma tabela da página de planos).
+ * Sim → não vira o nome do item; número/texto diferente vira "item: antes → depois". Só o que piora entra.
+ */
+export function oQueDeixaDeTer(de: IdPlano, para: IdPlano): string[] {
+  const i = PLANOS.indexOf(de), j = PLANOS.indexOf(para)
+  if (j >= i) return []
+  return TEXTOS_PLANOS.pt.linhas.flatMap((l) => {
+    const a = l.valores[i], b = l.valores[j]
+    if (a === b || l.item.startsWith('Apps prontos')) return [] // os apps já pegos continuam do dono
+    if (a !== false && b === false) return [l.item]
+    if (typeof a === 'string' && typeof b === 'string') return [`${l.item}: ${a} → ${b === '—' ? 'não incluso' : b}`]
+    return []
+  })
+}

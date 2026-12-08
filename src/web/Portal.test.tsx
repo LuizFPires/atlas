@@ -113,6 +113,18 @@ describe('tela da conta (item 2)', () => {
     expect(screen.getByText('Agendado')).toBeInTheDocument()
   })
 
+  // Luiz, 08/12/2026: só os últimos 6 pagamentos, cada um com a etiqueta colorida.
+  test('pagamentos: só os últimos 6, com a etiqueta de cada um', async () => {
+    const p = (d: string, status: string) => ({ data: `${d}T12:00:00.000Z`, descricao: 'Mensalidade', valor: 297, status, tipo: 'mensalidade' })
+    const conta = { ...CONTA, pagamentos: [p('2026-11-28', 'falhou'), p('2026-10-28', 'pago'), p('2026-10-03', 'pendente'), p('2026-09-28', 'estornado'), p('2026-08-28', 'pago'), p('2026-07-28', 'pago'), p('2026-06-28', 'pago'), p('2026-05-28', 'pago')] }
+    const { api } = sessaoAberta({ '/portal/eu': () => resp(CONTA.perfil), '/portal/conta': () => resp(conta) })
+    render(<TemaProvider><Portal api={api} /></TemaProvider>)
+    expect(await screen.findByText('Não passou')).toHaveClass('p-pag-st--erro')
+    expect(screen.getByText('Aguardando')).toHaveClass('p-pag-st--espera')
+    expect(screen.getAllByText('Mensalidade')).toHaveLength(6)
+    expect(screen.queryByText('28/05/2026')).toBeNull()
+  })
+
   test('trocar forma de pagamento leva ao portal de cobrança (https) do cliente', async () => {
     const { api } = sessaoAberta({ '/portal/eu': () => resp(CONTA.perfil), '/portal/conta': () => resp(CONTA), '/portal/forma-pagamento': () => resp({ url: 'http://evil.test' }) })
     render(<TemaProvider><Portal api={api} /></TemaProvider>)

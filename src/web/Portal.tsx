@@ -184,12 +184,13 @@ function ContaTela({ api, obras, conta, erro, recarregar, onExcluida }: { api: P
       <section className="p-card" aria-labelledby="p-pg">
         <span className="v-mono p-rotulo" id="p-pg">Pagamentos</span>
         {conta.pagamentos.length === 0 && <p className="c-mute p-p">Ainda não há pagamentos por aqui.</p>}
-        {conta.pagamentos.map((p, i) => (
+        {/* Luiz, 08/12/2026: só os últimos 6, com etiqueta colorida (o servidor manda do mais novo para o mais velho). */}
+        {conta.pagamentos.slice(0, 6).map((p, i) => (
           <div className="p-pag" key={i}>
             <span className="p-pag-data">{dia(p.data)}</span>
             <span className="p-pag-desc">{p.descricao}</span>
             <b>{dinheiro(p.valor)}</b>
-            <span className={`p-pag-st${p.status === 'pago' ? '' : ' p-pag-st--mute'}`}>{STATUS_PAGAMENTO[p.status]}</span>
+            <span className={`p-pag-st${p.status === 'pago' ? '' : p.status === 'falhou' ? ' p-pag-st--erro' : p.status === 'pendente' ? ' p-pag-st--espera' : ' p-pag-st--mute'}`}>{STATUS_PAGAMENTO[p.status]}</span>
           </div>
         ))}
         {l.proxima_cobranca_em && !l.mensalidade_encerra_em && (

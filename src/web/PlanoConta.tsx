@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { AVISO_EMAIL } from '../ui/aviso-email'
 import { CampoFalado, Icone } from '../ui'
 import type { Ciclo, ContaPortal, NomePlano, PortalApi, PreviaTroca } from './portal-api'
-import { dinheiro as dinheiroSolto, MENSAL, PLANOS, valorAnual } from './planos'
+import { dinheiro as dinheiroSolto, MENSAL, oQueDeixaDeTer, PLANOS, valorAnual } from './planos'
 
 export const NOME: Record<NomePlano, string> = { start: 'Start', team: 'Team', master: 'Master' }
 const COMPUTADORES: Record<NomePlano, number> = { start: 1, team: 2, master: 4 }
@@ -150,6 +150,10 @@ function EscolherPlano({ api, conta, onFechar, onFeito }: { api: PortalApi; cont
         <div className="p-confirma p-confirma--ok" role="alertdialog" aria-label="Confirmar a troca de plano">
           <b>Muda no dia {dia(previa.muda_em)} para o {NOME[plano]} {ciclo}.</b>
           <span className="c-mute">É o fim do período que você já pagou. Até lá você segue no {NOME[hoje.plano]}, sem devolução da diferença. Depois, {dinheiro(previa.valor)}{porCiclo(ciclo)}.</span>
+          {oQueDeixaDeTer(hoje.plano, plano).length > 0 && (
+            <ul className="p-perde" aria-label="O que deixa de ter">{oQueDeixaDeTer(hoje.plano, plano).map((x) => <li key={x}>{x}</li>)}</ul>
+          )}
+          <span className="c-mute">Nada é apagado: as obras continuam suas, no seu GitHub, e o que já está no ar segue no ar. Os apps prontos que você pegou continuam seus.</span>
           {precisa > 0 && (
             <fieldset className="p-desligar">
               <legend>O {NOME[plano]} usa até {pcs(COMPUTADORES[plano])}. Escolha {precisa === 1 ? 'qual desliga' : `quais ${precisa} desligam`} nesse dia:</legend>

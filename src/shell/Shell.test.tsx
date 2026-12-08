@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Shell } from './Shell'
 import { TemaProvider } from '../tema/tema'
@@ -6,7 +6,7 @@ import { TemaProvider } from '../tema/tema'
 test('mostra itens, marca o ativo e tem um botão só: Falar com o Atlas', async () => {
   const onNavegar = vi.fn(), onFalar = vi.fn()
   render(<Shell ativo="obras" onNavegar={onNavegar} onFalar={onFalar} />)
-  expect(screen.getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Nova obra', 'Canteiro de obras', 'Obras concluídas', 'Lançamentos', 'Apps prontos'])
+  expect(within(screen.getByRole('navigation', { name: 'Menu principal' })).getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Nova obra', 'Canteiro de obras', 'Obras concluídas', 'Lançamentos', 'Apps prontos'])
   expect(screen.getByRole('link', { name: 'Nova obra' })).toHaveAttribute('aria-current', 'page')
   await userEvent.click(screen.getByRole('button', { name: /Falar com o Atlas/ }))
   expect(onFalar).toHaveBeenCalled()
@@ -188,4 +188,12 @@ test('Plano Claude: mostra a conta ligada e "Trocar de conta" pede confirmação
 test('Plano Claude: sem Claude conectado não há "Trocar de conta" (o botão é Conectar o Claude)', () => {
   render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} plano={{ valor: 'Não conectado', sub: 'Conecte o Claude para construir' }} onTrocarClaude={() => {}} onConectarClaude={() => {}} />)
   expect(screen.queryByRole('button', { name: 'Trocar de conta do Claude' })).toBeNull()
+})
+
+// Luiz, 08/12/2026: subir e descer de plano também pelo computador.
+test('licença paga: atalho "Plano e computadores" abre a Minha conta (trocar de plano, pagamentos)', () => {
+  render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} licenca={{ estado: 'ativa' }} />)
+  const a = screen.getByRole('link', { name: 'Plano e computadores' })
+  expect(a).toHaveAttribute('href', 'https://atlas-ia.app.br/conta')
+  expect(a).toHaveAttribute('target', '_blank')
 })
