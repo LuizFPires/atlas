@@ -85,7 +85,7 @@ export async function entregarKit(
 export async function kitMarcado(d: Deps, carregar: CarregarKit, licencaId: string, cliente: { id: string; nome_tratamento?: string | null } | null, obraId: string) {
   const marca = await marcaDagua(d, licencaId)
   const nome = cliente?.nome_tratamento ?? 'cliente'
-  // Entrega em produção só depois dos 7 dias de arrependimento (teste grátis: nunca; cortesia do gestor: na hora).
+  // Entrega em produção só depois dos 7 dias de arrependimento (teste grátis e cortesia do gestor: na hora).
   const lic = cliente ? await d.store.licencaDoCliente(cliente.id) : null
   const entrega = situacaoDaEntrega(lic ?? {}, d.agora())
   const arquivos = aplicarTravaDePlano(aplicarTravaDeEntrega(await carregar(obraId), entrega), planoDoKit(lic ?? { tipo: 'paga' })).map((f) => aplicarMarca(f, nome, marca))

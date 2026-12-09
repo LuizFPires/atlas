@@ -1234,3 +1234,12 @@ tela: (sem tela: livro de ocorrências da obra)
 - [x] 2. Ao abrir o Atlas, toda obra que já está no ar fecha essa parada (o FIO ficou em 95,31%, adiando de 3 em 3 horas)
 
 Notas: Luiz, 09/12/2026 06h21. DECISÃO PARA O LUIZ: no teste grátis o kit não entrega em produção (regra de 22/11/2026), mas o "Colocar no ar" do app publica mesmo no teste grátis. As duas regras não combinam: qual vale?
+
+## Milestone 107 — Teste grátis pode colocar o sistema no ar
+peso: 1
+spec: SPEC.md
+tela: Degustação (aviso do teste), Termos de Uso
+- [x] 1. O kit do teste grátis já vem com a entrega em produção (as lojas continuam pelo plano: o teste é Start, o corretor é do Master)
+- [x] 2. Termos 1.6 (item 3.4) e o aviso da página do teste dizem que no teste dá para colocar no ar
+
+Notas: Luiz, 09/12/2026 07h50: "pode sim, vamos ajustar essa regra então" (o "Colocar no ar" do app já publicava no teste grátis; o kit não). DECISÃO MINHA (para o Luiz conferir): a redação do item 3.4 dos Termos 1.6 ("No teste grátis do Atlas, o Cliente pode publicar as Obras… O envio às lojas de aplicativos não faz parte do teste. Quando o teste termina sem contratação… o que já está no ar continua nas contas do Cliente, nas condições do item 4.3").

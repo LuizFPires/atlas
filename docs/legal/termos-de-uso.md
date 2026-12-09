@@ -1,6 +1,6 @@
 # Termos de Uso do Atlas
 
-**Versão 1.5 · 4 de dezembro de 2026**
+**Versão 1.6 · 9 de dezembro de 2026**
 
 Estes Termos regulam a contratação e o uso do Atlas, oferecido por **PL Participações LTDA**, CNPJ 30.484.256/0001-82, com sede na Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, CEP 30411-516 ("PL Participações LTDA", "nós"), pelo site **atlas-ia.app.br**. Quem contrata o Atlas é chamado aqui de "Cliente" ou "você".
 
@@ -48,7 +48,7 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 3.3. Durante o prazo do item 3.1, o Cliente pode construir Obras e vê-las em prévia normalmente. A entrega em produção (publicar a Obra com endereço próprio na internet e enviá-la às lojas de aplicativos) fica disponível a partir do 8º (oitavo) dia contado da compra, depois de terminado o prazo de desistência.
 
-3.4. O teste grátis do Atlas não inclui a entrega em produção: as Obras feitas no teste ficam em prévia.
+3.4. No teste grátis do Atlas, o Cliente pode publicar as Obras (colocá-las no ar com endereço na internet), nas contas dele (item 7). O envio às lojas de aplicativos não faz parte do teste. Quando o teste termina sem contratação, o Atlas deixa de construir, mudar e publicar Obras; o que já está no ar continua nas contas do Cliente, nas condições do item 4.3.
 
 3.5. Se o Cliente desistir dentro do prazo do item 3.1, as Obras que ele construiu continuam sendo dele: os arquivos ficam no computador do Cliente, na pasta Atlas › Obras, e nas contas dele (item 7). Como a entrega em produção só fica disponível a partir do 8º dia (item 3.3), essas Obras ficam guardadas, sem publicação. Com a desistência, o Atlas deixa de construir, mudar e publicar Obras.
 

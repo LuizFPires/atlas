@@ -69,8 +69,9 @@ test('o teste é grátis, mas o bloco avisa antes do e-mail que o Atlas só func
   expect(aviso).toHaveTextContent('Quanto maior o plano, mais rápido a obra anda')
 })
 
-test('o bloco do teste avisa que no teste o sistema fica em prévia, sem ir para o ar', async () => {
+// Luiz, 09/12/2026: no teste grátis já dá para colocar no ar; as lojas ficam para os planos pagos.
+test('o bloco do teste avisa que no teste já dá para colocar no ar (lojas, só nos planos pagos)', async () => {
   montar(fake())
   await screen.findByRole('heading', { name: /Testar 5 dias grátis/ })
-  expect(screen.getByText(/No teste, o sistema fica em prévia/)).toHaveTextContent('colocar no ar e mandar para as lojas só com o Atlas comprado')
+  expect(screen.getByText(/No teste, você já pode colocar o sistema no ar/)).toHaveTextContent('Mandar para as lojas de aplicativos fica para os planos pagos')
 })
