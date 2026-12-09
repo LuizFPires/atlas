@@ -1208,3 +1208,12 @@ tela: F17Ajuda (divergência abaixo), Shell (botão do menu)
 
 Notas: Pedido do Luiz (09/12/2026, 05h08): "o usuário entender o poder que tem ali dentro e que isso não é uma assistente de ajuda… é o próprio Claude". Três protótipos (notebook e celular); escolhida A+C (05h15). DIVERGÊNCIA DO PROTÓTIPO (decisão do Luiz): F17Ajuda dizia "Ajuda do Atlas · responde na hora, a qualquer hora" e "Fale ou escreva o que aconteceu…"; o app passou para "Claude · com a sua conta do Claude · olhando o <obra>" e "Fale ou escreva para o Claude…"; o Shell dizia "Falar com o Atlas". O Claude continua só lendo a obra na conversa; consertar continua indo pela "Correção pela Ajuda" (a linha), como antes. DECISÃO MINHA (para o Luiz conferir): no celular, o Claude ficou no botão "Resolver com o Claude" do cartão da obra, sem aba nova na barra (o celular não tem barra de abas hoje).
 
+
+## Milestone 104 — Claude a um toque no celular e o botão "Depois"
+peso: 1
+spec: SPEC.md
+tela: celular (menu de baixo), Painel (faixa do momento)
+- [x] 1. No celular, a aba "Ajuda" vira "Claude": "com a sua conta do Claude · olhando o <obra>" (dá para trocar a obra), o que ele está vendo, pedidos prontos, voz e foto
+- [x] 2. "Depois" no aviso "O Claude viu um problema" (notebook e celular): o aviso fecha e fica a faixa "1 coisa esperando você" com "Resolver agora" sempre à vista
+
+Notas: Luiz, 09/12/2026 05h46: "Faça as 2" (protótipos D e E). A aba aproveita a conversa que já existia pelo celular (o notebook responde com o Claude do cliente, por obra). DECISÃO MINHA (para o Luiz conferir): "Depois" vale enquanto a tela está aberta; se o Atlas for reaberto, o aviso volta inteiro (nada se perde).

@@ -5681,5 +5681,19 @@
 "Mensagem para o Claude": "Message to Claude",
 "Fale ou escreva para o Claude…": "Speak or type to Claude…",
 "O Claude viu um problema": "Claude spotted a problem",
-"Vi um problema na obra {0}: {1} Toque para eu resolver.": "I spotted a problem in the project {0}: {1} Tap for me to fix it."
+"Vi um problema na obra {0}: {1} Toque para eu resolver.": "I spotted a problem in the project {0}: {1} Tap for me to fix it.",
+"1 coisa esperando você": "1 thing waiting for you",
+"Coisa esperando você": "Thing waiting for you",
+"Comece uma obra em Nova obra: o Claude acompanha e resolve daqui.": "Start a project in New project: Claude follows it and fixes things from here.",
+"Depois": "Later",
+"Estou olhando a obra inteira. Me diga o que precisa: eu acho a causa, explico e mando a correção para a obra.": "I'm looking at the whole project. Tell me what you need: I find the cause, explain it and send the fix to the project.",
+"Fechar o Claude": "Close Claude",
+"O Claude viu um problema e sabe resolver. A obra espera por você.": "Claude saw a problem and knows how to fix it. The project is waiting for you.",
+"O notebook está desligado. O Claude responde assim que ele ligar.": "The laptop is off. Claude answers as soon as it turns on.",
+"Obra que o Claude está olhando": "Project Claude is looking at",
+"Sua mensagem para o Claude": "Your message to Claude",
+"Ver o aviso": "See the notice",
+"com a sua conta do Claude": "with your Claude account",
+"o código": "the code",
+"· olhando o": "· looking at"
 }

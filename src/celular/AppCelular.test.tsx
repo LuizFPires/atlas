@@ -163,7 +163,7 @@ test('Foto para a Ajuda: tira a foto e ela vai para a Ajuda do Atlas no computad
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)
   await screen.findByRole('heading', { name: 'Minhas obras' })
-  await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Ajuda' })) // opção A: a foto mora dentro de Ajuda
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Claude' })) // a foto mora dentro da aba Claude
   const entrada = screen.getByLabelText('Foto para o Claude')
   const arq = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], 'tela.jpg', { type: 'image/jpeg' })
   await userEvent.upload(entrada, arq)
@@ -221,11 +221,11 @@ test('notebook desligado: a tela do teste avisa que o teste novo começa quando 
 
 // Luiz (07/12/2026, prints e opção A): o menu tinha 6 itens, nomes que quebravam ("Apps prontos", "Foto para a Ajuda") e um
 // "Sair" solto. Agora são 4, de uma ou duas palavras; o resto fica um toque para dentro.
-test('menu de baixo: 4 itens (Obras, Nova obra, Ajuda, Conta), sem "Sair" nem foto soltos', async () => {
+test('menu de baixo: 4 itens (Obras, Nova obra, Claude, Conta), sem "Sair" nem foto soltos', async () => {
   render(<AppCelular api={criarApiCelularFixture()} intervalo={20} />)
   await screen.findByRole('heading', { name: 'Minhas obras' })
   const menu = screen.getByRole('navigation', { name: 'Menu' })
-  expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Obras', 'Nova obra', 'Ajuda', 'Conta'])
+  expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Obras', 'Nova obra', 'Claude', 'Conta'])
   expect(within(menu).queryByLabelText('Foto para o Claude')).toBeNull()
   expect(within(menu).queryByText('Sair')).toBeNull()
 })
@@ -926,4 +926,30 @@ test('celular: o "Conta" do menu tem a mesma cor dos outros itens (a regra do me
   const css = fs.readFileSync('src/celular/celular.css', 'utf8')
   expect(css).toMatch(/\.cel \.cel-menu__link\s*\{[^}]*color:\s*var\(--mute\)/)
   expect(css).toMatch(/\.cel \.cel-menu__link\[aria-current='page'\]\s*\{[^}]*color:\s*var\(--lime\)/)
+})
+
+// Luiz, 09/12/2026 ("Faça as 2"): a aba "Claude" no celular, a um toque, olhando a obra inteira, com pedidos prontos.
+test('aba Claude: mostra o que ele vê, deixa escolher a obra e manda o pedido pronto para o notebook', async () => {
+  const api = criarApiCelularFixture()
+  render(<AppCelular api={api} intervalo={20} />)
+  await screen.findByRole('heading', { name: 'Minhas obras' })
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Claude' }))
+  const folha = screen.getByRole('dialog', { name: 'Claude' })
+  expect(within(folha).getByText(/com a sua conta do Claude/)).toBeInTheDocument()
+  expect(within(folha).getByRole('list', { name: 'O que ele está vendo agora' })).toBeInTheDocument()
+  expect(within(folha).getByLabelText('Obra que o Claude está olhando')).toHaveDisplayValue('Agenda da Barbearia')
+  await userEvent.click(within(folha).getByRole('button', { name: 'Analise o sistema inteiro e me diga o que melhorar' }))
+  expect(api.pedidos.at(-1)).toEqual({ tipo: 'ajuda', obra_id: 'o1', dados: { mensagem: 'Analise o sistema inteiro e me diga o que melhorar' } })
+})
+
+test('cartão da parada no celular: "Depois" guarda numa faixa com o botão para resolver', async () => {
+  const api = criarApiCelularFixture({ travada: true })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  const cartao = await screen.findByRole('region', { name: 'O que a obra precisa' })
+  await userEvent.click(within(cartao).getByRole('button', { name: 'Depois' }))
+  expect(screen.queryByRole('region', { name: 'O que a obra precisa' })).toBeNull()
+  const faixa = screen.getByRole('region', { name: 'Coisa esperando você' })
+  await userEvent.click(within(faixa).getByRole('button', { name: 'Resolver agora' }))
+  expect(screen.getByRole('region', { name: 'O que a obra precisa' })).toBeInTheDocument()
 })
