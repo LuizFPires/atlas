@@ -39,6 +39,11 @@ function sinalHa(iso: string | null | undefined, agora: Date): string | undefine
   return s < 60 ? `Último sinal há ${s} s` : `Último sinal há ${duracao(s * 1000)}`
 }
 
+// A linha parou esperando o sistema ir ao ar (ex.: conserto que só se testa publicado — FIO do Luiz, 08/12/2026).
+const RE_PRECISA_PUBLICAR = /public(ar|ação|adas?|ado)|no ar\b|colocar no ar|deploy/i
+/** Luiz, 08/12/2026: parada nunca fica sem botão que faça andar. Com a obra esperando publicação, o 1º botão é publicar. */
+const acoesDaParada = (fala?: string): AcaoObra[] => (fala && RE_PRECISA_PUBLICAR.test(fala) ? ['publicar', 'ajuda', 'diario'] : ['ajuda', 'diario'])
+
 const RE_VERCEL_TIME = /TEAM_ACCESS_REQUIRED|must have access to the team|n[aã]o [ée] membro do time|acesso ao time da Vercel/i
 
 export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Date()): MomentoObra {
@@ -68,19 +73,19 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
   }
   // Luiz (03/12/2026): a causa vai sempre para a tela. Com o que a linha disse, o cartão mostra o motivo e quando tenta de novo.
   if (v && v.situacao === 'tentando' && v.fala) {
-    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU · O ATLAS TENTA DE NOVO', titulo: 'A obra parou. O motivo está abaixo.', texto: `Vou tentar de novo sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}). Se não der, eu aviso o que fazer.`, fala: v.fala, acoes: ['diario'] }
+    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU · O ATLAS TENTA DE NOVO', titulo: 'A obra parou. O motivo está abaixo.', texto: `Vou tentar de novo sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}). Se não quiser esperar, use os botões abaixo.`, fala: v.fala, acoes: acoesDaParada(v.fala) }
   }
   if (v && v.situacao === 'tentando') {
-    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU SOZINHA', titulo: 'A obra parou sozinha. O Atlas já está cuidando disso.', texto: `${v.motivo} Vou religar sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}).`, acoes: ['diario'] } // 02/12/2026: sem "Tentar agora" (já está tentando; cada toque gastava cota)
+    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU SOZINHA', titulo: 'A obra parou sozinha. O Atlas já está cuidando disso.', texto: `${v.motivo} Vou religar sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}).`, acoes: acoesDaParada(v.motivo) } // 02/12/2026: sem "Tentar agora" (já está tentando; cada toque gastava cota); 08/12/2026: com a Ajuda
   }
   if (v && v.situacao === 'precisa-voce' && v.tentativa > 0) {
-    return { nivel: 'defeito', selo: 'Com defeito', rotulo: `O ATLAS TENTOU ${v.tentativa} ${v.tentativa === 1 ? 'VEZ' : 'VEZES'}`, titulo: 'A obra parou. O Atlas não conseguiu continuar sozinho.', texto: `${v.motivo} A Ajuda do Atlas já sabe o que aconteceu e resolve com você.`, ...(v.fala ? { fala: v.fala } : {}), ...(v.checagens?.length ? { checagens: v.checagens } : {}), acoes: ['ajuda', 'tentar', 'diario'] }
+    return { nivel: 'defeito', selo: 'Com defeito', rotulo: `O ATLAS TENTOU ${v.tentativa} ${v.tentativa === 1 ? 'VEZ' : 'VEZES'}`, titulo: 'A obra parou. O Atlas não conseguiu continuar sozinho.', texto: `${v.motivo} A Ajuda do Atlas já sabe o que aconteceu e resolve com você.`, ...(v.fala ? { fala: v.fala } : {}), ...(v.checagens?.length ? { checagens: v.checagens } : {}), acoes: v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? ['publicar', 'ajuda', 'tentar'] : ['ajuda', 'tentar', 'diario'] }
   }
   if (v && v.situacao === 'precisa-voce' && v.opcoes?.length) {
     return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'ESCOLHA COMO SEGUIR', titulo: 'A obra precisa que você escolha como seguir.', texto: 'Toque numa das opções abaixo. A obra continua sozinha com a sua escolha.', ...(v.fala ? { fala: v.fala } : {}), opcoes: v.opcoes, acoes: ['ajuda', 'diario'] }
   }
   if (v && v.situacao === 'precisa-voce') {
-    return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: v.motivo || 'A obra está esperando você.', texto: 'Assim que resolver, a obra continua sozinha.', ...(v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), acoes: v.conta ? ['contas', 'ajuda'] : ['ajuda', 'tentar'] }
+    return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: v.motivo || 'A obra está esperando você.', texto: 'Assim que resolver, a obra continua sozinha.', ...(v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), acoes: v.conta ? ['contas', 'ajuda'] : v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? ['publicar', 'ajuda', 'tentar'] : ['ajuda', 'tentar'] }
   }
   // M51: na fila, esperando outra obra ficar pronta. Não é erro e não pede nada.
   if (e.naFila && !e.agora[0]) return { nivel: 'esperando', selo: 'Na fila', rotulo: 'NA FILA', titulo: `Na fila: começa sozinha quando a obra ${e.naFila.nome} ficar pronta.`, texto: 'Você não precisa fazer nada. Para mudar a ordem, use o Canteiro de obras.', acoes: ['diario'] }
