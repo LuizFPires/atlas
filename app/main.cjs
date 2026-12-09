@@ -683,6 +683,8 @@ handle('atlas:posobra:descartar', (pasta, id) => posobra.descartar(String(pasta)
 handle('atlas:posobra:publicarAgora', (pasta, nome) => posobra.publicarAgora(String(pasta), String(nome ?? '')))
 // Ao abrir: obra que ficou no meio de um "Publicar agora" (o Atlas fechou) volta ao ponto de antes.
 app.whenReady().then(async () => { try { for (const o of await obras.listar()) await posobra.recuperar(o.pasta || o).catch(() => {}) } catch { /* sem obras */ } })
+// FIO do Luiz (09/12/2026): obra que já está no ar não fica esperando "entrega em produção travada" (fechada também ao abrir).
+app.whenReady().then(async () => { try { for (const o of await obras.listar()) { const p = String(o.pasta || o); try { if (noAr.estado(p).fase === 'noar') await ocorrencias.fecharDaPublicacao(p) } catch { /* obra sem livro */ } } } catch { /* sem obras */ } })
 app.whenReady().then(async () => { try { await testarIdeia.retomarTodos((await obras.listar()).map((o) => o.pasta || o)) } catch { /* sem obras */ } })
 handle('atlas:testar:listar', (pasta) => testarIdeia.listar(String(pasta)))
 handle('atlas:testar:iniciar', (pasta, o) => testarIdeia.iniciar(String(pasta), { quantidade: Number(o && o.quantidade), mesmosDe: o && o.mesmosDe !== undefined && o.mesmosDe !== null ? Number(o.mesmosDe) : null, versao: o && typeof o.versao === 'string' ? o.versao : null, publico: o && Array.isArray(o.publico) ? o.publico.slice(0, 8).map(String) : null }))

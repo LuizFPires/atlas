@@ -1225,3 +1225,12 @@ tela: Painel (selo, palco e faixa)
 - [x] 1. Sistema já publicado e só faltando conferir Pós-obra/Correção: selo "No ar · funcionando", palco "No ar · Conferindo N consertos" e o aviso "O <obra> está no ar e funcionando" (sem "Trabalhando · 95%")
 
 Notas: Luiz, 09/12/2026 06h21 (print do FIO no ar e no celular, mas o Atlas mostrava "Trabalhando · 95,31%"); "sim" às 06h35.
+
+## Milestone 106 — Obra no ar não fica esperando "entrega em produção travada"
+peso: 1
+spec: SPEC.md
+tela: (sem tela: livro de ocorrências da obra)
+- [x] 1. Quando o dono publica pelo Atlas ("Colocar no ar" ou "Publicar agora"), a parada "entrega em produção travada" também é fechada: o sistema já está no ar e os consertos são testados nele
+- [x] 2. Ao abrir o Atlas, toda obra que já está no ar fecha essa parada (o FIO ficou em 95,31%, adiando de 3 em 3 horas)
+
+Notas: Luiz, 09/12/2026 06h21. DECISÃO PARA O LUIZ: no teste grátis o kit não entrega em produção (regra de 22/11/2026), mas o "Colocar no ar" do app publica mesmo no teste grátis. As duas regras não combinam: qual vale?
