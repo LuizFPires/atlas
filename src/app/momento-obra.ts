@@ -7,7 +7,7 @@ import { localDaTela } from '../i18n/formato'
 export type NivelObra = 'trabalhando' | 'esperando' | 'precisa' | 'defeito' | 'pausada' | 'pronta'
 /** tentar: religar já · continuar: tirar a pausa · planos: site de planos do Claude · esperar: fica como está · ajuda: Ajuda do
  *  Atlas · contas: ligar a conta pedida · diario: ver o diário completo · ok: liberar a próxima etapa · teste: versão de teste */
-export type AcaoObra = 'tentar' | 'continuar' | 'planos' | 'esperar' | 'ajuda' | 'contas' | 'diario' | 'ok' | 'teste' | 'publicar'
+export type AcaoObra = 'resolver' | 'explicar' | 'tentar' | 'continuar' | 'planos' | 'esperar' | 'ajuda' | 'contas' | 'diario' | 'ok' | 'teste' | 'publicar'
 
 export interface MomentoObra {
   nivel: NivelObra
@@ -23,6 +23,8 @@ export interface MomentoObra {
   /** A linha perguntou como seguir: as opções para o cliente escolher. */
   opcoes?: OpcaoDecisao[]
   acoes: AcaoObra[]
+  /** Luiz, 09/12/2026 (opção C): parada vista pelo Claude. "Resolver agora" publica (quando é isso que falta) ou chama o Claude. */
+  claude?: 'resolver' | 'publicar'
 }
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString(localDaTela(), { hour: '2-digit', minute: '2-digit' })
@@ -73,13 +75,13 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
   }
   // Luiz (03/12/2026): a causa vai sempre para a tela. Com o que a linha disse, o cartão mostra o motivo e quando tenta de novo.
   if (v && v.situacao === 'tentando' && v.fala) {
-    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU · O ATLAS TENTA DE NOVO', titulo: 'A obra parou. O motivo está abaixo.', texto: `Vou tentar de novo sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}). Se não quiser esperar, use os botões abaixo.`, fala: v.fala, acoes: acoesDaParada(v.fala) }
+    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'O CLAUDE VIU UM PROBLEMA', titulo: 'O Claude viu um problema. O motivo está abaixo.', texto: `O Atlas tenta de novo sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}). Se não quiser esperar, toque em Resolver agora: o Claude acha a causa e resolve com você.`, fala: v.fala, acoes: acoesDaParada(v.fala), claude: RE_PRECISA_PUBLICAR.test(v.fala) ? 'publicar' : 'resolver' }
   }
   if (v && v.situacao === 'tentando') {
     return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU SOZINHA', titulo: 'A obra parou sozinha. O Atlas já está cuidando disso.', texto: `${v.motivo} Vou religar sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}).`, acoes: acoesDaParada(v.motivo) } // 02/12/2026: sem "Tentar agora" (já está tentando; cada toque gastava cota); 08/12/2026: com a Ajuda
   }
   if (v && v.situacao === 'precisa-voce' && v.tentativa > 0) {
-    return { nivel: 'defeito', selo: 'Com defeito', rotulo: `O ATLAS TENTOU ${v.tentativa} ${v.tentativa === 1 ? 'VEZ' : 'VEZES'}`, titulo: 'A obra parou. O Atlas não conseguiu continuar sozinho.', texto: `${v.motivo} A Ajuda do Atlas já sabe o que aconteceu e resolve com você.`, ...(v.fala ? { fala: v.fala } : {}), ...(v.checagens?.length ? { checagens: v.checagens } : {}), acoes: v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? ['publicar', 'ajuda', 'tentar'] : ['ajuda', 'tentar', 'diario'] }
+    return { nivel: 'defeito', selo: 'Com defeito', rotulo: `O CLAUDE VIU UM PROBLEMA · O ATLAS TENTOU ${v.tentativa} ${v.tentativa === 1 ? 'VEZ' : 'VEZES'}`, titulo: 'O Claude viu um problema que a obra não resolveu sozinha.', texto: `${v.motivo} Toque em Resolver agora: o Claude já sabe o que aconteceu e resolve com você.`, claude: v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? 'publicar' : 'resolver', ...(v.fala ? { fala: v.fala } : {}), ...(v.checagens?.length ? { checagens: v.checagens } : {}), acoes: v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? ['publicar', 'ajuda', 'tentar'] : ['ajuda', 'tentar', 'diario'] }
   }
   if (v && v.situacao === 'precisa-voce' && v.opcoes?.length) {
     return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'ESCOLHA COMO SEGUIR', titulo: 'A obra precisa que você escolha como seguir.', texto: 'Toque numa das opções abaixo. A obra continua sozinha com a sua escolha.', ...(v.fala ? { fala: v.fala } : {}), opcoes: v.opcoes, acoes: ['ajuda', 'diario'] }

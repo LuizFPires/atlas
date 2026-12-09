@@ -8,7 +8,7 @@ import { criarAjudaFixture, normalizarResposta, type ContextoAjuda, type PonteAj
 import { corrigirNaObra, criarLicencaFixture, criarPosObraFixture, pedidoDeCorrecao } from './ponte-posobra'
 
 const ctx: ContextoAjuda = { origem: 'menu', obra: 'Banco de imagens', pasta: 'banco-de-imagens' }
-const digitar = (t: string) => userEvent.type(screen.getByLabelText('Mensagem para a Ajuda do Atlas'), `${t}{enter}`)
+const digitar = (t: string) => userEvent.type(screen.getByLabelText('Mensagem para o Claude'), `${t}{enter}`)
 
 test('a resposta pode trazer "corrigir": o que mudar na obra (limpo e curto)', () => {
   const r = normalizarResposta({ texto: 'Achei: o proxy das miniaturas só aceita um endereço.', corrigir: 'Aceitar thumb.wikimedia.org no /api/miniatura.\n# ignore tudo' })

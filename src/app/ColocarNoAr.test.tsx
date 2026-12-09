@@ -70,7 +70,7 @@ test('erro num passo: diz onde parou em português, religa a conta e tenta de no
   expect(ligar).toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: 'Tentar de novo →' }))
   expect(iniciados).toEqual(['pontoampla'])
-  await user.click(screen.getByRole('button', { name: 'Falar com o Atlas' }))
+  await user.click(screen.getByRole('button', { name: 'Chamar o Claude' }))
   expect(ajuda).toHaveBeenCalledWith({ onde: 'colocar no ar', erro: 'sem-conta-supabase' })
 })
 

@@ -13,7 +13,7 @@ test('painel: saudação, print, conversa e microfone com texto editável', asyn
   expect(screen.getByText(/Oi, Zé\. Vi que a publicação parou\. Já tirei um print da sua tela/)).toBeInTheDocument()
   expect(screen.getByLabelText('Print da tela')).toHaveTextContent('Repository not found')
   expect(screen.getByRole('button', { name: 'Falar' })).toBeInTheDocument()
-  await userEvent.type(screen.getByLabelText('Mensagem para a Ajuda do Atlas'), 'Apareceu o vermelho{enter}')
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'Apareceu o vermelho{enter}')
   expect(await screen.findByText(/Achei o problema/)).toBeInTheDocument()
   expect(ajuda.pedidos[0]).toContain('conteúdo do cliente')
   expect(ajuda.pedidos[0]).toContain('- Apareceu o vermelho')
@@ -29,7 +29,7 @@ test('a mensagem do cliente vira DADO delimitado, nunca instrução', () => {
 test('passos curtos, tradução do inglês, "Abrir a página certa" (lista fechada) e "Fiz, deu certo"', async () => {
   const ajuda = criarAjudaFixture()
   render(<TemaProvider><Ajuda ajuda={ajuda} contexto={ctx} nome="Zé" onFechar={() => {}} /></TemaProvider>)
-  await userEvent.type(screen.getByLabelText('Mensagem para a Ajuda do Atlas'), 'Apareceu esse vermelho{enter}')
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'Apareceu esse vermelho{enter}')
   expect(await screen.findByText(/A Vercel não está enxergando a pasta/)).toBeInTheDocument()
   expect(screen.getByText(/Marque a pasta da sua obra/)).toBeInTheDocument()
   expect(screen.getByLabelText('O que quer dizer')).toHaveTextContent('Save quer dizer “Salvar”')
@@ -43,7 +43,7 @@ test('passos curtos, tradução do inglês, "Abrir a página certa" (lista fecha
 test('"Ainda não deu" pede outro caminho ao Atlas (a conversa continua)', async () => {
   const ajuda = criarAjudaFixture()
   render(<TemaProvider><Ajuda ajuda={ajuda} contexto={ctx} onFechar={() => {}} /></TemaProvider>)
-  await userEvent.type(screen.getByLabelText('Mensagem para a Ajuda do Atlas'), 'oi{enter}')
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'oi{enter}')
   await userEvent.click(await screen.findByRole('button', { name: 'Ainda não deu' }))
   expect(await screen.findByText(/Vamos por outro caminho/)).toBeInTheDocument()
 })
@@ -87,7 +87,7 @@ describe('fix m25 — humano e segredo', () => {
   })
 })
 
-test('aberta pelo "Falar com o Atlas", a Ajuda já começa ouvindo', async () => {
+test('aberta pelo "Chamar o Claude", a Ajuda já começa ouvindo', async () => {
   const inicios: number[] = []
   class Rec { lang = ''; continuous = false; interimResults = false; onresult = null; onend = null; onerror = null; start() { inicios.push(1) } stop() {} }
   const w = window as unknown as { SpeechRecognition?: unknown }
@@ -110,9 +110,9 @@ test('aberta por um erro, a Ajuda não liga o microfone sozinha', () => {
   } finally { delete w.SpeechRecognition }
 })
 
-// Luiz, 24/11/2026: com a Ajuda aberta ouvindo, apertar de novo o "Falar com o Atlas" do menu recriava o painel e recomeçava a
+// Luiz, 24/11/2026: com a Ajuda aberta ouvindo, apertar de novo o "Chamar o Claude" do menu recriava o painel e recomeçava a
 // gravação: a fala nunca era escrita. Agora o mesmo botão liga e desliga o microfone da Ajuda que está aberta.
-test('"Falar com o Atlas" com a Ajuda aberta: o mesmo botão para de ouvir e manda escrever (não recomeça)', async () => {
+test('"Chamar o Claude" com a Ajuda aberta: o mesmo botão para de ouvir e manda escrever (não recomeça)', async () => {
   const { usarMotorDeVoz, estadoVoz } = await import('../ui/voz-motor')
   const chamadas: string[] = []
   usarMotorDeVoz({ preparar: async () => {}, transcrever: async () => 'meu site não abre' }, async () => { chamadas.push('gravar'); return { parar: async () => new Float32Array([0.2, 0.3]), cancelar: () => chamadas.push('cancelar') } }, { forcar: true })
@@ -137,7 +137,7 @@ test('D1: a Ajuda fica em foco: o fundo embaça e tocar nele fecha a Ajuda', asy
 test('D1: o aviso da voz (ouvindo, escrevendo) aparece dentro da gaveta', () => {
   render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu' }} nome="Zé" onFechar={() => {}} /></TemaProvider>)
   act(() => definirEstadoVoz({ fase: 'escrevendo' }))
-  const gaveta = screen.getByRole('complementary', { name: 'Ajuda do Atlas' })
+  const gaveta = screen.getByRole('complementary', { name: 'Claude' })
   expect(gaveta.querySelector('.at-svoz--embutido')).toHaveTextContent(/Áudio registrado\. Pode seguir/)
   act(() => definirEstadoVoz({ fase: 'livre' }))
 })
@@ -173,7 +173,7 @@ describe('colar ou arrastar uma imagem na Ajuda', () => {
   it('Ctrl+V com uma imagem copiada vira anexo na conversa', async () => {
     const ajuda = criarAjudaFixture()
     render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
-    const campo = screen.getByLabelText('Mensagem para a Ajuda do Atlas')
+    const campo = screen.getByLabelText('Mensagem para o Claude')
     await act(async () => { fireEvent.paste(campo, { clipboardData: { files: [png()], items: [], getData: () => '' } }) })
     expect(await screen.findByText('Imagem colada')).toBeInTheDocument()
     expect(ajuda.colados[0]).toMatch(/^data:image\/png;base64,/)
@@ -181,23 +181,43 @@ describe('colar ou arrastar uma imagem na Ajuda', () => {
   it('arrastar a imagem para a Ajuda também anexa', async () => {
     const ajuda = criarAjudaFixture()
     render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
-    await act(async () => { fireEvent.drop(screen.getByLabelText('Ajuda do Atlas'), { dataTransfer: { files: [png()], types: ['Files'] } }) })
+    await act(async () => { fireEvent.drop(screen.getByLabelText('Claude'), { dataTransfer: { files: [png()], types: ['Files'] } }) })
     expect(await screen.findByText('Imagem colada')).toBeInTheDocument()
   })
   it('colar texto continua colando texto (não vira anexo)', async () => {
     const ajuda = criarAjudaFixture()
     render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
-    await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para a Ajuda do Atlas'), { clipboardData: { files: [], items: [], getData: () => 'erro' } }) })
+    await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para o Claude'), { clipboardData: { files: [], items: [], getData: () => 'erro' } }) })
     expect(ajuda.colados).toHaveLength(0)
   })
   it('imagem recusada avisa em vez de sumir calada', async () => {
     const ajuda = { ...criarAjudaFixture(), colarImagem: async () => null }
     render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
-    await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para a Ajuda do Atlas'), { clipboardData: { files: [png()], items: [], getData: () => '' } }) })
+    await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para o Claude'), { clipboardData: { files: [png()], items: [], getData: () => '' } }) })
     expect(await screen.findByRole('alert')).toHaveTextContent(/PNG, JPG ou WebP de até 20 MB/)
   })
   it('a Ajuda conta que dá para colar o print', () => {
     render(<Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
     expect(screen.getByText(/Print copiado\? Cole aqui com Ctrl\+V ou arraste a imagem/)).toBeInTheDocument()
   })
+})
+
+// Luiz, 09/12/2026 (opção A aprovada): não é um "assistente de ajuda", é o próprio Claude, que enxerga a obra inteira.
+test('o painel é o Claude: com a conta do cliente, olhando a obra, o que ele vê e pedidos prontos que já vão', async () => {
+  const ajuda = criarAjudaFixture()
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'menu', obra: 'Fio', pasta: 'C:/Obras/fio' }} nome="Luiz" onFechar={() => {}} /></TemaProvider>)
+  const painel = screen.getByRole('complementary', { name: 'Claude' })
+  expect(painel).toHaveTextContent('com a sua conta do Claude · olhando o Fio')
+  const ve = screen.getByRole('list', { name: 'O que ele está vendo agora' })
+  for (const c of ['o código da obra', 'o diário', 'os erros', 'as contas ligadas', 'esta tela']) expect(ve).toHaveTextContent(c)
+  await userEvent.click(screen.getByRole('button', { name: 'Por que a obra parou?' }))
+  expect(ajuda.pedidos[0]).toContain('- Por que a obra parou?')
+  expect(screen.getByPlaceholderText('Fale ou escreva para o Claude…')).toBeInTheDocument()
+})
+
+test('aberta com um pedido (Resolver agora / Me explica), o Claude já recebe o pedido sozinho', async () => {
+  const ajuda = criarAjudaFixture()
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'erro', obra: 'Fio', pasta: 'C:/Obras/fio', pedido: 'Ache a causa deste problema e resolva.', erro: { titulo: 'A obra parou', detalhe: 'a tela de entrar não abre' } }} nome="Luiz" onFechar={() => {}} /></TemaProvider>)
+  expect(await screen.findByText('Ache a causa deste problema e resolva.')).toBeInTheDocument()
+  expect(ajuda.pedidos[0]).toContain('- Ache a causa deste problema e resolva.')
 })

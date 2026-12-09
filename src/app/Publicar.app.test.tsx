@@ -46,7 +46,7 @@ test('sem adaptador: não finge que publicou (sem QR, botão desligado)', async 
 test('erro ao colocar no ar: a Ajuda do Atlas abre sozinha, sabendo onde parou', async () => {
   const erro: EstadoNoAr = { fase: 'erro', nome: 'ponto', passos: PASSOS_NO_AR.map((p) => ({ id: p.id, estado: p.id === 'publicar' ? 'erro' : p.id === 'vistoria' || p.id === 'banco' ? 'feito' : 'falta' })), achados: [], endereco: null, erro: { passo: 'publicar', motivo: 'vercel-deploy' }, avisos: [] }
   await ate({ ...criarNoArFixture(), estado: async () => erro })
-  expect(await screen.findByRole('complementary', { name: 'Ajuda do Atlas' })).toBeInTheDocument()
+  expect(await screen.findByRole('complementary', { name: 'Claude' })).toBeInTheDocument()
 })
 
 test('no ar: "Usar meu domínio" abre o domínio próprio ao lado do prédio (M57)', { timeout: 15000 }, async () => {
@@ -56,7 +56,7 @@ test('no ar: "Usar meu domínio" abre o domínio próprio ao lado do prédio (M5
   expect(await screen.findByRole('textbox', { name: 'Seu domínio' })).toBeInTheDocument()
 })
 
-test('domínio próprio → passo a passo do Registro.br com o servidor para copiar e o "Falar com o Atlas" (M58)', { timeout: 15000 }, async () => {
+test('domínio próprio → passo a passo do Registro.br com o servidor para copiar e o "Chamar o Claude" (M58)', { timeout: 15000 }, async () => {
   await ate(criarNoArFixture({ passoMs: 5 }))
   await userEvent.click(await screen.findByRole('button', { name: 'Colocar no ar →' }))
   await peloAtlas(/^Usar meu domínio$/)

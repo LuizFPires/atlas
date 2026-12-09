@@ -50,7 +50,8 @@ interface Props {
   /** Ocorrências (F11): a única parada que exige o cliente; vale nos dois modos. */
   ocorrencias?: PonteOcorrencias
   /** Abre a Ajuda do Atlas (F11). */
-  onPedirAjuda?: () => void
+  /** Sem argumento: abre o Claude. Com pedido (Luiz, 09/12/2026, opção C): abre o Claude já pedindo (e com o motivo da parada). */
+  onPedirAjuda?: (c?: { pedido: string; erro?: string }) => void
   /** Abre o site do Claude nos planos (F10). */
   onVerMax?: () => void
   /** De quanto em quanto tempo relê o andamento (ms); 0 desliga (testes). */
@@ -244,6 +245,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       case 'planos': return onVerMax?.()
       case 'esperar': return setAviso('Combinado: a obra volta sozinha. O Atlas avisa quando voltar.')
       case 'ajuda': return onPedirAjuda?.()
+      case 'resolver': return momento?.claude === 'publicar' ? (onPublicarAgora ?? onPublicar)?.() : onPedirAjuda?.({ pedido: PEDIDO_RESOLVER, ...(momento?.fala ? { erro: momento.fala } : {}) })
+      case 'explicar': return onPedirAjuda?.({ pedido: PEDIDO_EXPLICAR, ...(momento?.fala ? { erro: momento.fala } : {}) })
       case 'contas': return onLigarContas?.()
       case 'diario': return setDiarioAberto(true)
       case 'ok': return agir(() => painel.aprovarEtapa(obra.pasta))
@@ -282,7 +285,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       )}
 
       {erro && <p className="at-pn__erro" role="alert">{erro}</p>}
-      {erro && onPedirAjuda && <button type="button" className="at-pn__destravar" onClick={onPedirAjuda}>Pedir ao Atlas para destravar</button>}
+      {erro && onPedirAjuda && <button type="button" className="at-pn__destravar" onClick={() => onPedirAjuda()}>Pedir ao Atlas para destravar</button>}
       {!estado && !erro && <p role="status">O Atlas está olhando a obra…</p>}
 
       {estado?.trava && travas && !concluida && <FichaTrava key={`${estado.trava.tipo}-${estado.trava.id}`} pasta={obra.pasta} trava={estado.trava} ponte={travas} navegador={navegador} onLigarContas={onLigarContas} />}
@@ -459,7 +462,10 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   )
 }
 
-const NOME_ACAO: Record<AcaoObra, string> = { tentar: 'Tentar agora', continuar: 'Continuar obra', planos: 'Ver planos do Claude', esperar: 'Esperar, volta sozinha', ajuda: 'Falar com o Atlas', contas: 'Ligar a conta', diario: 'Ver o diário completo', ok: 'Pode seguir', teste: 'Ver versão de teste', publicar: 'Publicar agora ↑' }
+/** Luiz, 09/12/2026 (opção C): o que vai para o Claude ao tocar em "Resolver agora" / "Me explica". */
+export const PEDIDO_RESOLVER = 'Ache a causa deste problema e resolva.'
+export const PEDIDO_EXPLICAR = 'Me explica o que aconteceu, de um jeito simples.'
+const NOME_ACAO: Record<AcaoObra, string> = { resolver: 'Resolver agora', explicar: 'Me explica', tentar: 'Tentar agora', continuar: 'Continuar obra', planos: 'Ver planos do Claude', esperar: 'Esperar, volta sozinha', ajuda: 'Chamar o Claude', contas: 'Ligar a conta', diario: 'Ver o diário completo', ok: 'Pode seguir', teste: 'Ver versão de teste', publicar: 'Publicar agora ↑' }
 
 /** M41: a faixa do momento. Sempre uma frase do que está acontecendo e pelo menos uma ação (a obra nunca fica no escuro). */
 function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = false, enviarArquivo }: { m: MomentoObra; fazer: (a: AcaoObra) => void; pode: { planos: boolean; ajuda: boolean; contas: boolean; publicar?: boolean }; recentes?: LinhaDiario[]; escolher?: (rotulo: string) => void; semAcoes?: boolean; enviarArquivo?: () => Promise<string | null> }) {
@@ -478,7 +484,9 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
     }
   }
   const alerta = m.nivel === 'precisa' || m.nivel === 'defeito'
-  const acoes = [...m.acoes, ...(m.acoes.includes('diario') ? [] : ['diario' as AcaoObra])].filter((a) => (a === 'planos' ? pode.planos : a === 'ajuda' ? pode.ajuda : a === 'contas' ? pode.contas : a === 'publicar' ? !!pode.publicar : true))
+  // Luiz, 09/12/2026 (opção C): parada vista pelo Claude: "Resolver agora" primeiro, "Me explica" depois, e o resto (sem repetir).
+  const base: AcaoObra[] = m.claude && pode.ajuda ? ['resolver', 'explicar', ...m.acoes.filter((a) => a !== 'ajuda' && a !== 'publicar')] : m.acoes
+  const acoes = [...base, ...(base.includes('diario') ? [] : ['diario' as AcaoObra])].filter((a) => (a === 'planos' ? pode.planos : a === 'ajuda' ? pode.ajuda : a === 'contas' ? pode.contas : a === 'publicar' ? !!pode.publicar : true))
   const nome = (a: AcaoObra) => (a === 'contas' && m.conta ? `Ligar o ${m.conta}` : a === 'ajuda' && m.nivel === 'defeito' ? 'Corrigir com a Ajuda do Atlas' : NOME_ACAO[a])
   // M50 (PalcoObra): sem opções nem conferências, a faixa é UMA linha — a frase à esquerda e os botões à direita.
   const compacta = !(m.opcoes && escolher) && !m.checagens && !m.fala
@@ -592,7 +600,7 @@ function GavetaProjeto({ projeto, onFechar, onPedirAjuda }: { projeto: Extract<P
             <ul className="at-pn__proj-linhas">{p.linhas.map((l) => <li key={l.forte + l.texto}>{l.forte && <b>{l.forte}</b>}{l.forte && l.texto ? ' ' : ''}<span>{l.texto}</span>{l.suposicao && <em className="at-pn__proj-sup">suposição do Atlas</em>}</li>)}</ul>
           </section>
         ))}
-        {onPedirAjuda && <Botao variante="secundario" onClick={onPedirAjuda}>Algo está errado? Falar com o Atlas</Botao>}
+        {onPedirAjuda && <Botao variante="secundario" onClick={onPedirAjuda}>Algo está errado? Chamar o Claude</Botao>}
       </aside>
     </div>
   )

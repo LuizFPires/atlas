@@ -365,7 +365,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                     <button type="button" className="at-noar__sec" onClick={() => void colocar(estado.nome ?? nome)}>Tentar de novo</button>
                   </>
                 : <button type="button" className="at-noar__prim" onClick={() => void colocar(estado.nome ?? nome)}>Tentar de novo →</button>}
-              {onAjuda && <button type="button" className="at-noar__sec" onClick={() => onAjuda({ onde: 'colocar no ar', erro: estado.erro?.motivo })}>Falar com o Atlas</button>}
+              {onAjuda && <button type="button" className="at-noar__sec" onClick={() => onAjuda({ onde: 'colocar no ar', erro: estado.erro?.motivo })}>Chamar o Claude</button>}
             </section>
           )}
 

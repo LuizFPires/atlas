@@ -158,16 +158,16 @@ test('"Entrar com o código do e-mail" sai e desliga o Face ID deste aparelho', 
   expect(screen.getByLabelText('E-mail da sua compra')).toBeInTheDocument()
 })
 
-// M58: "Falar com o Atlas" aceita a foto tirada no celular (ex.: a tela do computador com o erro).
+// M58: "Chamar o Claude" aceita a foto tirada no celular (ex.: a tela do computador com o erro).
 test('Foto para a Ajuda: tira a foto e ela vai para a Ajuda do Atlas no computador', async () => {
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)
   await screen.findByRole('heading', { name: 'Minhas obras' })
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Ajuda' })) // opção A: a foto mora dentro de Ajuda
-  const entrada = screen.getByLabelText('Foto para a Ajuda do Atlas')
+  const entrada = screen.getByLabelText('Foto para o Claude')
   const arq = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], 'tela.jpg', { type: 'image/jpeg' })
   await userEvent.upload(entrada, arq)
-  expect(await screen.findByText(/A foto foi para a Ajuda do Atlas no computador/, {}, { timeout: 5000 })).toBeInTheDocument()
+  expect(await screen.findByText(/A foto foi para o Claude no computador/, {}, { timeout: 5000 })).toBeInTheDocument()
   expect(api.pedidos.at(-1)).toEqual(expect.objectContaining({ tipo: 'foto_ajuda', obra_id: 'ajuda' }))
 })
 
@@ -226,7 +226,7 @@ test('menu de baixo: 4 itens (Obras, Nova obra, Ajuda, Conta), sem "Sair" nem fo
   await screen.findByRole('heading', { name: 'Minhas obras' })
   const menu = screen.getByRole('navigation', { name: 'Menu' })
   expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Obras', 'Nova obra', 'Ajuda', 'Conta'])
-  expect(within(menu).queryByLabelText('Foto para a Ajuda do Atlas')).toBeNull()
+  expect(within(menu).queryByLabelText('Foto para o Claude')).toBeNull()
   expect(within(menu).queryByText('Sair')).toBeNull()
 })
 
@@ -327,8 +327,8 @@ test('obra travada: a Ajuda do Atlas responde pelo celular (a mesma do computado
   const api = criarApiCelularFixture({ travada: true })
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Resolver com a Ajuda do Atlas' }))
-  const folha = screen.getByRole('dialog', { name: 'Ajuda do Atlas' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Resolver com o Claude' }))
+  const folha = screen.getByRole('dialog', { name: 'Claude' })
   await userEvent.click(within(folha).getByRole('button', { name: 'Por que a obra parou?' }))
   expect(api.pedidos.at(-1)).toEqual({ tipo: 'ajuda', obra_id: 'o1', dados: { mensagem: 'Por que a obra parou?' } })
   expect(await within(folha).findByText(/Eu já corrigi o teste/)).toBeInTheDocument()
@@ -340,8 +340,8 @@ test('Ajuda pelo celular: "Pode corrigir" manda só o OK; o notebook começa a c
   const api = criarApiCelularFixture({ travada: true })
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Resolver com a Ajuda do Atlas' }))
-  const folha = screen.getByRole('dialog', { name: 'Ajuda do Atlas' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Resolver com o Claude' }))
+  const folha = screen.getByRole('dialog', { name: 'Claude' })
   await userEvent.click(within(folha).getByRole('button', { name: 'O que eu faço agora?' }))
   await userEvent.click(await within(folha).findByRole('button', { name: 'Pode corrigir' }))
   expect(api.pedidos.at(-1)).toEqual({ tipo: 'ajuda', obra_id: 'o1', dados: { acao: 'corrigir' } })

@@ -47,7 +47,7 @@ export const recadoDoErroAprovar = (e: unknown) => {
     case 'ja-rodando': return 'O Atlas está começando outra obra agora. Espere alguns segundos e toque em Começar a obra de novo.'
     case 'outra-obra-trabalhando': return 'Outra obra está trabalhando agora. Escolha como começar esta: na fila, ao mesmo tempo ou esta primeiro.'
     case 'claude-nao-logado': return 'O Claude não está conectado neste computador. Conecte o Claude (o Atlas te guia) e toque em Começar a obra de novo.'
-    case 'claude-nao-instalado': return 'O Claude não está instalado neste computador. Peça ajuda ao Atlas no botão Falar com o Atlas: ele te guia para instalar.'
+    case 'claude-nao-instalado': return 'O Claude não está instalado neste computador. Peça ajuda no botão Chamar o Claude: ele te guia para instalar.'
     case 'plan-nao-gravado': case 'plan-invalido': return 'Não consegui gravar o plano da obra na pasta. Confira se a pasta da obra existe e tente de novo.'
     case 'claude-falhou': return 'O Claude não respondeu agora (pode ser o limite do seu plano por algumas horas). Tente de novo daqui a pouco.'
     case 'plano-invalido': return 'Não consegui ler o plano que o Claude montou. Toque em Começar a obra de novo: ele monta outro.'

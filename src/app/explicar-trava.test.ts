@@ -35,10 +35,10 @@ test('explicação nunca vem vazia e sempre diz o que fazer', () => {
 
 test('textoDaTrava junta o que falhou, o porquê, o que fazer e o código', () => {
   expect(textoDaTrava(new Error('supabase-limite-gratis'), 'Não consegui criar o banco.')).toBe('Não consegui criar o banco. A sua conta grátis do Supabase já tem 2 bancos ativos, que é o limite do plano grátis. No site do Supabase, pause ou apague um projeto que você não usa (ou mude para o plano pago) e toque em Tentar de novo. (código: supabase-limite-gratis)')
-  expect(textoDaTrava(new Error('codigo-novo'))).toMatch(/ainda não sabe explicar.*Falar com o Atlas.*\(código: codigo-novo\)/)
+  expect(textoDaTrava(new Error('codigo-novo'))).toMatch(/ainda não sabe explicar.*Chamar o Claude.*\(código: codigo-novo\)/)
 })
 
-test('Falar com o Atlas recebe o código já explicado (e texto livre continua como veio)', async () => {
+test('Chamar o Claude recebe o código já explicado (e texto livre continua como veio)', async () => {
   const { detalheExplicado } = await import('./explicar-trava')
   expect(detalheExplicado('supabase-limite-gratis')).toMatch(/^supabase-limite-gratis — A sua conta grátis do Supabase já tem 2 bancos ativos/)
   expect(detalheExplicado('A tela ficou branca')).toBe('A tela ficou branca')

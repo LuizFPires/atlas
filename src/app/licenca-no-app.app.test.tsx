@@ -70,7 +70,7 @@ describe('cortesia ou teste vencido: o Atlas inteiro fica travado', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Quero o Atlas', 'Entrar com outro e-mail'])
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.queryByText('Minhas obras')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Falar com o Atlas/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Chamar o Claude/ })).toBeNull()
   })
 
   test('teste grátis vencido usa o texto do teste', async () => {

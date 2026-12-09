@@ -110,7 +110,7 @@ export function DominioProprio({ pasta, dominio, sugestao, abrirRegistro, onNoAr
           ? <>
             <span className="at-noar__nota" role="alert">Já passou bastante tempo e a troca ainda não chegou. Confira se você salvou no Registro.br.</span>
             <button type="button" className="at-noar__sec" onClick={() => void dominio.conferirAgora(pasta).then(setEstado, () => {})}>Já salvei, confere de novo</button>
-            {onAjuda && <button type="button" className="at-noar__sec" onClick={() => onAjuda({ onde: 'domínio próprio no Registro.br', erro: 'troca-nao-chegou' })}>Falar com o Atlas</button>}
+            {onAjuda && <button type="button" className="at-noar__sec" onClick={() => onAjuda({ onde: 'domínio próprio no Registro.br', erro: 'troca-nao-chegou' })}>Chamar o Claude</button>}
           </>
           : <span className="at-noar__nota">Deixe o Atlas aberto: ele confere sozinho e avisa aqui quando o domínio responder com cadeado. Se o seu celular estiver ligado ao Atlas, avisa lá também.</span>}
         {aviso && <p className="at-noar__nota" role="alert">{aviso}</p>}

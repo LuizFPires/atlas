@@ -1196,3 +1196,15 @@ tela: sem tela nova (card "Cobrança" no Colocar no ar)
 
 Notas: Pedido do Luiz (08/12/2026, 17h40): "todo o sistema do Atlas vai seguir um fluxo natural de começar 100% grátis… a gente tem que poder finalizar o sistema, publicá-lo, e aí o usuário escolhe se quer liberar sem cobrança e depois, pelo próprio Atlas, acopla a cobrança". Veio da trava do FIO ("não tinha cadastrado o sistema de pagamento"). Itens 6 e 7: prints do Luiz (08/12/2026, 19h01): "melhorar o design desses botões / textos" e o aviso de 20 bancos ativos. Itens 9 e 10: Luiz (08/12/2026, 21h59): "O Atlas não pode simplesmente PARAR e não dar alternativa para o usuário fazer andar… já pedi várias vezes".
 
+## Milestone 103 — Chamar o Claude: é o próprio Claude, que vê a obra inteira e chega antes
+peso: 1
+spec: SPEC.md
+tela: F17Ajuda (divergência abaixo), Shell (botão do menu)
+- [x] 1. Botão do menu vira "Chamar o Claude · vê a obra inteira e resolve", com o ícone do Claude (opção A)
+- [x] 2. O painel é o Claude: "com a sua conta do Claude · olhando o <obra>", "O que ele está vendo agora" (código, diário, erros, contas, sistema no ar, esta tela) e pedidos prontos que já vão com um toque (opção A)
+- [x] 3. Toda menção a "Falar com o Atlas" vira "Chamar o Claude" (textos, trava explicada, celular "Resolver com o Claude")
+- [x] 4. Parada vista pelo Claude: "O Claude viu um problema", com "Resolver agora" (publica quando é isso que falta; senão abre o Claude já pedindo para achar a causa e resolver) e "Me explica" (opção C)
+- [x] 5. Aviso no celular e no Windows: "O Claude viu um problema · Vi um problema na obra X: … Toque para eu resolver." (opção C)
+
+Notas: Pedido do Luiz (09/12/2026, 05h08): "o usuário entender o poder que tem ali dentro e que isso não é uma assistente de ajuda… é o próprio Claude". Três protótipos (notebook e celular); escolhida A+C (05h15). DIVERGÊNCIA DO PROTÓTIPO (decisão do Luiz): F17Ajuda dizia "Ajuda do Atlas · responde na hora, a qualquer hora" e "Fale ou escreva o que aconteceu…"; o app passou para "Claude · com a sua conta do Claude · olhando o <obra>" e "Fale ou escreva para o Claude…"; o Shell dizia "Falar com o Atlas". O Claude continua só lendo a obra na conversa; consertar continua indo pela "Correção pela Ajuda" (a linha), como antes. DECISÃO MINHA (para o Luiz conferir): no celular, o Claude ficou no botão "Resolver com o Claude" do cartão da obra, sem aba nova na barra (o celular não tem barra de abas hoje).
+

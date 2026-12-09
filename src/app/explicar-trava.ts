@@ -15,7 +15,7 @@ export interface Explicacao {
 
 const DEFEITO: Explicacao = {
   houve: 'Isso é um defeito do Atlas, não algo que você fez.',
-  fazer: 'Toque em Falar com o Atlas: ele já recebe o código e o caso chega ao suporte.',
+  fazer: 'Toque em Chamar o Claude: ele já recebe o código e o caso chega ao suporte.',
 }
 const INTERNET: Explicacao = {
   houve: 'A internet não respondeu a tempo.',
@@ -41,9 +41,9 @@ const EXPLICACOES: Record<string, Explicacao> = {
   // Licença, Claude e cota
   // M82: montar um app pronto como obra.
   'nao-ativado': { houve: 'Este computador ainda não está ativado no Atlas.', fazer: 'Termine a ativação (o código chega no seu e-mail) e tente de novo.' },
-  'app-invalido': { houve: 'Os arquivos do app pronto vieram errados do nosso lado, então nada foi gravado no seu computador.', fazer: 'Tente de novo daqui a pouco. Se continuar, use o Falar com o Atlas.' },
+  'app-invalido': { houve: 'Os arquivos do app pronto vieram errados do nosso lado, então nada foi gravado no seu computador.', fazer: 'Tente de novo daqui a pouco. Se continuar, use o Chamar o Claude.' },
   'obra-vazia': { houve: 'A pasta dessa obra está vazia (ou só tem arquivos que não vão para a prateleira).', fazer: 'Confira se escolheu a obra certa e tente de novo.' },
-  'obra-grande-demais': { houve: 'A obra tem arquivos demais para ir à prateleira de uma vez.', fazer: 'Use o Falar com o Atlas para ver o que pode sair da pasta antes de mandar.' },
+  'obra-grande-demais': { houve: 'A obra tem arquivos demais para ir à prateleira de uma vez.', fazer: 'Use o Chamar o Claude para ver o que pode sair da pasta antes de mandar.' },
   'arquivo-grande-demais': { houve: 'Um arquivo da obra passa de 8 MB e não vai para a prateleira.', fazer: 'Diminua essa imagem ou vídeo (ou tire da obra) e mande de novo.' },
   'segmento-invalido': { houve: 'Esse app pronto não está na lista do Atlas.', fazer: 'Volte para Apps prontos no menu e escolha um dos apps da lista.' },
   'sem-licenca': { houve: 'O servidor do Atlas não reconheceu a licença deste computador.', fazer: 'Confira a internet e a assinatura em Conta. Se a licença estiver em outro computador, ela vale para um computador ativo por vez.' },
@@ -86,17 +86,17 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'descartar-nao-achou': { houve: 'Não achei essa mudança na versão de teste para tirar sozinho.', fazer: 'Peça em Pedir mudança o que você quer desfazer.' },
   'descartar-conflito': { houve: 'Essa mudança se misturou com outras que vieram depois, então não dá para tirar sozinha. Nada foi mexido.', fazer: 'Peça em Pedir mudança o que você quer desfazer.' },
   'sem-publicacao': { houve: 'Esta obra ainda não foi publicada.', fazer: 'Use "Colocar no ar" quando ela ficar pronta.' },
-  'git-falhou': { houve: 'O Atlas não conseguiu mexer no histórico do código desta obra agora. Nada se perdeu.', fazer: 'Tente de novo em instantes. Se repetir, toque em Falar com o Atlas.' },
-  'sem-base': { houve: 'O Atlas não achou a versão principal do código desta obra.', fazer: 'Toque em Falar com o Atlas.' },
+  'git-falhou': { houve: 'O Atlas não conseguiu mexer no histórico do código desta obra agora. Nada se perdeu.', fazer: 'Tente de novo em instantes. Se repetir, toque em Chamar o Claude.' },
+  'sem-base': { houve: 'O Atlas não achou a versão principal do código desta obra.', fazer: 'Toque em Chamar o Claude.' },
   'sem-git': { houve: 'Esta parte do Atlas ainda não está disponível neste computador.', fazer: 'Atualize o Atlas e tente de novo.' },
-  'obra-sem-plano': { houve: 'A obra não tem mais o plano de construção (o arquivo PLAN.md sumiu da pasta).', fazer: 'Não apague arquivos da pasta da obra. Toque em Falar com o Atlas para recuperar.' },
-  'plan-invalido': { houve: 'O plano de construção da obra (PLAN.md) está danificado e o Atlas não consegue acrescentar etapas.', fazer: 'Toque em Falar com o Atlas para recuperar o plano.' },
+  'obra-sem-plano': { houve: 'A obra não tem mais o plano de construção (o arquivo PLAN.md sumiu da pasta).', fazer: 'Não apague arquivos da pasta da obra. Toque em Chamar o Claude para recuperar.' },
+  'plan-invalido': { houve: 'O plano de construção da obra (PLAN.md) está danificado e o Atlas não consegue acrescentar etapas.', fazer: 'Toque em Chamar o Claude para recuperar o plano.' },
   'sem-plano': { houve: 'Esta obra ainda não tem plano de construção.', fazer: 'Volte ao protótipo e aprove as telas: o plano nasce daí.' },
   'kit-faltando': { houve: 'As instruções de construção do Atlas não chegaram a este computador.', fazer: 'Confira a internet e tente de novo. Elas são baixadas a cada obra e nunca ficam guardadas no computador.' },
   'kit-indisponivel': { houve: 'O servidor do Atlas não entregou as instruções de construção agora.', fazer: 'Tente de novo em alguns minutos. Nada se perdeu.' },
-  'kit-grande': { houve: 'As instruções de construção chegaram corrompidas.', fazer: 'Tente de novo. Se repetir, toque em Falar com o Atlas.' },
+  'kit-grande': { houve: 'As instruções de construção chegaram corrompidas.', fazer: 'Tente de novo. Se repetir, toque em Chamar o Claude.' },
   'kit-temp': { houve: 'Não consegui preparar uma pasta temporária para a construção.', fazer: 'Confira se o disco não está cheio e tente de novo.' },
-  'obra-com-config-suspeita': { houve: 'Apareceu na pasta da obra um arquivo de configuração que o Atlas não criou, e por segurança ele não mexe na obra.', fazer: 'Toque em Falar com o Atlas: ele mostra qual arquivo é e como tirar.' },
+  'obra-com-config-suspeita': { houve: 'Apareceu na pasta da obra um arquivo de configuração que o Atlas não criou, e por segurança ele não mexe na obra.', fazer: 'Toque em Chamar o Claude: ele mostra qual arquivo é e como tirar.' },
   'obra-concluida': { houve: 'Esta obra já está concluída.', fazer: 'Para mudar algo, use Pedir mudança na obra.' },
   'nada-para-corrigir': { houve: 'A vistoria já não tem pontos para corrigir.', fazer: 'Toque em Colocar no ar de novo.' },
   'obra-embargada': { houve: 'Esta obra foi pausada pela regra de uso do Atlas.', fazer: 'Leia o aviso na tela da obra; se achar que foi engano, conte por lá.' },
@@ -115,12 +115,12 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'ocupado': { houve: 'O Atlas ainda está trabalhando no pedido anterior desta obra.', fazer: 'Espere terminar; a tela atualiza sozinha.' },
   'ajuda-ocupada': { houve: 'O Atlas ainda está respondendo a pergunta anterior.', fazer: 'Espere a resposta aparecer e mande a próxima.' },
   'sem-numero-livre': { houve: 'O protótipo chegou ao limite de telas.', fazer: 'Junte ou apague telas que não usa e tente de novo.' },
-  'sem-mapa': { houve: 'O mapa das telas do protótipo não foi encontrado.', fazer: 'Toque em Falar com o Atlas para refazer o mapa.' },
+  'sem-mapa': { houve: 'O mapa das telas do protótipo não foi encontrado.', fazer: 'Toque em Chamar o Claude para refazer o mapa.' },
   'sem-prototipo': { houve: 'Esta obra ainda não tem protótipo.', fazer: 'Comece pelo protótipo: conte a ideia e o Atlas desenha as telas.' },
   'sem-raio-x': { houve: 'A planilha ainda não foi lida.', fazer: 'Volte um passo e mande a planilha de novo.' },
   'sem-etapas': { houve: 'Ainda não há etapas para mostrar.', fazer: 'Nada a fazer: elas aparecem quando a construção começar.' },
   'sem-teste': { houve: 'Esta obra ainda não tem um teste para abrir.', fazer: 'Nada a fazer: ele aparece quando a construção terminar uma etapa.' },
-  'nao-abriu': { houve: 'Não consegui abrir o sistema para teste neste computador.', fazer: 'Tente de novo. Se repetir, toque em Falar com o Atlas.' },
+  'nao-abriu': { houve: 'Não consegui abrir o sistema para teste neste computador.', fazer: 'Tente de novo. Se repetir, toque em Chamar o Claude.' },
   'cancelado': { houve: 'O pedido foi cancelado.', fazer: 'Comece de novo quando quiser.' },
 
   // Arquivos trazidos pelo cliente
@@ -156,7 +156,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'supabase-nao-criou': { houve: 'O Supabase não confirmou a criação do banco.', fazer: 'Tente de novo em alguns minutos.' },
   'supabase-falhou': { houve: 'O Supabase não conseguiu criar o banco desta obra.', fazer: 'No site do Supabase, apague o projeto com o nome desta obra e tente de novo.' },
   'supabase-demorou': { houve: 'O Supabase está demorando para preparar o banco novo (às vezes passa de 20 minutos).', fazer: 'Toque em Tentar de novo daqui a pouco; o Atlas continua do mesmo banco.' },
-  'supabase-link': { houve: 'Não consegui conectar a obra ao banco novo no Supabase.', fazer: 'Tente de novo em alguns minutos; se repetir, toque em Falar com o Atlas.' },
+  'supabase-link': { houve: 'Não consegui conectar a obra ao banco novo no Supabase.', fazer: 'Tente de novo em alguns minutos; se repetir, toque em Chamar o Claude.' },
   'supabase-migrations': { houve: 'O banco foi criado, mas as tabelas do sistema não subiram.', fazer: 'Toque em Corrigir e continuar: o Atlas manda o erro para a linha da obra, ela corrige as tabelas e a publicação continua sozinha.' },
   'supabase-funcoes': { houve: 'O banco e as tabelas estão prontos, mas as funções do servidor não subiram.', fazer: 'Toque em Corrigir e continuar: o Atlas manda o erro para a linha da obra, ela corrige e a publicação continua sozinha.' },
   'supabase-conexao': { houve: 'O Atlas não conseguiu falar com o Supabase para montar o banco (tabelas e funções), mesmo tentando várias vezes por cerca de 1 minuto.', fazer: 'Confira a internet deste computador e toque em Tentar de novo; o Atlas continua do mesmo banco, sem refazer nada.' },
@@ -184,8 +184,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'sem-token-vercel': { houve: 'A sua conta da Vercel (onde o sistema fica publicado) não está ligada a este computador.', fazer: 'Religue a conta e tente de novo.', conta: 'vercel' },
   'vercel-link': { houve: 'A Vercel não aceitou ligar a obra à sua conta.', fazer: 'Religue a conta da Vercel e tente de novo.', conta: 'vercel' },
   'vercel-variaveis': { houve: 'A Vercel não aceitou as configurações do banco desta obra.', fazer: 'Religue a conta da Vercel e tente de novo.', conta: 'vercel' },
-  'vercel-bloqueado': { houve: 'A Vercel recusou publicar porque não reconheceu quem assinou as mudanças (o plano grátis só aceita o dono da conta). O Atlas já tentou publicar sem esse histórico e ela recusou de novo.', fazer: 'Toque em Tentar de novo daqui a alguns minutos. Se repetir, toque em Falar com o Atlas: não precisa mexer no GitHub.', conta: 'vercel' },
-  'vercel-deploy': { houve: 'A Vercel não conseguiu montar o sistema. No plano grátis ela aceita até 100 publicações por dia.', fazer: 'Tente de novo (se a conta tiver sido desligada, religue antes); se repetir, toque em Falar com o Atlas.', conta: 'vercel' },
+  'vercel-bloqueado': { houve: 'A Vercel recusou publicar porque não reconheceu quem assinou as mudanças (o plano grátis só aceita o dono da conta). O Atlas já tentou publicar sem esse histórico e ela recusou de novo.', fazer: 'Toque em Tentar de novo daqui a alguns minutos. Se repetir, toque em Chamar o Claude: não precisa mexer no GitHub.', conta: 'vercel' },
+  'vercel-deploy': { houve: 'A Vercel não conseguiu montar o sistema. No plano grátis ela aceita até 100 publicações por dia.', fazer: 'Tente de novo (se a conta tiver sido desligada, religue antes); se repetir, toque em Chamar o Claude.', conta: 'vercel' },
   'vercel-dominio': { houve: 'A Vercel não aceitou o seu domínio.', fazer: 'Confira se o domínio está ativo no Registro.br e tente de novo.' },
   'vercel-dns': { houve: 'A Vercel ainda não enxerga o seu domínio apontado para ela.', fazer: 'Mudanças no Registro.br levam até algumas horas para valer. Tente de novo mais tarde.' },
   'dns-indisponivel': { houve: 'Não consegui conferir o domínio agora.', fazer: 'Tente de novo em alguns minutos.' },
@@ -210,8 +210,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'nome-ocupado': { houve: 'Esse nome de endereço já é de outra pessoa.', fazer: 'Escolha um dos nomes sugeridos ou escreva outro.' },
   'nome-invalido': { houve: 'Esse nome não serve como endereço de internet.', fazer: 'Use só letras, números e hífen, sem acento nem espaço.' },
   'sem-nome-livre': { houve: 'Não achei um nome livre parecido com o da obra.', fazer: 'Escreva outro nome para o endereço.' },
-  'dono-nao-entra': { houve: 'O sistema foi publicado, mas o Atlas entrou como o dono e não chegou ao painel: o sistema tratou o dono como alguém sem acesso. O Atlas não diz que está pronto sem conferir isso.', fazer: 'O Atlas já tentou consertar sozinho uma vez. Toque em Corrigir e continuar para a linha da obra tentar de novo; se repetir, toque em Falar com o Atlas.' },
-  'teste-falhou': { houve: 'O sistema foi publicado, mas não respondeu no teste. O Atlas não diz que está no ar sem conferir.', fazer: 'O Atlas já tentou consertar sozinho uma vez. Toque em Corrigir e continuar para a linha da obra tentar de novo; se repetir, toque em Falar com o Atlas.' },
+  'dono-nao-entra': { houve: 'O sistema foi publicado, mas o Atlas entrou como o dono e não chegou ao painel: o sistema tratou o dono como alguém sem acesso. O Atlas não diz que está pronto sem conferir isso.', fazer: 'O Atlas já tentou consertar sozinho uma vez. Toque em Corrigir e continuar para a linha da obra tentar de novo; se repetir, toque em Chamar o Claude.' },
+  'teste-falhou': { houve: 'O sistema foi publicado, mas não respondeu no teste. O Atlas não diz que está no ar sem conferir.', fazer: 'O Atlas já tentou consertar sozinho uma vez. Toque em Corrigir e continuar para a linha da obra tentar de novo; se repetir, toque em Chamar o Claude.' },
   'ferramentas-indisponiveis': { houve: 'Falta neste computador uma ferramenta que o Atlas usa para publicar (da Vercel, do Supabase ou da Expo), e a instalação não terminou (tentei 2 vezes).', fazer: 'Confira a internet e tente de novo; o Atlas instala sozinho.' },
   'gh-falhou': { houve: 'O GitHub não aceitou o pedido.', fazer: 'Religue a conta do GitHub e tente de novo.', conta: 'github' },
   'obra-fora-do-ar': { houve: 'O sistema desta obra ainda não está no ar.', fazer: 'Primeiro toque em Colocar no ar; depois volte aqui.' },
@@ -243,7 +243,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'impressao-digital': { houve: 'Uma ferramenta baixada não bateu com a original e foi descartada por segurança.', fazer: 'Tente de novo; o download recomeça do zero.' },
   'sem-versao': { houve: 'Não consegui descobrir a versão das ferramentas para baixar.', fazer: 'Confira a internet e tente de novo.' },
   'sem-node': { houve: 'Faltou o motor do Atlas (Node) para instalar o Claude Code.', fazer: 'Toque em "Tentar de novo": o Atlas baixa o motor e segue.' },
-  'npm': { houve: 'Não consegui instalar o Claude neste computador.', fazer: 'Confira a internet e tente de novo; se repetir, toque em Falar com o Atlas.' },
+  'npm': { houve: 'Não consegui instalar o Claude neste computador.', fazer: 'Confira a internet e tente de novo; se repetir, toque em Chamar o Claude.' },
   'git-sem-resposta': { houve: 'A instalação das ferramentas de desenvolvedor do Mac não terminou.', fazer: 'Confirme a janela do Mac que pede para instalar as ferramentas e tente de novo.' },
   'sem-trava': { houve: 'Não há uma trava aberta nesta obra.', fazer: 'Nada a fazer.' },
 
@@ -253,7 +253,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'falhou': INTERNET,
   'indisponivel': { houve: 'Essa parte do Atlas não está disponível neste computador.', fazer: 'Atualize o Atlas (Conta → Atualizar) e tente de novo.' },
   'resposta-inesperada': { houve: 'O serviço respondeu de um jeito inesperado.', fazer: 'Tente de novo em alguns minutos.' },
-  'resposta-grande': { houve: 'O serviço respondeu com dados demais.', fazer: 'Tente de novo; se repetir, toque em Falar com o Atlas.' },
+  'resposta-grande': { houve: 'O serviço respondeu com dados demais.', fazer: 'Tente de novo; se repetir, toque em Chamar o Claude.' },
   'resposta-estranha': { houve: 'O serviço respondeu de um jeito inesperado.', fazer: 'Tente de novo em alguns minutos.' },
 }
 
@@ -263,7 +263,7 @@ const DO_SISTEMA: Record<string, Explicacao> = {
   EACCES: { houve: 'O computador não deu permissão para mexer num arquivo da obra.', fazer: 'Feche a pasta da obra e os programas que usam esses arquivos e tente de novo.' },
   EBUSY: { houve: 'Um arquivo da obra está em uso por outro programa.', fazer: 'Feche a pasta da obra e os programas que usam esses arquivos e tente de novo.' },
   ENOSPC: { houve: 'O disco do computador está cheio.', fazer: 'Libere espaço (apague arquivos grandes ou esvazie a lixeira) e tente de novo.' },
-  ENOENT: { houve: 'Um arquivo da obra sumiu da pasta (pode ter sido apagado ou movido).', fazer: 'Não mova nem apague arquivos de dentro da pasta Atlas › Obras. Toque em Falar com o Atlas para recuperar.' },
+  ENOENT: { houve: 'Um arquivo da obra sumiu da pasta (pode ter sido apagado ou movido).', fazer: 'Não mova nem apague arquivos de dentro da pasta Atlas › Obras. Toque em Chamar o Claude para recuperar.' },
   ETIMEDOUT: INTERNET, ECONNRESET: INTERNET, ENOTFOUND: INTERNET, ECONNREFUSED: INTERNET, EAI_AGAIN: INTERNET,
 }
 
@@ -273,11 +273,11 @@ function porFamilia(c: string): Explicacao | null {
   let m = /^supabase-(\d{3})$/.exec(c)
   if (m) return Number(m[1]) >= 500
     ? { houve: 'O site do Supabase está com problema agora.', fazer: 'Tente de novo em alguns minutos. Nada se perdeu.' }
-    : { houve: `O Supabase recusou o pedido (código ${m[1]}).`, fazer: 'Toque em Falar com o Atlas: ele já recebe o código.' }
+    : { houve: `O Supabase recusou o pedido (código ${m[1]}).`, fazer: 'Toque em Chamar o Claude: ele já recebe o código.' }
   m = /^http-(\d{3})$/.exec(c)
   if (m) return Number(m[1]) >= 500
     ? { houve: 'O serviço está com problema agora.', fazer: 'Tente de novo em alguns minutos. Nada se perdeu.' }
-    : { houve: `O serviço recusou o pedido (código ${m[1]}).`, fazer: 'Toque em Falar com o Atlas: ele já recebe o código.' }
+    : { houve: `O serviço recusou o pedido (código ${m[1]}).`, fazer: 'Toque em Chamar o Claude: ele já recebe o código.' }
   if (c.startsWith('avisos-')) return { houve: 'O sistema não conseguiu mandar o aviso de teste agora.', fazer: 'Tente de novo em alguns minutos. Se continuar, coloque no ar de novo: o Atlas religa os avisos.' }
   if (c.startsWith('vercel-')) return { houve: 'A Vercel não aceitou a publicação agora (conta desligada ou a Vercel fora do ar).', fazer: 'Religue a conta da Vercel e tente de novo.', conta: 'vercel' }
   if (c.startsWith('supabase-')) return { houve: 'O Supabase não terminou de preparar o banco.', fazer: 'Tente de novo em alguns minutos.' }
@@ -317,7 +317,7 @@ export function temExplicacao(codigo: string): boolean {
   return codigo in EXPLICACOES || porFamilia(codigo) !== null || CODIGOS_INTERNOS.includes(codigo)
 }
 
-/** Para o Falar com o Atlas: um detalhe que é só um código ganha a explicação junto (a Ajuda sabe o que houve e o que fazer). */
+/** Para o Chamar o Claude: um detalhe que é só um código ganha a explicação junto (a Ajuda sabe o que houve e o que fazer). */
 export function detalheExplicado(detalhe: string | undefined): string | undefined {
   if (!detalhe) return detalhe
   const c = codigoDe(detalhe)

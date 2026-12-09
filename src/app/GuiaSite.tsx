@@ -16,7 +16,7 @@ interface Props {
   abrirFora?: (destino: DestinoSite) => Promise<void>
   onFim: () => void
   onVoltar?: () => void
-  /** "Falar com o Atlas": a Ajuda já sabe o guia, o passo, o botão certo e o que se sabe do site. */
+  /** "Chamar o Claude": a Ajuda já sabe o guia, o passo, o botão certo e o que se sabe do site. */
   onAjuda?: (p: PedidoAjudaPasso) => void
   /** O Atlas confere sozinho se a parte do cliente já chegou (ex.: a troca no Registro.br). true = terminou. */
   conferirFim?: () => Promise<boolean>
@@ -27,7 +27,7 @@ const FORA_DO_SITE: Partial<Record<NonNullable<Guia['site']>, DestinoSite>> = { 
 
 /**
  * Passo a passo clique por clique (M58; prototipo/caminho-novo/PBGuia). À esquerda, uma frase por passo, o botão certo, a tradução,
- * o que copiar e "Falar com o Atlas". À direita, o site de verdade dentro do Atlas (o passo anda sozinho pelo endereço), o QR do
+ * o que copiar e "Chamar o Claude". À direita, o site de verdade dentro do Atlas (o passo anda sozinho pelo endereço), o QR do
  * iPhone (Apple) ou o botão que abre o site no navegador do computador (Google não deixa entrar dentro de outros apps).
  */
 export function GuiaSite({ guia, navegador, abrirFora, onFim, onVoltar, onAjuda, conferirFim, intervaloMs = 30_000 }: Props) {
@@ -94,7 +94,7 @@ export function GuiaSite({ guia, navegador, abrirFora, onFim, onVoltar, onAjuda,
           <div className="at-guia__ajuda">
             <b>Travou ou apareceu algo diferente?</b>
             <span>O Atlas já sabe em que passo você está e vê o site. Fale, escreva ou mande um print ou uma foto da tela.</span>
-            <button type="button" className="at-guia__sec" onClick={pedirAjuda}>Falar com o Atlas</button>
+            <button type="button" className="at-guia__sec" onClick={pedirAjuda}>Chamar o Claude</button>
           </div>
         )}
         <span className="at-guia__nota">O Atlas nunca digita senha, código ou cartão: essa parte é sempre sua.</span>

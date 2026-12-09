@@ -55,8 +55,8 @@ test('desistiu depois das tentativas: com defeito (nunca culpa o cliente) e a Aj
   const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'precisa-voce', tentativa: 3, de: 3, motivo: 'A linha parou com um erro.' } }, 'andando', AGORA)
   expect(m.nivel).toBe('defeito')
   expect(m.selo).toBe('Com defeito')
-  expect(m.rotulo).toBe('O ATLAS TENTOU 3 VEZES')
-  expect(m.titulo).toBe('A obra parou. O Atlas não conseguiu continuar sozinho.')
+  expect(m.rotulo).toBe('O CLAUDE VIU UM PROBLEMA · O ATLAS TENTOU 3 VEZES')
+  expect(m.titulo).toBe('O Claude viu um problema que a obra não resolveu sozinha.')
   expect(m.acoes).toEqual(['ajuda', 'tentar', 'diario'])
 })
 
@@ -107,10 +107,10 @@ test('escolha pendente (opções) continua aparecendo mesmo com alguém na obra'
 test('parou e o Atlas vai tentar de novo: diz a causa (o que a linha disse) e quando tenta de novo', () => {
   const fala = 'Os testes da etapa M25 falharam três vezes no mesmo ponto: a tela de entrar não abre.'
   const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 1, de: 3, motivo: 'A linha parou.', proximaEm: '2026-11-24T15:05:00.000Z', fala } }, 'andando', AGORA)
-  expect(m.rotulo).toBe('PAROU · O ATLAS TENTA DE NOVO')
-  expect(m.titulo).toBe('A obra parou. O motivo está abaixo.')
+  expect(m.rotulo).toBe('O CLAUDE VIU UM PROBLEMA')
+  expect(m.titulo).toBe('O Claude viu um problema. O motivo está abaixo.')
   expect(m.fala).toBe(fala)
-  expect(m.texto).toMatch(/^Vou tentar de novo sozinho às \d\d:\d\d \(tentativa 2 de 3\)\. Se não quiser esperar, use os botões abaixo\.$/)
+  expect(m.texto).toMatch(/^O Atlas tenta de novo sozinho às \d\d:\d\d \(tentativa 2 de 3\)\. Se não quiser esperar, toque em Resolver agora: o Claude acha a causa e resolve com você\.$/)
   expect(m.acoes).toEqual(['ajuda', 'diario'])
 })
 
@@ -162,4 +162,18 @@ test('parou porque precisa publicar (o caso do FIO): o primeiro botão é Public
   const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }, 'andando', AGORA)
   expect(m.acoes[0]).toBe('publicar')
   expect(m.acoes).toContain('ajuda')
+})
+
+// Luiz, 09/12/2026 (opção C aprovada): quem chega primeiro na parada é o Claude, já oferecendo resolver.
+test('parada vista pelo Claude: "O Claude viu um problema", com Resolver agora e Me explica', () => {
+  const fala = 'Os testes da etapa M25 falharam três vezes: a tela de entrar não abre.'
+  const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }, 'andando', AGORA)
+  expect(m.rotulo).toBe('O CLAUDE VIU UM PROBLEMA')
+  expect(m.titulo).toBe('O Claude viu um problema. O motivo está abaixo.')
+  expect(m.claude).toBe('resolver')
+  const pub = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala: 'precisa do sistema publicado no ar' } }, 'andando', AGORA)
+  expect(pub.claude).toBe('publicar')
+  const def = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'precisa-voce', tentativa: 3, de: 3, motivo: 'A linha parou com um erro.' } }, 'andando', AGORA)
+  expect(def.titulo).toBe('O Claude viu um problema que a obra não resolveu sozinha.')
+  expect(def.claude).toBe('resolver')
 })

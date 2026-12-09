@@ -8,7 +8,8 @@ const { traduzirSe } = require('../traduzir.cjs')
 
 const TEXTOS = {
   voltou: (obra) => ({ titulo: 'A obra voltou a trabalhar', texto: `A cota do Claude renovou e a obra ${obra} voltou a trabalhar sozinha.` }),
-  parou: (obra, motivo) => ({ titulo: 'A obra parou', texto: `A obra ${obra} parou.${motivo ? ` ${motivo}` : ''} Abra o Atlas: ele mostra o que fazer.` }),
+  // Luiz, 09/12/2026 (opção C): quem avisa é o Claude, já oferecendo resolver.
+  parou: (obra, motivo) => ({ titulo: 'O Claude viu um problema', texto: `Vi um problema na obra ${obra}${motivo ? `: ${motivo}` : '.'} Toque para eu resolver.` }),
   pronta: (obra) => ({ titulo: 'A obra ficou pronta', texto: `A obra ${obra} ficou pronta. Abra o Atlas para publicar.` }),
 }
 function textoDoAviso(tipo, obra, motivo) {

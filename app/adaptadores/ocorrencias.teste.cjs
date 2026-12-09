@@ -48,9 +48,9 @@ test('ler: livro real do kit vira a tela, e sem livro/sem aberta devolve null', 
 test('ler: o passo a passo do cliente vem do --pessoa, um passo por frase; motivo e ação técnicos ficam só no detalhe', async () => {
   const { raiz, o } = montar()
   hook(raiz, 'abrir', '--servico', 'Sites de preços', '--motivo', 'acesso à Caixa e ao SETOP-MG negado; busca automática sem prova com dados reais', '--acao', 'conferir endereços e formato, definir SETOP_MG_URL, testar a busca',
-    '--pessoa', '1. Abra o site da Caixa e baixe a tabela SINAPI de Minas Gerais. 2. Mande o arquivo para o Atlas pelo botão Falar com o Atlas. Deu certo quando o Atlas responder que recebeu.')
+    '--pessoa', '1. Abra o site da Caixa e baixe a tabela SINAPI de Minas Gerais. 2. Mande o arquivo para o Atlas pelo botão Chamar o Claude. Deu certo quando o Atlas responder que recebeu.')
   const t = await o.ler('obra')
-  assert.deepEqual(t.passos.map((p) => p.titulo), ['Abra o site da Caixa e baixe a tabela SINAPI de Minas Gerais.', 'Mande o arquivo para o Atlas pelo botão Falar com o Atlas.', 'Deu certo quando o Atlas responder que recebeu.'])
+  assert.deepEqual(t.passos.map((p) => p.titulo), ['Abra o site da Caixa e baixe a tabela SINAPI de Minas Gerais.', 'Mande o arquivo para o Atlas pelo botão Chamar o Claude.', 'Deu certo quando o Atlas responder que recebeu.'])
   assert.equal(t.semPasso, undefined)
   assert.doesNotMatch(JSON.stringify([t.motivo, t.passos]), /SETOP_MG_URL|sem prova/)
   assert.match(t.tecnico, /SETOP_MG_URL/)
