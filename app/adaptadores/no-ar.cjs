@@ -879,7 +879,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       // Auditoria (04/12/2026): se a versão mais nova do GitHub não veio, a publicação segue com a deste computador, mas DIZ.
       const veio = await atualizarDoGitHub(cwdDe(pasta))
       if (veio === 'sem-github') e.avisos.push('Não consegui buscar a versão mais nova no GitHub agora. Publiquei a versão que está neste computador; se faltar alguma mudança, toque em Publicar de novo daqui a pouco.')
-      else if (veio === 'diferente') e.avisos.push('A versão deste computador está diferente da que está no GitHub. Publiquei a deste computador; se faltar alguma mudança, toque em Falar com o Atlas.')
+      else if (veio === 'diferente') e.avisos.push('A versão deste computador está diferente da que está no GitHub. Publiquei a deste computador; se faltar alguma mudança, toque em Chamar o Claude.')
       // Obra com robô e o Fly.io ainda não ligado: só o "Colocar no ar" espera (nada sobe pela metade).
       if (ondeRobo(cwdDe(pasta)) && !(fly && (await flyLigado()))) throw Object.assign(new Error('fly-desligado'), { passo: 'robo' })
       // Obra que cobra e a conta de pagamento ainda não ligada (Luiz, 08/12/2026): NÃO trava. Todo sistema começa grátis, na fase de
@@ -925,7 +925,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       // Proteções do navegador (cabeçalhos): avisa o que falta, sem segurar a publicação (obras antigas ainda não têm).
       try {
         const falta = seguranca.avaliarCabecalhos((await sondar(`${endereco}/`)).cabecalhos)
-        if (falta.length) e.avisos.push(`O site está no ar, mas ${falta.length === 1 ? 'falta 1 proteção do navegador' : `faltam ${falta.length} proteções do navegador`} (contra site falso e código de fora). Peça em "Falar com o Atlas": "ligar as proteções do navegador".`)
+        if (falta.length) e.avisos.push(`O site está no ar, mas ${falta.length === 1 ? 'falta 1 proteção do navegador' : `faltam ${falta.length} proteções do navegador`} (contra site falso e código de fora). Peça em "Chamar o Claude": "ligar as proteções do navegador".`)
       } catch { /* o teste acima já passou; sem resposta agora, fica para a próxima publicação */ }
       // Velocidade de verdade (06/12/2026): quanto demora para abrir em tela de celular. Conta no diário; devagar = só avisa
       // (decisão do Luiz: ainda não há limite testado para segurar a publicação). Sem conseguir medir, não diz nada.

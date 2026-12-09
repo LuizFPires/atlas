@@ -791,7 +791,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     try {
       const id = await api.foto(await reduzirFoto(f, 2500))
       await api.pedir('foto_ajuda', 'ajuda', { referencia: id })
-      setAvisoFoto('A foto foi para a Ajuda do Atlas no computador. Ela aparece lá quando o computador estiver ligado.')
+      setAvisoFoto('A foto foi para o Claude no computador. Ela aparece lá quando o computador estiver ligado.')
     } catch (e) { setAvisoFoto((e as Error).message || 'Essa foto não foi. Tente outra.') }
   }
   // Opção A (Luiz, 07/12/2026): 4 itens de uma ou duas palavras. Foto vai para dentro de Ajuda; plano, contas, avisos e Sair, para
@@ -809,11 +809,11 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
       <div className="cel-folha__fundo" onClick={() => setFolha(null)} />
       <div className="cel-folha__in cel-folha__in--curta">
         <span className="cel-folha__alca" aria-hidden="true" />
-        <div className="cel-folha__topo"><span className="cel-rotulo">Ajuda do Atlas</span><button type="button" className="cel-voltar" aria-label="Fechar a Ajuda" onClick={() => setFolha(null)}>✕</button></div>
+        <div className="cel-folha__topo"><span className="cel-rotulo">Claude</span><button type="button" className="cel-voltar" aria-label="Fechar a Ajuda" onClick={() => setFolha(null)}>✕</button></div>
         <label className="cel-cartao cel-item">
           <span className="cel-bolinha"><Icone nome="imagem" /></span>
-          <span className="cel-item__txt"><span className="cel-forte">Mandar uma foto</span><span className="cel-sub">Tire uma foto do que deu errado. Ela vai para a Ajuda do Atlas.</span></span>
-          <input type="file" accept="image/*" capture="environment" aria-label="Foto para a Ajuda do Atlas" onChange={(e) => void fotoAjuda(e.target.files?.[0])} />
+          <span className="cel-item__txt"><span className="cel-forte">Mandar uma foto</span><span className="cel-sub">Tire uma foto do que deu errado. Ela vai para o Claude.</span></span>
+          <input type="file" accept="image/*" capture="environment" aria-label="Foto para o Claude" onChange={(e) => void fotoAjuda(e.target.files?.[0])} />
         </label>
         {avisoFoto && <p className="cel-sub" role="status">{avisoFoto}</p>}
       </div>
@@ -887,7 +887,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
             <h1 className="cel-titulo">Algo deu errado no notebook.</h1>
             <p className="cel-texto">{projeto.mensagem || 'O notebook não conseguiu terminar este passo.'}</p>
             {/* Tudo pelo celular (28/11/2026): tentar de novo e a Ajuda daqui, sem mandar abrir o notebook. */}
-            <CartaoMomento m={{ nivel: 'defeito', selo: 'Com defeito', rotulo: 'DEU ERRO', titulo: 'Quer ajuda para entender?', texto: 'A Ajuda do Atlas sabe o que aconteceu e explica daqui.', acoes: ['ajuda'], ajuda: estado?.momentos[obraId]?.ajuda ?? [] }} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
+            <CartaoMomento m={{ nivel: 'defeito', selo: 'Com defeito', rotulo: 'DEU ERRO', titulo: 'Quer ajuda para entender?', texto: 'O Claude sabe o que aconteceu e explica daqui.', acoes: ['ajuda'], ajuda: estado?.momentos[obraId]?.ajuda ?? [] }} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
           </div>
           <footer className="cel-rodape">
             <button type="button" className="cel-botao" onClick={() => void pedir('repetir', obraId)}>Tentar de novo</button>

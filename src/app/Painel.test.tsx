@@ -206,12 +206,12 @@ describe('vigia (bug de 24/11): a obra nunca fica parada em silêncio', () => {
     const { fx, user } = montar('automatico', { onPedirAjuda: ajuda, sondagemMs: 30 })
     fx.simular.vigia({ situacao: 'precisa-voce', tentativa: 3, de: 3, motivo: 'O Claude deste computador saiu da conta: é preciso entrar de novo.' })
     const alerta = await screen.findByRole('alert', { name: 'O que está acontecendo agora' })
-    expect(alerta).toHaveTextContent(/O Atlas não conseguiu continuar sozinho/)
+    expect(alerta).toHaveTextContent(/O Claude viu um problema que a obra não resolveu sozinha/)
     expect(alerta).not.toHaveTextContent(/precisa de você/)
     expect(alerta).toHaveTextContent(/saiu da conta/)
     expect(screen.getByText(/^● Com defeito/)).toBeInTheDocument()
-    await user.click(within(alerta).getByRole('button', { name: 'Corrigir com a Ajuda do Atlas' }))
-    expect(ajuda).toHaveBeenCalled()
+    await user.click(within(alerta).getByRole('button', { name: 'Resolver agora' }))
+    expect(ajuda).toHaveBeenCalledWith({ pedido: 'Ache a causa deste problema e resolva.' })
   })
 
   test('"a obra está pronta" só com a obra pronta de verdade', async () => {
@@ -395,7 +395,7 @@ test('vigia: Vercel recusou pelo autor dos commits — a causa em palavras simpl
 test('vigia tentando de novo: a causa aparece, não só "o Atlas já está cuidando"', async () => {
   const { fx } = montar('automatico', { sondagemMs: 30 })
   fx.simular.vigia({ situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', proximaEm: new Date(Date.now() + 5 * 60_000).toISOString(), fala: 'Os testes da etapa M25 falharam: a tela de entrar não abre.' })
-  expect(await screen.findByText('A obra parou. O motivo está abaixo.')).toBeInTheDocument()
+  expect(await screen.findByText('O Claude viu um problema. O motivo está abaixo.')).toBeInTheDocument()
   const aviso = screen.getByRole('status', { name: 'O que está acontecendo agora' })
   expect(aviso).toHaveTextContent('“Os testes da etapa M25 falharam: a tela de entrar não abre.”')
 })
@@ -418,7 +418,7 @@ test('projeto escrito: um botão discreto no palco abre a gaveta com as partes, 
   expect(within(gaveta).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['O que o sistema guarda', 'Quem pode ver e mudar', 'Regras'])
   expect(within(gaveta).getByText('nome, tamanho, cor')).toBeInTheDocument()
   expect(within(gaveta).getByText('R1.')).toBeInTheDocument()
-  await user.click(within(gaveta).getByRole('button', { name: 'Algo está errado? Falar com o Atlas' }))
+  await user.click(within(gaveta).getByRole('button', { name: 'Algo está errado? Chamar o Claude' }))
   expect(onPedirAjuda).toHaveBeenCalled()
   await user.click(within(gaveta).getByRole('button', { name: 'Fechar o projeto' }))
   expect(screen.queryByRole('dialog', { name: 'Projeto da obra' })).not.toBeInTheDocument()
@@ -635,8 +635,22 @@ test('parou esperando a publicação (FIO): o cartão do "parou" tem o botão de
   const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }) }
   const onPublicar = vi.fn(), onPedirAjuda = vi.fn()
   render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={onPublicar} onPedirAjuda={onPedirAjuda} sondagemMs={0} /></TemaProvider>)
-  await userEvent.click(await screen.findByRole('button', { name: 'Publicar agora ↑' }))
+  // Opção C (09/12/2026): "Resolver agora" publica (é isso que falta); "Me explica" chama o Claude.
+  await userEvent.click(await screen.findByRole('button', { name: 'Resolver agora' }))
   expect(onPublicar).toHaveBeenCalled()
-  await userEvent.click(screen.getByRole('button', { name: 'Falar com o Atlas' }))
-  expect(onPedirAjuda).toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Me explica' }))
+  expect(onPedirAjuda).toHaveBeenCalledWith({ pedido: 'Me explica o que aconteceu, de um jeito simples.', erro: fala })
+})
+
+test('O Claude viu um problema: "Resolver agora" abre o Claude já pedindo para resolver; "Me explica" pede a explicação', async () => {
+  const fx = criarPainelFixture({ agora })
+  const fala = 'Os testes da etapa falharam três vezes: a tela de entrar não abre.'
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }) }
+  const onPedirAjuda = vi.fn()
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPedirAjuda={onPedirAjuda} sondagemMs={0} /></TemaProvider>)
+  expect(await screen.findByText('O Claude viu um problema. O motivo está abaixo.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Resolver agora' }))
+  expect(onPedirAjuda).toHaveBeenLastCalledWith({ pedido: 'Ache a causa deste problema e resolva.', erro: fala })
+  await userEvent.click(screen.getByRole('button', { name: 'Me explica' }))
+  expect(onPedirAjuda).toHaveBeenLastCalledWith({ pedido: 'Me explica o que aconteceu, de um jeito simples.', erro: fala })
 })

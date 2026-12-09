@@ -51,7 +51,7 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
         {m.acoes.includes('publicar') && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, `Pedido enviado: o Atlas publica a versão nova. ${quando}`)}>Publicar agora</button>}
         {m.acoes.includes('ok') && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('aprovar_etapa', undefined, `Combinado: o Atlas segue para a próxima etapa. ${quando}`)}>Pode seguir</button>}
         {(m.acoes.includes('tentar') || m.acoes.includes('continuar')) && <button type="button" className={`cel-botao${m.acoes.includes('ajuda') || m.acoes.includes('ok') ? ' cel-botao--sec' : ''}`} disabled={indo} onClick={() => void fazer('continuar', undefined, `Pedido enviado: o Atlas tenta de novo. ${quando}`)}>Tentar de novo</button>}
-        {m.acoes.includes('ajuda') && <button type="button" className="cel-botao" onClick={() => setAjuda(true)}>Resolver com a Ajuda do Atlas</button>}
+        {(m.acoes.includes('ajuda') || m.acoes.includes('resolver') || m.acoes.includes('explicar')) && <button type="button" className="cel-botao" onClick={() => setAjuda(true)}>Resolver com o Claude</button>}
       </div>
       {m.acoes.includes('contas') && onContas && <button type="button" className="cel-botao" onClick={onContas}>Ligar {m.conta ? `o ${m.conta}` : 'a conta'} pelo celular</button>}
       {m.acoes.includes('planos') && <a className="cel-botao cel-botao--sec" href="https://claude.ai/upgrade" target="_blank" rel="noopener noreferrer">Ver os planos do Claude ↗</a>}
@@ -87,11 +87,11 @@ function FolhaAjuda({ m, ligado, pedir, onFechar }: { m: MomentoCelular; ligado:
   }
   const sugestoes = m.ajuda.length ? ['Já fiz. E agora?', 'Não entendi, explica de novo'] : ['Por que a obra parou?', 'O que eu faço agora?']
   return (
-    <div className="cel-folha" role="dialog" aria-label="Ajuda do Atlas">
+    <div className="cel-folha" role="dialog" aria-label="Claude">
       <div className="cel-folha__fundo" onClick={onFechar} />
       <div className="cel-folha__in">
         <span className="cel-folha__alca" aria-hidden="true" />
-        <div className="cel-folha__topo"><span className="cel-rotulo">Ajuda do Atlas · {m.selo}</span><button type="button" className="cel-voltar" aria-label="Fechar a Ajuda" onClick={onFechar}>✕</button></div>
+        <div className="cel-folha__topo"><span className="cel-rotulo">Claude · {m.selo}</span><button type="button" className="cel-voltar" aria-label="Fechar a Ajuda" onClick={onFechar}>✕</button></div>
         <div className="cel-folha__chat" aria-live="polite">
           <div className="cel-folha__msg"><small>O que aconteceu</small>{m.titulo} {m.texto}</div>
           {m.ajuda.map((t, i) => (

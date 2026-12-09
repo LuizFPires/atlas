@@ -1,7 +1,7 @@
 // Guias clique por clique (M58; prototipo/caminho-novo/PBGuia, PB10GuiaRegistro, PB11GuiaApple, PB12GuiaGoogle).
 // Uma frase por passo, o nome do botão certo, a tradução de cada palavra técnica e o que copiar. Quando o site está aberto dentro do
 // Atlas, `chega` diz em que endereço o passo já está feito: o guia anda sozinho. O Atlas nunca digita senha, código ou cartão.
-// Os nomes dos botões vêm dos sites reais em nov/2026 (os sites mudam: "Falar com o Atlas" com print cobre a diferença).
+// Os nomes dos botões vêm dos sites reais em nov/2026 (os sites mudam: "Chamar o Claude" com print cobre a diferença).
 import type { IdGuiaSite } from './ponte-navegador'
 import type { DestinoSite } from './ponte-publicar'
 

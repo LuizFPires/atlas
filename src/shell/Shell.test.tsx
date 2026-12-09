@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { Shell } from './Shell'
 import { TemaProvider } from '../tema/tema'
 
-test('mostra itens, marca o ativo e tem um botão só: Falar com o Atlas', async () => {
+test('mostra itens, marca o ativo e tem um botão só: Chamar o Claude', async () => {
   const onNavegar = vi.fn(), onFalar = vi.fn()
   render(<Shell ativo="obras" onNavegar={onNavegar} onFalar={onFalar} />)
   expect(within(screen.getByRole('navigation', { name: 'Menu principal' })).getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Nova obra', 'Canteiro de obras', 'Obras concluídas', 'Lançamentos', 'Apps prontos'])
   expect(screen.getByRole('link', { name: 'Nova obra' })).toHaveAttribute('aria-current', 'page')
-  await userEvent.click(screen.getByRole('button', { name: /Falar com o Atlas/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Chamar o Claude/ }))
   expect(onFalar).toHaveBeenCalled()
   expect(screen.queryByRole('link', { name: /Ajuda do Atlas/ })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('link', { name: 'Obras concluídas' }))
@@ -156,10 +156,12 @@ test('trocar e-mail: a confirmação abre como janela no meio da tela (fora do m
 
 // Luiz (29/11/2026): o botão de ajuda tinha o mesmo microfone das telas e confundia. Agora é um atendente com fone (pedido de
 // ajuda); o microfone fica só onde se fala.
-test('o botão "Falar com o Atlas" usa o ícone de atendente, não o de microfone', () => {
+// Luiz, 09/12/2026 (opção A): o botão mostra que é o próprio Claude, que vê a obra inteira e resolve (não um "atendente").
+test('o botão "Chamar o Claude" usa o ícone do Claude (brilho) e diz o que ele faz', () => {
   render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} />)
-  const b = screen.getByRole('button', { name: /Falar com o Atlas/ })
-  expect(b.querySelector('svg')).toHaveAttribute('data-icone', 'atendente')
+  const b = screen.getByRole('button', { name: /Chamar o Claude/ })
+  expect(b.querySelector('svg')).toHaveAttribute('data-icone', 'brilho')
+  expect(b).toHaveTextContent('vê a obra inteira e resolve')
 })
 
 test('cartão do plano sem seletor de modelo (Luiz, 02/12/2026: o modelo é fixo, cada agente tem o seu)', () => {

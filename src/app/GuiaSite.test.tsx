@@ -61,11 +61,11 @@ describe('guias clique por clique (M58)', () => {
     expect(escrever).toHaveBeenCalledWith('ns1.vercel-dns.com')
   })
 
-  it('"Falar com o Atlas" leva o passo, o botão certo e o que se sabe do site', async () => {
+  it('"Chamar o Claude" leva o passo, o botão certo e o que se sabe do site', async () => {
     const onAjuda = vi.fn()
     const { nav } = navegadorFalso()
     render(<GuiaSite guia={guiaRegistro({ dominio: 'pontoampla.com.br', servidores: NS })} navegador={nav} onFim={() => {}} onAjuda={onAjuda} />)
-    await userEvent.click(screen.getByRole('button', { name: /Falar com o Atlas/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Chamar o Claude/ }))
     const p = onAjuda.mock.calls[0][0]
     expect(p).toMatchObject({ origem: 'guia', conta: 'Registro.br', passo: 1, totalPassos: 7 })
     expect(p.saber).toMatch(/Pesquisa recusada/)

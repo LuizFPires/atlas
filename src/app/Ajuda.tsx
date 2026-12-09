@@ -16,7 +16,7 @@ interface Props {
   /** Primeiro nome do cliente, para o "Oi, Zé". */
   nome?: string
   onFechar: () => void
-  /** Muda a cada toque no "Falar com o Atlas" do menu com a Ajuda já aberta: liga/desliga o microfone daqui (não recria o painel). */
+  /** Muda a cada toque no "Chamar o Claude" do menu com a Ajuda já aberta: liga/desliga o microfone daqui (não recria o painel). */
   toqueVoz?: number
   /** M58: a foto que chegou do celular (pelo app do Atlas no celular). Cada foto nova entra na conversa. */
   fotoCelular?: PrintAjuda | null
@@ -24,6 +24,9 @@ interface Props {
   corrigir?: (historico: Turno[], oQue: string) => Promise<{ nome: string; naFila?: boolean }>
 }
 
+/** Pedidos prontos (Luiz, 09/12/2026, opção A): mostram o que o Claude sabe fazer, e um toque já manda. */
+const PEDIDOS_OBRA = ['Por que a obra parou?', 'Analise o sistema inteiro e me diga o que melhorar', 'Corrija o erro desta tela']
+const PEDIDOS_GERAIS = ['O que o Atlas está fazendo agora?', 'Me ajude a ligar uma conta', 'Tenho uma ideia de sistema']
 const SEM_CAUSA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
 
 type Mensagem =
@@ -66,13 +69,21 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const reqId = useRef(0)
   const { gravando, alternar, suportado } = useVoz((t) => { setTexto((a) => [a, t].filter(Boolean).join(' ')); setFalado(true) })
 
-  // "Falar com o Atlas": a Ajuda abre já ouvindo. Uma vez por abertura (o painel é recriado a cada abertura).
+  // "Chamar o Claude": a Ajuda abre já ouvindo. Uma vez por abertura (o painel é recriado a cada abertura).
   const ouviu = useRef(false)
   useEffect(() => {
     if (!contexto.ouvir || !suportado || ouviu.current) return
     ouviu.current = true
     alternar()
   }, [contexto.ouvir, suportado, alternar])
+  // Opção C (Luiz, 09/12/2026): aberta por "Resolver agora" / "Me explica", o pedido já vai sozinho. Uma vez por abertura.
+  const pediu = useRef(false)
+  useEffect(() => {
+    if (!contexto.pedido || pediu.current) return
+    pediu.current = true
+    void enviar(contexto.pedido)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uma vez por abertura, com o pedido de quem abriu
+  }, [contexto.pedido])
   const toqueVisto = useRef(toqueVoz)
   useEffect(() => {
     if (toqueVoz === toqueVisto.current) return
@@ -203,22 +214,35 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     {contexto.origem === 'erro' && (
       <div className="at-ajuda-p__erro" role="alert">
         <span aria-hidden="true">!</span>
-        <div><b>{textoDaObra(contexto.erro?.titulo, 100) || 'Algo deu errado.'}</b><span>A Ajuda do Atlas já abriu ao lado, com o print da tela.</span></div>
+        <div><b>{textoDaObra(contexto.erro?.titulo, 100) || 'Algo deu errado.'}</b><span>O Claude já abriu ao lado, com o print da tela.</span></div>
       </div>
     )}
     {/* D1: a Ajuda em foco. O resto do Atlas embaça e escurece; tocar nele fecha a Ajuda. */}
     <div className="at-ajuda-p__fundo" aria-hidden="true" onClick={fechar} />
-    <aside className="at-ajuda-p" aria-label="Ajuda do Atlas" onPaste={colar} onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault() }} onDrop={soltar}>
+    <aside className="at-ajuda-p" aria-label="Claude" onPaste={colar} onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault() }} onDrop={soltar}>
       <header className="at-ajuda-p__topo">
-        <span className="at-ajuda-p__logo"><Icone nome="ajuda" tamanho={22} /></span>
+        <span className="at-ajuda-p__logo"><Icone nome="brilho" tamanho={22} /></span>
         <div className="at-ajuda-p__tit">
-          <b>Ajuda do Atlas</b>
-          <span>● responde na hora, a qualquer hora</span>
+          <b>Claude</b>
+          <span>{contexto.obra ? `com a sua conta do Claude · olhando o ${textoDaObra(contexto.obra, 60)}` : 'com a sua conta do Claude · olhando o Atlas'}</span>
         </div>
         <button type="button" className="at-ajuda-p__fechar" aria-label="Fechar a Ajuda" onClick={fechar}><Icone nome="x" tamanho={20} /></button>
       </header>
+      {/* Luiz, 09/12/2026 (opção A): o que o Claude enxerga, para ficar claro que não é um "assistente de ajuda". */}
+      <div className="at-ajuda-p__ve">
+        <span className="at-ajuda-p__rot">O que ele está vendo agora</span>
+        <ul aria-label="O que ele está vendo agora">
+          {(contexto.pasta || contexto.obra ? ['o código da obra', 'o diário', 'os erros', 'as contas ligadas', 'o sistema no ar', 'esta tela'] : ['esta tela', 'as contas ligadas', 'as suas obras']).map((c) => <li key={c}>{c}</li>)}
+        </ul>
+      </div>
       <div className="at-ajuda-p__conversa" role="log" aria-live="polite">
         <div className="at-ajuda-p__balao at-ajuda-p__balao--atlas">{saudacaoAjuda(contexto, nome)}</div>
+        {msgs.length === 0 && !ocupado && contexto.origem !== 'erro' && (
+          <div className="at-ajuda-p__pedidos" role="group" aria-label="Peça qualquer coisa">
+            <span className="at-ajuda-p__rot">Peça qualquer coisa</span>
+            {(contexto.pasta || contexto.obra ? PEDIDOS_OBRA : PEDIDOS_GERAIS).map((p) => <button key={p} type="button" onClick={() => void enviar(p)}>{p}</button>)}
+          </div>
+        )}
         {prints.length > 0 && (
           <div className="at-ajuda-p__eu">
             {prints.map((p, i) => <QuadroPrint key={i} print={p} />)}
@@ -277,8 +301,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         </div>
         <form className="at-ajuda-p__linha" onSubmit={(e) => { e.preventDefault(); void enviar(texto, falado) }}>
           <Microfone gravando={gravando} onAlternar={alternar} className="at-ajuda-p__mic" />
-          <label htmlFor="msgAjuda" className="at-ajuda-p__so-leitor">Mensagem para a Ajuda do Atlas</label>
-          <input id="msgAjuda" value={texto} disabled={ocupado} placeholder="Fale ou escreva o que aconteceu…" onChange={(e) => { setTexto(e.target.value); if (!e.target.value) setFalado(false) }} />
+          <label htmlFor="msgAjuda" className="at-ajuda-p__so-leitor">Mensagem para o Claude</label>
+          <input id="msgAjuda" value={texto} disabled={ocupado} placeholder="Fale ou escreva para o Claude…" onChange={(e) => { setTexto(e.target.value); if (!e.target.value) setFalado(false) }} />
           <button type="submit" className="at-ajuda-p__enviar" aria-label="Enviar" disabled={!texto.trim() || ocupado}><Icone nome="seta" tamanho={18} /></button>
         </form>
         {!suportado && <span className="at-ajuda-p__dica">Este navegador não escuta a sua voz. Pode digitar normalmente.</span>}

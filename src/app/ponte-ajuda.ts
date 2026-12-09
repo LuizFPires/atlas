@@ -24,8 +24,10 @@ export interface ErroAjuda {
 }
 
 export interface ContextoAjuda {
-  /** Quem abriu: o erro sozinho, o "Falar com o Atlas" do menu ou o "Não consegui" de um passo. */
+  /** Quem abriu: o erro sozinho, o "Chamar o Claude" do menu ou o "Não consegui" de um passo. */
   origem: 'erro' | 'menu' | 'passo'
+  /** Luiz, 09/12/2026 (opção C): "Resolver agora" / "Me explica" — o pedido já vai sozinho ao abrir. */
+  pedido?: string
   obra?: string
   /** Onde o cliente estava ("a publicação"). */
   onde?: string
@@ -34,7 +36,7 @@ export interface ContextoAjuda {
   pasta?: string
   erro?: ErroAjuda
   print?: PrintAjuda | null
-  /** Aberta pelo "Falar com o Atlas": já começa ouvindo (microfone ligado). */
+  /** Aberta pelo "Chamar o Claude": já começa ouvindo (microfone ligado). */
   ouvir?: boolean
 }
 

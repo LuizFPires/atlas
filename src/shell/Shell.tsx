@@ -56,7 +56,7 @@ type Props = {
   children?: ReactNode
 }
 
-/** Menu lateral sempre escuro, com um botão fixo só: "Falar com o Atlas" (abre a Ajuda já ouvindo; decisão no PLAN, M13). */
+/** Menu lateral sempre escuro, com um botão fixo só: "Chamar o Claude" (abre a Ajuda já ouvindo; decisão no PLAN, M13). */
 export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, onTrocarConta, onConectarClaude, onTrocarClaude, topo, versao, children }: Props) {
   const [trocando, setTrocando] = useState(false)
   const [trocandoClaude, setTrocandoClaude] = useState(false)
@@ -122,9 +122,9 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, on
           ))}
         </nav>
         <div className="at-lateral__fixo">
-          <button type="button" className="at-falar" onClick={onFalar} title="Falar com o Atlas">
-            <Icone nome="atendente" />
-            <span className="at-lateral__texto">Falar com o Atlas</span>
+          <button type="button" className="at-falar" onClick={onFalar} title="Chamar o Claude">
+            <Icone nome="brilho" />
+            <span className="at-lateral__texto at-falar__txt">Chamar o Claude<small>vê a obra inteira e resolve</small></span>
           </button>
           {plano && (
             <div className="at-plano">

@@ -22,7 +22,10 @@ test('sem credencial ou sem internet: não avisa e não quebra', async () => {
 
 test('os textos dos avisos (cota voltou, parou, pronta) são de leigo e levam o nome da obra', () => {
   assert.deepEqual(textoDoAviso('voltou', 'Barbearia'), { titulo: 'A obra voltou a trabalhar', texto: 'A cota do Claude renovou e a obra Barbearia voltou a trabalhar sozinha.' })
-  assert.match(textoDoAviso('parou', 'Barbearia', 'Sem internet.').texto, /Barbearia parou\. Sem internet\./)
+  // Luiz, 09/12/2026 (opção C): quem avisa é o Claude, já dizendo que sabe resolver.
+  const p = textoDoAviso('parou', 'Barbearia', 'Sem internet.')
+  assert.equal(p.titulo, 'O Claude viu um problema')
+  assert.match(p.texto, /^Vi um problema na obra Barbearia: Sem internet\. Toque para eu resolver\.$/)
   assert.equal(textoDoAviso('pronta', 'Barbearia').titulo, 'A obra ficou pronta')
 })
 

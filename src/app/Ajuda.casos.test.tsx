@@ -6,7 +6,7 @@ import { criarAjudaFixture, type ContextoAjuda, type PonteAjuda } from './ponte-
 import { criarCasosFixture, montarCaso, tirarSegredos, type PonteCasosAdmin } from './ponte-ajuda-casos'
 
 const ctx: ContextoAjuda = { origem: 'erro', onde: 'a publicação', erro: { titulo: 'Algo deu errado ao publicar.', detalhe: 'token ghp_abcdefghijklmnop1234 falhou' }, print: { url: 'vercel.com/new?code=segredo123', titulo: 'Error: Repository not found' } }
-const digitar = (t: string) => userEvent.type(screen.getByLabelText('Mensagem para a Ajuda do Atlas'), `${t}{enter}`)
+const digitar = (t: string) => userEvent.type(screen.getByLabelText('Mensagem para o Claude'), `${t}{enter}`)
 
 test('o caso nunca leva segredo, e-mail nem parâmetros de endereço', () => {
   const c = montarCaso({ ...ctx, passo: { origem: 'F13b', conta: 'Endereço grátis', passo: 3, totalPassos: 5, print: { url: 'x', titulo: 'y' } } }, [{ de: 'cliente', texto: 'minha senha: abc123 e meu email ze@x.com, Bearer eyJhbGciOiJIUzI1NiJ9.abcdefghij' }], 'ainda-nao-deu')

@@ -10,20 +10,20 @@ import { definirEstadoVoz } from '../ui/voz-motor'
 const ponte = () => criarPonteFixture([], criarCofreMemoria({ [CHAVE_COFRE]: JSON.stringify({ token: 't', email: 'a@b.co', nome: 'Zé' }) }))
 const api = { pedirCodigo: async () => ({ ok: true as const }), confirmar: async () => ({ ok: true as const, nome: 'Zé' }) }
 
-test('pelo botão "Falar com o Atlas": abre o painel por cima da tela e fecha no ×', async () => {
+test('pelo botão "Chamar o Claude": abre o painel por cima da tela e fecha no ×', async () => {
   render(<TemaProvider><AppDesktop ponte={ponte()} api={api} ajuda={criarAjudaFixture()} /></TemaProvider>)
-  await userEvent.click(await screen.findByRole('button', { name: /Falar com o Atlas/ }))
-  expect(await screen.findByRole('complementary', { name: 'Ajuda do Atlas' })).toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: /Chamar o Claude/ }))
+  expect(await screen.findByRole('complementary', { name: 'Claude' })).toBeInTheDocument()
   expect(screen.getByText(/Estou aqui, a qualquer hora/)).toBeInTheDocument()
   expect(screen.getByText('Canteiro de obras')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Fechar a Ajuda' }))
-  expect(screen.queryByRole('complementary', { name: 'Ajuda do Atlas' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('complementary', { name: 'Claude' })).not.toBeInTheDocument()
 })
 
 test('D1: com a Ajuda aberta, o aviso da voz aparece só dentro da gaveta (nunca dois)', async () => {
   render(<TemaProvider><AppDesktop ponte={ponte()} api={api} ajuda={criarAjudaFixture()} /></TemaProvider>)
-  await userEvent.click(await screen.findByRole('button', { name: /Falar com o Atlas/ }))
-  const gaveta = await screen.findByRole('complementary', { name: 'Ajuda do Atlas' })
+  await userEvent.click(await screen.findByRole('button', { name: /Chamar o Claude/ }))
+  const gaveta = await screen.findByRole('complementary', { name: 'Claude' })
   act(() => definirEstadoVoz({ fase: 'escrevendo' }))
   expect(document.querySelectorAll('.at-svoz')).toHaveLength(1) // um aviso só
   expect(gaveta).toHaveTextContent(/Áudio registrado\. Pode seguir/)

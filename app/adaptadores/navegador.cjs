@@ -164,7 +164,7 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub, repetir 
       v.loadURL(GUIAS_SITE[guia])
     },
     abrirGuiaNoComputador(guia) { if (Object.prototype.hasOwnProperty.call(GUIAS_SITE, guia)) abrirFora(GUIAS_SITE[guia]) },
-    /** "Falar com o Atlas" num passo: o print é do site que o cliente está vendo (só se estiver à mostra). */
+    /** "Chamar o Claude" num passo: o print é do site que o cliente está vendo (só se estiver à mostra). */
     async capturar() {
       if (!view || !visivel || typeof view.capturar !== 'function') return null
       try { return await view.capturar() } catch { return null }

@@ -24,7 +24,7 @@ interface Props {
   onAcompanhar?: () => void
   /** M65: análise quando o pedido é bloqueado pela política. */
   politica?: PontePolitica
-  /** Destravar pelo app: abre o Falar com o Atlas com o motivo de o pedido não ter saído. */
+  /** Destravar pelo app: abre o Chamar o Claude com o motivo de o pedido não ter saído. */
   onAjuda?: (contexto: { onde: string; erro?: string }) => void
   /** Aprovar antes (Luiz, 27/11/2026): abre a versão de teste neste computador para conferir. */
   onVerTeste?: () => Promise<void>

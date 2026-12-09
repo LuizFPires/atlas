@@ -12,7 +12,11 @@ import ponte from './ponte-ajuda.ts?raw'
 const f = f17.replace(/\r\n/g, '\n')
 
 test('F17: os textos fixos do protótipo estão no painel do app', () => {
-  for (const t of ['Ajuda do Atlas', '● responde na hora, a qualquer hora', 'Abrir a página certa', 'Ainda não deu', 'Tirar print da tela', 'Anexar imagem', 'Fale ou escreva o que aconteceu…', 'Mensagem para a Ajuda do Atlas', 'A Ajuda do Atlas já abriu ao lado, com o print da tela.', 'falado', 'Algo deu errado ao publicar.', 'Pode falar, escrever ou mandar outro print.', 'Depois eu publico de novo sozinho.']) {
+  // Divergência registrada no PLAN (M103, Luiz 09/12/2026, opção A): o cabeçalho "Ajuda do Atlas · responde na hora" virou "Claude ·
+  // com a sua conta do Claude · olhando o <obra>", e a entrada "Fale ou escreva o que aconteceu…" virou "Fale ou escreva para o Claude…".
+  for (const t of ['Ajuda do Atlas', '● responde na hora, a qualquer hora', 'Fale ou escreva o que aconteceu…', 'Mensagem para a Ajuda do Atlas', 'A Ajuda do Atlas já abriu ao lado, com o print da tela.']) expect(f).toContain(t)
+  for (const t of ['com a sua conta do Claude', 'Fale ou escreva para o Claude…', 'Mensagem para o Claude', 'O Claude já abriu ao lado, com o print da tela.']) expect(tela).toContain(t)
+  for (const t of ['Abrir a página certa', 'Ainda não deu', 'Tirar print da tela', 'Anexar imagem', 'falado', 'Algo deu errado ao publicar.', 'Pode falar, escrever ou mandar outro print.', 'Depois eu publico de novo sozinho.']) {
     expect(f).toContain(t)
     expect(tela + ponte).toContain(t)
   }
