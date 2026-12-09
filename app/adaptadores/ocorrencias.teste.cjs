@@ -252,3 +252,15 @@ test('ler: lembra dos arquivos que o cliente mandou DEPOIS de a parada abrir (ar
   fs.rmSync(path.join(obra, 'arquivos-do-cliente'), { recursive: true })
   assert.equal((await o.ler('obra')).arquivosEnviados, undefined)
 })
+
+// FIO do Luiz (09/12/2026): a obra esperava "entrega em produção travada" para testar os consertos no ar. O dono publicou pelo
+// Atlas, mas a parada ficava aberta e era adiada de 3 em 3 horas para sempre (a obra parada em 95%).
+test('depois de o dono publicar pelo Atlas, a parada "entrega em produção travada" também é fechada', async () => {
+  const { raiz, o } = montar()
+  hook(raiz, 'abrir', '--servico', 'Supabase', '--motivo', 'entrega em produção travada', '--acao', 'publicar as funções do servidor', '--liberar-em', '2030-01-01T00:00')
+  abrir(raiz)
+  assert.deepEqual(await o.fecharDaPublicacao('obra'), { fechadas: 1 })
+  const d = JSON.parse(fs.readFileSync(livro(raiz), 'utf8'))
+  assert.deepEqual(d.ocorrencias.map((x) => x.status), ['resolvida', 'aberta'])
+  assert.match(d.ocorrencias[0].nota_final, /no ar/)
+})
