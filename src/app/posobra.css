@@ -147,3 +147,7 @@
 .at-pos__cheia-img--celular { max-height: 100%; width: auto; border-radius: 28px; }
 .at-pos__cheia-vazio { color: var(--mute); }
 .at-pos__cheia-pe { display: flex; justify-content: center; padding: 12px 20px; border-top: 1px solid var(--card-b); background: var(--card2); }
+
+/* Eduardo (09/12/2026): aviso do histórico sempre com um botão para seguir. */
+.at-pos__erro-caixa { display: flex; flex-direction: column; gap: 8px; }
+.at-pos__erro-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
