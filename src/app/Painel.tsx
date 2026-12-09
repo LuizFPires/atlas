@@ -484,6 +484,21 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
     }
   }
   const alerta = m.nivel === 'precisa' || m.nivel === 'defeito'
+  // Luiz, 09/12/2026 ("Depois"): o aviso fecha, mas a obra nunca fica sem botão: vira a faixa "1 coisa esperando você".
+  const chave = `${m.titulo}|${m.texto}`
+  const [adiado, setAdiado] = useState<string | null>(null)
+  if (m.claude && pode.ajuda && !semAcoes && adiado === chave) {
+    return (
+      <section className="at-pn__faixa at-pn__faixa--esperando at-pn__faixa--compacta at-pn__adiado" role="status" aria-label="Coisa esperando você">
+        <span className="at-pn__faixa-bola" aria-hidden="true"><Icone nome="brilho" tamanho={22} /></span>
+        <div className="at-pn__faixa-txt"><b>1 coisa esperando você</b><span>O Claude viu um problema e sabe resolver. A obra espera por você.</span></div>
+        <div className="at-pn__faixa-acoes">
+          <Botao className="at-pn__btn" onClick={() => fazer('resolver')}>Resolver agora</Botao>
+          <Botao variante="secundario" className="at-pn__btn" onClick={() => setAdiado(null)}>Ver o aviso</Botao>
+        </div>
+      </section>
+    )
+  }
   // Luiz, 09/12/2026 (opção C): parada vista pelo Claude: "Resolver agora" primeiro, "Me explica" depois, e o resto (sem repetir).
   const base: AcaoObra[] = m.claude && pode.ajuda ? ['resolver', 'explicar', ...m.acoes.filter((a) => a !== 'ajuda' && a !== 'publicar')] : m.acoes
   const acoes = [...base, ...(base.includes('diario') ? [] : ['diario' as AcaoObra])].filter((a) => (a === 'planos' ? pode.planos : a === 'ajuda' ? pode.ajuda : a === 'contas' ? pode.contas : a === 'publicar' ? !!pode.publicar : true))
@@ -493,6 +508,7 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
   const botoes = !semAcoes && acoes.length > 0 && (
     <div className="at-pn__faixa-acoes">
       {acoes.map((a, i) => <Botao key={a} variante={i === 0 && a !== 'diario' && a !== 'esperar' ? undefined : 'secundario'} className="at-pn__btn" onClick={() => fazer(a)}>{nome(a)}</Botao>)}
+      {m.claude && pode.ajuda && <Botao variante="secundario" className="at-pn__btn" onClick={() => setAdiado(chave)}>Depois</Botao>}
     </div>
   )
   return (

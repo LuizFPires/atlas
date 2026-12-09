@@ -18,7 +18,7 @@ import { semFaceId, type FaceId } from './faceid'
 import { predioSvg } from './predio'
 import { CartaoTestar, TelaTestar } from './TestarCelular'
 import { PlanoCelular } from './PlanoCelular'
-import { CartaoMomento, precisaAgir } from './MomentoCelular'
+import { CartaoMomento, FolhaAjuda, precisaAgir } from './MomentoCelular'
 import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular } from '../app/celular-remoto'
 import { AppsProntos } from '../app/AppsProntos'
 import { CartaoMelhoriaLogin, CartaoMudanca, CartaoNoAr, CartaoOcorrencia, CartaoRevisao, CartaoTrava, FolhaContas, contasFaltando } from './TudoCelular'
@@ -784,6 +784,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
   // M58: a foto vai para a Ajuda do Atlas no computador (o notebook baixa e mostra na conversa).
   const [avisoFoto, setAvisoFoto] = useState('')
   const [folha, setFolha] = useState<'ajuda' | 'conta' | null>(null)
+  const [claudeObra, setClaudeObra] = useState<string | null>(null)
   const [contasAbertas, setContasAbertas] = useState(false)
   const fotoAjuda = async (f: File | undefined) => {
     if (!f) return
@@ -800,25 +801,53 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     <nav className="cel-menu" aria-label="Menu">
       <button type="button" aria-current={tela === 'obras' && !folha ? 'page' : undefined} onClick={() => { setFolha(null); irObras() }}><Icone nome="obra" />Obras</button>
       <button type="button" onClick={() => { setFolha(null); setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}><Icone nome="microfone" />Nova obra</button>
-      <button type="button" aria-current={folha === 'ajuda' ? 'page' : undefined} onClick={() => setFolha('ajuda')}><Icone nome="ajuda" />Ajuda</button>
+      <button type="button" aria-current={folha === 'ajuda' ? 'page' : undefined} onClick={() => setFolha('ajuda')}><Icone nome="brilho" />Claude</button>
       <button type="button" aria-current={folha === 'conta' ? 'page' : undefined} onClick={() => setFolha('conta')}><Icone nome="pessoas" />Conta</button>
     </nav>
   )
-  const folhaMenu = folha === 'ajuda' ? (
-    <div className="cel-folha" role="dialog" aria-label="Ajuda">
+  // Luiz, 09/12/2026 ("Faça as 2"): a aba Claude, a um toque. Ele olha a obra inteira (pelo notebook, com a conta do cliente).
+  const obrasClaude = [...obras.map((o) => ({ obra_id: o.id, nome: o.nome })), ...(estado?.projetos ?? []).filter((p) => !obras.some((o) => o.id === p.obra_id))]
+  const obraClaude = obrasClaude.find((p) => p.obra_id === (claudeObra ?? obraId))?.obra_id ?? obrasClaude[0]?.obra_id ?? null
+  const nomeClaude = obrasClaude.find((p) => p.obra_id === obraClaude)?.nome
+  const fotoClaude = (
+    <label className="cel-cartao cel-item">
+      <span className="cel-bolinha"><Icone nome="imagem" /></span>
+      <span className="cel-item__txt"><span className="cel-forte">Mandar uma foto</span><span className="cel-sub">Tire uma foto do que deu errado. Ela vai para o Claude.</span></span>
+      <input type="file" accept="image/*" capture="environment" aria-label="Foto para o Claude" onChange={(e) => void fotoAjuda(e.target.files?.[0])} />
+    </label>
+  )
+  const topoClaude = (
+    <div className="cel-claude__topo">
+      <span className="cel-bolinha"><Icone nome="brilho" /></span>
+      <span className="cel-item__txt">
+        <span className="cel-forte">Claude</span>
+        <span className="cel-sub">com a sua conta do Claude{obraClaude ? <> · olhando o <select className="cel-claude__obra" aria-label="Obra que o Claude está olhando" value={obraClaude} onChange={(e) => setClaudeObra(e.target.value)}>{obrasClaude.map((p) => <option key={p.obra_id} value={p.obra_id}>{p.nome}</option>)}</select></> : ''}</span>
+      </span>
+    </div>
+  )
+  const vendo = obraClaude ? ['o código', 'o diário', 'os erros', 'as contas', 'o sistema no ar'] : ['as suas obras', 'as contas']
+  const folhaMenu = folha === 'ajuda' ? (obraClaude ? (
+    <FolhaAjuda
+      m={{ nivel: 'esperando', selo: '', rotulo: '', titulo: nomeClaude ?? '', texto: '', acoes: [], ajuda: estado?.momentos[obraClaude]?.ajuda ?? [] }}
+      ligado={ligado}
+      pedir={async (tipo, dados) => { await pedir(tipo, obraClaude, dados) }}
+      onFechar={() => setFolha(null)}
+      cabecalho={topoClaude}
+      sugestoesIniciais={['Por que a obra parou?', 'Analise o sistema inteiro e me diga o que melhorar', 'O que o Atlas está fazendo agora?']}
+      extra={<><ul className="cel-claude__ve" aria-label="O que ele está vendo agora">{vendo.map((v) => <li key={v}>{v}</li>)}</ul>{fotoClaude}{avisoFoto && <p className="cel-sub" role="status">{avisoFoto}</p>}</>}
+    />
+  ) : (
+    <div className="cel-folha" role="dialog" aria-label="Claude">
       <div className="cel-folha__fundo" onClick={() => setFolha(null)} />
       <div className="cel-folha__in cel-folha__in--curta">
         <span className="cel-folha__alca" aria-hidden="true" />
-        <div className="cel-folha__topo"><span className="cel-rotulo">Claude</span><button type="button" className="cel-voltar" aria-label="Fechar a Ajuda" onClick={() => setFolha(null)}>✕</button></div>
-        <label className="cel-cartao cel-item">
-          <span className="cel-bolinha"><Icone nome="imagem" /></span>
-          <span className="cel-item__txt"><span className="cel-forte">Mandar uma foto</span><span className="cel-sub">Tire uma foto do que deu errado. Ela vai para o Claude.</span></span>
-          <input type="file" accept="image/*" capture="environment" aria-label="Foto para o Claude" onChange={(e) => void fotoAjuda(e.target.files?.[0])} />
-        </label>
+        <div className="cel-folha__topo">{topoClaude}<button type="button" className="cel-voltar" aria-label="Fechar o Claude" onClick={() => setFolha(null)}>✕</button></div>
+        <p className="cel-sub">Comece uma obra em Nova obra: o Claude acompanha e resolve daqui.</p>
+        {fotoClaude}
         {avisoFoto && <p className="cel-sub" role="status">{avisoFoto}</p>}
       </div>
     </div>
-  ) : folha === 'conta' ? (
+  )) : folha === 'conta' ? (
     <div className="cel-folha" role="dialog" aria-label="Conta">
       <div className="cel-folha__fundo" onClick={() => setFolha(null)} />
       <div className="cel-folha__in cel-folha__in--curta">

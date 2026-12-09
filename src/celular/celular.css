@@ -334,3 +334,10 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-pl-feito { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 40px; text-align: center; }
 .cel-pl-pcs { padding: 12px 16px; gap: 6px; }
 .cel-pl-selo { margin-left: 8px; font-size: 10.5px; padding: 3px 8px; }
+
+/* Aba Claude (09/12/2026): o topo com a obra que ele olha e o que ele vê. */
+.cel-claude__topo { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.cel-claude__obra { background: transparent; color: var(--texto, inherit); border: 0; border-bottom: 1px dashed currentColor; font: inherit; font-weight: 700; padding: 0 2px; max-width: 12em; }
+.cel-claude__ve { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; padding: 0; }
+.cel-claude__ve li { border: 1px solid var(--lime-borda, #3c5214); background: var(--lime-soft, #1f2a14); color: var(--lime-texto, #d8f58a); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; }
+.cel-adiado { gap: 8px; }

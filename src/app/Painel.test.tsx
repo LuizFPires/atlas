@@ -654,3 +654,18 @@ test('O Claude viu um problema: "Resolver agora" abre o Claude já pedindo para 
   await userEvent.click(screen.getByRole('button', { name: 'Me explica' }))
   expect(onPedirAjuda).toHaveBeenLastCalledWith({ pedido: 'Me explica o que aconteceu, de um jeito simples.', erro: fala })
 })
+
+// Luiz, 09/12/2026 ("Faça as 2"): "Depois" fecha o aviso, mas a obra nunca fica sem botão: vira a faixa "1 coisa esperando você".
+test('O Claude viu um problema: "Depois" guarda o aviso numa faixa com "Resolver agora" sempre à vista', async () => {
+  const fx = criarPainelFixture({ agora })
+  const fala = 'Os testes da etapa falharam três vezes: a tela de entrar não abre.'
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }) }
+  const onPedirAjuda = vi.fn()
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPedirAjuda={onPedirAjuda} sondagemMs={0} /></TemaProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Depois' }))
+  expect(screen.queryByText('O Claude viu um problema. O motivo está abaixo.')).toBeNull()
+  const faixa = screen.getByRole('status', { name: 'Coisa esperando você' })
+  expect(within(faixa).getByText('1 coisa esperando você')).toBeInTheDocument()
+  await userEvent.click(within(faixa).getByRole('button', { name: 'Resolver agora' }))
+  expect(onPedirAjuda).toHaveBeenLastCalledWith({ pedido: 'Ache a causa deste problema e resolva.', erro: fala })
+})

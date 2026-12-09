@@ -1,7 +1,7 @@
 // Destravar a obra pelo celular (Luiz, 28/11/2026: "100% das ações têm que ter a possibilidade de avançar pelo aplicativo").
 // O celular mostra o MESMO momento do painel do notebook (motivo, conferências, opções) e os mesmos botões: Tentar de novo,
 // Pode seguir, a opção escolhida e a conversa com a Ajuda do Atlas. O notebook faz, o celular acompanha.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icone } from '../ui/Icone'
 import { Microfone, useVoz } from '../ui'
 import type { MomentoCelular } from '../app/celular-remoto'
@@ -25,6 +25,18 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
   }
   const quando = ligado ? 'O notebook faz em até 20 segundos.' : 'O notebook está desligado: ele faz assim que ligar.'
   const aviso = m.nivel === 'precisa' || m.nivel === 'defeito'
+  // Luiz, 09/12/2026 ("Depois"): o aviso fecha, mas fica a faixa com o botão para resolver. A obra nunca fica sem saída.
+  const [adiado, setAdiado] = useState(false)
+  const temClaude = m.acoes.includes('ajuda') || m.acoes.includes('resolver') || m.acoes.includes('explicar')
+  if (adiado) {
+    return (
+      <section className="cel-cartao cel-momento cel-adiado" aria-label="Coisa esperando você">
+        <span className="cel-forte"><Icone nome="brilho" />1 coisa esperando você</span>
+        <span className="cel-sub">O Claude viu um problema e sabe resolver. A obra espera por você.</span>
+        <button type="button" className="cel-botao" onClick={() => { setAdiado(false); if (temClaude) setAjuda(true) }}>Resolver agora</button>
+      </section>
+    )
+  }
   return (
     <section className={`cel-cartao cel-momento${aviso && !soBotoes ? ' cel-cartao--aviso' : ''}`} aria-label="O que a obra precisa">
       {!soBotoes && <>
@@ -51,7 +63,8 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
         {m.acoes.includes('publicar') && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, `Pedido enviado: o Atlas publica a versão nova. ${quando}`)}>Publicar agora</button>}
         {m.acoes.includes('ok') && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('aprovar_etapa', undefined, `Combinado: o Atlas segue para a próxima etapa. ${quando}`)}>Pode seguir</button>}
         {(m.acoes.includes('tentar') || m.acoes.includes('continuar')) && <button type="button" className={`cel-botao${m.acoes.includes('ajuda') || m.acoes.includes('ok') ? ' cel-botao--sec' : ''}`} disabled={indo} onClick={() => void fazer('continuar', undefined, `Pedido enviado: o Atlas tenta de novo. ${quando}`)}>Tentar de novo</button>}
-        {(m.acoes.includes('ajuda') || m.acoes.includes('resolver') || m.acoes.includes('explicar')) && <button type="button" className="cel-botao" onClick={() => setAjuda(true)}>Resolver com o Claude</button>}
+        {temClaude && <button type="button" className="cel-botao" onClick={() => setAjuda(true)}>Resolver com o Claude</button>}
+        {aviso && !soBotoes && <button type="button" className="cel-botao cel-botao--sec" onClick={() => setAdiado(true)}>Depois</button>}
       </div>
       {m.acoes.includes('contas') && onContas && <button type="button" className="cel-botao" onClick={onContas}>Ligar {m.conta ? `o ${m.conta}` : 'a conta'} pelo celular</button>}
       {m.acoes.includes('planos') && <a className="cel-botao cel-botao--sec" href="https://claude.ai/upgrade" target="_blank" rel="noopener noreferrer">Ver os planos do Claude ↗</a>}
@@ -64,7 +77,9 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
 }
 
 /** A conversa com a Ajuda do Atlas pelo celular. A resposta vem do notebook (ele conversa com o Claude do cliente). */
-function FolhaAjuda({ m, ligado, pedir, onFechar }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onFechar: () => void }) {
+export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, sugestoesIniciais, extra }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onFechar: () => void
+  /** Aba Claude (09/12/2026): o topo com a obra que ele olha e o que ele vê; sem isso, o topo da parada. */
+  cabecalho?: ReactNode; sugestoesIniciais?: string[]; extra?: ReactNode }) {
   const [campo, setCampo] = useState('')
   const [esperando, setEsperando] = useState<number | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -85,15 +100,15 @@ function FolhaAjuda({ m, ligado, pedir, onFechar }: { m: MomentoCelular; ligado:
     setErro(null)
     try { await pedir('ajuda', { acao: 'corrigir' }); setEsperando(respostas) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.') }
   }
-  const sugestoes = m.ajuda.length ? ['Já fiz. E agora?', 'Não entendi, explica de novo'] : ['Por que a obra parou?', 'O que eu faço agora?']
+  const sugestoes = m.ajuda.length ? ['Já fiz. E agora?', 'Não entendi, explica de novo'] : sugestoesIniciais ?? ['Por que a obra parou?', 'O que eu faço agora?']
   return (
     <div className="cel-folha" role="dialog" aria-label="Claude">
       <div className="cel-folha__fundo" onClick={onFechar} />
       <div className="cel-folha__in">
         <span className="cel-folha__alca" aria-hidden="true" />
-        <div className="cel-folha__topo"><span className="cel-rotulo">Claude · {m.selo}</span><button type="button" className="cel-voltar" aria-label="Fechar a Ajuda" onClick={onFechar}>✕</button></div>
+        <div className="cel-folha__topo">{cabecalho ?? <span className="cel-rotulo">Claude · {m.selo}</span>}<button type="button" className="cel-voltar" aria-label="Fechar o Claude" onClick={onFechar}>✕</button></div>
         <div className="cel-folha__chat" aria-live="polite">
-          <div className="cel-folha__msg"><small>O que aconteceu</small>{m.titulo} {m.texto}</div>
+          {cabecalho ? <div className="cel-folha__msg">Estou olhando a obra inteira. Me diga o que precisa: eu acho a causa, explico e mando a correção para a obra.</div> : <div className="cel-folha__msg"><small>O que aconteceu</small>{m.titulo} {m.texto}</div>}
           {m.ajuda.map((t, i) => (
             <div key={i} className={`cel-folha__msg${t.de === 'cliente' ? ' cel-folha__msg--eu' : ''}`}>
               {t.texto}
@@ -102,13 +117,14 @@ function FolhaAjuda({ m, ligado, pedir, onFechar }: { m: MomentoCelular; ligado:
               {t.corrigir && i === m.ajuda.length - 1 && <button type="button" className="cel-botao cel-folha__corrige" disabled={pensando} onClick={() => void corrigir()}>Pode corrigir</button>}
             </div>
           ))}
-          {pensando && <div className="cel-folha__msg cel-folha__msg--esp">{ligado ? 'O Atlas está pensando… (uns 20 a 40 segundos)' : 'O notebook está desligado. A Ajuda responde assim que ele ligar.'}</div>}
+          {pensando && <div className="cel-folha__msg cel-folha__msg--esp">{ligado ? 'O Atlas está pensando… (uns 20 a 40 segundos)' : 'O notebook está desligado. O Claude responde assim que ele ligar.'}</div>}
           <div ref={fim} />
         </div>
+        {extra}
         {erro && <p role="alert" className="cel-sub cel-erro">{erro}</p>}
         <div className="cel-folha__sug">{sugestoes.map((s) => <button key={s} type="button" disabled={pensando} onClick={() => void enviar(s)}>{s}</button>)}</div>
         <form className="cel-folha__in-campo" onSubmit={(e) => { e.preventDefault(); void enviar(campo) }}>
-          <input value={campo} onChange={(e) => setCampo(e.target.value)} placeholder="Escreva ou fale…" aria-label="Sua mensagem para a Ajuda" />
+          <input value={campo} onChange={(e) => setCampo(e.target.value)} placeholder="Fale ou escreva para o Claude…" aria-label="Sua mensagem para o Claude" />
           {suportado && <Microfone gravando={gravando} onAlternar={alternar} />}
           <button type="submit" className="cel-botao cel-folha__enviar" disabled={pensando || !campo.trim()}>Enviar</button>
         </form>
