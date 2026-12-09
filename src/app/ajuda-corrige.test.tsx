@@ -77,3 +77,19 @@ test('na Ajuda: fora de uma obra, não oferece corrigir', async () => {
   await screen.findByText('Achei.')
   expect(screen.queryByRole('button', { name: 'Pode corrigir' })).not.toBeInTheDocument()
 })
+
+// Luiz (09/12/2026, 19h10): pedido de design é proposta: "Ver a proposta" leva para Pedir mudança com o pedido escrito, sem mexer.
+test('na Ajuda: pedido novo (design) mostra "Ver a proposta", nunca "Pode corrigir"', async () => {
+  const ajuda: PonteAjuda = { ...criarAjudaFixture(), conversar: async () => ({ texto: 'Dá para fazer.', mudar: 'Redesenhar as telas em cinza e castanho.' }) }
+  const corrigir = vi.fn(async () => ({ nome: 'x' }))
+  const propor = vi.fn()
+  const onFechar = vi.fn()
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={ctx} corrigir={corrigir} propor={propor} onFechar={onFechar} /></TemaProvider>)
+  await digitar('quero um design cinza e castanho')
+  expect(await screen.findByText(/Só muda depois do seu OK/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Pode corrigir' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ver a proposta' }))
+  expect(propor).toHaveBeenCalledWith('Redesenhar as telas em cinza e castanho.')
+  expect(corrigir).not.toHaveBeenCalled()
+  expect(onFechar).toHaveBeenCalled()
+})

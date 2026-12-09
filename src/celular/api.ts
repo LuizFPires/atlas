@@ -328,6 +328,7 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
       // Só página oficial em https (a lista fechada do notebook); qualquer outra coisa é descartada.
       ...(typeof t.pagina === 'string' && /^https:\/\/[\w.-]+\.[a-z]{2,}(\/|$)/i.test(t.pagina) ? { pagina: t.pagina.slice(0, 300) } : {}),
       ...(t.de === 'atlas' && t.corrigir === true ? { corrigir: true } : {}),
+      ...(t.de === 'atlas' && t.propor === true ? { propor: true } : {}),
     })),
   }
   if (!m.checagens?.length) delete m.checagens

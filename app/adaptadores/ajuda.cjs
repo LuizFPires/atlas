@@ -64,6 +64,10 @@ const MANDA_OUTRO_PROGRAMA = [
 const mandaUsarOutroPrograma = (t) => { const x = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return MANDA_OUTRO_PROGRAMA.some((r) => r.test(x)) }
 const RECADO_EU_CORRIJO = 'Isso eu corrijo na própria obra, sem você precisar abrir outro programa. Toque em "Pode corrigir".'
 
+const DEPOIS_VER_PROPOSTA = 'Ainda não mudou nada: toque em "Ver a proposta" e o Atlas mostra como vai ficar. Só muda depois do seu OK.'
+const DEPOIS_PODE_CORRIGIR = 'Ainda não mudou nada: toque em "Pode corrigir" para o Atlas começar.'
+const RE_JA_PASSOU = /\b(anotei|passei|mandei|enviei|registrei|repassei|encaminhei)\b|\b(ja|acabei de) (pedi|mandei|passei|enviei|comecei)\b/
+
 function normalizarResposta(bruto) {
   const o = bruto && typeof bruto === 'object' ? bruto : {}
   const limpa = (v, max) => textoDaObra(typeof v === 'string' ? v : '', max)
@@ -76,9 +80,19 @@ function normalizarResposta(bruto) {
     .filter((t) => t.en && t.pt)
   const depois = limpa(o.depois, 200)
   const corrigir = limpa(o.corrigir, 1000)
+  const mudar = limpa(o.mudar, 1000)
   // Luiz (01/12/2026): o Atlas é a solução. Mandar usar outro programa vira correção feita pelo próprio Atlas na obra.
   const mandaParaFora = campos.some((c) => typeof c === 'string' && mandaUsarOutroPrograma(textoDaObra(c, 100000)))
   if (mandaParaFora) return { texto: RECADO_EU_CORRIJO, corrigir: corrigir || limpa([o.texto, ...(Array.isArray(o.passos) ? o.passos : [])].filter((x) => typeof x === 'string').join(' '), 1000) }
+  // Luiz (09/12/2026, celular): "Anotei e passei para a obra" sem ninguém tocar em "Pode corrigir". Nada vai para a obra antes do toque.
+  if (mudar) {
+    const semPromessa = texto.split(/(?<=[.!?])\s+/).filter((f) => !RE_JA_PASSOU.test(f.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())).join(' ') || texto
+    return { texto: semPromessa, ...(passos.length ? { passos } : {}), ...(traducoes.length ? { traducoes } : {}), depois: DEPOIS_VER_PROPOSTA, ...(ehPaginaId(o.pagina) ? { pagina: o.pagina } : {}), mudar }
+  }
+  if (corrigir) {
+    const semPromessa = texto.split(/(?<=[.!?])\s+/).filter((f) => !RE_JA_PASSOU.test(f.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())).join(' ') || texto
+    return { texto: semPromessa, ...(passos.length ? { passos } : {}), ...(traducoes.length ? { traducoes } : {}), depois: DEPOIS_PODE_CORRIGIR, ...(ehPaginaId(o.pagina) ? { pagina: o.pagina } : {}), ...(o.naoResolvido === true ? { naoResolvido: true } : {}), corrigir }
+  }
   return { texto, ...(passos.length ? { passos } : {}), ...(traducoes.length ? { traducoes } : {}), ...(depois ? { depois } : {}), ...(ehPaginaId(o.pagina) ? { pagina: o.pagina } : {}), ...(o.naoResolvido === true ? { naoResolvido: true } : {}), ...(corrigir ? { corrigir } : {}) }
 }
 
@@ -128,8 +142,8 @@ function sanearHistorico(h) {
 const RE_IMAGEM_DO_PRINT = /^imagem ((?:print|anexo)-[a-z0-9-]{1,60}\.(?:png|jpg|webp))$/
 const INSTRUCAO_JSON = [
   'Responda SOMENTE com um objeto JSON (sem texto fora dele), neste formato:',
-  '{"texto":"frase curta","passos":["no máximo 4 passos curtos"],"traducoes":[{"en":"Save","pt":"Salvar"}],"depois":"frase final opcional","pagina":"id opcional","naoResolvido":false,"corrigir":"opcional"}',
-  '"corrigir": quando a solução é mexer NA OBRA (código, configuração, dados, publicação, algo que não funciona no sistema), escreva em 1 a 3 frases o que você viu e o que precisa mudar; o Atlas corrige ele mesmo, pelo mesmo caminho da construção, e o "texto" diz isso ao cliente. Nunca peça ao cliente para mexer em código, abrir terminal, editor ou o Claude fora do Atlas: o Atlas é o Claude dele e resolve aqui dentro. Passos para o cliente só quando é algo que só ele pode fazer (entrar na conta dele, clicar num site dele, pagar).',
+  '{"texto":"frase curta","passos":["no máximo 4 passos curtos"],"traducoes":[{"en":"Save","pt":"Salvar"}],"depois":"frase final opcional","pagina":"id opcional","naoResolvido":false,"corrigir":"opcional","mudar":"opcional"}',
+  '"mudar": quando o cliente pede algo NOVO ou DIFERENTE (outro visual, design, cores, tela nova, função nova), escreva em 1 a 3 frases o que ele quer; o Atlas monta uma proposta com "Como vai ficar" e só muda depois do OK dele, e o "texto" diz isso, sem dizer que já anotou ou passou para a obra. Use "mudar" e não "corrigir" para pedidos assim. "corrigir": quando a solução é mexer NA OBRA porque algo está errado (código, configuração, dados, publicação, algo que não funciona no sistema), escreva em 1 a 3 frases o que você viu e o que precisa mudar; o Atlas corrige ele mesmo, pelo mesmo caminho da construção, depois que o cliente tocar em "Pode corrigir": o "texto" diz o que o Atlas vai fazer, nunca que já anotou ou já passou para a obra. Nunca peça ao cliente para mexer em código, abrir terminal, editor ou o Claude fora do Atlas: o Atlas é o Claude dele e resolve aqui dentro. Passos para o cliente só quando é algo que só ele pode fazer (entrar na conta dele, clicar num site dele, pagar).',
   `"pagina" é UM destes ids (ou omita): ${Object.keys(PAGINAS_OFICIAIS).join(', ')}. Nunca escreva endereço. "naoResolvido": true só se você não achou saída.`,
   'Caso conhecido (Guilherme, 02/12/2026): a Vercel recusa publicar pelo AUTOR das mudanças ("Deployment Blocked", "could not be matched to a GitHub account", TEAM_ACCESS_REQUIRED, "Git author ... must have access to the team"). No plano grátis da Vercel não existe Team Settings › Members para adicionar ninguém: nunca mande o cliente mexer em time, membros, e-mail do git ou no GitHub. O Atlas resolve publicando sem o histórico do GitHub: diga para tocar em "Colocar no ar" (na obra) e, se a obra estiver parada nisso, use "corrigir" para a linha publicar de novo.',
   'Você só lê; não altera arquivos nem roda comandos.',

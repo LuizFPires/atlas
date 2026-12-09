@@ -1259,3 +1259,14 @@ tela: Pedir mudança (pedidos anteriores, "Não ficou assim")
 - [x] 1. Quando o ajuste esbarra em "obra-na-nuvem", o pedido fica guardado, aparece "Tentar de novo" e o Atlas tenta sozinho a cada 30 segundos
 
 Notas: Luiz, 09/12/2026 14h43 (print do Eduardo): "cadê o botão de tentar de novo?". O aviso dizia "não precisa fazer nada", mas o pedido se perdia.
+
+## Milestone 111 — Claude honesto no "Pode corrigir", obra pronta e no ar, conversa do celular como no WhatsApp
+peso: 1
+spec: SPEC.md
+tela: Painel (faixa de obra concluída), celular (folha do Claude)
+- [x] 1. Com "Pode corrigir", o Claude não diz que "anotou e passou para a obra": a frase sai e o fim diz "Ainda não mudou nada: toque em Pode corrigir para o Atlas começar"
+- [x] 2. Obra a 100% e já no ar: a faixa diz "O <obra> está pronto e no ar" (sem "Falta só escolher onde vai morar" nem "Publicar o sistema")
+- [x] 4. Pedido NOVO (design, cores, tela ou função nova) vira proposta: o Claude responde com "Ver a proposta" (nunca "Pode corrigir"); no computador abre Pedir mudança já montando Como vai ficar; no celular o notebook monta a proposta. Nada muda antes do OK do dono
+- [x] 3. Conversa do Claude no celular como no WhatsApp: sem menus rápidos, sem a lista do que ele vê e sem o cartão de foto; câmera dentro do campo e microfone que vira o botão de enviar
+
+Notas: Luiz, 09/12/2026 18h57–19h00 (prints do FIO a 100% no ar e da conversa no celular: "não precisa ter aqueles menuzinhos rápidos… ele vai simplesmente falar e o Atlas precisa entender e corrigir"); 19h10: "eu queria uma proposta de mudança, não um pedido de correção".

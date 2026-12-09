@@ -308,7 +308,13 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           <div className="at-pn__pronta-txt"><b>O {obra.nome} está no ar e funcionando.</b><span>O Atlas está conferindo {consertos === 1 ? '1 conserto' : `${consertos} consertos`} no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.</span></div>
         </div>
       )}
-      {concluida && (
+      {concluida && onPublicarAgora && (
+        <div className="at-pn__pronta" role="status">
+          <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
+          <div className="at-pn__pronta-txt"><b>O {obra.nome} está pronto e no ar.</b><span>Quer mudar algo? Toque em Pedir mudança: o Atlas mostra como vai ficar antes de mexer.</span></div>
+        </div>
+      )}
+      {concluida && !onPublicarAgora && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
           <div className="at-pn__pronta-txt"><b>Obra pronta! Falta só escolher onde o seu sistema vai morar.</b><span>Endereço grátis, domínio próprio, app no celular ou nas lojas. Você escolhe no próximo passo.</span></div>

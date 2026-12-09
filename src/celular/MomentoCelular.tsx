@@ -77,9 +77,11 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
 }
 
 /** A conversa com a Ajuda do Atlas pelo celular. A resposta vem do notebook (ele conversa com o Claude do cliente). */
-export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, sugestoesIniciais, extra }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onFechar: () => void
+export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFoto }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onFechar: () => void
   /** Aba Claude (09/12/2026): o topo com a obra que ele olha e o que ele vê; sem isso, o topo da parada. */
-  cabecalho?: ReactNode; sugestoesIniciais?: string[]; extra?: ReactNode }) {
+  cabecalho?: ReactNode; extra?: ReactNode
+  /** Luiz (09/12/2026, 19h00): a câmera fica dentro do campo, como no WhatsApp. */
+  onFoto?: (f: File | undefined) => void }) {
   const [campo, setCampo] = useState('')
   const [esperando, setEsperando] = useState<number | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -95,12 +97,11 @@ export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, sugestoesIni
     try { await pedir('ajuda', { mensagem: t }); setEsperando(respostas) } catch (e) { setCampo(t); setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.') }
   }
   // Luiz (01/12/2026): o que precisa mexer na obra, o Atlas corrige. Do celular vai só o OK.
-  const corrigir = async () => {
+  const corrigir = async (acao: 'corrigir' | 'propor' = 'corrigir') => {
     if (pensando) return
     setErro(null)
-    try { await pedir('ajuda', { acao: 'corrigir' }); setEsperando(respostas) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.') }
+    try { await pedir('ajuda', { acao }); setEsperando(respostas) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.') }
   }
-  const sugestoes = m.ajuda.length ? ['Já fiz. E agora?', 'Não entendi, explica de novo'] : sugestoesIniciais ?? ['Por que a obra parou?', 'O que eu faço agora?']
   return (
     <div className="cel-folha" role="dialog" aria-label="Claude">
       <div className="cel-folha__fundo" onClick={onFechar} />
@@ -115,6 +116,8 @@ export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, sugestoesIni
               {t.passos && <ol>{t.passos.map((p) => <li key={p}>{p}</li>)}</ol>}
               {t.pagina && <a href={t.pagina} target="_blank" rel="noopener noreferrer">Abrir a página certa ↗</a>}
               {t.corrigir && i === m.ajuda.length - 1 && <button type="button" className="cel-botao cel-folha__corrige" disabled={pensando} onClick={() => void corrigir()}>Pode corrigir</button>}
+              {/* Luiz (09/12/2026, 19h10): pedido novo é proposta; "Pode corrigir" autorizava mexer sem ver. */}
+              {t.propor && i === m.ajuda.length - 1 && <button type="button" className="cel-botao cel-folha__corrige" disabled={pensando} onClick={() => void corrigir('propor')}>Ver a proposta</button>}
             </div>
           ))}
           {pensando && <div className="cel-folha__msg cel-folha__msg--esp">{ligado ? 'O Atlas está pensando… (uns 20 a 40 segundos)' : 'O notebook está desligado. O Claude responde assim que ele ligar.'}</div>}
@@ -122,11 +125,15 @@ export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, sugestoesIni
         </div>
         {extra}
         {erro && <p role="alert" className="cel-sub cel-erro">{erro}</p>}
-        <div className="cel-folha__sug">{sugestoes.map((s) => <button key={s} type="button" disabled={pensando} onClick={() => void enviar(s)}>{s}</button>)}</div>
-        <form className="cel-folha__in-campo" onSubmit={(e) => { e.preventDefault(); void enviar(campo) }}>
-          <input value={campo} onChange={(e) => setCampo(e.target.value)} placeholder="Fale ou escreva para o Claude…" aria-label="Sua mensagem para o Claude" />
-          {suportado && <Microfone gravando={gravando} onAlternar={alternar} />}
-          <button type="submit" className="cel-botao cel-folha__enviar" disabled={pensando || !campo.trim()}>Enviar</button>
+        {/* Luiz (09/12/2026, 19h00): sem menus rápidos; campo como no WhatsApp (câmera dentro, microfone que vira enviar). */}
+        <form className="cel-folha__in-campo cel-zap" onSubmit={(e) => { e.preventDefault(); void enviar(campo) }}>
+          <span className="cel-zap__campo">
+            <input value={campo} onChange={(e) => setCampo(e.target.value)} placeholder="Fale ou escreva para o Claude…" aria-label="Sua mensagem para o Claude" />
+            {onFoto && <label className="cel-zap__camera" title="Mandar uma foto"><Icone nome="camera" /><input type="file" accept="image/*" capture="environment" aria-label="Foto para o Claude" onChange={(e) => onFoto(e.target.files?.[0])} /></label>}
+          </span>
+          {campo.trim() || !suportado
+            ? <button type="submit" className="cel-zap__enviar" aria-label="Enviar" disabled={pensando || !campo.trim()}><Icone nome="seta" /></button>
+            : <Microfone gravando={gravando} onAlternar={alternar} />}
         </form>
       </div>
     </div>

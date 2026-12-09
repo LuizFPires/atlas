@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { PosObra } from './PosObra'
@@ -564,4 +564,15 @@ test('mudança esperando mostra a posição na fila', async () => {
   posobra.historico = async () => [{ id: 'fila-1', nome: 'Exportar em PDF', data: '04/12 · na fila', status: 'em-andamento', fila: 'fila', posicao: 2 }]
   montar({ posobra })
   expect(await screen.findByText('2ª da fila')).toBeInTheDocument()
+})
+
+// Luiz (09/12/2026, 19h10): "Ver a proposta" do Claude abre Pedir mudança já montando Como vai ficar, sem mexer na obra.
+test('aberto pelo "Ver a proposta": já manda o pedido para entender, sem executar nada', async () => {
+  const posobra = criarPosObraFixture()
+  const entender = vi.spyOn(posobra, 'entender')
+  const executar = vi.spyOn(posobra, 'executar')
+  montar({ posobra, textoInicial: 'Redesenhar as telas em cinza e castanho.', comecarJa: true })
+  await waitFor(() => expect(entender).toHaveBeenCalled())
+  expect(entender.mock.calls[0][1]).toMatchObject({ texto: 'Redesenhar as telas em cinza e castanho.' })
+  expect(executar).not.toHaveBeenCalled()
 })

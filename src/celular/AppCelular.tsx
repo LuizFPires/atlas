@@ -825,7 +825,6 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
       </span>
     </div>
   )
-  const vendo = obraClaude ? ['o código', 'o diário', 'os erros', 'as contas', 'o sistema no ar'] : ['as suas obras', 'as contas']
   const folhaMenu = folha === 'ajuda' ? (obraClaude ? (
     <FolhaAjuda
       m={{ nivel: 'esperando', selo: '', rotulo: '', titulo: nomeClaude ?? '', texto: '', acoes: [], ajuda: estado?.momentos[obraClaude]?.ajuda ?? [] }}
@@ -833,8 +832,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
       pedir={async (tipo, dados) => { await pedir(tipo, obraClaude, dados) }}
       onFechar={() => setFolha(null)}
       cabecalho={topoClaude}
-      sugestoesIniciais={['Por que a obra parou?', 'Analise o sistema inteiro e me diga o que melhorar', 'O que o Atlas está fazendo agora?']}
-      extra={<><ul className="cel-claude__ve" aria-label="O que ele está vendo agora">{vendo.map((v) => <li key={v}>{v}</li>)}</ul>{fotoClaude}{avisoFoto && <p className="cel-sub" role="status">{avisoFoto}</p>}</>}
+      onFoto={(f) => void fotoAjuda(f)}
+      extra={avisoFoto ? <p className="cel-sub" role="status">{avisoFoto}</p> : undefined}
     />
   ) : (
     <div className="cel-folha" role="dialog" aria-label="Claude">

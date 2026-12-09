@@ -56,6 +56,7 @@ test('PARIDADE: páginas, pedido, normalização e segredos == TypeScript', (t) 
     { texto: 'Vou chamar um técnico para você' }, { texto: 'ok', passos: ['Fale com o suporte'] }, { texto: 'ok', pagina: 'https://evil.example' }, { texto: 'ok', pagina: '__proto__' },
     { texto: 'x'.repeat(2000), depois: 'y'.repeat(900) }, null, 'texto', 42, { texto: 123 }, { texto: 'ok', traducoes: 'nao' }, { texto: 'sua equipe pode ajudar' }, { texto: 'a​j​ud​a humana' },
     { texto: 'Achei', corrigir: 'Trocar x\n# y' }, { texto: 'Abra o Claude Code e corrija', passos: ['a'] }, { texto: 'ok', passos: ['Rode no terminal: npm i'] }, { texto: 'Abra o site do Claude e entre na sua conta' },
+    { texto: 'Anotei seu pedido e passei para a obra. Vou trocar as cores.', corrigir: 'Trocar as cores' }, { texto: 'Já mandei para a obra.', corrigir: 'x', depois: 'ok' }, { texto: 'Passei para a obra. Cinza e castanho.', mudar: 'Telas cinza e castanho' },
   ]
   for (const r of respostas) assert.deepEqual(normalizarResposta(r), TS.normalizarResposta(r), JSON.stringify(r))
   for (const s of ['minha senha é abc123', 'sk-abcdefghijkl1234', 'Bearer abcdefg', 'me escreva em a@b.com', 'https://x.com/a?token=1&y=2', 'cartão 4111 1111 1111 1111', 'normal']) assert.equal(tirarSegredos(s), CASOS.tirarSegredos(s), s)
@@ -277,4 +278,23 @@ test('a Ajuda sabe o caso da Vercel que recusa o autor das mudanças: Colocar no
   assert.match(e, /TEAM_ACCESS_REQUIRED/)
   assert.match(e, /Colocar no ar/)
   assert.match(e, /Team Settings|membros/)
+})
+
+// Luiz (09/12/2026, celular): o Claude respondeu "Anotei seu pedido e passei para a obra", mas nada vai para a obra antes do
+// toque em "Pode corrigir". Com "corrigir", o texto não diz que já passou, e o "depois" diz o que tocar.
+test('com "Pode corrigir", o Claude não diz que já passou para a obra e diz o que tocar', () => {
+  const r = normalizarResposta({ texto: 'Anotei seu pedido de design e passei para a obra. O Atlas vai montar uma proposta nova para as telas.', corrigir: 'Redesenhar as telas em cinza e castanho.' })
+  assert.doesNotMatch(r.texto, /passei para a obra|anotei/i)
+  assert.match(r.texto, /O Atlas vai montar uma proposta nova/)
+  assert.equal(r.depois, 'Ainda não mudou nada: toque em "Pode corrigir" para o Atlas começar.')
+  assert.equal(normalizarResposta({ texto: 'Passei para a obra.', corrigir: 'x' }).texto.length > 0, true)
+})
+
+// Luiz (09/12/2026, 19h10): pedido de design é PROPOSTA de mudança, não correção. "Pode corrigir" autorizava mexer sem ele ver.
+test('pedido de mudança (design, função nova) vira "Ver a proposta", nunca "Pode corrigir"', () => {
+  const r = normalizarResposta({ texto: 'Anotei seu pedido de design e passei para a obra. Fundo cinza e detalhes em castanho.', mudar: 'Redesenhar as telas: fundo cinza, detalhes castanhos, estilo Apple.', corrigir: 'x' })
+  assert.equal(r.mudar, 'Redesenhar as telas: fundo cinza, detalhes castanhos, estilo Apple.')
+  assert.equal(r.corrigir, undefined)
+  assert.doesNotMatch(r.texto, /passei para a obra/)
+  assert.equal(r.depois, 'Ainda não mudou nada: toque em "Ver a proposta" e o Atlas mostra como vai ficar. Só muda depois do seu OK.')
 })

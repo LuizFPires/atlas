@@ -36,6 +36,8 @@ interface Props {
   onLigarConta?: (conta: ContaNova) => void
   /** Obra terminando um passo na nuvem: de quanto em quanto tempo o ajuste guardado é tentado de novo (padrão 30 s). */
   nuvemTentarMs?: number
+  /** Veio do "Ver a proposta" do Claude: já manda o pedido para montar Como vai ficar (sem mexer na obra). */
+  comecarJa?: boolean
 }
 
 const ROTULO_STATUS: Record<StatusPedido, string> = { 'no-ar': 'No ar', 'para-conferir': 'Para conferir', 'em-andamento': 'Em andamento', cancelada: 'Cancelada', descartada: 'Descartada' }
@@ -58,7 +60,7 @@ const ERROS_CONTROLE: Record<string, string> = {
  * F14: pós-obra. O cliente conta, com as palavras dele, o que quer mudar (falando, escrevendo ou mandando um print).
  * Tudo o que ele diz é DADO para o Claude (o adaptador delimita); o print é só uma imagem guardada na pasta da obra.
  */
-export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000 }: Props) {
+export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000, comecarJa = false }: Props) {
   // Contas novas que esta mudança pede e ainda não estão ligadas (o aviso some quando liga).
   const [faltaConta, setFaltaConta] = useState<ContaNova[]>([])
   const [avisoHist, setAvisoHist] = useState('')
@@ -233,6 +235,13 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     } finally { if (vivo.current) setAjustandoMudanca(false) }
   }
 
+  const comecou = useRef(false)
+  useEffect(() => {
+    if (!comecarJa || comecou.current || !textoInicial?.trim()) return
+    comecou.current = true
+    void enviar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uma vez, ao abrir pelo "Ver a proposta"
+  }, [])
   const tentarAjuste = useRef(pedirAjusteMudanca)
   useEffect(() => { tentarAjuste.current = pedirAjusteMudanca })
   useEffect(() => {

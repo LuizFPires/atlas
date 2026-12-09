@@ -815,3 +815,28 @@ describe('revisão geral pelo celular', () => {
     expect(r.ultima!.achados.every((a) => a.explica.length <= 160)).toBe(true)
   })
 })
+
+// Luiz (09/12/2026, 19h10): pedido de design pelo celular é PROPOSTA ("Ver a proposta"): o Atlas entende o pedido como mudança,
+// desenha "Como vai ficar" e só mexe depois do OK. Nada roda na obra no toque.
+test('Ajuda pelo celular: pedido de mudança vira "Ver a proposta"; o toque monta a proposta, sem mexer na obra', async () => {
+  const id = (n: number) => String(n).repeat(32)
+  const m = montar([[pedido({ id: id(1), tipo: 'ajuda', obra_id: 'barbearia', dados: { mensagem: 'quero um design cinza e castanho' } })], [pedido({ id: id(2), tipo: 'ajuda', obra_id: 'barbearia', dados: { acao: 'propor' } })]])
+  const momentos: MomentoCelular[] = []
+  m.canal.momento = async (_o, x) => { momentos.push(structuredClone(x)) }
+  const ajuda = { ...criarAjudaFixture(), conversar: async () => ({ texto: 'Dá para fazer: fundo cinza e detalhes castanhos.', mudar: 'Redesenhar as telas em cinza com detalhes castanhos.' }) }
+  const posobra = criarPosObraFixture()
+  const entender = vi.spyOn(posobra, 'entender')
+  const executar = vi.spyOn(posobra, 'executar')
+  const ex = criarExecutorRemoto({ ...m.pontes, ajuda, posobra, licenca: criarLicencaFixture() }, m.canal, m.memoria)
+  await m.pontes.obras.criarSubpasta('barbearia')
+  await ex.batida(); await ex.ocioso()
+  expect(momentos.at(-1)!.ajuda.at(-1)).toMatchObject({ de: 'atlas', propor: true })
+  expect(momentos.at(-1)!.ajuda.at(-1)!.corrigir).toBeUndefined()
+  await ex.batida(); await ex.ocioso()
+  expect(entender.mock.calls[0][1]).toMatchObject({ tipo: 'mudar', texto: 'Redesenhar as telas em cinza com detalhes castanhos.' })
+  expect(executar).not.toHaveBeenCalled()
+  const ultima = momentos.at(-1)!.ajuda.at(-1)!
+  expect(ultima.texto).toMatch(/Como vai ficar/)
+  expect(ultima.propor).toBeUndefined()
+  expect(m.respostas.map((r) => r.estado)).toEqual(['feito', 'feito'])
+})

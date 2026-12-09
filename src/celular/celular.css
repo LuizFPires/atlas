@@ -337,7 +337,16 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 
 /* Aba Claude (09/12/2026): o topo com a obra que ele olha e o que ele vê. */
 .cel-claude__topo { display: flex; gap: 12px; align-items: center; min-width: 0; }
-.cel-claude__obra { background: transparent; color: var(--texto, inherit); border: 0; border-bottom: 1px dashed currentColor; font: inherit; font-weight: 700; padding: 0 2px; max-width: 12em; }
+.cel-claude__obra { width: auto; min-width: 0; display: inline; appearance: auto; height: auto; border-radius: 0; background: transparent; color: var(--texto, inherit); border: 0; border-bottom: 1px dashed currentColor; font: inherit; font-weight: 700; padding: 0 2px; max-width: 12em; }
 .cel-claude__ve { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; padding: 0; }
 .cel-claude__ve li { border: 1px solid var(--lime-borda, #3c5214); background: var(--lime-soft, #1f2a14); color: var(--lime-texto, #d8f58a); border-radius: 999px; padding: 4px 10px; font-size: 12.5px; }
 .cel-adiado { gap: 8px; }
+
+/* Luiz (09/12/2026, 19h00): campo da conversa como no WhatsApp — câmera dentro, microfone que vira enviar. */
+.cel-zap { display: flex; align-items: center; gap: 8px; }
+.cel-zap__campo { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; }
+.cel-zap__campo > input { flex: 1; min-width: 0; border-radius: 999px; padding-right: 48px; }
+.cel-zap__camera { position: absolute; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: var(--texto-2, #a9aeb3); cursor: pointer; }
+.cel-zap__camera > input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.cel-zap__enviar { width: 52px; height: 52px; flex: none; border-radius: 999px; border: 0; background: var(--lime, #c6f135); color: #0b0c0b; display: grid; place-items: center; }
+.cel-zap__enviar:disabled { opacity: .5; }

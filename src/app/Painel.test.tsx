@@ -687,3 +687,13 @@ test('já no ar e só faltando conferir consertos: mostra "No ar · funcionando"
   expect(screen.queryByText(/95,31%/)).toBeNull()
   expect(screen.queryByRole('button', { name: /Publicar o sistema/ })).toBeNull()
 })
+
+// Luiz, 09/12/2026 18h57 (FIO a 100% e já no ar, mas a faixa dizia "Falta só escolher onde o seu sistema vai morar").
+test('100% e já no ar: a faixa diz que está pronto e no ar, sem "Publicar o sistema"', async () => {
+  const fx = criarPainelFixture({ agora })
+  fx.simular.concluirObra()
+  render(<TemaProvider><Painel obra={obra} painel={fx} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPublicarAgora={vi.fn()} sondagemMs={0} /></TemaProvider>)
+  expect(await screen.findByText(`O ${obra.nome} está pronto e no ar.`)).toBeInTheDocument()
+  expect(screen.queryByText(/Falta só escolher onde o seu sistema vai morar/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Publicar o sistema →' })).toBeNull()
+})
