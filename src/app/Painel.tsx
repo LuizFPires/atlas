@@ -234,7 +234,11 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   const concluida = sit === 'concluida'
   // Luiz, 08/12/2026 (FIO): etapas originais prontas e só faltando consertos (Pós-obra / Correção pela Ajuda), que precisam do
   // sistema no ar para testar. Sem publicar, uma esperava a outra para sempre. Só antes da 1ª publicação (depois há "Publicar agora").
-  const soConserto = !concluida && !onPublicarAgora && !!estado?.etapas.length && estado.etapas.every((e) => e.pct >= 100 || /^(Pós-obra|Correção pela Ajuda)\b/i.test(e.nome)) && estado.etapas.some((e) => e.pct < 100)
+  const faltaSoConserto = !concluida && !!estado?.etapas.length && estado.etapas.every((e) => e.pct >= 100 || /^(Pós-obra|Correção pela Ajuda)\b/i.test(e.nome)) && estado.etapas.some((e) => e.pct < 100)
+  const soConserto = faltaSoConserto && !onPublicarAgora
+  // Luiz, 09/12/2026 (FIO no ar e no celular, mas aparecia "Trabalhando · 95,31%"): já publicado e só conferindo consertos.
+  const noAr = faltaSoConserto && !!onPublicarAgora
+  const consertos = noAr ? estado!.etapas.filter((e) => e.pct < 100).length : 0
   const pct = estado?.pct ?? 0
   const pctTxt = textoAvanco(concluida ? 100 : pct)
   const momento: MomentoObra | null = estado && sit ? momentoDaObra(estado, sit) : null
@@ -270,7 +274,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           <h1>{obra.nome}</h1>
         </div>
         {abas}
-        {momento && <span className={`at-pn__selo at-pn__selo--${momento.nivel}`} role="status" aria-label={`Situação da obra: ${momento.selo}`}>● {momento.selo}{momento.nivel !== 'pronta' ? ` · ${pctTxt}%` : ''}</span>}
+        {momento && noAr && momento.nivel === 'trabalhando' && <span className="at-pn__selo at-pn__selo--pronta" role="status" aria-label="Situação da obra: No ar · funcionando">● No ar · funcionando</span>}
+        {momento && !(noAr && momento.nivel === 'trabalhando') && <span className={`at-pn__selo at-pn__selo--${momento.nivel}`} role="status" aria-label={`Situação da obra: ${momento.selo}`}>● {momento.selo}{momento.nivel !== 'pronta' ? ` · ${pctTxt}%` : ''}</span>}
       </div>
 
       {contaVoltou && contaVoltou.servicos.length > 0 && (
@@ -297,6 +302,12 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           <Botao className="at-pn__publicar" onClick={onPublicar}>Publicar o sistema →</Botao>
         </div>
       )}
+      {noAr && (
+        <div className="at-pn__pronta" role="status">
+          <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
+          <div className="at-pn__pronta-txt"><b>O {obra.nome} está no ar e funcionando.</b><span>O Atlas está conferindo {consertos === 1 ? '1 conserto' : `${consertos} consertos`} no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.</span></div>
+        </div>
+      )}
       {concluida && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
@@ -314,9 +325,9 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         <Canteiro3D endereco={painel.enderecoCanteiro(obra.pasta)} pct={pct} balao={null} />
         <section className="at-pn__hud at-pn__hud--esq" aria-label="Avanço da obra">
           {momento && <span className={`at-pn__hud-rot at-pn__hud-rot--${momento.nivel}`}>{momento.nivel === 'trabalhando' && <span className="at-pn__faixa-pulso" aria-hidden="true" />}{momento.selo.toLocaleUpperCase('pt-BR')}{momento.sinal ? ` · ${momento.sinal.toLocaleUpperCase('pt-BR')}` : ''}</span>}
-          <span className="at-pn__hud-pct">{pctTxt}%</span>
+          <span className="at-pn__hud-pct">{noAr ? 'No ar' : `${pctTxt}%`}</span>
           {/* M50: como no protótipo, só a etapa (sem a contagem de tarefas e sem barra: o % já diz o avanço). */}
-          <span className="at-pn__hud-sub" title={estado ? `${concluida ? estado.tarefas : estado.feitas} de ${estado.tarefas} tarefas` : undefined}>{estado?.etapa ? `Etapa M${estado.etapa.n} de ${estado.etapas.length} · ${estado.etapa.nome}` : concluida ? 'Todas as etapas prontas' : ''}</span>
+          <span className="at-pn__hud-sub" title={estado ? `${concluida ? estado.tarefas : estado.feitas} de ${estado.tarefas} tarefas` : undefined}>{noAr ? `Conferindo ${consertos === 1 ? '1 conserto' : `${consertos} consertos`} no sistema no ar` : estado?.etapa ? `Etapa M${estado.etapa.n} de ${estado.etapas.length} · ${estado.etapa.nome}` : concluida ? 'Todas as etapas prontas' : ''}</span>
           {estado && estado.etapas.length > 0 && (
             <button type="button" className="at-pn__chip-andares" aria-haspopup="dialog" onClick={() => setAndares(true)}>
               <Icone nome="obra" tamanho={16} />Andares · {estado.etapas.filter((e) => e.total > 0 && e.feitas === e.total).length} de {estado.etapas.length} prontos

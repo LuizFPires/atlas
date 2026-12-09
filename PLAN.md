@@ -1217,3 +1217,11 @@ tela: celular (menu de baixo), Painel (faixa do momento)
 - [x] 2. "Depois" no aviso "O Claude viu um problema" (notebook e celular): o aviso fecha e fica a faixa "1 coisa esperando você" com "Resolver agora" sempre à vista
 
 Notas: Luiz, 09/12/2026 05h46: "Faça as 2" (protótipos D e E). A aba aproveita a conversa que já existia pelo celular (o notebook responde com o Claude do cliente, por obra). DECISÃO MINHA (para o Luiz conferir): "Depois" vale enquanto a tela está aberta; se o Atlas for reaberto, o aviso volta inteiro (nada se perde).
+
+## Milestone 105 — Obra já no ar conferindo consertos aparece como "No ar · funcionando"
+peso: 1
+spec: SPEC.md
+tela: Painel (selo, palco e faixa)
+- [x] 1. Sistema já publicado e só faltando conferir Pós-obra/Correção: selo "No ar · funcionando", palco "No ar · Conferindo N consertos" e o aviso "O <obra> está no ar e funcionando" (sem "Trabalhando · 95%")
+
+Notas: Luiz, 09/12/2026 06h21 (print do FIO no ar e no celular, mas o Atlas mostrava "Trabalhando · 95,31%"); "sim" às 06h35.
