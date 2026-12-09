@@ -8,7 +8,7 @@ import termsEn from '../../docs/legal/en/terms-of-use.md?raw'
 import licenseEn from '../../docs/legal/en/software-license.md?raw'
 
 /** Versão dos termos que o cliente aceita. Mude junto com o "Versão x.y" dos textos em docs/legal. */
-export const VERSAO_TERMOS = '1.5'
+export const VERSAO_TERMOS = '1.6'
 
 export type IdLegal = 'privacidade' | 'termos' | 'licenca'
 export const DOCS_LEGAIS: Record<IdLegal, { caminho: string; titulo: string; md: string }> = {

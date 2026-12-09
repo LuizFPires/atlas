@@ -175,15 +175,16 @@ describe('/entregar-kit: entrega em produção só depois do 8º dia', () => {
     expect(r.entrega).toEqual({ liberada: true, libera_em: '2026-11-25T12:00:00.000Z', motivo: 'paga' })
   })
 
-  it('teste grátis: nunca entrega em produção', async () => {
+  // Luiz, 09/12/2026: "pode sim" — no teste grátis o cliente coloca o sistema no ar (o "Colocar no ar" do app já publicava).
+  // As lojas continuam fora: o teste grátis é o plano Start, e o corretor é do Master.
+  it('teste grátis: coloca no ar (a entrega libera na hora)', async () => {
     const m = montar()
     Object.assign(m.store.licencas[0], { tipo: 'cortesia', origem: 'degustacao', validade_em: new Date('2026-12-30T12:00:00Z') })
     await m.ativar()
     const r = await pedir(m)
-    for (const c of ENTREGA_REAL) expect(caminhos(r)).not.toContain(c)
-    const ent = r.arquivos.find((f) => f.caminho === '.claude/skills/entregar/SKILL.md')!
-    expect(ent.conteudo).toMatch(/teste grátis/i)
-    expect(r.entrega).toEqual({ liberada: false, libera_em: null, motivo: 'degustacao' })
+    expect(caminhos(r)).toContain('.claude/agents/implantador.md')
+    expect(r.arquivos.find((f) => f.caminho === '.claude/skills/entregar/SKILL.md')!.conteudo).toContain('Entregar de verdade')
+    expect(r.entrega).toEqual({ liberada: true, libera_em: null, motivo: 'degustacao' })
   })
 
   it('cortesia do gestor: libera na hora', async () => {

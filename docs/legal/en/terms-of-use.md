@@ -1,6 +1,6 @@
 # Atlas Terms of Use
 
-**Version 1.5 · December 4, 2026**
+**Version 1.6 · December 9, 2026**
 
 > English translation for customers of the English site (use-atlas-ai.com). It is under legal review. If there is any difference between this text and the Portuguese original, the Portuguese original prevails.
 
@@ -50,7 +50,7 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 
 3.3. During the period in item 3.1, the Customer can build Projects and see them in preview as usual. Going live (publishing the Project with its own web address and sending it to the app stores) becomes available from the 8th (eighth) day after the purchase, once the withdrawal period is over.
 
-3.4. The Atlas free trial does not include going live: Projects made during the trial stay in preview.
+3.4. During the Atlas free trial, the Customer may publish Projects (put them live with an internet address), in the Customer's own accounts (item 7). Sending to app stores is not part of the trial. When the trial ends without a purchase, Atlas stops building, changing and publishing Projects; what is already live stays in the Customer's accounts, under the terms of item 4.3.
 
 3.5. If the Customer withdraws within the period in item 3.1, the Projects the Customer built remain the Customer's: the files stay on the Customer's computer, in the Atlas › Obras folder, and in the Customer's own accounts (item 7). Since going live only becomes available from the 8th day (item 3.3), those Projects stay saved, without being published. Upon withdrawal, Atlas stops building, changing and publishing Projects.
 

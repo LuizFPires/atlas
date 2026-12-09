@@ -3,7 +3,7 @@
 // corretor) só chega ao kit quando passa o prazo do arrependimento (CDC art. 49, 7 dias da compra). Assim, quem desiste e
 // recebe o dinheiro de volta sai com obras em prévia, não com sistemas rodando no negócio.
 //   paga      -> libera em comprada_em + 7 dias (sem data gravada = licença antiga: não trava quem já pagou)
-//   teste grátis (cortesia com origem 'degustacao') -> nunca entrega em produção
+//   teste grátis (cortesia com origem 'degustacao') -> coloca no ar na hora (Luiz, 09/12/2026: "pode sim"; lojas seguem o plano)
 //   cortesia do gestor -> libera na hora (é presente, não há pagamento para devolver)
 import type { ArquivoKit } from './kit.ts'
 import { PRAZO_ARREPENDIMENTO_MS } from './pagamento/config.ts'
@@ -20,7 +20,7 @@ export interface SituacaoEntrega {
 export function situacaoDaEntrega(l: Pick<Licenca, 'tipo' | 'origem' | 'comprada_em'>, agora: Date): SituacaoEntrega {
   if (l.tipo === 'cortesia') {
     return l.origem === 'degustacao'
-      ? { liberada: false, libera_em: null, motivo: 'degustacao' }
+      ? { liberada: true, libera_em: null, motivo: 'degustacao' }
       : { liberada: true, libera_em: null, motivo: 'cortesia' }
   }
   if (!l.comprada_em) return { liberada: true, libera_em: null, motivo: 'paga' }
