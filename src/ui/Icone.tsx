@@ -13,6 +13,8 @@ const CAMINHOS = {
   lista: <path d="M4 6h16M4 12h10M4 18h6" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   seta: <path d="M5 12h14M13 6l6 6-6 6" />,
+  // Câmera do campo de conversa, como no WhatsApp (Luiz, 09/12/2026).
+  camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   play: <path d="M8 5l12 7-12 7z" />,
   'seta-esquerda': <path d="M19 12H5M11 18l-6-6 6-6" />,
   recarregar: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />,

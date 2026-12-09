@@ -5705,5 +5705,16 @@
 "{0} consertos": "{0} fixes",
 "● No ar · funcionando": "● Live · working",
 "A obra está terminando um passo na nuvem do seu GitHub, e só um lugar trabalha por vez. Seu pedido está guardado: o Atlas tenta de novo sozinho a cada 30 segundos, ou toque em Tentar de novo.": "The project is finishing a step in your GitHub cloud, and only one place works at a time. Your request is saved: Atlas tries again on its own every 30 seconds, or tap Try again.",
-"Tentando…": "Trying…"
+"Tentando…": "Trying…",
+"Ainda não mudou nada: toque em \"Pode corrigir\" para o Atlas começar.": "Nothing has changed yet: tap \"Fix it\" for Atlas to start.",
+"Quer mudar algo? Toque em Pedir mudança: o Atlas mostra como vai ficar antes de mexer.": "Want to change something? Tap Request a change: Atlas shows how it will look before touching it.",
+"está pronto e no ar.": "is ready and live.",
+"Ainda não mudou nada: toque em \"Ver a proposta\" e o Atlas mostra como vai ficar. Só muda depois do seu OK.": "Nothing has changed yet: tap \"See the proposal\" and Atlas shows how it will look. It only changes after your OK.",
+"Esse pedido o Atlas não faz. Veja o motivo na obra.": "Atlas doesn't do this request. See why in the project.",
+"Isso vira uma proposta.": "This becomes a proposal.",
+"O Atlas mostra como vai ficar em Pedir mudança. Nada muda no seu sistema antes do seu OK.": "Atlas shows how it will look in Request a change. Nothing changes in your system before your OK.",
+"O notebook não lembra mais o que você pediu (o Atlas foi reaberto). Conte de novo, por favor.": "The laptop no longer remembers what you asked (Atlas was reopened). Please tell it again.",
+"Pronto: a proposta está na obra. Abra a obra para ver Como vai ficar e dar o seu OK. Nada muda antes disso.": "Done: the proposal is in the project. Open the project to see How it will look and give your OK. Nothing changes before that.",
+"Proposta de mudança": "Change proposal",
+"Ver a proposta": "See the proposal"
 }

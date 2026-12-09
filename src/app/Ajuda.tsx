@@ -22,6 +22,8 @@ interface Props {
   fotoCelular?: PrintAjuda | null
   /** Luiz (01/12/2026): o que a Ajuda não resolve conversando, o Atlas corrige na própria obra (mesmo caminho do "Pedir mudança"). */
   corrigir?: (historico: Turno[], oQue: string) => Promise<{ nome: string; naFila?: boolean }>
+  /** Luiz (09/12/2026): pedido novo (design, função) vira proposta em Pedir mudança, com "Como vai ficar". */
+  propor?: (texto: string) => void
 }
 
 /** Pedidos prontos (Luiz, 09/12/2026, opção A): mostram o que o Claude sabe fazer, e um toque já manda. */
@@ -50,7 +52,7 @@ function QuadroPrint({ print }: { print: PrintAjuda }) {
  * F17: a Ajuda do Atlas (prototipo/F17Ajuda), painel lateral de 520 px. Todo o suporte é o próprio Atlas.
  * A conversa vai pela porta `PonteAjuda` (o Claude por baixo); o que o cliente falou, escreveu ou mostrou é DADO.
  */
-export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir }: Props) {
+export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor }: Props) {
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
@@ -61,6 +63,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const [aviso, setAviso] = useState('')
   const [fechado, setFechado] = useState(false) // "Fiz, deu certo": a conversa terminou bem
   const [oferta, setOferta] = useState<{ oQue: string; turnos: Turno[] } | null>(null)
+  const [proposta, setProposta] = useState<string | null>(null)
   const [corrigindo, setCorrigindo] = useState<'nao' | 'indo' | 'feito'>('nao')
   const podeCorrigir = !!corrigir && !!contexto.pasta
   const proximo = useRef(1)
@@ -130,7 +133,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         if (r.naoResolvido) void anotarCaso('sem-saida', turnos, !podeCorrigir)
         else if (vezes >= 2) void anotarCaso('ainda-nao-deu', turnos, !podeCorrigir)
         // O Atlas é a solução: em vez de parar no "não achei", oferece corrigir na própria obra.
-        if (podeCorrigir && corrigindo !== 'indo') {
+        if (r.mudar && propor) setProposta(r.mudar)
+        else if (podeCorrigir && corrigindo !== 'indo') {
           if (r.corrigir) setOferta({ oQue: r.corrigir, turnos })
           else if (r.naoResolvido || vezes >= 2) setOferta({ oQue: SEM_CAUSA, turnos })
         }
@@ -284,6 +288,15 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
             <span>O Atlas repete o seu passo no sistema de verdade, acha a causa, corrige e testa. Você acompanha no painel da obra.</span>
             <div className="at-ajuda-p__acoes">
               <button type="button" className="at-ajuda-p__primario" disabled={corrigindo === 'indo'} onClick={() => void comecarCorrecao()}>{corrigindo === 'indo' ? 'Começando…' : 'Pode corrigir'}</button>
+            </div>
+          </div>
+        )}
+        {proposta && propor && (
+          <div className="at-ajuda-p__balao at-ajuda-p__balao--atlas at-ajuda-p__corrige" role="group" aria-label="Proposta de mudança">
+            <b>Isso vira uma proposta.</b>
+            <span>O Atlas mostra como vai ficar em Pedir mudança. Nada muda no seu sistema antes do seu OK.</span>
+            <div className="at-ajuda-p__acoes">
+              <button type="button" className="at-ajuda-p__primario" onClick={() => { propor(proposta); onFechar() }}>Ver a proposta</button>
             </div>
           </div>
         )}

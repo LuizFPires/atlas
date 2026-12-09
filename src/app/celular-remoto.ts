@@ -139,7 +139,7 @@ export interface MudancaCelular {
 /** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
 export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   /** A conversa com a Ajuda do Atlas feita pelo celular (as últimas mensagens). */
-  ajuda: { de: Turno['de']; texto: string; passos?: string[]; pagina?: string; /** O Atlas pode corrigir isso na obra: o celular mostra "Pode corrigir". */ corrigir?: boolean }[]
+  ajuda: { de: Turno['de']; texto: string; passos?: string[]; pagina?: string; /** O Atlas pode corrigir isso na obra: o celular mostra "Pode corrigir". */ corrigir?: boolean; /** Pedido novo (design, função): "Ver a proposta". */ propor?: boolean }[]
   /** Trava de uma conta (a obra não para; a ficha explica e tem opções). */
   trava?: TravaObra | null
   /** Ocorrência que só o dono resolve (F11): o passo a passo, o campo da chave e "Já fiz" / "Fazer depois". */
@@ -417,6 +417,21 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         if (!p.ajuda) throw new ErroLeigo('Este notebook ainda não tem a Ajuda pelo celular. Atualize o Atlas no computador.')
         const o = await ligadaOuPasta(ped.obra_id)
         // "Pode corrigir" pelo celular (Luiz, 01/12/2026): o notebook guardou o que corrigir; começa a correção na obra.
+        // Luiz (09/12/2026, 19h10): pedido NOVO (design, função) é proposta: monta "Como vai ficar" como em Pedir mudança, sem mexer.
+        if (ped.dados.acao === 'propor') {
+          const of = ofertasAjuda.get(ped.obra_id)
+          if (!of?.mudar) throw new ErroLeigo('O notebook não lembra mais o que você pediu (o Atlas foi reaberto). Conte de novo, por favor.')
+          if (!p.posobra) throw new ErroLeigo(ATUALIZE)
+          const pedido: PedidoPosObra = { tipo: 'mudar', texto: of.oQue, prints: [] }
+          const plano = await p.posobra.entender(o.pasta, pedido)
+          planos.set(ped.obra_id, { pedido, plano })
+          if (plano.mexeNaTela && p.posobra.previa && !plano.politica?.bloqueia) await desenharPrevia(ped.obra_id, o)
+          ofertasAjuda.delete(ped.obra_id)
+          const conv = (conversasAjuda.get(ped.obra_id) ?? []).map((t) => { const x = { ...t }; delete x.propor; delete x.corrigir; return x })
+          conv.push({ de: 'atlas', texto: plano.politica?.bloqueia ? 'Esse pedido o Atlas não faz. Veja o motivo na obra.' : 'Pronto: a proposta está na obra. Abra a obra para ver Como vai ficar e dar o seu OK. Nada muda antes disso.' })
+          conversasAjuda.set(ped.obra_id, conv.slice(-12))
+          return publicarStatus(true)
+        }
         if (ped.dados.acao === 'corrigir') {
           const of = ofertasAjuda.get(ped.obra_id)
           if (!of) throw new ErroLeigo('O notebook não lembra mais o que corrigir (o Atlas foi reaberto). Conte de novo o que aconteceu, por favor.')
@@ -444,13 +459,14 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         const erro = m ? { titulo: m.titulo, detalhe: [m.texto, m.fala].filter(Boolean).join(' ') } : f ? { titulo: `O pedido "${OCUPADO[f.tipo]}" deu erro no notebook.`, detalhe: ultimoErro.get(ped.obra_id) ?? '' } : null
         const r = await p.ajuda.conversar({ origem: 'erro', obra: o.nome, pasta: o.pasta, onde: 'a obra (o dono está no celular, longe do notebook)', ...(erro ? { erro } : {}) }, conversa.slice(0, -1).map((x) => ({ de: x.de, texto: x.texto })), msg)
         // O Atlas é a solução: o que precisa mexer na obra (ou que a Ajuda não resolveu conversando) vira "Pode corrigir".
-        const oQue = r.corrigir || (r.naoResolvido ? SEM_CAUSA_AJUDA : '')
+        const mudar = r.mudar ?? ''
+        const oQue = mudar || r.corrigir || (r.naoResolvido ? SEM_CAUSA_AJUDA : '')
         const turnos = [...conversa.map((x) => ({ de: x.de, texto: x.texto })), { de: 'atlas' as const, texto: r.texto }]
         // Só com a obra já em construção (antes disso, o ajuste é no protótipo).
         const comPlano = !!oQue && !!p.posobra && ((await p.painel.ler(o.pasta).catch(() => null))?.tarefas ?? 0) > 0
-        if (comPlano) ofertasAjuda.set(ped.obra_id, { oQue, turnos })
-        for (const t of conversa) delete t.corrigir
-        conversa.push({ de: 'atlas', texto: [r.texto, r.depois].filter(Boolean).join(' '), ...(r.passos?.length ? { passos: r.passos } : {}), ...(r.pagina ? { pagina: urlDaPagina(r.pagina) } : {}), ...(comPlano ? { corrigir: true } : {}) })
+        if (comPlano) ofertasAjuda.set(ped.obra_id, { oQue, turnos, ...(mudar ? { mudar: true } : {}) })
+        for (const t of conversa) { delete t.corrigir; delete t.propor }
+        conversa.push({ de: 'atlas', texto: [r.texto, r.depois].filter(Boolean).join(' '), ...(r.passos?.length ? { passos: r.passos } : {}), ...(r.pagina ? { pagina: urlDaPagina(r.pagina) } : {}), ...(comPlano ? (mudar ? { propor: true } : { corrigir: true }) : {}) })
         conversasAjuda.set(ped.obra_id, conversa.slice(-12))
         // Projeto ainda sem construção (não tem momento no status): a resposta vai num momento só dele.
         if (!ultimoMomento.has(ped.obra_id)) await publicarMomento(ped.obra_id, { nivel: 'defeito', selo: 'Com defeito', rotulo: 'DEU ERRO', titulo: 'Este passo não terminou no notebook.', texto: ultimoErro.get(ped.obra_id) ?? '', acoes: ['ajuda'] }, true)
@@ -674,7 +690,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
 
   // Destravar pelo celular: a conversa da Ajuda (por obra) e o último momento publicado (só reenvia o que mudou).
   const conversasAjuda = new Map<string, MomentoCelular['ajuda']>()
-  const ofertasAjuda = new Map<string, { oQue: string; turnos: Turno[] }>()
+  const ofertasAjuda = new Map<string, { oQue: string; turnos: Turno[]; mudar?: boolean }>()
   const ultimoMomento = new Map<string, { chave: string; em: number; m: MomentoObra }>()
   async function publicarMomento(id: string, m: MomentoObra, forcar: boolean, extras: Partial<MomentoCelular> = {}) {
     const { sinal: _s, ...resto } = m
