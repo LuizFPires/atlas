@@ -669,3 +669,21 @@ test('O Claude viu um problema: "Depois" guarda o aviso numa faixa com "Resolver
   await userEvent.click(within(faixa).getByRole('button', { name: 'Resolver agora' }))
   expect(onPedirAjuda).toHaveBeenLastCalledWith({ pedido: 'Ache a causa deste problema e resolva.', erro: fala })
 })
+
+// Luiz, 09/12/2026 (FIO no ar e no celular, mas o Atlas mostrava "Trabalhando · 95,31%"): sistema já publicado e só faltando
+// conferir consertos = "No ar · funcionando", com o que o Atlas ainda confere.
+test('já no ar e só faltando conferir consertos: mostra "No ar · funcionando", não "Trabalhando · 95%"', async () => {
+  const fx = criarPainelFixture({ agora })
+  const etapas = [
+    { n: 1, nome: 'Base', feitas: 3, total: 3, pct: 100 },
+    { n: 2, nome: 'Pós-obra p001', feitas: 2, total: 4, pct: 50 },
+    { n: 3, nome: 'Pós-obra p002', feitas: 3, total: 4, pct: 75 },
+  ]
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), pct: 95.31, etapas, etapa: { n: 2, nome: 'Pós-obra p001' } }) }
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPublicarAgora={vi.fn()} sondagemMs={0} /></TemaProvider>)
+  expect(await screen.findByRole('status', { name: 'Situação da obra: No ar · funcionando' })).toBeInTheDocument()
+  expect(screen.getByText(`O ${obra.nome} está no ar e funcionando.`)).toBeInTheDocument()
+  expect(screen.getByText('O Atlas está conferindo 2 consertos no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.')).toBeInTheDocument()
+  expect(screen.queryByText(/95,31%/)).toBeNull()
+  expect(screen.queryByRole('button', { name: /Publicar o sistema/ })).toBeNull()
+})

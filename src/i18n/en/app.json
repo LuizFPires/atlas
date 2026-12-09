@@ -5695,5 +5695,13 @@
 "Ver o aviso": "See the notice",
 "com a sua conta do Claude": "with your Claude account",
 "o código": "the code",
-"· olhando o": "· looking at"
+"· olhando o": "· looking at",
+"1 conserto": "1 fix",
+"Conferindo {0} no sistema no ar": "Checking {0} on the live system",
+"O Atlas está conferindo": "Atlas is checking",
+"Situação da obra: No ar · funcionando": "Project status: Live · working",
+"está no ar e funcionando.": "is live and working.",
+"no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.": "on the live system. When it finishes, the project goes to 100%. You can already use the system.",
+"{0} consertos": "{0} fixes",
+"● No ar · funcionando": "● Live · working"
 }
