@@ -1,6 +1,6 @@
 import { criarArquivosFixture, type PonteArquivos } from './ponte-arquivos'
 import { criarMelhoriaFixture, type PonteMelhoria } from './ponte-melhoria'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Painel } from './Painel'
@@ -604,4 +604,39 @@ test('prazo: antes do 1º avanço medido, mostra a previsão do plano (e diz que
   await waitFor(() => expect(prazo).toHaveTextContent('Cerca de 1 dia'))
   expect(prazo).toHaveTextContent('previsão do plano · fica exata depois da 1ª etapa')
   expect(prazo).not.toHaveTextContent('Calculando')
+})
+
+// Luiz, 08/12/2026 (FIO): as etapas originais prontas e só faltando os consertos (Pós-obra/Correção pela Ajuda), que precisam do
+// sistema no ar para testar. Sem publicar, a obra ficava presa: o botão só aparecia em 100%.
+test('só faltam etapas de conserto: "Publicar o sistema" aparece (os consertos são testados depois, no ar)', async () => {
+  const fx = criarPainelFixture({ agora })
+  const etapas = [
+    { n: 1, nome: 'Base', feitas: 3, total: 3, pct: 100 },
+    { n: 2, nome: 'Pós-obra p001', feitas: 2, total: 4, pct: 50 },
+    { n: 3, nome: 'Correção pela Ajuda p002', feitas: 3, total: 4, pct: 75 },
+  ]
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), pct: 95, etapas, etapa: { n: 2, nome: 'Pós-obra p001' } }) }
+  const onPublicar = vi.fn()
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={onPublicar} sondagemMs={0} /></TemaProvider>)
+  expect(await screen.findByText('As etapas da obra estão prontas. Os consertos que faltam são testados com o sistema no ar.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Publicar o sistema →' }))
+  expect(onPublicar).toHaveBeenCalled()
+  // Ainda falta etapa original: não aparece.
+  cleanup()
+  const painel2: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), pct: 60, etapas: [{ ...etapas[0], pct: 60, feitas: 2 }, etapas[1]] }) }
+  render(<TemaProvider><Painel obra={obra} painel={painel2} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={onPublicar} sondagemMs={0} /></TemaProvider>)
+  await screen.findByRole('region', { name: 'Prazo da obra' })
+  expect(screen.queryByRole('button', { name: /Publicar o sistema/ })).toBeNull()
+})
+
+test('parou esperando a publicação (FIO): o cartão do "parou" tem o botão de publicar e o de falar com o Atlas', async () => {
+  const fx = criarPainelFixture({ agora })
+  const fala = 'As tarefas que faltam precisam que as funções do sistema estejam publicadas no Supabase.'
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }) }
+  const onPublicar = vi.fn(), onPedirAjuda = vi.fn()
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={onPublicar} onPedirAjuda={onPedirAjuda} sondagemMs={0} /></TemaProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Publicar agora ↑' }))
+  expect(onPublicar).toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Falar com o Atlas' }))
+  expect(onPedirAjuda).toHaveBeenCalled()
 })

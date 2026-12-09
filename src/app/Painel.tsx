@@ -231,6 +231,9 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   }
 
   const concluida = sit === 'concluida'
+  // Luiz, 08/12/2026 (FIO): etapas originais prontas e só faltando consertos (Pós-obra / Correção pela Ajuda), que precisam do
+  // sistema no ar para testar. Sem publicar, uma esperava a outra para sempre. Só antes da 1ª publicação (depois há "Publicar agora").
+  const soConserto = !concluida && !onPublicarAgora && !!estado?.etapas.length && estado.etapas.every((e) => e.pct >= 100 || /^(Pós-obra|Correção pela Ajuda)\b/i.test(e.nome)) && estado.etapas.some((e) => e.pct < 100)
   const pct = estado?.pct ?? 0
   const pctTxt = textoAvanco(concluida ? 100 : pct)
   const momento: MomentoObra | null = estado && sit ? momentoDaObra(estado, sit) : null
@@ -284,6 +287,13 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
 
       {estado?.trava && travas && !concluida && <FichaTrava key={`${estado.trava.tipo}-${estado.trava.id}`} pasta={obra.pasta} trava={estado.trava} ponte={travas} navegador={navegador} onLigarContas={onLigarContas} />}
 
+      {soConserto && onPublicar && (
+        <div className="at-pn__pronta" role="status">
+          <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
+          <div className="at-pn__pronta-txt"><b>As etapas da obra estão prontas. Os consertos que faltam são testados com o sistema no ar.</b><span>Publique agora: depois que ele estiver no ar, a obra termina os consertos e testa de verdade.</span></div>
+          <Botao className="at-pn__publicar" onClick={onPublicar}>Publicar o sistema →</Botao>
+        </div>
+      )}
       {concluida && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>

@@ -40,7 +40,7 @@ test('vigia tentando: esperando, com a hora da próxima tentativa e SEM "Tentar 
   expect(m.nivel).toBe('esperando')
   expect(m.titulo).toBe('A obra parou sozinha. O Atlas já está cuidando disso.')
   expect(m.texto).toMatch(/tentativa 1 de 3/)
-  expect(m.acoes).toEqual(['diario'])
+  expect(m.acoes).toEqual(['ajuda', 'diario']) // 08/12/2026: nunca só o diário
 })
 
 test('pedido da linha à pessoa: precisa de você, com a fala e a conta certa', () => {
@@ -110,7 +110,8 @@ test('parou e o Atlas vai tentar de novo: diz a causa (o que a linha disse) e qu
   expect(m.rotulo).toBe('PAROU · O ATLAS TENTA DE NOVO')
   expect(m.titulo).toBe('A obra parou. O motivo está abaixo.')
   expect(m.fala).toBe(fala)
-  expect(m.texto).toMatch(/^Vou tentar de novo sozinho às \d\d:\d\d \(tentativa 2 de 3\)\. Se não der, eu aviso o que fazer\.$/)
+  expect(m.texto).toMatch(/^Vou tentar de novo sozinho às \d\d:\d\d \(tentativa 2 de 3\)\. Se não quiser esperar, use os botões abaixo\.$/)
+  expect(m.acoes).toEqual(['ajuda', 'diario'])
 })
 
 test('desistiu depois das tentativas: a causa continua na tela', () => {
@@ -131,4 +132,34 @@ test('Vercel recusou pelo autor dos commits: explica em palavras simples e ofere
   expect(m.texto).toMatch(/não precisa mexer em nada na Vercel/)
   expect(m.acoes[0]).toBe('publicar')
   expect(m.opcoes).toBeUndefined()
+})
+
+// Luiz, 08/12/2026 (21h59): "O Atlas não pode simplesmente PARAR e não dar alternativa para o usuário fazer andar". Regra fixa:
+// toda situação em que a obra NÃO está andando tem pelo menos um botão que faz algo (o diário sozinho não conta).
+const ACOES_REAIS = ['tentar', 'continuar', 'planos', 'ajuda', 'contas', 'ok', 'teste', 'publicar']
+test('regra fixa: nenhuma parada sem um botão que faça a obra andar (ver o diário não conta)', () => {
+  const vig = (x: Partial<NonNullable<EstadoObra['vigia']>>) => ({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', ...x } as NonNullable<EstadoObra['vigia']> })
+  const casos: [EstadoObra, Parameters<typeof momentoDaObra>[1]][] = [
+    [vig({}), 'andando'],
+    [vig({ fala: 'Estou esperando.' }), 'andando'],
+    [vig({ situacao: 'precisa-voce', tentativa: 3 }), 'andando'],
+    [vig({ situacao: 'precisa-voce' }), 'andando'],
+    [{ ...base, agora: [] }, 'andando'],
+    [{ ...base, agora: [], parada: 'cota' }, 'cota'],
+    [base, 'pausada'],
+    [base, 'espera-ok'],
+    [base, 'precisa-de-voce'],
+    [base, 'billing'],
+  ]
+  for (const [e, s] of casos) {
+    const m = momentoDaObra(e, s, AGORA)
+    expect(m.acoes.some((a) => ACOES_REAIS.includes(a)), `${m.rotulo}: ${m.acoes.join(',')}`).toBe(true)
+  }
+})
+
+test('parou porque precisa publicar (o caso do FIO): o primeiro botão é Publicar o sistema', () => {
+  const fala = 'A obra está em espera por enquanto: as três tarefas que faltam precisam que as funções do sistema estejam publicadas no Supabase, e a publicação está bloqueada nesta licença.'
+  const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }, 'andando', AGORA)
+  expect(m.acoes[0]).toBe('publicar')
+  expect(m.acoes).toContain('ajuda')
 })
