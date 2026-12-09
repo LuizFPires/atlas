@@ -34,6 +34,8 @@ interface Props {
   contaLigada?: (conta: ContaNova) => Promise<boolean>
   /** Abre a trilha das contas só com esta conta. */
   onLigarConta?: (conta: ContaNova) => void
+  /** Obra terminando um passo na nuvem: de quanto em quanto tempo o ajuste guardado é tentado de novo (padrão 30 s). */
+  nuvemTentarMs?: number
 }
 
 const ROTULO_STATUS: Record<StatusPedido, string> = { 'no-ar': 'No ar', 'para-conferir': 'Para conferir', 'em-andamento': 'Em andamento', cancelada: 'Cancelada', descartada: 'Descartada' }
@@ -56,10 +58,12 @@ const ERROS_CONTROLE: Record<string, string> = {
  * F14: pós-obra. O cliente conta, com as palavras dele, o que quer mudar (falando, escrevendo ou mandando um print).
  * Tudo o que ele diz é DADO para o Claude (o adaptador delimita); o print é só uma imagem guardada na pasta da obra.
  */
-export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta }: Props) {
+export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000 }: Props) {
   // Contas novas que esta mudança pede e ainda não estão ligadas (o aviso some quando liga).
   const [faltaConta, setFaltaConta] = useState<ContaNova[]>([])
   const [avisoHist, setAvisoHist] = useState('')
+  // Eduardo (09/12/2026): ajuste que esbarrou na obra trabalhando na nuvem fica guardado e é tentado de novo (botão e sozinho).
+  const [ajusteNaNuvem, setAjusteNaNuvem] = useState(false)
   const [abrindo, setAbrindo] = useState<'teste' | 'noar' | null>(null)
   const agirHist = async (qual: 'teste' | 'noar', f?: () => Promise<void>) => {
     if (!f) return
@@ -213,7 +217,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   }
   const pedirAjusteMudanca = async () => {
     if (!naoFicouDe || !posobra.naoFicou || !naoFicouTxt.trim() || ajustandoMudanca) return
-    setAjustandoMudanca(true); setAvisoHist(''); setRecadoHist('')
+    setAjustandoMudanca(true); setAvisoHist(''); setRecadoHist(''); setAjusteNaNuvem(false)
     try {
       const r = await posobra.naoFicou(obra.pasta, naoFicouDe.id, naoFicouTxt, [])
       if (!vivo.current) return
@@ -223,9 +227,19 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
       setHistorico(await posobra.historico(obra.pasta).catch(() => historico))
     } catch (x) {
       const c = x instanceof Error ? x.message : ''
-      if (vivo.current) setAvisoHist(x instanceof SemLicencaError || c === 'sem-licenca' ? 'A licença do Atlas não está em dia, então ele não pode mexer agora.' : textoDaTrava(x, 'Não consegui pedir o ajuste agora. Tente de novo em instantes.'))
+      if (!vivo.current) return
+      if (c === 'obra-na-nuvem') { setAjusteNaNuvem(true); setAvisoHist('A obra está terminando um passo na nuvem do seu GitHub, e só um lugar trabalha por vez. Seu pedido está guardado: o Atlas tenta de novo sozinho a cada 30 segundos, ou toque em Tentar de novo.'); return }
+      setAvisoHist(x instanceof SemLicencaError || c === 'sem-licenca' ? 'A licença do Atlas não está em dia, então ele não pode mexer agora.' : textoDaTrava(x, 'Não consegui pedir o ajuste agora. Tente de novo em instantes.'))
     } finally { if (vivo.current) setAjustandoMudanca(false) }
   }
+
+  const tentarAjuste = useRef(pedirAjusteMudanca)
+  useEffect(() => { tentarAjuste.current = pedirAjusteMudanca })
+  useEffect(() => {
+    if (!ajusteNaNuvem || ajustandoMudanca) return
+    const t = setTimeout(() => void tentarAjuste.current(), nuvemTentarMs)
+    return () => clearTimeout(t)
+  }, [ajusteNaNuvem, ajustandoMudanca, nuvemTentarMs])
 
   // "Pode fazer": confere a licença e SÓ ENTÃO roda a correção pelo mesmo pipeline da obra. Sem licença em dia, nada roda.
   const aprovar = async () => {
@@ -401,7 +415,12 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             </div>
           </div>
         )}
-        {avisoHist && <span className="at-pos__erro" role="alert">{avisoHist}</span>}
+        {avisoHist && (
+          <div className="at-pos__erro-caixa">
+            <span className="at-pos__erro" role="alert">{avisoHist}</span>
+            {naoFicouDe && <div className="at-pos__erro-acoes"><button type="button" className="at-pos__sec" disabled={ajustandoMudanca} onClick={() => void pedirAjusteMudanca()}>{ajustandoMudanca ? 'Tentando…' : 'Tentar de novo'}</button></div>}
+          </div>
+        )}
         {recadoHist && <span className="at-pos__recado" role="status">{recadoHist}</span>}
         {historico.map((h) => {
           const pode = (h.podeCancelar && !!posobra.cancelar) || (h.podeDescartar && !!posobra.descartar)

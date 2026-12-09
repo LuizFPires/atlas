@@ -1251,3 +1251,11 @@ tela: (sem tela: conferência do código da obra, camada 4 da política)
 - [x] 1. O arquivo .github/workflows/atlas-nuvem.yml que o próprio Atlas grava (instala o Claude Code para a obra seguir na nuvem) deixa de contar como "sistema que constrói sistemas"; só vale idêntico ao que o Atlas gera (com \r\n do Windows também). Mexido ou com outro nome, continua contando
 
 Notas: Eduardo, 09/12/2026 13h19: a obra "Orçamento de obra" foi embargada sem pedir nada de errado (pedido: tornar um e-mail administrador). Causa: a camada 4 lia o arquivo da nuvem do próprio Atlas. O embargo que já existe no servidor só sai pela decisão da equipe no painel (aba Política → Liberar).
+
+## Milestone 110 — Ajuste que esbarra na obra trabalhando na nuvem não fica sem saída
+peso: 1
+spec: SPEC.md
+tela: Pedir mudança (pedidos anteriores, "Não ficou assim")
+- [x] 1. Quando o ajuste esbarra em "obra-na-nuvem", o pedido fica guardado, aparece "Tentar de novo" e o Atlas tenta sozinho a cada 30 segundos
+
+Notas: Luiz, 09/12/2026 14h43 (print do Eduardo): "cadê o botão de tentar de novo?". O aviso dizia "não precisa fazer nada", mas o pedido se perdia.

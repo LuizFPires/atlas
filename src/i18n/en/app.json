@@ -5703,5 +5703,7 @@
 "está no ar e funcionando.": "is live and working.",
 "no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.": "on the live system. When it finishes, the project goes to 100%. You can already use the system.",
 "{0} consertos": "{0} fixes",
-"● No ar · funcionando": "● Live · working"
+"● No ar · funcionando": "● Live · working",
+"A obra está terminando um passo na nuvem do seu GitHub, e só um lugar trabalha por vez. Seu pedido está guardado: o Atlas tenta de novo sozinho a cada 30 segundos, ou toque em Tentar de novo.": "The project is finishing a step in your GitHub cloud, and only one place works at a time. Your request is saved: Atlas tries again on its own every 30 seconds, or tap Try again.",
+"Tentando…": "Trying…"
 }

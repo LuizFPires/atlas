@@ -463,6 +463,23 @@ describe('"Não ficou assim" na mudança para conferir', () => {
     await user.click(within(caixa).getByRole('button', { name: /Ajustar esta mudança/ }))
     expect(await screen.findByText(/Ajuste: Relatório de comissão/)).toBeInTheDocument()
   })
+  // Eduardo (09/12/2026): a obra estava terminando um passo na nuvem e o ajuste falhou sem nenhum botão ("cadê o tentar de novo?").
+  it('obra na nuvem: o pedido fica guardado, tem "Tentar de novo" e o Atlas tenta sozinho', async () => {
+    const posobra = criarPosObraFixture()
+    let vezes = 0
+    const original = posobra.naoFicou!.bind(posobra)
+    posobra.naoFicou = vi.fn(async (...a: Parameters<typeof original>) => { vezes++; if (vezes < 3) throw new Error('obra-na-nuvem'); return original(...a) })
+    const { user } = montar({ posobra, nuvemTentarMs: 30 })
+    await user.click((await screen.findAllByRole('button', { name: 'Não ficou assim' }))[2])
+    const caixa = screen.getByRole('region', { name: 'O que ficou diferente' })
+    await user.type(within(caixa).getByRole('textbox'), 'não tenho acesso à conta de administrador')
+    await user.click(within(caixa).getByRole('button', { name: /Ajustar esta mudança/ }))
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('Seu pedido está guardado: o Atlas tenta de novo sozinho')
+    await user.click(within(alerta.parentElement!).getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByText(/Ajuste: Relatório de comissão/, {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(vezes).toBe(3)
+  })
 })
 
 // Eduardo (01/12/2026): o site da Caixa barrava o Atlas e ele não tinha como entregar o zip do SINAPI para a obra.
