@@ -396,7 +396,9 @@ test('funções do servidor: montadas pelo próprio Supabase (--use-api), sem Do
   assert.equal(n.estado('ponto').fase, 'noar')
   const dep = chamadas.supabase.filter((s) => s.args[0] === 'functions')
   assert.equal(dep.length, 1, '_shared não é função')
-  assert.deepEqual(dep[0].args, ['functions', 'deploy', 'avisar', '--project-ref', 'abcdefghijklmnopqrst', '--use-api'])
+  // 08/12/2026 (FIO do Luiz): o Supabase CLI 3 pede confirmação para mudar o projeto e, sem terminal, recusa
+  // (HostedMutationConsentRequiredError). O "sim" do dono é o clique em Colocar no ar: vai --yes.
+  assert.deepEqual(dep[0].args, ['functions', 'deploy', 'avisar', '--project-ref', 'abcdefghijklmnopqrst', '--use-api', '--yes'])
   assert.equal(dep[0].env.SUPABASE_ACCESS_TOKEN, 'sbp_' + 'a'.repeat(40))
   assert.equal(dep[0].env.SUPABASE_DB_PASSWORD, undefined, 'senha do banco não é necessária')
 })

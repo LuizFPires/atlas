@@ -544,7 +544,9 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
         sub(e, `Publicando as funções · ${j} de ${funcoes.length}`, { pct: 75 + (20 * (j - 1)) / funcoes.length })
         // --use-api: o próprio Supabase monta a função (HTTPS). Sem Docker no computador do cliente e sem conexão direta ao banco.
         for (let i = 0; ; i++) {
-          const r = await supabase(['functions', 'deploy', f.name, '--project-ref', ref, '--use-api'], { cwd, env: envBanco, timeoutMs: 300_000 })
+          // --yes (08/12/2026): o Supabase CLI 3 pede confirmação para mudar o projeto e, sem terminal, recusa (HostedMutationConsentRequiredError).
+          // O "sim" do dono é o clique em Colocar no ar. --project-ref segue (o CLI 2 não conhece --remote; o 3 aceita os dois).
+          const r = await supabase(['functions', 'deploy', f.name, '--project-ref', ref, '--use-api', '--yes'], { cwd, env: envBanco, timeoutMs: 300_000 })
           if (r.codigo === 0) break
           const saida = String(r.saida || '')
           if (RE_SEM_PERMISSAO.test(saida)) throw Object.assign(new Error('supabase-sem-permissao-banco'), { passo: 'banco' })
