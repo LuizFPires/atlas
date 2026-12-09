@@ -96,6 +96,19 @@ function* arquivosDeCodigo(raizObra, limite = 4000) {
 }
 
 /** Sinais de "sistema que constrói sistemas" no código da obra (lista vazia = nada). */
+/** Eduardo (09/12/2026): o arquivo da nuvem que o PRÓPRIO Atlas grava (instala o Claude Code para a obra seguir com o computador
+ * desligado) não é a obra construindo sistemas. Só vale o arquivo idêntico ao que o Atlas gera; mexido ou com outro nome, conta. */
+function ehNuvemDoAtlas(raizObra, arq, texto) {
+  try {
+    const { workflowDaNuvem, CAMINHO } = require('./nuvem-workflow.cjs')
+    if (path.relative(raizObra, arq).split(path.sep).join('/') !== CAMINHO) return false
+    texto = texto.replace(/\r\n/g, '\n') // Windows com autocrlf grava o mesmo arquivo com \r\n
+    const apis = new Set(texto.match(/https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[A-Za-z0-9._\/-]*)?/g) || [])
+    for (const api of apis) { try { if (workflowDaNuvem(api) === texto) return true } catch { /* não é o endereço */ } }
+  } catch { /* sem o gerador */ }
+  return false
+}
+
 function sinaisNoCodigo(raizObra) {
   const sinais = new Set()
   try {
@@ -107,6 +120,7 @@ function sinaisNoCodigo(raizObra) {
     let t = ''
     try { const st = fs.statSync(arq); if (st.size > 400_000) continue; t = fs.readFileSync(arq, 'utf8') } catch { continue }
     const nome = path.basename(arq)
+    if (ehNuvemDoAtlas(raizObra, arq, t)) continue
     if (LISTA_PYTHON.test(nome)) { if (RE_PYTHON.test(t)) sinais.add(USA_KIT) }
     else for (const { re, sinal } of (EXT.test(nome) ? TRECHOS : TRECHOS_TERMINAL)) if (re.test(t)) sinais.add(sinal)
     if (sinais.size >= 3) break

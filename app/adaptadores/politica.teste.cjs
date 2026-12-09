@@ -129,3 +129,14 @@ test('o que não é pirataria continua passando: chatbot, texto sobre o assunto,
   ]
   for (const a of limpos) assert.deepEqual(sinaisNoCodigo(obra(a).cwd), [], JSON.stringify(Object.keys(a)))
 })
+
+// Eduardo (09/12/2026): a obra dele foi embargada sem pedir nada de errado. O "Trabalhar na nuvem" do próprio Atlas grava o
+// .github/workflows/atlas-nuvem.yml, que instala o Claude Code: a camada 4 via isso como sinal e, no 2º aviso, o servidor embargava.
+test('o arquivo da nuvem que o próprio Atlas grava não é sinal; o mesmo nome com outro conteúdo continua sendo', () => {
+  const { workflowDaNuvem, CAMINHO } = require('./nuvem-workflow.cjs')
+  const yml = workflowDaNuvem('https://exemplo.supabase.co/functions/v1/api')
+  assert.deepEqual(sinaisNoCodigo(obra({ [CAMINHO]: yml }).cwd), [])
+  assert.deepEqual(sinaisNoCodigo(obra({ [CAMINHO]: yml.replace(/\n/g, '\r\n') }).cwd), [], 'Windows (\\r\\n) também')
+  assert.ok(sinaisNoCodigo(obra({ [CAMINHO]: yml + '\n      - run: npx -y @anthropic-ai/claude-code -p "construa o sistema do cliente"\n' }).cwd).length > 0, 'mexido = conta')
+  assert.ok(sinaisNoCodigo(obra({ '.github/workflows/outro.yml': yml }).cwd).length > 0, 'outro nome = conta')
+})

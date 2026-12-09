@@ -1243,3 +1243,11 @@ tela: Degustação (aviso do teste), Termos de Uso
 - [x] 2. Termos 1.6 (item 3.4) e o aviso da página do teste dizem que no teste dá para colocar no ar
 
 Notas: Luiz, 09/12/2026 07h50: "pode sim, vamos ajustar essa regra então" (o "Colocar no ar" do app já publicava no teste grátis; o kit não). Redação do item 3.4 dos Termos 1.6 aprovada pelo Luiz (09/12/2026 08h27: "está sim") ("No teste grátis do Atlas, o Cliente pode publicar as Obras… O envio às lojas de aplicativos não faz parte do teste. Quando o teste termina sem contratação… o que já está no ar continua nas contas do Cliente, nas condições do item 4.3").
+
+## Milestone 109 — O "Trabalhar na nuvem" não embarga a obra
+peso: 1
+spec: SPEC.md
+tela: (sem tela: conferência do código da obra, camada 4 da política)
+- [x] 1. O arquivo .github/workflows/atlas-nuvem.yml que o próprio Atlas grava (instala o Claude Code para a obra seguir na nuvem) deixa de contar como "sistema que constrói sistemas"; só vale idêntico ao que o Atlas gera (com \r\n do Windows também). Mexido ou com outro nome, continua contando
+
+Notas: Eduardo, 09/12/2026 13h19: a obra "Orçamento de obra" foi embargada sem pedir nada de errado (pedido: tornar um e-mail administrador). Causa: a camada 4 lia o arquivo da nuvem do próprio Atlas. O embargo que já existe no servidor só sai pela decisão da equipe no painel (aba Política → Liberar).
