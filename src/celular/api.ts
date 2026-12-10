@@ -28,7 +28,7 @@ export interface Projeto {
   telas_token: string | null
   atualizado_em: string
 }
-export interface PedidoResumo { id: string; tipo: TipoPedido; obra_id: string; estado: 'pendente' | 'entregue' | 'feito' | 'erro'; mensagem: string; criado_em: string }
+export interface PedidoResumo { id: string; tipo: TipoPedido; obra_id: string; estado: 'pendente' | 'entregue' | 'feito' | 'erro'; mensagem: string; criado_em: string; /** Mudança esperando o notebook (10/12/2026). */ texto?: string }
 /** M96: quem está com a obra agora (computador do dono, nuvem do GitHub dele ou ninguém). */
 export interface LugarDaObra {
   com: 'computador' | 'nuvem' | null; desde: string | null
@@ -263,7 +263,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     async estado() {
       await andar()
       return { computador: { ligado, visto_em: new Date().toISOString(), ocupado: ligado && [...projetos.values()].some((p) => p.fase === 'desenhando') ? 'Desenhando as telas' : null }, projetos: [...projetos.values()].map((p) => structuredClone(p)),
-        pedidos: pedidos.map((p, i) => ({ id: String(i + 1).padStart(32, '0'), tipo: p.tipo, obra_id: p.obra_id, estado: falhas.has(p.tipo) ? 'erro' as const : resultados.get(i)?.estado ?? 'pendente' as const, mensagem: falhas.get(p.tipo) ?? resultados.get(i)?.mensagem ?? '', criado_em: new Date().toISOString() })),
+        pedidos: pedidos.map((p, i) => ({ id: String(i + 1).padStart(32, '0'), tipo: p.tipo, obra_id: p.obra_id, estado: falhas.has(p.tipo) ? 'erro' as const : resultados.get(i)?.estado ?? 'pendente' as const, mensagem: falhas.get(p.tipo) ?? resultados.get(i)?.mensagem ?? '', criado_em: new Date().toISOString(), ...(p.tipo === 'mudanca' && typeof (p.dados as { texto?: unknown }).texto === 'string' && !ligado ? { texto: (p.dados as { texto: string }).texto } : {}) })),
         momentos: Object.fromEntries(momentos), notebook: opcoes.notebook ?? null, ...(opcoes.nuvem ? { nuvem: structuredClone(opcoes.nuvem) } : {}),
         testes: Object.fromEntries((await Promise.all([...testar].map(async ([id, f]) => [id, await montarResumoTeste(f, id)] as const))).filter((x): x is [string, ResumoTesteCelular] => !!x[1])) }
     },
