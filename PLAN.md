@@ -1336,3 +1336,12 @@ tela: Acesso encerrado, Ativação, site
 - [x] 4. Topo do site: "Entrar", que leva à página da conta
 
 Notas: Luiz, 10/12/2026 10h32 (vídeo do Matheus): a cortesia dele foi renovada, mas a tela de "acabou" só conferia a cada 10 minutos e não tinha como conferir na hora. Ele foi parar no começo da instalação e não achou onde entrar na conta no site. Protótipo aprovado pelo Luiz às 10h34.
+
+## Milestone 120 — "Ver como ficou" abre o sistema de verdade
+peso: 1
+spec: SPEC.md
+tela: Publicar agora
+- [x] 1. "Ver como ficou" nunca abre dist/index.html como arquivo (file://, tela branca): o Atlas serve a pasta dist da obra num endereço local (http://127.0.0.1:<porta livre>/), com as rotas do sistema voltando para a página principal, como na Vercel
+- [x] 2. O endereço de teste da linha só é usado se ainda estiver ligado; desligado, cai no endereço local acima
+
+Notas: Luiz, 10/12/2026 19h52 (mudança de design do FIO): "Quando eu clico em ver como ficou, abre essa tela branca na web. Isso tá muito ruim ainda". Causa: o sistema pede /assets/... a partir da raiz, o que não existe quando a página é aberta como arquivo. O endereço local só escuta neste computador, só lê de dentro de <obra>/dist e é desligado quando o Atlas fecha.
