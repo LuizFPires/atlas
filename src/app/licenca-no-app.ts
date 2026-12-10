@@ -7,6 +7,8 @@ import { planoDoResumo, type PlanoAtlas } from './plano-atlas'
 
 export const INTERVALO_NORMAL_MS = 10 * 60_000
 export const INTERVALO_PAGAMENTO_MS = 10_000
+// Com o acesso encerrado, confere mais vezes: quando renovam a cortesia ou o pagamento volta, a tela sai sozinha (10/12/2026).
+export const INTERVALO_ENCERRADO_MS = 60_000
 export const ESPERA_PAGAMENTO_MS = 30 * 60_000
 
 export interface LicencaNoApp {
@@ -67,6 +69,13 @@ export function useLicencaNoApp(ler: () => Promise<ResumoLicenca | null>): Licen
     window.addEventListener('focus', foco)
     return () => { clearInterval(t); window.removeEventListener('focus', foco) }
   }, [conferir])
+
+  const estaEncerrado = encerrado !== null
+  useEffect(() => {
+    if (!estaEncerrado) return
+    const t = setInterval(() => void conferir(), INTERVALO_ENCERRADO_MS)
+    return () => clearInterval(t)
+  }, [estaEncerrado, conferir])
 
   useEffect(() => {
     if (!esperando) return

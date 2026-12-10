@@ -1325,3 +1325,14 @@ tela: Pedir mudança
 - [x] 1. O microfone de "Pedir mudança" (e o da conversa com o Claude) fica lime, brilhando e pulsando como o de começar uma obra do zero; gravando, volta ao vermelho; sem animação para quem pede menos movimento
 
 Notas: Luiz, 10/12/2026 08h59: "esse botão precisa ficar mais evidente na tela brilhando e pulsando como o botão de quando o usuario vai criar uma nova obra do zero". DECISÃO MINHA (para o Luiz conferir): apliquei o mesmo destaque ao microfone da conversa com o Claude, para ficar igual em todo o Atlas.
+
+## Milestone 118 — Acesso renovado sem recomeçar a instalação
+peso: 1
+spec: SPEC.md
+tela: Acesso encerrado, Ativação, site
+- [x] 1. Tela de acesso encerrado: "Já renovaram o meu acesso: conferir agora" (assinatura: "Já paguei: conferir agora"); enquanto ela está aberta, o Atlas confere sozinho a cada 1 minuto e a tela sai quando libera
+- [x] 2. "Entrar com outro e-mail" pede confirmação ("Trocar o e-mail deste computador?") antes de tirar o e-mail do computador
+- [x] 3. Tela "Clique no botão do e-mail": botão "Abrir a minha conta no site" que leva direto à página da conta
+- [x] 4. Topo do site: "Entrar", que leva à página da conta
+
+Notas: Luiz, 10/12/2026 10h32 (vídeo do Matheus): a cortesia dele foi renovada, mas a tela de "acabou" só conferia a cada 10 minutos e não tinha como conferir na hora. Ele foi parar no começo da instalação e não achou onde entrar na conta no site. Protótipo aprovado pelo Luiz às 10h34.

@@ -80,3 +80,15 @@ test('acabou de ativar o computador: dá para pedir a leitura na hora, sem esper
   await act(async () => { await result.current.conferir() })
   expect(result.current.cartao).toMatchObject({ estado: 'contando', titulo: 'Faltam 3 dias' })
 })
+
+// Luiz (10/12/2026): o Matheus teve a cortesia renovada e a tela de "acabou" não saiu sozinha a tempo.
+test('acesso encerrado: confere a cada 1 minuto e sai sozinho quando renovam', async () => {
+  let atual: ResumoLicenca = { ...teste, validade_em: '2026-11-20T15:00:00.000Z', vencida: true }
+  const ler = vi.fn(async () => atual)
+  const { result } = renderHook(() => useLicencaNoApp(ler))
+  await passar(0)
+  expect(result.current.encerrado).not.toBeNull()
+  atual = teste
+  await passar(MIN)
+  expect(result.current.encerrado).toBeNull()
+})

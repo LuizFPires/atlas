@@ -43,6 +43,7 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
           <a href="#duvidas">{T.nav.duvidas}</a>
         </nav>
         <BandeiraIdioma idioma={idioma} />
+        <a className="v-entrar" href="/conta">{T.entrar}</a>
         <Comprar onComprar={onComprar} className="v-acao--pequeno">{T.queroOMeu}</Comprar>
       </header>
 

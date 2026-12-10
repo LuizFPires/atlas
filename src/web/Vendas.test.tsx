@@ -218,3 +218,9 @@ test('testar a ideia: vídeo acelerado e sem moldura', () => {
   expect(v.playbackRate).toBe(1.75)
   expect(v.defaultPlaybackRate).toBe(1.75)
 })
+
+// Luiz (10/12/2026 10h30, vídeo): o site não mostrava onde entrar na conta.
+test('o topo do site tem "Entrar" que leva à conta', () => {
+  render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
+  expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/conta')
+})

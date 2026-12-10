@@ -24,5 +24,28 @@ test('acesso encerrado também deixa entrar com outro e-mail (ex.: a cortesia de
   const trocar = vi.fn()
   render(<AcessoEncerrado encerrado={{ rotulo: 'CORTESIA', titulo: 'Sua cortesia acabou' }} onComprar={() => {}} onTrocarConta={trocar} />)
   fireEvent.click(screen.getByRole('button', { name: 'Entrar com outro e-mail' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sim, trocar o e-mail' }))
+  expect(trocar).toHaveBeenCalled()
+})
+
+// Luiz (10/12/2026, caso do Matheus): renovaram a cortesia; a pessoa confere na hora em vez de recomeçar a instalação.
+test('"Já renovaram o meu acesso: conferir agora" confere na hora e avisa se ainda está vencido', async () => {
+  const conferir = vi.fn(async () => {})
+  render(<AcessoEncerrado encerrado={{ rotulo: 'CORTESIA', titulo: 'Sua cortesia acabou' }} onComprar={() => {}} onConferir={conferir} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Já renovaram o meu acesso: conferir agora' }))
+  expect(conferir).toHaveBeenCalled()
+  expect(await screen.findByText(/Ainda aparece vencido/)).toBeInTheDocument()
+})
+
+test('"Entrar com outro e-mail" pede confirmação antes de tirar o e-mail do computador', () => {
+  const trocar = vi.fn()
+  render(<AcessoEncerrado encerrado={{ rotulo: 'CORTESIA', titulo: 'Sua cortesia acabou' }} onComprar={() => {}} onTrocarConta={trocar} onConferir={async () => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar com outro e-mail' }))
+  expect(trocar).not.toHaveBeenCalled()
+  expect(screen.getByText('Trocar o e-mail deste computador?')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+  expect(trocar).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar com outro e-mail' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sim, trocar o e-mail' }))
   expect(trocar).toHaveBeenCalled()
 })

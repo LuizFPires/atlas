@@ -204,3 +204,11 @@ test('Windows: a mesma preparação passo a passo, falando de "computador", e "T
   expect(screen.getByText(/Confira a internet/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
 })
+
+// Luiz (10/12/2026 10h30, vídeo): no "Clique no botão do e-mail", procurou no site onde entrar na conta e não achou.
+test('e-mail perdido: botão que abre direto a página da conta no site', () => {
+  montar(api({ semBilhete: true }), { plataforma: 'windows' })
+  const l = screen.getByRole('link', { name: /Abrir a minha conta no site/ })
+  expect(l).toHaveAttribute('href', 'https://atlas-ia.app.br/conta')
+  expect(l).toHaveAttribute('target', '_blank')
+})
