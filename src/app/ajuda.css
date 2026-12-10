@@ -64,3 +64,5 @@
 .at-ajuda-p__pedidos { display: flex; flex-direction: column; gap: 8px; }
 .at-ajuda-p__pedidos > button { text-align: left; font: 500 14px var(--font-text); padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--lime) 45%, transparent); background: transparent; color: var(--text); cursor: pointer; }
 .at-ajuda-p__pedidos > button:hover { background: color-mix(in srgb, var(--lime) 10%, transparent); }
+.at-ajuda-p__trab { padding: 0; background: transparent; border: 0; }
+.at-ajuda-p__trab .at-trab { padding: 12px; }

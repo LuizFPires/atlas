@@ -5728,5 +5728,18 @@
 "Pedido guardado": "Saved request",
 "Pedido pelo print": "Request by screenshot",
 "o Claude estava lendo o pedido": "Claude was reading the request",
-"o Claude já entendeu o pedido e estava esperando o seu OK": "Claude had understood the request and was waiting for your OK"
+"o Claude já entendeu o pedido e estava esperando o seu OK": "Claude had understood the request and was waiting for your OK",
+"Abrir o seu sistema numa cópia de teste": "Open your system in a test copy",
+"Aplicar a mudança na cópia": "Apply the change to the copy",
+"Escrever a resposta": "Write the answer",
+"Ler a sua mensagem": "Read your message",
+"Ler o seu pedido e os prints": "Read your request and screenshots",
+"Leva uns 2 a 5 minutos. Nada muda no seu sistema enquanto isso.": "It takes about 2 to 5 minutes. Nothing changes in your system meanwhile.",
+"Montar o que vai mudar, em passos": "Lay out what will change, step by step",
+"Mostrar aqui, lado a lado": "Show it here, side by side",
+"O Claude está lendo o seu pedido": "Claude is reading your request",
+"Olhar a obra: código, diário e erros": "Look at the project: code, log and errors",
+"Olhar as telas e o código da obra": "Look at the project's screens and code",
+"Preparando como vai ficar": "Preparing how it will look",
+"Tirar o print de como vai ficar": "Take a screenshot of how it will look"
 }

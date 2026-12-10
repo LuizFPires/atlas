@@ -5,6 +5,7 @@ import { textoDaObra } from './ponte-cota'
 import { montarCaso, type MotivoCaso, type PonteCasosAdmin } from './ponte-ajuda-casos'
 import { AINDA_NAO_DEU, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
 import './ajuda.css'
+import { Trabalhando } from '../ui/Trabalhando'
 
 const RECADO_IMAGEM = 'Não consegui usar essa imagem. Mande um print em PNG, JPG ou WebP de até 20 MB, ou conte com palavras.'
 
@@ -300,7 +301,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
             </div>
           </div>
         )}
-        {ocupado && <div className="at-ajuda-p__balao at-ajuda-p__balao--atlas" role="status">Estou olhando…</div>}
+        {/* Luiz (09/12/2026, 22h57): espera sempre com barra que anda; tela parada parece que deu problema. */}
+        {ocupado && <div className="at-ajuda-p__balao at-ajuda-p__balao--atlas at-ajuda-p__trab"><Trabalhando titulo="Estou olhando…" segundos={35} etapas={['Ler a sua mensagem', 'Olhar a obra: código, diário e erros', 'Escrever a resposta']} /></div>}
         {aviso && <p className="at-ajuda-p__aviso" role="alert">{aviso}</p>}
         <div ref={fim} />
       </div>

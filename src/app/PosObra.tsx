@@ -5,6 +5,7 @@ import { politicaIndisponivel, type PontePolitica, type ResultadoPolitica } from
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone, Microfone, useVoz } from '../ui'
+import { Trabalhando } from '../ui/Trabalhando'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
 import { type PreviaPosObra, type PreviaReal, type TelaPrevia, imagemDaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
@@ -335,6 +336,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         </div>
       </header>
       <div className="at-pos__col">
+        {entendendo && <Trabalhando titulo="O Claude está lendo o seu pedido" segundos={45} etapas={['Ler o seu pedido e os prints', 'Olhar as telas e o código da obra', 'Montar o que vai mudar, em passos']} />}
         {guardado && !explicado && !entendendo && !feito && (
           <section className="at-pos__guardado" aria-label="Pedido guardado">
             <span className="at-pos__rotulo">PEDIDO GUARDADO · {horaGuardado(guardado.criadoEm)}</span>
@@ -421,7 +423,9 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             )}
           </section>
         )}
-        {desenhando && <p className="at-pos__licenca" role="status">Preparando como vai ficar: o Atlas abre o seu sistema e tira o print da tela, com a mudança. Leva uns 2 a 5 minutos. Nada muda no seu sistema enquanto isso.</p>}
+        {/* Luiz (09/12/2026, 22h57): espera longa sempre com barra, etapas e relógio; tela parada parece que deu problema. */}
+        {desenhando && <Trabalhando titulo="Preparando como vai ficar" segundos={210} etapas={['Abrir o seu sistema numa cópia de teste', 'Aplicar a mudança na cópia', 'Tirar o print de como vai ficar', 'Mostrar aqui, lado a lado']} />}
+        {desenhando && <p className="at-pos__licenca">Leva uns 2 a 5 minutos. Nada muda no seu sistema enquanto isso.</p>}
         {plano && previa && explicado && (
           <section className="at-pos__previa" aria-label="Como vai ficar">
             <div className="at-pos__previa-topo"><span className="at-pos__plano-rot">{previa.real ? <>COMO VAI FICAR · NO SEU SISTEMA</> : <>COMO VAI FICAR · DESENHO {nDesenho}</>}</span><span className="at-pos__previa-nota">Confira antes: o Atlas só constrói depois do seu OK.</span></div>

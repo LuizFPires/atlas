@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { PosObra } from './PosObra'
 import { criarArquivosFixture } from './ponte-arquivos'
-import { SemLicencaError, criarLicencaApi, criarLicencaFixture, criarPosObraFixture, executarComLicenca, licencaIndisponivel, montarPedidoPosObra, type PonteLicenca } from './ponte-posobra'
+import { SemLicencaError, criarLicencaApi, criarLicencaFixture, criarPosObraFixture, executarComLicenca, licencaIndisponivel, montarPedidoPosObra, type PonteLicenca, type PreviaPosObra } from './ponte-posobra'
 import { REGRA_CONTEUDO_CLIENTE } from './ponte-estilo'
 
 const obra = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda-da-barbearia-do-ze' }
@@ -616,4 +616,23 @@ describe('pedido guardado', () => {
     expect(descartar).toHaveBeenCalled()
     expect(screen.queryByRole('region', { name: 'Pedido guardado' })).toBeNull()
   })
+})
+
+// Luiz (09/12/2026, 22h57): "toda vez que o processamento estiver acontecendo, a gente tem que ter ali uma barra de carregamento".
+it('enquanto o Claude lê o pedido e enquanto prepara Como vai ficar, aparece a barra com etapas e o tempo', async () => {
+  const posobra = criarPosObraFixture()
+  let soltar: (v: Awaited<ReturnType<typeof posobra.entender>>) => void = () => {}
+  posobra.entender = vi.fn(() => new Promise<Awaited<ReturnType<typeof posobra.entender>>>((r) => { soltar = r }))
+  let soltarDesenho: () => void = () => {}
+  posobra.previa = vi.fn(() => new Promise<Awaited<ReturnType<NonNullable<typeof posobra.previa>>>>((r) => { soltarDesenho = () => r({ base: 1, versao: 2, telas: [] } as unknown as PreviaPosObra) }))
+  const { user } = montar({ posobra })
+  await user.type(screen.getByLabelText(/Aperte e fale/), 'Telas em cinza e castanho')
+  await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
+  const lendo = await screen.findByRole('status', { name: 'O Claude está lendo o seu pedido' })
+  expect(within(lendo).getByRole('progressbar')).toBeInTheDocument()
+  soltar({ entendi: 'Você quer cinza. Vou:', passos: ['Trocar as cores'], minutos: 30, mexeNaTela: true })
+  const desenho = await screen.findByRole('status', { name: 'Preparando como vai ficar' })
+  expect(within(desenho).getByRole('progressbar')).toBeInTheDocument()
+  expect(screen.queryByRole('status', { name: 'O Claude está lendo o seu pedido' })).toBeNull()
+  soltarDesenho()
 })
