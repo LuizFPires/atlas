@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GuiaSite } from './GuiaSite'
-import { guiaApple, guiaAsaas, guiaGoogle, guiaRegistro, guiaStripe, passoPeloEndereco } from './guias-site'
+import { guiaApple, guiaAsaas, guiaChaveGateway, guiaGoogle, guiaRegistro, guiaStripe, passoPeloEndereco } from './guias-site'
 import type { PaginaNavegador, PonteNavegador } from './ponte-navegador'
 
 const NS = ['ns1.vercel-dns.com', 'ns2.vercel-dns.com']
@@ -98,5 +98,28 @@ describe('guias das lojas (M59)', () => {
     for (const g of guias) { expect(g.onde).toBe('fora'); expect(g.passos.length).toBeGreaterThanOrEqual(3); expect(g.saber.length).toBeGreaterThan(40) }
     expect(guiaGrupoGoogle({ appNome: 'Ponto' }).passos.map((p) => p.texto).join(' ')).toMatch(/Qualquer pessoa na web/)
     expect(guiaChaveAsc().passos.map((p) => p.texto).join(' ')).toMatch(/Admin/)
+  })
+
+  // Luiz (10/12/2026 16h58): a parada da chave abre o site AO LADO e a chave é colada no último passo do próprio guia.
+  it('chave do gateway ao lado: Asaas de teste e de verdade, Stripe de teste, cada um no seu endereço', () => {
+    expect(guiaChaveGateway('asaas', 'teste', { aoLado: true })).toMatchObject({ onde: 'site', site: 'asaas-teste' })
+    expect(guiaChaveGateway('asaas', 'real', { aoLado: true })).toMatchObject({ onde: 'site', site: 'asaas-conta' })
+    expect(guiaChaveGateway('stripe', 'teste', { aoLado: true })).toMatchObject({ onde: 'site', site: 'stripe-chaves-teste' })
+    expect(guiaChaveGateway('asaas', 'teste')).toMatchObject({ onde: 'fora' })
+  })
+
+  it('campo no último passo: sem chave avisa; com chave entrega e não mostra "Pronto, colei"', async () => {
+    const { nav } = navegadorFalso()
+    const enviar = vi.fn()
+    const user = userEvent.setup()
+    render(<GuiaSite guia={guiaChaveGateway('asaas', 'teste', { aoLado: true })} navegador={nav} onFim={() => {}} campo={{ rotulo: 'Chave de API do Asaas (teste)', placeholder: '$aact_…', enviar }} />)
+    expect(nav.abrirGuia).toHaveBeenCalledWith('asaas-teste', expect.anything())
+    for (let i = 0; i < 3; i++) await user.click(screen.getByRole('button', { name: 'Fiz, próximo →' }))
+    await user.click(screen.getByRole('button', { name: 'Colei a chave →' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Cole a chave primeiro')
+    expect(enviar).not.toHaveBeenCalled()
+    await user.type(screen.getByLabelText('Chave de API do Asaas (teste)'), '$aact_hmlg_xyz')
+    await user.click(screen.getByRole('button', { name: 'Colei a chave →' }))
+    expect(enviar).toHaveBeenCalledWith('$aact_hmlg_xyz')
   })
 })

@@ -98,7 +98,7 @@ test('ligar as contas: abre o endereço que o Atlas recebeu da CLI só se for de
 // M58: guias com o site de verdade ao lado (Registro.br, Stripe, Asaas). Google e Apple não abrem aqui dentro.
 test('guias: o endereço inicial é fixo e só abre o site do guia', () => {
   const { GUIAS_SITE } = require('./navegador.cjs')
-  assert.deepEqual(Object.keys(GUIAS_SITE).sort(), ['asaas', 'registro', 'stripe'])
+  assert.deepEqual(Object.keys(GUIAS_SITE).sort(), ['asaas', 'asaas-conta', 'asaas-teste', 'registro', 'stripe', 'stripe-chaves', 'stripe-chaves-teste'])
   for (const u of Object.values(GUIAS_SITE)) assert.equal(urlPermitida(u), true, u)
   assert.equal(urlPermitida('https://registro.br/painel/'), true)
   assert.equal(urlPermitida('https://www.asaas.com/onboarding/createAccount'), true)

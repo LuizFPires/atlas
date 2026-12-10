@@ -33,6 +33,11 @@ const GUIAS_SITE = {
   registro: 'https://registro.br/painel/',
   stripe: 'https://dashboard.stripe.com/register',
   asaas: 'https://www.asaas.com/onboarding/createAccount',
+  // Parada da chave de pagamento (10/12/2026): o site da chave abre ao lado e a pessoa cola a chave no próprio guia.
+  'asaas-teste': 'https://sandbox.asaas.com/login',
+  'asaas-conta': 'https://www.asaas.com/login',
+  'stripe-chaves-teste': 'https://dashboard.stripe.com/test/apikeys',
+  'stripe-chaves': 'https://dashboard.stripe.com/apikeys',
 }
 const DOMINIOS = ['github.com', 'supabase.com', 'vercel.com', 'stripe.com', 'registro.br', 'asaas.com', 'resend.com', 'fly.io']
 

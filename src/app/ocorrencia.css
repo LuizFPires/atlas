@@ -44,3 +44,12 @@
 .at-oc__janela-nota { font-size: 13px; color: var(--mute); }
 .at-oc__janela p { margin: 0; flex: 1; min-height: 0; overflow-y: auto; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .at-oc__janela .at-botao { align-self: flex-end; }
+/* Link do site que o passo manda abrir (lista fixa em links-do-passo.ts). */
+.at-oc__site { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 2px 58px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--lime); color: var(--lime); font: 600 14px var(--font-text); text-decoration: none; }
+.at-oc__site:hover { background: color-mix(in srgb, var(--lime) 14%, transparent); }
+.at-oc__site + .at-oc__site { margin-left: 8px; }
+/* Parada da chave de pagamento (10/12/2026): topo curto e o guia com o site ao lado. */
+.at-oc--receita { display: flex; flex-direction: column; gap: 16px; }
+.at-oc__receita-topo { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.at-oc__receita-topo h1 { margin: 0; }
+.at-oc__receita-ja { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; max-width: 560px; }

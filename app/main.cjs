@@ -194,7 +194,21 @@ const painel = criarPainel({ fila: filaObras, vigia, diario, cronograma: criarCr
 // Cota (F10): detecta o limite do Claude e a renovação (teste barato) e retoma sozinha; o Retomar usa o mesmo adaptador.
 const cota = criarCota({ recursos: recursosClaude, raiz: obras.raiz(), construcao, painel, claudeEstado: estadoClaude, dadosApp: app.getPath('userData'), garantirKit: (pasta) => garantirObra(String(pasta)) })
 // Ocorrências (F11): livro do kit da obra (docs\ocorrencias.json). A chave colada vai SÓ ao cofre (DPAPI). Canais de aviso: pendência (ver ocorrencias.cjs).
-const ocorrencias = criarOcorrencias({ raiz: obras.raiz(), cofre })
+// Parada de chave de pagamento (10/12/2026): o Atlas põe a chave na Vercel DO CLIENTE e liga o aviso no gateway dele (receita-ocorrencia.cjs).
+const ocorrencias = criarOcorrencias({ raiz: obras.raiz(), cofre, receitas: {
+  porNaVercel: async (pasta, nome, valor) => {
+    const r = await contasCli.rodarFerramentaTentando('vercel', ['env', 'add', nome, 'production', '--force'], { cwd: dirDaObraVez(pasta), entrada: valor, timeoutMs: 60_000 })
+    if (r.codigo !== 0) throw new Error('vercel-variaveis')
+  },
+  site: (pasta) => {
+    const ofs = require('./adaptadores/obra-fs.cjs')
+    let j = null
+    try { j = ofs.lerJson(require('./seguro.cjs').caminhoSeguro(obras.raiz(), String(pasta), '.atlas', 'no-ar.json')) } catch { j = null }
+    return j && typeof j.endereco === 'string' && /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(j.endereco) ? j.endereco : null
+  },
+  apiPagamento: (...a) => require('./adaptadores/no-ar-rede.cjs').pedirApiPagamento(...a),
+  chaveDeContas: () => cofre.ler(require('./adaptadores/pagamento-obra.cjs').CHAVE_PAGAMENTO),
+} })
 // Celular (F04b): endereço do app do Claude + preferências guardadas; a CONEXÃO (Remote Control) é pendência e não é fingida (celular.cjs).
 const celular = criarCelular({ dados: require('node:path').join(app.getPath('userData'), 'celular') })
 // Importar (F06c): o .zip de outra IA é NÃO CONFIÁVEL; descompacta com todas as defesas (ver adaptadores/importar.cjs).
