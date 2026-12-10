@@ -890,3 +890,17 @@ test('pedido guardado: outro pedido executado (revisão geral) não apaga o que 
   await m.p.executar('obra', { tipo: 'mudar', texto: 'Outra coisa', prints: [] }, PLANO)
   assert.match((await m.p.guardado('obra')).pedido.texto, /Bloquear feriados/)
 })
+
+// Luiz (10/12/2026, 06h48): os cards diziam "Antes de abrir ao público, falta corrigir: As…" (iguais e cortados no meio).
+test('nome do pedido: sem o começo repetido, cortado na palavra, e os antigos cortados viram "Correção antes de abrir · p001"', async () => {
+  const m = montar()
+  await m.p.executar('obra', { tipo: 'quebrou', texto: 'Antes de abrir ao público, falta corrigir: As funções do servidor não sobem sem a confirmação nova da Supabase.', prints: [] }, PLANO)
+  const [h] = await m.p.historico('obra')
+  assert.equal(h.nome, 'Antes de abrir: As funções do servidor não…')
+  assert.ok(h.nome.length <= 50)
+  const arq = path.join(m.raiz, 'obra', 'posobra', 'historico.json')
+  const hist = JSON.parse(fs.readFileSync(arq, 'utf8'))
+  hist.pedidos[0].nome = 'Antes de abrir ao público, falta corrigir: As'
+  fs.writeFileSync(arq, JSON.stringify(hist))
+  assert.equal((await m.p.historico('obra'))[0].nome, `Correção antes de abrir · ${hist.pedidos[0].id}`)
+})
