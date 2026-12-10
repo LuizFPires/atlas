@@ -1317,3 +1317,11 @@ tela: Pedir mudança
 - [x] 1. "Ficou um desenho de mudança sem decisão" mostra o pedido e "Continuar": volta o que o Claude entendeu e o desenho que já ficou pronto, sem desenhar de novo (e "desfazer o desenho")
 
 Notas: Rafael, 10/12/2026 07h53 (repassado pelo Luiz): "a opção continuar deveria/poderia ser automática, como um clique no botão".
+
+## Milestone 117 — Microfone do pedido brilhando e pulsando
+peso: 1
+spec: SPEC.md
+tela: Pedir mudança
+- [x] 1. O microfone de "Pedir mudança" (e o da conversa com o Claude) fica lime, brilhando e pulsando como o de começar uma obra do zero; gravando, volta ao vermelho; sem animação para quem pede menos movimento
+
+Notas: Luiz, 10/12/2026 08h59: "esse botão precisa ficar mais evidente na tela brilhando e pulsando como o botão de quando o usuario vai criar uma nova obra do zero". DECISÃO MINHA (para o Luiz conferir): apliquei o mesmo destaque ao microfone da conversa com o Claude, para ficar igual em todo o Atlas.

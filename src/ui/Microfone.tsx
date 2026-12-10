@@ -27,8 +27,9 @@ const fimDaFala = (t: string) => { const p = t.trim().split(/\s+/).filter(Boolea
  * Botão de microfone: vermelho e pulsando enquanto grava. A transcrição editável fica no campo que o usa.
  * Luiz (29/11/2026): o mesmo jeito de falar em todo o Atlas. Enquanto grava, uma bolha junto do botão mostra as palavras ao vivo
  * ("OUVINDO AGORA") e como terminar; ela nunca cobre o próprio botão. `semBolha`: a tela já mostra o ao vivo do seu jeito.
+ * `destaque`: o microfone principal da tela brilha e pulsa em lime, como o de começar uma obra do zero.
  */
-export function Microfone({ gravando, onAlternar, className = '', en = false, semBolha = false }: { gravando: boolean; onAlternar: () => void; className?: string; en?: boolean; semBolha?: boolean }) {
+export function Microfone({ gravando, onAlternar, className = '', en = false, semBolha = false, destaque = false }: { gravando: boolean; onAlternar: () => void; className?: string; en?: boolean; semBolha?: boolean; destaque?: boolean }) {
   const botao = useRef<HTMLButtonElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number; embaixo: boolean } | null>(null)
   const voz = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
@@ -63,7 +64,7 @@ export function Microfone({ gravando, onAlternar, className = '', en = false, se
   const rascunho = voz.fase === 'ouvindo' && voz.rascunho ? fimDaFala(voz.rascunho) : ''
   return (
     <>
-      <button ref={botao} type="button" className={`at-mic ${gravando ? 'at-mic--gravando' : ''} ${className}`} aria-pressed={gravando} aria-label={en ? (gravando ? 'Stop recording' : 'Speak') : gravando ? 'Parar de gravar' : 'Falar'} onClick={onAlternar}>
+      <button ref={botao} type="button" className={`at-mic ${gravando ? 'at-mic--gravando' : destaque ? 'at-mic--destaque' : ''} ${className}`} aria-pressed={gravando} aria-label={en ? (gravando ? 'Stop recording' : 'Speak') : gravando ? 'Parar de gravar' : 'Falar'} onClick={onAlternar}>
         <Icone nome="microfone" />
       </button>
       {mostrar && pos && typeof document !== 'undefined' && createPortal(

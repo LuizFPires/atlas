@@ -58,3 +58,13 @@ test('a bolha "ouvindo agora" tem "Fechar" (o microfone segue gravando) e o avis
   rerender(<><Microfone gravando={false} onAlternar={() => {}} /><StatusVoz embutido /></>)
   act(() => definirEstadoVoz({ fase: 'livre' }))
 })
+
+// Luiz (10/12/2026 08h59): o microfone principal tem que brilhar e pulsar, como o de começar uma obra do zero.
+test('destaque: brilha e pulsa parado; gravando volta ao vermelho', () => {
+  const { rerender } = render(<Microfone gravando={false} destaque onAlternar={() => {}} />)
+  expect(screen.getByRole('button', { name: 'Falar' })).toHaveClass('at-mic--destaque')
+  rerender(<Microfone gravando destaque semBolha onAlternar={() => {}} />)
+  const b = screen.getByRole('button', { name: 'Parar de gravar' })
+  expect(b).toHaveClass('at-mic--gravando')
+  expect(b).not.toHaveClass('at-mic--destaque')
+})

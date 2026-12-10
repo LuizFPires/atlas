@@ -315,7 +315,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
           <span className="at-ajuda-p__dica-cel" title="No app do Atlas no celular, toque em “Foto para a Ajuda” e tire a foto da tela: ela aparece aqui sozinha."><Icone nome="celular" tamanho={15} /> Foto pelo celular: no Atlas do celular, “Foto para a Ajuda”</span>
         </div>
         <form className="at-ajuda-p__linha" onSubmit={(e) => { e.preventDefault(); void enviar(texto, falado) }}>
-          <Microfone gravando={gravando} onAlternar={alternar} className="at-ajuda-p__mic" />
+          <Microfone gravando={gravando} onAlternar={alternar} className="at-ajuda-p__mic" destaque />
           <label htmlFor="msgAjuda" className="at-ajuda-p__so-leitor">Mensagem para o Claude</label>
           <input id="msgAjuda" value={texto} disabled={ocupado} placeholder="Fale ou escreva para o Claude…" onChange={(e) => { setTexto(e.target.value); if (!e.target.value) setFalado(false) }} />
           <button type="submit" className="at-ajuda-p__enviar" aria-label="Enviar" disabled={!texto.trim() || ocupado}><Icone nome="seta" tamanho={18} /></button>
