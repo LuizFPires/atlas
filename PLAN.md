@@ -1270,3 +1270,15 @@ tela: Painel (faixa de obra concluída), celular (folha do Claude)
 - [x] 3. Conversa do Claude no celular como no WhatsApp: sem menus rápidos, sem a lista do que ele vê e sem o cartão de foto; câmera dentro do campo e microfone que vira o botão de enviar
 
 Notas: Luiz, 09/12/2026 18h57–19h00 (prints do FIO a 100% no ar e da conversa no celular: "não precisa ter aqueles menuzinhos rápidos… ele vai simplesmente falar e o Atlas precisa entender e corrigir"); 19h10: "eu queria uma proposta de mudança, não um pedido de correção".
+
+## Milestone 112 — Pedido guardado (nada do que o cliente pede se perde) e gaveta do celular que desce
+peso: 1
+spec: SPEC.md
+tela: Pedir mudança (cartão "Pedido guardado"), celular (Mudanças e gavetas)
+- [x] 1. O pedido é gravado no computador (posobra/guardado.json) no "Enviar", com o plano quando o Claude entende; sai no "Pode fazer" (vai para Pedidos anteriores) ou no "Descartar"
+- [x] 2. Pedir mudança mostra o cartão "Pedido guardado" com a hora e onde parou: "Continuar de onde parou", "Mudar o texto" e "Descartar"
+- [x] 3. Celular: o pedido não se perde com o Atlas reaberto ("Pode fazer" usa o guardado); o que o Claude não terminou de ler aparece em Mudanças com "Continuar de onde parou" e "Descartar"
+- [x] 4. Gavetas do celular: arrastar a alça para baixo fecha (e tocar nela também)
+- [x] 5. App do celular volta para a versão nova quando aberto depois de 30 min fora
+
+Notas: Luiz, 09/12/2026 22h16 (o pedido do Rafael se perdeu; "gravar o que o usuário pediu… até que o problema seja resolvido"); protótipo F aprovado às 22h23 ("sim"); 22h27 "não está funcionando a opção de descer a gaveta… fica travado". Causa do pedido perdido: até então o Atlas só gravava no "Pode fazer"; antes disso o pedido existia só na tela (e, no celular, na memória do notebook).

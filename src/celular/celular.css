@@ -350,3 +350,8 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-zap__camera > input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .cel-zap__enviar { width: 52px; height: 52px; flex: none; border-radius: 999px; border: 0; background: var(--lime, #c6f135); color: #0b0c0b; display: grid; place-items: center; }
 .cel-zap__enviar:disabled { opacity: .5; }
+
+/* Luiz (09/12/2026, 22h27): a alça arrasta a gaveta para baixo (área grande para o dedo). */
+.cel-folha__alca-area { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 28px; margin: -6px 0 -4px; padding: 8px 0; border: 0; background: transparent; touch-action: none; cursor: grab; flex: none; }
+.cel-folha__in { will-change: transform; transition: transform .2s ease; }
+.cel-mud__guardado { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--lime-borda, #3c5214); background: var(--lime-soft, #1f2a14); border-radius: 16px; padding: 14px; }

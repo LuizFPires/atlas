@@ -5716,5 +5716,17 @@
 "O notebook não lembra mais o que você pediu (o Atlas foi reaberto). Conte de novo, por favor.": "The laptop no longer remembers what you asked (Atlas was reopened). Please tell it again.",
 "Pronto: a proposta está na obra. Abra a obra para ver Como vai ficar e dar o seu OK. Nada muda antes disso.": "Done: the proposal is in the project. Open the project to see How it will look and give your OK. Nothing changes before that.",
 "Proposta de mudança": "Change proposal",
-"Ver a proposta": "See the proposal"
+"Ver a proposta": "See the proposal",
+"Arraste para baixo para fechar": "Drag down to close",
+"Combinado: o pedido foi descartado.": "Done: the request was discarded.",
+"Esse pedido não está mais guardado. Conte de novo, por favor.": "This request is no longer saved. Please tell it again.",
+"Ficou guardado no computador: o Claude não terminou de ler (o Atlas fechou ou deu erro). Nada se perdeu.": "Saved on the computer: Claude didn't finish reading it (Atlas closed or hit an error). Nothing was lost.",
+"Mudar o texto": "Edit the text",
+"O Atlas guardou o seu pedido neste computador: ele não se perde se o Atlas fechar, atualizar ou der erro. Onde parou:": "Atlas saved your request on this computer: it isn't lost if Atlas closes, updates or hits an error. Where it stopped:",
+"PEDIDO GUARDADO ·": "SAVED REQUEST ·",
+"Pedido enviado: o Claude lê de novo e mostra aqui o que entendeu.": "Request sent: Claude reads it again and shows here what it understood.",
+"Pedido guardado": "Saved request",
+"Pedido pelo print": "Request by screenshot",
+"o Claude estava lendo o pedido": "Claude was reading the request",
+"o Claude já entendeu o pedido e estava esperando o seu OK": "Claude had understood the request and was waiting for your OK"
 }

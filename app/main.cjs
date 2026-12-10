@@ -672,6 +672,9 @@ handle('atlas:revisao:dispensar', (pasta) => revisaoGeral.dispensar(String(pasta
 handle('atlas:posobra:entender', (pasta, pedido) => posobra.entender(String(pasta), pedido))
 handle('atlas:posobra:executar', async (pasta, pedido, plano) => { await garantirObra(String(pasta)); return posobra.executar(String(pasta), pedido, plano) })
 handle('atlas:posobra:historico', (pasta) => posobra.historico(String(pasta)))
+// Luiz (09/12/2026): o pedido guardado do "Enviar" até o "Pode fazer".
+handle('atlas:posobra:guardado', (pasta) => posobra.guardado(String(pasta)))
+handle('atlas:posobra:descartarGuardado', (pasta) => posobra.descartarGuardado(String(pasta)))
 handle('atlas:posobra:previa', async (pasta, pedido, plano, ajuste) => { await garantirObra(String(pasta)); return posobra.previa(String(pasta), pedido, plano, ajuste == null ? undefined : String(ajuste).slice(0, 2000)) })
 handle('atlas:posobra:previaPendente', (pasta) => posobra.previaPendente(String(pasta)))
 handle('atlas:posobra:descartarPrevia', (pasta) => posobra.descartarPrevia(String(pasta)))

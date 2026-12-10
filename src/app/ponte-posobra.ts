@@ -153,7 +153,13 @@ export interface PontePosObra {
   naoFicou?(pasta: string, id: string, texto: string, prints?: string[]): Promise<ResultadoExecucao>
   /** Revisões com % feito e tempos, da mais nova para a mais antiga (aba Desempenho). Opcional: sem ela, a lateral não aparece. */
   revisoes?(pasta: string): Promise<Revisao[]>
+  /** Luiz (09/12/2026): o pedido guardado no computador, do "Enviar" até o "Pode fazer" (fechou, deu erro, saiu da tela). */
+  guardado?(pasta: string): Promise<PedidoGuardado | null>
+  /** "Descartar" o pedido guardado. */
+  descartarGuardado?(pasta: string): Promise<void>
 }
+
+export interface PedidoGuardado { pedido: PedidoPosObra; etapa: 'recebido' | 'entendido'; plano?: PlanoPosObra; criadoEm: string }
 
 // ---- Licença ------------------------------------------------------------------------------------------------------------------
 
@@ -293,7 +299,7 @@ export function criarPosObraFixture(): PosObraFixture {
   const lista: PedidoAnterior[] = [...HISTORICO_EXEMPLO]
   let previaAtual: PreviaPosObra | null = null
   let desenhos = 0
-  return {
+  return guardarNoFixture({
     executados,
     async entender(_pasta, pedido) {
       const t = textoDaObra(pedido.texto, 160)
@@ -376,7 +382,30 @@ export function criarPosObraFixture(): PosObraFixture {
       lista.unshift({ id: nid, nome, data: 'hoje · sendo feita', status: 'em-andamento', fila: 'agora', podeCancelar: true })
       return { id: nid, nome }
     },
-  }
+  })
+}
+
+/** Fixture com o "pedido guardado" (Luiz, 09/12/2026): o entender guarda, o executar do mesmo texto tira. */
+function guardarNoFixture(base: PosObraFixture): PosObraFixture {
+  let guardado: PedidoGuardado | null = null
+  const entender = base.entender.bind(base)
+  const executar = base.executar.bind(base)
+  return Object.assign(base, {
+    async guardado() { return guardado ? structuredClone(guardado) : null },
+    async descartarGuardado() { guardado = null },
+    async entender(pasta: string, pedido: PedidoPosObra) {
+      const criadoEm = guardado?.pedido.texto === pedido.texto ? guardado.criadoEm : new Date().toISOString()
+      guardado = { pedido: structuredClone(pedido), etapa: 'recebido', criadoEm }
+      const plano = await entender(pasta, pedido)
+      guardado = { pedido: structuredClone(pedido), etapa: 'entendido', plano: structuredClone(plano), criadoEm }
+      return plano
+    },
+    async executar(pasta: string, pedido: PedidoPosObra, plano: PlanoPosObra) {
+      const r = await executar(pasta, pedido, plano)
+      if (guardado?.pedido.texto === pedido.texto) guardado = null
+      return r
+    },
+  })
 }
 
 // Prévia de exemplo (modo fixture): a galeria de fotos do caso do Rafael (01/12/2026).

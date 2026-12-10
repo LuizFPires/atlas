@@ -29,7 +29,7 @@ function montar({ licenca = { ok: true }, rodando = false } = {}) {
 }
 const plan = (raiz) => fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8')
 
-test('entender: Claude só leitor, pedido como dado, plano validado; não exige licença e não grava', async () => {
+test('entender: Claude só leitor, pedido como dado, plano validado; não exige licença e só guarda o pedido', async () => {
   const { p, eventos, raiz } = montar({ licenca: { ok: false, motivo: 'atrasada' } })
   const r = await p.entender('obra', PEDIDO)
   assert.deepEqual(r, PLANO)
@@ -38,7 +38,8 @@ test('entender: Claude só leitor, pedido como dado, plano validado; não exige 
   assert.ok(args[args.indexOf('--disallowedTools') + 1].includes('Bash'))
   assert.ok(o.entrada.includes('INÍCIO conteúdo do cliente') && !/^## Milestone 9/m.test(o.entrada))
   assert.equal(eventos.lic, 0)
-  assert.ok(!fs.existsSync(path.join(raiz, 'obra', 'posobra')))
+  // Luiz (09/12/2026): o pedido fica guardado; nada da obra muda (sem pedidos/, sem PLAN novo).
+  assert.deepEqual(fs.readdirSync(path.join(raiz, 'obra', 'posobra')), ['guardado.json'])
   await assert.rejects(p.entender('obra', { tipo: 'mudar', texto: '  ', prints: [] }), /pedido-vazio/)
   await assert.rejects(p.entender('obra', { tipo: 'hack', texto: 'x', prints: [] }), /pedido-invalido/)
 })
@@ -853,4 +854,39 @@ test('revisão geral pedida com a obra trabalhando: espera na fila e, quando a l
   assert.equal(await p.aplicarFila('obra'), true)
   assert.match(plan(raiz), /## Milestone 2 — Revisão geral p001/)
   assert.doesNotMatch(plan(raiz), /Pós-obra p001/)
+})
+
+// Luiz (09/12/2026, pedido do Rafael que se perdeu): o pedido fica guardado no computador do "Enviar" até o "Pode fazer".
+// Fechou o Atlas, deu erro ou saiu da tela: ele volta com o que já foi entendido.
+test('pedido guardado: grava ao receber, guarda o plano ao entender, some no Pode fazer ou no Descartar', async () => {
+  const m = montar()
+  assert.equal(await m.p.guardado('obra'), null)
+  await m.p.entender('obra', PEDIDO)
+  const g = await m.p.guardado('obra')
+  assert.equal(g.etapa, 'entendido')
+  assert.match(g.pedido.texto, /Bloquear feriados/)
+  assert.deepEqual(g.plano.passos, PLANO.passos)
+  assert.equal(g.criadoEm, '2026-11-12T10:00:00.000Z')
+  await m.p.executar('obra', g.pedido, g.plano)
+  assert.equal(await m.p.guardado('obra'), null, 'Pode fazer: vai para Pedidos anteriores')
+  await m.p.entender('obra', PEDIDO)
+  await m.p.descartarGuardado('obra')
+  assert.equal(await m.p.guardado('obra'), null)
+})
+
+test('pedido guardado: o Claude falhou ao ler (cota, rede, fechou no meio) e o pedido continua lá, como "recebido"', async () => {
+  const m = montar()
+  m.p = criarPosObra({ raiz: m.raiz, disparo: criarDisparo({ raiz: m.raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar: async () => { throw new Error('cota') }, resolver: () => ({ cmd: 'x' }) }), construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date('2026-11-12T10:00:00Z') })
+  await assert.rejects(m.p.entender('obra', PEDIDO))
+  const g = await m.p.guardado('obra')
+  assert.equal(g.etapa, 'recebido')
+  assert.match(g.pedido.texto, /Bloquear feriados/)
+  assert.equal(g.plano, undefined)
+})
+
+test('pedido guardado: outro pedido executado (revisão geral) não apaga o que está guardado', async () => {
+  const m = montar()
+  await m.p.entender('obra', PEDIDO)
+  await m.p.executar('obra', { tipo: 'mudar', texto: 'Outra coisa', prints: [] }, PLANO)
+  assert.match((await m.p.guardado('obra')).pedido.texto, /Bloquear feriados/)
 })

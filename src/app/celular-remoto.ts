@@ -29,7 +29,7 @@ import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
 import type { TravaObra } from './travas'
 import { passosDaObra, type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
-import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido, imagemDaPrevia } from './ponte-posobra'
+import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido, imagemDaPrevia } from './ponte-posobra'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
@@ -134,6 +134,8 @@ export interface MudancaCelular {
   comoFicou?: string
   /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
   previa?: { desenho: number; telas: string[]; real?: boolean; resumo?: string } | null
+  /** Luiz (09/12/2026): pedido guardado que o Claude não terminou de ler (o Atlas fechou, deu erro): "Continuar de onde parou". */
+  guardado?: { texto: string; criadoEm: string } | null
 }
 
 /** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
@@ -272,7 +274,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   const momentoFalhas = new Map<string, { n: number; avisadoEm: number }>()
   let supabaseEntrada: { url: string; desde: number } | null = null
   /** O que o Atlas entendeu da mudança pedida pelo celular, esperando o OK (por obra). */
-  const planos = new Map<string, { pedido: PedidoPosObra; plano: PlanoPosObra; previa?: PreviaPosObra; desenho?: number }>()
+  type PlanoNaMemoria = { pedido: PedidoPosObra; plano: PlanoPosObra; previa?: PreviaPosObra; desenho?: number }
+  const planos = new Map<string, PlanoNaMemoria>()
   /** O último pedido de cada obra que deu erro ("Tentar de novo" no celular). */
   const falhou = new Map<string, PedidoRemoto>()
   const ultimoErro = new Map<string, string>()
@@ -580,8 +583,17 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           if (plano.mexeNaTela && p.posobra.previa && !plano.politica?.bloqueia) await desenharPrevia(ped.obra_id, o)
           // Conta nova pedida pela mudança: o celular passa a mostrar "falta ligar o Fly.io" (se já estiver ligada, some sozinha).
           if (plano.contasNovas?.length) { pedirContas(plano.contasNovas); await publicarNotebook(true) }
+        } else if (etapa === 'continuar_guardado' || etapa === 'descartar_guardado') {
+          const g = await p.posobra.guardado?.(o.pasta).catch(() => null)
+          if (etapa === 'descartar_guardado') { await p.posobra.descartarGuardado?.(o.pasta); planos.delete(ped.obra_id) }
+          else {
+            if (!g) throw new ErroLeigo('Esse pedido não está mais guardado. Conte de novo, por favor.')
+            const plano = await p.posobra.entender(o.pasta, g.pedido)
+            planos.set(ped.obra_id, { pedido: g.pedido, plano })
+            if (plano.mexeNaTela && p.posobra.previa && !plano.politica?.bloqueia) await desenharPrevia(ped.obra_id, o)
+          }
         } else if (etapa === 'fazer') {
-          const pl = planos.get(ped.obra_id)
+          const pl = planos.get(ped.obra_id) ?? (await planoGuardado(ped.obra_id, o.pasta)).pl
           if (!pl) throw new ErroLeigo('O notebook não lembra mais o que você pediu (o Atlas foi reaberto). Peça a mudança de novo, por favor.')
           if (pl.plano.politica?.bloqueia) throw new ErroLeigo('Esse pedido o Atlas não faz. Veja o motivo na mudança pedida.')
           if (!p.licenca) throw new ErroLeigo(ATUALIZE)
@@ -786,14 +798,23 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     await canal.projeto(obraId, vazio(o.nome, 'construindo', { progresso: { feitas: telas.length, total: telas.length, atual: '', telas: telas.map((t) => ({ nome: t.nome.slice(0, 60), pronta: true })) } }), doc && doc.length <= MAX_DOC_CELULAR ? doc : undefined).catch(() => {})
   }
   const printNoVisor = new Map<string, string>()
+  /** Luiz (09/12/2026): o que só estava na memória volta do pedido guardado no disco (o Atlas foi reaberto). */
+  async function planoGuardado(id: string, pasta: string): Promise<{ pl: PlanoNaMemoria | undefined; guardado: PedidoGuardado | null }> {
+    const em = planos.get(id)
+    if (em || !p.posobra?.guardado) return { pl: em, guardado: null }
+    const g = await p.posobra.guardado(pasta).catch(() => null)
+    if (g?.etapa === 'entendido' && g.plano) { const pl: PlanoNaMemoria = { pedido: g.pedido, plano: g.plano }; planos.set(id, pl); return { pl, guardado: null } }
+    return { pl: undefined, guardado: g }
+  }
   async function mudancaDaObra(id: string, pasta: string): Promise<MudancaCelular> {
     const h = await p.posobra!.historico(pasta).catch(() => [])
-    const pl = planos.get(id)
+    const { pl, guardado } = await planoGuardado(id, pasta)
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
       previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: pl.previa.real ? ['Como está hoje', 'Como vai ficar'] : pl.previa.telas.map((t) => t.nome.slice(0, 60)).slice(0, 8), ...(pl.previa.real ? { real: true, resumo: pl.previa.real.resumo.slice(0, 300) } : {}) } : null,
       pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
+      ...(guardado ? { guardado: { texto: guardado.pedido.texto.slice(0, 600), criadoEm: guardado.criadoEm } } : {}),
     }
   }
   /** Obra começada no computador, com telas e sem construção: o celular aprova, batiza e manda construir também. */

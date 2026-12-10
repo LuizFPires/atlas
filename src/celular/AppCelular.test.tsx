@@ -499,6 +499,21 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
   })
 
+  // Luiz (09/12/2026, pedido do Rafael que se perdeu): no celular, o pedido guardado aparece com "Continuar" e "Descartar".
+  test('pedido guardado no celular: aparece em Mudanças com Continuar de onde parou e Descartar', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [], guardado: { texto: 'Bloquear a agenda nos feriados', criadoEm: '2026-12-09T21:40:00.000Z' } } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    const g = await screen.findByRole('group', { name: 'Pedido guardado' })
+    expect(g).toHaveTextContent('Bloquear a agenda nos feriados')
+    await userEvent.click(within(g).getByRole('button', { name: 'Continuar de onde parou' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'continuar_guardado' } })
+    await userEvent.click(within(g).getByRole('button', { name: 'Descartar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'descartar_guardado' } })
+  })
+
   // Luiz (01/12/2026): o desenho de como vai ficar e o "Não ficou assim" também pelo celular.
   test('mudança com desenho: ajustar o desenho, desistir, pode construir; e "Não ficou assim" na que está para conferir', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
@@ -958,3 +973,19 @@ test('cartão da parada no celular: "Depois" guarda numa faixa com o botão para
   await userEvent.click(within(faixa).getByRole('button', { name: 'Resolver agora' }))
   expect(screen.getByRole('region', { name: 'O que a obra precisa' })).toBeInTheDocument()
 })
+
+// Luiz (09/12/2026, 22h27): o app do celular ficou na versão velha (o iPhone volta o app de onde parou, sem recarregar).
+// Voltando depois de 30 min fora, o app recarrega e pega a versão nova.
+test('voltando ao app depois de 30 min fora, ele recarrega para pegar a versão nova; antes disso, não', async () => {
+  const recarregar = vi.fn()
+  render(<AppCelular api={criarApiCelularFixture()} intervalo={20} recarregar={recarregar} />)
+  await screen.findByRole('heading', { name: 'Minhas obras' })
+  const agora = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+  const visivel = (v: 'visible' | 'hidden') => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')) }
+  visivel('hidden'); agora.mockReturnValue(1_000_000 + 10 * 60_000); visivel('visible')
+  expect(recarregar).not.toHaveBeenCalled()
+  visivel('hidden'); agora.mockReturnValue(1_000_000 + 10 * 60_000 + 31 * 60_000); visivel('visible')
+  expect(recarregar).toHaveBeenCalledTimes(1)
+  agora.mockRestore()
+})
+
