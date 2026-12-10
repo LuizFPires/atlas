@@ -193,7 +193,8 @@ function Obras({ estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirPro
   const contas = contasAbertas ?? contasLocal
   const setContas = onContas ?? setContasLocal
   const idsObras = new Set(obras.map((o) => o.id))
-  const projetos = (estado?.projetos ?? []).filter((p) => p.fase !== 'construindo' || !idsObras.has(p.obra_id))
+  // Luiz (10/12/2026): desenho que já virou obra não aparece de novo como projeto (o FIO no ar aparecia a 20%).
+  const projetos = (estado?.projetos ?? []).filter((p) => !idsObras.has(p.obra_id))
   const lista: Record<Aba, Array<{ id: string; nome: string; etapa: string; selo: { texto: string; classe: string }; pct: number; quando: string; abrir: () => void }>> = {
     andamento: [
       ...projetos.map((p) => ({ id: p.obra_id, nome: p.nome || 'Obra nova', etapa: ETAPA_FASE[p.fase], selo: { texto: SELO_FASE[p.fase], classe: ['telas_prontas', 'nomes_prontos', 'pronto_para_construir', 'erro'].includes(p.fase) ? 'cel-selo--vez' : '' }, pct: p.progresso.total ? Math.round((p.progresso.feitas / p.progresso.total) * 20) : 0, quando: `Atualizado às ${hora(p.atualizado_em)}`, abrir: () => onAbrirProjeto(p.obra_id) })),
@@ -224,10 +225,11 @@ function Obras({ estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirPro
           <Icone nome="chevron" style={{ transform: 'rotate(180deg)' }} />
         </button>
         {estado?.notebook?.versaoNova && pedirNotebook && <AtualizarNotebook versao={estado.notebook.versaoNova} pedir={pedirNotebook} />}
-        {contasFaltando(estado?.notebook).length > 0 && (
+        {/* Luiz (10/12/2026, 05h45): a cobrança é ligada quando o dono quiser (no ar sem cobrança vale): não vira aviso aqui. */}
+        {contasFaltando(estado?.notebook).filter((c) => c !== 'pagamento').length > 0 && (
           <button type="button" className="cel-cartao cel-cartao--aviso cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={() => setContas(true)}>
             <span className="cel-bolinha cel-bolinha--aviso"><Icone nome="alerta" /></span>
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}><span className="cel-forte">Contas do notebook</span><span className="cel-sub">{textoContasFaltando(contasFaltando(estado?.notebook))}</span></span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}><span className="cel-forte">Suas contas</span><span className="cel-sub">{textoContasFaltando(contasFaltando(estado?.notebook).filter((c) => c !== 'pagamento'))}</span></span>
           </button>
         )}
         {contas && pedirNotebook && <FolhaContas notebook={estado?.notebook} ligado={!!c?.ligado} pedir={pedirNotebook} onFechar={() => setContas(false)} />}
@@ -870,7 +872,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
         <div className="cel-folha__chat">
           {/* Luiz, 08/12/2026: plano e computadores numa tela do próprio app (sem o site, que não tinha como voltar). */}
           {api.plano ? <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); setTela('plano') }}><span className="cel-bolinha"><Icone nome="computador" /></span><span className="cel-item__txt"><span className="cel-forte">Plano e computadores</span><span className="cel-sub">O que você assinou e onde o Atlas está ligado</span></span></button> : <a className="cel-cartao cel-item" href="/conta"><span className="cel-bolinha"><Icone nome="computador" /></span><span className="cel-item__txt"><span className="cel-forte">Plano e computadores</span><span className="cel-sub">O que você assinou e onde o Atlas está ligado</span></span></a>}
-          <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); irObras(); setContasAbertas(true) }}><span className="cel-bolinha"><Icone nome="cadeado" /></span><span className="cel-item__txt"><span className="cel-forte">Contas do notebook</span><span className="cel-sub">GitHub, Vercel e Supabase</span></span></button>
+          <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); irObras(); setContasAbertas(true) }}><span className="cel-bolinha"><Icone nome="cadeado" /></span><span className="cel-item__txt"><span className="cel-forte">Suas contas</span><span className="cel-sub">GitHub, Vercel e Supabase, ligadas no seu computador</span></span></button>
           {api.nuvem && estado?.nuvem && Object.keys(estado.nuvem).length > 0 && <JeitoNaConta pausada={Object.values(estado.nuvem).some((n) => n.pausada)} acao={async (a) => { await api.nuvem!(a) }} />}
           <CartaoAvisos api={api} />
           <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); api.sair(); faceId.desligar(); setTela('entrar') }}><span className="cel-bolinha cel-bolinha--neutra"><Icone nome="x" /></span><span className="cel-item__txt"><span className="cel-forte">Sair</span><span className="cel-sub">Desligar este celular do Atlas</span></span></button>

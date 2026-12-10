@@ -204,7 +204,7 @@ export interface ApiCelularFixture extends ApiCelular {
   falharPedido(tipo: TipoPedido, mensagem: string): void
 }
 
-export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; idioma?: Idioma; nuvem?: Record<string, LugarDaObra> } = {}): ApiCelularFixture {
+export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; projetos?: Projeto[]; idioma?: Idioma; nuvem?: Record<string, LugarDaObra> } = {}): ApiCelularFixture {
   let logado = opcoes.logado ?? true
   let ligado = opcoes.ligado ?? true
   const pedidos: Array<{ tipo: TipoPedido; obra_id: string; dados: object }> = []
@@ -225,6 +225,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     { id: 'o2', nome: 'Orçamentos rápidos', etapa_atual: { numero: 5, rotulo: 'Tudo pronto' }, total_etapas: 5, percentual: 100, estado: 'pronta', ativa_agora: false, ultima_noticia: 'Obra pronta.', quando: new Date(Date.now() - 3 * 86_400_000).toISOString() },
   ]
   if (opcoes.projetoPronto) projetos.set('c8', { obra_id: 'c8', nome: 'Navalha', fase: 'pronto_para_construir', progresso: { feitas: 6, total: 6, atual: '', telas: [] }, nomes: [], mensagem: '', telas_token: null, atualizado_em: new Date().toISOString() })
+  for (const p of opcoes.projetos ?? []) projetos.set(p.obra_id, structuredClone(p))
   if (opcoes.projetoComErro) projetos.set('c9', { obra_id: 'c9', nome: 'Agenda nova', fase: 'erro', progresso: { feitas: 0, total: 0, atual: '', telas: [] }, nomes: [], mensagem: 'O Claude não respondeu a tempo.', telas_token: null, atualizado_em: new Date().toISOString() })
   const NOMES_TELAS = ['Início', 'Agenda do dia', 'Escolher barbeiro', 'Escolher serviço', 'Novo horário', 'Confirmação']
   const novo = (obra_id: string, nome: string): Projeto => ({ obra_id, nome, fase: 'desenhando', progresso: { feitas: 0, total: NOMES_TELAS.length, atual: NOMES_TELAS[0], telas: NOMES_TELAS.map((n) => ({ nome: n, pronta: false })) }, nomes: [], mensagem: '', telas_token: null, atualizado_em: new Date().toISOString() })
@@ -420,6 +421,13 @@ export function lerNotebook(x: unknown): NotebookCelular | null {
       ...(c.pagamento && typeof c.pagamento === 'object' ? { pagamento: { ligado: (c.pagamento as { ligado?: unknown }).ligado === true, usuario: null, gateway: ['asaas', 'stripe'].includes(String((c.pagamento as { gateway?: unknown }).gateway)) ? (c.pagamento as { gateway: 'asaas' | 'stripe' }).gateway : null, teste: (c.pagamento as { teste?: unknown }).teste === true } } : {}) } : null,
     // Fly.io (29/11/2026): só as contas novas que o Atlas sabe criar.
     pedidas: Array.isArray(o.pedidas) ? [...new Set(o.pedidas.filter((x): x is 'fly' | 'pagamento' => x === 'fly' || x === 'pagamento'))] : [],
+    ...((() => {
+      const por = o.pedidasPor && typeof o.pedidasPor === 'object' ? o.pedidasPor as Record<string, unknown> : null
+      if (!por) return {}
+      const r: Partial<Record<'fly' | 'pagamento', string[]>> = {}
+      for (const c of ['fly', 'pagamento'] as const) { const l = por[c]; if (Array.isArray(l)) r[c] = l.filter((x): x is string => typeof x === 'string').slice(0, 5).map((x) => x.slice(0, 60)) }
+      return { pedidasPor: r }
+    })()),
     login: l && (l.conta === 'github' || l.conta === 'hosp') && typeof l.codigo === 'string' && /^[A-Z0-9-]{4,20}$/.test(l.codigo) ? { conta: l.conta, codigo: l.codigo } : null,
     loginErro: typeof o.loginErro === 'string' ? o.loginErro.slice(0, 200) : null,
     chave: lerChavePublica(o.chave),

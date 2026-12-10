@@ -23,7 +23,7 @@ import type { PonteArquivos } from './ponte-arquivos'
 import type { ObraStatus } from '../web/obras-status'
 import type { PonteTestar } from './ponte-testar'
 import { montarResumoTeste, type ResumoTesteCelular } from './teste-celular'
-import { esquecerContas, lerContasPedidas, pedirContas, type ContaPedida } from './contas-pedidas'
+import { esquecerContas, lerContasPedidas, obrasQuePediram, pedirContas, type ContaPedida } from './contas-pedidas'
 import type { ContaLigavel, PonteLigarContas, SituacaoContas } from './ponte-ligar-contas'
 import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
@@ -116,6 +116,8 @@ export interface NotebookCelular {
   versaoNova?: string | null
   /** Contas novas que uma obra pediu e ainda não estão ligadas (Fly.io, 29/11/2026). Atlas antigo: não manda. */
   pedidas?: ContaPedida[]
+  /** Luiz (10/12/2026): qual obra pediu cada conta ("Cobrança do FIO"). */
+  pedidasPor?: Partial<Record<ContaPedida, string[]>>
   /** Supabase sem chave (03/12/2026): este notebook sabe ligar pelo site + código curto. Atlas antigo: não manda. */
   entrarSupabase?: boolean
   /** O endereço de entrada do Supabase que a pessoa pediu pelo celular (vale 15 minutos). */
@@ -582,7 +584,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           // Mexe na tela: desenha antes, como no computador (Luiz, 01/12/2026).
           if (plano.mexeNaTela && p.posobra.previa && !plano.politica?.bloqueia) await desenharPrevia(ped.obra_id, o)
           // Conta nova pedida pela mudança: o celular passa a mostrar "falta ligar o Fly.io" (se já estiver ligada, some sozinha).
-          if (plano.contasNovas?.length) { pedirContas(plano.contasNovas); await publicarNotebook(true) }
+          if (plano.contasNovas?.length) { pedirContas(plano.contasNovas, o.nome); await publicarNotebook(true) }
         } else if (etapa === 'continuar_guardado' || etapa === 'descartar_guardado') {
           const g = await p.posobra.guardado?.(o.pasta).catch(() => null)
           if (etapa === 'descartar_guardado') { await p.posobra.descartarGuardado?.(o.pasta); planos.delete(ped.obra_id) }
@@ -766,8 +768,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       else {
         const a = await p.noAr.conferirAntes(pasta).catch(() => null)
         aviso = !a ? null
-          : a.precisaRobo && !a.roboLigado ? (pedirContas(['fly']), 'Este sistema tem um robô que mora no Fly.io, e a conta ainda não está ligada. Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.')
-          : a.precisaBanco && !a.contaLigada ? 'Falta ligar o Supabase (o caderno do sistema). Ligue em “Contas do notebook”, aqui no celular, antes de colocar no ar.'
+          : a.precisaRobo && !a.roboLigado ? (pedirContas(['fly'], nome), 'Este sistema tem um robô que mora no Fly.io, e a conta ainda não está ligada. Ligue em “Suas contas”, aqui no celular, antes de colocar no ar.')
+          : a.precisaBanco && !a.contaLigada ? 'Falta ligar o Supabase (o caderno do sistema). Ligue em “Suas contas”, aqui no celular, antes de colocar no ar.'
             : a.precisaBanco && a.bancoNovo && !a.supabasePago && a.bancosAtivos !== null && a.bancosAtivos >= 2 ? `A sua conta grátis do Supabase já tem ${a.bancosAtivos} bancos ativos (o limite é 2). Pause no site do Supabase um projeto que você não usa e volte aqui.` : null
         antes.set(pasta, { em: Date.now(), aviso })
       }
@@ -865,9 +867,10 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const pag = p.contas?.situacaoPagamento ? await p.contas.situacaoPagamento().catch(() => null) : null
     if (pag?.ligado) esquecerContas(['pagamento'])
     const pedidas = lerContasPedidas()
+    const pedidasPor = obrasQuePediram()
     if (supabaseEntrada && (contasCache.s?.supabase?.ligado || Date.now() - supabaseEntrada.desde > 15 * 60_000)) supabaseEntrada = null
     const semChave = !!(p.contas?.supabaseEndereco && p.contas?.supabaseCodigo)
-    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(semChave ? { entrarSupabase: true } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
+    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)

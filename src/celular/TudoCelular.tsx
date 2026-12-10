@@ -1,6 +1,6 @@
 // Tudo que faz a obra andar também pelo celular (Luiz, 28/11/2026: "ele está longe do notebook, a obra parou, ele pode dar
 // sequência por aqui e fazer a coisa progredir"). Cada cartão é o MESMO passo do Atlas no computador, feito de longe:
-//  - Contas do notebook: GitHub e Vercel pelo código (o site abre no celular), Supabase pela chave cifrada para o notebook;
+//  - Suas contas: GitHub e Vercel pelo código (o site abre no celular), Supabase pela chave cifrada para o notebook;
 //  - Trava de uma conta: a ficha do computador, com os sites abertos aqui e "deixar público";
 //  - Ocorrência ("só você pode fazer"): o passo a passo, a chave cifrada, "Já fiz" e "Fazer depois";
 //  - Colocar no ar / publicar a versão nova / corrigir a vistoria;
@@ -48,7 +48,6 @@ function useEnviar(pedir: Pedir, ligado: boolean) {
 /** O Fly.io aparece quando uma obra pediu e ele ainda não está ligado. */
 const flyPedido = (nb: NotebookCelular | null | undefined) => !!nb?.pedidas?.includes('fly') && !nb?.contas?.fly?.ligado
 const pagamentoPedido = (nb: NotebookCelular | null | undefined) => !!nb?.pedidas?.includes('pagamento') && !nb?.contas?.pagamento?.ligado
-/** Faltam contas para a obra (GitHub, Vercel e Supabase, e o Fly.io quando uma obra pediu)? */
 /** Hora de Brasília (hoje) ou data e hora. */
 function horaBrasilia(iso: string): string {
   const d = new Date(iso)
@@ -56,6 +55,7 @@ function horaBrasilia(iso: string): string {
   return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+/** Faltam contas para a obra (GitHub, Vercel e Supabase, e o Fly.io quando uma obra pediu)? */
 export function contasFaltando(nb: NotebookCelular | null | undefined): ('github' | 'hosp' | 'supabase' | 'fly' | 'pagamento')[] {
   if (!nb?.contas) return []
   const de: ('github' | 'hosp' | 'supabase' | 'fly' | 'pagamento')[] = (['github', 'hosp', 'supabase'] as const).filter((c) => !nb.contas![c].ligado)
@@ -64,7 +64,14 @@ export function contasFaltando(nb: NotebookCelular | null | undefined): ('github
   return de
 }
 
-// ── Contas do notebook ──
+// Luiz (10/12/2026): "se é específico da obra FIO, tinha que ser explícito na tela".
+const obrasDe = (nb: NotebookCelular | null | undefined, c: 'fly' | 'pagamento') => {
+  const l = nb?.pedidasPor?.[c] ?? []
+  return l.length ? l.join(' e ') : ''
+}
+const tituloCobranca = (nb: NotebookCelular | null | undefined) => (obrasDe(nb, 'pagamento') ? `Cobrança · ${obrasDe(nb, 'pagamento')}` : 'Cobrança (onde o dinheiro das vendas cai)')
+
+// ── Suas contas ──
 export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: NotebookCelular | null | undefined; ligado: boolean; pedir: Pedir; onFechar: () => void }) {
   const { indo, fazer, avisos, setErro } = useEnviar(pedir, ligado)
   const [chave, setChave] = useState('')
@@ -107,11 +114,11 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
     setChaveFly('')
   }
   return (
-    <div className="cel-folha" role="dialog" aria-label="Contas do notebook">
+    <div className="cel-folha" role="dialog" aria-label="Suas contas">
       <div className="cel-folha__fundo" onClick={onFechar} />
       <div className="cel-folha__in">
         <Alca onFechar={onFechar} />
-        <div className="cel-folha__topo"><span className="cel-rotulo">Contas do notebook</span><button type="button" className="cel-voltar" aria-label="Fechar as contas" onClick={onFechar}>✕</button></div>
+        <div className="cel-folha__topo"><span className="cel-rotulo">Suas contas</span><button type="button" className="cel-voltar" aria-label="Fechar as contas" onClick={onFechar}>✕</button></div>
         <div className="cel-folha__chat">
           {!c && <p className="cel-texto">{ligado ? 'Este notebook ainda não manda as contas para o celular. Atualize o Atlas no computador.' : 'O notebook está desligado. As contas aparecem quando ele ligar.'}</p>}
           {c && (['github', 'hosp'] as const).map((k) => (
@@ -169,10 +176,11 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
             </section>
           )}
           {c && (pagamentoPedido(notebook) || c.pagamento?.ligado) && (
-            <section className="cel-cartao cel-contas__item" aria-label="Pagamento (onde o dinheiro das vendas cai)">
-              <span className="cel-forte">Pagamento (onde o dinheiro das vendas cai)</span>
+            <section className="cel-cartao cel-contas__item" aria-label={tituloCobranca(notebook)}>
+              <span className="cel-forte">{tituloCobranca(notebook)}</span>
+              {!c.pagamento?.ligado && <span className="cel-sub">Ligue quando quiser cobrar os clientes. O sistema funciona sem isso.</span>}
               {c.pagamento?.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada: {c.pagamento.gateway === 'stripe' ? 'Stripe' : 'Asaas'}{c.pagamento.teste ? ' (modo de teste)' : ''}</span> : <>
-                <span className="cel-sub">Uma obra sua cobra online. O dinheiro cai numa conta sua, no seu nome: escolha uma. O Asaas é brasileiro, com Pix (recomendado). 1. Abra o site e crie a conta. 2. Gere a chave (no Asaas: Integrações, Chaves de API; no Stripe: Chave secreta). 3. Cole aqui.</span>
+                <span className="cel-sub">{obrasDe(notebook, 'pagamento') ? `${obrasDe(notebook, 'pagamento')} pode cobrar online.` : 'Uma obra sua cobra online.'} O dinheiro cai numa conta sua, no seu nome: escolha uma. O Asaas é brasileiro, com Pix (recomendado). 1. Abra o site e crie a conta. 2. Gere a chave (no Asaas: Integrações, Chaves de API; no Stripe: Chave secreta). 3. Cole aqui.</span>
                 <a className="cel-botao cel-botao--sec" href={SITE_ASAAS} target="_blank" rel="noopener noreferrer">Abrir o site do Asaas ↗</a>
                 <a className="cel-botao cel-botao--sec" href={SITE_STRIPE} target="_blank" rel="noopener noreferrer">Abrir o site do Stripe ↗</a>
                 <div className="cel-campo"><label htmlFor={idPag} className="cel-rotulo">Chave do pagamento</label><input id={idPag} value={chavePag} onChange={(e) => setChavePag(e.target.value)} autoComplete="off" spellCheck={false} placeholder="$aact_… ou sk_…" /></div>

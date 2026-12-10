@@ -1283,3 +1283,13 @@ tela: Pedir mudança (cartão "Pedido guardado"), celular (Mudanças e gavetas)
 - [x] 6. Espera longa sempre com barra que anda, etapas e relógio: "O Claude está lendo o seu pedido", "Preparando como vai ficar" e a resposta do Claude ("Estou olhando…")
 
 Notas: Luiz, 09/12/2026 22h16 (o pedido do Rafael se perdeu; "gravar o que o usuário pediu… até que o problema seja resolvido"); protótipo F aprovado às 22h23 ("sim"); 22h27 "não está funcionando a opção de descer a gaveta… fica travado"; 22h57: "toda vez que o processamento estiver acontecendo, a gente tem que ter ali uma barra de carregamento". Causa do pedido perdido: até então o Atlas só gravava no "Pode fazer"; antes disso o pedido existia só na tela (e, no celular, na memória do notebook).
+
+## Milestone 113 — Celular: cobrança não vira aviso laranja; desenho que virou obra não repete
+peso: 1
+spec: SPEC.md
+tela: celular (Minhas obras)
+- [x] 1. "Falta ligar o pagamento da obra" sai do aviso laranja de Minhas obras: a cobrança se liga quando o dono quiser (Conta → Contas do notebook)
+- [x] 3. "Contas do notebook" vira "Suas contas" (GitHub, Vercel e Supabase, ligadas no seu computador); a conta pedida por uma obra diz qual: "Cobrança · FIO" com "Ligue quando quiser cobrar os clientes. O sistema funciona sem isso."
+- [x] 2. Desenho feito pelo celular que já virou obra não aparece de novo em "Em andamento" como "Projeto · pronto para construir"
+
+Notas: Luiz, 10/12/2026 05h45 ("Contas do notebook?", print do celular). 05h56: "Achei estranho o nome contas do notebook… se é específico da obra FIO, tinha que ser explícito isso na tela". Segue a decisão de 08/12: no ar sem cobrança e a cobrança ligada depois, quando o dono quiser.
