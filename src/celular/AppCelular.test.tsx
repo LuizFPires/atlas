@@ -499,6 +499,22 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
   })
 
+  // Luiz (10/12/2026, 07h45): pedido feito com o notebook desligado: só aparecia uma frase que sumia. Agora fica à vista.
+  test('pedido de mudança esperando o notebook: aparece em Mudanças com o texto e a hora', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const api = criarApiCelularFixture({ ligado: false, notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await userEvent.click(within(screen.getByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Pedir mudança/ }))
+    const pedir = screen.getByRole('dialog', { name: 'Pedir mudança' })
+    await userEvent.type(within(pedir).getByLabelText('O que você quer mudar'), 'Telas em cinza e castanho')
+    await userEvent.click(within(pedir).getByRole('button', { name: 'Mandar o pedido' }))
+    const esp = await screen.findByRole('group', { name: 'Pedido esperando o notebook' }, { timeout: 2000 })
+    expect(esp).toHaveTextContent('Telas em cinza e castanho')
+    expect(esp).toHaveTextContent('Esperando o notebook ligar')
+  })
+
   // Luiz (09/12/2026, pedido do Rafael que se perdeu): no celular, o pedido guardado aparece com "Continuar" e "Descartar".
   test('pedido guardado no celular: aparece em Mudanças com Continuar de onde parou e Descartar', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
