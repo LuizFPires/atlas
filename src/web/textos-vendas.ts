@@ -6,6 +6,7 @@ import type { Dicionario } from '../i18n/idioma'
 import * as PT from './conteudo'
 
 export type TextosVendas = {
+  entrar: string
   nav: { pronto: string; como: string; testar: string; recebe: string; preco: string; duvidas: string; secoes: string }
   queroOMeu: string
   selo: string
@@ -47,6 +48,7 @@ export type TextosVendas = {
 }
 
 const pt: TextosVendas = {
+  entrar: 'Entrar',
   nav: { pronto: 'Comece pronto', como: 'Como funciona', testar: 'Testar a ideia', recebe: 'O que você recebe', preco: 'Preço', duvidas: 'Dúvidas', secoes: 'Seções' },
   queroOMeu: 'Quero o meu',
   selo: 'APLICATIVOS, SISTEMAS E SITES, FEITOS PELA IA',
@@ -94,6 +96,7 @@ const pt: TextosVendas = {
 }
 
 const en: TextosVendas = {
+  entrar: 'Sign in',
   nav: { pronto: 'Start ready-made', como: 'How it works', testar: 'Test the idea', recebe: 'What you get', preco: 'Pricing', duvidas: 'FAQ', secoes: 'Sections' },
   queroOMeu: 'Get started',
   selo: 'APPS, SYSTEMS AND WEBSITES, BUILT BY AI',

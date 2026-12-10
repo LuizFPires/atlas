@@ -76,6 +76,9 @@ export const DICAS: { icone: NomeIcone; titulo: string; texto: string }[] = [
   { icone: 'pasta', titulo: 'Suas obras ficam numa pasta só.', texto: 'O Atlas criou a pasta Atlas\\Obras e um atalho na Área de Trabalho. Você não precisa mexer em nada lá.' },
 ]
 
+// A página da conta (portal), onde fica “Enviar o acesso de novo”.
+const CONTA_NO_SITE = 'https://atlas-ia.app.br/conta'
+
 interface Props {
   api: AtivacaoTela
   /** "DESKTOP-ZE · Windows 11" */
@@ -150,7 +153,10 @@ function SemBilhete({ mac, en, onColarLink }: { mac: boolean; en: boolean; onCol
           </form>
         </details>
       )}
-      <p className="aviso-email">{en ? 'Lost the email or the link expired (48 hours)? On the Atlas website, open your account and tap “Send access again”.' : 'Não acha o e-mail ou o link venceu (48 horas)? No site do Atlas, entre na sua conta e toque em “Enviar o acesso de novo”.'}</p>
+      <div className="aviso-email">
+        <p>{en ? 'Lost the email or the link expired (48 hours)? Open your account on the website, sign in with your email and tap “Send access again”.' : 'Não acha o e-mail ou o link venceu (48 horas)? Abra a sua conta no site, entre com o seu e-mail e toque em “Enviar o acesso de novo”.'}</p>
+        <a className="at-ativ__conta" href={CONTA_NO_SITE} target="_blank" rel="noopener noreferrer">{en ? 'Open my account on the website ↗' : 'Abrir a minha conta no site ↗'}</a>
+      </div>
     </div>
   )
 }

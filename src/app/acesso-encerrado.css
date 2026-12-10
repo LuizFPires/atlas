@@ -8,3 +8,7 @@
 .at-encerrado__comprar:hover { filter: brightness(1.05); }
 .at-encerrado__comprar:focus-visible { outline: 3px solid #edefea; outline-offset: 3px; }
 .at-encerrado__outro { margin-top: 10px; min-height: 44px; border: none; background: none; color: var(--mute, #b4bbb2); font: 600 15px var(--font-text, inherit); text-decoration: underline; cursor: pointer; }
+
+.at-encerrado__dica { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--mute, #b4bbb2); }
+.at-encerrado__confirma { margin-top: 16px; padding: 16px; border-radius: 14px; border: 1px solid var(--card-b, #333); text-align: left; display: flex; flex-direction: column; }
+.at-encerrado__confirma-tit { margin: 0; font-size: 17px; font-weight: 600; }

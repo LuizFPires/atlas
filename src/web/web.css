@@ -20,6 +20,9 @@
 .v-topo nav { display: flex; gap: 28px; margin-left: 24px; font-size: 15px; color: var(--mute); }
 .v-topo nav a { color: inherit; text-decoration: none; }
 .v-topo .v-acao { margin-left: auto; }
+.v-topo .v-entrar { color: var(--text); font-size: 15px; font-weight: 600; text-decoration: none; padding: 8px 14px; border: 1px solid var(--card-b); border-radius: 999px; white-space: nowrap; }
+.v-topo .v-entrar:hover { border-color: var(--lime); }
+.v-topo .v-entrar + .v-acao { margin-left: 0; }
 .v-logo { display: flex; align-items: center; gap: 10px; }
 
 .v-hero { padding: 48px var(--pad) 64px; display: flex; flex-direction: column; align-items: center; gap: 26px; text-align: center; }

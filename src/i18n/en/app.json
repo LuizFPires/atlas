@@ -5758,5 +5758,15 @@
 "Já já o Atlas mostra aqui o que entendeu.": "Atlas will show here what it understood in a moment.",
 "O notebook está lendo": "The laptop is reading",
 "O pedido está guardado. Quando o notebook ligar, o Atlas lê e mostra aqui o que entendeu. Nada se perde.": "The request is saved. When the laptop turns on, Atlas reads it and shows here what it understood. Nothing is lost.",
-"Pedido esperando o notebook": "Request waiting for the laptop"
+"Pedido esperando o notebook": "Request waiting for the laptop",
+"Já paguei: conferir agora": "I already paid: check now",
+"Já renovaram o meu acesso: conferir agora": "My access was renewed: check now",
+"O pagamento ainda não apareceu.": "The payment hasn't shown up yet.",
+"Ainda aparece vencido.": "It still shows as expired.",
+"O Atlas continua conferindo sozinho a cada 1 minuto: assim que liberar, esta tela sai.": "Atlas keeps checking on its own every minute: as soon as it's released, this screen goes away.",
+"O Atlas confere sozinho a cada 1 minuto.": "Atlas checks on its own every minute.",
+"Trocar o e-mail": "Change the email",
+"Trocar o e-mail deste computador?": "Change the email on this computer?",
+"O Atlas sai deste e-mail e você vai precisar do link do e-mail de instalação para entrar de novo. Se só renovaram o seu acesso, não precisa disso: toque em “Voltar” e depois em “conferir agora”.": "Atlas signs out of this email and you'll need the link from the installation email to sign in again. If your access was only renewed, you don't need this: tap “Back” and then “check now”.",
+"Sim, trocar o e-mail": "Yes, change the email"
 }
