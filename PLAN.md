@@ -1280,5 +1280,6 @@ tela: Pedir mudança (cartão "Pedido guardado"), celular (Mudanças e gavetas)
 - [x] 3. Celular: o pedido não se perde com o Atlas reaberto ("Pode fazer" usa o guardado); o que o Claude não terminou de ler aparece em Mudanças com "Continuar de onde parou" e "Descartar"
 - [x] 4. Gavetas do celular: arrastar a alça para baixo fecha (e tocar nela também)
 - [x] 5. App do celular volta para a versão nova quando aberto depois de 30 min fora
+- [x] 6. Espera longa sempre com barra que anda, etapas e relógio: "O Claude está lendo o seu pedido", "Preparando como vai ficar" e a resposta do Claude ("Estou olhando…")
 
-Notas: Luiz, 09/12/2026 22h16 (o pedido do Rafael se perdeu; "gravar o que o usuário pediu… até que o problema seja resolvido"); protótipo F aprovado às 22h23 ("sim"); 22h27 "não está funcionando a opção de descer a gaveta… fica travado". Causa do pedido perdido: até então o Atlas só gravava no "Pode fazer"; antes disso o pedido existia só na tela (e, no celular, na memória do notebook).
+Notas: Luiz, 09/12/2026 22h16 (o pedido do Rafael se perdeu; "gravar o que o usuário pediu… até que o problema seja resolvido"); protótipo F aprovado às 22h23 ("sim"); 22h27 "não está funcionando a opção de descer a gaveta… fica travado"; 22h57: "toda vez que o processamento estiver acontecendo, a gente tem que ter ali uma barra de carregamento". Causa do pedido perdido: até então o Atlas só gravava no "Pode fazer"; antes disso o pedido existia só na tela (e, no celular, na memória do notebook).
