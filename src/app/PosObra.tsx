@@ -101,6 +101,8 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   const [entendendo, setEntendendo] = useState(false)
   // Luiz (09/12/2026, pedido do Rafael que se perdeu): o pedido fica guardado no computador do "Enviar" até o "Pode fazer".
   const [guardado, setGuardado] = useState<PedidoGuardado | null>(null)
+  // Rafael (10/12/2026): o desenho que ficou sem decisão volta com "Continuar", sem desenhar de novo.
+  const [previaGuardada, setPreviaGuardada] = useState<PreviaPosObra | null>(null)
   // Prévia desenhada (Luiz, 01/12/2026): mudança que mexe na tela é desenhada ANTES de construir.
   const [previa, setPrevia] = useState<PreviaPosObra | null>(null)
   const [desenhando, setDesenhando] = useState(false)
@@ -149,7 +151,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   useEffect(() => {
     vivo.current = true
     posobra.historico(obra.pasta).then((h) => { if (vivo.current) setHistorico(h) }, () => {})
-    posobra.previaPendente?.(obra.pasta).then((p) => { if (vivo.current && p) setPendente(true) }, () => {})
+    posobra.previaPendente?.(obra.pasta).then((p) => { if (vivo.current && p) { setPendente(true); setPreviaGuardada(p) } }, () => {})
     if (!comecarJa) posobra.guardado?.(obra.pasta).then((g) => { if (vivo.current && g) setGuardado(g) }, () => {})
     return () => { vivo.current = false }
   }, [posobra, obra.pasta])
@@ -227,7 +229,8 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     trazerGuardado(g)
     if (g.etapa === 'entendido' && g.plano) {
       setExplicado({ plano: g.plano, pedido: g.pedido })
-      if (g.plano.mexeNaTela && g.pedido.tipo === 'mudar' && posobra.previa) void desenhar(g.pedido, g.plano)
+      if (previaGuardada) { setPrevia(previaGuardada); setNDesenho(1); setPendente(false) }
+      else if (g.plano.mexeNaTela && g.pedido.tipo === 'mudar' && posobra.previa) void desenhar(g.pedido, g.plano)
     } else void enviar(g.pedido)
   }
   const descartarGuardado = async () => {
@@ -337,7 +340,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
       </header>
       <div className="at-pos__col">
         {entendendo && <Trabalhando titulo="O Claude está lendo o seu pedido" segundos={45} etapas={['Ler o seu pedido e os prints', 'Olhar as telas e o código da obra', 'Montar o que vai mudar, em passos']} />}
-        {guardado && !explicado && !entendendo && !feito && (
+        {guardado && !explicado && !entendendo && !feito && !(pendente && guardado.plano) && (
           <section className="at-pos__guardado" aria-label="Pedido guardado">
             <span className="at-pos__rotulo">PEDIDO GUARDADO · {horaGuardado(guardado.criadoEm)}</span>
             <b>{guardado.pedido.texto ? `“${textoDaObra(guardado.pedido.texto, 300)}”` : 'Pedido pelo print'}</b>
@@ -446,7 +449,9 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           </section>
         )}
         {pendente && !previa && (
-          <p className="at-pos__licenca" role="status">Ficou um desenho de mudança sem decisão. Peça a mudança de novo para continuar, ou <button type="button" className="at-pos__nao" onClick={() => void desistir()}>desfaça o desenho</button>.</p>
+          guardado?.plano && !explicado
+            ? <p className="at-pos__licenca at-pos__semdecisao" role="status">Ficou um desenho de mudança sem decisão{guardado.pedido.texto ? `: “${textoDaObra(guardado.pedido.texto, 120)}”` : ''}. <button type="button" className="at-pos__enviar" onClick={() => continuarGuardado(guardado)}>Continuar</button> <button type="button" className="at-pos__nao" onClick={() => { void desistir(); void descartarGuardado() }}>desfazer o desenho</button></p>
+            : <p className="at-pos__licenca" role="status">Ficou um desenho de mudança sem decisão. Peça a mudança de novo para continuar, ou <button type="button" className="at-pos__nao" onClick={() => void desistir()}>desfaça o desenho</button>.</p>
         )}
       </div>
       <aside className="at-pos__lado" aria-label="Pedidos anteriores">

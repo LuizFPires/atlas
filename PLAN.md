@@ -1309,3 +1309,11 @@ tela: celular (obra → Mudanças)
 - [x] 1. Pedido de mudança feito com o notebook desligado aparece em Mudanças: "Esperando o notebook ligar · hora", com o texto e "O pedido está guardado… Nada se perde."; com o notebook ligado, "O notebook está lendo"
 
 Notas: Luiz, 10/12/2026 07h45: "Essa tela mostra um pedido de mudança que fiz pelo celular. Mas nada aconteceu… meu notebook estava desligado". O pedido ficava na fila do servidor (sem prazo de validade), mas o celular só mostrava uma frase que sumia; e o resultado ficava só no celular (com o "Pedido guardado" de 09/12, aparece também no computador).
+
+## Milestone 116 — Desenho sem decisão com "Continuar"
+peso: 1
+spec: SPEC.md
+tela: Pedir mudança
+- [x] 1. "Ficou um desenho de mudança sem decisão" mostra o pedido e "Continuar": volta o que o Claude entendeu e o desenho que já ficou pronto, sem desenhar de novo (e "desfazer o desenho")
+
+Notas: Rafael, 10/12/2026 07h53 (repassado pelo Luiz): "a opção continuar deveria/poderia ser automática, como um clique no botão".
