@@ -1,6 +1,10 @@
+import { linksDoPasso } from './links-do-passo'
 import { useEffect, useRef, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
-import { Botao, Icone } from '../ui'
+import { Botao, Icone, Trabalhando } from '../ui'
+import { GuiaSite } from './GuiaSite'
+import { guiaChaveGateway } from './guias-site'
+import type { PonteNavegador } from './ponte-navegador'
 import type { AvisoEnviado, Ocorrencia as DadosOcorrencia, PonteOcorrencias } from './ponte-ocorrencia'
 import './ocorrencia.css'
 
@@ -15,6 +19,8 @@ interface Props {
   onPedirAjuda?: () => void
   /** Entrega um arquivo à obra (arquivos-do-cliente) e devolve o nome; null se a pessoa desistiu. O kit manda o cliente usar este botão. */
   enviarArquivo?: () => Promise<string | null>
+  /** O navegador dentro do Atlas: na parada da chave de pagamento, o site abre ao lado (10/12/2026). */
+  navegador?: PonteNavegador
 }
 
 const recado = (e: unknown) =>
@@ -25,9 +31,26 @@ const recado = (e: unknown) =>
 /**
  * F11: ocorrência. É o ÚNICO tipo de parada que exige o cliente (nota u11). Passo a passo com prints e aviso no celular e no e-mail.
  * Vale nos DOIS modos da obra: mesmo no automático a obra para aqui e chama o cliente. Tudo o que vem da ocorrência é DADO:
- * entra como texto (o React escapa), sem link, sem imagem de endereço vindo de dado e sem executar nada.
+ * entra como texto (o React escapa), sem link vindo de dado, sem imagem de endereço vindo de dado e sem executar nada.
+ * Os links dos passos saem da lista fixa de links-do-passo.ts: o texto só diz QUAL site, nunca o endereço.
  */
-export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirAjuda, enviarArquivo }: Props) {
+/** O que deu errado na parada da chave, em português de gente. */
+function recadoReceita(e: unknown, r: NonNullable<DadosOcorrencia['receita']>): string {
+  const m = e instanceof Error ? e.message : ''
+  const nome = r.gateway === 'asaas' ? `do Asaas${r.modo === 'teste' ? ' de teste' : ''}` : `da Stripe${r.modo === 'teste' ? ' de teste' : ''}`
+  if (m === 'chave-invalida') return `Isso não é uma chave ${nome}. Confira se copiou a chave inteira (${r.gateway === 'asaas' ? 'começa com $aact_' : r.modo === 'teste' ? 'começa com sk_test_' : 'começa com sk_live_'}) e cole de novo.`
+  if (m === 'segredo-obrigatorio') return 'A conta ligada em "Suas contas" não serve aqui. Cole a chave para o Atlas continuar.'
+  if (m === 'sem-endereco') return 'O seu sistema ainda não tem endereço na internet, então o aviso de pagamento não tem para onde ir. Coloque o sistema no ar e tente de novo.'
+  if (m === 'vercel-variaveis') return 'A Vercel não aceitou agora. Confira se a conta da Vercel está ligada em "Suas contas" e tente de novo.'
+  if (m === 'gateway-aviso') return `O ${r.gateway === 'asaas' ? 'Asaas' : 'Stripe'} não aceitou ligar o aviso de pagamento agora. Tente de novo em instantes.`
+  return 'Não deu certo desta vez. Tente de novo; se repetir, chame o Claude.'
+}
+
+export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirAjuda, enviarArquivo, navegador }: Props) {
+  const [fazendo, setFazendo] = useState(false)
+  const [erroReceita, setErroReceita] = useState('')
+  const [outraChave, setOutraChave] = useState(false)
+  const [tentativa, setTentativa] = useState(0)
   // Eduardo (04/12/2026): o passo mandava "enviar pelo botão Enviar arquivo" e a tela não tinha o botão.
   const [enviadosAgora, setEnviados] = useState<string[]>([])
   const [erroArquivo, setErroArquivo] = useState('')
@@ -105,6 +128,63 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
     )
   }
 
+  // Parada de chave de pagamento (Luiz, 10/12/2026): o site ao lado, a pessoa cola a chave e o Atlas faz o resto, com a barra.
+  if (o.receita) {
+    const r = o.receita
+    const nome = `${r.gateway === 'asaas' ? 'Asaas' : 'Stripe'}${r.modo === 'teste' ? ' (teste)' : ''}`
+    const fazer = async (valor?: string) => {
+      setFazendo(true); setErroReceita('')
+      try { await ocorrencias.resolver(pasta, o.id, valor); onResolvida() } catch (x) { setErroReceita(recadoReceita(x, r)); setTentativa((t) => t + 1) } finally { setFazendo(false) }
+    }
+    if (fazendo) {
+      return (
+        <div className="at-oc at-oc--receita">
+          <Trabalhando titulo="O Atlas está fazendo o resto" segundos={60}
+            etapas={['Pondo a chave no servidor do seu sistema', 'Criando a senha do aviso de pagamento', `Ligando o aviso de pagamento no ${r.gateway === 'asaas' ? 'Asaas' : 'Stripe'}`, 'Avisando a obra para continuar']} />
+        </div>
+      )
+    }
+    const cabecalho = (
+      <div className="at-oc__receita-topo">
+        <span className="at-oc__selo"><Icone nome="relogio" tamanho={14} /> A obra precisa de você · {o.minutos} minutos</span>
+        <h1>{o.titulo}</h1>
+        <p className="at-oc__texto">{o.motivo}</p>
+        {erroReceita && (
+          <div className="at-oc__erro" role="alert">
+            <span>{erroReceita}</span>
+            <button type="button" className="at-oc__link at-oc__link--forte" onClick={() => setErroReceita('')}>Tentar de novo</button>
+          </div>
+        )}
+        <button type="button" className="at-oc__link" onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Fazer depois (a obra segue sem isso)</button>
+      </div>
+    )
+    if (r.jaLigada && !outraChave) {
+      return (
+        <div className="at-oc at-oc--receita">
+          {cabecalho}
+          {!erroReceita && (
+            <div className="at-oc__receita-ja">
+              <p className="at-oc__texto">Você já ligou a conta do {nome} em "Suas contas". O Atlas usa essa mesma conta: põe a chave no servidor do seu sistema e liga o aviso de pagamento.</p>
+              <Botao className="at-oc__btn" onClick={() => void fazer()}>Usar a conta do {nome} que você já ligou</Botao>
+              <button type="button" className="at-oc__link" onClick={() => setOutraChave(true)}>Usar outra chave</button>
+            </div>
+          )}
+        </div>
+      )
+    }
+    return (
+      <div className="at-oc at-oc--receita">
+        {cabecalho}
+        {!erroReceita && (
+          <GuiaSite key={tentativa} guia={guiaChaveGateway(r.gateway, r.modo, { aoLado: true })} navegador={navegador} onFim={() => {}}
+            inicio={tentativa > 0 ? 99 : 0}
+            onAjuda={onPedirAjuda ? () => onPedirAjuda() : undefined}
+            campo={{ rotulo: o.campo?.rotulo ?? `Chave de API do ${nome}`, placeholder: r.gateway === 'asaas' ? '$aact_…' : r.modo === 'teste' ? 'sk_test_…' : 'sk_live_…', enviar: (v) => void fazer(v) }} />
+        )}
+      </div>
+    )
+  }
+
   const precisaChave = !!o.campo
   const concluir = () => {
     if (precisaChave && !chave.trim()) { setErro('Cole a chave no campo ao lado antes de continuar.'); return }
@@ -128,7 +208,8 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
         )}
         {o.passos.length > 0 && <p className="at-oc__texto at-oc__como">Faça um passo de cada vez. Toque no passo quando terminar, e ele fica marcado. No fim, toque no botão grande aqui embaixo.</p>}
         <ol className="at-oc__passos" aria-label="Passo a passo">
-          {o.passos.map((p, i) => {
+          {o.passos.map((p, i, todos) => {
+            const contexto = todos.map((x) => `${x.titulo} ${x.desc ?? ''}`).join(' ')
             const ok = i < feito
             const atual = i === feito
             return (
@@ -143,6 +224,9 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
                     )}
                   </span>
                 </button>
+                {linksDoPasso(`${p.titulo} ${p.desc ?? ''}`, contexto).map((l) => (
+                  <a key={l.href} className="at-oc__site" href={l.href} target="_blank" rel="noopener noreferrer">{l.rotulo} ↗</a>
+                ))}
               </li>
             )
           })}

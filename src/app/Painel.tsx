@@ -228,7 +228,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   }
 
   if (sit === 'precisa-de-voce' && ocorrencias && dispensada !== 'precisa-de-voce') {
-    return <Ocorrencia pasta={obra.pasta} ocorrencias={ocorrencias} onResolvida={() => { void atualizar() }} onAdiada={() => { setDispensada('precisa-de-voce'); void atualizar() }} onPedirAjuda={onPedirAjuda} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
+    return <Ocorrencia pasta={obra.pasta} ocorrencias={ocorrencias} navegador={navegador} onResolvida={() => { void atualizar() }} onAdiada={() => { setDispensada('precisa-de-voce'); void atualizar() }} onPedirAjuda={onPedirAjuda} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
   }
 
   const concluida = sit === 'concluida'

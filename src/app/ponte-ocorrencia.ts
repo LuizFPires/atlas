@@ -32,6 +32,9 @@ export interface Ocorrencia {
   tecnicoInteiro?: string
   /** O que o cliente já mandou por esta parada (nomes), mesmo de antes de fechar o Atlas. */
   arquivosEnviados?: string[]
+  /** Parada de chave de pagamento que o Atlas resolve quase sozinho (10/12/2026; receita-ocorrencia.cjs). `jaLigada`: a conta de
+   *  pagamento ligada em "Contas" serve (mesmo gateway e modo), então nem precisa colar a chave. */
+  receita?: { gateway: 'asaas' | 'stripe'; modo: 'teste' | 'real'; jaLigada: boolean }
 }
 
 export interface AvisoEnviado { celular: boolean; email: boolean }

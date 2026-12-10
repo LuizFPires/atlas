@@ -3,7 +3,7 @@
 import type { IdConta } from './contas-passos'
 
 export type Retangulo = { x: number; y: number; width: number; height: number }
-export type IdGuiaSite = 'registro' | 'stripe' | 'asaas'
+export type IdGuiaSite = 'registro' | 'stripe' | 'asaas' | 'asaas-teste' | 'asaas-conta' | 'stripe-chaves-teste' | 'stripe-chaves'
 export type PaginaNavegador = { conta?: IdConta; guia?: IdGuiaSite; url: string; pronta: boolean }
 
 export interface PonteNavegador {
