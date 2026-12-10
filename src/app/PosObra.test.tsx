@@ -636,3 +636,19 @@ it('enquanto o Claude lê o pedido e enquanto prepara Como vai ficar, aparece a 
   expect(screen.queryByRole('status', { name: 'O Claude está lendo o seu pedido' })).toBeNull()
   soltarDesenho()
 })
+
+// Rafael (10/12/2026, 07h53): "Ficou um desenho de mudança sem decisão" pedia para pedir de novo. Agora tem "Continuar":
+// volta o que o Claude entendeu e o desenho que já ficou pronto, sem desenhar de novo.
+it('desenho sem decisão + pedido guardado: "Continuar" mostra o plano e o desenho que já existe', async () => {
+  const posobra = criarPosObraFixture()
+  const pedido = { tipo: 'mudar' as const, texto: 'Telas em cinza e castanho', prints: [] }
+  const plano = await posobra.entender('obra', pedido)
+  await posobra.previa!('obra', pedido, plano)
+  const previa = vi.spyOn(posobra, 'previa')
+  const { user } = montar({ posobra })
+  const aviso = await screen.findByText(/Ficou um desenho de mudança sem decisão/)
+  await user.click(within(aviso).getByRole('button', { name: 'Continuar' }))
+  expect(await screen.findByRole('region', { name: 'O que o Claude entendeu' })).toBeInTheDocument()
+  expect(previa).not.toHaveBeenCalled()
+  expect(screen.queryByText(/Ficou um desenho de mudança sem decisão/)).toBeNull()
+})

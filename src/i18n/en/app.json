@@ -5751,5 +5751,7 @@
 "O dinheiro cai numa conta sua, no seu nome: escolha uma. O Asaas é brasileiro, com Pix (recomendado). 1. Abra o site e crie a conta. 2. Gere a chave (no Asaas: Integrações, Chaves de API; no Stripe: Chave secreta). 3. Cole aqui.": "The money lands in an account of yours, in your name: pick one. Asaas is Brazilian, with Pix (recommended). 1. Open the site and create the account. 2. Generate the key (in Asaas: Integrations, API Keys; in Stripe: Secret key). 3. Paste it here.",
 "Suas contas": "Your accounts",
 "Uma obra sua cobra online.": "One of your projects charges online.",
-"{0} pode cobrar online.": "{0} can charge online."
+"{0} pode cobrar online.": "{0} can charge online.",
+"Ficou um desenho de mudança sem decisão": "A change drawing was left without a decision",
+"desfazer o desenho": "undo the drawing"
 }

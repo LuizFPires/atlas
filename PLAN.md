@@ -1301,3 +1301,11 @@ tela: Pedidos anteriores (computador) e Mudanças (celular)
 - [x] 1. O nome do pedido tira o começo repetido ("Antes de abrir ao público, falta corrigir:" vira "Antes de abrir: …") e corta na palavra, com reticências; os antigos já gravados cortados viram "Correção antes de abrir · p001"
 
 Notas: Luiz, 10/12/2026 06h48 (print do celular): "Texto estranho nos cards (As…)".
+
+## Milestone 116 — Desenho sem decisão com "Continuar"
+peso: 1
+spec: SPEC.md
+tela: Pedir mudança
+- [x] 1. "Ficou um desenho de mudança sem decisão" mostra o pedido e "Continuar": volta o que o Claude entendeu e o desenho que já ficou pronto, sem desenhar de novo (e "desfazer o desenho")
+
+Notas: Rafael, 10/12/2026 07h53 (repassado pelo Luiz): "a opção continuar deveria/poderia ser automática, como um clique no botão".
