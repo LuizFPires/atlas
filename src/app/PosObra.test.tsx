@@ -652,3 +652,9 @@ it('desenho sem decisão + pedido guardado: "Continuar" mostra o plano e o desen
   expect(previa).not.toHaveBeenCalled()
   expect(screen.queryByText(/Ficou um desenho de mudança sem decisão/)).toBeNull()
 })
+
+// Luiz (10/12/2026 08h59): o microfone do pedido de mudança brilha e pulsa, como o da obra nova.
+it('o microfone do pedido fica em destaque (brilhando e pulsando)', () => {
+  montar()
+  expect(screen.getByRole('button', { name: 'Falar' })).toHaveClass('at-mic--destaque')
+})

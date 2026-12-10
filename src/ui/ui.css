@@ -30,7 +30,12 @@
   0% { box-shadow: 0 0 0 0 rgb(240 90 79 / 0.55); }
   100% { box-shadow: 0 0 0 14px rgb(240 90 79 / 0); }
 }
-@media (prefers-reduced-motion: reduce) { .at-mic--gravando { animation: none; } }
+.at-mic--destaque { background: var(--lime); border-color: var(--lime); color: var(--on-lime); animation: at-mic-brilha 1.8s infinite; }
+@keyframes at-mic-brilha {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lime) 45%, transparent); }
+  50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--lime) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .at-mic--gravando, .at-mic--destaque { animation: none; } }
 
 .at-campo { display: flex; flex-direction: column; gap: 6px; }
 .at-campo-rotulo { font-size: 15px; font-weight: 600; }

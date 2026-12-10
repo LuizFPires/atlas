@@ -354,7 +354,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         )}
         <div className="at-pos__card">
           <div className="at-pos__fala">
-            <Microfone gravando={gravando} onAlternar={alternar} className="at-pos__mic" />
+            <Microfone gravando={gravando} onAlternar={alternar} className="at-pos__mic" destaque />
             <div className="at-pos__fala-txt">
               <label htmlFor="pedido">Aperte e fale, como se contasse para um amigo no restaurante</label>
               <span>Ou escreva, se preferir. O Atlas escreve o que você falar aqui embaixo.</span>
