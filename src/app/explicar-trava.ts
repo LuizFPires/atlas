@@ -226,6 +226,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'sem-pagina': { houve: 'A página de vendas ainda não foi montada.', fazer: 'Toque em Montar a página.' },
   'sem-marcacoes': { houve: 'Não há marcações na página para mandar.', fazer: 'Marque na página o que quer mudar e mande de novo.' },
   'teste-nao-passou': { houve: 'A página de vendas ainda não passou no teste.', fazer: 'Espere o teste terminar ou peça a correção.' },
+  'chave-de-outro-gateway': { houve: 'A chave é de outro serviço de pagamento, não do que esta obra usa.', fazer: 'Pegue a chave no site certo (Asaas ou Stripe, o que a obra pediu) e cole de novo.' },
+  'sem-endereco': { houve: 'O seu sistema ainda não tem endereço na internet, então o aviso de pagamento não tem para onde ir.', fazer: 'Coloque o sistema no ar e tente de novo.' },
   'gateway-aviso': { houve: 'Não consegui cadastrar o aviso de pagamento na sua conta do gateway.', fazer: 'Confira se a chave está inteira e se é a do modo certo, e tente de novo.' },
   'vendas-fechadas': { houve: 'As vendas desta página ainda não foram abertas.', fazer: 'Toque em Aprovar e publicar quando estiver tudo certo.' },
   'sem-painel': { houve: 'O painel do dono ainda não está no ar.', fazer: 'Ele fica pronto junto com a página de vendas.' },

@@ -20,6 +20,8 @@
 // COMO TESTAR (Windows): `node --test app/adaptadores/*.teste.cjs`. Na máquina: abrir uma ocorrência na obra
 // (`node .claude/hooks/ocorrencias.cjs abrir ...` com CLAUDE_PROJECT_DIR=<obra>) e abrir o painel: a tela F11 aparece.
 'use strict'
+const { receitaDe, passosDaReceita, fazerReceita } = require('./receita-ocorrencia.cjs')
+const { chavePagamentoDe } = require('./pagamento-obra.cjs')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -93,7 +95,19 @@ const exigeCliente = (o) => o && o.status === 'aberta' && !tipoDaTrava(o) && !VE
 /**
  * `deps`: { raiz, cofre ({guardar}), canais?: { celular?, email? }, agora? }
  */
-function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }) {
+/** A chave colada ou a de "Contas" serve para esta receita? (mesmo gateway e mesmo modo: teste com teste, de verdade com de verdade) */
+function chaveDaReceita(r, bruta) {
+  const ch = chavePagamentoDe(bruta)
+  return ch && ch.gateway === r.gateway && ch.teste === (r.modo === 'teste') ? ch : null
+}
+
+/**
+ * `receitas` (10/12/2026): parada de chave de pagamento que o Atlas resolve quase sozinho (receita-ocorrencia.cjs).
+ * porNaVercel(pasta, nome, valor), site(pasta), apiPagamento(...) e chaveDeContas() (a chave que a pessoa já ligou em "Contas").
+ */
+function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date(), receitas = null }) {
+  const receitaDaParada = (o) => (receitas ? receitaDe(o) : null)
+  const chaveDeContas = async (r) => { try { const k = await receitas.chaveDeContas(); return k ? chaveDaReceita(r, k) : null } catch { return null } }
   const arquivoLivro = (pasta) => caminhoSeguro(raiz, pasta, 'docs', 'ocorrencias.json')
   const lerLivro = (pasta) => {
     pastaDaObra(raiz, pasta)
@@ -130,8 +144,16 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
       const d = lerLivro(pasta)
       if (!d) return null
       for (const o of d.ocorrencias) if (exigeCliente(o)) {
-        const t = ocorrenciaDoKit(o)
+        let t = ocorrenciaDoKit(o)
         if (!t) continue
+        const r = receitaDaParada(o)
+        if (r) {
+          const nome = r.gateway === 'asaas' ? `Asaas${r.modo === 'teste' ? ' (teste)' : ''}` : `Stripe${r.modo === 'teste' ? ' (teste)' : ''}`
+          const { semPasso: _s, tecnico: _t, tecnicoInteiro: _i, ...resto } = t
+          t = { ...resto, motivo: 'Só um pedaço é seu: pegar a chave no site. O resto o Atlas faz sozinho.', minutos: 3, passos: passosDaReceita(r),
+            campo: { rotulo: `Chave de API do ${nome}`, dica: 'Vai direto para o servidor do seu sistema. O Atlas não guarda cópia.' },
+            receita: { gateway: r.gateway, modo: r.modo, jaLigada: !!(await chaveDeContas(r)) } }
+        }
         // A tela lembra do que o cliente já mandou por esta parada, mesmo depois de fechar o Atlas (04/12/2026).
         const enviados = arquivosDesde(pasta, o.criada_em)
         return enviados.length ? { ...t, arquivosEnviados: enviados } : t
@@ -164,14 +186,24 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
     async resolver(pasta, id, segredo, arquivos) {
       const { o } = achar(pasta, id)
       const temSegredo = segredo !== undefined && segredo !== null && segredo !== ''
-      // Ocorrência com `campo` pede uma chave: sem ela NÃO fecha (senão a linha seguiria sem a credencial).
-      if (!temSegredo && o.campo && str(o.campo.rotulo)) throw new Error('segredo-obrigatorio')
-      if (temSegredo) {
-        // eslint-disable-next-line no-control-regex
-        if (typeof segredo !== 'string' || segredo.length > MAX_SEGREDO || /[\u0000-\u001F\u007F]/.test(segredo)) throw new Error('segredo-invalido')
-        if (!(o.campo && str(o.campo.rotulo))) throw new Error('campo-inexistente')
-        const chave = `oc/${crypto.createHash('sha256').update(pasta).digest('hex').slice(0, 16)}/${id}`
-        await cofre.guardar(chave, segredo) // falha (cofre-indisponivel) => nada é fechado
+      // Receita (10/12/2026): a chave vai SÓ para a Vercel do cliente (não para o cofre) e o Atlas faz o resto. Falhou: nada fecha.
+      const receita = receitaDaParada(o)
+      let notaDaReceita = null
+      if (receita) {
+        const ch = temSegredo ? chaveDaReceita(receita, segredo) : await chaveDeContas(receita)
+        if (!ch) throw new Error(temSegredo ? 'chave-invalida' : 'segredo-obrigatorio')
+        notaDaReceita = await fazerReceita(receita, pasta, ch, receitas)
+      }
+      if (!receita) {
+        // Ocorrência com `campo` pede uma chave: sem ela NÃO fecha (senão a linha seguiria sem a credencial).
+        if (!temSegredo && o.campo && str(o.campo.rotulo)) throw new Error('segredo-obrigatorio')
+        if (temSegredo) {
+          // eslint-disable-next-line no-control-regex
+          if (typeof segredo !== 'string' || segredo.length > MAX_SEGREDO || /[\u0000-\u001F\u007F]/.test(segredo)) throw new Error('segredo-invalido')
+          if (!(o.campo && str(o.campo.rotulo))) throw new Error('campo-inexistente')
+          const chave = `oc/${crypto.createHash('sha256').update(pasta).digest('hex').slice(0, 16)}/${id}`
+          await cofre.guardar(chave, segredo) // falha (cofre-indisponivel) => nada é fechado
+        }
       }
       // Relê logo antes de gravar (a linha pode ter escrito no livro enquanto o cliente resolvia).
       const d = lerLivro(pasta)
@@ -184,7 +216,7 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date() }
       const nomes = (Array.isArray(arquivos) ? arquivos : []).filter((n) => typeof n === 'string')
         // eslint-disable-next-line no-control-regex
         .map((n) => n.replace(/[\u0000-\u001F\u007F]/g, ' ').split(/[\\/]/).pop().trim()).filter((n) => n && n !== '.' && n !== '..' && n.length <= 160).slice(0, 10)
-      atual.nota_final = nomes.length ? `Resolvida pelo cliente no Atlas. O cliente enviou pelo Atlas (pasta arquivos-do-cliente/ da obra): ${nomes.join(', ')}.` : 'Resolvida pelo cliente no Atlas.'
+      atual.nota_final = notaDaReceita ? notaDaReceita : nomes.length ? `Resolvida pelo cliente no Atlas. O cliente enviou pelo Atlas (pasta arquivos-do-cliente/ da obra): ${nomes.join(', ')}.` : 'Resolvida pelo cliente no Atlas.'
       gravarLivro(pasta, d)
     },
 

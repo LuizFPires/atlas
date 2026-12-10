@@ -21,6 +21,10 @@ interface Props {
   /** O Atlas confere sozinho se a parte do cliente já chegou (ex.: a troca no Registro.br). true = terminou. */
   conferirFim?: () => Promise<boolean>
   intervaloMs?: number
+  /** Parada da chave (10/12/2026): no último passo, a pessoa cola aqui e o Atlas faz o resto (no lugar de "Pronto, colei"). */
+  campo?: { rotulo: string; placeholder?: string; enviar: (valor: string) => void }
+  /** Passo em que o guia abre (ex.: voltar direto ao campo da chave depois de um erro). */
+  inicio?: number
 }
 
 const FORA_DO_SITE: Partial<Record<NonNullable<Guia['site']>, DestinoSite>> = { registro: 'registro' }
@@ -30,8 +34,17 @@ const FORA_DO_SITE: Partial<Record<NonNullable<Guia['site']>, DestinoSite>> = { 
  * o que copiar e "Chamar o Claude". À direita, o site de verdade dentro do Atlas (o passo anda sozinho pelo endereço), o QR do
  * iPhone (Apple) ou o botão que abre o site no navegador do computador (Google não deixa entrar dentro de outros apps).
  */
-export function GuiaSite({ guia, navegador, abrirFora, onFim, onVoltar, onAjuda, conferirFim, intervaloMs = 30_000 }: Props) {
-  const [k, setK] = useState(0)
+export function GuiaSite({ guia, navegador, abrirFora, onFim, onVoltar, onAjuda, conferirFim, intervaloMs = 30_000, campo, inicio = 0 }: Props) {
+  const [k, setK] = useState(Math.max(0, Math.min(inicio, guia.passos.length - 1)))
+  const [valor, setValor] = useState('')
+  const [faltaValor, setFaltaValor] = useState(false)
+  const entregar = () => {
+    if (!campo) return
+    const v = valor.trim()
+    if (!v) { setFaltaValor(true); return }
+    setFaltaValor(false)
+    campo.enviar(v)
+  }
   const [url, setUrl] = useState('')
   const [copiado, setCopiado] = useState('')
   const total = guia.passos.length
@@ -84,11 +97,20 @@ export function GuiaSite({ guia, navegador, abrirFora, onFim, onVoltar, onAjuda,
           </ul>
         )}
         {passo.dica && <span className="at-guia__dica">{passo.dica}</span>}
+        {ultimo && campo && (
+          <div className="at-guia__campo">
+            <span aria-hidden="true">{campo.rotulo}</span>
+            <input aria-label={campo.rotulo} value={valor} placeholder={campo.placeholder} autoComplete="off" spellCheck={false} onChange={(x) => { setValor(x.target.value); setFaltaValor(false) }} />
+            {faltaValor && <span className="at-guia__erro" role="alert">Cole a chave primeiro. Ela fica no site, no passo anterior.</span>}
+          </div>
+        )}
         <div className="at-guia__acoes">
           {k > 0 && <button type="button" className="at-guia__sec" onClick={() => setK(k - 1)}>← Anterior</button>}
           {!ultimo
             ? <button type="button" className="at-guia__prim" onClick={() => setK(k + 1)}>Fiz, próximo →</button>
-            : <button type="button" className="at-guia__prim" onClick={onFim}>{guia.fimTexto} →</button>}
+            : campo
+              ? <button type="button" className="at-guia__prim" onClick={entregar}>Colei a chave →</button>
+              : <button type="button" className="at-guia__prim" onClick={onFim}>{guia.fimTexto} →</button>}
         </div>
         {onAjuda && (
           <div className="at-guia__ajuda">

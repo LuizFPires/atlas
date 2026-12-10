@@ -1336,3 +1336,16 @@ tela: Acesso encerrado, Ativação, site
 - [x] 4. Topo do site: "Entrar", que leva à página da conta
 
 Notas: Luiz, 10/12/2026 10h32 (vídeo do Matheus): a cortesia dele foi renovada, mas a tela de "acabou" só conferia a cada 10 minutos e não tinha como conferir na hora. Ele foi parar no começo da instalação e não achou onde entrar na conta no site. Protótipo aprovado pelo Luiz às 10h34.
+
+## Milestone 119 — Parada da chave de pagamento: site ao lado e o Atlas faz o resto
+peso: 2
+spec: SPEC.md
+tela: Ocorrência
+- [x] 1. Parada de chave do Asaas ou da Stripe que vai para a Vercel é reconhecida por regra fixa (receita-ocorrencia.cjs): do texto saem só o gateway, o modo, os nomes das variáveis (formato conferido; VERCEL_/NODE_/VITE_ etc. nunca) e o caminho /api/… do aviso
+- [x] 2. A tela vira 3 passos da pessoa (entrar, gerar a chave, colar), com o site do gateway aberto ao lado dentro do Atlas (guia clique por clique) e o campo da chave no último passo
+- [x] 3. Colou: o Atlas põe a chave na Vercel do cliente, cria a senha do aviso (40 letras e números), liga o aviso de pagamento no gateway e fecha a parada, com barra de progresso. A chave não vai para arquivo, livro nem cofre
+- [x] 4. Conta de pagamento já ligada em "Suas contas" (mesmo gateway e modo): um toque e o Atlas resolve sem colar nada
+- [x] 5. Erros explicados (chave errada, sem endereço no ar, Vercel recusou, gateway recusou), com "Tentar de novo" voltando direto ao campo
+- [x] 6. Paradas de outros serviços: cada passo ganha o botão do site que ele manda abrir (lista fixa em links-do-passo.ts; o texto só diz qual site)
+
+Notas: Luiz, 10/12/2026 16h54 e 16h58 (parada do Asaas do Eduardo): "seria bom se tivesse o link de cada tarefa" e "entregar tudo muito mastigado… abrisse ali o dashboard, as páginas web, na tela ao lado". Protótipo aprovado às 16h59. DECISÕES MINHAS (para o Luiz conferir): (a) as variáveis vão só para Production da Vercel e valem a partir do próximo deploy da obra; (b) o endereço do aviso vem do no-ar.json da obra ou, se ainda não está no ar, de um https://<nome>.vercel.app escrito na parada; (c) nas paradas de outros serviços o botão do site ainda abre no navegador do computador (abrir ao lado fica para quando o Atlas tiver o guia daquele site); (d) no celular a parada mostra os 3 passos e o campo, mas "usar a conta já ligada" por enquanto é só no computador.

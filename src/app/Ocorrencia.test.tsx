@@ -245,3 +245,72 @@ test('a tela lembra dos arquivos já enviados (fechou e abriu o Atlas): o botão
   await user.click(screen.getByRole('button', { name: 'Já enviei o arquivo: continuar' }))
   await waitFor(() => expect(resolver).toHaveBeenCalledWith('agenda', 7, undefined, ['SETOP-2026.xlsx', 'outro.pdf']))
 })
+
+// Luiz (10/12/2026 16h54): cada passo com o link do site que ele manda abrir (endereço da lista fixa).
+test('cada passo ganha o link do site que manda abrir', async () => {
+  const o = ocorrenciaDoKit({
+    id: 11, status: 'aberta', servico: 'Asaas', motivo: 'Falta a chave do Asaas', acao: 'Siga os passos',
+    passos: [
+      { titulo: 'Abra sandbox.asaas.com, vá em Integrações e copie a chave' },
+      { titulo: 'Abra vercel.com, entre no projeto e crie ASAAS_API_KEY' },
+      { titulo: 'Invente uma senha com 40 letras' },
+      { titulo: 'No Asaas, em Integrações e depois Webhooks, crie um' },
+    ],
+  })!
+  montar(abrir(o))
+  const lista = await screen.findByRole('list', { name: 'Passo a passo' })
+  const itens = within(lista).getAllByRole('listitem')
+  expect(within(itens[0]).getByRole('link', { name: /Abrir o Asaas \(teste\)/ })).toHaveAttribute('href', 'https://sandbox.asaas.com')
+  expect(within(itens[1]).getByRole('link', { name: /Abrir a Vercel/ })).toHaveAttribute('target', '_blank')
+  expect(within(itens[2]).queryByRole('link')).toBeNull()
+  expect(within(itens[3]).getByRole('link', { name: /Abrir o Asaas \(teste\)/ })).toBeInTheDocument()
+})
+
+// Luiz (10/12/2026 16h58): parada de chave de pagamento — o site ao lado, a pessoa cola a chave e o Atlas faz o resto.
+describe('parada de chave de pagamento (receita)', () => {
+  const RECEITA: Dados = {
+    id: 21, titulo: 'Asaas: precisa de você', motivo: 'Só um pedaço é seu: pegar a chave no site. O resto o Atlas faz sozinho.', minutos: 3,
+    passos: [{ titulo: 'Entre', desc: '' }, { titulo: 'Gere a chave', desc: '' }, { titulo: 'Cole aqui', desc: '' }],
+    campo: { rotulo: 'Chave de API do Asaas (teste)', dica: 'Vai direto para o servidor do seu sistema.' },
+    receita: { gateway: 'asaas', modo: 'teste', jaLigada: false },
+  }
+
+  test('abre o guia com o site ao lado; colar a chave chama o Atlas, mostra a barra e termina sozinha', async () => {
+    const fx = abrir(RECEITA)
+    const { user, onResolvida } = montar(fx)
+    expect(await screen.findByText(/ASAAS · A CHAVE DE TESTE/)).toBeInTheDocument()
+    expect(screen.getByText(/O resto o Atlas faz sozinho/)).toBeInTheDocument()
+    for (let i = 0; i < 3; i++) await user.click(screen.getByRole('button', { name: 'Fiz, próximo →' }))
+    await user.type(screen.getByLabelText('Chave de API do Asaas (teste)'), '$aact_hmlg_abc')
+    await user.click(screen.getByRole('button', { name: 'Colei a chave →' }))
+    await waitFor(() => expect(onResolvida).toHaveBeenCalled())
+    expect(fx.segredosEntregues).toBe(1)
+  })
+
+  test('mostra a barra enquanto o Atlas faz e o erro com "Tentar de novo" se a chave não servir', async () => {
+    const fx = abrir(RECEITA)
+    let falhar = true
+    const resolver = fx.resolver.bind(fx)
+    fx.resolver = async (...a) => { await new Promise((r) => setTimeout(r, 30)); if (falhar) throw new Error('chave-invalida'); return resolver(...a) }
+    const { user, onResolvida } = montar(fx)
+    await screen.findByText(/ASAAS · A CHAVE DE TESTE/)
+    for (let i = 0; i < 3; i++) await user.click(screen.getByRole('button', { name: 'Fiz, próximo →' }))
+    await user.type(screen.getByLabelText('Chave de API do Asaas (teste)'), '$aact_errada')
+    await user.click(screen.getByRole('button', { name: 'Colei a chave →' }))
+    expect(await screen.findByText('O Atlas está fazendo o resto')).toBeInTheDocument()
+    expect(await screen.findByText(/não é uma chave do Asaas de teste/)).toBeInTheDocument()
+    falhar = false
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await user.type(screen.getByLabelText('Chave de API do Asaas (teste)'), '$aact_hmlg_certa')
+    await user.click(screen.getByRole('button', { name: 'Colei a chave →' }))
+    await waitFor(() => expect(onResolvida).toHaveBeenCalled())
+  })
+
+  test('conta já ligada em "Contas": um toque e o Atlas resolve sem pedir chave', async () => {
+    const fx = abrir({ ...RECEITA, receita: { gateway: 'asaas', modo: 'teste', jaLigada: true } })
+    const { user, onResolvida } = montar(fx)
+    await user.click(await screen.findByRole('button', { name: /Usar a conta do Asaas \(teste\) que você já ligou/ }))
+    await waitFor(() => expect(onResolvida).toHaveBeenCalled())
+    expect(fx.segredosEntregues).toBe(0)
+  })
+})

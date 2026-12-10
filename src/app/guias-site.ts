@@ -224,7 +224,15 @@ export function guiaProducaoGoogle({ appNome, pessoas }: { appNome: string; pess
 }
 
 // ---- M61: a chave do gateway (teste e de verdade). Vai direto para a Vercel do cliente; o Atlas não guarda. -----------------------
-export function guiaChaveGateway(gateway: 'stripe' | 'asaas', modo: 'teste' | 'real'): Guia {
+export function guiaChaveGateway(gateway: 'stripe' | 'asaas', modo: 'teste' | 'real', opcoes: { aoLado?: boolean } = {}): Guia {
+  const g = guiaChaveGatewayFora(gateway, modo)
+  if (!opcoes.aoLado) return g
+  // Parada da chave (Luiz, 10/12/2026): o site abre AO LADO, dentro do Atlas, como nas contas.
+  const site: IdGuiaSite = gateway === 'asaas' ? (modo === 'teste' ? 'asaas-teste' : 'asaas-conta') : (modo === 'teste' ? 'stripe-chaves-teste' : 'stripe-chaves')
+  return { ...g, onde: 'site', site, legenda: `O site ${gateway === 'asaas' ? 'do Asaas' : 'da Stripe'} abre aqui ao lado:` }
+}
+
+function guiaChaveGatewayFora(gateway: 'stripe' | 'asaas', modo: 'teste' | 'real'): Guia {
   const teste = modo === 'teste'
   if (gateway === 'stripe') {
     return {

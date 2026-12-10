@@ -264,3 +264,60 @@ test('depois de o dono publicar pelo Atlas, a parada "entrega em produção trav
   assert.deepEqual(d.ocorrencias.map((x) => x.status), ['resolvida', 'aberta'])
   assert.match(d.ocorrencias[0].nota_final, /no ar/)
 })
+
+// Luiz (10/12/2026 16h58): parada de chave de pagamento vira 3 passos e o Atlas faz o resto (receita-ocorrencia.cjs).
+const PASSOS_EDUARDO = [
+  { titulo: 'Abra sandbox.asaas.com, gere a Chave de API e copie.' },
+  { titulo: 'Abra vercel.com e crie ASAAS_API_KEY com a chave em Production.' },
+  { titulo: 'Invente uma senha com 40 letras e crie ASAAS_WEBHOOK_TOKEN.' },
+  { titulo: 'No Asaas, em Webhooks, crie um com https://orc.vercel.app/api/asaas/webhook e a mesma senha.' },
+]
+function montarReceita({ chaveDeContas = async () => null } = {}) {
+  const raiz = tmp()
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  const vercel = []; const api = []; const guardados = []
+  const o = criarOcorrencias({ raiz, cofre: { guardar: async (c, v) => { guardados.push([c, v]) } }, receitas: {
+    porNaVercel: async (p, n, v) => { vercel.push([p, n, v]) }, site: () => null,
+    apiPagamento: async (...a) => { api.push(a); return {} }, chaveDeContas,
+  } })
+  return { raiz, o, vercel, api, guardados }
+}
+const CHAVE_TESTE = `$aact_hmlg_${'B'.repeat(40)}`
+
+test('receita: a tela mostra 3 passos fixos, o campo da chave e o gateway/modo', async () => {
+  const { raiz, o } = montarReceita()
+  abrir(raiz, { servico: 'Asaas', passos: PASSOS_EDUARDO })
+  const t = await o.ler('obra')
+  assert.equal(t.passos.length, 3)
+  assert.deepEqual(t.receita, { gateway: 'asaas', modo: 'teste', jaLigada: false })
+  assert.match(t.campo.rotulo, /Chave de API do Asaas/)
+})
+
+test('receita: resolver com a chave põe na Vercel, liga o aviso e fecha; a chave não vai ao cofre nem ao livro', async () => {
+  const { raiz, o, vercel, api, guardados } = montarReceita()
+  abrir(raiz, { servico: 'Asaas', passos: PASSOS_EDUARDO })
+  await o.resolver('obra', 1, CHAVE_TESTE)
+  assert.deepEqual(vercel.map((v) => v[1]), ['ASAAS_API_KEY', 'ASAAS_WEBHOOK_TOKEN'])
+  assert.equal(api[0][5].url, 'https://orc.vercel.app/api/asaas/webhook')
+  assert.equal(guardados.length, 0)
+  const txt = fs.readFileSync(livro(raiz), 'utf8')
+  assert.ok(!txt.includes(CHAVE_TESTE))
+  assert.match(txt, /Resolvida pelo Atlas/)
+  assert.equal(await o.ler('obra'), null)
+})
+
+test('receita: chave com formato errado não mexe em nada e a parada continua aberta', async () => {
+  const { raiz, o, vercel } = montarReceita()
+  abrir(raiz, { servico: 'Asaas', passos: PASSOS_EDUARDO })
+  await assert.rejects(o.resolver('obra', 1, 'chave-qualquer'), /chave-invalida/)
+  assert.equal(vercel.length, 0)
+  assert.notEqual(await o.ler('obra'), null)
+})
+
+test('receita: a conta de pagamento já ligada em "Contas" (mesmo gateway e modo) resolve sem colar nada', async () => {
+  const { raiz, o, vercel } = montarReceita({ chaveDeContas: async () => CHAVE_TESTE })
+  abrir(raiz, { servico: 'Asaas', passos: PASSOS_EDUARDO })
+  assert.equal((await o.ler('obra')).receita.jaLigada, true)
+  await o.resolver('obra', 1)
+  assert.equal(vercel[0][2], CHAVE_TESTE)
+})
