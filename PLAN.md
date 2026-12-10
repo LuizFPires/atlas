@@ -1301,3 +1301,11 @@ tela: Pedidos anteriores (computador) e Mudanças (celular)
 - [x] 1. O nome do pedido tira o começo repetido ("Antes de abrir ao público, falta corrigir:" vira "Antes de abrir: …") e corta na palavra, com reticências; os antigos já gravados cortados viram "Correção antes de abrir · p001"
 
 Notas: Luiz, 10/12/2026 06h48 (print do celular): "Texto estranho nos cards (As…)".
+
+## Milestone 115 — Pedido de mudança esperando o notebook fica à vista no celular
+peso: 1
+spec: SPEC.md
+tela: celular (obra → Mudanças)
+- [x] 1. Pedido de mudança feito com o notebook desligado aparece em Mudanças: "Esperando o notebook ligar · hora", com o texto e "O pedido está guardado… Nada se perde."; com o notebook ligado, "O notebook está lendo"
+
+Notas: Luiz, 10/12/2026 07h45: "Essa tela mostra um pedido de mudança que fiz pelo celular. Mas nada aconteceu… meu notebook estava desligado". O pedido ficava na fila do servidor (sem prazo de validade), mas o celular só mostrava uma frase que sumia; e o resultado ficava só no celular (com o "Pedido guardado" de 09/12, aparece também no computador).

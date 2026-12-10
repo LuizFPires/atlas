@@ -271,7 +271,9 @@ export function limparJson(x: unknown, fundo = 0): unknown {
   throw invalido()
 }
 
-const pedidoParaFora = (p: Pedido) => ({ id: p.id, tipo: p.tipo, obra_id: p.obra_id, estado: p.estado, mensagem: p.mensagem, criado_em: p.criado_em.toISOString() })
+// Luiz (10/12/2026, 07h45): pedido de mudança que espera o notebook mostra o texto no celular (é do próprio dono).
+const textoEsperando = (p: Pedido) => (p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && typeof (p.dados as Record<string, unknown>)?.texto === 'string' ? { texto: String((p.dados as Record<string, unknown>).texto).slice(0, 300) } : {})
+const pedidoParaFora = (p: Pedido) => ({ id: p.id, tipo: p.tipo, obra_id: p.obra_id, estado: p.estado, mensagem: p.mensagem, criado_em: p.criado_em.toISOString(), ...textoEsperando(p) })
 const projetoParaFora = (p: ProjetoCelular) => ({ ...p, atualizado_em: p.atualizado_em.toISOString() })
 
 // ── lado do celular (login do Portal) ──

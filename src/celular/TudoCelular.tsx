@@ -13,7 +13,7 @@ import { useVoz } from '../ui'
 import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } from '../app/celular-remoto'
 import { cifrarBytesParaNotebook, cifrarParaNotebook, type Cifra } from '../app/cifra-celular'
 import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
-import type { TipoPedido } from './api'
+import type { PedidoResumo, TipoPedido } from './api'
 import { TEXTO_ANDAMENTO, TEXTO_PROVA } from '../app/ponte-posobra'
 import { Alca } from './Alca'
 
@@ -375,7 +375,7 @@ const SetaVoltar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="n
  * (fazendo agora, prontas para conferir, já no ar), com título curto e de onde o pedido veio. Os botões de cada mudança ficam no
  * detalhe (tocar na mudança); na lista há um só botão principal ("Publicar as N prontas") e o "Pedir mudança".
  */
-export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto }: { mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
+export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto }: { esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState(false)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
@@ -460,6 +460,13 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto
           </div>
         )}
       </>}
+      {esperando.map((e) => (
+        <div key={e.id} className="cel-mud__guardado" role="group" aria-label="Pedido esperando o notebook">
+          <span className="cel-rotulo">{ligado ? 'O notebook está lendo' : 'Esperando o notebook ligar'}{horaBrasilia(e.criado_em) ? ` · ${horaBrasilia(e.criado_em)}` : ''}</span>
+          <b>“{e.texto}”</b>
+          <span className="cel-sub">{ligado ? 'Já já o Atlas mostra aqui o que entendeu.' : 'O pedido está guardado. Quando o notebook ligar, o Atlas lê e mostra aqui o que entendeu. Nada se perde.'}</span>
+        </div>
+      ))}
       {!pl && mudanca?.guardado && (
         <div className="cel-mud__guardado" role="group" aria-label="Pedido guardado">
           <span className="cel-rotulo">Pedido guardado{horaBrasilia(mudanca.guardado.criadoEm) ? ` · ${horaBrasilia(mudanca.guardado.criadoEm)}` : ''}</span>

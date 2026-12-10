@@ -36,6 +36,14 @@ describe('celular → pedidos', () => {
     // Entregue: não vem de novo na batida seguinte.
     expect((await (await pc('/celular/sinal')).json()).pedidos).toEqual([])
   })
+  // Luiz (10/12/2026, 07h45): o pedido de mudança que espera o notebook volta para o celular com o texto (é do próprio dono).
+  it('mudança esperando o notebook: o estado do celular traz o texto do pedido', async () => {
+    const { cel } = await preparar()
+    await cel('/portal/celular/pedido', { tipo: 'mudanca', obra_id: 'c0123456789abcdef', dados: { etapa: 'entender', texto: 'Telas em cinza e castanho' } })
+    const est = await (await cel('/portal/celular')).json()
+    expect(est.pedidos[0]).toEqual(expect.objectContaining({ tipo: 'mudanca', estado: 'pendente', texto: 'Telas em cinza e castanho' }))
+  })
+
   it('sem login, licença de outro ou tipo/dados inválidos: recusa e nada entra na fila', async () => {
     const { canal, cel, obraNova } = await preparar()
     expect((await cel('/portal/celular/pedido', obraNova(), '')).status).toBe(401)
