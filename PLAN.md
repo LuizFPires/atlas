@@ -1289,6 +1289,7 @@ peso: 1
 spec: SPEC.md
 tela: celular (Minhas obras)
 - [x] 1. "Falta ligar o pagamento da obra" sai do aviso laranja de Minhas obras: a cobrança se liga quando o dono quiser (Conta → Contas do notebook)
+- [x] 3. "Contas do notebook" vira "Suas contas" (GitHub, Vercel e Supabase, ligadas no seu computador); a conta pedida por uma obra diz qual: "Cobrança · FIO" com "Ligue quando quiser cobrar os clientes. O sistema funciona sem isso."
 - [x] 2. Desenho feito pelo celular que já virou obra não aparece de novo em "Em andamento" como "Projeto · pronto para construir"
 
-Notas: Luiz, 10/12/2026 05h45 ("Contas do notebook?", print do celular). Segue a decisão de 08/12: no ar sem cobrança e a cobrança ligada depois, quando o dono quiser.
+Notas: Luiz, 10/12/2026 05h45 ("Contas do notebook?", print do celular). 05h56: "Achei estranho o nome contas do notebook… se é específico da obra FIO, tinha que ser explícito isso na tela". Segue a decisão de 08/12: no ar sem cobrança e a cobrança ligada depois, quando o dono quiser.

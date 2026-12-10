@@ -249,8 +249,8 @@ test('Conta: plano e computadores, contas do notebook, avisos neste celular e Sa
   const folha = screen.getByRole('dialog', { name: 'Conta' })
   expect(within(folha).getByRole('link', { name: /Plano e computadores/ })).toHaveAttribute('href', '/conta')
   expect(within(folha).getByRole('region', { name: 'Avisos da obra neste celular' })).toBeInTheDocument()
-  await userEvent.click(within(folha).getByRole('button', { name: /Contas do notebook/ }))
-  expect(screen.getByRole('dialog', { name: 'Contas do notebook' })).toBeInTheDocument()
+  await userEvent.click(within(folha).getByRole('button', { name: /Suas contas/ }))
+  expect(screen.getByRole('dialog', { name: 'Suas contas' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Fechar as contas' }))
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Conta' }))
   await userEvent.click(within(screen.getByRole('dialog', { name: 'Conta' })).getByRole('button', { name: /Sair/ }))
@@ -381,8 +381,8 @@ describe('tudo pelo celular', () => {
   test('contas: Supabase sem chave pelo celular (entrar no site, digitar o código); notebook antigo continua com a chave', async () => {
     const api = criarApiCelularFixture({ notebook: await nb({ entrarSupabase: true }) })
     const { unmount } = render(<AppCelular api={api} intervalo={20} />)
-    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
-    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
+    const folha = screen.getByRole('dialog', { name: 'Suas contas' })
     expect(within(folha).queryByLabelText('Chave do Supabase')).not.toBeInTheDocument()
     await userEvent.click(within(folha).getByRole('button', { name: 'Ligar o Supabase' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'chave_conta', obra_id: '_notebook', dados: { conta: 'supabase', etapa: 'entrar' } })
@@ -390,8 +390,8 @@ describe('tudo pelo celular', () => {
     const URL_ENTRAR = 'https://supabase.com/dashboard/cli/login?session_id=11111111-2222-4333-8444-555555555555&token_name=atlas_x_1&public_key=04ab'
     const api2 = criarApiCelularFixture({ notebook: await nb({ entrarSupabase: true, supabase: { url: URL_ENTRAR } }) })
     render(<AppCelular api={api2} intervalo={20} />)
-    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
-    const f2 = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
+    const f2 = screen.getByRole('dialog', { name: 'Suas contas' })
     expect(within(f2).getByRole('link', { name: /Entrar no Supabase/ })).toHaveAttribute('href', URL_ENTRAR)
     await userEvent.type(within(f2).getByLabelText('Código do Supabase'), 'ab12cd34')
     await userEvent.click(within(f2).getByRole('button', { name: 'Mandar o código' }))
@@ -401,8 +401,8 @@ describe('tudo pelo celular', () => {
   test('contas: o celular liga o GitHub pelo código e manda a chave do Supabase trancada (o servidor não vê a chave)', async () => {
     const api = criarApiCelularFixture({ notebook: await nb() })
     render(<AppCelular api={api} intervalo={20} />)
-    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
-    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
+    const folha = screen.getByRole('dialog', { name: 'Suas contas' })
     await userEvent.click(within(folha).getByRole('button', { name: 'Ligar o GitHub' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'ligar_conta', obra_id: '_notebook', dados: { conta: 'github' } })
     await userEvent.type(within(folha).getByLabelText('Chave do Supabase'), 'sbp_' + 'a'.repeat(40))
@@ -416,8 +416,8 @@ describe('tudo pelo celular', () => {
   test('contas: com o login começado, o código aparece grande com o site oficial para confirmar', async () => {
     const api = criarApiCelularFixture({ notebook: await nb({ login: { conta: 'github', codigo: '4F2A-9C1B' } }) })
     render(<AppCelular api={api} intervalo={20} />)
-    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
-    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
+    const folha = screen.getByRole('dialog', { name: 'Suas contas' })
     expect(within(folha).getByLabelText('Código: 4F2A-9C1B')).toBeInTheDocument()
     expect(within(folha).getAllByRole('link', { name: /Abrir o site/ })[0]).toHaveAttribute('href', 'https://github.com/login/device')
   })
@@ -755,7 +755,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Ligar o GitHub pelo celular' }))
-    expect(screen.getByRole('dialog', { name: 'Contas do notebook' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Suas contas' })).toBeInTheDocument()
   })
 
   test('aprovar pelo celular: avisa das contas que faltam e manda construir com a tampa ajustada', async () => {
@@ -764,7 +764,7 @@ describe('tudo pelo celular', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Navalha/ }))
     expect(await screen.findByText('Falta ligar 2 contas')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Ligar as contas pelo celular' }))
-    expect(screen.getByRole('dialog', { name: 'Contas do notebook' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Suas contas' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Fechar as contas' }))
     expect(screen.getByRole('checkbox', { name: /Trabalhar com a tampa fechada/ })).toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: 'Deixar o Atlas construir' }))
@@ -824,8 +824,8 @@ test('chave só vai com o notebook ligado (a fechadura dele muda quando o Atlas 
   const notebook: NotebookCelular = { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: false, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: null }
   const api = criarApiCelularFixture({ ligado: false, notebook })
   render(<AppCelular api={api} intervalo={20} />)
-  await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
-  const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+  await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
+  const folha = screen.getByRole('dialog', { name: 'Suas contas' })
   await userEvent.type(within(folha).getByLabelText('Chave do Supabase'), 'sbp_' + 'a'.repeat(40))
   expect(within(folha).getByRole('button', { name: 'Mandar a chave para o notebook' })).toBeDisabled()
   expect(within(folha).getByText(/O notebook está desligado/)).toBeInTheDocument()
@@ -852,11 +852,11 @@ describe('Fly.io pelo celular', () => {
     const par = await criarChaveDoNotebook()
     return { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: true, usuario: null }, fly: { ligado: false, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: false, pedidas: ['fly'], ...extra }
   }
-  test('a obra pediu o Fly.io: aparece em Contas do notebook e a chave vai trancada', async () => {
+  test('a obra pediu o Fly.io: aparece em Suas contas e a chave vai trancada', async () => {
     const api = criarApiCelularFixture({ notebook: await nbFly() })
     render(<AppCelular api={api} intervalo={20} />)
-    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
-    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
+    const folha = screen.getByRole('dialog', { name: 'Suas contas' })
     expect(within(folha).getByRole('link', { name: /Abrir o site do Fly\.io/ })).toHaveAttribute('href', 'https://fly.io/app/sign-up')
     expect(within(folha).getByText(/US\$ 5 de uso por mês/)).toBeInTheDocument()
     await userEvent.type(within(folha).getByLabelText('Chave do Fly.io'), 'FlyV1 fm2_' + 'a'.repeat(60))
@@ -869,7 +869,7 @@ describe('Fly.io pelo celular', () => {
   test('nenhuma obra pediu o Fly.io: ele não aparece', async () => {
     const api = criarApiCelularFixture({ notebook: await nbFly({ pedidas: [], contas: { github: { ligado: false, usuario: null }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: true, usuario: null }, fly: { ligado: false, usuario: null } } }) })
     render(<AppCelular api={api} intervalo={20} />)
-    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
     expect(screen.queryByText(/Fly\.io/)).not.toBeInTheDocument()
   })
 })
@@ -883,18 +883,20 @@ test('lerNotebook: passa o Fly.io e as contas pedidas (só nomes conhecidos)', (
 
 // Pagamento da obra pelo celular (30/11/2026): a chave do Asaas ou do Stripe vai trancada para o notebook.
 describe('conta do pagamento pelo celular', () => {
-  test('a obra cobra: "Contas do notebook" mostra os dois sites e manda a chave trancada', async () => {
+  test('a obra cobra: "Suas contas" mostra os dois sites e manda a chave trancada', async () => {
     const par = await criarChaveDoNotebook()
-    const nb: NotebookCelular = { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: true, usuario: null }, pagamento: { ligado: false, usuario: null, gateway: null, teste: false } }, login: null, loginErro: null, chave: par.publica, tampa: false, pedidas: ['pagamento'] }
+    const nb: NotebookCelular = { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: true, usuario: null }, pagamento: { ligado: false, usuario: null, gateway: null, teste: false } }, login: null, loginErro: null, chave: par.publica, tampa: false, pedidas: ['pagamento'], pedidasPor: { pagamento: ['FIO'] } }
     const api = criarApiCelularFixture({ notebook: nb })
     render(<AppCelular api={api} intervalo={20} />)
-    // Luiz (10/12/2026, 05h45, "Contas do notebook?"): a cobrança é ligada quando o dono quiser (no ar sem cobrança vale);
-    // ela não vira aviso laranja em Minhas obras. Fica em Conta → Contas do notebook.
+    // Luiz (10/12/2026, 05h45, "Suas contas?"): a cobrança é ligada quando o dono quiser (no ar sem cobrança vale);
+    // ela não vira aviso laranja em Minhas obras. Fica em Conta → Suas contas.
     await screen.findByRole('heading', { name: 'Minhas obras' })
     expect(screen.queryByRole('button', { name: /Falta ligar o pagamento/ })).not.toBeInTheDocument()
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Conta' }))
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Conta' })).getByRole('button', { name: /Contas do notebook/ }))
-    const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Conta' })).getByRole('button', { name: /Suas contas/ }))
+    const folha = screen.getByRole('dialog', { name: 'Suas contas' })
+    // Luiz (10/12/2026): a cobrança é de uma obra: o nome dela aparece.
+    expect(within(folha).getByRole('region', { name: 'Cobrança · FIO' })).toHaveTextContent('FIO pode cobrar online')
     expect(within(folha).getByRole('link', { name: /Abrir o site do Asaas/ })).toHaveAttribute('href', 'https://www.asaas.com/onboarding/createAccount')
     expect(within(folha).getByRole('link', { name: /Abrir o site do Stripe/ })).toHaveAttribute('href', 'https://dashboard.stripe.com/register')
     await userEvent.type(within(folha).getByLabelText('Chave do pagamento'), '$aact_prod_' + 'a'.repeat(60))

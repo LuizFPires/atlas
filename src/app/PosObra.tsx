@@ -209,7 +209,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         const falta: ContaNova[] = []
         for (const c of p.contasNovas) if (!(await (contaLigada?.(c) ?? Promise.resolve(false)).catch(() => false))) falta.push(c)
         if (id !== reqId.current || !vivo.current) return
-        if (falta.length) { pedirContas(falta); setFaltaConta(falta) }
+        if (falta.length) { pedirContas(falta, obra.nome); setFaltaConta(falta) }
       }
     } catch (x) {
       if (id !== reqId.current) return

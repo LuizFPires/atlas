@@ -99,7 +99,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
     void noAr.estado(obra.pasta).then((e) => { if (vivo.current) setEstado(e) }, () => {})
     void noAr.sugerir(obra.pasta, obra.nome, extra).then((s) => { if (!vivo.current) return; setLivres(s.livres); if (s.nome) { setNome(s.nome); setDigitado(s.nome) } }, () => {})
     void noAr.conferirAntes?.(obra.pasta).then((a) => {
-      if (a.precisaRobo && !a.roboLigado) pedirContas(['fly'])
+      if (a.precisaRobo && !a.roboLigado) pedirContas(['fly'], obra.nome)
       if (vivo.current) setAntes(a)
     }, () => {})
     return () => { vivo.current = false }

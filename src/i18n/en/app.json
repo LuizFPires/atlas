@@ -5741,5 +5741,15 @@
 "Olhar a obra: código, diário e erros": "Look at the project: code, log and errors",
 "Olhar as telas e o código da obra": "Look at the project's screens and code",
 "Preparando como vai ficar": "Preparing how it will look",
-"Tirar o print de como vai ficar": "Take a screenshot of how it will look"
+"Tirar o print de como vai ficar": "Take a screenshot of how it will look",
+"Cobrança (onde o dinheiro das vendas cai)": "Billing (where sales money lands)",
+"Cobrança · {0}": "Billing · {0}",
+"Este sistema tem um robô que mora no Fly.io, e a conta ainda não está ligada. Ligue em “Suas contas”, aqui no celular, antes de colocar no ar.": "This system has a robot that lives on Fly.io, and the account isn't connected yet. Connect it in “Your accounts”, here on the phone, before going live.",
+"Falta ligar o Supabase (o caderno do sistema). Ligue em “Suas contas”, aqui no celular, antes de colocar no ar.": "Supabase (the system's notebook) still needs connecting. Connect it in “Your accounts”, here on the phone, before going live.",
+"GitHub, Vercel e Supabase, ligadas no seu computador": "GitHub, Vercel and Supabase, connected on your computer",
+"Ligue quando quiser cobrar os clientes. O sistema funciona sem isso.": "Turn it on when you want to charge customers. The system works without it.",
+"O dinheiro cai numa conta sua, no seu nome: escolha uma. O Asaas é brasileiro, com Pix (recomendado). 1. Abra o site e crie a conta. 2. Gere a chave (no Asaas: Integrações, Chaves de API; no Stripe: Chave secreta). 3. Cole aqui.": "The money lands in an account of yours, in your name: pick one. Asaas is Brazilian, with Pix (recommended). 1. Open the site and create the account. 2. Generate the key (in Asaas: Integrations, API Keys; in Stripe: Secret key). 3. Paste it here.",
+"Suas contas": "Your accounts",
+"Uma obra sua cobra online.": "One of your projects charges online.",
+"{0} pode cobrar online.": "{0} can charge online."
 }

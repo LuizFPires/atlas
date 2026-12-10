@@ -421,6 +421,13 @@ export function lerNotebook(x: unknown): NotebookCelular | null {
       ...(c.pagamento && typeof c.pagamento === 'object' ? { pagamento: { ligado: (c.pagamento as { ligado?: unknown }).ligado === true, usuario: null, gateway: ['asaas', 'stripe'].includes(String((c.pagamento as { gateway?: unknown }).gateway)) ? (c.pagamento as { gateway: 'asaas' | 'stripe' }).gateway : null, teste: (c.pagamento as { teste?: unknown }).teste === true } } : {}) } : null,
     // Fly.io (29/11/2026): só as contas novas que o Atlas sabe criar.
     pedidas: Array.isArray(o.pedidas) ? [...new Set(o.pedidas.filter((x): x is 'fly' | 'pagamento' => x === 'fly' || x === 'pagamento'))] : [],
+    ...((() => {
+      const por = o.pedidasPor && typeof o.pedidasPor === 'object' ? o.pedidasPor as Record<string, unknown> : null
+      if (!por) return {}
+      const r: Partial<Record<'fly' | 'pagamento', string[]>> = {}
+      for (const c of ['fly', 'pagamento'] as const) { const l = por[c]; if (Array.isArray(l)) r[c] = l.filter((x): x is string => typeof x === 'string').slice(0, 5).map((x) => x.slice(0, 60)) }
+      return { pedidasPor: r }
+    })()),
     login: l && (l.conta === 'github' || l.conta === 'hosp') && typeof l.codigo === 'string' && /^[A-Z0-9-]{4,20}$/.test(l.codigo) ? { conta: l.conta, codigo: l.codigo } : null,
     loginErro: typeof o.loginErro === 'string' ? o.loginErro.slice(0, 200) : null,
     chave: lerChavePublica(o.chave),
