@@ -33,6 +33,28 @@ const { caminhoSeguro, criarArquivoExclusivo } = require('../seguro.cjs')
 const { pastaDaObra, gravarAtomico, lerTexto, lerJson } = require('./obra-fs.cjs')
 const { validarPlanObra } = require('./plan-md.cjs')
 const { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, umaLinha, comoDado, extrairJson, garantirSubpasta } = require('./projeto-comum.cjs')
+
+// Luiz (10/12/2026, 06h48): os cards diziam "Antes de abrir ao público, falta corrigir: As…" (iguais e cortados no meio).
+// O nome tira o começo que se repete e corta na palavra, com reticências.
+const RE_ANTES_DE_ABRIR = /^antes de abrir ao p[uú]blico, falta corrigir:\s*/i
+function cortarNaPalavra(t, max) {
+  t = String(t || '').trim()
+  if (t.length <= max) return t
+  const corte = t.slice(0, max - 1)
+  const espaco = corte.lastIndexOf(' ')
+  return (espaco > max * 0.5 ? corte.slice(0, espaco) : corte).replace(/[\s,.;:–-]+$/, '') + '…'
+}
+function nomeDoPedido(texto, vazio) {
+  const t = umaLinha(texto, 200)
+  if (!t) return vazio
+  return RE_ANTES_DE_ABRIR.test(t) ? cortarNaPalavra(`Antes de abrir: ${t.replace(RE_ANTES_DE_ABRIR, '')}`, 46) : cortarNaPalavra(t, 46)
+}
+/** Nome para mostrar, também nos pedidos antigos já gravados cortados ("…falta corrigir: As"). */
+function nomeParaMostrar(h) {
+  const n = String((h && h.nome) || '')
+  if (RE_ANTES_DE_ABRIR.test(n)) { const resto = n.replace(RE_ANTES_DE_ABRIR, '').trim(); return resto.length >= 12 ? cortarNaPalavra(`Antes de abrir: ${resto}`, 46) : `Correção antes de abrir · ${h.id}` }
+  return umaLinha(n, 50, 'Pedido')
+}
 const { REGRA_POLITICA, politicaDoJson } = require('./politica.cjs')
 
 const TIPOS = ['mudar', 'quebrou']
@@ -593,7 +615,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         try { gravarAtomico(arquivoPlan, planAntes) } catch { /* melhor esforço */ }
         throw e
       }
-      const nome = nomeDado || umaLinha(p.texto, 40) || 'Mudança pelo print'
+      const nome = nomeDado || nomeDoPedido(p.texto, 'Mudança pelo print')
       gravarHistorico(pasta, [...hist, { id, nome: revisao ? 'Revisão geral' : nome, ...(revisao ? { revisao: true } : {}), ...(pl.titulo ? { titulo: pl.titulo } : {}), origem: origemDoPedido({ correcao, nome }, p.texto), criadoEm: agora().toISOString(), minutos: pl.minutos, status: 'em-andamento', milestone: n, ...(correcao ? { correcao: true } : {}), ...(ajusteDe ? { ajusteDe } : {}), ...(desenho ? (desenho.real ? { previaReal: desenho.real.pasta } : { desenho: desenho.versao, telasDesenho: desenho.telas || [] }) : {}) }])
       if (aprovado) { try { fs.rmSync(arquivoPrevia(pasta), { force: true }) } catch { /* a planta já está certa */ } }
       return { id, nome }
@@ -669,7 +691,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         garantirSubpasta(raiz, pasta, 'posobra')
         gravarAtomico(arquivoFila(pasta), JSON.stringify([...fila, { pedido: p, plano: pl, correcao, ...(revisao ? { revisao: true } : {}), ...(desenho ? { desenho } : {}), criadoEm: agora().toISOString() }]) + '\n')
         apagarGuardado(pasta, p.texto)
-        return { id: '', nome: revisao ? 'Revisão geral' : (umaLinha(p.texto, 40) || (correcao ? 'Correção' : 'Mudança')), naFila: true }
+        return { id: '', nome: revisao ? 'Revisão geral' : nomeDoPedido(p.texto, correcao ? 'Correção' : 'Mudança'), naFila: true }
       }
     },
 
@@ -788,7 +810,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         const falta = andando && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0
         const arq = doArquivo(pasta, h.id)
         return {
-          id: h.id, nome: umaLinha(h.nome, 40, 'Pedido'),
+          id: h.id, nome: nomeParaMostrar(h),
           data: andando ? `${dataCurta(h.criadoEm)} · ${h.id === atual ? 'sendo feita' : 'na fila'}`
             : status === 'cancelada' || status === 'descartada' ? `${dataCurta(h.criadoEm)} · ${status}`
               : `${dataCurta(h.criadoEm)} · ${Number(h.minutos) || 20} min`,
@@ -821,7 +843,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       // Os pedidos feitos com a obra trabalhando esperam em posobra/fila.json e NÃO apareciam na lista: o cliente pedia e a
       // mudança "sumia" até a linha parar. Agora entram na lista, no fim da fila.
       const esperando = lerFila(pasta).map((f) => ({
-        id: idDaFila(f), nome: umaLinha(f.pedido && f.pedido.texto, 40, f.correcao ? 'Correção' : 'Mudança'),
+        id: idDaFila(f), nome: nomeDoPedido(f.pedido && f.pedido.texto, f.correcao ? 'Correção' : 'Mudança'),
         data: `${dataCurta(f.criadoEm || agora().toISOString())} · na fila`, status: 'em-andamento', fila: 'fila', podeCancelar: true, podeDescartar: false,
         ...(f.pedido && typeof f.pedido.texto === 'string' ? { texto: umaLinha(f.pedido.texto, 600) } : {}),
         titulo: umaLinha(f.plano && f.plano.titulo, 60) || tituloDoPedido(f.pedido && f.pedido.texto) || 'Mudança',
@@ -1038,7 +1060,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         const minutos = (ms) => (Number.isFinite(ms) && ms >= 0 ? Math.max(1, Math.round(ms / 60_000)) : null)
         const andando = status === 'em-andamento'
         return {
-          numero: i + 1, id: h.id, nome: umaLinha(h.nome, 40, 'Pedido'),
+          numero: i + 1, id: h.id, nome: nomeParaMostrar(h),
           pedidaEm: Number.isFinite(criado) ? new Date(criado).toISOString() : null,
           status,
           pct: andando ? pctEmAndamento(pasta, h, agoraMs) : 100,

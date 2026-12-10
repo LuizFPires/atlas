@@ -1293,3 +1293,11 @@ tela: celular (Minhas obras)
 - [x] 2. Desenho feito pelo celular que já virou obra não aparece de novo em "Em andamento" como "Projeto · pronto para construir"
 
 Notas: Luiz, 10/12/2026 05h45 ("Contas do notebook?", print do celular). 05h56: "Achei estranho o nome contas do notebook… se é específico da obra FIO, tinha que ser explícito isso na tela". Segue a decisão de 08/12: no ar sem cobrança e a cobrança ligada depois, quando o dono quiser.
+
+## Milestone 114 — Nome dos pedidos legível
+peso: 1
+spec: SPEC.md
+tela: Pedidos anteriores (computador) e Mudanças (celular)
+- [x] 1. O nome do pedido tira o começo repetido ("Antes de abrir ao público, falta corrigir:" vira "Antes de abrir: …") e corta na palavra, com reticências; os antigos já gravados cortados viram "Correção antes de abrir · p001"
+
+Notas: Luiz, 10/12/2026 06h48 (print do celular): "Texto estranho nos cards (As…)".
