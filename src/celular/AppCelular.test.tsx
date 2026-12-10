@@ -888,7 +888,12 @@ describe('conta do pagamento pelo celular', () => {
     const nb: NotebookCelular = { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: true, usuario: 'ze' }, supabase: { ligado: true, usuario: null }, pagamento: { ligado: false, usuario: null, gateway: null, teste: false } }, login: null, loginErro: null, chave: par.publica, tampa: false, pedidas: ['pagamento'] }
     const api = criarApiCelularFixture({ notebook: nb })
     render(<AppCelular api={api} intervalo={20} />)
-    await userEvent.click(await screen.findByRole('button', { name: /Contas do notebook/ }))
+    // Luiz (10/12/2026, 05h45, "Contas do notebook?"): a cobrança é ligada quando o dono quiser (no ar sem cobrança vale);
+    // ela não vira aviso laranja em Minhas obras. Fica em Conta → Contas do notebook.
+    await screen.findByRole('heading', { name: 'Minhas obras' })
+    expect(screen.queryByRole('button', { name: /Falta ligar o pagamento/ })).not.toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Menu' })).getByRole('button', { name: 'Conta' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Conta' })).getByRole('button', { name: /Contas do notebook/ }))
     const folha = screen.getByRole('dialog', { name: 'Contas do notebook' })
     expect(within(folha).getByRole('link', { name: /Abrir o site do Asaas/ })).toHaveAttribute('href', 'https://www.asaas.com/onboarding/createAccount')
     expect(within(folha).getByRole('link', { name: /Abrir o site do Stripe/ })).toHaveAttribute('href', 'https://dashboard.stripe.com/register')
@@ -989,3 +994,13 @@ test('voltando ao app depois de 30 min fora, ele recarrega para pegar a versão 
   agora.mockRestore()
 })
 
+
+// Luiz (10/12/2026, 05h45): o FIO (pronto e no ar) aparecia em "Em andamento" como "Projeto · pronto para construir · 20%".
+// O registro do desenho feito pelo celular ficava para trás depois que virou obra.
+test('desenho que já virou obra não aparece de novo como "Projeto · pronto para construir"', async () => {
+  const api = criarApiCelularFixture({ projetos: [{ obra_id: 'o2', nome: 'orcamentos', fase: 'pronto_para_construir', progresso: { feitas: 6, total: 6, atual: '', telas: [] }, nomes: [], mensagem: '', telas_token: null, atualizado_em: new Date().toISOString() }] })
+  render(<AppCelular api={api} intervalo={20} />)
+  await screen.findByRole('heading', { name: 'Minhas obras' })
+  await screen.findByRole('button', { name: /Agenda da Barbearia/ })
+  expect(screen.queryByText('Projeto · pronto para construir')).not.toBeInTheDocument()
+})

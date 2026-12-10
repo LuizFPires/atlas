@@ -48,7 +48,6 @@ function useEnviar(pedir: Pedir, ligado: boolean) {
 /** O Fly.io aparece quando uma obra pediu e ele ainda não está ligado. */
 const flyPedido = (nb: NotebookCelular | null | undefined) => !!nb?.pedidas?.includes('fly') && !nb?.contas?.fly?.ligado
 const pagamentoPedido = (nb: NotebookCelular | null | undefined) => !!nb?.pedidas?.includes('pagamento') && !nb?.contas?.pagamento?.ligado
-/** Faltam contas para a obra (GitHub, Vercel e Supabase, e o Fly.io quando uma obra pediu)? */
 /** Hora de Brasília (hoje) ou data e hora. */
 function horaBrasilia(iso: string): string {
   const d = new Date(iso)
@@ -56,6 +55,7 @@ function horaBrasilia(iso: string): string {
   return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+/** Faltam contas para a obra (GitHub, Vercel e Supabase, e o Fly.io quando uma obra pediu)? */
 export function contasFaltando(nb: NotebookCelular | null | undefined): ('github' | 'hosp' | 'supabase' | 'fly' | 'pagamento')[] {
   if (!nb?.contas) return []
   const de: ('github' | 'hosp' | 'supabase' | 'fly' | 'pagamento')[] = (['github', 'hosp', 'supabase'] as const).filter((c) => !nb.contas![c].ligado)
