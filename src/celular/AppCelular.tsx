@@ -26,6 +26,7 @@ import { leitorComCache } from './ponte-testar-celular'
 import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
 import { localDaTela, fusoDaTela } from '../i18n/formato'
+import { Alca } from './Alca'
 
 type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos' | 'plano'
 type Aba = 'andamento' | 'concluidas' | 'paradas' | 'excluidas'
@@ -726,7 +727,21 @@ function AbrirComFaceId({ nome, onConferir, onCodigo }: { nome: string; onConfer
 // ── O app ──
 const CHAVE_IDIOMA = 'atlas_celular_idioma'
 
-export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api: ApiCelular; intervalo?: number; faceId?: FaceId }) {
+const RECARREGAR = () => window.location.reload()
+
+export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarregar = RECARREGAR }: { api: ApiCelular; intervalo?: number; faceId?: FaceId; recarregar?: () => void }) {
+  // Luiz (09/12/2026, 22h27): o iPhone volta o app de onde parou, sem recarregar, e ele ficava na versão velha.
+  // Voltando depois de 30 min fora, recarrega (a página nunca é guardada pelo service worker: vem a versão publicada).
+  useEffect(() => {
+    let saiu = 0
+    const mudou = () => {
+      if (document.visibilityState === 'hidden') { saiu = Date.now(); return }
+      if (saiu && Date.now() - saiu > 30 * 60_000) recarregar()
+      saiu = 0
+    }
+    document.addEventListener('visibilitychange', mudou)
+    return () => document.removeEventListener('visibilitychange', mudou)
+  }, [recarregar])
   const [tela, setTela] = useState<Tela>(!api.logado() ? 'entrar' : faceId.ligado() && !faceId.destravado() ? 'faceid-abrir' : 'obras')
   const [estado, setEstado] = useState<EstadoCelular | null>(null)
   const [obras, setObras] = useState<ObraStatus[]>([])
@@ -839,7 +854,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     <div className="cel-folha" role="dialog" aria-label="Claude">
       <div className="cel-folha__fundo" onClick={() => setFolha(null)} />
       <div className="cel-folha__in cel-folha__in--curta">
-        <span className="cel-folha__alca" aria-hidden="true" />
+        <Alca onFechar={() => setFolha(null)} />
         <div className="cel-folha__topo">{topoClaude}<button type="button" className="cel-voltar" aria-label="Fechar o Claude" onClick={() => setFolha(null)}>✕</button></div>
         <p className="cel-sub">Comece uma obra em Nova obra: o Claude acompanha e resolve daqui.</p>
         {fotoClaude}
@@ -850,7 +865,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId }: { api:
     <div className="cel-folha" role="dialog" aria-label="Conta">
       <div className="cel-folha__fundo" onClick={() => setFolha(null)} />
       <div className="cel-folha__in cel-folha__in--curta">
-        <span className="cel-folha__alca" aria-hidden="true" />
+        <Alca onFechar={() => setFolha(null)} />
         <div className="cel-folha__topo"><span className="cel-rotulo">Conta</span><button type="button" className="cel-voltar" aria-label="Fechar a conta" onClick={() => setFolha(null)}>✕</button></div>
         <div className="cel-folha__chat">
           {/* Luiz, 08/12/2026: plano e computadores numa tela do próprio app (sem o site, que não tinha como voltar). */}

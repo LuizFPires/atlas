@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup as cleanupTudo, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { PosObra } from './PosObra'
@@ -575,4 +575,45 @@ test('aberto pelo "Ver a proposta": já manda o pedido para entender, sem execut
   await waitFor(() => expect(entender).toHaveBeenCalled())
   expect(entender.mock.calls[0][1]).toMatchObject({ texto: 'Redesenhar as telas em cinza e castanho.' })
   expect(executar).not.toHaveBeenCalled()
+})
+
+// Luiz (09/12/2026, pedido do Rafael que se perdeu): o pedido fica guardado do "Enviar" até o "Pode fazer".
+describe('pedido guardado', () => {
+  it('ao voltar à tela, o pedido entendido aparece guardado; "Continuar de onde parou" mostra o que o Claude entendeu', async () => {
+    const posobra = criarPosObraFixture()
+    await posobra.entender('obra', { tipo: 'mudar', texto: 'Bloquear a agenda nos feriados', prints: [] })
+    const { user } = montar({ posobra })
+    const card = await screen.findByRole('region', { name: 'Pedido guardado' })
+    expect(card).toHaveTextContent('Bloquear a agenda nos feriados')
+    expect(card).toHaveTextContent('o Claude já entendeu o pedido')
+    await user.click(within(card).getByRole('button', { name: 'Continuar de onde parou' }))
+    expect(await screen.findByRole('region', { name: 'O que o Claude entendeu' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Pedido guardado' })).toBeNull()
+  })
+
+  it('pedido que só foi recebido (o Claude não terminou de ler): Continuar manda de novo; Descartar apaga', async () => {
+    const posobra = criarPosObraFixture()
+    posobra.guardado = vi.fn(async () => ({ pedido: { tipo: 'mudar' as const, texto: 'Bloquear a agenda nos feriados', prints: [] }, etapa: 'recebido' as const, criadoEm: '2026-12-09T21:40:00.000Z' }))
+    const entender = vi.spyOn(posobra, 'entender')
+    const { user } = montar({ posobra })
+    const card = await screen.findByRole('region', { name: 'Pedido guardado' })
+    expect(card).toHaveTextContent('o Claude estava lendo o pedido')
+    await user.click(within(card).getByRole('button', { name: 'Continuar de onde parou' }))
+    await waitFor(() => expect(entender).toHaveBeenCalled())
+    expect(entender.mock.calls[0][1]).toMatchObject({ texto: 'Bloquear a agenda nos feriados' })
+  })
+
+  it('"Descartar" apaga o pedido guardado; "Mudar o texto" põe o texto no campo', async () => {
+    const posobra = criarPosObraFixture()
+    await posobra.entender('obra', { tipo: 'mudar', texto: 'Bloquear a agenda nos feriados', prints: [] })
+    const descartar = vi.spyOn(posobra, 'descartarGuardado')
+    const { user } = montar({ posobra })
+    await user.click(within(await screen.findByRole('region', { name: 'Pedido guardado' })).getByRole('button', { name: 'Mudar o texto' }))
+    expect(screen.getByLabelText(/Aperte e fale/)).toHaveValue('Bloquear a agenda nos feriados')
+    cleanupTudo()
+    const { user: u2 } = montar({ posobra })
+    await u2.click(within(await screen.findByRole('region', { name: 'Pedido guardado' })).getByRole('button', { name: 'Descartar' }))
+    expect(descartar).toHaveBeenCalled()
+    expect(screen.queryByRole('region', { name: 'Pedido guardado' })).toBeNull()
+  })
 })

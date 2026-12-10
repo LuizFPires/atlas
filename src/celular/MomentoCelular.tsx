@@ -6,6 +6,7 @@ import { Icone } from '../ui/Icone'
 import { Microfone, useVoz } from '../ui'
 import type { MomentoCelular } from '../app/celular-remoto'
 import type { TipoPedido } from './api'
+import { Alca } from './Alca'
 
 type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 
@@ -106,7 +107,7 @@ export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFot
     <div className="cel-folha" role="dialog" aria-label="Claude">
       <div className="cel-folha__fundo" onClick={onFechar} />
       <div className="cel-folha__in">
-        <span className="cel-folha__alca" aria-hidden="true" />
+        <Alca onFechar={onFechar} />
         <div className="cel-folha__topo">{cabecalho ?? <span className="cel-rotulo">Claude · {m.selo}</span>}<button type="button" className="cel-voltar" aria-label="Fechar o Claude" onClick={onFechar}>✕</button></div>
         <div className="cel-folha__chat" aria-live="polite">
           {cabecalho ? <div className="cel-folha__msg">Estou olhando a obra inteira. Me diga o que precisa: eu acho a causa, explico e mando a correção para a obra.</div> : <div className="cel-folha__msg"><small>O que aconteceu</small>{m.titulo} {m.texto}</div>}

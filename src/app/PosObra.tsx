@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 import { Icone, Microfone, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
-import { type PreviaPosObra, type PreviaReal, type TelaPrevia, imagemDaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
+import { type PreviaPosObra, type PreviaReal, type TelaPrevia, imagemDaPrevia, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
 import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
 import { SANDBOX_PREVIEW, montarSrcDoc } from './ponte-prototipo'
 import './posobra.css'
@@ -60,6 +60,15 @@ const ERROS_CONTROLE: Record<string, string> = {
  * F14: pós-obra. O cliente conta, com as palavras dele, o que quer mudar (falando, escrevendo ou mandando um print).
  * Tudo o que ele diz é DADO para o Claude (o adaptador delimita); o print é só uma imagem guardada na pasta da obra.
  */
+/** Hora (Brasília) em que o pedido foi guardado; hoje só a hora, outro dia com a data. */
+function horaGuardado(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const fmt = (o: Intl.DateTimeFormatOptions) => d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', ...o })
+  const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) === fmt({ day: '2-digit', month: '2-digit', year: 'numeric' })
+  return hoje ? fmt({ hour: '2-digit', minute: '2-digit' }) : fmt({ day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
 export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000, comecarJa = false }: Props) {
   // Contas novas que esta mudança pede e ainda não estão ligadas (o aviso some quando liga).
   const [faltaConta, setFaltaConta] = useState<ContaNova[]>([])
@@ -89,6 +98,8 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   const [feito, setFeito] = useState<string | null>(null)
   const [naFila, setNaFila] = useState(false) // a obra ainda trabalhava: o pedido entrou na fila (revisão geral, 02/12/2026)
   const [entendendo, setEntendendo] = useState(false)
+  // Luiz (09/12/2026, pedido do Rafael que se perdeu): o pedido fica guardado no computador do "Enviar" até o "Pode fazer".
+  const [guardado, setGuardado] = useState<PedidoGuardado | null>(null)
   // Prévia desenhada (Luiz, 01/12/2026): mudança que mexe na tela é desenhada ANTES de construir.
   const [previa, setPrevia] = useState<PreviaPosObra | null>(null)
   const [desenhando, setDesenhando] = useState(false)
@@ -138,6 +149,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     vivo.current = true
     posobra.historico(obra.pasta).then((h) => { if (vivo.current) setHistorico(h) }, () => {})
     posobra.previaPendente?.(obra.pasta).then((p) => { if (vivo.current && p) setPendente(true) }, () => {})
+    if (!comecarJa) posobra.guardado?.(obra.pasta).then((g) => { if (vivo.current && g) setGuardado(g) }, () => {})
     return () => { vivo.current = false }
   }, [posobra, obra.pasta])
 
@@ -178,10 +190,11 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   }
 
   // O Atlas explica ANTES de mexer: nada é executado aqui. O plano vale só para o que o cliente enviou; se ele mexer no pedido, o plano some.
-  const enviar = async () => {
-    if ((!texto.trim() && prints.length === 0 && anexos.length === 0) || entendendo) return
+  const enviar = async (deGuardado?: PedidoPosObra) => {
+    if (!deGuardado && ((!texto.trim() && prints.length === 0 && anexos.length === 0) || entendendo)) return
     const id = ++reqId.current
-    const pedido: PedidoPosObra = { tipo, texto, prints: [...prints], ...(anexos.length ? { arquivos: [...anexos] } : {}) }
+    const pedido: PedidoPosObra = deGuardado ?? { tipo, texto, prints: [...prints], ...(anexos.length ? { arquivos: [...anexos] } : {}) }
+    setGuardado(null)
     setEntendendo(true)
     setErro('')
     try {
@@ -204,6 +217,21 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         ? 'Conte o que você quer mudar, com as suas palavras, ou mande um print.'
         : textoDaTrava(x, 'Não consegui entender o pedido (você pode contar de outro jeito).'))
     } finally { if (id === reqId.current) setEntendendo(false) }
+  }
+
+  const trazerGuardado = (g: PedidoGuardado) => {
+    setTipo(g.pedido.tipo); setTexto(g.pedido.texto); setPrints([...g.pedido.prints]); setAnexos([...(g.pedido.arquivos ?? [])]); setGuardado(null); setErro('')
+  }
+  const continuarGuardado = (g: PedidoGuardado) => {
+    trazerGuardado(g)
+    if (g.etapa === 'entendido' && g.plano) {
+      setExplicado({ plano: g.plano, pedido: g.pedido })
+      if (g.plano.mexeNaTela && g.pedido.tipo === 'mudar' && posobra.previa) void desenhar(g.pedido, g.plano)
+    } else void enviar(g.pedido)
+  }
+  const descartarGuardado = async () => {
+    setGuardado(null)
+    try { await posobra.descartarGuardado?.(obra.pasta) } catch { /* volta na próxima vez; o cliente descarta de novo */ }
   }
 
   const desenhar = async (pedido: PedidoPosObra, pl: PlanoPosObra, ajuste?: string) => {
@@ -307,6 +335,18 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         </div>
       </header>
       <div className="at-pos__col">
+        {guardado && !explicado && !entendendo && !feito && (
+          <section className="at-pos__guardado" aria-label="Pedido guardado">
+            <span className="at-pos__rotulo">PEDIDO GUARDADO · {horaGuardado(guardado.criadoEm)}</span>
+            <b>{guardado.pedido.texto ? `“${textoDaObra(guardado.pedido.texto, 300)}”` : 'Pedido pelo print'}</b>
+            <span>O Atlas guardou o seu pedido neste computador: ele não se perde se o Atlas fechar, atualizar ou der erro. Onde parou: <b>{guardado.etapa === 'entendido' ? 'o Claude já entendeu o pedido e estava esperando o seu OK' : 'o Claude estava lendo o pedido'}</b>.</span>
+            <div className="at-pos__guardado-acoes">
+              <button type="button" className="at-pos__enviar" onClick={() => continuarGuardado(guardado)}>Continuar de onde parou</button>
+              <button type="button" className="at-pos__sec" onClick={() => trazerGuardado(guardado)}>Mudar o texto</button>
+              <button type="button" className="at-pos__sec" onClick={() => void descartarGuardado()}>Descartar</button>
+            </div>
+          </section>
+        )}
         <div className="at-pos__card">
           <div className="at-pos__fala">
             <Microfone gravando={gravando} onAlternar={alternar} className="at-pos__mic" />

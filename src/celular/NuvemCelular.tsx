@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { Icone } from '../ui/Icone'
 import { MINUTOS_ACABANDO, diasAte, horasDeObra, pctUsado, textoMinutos } from '../app/nuvem-textos'
 import type { LugarDaObra } from './api'
+import { Alca } from './Alca'
 
 export type AcaoNuvem = (a: Record<string, unknown>) => Promise<void>
 
@@ -105,7 +106,7 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date() }: { nuvem
         <div className="cel-folha" role="dialog" aria-label="Deixar o código do seu sistema aberto?">
           <div className="cel-folha__fundo" onClick={() => setAbrindo(false)} />
           <div className="cel-folha__in">
-            <span className="cel-folha__alca" aria-hidden="true" />
+            <Alca onFechar={() => setAbrindo(false)} />
             <h2 className="cel-forte" style={{ fontSize: 22, margin: 0 }}>Deixar o código do seu sistema aberto?</h2>
             <div className="cel-folha__chat">
               <section className="cel-cartao cel-cartao--erro cel-linha" style={coluna}>

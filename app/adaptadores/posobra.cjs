@@ -468,6 +468,27 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     return Math.round(Math.min(95, Math.max(1, tarefas, Number.isFinite(tempo) ? tempo : 0)))
   }
 
+  // Luiz (09/12/2026, pedido do Rafael que se perdeu): posobra/guardado.json guarda o pedido do "Enviar" até o "Pode fazer"
+  // (ou o "Descartar"). Fechar o Atlas, dar erro ou sair da tela não apaga o que o cliente pediu.
+  const arquivoGuardado = (pasta) => caminhoSeguro(raiz, pasta, 'posobra', 'guardado.json')
+  function guardar(pasta, g) {
+    try { garantirSubpasta(raiz, pasta, 'posobra'); gravarAtomico(arquivoGuardado(pasta), JSON.stringify({ versao: 1, ...g, atualizadoEm: agora().toISOString() }) + '\n') } catch { /* só não guarda agora */ }
+  }
+  function lerGuardado(pasta) {
+    const j = lerJson(arquivoGuardado(pasta))
+    if (!j || !j.pedido || (j.etapa !== 'recebido' && j.etapa !== 'entendido')) return null
+    let pedido
+    try { pedido = pedidoValido(pasta, j.pedido) } catch { return null }
+    const plano = j.etapa === 'entendido' && j.plano && typeof j.plano === 'object' ? j.plano : undefined
+    return { pedido, etapa: plano ? 'entendido' : 'recebido', ...(plano ? { plano } : {}), criadoEm: String(j.criadoEm || '') }
+  }
+  function apagarGuardado(pasta, soSeTexto) {
+    try {
+      if (soSeTexto !== undefined) { const g = lerGuardado(pasta); if (!g || g.pedido.texto !== soSeTexto) return }
+      fs.rmSync(arquivoGuardado(pasta), { force: true })
+    } catch { /* nada guardado */ }
+  }
+
   const arquivoFila = (pasta) => caminhoSeguro(raiz, pasta, 'posobra', 'fila.json')
   function lerFila(pasta) {
     const v = lerJson(arquivoFila(pasta))
@@ -584,6 +605,9 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       pasta = String(pasta)
       pastaDaObra(raiz, pasta)
       const p = pedidoValido(pasta, pedido)
+      const antes = lerGuardado(pasta)
+      const criadoEm = antes && antes.pedido.texto === p.texto ? antes.criadoEm : agora().toISOString()
+      guardar(pasta, { pedido: p, etapa: 'recebido', criadoEm })
       const instrucao = [
         'Explique, em português simples (para quem não programa), o que você vai fazer para atender o pedido abaixo NESTA obra. Leia o que precisar (telas.md, regras.md, o código, os prints, os arquivos do cliente). Você NÃO altera nada agora.',
         `${REGRA_POLITICA} Olhe a obra INTEIRA (telas.md, regras.md, PLAN.md, o código e posobra/pedidos): pedidos em partes que, somados, levam a isso também são bloqueados.`,
@@ -599,13 +623,20 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const texto = await disparo.perguntar(pasta, `${instrucao}\n${montarPedidoPosObra(p)}`, { permitirGit: true })
       const plano = planoDoTexto(texto)
       if (plano.politica && plano.politica.bloqueia) {
+        apagarGuardado(pasta)
         bloqueados.add(pasta)
         const situacao = politica ? await politica.registrar(pasta, 'posobra', p.texto || '(pedido por print)') : null
         return { ...plano, politica: { ...plano.politica, situacao: situacao || 'livre' } }
       }
       bloqueados.delete(pasta)
+      guardar(pasta, { pedido: p, etapa: 'entendido', plano, criadoEm })
       return plano
     },
+
+    /** O pedido guardado desta obra (do "Enviar" até o "Pode fazer"), ou null. */
+    async guardado(pasta) { pasta = String(pasta); pastaDaObra(raiz, pasta); return lerGuardado(pasta) },
+    /** "Descartar": o cliente desistiu do pedido guardado. */
+    async descartarGuardado(pasta) { pasta = String(pasta); pastaDaObra(raiz, pasta); apagarGuardado(pasta) },
 
     async executar(pasta, pedido, plano) {
       pasta = String(pasta)
@@ -629,7 +660,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       }
       const correcao = plano.correcao === true
       const revisao = plano.revisao === true && !correcao && !desenho
-      try { return await registrar(pasta, p, pl, { desenho, correcao, revisao }) } catch (e) {
+      try { const r = await registrar(pasta, p, pl, { desenho, correcao, revisao }); apagarGuardado(pasta, p.texto); return r } catch (e) {
         // Com a obra trabalhando, o pedido espera na fila e o vigia aplica quando a linha parar: a correção pela Ajuda (Luiz,
         // 01/12/2026) e, desde a revisão geral (02/12/2026), qualquer pedido de mudança (antes dava "ja-rodando").
         if (!e || e.message !== 'ja-rodando') throw e
@@ -637,6 +668,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         if (fila.length >= 5) throw e
         garantirSubpasta(raiz, pasta, 'posobra')
         gravarAtomico(arquivoFila(pasta), JSON.stringify([...fila, { pedido: p, plano: pl, correcao, ...(revisao ? { revisao: true } : {}), ...(desenho ? { desenho } : {}), criadoEm: agora().toISOString() }]) + '\n')
+        apagarGuardado(pasta, p.texto)
         return { id: '', nome: revisao ? 'Revisão geral' : (umaLinha(p.texto, 40) || (correcao ? 'Correção' : 'Mudança')), naFila: true }
       }
     },

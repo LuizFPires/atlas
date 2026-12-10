@@ -151,3 +151,9 @@
 /* Eduardo (09/12/2026): aviso do histórico sempre com um botão para seguir. */
 .at-pos__erro-caixa { display: flex; flex-direction: column; gap: 8px; }
 .at-pos__erro-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Luiz (09/12/2026): o pedido guardado do "Enviar" até o "Pode fazer". */
+.at-pos__guardado { border: 1px solid var(--lime-borda, #3c5214); background: var(--lime-soft, #1f2a14); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.at-pos__guardado > b { font-size: 17px; }
+.at-pos__guardado > span:not(.at-pos__rotulo) { color: var(--texto-2, #a9aeb3); font-size: 14px; line-height: 1.5; }
+.at-pos__guardado-acoes { display: flex; gap: 8px; flex-wrap: wrap; }

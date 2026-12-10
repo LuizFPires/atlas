@@ -15,6 +15,7 @@ import { cifrarBytesParaNotebook, cifrarParaNotebook, type Cifra } from '../app/
 import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
 import type { TipoPedido } from './api'
 import { TEXTO_ANDAMENTO, TEXTO_PROVA } from '../app/ponte-posobra'
+import { Alca } from './Alca'
 
 export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 
@@ -48,6 +49,13 @@ function useEnviar(pedir: Pedir, ligado: boolean) {
 const flyPedido = (nb: NotebookCelular | null | undefined) => !!nb?.pedidas?.includes('fly') && !nb?.contas?.fly?.ligado
 const pagamentoPedido = (nb: NotebookCelular | null | undefined) => !!nb?.pedidas?.includes('pagamento') && !nb?.contas?.pagamento?.ligado
 /** Faltam contas para a obra (GitHub, Vercel e Supabase, e o Fly.io quando uma obra pediu)? */
+/** Hora de Brasília (hoje) ou data e hora. */
+function horaBrasilia(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
 export function contasFaltando(nb: NotebookCelular | null | undefined): ('github' | 'hosp' | 'supabase' | 'fly' | 'pagamento')[] {
   if (!nb?.contas) return []
   const de: ('github' | 'hosp' | 'supabase' | 'fly' | 'pagamento')[] = (['github', 'hosp', 'supabase'] as const).filter((c) => !nb.contas![c].ligado)
@@ -102,7 +110,7 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
     <div className="cel-folha" role="dialog" aria-label="Contas do notebook">
       <div className="cel-folha__fundo" onClick={onFechar} />
       <div className="cel-folha__in">
-        <span className="cel-folha__alca" aria-hidden="true" />
+        <Alca onFechar={onFechar} />
         <div className="cel-folha__topo"><span className="cel-rotulo">Contas do notebook</span><button type="button" className="cel-voltar" aria-label="Fechar as contas" onClick={onFechar}>✕</button></div>
         <div className="cel-folha__chat">
           {!c && <p className="cel-texto">{ligado ? 'Este notebook ainda não manda as contas para o celular. Atualize o Atlas no computador.' : 'O notebook está desligado. As contas aparecem quando ele ligar.'}</p>}
@@ -444,6 +452,17 @@ export function CartaoMudanca({ mudanca, ligado, pedir, abrirDesenho, mandarFoto
           </div>
         )}
       </>}
+      {!pl && mudanca?.guardado && (
+        <div className="cel-mud__guardado" role="group" aria-label="Pedido guardado">
+          <span className="cel-rotulo">Pedido guardado{horaBrasilia(mudanca.guardado.criadoEm) ? ` · ${horaBrasilia(mudanca.guardado.criadoEm)}` : ''}</span>
+          <b>“{mudanca.guardado.texto}”</b>
+          <span className="cel-sub">Ficou guardado no computador: o Claude não terminou de ler (o Atlas fechou ou deu erro). Nada se perdeu.</span>
+          <div className="cel-momento__acoes">
+            <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'continuar_guardado' }, 'Pedido enviado: o Claude lê de novo e mostra aqui o que entendeu.')}>Continuar de onde parou</button>
+            <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'descartar_guardado' }, 'Combinado: o pedido foi descartado.')}>Descartar</button>
+          </div>
+        </div>
+      )}
       {prontas.length > 0 && (
         <div className="cel-mud__prontas">
           <b>{prontas.length === 1 ? '1 mudança pronta para conferir' : `${prontas.length} mudanças prontas para conferir`}</b>
@@ -631,7 +650,7 @@ function FolhaRevisao({ r, indo, onFechar, consertar }: { r: ResultadoRevisao; i
     <div className="cel-folha" role="dialog" aria-label="Resultado da revisão geral">
       <div className="cel-folha__fundo" onClick={onFechar} />
       <div className="cel-folha__in">
-        <span className="cel-folha__alca" aria-hidden="true" />
+        <Alca onFechar={onFechar} />
         <div className="cel-folha__topo"><span className="cel-rotulo">Resultado da revisão geral</span><button type="button" className="cel-voltar" aria-label="Fechar o resultado" onClick={onFechar}>✕</button></div>
         <div className="cel-folha__chat">
           <p className="cel-texto">{fraseDoResultado(r)}</p>

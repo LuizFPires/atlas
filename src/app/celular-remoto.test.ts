@@ -534,6 +534,35 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.momentos.at(-1)!.m.mudanca!.plano).toBeNull()
   })
 
+  // Luiz (09/12/2026, pedido do Rafael que se perdeu): o pedido feito pelo celular fica guardado no computador. Atlas reaberto
+  // (o executor novo não tem nada na memória) e o "Pode fazer" ainda funciona.
+  test('pedido guardado: Atlas reaberto entre o entender e o "Pode fazer" não perde o pedido do celular', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Bloquear a agenda nos feriados' })]])
+    t.pontes.painel.simular.concluirObra()
+    await t.ex.batida(); await t.ex.ocioso()
+    const momentos: MomentoCelular[] = []
+    const ex2 = criarExecutorRemoto({ ...t.pontes, posobra: t.posobra, licenca: t.licenca }, { ...t.canal, momento: async (_o, x) => { momentos.push(structuredClone(x)) }, sinal: (() => { let v = true; return async () => (v ? (v = false, [ped(2, 'mudanca', { etapa: 'fazer' })]) : []) })() }, t.memoria)
+    await ex2.publicarStatus()
+    expect(momentos.at(-1)!.mudanca!.plano).toEqual(expect.objectContaining({ entendi: expect.any(String) }))
+    await ex2.batida(); await ex2.ocioso()
+    expect(t.posobra.executados.map((p) => p.texto)).toEqual(['Bloquear a agenda nos feriados'])
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+  })
+
+  test('pedido guardado só "recebido" (o Claude não terminou de ler): o celular mostra e "Continuar" lê de novo', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'continuar_guardado' })], [ped(2, 'mudanca', { etapa: 'descartar_guardado' })]])
+    t.pontes.painel.simular.concluirObra()
+    t.posobra.guardado = vi.fn(async () => ({ pedido: { tipo: 'mudar' as const, texto: 'Bloquear a agenda nos feriados', prints: [] }, etapa: 'recebido' as const, criadoEm: '2026-12-09T21:40:00.000Z' }))
+    await t.ex.publicarStatus()
+    expect(t.momentos.at(-1)!.m.mudanca!.guardado).toEqual({ texto: 'Bloquear a agenda nos feriados', criadoEm: '2026-12-09T21:40:00.000Z' })
+    const entender = vi.spyOn(t.posobra, 'entender')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(entender.mock.calls[0][1]).toMatchObject({ texto: 'Bloquear a agenda nos feriados' })
+    const descartar = vi.spyOn(t.posobra, 'descartarGuardado')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(descartar).toHaveBeenCalled()
+  })
+
   // Itens que faltavam do protótipo de Mudanças no celular (Luiz, 03/12/2026).
   test('pedir mudança com print pelo celular: a foto vai para os prints do pedido', async () => {
     const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Quero o botão igual ao do print', referencias: ['c'.repeat(32)] })], [ped(2, 'mudanca', { etapa: 'fazer' })]])

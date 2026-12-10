@@ -232,6 +232,8 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     entender: (pasta, pedido) => chamar('atlas:posobra:entender', String(pasta), JSON.parse(JSON.stringify(pedido ?? {}))),
     executar: (pasta, pedido, plano) => chamar('atlas:posobra:executar', String(pasta), JSON.parse(JSON.stringify(pedido ?? {})), JSON.parse(JSON.stringify(plano ?? {}))),
     historico: (pasta) => chamar('atlas:posobra:historico', String(pasta)),
+    guardado: (pasta) => chamar('atlas:posobra:guardado', String(pasta)),
+    descartarGuardado: (pasta) => chamar('atlas:posobra:descartarGuardado', String(pasta)),
     previa: (pasta, pedido, plano, ajuste) => chamar('atlas:posobra:previa', String(pasta), JSON.parse(JSON.stringify(pedido ?? {})), JSON.parse(JSON.stringify(plano ?? {})), ajuste == null ? undefined : String(ajuste)),
     previaPendente: (pasta) => chamar('atlas:posobra:previaPendente', String(pasta)),
     descartarPrevia: (pasta) => chamar('atlas:posobra:descartarPrevia', String(pasta)),
