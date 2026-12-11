@@ -130,6 +130,8 @@ export interface OcorrenciaCelular { id: number; titulo: string; motivo: string;
 export interface NoArCelular {
   fase: FaseNoAr; nome: string | null; endereco: string | null; novidade: boolean; sugestao: string | null
   passos: { titulo: string; estado: EstadoPassoNoAr }[]; achados: string[]; erro: string | null; aviso: string | null
+  /** Luiz, 11/12/2026 18h26: o login do dono para o primeiro acesso e se a senha já foi criada (a senha nunca vem). */
+  acesso?: { email: string; senha: boolean } | null
 }
 export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
@@ -833,6 +835,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       passos: passosDaObra(est).map((q) => ({ titulo: q.titulo, estado: est.passos.find((x) => x.id === q.id)?.estado ?? 'falta' })),
       achados: est.achados.slice(0, 8).map((a) => a.slice(0, 300)),
       erro: est.erro ? textoDaTrava(est.erro.motivo, 'Colocar no ar').slice(0, 400) : null,
+      ...(est.acesso?.email ? { acesso: { email: String(est.acesso.email).slice(0, 200), senha: !!est.acesso.senha } } : {}),
     }
   }
   /** Prévia REAL (02/12/2026): os dois prints viram duas "telas" do mesmo visor (abre no como vai ficar; um toque troca). */

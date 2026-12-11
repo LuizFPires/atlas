@@ -2,6 +2,7 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
+import { CartaoUsar } from './UsarCelular'
 import { FolhaPedirMudanca, MenuDaObra } from './FolhasDaObra'
 import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
 import { CartaoNuvem, JeitoNaConta, rotuloDoLugar, type AcaoNuvem } from './NuvemCelular'
@@ -574,6 +575,9 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
   const [folha, setFolha] = useState<'menu' | 'mudanca' | null>(null)
   const [recadoMudanca, setRecadoMudanca] = useState('')
   const pausada = obra?.estado === 'pausada'
+  const pronta = obra?.estado === 'pronta'
+  const faseNoAr = momento?.noar?.fase
+  const usarSimples = !!obra && (faseNoAr === 'noar' || (pronta && (!faseNoAr || (faseNoAr === 'parado' && !momento?.noar?.aviso))))
   const nome = obra?.nome ?? projeto?.nome ?? 'Obra'
   const pct = obra?.percentual ?? 0
   const agir = async (f: () => Promise<void>) => { setIndo(true); try { await f() } finally { setIndo(false) } }
@@ -594,11 +598,14 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
           noticia={obra ? obra.ultima_noticia.replace(/\s*Abra o Atlas no\s+notebook[^.]*\./g, '').trim() : 'As notícias da obra aparecem aqui assim que o notebook começar.'} quando={obra?.quando ?? ''} viva={pausada ? null : momento?.viva ?? null} />
         {/* Rafael (28/11/2026): o motivo de verdade e os mesmos botões do notebook. Sem o momento (notebook antigo), o aviso de antes. */}
         {/* Tudo pelo celular (Luiz, 28/11/2026): o que só o dono resolve, a trava de uma conta, colocar no ar e pedir mudança. */}
-        <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} />
+        {/* Luiz, 11/12/2026 18h16 (protótipo aprovado): obra pronta = usar. O cartão "Usar" vai no topo; os passos de colocar no ar
+            (rodando, vistoria, erro, ou faltando conta) seguem no cartão de sempre. "Onde a obra trabalha" sai da obra pronta. */}
+        {usarSimples && pedir && <CartaoUsar nome={nome} noar={momento?.noar} ligado={ligado} pedir={pedir} />}
+        <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} pronta={pronta} />
         {momento?.ocorrencia && pedir && <CartaoOcorrencia oc={momento.ocorrencia} notebook={notebook} ligado={ligado} pedir={pedir} subirArquivo={subirArquivo} />}
         {precisaAgir(momento) && pedir && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} soBotoes={!!momento.ocorrencia} />}
         {momento?.trava && pedir && <CartaoTrava trava={momento.trava} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
-        {momento?.noar && pedir && <CartaoNoAr noar={momento.noar} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
+        {momento?.noar && pedir && !usarSimples && <CartaoNoAr noar={momento.noar} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
         {momento?.noar && pedir && momento.mudanca && <CartaoMudanca esperando={esperando} mudanca={momento.mudanca} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} />}
         {/* Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */}
         {momento?.melhoriaLogin && pedir && <CartaoMelhoriaLogin texto={momento.melhoriaLogin.texto} ligado={ligado} pedir={pedir} />}
@@ -615,7 +622,7 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
         {recadoMudanca && <p role="status" className="cel-sub" style={{ lineHeight: 1.45, margin: '0 0 8px' }}>{recadoMudanca}</p>}
         {pausada
           ? <button type="button" className="cel-botao" disabled={indo || !obra} onClick={() => agir(onContinuar)}>Continuar a obra</button>
-          : <button type="button" className="cel-botao" disabled={!obra || !pedir} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><Icone nome="microfone" />Pedir mudança</button>}
+          : <button type="button" className={pronta ? 'cel-botao cel-botao--sec' : 'cel-botao'} disabled={!obra || !pedir} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><Icone nome="microfone" />Pedir mudança</button>}
       </footer>
       {folha === 'menu' && <MenuDaObra podePausar={!indo && !!obra && obra.estado !== 'pronta'} onPausar={() => void agir(onPausar)} onFechar={() => setFolha(null)} />}
       {folha === 'mudanca' && pedir && <FolhaPedirMudanca ligado={ligado} pedir={(texto) => pedir('mudanca', { etapa: 'entender', texto })} onEnviado={setRecadoMudanca} onFechar={() => setFolha(null)} />}

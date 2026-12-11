@@ -563,6 +563,16 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.travas.publicas).toEqual([t.pasta])
   })
 
+  // Luiz, 11/12/2026 18h26: "precisamos instruir o usuário com login e senha para o primeiro acesso".
+  test('obra no ar: o celular recebe o login do dono e se a senha já foi criada (nunca a senha)', async () => {
+    const t = await completo([])
+    t.pontes.painel.simular.concluirObra()
+    const est = await t.noAr.estado(t.pasta)
+    vi.spyOn(t.noAr, 'estado').mockResolvedValue({ ...est, fase: 'noar', nome: 'barbearia', endereco: 'https://barbearia.vercel.app', acesso: { email: 'ze@barbearia.com', novo: true, senha: false } })
+    await t.ex.publicarStatus()
+    expect(t.momentos.at(-1)!.m.noar).toEqual(expect.objectContaining({ fase: 'noar', acesso: { email: 'ze@barbearia.com', senha: false } }))
+  })
+
   test('obra pronta: o celular recebe o nome sugerido e coloca no ar; nome ocupado vira frase de leigo', async () => {
     const t = await completo([[ped(1, 'publicar', { acao: 'colocar', nome: 'barbearia-do-ze' })]])
     t.pontes.painel.simular.concluirObra()

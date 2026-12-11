@@ -450,8 +450,10 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    const cartao = await screen.findByRole('region', { name: 'Colocar no ar' })
-    expect(within(cartao).getByLabelText('Endereço')).toHaveValue('orcamentos-rapidos')
+    // Luiz, 11/12/2026 18h16: obra pronta fora do ar = 1 toque, com o endereço sugerido pelo nome.
+    const cartao = await screen.findByRole('region', { name: 'Usar o Orçamentos rápidos' })
+    expect(cartao).toHaveTextContent('Falta 1 passo para usar')
+    expect(screen.queryByRole('region', { name: 'Onde a obra está trabalhando' })).toBeNull()
     await userEvent.click(within(cartao).getByRole('button', { name: 'Colocar no ar' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'colocar', nome: 'orcamentos-rapidos' } })
   })
@@ -464,7 +466,9 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    const cartao = await screen.findByRole('region', { name: 'Colocar no ar' })
+    // Luiz, 11/12/2026 18h16: no ar, o cartão é o "Usar" (abrir, instalar, mandar o link) e o "Publicar agora" segue nele.
+    const cartao = await screen.findByRole('region', { name: 'Usar o Orçamentos rápidos' })
+    expect(within(cartao).getByRole('link', { name: /Abrir o Orçamentos rápidos/ })).toHaveAttribute('href', 'https://ponto.vercel.app')
     await userEvent.click(within(cartao).getByRole('button', { name: 'Publicar agora' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
   })
