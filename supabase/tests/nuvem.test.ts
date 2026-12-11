@@ -1,5 +1,6 @@
 // @vitest-environment node
 // M96 — ligar a nuvem de uma obra: a chave da nuvem (só a máquina do GitHub do cliente usa) e o app do Atlas no GitHub dele.
+import { soltarVez } from '../functions/_shared/vez.ts'
 import { generateKeyPairSync, createVerify } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { tratar } from '../functions/_shared/http.ts'
@@ -262,7 +263,7 @@ describe('o computador sumiu e ninguém abriu o celular: o servidor confere sozi
     const vigiar = () => tratar(c, new Request('https://x.test/functions/v1/api/nuvem/vigiar', { method: 'POST', body: '{}' }))
     const { obra_id } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda' })).json()
     await pc('/nuvem/vez/pegar', { obra_id, lugar: 'computador' })
-    return { github, vigiar, passar: (ms: number) => { agora = new Date(agora.getTime() + ms) }, dispatches: () => github.filter((u) => u.endsWith('/dispatches')) }
+    return { github, vigiar, nuvem, vez, store: m.deps.store, agora: () => agora, passar: (ms: number) => { agora = new Date(agora.getTime() + ms) }, dispatches: () => github.filter((u) => u.endsWith('/dispatches')) }
   }
 
   it('o computador ainda bate o ponto: nada; parou de bater: a nuvem assume, uma partida por obra a cada 10 minutos', async () => {
@@ -285,6 +286,28 @@ describe('o computador sumiu e ninguém abriu o celular: o servidor confere sozi
     await t.vigiar()
     const r = await (await t.vigiar()).json()
     expect(r.pulou).toBe(true)
+  })
+
+  // Luiz, 11/12/2026 15h02 (Talkin): o computador TERMINOU um passo, soltou a vez e desligou; a obra ficou em 30% a tarde
+  // toda, porque sem vez nenhuma a conferência não via a obra. Agora vale o que o computador contou da obra: construindo e
+  // não pronta, computador sem sinal = a nuvem assume (uma partida a cada 30 min, só nas 12 h depois da última notícia).
+  it('obra construindo, vez solta e computador sem sinal: a nuvem assume; pronta ou esperando o dono: não', async () => {
+    const t = await montar()
+    const o = [...t.nuvem.dados.values()][0]
+    await soltarVez(t.vez, o.licenca_id, o.obra_id, 'computador')
+    const status = (estado: string, pct: number) => t.store.substituirStatusObras(o.licenca_id, [{ obra_id: 'agenda', nome: 'agenda', segmento: null, etapa_atual_numero: 4, etapa_atual_rotulo: 'Andar 4', total_etapas: 10, percentual: pct, estado, ativa_agora: true, ultima_noticia: '', ultima_noticia_em: t.agora() } as never], t.agora())
+    await status('pronta', 100)
+    t.passar(4 * 60_000); await t.vigiar()
+    expect(t.dispatches()).toHaveLength(0)
+    await status('construindo', 30)
+    t.passar(2 * 60_000); await t.vigiar()
+    expect(t.dispatches()).toHaveLength(1)
+    t.passar(11 * 60_000); await t.vigiar()
+    expect(t.dispatches()).toHaveLength(1) // não insiste a cada 10 min sem vez: espera 30
+    t.passar(20 * 60_000); await t.vigiar()
+    expect(t.dispatches()).toHaveLength(2)
+    t.passar(13 * 3600_000); await t.vigiar()
+    expect(t.dispatches()).toHaveLength(2) // notícia velha demais: não gasta os minutos do cliente
   })
 })
 
