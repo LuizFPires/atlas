@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, Icone } from '../ui'
 import canteiroImagem from '../assets/canteiro-3d.jpg'
@@ -19,15 +19,35 @@ interface Props {
   /** "Agora não": vai para Minhas obras. */
   onAgoraNao: () => void
   agora?: () => Date
+  /** Com a obra na nuvem, de quanto em quanto tempo tenta de novo sozinha (padrão 30 s). */
+  esperaNuvemMs?: number
 }
+
+/** Quanto um passo da nuvem costuma levar para devolver a obra (só para a barra andar; nunca chega a 100 sem a obra voltar). */
+const PASSO_NUVEM_MS = 5 * 60_000
 
 /**
  * F12: ao ligar o computador o Atlas abre aqui. UM botão claro ("Continuar obra"): um clique religa a linha de produção e leva ao
  * painel rodando (no máximo 2 cliques, exigência do milestone). "Agora não" só leva a Minhas obras; nada é perdido.
  */
-export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgoraNao, agora = () => new Date() }: Props) {
+export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgoraNao, agora = () => new Date(), esperaNuvemMs = 30_000 }: Props) {
   const [ligando, setLigando] = useState(false)
   const [falhou, setFalhou] = useState('')
+  // Luiz, 11/12/2026 05h25: obra com a nuvem não é erro. Guarda desde quando espera, mostra a barra e tenta de novo sozinha.
+  const [nuvemDesde, setNuvemDesde] = useState<number | null>(null)
+  const [agoraMs, setAgoraMs] = useState(0)
+  const [tentativas, setTentativas] = useState(0)
+  const continuarRef = useRef<() => Promise<void>>(async () => {})
+  useEffect(() => {
+    if (nuvemDesde === null) return
+    const t = setInterval(() => setAgoraMs(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [nuvemDesde])
+  useEffect(() => {
+    if (nuvemDesde === null || tentativas === 0) return
+    const t = setTimeout(() => { void continuarRef.current() }, esperaNuvemMs)
+    return () => clearTimeout(t)
+  }, [nuvemDesde, tentativas, esperaNuvemMs])
   const quando = quandoParou(obra.paradaEm, agora())
   const varias = outras.length > 0
   const etapa = obra.etapa ? `M${obra.etapa.n} ${textoDaObra(obra.etapa.nome, 60)}` : null
@@ -40,10 +60,20 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
       for (const o of [obra, ...outras]) await retomar.continuar(o)
       onContinuou(obra)
     } catch (e) {
-      setFalhou(textoDaTrava(e, 'Não consegui religar a obra.'))
       setLigando(false)
+      if (e instanceof Error && e.message === 'obra-na-nuvem') {
+        const agoraAgora = Date.now()
+        setNuvemDesde((d) => d ?? agoraAgora)
+        setAgoraMs(agoraAgora)
+        setTentativas((n) => n + 1)
+        return
+      }
+      setNuvemDesde(null)
+      setFalhou(textoDaTrava(e, 'Não consegui religar a obra.'))
     }
   }
+  useEffect(() => { continuarRef.current = continuar })
+  const pctNuvem = nuvemDesde === null ? 0 : Math.min(95, Math.max(3, Math.round(((agoraMs - nuvemDesde) / PASSO_NUVEM_MS) * 100)))
 
   return (
     <div className="at-rt">
@@ -65,6 +95,12 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
             <Icone nome="play" tamanho={18} />
             {ligando ? (varias ? 'Religando as obras…' : 'Religando a obra…') : (varias ? 'Continuar todas' : 'Continuar obra')}
           </Botao>
+          {nuvemDesde !== null && !falhou && (
+            <div className="at-rt__nuvem" role="status">
+              <p>A nuvem do seu GitHub está terminando um passo desta obra. Só um lugar trabalha por vez. Assim que ela terminar, a obra continua aqui sozinha. Pode deixar o Atlas aberto.</p>
+              <div className="at-rt__barra" role="progressbar" aria-label="Esperando a nuvem terminar o passo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctNuvem}><i style={{ width: `${pctNuvem}%` }} /></div>
+            </div>
+          )}
           {falhou && <p className="at-rt__nota" role="status">{falhou}</p>}
           <button type="button" className="at-rt__link" onClick={onAgoraNao}>Agora não</button>
         </div>

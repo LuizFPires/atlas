@@ -497,7 +497,11 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       // O recomendado.json é global: reafirma o modo DESTA obra antes de religar (o computador pode ter reiniciado).
       const modo = await modos.ler(pasta)
       if (modo) gravarRecomendadoGlobal(modo, { home, agora: agora() })
-      if (!linha.rodando(pasta)) linha.religar(pasta)
+      if (!linha.rodando(pasta)) {
+        // Luiz, 11/12/2026: pergunta a vez da obra NA HORA; sem isso o 1º toque depois de abrir o Atlas era barrado ("obra-na-nuvem").
+        if (typeof linha.garantirVez === 'function') await linha.garantirVez(pasta)
+        linha.religar(pasta)
+      }
     },
 
     /** Conta religada (27/11/2026): a obra que parou por causa dela continua sozinha, e a pergunta velha some. Obra pausada pelo
