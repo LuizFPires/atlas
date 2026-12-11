@@ -571,9 +571,9 @@ test('nuvem: a coluna da obra mostra onde ela trabalha e os minutos; "Só com o 
   render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
   const c = await screen.findByRole('region', { name: 'Onde a obra está trabalhando' })
   expect(await screen.findByRole('region', { name: 'Minutos grátis do GitHub' })).toHaveTextContent('1.420 de 2.000')
-  await userEvent.click(within(c).getByRole('button', { name: 'Só com o computador ligado' }))
+  await userEvent.click(within(c).getByRole('switch', { name: 'Continuar na nuvem quando eu desligar' }))
   await waitFor(() => expect(nuvem.pausada).toBe(true))
-  expect(await screen.findByRole('button', { name: 'Usar a nuvem também' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Continuar na nuvem quando eu desligar' })).toHaveAttribute('aria-checked', 'false'))
 })
 
 test('nuvem: obra fora da nuvem não mostra nada', async () => {

@@ -1393,3 +1393,13 @@ tela: Retomar a obra
 - [x] 2. Com a nuvem de fato terminando um passo, a tela Retomar não mostra erro: diz o que está acontecendo, mostra a barra da espera e tenta sozinha a cada 30 s; quando a vez volta, entra no painel sem a pessoa tocar de novo
 
 Notas: Luiz, 11/12/2026 05h25 e 05h27 (obra Talkin): "Tentei entrar e fui barrado aqui"; "cliquei depois no botão continuar a obra, logo depois que deu esse aviso. E aí acessou a obra. Então assim, tá errado isso aí, tem que melhorar." DECISÃO MINHA (para o Luiz conferir): a barra da espera conta até 5 minutos (tempo típico de um passo da nuvem) e para em 95% até a obra voltar.
+
+## Milestone 125 — Onde a obra trabalha: um aviso claro e a chave da nuvem
+peso: 1
+spec: SPEC.md
+tela: Painel, Celular
+- [x] 1. No painel, o quadro diz numa linha onde a obra trabalha agora (neste computador, na nuvem do seu GitHub ou ninguém) e não parece mais botão
+- [x] 2. A chave "Continuar na nuvem quando eu desligar" liga e desliga a nuvem e diz o que acontece em cada caso; ligada, avisa que não precisa fazer nada
+- [x] 3. No celular, a obra no computador mostra "Agora: no computador" e a mesma chave ("Nuvem quando desligar")
+
+Notas: Luiz, 11/12/2026 06h18: "como o usuário faz para habilitar o trabalho nas nuvens? aqui não está claro. ao clicar no card da ação na nuvem, não está avançando e nada acontece..."; protótipo (computador e celular) aprovado às 06h32 ("pode"). A chave vale para todas as obras (é o mesmo "jeito de trabalhar" de Conta).

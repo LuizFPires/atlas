@@ -38,6 +38,7 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date() }: { nuvem
   const [indo, setIndo] = useState(false)
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
+  const [pausadaAqui, setPausadaAqui] = useState<boolean | null>(null)
   if (!nuvem) return null
   const m = nuvem.minutos ?? null
   const aberto = nuvem.aberto ?? null
@@ -66,6 +67,25 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date() }: { nuvem
           <span className="cel-sub">{h ? `A obra seguiu na nuvem do seu GitHub às ${h}.` : 'A obra seguiu na nuvem do seu GitHub.'} Você acompanha tudo daqui e a obra segue sozinha.</span>
         </section>
       )}
+      {/* Luiz, 11/12/2026 06h32 (protótipo aprovado): a obra no computador mostra onde está e a chave da nuvem. */}
+      {!voltando && nuvem.com !== 'nuvem' && (() => {
+        const ligadaNuvem = !(pausadaAqui ?? !!nuvem.pausada)
+        const trocar = async () => {
+          if (!acao) return
+          setErro('')
+          try { await acao({ acao: 'jeito', jeito: ligadaNuvem ? 'computador' : 'nuvem' }); setPausadaAqui(ligadaNuvem) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu agora. Tente de novo.') }
+        }
+        return (
+          <section className="cel-cartao cel-linha" aria-label="Onde a obra trabalha" style={coluna}>
+            <span className="cel-rotulo">Onde a obra trabalha</span>
+            <span className="cel-forte"><Icone nome={nuvem.com === 'computador' ? 'computador' : 'relogio'} tamanho={16} /> {nuvem.com === 'computador' ? 'Agora: no computador' : 'Agora: ninguém trabalhando'}</span>
+            <button type="button" role="switch" aria-checked={ligadaNuvem} aria-label="Nuvem quando desligar" className="cel-cartao cel-item cel-chave" disabled={!acao} onClick={() => void trocar()}>
+              <span className="cel-item__txt"><span className="cel-forte">Nuvem quando desligar</span><span className="cel-sub">{ligadaNuvem ? 'Ligada. Desligou o computador, a nuvem do seu GitHub continua.' : 'Desligada. Desligou o computador, a obra espera.'}</span></span>
+              <span className={`cel-chave__trilho${ligadaNuvem ? ' cel-chave__trilho--on' : ''}`} aria-hidden="true"><i /></span>
+            </button>
+          </section>
+        )
+      })()}
       {aberto && (
         <section className="cel-cartao cel-cartao--aviso cel-linha" aria-label="Código aberto" style={coluna}>
           {aberto.ate && <>
