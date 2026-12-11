@@ -507,6 +507,9 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     try { doKit = (comandosDoKit(pasta) || []).filter((c) => typeof c === 'string' && /^Bash\(node "[^"]+\/hooks\/[a-z][a-z0-9-]*\.cjs":\*\)$/.test(c)) } catch { doKit = [] }
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', ...modelo(), ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, null), ...argsIdioma(recursos, lingua), '--allowedTools', [FERRAMENTAS_LINHA, ...doKit].join(','), '--disallowedTools', FERRAMENTAS_NEGADAS]
     if (plugin) args.push('--plugin-dir', plugin)
+    // Luiz, 11/12/2026: o avanço no começo da rodada. Terminar rápido com a obra mais adiantada (a nuvem tinha andado) não é falha.
+    let pctInicio = 0
+    try { const t = lerTexto(path.join(cwd, 'PLAN.md')); if (t !== null) pctInicio = lerPlanoDoTexto(t).pct } catch { pctInicio = 0 }
     const reg = { parar: () => {}, recentes: [], atividade: [], desde: agora().toISOString(), sinal: null, trabalhoEm: 0, trabalhoTxt: null, agentes: criarContadorDeAgentes() }
     let cota = false
     let cotaFraca = false
@@ -577,7 +580,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       if (motivo === 'concluiu' && agora().getTime() - Date.parse(reg.desde) < MIN_TRABALHO_MS) {
         let pctAgora = 0
         try { const t = lerTexto(path.join(cwd, 'PLAN.md')); if (t !== null) pctAgora = lerPlanoDoTexto(t).pct } catch { pctAgora = 0 }
-        if (pctAgora < 100) motivo = 'sem-avanco'
+        if (pctAgora < 100 && pctAgora <= pctInicio) motivo = 'sem-avanco'
       }
       // Parou rápido pedindo algo que só a pessoa faz (ex.: "USUÁRIO: Ligue o GitHub…"): não é falha para tentar de novo, é pedido.
       // Guilherme (03/12/2026): com OPÇÕES, só as próprias opções dizem se a trava é do Atlas (uma "permissão negada" citada de

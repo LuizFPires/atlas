@@ -1524,6 +1524,13 @@ tela: Obras
 - [x] 1. A obra ou projeto que a pessoa abriu por último fica no topo de cada aba; os que ela nunca abriu no celular seguem pela atualização mais nova
 
 Notas: Luiz, 11/12/2026 15h40: "Vamos sempre deixar no topo, por ordem das últimas interações do usuário com o Atlas". DECISÃO MINHA (para o Luiz conferir): a ordem é guardada no próprio celular (cada aparelho lembra o que a pessoa abriu nele).
+## Milestone 137 — Computador: terminar rápido com a obra mais adiantada não é problema
+peso: 1
+spec: SPEC.md
+tela: Painel
+- [x] 1. A rodada que termina em poucos minutos só vira "Parou sem conseguir avançar" se a obra NÃO avançou nela; se avançou (a nuvem tinha andado e o computador só se atualizou), é "concluiu" e a obra segue sozinha
+
+Notas: Luiz, 11/12/2026 15h39 (Talkin): "olha esse erro... que coisa estranha esse tipo de falha". A nuvem levou a obra de 30% a 50% com o notebook desligado; ao ligar, a linha só atualizou a cópia local e o painel mostrou "O Claude viu um problema".
 ## Milestone 139 — Celular: a obra na nuvem com a ênfase certa
 peso: 1
 spec: SPEC.md
