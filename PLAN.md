@@ -1350,6 +1350,15 @@ tela: Ocorrência
 
 Notas: Luiz, 10/12/2026 16h54 e 16h58 (parada do Asaas do Eduardo): "seria bom se tivesse o link de cada tarefa" e "entregar tudo muito mastigado… abrisse ali o dashboard, as páginas web, na tela ao lado". Protótipo aprovado às 16h59. DECISÕES MINHAS (para o Luiz conferir): (a) as variáveis vão só para Production da Vercel e valem a partir do próximo deploy da obra; (b) o endereço do aviso vem do no-ar.json da obra ou, se ainda não está no ar, de um https://<nome>.vercel.app escrito na parada; (c) nas paradas de outros serviços o botão do site ainda abre no navegador do computador (abrir ao lado fica para quando o Atlas tiver o guia daquele site); (d) no celular a parada mostra os 3 passos e o campo, mas "usar a conta já ligada" por enquanto é só no computador.
 
+## Milestone 120 — "Ver como ficou" abre o sistema de verdade
+peso: 1
+spec: SPEC.md
+tela: Publicar agora
+- [x] 1. "Ver como ficou" nunca abre dist/index.html como arquivo (file://, tela branca): o Atlas serve a pasta dist da obra num endereço local (http://127.0.0.1:<porta livre>/), com as rotas do sistema voltando para a página principal, como na Vercel
+- [x] 2. O endereço de teste da linha só é usado se ainda estiver ligado; desligado, cai no endereço local acima
+
+Notas: Luiz, 10/12/2026 19h52 (mudança de design do FIO): "Quando eu clico em ver como ficou, abre essa tela branca na web. Isso tá muito ruim ainda". Causa: o sistema pede /assets/... a partir da raiz, o que não existe quando a página é aberta como arquivo. O endereço local só escuta neste computador, só lê de dentro de <obra>/dist e é desligado quando o Atlas fecha.
+
 ## Milestone 121 — Lista de pedidos de mudança: pede vários, o Atlas desenha, aprova e implementa
 peso: 3
 spec: SPEC.md

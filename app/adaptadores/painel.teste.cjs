@@ -101,13 +101,13 @@ test('endereço do canteiro só loopback; abrirTeste só por allowlist', async (
   await new Promise((r) => setTimeout(r, 300))
   assert.match(p2.enderecoCanteiro('obra'), new RegExp(`^http://127\\.0\\.0\\.1:${porta}/\\?obra=[0-9a-f]{10}$`))
   assert.equal(p2.enderecoCanteiro('../x'), null)
-  srv.close()
   await assert.rejects(painel.abrirTeste('obra'), /sem-teste/)
   fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'teste.json'), JSON.stringify({ url: 'https://evil.example/x' }))
   await assert.rejects(painel.abrirTeste('obra'), /sem-teste/)
-  fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'teste.json'), JSON.stringify({ url: 'http://127.0.0.1:5173' }))
+  fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'teste.json'), JSON.stringify({ url: `http://127.0.0.1:${porta}` }))
   await painel.abrirTeste('obra')
-  assert.deepEqual(abertos, ['http://127.0.0.1:5173'])
+  assert.deepEqual(abertos, [`http://127.0.0.1:${porta}`])
+  srv.close()
 })
 
 test('canteiro real: porta aleatória + nonce; impostor na porta não passa', async () => {
@@ -455,4 +455,19 @@ test('painel: previsto do cronograma sai do plano (Max 45 min por etapa) e, com 
   await m2.c.iniciar('obra', 'Padaria', 'automatico', ETAPAS)
   const v2 = await m2.painel.cronograma('obra')
   assert.equal(Date.parse(v2.previstoFim) - Date.parse(v2.inicio), ETAPAS.length * 20 * 60_000)
+})
+
+// Luiz (10/12/2026 19h52): "Ver como ficou" abria dist/index.html como arquivo e a tela ficava branca.
+test('abrirTeste: com o endereço de teste desligado, serve a pasta dist num endereço local (nunca file://)', async () => {
+  const { raiz, painel, abertos } = montar()
+  fs.mkdirSync(path.join(raiz, 'obra', 'dist', 'assets'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'dist', 'index.html'), '<script src="/assets/a.js"></script>')
+  fs.mkdirSync(path.join(raiz, 'obra', '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'teste.json'), JSON.stringify({ url: 'http://127.0.0.1:9' })) // ninguém escuta na 9
+  await painel.abrirTeste('obra')
+  assert.equal(abertos.length, 1)
+  assert.match(abertos[0], /^http:\/\/127\.0\.0\.1:\d+\/$/)
+  assert.notEqual(abertos[0], 'http://127.0.0.1:9')
+  assert.match(await (await fetch(abertos[0])).text(), /assets\/a\.js/)
+  painel.encerrar()
 })
