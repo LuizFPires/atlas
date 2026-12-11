@@ -270,7 +270,8 @@ function etapasMedidas(raiz, exceto) {
   return medidas
 }
 
-function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null }) {
+function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null, servirDist = null }) {
+  const servir = servirDist || require('./servir-dist.cjs').criarServirDist({ raiz })
   const contadorPadrao = criarContadorDeCommits()
   const hooks = path.join(kitDir, 'hooks')
   const canteiroDir = path.join(kitDir, 'canteiro')
@@ -556,22 +557,29 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
     async abrirTeste(pasta) {
       pastaDaObra(raiz, pasta)
       const t = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'teste.json'))
-      if (t && typeof t.url === 'string' && RE_ENDERECO.test(t.url)) { await shell.openExternal(t.url); return }
-      const html = caminhoSeguro(raiz, pasta, 'dist', 'index.html')
-      if (fs.existsSync(html) && !fs.lstatSync(html).isSymbolicLink()) {
-        const erro = await shell.openPath(html)
-        if (erro) throw new Error('nao-abriu')
-        return
-      }
-      throw new Error('sem-teste')
+      // O endereço de teste só vale se ainda estiver ligado (o servidor da linha pode ter sido desligado).
+      if (t && typeof t.url === 'string' && RE_ENDERECO.test(t.url) && await enderecoLigado(t.url)) { await shell.openExternal(t.url); return }
+      // Luiz, 10/12/2026: nunca abrir dist/index.html como arquivo (file://): a tela fica branca. Serve num endereço local.
+      const url = await servir.abrir(pasta) // sem dist: 'sem-teste'
+      await shell.openExternal(url)
     },
 
     /** Chamado ao fechar o app: para a linha e o canteiro que o Atlas subiu. */
     encerrar() {
+      servir.encerrar()
       for (const f of filhos) { try { f.kill() } catch { /* já saiu */ } }
     },
   }
   return painel
+}
+
+/** Alguém atende neste endereço local? (qualquer resposta em até 1,5 s) */
+function enderecoLigado(url) {
+  return new Promise((ok) => {
+    const req = http.get(url, (r) => { r.resume(); ok(true) })
+    req.setTimeout(1500, () => { req.destroy(); ok(false) })
+    req.on('error', () => ok(false))
+  })
 }
 
 /** Pede ao SO uma porta livre em 127.0.0.1 (abre na 0, lê a porta, fecha). */
