@@ -1559,13 +1559,13 @@ tela: Obra
 
 Notas: Luiz, 11/12/2026 17h57: "Na minha cabeça o usuário sempre vai querer o sistema dele em desenvolvimento… qual a razão lógica para esse botão existir?". Protótipo aprovado às 17h59 ("Pode"). No computador nada muda: o "Pausar obra" já é um link discreto e "Pedir mudança" já é aba. DECISÃO MINHA (para o Luiz conferir): o "Ver o diário da obra" do protótipo ficou fora do ⋯, porque o celular ainda não tem o diário.
 
-## Milestone 142 — Celular: obra pronta não deixa a linha do tempo vazia
+## Milestone 142 — Celular: obra pronta com o selo "<obra> entregue!"
 peso: 1
 spec: SPEC.md
 tela: Obra
-- [x] 1. Com a obra pronta, o cartão dos andares diz "Obra pronta · os N andares estão prontos" e a hora em que terminou
+- [x] 1. Com a obra pronta, o topo mostra o selo (círculo cheio com ✓), "<Obra> entregue!", "Os N andares estão prontos." e "Terminou hoje às HHhMM."; sai o anel fechado e o cartão vazio dos andares
 
-Notas: Luiz, 11/12/2026 18h11 (talkin a 100%, pronto pela nuvem): "O que deveria vir aqui?" — o cartão aparecia vazio.
+Notas: Luiz, 11/12/2026 18h11 ("O que deveria vir aqui?" — o cartão dos andares vazio) e 18h58 ("só o gráfico fechado não estou gostando"). Das 3 ideias, escolheu a A com outros textos ("Talkin entregue!"), aprovada às 19h00.
 
 ## Milestone 143 — Celular: obra pronta é para usar (colocar no ar, abrir, instalar no celular)
 peso: 1

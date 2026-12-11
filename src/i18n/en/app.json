@@ -5916,9 +5916,6 @@
 "Mesmo com o computador desligado, a nuvem do seu GitHub assumiu às {0}.": "Even with the computer off, your GitHub cloud took over at {0}.",
 "Mesmo com o computador desligado, a nuvem do seu GitHub assumiu.": "Even with the computer off, your GitHub cloud took over.",
 "Você acompanha tudo daqui.": "You can follow everything from here.",
-"Obra pronta · os {0} andares estão prontos": "Project done · all {0} floors are ready",
-"Obra pronta · todos os andares estão prontos": "Project done · all floors are ready",
-"Terminou às {0}": "Finished at {0}",
 "Usar o {0}": "Use {0}",
 "Usar o {0} · no ar": "Use {0} · live",
 "Seu {0} está no ar": "Your {0} is live",
@@ -5961,5 +5958,10 @@
 "O notebook recebe assim que ligar.": "The laptop gets it as soon as it turns on.",
 "Ex.: quero que o relatório saia também em PDF": "E.g.: I want the report in PDF too",
 "Fale ou escreva. A mudança entra na lista da obra e a obra segue sem parar.": "Speak or type. The change goes on the project list and the project keeps going.",
-"Mandar para a obra": "Send to the project"
+"Mandar para a obra": "Send to the project",
+"{0} entregue!": "{0} delivered!",
+"Os {0} andares estão prontos.": "All {0} floors are ready.",
+"Todos os andares estão prontos.": "All floors are ready.",
+"Terminou {0}.": "Finished {0}.",
+"em {0} às {1}": "on {0} at {1}"
 }
