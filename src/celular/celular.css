@@ -428,3 +428,15 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-viva-feed__linha time { flex: none; font: 500 11px 'Geist Mono', ui-monospace, monospace; color: var(--mute2); margin-top: 2px; }
 @keyframes cel-viva-entra { from { opacity: 0; transform: translateY(-8px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .cel-viva-feed__linha { animation: none; } }
+/* Luiz, 11/12/2026 18h16 (protótipo aprovado): usar a obra pronta. */
+.cel-usar { border-color: var(--lime); gap: 10px; }
+.cel-usar a.cel-botao { text-decoration: none; }
+.cel-usar__end { font: 500 14px 'Geist Mono', monospace; color: var(--lime); }
+.cel-usar__passos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cel-usar__passos li { flex-direction: row; align-items: center; gap: 12px; font-size: 15px; line-height: 1.45; }
+.cel-usar__passos .cel-bolinha { font: 700 15px 'Geist', sans-serif; flex: none; }
+.cel-folha__in a.cel-botao { text-decoration: none; }
+.cel-usar__acesso { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--card2); border: 1px solid var(--cardB); }
+.cel-usar__linha { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cel-usar__linha b { font: 600 15px 'Geist Mono', monospace; word-break: break-all; }
+.cel-usar__txt { display: block; margin: 0; line-height: 1.5; }
