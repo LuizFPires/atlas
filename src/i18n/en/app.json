@@ -5910,5 +5910,10 @@
 "Notebook desligado": "Notebook off",
 "Notebook desligado desde {0}": "Notebook off since {0}",
 "AGORA NA OBRA · AO VIVO": "ON THE PROJECT NOW · LIVE",
-"Monitor da obra": "Project monitor"
+"Monitor da obra": "Project monitor",
+"Obra rodando na nuvem": "Project running in the cloud",
+"A obra segue andando normalmente": "The project keeps going as usual",
+"Mesmo com o computador desligado, a nuvem do seu GitHub assumiu às {0}.": "Even with the computer off, your GitHub cloud took over at {0}.",
+"Mesmo com o computador desligado, a nuvem do seu GitHub assumiu.": "Even with the computer off, your GitHub cloud took over.",
+"Você acompanha tudo daqui.": "You can follow everything from here."
 }

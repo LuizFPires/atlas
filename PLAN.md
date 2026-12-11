@@ -1524,3 +1524,10 @@ tela: Obras
 - [x] 1. A obra ou projeto que a pessoa abriu por último fica no topo de cada aba; os que ela nunca abriu no celular seguem pela atualização mais nova
 
 Notas: Luiz, 11/12/2026 15h40: "Vamos sempre deixar no topo, por ordem das últimas interações do usuário com o Atlas". DECISÃO MINHA (para o Luiz conferir): a ordem é guardada no próprio celular (cada aparelho lembra o que a pessoa abriu nele).
+## Milestone 139 — Celular: a obra na nuvem com a ênfase certa
+peso: 1
+spec: SPEC.md
+tela: Obra
+- [x] 1. Com o computador desligado e a obra na nuvem, o cartão abre com o título verde-limão "Obra rodando na nuvem" e diz primeiro que a obra segue andando normalmente; o computador desligado vira detalhe
+
+Notas: Luiz, 11/12/2026 16h15: "o que mais importa é que a obra segue rodando normalmente! Mesmo com o computador desligado. A ênfase da mensagem precisa ser essa", com título verde-limão como o "TESTAR A IDEIA".
