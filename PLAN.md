@@ -1403,3 +1403,13 @@ tela: Painel, Ajuda
 - [x] 3. Na Ajuda, "Fiz, deu certo" com a obra parada (não pausada por você, não pronta, ninguém trabalhando) religa a obra na hora e diz na conversa que ela voltou
 
 Notas: Luiz, 11/12/2026 06h14 e 06h15 (obra Talkin): "Agora já está conectado ali do lado esquerdo... deveria voltar logo a obra e já andar"; "quando o usuário clicar aqui 'fiz, deu certo' o ATLAS já tinha que voltar construindo a obra". DECISÃO MINHA (para o Luiz conferir): "Fiz, deu certo" não tira a pausa de uma obra que você mesmo pausou.
+
+## Milestone 125 — Onde a obra trabalha: um aviso claro e a chave da nuvem
+peso: 1
+spec: SPEC.md
+tela: Painel, Celular
+- [x] 1. No painel, o quadro diz numa linha onde a obra trabalha agora (neste computador, na nuvem do seu GitHub ou ninguém) e não parece mais botão
+- [x] 2. A chave "Continuar na nuvem quando eu desligar" liga e desliga a nuvem e diz o que acontece em cada caso; ligada, avisa que não precisa fazer nada
+- [x] 3. No celular, a obra no computador mostra "Agora: no computador" e a mesma chave ("Nuvem quando desligar")
+
+Notas: Luiz, 11/12/2026 06h18: "como o usuário faz para habilitar o trabalho nas nuvens? aqui não está claro. ao clicar no card da ação na nuvem, não está avançando e nada acontece..."; protótipo (computador e celular) aprovado às 06h32 ("pode"). A chave vale para todas as obras (é o mesmo "jeito de trabalhar" de Conta).

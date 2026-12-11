@@ -126,25 +126,30 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
 
 /** Tela 2 (e a 6 no computador): onde a obra está trabalhando, o saldo do GitHub e o jeito de trabalhar (parte 9). */
 export function CartaoOndeTrabalha({ nuvem: n, onJeito }: { nuvem: NuvemDaObra; onJeito: (j: JeitoDeTrabalhar) => void }) {
-  const lugar = (id: JeitoDeTrabalhar, icone: 'computador' | 'nuvem', nome: string, sub: string) => (
-    <li className={`at-nv-obra__lugar${n.com === id ? ' at-nv-obra__lugar--ativo' : ''}`} aria-current={n.com === id ? true : undefined}>
-      <span className="at-pn__acao-bola"><Icone nome={icone} tamanho={17} /></span>
-      <span><b>{nome}</b><small>{sub}</small></span>
-      <span className="at-nv-obra__ponto" aria-hidden="true" />
-    </li>
-  )
+  // Luiz, 11/12/2026 06h32 (protótipo aprovado): os dois cartões pareciam botões e não faziam nada. Agora: uma linha diz onde a
+  // obra trabalha agora, e uma chave liga e desliga a nuvem, com o que acontece em cada caso.
+  const ligada = !n.pausada
+  const agora = n.com === 'computador' ? { icone: 'computador' as const, txt: 'Trabalhando agora: neste computador', sub: 'Mais rápido e não gasta minutos' }
+    : n.com === 'nuvem' ? { icone: 'nuvem' as const, txt: 'Trabalhando agora: na nuvem do seu GitHub', sub: 'Usa os minutos grátis do GitHub' }
+      : { icone: 'relogio' as const, txt: 'Ninguém trabalhando agora', sub: 'A obra continua de onde parou' }
   return (
     <>
       <section className="at-nv-obra" aria-label="Onde a obra está trabalhando">
-        <span className="at-pn__rotulo">{n.devolvendo ? '● VOLTANDO PARA O COMPUTADOR' : 'ONDE A OBRA ESTÁ TRABALHANDO'}</span>
-        <ul className="at-nv-obra__lugares">
-          {lugar('computador', 'computador', 'Neste computador', 'Mais rápido e não gasta minutos')}
-          {lugar('nuvem', 'nuvem', 'Nuvem do GitHub', n.pausada ? 'Desligada por você' : 'Assume sozinha se você desligar')}
-        </ul>
+        <span className="at-pn__rotulo">{n.devolvendo ? '● VOLTANDO PARA O COMPUTADOR' : 'ONDE A OBRA TRABALHA'}</span>
+        <div className={`at-nv-obra__agora${n.com ? ' at-nv-obra__agora--ativo' : ''}`}>
+          <span className="at-pn__acao-bola"><Icone nome={agora.icone} tamanho={17} /></span>
+          <span><b>{agora.txt}</b><small>{agora.sub}</small></span>
+        </div>
         {n.devolvendo
           ? <span className="at-nv-obra__txt">A nuvem termina a etapa que estava fazendo, guarda no GitHub e entrega a obra. Leva no máximo 10 minutos. Os dois nunca trabalham ao mesmo tempo.</span>
-          : <span className="at-nv-obra__txt">{n.pausada ? 'Só com o computador ligado. Desligado, a obra espera o computador ligar.' : 'Pode desligar quando quiser. O Atlas guarda o trabalho no GitHub e a nuvem continua do mesmo ponto em 1 a 2 minutos.'}</span>}
-        <button type="button" className="at-rg__agora-nao" onClick={() => onJeito(n.pausada ? 'nuvem' : 'computador')}>{n.pausada ? 'Usar a nuvem também' : 'Só com o computador ligado'}</button>
+          : (
+            <button type="button" role="switch" aria-checked={ligada} aria-label="Continuar na nuvem quando eu desligar" className="at-nv-obra__chave" onClick={() => onJeito(ligada ? 'computador' : 'nuvem')}>
+              <span className="at-pn__acao-bola"><Icone nome="nuvem" tamanho={17} /></span>
+              <span className="at-nv-obra__chave-txt"><b>Continuar na nuvem quando eu desligar</b><small>{ligada ? 'Ligada. A nuvem do seu GitHub assume em 1 a 2 minutos.' : 'Desligada. Desligou o computador, a obra espera ele ligar.'}</small></span>
+              <span className={`at-nv-obra__trilho${ligada ? ' at-nv-obra__trilho--on' : ''}`} aria-hidden="true"><i /></span>
+            </button>
+          )}
+        {!n.devolvendo && ligada && <span className="at-nv-obra__txt">Você não precisa fazer nada. Pode desligar o computador quando quiser.</span>}
       </section>
       {n.minutos && !n.pausada && (
         <section className="at-nv-obra" aria-label="Minutos grátis do GitHub">

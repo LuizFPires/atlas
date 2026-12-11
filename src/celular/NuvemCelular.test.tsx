@@ -1,5 +1,6 @@
 // M96: onde a obra está trabalhando, no celular (telas 3 e 6 do protótipo aprovado em 07/12/2026).
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { CartaoNuvem, rotuloDoLugar } from './NuvemCelular'
 import { lerEstado } from './api'
 
@@ -19,11 +20,24 @@ test('tela 6: o computador ligou com a obra na nuvem — a nuvem termina o passo
   expect(c).toHaveTextContent('Os dois nunca trabalham ao mesmo tempo')
 })
 
-test('obra no computador ou sem a nuvem: nada aparece', () => {
-  const { container } = render(<CartaoNuvem nuvem={{ com: 'computador', desde: null }} ligado />)
-  expect(container).toBeEmptyDOMElement()
+// Luiz, 11/12/2026 06h32 (protótipo aprovado): no celular, a obra no computador mostra onde está e a chave da nuvem.
+test('obra no computador: diz onde trabalha agora e a chave "Nuvem quando desligar" liga e desliga', async () => {
+  const acao = vi.fn(async () => {})
+  render(<CartaoNuvem nuvem={{ com: 'computador', desde: null, pausada: false }} ligado acao={acao} />)
+  const c = screen.getByRole('region', { name: 'Onde a obra trabalha' })
+  expect(c).toHaveTextContent('Agora: no computador')
+  const chave = screen.getByRole('switch', { name: 'Nuvem quando desligar' })
+  expect(chave).toHaveAttribute('aria-checked', 'true')
+  expect(c).toHaveTextContent('Ligada')
+  await userEvent.click(chave)
+  expect(acao).toHaveBeenCalledWith({ acao: 'jeito', jeito: 'computador' })
+  expect(await screen.findByRole('switch', { name: 'Nuvem quando desligar' })).toHaveAttribute('aria-checked', 'false')
+})
+
+test('sem a nuvem: nada aparece', () => {
   render(<CartaoNuvem nuvem={null} ligado={false} />)
   expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.queryByRole('switch')).toBeNull()
 })
 
 test('rótulo do topo da obra: "na nuvem" quando é a nuvem que trabalha', () => {
