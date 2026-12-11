@@ -42,7 +42,7 @@ test('argsDaLinha: mesmas regras do computador, com os scripts do kit pelo camin
 })
 
 /** Um servidor do Atlas falso, uma linha de produção falsa e um relógio que anda quando a máquina espera. */
-function montar({ falas = [], pegar = { pega: true }, bater = () => ({ com_a_obra: true, devolver: false }), codigoLinha = 0, saidaLinha = '', terminaSozinha = true, envios = ['a'] } = {}) {
+function montar({ falas = [], pegar = { pega: true }, bater = () => ({ com_a_obra: true, devolver: false }), codigoLinha = 0, saidaLinha = '', terminaSozinha = true, envios = ['a'], dir = '/repo' } = {}) {
   const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-kit-'))
   fs.mkdirSync(path.join(kit, '.claude', 'hooks'), { recursive: true })
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-tmp-'))
@@ -50,12 +50,13 @@ function montar({ falas = [], pegar = { pega: true }, bater = () => ({ com_a_obr
   let t = 0; let parada = false; let terminar
   let ienvio = 0
   const d = {
-    api: 'https://api.test', chave: 'an_x', dir: '/repo', kitRaiz: kit, tmp, envBase: { PATH: '/bin' },
+    api: 'https://api.test', chave: 'an_x', dir, kitRaiz: kit, tmp, envBase: { PATH: '/bin' },
     ferramentas: { linha: 'Read', negadas: 'Bash(env)', semConfig: [] },
     buscar: async (url, init) => {
       const rota = new URL(url).pathname
       rotas.push(rota)
       if (rota.endsWith('/atividade')) atividades.push(JSON.parse(init.body).linhas)
+      if (rota.endsWith('/status')) atividades.push({ status: JSON.parse(init.body) })
       const r = rota.endsWith('/pegar') ? pegar : rota.endsWith('/bater') ? bater(t) : rota.endsWith('/token') ? { token: 'ghs_curta' } : { ok: true }
       return { ok: true, status: 200, json: async () => r }
     },
@@ -97,7 +98,8 @@ test('a rodada deixou trabalho novo no GitHub: roda /construir de novo; rodada s
   const m = montar({ envios: ['a', 'b', 'b', 'b'] })
   assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
   assert.equal(m.comandos.filter((c) => c === 'claude /construir').length, 2)
-  assert.equal(m.comandos.filter((c) => c === 'git pull -q --ff-only origin main').length, 2)
+  // uma por rodada + uma no fim, para a etapa e a porcentagem que vão para o celular saírem do main mais novo
+  assert.equal(m.comandos.filter((c) => c === 'git pull -q --ff-only origin main').length, 3)
   assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
   assert.equal(m.rotas.at(-1), '/nuvem/maquina/vez/soltar')
 })
@@ -178,4 +180,17 @@ test('abrirSeLimpo: manda o resultado ao servidor (quem abre é o servidor, pelo
   const r = await abrirSeLimpo({ api: 'https://api.test', chave: 'an_x', dir: '/x', buscar, log: () => {}, rodar: gitFalso({ 'log --all --name-only': { codigo: 0, saida: 'a.ts\n' }, 'log --all -p': { codigo: 0, saida: '+a\n' } }) })
   assert.deepEqual(chamadas, [{ url: 'https://api.test/nuvem/maquina/abrir', corpo: { limpo: true }, chave: 'an_x' }])
   assert.equal(r.limpo, true)
+})
+
+// Luiz, 11/12/2026 16h46: com o notebook desligado o celular mostrava "Etapa 6 · 50%" e a nuvem já estava no andar 9.
+// A nuvem também conta ao celular a etapa e a porcentagem, lidas do PLAN.md (a mesma conta do painel).
+test('a nuvem manda a etapa e a porcentagem da obra para o celular depois de cada rodada', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-obra-'))
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), '## Milestone 1 — Base\npeso: 1\n- [x] a\n\n## Milestone 2 — Relatório\npeso: 1\n- [x] b\n- [ ] c\n\n## Milestone 3 — Voz\npeso: 2\n- [ ] d\n')
+  const m = montar({ dir })
+  assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
+  const st = m.atividades.filter((x) => x && x.status).map((x) => x.status)
+  assert.ok(st.length >= 1)
+  assert.deepEqual(st.at(-1), { percentual: 37.5, etapa_numero: 2, etapa_rotulo: 'Relatório', total_etapas: 3 })
+  assert.ok(m.rotas.indexOf('/nuvem/maquina/status') < m.rotas.lastIndexOf('/nuvem/maquina/vez/soltar'))
 })

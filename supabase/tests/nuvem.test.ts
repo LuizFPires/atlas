@@ -331,3 +331,30 @@ describe('atividade ao vivo da nuvem', () => {
     expect((await tratar(c, new Request('https://x.test/functions/v1/api/nuvem/maquina/atividade', { method: 'POST', headers: { 'X-Atlas-Nuvem': 'an_' + '0'.repeat(64) }, body: JSON.stringify({ linhas }) }))).status).toBe(401)
   })
 })
+
+// Luiz, 11/12/2026 16h46: com o notebook desligado o celular mostrava "Etapa 6 · 50%" e a nuvem já estava no andar 9.
+describe('a nuvem atualiza a etapa e a porcentagem da obra no celular', () => {
+  it('muda só a obra da nuvem, mantém as outras e nunca aceita lixo', async () => {
+    const m = await comDoisClientes()
+    const nuvem = criarCanalNuvemMemoria(); const vez = criarCanalVezMemoria()
+    const c = m.ctx({ nuvem, vez })
+    const pc = (rota: string, corpo: object) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
+    const { chave } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda' })).json()
+    const lic = [...nuvem.dados.values()][0].licenca_id
+    const linha = (id: string, pct: number, n: number) => ({ obra_id: id, nome: id, segmento: null, etapa_atual_numero: n, etapa_atual_rotulo: 'Enviar o relatório', total_etapas: 10, percentual: pct, estado: 'construindo' as const, ativa_agora: false, ultima_noticia: 'Trabalhando em: Enviar o relatório.', ultima_noticia_em: new Date('2026-12-11T14:35:00Z') })
+    await m.deps.store.substituirStatusObras(lic, [linha('agenda', 50, 6), linha('outra', 20, 1)], m.deps.agora())
+    const maquina = (corpo: object) => tratar(c, new Request('https://x.test/functions/v1/api/nuvem/maquina/status', { method: 'POST', headers: { 'X-Atlas-Nuvem': chave }, body: JSON.stringify(corpo) }))
+    expect((await maquina({ percentual: 80, etapa_numero: 9, etapa_rotulo: 'Respostas por voz', total_etapas: 10 })).status).toBe(200)
+    const st = await m.deps.store.statusObrasDaLicenca(lic)
+    const a = st.find((x) => x.obra_id === 'agenda')!
+    expect(a).toMatchObject({ percentual: 80, etapa_atual_numero: 9, etapa_atual_rotulo: 'Respostas por voz', total_etapas: 10, estado: 'construindo', ativa_agora: true, ultima_noticia: 'Trabalhando na nuvem em: Respostas por voz.' })
+    expect(st.find((x) => x.obra_id === 'outra')).toMatchObject({ percentual: 20, etapa_atual_numero: 1 })
+    expect((await maquina({ percentual: 100, etapa_numero: 10, etapa_rotulo: 'Fim', total_etapas: 10 })).status).toBe(200)
+    expect((await m.deps.store.statusObrasDaLicenca(lic)).find((x) => x.obra_id === 'agenda')).toMatchObject({ estado: 'pronta', percentual: 100 })
+    expect((await maquina({ percentual: 150, etapa_numero: 1, etapa_rotulo: 'x', total_etapas: 1 })).status).toBe(400)
+    expect((await maquina({ percentual: 10, etapa_numero: 1, etapa_rotulo: 'x', total_etapas: 1 })).status).toBe(200) // pronta não volta para trás
+    expect((await m.deps.store.statusObrasDaLicenca(lic)).find((x) => x.obra_id === 'agenda')).toMatchObject({ estado: 'pronta' })
+    expect((await tratar(c, new Request('https://x.test/functions/v1/api/nuvem/maquina/status', { method: 'POST', headers: { 'X-Atlas-Nuvem': 'an_' + '0'.repeat(64) }, body: '{}' }))).status).toBe(401)
+  })
+})
+

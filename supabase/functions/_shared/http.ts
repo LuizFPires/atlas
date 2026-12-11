@@ -7,7 +7,7 @@ import { registrarCasoAjuda } from './ajuda-caso.ts'
 import { confirmarAtivacao, solicitarCodigo, solicitarCodigoPeloLink } from './ativacao.ts'
 import { validarInstancia } from './instancia.ts'
 import { limparRadar, radar, resolverSinal } from './radar.ts'
-import { obrasDoPortal, publicarStatusObras } from './status-obras.ts'
+import { atualizarStatusDaNuvem, obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
@@ -514,6 +514,12 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         const linhas = (b as Record<string, unknown>).linhas
         if (!ctx.celular || !o.obra_celular || !Array.isArray(linhas)) return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400)
         return json(await guardarAtividade(ctx.deps, ctx.celular, o.licenca_id, o.obra_celular, linhas))
+      }
+      // Luiz, 11/12/2026 16h46: a etapa e a porcentagem da obra que a nuvem está construindo (o celular mostrava a do notebook desligado).
+      case '/nuvem/maquina/status': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        if (!o.obra_celular) return json({ ok: true, mudou: false })
+        return json(await atualizarStatusDaNuvem(ctx.deps, o.licenca_id, o.obra_celular, b))
       }
       case '/nuvem/maquina/vez/pegar':
       case '/nuvem/maquina/vez/bater':
