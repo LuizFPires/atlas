@@ -5424,7 +5424,6 @@
 "O Atlas faz sozinho em cada obra. A chave não fica em arquivo nem com o Atlas": "Atlas does this on its own for each project. The key isn't kept in a file or with Atlas",
 "Pagamento de minutos extras, se um dia precisar, é com o GitHub. O Atlas não cobra nada por isso.": "Extra minutes, if you ever need them, are paid to GitHub. Atlas charges nothing for this.",
 "QUASE LÁ": "ALMOST THERE",
-"Onde a obra trabalha": "Where the project works",
 "Trabalhando na nuvem": "Working in the cloud",
 "Onde a obra está trabalhando": "Where the project is working",
 "● Voltando para o computador": "● Going back to the computer",
@@ -5862,5 +5861,7 @@
 "Este pedido ainda está sendo desenhado.": "This request is still being drawn.",
 "Espere ficar \"Pronto para você ver\" e tente de novo.": "Wait until it shows \"Ready for you to see\" and try again.",
 "O Atlas está desenhando este pedido agora.": "Atlas is drawing this request right now.",
-"Espere terminar (uns minutos) para tirar da lista.": "Wait for it to finish (a few minutes) to remove it from the list."
+"Espere terminar (uns minutos) para tirar da lista.": "Wait for it to finish (a few minutes) to remove it from the list.",
+"A nuvem do seu GitHub está terminando um passo desta obra. Só um lugar trabalha por vez. Assim que ela terminar, a obra continua aqui sozinha. Pode deixar o Atlas aberto.": "Your GitHub cloud is finishing a step of this project. Only one place works at a time. As soon as it finishes, the project continues here on its own. You can leave Atlas open.",
+"Esperando a nuvem terminar o passo": "Waiting for the cloud to finish the step"
 }

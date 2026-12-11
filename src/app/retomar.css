@@ -18,3 +18,8 @@
 .at-rt__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .at-rt__lista li { display: flex; justify-content: space-between; gap: 12px; }
 .at-rt__lista span { font-family: var(--font-mono); color: var(--mute); }
+/* Luiz, 11/12/2026: esperando a nuvem devolver a obra (não é erro) */
+.at-rt__nuvem { display: flex; flex-direction: column; gap: 10px; }
+.at-rt__nuvem p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--mute); }
+.at-rt__barra { height: 6px; border-radius: 99px; background: var(--card-b); overflow: hidden; }
+.at-rt__barra i { display: block; height: 100%; background: var(--lime); border-radius: 99px; transition: width 0.6s ease; }

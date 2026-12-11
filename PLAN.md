@@ -1384,3 +1384,12 @@ tela: Painel, Protótipo, Canteiro
 - [x] 5. O "+ Nova obra" do alto do Canteiro abre a mesma tela do "+ Nova obra" do menu
 
 Notas: Luiz, 10/12/2026 20h57 a 21h07 (obra Talkin): "O Atlas propôs a solução, eu indiquei qual que é o nome que eu queria, e ele voltou a dar problema"; "As letras do nome da obra que o usuário dá tem que ser mantida"; "A estimativa de tempo na tela anterior era de 9 horas. Agora aqui está marcando 2 dias… O usuário precisa ter certeza, não dúvida"; "OLHA A DIFERENÇA DE TELAS!!"; "o botão superior direito (+ nova obra) deve levar para a tela do começar do zero assim como … no menu lateral". Para a obra Talkin que já parou: depois de atualizar, tocar de novo em "Chamar de talkin-app".
+
+## Milestone 123 — Continuar a obra no primeiro toque, e esperar a nuvem sem susto
+peso: 1
+spec: SPEC.md
+tela: Retomar a obra
+- [x] 1. O Continuar pergunta ao servidor, na hora, de quem é a vez da obra antes de religar (antes só olhava a última resposta guardada e, logo depois de abrir o Atlas, barrava o primeiro toque com "obra-na-nuvem" mesmo sem a nuvem trabalhar)
+- [x] 2. Com a nuvem de fato terminando um passo, a tela Retomar não mostra erro: diz o que está acontecendo, mostra a barra da espera e tenta sozinha a cada 30 s; quando a vez volta, entra no painel sem a pessoa tocar de novo
+
+Notas: Luiz, 11/12/2026 05h25 e 05h27 (obra Talkin): "Tentei entrar e fui barrado aqui"; "cliquei depois no botão continuar a obra, logo depois que deu esse aviso. E aí acessou a obra. Então assim, tá errado isso aí, tem que melhorar." DECISÃO MINHA (para o Luiz conferir): a barra da espera conta até 5 minutos (tempo típico de um passo da nuvem) e para em 95% até a obra voltar.

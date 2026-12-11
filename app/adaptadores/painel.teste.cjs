@@ -60,6 +60,20 @@ test('pausar derruba a linha; continuar religa e reafirma o recomendado do modo'
   assert.equal(JSON.parse(fs.readFileSync(path.join(home, '.claude', 'recomendado.json'), 'utf8')).ativo, false)
 })
 
+// Luiz, 11/12/2026 05h25: o Continuar ao abrir o Atlas pergunta a vez da obra na hora (antes era barrado no 1º toque).
+test('continuar pergunta a vez da obra antes de religar: com a vez, liga no mesmo toque', async () => {
+  const { c, painel, chamadas } = montar()
+  await c.iniciar('obra', 'B', 'automatico', ETAPAS)
+  await painel.pausar('obra')
+  const ordem = []
+  const original = c.linha.religar
+  c.linha.garantirVez = async (p) => { ordem.push(`vez:${p}`); return { pega: true, com: 'computador' } }
+  c.linha.religar = (...a) => { ordem.push('religar'); return original(...a) }
+  await painel.continuar('obra')
+  assert.deepEqual(ordem, ['vez:obra', 'religar'])
+  assert.equal(chamadas.filter((x) => x === 'religar').length, 2)
+})
+
 test('passo a passo: etapa pronta espera o OK; aprovarEtapa libera', async () => {
   const { raiz, c, painel } = montar()
   await c.iniciar('obra', 'B', 'passo-a-passo', ETAPAS)

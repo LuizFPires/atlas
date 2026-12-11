@@ -725,6 +725,12 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     /** Usado por PontePainel/PonteRetomar: a mesma linha de produção, sem criar PLAN nem mexer no modo. */
     linha: {
       religar,
+      /** Luiz, 11/12/2026: pergunta a vez ao servidor NA HORA (o religar só olha a última conversa guardada). Com a vez, o religar
+       *  logo depois liga; sem ela, devolve com quem a obra está ({ pega:false, com:'nuvem' }) para a tela dizer e esperar. */
+      async garantirVez(pasta) {
+        if (!vez || vez.podeLigar(pasta)) return { pega: true, com: 'computador' }
+        try { return await vez.pedir(pasta) } catch { return { pega: false, com: 'nuvem' } }
+      },
       /** Pausa do cliente (painel.pausar): derruba a linha e apaga o registro de parada por cota. */
       parar(pasta) { const l = linhas.get(pasta); if (l) { linhas.delete(pasta); l.parar() } paradas.apagar(pasta) },
       rodando: (pasta) => linhas.has(pasta),

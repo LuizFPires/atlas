@@ -81,6 +81,20 @@ test('se religar falhar, a tela fica, avisa com calma e deixa tentar de novo', a
   await waitFor(() => expect(onContinuou).toHaveBeenCalledTimes(1))
 })
 
+// Luiz, 11/12/2026 05h25: a obra com a nuvem não é erro. A tela diz o que está acontecendo, mostra a espera e entra sozinha.
+test('obra com a nuvem: sem erro, mostra a espera e continua sozinha quando a vez volta', async () => {
+  const onContinuou = vi.fn()
+  let vez = 0
+  const retomar: PonteRetomar = { obraEmAndamento: async () => parada, continuar: async () => { if (vez++ < 2) throw new Error('obra-na-nuvem') } }
+  render(<TemaProvider><Retomar obra={parada} retomar={retomar} onContinuou={onContinuou} onAgoraNao={() => {}} esperaNuvemMs={20} /></TemaProvider>)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar obra' }))
+  expect(await screen.findByRole('status')).toHaveTextContent(/A nuvem do seu GitHub está terminando um passo desta obra.*continua aqui sozinha/)
+  expect(screen.queryByText(/Não consegui/)).toBeNull()
+  expect(screen.getByRole('progressbar', { name: 'Esperando a nuvem terminar o passo' })).toBeInTheDocument()
+  await waitFor(() => expect(onContinuou).toHaveBeenCalledTimes(1))
+  expect(vez).toBe(3)
+})
+
 test('mostra quando parou, a obra, o progresso e o aviso do auto-início', () => {
   render(<TemaProvider><Retomar obra={parada} nome="Zé" retomar={criarRetomarFixture(parada)} onContinuou={() => {}} onAgoraNao={() => {}} agora={() => new Date(2026, 10, 18, 8, 0)} /></TemaProvider>)
   expect(screen.getByText('BOM DIA, ZÉ')).toBeInTheDocument()

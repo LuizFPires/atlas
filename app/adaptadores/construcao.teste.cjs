@@ -925,6 +925,31 @@ test('vez da obra: sem a vez, não liga (pede a vez e avisa obra-na-nuvem); com 
   assert.deepEqual(soltas, ['obra'])
 })
 
+// Luiz, 11/12/2026 05h25: ao abrir o Atlas e tocar em Continuar, era barrado com "obra na nuvem" mesmo sem a nuvem trabalhar,
+// porque a vez ainda não tinha sido perguntada ao servidor. garantirVez pergunta NA HORA e só então religa.
+test('vez da obra: garantirVez pergunta ao servidor na hora; com a vez, liga no mesmo toque', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez3-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez3-h-'))
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  let pode = false; const pedidos = []; const disparos = []
+  const vez = { podeLigar: () => pode, pedir: async (p) => { pedidos.push(p); pode = true; return { pega: true, com: 'computador' } }, soltar: async () => {} }
+  const c = criarConstrucao({ raiz, home, dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez3-d-')), modos: criarModo({ raiz }), claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }),
+    iniciarFluxo: (a) => { disparos.push(a); return { parar: () => {}, fim: new Promise(() => {}) } }, vez })
+  fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('B', ETAPAS))
+  assert.deepEqual(await c.linha.garantirVez('obra'), { pega: true, com: 'computador' })
+  c.linha.religar('obra')
+  assert.deepEqual(pedidos, ['obra'])
+  assert.equal(disparos.length, 1)
+})
+
+test('vez da obra: garantirVez com a nuvem trabalhando devolve com quem está, sem ligar', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez4-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez4-h-'))
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  const vez = { podeLigar: () => false, pedir: async () => ({ pega: false, com: 'nuvem', devolver: true }), soltar: async () => {} }
+  const c = criarConstrucao({ raiz, home, dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez4-d-')), modos: criarModo({ raiz }), claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }),
+    iniciarFluxo: () => { throw new Error('não devia ligar') }, vez })
+  assert.deepEqual(await c.linha.garantirVez('obra'), { pega: false, com: 'nuvem', devolver: true })
+})
+
 test('vez da obra: fechar o Atlas no meio do trabalho não solta a vez (a nuvem assume quando ela vencer)', async () => {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez2-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez2-h-'))
   fs.mkdirSync(path.join(raiz, 'obra'))
