@@ -1413,3 +1413,12 @@ tela: Painel, Celular
 - [x] 3. No celular, a obra no computador mostra "Agora: no computador" e a mesma chave ("Nuvem quando desligar")
 
 Notas: Luiz, 11/12/2026 06h18: "como o usuário faz para habilitar o trabalho nas nuvens? aqui não está claro. ao clicar no card da ação na nuvem, não está avançando e nada acontece..."; protótipo (computador e celular) aprovado às 06h32 ("pode"). A chave vale para todas as obras (é o mesmo "jeito de trabalhar" de Conta).
+
+## Milestone 126 — Celular: cartão da nuvem arrumado
+peso: 1
+spec: SPEC.md
+tela: Celular
+- [x] 1. A chave "Nuvem quando desligar" vira uma faixa própria (texto à esquerda, chave à direita), sem o estilo de cartão por cima que embaralhava o texto
+- [x] 2. Sem ninguém com a vez da obra, o cartão não diz mais "Agora: ninguém trabalhando" (o topo e o cartão de andamento já dizem; antes um contradizia o outro). Com a obra no computador, mostra "Agora: no computador"
+
+Notas: Luiz, 11/12/2026 08h18 (print do celular): "Aqui o card ficou totalmente desorganizado com o texto, ficou ruim demais isso no aplicativo."
