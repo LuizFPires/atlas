@@ -1393,3 +1393,13 @@ tela: Retomar a obra
 - [x] 2. Com a nuvem de fato terminando um passo, a tela Retomar não mostra erro: diz o que está acontecendo, mostra a barra da espera e tenta sozinha a cada 30 s; quando a vez volta, entra no painel sem a pessoa tocar de novo
 
 Notas: Luiz, 11/12/2026 05h25 e 05h27 (obra Talkin): "Tentei entrar e fui barrado aqui"; "cliquei depois no botão continuar a obra, logo depois que deu esse aviso. E aí acessou a obra. Então assim, tá errado isso aí, tem que melhorar." DECISÃO MINHA (para o Luiz conferir): a barra da espera conta até 5 minutos (tempo típico de um passo da nuvem) e para em 95% até a obra voltar.
+
+## Milestone 124 — O Claude saiu da conta: a obra volta sozinha assim que ele entra, e o "Fiz, deu certo" religa a obra
+peso: 1
+spec: SPEC.md
+tela: Painel, Ajuda
+- [x] 1. Quando a obra para porque o Claude saiu da conta ("OAuth session expired" e parecidos), o Atlas não espera o horário da próxima tentativa nem gasta tentativa: com o Claude conectado, religa na hora (e logo depois de entrar de novo no Claude); ainda fora, espera dizendo o que fazer. Duas saídas seguidas logo depois de religar: volta ao ritmo normal (sem laço)
+- [x] 2. O cartão da obra diz "O Claude saiu da conta · não é erro da obra", o que fazer e "Continuar obra" (sem "Resolver agora", que não funciona sem o Claude)
+- [x] 3. Na Ajuda, "Fiz, deu certo" com a obra parada (não pausada por você, não pronta, ninguém trabalhando) religa a obra na hora e diz na conversa que ela voltou
+
+Notas: Luiz, 11/12/2026 06h14 e 06h15 (obra Talkin): "Agora já está conectado ali do lado esquerdo... deveria voltar logo a obra e já andar"; "quando o usuário clicar aqui 'fiz, deu certo' o ATLAS já tinha que voltar construindo a obra". DECISÃO MINHA (para o Luiz conferir): "Fiz, deu certo" não tira a pausa de uma obra que você mesmo pausou.

@@ -110,7 +110,7 @@ export interface EtapaCronograma {
 export interface Cronograma { inicio: string; previstoFim: string; esperadoFim: string; diferencaMs: number; pausaMs: number; entregues: number; total: number; etapas: EtapaCronograma[]; pausas: { inicio: string; fim: string | null }[] }
 
 /** fala: o que a linha disse ao parar (quando pede algo à pessoa); conta: a conta que ela pede para ligar. */
-export interface VigiaObra { situacao: 'tentando' | 'precisa-voce'; tentativa: number; de: number; motivo: string; proximaEm?: string; fala?: string; conta?: 'GitHub' | 'Vercel' | 'Supabase'; checagens?: Checagem[]; opcoes?: OpcaoDecisao[] }
+export interface VigiaObra { situacao: 'tentando' | 'precisa-voce'; tentativa: number; de: number; motivo: string; /** Luiz, 11/12/2026: o Claude saiu da conta (não é defeito da obra). */ codigo?: 'claude-nao-logado'; proximaEm?: string; fala?: string; conta?: 'GitHub' | 'Vercel' | 'Supabase'; checagens?: Checagem[]; opcoes?: OpcaoDecisao[] }
 /** Guilherme (24/11/2026): a linha parou perguntando como seguir; cada opção que o cliente pode escolher. */
 /** `tempo` e `consumo`: estimativas curtas da opção ("≈ 25 min", "≈ 120 mil tokens"), quando a linha souber (Luiz, 01/12/2026). */
 export interface OpcaoDecisao { rotulo: string; explica: string; tempo?: string; consumo?: string; recomendada: boolean }

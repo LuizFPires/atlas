@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
 import { TemaProvider } from '../tema/tema'
 import { Ajuda } from './Ajuda'
 import { PAGINAS_OFICIAIS, RECADO_SEM_HUMANO, criarAjudaFixture, montarPedidoAjuda, normalizarResposta, type ContextoAjuda } from './ponte-ajuda'
@@ -38,6 +39,18 @@ test('passos curtos, tradução do inglês, "Abrir a página certa" (lista fecha
   await userEvent.click(screen.getByRole('button', { name: /Fiz, deu certo/ }))
   expect(screen.getByText(/Que bom que deu certo/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Abrir a página certa' })).toBeDisabled()
+})
+
+// Luiz, 11/12/2026 06h15: "Fiz, deu certo" já volta a obra a trabalhar.
+test('"Fiz, deu certo" com obra: o Atlas religa a obra e conta na conversa', async () => {
+  const ajuda = criarAjudaFixture()
+  const onDeuCerto = vi.fn(async () => 'Que bom que deu certo! A obra já voltou a trabalhar. Pode acompanhar no canteiro.')
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ ...ctx, pasta: 'talkin', obra: 'Talkin' }} onFechar={() => {}} onDeuCerto={onDeuCerto} /></TemaProvider>)
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'Apareceu esse vermelho{enter}')
+  await screen.findByText(/A Vercel não está enxergando a pasta/)
+  await userEvent.click(screen.getByRole('button', { name: /Fiz, deu certo/ }))
+  expect(onDeuCerto).toHaveBeenCalledTimes(1)
+  expect(await screen.findByText(/A obra já voltou a trabalhar/)).toBeInTheDocument()
 })
 
 test('"Ainda não deu" pede outro caminho ao Atlas (a conversa continua)', async () => {

@@ -5863,5 +5863,10 @@
 "O Atlas está desenhando este pedido agora.": "Atlas is drawing this request right now.",
 "Espere terminar (uns minutos) para tirar da lista.": "Wait for it to finish (a few minutes) to remove it from the list.",
 "A nuvem do seu GitHub está terminando um passo desta obra. Só um lugar trabalha por vez. Assim que ela terminar, a obra continua aqui sozinha. Pode deixar o Atlas aberto.": "Your GitHub cloud is finishing a step of this project. Only one place works at a time. As soon as it finishes, the project continues here on its own. You can leave Atlas open.",
-"Esperando a nuvem terminar o passo": "Waiting for the cloud to finish the step"
+"Esperando a nuvem terminar o passo": "Waiting for the cloud to finish the step",
+"O CLAUDE SAIU DA CONTA · NÃO É ERRO DA OBRA": "CLAUDE SIGNED OUT · NOT A PROJECT ERROR",
+"O Claude deste computador saiu da conta.": "Claude on this computer signed out.",
+"Entre de novo no Claude (à esquerda, em Plano Claude). Assim que ele estiver conectado, a obra volta sozinha em até 1 minuto, sem gastar tentativa. Já entrou? Toque em Continuar obra.": "Sign in to Claude again (on the left, under Claude plan). As soon as it's connected, the project resumes on its own within 1 minute, without using up a try. Already signed in? Tap Continue project.",
+"Que bom que deu certo! A obra já voltou a trabalhar. Pode acompanhar no canteiro.": "Great, it worked! The project is already working again. You can follow it on the site.",
+"Ainda não consegui religar a obra.": "I couldn't restart the project yet."
 }

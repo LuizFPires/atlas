@@ -113,7 +113,7 @@ const arquivos = criarArquivos({ raiz: obras.raiz(), dialog, janela: () => janel
 // Ao terminar o login do Claude Code (o cliente clicou em Autorizar no navegador), traz o Atlas de volta para a frente.
 // Ao conectar (ou trocar de conta do Claude, 03/12/2026): traz o Atlas para a frente e confere logo as obras paradas por cota
 // (a conta nova pode ter cota; o vigia da cota faz o teste barato e só religa se o Claude responder).
-const claude = criarClaude({ shell, aoConectar: () => { const j = janelaPrincipal; if (j && !j.isDestroyed()) { if (j.isMinimized()) j.restore(); j.show(); j.focus() } setTimeout(() => { cota.vigiar().catch(() => {}) }, 5_000).unref() } })
+const claude = criarClaude({ shell, aoConectar: () => { const j = janelaPrincipal; if (j && !j.isDestroyed()) { if (j.isMinimized()) j.restore(); j.show(); j.focus() } setTimeout(() => { cota.vigiar().catch(() => {}) }, 5_000).unref(); setTimeout(() => { void vigia.rodada().catch(() => {}) }, 3_000).unref() /* Luiz, 11/12/2026: a obra que parou porque o Claude saiu da conta volta na hora */ } })
 // Plano do Claude (pro|max) visto por último: a construção da obra só usa o Opus no Max (economia de tokens, 24/11/2026).
 // Opções do Claude instalado (lidas do --help uma vez, sem token): só liga --tools/--exclude-dynamic… se ele conhecer.
 const recursosClaude = require('./adaptadores/recursos-claude.cjs').criarRecursosClaude()

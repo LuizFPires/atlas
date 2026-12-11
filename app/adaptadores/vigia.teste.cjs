@@ -8,7 +8,7 @@ const path = require('node:path')
 const { criarVigia, BACKOFF_MIN, MAX_TENTATIVAS } = require('./vigia.cjs')
 
 const MIN = 60_000
-function montar({ kitFalha = null, diario = null, diagnosticar = null } = {}) {
+function montar({ kitFalha = null, diario = null, diagnosticar = null, preCondicoes = null } = {}) {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vigia-'))
   fs.mkdirSync(path.join(raiz, 'obra', '.atlas'), { recursive: true })
   fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), '## Milestone 1 — Base\npeso: 1\n- [ ] a\n')
@@ -18,8 +18,8 @@ function montar({ kitFalha = null, diario = null, diagnosticar = null } = {}) {
   const linha = (o) => fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), JSON.stringify({ versao: 1, ...o }))
   const construcao = { linha: { rodando: () => rodando, religar: (p) => { religadas.push(p); rodando = true; linha({ estado: 'rodando', desde: new Date(t).toISOString() }) } } }
   const garantirKit = async () => { if (kitFalha) throw new Error(kitFalha) }
-  const vigia = criarVigia({ raiz, construcao, garantirKit, listar: async () => ['obra'], agora: () => new Date(t), ...(diario ? { diario } : {}), ...(diagnosticar ? { diagnosticar } : {}) })
-  const parou = (motivo = 'sem-avanco') => { rodando = false; linha({ estado: 'parou', motivo, codigo: 0, fimEm: new Date(t).toISOString() }) }
+  const vigia = criarVigia({ raiz, construcao, garantirKit, listar: async () => ['obra'], agora: () => new Date(t), ...(diario ? { diario } : {}), ...(diagnosticar ? { diagnosticar } : {}), ...(preCondicoes ? { preCondicoes } : {}) })
+  const parou = (motivo = 'sem-avanco', fala) => { rodando = false; linha({ estado: 'parou', motivo, codigo: 0, fimEm: new Date(t).toISOString(), ...(fala ? { fala } : {}) }) }
   return { raiz, vigia, religadas, parou, passar: (ms) => { t += ms }, ler: () => vigia.estado('obra') }
 }
 
@@ -395,4 +395,35 @@ test('tentando de novo: o painel recebe o que a linha disse; ao desistir, també
   parouCom(); m.passar(20 * MIN); await m.vigia.rodada()
   assert.equal(m.ler().situacao, 'precisa-voce')
   assert.equal(m.ler().fala, fala)
+})
+
+// Luiz, 11/12/2026 06h14: o Claude saiu da conta ("OAuth session expired"), ele entrou de novo e a obra ficou esperando o horário
+// da próxima tentativa. Saiu da conta não é defeito da obra: com o Claude conectado, religa na hora, sem gastar tentativa.
+const SAIU = 'Failed to authenticate: OAuth session expired and could not be refreshed'
+test('Claude saiu da conta e já está conectado: religa na hora, sem esperar o intervalo nem gastar tentativa', async () => {
+  const m = montar({ preCondicoes: async () => ({ ok: true }) })
+  m.parou('erro', SAIU); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1)
+  assert.equal(m.ler().tentativa, 0)
+})
+
+test('Claude saiu da conta e ainda não entrou: espera sem gastar tentativa e diz o que fazer; entrou, religa na rodada seguinte', async () => {
+  let conectado = false
+  const m = montar({ preCondicoes: async () => (conectado ? { ok: true } : { ok: false, motivo: 'O Claude deste computador saiu da conta.' }) })
+  m.parou('erro', SAIU); await m.vigia.rodada()
+  m.passar(30 * MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 0)
+  const e = m.ler()
+  assert.equal(e.situacao, 'tentando'); assert.equal(e.tentativa, 0); assert.equal(e.codigo, 'claude-nao-logado')
+  assert.match(e.motivo, /saiu da conta/)
+  conectado = true
+  m.passar(MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1)
+})
+
+test('Claude saiu da conta de novo logo depois de religar: na 3ª vez volta ao ritmo normal (não fica num laço)', async () => {
+  const m = montar({ preCondicoes: async () => ({ ok: true }) })
+  for (let i = 0; i < 3; i++) { m.parou('erro', SAIU); m.passar(10_000); await m.vigia.rodada() }
+  assert.equal(m.religadas.length, 2)
+  assert.equal(m.ler().codigo, 'claude-nao-logado')
 })

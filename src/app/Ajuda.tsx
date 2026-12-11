@@ -25,6 +25,8 @@ interface Props {
   corrigir?: (historico: Turno[], oQue: string) => Promise<{ nome: string; naFila?: boolean }>
   /** Luiz (09/12/2026): pedido novo (design, função) vira proposta em Pedir mudança, com "Como vai ficar". */
   propor?: (texto: string) => void
+  /** Luiz (11/12/2026): "Fiz, deu certo" com a obra parada já volta a obra a trabalhar. Devolve o recado (ou null: nada a religar). */
+  onDeuCerto?: () => Promise<string | null>
 }
 
 /** Pedidos prontos (Luiz, 09/12/2026, opção A): mostram o que o Claude sabe fazer, e um toque já manda. */
@@ -53,7 +55,7 @@ function QuadroPrint({ print }: { print: PrintAjuda }) {
  * F17: a Ajuda do Atlas (prototipo/F17Ajuda), painel lateral de 520 px. Todo o suporte é o próprio Atlas.
  * A conversa vai pela porta `PonteAjuda` (o Claude por baixo); o que o cliente falou, escreveu ou mostrou é DADO.
  */
-export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor }: Props) {
+export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto }: Props) {
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
@@ -167,9 +169,11 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     if (!ehPaginaId(id)) return
     try { await ajuda.abrirPagina(id) } catch (e) { setAviso(textoDaTrava(e, 'Não consegui abrir a página.')) }
   }
-  const deuCerto = () => {
+  const deuCerto = async () => {
     setFechado(true)
-    setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: 'Que bom que deu certo! Se aparecer outra coisa, é só me chamar por aqui.' }])
+    let recado: string | null = null
+    if (onDeuCerto) { try { recado = await onDeuCerto() } catch { recado = null } }
+    setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: recado ?? 'Que bom que deu certo! Se aparecer outra coisa, é só me chamar por aqui.' }])
   }
 
   // Fechar com a conversa aberta e sem "deu certo": o caso não resolvido também vai ao painel.
@@ -277,7 +281,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
             {m.resposta?.passos && (
               <div className="at-ajuda-p__acoes">
                 {m.resposta.pagina && <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => void abrirPagina(m.resposta?.pagina)}>Abrir a página certa</button>}
-                <button type="button" className="at-ajuda-p__sec" disabled={fechado || m !== ultimaAcao || ocupado} onClick={deuCerto}><Icone nome="check" tamanho={14} /> Fiz, deu certo</button>
+                <button type="button" className="at-ajuda-p__sec" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => { void deuCerto() }}><Icone nome="check" tamanho={14} /> Fiz, deu certo</button>
                 <button type="button" className="at-ajuda-p__sec" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => void enviar(AINDA_NAO_DEU)}>Ainda não deu</button>
               </div>
             )}
