@@ -15,7 +15,7 @@ import type { ApiCelular, EstadoCelular, LugarDaObra, PedidoResumo, Projeto, Tip
 import { textoAvanco } from '../app/avanco'
 import { ambienteDoNavegador, desligarAvisos, ligarAvisos, situacaoDosAvisos, type SituacaoAvisos } from './avisos'
 import { semFaceId, type FaceId } from './faceid'
-import { predioSvg } from './predio'
+import { ObraViva } from './ObraViva'
 import { CartaoTestar, TelaTestar } from './TestarCelular'
 import { PlanoCelular } from './PlanoCelular'
 import { CartaoMomento, FolhaAjuda, precisaAgir } from './MomentoCelular'
@@ -563,7 +563,6 @@ function ObraTela({ esperando = [], obra, projeto, pedido, onVoltar, onPausar, o
   const agir = async (f: () => Promise<void>) => { setIndo(true); try { await f() } finally { setIndo(false) } }
   const total = obra?.total_etapas ?? 0
   const prontos = !obra ? 0 : obra.estado === 'pronta' ? total : Math.max(0, Math.min(total, obra.etapa_atual.numero - 1))
-  const predioUrl = useMemo(() => `data:image/svg+xml;utf8,${encodeURIComponent(predioSvg({ andares: total || 8, prontos }))}`, [total, prontos])
   return (
     <main className="cel">
       <header className="cel-topo">
@@ -571,14 +570,10 @@ function ObraTela({ esperando = [], obra, projeto, pedido, onVoltar, onPausar, o
         <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}><span className="cel-forte" style={{ fontSize: 17 }}>{nome}</span>
           <span className="cel-sub"><span className={`cel-ponto ${pausada ? 'cel-ponto--off' : 'cel-ponto--vivo'}`} />{!obra ? 'Começando a obra no notebook' : pausada ? 'Parada' : obra.estado === 'pronta' ? 'Pronta' : rotuloDoLugar(nuvem, obra.ativa_agora ? 'Construindo agora no notebook' : 'Em andamento no notebook')}</span></span>
       </header>
-      {/* M08b (aprovado em 25/11/2026): o prédio em primeiro plano, desenhado com os números da obra (um andar por etapa). */}
       <div className="cel-corpo cel-obra">
-        <section className="cel-predio" aria-label="O prédio da obra">
-          <img src={predioUrl} alt={`O prédio: ${prontos} de ${total} andares prontos${obra && obra.estado !== 'pronta' ? `, o ${prontos + 1}º em obra` : ''}`} />
-          {/* Luiz (28/11/2026): número menor no canto de cima e os andares no canto de baixo, sem cobrir o prédio. */}
-          <div className="cel-predio-pct"><span>{textoAvanco(pct)}%</span></div>
-          <small className="cel-predio-andares">{total ? `ANDARES · ${prontos} DE ${total} ${prontos === 1 ? 'PRONTO' : 'PRONTOS'}` : 'PREPARANDO O CANTEIRO'}</small>
-        </section>
+        {/* Luiz, 11/12/2026 09h26 (protótipo "B com C"): anel de avanço, equipe trabalhando agora e a linha do tempo dos andares. */}
+        <ObraViva pct={pct} total={total} prontos={prontos} pronta={obra?.estado === 'pronta'} etapaAtual={obra?.etapa_atual ?? { numero: 1, rotulo: 'Preparando o canteiro' }}
+          noticia={obra ? obra.ultima_noticia.replace(/\s*Abra o Atlas no\s+notebook[^.]*\./g, '').trim() : 'As notícias da obra aparecem aqui assim que o notebook começar.'} quando={obra?.quando ?? ''} viva={pausada ? null : momento?.viva ?? null} />
         {/* Rafael (28/11/2026): o motivo de verdade e os mesmos botões do notebook. Sem o momento (notebook antigo), o aviso de antes. */}
         {/* Tudo pelo celular (Luiz, 28/11/2026): o que só o dono resolve, a trava de uma conta, colocar no ar e pedir mudança. */}
         <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} />
@@ -594,13 +589,6 @@ function ObraTela({ esperando = [], obra, projeto, pedido, onVoltar, onPausar, o
         {!precisaAgir(momento) && obra && (obra.estado === 'aguardando_aprovacao' || /Precisa de você/.test(obra.ultima_noticia)) && (
           <AvisoNotebookAntigo obra={obra} ligado={ligado} pedir={pedir} />
         )}
-        <div className="cel-cartao cel-obra-agora">
-          <span className="cel-rotulo">{obra ? `Etapa ${obra.etapa_atual.numero} de ${obra.total_etapas}` : 'Começando'}</span>
-          <b>{obra ? obra.etapa_atual.rotulo : 'Preparando o canteiro'}</b>
-          {obra
-            ? <span className="cel-obra-noticia"><time>{hora(obra.quando)}</time>{obra.ultima_noticia.replace(/\s*Abra o Atlas no\s+notebook[^.]*\./g, '').trim() || 'Sem novidades ainda.'}</span>
-            : <span className="cel-obra-noticia">As notícias da obra aparecem aqui assim que o notebook começar.</span>}
-        </div>
         {onTestar && <CartaoTestar resumo={teste ?? null} nome={nome} onAbrir={onTestar} />}
         {momento?.modo && pedir && obra && obra.estado !== 'pronta' && <ModoDaObra modo={momento.modo} pedir={pedir} />}
       </div>

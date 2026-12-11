@@ -863,5 +863,6 @@
 "Só o dono muda os preços.",
 "Where the project works",
 "min({0}px, 100%)",
-"min({0}px, calc(100vh - 140px))"
+"min({0}px, calc(100vh - 140px))",
+"rotate(-90 40 40)"
 ]

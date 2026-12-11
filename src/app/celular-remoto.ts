@@ -15,6 +15,7 @@ import type { NomeProposto, PonteBatismo } from './ponte-batismo'
 import type { ModoObra, PonteConstrucao, PonteModoObra } from './ponte-construcao'
 import { situacaoDaObra, type LinhaDiario, type PontePainel, type RodadaConsumo } from './ponte-painel'
 import { momentoDaObra, type MomentoObra } from './momento-obra'
+import type { VivaObra } from '../celular/ObraViva'
 import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
 import type { EstadoObra } from './ponte-painel'
@@ -162,6 +163,8 @@ export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   revisao?: EstadoRevisao | null
   /** Melhoria no login (07/12/2026): o pedido já escrito para trocar o link do e-mail por código. */
   melhoriaLogin?: { texto: string } | null
+  /** Luiz, 11/12/2026: a obra andando no celular (equipe agora, último sinal, andares com as tarefas, quanto falta). */
+  viva?: VivaObra | null
 }
 
 
@@ -778,6 +781,15 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       if (o) x.ocorrencia = { id: o.id, titulo: o.titulo, motivo: o.motivo, minutos: o.minutos, passos: o.passos.map((q) => ({ titulo: q.titulo, desc: q.desc })), campo: o.campo ?? null }
     }
     const pronta = m.nivel === 'pronta' || e.pct >= 100
+    // Luiz, 11/12/2026: a obra andando no celular. Curto para caber no momento (o servidor recusa momento grande).
+    if (!pronta) {
+      x.viva = {
+        equipe: e.agora.slice(0, 4).map((q) => ({ sigla: q.sigla.slice(0, 3), quem: q.quem.slice(0, 40), oque: q.oque.slice(0, 90), tom: q.tom })),
+        sinal: e.agora.length && e.sinal ? e.sinal : null,
+        etapas: e.etapas.slice(0, 40).map((q) => ({ n: q.n, nome: q.nome.slice(0, 60), feitas: q.feitas, total: q.total })),
+        restante: e.restante ? e.restante.slice(0, 30) : null,
+      }
+    }
     const noar = await noArDaObra(pasta, nome, pronta).catch(() => null)
     if (noar) x.noar = noar
     if ((pronta || noar) && p.posobra) x.mudanca = await mudancaDaObra(id, pasta).catch(() => null)

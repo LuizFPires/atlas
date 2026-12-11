@@ -387,6 +387,20 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
   }
   const ped = (n: number, tipo: PedidoRemoto['tipo'], dados: Record<string, unknown> = {}, obra_id = 'barbearia') => pedido({ id: String(n).repeat(32), tipo, obra_id, dados })
 
+  // Luiz, 11/12/2026 09h26: a obra andando no celular. O notebook manda a equipe de agora, o último sinal, os andares e o que falta.
+  test('o momento da obra leva o "ao vivo": equipe, sinal, andares com as tarefas e quanto falta', async () => {
+    const t = await completo()
+    const e = await t.pontes.painel.ler(t.pasta)
+    t.pontes.painel.ler = async () => ({ ...e, agora: [{ sigla: 'PE', quem: 'Pedreiro', oque: 'Escrevendo a tela de entrada', tom: 'ativo' }], sinal: '2026-12-11T12:00:06Z', restante: '≈ 6 h' })
+    await t.ex.publicarStatus(true)
+    const viva = t.momentos.filter((x) => x.obra === t.pasta).at(-1)!.m.viva!
+    expect(viva.equipe).toEqual([{ sigla: 'PE', quem: 'Pedreiro', oque: 'Escrevendo a tela de entrada', tom: 'ativo' }])
+    expect(viva.sinal).toBe('2026-12-11T12:00:06Z')
+    expect(viva.restante).toBe('≈ 6 h')
+    expect(viva.etapas.length).toBe(e.etapas.length)
+    expect(viva.etapas[0]).toEqual({ n: e.etapas[0].n, nome: e.etapas[0].nome, feitas: e.etapas[0].feitas, total: e.etapas[0].total })
+  })
+
   test('o notebook publica as contas e a chave pública; ligar o GitHub pelo celular mostra o código e, confirmado, a obra continua', async () => {
     const t = await completo([[ped(1, 'ligar_conta', { conta: 'github' })], []])
     await t.ex.publicarStatus()

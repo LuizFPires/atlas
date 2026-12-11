@@ -371,3 +371,48 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-chave__trilho i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--mute2); transition: left .2s, background .2s; }
 .cel-chave__trilho--on { background: var(--lime); }
 .cel-chave__trilho--on i { left: 23px; background: var(--onLime); }
+/* Luiz, 11/12/2026 09h26: a obra andando (ObraViva). Só transform/opacity; parado para quem pede menos movimento. */
+.cel-viva-topo { flex-direction: row; align-items: center; gap: 16px; }
+.cel-viva-topo__txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cel-viva-pct { font: 600 28px 'Geist', system-ui, sans-serif; color: var(--lime); letter-spacing: -.02em; }
+.cel-viva-anel { flex: none; }
+.cel-viva-anel circle { fill: none; stroke-width: 7; }
+.cel-viva-anel__fundo { stroke: var(--cardB); }
+.cel-viva-anel__feito { stroke: var(--lime); stroke-linecap: round; transition: stroke-dashoffset 1.2s ease-out; }
+.cel-viva-sinal { display: inline-flex; align-items: center; gap: 6px; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .06em; color: var(--lime); text-transform: uppercase; }
+.cel-viva-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); animation: cel-viva-pisca 1.4s ease-in-out infinite; }
+@keyframes cel-viva-pisca { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
+.cel-viva-equipe { border-color: var(--soft); }
+.cel-viva-pessoa { display: flex; align-items: center; gap: 12px; }
+.cel-viva-pessoa--espera { opacity: .55; }
+.cel-viva-sigla { width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--soft); color: var(--lime); display: flex; align-items: center; justify-content: center; font: 600 12px 'Geist Mono', monospace; }
+.cel-viva-pessoa--espera .cel-viva-sigla { background: var(--card2); color: var(--mute); }
+.cel-viva-pessoa__txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cel-viva-pessoa__txt b { font-size: 15px; }
+.cel-viva-pessoa__txt small { font-size: 13px; color: var(--mute); line-height: 1.4; }
+.cel-viva-digita { display: inline-block; margin-left: 1px; animation: cel-viva-pisca 1s ease-in-out infinite; }
+.cel-viva-linha { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--cardB); display: flex; flex-direction: column; gap: 2px; margin-left: 6px; }
+.cel-viva-andar { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--mute); }
+.cel-viva-andar__nome { flex: 1; min-width: 0; }
+.cel-viva-andar small { font-size: 12px; color: var(--mute2); }
+.cel-viva-andar--falta { color: var(--mute2); }
+.cel-viva-andar--resumo { font-size: 13px; }
+.cel-viva-bola { position: absolute; left: -26px; top: 50%; margin-top: -7px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--cardB); background: var(--card); box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: var(--onLime); }
+.cel-viva-andar--feito .cel-viva-bola { background: var(--lime); border-color: var(--lime); }
+.cel-viva-andar--atual { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px; margin: 4px 0; border-radius: 12px; background: var(--soft); color: var(--text); }
+.cel-viva-andar--atual b { font-size: 15px; color: var(--lime); }
+.cel-viva-andar--atual small { color: var(--mute); }
+.cel-viva-bola--atual { top: 18px; margin-top: 0; background: var(--lime); border-color: var(--lime); animation: cel-viva-onda 1.8s ease-out infinite; }
+@keyframes cel-viva-onda { 0% { box-shadow: 0 0 0 0 rgba(198, 241, 53, .55) } 100% { box-shadow: 0 0 0 8px rgba(198, 241, 53, 0) } }
+.cel-viva-barra { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--card); overflow: hidden; }
+.cel-viva-barra i { position: absolute; inset: 0; transform-origin: left center; background: var(--lime); border-radius: 3px; transition: transform .8s ease-out; overflow: hidden; }
+.cel-viva-barra i::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 35%; background: rgba(255, 255, 255, .45); animation: cel-viva-brilho 2s linear infinite; }
+@keyframes cel-viva-brilho { from { transform: translateX(-100%) } to { transform: translateX(300%) } }
+.cel-viva-noticia { line-height: 1.45; }
+.cel-viva-noticia time { font-family: 'Geist Mono', monospace; margin-right: 4px; }
+.cel-viva-festa { position: fixed; left: 16px; right: 16px; bottom: 104px; z-index: 30; display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--lime); color: var(--onLime); font-weight: 600; font-size: 15px; animation: cel-viva-sobe .35s ease-out; }
+@keyframes cel-viva-sobe { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) {
+  .cel-viva-ponto, .cel-viva-digita, .cel-viva-bola--atual, .cel-viva-barra i::after, .cel-viva-festa { animation: none; }
+  .cel-viva-anel__feito, .cel-viva-barra i { transition: none; }
+}

@@ -93,11 +93,10 @@ test('acompanhar a obra e pausar pelo celular', async () => {
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
   // Luiz, 26/11/2026: o número do celular com 2 casas, igual ao notebook (62,00%).
   expect(screen.getByText('62,00%')).toBeInTheDocument()
-  // M08b: o prédio desenhado com os números da obra (etapa 4 de 7 = 3 andares prontos, o 4º em obra)
-  const predio = screen.getByRole('img', { name: 'O prédio: 3 de 7 andares prontos, o 4º em obra' })
-  expect(predio.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
-  expect(screen.getByText('ANDARES · 3 DE 7 PRONTOS')).toBeInTheDocument()
-  expect(screen.getByText('Marcação pelo cliente')).toBeInTheDocument()
+  // Luiz, 11/12/2026 (B com C): anel de avanço e a linha do tempo com o andar atual aberto (etapa 4 de 7 = 3 prontos).
+  expect(screen.getByRole('progressbar', { name: 'Avanço da obra' })).toHaveAttribute('aria-valuenow', '62')
+  expect(screen.getByText(/^3 de 7 andares prontos/)).toBeInTheDocument()
+  expect(within(screen.getByRole('list', { name: 'Andares da obra' })).getByRole('listitem', { current: 'step' })).toHaveTextContent('Andar 4 · Marcação pelo cliente')
   await userEvent.click(screen.getByRole('button', { name: 'Pausar' }))
   expect(api.pedidos[0]).toMatchObject({ tipo: 'pausar', obra_id: 'o1' })
   // Achado em 26/11/2026 (Eduardo pausou pelo celular e o notebook seguiu): o celular diz o que aconteceu com o pedido.
