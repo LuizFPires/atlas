@@ -530,6 +530,34 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'descartar_guardado' } })
   })
 
+  // Lista de pedidos (Luiz, 10/12/2026 20h45): no celular também, com o andamento de cada pedido.
+  test('lista de pedidos no celular: andamento de cada um; ver como vai ficar, aprovar, pedir ajuste, tirar e implementar', async () => {
+    const lista = [
+      { id: 'l-000000000a', titulo: 'Logo no Entrar', texto: 'Logo no Entrar', estado: 'pronto' as const, desde: '2026-12-10T23:50:00.000Z', ajustes: 0 },
+      { id: 'l-000000000b', titulo: 'Botão verde', texto: 'Botão verde', estado: 'desenhando' as const, desde: '2026-12-10T23:55:00.000Z', ajustes: 0 },
+      { id: 'l-000000000c', titulo: 'Erro some', texto: 'Erro some', estado: 'aprovado' as const, desde: '2026-12-10T23:40:00.000Z', ajustes: 1 },
+    ]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    const mud = await screen.findByRole('region', { name: 'Mudanças' })
+    const l = within(mud).getByRole('list', { name: 'Seus pedidos' })
+    expect(within(l).getByText('Pronto para você ver')).toBeInTheDocument()
+    expect(within(l).getByText('Desenhando')).toBeInTheDocument()
+    await userEvent.click(within(l).getByRole('button', { name: /Logo no Entrar/ }))
+    await userEvent.click(within(mud).getByRole('button', { name: 'Ver como vai ficar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_ver', id: 'l-000000000a' } })
+    await userEvent.click(within(mud).getByRole('button', { name: 'Aprovar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_aprovar', id: 'l-000000000a' } })
+    await userEvent.click(within(l).getByRole('button', { name: /Logo no Entrar/ }))
+    await userEvent.type(within(mud).getByLabelText('O que mudar no desenho'), 'logo menor')
+    await userEvent.click(within(mud).getByRole('button', { name: 'Redesenhar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_ajustar', id: 'l-000000000a', texto: 'logo menor' } })
+    await userEvent.click(within(mud).getByRole('button', { name: 'Implementar 1 aprovado' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_implementar' } })
+  })
+
   // Luiz (01/12/2026): o desenho de como vai ficar e o "Não ficou assim" também pelo celular.
   test('mudança com desenho: ajustar o desenho, desistir, pode construir; e "Não ficou assim" na que está para conferir', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }

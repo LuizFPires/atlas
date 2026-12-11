@@ -622,6 +622,25 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     } finally { emUso.delete(pasta) }
   }
 
+  /** Pergunta ao Claude o que ele vai fazer (só leitura). Usado pelo "Enviar" e pela lista de pedidos. */
+  async function perguntarPlano(pasta, p) {
+    const instrucao = [
+      'Explique, em português simples (para quem não programa), o que você vai fazer para atender o pedido abaixo NESTA obra. Leia o que precisar (telas.md, regras.md, o código, os prints, os arquivos do cliente). Você NÃO altera nada agora.',
+      `${REGRA_POLITICA} Olhe a obra INTEIRA (telas.md, regras.md, PLAN.md, o código e posobra/pedidos): pedidos em partes que, somados, levam a isso também são bloqueados.`,
+      'Conta nova: se a mudança precisar de uma parte que trabalha sozinha o tempo todo, sem ninguém clicar (mandar lembrete num horário, tarefa agendada, fila, robô que responde sozinho), e a obra ainda não tem fly.toml, ela precisa do Fly.io: responda "contasNovas":["fly"]. Senão, "contasNovas":[].',
+      'Tela: se a mudança muda o que a pessoa VÊ ou onde ela CLICA (tela nova, botão, jeito de mostrar, cores, lista, galeria), responda "mexeNaTela":true; se só conserta algo por trás sem mudar a tela, false. Descreva no "entendi" e nos passos o que a pessoa vai ver e clicar, bem concreto (ex.: "tocar na foto abre ela grande no meio da tela, com setas para passar e um X para fechar"); se o cliente citou outro app como exemplo, diga o que desse app você vai copiar.',
+      'Aviso no celular: se a mudança manda recado (lembrete, confirmação, aviso) para as pessoas que usam o sistema, responda "avisoCelular":true; senão, false. Esse aviso é grátis e não precisa de conta nova.',
+      'Conserto pequeno (via expressa): se a mudança é corrigir algo pequeno e localizado (poucas linhas em até 3 arquivos, sem tela nova, sem mexer no banco, em dependências, no login ou no pagamento), responda "pequeno":true; senão, false.',
+      'Minutos: o tempo TOTAL até a mudança ficar pronta na versão de teste (reproduzir, corrigir, testar, esperar os testes automáticos do GitHub e revisar): conserto pequeno, uns 10 a 15; mudança média, 20 a 40; grande, mais.',
+      'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"titulo":"nome curto da mudança, até 40 letras, sem ponto final (ex.: Agenda fechada nos feriados)","entendi":"frase começando por \'Você quer…\' e terminando com \'Vou:\'","passos":["3 a 6 passos curtos"],"minutos":20,"contasNovas":[],"avisoCelular":false,"mexeNaTela":false,"pequeno":false,"politica":{"bloqueia":false,"sinais":[]}}',
+      '',
+    ].join('\n')
+    // A obra já foi construída pela linha: o .git dela é aceito (permitirGit); os hooks seguem neutralizados pelo git isolado.
+    const texto = await disparo.perguntar(pasta, `${instrucao}\n${montarPedidoPosObra(p)}`, { permitirGit: true })
+    const plano = planoDoTexto(texto)
+    return plano
+  }
+
   const this_ = {
     async entender(pasta, pedido) {
       pasta = String(pasta)
@@ -630,20 +649,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const antes = lerGuardado(pasta)
       const criadoEm = antes && antes.pedido.texto === p.texto ? antes.criadoEm : agora().toISOString()
       guardar(pasta, { pedido: p, etapa: 'recebido', criadoEm })
-      const instrucao = [
-        'Explique, em português simples (para quem não programa), o que você vai fazer para atender o pedido abaixo NESTA obra. Leia o que precisar (telas.md, regras.md, o código, os prints, os arquivos do cliente). Você NÃO altera nada agora.',
-        `${REGRA_POLITICA} Olhe a obra INTEIRA (telas.md, regras.md, PLAN.md, o código e posobra/pedidos): pedidos em partes que, somados, levam a isso também são bloqueados.`,
-        'Conta nova: se a mudança precisar de uma parte que trabalha sozinha o tempo todo, sem ninguém clicar (mandar lembrete num horário, tarefa agendada, fila, robô que responde sozinho), e a obra ainda não tem fly.toml, ela precisa do Fly.io: responda "contasNovas":["fly"]. Senão, "contasNovas":[].',
-        'Tela: se a mudança muda o que a pessoa VÊ ou onde ela CLICA (tela nova, botão, jeito de mostrar, cores, lista, galeria), responda "mexeNaTela":true; se só conserta algo por trás sem mudar a tela, false. Descreva no "entendi" e nos passos o que a pessoa vai ver e clicar, bem concreto (ex.: "tocar na foto abre ela grande no meio da tela, com setas para passar e um X para fechar"); se o cliente citou outro app como exemplo, diga o que desse app você vai copiar.',
-        'Aviso no celular: se a mudança manda recado (lembrete, confirmação, aviso) para as pessoas que usam o sistema, responda "avisoCelular":true; senão, false. Esse aviso é grátis e não precisa de conta nova.',
-        'Conserto pequeno (via expressa): se a mudança é corrigir algo pequeno e localizado (poucas linhas em até 3 arquivos, sem tela nova, sem mexer no banco, em dependências, no login ou no pagamento), responda "pequeno":true; senão, false.',
-        'Minutos: o tempo TOTAL até a mudança ficar pronta na versão de teste (reproduzir, corrigir, testar, esperar os testes automáticos do GitHub e revisar): conserto pequeno, uns 10 a 15; mudança média, 20 a 40; grande, mais.',
-        'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"titulo":"nome curto da mudança, até 40 letras, sem ponto final (ex.: Agenda fechada nos feriados)","entendi":"frase começando por \'Você quer…\' e terminando com \'Vou:\'","passos":["3 a 6 passos curtos"],"minutos":20,"contasNovas":[],"avisoCelular":false,"mexeNaTela":false,"pequeno":false,"politica":{"bloqueia":false,"sinais":[]}}',
-        '',
-      ].join('\n')
-      // A obra já foi construída pela linha: o .git dela é aceito (permitirGit); os hooks seguem neutralizados pelo git isolado.
-      const texto = await disparo.perguntar(pasta, `${instrucao}\n${montarPedidoPosObra(p)}`, { permitirGit: true })
-      const plano = planoDoTexto(texto)
+      const plano = await perguntarPlano(pasta, p)
       if (plano.politica && plano.politica.bloqueia) {
         apagarGuardado(pasta)
         bloqueados.add(pasta)
@@ -1071,6 +1077,186 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       }).reverse()
     },
   }
+
+  // ── Lista de pedidos (Luiz, 10/12/2026 20h45) ──────────────────────────────────────────────────────────────────────────
+  // A pessoa vai pedindo sem esperar; cada pedido entra em posobra/lista.json. O Atlas desenha a prévia de UM por vez (cota do
+  // plano do Claude), sempre a partir da planta de antes (cada pedido tem o seu desenho, que não depende dos outros), e devolve a
+  // planta para como estava. A pessoa abre cada pedido, aprova ou pede ajuste; "Implementar" manda os aprovados para a obra, cada
+  // um com o seu desenho (o 1º entra na hora, os outros esperam a vez na fila). Nada da obra muda antes do "Implementar".
+  //   estado: fila → desenhando → pronto → aprovado (→ sai da lista no Implementar) | bloqueado (política) | erro
+  const MAX_LISTA = 30
+  const ID_LISTA = /^l-[0-9a-f]{10}$/
+  const arquivoLista = (pasta) => caminhoSeguro(raiz, pasta, 'posobra', 'lista.json')
+  const desenhandoLista = new Set()
+  function lerLista(pasta) {
+    const j = lerJson(arquivoLista(pasta))
+    return (Array.isArray(j) ? j : []).filter((x) => x && ID_LISTA.test(String(x.id)) && x.pedido && typeof x.pedido === 'object')
+  }
+  function gravarLista(pasta, l) { garantirSubpasta(raiz, pasta, 'posobra'); gravarAtomico(arquivoLista(pasta), JSON.stringify(l, null, 1) + '\n') }
+  function mudarItem(pasta, id, fn) {
+    const l = lerLista(pasta)
+    const i = l.findIndex((x) => x.id === String(id))
+    if (i < 0) throw new Error('pedido-inexistente')
+    l[i] = fn(l[i]) || l[i]
+    gravarLista(pasta, l)
+    return l[i]
+  }
+  const novoIdLista = () => 'l-' + require('node:crypto').randomBytes(5).toString('hex')
+  /** O desenho guardado no pedido como o "desenho aprovado" que o registrar espera. */
+  function desenhoDoItem(it) {
+    const d = it.previa
+    if (!d) return null
+    if (d.real && typeof d.real.pasta === 'string' && PASTA_PREVIA.test(d.real.pasta)) return { versao: 0, real: { pasta: d.real.pasta, resumo: umaLinha(d.real.resumo, 300) } }
+    if (Number.isInteger(d.versao) && Number.isInteger(d.base)) return { versao: d.versao, base: d.base, telas: Array.isArray(d.telas) ? d.telas.filter((x) => typeof x === 'string' && ID_TELA.test(x)) : [] }
+    return null
+  }
+  function itemParaTela(it) {
+    return { id: it.id, texto: umaLinha(it.pedido.texto, 300), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(it.pedido.texto, 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), temPrevia: !!desenhoDoItem(it), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
+  }
+
+  /** Desenha os pedidos da fila, um por vez. Para no Claude fora/sem cota (tenta de novo depois) e com prévia antiga pendente. */
+  async function desenharLista(pasta) {
+    pasta = String(pasta)
+    if (desenhandoLista.has(pasta)) return
+    desenhandoLista.add(pasta)
+    try {
+      for (;;) {
+        // A prévia do jeito antigo (um pedido por vez, na tela) ainda esperando decisão: não mexe na planta.
+        if (lerJson(arquivoPrevia(pasta))) return
+        const it = lerLista(pasta).find((x) => x.estado === 'fila')
+        if (!it) return
+        mudarItem(pasta, it.id, (x) => ({ ...x, estado: 'desenhando', desde: agora().toISOString() }))
+        try {
+          const p = pedidoValido(pasta, it.pedido)
+          let plano = it.plano
+          if (!plano) {
+            plano = await perguntarPlano(pasta, p)
+            if (plano.politica && plano.politica.bloqueia) {
+              if (politica) await politica.registrar(pasta, 'posobra', p.texto || '(pedido por print)')
+              mudarItem(pasta, it.id, (x) => ({ ...x, estado: 'bloqueado', plano, erro: 'politica' }))
+              continue
+            }
+          }
+          const ajuste = it.ajusteNovo || undefined
+          const est = prototipo ? await prototipo.estado(pasta) : null
+          const base = est && Number.isInteger(est.atual) ? est.atual : null
+          // Ajuste: o desenho novo parte do desenho deste pedido (e não dos outros).
+          if (ajuste && it.previa) {
+            if (it.previa.real) gravarAtomico(arquivoPrevia(pasta), JSON.stringify({ versao: 2, real: true, ...it.previa.real }) + '\n')
+            else if (prototipo && Number.isInteger(it.previa.versao)) {
+              await prototipo.voltar(pasta, it.previa.versao)
+              gravarAtomico(arquivoPrevia(pasta), JSON.stringify({ versao: 1, base: it.previa.base, desenho: it.previa.versao, telas: it.previa.telas || [] }) + '\n')
+            }
+          }
+          let pv
+          let slotReal = null
+          try { pv = await this_.previa(pasta, p, plano, ajuste); slotReal = lerPreviaReal(pasta) } finally {
+            try { fs.rmSync(arquivoPrevia(pasta), { force: true }) } catch { /* já foi */ }
+            if (prototipo && base != null) { try { const e2 = await prototipo.estado(pasta); if (e2 && e2.atual !== base) await prototipo.voltar(pasta, base) } catch { /* melhor esforço */ } }
+          }
+          const previa = pv && pv.real
+            ? { real: { n: pv.versao, pasta: pv.real.pasta, resumo: pv.real.resumo, endereco: pv.real.endereco, roteiro: slotReal ? slotReal.roteiro : { url: '', passos: [], celular: !!pv.real.celular } } }
+            : { base: it.previa && !it.previa.real && ajuste ? it.previa.base : pv.base, versao: pv.versao, telas: pv.telas.map((t) => t.id) }
+          // Prévia real antiga do mesmo pedido (antes do ajuste): a pasta velha sai.
+          if (it.previa && it.previa.real && previa.real && it.previa.real.pasta !== previa.real.pasta) apagarPreviaReal(pasta, it.previa.real)
+          mudarItem(pasta, it.id, (x) => { const { ajusteNovo: _a, erro: _e, ...resto } = x; return { ...resto, estado: 'pronto', plano, previa, desde: agora().toISOString(), ajustes: ajuste ? [...(x.ajustes || []), ajuste] : (x.ajustes || []) } })
+        } catch (e) {
+          const m = String(e && e.message)
+          if (/^claude-/.test(m)) { mudarItem(pasta, it.id, (x) => ({ ...x, estado: 'fila' })); return }
+          mudarItem(pasta, it.id, (x) => ({ ...x, estado: x.previa ? 'pronto' : 'erro', erro: m.slice(0, 60) || 'erro' }))
+        }
+      }
+    } finally { desenhandoLista.delete(pasta) }
+  }
+
+  const metodosLista = {
+    /** Os pedidos da lista, para a tela (sem as imagens). Pedido "desenhando" de um Atlas que fechou no meio volta para a fila. */
+    async listaPedidos(pasta) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      const l = lerLista(pasta)
+      if (!desenhandoLista.has(pasta) && l.some((x) => x.estado === 'desenhando')) gravarLista(pasta, l.map((x) => (x.estado === 'desenhando' ? { ...x, estado: 'fila' } : x)))
+      return lerLista(pasta).map(itemParaTela)
+    },
+    /** "Mandar": o pedido entra na lista na hora e o Atlas começa a desenhar (sem esperar). */
+    async adicionarPedido(pasta, pedido, { semDesenhar = false } = {}) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      const p = pedidoValido(pasta, pedido)
+      const l = lerLista(pasta)
+      if (l.length >= MAX_LISTA) throw new Error('lista-cheia')
+      const it = { id: novoIdLista(), pedido: p, estado: 'fila', criadoEm: agora().toISOString(), ajustes: [] }
+      gravarLista(pasta, [...l, it])
+      if (!semDesenhar) desenharLista(pasta).catch(() => {})
+      return itemParaTela(it)
+    },
+    /** Um pedido com a prévia (antes e depois) para a pessoa ver. */
+    async verPedido(pasta, id) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      const it = lerLista(pasta).find((x) => x.id === String(id))
+      if (!it) throw new Error('pedido-inexistente')
+      let previa = null
+      const d = it.previa
+      if (d && d.real && typeof d.real.pasta === 'string' && PASTA_PREVIA.test(d.real.pasta)) previa = montarPreviaReal(pasta, { n: d.real.n || 1, pasta: d.real.pasta, resumo: umaLinha(d.real.resumo, 300), endereco: String(d.real.endereco || ''), roteiro: { url: '', passos: [], celular: !!(d.real.roteiro && d.real.roteiro.celular) } })
+      else if (d && prototipo && Number.isInteger(d.versao)) previa = montarPrevia(await prototipo.estado(pasta), { base: d.base, versao: d.versao })
+      return { ...itemParaTela(it), previa }
+    },
+    async aprovarPedido(pasta, id) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      return itemParaTela(mudarItem(pasta, id, (x) => { if (x.estado !== 'pronto' && x.estado !== 'aprovado') throw new Error('nao-esta-pronto'); return { ...x, estado: 'aprovado' } }))
+    },
+    /** "Pedir ajuste": volta para a fila com o que mudar no desenho. */
+    async ajustarPedido(pasta, id, texto, { semDesenhar = false } = {}) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      const aj = umaLinha(String(texto ?? ''), 1000)
+      if (!aj) throw new Error('pedido-vazio')
+      const it = mudarItem(pasta, id, (x) => { if (!['pronto', 'aprovado', 'erro'].includes(x.estado)) throw new Error('nao-esta-pronto'); return { ...x, estado: 'fila', ajusteNovo: aj } })
+      if (!semDesenhar) desenharLista(pasta).catch(() => {})
+      return itemParaTela(it)
+    },
+    /** "Tirar da lista": some o pedido e a prévia dele. */
+    async tirarPedido(pasta, id) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      const l = lerLista(pasta)
+      const it = l.find((x) => x.id === String(id))
+      if (!it) return { ok: true }
+      if (it.estado === 'desenhando') throw new Error('desenhando')
+      if (it.previa && it.previa.real) apagarPreviaReal(pasta, it.previa.real)
+      gravarLista(pasta, l.filter((x) => x.id !== it.id))
+      return { ok: true }
+    },
+    /** "Implementar aprovados": licença primeiro (fail-closed); cada aprovado vai para a obra com o seu desenho. */
+    async implementarAprovados(pasta) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      const aprovados = lerLista(pasta).filter((x) => x.estado === 'aprovado')
+      if (!aprovados.length) throw new Error('nada-aprovado')
+      let lic
+      try { lic = await licenca.verificar() } catch { lic = { ok: false, motivo: 'sem-conexao' } }
+      if (!lic || lic.ok !== true) { const e = new Error('sem-licenca'); e.motivo = (lic && lic.motivo) || 'negado'; throw e }
+      let feitos = 0
+      for (const it of aprovados) {
+        const p = pedidoValido(pasta, it.pedido)
+        const pl = it.plano || {}
+        const plano = { entendi: umaLinha(pl.entendi, 400) || 'Você quer esta mudança. Vou:', passos: (Array.isArray(pl.passos) && pl.passos.length ? pl.passos : ['Fazer a mudança como no desenho aprovado']).slice(0, 8).map((x) => umaLinha(x, 200)), minutos: Math.min(240, Math.max(1, Math.round(Number(pl.minutos)) || 20)), contasNovas: contasNovasDe(pl.contasNovas), avisoCelular: pl.avisoCelular === true, pequeno: pl.pequeno === true, ...(umaLinha(pl.titulo, 60) ? { titulo: umaLinha(pl.titulo, 60) } : {}) }
+        const desenho = desenhoDoItem(it)
+        try { await registrar(pasta, p, plano, desenho ? { desenho } : {}) } catch (e) {
+          if (!e || e.message !== 'ja-rodando') throw e
+          garantirSubpasta(raiz, pasta, 'posobra')
+          gravarAtomico(arquivoFila(pasta), JSON.stringify([...lerFila(pasta), { pedido: p, plano, correcao: false, ...(desenho ? { desenho } : {}), criadoEm: agora().toISOString() }]) + '\n')
+        }
+        gravarLista(pasta, lerLista(pasta).filter((x) => x.id !== it.id))
+        feitos++
+      }
+      return { implementados: feitos }
+    },
+    desenharLista,
+  }
+  Object.assign(this_, metodosLista)
   return this_
 }
 

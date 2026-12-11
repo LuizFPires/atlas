@@ -1359,6 +1359,20 @@ tela: Publicar agora
 
 Notas: Luiz, 10/12/2026 19h52 (mudança de design do FIO): "Quando eu clico em ver como ficou, abre essa tela branca na web. Isso tá muito ruim ainda". Causa: o sistema pede /assets/... a partir da raiz, o que não existe quando a página é aberta como arquivo. O endereço local só escuta neste computador, só lê de dentro de <obra>/dist e é desligado quando o Atlas fecha.
 
+## Milestone 121 — Lista de pedidos de mudança: pede vários, o Atlas desenha, aprova e implementa
+peso: 3
+spec: SPEC.md
+tela: Pedir mudança
+- [x] 1. "Mandar para a lista": o pedido de mudança entra na lista na hora (posobra/lista.json) e o campo limpa para o próximo; nada da obra muda
+- [x] 2. O Atlas desenha a prévia (print do sistema no ar ou desenho no protótipo) de um pedido por vez, sempre a partir da planta de antes, e devolve a planta como estava; cada pedido guarda a sua prévia
+- [x] 3. Lista "Seus pedidos" com o andamento de cada um (na fila, desenhando com barra, pronto para ver, aprovado, bloqueado, erro); tocar abre o antes e depois com Aprovar, Pedir ajuste (redesenha a partir do desenho daquele pedido) e Tirar da lista (com confirmação)
+- [x] 4. "Implementar N aprovados": licença primeiro; cada aprovado vai para a obra com o seu desenho (o 1º na hora, os outros na fila da obra); sai da lista
+- [x] 5. Atlas fechado no meio, ou Claude sem cota: o pedido volta para a fila e o Atlas retoma sozinho (ao abrir e a cada 5 minutos)
+- [x] 6. Celular: o pedido do celular entra na mesma lista; o celular vê a lista, abre o desenho no visor, aprova, pede ajuste, tira e implementa
+- [x] 7. Servidor: aceita as etapas da mudança que o celular manda (desenho_ajustar, desistir, continuar_guardado, descartar_guardado, ver, nao_ficou e as da lista); antes só passavam 4 e os outros botões do celular falhavam
+
+Notas: Luiz, 10/12/2026 20h45 e 20h47: "vamos acumular a lista. O Atlas vai preparando as telas de como ficarão… O usuário aprova ou pede mais algum ajuste. E aí, a hora que ele gostar, ele dispara para implementação" e "Pode construir assim". Protótipo aprovado às 20h47. "Algo não funciona" segue o caminho de antes (explica e conserta, sem lista). DECISÕES MINHAS (para o Luiz conferir): (a) até 30 pedidos na lista; (b) os aprovados entram na obra um depois do outro, cada um como uma mudança com o seu desenho (não juntos numa só), para cada um ser conferido contra a sua prévia; (c) nesta rodada a lista vale para o sistema já construído; as marcações na fase do protótipo ("Usando o sistema" antes de construir) continuam como estão.
+
 ## Milestone 122 — Consertos do Talkin: cofre escolhido, nome da obra, prazo único, Testar igual ao canvas, Nova obra
 peso: 1
 spec: SPEC.md

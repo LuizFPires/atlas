@@ -698,6 +698,17 @@ handle('atlas:posobra:cancelar', (pasta, id) => posobra.cancelar(String(pasta), 
 handle('atlas:posobra:comoFicou', (pasta, id) => posobra.comoFicou(String(pasta), String(id)))
 handle('atlas:posobra:descartar', (pasta, id) => posobra.descartar(String(pasta), String(id)))
 handle('atlas:posobra:publicarAgora', (pasta, nome) => posobra.publicarAgora(String(pasta), String(nome ?? '')))
+// Lista de pedidos (Luiz, 10/12/2026 20h45): a pessoa vai pedindo; o Atlas desenha um por vez; ela aprova; "Implementar" manda.
+handle('atlas:posobra:listaPedidos', (pasta) => posobra.listaPedidos(String(pasta)))
+handle('atlas:posobra:adicionarPedido', async (pasta, pedido) => { await garantirObra(String(pasta)); return posobra.adicionarPedido(String(pasta), pedido) })
+handle('atlas:posobra:verPedido', (pasta, id) => posobra.verPedido(String(pasta), String(id)))
+handle('atlas:posobra:aprovarPedido', (pasta, id) => posobra.aprovarPedido(String(pasta), String(id)))
+handle('atlas:posobra:ajustarPedido', async (pasta, id, texto) => { await garantirObra(String(pasta)); return posobra.ajustarPedido(String(pasta), String(id), String(texto ?? '').slice(0, 2000)) })
+handle('atlas:posobra:tirarPedido', (pasta, id) => posobra.tirarPedido(String(pasta), String(id)))
+handle('atlas:posobra:implementarAprovados', async (pasta) => { await garantirObra(String(pasta)); return posobra.implementarAprovados(String(pasta)) })
+// Pedido que ficou na fila (Atlas reaberto, Claude sem cota): o Atlas volta a desenhar ao abrir e a cada 5 minutos.
+const desenharListas = async () => { try { for (const o of await obras.listar()) { const pasta = String(o.pasta || o); if ((await posobra.listaPedidos(pasta).catch(() => [])).some((x) => x.estado === 'fila')) { await garantirObra(pasta).catch(() => {}); posobra.desenharLista(pasta).catch(() => {}) } } } catch { /* sem obras */ } }
+app.whenReady().then(() => { setTimeout(desenharListas, 20_000); setInterval(desenharListas, 5 * 60_000).unref?.() })
 // Ao abrir: obra que ficou no meio de um "Publicar agora" (o Atlas fechou) volta ao ponto de antes.
 app.whenReady().then(async () => { try { for (const o of await obras.listar()) await posobra.recuperar(o.pasta || o).catch(() => {}) } catch { /* sem obras */ } })
 // FIO do Luiz (09/12/2026): obra que já está no ar não fica esperando "entrega em produção travada" (fechada também ao abrir).
