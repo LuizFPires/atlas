@@ -38,7 +38,7 @@ test('abrir um pedido pronto mostra como vai ficar; aprovar e implementar os apr
 })
 
 test('pedir ajuste: escreve o que mudar e o pedido volta para a fila', async () => {
-  const { user } = await montarComPedidos(['Logo no Entrar'])
+  const { user, posobra } = await montarComPedidos(['Logo no Entrar'])
   await user.click(await screen.findByRole('button', { name: /Logo no Entrar.*Pronto para você ver/ }))
   const detalhe = await screen.findByRole('region', { name: 'Como vai ficar: Logo no Entrar' })
   await user.click(within(detalhe).getAllByRole('button', { name: 'Pedir ajuste' })[0])
@@ -46,7 +46,9 @@ test('pedir ajuste: escreve o que mudar e o pedido volta para a fila', async () 
   expect(screen.getByRole('alert')).toHaveTextContent('Conte o que mudar no desenho.')
   await user.type(screen.getByLabelText('O que mudar no desenho'), 'logo menor')
   await user.click(screen.getByRole('button', { name: 'Redesenhar →' }))
-  await waitFor(() => expect(screen.getByRole('button', { name: /Logo no Entrar.*(Na fila|Desenhando)/ })).toBeInTheDocument())
+  // A lista anda sozinha (fila → desenhando → pronto) a cada leitura; o que importa é o ajuste gravado e a prévia nova.
+  await waitFor(async () => expect((await posobra.listaPedidos!('obra'))[0].ajustes).toEqual(['logo menor']))
+  expect(screen.queryByRole('region', { name: 'Como vai ficar: Logo no Entrar' })).toBeNull()
 })
 
 test('tirar da lista pede confirmação', async () => {
