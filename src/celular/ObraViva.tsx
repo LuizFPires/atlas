@@ -30,6 +30,8 @@ interface Props {
   /** Luiz, 11/12/2026 13h56: as últimas ações ao vivo (frase simples e o arquivo), a mais nova por último. */
   atividade?: { linhas: { t: string; ic: string; txt: string; arq?: string }[]; em: string } | null
   agora?: () => number
+  /** O nome da obra (o selo "<obra> entregue!"). */
+  nome?: string
 }
 
 const ICONE_ATIVIDADE: Record<string, NomeIcone> = { escrever: 'martelo', ler: 'livro', procurar: 'lupa', testar: 'check', guardar: 'pasta', enviar: 'nuvem', equipe: 'pessoas', organizar: 'lista', publicar: 'enviar', trabalhar: 'obra' }
@@ -58,9 +60,19 @@ function textoSinal(sinal: string, agora: number) {
   return s < 60 ? `sinal há ${s} s` : `sinal há ${Math.round(s / 60)} min`
 }
 
+const nomeBonito = (n: string) => (n ? n.charAt(0).toLocaleUpperCase('pt-BR') + n.slice(1) : '')
+/** "hoje às 17h58" · "ontem às 9h10" · "em 09/12 às 17h58" (Brasília). */
+function quandoTerminou(iso: string, agoraMs: number) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const dia = (x: Date) => x.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })
+  const h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(':', 'h')
+  const agora = new Date(agoraMs)
+  return dia(d) === dia(agora) ? `hoje às ${h}` : dia(d) === dia(new Date(agoraMs - 86_400_000)) ? `ontem às ${h}` : `em ${dia(d)} às ${h}`
+}
 const hora = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(':', 'h') }
 
-export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, quando, viva = null, atividade = null, agora = Date.now }: Props) {
+export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, quando, viva = null, atividade = null, agora = Date.now, nome = '' }: Props) {
   const agoraMs = useRelogio(agora, !!viva?.sinal || !!atividade)
   // Ao vivo: só o que chegou nos últimos 2 minutos (o notebook manda enquanto a tela está aberta).
   const feed = atividade && atividade.linhas.length && agoraMs - Date.parse(atividade.em) <= 120_000 ? [...atividade.linhas].reverse().slice(0, 5) : []
@@ -92,17 +104,29 @@ export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, qua
 
   return (
     <>
+      {/* Luiz, 11/12/2026 18h59 (opção A aprovada às 19h00): obra pronta = o selo "<obra> entregue!" no lugar do anel fechado. */}
+      {pronta ? (
+        <section className="cel-cartao cel-viva-entregue" aria-label="Obra entregue">
+          <svg className="cel-viva-selo" width="76" height="76" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" /><path d="M25 41l10 10 20-22" /></svg>
+          <span className="cel-viva-entregue__txt">
+            <b>{`${nomeBonito(nome) || 'Obra'} entregue!`}</b>
+            <span className="cel-sub">{total > 0 ? `Os ${total} andares estão prontos.` : 'Todos os andares estão prontos.'}</span>
+            {quandoTerminou(quando, agoraMs) && <span className="cel-sub">{`Terminou ${quandoTerminou(quando, agoraMs)}.`}</span>}
+          </span>
+        </section>
+      ) : (
       <section className="cel-cartao cel-viva-topo" aria-label="Avanço da obra">
-        <svg className="cel-viva-anel" width="80" height="80" viewBox="0 0 80 80" role="progressbar" aria-label="Avanço da obra" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(valor)}>
-          <circle cx="40" cy="40" r={R} className="cel-viva-anel__fundo" />
-          <circle cx="40" cy="40" r={R} className="cel-viva-anel__feito" strokeDasharray={VOLTA} strokeDashoffset={VOLTA * (1 - valor / 100)} transform="rotate(-90 40 40)" />
-        </svg>
-        <div className="cel-viva-topo__txt">
-          <span className="cel-viva-pct">{textoAvanco(pct)}%</span>
-          <span className="cel-sub">{pronta ? 'Todos os andares prontos' : `${prontos} de ${total} andares prontos${viva?.restante ? ` · ${viva.restante} para acabar` : ''}`}</span>
-          {sinal && <span className="cel-viva-sinal"><span className="cel-viva-ponto" aria-hidden="true" />{`ao vivo · ${sinal}`}</span>}
-        </div>
-      </section>
+          <svg className="cel-viva-anel" width="80" height="80" viewBox="0 0 80 80" role="progressbar" aria-label="Avanço da obra" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(valor)}>
+            <circle cx="40" cy="40" r={R} className="cel-viva-anel__fundo" />
+            <circle cx="40" cy="40" r={R} className="cel-viva-anel__feito" strokeDasharray={VOLTA} strokeDashoffset={VOLTA * (1 - valor / 100)} transform="rotate(-90 40 40)" />
+          </svg>
+          <div className="cel-viva-topo__txt">
+            <span className="cel-viva-pct">{textoAvanco(pct)}%</span>
+            <span className="cel-sub">{pronta ? 'Todos os andares prontos' : `${prontos} de ${total} andares prontos${viva?.restante ? ` · ${viva.restante} para acabar` : ''}`}</span>
+            {sinal && <span className="cel-viva-sinal"><span className="cel-viva-ponto" aria-hidden="true" />{`ao vivo · ${sinal}`}</span>}
+          </div>
+        </section>
+      )}
 
       {feed.length > 0 && (
         <section className="cel-cartao cel-viva-feed" aria-label="Agora na obra">
@@ -131,10 +155,10 @@ export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, qua
         </section>
       )}
 
-      <section className="cel-cartao" aria-label="Linha do tempo da obra">
+      {!pronta && <section className="cel-cartao" aria-label="Linha do tempo da obra">
         <ol className="cel-viva-linha" aria-label="Andares da obra">
-          {prontosEscondidos > 0 && <li className="cel-viva-andar cel-viva-andar--feito cel-viva-andar--resumo"><span className="cel-viva-bola" aria-hidden="true" />{`+ ${prontosEscondidos} ${prontosEscondidos === 1 ? 'andar pronto' : 'andares prontos'}`}</li>}
-          {prontosVisiveis.map((x) => (
+          {!pronta && prontosEscondidos > 0 && <li className="cel-viva-andar cel-viva-andar--feito cel-viva-andar--resumo"><span className="cel-viva-bola" aria-hidden="true" />{`+ ${prontosEscondidos} ${prontosEscondidos === 1 ? 'andar pronto' : 'andares prontos'}`}</li>}
+          {!pronta && prontosVisiveis.map((x) => (
             <li key={x.n} className="cel-viva-andar cel-viva-andar--feito"><span className="cel-viva-bola" aria-hidden="true"><Icone nome="check" tamanho={10} /></span><span className="cel-viva-andar__nome">{`Andar ${x.n} · ${x.nome}`}</span><small>pronto</small></li>
           ))}
           {!pronta && (
@@ -148,12 +172,12 @@ export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, qua
               {!viva?.equipe?.length && noticia && <small className="cel-viva-noticia"><time>{hora(quando)}</time> {noticia}</small>}
             </li>
           )}
-          {proximos.map((x) => (
+          {!pronta && proximos.map((x) => (
             <li key={x.n} className="cel-viva-andar cel-viva-andar--falta"><span className="cel-viva-bola" aria-hidden="true" /><span className="cel-viva-andar__nome">{`Andar ${x.n} · ${x.nome}`}</span></li>
           ))}
-          {restantes > 0 && <li className="cel-viva-andar cel-viva-andar--falta cel-viva-andar--resumo"><span className="cel-viva-bola" aria-hidden="true" />{`+ ${restantes} ${restantes === 1 ? 'andar' : 'andares'}`}</li>}
+          {!pronta && restantes > 0 && <li className="cel-viva-andar cel-viva-andar--falta cel-viva-andar--resumo"><span className="cel-viva-bola" aria-hidden="true" />{`+ ${restantes} ${restantes === 1 ? 'andar' : 'andares'}`}</li>}
         </ol>
-      </section>
+      </section>}
 
       {festa && <div className="cel-viva-festa" role="status"><Icone nome="check" tamanho={16} /> {`Andar ${festa.andar} pronto! ${festa.faltam ? `Faltam ${festa.faltam}.` : 'Era o último.'}`}</div>}
     </>

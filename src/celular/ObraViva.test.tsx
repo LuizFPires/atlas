@@ -62,3 +62,15 @@ test('notebook antigo (sem os dados ao vivo): mostra o anel, o andar atual e a �
   expect(atual).toHaveTextContent('Andar 4 · Marcação pelo cliente')
   expect(atual).toHaveTextContent('Trabalhando em: Marcação pelo cliente.')
 })
+
+// Luiz, 11/12/2026 18h11 (Talkin 100%, pronto pela nuvem): "O que deveria vir aqui?" — o cartão da linha do tempo ficava vazio.
+// Luiz, 11/12/2026 18h59 (opção A aprovada às 19h00): obra pronta = selo "<obra> entregue!", sem o anel fechado nem o cartão vazio.
+test('obra pronta: o selo "Talkin entregue!" com os andares e a hora em que terminou; sem anel e sem linha do tempo', () => {
+  render(<ObraViva {...base} nome="talkin" pct={100} total={10} prontos={10} pronta etapaAtual={{ numero: 10, rotulo: 'Avatar com rosto' }} noticia="Obra pronta." quando="2026-12-11T20:58:25Z" agora={() => Date.parse('2026-12-11T21:30:00Z')} />)
+  const selo = screen.getByRole('region', { name: 'Obra entregue' })
+  expect(selo).toHaveTextContent('Talkin entregue!')
+  expect(selo).toHaveTextContent('Os 10 andares estão prontos.')
+  expect(selo).toHaveTextContent('Terminou hoje às 17h58.')
+  expect(screen.queryByRole('progressbar', { name: 'Avanço da obra' })).toBeNull()
+  expect(screen.queryByRole('list', { name: 'Andares da obra' })).toBeNull()
+})

@@ -593,7 +593,7 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
       </header>
       <div className="cel-corpo cel-obra">
         {/* Luiz, 11/12/2026 09h26 (protótipo "B com C"): anel de avanço, equipe trabalhando agora e a linha do tempo dos andares. */}
-        <ObraViva pct={pct} total={total} prontos={prontos} pronta={obra?.estado === 'pronta'} etapaAtual={obra?.etapa_atual ?? { numero: 1, rotulo: 'Preparando o canteiro' }}
+        <ObraViva nome={nome} pct={pct} total={total} prontos={prontos} pronta={obra?.estado === 'pronta'} etapaAtual={obra?.etapa_atual ?? { numero: 1, rotulo: 'Preparando o canteiro' }}
           atividade={ligado && !pausada ? atividade : null}
           noticia={obra ? obra.ultima_noticia.replace(/\s*Abra o Atlas no\s+notebook[^.]*\./g, '').trim() : 'As notícias da obra aparecem aqui assim que o notebook começar.'} quando={obra?.quando ?? ''} viva={pausada ? null : momento?.viva ?? null} />
         {/* Rafael (28/11/2026): o motivo de verdade e os mesmos botões do notebook. Sem o momento (notebook antigo), o aviso de antes. */}
