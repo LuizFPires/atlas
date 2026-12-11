@@ -1569,3 +1569,14 @@ tela: Obra
 - [x] 4. Primeiro acesso no cartão: o login (e-mail do dono, com "Copiar") e a senha — a criada no Atlas ou, se ainda não criou, "Esqueci minha senha" no sistema com o código de 6 números no e-mail (a senha nunca passa pelo celular nem pelo servidor do Atlas)
 
 Notas: Luiz, 11/12/2026 18h15: "Quando o usuário acessar essa tela com o app 100%, o que ele quer é usar! Testar e etc." Protótipo aprovado às 18h16 ("Pode!"). O iPhone não deixa um botão instalar app de site: são 3 toques no Safari. Hoje quem coloca no ar é o notebook: desligado, o pedido espera e o cartão diz isso. Próximo passo possível: a nuvem também colocar no ar. Luiz, 18h26: "E precisamos instruir o usuário com login e senha para o primeiro acesso".
+
+## Milestone 144 — Testar a ideia com o computador desligado (na nuvem do GitHub do cliente)
+peso: 2
+spec: SPEC.md
+tela: Testar
+- [x] 1. Servidor: o pedido "Testar a ideia" com o computador desligado dá a partida na nuvem; a nuvem pega o pedido uma vez só (o notebook que já levou ganha) e recebe o número do próximo teste
+- [x] 2. Nuvem: o MESMO motor do teste (testar-ideia.cjs) empacotado no kit (.claude/hooks/testar-nuvem.cjs), com o Claude da nuvem no modelo rápido e sem ferramentas; publica o mesmo resumo para o celular, bate a vez e guarda o estado no GitHub
+- [x] 3. O resumo dos testes junta o que vem do computador e da nuvem pelo número do teste (nada some); os testes viajam no ramo atlas-estado e trazer nunca apaga um teste
+- [x] 4. Celular: com a nuvem ligada na obra, a tela do teste é a de sempre (sem o aviso de "começa quando ele ligar")
+
+Notas: Luiz, 11/12/2026 18h54 ("Conseguimos rodar o teste da ideia na nuvem? Sem depender do computador ligado?") e 18h57 ("as telas como elas já existem hoje me agrada muito. Não precisa mudar as telas. Só fazer funcionar mesmo com o computador desligado"). Fica para depois: a entrevista com um agente ainda espera o notebook; se o notebook ligar no meio, a nuvem termina o teste antes de devolver a obra.

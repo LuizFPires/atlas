@@ -11,7 +11,7 @@ import { atualizarStatusDaNuvem, obrasDoPortal, publicarStatusObras } from './st
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, tarefaDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -514,6 +514,16 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         const linhas = (b as Record<string, unknown>).linhas
         if (!ctx.celular || !o.obra_celular || !Array.isArray(linhas)) return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400)
         return json(await guardarAtividade(ctx.deps, ctx.celular, o.licenca_id, o.obra_celular, linhas))
+      }
+      // Luiz, 11/12/2026 18h57: Testar a ideia com o computador desligado — a nuvem pega o pedido e publica o resumo do teste.
+      case '/nuvem/maquina/tarefa': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        return json(await tarefaDaNuvem(ctx.celular, o.licenca_id, o.obra_celular))
+      }
+      case '/nuvem/maquina/teste': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        if (!ctx.celular || !o.obra_celular) return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400)
+        return json(await guardarResumoTeste(ctx.deps, ctx.celular, o.licenca_id, o.obra_celular, (b as Record<string, unknown>).teste, 'nuvem'))
       }
       // Luiz, 11/12/2026 16h46: a etapa e a porcentagem da obra que a nuvem está construindo (o celular mostrava a do notebook desligado).
       case '/nuvem/maquina/status': {

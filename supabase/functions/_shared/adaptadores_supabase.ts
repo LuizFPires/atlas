@@ -927,6 +927,10 @@ export function criarCanalCelular(): CanalCelular {
       const linhas = (await rpc('levar_pedidos_celular', { p_licenca: l, p_agora: iso(agora), p_reentrega_ms: reentregaMs, p_limite: limite })) as any[]
       return (linhas ?? []).map(pedido).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())
     },
+    async tomarPedido(l, id, mensagem) {
+      const r = ok(await t('celular_pedidos').update({ estado: 'feito', mensagem }).eq('id', id).eq('licenca_id', l).eq('estado', 'pendente').select('id'), 'celular tomarPedido') as any[]
+      return r.length > 0
+    },
     async responder(l, id, estado, mensagem) {
       const r = ok(await t('celular_pedidos').update({ estado, mensagem }).eq('id', id).eq('licenca_id', l).select('id'), 'celular responder') as any[]
       return r.length > 0

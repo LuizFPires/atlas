@@ -51,6 +51,8 @@ export interface CanalCelular {
   /** Atômico: devolve os pendentes (e os entregues sem resposta há mais de `reentregaMs`) e marca como entregues. */
   levarPedidos(licencaId: string, agora: Date, reentregaMs: number, limite: number): Promise<Pedido[]>
   responder(licencaId: string, id: string, estado: 'feito' | 'erro', mensagem: string): Promise<boolean>
+  /** Luiz, 11/12/2026: a nuvem pega um pedido só se ainda ninguém pegou (pendente → feito, numa vez só). */
+  tomarPedido?(licencaId: string, id: string, mensagem: string): Promise<boolean>
   pedidosRecentes(licencaId: string, limite: number): Promise<Pedido[]>
   salvarProjeto(licencaId: string, p: ProjetoCelular): Promise<void>
   salvarTeste(licencaId: string, t: TesteCelular): Promise<void>
@@ -440,11 +442,41 @@ export async function publicarTeste(d: Deps, canal: CanalCelular | undefined, a:
   if (!canal) throw indisponivel()
   const lic = await licencaDoComputador(d, a)
   if (typeof a.obra_id !== 'string' || !OBRA_RE.test(a.obra_id) || !a.teste || typeof a.teste !== 'object' || Array.isArray(a.teste)) throw invalido()
-  const dados = limparJson(a.teste) as Record<string, unknown>
-  if (new TextEncoder().encode(JSON.stringify(dados)).length > MAX_TESTE_BYTES) throw invalido('O resumo do teste ficou grande demais.')
+  return guardarResumoTeste(d, canal, lic, a.obra_id, a.teste, 'computador')
+}
+
+const objeto = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
+/** Luiz, 11/12/2026 18h57: o computador e a nuvem publicam o resumo dos testes da mesma obra. Junta pelo número do teste: o que
+ *  chega vale para os testes que traz; os que só o outro lado tem continuam (o notebook desligado não sabe do teste da nuvem até
+ *  trazer o estado do GitHub). Os testes da nuvem vão marcados (nuvem: true); fica o resumo dos 6 mais novos. */
+export async function guardarResumoTeste(d: Deps, canal: CanalCelular, lic: string, obraId: string, bruto: unknown, origem: 'computador' | 'nuvem') {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) throw invalido()
+  const novo = limparJson(bruto) as Record<string, unknown>
+  if (new TextEncoder().encode(JSON.stringify(novo)).length > MAX_TESTE_BYTES) throw invalido('O resumo do teste ficou grande demais.')
   if (!(await d.store.tentarEvento(`celular-teste:${lic}`, 900, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
-  await canal.salvarTeste(lic, { obra_id: a.obra_id, dados, atualizado_em: d.agora() })
+  const velho = objeto((await canal.testes(lic)).find((t) => t.obra_id === obraId)?.dados)
+  const numero = (t: unknown) => Number(objeto(t).n)
+  const chegou = (Array.isArray(novo.testes) ? novo.testes : []).filter((t) => Number.isInteger(numero(t))).map((t) => (origem === 'nuvem' ? { ...objeto(t), nuvem: true } : t))
+  const nsNovos = new Set(chegou.map(numero))
+  const ficam = (Array.isArray(velho.testes) ? velho.testes : []).filter((t) => Number.isInteger(numero(t)) && !nsNovos.has(numero(t)))
+  const testes = [...chegou, ...ficam].sort((a, b) => numero(b) - numero(a)).slice(0, 6)
+  const manter = new Set(testes.map((t) => String(numero(t))))
+  const junta = (k: string) => Object.fromEntries(Object.entries({ ...objeto(velho[k]), ...objeto(novo[k]) }).filter(([n]) => manter.has(n)))
+  let dados: Record<string, unknown> = { ...novo, testes, relatorios: junta('relatorios'), cenas: junta('cenas'), entrevistas: junta('entrevistas') }
+  if (new TextEncoder().encode(JSON.stringify(dados)).length > MAX_TESTE_BYTES) dados = novo // juntos não cabem: vale o que chegou
+  await canal.salvarTeste(lic, { obra_id: obraId, dados, atualizado_em: d.agora() })
   return { ok: true }
+}
+
+/** A nuvem pergunta se há um "Testar a ideia" esperando por esta obra; pega o mais novo (numa vez só) e diz o número do próximo teste. */
+export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string, obraCelular: string | null | undefined) {
+  if (!canal || !obraCelular || !canal.tomarPedido) return { tipo: null }
+  const p = (await canal.pedidosRecentes(lic, 30)).filter((x) => x.tipo === 'testar' && x.obra_id === obraCelular && x.estado === 'pendente').sort((a, b) => b.criado_em.getTime() - a.criado_em.getTime())[0]
+  if (!p || !(await canal.tomarPedido(lic, p.id, 'O teste está rodando na nuvem do seu GitHub.'))) return { tipo: null }
+  const r = objeto((await canal.testes(lic)).find((t) => t.obra_id === obraCelular)?.dados)
+  const maior = Math.max(0, ...(Array.isArray(r.testes) ? r.testes : []).map((t) => Number(objeto(t).n)).filter((n) => Number.isInteger(n) && n > 0 && n < 10_000))
+  const q = Number(p.dados.quantidade)
+  return { tipo: 'testar' as const, pedido_id: p.id, quantidade: [100, 250, 500, 1000].includes(q) ? q : 100, mesmos: p.dados.mesmos === true, proximo: maior + 1 }
 }
 
 /** Destravar pelo celular: o notebook publica o momento de uma obra (substitui o anterior). Mesmas regras do resumo do teste. */

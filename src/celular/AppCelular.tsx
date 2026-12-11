@@ -941,7 +941,9 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   }
   if (tela === 'testar' && obraId) {
     const nomeObra = obras.find((o) => o.id === obraId)?.nome ?? projeto?.nome ?? 'Obra'
-    return <TelaTestar api={api} obraId={obraId} nome={nomeObra} ler={lerTestes} ligado={ligado} onVoltar={() => setTela(voltaTestar)} />
+    // Luiz, 11/12/2026 18h57: com a nuvem ligada na obra, o teste roda lá com o notebook desligado (a tela é a mesma).
+    const nuvemDoTeste = estado?.nuvem?.[obraId]
+    return <TelaTestar api={api} obraId={obraId} nome={nomeObra} ler={lerTestes} ligado={ligado || (!!nuvemDoTeste && !nuvemDoTeste.pausada)} onVoltar={() => setTela(voltaTestar)} />
   }
   if (tela === 'projeto' && obraId) {
     const f = projeto?.fase ?? 'na_fila'

@@ -38,8 +38,17 @@ export function sincronizarNuvem(raiz = RAIZ) {
   fs.copyFileSync(path.join(raiz, 'app', 'adaptadores', 'atividade-obra.cjs'), path.join(raiz, '.claude', 'hooks', 'atividade-obra.cjs'))
 }
 
+/** Luiz, 11/12/2026 18h57: o Testar a ideia na nuvem. Empacota app/adaptadores/testar-nuvem.cjs (o motor de verdade, com o que ele usa)
+ *  num arquivo só do kit, .claude/hooks/testar-nuvem.cjs. O teste testar-nuvem.teste.cjs roda o mesmo caso com o pacote. */
+export async function empacotarTesteNuvem(raiz = RAIZ) {
+  const { build } = await import('rolldown')
+  const saida = path.join(raiz, '.claude', 'hooks', 'testar-nuvem.cjs')
+  await build({ cwd: raiz, input: path.join(raiz, 'app', 'adaptadores', 'testar-nuvem.cjs'), platform: 'node', logLevel: 'silent', output: { file: saida, format: 'cjs', banner: '// GERADO por scripts/gerar-kit-embutido.mjs a partir de app/adaptadores/testar-nuvem.cjs: não edite à mão.', codeSplitting: false } })
+}
+
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   sincronizarNuvem()
+  await empacotarTesteNuvem()
   const destino = path.join(RAIZ, 'supabase', 'functions', '_shared', 'kit-embutido.ts')
   fs.writeFileSync(destino, montarModulo(lerKitDoRepositorio()))
   console.log(`kit embutido: ${lerKitDoRepositorio().length} arquivos → ${path.relative(RAIZ, destino)}`)

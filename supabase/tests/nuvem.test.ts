@@ -358,3 +358,69 @@ describe('a nuvem atualiza a etapa e a porcentagem da obra no celular', () => {
   })
 })
 
+// Luiz, 11/12/2026 18h54 e 18h57: "Conseguimos rodar o teste da ideia na nuvem? Sem depender do computador ligado?" —
+// "as telas como elas já existem hoje me agrada muito. Só fazer funcionar mesmo com o computador desligado".
+describe('Testar a ideia na nuvem, com o computador desligado', () => {
+  async function montar() {
+    const m = await comDoisClientes()
+    const nuvem = criarCanalNuvemMemoria()
+    const { criarCanalCelularMemoria } = await import('../functions/_shared/memoria.ts')
+    const celular = criarCanalCelularMemoria()
+    const github: string[] = []
+    const app = { id: '123', nome: 'atlas-ia', chave: PEM_PKCS1, buscar: async (url: string) => {
+      github.push(url)
+      if (url.endsWith('/installation')) return new Response(JSON.stringify({ id: 99 }), { status: 200 })
+      if (url.endsWith('/access_tokens')) return new Response(JSON.stringify({ token: 'ghs_curta' }), { status: 201 })
+      return new Response(null, { status: 204 })
+    } }
+    const c = m.ctx({ nuvem, celular, vez: criarCanalVezMemoria(), githubApp: app })
+    const pc = (rota: string, corpo: object) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
+    const { chave } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda' })).json()
+    const maquina = (rota: string, corpo: object = {}) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Nuvem': chave }, body: JSON.stringify(corpo) }))
+    const { chamar, JWT_ANA } = await import('./helpers-portal.ts')
+    const cel = (corpo: object) => chamar(c, '/portal/celular/pedido', JWT_ANA, corpo)
+    const estado = async () => (await chamar(c, '/portal/celular', JWT_ANA)).json()
+    return { pc, maquina, cel, estado, github, celular }
+  }
+  const resumo = (testes: object[], relatorios: object = {}) => ({ testes, relatorios, cenas: {}, entrevistas: {} })
+  const t = (n: number, estado: string, extra: object = {}) => ({ n, criadoEm: '2026-12-11T21:00:00Z', quantidade: 500, mesmosDe: null, versao: null, etapa: estado === 'pronto' ? 'pronto' : 'olhar', estado, motivo: null, feitos: 0, olhados: 0, rodada: 0, termometro: null, maisContra: null, ...extra })
+
+  it('computador desligado + "Testar a ideia": o servidor dá a partida e a nuvem pega o pedido (uma vez só), com o número do próximo teste', async () => {
+    const x = await montar()
+    await x.pc('/celular/teste', { obra_id: 'agenda', teste: resumo([t(2, 'pronto'), t(1, 'pronto')]) })
+    const r = await x.cel({ tipo: 'testar', obra_id: 'agenda', dados: { quantidade: 500 } })
+    expect(await r.json()).toMatchObject({ nuvem: 'partida' })
+    expect(x.github.some((u) => u.endsWith('/dispatches'))).toBe(true)
+    const tarefa = await (await x.maquina('/nuvem/maquina/tarefa')).json()
+    expect(tarefa).toMatchObject({ tipo: 'testar', quantidade: 500, mesmos: false, proximo: 3 })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toEqual({ tipo: null })
+    const ped = (await x.estado()).pedidos.find((p: { tipo: string }) => p.tipo === 'testar')
+    expect(ped).toMatchObject({ estado: 'feito' })
+  })
+
+  it('o notebook já levou o pedido: a nuvem não pega (nunca dois testes)', async () => {
+    const x = await montar()
+    await x.cel({ tipo: 'testar', obra_id: 'agenda', dados: { quantidade: 100 } })
+    await x.pc('/celular/sinal', { ocupado: null }) // o notebook levou
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toEqual({ tipo: null })
+  })
+
+  it('a nuvem publica o teste; o notebook publicando depois (sem o teste da nuvem) não apaga o que a nuvem fez', async () => {
+    const x = await montar()
+    await x.pc('/celular/teste', { obra_id: 'agenda', teste: resumo([t(1, 'pronto')], { 1: { r: 1 } }) })
+    expect((await x.maquina('/nuvem/maquina/teste', { teste: resumo([t(2, 'rodando', { feitos: 212 })]) })).status).toBe(200)
+    let e = await x.estado()
+    expect(e.testes[0].testes.map((y: { n: number }) => y.n)).toEqual([2, 1])
+    expect(e.testes[0].testes[0]).toMatchObject({ feitos: 212, nuvem: true })
+    await x.pc('/celular/teste', { obra_id: 'agenda', teste: resumo([t(1, 'pronto')], { 1: { r: 1 } }) })
+    e = await x.estado()
+    expect(e.testes[0].testes.map((y: { n: number }) => y.n)).toEqual([2, 1])
+    expect(e.testes[0].relatorios).toHaveProperty('1')
+    // O notebook trouxe o teste 2 do GitHub: a versão dele vale.
+    await x.pc('/celular/teste', { obra_id: 'agenda', teste: resumo([t(2, 'pronto'), t(1, 'pronto')]) })
+    e = await x.estado()
+    expect(e.testes[0].testes[0]).toMatchObject({ n: 2, estado: 'pronto' })
+    expect(e.testes[0].testes[0]).not.toHaveProperty('nuvem')
+  })
+})
+

@@ -106,3 +106,23 @@ test('puxar: a main do computador anda até a da nuvem quando dá (sem mexer em 
   escrever(pc, 'README.md', 'mexido\n')
   assert.deepEqual(await e.puxar(pc), { ok: false, andou: false, motivo: 'mexido' })
 })
+
+// Luiz, 11/12/2026 18h57: o Testar a ideia também roda na nuvem; os testes viajam com o estado (o notebook vê o que a nuvem fez).
+test('os testes da ideia vão no estado: só .atlas/testes/<número>/<arquivo>.json', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-estado-t-'))
+  for (const rel of ['.atlas/testes/3/teste.json', '.atlas/testes/3/relatorio.json', '.atlas/testes/12/agentes.json', '.atlas/testes/x/teste.json', '.atlas/testes/3/a.txt', '.atlas/testes/3/sub/b.json']) escrever(d, rel, '{}')
+  assert.deepEqual(arquivosDoEstado(d).sort(), ['.atlas/testes/12/agentes.json', '.atlas/testes/3/relatorio.json', '.atlas/testes/3/teste.json'])
+})
+
+test('trazer nunca apaga um teste da ideia daqui (o notebook tem testes antigos que a nuvem nunca viu)', async () => {
+  const { pc, nuvem } = montar()
+  let t = Date.parse('2026-12-11T21:00:00Z')
+  const e = criarEstadoDaObra({ rodarGit, agora: () => new Date(t) })
+  escrever(pc, '.atlas/testes/1/teste.json', '{"n":1}')
+  escrever(nuvem, '.atlas/testes/2/teste.json', '{"n":2}')
+  t += 60_000
+  await e.guardar(nuvem, 'nuvem')
+  await e.trazer(pc)
+  assert.equal(fs.readFileSync(path.join(pc, '.atlas', 'testes', '1', 'teste.json'), 'utf8'), '{"n":1}')
+  assert.equal(fs.readFileSync(path.join(pc, '.atlas', 'testes', '2', 'teste.json'), 'utf8'), '{"n":2}')
+})

@@ -42,7 +42,7 @@ test('argsDaLinha: mesmas regras do computador, com os scripts do kit pelo camin
 })
 
 /** Um servidor do Atlas falso, uma linha de produção falsa e um relógio que anda quando a máquina espera. */
-function montar({ falas = [], pegar = { pega: true }, bater = () => ({ com_a_obra: true, devolver: false }), codigoLinha = 0, saidaLinha = '', terminaSozinha = true, envios = ['a'], dir = '/repo' } = {}) {
+function montar({ falas = [], pegar = { pega: true }, bater = () => ({ com_a_obra: true, devolver: false }), codigoLinha = 0, saidaLinha = '', terminaSozinha = true, envios = ['a'], dir = '/repo', tarefa = { tipo: null } } = {}) {
   const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-kit-'))
   fs.mkdirSync(path.join(kit, '.claude', 'hooks'), { recursive: true })
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-tmp-'))
@@ -57,7 +57,8 @@ function montar({ falas = [], pegar = { pega: true }, bater = () => ({ com_a_obr
       rotas.push(rota)
       if (rota.endsWith('/atividade')) atividades.push(JSON.parse(init.body).linhas)
       if (rota.endsWith('/status')) atividades.push({ status: JSON.parse(init.body) })
-      const r = rota.endsWith('/pegar') ? pegar : rota.endsWith('/bater') ? bater(t) : rota.endsWith('/token') ? { token: 'ghs_curta' } : { ok: true }
+      if (rota.endsWith('/teste')) atividades.push({ teste: JSON.parse(init.body).teste })
+      const r = rota.endsWith('/pegar') ? pegar : rota.endsWith('/bater') ? bater(t) : rota.endsWith('/token') ? { token: 'ghs_curta' } : rota.endsWith('/tarefa') ? tarefa : { ok: true }
       return { ok: true, status: 200, json: async () => r }
     },
     estado: { trazer: async (dir) => { estado.push(`trazer:${dir}`) }, guardar: async (dir, l) => { estado.push(`guardar:${dir}:${l}`) } },
@@ -85,7 +86,7 @@ test('com o computador trabalhando, a nuvem sai sem gastar nada', async () => {
 test('o caminho todo: pega a vez, liga o gh com a chave curta, traz o estado, roda /construir, guarda o estado e solta a vez', async () => {
   const m = montar()
   assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
-  assert.deepEqual(m.rotas, ['/nuvem/maquina/vez/pegar', '/nuvem/maquina/token', '/nuvem/maquina/vez/soltar'])
+  assert.deepEqual(m.rotas, ['/nuvem/maquina/vez/pegar', '/nuvem/maquina/token', '/nuvem/maquina/tarefa', '/nuvem/maquina/vez/soltar'])
   assert.deepEqual(m.comandos.slice(0, 3), ['gh auth setup-git', 'git checkout -q main', 'git pull -q --ff-only origin main'])
   assert.ok(m.comandos.includes('claude /construir'))
   assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
@@ -193,4 +194,37 @@ test('a nuvem manda a etapa e a porcentagem da obra para o celular depois de cad
   assert.ok(st.length >= 1)
   assert.deepEqual(st.at(-1), { percentual: 37.5, etapa_numero: 2, etapa_rotulo: 'Relatório', total_etapas: 3 })
   assert.ok(m.rotas.indexOf('/nuvem/maquina/status') < m.rotas.lastIndexOf('/nuvem/maquina/vez/soltar'))
+})
+
+// Luiz, 11/12/2026 18h57: "Só fazer funcionar mesmo com o computador desligado". Com um "Testar a ideia" esperando, a nuvem roda o
+// teste (o mesmo motor do notebook) em vez do /construir, publica o resumo para o celular e guarda o estado no GitHub.
+test('tarefa "testar": roda o teste com o Claude da nuvem (modelo rápido, sem ferramentas), publica e guarda; não roda /construir', async () => {
+  const m = montar({ tarefa: { tipo: 'testar', quantidade: 100, mesmos: false, proximo: 2 } })
+  const vistos = []
+  m.d.testarNuvem = async ({ tarefa, disparo, publicar, bater }) => {
+    vistos.push(tarefa)
+    assert.equal(await disparo.perguntar(null, 'oi'), 'resposta')
+    await publicar({ testes: [{ n: 2, estado: 'pronto' }] })
+    await bater()
+    return { n: 2, estado: 'pronto' }
+  }
+  m.d.iniciarClaude = (args, op) => { m.comandos.push(`claude ${args.join(' ')} <${op.entrada}>`); return { parar: () => {}, fim: Promise.resolve({ codigo: 0, saida: JSON.stringify({ type: 'result', is_error: false, result: 'resposta' }) }) } }
+  assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
+  assert.deepEqual(vistos, [{ tipo: 'testar', quantidade: 100, mesmos: false, proximo: 2 }])
+  const c = m.comandos.find((x) => x.startsWith('claude -p'))
+  assert.match(c, /--output-format json/)
+  assert.match(c, /--model claude-haiku-5-5/)
+  assert.match(c, /--disallowedTools \S*Bash/)
+  assert.match(c, /<oi>$/)
+  assert.ok(!m.comandos.includes('claude /construir'))
+  assert.deepEqual(m.atividades.find((x) => x.teste).teste, { testes: [{ n: 2, estado: 'pronto' }] })
+  assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
+  assert.equal(m.rotas.at(-1), '/nuvem/maquina/vez/soltar')
+})
+
+test('tarefa "testar" com a cota do Claude acabando: o disparo avisa "claude-cota" e a nuvem termina como cota', async () => {
+  const m = montar({ tarefa: { tipo: 'testar', quantidade: 100, mesmos: false, proximo: 1 } })
+  m.d.iniciarClaude = () => ({ parar: () => {}, fim: Promise.resolve({ codigo: 1, saida: 'Claude AI usage limit reached' }) })
+  m.d.testarNuvem = async ({ disparo }) => { await assert.rejects(disparo.perguntar(null, 'oi'), /claude-cota/); return { n: 1, estado: 'pausado-cota' } }
+  assert.deepEqual(await rodar(m.d), { motivo: 'cota' })
 })
