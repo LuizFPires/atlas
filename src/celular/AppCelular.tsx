@@ -2,6 +2,7 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
+import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
 import { CartaoNuvem, JeitoNaConta, rotuloDoLugar, type AcaoNuvem } from './NuvemCelular'
 import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
 import type { Idioma } from '../i18n/idioma'
@@ -196,15 +197,17 @@ function Obras({ estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirPro
   const idsObras = new Set(obras.map((o) => o.id))
   // Luiz (10/12/2026): desenho que já virou obra não aparece de novo como projeto (o FIO no ar aparecia a 20%).
   const projetos = (estado?.projetos ?? []).filter((p) => !idsObras.has(p.obra_id))
-  const lista: Record<Aba, Array<{ id: string; nome: string; etapa: string; selo: { texto: string; classe: string }; pct: number; quando: string; abrir: () => void }>> = {
+  const lista: Record<Aba, Array<{ id: string; nome: string; etapa: string; selo: { texto: string; classe: string }; pct: number; quando: string; abrir: () => void; em?: string }>> = {
     andamento: [
-      ...projetos.map((p) => ({ id: p.obra_id, nome: p.nome || 'Obra nova', etapa: ETAPA_FASE[p.fase], selo: { texto: SELO_FASE[p.fase], classe: ['telas_prontas', 'nomes_prontos', 'pronto_para_construir', 'erro'].includes(p.fase) ? 'cel-selo--vez' : '' }, pct: p.progresso.total ? Math.round((p.progresso.feitas / p.progresso.total) * 20) : 0, quando: `Atualizado às ${hora(p.atualizado_em)}`, abrir: () => onAbrirProjeto(p.obra_id) })),
-      ...obras.filter((o) => o.estado === 'construindo' || o.estado === 'aguardando_aprovacao').map((o) => ({ id: o.id, nome: o.nome, etapa: `Etapa ${o.etapa_atual.numero} de ${o.total_etapas} · ${o.etapa_atual.rotulo}`, selo: selo(o), pct: o.percentual, quando: o.ultima_noticia, abrir: () => onAbrirObra(o.id) })),
+      ...projetos.map((p) => ({ id: p.obra_id, nome: p.nome || 'Obra nova', etapa: ETAPA_FASE[p.fase], selo: { texto: SELO_FASE[p.fase], classe: ['telas_prontas', 'nomes_prontos', 'pronto_para_construir', 'erro'].includes(p.fase) ? 'cel-selo--vez' : '' }, pct: p.progresso.total ? Math.round((p.progresso.feitas / p.progresso.total) * 20) : 0, quando: `Atualizado às ${hora(p.atualizado_em)}`, em: p.atualizado_em, abrir: () => onAbrirProjeto(p.obra_id) })),
+      ...obras.filter((o) => o.estado === 'construindo' || o.estado === 'aguardando_aprovacao').map((o) => ({ id: o.id, nome: o.nome, etapa: `Etapa ${o.etapa_atual.numero} de ${o.total_etapas} · ${o.etapa_atual.rotulo}`, selo: selo(o), pct: o.percentual, quando: o.ultima_noticia, em: o.quando, abrir: () => onAbrirObra(o.id) })),
     ],
     concluidas: obras.filter((o) => o.estado === 'pronta' || o.estado === 'no_ar').map((o) => ({ id: o.id, nome: o.nome, etapa: o.estado === 'no_ar' ? 'No ar' : 'Pronta', selo: selo(o), pct: 100, quando: `Desde ${new Date(o.quando).toLocaleDateString(localDaTela(), { timeZone: fusoDaTela() })}`, abrir: () => onAbrirObra(o.id) })),
     paradas: obras.filter((o) => o.estado === 'pausada').map((o) => ({ id: o.id, nome: o.nome, etapa: `Etapa ${o.etapa_atual.numero} de ${o.total_etapas}`, selo: selo(o), pct: o.percentual, quando: o.ultima_noticia, abrir: () => onAbrirObra(o.id) })),
     excluidas: [],
   }
+  // Luiz, 11/12/2026 15h40: a obra que a pessoa abriu por último fica no topo.
+  const listaOrdenada = ordenarPorToque(lista[aba], lerToques())
   const vazios: Record<Aba, string> = {
     andamento: 'Nenhuma obra em andamento. Toque em "Começar uma obra nova" e conte a sua ideia.',
     concluidas: 'Nenhuma obra concluída ainda.',
@@ -245,7 +248,7 @@ function Obras({ estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirPro
             <button key={id} type="button" role="tab" className="cel-aba" aria-selected={aba === id} onClick={() => setAba(id)}>{n} <span style={{ fontFamily: "'Geist Mono', monospace", opacity: 0.75 }}>{lista[id].length}</span></button>
           ))}
         </div>
-        {lista[aba].map((o) => (
+        {listaOrdenada.map((o) => (
           <button key={o.id} type="button" className="cel-obra" onClick={o.abrir}>
             <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="cel-obra__nome">{o.nome}</span><span className="cel-sub">{o.etapa}</span></span>
@@ -954,8 +957,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     <Obras api={api} estado={estado} obras={obras} nome={nome} menu={menu} contasAbertas={contasAbertas} onContas={setContasAbertas}
       onProntos={api.appsProntos ? () => setTela('prontos') : undefined}
       onNova={() => { setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}
-      onAbrirObra={(id) => { setObraId(id); setTela('obra') }}
-      onAbrirProjeto={(id) => { setObraId(id); setTela('projeto') }}
+      onAbrirObra={(id) => { tocar(id); setObraId(id); setTela('obra') }}
+      onAbrirProjeto={(id) => { tocar(id); setObraId(id); setTela('projeto') }}
       onNotebook={() => setTela(estado?.computador.ligado ? 'obras' : 'desligado')}
       pedirNotebook={async (tipo, dados) => { await pedir(tipo, '_notebook', dados) }} />
   )

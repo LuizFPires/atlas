@@ -1509,3 +1509,11 @@ tela: Nuvem
 - [x] 1. A conferência da nuvem também vê a obra sem vez: construindo e não pronta (pelo que o computador contou), notícia nas últimas 12 h, computador sem sinal = a nuvem assume, no máximo uma partida a cada 30 min
 
 Notas: Luiz, 11/12/2026 15h02 (Talkin em 30% desde 11h35): o computador terminou um passo, soltou a vez e desligou; sem vez, a conferência não via a obra. DECISÃO MINHA (para o Luiz conferir): 30 min entre partidas e janela de 12 h, para não gastar os minutos do GitHub do cliente numa obra que já parou de verdade.
+
+## Milestone 138 — Celular: as obras na ordem das últimas interações
+peso: 1
+spec: SPEC.md
+tela: Obras
+- [x] 1. A obra ou projeto que a pessoa abriu por último fica no topo de cada aba; os que ela nunca abriu no celular seguem pela atualização mais nova
+
+Notas: Luiz, 11/12/2026 15h40: "Vamos sempre deixar no topo, por ordem das últimas interações do usuário com o Atlas". DECISÃO MINHA (para o Luiz conferir): a ordem é guardada no próprio celular (cada aparelho lembra o que a pessoa abriu nele).
