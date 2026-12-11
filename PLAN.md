@@ -1474,3 +1474,11 @@ tela: Nuvem
 - [x] 2. No máximo 20 rodadas por partida (o tempo máximo da máquina segue no workflow); a vez continua com a nuvem entre as rodadas e a chave curta do GitHub é renovada
 
 Notas: Luiz, 11/12/2026 12h43 (Talkin): a nuvem trabalhou 12h42–12h51, fez as correções do andar 4 e encerrou com "concluiu" sem fazer o merge nem seguir para o andar 5.
+
+## Milestone 132 — Celular: anel de avanço mais grosso
+peso: 1
+spec: SPEC.md
+tela: Celular
+- [x] 1. O anel de avanço da obra ficou mais grosso (traço 11 em vez de 7), mais robusto
+
+Notas: Luiz, 11/12/2026 13h55: "podia ter uma espessura de linha um pouco mais grossa para ficar mais robusto, mais bonito".
