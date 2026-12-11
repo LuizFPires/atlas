@@ -231,7 +231,7 @@ const ERRO_NO_AR: Record<string, string> = {
 
 class ErroLeigo extends Error {}
 
-const frase = (e: unknown) => (e instanceof ErroLeigo ? e.message : 'Não deu certo agora no notebook. Tente de novo daqui a pouco; se continuar, abra a Ajuda do Atlas no computador.')
+const frase = (e: unknown) => (e instanceof ErroLeigo ? e.message : 'Não deu certo agora no notebook. Tente de novo daqui a pouco; se continuar, toque em Claude, no menu do celular.')
 
 /** Nome provisório a partir do relato: as primeiras palavras, sem pontuação. Mais tarde o cliente escolhe o de verdade. */
 export function nomeProvisorio(relato: string): string {
@@ -400,7 +400,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       }
       case 'pausar': { const o = await ligadaOuPasta(ped.obra_id); await p.painel.pausar(o.pasta); return publicarStatus(true) }
       // Igual ao Retomar do notebook: se a cota já renovou, retoma por ela; senão religa.
-      case 'continuar': { const o = await ligadaOuPasta(ped.obra_id); await religarLinha({ painel: p.painel, cota: p.cota }, o.pasta); return publicarStatus(true) }
+      case 'continuar': {
+        const o = await ligadaOuPasta(ped.obra_id)
+        // Luiz, 11/12/2026 08h45: com a nuvem terminando um passo, o pedido fica guardado e o notebook pega a obra sozinho quando ela
+        // entregar (o cartão da obra no celular explica). Não é erro.
+        try { await religarLinha({ painel: p.painel, cota: p.cota }, o.pasta) } catch (e) { if (!(e instanceof Error && e.message === 'obra-na-nuvem')) throw e }
+        return publicarStatus(true)
+      }
       case 'foto_ajuda': { const d = await canal.referencia(String(ped.dados.referencia ?? '')); await p.aoFotoAjuda?.(d); return }
       case 'testar': {
         if (!p.testar) throw new ErroLeigo(SEM_TESTE)

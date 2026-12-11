@@ -32,6 +32,7 @@ const textoDe = (cod) => MOTIVO[cod] || MOTIVO.erro
 /** Luiz, 11/12/2026: o que o Claude diz quando saiu da conta (sessão vencida, precisa entrar de novo). Não é defeito da obra. */
 const RE_SAIU_DA_CONTA = /OAuth (session|token) (has )?expired|could not be refreshed|Please run \/login|not logged in|Invalid API key|authentication_error|Failed to authenticate/i
 const MAX_RELIGAR_LOGIN = 2
+const MOTIVO_NUVEM = 'A nuvem do seu GitHub está terminando um passo desta obra. Assim que ela entregar (no máximo 10 minutos), a obra continua neste computador sozinha. Você não precisa fazer nada.'
 const MOTIVO_LOGIN = 'O Claude deste computador saiu da conta. Entre de novo no Claude (à esquerda, em Plano Claude): assim que entrar, a obra volta sozinha, sem gastar tentativa.'
 /** A conta que a fala da linha pede para ligar (o painel mostra o botão "Ligar as contas"). */
 const contaDaFala = (f) => { const m = /\b(GitHub|Vercel|Supabase)\b/i.exec(String(f || '')); return m ? { github: 'GitHub', vercel: 'Vercel', supabase: 'Supabase' }[m[1].toLowerCase()] : null }
@@ -142,6 +143,24 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     if (!l || typeof l !== 'object') return
     if (l.estado === 'rodando' || construcao.linha.rodando(pasta)) {
       if (v && Date.parse(l.desde) && t - Date.parse(l.desde) >= TRABALHOU_MS) zerar(pasta) // trabalhou de verdade
+      return
+    }
+    // Luiz, 11/12/2026 08h45: pediram para continuar (pelo celular ou aqui) com a nuvem terminando um passo. Não é erro e não
+    // gasta tentativa: a cada minuto pergunta a vez; quando a nuvem entrega, religa aqui sozinho. Pausada por você: não mexe.
+    if (typeof construcao.linha.esperandoVez === 'function' && construcao.linha.esperandoVez(pasta)) {
+      if ((lerJson(path.join(dir, '.atlas', 'estado.json')) || {}).pausada === true) return
+      let r = null
+      try { r = await construcao.linha.garantirVez(pasta) } catch { r = null }
+      if (r && r.pega && !(await falta(pasta))) {
+        try {
+          await garantirKit(pasta)
+          construcao.linha.religar(pasta)
+          zerar(pasta)
+          anotar(pasta, 'retomada', 'A nuvem do seu GitHub entregou a obra: ela continuou neste computador.')
+          return
+        } catch (e) { if (e && e.message === 'ja-rodando') return /* o resto: tenta no minuto seguinte */ }
+      }
+      if (!v || v.codigo !== 'obra-na-nuvem') gravar(pasta, { situacao: 'tentando', tentativa: 0, de: MAX_TENTATIVAS, motivo: MOTIVO_NUVEM, codigo: 'obra-na-nuvem', fimVisto: 'nuvem' })
       return
     }
     // Correção pedida na Ajuda (Luiz, 01/12/2026) esperando a linha parar: entra antes de tudo (até com a obra pronta, pausada
@@ -279,6 +298,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     } catch (e) {
       const cod = e && e.message === 'ja-rodando' ? null : (e && e.message) || 'erro'
       if (!cod) return // outra obra está construindo: espera a vez sem gastar tentativa
+      if (cod === 'obra-na-nuvem') { gravar(pasta, { situacao: 'tentando', tentativa: estado.tentativa, de: MAX_TENTATIVAS, motivo: MOTIVO_NUVEM, codigo: 'obra-na-nuvem', fimVisto: 'nuvem' }); return } // a marca esperando-vez cuida
       const prox = tentativa < MAX_TENTATIVAS ? new Date(t + BACKOFF_MIN[tentativa] * 60_000).toISOString() : null
       gravar(pasta, prox
         ? { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(cod), codigo: cod, ...comFala, fimVisto: fim, proximaEm: prox }
@@ -317,7 +337,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     estado(pasta) {
       const v = ler(pasta)
       if (!v) return null
-      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.codigo === 'claude-nao-logado' ? { codigo: 'claude-nao-logado' } : {}), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
+      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.codigo === 'claude-nao-logado' || v.codigo === 'obra-na-nuvem' ? { codigo: v.codigo } : {}), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
     },
     /** "Tentar agora" do cliente: começa do zero (inclusive a conta de turnos sem avanço). */
     zerar(pasta) { zerar(pasta); try { require('node:fs').unlinkSync(path.join(pastaDaObra(raiz, pasta), '.atlas', 'seguir.json')) } catch { /* não havia */ } },

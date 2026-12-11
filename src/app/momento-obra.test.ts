@@ -193,3 +193,13 @@ test('Claude saiu da conta: cartão próprio, sem "Resolver agora"; já entrou, 
     expect(m.claude).toBeUndefined()
   }
 })
+
+// Luiz, 11/12/2026 08h45: a nuvem terminando um passo não é erro; a obra volta sozinha para o computador.
+test('obra esperando a nuvem entregar: diz o que acontece e que não precisa fazer nada', () => {
+  const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'x', codigo: 'obra-na-nuvem' } }, 'andando', AGORA)
+  expect(m.rotulo).toBe('A NUVEM ESTÁ ENTREGANDO · NÃO É ERRO')
+  expect(m.titulo).toBe('A nuvem do seu GitHub está terminando um passo desta obra.')
+  expect(m.texto).toBe('Assim que ela entregar (no máximo 10 minutos), a obra continua no computador sozinha. Você não precisa fazer nada.')
+  expect(m.acoes).toEqual(['diario'])
+  expect(m.nivel).toBe('esperando')
+})

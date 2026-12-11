@@ -100,6 +100,17 @@ test('pausar e continuar a obra pelo celular', async () => {
   expect(pontes.painel.chamadas).toEqual(['pausar', 'continuar'])
 })
 
+// Luiz, 11/12/2026 08h45: "Continuar" pelo celular com a nuvem terminando um passo não é erro: o pedido fica guardado
+// (o notebook pega a obra sozinho quando a nuvem entregar) e o celular não vê "faça pelo Atlas no notebook".
+test('continuar pelo celular com a obra na nuvem: feito (fica esperando a vez), sem erro', async () => {
+  const id = (n: number) => String(n).repeat(32)
+  const { ex, respostas, pontes, memoria } = montar([[pedido({ id: id(6), tipo: 'continuar' })]])
+  memoria.gravar({ c0123456789abcdef: { pasta: 'barbearia', nome: 'Barbearia' } })
+  pontes.painel.continuar = async () => { throw new Error('obra-na-nuvem') }
+  await ex.batida(); await ex.ocioso()
+  expect(respostas.map((r) => r.estado)).toEqual(['feito'])
+})
+
 // Achado em 26/11/2026 (Eduardo): obra criada no notebook aparece no celular com o id = nome da pasta. "Pausar" pelo celular
 // caía em "não está neste notebook" e a obra continuava trabalhando, sem aviso.
 test('pausar e continuar pelo celular uma obra criada no notebook (o id é a pasta)', async () => {

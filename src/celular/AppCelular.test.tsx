@@ -111,6 +111,8 @@ test('pausa que o notebook não conseguiu fazer: o celular mostra o motivo e o q
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Pausar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('O notebook não conseguiu pausar: Essa obra não está neste notebook.')
+  // Luiz, 11/12/2026 08h45: o celular nunca manda a pessoa "fazer pelo Atlas no notebook".
+  expect(screen.getByRole('alert')).not.toHaveTextContent(/faça pelo Atlas no notebook/)
 })
 
 // M52 (protótipo M09b/M10/M11 aprovado em 25/11/2026): Face ID para abrir o app.

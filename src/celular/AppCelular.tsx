@@ -548,7 +548,7 @@ function AprovarTela({ projeto, ligado, onVoltar, onConstruir, teste, onTestar, 
 function avisoDoPedido(p: PedidoResumo | null, obra: ObraStatus | null): { texto: string; erro: boolean } | null {
   if (!p) return null
   const pausa = p.tipo === 'pausar'
-  if (p.estado === 'erro') return { texto: `O notebook não conseguiu ${pausa ? 'pausar' : 'continuar'}: ${p.mensagem || 'ele não disse o motivo.'} Se precisar, faça pelo Atlas no notebook.`, erro: true }
+  if (p.estado === 'erro') return { texto: `O notebook não conseguiu ${pausa ? 'pausar' : 'continuar'}: ${p.mensagem || 'ele não disse o motivo.'}`, erro: true }
   if (p.estado === 'feito') return (pausa ? obra?.estado === 'pausada' : obra?.estado !== 'pausada') ? null : { texto: `O notebook ${pausa ? 'pausou' : 'continuou'} a obra. Atualizando…`, erro: false }
   return { texto: pausa ? 'Pedido de pausa enviado. O notebook para em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).' : 'Pedido enviado. O notebook continua a obra em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).', erro: false }
 }

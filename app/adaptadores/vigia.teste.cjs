@@ -20,7 +20,7 @@ function montar({ kitFalha = null, diario = null, diagnosticar = null, preCondic
   const garantirKit = async () => { if (kitFalha) throw new Error(kitFalha) }
   const vigia = criarVigia({ raiz, construcao, garantirKit, listar: async () => ['obra'], agora: () => new Date(t), ...(diario ? { diario } : {}), ...(diagnosticar ? { diagnosticar } : {}), ...(preCondicoes ? { preCondicoes } : {}) })
   const parou = (motivo = 'sem-avanco', fala) => { rodando = false; linha({ estado: 'parou', motivo, codigo: 0, fimEm: new Date(t).toISOString(), ...(fala ? { fala } : {}) }) }
-  return { raiz, vigia, religadas, parou, passar: (ms) => { t += ms }, ler: () => vigia.estado('obra') }
+  return { raiz, vigia, construcao, religadas, parou, passar: (ms) => { t += ms }, ler: () => vigia.estado('obra') }
 }
 
 test('parou sem avançar: tenta de novo sozinho em 2, 5 e 15 minutos, com o kit garantido antes', async () => {
@@ -426,4 +426,25 @@ test('Claude saiu da conta de novo logo depois de religar: na 3ª vez volta ao r
   for (let i = 0; i < 3; i++) { m.parou('erro', SAIU); m.passar(10_000); await m.vigia.rodada() }
   assert.equal(m.religadas.length, 2)
   assert.equal(m.ler().codigo, 'claude-nao-logado')
+})
+
+// Luiz, 11/12/2026 08h45: a obra esperando a nuvem entregar volta sozinha no computador, sem gastar tentativa.
+test('obra esperando a vez da nuvem: sem a vez espera sem gastar tentativa; a vez veio, religa na hora', async () => {
+  const m = montar()
+  let esperando = true; let pega = false; const pedidos = []
+  const c = m.construcao
+  c.linha.esperandoVez = () => esperando
+  c.linha.garantirVez = async (p) => { pedidos.push(p); return pega ? { pega: true, com: 'computador' } : { pega: false, com: 'nuvem' } }
+  const religar = c.linha.religar
+  c.linha.religar = (p) => { esperando = false; return religar(p) }
+  m.parou('erro')
+  await m.vigia.rodada()
+  assert.equal(m.religadas.length, 0)
+  const e = m.ler()
+  assert.equal(e.situacao, 'tentando'); assert.equal(e.tentativa, 0)
+  assert.match(e.motivo, /nuvem do seu GitHub está terminando um passo/)
+  pega = true
+  m.passar(60_000); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1)
+  assert.deepEqual(pedidos, ['obra', 'obra'])
 })
