@@ -46,6 +46,9 @@ const RE_PRECISA_PUBLICAR = /public(ar|ação|adas?|ado)|no ar\b|colocar no ar|d
 /** Luiz, 08/12/2026: parada nunca fica sem botão que faça andar. Com a obra esperando publicação, o 1º botão é publicar. */
 const acoesDaParada = (fala?: string): AcaoObra[] => (fala && RE_PRECISA_PUBLICAR.test(fala) ? ['publicar', 'ajuda', 'diario'] : ['ajuda', 'diario'])
 
+/** Luiz, 11/12/2026: o que o Claude diz quando saiu da conta (mesma regra do vigia.cjs). */
+const RE_SAIU_DA_CONTA = /OAuth (session|token) (has )?expired|could not be refreshed|Please run \/login|not logged in|Invalid API key|authentication_error|Failed to authenticate/i
+
 const RE_VERCEL_TIME = /TEAM_ACCESS_REQUIRED|must have access to the team|n[aã]o [ée] membro do time|acesso ao time da Vercel/i
 
 export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Date()): MomentoObra {
@@ -72,6 +75,10 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
   // grátis não dá para pôr ninguém no time: o caminho é o "Publicar agora", que publica direto, sem passar pelo GitHub.
   if (v && v.fala && RE_VERCEL_TIME.test(v.fala)) {
     return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ · 1 TOQUE', titulo: 'A Vercel não publicou sozinha a versão nova do seu sistema.', texto: 'A Vercel só publica sozinha o que vem de quem é do time dela, e o Atlas não é. Isso não é erro da obra e você não precisa mexer em nada na Vercel. Toque em “Publicar agora”: o Atlas publica direto, e a obra segue sozinha.', fala: v.fala, acoes: ['publicar', 'ajuda', 'diario'] }
+  }
+  // Luiz, 11/12/2026 06h14: o Claude saiu da conta. Não é problema da obra: diz o que fazer e que ela volta sozinha.
+  if (v && (v.codigo === 'claude-nao-logado' || (v.fala && RE_SAIU_DA_CONTA.test(v.fala)))) {
+    return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'O CLAUDE SAIU DA CONTA · NÃO É ERRO DA OBRA', titulo: 'O Claude deste computador saiu da conta.', texto: 'Entre de novo no Claude (à esquerda, em Plano Claude). Assim que ele estiver conectado, a obra volta sozinha em até 1 minuto, sem gastar tentativa. Já entrou? Toque em Continuar obra.', acoes: ['continuar', 'diario'] }
   }
   // Luiz (03/12/2026): a causa vai sempre para a tela. Com o que a linha disse, o cartão mostra o motivo e quando tenta de novo.
   if (v && v.situacao === 'tentando' && v.fala) {

@@ -29,6 +29,10 @@ const MOTIVO = {
   'claude-nao-instalado': 'O Claude não está instalado neste computador.',
 }
 const textoDe = (cod) => MOTIVO[cod] || MOTIVO.erro
+/** Luiz, 11/12/2026: o que o Claude diz quando saiu da conta (sessão vencida, precisa entrar de novo). Não é defeito da obra. */
+const RE_SAIU_DA_CONTA = /OAuth (session|token) (has )?expired|could not be refreshed|Please run \/login|not logged in|Invalid API key|authentication_error|Failed to authenticate/i
+const MAX_RELIGAR_LOGIN = 2
+const MOTIVO_LOGIN = 'O Claude deste computador saiu da conta. Entre de novo no Claude (à esquerda, em Plano Claude): assim que entrar, a obra volta sozinha, sem gastar tentativa.'
 /** A conta que a fala da linha pede para ligar (o painel mostra o botão "Ligar as contas"). */
 const contaDaFala = (f) => { const m = /\b(GitHub|Vercel|Supabase)\b/i.exec(String(f || '')); return m ? { github: 'GitHub', vercel: 'Vercel', supabase: 'Supabase' }[m[1].toLowerCase()] : null }
 /** A fala da linha, sem o rótulo técnico "USUÁRIO:" e curta. */
@@ -230,6 +234,24 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       if (!v || v.proximaEm !== new Date(preso.ate).toISOString()) gravar(pasta, { situacao: 'tentando', tentativa: v && v.fimVisto === fim ? Number(v.tentativa) || 0 : 0, de: MAX_TENTATIVAS, motivo: `Esperando ${preso.servico} liberar. O Atlas volta sozinho na hora marcada, sem gastar sua cota.`, codigo: l.motivo, fimVisto: fim, proximaEm: new Date(preso.ate).toISOString() })
       return
     }
+    // Luiz, 11/12/2026: o Claude saiu da conta. Com ele conectado de novo, religa NA HORA (não espera o intervalo nem gasta
+    // tentativa); ainda fora da conta, espera dizendo o que fazer. Saiu de novo logo depois, 2 vezes: volta ao ritmo normal.
+    if (RE_SAIU_DA_CONTA.test(String(l.fala || ''))) {
+      const vezes = v && v.codigo === 'claude-nao-logado' ? Number(v.religouLogin) || 0 : 0
+      if (vezes < MAX_RELIGAR_LOGIN) {
+        if (await falta(pasta)) {
+          if (!v || v.codigo !== 'claude-nao-logado' || v.fimVisto !== fim) gravar(pasta, { situacao: 'tentando', tentativa: 0, de: MAX_TENTATIVAS, motivo: MOTIVO_LOGIN, codigo: 'claude-nao-logado', religouLogin: vezes, fimVisto: fim })
+          return
+        }
+        try {
+          await garantirKit(pasta)
+          construcao.linha.religar(pasta)
+          anotar(pasta, 'retomada', 'O Claude está conectado de novo: o Atlas religou a obra na hora.')
+          gravar(pasta, { situacao: 'tentando', tentativa: 0, de: MAX_TENTATIVAS, motivo: MOTIVO_LOGIN, codigo: 'claude-nao-logado', religouLogin: vezes + 1, fimVisto: 'religou', religouEm: new Date(t).toISOString() })
+          return
+        } catch (e) { if (e && e.message === 'ja-rodando') return /* o resto segue o ritmo normal abaixo */ }
+      }
+    }
     // Luiz (03/12/2026): a causa vai sempre para a tela. O que a linha disse ao parar acompanha o "tentando" e a desistência.
     const falaLinha = limparFala(l.fala) || (v && typeof v.fala === 'string' ? v.fala : '')
     const comFala = falaLinha ? { fala: falaLinha } : {}
@@ -238,7 +260,8 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       const tentativa = v ? v.tentativa : 0
       if (tentativa >= MAX_TENTATIVAS) { gravar(pasta, { situacao: 'precisa-voce', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(v && v.codigo ? v.codigo : l.motivo), ...comFala, fimVisto: fim }); return }
       const base = Number.isFinite(Date.parse(fim)) ? Date.parse(fim) : t // conta a espera a partir de quando parou
-      estado = { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(l.motivo), codigo: l.motivo, ...comFala, fimVisto: fim, proximaEm: new Date(base + BACKOFF_MIN[tentativa] * 60_000).toISOString() }
+      const saiu = RE_SAIU_DA_CONTA.test(String(l.fala || ''))
+      estado = { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: saiu ? MOTIVO_LOGIN : textoDe(l.motivo), codigo: saiu ? 'claude-nao-logado' : l.motivo, ...(saiu ? { religouLogin: MAX_RELIGAR_LOGIN } : {}), ...comFala, fimVisto: fim, proximaEm: new Date(base + BACKOFF_MIN[tentativa] * 60_000).toISOString() }
       gravar(pasta, estado)
     }
     if (t < Date.parse(estado.proximaEm)) return
@@ -294,7 +317,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     estado(pasta) {
       const v = ler(pasta)
       if (!v) return null
-      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
+      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.codigo === 'claude-nao-logado' ? { codigo: 'claude-nao-logado' } : {}), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
     },
     /** "Tentar agora" do cliente: começa do zero (inclusive a conta de turnos sem avanço). */
     zerar(pasta) { zerar(pasta); try { require('node:fs').unlinkSync(path.join(pastaDaObra(raiz, pasta), '.atlas', 'seguir.json')) } catch { /* não havia */ } },

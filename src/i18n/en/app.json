@@ -5878,5 +5878,10 @@
 "Continuar na nuvem quando eu desligar": "Continue in the cloud when I turn off",
 "Ligada. A nuvem do seu GitHub assume em 1 a 2 minutos.": "On. Your GitHub cloud takes over in 1 to 2 minutes.",
 "Desligada. Desligou o computador, a obra espera ele ligar.": "Off. Turn off the computer and the project waits for it to turn on.",
-"Você não precisa fazer nada. Pode desligar o computador quando quiser.": "You don't need to do anything. You can turn off the computer whenever you want."
+"Você não precisa fazer nada. Pode desligar o computador quando quiser.": "You don't need to do anything. You can turn off the computer whenever you want.",
+"O CLAUDE SAIU DA CONTA · NÃO É ERRO DA OBRA": "CLAUDE SIGNED OUT · NOT A PROJECT ERROR",
+"O Claude deste computador saiu da conta.": "Claude on this computer signed out.",
+"Entre de novo no Claude (à esquerda, em Plano Claude). Assim que ele estiver conectado, a obra volta sozinha em até 1 minuto, sem gastar tentativa. Já entrou? Toque em Continuar obra.": "Sign in to Claude again (on the left, under Claude plan). As soon as it's connected, the project resumes on its own within 1 minute, without using up a try. Already signed in? Tap Continue project.",
+"Que bom que deu certo! A obra já voltou a trabalhar. Pode acompanhar no canteiro.": "Great, it worked! The project is already working again. You can follow it on the site.",
+"Ainda não consegui religar a obra.": "I couldn't restart the project yet."
 }
