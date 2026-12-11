@@ -31,6 +31,8 @@ export interface CanalNuvem {
   daLicenca(licencaId: string): Promise<ObraNuvem[]>
   /** Muda só os campos dados. false = a obra não existe. */
   atualizar(licencaId: string, obraId: string, campos: CamposNuvem): Promise<boolean>
+  /** Luiz, 11/12/2026: todas as obras com a nuvem ligada (a conferência do servidor; limite de 1000). */
+  todas?(): Promise<ObraNuvem[]>
 }
 export interface AppGithub { id: string; nome: string; chave: string; buscar?: (url: string, init?: RequestInit) => Promise<Response> }
 
@@ -183,7 +185,7 @@ export async function ondeTrabalham(canal: CanalNuvem | undefined, vez: { ler(l:
 /** Luiz, 11/12/2026 12h43: o computador desligou no meio da obra e ninguém abriu o celular — a nuvem tem de assumir assim mesmo.
  *  Um agendador chama isto a cada poucos minutos. Só olha obras cujo computador parou de bater o ponto nas últimas 12 h, com o
  *  computador sem sinal, a nuvem ligada e podendo dar a partida (minutos, escolha do dono). Uma partida por obra a cada 10 min. */
-export async function vigiarNuvem(d: Deps, canal: CanalNuvem | undefined, vez: { sumidas?(desde: Date, ate: Date): Promise<{ licencaId: string; obraId: string }[]> } | undefined, app: AppGithub | undefined, ultimoSinal: ((licencaId: string) => Promise<{ visto_em: Date } | null>) | undefined, validaMs: number, ligadoMs: number) {
+export async function vigiarNuvem(d: Deps, canal: CanalNuvem | undefined, vez: { sumidas?(desde: Date, ate: Date): Promise<{ licencaId: string; obraId: string }[]>; ler?(l: string, o: string): Promise<{ batida: Date } | null> } | undefined, app: AppGithub | undefined, ultimoSinal: ((licencaId: string) => Promise<{ visto_em: Date } | null>) | undefined, validaMs: number, ligadoMs: number) {
   if (!canal || !vez?.sumidas || !app) return { partidas: 0 }
   const agora = d.agora()
   const lista = await vez.sumidas(new Date(agora.getTime() - 12 * 3600_000), new Date(agora.getTime() - validaMs))
@@ -199,6 +201,31 @@ export async function vigiarNuvem(d: Deps, canal: CanalNuvem | undefined, vez: {
       await darPartida(d, app, o.repo)
       partidas++
     } catch { /* tenta na próxima conferência */ }
+  }
+  // Luiz, 11/12/2026 15h02 (Talkin): o computador terminou um passo, SOLTOU a vez e desligou. Sem vez, a lista acima não vê a obra.
+  // Vale o que o computador contou dela (status das obras): construindo e não pronta, notícia nas últimas 12 h, ninguém com a vez
+  // e o computador sem sinal = a nuvem assume. Uma partida a cada 30 min, para não gastar os minutos do cliente à toa.
+  if (canal.todas && d.store.statusObrasDaLicenca) {
+    const vistas = new Set(lista.map((x) => `${x.licencaId}:${x.obraId}`))
+    const status = new Map<string, Awaited<ReturnType<Deps['store']['statusObrasDaLicenca']>>>()
+    for (const o of await canal.todas().catch(() => [] as ObraNuvem[])) {
+      try {
+        if (vistas.has(`${o.licenca_id}:${o.obra_id}`) || !o.obra_celular) continue
+        if (!status.has(o.licenca_id)) status.set(o.licenca_id, await d.store.statusObrasDaLicenca(o.licenca_id))
+        const st = status.get(o.licenca_id)!.find((x) => x.obra_id === o.obra_celular || x.obra_id === o.obra_id)
+        if (!st || st.estado !== 'construindo' || Number(st.percentual) >= 100) continue
+        if (agora.getTime() - new Date(st.ultima_noticia_em).getTime() > 12 * 3600_000) continue
+        const v = vez.ler ? await vez.ler(o.licenca_id, o.obra_id) : null
+        if (v && agora.getTime() - v.batida.getTime() <= validaMs) continue // alguém está com a obra
+        const s = ultimoSinal ? await ultimoSinal(o.licenca_id) : null
+        if (s && agora.getTime() - s.visto_em.getTime() <= ligadoMs) continue
+        if (!podeDarPartida(o, agora).ok) continue
+        if (!(await d.store.tentarEvento(`nuvem-partida:${o.licenca_id}:${o.obra_celular}`, 1, 10 * 60_000, agora))) continue
+        if (!(await d.store.tentarEvento(`nuvem-retoma:${o.licenca_id}:${o.obra_celular}`, 1, 30 * 60_000, agora))) continue
+        await darPartida(d, app, o.repo)
+        partidas++
+      } catch { /* tenta na próxima conferência */ }
+    }
   }
   return { partidas }
 }

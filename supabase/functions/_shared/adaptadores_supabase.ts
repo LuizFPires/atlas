@@ -1040,6 +1040,10 @@ export function criarCanalNuvem(): CanalNuvem {
       const r = ok(await t().select(COLS).eq('licenca_id', l).limit(200), 'nuvem daLicenca') as any[]
       return r.map(de)
     },
+    async todas() {
+      const r = ok(await t().select(COLS).not('obra_celular', 'is', null).eq('pausada', false).limit(1000), 'nuvem todas') as any[]
+      return r.map(de)
+    },
     async porObraCelular(l, oc) {
       const r = ok(await t().select(COLS).eq('licenca_id', l).eq('obra_celular', oc).order('ligada_em', { ascending: false }).limit(1).maybeSingle(), 'nuvem porObraCelular') as any
       return r ? de(r) : null
