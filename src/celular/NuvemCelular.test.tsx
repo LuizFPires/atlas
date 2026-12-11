@@ -9,8 +9,12 @@ const AGORA = new Date('2026-12-07T12:00:00Z')
 test('tela 3: computador desligado e a obra na nuvem — diz desde quando, em linguagem simples', () => {
   render(<CartaoNuvem nuvem={{ com: 'nuvem', desde: '2026-12-07T01:14:00Z' }} ligado={false} />)
   const c = screen.getByRole('status', { name: 'Onde a obra está trabalhando' })
-  expect(c).toHaveTextContent('Seu computador está desligado')
-  expect(c).toHaveTextContent(/A obra seguiu na nuvem do seu GitHub às \d{2}:\d{2}/)
+  // Luiz, 11/12/2026 16h15: o que mais importa é que a obra segue normalmente; título em verde-limão como o "Testar a ideia".
+  expect(c).toHaveTextContent('Obra rodando na nuvem')
+  expect(screen.getByText('Obra rodando na nuvem').getAttribute('style')).toContain('var(--lime)')
+  expect(c).toHaveTextContent('A obra segue andando normalmente')
+  expect(c).toHaveTextContent(/Mesmo com o computador desligado, a nuvem do seu GitHub assumiu às \d{2}:\d{2}/)
+  expect(c).not.toHaveTextContent('Seu computador está desligado')
 })
 
 test('tela 6: o computador ligou com a obra na nuvem — a nuvem termina o passo e devolve', () => {
