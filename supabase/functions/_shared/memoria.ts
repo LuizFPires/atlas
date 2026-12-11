@@ -622,6 +622,7 @@ export function criarCanalNuvemMemoria() {
     async daLicenca(l) { return [...dados.values()].filter((o) => o.licenca_id === l).map((o) => ({ ...o })) },
     async porObraCelular(l, oc) { for (const o of dados.values()) if (o.licenca_id === l && o.obra_celular === oc) return { ...o }; return null },
     async atualizar(l, id, campos) { const o = dados.get(`${l}:${id}`); if (!o) return false; dados.set(`${l}:${id}`, { ...o, ...campos }); return true },
+    async todas() { return [...dados.values()].slice(0, 1000).map((o) => ({ ...o })) },
   }
   return Object.assign(canal, { dados })
 }

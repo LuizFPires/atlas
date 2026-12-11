@@ -1501,3 +1501,11 @@ tela: Nuvem
 - [x] 1. O banco (pg_cron + pg_net) chama a conferência da nuvem a cada minuto; o agendador do GitHub fica só de reserva
 
 Notas: 11/12/2026 — o agendador de 5 em 5 minutos do GitHub não rodou nenhuma vez em mais de 2 horas (o GitHub atrasa os agendados), e a obra com o computador desligado ficaria parada. A rota continua aberta e limitada a uma vez por minuto no total.
+
+## Milestone 136 — Servidor: a nuvem assume a obra que o computador deixou parada entre um passo e outro
+peso: 1
+spec: SPEC.md
+tela: Nuvem
+- [x] 1. A conferência da nuvem também vê a obra sem vez: construindo e não pronta (pelo que o computador contou), notícia nas últimas 12 h, computador sem sinal = a nuvem assume, no máximo uma partida a cada 30 min
+
+Notas: Luiz, 11/12/2026 15h02 (Talkin em 30% desde 11h35): o computador terminou um passo, soltou a vez e desligou; sem vez, a conferência não via a obra. DECISÃO MINHA (para o Luiz conferir): 30 min entre partidas e janela de 12 h, para não gastar os minutos do GitHub do cliente numa obra que já parou de verdade.
