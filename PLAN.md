@@ -1372,3 +1372,15 @@ tela: Pedir mudança
 - [x] 7. Servidor: aceita as etapas da mudança que o celular manda (desenho_ajustar, desistir, continuar_guardado, descartar_guardado, ver, nao_ficou e as da lista); antes só passavam 4 e os outros botões do celular falhavam
 
 Notas: Luiz, 10/12/2026 20h45 e 20h47: "vamos acumular a lista. O Atlas vai preparando as telas de como ficarão… O usuário aprova ou pede mais algum ajuste. E aí, a hora que ele gostar, ele dispara para implementação" e "Pode construir assim". Protótipo aprovado às 20h47. "Algo não funciona" segue o caminho de antes (explica e conserta, sem lista). DECISÕES MINHAS (para o Luiz conferir): (a) até 30 pedidos na lista; (b) os aprovados entram na obra um depois do outro, cada um como uma mudança com o seu desenho (não juntos numa só), para cada um ser conferido contra a sua prévia; (c) nesta rodada a lista vale para o sistema já construído; as marcações na fase do protótipo ("Usando o sistema" antes de construir) continuam como estão.
+
+## Milestone 122 — Consertos do Talkin: cofre escolhido, nome da obra, prazo único, Testar igual ao canvas, Nova obra
+peso: 1
+spec: SPEC.md
+tela: Painel, Protótipo, Canteiro
+- [x] 1. Nome do cofre escolhido pelo dono ("Chamar de talkin-app") fica gravado na obra (.atlas/nome-do-cofre.json) e a papelada usa sem perguntar de novo, mesmo quando a linha recomeça
+- [x] 2. O nome da obra aparece como a pessoa escreveu (marca ou começo da obra), no computador e no celular; a pasta não vira nome
+- [x] 3. O prazo do painel antes do 1º avanço é a mesma conta e o mesmo jeito de dizer da tela do plano ("≈ N h de trabalho"), não "Cerca de N dias"
+- [x] 4. "Testar" (Usando o sistema) mostra a tela igual ao canvas: o estilo de :root, html e body da tela passa a valer dentro dela
+- [x] 5. O "+ Nova obra" do alto do Canteiro abre a mesma tela do "+ Nova obra" do menu
+
+Notas: Luiz, 10/12/2026 20h57 a 21h07 (obra Talkin): "O Atlas propôs a solução, eu indiquei qual que é o nome que eu queria, e ele voltou a dar problema"; "As letras do nome da obra que o usuário dá tem que ser mantida"; "A estimativa de tempo na tela anterior era de 9 horas. Agora aqui está marcando 2 dias… O usuário precisa ter certeza, não dúvida"; "OLHA A DIFERENÇA DE TELAS!!"; "o botão superior direito (+ nova obra) deve levar para a tela do começar do zero assim como … no menu lateral". Para a obra Talkin que já parou: depois de atualizar, tocar de novo em "Chamar de talkin-app".

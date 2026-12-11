@@ -111,7 +111,7 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
         const leitura = s.plano && painel ? await painel.ler(pasta).catch(() => null) : null
         const fase = faseDaObra(s, leitura ? leitura.pct : null)
         const vivo = fase.etapa === 'obra' && !fase.concluida ? vivoDa(leitura, parada?.pasta === pasta ? parada.paradaEm : undefined) : undefined
-        out.push({ pasta, nome: nomeDaPasta(pasta), fase, vivo, noAr: s.noAr })
+        out.push({ pasta, nome: s.nome || nomeDaPasta(pasta), fase, vivo, noAr: s.noAr })
       }
       const f = modo === 'canteiro' && construcao?.fila ? await construcao.fila().catch(() => null) : null
       if (!vivo) return

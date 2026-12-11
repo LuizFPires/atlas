@@ -29,6 +29,24 @@ const raizPadrao = () => path.join(os.homedir(), 'Atlas', 'Obras')
 
 /** `deps`: { raiz, shell, pararLinha } (shell para abrirPasta e para a Lixeira; pararLinha derruba a construção antes de excluir).
  *  Garante a raiz (único mkdir recursivo, fixo e sem dado do cliente). */
+/** Nome legível: uma linha, sem marcação, até 80 letras. */
+const limparNome = (t) => String(t || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+/** O nome que está em marca/marca.md (o mais novo: marca-2.md, marca-3.md...), na seção "## Nome". */
+function nomeDaMarca(raiz, pasta) {
+  let nomes = []
+  try { nomes = fs.readdirSync(caminhoSeguro(raiz, pasta, 'marca')).filter((n) => /^marca(-\d+)?\.md$/i.test(n)) } catch { return '' }
+  nomes.sort((a, b) => (Number((/-(\d+)\./.exec(a) || [])[1]) || 1) - (Number((/-(\d+)\./.exec(b) || [])[1]) || 1))
+  const arq = nomes.at(-1)
+  if (!arq) return ''
+  let txt = ''
+  try { txt = fs.readFileSync(caminhoSeguro(raiz, pasta, 'marca', arq), 'utf8') } catch { return '' }
+  const m = /^## Nome\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(txt)
+  if (!m) return ''
+  const linha = m[1].split(/\r?\n/).map((l) => l.trim()).find((l) => l.startsWith('- '))
+  const n = linha ? limparNome(linha.slice(2)) : ''
+  return n === '(sem nome)' ? '' : n
+}
+
 function criarObras({ raiz = raizPadrao(), shell, pararLinha } = {}) {
   const garantirRaiz = () => { fs.mkdirSync(raiz, { recursive: true }) }
   return {
@@ -69,6 +87,9 @@ function criarObras({ raiz = raizPadrao(), shell, pararLinha } = {}) {
       const dom = json('dominio.json')
       const endereco = (dom && dom.fase === 'noar' && host(dom.dominio)) || (reg && host(reg.endereco))
       if (endereco) s.noAr = { endereco, quando: reg && typeof reg.quando === 'string' && !Number.isNaN(Date.parse(reg.quando)) ? reg.quando : null }
+      // O nome como a pessoa escreveu (Luiz, 10/12/2026): o da marca (o batismo) e, sem ele, o do começo da obra. Nunca o da pasta.
+      const nome = nomeDaMarca(raiz, String(pasta)) || (() => { try { const j = JSON.parse(fs.readFileSync(caminhoSeguro(raiz, String(pasta), 'prototipo', 'obra.json'), 'utf8')); return typeof j.nome === 'string' ? limparNome(j.nome) : '' } catch { return '' } })()
+      if (nome) s.nome = nome
       return s
     },
     /** Excluir obra (Luiz, 23/11/2026): só obra em andamento, NUNCA concluída (PLAN.md com tudo marcado). Para a construção e

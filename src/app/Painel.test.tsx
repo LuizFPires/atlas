@@ -1,3 +1,4 @@
+import { textoHoras } from './Aprovar'
 import { criarArquivosFixture, type PonteArquivos } from './ponte-arquivos'
 import { criarMelhoriaFixture, type PonteMelhoria } from './ponte-melhoria'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
@@ -601,7 +602,10 @@ test('prazo: antes do 1º avanço medido, mostra a previsão do plano (e diz que
   const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), previsao: null, restante: null }) }
   render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={() => {}} plano="max" sondagemMs={0} /></TemaProvider>)
   const prazo = await screen.findByRole('region', { name: 'Prazo da obra' })
-  await waitFor(() => expect(prazo).toHaveTextContent('Cerca de 1 dia'))
+  // Luiz (10/12/2026 21h04): "9 horas" na tela anterior e "2 dias" aqui. A MESMA conta e o MESMO jeito de dizer da tela do plano.
+  const etapas = (await fx.ler(obra.pasta)).etapas.length
+  await waitFor(() => expect(prazo).toHaveTextContent(textoHoras(Math.max(1, Math.round((etapas * 45) / 60)))))
+  expect(prazo).not.toHaveTextContent(/dias?\b/)
   expect(prazo).toHaveTextContent('previsão do plano · fica exata depois da 1ª etapa')
   expect(prazo).not.toHaveTextContent('Calculando')
 })
