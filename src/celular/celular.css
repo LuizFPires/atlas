@@ -376,7 +376,7 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-viva-topo__txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cel-viva-pct { font: 600 28px 'Geist', system-ui, sans-serif; color: var(--lime); letter-spacing: -.02em; }
 .cel-viva-anel { flex: none; }
-.cel-viva-anel circle { fill: none; stroke-width: 7; }
+.cel-viva-anel circle { fill: none; stroke-width: 11; } /* Luiz, 11/12/2026 13h55: anel mais grosso, mais robusto */
 .cel-viva-anel__fundo { stroke: var(--cardB); }
 .cel-viva-anel__feito { stroke: var(--lime); stroke-linecap: round; transition: stroke-dashoffset 1.2s ease-out; }
 .cel-viva-sinal { display: inline-flex; align-items: center; gap: 6px; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .06em; color: var(--lime); text-transform: uppercase; }

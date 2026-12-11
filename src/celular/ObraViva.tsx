@@ -34,7 +34,7 @@ interface Props {
 
 const ICONE_ATIVIDADE: Record<string, NomeIcone> = { escrever: 'martelo', ler: 'livro', procurar: 'lupa', testar: 'check', guardar: 'pasta', enviar: 'nuvem', equipe: 'pessoas', organizar: 'lista', publicar: 'enviar', trabalhar: 'obra' }
 
-const R = 35
+const R = 33
 const VOLTA = 2 * Math.PI * R
 
 function useRelogio(agora: () => number, ligado: boolean) {

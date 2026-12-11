@@ -1475,6 +1475,14 @@ tela: Nuvem
 
 Notas: Luiz, 11/12/2026 12h43 (Talkin): a nuvem trabalhou 12h42–12h51, fez as correções do andar 4 e encerrou com "concluiu" sem fazer o merge nem seguir para o andar 5.
 
+## Milestone 132 — Celular: anel de avanço mais grosso
+peso: 1
+spec: SPEC.md
+tela: Celular
+- [x] 1. O anel de avanço da obra ficou mais grosso (traço 11 em vez de 7), mais robusto
+
+Notas: Luiz, 11/12/2026 13h55: "podia ter uma espessura de linha um pouco mais grossa para ficar mais robusto, mais bonito".
+
 ## Milestone 133 — Celular: a obra ao vivo (cada ação na tela) e o topo certo com o notebook desligado
 peso: 1
 spec: SPEC.md
