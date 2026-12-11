@@ -1082,7 +1082,15 @@ function abrir() {
 }
 
 // Mac: fora de Aplicativos (dentro do .dmg/Downloads) a atualização não instala; muda para lá e reabre (plataforma.cjs).
-app.whenReady().then(() => { if (!require('./plataforma.cjs').irParaAplicativos(app)) abrir() })
+app.whenReady().then(async () => {
+  if (require('./plataforma.cjs').irParaAplicativos(app)) return
+  // Luiz, 11/12/2026 09h53: ao abrir pelo ícone, confere, baixa e instala a versão nova antes de abrir (abertura.cjs).
+  if (!atualizaAqui) return abrir()
+  const tela = require('./tela-atualizando.cjs').criarTelaAtualizando({ BrowserWindow })
+  app.on('before-quit', () => tela.liberar())
+  const r = await require('./adaptadores/abertura.cjs').atualizarAoAbrir({ atualizador, tela, sair: () => app.quit() }).catch(() => 'abrir')
+  if (r === 'abrir') { abrir(); tela.fecharAgora() }
+})
 // Domínios que ainda esperam a troca no Registro.br: volta a vigiar ao abrir o Atlas.
 app.whenReady().then(async () => { try { dominio.retomar((await obras.listar()).map((o) => o.pasta || o)) } catch { /* sem obras = nada a vigiar */ } })
 // Vigia da cota: 20 s depois de abrir (o app pode ter sido ligado com o Windows) e a cada 2 min; só obras paradas POR COTA.
