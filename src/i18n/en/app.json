@@ -5888,5 +5888,20 @@
 "A NUVEM ESTÁ ENTREGANDO · NÃO É ERRO": "THE CLOUD IS HANDING OVER · NOT AN ERROR",
 "A nuvem do seu GitHub está terminando um passo desta obra.": "Your GitHub cloud is finishing a step of this project.",
 "Assim que ela entregar (no máximo 10 minutos), a obra continua no computador sozinha. Você não precisa fazer nada.": "As soon as it hands over (10 minutes at most), the project continues on the computer on its own. You don't need to do anything.",
-"O notebook não conseguiu {0}: {1}": "The notebook couldn't {0}: {1}"
+"O notebook não conseguiu {0}: {1}": "The notebook couldn't {0}: {1}",
+"sinal há {0} s": "signal {0} s ago",
+"sinal há {0} min": "signal {0} min ago",
+"Todos os andares prontos": "All floors ready",
+"{0} de {1} andares prontos{2}": "{0} of {1} floors ready{2}",
+"ao vivo · {0}": "live · {0}",
+"Equipe na obra agora": "Team on the project now",
+"Linha do tempo da obra": "Project timeline",
+"Andares da obra": "Project floors",
+"andar pronto": "floor ready",
+"andares prontos": "floors ready",
+"Andar {0} · {1}": "Floor {0} · {1}",
+"Tarefas do andar {0}": "Floor {0} tasks",
+"Andar {0} pronto! {1}": "Floor {0} ready! {1}",
+"Era o último.": "It was the last one.",
+"· {0} para acabar": "· {0} to finish"
 }

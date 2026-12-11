@@ -1432,3 +1432,15 @@ tela: Celular, Painel
 - [x] 3. O celular nunca manda "fazer pelo Atlas no notebook": o erro genérico manda tocar em Claude, no menu do celular
 
 Notas: Luiz, 11/12/2026 08h45 (Talkin, notebook ligado com o Atlas aberto): "O notebook não conseguiu continuar… Se precisar, faça pelo Atlas no notebook." / "uma premissa é deixar o usuário resolver a obra dele 100% pelo telefone". Causa: com a nuvem terminando um passo, o "Continuar" virava erro e ninguém religava a obra quando a nuvem entregava.
+
+## Milestone 128 — Celular: a obra andando (anel, equipe agora e linha do tempo dos andares)
+peso: 1
+spec: SPEC.md
+tela: Celular
+- [x] 1. No lugar do prédio, um anel de avanço com o número da obra, os andares prontos, quanto falta e "ao vivo · sinal há N s"
+- [x] 2. "Equipe na obra agora": quem trabalha e o que faz (o mesmo "Agora na obra" do notebook)
+- [x] 3. Linha do tempo dos andares: os prontos resumidos, o atual aberto com a barra das tarefas, os próximos resumidos
+- [x] 4. "Andar N pronto!" aparece por alguns segundos quando um andar termina
+- [x] 5. Leve: só animações de deslizar e acender, o relógio para com o app em segundo plano e nada se mexe para quem pediu menos movimento; notebook antigo (sem os dados ao vivo) mostra o anel, o andar atual e a última notícia
+
+Notas: Luiz, 11/12/2026 09h09: "seria bem legal se tivéssemos mais dinâmica para o usuário ver que a obra está andando"; pediu "algo premium, mas sem deixar o app lento"; aprovou o protótipo "B com C" às 09h26. O notebook manda os dados ao vivo dentro do momento da obra (sem mudança no servidor).
