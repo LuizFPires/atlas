@@ -30,7 +30,7 @@ interface Props {
   agora?: () => number
 }
 
-const R = 35
+const R = 33
 const VOLTA = 2 * Math.PI * R
 
 function useRelogio(agora: () => number, ligado: boolean) {
