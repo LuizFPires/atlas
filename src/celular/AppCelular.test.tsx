@@ -74,7 +74,9 @@ test('do celular: ideia, visual, telas surgindo, ajuste, nome e deixar o Atlas c
   // Deixar o Atlas construir.
   await userEvent.click(await screen.findByRole('button', { name: /Deixar o Atlas construir/ }, { timeout: 3000 }))
   expect(api.pedidos[4]).toMatchObject({ tipo: 'construir', dados: { modo: 'auto' } })
-  expect(await screen.findByRole('button', { name: 'Pausar' })).toBeInTheDocument()
+  // Luiz, 11/12/2026 17h59 (protótipo aprovado): o botão grande da obra é "Pedir mudança"; o Pausar mora no ⋯.
+  expect(await screen.findByRole('button', { name: 'Pedir mudança' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Pausar' })).toBeNull()
 })
 
 test('notebook desligado: o celular avisa, guarda o pedido e explica como voltar', async () => {
@@ -97,7 +99,10 @@ test('acompanhar a obra e pausar pelo celular', async () => {
   expect(screen.getByRole('progressbar', { name: 'Avanço da obra' })).toHaveAttribute('aria-valuenow', '62')
   expect(screen.getByText(/^3 de 7 andares prontos/)).toBeInTheDocument()
   expect(within(screen.getByRole('list', { name: 'Andares da obra' })).getByRole('listitem', { current: 'step' })).toHaveTextContent('Andar 4 · Marcação pelo cliente')
-  await userEvent.click(screen.getByRole('button', { name: 'Pausar' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Mais opções da obra' }))
+  const menu = screen.getByRole('dialog', { name: 'Mais opções da obra' })
+  expect(menu).toHaveTextContent(/guardar a cota do Claude ou os minutos do GitHub/)
+  await userEvent.click(within(menu).getByRole('button', { name: /Pausar a obra/ }))
   expect(api.pedidos[0]).toMatchObject({ tipo: 'pausar', obra_id: 'o1' })
   // Achado em 26/11/2026 (Eduardo pausou pelo celular e o notebook seguiu): o celular diz o que aconteceu com o pedido.
   expect(await screen.findByText(/Pedido de pausa enviado\. O notebook para em até 1 minuto/)).toBeInTheDocument()
@@ -108,10 +113,27 @@ test('pausa que o notebook não conseguiu fazer: o celular mostra o motivo e o q
   api.falharPedido('pausar', 'Essa obra não está neste notebook. Abra o Atlas no computador onde ela foi criada.')
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Pausar' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Mais opções da obra' }))
+  await userEvent.click(screen.getByRole('button', { name: /Pausar a obra/ }))
   expect(await screen.findByRole('alert')).toHaveTextContent('O notebook não conseguiu pausar: Essa obra não está neste notebook.')
   // Luiz, 11/12/2026 08h45: o celular nunca manda a pessoa "fazer pelo Atlas no notebook".
   expect(screen.getByRole('alert')).not.toHaveTextContent(/faça pelo Atlas no notebook/)
+})
+
+// Luiz, 11/12/2026 17h59 (protótipo aprovado): pedir mudança com a obra andando, sem parar a obra.
+test('pedir mudança pelo rodapé com a obra construindo: o pedido vai para a lista e a obra segue', async () => {
+  const api = criarApiCelularFixture()
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Pedir mudança' }))
+  const folha = screen.getByRole('dialog', { name: 'Pedir mudança' })
+  expect(folha).toHaveTextContent('O que você quer mudar?')
+  expect(within(folha).getByRole('button', { name: 'Mandar para a obra' })).toBeDisabled()
+  await userEvent.type(within(folha).getByLabelText('O que você quer mudar?'), 'Quero o relatório também em PDF')
+  await userEvent.click(within(folha).getByRole('button', { name: 'Mandar para a obra' }))
+  expect(api.pedidos[0]).toMatchObject({ tipo: 'mudanca', obra_id: 'o1', dados: { etapa: 'entender', texto: 'Quero o relatório também em PDF' } })
+  expect(await screen.findByText(/Pedido na lista da obra\. A obra segue sem parar/)).toBeInTheDocument()
+  expect(api.pedidos.some((p) => p.tipo === 'pausar')).toBe(false)
 })
 
 // M52 (protótipo M09b/M10/M11 aprovado em 25/11/2026): Face ID para abrir o app.
@@ -195,7 +217,7 @@ test('obra em andamento sem ninguém trabalhando neste instante: não aparece co
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
   expect(screen.getByText('Em andamento no notebook')).toBeInTheDocument()
   expect(screen.queryByText('Parada')).toBeNull()
-  expect(screen.getByRole('button', { name: 'Pausar' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Pedir mudança' })).toBeInTheDocument()
 })
 
 // Testar a ideia no celular (protótipo aprovado pelo Luiz em 28/11/2026).

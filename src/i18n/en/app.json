@@ -5915,5 +5915,14 @@
 "A obra segue andando normalmente": "The project keeps going as usual",
 "Mesmo com o computador desligado, a nuvem do seu GitHub assumiu às {0}.": "Even with the computer off, your GitHub cloud took over at {0}.",
 "Mesmo com o computador desligado, a nuvem do seu GitHub assumiu.": "Even with the computer off, your GitHub cloud took over.",
-"Você acompanha tudo daqui.": "You can follow everything from here."
+"Você acompanha tudo daqui.": "You can follow everything from here.",
+"Mais opções da obra": "More project options",
+"Pausar a obra": "Pause the project",
+"Só se precisar: para guardar a cota do Claude ou os minutos do GitHub, ou liberar o notebook. A obra termina o passo e para. Volta quando você tocar em Continuar.": "Only if you need to: to save your Claude quota or GitHub minutes, or to free up the laptop. The project finishes its step and stops. It resumes when you tap Continue.",
+"Pedido na lista da obra. A obra segue sem parar. {0}": "Request added to the project list. The project keeps going without stopping. {0}",
+"O notebook recebe em até 20 segundos.": "The laptop gets it within 20 seconds.",
+"O notebook recebe assim que ligar.": "The laptop gets it as soon as it turns on.",
+"Ex.: quero que o relatório saia também em PDF": "E.g.: I want the report in PDF too",
+"Fale ou escreva. A mudança entra na lista da obra e a obra segue sem parar.": "Speak or type. The change goes on the project list and the project keeps going.",
+"Mandar para a obra": "Send to the project"
 }

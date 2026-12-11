@@ -150,6 +150,8 @@ const CAMINHOS = {
     </>
   ),
   mais: <path d="M12 5v14M5 12h14" />,
+  // Luiz, 11/12/2026: o ⋯ das opções da obra no celular.
+  pontos: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth={3.2} />,
   // Grade de quadradinhos: "todas as telas" (Usar o sistema web, Luiz 30/11/2026).
   grade: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
   lixeira: (
