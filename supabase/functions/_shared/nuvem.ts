@@ -179,3 +179,26 @@ export async function ondeTrabalham(canal: CanalNuvem | undefined, vez: { ler(l:
     return { obra_id: o.obra_celular as string, com: viva ? v!.lugar : null, desde: viva ? v!.desde.toISOString() : null, ...(devolvendo ? { devolvendo: true } : {}), ...extrasParaOCelular(o), ...(sumiu && podeDarPartida(o, agora).ok ? { sumiu: true, repo: o.repo } : {}) }
   }))
 }
+
+/** Luiz, 11/12/2026 12h43: o computador desligou no meio da obra e ninguém abriu o celular — a nuvem tem de assumir assim mesmo.
+ *  Um agendador chama isto a cada poucos minutos. Só olha obras cujo computador parou de bater o ponto nas últimas 12 h, com o
+ *  computador sem sinal, a nuvem ligada e podendo dar a partida (minutos, escolha do dono). Uma partida por obra a cada 10 min. */
+export async function vigiarNuvem(d: Deps, canal: CanalNuvem | undefined, vez: { sumidas?(desde: Date, ate: Date): Promise<{ licencaId: string; obraId: string }[]> } | undefined, app: AppGithub | undefined, ultimoSinal: ((licencaId: string) => Promise<{ visto_em: Date } | null>) | undefined, validaMs: number, ligadoMs: number) {
+  if (!canal || !vez?.sumidas || !app) return { partidas: 0 }
+  const agora = d.agora()
+  const lista = await vez.sumidas(new Date(agora.getTime() - 12 * 3600_000), new Date(agora.getTime() - validaMs))
+  let partidas = 0
+  for (const { licencaId, obraId } of lista) {
+    try {
+      const s = ultimoSinal ? await ultimoSinal(licencaId) : null
+      if (s && agora.getTime() - s.visto_em.getTime() <= ligadoMs) continue // o computador está ligado: ele mesmo cuida
+      const o = (await canal.daLicenca(licencaId)).find((x) => x.obra_id === obraId)
+      if (!o || !podeDarPartida(o, agora).ok) continue
+      const chave = o.obra_celular ? `nuvem-partida:${licencaId}:${o.obra_celular}` : `nuvem-partida:${licencaId}:${obraId}`
+      if (!(await d.store.tentarEvento(chave, 1, 10 * 60_000, agora))) continue
+      await darPartida(d, app, o.repo)
+      partidas++
+    } catch { /* tenta na próxima conferência */ }
+  }
+  return { partidas }
+}

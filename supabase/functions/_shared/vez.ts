@@ -21,6 +21,8 @@ export const VEZ_VALIDA_MS = 3 * 60_000
 export interface CanalVez {
   ler(licencaId: string, obraId: string): Promise<Vez | null>
   trocar(licencaId: string, obraId: string, antes: Vez | null, depois: Vez | null): Promise<boolean>
+  /** Luiz, 11/12/2026: obras com a vez no computador que parou de bater o ponto entre `desde` e `ate` (o servidor confere sozinho). */
+  sumidas?(desde: Date, ate: Date): Promise<{ licencaId: string; obraId: string }[]>
 }
 
 export type Decisao = { pega: true; vez: Vez } | { pega: false; com: Lugar; vez: Vez }

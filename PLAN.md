@@ -1456,3 +1456,12 @@ tela: Abertura do Atlas, Celular
 - [x] 5. Celular: ao voltar para o app, se saiu versão nova, recarrega na versão nova
 
 Notas: Luiz, 11/12/2026 09h53: "Usuário clicou para abrir, o Atlas verifica se tem atualização, atualiza e depois abre o app. … Se o usuário já estiver logado, aí aparece o botão de 'atualizar agora' como já existe." Frase do botão: Luiz, 09h56. DECISÃO MINHA (para o Luiz conferir): espera de 5 s para saber se há versão nova e de 1 minuto até oferecer abrir sem atualizar.
+
+## Milestone 130 — A nuvem assume sozinha quando o computador desliga (sem precisar abrir o celular)
+peso: 1
+spec: SPEC.md
+tela: Nuvem
+- [x] 1. O servidor confere a cada 5 minutos (relógio do GitHub do Atlas, sem segredo) as obras cujo computador parou de bater o ponto nas últimas 12 h; com o computador sem sinal, a nuvem ligada e podendo dar a partida, dá a partida na nuvem do dono (uma por obra a cada 10 minutos, a mesma conta do celular)
+- [x] 2. A rota da conferência é aberta e roda no máximo uma vez por minuto no total
+
+Notas: Luiz, 11/12/2026 12h43 (Talkin parada em 30% desde de manhã com o notebook desligado). Causa: a nuvem só assumia quando o dono abria o app do celular ou mandava um pedido por ele; com o celular fechado, nada dava a partida.

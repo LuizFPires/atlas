@@ -1,0 +1,20 @@
+# A conferência da nuvem (Luiz, 11/12/2026 12h43): o computador do cliente desligou no meio da obra e ninguém abriu o
+# celular — a nuvem do GitHub dele tem de assumir assim mesmo. A cada 5 minutos este relógio chama o servidor do Atlas, que
+# confere as obras cujo computador parou de bater o ponto e dá a partida na nuvem (regras em supabase/functions/_shared/nuvem.ts).
+# Não guarda segredo nenhum: a rota é aberta e só faz o que o servidor faria sozinho (uma vez por minuto no total).
+name: Conferência da nuvem
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: { group: nuvem-vigia, cancel-in-progress: false }
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Conferir as obras paradas
+        run: |
+          curl -fsS --max-time 60 -X POST -H 'Content-Type: application/json' -d '{}' \
+            https://jwnrzcyudurdrxhjfdua.supabase.co/functions/v1/api/nuvem/vigiar || echo "::warning::A conferência não respondeu agora; tenta de novo em 5 minutos."
