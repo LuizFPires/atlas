@@ -63,8 +63,10 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date() }: { nuvem
       )}
       {!voltando && nuvem.com === 'nuvem' && (
         <section className="cel-cartao cel-nuvem" role="status" aria-label="Onde a obra está trabalhando">
-          <span className="cel-forte">Seu computador está desligado</span>
-          <span className="cel-sub">{h ? `A obra seguiu na nuvem do seu GitHub às ${h}.` : 'A obra seguiu na nuvem do seu GitHub.'} Você acompanha tudo daqui e a obra segue sozinha.</span>
+          {/* Luiz, 11/12/2026 16h15: a ênfase é a obra seguir normalmente; título em verde-limão como o "Testar a ideia". */}
+          <span className="cel-rotulo" style={{ color: 'var(--lime)' }}>Obra rodando na nuvem</span>
+          <span className="cel-forte">A obra segue andando normalmente</span>
+          <span className="cel-sub">{h ? `Mesmo com o computador desligado, a nuvem do seu GitHub assumiu às ${h}.` : 'Mesmo com o computador desligado, a nuvem do seu GitHub assumiu.'} Você acompanha tudo daqui.</span>
         </section>
       )}
       {/* Luiz, 11/12/2026 06h32 (protótipo aprovado): a obra no computador mostra onde está e a chave da nuvem. */}
