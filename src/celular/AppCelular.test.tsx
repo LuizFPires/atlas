@@ -242,6 +242,17 @@ test('notebook desligado: a tela do teste avisa que o teste novo começa quando 
   expect(await screen.findByText(/um teste novo ou uma entrevista começam quando ele ligar/)).toBeInTheDocument()
 })
 
+// Luiz, 11/12/2026 18h57: "Só fazer funcionar mesmo com o computador desligado". Com a nuvem ligada na obra, o teste roda lá: a tela
+// é a mesma de sempre, sem o aviso de "começa quando ele ligar" e sem o teste parado.
+test('notebook desligado com a nuvem ligada na obra: a tela do teste é a de sempre (o teste roda na nuvem)', async () => {
+  const api = criarApiCelularFixture({ ligado: false, nuvem: { o1: { com: null, desde: null } } })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  await userEvent.click(await screen.findByRole('button', { name: /Testar a ideia · teste 1/ }))
+  await screen.findByRole('button', { name: 'Abrir relatório' })
+  expect(screen.queryByText(/começam quando ele ligar/)).toBeNull()
+})
+
 // Luiz (07/12/2026, prints e opção A): o menu tinha 6 itens, nomes que quebravam ("Apps prontos", "Foto para a Ajuda") e um
 // "Sair" solto. Agora são 4, de uma ou duas palavras; o resto fica um toque para dentro.
 test('menu de baixo: 4 itens (Obras, Nova obra, Claude, Conta), sem "Sair" nem foto soltos', async () => {

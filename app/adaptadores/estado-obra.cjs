@@ -32,6 +32,8 @@ function permitido(rel) {
   if (!['.atlas', 'posobra'].includes(p[0]) || !p.slice(1).every((x) => NOME.test(x))) return false
   if (p[0] === '.atlas' && p.length === 2) return ATLAS.includes(p[1])
   if (p[0] === '.atlas' && p.length === 3 && p[1] === 'revisao-geral') return p[2].endsWith('.json')
+  // Luiz, 11/12/2026 18h57: o Testar a ideia também roda na nuvem; os testes viajam com o estado.
+  if (p[0] === '.atlas' && p.length === 4 && p[1] === 'testes') return /^\d{1,4}$/.test(p[2]) && p[3].endsWith('.json')
   if (p[0] === 'posobra' && p.length === 2) return ['historico.json', 'fila.json', 'previa.json'].includes(p[1])
   if (p[0] === 'posobra' && p.length === 3 && p[1] === 'pedidos') return p[2].endsWith('.md')
   return false
@@ -46,7 +48,7 @@ function arquivosDoEstado(dir) {
     for (const e of ents) {
       const r = rel ? `${rel}/${e.name}` : e.name
       if (e.isSymbolicLink()) continue
-      if (e.isDirectory() && r.split('/').length < 3) olhar(r)
+      if (e.isDirectory() && r.split('/').length < 4) olhar(r)
       else if (e.isFile() && permitido(r)) {
         try { if (fs.statSync(path.join(dir, ...r.split('/'))).size <= MAX_ARQUIVO) achados.push(r) } catch { /* sumiu */ }
       }
@@ -140,7 +142,8 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
         if (atual !== txt) { const tmp = `${alvo}.${process.pid}.tmp`; fs.writeFileSync(tmp, txt); fs.renameSync(tmp, alvo) }
         trouxe++
       }
-      for (const rel of arquivosDoEstado(dir)) if (!la.includes(rel)) { try { fs.rmSync(path.join(dir, ...rel.split('/'))) } catch { /* já foi */ } }
+      // Os testes da ideia nunca são apagados daqui: cada lado pode ter testes que o outro nunca viu (Luiz, 11/12/2026).
+      for (const rel of arquivosDoEstado(dir)) if (!la.includes(rel) && !rel.startsWith('.atlas/testes/')) { try { fs.rmSync(path.join(dir, ...rel.split('/'))) } catch { /* já foi */ } }
       gravarMarca(dir, ref)
       return { ok: true, trouxe, de: man.de === 'nuvem' ? 'nuvem' : 'computador', em: typeof man.em === 'string' ? man.em : null }
     },

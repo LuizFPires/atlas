@@ -89,6 +89,33 @@ function statusDoPlano(dir) {
   return { percentual: Math.min(100, Math.max(0, Number(p.pct) || 0)), etapa_numero: i + 1, etapa_rotulo: String(p.milestones[i].titulo).slice(0, 80), total_etapas: p.milestones.length }
 }
 
+/** O Testar a ideia na nuvem: o mesmo motor do notebook (testar-nuvem.cjs, empacotado no kit), com o Claude daqui no modelo rápido,
+ *  sem pasta e sem ferramentas (igual ao disparo do notebook). O resumo vai ao servidor para o celular ver ao vivo. */
+async function testarNaNuvem(d, tarefa, env, post) {
+  const motor = d.testarNuvem || require('./testar-nuvem.cjs').rodarTesteNaNuvem
+  const vazio = path.join(d.tmp, 'claude-vazio')
+  fs.mkdirSync(vazio, { recursive: true })
+  const negadas = ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash', 'Task', 'NotebookEdit', 'WebFetch', 'WebSearch'].join(',')
+  const disparo = {
+    async perguntar(_pasta, pedido) {
+      for (let tentativa = 1; ; tentativa++) {
+        const r = await d.iniciarClaude(['-p', '--output-format', 'json', '--model', 'claude-haiku-5-5', ...((d.ferramentas && d.ferramentas.semConfig) || []), '--disallowedTools', negadas], { cwd: vazio, env, entrada: String(pedido) }).fim
+        let j = null
+        try { j = JSON.parse(String(r.saida || '').trim().split('\n').pop()) } catch { j = null }
+        if (r.codigo === 0 && j && j.is_error !== true && typeof j.result === 'string') return j.result
+        if (RE_COTA.test(`${(j && j.result) || ''}\n${r.saida || ''}`)) throw new Error('claude-cota')
+        if (tentativa >= 2) throw new Error('claude-falhou')
+        await d.esperar(4000)
+      }
+    },
+  }
+  const publicar = async (resumo) => { await d.buscar(`${d.api}/nuvem/maquina/teste`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: JSON.stringify({ teste: resumo }), redirect: 'error', signal: AbortSignal.timeout(20_000) }) }
+  let r
+  try { r = await motor({ dir: d.dir, tarefa, disparo, publicar, bater: () => post('/nuvem/maquina/vez/bater'), esperar: d.esperar, agora: d.agora }) } catch (e) { d.log(`O teste da ideia parou: ${e && e.message}`); return { motivo: 'erro' } }
+  d.log(`Teste da ideia ${r.n} na nuvem: ${r.estado}.`)
+  return { motivo: r.estado === 'pronto' ? 'concluiu' : r.estado === 'pausado-cota' ? 'cota' : 'erro' }
+}
+
 async function rodar(d) {
   const post = async (rota) => {
     const r = await d.buscar(`${d.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: '{}', redirect: 'error', signal: AbortSignal.timeout(20_000) })
@@ -139,7 +166,11 @@ async function rodar(d) {
     let ultimaRenovacao = d.agora().getTime()
     // Luiz, 11/12/2026 12h43: igual ao computador, a nuvem segue de andar em andar. Cada rodada é um /construir; se ela deixou
     // trabalho novo no GitHub, roda de novo (do main atualizado). Rodada sem nada novo (obra pronta ou travada) encerra.
-    for (let ciclo = 1; ; ciclo++) {
+    // Luiz, 11/12/2026 18h57: um "Testar a ideia" esperando (o celular pediu com o computador desligado) roda aqui, no lugar do /construir.
+    let tarefa = { tipo: null }
+    try { tarefa = (await post('/nuvem/maquina/tarefa')) || { tipo: null } } catch { tarefa = { tipo: null } }
+    if (tarefa.tipo === 'testar') fim = await testarNaNuvem(d, tarefa, env, post)
+    else for (let ciclo = 1; ; ciclo++) {
       await d.rodar('git', ['checkout', '-q', 'main'], { cwd: d.dir, env })
       await d.rodar('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { cwd: d.dir, env })
       await enviarStatus()
