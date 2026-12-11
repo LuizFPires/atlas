@@ -451,3 +451,10 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-pm__texto { flex: 1; min-width: 0; min-height: 110px; border-radius: 14px; border: 1px solid var(--cardB); background: var(--input); color: var(--text); padding: 14px; font: 400 16px 'Geist', sans-serif; resize: none; }
 .cel-pm__mic { width: 48px; height: 48px; border-radius: 24px; border: 0; background: var(--soft); color: var(--lime); display: grid; place-items: center; cursor: pointer; flex: none; }
 .cel-pm__mic--on { background: var(--lime); color: var(--onLime); }
+/* Luiz, 11/12/2026 19h00 (opção A): o selo da obra entregue. */
+.cel-viva-entregue { flex-direction: row; align-items: center; gap: 18px; }
+.cel-viva-selo { flex: none; }
+.cel-viva-selo circle { fill: var(--lime); }
+.cel-viva-selo path { fill: none; stroke: var(--onLime); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.cel-viva-entregue__txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cel-viva-entregue__txt b { font: 700 24px 'Geist', sans-serif; letter-spacing: -.01em; color: var(--text); }
