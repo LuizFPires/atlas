@@ -1524,3 +1524,10 @@ tela: Painel
 - [x] 1. A rodada que termina em poucos minutos só vira "Parou sem conseguir avançar" se a obra NÃO avançou nela; se avançou (a nuvem tinha andado e o computador só se atualizou), é "concluiu" e a obra segue sozinha
 
 Notas: Luiz, 11/12/2026 15h39 (Talkin): "olha esse erro... que coisa estranha esse tipo de falha". A nuvem levou a obra de 30% a 50% com o notebook desligado; ao ligar, a linha só atualizou a cópia local e o painel mostrou "O Claude viu um problema".
+## Milestone 139 — Celular: a obra na nuvem com a ênfase certa
+peso: 1
+spec: SPEC.md
+tela: Obra
+- [x] 1. Com o computador desligado e a obra na nuvem, o cartão abre com o título verde-limão "Obra rodando na nuvem" e diz primeiro que a obra segue andando normalmente; o computador desligado vira detalhe
+
+Notas: Luiz, 11/12/2026 16h15: "o que mais importa é que a obra segue rodando normalmente! Mesmo com o computador desligado. A ênfase da mensagem precisa ser essa", com título verde-limão como o "TESTAR A IDEIA".
