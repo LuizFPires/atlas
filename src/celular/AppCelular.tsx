@@ -2,11 +2,8 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
-<<<<<<< HEAD
 import { CartaoUsar } from './UsarCelular'
-=======
 import { FolhaPedirMudanca, MenuDaObra } from './FolhasDaObra'
->>>>>>> origin/main
 import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
 import { CartaoNuvem, JeitoNaConta, rotuloDoLugar, type AcaoNuvem } from './NuvemCelular'
 import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
@@ -625,7 +622,7 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
         {recadoMudanca && <p role="status" className="cel-sub" style={{ lineHeight: 1.45, margin: '0 0 8px' }}>{recadoMudanca}</p>}
         {pausada
           ? <button type="button" className="cel-botao" disabled={indo || !obra} onClick={() => agir(onContinuar)}>Continuar a obra</button>
-          : <button type="button" className="cel-botao" disabled={!obra || !pedir} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><Icone nome="microfone" />Pedir mudança</button>}
+          : <button type="button" className={pronta ? 'cel-botao cel-botao--sec' : 'cel-botao'} disabled={!obra || !pedir} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><Icone nome="microfone" />Pedir mudança</button>}
       </footer>
       {folha === 'menu' && <MenuDaObra podePausar={!indo && !!obra && obra.estado !== 'pronta'} onPausar={() => void agir(onPausar)} onFechar={() => setFolha(null)} />}
       {folha === 'mudanca' && pedir && <FolhaPedirMudanca ligado={ligado} pedir={(texto) => pedir('mudanca', { etapa: 'entender', texto })} onEnviado={setRecadoMudanca} onFechar={() => setFolha(null)} />}
