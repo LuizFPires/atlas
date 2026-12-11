@@ -337,6 +337,21 @@ test('fim com código 0 em pouco tempo e a obra por terminar = "sem-avanco" (par
   assert.ok(Array.isArray(l.ultimas) && l.ultimas.length >= 1)
 })
 
+// Luiz, 11/12/2026 15h39 (Talkin): a nuvem andou de 30% para 50% com o notebook desligado. Ao ligar, a linha só atualizou a
+// cópia do computador e terminou rápido: a obra AVANÇOU, não é "o Claude viu um problema".
+test('fim rápido, mas a obra avançou na rodada (a nuvem tinha andado) = "concluiu", não "sem-avanco"', async () => {
+  let t = Date.UTC(2026, 11, 11, 18, 37)
+  const { raiz, c, chamadas, terminar } = montar({ agora: () => new Date(t) })
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  const plan = path.join(raiz, 'obra', 'PLAN.md')
+  fs.writeFileSync(plan, fs.readFileSync(plan, 'utf8').replace('- [ ]', '- [x]'))
+  chamadas[0].o.onLinha(JSON.stringify({ type: 'result', is_error: false, result: 'Atualizei a cópia local; o próximo é o M2.' }))
+  t += 30_000
+  terminar({ codigo: 0, parado: false })
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), 'utf8')).motivo, 'concluiu')
+})
+
 test('fim com código 0 depois de trabalhar de verdade (mais de 3 min) continua "concluiu"', async () => {
   let t = Date.UTC(2026, 10, 24, 9, 0)
   const { raiz, c, terminar } = montar({ agora: () => new Date(t) })

@@ -1517,6 +1517,13 @@ tela: Nuvem
 
 Notas: Luiz, 11/12/2026 15h02 (Talkin em 30% desde 11h35): o computador terminou um passo, soltou a vez e desligou; sem vez, a conferência não via a obra. DECISÃO MINHA (para o Luiz conferir): 30 min entre partidas e janela de 12 h, para não gastar os minutos do GitHub do cliente numa obra que já parou de verdade.
 
+## Milestone 137 — Computador: terminar rápido com a obra mais adiantada não é problema
+peso: 1
+spec: SPEC.md
+tela: Painel
+- [x] 1. A rodada que termina em poucos minutos só vira "Parou sem conseguir avançar" se a obra NÃO avançou nela; se avançou (a nuvem tinha andado e o computador só se atualizou), é "concluiu" e a obra segue sozinha
+
+Notas: Luiz, 11/12/2026 15h39 (Talkin): "olha esse erro... que coisa estranha esse tipo de falha". A nuvem levou a obra de 30% a 50% com o notebook desligado; ao ligar, a linha só atualizou a cópia local e o painel mostrou "O Claude viu um problema".
 ## Milestone 139 — Celular: a obra na nuvem com a ênfase certa
 peso: 1
 spec: SPEC.md
