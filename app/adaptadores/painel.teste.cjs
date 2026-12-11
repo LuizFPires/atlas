@@ -496,3 +496,10 @@ test('abrirTeste: com o endereço de teste desligado, serve a pasta dist num end
   assert.match(await (await fetch(abertos[0])).text(), /assets\/a\.js/)
   painel.encerrar()
 })
+
+test('atividade: as últimas ações da obra para o celular (vazio sem ninguém trabalhando; pasta conferida)', async () => {
+  const { c, painel } = montar()
+  await c.iniciar('obra', 'B', 'automatico', ETAPAS)
+  assert.deepEqual(await painel.atividade('obra'), [])
+  await assert.rejects(painel.atividade('../fora'))
+})

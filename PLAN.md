@@ -1482,3 +1482,14 @@ tela: Celular
 - [x] 1. O anel de avanço da obra ficou mais grosso (traço 11 em vez de 7), mais robusto
 
 Notas: Luiz, 11/12/2026 13h55: "podia ter uma espessura de linha um pouco mais grossa para ficar mais robusto, mais bonito".
+
+## Milestone 133 — Celular: a obra ao vivo (cada ação na tela) e o topo certo com o notebook desligado
+peso: 1
+spec: SPEC.md
+tela: Celular
+- [x] 1. "Agora na obra · ao vivo": cada ação do Claude vira uma linha simples com o ícone, o arquivo da obra e a hora; a mais nova entra no topo deslizando (as 5 últimas). Nunca o comando nem arquivo de segredo
+- [x] 2. O notebook e a máquina da nuvem mandam as ações só quando mudaram: com a tela da obra aberta no celular, a cada mudança (≈ 3 a 5 s); sem ninguém olhando, no máximo a cada 10 s (é como ficam sabendo que alguém abriu). Tabela celular_atividade (migration 0061), sem código
+- [x] 3. O topo da obra no celular não diz "Construindo agora no notebook" com o notebook desligado: diz "Notebook desligado desde HHhMM"
+- [x] 4. As frases ficaram numa fonte só (app/adaptadores/atividade-obra.cjs), copiada para o kit da nuvem
+
+Notas: Luiz, 11/12/2026 13h55: "cada linha de código ali que alterar, podia ter uma informação na tela, igual o Claude mesmo… mostra que o negócio está sendo processado"; protótipo aprovado às 13h56 ("Pode construir os dois assim. Ficou excelente."). DECISÃO MINHA (para o Luiz conferir): o feed mostra as 5 últimas ações e some se nada chegou nos últimos 2 minutos.

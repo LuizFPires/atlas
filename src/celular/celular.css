@@ -416,3 +416,15 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
   .cel-viva-ponto, .cel-viva-digita, .cel-viva-bola--atual, .cel-viva-barra i::after, .cel-viva-festa { animation: none; }
   .cel-viva-anel__feito, .cel-viva-barra i { transition: none; }
 }
+/* Luiz, 11/12/2026 13h56: Agora na obra, ao vivo (cada ação entra no topo deslizando) */
+.cel-viva-feed { border-color: var(--soft); }
+.cel-viva-feed__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cel-viva-feed__linha { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--cardB); animation: cel-viva-entra .45s ease-out; }
+.cel-viva-feed__linha:last-child { border-bottom: 0; }
+.cel-viva-feed__linha:not(:first-child) { opacity: .72; }
+.cel-viva-feed__ic { flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--soft); color: var(--lime); display: flex; align-items: center; justify-content: center; }
+.cel-viva-feed__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.35; }
+.cel-viva-feed__txt small { font: 500 12px 'Geist Mono', ui-monospace, monospace; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cel-viva-feed__linha time { flex: none; font: 500 11px 'Geist Mono', ui-monospace, monospace; color: var(--mute2); margin-top: 2px; }
+@keyframes cel-viva-entra { from { opacity: 0; transform: translateY(-8px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .cel-viva-feed__linha { animation: none; } }

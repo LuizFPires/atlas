@@ -10,6 +10,7 @@ const { rodar, montarPlugin, argsDaLinha } = require('../../.claude/hooks/nuvem-
 
 test('as cópias do kit estão em dia: estado da obra igual ao do app e as ferramentas iguais às da linha do computador', () => {
   assert.equal(fs.readFileSync(path.join(RAIZ, '.claude/hooks/estado-obra.cjs'), 'utf8'), fs.readFileSync(path.join(RAIZ, 'app/adaptadores/estado-obra.cjs'), 'utf8'), 'rode: node scripts/gerar-kit-embutido.mjs')
+  assert.equal(fs.readFileSync(path.join(RAIZ, '.claude/hooks/atividade-obra.cjs'), 'utf8'), fs.readFileSync(path.join(RAIZ, 'app/adaptadores/atividade-obra.cjs'), 'utf8'), 'rode: node scripts/gerar-kit-embutido.mjs')
   const f = JSON.parse(fs.readFileSync(path.join(RAIZ, '.claude/hooks/nuvem-ferramentas.json'), 'utf8'))
   const c = require('./construcao.cjs')
   assert.equal(f.linha, c.FERRAMENTAS_LINHA, 'rode: node scripts/gerar-kit-embutido.mjs')
@@ -41,19 +42,20 @@ test('argsDaLinha: mesmas regras do computador, com os scripts do kit pelo camin
 })
 
 /** Um servidor do Atlas falso, uma linha de produção falsa e um relógio que anda quando a máquina espera. */
-function montar({ pegar = { pega: true }, bater = () => ({ com_a_obra: true, devolver: false }), codigoLinha = 0, saidaLinha = '', terminaSozinha = true, envios = ['a'] } = {}) {
+function montar({ falas = [], pegar = { pega: true }, bater = () => ({ com_a_obra: true, devolver: false }), codigoLinha = 0, saidaLinha = '', terminaSozinha = true, envios = ['a'] } = {}) {
   const kit = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-kit-'))
   fs.mkdirSync(path.join(kit, '.claude', 'hooks'), { recursive: true })
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-tmp-'))
-  const rotas = []; const comandos = []; const estado = []
+  const rotas = []; const comandos = []; const estado = []; const atividades = []
   let t = 0; let parada = false; let terminar
   let ienvio = 0
   const d = {
     api: 'https://api.test', chave: 'an_x', dir: '/repo', kitRaiz: kit, tmp, envBase: { PATH: '/bin' },
     ferramentas: { linha: 'Read', negadas: 'Bash(env)', semConfig: [] },
-    buscar: async (url) => {
+    buscar: async (url, init) => {
       const rota = new URL(url).pathname
       rotas.push(rota)
+      if (rota.endsWith('/atividade')) atividades.push(JSON.parse(init.body).linhas)
       const r = rota.endsWith('/pegar') ? pegar : rota.endsWith('/bater') ? bater(t) : rota.endsWith('/token') ? { token: 'ghs_curta' } : { ok: true }
       return { ok: true, status: 200, json: async () => r }
     },
@@ -61,6 +63,7 @@ function montar({ pegar = { pega: true }, bater = () => ({ com_a_obra: true, dev
     rodar: async (cmd, args) => { comandos.push([cmd, ...args].join(' ')); if (args[0] === 'ls-remote') return { codigo: 0, saida: envios[Math.min(ienvio++, envios.length - 1)] }; return { codigo: 0, saida: '' } },
     iniciarClaude: (args, op) => {
       comandos.push(`claude ${op.entrada}`)
+      if (falas.length && op.onLinha) setImmediate(() => { for (const f of falas) op.onLinha(JSON.stringify(f)) })
       const fimLinha = new Promise((r) => { terminar = r })
       if (terminaSozinha) setImmediate(() => terminar({ codigo: codigoLinha, saida: saidaLinha }))
       return { parar: () => { parada = true; terminar({ codigo: null, saida: '' }) }, fim: fimLinha }
@@ -68,7 +71,7 @@ function montar({ pegar = { pega: true }, bater = () => ({ com_a_obra: true, dev
     esperar: async (ms) => { t += ms; await new Promise((r) => setImmediate(r)) },
     agora: () => new Date(t), log: () => {},
   }
-  return { d, rotas, comandos, estado, foiParada: () => parada, tmp }
+  return { d, rotas, comandos, estado, atividades, foiParada: () => parada, tmp }
 }
 
 test('com o computador trabalhando, a nuvem sai sem gastar nada', async () => {
@@ -104,6 +107,21 @@ test('as rodadas param num limite (nunca gasta minutos sem fim)', async () => {
   const m = montar({ envios: Array.from({ length: 200 }, () => String(n++)) })
   assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
   assert.equal(m.comandos.filter((c) => c === 'claude /construir').length, 20)
+})
+
+// Luiz, 11/12/2026 13h56: na nuvem o celular também vê cada ação ao vivo (mesmas frases do computador).
+test('na nuvem, as ações do Claude vão para o celular (frase simples e o arquivo da obra, nunca o comando)', async () => {
+  const uso = (name, input) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input } ] } })
+  const m = montar({ terminaSozinha: false, bater: (t) => ({ com_a_obra: t < 60_000, devolver: false }), falas: [uso('Write', { file_path: '/home/runner/work/talkin-app/talkin-app/src/telas/Reuniao.tsx' }), uso('Bash', { command: 'TOKEN=x npm test' })] })
+  m.d.dir = '/home/runner/work/talkin-app/talkin-app'
+  await rodar(m.d)
+  const ultima = m.atividades.at(-1)
+  assert.ok(ultima, 'mandou a atividade')
+  assert.deepEqual(ultima.map((l) => ({ ic: l.ic, txt: l.txt, ...(l.arq ? { arq: l.arq } : {}) })), [
+    { ic: 'escrever', txt: 'Escrevendo o código', arq: 'src/telas/Reuniao.tsx' },
+    { ic: 'trabalhar', txt: 'Trabalhando na obra' },
+  ])
+  assert.ok(!JSON.stringify(m.atividades).includes('TOKEN'))
 })
 
 test('a cota do Claude acabou: o motivo é cota (o servidor dá a partida de novo quando renovar)', async () => {

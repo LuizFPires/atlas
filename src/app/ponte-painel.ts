@@ -168,9 +168,13 @@ export interface LinhaDoProjeto { forte: string; texto: string; /** O Atlas sup�
 /** O projeto.md da obra, já limpo para a tela. 'escrevendo': o plano cita o projeto e a linha ainda não o gravou. */
 export type ProjetoDaObra = { estado: 'escrevendo' } | { estado: 'escrito'; partes: Array<{ titulo: string; linhas: LinhaDoProjeto[] }>; dados: number; papeis: number; regras: number; /** Quantas linhas o Atlas supôs. */ suposicoes?: number }
 
+/** Luiz, 11/12/2026: uma ação da obra para o celular ver ao vivo (frase simples, ícone e o arquivo da obra). */
+export interface LinhaAtividade { t: string; ic: string; txt: string; arq?: string }
 export interface PontePainel {
   /** Lê o andamento da obra (PLAN.md da pasta, prazo, quem trabalha). */
   ler(pasta: string): Promise<EstadoObra>
+  /** As últimas ações da obra (vazio sem ninguém trabalhando). */
+  atividade?(pasta: string): Promise<LinhaAtividade[]>
   /** Pausa a obra a pedido do cliente. */
   pausar(pasta: string): Promise<void>
   /** Continua a obra pausada pelo cliente. */

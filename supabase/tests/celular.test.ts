@@ -363,3 +363,24 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
     for (const [tipo, dados] of ruins) expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status, `${tipo} ${JSON.stringify(dados)}`).toBe(400)
   })
 })
+
+// Luiz, 11/12/2026 13h56: o celular mostra, ao vivo, cada ação da obra ("igual o Claude mesmo").
+describe('atividade ao vivo da obra', () => {
+  const linhas = [{ t: '2026-12-11T16:40:01Z', ic: 'escrever', txt: 'Escrevendo a tela da reunião', arq: 'src/telas/Reuniao.tsx' }, { t: '2026-12-11T16:40:05Z', ic: 'testar', txt: 'Testando o que foi feito' }]
+  it('o notebook manda as linhas; só o celular do dono lê; o notebook fica sabendo se alguém está olhando', async () => {
+    const { pc, cel } = await preparar()
+    expect(await (await pc('/celular/atividade', { obra_id: 'ponto', linhas })).json()).toEqual({ ok: true, assistindo: false })
+    const e = await (await cel('/portal/celular', { assistindo: 'ponto' })).json()
+    expect(e.atividades).toEqual([{ obra_id: 'ponto', linhas, em: expect.any(String) }])
+    expect((await (await cel('/portal/celular', {}, JWT_BETO)).json()).atividades).toEqual([])
+    expect(await (await pc('/celular/atividade', { obra_id: 'ponto', linhas })).json()).toEqual({ ok: true, assistindo: true })
+  })
+  it('linhas conferidas: no máximo 8, texto curto, ícone conhecido, nada de HTML', async () => {
+    const { pc } = await preparar()
+    expect((await pc('/celular/atividade', { obra_id: 'ponto', linhas: Array.from({ length: 9 }, () => linhas[0]) })).status).toBe(400)
+    expect((await pc('/celular/atividade', { obra_id: 'ponto', linhas: [{ ...linhas[0], txt: 'x'.repeat(130) }] })).status).toBe(400)
+    expect((await pc('/celular/atividade', { obra_id: 'ponto', linhas: [{ ...linhas[0], ic: 'foguete' }] })).status).toBe(400)
+    expect((await pc('/celular/atividade', { obra_id: 'ponto', linhas: [{ ...linhas[0], txt: '<b>oi</b>' }] })).status).toBe(400)
+    expect((await pc('/celular/atividade', { obra_id: '../x', linhas })).status).toBe(400)
+  })
+})

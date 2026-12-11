@@ -13,7 +13,7 @@ import type { PonteMelhoria } from './ponte-melhoria'
 import type { EntradaEstilo, EstiloProposto, PonteEstilo } from './ponte-estilo'
 import type { NomeProposto, PonteBatismo } from './ponte-batismo'
 import type { ModoObra, PonteConstrucao, PonteModoObra } from './ponte-construcao'
-import { situacaoDaObra, type LinhaDiario, type PontePainel, type RodadaConsumo } from './ponte-painel'
+import { situacaoDaObra, type LinhaAtividade, type LinhaDiario, type PontePainel, type RodadaConsumo } from './ponte-painel'
 import { momentoDaObra, type MomentoObra } from './momento-obra'
 import type { VivaObra } from '../celular/ObraViva'
 import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
@@ -76,6 +76,8 @@ export interface CanalRemoto {
   teste?(obraId: string, resumo: ResumoTesteCelular): Promise<void>
   /** O momento da obra (o mesmo do painel), para o celular destravar a obra. */
   momento?(obraId: string, m: MomentoCelular): Promise<void>
+  /** Luiz, 11/12/2026: as últimas ações da obra, ao vivo; devolve se alguém está olhando no celular. */
+  atividade?(obraId: string, linhas: LinhaAtividade[]): Promise<{ assistindo: boolean }>
   /** O que vale para o notebook todo (contas, login em andamento, a chave pública para cifrar, a tampa). */
   notebook?(n: NotebookCelular): Promise<void>
 }
@@ -1009,6 +1011,30 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
 
   // O que foi mandado por último (sem a hora): não reenvia o mesmo andamento; reenvia de qualquer jeito a cada 5 min.
   let ultimoEnvio = { chave: '', em: 0 }
+  // Luiz, 11/12/2026 13h56: a atividade ao vivo no celular. Manda só quando mudou: com o celular olhando, a cada mudança; sem
+  // ninguém olhando, no máximo a cada 10 s (é como o notebook fica sabendo que alguém abriu a tela da obra).
+  const atividadeEnviada = new Map<string, { chave: string; em: number; olhando: boolean }>()
+  async function publicarAtividade(relogio: () => number = Date.now) {
+    if (!canal.atividade || !p.painel.atividade) return
+    const ligadas = memoria.ler()
+    const porPasta = new Map(Object.entries(ligadas).map(([id, o]) => [o.pasta, id]))
+    const pastas = await p.obras.listar().catch(() => [] as string[])
+    for (const o of Object.values(ligadas)) if (!pastas.includes(o.pasta)) pastas.push(o.pasta)
+    for (const pasta of pastas.slice(0, 20)) {
+      const id = porPasta.get(pasta) ?? pasta
+      if (!/^[\w.-]{1,64}$/.test(id)) continue
+      let linhas: LinhaAtividade[]
+      try { linhas = await p.painel.atividade(pasta) } catch { linhas = [] }
+      if (!linhas.length) continue
+      const chave = JSON.stringify(linhas)
+      const antes = atividadeEnviada.get(id)
+      const t = relogio()
+      if (antes && antes.chave === chave) continue
+      if (antes && !antes.olhando && t - antes.em < ATIVIDADE_SEM_OLHAR_MS) continue
+      try { const r = await canal.atividade(id, linhas); atividadeEnviada.set(id, { chave, em: t, olhando: !!r?.assistindo }) } catch { /* tenta na próxima */ }
+    }
+  }
+
   async function publicarStatus(forcar = false) {
     const ligadas = memoria.ler()
     const porPasta = new Map(Object.entries(ligadas).map(([id, o]) => [o.pasta, { id, nome: o.nome }]))
@@ -1074,6 +1100,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     /** Espera a fila esvaziar (testes e desligamento). */
     async ocioso() { while (rodando) await rodando },
     publicarStatus,
+    publicarAtividade,
     publicarTestes,
     publicarNotebook,
     /** Ao abrir: as obras que andavam antes de uma atualização pedida pelo celular continuam sozinhas. */
@@ -1117,16 +1144,20 @@ export const BATIDA_MS = 20_000
 export const BATIDA_RAPIDA_MS = 5_000
 export const STATUS_MS = 30_000
 export const TESTES_MS = 15_000
+export const ATIVIDADE_MS = 3_000
+export const ATIVIDADE_SEM_OLHAR_MS = 10_000
 export function ligarCelularRemoto(ex: ReturnType<typeof criarExecutorRemoto>): () => void {
   let ultima = 0
   void ex.religarDepoisDeAtualizar().catch(() => {})
   const bater = () => { ultima = Date.now(); void ex.batida().catch(() => {}) }
   const status = () => { void ex.publicarStatus().catch(() => {}) }
   const testes = () => { void ex.publicarTestes().catch(() => {}) }
+  const atividade = () => { void ex.publicarAtividade().catch(() => {}) }
   bater(); status(); testes()
   // Batida a cada 20 s; a cada 5 s enquanto alguém entrevista um agente pelo celular.
   const t = setInterval(() => { if (Date.now() - ultima >= (ex.rapido() ? BATIDA_RAPIDA_MS : BATIDA_MS) - 500) bater() }, BATIDA_RAPIDA_MS)
   const s = setInterval(status, STATUS_MS)
   const q = setInterval(testes, TESTES_MS)
-  return () => { clearInterval(t); clearInterval(s); clearInterval(q) }
+  const a = setInterval(atividade, ATIVIDADE_MS)
+  return () => { clearInterval(t); clearInterval(s); clearInterval(q); clearInterval(a) }
 }

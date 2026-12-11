@@ -78,6 +78,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   },
   painel: {
     ler: (pasta) => chamar('atlas:painel:ler', String(pasta)),
+    atividade: (pasta) => chamar('atlas:painel:atividade', String(pasta)),
     pausar: (pasta) => chamar('atlas:painel:pausar', String(pasta)),
     continuar: (pasta) => chamar('atlas:painel:continuar', String(pasta)),
     aprovarEtapa: (pasta) => chamar('atlas:painel:aprovar', String(pasta)),

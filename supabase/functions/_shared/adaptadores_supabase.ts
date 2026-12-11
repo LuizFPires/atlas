@@ -949,6 +949,19 @@ export function criarCanalCelular(): CanalCelular {
       const linhas = await ler(() => t('celular_momentos').select('obra_id,dados,atualizado_em').eq('licenca_id', l).order('atualizado_em', { ascending: false }), 20)
       return linhas.map((r: any) => ({ obra_id: r.obra_id, dados: r.dados ?? {}, atualizado_em: new Date(r.atualizado_em) }))
     },
+    // Luiz, 11/12/2026: atividade ao vivo da obra (migration 0061).
+    async salvarAtividade(l, x) {
+      const r = ok(await t('celular_atividade').upsert({ licenca_id: l, obra_id: x.obra_id, linhas: x.linhas, em: iso(x.em) }, { onConflict: 'licenca_id,obra_id' }).select('assistindo_ate'), 'celular salvarAtividade') as any[]
+      const ate = r && r[0] && r[0].assistindo_ate
+      return ate ? new Date(ate) : null
+    },
+    async assistir(l, o, ate) {
+      ok(await t('celular_atividade').upsert({ licenca_id: l, obra_id: o, assistindo_ate: iso(ate) }, { onConflict: 'licenca_id,obra_id' }), 'celular assistir')
+    },
+    async atividades(l) {
+      const linhas = await ler(() => t('celular_atividade').select('obra_id,linhas,em').eq('licenca_id', l).not('em', 'is', null).order('em', { ascending: false }), 20)
+      return linhas.map((r: any) => ({ obra_id: r.obra_id, linhas: Array.isArray(r.linhas) ? r.linhas : [], em: new Date(r.em) }))
+    },
     async salvarTeste(l, x) {
       ok(await t('celular_testes').upsert({ licenca_id: l, obra_id: x.obra_id, dados: x.dados, atualizado_em: iso(x.atualizado_em) }), 'celular salvarTeste')
     },

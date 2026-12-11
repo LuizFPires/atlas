@@ -287,3 +287,24 @@ describe('o computador sumiu e ninguém abriu o celular: o servidor confere sozi
     expect(r.pulou).toBe(true)
   })
 })
+
+// Luiz, 11/12/2026 13h56: a máquina da nuvem também manda as ações ao vivo para o celular (pela obra do celular).
+describe('atividade ao vivo da nuvem', () => {
+  it('a máquina manda as linhas com a chave da nuvem e o celular do dono lê pela obra dele', async () => {
+    const m = await comDoisClientes()
+    const nuvem = criarCanalNuvemMemoria(); const vez = criarCanalVezMemoria()
+    const { criarCanalCelularMemoria } = await import('../functions/_shared/memoria.ts')
+    const celular = criarCanalCelularMemoria()
+    const c = m.ctx({ nuvem, vez, celular })
+    const pc = (rota: string, corpo: object) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
+    const { chave } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda' })).json()
+    const linhas = [{ t: '2026-12-11T16:40:01Z', ic: 'escrever', txt: 'Escrevendo o código', arq: 'src/a.ts' }]
+    const maquina = (corpo: object) => tratar(c, new Request('https://x.test/functions/v1/api/nuvem/maquina/atividade', { method: 'POST', headers: { 'X-Atlas-Nuvem': chave }, body: JSON.stringify(corpo) }))
+    expect((await maquina({ linhas })).status).toBe(200)
+    expect((await maquina({ linhas: [{ ...linhas[0], txt: '<b>' }] })).status).toBe(400)
+    const { chamar, JWT_ANA } = await import('./helpers-portal.ts')
+    const e = await (await chamar(c, '/portal/celular', JWT_ANA)).json()
+    expect(e.atividades).toEqual([{ obra_id: 'agenda', linhas, em: expect.any(String) }])
+    expect((await tratar(c, new Request('https://x.test/functions/v1/api/nuvem/maquina/atividade', { method: 'POST', headers: { 'X-Atlas-Nuvem': 'an_' + '0'.repeat(64) }, body: JSON.stringify({ linhas }) }))).status).toBe(401)
+  })
+})

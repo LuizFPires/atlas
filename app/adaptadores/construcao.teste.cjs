@@ -77,6 +77,35 @@ test('pasta fora da raiz é recusada; etapas do Claude são saneadas', async () 
   assert.equal(e[0].n, 'M1'); assert.ok(!e[0].tela); assert.ok(!/[<#]/.test(e[0].nome))
 })
 
+// Luiz, 11/12/2026 13h56: cada ação vira uma linha ao vivo no celular, em palavras simples, com o arquivo (como o Claude mostra).
+test('resumirLinha: a atividade ao vivo (ícone, frase simples e o arquivo da obra, nunca comando nem segredo)', () => {
+  const ato = (name, input) => resumirLinha(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } })).atividade
+  assert.deepEqual(ato('Write', { file_path: '/home/ana/Atlas/Obras/talkin/src/telas/Reuniao.tsx' }), { ic: 'escrever', txt: 'Escrevendo o código', arq: 'src/telas/Reuniao.tsx' })
+  assert.deepEqual(ato('Edit', { file_path: 'C:\\Users\\ana\\Atlas\\Obras\\talkin\\src\\chat\\tali.ts' }), { ic: 'escrever', txt: 'Ajustando o código', arq: 'src/chat/tali.ts' })
+  assert.deepEqual(ato('Read', { file_path: '/x/Obras/talkin/PLAN.md' }), { ic: 'ler', txt: 'Lendo os arquivos da obra', arq: 'PLAN.md' })
+  assert.deepEqual(ato('Grep', { pattern: 'senha=123' }), { ic: 'procurar', txt: 'Procurando nos arquivos' })
+  assert.deepEqual(ato('Bash', { command: 'npm test' }), { ic: 'testar', txt: 'Testando o que foi feito' })
+  assert.deepEqual(ato('Bash', { command: 'git commit -m x' }), { ic: 'guardar', txt: 'Guardando o que foi feito' })
+  assert.deepEqual(ato('Bash', { command: 'git push origin m4' }), { ic: 'enviar', txt: 'Enviando para o GitHub' })
+  assert.deepEqual(ato('Bash', { command: 'export TOKEN=abc && curl x' }), { ic: 'trabalhar', txt: 'Trabalhando na obra' })
+  assert.deepEqual(ato('Task', { subagent_type: 'qa' }), { ic: 'equipe', txt: 'Chamando o inspetor de qualidade' })
+  assert.deepEqual(ato('TodoWrite', {}), { ic: 'organizar', txt: 'Organizando as tarefas' })
+  // Arquivo de segredo nunca aparece pelo nome.
+  assert.deepEqual(ato('Read', { file_path: '/x/Obras/talkin/.env.local' }), { ic: 'ler', txt: 'Lendo os arquivos da obra' })
+})
+
+test('linha.atividade: as últimas 8 ações com a hora, para o celular ver ao vivo', async () => {
+  let t = Date.parse('2026-12-11T16:40:00Z')
+  const { c, chamadas } = montar({ agora: () => new Date(t) })
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  for (let i = 0; i < 10; i++) { t += 1000; chamadas[0].o.onLinha(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Write', input: { file_path: `/x/Obras/obra/src/a${i}.ts` } }] } })) }
+  chamadas[0].o.onLinha(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'pensando' }] } }))
+  const a = c.linha.atividade('obra')
+  assert.equal(a.length, 8)
+  assert.deepEqual(a.at(-1), { t: '2026-12-11T16:40:10.000Z', ic: 'escrever', txt: 'Escrevendo o código', arq: 'src/a9.ts' })
+  assert.deepEqual(c.linha.atividade('outra'), [])
+})
+
 test('resumirLinha: cota e fim', () => {
   assert.equal(resumirLinha(JSON.stringify({ type: 'result', is_error: true, result: 'Claude usage limit reached' })).cota, true)
   assert.equal(resumirLinha('lixo'), null)

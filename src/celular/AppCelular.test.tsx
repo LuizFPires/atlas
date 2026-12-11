@@ -1051,3 +1051,29 @@ test('desenho que já virou obra não aparece de novo como "Projeto · pronto pa
   await screen.findByRole('button', { name: /Agenda da Barbearia/ })
   expect(screen.queryByText('Projeto · pronto para construir')).not.toBeInTheDocument()
 })
+
+// Luiz, 11/12/2026 13h56: o celular mostra, ao vivo, cada ação da obra; e não diz "Construindo agora" com o notebook desligado.
+test('obra aberta: avisa que está olhando e mostra as últimas ações ao vivo, a mais nova em cima', async () => {
+  const agora = Date.now()
+  const linhas = [
+    { t: new Date(agora - 6000).toISOString(), ic: 'ler', txt: 'Lendo os arquivos da obra', arq: 'PLAN.md' },
+    { t: new Date(agora - 3000).toISOString(), ic: 'escrever', txt: 'Escrevendo o código', arq: 'src/telas/Reuniao.tsx' },
+  ]
+  const api = criarApiCelularFixture({ atividades: { o1: { linhas, em: new Date(agora).toISOString() } } })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  const feed = await screen.findByRole('list', { name: 'Agora na obra, ao vivo' })
+  const itens = within(feed).getAllByRole('listitem')
+  expect(itens[0]).toHaveTextContent('Escrevendo o código')
+  expect(itens[0]).toHaveTextContent('src/telas/Reuniao.tsx')
+  expect(itens[1]).toHaveTextContent('Lendo os arquivos da obra')
+  await waitFor(() => expect(api.assistindo).toContain('o1'))
+})
+
+test('notebook desligado: o topo da obra não diz "Construindo agora", diz desde quando está desligado', async () => {
+  const api = criarApiCelularFixture({ ligado: false })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  expect(screen.queryByText('Construindo agora no notebook')).toBeNull()
+  expect(screen.getByText(/^Notebook desligado/)).toBeInTheDocument()
+})

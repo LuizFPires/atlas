@@ -559,6 +559,7 @@ handle('atlas:fila:mudar', async (pasta, como) => {
 
 // Painel da obra: andamento, pausa/continua, OK da etapa, modo, canteiro 3D (só 127.0.0.1) e versão de teste.
 handle('atlas:painel:ler', (pasta) => painel.ler(String(pasta)))
+handle('atlas:painel:atividade', (pasta) => painel.atividade(String(pasta)))
 handle('atlas:painel:pausar', (pasta) => painel.pausar(String(pasta)))
 handle('atlas:painel:continuar', async (pasta) => { vigia.zerar(String(pasta)); await garantirObra(String(pasta)); return painel.continuar(String(pasta)) })
 handle('atlas:painel:aprovar', async (pasta) => { await garantirObra(String(pasta)); return painel.aprovarEtapa(String(pasta)) })

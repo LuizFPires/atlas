@@ -16,6 +16,7 @@
 // Nada aqui grava segredo em arquivo do repositório. A chave curta fica só numa pasta temporária da máquina (que o GitHub apaga
 // no fim) e é trocada a cada 50 minutos.
 'use strict'
+const { atividadeDe } = require('./atividade-obra.cjs')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -97,6 +98,25 @@ async function rodar(d) {
     const env = { ...d.envBase, GH_CONFIG_DIR: dirGh, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', ATLAS_APP: '1', ATLAS_NUVEM: '1', CLAUDE_PROJECT_DIR: d.dir }
     await d.rodar('gh', ['auth', 'setup-git'], { cwd: d.dir, env })
     await d.estado.trazer(d.dir)
+    // Luiz, 11/12/2026 13h56: as ações do Claude, em palavras simples, para o celular (as mesmas frases do computador).
+    const atividade = []
+    let enviada = ''
+    const anotarAtividade = (l) => {
+      let j
+      try { j = JSON.parse(l) } catch { return }
+      const c = j && j.type === 'assistant' && j.message && Array.isArray(j.message.content) ? j.message.content.find((x) => x && x.type === 'tool_use' && typeof x.name === 'string') : null
+      if (!c) return
+      const a = atividadeDe(c.name, c.input && (c.input.file_path || c.input.notebook_path) ? { ...c.input, file_path: relativoDaObra(String(c.input.file_path || c.input.notebook_path)) } : c.input)
+      atividade.push({ t: d.agora().toISOString(), ...a })
+      if (atividade.length > 8) atividade.shift()
+    }
+    const relativoDaObra = (f) => { const p = f.replace(/\\/g, '/'); const raiz = String(d.dir).replace(/\\/g, '/').replace(/\/+$/, ''); return p.startsWith(raiz + '/') ? `/x/Obras/obra/${p.slice(raiz.length + 1)}` : p }
+    const enviarAtividade = async () => {
+      const k = JSON.stringify(atividade)
+      if (!atividade.length || k === enviada) return
+      enviada = k
+      try { await d.buscar(`${d.api}/nuvem/maquina/atividade`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: JSON.stringify({ linhas: atividade }), redirect: 'error', signal: AbortSignal.timeout(10_000) }) } catch { /* extra: tenta na próxima */ }
+    }
     const envios = async () => { const r = await d.rodar('git', ['ls-remote', '--heads', 'origin'], { cwd: d.dir, env }); return r.codigo === 0 ? r.saida : null }
     let ultimaRenovacao = d.agora().getTime()
     // Luiz, 11/12/2026 12h43: igual ao computador, a nuvem segue de andar em andar. Cada rodada é um /construir; se ela deixou
@@ -104,7 +124,7 @@ async function rodar(d) {
     for (let ciclo = 1; ; ciclo++) {
       await d.rodar('git', ['checkout', '-q', 'main'], { cwd: d.dir, env })
       await d.rodar('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { cwd: d.dir, env })
-      const linha = d.iniciarClaude(argsDaLinha(plugin, d.ferramentas), { cwd: d.dir, env, entrada: '/construir' })
+      const linha = d.iniciarClaude(argsDaLinha(plugin, d.ferramentas), { cwd: d.dir, env, entrada: '/construir', onLinha: (l) => anotarAtividade(l) })
       let acabou = false
       let saida = ''
       const terminou = linha.fim.then((r) => { acabou = true; saida = String((r && r.saida) || ''); return r })
@@ -112,7 +132,8 @@ async function rodar(d) {
       const inicioCiclo = await envios()
       const ultimoEnvio = inicioCiclo
       while (!acabou) {
-        await Promise.race([terminou, d.esperar(60_000)])
+        // Luiz, 11/12/2026: a cada 5 s manda as ações novas para o celular ver ao vivo; a vez segue batendo a cada minuto.
+        for (let k = 0; k < 12 && !acabou; k++) { await Promise.race([terminou, d.esperar(5_000)]); await enviarAtividade() }
         if (acabou) break
         let b
         try { b = await post('/nuvem/maquina/vez/bater') } catch { b = null }
@@ -190,8 +211,15 @@ if (require.main === module) {
     const p = cp.spawn('claude', args, { cwd: op.cwd, env: op.env, stdio: ['pipe', 'pipe', 'pipe'] })
     p.stdin.end(op.entrada)
     let saida = ''
+    let resto = ''
     const guardar = (b) => { saida = (saida + b).slice(-200_000) }
-    p.stdout.on('data', guardar); p.stderr.on('data', guardar)
+    p.stdout.on('data', (b) => {
+      guardar(b)
+      if (!op.onLinha) return
+      const partes = (resto + b).split('\n'); resto = partes.pop().slice(-100_000)
+      for (const l of partes) { try { op.onLinha(l) } catch { /* extra */ } }
+    })
+    p.stderr.on('data', guardar)
     return { parar: () => { try { p.kill('SIGTERM') } catch { /* já saiu */ } }, fim: new Promise((res) => { p.on('close', (c) => res({ codigo: c, saida })); p.on('error', () => res({ codigo: 1, saida })) }) }
   }
   if (process.env.ATLAS_NUVEM_ACAO === 'atlas-nuvem-abrir') {

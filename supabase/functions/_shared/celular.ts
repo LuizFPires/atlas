@@ -63,7 +63,17 @@ export interface CanalCelular {
   /** Lê e apaga numa vez só (a foto só existe até o notebook baixar). null = não existe ou é de outra licença. */
   tirarReferencia(licencaId: string, id: string): Promise<Referencia | null>
   referenciaExiste(licencaId: string, id: string): Promise<boolean>
+  /** Luiz, 11/12/2026: a atividade ao vivo da obra (as últimas ações). Devolve até quando alguém está olhando no celular. */
+  salvarAtividade?(licencaId: string, a: AtividadeCelular): Promise<Date | null>
+  assistir?(licencaId: string, obraId: string, ate: Date): Promise<void>
+  atividades?(licencaId: string): Promise<AtividadeCelular[]>
 }
+export interface LinhaAtividade { t: string; ic: string; txt: string; arq?: string }
+export interface AtividadeCelular { obra_id: string; linhas: LinhaAtividade[]; em: Date }
+export const ICONES_ATIVIDADE = ['escrever', 'ler', 'procurar', 'testar', 'guardar', 'enviar', 'equipe', 'organizar', 'publicar', 'trabalhar'] as const
+const MAX_LINHAS_ATIVIDADE = 8
+/** Quanto tempo vale o "estou olhando" do celular (ele confirma a cada 4 s enquanto a tela da obra está aberta). */
+export const ASSISTINDO_MS = 25_000
 
 export const LIGADO_MS = 90_000
 export const REENTREGA_MS = 10 * 60_000
@@ -288,9 +298,12 @@ const projetoParaFora = (p: ProjetoCelular) => ({ ...p, atualizado_em: p.atualiz
 
 // ── lado do celular (login do Portal) ──
 
-export async function estadoDoCelular(d: DepsPortal, canal: CanalCelular | undefined, jwt: string) {
+export async function estadoDoCelular(d: DepsPortal, canal: CanalCelular | undefined, jwt: string, assistindo?: unknown) {
   if (!canal) throw indisponivel()
   const lic = await licencaDoCelular(d, jwt)
+  // Luiz, 11/12/2026: a tela da obra aberta no celular avisa "estou olhando"; o notebook só manda a atividade ao vivo nessa hora.
+  if (canal.assistir && typeof assistindo === 'string' && OBRA_RE.test(assistindo)) await canal.assistir(lic.id, assistindo, new Date(d.agora().getTime() + ASSISTINDO_MS)).catch(() => {})
+  const recentes = canal.atividades ? (await canal.atividades(lic.id).catch(() => [])).filter((a) => d.agora().getTime() - a.em.getTime() <= 10 * 60_000) : []
   const [s, projetos, pedidos, testes, momentos] = await Promise.all([canal.ultimoSinal(lic.id), canal.projetos(lic.id), canal.pedidosRecentes(lic.id, 30), canal.testes(lic.id), canal.momentos(lic.id)])
   const ligado = !!s && d.agora().getTime() - s.visto_em.getTime() <= LIGADO_MS
   return {
@@ -300,7 +313,30 @@ export async function estadoDoCelular(d: DepsPortal, canal: CanalCelular | undef
     pedidos: pedidos.map(pedidoParaFora),
     momentos: momentos.map((m) => ({ ...m.dados, obra_id: m.obra_id, atualizado_em: m.atualizado_em.toISOString() })),
     testes: testes.map((t) => ({ ...t.dados, obra_id: t.obra_id, atualizado_em: t.atualizado_em.toISOString() })),
+    atividades: recentes.map((a) => ({ obra_id: a.obra_id, linhas: a.linhas, em: a.em.toISOString() })),
   }
+}
+
+/** Luiz, 11/12/2026 13h56: o notebook (ou a nuvem) manda as últimas ações da obra para o celular ver ao vivo. */
+export async function publicarAtividade(d: Deps, canal: CanalCelular | undefined, a: Auth & { obra_id: unknown; linhas: unknown }) {
+  if (!canal || !canal.salvarAtividade) throw indisponivel()
+  const lic = await licencaDoComputador(d, a)
+  if (typeof a.obra_id !== 'string' || !OBRA_RE.test(a.obra_id) || !Array.isArray(a.linhas) || a.linhas.length > MAX_LINHAS_ATIVIDADE) throw invalido()
+  return guardarAtividade(d, canal, lic, a.obra_id, a.linhas)
+}
+
+/** Confere as linhas (no máximo 8, texto curto, ícone conhecido, nada de HTML) e guarda. Também usada pela máquina da nuvem. */
+export async function guardarAtividade(d: Deps, canal: CanalCelular, lic: string, obraId: string, bruto: unknown[]) {
+  if (!canal.salvarAtividade || bruto.length > MAX_LINHAS_ATIVIDADE) throw invalido()
+  const texto = (v: unknown, max: number) => typeof v === 'string' && v.length > 0 && v.length <= max && !/[<>]/.test(v)
+  const linhas: LinhaAtividade[] = bruto.map((x) => {
+    const l = (x ?? {}) as Record<string, unknown>
+    if (!texto(l.t, 40) || Number.isNaN(Date.parse(String(l.t))) || !(ICONES_ATIVIDADE as readonly string[]).includes(String(l.ic)) || !texto(l.txt, 100) || (l.arq !== undefined && !texto(l.arq, 120))) throw invalido()
+    return { t: String(l.t), ic: String(l.ic), txt: String(l.txt), ...(l.arq !== undefined ? { arq: String(l.arq) } : {}) }
+  })
+  if (!(await d.store.tentarEvento(`celular-atividade:${lic}`, 1500, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas.', 429)
+  const ate = await canal.salvarAtividade(lic, { obra_id: obraId, linhas, em: d.agora() })
+  return { ok: true, assistindo: !!ate && ate.getTime() > d.agora().getTime() }
 }
 
 export async function pedirPeloCelular(d: DepsPortal, canal: CanalCelular | undefined, jwt: string, b: Record<string, unknown>) {

@@ -352,6 +352,11 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
   }
 
   const painel = {
+    /** Luiz, 11/12/2026: as últimas ações da obra para o celular ver ao vivo (vazio sem ninguém trabalhando). */
+    async atividade(pasta) {
+      pastaDaObra(raiz, pasta)
+      return typeof linha.atividade === 'function' ? linha.atividade(pasta) : []
+    },
     async ler(pasta) {
       const cwd = pastaDaObra(raiz, pasta)
       const p = planoDa(cwd)
