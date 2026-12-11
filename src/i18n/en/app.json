@@ -5883,5 +5883,10 @@
 "O Claude deste computador saiu da conta.": "Claude on this computer signed out.",
 "Entre de novo no Claude (à esquerda, em Plano Claude). Assim que ele estiver conectado, a obra volta sozinha em até 1 minuto, sem gastar tentativa. Já entrou? Toque em Continuar obra.": "Sign in to Claude again (on the left, under Claude plan). As soon as it's connected, the project resumes on its own within 1 minute, without using up a try. Already signed in? Tap Continue project.",
 "Que bom que deu certo! A obra já voltou a trabalhar. Pode acompanhar no canteiro.": "Great, it worked! The project is already working again. You can follow it on the site.",
-"Ainda não consegui religar a obra.": "I couldn't restart the project yet."
+"Ainda não consegui religar a obra.": "I couldn't restart the project yet.",
+"Não deu certo agora no notebook. Tente de novo daqui a pouco; se continuar, toque em Claude, no menu do celular.": "It didn't work on the notebook right now. Try again in a bit; if it keeps happening, tap Claude in the phone menu.",
+"A NUVEM ESTÁ ENTREGANDO · NÃO É ERRO": "THE CLOUD IS HANDING OVER · NOT AN ERROR",
+"A nuvem do seu GitHub está terminando um passo desta obra.": "Your GitHub cloud is finishing a step of this project.",
+"Assim que ela entregar (no máximo 10 minutos), a obra continua no computador sozinha. Você não precisa fazer nada.": "As soon as it hands over (10 minutes at most), the project continues on the computer on its own. You don't need to do anything.",
+"O notebook não conseguiu {0}: {1}": "The notebook couldn't {0}: {1}"
 }

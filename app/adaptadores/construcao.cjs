@@ -505,7 +505,13 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     if (ocupadoPorOutra(pasta)) throw new Error('ja-rodando')
     // M96: com a nuvem do GitHub ligada, só liga com a vez da obra (vez.cjs). Sem ela, pede (a nuvem devolve no fim do passo) e
     // avisa; o vigia tenta de novo no minuto seguinte e aí a vez já veio.
-    if (vez && !vez.podeLigar(pasta)) { try { Promise.resolve(vez.pedir(pasta)).catch(() => {}) } catch { /* segue */ } throw new Error('obra-na-nuvem') }
+    if (vez && !vez.podeLigar(pasta)) {
+      try { Promise.resolve(vez.pedir(pasta)).catch(() => {}) } catch { /* segue */ }
+      // Luiz, 11/12/2026: o pedido de continuar não se perde. A obra fica marcada e o vigia religa quando a nuvem entregar.
+      try { const arq = caminhoSeguro(raiz, pasta, '.atlas', 'esperando-vez.json'); fs.mkdirSync(path.dirname(arq), { recursive: true }); gravarAtomico(arq, JSON.stringify({ desde: agora().toISOString() }) + '\n') } catch { /* sem marca: o vigia tenta pelo caminho normal */ }
+      throw new Error('obra-na-nuvem')
+    }
+    try { fs.unlinkSync(caminhoSeguro(raiz, pasta, '.atlas', 'esperando-vez.json')) } catch { /* não havia */ }
     garantirSemConfigDeProjeto(cwd, { permitirGit: !nova }) // config de projeto suspeita: não roda (obra nova: .git de fora também não)
     const plugin = typeof pluginDir === 'function' ? pluginDir(pasta) : pluginDir // função: kit por obra (kit.cjs), sem gravar na obra
     // Sem o kit o Claude não conhece /construir: terminava em segundos e o painel lia "concluiu" (bug de 24/11/2026). Nunca roda assim.
@@ -734,6 +740,8 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       /** Pausa do cliente (painel.pausar): derruba a linha e apaga o registro de parada por cota. */
       parar(pasta) { const l = linhas.get(pasta); if (l) { linhas.delete(pasta); l.parar() } paradas.apagar(pasta) },
       rodando: (pasta) => linhas.has(pasta),
+      /** Luiz, 11/12/2026: alguém pediu para continuar enquanto a nuvem estava com a obra (o vigia religa quando ela entregar). */
+      esperandoVez: (pasta) => { try { return fs.existsSync(caminhoSeguro(raiz, pasta, '.atlas', 'esperando-vez.json')) } catch { return false } },
       /** M96: as obras com linha rodando agora (para a batida de ponto da vez da obra). */
       rodandoTodas: () => [...linhas.keys()],
       /** Último sinal da linha (qualquer saída do Claude), ISO; null sem linha rodando. O painel mostra "último sinal há N s". */

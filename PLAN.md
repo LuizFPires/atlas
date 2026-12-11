@@ -1422,3 +1422,13 @@ tela: Celular
 - [x] 2. Sem ninguém com a vez da obra, o cartão não diz mais "Agora: ninguém trabalhando" (o topo e o cartão de andamento já dizem; antes um contradizia o outro). Com a obra no computador, mostra "Agora: no computador"
 
 Notas: Luiz, 11/12/2026 08h18 (print do celular): "Aqui o card ficou totalmente desorganizado com o texto, ficou ruim demais isso no aplicativo."
+
+## Milestone 127 — Continuar pelo celular com a nuvem entregando: o pedido não se perde
+peso: 1
+spec: SPEC.md
+tela: Celular, Painel
+- [x] 1. Pedir para continuar (celular, painel ou vigia) com a nuvem terminando um passo deixa a obra marcada "esperando a vez"; o vigia pergunta a vez a cada minuto e, quando a nuvem entrega, religa no computador sozinho, sem gastar tentativa (pausada por você: não mexe)
+- [x] 2. No celular, esse "Continuar" não é erro; o cartão da obra (computador e celular) diz "A nuvem está entregando · não é erro" e que não precisa fazer nada
+- [x] 3. O celular nunca manda "fazer pelo Atlas no notebook": o erro genérico manda tocar em Claude, no menu do celular
+
+Notas: Luiz, 11/12/2026 08h45 (Talkin, notebook ligado com o Atlas aberto): "O notebook não conseguiu continuar… Se precisar, faça pelo Atlas no notebook." / "uma premissa é deixar o usuário resolver a obra dele 100% pelo telefone". Causa: com a nuvem terminando um passo, o "Continuar" virava erro e ninguém religava a obra quando a nuvem entregava.

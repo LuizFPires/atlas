@@ -950,6 +950,24 @@ test('vez da obra: garantirVez com a nuvem trabalhando devolve com quem está, s
   assert.deepEqual(await c.linha.garantirVez('obra'), { pega: false, com: 'nuvem', devolver: true })
 })
 
+// Luiz, 11/12/2026 08h45: pediu Continuar pelo celular com a nuvem terminando um passo. O pedido não pode se perder: a obra fica
+// marcada "esperando a vez" e o vigia religa sozinho quando a nuvem entrega.
+test('vez da obra: sem a vez, a obra fica marcada esperando a vez; ao ligar, a marca some', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez5-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez5-h-'))
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  let pode = false
+  const vez = { podeLigar: () => pode, pedir: async () => ({ pega: false, com: 'nuvem' }), soltar: async () => {} }
+  const c = criarConstrucao({ raiz, home, dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez5-d-')), modos: criarModo({ raiz }), claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }),
+    iniciarFluxo: () => ({ parar: () => {}, fim: new Promise(() => {}) }), vez })
+  fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('B', ETAPAS))
+  assert.equal(c.linha.esperandoVez('obra'), false)
+  assert.throws(() => c.linha.religar('obra'), /obra-na-nuvem/)
+  assert.equal(c.linha.esperandoVez('obra'), true)
+  pode = true
+  c.linha.religar('obra')
+  assert.equal(c.linha.esperandoVez('obra'), false)
+})
+
 test('vez da obra: fechar o Atlas no meio do trabalho não solta a vez (a nuvem assume quando ela vencer)', async () => {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez2-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez2-h-'))
   fs.mkdirSync(path.join(raiz, 'obra'))
