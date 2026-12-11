@@ -5,7 +5,7 @@ import { BloqueioPolitica } from './BloqueioPolitica'
 import { Ideia } from './Ideia'
 import { PosObra } from './PosObra'
 import { criarPoliticaFixture, mensagemPolitica } from './ponte-politica'
-import { criarLicencaFixture, criarPosObraFixture } from './ponte-posobra'
+import { criarLicencaFixture, criarPosObraFixture, semListaFixture } from './ponte-posobra'
 
 test('na ideia: diz que se parece com o Atlas, mostra o que pode e o que não pode, e a análise recebe a explicação', async () => {
   const user = userEvent.setup()
@@ -46,7 +46,7 @@ test('Ideia: o porteiro bloqueia no fim -> não vira obra; "Contar outra ideia" 
 
 test('Pós-obra: pedido bloqueado não mostra "Pode fazer"; com embargo mostra a obra embargada', async () => {
   const user = userEvent.setup()
-  const base = criarPosObraFixture()
+  const base = semListaFixture(criarPosObraFixture())
   const posobra = { ...base, entender: async () => ({ entendi: '', passos: [], minutos: 0, politica: { bloqueia: true, sinais: ['Agentes que programam'], situacao: 'embargada' as const } }) }
   render(<TemaProvider><PosObra obra={{ nome: 'Tarefas', pasta: 'tarefas' }} posobra={posobra} licenca={criarLicencaFixture()} politica={criarPoliticaFixture()} /></TemaProvider>)
   await user.type(screen.getAllByRole('textbox')[0], 'quero agentes de IA que programam e abrem no GitHub')

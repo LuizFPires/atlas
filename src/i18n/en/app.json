@@ -5854,5 +5854,13 @@
 "Confirmar tirar da lista": "Confirm removing from the list",
 "Tirar “": "Remove “",
 "” da lista?": "” from the list?",
-"Implementar {0} {1} →": "Build {0} {1} →"
+"Implementar {0} {1} →": "Build {0} {1} →",
+"A lista de pedidos chegou a 30.": "The request list reached 30.",
+"Implemente os aprovados ou tire da lista os que não quer mais, e peça de novo.": "Build the approved ones or remove the ones you no longer want, and ask again.",
+"Nenhum pedido da lista foi aprovado ainda.": "No request on the list has been approved yet.",
+"Abra um pedido pronto, confira como vai ficar e toque em Aprovar.": "Open a ready request, check how it will look and tap Approve.",
+"Este pedido ainda está sendo desenhado.": "This request is still being drawn.",
+"Espere ficar \"Pronto para você ver\" e tente de novo.": "Wait until it shows \"Ready for you to see\" and try again.",
+"O Atlas está desenhando este pedido agora.": "Atlas is drawing this request right now.",
+"Espere terminar (uns minutos) para tirar da lista.": "Wait for it to finish (a few minutes) to remove it from the list."
 }

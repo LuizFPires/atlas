@@ -307,6 +307,12 @@ export const REVISOES_EXEMPLO: Revisao[] = [
 
 export interface PosObraFixture extends PontePosObra { readonly executados: PedidoPosObra[] }
 
+/** Fixture sem a lista de pedidos (10/12/2026): para os testes do caminho "o Claude explica e você dá o OK". */
+export function semListaFixture<T extends object>(p: T): T {
+  for (const k of ['listaPedidos', 'adicionarPedido', 'verPedido', 'aprovarPedido', 'ajustarPedido', 'tirarPedido', 'implementarAprovados']) delete (p as Record<string, unknown>)[k]
+  return p
+}
+
 export function criarPosObraFixture(): PosObraFixture {
   const executados: PedidoPosObra[] = []
   const lista: PedidoAnterior[] = [...HISTORICO_EXEMPLO]
