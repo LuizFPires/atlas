@@ -76,11 +76,11 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date() }: { nuvem
           try { await acao({ acao: 'jeito', jeito: ligadaNuvem ? 'computador' : 'nuvem' }); setPausadaAqui(ligadaNuvem) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu agora. Tente de novo.') }
         }
         return (
-          <section className="cel-cartao cel-linha" aria-label="Onde a obra trabalha" style={coluna}>
+          <section className="cel-cartao" aria-label="Onde a obra trabalha">
             <span className="cel-rotulo">Onde a obra trabalha</span>
-            <span className="cel-forte"><Icone nome={nuvem.com === 'computador' ? 'computador' : 'relogio'} tamanho={16} /> {nuvem.com === 'computador' ? 'Agora: no computador' : 'Agora: ninguém trabalhando'}</span>
-            <button type="button" role="switch" aria-checked={ligadaNuvem} aria-label="Nuvem quando desligar" className="cel-cartao cel-item cel-chave" disabled={!acao} onClick={() => void trocar()}>
-              <span className="cel-item__txt"><span className="cel-forte">Nuvem quando desligar</span><span className="cel-sub">{ligadaNuvem ? 'Ligada. Desligou o computador, a nuvem do seu GitHub continua.' : 'Desligada. Desligou o computador, a obra espera.'}</span></span>
+            {nuvem.com === 'computador' && <span className="cel-chave__agora"><Icone nome="computador" tamanho={16} /> Agora: no computador</span>}
+            <button type="button" role="switch" aria-checked={ligadaNuvem} aria-label="Nuvem quando desligar" className="cel-chave" disabled={!acao} onClick={() => void trocar()}>
+              <span className="cel-chave__txt"><span className="cel-forte">Nuvem quando desligar</span><span className="cel-chave__sub">{ligadaNuvem ? 'Ligada. Desligou o computador, a nuvem do seu GitHub continua.' : 'Desligada. Desligou o computador, a obra espera.'}</span></span>
               <span className={`cel-chave__trilho${ligadaNuvem ? ' cel-chave__trilho--on' : ''}`} aria-hidden="true"><i /></span>
             </button>
           </section>

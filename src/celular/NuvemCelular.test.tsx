@@ -34,6 +34,15 @@ test('obra no computador: diz onde trabalha agora e a chave "Nuvem quando deslig
   expect(await screen.findByRole('switch', { name: 'Nuvem quando desligar' })).toHaveAttribute('aria-checked', 'false')
 })
 
+// Luiz, 11/12/2026 08h18: o cartão ficou desorganizado e dizia "ninguém trabalhando" com o topo dizendo "no notebook".
+test('obra sem ninguém com a vez: só a chave (o resto da tela já diz o andamento)', () => {
+  render(<CartaoNuvem nuvem={{ com: null, desde: null, pausada: false }} ligado acao={vi.fn(async () => {})} />)
+  const c = screen.getByRole('region', { name: 'Onde a obra trabalha' })
+  expect(c).not.toHaveTextContent('Agora:')
+  expect(screen.getByRole('switch', { name: 'Nuvem quando desligar' })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByRole('switch', { name: 'Nuvem quando desligar' })).not.toHaveClass('cel-cartao')
+})
+
 test('sem a nuvem: nada aparece', () => {
   render(<CartaoNuvem nuvem={null} ligado={false} />)
   expect(screen.queryByRole('status')).toBeNull()
