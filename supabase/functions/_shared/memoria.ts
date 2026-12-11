@@ -602,6 +602,9 @@ export function criarCanalVezMemoria() {
       if (depois) dados.set(k, { ...depois }); else dados.delete(k)
       return true
     },
+    async sumidas(desde, ate) {
+      return [...dados.entries()].filter(([, v]) => v.lugar === 'computador' && v.batida >= desde && v.batida < ate).map(([k]) => { const i = k.indexOf(':'); return { licencaId: k.slice(0, i), obraId: k.slice(i + 1) } })
+    },
   }
   return Object.assign(canal, { dados })
 }

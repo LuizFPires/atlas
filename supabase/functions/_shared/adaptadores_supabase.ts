@@ -1003,6 +1003,10 @@ export function criarCanalVez(): CanalVez {
       const r = ok(await q.select('obra_id'), 'vez trocar') as any[]
       return r.length > 0
     },
+    async sumidas(desde, ate) {
+      const r = ok(await t().select('licenca_id,obra_id').eq('lugar', 'computador').gte('batida', iso(desde)).lt('batida', iso(ate)).limit(500), 'vez sumidas') as any[]
+      return (r ?? []).map((x) => ({ licencaId: x.licenca_id, obraId: x.obra_id }))
+    },
   }
 }
 

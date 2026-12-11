@@ -36,7 +36,7 @@ import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDe
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
-import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ligarNuvem, ondeTrabalham, partidaSeDesligado, situacaoNuvem } from './nuvem.ts'
+import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ligarNuvem, ondeTrabalham, partidaSeDesligado, situacaoNuvem, vigiarNuvem } from './nuvem.ts'
 import { aceitarConvite, reenviarConvite, verConvite } from './representante-convite.ts'
 import { acaoDoCelular, fecharSeAberto, fecharVencidos, guardarMinutos, mudarJeito, resultadoDaConferencia } from './nuvem-minutos.ts'
 import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, VEZ_VALIDA_MS, verVez, vezIndisponivel } from './vez.ts'
@@ -326,6 +326,13 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       }
     }
     switch (rota) {
+      // Luiz, 11/12/2026: a conferência da nuvem (agendador a cada 5 min). Aberta de propósito: só faz o que o servidor faria
+      // sozinho, no máximo uma vez por minuto no total e uma partida por obra a cada 10 minutos.
+      case '/nuvem/vigiar': {
+        if (!(await ctx.deps.store.tentarEvento('nuvem-vigiar', 1, 55_000, ctx.deps.agora()))) return json({ ok: true, pulou: true })
+        const r = await vigiarNuvem(ctx.deps, ctx.nuvem, ctx.vez, ctx.githubApp, ctx.celular ? (l) => ctx.celular!.ultimoSinal(l) : undefined, VEZ_VALIDA_MS, LIGADO_MS).catch(() => ({ partidas: 0 }))
+        return json({ ok: true, ...r })
+      }
       case '/link-instalacao':
         if (!ctx.autorizarServico(req)) return json({ erro: 'nao_autorizado' }, 401)
         return json(await gerarLink(ctx.deps, s('email')))

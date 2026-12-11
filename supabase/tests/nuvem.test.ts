@@ -241,3 +241,49 @@ describe('o computador sumiu no meio da obra (desligou, dormiu, fechou o Atlas)'
     expect(github.filter((u) => u.endsWith('/dispatches'))).toHaveLength(1)
   })
 })
+
+// Luiz, 11/12/2026 12h43 (Talkin): "está marcando 30% desde manhã… já estava aí para ele continuar programando com o notebook
+// desligado". A nuvem só assumia quando alguém abria o celular. Agora o servidor confere sozinho a cada poucos minutos.
+describe('o computador sumiu e ninguém abriu o celular: o servidor confere sozinho', () => {
+  async function montar() {
+    const m = await comDoisClientes()
+    const nuvem = criarCanalNuvemMemoria(); const vez = criarCanalVezMemoria()
+    const { criarCanalCelularMemoria } = await import('../functions/_shared/memoria.ts')
+    const github: string[] = []
+    const app = { id: '123', nome: 'atlas-ia', chave: PEM_PKCS1, buscar: async (url: string) => {
+      github.push(url)
+      if (url.endsWith('/installation')) return new Response(JSON.stringify({ id: 99 }), { status: 200 })
+      if (url.endsWith('/access_tokens')) return new Response(JSON.stringify({ token: 'ghs_curta' }), { status: 201 })
+      return new Response(null, { status: 204 })
+    } }
+    let agora = m.deps.agora()
+    const c = m.ctx({ nuvem, vez, celular: criarCanalCelularMemoria(), githubApp: app, deps: { ...m.deps, agora: () => agora } })
+    const pc = (rota: string, corpo: object) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
+    const vigiar = () => tratar(c, new Request('https://x.test/functions/v1/api/nuvem/vigiar', { method: 'POST', body: '{}' }))
+    const { obra_id } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda' })).json()
+    await pc('/nuvem/vez/pegar', { obra_id, lugar: 'computador' })
+    return { github, vigiar, passar: (ms: number) => { agora = new Date(agora.getTime() + ms) }, dispatches: () => github.filter((u) => u.endsWith('/dispatches')) }
+  }
+
+  it('o computador ainda bate o ponto: nada; parou de bater: a nuvem assume, uma partida por obra a cada 10 minutos', async () => {
+    const t = await montar()
+    expect((await t.vigiar()).status).toBe(200)
+    expect(t.dispatches()).toHaveLength(0)
+    t.passar(4 * 60_000)
+    const r = await (await t.vigiar()).json()
+    expect(r.partidas).toBe(1)
+    expect(t.dispatches()).toEqual(['https://api.github.com/repos/ana/agenda/dispatches'])
+    t.passar(2 * 60_000); await t.vigiar()
+    expect(t.dispatches()).toHaveLength(1)
+    t.passar(11 * 60_000); await t.vigiar()
+    expect(t.dispatches()).toHaveLength(2)
+  })
+
+  it('a conferência é aberta (o agendador não guarda segredo), mas roda no máximo uma vez por minuto', async () => {
+    const t = await montar()
+    t.passar(4 * 60_000)
+    await t.vigiar()
+    const r = await (await t.vigiar()).json()
+    expect(r.pulou).toBe(true)
+  })
+})
