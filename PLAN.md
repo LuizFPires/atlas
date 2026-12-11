@@ -1465,3 +1465,12 @@ tela: Nuvem
 - [x] 2. A rota da conferência é aberta e roda no máximo uma vez por minuto no total
 
 Notas: Luiz, 11/12/2026 12h43 (Talkin parada em 30% desde de manhã com o notebook desligado). Causa: a nuvem só assumia quando o dono abria o app do celular ou mandava um pedido por ele; com o celular fechado, nada dava a partida.
+
+## Milestone 131 — A nuvem segue de andar em andar (não para depois de uma rodada)
+peso: 1
+spec: SPEC.md
+tela: Nuvem
+- [x] 1. Na nuvem, cada rodada de /construir que deixa trabalho novo no GitHub é seguida de outra (do main atualizado), como no computador; rodada sem nada novo (obra pronta ou travada) encerra
+- [x] 2. No máximo 20 rodadas por partida (o tempo máximo da máquina segue no workflow); a vez continua com a nuvem entre as rodadas e a chave curta do GitHub é renovada
+
+Notas: Luiz, 11/12/2026 12h43 (Talkin): a nuvem trabalhou 12h42–12h51, fez as correções do andar 4 e encerrou com "concluiu" sem fazer o merge nem seguir para o andar 5.

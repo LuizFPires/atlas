@@ -48,7 +48,6 @@ function montar({ pegar = { pega: true }, bater = () => ({ com_a_obra: true, dev
   const rotas = []; const comandos = []; const estado = []
   let t = 0; let parada = false; let terminar
   let ienvio = 0
-  const fimLinha = new Promise((r) => { terminar = r })
   const d = {
     api: 'https://api.test', chave: 'an_x', dir: '/repo', kitRaiz: kit, tmp, envBase: { PATH: '/bin' },
     ferramentas: { linha: 'Read', negadas: 'Bash(env)', semConfig: [] },
@@ -60,7 +59,12 @@ function montar({ pegar = { pega: true }, bater = () => ({ com_a_obra: true, dev
     },
     estado: { trazer: async (dir) => { estado.push(`trazer:${dir}`) }, guardar: async (dir, l) => { estado.push(`guardar:${dir}:${l}`) } },
     rodar: async (cmd, args) => { comandos.push([cmd, ...args].join(' ')); if (args[0] === 'ls-remote') return { codigo: 0, saida: envios[Math.min(ienvio++, envios.length - 1)] }; return { codigo: 0, saida: '' } },
-    iniciarClaude: (args, op) => { comandos.push(`claude ${op.entrada}`); if (terminaSozinha) setImmediate(() => terminar({ codigo: codigoLinha, saida: saidaLinha })); return { parar: () => { parada = true; terminar({ codigo: null, saida: '' }) }, fim: fimLinha } },
+    iniciarClaude: (args, op) => {
+      comandos.push(`claude ${op.entrada}`)
+      const fimLinha = new Promise((r) => { terminar = r })
+      if (terminaSozinha) setImmediate(() => terminar({ codigo: codigoLinha, saida: saidaLinha }))
+      return { parar: () => { parada = true; terminar({ codigo: null, saida: '' }) }, fim: fimLinha }
+    },
     esperar: async (ms) => { t += ms; await new Promise((r) => setImmediate(r)) },
     agora: () => new Date(t), log: () => {},
   }
@@ -82,6 +86,24 @@ test('o caminho todo: pega a vez, liga o gh com a chave curta, traz o estado, ro
   assert.ok(m.comandos.includes('claude /construir'))
   assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
   assert.match(fs.readFileSync(path.join(m.tmp, 'gh', 'hosts.yml'), 'utf8'), /oauth_token: ghs_curta/)
+})
+
+// Luiz, 11/12/2026 12h43: a nuvem fez as correções do andar 4 e encerrou ("concluiu") sem seguir para o andar 5.
+// Igual ao computador: enquanto cada rodada deixa trabalho novo no GitHub, roda /construir de novo (do main atualizado).
+test('a rodada deixou trabalho novo no GitHub: roda /construir de novo; rodada sem nada novo: termina', async () => {
+  const m = montar({ envios: ['a', 'b', 'b', 'b'] })
+  assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
+  assert.equal(m.comandos.filter((c) => c === 'claude /construir').length, 2)
+  assert.equal(m.comandos.filter((c) => c === 'git pull -q --ff-only origin main').length, 2)
+  assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
+  assert.equal(m.rotas.at(-1), '/nuvem/maquina/vez/soltar')
+})
+
+test('as rodadas param num limite (nunca gasta minutos sem fim)', async () => {
+  let n = 0
+  const m = montar({ envios: Array.from({ length: 200 }, () => String(n++)) })
+  assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
+  assert.equal(m.comandos.filter((c) => c === 'claude /construir').length, 20)
 })
 
 test('a cota do Claude acabou: o motivo é cota (o servidor dá a partida de novo quando renovar)', async () => {
