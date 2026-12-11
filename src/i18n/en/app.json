@@ -5903,5 +5903,10 @@
 "Tarefas do andar {0}": "Floor {0} tasks",
 "Andar {0} pronto! {1}": "Floor {0} ready! {1}",
 "Era o último.": "It was the last one.",
-"· {0} para acabar": "· {0} to finish"
+"· {0} para acabar": "· {0} to finish",
+"Agora na obra": "On the project now",
+"Agora na obra · ao vivo": "On the project now · live",
+"Agora na obra, ao vivo": "On the project now, live",
+"Notebook desligado": "Notebook off",
+"Notebook desligado desde {0}": "Notebook off since {0}"
 }

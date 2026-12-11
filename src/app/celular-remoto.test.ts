@@ -401,6 +401,34 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(viva.etapas[0]).toEqual({ n: e.etapas[0].n, nome: e.etapas[0].nome, feitas: e.etapas[0].feitas, total: e.etapas[0].total })
   })
 
+  // Luiz, 11/12/2026 13h56: a atividade ao vivo. Sem ninguém olhando, manda de vez em quando (para saber se alguém abriu);
+  // com o celular olhando, manda a cada mudança.
+  test('atividade ao vivo: só manda o que mudou; com o celular olhando, manda a cada mudança; sem ninguém, a cada 10 s no máximo', async () => {
+    const t = await completo()
+    let linhas: Array<{ t: string; ic: string; txt: string; arq?: string }> = [{ t: '2026-12-11T16:40:01.000Z', ic: 'escrever', txt: 'Escrevendo o código', arq: 'src/a.ts' }]
+    t.pontes.painel.atividade = async () => linhas
+    const enviados: unknown[] = []
+    let olhando = false
+    t.canal.atividade = async (id: string, l: unknown) => { enviados.push([id, l]); return { assistindo: olhando } }
+    let agora = 0
+    await t.ex.publicarAtividade(() => agora)
+    expect(enviados).toEqual([[t.pasta, linhas]])
+    await t.ex.publicarAtividade(() => agora) // nada mudou
+    linhas = [...linhas, { t: '2026-12-11T16:40:04.000Z', ic: 'testar', txt: 'Testando o que foi feito' }]
+    agora = 3_000; await t.ex.publicarAtividade(() => agora) // mudou, mas sem ninguém olhando: espera 10 s
+    expect(enviados).toHaveLength(1)
+    olhando = true
+    agora = 10_000; await t.ex.publicarAtividade(() => agora)
+    expect(enviados).toHaveLength(2)
+    linhas = [...linhas, { t: '2026-12-11T16:40:12.000Z', ic: 'guardar', txt: 'Guardando o que foi feito' }]
+    agora = 12_000; await t.ex.publicarAtividade(() => agora) // olhando: manda já
+    expect(enviados).toHaveLength(3)
+    // Obra sem ninguém trabalhando (sem linhas): não manda nada.
+    t.pontes.painel.atividade = async () => []
+    agora = 60_000; await t.ex.publicarAtividade(() => agora)
+    expect(enviados).toHaveLength(3)
+  })
+
   test('o notebook publica as contas e a chave pública; ligar o GitHub pelo celular mostra o código e, confirmado, a obra continua', async () => {
     const t = await completo([[ped(1, 'ligar_conta', { conta: 'github' })], []])
     await t.ex.publicarStatus()

@@ -304,27 +304,7 @@ function etapasDaLista(arr) {
 }
 
 /** Resume uma linha do stream-json do Claude numa frase curta e segura; null = nada que valha mostrar. Também sinaliza cota. */
-// O que aparece em "Agora na obra": frase simples para quem não programa, nunca o nome da ferramenta (Luiz, 24/11/2026).
-const FRASE_FERRAMENTA = { Write: 'Escrevendo o código', Edit: 'Ajustando o código', MultiEdit: 'Ajustando o código', NotebookEdit: 'Ajustando o código', Read: 'Lendo os arquivos da obra', Glob: 'Procurando nos arquivos', Grep: 'Procurando nos arquivos', TodoWrite: 'Organizando as tarefas' }
-const FRASE_AGENTE = { implementador: 'Chamando a equipe de execução', qa: 'Chamando o inspetor de qualidade', fiscal: 'Chamando o fiscal para testar o sistema de verdade', seguranca: 'Chamando o técnico de segurança', desempenho: 'Chamando o engenheiro de desempenho', despachante: 'Preparando o GitHub da obra', plantonista: 'Conferindo o que estava pendente', implantador: 'Preparando a publicação', vistoriador: 'Fazendo a vistoria final', corretor: 'Preparando o app para as lojas' }
-const FRASE_COMANDO = [
-  [/^git commit\b/, 'Guardando o que foi feito'], [/^git push\b/, 'Enviando para o GitHub'], [/^git (?:pull|fetch)\b/, 'Buscando o que está no GitHub'],
-  [/^git (?:checkout|switch|branch)\b/, 'Separando a etapa num ramo próprio'], [/^git (?:merge)\b/, 'Juntando a etapa ao projeto'], [/^git (?:init|remote)\b/, 'Preparando o GitHub da obra'],
-  [/^git\b/, 'Conferindo o histórico da obra'], [/^gh pr (?:create)\b/, 'Pedindo a revisão do que foi feito'], [/^gh pr (?:merge)\b/, 'Juntando a etapa ao projeto'],
-  [/^gh (?:pr checks|run)\b/, 'Conferindo os testes no GitHub'], [/^gh\b/, 'Conferindo o GitHub'], [/^npm (?:install|ci)\b/, 'Instalando as peças do sistema'],
-  [/^npm (?:test|run test)\b/, 'Testando o que foi feito'], [/^npm run build\b/, 'Montando o sistema'], [/^npm run (?:lint|typecheck)\b/, 'Conferindo o código'],
-  [/^node\b.*ao-vivo\.cjs/, 'Testando o sistema de verdade, no navegador'], [/^node\b.*fundacao\.cjs/, 'Preparando a fundação: instalando, montando e testando'], [/^node\b.*papelada\.cjs/, 'Preparando o GitHub da obra'], [/^node\b.*qa-auto\.cjs/, 'Conferindo o acabamento'], [/^node\b.*desempenho-auto\.cjs/, 'Medindo o peso e a velocidade do sistema'], [/^node\b.*progresso\.cjs/, 'Conferindo o avanço da obra'], [/^node\b.*ocorrencias\.cjs/, 'Conferindo o que estava pendente'], [/^node\b.*etapa\.cjs/, 'Anotando a etapa da obra'],
-  [/^vercel\b/, 'Publicando o sistema'], [/^supabase\b/, 'Preparando o banco de dados'],
-]
-function oQueEstaFazendo(nome, input) {
-  if (FRASE_FERRAMENTA[nome]) return FRASE_FERRAMENTA[nome]
-  if (nome === 'Task') return FRASE_AGENTE[input && input.subagent_type] || 'Chamando um ajudante'
-  if (nome === 'Bash') {
-    const cmd = String((input && input.command) || '').split(/&&|;|\|\|/).map((x) => x.trim()).filter((x) => x && !/^cd\b/.test(x)).pop() || ''
-    for (const [re, frase] of FRASE_COMANDO) if (re.test(cmd)) return frase
-  }
-  return 'Trabalhando na obra'
-}
+const { oQueEstaFazendo, atividadeDe } = require('./atividade-obra.cjs')
 
 // Relatório de agente (MILESTONE:/STATUS:/VEREDITO:) nunca vai cru para o painel (caso do Matheus, 02/12/2026): vira uma frase
 // simples. null = não é relatório.
@@ -358,7 +338,7 @@ function resumirLinha(linha) {
   if (sinal) return { texto: 'Aguardando a cota do plano', cota: sinal.forca === 'forte', cotaFraca: sinal.forca === 'fraca', voltaEm: sinal.voltaEm }
   if (j.type === 'assistant' && j.message && Array.isArray(j.message.content)) {
     for (const c of j.message.content) {
-      if (c && c.type === 'tool_use' && typeof c.name === 'string') return { texto: oQueEstaFazendo(c.name, c.input) }
+      if (c && c.type === 'tool_use' && typeof c.name === 'string') return { texto: oQueEstaFazendo(c.name, c.input), atividade: atividadeDe(c.name, c.input) }
       if (c && c.type === 'text' && typeof c.text === 'string') {
         const r = fraseDoRelatorio(c.text)
         if (r) return { texto: r }
@@ -527,7 +507,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     try { doKit = (comandosDoKit(pasta) || []).filter((c) => typeof c === 'string' && /^Bash\(node "[^"]+\/hooks\/[a-z][a-z0-9-]*\.cjs":\*\)$/.test(c)) } catch { doKit = [] }
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', ...modelo(), ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, null), ...argsIdioma(recursos, lingua), '--allowedTools', [FERRAMENTAS_LINHA, ...doKit].join(','), '--disallowedTools', FERRAMENTAS_NEGADAS]
     if (plugin) args.push('--plugin-dir', plugin)
-    const reg = { parar: () => {}, recentes: [], desde: agora().toISOString(), sinal: null, trabalhoEm: 0, trabalhoTxt: null, agentes: criarContadorDeAgentes() }
+    const reg = { parar: () => {}, recentes: [], atividade: [], desde: agora().toISOString(), sinal: null, trabalhoEm: 0, trabalhoTxt: null, agentes: criarContadorDeAgentes() }
     let cota = false
     let cotaFraca = false
     let voltaEm = null
@@ -576,6 +556,8 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
         if (s.voltaEm) voltaEm = s.voltaEm
         reg.recentes.push(s.texto)
         if (reg.recentes.length > 30) reg.recentes.shift()
+        // Luiz, 11/12/2026: as últimas ações para o celular ver ao vivo.
+        if (s.atividade) { reg.atividade.push({ t: agora().toISOString(), ...s.atividade }); if (reg.atividade.length > 8) reg.atividade.shift() }
       },
     })
     reg.parar = r.parar
@@ -747,6 +729,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       /** Último sinal da linha (qualquer saída do Claude), ISO; null sem linha rodando. O painel mostra "último sinal há N s". */
       sinal: (pasta) => linhas.get(pasta)?.sinal ?? null,
       recentes: (pasta) => (linhas.get(pasta)?.recentes ?? []).slice(),
+      atividade: (pasta) => (linhas.get(pasta)?.atividade ?? []).map((x) => ({ ...x })),
       ultimoFim: (pasta) => lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'linha.json')),
     },
   }

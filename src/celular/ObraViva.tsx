@@ -7,7 +7,7 @@
 // segundo plano, e nada se mexe para quem pediu menos movimento no telefone (prefers-reduced-motion, em celular.css).
 import { useEffect, useRef, useState } from 'react'
 import { textoAvanco } from '../app/avanco'
-import { Icone } from '../ui/Icone'
+import { Icone, type NomeIcone } from '../ui/Icone'
 
 export interface VivaObra {
   equipe: { sigla: string; quem: string; oque: string; tom: 'ativo' | 'espera' }[]
@@ -27,8 +27,12 @@ interface Props {
   noticia: string
   quando: string
   viva?: VivaObra | null
+  /** Luiz, 11/12/2026 13h56: as últimas ações ao vivo (frase simples e o arquivo), a mais nova por último. */
+  atividade?: { linhas: { t: string; ic: string; txt: string; arq?: string }[]; em: string } | null
   agora?: () => number
 }
+
+const ICONE_ATIVIDADE: Record<string, NomeIcone> = { escrever: 'martelo', ler: 'livro', procurar: 'lupa', testar: 'check', guardar: 'pasta', enviar: 'nuvem', equipe: 'pessoas', organizar: 'lista', publicar: 'enviar', trabalhar: 'obra' }
 
 const R = 35
 const VOLTA = 2 * Math.PI * R
@@ -56,8 +60,10 @@ function textoSinal(sinal: string, agora: number) {
 
 const hora = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(':', 'h') }
 
-export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, quando, viva = null, agora = Date.now }: Props) {
-  const agoraMs = useRelogio(agora, !!viva?.sinal)
+export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, quando, viva = null, atividade = null, agora = Date.now }: Props) {
+  const agoraMs = useRelogio(agora, !!viva?.sinal || !!atividade)
+  // Ao vivo: só o que chegou nos últimos 2 minutos (o notebook manda enquanto a tela está aberta).
+  const feed = atividade && atividade.linhas.length && agoraMs - Date.parse(atividade.em) <= 120_000 ? [...atividade.linhas].reverse().slice(0, 5) : []
   const sinal = viva?.sinal ? textoSinal(viva.sinal, agoraMs) : null
   // "Andar N pronto!": compara com o que estava na tela antes (nunca na primeira vez que abre).
   const antes = useRef(prontos)
@@ -98,7 +104,22 @@ export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, qua
         </div>
       </section>
 
-      {!!viva?.equipe?.length && (
+      {feed.length > 0 && (
+        <section className="cel-cartao cel-viva-feed" aria-label="Agora na obra">
+          <span className="cel-viva-sinal"><span className="cel-viva-ponto" aria-hidden="true" />Agora na obra · ao vivo</span>
+          <ul className="cel-viva-feed__lista" aria-label="Agora na obra, ao vivo">
+            {feed.map((l) => (
+              <li key={`${l.t}-${l.txt}-${l.arq ?? ''}`} className="cel-viva-feed__linha">
+                <span className="cel-viva-feed__ic" aria-hidden="true"><Icone nome={ICONE_ATIVIDADE[l.ic] ?? 'obra'} tamanho={14} /></span>
+                <span className="cel-viva-feed__txt"><span>{l.txt}</span>{l.arq && <small>{l.arq}</small>}</span>
+                <time>{hora(l.t)}</time>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!feed.length && !!viva?.equipe?.length && (
         <section className="cel-cartao cel-viva-equipe" aria-label="Equipe na obra agora">
           <span className="cel-rotulo">Equipe na obra agora</span>
           {viva.equipe.map((q) => (

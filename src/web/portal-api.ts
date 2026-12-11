@@ -86,7 +86,7 @@ export interface PortalApi {
   excluirConta(): Promise<Resp>
   sair(): void
   /** M33: o celular como controle remoto do notebook (estado, pedidos, fotos e as telas do projeto). */
-  celular?(): Promise<Resp<Record<string, unknown>>>
+  celular?(assistindo?: string): Promise<Resp<Record<string, unknown>>>
   pedirCelular?(tipo: string, obra_id: string | null, dados: object): Promise<Resp<{ id: string; obra_id: string }>>
   /** M96 partes 7 a 9: escolhas da nuvem atendidas direto pelo servidor. */
   nuvemCelular?(acao: Record<string, unknown>): Promise<Resp<{ ok: true }>>
@@ -267,7 +267,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     },
     sair() { if (lembrar) gravarSaida(null); guardar('') },
     ultimaSaida: () => (lembrar ? lerSaida() : null),
-    celular: () => servidor<Record<string, unknown>>('/portal/celular'),
+    celular: (assistindo) => servidor<Record<string, unknown>>('/portal/celular', assistindo ? { assistindo } : {}),
     pedirCelular: (tipo, obra_id, dados) => servidor<{ id: string; obra_id: string }>('/portal/celular/pedido', { tipo, ...(obra_id ? { obra_id } : {}), dados }),
     nuvemCelular: (acao) => servidor<{ ok: true }>('/portal/celular/nuvem', acao),
     fotoCelular: (imagem) => servidor<{ id: string }>('/portal/celular/referencia', { imagem }),

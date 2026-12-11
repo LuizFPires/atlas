@@ -19,7 +19,7 @@ const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/at
   '/celular/sinal', '/celular/resposta', '/celular/projeto', '/celular/referencia', '/status-obras/publicar',
   // Destravar pelo celular (Eduardo, 03/12/2026): o momento da obra (motivo, opções e botões) e o resumo do Testar a ideia.
   // Faltavam aqui desde 28/11: o processo principal barrava a chamada e o celular só mostrava "Tentar de novo".
-  '/celular/momento', '/celular/teste',
+  '/celular/momento', '/celular/atividade', '/celular/teste',
   // Travas recentes no admin (01/12/2026): as paradas do diário das obras.
   '/status-obras/travas', '/status-obras/consumo',
   // M41: avisos no celular do dono (a cota voltou, a obra parou, a obra ficou pronta).

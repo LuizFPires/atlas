@@ -11,7 +11,7 @@ import { obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, pedirPeloCelular, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -285,7 +285,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await comprarAppProntoPortal(ctx.portal, jwt, s('segmento'), s('conta_id')))
         // M33: o celular como controle remoto do notebook do dono.
         case '/portal/celular': {
-          const e = await estadoDoCelular(ctx.portal, ctx.celular, jwt)
+          const e = await estadoDoCelular(ctx.portal, ctx.celular, jwt, (b as Record<string, unknown>).assistindo)
           // M96 (tela 3): onde cada obra com a nuvem ligada está trabalhando (computador, nuvem ou ninguém).
           await fecharVencidos(ctx.deps, ctx.nuvem, ctx.githubApp, e.licenca_id).catch(() => {}) // código aberto: fecha sozinho dia 1º
           const lugares = await ondeTrabalham(ctx.nuvem, ctx.vez, e.licenca_id, ctx.deps.agora(), VEZ_VALIDA_MS).catch(() => [])
@@ -298,7 +298,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
             }
           }
           const nuvem = lugares.map((l) => { const { sumiu: _s, repo: _r, ...resto } = l as typeof l & { sumiu?: boolean; repo?: string }; void _s; void _r; return resto })
-          return json({ computador: e.computador, projetos: e.projetos, pedidos: e.pedidos, momentos: e.momentos, testes: e.testes, ...(nuvem.length ? { nuvem } : {}) })
+          return json({ computador: e.computador, projetos: e.projetos, pedidos: e.pedidos, momentos: e.momentos, testes: e.testes, atividades: e.atividades, ...(nuvem.length ? { nuvem } : {}) })
         }
         case '/portal/celular/pedido': {
           const r = await pedirPeloCelular(ctx.portal, ctx.celular, jwt, b as Record<string, unknown>)
@@ -508,6 +508,13 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
         return json(await resultadoDaConferencia(ctx.deps, ctx.nuvem!, ctx.githubApp, o, (b as Record<string, unknown>).limpo))
       }
+      // Luiz, 11/12/2026: as ações da obra na nuvem, ao vivo no celular do dono (pela obra do celular).
+      case '/nuvem/maquina/atividade': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        const linhas = (b as Record<string, unknown>).linhas
+        if (!ctx.celular || !o.obra_celular || !Array.isArray(linhas)) return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400)
+        return json(await guardarAtividade(ctx.deps, ctx.celular, o.licenca_id, o.obra_celular, linhas))
+      }
       case '/nuvem/maquina/vez/pegar':
       case '/nuvem/maquina/vez/bater':
       case '/nuvem/maquina/vez/soltar': {
@@ -530,6 +537,10 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       case '/celular/momento': {
         const o = b as Record<string, unknown>
         return json(await publicarMomento(ctx.deps, ctx.celular, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, obra_id: o.obra_id, momento: o.momento }))
+      }
+      case '/celular/atividade': {
+        const o = b as Record<string, unknown>
+        return json(await publicarAtividade(ctx.deps, ctx.celular, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, obra_id: o.obra_id, linhas: o.linhas }))
       }
       case '/celular/teste': {
         const o = b as Record<string, unknown>

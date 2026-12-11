@@ -44,7 +44,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:construcao:replanejar': { excecao: 'Mudar o plano antes de começar é da tela de aprovar do computador. Pelo celular a obra começa num toque só, sem essa tela; o dono muda o que quiser com a obra andando, em Pedir mudança.' }, 'atlas:capacidades:ler': { excecao: 'só mostra o que o sistema tem; pelo celular o dono pede o que falta em Pedir mudança' },
   'atlas:fila:estado': { mostra: 'momento da obra ("Na fila: começa sozinha quando…")' },
   'atlas:fila:mudar': { excecao: 'Mudar a ordem da fila compara várias obras lado a lado no Canteiro. As obras da fila começam sozinhas, uma depois da outra, sem precisar de ninguém.' },
-  'atlas:painel:ler': { mostra: 'status e momento' }, 'atlas:painel:pausar': { celular: ['pausar'] }, 'atlas:painel:continuar': { celular: ['continuar'] },
+  'atlas:painel:ler': { mostra: 'status e momento' }, 'atlas:painel:atividade': { mostra: 'atividade ao vivo da obra' }, 'atlas:painel:pausar': { celular: ['pausar'] }, 'atlas:painel:continuar': { celular: ['continuar'] },
   'atlas:painel:aprovar': { celular: ['aprovar_etapa'] }, 'atlas:painel:modo': { celular: ['modo'] }, 'atlas:painel:decidir': { celular: ['decidir'] },
   'atlas:painel:endereco': { interno: 'canteiro 3D local' },
   'atlas:painel:teste': { excecao: 'A versão de teste roda só dentro do notebook (127.0.0.1). Pelo celular a pessoa segue ("Pode seguir") e confere depois; pedir mudança continua aberto.' },

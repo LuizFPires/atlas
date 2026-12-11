@@ -4,7 +4,7 @@ import type { CanalNuvem, ObraNuvem } from './nuvem.ts'
 import type { CanalVez, Vez } from './vez.ts'
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
-import type { CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
+import type { AtividadeCelular, CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
 import type { AtividadeRep, ContatoRep, NegocioRep, Representante, AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
@@ -555,6 +555,7 @@ export function criarCanalCelularMemoria() {
   const projetos = new Map<string, ProjetoCelular>()
   const testes = new Map<string, TesteCelular>()
   const momentos = new Map<string, MomentoCelular>()
+  const atividades = new Map<string, { a: AtividadeCelular | null; ate: Date | null }>()
   const referencias = new Map<string, Referencia>()
   const copia = <T>(x: T): T => structuredClone(x)
   const canal: CanalCelular & { pedidos: Pedido[]; referencias: Map<string, Referencia> } = {
@@ -586,6 +587,9 @@ export function criarCanalCelularMemoria() {
     async contarReferencias(l) { return [...referencias.values()].filter((r) => r.licenca_id === l).length },
     async tirarReferencia(l, id) { const r = referencias.get(id); if (!r || r.licenca_id !== l) return null; referencias.delete(id); return r },
     async referenciaExiste(l, id) { return referencias.get(id)?.licenca_id === l },
+    async salvarAtividade(l, a) { const k = `${l}|${a.obra_id}`; const v = atividades.get(k); atividades.set(k, { a: copia(a), ate: v?.ate ?? null }); return v?.ate ?? null },
+    async assistir(l, o, ate) { const k = `${l}|${o}`; const v = atividades.get(k); atividades.set(k, { a: v?.a ?? null, ate }) },
+    async atividades(l) { return [...atividades.entries()].filter(([k, v]) => k.startsWith(`${l}|`) && v.a).map(([, v]) => copia(v.a!)) },
   }
   return canal
 }

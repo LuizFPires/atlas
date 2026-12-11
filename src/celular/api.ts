@@ -51,6 +51,26 @@ export interface EstadoCelular {
   momentos: Record<string, MomentoCelular>
   /** Tudo pelo celular: contas do notebook, login em andamento, chave pública para cifrar e a tampa (null = notebook antigo). */
   notebook?: NotebookCelular | null
+  /** Luiz, 11/12/2026: as últimas ações de cada obra, ao vivo (por id da obra). */
+  atividades?: Record<string, AtividadeObra>
+}
+export interface LinhaAtividadeCelular { t: string; ic: string; txt: string; arq?: string }
+export interface AtividadeObra { linhas: LinhaAtividadeCelular[]; em: string }
+const ICONES_ATIVIDADE = ['escrever', 'ler', 'procurar', 'testar', 'guardar', 'enviar', 'equipe', 'organizar', 'publicar', 'trabalhar']
+export function lerAtividades(v: unknown): Record<string, AtividadeObra> {
+  if (!Array.isArray(v)) return {}
+  const txt = (x: unknown, max: number) => typeof x === 'string' && x.length > 0 && x.length <= max
+  return Object.fromEntries(v.slice(0, 20).flatMap((a) => {
+    if (!a || typeof a !== 'object') return []
+    const o = a as Record<string, unknown>
+    if (!txt(o.obra_id, 64) || !txt(o.em, 40) || !Array.isArray(o.linhas)) return []
+    const linhas = o.linhas.slice(0, 8).flatMap((l) => {
+      const x = (l ?? {}) as Record<string, unknown>
+      if (!txt(x.t, 40) || !ICONES_ATIVIDADE.includes(String(x.ic)) || !txt(x.txt, 100) || (x.arq !== undefined && !txt(x.arq, 120))) return []
+      return [{ t: String(x.t), ic: String(x.ic), txt: String(x.txt), ...(x.arq !== undefined ? { arq: String(x.arq) } : {}) }]
+    })
+    return [[String(o.obra_id), { linhas, em: String(o.em) }]]
+  }))
 }
 export interface Visual { modo: 'prints' | 'marca' | 'sugere'; observacao: string; cores: string[]; referencias: string[] }
 
@@ -64,7 +84,8 @@ export interface ApiCelular {
   nome(): Promise<string>
   /** M31: o idioma da licença (inglês = o app do celular em inglês). Ausente = português. */
   idioma?(): Promise<Idioma>
-  estado(): Promise<EstadoCelular>
+  /** `assistindo`: a obra aberta na tela (o notebook manda a atividade ao vivo só nessa hora). */
+  estado(assistindo?: string): Promise<EstadoCelular>
   obras(): Promise<ObraStatus[]>
   pedir(tipo: TipoPedido, obraId: string | null, dados: object): Promise<{ id: string; obra_id: string }>
   foto(dataUrl: string): Promise<string>
@@ -94,6 +115,7 @@ export function lerEstado(d: Record<string, unknown>): EstadoCelular {
     computador: { ligado: c.ligado === true, visto_em: typeof c.visto_em === 'string' ? c.visto_em : null, ocupado: typeof c.ocupado === 'string' ? c.ocupado : null },
     projetos, pedidos,
     momentos: Object.fromEntries((Array.isArray(d.momentos) ? d.momentos : []).flatMap((x) => { const m = lerMomento(x); return m ? [m] : [] })),
+    atividades: lerAtividades(d.atividades),
     notebook: lerNotebook((Array.isArray(d.momentos) ? d.momentos : []).find((x) => x && typeof x === 'object' && (x as { obra_id?: unknown }).obra_id === ID_NOTEBOOK)),
     testes: Object.fromEntries((Array.isArray(d.testes) ? d.testes : []).flatMap((t) => { const id = t && typeof t === 'object' ? (t as { obra_id?: unknown }).obra_id : null; const r = lerResumoTeste(t); return typeof id === 'string' && r ? [[id, r]] : [] })),
     nuvem: Object.fromEntries((Array.isArray(d.nuvem) ? d.nuvem : []).flatMap((x) => {
@@ -149,9 +171,9 @@ export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
     sair: () => portal.sair(),
     async nome() { const r = await portal.eu(); return r.ok ? r.perfil.nome : '' },
     async idioma() { const r = await portal.eu(); return r.ok && r.perfil.idioma === 'en' ? 'en' : 'pt' },
-    async estado() {
+    async estado(assistindo) {
       if (!portal.celular) throw new Error('O Atlas no celular ainda não está disponível.')
-      const r = await portal.celular()
+      const r = await portal.celular(assistindo)
       if (!r.ok) throw falha(r)
       return lerEstado(r)
     },
@@ -199,12 +221,15 @@ export interface ApiCelularFixture extends ApiCelular {
   readonly pedidos: Array<{ tipo: TipoPedido; obra_id: string; dados: object }>
   readonly arquivosEnviados: Array<{ k: string; iv: string; c: string }>
   readonly acoesNuvem: Array<Record<string, unknown>>
+  /** As obras que a tela disse estar olhando (atividade ao vivo). */
+  readonly assistindo: string[]
   desligar(): void
   /** Testes: o notebook responde erro, com esta mensagem, aos pedidos deste tipo. */
   falharPedido(tipo: TipoPedido, mensagem: string): void
 }
 
-export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; projetos?: Projeto[]; idioma?: Idioma; nuvem?: Record<string, LugarDaObra> } = {}): ApiCelularFixture {
+export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; projetos?: Projeto[]; idioma?: Idioma; nuvem?: Record<string, LugarDaObra>; atividades?: Record<string, AtividadeObra> } = {}): ApiCelularFixture {
+  const assistindo: string[] = []
   let logado = opcoes.logado ?? true
   let ligado = opcoes.ligado ?? true
   const pedidos: Array<{ tipo: TipoPedido; obra_id: string; dados: object }> = []
@@ -260,15 +285,17 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     sair() { logado = false },
     async nome() { return 'Zé' },
     async idioma() { return opcoes.idioma ?? 'pt' },
-    async estado() {
+    async estado(olhando) {
+      if (olhando) assistindo.push(olhando)
       await andar()
       return { computador: { ligado, visto_em: new Date().toISOString(), ocupado: ligado && [...projetos.values()].some((p) => p.fase === 'desenhando') ? 'Desenhando as telas' : null }, projetos: [...projetos.values()].map((p) => structuredClone(p)),
         pedidos: pedidos.map((p, i) => ({ id: String(i + 1).padStart(32, '0'), tipo: p.tipo, obra_id: p.obra_id, estado: falhas.has(p.tipo) ? 'erro' as const : resultados.get(i)?.estado ?? 'pendente' as const, mensagem: falhas.get(p.tipo) ?? resultados.get(i)?.mensagem ?? '', criado_em: new Date().toISOString(), ...(p.tipo === 'mudanca' && typeof (p.dados as { texto?: unknown }).texto === 'string' && !ligado ? { texto: (p.dados as { texto: string }).texto } : {}) })),
-        momentos: Object.fromEntries(momentos), notebook: opcoes.notebook ?? null, ...(opcoes.nuvem ? { nuvem: structuredClone(opcoes.nuvem) } : {}),
+        momentos: Object.fromEntries(momentos), notebook: opcoes.notebook ?? null, ...(opcoes.nuvem ? { nuvem: structuredClone(opcoes.nuvem) } : {}), ...(opcoes.atividades ? { atividades: structuredClone(opcoes.atividades) } : {}),
         testes: Object.fromEntries((await Promise.all([...testar].map(async ([id, f]) => [id, await montarResumoTeste(f, id)] as const))).filter((x): x is [string, ResumoTesteCelular] => !!x[1])) }
     },
     async obras() { return structuredClone(obras) },
     acoesNuvem,
+    assistindo,
     async nuvem(a) { acoesNuvem.push(a) },
     async pedir(tipo, obraId, dados) {
       const obra_id = obraId ?? `c${String(pedidos.length).padStart(16, '0')}`

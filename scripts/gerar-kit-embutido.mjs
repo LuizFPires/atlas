@@ -35,6 +35,7 @@ export function sincronizarNuvem(raiz = RAIZ) {
   const { FERRAMENTAS_LINHA, FERRAMENTAS_NEGADAS, ARGS_SEM_CONFIG_DE_PROJETO } = req(path.join(raiz, 'app', 'adaptadores', 'construcao.cjs'))
   fs.writeFileSync(path.join(raiz, '.claude', 'hooks', 'nuvem-ferramentas.json'), JSON.stringify({ _gerado: 'scripts/gerar-kit-embutido.mjs a partir de app/adaptadores/construcao.cjs: não edite à mão', linha: FERRAMENTAS_LINHA, negadas: FERRAMENTAS_NEGADAS, semConfig: ARGS_SEM_CONFIG_DE_PROJETO }, null, 1) + '\n')
   fs.copyFileSync(path.join(raiz, 'app', 'adaptadores', 'estado-obra.cjs'), path.join(raiz, '.claude', 'hooks', 'estado-obra.cjs'))
+  fs.copyFileSync(path.join(raiz, 'app', 'adaptadores', 'atividade-obra.cjs'), path.join(raiz, '.claude', 'hooks', 'atividade-obra.cjs'))
 }
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
