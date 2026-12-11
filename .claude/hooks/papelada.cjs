@@ -47,7 +47,19 @@ const mesmaPasta = (a, b) => {
 const fim = (t, n = 600) => String(t || '').trim().slice(-n)
 
 /** Deixa o GitHub da obra pronto. { estado: 'pronta' | 'nome-repetido' | 'parou' | 'falhou', … } */
+// A escolha do dono para o nome do cofre fica gravada na obra (Luiz, 10/12/2026: a linha recomeçava, rodava a papelada sem
+// --nome e perguntava de novo). O Atlas grava ao clicar na opção; o --nome também grava.
+const ARQ_ESCOLHA = ['.atlas', 'nome-do-cofre.json']
+function escolhaGravada(cwd) {
+  try { const j = JSON.parse(fs.readFileSync(path.join(cwd, ...ARQ_ESCOLHA), 'utf8')); return typeof j.nome === 'string' && j.nome.trim() ? j.nome.slice(0, 100) : null } catch { return null }
+}
+function gravarEscolha(cwd, nome) {
+  try { fs.mkdirSync(path.join(cwd, ARQ_ESCOLHA[0]), { recursive: true }); fs.writeFileSync(path.join(cwd, ...ARQ_ESCOLHA), JSON.stringify({ nome: String(nome).slice(0, 100) }) + '\n') } catch { /* melhor esforço */ }
+}
+
 function preparar(cwd, { rodar = rodarDeVerdade, nome = null } = {}) {
+  if (nome) gravarEscolha(cwd, nome)
+  else nome = escolhaGravada(cwd)
   const r = (cmd, ...args) => rodar(cmd, args, cwd)
   const falhou = (passo, x) => ({ estado: 'falhou', passo, saida: fim(x && x.saida) })
   if (!r('git', '--version').ok) return { estado: 'parou', motivo: 'falta-git' }

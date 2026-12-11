@@ -829,7 +829,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     if (!s.prototipo || s.plano) return
     const fase: FaseProjeto = s.marca ? 'pronto_para_construir' : 'telas_prontas'
     if (projetosPublicados.get(pasta) === fase) return
-    const o = ligadas[pasta] ?? { pasta, nome: pasta.replace(/-/g, ' '), doNotebook: true }
+    // O nome como a pessoa escreveu (Luiz, 10/12/2026: aparecia "talkin" no celular).
+    const o = { ...(ligadas[pasta] ?? { pasta, doNotebook: true }), nome: s.nome || ligadas[pasta]?.nome || pasta.replace(/-/g, ' ') }
     lembrar(pasta, o)
     await publicarTelas(pasta, o, fase)
     projetosPublicados.set(pasta, fase)
@@ -981,7 +982,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
             : m.nivel === 'esperando' ? `${m.titulo} Você não precisa fazer nada.`
               : m.titulo
       obras.push({
-        id, nome: (lig?.nome ?? pasta.replace(/-/g, ' ')).slice(0, 80),
+        id, nome: ((p.obras.situacao ? (await p.obras.situacao(pasta).catch(() => null))?.nome : undefined) || lig?.nome || pasta.replace(/-/g, ' ')).slice(0, 80),
         etapa_atual: { numero: e.etapa?.n ?? e.etapas.length, rotulo: (e.etapa?.nome ?? 'Tudo pronto').slice(0, 80) },
         total_etapas: e.etapas.length, percentual: Math.max(0, Math.min(100, Math.floor(e.pct * 100 + 1e-6) / 100)), estado, ativa_agora: ativa,
         ultima_noticia: noticia.slice(0, 200), quando: new Date().toISOString(),

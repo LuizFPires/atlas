@@ -1358,3 +1358,15 @@ tela: Publicar agora
 - [x] 2. O endereço de teste da linha só é usado se ainda estiver ligado; desligado, cai no endereço local acima
 
 Notas: Luiz, 10/12/2026 19h52 (mudança de design do FIO): "Quando eu clico em ver como ficou, abre essa tela branca na web. Isso tá muito ruim ainda". Causa: o sistema pede /assets/... a partir da raiz, o que não existe quando a página é aberta como arquivo. O endereço local só escuta neste computador, só lê de dentro de <obra>/dist e é desligado quando o Atlas fecha.
+
+## Milestone 122 — Consertos do Talkin: cofre escolhido, nome da obra, prazo único, Testar igual ao canvas, Nova obra
+peso: 1
+spec: SPEC.md
+tela: Painel, Protótipo, Canteiro
+- [x] 1. Nome do cofre escolhido pelo dono ("Chamar de talkin-app") fica gravado na obra (.atlas/nome-do-cofre.json) e a papelada usa sem perguntar de novo, mesmo quando a linha recomeça
+- [x] 2. O nome da obra aparece como a pessoa escreveu (marca ou começo da obra), no computador e no celular; a pasta não vira nome
+- [x] 3. O prazo do painel antes do 1º avanço é a mesma conta e o mesmo jeito de dizer da tela do plano ("≈ N h de trabalho"), não "Cerca de N dias"
+- [x] 4. "Testar" (Usando o sistema) mostra a tela igual ao canvas: o estilo de :root, html e body da tela passa a valer dentro dela
+- [x] 5. O "+ Nova obra" do alto do Canteiro abre a mesma tela do "+ Nova obra" do menu
+
+Notas: Luiz, 10/12/2026 20h57 a 21h07 (obra Talkin): "O Atlas propôs a solução, eu indiquei qual que é o nome que eu queria, e ele voltou a dar problema"; "As letras do nome da obra que o usuário dá tem que ser mantida"; "A estimativa de tempo na tela anterior era de 9 horas. Agora aqui está marcando 2 dias… O usuário precisa ter certeza, não dúvida"; "OLHA A DIFERENÇA DE TELAS!!"; "o botão superior direito (+ nova obra) deve levar para a tela do começar do zero assim como … no menu lateral". Para a obra Talkin que já parou: depois de atualizar, tocar de novo em "Chamar de talkin-app".

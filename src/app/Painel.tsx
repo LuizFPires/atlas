@@ -1,3 +1,4 @@
+import { textoHoras } from './Aprovar'
 import { mensagemPolitica } from './ponte-politica'
 import { motivoDoTravamento } from './motivo-travou'
 import { textoAvanco } from './avanco'
@@ -102,9 +103,11 @@ export const recadoDoErroPainel = (e: unknown) => {
  * Luiz, 08/12/2026: antes do 1º avanço medido, o prazo mostra a previsão que o plano já tinha na tela "Pronto para a obra"
  * (mesma conta de previsaoPorEtapas, em app/adaptadores/construcao.cjs), em vez de "Calculando…".
  */
+// Luiz, 10/12/2026 21h04: a tela do plano dizia "≈ 9 h" e o painel "Cerca de 2 dias". Agora é a MESMA conta da tela do plano
+// (previsaoPorEtapas + duracaoPrevista: minutos por etapa conforme o plano do Claude) e o MESMO jeito de dizer (textoHoras).
+const MIN_POR_ETAPA = { max: 45, pro: 90 } as const
 export function previsaoDoPlano(etapas: number, plano: 'pro' | 'max'): string {
-  const dias = Math.max(1, Math.ceil(etapas / (plano === 'max' ? 8 : 4)))
-  return dias === 1 ? 'Cerca de 1 dia' : `Cerca de ${dias} dias`
+  return textoHoras(Math.max(1, Math.round((Math.max(1, etapas) * MIN_POR_ETAPA[plano]) / 60)))
 }
 
 export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {

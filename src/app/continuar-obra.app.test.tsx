@@ -64,3 +64,13 @@ test('voltou ao visual pela faixa: dá para seguir sem mudar o visual', async ()
   await userEvent.click(await screen.findByRole('button', { name: 'Manter o visual de agora e seguir →' }))
   expect(await screen.findByRole('button', { name: /3 · O nome/i })).toHaveAttribute('aria-current', 'step')
 })
+
+// Luiz (10/12/2026 20h57): o "+ Nova obra" do alto do Canteiro leva à MESMA tela do "+ Nova obra" do menu ("Começar do zero").
+test('o botão Nova obra do Canteiro abre a mesma tela do menu, com "Começar do zero"', async () => {
+  montar({ 'agenda-do-ze': { estilo: true, prototipo: false, marca: false, plano: false } })
+  await userEvent.click(await screen.findByRole('link', { name: 'Canteiro de obras' }))
+  await screen.findByRole('article', { name: /^Agenda do ze/ })
+  await userEvent.click(screen.getByRole('button', { name: 'Nova obra' }))
+  expect(await screen.findByRole('button', { name: /Começar do zero/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Nova obra' })).toHaveAttribute('aria-current', 'page')
+})

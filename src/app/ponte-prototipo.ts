@@ -118,6 +118,28 @@ const DOC = 'about:srcdoc'
 
 /** Qualquer href que não seja âncora interna (#...) vira "#": o protótipo nunca navega para fora de si. Depois, todo link que não
  *  leva a uma tela que existe (inclusive "#") vai para o aviso "ainda não foi desenhada" (Luiz, 23/11/2026: botão que não faz nada). */
+/**
+ * Luiz, 10/12/2026 (Talkin): cada tela vai num shadow root, onde :root, html e body não existem. O estilo que a tela dava a eles
+ * passa a valer no :host (variáveis) e num "corpo" (a tag <body> vira <div class="atlas-corpo">), igual ao canvas.
+ */
+export function paraSombra(html: string): string {
+  const css = (t: string) => t
+    .replace(/:root\b/g, ':host')
+    .replace(/(^|[\s,{}>~+(])html(?=[\s,{:.#[>~+)])/g, '$1:host')
+    .replace(/(^|[\s,{}>~+(]):host\s*,\s*body(?=[\s{])/g, '$1:host,.atlas-corpo')
+    .replace(/(^|[\s,{}>~+(])body(?=[\s,{:.#[>~+)])/g, '$1.atlas-corpo')
+  let h = html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (_t, a: string, b: string, c: string) => a + css(b) + c)
+  const corpo = /<body\b([^>]*)>/i.exec(h)
+  if (corpo) {
+    const attrs = corpo[1]
+    const cls = /\sclass\s*=\s*("([^"]*)"|'([^']*)')/i.exec(attrs)
+    const resto = attrs.replace(/\sclass\s*=\s*("[^"]*"|'[^']*')/i, '')
+    const classes = ['atlas-corpo', ...(cls ? (cls[2] ?? cls[3] ?? '').split(/\s+/).filter(Boolean) : [])].join(' ')
+    h = h.replace(corpo[0], `<div class="${classes}"${resto}>`).replace(/<\/body\s*>/i, '</div>')
+  }
+  return h.replace(/<!doctype[^>]*>/gi, '').replace(/<\/?(html|head)\b[^>]*>/gi, '')
+}
+
 function soLinksInternos(html: string, ids: Set<string>): string {
   return html
     .replace(/(\shref\s*=\s*)(?:"(?!#)[^"]*"|'(?!#)[^']*'|(?!["'#])[^\s>]+)/gi, '$1"#"')
@@ -165,7 +187,7 @@ export function montarNavegavel(telas: TelaDesenhada[], inicial: string, o: { re
   const estilo = `<style>html,body{margin:0;padding:0}section{display:none;min-height:100vh}section:target{display:block}body:not(:has(section:target)) #tela-${abre}{display:block}</style>`
   const secoes = telas
     .filter((t) => ids.includes(t.id))
-    .map((t) => `<section id="tela-${t.id}"><template shadowrootmode="open">${o.realce ? REALCE : ''}${soLinksInternos(t.html, new Set(ids))}</template></section>`)
+    .map((t) => `<section id="tela-${t.id}"><template shadowrootmode="open"><style>:host{display:block}.atlas-corpo{min-height:100vh}</style>${o.realce ? REALCE : ''}${soLinksInternos(paraSombra(t.html), new Set(ids))}</template></section>`)
     .join('') + TELA_FALTA(abre)
   const csp = o.avisar ? `${CSP}; script-src 'nonce-${o.avisar}'` : CSP
   const aviso = o.avisar ? AVISO_TELA(o.avisar, ids, abre) : ''
