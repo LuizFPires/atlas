@@ -142,3 +142,12 @@ test('a pergunta do nome repetido vira botões na tela do Atlas (o leitor de op�
   assert.equal(ops[0].recomendada, true)
   assert.equal(ops[1].rotulo, 'Chamar de barbearia-app')
 })
+
+// Luiz (10/12/2026 21h07, obra Talkin): escolheu "talkin-app", a linha recomeçou, rodou a papelada sem --nome e perguntou de novo.
+test('a escolha do nome do cofre fica gravada na obra e vale mesmo quando a papelada roda de novo sem --nome', () => {
+  const d = pasta()
+  fs.mkdirSync(path.join(d, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(d, '.atlas', 'nome-do-cofre.json'), JSON.stringify({ nome: 'barbearia-3' }))
+  const m = maquina(NOVA)
+  assert.equal(preparar(d, { rodar: m.rodar }).repo, 'joana/barbearia-3')
+})

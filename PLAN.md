@@ -1349,3 +1349,15 @@ tela: Ocorrência
 - [x] 6. Paradas de outros serviços: cada passo ganha o botão do site que ele manda abrir (lista fixa em links-do-passo.ts; o texto só diz qual site)
 
 Notas: Luiz, 10/12/2026 16h54 e 16h58 (parada do Asaas do Eduardo): "seria bom se tivesse o link de cada tarefa" e "entregar tudo muito mastigado… abrisse ali o dashboard, as páginas web, na tela ao lado". Protótipo aprovado às 16h59. DECISÕES MINHAS (para o Luiz conferir): (a) as variáveis vão só para Production da Vercel e valem a partir do próximo deploy da obra; (b) o endereço do aviso vem do no-ar.json da obra ou, se ainda não está no ar, de um https://<nome>.vercel.app escrito na parada; (c) nas paradas de outros serviços o botão do site ainda abre no navegador do computador (abrir ao lado fica para quando o Atlas tiver o guia daquele site); (d) no celular a parada mostra os 3 passos e o campo, mas "usar a conta já ligada" por enquanto é só no computador.
+
+## Milestone 122 — Consertos do Talkin: cofre escolhido, nome da obra, prazo único, Testar igual ao canvas, Nova obra
+peso: 1
+spec: SPEC.md
+tela: Painel, Protótipo, Canteiro
+- [x] 1. Nome do cofre escolhido pelo dono ("Chamar de talkin-app") fica gravado na obra (.atlas/nome-do-cofre.json) e a papelada usa sem perguntar de novo, mesmo quando a linha recomeça
+- [x] 2. O nome da obra aparece como a pessoa escreveu (marca ou começo da obra), no computador e no celular; a pasta não vira nome
+- [x] 3. O prazo do painel antes do 1º avanço é a mesma conta e o mesmo jeito de dizer da tela do plano ("≈ N h de trabalho"), não "Cerca de N dias"
+- [x] 4. "Testar" (Usando o sistema) mostra a tela igual ao canvas: o estilo de :root, html e body da tela passa a valer dentro dela
+- [x] 5. O "+ Nova obra" do alto do Canteiro abre a mesma tela do "+ Nova obra" do menu
+
+Notas: Luiz, 10/12/2026 20h57 a 21h07 (obra Talkin): "O Atlas propôs a solução, eu indiquei qual que é o nome que eu queria, e ele voltou a dar problema"; "As letras do nome da obra que o usuário dá tem que ser mantida"; "A estimativa de tempo na tela anterior era de 9 horas. Agora aqui está marcando 2 dias… O usuário precisa ter certeza, não dúvida"; "OLHA A DIFERENÇA DE TELAS!!"; "o botão superior direito (+ nova obra) deve levar para a tela do começar do zero assim como … no menu lateral". Para a obra Talkin que já parou: depois de atualizar, tocar de novo em "Chamar de talkin-app".

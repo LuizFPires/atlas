@@ -271,6 +271,17 @@ test('decidir: religa a linha com a opção escolhida (só uma das opções ofer
   assert.ok(diario.ler(path.join(raiz, 'obra')).some((e) => /Você escolheu: Corrigir e revisar de novo/.test(e.texto)))
 })
 
+// Luiz (10/12/2026 21h07, obra Talkin): a escolha do nome do cofre tem que valer na hora, sem depender de a linha lembrar.
+test('decidir "Chamar de talkin-app": grava a escolha do cofre na obra (a papelada usa sem perguntar de novo)', async () => {
+  const vigia = { estado: () => ({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: [{ rotulo: 'Chamar de talkin-app', explica: '', recomendada: false }] }), zerar: () => {} }
+  const { raiz, c, painel } = montar({ vigia })
+  await c.iniciar('obra', 'Talkin', 'automatico', ETAPAS)
+  c.linha.parar('obra'); await new Promise((r) => setTimeout(r, 20))
+  await painel.decidir('obra', 'Chamar de talkin-app')
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'nome-do-cofre.json'), 'utf8')), { nome: 'talkin-app' })
+  c.linha.parar('obra')
+})
+
 test('painel: desempenho fixa o orçamento quando a 1ª etapa é entregue e depois usa o guardado', async () => {
   const { registrarConsumo } = require('./retrato-obra.cjs')
   const { raiz, c, painel } = montar({ plano: () => 'max' })
