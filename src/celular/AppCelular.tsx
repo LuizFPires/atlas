@@ -16,6 +16,7 @@ import { textoAvanco } from '../app/avanco'
 import { ambienteDoNavegador, desligarAvisos, ligarAvisos, situacaoDosAvisos, type SituacaoAvisos } from './avisos'
 import { semFaceId, type FaceId } from './faceid'
 import { ObraViva } from './ObraViva'
+import { vigiarVersaoNova } from './versao-nova'
 import { CartaoTestar, TelaTestar } from './TestarCelular'
 import { PlanoCelular } from './PlanoCelular'
 import { CartaoMomento, FolhaAjuda, precisaAgir } from './MomentoCelular'
@@ -732,6 +733,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     document.addEventListener('visibilitychange', mudou)
     return () => document.removeEventListener('visibilitychange', mudou)
   }, [recarregar])
+  // Luiz (11/12/2026, 09h53): voltou ao app e saiu versão nova (mesmo depois de pouco tempo fora)? Recarrega na versão nova.
+  useEffect(() => vigiarVersaoNova(), [])
   const [tela, setTela] = useState<Tela>(!api.logado() ? 'entrar' : faceId.ligado() && !faceId.destravado() ? 'faceid-abrir' : 'obras')
   const [estado, setEstado] = useState<EstadoCelular | null>(null)
   const [obras, setObras] = useState<ObraStatus[]>([])

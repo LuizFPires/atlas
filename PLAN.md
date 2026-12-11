@@ -1444,3 +1444,15 @@ tela: Celular
 - [x] 5. Leve: só animações de deslizar e acender, o relógio para com o app em segundo plano e nada se mexe para quem pediu menos movimento; notebook antigo (sem os dados ao vivo) mostra o anel, o andar atual e a última notícia
 
 Notas: Luiz, 11/12/2026 09h09: "seria bem legal se tivéssemos mais dinâmica para o usuário ver que a obra está andando"; pediu "algo premium, mas sem deixar o app lento"; aprovou o protótipo "B com C" às 09h26. O notebook manda os dados ao vivo dentro do momento da obra (sem mudança no servidor).
+
+## Milestone 129 — Atualizar ao abrir: o Atlas abre sempre na versão mais nova
+peso: 1
+spec: SPEC.md
+tela: Abertura do Atlas, Celular
+- [x] 1. Ao abrir pelo ícone, o Atlas confere a versão nova; já baixada, instala na hora e reabre; senão baixa mostrando a janelinha "Atualizando o Atlas" com a barra e então instala e reabre. Várias versões pendentes = baixa só a mais nova (cada uma traz as anteriores)
+- [x] 2. Sem resposta do servidor em 5 s (sem internet) ou sem versão nova: abre normal, sem janelinha
+- [x] 3. Download passou de 1 minuto: "Internet não está boa." e o botão "Abrir sem atualizar por enquanto" (o X da janelinha faz o mesmo); a versão nova instala ao fechar ou no "Atualizar agora"
+- [x] 4. Com o Atlas já aberto continua a faixa "Atualizar agora"
+- [x] 5. Celular: ao voltar para o app, se saiu versão nova, recarrega na versão nova
+
+Notas: Luiz, 11/12/2026 09h53: "Usuário clicou para abrir, o Atlas verifica se tem atualização, atualiza e depois abre o app. … Se o usuário já estiver logado, aí aparece o botão de 'atualizar agora' como já existe." Frase do botão: Luiz, 09h56. DECISÃO MINHA (para o Luiz conferir): espera de 5 s para saber se há versão nova e de 1 minuto até oferecer abrir sem atualizar.
