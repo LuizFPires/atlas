@@ -326,3 +326,18 @@
 .at-pn__gaveta-junto div { display: flex; flex-wrap: wrap; gap: 6px; }
 .at-pn__gaveta-junto button { all: unset; cursor: pointer; font-size: 13px; padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.06); color: var(--text); }
 .at-pn__gaveta-junto button:hover, .at-pn__gaveta-junto button:focus-visible { background: rgba(198,241,53,.16); color: var(--lime); }
+/* Luiz, 11/12/2026 14h24: monitor ao vivo da obra (o mesmo feed do celular). Só deslizar e acender. */
+.at-mon { gap: 10px; padding: 18px 20px; }
+.at-mon__rot { display: inline-flex; align-items: center; gap: 8px; font: 500 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .14em; color: var(--lime-txt, var(--lime)); }
+.at-mon__ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); animation: at-mon-pisca 1.4s ease-in-out infinite; }
+@keyframes at-mon-pisca { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
+.at-mon__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.at-mon__linha { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--card-b); animation: at-mon-entra .45s ease-out; }
+.at-mon__linha:last-child { border-bottom: 0; }
+.at-mon__linha:not(:first-child) { opacity: .7; }
+.at-mon__ic { flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--soft, rgba(200, 240, 60, .1)); color: var(--lime-txt, var(--lime)); display: flex; align-items: center; justify-content: center; }
+.at-mon__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.35; }
+.at-mon__txt small { font: 500 12px 'Geist Mono', ui-monospace, monospace; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-mon__linha time { flex: none; font: 500 11px 'Geist Mono', ui-monospace, monospace; color: var(--mute2, var(--mute)); margin-top: 2px; }
+@keyframes at-mon-entra { from { opacity: 0; transform: translateY(-8px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .at-mon__ponto, .at-mon__linha { animation: none; } }
