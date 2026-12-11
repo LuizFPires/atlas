@@ -5949,5 +5949,14 @@
 "Esqueci minha senha": "Forgot my password",
 ": chega um código de 6 números no seu e-mail para criar outra.": ": a 6-digit code arrives in your e-mail to create a new one.",
 "você ainda não criou. No": "you haven't created one yet. In",
-", digite o login acima e use o código de 6 números que chega no seu e-mail para criar a sua senha.": ", type the login above and use the 6-digit code that arrives in your e-mail to create your password."
+", digite o login acima e use o código de 6 números que chega no seu e-mail para criar a sua senha.": ", type the login above and use the 6-digit code that arrives in your e-mail to create your password.",
+"Mais opções da obra": "More project options",
+"Pausar a obra": "Pause the project",
+"Só se precisar: para guardar a cota do Claude ou os minutos do GitHub, ou liberar o notebook. A obra termina o passo e para. Volta quando você tocar em Continuar.": "Only if you need to: to save your Claude quota or GitHub minutes, or to free up the laptop. The project finishes its step and stops. It resumes when you tap Continue.",
+"Pedido na lista da obra. A obra segue sem parar. {0}": "Request added to the project list. The project keeps going without stopping. {0}",
+"O notebook recebe em até 20 segundos.": "The laptop gets it within 20 seconds.",
+"O notebook recebe assim que ligar.": "The laptop gets it as soon as it turns on.",
+"Ex.: quero que o relatório saia também em PDF": "E.g.: I want the report in PDF too",
+"Fale ou escreva. A mudança entra na lista da obra e a obra segue sem parar.": "Speak or type. The change goes on the project list and the project keeps going.",
+"Mandar para a obra": "Send to the project"
 }

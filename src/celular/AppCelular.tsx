@@ -2,7 +2,11 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
+<<<<<<< HEAD
 import { CartaoUsar } from './UsarCelular'
+=======
+import { FolhaPedirMudanca, MenuDaObra } from './FolhasDaObra'
+>>>>>>> origin/main
 import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
 import { CartaoNuvem, JeitoNaConta, rotuloDoLugar, type AcaoNuvem } from './NuvemCelular'
 import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
@@ -571,6 +575,8 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
   const aviso = avisoDoPedido(pedido, obra)
   const [contas, setContas] = useState(false)
   const [indo, setIndo] = useState(false)
+  const [folha, setFolha] = useState<'menu' | 'mudanca' | null>(null)
+  const [recadoMudanca, setRecadoMudanca] = useState('')
   const pausada = obra?.estado === 'pausada'
   const pronta = obra?.estado === 'pronta'
   const faseNoAr = momento?.noar?.fase
@@ -586,6 +592,7 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
         <Voltar onClick={onVoltar} rotulo="Voltar para Minhas obras" />
         <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}><span className="cel-forte" style={{ fontSize: 17 }}>{nome}</span>
           <span className="cel-sub"><span className={`cel-ponto ${pausada ? 'cel-ponto--off' : 'cel-ponto--vivo'}`} />{!obra ? 'Começando a obra no notebook' : pausada ? 'Parada' : obra.estado === 'pronta' ? 'Pronta' : rotuloDoLugar(nuvem, !ligado ? notebookDesligado(vistoEm) : obra.ativa_agora ? 'Construindo agora no notebook' : 'Em andamento no notebook')}</span></span>
+        {obra && !pausada && obra.estado !== 'pronta' && <button type="button" className="cel-mais" aria-label="Mais opções da obra" onClick={() => setFolha('menu')}><Icone nome="pontos" /></button>}
       </header>
       <div className="cel-corpo cel-obra">
         {/* Luiz, 11/12/2026 09h26 (protótipo "B com C"): anel de avanço, equipe trabalhando agora e a linha do tempo dos andares. */}
@@ -615,10 +622,13 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
       </div>
       <footer className="cel-rodape">
         {aviso && <p role={aviso.erro ? 'alert' : 'status'} className={`cel-sub${aviso.erro ? ' cel-erro' : ''}`} style={{ lineHeight: 1.45, margin: '0 0 8px' }}>{aviso.texto}</p>}
+        {recadoMudanca && <p role="status" className="cel-sub" style={{ lineHeight: 1.45, margin: '0 0 8px' }}>{recadoMudanca}</p>}
         {pausada
           ? <button type="button" className="cel-botao" disabled={indo || !obra} onClick={() => agir(onContinuar)}>Continuar a obra</button>
-          : <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !obra || obra.estado === 'pronta'} onClick={() => agir(onPausar)}>Pausar</button>}
+          : <button type="button" className="cel-botao" disabled={!obra || !pedir} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><Icone nome="microfone" />Pedir mudança</button>}
       </footer>
+      {folha === 'menu' && <MenuDaObra podePausar={!indo && !!obra && obra.estado !== 'pronta'} onPausar={() => void agir(onPausar)} onFechar={() => setFolha(null)} />}
+      {folha === 'mudanca' && pedir && <FolhaPedirMudanca ligado={ligado} pedir={(texto) => pedir('mudanca', { etapa: 'entender', texto })} onEnviado={setRecadoMudanca} onFechar={() => setFolha(null)} />}
     </main>
   )
 }

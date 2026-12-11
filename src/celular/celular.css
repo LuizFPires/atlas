@@ -428,6 +428,7 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-viva-feed__linha time { flex: none; font: 500 11px 'Geist Mono', ui-monospace, monospace; color: var(--mute2); margin-top: 2px; }
 @keyframes cel-viva-entra { from { opacity: 0; transform: translateY(-8px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .cel-viva-feed__linha { animation: none; } }
+<<<<<<< HEAD
 /* Luiz, 11/12/2026 18h16 (protótipo aprovado): usar a obra pronta. */
 .cel-usar { border-color: var(--lime); gap: 10px; }
 .cel-usar a.cel-botao { text-decoration: none; }
@@ -440,3 +441,16 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-usar__linha { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .cel-usar__linha b { font: 600 15px 'Geist Mono', monospace; word-break: break-all; }
 .cel-usar__txt { display: block; margin: 0; line-height: 1.5; }
+=======
+
+/* Luiz, 11/12/2026 17h59 (protótipo aprovado): o ⋯ da obra e a gaveta de pedir mudança. */
+.cel-folha__in--curta { height: auto; max-height: 88%; gap: 12px; }
+.cel-mais { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--cardB); background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer; flex: none; }
+.cel-menu__item { flex-direction: row; align-items: flex-start; gap: 12px; text-align: left; color: inherit; font-family: inherit; cursor: pointer; }
+.cel-menu__item:disabled { opacity: .5; cursor: default; }
+.cel-menu__txt { display: flex; flex-direction: column; gap: 4px; }
+.cel-pm__campo { display: flex; gap: 8px; align-items: flex-start; }
+.cel-pm__texto { flex: 1; min-width: 0; min-height: 110px; border-radius: 14px; border: 1px solid var(--cardB); background: var(--input); color: var(--text); padding: 14px; font: 400 16px 'Geist', sans-serif; resize: none; }
+.cel-pm__mic { width: 48px; height: 48px; border-radius: 24px; border: 0; background: var(--soft); color: var(--lime); display: grid; place-items: center; cursor: pointer; flex: none; }
+.cel-pm__mic--on { background: var(--lime); color: var(--onLime); }
+>>>>>>> origin/main

@@ -1550,6 +1550,15 @@ tela: Obra
 
 Notas: Luiz, 11/12/2026 16h46 ("Quero sim"): o celular mostrava o talkin em "Etapa 6 · 50%" enquanto a nuvem já estava no andar 9. Quando o notebook liga, ele volta a ser quem publica o status.
 
+## Milestone 141 — Celular: "Pedir mudança" no rodapé da obra e o "Pausar" no ⋯
+peso: 1
+spec: SPEC.md
+tela: Obra
+- [x] 1. O botão grande do rodapé da obra é "Pedir mudança": a gaveta pergunta o que mudar (fala ou escrita) e manda para a lista da obra sem pará-la, também durante a construção
+- [x] 2. O "Pausar" sai do rodapé e mora no ⋯ do topo ("Mais opções da obra"), com a frase de quando usar; obra pausada continua com "Continuar a obra" no rodapé
+
+Notas: Luiz, 11/12/2026 17h57: "Na minha cabeça o usuário sempre vai querer o sistema dele em desenvolvimento… qual a razão lógica para esse botão existir?". Protótipo aprovado às 17h59 ("Pode"). No computador nada muda: o "Pausar obra" já é um link discreto e "Pedir mudança" já é aba. DECISÃO MINHA (para o Luiz conferir): o "Ver o diário da obra" do protótipo ficou fora do ⋯, porque o celular ainda não tem o diário.
+
 ## Milestone 143 — Celular: obra pronta é para usar (colocar no ar, abrir, instalar no celular)
 peso: 1
 spec: SPEC.md
