@@ -353,7 +353,7 @@ test('Ajuda pelo celular: obra ainda no protótipo (sem plano), não oferece "Po
 })
 
 describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste, repetir)', () => {
-  async function completo(fila: PedidoRemoto[][] = []) {
+  async function completo(fila: PedidoRemoto[][] = [], { lista = false } = {}) {
     const m = montar(fila)
     const momentos: Array<{ obra: string; m: MomentoCelular }> = []
     const notebooks: NotebookCelular[] = []
@@ -365,6 +365,8 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     const travas = criarTravasFixture()
     const noAr = criarNoArFixture({ passoMs: 1 })
     const posobra = criarPosObraFixture()
+    // Os testes antigos são do caminho "o Atlas explica e você dá o OK"; a lista de pedidos (10/12/2026) tem os seus.
+    if (!lista) for (const k of ['listaPedidos', 'adicionarPedido', 'verPedido', 'aprovarPedido', 'ajustarPedido', 'tirarPedido', 'implementarAprovados']) delete (posobra as unknown as Record<string, unknown>)[k]
     const licenca = criarLicencaFixture()
     const tampa = { ajustada: vi.fn(async () => false), ajustar: vi.fn(async () => ({ ok: true as const })) }
     const par = await criarChaveDoNotebook()
@@ -561,6 +563,47 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     const descartar = vi.spyOn(t.posobra, 'descartarGuardado')
     await t.ex.batida(); await t.ex.ocioso()
     expect(descartar).toHaveBeenCalled()
+  })
+
+  // Lista de pedidos (Luiz, 10/12/2026 20h45): o pedido do celular entra na lista; o celular vê, aprova, ajusta, tira e implementa.
+  test('lista de pedidos pelo celular: pedir entra na lista, ver põe o desenho no visor, aprovar e implementar', async () => {
+    const fila = [[ped(1, 'mudanca', { etapa: 'entender', texto: 'Logo no Entrar' })]]
+    const t = await completo(fila, { lista: true })
+    t.pontes.painel.simular.concluirObra()
+    const entender = vi.spyOn(t.posobra, 'entender')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(entender).not.toHaveBeenCalled()
+    let lista = t.momentos.at(-1)!.m.mudanca!.lista!
+    expect(lista).toHaveLength(1)
+    expect(lista[0]).toMatchObject({ titulo: 'Logo no Entrar', estado: expect.stringMatching(/fila|desenhando/) })
+    await t.posobra.listaPedidos!(t.pasta); await t.posobra.listaPedidos!(t.pasta) // o fixture anda: fila → desenhando → pronto
+    const id = lista[0].id
+    fila.push([ped(2, 'mudanca', { etapa: 'lista_ver', id })], [ped(3, 'mudanca', { etapa: 'lista_aprovar', id })], [ped(4, 'mudanca', { etapa: 'lista_implementar' })])
+    const projeto = vi.spyOn(t.canal, 'projeto')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(projeto).toHaveBeenCalled()
+    expect(t.momentos.at(-1)!.m.mudanca!.listaNoVisor).toBe(id)
+    await t.ex.batida(); await t.ex.ocioso()
+    lista = t.momentos.at(-1)!.m.mudanca!.lista!
+    expect(lista[0].estado).toBe('aprovado')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.posobra.executados).toHaveLength(1)
+    expect(t.momentos.at(-1)!.m.mudanca!.lista).toEqual([])
+  })
+
+  test('lista pelo celular: pedir ajuste volta para a fila e tirar some com o pedido', async () => {
+    const fila = [[ped(1, 'mudanca', { etapa: 'entender', texto: 'Botão verde' })]]
+    const t = await completo(fila, { lista: true })
+    t.pontes.painel.simular.concluirObra()
+    await t.ex.batida(); await t.ex.ocioso()
+    await t.posobra.listaPedidos!(t.pasta); await t.posobra.listaPedidos!(t.pasta)
+    const id = t.momentos.at(-1)!.m.mudanca!.lista![0].id
+    fila.push([ped(2, 'mudanca', { etapa: 'lista_ajustar', id, texto: 'verde mais escuro' })], [ped(3, 'mudanca', { etapa: 'lista_tirar', id })])
+    const ajustar = vi.spyOn(t.posobra, 'ajustarPedido')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(ajustar).toHaveBeenCalledWith(t.pasta, id, 'verde mais escuro')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.momentos.at(-1)!.m.mudanca!.lista).toEqual([])
   })
 
   // Itens que faltavam do protótipo de Mudanças no celular (Luiz, 03/12/2026).

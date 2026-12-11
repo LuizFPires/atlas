@@ -317,6 +317,29 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
     expect([...s.pedidos, ...s2.pedidos].map((p: { tipo: string; dados: unknown }) => [p.tipo, p.dados])).toEqual(pedidos.map(([t, , d]) => [t, d]))
   })
 
+  it('as etapas da mudança que o celular manda chegam ao notebook (inclusive a lista de pedidos)', async () => {
+    const { pc, cel } = await preparar()
+    const pedidos: [string, object, object][] = [
+      // Luiz (10/12/2026): o celular manda estas etapas desde dez/2026 e o servidor recusava (o botão no celular falhava).
+      ['mudanca', { etapa: 'desenho_ajustar', texto: 'setas maiores', x: 1 }, { etapa: 'desenho_ajustar', texto: 'setas maiores' }],
+      ['mudanca', { etapa: 'desistir' }, { etapa: 'desistir' }],
+      ['mudanca', { etapa: 'continuar_guardado' }, { etapa: 'continuar_guardado' }],
+      ['mudanca', { etapa: 'descartar_guardado' }, { etapa: 'descartar_guardado' }],
+      ['mudanca', { etapa: 'ver', id: 'p3' }, { etapa: 'ver', id: 'p3' }],
+      ['mudanca', { etapa: 'nao_ficou', id: 'p3', texto: 'a foto abre pequena' }, { etapa: 'nao_ficou', id: 'p3', texto: 'a foto abre pequena' }],
+      // Lista de pedidos (10/12/2026).
+      ['mudanca', { etapa: 'lista_ver', id: 'l-0123456789' }, { etapa: 'lista_ver', id: 'l-0123456789' }],
+      ['mudanca', { etapa: 'lista_aprovar', id: 'l-0123456789' }, { etapa: 'lista_aprovar', id: 'l-0123456789' }],
+      ['mudanca', { etapa: 'lista_tirar', id: 'l-0123456789' }, { etapa: 'lista_tirar', id: 'l-0123456789' }],
+      ['mudanca', { etapa: 'lista_ajustar', id: 'l-0123456789', texto: 'logo menor' }, { etapa: 'lista_ajustar', id: 'l-0123456789', texto: 'logo menor' }],
+      ['mudanca', { etapa: 'lista_implementar' }, { etapa: 'lista_implementar' }],
+    ]
+    for (const [tipo, dados] of pedidos) expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status, JSON.stringify(dados)).toBe(200)
+    const vistos: unknown[] = []
+    for (let i = 0; i < 6 && vistos.length < pedidos.length; i++) vistos.push(...(await (await pc('/celular/sinal', { ocupado: null })).json()).pedidos.map((p: { tipo: string; dados: unknown }) => [p.tipo, p.dados]))
+    expect(vistos).toEqual(pedidos.map(([t, , d]) => [t, d]))
+  })
+
   it('recusa o que não confere (conta errada, chave sem cifra, nome inválido, etapa desconhecida)', async () => {
     const { cel } = await preparar()
     const ruins: [string, object][] = [
@@ -329,6 +352,9 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['publicar', { acao: 'apagar' }],
       ['mudanca', { etapa: 'apagar' }],
       ['mudanca', { etapa: 'entender', texto: 'x' }],
+      ['mudanca', { etapa: 'lista_aprovar', id: '../x' }],
+      ['mudanca', { etapa: 'lista_ajustar', id: 'l-0123456789', texto: '' }],
+      ['mudanca', { etapa: 'nao_ficou', id: 'p3' }],
       ['teste_pausa', { teste: 2 }],
       ['modo', { modo: 'rapido' }],
       ['app_pronto', { segmento: 'loterica', nome: 'X' }],

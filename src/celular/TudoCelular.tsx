@@ -14,7 +14,7 @@ import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } 
 import { cifrarBytesParaNotebook, cifrarParaNotebook, type Cifra } from '../app/cifra-celular'
 import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
 import type { PedidoResumo, TipoPedido } from './api'
-import { TEXTO_ANDAMENTO, TEXTO_PROVA } from '../app/ponte-posobra'
+import { TEXTO_ANDAMENTO, TEXTO_PROVA, type EstadoItemLista } from '../app/ponte-posobra'
 import { Alca } from './Alca'
 
 export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
@@ -375,6 +375,8 @@ const SetaVoltar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="n
  * (fazendo agora, prontas para conferir, já no ar), com título curto e de onde o pedido veio. Os botões de cada mudança ficam no
  * detalhe (tocar na mudança); na lista há um só botão principal ("Publicar as N prontas") e o "Pedir mudança".
  */
+const ROTULO_LISTA: Record<EstadoItemLista, string> = { fila: 'Na fila', desenhando: 'Desenhando', pronto: 'Pronto para você ver', aprovado: 'Aprovado', bloqueado: 'O Atlas não faz este', erro: 'Não deu para desenhar' }
+
 export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto }: { esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState(false)
@@ -411,6 +413,13 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
     setFotoAviso('Mandando o print…')
     try { const idf = await mandarFoto(f); setFotos((x) => [...x, idf].slice(0, 3)); setFotoAviso('') } catch (e) { setFotoAviso(e instanceof Error ? e.message : 'Esse print não foi. Tente outro.') }
   }
+  // Lista de pedidos (Luiz, 10/12/2026 20h45).
+  const [itemAberto, setItemAberto] = useState<string | null>(null)
+  const [ajusteItem, setAjusteItem] = useState('')
+  const [visorItem, setVisorItem] = useState<string | null>(null)
+  const idAjusteItem = useId()
+  const lista = mudanca?.lista ?? null
+  const aprovadosLista = (lista ?? []).filter((x) => x.estado === 'aprovado').length
   const pl = mudanca?.plano ?? null
   const todos = mudanca?.pedidos ?? []
   const fazendo = todos.filter((p) => p.status === 'em-andamento')
@@ -491,6 +500,39 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
         <Seta />
       </button>
       {avisos}
+      {lista && lista.length > 0 && (
+        <div className="cel-mud__grupo" role="group" aria-label="Lista de pedidos">
+          <span className="cel-rotulo">Seus pedidos · {lista.length}</span>
+          <span className="cel-sub">O Atlas prepara como vai ficar, um pedido por vez. Nada muda no sistema antes de você aprovar e tocar em Implementar.</span>
+          <ul className="cel-lista" aria-label="Seus pedidos">
+            {lista.map((it) => (
+              <li key={it.id}>
+                <button type="button" className="cel-mud__item" aria-expanded={itemAberto === it.id} onClick={() => { setItemAberto(itemAberto === it.id ? null : it.id); setAjusteItem(''); setVisorItem(null) }}>
+                  <span className="cel-mud__item-txt"><b>{it.titulo}</b><span className="cel-mud__meta"><small className={`cel-lp__chip cel-lp__chip--${it.estado}`}>{ROTULO_LISTA[it.estado]}</small></span></span>
+                </button>
+                {itemAberto === it.id && (
+                  <div className="cel-mud__lista-det">
+                    <span className="cel-sub">Você pediu: “{it.texto}”</span>
+                    {(it.estado === 'pronto' || it.estado === 'aprovado') && <>
+                      <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'lista_ver', id: it.id }, 'O desenho deste pedido vai aparecer aqui em instantes.')}>Ver como vai ficar</button>
+                      {mudanca?.listaNoVisor === it.id && abrirDesenho && !visorItem && <button type="button" className="cel-botao cel-botao--sec" onClick={() => { abrirDesenho().then(setVisorItem, () => setVisorItem(null)) }}>Abrir o desenho</button>}
+                      {visorItem && <iframe className="cel-proto__quadro" title={`Como vai ficar: ${it.titulo}`} sandbox="" srcDoc={visorItem} referrerPolicy="no-referrer" />}
+                    </>}
+                    {it.estado === 'pronto' && <button type="button" className="cel-botao" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'lista_aprovar', id: it.id }, 'Aprovado. Vai junto quando você tocar em Implementar.'); setItemAberto(null) }}>Aprovar</button>}
+                    {['pronto', 'aprovado', 'erro'].includes(it.estado) && <>
+                      <label htmlFor={idAjusteItem} className="cel-rotulo">O que mudar no desenho</label>
+                      <textarea id={idAjusteItem} className="cel-campo" rows={2} value={ajusteItem} onChange={(e) => setAjusteItem(e.target.value)} placeholder="Ex.: o logo menor e à esquerda" />
+                      <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !ajusteItem.trim()} onClick={() => { void fazer('mudanca', { etapa: 'lista_ajustar', id: it.id, texto: ajusteItem.trim() }, 'Pedido enviado: o Atlas desenha de novo.'); setItemAberto(null); setAjusteItem('') }}>Redesenhar</button>
+                    </>}
+                    {it.estado !== 'desenhando' && <button type="button" className="cel-link" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'lista_tirar', id: it.id }, 'O pedido saiu da lista.'); setItemAberto(null) }}>Tirar da lista</button>}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          {aprovadosLista > 0 && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'lista_implementar' }, 'Combinado: os aprovados foram para a obra. O Atlas avisa quando ficarem prontos.')}>{aprovadosLista === 1 ? 'Implementar 1 aprovado' : `Implementar ${aprovadosLista} aprovados`}</button>}
+        </div>
+      )}
       {fazendo.length > 0 && (
         <div role="group" aria-label={`Fazendo agora · ${fazendo.length}`} className="cel-mud__grupo">
           <span className="cel-rotulo" aria-hidden="true">Fazendo agora · {fazendo.length}</span>
@@ -594,7 +636,7 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
               <label htmlFor={idFoto} className="cel-botao cel-botao--sec cel-mud__foto">Mandar um print</label>
               <input id={idFoto} className="cel-mud__arquivo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { void subirFoto(e.target.files?.[0]); e.target.value = '' }} />
             </>}
-            <button type="button" className="cel-botao" disabled={indo || (texto.trim().length < 3 && fotos.length === 0)} onClick={() => { void fazer('mudanca', { etapa: 'entender', texto: texto.trim(), ...(fotos.length ? { referencias: fotos } : {}) }, 'Pedido enviado: o Atlas explica o que entendeu aqui.'); setTexto(''); setFotos([]); setPedindo(false) }}>Mandar o pedido</button>
+            <button type="button" className="cel-botao" disabled={indo || (texto.trim().length < 3 && fotos.length === 0)} onClick={() => { void fazer('mudanca', { etapa: 'entender', texto: texto.trim(), ...(fotos.length ? { referencias: fotos } : {}) }, lista ? 'Pedido na lista: o Atlas já prepara como vai ficar. Pode pedir o próximo.' : 'Pedido enviado: o Atlas explica o que entendeu aqui.'); setTexto(''); setFotos([]); setPedindo(false) }}>{lista ? 'Mandar para a lista' : 'Mandar o pedido'}</button>
           </footer>
         </div>
       )}

@@ -214,12 +214,22 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
     }
     // Pedir mudança depois da obra pronta: entender (o Atlas explica), fazer (depois do OK), descartar ou cancelar.
     case 'mudanca': {
-      if (dados.etapa === 'entender') return { etapa: 'entender', texto: textoLivre(dados.texto, 3, 4000) }
-      if (dados.etapa === 'fazer') return { etapa: 'fazer' }
-      if (dados.etapa === 'descartar' || dados.etapa === 'cancelar') {
-        if (typeof dados.id !== 'string' || !/^[\w.-]{1,64}$/.test(dados.id)) throw invalido()
-        return { etapa: dados.etapa, id: dados.id }
+      if (dados.etapa === 'entender') {
+        // Print mandado pelo celular (03/12/2026): só ids de referência desta licença.
+        const refs = dados.referencias ?? []
+        if (!Array.isArray(refs) || refs.length > 3 || !refs.every((r) => typeof r === 'string' && ID_RE.test(r))) throw invalido()
+        for (const r of refs) if (!(await canal.referenciaExiste(licencaId, r as string))) throw invalido()
+        return { etapa: 'entender', texto: textoLivre(dados.texto, 3, 4000), ...(refs.length ? { referencias: refs } : {}) }
       }
+      // Etapas sem dado (Luiz, 10/12/2026: o celular já mandava estas e eram recusadas aqui).
+      if (['fazer', 'desistir', 'continuar_guardado', 'descartar_guardado', 'lista_implementar'].includes(dados.etapa as string)) return { etapa: dados.etapa }
+      if (dados.etapa === 'desenho_ajustar') return { etapa: 'desenho_ajustar', texto: textoLivre(dados.texto, 1, 2000) }
+      const idDe = (re: RegExp) => { if (typeof dados.id !== 'string' || !re.test(dados.id)) throw invalido(); return dados.id }
+      if (dados.etapa === 'descartar' || dados.etapa === 'cancelar' || dados.etapa === 'ver') return { etapa: dados.etapa, id: idDe(/^[\w.-]{1,64}$/) }
+      if (dados.etapa === 'nao_ficou') return { etapa: 'nao_ficou', id: idDe(/^[\w.-]{1,64}$/), texto: textoLivre(dados.texto, 3, 4000) }
+      // Lista de pedidos (10/12/2026).
+      if (dados.etapa === 'lista_ver' || dados.etapa === 'lista_aprovar' || dados.etapa === 'lista_tirar') return { etapa: dados.etapa, id: idDe(/^l-[0-9a-f]{10}$/) }
+      if (dados.etapa === 'lista_ajustar') return { etapa: 'lista_ajustar', id: idDe(/^l-[0-9a-f]{10}$/), texto: textoLivre(dados.texto, 1, 1000) }
       throw invalido()
     }
     case 'teste_pausa': {

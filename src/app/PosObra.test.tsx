@@ -6,11 +6,18 @@ import { criarArquivosFixture } from './ponte-arquivos'
 import { SemLicencaError, criarLicencaApi, criarLicencaFixture, criarPosObraFixture, executarComLicenca, licencaIndisponivel, montarPedidoPosObra, type PonteLicenca, type PreviaPosObra } from './ponte-posobra'
 import { REGRA_CONTEUDO_CLIENTE } from './ponte-estilo'
 
+// Estes testes são do caminho "o Claude explica e você dá o OK" (Algo não funciona e telas sem a lista). A lista de pedidos
+// (10/12/2026) tem os seus próprios testes (ListaPedidos.test.tsx e o teste "Mandar para a lista" abaixo).
+function semLista<T extends object>(p: T): T {
+  for (const k of ['listaPedidos', 'adicionarPedido', 'verPedido', 'aprovarPedido', 'ajustarPedido', 'tirarPedido', 'implementarAprovados']) delete (p as Record<string, unknown>)[k]
+  return p
+}
+
 const obra = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda-da-barbearia-do-ze' }
 const montar = (p: Partial<React.ComponentProps<typeof PosObra>> = {}) => {
   const user = userEvent.setup()
   const arquivos = criarArquivosFixture()
-  render(<TemaProvider><PosObra obra={obra} posobra={criarPosObraFixture()} licenca={criarLicencaFixture()} arquivos={arquivos} {...p} /></TemaProvider>)
+  render(<TemaProvider><PosObra obra={obra} posobra={semLista(criarPosObraFixture())} licenca={criarLicencaFixture()} arquivos={arquivos} {...p} /></TemaProvider>)
   return { user, arquivos }
 }
 
@@ -55,7 +62,7 @@ test('o pedido vai ao Claude como DADO delimitado, com a regra no topo', () => {
 })
 
 test('o Atlas explica antes de mexer: mostra o plano e NÃO executa nada sozinho', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   const { user } = montar({ posobra })
   await user.type(screen.getByRole('textbox'), 'Nos feriados a barbearia fecha. Os clientes não podem marcar nesses dias.')
   await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
@@ -97,7 +104,7 @@ const pedirEAprovar = async (user: ReturnType<typeof userEvent.setup>) => {
 }
 
 test('com licença em dia: confere a licença, roda a correção e vai para o histórico como versão de teste', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   const licenca = criarLicencaFixture()
   const { user } = montar({ posobra, licenca })
   await pedirEAprovar(user)
@@ -109,7 +116,7 @@ test('com licença em dia: confere a licença, roda a correção e vai para o hi
 })
 
 test.each(['atrasada', 'pausada', 'cancelada', 'negado', 'sem-conexao', 'indisponivel'] as const)('sem licença em dia (%s): NÃO roda e mostra um recado calmo', async (motivo) => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   const { user } = montar({ posobra, licenca: criarLicencaFixture(motivo) })
   await pedirEAprovar(user)
   const recado = await screen.findByRole('status')
@@ -121,7 +128,7 @@ test.each(['atrasada', 'pausada', 'cancelada', 'negado', 'sem-conexao', 'indispo
 })
 
 test('executarComLicenca: licença que dá erro ou trava nega; o pipeline nunca é chamado', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   const quebrada: PonteLicenca = { verificar: async () => { throw new Error('rede') } }
   const plano = { entendi: 'x', passos: [], minutos: 1 }
   await expect(executarComLicenca(quebrada, posobra, 'p', { tipo: 'mudar', texto: 'a', prints: [] }, plano)).rejects.toBeInstanceOf(SemLicencaError)
@@ -154,7 +161,7 @@ test('adaptador real da licença: liga no /verificar com o token só no cabeçal
 
 const planoX = { entendi: 'plano-x', passos: ['p'], minutos: 1 }
 const comEntenderLento = () => {
-  const base = criarPosObraFixture()
+  const base = semLista(criarPosObraFixture())
   let liberar: (p: typeof planoX) => void = () => {}
   const posobra = { ...base, executados: base.executados, entender: () => new Promise<typeof planoX>((res) => { liberar = res }) }
   return { posobra, liberar: (p = planoX) => liberar(p) }
@@ -177,7 +184,7 @@ test('durante "entendendo" os campos travam; editar o pedido no meio descarta a 
 })
 
 test('"Pode fazer" executa o pedido explicado (snapshot), não o texto editado depois', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   const { user } = montar({ posobra })
   await user.type(screen.getByRole('textbox'), 'texto explicado')
   await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
@@ -194,13 +201,13 @@ test('"Pode fazer" executa o pedido explicado (snapshot), não o texto editado d
 })
 
 test('sem pedidos anteriores: o histórico mostra um vazio calmo, do mesmo tamanho do card do pedido', async () => {
-  montar({ posobra: { ...criarPosObraFixture(), historico: async () => [] } })
+  montar({ posobra: { ...semLista(criarPosObraFixture()), historico: async () => [] } })
   const lado = screen.getByRole('complementary', { name: 'Pedidos anteriores' })
   expect(await within(lado).findByText('Nenhum pedido ainda.')).toBeInTheDocument()
 })
 
 test('"Pode fazer" travou: diz o motivo e o cliente destrava pelo app (tentar de novo ou pedir ao Atlas)', async () => {
-  const base = criarPosObraFixture()
+  const base = semLista(criarPosObraFixture())
   let falhar = true
   const ajudas: { onde: string; erro?: string }[] = []
   const posobra = { ...base, executar: async (...a: Parameters<typeof base.executar>) => { if (falhar) throw new Error('obra-com-config-suspeita'); return base.executar(...a) } }
@@ -215,7 +222,7 @@ test('"Pode fazer" travou: diz o motivo e o cliente destrava pelo app (tentar de
 })
 
 test('aprovar antes: mudança pronta mostra "Ver como ficou" e "Colocar no ar"; sem pronta, nada disso aparece', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   posobra.historico = async () => [{ id: 'p001', nome: 'Painel para computador', data: '27/11 · 120 min', status: 'para-conferir' }, { id: 'p002', nome: 'Outro', data: '27/11 · em andamento', status: 'em-andamento' }]
   const onVerTeste = vi.fn(async () => {})
   const onColocarNoAr = vi.fn(async () => {})
@@ -228,7 +235,7 @@ test('aprovar antes: mudança pronta mostra "Ver como ficou" e "Colocar no ar"; 
 })
 
 test('aprovar antes: se não conseguir abrir a versão de teste, diz o motivo na tela', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   posobra.historico = async () => [{ id: 'p001', nome: 'Painel', data: '27/11 · 20 min', status: 'para-conferir' }]
   const { user } = montar({ posobra, onVerTeste: async () => { throw new Error('sem-teste') }, onColocarNoAr: async () => {} })
   await user.click(await screen.findByRole('button', { name: 'Ver como ficou' }))
@@ -243,7 +250,7 @@ const FILA = [
   { id: 'p019', nome: 'Relatório do mês', data: '25/11 · 20 min', status: 'no-ar' as const },
 ]
 const posobraComFila = () => {
-  const base = criarPosObraFixture()
+  const base = semLista(criarPosObraFixture())
   let lista = FILA.map((x) => ({ ...x }))
   const chamadas: string[] = []
   return {
@@ -344,7 +351,7 @@ describe('prévia desenhada antes de construir', () => {
     await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
   }
   it('desenha sozinho, mostra como está e como vai ficar, e só constrói depois do "pode construir"', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     const { user } = montar({ posobra })
     await pedir(user)
     const quadro = await screen.findByRole('region', { name: 'Como vai ficar' })
@@ -360,7 +367,7 @@ describe('prévia desenhada antes de construir', () => {
   // Luiz (07/12/2026): "o usuário precisa ver exatamente como ficará a tela" — a tela inteira, no tamanho de verdade reduzido,
   // nunca um pedaço cortado; tela nova aparece sozinha e grande; tocar abre do tamanho da janela.
   it('mostra a tela INTEIRA em escala (largura real do aparelho) no cartão', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     const { user } = montar({ posobra })
     await pedir(user)
     const quadro = await screen.findByRole('region', { name: 'Como vai ficar' })
@@ -369,7 +376,7 @@ describe('prévia desenhada antes de construir', () => {
   })
   // Luiz (07/12/2026, 16h07): "Telas web ou mobile mostra em tela cheia para o usuário ver exatamente como ficará".
   it('a prévia abre SOZINHA em tela cheia; troca entre como está e como vai ficar e decide dali mesmo', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     const { user } = montar({ posobra })
     await pedir(user)
     const cheia = await screen.findByRole('dialog', { name: 'Fotos do serviço em tela cheia' })
@@ -387,7 +394,7 @@ describe('prévia desenhada antes de construir', () => {
     expect(posobra.executados).toHaveLength(1)
   })
   it('"Ajustar o desenho" redesenha com o que a pessoa falou; "Desistir" volta tudo', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     const { user } = montar({ posobra })
     await pedir(user)
     const quadro = await screen.findByRole('region', { name: 'Como vai ficar' })
@@ -401,7 +408,7 @@ describe('prévia desenhada antes de construir', () => {
   })
   // Luiz (02/12/2026): "Não pode ser um desenho esquemático... ele visualize a tela do sistema com a melhoria".
   it('com o sistema no ar, mostra o PRINT de verdade de como está e de como vai ficar, em tela cheia', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     const png = (t: string) => 'data:image/png;base64,' + btoa(t)
     posobra.previa = async () => ({ base: 0, versao: 1, telas: [], real: { antes: png('A'), depois: png('D'), resumo: 'As miniaturas voltam a aparecer na busca.', endereco: 'https://x.vercel.app/fotos', celular: false, pasta: 'posobra/previas/r1' } })
     const { user } = montar({ posobra })
@@ -422,7 +429,7 @@ describe('prévia desenhada antes de construir', () => {
     expect(within(quadro).getByRole('button', { name: 'Ajustar como vai ficar' })).toBeInTheDocument()
   })
   it('conserto pequeno: avisa que vai pela via expressa e manda a marca ao construir', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     posobra.entender = async () => ({ entendi: 'Você quer as miniaturas de volta. Vou:', passos: ['Aceitar o endereço das miniaturas'], minutos: 12, pequeno: true })
     const executar = vi.spyOn(posobra, 'executar')
     const { user } = montar({ posobra })
@@ -433,7 +440,7 @@ describe('prévia desenhada antes de construir', () => {
     expect(executar.mock.calls[0][2]).toEqual(expect.objectContaining({ pequeno: true }))
   })
   it('imagem que não é PNG embutido não vai para a tela', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     posobra.previa = async () => ({ base: 0, versao: 1, telas: [], real: { antes: 'https://mal.com/x.png', depois: 'javascript:alert(1)', resumo: '', endereco: '', celular: true, pasta: 'posobra/previas/r1' } })
     const { user } = montar({ posobra })
     await pedir(user)
@@ -455,7 +462,7 @@ describe('prévia desenhada antes de construir', () => {
 
 describe('"Não ficou assim" na mudança para conferir', () => {
   it('a pessoa conta o que ficou diferente e o Atlas ajusta a mesma mudança', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     const { user } = montar({ posobra })
     await user.click((await screen.findAllByRole('button', { name: 'Não ficou assim' }))[2])
     const caixa = screen.getByRole('region', { name: 'O que ficou diferente' })
@@ -465,7 +472,7 @@ describe('"Não ficou assim" na mudança para conferir', () => {
   })
   // Eduardo (09/12/2026): a obra estava terminando um passo na nuvem e o ajuste falhou sem nenhum botão ("cadê o tentar de novo?").
   it('obra na nuvem: o pedido fica guardado, tem "Tentar de novo" e o Atlas tenta sozinho', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     let vezes = 0
     const original = posobra.naoFicou!.bind(posobra)
     posobra.naoFicou = vi.fn(async (...a: Parameters<typeof original>) => { vezes++; if (vezes < 3) throw new Error('obra-na-nuvem'); return original(...a) })
@@ -484,7 +491,7 @@ describe('"Não ficou assim" na mudança para conferir', () => {
 
 // Eduardo (01/12/2026): o site da Caixa barrava o Atlas e ele não tinha como entregar o zip do SINAPI para a obra.
 test('enviar arquivo: zip vai para arquivos-do-cliente e segue junto com o pedido, mesmo sem texto', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   const espia = vi.spyOn(posobra, 'entender')
   const { user, arquivos } = montar({ posobra })
   arquivos.fila.push({ nome: 'SINAPI_MG_202510.zip', tamanho: 80 * 1024 * 1024 })
@@ -524,7 +531,7 @@ describe('histórico com o pedido inteiro', () => {
 
 // Revisão geral (02/12/2026): com a obra ainda trabalhando, o pedido entra na fila (antes dava erro). A tela diz isso.
 test('obra ainda trabalhando: o pedido entra na fila e a tela explica, sem erro', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   const executar = posobra.executar.bind(posobra)
   posobra.executar = async (...a) => { await executar(...a); return { id: '', nome: 'Feriados', naFila: true } }
   const { user } = montar({ posobra })
@@ -536,7 +543,7 @@ test('obra ainda trabalhando: o pedido entra na fila e a tela explica, sem erro'
 
 // Proposta 3 (Luiz, 04/12/2026): "pronta" sempre diz se o Atlas conferiu de verdade.
 test('mudança pronta diz a prova: vista, com erro ou sem conferência; registro antigo (sem a informação) não inventa', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   posobra.historico = async () => [
     { id: 'p1', nome: 'Vista', data: '27/11', status: 'para-conferir', prova: 'vista' },
     { id: 'p2', nome: 'Com erro', data: '27/11', status: 'para-conferir', prova: 'com-erro' },
@@ -552,7 +559,7 @@ test('mudança pronta diz a prova: vista, com erro ou sem conferência; registro
 
 // Proposta 4 (Luiz, 04/12/2026): mudança que trava não fica muda.
 test('mudança sendo feita que passou do previsto ou parou diz o que houve, em palavras simples', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   posobra.historico = async () => [{ id: 'p1', nome: 'Devagar', data: '27/11 · sendo feita', status: 'em-andamento', fila: 'agora', andamento: 'demorando' }]
   montar({ posobra })
   expect(await screen.findByText(/Está demorando mais que o previsto/)).toBeInTheDocument()
@@ -560,7 +567,7 @@ test('mudança sendo feita que passou do previsto ou parou diz o que houve, em p
 
 // Proposta 5 (Luiz, 04/12/2026): fila visível, com a posição.
 test('mudança esperando mostra a posição na fila', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   posobra.historico = async () => [{ id: 'fila-1', nome: 'Exportar em PDF', data: '04/12 · na fila', status: 'em-andamento', fila: 'fila', posicao: 2 }]
   montar({ posobra })
   expect(await screen.findByText('2ª da fila')).toBeInTheDocument()
@@ -568,7 +575,7 @@ test('mudança esperando mostra a posição na fila', async () => {
 
 // Luiz (09/12/2026, 19h10): "Ver a proposta" do Claude abre Pedir mudança já montando Como vai ficar, sem mexer na obra.
 test('aberto pelo "Ver a proposta": já manda o pedido para entender, sem executar nada', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   const entender = vi.spyOn(posobra, 'entender')
   const executar = vi.spyOn(posobra, 'executar')
   montar({ posobra, textoInicial: 'Redesenhar as telas em cinza e castanho.', comecarJa: true })
@@ -580,7 +587,7 @@ test('aberto pelo "Ver a proposta": já manda o pedido para entender, sem execut
 // Luiz (09/12/2026, pedido do Rafael que se perdeu): o pedido fica guardado do "Enviar" até o "Pode fazer".
 describe('pedido guardado', () => {
   it('ao voltar à tela, o pedido entendido aparece guardado; "Continuar de onde parou" mostra o que o Claude entendeu', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     await posobra.entender('obra', { tipo: 'mudar', texto: 'Bloquear a agenda nos feriados', prints: [] })
     const { user } = montar({ posobra })
     const card = await screen.findByRole('region', { name: 'Pedido guardado' })
@@ -592,7 +599,7 @@ describe('pedido guardado', () => {
   })
 
   it('pedido que só foi recebido (o Claude não terminou de ler): Continuar manda de novo; Descartar apaga', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     posobra.guardado = vi.fn(async () => ({ pedido: { tipo: 'mudar' as const, texto: 'Bloquear a agenda nos feriados', prints: [] }, etapa: 'recebido' as const, criadoEm: '2026-12-09T21:40:00.000Z' }))
     const entender = vi.spyOn(posobra, 'entender')
     const { user } = montar({ posobra })
@@ -604,7 +611,7 @@ describe('pedido guardado', () => {
   })
 
   it('"Descartar" apaga o pedido guardado; "Mudar o texto" põe o texto no campo', async () => {
-    const posobra = criarPosObraFixture()
+    const posobra = semLista(criarPosObraFixture())
     await posobra.entender('obra', { tipo: 'mudar', texto: 'Bloquear a agenda nos feriados', prints: [] })
     const descartar = vi.spyOn(posobra, 'descartarGuardado')
     const { user } = montar({ posobra })
@@ -620,7 +627,7 @@ describe('pedido guardado', () => {
 
 // Luiz (09/12/2026, 22h57): "toda vez que o processamento estiver acontecendo, a gente tem que ter ali uma barra de carregamento".
 it('enquanto o Claude lê o pedido e enquanto prepara Como vai ficar, aparece a barra com etapas e o tempo', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   let soltar: (v: Awaited<ReturnType<typeof posobra.entender>>) => void = () => {}
   posobra.entender = vi.fn(() => new Promise<Awaited<ReturnType<typeof posobra.entender>>>((r) => { soltar = r }))
   let soltarDesenho: () => void = () => {}
@@ -640,7 +647,7 @@ it('enquanto o Claude lê o pedido e enquanto prepara Como vai ficar, aparece a 
 // Rafael (10/12/2026, 07h53): "Ficou um desenho de mudança sem decisão" pedia para pedir de novo. Agora tem "Continuar":
 // volta o que o Claude entendeu e o desenho que já ficou pronto, sem desenhar de novo.
 it('desenho sem decisão + pedido guardado: "Continuar" mostra o plano e o desenho que já existe', async () => {
-  const posobra = criarPosObraFixture()
+  const posobra = semLista(criarPosObraFixture())
   const pedido = { tipo: 'mudar' as const, texto: 'Telas em cinza e castanho', prints: [] }
   const plano = await posobra.entender('obra', pedido)
   await posobra.previa!('obra', pedido, plano)
@@ -657,4 +664,18 @@ it('desenho sem decisão + pedido guardado: "Continuar" mostra o plano e o desen
 it('o microfone do pedido fica em destaque (brilhando e pulsando)', () => {
   montar()
   expect(screen.getByRole('button', { name: 'Falar' })).toHaveClass('at-mic--destaque')
+})
+
+
+// Luiz (10/12/2026 20h45): a mudança vai para a lista na hora; o campo limpa para o próximo pedido e a lista aparece.
+it('com a lista: "Mandar para a lista" põe o pedido na lista sem esperar o Claude, e já dá para pedir o próximo', async () => {
+  const posobra = criarPosObraFixture()
+  const user = userEvent.setup()
+  render(<TemaProvider><PosObra obra={obra} posobra={posobra} licenca={criarLicencaFixture()} /></TemaProvider>)
+  await user.type(screen.getByLabelText(/Aperte e fale/), 'Logo no Entrar')
+  await user.click(screen.getByRole('button', { name: 'Mandar para a lista' }))
+  expect(await screen.findByText(/pode pedir o próximo/)).toBeInTheDocument()
+  expect(screen.getByLabelText(/Aperte e fale/)).toHaveValue('')
+  expect(await screen.findByRole('list', { name: 'Seus pedidos' })).toHaveTextContent('Logo no Entrar')
+  expect(posobra.executados).toHaveLength(0)
 })

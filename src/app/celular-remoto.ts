@@ -29,7 +29,7 @@ import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
 import type { TravaObra } from './travas'
 import { passosDaObra, type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
-import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido, imagemDaPrevia } from './ponte-posobra'
+import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido, type EstadoItemLista, imagemDaPrevia } from './ponte-posobra'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
@@ -138,6 +138,10 @@ export interface MudancaCelular {
   previa?: { desenho: number; telas: string[]; real?: boolean; resumo?: string } | null
   /** Luiz (09/12/2026): pedido guardado que o Claude não terminou de ler (o Atlas fechou, deu erro): "Continuar de onde parou". */
   guardado?: { texto: string; criadoEm: string } | null
+  /** Lista de pedidos (Luiz, 10/12/2026): cada pedido com o andamento; o desenho de um deles vai para o visor ("Ver"). */
+  lista?: { id: string; titulo: string; texto: string; estado: EstadoItemLista; desde: string; ajustes: number }[]
+  /** O pedido da lista cujo desenho está no visor agora. */
+  listaNoVisor?: string
 }
 
 /** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
@@ -579,6 +583,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
             prints.push((await p.arquivos.guardarImagem(o.pasta, `celular-${i + 1}`, await canal.referencia(ref), 'posobra/prints')).nome)
           }
           const pedido: PedidoPosObra = { tipo: 'mudar', texto: String(ped.dados.texto ?? ''), prints }
+          // Lista de pedidos (Luiz, 10/12/2026): o pedido entra na lista e o Atlas desenha; o celular acompanha pela lista.
+          if (p.posobra.adicionarPedido) { await p.posobra.adicionarPedido(o.pasta, pedido); return publicarStatus(true) }
           const plano = await p.posobra.entender(o.pasta, pedido)
           planos.set(ped.obra_id, { pedido, plano })
           // Mexe na tela: desenha antes, como no computador (Luiz, 01/12/2026).
@@ -607,6 +613,34 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           const t = String(ped.dados.texto ?? '').slice(0, 2000)
           if (!t.trim()) throw new ErroLeigo('Conte o que mudar no desenho.')
           await desenharPrevia(ped.obra_id, o, t)
+        } else if (typeof etapa === 'string' && etapa.startsWith('lista_')) {
+          const id = String(ped.dados.id ?? '')
+          const po = p.posobra
+          if (!po.listaPedidos || !po.verPedido || !po.aprovarPedido || !po.ajustarPedido || !po.tirarPedido || !po.implementarAprovados) throw new ErroLeigo(ATUALIZE)
+          try {
+            if (etapa === 'lista_ver') {
+              const v = await po.verPedido(o.pasta, id)
+              if (!v.previa) throw new ErroLeigo('Este pedido ainda não tem desenho. Ele aparece aqui assim que o Atlas terminar.')
+              const telas: TelaDesenhada[] = v.previa.real ? telasDoPrint(v.previa) : v.previa.telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho, html: t.depois }))
+              const doc = telas.length ? montarNavegavel(telas, telas[telas.length - 1].id) : null
+              if (!doc || doc.length > MAX_DOC_CELULAR) throw new ErroLeigo('O desenho deste pedido ficou grande demais para o celular. Veja no computador.')
+              await canal.projeto(ped.obra_id, vazio(o.nome, 'construindo', { progresso: { feitas: telas.length, total: telas.length, atual: '', telas: telas.map((t) => ({ nome: t.nome.slice(0, 60), pronta: true })) } }), doc)
+              listaNoVisor.set(ped.obra_id, id)
+            } else if (etapa === 'lista_aprovar') await po.aprovarPedido(o.pasta, id)
+            else if (etapa === 'lista_ajustar') await po.ajustarPedido(o.pasta, id, String(ped.dados.texto ?? '').slice(0, 1000))
+            else if (etapa === 'lista_tirar') await po.tirarPedido(o.pasta, id)
+            else if (etapa === 'lista_implementar') {
+              if (!p.licenca) throw new ErroLeigo(ATUALIZE)
+              const r = await p.licenca.verificar().catch(() => ({ ok: false as const, motivo: 'sem-conexao' as const }))
+              if (!r.ok) throw new ErroLeigo(recadoLicenca(r.motivo))
+              await po.implementarAprovados(o.pasta)
+            }
+          } catch (e) {
+            if (e instanceof ErroLeigo) throw e
+            if (e instanceof Error && e.message === 'nao-esta-pronto') throw new ErroLeigo('Este pedido ainda está sendo desenhado. Espere ficar pronto para ver.')
+            if (e instanceof Error && e.message === 'nada-aprovado') throw new ErroLeigo('Aprove pelo menos um pedido antes de implementar.')
+            throw new ErroLeigo(textoDaTrava(e, 'Lista de pedidos'))
+          }
         } else if (etapa === 'desistir') {
           await p.posobra.descartarPrevia?.(o.pasta)
           planos.delete(ped.obra_id)
@@ -800,6 +834,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     await canal.projeto(obraId, vazio(o.nome, 'construindo', { progresso: { feitas: telas.length, total: telas.length, atual: '', telas: telas.map((t) => ({ nome: t.nome.slice(0, 60), pronta: true })) } }), doc && doc.length <= MAX_DOC_CELULAR ? doc : undefined).catch(() => {})
   }
   const printNoVisor = new Map<string, string>()
+  const listaNoVisor = new Map<string, string>()
   /** Luiz (09/12/2026): o que só estava na memória volta do pedido guardado no disco (o Atlas foi reaberto). */
   async function planoGuardado(id: string, pasta: string): Promise<{ pl: PlanoNaMemoria | undefined; guardado: PedidoGuardado | null }> {
     const em = planos.get(id)
@@ -817,6 +852,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
       ...(guardado ? { guardado: { texto: guardado.pedido.texto.slice(0, 600), criadoEm: guardado.criadoEm } } : {}),
+      ...(p.posobra!.listaPedidos ? { lista: (await p.posobra!.listaPedidos(pasta).catch(() => [])).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 300), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length })) } : {}),
+      ...(listaNoVisor.has(id) ? { listaNoVisor: listaNoVisor.get(id)! } : {}),
     }
   }
   /** Obra começada no computador, com telas e sem construção: o celular aprova, batiza e manda construir também. */

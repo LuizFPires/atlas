@@ -157,7 +157,20 @@ export interface PontePosObra {
   guardado?(pasta: string): Promise<PedidoGuardado | null>
   /** "Descartar" o pedido guardado. */
   descartarGuardado?(pasta: string): Promise<void>
+  // Lista de pedidos (Luiz, 10/12/2026 20h45): a pessoa vai pedindo; o Atlas desenha a prévia de um por vez; ela aprova ou pede
+  // ajuste em cada um; "Implementar" manda os aprovados para a obra. Nada da obra muda antes disso.
+  listaPedidos?(pasta: string): Promise<ItemLista[]>
+  adicionarPedido?(pasta: string, pedido: PedidoPosObra): Promise<ItemLista>
+  verPedido?(pasta: string, id: string): Promise<ItemListaComPrevia>
+  aprovarPedido?(pasta: string, id: string): Promise<ItemLista>
+  ajustarPedido?(pasta: string, id: string, texto: string): Promise<ItemLista>
+  tirarPedido?(pasta: string, id: string): Promise<{ ok: true }>
+  implementarAprovados?(pasta: string): Promise<{ implementados: number }>
 }
+
+export type EstadoItemLista = 'fila' | 'desenhando' | 'pronto' | 'aprovado' | 'bloqueado' | 'erro'
+export interface ItemLista { id: string; texto: string; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; temPrevia: boolean; entendi?: string; passos?: string[] }
+export interface ItemListaComPrevia extends ItemLista { previa: PreviaPosObra | null }
 
 export interface PedidoGuardado { pedido: PedidoPosObra; etapa: 'recebido' | 'entendido'; plano?: PlanoPosObra; criadoEm: string }
 
@@ -299,8 +312,43 @@ export function criarPosObraFixture(): PosObraFixture {
   const lista: PedidoAnterior[] = [...HISTORICO_EXEMPLO]
   let previaAtual: PreviaPosObra | null = null
   let desenhos = 0
+  // Lista (fixture): cada leitura anda um passo (fila → desenhando → pronto), um pedido por vez, como o Atlas de verdade.
+  let itens: (ItemLista & { pedido: PedidoPosObra })[] = []
+  let nItem = 0
+  const paraTela = ({ pedido: _p, ...it }: ItemLista & { pedido: PedidoPosObra }): ItemLista => ({ ...it, ajustes: [...it.ajustes] })
+  const andarLista = () => {
+    const d = itens.find((x) => x.estado === 'desenhando')
+    if (d) { d.estado = 'pronto'; d.temPrevia = true; d.desde = new Date().toISOString(); return }
+    const f = itens.find((x) => x.estado === 'fila')
+    if (f) { f.estado = 'desenhando'; f.desde = new Date().toISOString() }
+  }
+  const achar = (id: string) => { const it = itens.find((x) => x.id === id); if (!it) throw new Error('pedido-inexistente'); return it }
   return guardarNoFixture({
     executados,
+    async listaPedidos() { andarLista(); return itens.map(paraTela) },
+    async adicionarPedido(_pasta, pedido) {
+      const t = textoDaObra(pedido.texto, 300)
+      if (!t && !pedido.prints.length) throw new Error('pedido-vazio')
+      const agora = new Date().toISOString()
+      const it = { id: `l-${String(++nItem).padStart(10, '0')}`, texto: t, titulo: textoDaObra(pedido.texto, 40) || 'Mudança pelo print', estado: 'fila' as const, criadoEm: agora, desde: agora, ajustes: [], temPrevia: false, pedido }
+      itens.push(it)
+      return paraTela(it)
+    },
+    async verPedido(_pasta, id) {
+      const it = achar(id)
+      const previa: PreviaPosObra | null = it.temPrevia ? { base: 1, versao: 2, telas: [{ id: 'fotos', nome: 'Fotos do serviço', aparelho: 'celular', antes: TELA_ANTES, depois: telaDepois(it.ajustes.at(-1) ?? it.texto) }] } : null
+      return { ...paraTela(it), previa }
+    },
+    async aprovarPedido(_pasta, id) { const it = achar(id); if (it.estado !== 'pronto' && it.estado !== 'aprovado') throw new Error('nao-esta-pronto'); it.estado = 'aprovado'; return paraTela(it) },
+    async ajustarPedido(_pasta, id, texto) { const it = achar(id); if (!textoDaObra(texto, 10)) throw new Error('pedido-vazio'); it.ajustes.push(textoDaObra(texto, 300)); it.estado = 'fila'; return paraTela(it) },
+    async tirarPedido(_pasta, id) { itens = itens.filter((x) => x.id !== id); return { ok: true } },
+    async implementarAprovados() {
+      const aprov = itens.filter((x) => x.estado === 'aprovado')
+      if (!aprov.length) throw new Error('nada-aprovado')
+      for (const a of aprov) { executados.push(a.pedido); lista.unshift({ id: `p${lista.length + 1}`, nome: a.titulo, data: 'hoje · 20 min', status: 'em-andamento' }) }
+      itens = itens.filter((x) => x.estado !== 'aprovado')
+      return { implementados: aprov.length }
+    },
     async entender(_pasta, pedido) {
       const t = textoDaObra(pedido.texto, 160)
       if (!t && !pedido.prints.length) throw new Error('pedido-vazio')

@@ -904,3 +904,26 @@ test('nome do pedido: sem o começo repetido, cortado na palavra, e os antigos c
   fs.writeFileSync(arq, JSON.stringify(hist))
   assert.equal((await m.p.historico('obra'))[0].nome, `Correção antes de abrir · ${hist.pedidos[0].id}`)
 })
+
+// Lista de pedidos (Luiz, 10/12/2026 20h45) com o sistema no ar: cada pedido guarda o seu print de "como vai ficar".
+test('lista com o sistema no ar: dois pedidos, cada um com o seu print; o ajuste parte do print daquele pedido; implementar leva o print', async () => {
+  const { p, raiz, nav } = montarReal({ respostas: [PLANO, ROTEIRO, TROCAS, PLANO, ROTEIRO, TROCAS, TROCAS] })
+  const a = await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'Foto grande' }, { semDesenhar: true })
+  const b = await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'Botão de busca' }, { semDesenhar: true })
+  await p.desenharLista('obra')
+  const va = await p.verPedido('obra', a.id); const vb = await p.verPedido('obra', b.id)
+  assert.ok(va.previa.real && vb.previa.real)
+  assert.notEqual(va.previa.real.pasta, vb.previa.real.pasta)
+  assert.ok(!fs.existsSync(path.join(raiz, 'obra', 'posobra', 'previa.json')))
+  const antesDoAjuste = nav.ev.length
+  await p.ajustarPedido('obra', a.id, 'foto ainda maior', { semDesenhar: true })
+  await p.desenharLista('obra')
+  assert.equal(nav.ev.length, antesDoAjuste + 1, 'o ajuste reaproveita o "antes" do pedido e só tira o print novo')
+  const va2 = await p.verPedido('obra', a.id)
+  assert.notEqual(va2.previa.real.pasta, va.previa.real.pasta)
+  assert.ok(!fs.existsSync(path.join(raiz, 'obra', va.previa.real.pasta)), 'o print velho do mesmo pedido sai')
+  assert.ok(fs.existsSync(path.join(raiz, 'obra', vb.previa.real.pasta)), 'o print do outro pedido fica')
+  await p.aprovarPedido('obra', a.id)
+  await p.implementarAprovados('obra')
+  assert.match(fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8'), new RegExp(`${va2.previa.real.pasta}/depois\\.png`))
+})

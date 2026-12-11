@@ -1,0 +1,35 @@
+/* Lista de pedidos de mudança (10/12/2026). Tokens do Atlas (escuro A / claro B). */
+.at-lp { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 16px; border: 1px solid var(--card-b); background: var(--card); }
+.at-lp__topo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.at-lp__rotulo { font: 600 12px var(--font-mono); letter-spacing: .12em; color: var(--mute); }
+.at-lp__resumo { font-size: 14px; color: var(--mute); }
+.at-lp__nota { margin: 0; font-size: 14px; color: var(--mute); line-height: 1.5; }
+.at-lp__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.at-lp__item { border: 1px solid var(--card-b); border-radius: 12px; overflow: hidden; }
+.at-lp__item--pronto { border-color: var(--lime); }
+.at-lp__item--aberto { border-color: var(--lime); }
+.at-lp__linha { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: transparent; border: 0; color: var(--text); font: 15px var(--font-text); text-align: left; cursor: pointer; }
+.at-lp__linha:disabled { cursor: default; color: var(--text); }
+.at-lp__n { flex: 0 0 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--card-b); font: 600 12px var(--font-mono); }
+.at-lp__titulo { flex: 1; min-width: 0; }
+.at-lp__chip { flex: none; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--card-b); color: var(--mute); white-space: nowrap; }
+.at-lp__chip--desenhando { background: color-mix(in srgb, var(--lime) 18%, transparent); color: var(--lime); }
+.at-lp__chip--pronto { background: var(--lime); color: var(--on-lime); }
+.at-lp__chip--aprovado { background: color-mix(in srgb, var(--lime) 30%, transparent); color: var(--text); }
+.at-lp__chip--bloqueado, .at-lp__chip--erro { background: color-mix(in srgb, #f2b84b 22%, transparent); color: var(--text); }
+.at-lp__barra { display: block; height: 4px; margin: 0 14px 12px; border-radius: 3px; background: var(--card-b); overflow: hidden; }
+.at-lp__barra i { display: block; height: 100%; background: var(--lime); transition: width .6s; }
+.at-lp__det { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
+.at-lp__pediu { margin: 0; font-size: 14px; color: var(--mute); line-height: 1.5; }
+.at-lp__aviso { margin: 0; font-size: 14px; color: var(--text); }
+.at-lp__acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.at-lp__ok, .at-lp__impl { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--lime); color: var(--on-lime); font: 600 15px var(--font-text); cursor: pointer; }
+.at-lp__impl { align-self: stretch; }
+.at-lp__sec, .at-lp__perigo { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 14px var(--font-text); cursor: pointer; }
+.at-lp__perigo { border-color: #e24b4a; }
+.at-lp__tirar { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--mute); text-decoration: underline; font: 13px var(--font-text); cursor: pointer; }
+.at-lp__ajuste { display: flex; flex-direction: column; gap: 6px; }
+.at-lp__ajuste label { font-size: 14px; }
+.at-lp__ajuste textarea { border-radius: 10px; border: 1px solid var(--lime); background: transparent; color: var(--text); padding: 10px; font: 15px var(--font-text); }
+.at-lp__erro { margin: 0; color: #f2b84b; font-size: 14px; }
+.at-lp__recado { margin: 0; font-size: 14px; color: var(--text); }

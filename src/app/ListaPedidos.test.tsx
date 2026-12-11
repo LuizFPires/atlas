@@ -1,0 +1,65 @@
+// Lista de pedidos (Luiz, 10/12/2026 20h45): a pessoa vai pedindo; o Atlas desenha a prévia de um por vez; ela aprova ou pede
+// ajuste; "Implementar aprovados" manda para a obra.
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, test, vi } from 'vitest'
+import { ListaPedidos } from './ListaPedidos'
+import { criarPosObraFixture } from './ponte-posobra'
+
+afterEach(cleanup)
+
+async function montarComPedidos(textos: string[]) {
+  const posobra = criarPosObraFixture()
+  for (const t of textos) await posobra.adicionarPedido!('obra', { tipo: 'mudar', texto: t, prints: [] })
+  const onImplementou = vi.fn()
+  const user = userEvent.setup()
+  render(<ListaPedidos pasta="obra" posobra={posobra} intervaloMs={20} onImplementou={onImplementou} />)
+  return { posobra, user, onImplementou }
+}
+
+test('mostra cada pedido com o andamento: na fila, desenhando e pronto para ver', async () => {
+  await montarComPedidos(['Logo no Entrar', 'Botão verde'])
+  const lista = await screen.findByRole('list', { name: 'Seus pedidos' })
+  await waitFor(() => expect(within(lista).getByText('Pronto para você ver')).toBeInTheDocument())
+  expect(within(lista).getAllByRole('listitem')).toHaveLength(2)
+  expect(screen.getByText(/2 pedidos/)).toBeInTheDocument()
+})
+
+test('abrir um pedido pronto mostra como vai ficar; aprovar e implementar os aprovados', async () => {
+  const { posobra, user, onImplementou } = await montarComPedidos(['Logo no Entrar'])
+  await user.click(await screen.findByRole('button', { name: /Logo no Entrar.*Pronto para você ver/ }))
+  const detalhe = await screen.findByRole('region', { name: 'Como vai ficar: Logo no Entrar' })
+  await user.click(within(detalhe).getAllByRole('button', { name: 'Aprovar' })[0])
+  await waitFor(() => expect(screen.getByRole('button', { name: /Logo no Entrar.*Aprovado/ })).toBeInTheDocument())
+  await user.click(screen.getByRole('button', { name: 'Implementar 1 aprovado →' }))
+  await waitFor(() => expect(onImplementou).toHaveBeenCalledWith(1))
+  expect(posobra.executados).toHaveLength(1)
+  expect(screen.getByRole('status')).toHaveTextContent(/1 mudança foi para a obra/)
+})
+
+test('pedir ajuste: escreve o que mudar e o pedido volta para a fila', async () => {
+  const { user } = await montarComPedidos(['Logo no Entrar'])
+  await user.click(await screen.findByRole('button', { name: /Logo no Entrar.*Pronto para você ver/ }))
+  const detalhe = await screen.findByRole('region', { name: 'Como vai ficar: Logo no Entrar' })
+  await user.click(within(detalhe).getAllByRole('button', { name: 'Pedir ajuste' })[0])
+  await user.click(screen.getByRole('button', { name: 'Redesenhar →' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Conte o que mudar no desenho.')
+  await user.type(screen.getByLabelText('O que mudar no desenho'), 'logo menor')
+  await user.click(screen.getByRole('button', { name: 'Redesenhar →' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: /Logo no Entrar.*(Na fila|Desenhando)/ })).toBeInTheDocument())
+})
+
+test('tirar da lista pede confirmação', async () => {
+  const { user, posobra } = await montarComPedidos(['Logo no Entrar'])
+  await user.click(await screen.findByRole('button', { name: /Logo no Entrar.*Pronto para você ver/ }))
+  await user.click(screen.getByRole('button', { name: 'Tirar da lista' }))
+  await user.click(screen.getByRole('button', { name: 'Sim, tirar' }))
+  await waitFor(async () => expect(await posobra.listaPedidos!('obra')).toHaveLength(0))
+})
+
+test('lista vazia não aparece', async () => {
+  const posobra = criarPosObraFixture()
+  render(<ListaPedidos pasta="obra" posobra={posobra} intervaloMs={20} />)
+  await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+  expect(screen.queryByRole('list', { name: 'Seus pedidos' })).toBeNull()
+})

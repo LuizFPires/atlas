@@ -1349,3 +1349,17 @@ tela: Ocorrência
 - [x] 6. Paradas de outros serviços: cada passo ganha o botão do site que ele manda abrir (lista fixa em links-do-passo.ts; o texto só diz qual site)
 
 Notas: Luiz, 10/12/2026 16h54 e 16h58 (parada do Asaas do Eduardo): "seria bom se tivesse o link de cada tarefa" e "entregar tudo muito mastigado… abrisse ali o dashboard, as páginas web, na tela ao lado". Protótipo aprovado às 16h59. DECISÕES MINHAS (para o Luiz conferir): (a) as variáveis vão só para Production da Vercel e valem a partir do próximo deploy da obra; (b) o endereço do aviso vem do no-ar.json da obra ou, se ainda não está no ar, de um https://<nome>.vercel.app escrito na parada; (c) nas paradas de outros serviços o botão do site ainda abre no navegador do computador (abrir ao lado fica para quando o Atlas tiver o guia daquele site); (d) no celular a parada mostra os 3 passos e o campo, mas "usar a conta já ligada" por enquanto é só no computador.
+
+## Milestone 121 — Lista de pedidos de mudança: pede vários, o Atlas desenha, aprova e implementa
+peso: 3
+spec: SPEC.md
+tela: Pedir mudança
+- [x] 1. "Mandar para a lista": o pedido de mudança entra na lista na hora (posobra/lista.json) e o campo limpa para o próximo; nada da obra muda
+- [x] 2. O Atlas desenha a prévia (print do sistema no ar ou desenho no protótipo) de um pedido por vez, sempre a partir da planta de antes, e devolve a planta como estava; cada pedido guarda a sua prévia
+- [x] 3. Lista "Seus pedidos" com o andamento de cada um (na fila, desenhando com barra, pronto para ver, aprovado, bloqueado, erro); tocar abre o antes e depois com Aprovar, Pedir ajuste (redesenha a partir do desenho daquele pedido) e Tirar da lista (com confirmação)
+- [x] 4. "Implementar N aprovados": licença primeiro; cada aprovado vai para a obra com o seu desenho (o 1º na hora, os outros na fila da obra); sai da lista
+- [x] 5. Atlas fechado no meio, ou Claude sem cota: o pedido volta para a fila e o Atlas retoma sozinho (ao abrir e a cada 5 minutos)
+- [x] 6. Celular: o pedido do celular entra na mesma lista; o celular vê a lista, abre o desenho no visor, aprova, pede ajuste, tira e implementa
+- [x] 7. Servidor: aceita as etapas da mudança que o celular manda (desenho_ajustar, desistir, continuar_guardado, descartar_guardado, ver, nao_ficou e as da lista); antes só passavam 4 e os outros botões do celular falhavam
+
+Notas: Luiz, 10/12/2026 20h45 e 20h47: "vamos acumular a lista. O Atlas vai preparando as telas de como ficarão… O usuário aprova ou pede mais algum ajuste. E aí, a hora que ele gostar, ele dispara para implementação" e "Pode construir assim". Protótipo aprovado às 20h47. "Algo não funciona" segue o caminho de antes (explica e conserta, sem lista). DECISÕES MINHAS (para o Luiz conferir): (a) até 30 pedidos na lista; (b) os aprovados entram na obra um depois do outro, cada um como uma mudança com o seu desenho (não juntos numa só), para cada um ser conferido contra a sua prévia; (c) nesta rodada a lista vale para o sistema já construído; as marcações na fase do protótipo ("Usando o sistema" antes de construir) continuam como estão.
