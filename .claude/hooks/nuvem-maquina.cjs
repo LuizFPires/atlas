@@ -17,6 +17,7 @@
 // no fim) e é trocada a cada 50 minutos.
 'use strict'
 const { atividadeDe } = require('./atividade-obra.cjs')
+const { lerPlano } = require('./plano.cjs')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -80,6 +81,14 @@ function gravarLoginGh(dirGh, token) {
 /** Rodadas de /construir por partida (cada uma é um andar ou a revisão dele); o tempo máximo da máquina segue no workflow. */
 const MAX_RODADAS = 20
 
+/** A etapa e a porcentagem da obra, pela mesma conta do painel (plano.cjs). null sem PLAN.md. */
+function statusDoPlano(dir) {
+  const p = lerPlano(dir)
+  if (!p || !p.milestones.length) return null
+  const i = p.proximo === null ? p.milestones.length - 1 : Math.max(0, p.milestones.findIndex((m) => m.n === p.proximo))
+  return { percentual: Math.min(100, Math.max(0, Number(p.pct) || 0)), etapa_numero: i + 1, etapa_rotulo: String(p.milestones[i].titulo).slice(0, 80), total_etapas: p.milestones.length }
+}
+
 async function rodar(d) {
   const post = async (rota) => {
     const r = await d.buscar(`${d.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: '{}', redirect: 'error', signal: AbortSignal.timeout(20_000) })
@@ -117,6 +126,15 @@ async function rodar(d) {
       enviada = k
       try { await d.buscar(`${d.api}/nuvem/maquina/atividade`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: JSON.stringify({ linhas: atividade }), redirect: 'error', signal: AbortSignal.timeout(10_000) }) } catch { /* extra: tenta na próxima */ }
     }
+    // Luiz, 11/12/2026 16h46: com o notebook desligado a nuvem também conta ao celular a etapa e a porcentagem (do PLAN.md).
+    let statusEnviado = ''
+    const enviarStatus = async () => {
+      let s = null
+      try { s = statusDoPlano(d.dir) } catch { s = null }
+      if (!s || JSON.stringify(s) === statusEnviado) return
+      statusEnviado = JSON.stringify(s)
+      try { await d.buscar(`${d.api}/nuvem/maquina/status`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: JSON.stringify(s), redirect: 'error', signal: AbortSignal.timeout(10_000) }) } catch { statusEnviado = '' }
+    }
     const envios = async () => { const r = await d.rodar('git', ['ls-remote', '--heads', 'origin'], { cwd: d.dir, env }); return r.codigo === 0 ? r.saida : null }
     let ultimaRenovacao = d.agora().getTime()
     // Luiz, 11/12/2026 12h43: igual ao computador, a nuvem segue de andar em andar. Cada rodada é um /construir; se ela deixou
@@ -124,6 +142,7 @@ async function rodar(d) {
     for (let ciclo = 1; ; ciclo++) {
       await d.rodar('git', ['checkout', '-q', 'main'], { cwd: d.dir, env })
       await d.rodar('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { cwd: d.dir, env })
+      await enviarStatus()
       const linha = d.iniciarClaude(argsDaLinha(plugin, d.ferramentas), { cwd: d.dir, env, entrada: '/construir', onLinha: (l) => anotarAtividade(l) })
       let acabou = false
       let saida = ''
@@ -156,6 +175,8 @@ async function rodar(d) {
       fim = { motivo: 'erro' }
       try { await renovar(); ultimaRenovacao = d.agora().getTime() } catch { /* a chave curta ainda vale */ }
     }
+    await d.rodar('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { cwd: d.dir, env })
+    await enviarStatus()
   } finally {
     try { await d.estado.guardar(d.dir, 'nuvem') } catch { d.log('Não deu para guardar o estado da obra no GitHub.') }
     try { await post('/nuvem/maquina/vez/soltar') } catch { /* a vez vence sozinha em 3 minutos */ }

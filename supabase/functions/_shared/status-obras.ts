@@ -119,3 +119,26 @@ export async function obrasDoPortal(d: DepsPortal, jwt: string) {
     })),
   }
 }
+
+/** Luiz, 11/12/2026 16h46: com o computador desligado, a nuvem conta a etapa e a porcentagem da obra dela (lidas do PLAN.md).
+ *  Muda só essa obra, só enquanto ela está construindo (pausada, esperando aprovação e pronta ficam como o computador deixou). */
+export async function atualizarStatusDaNuvem(d: Deps, licencaId: string, obraId: string, bruto: unknown): Promise<{ ok: true; mudou: boolean }> {
+  const b = (bruto && typeof bruto === 'object' ? bruto : {}) as Record<string, unknown>
+  const pct = percentual(b.percentual)
+  const total = inteiro(b.total_etapas, 1, 1000)
+  const numero = inteiro(b.etapa_numero, 1, total)
+  const rotulo = limparTexto(b.etapa_rotulo, 80)
+  if (!rotulo) throw invalido()
+  if (!(await d.store.tentarEvento(`status-nuvem:${licencaId}:${obraId}`, 240, 60 * 60_000, d.agora()))) {
+    throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas.', 429)
+  }
+  const linhas = await d.store.statusObrasDaLicenca(licencaId)
+  const i = linhas.findIndex((l) => l.obra_id === obraId)
+  if (i < 0 || linhas[i].estado !== 'construindo') return { ok: true, mudou: false }
+  const agora = d.agora()
+  const novas = linhas.map((l, k) => k === i
+    ? { ...l, percentual: pct, etapa_atual_numero: numero, etapa_atual_rotulo: rotulo, total_etapas: total, estado: (pct >= 100 ? 'pronta' : 'construindo') as EstadoObra, ativa_agora: pct < 100, ultima_noticia: pct >= 100 ? 'Obra pronta.' : `Trabalhando na nuvem em: ${rotulo}.`, ultima_noticia_em: agora }
+    : { ...l, ativa_agora: pct < 100 ? false : l.ativa_agora })
+  await d.store.substituirStatusObras(licencaId, novas, agora)
+  return { ok: true, mudou: true }
+}

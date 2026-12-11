@@ -1540,3 +1540,12 @@ tela: Obra
 - [x] 1. Com o computador desligado e a obra na nuvem, o cartão abre com o título verde-limão "Obra rodando na nuvem" e diz primeiro que a obra segue andando normalmente; o computador desligado vira detalhe
 
 Notas: Luiz, 11/12/2026 16h15: "o que mais importa é que a obra segue rodando normalmente! Mesmo com o computador desligado. A ênfase da mensagem precisa ser essa", com título verde-limão como o "TESTAR A IDEIA".
+
+## Milestone 140 — Nuvem: a etapa e a porcentagem da obra no celular com o notebook desligado
+peso: 1
+spec: SPEC.md
+tela: Obra
+- [x] 1. A nuvem lê o PLAN.md (a mesma conta do painel) no começo de cada rodada e no fim, e manda a etapa e a porcentagem ao servidor; o celular mostra o número certo mesmo com o notebook desligado
+- [x] 2. O servidor muda só a obra da nuvem e só enquanto ela está construindo; ao chegar a 100% ela vira pronta; pronta não volta para trás
+
+Notas: Luiz, 11/12/2026 16h46 ("Quero sim"): o celular mostrava o talkin em "Etapa 6 · 50%" enquanto a nuvem já estava no andar 9. Quando o notebook liga, ele volta a ser quem publica o status.
