@@ -133,8 +133,16 @@ export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, qua
 
       <section className="cel-cartao" aria-label="Linha do tempo da obra">
         <ol className="cel-viva-linha" aria-label="Andares da obra">
-          {prontosEscondidos > 0 && <li className="cel-viva-andar cel-viva-andar--feito cel-viva-andar--resumo"><span className="cel-viva-bola" aria-hidden="true" />{`+ ${prontosEscondidos} ${prontosEscondidos === 1 ? 'andar pronto' : 'andares prontos'}`}</li>}
-          {prontosVisiveis.map((x) => (
+          {/* Luiz, 11/12/2026 18h11: obra pronta não deixa o cartão vazio — diz que acabou e quando. */}
+          {pronta && (
+            <li className="cel-viva-andar cel-viva-andar--feito cel-viva-andar--atual">
+              <span className="cel-viva-bola" aria-hidden="true"><Icone nome="check" tamanho={10} /></span>
+              <b>{total > 0 ? `Obra pronta · os ${total} andares estão prontos` : 'Obra pronta · todos os andares estão prontos'}</b>
+              {hora(quando) && <small>{`Terminou às ${hora(quando)}`}</small>}
+            </li>
+          )}
+          {!pronta && prontosEscondidos > 0 && <li className="cel-viva-andar cel-viva-andar--feito cel-viva-andar--resumo"><span className="cel-viva-bola" aria-hidden="true" />{`+ ${prontosEscondidos} ${prontosEscondidos === 1 ? 'andar pronto' : 'andares prontos'}`}</li>}
+          {!pronta && prontosVisiveis.map((x) => (
             <li key={x.n} className="cel-viva-andar cel-viva-andar--feito"><span className="cel-viva-bola" aria-hidden="true"><Icone nome="check" tamanho={10} /></span><span className="cel-viva-andar__nome">{`Andar ${x.n} · ${x.nome}`}</span><small>pronto</small></li>
           ))}
           {!pronta && (
@@ -148,10 +156,10 @@ export function ObraViva({ pct, total, prontos, etapaAtual, pronta, noticia, qua
               {!viva?.equipe?.length && noticia && <small className="cel-viva-noticia"><time>{hora(quando)}</time> {noticia}</small>}
             </li>
           )}
-          {proximos.map((x) => (
+          {!pronta && proximos.map((x) => (
             <li key={x.n} className="cel-viva-andar cel-viva-andar--falta"><span className="cel-viva-bola" aria-hidden="true" /><span className="cel-viva-andar__nome">{`Andar ${x.n} · ${x.nome}`}</span></li>
           ))}
-          {restantes > 0 && <li className="cel-viva-andar cel-viva-andar--falta cel-viva-andar--resumo"><span className="cel-viva-bola" aria-hidden="true" />{`+ ${restantes} ${restantes === 1 ? 'andar' : 'andares'}`}</li>}
+          {!pronta && restantes > 0 && <li className="cel-viva-andar cel-viva-andar--falta cel-viva-andar--resumo"><span className="cel-viva-bola" aria-hidden="true" />{`+ ${restantes} ${restantes === 1 ? 'andar' : 'andares'}`}</li>}
         </ol>
       </section>
 

@@ -1549,3 +1549,11 @@ tela: Obra
 - [x] 2. O servidor muda só a obra da nuvem e só enquanto ela está construindo; ao chegar a 100% ela vira pronta; pronta não volta para trás
 
 Notas: Luiz, 11/12/2026 16h46 ("Quero sim"): o celular mostrava o talkin em "Etapa 6 · 50%" enquanto a nuvem já estava no andar 9. Quando o notebook liga, ele volta a ser quem publica o status.
+
+## Milestone 142 — Celular: obra pronta não deixa a linha do tempo vazia
+peso: 1
+spec: SPEC.md
+tela: Obra
+- [x] 1. Com a obra pronta, o cartão dos andares diz "Obra pronta · os N andares estão prontos" e a hora em que terminou
+
+Notas: Luiz, 11/12/2026 18h11 (talkin a 100%, pronto pela nuvem): "O que deveria vir aqui?" — o cartão aparecia vazio.

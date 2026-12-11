@@ -62,3 +62,12 @@ test('notebook antigo (sem os dados ao vivo): mostra o anel, o andar atual e a �
   expect(atual).toHaveTextContent('Andar 4 · Marcação pelo cliente')
   expect(atual).toHaveTextContent('Trabalhando em: Marcação pelo cliente.')
 })
+
+// Luiz, 11/12/2026 18h11 (Talkin 100%, pronto pela nuvem): "O que deveria vir aqui?" — o cartão da linha do tempo ficava vazio.
+test('obra pronta: a linha do tempo diz que todos os andares estão prontos e quando terminou (nunca um cartão vazio)', () => {
+  render(<ObraViva {...base} pct={100} total={10} prontos={10} pronta etapaAtual={{ numero: 10, rotulo: 'Avatar com rosto' }} noticia="Obra pronta." quando="2026-12-11T20:58:25Z" />)
+  const lista = screen.getByRole('list', { name: 'Andares da obra' })
+  expect(within(lista).getAllByRole('listitem').length).toBeGreaterThan(0)
+  expect(lista).toHaveTextContent('Obra pronta · os 10 andares estão prontos')
+  expect(lista).toHaveTextContent('Terminou às 17h58')
+})
