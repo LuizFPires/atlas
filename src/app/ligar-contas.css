@@ -68,5 +68,5 @@
 /* Luiz, 11/12/2026 20h36: a Vercel por chave, com a validade em destaque verde-limão. */
 .at-ligar__passos { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--text); }
 .at-ligar__validade { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--soft); border: 1.5px solid var(--lime); }
-.at-ligar__validade b:first-child { font: 600 12px 'Geist Mono', monospace; letter-spacing: .12em; color: var(--lime-txt); }
+.at-ligar__validade > b { font: 600 12px 'Geist Mono', monospace; letter-spacing: .12em; color: var(--lime-txt); }
 .at-ligar__validade span { font-size: 14px; line-height: 1.5; color: var(--text); }
