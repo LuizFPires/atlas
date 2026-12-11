@@ -76,6 +76,9 @@ function gravarLoginGh(dirGh, token) {
  *         iniciarClaude(args, op) -> { parar(), fim: Promise<{ codigo, saida }> }, esperar(ms), agora(), log(texto), ferramentas }
  * Devolve { motivo: 'computador' | 'concluiu' | 'cota' | 'devolveu' | 'perdeu-a-vez' | 'erro' }.
  */
+/** Rodadas de /construir por partida (cada uma é um andar ou a revisão dele); o tempo máximo da máquina segue no workflow. */
+const MAX_RODADAS = 20
+
 async function rodar(d) {
   const post = async (rota) => {
     const r = await d.buscar(`${d.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: '{}', redirect: 'error', signal: AbortSignal.timeout(20_000) })
@@ -94,32 +97,44 @@ async function rodar(d) {
     const env = { ...d.envBase, GH_CONFIG_DIR: dirGh, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', ATLAS_APP: '1', ATLAS_NUVEM: '1', CLAUDE_PROJECT_DIR: d.dir }
     await d.rodar('gh', ['auth', 'setup-git'], { cwd: d.dir, env })
     await d.estado.trazer(d.dir)
-    await d.rodar('git', ['checkout', '-q', 'main'], { cwd: d.dir, env })
-    await d.rodar('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { cwd: d.dir, env })
-
-    const linha = d.iniciarClaude(argsDaLinha(plugin, d.ferramentas), { cwd: d.dir, env, entrada: '/construir' })
-    let acabou = false
-    let saida = ''
-    const terminou = linha.fim.then((r) => { acabou = true; saida = String((r && r.saida) || ''); return r })
-    let devolvendoDesde = null
-    let ultimoEnvio = null
-    let ultimaRenovacao = d.agora().getTime()
     const envios = async () => { const r = await d.rodar('git', ['ls-remote', '--heads', 'origin'], { cwd: d.dir, env }); return r.codigo === 0 ? r.saida : null }
-    ultimoEnvio = await envios()
-    while (!acabou) {
-      await Promise.race([terminou, d.esperar(60_000)])
-      if (acabou) break
-      let b
-      try { b = await post('/nuvem/maquina/vez/bater') } catch { b = null }
-      if (b && b.com_a_obra === false) { d.log('Perdeu a vez da obra: parando agora.'); linha.parar(); fim = { motivo: 'perdeu-a-vez' }; await terminou; break }
-      if (b && b.devolver && devolvendoDesde === null) { devolvendoDesde = d.agora().getTime(); d.log('O computador ligou: terminando o passo para devolver a obra.') }
-      if (devolvendoDesde !== null) {
-        const agora = await envios()
-        if ((agora !== null && agora !== ultimoEnvio) || d.agora().getTime() - devolvendoDesde >= 10 * 60_000) { linha.parar(); fim = { motivo: 'devolveu' }; await terminou; break }
+    let ultimaRenovacao = d.agora().getTime()
+    // Luiz, 11/12/2026 12h43: igual ao computador, a nuvem segue de andar em andar. Cada rodada é um /construir; se ela deixou
+    // trabalho novo no GitHub, roda de novo (do main atualizado). Rodada sem nada novo (obra pronta ou travada) encerra.
+    for (let ciclo = 1; ; ciclo++) {
+      await d.rodar('git', ['checkout', '-q', 'main'], { cwd: d.dir, env })
+      await d.rodar('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { cwd: d.dir, env })
+      const linha = d.iniciarClaude(argsDaLinha(plugin, d.ferramentas), { cwd: d.dir, env, entrada: '/construir' })
+      let acabou = false
+      let saida = ''
+      const terminou = linha.fim.then((r) => { acabou = true; saida = String((r && r.saida) || ''); return r })
+      let devolvendoDesde = null
+      const inicioCiclo = await envios()
+      const ultimoEnvio = inicioCiclo
+      while (!acabou) {
+        await Promise.race([terminou, d.esperar(60_000)])
+        if (acabou) break
+        let b
+        try { b = await post('/nuvem/maquina/vez/bater') } catch { b = null }
+        if (b && b.com_a_obra === false) { d.log('Perdeu a vez da obra: parando agora.'); linha.parar(); fim = { motivo: 'perdeu-a-vez' }; await terminou; break }
+        if (b && b.devolver && devolvendoDesde === null) { devolvendoDesde = d.agora().getTime(); d.log('O computador ligou: terminando o passo para devolver a obra.') }
+        if (devolvendoDesde !== null) {
+          const agora = await envios()
+          if ((agora !== null && agora !== ultimoEnvio) || d.agora().getTime() - devolvendoDesde >= 10 * 60_000) { linha.parar(); fim = { motivo: 'devolveu' }; await terminou; break }
+        }
+        if (d.agora().getTime() - ultimaRenovacao >= 50 * 60_000) { try { await renovar(); ultimaRenovacao = d.agora().getTime() } catch { /* tenta no próximo minuto */ } }
       }
-      if (d.agora().getTime() - ultimaRenovacao >= 50 * 60_000) { try { await renovar(); ultimaRenovacao = d.agora().getTime() } catch { /* tenta no próximo minuto */ } }
+      if (fim.motivo !== 'erro') break
+      const r = await terminou
+      fim = { motivo: RE_COTA.test(saida) ? 'cota' : r && r.codigo === 0 ? 'concluiu' : 'erro' }
+      if (fim.motivo !== 'concluiu') break
+      const depois = await envios()
+      if (depois === null || depois === inicioCiclo) break
+      if (ciclo >= MAX_RODADAS) { d.log(`Fez ${MAX_RODADAS} rodadas: para por aqui; a próxima partida continua.`); break }
+      d.log('Rodada concluída com trabalho novo no GitHub: seguindo para a próxima.')
+      fim = { motivo: 'erro' }
+      try { await renovar(); ultimaRenovacao = d.agora().getTime() } catch { /* a chave curta ainda vale */ }
     }
-    if (fim.motivo === 'erro') { const r = await terminou; fim = { motivo: RE_COTA.test(saida) ? 'cota' : r && r.codigo === 0 ? 'concluiu' : 'erro' } }
   } finally {
     try { await d.estado.guardar(d.dir, 'nuvem') } catch { d.log('Não deu para guardar o estado da obra no GitHub.') }
     try { await post('/nuvem/maquina/vez/soltar') } catch { /* a vez vence sozinha em 3 minutos */ }
