@@ -1493,3 +1493,11 @@ tela: Celular
 - [x] 4. As frases ficaram numa fonte só (app/adaptadores/atividade-obra.cjs), copiada para o kit da nuvem
 
 Notas: Luiz, 11/12/2026 13h55: "cada linha de código ali que alterar, podia ter uma informação na tela, igual o Claude mesmo… mostra que o negócio está sendo processado"; protótipo aprovado às 13h56 ("Pode construir os dois assim. Ficou excelente."). DECISÃO MINHA (para o Luiz conferir): o feed mostra as 5 últimas ações e some se nada chegou nos últimos 2 minutos.
+
+## Milestone 135 — Servidor: o relógio da nuvem no próprio banco (a cada minuto)
+peso: 1
+spec: SPEC.md
+tela: Nuvem
+- [x] 1. O banco (pg_cron + pg_net) chama a conferência da nuvem a cada minuto; o agendador do GitHub fica só de reserva
+
+Notas: 11/12/2026 — o agendador de 5 em 5 minutos do GitHub não rodou nenhuma vez em mais de 2 horas (o GitHub atrasa os agendados), e a obra com o computador desligado ficaria parada. A rota continua aberta e limitada a uma vez por minuto no total.
