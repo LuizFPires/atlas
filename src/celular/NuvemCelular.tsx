@@ -31,7 +31,7 @@ const ESCOLHAS = [
   { id: 'abrir', nome: 'Deixar o código aberto por um tempo', sub: 'No GitHub, código aberto não gasta minutos. Mas qualquer pessoa pode ver e copiar.', risco: true },
 ] as const
 
-export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date() }: { nuvem: LugarDaObra | null | undefined; ligado: boolean; acao?: AcaoNuvem; agora?: Date }) {
+export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = false }: { nuvem: LugarDaObra | null | undefined; ligado: boolean; acao?: AcaoNuvem; agora?: Date; /** Luiz, 11/12/2026 18h16: obra pronta sem o Onde a obra trabalha. */ pronta?: boolean }) {
   const [escolha, setEscolha] = useState<string>(nuvem?.escolha ?? 'esperar-computador')
   const [abrindo, setAbrindo] = useState(false)
   const [entendi, setEntendi] = useState(false)
@@ -70,7 +70,7 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date() }: { nuvem
         </section>
       )}
       {/* Luiz, 11/12/2026 06h32 (protótipo aprovado): a obra no computador mostra onde está e a chave da nuvem. */}
-      {!voltando && nuvem.com !== 'nuvem' && (() => {
+      {!voltando && !pronta && nuvem.com !== 'nuvem' && (() => {
         const ligadaNuvem = !(pausadaAqui ?? !!nuvem.pausada)
         const trocar = async () => {
           if (!acao) return

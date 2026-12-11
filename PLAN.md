@@ -1566,3 +1566,14 @@ tela: Obra
 - [x] 1. Com a obra pronta, o cartão dos andares diz "Obra pronta · os N andares estão prontos" e a hora em que terminou
 
 Notas: Luiz, 11/12/2026 18h11 (talkin a 100%, pronto pela nuvem): "O que deveria vir aqui?" — o cartão aparecia vazio.
+
+## Milestone 143 — Celular: obra pronta é para usar (colocar no ar, abrir, instalar no celular)
+peso: 1
+spec: SPEC.md
+tela: Obra
+- [x] 1. Obra pronta fora do ar: no topo, o cartão "Usar o <obra>" com um toque, "Colocar no ar", e o endereço sugerido pelo nome
+- [x] 2. Obra no ar: "Abrir o <obra>", "Instalar no celular" (passo a passo do iPhone no Safari ou do Android no Chrome) e "Mandar o link para alguém"; "Publicar agora" segue no cartão
+- [x] 3. Obra pronta sem "Onde a obra trabalha"; os passos de colocar no ar (rodando, vistoria, erro, conta faltando) seguem no cartão de sempre
+- [x] 4. Primeiro acesso no cartão: o login (e-mail do dono, com "Copiar") e a senha — a criada no Atlas ou, se ainda não criou, "Esqueci minha senha" no sistema com o código de 6 números no e-mail (a senha nunca passa pelo celular nem pelo servidor do Atlas)
+
+Notas: Luiz, 11/12/2026 18h15: "Quando o usuário acessar essa tela com o app 100%, o que ele quer é usar! Testar e etc." Protótipo aprovado às 18h16 ("Pode!"). O iPhone não deixa um botão instalar app de site: são 3 toques no Safari. Hoje quem coloca no ar é o notebook: desligado, o pedido espera e o cartão diz isso. Próximo passo possível: a nuvem também colocar no ar. Luiz, 18h26: "E precisamos instruir o usuário com login e senha para o primeiro acesso".
