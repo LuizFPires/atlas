@@ -1588,3 +1588,14 @@ tela: Testar
 - [x] 4. Celular: com a nuvem ligada na obra, a tela do teste é a de sempre (sem o aviso de "começa quando ele ligar")
 
 Notas: Luiz, 11/12/2026 18h54 ("Conseguimos rodar o teste da ideia na nuvem? Sem depender do computador ligado?") e 18h57 ("as telas como elas já existem hoje me agrada muito. Não precisa mudar as telas. Só fazer funcionar mesmo com o computador desligado"). Fica para depois: a entrevista com um agente ainda espera o notebook; se o notebook ligar no meio, a nuvem termina o teste antes de devolver a obra.
+
+## Milestone 145 — Vercel ligada por chave (serve ao computador e, depois, à nuvem colocar no ar)
+peso: 1
+spec: SPEC.md
+tela: Contas
+- [x] 1. "Ligar a Vercel" abre a página das chaves ao lado (vercel.com/account/settings/tokens) com o passo a passo: Create Token, nome "Atlas nuvem", Scope "Full Account", Create, Copy, colar e "Pronto"
+- [x] 2. Destaque verde-limão "Atenção à validade": escolher "No expiration"; com data, a chave vence e colocar no ar pelo celular para (o Atlas avisa antes)
+- [x] 3. A chave é conferida na própria Vercel (quem é o dono) e fica só no cofre do computador; o computador e a ferramenta da Vercel usam a chave; Atlas antigo segue com o login por código
+- [x] 4. Pelo celular: em "Suas contas", a mesma chave vai trancada (só o notebook abre), com o mesmo destaque da validade
+
+Notas: Luiz, 11/12/2026 20h08 ("Vamos fazer o colocar no ar na nuvem"), 20h35 (caminho 1, colar a chave uma vez) e 20h36 ("chamar a atenção ... nessa questão da validade, com destaque no verde-limão"). O login da Vercel por código não cria chave para a nuvem (a Vercel não deixa), por isso a chave colada. Próximos passos: guardar as chaves no cofre do GitHub de cada obra (com o consentimento da instalação da nuvem) e a nuvem colocar no ar. DECISÃO MINHA (para o Luiz conferir): o aviso "a chave vai vencer" ainda não existe; entra junto com a nuvem colocar no ar.

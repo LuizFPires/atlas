@@ -6,7 +6,7 @@ import { palavras } from './plataforma'
 import { paginaDoCodigo, paginaSupabase } from './ligar-passo'
 import { EntrarSupabase, PassoSupabase, PlanoB, ValidadeCodigo } from './LigarContas'
 import type { Retangulo } from './ponte-navegador'
-import { chaveFlyValida, chavePagamentoDe, type ContaLigavel, type Gateway, type PonteLigarContas } from './ponte-ligar-contas'
+import { chaveFlyValida, chaveVercelValida, chavePagamentoDe, type ContaLigavel, type Gateway, type PonteLigarContas } from './ponte-ligar-contas'
 import './ligar-contas.css'
 
 /**
@@ -38,10 +38,12 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
   // Fly.io: primeiro o cartão (o site pede), depois a chave.
   const [etapaFly, setEtapaFly] = useState<'cartao' | 'chave'>('cartao')
   useEffect(() => { onEstado?.(estado) }, [estado, onEstado])
+  // Vercel por chave (Luiz, 11/12/2026): a mesma chave serve ao computador e à nuvem do GitHub.
+  const vercelPorChave = conta === 'hosp' && !!(ponte.abrirVercel && ponte.chaveVercel)
 
   // Código: confere de tempos em tempos se a pessoa já confirmou no site.
   useEffect(() => {
-    if (estado !== 'esperando' || conta === 'supabase' || conta === 'fly' || conta === 'asaas' || conta === 'stripe') return
+    if (estado !== 'esperando' || vercelPorChave || conta === 'supabase' || conta === 'fly' || conta === 'asaas' || conta === 'stripe') return
     const t = setInterval(() => {
       void ponte.estado(conta).then(async (e) => {
         if (e === 'ligado') { const s = await ponte.situacao().catch(() => null); onLigado(s?.[conta].usuario ?? null) }
@@ -58,6 +60,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     setDesde(Date.now())
     if (conta === 'supabase') { setColarChave(false); try { await (ponte.supabaseEntrar ? ponte.supabaseEntrar(onde()) : ponte.abrirChaves(onde())) } catch { /* o plano B resolve */ } return }
     if (conta === 'asaas' || conta === 'stripe') { try { await ponte.abrirPagamento?.(conta, onde()) } catch { /* o plano B resolve */ } return }
+    if (conta === 'hosp' && ponte.abrirVercel && ponte.chaveVercel) { setChave(''); try { await ponte.abrirVercel(onde()) } catch { /* o plano B resolve */ } return }
     if (conta === 'fly') { setEtapaFly('cartao'); try { await ponte.abrirFly?.('cartao', onde()) } catch { /* o plano B resolve */ } return }
     setCodigo(null)
     try {
@@ -78,6 +81,21 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
         : r.motivo === 'sem-internet'
           ? 'Não consegui falar com o Supabase agora para conferir a chave (a chave pode estar certa). Confira a internet e toque em Pronto de novo.'
           : 'O Supabase não aceitou esta chave. Gere outra no site (Generate new token) e cole de novo.')
+    } catch (e) { setAviso(textoDaTrava(e, 'Não consegui conferir a chave.')) } finally { setTestando(false) }
+  }
+
+  const enviarChaveVercel = async () => {
+    setAviso('')
+    const t = chave.trim()
+    if (!chaveVercelValida(t)) { setAviso('Essa não parece a chave da Vercel. Ela é um código comprido de letras e números. Copie de novo pelo botão Copy do site.'); return }
+    setTestando(true)
+    try {
+      const r = await ponte.chaveVercel!(t)
+      if (r.ok) { setChave(''); onLigado(r.usuario ?? null) }
+      else setAviso(r.motivo === 'sem-internet'
+        ? 'Não consegui falar com a Vercel agora para conferir a chave (a chave pode estar certa). Confira a internet e toque em Pronto de novo.'
+        : r.motivo === 'formato' ? 'Essa não parece a chave da Vercel. Copie de novo pelo botão Copy do site.'
+          : 'A Vercel não aceitou esta chave. Crie outra no site (Create Token) e cole de novo.')
     } catch (e) { setAviso(textoDaTrava(e, 'Não consegui conferir a chave.')) } finally { setTestando(false) }
   }
 
@@ -120,6 +138,21 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
           <span className="at-claude__faca">Conta pronta! Agora ligue {nome} a este computador.</span>
           <span className="at-ativ__txt">{conta === 'fly' ? 'É a permissão para o Atlas colocar o robô no ar e cuidar dele.' : conta === 'asaas' || conta === 'stripe' ? 'É a permissão para o seu sistema criar as cobranças e saber quem pagou. O dinheiro continua só na sua conta.' : 'É a permissão para o Atlas guardar, anotar e publicar daqui.'}</span>
           <Botao className="at-contas__chama" onClick={() => void ligar()}>{estado === 'erro' ? 'Tentar de novo' : `Ligar ${nome} →`}</Botao>
+        </>
+      ) : vercelPorChave ? (
+        <>
+          <span className="at-claude__faca">No site ao lado, toque em <b>Create Token</b>. Em nome, escreva <b>Atlas nuvem</b>; em Scope, deixe <b>Full Account</b>. Toque em <b>Create</b>, depois em <b>Copy</b>, e cole aqui.</span>
+          <div className="at-ligar__validade" role="note" aria-label="Atenção à validade da chave">
+            <b>ATENÇÃO À VALIDADE</b>
+            <span>Em <b>Expiration</b>, escolha <b>No expiration</b> (sem validade). Se escolher uma data, a chave vence nesse dia e colocar no ar pelo celular para de funcionar até você trocar a chave. O Atlas avisa antes.</span>
+          </div>
+          <div className="at-ligar__campo">
+            <label htmlFor="chave-vercel-aqui" className="at-ligar__oculto">Chave da Vercel</label>
+            <input id="chave-vercel-aqui" type="password" autoComplete="off" spellCheck={false} placeholder="Cole a chave aqui" value={chave} onChange={(e) => setChave(e.target.value)} />
+            <Botao onClick={() => void enviarChaveVercel()} disabled={!chave.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
+          </div>
+          <span className="at-ativ__txt">A chave fica guardada {palavras().cofre} e no cofre do seu GitHub (para a nuvem colocar no ar pelo celular), nunca num arquivo nem no servidor do Atlas.</span>
+          <PlanoB desde={desde} onAbrir={() => void ponte.siteFora('hosp')} />
         </>
       ) : conta === 'asaas' || conta === 'stripe' ? (
         <>

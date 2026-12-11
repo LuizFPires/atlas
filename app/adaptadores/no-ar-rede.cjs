@@ -11,6 +11,7 @@ const { criarLookupSeguro } = require('./nomes.cjs')
 const HOST_API = 'api.supabase.com'
 // Fly.io (29/11/2026): só para conferir a chave que a pessoa colou (lista os apps da organização pessoal).
 const HOST_FLY = 'api.machines.dev'
+const HOST_VERCEL = 'api.vercel.com'
 const SITE = /^https:\/\/([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)\.vercel\.app\/?$/
 
 function pedir({ host, metodo, caminho, corpo = null, form = null, cabecalhos = {}, timeoutMs = 20_000, maxCorpo = 1_000_000, lookup = criarLookupSeguro(), cliente = https }) {
@@ -80,6 +81,15 @@ async function pedirApiSupabase(metodo, caminho, corpo, token, { enviar = pedir 
 /** Fly.io: SÓ GET em api.machines.dev/v1/apps?org_slug=<org>. A chave vai no cabeçalho (FlyV1 … ou Bearer), nunca no erro. */
 /** A chave do Fly.io como ele espera: a do painel começa com "FlyV1 "; quem colou só o pedaço "fm2_…" ganha o começo. */
 const chaveFlyInteira = (c) => (typeof c === 'string' && /^fm\d_/.test(c) ? `FlyV1 ${c}` : c)
+
+/** Vercel (Luiz, 11/12/2026 20h36): só a pergunta "de quem é esta chave?" (GET /v2/user), para conferir a chave colada. */
+async function pedirApiVercel(metodo, caminho, token, { enviar = pedir } = {}) {
+  if (metodo !== 'GET' || caminho !== '/v2/user') throw new Error('caminho-invalido')
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{20,200}$/.test(token)) throw new Error('sem-token')
+  const r = await enviar({ host: HOST_VERCEL, metodo, caminho, cabecalhos: { Accept: 'application/json', Authorization: `Bearer ${token}` } })
+  if (r.status < 200 || r.status >= 300) throw new Error(`vercel-${r.status}`)
+  try { return JSON.parse(r.corpo || 'null') } catch { throw new Error('vercel-resposta') }
+}
 
 async function pedirApiFly(metodo, caminho, token, { enviar = pedir } = {}) {
   if (metodo !== 'GET') throw new Error('metodo-invalido')
@@ -185,4 +195,4 @@ async function restDaObra(ref, chave, portador, metodo, tabela, filtro, corpo, {
   return { status: r.status, linhas }
 }
 
-module.exports = { entrarSupabase, restDaObra, lerDeForaSupabase, chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
+module.exports = { pedirApiVercel, HOST_VERCEL, entrarSupabase, restDaObra, lerDeForaSupabase, chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }

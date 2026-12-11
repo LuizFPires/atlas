@@ -24,6 +24,7 @@ export const SITE_CODIGO = { github: 'https://github.com/login/device', hosp: 'h
 export const SITE_CHAVE_SUPABASE = 'https://supabase.com/dashboard/account/tokens'
 /** Fly.io (29/11/2026): só aparece quando uma obra pede. Criar a conta (com o GitHub), pôr o cartão e criar a chave. */
 export const SITE_FLY = 'https://fly.io/app/sign-up'
+export const SITE_CHAVE_VERCEL = 'https://vercel.com/account/settings/tokens'
 /** Pagamento da obra (30/11/2026): a conta é do dono; ele escolhe uma das duas. */
 export const SITE_ASAAS = 'https://www.asaas.com/onboarding/createAccount'
 export const SITE_STRIPE = 'https://dashboard.stripe.com/register'
@@ -81,6 +82,8 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
   const [copiado, setCopiado] = useState(false)
   const idChave = useId()
   const idFly = useId()
+  const idVercel = useId()
+  const [chaveVercel, setChaveVercel] = useState('')
   const idCodSb = useId()
   const [codSb, setCodSb] = useState('')
   const [colarSb, setColarSb] = useState(false)
@@ -104,6 +107,15 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
     await fazer('chave_conta', { conta: 'pagamento', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
     setChavePag('')
   }
+  const mandarChaveVercel = async () => {
+    const t = chaveVercel.trim()
+    if (!/^[A-Za-z0-9_-]{20,200}$/.test(t)) { setErro('Essa não parece a chave da Vercel. Ela é um código comprido de letras e números. Copie de novo pelo botão Copy do site.'); return }
+    if (!ligado) { setErro(SO_LIGADO); return }
+    if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
+    const cifra = await cifrarParaNotebook(notebook.chave, t)
+    await fazer('chave_conta', { conta: 'vercel', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
+    setChaveVercel('')
+  }
   const mandarChaveFly = async () => {
     const t = chaveFly.trim()
     if (!/^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(t)) { setErro('Essa chave não tem o formato do Fly.io: ela começa com FlyV1 fm2_. Copie de novo no site.'); return }
@@ -126,6 +138,15 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
               <span className="cel-forte">{NOME_CONTA[k]}</span>
               {c[k].ligado
                 ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada{c[k].usuario ? ` como ${c[k].usuario}` : ''}</span>
+                : k === 'hosp' && notebook?.vercelChave
+                  ? <>
+                      <span className="cel-sub cel-usar__txt">1. Abra o site e toque em Create Token. 2. Nome: Atlas nuvem. Scope: Full Account. 3. Toque em Create, depois em Copy, e cole aqui.</span>
+                      <div className="cel-validade" role="note" aria-label="Atenção à validade da chave"><b>ATENÇÃO À VALIDADE</b><span>Em Expiration, escolha <b>No expiration</b> (sem validade). Com uma data, a chave vence nesse dia e colocar no ar pelo celular para até você trocar a chave. O Atlas avisa antes.</span></div>
+                      <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_VERCEL} target="_blank" rel="noopener noreferrer">Abrir o site da Vercel ↗</a>
+                      <div className="cel-campo"><label htmlFor={idVercel} className="cel-rotulo">Chave da Vercel</label><input id={idVercel} value={chaveVercel} onChange={(e) => setChaveVercel(e.target.value)} autoComplete="off" spellCheck={false} placeholder="Cole a chave aqui" /></div>
+                      {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                      <button type="button" className="cel-botao" disabled={indo || !chaveVercel.trim() || !ligado} onClick={() => void mandarChaveVercel()}>Mandar a chave da Vercel para o notebook</button>
+                    </>
                 : login?.conta === k
                   ? <>
                       <span className="cel-sub">1. Toque em “Copiar o código”. 2. Abra o site, cole o código e confirme. A conta liga sozinha aqui.</span>

@@ -55,7 +55,7 @@ test('o último passo só aparece com as três contas ligadas; antes diz quantas
   expect(screen.getByText(/Falta 1 conta/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Último passo/ })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Ligar a Vercel' }))
-  expect(await screen.findByText('WXKD-TPLM')).toBeInTheDocument()
+  expect(await screen.findByLabelText('Chave da Vercel')).toBeInTheDocument() // Luiz, 11/12/2026: a Vercel liga por chave
 })
 
 test('tudo já ligado (próximas obras): só confirma e segue', async () => {
@@ -210,4 +210,26 @@ describe('Supabase sem criar chave (entrar pelo site e digitar o código)', () =
     await userEvent.click(screen.getByRole('button', { name: 'Prefiro colar uma chave' }))
     expect(screen.getByLabelText('Chave do Supabase')).toBeInTheDocument()
   })
+})
+
+// Luiz, 11/12/2026 20h36: a Vercel liga por chave (serve ao computador e à nuvem do GitHub, para colocar no ar pelo celular). A
+// validade ganha destaque em verde-limão: com data, a chave vence e a nuvem para de publicar.
+test('Vercel: abre a página das chaves ao lado, destaca a validade ("No expiration") e liga com a chave colada', async () => {
+  const f = criarLigarContasFixture(['github', 'supabase'])
+  montar(f)
+  await espera()
+  await userEvent.click(screen.getByRole('button', { name: 'Ligar a Vercel' }))
+  expect(f.abertasVercel).toBe(1)
+  const validade = screen.getByRole('note', { name: 'Atenção à validade da chave' })
+  expect(validade).toHaveTextContent('No expiration')
+  expect(validade).toHaveTextContent(/vence/)
+  expect(screen.getByText(/Create Token/)).toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Chave da Vercel'), 'curta')
+  await userEvent.click(screen.getByRole('button', { name: 'Pronto' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/não parece a chave/)
+  await userEvent.clear(screen.getByLabelText('Chave da Vercel'))
+  await userEvent.type(screen.getByLabelText('Chave da Vercel'), 'vcp_' + 'b'.repeat(40))
+  await userEvent.click(screen.getByRole('button', { name: 'Pronto' }))
+  expect(await screen.findAllByText('Ligado como ze-barbearia')).toHaveLength(2) // o GitHub e a Vercel
+  expect(screen.getByRole('button', { name: /Último passo|Continuar/ })).toBeInTheDocument()
 })

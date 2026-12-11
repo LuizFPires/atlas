@@ -104,6 +104,13 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
 
   const ligar = async (c: ContaLigavel) => {
     setAviso('')
+    // Luiz, 11/12/2026 20h36: a Vercel liga por chave (serve ao computador e à nuvem do GitHub). Atlas antigo: login com código.
+    if (c === 'hosp' && vercelPorChave) {
+      mudar(c, { estado: 'esperando', desde: agoraMs() })
+      setAvisoVercel('')
+      try { await ponte.abrirVercel!(ret(area.current)) } catch { /* sem site ao lado: o plano B abre no navegador */ }
+      return
+    }
     if (c === 'supabase') {
       mudar(c, { estado: 'esperando' })
       setColarChave(false)
@@ -120,6 +127,23 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
       mudar(c, { estado: 'erro' })
       setAviso(comMotivo(e, 'Não consegui começar a ligação agora. Confira a internet e tente de novo.'))
     }
+  }
+
+  const vercelPorChave = !!(ponte.abrirVercel && ponte.chaveVercel)
+  const [chaveVercel, setChaveVercel] = useState('')
+  const [avisoVercel, setAvisoVercel] = useState('')
+  const enviarChaveVercel = async () => {
+    setAvisoVercel('')
+    setTestando(true)
+    try {
+      const r = await ponte.chaveVercel!(chaveVercel)
+      if (r.ok) { setChaveVercel(''); mudar('hosp', { estado: 'ligado', usuario: r.usuario ?? null }) }
+      else setAvisoVercel(r.motivo === 'formato'
+        ? 'Essa não parece a chave da Vercel. Ela é um código comprido de letras e números. Copie de novo pelo botão Copy do site.'
+        : r.motivo === 'sem-internet'
+          ? 'Não consegui falar com a Vercel agora para conferir a chave (a chave pode estar certa). Confira a internet e toque em Pronto de novo.'
+          : 'A Vercel não aceitou esta chave. Crie outra no site (Create Token) e cole de novo.')
+    } catch (e) { setAvisoVercel(textoDaTrava(e, 'Não consegui conferir a chave.')) } finally { setTestando(false) }
   }
 
   const enviarChave = async () => {
@@ -197,7 +221,29 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
                       </>
                     )}
 
-                    {x.estado === 'esperando' && l.tipo === 'codigo' && (
+                    {x.estado === 'esperando' && l.id === 'hosp' && vercelPorChave && (
+                      <div className="at-ligar__caixa">
+                        <ol className="at-ligar__passos">
+                          <li>No site ao lado, toque em <b>Create Token</b>.</li>
+                          <li>Em nome, escreva <b>Atlas nuvem</b>. Em Scope, deixe <b>Full Account</b>.</li>
+                          <li>Toque em <b>Create</b>, depois em <b>Copy</b>, e cole a chave aqui embaixo.</li>
+                        </ol>
+                        <div className="at-ligar__validade" role="note" aria-label="Atenção à validade da chave">
+                          <b>ATENÇÃO À VALIDADE</b>
+                          <span>Em <b>Expiration</b>, escolha <b>No expiration</b> (sem validade). Se escolher uma data, a chave vence nesse dia e colocar no ar pelo celular para de funcionar até você trocar a chave. O Atlas avisa antes.</span>
+                        </div>
+                        <div className="at-ligar__campo">
+                          <label htmlFor="chave-vercel" className="at-ligar__oculto">Chave da Vercel</label>
+                          <input id="chave-vercel" type="password" autoComplete="off" spellCheck={false} placeholder="Cole a chave aqui" value={chaveVercel} onChange={(e) => setChaveVercel(e.target.value)} />
+                          <Botao onClick={() => void enviarChaveVercel()} disabled={!chaveVercel.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
+                        </div>
+                        {avisoVercel && <p className="at-ativ__erro" role="alert">{avisoVercel}</p>}
+                        <span className="at-ativ__txt">A chave fica guardada {palavras().cofre} e no cofre do seu GitHub (para a nuvem colocar no ar pelo celular), nunca num arquivo nem no servidor do Atlas.</span>
+                        <PlanoB desde={x.desde ?? null} onAbrir={() => void ponte.siteFora('hosp')} />
+                      </div>
+                    )}
+
+                    {x.estado === 'esperando' && l.tipo === 'codigo' && !(l.id === 'hosp' && vercelPorChave) && (
                       <div className="at-ligar__caixa">
                         {x.codigo ? (
                           <>

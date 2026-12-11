@@ -506,6 +506,19 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     localStorage.clear()
   })
 
+  test('Vercel por chave (Luiz, 11/12/2026): a chave colada no celular vai cifrada e liga a Vercel no notebook', async () => {
+    const t = await completo()
+    const certa = await cifrarParaNotebook(t.par.publica, 'a'.repeat(24))
+    const errada = await cifrarParaNotebook(t.par.publica, 'curta')
+    const fila = [[ped(1, 'chave_conta', { conta: 'vercel', cifra: errada })], [ped(2, 'chave_conta', { conta: 'vercel', cifra: certa })]]
+    const ex = criarExecutorRemoto({ ...t.pontes, contas: { ...t.contas, aposLigar: t.aposLigar }, chave: async () => t.par }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro', mensagem: expect.stringMatching(/não parece a chave da Vercel/) }))
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    expect((await t.contas.situacao()).hosp.ligado).toBe(true)
+  })
+
   test('ocorrência: o celular vê o passo a passo e resolve com a chave cifrada; "Fazer depois" adia', async () => {
     const t = await completo()
     t.ocorrencias.simular.abrir(OCORRENCIA_EXEMPLO)

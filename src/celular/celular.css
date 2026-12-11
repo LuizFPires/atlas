@@ -458,3 +458,8 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-viva-selo path { fill: none; stroke: var(--onLime); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 .cel-viva-entregue__txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cel-viva-entregue__txt b { font: 700 24px 'Geist', sans-serif; letter-spacing: -.01em; color: var(--text); }
+
+/* Vercel por chave (Luiz, 11/12/2026): a validade em destaque verde-limão. */
+.cel-validade { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--soft); border: 1.5px solid var(--lime); }
+.cel-validade > b { font: 600 11px 'Geist Mono', monospace; letter-spacing: .12em; color: var(--lime-txt, var(--lime)); }
+.cel-validade > span { font-size: 14px; line-height: 1.5; color: var(--text); }

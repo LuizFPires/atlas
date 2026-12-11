@@ -928,6 +928,25 @@ test('Apps prontos pelo celular: pega o incluso e pede ao notebook para montar c
   expect(await screen.findByText(/O notebook vai montar/)).toBeInTheDocument()
 })
 
+// Vercel por chave pelo celular (Luiz, 11/12/2026): a chave serve ao notebook e à nuvem; a validade em destaque verde-limão.
+describe('Vercel por chave pelo celular', () => {
+  test('o notebook aceita chave: passos, validade em destaque e a chave vai trancada', async () => {
+    const par = await criarChaveDoNotebook()
+    const api = criarApiCelularFixture({ notebook: { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: false, usuario: null }, supabase: { ligado: true, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: false, vercelChave: true } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
+    const folha = screen.getByRole('dialog', { name: 'Suas contas' })
+    expect(within(folha).getByRole('link', { name: /Abrir o site da Vercel/ })).toHaveAttribute('href', 'https://vercel.com/account/settings/tokens')
+    expect(within(folha).getByRole('note', { name: 'Atenção à validade da chave' })).toHaveTextContent(/No expiration/)
+    await userEvent.type(within(folha).getByLabelText('Chave da Vercel'), 'b'.repeat(24))
+    await userEvent.click(within(folha).getByRole('button', { name: 'Mandar a chave da Vercel para o notebook' }))
+    await waitFor(() => expect(api.pedidos.at(-1)!.tipo).toBe('chave_conta'))
+    const dados = api.pedidos.at(-1)!.dados as { conta: string }
+    expect(dados.conta).toBe('vercel')
+    expect(JSON.stringify(dados)).not.toContain('b'.repeat(24))
+  })
+})
+
 // Fly.io pelo celular (Luiz, 29/11/2026: "tudo que faz a obra andar, também pelo celular").
 describe('Fly.io pelo celular', () => {
   const nbFly = async (extra: Partial<NotebookCelular> = {}): Promise<NotebookCelular> => {
