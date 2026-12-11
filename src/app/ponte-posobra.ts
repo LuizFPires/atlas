@@ -321,7 +321,11 @@ export function criarPosObraFixture(): PosObraFixture {
   // Lista (fixture): cada leitura anda um passo (fila → desenhando → pronto), um pedido por vez, como o Atlas de verdade.
   let itens: (ItemLista & { pedido: PedidoPosObra })[] = []
   let nItem = 0
-  const paraTela = ({ pedido: _p, ...it }: ItemLista & { pedido: PedidoPosObra }): ItemLista => ({ ...it, ajustes: [...it.ajustes] })
+  const paraTela = (x: ItemLista & { pedido: PedidoPosObra }): ItemLista => {
+    const it: ItemLista & { pedido?: PedidoPosObra } = { ...x, ajustes: [...x.ajustes] }
+    delete it.pedido
+    return it
+  }
   const andarLista = () => {
     const d = itens.find((x) => x.estado === 'desenhando')
     if (d) { d.estado = 'pronto'; d.temPrevia = true; d.desde = new Date().toISOString(); return }
