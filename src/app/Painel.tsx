@@ -8,6 +8,7 @@ import { Canteiro3D } from './Canteiro3D'
 import { MODO_RECOMENDADO, MODOS_OBRA, PARADAS_REAIS, TEXTO_MODO, type ModoObra, type PonteModoObra } from './ponte-construcao'
 import { situacaoDaObra, type EstadoObra, type LinhaDiario, type PontePainel, type ProjetoDaObra, type Situacao } from './ponte-painel'
 import { momentoDaObra, type AcaoObra, type MomentoObra } from './momento-obra'
+import { MonitorAoVivo } from './MonitorAoVivo'
 import { Pausa } from './Pausa'
 import { Ocorrencia } from './Ocorrencia'
 import type { PonteOcorrencias } from './ponte-ocorrencia'
@@ -384,6 +385,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         {momento && momento.nivel !== 'pronta' && (
           <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar) }} recentes={[]} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
         )}
+        {/* Luiz, 11/12/2026 14h24: o monitor ao vivo (o mesmo do celular) com a obra trabalhando. */}
+        {momento?.nivel === 'trabalhando' && <MonitorAoVivo painel={painel} pasta={obra.pasta} />}
         {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
         {nv && <CartaoOndeTrabalha nuvem={nv} onJeito={trocarJeito} />}
         {!nv && semEscolha && onLigarNuvem && (

@@ -55,6 +55,17 @@ test('com canteiro vivo a cena real entra num iframe com sandbox', async () => {
   expect(screen.queryByRole('img', { name: /Canteiro em 3D/ })).toBeNull()
 })
 
+// Luiz, 11/12/2026 14h24: o monitor ao vivo também no painel do computador, logo abaixo do "Agora na obra".
+test('obra trabalhando: o monitor ao vivo mostra as últimas ações na coluna da direita', async () => {
+  const fx = criarPainelFixture({ agora })
+  const painel: PontePainel = { ...fx, atividade: async () => [{ t: '2026-12-11T17:20:04.000Z', ic: 'escrever', txt: 'Escrevendo o código', arq: 'src/telas/Reuniao.tsx' }] }
+  montar('automatico', { painel })
+  const lado = await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+  const lista = await within(lado).findByRole('list', { name: 'Agora na obra, ao vivo' })
+  expect(lista).toHaveTextContent('Escrevendo o código')
+  expect(lista).toHaveTextContent('src/telas/Reuniao.tsx')
+})
+
 test('endereço de canteiro que não é o servidor local nunca vira iframe', async () => {
   montar('automatico', { endereco: 'http://evil.com/' })
   expect(await screen.findByRole('img', { name: /Canteiro em 3D/ })).toBeInTheDocument()

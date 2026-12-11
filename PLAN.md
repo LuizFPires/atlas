@@ -1493,3 +1493,11 @@ tela: Celular
 - [x] 4. As frases ficaram numa fonte só (app/adaptadores/atividade-obra.cjs), copiada para o kit da nuvem
 
 Notas: Luiz, 11/12/2026 13h55: "cada linha de código ali que alterar, podia ter uma informação na tela, igual o Claude mesmo… mostra que o negócio está sendo processado"; protótipo aprovado às 13h56 ("Pode construir os dois assim. Ficou excelente."). DECISÃO MINHA (para o Luiz conferir): o feed mostra as 5 últimas ações e some se nada chegou nos últimos 2 minutos.
+
+## Milestone 134 — Computador: o monitor ao vivo da obra no painel
+peso: 1
+spec: SPEC.md
+tela: Painel
+- [x] 1. Com a obra trabalhando, a coluna da direita do painel mostra "Agora na obra · ao vivo": as últimas ações do Claude (o mesmo feed do celular), com ícone, arquivo e hora, a mais nova entrando no topo; lê a cada 2 s, direto do computador
+
+Notas: Luiz, 11/12/2026 14h24: "essa mesma dinâmica de construção ao vivo que vai ter no mobile, a gente podia também colocar lá na tela… esse monitor, que ficaria muito legal, porque dá uma sensação de movimento".
