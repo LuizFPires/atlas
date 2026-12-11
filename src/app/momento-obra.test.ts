@@ -177,3 +177,19 @@ test('parada vista pelo Claude: "O Claude viu um problema", com Resolver agora e
   expect(def.titulo).toBe('O Claude viu um problema que a obra não resolveu sozinha.')
   expect(def.claude).toBe('resolver')
 })
+
+// Luiz, 11/12/2026 06h14: o Claude saiu da conta. Não é "problema da obra": o cartão diz o que fazer e a obra volta sozinha.
+test('Claude saiu da conta: cartão próprio, sem "Resolver agora"; já entrou, "Continuar obra"', () => {
+  const fala = 'Failed to authenticate: OAuth session expired and could not be refreshed'
+  for (const vigia of [
+    { situacao: 'tentando' as const, tentativa: 0, de: 3, motivo: 'x', fala, proximaEm: '2026-11-24T15:02:00.000Z' },
+    { situacao: 'tentando' as const, tentativa: 0, de: 3, motivo: 'x', codigo: 'claude-nao-logado' as const },
+  ]) {
+    const m = momentoDaObra({ ...base, agora: [], vigia }, 'andando', AGORA)
+    expect(m.rotulo).toBe('O CLAUDE SAIU DA CONTA · NÃO É ERRO DA OBRA')
+    expect(m.titulo).toBe('O Claude deste computador saiu da conta.')
+    expect(m.texto).toBe('Entre de novo no Claude (à esquerda, em Plano Claude). Assim que ele estiver conectado, a obra volta sozinha em até 1 minuto, sem gastar tentativa. Já entrou? Toque em Continuar obra.')
+    expect(m.acoes).toEqual(['continuar', 'diario'])
+    expect(m.claude).toBeUndefined()
+  }
+})
