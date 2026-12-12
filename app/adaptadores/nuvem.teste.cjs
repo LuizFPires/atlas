@@ -198,3 +198,59 @@ test('o arquivo do GitHub atende também o pedido de abrir o código (sem instal
   assert.match(y, /group: atlas-nuvem-\$\{\{ github\.event\.action == 'atlas-nuvem-abrir' && 'abrir' \|\| 'obra' \}\}/)
   assert.match(y, /name: Claude Code oficial\n\s+if: github\.event\.action != 'atlas-nuvem-abrir'/)
 })
+
+// Colocar no ar pela nuvem (Luiz, 11/12/2026 20h08–20h24): com a licença do dono ("Liberar"), as chaves da Vercel e do Supabase
+// vão do cofre do computador para o cofre do GitHub de cada obra, só pela entrada do gh. Sem licença, nada sai do computador.
+const VERCEL = 'v'.repeat(24)
+const SUPA = 'sbp_' + 'a'.repeat(40)
+test('chaves do colocar no ar: sem a licença do dono, ligar a obra NÃO copia as chaves da Vercel e do Supabase', async () => {
+  const { n, obra, gh, cofre } = montar()
+  await cofre.guardar('contas/vercel', VERCEL); await cofre.guardar('contas/supabase', SUPA)
+  n.escolher('nuvem'); await n.autorizarClaude()
+  await n.ligarObra(obra, 'ana/agenda')
+  assert.ok(!gh.some((g) => g.args.includes('ATLAS_VERCEL_TOKEN') || g.args.includes('ATLAS_SUPABASE_TOKEN')))
+  assert.equal(n.config().noar, undefined)
+})
+
+test('chaves do colocar no ar: com "Liberar", ligar a obra copia as duas chaves (só pela entrada) e marca só os nomes', async () => {
+  const { n, obra, gh, cofre } = montar()
+  await cofre.guardar('contas/vercel', VERCEL); await cofre.guardar('contas/supabase', SUPA)
+  n.escolher('nuvem'); await n.autorizarClaude()
+  assert.equal(n.liberarNoAr(true).noar, true)
+  await n.ligarObra(obra, 'ana/agenda')
+  const v = gh.find((g) => g.args.includes('ATLAS_VERCEL_TOKEN')); const s = gh.find((g) => g.args.includes('ATLAS_SUPABASE_TOKEN'))
+  assert.deepEqual(v.args, ['secret', 'set', 'ATLAS_VERCEL_TOKEN', '--repo', 'ana/agenda']); assert.equal(v.entrada, VERCEL)
+  assert.deepEqual(s.args, ['secret', 'set', 'ATLAS_SUPABASE_TOKEN', '--repo', 'ana/agenda']); assert.equal(s.entrada, SUPA)
+  const marca = JSON.parse(fs.readFileSync(path.join(obra, '.atlas', 'nuvem.json'), 'utf8'))
+  assert.deepEqual(marca.noar, ['vercel', 'supabase'])
+  const tudo = fs.readdirSync(obra, { recursive: true }).map((f) => { try { return fs.readFileSync(path.join(obra, f), 'utf8') } catch { return '' } }).join('\n')
+  assert.ok(!tudo.includes(VERCEL) && !tudo.includes(SUPA))
+})
+
+test('chaves do colocar no ar: conta ligada depois (ou chave trocada) é copiada para as obras já ligadas; sem chave, nada', async () => {
+  const { n, obra, gh, cofre } = montar()
+  n.escolher('nuvem'); await n.autorizarClaude(); n.liberarNoAr(true)
+  await n.ligarObra(obra, 'ana/agenda')
+  assert.ok(!gh.some((g) => g.args.includes('ATLAS_VERCEL_TOKEN')))
+  await cofre.guardar('contas/vercel', VERCEL)
+  assert.deepEqual(await n.copiarChavesNoAr([obra]), 1)
+  assert.equal(gh.filter((g) => g.args.includes('ATLAS_VERCEL_TOKEN')).length, 1)
+  assert.equal(await n.faltaCopiar(obra), false)
+  await cofre.guardar('contas/supabase', SUPA)
+  assert.equal(await n.faltaCopiar(obra), true)
+  // "Agora não" (ou desligar depois): nada mais vai para o GitHub.
+  n.liberarNoAr(false)
+  assert.equal(await n.copiarChavesNoAr([obra]), 0)
+  assert.equal(gh.filter((g) => g.args.includes('ATLAS_VERCEL_TOKEN')).length, 1)
+})
+
+test('chaves do colocar no ar: "Liberar" e "Agora não" ficam lembrados; trocar o jeito de trabalhar não esquece', async () => {
+  const { n } = montar()
+  n.escolher('nuvem')
+  assert.equal(n.config().noarPerguntado, undefined)
+  n.liberarNoAr(false)
+  assert.deepEqual([n.config().noar, n.config().noarPerguntado], [undefined, true])
+  n.liberarNoAr(true)
+  n.escolher('nuvem')
+  assert.equal(n.config().noar, true)
+})

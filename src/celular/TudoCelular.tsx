@@ -133,6 +133,17 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
         <div className="cel-folha__topo"><span className="cel-rotulo">Suas contas</span><button type="button" className="cel-voltar" aria-label="Fechar as contas" onClick={onFechar}>✕</button></div>
         <div className="cel-folha__chat">
           {!c && <p className="cel-texto">{ligado ? 'Este notebook ainda não manda as contas para o celular. Atualize o Atlas no computador.' : 'O notebook está desligado. As contas aparecem quando ele ligar.'}</p>}
+          {notebook?.noarPergunta && (
+            <section className="cel-cartao cel-contas__item cel-noar" aria-label="A nuvem agora também coloca no ar">
+              <span className="cel-forte">A nuvem agora também coloca no ar</span>
+              <span className="cel-sub cel-usar__txt">Para colocar o sistema no ar pelo celular, com o computador desligado, o Atlas precisa guardar as chaves da sua Vercel e do seu Supabase no cofre do seu GitHub. Elas nunca passam pelo servidor do Atlas.</span>
+              {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+              <div className="cel-momento__acoes">
+                <button type="button" className="cel-botao" disabled={indo || !ligado} onClick={() => void fazer('chave_conta', { conta: 'noar', sim: true }, 'Liberado. O notebook guarda as chaves no cofre do seu GitHub.')}>Liberar</button>
+                <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !ligado} onClick={() => void fazer('chave_conta', { conta: 'noar', sim: false }, 'Combinado. Com o computador ligado, ele continua colocando no ar.')}>Agora não</button>
+              </div>
+            </section>
+          )}
           {c && (['github', 'hosp'] as const).map((k) => (
             <section key={k} className="cel-cartao cel-contas__item" aria-label={NOME_CONTA[k]}>
               <span className="cel-forte">{NOME_CONTA[k]}</span>

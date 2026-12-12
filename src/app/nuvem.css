@@ -53,3 +53,8 @@
 .at-nv-obra__trilho i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--mute); transition: left 0.2s, background 0.2s; }
 .at-nv-obra__trilho--on { background: var(--lime); }
 .at-nv-obra__trilho--on i { left: 21px; background: var(--bg); }
+
+/* A nuvem agora também coloca no ar (Luiz, 11/12/2026): o aviso de um toque para quem já usa a nuvem. */
+.at-nv-noar { border-color: var(--lime); }
+.at-nv-noar__tit { font-size: 17px; }
+.at-nv-noar__acoes { display: flex; gap: 10px; flex-wrap: wrap; }

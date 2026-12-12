@@ -3,7 +3,13 @@
 // GitHub dele). A chave do Claude nunca passa pela tela: o adaptador real (app/adaptadores/nuvem.cjs) a guarda no cofre do computador.
 
 export type JeitoDeTrabalhar = 'computador' | 'nuvem'
-export interface ConfigNuvem { escolha: JeitoDeTrabalhar | null; ligada: boolean; claudeAutorizado: boolean }
+export interface ConfigNuvem {
+  escolha: JeitoDeTrabalhar | null; ligada: boolean; claudeAutorizado: boolean
+  /** Colocar no ar pela nuvem (Luiz, 11/12/2026): o dono liberou guardar as chaves da Vercel e do Supabase no cofre do GitHub. */
+  noar?: boolean
+  /** Já respondeu (Liberar ou Agora não): o aviso não aparece de novo. */
+  noarPerguntado?: boolean
+}
 export interface AppNoGithub { app_instalado: boolean; instalar_url?: string }
 /** Partes 6 a 9: saldo dos minutos grátis do GitHub do dono (o computador conta; estimado = somado pelas máquinas das obras). */
 export interface MinutosGithub { total: number; sobrando: number; renova: string | null; estimado: boolean }
@@ -23,6 +29,8 @@ export interface PonteNuvem {
   obra?(pasta: string): Promise<NuvemDaObra | null>
   /** "Só com o computador ligado" (computador) ou "computador e nuvem" (nuvem). Não esquece o Claude. */
   jeito?(valor: JeitoDeTrabalhar): Promise<ConfigNuvem & { pausada?: boolean }>
+  /** "Liberar" (true) ou "Agora não" (false) o colocar no ar pela nuvem (as chaves vão do computador ao cofre do GitHub). */
+  liberarNoAr?(sim: boolean): Promise<ConfigNuvem>
 }
 
 export function criarNuvemFixture(inicio: Partial<ConfigNuvem> = {}, { appInstalado = false } = {}): PonteNuvem & { appInstalado: boolean; pausada: boolean } {
@@ -37,6 +45,7 @@ export function criarNuvemFixture(inicio: Partial<ConfigNuvem> = {}, { appInstal
     pausada: false,
     async obra() { return c.ligada ? { com: 'computador' as const, devolvendo: false, minutos: { total: 2000, sobrando: 1420, renova: '2027-01-01', estimado: false }, pausada: f.pausada } : null },
     async jeito(v: JeitoDeTrabalhar) { f.pausada = v === 'computador'; return { ...c, pausada: f.pausada } },
+    async liberarNoAr(sim: boolean) { c = { ...c, ...(sim ? { noar: true } : { noar: undefined }), noarPerguntado: true }; return { ...c } },
   }
   return f
 }

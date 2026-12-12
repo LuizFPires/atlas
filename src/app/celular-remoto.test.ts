@@ -519,6 +519,22 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect((await t.contas.situacao()).hosp.ligado).toBe(true)
   })
 
+  // Luiz, 11/12/2026 20h24: quem já usa a nuvem libera o colocar no ar também pelo celular (Liberar / Agora não).
+  test('colocar no ar pela nuvem: o notebook avisa o celular que falta responder; "Liberar" pelo celular libera', async () => {
+    const t = await completo()
+    const { criarNuvemFixture } = await import('./ponte-nuvem')
+    const nuvem = criarNuvemFixture({ escolha: 'nuvem', ligada: true, claudeAutorizado: true })
+    const fila = [[ped(1, 'chave_conta', { conta: 'noar', sim: true })]]
+    const ex = criarExecutorRemoto({ ...t.pontes, nuvem }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.publicarNotebook(true)
+    expect(t.notebooks.at(-1)!.noarPergunta).toBe(true)
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    expect((await nuvem.config()).noar).toBe(true)
+    await ex.publicarNotebook(true)
+    expect(t.notebooks.at(-1)!.noarPergunta).toBeUndefined()
+  })
+
   test('ocorrência: o celular vê o passo a passo e resolve com a chave cifrada; "Fazer depois" adia', async () => {
     const t = await completo()
     t.ocorrencias.simular.abrir(OCORRENCIA_EXEMPLO)

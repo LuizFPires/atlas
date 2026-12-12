@@ -340,12 +340,34 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
     expect(vistos).toEqual(pedidos.map(([t, , d]) => [t, d]))
   })
 
+  // 11/12/2026: o servidor só deixava passar a chave do Supabase; o celular já mandava Fly, pagamento e o Supabase sem chave.
+  it('as contas pelo celular: Fly, pagamento e Vercel cifrados, Supabase sem chave e a licença do colocar no ar', async () => {
+    const { pc, cel } = await preparar()
+    const pedidos: [string, object, object][] = [
+      // 11/12/2026: as outras contas que o celular já mandava (Fly, pagamento, Supabase sem chave) e a Vercel por chave.
+      ['chave_conta', { conta: 'fly', cifra: CIFRA }, { conta: 'fly', cifra: CIFRA }],
+      ['chave_conta', { conta: 'pagamento', cifra: CIFRA }, { conta: 'pagamento', cifra: CIFRA }],
+      ['chave_conta', { conta: 'vercel', cifra: CIFRA }, { conta: 'vercel', cifra: CIFRA }],
+      ['chave_conta', { conta: 'supabase', etapa: 'entrar' }, { conta: 'supabase', etapa: 'entrar' }],
+      ['chave_conta', { conta: 'supabase', etapa: 'codigo', codigo: 'ab12cd34' }, { conta: 'supabase', etapa: 'codigo', codigo: 'ab12cd34' }],
+      ['chave_conta', { conta: 'noar', sim: true }, { conta: 'noar', sim: true }],
+    ]
+    for (const [tipo, dados] of pedidos) expect((await cel('/portal/celular/pedido', { obra_id: 'o1', tipo, dados })).status).toBe(200)
+    const vistos: unknown[] = []
+    for (let i = 0; i < 3 && vistos.length < pedidos.length; i++) for (const p of (await (await pc('/celular/sinal', { ocupado: null })).json()).pedidos ?? []) vistos.push([p.tipo, p.dados])
+    expect(vistos).toEqual(pedidos.map(([t, , d]) => [t, d]))
+  })
+
   it('recusa o que não confere (conta errada, chave sem cifra, nome inválido, etapa desconhecida)', async () => {
     const { cel } = await preparar()
     const ruins: [string, object][] = [
       ['ligar_conta', { conta: 'supabase' }],
       ['chave_conta', { conta: 'supabase', chave: 'sbp_123' }],
       ['chave_conta', { conta: 'supabase', cifra: { ...CIFRA, c: 'não é base64' } }],
+      ['chave_conta', { conta: 'github', cifra: CIFRA }],
+      ['chave_conta', { conta: 'vercel', chave: 'x'.repeat(24) }],
+      ['chave_conta', { conta: 'supabase', etapa: 'codigo', codigo: '' }],
+      ['chave_conta', { conta: 'noar', sim: 'sim' }],
       ['ocorrencia', { id: 'x', acao: 'resolver' }],
       ['trava', { id: 1, acao: 'site' }],
       ['publicar', { acao: 'colocar', nome: '-ruim-' }],

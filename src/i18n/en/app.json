@@ -6008,5 +6008,14 @@
 "Mensagem": "Message",
 "está digitando": "is typing",
 "País": "Country",
-"Escolha o país": "Choose the country"
+"Escolha o país": "Choose the country",
+"3. Guardar as chaves no cofre do GitHub": "3. Store the keys in the GitHub vault",
+"A nuvem agora também coloca no ar": "The cloud now also goes live",
+"Combinado. Com o computador ligado, ele continua colocando no ar.": "Got it. With the computer on, it keeps going live.",
+"Liberado. O notebook guarda as chaves no cofre do seu GitHub.": "Allowed. The notebook stores the keys in your GitHub vault.",
+"Liberar": "Allow",
+"Ligado, a obra anda no computador. Desligado, a nuvem do seu GitHub constrói, testa a ideia e coloca no ar. Usa os minutos grátis do GitHub (cerca de 33 horas de obra por mês).": "When on, the build runs on the computer. When off, your GitHub cloud builds, tests the idea and goes live. It uses GitHub's free minutes (about 33 hours of build per month).",
+"NOVIDADE": "NEW",
+"Para colocar o sistema no ar pelo celular, com o computador desligado, o Atlas precisa guardar as chaves da sua Vercel e do seu Supabase no cofre do seu GitHub. Elas nunca passam pelo servidor do Atlas.": "To take the system live from your phone with the computer off, Atlas needs to store your Vercel and Supabase keys in your GitHub vault. They never go through the Atlas server.",
+"Para você poder colocar o sistema no ar pelo celular, com o computador desligado, a nuvem precisa das chaves da sua Vercel (onde o site fica) e do seu Supabase (onde ficam os dados). Você não faz nada: o Atlas guarda essas chaves e a do Claude no cofre do seu GitHub, em cada obra. Elas nunca ficam em arquivo nem passam pelo servidor do Atlas.": "So you can take the system live from your phone with the computer off, the cloud needs your Vercel keys (where the site lives) and your Supabase keys (where the data lives). You don't do anything: Atlas stores these keys and the Claude one in your GitHub vault, in each build. They are never in a file and never go through the Atlas server."
 }

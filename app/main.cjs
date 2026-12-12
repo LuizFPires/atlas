@@ -677,6 +677,9 @@ handle('atlas:nuvem:obra', async (pasta) => {
   const ver = await criarChamada({ cofre, hashComputador: async () => hash() })('/nuvem/vez/ver', { obra_id: o.obra_id, lugar: 'computador' }).catch(() => null)
   return { com: ver && (ver.com === 'computador' || ver.com === 'nuvem') ? ver.com : null, devolvendo: !!(ver && ver.devolvendo), minutos: ultimosMinutos, pausada: !!c.pausada }
 })
+// Colocar no ar pela nuvem (Luiz, 11/12/2026): "Liberar" / "Agora não" para guardar as chaves da Vercel e do Supabase no cofre do
+// GitHub de cada obra. Liberado, copia já para as obras ligadas (em segundo plano).
+handle('atlas:nuvem:liberarNoAr', async (sim) => { const c = nuvemCfg.liberarNoAr(sim === true); if (c.noar) copiarChavesNoArDepois(); return { ...c, claudeAutorizado: await nuvemCfg.claudeAutorizado() } })
 handle('atlas:nuvem:jeito', async (valor) => { const c = await nuvemCfg.jeito(String(valor)); return { ...c, claudeAutorizado: await nuvemCfg.claudeAutorizado() } })
 handle('atlas:revisao:estado', (pasta) => revisaoGeral.estado(String(pasta)))
 handle('atlas:revisao:iniciar', async (pasta) => { await garantirObra(String(pasta)); return revisaoGeral.iniciar(String(pasta)) })
@@ -903,7 +906,7 @@ handle('atlas:contas:supabaseEntrar', async (b) => {
 // A tela pergunta de 2 em 2 segundos se o Atlas já ligou sozinho (só um sim ou não guardado aqui; não chama serviço nenhum).
 handle('atlas:contas:supabaseSozinho', () => (leitorSupabase ? leitorSupabase.situacao() : { ligado: false }))
 handle('atlas:contas:supabaseEndereco', () => supabaseLogin.iniciar().url)
-handle('atlas:contas:supabaseCodigo', (codigo) => supabaseLogin.confirmar(String(codigo ?? '').slice(0, 80)))
+handle('atlas:contas:supabaseCodigo', async (codigo) => { const r = await supabaseLogin.confirmar(String(codigo ?? '').slice(0, 80)); if (r && r.ok) copiarChavesNoArDepois(); return r })
 // Fly.io (29/11/2026): o cartão e a chave abrem no mesmo site ao lado; o endereço é fixo aqui, a tela só diz qual página.
 handle('atlas:contas:abrirFly', (pagina, b) => {
   const u = { cartao: 'https://fly.io/dashboard/personal/billing', chave: 'https://fly.io/dashboard/personal/tokens' }[String(pagina)]
@@ -913,7 +916,7 @@ handle('atlas:contas:abrirFly', (pagina, b) => {
 handle('atlas:contas:chaveFly', async (chave) => contasCli.guardarChaveFly(String(chave ?? '')))
 // Vercel por chave (Luiz, 11/12/2026 20h36): a página das chaves abre ao lado (endereço fixo aqui); a chave vai ao cofre.
 handle('atlas:contas:abrirVercel', (b) => navegador.abrirEndereco('https://vercel.com/account/settings/tokens', b))
-handle('atlas:contas:chaveVercel', async (chave) => contasCli.guardarChaveVercel(String(chave ?? '')))
+handle('atlas:contas:chaveVercel', async (chave) => { const r = await contasCli.guardarChaveVercel(String(chave ?? '')); if (r && r.ok) copiarChavesNoArDepois(); return r })
 // Pagamento (30/11/2026): a pessoa cola a chave do Stripe ou do Asaas; o gateway sai do começo dela. Endereços fixos aqui.
 handle('atlas:contas:chavePagamento', async (chave) => pagamentoObra.guardarChave(String(chave ?? '')))
 handle('atlas:contas:pagamento', () => pagamentoObra.situacao())
@@ -954,7 +957,7 @@ function vigiarResend() {
 }
 // Ao abrir: domínio esperando confirmação => continua conferindo de minuto em minuto ("pode fechar o Atlas").
 app.whenReady().then(async () => { try { const s = await resend.situacao(); if (s.ligado && s.estado === 'esperando') vigiarResend() } catch { /* sem Resend */ } })
-handle('atlas:contas:chaveSupabase', async (chave) => { return contasCli.guardarChaveSupabase(String(chave ?? '')) })
+handle('atlas:contas:chaveSupabase', async (chave) => { const r = await contasCli.guardarChaveSupabase(String(chave ?? '')); if (r && r.ok) copiarChavesNoArDepois(); return r })
 handle('atlas:contas:cancelar', (conta) => contasCli.cancelar(String(conta)))
 // Conta religada (27/11/2026): fecha as travas "conta desligada" das contas que voltaram e a obra parada por elas continua sozinha.
 handle('atlas:contas:aposLigar', async (pasta) => {
@@ -1033,9 +1036,15 @@ const ligarNuvemDasObras = async () => {
   for (const pasta of await obras.listar().catch(() => [])) {
     let dir; try { dir = dirDaObraVez(pasta) } catch { continue }
     const repo = repoDaPasta(dir)
-    if (!repo || nuvemCfg.obraLigada(dir)) continue
+    if (!repo) continue
+    if (nuvemCfg.obraLigada(dir)) { if (await nuvemCfg.faltaCopiar(dir).catch(() => false)) await nuvemCfg.copiarChavesNoAr([dir]).catch(() => 0); continue }
     try { await nuvemCfg.ligarObra(dir, repo, String(pasta)) } catch { /* tenta na próxima volta */ }
   }
+}
+// Conta ligada ou chave trocada (Vercel/Supabase): a chave nova vai para o cofre do GitHub das obras já ligadas (com a licença do dono).
+const copiarChavesNoArDepois = () => {
+  if (!nuvemLigada() || !nuvemCfg.config().noar) return
+  void obras.listar().then((ps) => nuvemCfg.copiarChavesNoAr(ps.map((p) => { try { return dirDaObraVez(p) } catch { return null } }).filter(Boolean))).catch(() => 0)
 }
 setTimeout(() => { void ligarNuvemDasObras().catch(() => {}) }, 45_000).unref()
 setInterval(() => { void ligarNuvemDasObras().catch(() => {}) }, 5 * 60_000).unref()

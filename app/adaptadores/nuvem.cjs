@@ -53,6 +53,11 @@ function tokenDaSaida(saida) {
 
 /** deps: { dados (pasta <userData>\nuvem), cofre, rodarClaude(args, opções), rodarClaudeNoTerminal (o setup-token só fala num terminal), rodarGh(args, { entrada }), chamar(rota, corpo) (servidor do Atlas), agora } */
 const CHAVE_COFRE = 'atlas/claude-nuvem'
+// Colocar no ar pela nuvem (Luiz, 11/12/2026): [nome, chave no cofre do computador, segredo no GitHub, formato].
+const CHAVES_NOAR = [
+  ['vercel', 'contas/vercel', 'ATLAS_VERCEL_TOKEN', (v) => /^[A-Za-z0-9_-]{20,200}$/.test(v)],
+  ['supabase', 'contas/supabase', 'ATLAS_SUPABASE_TOKEN', (v) => /^sbp_[A-Za-z0-9]{40}$/.test(v)],
+]
 
 function criarNuvem({ dados, cofre, rodarClaude, rodarClaudeNoTerminal = rodarClaude, rodarGh, chamar, api = process.env.ATLAS_API_URL, agora = () => new Date() }) {
   const arquivo = () => path.join(dados, 'config.json')
@@ -62,7 +67,7 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarClaudeNoTerminal = rodarCl
     try {
       const j = JSON.parse(fs.readFileSync(arquivo(), 'utf8'))
       const escolha = ESCOLHAS.includes(j.escolha) ? j.escolha : null
-      return { escolha, ligada: escolha === 'nuvem', ...(escolha === 'nuvem' && j.pausada === true ? { pausada: true } : {}) }
+      return { escolha, ligada: escolha === 'nuvem', ...(escolha === 'nuvem' && j.pausada === true ? { pausada: true } : {}), ...(j.noar === true ? { noar: true } : {}), ...(j.noarPerguntado === true ? { noarPerguntado: true } : {}) }
     } catch { return { escolha: null, ligada: false } }
   }
 
@@ -75,13 +80,34 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarClaudeNoTerminal = rodarCl
     if (!r || r.codigo !== 0) throw new Error('nuvem-github-recusou')
   }
 
+  // A licença do colocar no ar (noar / noarPerguntado) vale até o dono mudar: trocar o jeito de trabalhar não esquece.
+  const lerBruto = () => { try { return JSON.parse(fs.readFileSync(arquivo(), 'utf8')) } catch { return {} } }
   const gravarConfig = (c) => {
+    const b = lerBruto()
+    c = { ...(b.noar === true ? { noar: true } : {}), ...(b.noarPerguntado === true ? { noarPerguntado: true } : {}), ...c }
     fs.mkdirSync(dados, { recursive: true })
     const tmp = `${arquivo()}.${process.pid}.tmp`
     fs.writeFileSync(tmp, JSON.stringify({ versao: 1, ...c, em: agora().toISOString() }) + '\n')
     fs.renameSync(tmp, arquivo())
   }
   const lerMarca = (dir) => { try { return JSON.parse(fs.readFileSync(marca(dir), 'utf8')) } catch { return null } }
+
+  /** As chaves que a nuvem usa para colocar no ar, lidas do cofre do computador na hora (nunca guardadas em outro lugar). */
+  async function chavesNoAr() {
+    const lidas = []
+    for (const [nome, cofreNome, segredoNome, ok] of CHAVES_NOAR) {
+      let v = null
+      try { v = await cofre.ler(cofreNome) } catch { v = null }
+      if (typeof v === 'string' && ok(v)) lidas.push({ nome, segredoNome, valor: v })
+    }
+    return lidas
+  }
+  /** Copia as chaves do colocar no ar para o cofre do GitHub do repositório (só pela entrada do gh) e marca só os NOMES na obra. */
+  async function copiarParaObra(dir, repo) {
+    const lidas = await chavesNoAr()
+    for (const k of lidas) { try { await segredo(k.segredoNome, repo, k.valor) } finally { k.valor = null } }
+    return lidas.map((k) => k.nome)
+  }
 
   async function segredo(nome, repo, valor) {
     const r = await rodarGh(['secret', 'set', nome, '--repo', repo], { entrada: valor })
@@ -155,12 +181,47 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarClaudeNoTerminal = rodarCl
       const r = await chamar('/nuvem/ligar', { repo, ...(typeof obraCelular === 'string' && /^[\w.-]{1,64}$/.test(obraCelular) ? { obra_celular: obraCelular } : {}) })
       if (!r || typeof r.chave !== 'string' || !/^an_[0-9a-f]{64}$/.test(r.chave)) throw new Error('servidor-indisponivel')
       await segredo('ATLAS_NUVEM_CHAVE', repo, r.chave)
+      // 2b. Com a licença do dono, as chaves do colocar no ar (Vercel e Supabase), do mesmo jeito.
+      const noar = config().noar ? await copiarParaObra(dir, repo) : []
       // 3. A partida: o arquivo do GitHub Actions (sem segredo e sem as instruções dos agentes), pelo próprio GitHub.
       await instalarWorkflow(repo)
       // 4. A marca na obra (sem segredo).
       fs.mkdirSync(path.join(dir, '.atlas'), { recursive: true })
-      fs.writeFileSync(marca(dir), JSON.stringify({ versao: WORKFLOW_VERSAO, repo, obra_id: r.obra_id, ligadaEm: agora().toISOString() }) + '\n')
+      fs.writeFileSync(marca(dir), JSON.stringify({ versao: WORKFLOW_VERSAO, repo, obra_id: r.obra_id, ligadaEm: agora().toISOString(), ...(noar.length ? { noar } : {}) }) + '\n')
       return { ok: true, instalar_url: typeof r.instalar_url === 'string' && r.instalar_url.startsWith('https://github.com/apps/') ? r.instalar_url : null }
+    },
+    /** "Liberar" (true) ou "Agora não" (false): a licença para guardar as chaves do colocar no ar no cofre do GitHub. */
+    liberarNoAr(sim) {
+      const b = lerBruto()
+      const { noar: _n, ...resto } = b
+      fs.mkdirSync(dados, { recursive: true })
+      const tmp = `${arquivo()}.${process.pid}.tmp`
+      fs.writeFileSync(tmp, JSON.stringify({ versao: 1, ...resto, ...(sim === true ? { noar: true } : {}), noarPerguntado: true, em: agora().toISOString() }) + '\n')
+      fs.renameSync(tmp, arquivo())
+      return config()
+    },
+    /** A obra ligada ainda não recebeu todas as chaves que o computador tem? (nomes na marca; o valor nunca sai do cofre). */
+    async faltaCopiar(dir) {
+      const m = lerMarca(dir)
+      if (!config().noar || !m || !repoValido(m.repo)) return false
+      const tem = Array.isArray(m.noar) ? m.noar : []
+      return (await chavesNoAr()).some((k) => { k.valor = null; return !tem.includes(k.nome) })
+    },
+    /** Copia as chaves do colocar no ar para as obras já ligadas (conta ligada ou chave trocada depois). Devolve quantas obras. */
+    async copiarChavesNoAr(dirs) {
+      if (!config().noar) return 0
+      let n = 0
+      for (const dir of dirs) {
+        const m = lerMarca(dir)
+        if (!m || !repoValido(m.repo)) continue
+        try {
+          const nomes = await copiarParaObra(dir, m.repo)
+          if (!nomes.length) continue
+          fs.writeFileSync(marca(dir), JSON.stringify({ ...m, noar: [...new Set([...(Array.isArray(m.noar) ? m.noar : []), ...nomes])] }) + '\n')
+          n++
+        } catch { /* tenta na próxima volta */ }
+      }
+      return n
     },
     /** O app do Atlas está instalado na conta do GitHub do dono? null = não dá para saber (GitHub não ligado no computador). */
     async appInstalado() {
