@@ -152,7 +152,7 @@
 .at-obras--centro h1 { font-size: 40px; letter-spacing: -0.02em; line-height: 1.1; }
 .at-obras__sub { color: var(--mute); font-size: 16px; line-height: 1.45; max-width: 560px; margin: 0; }
 .at-obras__chamada { font-size: 22px; }
-.at-obras__mic { width: 168px; height: 168px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--lime); color: var(--on-lime); margin: 8px 0; position: relative; }
+.at-obras__mic { width: 128px; height: 128px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--lime); color: var(--on-lime); margin: 8px 0; position: relative; }
 .at-obras__mic:focus-visible { outline: 3px solid var(--text); outline-offset: 6px; }
 /* Dois anéis saindo do botão, um atrás do outro: não deixa dúvida de onde tocar. */
 .at-obras__mic--pulsa::before, .at-obras__mic--pulsa::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--lime); animation: at-obras-anel 2.4s ease-out infinite; pointer-events: none; }
@@ -172,14 +172,14 @@
 .at-obras__opcao-txt b { font-size: 19px; }
 .at-obras__opcao-txt span { color: var(--mute); font-size: 14px; }
 .at-obras__opcao > svg { color: var(--mute); flex: none; }
-@media (max-width: 700px) { .at-obras--centro h1 { font-size: 28px; } .at-obras__mic { width: 140px; height: 140px; } .at-obras__rodape { flex-direction: column; align-items: center; gap: 4px; } }
+@media (max-width: 700px) { .at-obras--centro h1 { font-size: 28px; } .at-obras__mic { width: 112px; height: 112px; } .at-obras__rodape { flex-direction: column; align-items: center; gap: 4px; } }
 @media (prefers-reduced-motion: reduce) { .at-obras__mic--pulsa::before, .at-obras__mic--pulsa::after { animation: none; opacity: 0; } }
 
 /* Luiz (12/12/2026, 11h53): o roteiro já fica à esquerda antes do toque; à direita, a pergunta e o microfone. */
 .at-obras--pergunta { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 24px; align-items: stretch; min-height: calc(100vh - 96px); }
 .at-obras__roteiro { align-self: stretch; text-align: left; }
 .at-obras__roteiro .at-ideia__topico b { color: var(--text); font-weight: 600; }
-.at-obras__falar { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; background: var(--card); border: 1px solid var(--card-b); border-radius: 20px; padding: 32px 24px; }
+.at-obras__falar { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px; background: var(--card); border: 1px solid var(--card-b); border-radius: 20px; padding: 40px 24px; }
 .at-obras__falar h1 { font-size: 36px; letter-spacing: -0.02em; line-height: 1.1; }
 .at-obras__sub--fina { font-size: 14px; }
 @media (max-width: 900px) {
@@ -187,3 +187,9 @@
   .at-obras__falar { order: -1; padding: 24px 16px; }
   .at-obras__falar h1 { font-size: 28px; }
 }
+
+/* Luiz (12/12/2026, 14h19): microfone menor para a tela respirar; "o roteiro aqui do lado esquerdo" em verde limão. */
+.at-obras__mic { margin: 20px 0 16px; }
+.at-obras__lima { color: var(--lime-txt, var(--lime)); font-weight: 600; }
+.at-obras__so-estreito { display: none; }
+@media (max-width: 900px) { .at-obras__so-largo { display: none; } .at-obras__so-estreito { display: inline; } }
