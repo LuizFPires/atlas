@@ -5995,5 +5995,9 @@
 "No expiration": "No expiration",
 "No site ao lado, toque em": "On the site beside, tap",
 "Não consegui falar com a Vercel agora para conferir a chave (a chave pode estar certa). Confira a internet e toque em Pronto de novo.": "I couldn't reach Vercel to check the key right now (the key may be right). Check the internet and tap Done again.",
-"e no cofre do seu GitHub (para a nuvem colocar no ar pelo celular), nunca num arquivo nem no servidor do Atlas.": "and in your GitHub vault (so the cloud can go live from your phone), never in a file or on the Atlas server."
+"e no cofre do seu GitHub (para a nuvem colocar no ar pelo celular), nunca num arquivo nem no servidor do Atlas.": "and in your GitHub vault (so the cloud can go live from your phone), never in a file or on the Atlas server.",
+"Com o computador desligado, a resposta vem da nuvem do seu GitHub: a primeira leva 1 a 2 minutos.": "With the computer off, the answer comes from your GitHub cloud: the first one takes 1 to 2 minutes.",
+"Enviar pergunta": "Send question",
+"Mensagem": "Message",
+"está digitando": "is typing"
 }

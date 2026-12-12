@@ -398,6 +398,18 @@ describe('Testar a ideia na nuvem, com o computador desligado', () => {
     expect(ped).toMatchObject({ estado: 'feito' })
   })
 
+  // Luiz, 11/12/2026 21h26: "A entrevista com o agente não está funcionando ... Ficou ali pensando, sem resposta" (notebook desligado).
+  it('computador desligado + pergunta a um agente: o servidor dá a partida e a nuvem pega a pergunta (a mais antiga primeiro)', async () => {
+    const x = await montar()
+    await x.pc('/celular/teste', { obra_id: 'agenda', teste: resumo([t(1, 'pronto')]) })
+    const r = await x.cel({ tipo: 'entrevistar', obra_id: 'agenda', dados: { teste: 1, agente: 'a0012', pergunta: 'Por que você não usaria?' } })
+    expect(await r.json()).toMatchObject({ nuvem: 'partida' })
+    await x.cel({ tipo: 'entrevistar', obra_id: 'agenda', dados: { teste: 1, agente: 'a0012', pergunta: 'Quanto pagaria?' } })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toMatchObject({ tipo: 'entrevistar', teste: 1, agente: 'a0012', pergunta: 'Por que você não usaria?' })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toMatchObject({ tipo: 'entrevistar', pergunta: 'Quanto pagaria?' })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toEqual({ tipo: null })
+  })
+
   it('o notebook já levou o pedido: a nuvem não pega (nunca dois testes)', async () => {
     const x = await montar()
     await x.cel({ tipo: 'testar', obra_id: 'agenda', dados: { quantidade: 100 } })

@@ -468,10 +468,17 @@ export async function guardarResumoTeste(d: Deps, canal: CanalCelular, lic: stri
   return { ok: true }
 }
 
-/** A nuvem pergunta se há um "Testar a ideia" esperando por esta obra; pega o mais novo (numa vez só) e diz o número do próximo teste. */
+/** A nuvem pergunta se há trabalho do celular esperando por esta obra e pega (numa vez só):
+ *  - uma pergunta a um agente (Luiz, 11/12/2026 21h26), a mais antiga primeiro, para a conversa sair na ordem;
+ *  - senão, o "Testar a ideia" mais novo, com o número do próximo teste. */
 export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string, obraCelular: string | null | undefined) {
   if (!canal || !obraCelular || !canal.tomarPedido) return { tipo: null }
-  const p = (await canal.pedidosRecentes(lic, 30)).filter((x) => x.tipo === 'testar' && x.obra_id === obraCelular && x.estado === 'pendente').sort((a, b) => b.criado_em.getTime() - a.criado_em.getTime())[0]
+  const pendentes = (await canal.pedidosRecentes(lic, 30)).filter((x) => x.obra_id === obraCelular && x.estado === 'pendente')
+  const pergunta = pendentes.filter((x) => x.tipo === 'entrevistar').sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
+  if (pergunta && (await canal.tomarPedido(lic, pergunta.id, 'A nuvem do seu GitHub está respondendo.'))) {
+    return { tipo: 'entrevistar' as const, pedido_id: pergunta.id, teste: Number(pergunta.dados.teste), agente: String(pergunta.dados.agente ?? ''), pergunta: String(pergunta.dados.pergunta ?? '') }
+  }
+  const p = pendentes.filter((x) => x.tipo === 'testar').sort((a, b) => b.criado_em.getTime() - a.criado_em.getTime())[0]
   if (!p || !(await canal.tomarPedido(lic, p.id, 'O teste está rodando na nuvem do seu GitHub.'))) return { tipo: null }
   const r = objeto((await canal.testes(lic)).find((t) => t.obra_id === obraCelular)?.dados)
   const maior = Math.max(0, ...(Array.isArray(r.testes) ? r.testes : []).map((t) => Number(objeto(t).n)).filter((n) => Number.isInteger(n) && n > 0 && n < 10_000))
