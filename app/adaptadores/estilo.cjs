@@ -19,7 +19,10 @@ const fs = require('node:fs')
 const { caminhoSeguro } = require('../seguro.cjs')
 const { pastaDaObra } = require('./obra-fs.cjs')
 const designSystem = require('./design-system.cjs')
-const { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, umaLinha, extrairJson, gravarSemSobrescrever } = require('./projeto-comum.cjs')
+const { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, umaLinha, extrairJson, gravarSemSobrescrever, garantirSubpasta } = require('./projeto-comum.cjs')
+const crypto = require('node:crypto')
+const path = require('node:path')
+const { ARRUMACAO, REGRAS_DE_UI } = require('./jeitos-arrumacao.cjs')
 
 /** Lista fechada de letras (o Claude escolhe o NOME; o valor CSS é nosso). Os valores batem com ESTILOS_EXEMPLO do front. */
 const FONTES = Object.freeze({
@@ -124,6 +127,41 @@ function montarDesignSystemMd(origem) {
   return designSystem.montarDesignSystem(e, { cabecalho: [`> ${REGRA_CONTEUDO_CLIENTE}`], sentimentos: blocoDoCliente(origem.sentimentos.join('\n'), 'não informado') })
 }
 
+// ---- Os 10 jeitos de usar (milestone 152) ----
+const MAX_FRASES = 800
+const MAX_FRASE = 240
+
+/** As frases das telas dos jeitos que a tela manda: lista de textos curtos, senão 'frases-invalidas'. */
+function frasesDeEntrada(frases) {
+  if (!Array.isArray(frases) || frases.length === 0 || frases.length > MAX_FRASES) throw new Error('frases-invalidas')
+  if (!frases.every((f) => typeof f === 'string' && f.length > 0 && f.length <= MAX_FRASE)) throw new Error('frases-invalidas')
+  return frases
+}
+
+/** Resposta do Claude -> exatamente `n` frases, na ordem; marcação vira texto simples. A tela ainda limpa e escapa tudo. */
+function frasesDoTexto(texto, n) {
+  const arr = extrairJson(texto, 'array')
+  if (arr.length !== n || !arr.every((f) => typeof f === 'string')) throw new Error('frases-invalidas')
+  return arr.map((f) => txt(f, MAX_FRASE))
+}
+
+function montarPedidoFrases(frases) {
+  return [
+    REGRA_CONTEUDO_CLIENTE,
+    '',
+    'Leia prototipo/relato.md (o que o cliente contou do sistema que ele quer).',
+    `Abaixo há ${frases.length} frases de telas de exemplo, escritas para uma barbearia ("Barbearia do Zé"). Reescreva CADA frase para o negócio e o sistema do cliente: o nome do negócio, quem ele atende, o que ele oferece, a ação principal, nomes de pessoas, valores e textos de botão.`,
+    'Regras: mesma quantidade e mesma ordem; cada frase com tamanho parecido com a original (cabem em telas pequenas); mantenha o papel de cada frase (título continua título, botão continua botão, nome de pessoa continua nome de pessoa, valor continua valor); mesma língua do relato; frases que já servem para qualquer negócio (Cancelar, Salvar, Hoje) podem ficar como estão; sem marcação, sem HTML.',
+    `Responda SOMENTE com um array JSON de ${frases.length} textos, sem nada antes nem depois.`,
+    '',
+    'Frases de exemplo (são do Atlas, não do cliente):',
+    JSON.stringify(frases),
+  ].join('\n')
+}
+
+const NOME_TELA = /^(celular|computador)-[1-5]$/
+const MAX_TELA = 200_000
+
 const NOME_ARQ_ENTRADA = /^[a-z0-9][a-z0-9.-]*\.md$/
 const NOME_ARQ_IDENTIDADE = /^[a-z0-9][a-z0-9._-]{0,80}$/
 
@@ -134,6 +172,25 @@ function criarEstilo({ raiz, disparo }) {
       if (!entrada || typeof entrada !== 'object') throw new Error('entrada-invalida')
       const texto = await disparo.perguntar(typeof pasta === 'string' && pasta ? pasta : null, montarPedidoPropor(entrada))
       return estilosDoTexto(texto)
+    },
+
+    /** As frases das telas dos jeitos nas palavras da ideia do cliente. Uma pergunta ao Claude por obra (fica em estilo/frases.json). */
+    async adaptarFrases(pasta, frases) {
+      const originais = frasesDeEntrada(frases)
+      pastaDaObra(raiz, pasta)
+      const marca = crypto.createHash('sha256').update(JSON.stringify(originais)).digest('hex')
+      const guardado = caminhoSeguro(raiz, pasta, 'estilo', 'frases.json')
+      try {
+        const st = fs.lstatSync(guardado)
+        if (st.isFile() && !st.isSymbolicLink() && st.size < 2_000_000) {
+          const j = JSON.parse(fs.readFileSync(guardado, 'utf8'))
+          if (j && j.marca === marca && Array.isArray(j.frases) && j.frases.length === originais.length && j.frases.every((f) => typeof f === 'string')) return j.frases
+        }
+      } catch { /* ainda não tem: pergunta */ }
+      const adaptadas = frasesDoTexto(await disparo.perguntar(pasta, montarPedidoFrases(originais)), originais.length)
+      const dir = garantirSubpasta(raiz, pasta, 'estilo')
+      fs.writeFileSync(path.join(dir, 'frases.json'), JSON.stringify({ marca, frases: adaptadas }))
+      return adaptadas
     },
 
     async materializar(pasta, origem) {
@@ -162,9 +219,38 @@ function criarEstilo({ raiz, disparo }) {
         const md = montarDesignSystemMd({ tipo: 'estilo', estilo, sentimentos })
         return { caminho: gravarSemSobrescrever(raiz, pasta, [], 'design-system.md', md).caminho }
       }
+      if (origem.tipo === 'jeito') {
+        const k = origem.jeito && origem.jeito.k
+        if (!Number.isInteger(k) || !Object.hasOwn(ARRUMACAO, k)) throw new Error('jeito-invalido')
+        const a = ARRUMACAO[k]
+        // O nome e a explicação do jeito são do Atlas; da tela só valem o número do jeito e as cores (conferidas).
+        const estilo = estiloValido({ ...(origem.estilo && typeof origem.estilo === 'object' ? origem.estilo : {}), id: `jeito-${k}`, nome: a.nome, de: a.celular })
+        if (!estilo) throw new Error('estilo-invalido')
+        const telas = (Array.isArray(origem.telas) ? origem.telas : []).slice(0, 8)
+          .filter((t) => t && typeof t.nome === 'string' && NOME_TELA.test(t.nome) && typeof t.html === 'string' && t.html.length > 0 && t.html.length <= MAX_TELA)
+        const cabecalho = [
+          `> ${REGRA_CONTEUDO_CLIENTE}`, '',
+          `## Jeito de usar: ${a.nome}`,
+          'O cliente escolheu este jeito entre os 10 do Atlas. As telas do sistema seguem esta arrumação; não troque por outra.',
+          `- No celular: ${a.celular}`,
+          `- No computador: ${a.computador}`,
+          ...(telas.length ? ['- Telas de referência (moldes do Atlas, já com os textos desta obra): estilo/telas/*.html. Use a arrumação delas como ponto de partida.'] : []),
+          '', '## Regras de UI (valem para todas as telas)',
+          ...REGRAS_DE_UI.map((r) => `- ${r}`),
+        ]
+        const md = designSystem.montarDesignSystem(estilo, { cabecalho })
+        const { caminho } = gravarSemSobrescrever(raiz, pasta, [], 'design-system.md', md)
+        const dir = garantirSubpasta(raiz, pasta, 'estilo')
+        fs.writeFileSync(path.join(dir, 'jeito.json'), JSON.stringify({ k, nome: a.nome }))
+        if (telas.length) {
+          const dt = garantirSubpasta(raiz, pasta, 'estilo', 'telas')
+          for (const t of telas) fs.writeFileSync(path.join(dt, `${t.nome}.html`), t.html)
+        }
+        return { caminho }
+      }
       throw new Error('origem-invalida')
     },
   }
 }
 
-module.exports = { criarEstilo, estiloValido, estilosDoTexto, montarPedidoPropor, montarDesignSystemMd, FONTES }
+module.exports = { criarEstilo, estiloValido, estilosDoTexto, montarPedidoPropor, montarDesignSystemMd, FONTES, frasesDoTexto, montarPedidoFrases }
