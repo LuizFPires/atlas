@@ -52,3 +52,29 @@ test('os arquivos gerados no produto estão em dia com o protótipo', async () =
   assert.strictEqual(lido('moldes.ts'), ts, 'rode: node scripts/gerar-jeitos.mjs')
   assert.strictEqual(lido('jeitos.css'), css, 'rode: node scripts/gerar-jeitos.mjs')
 })
+
+// Dica 2 do print "7 things I check" (Luiz, 12/12/2026): espaçamento consistente. Os jeitos seguem a grade de 4 px.
+test('todo espaço dos moldes (margem, respiro e vão) está na grade de 4 px', () => {
+  const fora = []
+  for (const arq of ['kits.css', 'kits.js', 'kitsweb.js']) {
+    for (const m of ler(arq).matchAll(/(?<![a-z-])(padding|margin|gap)(-[a-z]+)?:\s*([^;"'}`]+)/g)) {
+      for (const n of m[3].matchAll(/(\d+)px/g)) if (+n[1] > 2 && +n[1] % 4 !== 0) fora.push(`${arq}: ${m[0]}`)
+    }
+  }
+  assert.deepStrictEqual(fora.slice(0, 12), [], `${fora.length} fora da grade`)
+})
+
+// Print "UI design mistakes" (Luiz, 12/12/2026, 07h29): hierarquia e tipografia. Poucos tamanhos de letra, sempre os mesmos.
+test('as letras dos moldes usam uma escala curta de tamanhos', () => {
+  const ESCALA = new Set([12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 96])
+  const fora = new Set()
+  for (const arq of ['kits.css', 'kits.js', 'kitsweb.js']) {
+    for (const m of ler(arq).matchAll(/font-size:(\d+)px/g)) if (!ESCALA.has(+m[1]) && +m[1] < 120) fora.add(`${m[1]}px`)
+  }
+  assert.deepStrictEqual([...fora], [])
+})
+
+test('nenhuma tela tem enfeite sem função (a forma solta da abertura do Cofre saiu)', () => {
+  assert.ok(!ler('kits.js').includes('class="shape"'))
+  assert.ok(!ler('kits.css').includes('.shape{'))
+})
