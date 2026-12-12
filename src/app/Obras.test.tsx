@@ -19,6 +19,8 @@ describe('obra nova: uma pergunta só', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'O que você quer construir, Zé?' })).toBeInTheDocument()
     const mic = screen.getByRole('button', { name: 'Começar a falar' })
     expect(mic.className).toContain('at-obras__mic--pulsa')
+    // Luiz (12/12/2026, 14h19): microfone um pouco menor, para a tela respirar.
+    expect(mic.querySelector('svg')?.getAttribute('width')).toBe('48')
     expect(screen.getByText('Toque no microfone e conte a sua ideia')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Prefiro escrever' })).toBeInTheDocument()
     expect(screen.queryByText('NUMA CASA')).toBeNull()
@@ -43,7 +45,14 @@ describe('obra nova: uma pergunta só', () => {
     expect(within(roteiro).getByText('Qual problema você resolve?')).toBeInTheDocument()
     expect(within(roteiro).getByText('O que dá trabalho hoje? O que você quer que fique fácil?')).toBeInTheDocument()
     expect(screen.getByText('ROTEIRO · 7 PERGUNTAS')).toBeInTheDocument()
-    expect(screen.getByText('O roteiro mostra o que contar. Leia antes, pense no que vai falar e tente responder todas as perguntas. Quando estiver pronto, toque no microfone.')).toBeInTheDocument()
+    // Luiz (12/12/2026, 14h19): o texto aponta para o roteiro ("aqui do lado esquerdo") e esse trecho vai em verde limão.
+    const instrucao = screen.getByText(/mostra o que contar\. Leia antes, pense no que vai falar e tente responder todas as perguntas\. Quando estiver pronto, toque no microfone\./)
+    const destaque = within(instrucao).getByText('O roteiro')
+    expect(destaque.className).toContain('at-obras__lima')
+    expect(destaque).toHaveTextContent('O roteiro aqui do lado esquerdo')
+    // Em janela estreita o roteiro fica embaixo: o texto acompanha (trocado por CSS).
+    expect(within(destaque).getByText('aqui do lado esquerdo').className).toContain('at-obras__so-largo')
+    expect(within(destaque).getByText('aqui embaixo').className).toContain('at-obras__so-estreito')
     // O roteiro vem antes do microfone na tela (lado esquerdo).
     const mic = screen.getByRole('button', { name: 'Começar a falar' })
     expect(roteiro.compareDocumentPosition(mic) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
