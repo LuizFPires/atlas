@@ -63,6 +63,8 @@ function PaginaVendas({ idioma = 'pt' }: { idioma?: Idioma }) {
   const [escolha, setEscolha] = useState<{ plano: IdPlano; ciclo: Ciclo }>({ plano: 'team', ciclo: 'anual' })
   // M31: a página em inglês (/en ou o domínio de fora) declara o idioma para o navegador e para o Google.
   useEffect(() => { document.documentElement.lang = idioma === 'en' ? 'en-US' : 'pt-BR' }, [idioma])
+  // Chegou pelo link do representante (ou por /#preco): abre já nos planos, sem o clique em "Quero o meu".
+  useEffect(() => { if (window.location.hash === '#preco') document.getElementById('preco')?.scrollIntoView?.({ block: 'start' }) }, [])
   return (
     <>
       <Vendas idioma={idioma} onComprar={() => document.getElementById('preco')?.scrollIntoView({ behavior: 'smooth' })} onAssinar={(plano, ciclo) => { setEscolha({ plano, ciclo }); setComprando(true) }} />
@@ -77,7 +79,8 @@ export default function App() {
   if (noAppDesktop() || new URLSearchParams(window.location.search).has('desktop')) return <AppDesktop />
   let caminho = window.location.pathname.replace(/\/+$/, '') || '/'
   // M89: link do representante (/r/<código>). Guarda o código neste aparelho e mostra a página de vendas.
-  if (guardarLinkDoRepresentante(caminho)) { window.history.replaceState(null, '', '/'); caminho = '/' }
+  // Luiz (12/12/2026): quem abre o link do representante já quer comprar, então a página abre direto nos planos (#preco).
+  if (guardarLinkDoRepresentante(caminho)) { window.history.replaceState(null, '', '/#preco'); caminho = '/' }
   // M91: o link de criar senha do representante pode cair na página inicial. Se foi ele quem pediu neste aparelho, vai para o painel dele.
   if (caminho === '/' && pediuSenhaHaPouco() && (tokenDeRecuperacao(window.location.hash) || linkDeRecuperacaoComErro(window.location.hash))) {
     window.history.replaceState(null, '', `/representante${window.location.hash}`)

@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import App from './App'
 import { TemaProvider } from './tema/tema'
@@ -21,6 +22,30 @@ test('/r/<código> guarda o código do representante neste aparelho e mostra a p
   expect(localStorage.getItem('atlas.representante')).toBe('marina')
   expect(window.location.pathname).toBe('/')
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sem saber programar')
+})
+
+// Luiz (12/12/2026, 19h53): quem abre o link do representante já quer comprar — a página abre direto nos planos, sem o clique em "Quero o meu".
+test('/r/<código> abre a página de vendas já rolada até os planos', () => {
+  localStorage.clear()
+  const rolar = vi.fn()
+  const antes = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = rolar
+  try {
+    abrir('/r/luiz10')
+    expect(rolar).toHaveBeenCalled()
+    expect(rolar.mock.contexts[0]).toBe(document.getElementById('preco'))
+    expect(window.location.hash).toBe('#preco')
+  } finally { Element.prototype.scrollIntoView = antes }
+})
+
+test('a página de vendas aberta normalmente (sem o link) começa do topo', () => {
+  const rolar = vi.fn()
+  const antes = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = rolar
+  try {
+    abrir('/')
+    expect(rolar).not.toHaveBeenCalled()
+  } finally { Element.prototype.scrollIntoView = antes }
 })
 
 test('/representante abre a entrada do painel do representante', async () => {
