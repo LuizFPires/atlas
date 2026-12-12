@@ -293,3 +293,10 @@ button.ad-rank-linha:focus-visible { outline: 2px solid var(--lime); outline-off
 .ad-convite-aceite input { width: 20px; height: 20px; accent-color: var(--lime); flex: none; margin-top: 1px; }
 .ad-convite-form { display: flex; flex-direction: column; gap: 16px; }
 .ad-card--ok { border-color: var(--lime); display: flex; flex-direction: column; gap: 6px; }
+/* Mapa do mundo (Luiz, 11/12/2026): países sem cliente ficam apagados; abas Mundo | Brasil. */
+.ad-mapa--mundo .ad-uf { stroke-width: .6; }
+.ad-uf--vazio { cursor: default; }
+.ad-uf--vazio:hover { stroke: var(--card); stroke-width: .6; }
+.ad-abas-mapa { display: inline-flex; width: fit-content; gap: 4px; padding: 4px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-b); margin-bottom: 16px; }
+.ad-aba-mapa { min-height: 40px; padding: 0 18px; border-radius: 9px; border: 0; background: transparent; color: var(--mute); font: 600 14px var(--font-text); cursor: pointer; }
+.ad-aba-mapa--ativa { background: var(--soft); color: var(--text); outline: 1px solid var(--lime); }

@@ -84,7 +84,7 @@ export interface ApiCelular {
   nome(): Promise<string>
   /** Luiz, 11/12/2026: o cliente ainda não disse a cidade (pergunta ao entrar). */
   faltaCidade?(): Promise<boolean>
-  guardarCidade?(cidade: string, uf: string): Promise<void>
+  guardarCidade?(cidade: string, uf: string, pais: string): Promise<void>
   /** M31: o idioma da licença (inglês = o app do celular em inglês). Ausente = português. */
   idioma?(): Promise<Idioma>
   /** `assistindo`: a obra aberta na tela (o notebook manda a atividade ao vivo só nessa hora). */
@@ -174,7 +174,7 @@ export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
     sair: () => portal.sair(),
     async nome() { const r = await portal.eu(); return r.ok ? r.perfil.nome : '' },
     async faltaCidade() { const r = await portal.eu(); return r.ok && r.perfil.falta_cidade === true },
-    async guardarCidade(cidade, uf) { if (!portal.guardarCidade) throw new Error('Atualize o app para responder.'); const r = await portal.guardarCidade(cidade, uf); if (!r.ok) throw falha(r) },
+    async guardarCidade(cidade, uf, pais) { if (!portal.guardarCidade) throw new Error('Atualize o app para responder.'); const r = await portal.guardarCidade(cidade, uf, pais); if (!r.ok) throw falha(r) },
     async idioma() { const r = await portal.eu(); return r.ok && r.perfil.idioma === 'en' ? 'en' : 'pt' },
     async estado(assistindo) {
       if (!portal.celular) throw new Error('O Atlas no celular ainda não está disponível.')
@@ -229,7 +229,7 @@ export interface ApiCelularFixture extends ApiCelular {
   /** As obras que a tela disse estar olhando (atividade ao vivo). */
   readonly assistindo: string[]
   /** A cidade que o celular guardou (Luiz, 11/12/2026). */
-  cidadeGuardada: { cidade: string; uf: string } | null
+  cidadeGuardada: { cidade: string; uf: string; pais: string } | null
   desligar(): void
   /** Testes: o notebook responde erro, com esta mensagem, aos pedidos deste tipo. */
   falharPedido(tipo: TipoPedido, mensagem: string): void
@@ -293,7 +293,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     sair() { logado = false },
     async nome() { return 'Zé' },
     async faltaCidade() { return !!opcoes.faltaCidade && !api.cidadeGuardada },
-    async guardarCidade(cidade, uf) { api.cidadeGuardada = { cidade, uf } },
+    async guardarCidade(cidade, uf, pais) { api.cidadeGuardada = { cidade, uf, pais } },
     async idioma() { return opcoes.idioma ?? 'pt' },
     async estado(olhando) {
       if (olhando) assistindo.push(olhando)

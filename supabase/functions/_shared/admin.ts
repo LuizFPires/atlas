@@ -4,7 +4,7 @@
 // Cliente comum, mesmo logado no portal, recebe 403. Lista vazia = ninguém é admin (fail-closed).
 // O painel mostra agregados e dados operacionais: nunca token_hash, hash de computador, refs/contas do gateway ou chaves.
 import { prepararLink } from './links.ts'
-import { REGIAO_DA_UF, type Regiao, UFS } from './geo.ts'
+import { PAISES_ISO, REGIAO_DA_UF, type Regiao, UFS } from './geo.ts'
 import type { IdentidadePortal } from './portal.ts'
 import { PRECOS_USD, VALOR_MENSALIDADE } from './pagamento/config.ts'
 import { type Cliente, type Deps, ErroRegra, type OcorrenciaAdmin } from './tipos.ts'
@@ -437,6 +437,9 @@ export async function verCadastros(d: DepsAdmin, jwt: string) {
 // ── mapa de clientes (por estado e por cidade) ───────────────────────────────────
 export interface LinhaUf { uf: string; regiao: Regiao; clientes: number; compras: number }
 export interface CidadeCliente { uf: string; cidade: string; clientes: number }
+/** Luiz, 11/12/2026 22h11: o mapa do mundo. País = sigla de 2 letras. */
+export interface LinhaPais { pais: string; clientes: number; compras: number }
+export interface CidadeMundo { pais: string; cidade: string; clientes: number }
 
 /**
  * Mapa do Brasil: clientes PAGANTES por estado e por cidade, a partir do que o próprio cliente informou no cadastro (clientes.cidade/uf).
@@ -460,19 +463,39 @@ export async function mapa(d: DepsAdmin, jwt: string, representante?: unknown) {
   for (const p of pagamentos) if (p.status === 'pago' && p.tipo !== 'mensalidade') comprasDaLicenca.set(p.licenca_id, (comprasDaLicenca.get(p.licenca_id) ?? 0) + 1)
   const porUf = new Map<string, LinhaUf>(UFS.map((uf) => [uf, { uf, regiao: REGIAO_DA_UF[uf], clientes: 0, compras: 0 }]))
   const porCidade = new Map<string, CidadeCliente>()
+  const porPais = new Map<string, LinhaPais>()
+  const porCidadeMundo = new Map<string, CidadeMundo>()
   let total = 0
+  let totalBrasil = 0
   for (const c of clientes) {
     const l = licDoCliente.get(c.id)
     if (!l || c.excluido_em || l.tipo === 'cortesia' || l.status === 'cancelada' || !l.comprada_em) continue
-    const linha = c.uf ? porUf.get(c.uf) : undefined
-    if (!linha) continue
+    // Brasil: com estado (cadastro antigo sem país também). Fora: país de 2 letras, sem estado.
+    const linha = c.uf && (!c.pais || c.pais === 'BR') ? porUf.get(c.uf) : undefined
+    const fora = !linha && c.pais && c.pais !== 'BR' && PAISES_ISO.has(c.pais) ? c.pais : null
+    if (!linha && !fora) continue
     const rep = c.representante_id ?? null
     if (rep) porRep.set(rep, (porRep.get(rep) ?? 0) + 1); else semRep += 1
     if (filtro && (filtro === 'sem' ? rep !== null : rep !== filtro)) continue
-    linha.clientes += 1
-    linha.compras += comprasDaLicenca.get(l.id) ?? 0
+    const compras = comprasDaLicenca.get(l.id) ?? 0
+    const pais = linha ? 'BR' : (fora as string)
+    const lp = porPais.get(pais) ?? { pais, clientes: 0, compras: 0 }
+    lp.clientes += 1; lp.compras += compras
+    porPais.set(pais, lp)
     total += 1
     const cidade = (c.cidade ?? '').trim()
+    if (!linha) {
+      if (cidade) {
+        const k = `${pais}|${cidade.toLocaleLowerCase('en')}`
+        const x = porCidadeMundo.get(k)
+        if (x) x.clientes += 1
+        else porCidadeMundo.set(k, { pais, cidade, clientes: 1 })
+      }
+      continue
+    }
+    linha.clientes += 1
+    linha.compras += compras
+    totalBrasil += 1
     if (cidade) {
       const k = `${c.uf}|${cidade.toLocaleLowerCase('pt-BR')}`
       const x = porCidade.get(k)
@@ -483,6 +506,9 @@ export async function mapa(d: DepsAdmin, jwt: string, representante?: unknown) {
   return {
     ligado: true,
     total,
+    total_brasil: totalBrasil,
+    por_pais: [...porPais.values()].sort((a, b) => b.clientes - a.clientes || b.compras - a.compras || a.pais.localeCompare(b.pais)),
+    por_cidade_mundo: [...porCidadeMundo.values()].sort((a, b) => b.clientes - a.clientes || a.pais.localeCompare(b.pais) || a.cidade.localeCompare(b.cidade, 'en')),
     por_uf: [...porUf.values()],
     por_cidade: [...porCidade.values()].sort((a, b) => b.clientes - a.clientes || a.uf.localeCompare(b.uf) || a.cidade.localeCompare(b.cidade, 'pt-BR')),
     // Para o filtro do mapa (Luiz, 07/12/2026): onde cada representante tem mais clientes. Só nome e contagem.

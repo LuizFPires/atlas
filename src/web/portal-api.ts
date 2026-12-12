@@ -61,7 +61,7 @@ export interface PortalApi {
   entrar(email: string, codigo: string): Promise<Resp>
   eu(): Promise<Resp<{ perfil: PerfilPortal }>>
   /** Luiz, 11/12/2026: guarda a cidade de quem ainda não tinha (o servidor nunca troca a que já existe). */
-  guardarCidade?(cidade: string, uf: string): Promise<Resp<object>>
+  guardarCidade?(cidade: string, uf: string, pais: string): Promise<Resp<object>>
   conta(): Promise<Resp<{ conta: ContaPortal }>>
   /** Endereço (https) do portal de cobrança do cliente para trocar a forma de pagamento. */
   formaPagamento(): Promise<Resp<{ url: string }>>
@@ -247,7 +247,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     },
     pedirCodigoTroca: () => servidor<{ enviado_para: string }>('/portal/trocar/solicitar-codigo'),
     desativarComputador: (codigo, computador) => servidor<{ enviado_para: string; proxima_troca_em: string | null }>('/portal/trocar/desativar', { codigo: codigo.replace(/\s+/g, ''), ...(computador ? { computador } : {}) }),
-    guardarCidade: (cidade, uf) => servidor<object>('/portal/cidade', { cidade, uf }),
+    guardarCidade: (cidade, uf, pais) => servidor<object>('/portal/cidade', { cidade, uf, pais }),
     previaPlano: (plano, ciclo) => servidor<PreviaTroca>('/portal/plano/previa', { plano, ciclo }),
     trocarPlano: (plano, ciclo, desligar) => servidor<{ direcao: 'subir' | 'descer' | 'igual'; muda_em?: string }>('/portal/plano/trocar', { plano, ciclo, desligar, confirmar: true }),
     desfazerTrocaPlano: () => servidor('/portal/plano/desfazer'),

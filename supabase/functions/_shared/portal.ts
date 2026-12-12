@@ -71,9 +71,9 @@ export async function eu(d: DepsPortal, jwt: string) {
 }
 
 /** Luiz, 11/12/2026: o cliente diz a cidade pelo celular ou pelo portal (só grava se ainda não tinha). */
-export async function cidadeDoPortal(d: DepsPortal, jwt: string, a: { cidade: unknown; uf: unknown }) {
+export async function cidadeDoPortal(d: DepsPortal, jwt: string, a: { cidade: unknown; uf: unknown; pais?: unknown }) {
   const { cliente } = await clienteLogado(d, jwt)
-  return guardarCidade(d, cliente, a.cidade, a.uf)
+  return guardarCidade(d, cliente, a.cidade, a.uf, a.pais)
 }
 
 export interface ContaPortal {

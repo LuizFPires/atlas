@@ -127,10 +127,10 @@ test('cliente sem cidade: ao entrar, o Atlas pergunta a cidade uma vez; salvando
   const guardar = vi.fn(async () => {})
   render(<TemaProvider><AppDesktop ponte={ativado()} api={api} resumoLicenca={async () => ({ ...paga, falta_cidade: true })} guardarCidade={guardar} /></TemaProvider>)
   const d = await screen.findByRole('dialog', { name: 'De qual cidade você é?' })
-  await userEvent.type(within(d).getByRole('combobox'), 'Nova Lim')
+  await userEvent.type(within(d).getByRole('combobox', { name: /De qual cidade/ }), 'Nova Lim')
   await userEvent.click(await within(d).findByRole('option', { name: /Nova Lima – MG/ }))
   await userEvent.click(within(d).getByRole('button', { name: 'Salvar' }))
-  expect(guardar).toHaveBeenCalledWith('Nova Lima', 'MG')
+  expect(guardar).toHaveBeenCalledWith('Nova Lima', 'MG', 'BR')
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'De qual cidade você é?' })).toBeNull())
 })
 

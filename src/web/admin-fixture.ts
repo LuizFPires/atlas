@@ -120,8 +120,14 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     const cidades = CIDADES_DEMO.filter(doRep)
     const somaUf = (uf: string) => cidades.filter((c) => c.uf === uf).reduce((s, c) => s + c.clientes, 0)
     const soma = (f: (c: CidadeCliente) => boolean) => CIDADES_DEMO.filter(f).reduce((s, c) => s + c.clientes, 0)
+    const brasil = cidades.reduce((s, c) => s + c.clientes, 0)
+    // Mapa do mundo (11/12/2026): alguns clientes de fora, só na visão "todos".
+    const fora = rep ? [] : [{ pais: 'PT', cidade: 'Lisboa', clientes: 2 }, { pais: 'PT', cidade: 'Porto', clientes: 1 }, { pais: 'US', cidade: 'Miami', clientes: 2 }, { pais: 'AR', cidade: 'Buenos Aires', clientes: 1 }]
+    const paisesFora = [...new Set(fora.map((c) => c.pais))].map((pais) => ({ pais, clientes: fora.filter((c) => c.pais === pais).reduce((s, c) => s + c.clientes, 0), compras: 0 }))
     return {
-      ligado: true, total: cidades.reduce((s, c) => s + c.clientes, 0), atualizado_em: new Date(agora).toISOString(),
+      ligado: true, total: brasil + fora.reduce((s, c) => s + c.clientes, 0), total_brasil: brasil, atualizado_em: new Date(agora).toISOString(),
+      por_pais: [{ pais: 'BR', clientes: brasil, compras: Math.ceil(brasil * 1.3) }, ...paisesFora].filter((p) => p.clientes > 0).sort((a, b) => b.clientes - a.clientes),
+      por_cidade_mundo: fora,
       por_uf: ESTADOS.map((e) => { const n = somaUf(e.uf); return { uf: e.uf, regiao: e.regiao, clientes: n, compras: Math.ceil(n * 1.3) } }),
       por_cidade: cidades.map((c) => ({ ...c })),
       representantes: Object.values(REP_DA_UF).map((r) => ({ ...r, clientes: soma((c) => REP_DA_UF[c.uf]?.id === r.id) })).sort((a, b) => b.clientes - a.clientes),
