@@ -726,3 +726,51 @@ test('100% e já no ar: a faixa diz que está pronto e no ar, sem "Publicar o si
   expect(screen.queryByText(/Falta só escolher onde o seu sistema vai morar/)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Publicar o sistema →' })).toBeNull()
 })
+
+// M156 (Luiz, 12/12/2026, 15h30): depois de ligar a nuvem, a obra confirma com todas as letras e guarda o selo.
+describe('nuvem ligada: confirmação uma vez e selo sempre', () => {
+  const abrir = async (config: Record<string, unknown>, painel = criarPainelFixture({ agora })) => {
+    const { criarNuvemFixture } = await import('./ponte-nuvem')
+    const nuvem = criarNuvemFixture(config, { appInstalado: true })
+    render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
+    return { nuvem, painel }
+  }
+  afterEach(() => localStorage.clear())
+
+  test('logo depois de ligar: o cartão aparece; "Entendi" fecha e ele não volta, mas o selo fica', async () => {
+    localStorage.setItem('atlas:nuvem:confirmar', '1')
+    await abrir({ escolha: 'nuvem', ligada: true, claudeAutorizado: true, noar: true, noarPerguntado: true })
+    const c = await screen.findByRole('region', { name: 'A nuvem está ligada nesta obra' })
+    expect(within(c).getByRole('list', { name: 'O que já está pronto' })).toHaveTextContent('Atlas liberado no seu GitHub')
+    expect(screen.getByRole('status', { name: 'Nuvem ligada nesta obra' })).toBeInTheDocument()
+    await userEvent.click(within(c).getByRole('button', { name: 'Entendi' }))
+    expect(screen.queryByRole('region', { name: 'A nuvem está ligada nesta obra' })).toBeNull()
+    expect(localStorage.getItem('atlas:nuvem:confirmar')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Nuvem ligada nesta obra' })).toBeInTheDocument()
+  })
+
+  test('quem já usava a nuvem não vê o cartão de novo, só o selo', async () => {
+    await abrir({ escolha: 'nuvem', ligada: true, claudeAutorizado: true, noarPerguntado: true })
+    expect(await screen.findByRole('status', { name: 'Nuvem ligada nesta obra' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'A nuvem está ligada nesta obra' })).toBeNull()
+  })
+
+  test('sem a nuvem ligada: nem cartão nem selo', async () => {
+    localStorage.setItem('atlas:nuvem:confirmar', '1')
+    await abrir({ escolha: 'computador', ligada: false })
+    await screen.findByRole('region', { name: 'Palco da obra' })
+    expect(screen.queryByRole('status', { name: 'Nuvem ligada nesta obra' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'A nuvem está ligada nesta obra' })).toBeNull()
+  })
+
+  test('obra pausada: o cartão avisa e "Continuar a obra" religa a obra', async () => {
+    localStorage.setItem('atlas:nuvem:confirmar', '1')
+    const painel = criarPainelFixture({ agora })
+    await painel.pausar(obra.pasta)
+    await abrir({ escolha: 'nuvem', ligada: true, claudeAutorizado: true, noarPerguntado: true }, painel)
+    const c = await screen.findByRole('region', { name: 'A nuvem está ligada nesta obra' })
+    expect(await within(c).findByRole('alert')).toHaveTextContent('Esta obra está pausada.')
+    await userEvent.click(within(c).getByRole('button', { name: 'Continuar a obra' }))
+    await waitFor(() => expect(painel.chamadas).toContain('continuar'))
+  })
+})

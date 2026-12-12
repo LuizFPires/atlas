@@ -65,6 +65,8 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
       await nuvem.escolher(escolha)
       // Luiz, 11/12/2026 20h22: a mesma autorização libera o colocar no ar pela nuvem (o passo 3 explica as chaves).
       if (escolha === 'nuvem') await nuvem.liberarNoAr?.(true)
+      // M156: a próxima vez que a obra abrir, ela confirma com todas as letras que a nuvem está ligada.
+      if (escolha === 'nuvem') pedirConfirmacaoDaNuvem()
     } catch { /* sem a nuvem disponível: segue só com o computador */ }
     setSalvando(false)
     onConcluir()
@@ -180,5 +182,64 @@ export function CartaoOndeTrabalha({ nuvem: n, onJeito }: { nuvem: NuvemDaObra; 
         </section>
       )}
     </>
+  )
+}
+
+/** Onde fica guardado, neste computador, que a nuvem acabou de ser ligada e a obra ainda não confirmou isso ao dono. */
+export const CHAVE_CONFIRMAR_NUVEM = 'atlas:nuvem:confirmar'
+export const pedirConfirmacaoDaNuvem = () => { try { localStorage.setItem(CHAVE_CONFIRMAR_NUVEM, '1') } catch { /* sem armazenamento: só não confirma */ } }
+export const confirmacaoDaNuvemPendente = () => { try { return localStorage.getItem(CHAVE_CONFIRMAR_NUVEM) === '1' } catch { return false } }
+export const fecharConfirmacaoDaNuvem = () => { try { localStorage.removeItem(CHAVE_CONFIRMAR_NUVEM) } catch { /* nada a fazer */ } }
+
+/** M156: selo que fica ao lado do nome da obra enquanto a nuvem está ligada. É situação, não botão. */
+export function SeloNuvem() {
+  return <span className="at-nv-selo" role="status" aria-label="Nuvem ligada nesta obra"><i aria-hidden="true" />Nuvem ligada</span>
+}
+
+interface PropsConfirmacao {
+  claude: boolean
+  /** null = não dá para saber agora (GitHub fora do ar ou não ligado neste computador): não afirma nem nega. */
+  github: boolean | null
+  chaves: boolean
+  onde: NuvemDaObra | null
+  pausada: boolean
+  onEntendi: () => void
+  onContinuar?: () => void
+  onLiberarGithub?: () => void
+}
+
+/** M156 (Luiz, 12/12/2026, 15h30; desenho em docs/prototipos/nuvem-ligada): depois de ligar a nuvem, a obra diz com todas as
+ *  letras que ela está ligada, o que já foi conferido e onde a obra trabalha agora. Só marca como pronto o que está pronto. */
+export function ConfirmacaoNuvem({ claude, github, chaves, onde, pausada, onEntendi, onContinuar, onLiberarGithub }: PropsConfirmacao) {
+  const falta = !claude || github === false
+  const prontos = [claude && 'Claude autorizado', github === true && 'Atlas liberado no seu GitHub', chaves && 'Chaves guardadas no cofre do GitHub'].filter((x): x is string => !!x)
+  const agora = onde?.com === 'nuvem' ? { txt: 'Trabalhando agora: na nuvem do seu GitHub', sub: 'Volta para este computador quando ele estiver ligado' }
+    : onde?.com === 'computador' ? { txt: 'Trabalhando agora: neste computador', sub: 'A nuvem só entra quando ele desligar' } : null
+  return (
+    <section className="at-nv-conf" aria-label="A nuvem está ligada nesta obra">
+      <span className="at-pn__rotulo">CONTINUAR COM O COMPUTADOR DESLIGADO</span>
+      <h2><span className="at-nv-conf__bola" aria-hidden="true"><Icone nome={falta ? 'alerta' : 'check'} tamanho={17} /></span>{falta ? 'Falta um passo para a nuvem ligar nesta obra' : 'Pronto: a nuvem está ligada nesta obra'}</h2>
+      {!falta && <p>Pode desligar o computador quando quiser. Em 1 a 2 minutos a obra continua numa máquina do seu GitHub, e volta para cá sozinha quando você ligar de novo.</p>}
+      {falta && <p>{!claude ? 'Falta autorizar o Claude na nuvem. Isso se faz em Conta, na parte da nuvem.' : 'Falta liberar o Atlas no seu GitHub. Sem isso, a nuvem não consegue entrar na obra quando o computador desligar.'}</p>}
+      {prontos.length > 0 && (
+        <ul className="at-nv-conf__feitos" aria-label="O que já está pronto">
+          {prontos.map((p) => <li key={p}><Icone nome="check" tamanho={14} /><span>{p}</span></li>)}
+        </ul>
+      )}
+      {falta && claude && github === false && onLiberarGithub && <div className="at-nv-conf__acoes"><Botao onClick={onLiberarGithub}>Liberar o Atlas no meu GitHub</Botao><Botao variante="secundario" onClick={onEntendi}>Agora não</Botao></div>}
+      {falta && !(claude && github === false && onLiberarGithub) && <div className="at-nv-conf__acoes"><Botao variante="secundario" onClick={onEntendi}>Entendi</Botao></div>}
+      {!falta && pausada && (
+        <>
+          <p className="at-nv-conf__aviso" role="alert"><b>Esta obra está pausada.</b> Pausada, ela não anda nem aqui nem na nuvem.</p>
+          <div className="at-nv-conf__acoes">{onContinuar && <Botao onClick={onContinuar}>Continuar a obra</Botao>}<Botao variante="secundario" onClick={onEntendi}>Deixar pausada</Botao></div>
+        </>
+      )}
+      {!falta && !pausada && (
+        <>
+          {agora && <div className="at-nv-conf__agora"><b>{agora.txt}</b><small>{agora.sub}</small></div>}
+          <div className="at-nv-conf__acoes"><Botao onClick={onEntendi}>Entendi</Botao></div>
+        </>
+      )}
+    </section>
   )
 }

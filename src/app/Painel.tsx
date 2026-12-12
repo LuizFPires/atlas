@@ -25,7 +25,7 @@ import { ConviteRevisao, GavetaRevisao, useRevisao } from './RevisaoGeral'
 import { resumoRevisao, type PonteRevisao } from './ponte-revisao'
 import type { EstadoMelhoriaLogin, PonteMelhoria } from './ponte-melhoria'
 import type { JeitoDeTrabalhar, NuvemDaObra, PonteNuvem } from './ponte-nuvem'
-import { AvisoNoArNuvem, CartaoOndeTrabalha } from './Nuvem'
+import { AvisoNoArNuvem, CartaoOndeTrabalha, ConfirmacaoNuvem, SeloNuvem, confirmacaoDaNuvemPendente, fecharConfirmacaoDaNuvem } from './Nuvem'
 import './painel.css'
 import { localDaTela } from '../i18n/formato'
 
@@ -119,6 +119,10 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   const [revIndo, setRevIndo] = useState(false)
   const [revErro, setRevErro] = useState('')
   const [nv, setNv] = useState<NuvemDaObra | null>(null)
+  // M156 (Luiz, 12/12/2026): depois de ligar a nuvem, a obra confirma uma vez; o selo fica enquanto ela estiver ligada.
+  const [cfgNuvem, setCfgNuvem] = useState<{ ligada: boolean; claude: boolean; chaves: boolean } | null>(null)
+  const [githubOk, setGithubOk] = useState<boolean | null>(null)
+  const [confirmarNuvem, setConfirmarNuvem] = useState(confirmacaoDaNuvemPendente)
   const lerNuvem = useCallback(() => { if (nuvem?.obra) nuvem.obra(obra.pasta).then(setNv, () => undefined) }, [nuvem, obra.pasta])
   useEffect(() => {
     lerNuvem()
@@ -131,9 +135,13 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   const [perguntarNoAr, setPerguntarNoAr] = useState(false)
   useEffect(() => {
     let vivo = true
-    if (nuvem) nuvem.config().then((c) => { if (!vivo) return; if (onLigarNuvem) setSemEscolha(c.escolha === null); setPerguntarNoAr(!!nuvem.liberarNoAr && c.ligada && !c.noarPerguntado) }, () => undefined)
+    if (nuvem) nuvem.config().then((c) => { if (!vivo) return; if (onLigarNuvem) setSemEscolha(c.escolha === null); setPerguntarNoAr(!!nuvem.liberarNoAr && c.ligada && !c.noarPerguntado); setCfgNuvem({ ligada: c.ligada, claude: c.claudeAutorizado, chaves: !!c.noar }) }, () => undefined)
+    // M156: o app do GitHub pode não estar liberado (ou não dar para saber agora): a confirmação só marca o que está pronto.
+    if (nuvem) nuvem.app().then((a) => { if (vivo) setGithubOk(a ? a.app_instalado : null) }, () => undefined)
     return () => { vivo = false }
   }, [nuvem, onLigarNuvem])
+  const nuvemLigada = !!cfgNuvem?.ligada && !nv?.pausada
+  const fecharConfirmacao = () => { fecharConfirmacaoDaNuvem(); setConfirmarNuvem(false) }
   const trocarJeito = (j: JeitoDeTrabalhar) => { if (nuvem?.jeito) void nuvem.jeito(j).then(lerNuvem, () => undefined) }
   const [melh, setMelh] = useState<EstadoMelhoriaLogin | null>(null)
   useEffect(() => {
@@ -277,7 +285,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           {onCanteiro
             ? <button type="button" className="at-pn__voltar" onClick={onCanteiro}><Icone nome="seta-esquerda" tamanho={12} />Canteiro de obras</button>
             : <span className="at-pn__rotulo">OBRA 1 DE 1</span>}
-          <h1>{obra.nome}</h1>
+          <h1>{obra.nome}{nuvemLigada && <SeloNuvem />}</h1>
         </div>
         {abas}
         {momento && noAr && momento.nivel === 'trabalhando' && <span className="at-pn__selo at-pn__selo--pronta" role="status" aria-label="Situação da obra: No ar · funcionando">● No ar · funcionando</span>}
@@ -391,6 +399,10 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         {momento?.nivel === 'trabalhando' && <MonitorAoVivo painel={painel} pasta={obra.pasta} />}
         {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
         {nuvem && perguntarNoAr && <AvisoNoArNuvem nuvem={nuvem} onFechar={() => setPerguntarNoAr(false)} />}
+        {nuvem && nuvemLigada && confirmarNuvem && cfgNuvem && (
+          <ConfirmacaoNuvem claude={cfgNuvem.claude} github={githubOk} chaves={cfgNuvem.chaves} onde={nv} pausada={sit === 'pausada'} onEntendi={fecharConfirmacao}
+            onContinuar={() => { void agir(() => painel.continuar(obra.pasta)) }} onLiberarGithub={() => { void nuvem.instalarApp() }} />
+        )}
         {nv && <CartaoOndeTrabalha nuvem={nv} onJeito={trocarJeito} />}
         {!nv && semEscolha && onLigarNuvem && (
           <section className="at-rg__convite" aria-label="Trabalhar com o computador desligado">
