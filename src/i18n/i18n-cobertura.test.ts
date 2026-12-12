@@ -11,7 +11,8 @@ import ignorar from './en/ignorar.json'
 const { extrair } = createRequire(import.meta.url)('../../scripts/i18n-extrair.cjs') as { extrair: (a: string[], raiz?: string) => Record<string, string[]> }
 const RAIZ = path.resolve(__dirname, '../..')
 
-/** As telas e os módulos .ts que elas importam (os textos de erro, passo a passo e avisos moram neles). */
+/** As telas e os módulos .ts que elas importam (os textos de erro, passo a passo e avisos moram neles).
+ * Fora: jeitos/moldes.ts, que são as frases de exemplo das telas do cliente (dados que o Claude reescreve na língua dele), não a tela do Atlas. */
 function comAjudantes(telas: string[]): string[] {
   const vistos = new Set<string>()
   const fila = telas.map((f) => path.join(RAIZ, f))
@@ -22,7 +23,7 @@ function comAjudantes(telas: string[]): string[] {
     for (const m of fs.readFileSync(f, 'utf8').matchAll(/from '(\.[^']+)'/g)) {
       const base = path.resolve(path.dirname(f), m[1])
       const alvo = ['.ts', '.tsx'].map((e) => base + e).find((c) => fs.existsSync(c))
-      if (alvo && alvo.endsWith('.ts') && !/[/\\](i18n|ui[/\\]voz)/.test(alvo) && !/index\.ts$/.test(alvo) && !/[/\\]voz-[^/\\]+$/.test(alvo)) fila.push(alvo)
+      if (alvo && alvo.endsWith('.ts') && !/[/\\](i18n|ui[/\\]voz|jeitos[/\\]moldes)/.test(alvo) && !/index\.ts$/.test(alvo) && !/[/\\]voz-[^/\\]+$/.test(alvo)) fila.push(alvo)
     }
   }
   return [...vistos]

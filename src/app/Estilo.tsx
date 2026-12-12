@@ -9,6 +9,7 @@ import { PaletaCores } from './PaletaCores'
 import { Pintor } from './Pintor'
 import './estilo.css'
 import { PreviaEstilo } from './PreviaEstilo'
+import { EscolherJeito } from './EscolherJeito'
 
 /** A obra que acabou de ser criada (nome e subpasta dentro de Atlas\Obras). */
 export interface ObraDoEstilo { nome: string; pasta: string }
@@ -55,6 +56,10 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
   const conectarClaude = useContext(ContextoConectarClaude)
   const [guardado, setGuardado] = useState<{ estilo: EstiloProposto | null; caminho: string } | null>(null)
   const [modo, setModo] = useState<'criar' | 'tenho'>('criar')
+  // Luiz (12/12/2026): o caminho da frente são os 10 jeitos de usar. As referências e os 3 estilos ficam para quem disser
+  // "nenhum me agradou" (o 11º jeito, milestone 153, parte daqui).
+  const [porReferencia, setPorReferencia] = useState(false)
+  const nosJeitos = modo === 'criar' && !porReferencia
   // Identidade que o cliente já tem: nomes dos arquivos guardados na obra, por tipo.
   const [enviados, setEnviados] = useState<Record<string, string[]>>({})
   const [coresTxt, setCoresTxt] = useState('')
@@ -180,8 +185,9 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
       {/* As etapas ficam só na faixa de cima (EtapasObra); aqui, só o nome da obra. */}
       <div className="at-estilo__fases"><span className="at-estilo__proj">OBRA · {obra.nome.toUpperCase()}</span></div>
       <header className="at-estilo__cab">
-        <h1>Que visual combina com {seuNegocio(obra.nome)}?</h1>
-        {!(modo === 'criar' && emEstilos) && <span>Antes de desenhar as telas, vamos escolher as cores, as letras e o jeito dos botões. Assim o protótipo já nasce com o jeito {seuNegocio(obra.nome).replace(/^a /, 'da ').replace(/^o /, 'do ')}.</span>}
+        <h1>{nosJeitos ? 'Como o seu sistema vai parecer?' : `Que visual combina com ${seuNegocio(obra.nome)}?`}</h1>
+        {nosJeitos && !guardado && <span>Estas já são as telas de verdade do seu sistema, em 10 jeitos bem diferentes de usar, cada um com o caminho completo em 5 telas. Escolha o jeito que mais combina: as telas escolhidas seguem direto para o protótipo.</span>}
+        {!nosJeitos && !(modo === 'criar' && emEstilos) && <span>Antes de desenhar as telas, vamos escolher as cores, as letras e o jeito dos botões. Assim o protótipo já nasce com o jeito {seuNegocio(obra.nome).replace(/^a /, 'da ').replace(/^o /, 'do ')}.</span>}
       </header>
 
       <div className="at-estilo__modos" role="group" aria-label="Como você quer começar">
@@ -190,7 +196,12 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
       <div className="at-estilo__grade at-estilo__grade--uma">
       {/* Luiz (29/11/2026, 14:48): troca da conversa pelos 3 cartões em sequência (opção A do quadro, EstiloCartoes). O cartão da
           vez acende em verde; o seguinte só pisca quando chega a vez dele. */}
-      {modo === 'criar' && !emEstilos && (
+      {nosJeitos && !guardado && (
+        <EscolherJeito obra={obra} estilo={estilo} onConectarClaude={conectarClaude ?? undefined}
+          onGuardado={(r) => { setErro(''); setGuardado(r) }} onReferencia={() => { setPorReferencia(true); setErro(''); setAviso('') }} />
+      )}
+      {modo === 'criar' && porReferencia && !emEstilos && <button type="button" className="at-estilo__mais" onClick={() => { setPorReferencia(false); setErro('') }}>← Ver os 10 jeitos de novo</button>}
+      {modo === 'criar' && porReferencia && !emEstilos && (
       <div className="at-estilo__cartoes">
         <section className={`at-estilo__passo${faltaRef ? ' at-estilo__passo--vez' : ' at-estilo__passo--feito'}`} aria-label="Do que você gosta">
           <h2 className="at-estilo__passo-cab"><span className="at-estilo__passo-n" aria-hidden="true">{faltaRef ? '1' : <Icone nome="check" tamanho={14} />}</span>Do que você gosta</h2>
@@ -295,7 +306,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
         </div>
       )}
 
-      {modo === 'criar' && emEstilos && <section className="at-estilo__estilos" aria-label="Estilos">
+      {modo === 'criar' && porReferencia && emEstilos && <section className="at-estilo__estilos" aria-label="Estilos">
         <div className="at-estilo__resumo">
           <span><b>Você gosta de</b> {refs.map((r) => r.texto).join(', ')}</span>
           <span><b>O cliente deve sentir</b> {sentir.join(', ')}</span>

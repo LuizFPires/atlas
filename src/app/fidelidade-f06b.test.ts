@@ -1,3 +1,5 @@
+// Luiz, 12/12/2026: o caminho da frente da etapa virou os 10 jeitos de usar (fidelidade-jeitos.test.ts, PLAN.md milestone 152).
+// Esta tela (referências, sentimentos e 3 estilos) continua valendo atrás do "Nenhum me agradou" e no "Já tenho a minha identidade".
 // Luiz, 29/11/2026: a parte "Me ajude a criar" virou conversa com o Atlas (opção B do quadro) e o título virou "Que visual combina
 // com a sua barbearia?"; esses textos saíram desta conferência (decisão registrada no PLAN.md).
 // Fidelidade com o protótipo F06bEstilo: os textos que o cliente lê, os 3 estilos de exemplo e as opções batem com a tela desenhada.

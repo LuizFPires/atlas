@@ -59,6 +59,8 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:sistema:repos': { excecao: 'parte de atlas:sistema:pasta' }, 'atlas:sistema:trazer': { excecao: 'parte de atlas:sistema:pasta' }, 'atlas:sistema:analisar': { excecao: 'parte de atlas:sistema:pasta' }, 'atlas:sistema:adotar': { excecao: 'parte de atlas:sistema:pasta' },
   'atlas:importar:validar': { excecao: 'parte de atlas:importar:escolher' }, 'atlas:importar:receber': { excecao: 'parte de atlas:importar:escolher' },
   'atlas:estilo:propor': { celular: ['obra_nova'] }, 'atlas:estilo:materializar': { celular: ['obra_nova'] },
+  // Os 10 jeitos de usar (M152): no celular, a obra nova segue com o visual que o Atlas escolhe; escolher o jeito pelo celular é o M154.
+  'atlas:estilo:frases': { excecao: 'Adaptar as telas dos 10 jeitos à ideia serve à tela de escolha do computador. Pelo celular, a obra nova anda com o visual que o Atlas escolhe; a escolha do jeito pelo celular entra no milestone 154 (anotado no PLAN).' },
   'atlas:prototipo:estado': { mostra: 'projeto (telas navegáveis)' }, 'atlas:prototipo:desenhar': { celular: ['obra_nova'] }, 'atlas:prototipo:ajustar': { celular: ['ajuste'] },
   'atlas:prototipo:voltar': { excecao: 'Voltar a uma versão antiga compara as versões lado a lado. Pelo celular, peça o ajuste em palavras ("volte o botão como estava").' },
   'atlas:prototipo:relato': { interno: 'lê o relato guardado' }, 'atlas:prototipo:versoes': { mostra: 'projeto' },

@@ -63,13 +63,26 @@ export interface Identidade {
   prontoDS?: string
 }
 
+/** As cores e medidas de um jeito, no formato que o computador confere (as mesmas chaves de um estilo). */
+export type EstiloDoJeito = Omit<EstiloProposto, 'id' | 'tela'>
+
+/** Uma tela escolhida, para o protótipo seguir: nome fixo (celular-1 a 5, computador-1 a 3) e o HTML do molde. */
+export interface TelaGuardada { nome: string; html: string }
+
 export type OrigemDoDesignSystem =
   | { tipo: 'estilo'; estilo: EstiloProposto; entrada: EntradaEstilo }
   | { tipo: 'identidade'; identidade: Identidade }
+  /** Um dos 10 jeitos de usar (Luiz, 12/12/2026). Da tela só valem o número do jeito e as cores; o nome é do Atlas. */
+  | { tipo: 'jeito'; jeito: { k: number }; estilo: EstiloDoJeito; telas?: TelaGuardada[] }
 
 export interface PonteEstilo {
   /** Pede ao Claude 3 estilos a partir das referências e do sentimento. `pasta` (opcional): a obra, para o Claude olhar os prints guardados nela. */
   propor(entrada: EntradaEstilo, pasta?: string): Promise<EstiloProposto[]>
+  /**
+   * As frases das telas dos 10 jeitos nas palavras da ideia do cliente (uma pergunta ao Claude por obra; fica guardada na obra).
+   * Quem chama ainda limpa e escapa o que voltar (limparFrases): texto de fora nunca vira código.
+   */
+  adaptarFrases(pasta: string, frases: readonly string[]): Promise<string[]>
   /** Transforma a escolha no design-system.md dentro da subpasta da obra. Devolve o caminho, só para mostrar. */
   materializar(pasta: string, origem: OrigemDoDesignSystem): Promise<{ caminho: string }>
 }
@@ -140,6 +153,16 @@ export function montarDesignSystemMd(origem: OrigemDoDesignSystem): string {
       '',
     ].join('\n')
   }
+  if (origem.tipo === 'jeito') {
+    const e = origem.estilo
+    // Só para o modo de teste: no computador de verdade o documento completo é montado em app/adaptadores/estilo.cjs.
+    return [
+      '# Design system da obra', '', `> ${REGRA_CONTEUDO_CLIENTE}`, '',
+      `## Jeito de usar: ${e.nome}`, e.de, '',
+      '## Cores', `- fundo: ${e.fundo}`, `- topo: ${e.topo} (texto ${e.topoTxt})`, `- destaque: ${e.destaque} (texto ${e.destTxt})`, `- linhas: ${e.linha}`, '',
+      '## Letras', `- fonte: ${e.fonte}`, '', '## Botões e caixas', `- cantos: ${e.raio}`, '',
+    ].join('\n')
+  }
   const e = origem.estilo
   return [
     '# Design system da obra',
@@ -183,6 +206,7 @@ export function criarEstiloFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Estil
     escritos,
     existentes,
     async propor(entrada) { pedidos.push(entrada); return ESTILOS_EXEMPLO.map((e) => ({ ...e, tela: TELA_EXEMPLO })) },
+    async adaptarFrases(_pasta, frases) { return [...frases] },
     async materializar(pasta, origem) {
       if (!/^[a-z0-9][a-z0-9-]*$/.test(pasta)) throw new Error('pasta-invalida')
       // O design-system.md pronto do cliente prevalece: já está na obra, não se gera nem se grava esqueleto.
@@ -206,5 +230,6 @@ export function criarEstiloFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Estil
 /** Sem adaptador real e fora do modo fixture: não finge que o Claude criou o estilo. */
 export const estiloIndisponivel: PonteEstilo = {
   async propor() { throw new Error('indisponivel') },
+  async adaptarFrases() { throw new Error('indisponivel') },
   async materializar() { throw new Error('indisponivel') },
 }

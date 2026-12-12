@@ -1669,10 +1669,13 @@ Notas: (junto com a nota geral dos milestones 151 a 154, no fim do 154) Entregue
 peso: 3
 spec: SPEC.md
 tela: Estilo
-- [ ] 1. A etapa do visual abre com "Pensando em algumas telas para você escolher…" e mostra os 10 jeitos, um por vez, com setas discretas, no celular (5 telas) e no computador (3 telas, toque para ampliar)
-- [ ] 2. O Claude só adapta o vocabulário à ideia (poucos créditos, uma vez por obra); se ele não responder, o Atlas mostra os jeitos com textos gerais e avisa
-- [ ] 3. "Quero este" guarda o jeito e as cores no design system da obra, e as telas escolhidas seguem para o protótipo
-- [ ] 4. "Já tenho a minha identidade visual" continua como está
+- [x] 1. A etapa do visual abre com "Pensando em algumas telas para você escolher…" e mostra os 10 jeitos, um por vez, com setas discretas, no celular (5 telas) e no computador (3 telas, toque para ampliar)
+- [x] 2. O Claude só adapta o vocabulário à ideia (poucos créditos, uma vez por obra); se ele não responder, o Atlas mostra os jeitos com textos gerais e avisa
+- [x] 3. "Quero este" guarda o jeito, as cores e as 8 telas escolhidas na pasta da obra (design-system.md, estilo/jeito.json e estilo/telas)
+- [x] 4. "Já tenho a minha identidade visual" continua como está
+- [ ] 5. As telas do jeito escolhido viram a base do protótipo (mesmas classes e mesmo CSS em todas as telas), conferido com uma obra de verdade
+- [ ] 6. O Claude diz se a ideia pede cores quentes ou frias e o Atlas põe essas sugestões na frente
+Notas: tela nova src/app/EscolherJeito.tsx, encaixada no modo "Me ajude a criar" de src/app/Estilo.tsx. O título da etapa virou "Como o seu sistema vai parecer?" (divergência consciente do prototipo/F06bEstilo; a fonte desta tela é docs/prototipos/modelos-de-design, conferida em src/app/fidelidade-jeitos.test.ts). As frases das telas vêm do Claude uma vez por obra (canal atlas:estilo:frases, guardadas em estilo/frases.json); tudo que vem dele é tratado como dado (tamanho conferido, caracteres de controle fora, HTML escapado). Sem Claude ou com resposta ruim, os 10 jeitos aparecem com o exemplo da barbearia e um aviso calmo. As 6 combinações de cores (a do jeito + 5 harmonias) não mostram nome na tela, só para leitor de tela. DECISÃO MINHA (para o Luiz conferir): "Nenhum me agradou" e "+ Criar outro pela minha referência" levam, por enquanto, ao caminho antigo (referências, sentimentos e 3 estilos), com "← Ver os 10 jeitos de novo"; o 11º jeito de verdade é o milestone 153. DECISÃO MINHA (para o Luiz conferir): depois de guardar, "← Escolher outro estilo" volta ao primeiro dos 10 jeitos (não lembra em qual estava). O item 3 foi dividido: guardar está feito; fazer o protótipo nascer das telas escolhidas (item 5) mexe no pedido de desenho do protótipo e só dá para conferir com uma obra de verdade, que gasta cota (precisa do ok do Luiz). Hoje o design-system.md já leva o nome do jeito, a arrumação dele, as regras de UI e o caminho das telas guardadas. O item 6 foi prometido ao Luiz em 12/12 e ainda não foi feito. No celular a obra nova segue com o estilo automático até o milestone 154 (exceção registrada em celular-cobertura.ts).
 
 ## Milestone 153 — O 11º jeito: pela referência do cliente ou ajustando um dos 10
 peso: 2

@@ -27,7 +27,7 @@ export const CODIGOS_INTERNOS = [
   'args-invalidos', 'caminho-fora-da-raiz', 'cofre-chave-invalida', 'origem-com-link', 'url-invalida',
   'arquivo-invalido', 'caminho-invalido', 'caminho-inseguro', 'campo-inexistente', 'caso-invalido', 'chave-invalida', 'como-invalido',
   'conta-invalida', 'corpo-invalido', 'destino-invalido', 'endereco-invalido', 'entendimento-invalido', 'entrada-invalida', 'estilo-invalido',
-  'estilos-invalidos', 'gateway-invalido', 'grupo-invalido', 'guia-invalido', 'host-nao-permitido', 'ip-nao-publico', 'kit-invalido',
+  'estilos-invalidos', 'frases-invalidas', 'gateway-invalido', 'grupo-invalido', 'guia-invalido', 'host-nao-permitido', 'ip-nao-publico', 'jeito-invalido', 'kit-invalido',
   'link-desconhecido', 'logo-invalido', 'mapa-invalido', 'marca-invalida', 'metodo-invalido', 'modelo-invalido', 'modo-invalido',
   'nomes-invalidos', 'obra-invalida', 'opcao-invalida', 'origem-invalida', 'pagina-fora-da-lista', 'pagina-invalida', 'pasta-invalida',
   'pedido-invalido', 'plano-invalido', 'ponto-invalido', 'posicao-invalida', 'prefs-invalidas', 'progresso-invalido', 'prototipo-invalido',

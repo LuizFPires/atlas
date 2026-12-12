@@ -2,7 +2,8 @@
 // Os moldes (moldes.ts) são gerados do protótipo aprovado; aqui fica a porta de entrada segura: a lista dos jeitos,
 // a limpeza das frases que vêm de fora e as telas prontas para mostrar.
 import { criarMoldes, FRASES } from './moldes'
-import type { Tema } from './cores'
+import { cor6, cssDoTema, temaDoTrio, type Tema, type Trio } from './cores'
+import type { EstiloDoJeito, TelaGuardada } from '../ponte-estilo'
 
 export interface Jeito { k: number; nome: string; de: string; tema: Tema }
 
@@ -98,3 +99,25 @@ export const REGRAS_DE_UI: readonly string[] = Object.freeze([
   'O botão principal é grande, fica perto do polegar (embaixo, no celular) e é o único com a cor de destaque na tela.',
   'Poucas escolhas por tela; o que anda junto fica junto.',
 ])
+
+/** As cores e medidas do jeito (com as cores do cliente, se ele trocou), no formato que o computador confere e guarda. */
+export function estiloDoJeito(jeito: Jeito, trio: Trio | null | undefined): EstiloDoJeito {
+  const t = temaDoTrio(jeito.tema, trio)
+  return {
+    nome: jeito.nome, de: jeito.de,
+    fundo: cor6(t.bg), topo: cor6(t.menu), topoTxt: cor6(t.menut), destaque: cor6(t.pri), destTxt: cor6(t.prit), linha: cor6(t.b),
+    raio: t.r,
+    // Só as letras da lista fechada do computador (app/adaptadores/estilo.cjs, FONTES).
+    fonte: t.ft.startsWith('Georgia') ? 'Georgia, serif' : "'Geist', system-ui, sans-serif",
+  }
+}
+
+/** As 8 telas do jeito escolhido (5 de celular, 3 de computador), já com as frases e as cores, para o protótipo seguir. */
+export function telasParaGuardar(jeito: Jeito, frases: readonly string[], trio: Trio | null | undefined): TelaGuardada[] {
+  const vars = cssDoTema(temaDoTrio(jeito.tema, trio))
+  const cerca = (html: string) => `<div class="at-jeito" style="${vars}">${html}</div>`
+  return [
+    ...[0, 1, 2, 3, 4].map((p) => ({ nome: `celular-${p + 1}`, html: cerca(telaCelular(jeito.k, p, frases)) })),
+    ...[0, 1, 2].map((t) => ({ nome: `computador-${t + 1}`, html: cerca(telaComputador(jeito.k, t, frases)) })),
+  ]
+}

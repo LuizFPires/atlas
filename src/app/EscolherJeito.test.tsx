@@ -1,0 +1,153 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { EscolherJeito } from './EscolherJeito'
+import { criarEstiloFixture } from './ponte-estilo'
+import { FRASES } from './jeitos/moldes'
+
+const OBRA = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda-da-barbearia-do-ze' }
+const montar = (mudar: (e: ReturnType<typeof criarEstiloFixture>) => void = () => {}) => {
+  const estilo = criarEstiloFixture()
+  mudar(estilo)
+  const onGuardado = vi.fn(), onReferencia = vi.fn()
+  render(<EscolherJeito obra={OBRA} estilo={estilo} onGuardado={onGuardado} onReferencia={onReferencia} />)
+  return { estilo, onGuardado, onReferencia }
+}
+const clicar = (n: string | RegExp) => userEvent.click(screen.getByRole('button', { name: n }))
+const pronto = () => screen.findByRole('article', { name: 'Vitrine' })
+
+// Luiz (12/12/2026): a etapa do visual abre pensando nas telas e mostra os 10 jeitos, um por vez.
+test('abre com "Pensando em algumas telas para você escolher…" e depois mostra o primeiro dos 10 jeitos', async () => {
+  let soltar: (f: string[]) => void = () => {}
+  montar((e) => { e.adaptarFrases = () => new Promise((r) => { soltar = r }) })
+  expect(screen.getByRole('status')).toHaveTextContent('Pensando em algumas telas para você escolher…')
+  // O botão da referência só aparece depois da espera.
+  expect(screen.queryByRole('button', { name: /pela minha referência/ })).toBeNull()
+  soltar([...FRASES])
+  const cartao = await pronto()
+  expect(within(cartao).getByText('01 / 10')).toBeInTheDocument()
+  expect(within(cartao).getByText(/Fotos grandes e letra clássica/)).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: /pela minha referência/ }).length).toBeGreaterThan(0)
+})
+
+test('as telas vêm com as frases da ideia do cliente, e o pedido leva as frases do Atlas e a pasta da obra', async () => {
+  const pedido = vi.fn(async (_p: string, f: readonly string[]) => f.map((x) => (x === 'Barbearia do Zé' ? 'Clínica da Ana' : x)))
+  montar((e) => { e.adaptarFrases = pedido })
+  await pronto()
+  expect(pedido).toHaveBeenCalledWith(OBRA.pasta, FRASES)
+  await clicar('Próximo jeito')
+  expect(screen.getByRole('article', { name: 'Painel' })).toHaveTextContent('Clínica da Ana')
+})
+
+test('setas discretas passam um jeito por vez; no primeiro não dá para voltar e no último não dá para avançar', async () => {
+  montar()
+  await pronto()
+  expect(screen.getByRole('button', { name: 'Jeito anterior' })).toBeDisabled()
+  await clicar('Próximo jeito')
+  expect(within(screen.getByRole('article', { name: 'Painel' })).getByText('02 / 10')).toBeInTheDocument()
+  for (let i = 0; i < 8; i++) await clicar('Próximo jeito')
+  expect(screen.getByRole('article', { name: 'Mural' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Próximo jeito' })).toBeDisabled()
+})
+
+test('no celular aparecem as 5 telas do caminho; no computador, as 3, e o toque amplia', async () => {
+  montar()
+  const cartao = await pronto()
+  expect(within(cartao).getAllByRole('img')).toHaveLength(5)
+  expect(within(cartao).getByText('Apresentar')).toBeInTheDocument()
+  await clicar('No computador')
+  expect(within(cartao).getAllByRole('img')).toHaveLength(3)
+  await clicar('Ampliar a tela Clientes')
+  const janela = screen.getByRole('dialog', { name: 'Vitrine · Clientes' })
+  expect(within(janela).getByRole('img')).toBeInTheDocument()
+  await userEvent.click(within(janela).getByRole('button', { name: 'Fechar' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('as 6 combinações de cores mudam as telas na hora, sem mostrar teoria de cores', async () => {
+  montar()
+  const cartao = await pronto()
+  await clicar('Próximo jeito')
+  const painel = screen.getByRole('article', { name: 'Painel' })
+  const cores = within(painel).getByRole('group', { name: 'Cores' })
+  expect(within(cores).getAllByRole('button', { pressed: true })).toHaveLength(1)
+  expect(within(cores).getByRole('button', { name: 'Cores deste jeito' })).toHaveAttribute('aria-pressed', 'true')
+  const antes = within(painel).getAllByRole('img')[0].style.getPropertyValue('--s-bg')
+  await userEvent.click(within(cores).getByRole('button', { name: 'Cores opostas' }))
+  expect(within(painel).getAllByRole('img')[0].style.getPropertyValue('--s-bg')).not.toBe(antes)
+  // Os nomes das harmonias ficam só para o leitor de tela: nada escrito na tela.
+  expect(painel).not.toHaveTextContent('Cores opostas')
+  expect(cartao).toBeTruthy()
+})
+
+test('o gráfico 60 · 30 · 10 deixa trocar uma cor só, pelo seletor ou digitando o código', async () => {
+  montar()
+  const cartao = await pronto()
+  await userEvent.click(within(cartao).getByRole('button', { name: 'Trocar a cor de destaque (10%)' }))
+  const campo = within(cartao).getByRole('textbox', { name: 'Código da cor' })
+  await userEvent.clear(campo)
+  await userEvent.type(campo, '#0F9D86')
+  expect(within(cartao).getAllByRole('img')[0].style.getPropertyValue('--s-pri')).toBe('#0f9d86')
+  // Código que não é cor não muda nada.
+  await userEvent.clear(campo)
+  await userEvent.type(campo, 'azul')
+  expect(within(cartao).getAllByRole('img')[0].style.getPropertyValue('--s-pri')).toBe('#0f9d86')
+})
+
+test('"Quero este" e "Usar este visual" guardam o jeito, as cores e as 8 telas no design system da obra', async () => {
+  const { estilo, onGuardado } = montar()
+  const guardar = vi.spyOn(estilo, 'materializar')
+  await pronto()
+  await clicar('Próximo jeito')
+  await clicar('Quero este')
+  expect(screen.getByText('Você escolheu este')).toBeInTheDocument()
+  await clicar('Usar este visual →')
+  await waitFor(() => expect(onGuardado).toHaveBeenCalled())
+  const [pasta, origem] = guardar.mock.calls[0]
+  expect(pasta).toBe(OBRA.pasta)
+  expect(origem).toMatchObject({ tipo: 'jeito', jeito: { k: 2 }, estilo: { nome: 'Painel', destaque: '#5b4bf0' } })
+  expect(origem.tipo === 'jeito' && origem.telas?.map((t) => t.nome)).toEqual(['celular-1', 'celular-2', 'celular-3', 'celular-4', 'celular-5', 'computador-1', 'computador-2', 'computador-3'])
+  expect(onGuardado.mock.calls[0][0]).toMatchObject({ estilo: { nome: 'Painel' }, caminho: expect.stringMatching(/design-system\.md$/) })
+})
+
+test('"Trocar" desfaz a escolha e deixa escolher outro jeito', async () => {
+  montar()
+  await pronto()
+  await clicar('Quero este')
+  await clicar('Trocar')
+  expect(screen.queryByText('Você escolheu este')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Quero este' })).toBeInTheDocument()
+})
+
+test('se o Claude não responder, os jeitos aparecem com textos de exemplo e um aviso calmo', async () => {
+  montar((e) => { e.adaptarFrases = async () => { throw new Error('resposta-invalida') } })
+  const cartao = await pronto()
+  expect(screen.getByRole('alert')).toHaveTextContent('exemplo de uma barbearia')
+  expect(cartao).toHaveTextContent('ZÉ BARBEARIA')
+})
+
+test('sem o Claude conectado, oferece conectar e ainda mostra os jeitos', async () => {
+  const conectar = vi.fn()
+  const estilo = criarEstiloFixture()
+  estilo.adaptarFrases = async () => { throw new Error('claude-nao-logado') }
+  render(<EscolherJeito obra={OBRA} estilo={estilo} onGuardado={vi.fn()} onReferencia={vi.fn()} onConectarClaude={conectar} />)
+  await pronto()
+  await clicar('Conectar o Claude agora')
+  expect(conectar).toHaveBeenCalled()
+})
+
+test('"Nenhum me agradou" leva ao caminho da referência', async () => {
+  const { onReferencia } = montar()
+  await pronto()
+  await clicar('Nenhum me agradou: criar outro pela minha referência')
+  expect(onReferencia).toHaveBeenCalled()
+})
+
+test('se não der para guardar, a escolha continua na tela com o motivo', async () => {
+  const { onGuardado } = montar((e) => { e.materializar = async () => { throw new Error('sem-espaco') } })
+  await pronto()
+  await clicar('Quero este')
+  await clicar('Usar este visual →')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Não consegui guardar o visual')
+  expect(onGuardado).not.toHaveBeenCalled()
+  expect(screen.getByText('Você escolheu este')).toBeInTheDocument()
+})
