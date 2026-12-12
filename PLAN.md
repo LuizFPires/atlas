@@ -1599,3 +1599,13 @@ tela: Contas
 - [x] 4. Pelo celular: em "Suas contas", a mesma chave vai trancada (só o notebook abre), com o mesmo destaque da validade
 
 Notas: Luiz, 11/12/2026 20h08 ("Vamos fazer o colocar no ar na nuvem"), 20h35 (caminho 1, colar a chave uma vez) e 20h36 ("chamar a atenção ... nessa questão da validade, com destaque no verde-limão"). O login da Vercel por código não cria chave para a nuvem (a Vercel não deixa), por isso a chave colada. Próximos passos: guardar as chaves no cofre do GitHub de cada obra (com o consentimento da instalação da nuvem) e a nuvem colocar no ar. DECISÃO MINHA (para o Luiz conferir): o aviso "a chave vai vencer" ainda não existe; entra junto com a nuvem colocar no ar.
+
+## Milestone 147 — A cidade de quem ainda não disse (para o mapa do Atlas e dos representantes)
+peso: 1
+spec: SPEC.md
+tela: Contas
+- [x] 1. Servidor: o resumo da licença (computador) e o /portal/eu (celular) dizem se falta a cidade; só falta para quem não tem cidade e estado e compra em real
+- [x] 2. Guardar a cidade (/licenca/cidade pelo computador, /portal/cidade pelo celular): cidade e estado da lista; nunca troca uma cidade que já existe
+- [x] 3. Ao entrar no Atlas (computador e celular), quem não tem cidade vê "De qual cidade você é?" com a lista das cidades (o estado vem junto), "Salvar" ou "Agora não" (pergunta de novo na próxima entrada); quem já tem nunca vê
+
+Notas: Luiz, 11/12/2026 21h49: "toda vez que ele entrar no Atlas, pedir a cidade dele, caso ele não tenha ainda cadastrado ... só vai solicitar a cidade do estado se realmente não tiver ... para que os representantes tenham também esse mapa como alvo". O cadastro depois da compra continua pedindo a cidade como antes. O servidor ainda aceita o cadastro sem cidade (página antiga); com a pergunta ao entrar, quem passou sem cidade responde depois. A pergunta é igual no computador e no celular (PerguntaCidade).

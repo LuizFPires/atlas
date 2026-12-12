@@ -14,7 +14,7 @@
 // tem de fazer o e-mail chegar (antes era barrado e a tela dizia "sem internet").
 'use strict'
 
-const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/ativar/confirmar', '/verificar', '/licenca/resumo', '/pagamento/checkout',
+const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/ativar/confirmar', '/verificar', '/licenca/resumo', '/licenca/cidade', '/pagamento/checkout',
   // M33: o notebook busca os pedidos do celular e publica o resultado (e o status das obras, do M30).
   '/celular/sinal', '/celular/resposta', '/celular/projeto', '/celular/referencia', '/status-obras/publicar',
   // Destravar pelo celular (Eduardo, 03/12/2026): o momento da obra (motivo, opções e botões) e o resumo do Testar a ideia.

@@ -8,7 +8,7 @@ import type { Personalizacao, PersonalizacaoLida } from './personalizacao'
 
 export type Resp<T = object> = ({ ok: true } & T) | { ok: false; mensagem: string }
 
-export interface PerfilPortal { nome: string; empresa: string; email: string; /** M31: só vem quando a licença é em inglês. */ idioma?: 'en' }
+export interface PerfilPortal { nome: string; empresa: string; email: string; /** M31: só vem quando a licença é em inglês. */ idioma?: 'en'; /** Luiz, 11/12/2026: ainda não disse a cidade. */ falta_cidade?: true }
 
 /** O que a tela de /conta mostra (datas em ISO). Só campos seguros: o servidor nunca manda hash, ref do gateway nem dados de outro cliente. */
 export interface ContaPortal {
@@ -60,6 +60,8 @@ export interface PortalApi {
   pedirCodigoLogin(email: string): Promise<Resp>
   entrar(email: string, codigo: string): Promise<Resp>
   eu(): Promise<Resp<{ perfil: PerfilPortal }>>
+  /** Luiz, 11/12/2026: guarda a cidade de quem ainda não tinha (o servidor nunca troca a que já existe). */
+  guardarCidade?(cidade: string, uf: string): Promise<Resp<object>>
   conta(): Promise<Resp<{ conta: ContaPortal }>>
   /** Endereço (https) do portal de cobrança do cliente para trocar a forma de pagamento. */
   formaPagamento(): Promise<Resp<{ url: string }>>
@@ -231,7 +233,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     },
     async eu() {
       const r = await servidor<PerfilPortal>('/portal/eu')
-      return r.ok ? { ok: true, perfil: { nome: r.nome ?? '', empresa: r.empresa ?? '', email: r.email ?? '', ...(r.idioma === 'en' ? { idioma: 'en' as const } : {}) } } : r
+      return r.ok ? { ok: true, perfil: { nome: r.nome ?? '', empresa: r.empresa ?? '', email: r.email ?? '', ...(r.idioma === 'en' ? { idioma: 'en' as const } : {}), ...(r.falta_cidade === true ? { falta_cidade: true as const } : {}) } } : r
     },
     async conta() {
       const r = await servidor<ContaPortal>('/portal/conta')
@@ -245,6 +247,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     },
     pedirCodigoTroca: () => servidor<{ enviado_para: string }>('/portal/trocar/solicitar-codigo'),
     desativarComputador: (codigo, computador) => servidor<{ enviado_para: string; proxima_troca_em: string | null }>('/portal/trocar/desativar', { codigo: codigo.replace(/\s+/g, ''), ...(computador ? { computador } : {}) }),
+    guardarCidade: (cidade, uf) => servidor<object>('/portal/cidade', { cidade, uf }),
     previaPlano: (plano, ciclo) => servidor<PreviaTroca>('/portal/plano/previa', { plano, ciclo }),
     trocarPlano: (plano, ciclo, desligar) => servidor<{ direcao: 'subir' | 'descer' | 'igual'; muda_em?: string }>('/portal/plano/trocar', { plano, ciclo, desligar, confirmar: true }),
     desfazerTrocaPlano: () => servidor('/portal/plano/desfazer'),

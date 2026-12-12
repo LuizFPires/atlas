@@ -1,5 +1,5 @@
 // M33 — o app do Atlas no celular: o projeto inteiro e o acompanhamento da obra, com o notebook do escritório trabalhando.
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppCelular } from './AppCelular'
 import { lerMomento, lerNotebook, criarApiCelularFixture } from './api'
@@ -1132,4 +1132,24 @@ test('notebook desligado: o topo da obra não diz "Construindo agora", diz desde
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
   expect(screen.queryByText('Construindo agora no notebook')).toBeNull()
   expect(screen.getByText(/^Notebook desligado/)).toBeInTheDocument()
+})
+
+// Luiz, 11/12/2026 21h49: pedir a cidade a quem ainda não disse, toda vez que entrar (também pelo celular).
+describe('cidade de quem ainda não disse', () => {
+  test('sem cidade: o celular pergunta ao entrar e, salvando, não pergunta mais', async () => {
+    const api = criarApiCelularFixture({ faltaCidade: true })
+    render(<AppCelular api={api} intervalo={20} />)
+    const d = await screen.findByRole('dialog', { name: 'De qual cidade você é?' })
+    await userEvent.type(within(d).getByRole('combobox'), 'Contage')
+    await userEvent.click(await within(d).findByRole('option', { name: /Contagem – MG/ }))
+    await userEvent.click(within(d).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'De qual cidade você é?' })).toBeNull())
+    expect(api.cidadeGuardada).toEqual({ cidade: 'Contagem', uf: 'MG' })
+  })
+  test('com cidade: nada aparece', async () => {
+    const api = criarApiCelularFixture()
+    render(<AppCelular api={api} intervalo={20} />)
+    await act(async () => { await new Promise((r) => setTimeout(r, 60)) })
+    expect(screen.queryByRole('dialog', { name: 'De qual cidade você é?' })).toBeNull()
+  })
 })

@@ -4,6 +4,7 @@
 import { registrarSessao } from './radar.ts'
 import { iguais, sha256 } from './cripto.ts'
 import { situacaoDaEntrega } from './entrega.ts'
+import { faltaCidade } from './cidade-cliente.ts'
 import { type Deps, ErroRegra, HASH_RE } from './tipos.ts'
 
 export interface ResumoLicenca {
@@ -20,6 +21,8 @@ export interface ResumoLicenca {
   parada?: boolean
   /** Plano da licença paga: limites dentro do Atlas. */
   plano?: 'start' | 'team' | 'master'
+  /** Luiz, 11/12/2026: o cliente ainda não disse a cidade (o app pergunta uma vez; quem já tem nunca é perguntado). */
+  falta_cidade?: boolean
   /** Hora do servidor (ISO): o app conta os dias a partir dela, não do relógio do computador. */
   agora: string
 }
@@ -37,10 +40,11 @@ export async function resumoDaLicenca(d: Deps, a: { email: string; computador_ha
   await registrarSessao(d, lic.id, a.computador_hash, a.sessao)
 
   const agora = d.agora()
+  const falta_cidade = await faltaCidade(d, cliente)
   if (lic.tipo !== 'cortesia') {
     const e = situacaoDaEntrega(lic, agora)
     const { plano } = await d.store.planoDaLicenca(lic.id)
-    return { tipo: 'paga', origem: null, validade_em: null, vencida: false, entrega_libera_em: e.liberada ? null : e.libera_em, parada: lic.status === 'pausada' || lic.status === 'cancelada', plano, agora: agora.toISOString() }
+    return { tipo: 'paga', origem: null, validade_em: null, vencida: false, entrega_libera_em: e.liberada ? null : e.libera_em, parada: lic.status === 'pausada' || lic.status === 'cancelada', plano, falta_cidade, agora: agora.toISOString() }
   }
   const validade = lic.validade_em ?? null
   return {
@@ -48,6 +52,7 @@ export async function resumoDaLicenca(d: Deps, a: { email: string; computador_ha
     origem: lic.origem === 'degustacao' ? 'degustacao' : null,
     validade_em: validade ? validade.toISOString() : null,
     vencida: !validade || validade.getTime() <= agora.getTime(),
+    falta_cidade,
     agora: agora.toISOString(),
   }
 }

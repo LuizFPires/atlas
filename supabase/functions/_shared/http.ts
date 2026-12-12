@@ -3,6 +3,7 @@ import { abrirLink, baixarInstalador, reenviarParaComputador } from './abertura.
 import { type CarregarApp, comprarAppPronto, comprarAppProntoPortal, entregarAppPronto, enviarArquivoPrateleira, iniciarEnvioPrateleira, type PortaPrateleira, publicarEnvioPrateleira, pegarAppIncluso, pegarAppInclusoPortal, situacaoAppsProntos, situacaoAppsProntosPortal } from './apps-prontos.ts'
 import { assinaturaDaObra, registrarObraPublicada } from './obras-assinatura.ts'
 import { resumoDaLicenca } from './licenca-resumo.ts'
+import { guardarCidadePeloComputador } from './cidade-cliente.ts'
 import { registrarCasoAjuda } from './ajuda-caso.ts'
 import { confirmarAtivacao, solicitarCodigo, solicitarCodigoPeloLink } from './ativacao.ts'
 import { validarInstancia } from './instancia.ts'
@@ -34,7 +35,7 @@ import { criarConviteTeste, entrarNoTeste, situacaoTestadores, verConviteTeste }
 import { decidirPolitica, painelPolitica, pedirAnalise, registrarPolitica, situacaoPolitica } from './politica.ts'
 import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDegustacao, listarDominios, removerDominio, type DepsDegustacao, estadoDegustacao, pedirDegustacao } from './degustacao.ts'
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
-import { cancelarPeloPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
+import { cancelarPeloPortal, cidadeDoPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
 import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ligarNuvem, ondeTrabalham, partidaSeDesligado, situacaoNuvem, vigiarNuvem } from './nuvem.ts'
 import { aceitarConvite, reenviarConvite, verConvite } from './representante-convite.ts'
@@ -247,6 +248,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         }
         case '/portal/eu':
           return json(await eu(ctx.portal, jwt))
+        case '/portal/cidade':
+          return json(await cidadeDoPortal(ctx.portal, jwt, { cidade: b.cidade, uf: b.uf }))
         case '/portal/conta':
           return json(await conta(ctx.portal, jwt))
         case '/portal/trocar/solicitar-codigo':
@@ -420,6 +423,9 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       // Contador do teste no app: só leitura do tipo e da validade da licença, com a credencial do dispositivo.
       case '/licenca/resumo':
         return json(await resumoDaLicenca(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, sessao }))
+      // Luiz, 11/12/2026: a cidade de quem ainda não disse (o app pergunta ao abrir).
+      case '/licenca/cidade':
+        return json(await guardarCidadePeloComputador(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, cidade: b.cidade, uf: b.uf }))
       // Regra B: o "Colocar no ar" registra a obra; o sistema publicado pergunta se a assinatura está ativa.
       case '/obras/registrar':
         return json(await registrarObraPublicada(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, obra_id: s('obra_id') }))

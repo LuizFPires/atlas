@@ -83,7 +83,8 @@ import { ContextoConectarClaude, ContextoTrocarClaude } from './conectar-claude'
 import { CHAVE_COFRE, criarAtivacaoApi, criarAtivacaoFixture, lerAtivacao, modoFixture, type AtivacaoApi } from './ativacao-api'
 import { fetchPelaPonte } from './ponte-servidor'
 import { tokenDoTextoColado, useTokenDoLink } from './link-instalacao'
-import { lerResumo, type ResumoLicenca } from './licenca-resumo'
+import { guardarCidadeNoServidor, lerResumo, type ResumoLicenca } from './licenca-resumo'
+import { PerguntaCidade } from './PerguntaCidade'
 import { CHAVE_ENCERRADO, ContextoLicenca, useLicencaNoApp } from './licenca-no-app'
 import { ContextoAssinante, ContextoPlanoAtlas, libera, type RecursoPlano } from './plano-atlas'
 import { AvisoPlano } from './AvisoPlano'
@@ -138,7 +139,7 @@ function Obras({ ativo, onNavegar, onFalar, children }: { ativo: IdTela; onNaveg
 let ponteFixture: PonteDesktop | null = null
 const ponteInicial = () => ponteDoAmbiente() ?? (ponteFixture ??= criarPonteFixture())
 
-export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celular, obras, arquivos, estilo, importar, prototipo, batismo, nomes, construcao, modos, painel, cota, ocorrencias, retomar, publicar, noAr, dominio, lojas, lancamento, vendas, posobra, revisao, licenca, ajuda, casos, resumoLicenca, iniciarCompraNoApp }: { ponte?: PonteDesktop; api?: AtivacaoApi; /** Lê o tipo e a validade da licença (contador do teste). Padrão: servidor, pela ponte. */ resumoLicenca?: () => Promise<ResumoLicenca | null>; /** Abre o checkout da compra de dentro do app. Padrão: servidor, pela ponte. */ iniciarCompraNoApp?: (p: PedidoCompraNoApp) => Promise<ResultadoCompra>; claude?: PonteClaude; contas?: PonteContas; celular?: PonteCelular; obras?: PonteObras; arquivos?: PonteArquivos; estilo?: PonteEstilo; importar?: PonteImportar; prototipo?: PontePrototipo; batismo?: PonteBatismo; nomes?: PonteNomes; construcao?: PonteConstrucao; modos?: PonteModoObra; painel?: PontePainel; cota?: PonteCota; ocorrencias?: PonteOcorrencias; retomar?: PonteRetomar; publicar?: PontePublicar; noAr?: PonteNoAr; dominio?: PonteDominio; lojas?: PonteLojas; lancamento?: PonteLancamento; vendas?: PonteVendas; posobra?: PontePosObra; revisao?: PonteRevisao; licenca?: PonteLicenca; ajuda?: PonteAjuda; casos?: PonteCasosAdmin }) {
+export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celular, obras, arquivos, estilo, importar, prototipo, batismo, nomes, construcao, modos, painel, cota, ocorrencias, retomar, publicar, noAr, dominio, lojas, lancamento, vendas, posobra, revisao, licenca, ajuda, casos, resumoLicenca, iniciarCompraNoApp, guardarCidade }: { /** Luiz, 11/12/2026: guarda a cidade de quem ainda não disse. Padrão: servidor, pela ponte. */ guardarCidade?: (cidade: string, uf: string) => Promise<void>; ponte?: PonteDesktop; api?: AtivacaoApi; /** Lê o tipo e a validade da licença (contador do teste). Padrão: servidor, pela ponte. */ resumoLicenca?: () => Promise<ResumoLicenca | null>; /** Abre o checkout da compra de dentro do app. Padrão: servidor, pela ponte. */ iniciarCompraNoApp?: (p: PedidoCompraNoApp) => Promise<ResultadoCompra>; claude?: PonteClaude; contas?: PonteContas; celular?: PonteCelular; obras?: PonteObras; arquivos?: PonteArquivos; estilo?: PonteEstilo; importar?: PonteImportar; prototipo?: PontePrototipo; batismo?: PonteBatismo; nomes?: PonteNomes; construcao?: PonteConstrucao; modos?: PonteModoObra; painel?: PontePainel; cota?: PonteCota; ocorrencias?: PonteOcorrencias; retomar?: PonteRetomar; publicar?: PontePublicar; noAr?: PonteNoAr; dominio?: PonteDominio; lojas?: PonteLojas; lancamento?: PonteLancamento; vendas?: PonteVendas; posobra?: PontePosObra; revisao?: PonteRevisao; licenca?: PonteLicenca; ajuda?: PonteAjuda; casos?: PonteCasosAdmin }) {
   const [tela, setTela] = useState<string | null>(null)
   const [ativo, setAtivo] = useState<IdTela>('obras')
   const [instalando, setInstalando] = useState(false)
@@ -403,6 +404,18 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     return lerResumo(ponte, url, url && ponte.servidor ? fetchPelaPonte(ponte.servidor, url) : undefined)
   }, [resumoLicenca, ponte])
   const licencaNoApp = useLicencaNoApp(lerLicenca)
+  // Luiz, 11/12/2026 21h49: quem ainda não disse a cidade é perguntado ao entrar ("Agora não" = pergunta na próxima vez que abrir).
+  const [cidadeRespondida, setCidadeRespondida] = useState(false)
+  const salvarCidade = useCallback(async (cidade: string, uf: string) => {
+    if (guardarCidade) await guardarCidade(cidade, uf)
+    else {
+      const url = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/[/]+$/, '') ?? null
+      await guardarCidadeNoServidor(ponte, url, cidade, uf, url && ponte.servidor ? fetchPelaPonte(ponte.servidor, url) : undefined)
+    }
+    setCidadeRespondida(true)
+    void licencaNoApp.conferir()
+  }, [guardarCidade, ponte, licencaNoApp])
+  const perguntaCidade = licencaNoApp.faltaCidade && !cidadeRespondida ? <PerguntaCidade onGuardar={salvarCidade} onAgoraNao={() => setCidadeRespondida(true)} /> : null
   // Planos (28/11/2026): o que o plano não libera abre o aviso "Disponível no ..." em vez da tela.
   const [avisoPlano, setAvisoPlano] = useState<RecursoPlano | null>(null)
   const exige = (recurso: RecursoPlano, f?: () => void) => (f ? () => { if (libera(licencaNoApp.plano, recurso)) f(); else setAvisoPlano(recurso) } : undefined)
@@ -509,7 +522,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const painelDeAjuda = painelAjuda ? <Ajuda key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} propor={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (texto) => { setObraAtual({ nome: painelAjuda.contexto.obra ?? obraAtual?.nome ?? '', pasta: painelAjuda.contexto.pasta! }); setMelhoriaInicial(texto); setPropostaJa(true); setAtivo('posobra') } : undefined} onDeuCerto={painelAjuda.contexto.pasta ? () => voltarAObraDepoisDeResolver(pontePainel, painelAjuda.contexto.pasta!) : undefined} onFechar={() => { setPainelAjuda(null); setFotoCelular(null) }} /> : null
   // Pagou: o cartão já virou "Licença ativa" e a tela de compra some sozinha.
   const compra = emailCompra && !licencaNoApp.pagou ? <ComprarAtlas aberto email={emailCompra} onFechar={() => setEmailCompra(null)} iniciar={iniciarCompraPeloApp} abrirPagamento={abrirPagamento} onPagamentoAberto={licencaNoApp.esperarPagamento} /> : null
-  const com = (n: ReactNode) => <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoTrocarClaude.Provider value={trocarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{compra}{painelDeAjuda ? null : <StatusVoz />}</ContextoLicenca.Provider></ContextoPlano.Provider></ContextoTrocarClaude.Provider></ContextoConectarClaude.Provider></ProvedorIdioma>
+  const com = (n: ReactNode) => <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoTrocarClaude.Provider value={trocarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{compra}{painelDeAjuda ? null : <StatusVoz />}{perguntaCidade}</ContextoLicenca.Provider></ContextoPlano.Provider></ContextoTrocarClaude.Provider></ContextoConectarClaude.Provider></ProvedorIdioma>
   // Cortesia/teste vencido: nada funciona, nenhum menu, nenhuma Ajuda. Só o aviso e a compra (que fecha sozinha ao pagar).
   if (licencaNoApp.encerrado && tela !== TELA_ATIVACAO) {
     return <>{<AcessoEncerrado encerrado={licencaNoApp.encerrado} onComprar={abrirCompra} onTrocarConta={trocarConta} onConferir={licencaNoApp.conferir} />}{compra}</>
