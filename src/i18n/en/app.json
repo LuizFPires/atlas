@@ -6002,5 +6002,9 @@
 "Não consegui falar com o servidor do Atlas agora. Tente de novo daqui a pouco.": "I couldn't reach the Atlas server right now. Try again in a moment.",
 "Não consegui salvar agora. Tente de novo.": "I couldn't save right now. Try again.",
 "Sem internet agora. Confira a conexão e tente de novo.": "No internet right now. Check the connection and try again.",
-"UMA PERGUNTA SÓ": "JUST ONE QUESTION"
+"UMA PERGUNTA SÓ": "JUST ONE QUESTION",
+"Com o computador desligado, a resposta vem da nuvem do seu GitHub: a primeira leva 1 a 2 minutos.": "With the computer off, the answer comes from your GitHub cloud: the first one takes 1 to 2 minutes.",
+"Enviar pergunta": "Send question",
+"Mensagem": "Message",
+"está digitando": "is typing"
 }

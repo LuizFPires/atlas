@@ -1600,6 +1600,17 @@ tela: Contas
 
 Notas: Luiz, 11/12/2026 20h08 ("Vamos fazer o colocar no ar na nuvem"), 20h35 (caminho 1, colar a chave uma vez) e 20h36 ("chamar a atenção ... nessa questão da validade, com destaque no verde-limão"). O login da Vercel por código não cria chave para a nuvem (a Vercel não deixa), por isso a chave colada. Próximos passos: guardar as chaves no cofre do GitHub de cada obra (com o consentimento da instalação da nuvem) e a nuvem colocar no ar. DECISÃO MINHA (para o Luiz conferir): o aviso "a chave vai vencer" ainda não existe; entra junto com a nuvem colocar no ar.
 
+## Milestone 146 — Entrevista com os agentes com o computador desligado, e a conversa como no WhatsApp
+peso: 1
+spec: SPEC.md
+tela: Testar
+- [x] 1. Pergunta a um agente com o computador desligado: o servidor dá a partida na nuvem e a nuvem responde (a mais antiga primeiro), com o mesmo motor do notebook; a conversa fica salva no teste e vai ao celular
+- [x] 2. A nuvem fica uns 4 minutos esperando a próxima pergunta (a conversa segue sem esperar outra partida); um "Testar a ideia" que chegar no meio roda ali mesmo
+- [x] 3. As perguntas prontas e a escrita funcionam igual; a pergunta aparece na hora, "<nome> está digitando…" e, passados 15 s, o aviso de que a primeira resposta pela nuvem leva 1 a 2 minutos
+- [x] 4. Barra de escrever como no WhatsApp: campo arredondado que cresce, microfone dentro, botão redondo de enviar; bolhas com a hora
+
+Notas: Luiz, 11/12/2026 21h26: "A entrevista com o agente não está funcionando ... Ficou ali pensando, sem resposta. E aquelas perguntas ali pré-programadas, elas também não funcionam ... Vamos fazer bem similar ao WhatsApp". Causa: com o notebook desligado a pergunta ficava esperando o notebook (o pedido das 21h21 ficou pendente); as perguntas prontas usam o mesmo caminho. O celular agora espera até 6 minutos pela resposta.
+
 ## Milestone 147 — A cidade de quem ainda não disse (para o mapa do Atlas e dos representantes)
 peso: 1
 spec: SPEC.md

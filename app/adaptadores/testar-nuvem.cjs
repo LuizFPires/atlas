@@ -35,4 +35,19 @@ async function rodarTesteNaNuvem({ dir, tarefa, disparo, publicar, bater, espera
   }
 }
 
-module.exports = { rodarTesteNaNuvem }
+/**
+ * Luiz, 11/12/2026 21h26: uma pergunta a um agente de um teste, respondida aqui na nuvem (o mesmo motor do notebook). A conversa
+ * fica salva no teste (.atlas/testes/<n>/entrevistas.json, que viaja com o estado) e o resumo vai ao celular.
+ * tarefa: { teste, agente, pergunta } (do servidor). Devolve { ok: true, resposta } ou { ok: false, motivo }.
+ */
+async function entrevistarNaNuvem({ dir, tarefa, disparo, publicar, agora = () => new Date() }) {
+  const raiz = path.dirname(dir)
+  const pasta = path.basename(dir)
+  const t = criarTestarIdeia({ raiz, disparo, agora, agendar: () => {} })
+  let resposta
+  try { ({ resposta } = await t.entrevistar(pasta, Number(tarefa.teste), String(tarefa.agente || ''), String(tarefa.pergunta || ''))) } catch (e) { return { ok: false, motivo: String((e && e.message) || 'entrevista-falhou') } }
+  try { const r = await montarResumoTeste(t, pasta); if (r) await publicar(r) } catch { /* a resposta já está salva no teste; o próximo resumo leva */ }
+  return { ok: true, resposta }
+}
+
+module.exports = { rodarTesteNaNuvem, entrevistarNaNuvem }
