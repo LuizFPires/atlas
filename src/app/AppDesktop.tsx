@@ -85,6 +85,7 @@ import { fetchPelaPonte } from './ponte-servidor'
 import { tokenDoTextoColado, useTokenDoLink } from './link-instalacao'
 import { guardarCidadeNoServidor, lerResumo, type ResumoLicenca } from './licenca-resumo'
 import { PerguntaCidade } from './PerguntaCidade'
+import { paisDoNavegador } from '../web/paises'
 import { CHAVE_ENCERRADO, ContextoLicenca, useLicencaNoApp } from './licenca-no-app'
 import { ContextoAssinante, ContextoPlanoAtlas, libera, type RecursoPlano } from './plano-atlas'
 import { AvisoPlano } from './AvisoPlano'
@@ -139,7 +140,7 @@ function Obras({ ativo, onNavegar, onFalar, children }: { ativo: IdTela; onNaveg
 let ponteFixture: PonteDesktop | null = null
 const ponteInicial = () => ponteDoAmbiente() ?? (ponteFixture ??= criarPonteFixture())
 
-export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celular, obras, arquivos, estilo, importar, prototipo, batismo, nomes, construcao, modos, painel, cota, ocorrencias, retomar, publicar, noAr, dominio, lojas, lancamento, vendas, posobra, revisao, licenca, ajuda, casos, resumoLicenca, iniciarCompraNoApp, guardarCidade }: { /** Luiz, 11/12/2026: guarda a cidade de quem ainda não disse. Padrão: servidor, pela ponte. */ guardarCidade?: (cidade: string, uf: string) => Promise<void>; ponte?: PonteDesktop; api?: AtivacaoApi; /** Lê o tipo e a validade da licença (contador do teste). Padrão: servidor, pela ponte. */ resumoLicenca?: () => Promise<ResumoLicenca | null>; /** Abre o checkout da compra de dentro do app. Padrão: servidor, pela ponte. */ iniciarCompraNoApp?: (p: PedidoCompraNoApp) => Promise<ResultadoCompra>; claude?: PonteClaude; contas?: PonteContas; celular?: PonteCelular; obras?: PonteObras; arquivos?: PonteArquivos; estilo?: PonteEstilo; importar?: PonteImportar; prototipo?: PontePrototipo; batismo?: PonteBatismo; nomes?: PonteNomes; construcao?: PonteConstrucao; modos?: PonteModoObra; painel?: PontePainel; cota?: PonteCota; ocorrencias?: PonteOcorrencias; retomar?: PonteRetomar; publicar?: PontePublicar; noAr?: PonteNoAr; dominio?: PonteDominio; lojas?: PonteLojas; lancamento?: PonteLancamento; vendas?: PonteVendas; posobra?: PontePosObra; revisao?: PonteRevisao; licenca?: PonteLicenca; ajuda?: PonteAjuda; casos?: PonteCasosAdmin }) {
+export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celular, obras, arquivos, estilo, importar, prototipo, batismo, nomes, construcao, modos, painel, cota, ocorrencias, retomar, publicar, noAr, dominio, lojas, lancamento, vendas, posobra, revisao, licenca, ajuda, casos, resumoLicenca, iniciarCompraNoApp, guardarCidade }: { /** Luiz, 11/12/2026: guarda a cidade de quem ainda não disse. Padrão: servidor, pela ponte. */ guardarCidade?: (cidade: string, uf: string, pais: string) => Promise<void>; ponte?: PonteDesktop; api?: AtivacaoApi; /** Lê o tipo e a validade da licença (contador do teste). Padrão: servidor, pela ponte. */ resumoLicenca?: () => Promise<ResumoLicenca | null>; /** Abre o checkout da compra de dentro do app. Padrão: servidor, pela ponte. */ iniciarCompraNoApp?: (p: PedidoCompraNoApp) => Promise<ResultadoCompra>; claude?: PonteClaude; contas?: PonteContas; celular?: PonteCelular; obras?: PonteObras; arquivos?: PonteArquivos; estilo?: PonteEstilo; importar?: PonteImportar; prototipo?: PontePrototipo; batismo?: PonteBatismo; nomes?: PonteNomes; construcao?: PonteConstrucao; modos?: PonteModoObra; painel?: PontePainel; cota?: PonteCota; ocorrencias?: PonteOcorrencias; retomar?: PonteRetomar; publicar?: PontePublicar; noAr?: PonteNoAr; dominio?: PonteDominio; lojas?: PonteLojas; lancamento?: PonteLancamento; vendas?: PonteVendas; posobra?: PontePosObra; revisao?: PonteRevisao; licenca?: PonteLicenca; ajuda?: PonteAjuda; casos?: PonteCasosAdmin }) {
   const [tela, setTela] = useState<string | null>(null)
   const [ativo, setAtivo] = useState<IdTela>('obras')
   const [instalando, setInstalando] = useState(false)
@@ -406,16 +407,16 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const licencaNoApp = useLicencaNoApp(lerLicenca)
   // Luiz, 11/12/2026 21h49: quem ainda não disse a cidade é perguntado ao entrar ("Agora não" = pergunta na próxima vez que abrir).
   const [cidadeRespondida, setCidadeRespondida] = useState(false)
-  const salvarCidade = useCallback(async (cidade: string, uf: string) => {
-    if (guardarCidade) await guardarCidade(cidade, uf)
+  const salvarCidade = useCallback(async (cidade: string, uf: string, pais: string) => {
+    if (guardarCidade) await guardarCidade(cidade, uf, pais)
     else {
       const url = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/[/]+$/, '') ?? null
-      await guardarCidadeNoServidor(ponte, url, cidade, uf, url && ponte.servidor ? fetchPelaPonte(ponte.servidor, url) : undefined)
+      await guardarCidadeNoServidor(ponte, url, cidade, uf, pais, url && ponte.servidor ? fetchPelaPonte(ponte.servidor, url) : undefined)
     }
     setCidadeRespondida(true)
     void licencaNoApp.conferir()
   }, [guardarCidade, ponte, licencaNoApp])
-  const perguntaCidade = licencaNoApp.faltaCidade && !cidadeRespondida ? <PerguntaCidade onGuardar={salvarCidade} onAgoraNao={() => setCidadeRespondida(true)} /> : null
+  const perguntaCidade = licencaNoApp.faltaCidade && !cidadeRespondida ? <PerguntaCidade paisInicial={idioma === 'en' ? paisDoNavegador() ?? '' : 'BR'} onGuardar={salvarCidade} onAgoraNao={() => setCidadeRespondida(true)} /> : null
   // Planos (28/11/2026): o que o plano não libera abre o aviso "Disponível no ..." em vez da tela.
   const [avisoPlano, setAvisoPlano] = useState<RecursoPlano | null>(null)
   const exige = (recurso: RecursoPlano, f?: () => void) => (f ? () => { if (libera(licencaNoApp.plano, recurso)) f(); else setAvisoPlano(recurso) } : undefined)

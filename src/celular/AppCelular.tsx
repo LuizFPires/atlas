@@ -3,6 +3,7 @@
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
 import { PerguntaCidade } from '../app/PerguntaCidade'
+import { paisDoNavegador } from '../web/paises'
 import { CartaoUsar } from './UsarCelular'
 import { FolhaPedirMudanca, MenuDaObra } from './FolhasDaObra'
 import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
@@ -982,7 +983,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
       onAbrirProjeto={(id) => { tocar(id); setObraId(id); setTela('projeto') }}
       onNotebook={() => setTela(estado?.computador.ligado ? 'obras' : 'desligado')}
       pedirNotebook={async (tipo, dados) => { await pedir(tipo, '_notebook', dados) }} />
-    {pedirCidade && api.guardarCidade && <PerguntaCidade onGuardar={async (c, u) => { await api.guardarCidade!(c, u); setPedirCidade(false) }} onAgoraNao={() => setPedirCidade(false)} />}
+    {pedirCidade && api.guardarCidade && <PerguntaCidade paisInicial={idioma === 'en' ? paisDoNavegador() ?? '' : 'BR'} onGuardar={async (c, u, p) => { await api.guardarCidade!(c, u, p); setPedirCidade(false) }} onAgoraNao={() => setPedirCidade(false)} />}
     </>
   )
 }

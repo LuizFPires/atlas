@@ -57,11 +57,22 @@ export interface CidadeCliente { uf: string; cidade: string; clientes: number }
  * Se o servidor não devolver, fica `undefined` e a tela explica. A posição (lon/lat) vem da base CIDADES pelo nome + UF; cidade fora da
  * base não ganha bolha.
  */
+/** O mundo do mapa (só o que veio bem formado; servidor antigo = nada). */
+function mundoDoServidor(r: { total_brasil?: unknown; por_pais?: unknown; por_cidade_mundo?: unknown }): Pick<MapaClientes, 'total_brasil' | 'por_pais' | 'por_cidade_mundo'> {
+  const sigla = (v: unknown) => typeof v === 'string' && /^[A-Z]{2}$/.test(v)
+  const por_pais = Array.isArray(r.por_pais) ? (r.por_pais as LinhaPais[]).filter((x) => x && sigla(x.pais) && typeof x.clientes === 'number' && typeof x.compras === 'number') : undefined
+  const por_cidade_mundo = Array.isArray(r.por_cidade_mundo) ? (r.por_cidade_mundo as CidadeMundoCliente[]).filter((x) => x && sigla(x.pais) && typeof x.cidade === 'string' && typeof x.clientes === 'number' && x.clientes > 0) : undefined
+  return { ...(typeof r.total_brasil === 'number' ? { total_brasil: r.total_brasil } : {}), ...(por_pais ? { por_pais } : {}), ...(por_cidade_mundo ? { por_cidade_mundo } : {}) }
+}
 export interface MapaClientes {
   ligado: boolean; mensagem?: string; total: number; por_uf: LinhaUf[]; por_cidade?: CidadeCliente[]; atualizado_em: string
   /** Filtro por representante (07/12/2026): cada um com quantos clientes tem no mapa; e quantos vieram sem representante. */
   representantes?: Array<{ id: string; nome: string; clientes: number }>; sem_representante?: number
+  /** Mapa do mundo (Luiz, 11/12/2026): total só do Brasil, clientes por país e as cidades de fora. Ausentes = servidor antigo. */
+  total_brasil?: number; por_pais?: LinhaPais[]; por_cidade_mundo?: CidadeMundoCliente[]
 }
+export interface LinhaPais { pais: string; clientes: number; compras: number }
+export interface CidadeMundoCliente { pais: string; cidade: string; clientes: number }
 
 export interface AdminApi {
   logado(): boolean
@@ -313,12 +324,12 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
     },
     decidirPolitica: (licenca_id, obra_id, decisao) => servidor('/admin/politica/decidir', { licenca_id, obra_id, decisao }),
     async mapaClientes(representante) {
-      const r = await servidor<{ total?: number; por_uf?: LinhaUf[]; por_cidade?: CidadeCliente[]; atualizado_em?: string; representantes?: MapaClientes['representantes']; sem_representante?: number }>('/admin/mapa', representante ? { representante } : {})
+      const r = await servidor<{ total?: number; por_uf?: LinhaUf[]; por_cidade?: CidadeCliente[]; atualizado_em?: string; representantes?: MapaClientes['representantes']; sem_representante?: number; total_brasil?: number; por_pais?: LinhaPais[]; por_cidade_mundo?: CidadeMundoCliente[] }>('/admin/mapa', representante ? { representante } : {})
       if (r.ok && Array.isArray(r.por_uf) && typeof r.total === 'number') {
         // Honestidade: só repassa cidade que o servidor mandou (e bem formada). Não mandou → undefined; nada é inventado.
         const por_cidade = Array.isArray(r.por_cidade) ? r.por_cidade.filter((c) => c && typeof c.uf === 'string' && typeof c.cidade === 'string' && typeof c.clientes === 'number' && c.clientes > 0) : undefined
         const representantes = Array.isArray(r.representantes) ? r.representantes.filter((x) => x && typeof x.id === 'string' && typeof x.nome === 'string' && typeof x.clientes === 'number') : undefined
-        return { ok: true, mapa: { ligado: true, total: r.total, por_uf: r.por_uf, ...(por_cidade ? { por_cidade } : {}), atualizado_em: r.atualizado_em ?? '', ...(representantes ? { representantes } : {}), ...(typeof r.sem_representante === 'number' ? { sem_representante: r.sem_representante } : {}) } }
+        return { ok: true, mapa: { ligado: true, total: r.total, por_uf: r.por_uf, ...(por_cidade ? { por_cidade } : {}), atualizado_em: r.atualizado_em ?? '', ...(representantes ? { representantes } : {}), ...(typeof r.sem_representante === 'number' ? { sem_representante: r.sem_representante } : {}), ...mundoDoServidor(r) } }
       }
       // Rota ainda não existe e o servidor ainda não guarda a região do comprador (pendência): estado honesto, sem ponto inventado.
       return { ok: true, mapa: { ligado: false, mensagem: 'O Mapa ainda está sendo ligado: o Atlas precisa passar a guardar o estado de quem compra (só o estado, nunca o endereço). Quando estiver pronto, os estados se pintam aqui sozinhos.', total: 0, por_uf: [], atualizado_em: '' } }

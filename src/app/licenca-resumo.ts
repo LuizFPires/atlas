@@ -63,7 +63,7 @@ export async function lerResumo(ponte: Pick<PonteDesktop, 'cofre' | 'hashComputa
 }
 
 /** Luiz, 11/12/2026: guarda a cidade de quem ainda não tinha (o servidor nunca troca uma cidade que já existe). */
-export async function guardarCidadeNoServidor(ponte: Pick<PonteDesktop, 'cofre' | 'hashComputador'>, api: string | null, cidade: string, uf: string, f: typeof fetch = fetch): Promise<void> {
+export async function guardarCidadeNoServidor(ponte: Pick<PonteDesktop, 'cofre' | 'hashComputador'>, api: string | null, cidade: string, uf: string, pais: string, f: typeof fetch = fetch): Promise<void> {
   const ativ = api ? await lerAtivacao(ponte.cofre) : null
   if (!api || !ativ) throw new Error('Não consegui falar com o servidor do Atlas agora. Tente de novo daqui a pouco.')
   let r: Response
@@ -71,7 +71,7 @@ export async function guardarCidadeNoServidor(ponte: Pick<PonteDesktop, 'cofre' 
     r = await f(`${api.replace(/[/]+$/, '')}/licenca/cidade`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await cabecalhoDispositivo(ponte.cofre)) },
-      body: JSON.stringify({ email: ativ.email, computador_hash: await ponte.hashComputador(), cidade, uf }),
+      body: JSON.stringify({ email: ativ.email, computador_hash: await ponte.hashComputador(), cidade, uf, pais }),
     })
   } catch { throw new Error('Sem internet agora. Confira a conexão e tente de novo.') }
   if (!r.ok) { const j = (await r.json().catch(() => null)) as { mensagem?: unknown } | null; throw new Error(typeof j?.mensagem === 'string' ? j.mensagem : 'Não consegui salvar agora. Tente de novo.') }

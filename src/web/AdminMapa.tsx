@@ -3,7 +3,9 @@ import { Icone } from '../ui'
 // Aba "Mapa" do painel do administrador: onde os clientes estão, por estado. Só números agregados por UF (nunca dado de pessoa).
 import { CENTRO_UF, ESTADOS, MAPA_ALTURA, MAPA_LARGURA, NOME_REGIAO, type Regiao } from './mapa-brasil'
 import { posicaoCidade } from './cidades-brasil'
-import type { CidadeCliente, LinhaUf } from './admin-api'
+import type { CidadeCliente, LinhaPais, LinhaUf } from './admin-api'
+import { MUNDO_ALTURA, MUNDO_LARGURA, PAISES } from './mapa-mundo'
+import { nomePais } from './paises'
 
 export const nomeUf = (uf: string) => ESTADOS.find((e) => e.uf === uf)?.nome ?? uf
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
@@ -213,3 +215,42 @@ export function LegendaMapa({ maximo }: { maximo: number }) {
     </div>
   )
 }
+
+// ── Mapa do mundo (Luiz, 11/12/2026 22h11: "o mapa para um mapa global") ──────────────────────────────────────────────────
+// Uma bolha por país (no centro dele), do mesmo jeito das bolhas dos estados. Tocar no Brasil abre o mapa dos estados.
+export function MapaMundo({ por_pais, ativo, onAtivo, onEscolher }: { por_pais: LinhaPais[]; ativo: string | null; onAtivo: (p: string | null) => void; onEscolher: (p: string) => void }) {
+  const dados = new Map(por_pais.map((l) => [l.pais, l]))
+  const maximo = Math.max(0, ...por_pais.map((l) => l.clientes))
+  return (
+    <div className="ad-mapa-caixa">
+      <svg className="ad-mapa ad-mapa--mundo" viewBox={`0 0 ${MUNDO_LARGURA} ${MUNDO_ALTURA}`} role="group" aria-label="Mapa do mundo com os clientes por país" onMouseLeave={() => onAtivo(null)}>
+        {PAISES.map((p) => {
+          const l = dados.get(p.sigla)
+          const tem = !!l && l.clientes > 0
+          const rotulo = `${nomePais(p.sigla)}: ${l ? textoPais(l) : 'nenhum cliente'}`
+          return (
+            <path key={p.sigla} d={p.d} data-pais={p.sigla} className={`ad-uf ${ativo === p.sigla ? 'ad-uf--ativo' : ''} ${tem ? '' : 'ad-uf--vazio'}`} fill={FUNDO_UF} vectorEffect="non-scaling-stroke"
+              {...(tem ? { tabIndex: 0, role: 'button', 'aria-label': rotulo, 'aria-pressed': ativo === p.sigla, onMouseEnter: () => onAtivo(p.sigla), onFocus: () => onAtivo(p.sigla), onBlur: () => onAtivo(null), onClick: () => onEscolher(p.sigla), onKeyDown: (ev: React.KeyboardEvent) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onEscolher(p.sigla) } } } : { 'aria-hidden': true })}>
+              {tem && <title>{rotulo}</title>}
+            </path>
+          )
+        })}
+        <g className="ad-bolhas" aria-hidden="true">
+          {PAISES.map((p) => {
+            const l = dados.get(p.sigla)
+            if (!l || l.clientes <= 0) return null
+            const r = raioBolha(l.clientes, maximo) * 0.8
+            return (
+              <g key={p.sigla} style={{ cursor: 'pointer' }} onClick={() => onEscolher(p.sigla)}>
+                <circle className={`ad-bolha ${ativo === p.sigla ? 'ad-bolha--ativa' : ''}`} data-bolha-pais={p.sigla} cx={p.x} cy={p.y} r={r} vectorEffect="non-scaling-stroke" />
+                <text className="ad-bolha-txt" x={p.x + r + 3} y={p.y} fontSize={11} textAnchor="start" dominantBaseline="central">{p.sigla} · {l.clientes}</text>
+              </g>
+            )
+          })}
+        </g>
+      </svg>
+      <p className="ad-mapa-nivel" role="status">Por país — toque no Brasil para ver os estados e as cidades</p>
+    </div>
+  )
+}
+export const textoPais = (l: Pick<LinhaPais, 'clientes' | 'compras'>) => `${plural(l.clientes, 'cliente', 'clientes')} (${plural(l.compras, 'compra', 'compras')})`

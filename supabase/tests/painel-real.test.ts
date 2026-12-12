@@ -25,7 +25,7 @@ async function montar() {
 type M = Awaited<ReturnType<typeof montar>>
 
 /** Mais um cliente pagante (id próprio) com cidade/UF. */
-function novoCliente(m: M, id: string, local: { cidade?: string | null; uf?: string | null }, extra: Record<string, unknown> = {}) {
+function novoCliente(m: M, id: string, local: { cidade?: string | null; uf?: string | null; pais?: string | null }, extra: Record<string, unknown> = {}) {
   m.store.clientes.push({ id: `c-${id}`, email_compra: `${id}@x.com`, nome_tratamento: id, ...local })
   m.store.licencas.push({ id: `l-${id}`, cliente_id: `c-${id}`, status: 'ativa', pausa_prevista_em: null, troca_liberada_em: null, comprada_em: m.deps.agora(), ...extra })
 }
@@ -81,6 +81,29 @@ describe('POST /admin/mapa', () => {
     const r = await m.post('/admin/mapa')
     expect(r.total).toBe(0)
     expect(r.por_uf).toHaveLength(27)
+  })
+})
+
+// Luiz, 11/12/2026 22h11: "vamos alterar no painel da web o mapa para um mapa global".
+describe('POST /admin/mapa no mundo', () => {
+  it('clientes de fora entram por país e por cidade; o Brasil continua com os estados; o total soma tudo', async () => {
+    const m = await montar()
+    Object.assign(m.store.clientes[0], { cidade: 'Campinas', uf: 'SP', pais: 'BR' })
+    Object.assign(m.store.clientes[1], { cidade: 'Recife', uf: 'PE' }) // antigo: sem país, mas com estado = Brasil
+    novoCliente(m, 'pt1', { cidade: 'Lisbon', pais: 'PT' })
+    novoCliente(m, 'pt2', { cidade: 'lisbon', pais: 'PT' })
+    novoCliente(m, 'us', { cidade: 'Miami', pais: 'US' })
+    novoCliente(m, 'xx', { cidade: 'Lugar', pais: 'X1' }) // país estranho: fora do mapa
+    const r = await m.post('/admin/mapa')
+    expect(r.total).toBe(5)
+    expect(r.total_brasil).toBe(2)
+    expect(r.por_pais).toEqual([
+      { pais: 'BR', clientes: 2, compras: 2 },
+      { pais: 'PT', clientes: 2, compras: 0 },
+      { pais: 'US', clientes: 1, compras: 0 },
+    ])
+    expect(r.por_cidade_mundo).toEqual([{ pais: 'PT', cidade: 'Lisbon', clientes: 2 }, { pais: 'US', cidade: 'Miami', clientes: 1 }])
+    expect(r.por_uf.reduce((t: number, x: { clientes: number }) => t + x.clientes, 0)).toBe(r.total_brasil)
   })
 })
 

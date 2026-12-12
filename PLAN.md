@@ -1620,3 +1620,14 @@ tela: Contas
 - [x] 3. Ao entrar no Atlas (computador e celular), quem não tem cidade vê "De qual cidade você é?" com a lista das cidades (o estado vem junto), "Salvar" ou "Agora não" (pergunta de novo na próxima entrada); quem já tem nunca vê
 
 Notas: Luiz, 11/12/2026 21h49: "toda vez que ele entrar no Atlas, pedir a cidade dele, caso ele não tenha ainda cadastrado ... só vai solicitar a cidade do estado se realmente não tiver ... para que os representantes tenham também esse mapa como alvo". O cadastro depois da compra continua pedindo a cidade como antes. O servidor ainda aceita o cadastro sem cidade (página antiga); com a pergunta ao entrar, quem passou sem cidade responde depois. A pergunta é igual no computador e no celular (PerguntaCidade).
+
+## Milestone 149 — A cidade no mundo e o mapa global do admin
+peso: 1
+spec: SPEC.md
+tela: Admin
+- [x] 1. "De qual cidade você é?" também para quem comprou em dólar: escolhe o país (o Brasil primeiro; no inglês, o do navegador) e a cidade na lista do país; no Brasil continua cidade e estado
+- [x] 2. Servidor: guarda o país (sigla de 2 letras) da cidade; fora do Brasil sem estado; país fora da lista é recusado; os clientes antigos com estado viram Brasil
+- [x] 3. Mapa do admin abre no mundo: uma bolha por país, ranking por país, as cidades do país escolhido; tocar no Brasil (ou na aba "Brasil") abre os estados e as cidades como antes
+- [x] 4. Listas sem serviço pago: cidades do mundo com 15 mil+ habitantes (GeoNames, CC BY 4.0) e os países (Natural Earth, domínio público), gerados por scripts/gerar-mundo.mjs e baixados só quando a pessoa escolhe outro país
+
+Notas: Luiz, 11/12/2026 22h11: "Acho que o pedido da cidade pode ser para usuários estrangeiros também! Aí já vamos alterar no painel da web o mapa para um mapa global". Escolhas dele: país + lista de cidades, e o mundo com zoom no Brasil. Os nomes das cidades de fora vêm como no GeoNames (ex.: "Lisbon"). O cadastro em inglês logo depois da compra ainda não pede a cidade: a pergunta ao entrar cobre. Pendente para a revisão do representante: o mapa do painel dele.

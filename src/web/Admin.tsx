@@ -6,7 +6,8 @@ import { juntarFalaEmail } from './compra'
 import { MSG_LINK_VENCIDO, MSG_RECUPERACAO, linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha } from './admin-api'
 import type { AdminApi, CasoPolitica, DecisaoPolitica, PainelPolitica, PainelTravas, PainelConsumo, TipoTrava, CortesiaAtiva, DominioBloqueado, FluxoCaixa as FluxoCaixaDado, ItemAtencao, LinhaCadastro, LinhaCliente, LinhaEntrega, PainelAdmin, RadarPirataria, MapaClientes, GravidadeSinal, SinalRadar, TipoSinal, Situacao } from './admin-api'
 import { FILTROS, filtrarClientes, fluxoPorMes, indicadoresGerenciais, type FiltroConta } from './admin-calc'
-import { LegendaMapa, MapaBrasil, nomeUf, resumirMapa, textoUf } from './AdminMapa'
+import { LegendaMapa, MapaBrasil, MapaMundo, nomeUf, resumirMapa, textoPais, textoUf } from './AdminMapa'
+import { nomePais } from './paises'
 import { NOME_REGIAO } from './mapa-brasil'
 import { Representantes } from './AdminRepresentantes'
 import './admin.css'
@@ -1265,9 +1266,27 @@ function Mapa({ api }: { api: AdminApi }) {
   const r = dado?.ligado ? resumirMapa(dado.por_uf) : null
   const linhaAtiva = destaque && dado ? dado.por_uf.find((l) => l.uf === destaque) : null
   const escolher = (uf: string) => setEscolhido((x) => (x === uf ? null : uf))
+  // Luiz, 11/12/2026 22h11: o mapa abre no mundo; tocar no Brasil (ou na aba) abre os estados. Servidor antigo: só o Brasil.
+  const temMundo = !!dado?.por_pais
+  const [vista, setVista] = useState<'mundo' | 'brasil'>('mundo')
+  const noMundo = temMundo && vista === 'mundo'
+  const [paisAtivo, setPaisAtivo] = useState<string | null>(null)
+  const [paisEscolhido, setPaisEscolhido] = useState<string | null>(null)
+  const escolherPais = (p: string) => { if (p === 'BR') { setVista('brasil'); setPaisEscolhido(null); return } setPaisEscolhido((x) => (x === p ? null : p)) }
+  const totalBrasil = dado?.total_brasil ?? dado?.total ?? 0
+  const porPais = dado?.por_pais ?? []
+  const lider = porPais[0] ?? null
+  const cidadesDoPais = paisEscolhido ? (dado?.por_cidade_mundo ?? []).filter((c) => c.pais === paisEscolhido) : []
+  const paisInfo = (paisAtivo ?? paisEscolhido) ? porPais.find((l) => l.pais === (paisAtivo ?? paisEscolhido)) : null
   return (
     <>
-      <div className="ad-titulo"><h1>Mapa</h1><span className="ad-mute">onde estão os seus clientes, estado por estado</span></div>
+      <div className="ad-titulo"><h1>Mapa</h1><span className="ad-mute">{noMundo ? 'onde estão os seus clientes, país por país' : 'onde estão os seus clientes, estado por estado'}</span></div>
+      {temMundo && (
+        <div className="ad-abas-mapa" role="tablist" aria-label="Qual mapa">
+          <button type="button" role="tab" aria-selected={vista === 'mundo'} className={vista === 'mundo' ? 'ad-aba-mapa ad-aba-mapa--ativa' : 'ad-aba-mapa'} onClick={() => setVista('mundo')}>Mundo</button>
+          <button type="button" role="tab" aria-selected={vista === 'brasil'} className={vista === 'brasil' ? 'ad-aba-mapa ad-aba-mapa--ativa' : 'ad-aba-mapa'} onClick={() => setVista('brasil')}>Brasil</button>
+        </div>
+      )}
       {erro && <p role="alert" className="ad-erro">{erro}</p>}
       {!dado && !erro && <p role="status" className="ad-mute">Carregando o mapa…</p>}
       {dado && !dado.ligado && (
@@ -1277,7 +1296,48 @@ function Mapa({ api }: { api: AdminApi }) {
           <p className="ad-mute2">Enquanto isso, nenhum estado é pintado: prefiro não inventar número.</p>
         </section>
       )}
-      {dado?.ligado && r && (
+      {dado?.ligado && r && noMundo && (
+        <>
+          <div className="ad-kpis ad-kpis--radar" role="group" aria-label="Resumo do mapa do mundo">
+            <div className="ad-kpi"><span className="ad-kpi-nome">Clientes no mapa</span><span className="ad-kpi-v">{dado.total}</span><span className="ad-mute2">em {porPais.length} {porPais.length === 1 ? 'país' : 'países'}</span></div>
+            <div className="ad-kpi ad-kpi--lime"><span className="ad-kpi-nome">País líder</span><span className="ad-kpi-v">{lider ? lider.pais : '—'}</span><span className="ad-mute2">{lider ? `${nomePais(lider.pais)}: ${pct(lider.clientes, dado.total)} dos clientes` : 'ainda sem clientes'}</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">Fora do Brasil</span><span className="ad-kpi-v">{dado.total - totalBrasil}</span><span className="ad-mute2">{pct(dado.total - totalBrasil, dado.total)} dos clientes</span></div>
+          </div>
+          <div className="ad-mapa-grade">
+            <section className="ad-card" aria-label="Mapa do mundo">
+              <span className="ad-rotulo">CLIENTES POR PAÍS</span>
+              <MapaMundo por_pais={porPais} ativo={paisAtivo ?? paisEscolhido} onAtivo={setPaisAtivo} onEscolher={escolherPais} />
+              <p className="ad-mapa-info" aria-live="polite">{paisInfo ? `${nomePais(paisInfo.pais)} — ${textoPais(paisInfo)}` : 'Passe o mouse (ou use a tecla Tab) sobre um país para ver os números.'}</p>
+            </section>
+            <div className="ad-mapa-lado">
+              <section className="ad-card" aria-label="Ranking por país">
+                <span className="ad-rotulo">RANKING POR PAÍS</span>
+                {porPais.length === 0 && <p className="ad-mute">Nenhum cliente com cidade registrada ainda.</p>}
+                <ol className="ad-rank">
+                  {porPais.map((l) => (
+                    <li key={l.pais}>
+                      <button type="button" className={`ad-rank-linha ${(paisAtivo ?? paisEscolhido) === l.pais ? 'ad-rank-linha--ativa' : ''}`} aria-pressed={paisEscolhido === l.pais} aria-label={`${nomePais(l.pais)}: ${textoPais(l)}, ${pct(l.clientes, dado.total)} do total`} onClick={() => escolherPais(l.pais)} onMouseEnter={() => setPaisAtivo(l.pais)} onMouseLeave={() => setPaisAtivo(null)}>
+                        <b>{l.pais}</b><span className="ad-rank-barra" aria-hidden="true"><i style={{ width: `${Math.max(4, Math.round((l.clientes / (lider?.clientes || 1)) * 100))}%` }} /></span>
+                        <span>{l.clientes}</span><span className="ad-mute2">{pct(l.clientes, dado.total)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+              {paisEscolhido && (
+                <section className="ad-card" aria-label={`Cidades de ${nomePais(paisEscolhido)}`}>
+                  <span className="ad-rotulo">CIDADES · {nomePais(paisEscolhido).toLocaleUpperCase('pt-BR')}</span>
+                  {cidadesDoPais.length === 0 && <p className="ad-mute">Nenhuma cidade registrada ainda.</p>}
+                  <ul className="ad-rank">
+                    {cidadesDoPais.map((c) => <li key={c.cidade} className="ad-rank-linha ad-rank-linha--reg"><b>{c.cidade}</b><span /><span>{c.clientes}</span><span /></li>)}
+                  </ul>
+                </section>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+      {dado?.ligado && r && !noMundo && (
         <>
           {dado.representantes && (
             <div className="ad-filtro"><label className="ad-campo-data">Representante
@@ -1289,9 +1349,9 @@ function Mapa({ api }: { api: AdminApi }) {
             </label></div>
           )}
           <div className="ad-kpis ad-kpis--radar" role="group" aria-label="Resumo do mapa">
-            <div className="ad-kpi"><span className="ad-kpi-nome">Clientes no mapa</span><span className="ad-kpi-v">{dado.total}</span><span className="ad-mute2">em {r.ranking.length} {r.ranking.length === 1 ? 'estado' : 'estados'}</span></div>
-            <div className="ad-kpi ad-kpi--lime"><span className="ad-kpi-nome">Estado líder</span><span className="ad-kpi-v">{r.lider ? r.lider.uf : '—'}</span><span className="ad-mute2">{r.lider ? `${nomeUf(r.lider.uf)}: ${pct(r.lider.clientes, dado.total)} dos clientes` : 'ainda sem clientes'}</span></div>
-            <div className="ad-kpi"><span className="ad-kpi-nome">Região líder</span><span className="ad-kpi-v">{r.regiaoLider ? NOME_REGIAO[r.regiaoLider.regiao] : '—'}</span><span className="ad-mute2">{r.regiaoLider ? `${pct(r.regiaoLider.clientes, dado.total)} dos clientes` : 'ainda sem clientes'}</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">{temMundo ? 'Clientes no Brasil' : 'Clientes no mapa'}</span><span className="ad-kpi-v">{totalBrasil}</span><span className="ad-mute2">em {r.ranking.length} {r.ranking.length === 1 ? 'estado' : 'estados'}</span></div>
+            <div className="ad-kpi ad-kpi--lime"><span className="ad-kpi-nome">Estado líder</span><span className="ad-kpi-v">{r.lider ? r.lider.uf : '—'}</span><span className="ad-mute2">{r.lider ? `${nomeUf(r.lider.uf)}: ${pct(r.lider.clientes, totalBrasil)} dos clientes` : 'ainda sem clientes'}</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">Região líder</span><span className="ad-kpi-v">{r.regiaoLider ? NOME_REGIAO[r.regiaoLider.regiao] : '—'}</span><span className="ad-mute2">{r.regiaoLider ? `${pct(r.regiaoLider.clientes, totalBrasil)} dos clientes` : 'ainda sem clientes'}</span></div>
           </div>
           <div className="ad-mapa-grade">
             <section className="ad-card" aria-label="Mapa do Brasil">
@@ -1307,9 +1367,9 @@ function Mapa({ api }: { api: AdminApi }) {
                 <ol className="ad-rank">
                   {r.ranking.map((l) => (
                     <li key={l.uf}>
-                      <button type="button" className={`ad-rank-linha ${destaque === l.uf ? 'ad-rank-linha--ativa' : ''}`} aria-pressed={escolhido === l.uf} aria-label={`${nomeUf(l.uf)}: ${textoUf(l)}, ${pct(l.clientes, dado.total)} do total`} onClick={() => escolher(l.uf)} onMouseEnter={() => setAtivo(l.uf)} onMouseLeave={() => setAtivo(null)}>
+                      <button type="button" className={`ad-rank-linha ${destaque === l.uf ? 'ad-rank-linha--ativa' : ''}`} aria-pressed={escolhido === l.uf} aria-label={`${nomeUf(l.uf)}: ${textoUf(l)}, ${pct(l.clientes, totalBrasil)} do total`} onClick={() => escolher(l.uf)} onMouseEnter={() => setAtivo(l.uf)} onMouseLeave={() => setAtivo(null)}>
                         <b>{l.uf}</b><span className="ad-rank-barra" aria-hidden="true"><i style={{ width: `${Math.max(4, Math.round((l.clientes / r.maximo) * 100))}%` }} /></span>
-                        <span>{l.clientes}</span><span className="ad-mute2">{pct(l.clientes, dado.total)}</span>
+                        <span>{l.clientes}</span><span className="ad-mute2">{pct(l.clientes, totalBrasil)}</span>
                       </button>
                     </li>
                   ))}
@@ -1322,7 +1382,7 @@ function Mapa({ api }: { api: AdminApi }) {
                   {r.regioes.map((g) => (
                     <li key={g.regiao} className="ad-rank-linha ad-rank-linha--reg">
                       <b>{NOME_REGIAO[g.regiao]}</b><span className="ad-rank-barra" aria-hidden="true"><i style={{ width: `${g.clientes > 0 ? Math.max(4, Math.round((g.clientes / (r.regioes[0].clientes || 1)) * 100)) : 0}%` }} /></span>
-                      <span>{g.clientes}</span><span className="ad-mute2">{pct(g.clientes, dado.total)}</span>
+                      <span>{g.clientes}</span><span className="ad-mute2">{pct(g.clientes, totalBrasil)}</span>
                     </li>
                   ))}
                 </ul>
