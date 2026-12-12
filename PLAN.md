@@ -876,6 +876,7 @@ tela: prototipo/F02Ativacao.dc.html
 - [x] Contratar é assinar: Stripe em modo assinatura (mês ou ano), 1º período pago na hora, só cartão; plano e ciclo gravados na licença (migration 0040)
 - [x] "Quero o Atlas" de dentro do app (teste e cortesia) escolhe o plano e o ciclo
 - [x] Sem pagamento (depois da folga de 7 dias de sempre) ou assinatura encerrada: o Atlas trava e mostra só "Contratar de novo"; computador novo com assinatura encerrada é recusado com o caminho para contratar
+Notas: Correção (12/12/2026, teste do Luiz pelo link do representante, 19h40): quem contratava um plano pagava e o cadastro respondia "Não conseguimos abrir o cadastro por este endereço", porque o cadastro só aceitava pagamento do tipo implantação e o plano entra como mensalidade. Agora aceita a mensalidade paga. DECISÃO MINHA (para o Luiz conferir): a assinatura ativa na mesma conta de pagamento, com a sessão paga, já vale como prova mesmo se a fatura ainda não chegou (segundos depois do pagamento); licença cancelada ou de outra conta continua negada.
 
 ## Milestone 81 — Limites de cada plano dentro do Atlas
 peso: 2
