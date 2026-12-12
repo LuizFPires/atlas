@@ -1658,10 +1658,12 @@ Notas: Luiz, 11/12/2026 20h08 ("Vamos fazer o colocar no ar na nuvem"). DECISÕE
 peso: 3
 spec: SPEC.md
 tela: Estilo
-- [ ] 1. Os 10 jeitos (Vitrine, Painel, Linha do tempo, Conversa, Um de cada vez, Cofre, Quadro, Lista, Mosaico, Mural) viram moldes fixos do Atlas: 5 telas de celular e 3 de computador cada, em tamanho de verdade
-- [ ] 2. O conteúdo das telas é um vocabulário curto da ideia do cliente (nome do negócio, quem ele atende, a ação principal, os itens do dia); tudo que vem do cliente ou do Claude entra como texto, nunca como código
-- [ ] 3. Cores pela regra 60 · 30 · 10 (fundo, apoio, destaque): 5 combinações prontas e troca livre de cada cor; o resto do tema é calculado por regra fixa, sem IA
-- [ ] 4. Espaço de foto nos moldes (desenho no lugar da foto até o cliente mandar a dele)
+- [x] 1. Os 10 jeitos (Vitrine, Painel, Linha do tempo, Conversa, Um de cada vez, Cofre, Quadro, Lista, Mosaico, Mural) viram moldes fixos do Atlas: 5 telas de celular e 3 de computador cada, em tamanho de verdade
+- [x] 2. Cada texto das telas é uma frase numerada que o Atlas troca pela da ideia do cliente (nome do negócio, quem ele atende, a ação principal, os itens do dia); tudo que vem do cliente ou do Claude entra como texto, nunca como código
+- [x] 3. Cores pela regra 60 · 30 · 10 (fundo, apoio, destaque): 5 combinações prontas e troca livre de cada cor; o resto do tema é calculado por regra fixa, sem IA
+- [x] 4. Espaço de foto nos moldes (desenho no lugar da foto até o cliente mandar a dele)
+
+Notas: (junto com a nota geral dos milestones 151 a 154, no fim do 154) Entregue em 12/12/2026. Os moldes não são escritos à mão: scripts/gerar-jeitos.mjs lê o protótipo aprovado (docs/prototipos/modelos-de-design) e gera src/app/jeitos/moldes.ts e jeitos.css; um teste compara as 80 telas (50 de celular, 30 de computador) com as do protótipo, letra por letra, e outro reprova se os arquivos gerados ficarem atrás do protótipo. Cada texto visível vira uma frase numerada (406 frases): o Claude só troca as frases pelas da ideia do cliente (milestone 152), e o Atlas confere a lista (mesmo tamanho, sem caracteres de controle, tamanho limitado) e escapa tudo antes de mostrar, então texto de fora nunca vira código. Cores em src/app/jeitos/cores.ts (regra 60 · 30 · 10, só aceita cor em código). Nada disso aparece para o usuário ainda: a tela que usa os jeitos é o milestone 152. DECISÃO MINHA (para o Luiz conferir): horas e datas das telas de exemplo ficam fixas (09:00, 15/12); o resto acompanha a ideia.
 
 ## Milestone 152 — Escolher o jeito no computador ("Como o seu sistema vai parecer?")
 peso: 3
