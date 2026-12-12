@@ -126,7 +126,7 @@ const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador:
 // Modelo do Claude: fixo (Opus 5.5; na construção, Sonnet no plano Pro). O cliente não escolhe (Luiz, 02/12/2026).
 const modelo = criarModelo()
 // Contas ligadas a este computador (tela C1): gh, Vercel e Supabase. A chave do Supabase fica só no cofre e chega à linha pelo ambiente.
-const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env: envMinimo(), apiSupabase: (m, c, corpo, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiSupabase(m, c, corpo, token), apiFly: (m, c, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiFly(m, c, token) })
+const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env: envMinimo(), apiSupabase: (m, c, corpo, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiSupabase(m, c, corpo, token), apiFly: (m, c, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiFly(m, c, token), apiVercel: (m, c, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiVercel(m, c, token) })
 // A chave do Supabase só pode ser lida do cofre DEPOIS do "ready": no Windows o safeStorage (DPAPI) não está disponível antes e a
 // leitura falhava em silêncio. Com isso, depois de fechar e abrir o Atlas a linha rodava sem a chave e dizia "o Supabase saiu
 // deste computador", embora a tela das contas mostrasse "Ligado" (Guilherme, 27/11/2026).
@@ -911,6 +911,9 @@ handle('atlas:contas:abrirFly', (pagina, b) => {
   return navegador.abrirEndereco(u, b)
 })
 handle('atlas:contas:chaveFly', async (chave) => contasCli.guardarChaveFly(String(chave ?? '')))
+// Vercel por chave (Luiz, 11/12/2026 20h36): a página das chaves abre ao lado (endereço fixo aqui); a chave vai ao cofre.
+handle('atlas:contas:abrirVercel', (b) => navegador.abrirEndereco('https://vercel.com/account/settings/tokens', b))
+handle('atlas:contas:chaveVercel', async (chave) => contasCli.guardarChaveVercel(String(chave ?? '')))
 // Pagamento (30/11/2026): a pessoa cola a chave do Stripe ou do Asaas; o gateway sai do começo dela. Endereços fixos aqui.
 handle('atlas:contas:chavePagamento', async (chave) => pagamentoObra.guardarChave(String(chave ?? '')))
 handle('atlas:contas:pagamento', () => pagamentoObra.situacao())

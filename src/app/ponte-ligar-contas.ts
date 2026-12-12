@@ -50,6 +50,10 @@ export interface PonteLigarContas {
   abrirFly?(pagina: PaginaFly, onde: Retangulo): Promise<void>
   /** Fly.io: o Atlas testa a chave no próprio Fly.io e guarda no cofre. */
   chaveFly?(chave: string): Promise<ResultadoChave>
+  /** Vercel por chave (Luiz, 11/12/2026 20h36): abre a página das chaves ao lado; sem o método: Atlas antigo (login com código). */
+  abrirVercel?(onde: Retangulo): Promise<void>
+  /** Vercel: o Atlas confere a chave na própria Vercel e guarda no cofre (serve ao computador e à nuvem do GitHub). */
+  chaveVercel?(chave: string): Promise<ResultadoChave & { usuario?: string | null }>
   /** Pagamento: a chave do Stripe ou do Asaas (o Atlas confere no gateway e guarda no cofre). */
   chavePagamento?(chave: string): Promise<ResultadoChavePagamento>
   situacaoPagamento?(): Promise<SituacaoPagamento>
@@ -66,17 +70,21 @@ export interface LigarContasFixture extends PonteLigarContas {
 }
 
 const vazia = (): SituacaoContas => ({ github: { ligado: false, usuario: null }, supabase: { ligado: false, usuario: null }, hosp: { ligado: false, usuario: null }, fly: { ligado: false, usuario: null } })
+/** O formato da chave da Vercel (igual ao do processo principal, contas-cli.cjs). */
+export const chaveVercelValida = (c: string) => /^[A-Za-z0-9_-]{20,200}$/.test(c)
 /** O formato da chave do Fly.io (igual ao do processo principal, contas-cli.cjs). */
 export const chaveFlyValida = (c: string) => c.length <= 4000 && /^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(c)
 
-export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly' | Gateway)[] = [], opcoes: { /** O Atlas novo: entrar no site e digitar o código (o código de exemplo é ab12cd34). */ entrarSupabase?: boolean } = {}): LigarContasFixture & { readonly abertasFly: PaginaFly[] } {
+export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly' | Gateway)[] = [], opcoes: { /** O Atlas novo: entrar no site e digitar o código (o código de exemplo é ab12cd34). */ entrarSupabase?: boolean } = {}): LigarContasFixture & { readonly abertasFly: PaginaFly[]; readonly abertasVercel: number } {
   const est: Record<ContaLigavel, EstadoLigacao> = { github: 'pendente', supabase: 'pendente', hosp: 'pendente' }
   let fly = ligadas.includes('fly')
   for (const c of ligadas) if (c !== 'fly' && c !== 'asaas' && c !== 'stripe') est[c] = 'ligado'
   const abertasFly: PaginaFly[] = []
   let pag: SituacaoPagamento = { ligado: false, gateway: null, teste: false }
   for (const g of ['asaas', 'stripe'] as const) if ((ligadas as string[]).includes(g)) pag = { ligado: true, gateway: g, teste: false }
+  let abertasVercel = 0
   return {
+    get abertasVercel() { return abertasVercel },
     abertasFly,
     async situacaoPagamento() { return { ...pag } },
     async abrirPagamento() {},
@@ -93,6 +101,12 @@ export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly' | Gateway
       return s
     },
     async abrirFly(pagina) { abertasFly.push(pagina) },
+    async abrirVercel() { abertasVercel++ },
+    async chaveVercel(chave: string) {
+      if (!chaveVercelValida(chave.trim())) return { ok: false, motivo: 'formato' }
+      est.hosp = 'ligado'
+      return { ok: true, usuario: 'ze-barbearia' }
+    },
     async chaveFly(chave) {
       if (!chaveFlyValida(chave.trim())) return { ok: false, motivo: 'formato' }
       fly = true

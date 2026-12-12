@@ -27,6 +27,10 @@ const { spawn } = require('node:child_process')
 const CHAVE_SUPABASE = 'contas/supabase'
 // Fly.io, o funcionário dos fundos (Luiz, 29/11/2026): só existe na obra que precisa de um robô ligado o tempo todo.
 const CHAVE_FLY = 'contas/fly'
+// Luiz, 11/12/2026 20h36: a chave da Vercel (criada no site e colada). O login com código fica preso a este computador e não serve
+// para a nuvem do GitHub; a chave serve aos dois. Vai à CLI e à linha só pelo ambiente (VERCEL_TOKEN), nunca em arquivo.
+const CHAVE_VERCEL = 'contas/vercel'
+const chaveVercelValida = (c) => typeof c === 'string' && /^[A-Za-z0-9_-]{20,200}$/.test(c)
 // flyctl com versão e soma fixas (conferidas no site oficial em 29/11/2026). Arquivo com soma diferente nunca é aberto.
 const FLYCTL = {
   versao: '0.5.0',
@@ -146,7 +150,7 @@ function comandoGh(env = process.env, existe = fs.existsSync, plataforma = proce
  * deps: { dadosApp, cofre, rodar(cmd, args, {env, timeoutMs}) → {codigo, saida}, iniciar(cmd, args, {env, onTexto, onFim}) →
  *         {escrever, parar}, plataforma?, env? (base, já mínimo), existe?, execPath? }
  */
-function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, baixar = baixarArquivo, rodar = rodarProcesso, iniciar = iniciarProcesso, plataforma = process.platform, arch = process.arch, env = process.env, existe = fs.existsSync, execPath = process.execPath }) {
+function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, apiVercel = null, baixar = baixarArquivo, rodar = rodarProcesso, iniciar = iniciarProcesso, plataforma = process.platform, arch = process.arch, env = process.env, existe = fs.existsSync, execPath = process.execPath }) {
   const pastaFerr = path.join(dadosApp, 'ferramentas')
   const binFerr = path.join(pastaFerr, 'node_modules', '.bin')
   const estados = {}
@@ -155,6 +159,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
   let chaveCache = null
   let conferida = null // { chave, em, ok }: a última vez que o Supabase respondeu sobre a chave guardada
   let chaveFlyCache = null
+  let chaveVercelCache = null
   const pastaFly = path.join(pastaFerr, 'flyctl')
   const binFly = path.join(pastaFly, plataforma === 'win32' ? 'flyctl.exe' : 'flyctl')
   // Auditoria "afirma sem conferir" (03/12/2026): como no Supabase, o próprio Fly.io diz se a chave guardada ainda vale
@@ -181,6 +186,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
   }
   const recarregar = async () => {
     try { const c = await cofre.ler(CHAVE_SUPABASE); chaveCache = chaveSupabaseValida(c) ? c : null } catch { chaveCache = null }
+    try { const v = await cofre.ler(CHAVE_VERCEL); chaveVercelCache = chaveVercelValida(v) ? v : null } catch { chaveVercelCache = null }
     await lerFly()
   }
 
@@ -334,6 +340,25 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
       return { ok: true }
     },
 
+    /** Vercel (Luiz, 11/12/2026 20h36): testa a chave na própria Vercel (quem é o dono) e só então guarda no cofre. */
+    async guardarChaveVercel(bruta) {
+      const chave = String(bruta ?? '').trim()
+      if (!chaveVercelValida(chave)) return { ok: false, motivo: 'formato' }
+      let usuario = null
+      try {
+        const r = apiVercel ? await apiVercel('GET', '/v2/user', chave) : null
+        if (!r || typeof r !== 'object') return { ok: false, motivo: 'sem-internet' }
+        usuario = r.user && typeof r.user.username === 'string' ? r.user.username.slice(0, 80) : null
+      } catch (e) {
+        const m = String((e && e.message) || '')
+        return { ok: false, motivo: m === 'vercel-401' || m === 'vercel-403' ? 'recusada' : 'sem-internet' }
+      }
+      await cofre.guardar(CHAVE_VERCEL, chave)
+      chaveVercelCache = chave
+      estados.hosp = 'ligado'
+      return { ok: true, usuario }
+    },
+
     /**
      * Fly.io: testa a chave com a API do próprio Fly.io (lista os apps da organização pessoal) e só então guarda no cofre.
      * 401/403 = recusada; sem internet = 'sem-internet'. Nunca vai a arquivo, log nem linha de comando.
@@ -366,7 +391,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
       const g = await rodarCom(gh(), ['auth', 'status', '--hostname', 'github.com'])
       const conta = /account\s+(\S+)/.exec(g.saida || '')
       const ghOk = g.codigo === 0
-      const v = await rodarCom(vercel(), ['whoami'], { CI: '1' })
+      const v = await rodarCom(vercel(), ['whoami'], { CI: '1', ...(chaveVercelCache ? { VERCEL_TOKEN: chaveVercelCache } : {}) })
       const linhaV = String(v.saida || '').split(/\r?\n/).map((l) => l.replace(/^>\s*/, '').trim()).filter(Boolean).pop() || null
       let chave = null
       try { chave = await cofre.ler(CHAVE_SUPABASE) } catch { /* cofre indisponível = não ligado */ }
@@ -409,7 +434,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
         return rodarCom({ cmd: binFly, pre: [], env: {} }, args, { ...extra, FLY_API_TOKEN: token, FLY_NO_UPDATE_CHECK: '1' }, timeoutMs, { cwd, entrada })
       }
       const f = nome === 'vercel' ? vercel() : nome === 'eas' ? easCli() : supabase()
-      return rodarCom(f, args, nome === 'vercel' ? { CI: '1', ...extra } : extra, timeoutMs, { cwd, entrada })
+      return rodarCom(f, args, nome === 'vercel' ? { CI: '1', ...(chaveVercelCache ? { VERCEL_TOKEN: chaveVercelCache } : {}), ...extra } : extra, timeoutMs, { cwd, entrada })
     },
 
     /**
@@ -433,6 +458,7 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
       const out = { PATH: [guarda, binFerr, pathAtual].filter(Boolean).join(path.delimiter) }
       if (chaveCache) out.SUPABASE_ACCESS_TOKEN = chaveCache
       if (chaveFlyCache) out.FLY_API_TOKEN = chaveFlyCache
+      if (chaveVercelCache) out.VERCEL_TOKEN = chaveVercelCache
       return out
     },
     /** Relê a chave do cofre (ao abrir o app). */
@@ -443,4 +469,4 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ba
   return self
 }
 
-module.exports = { RE_INSTAVEL, RE_BUILD, rodarProcesso, comandoGh, criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE, CHAVE_FLY, FLYCTL, chaveFlyValida, arquivoFlyctl, baixarArquivo }
+module.exports = { RE_INSTAVEL, RE_BUILD, rodarProcesso, comandoGh, criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE, CHAVE_FLY, CHAVE_VERCEL, chaveVercelValida, FLYCTL, chaveFlyValida, arquivoFlyctl, baixarArquivo }

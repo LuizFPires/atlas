@@ -125,6 +125,8 @@ export interface NotebookCelular {
   entrarSupabase?: boolean
   /** O endereço de entrada do Supabase que a pessoa pediu pelo celular (vale 15 minutos). */
   supabase?: { url: string }
+  /** Vercel por chave (11/12/2026): o notebook aceita a chave colada (serve também à nuvem). */
+  vercelChave?: boolean
 }
 export interface OcorrenciaCelular { id: number; titulo: string; motivo: string; minutos: number; passos: { titulo: string; desc: string }[]; campo: { rotulo: string; dica: string } | null }
 export interface NoArCelular {
@@ -511,6 +513,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           const g = await p.contas.chavePagamento(await abrirCifra(ped.dados.cifra))
           if (!g.ok) throw new ErroLeigo(g.motivo === 'formato' ? 'Essa não parece a chave secreta do Asaas ($aact_…) nem do Stripe (sk_…). Copie de novo no site.' : g.motivo === 'recusada' ? 'O site do pagamento recusou essa chave. Gere uma nova e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
           esquecerContas(['pagamento'])
+          return contasLigadas()
+        }
+        if (ped.dados.conta === 'vercel') {
+          // Vercel por chave (Luiz, 11/12/2026): a mesma chave serve ao notebook e à nuvem do GitHub; conferida na Vercel.
+          if (!p.contas.chaveVercel) throw new ErroLeigo(ATUALIZE)
+          const v = await p.contas.chaveVercel(await abrirCifra(ped.dados.cifra))
+          if (!v.ok) throw new ErroLeigo(v.motivo === 'formato' ? 'Essa não parece a chave da Vercel. Copie de novo pelo botão Copy do site.' : v.motivo === 'recusada' ? 'A Vercel não aceitou essa chave. Crie outra no site (Create Token) e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
           return contasLigadas()
         }
         if (ped.dados.conta === 'fly') {
@@ -931,7 +940,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const pedidasPor = obrasQuePediram()
     if (supabaseEntrada && (contasCache.s?.supabase?.ligado || Date.now() - supabaseEntrada.desde > 15 * 60_000)) supabaseEntrada = null
     const semChave = !!(p.contas?.supabaseEndereco && p.contas?.supabaseCodigo)
-    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
+    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)

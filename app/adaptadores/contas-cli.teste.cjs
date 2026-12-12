@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE, CHAVE_FLY } = require('./contas-cli.cjs')
+const { criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE, CHAVE_FLY, CHAVE_VERCEL } = require('./contas-cli.cjs')
 const { criarCofreMemoria } = require('../cofre.cjs')
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-contas-'))
@@ -281,4 +281,33 @@ test('Windows: instala com o node.exe + npm-cli.js, sem shell (pasta com espaço
   assert.equal(c.args[0], `${nodeDir}\\node_modules\\npm\\bin\\npm-cli.js`)
   assert.ok(c.args.includes(path.join(dados, 'ferramentas')), 'a pasta com espaço vai inteira, num argumento só')
   assert.ok(c.o.env.PATH.startsWith(nodeDir), 'o Node vai na frente do PATH (scripts de instalação chamam "node")')
+})
+
+// Luiz, 11/12/2026 20h36: colocar no ar pela nuvem precisa de uma chave da Vercel (o login com código fica preso ao computador e
+// "não pode criar chaves", diz a própria Vercel). A pessoa cria a chave no site e cola; o Atlas confere na Vercel e guarda no cofre.
+const VERCEL_OK = 'vcp_' + 'b'.repeat(40)
+const comVercel = async (apiVercel, rodar = async () => ({ codigo: 1, saida: '' })) => {
+  const cofre = criarCofreMemoria()
+  const contas = criarContasCli({ dadosApp: tmp(), cofre, rodar, iniciar: processosFalsos().iniciar, plataforma: 'linux', env: { PATH: '/usr/bin' }, existe: () => true, apiSupabase: async () => [], apiVercel })
+  return { contas, cofre }
+}
+test('Vercel: a chave colada é conferida na própria Vercel e vai para o cofre; a linha e a CLI recebem pelo ambiente', async () => {
+  const chamadas = []
+  const rodadas = []
+  const { contas, cofre } = await comVercel(async (...a) => { chamadas.push(a); return { user: { username: 'luiz' } } }, async (cmd, args, o) => { rodadas.push(o.env || {}); return { codigo: 0, saida: 'luiz' } })
+  assert.deepEqual(await contas.guardarChaveVercel(`  ${VERCEL_OK}\n`), { ok: true, usuario: 'luiz' })
+  assert.deepEqual(chamadas[0], ['GET', '/v2/user', VERCEL_OK])
+  assert.equal(await cofre.ler(CHAVE_VERCEL), VERCEL_OK)
+  assert.equal(contas.estado('hosp'), 'ligado')
+  assert.equal(contas.envDaLinha('/usr/bin').VERCEL_TOKEN, VERCEL_OK)
+  await contas.rodarFerramenta('vercel', ['whoami'], { cwd: '/tmp' })
+  assert.equal(rodadas.at(-1).VERCEL_TOKEN, VERCEL_OK)
+})
+test('Vercel: chave recusada (403), formato errado ou sem internet não vão para o cofre', async () => {
+  const recusa = await comVercel(async () => { throw new Error('vercel-403') })
+  assert.deepEqual(await recusa.contas.guardarChaveVercel(VERCEL_OK), { ok: false, motivo: 'recusada' })
+  assert.equal(await recusa.cofre.ler(CHAVE_VERCEL), null)
+  assert.deepEqual(await recusa.contas.guardarChaveVercel('oi'), { ok: false, motivo: 'formato' })
+  const fora = await comVercel(async () => { throw new Error('sem-conexao') })
+  assert.deepEqual(await fora.contas.guardarChaveVercel(VERCEL_OK), { ok: false, motivo: 'sem-internet' })
 })

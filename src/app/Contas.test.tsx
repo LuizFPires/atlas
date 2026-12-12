@@ -286,6 +286,17 @@ describe('criar e ligar juntos', () => {
     await clicar('Pronto')
     expect(await screen.findByText('CONTA 3 DE 4 · HOSPEDAGEM')).toBeInTheDocument()
   })
+  test('Vercel por chave (Luiz, 11/12/2026): a validade em destaque e a chave colada liga', async () => {
+    const { f } = montarComLigar(['github', 'supabase'])
+    expect(await screen.findByText('CONTA 3 DE 4 · HOSPEDAGEM')).toBeInTheDocument()
+    await clicar('Já tenho conta na Vercel')
+    await userEvent.click(screen.getByRole('button', { name: 'Ligar a Vercel →' }))
+    expect(f.abertasVercel).toBe(1)
+    expect(screen.getByRole('note', { name: 'Atenção à validade da chave' })).toHaveTextContent(/No expiration/)
+    await userEvent.type(screen.getByLabelText('Chave da Vercel'), 'c'.repeat(24))
+    await clicar('Pronto')
+    expect(await screen.findByRole('button', { name: 'Último passo →' })).toBeInTheDocument()
+  })
   test('tudo já ligado: o botão do fim leva adiante', async () => {
     const { onContinuar } = montarComLigar(['github', 'supabase', 'hosp'])
     await userEvent.click(await screen.findByRole('button', { name: 'Último passo →' }))
