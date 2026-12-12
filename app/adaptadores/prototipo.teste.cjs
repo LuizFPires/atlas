@@ -777,3 +777,84 @@ test('cada versão guarda o pedido do cliente e quando foi feita; versão antiga
   const r3 = await p.ajustar('obra', 'x'.repeat(5000))
   assert.ok(r3.estado.versoes[2].pedido.length <= 600)
 })
+
+// M152 item 5 (Luiz, 12/12/2026: "Pode"): o jeito que o cliente escolheu na etapa do visual vira a base do protótipo.
+describe('protótipo nasce das telas do jeito escolhido', () => {
+  const CSS = '.at-jeito{position:relative}.at-jeito .k2 .cd{padding:24px}.at-jeito{--s-pri:#5b4bf0}'
+  const molde = (txt) => `<style>${CSS}</style><div class="at-jeito"><div class="real F kt k2"><div class="cd">${txt}</div></div></div>`
+  const moldeWeb = (txt) => `<style>${CSS}</style><div class="at-jeito"><div class="real kt kw k2"><div class="cd">${txt}</div></div></div>`
+  function comJeito(raiz, mudar = {}) {
+    const dir = path.join(raiz, 'obra', 'estilo', 'telas')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(raiz, 'obra', 'estilo', 'jeito.json'), JSON.stringify({ k: 2, nome: 'Painel' }))
+    for (let n = 1; n <= 5; n++) fs.writeFileSync(path.join(dir, `celular-${n}.html`), molde(`molde celular ${n}`))
+    for (let n = 1; n <= 3; n++) fs.writeFileSync(path.join(dir, `computador-${n}.html`), moldeWeb(`molde computador ${n}`))
+    for (const [nome, txt] of Object.entries(mudar)) fs.writeFileSync(path.join(dir, nome), txt)
+  }
+  const ids = Array.from({ length: 7 }, (_, i) => `t${i + 1}`)
+  const mapa = (aparelho = () => 'celular') => ({ telas: ids.map((id, i) => ({ id, nome: `Tela ${id}`, aparelho: aparelho(i), descricao: 'x' })) })
+  const lote = (de, ate) => ({ telas: ids.slice(de, ate).map((id) => ({ id, nome: id, html: `<div class="at-jeito"><div class="real F kt k2"><div class="cd">${id}</div></div></div>` })) })
+
+  test('todo lote leva as telas-modelo e o CSS do jeito; o Atlas põe esse CSS em todas as telas, inclusive nas primeiras', async () => {
+    const { p, raiz, chamadas, emFila } = montar()
+    comJeito(raiz)
+    emFila(mapa(), lote(0, 5), lote(5, 7))
+    const e = await p.desenhar('obra', 'Colore', ESTILO, 'telas')
+    for (const c of chamadas.slice(1)) {
+      const pedido = pedidoDe(c)
+      assert.match(pedido, /TELAS-MODELO do jeito de usar que o cliente escolheu \(Painel\)/)
+      assert.match(pedido, /molde celular 1[\s\S]*molde celular 5/)
+      assert.match(pedido, /NÃO repita/)
+      assert.ok(pedido.includes(CSS))
+      assert.match(pedido, /<div class="at-jeito">/)
+    }
+    for (const t of e.versoes[0].telas) assert.ok(t.html.startsWith(`<style data-atlas-base>${CSS}</style><div class="at-jeito">`), t.id)
+  })
+
+  test('com o modelo pronto, nenhum lote espera a 1ª tela: saem todos ao mesmo tempo', async () => {
+    const raiz = tmp()
+    fs.mkdirSync(path.join(raiz, 'obra'))
+    comJeito(raiz)
+    let n = 0, juntos = 0, pico = 0
+    const executar = async () => {
+      n++
+      if (n === 1) return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(mapa()) }), erro: '' }
+      const meu = n
+      juntos++; pico = Math.max(pico, juntos)
+      await new Promise((r) => setTimeout(r, 30))
+      juntos--
+      return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(meu === 2 ? lote(0, 5) : lote(5, 7)) }), erro: '' }
+    }
+    const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+    const e = await criarPrototipo({ raiz, disparo }).desenhar('obra', 'Colore', ESTILO, 'telas')
+    assert.equal(e.versoes[0].telas.length, 7)
+    assert.equal(pico, 2)
+  })
+
+  test('o modelo acompanha o aparelho do lote: tela de computador recebe os moldes de computador', async () => {
+    const { p, raiz, chamadas, emFila } = montar()
+    comJeito(raiz)
+    emFila(mapa((i) => (i < 5 ? 'celular' : 'computador')), lote(0, 5), lote(5, 7))
+    await p.desenhar('obra', 'Colore', ESTILO, 'telas')
+    const [so1, so2] = [pedidoDe(chamadas[1]), pedidoDe(chamadas[2])].sort((a, b) => (a.includes('molde computador 1') ? 1 : 0) - (b.includes('molde computador 1') ? 1 : 0))
+    assert.ok(so1.includes('molde celular 3') && !so1.includes('molde computador 1'))
+    assert.ok(so2.includes('molde computador 3') && !so2.includes('molde celular 1'))
+  })
+
+  test('molde estragado ou com código não entra: o desenho segue como antes, pela 1ª tela', async () => {
+    const { p, raiz, chamadas, emFila } = montar()
+    comJeito(raiz, { 'celular-2.html': '<style>x</style><script>alert(1)</script>' })
+    emFila(mapa(), lote(0, 5), lote(5, 7))
+    const e = await p.desenhar('obra', 'Colore', ESTILO, 'telas')
+    assert.equal(e.versoes[0].telas.length, 7)
+    assert.doesNotMatch(pedidoDe(chamadas[1]), /TELAS-MODELO/)
+    assert.match(pedidoDe(chamadas[2]), /Tela de referência JÁ desenhada/)
+  })
+
+  test('obra sem jeito escolhido (identidade própria ou obra antiga): nada muda', async () => {
+    const { p, chamadas, emFila } = montar()
+    emFila(mapa(), lote(0, 5), lote(5, 7))
+    await p.desenhar('obra', 'Colore', ESTILO, 'telas')
+    assert.doesNotMatch(pedidoDe(chamadas[1]), /TELAS-MODELO/)
+  })
+})
