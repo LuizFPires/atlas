@@ -23,7 +23,7 @@ import { ConferindoContas, ContasProntas, motivoDasContas, todasLigadas } from '
 import { criarLigarContasFixture, type PonteLigarContas, type SituacaoContas } from './ponte-ligar-contas'
 import { criarResendFixture, type PonteResend } from './ponte-resend'
 import { criarTravasFixture, type PonteTravas } from './ponte-travas'
-import { Obras as ListaObras, type ObraParaContinuar } from './Obras'
+import { Obras as ListaObras, type ModoComecar, type ObraParaContinuar } from './Obras'
 import { TrazerSistema } from './TrazerSistema'
 import { criarSistemaFixture, sistemaIndisponivel, type PonteSistema } from './ponte-sistema'
 import { Canteiro } from './Canteiro'
@@ -172,6 +172,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const [lancObra, setLancObra] = useState<string | null>(null)
   const [resumoEntrega, setResumoEntrega] = useState<ResumoEntrega | null>(null)
   const [estiloEscolhido, setEstiloEscolhido] = useState<EstiloProposto | null>(null)
+  // Luiz (12/12/2026): a tela de obra nova é o microfone grande; a ideia abre já no modo que a pessoa escolheu lá.
+  const [modoIdeia, setModoIdeia] = useState<ModoComecar>('roteiro')
   useImpedirSono(ponte, instalando)
 
   // Sem adaptador real e fora do modo fixture, o app não finge conexão (adaptador real: pendência de /entregar).
@@ -595,7 +597,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'obra' && obraAtual && religandoConta && ponteLigar) conteudo = <Contas contas={ponteContas} ligar={ponteLigar} resend={ponteResend} jaExistem rotuloFim="Tudo ligado · Voltar à obra →" navegador={modoFixture() ? undefined : ponte.navegador} onVoltar={() => voltarDasContas(obraAtual.pasta)} onContinuar={() => voltarDasContas(obraAtual.pasta)} onPedirAjuda={pedirAjudaPasso} />
   else if (ativo === 'obra' && obraAtual) conteudo = <>{<Painel arquivos={ponteArquivos} filaObras={pontesModo.construcao} plano={planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max') ? 'max' : 'pro'} obra={obraAtual} abas={<AbasDaObra so="abas" nome={obraAtual.nome} atual="obra" comUsar={obraPublicada?.pasta === obraAtual.pasta} onIr={(p) => setAtivo(p)} onCanteiro={() => setAtivo('canteiro')} />} onCanteiro={() => setAtivo('canteiro')} painel={pontePainel} modos={pontesModo.modos} cota={ponteCota} ocorrencias={ponteOcorrencias} onPedirAjuda={(c) => abrirAjuda(c ? { origem: 'erro', onde: 'a obra', pedido: c.pedido, ...(c.erro ? { erro: { titulo: 'A obra parou', detalhe: c.erro } } : {}) } : { origem: 'menu' })} onVerMax={() => { void ponteClaude.abrirSite('planos') }} onPublicar={() => { setGuiaAberto(null); setAbrirNoAr(null); setFluxo('publicar') }} travas={ponteTravas} navegador={modoFixture() ? undefined : ponte.navegador} onPedirMudanca={() => setAtivo('posobra')} melhoria={ponteMelhoria} onAplicarMelhoria={(texto) => { setMelhoriaInicial(texto); setPropostaJa(false); setAtivo('posobra') }} nuvem={ponteNuvem} onLigarNuvem={() => { setNuvemDepois(true); setTela(TELA_NUVEM) }} onVerDesempenho={() => setAtivo('desempenho')} revisao={ponteRevisao} onLigarContas={ponteLigar ? () => setReligandoConta(true) : undefined} onVerCronograma={() => setAtivo('cronograma')}  onPublicarAgora={obraPublicada?.pasta === obraAtual.pasta && pontePosObra.publicarAgora ? () => setPublicarAgoraAberto(true) : undefined} contaVoltou={contaVoltou?.pasta === obraAtual.pasta ? contaVoltou : null} onFecharContaVoltou={() => setContaVoltou(null)} />}{publicarAgoraAberto && <PublicarAgora obra={obraAtual} posobra={pontePosObra} endereco={obraPublicada?.endereco} novidade={ponteNoAr.novidade ? () => ponteNoAr.novidade!(obraAtual.pasta) : undefined} onFechar={fecharPublicarAgora} onVerTeste={() => { void pontePainel.abrirTeste(obraAtual.pasta).catch(() => {}) }} onPublicando={() => { setPublicarAgoraAberto(false); setGuiaAberto(null); setAbrirNoAr(null); setFluxo('publicar') }} />}</>
   else if (ativo === 'obras' && fluxo === 'aprovar' && obraAtual) conteudo = <Aprovar obra={obraAtual} construcao={pontesModo.construcao} claude={ponteClaude} modos={pontesModo.modos} nuvem={ponteNuvem} onLigarNuvem={() => { setNuvemDepois(true); setTela(TELA_NUVEM) }} onVoltar={() => setFluxo('contas')} onDesenhar={(pedido) => { setPedidoDoPlano(pedido); setFluxo('telas') }} onComecou={() => { setFluxo('lista'); setAtivo('obra') }} tampa={modoFixture() ? undefined : ponte.tampa} onTestarIdeia={ponteTestar ? () => { setFluxo('lista'); setAtivo('testar') } : undefined} />
-  else if (ativo === 'obras' && fluxo === 'planilha' && pontePlanilha) conteudo = <ComecarPlanilha politica={pontePolitica} planilha={pontePlanilha} arquivos={ponteArquivos} criarObra={(nome) => ponteObras.criarSubpasta(nome)} onVoltar={() => setFluxo('ideia')} onConcluir={({ pasta, nome, relato }) => {
+  else if (ativo === 'obras' && fluxo === 'planilha' && pontePlanilha) conteudo = <ComecarPlanilha politica={pontePolitica} planilha={pontePlanilha} arquivos={ponteArquivos} criarObra={(nome) => ponteObras.criarSubpasta(nome)} onVoltar={() => setFluxo('lista')} onConcluir={({ pasta, nome, relato }) => {
     // A obra nasceu da planilha: segue o caminho (visual, nome, protótipo) com o relato que veio dela.
     setObraAtual({ nome, pasta })
     setRelatoDaObra(relato)
@@ -603,7 +605,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     void pontePrototipo.mapear?.(pasta, nome, relato).catch(() => {})
     setFluxo('estilo')
   }} />
-  else if (ativo === 'obras' && fluxo === 'ideia') conteudo = <Ideia ideia={ponteIdeia} politica={pontePolitica} relatoInicial={relatoDaObra ?? undefined} onPlanilha={pontePlanilha && !(relatoDaObra !== null && obraAtual) ? () => setFluxo('planilha') : undefined} onVoltar={() => setFluxo('lista')} onConcluir={async ({ relato, titulo }) => {
+  else if (ativo === 'obras' && fluxo === 'ideia') conteudo = <Ideia ideia={ponteIdeia} politica={pontePolitica} relatoInicial={relatoDaObra ?? undefined} iniciar={relatoDaObra === null && modoIdeia !== 'roteiro' ? modoIdeia : undefined} onVoltar={() => setFluxo('lista')} onConcluir={async ({ relato, titulo }) => {
     // Já criada nesta sessão (voltou do estilo): segue, sem criar outra pasta. Nova: cria a pasta e começa o mapa em segundo plano.
     if (relatoDaObra !== null && obraAtual) { setRelatoDaObra(relato); setFluxo('estilo'); return }
     const nome = titulo.trim() || 'Nova obra'
@@ -645,7 +647,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     contas={(apenas, seguir) => <Contas contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} apenas={apenas} jaExistem navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={seguir} onPedirAjuda={pedirAjudaPasso} />}
     onVerCanteiro={() => { setFluxo('lista'); setAtivo('concluidas') }}
     onMelhorar={(o, texto) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setMelhoriaInicial(texto); setPropostaJa(false); setFluxo('lista'); setAtivo('posobra') }} />
-  else if (ativo === 'obras') conteudo = <ListaObras obras={ponteObras} painel={pontePainel} nome={dono || undefined} onComecar={() => { setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} onTrazer={() => setFluxo('trazer')} onTrazerSistema={() => setFluxo('sistema')} onVerCanteiro={() => setAtivo('canteiro')} />
+  else if (ativo === 'obras') conteudo = <ListaObras obras={ponteObras} painel={pontePainel} nome={dono || undefined} onComecar={(modo) => { setModoIdeia(modo); setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia') }} onTrazer={() => setFluxo('trazer')} onTrazerSistema={() => setFluxo('sistema')} onPlanilha={pontePlanilha ? () => setFluxo('planilha') : undefined} onVerCanteiro={() => setAtivo('canteiro')} />
   // Dentro da obra (Milestone 37): nome no topo, volta ao Canteiro e as partes (Construção, Protótipo, Pedir mudança).
   // M50: na Construção as abas moram na linha do título do Painel (PalcoObra); nas outras partes, a linha própria continua.
   if (obraAtual && (ativo === 'cronograma' || ativo === 'desempenho' || ativo === 'prototipo' || ativo === 'posobra' || ativo === 'testar' || ativo === 'usar')) {

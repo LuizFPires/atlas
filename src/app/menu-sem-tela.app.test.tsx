@@ -13,7 +13,7 @@ test.each([
   ['Canteiro de obras', /Nenhuma obra no canteiro ainda/],
   ['Obras concluídas', /Nenhuma obra pronta ainda/],
   ['Lançamentos', /Nenhuma obra à venda ainda/],
-  ['Nova obra', /Comece a sua primeira obra/],
+  ['Nova obra', /Toque no microfone e conte a sua ideia/],
 ])('menu "%s" sem obra tem uma tela própria, nunca cai no "Bem-vindo"', async (item, texto) => {
   render(<TemaProvider><AppDesktop ponte={ponte()} api={api} /></TemaProvider>)
   await userEvent.click(await screen.findByRole('link', { name: item }))

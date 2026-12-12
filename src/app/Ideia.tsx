@@ -38,6 +38,8 @@ interface Props {
   esperaMs?: number
   /** "Tenho uma planilha" (prototipo/caminho-novo/X1): começa pela planilha que a pessoa já usa. */
   onPlanilha?: () => void
+  /** Como a pessoa escolheu contar na tela de obra nova (12/12/2026): 'falar' já liga o microfone; 'escrever' abre o campo. */
+  iniciar?: 'falar' | 'escrever'
   /** M65: "Acha que é engano? Explique" quando a ideia é bloqueada pela política. */
   politica?: PontePolitica
 }
@@ -69,7 +71,7 @@ function subDaEtapa(i: number, passo: number, voz: EstadoVoz): string {
   return 'O que entendi e o que faltou perguntar'
 }
 
-export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPlanilha, politica = politicaIndisponivel }: Props) {
+export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPlanilha, iniciar, politica = politicaIndisponivel }: Props) {
   const [rascunho, setRascunho] = useState<Rascunho>(() => { const r = lerRascunho(); return relatoInicial && !r.relato ? { ...r, relato: relatoInicial } : r })
   const [erro, setErro] = useState('')
   const [cobertos, setCobertos] = useState<Partial<Record<IdTopico, string>>>({})
@@ -78,7 +80,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   const [sinaisPolitica, setSinaisPolitica] = useState<string[]>([])
   const { relato, pulados } = rascunho
   // Escrever (ou ver o texto) é a exceção: a pessoa fala com o microfone grande e o texto não aparece (03/12/2026).
-  const [escrevendo, setEscrevendo] = useState(() => !!rascunho.relato.trim())
+  const [escrevendo, setEscrevendo] = useState(() => !!rascunho.relato.trim() || iniciar === 'escrever')
   const relatoRef = useRef(relato)
   useEffect(() => { relatoRef.current = relato }, [relato])
   const vozAgora = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
@@ -92,6 +94,14 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
     relatoRef.current = novo
     setRascunho((a) => { const n = { ...a, relato: novo }; guardar(n); return n })
   }, lingua, { rascunho: false })
+
+  // Veio do microfone grande da tela de obra nova: já começa a ouvir, uma vez só. Quem já tinha um relato guardado não é atropelado.
+  const ligouSozinho = useRef(false)
+  useEffect(() => {
+    if (ligouSozinho.current || iniciar !== 'falar') return
+    ligouSozinho.current = true
+    if (!relatoRef.current.trim() && voz.suportado && !voz.gravando) voz.alternar()
+  }, [iniciar, voz])
 
   // Tempo falando (o relógio do microfone grande).
   const [segundos, setSegundos] = useState(0)

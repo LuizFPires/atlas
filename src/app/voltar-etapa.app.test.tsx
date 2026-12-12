@@ -16,7 +16,8 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   const cofre = criarCofreMemoria({ [CHAVE_COFRE]: JSON.stringify({ token: 't', email: 'ze@x.com', nome: 'Zé' }) })
   const obras = criarObrasFixture('Zé')
   render(<TemaProvider><AppDesktop ponte={criarPonteFixture(['--tela=F05'], cofre)} obras={obras} claude={criarClaudeFixture({ conectado: true, conta: 'ze@x.com', plano: 'pro' })} /></TemaProvider>)
-  await user.click(await screen.findByRole('button', { name: /Começar do zero/ }))
+  // Luiz (12/12/2026): a obra nova é uma pergunta só; "Ver o roteiro" abre a ideia sem ligar o microfone.
+  await user.click(await screen.findByRole('button', { name: /Ver o roteiro/ }))
   expect(await screen.findByRole('heading', { name: 'Conte a sua ideia para o Atlas' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Prefiro escrever' }))
   await user.type(screen.getByRole('textbox', { name: 'O que você contou' }), RELATO)

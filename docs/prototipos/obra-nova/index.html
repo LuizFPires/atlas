@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- Obra nova: uma pergunta só. Desenho aprovado pelo Luiz em 12/12/2026 (PLAN, Milestone 155). Abra com ?o=D|E|F|G e &t=pc|fone.
+     D: a pergunta com o microfone grande · E: o que você já tem · F e G: já tenho um protótipo, passos 1 e 2.
+     A, B e C são as três propostas iniciais (A foi a escolhida, depois unida ao microfone grande da etapa da ideia). --><meta charset="utf8"><style>
+*{box-sizing:border-box;margin:0}body{background:#14161a;color:#edefea;font-family:'Geist',system-ui,sans-serif}
+.tela{display:none;background:#14161a;position:relative;overflow:hidden}
+.pc{width:1280px;height:720px;padding-left:72px}.fone{width:390px;height:780px}
+.side{position:absolute;left:0;top:0;bottom:0;width:72px;border-right:1px solid #262a30;background:#0f1114;display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:24px}
+.side i{width:22px;height:22px;border-radius:6px;border:1.6px solid #5d6560}.side i:first-child{border-color:#c6f135;background:#c6f13522}
+.miolo{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center;gap:20px}
+.fone .miolo{padding:24px 20px;gap:16px}
+.rot{font:600 11px ui-monospace,monospace;letter-spacing:.18em;color:#8d958c}
+h1{font-size:40px;letter-spacing:-.02em;font-weight:650;line-height:1.1}.fone h1{font-size:28px}
+p{color:#b4bbb2;font-size:16px;line-height:1.45;max-width:560px}.fone p{font-size:15px}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 28px;border-radius:14px;background:#c6f135;color:#14161a;font-weight:650;font-size:17px}
+.link{color:#b4bbb2;font-size:15px;text-decoration:underline;text-underline-offset:4px}
+.link b{color:#c6f135;font-weight:600}
+.campo{width:640px;max-width:100%;background:#1e2125;border:1.5px solid #c6f135;border-radius:20px;padding:20px;display:flex;gap:16px;align-items:center;text-align:left}
+.mic{width:64px;height:64px;border-radius:50%;background:#c6f135;flex:none;display:grid;place-items:center}
+.mic svg,.ic svg{width:26px;height:26px;fill:none;stroke:#14161a;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.campo span{color:#8d958c;font-size:17px}.campo b{display:block;font-size:18px;margin-bottom:4px;color:#edefea}
+.duas{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;width:880px;max-width:100%}.fone .duas{grid-template-columns:1fr}
+.porta{background:#1e2125;border:1px solid #2c3036;border-radius:22px;padding:28px;text-align:left;display:flex;flex-direction:column;gap:12px}
+.porta.pri{border:1.5px solid #c6f135}.porta h2{font-size:24px}.fone .porta{padding:20px}.fone .porta h2{font-size:20px}
+.porta p{font-size:15px}.porta .bt{align-self:flex-start;margin-top:8px}.bt.sec{background:transparent;border:1.5px solid #3a3f46;color:#edefea}
+.ic{width:48px;height:48px;border-radius:50%;background:#c6f135;display:grid;place-items:center}.ic.sec{background:#2c3036}.ic.sec svg{stroke:#edefea}
+.trilha{display:flex;gap:10px;align-items:center;color:#8d958c;font-size:14px;flex-wrap:wrap;justify-content:center}
+.trilha b{display:inline-flex;align-items:center;gap:8px;color:#b4bbb2;font-weight:500}.trilha b i{width:22px;height:22px;border-radius:50%;background:#2c3036;font:600 11px ui-monospace,monospace;display:grid;place-items:center;font-style:normal}
+.trilha b.on{color:#edefea}.trilha b.on i{background:#c6f135;color:#14161a}.trilha s{width:20px;height:1px;background:#3a3f46}
+.fone .trilha s{width:8px}.fone .trilha b span{display:none}.fone .trilha b.on span{display:inline}
+.predio{display:grid;grid-template-columns:auto 1fr;gap:48px;align-items:center;width:900px;max-width:100%;text-align:left}.fone .predio{grid-template-columns:1fr;gap:16px;text-align:center}
+.andares{display:flex;flex-direction:column-reverse;gap:8px;width:340px}.fone .andares{width:100%}
+.andar{height:58px;border-radius:12px;border:1.5px dashed #3a3f46;display:flex;align-items:center;gap:12px;padding:0 16px;color:#6f7770;font-size:15px}.fone .andar{height:46px}
+.andar i{font:600 11px ui-monospace,monospace;font-style:normal;width:24px;height:24px;border-radius:50%;background:#2c3036;display:grid;place-items:center;color:#8d958c}
+.andar.on{border:1.5px solid #c6f135;background:#c6f13514;color:#edefea;font-weight:600}.andar.on i{background:#c6f135;color:#14161a}
+.andar em{margin-left:auto;font-style:normal;font-size:13px;color:#8d958c;font-weight:400}
+.col{display:flex;flex-direction:column;gap:16px;align-items:flex-start}.fone .col{align-items:center}
+.micg{width:168px;height:168px;border-radius:50%;background:#c6f135;display:grid;place-items:center;margin:8px 0}.micg svg{width:64px;height:64px;fill:none;stroke:#14161a;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fone .micg{width:140px;height:140px}
+.rodape{display:flex;gap:28px;flex-wrap:wrap;justify-content:center;margin-top:24px;padding-top:20px;border-top:1px solid #262a30;width:100%;max-width:900px}.fone .rodape{flex-direction:column;gap:14px;align-items:center;margin-top:8px}
+.volta{position:absolute;left:104px;top:28px;color:#b4bbb2;font-size:15px}.fone .volta{left:20px;top:20px}
+.ops{display:flex;flex-direction:column;gap:12px;width:600px;max-width:100%}
+.op{display:flex;gap:16px;align-items:center;text-align:left;background:#1e2125;border:1px solid #2c3036;border-radius:18px;padding:18px 20px}
+.op b{display:block;font-size:19px}.op span{color:#b4bbb2;font-size:14px}.op .st{margin-left:auto}.op .st svg{width:22px;height:22px;fill:none;stroke:#8d958c;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.solta{width:600px;max-width:100%;border:2px dashed #c6f135;border-radius:22px;padding:36px 20px;display:flex;flex-direction:column;gap:8px;align-items:center;background:#c6f1350d}
+.solta b{font-size:20px}.solta span{color:#b4bbb2;font-size:15px}
+</style>
+<script>
+const MIC='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',MAIS='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',PASTA='<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'
+const P={
+A:`<span class="rot">NOVA OBRA</span><h1>O que você quer construir, Zé?</h1><p>Conte com as suas palavras. O Atlas desenha as telas com você e nada é construído antes de você aprovar.</p>
+<div class="campo"><div class="mic">${MIC}</div><div><b>Toque e conte a sua ideia</b><span>ou escreva aqui…</span></div></div>
+<span class="link">Já tem algo pronto? <b>Trazer protótipo, sistema ou planilha</b></span><span class="link">Como funciona? (1 minuto)</span>`,
+B:`<span class="rot">NOVA OBRA</span><h1>Por onde você quer começar?</h1>
+<div class="duas"><div class="porta pri"><div class="ic">${MAIS}</div><h2>Tenho uma ideia</h2><p>Você conta o que precisa e o Atlas desenha as telas com você.</p><span class="bt">Começar do zero →</span></div>
+<div class="porta"><div class="ic sec">${PASTA}</div><h2>Já tenho algo pronto</h2><p>Um protótipo, um sistema ou uma planilha. O Atlas continua de onde você parou.</p><span class="bt sec">Trazer o que tenho</span></div></div>
+<div class="trilha"><b class="on"><i>1</i><span>Projeto</span></b><s></s><b><i>2</i><span>Orçamento</span></b><s></s><b><i>3</i><span>Obra</span></b><s></s><b><i>4</i><span>Chaves</span></b><s></s><b><i>5</i><span>Reforma</span></b></div>
+<span class="link">Toque numa etapa para entender</span>`,
+C:`<div class="predio"><div class="andares"><div class="andar on"><i>1</i>Projeto<em>você está aqui</em></div><div class="andar"><i>2</i>Orçamento</div><div class="andar"><i>3</i>Obra</div><div class="andar"><i>4</i>Chaves</div><div class="andar"><i>5</i>Reforma</div></div>
+<div class="col"><span class="rot">NOVA OBRA · 1º ANDAR</span><h1>Todo sistema começa pelo projeto.</h1><p>Você conta a ideia e o Atlas desenha as telas com você. Cada etapa pronta é um andar do seu prédio.</p><span class="bt">Começar pelo projeto →</span><span class="link">Já tem algo pronto? <b>Outros caminhos</b></span></div></div>`}
+P.D=`<span class="rot">NOVA OBRA</span><h1>O que você quer construir, Zé?</h1>
+<div class="micg">${MIC}</div><b style="font-size:22px">Toque no microfone e conte a sua ideia</b>
+<p>Pode falar o tempo que quiser, na ordem que quiser. O Atlas desenha as telas com você e nada é construído antes de você aprovar.</p>
+<span class="link">Prefiro escrever</span>
+<div class="rodape"><span class="link">Não sabe o que falar? <b>Ver o roteiro</b></span><span class="link">Já tem algo pronto? <b>Trazer protótipo, sistema ou planilha</b></span><span class="link">Como funciona? (1 minuto)</span></div>`
+const SETA='<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',TELA='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',GRADE='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>',COPIA='<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',CAIXA='<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>'
+const op=(ic,t,d)=>`<div class="op"><div class="ic sec">${ic}</div><div><b>${t}</b><span>${d}</span></div><i class="st">${SETA}</i></div>`
+P.E=`<span class="volta">← Voltar</span><span class="rot">NOVA OBRA</span><h1>O que você já tem?</h1><p>O Atlas continua de onde você parou.</p>
+<div class="ops">${op(TELA,'Um protótipo','Telas feitas no Claude, ChatGPT, Lovable ou outra IA')}${op(PASTA,'Um sistema','Já existe e você quer continuar ou melhorar')}${op(GRADE,'Uma planilha','O Atlas transforma a planilha em sistema')}${op(CAIXA,'Uma obra que me mandaram','O arquivo .atlas que outra pessoa salvou para você')}</div>`
+P.F=`<span class="volta">← Voltar</span><span class="rot">JÁ TENHO UM PROTÓTIPO · 1 DE 2</span><h1>Peça o protótipo para a IA que fez</h1><p>Copie o recado e cole na conversa onde você fez o protótipo (Claude, ChatGPT, Codex, Lovable ou qualquer outra). Ela devolve um arquivo .zip.</p>
+<span class="bt">${COPIA.replace('<svg','<svg style="width:22px;height:22px;fill:none;stroke:#14161a;stroke-width:2"')} Copiar o recado</span><span class="link">Ver o que o recado diz</span>
+<div class="rodape"><span class="link"><b>Já tenho o arquivo .zip →</b></span></div>`
+P.G=`<span class="volta">← Voltar</span><span class="rot">JÁ TENHO UM PROTÓTIPO · 2 DE 2</span><h1>Traga o arquivo que a IA devolveu</h1>
+<div class="solta"><div class="ic">${CAIXA}</div><b>Escolher o arquivo .zip</b><span>O arquivo prototipo-atlas.zip que a IA te mandou</span></div>
+<p>O Atlas confere o que chegou e completa o que faltar, no mesmo estilo.</p><span class="link">Tem também o link do protótipo no ar? <b>Colar o link</b></span>`
+const q=new URLSearchParams(location.search),o=q.get('o'),t=q.get('t')
+document.write(`<div class="tela ${t}" style="display:block">${t==='pc'?'<div class="side"><i></i><i></i><i></i><i></i><i></i></div>':''}<div class="miolo">${P[o]}</div></div>`)
+</script>

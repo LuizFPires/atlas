@@ -31,10 +31,13 @@ test('obra com nome e protótipo: Continuar abre as telas para conferir', async 
   expect(await screen.findByText(/^O protótipo/, { selector: '.at-proto__rotulo' })).toBeInTheDocument()
 })
 
-test('Nova obra, com obras já começadas, leva ao Canteiro, onde elas estão', async () => {
+// Luiz (12/12/2026): a tela de obra nova ficou só com a pergunta; as obras já começadas estão no Canteiro, pelo menu.
+test('com obras já começadas, a Nova obra continua sendo só a pergunta, e o Canteiro do menu mostra as obras', async () => {
   montar({ 'agenda-do-ze': { estilo: true, prototipo: false, marca: false, plano: false } })
   await userEvent.click(await screen.findByRole('link', { name: 'Nova obra' }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Ver o Canteiro de obras' }))
+  expect(await screen.findByRole('button', { name: 'Começar a falar' })).toBeInTheDocument()
+  expect(screen.queryByText(/Você já tem/)).toBeNull()
+  await userEvent.click(screen.getByRole('link', { name: 'Canteiro de obras' }))
   expect(await screen.findByRole('article', { name: /^Agenda do ze: falta terminar, etapa 3 de 6/ })).toHaveTextContent('Próximo: escolher o nome')
 })
 
@@ -65,12 +68,13 @@ test('voltou ao visual pela faixa: dá para seguir sem mudar o visual', async ()
   expect(await screen.findByRole('button', { name: /3 · O nome/i })).toHaveAttribute('aria-current', 'step')
 })
 
-// Luiz (10/12/2026 20h57): o "+ Nova obra" do alto do Canteiro leva à MESMA tela do "+ Nova obra" do menu ("Começar do zero").
-test('o botão Nova obra do Canteiro abre a mesma tela do menu, com "Começar do zero"', async () => {
+// Luiz (10/12/2026 20h57): o "+ Nova obra" do alto do Canteiro leva à MESMA tela do "+ Nova obra" do menu (o microfone grande).
+test('o botão Nova obra do Canteiro abre a mesma tela do menu, com o microfone grande', async () => {
   montar({ 'agenda-do-ze': { estilo: true, prototipo: false, marca: false, plano: false } })
   await userEvent.click(await screen.findByRole('link', { name: 'Canteiro de obras' }))
   await screen.findByRole('article', { name: /^Agenda do ze/ })
   await userEvent.click(screen.getByRole('button', { name: 'Nova obra' }))
-  expect(await screen.findByRole('button', { name: /Começar do zero/ })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Começar a falar' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: /O que você quer construir/ })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Nova obra' })).toHaveAttribute('aria-current', 'page')
 })

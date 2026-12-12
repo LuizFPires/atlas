@@ -225,3 +225,38 @@ test('em inglês, "Ouvir o resumo" lê com a voz em inglês', async () => {
     expect(falas[0].lang).toBe('en-US')
   } finally { delete w.speechSynthesis; delete w.SpeechSynthesisUtterance }
 })
+
+// Luiz (12/12/2026): a tela de obra nova virou o microfone grande. Tocou lá, a ideia já abre ouvindo (sem tocar duas vezes).
+describe('a ideia abre no modo que a pessoa escolheu na tela de obra nova', () => {
+  const gravadorFalso = () => {
+    const audio = Float32Array.from({ length: 16000 }, (_, i) => Math.sin(i / 3) * 0.5)
+    usarMotorDeVoz({ preparar: async () => {}, transcrever: async () => 'quero uma agenda' }, async () => ({ parar: async () => audio, cancelar: () => {} }), { forcar: true, rapido: null })
+  }
+  const abrir = (iniciar?: 'falar' | 'escrever') => render(<TemaProvider><Ideia ideia={{ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) }} onConcluir={vi.fn()} esperaMs={10} iniciar={iniciar} /></TemaProvider>)
+
+  test('"falar": o microfone já liga sozinho e a tela mostra que está ouvindo', async () => {
+    gravadorFalso()
+    abrir('falar')
+    expect(await screen.findByRole('button', { name: 'Terminei de falar' })).toBeInTheDocument()
+    expect(screen.getByText('Estou ouvindo. Toque de novo quando terminar.')).toBeInTheDocument()
+  })
+
+  test('"escrever": abre direto no campo de texto', () => {
+    abrir('escrever')
+    expect(screen.getByRole('textbox', { name: 'O que você contou' })).toBeInTheDocument()
+  })
+
+  test('sem modo (ou só o roteiro): espera o toque no microfone, que fica pulsando', () => {
+    gravadorFalso()
+    abrir()
+    expect(screen.getByRole('button', { name: 'Começar a falar' })).toBeInTheDocument()
+    expect(within(roteiro()).getAllByRole('listitem')).toHaveLength(7)
+  })
+
+  test('quem já tinha começado a contar não é atropelado: o relato guardado aparece e o microfone não liga sozinho', () => {
+    gravadorFalso()
+    localStorage.setItem('atlas:rascunho:ideia', JSON.stringify({ relato: 'já contei uma parte', pulados: [] }))
+    abrir('falar')
+    expect(screen.queryByRole('button', { name: 'Terminei de falar' })).toBeNull()
+  })
+})

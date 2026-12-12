@@ -39,7 +39,7 @@ test('computador sem ativação abre na ativação (F02)', async () => {
 
 test('computador já ativado abre em Minhas obras (F05)', async () => {
   montar(criarPonteFixture([], criarCofreMemoria({ [CHAVE_COFRE]: JSON.stringify({ token: 't', email: 'a@b.co', nome: 'Zé' }) })))
-  expect(await screen.findByRole('heading', { name: /Tudo pronto, Zé/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /O que você quer construir, Zé\?/ })).toBeInTheDocument()
 })
 
 // O instalador reabre o Atlas com --tela=F02 também depois de cada atualização silenciosa (atlas-install.nsh).
@@ -64,8 +64,10 @@ const ativado = () => criarPonteFixture([], criarCofreMemoria({ [CHAVE_COFRE]: J
 
 test('em Minhas obras, "Já tenho um protótipo" leva à tela F06c (trazer o protótipo) e dá para voltar', async () => {
   montar(ativado())
-  await userEvent.click(await screen.findByRole('button', { name: 'Já tenho um protótipo' }))
-  expect(screen.getByRole('heading', { name: /Fez o protótipo em outra IA/ })).toBeInTheDocument()
+  // Luiz (12/12/2026): protótipo, sistema e planilha ficam atrás de um link só, "Já tem algo pronto?".
+  await userEvent.click(await screen.findByRole('button', { name: /Já tem algo pronto/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Um protótipo/ }))
+  expect(screen.getByRole('heading', { name: 'Peça o protótipo para a IA que fez' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: /Voltar/ }))
-  expect(screen.getByRole('heading', { name: /Tudo pronto, Zé/ })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: /O que você quer construir, Zé\?/ })).toBeInTheDocument()
 })

@@ -1,3 +1,5 @@
+// Luiz, 12/12/2026: a tela virou um passo por tela (fidelidade-obra-nova.test.ts, PLAN Milestone 155). O recado e a conferência
+// continuam os do F06c; título, subtítulo e a coluna da direita mudaram por essa decisão.
 // Fidelidade com o protótipo F06cTrazer: recado, passos, textos e itens da conferência batem com a tela desenhada.
 // Diferenças conscientes: ícones SVG no lugar dos emojis (✓ 📦 🔗); "anotado" no lugar de "✓ abre no celular" (o app não abre o link);
 // o recado rola (overflow auto) em vez de cortar; campo "Nome da obra" no passo 2 (a pasta da obra nasce aqui, sem passar pela F06);
