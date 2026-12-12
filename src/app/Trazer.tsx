@@ -35,7 +35,8 @@ const recadoDoErro = (e: unknown) => {
   }
 }
 
-/** F06c: trazer um protótipo feito em outra IA. Passo 1: recado para copiar. Passo 2: o .zip e o link que a IA devolveu. */
+/** F06c: trazer um protótipo feito em outra IA. Passo 1: recado para copiar. Passo 2: o .zip e o link que a IA devolveu.
+ *  Um passo por tela desde 12/12/2026 (PLAN, Milestone 155; desenho em docs/prototipos/obra-nova). */
 export function TrazerPrototipo({ obras, importar, onVoltar, onConcluir }: Props) {
   const [copiado, setCopiado] = useState(false)
   const [aviso, setAviso] = useState('')
@@ -49,6 +50,10 @@ export function TrazerPrototipo({ obras, importar, onVoltar, onConcluir }: Props
   const [linkTxt, setLinkTxt] = useState('')
   const [link, setLink] = useState<string | null>(null)
   const [erro, setErro] = useState('')
+  const [passo, setPasso] = useState<1 | 2>(1)
+  const [verRecado, setVerRecado] = useState(false)
+  const [verLink, setVerLink] = useState(false)
+  const [verLista, setVerLista] = useState(false)
 
   const copiar = async () => {
     try {
@@ -57,6 +62,7 @@ export function TrazerPrototipo({ obras, importar, onVoltar, onConcluir }: Props
       setAviso('')
     } catch (e) {
       setCopiado(false)
+      setVerRecado(true) // sem copiar sozinho, o texto fica à vista para a pessoa selecionar
       setAviso(comMotivo(e, 'Não consegui copiar sozinho. Selecione o texto do recado, copie e cole na outra conversa.'))
     }
   }
@@ -115,63 +121,47 @@ export function TrazerPrototipo({ obras, importar, onVoltar, onConcluir }: Props
     setLink(l)
   }
 
-  return (
-    <div className="at-trazer">
-      <div className="at-trazer__col">
-        <header className="at-trazer__cab">
-          <span className="at-trazer__rotulo">NOVA OBRA · JÁ TENHO UM PROTÓTIPO</span>
-          <h1>Fez o protótipo em outra IA? Traga para cá.</h1>
-          <span>Vale protótipo feito no Claude, no ChatGPT, no Codex, no Lovable ou em qualquer outra. São 3 passos.</span>
-        </header>
-
-        <section className="at-trazer__card" aria-label="Passo 1: o recado">
-          <div className="at-trazer__passo"><span className="at-trazer__bola">1</span><b>Copie este recado e mande na conversa onde você fez o protótipo</b></div>
-          <pre className="at-trazer__recado" tabIndex={0} aria-label="Recado para a outra IA">{RECADO}</pre>
-          <div className="at-trazer__linha">
-            <button type="button" className="at-trazer__copiar" onClick={copiar}>
-              {copiado && <Icone nome="check" tamanho={16} />}{copiado ? 'Copiado' : 'Copiar recado'}
-            </button>
-            <span>A IA vai te devolver um arquivo .zip e um link do protótipo no ar.</span>
-          </div>
-          {aviso && <p className="at-nova__erro" role="alert">{aviso}</p>}
-        </section>
-
-        <section className="at-trazer__card" aria-label="Passo 2: o que a IA devolveu">
-          <div className="at-trazer__passo"><span className="at-trazer__bola">2</span><b>Traga o que a IA devolveu</b></div>
-          <CampoFalado rotulo="Nome da obra" obs="(como você quer chamar o seu sistema)" valor={nome} onChange={setNome} placeholder="Ex.: Agenda da Barbearia do Zé" />
-          <div className="at-trazer__dois">
-            <button type="button" className={`at-trazer__caixa at-trazer__caixa--zip ${recebido ? '' : 'at-trazer__caixa--vazia'}`} onClick={escolherZip} disabled={ocupado} aria-label="prototipo-atlas.zip: escolher arquivo">
-              <Icone nome="caixa" tamanho={22} />
-              <span className="at-trazer__caixa-txt">
-                <b>{zip?.nome ?? 'prototipo-atlas.zip'}</b>
-                <span>{ocupado ? 'Conferindo com cuidado…' : recebido && zip ? `recebido · ${MB(zip.tamanho)}` : pendente && zip ? `conferido · falta o nome da obra` : 'Escolher o arquivo .zip'}</span>
-              </span>
-            </button>
-            <div className={`at-trazer__caixa ${link ? '' : 'at-trazer__caixa--vazia'}`}>
-              <Icone nome="celular" tamanho={22} />
-              <span className="at-trazer__caixa-txt">
-                <b>{link ? linkCurto(link) : 'Link do protótipo no ar'}</b>
-                <span>{link ? 'anotado' : 'Cole o link abaixo'}</span>
-              </span>
-            </div>
-          </div>
-          <form className="at-trazer__link" onSubmit={(e) => { e.preventDefault(); anotarLink() }}>
-            <CampoFalado rotulo="Link do protótipo" obs="(o endereço que a IA te mandou)" valor={linkTxt} onChange={setLinkTxt} placeholder="agenda-ze.lovable.app" />
-            <Botao type="submit" variante="secundario">Anotar link</Botao>
-          </form>
-          {avisoZip && !erro && <p className="at-trazer__aviso" role="status">{avisoZip}</p>}
-          {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
-        </section>
-
-        <div className="at-trazer__rodape">
-          <Botao variante="secundario" onClick={onVoltar}>← Voltar</Botao>
-          <Botao disabled={ocupado || !(recebido || (pendente && nome.trim()))} onClick={() => { void seguir() }}>Abrir no Atlas e ajustar →</Botao>
+  // Luiz (12/12/2026): um passo por tela. Passo 1: o recado para a outra IA. Passo 2: o arquivo que ela devolveu.
+  if (passo === 1) {
+    return (
+      <div className="at-trazer at-trazer--centro">
+        <button type="button" className="at-trazer__voltar" onClick={onVoltar}>← Voltar</button>
+        <span className="at-trazer__rotulo">JÁ TENHO UM PROTÓTIPO · 1 DE 2</span>
+        <h1>Peça o protótipo para a IA que fez</h1>
+        <p className="at-trazer__sub">Copie o recado e cole na conversa onde você fez o protótipo (Claude, ChatGPT, Codex, Lovable ou qualquer outra). Ela devolve um arquivo .zip.</p>
+        <button type="button" className="at-trazer__copiar" onClick={copiar}>
+          <Icone nome={copiado ? 'check' : 'clipe'} tamanho={18} />{copiado ? 'Copiado' : 'Copiar o recado'}
+        </button>
+        {copiado && <p className="at-trazer__aviso" role="status">Recado copiado. Cole na conversa da outra IA e volte aqui com o arquivo.</p>}
+        {aviso && <p className="at-nova__erro" role="alert">{aviso}</p>}
+        <button type="button" className="at-trazer__sublink" aria-expanded={verRecado} onClick={() => setVerRecado((v) => !v)}>{verRecado ? 'Esconder o recado' : 'Ver o que o recado diz'}</button>
+        {verRecado && <pre className="at-trazer__recado" tabIndex={0} aria-label="Recado para a outra IA">{RECADO}</pre>}
+        <div className="at-trazer__rodape-centro">
+          <button type="button" className="at-trazer__sublink at-trazer__sublink--forte" onClick={() => { setPasso(2); setAviso('') }}>Já tenho o arquivo .zip →</button>
         </div>
       </div>
+    )
+  }
 
-      <aside className="at-trazer__lado" aria-label="Passo 3: o Atlas conferiu">
-        <div className="at-trazer__passo"><span className="at-trazer__bola">3</span><b>{recebido ? 'O Atlas conferiu o que chegou' : 'O Atlas confere o que chegou'}</b></div>
-        {recebido ? (
+  return (
+    <div className="at-trazer at-trazer--centro">
+      <button type="button" className="at-trazer__voltar" onClick={() => { setPasso(1); setErro('') }}>← Voltar</button>
+      <span className="at-trazer__rotulo">JÁ TENHO UM PROTÓTIPO · 2 DE 2</span>
+      <h1>Traga o arquivo que a IA devolveu</h1>
+      <button type="button" className={`at-trazer__solta${zip ? ' at-trazer__solta--ok' : ''}`} onClick={escolherZip} disabled={ocupado} aria-label="prototipo-atlas.zip: escolher arquivo">
+        <span className="at-trazer__solta-ic"><Icone nome={recebido || pendente ? 'check' : 'caixa'} tamanho={26} /></span>
+        <b>{zip?.nome ?? 'Escolher o arquivo .zip'}</b>
+        <span>{ocupado ? 'Conferindo com cuidado…' : recebido && zip ? `recebido · ${MB(zip.tamanho)}` : pendente && zip ? 'conferido · falta o nome da obra' : 'O arquivo prototipo-atlas.zip que a IA te mandou'}</span>
+      </button>
+      <div className="at-trazer__campo">
+        <CampoFalado rotulo="Nome da obra" obs="(como você quer chamar o seu sistema)" valor={nome} onChange={setNome} placeholder="Ex.: Agenda da Barbearia do Zé" />
+      </div>
+      {avisoZip && !erro && <p className="at-trazer__aviso" role="status">{avisoZip}</p>}
+      {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
+
+      {recebido && (
+        <section className="at-trazer__conferido" aria-label="O Atlas conferiu o que chegou">
+          <b>O Atlas conferiu o que chegou</b>
           <ul className="at-trazer__checks" aria-label="O que chegou">
             {conferencia.map((c) => (
               <li key={c.id} className="at-trazer__check">
@@ -180,22 +170,30 @@ export function TrazerPrototipo({ obras, importar, onVoltar, onConcluir }: Props
               </li>
             ))}
           </ul>
-        ) : (
-          <>
-            <span className="at-trazer__vazio">Assim que o .zip chegar, eu confiro aqui o que veio e o que falta. O que faltar, o Claude completa no mesmo estilo. O .zip precisa ter:</span>
-            <ul className="at-trazer__checks" aria-label="O que o .zip deve ter">
-              {LISTA_VERIFICACAO.map((i) => (
-                <li key={i.id} className="at-trazer__check"><div><b>{i.nome}{i.obrigatorio ? '' : ' (opcional)'}</b><span>{i.desc}</span></div></li>
-              ))}
-            </ul>
-          </>
-        )}
-        <div className="at-trazer__guardado">
-          {recebido
-            ? <>Tudo foi guardado na pasta da obra: <b>Atlas\Obras\{recebido.pasta}</b>. Você não precisa mexer nela.</>
-            : <>O que chegar fica guardado na pasta da obra, dentro de <b>Atlas\Obras</b>. Você não precisa mexer nela.</>}
-        </div>
-      </aside>
+          <div className="at-trazer__guardado">Tudo foi guardado na pasta da obra: <b>Atlas\Obras\{recebido.pasta}</b>. Você não precisa mexer nela.</div>
+        </section>
+      )}
+
+      <Botao disabled={ocupado || !(recebido || (pendente && nome.trim()))} onClick={() => { void seguir() }}>Abrir no Atlas e ajustar →</Botao>
+      {!recebido && <p className="at-trazer__sub">O Atlas confere o que chegou e completa o que faltar, no mesmo estilo.</p>}
+
+      {link
+        ? <p className="at-trazer__aviso" role="status">Link anotado: <b>{linkCurto(link)}</b></p>
+        : <button type="button" className="at-trazer__sublink" aria-expanded={verLink} onClick={() => setVerLink((v) => !v)}>Tem também o link do protótipo no ar? <b>Colar o link</b></button>}
+      {verLink && !link && (
+        <form className="at-trazer__link" onSubmit={(e) => { e.preventDefault(); anotarLink() }}>
+          <CampoFalado rotulo="Link do protótipo" obs="(o endereço que a IA te mandou)" valor={linkTxt} onChange={setLinkTxt} placeholder="agenda-ze.lovable.app" />
+          <Botao type="submit" variante="secundario">Anotar link</Botao>
+        </form>
+      )}
+      {!recebido && <button type="button" className="at-trazer__sublink" aria-expanded={verLista} onClick={() => setVerLista((v) => !v)}>{verLista ? 'Esconder a lista' : 'Ver o que o arquivo precisa ter'}</button>}
+      {verLista && !recebido && (
+        <ul className="at-trazer__checks at-trazer__checks--lista" aria-label="O que o .zip deve ter">
+          {LISTA_VERIFICACAO.map((i) => (
+            <li key={i.id} className="at-trazer__check"><div><b>{i.nome}{i.obrigatorio ? '' : ' (opcional)'}</b><span>{i.desc}</span></div></li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

@@ -1,27 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { PonteObras } from './ponte-obras'
 import type { EtapaObra } from './fase-obra'
 import { ETAPAS_CASA } from './obras-dados'
 import { PredioSubindo } from './PredioSubindo'
+import { Icone, type NomeIcone } from '../ui'
 import './obras.css'
 
 /** Obra começada, como o "Continuar" entrega ao app: a pasta, o nome para mostrar e a etapa em que parou. */
 export type ObraParaContinuar = { pasta: string; nome: string; etapa: EtapaObra }
 
+/** Como a pessoa quer contar a ideia: falando (o microfone já liga), escrevendo ou olhando o roteiro antes. */
+export type ModoComecar = 'falar' | 'escrever' | 'roteiro'
+
 interface Props {
   obras: PonteObras
   /** Não usado aqui desde o Canteiro (Milestone 37); mantido para quem ainda passa. */
   painel?: { ler(pasta: string): Promise<{ pct: number }> }
-  /** As obras já começadas estão no Canteiro de obras (Milestone 37): leva para lá. */
+  /** Leva ao Canteiro de obras (depois de receber uma obra de outra pessoa). */
   onVerCanteiro?: () => void
   /** Primeiro nome do dono, só para cumprimentar. */
   nome?: string
-  /** "Começar do zero" (ou uma ideia): vai para a nova obra, com o nome da ideia se houver. */
-  onComecar: (ideia?: string) => void
-  /** "Já tenho um protótipo": encaminha ao F06c (milestone 15). */
+  /** A pessoa vai contar a ideia: abre a etapa da ideia já no modo escolhido. */
+  onComecar: (modo: ModoComecar) => void
+  /** "Um protótipo": encaminha ao F06c (milestone 15). */
   onTrazer: () => void
-  /** "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas. */
+  /** "Um sistema" (29/11/2026): traz um sistema feito fora do Atlas. */
   onTrazerSistema?: () => void
+  /** "Uma planilha": o Atlas transforma a planilha em sistema. */
+  onPlanilha?: () => void
 }
 
 /** O que dizer quando o arquivo recebido não serve (códigos de app/adaptadores/transferir-obra.cjs). */
@@ -33,19 +39,14 @@ const ERROS_RECEBER: Record<string, string> = {
   'grande-demais': 'Essa obra é grande demais para abrir. Peça para a pessoa tirar os arquivos muito pesados e mandar de novo.',
 }
 
-/** F05: minhas obras (prototipo/F05Obras). O primeiro passo vem no topo, com o prédio subindo ao lado; a analogia da casa logo
- *  abaixo. Diferente do protótipo por decisão do Luiz (22/11/2026): sem a seção "Ideias para barbearias" (PLAN, Milestone 13). */
-export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistema, onVerCanteiro }: Props) {
-  const [feitas, setFeitas] = useState<string[]>([])
+/** F05: obra nova. Luiz (12/12/2026): o primeiro contato tinha botões e etapas demais. Agora é uma pergunta só, com o microfone
+ *  grande pulsando; quem já tem algo pronto e a comparação com a casa ficam atrás de links discretos (PLAN, Milestone 155).
+ *  Diferente do protótipo F05Obras por essa decisão; o desenho aprovado está em docs/prototipos/obra-nova. */
+export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistema, onPlanilha, onVerCanteiro }: Props) {
+  const [parte, setParte] = useState<'pergunta' | 'tenho' | 'como'>('pergunta')
   const [aviso, setAviso] = useState('')
   const [recebida, setRecebida] = useState<string | null>(null)
   const [erroReceber, setErroReceber] = useState('')
-  useEffect(() => {
-    let vivo = true
-    void obras.listar().catch(() => [] as string[]).then((l) => { if (vivo) setFeitas(l) })
-    return () => { vivo = false }
-  }, [obras])
-  const primeira = feitas.length === 0
 
   const abrir = () => {
     setAviso('')
@@ -56,73 +57,100 @@ export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistem
     setRecebida(null); setErroReceber('')
     try {
       const r = await obras.receber?.()
-      if (r) { setRecebida(r.nome); setFeitas((l) => [...l, r.pasta]) }
+      if (r) setRecebida(r.nome)
     } catch (e) {
       const cod = e instanceof Error ? e.message : ''
       setErroReceber(Object.entries(ERROS_RECEBER).find(([k]) => cod.includes(k))?.[1] ?? 'Não deu para abrir esse arquivo. Peça para a pessoa salvar de novo e mandar outra vez.')
     }
   }
 
-  return (
-    <div className="at-obras">
-      <header className="at-obras__cab">
+  if (parte === 'tenho') {
+    const opcoes: { icone: NomeIcone; nome: string; de: string; ir: () => void }[] = [
+      { icone: 'celular', nome: 'Um protótipo', de: 'Telas feitas no Claude, ChatGPT, Lovable ou outra IA', ir: onTrazer },
+      ...(onTrazerSistema ? [{ icone: 'pasta' as NomeIcone, nome: 'Um sistema', de: 'Já existe e você quer continuar ou melhorar', ir: onTrazerSistema }] : []),
+      ...(onPlanilha ? [{ icone: 'lista' as NomeIcone, nome: 'Uma planilha', de: 'O Atlas transforma a planilha em sistema', ir: onPlanilha }] : []),
+      ...(obras.receber ? [{ icone: 'caixa' as NomeIcone, nome: 'Uma obra que me mandaram', de: 'O arquivo .atlas que outra pessoa salvou para você', ir: () => { void receber() } }] : []),
+    ]
+    return (
+      <div className="at-obras at-obras--centro">
+        <button type="button" className="at-obras__voltar" onClick={() => { setParte('pergunta'); setErroReceber(''); setRecebida(null) }}>← Voltar</button>
         <span className="at-obras__rotulo">NOVA OBRA</span>
-        <h1>Tudo pronto, {nome}. Agora vamos construir.</h1>
-      </header>
-
-      <div className="at-obras__topo">
-        <section className="at-obras__primeira" aria-label={primeira ? 'Comece a sua primeira obra' : 'Comece outra obra'}>
-          <span className="at-obras__rotulo at-obras__rotulo--lime">{primeira ? 'PRIMEIRO PASSO: O PROJETO' : 'UMA NOVA OBRA'}</span>
-          <h2>{primeira ? 'Comece a sua primeira obra' : 'Comece outra obra'}</h2>
-          <p>Conte, com as suas palavras, o que a sua barbearia precisa. O Claude desenha as telas junto com você. Nada é construído antes de você aprovar.</p>
-          {!primeira && (
-            <p className="at-obras__feitas">
-              Você já tem {feitas.length === 1 ? '1 obra' : `${feitas.length} obras`} no Canteiro.{' '}
-              {onVerCanteiro && <button type="button" className="at-obras__link" onClick={onVerCanteiro}>Ver o Canteiro de obras</button>}
-            </p>
-          )}
-          <div className="at-obras__acoes">
-            <button type="button" className="at-obras__acao at-obras__acao--principal" onClick={() => onComecar()}>Começar do zero →</button>
-            <button type="button" className="at-obras__acao" onClick={onTrazer}>Já tenho um protótipo</button>
-            {onTrazerSistema && <button type="button" className="at-obras__acao" onClick={onTrazerSistema}>Já tenho um sistema</button>}
-            {obras.receber && <button type="button" className="at-obras__acao" onClick={() => { void receber() }}>Receber de outra pessoa</button>}
-          </div>
-          {recebida && (
-            <p className="at-obras__aviso" role="status" aria-label="Obra recebida">
-              <b>{recebida} chegou.</b> Ela já está no Canteiro, do jeito que a pessoa deixou. É só continuar de onde ela parou.{' '}
-              {onVerCanteiro && <button type="button" className="at-obras__link" onClick={onVerCanteiro}>Abrir no Canteiro</button>}
-            </p>
-          )}
-          {erroReceber && <p className="at-obras__aviso" role="alert">{erroReceber}</p>}
-          <span className="at-obras__pasta">
-            Cada obra vira um sistema separado, com o seu próprio endereço. Todas ficam guardadas na pasta <b>Atlas\Obras</b>, no seu computador.{' '}
-            <button type="button" className="at-obras__link" onClick={abrir}>Abrir a pasta</button>
-          </span>
-          {aviso && <p className="at-obras__aviso" role="status">{aviso}</p>}
-        </section>
-        <figure className="at-obras__predio">
-          <PredioSubindo />
-          <figcaption><b>Este prédio é o seu sistema.</b> Cada andar é uma etapa pronta e conferida. Durante a obra, você vê o seu prédio subir aqui no Atlas.</figcaption>
-        </figure>
-      </div>
-
-      <section className="at-obras__casa" aria-label="Fazer um sistema é igual construir uma casa">
-        <div className="at-obras__casa-cab">
-          <h2>Fazer um sistema é igual construir uma casa.</h2>
-          <span>Por isso aqui a gente chama de <b>obra</b>. Veja como é parecido:</span>
-        </div>
-        <ol className="at-obras__etapas">
-          {ETAPAS_CASA.map((e) => (
-            <li key={e.n} className="at-obras__etapa">
-              <div className="at-obras__etapa-cab"><span className="at-obras__bola">{e.n}</span><b>{e.nome}</b></div>
-              <div><span className="at-obras__mini">NUMA CASA</span><span className="at-obras__etapa-txt at-obras__etapa-txt--mute">{e.casa}</span></div>
-              <hr />
-              <div><span className="at-obras__mini at-obras__mini--lime">NO ATLAS</span><span className="at-obras__etapa-txt">{e.atlas}</span></div>
-            </li>
+        <h1>O que você já tem?</h1>
+        <p className="at-obras__sub">O Atlas continua de onde você parou.</p>
+        <div className="at-obras__opcoes">
+          {opcoes.map((o) => (
+            <button key={o.nome} type="button" className="at-obras__opcao" onClick={o.ir}>
+              <span className="at-obras__opcao-ic"><Icone nome={o.icone} tamanho={22} /></span>
+              <span className="at-obras__opcao-txt"><b>{o.nome}</b><span>{o.de}</span></span>
+              <Icone nome="seta" tamanho={18} />
+            </button>
           ))}
-        </ol>
-        <span className="at-obras__nota">Quem trabalha na obra é o <b>Claude</b>: um constrói, outro confere, outro fiscaliza. Você só decide e acompanha.</span>
-      </section>
+        </div>
+        {recebida && (
+          <p className="at-obras__aviso" role="status" aria-label="Obra recebida">
+            <b>{recebida} chegou.</b> Ela já está no Canteiro, do jeito que a pessoa deixou. É só continuar de onde ela parou.{' '}
+            {onVerCanteiro && <button type="button" className="at-obras__link" onClick={onVerCanteiro}>Abrir no Canteiro</button>}
+          </p>
+        )}
+        {erroReceber && <p className="at-obras__aviso" role="alert">{erroReceber}</p>}
+      </div>
+    )
+  }
+
+  if (parte === 'como') {
+    return (
+      <div className="at-obras">
+        <button type="button" className="at-obras__voltar" onClick={() => setParte('pergunta')}>← Contar a minha ideia</button>
+        <header className="at-obras__cab">
+          <span className="at-obras__rotulo">COMO FUNCIONA</span>
+          <h1>Fazer um sistema é igual construir uma casa.</h1>
+          <span className="at-obras__sub">Por isso aqui a gente chama de <b>obra</b>. Veja como é parecido:</span>
+        </header>
+        <section className="at-obras__casa" aria-label="Fazer um sistema é igual construir uma casa">
+          <ol className="at-obras__etapas">
+            {ETAPAS_CASA.map((e) => (
+              <li key={e.n} className="at-obras__etapa">
+                <div className="at-obras__etapa-cab"><span className="at-obras__bola">{e.n}</span><b>{e.nome}</b></div>
+                <div><span className="at-obras__mini">NUMA CASA</span><span className="at-obras__etapa-txt at-obras__etapa-txt--mute">{e.casa}</span></div>
+                <hr />
+                <div><span className="at-obras__mini at-obras__mini--lime">NO ATLAS</span><span className="at-obras__etapa-txt">{e.atlas}</span></div>
+              </li>
+            ))}
+          </ol>
+          <span className="at-obras__nota">Quem trabalha na obra é o <b>Claude</b>: um constrói, outro confere, outro fiscaliza. Você só decide e acompanha.</span>
+        </section>
+        <div className="at-obras__topo">
+          <figure className="at-obras__predio">
+            <PredioSubindo />
+            <figcaption><b>Este prédio é o seu sistema.</b> Cada andar é uma etapa pronta e conferida. Durante a obra, você vê o seu prédio subir aqui no Atlas.</figcaption>
+          </figure>
+          <section className="at-obras__primeira" aria-label="Onde as obras ficam">
+            <span className="at-obras__pasta">
+              Cada obra vira um sistema separado, com o seu próprio endereço. Todas ficam guardadas na pasta <b>Atlas\Obras</b>, no seu computador.{' '}
+              <button type="button" className="at-obras__link" onClick={abrir}>Abrir a pasta</button>
+            </span>
+            {aviso && <p className="at-obras__aviso" role="status">{aviso}</p>}
+          </section>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="at-obras at-obras--centro">
+      <span className="at-obras__rotulo">NOVA OBRA</span>
+      <h1>O que você quer construir, {nome}?</h1>
+      <button type="button" className="at-obras__mic at-obras__mic--pulsa" aria-label="Começar a falar" onClick={() => onComecar('falar')}>
+        <Icone nome="microfone" tamanho={64} />
+      </button>
+      <b className="at-obras__chamada">Toque no microfone e conte a sua ideia</b>
+      <p className="at-obras__sub">Pode falar o tempo que quiser, na ordem que quiser. O Atlas desenha as telas com você e nada é construído antes de você aprovar.</p>
+      <button type="button" className="at-obras__sublink" onClick={() => onComecar('escrever')}>Prefiro escrever</button>
+      <nav className="at-obras__rodape" aria-label="Outros caminhos">
+        <button type="button" className="at-obras__sublink" onClick={() => onComecar('roteiro')}>Não sabe o que falar? <b>Ver o roteiro</b></button>
+        <button type="button" className="at-obras__sublink" onClick={() => setParte('tenho')}>Já tem algo pronto? <b>Trazer protótipo, sistema ou planilha</b></button>
+        <button type="button" className="at-obras__sublink" onClick={() => setParte('como')}>Como funciona? (1 minuto)</button>
+      </nav>
     </div>
   )
 }

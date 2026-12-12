@@ -21,17 +21,17 @@ const abrir = (retomar: PonteRetomar, ponte = ativado(), painel = criarPainelFix
 test('ativado com obra em andamento: o Atlas abre em Retomar (F12), não em Minhas obras', async () => {
   abrir(criarRetomarFixture(parada))
   expect(await screen.findByRole('button', { name: 'Continuar obra' })).toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: /Tudo pronto/ })).toBeNull()
+  expect(screen.queryByRole('heading', { name: /O que você quer construir/ })).toBeNull()
 })
 
 test('ativado sem obra em andamento: abre em Minhas obras (F05)', async () => {
   abrir(criarRetomarFixture(null))
-  expect(await screen.findByRole('heading', { name: /Tudo pronto, Zé/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /O que você quer construir, Zé\?/ })).toBeInTheDocument()
 })
 
 test('--tela=F12 sem obra em andamento cai em Minhas obras (nada para retomar)', async () => {
   abrir(criarRetomarFixture(null), ativado(['--tela=F12']))
-  expect(await screen.findByRole('heading', { name: /Tudo pronto, Zé/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /O que você quer construir, Zé\?/ })).toBeInTheDocument()
 })
 
 test('não ativado: ativação primeiro, mesmo com obra em andamento', async () => {
@@ -65,7 +65,7 @@ test('"Agora não" vai a Minhas obras sem religar nada', async () => {
   const retomar = criarRetomarFixture(parada)
   abrir(retomar)
   await userEvent.click(await screen.findByRole('button', { name: 'Agora não' }))
-  expect(await screen.findByRole('heading', { name: /Tudo pronto, Zé/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /O que você quer construir, Zé\?/ })).toBeInTheDocument()
   expect(retomar.chamadas.some((c) => c.startsWith('continuar'))).toBe(false)
 })
 

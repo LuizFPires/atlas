@@ -1,3 +1,5 @@
+// Luiz, 12/12/2026: a tela de obra nova virou uma pergunta só (fidelidade-obra-nova.test.ts, PLAN Milestone 155). Os textos do F05
+// continuam valendo em "Como funciona?" (a casa em 5 etapas); os botões "Começar do zero" e "Já tenho um protótipo" saíram.
 // Fidelidade com os protótipos F05Obras e F06NovaObra: os textos que o cliente lê são os mesmos das telas desenhadas.
 // Diferenças conscientes: o app usa ícone SVG no lugar de "✓"/"+" e não desenha a onda do áudio nem o contador "0:42".
 import f05 from '../../prototipo/F05Obras.dc.html?raw'

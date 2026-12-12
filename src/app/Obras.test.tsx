@@ -1,94 +1,118 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Obras } from './Obras'
 import { criarObrasFixture, type ObrasFixture } from './ponte-obras'
 
-const montar = (o: ObrasFixture = criarObrasFixture()) => {
-  const onComecar = vi.fn()
-  const onTrazer = vi.fn()
-  render(<TemaProvider><Obras obras={o} onComecar={onComecar} onTrazer={onTrazer} /></TemaProvider>)
+const montar = (o: ObrasFixture = criarObrasFixture(), extra: Partial<Parameters<typeof Obras>[0]> = {}) => {
+  const onComecar = vi.fn(), onTrazer = vi.fn()
+  render(<TemaProvider><Obras obras={o} onComecar={onComecar} onTrazer={onTrazer} {...extra} /></TemaProvider>)
   return { o, onComecar, onTrazer }
 }
+const clicar = (n: string | RegExp) => userEvent.click(screen.getByRole('button', { name: n }))
 
-test('mostra a analogia da casa em cinco etapas, sem a seção de ideias (pedido do Luiz, 22/11/2026)', () => {
-  montar()
-  expect(screen.getByRole('heading', { name: 'Tudo pronto, Zé. Agora vamos construir.' })).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Fazer um sistema é igual construir uma casa.' })).toBeInTheDocument()
-  expect(screen.getAllByText('NUMA CASA')).toHaveLength(5)
-  expect(screen.getAllByText('NO ATLAS')).toHaveLength(5)
-  expect(screen.queryByText(/IDEIAS PARA BARBEARIAS/)).toBeNull()
-  for (const n of ['Agenda online', 'Fidelidade', 'Caixa do dia', 'Estoque']) expect(screen.queryByText(n)).toBeNull()
+// Luiz (12/12/2026): o primeiro contato com o Atlas tinha botões e etapas demais ("gera mais dúvida do que direcionamento").
+// A tela virou uma pergunta só, com o microfone grande pulsando; o resto ficou atrás de três links discretos.
+describe('obra nova: uma pergunta só', () => {
+  test('a tela é a pergunta, o microfone grande pulsando e "Prefiro escrever"; nada de cartões, prédio ou 5 etapas', () => {
+    montar()
+    expect(screen.getByRole('heading', { level: 1, name: 'O que você quer construir, Zé?' })).toBeInTheDocument()
+    const mic = screen.getByRole('button', { name: 'Começar a falar' })
+    expect(mic.className).toContain('at-obras__mic--pulsa')
+    expect(screen.getByText('Toque no microfone e conte a sua ideia')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Prefiro escrever' })).toBeInTheDocument()
+    expect(screen.queryByText('NUMA CASA')).toBeNull()
+    expect(screen.queryByRole('img', { name: /prédio subindo/ })).toBeNull()
+    for (const antigo of ['Começar do zero →', 'Já tenho um protótipo', 'Já tenho um sistema', 'Abrir a pasta']) expect(screen.queryByRole('button', { name: antigo })).toBeNull()
+  })
+
+  test('tocar no microfone já começa a ouvir a ideia; "Prefiro escrever" abre a ideia para escrever', async () => {
+    const { onComecar } = montar()
+    await clicar('Começar a falar')
+    expect(onComecar).toHaveBeenLastCalledWith('falar')
+    await clicar('Prefiro escrever')
+    expect(onComecar).toHaveBeenLastCalledWith('escrever')
+  })
+
+  test('"Ver o roteiro" abre a ideia com o roteiro à vista, sem começar a gravar', async () => {
+    const { onComecar } = montar()
+    await clicar(/Ver o roteiro/)
+    expect(onComecar).toHaveBeenLastCalledWith('roteiro')
+  })
+
+  test('só três links no rodapé: o roteiro, o que já tem pronto e como funciona', () => {
+    montar()
+    const rodape = screen.getByRole('navigation', { name: 'Outros caminhos' })
+    expect(within(rodape).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Não sabe o que falar? Ver o roteiro', 'Já tem algo pronto? Trazer protótipo, sistema ou planilha', 'Como funciona? (1 minuto)',
+    ])
+  })
 })
 
-test('o primeiro passo vem antes de tudo, com o prédio subindo ao lado e a analogia logo abaixo', async () => {
-  montar()
-  const primeira = await screen.findByRole('region', { name: 'Comece a sua primeira obra' })
-  const casa = screen.getByRole('region', { name: 'Fazer um sistema é igual construir uma casa' })
-  expect(primeira.compareDocumentPosition(casa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  const predio = screen.getByRole('img', { name: /prédio subindo/ })
-  expect(primeira.parentElement).toContainElement(predio)
-  expect(screen.getByText('Este prédio é o seu sistema.')).toBeInTheDocument()
+describe('já tem algo pronto: uma tela só para protótipo, sistema e planilha', () => {
+  test('o mesmo link abre "O que você já tem?" com as opções que este computador oferece', async () => {
+    const onTrazerSistema = vi.fn(), onPlanilha = vi.fn()
+    const { onTrazer } = montar(criarObrasFixture(), { onTrazerSistema, onPlanilha })
+    await clicar(/Já tem algo pronto/)
+    expect(screen.getByRole('heading', { level: 1, name: 'O que você já tem?' })).toBeInTheDocument()
+    expect(screen.getByText('O Atlas continua de onde você parou.')).toBeInTheDocument()
+    await clicar(/^Um protótipo/)
+    expect(onTrazer).toHaveBeenCalledTimes(1)
+    await clicar(/^Um sistema/)
+    expect(onTrazerSistema).toHaveBeenCalledTimes(1)
+    await clicar(/^Uma planilha/)
+    expect(onPlanilha).toHaveBeenCalledTimes(1)
+  })
+
+  test('sem sistema, planilha ou recebimento ligados, só o protótipo aparece; Voltar volta à pergunta', async () => {
+    montar()
+    await clicar(/Já tem algo pronto/)
+    expect(screen.queryByRole('button', { name: /^Um sistema/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Uma planilha/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Uma obra que me mandaram/ })).toBeNull()
+    await clicar('← Voltar')
+    expect(screen.getByRole('heading', { name: 'O que você quer construir, Zé?' })).toBeInTheDocument()
+  })
+
+  // Luiz (03/12/2026): o Elias recebe a obra que o Luiz mandou e continua no Atlas dele.
+  test('"Uma obra que me mandaram" traz a obra e avisa que ela está no Canteiro', async () => {
+    const o = { ...criarObrasFixture(), receber: vi.fn(async () => ({ pasta: 'academia-do-ze', nome: 'Academia do Zé', arquivos: 12 })) }
+    const onVerCanteiro = vi.fn()
+    montar(o, { onVerCanteiro })
+    await clicar(/Já tem algo pronto/)
+    await clicar(/^Uma obra que me mandaram/)
+    expect(o.receber).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('status', { name: 'Obra recebida' })).toHaveTextContent('Academia do Zé chegou')
+    await clicar('Abrir no Canteiro')
+    expect(onVerCanteiro).toHaveBeenCalledTimes(1)
+  })
+
+  test('arquivo que não é de obra do Atlas: explica em palavras simples', async () => {
+    const o = { ...criarObrasFixture(), receber: vi.fn(async () => { throw new Error('pacote-invalido') }) }
+    montar(o)
+    await clicar(/Já tem algo pronto/)
+    await clicar(/^Uma obra que me mandaram/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/não é uma obra do Atlas/)
+  })
 })
 
-test('primeira obra vazia tem um único botão principal claro', async () => {
-  const { onComecar } = montar()
-  expect(await screen.findByRole('heading', { name: 'Comece a sua primeira obra' })).toBeInTheDocument()
-  const principal = screen.getByRole('button', { name: 'Começar do zero →' })
-  expect(principal.className).toContain('--principal')
-  expect(document.querySelectorAll('.at-obras__acao--principal')).toHaveLength(1)
-  await userEvent.click(principal)
-  expect(onComecar).toHaveBeenCalledWith()
-})
+describe('como funciona: a comparação com a casa fica a um toque', () => {
+  test('mostra a casa em cinco etapas, o prédio e onde as obras ficam guardadas', async () => {
+    const { o } = montar()
+    await clicar(/Como funciona/)
+    expect(screen.getByRole('heading', { level: 1, name: 'Fazer um sistema é igual construir uma casa.' })).toBeInTheDocument()
+    expect(screen.getAllByText('NUMA CASA')).toHaveLength(5)
+    expect(screen.getAllByText('NO ATLAS')).toHaveLength(5)
+    expect(screen.getByRole('img', { name: /prédio subindo/ })).toBeInTheDocument()
+    expect(screen.queryByText(/IDEIAS PARA BARBEARIAS/)).toBeNull()
+    await clicar('Abrir a pasta')
+    expect(o.aberturas).toBe(1)
+  })
 
-test('"Já tenho um protótipo" encaminha ao fluxo de trazer', async () => {
-  const { onTrazer } = montar()
-  await userEvent.click(screen.getByRole('button', { name: 'Já tenho um protótipo' }))
-  expect(onTrazer).toHaveBeenCalledTimes(1)
-})
-
-test('com obras já começadas, oferece outra obra', async () => {
-  montar(criarObrasFixture('Zé', ['agenda-online']))
-  expect(await screen.findByRole('heading', { name: 'Comece outra obra' })).toBeInTheDocument()
-  expect(screen.getByText(/Você já tem 1 obra no Canteiro/)).toBeInTheDocument()
-})
-
-test('"Abrir a pasta" pede para abrir a pasta das obras', async () => {
-  const { o } = montar()
-  await userEvent.click(screen.getByRole('button', { name: 'Abrir a pasta' }))
-  expect(o.aberturas).toBe(1)
-})
-
-// Milestone 37 (23/11/2026): os cartões das obras saíram daqui e foram para o Canteiro de obras (Canteiro.test.tsx).
-test('com obras já começadas, leva ao Canteiro de obras', async () => {
-  const onVerCanteiro = vi.fn()
-  render(<TemaProvider><Obras obras={criarObrasFixture('Zé', ['agenda-online', 'loja'])} onComecar={() => {}} onTrazer={() => {}} onVerCanteiro={onVerCanteiro} /></TemaProvider>)
-  expect(await screen.findByText(/Você já tem 2 obras no Canteiro/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Ver o Canteiro de obras' }))
-  expect(onVerCanteiro).toHaveBeenCalled()
-})
-
-// Luiz (03/12/2026): o Elias recebe a obra que o Luiz mandou e continua no Atlas dele.
-test('"Receber de outra pessoa" traz a obra e avisa que ela está no Canteiro', async () => {
-  const o = { ...criarObrasFixture(), receber: vi.fn(async () => ({ pasta: 'academia-do-ze', nome: 'Academia do Zé', arquivos: 12 })) }
-  const onVerCanteiro = vi.fn()
-  render(<TemaProvider><Obras obras={o} onComecar={vi.fn()} onTrazer={vi.fn()} onVerCanteiro={onVerCanteiro} /></TemaProvider>)
-  await userEvent.click(screen.getByRole('button', { name: 'Receber de outra pessoa' }))
-  expect(o.receber).toHaveBeenCalledTimes(1)
-  const aviso = await screen.findByRole('status', { name: 'Obra recebida' })
-  expect(aviso).toHaveTextContent('Academia do Zé chegou')
-  await userEvent.click(screen.getByRole('button', { name: 'Abrir no Canteiro' }))
-  expect(onVerCanteiro).toHaveBeenCalledTimes(1)
-})
-
-test('arquivo que não é de obra do Atlas: explica em palavras simples', async () => {
-  const o = { ...criarObrasFixture(), receber: vi.fn(async () => { throw new Error('pacote-invalido') }) }
-  render(<TemaProvider><Obras obras={o} onComecar={vi.fn()} onTrazer={vi.fn()} /></TemaProvider>)
-  await userEvent.click(screen.getByRole('button', { name: 'Receber de outra pessoa' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent(/não é uma obra do Atlas/)
-})
-
-test('sem a ponte de receber (navegador), o botão não aparece', () => {
-  montar()
-  expect(screen.queryByRole('button', { name: 'Receber de outra pessoa' })).toBeNull()
+  test('de lá, "Contar a minha ideia" volta para a pergunta', async () => {
+    montar()
+    await clicar(/Como funciona/)
+    await clicar('← Contar a minha ideia')
+    expect(screen.getByRole('button', { name: 'Começar a falar' })).toBeInTheDocument()
+  })
 })
