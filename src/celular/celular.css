@@ -463,3 +463,4 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-validade { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--soft); border: 1.5px solid var(--lime); }
 .cel-validade > b { font: 600 11px 'Geist Mono', monospace; letter-spacing: .12em; color: var(--lime-txt, var(--lime)); }
 .cel-validade > span { font-size: 14px; line-height: 1.5; color: var(--text); }
+.cel-noar { border-color: var(--lime); }

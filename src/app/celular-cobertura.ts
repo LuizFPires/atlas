@@ -84,6 +84,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:nuvem:escolher': { excecao: 'Escolher computador ou nuvem acontece na instalação, no computador, junto com a autorização do Claude (que é sempre no site da Anthropic, no computador do dono). É essa escolha que faz a obra andar pelo celular com o computador desligado.' },
   'atlas:nuvem:autorizarClaude': { excecao: 'Autorizar o Claude é sempre no site da Anthropic, no computador do dono (regra da Anthropic: o Atlas nunca faz o login do Claude por ninguém).' },
   'atlas:nuvem:obra': { mostra: 'nuvem (onde a obra está, minutos do GitHub e "voltando para o computador": o servidor manda ao celular)' },
+  'atlas:nuvem:liberarNoAr': { celular: ['chave_conta'] },
   'atlas:nuvem:jeito': { mostra: 'o celular troca direto no servidor do Atlas (Conta → Jeito de trabalhar), sem pedido ao computador; o computador fica sabendo na próxima conta dos minutos' },
   'atlas:nuvem:instalarApp': { excecao: 'Liberar o app do Atlas no GitHub é um clique na página do GitHub, feito uma vez na instalação, no computador.' },
   'atlas:revisao:estado': { mostra: 'momento.revisao' }, 'atlas:revisao:iniciar': { celular: ['revisao_geral'] }, 'atlas:revisao:consertar': { celular: ['revisao_geral'] }, 'atlas:revisao:dispensar': { celular: ['revisao_geral'] },

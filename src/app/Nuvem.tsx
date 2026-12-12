@@ -61,7 +61,11 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
     setErro('')
     if (escolha === 'nuvem' && claude !== 'feito') { setErro('Falta autorizar o Claude na nuvem. Toque em "Autorizar o Claude na nuvem" acima. Se preferir, escolha "Só com o computador ligado" e ligue a nuvem depois, em Conta.'); return }
     setSalvando(true)
-    try { await nuvem.escolher(escolha) } catch { /* sem a nuvem disponível: segue só com o computador */ }
+    try {
+      await nuvem.escolher(escolha)
+      // Luiz, 11/12/2026 20h22: a mesma autorização libera o colocar no ar pela nuvem (o passo 3 explica as chaves).
+      if (escolha === 'nuvem') await nuvem.liberarNoAr?.(true)
+    } catch { /* sem a nuvem disponível: segue só com o computador */ }
     setSalvando(false)
     onConcluir()
   }
@@ -93,7 +97,7 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
             <div role="radiogroup" aria-label="Onde a obra trabalha" className="at-nuv__opcoes">
               <button type="button" role="radio" aria-checked={escolha === 'nuvem'} disabled={!disponivel} className={`at-nuv__opc ${escolha === 'nuvem' ? 'at-nuv__opc--sel' : ''}`} onClick={() => setEscolha('nuvem')}>
                 <span className="at-nuv__radio" aria-hidden="true" />
-                <span className="at-nuv__opc-txt"><b>Computador ou nuvem <span className="at-nuv__tag">RECOMENDADO</span></b><span>Ligado, a obra anda no computador. Desligado, anda na nuvem do seu GitHub. Usa os minutos grátis do GitHub (cerca de 33 horas de obra por mês).</span></span>
+                <span className="at-nuv__opc-txt"><b>Computador ou nuvem <span className="at-nuv__tag">RECOMENDADO</span></b><span>Ligado, a obra anda no computador. Desligado, a nuvem do seu GitHub constrói, testa a ideia e coloca no ar. Usa os minutos grátis do GitHub (cerca de 33 horas de obra por mês).</span></span>
               </button>
               <button type="button" role="radio" aria-checked={escolha === 'computador'} className={`at-nuv__opc ${escolha === 'computador' ? 'at-nuv__opc--sel' : ''}`} onClick={() => setEscolha('computador')}>
                 <span className="at-nuv__radio" aria-hidden="true" />
@@ -108,7 +112,7 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
                 <span className="at-claude__rotulo">O QUE O ATLAS FAZ AGORA (≈ 1 MINUTO)</span>
                 {item('nuvem', 'Autorizar o Claude na nuvem', '1. Abre o site do Claude: você entra na sua conta e clica em Autorizar.', claude, 'Claude autorizado', () => { void autorizar() }, 'No navegador: entre na sua conta do Claude e clique em Autorizar. Depois volte aqui: o Atlas percebe sozinho.')}
                 {item('link', 'Liberar o Atlas no seu GitHub', '2. Abre o GitHub: deixe "All repositories" marcado e clique no botão verde Install. Assim cada obra nova já nasce liberada.', github, 'Atlas liberado no GitHub', () => { void liberar() }, 'Na página do GitHub: deixe "All repositories" marcado e clique no botão verde Install. Depois volte aqui: o Atlas confere sozinho.')}
-                {item('cadeado', 'Guardar a chave no cofre do GitHub', '3. Você não faz nada: o Atlas faz sozinho em cada obra. A chave não fica em arquivo nem com o Atlas.', 'parado', '')}
+                {item('cadeado', '3. Guardar as chaves no cofre do GitHub', 'Para você poder colocar o sistema no ar pelo celular, com o computador desligado, a nuvem precisa das chaves da sua Vercel (onde o site fica) e do seu Supabase (onde ficam os dados). Você não faz nada: o Atlas guarda essas chaves e a do Claude no cofre do seu GitHub, em cada obra. Elas nunca ficam em arquivo nem passam pelo servidor do Atlas.', 'parado', '')}
               </div>
             )}
             {erro && <p className="at-nuv__erro" role="alert">{erro}</p>}
@@ -121,6 +125,23 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
         </section>
       </div>
     </div>
+  )
+}
+
+/** Luiz, 11/12/2026 20h24 (texto aprovado): quem já usa a nuvem libera o colocar no ar com um toque. Aparece uma vez só. */
+export function AvisoNoArNuvem({ nuvem, onFechar }: { nuvem: PonteNuvem; onFechar: () => void }) {
+  const [indo, setIndo] = useState(false)
+  const responder = async (sim: boolean) => { setIndo(true); try { await nuvem.liberarNoAr?.(sim) } catch { /* tenta na próxima abertura */ } setIndo(false); onFechar() }
+  return (
+    <section className="at-nv-obra at-nv-noar" aria-label="A nuvem agora também coloca no ar">
+      <span className="at-pn__rotulo">NOVIDADE</span>
+      <b className="at-nv-noar__tit">A nuvem agora também coloca no ar</b>
+      <span className="at-nv-obra__txt">Para colocar o sistema no ar pelo celular, com o computador desligado, o Atlas precisa guardar as chaves da sua Vercel e do seu Supabase no cofre do seu GitHub. Elas nunca passam pelo servidor do Atlas.</span>
+      <div className="at-nv-noar__acoes">
+        <Botao onClick={() => void responder(true)} disabled={indo}>Liberar</Botao>
+        <Botao variante="secundario" onClick={() => void responder(false)} disabled={indo}>Agora não</Botao>
+      </div>
+    </section>
   )
 }
 

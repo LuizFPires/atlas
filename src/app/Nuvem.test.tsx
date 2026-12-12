@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
-import { OndeTrabalha } from './Nuvem'
+import { AvisoNoArNuvem, OndeTrabalha } from './Nuvem'
 import { criarNuvemFixture, nuvemIndisponivel, type PonteNuvem } from './ponte-nuvem'
 
 const montar = (nuvem: PonteNuvem = criarNuvemFixture()) => {
@@ -71,4 +71,38 @@ test('cada passo diz o que fazer na página que abre, enquanto o Atlas espera', 
   await userEvent.click(await screen.findByRole('button', { name: 'Liberar o Atlas no seu GitHub' }))
   expect(await screen.findByText('Na página do GitHub: deixe "All repositories" marcado e clique no botão verde Install. Depois volte aqui: o Atlas confere sozinho.')).toBeInTheDocument()
   soltarGithub()
+})
+
+// Luiz, 11/12/2026 20h22–20h24: a mesma autorização da instalação libera também o colocar no ar pela nuvem, e a tela explica
+// que as chaves da Vercel e do Supabase vão para o cofre do GitHub (nunca em arquivo, nunca no servidor do Atlas).
+test('instalação com a nuvem: o passo 3 explica as chaves do colocar no ar e Continuar libera o colocar no ar', async () => {
+  const nuvem = criarNuvemFixture({ claudeAutorizado: true })
+  const { onConcluir } = montar(nuvem)
+  expect(await screen.findByText('3. Guardar as chaves no cofre do GitHub')).toBeInTheDocument()
+  expect(screen.getByText(/precisa das chaves da sua Vercel \(onde o site fica\) e do seu Supabase \(onde ficam os dados\)/)).toBeInTheDocument()
+  expect(screen.getByText(/constrói, testa a ideia e coloca no ar/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await waitFor(() => expect(onConcluir).toHaveBeenCalled())
+  expect((await nuvem.config()).noar).toBe(true)
+})
+
+test('só com o computador: nada é liberado para a nuvem', async () => {
+  const nuvem = criarNuvemFixture()
+  const { onConcluir } = montar(nuvem)
+  await userEvent.click(await screen.findByRole('radio', { name: /Só com o computador ligado/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await waitFor(() => expect(onConcluir).toHaveBeenCalled())
+  expect((await nuvem.config()).noar).toBeUndefined()
+})
+
+test('quem já usa a nuvem: o aviso "A nuvem agora também coloca no ar" com Liberar e Agora não (um toque)', async () => {
+  const nuvem = criarNuvemFixture({ escolha: 'nuvem', ligada: true, claudeAutorizado: true })
+  const fechar = vi.fn()
+  render(<TemaProvider><AvisoNoArNuvem nuvem={nuvem} onFechar={fechar} /></TemaProvider>)
+  const aviso = screen.getByRole('region', { name: 'A nuvem agora também coloca no ar' })
+  expect(aviso).toHaveTextContent(/guardar as chaves da sua Vercel e do seu Supabase no cofre do seu GitHub/)
+  expect(aviso).toHaveTextContent(/nunca passam pelo servidor do Atlas/)
+  await userEvent.click(screen.getByRole('button', { name: 'Liberar' }))
+  await waitFor(() => expect(fechar).toHaveBeenCalled())
+  expect((await nuvem.config()).noar).toBe(true)
 })

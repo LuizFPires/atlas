@@ -25,7 +25,7 @@ import { ConviteRevisao, GavetaRevisao, useRevisao } from './RevisaoGeral'
 import { resumoRevisao, type PonteRevisao } from './ponte-revisao'
 import type { EstadoMelhoriaLogin, PonteMelhoria } from './ponte-melhoria'
 import type { JeitoDeTrabalhar, NuvemDaObra, PonteNuvem } from './ponte-nuvem'
-import { CartaoOndeTrabalha } from './Nuvem'
+import { AvisoNoArNuvem, CartaoOndeTrabalha } from './Nuvem'
 import './painel.css'
 import { localDaTela } from '../i18n/formato'
 
@@ -127,9 +127,11 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
     return () => clearInterval(id)
   }, [lerNuvem, nuvem, sondagemMs])
   const [semEscolha, setSemEscolha] = useState(false)
+  // Luiz, 11/12/2026 20h24: quem já usa a nuvem e ainda não respondeu vê "A nuvem agora também coloca no ar" (uma vez só).
+  const [perguntarNoAr, setPerguntarNoAr] = useState(false)
   useEffect(() => {
     let vivo = true
-    if (nuvem && onLigarNuvem) nuvem.config().then((c) => { if (vivo) setSemEscolha(c.escolha === null) }, () => undefined)
+    if (nuvem) nuvem.config().then((c) => { if (!vivo) return; if (onLigarNuvem) setSemEscolha(c.escolha === null); setPerguntarNoAr(!!nuvem.liberarNoAr && c.ligada && !c.noarPerguntado) }, () => undefined)
     return () => { vivo = false }
   }, [nuvem, onLigarNuvem])
   const trocarJeito = (j: JeitoDeTrabalhar) => { if (nuvem?.jeito) void nuvem.jeito(j).then(lerNuvem, () => undefined) }
@@ -388,6 +390,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         {/* Luiz, 11/12/2026 14h24: o monitor ao vivo (o mesmo do celular) com a obra trabalhando. */}
         {momento?.nivel === 'trabalhando' && <MonitorAoVivo painel={painel} pasta={obra.pasta} />}
         {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
+        {nuvem && perguntarNoAr && <AvisoNoArNuvem nuvem={nuvem} onFechar={() => setPerguntarNoAr(false)} />}
         {nv && <CartaoOndeTrabalha nuvem={nv} onJeito={trocarJeito} />}
         {!nv && semEscolha && onLigarNuvem && (
           <section className="at-rg__convite" aria-label="Trabalhar com o computador desligado">

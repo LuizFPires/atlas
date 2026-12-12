@@ -587,6 +587,20 @@ test('nuvem: a coluna da obra mostra onde ela trabalha e os minutos; "Só com o 
   await waitFor(() => expect(screen.getByRole('switch', { name: 'Continuar na nuvem quando eu desligar' })).toHaveAttribute('aria-checked', 'false'))
 })
 
+// Luiz, 11/12/2026 20h24: quem já usa a nuvem libera o colocar no ar com um toque; respondido, não aparece de novo.
+test('nuvem: o aviso "A nuvem agora também coloca no ar" aparece uma vez para quem já usa a nuvem', async () => {
+  const { criarNuvemFixture } = await import('./ponte-nuvem')
+  const nuvem = criarNuvemFixture({ escolha: 'nuvem', ligada: true })
+  const { unmount } = render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
+  const aviso = await screen.findByRole('region', { name: 'A nuvem agora também coloca no ar' })
+  await userEvent.click(within(aviso).getByRole('button', { name: 'Agora não' }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'A nuvem agora também coloca no ar' })).toBeNull())
+  unmount()
+  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
+  await screen.findByRole('region', { name: 'Onde a obra está trabalhando' })
+  expect(screen.queryByRole('region', { name: 'A nuvem agora também coloca no ar' })).toBeNull()
+})
+
 test('nuvem: obra fora da nuvem não mostra nada', async () => {
   const { criarNuvemFixture } = await import('./ponte-nuvem')
   render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture()} sondagemMs={0} /></TemaProvider>)
