@@ -1610,3 +1610,14 @@ tela: Testar
 - [x] 4. Barra de escrever como no WhatsApp: campo arredondado que cresce, microfone dentro, botão redondo de enviar; bolhas com a hora
 
 Notas: Luiz, 11/12/2026 21h26: "A entrevista com o agente não está funcionando ... Ficou ali pensando, sem resposta. E aquelas perguntas ali pré-programadas, elas também não funcionam ... Vamos fazer bem similar ao WhatsApp". Causa: com o notebook desligado a pergunta ficava esperando o notebook (o pedido das 21h21 ficou pendente); as perguntas prontas usam o mesmo caminho. O celular agora espera até 6 minutos pela resposta.
+
+## Milestone 148 — Colocar no ar pela nuvem: as chaves no cofre do GitHub (com a licença do dono)
+peso: 1
+spec: SPEC.md
+tela: Nuvem
+- [x] 1. Instalação da nuvem: a opção diz que a nuvem constrói, testa a ideia e coloca no ar; o passo 3 explica as chaves da Vercel e do Supabase no cofre do GitHub; "Continuar" com a nuvem libera
+- [x] 2. Quem já usa a nuvem: o aviso "A nuvem agora também coloca no ar" com Liberar / Agora não, uma vez só (no computador e em Suas contas no celular)
+- [x] 3. Liberado: as chaves vão do cofre do computador para o cofre do GitHub de cada obra (só pela entrada do gh; na obra fica só o nome); conta ligada ou chave trocada depois é copiada de novo; sem licença, nada sai do computador
+- [x] 4. Servidor: aceita do celular as chaves do Fly.io, do pagamento e da Vercel (cifradas), o Supabase sem chave (entrar e código) e a licença do colocar no ar (antes só passava a chave do Supabase)
+
+Notas: Luiz, 11/12/2026 20h08 ("Vamos fazer o colocar no ar na nuvem"), 20h22 ("só uma vez autoriza e libera tudo"), 20h23 ("explicar que está guardando as chaves lá") e 20h24 (textos aprovados). DECISÃO MINHA (para o Luiz conferir): para quem já usa a nuvem, o aviso de um toque "Liberar / Agora não"; "Agora não" não volta a perguntar. A nuvem ainda não usa as chaves: o colocar no ar rodando na nuvem é a próxima etapa (M149). Achado no caminho: o servidor recusava as chaves do Fly.io, do pagamento e o Supabase sem chave mandados pelo celular desde 29/11 e 03/12.

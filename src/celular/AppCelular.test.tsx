@@ -1133,3 +1133,17 @@ test('notebook desligado: o topo da obra não diz "Construindo agora", diz desde
   expect(screen.queryByText('Construindo agora no notebook')).toBeNull()
   expect(screen.getByText(/^Notebook desligado/)).toBeInTheDocument()
 })
+
+// Luiz, 11/12/2026 20h24: quem já usa a nuvem libera o colocar no ar também pelo celular, com um toque.
+describe('colocar no ar pela nuvem, pelo celular', () => {
+  test('o notebook avisa que falta responder: o aviso aparece em Suas contas e "Liberar" manda o pedido', async () => {
+    const par = await criarChaveDoNotebook()
+    const api = criarApiCelularFixture({ notebook: { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: false, usuario: null }, supabase: { ligado: true, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: false, noarPergunta: true } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
+    const aviso = within(screen.getByRole('dialog', { name: 'Suas contas' })).getByRole('region', { name: 'A nuvem agora também coloca no ar' })
+    expect(aviso).toHaveTextContent(/nunca passam pelo servidor do Atlas/)
+    await userEvent.click(within(aviso).getByRole('button', { name: 'Liberar' }))
+    await waitFor(() => expect(api.pedidos.at(-1)).toMatchObject({ tipo: 'chave_conta', dados: { conta: 'noar', sim: true } }))
+  })
+})

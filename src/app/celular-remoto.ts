@@ -7,6 +7,7 @@
 //    um pedido que já está na fila ou rodando não roda de novo.
 //  - Toda falha vira resposta 'erro' com frase de leigo; a fila nunca trava.
 //  - Nada de caminho, código ou segredo sai daqui: o status leva só nome, etapa, % e uma frase.
+import type { PonteNuvem } from './ponte-nuvem'
 import { MAX_DOC_CELULAR, montarNavegavel, type PontePrototipo, type TelaDesenhada } from './ponte-prototipo'
 import type { EstadoRevisao, PonteRevisao } from './ponte-revisao'
 import type { PonteMelhoria } from './ponte-melhoria'
@@ -127,6 +128,8 @@ export interface NotebookCelular {
   supabase?: { url: string }
   /** Vercel por chave (11/12/2026): o notebook aceita a chave colada (serve também à nuvem). */
   vercelChave?: boolean
+  /** Luiz, 11/12/2026 20h24: o dono usa a nuvem e ainda não respondeu se libera o colocar no ar por ela. */
+  noarPergunta?: true
 }
 export interface OcorrenciaCelular { id: number; titulo: string; motivo: string; minutos: number; passos: { titulo: string; desc: string }[]; campo: { rotulo: string; dica: string } | null }
 export interface NoArCelular {
@@ -200,6 +203,8 @@ export interface PontesRemoto {
   ajuda?: PonteAjuda
   // Tudo pelo celular (Luiz, 28/11/2026): as mesmas pontes das telas do computador.
   contas?: PonteLigarContas
+  /** Colocar no ar pela nuvem (11/12/2026): o "Liberar" / "Agora não" também pelo celular. */
+  nuvem?: Pick<PonteNuvem, 'config' | 'liberarNoAr'>
   ocorrencias?: PonteOcorrencias
   travas?: Pick<PonteTravas, 'deixarPublico'>
   noAr?: PonteNoAr
@@ -506,6 +511,12 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         return publicarNotebook(true)
       }
       case 'chave_conta': {
+        if (ped.dados.conta === 'noar') {
+          // Luiz, 11/12/2026 20h24: "Liberar" / "Agora não" o colocar no ar pela nuvem, pelo celular.
+          if (!p.nuvem?.liberarNoAr) throw new ErroLeigo(ATUALIZE)
+          await p.nuvem.liberarNoAr(ped.dados.sim === true)
+          return publicarNotebook(true)
+        }
         if (!p.contas) throw new ErroLeigo(ATUALIZE)
         if (ped.dados.conta === 'pagamento') {
           // Pagamento da obra (30/11/2026): a chave do Stripe ou do Asaas, cifrada; o gateway sai do começo dela.
@@ -940,7 +951,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const pedidasPor = obrasQuePediram()
     if (supabaseEntrada && (contasCache.s?.supabase?.ligado || Date.now() - supabaseEntrada.desde > 15 * 60_000)) supabaseEntrada = null
     const semChave = !!(p.contas?.supabaseEndereco && p.contas?.supabaseCodigo)
-    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
+    const cfgNuvem = p.nuvem?.liberarNoAr ? await p.nuvem.config().catch(() => null) : null
+    const noarPergunta = !!(cfgNuvem && cfgNuvem.ligada && !cfgNuvem.noarPerguntado)
+    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(noarPergunta ? { noarPergunta: true as const } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)
