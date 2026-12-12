@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { corValida, cssDoTema, misturar, SUGESTOES, temaDoTrio, trioDoTema, type Tema } from './cores'
+import { corValida, cssDoTema, harmonias, matiz, misturar, temaDoTrio, trioDoTema, type Tema } from './cores'
 
 const BASE: Tema = {
   bg: '#f3f2fd', card: '#ffffff', b: '#e6e3fb', pri: '#5b4bf0', prit: '#ffffff', prid: '#3f31c4', soft: '#e9e6ff',
@@ -58,9 +58,30 @@ describe('cores 60 · 30 · 10 dos jeitos', () => {
     expect(corValida('url(x)')).toBe(false)
   })
 
-  it('traz 4 combinações prontas, todas com cores válidas', () => {
-    expect(SUGESTOES).toHaveLength(4)
-    for (const s of SUGESTOES) for (const c of [s.a, s.b, s.c]) expect(corValida(c)).toBe(true)
+  // Print "Color harmony" (Luiz, 12/12/2026, 07h37): as sugestões seguem as 5 harmonias da roda de cores.
+  it('sugere 5 combinações pelas harmonias da roda de cores, a partir da cor de destaque', () => {
+    const h = harmonias('#5b4bf0')
+    expect(h.map((x) => x.nome)).toEqual(['Um tom só', 'Cores vizinhas', 'Cores opostas', 'Três cores', 'Opostas suaves'])
+    for (const x of h) {
+      for (const c of [x.a, x.b, x.c]) expect(corValida(c)).toBe(true)
+      expect(x.c).toBe('#5b4bf0')
+      expect(x.de.length).toBeGreaterThan(10)
+    }
+  })
+
+  it('cada harmonia gira a cor de apoio o tanto certo na roda (0, 30, 180, 120 e 150 graus)', () => {
+    const base = matiz('#5b4bf0')
+    const giro = (c: string) => Math.round((((matiz(c) - base) % 360) + 360) % 360)
+    const [mono, viz, opo, tri, sua] = harmonias('#5b4bf0')
+    expect(Math.min(giro(mono.b), 360 - giro(mono.b))).toBeLessThanOrEqual(3)
+    expect(Math.abs(giro(viz.b) - 30)).toBeLessThanOrEqual(3)
+    expect(Math.abs(giro(opo.b) - 180)).toBeLessThanOrEqual(3)
+    expect(Math.abs(giro(tri.b) - 120)).toBeLessThanOrEqual(3)
+    expect(Math.abs(giro(sua.b) - 150)).toBeLessThanOrEqual(3)
+  })
+
+  it('cor que não é cor não gera sugestão', () => {
+    expect(harmonias('azul')).toEqual([])
   })
 
   it('misturar anda de uma cor para a outra', () => {

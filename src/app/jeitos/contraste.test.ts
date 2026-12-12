@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contraste, SUGESTOES, temaDoTrio, type Tema, type Trio } from './cores'
+import { contraste, harmonias, temaDoTrio, type Tema, type Trio } from './cores'
 import { JEITOS } from './jeitos'
 
 // Dica 4 do print "7 things I check before I call a UI done" (Luiz, 12/12/2026): texto e botão precisam de contraste.
@@ -26,7 +26,7 @@ describe('contraste dos jeitos', () => {
   })
 
   it('cada jeito com cada combinação pronta passa do mínimo', () => {
-    for (const j of JEITOS) for (const s of SUGESTOES) conferir(`${j.nome} + ${s.nome}`, temaDoTrio(j.tema, s))
+    for (const j of JEITOS) for (const s of harmonias(j.tema.pri)) conferir(`${j.nome} + ${s.nome}`, temaDoTrio(j.tema, s))
   })
 
   it('qualquer cor que o cliente escolher continua legível (300 combinações sorteadas)', () => {
