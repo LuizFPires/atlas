@@ -78,3 +78,32 @@ test('nenhuma tela tem enfeite sem função (a forma solta da abertura do Cofre 
   assert.ok(!ler('kits.js').includes('class="shape"'))
   assert.ok(!ler('kits.css').includes('.shape{'))
 })
+
+// M152 item 5 (Luiz, 12/12/2026: "Pode"): as telas do jeito escolhido viram a base do protótipo. Para isso cada jeito tem o
+// seu CSS "solto": sem aninhamento (funciona em celular antigo), só com as regras daquele jeito, pronto para ir numa página.
+test('CSS solto por jeito: plano, só com as regras daquele jeito e pequeno', async () => {
+  const { gerar } = await modulo()
+  const { solto } = gerar()
+  for (let k = 1; k <= 10; k++) {
+    const css = solto[k]
+    assert.ok(css.length > 2000 && css.length < 9000, `jeito ${k}: ${css.length} letras`)
+    assert.ok(!css.includes('/*'), 'sem comentários')
+    const regras = css.split('}').map((r) => r.trim()).filter(Boolean)
+    for (const r of regras) {
+      const [sel, corpo] = [r.slice(0, r.indexOf('{')), r.slice(r.indexOf('{') + 1)]
+      assert.ok(!corpo.includes('{'), `sem aninhamento: ${r.slice(0, 60)}`)
+      for (const s of sel.split(/,(?![^(]*\))/)) assert.ok(s.trim().startsWith('.at-jeito'), `tudo dentro de .at-jeito: ${s}`)
+      const ks = [...sel.matchAll(/\.k(\d+)(?![\w-])/g)].map((m) => Number(m[1]))
+      assert.ok(!ks.length || ks.includes(k), `jeito ${k} não leva regra de outro: ${sel}`)
+    }
+    assert.ok(css.includes(`.k${k}`), `jeito ${k} leva as suas regras`)
+    // Numa página de verdade a tela ocupa o seu lugar (nos cartões ela é flutuante e reduzida) e pode crescer para baixo.
+    assert.ok(css.includes('.at-jeito .real.kt{position:relative}'))
+    assert.ok(css.includes('min-height:844px') && css.includes('min-height:800px'))
+  }
+})
+
+test('o CSS solto gerado no produto está em dia com o protótipo', async () => {
+  const { gerar } = await modulo()
+  assert.strictEqual(fs.readFileSync(path.join(RAIZ, 'src/app/jeitos/css-solto.ts'), 'utf8'), gerar().tsSolto, 'rode: node scripts/gerar-jeitos.mjs')
+})

@@ -118,12 +118,65 @@ export function gerar() {
     '}',
     '',
   ].join('\n')
-  return { ts, css, frases }
+  const solto = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, cssSolto(css, i + 1)]))
+  const tsSolto = [
+    '// GERADO por scripts/gerar-jeitos.mjs a partir de docs/prototipos/modelos-de-design/kits.css. Não edite à mão.',
+    '// O CSS de cada jeito, sem aninhamento e só com as regras dele: vai dentro das telas guardadas na obra (base do protótipo).',
+    `export const CSS_SOLTO: Readonly<Record<number, string>> = ${JSON.stringify(solto, null, 1)}`,
+    '',
+  ].join('\n')
+  return { ts, css, frases, solto, tsSolto }
+}
+
+/** Separa por vírgula sem cortar o que está entre parênteses. */
+const porVirgula = (t) => t.split(/,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean)
+
+/** Desfaz o aninhamento: devolve regras planas [seletor, declarações]. `pai` é a lista de seletores de fora. */
+function aplanar(corpo, pai, saida = []) {
+  let decl = '', p = 0
+  const fechar = () => { if (decl.trim() && pai.length) saida.push([pai.join(','), decl.trim().replace(/;$/, '')]); decl = '' }
+  while (p < corpo.length) {
+    const ponto = corpo.indexOf(';', p), chave = corpo.indexOf('{', p)
+    if (chave === -1 || (ponto !== -1 && ponto < chave)) { // declaração (ou o resto do bloco)
+      const fim = ponto === -1 ? corpo.length : ponto + 1
+      decl += corpo.slice(p, fim); p = fim
+      continue
+    }
+    fechar()
+    let fundo = 1, q = chave + 1
+    while (q < corpo.length && fundo) { if (corpo[q] === '{') fundo++; else if (corpo[q] === '}') fundo--; q++ }
+    const filhos = porVirgula(corpo.slice(p, chave))
+    if (filhos.some((f) => f.startsWith('@'))) throw new Error('kits.css com @regra: o CSS solto não sabe ler')
+    const juntos = pai.length ? pai.flatMap((a) => filhos.map((f) => (f.includes('&') ? f.replaceAll('&', a) : `${a} ${f}`))) : filhos
+    aplanar(corpo.slice(chave + 1, q - 1), juntos, saida)
+    p = q
+  }
+  fechar()
+  return saida
+}
+
+/** O CSS de UM jeito para uma página de verdade: regras planas (cada seletor começa em .at-jeito), sem as dos outros jeitos. */
+export function cssSolto(css, k) {
+  const limpo = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const ini = limpo.indexOf('.at-jeito{\n')
+  const regras = aplanar(limpo.slice(ini + '.at-jeito{\n'.length, limpo.lastIndexOf('}')), [])
+  const saida = ['.at-jeito{position:relative;background:var(--s-bg)}']
+  for (const [sel, decl] of regras) {
+    const seletores = porVirgula(sel).filter((x) => {
+      const ks = [...x.matchAll(/\.k(\d+)(?![\w-])/g)].map((m) => Number(m[1]))
+      return !ks.length || ks.includes(k)
+    })
+    if (seletores.length) saida.push(`${seletores.map((x) => `.at-jeito ${x}`).join(',')}{${decl}}`)
+  }
+  // Nos cartões de escolha a tela flutua e é reduzida; na página ela ocupa o lugar dela e pode crescer para baixo.
+  saida.push('.at-jeito .real.kt{position:relative}', '.at-jeito .real.F{height:auto;min-height:844px}', '.at-jeito .real.kt.kw{height:auto;min-height:800px}')
+  return saida.join('\n')
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { ts, css, frases } = gerar()
+  const { ts, css, frases, tsSolto } = gerar()
   writeFileSync(path.join(SAIDA, 'moldes.ts'), ts)
   writeFileSync(path.join(SAIDA, 'jeitos.css'), css)
+  writeFileSync(path.join(SAIDA, 'css-solto.ts'), tsSolto)
   console.log(`moldes.ts e jeitos.css gerados · ${frases.length} frases`)
 }

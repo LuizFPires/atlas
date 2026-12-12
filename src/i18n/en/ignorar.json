@@ -882,11 +882,11 @@
 "Poucas escolhas por tela; o que anda junto fica junto.",
 "Georgia",
 "Georgia, serif",
-"<div class=\"at-jeito\" style=\"{0}\">{1}</div>",
 "Tons da mesma cor: calmo e elegante.",
 "Cores que ficam lado a lado na roda: natural e tranquilo.",
 "Cores de lados opostos da roda: forte, chama atenção.",
 "Três cores bem espalhadas na roda: vivo e equilibrado.",
 "Contraste com mais harmonia.",
-"0 1px 2px rgba(0,0,0,.04)"
+"0 1px 2px rgba(0,0,0,.04)",
+"<style>{0}</style><div class=\"at-jeito\">{1}</div>"
 ]

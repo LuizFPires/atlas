@@ -75,6 +75,24 @@ describe('ponte do estilo com os 10 jeitos', () => {
     for (const x of t) expect(x.html.length).toBeLessThan(200_000)
   })
 
+  // M152 item 5: cada tela guardada é uma página inteira (CSS do jeito + cores + molde), para o protótipo nascer dela.
+  it('cada tela guardada anda sozinha: leva o CSS só do seu jeito e as cores, sem código nem estilo solto na marcação', () => {
+    for (const j of JEITOS) {
+      for (const x of telasParaGuardar(j, FRASES, { a: '#f5f1e8', b: '#542c5f', c: '#c7e84b' })) {
+        expect(x.html.startsWith('<style>')).toBe(true)
+        expect(x.html.match(/<style>/g)).toHaveLength(1)
+        const [css, marca] = x.html.slice('<style>'.length).split('</style>')
+        expect(css).toContain(`.at-jeito .k${j.k}`)
+        expect(css).toContain('.at-jeito{--s-')
+        expect(css).toContain('--s-bg:#f5f1e8')
+        expect(css).not.toContain("<")
+        expect(marca.startsWith('<div class="at-jeito"><div class="real')).toBe(true)
+        expect(x.html).not.toMatch(/<\s*(script|iframe|object|embed)\b/i)
+        expect(x.html.length).toBeLessThan(40_000)
+      }
+    }
+  })
+
   it('sem o computador de verdade, não finge que adaptou', async () => {
     await expect(estiloIndisponivel.adaptarFrases('x', FRASES)).rejects.toThrow('indisponivel')
   })

@@ -23,7 +23,7 @@ function comAjudantes(telas: string[]): string[] {
     for (const m of fs.readFileSync(f, 'utf8').matchAll(/from '(\.[^']+)'/g)) {
       const base = path.resolve(path.dirname(f), m[1])
       const alvo = ['.ts', '.tsx'].map((e) => base + e).find((c) => fs.existsSync(c))
-      if (alvo && alvo.endsWith('.ts') && !/[/\\](i18n|ui[/\\]voz|jeitos[/\\]moldes)/.test(alvo) && !/index\.ts$/.test(alvo) && !/[/\\]voz-[^/\\]+$/.test(alvo)) fila.push(alvo)
+      if (alvo && alvo.endsWith('.ts') && !/[/\\](i18n|ui[/\\]voz|jeitos[/\\](moldes|css-solto))/.test(alvo) && !/index\.ts$/.test(alvo) && !/[/\\]voz-[^/\\]+$/.test(alvo)) fila.push(alvo)
     }
   }
   return [...vistos]
