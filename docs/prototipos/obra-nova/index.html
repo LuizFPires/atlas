@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Obra nova: uma pergunta só. Desenho aprovado pelo Luiz em 12/12/2026 (PLAN, Milestone 155). Abra com ?o=D|E|F|G e &t=pc|fone.
-     D: a pergunta com o microfone grande · E: o que você já tem · F e G: já tenho um protótipo, passos 1 e 2.
+     D: a pergunta com o microfone grande e o roteiro à esquerda (pedido do Luiz às 11h53) · E: o que você já tem · F e G: já tenho um protótipo, passos 1 e 2.
      A, B e C são as três propostas iniciais (A foi a escolhida, depois unida ao microfone grande da etapa da ideia). --><meta charset="utf8"><style>
 *{box-sizing:border-box;margin:0}body{background:#14161a;color:#edefea;font-family:'Geist',system-ui,sans-serif}
 .tela{display:none;background:#14161a;position:relative;overflow:hidden}
@@ -44,6 +44,10 @@ p{color:#b4bbb2;font-size:16px;line-height:1.45;max-width:560px}.fone p{font-siz
 .op b{display:block;font-size:19px}.op span{color:#b4bbb2;font-size:14px}.op .st{margin-left:auto}.op .st svg{width:22px;height:22px;fill:none;stroke:#8d958c;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .solta{width:600px;max-width:100%;border:2px dashed #c6f135;border-radius:22px;padding:36px 20px;display:flex;flex-direction:column;gap:8px;align-items:center;background:#c6f1350d}
 .solta b{font-size:20px}.solta span{color:#b4bbb2;font-size:15px}
+.perg{display:grid;grid-template-columns:330px 1fr;gap:24px;width:100%;height:100%;text-align:left}.fone .perg{grid-template-columns:1fr;height:auto}
+.rot7,.fala{background:#1e2125;border:1px solid #2c3036;border-radius:20px;padding:22px 20px}.rot7{display:flex;flex-direction:column;gap:12px}
+.tp{display:grid;grid-template-columns:28px 1fr;gap:12px}.tp i{width:28px;height:28px;border-radius:50%;border:2px solid #3a3f46}.tp b{display:block;font-size:15px}.tp span{color:#8d958c;font-size:13px}
+.fala{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}.fone .fala{order:-1}
 </style>
 <script>
 const MIC='<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',MAIS='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',PASTA='<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>'
@@ -58,11 +62,13 @@ B:`<span class="rot">NOVA OBRA</span><h1>Por onde você quer começar?</h1>
 <span class="link">Toque numa etapa para entender</span>`,
 C:`<div class="predio"><div class="andares"><div class="andar on"><i>1</i>Projeto<em>você está aqui</em></div><div class="andar"><i>2</i>Orçamento</div><div class="andar"><i>3</i>Obra</div><div class="andar"><i>4</i>Chaves</div><div class="andar"><i>5</i>Reforma</div></div>
 <div class="col"><span class="rot">NOVA OBRA · 1º ANDAR</span><h1>Todo sistema começa pelo projeto.</h1><p>Você conta a ideia e o Atlas desenha as telas com você. Cada etapa pronta é um andar do seu prédio.</p><span class="bt">Começar pelo projeto →</span><span class="link">Já tem algo pronto? <b>Outros caminhos</b></span></div></div>`}
-P.D=`<span class="rot">NOVA OBRA</span><h1>O que você quer construir, Zé?</h1>
+P.D=`<div class="perg"><aside class="rot7"><span class="rot">ROTEIRO · 7 PERGUNTAS</span>${[['Qual problema você resolve?','O que dá trabalho hoje? O que você quer que fique fácil?'],['Quem vai usar?','Você, a equipe, os clientes? Pelo celular ou pelo computador?'],['O que a pessoa faz primeiro?','Conte o caminho: abre o aplicativo e faz o quê?'],['O que não pode faltar?','As 3 coisas sem as quais o sistema não serve.'],['Que informações aparecem?','Telas, relatórios, números que você quer ver.'],['Já usa alguma coisa hoje?','Planilha, papel, outro aplicativo? O que você gosta e o que não gosta?'],['Algo mais que você imagina?','Qualquer ideia solta vale.']].map(([a,b])=>`<div class="tp"><i></i><div><b>${a}</b><span>${b}</span></div></div>`).join('')}</aside>
+<section class="fala"><span class="rot">NOVA OBRA</span><h1>O que você quer construir, Zé?</h1>
 <div class="micg">${MIC}</div><b style="font-size:22px">Toque no microfone e conte a sua ideia</b>
-<p>Pode falar o tempo que quiser, na ordem que quiser. O Atlas desenha as telas com você e nada é construído antes de você aprovar.</p>
+<p>O roteiro mostra o que contar. Leia antes, pense no que vai falar e tente responder todas as perguntas. Quando estiver pronto, toque no microfone.</p>
+<p style="font-size:14px">Pode falar o tempo que quiser, na ordem que quiser. O Atlas desenha as telas com você e nada é construído antes de você aprovar.</p>
 <span class="link">Prefiro escrever</span>
-<div class="rodape"><span class="link">Não sabe o que falar? <b>Ver o roteiro</b></span><span class="link">Já tem algo pronto? <b>Trazer protótipo, sistema ou planilha</b></span><span class="link">Como funciona? (1 minuto)</span></div>`
+<div class="rodape"><span class="link">Já tem algo pronto? <b>Trazer protótipo, sistema ou planilha</b></span><span class="link">Como funciona? (1 minuto)</span></div></section></div>`
 const SETA='<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',TELA='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',GRADE='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>',COPIA='<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',CAIXA='<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>'
 const op=(ic,t,d)=>`<div class="op"><div class="ic sec">${ic}</div><div><b>${t}</b><span>${d}</span></div><i class="st">${SETA}</i></div>`
 P.E=`<span class="volta">← Voltar</span><span class="rot">NOVA OBRA</span><h1>O que você já tem?</h1><p>O Atlas continua de onde você parou.</p>
