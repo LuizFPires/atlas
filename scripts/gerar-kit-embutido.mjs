@@ -46,9 +46,18 @@ export async function empacotarTesteNuvem(raiz = RAIZ) {
   await build({ cwd: raiz, input: path.join(raiz, 'app', 'adaptadores', 'testar-nuvem.cjs'), platform: 'node', logLevel: 'silent', output: { file: saida, format: 'cjs', banner: '// GERADO por scripts/gerar-kit-embutido.mjs a partir de app/adaptadores/testar-nuvem.cjs: não edite à mão.', codeSplitting: false } })
 }
 
+/** Luiz, 11/12/2026 20h08: o "Colocar no ar" na nuvem. Empacota app/adaptadores/noar-nuvem.cjs (o motor do notebook, no-ar.cjs, com
+ *  o que ele usa) em .claude/hooks/noar-nuvem.cjs. O teste noar-nuvem.teste.cjs roda com o pacote. */
+export async function empacotarNoArNuvem(raiz = RAIZ) {
+  const { build } = await import('rolldown')
+  const saida = path.join(raiz, '.claude', 'hooks', 'noar-nuvem.cjs')
+  await build({ cwd: raiz, input: path.join(raiz, 'app', 'adaptadores', 'noar-nuvem.cjs'), platform: 'node', logLevel: 'silent', external: ['electron'], output: { file: saida, format: 'cjs', banner: '// GERADO por scripts/gerar-kit-embutido.mjs a partir de app/adaptadores/noar-nuvem.cjs: não edite à mão.', codeSplitting: false } })
+}
+
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   sincronizarNuvem()
   await empacotarTesteNuvem()
+  await empacotarNoArNuvem()
   const destino = path.join(RAIZ, 'supabase', 'functions', '_shared', 'kit-embutido.ts')
   fs.writeFileSync(destino, montarModulo(lerKitDoRepositorio()))
   console.log(`kit embutido: ${lerKitDoRepositorio().length} arquivos → ${path.relative(RAIZ, destino)}`)

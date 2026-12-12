@@ -7,6 +7,7 @@
 //    um pedido que já está na fila ou rodando não roda de novo.
 //  - Toda falha vira resposta 'erro' com frase de leigo; a fila nunca trava.
 //  - Nada de caminho, código ou segredo sai daqui: o status leva só nome, etapa, % e uma frase.
+import { noArParaCelular } from './noar-celular'
 import type { PonteNuvem } from './ponte-nuvem'
 import { MAX_DOC_CELULAR, montarNavegavel, type PontePrototipo, type TelaDesenhada } from './ponte-prototipo'
 import type { EstadoRevisao, PonteRevisao } from './ponte-revisao'
@@ -30,7 +31,7 @@ import type { ContaLigavel, PonteLigarContas, SituacaoContas } from './ponte-lig
 import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
 import type { TravaObra } from './travas'
-import { passosDaObra, type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
+import { type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
 import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido, type EstadoItemLista, imagemDaPrevia } from './ponte-posobra'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
@@ -137,6 +138,8 @@ export interface NoArCelular {
   passos: { titulo: string; estado: EstadoPassoNoAr }[]; achados: string[]; erro: string | null; aviso: string | null
   /** Luiz, 11/12/2026 18h26: o login do dono para o primeiro acesso e se a senha já foi criada (a senha nunca vem). */
   acesso?: { email: string; senha: boolean } | null
+  /** Luiz, 11/12/2026: o colocar no ar está sendo feito pela nuvem do GitHub (o servidor marca). */
+  nuvem?: boolean
 }
 export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
@@ -850,13 +853,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         antes.set(pasta, { em: Date.now(), aviso })
       }
     }
-    return {
-      fase: est.fase, nome: est.nome, endereco: est.endereco, novidade, sugestao, aviso,
-      passos: passosDaObra(est).map((q) => ({ titulo: q.titulo, estado: est.passos.find((x) => x.id === q.id)?.estado ?? 'falta' })),
-      achados: est.achados.slice(0, 8).map((a) => a.slice(0, 300)),
-      erro: est.erro ? textoDaTrava(est.erro.motivo, 'Colocar no ar').slice(0, 400) : null,
-      ...(est.acesso?.email ? { acesso: { email: String(est.acesso.email).slice(0, 200), senha: !!est.acesso.senha } } : {}),
-    }
+    return noArParaCelular(est, { novidade, sugestao, aviso })
   }
   /** Prévia REAL (02/12/2026): os dois prints viram duas "telas" do mesmo visor (abre no como vai ficar; um toque troca). */
   function telasDoPrint(pv: PreviaPosObra): TelaDesenhada[] {

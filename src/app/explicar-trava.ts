@@ -65,6 +65,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'revisao-sem-achado': { houve: 'Esse ponto não está na lista da última revisão geral.', fazer: 'Abra o resultado de novo e escolha o que consertar na lista.' },
   'revisao-sem-resultado': { houve: 'Esta obra ainda não tem o resultado de uma revisão geral.', fazer: 'Toque em "Fazer a revisão geral" e espere os especialistas terminarem.' },
   'estado-git': { houve: 'Não deu para trazer do seu GitHub o ponto em que a obra estava.', fazer: 'Confira a internet. O Atlas tenta de novo sozinho a cada minuto e a obra continua de onde parou.' },
+  'nuvem-precisa-computador': { houve: 'Esta parte do colocar no ar ainda é feita com o computador ligado.', fazer: 'Ligue o computador: o Atlas continua de onde parou.' },
   'nuvem-claude-nao-autorizou': { houve: 'O Claude não foi autorizado para trabalhar na nuvem (a janela do navegador foi fechada ou o clique em Autorizar não aconteceu).', fazer: 'Toque em Autorizar o Claude de novo e clique em Autorizar na página do Claude que abrir.' },
   'nuvem-github-recusou': { houve: 'O GitHub não aceitou guardar a chave da obra no cofre dele.', fazer: 'Confira se o GitHub está ligado no Atlas (Contas). O Atlas tenta de novo sozinho em alguns minutos.' },
   'nuvem-repo-invalido': { houve: 'Esta obra ainda não tem um repositório no GitHub que o Atlas reconheça.', fazer: 'Não precisa fazer nada: assim que a obra for para o GitHub, o Atlas liga a nuvem dela sozinho.' },

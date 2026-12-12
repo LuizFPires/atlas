@@ -19,11 +19,11 @@ export function enderecoSugerido(nome: string): string {
   return s
 }
 
-export function CartaoUsar({ nome, noar, ligado, pedir, sistema = sistemaDoCelular() }: { nome: string; noar: NoArCelular | null | undefined; ligado: boolean; pedir: Pedir; sistema?: Sistema }) {
+export function CartaoUsar({ nome, noar, ligado, pedir, sistema = sistemaDoCelular(), naNuvem = false }: { nome: string; noar: NoArCelular | null | undefined; ligado: boolean; pedir: Pedir; sistema?: Sistema; /** A nuvem do GitHub assume com o computador desligado (Luiz, 11/12/2026). */ naNuvem?: boolean }) {
   const [indo, setIndo] = useState(false)
   const [recado, setRecado] = useState<{ texto: string; erro: boolean } | null>(null)
   const [instalar, setInstalar] = useState(false)
-  const quando = ligado ? 'O notebook faz em até 20 segundos.' : 'O notebook está desligado: ele faz assim que ligar.'
+  const quando = ligado ? 'O notebook faz em até 20 segundos.' : naNuvem ? 'O computador está desligado: a nuvem do seu GitHub coloca no ar (leva uns 5 a 10 minutos).' : 'O notebook está desligado: ele faz assim que ligar.'
   const fazer = async (dados: Record<string, unknown>, ok: string) => {
     setIndo(true); setRecado(null)
     try { await pedir('publicar', dados); setRecado({ texto: `${ok} ${quando}`, erro: false }) } catch (e) { setRecado({ texto: e instanceof Error ? e.message : 'Não deu para mandar agora. Tente de novo.', erro: true }) } finally { setIndo(false) }

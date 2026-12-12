@@ -1642,3 +1642,14 @@ tela: Admin
 - [x] 4. Listas sem serviço pago: cidades do mundo com 15 mil+ habitantes (GeoNames, CC BY 4.0) e os países (Natural Earth, domínio público), gerados por scripts/gerar-mundo.mjs e baixados só quando a pessoa escolhe outro país
 
 Notas: Luiz, 11/12/2026 22h11: "Acho que o pedido da cidade pode ser para usuários estrangeiros também! Aí já vamos alterar no painel da web o mapa para um mapa global". Escolhas dele: país + lista de cidades, e o mundo com zoom no Brasil. Os nomes das cidades de fora vêm como no GeoNames (ex.: "Lisbon"). O cadastro em inglês logo depois da compra ainda não pede a cidade: a pergunta ao entrar cobre. Pendente para a revisão do representante: o mapa do painel dele.
+
+## Milestone 150 — A nuvem coloca no ar (com o computador desligado)
+peso: 2
+spec: SPEC.md
+tela: Obra
+- [x] 1. Servidor: "Colocar no ar" com o computador desligado dá a partida na nuvem; a nuvem pega o pedido (com o nome e o e-mail do dono), conta o andamento no momento da obra, registra a obra (Regra B) e avisa no celular quando termina ou para
+- [x] 2. Nuvem: o MESMO motor do notebook (no-ar.cjs) empacotado no kit (.claude/hooks/noar-nuvem.cjs): vistoria (o Claude só lê, sem ver as chaves), banco, publicar, teste e acesso do dono; as chaves da Vercel e do Supabase só na memória da máquina e só para as ferramentas (pelo ambiente, nunca na linha de comando); conferências no Chrome da máquina do GitHub
+- [x] 3. O arquivo do GitHub (versão 3) passa as chaves liberadas para a máquina; as obras já ligadas recebem o arquivo novo sozinhas
+- [x] 4. Celular: com a nuvem ligada, "Colocar no ar" funciona com o computador desligado ("a nuvem do seu GitHub coloca no ar, uns 5 a 10 minutos") e o andamento diz "pela nuvem do seu GitHub"
+
+Notas: Luiz, 11/12/2026 20h08 ("Vamos fazer o colocar no ar na nuvem"). DECISÕES MINHAS (mandadas ao Luiz às 23h25, para ele conferir): obra com robô (Fly.io) ou com cobrança (Stripe/Asaas) espera o computador nesta versão; a senha do banco criado pela nuvem não fica guardada (o Atlas mexe no banco pela chave do Supabase; se precisar, cria outra senha); as conferências no navegador rodam na nuvem. Também fica para o computador: "Corrigir e continuar" depois da vistoria e o "Publicar agora" do pós-obra. Falta testar numa obra de verdade (Talkin) com a nuvem ligada.

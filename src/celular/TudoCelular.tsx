@@ -373,7 +373,7 @@ export function CartaoNoAr({ noar, ligado, pedir, onContas }: { noar: NoArCelula
         <button type="button" className="cel-botao" disabled={indo || !nome.trim()} onClick={() => colocar(nome)}>Colocar no ar</button>
       </>}
       {(rodando || noar.fase === 'vistoria' || noar.fase === 'erro') && <>
-        <b className="cel-momento__tit">{noar.fase === 'corrigindo' ? 'Deu um problema ao colocar no ar. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.' : rodando ? 'Colocando no ar…' : noar.fase === 'vistoria' ? 'A vistoria achou pontos para corrigir.' : 'Colocar no ar parou.'}</b>
+        <b className="cel-momento__tit">{noar.fase === 'corrigindo' ? 'Deu um problema ao colocar no ar. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.' : rodando ? (noar.nuvem ? 'Colocando no ar pela nuvem do seu GitHub…' : 'Colocando no ar…') : noar.fase === 'vistoria' ? 'A vistoria achou pontos para corrigir.' : 'Colocar no ar parou.'}</b>
         <ul className="cel-momento__chec">{noar.passos.map((p) => <li key={p.titulo} className={p.estado === 'feito' || p.estado === 'pulado' ? 'ok' : p.estado === 'erro' || p.estado === 'atencao' ? 'nao' : ''}><span aria-hidden="true">{p.estado === 'feito' ? '✓' : p.estado === 'agora' ? '…' : p.estado === 'erro' ? '✗' : '·'}</span><span>{p.titulo}</span></li>)}</ul>
         {noar.achados.length > 0 && <ul className="cel-ocorrencia__passos">{noar.achados.map((a) => <li key={a}>{a}</li>)}</ul>}
         {noar.erro && <span className="cel-momento__txt">{noar.erro}</span>}

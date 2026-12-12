@@ -11,8 +11,8 @@ import { limparRadar, radar, resolverSinal } from './radar.ts'
 import { atualizarStatusDaNuvem, obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
-import { assinarPush, avisarCelular, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, tarefaDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { assinarPush, avisarCelular, enviarAviso, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
+import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, tarefaDaNuvem, guardarNoArDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -524,7 +524,25 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       // Luiz, 11/12/2026 18h57: Testar a ideia com o computador desligado — a nuvem pega o pedido e publica o resumo do teste.
       case '/nuvem/maquina/tarefa': {
         const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
-        return json(await tarefaDaNuvem(ctx.celular, o.licenca_id, o.obra_celular))
+        const lic = await ctx.deps.store.licencaPorId(o.licenca_id)
+        const cli = lic ? await ctx.deps.store.clientePorId((lic as { cliente_id: string }).cliente_id) : null
+        return json(await tarefaDaNuvem(ctx.celular, o.licenca_id, o.obra_celular, cli?.email_compra ?? null))
+      }
+      // Luiz, 11/12/2026 20h08: o "Colocar no ar" na nuvem — o andamento no momento da obra e o registro da obra (Regra B).
+      case '/nuvem/maquina/noar': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        if (!ctx.celular || !o.obra_celular) return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400)
+        return json(await guardarNoArDaNuvem(ctx.deps, ctx.celular, o.licenca_id, o.obra_celular, (b as Record<string, unknown>).noar))
+      }
+      case '/nuvem/maquina/avisar': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        return json(await enviarAviso(ctx.deps, ctx.push, ctx.enviarPush, o.licenca_id, (b as Record<string, unknown>).titulo, (b as Record<string, unknown>).texto))
+      }
+      case '/nuvem/maquina/obra-registrar': {
+        const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
+        if (!o.obra_celular || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(o.obra_celular)) return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400)
+        const nova = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('')
+        return json({ chave: await ctx.deps.store.registrarObraPublicada(o.licenca_id, o.obra_celular, nova, ctx.deps.agora()) })
       }
       case '/nuvem/maquina/teste': {
         const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))

@@ -152,12 +152,41 @@ async function entrevistarNaNuvem(d, primeira, env, post) {
   return { motivo: respondidas ? 'concluiu' : 'erro' }
 }
 
+/** Luiz, 11/12/2026 20h08: o "Colocar no ar" na nuvem. O mesmo motor do notebook (noar-nuvem.cjs, empacotado no kit), com as chaves
+ *  que o dono liberou (só para as ferramentas da Vercel e do Supabase; o Claude da vistoria não vê nenhuma). */
+async function publicarNaNuvem(d, tarefa, env, post, postCom) {
+  const motor = d.noArNuvem || require('./noar-nuvem.cjs').rodarNoArNaNuvem
+  const negadas = ['Edit', 'Write', 'Bash', 'Task', 'NotebookEdit', 'WebFetch', 'WebSearch'].join(',')
+  // A vistoria: o Claude lê a obra (só leitura) e devolve o laudo; sem as chaves no ambiente.
+  const perguntar = async (_pasta, pedido) => {
+    const r = await d.iniciarClaude(['-p', '--output-format', 'json', ...((d.ferramentas && d.ferramentas.semConfig) || []), '--allowedTools', 'Read,Glob,Grep', '--disallowedTools', negadas], { cwd: d.dir, env, entrada: String(pedido) }).fim
+    let j = null
+    try { j = JSON.parse(String(r.saida || '').trim().split('\n').pop()) } catch { j = null }
+    if (r.codigo === 0 && j && j.is_error !== true && typeof j.result === 'string') return j.result
+    if (RE_COTA.test(`${(j && j.result) || ''}\n${r.saida || ''}`)) throw new Error('claude-cota')
+    throw new Error('claude-falhou')
+  }
+  let r
+  try {
+    r = await motor({
+      dir: d.dir, tarefa, env: { ...env, ...(d.chavesNoAr || {}) }, rodar: d.rodar, perguntar, esperar: d.esperar, agora: d.agora, apiAtlas: d.api,
+      publicar: (noar) => postCom('/nuvem/maquina/noar', { noar }),
+      bater: () => post('/nuvem/maquina/vez/bater'),
+      avisar: (titulo, texto) => postCom('/nuvem/maquina/avisar', { titulo, texto }).catch(() => null),
+      registrar: async () => { try { const x = await postCom('/nuvem/maquina/obra-registrar', {}); return x && typeof x.chave === 'string' ? x.chave : null } catch { return null } },
+    })
+  } catch (e) { d.log(`O colocar no ar parou: ${e && e.message}`); return { motivo: 'erro' } }
+  d.log(`Colocar no ar pela nuvem: ${r.fase}.`)
+  return { motivo: r.fase === 'noar' || r.fase === 'espera-computador' || r.fase === 'vistoria' ? 'concluiu' : 'erro' }
+}
+
 async function rodar(d) {
-  const post = async (rota) => {
-    const r = await d.buscar(`${d.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: '{}', redirect: 'error', signal: AbortSignal.timeout(20_000) })
+  const postCom = async (rota, corpo) => {
+    const r = await d.buscar(`${d.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: JSON.stringify(corpo), redirect: 'error', signal: AbortSignal.timeout(20_000) })
     if (!r.ok) { const e = new Error(`servidor-${r.status}`); e.status = r.status; throw e }
     return r.json()
   }
+  const post = (rota) => postCom(rota, {})
   const vez = await post('/nuvem/maquina/vez/pegar')
   if (!vez.pega) { d.log('O computador do dono está com a obra. A nuvem não precisa trabalhar agora.'); return { motivo: 'computador' } }
 
@@ -207,6 +236,7 @@ async function rodar(d) {
     try { tarefa = (await post('/nuvem/maquina/tarefa')) || { tipo: null } } catch { tarefa = { tipo: null } }
     if (tarefa.tipo === 'testar') fim = await testarNaNuvem(d, tarefa, env, post)
     else if (tarefa.tipo === 'entrevistar') fim = await entrevistarNaNuvem(d, tarefa, env, post)
+    else if (tarefa.tipo === 'publicar') fim = await publicarNaNuvem(d, tarefa, env, post, postCom)
     else for (let ciclo = 1; ; ciclo++) {
       await d.rodar('git', ['checkout', '-q', 'main'], { cwd: d.dir, env })
       await d.rodar('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { cwd: d.dir, env })
@@ -290,12 +320,18 @@ if (require.main === module) {
   const dir = process.env.GITHUB_WORKSPACE || process.cwd()
   const tmp = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'atlas-'))
   const envBase = { PATH: process.env.PATH, HOME: process.env.HOME, CLAUDE_CODE_OAUTH_TOKEN: process.env.CLAUDE_CODE_OAUTH_TOKEN, GIT_AUTHOR_NAME: 'Atlas', GIT_AUTHOR_EMAIL: 'atlas@users.noreply.github.com', GIT_COMMITTER_NAME: 'Atlas', GIT_COMMITTER_EMAIL: 'atlas@users.noreply.github.com' }
+  // O colocar no ar (11/12/2026) manda valores pela entrada (nunca na linha de comando) e precisa de um tempo máximo por comando.
   const rodarProc = (cmd, args, op) => new Promise((res) => {
-    const p = cp.spawn(cmd, args, { cwd: op.cwd, env: op.env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const comEntrada = typeof op.entrada === 'string'
+    const p = cp.spawn(cmd, args, { cwd: op.cwd, env: op.env, stdio: [comEntrada ? 'pipe' : 'ignore', 'pipe', 'pipe'] })
+    if (comEntrada) p.stdin.end(op.entrada)
     let saida = ''
-    p.stdout.on('data', (b) => { saida += b }); p.stderr.on('data', (b) => { saida += b })
-    p.on('close', (c) => res({ codigo: c, saida })); p.on('error', () => res({ codigo: 1, saida }))
+    const t = op.timeoutMs ? setTimeout(() => { try { p.kill('SIGTERM') } catch { /* já saiu */ } }, op.timeoutMs) : null
+    p.stdout.on('data', (b) => { saida = (saida + b).slice(-400_000) }); p.stderr.on('data', (b) => { saida = (saida + b).slice(-400_000) })
+    p.on('close', (c) => { if (t) clearTimeout(t); res({ codigo: c, saida }) }); p.on('error', () => { if (t) clearTimeout(t); res({ codigo: 1, saida }) })
   })
+  // As chaves do colocar no ar (cofre do GitHub, liberadas pelo dono): só para as ferramentas da Vercel e do Supabase.
+  const chavesNoAr = { ATLAS_VERCEL_TOKEN: process.env.ATLAS_VERCEL_TOKEN || '', ATLAS_SUPABASE_TOKEN: process.env.ATLAS_SUPABASE_TOKEN || '' }
   const iniciarClaude = (args, op) => {
     const p = cp.spawn('claude', args, { cwd: op.cwd, env: op.env, stdio: ['pipe', 'pipe', 'pipe'] })
     p.stdin.end(op.entrada)
@@ -320,7 +356,7 @@ if (require.main === module) {
   const envGit = { ...envBase, GH_CONFIG_DIR: path.join(tmp, 'gh'), GIT_TERMINAL_PROMPT: '0' }
   rodar({
     api, chave, dir, tmp, kitRaiz: process.env.ATLAS_KIT_DIR || path.resolve(__dirname, '..', '..'), envBase, ferramentas,
-    buscar: globalThis.fetch, estado: criarEstadoDaObra({ rodarGit: rodarGitCom(envGit) }), rodar: rodarProc, iniciarClaude,
+    buscar: globalThis.fetch, estado: criarEstadoDaObra({ rodarGit: rodarGitCom(envGit) }), rodar: rodarProc, iniciarClaude, chavesNoAr,
     esperar: (ms) => new Promise((r) => setTimeout(r, ms)), agora: () => new Date(), log: (t) => console.log(`[atlas] ${t}`),
   }).then((r) => { process.exitCode = r.motivo === 'erro' ? 1 : 0 }, (e) => { console.error(`[atlas] parou: ${e && e.message}`); process.exitCode = 1 })
 }

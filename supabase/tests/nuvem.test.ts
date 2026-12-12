@@ -434,5 +434,26 @@ describe('Testar a ideia na nuvem, com o computador desligado', () => {
     expect(e.testes[0].testes[0]).toMatchObject({ n: 2, estado: 'pronto' })
     expect(e.testes[0].testes[0]).not.toHaveProperty('nuvem')
   })
+
+  // Luiz, 11/12/2026 20h08: "Vamos fazer o colocar no ar na nuvem".
+  it('computador desligado + "Colocar no ar": partida, a nuvem pega o pedido com o nome e o e-mail do dono', async () => {
+    const x = await montar()
+    const r = await x.cel({ tipo: 'publicar', obra_id: 'agenda', dados: { acao: 'colocar', nome: 'agenda-da-ana' } })
+    expect(await r.json()).toMatchObject({ nuvem: 'partida' })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toMatchObject({ tipo: 'publicar', acao: 'colocar', nome: 'agenda-da-ana', email_dono: 'ana@loja.com' })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toEqual({ tipo: null })
+  })
+
+  it('a nuvem conta ao celular o andamento do colocar no ar (no momento da obra) e registra a obra (Regra B)', async () => {
+    const x = await montar()
+    await x.pc('/celular/momento', { obra_id: 'agenda', momento: { nivel: 'pronta', titulo: 'Pronta' } })
+    const noar = { fase: 'rodando', nome: 'agenda-da-ana', endereco: null, passos: [{ titulo: 'Vistoria', estado: 'feito' }, { titulo: 'Banco', estado: 'rodando' }], achados: [], erro: null }
+    expect((await x.maquina('/nuvem/maquina/noar', { noar })).status).toBe(200)
+    const m = (await x.estado()).momentos.find((y: { obra_id: string }) => y.obra_id === 'agenda')
+    expect(m).toMatchObject({ nivel: 'pronta', titulo: 'Pronta', noar: { fase: 'rodando', nuvem: true } })
+    expect((await x.maquina('/nuvem/maquina/avisar', { titulo: '', texto: '' })).status).toBeGreaterThanOrEqual(400) // aviso vazio (ou sem push) não passa
+    const reg = await (await x.maquina('/nuvem/maquina/obra-registrar')).json()
+    expect(reg.chave).toMatch(/^[a-f0-9]{32}$/)
+  })
 })
 

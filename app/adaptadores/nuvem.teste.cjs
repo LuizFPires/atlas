@@ -107,7 +107,7 @@ test('ligar a obra: guarda as duas chaves no cofre do GitHub do repositório (se
   assert.equal(gh[1].entrada, 'an_' + '1'.repeat(64))
   assert.deepEqual(servidor[0], { rota: '/nuvem/ligar', corpo: { repo: 'ana/agenda', obra_celular: 'agenda-da-barbearia' } })
   const marca = JSON.parse(fs.readFileSync(path.join(obra, '.atlas', 'nuvem.json'), 'utf8'))
-  assert.deepEqual(marca, { versao: 2, repo: 'ana/agenda', obra_id: 'g' + '0'.repeat(32), ligadaEm: '2026-12-07T12:00:00.000Z' })
+  assert.deepEqual(marca, { versao: 3, repo: 'ana/agenda', obra_id: 'g' + '0'.repeat(32), ligadaEm: '2026-12-07T12:00:00.000Z' })
   const tudo = fs.readdirSync(obra, { recursive: true }).map((f) => { try { return fs.readFileSync(path.join(obra, f), 'utf8') } catch { return '' } }).join('\n')
   assert.ok(!tudo.includes(TOKEN) && !tudo.includes('an_' + '1'.repeat(64)))
   assert.equal(n.obraLigada(obra), true)

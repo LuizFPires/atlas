@@ -67,6 +67,8 @@ jobs:
           ATLAS_API_URL: ${api}
           ATLAS_NUVEM_CHAVE: \${{ secrets.ATLAS_NUVEM_CHAVE }}
           CLAUDE_CODE_OAUTH_TOKEN: \${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ATLAS_VERCEL_TOKEN: \${{ secrets.ATLAS_VERCEL_TOKEN }}
+          ATLAS_SUPABASE_TOKEN: \${{ secrets.ATLAS_SUPABASE_TOKEN }}
           ATLAS_NUVEM_ACAO: \${{ github.event.action }}
         run: node "$ATLAS_KIT_DIR/.claude/hooks/nuvem-maquina.cjs"
 `
