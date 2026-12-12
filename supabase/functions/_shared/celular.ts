@@ -191,9 +191,18 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       if (dados.conta !== 'github' && dados.conta !== 'hosp') throw invalido()
       return { conta: dados.conta }
     // Chave (Supabase ou a de uma ocorrência): CIFRADA no celular com a chave pública do notebook. O servidor nunca vê a chave.
+    // 11/12/2026: Fly, pagamento e Vercel também vão cifrados; o Supabase sem chave manda "entrar" e depois o código curto;
+    // "noar" é a licença do dono (Liberar / Agora não) para a nuvem colocar no ar (as chaves vão do computador ao GitHub dele).
     case 'chave_conta':
-      if (dados.conta !== 'supabase') throw invalido()
-      return { conta: 'supabase', cifra: cifra(dados.cifra) }
+      if (dados.conta === 'noar') { if (typeof dados.sim !== 'boolean') throw invalido(); return { conta: 'noar', sim: dados.sim } }
+      if (dados.conta === 'supabase' && dados.etapa === 'entrar') return { conta: 'supabase', etapa: 'entrar' }
+      if (dados.conta === 'supabase' && dados.etapa === 'codigo') {
+        const codigo = typeof dados.codigo === 'string' ? dados.codigo.trim() : ''
+        if (!/^[A-Za-z0-9-]{4,80}$/.test(codigo)) throw invalido()
+        return { conta: 'supabase', etapa: 'codigo', codigo }
+      }
+      if (!['supabase', 'fly', 'pagamento', 'vercel'].includes(dados.conta as string)) throw invalido()
+      return { conta: dados.conta, cifra: cifra(dados.cifra) }
     case 'ocorrencia': {
       const id = dados.id
       if (typeof id !== 'number' || !Number.isInteger(id) || id < 1 || id > 1e6 || (dados.acao !== 'resolver' && dados.acao !== 'adiar')) throw invalido()
