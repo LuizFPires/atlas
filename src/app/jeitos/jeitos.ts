@@ -10,16 +10,16 @@ const GEIST = "'Geist Variable','Geist',system-ui,sans-serif"
 const BASE = { menu: '#ffffff', menut: '#15131f', r: '14px', f: GEIST, ft: GEIST }
 
 export const JEITOS: readonly Jeito[] = Object.freeze([
-  { k: 1, nome: 'Vitrine', de: 'Fotos grandes e letra clássica, como uma loja elegante. Bom para beleza, moda e marcas premium.', tema: { ...BASE, bg: '#f3eee6', card: '#fbf8f2', b: '#e2d9c9', pri: '#1f1b17', prit: '#f3eee6', prid: '#6b5a3e', soft: '#e9dfcd', txt: '#1f1b17', mute: '#7d7263', menu: '#ebe4d6', menut: '#1f1b17', ft: "Georgia,'Times New Roman',serif" } },
-  { k: 2, nome: 'Painel', de: 'Os números na frente: caixa, horários e metas. Bom para quem quer acompanhar o negócio.', tema: { ...BASE, bg: '#f3f2fd', card: '#ffffff', b: '#e6e3fb', pri: '#5b4bf0', prit: '#ffffff', prid: '#3f31c4', soft: '#e9e6ff', txt: '#15131f', mute: '#6f6c85', mon: '#e9e6ff', mont: '#3f31c4', r: '18px' } },
-  { k: 3, nome: 'Linha do tempo', de: 'O dia inteiro como um calendário. Bom para agenda, aulas e atendimentos.', tema: { ...BASE, bg: '#ffffff', card: '#ffffff', b: '#e6e8ec', pri: '#2563eb', prit: '#ffffff', prid: '#1d4ed8', soft: '#e3edff', txt: '#0f172a', mute: '#64748b', r: '10px', rb: '10px' } },
+  { k: 1, nome: 'Vitrine', de: 'Fotos grandes e letra clássica, como uma loja elegante. Bom para beleza, moda e marcas premium.', tema: { ...BASE, bg: '#f3eee6', card: '#fbf8f2', b: '#e2d9c9', pri: '#1f1b17', prit: '#f3eee6', prid: '#6b5a3e', soft: '#e9dfcd', txt: '#1f1b17', mute: '#6b6153', menu: '#ebe4d6', menut: '#1f1b17', ft: "Georgia,'Times New Roman',serif" } },
+  { k: 2, nome: 'Painel', de: 'Os números na frente: caixa, horários e metas. Bom para quem quer acompanhar o negócio.', tema: { ...BASE, bg: '#f3f2fd', card: '#ffffff', b: '#e6e3fb', pri: '#5b4bf0', prit: '#ffffff', prid: '#3f31c4', soft: '#e9e6ff', txt: '#15131f', mute: '#65627b', mon: '#e9e6ff', mont: '#3f31c4', r: '18px' } },
+  { k: 3, nome: 'Linha do tempo', de: 'O dia inteiro como um calendário. Bom para agenda, aulas e atendimentos.', tema: { ...BASE, bg: '#ffffff', card: '#ffffff', b: '#e6e8ec', pri: '#2563eb', prit: '#ffffff', prid: '#1d4ed8', soft: '#e3edff', txt: '#0f172a', mute: '#5b6b80', r: '10px', rb: '10px' } },
   { k: 4, nome: 'Conversa', de: 'Sem menus: você fala ou escreve e o sistema faz. Bom para quem não gosta de telas cheias.', tema: { ...BASE, bg: '#0e1f1d', card: '#162c29', b: '#23403b', pri: '#3ddc97', prit: '#06231a', prid: '#7cf0bd', soft: '#173d33', txt: '#e9f5f1', mute: '#8fb3aa', menu: '#0a1716', menut: '#e9f5f1', r: '18px' } },
   { k: 5, nome: 'Um de cada vez', de: 'Letras gigantes e uma decisão por tela. Bom para usar em pé, com pressa, no balcão.', tema: { ...BASE, bg: '#0d0d0d', card: '#1b1b1b', b: '#2c2c2c', pri: '#ffd60a', prit: '#0d0d0d', prid: '#ffd60a', soft: '#2a2607', txt: '#ffffff', mute: '#9a9a9a', menu: '#000000', menut: '#ffffff', r: '0px', rb: '0px' } },
-  { k: 6, nome: 'Cofre', de: 'Topo escuro e folha clara, como app de banco. Bom para finanças, cobranças e vendas.', tema: { ...BASE, bg: '#f5f4fa', card: '#ffffff', b: '#e7e5f0', pri: '#8b7cf6', prit: '#ffffff', prid: '#5a48d6', soft: '#ebe8ff', txt: '#121118', mute: '#777488', menu: '#121118', menut: '#f5f4fa', r: '20px' } },
-  { k: 7, nome: 'Quadro', de: 'Colunas e bilhetes para arrastar. Bom para acompanhar etapas: pedidos, obras, atendimentos.', tema: { ...BASE, bg: '#f7f1e6', card: '#fffdf8', b: '#e6dccb', pri: '#2a2622', prit: '#ffffff', prid: '#2a2622', soft: '#efe6d6', txt: '#2a2622', mute: '#857a6a', menu: '#efe6d6', menut: '#2a2622', r: '16px' } },
-  { k: 8, nome: 'Lista', de: 'Simples como os ajustes do celular. Bom para cadastros e para quem quer zero enfeite.', tema: { ...BASE, bg: '#f2f2f6', card: '#ffffff', b: '#e3e3e8', pri: '#111111', prit: '#ffffff', prid: '#0a66d8', soft: '#e9e9ee', txt: '#111111', mute: '#86868b', menu: '#fafafa', menut: '#111111', r: '12px', rb: '12px' } },
-  { k: 9, nome: 'Mosaico', de: 'Blocos de tamanhos diferentes, tudo num relance. Bom para quem quer atalhos e resumo na mesma tela.', tema: { ...BASE, bg: '#eceef2', card: '#ffffff', b: '#dfe2e8', pri: '#ff6b35', prit: '#ffffff', prid: '#c2410c', soft: '#ffe3d6', txt: '#14161a', mute: '#6b7280', menu: '#14161a', menut: '#ffffff', r: '28px' } },
-  { k: 10, nome: 'Mural', de: 'Como uma rede social: fotos, histórias e perfis. Bom para mostrar o trabalho e para comunidades.', tema: { ...BASE, bg: '#ffffff', card: '#ffffff', b: '#ececec', pri: '#ff3d6e', prit: '#ffffff', prid: '#d81b56', soft: '#ffe3ea', txt: '#151515', mute: '#8a8a8a', r: '16px' } },
+  { k: 6, nome: 'Cofre', de: 'Topo escuro e folha clara, como app de banco. Bom para finanças, cobranças e vendas.', tema: { ...BASE, bg: '#f5f4fa', card: '#ffffff', b: '#e7e5f0', pri: '#6f5ce8', prit: '#ffffff', prid: '#5a48d6', soft: '#ebe8ff', txt: '#121118', mute: '#66637a', menu: '#121118', menut: '#f5f4fa', r: '20px' } },
+  { k: 7, nome: 'Quadro', de: 'Colunas e bilhetes para arrastar. Bom para acompanhar etapas: pedidos, obras, atendimentos.', tema: { ...BASE, bg: '#f7f1e6', card: '#fffdf8', b: '#e6dccb', pri: '#2a2622', prit: '#ffffff', prid: '#2a2622', soft: '#efe6d6', txt: '#2a2622', mute: '#6b6152', menu: '#efe6d6', menut: '#2a2622', r: '16px' } },
+  { k: 8, nome: 'Lista', de: 'Simples como os ajustes do celular. Bom para cadastros e para quem quer zero enfeite.', tema: { ...BASE, bg: '#f2f2f6', card: '#ffffff', b: '#e3e3e8', pri: '#111111', prit: '#ffffff', prid: '#0a66d8', soft: '#e9e9ee', txt: '#111111', mute: '#636366', menu: '#fafafa', menut: '#111111', r: '12px', rb: '12px' } },
+  { k: 9, nome: 'Mosaico', de: 'Blocos de tamanhos diferentes, tudo num relance. Bom para quem quer atalhos e resumo na mesma tela.', tema: { ...BASE, bg: '#eceef2', card: '#ffffff', b: '#dfe2e8', pri: '#ff6b35', prit: '#14161a', prid: '#b93a08', soft: '#ffe3d6', txt: '#14161a', mute: '#5b6270', menu: '#14161a', menut: '#ffffff', r: '28px' } },
+  { k: 10, nome: 'Mural', de: 'Como uma rede social: fotos, histórias e perfis. Bom para mostrar o trabalho e para comunidades.', tema: { ...BASE, bg: '#ffffff', card: '#ffffff', b: '#ececec', pri: '#e0245e', prit: '#ffffff', prid: '#c81650', soft: '#ffe3ea', txt: '#151515', mute: '#6b6b6b', r: '16px' } },
 ])
 
 /** O caminho completo em 5 telas (celular). */
@@ -81,3 +81,20 @@ const frase = (frases: readonly string[], padrao: string) => frases[FRASES.index
 export function telasDoComputador(frases: readonly string[] = FRASES): string[] {
   return [frase(frases, 'Início'), frase(frases, 'Clientes'), frase(frases, 'Novo horário')]
 }
+
+/**
+ * Regras de UI que valem para o sistema inteiro da obra, não só para as telas de escolha (Luiz, 12/12/2026, prints
+ * "5 UX Laws" e "7 things I check before I call a UI done"). Vão escritas no design system da obra, para quem desenhar
+ * as telas de verdade seguir.
+ */
+export const REGRAS_DE_UI: readonly string[] = Object.freeze([
+  'Alinhamento: tudo numa mesma grade; nada fora de linha.',
+  'Espaçamento: margens, respiros e vãos sempre na grade de 4 px (4, 8, 12, 16, 20, 24, 32).',
+  'Hierarquia: em cada tela, um título, uma informação principal e um botão principal; o resto é apoio.',
+  'Leitura: todo texto e toda letra de botão com contraste de 4,5 ou mais em relação ao fundo.',
+  'Consistência: o mesmo botão, a mesma cor e o mesmo ícone querem dizer a mesma coisa em todas as telas.',
+  'Estados: todo botão tem o jeito normal, apertado, carregando e desligado; toda lista tem a tela vazia e a tela de erro, com o que fazer em seguida.',
+  'Tamanhos de tela: funciona no celular, no tablet e no computador; nada cortado nem espremido.',
+  'O botão principal é grande, fica perto do polegar (embaixo, no celular) e é o único com a cor de destaque na tela.',
+  'Poucas escolhas por tela; o que anda junto fica junto.',
+])

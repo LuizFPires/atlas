@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FRASES } from './moldes'
-import { JEITOS, limparFrases, PASSOS, telaCelular, telaComputador, telasDoComputador } from './jeitos'
+import { JEITOS, limparFrases, PASSOS, REGRAS_DE_UI, telaCelular, telaComputador, telasDoComputador } from './jeitos'
 import { corValida } from './cores'
 
 const semTexto = (html: string) => html.replace(/>[^<]*</g, '><')
@@ -80,5 +80,12 @@ describe('os 10 jeitos de usar', () => {
     expect(telasDoComputador()).toEqual(['Início', 'Clientes', 'Novo horário'])
     const minhas = FRASES.map((f) => (f === 'Clientes' ? 'Pacientes' : f === 'Novo horário' ? 'Nova consulta' : f))
     expect(telasDoComputador(minhas)).toEqual(['Início', 'Pacientes', 'Nova consulta'])
+  })
+
+  it('leva para o design system da obra as regras de UI que as telas de escolha não mostram', () => {
+    const tudo = REGRAS_DE_UI.join(' ')
+    for (const palavra of ['grade de 4', 'contraste', 'apertado', 'carregando', 'vazia', 'erro', 'tablet', 'botão principal'])
+      expect(tudo).toContain(palavra)
+    expect(REGRAS_DE_UI.length).toBeGreaterThanOrEqual(7)
   })
 })

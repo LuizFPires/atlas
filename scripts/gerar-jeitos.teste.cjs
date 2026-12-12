@@ -52,3 +52,14 @@ test('os arquivos gerados no produto estão em dia com o protótipo', async () =
   assert.strictEqual(lido('moldes.ts'), ts, 'rode: node scripts/gerar-jeitos.mjs')
   assert.strictEqual(lido('jeitos.css'), css, 'rode: node scripts/gerar-jeitos.mjs')
 })
+
+// Dica 2 do print "7 things I check" (Luiz, 12/12/2026): espaçamento consistente. Os jeitos seguem a grade de 4 px.
+test('todo espaço dos moldes (margem, respiro e vão) está na grade de 4 px', () => {
+  const fora = []
+  for (const arq of ['kits.css', 'kits.js', 'kitsweb.js']) {
+    for (const m of ler(arq).matchAll(/(?<![a-z-])(padding|margin|gap)(-[a-z]+)?:\s*([^;"'}`]+)/g)) {
+      for (const n of m[3].matchAll(/(\d+)px/g)) if (+n[1] > 2 && +n[1] % 4 !== 0) fora.push(`${arq}: ${m[0]}`)
+    }
+  }
+  assert.deepStrictEqual(fora.slice(0, 12), [], `${fora.length} fora da grade`)
+})

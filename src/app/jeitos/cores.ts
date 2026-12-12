@@ -42,8 +42,40 @@ export const misturar = (a: string, b: string, t: number): string => {
 /** Claridade de 0 (preto) a 1 (branco). */
 export const claridade = (c: string): number => { const [r, g, b] = rgb(c); return (0.299 * r + 0.587 * g + 0.114 * b) / 255 }
 
+/** Luminância relativa (a medida usada para contraste de leitura). */
+const luminancia = (c: string): number => {
+  const [r, g, b] = rgb(c).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** Contraste entre duas cores: 1 (iguais) a 21 (preto no branco). Texto comum pede 4,5 ou mais. */
+export const contraste = (a: string, b: string): number => {
+  const [x, y] = [luminancia(a), luminancia(b)]
+  return Math.round(((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)) * 100) / 100
+}
+
+/** Contraste mínimo de qualquer texto das telas. */
+export const CONTRASTE_MINIMO = 4.5
+
+/** O texto (claro ou escuro) que melhor se lê em cima da cor; se nenhum dos dois bastar, branco ou preto puros. */
+export function melhorTexto(fundo: string, claro = '#ffffff', escuro = '#17181b'): string {
+  const m = contraste(claro, fundo) >= contraste(escuro, fundo) ? claro : escuro
+  if (contraste(m, fundo) >= CONTRASTE_MINIMO) return m
+  return contraste('#ffffff', fundo) >= contraste('#000000', fundo) ? '#ffffff' : '#000000'
+}
+
+/** Leva a cor em direção ao preto (fundo claro) ou ao branco (fundo escuro) até ela se ler em cima do fundo. */
+export function legivel(cor: string, fundo: string): string {
+  const alvo = contraste('#000000', fundo) >= contraste('#ffffff', fundo) ? '#000000' : '#ffffff'
+  for (let t = 0; t <= 1.0001; t += 0.05) {
+    const c = misturar(cor, alvo, Math.min(1, t))
+    if (contraste(c, fundo) >= CONTRASTE_MINIMO) return c
+  }
+  return alvo
+}
+
 /** Texto que se lê em cima da cor. */
-export const sobre = (c: string): string => (claridade(c) > 0.6 ? '#17181b' : '#ffffff')
+export const sobre = (c: string): string => melhorTexto(c)
 
 /** Combinações prontas (além das cores do próprio jeito). */
 export const SUGESTOES: readonly (Trio & { nome: string })[] = Object.freeze([
@@ -63,21 +95,23 @@ export function trioDoTema(t: Tema): Trio {
 export function temaDoTrio(base: Tema, trio: Trio | null | undefined): Tema {
   if (!trio || !corValida(trio.a) || !corValida(trio.b) || !corValida(trio.c)) return base
   const a = cor6(trio.a), b = cor6(trio.b), c = cor6(trio.c)
-  const escuro = claridade(a) < 0.4
-  const txt = escuro ? '#f2f3f5' : '#17181b'
-  const prit = claridade(c) > 0.6 ? '#111111' : '#ffffff'
-  const menut = sobre(b)
+  const txt = melhorTexto(a, '#f2f3f5', '#17181b')
+  const escuro = claridade(txt) > 0.5
+  const prit = melhorTexto(c, '#ffffff', '#111111')
+  const menut = melhorTexto(b)
+  const cartao = escuro ? misturar(a, '#ffffff', 0.07) : misturar(a, '#ffffff', 0.7)
   return {
     ...base,
     bg: a,
-    card: escuro ? misturar(a, '#ffffff', 0.07) : misturar(a, '#ffffff', 0.7),
+    // O cartão nunca pode atrapalhar a leitura do texto.
+    card: contraste(txt, cartao) >= CONTRASTE_MINIMO ? cartao : a,
     b: misturar(a, txt, 0.13),
     txt,
-    mute: misturar(txt, a, 0.42),
+    mute: legivel(misturar(txt, a, 0.42), a),
     pri: c,
     prit,
     // Destaque usado como texto precisa se ler em cima do fundo.
-    prid: escuro ? (claridade(c) > 0.5 ? c : misturar(c, '#ffffff', 0.45)) : (claridade(c) < 0.45 ? c : misturar(c, '#000000', 0.5)),
+    prid: legivel(c, a),
     soft: misturar(b, a, 0.78),
     menu: b, menut,
     mon: c, mont: prit,
