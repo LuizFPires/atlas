@@ -24,7 +24,7 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   // Ideia falada (03/12/2026): o que faltou fica no cartão do que o Atlas entendeu; aqui o Atlas decide.
   await user.click(await screen.findByRole('button', { name: 'O Atlas decide' }))
   await user.click(screen.getByRole('button', { name: 'Está certo, seguir para o visual →' }))
-  expect(await screen.findByRole('heading', { name: /Que visual combina com/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeInTheDocument()
   expect(obras.criadas).toHaveLength(1)
   // Luiz (29/11/2026): sem botão Voltar nas telas; volta-se pela faixa das etapas no topo, com o que já tinha contado.
   expect(screen.queryByRole('button', { name: /Voltar/ })).toBeNull()
@@ -34,16 +34,15 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
   await user.click(await screen.findByRole('button', { name: 'O Atlas decide' }))
   await user.click(screen.getByRole('button', { name: 'Está certo, seguir para o visual →' }))
-  expect(await screen.findByRole('heading', { name: /Que visual combina com/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeInTheDocument()
   expect(obras.criadas).toHaveLength(1)
   // Escolhe o estilo: vai para o nome (as telas são pintadas em segundo plano). Do nome, Voltar volta para o estilo.
-  await user.type(await screen.findByRole('textbox', { name: 'Sites ou apps que você acha bonitos' }), 'aesop.com{Enter}')
-  await user.click(screen.getByRole('button', { name: 'Confiança' }))
-  await user.click(screen.getByRole('button', { name: 'Mostrar 3 estilos' }))
-  await user.click(await screen.findByRole('button', { name: /e desenhar as telas/ }, { timeout: 4000 }))
+  // Luiz (12/12/2026): o visual agora é um dos 10 jeitos de usar.
+  await user.click(await screen.findByRole('button', { name: 'Quero este' }, { timeout: 4000 }))
+  await user.click(screen.getByRole('button', { name: 'Usar este visual →' }))
   await user.click(await screen.findByRole('button', { name: 'Seguir para o nome →' }, { timeout: 4000 }))
   expect(await screen.findByRole('heading', { name: 'Hora do batismo.' }, { timeout: 4000 })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Voltar/ })).toBeNull()
   await user.click(screen.getByRole('button', { name: '2 · O visual' }))
-  expect(await screen.findByRole('heading', { name: /Que visual combina com/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeInTheDocument()
 }, 30000)
