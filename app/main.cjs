@@ -605,6 +605,7 @@ handle('atlas:importar:receber', (pasta, token) => importar.receber(String(pasta
 
 // Estilo do sistema (F06b): o Claude propõe 3 estilos; materializar grava o design-system.md (nunca sobrescreve).
 handle('atlas:estilo:propor', (entrada, pasta) => estilo.propor(entrada, pasta === undefined ? undefined : String(pasta)))
+handle('atlas:estilo:frases', (pasta, frases) => estilo.adaptarFrases(String(pasta), frases))
 handle('atlas:estilo:materializar', (pasta, origem) => estilo.materializar(String(pasta), origem))
 
 // Protótipo (F07): o Claude devolve as telas, o app grava versões imutáveis em <obra>/prototipo/versoes/vNNN; desfazer = ponteiro.

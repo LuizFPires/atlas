@@ -96,6 +96,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   estilo: {
     // referencias/sentimentos viram texto; o processo principal revalida tudo. pasta é opcional (a obra, para o Claude olhar os prints).
     propor: (entrada, pasta) => chamar('atlas:estilo:propor', JSON.parse(JSON.stringify(entrada ?? {})), pasta ? String(pasta) : undefined),
+    adaptarFrases: (pasta, frases) => chamar('atlas:estilo:frases', String(pasta), JSON.parse(JSON.stringify(frases ?? []))),
     materializar: (pasta, origem) => chamar('atlas:estilo:materializar', String(pasta), JSON.parse(JSON.stringify(origem ?? {}))),
   },
   // Navegador dentro do Atlas (tela das contas): a tela diz QUAL conta e ONDE desenhar; o endereço é fixo no processo principal.

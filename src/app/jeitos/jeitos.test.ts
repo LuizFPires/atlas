@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { FRASES } from './moldes'
 import { JEITOS, limparFrases, PASSOS, REGRAS_DE_UI, telaCelular, telaComputador, telasDoComputador } from './jeitos'
@@ -87,5 +88,11 @@ describe('os 10 jeitos de usar', () => {
     for (const palavra of ['grade de 4', 'contraste', 'apertado', 'carregando', 'vazia', 'erro', 'tablet', 'botão principal'])
       expect(tudo).toContain(palavra)
     expect(REGRAS_DE_UI.length).toBeGreaterThanOrEqual(7)
+  })
+
+  it('o computador escreve no design system os mesmos nomes de jeito e as mesmas regras de UI da tela', () => {
+    const doComputador = createRequire(import.meta.url)('../../../app/adaptadores/jeitos-arrumacao.cjs') as { ARRUMACAO: Record<number, { nome: string }>; REGRAS_DE_UI: string[] }
+    expect(doComputador.REGRAS_DE_UI).toEqual([...REGRAS_DE_UI])
+    for (const j of JEITOS) expect(doComputador.ARRUMACAO[j.k].nome).toBe(j.nome)
   })
 })
