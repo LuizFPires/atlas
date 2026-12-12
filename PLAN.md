@@ -1653,3 +1653,38 @@ tela: Obra
 - [x] 4. Celular: com a nuvem ligada, "Colocar no ar" funciona com o computador desligado ("a nuvem do seu GitHub coloca no ar, uns 5 a 10 minutos") e o andamento diz "pela nuvem do seu GitHub"
 
 Notas: Luiz, 11/12/2026 20h08 ("Vamos fazer o colocar no ar na nuvem"). DECISÕES MINHAS (mandadas ao Luiz às 23h25, para ele conferir): obra com robô (Fly.io) ou com cobrança (Stripe/Asaas) espera o computador nesta versão; a senha do banco criado pela nuvem não fica guardada (o Atlas mexe no banco pela chave do Supabase; se precisar, cria outra senha); as conferências no navegador rodam na nuvem. Também fica para o computador: "Corrigir e continuar" depois da vistoria e o "Publicar agora" do pós-obra. Falta testar numa obra de verdade (Talkin) com a nuvem ligada.
+
+## Milestone 151 — Os 10 jeitos de usar: a biblioteca de telas do Atlas
+peso: 3
+spec: SPEC.md
+tela: Estilo
+- [ ] 1. Os 10 jeitos (Vitrine, Painel, Linha do tempo, Conversa, Um de cada vez, Cofre, Quadro, Lista, Mosaico, Mural) viram moldes fixos do Atlas: 5 telas de celular e 3 de computador cada, em tamanho de verdade
+- [ ] 2. O conteúdo das telas é um vocabulário curto da ideia do cliente (nome do negócio, quem ele atende, a ação principal, os itens do dia); tudo que vem do cliente ou do Claude entra como texto, nunca como código
+- [ ] 3. Cores pela regra 60 · 30 · 10 (fundo, apoio, destaque): 5 combinações prontas e troca livre de cada cor; o resto do tema é calculado por regra fixa, sem IA
+- [ ] 4. Espaço de foto nos moldes (desenho no lugar da foto até o cliente mandar a dele)
+
+## Milestone 152 — Escolher o jeito no computador ("Como o seu sistema vai parecer?")
+peso: 3
+spec: SPEC.md
+tela: Estilo
+- [ ] 1. A etapa do visual abre com "Pensando em algumas telas para você escolher…" e mostra os 10 jeitos, um por vez, com setas discretas, no celular (5 telas) e no computador (3 telas, toque para ampliar)
+- [ ] 2. O Claude só adapta o vocabulário à ideia (poucos créditos, uma vez por obra); se ele não responder, o Atlas mostra os jeitos com textos gerais e avisa
+- [ ] 3. "Quero este" guarda o jeito e as cores no design system da obra, e as telas escolhidas seguem para o protótipo
+- [ ] 4. "Já tenho a minha identidade visual" continua como está
+
+## Milestone 153 — O 11º jeito: pela referência do cliente ou ajustando um dos 10
+peso: 2
+spec: SPEC.md
+tela: Estilo
+- [ ] 1. "Quero este, com um ajuste": o cliente fala, escreve ou manda um print e o Atlas cria o 11º a partir daquele jeito, sem mexer nos 10
+- [ ] 2. "Criar outro pela minha referência": nenhum agradou, o Atlas cria um jeito novo pela referência
+- [ ] 3. Não gostou? Conta o que não gostou e sai o 12º, o 13º, quantas vezes precisar
+
+## Milestone 154 — Escolher o jeito pelo celular
+peso: 2
+spec: SPEC.md
+tela: Celular
+- [ ] 1. No app do celular, a obra nova mostra os 10 jeitos (as 5 telas de cada um, passando de lado) com as cores 60 · 30 · 10
+- [ ] 2. "Quero este" e "Quero este, com um ajuste" funcionam pelo celular, com o computador ligado ou pela nuvem
+
+Notas: (vale para os milestones 151 a 154) Luiz, 12/12/2026, 05h15 a 06h31. DIVERGÊNCIA do protótipo F06bEstilo aprovada por ele nessa conversa: saem os "3 estilos" (que só mudavam cor, letra e canto) e entram 10 jeitos de usar, cada um com arrumação própria ("não é só trocar as cores"; "quero que o usuário possa escolher o jeito do sistema"). O protótipo aprovado está em docs/prototipos/modelos-de-design/index.html (fontes dos moldes em kits.css, kits.js e kitsweb.js da mesma pasta) e passa a ser a fonte da verdade desta etapa. Decisões do Luiz: os padrões são do Atlas, prontos de antemão, e o Claude gasta pouco por cliente (só adapta à ideia); 5 telas por jeito no celular (apresentar, descobrir, usar, entender, concluir); cores pela regra 60 · 30 · 10 com 5 combinações sugeridas e troca livre, o gráfico pequeno e arredondado no canto; precisa de opção de foto; 10 jeitos fixos e o 11º em diante criado pelo que o cliente pedir, inclusive a partir de um dos 10; sem barra flutuante ("Quero este" fica no cartão); o botão da referência só aparece depois da espera. DECISÕES MINHAS (para o Luiz conferir): os nomes dos 10 jeitos; no protótipo as fotos são desenhos (o produto usa a foto que o cliente mandar, e o desenho enquanto não houver); no jeito Quadro os bilhetes não mudam de cor com a troca 60 · 30 · 10; a ordem de entrega 151 → 152 → 153 → 154.
