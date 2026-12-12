@@ -25,6 +25,8 @@ export interface LicencaNoApp {
   encerrado: Encerrado | null
   /** Planos (28/11/2026): o plano que vale neste computador (teste = Start, cortesia = Master, sem resposta = não trava). */
   plano: PlanoAtlas
+  /** Luiz, 11/12/2026: o cliente ainda não disse a cidade. */
+  faltaCidade: boolean
 }
 
 export interface Encerrado { rotulo: string; titulo: string }
@@ -85,7 +87,7 @@ export function useLicencaNoApp(ler: () => Promise<ResumoLicenca | null>): Licen
   }, [esperando, conferir])
 
   const esperarPagamento = useCallback(() => { esperandoRef.current = true; setPagou(false); setEsperando(true) }, [])
-  return { cartao: cartaoDaLicenca(resumo), pagou, assinante: resumo?.tipo === 'paga' && !resumo.parada, esperarPagamento, conferir, encerrado, plano: planoDoResumo(resumo) }
+  return { cartao: cartaoDaLicenca(resumo), pagou, assinante: resumo?.tipo === 'paga' && !resumo.parada, esperarPagamento, conferir, encerrado, plano: planoDoResumo(resumo), faltaCidade: resumo?.falta_cidade === true }
 }
 
 /** O que as telas com menu lateral precisam: o cartão e como abrir a compra. Ausente = sem contador. */

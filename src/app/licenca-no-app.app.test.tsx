@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { AppDesktop } from './AppDesktop'
@@ -120,4 +120,28 @@ test('cortesia: "Sim, trocar" apaga a ativação deste computador e abre a tela 
   expect(await screen.findByText('Vamos ativar o seu Atlas')).toBeInTheDocument()
   expect(await cofre.ler(CHAVE_COFRE)).toBeNull()
   vi.unstubAllEnvs()
+})
+
+// Luiz, 11/12/2026 21h49: pedir a cidade a quem ainda não disse, toda vez que entrar; quem já tem nunca vê a pergunta.
+test('cliente sem cidade: ao entrar, o Atlas pergunta a cidade uma vez; salvando, some', async () => {
+  const guardar = vi.fn(async () => {})
+  render(<TemaProvider><AppDesktop ponte={ativado()} api={api} resumoLicenca={async () => ({ ...paga, falta_cidade: true })} guardarCidade={guardar} /></TemaProvider>)
+  const d = await screen.findByRole('dialog', { name: 'De qual cidade você é?' })
+  await userEvent.type(within(d).getByRole('combobox'), 'Nova Lim')
+  await userEvent.click(await within(d).findByRole('option', { name: /Nova Lima – MG/ }))
+  await userEvent.click(within(d).getByRole('button', { name: 'Salvar' }))
+  expect(guardar).toHaveBeenCalledWith('Nova Lima', 'MG')
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'De qual cidade você é?' })).toBeNull())
+})
+
+test('cliente que já tem cidade: nenhuma pergunta', async () => {
+  render(<TemaProvider><AppDesktop ponte={ativado()} api={api} resumoLicenca={async () => ({ ...paga, falta_cidade: false })} /></TemaProvider>)
+  expect(await screen.findByText('Licença ativa · este computador')).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'De qual cidade você é?' })).toBeNull()
+})
+
+test('"Agora não": fecha e não insiste nesta vez', async () => {
+  render(<TemaProvider><AppDesktop ponte={ativado()} api={api} resumoLicenca={async () => ({ ...paga, falta_cidade: true })} guardarCidade={async () => {}} /></TemaProvider>)
+  await userEvent.click(within(await screen.findByRole('dialog', { name: 'De qual cidade você é?' })).getByRole('button', { name: 'Agora não' }))
+  expect(screen.queryByRole('dialog', { name: 'De qual cidade você é?' })).toBeNull()
 })

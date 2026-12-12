@@ -2,6 +2,7 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
+import { PerguntaCidade } from '../app/PerguntaCidade'
 import { CartaoUsar } from './UsarCelular'
 import { FolhaPedirMudanca, MenuDaObra } from './FolhasDaObra'
 import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
@@ -766,6 +767,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   const [estado, setEstado] = useState<EstadoCelular | null>(null)
   const [obras, setObras] = useState<ObraStatus[]>([])
   const [nome, setNome] = useState('')
+  const [pedirCidade, setPedirCidade] = useState(false)
   const [obraId, setObraId] = useState<string | null>(null)
   const [relato, setRelato] = useState('')
   const [visual, setVisual] = useState<Visual & { previas: string[] }>({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] })
@@ -794,6 +796,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     if (!logado) return
     void (async () => { await atualizar() })()
     void api.nome().then((n) => { if (viva.current) setNome(n) }, () => {})
+    // Luiz, 11/12/2026 21h49: quem ainda não disse a cidade é perguntado ao entrar (só quem não tem).
+    void api.faltaCidade?.().then((f) => { if (viva.current) setPedirCidade(f) }, () => {})
     void api.idioma?.().then((i) => {
       if (!viva.current) return
       setIdioma(i)
@@ -970,6 +974,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     return <AprovarTela projeto={projeto} ligado={ligado} onVoltar={irObras} onConstruir={async (modo, tampa) => { await pedir('construir', obraId, { modo, tampa }); setTela('obra') }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('projeto'); setTela('testar') }} notebook={estado?.notebook ?? null} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
   }
   return (
+    <>
     <Obras api={api} estado={estado} obras={obras} nome={nome} menu={menu} contasAbertas={contasAbertas} onContas={setContasAbertas}
       onProntos={api.appsProntos ? () => setTela('prontos') : undefined}
       onNova={() => { setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}
@@ -977,5 +982,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
       onAbrirProjeto={(id) => { tocar(id); setObraId(id); setTela('projeto') }}
       onNotebook={() => setTela(estado?.computador.ligado ? 'obras' : 'desligado')}
       pedirNotebook={async (tipo, dados) => { await pedir(tipo, '_notebook', dados) }} />
+    {pedirCidade && api.guardarCidade && <PerguntaCidade onGuardar={async (c, u) => { await api.guardarCidade!(c, u); setPedirCidade(false) }} onAgoraNao={() => setPedirCidade(false)} />}
+    </>
   )
 }

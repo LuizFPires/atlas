@@ -15,6 +15,8 @@ export interface ResumoLicenca {
   parada?: boolean
   /** Plano da licença (ausente = start). */
   plano?: 'start' | 'team' | 'master'
+  /** Luiz, 11/12/2026: o cliente ainda não disse a cidade (o app pergunta ao entrar). */
+  falta_cidade?: boolean
   agora: string
 }
 
@@ -27,6 +29,10 @@ const dataValida = (v: unknown): v is string => typeof v === 'string' && !Number
 
 /** Confere a resposta do servidor campo a campo. Qualquer coisa fora do esperado = null. */
 function validar(d: unknown): ResumoLicenca | null {
+  const r0 = validarSemCidade(d)
+  return r0 && d && typeof d === 'object' && (d as Record<string, unknown>).falta_cidade === true ? { ...r0, falta_cidade: true } : r0
+}
+function validarSemCidade(d: unknown): ResumoLicenca | null {
   if (!d || typeof d !== 'object') return null
   const r = d as Record<string, unknown>
   if (!dataValida(r.agora) || typeof r.vencida !== 'boolean') return null
@@ -54,6 +60,21 @@ export async function lerResumo(ponte: Pick<PonteDesktop, 'cofre' | 'hashComputa
     if (!r.ok) return null
     return validar(await r.json().catch(() => null))
   } catch { return null }
+}
+
+/** Luiz, 11/12/2026: guarda a cidade de quem ainda não tinha (o servidor nunca troca uma cidade que já existe). */
+export async function guardarCidadeNoServidor(ponte: Pick<PonteDesktop, 'cofre' | 'hashComputador'>, api: string | null, cidade: string, uf: string, f: typeof fetch = fetch): Promise<void> {
+  const ativ = api ? await lerAtivacao(ponte.cofre) : null
+  if (!api || !ativ) throw new Error('Não consegui falar com o servidor do Atlas agora. Tente de novo daqui a pouco.')
+  let r: Response
+  try {
+    r = await f(`${api.replace(/[/]+$/, '')}/licenca/cidade`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await cabecalhoDispositivo(ponte.cofre)) },
+      body: JSON.stringify({ email: ativ.email, computador_hash: await ponte.hashComputador(), cidade, uf }),
+    })
+  } catch { throw new Error('Sem internet agora. Confira a conexão e tente de novo.') }
+  if (!r.ok) { const j = (await r.json().catch(() => null)) as { mensagem?: unknown } | null; throw new Error(typeof j?.mensagem === 'string' ? j.mensagem : 'Não consegui salvar agora. Tente de novo.') }
 }
 
 const doisDigitos = (n: number) => String(n).padStart(2, '0')
