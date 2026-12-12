@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Nuvem ligada: confirmação depois de autorizar e selo ao lado do nome da obra. Desenho aprovado pelo Luiz em 12/12/2026, 15h30
+     (PLAN, Milestone 156). Abra com ?t=pc|fone e &p=0 (obra andando) ou &p=1 (obra pausada). O botão "Acompanhar pelo celular"
+     do desenho original saiu: o painel da obra no computador não tem esse caminho. --><meta charset="utf8"><style>
+*{box-sizing:border-box;margin:0}body{background:#14161a;color:#edefea;font-family:'Geist',system-ui,sans-serif}
+.pc{width:1280px;height:720px;display:grid;grid-template-columns:72px 1fr 400px;gap:20px;padding-right:24px}
+.side{border-right:1px solid #262a30;background:#0f1114}
+.meio{padding:24px 0;display:flex;flex-direction:column;gap:14px}
+.tit{display:flex;align-items:center;gap:12px}.tit b{font-size:22px;letter-spacing:.02em}
+.selo{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:99px;border:1px solid #c6f135;color:#c6f135;font-size:13px;font-weight:600}
+.selo i{width:8px;height:8px;border-radius:50%;background:#c6f135}
+.cena{flex:1;border-radius:18px;background:linear-gradient(#7fb0d8 0 55%,#4f7a35 55%);position:relative;overflow:hidden}
+.predio{position:absolute;left:38%;bottom:14%;width:150px;height:62%;background:repeating-linear-gradient(#e9ecef 0 14px,#1d3557 14px 26px);border:3px solid #cfd4d8}
+.dir{padding:24px 0;display:flex;flex-direction:column;gap:14px}
+.cartao{background:#1e2125;border:1px solid #2c3036;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.cartao.ok{border:1.5px solid #c6f135;background:#c6f1350f}
+.rot{font:600 11px ui-monospace,monospace;letter-spacing:.16em;color:#8d958c}
+h2{font-size:21px;color:#c6f135;display:flex;gap:10px;align-items:center;line-height:1.15}
+.bola{width:30px;height:30px;border-radius:50%;background:#c6f135;display:grid;place-items:center;flex:none}
+.bola svg{width:17px;height:17px;fill:none;stroke:#14161a;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+p{color:#c9cfc7;font-size:15px;line-height:1.45}
+.chk{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#b4bbb2}.chk span{display:flex;gap:8px;align-items:center}.chk svg{width:15px;height:15px;fill:none;stroke:#c6f135;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.linha{display:flex;gap:10px;align-items:center;background:#14161a;border-radius:12px;padding:10px 12px;font-size:14px}.linha b{display:block}.linha small{color:#8d958c}
+.bt{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 22px;border-radius:12px;background:#c6f135;color:#14161a;font-weight:650;font-size:16px}
+.bt.sec{background:transparent;border:1.5px solid #3a3f46;color:#edefea}
+.acoes{display:flex;gap:10px;flex-wrap:wrap}
+.aviso{border-left:3px solid #f0b429;background:#f0b42914;border-radius:10px;padding:10px 12px;font-size:14px;color:#edefea}
+.fone{width:390px;min-height:780px;padding:20px 16px;display:flex;flex-direction:column;gap:14px}
+.fone .tit b{font-size:19px}
+</style><script>
+const OK='<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>'
+const q=new URLSearchParams(location.search),t=q.get('t'),p=q.get('p')==='1'
+const cartao=`<div class="cartao ok"><span class="rot">CONTINUAR COM O COMPUTADOR DESLIGADO</span>
+<h2><span class="bola">${OK}</span>Pronto: a nuvem está ligada nesta obra</h2>
+<p>Pode desligar o computador quando quiser. Em 1 a 2 minutos a obra continua numa máquina do seu GitHub, e volta para cá sozinha quando você ligar de novo.</p>
+<div class="chk"><span>${OK}Claude autorizado</span><span>${OK}Atlas liberado no seu GitHub</span><span>${OK}Chaves guardadas no cofre do GitHub</span></div>
+${p?`<div class="aviso"><b>Esta obra está pausada.</b> Pausada, ela não anda nem aqui nem na nuvem.</div><div class="acoes"><span class="bt">Continuar a obra</span><span class="bt sec">Deixar pausada</span></div>`
+:`<div class="linha"><span><b>Trabalhando agora: neste computador</b><small>A nuvem só entra quando ele desligar</small></span></div><div class="acoes"><span class="bt">Entendi</span></div>`}</div>`
+const tit=`<div class="tit"><b>LOCAPONTO</b><span class="selo"><i></i>Nuvem ligada</span></div>`
+document.write(t==='pc'?`<div class="pc"><div class="side"></div><div class="meio">${tit}<div class="cena"><div class="predio"></div></div></div><div class="dir">${cartao}<div class="cartao"><span class="rot">O QUE VOCÊ PODE FAZER</span><p>Ver como está ficando · Pedir mudança · Publicar agora</p></div></div></div>`
+:`<div class="fone">${tit}${cartao}</div>`)
+</script>

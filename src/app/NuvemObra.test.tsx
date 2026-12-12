@@ -1,7 +1,7 @@
 // M96 partes 6, 7 e 9 no computador: onde a obra trabalha, minutos do GitHub, voltando para o computador e o jeito de trabalhar.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { CartaoOndeTrabalha } from './Nuvem'
+import { CartaoOndeTrabalha, ConfirmacaoNuvem, SeloNuvem } from './Nuvem'
 import { textoMinutos, pctUsado } from './nuvem-textos'
 import type { NuvemDaObra } from './ponte-nuvem'
 
@@ -52,4 +52,56 @@ test('jeito de trabalhar: a chave desliga a nuvem e liga de novo', async () => {
   await userEvent.click(within(c).getByRole('switch', { name: 'Continuar na nuvem quando eu desligar' }))
   expect(onJeito).toHaveBeenLastCalledWith('nuvem')
   expect(screen.queryByRole('region', { name: 'Minutos grátis do GitHub' })).toBeNull()
+})
+
+// M156 (Luiz, 12/12/2026, 15h30): o Guilherme autorizou o GitHub e ficou "imaginando" que a nuvem estava rodando. Depois de
+// autorizar, o Atlas diz com todas as letras que a nuvem está ligada na obra, e avisa quando a obra está pausada.
+describe('confirmação: a nuvem está ligada nesta obra', () => {
+  const base = { claude: true, github: true as boolean | null, chaves: true, onde: { com: 'computador' as const, devolvendo: false, minutos: null, pausada: false }, pausada: false }
+  const abrir = (p: Partial<Parameters<typeof ConfirmacaoNuvem>[0]> = {}) => {
+    const onEntendi = vi.fn(), onContinuar = vi.fn(), onLiberarGithub = vi.fn()
+    render(<ConfirmacaoNuvem {...base} onEntendi={onEntendi} onContinuar={onContinuar} onLiberarGithub={onLiberarGithub} {...p} />)
+    return { onEntendi, onContinuar, onLiberarGithub, c: screen.getByRole('region', { name: 'A nuvem está ligada nesta obra' }) }
+  }
+
+  test('diz que está pronto, o que isso quer dizer, o que foi conferido e onde a obra trabalha agora', async () => {
+    const { c, onEntendi } = abrir()
+    expect(within(c).getByRole('heading', { name: 'Pronto: a nuvem está ligada nesta obra' })).toBeInTheDocument()
+    expect(c).toHaveTextContent('Pode desligar o computador quando quiser. Em 1 a 2 minutos a obra continua numa máquina do seu GitHub, e volta para cá sozinha quando você ligar de novo.')
+    expect(within(within(c).getByRole('list', { name: 'O que já está pronto' })).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Claude autorizado', 'Atlas liberado no seu GitHub', 'Chaves guardadas no cofre do GitHub'])
+    expect(c).toHaveTextContent('Trabalhando agora: neste computador')
+    expect(c).toHaveTextContent('A nuvem só entra quando ele desligar')
+    await userEvent.click(within(c).getByRole('button', { name: 'Entendi' }))
+    expect(onEntendi).toHaveBeenCalledTimes(1)
+  })
+
+  test('obra pausada: avisa que pausada ela não anda nem aqui nem na nuvem e oferece continuar', async () => {
+    const { c, onContinuar, onEntendi } = abrir({ pausada: true })
+    expect(within(c).getByRole('alert')).toHaveTextContent('Esta obra está pausada. Pausada, ela não anda nem aqui nem na nuvem.')
+    expect(c).not.toHaveTextContent('Trabalhando agora')
+    await userEvent.click(within(c).getByRole('button', { name: 'Continuar a obra' }))
+    expect(onContinuar).toHaveBeenCalledTimes(1)
+    await userEvent.click(within(c).getByRole('button', { name: 'Deixar pausada' }))
+    expect(onEntendi).toHaveBeenCalledTimes(1)
+  })
+
+  test('só marca como pronto o que está pronto: sem o Atlas liberado no GitHub, diz o que falta e dá o botão', async () => {
+    const { c, onLiberarGithub } = abrir({ github: false, chaves: false })
+    expect(within(c).getByRole('heading', { name: 'Falta um passo para a nuvem ligar nesta obra' })).toBeInTheDocument()
+    expect(within(within(c).getByRole('list', { name: 'O que já está pronto' })).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Claude autorizado'])
+    expect(c).not.toHaveTextContent('Pode desligar o computador quando quiser')
+    await userEvent.click(within(c).getByRole('button', { name: 'Liberar o Atlas no meu GitHub' }))
+    expect(onLiberarGithub).toHaveBeenCalledTimes(1)
+  })
+
+  test('quando não dá para saber do GitHub agora, não afirma nem nega: só não lista', () => {
+    const { c } = abrir({ github: null })
+    expect(within(c).getByRole('heading', { name: 'Pronto: a nuvem está ligada nesta obra' })).toBeInTheDocument()
+    expect(c).not.toHaveTextContent('Atlas liberado no seu GitHub')
+  })
+
+  test('o selo "Nuvem ligada" é um aviso de situação, não um botão', () => {
+    render(<SeloNuvem />)
+    expect(screen.getByRole('status', { name: 'Nuvem ligada nesta obra' })).toHaveTextContent('Nuvem ligada')
+  })
 })

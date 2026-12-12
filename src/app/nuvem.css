@@ -58,3 +58,18 @@
 .at-nv-noar { border-color: var(--lime); }
 .at-nv-noar__tit { font-size: 17px; }
 .at-nv-noar__acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* M156 (Luiz, 12/12/2026): confirmação "a nuvem está ligada nesta obra" e o selo ao lado do nome da obra. */
+.at-nv-selo { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; margin-left: 12px; border-radius: 999px; border: 1px solid var(--lime); color: var(--lime-txt, var(--lime)); font-size: 13px; font-weight: 600; letter-spacing: 0; vertical-align: middle; white-space: nowrap; }
+.at-nv-selo i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); }
+.at-nv-conf { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; border: 1.5px solid var(--lime); background: var(--soft); }
+.at-nv-conf h2 { margin: 0; display: flex; gap: 10px; align-items: center; font-size: 20px; line-height: 1.15; color: var(--lime-txt, var(--lime)); }
+.at-nv-conf__bola { width: 30px; height: 30px; border-radius: 50%; background: var(--lime); color: var(--on-lime); display: grid; place-items: center; flex: none; }
+.at-nv-conf p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text); }
+.at-nv-conf__feitos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--mute); }
+.at-nv-conf__feitos li { display: flex; gap: 8px; align-items: center; }
+.at-nv-conf__feitos svg { color: var(--lime-txt, var(--lime)); flex: none; }
+.at-nv-conf__agora { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--card); font-size: 14px; }
+.at-nv-conf__agora small { color: var(--mute); }
+.at-nv-conf p.at-nv-conf__aviso { padding: 10px 12px; border-radius: 10px; border-left: 3px solid #F2B33D; background: rgba(242, 179, 61, 0.12); font-size: 14px; }
+.at-nv-conf__acoes { display: flex; gap: 10px; flex-wrap: wrap; }
