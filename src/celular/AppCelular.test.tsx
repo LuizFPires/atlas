@@ -1154,11 +1154,11 @@ describe('cidade de quem ainda não disse', () => {
     const api = criarApiCelularFixture({ faltaCidade: true })
     render(<AppCelular api={api} intervalo={20} />)
     const d = await screen.findByRole('dialog', { name: 'De qual cidade você é?' })
-    await userEvent.type(within(d).getByRole('combobox'), 'Contage')
+    await userEvent.type(within(d).getByRole('combobox', { name: /De qual cidade/ }), 'Contage')
     await userEvent.click(await within(d).findByRole('option', { name: /Contagem – MG/ }))
     await userEvent.click(within(d).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'De qual cidade você é?' })).toBeNull())
-    expect(api.cidadeGuardada).toEqual({ cidade: 'Contagem', uf: 'MG' })
+    expect(api.cidadeGuardada).toEqual({ cidade: 'Contagem', uf: 'MG', pais: 'BR' })
   })
   test('com cidade: nada aparece', async () => {
     const api = criarApiCelularFixture()

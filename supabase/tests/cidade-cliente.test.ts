@@ -46,3 +46,25 @@ describe('cidade do cliente que ainda não tem', () => {
     expect(p.store.clientes.find((x) => x.email_compra.toLowerCase() === 'ana@loja.com')).toMatchObject({ cidade: 'Nova Lima', uf: 'MG' })
   })
 })
+
+// Luiz, 11/12/2026 22h11: "o pedido da cidade pode ser para usuários estrangeiros também".
+describe('cidade fora do Brasil', () => {
+  it('licença em inglês também é perguntada; guarda país e cidade (sem estado)', async () => {
+    const m = montar()
+    await m.ativar()
+    Object.assign(m.store.licencas[0], { idioma: 'en' })
+    expect(await resumoDaLicenca(m.deps, arg)).toMatchObject({ falta_cidade: true })
+    expect(await guardarCidadePeloComputador(m.deps, { ...arg, cidade: 'Lisbon', pais: 'pt' })).toEqual({ ok: true })
+    expect(m.store.clientes[0]).toMatchObject({ cidade: 'Lisbon', uf: null, pais: 'PT' })
+    expect(await resumoDaLicenca(m.deps, arg)).toMatchObject({ falta_cidade: false })
+  })
+
+  it('Brasil continua exigindo o estado; país inválido é recusado', async () => {
+    const m = montar()
+    await m.ativar()
+    await expect(guardarCidadePeloComputador(m.deps, { ...arg, cidade: 'Belo Horizonte', pais: 'BR' })).rejects.toMatchObject({ codigo: 'uf_invalida' })
+    await expect(guardarCidadePeloComputador(m.deps, { ...arg, cidade: 'Lisbon', pais: 'PTX' })).rejects.toMatchObject({ codigo: 'pais_invalido' })
+    expect(await guardarCidadePeloComputador(m.deps, { ...arg, cidade: 'Belo Horizonte', uf: 'MG' })).toEqual({ ok: true })
+    expect(m.store.clientes[0]).toMatchObject({ pais: 'BR', uf: 'MG' })
+  })
+})

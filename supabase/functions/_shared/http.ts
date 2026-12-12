@@ -249,7 +249,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/portal/eu':
           return json(await eu(ctx.portal, jwt))
         case '/portal/cidade':
-          return json(await cidadeDoPortal(ctx.portal, jwt, { cidade: b.cidade, uf: b.uf }))
+          return json(await cidadeDoPortal(ctx.portal, jwt, { cidade: b.cidade, uf: b.uf, pais: b.pais }))
         case '/portal/conta':
           return json(await conta(ctx.portal, jwt))
         case '/portal/trocar/solicitar-codigo':
@@ -425,7 +425,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         return json(await resumoDaLicenca(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, sessao }))
       // Luiz, 11/12/2026: a cidade de quem ainda não disse (o app pergunta ao abrir).
       case '/licenca/cidade':
-        return json(await guardarCidadePeloComputador(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, cidade: b.cidade, uf: b.uf }))
+        return json(await guardarCidadePeloComputador(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, cidade: b.cidade, uf: b.uf, pais: b.pais }))
       // Regra B: o "Colocar no ar" registra a obra; o sistema publicado pergunta se a assinatura está ativa.
       case '/obras/registrar':
         return json(await registrarObraPublicada(ctx.deps, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, obra_id: s('obra_id') }))

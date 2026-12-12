@@ -10,7 +10,9 @@ import { CENTRO_UF, ESTADOS } from './mapa-brasil'
 import type { ConfigPortal } from './portal-api'
 
 const montar = (api: AdminApi) => render(<TemaProvider><Admin api={api} /></TemaProvider>)
-const irParaMapa = async () => { await userEvent.click(await screen.findByRole('link', { name: 'Mapa' })) }
+const irParaMundo = async () => { await userEvent.click(await screen.findByRole('link', { name: 'Mapa' })) }
+/** O mapa abre no mundo (Luiz, 11/12/2026); os testes do Brasil entram no Brasil pelo botão. */
+const irParaMapa = async () => { await irParaMundo(); const b = screen.queryByRole('tab', { name: 'Brasil' }); if (b) await userEvent.click(b) }
 const cfg: ConfigPortal = { api: 'https://x.test/api', authUrl: 'https://x.test/auth', anonKey: 'anon' } as ConfigPortal
 
 describe('aba Mapa', () => {
@@ -25,7 +27,7 @@ describe('aba Mapa', () => {
     expect(ESTADOS).toHaveLength(27)
     expect(new Set(r.mapa.por_uf.map((l) => l.uf)).size).toBe(27)
     const soma = r.mapa.por_uf.reduce((s, l) => s + l.clientes, 0)
-    expect(soma).toBe(r.mapa.total)
+    expect(soma).toBe(r.mapa.total_brasil) // o total do mundo inclui os de fora (11/12/2026)
     const cad = await api.cadastros()
     if (!cad.ok) throw new Error('falhou')
     expect(cad.cadastros.length).toBeGreaterThan(0)
@@ -186,5 +188,26 @@ describe('nível por zoom no mapa', () => {
     expect(screen.getByText(/O detalhe por cidade aparece quando o Atlas começar a guardar a cidade de quem compra/)).toBeInTheDocument()
     expect(mapa.querySelectorAll('circle[data-cidade]')).toHaveLength(0)
     expect(mapa.querySelector('circle[data-bolha="MG"]')).not.toBeNull() // continua a bolha do estado
+  })
+})
+
+// Luiz, 11/12/2026 22h11: "vamos alterar no painel da web o mapa para um mapa global" — abre no mundo, com zoom no Brasil.
+describe('mapa do mundo', () => {
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
+
+  it('abre no mundo: países com bolha, ranking por país; tocar no Brasil abre os estados; outro país mostra as cidades', async () => {
+    montar(criarAdminFixture())
+    await irParaMundo()
+    const mundo = await screen.findByRole('group', { name: /Mapa do mundo/ })
+    expect(screen.getByRole('tab', { name: 'Mundo' })).toHaveAttribute('aria-selected', 'true')
+    expect(mundo.querySelectorAll('path[data-pais]').length).toBeGreaterThan(150)
+    expect(within(mundo).getByRole('button', { name: /^Portugal: 3 clientes/ })).toBeInTheDocument()
+    const rank = screen.getByRole('region', { name: 'Ranking por país' })
+    expect(within(rank).getAllByRole('button')[0]).toHaveAccessibleName(/^Brasil:/)
+    await userEvent.click(within(rank).getByRole('button', { name: /^Portugal:/ }))
+    expect(screen.getByRole('region', { name: 'Cidades de Portugal' })).toHaveTextContent('Lisboa')
+    await userEvent.click(within(mundo).getByRole('button', { name: /^Brasil:/ }))
+    expect(await screen.findByRole('group', { name: /Mapa do Brasil/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Brasil' })).toHaveAttribute('aria-selected', 'true')
   })
 })

@@ -1632,6 +1632,17 @@ tela: Nuvem
 
 Notas: Luiz, 11/12/2026 20h08 ("Vamos fazer o colocar no ar na nuvem"), 20h22 ("só uma vez autoriza e libera tudo"), 20h23 ("explicar que está guardando as chaves lá") e 20h24 (textos aprovados). DECISÃO MINHA (para o Luiz conferir): para quem já usa a nuvem, o aviso de um toque "Liberar / Agora não"; "Agora não" não volta a perguntar. A nuvem ainda não usa as chaves: o colocar no ar rodando na nuvem é a próxima etapa (M149). Achado no caminho: o servidor recusava as chaves do Fly.io, do pagamento e o Supabase sem chave mandados pelo celular desde 29/11 e 03/12.
 
+## Milestone 149 — A cidade no mundo e o mapa global do admin
+peso: 1
+spec: SPEC.md
+tela: Admin
+- [x] 1. "De qual cidade você é?" também para quem comprou em dólar: escolhe o país (o Brasil primeiro; no inglês, o do navegador) e a cidade na lista do país; no Brasil continua cidade e estado
+- [x] 2. Servidor: guarda o país (sigla de 2 letras) da cidade; fora do Brasil sem estado; país fora da lista é recusado; os clientes antigos com estado viram Brasil
+- [x] 3. Mapa do admin abre no mundo: uma bolha por país, ranking por país, as cidades do país escolhido; tocar no Brasil (ou na aba "Brasil") abre os estados e as cidades como antes
+- [x] 4. Listas sem serviço pago: cidades do mundo com 15 mil+ habitantes (GeoNames, CC BY 4.0) e os países (Natural Earth, domínio público), gerados por scripts/gerar-mundo.mjs e baixados só quando a pessoa escolhe outro país
+
+Notas: Luiz, 11/12/2026 22h11: "Acho que o pedido da cidade pode ser para usuários estrangeiros também! Aí já vamos alterar no painel da web o mapa para um mapa global". Escolhas dele: país + lista de cidades, e o mundo com zoom no Brasil. Os nomes das cidades de fora vêm como no GeoNames (ex.: "Lisbon"). O cadastro em inglês logo depois da compra ainda não pede a cidade: a pergunta ao entrar cobre. Pendente para a revisão do representante: o mapa do painel dele.
+
 ## Milestone 150 — A nuvem coloca no ar (com o computador desligado)
 peso: 2
 spec: SPEC.md

@@ -12833,6 +12833,10 @@ var init_explicar_trava = __esmMin((() => {
 			houve: "Não deu para trazer do seu GitHub o ponto em que a obra estava.",
 			fazer: "Confira a internet. O Atlas tenta de novo sozinho a cada minuto e a obra continua de onde parou."
 		},
+		"nuvem-precisa-computador": {
+			houve: "Esta parte do colocar no ar ainda é feita com o computador ligado.",
+			fazer: "Ligue o computador: o Atlas continua de onde parou."
+		},
 		"nuvem-claude-nao-autorizou": {
 			houve: "O Claude não foi autorizado para trabalhar na nuvem (a janela do navegador foi fechada ou o clique em Autorizar não aconteceu).",
 			fazer: "Toque em Autorizar o Claude de novo e clique em Autorizar na página do Claude que abrir."

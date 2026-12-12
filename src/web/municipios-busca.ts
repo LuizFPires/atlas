@@ -45,3 +45,18 @@ export function buscarMunicipios(base: Municipio[], termo: string, limite = 8): 
 }
 
 export const rotuloMunicipio = (m: Municipio) => `${m.nome} – ${m.uf}`
+
+// Luiz, 11/12/2026 22h11: cidades fora do Brasil (GeoNames, 15 mil+ habitantes), baixadas só quando o país escolhido não é o Brasil.
+export interface CidadeMundo { nome: string; pais: string; lon: number; lat: number }
+let cacheMundo: Promise<CidadeMundo[]> | null = null
+export function carregarCidadesMundo(): Promise<CidadeMundo[]> {
+  cacheMundo ??= import('./cidades-mundo').then(({ CIDADES_MUNDO_TXT }) =>
+    CIDADES_MUNDO_TXT.split('\n').map((l) => { const [nome, pais, lon, lat] = l.split('|'); return { nome, pais, lon: Number(lon), lat: Number(lat) } }))
+  const atual = cacheMundo
+  atual.catch(() => { if (cacheMundo === atual) cacheMundo = null })
+  return atual
+}
+/** As cidades de um país no formato da busca (a "uf" é a sigla do país), já indexadas. */
+export async function carregarCidadesDoPais(pais: string): Promise<Indexado[]> {
+  return (await carregarCidadesMundo()).filter((c) => c.pais === pais).map((c) => ({ nome: c.nome, uf: c.pais, n: normalizar(c.nome) }))
+}

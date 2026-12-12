@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Microfone, useVoz } from '../ui'
 import './campo-cidade.css'
-import { buscarMunicipios, carregarMunicipios, municipioUnicoExato, rotuloMunicipio, type Municipio } from './municipios-busca'
+import { buscarMunicipios, carregarCidadesDoPais, carregarMunicipios, municipioUnicoExato, rotuloMunicipio, type Municipio } from './municipios-busca'
 
 interface Props {
   valor: string
@@ -10,12 +10,18 @@ interface Props {
   onDigitar: (texto: string) => void
   /** Chamado ao escolher uma sugestão "Cidade – UF". */
   onEscolher: (cidade: string, uf: string) => void
+  /** Luiz, 11/12/2026: país da cidade (sigla). Brasil (padrão) = lista do IBGE com o estado; fora = lista mundial, e a "uf" vira a sigla do país. */
+  pais?: string
 }
 
 /** Cidade com sugestões (combobox + listbox) e microfone. Escolher a sugestão já preenche o estado. Base do IBGE baixada só no primeiro foco/dígito. */
-export function CampoCidade({ valor, uf, onDigitar, onEscolher }: Props) {
+export function CampoCidade({ valor, uf, onDigitar, onEscolher, pais = 'BR' }: Props) {
   const id = useId()
   const [base, setBase] = useState<Municipio[] | null>(null)
+  const [basePais, setBasePais] = useState(pais)
+  // Trocou o país: a lista volta a ser baixada (ajuste durante a renderização, sem efeito).
+  if (basePais !== pais) { setBasePais(pais); setBase(null) }
+  const brasil = pais === 'BR'
   const [aberta, setAberta] = useState(false)
   const [ativa, setAtiva] = useState(0)
   const [carregando, setCarregando] = useState(false)
@@ -26,7 +32,7 @@ export function CampoCidade({ valor, uf, onDigitar, onEscolher }: Props) {
   const carregar = () => {
     if (base || carregando) return
     setCarregando(true); setFalhou(false)
-    carregarMunicipios().then(setBase).catch(() => { setCarregando(false); setFalhou(true) })
+    ;(brasil ? carregarMunicipios() : carregarCidadesDoPais(pais)).then((b) => { setBase(b); setCarregando(false) }).catch(() => { setCarregando(false); setFalhou(true) })
   }
   const { gravando, alternar, suportado } = useVoz((falado) => { onDigitar([valor, falado].filter(Boolean).join(' ')); carregar(); setAberta(true) })
 
@@ -72,7 +78,7 @@ export function CampoCidade({ valor, uf, onDigitar, onEscolher }: Props) {
           onKeyDown={teclas}
           onBlur={() => { aceitarExato() }}
         />
-        {uf && <span className="cc-uf" aria-label={`Estado: ${uf}`}>{uf}</span>}
+        {uf && <span className="cc-uf" aria-label={brasil ? `Estado: ${uf}` : `País: ${uf}`}>{uf}</span>}
         <Microfone gravando={gravando} onAlternar={alternar} className="at-mic--campo" />
         <ul id={`${id}-lista`} role="listbox" aria-label="Cidades sugeridas" className="cc-lista" hidden={!(mostrar && sugestoes.length > 0)}>
           {sugestoes.map((m, i) => (
@@ -84,11 +90,11 @@ export function CampoCidade({ valor, uf, onDigitar, onEscolher }: Props) {
         </ul>
       </div>
       <span className="at-campo-ajuda" role="status">
-        {uf ? `Estado: ${uf}. Se não for essa, apague e escolha outra.`
+        {uf ? (brasil ? `Estado: ${uf}. Se não for essa, apague e escolha outra.` : 'Cidade escolhida. Se não for essa, apague e escolha outra.')
           : falhou && !base ? <>Não consegui carregar a lista de cidades (talvez a internet tenha oscilado). <button type="button" className="cc-retry" onClick={carregar}>Tentar de novo</button></>
           : semResultado ? 'Não achei essa cidade. Confira se está escrita certinha e escolha uma da lista.'
           : mostrar && !base ? 'Procurando…'
-          : 'Escolha a sua cidade na lista: o estado aparece sozinho.'}
+          : brasil ? 'Escolha a sua cidade na lista: o estado aparece sozinho.' : 'Escolha a sua cidade na lista.'}
       </span>
       {!suportado && <span className="at-campo-ajuda">Este navegador não escuta a sua voz. Pode digitar normalmente.</span>}
     </div>

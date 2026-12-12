@@ -18,6 +18,8 @@ export interface Cliente {
   /** Cidade e UF que o cliente informou no cadastro (0026). Nunca derivadas de IP. Nulos em cadastros antigos. */
   cidade?: string | null
   uf?: string | null
+  /** País (sigla de 2 letras) da cidade (0063, Luiz 11/12/2026). 'BR' quando tem estado; fora do Brasil, sem estado. */
+  pais?: string | null
   /** M89 (0052): de qual representante é este cliente; o código que chegou com a compra; como foi ligado e quando. */
   representante_id?: string | null
   representante_codigo?: string | null
@@ -398,7 +400,7 @@ export interface Store {
   // ── M4: cadastro pós-pagamento ──
   /** Atômico: UPDATE clientes SET nome_tratamento, empresa, ramo, cadastro_em WHERE id AND cadastro_em IS NULL. false = já cadastrado. */
   /** Cidade e estado do cliente que ainda não tinha (Luiz, 11/12/2026). Só grava se a cidade estiver vazia. */
-  salvarCidade(clienteId: string, cidade: string, uf: string): Promise<boolean>
+  salvarCidade(clienteId: string, cidade: string, uf: string | null, pais: string): Promise<boolean>
   salvarCadastro(clienteId: string, c: { nome: string; empresa: string; ramo: string; cidade?: string | null; uf?: string | null }, quando: Date): Promise<boolean>
   /** Guarda a sessão do checkout criada (ainda não paga). Idempotente. */
   registrarSessao(contaId: string, sessaoId: string, email: string): Promise<void>

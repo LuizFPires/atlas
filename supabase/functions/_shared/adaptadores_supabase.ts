@@ -140,7 +140,7 @@ async function ler(mk: () => any, limite = Infinity): Promise<any[]> {
 }
 
 // Colunas lidas (só o que o servidor precisa).
-const C_CLIENTE = 'id,email_compra,nome_tratamento,empresa,ramo,cadastro_em,auth_user_id,excluido_em,cidade,uf,representante_id,representante_codigo,representante_origem,representante_ligado_em'
+const C_CLIENTE = 'id,email_compra,nome_tratamento,empresa,ramo,cadastro_em,auth_user_id,excluido_em,cidade,uf,pais,representante_id,representante_codigo,representante_origem,representante_ligado_em'
 const C_LICENCA = 'id,cliente_id,status,pausa_prevista_em,troca_liberada_em,comprada_em,avisos_atraso,conta_gateway_id,gateway_cliente_ref,gateway_assinatura_ref,mensalidade_encerra_em,tipo,origem,validade_em,cancelada_em,bloqueada_em,bloqueio_motivo'
 const C_ATIVACAO = 'id,licenca_id,computador_hash,token_hash,ativo,ativado_em,desativado_em'
 const C_ATIVACAO_ADMIN = 'id,licenca_id,computador_hash,ativo,ativado_em,desativado_em'
@@ -148,7 +148,7 @@ const C_PAGAMENTO = 'licenca_id,conta_gateway_id,tipo,valor,status,gateway_ref,g
 const C_ENTREGA = 'licenca_id,obra_id,marca_dagua,baixado_em'
 const C_OCORRENCIA = 'id,cliente_id,tipo,descricao,autor,resolvida,criada_em,resolvida_por,resolvida_em,chave'
 
-const cliente = (r: any) => r && { id: r.id, email_compra: r.email_compra, nome_tratamento: r.nome_tratamento, empresa: r.empresa, ramo: r.ramo, cadastro_em: dt(r.cadastro_em), auth_user_id: r.auth_user_id, excluido_em: dt(r.excluido_em), cidade: r.cidade ?? null, uf: r.uf ?? null, representante_id: r.representante_id ?? null, representante_codigo: r.representante_codigo ?? null, representante_origem: r.representante_origem ?? null, representante_ligado_em: dt(r.representante_ligado_em) }
+const cliente = (r: any) => r && { id: r.id, email_compra: r.email_compra, nome_tratamento: r.nome_tratamento, empresa: r.empresa, ramo: r.ramo, cadastro_em: dt(r.cadastro_em), auth_user_id: r.auth_user_id, excluido_em: dt(r.excluido_em), cidade: r.cidade ?? null, uf: r.uf ?? null, pais: r.pais ?? null, representante_id: r.representante_id ?? null, representante_codigo: r.representante_codigo ?? null, representante_origem: r.representante_origem ?? null, representante_ligado_em: dt(r.representante_ligado_em) }
 const licenca = (r: any) => r && {
   id: r.id, cliente_id: r.cliente_id, status: r.status, pausa_prevista_em: dt(r.pausa_prevista_em), troca_liberada_em: dt(r.troca_liberada_em),
   comprada_em: dt(r.comprada_em), avisos_atraso: r.avisos_atraso ?? 0, conta_gateway_id: r.conta_gateway_id ?? null,
@@ -200,12 +200,13 @@ export function criarStoreSupabase() {
       const r = ok(await t('clientes').update({ auth_user_id: authUserId }).eq('id', clienteId).is('auth_user_id', null).select('id'), 'vincularAuthUser')
       return r.length === 1
     },
-    async salvarCidade(clienteId: string, cidade: string, uf: string) {
-      const r = ok(await t('clientes').update({ cidade, uf }).eq('id', clienteId).or('cidade.is.null,uf.is.null').select('id'), 'salvarCidade')
+    async salvarCidade(clienteId: string, cidade: string, uf: string | null, pais: string) {
+      // Só quem ainda não tem: sem cidade, ou (Brasil) sem estado. A regra fina já foi conferida antes; aqui evita a corrida.
+      const r = ok(await t('clientes').update({ cidade, uf, pais }).eq('id', clienteId).or('cidade.is.null,and(uf.is.null,pais.is.null),and(uf.is.null,pais.eq.BR)').select('id'), 'salvarCidade')
       return (r ?? []).length > 0
     },
     async salvarCadastro(clienteId: string, c: { nome: string; empresa: string; ramo: string; cidade?: string | null; uf?: string | null }, quando: Date) {
-      const r = ok(await t('clientes').update({ nome_tratamento: c.nome, empresa: c.empresa, ramo: c.ramo, cidade: c.cidade ?? null, uf: c.uf ?? null, cadastro_em: iso(quando) }).eq('id', clienteId).is('cadastro_em', null).select('id'), 'salvarCadastro')
+      const r = ok(await t('clientes').update({ nome_tratamento: c.nome, empresa: c.empresa, ramo: c.ramo, cidade: c.cidade ?? null, uf: c.uf ?? null, pais: c.uf ? 'BR' : null, cadastro_em: iso(quando) }).eq('id', clienteId).is('cadastro_em', null).select('id'), 'salvarCadastro')
       return r.length === 1
     },
     async reabrirCadastro(clienteId: string) { ok(await t('clientes').update({ cadastro_em: null }).eq('id', clienteId), 'reabrirCadastro') },

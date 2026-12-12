@@ -40,7 +40,7 @@ describe('portal — login próprio (item 1)', () => {
     const m = montarPortal()
     await m.store.definirIdiomaLicenca('l1', 'en')
     const r = await chamar(m.ctx(), '/portal/eu', JWT_ANA)
-    expect(await r.json()).toEqual({ nome: 'Ana', empresa: '', email: 'ana@loja.com', falta_cidade: false, idioma: 'en' })
+    expect(await r.json()).toEqual({ nome: 'Ana', empresa: '', email: 'ana@loja.com', falta_cidade: true, idioma: 'en' })
   })
 
   it('e-mail sem compra não entra, e a resposta é igual à de "compra de outro login"', async () => {
