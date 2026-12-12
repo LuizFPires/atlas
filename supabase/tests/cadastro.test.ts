@@ -303,3 +303,42 @@ describe('e-mail da compra digitado errado', () => {
     await expect(corrigirEmailDaCompra(deps, { session_id: SID, email: 'ana3@loja.com' })).rejects.toMatchObject({ codigo: 'muitas_solicitacoes' })
   })
 })
+
+// Luiz, 12/12/2026, 19h40: comprou um plano (assinatura) pelo link do representante, pagou, e o cadastro respondeu "Não conseguimos
+// abrir o cadastro por este endereço". Desde os planos (28/11/2026) a compra é a própria assinatura: o pagamento entra como
+// 'mensalidade' (pela fatura), não como 'implantacao'. O cadastro só aceitava 'implantacao'.
+describe('cadastro de quem contratou um plano (assinatura)', () => {
+  const assinou = (comFatura: boolean) => {
+    const a = pronto(false)
+    a.m.store.licencas[0].gateway_assinatura_ref = 'sub_1'
+    a.m.store.licencas[0].status = 'ativa'
+    if (comFatura) a.m.store.pagamentos.push({ licenca_id: 'l1', conta_gateway_id: 'conta-1', tipo: 'mensalidade', valor: 2851.2, status: 'pago', gateway_ref: 'in_1', gateway_pi: 'pi_9', pago_em: a.m.deps.agora() })
+    return a
+  }
+  it('plano pago (a fatura entrou como mensalidade): o cadastro abre e o acesso é enviado', async () => {
+    const { m, deps, enviados } = assinou(true)
+    expect(await cadastrar(deps, pedido)).toMatchObject({ ok: true, enviado_para: 'a***@loja.com' })
+    expect(m.store.clientes[0].cadastro_em).toBeInstanceOf(Date)
+    expect(enviados).toHaveLength(1)
+  })
+  it('a sessão já está paga mas a fatura ainda não chegou (segundos depois do pagamento): a assinatura ativa já vale como prova', async () => {
+    const { deps, enviados } = assinou(false)
+    expect(await cadastrar(deps, pedido)).toMatchObject({ ok: true })
+    expect(enviados).toHaveLength(1)
+  })
+  it('continua negando: mensalidade estornada ou que falhou, sem assinatura, não abre o cadastro', async () => {
+    for (const status of ['estornado', 'falhou'] as const) {
+      const a = pronto(false)
+      a.m.store.pagamentos.push({ licenca_id: 'l1', conta_gateway_id: 'conta-1', tipo: 'mensalidade', valor: 2851.2, status, gateway_ref: 'in_1', gateway_pi: 'pi_9', pago_em: null })
+      await expect(cadastrar(a.deps, pedido)).rejects.toMatchObject({ codigo: 'cadastro_indisponivel' })
+    }
+  })
+  it('continua negando: assinatura de outra conta de pagamento, ou licença cancelada', async () => {
+    const a = assinou(true)
+    a.m.store.licencas[0].conta_gateway_id = 'conta-2'
+    await expect(cadastrar(a.deps, pedido)).rejects.toMatchObject({ codigo: 'cadastro_indisponivel' })
+    const b = assinou(true)
+    b.m.store.licencas[0].status = 'cancelada'
+    await expect(cadastrar(b.deps, pedido)).rejects.toMatchObject({ codigo: 'cadastro_indisponivel' })
+  })
+})

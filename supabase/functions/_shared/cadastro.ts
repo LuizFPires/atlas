@@ -64,7 +64,11 @@ export async function cadastrar(d: DepsCadastro, p: PedidoCadastro): Promise<Res
   const cliente = await d.store.clientePorEmail(sessao.email)
   const lic = cliente && (await d.store.licencaDoCliente(cliente.id))
   const pagamentos = lic ? await d.store.pagamentosDa(lic.id) : []
-  const pago = lic && lic.conta_gateway_id === sessao.conta_gateway_id && pagamentos.some((x) => x.tipo === 'implantacao' && x.status === 'pago')
+  // Planos (28/11/2026): a compra é a própria assinatura, e o pagamento entra como 'mensalidade' (pela fatura), não como 'implantacao'.
+  // A fatura pode chegar segundos depois da sessão paga: a assinatura ativa desta mesma conta já vale como prova.
+  const pagou = pagamentos.some((x) => (x.tipo === 'implantacao' || x.tipo === 'mensalidade') && x.status === 'pago')
+  const assinou = !!lic && !!lic.gateway_assinatura_ref && lic.status === 'ativa'
+  const pago = lic && lic.conta_gateway_id === sessao.conta_gateway_id && (pagou || assinou)
   if (!cliente || !lic || lic.status === 'cancelada' || !pago) throw semProva()
 
   const nome = limpar(p.nome, 60)
