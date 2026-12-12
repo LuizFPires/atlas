@@ -82,6 +82,9 @@ export interface ApiCelular {
   entrar(email: string, codigo: string): Promise<void>
   sair(): void
   nome(): Promise<string>
+  /** Luiz, 11/12/2026: o cliente ainda não disse a cidade (pergunta ao entrar). */
+  faltaCidade?(): Promise<boolean>
+  guardarCidade?(cidade: string, uf: string): Promise<void>
   /** M31: o idioma da licença (inglês = o app do celular em inglês). Ausente = português. */
   idioma?(): Promise<Idioma>
   /** `assistindo`: a obra aberta na tela (o notebook manda a atividade ao vivo só nessa hora). */
@@ -170,6 +173,8 @@ export function criarApiCelularPortal(portal: PortalApi): ApiCelular {
     async entrar(email, codigo) { const r = await portal.entrar(email, codigo); if (!r.ok) throw falha(r) },
     sair: () => portal.sair(),
     async nome() { const r = await portal.eu(); return r.ok ? r.perfil.nome : '' },
+    async faltaCidade() { const r = await portal.eu(); return r.ok && r.perfil.falta_cidade === true },
+    async guardarCidade(cidade, uf) { if (!portal.guardarCidade) throw new Error('Atualize o app para responder.'); const r = await portal.guardarCidade(cidade, uf); if (!r.ok) throw falha(r) },
     async idioma() { const r = await portal.eu(); return r.ok && r.perfil.idioma === 'en' ? 'en' : 'pt' },
     async estado(assistindo) {
       if (!portal.celular) throw new Error('O Atlas no celular ainda não está disponível.')
@@ -223,12 +228,14 @@ export interface ApiCelularFixture extends ApiCelular {
   readonly acoesNuvem: Array<Record<string, unknown>>
   /** As obras que a tela disse estar olhando (atividade ao vivo). */
   readonly assistindo: string[]
+  /** A cidade que o celular guardou (Luiz, 11/12/2026). */
+  cidadeGuardada: { cidade: string; uf: string } | null
   desligar(): void
   /** Testes: o notebook responde erro, com esta mensagem, aos pedidos deste tipo. */
   falharPedido(tipo: TipoPedido, mensagem: string): void
 }
 
-export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; projetos?: Projeto[]; idioma?: Idioma; nuvem?: Record<string, LugarDaObra>; atividades?: Record<string, AtividadeObra> } = {}): ApiCelularFixture {
+export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; projetos?: Projeto[]; idioma?: Idioma; faltaCidade?: boolean; nuvem?: Record<string, LugarDaObra>; atividades?: Record<string, AtividadeObra> } = {}): ApiCelularFixture {
   const assistindo: string[] = []
   let logado = opcoes.logado ?? true
   let ligado = opcoes.ligado ?? true
@@ -275,6 +282,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     }
   }
   const api: ApiCelularFixture = {
+    cidadeGuardada: null,
     pedidos,
     desligar() { ligado = false },
     falharPedido(tipo, mensagem) { falhas.set(tipo, mensagem) },
@@ -284,6 +292,8 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     async entrar(_e, codigo) { if (!/^\d{6,8}$/.test(codigo.replace(/\D/g, ''))) throw new Error('Esse código não confere. Confira os números do e-mail.'); logado = true },
     sair() { logado = false },
     async nome() { return 'Zé' },
+    async faltaCidade() { return !!opcoes.faltaCidade && !api.cidadeGuardada },
+    async guardarCidade(cidade, uf) { api.cidadeGuardada = { cidade, uf } },
     async idioma() { return opcoes.idioma ?? 'pt' },
     async estado(olhando) {
       if (olhando) assistindo.push(olhando)

@@ -3,6 +3,7 @@
 // pagamento ou e-mail do corpo da requisição: o dono é sempre descoberto pelo login (anti-IDOR).
 // O portal também nunca devolve token_hash, refs do gateway (cus_/sub_/pi_/in_), conta do gateway nem hash do computador.
 import { consumirCodigo, solicitarCodigo } from './ativacao.ts'
+import { faltaCidade, guardarCidade } from './cidade-cliente.ts'
 import type { DepsCadastro } from './cadastro.ts'
 import { prepararLink, idiomaDoCliente } from './links.ts'
 import { cancelarCompra, cancelarMensalidade } from './pagamento/cancelamento.ts'
@@ -66,7 +67,13 @@ export async function clienteLogado(d: DepsPortal, jwt: string, opcoes: { permit
 export async function eu(d: DepsPortal, jwt: string) {
   const { cliente } = await clienteLogado(d, jwt)
   // M31: licença em inglês → o app do celular abre em inglês (sem o campo: português).
-  return { nome: cliente.nome_tratamento, empresa: cliente.empresa ?? '', email: cliente.email_compra, ...(await idiomaDoCliente(d, cliente.id)) }
+  return { nome: cliente.nome_tratamento, empresa: cliente.empresa ?? '', email: cliente.email_compra, falta_cidade: await faltaCidade(d, cliente), ...(await idiomaDoCliente(d, cliente.id)) }
+}
+
+/** Luiz, 11/12/2026: o cliente diz a cidade pelo celular ou pelo portal (só grava se ainda não tinha). */
+export async function cidadeDoPortal(d: DepsPortal, jwt: string, a: { cidade: unknown; uf: unknown }) {
+  const { cliente } = await clienteLogado(d, jwt)
+  return guardarCidade(d, cliente, a.cidade, a.uf)
 }
 
 export interface ContaPortal {

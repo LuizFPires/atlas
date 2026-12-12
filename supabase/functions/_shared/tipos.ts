@@ -397,6 +397,8 @@ export interface Store {
 
   // ── M4: cadastro pós-pagamento ──
   /** Atômico: UPDATE clientes SET nome_tratamento, empresa, ramo, cadastro_em WHERE id AND cadastro_em IS NULL. false = já cadastrado. */
+  /** Cidade e estado do cliente que ainda não tinha (Luiz, 11/12/2026). Só grava se a cidade estiver vazia. */
+  salvarCidade(clienteId: string, cidade: string, uf: string): Promise<boolean>
   salvarCadastro(clienteId: string, c: { nome: string; empresa: string; ramo: string; cidade?: string | null; uf?: string | null }, quando: Date): Promise<boolean>
   /** Guarda a sessão do checkout criada (ainda não paga). Idempotente. */
   registrarSessao(contaId: string, sessaoId: string, email: string): Promise<void>

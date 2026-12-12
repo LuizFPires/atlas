@@ -19,7 +19,7 @@ describe('resumo da licença para o app (contador do teste)', () => {
   it('licença paga: sem prazo', async () => {
     const m = montar()
     await m.ativar()
-    expect(await resumoDaLicenca(m.deps, arg())).toEqual({ tipo: 'paga', origem: null, validade_em: null, vencida: false, entrega_libera_em: null, parada: false, plano: 'start', agora: '2026-11-18T12:00:00.000Z' })
+    expect(await resumoDaLicenca(m.deps, arg())).toEqual({ tipo: 'paga', origem: null, validade_em: null, vencida: false, entrega_libera_em: null, parada: false, plano: 'start', falta_cidade: true, agora: '2026-11-18T12:00:00.000Z' })
   })
 
   it('licença paga nos 7 dias de arrependimento: diz quando a entrega em produção libera', async () => {
@@ -34,7 +34,7 @@ describe('resumo da licença para o app (contador do teste)', () => {
   it('teste grátis em andamento: tipo, origem e até quando vale', async () => {
     const m = comCortesia(3)
     await m.ativar()
-    expect(await resumoDaLicenca(m.deps, arg())).toEqual({ tipo: 'cortesia', origem: 'degustacao', validade_em: '2026-11-21T12:00:00.000Z', vencida: false, agora: '2026-11-18T12:00:00.000Z' })
+    expect(await resumoDaLicenca(m.deps, arg())).toEqual({ tipo: 'cortesia', origem: 'degustacao', validade_em: '2026-11-21T12:00:00.000Z', vencida: false, falta_cidade: true, agora: '2026-11-18T12:00:00.000Z' })
   })
 
   it('cortesia do gestor (presente): origem nula', async () => {

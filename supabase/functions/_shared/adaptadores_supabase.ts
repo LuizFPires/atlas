@@ -200,6 +200,10 @@ export function criarStoreSupabase() {
       const r = ok(await t('clientes').update({ auth_user_id: authUserId }).eq('id', clienteId).is('auth_user_id', null).select('id'), 'vincularAuthUser')
       return r.length === 1
     },
+    async salvarCidade(clienteId: string, cidade: string, uf: string) {
+      const r = ok(await t('clientes').update({ cidade, uf }).eq('id', clienteId).or('cidade.is.null,uf.is.null').select('id'), 'salvarCidade')
+      return (r ?? []).length > 0
+    },
     async salvarCadastro(clienteId: string, c: { nome: string; empresa: string; ramo: string; cidade?: string | null; uf?: string | null }, quando: Date) {
       const r = ok(await t('clientes').update({ nome_tratamento: c.nome, empresa: c.empresa, ramo: c.ramo, cidade: c.cidade ?? null, uf: c.uf ?? null, cadastro_em: iso(quando) }).eq('id', clienteId).is('cadastro_em', null).select('id'), 'salvarCadastro')
       return r.length === 1

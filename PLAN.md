@@ -1611,6 +1611,16 @@ tela: Testar
 
 Notas: Luiz, 11/12/2026 21h26: "A entrevista com o agente não está funcionando ... Ficou ali pensando, sem resposta. E aquelas perguntas ali pré-programadas, elas também não funcionam ... Vamos fazer bem similar ao WhatsApp". Causa: com o notebook desligado a pergunta ficava esperando o notebook (o pedido das 21h21 ficou pendente); as perguntas prontas usam o mesmo caminho. O celular agora espera até 6 minutos pela resposta.
 
+## Milestone 147 — A cidade de quem ainda não disse (para o mapa do Atlas e dos representantes)
+peso: 1
+spec: SPEC.md
+tela: Contas
+- [x] 1. Servidor: o resumo da licença (computador) e o /portal/eu (celular) dizem se falta a cidade; só falta para quem não tem cidade e estado e compra em real
+- [x] 2. Guardar a cidade (/licenca/cidade pelo computador, /portal/cidade pelo celular): cidade e estado da lista; nunca troca uma cidade que já existe
+- [x] 3. Ao entrar no Atlas (computador e celular), quem não tem cidade vê "De qual cidade você é?" com a lista das cidades (o estado vem junto), "Salvar" ou "Agora não" (pergunta de novo na próxima entrada); quem já tem nunca vê
+
+Notas: Luiz, 11/12/2026 21h49: "toda vez que ele entrar no Atlas, pedir a cidade dele, caso ele não tenha ainda cadastrado ... só vai solicitar a cidade do estado se realmente não tiver ... para que os representantes tenham também esse mapa como alvo". O cadastro depois da compra continua pedindo a cidade como antes. O servidor ainda aceita o cadastro sem cidade (página antiga); com a pergunta ao entrar, quem passou sem cidade responde depois. A pergunta é igual no computador e no celular (PerguntaCidade).
+
 ## Milestone 148 — Colocar no ar pela nuvem: as chaves no cofre do GitHub (com a licença do dono)
 peso: 1
 spec: SPEC.md

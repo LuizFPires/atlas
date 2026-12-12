@@ -408,6 +408,12 @@ export class StoreMemoria implements Store {
     return true
   }
 
+  async salvarCidade(clienteId: string, cidade: string, uf: string) {
+    const cli = this.clientes.find((x) => x.id === clienteId)
+    if (!cli || (cli.cidade && cli.uf)) return false
+    Object.assign(cli, { cidade, uf })
+    return true
+  }
   async salvarCadastro(clienteId: string, c: { nome: string; empresa: string; ramo: string; cidade?: string | null; uf?: string | null }, quando: Date) {
     const cli = this.clientes.find((x) => x.id === clienteId)
     if (!cli || cli.cadastro_em) return false
