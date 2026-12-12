@@ -91,12 +91,13 @@ function statusDoPlano(dir) {
 
 /** O Testar a ideia na nuvem: o mesmo motor do notebook (testar-nuvem.cjs, empacotado no kit), com o Claude daqui no modelo rápido,
  *  sem pasta e sem ferramentas (igual ao disparo do notebook). O resumo vai ao servidor para o celular ver ao vivo. */
-async function testarNaNuvem(d, tarefa, env, post) {
-  const motor = d.testarNuvem || require('./testar-nuvem.cjs').rodarTesteNaNuvem
+/** O Claude da nuvem para o Testar a ideia e as entrevistas: modelo rápido, sem pasta e sem ferramentas (igual ao disparo do
+ *  notebook). */
+function disparoDaNuvem(d, env) {
   const vazio = path.join(d.tmp, 'claude-vazio')
   fs.mkdirSync(vazio, { recursive: true })
   const negadas = ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash', 'Task', 'NotebookEdit', 'WebFetch', 'WebSearch'].join(',')
-  const disparo = {
+  return {
     async perguntar(_pasta, pedido) {
       for (let tentativa = 1; ; tentativa++) {
         const r = await d.iniciarClaude(['-p', '--output-format', 'json', '--model', 'claude-haiku-5-5', ...((d.ferramentas && d.ferramentas.semConfig) || []), '--disallowedTools', negadas], { cwd: vazio, env, entrada: String(pedido) }).fim
@@ -109,11 +110,46 @@ async function testarNaNuvem(d, tarefa, env, post) {
       }
     },
   }
-  const publicar = async (resumo) => { await d.buscar(`${d.api}/nuvem/maquina/teste`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: JSON.stringify({ teste: resumo }), redirect: 'error', signal: AbortSignal.timeout(20_000) }) }
+}
+const publicadorDoTeste = (d) => async (resumo) => { await d.buscar(`${d.api}/nuvem/maquina/teste`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlas-Nuvem': d.chave }, body: JSON.stringify({ teste: resumo }), redirect: 'error', signal: AbortSignal.timeout(20_000) }) }
+
+/** O Testar a ideia na nuvem: o mesmo motor do notebook (testar-nuvem.cjs, empacotado no kit). O resumo vai ao servidor para o
+ *  celular ver ao vivo. */
+async function testarNaNuvem(d, tarefa, env, post) {
+  const motor = d.testarNuvem || require('./testar-nuvem.cjs').rodarTesteNaNuvem
   let r
-  try { r = await motor({ dir: d.dir, tarefa, disparo, publicar, bater: () => post('/nuvem/maquina/vez/bater'), esperar: d.esperar, agora: d.agora }) } catch (e) { d.log(`O teste da ideia parou: ${e && e.message}`); return { motivo: 'erro' } }
+  try { r = await motor({ dir: d.dir, tarefa, disparo: disparoDaNuvem(d, env), publicar: publicadorDoTeste(d), bater: () => post('/nuvem/maquina/vez/bater'), esperar: d.esperar, agora: d.agora }) } catch (e) { d.log(`O teste da ideia parou: ${e && e.message}`); return { motivo: 'erro' } }
   d.log(`Teste da ideia ${r.n} na nuvem: ${r.estado}.`)
   return { motivo: r.estado === 'pronto' ? 'concluiu' : r.estado === 'pausado-cota' ? 'cota' : 'erro' }
+}
+
+/** Quanto a nuvem espera a próxima pergunta depois de responder uma (a conversa segue sem esperar outra partida). */
+const ESPERA_PERGUNTA_MS = 4 * 60_000
+/** Luiz, 11/12/2026 21h26: as perguntas aos agentes, com o notebook desligado. Responde a primeira e, enquanto chegarem outras
+ *  (até 4 minutos sem nenhuma), responde também. Bate a vez a cada minuto. */
+async function entrevistarNaNuvem(d, primeira, env, post) {
+  const motor = d.entrevistarNuvem || require('./testar-nuvem.cjs').entrevistarNaNuvem
+  const disparo = disparoDaNuvem(d, env)
+  const publicar = publicadorDoTeste(d)
+  let tarefa = primeira
+  let respondidas = 0
+  let desde = d.agora().getTime()
+  let ultimaBatida = desde
+  for (;;) {
+    if (tarefa.tipo === 'entrevistar') {
+      let r
+      try { r = await motor({ dir: d.dir, tarefa, disparo, publicar, agora: d.agora }) } catch (e) { r = { ok: false, motivo: String((e && e.message) || 'erro') } }
+      if (r.ok) respondidas++
+      else { d.log(`A entrevista não deu certo: ${r.motivo}.`); if (r.motivo === 'claude-cota') return { motivo: 'cota' } }
+      desde = d.agora().getTime()
+    } else if (tarefa.tipo === 'testar') return testarNaNuvem(d, tarefa, env, post) // pedido já tomado: roda aqui mesmo
+    if (d.agora().getTime() - desde >= ESPERA_PERGUNTA_MS) break
+    if (d.agora().getTime() - ultimaBatida >= 60_000) { ultimaBatida = d.agora().getTime(); try { const b = await post('/nuvem/maquina/vez/bater'); if (b && (b.com_a_obra === false || b.devolver)) break } catch { /* a vez vence sozinha */ } }
+    await d.esperar(5_000)
+    try { tarefa = (await post('/nuvem/maquina/tarefa')) || { tipo: null } } catch { tarefa = { tipo: null } }
+  }
+  d.log(`Entrevistas na nuvem: ${respondidas} resposta(s).`)
+  return { motivo: respondidas ? 'concluiu' : 'erro' }
 }
 
 async function rodar(d) {
@@ -170,6 +206,7 @@ async function rodar(d) {
     let tarefa = { tipo: null }
     try { tarefa = (await post('/nuvem/maquina/tarefa')) || { tipo: null } } catch { tarefa = { tipo: null } }
     if (tarefa.tipo === 'testar') fim = await testarNaNuvem(d, tarefa, env, post)
+    else if (tarefa.tipo === 'entrevistar') fim = await entrevistarNaNuvem(d, tarefa, env, post)
     else for (let ciclo = 1; ; ciclo++) {
       await d.rodar('git', ['checkout', '-q', 'main'], { cwd: d.dir, env })
       await d.rodar('git', ['pull', '-q', '--ff-only', 'origin', 'main'], { cwd: d.dir, env })

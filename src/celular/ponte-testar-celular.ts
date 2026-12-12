@@ -81,7 +81,7 @@ export function criarPonteTestarCelular(api: ApiCelular, obraId: string, o: Opco
       const antes = ((await resumo())?.entrevistas[n]?.[id] ?? []).length
       const { id: pid } = await api.pedir('entrevistar', obraId, { teste: n, agente: id, pergunta })
       let resposta: MensagemEntrevista | undefined
-      await esperarPedido(pid, o.limiteEntrevistaMs ?? 4 * 60_000, async () => {
+      await esperarPedido(pid, o.limiteEntrevistaMs ?? 6 * 60_000, async () => {
         const msgs = (await resumo())?.entrevistas[n]?.[id] ?? []
         resposta = msgs.length > antes ? [...msgs].reverse().find((m) => m.de === 'agente') : undefined
         return !!resposta

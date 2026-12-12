@@ -58,7 +58,7 @@ function montar({ falas = [], pegar = { pega: true }, bater = () => ({ com_a_obr
       if (rota.endsWith('/atividade')) atividades.push(JSON.parse(init.body).linhas)
       if (rota.endsWith('/status')) atividades.push({ status: JSON.parse(init.body) })
       if (rota.endsWith('/teste')) atividades.push({ teste: JSON.parse(init.body).teste })
-      const r = rota.endsWith('/pegar') ? pegar : rota.endsWith('/bater') ? bater(t) : rota.endsWith('/token') ? { token: 'ghs_curta' } : rota.endsWith('/tarefa') ? tarefa : { ok: true }
+      const r = rota.endsWith('/pegar') ? pegar : rota.endsWith('/bater') ? bater(t) : rota.endsWith('/token') ? { token: 'ghs_curta' } : rota.endsWith('/tarefa') ? (Array.isArray(tarefa) ? tarefa.shift() || { tipo: null } : tarefa) : { ok: true }
       return { ok: true, status: 200, json: async () => r }
     },
     estado: { trazer: async (dir) => { estado.push(`trazer:${dir}`) }, guardar: async (dir, l) => { estado.push(`guardar:${dir}:${l}`) } },
@@ -227,4 +227,36 @@ test('tarefa "testar" com a cota do Claude acabando: o disparo avisa "claude-cot
   m.d.iniciarClaude = () => ({ parar: () => {}, fim: Promise.resolve({ codigo: 1, saida: 'Claude AI usage limit reached' }) })
   m.d.testarNuvem = async ({ disparo }) => { await assert.rejects(disparo.perguntar(null, 'oi'), /claude-cota/); return { n: 1, estado: 'pausado-cota' } }
   assert.deepEqual(await rodar(m.d), { motivo: 'cota' })
+})
+
+// Luiz, 11/12/2026 21h26: "A entrevista com o agente não está funcionando ... Ficou ali pensando, sem resposta" (notebook desligado).
+// A nuvem responde as perguntas na ordem e fica uns minutos esperando a próxima (a conversa segue sem esperar outra partida).
+test('tarefa "entrevistar": responde as perguntas na ordem, espera a próxima um tempo, guarda e solta; não roda /construir', async () => {
+  const fila = [
+    { tipo: 'entrevistar', teste: 1, agente: 'a0012', pergunta: 'Por que não usaria?' },
+    { tipo: null }, { tipo: null },
+    { tipo: 'entrevistar', teste: 1, agente: 'a0012', pergunta: 'Quanto pagaria?' },
+  ]
+  const m = montar({ tarefa: fila })
+  const vistos = []
+  m.d.entrevistarNuvem = async ({ tarefa, disparo, publicar }) => {
+    vistos.push(tarefa.pergunta)
+    assert.equal(await disparo.perguntar(null, 'oi'), 'resposta')
+    await publicar({ testes: [], entrevistas: { 1: {} } })
+    return { ok: true, resposta: 'r' }
+  }
+  m.d.iniciarClaude = (args, op) => { m.comandos.push(`claude ${args.join(' ')} <${op.entrada}>`); return { parar: () => {}, fim: Promise.resolve({ codigo: 0, saida: JSON.stringify({ type: 'result', is_error: false, result: 'resposta' }) }) } }
+  assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
+  assert.deepEqual(vistos, ['Por que não usaria?', 'Quanto pagaria?'])
+  assert.ok(!m.comandos.some((c) => c.includes('/construir')))
+  assert.ok(m.rotas.filter((r) => r === '/nuvem/maquina/teste').length >= 2)
+  assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
+  assert.equal(m.rotas.at(-1), '/nuvem/maquina/vez/soltar')
+})
+
+test('tarefa "entrevistar" que não deu certo (agente sumido): a nuvem não trava e termina como erro', async () => {
+  const m = montar({ tarefa: [{ tipo: 'entrevistar', teste: 1, agente: 'a9999', pergunta: 'Oi?' }] })
+  m.d.entrevistarNuvem = async () => ({ ok: false, motivo: 'agente-invalido' })
+  assert.deepEqual(await rodar(m.d), { motivo: 'erro' })
+  assert.equal(m.rotas.at(-1), '/nuvem/maquina/vez/soltar')
 })

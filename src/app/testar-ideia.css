@@ -198,8 +198,25 @@ label.ti-sug input { width: 20px; height: 20px; accent-color: #C6F135; margin: 0
 .ti-msg.esp { color: var(--mute); font-style: italic; }
 .ti-gv-sug { display: flex; gap: 6px; flex-wrap: wrap; }
 .ti-gv-sug button { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--cb); background: var(--card); color: var(--mute); font: 12px var(--font-text); cursor: pointer; }
-.ti-gv-in { display: flex; gap: 8px; align-items: center; }
-.ti-gv-campo { flex: 1; min-height: 44px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--cb); background: var(--bg); color: var(--text); font: 14px var(--font-text); outline: 0; resize: none; }
+.ti-gv-in { display: flex; gap: 8px; align-items: flex-end; }
+/* Como no WhatsApp (Luiz, 11/12/2026): campo arredondado que cresce, microfone dentro, enviar redondo ao lado. */
+.ti-gv-pilula { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 4px; padding: 4px 6px 4px 16px; border-radius: 24px; border: 1px solid var(--cb); background: var(--card2); }
+.ti-gv-pilula:focus-within { border-color: var(--lime); }
+.ti-gv-campo { flex: 1; min-width: 0; min-height: 40px; max-height: 132px; padding: 10px 0; border: 0; background: transparent; color: var(--text); font: 15px/1.4 var(--font-text); outline: 0; resize: none; overflow-y: auto; }
+.ti-gv-mic { flex: none; }
+.ti-gv-enviar { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--lime); color: #141619; display: grid; place-items: center; cursor: pointer; transition: opacity .15s; }
+.ti-gv-enviar:disabled { opacity: .35; cursor: default; }
+.ti-msg { display: flex; flex-direction: column; gap: 2px; }
+.ti-msg time { align-self: flex-end; font: 10px var(--font-mono); opacity: .6; }
+.ti-msg.eu { border-bottom-right-radius: 4px; }
+.ti-msg.ela { border-bottom-left-radius: 4px; }
+.ti-msg-dica { text-transform: none !important; letter-spacing: 0 !important; font: 12px/1.4 var(--font-text) !important; font-style: normal; color: var(--mute) !important; margin-top: 4px; }
+.ti-pontos { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.ti-pontos b { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: ti-pulo 1.2s infinite ease-in-out; }
+.ti-pontos b:nth-child(2) { animation-delay: .15s; }
+.ti-pontos b:nth-child(3) { animation-delay: .3s; }
+@keyframes ti-pulo { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .ti-pontos b { animation: none; } }
 .ti-gv-lista { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .ti-gv-busca { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--cb); background: var(--bg); color: var(--mute2); }
 .ti-gv-busca input { flex: 1; background: none; border: 0; outline: 0; color: var(--text); font: 14px var(--font-text); }
