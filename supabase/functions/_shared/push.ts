@@ -68,16 +68,22 @@ export async function avisarCelular(d: Deps, canal: CanalPush | undefined, envio
   if (!canal || !envio) throw semChave()
   const v = await verificar(d, { email: typeof a.email === 'string' ? a.email : '', computador_hash: typeof a.computador_hash === 'string' ? a.computador_hash : '', token_dispositivo: a.token_dispositivo })
   if (!v.pode_construir || !v.licenca_id) throw new ErroRegra('nao_autorizado', 'A licença não foi reconhecida neste computador (ela vale para um computador ativo por vez). Confira no portal do Atlas qual computador está ativo.', 403)
-  const titulo = limparTexto(a.titulo, 60)
-  const texto = limparTexto(a.texto, 180)
+  return enviarAviso(d, canal, envio, v.licenca_id, a.titulo, a.texto)
+}
+
+/** Manda o aviso para os celulares da licença (o computador, acima, ou a nuvem do GitHub do dono, Luiz 11/12/2026). */
+export async function enviarAviso(d: Deps, canal: CanalPush | undefined, envio: EnvioPush | undefined, licencaId: string, tituloBruto: unknown, textoBruto: unknown) {
+  if (!canal || !envio) throw semChave()
+  const titulo = limparTexto(tituloBruto, 60)
+  const texto = limparTexto(textoBruto, 180)
   if (!titulo || !texto) throw new ErroRegra('aviso_invalido', 'Aviso vazio.', 400)
-  if (!(await d.store.tentarEvento(`celular-aviso:${v.licenca_id}`, 30, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitos avisos seguidos. Espere uns 10 minutos e tente de novo.', 429)
+  if (!(await d.store.tentarEvento(`celular-aviso:${licencaId}`, 30, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitos avisos seguidos. Espere uns 10 minutos e tente de novo.', 429)
   const corpo = JSON.stringify({ titulo, texto, url: '/app' })
   let enviados = 0
-  for (const s of await canal.listar(v.licenca_id)) {
+  for (const s of await canal.listar(licencaId)) {
     const r = await envio(s, corpo).catch(() => 'erro' as const)
     if (r === 'ok') enviados++
-    else if (r === 'fim') await canal.apagar(v.licenca_id, s.endpoint)
+    else if (r === 'fim') await canal.apagar(licencaId, s.endpoint)
   }
   return { enviados }
 }

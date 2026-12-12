@@ -146,7 +146,7 @@ export async function chaveCurtaDoGithub(d: Deps, app: AppGithub | undefined, re
 // ── partida sozinha (o celular pediu e o computador está desligado) ──
 
 /** Os pedidos do celular que fazem a obra andar. Os outros esperam o computador (ou são atendidos na nuvem em partes seguintes). */
-export const PEDIDOS_DE_PARTIDA = ['continuar', 'construir', 'repetir', 'aprovar_etapa', 'testar', 'entrevistar'] as const // testar: Luiz, 11/12/2026 18h57; entrevistar: 21h26
+export const PEDIDOS_DE_PARTIDA = ['continuar', 'construir', 'repetir', 'aprovar_etapa', 'testar', 'entrevistar', 'publicar'] as const // testar: Luiz, 11/12/2026 18h57; entrevistar: 21h26
 
 /** Dá a partida na máquina da nuvem do repositório (evento atlas-nuvem do arquivo atlas-nuvem.yml). */
 export async function darPartida(d: Deps, app: AppGithub, repo: string) {

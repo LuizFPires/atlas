@@ -59,3 +59,13 @@ test('primeiro acesso com a senha já criada no Atlas: usa ela; esqueceu, o mesm
   expect(a).toHaveTextContent('a que você criou no Atlas')
   expect(a).toHaveTextContent('Esqueci minha senha')
 })
+
+// Luiz, 11/12/2026 20h08: "Vamos fazer o colocar no ar na nuvem" — com o computador desligado e a nuvem ligada, o pedido vai e a
+// nuvem do GitHub coloca no ar (o recado diz isso, em vez de "espera o notebook ligar").
+test('computador desligado com a nuvem ligada: "Colocar no ar" vai e o recado diz que a nuvem faz', async () => {
+  const pedir = vi.fn(async () => {})
+  render(<CartaoUsar nome="talkin" noar={null} ligado={false} naNuvem pedir={pedir} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Colocar no ar' }))
+  expect(pedir).toHaveBeenCalledWith('publicar', { acao: 'colocar', nome: 'talkin' })
+  expect(await screen.findByText(/a nuvem do seu GitHub coloca no ar/)).toBeInTheDocument()
+})

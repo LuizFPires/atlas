@@ -18,7 +18,8 @@ const path = require('node:path')
 
 const ESCOLHAS = ['computador', 'nuvem']
 /** Versão do arquivo do GitHub (atlas-nuvem.yml). Obra marcada com versão menor é ligada de novo (chaves e arquivo novos). */
-const WORKFLOW_VERSAO = 2
+/** 3 (11/12/2026): o arquivo passa as chaves do colocar no ar (ATLAS_VERCEL_TOKEN e ATLAS_SUPABASE_TOKEN) para a máquina. */
+const WORKFLOW_VERSAO = 3
 const TOKEN_RE = /sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,400}/
 const PARTE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,99})$/
 const repoValido = (r) => typeof r === 'string' && r.split('/').length === 2 && r.split('/').every((x) => PARTE.test(x) && !x.includes('..'))

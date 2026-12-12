@@ -480,12 +480,17 @@ export async function guardarResumoTeste(d: Deps, canal: CanalCelular, lic: stri
 /** A nuvem pergunta se há trabalho do celular esperando por esta obra e pega (numa vez só):
  *  - uma pergunta a um agente (Luiz, 11/12/2026 21h26), a mais antiga primeiro, para a conversa sair na ordem;
  *  - senão, o "Testar a ideia" mais novo, com o número do próximo teste. */
-export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string, obraCelular: string | null | undefined) {
+export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string, obraCelular: string | null | undefined, emailDono: string | null = null) {
   if (!canal || !obraCelular || !canal.tomarPedido) return { tipo: null }
   const pendentes = (await canal.pedidosRecentes(lic, 30)).filter((x) => x.obra_id === obraCelular && x.estado === 'pendente')
   const pergunta = pendentes.filter((x) => x.tipo === 'entrevistar').sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
   if (pergunta && (await canal.tomarPedido(lic, pergunta.id, 'A nuvem do seu GitHub está respondendo.'))) {
     return { tipo: 'entrevistar' as const, pedido_id: pergunta.id, teste: Number(pergunta.dados.teste), agente: String(pergunta.dados.agente ?? ''), pergunta: String(pergunta.dados.pergunta ?? '') }
+  }
+  // Luiz, 11/12/2026 20h08: o "Colocar no ar" com o computador desligado. Vai o e-mail do dono (a conta dele no sistema publicado).
+  const pub = pendentes.filter((x) => x.tipo === 'publicar').sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
+  if (pub && (await canal.tomarPedido(lic, pub.id, 'A nuvem do seu GitHub está colocando no ar.'))) {
+    return { tipo: 'publicar' as const, pedido_id: pub.id, acao: String(pub.dados.acao ?? 'colocar'), ...(typeof pub.dados.nome === 'string' ? { nome: pub.dados.nome } : {}), email_dono: emailDono ?? null }
   }
   const p = pendentes.filter((x) => x.tipo === 'testar').sort((a, b) => b.criado_em.getTime() - a.criado_em.getTime())[0]
   if (!p || !(await canal.tomarPedido(lic, p.id, 'O teste está rodando na nuvem do seu GitHub.'))) return { tipo: null }
@@ -493,6 +498,17 @@ export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string
   const maior = Math.max(0, ...(Array.isArray(r.testes) ? r.testes : []).map((t) => Number(objeto(t).n)).filter((n) => Number.isInteger(n) && n > 0 && n < 10_000))
   const q = Number(p.dados.quantidade)
   return { tipo: 'testar' as const, pedido_id: p.id, quantidade: [100, 250, 500, 1000].includes(q) ? q : 100, mesmos: p.dados.mesmos === true, proximo: maior + 1 }
+}
+
+/** Luiz, 11/12/2026: o andamento do "Colocar no ar" que a nuvem está fazendo, dentro do momento da obra (o resto do momento fica). */
+export async function guardarNoArDaNuvem(d: Deps, canal: CanalCelular, lic: string, obraId: string, bruto: unknown) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) throw invalido()
+  const noar = { ...(limparJson(bruto) as Record<string, unknown>), nuvem: true }
+  if (new TextEncoder().encode(JSON.stringify(noar)).length > 8_000) throw invalido()
+  if (!(await d.store.tentarEvento(`celular-momento:${lic}`, 900, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
+  const atual = objeto((await canal.momentos(lic)).find((m) => m.obra_id === obraId)?.dados)
+  await canal.salvarMomento(lic, { obra_id: obraId, dados: { ...atual, noar }, atualizado_em: d.agora() })
+  return { ok: true }
 }
 
 /** Destravar pelo celular: o notebook publica o momento de uma obra (substitui o anterior). Mesmas regras do resumo do teste. */

@@ -601,12 +601,12 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
         {/* Tudo pelo celular (Luiz, 28/11/2026): o que só o dono resolve, a trava de uma conta, colocar no ar e pedir mudança. */}
         {/* Luiz, 11/12/2026 18h16 (protótipo aprovado): obra pronta = usar. O cartão "Usar" vai no topo; os passos de colocar no ar
             (rodando, vistoria, erro, ou faltando conta) seguem no cartão de sempre. "Onde a obra trabalha" sai da obra pronta. */}
-        {usarSimples && pedir && <CartaoUsar nome={nome} noar={momento?.noar} ligado={ligado} pedir={pedir} />}
+        {usarSimples && pedir && <CartaoUsar nome={nome} noar={momento?.noar} ligado={ligado} naNuvem={!!nuvem && !nuvem.pausada} pedir={pedir} />}
         <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} pronta={pronta} />
         {momento?.ocorrencia && pedir && <CartaoOcorrencia oc={momento.ocorrencia} notebook={notebook} ligado={ligado} pedir={pedir} subirArquivo={subirArquivo} />}
         {precisaAgir(momento) && pedir && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} soBotoes={!!momento.ocorrencia} />}
         {momento?.trava && pedir && <CartaoTrava trava={momento.trava} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
-        {momento?.noar && pedir && !usarSimples && <CartaoNoAr noar={momento.noar} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
+        {momento?.noar && pedir && !usarSimples && <CartaoNoAr noar={momento.noar} ligado={ligado || (!!nuvem && !nuvem.pausada)} pedir={pedir} onContas={() => setContas(true)} />}
         {momento?.noar && pedir && momento.mudanca && <CartaoMudanca esperando={esperando} mudanca={momento.mudanca} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} />}
         {/* Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */}
         {momento?.melhoriaLogin && pedir && <CartaoMelhoriaLogin texto={momento.melhoriaLogin.texto} ligado={ligado} pedir={pedir} />}

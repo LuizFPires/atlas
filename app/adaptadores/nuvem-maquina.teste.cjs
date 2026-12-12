@@ -260,3 +260,33 @@ test('tarefa "entrevistar" que não deu certo (agente sumido): a nuvem não trav
   assert.deepEqual(await rodar(m.d), { motivo: 'erro' })
   assert.equal(m.rotas.at(-1), '/nuvem/maquina/vez/soltar')
 })
+
+// Luiz, 11/12/2026 20h08: "Vamos fazer o colocar no ar na nuvem". Com um "Colocar no ar" esperando, a nuvem roda o mesmo motor
+// do notebook com as chaves liberadas (só para as ferramentas, nunca para o Claude), conta o andamento ao celular e guarda o estado.
+test('tarefa "publicar": roda o colocar no ar com as chaves só nas ferramentas, manda o andamento e guarda; não roda /construir', async () => {
+  const m = montar({ tarefa: { tipo: 'publicar', acao: 'colocar', nome: 'agenda-da-ana', email_dono: 'ana@loja.com' } })
+  m.d.chavesNoAr = { ATLAS_VERCEL_TOKEN: 'v'.repeat(24), ATLAS_SUPABASE_TOKEN: 'sbp_' + 'a'.repeat(40) }
+  const corpos = []
+  const buscar = m.d.buscar
+  m.d.buscar = async (url, init) => { corpos.push({ rota: new URL(url).pathname, corpo: init && init.body }); return buscar(url, init) }
+  let visto = null
+  m.d.noArNuvem = async (o) => {
+    visto = o
+    assert.equal(o.env.ATLAS_VERCEL_TOKEN, 'v'.repeat(24))
+    await o.publicar({ fase: 'rodando', passos: [] })
+    await o.avisar('O sistema está no ar', 'Pronto.')
+    assert.equal(await o.registrar(), null)
+    await o.perguntar('agenda', 'confira')
+    return { fase: 'noar' }
+  }
+  m.d.iniciarClaude = (args, op) => { m.comandos.push({ args, env: op.env }); return { parar: () => {}, fim: Promise.resolve({ codigo: 0, saida: JSON.stringify({ type: 'result', is_error: false, result: '{}' }) }) } }
+  assert.deepEqual(await rodar(m.d), { motivo: 'concluiu' })
+  assert.equal(visto.tarefa.nome, 'agenda-da-ana')
+  const claude = m.comandos.find((c) => c && c.env)
+  assert.ok(!JSON.stringify(claude.env).includes('v'.repeat(24))) // o Claude da vistoria não vê as chaves
+  assert.ok(!m.comandos.some((c) => typeof c === 'string' && c.includes('/construir')))
+  assert.ok(corpos.some((c) => c.rota === '/nuvem/maquina/noar' && JSON.parse(c.corpo).noar.fase === 'rodando'))
+  assert.ok(corpos.some((c) => c.rota === '/nuvem/maquina/avisar'))
+  assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
+  assert.equal(m.rotas.at(-1), '/nuvem/maquina/vez/soltar')
+})
