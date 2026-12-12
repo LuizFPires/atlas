@@ -16,10 +16,9 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   const cofre = criarCofreMemoria({ [CHAVE_COFRE]: JSON.stringify({ token: 't', email: 'ze@x.com', nome: 'Zé' }) })
   const obras = criarObrasFixture('Zé')
   render(<TemaProvider><AppDesktop ponte={criarPonteFixture(['--tela=F05'], cofre)} obras={obras} claude={criarClaudeFixture({ conectado: true, conta: 'ze@x.com', plano: 'pro' })} /></TemaProvider>)
-  // Luiz (12/12/2026): a obra nova é uma pergunta só; "Ver o roteiro" abre a ideia sem ligar o microfone.
-  await user.click(await screen.findByRole('button', { name: /Ver o roteiro/ }))
+  // Luiz (12/12/2026): a obra nova é a pergunta com o microfone grande e o roteiro ao lado; "Prefiro escrever" já abre a ideia no texto.
+  await user.click(await screen.findByRole('button', { name: 'Prefiro escrever' }))
   expect(await screen.findByRole('heading', { name: 'Conte a sua ideia para o Atlas' })).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Prefiro escrever' }))
   await user.type(screen.getByRole('textbox', { name: 'O que você contou' }), RELATO)
   await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
   // Ideia falada (03/12/2026): o que faltou fica no cartão do que o Atlas entendeu; aqui o Atlas decide.

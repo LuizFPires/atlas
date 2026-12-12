@@ -2,14 +2,17 @@ import { useState } from 'react'
 import type { PonteObras } from './ponte-obras'
 import type { EtapaObra } from './fase-obra'
 import { ETAPAS_CASA } from './obras-dados'
+import { TOPICOS } from './ponte-ideia'
 import { PredioSubindo } from './PredioSubindo'
 import { Icone, type NomeIcone } from '../ui'
+import './ideia.css'
 import './obras.css'
 
 /** Obra começada, como o "Continuar" entrega ao app: a pasta, o nome para mostrar e a etapa em que parou. */
 export type ObraParaContinuar = { pasta: string; nome: string; etapa: EtapaObra }
 
-/** Como a pessoa quer contar a ideia: falando (o microfone já liga), escrevendo ou olhando o roteiro antes. */
+/** Como a pessoa quer contar a ideia: falando (o microfone já liga) ou escrevendo. 'roteiro' abre a ideia sem ligar nada
+ *  (é o estado inicial do app; a tela de obra nova já mostra o roteiro e não oferece mais esse caminho). */
 export type ModoComecar = 'falar' | 'escrever' | 'roteiro'
 
 interface Props {
@@ -136,21 +139,36 @@ export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistem
     )
   }
 
+  // Luiz (12/12/2026, 11h53): o roteiro já fica do lado esquerdo antes do toque. A pessoa lê, pensa no que vai falar e só
+  // então toca no microfone; ao tocar, a etapa da ideia abre com o mesmo roteiro no mesmo lugar, marcando o que já foi contado.
   return (
-    <div className="at-obras at-obras--centro">
-      <span className="at-obras__rotulo">NOVA OBRA</span>
-      <h1>O que você quer construir, {nome}?</h1>
-      <button type="button" className="at-obras__mic at-obras__mic--pulsa" aria-label="Começar a falar" onClick={() => onComecar('falar')}>
-        <Icone nome="microfone" tamanho={64} />
-      </button>
-      <b className="at-obras__chamada">Toque no microfone e conte a sua ideia</b>
-      <p className="at-obras__sub">Pode falar o tempo que quiser, na ordem que quiser. O Atlas desenha as telas com você e nada é construído antes de você aprovar.</p>
-      <button type="button" className="at-obras__sublink" onClick={() => onComecar('escrever')}>Prefiro escrever</button>
-      <nav className="at-obras__rodape" aria-label="Outros caminhos">
-        <button type="button" className="at-obras__sublink" onClick={() => onComecar('roteiro')}>Não sabe o que falar? <b>Ver o roteiro</b></button>
-        <button type="button" className="at-obras__sublink" onClick={() => setParte('tenho')}>Já tem algo pronto? <b>Trazer protótipo, sistema ou planilha</b></button>
-        <button type="button" className="at-obras__sublink" onClick={() => setParte('como')}>Como funciona? (1 minuto)</button>
-      </nav>
+    <div className="at-obras at-obras--pergunta">
+      <aside className="at-ideia__roteiro at-obras__roteiro">
+        <span className="at-obras__rotulo">ROTEIRO · {TOPICOS.length} PERGUNTAS</span>
+        <ol aria-label="Roteiro da conversa">
+          {TOPICOS.map((t) => (
+            <li key={t.id} className="at-ideia__topico" data-estado="depois">
+              <span className="at-ideia__bola" aria-hidden="true" />
+              <div><b>{t.pergunta}</b><span className="at-ideia__dica">{t.dica}</span></div>
+            </li>
+          ))}
+        </ol>
+      </aside>
+      <section className="at-obras__falar" aria-label="Conte a sua ideia">
+        <span className="at-obras__rotulo">NOVA OBRA</span>
+        <h1>O que você quer construir, {nome}?</h1>
+        <button type="button" className="at-obras__mic at-obras__mic--pulsa" aria-label="Começar a falar" onClick={() => onComecar('falar')}>
+          <Icone nome="microfone" tamanho={64} />
+        </button>
+        <b className="at-obras__chamada">Toque no microfone e conte a sua ideia</b>
+        <p className="at-obras__sub">O roteiro mostra o que contar. Leia antes, pense no que vai falar e tente responder todas as perguntas. Quando estiver pronto, toque no microfone.</p>
+        <p className="at-obras__sub at-obras__sub--fina">Pode falar o tempo que quiser, na ordem que quiser. O Atlas desenha as telas com você e nada é construído antes de você aprovar.</p>
+        <button type="button" className="at-obras__sublink" onClick={() => onComecar('escrever')}>Prefiro escrever</button>
+        <nav className="at-obras__rodape" aria-label="Outros caminhos">
+          <button type="button" className="at-obras__sublink" onClick={() => setParte('tenho')}>Já tem algo pronto? <b>Trazer protótipo, sistema ou planilha</b></button>
+          <button type="button" className="at-obras__sublink" onClick={() => setParte('como')}>Como funciona? (1 minuto)</button>
+        </nav>
+      </section>
     </div>
   )
 }

@@ -34,18 +34,28 @@ describe('obra nova: uma pergunta só', () => {
     expect(onComecar).toHaveBeenLastCalledWith('escrever')
   })
 
-  test('"Ver o roteiro" abre a ideia com o roteiro à vista, sem começar a gravar', async () => {
-    const { onComecar } = montar()
-    await clicar(/Ver o roteiro/)
-    expect(onComecar).toHaveBeenLastCalledWith('roteiro')
+  // Luiz (12/12/2026, 11h53): o roteiro fica do lado esquerdo já ANTES do toque, para a pessoa ler, pensar no que vai falar e
+  // só então tocar no microfone. Uma instrução diz para que ele serve.
+  test('o roteiro das 7 perguntas já fica ao lado, antes do toque, com a instrução de ler antes de falar', () => {
+    montar()
+    const roteiro = screen.getByRole('list', { name: 'Roteiro da conversa' })
+    expect(within(roteiro).getAllByRole('listitem')).toHaveLength(7)
+    expect(within(roteiro).getByText('Qual problema você resolve?')).toBeInTheDocument()
+    expect(within(roteiro).getByText('O que dá trabalho hoje? O que você quer que fique fácil?')).toBeInTheDocument()
+    expect(screen.getByText('ROTEIRO · 7 PERGUNTAS')).toBeInTheDocument()
+    expect(screen.getByText('O roteiro mostra o que contar. Leia antes, pense no que vai falar e tente responder todas as perguntas. Quando estiver pronto, toque no microfone.')).toBeInTheDocument()
+    // O roteiro vem antes do microfone na tela (lado esquerdo).
+    const mic = screen.getByRole('button', { name: 'Começar a falar' })
+    expect(roteiro.compareDocumentPosition(mic) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  test('só três links no rodapé: o roteiro, o que já tem pronto e como funciona', () => {
+  test('com o roteiro à vista, o rodapé fica só com dois links: o que já tem pronto e como funciona', () => {
     montar()
     const rodape = screen.getByRole('navigation', { name: 'Outros caminhos' })
     expect(within(rodape).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Não sabe o que falar? Ver o roteiro', 'Já tem algo pronto? Trazer protótipo, sistema ou planilha', 'Como funciona? (1 minuto)',
+      'Já tem algo pronto? Trazer protótipo, sistema ou planilha', 'Como funciona? (1 minuto)',
     ])
+    expect(screen.queryByRole('button', { name: /Ver o roteiro/ })).toBeNull()
   })
 })
 
