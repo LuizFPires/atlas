@@ -101,7 +101,7 @@ describe('o que o representante vê', () => {
     const m = await comCarteira()
     Object.assign(m.store.licencas[0], { status: 'atrasada' })
     const r = await m.post('/representante/painel')
-    expect(r.clientes).toEqual([{ nome: 'Loja da Ana', email: 'ana@loja.com', cidade: 'Contagem', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'atrasada', pagou_mes: 4800, rende_mes: 1080 }])
+    expect(r.clientes).toEqual([expect.objectContaining({ nome: 'Loja da Ana', email: 'ana@loja.com', cidade: 'Contagem', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'atrasada', pagou_mes: 4800, rende_mes: 1080 })])
     expect(JSON.stringify(r)).not.toContain('Oficina do Beto')
     expect(JSON.stringify(r)).not.toContain('beto@outra.com')
   })
@@ -128,4 +128,34 @@ describe('o que o representante vê', () => {
     expect(r.clientes.map((c: { nome: string }) => c.nome)).toEqual(['Oficina do Beto'])
     expect(JSON.stringify(r)).not.toContain('Loja da Ana')
   })
+
+  // Carteira (Luiz, 13/12/2026): acompanhar o cliente de perto — quanto ele usa o Atlas, há quanto tempo é cliente.
+  const obra = (quando: string, ativa = false) => ({ obra_id: 'o1', nome: 'Agenda', segmento: null, etapa_atual_numero: 2, etapa_atual_rotulo: 'Telas', total_etapas: 6, percentual: 30, estado: 'construindo' as const, ativa_agora: ativa, ultima_noticia: 'x', ultima_noticia_em: new Date(quando) })
+  it('carteira: uso do Atlas pelo último sinal das obras (muito ativo, ativo, pouco uso, parado)', async () => {
+    const m = await comCarteira()
+    const uso = async () => (await m.post('/representante/painel')).clientes[0]
+    expect(await uso()).toMatchObject({ uso: 'parado', ultimo_uso: null, obras: 0 })
+    const agora = m.deps.agora().getTime()
+    for (const [horas, esperado] of [[2, 'muito_ativo'], [24 * 5, 'ativo'], [24 * 15, 'pouco_uso'], [24 * 40, 'parado']] as const) {
+      await m.store.substituirStatusObras('l1', [obra(new Date(agora - horas * 3600_000).toISOString())])
+      expect(await uso()).toMatchObject({ uso: esperado, obras: 1 })
+    }
+    expect((await uso()).ultimo_uso).toBe(new Date(agora - 40 * 24 * 3600_000).toISOString())
+  })
+  it('carteira: desde quando é cliente e as faixas do programa (para a projeção)', async () => {
+    const m = await comCarteira()
+    Object.assign(m.store.licencas[0], { comprada_em: new Date('2026-09-01T12:00:00Z') })
+    const r = await m.post('/representante/painel')
+    expect(r.clientes[0].desde).toBe('2026-09-01T12:00:00.000Z')
+    expect(r.faixas.length).toBeGreaterThan(1)
+    expect(r.faixas[0]).toEqual({ piso: 0, faixa: expect.any(Number) })
+  })
+  it('metas do representante: salva receita, clientes novos e reuniões do mês, e volta no painel', async () => {
+    const m = await comCarteira()
+    expect((await m.post('/representante/painel')).metas).toEqual({ receita: null, clientes: null, reunioes: null })
+    expect(await m.post('/representante/metas', { receita: 1500, clientes: 4, reunioes: '' })).toMatchObject({ metas: { receita: 1500, clientes: 4, reunioes: null } })
+    expect((await m.post('/representante/painel')).metas).toEqual({ receita: 1500, clientes: 4, reunioes: null })
+    expect((await m.post('/representante/metas', { receita: -3 })).erro).toBe('meta_invalida')
+  })
+
 })

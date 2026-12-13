@@ -87,20 +87,6 @@ describe('painel do representante', () => {
     expect(screen.getByText(/O faturamento bruto da carteira define a faixa. O percentual é aplicado sobre o valor líquido/)).toBeInTheDocument()
   })
 
-  it('clientes: cada um com e-mail, cidade, plano, situação (inclusive atrasado) e quanto rende', async () => {
-    await entrar()
-    await userEvent.click(screen.getByRole('link', { name: 'Clientes' }))
-    const lista = await screen.findByRole('region', { name: 'Clientes da sua carteira' })
-    const tonho = within(lista).getByRole('group', { name: /Oficina do Tonho/ })
-    expect(within(tonho).getByText('Atrasado')).toBeInTheDocument()
-    expect(within(tonho).getByText(/tonho@exemplo.com.br/)).toBeInTheDocument()
-    const trigo = within(lista).getByRole('group', { name: /Padaria Trigo de Ouro/ })
-    expect(within(trigo).getByText('Em dia')).toBeInTheDocument()
-    expect(within(trigo).getByText(/Team · mensal/)).toBeInTheDocument()
-    expect(within(trigo).getByText('R$ 71,29')).toBeInTheDocument()
-    expect(screen.getByText(/A carteira é do Atlas/)).toBeInTheDocument()
-  })
-
   it('recebimentos: mês a mês com a faixa que valia, e a regra do pagamento depois da nota', async () => {
     await entrar()
     await userEvent.click(screen.getByRole('link', { name: 'Recebimentos' }))

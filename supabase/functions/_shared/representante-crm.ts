@@ -46,9 +46,9 @@ const negocioParaFora = (n: NegocioRep, contatos: Map<string, ContatoRep>) => {
 /** Tudo do CRM de quem está logado: contatos (mais novos primeiro) e negócios (na ordem das posições). */
 export async function crmDoRepresentante(d: DepsRep, jwt: string) {
   const r = await representanteLogado(d, jwt)
-  const [contatos, negocios] = await Promise.all([d.store.contatosDoRep(r.id), d.store.negociosDoRep(r.id)])
+  const [contatos, negocios, ultimos] = await Promise.all([d.store.contatosDoRep(r.id), d.store.negociosDoRep(r.id), d.store.ultimosContatosDoRep(r.id)])
   const mapa = new Map(contatos.map((c) => [c.id, c]))
-  return { contatos: contatos.map(contatoParaFora), negocios: negocios.map((n) => negocioParaFora(n, mapa)) }
+  return { contatos: contatos.map((c) => ({ ...contatoParaFora(c), ultimo_contato: ultimos.get(c.id)?.toISOString() ?? null })), negocios: negocios.map((n) => negocioParaFora(n, mapa)) }
 }
 
 export async function salvarContato(d: DepsRep, jwt: string, p: Record<string, unknown>) {

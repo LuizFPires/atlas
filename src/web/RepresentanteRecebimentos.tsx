@@ -1,0 +1,170 @@
+// Recebimentos do representante (Luiz, 13/12/2026): o que ganhou, a curva de crescimento com a projeção, o "e se eu
+// fechar…" do funil, as metas do mês (que ele mesmo se dá) e as vendas por mês. Mesma regra do servidor: a faixa vem do
+// faturamento bruto e o percentual vale sobre o líquido. Tudo que é projeção diz que é estimativa.
+import { useState, type FormEvent } from 'react'
+import { Icone } from '../ui/Icone'
+import type { MetasRep, PainelDoRepresentante, RepresentanteApi } from './representante-api'
+import { faixaPara, metaFalta, projetarCurva, simularFechamento } from './representante-carteira'
+import { useCrm } from './RepresentanteCrm'
+
+const reais = (v: number, casas = 2) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas })
+const pct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
+const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const MES_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+const curto = (mes: string) => MES_CURTO[Number(mes.slice(5, 7)) - 1] ?? mes
+const nomeDoMes = (mes: string) => `${MES_LONGO[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`
+const milhar = (v: number) => (v >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k` : String(Math.round(v)))
+
+function Curva({ p, meta }: { p: PainelDoRepresentante; meta: number | null }) {
+  const { real, projecao } = projetarCurva(p.recebimentos.map((m) => ({ mes: m.mes, valor: m.valor })), 6)
+  const todos = [...real, ...projecao]
+  if (real.length === 0) return <p className="ad-mute">A curva aparece quando a sua carteira tiver o primeiro mês.</p>
+  const W = 720, H = 240, esq = 46, dir = 16, topo = 18, baixo = 28
+  const maior = Math.max(meta ?? 0, ...todos.map((x) => x.valor * 1.15), 100)
+  const x = (i: number) => esq + (todos.length === 1 ? 0 : (i * (W - esq - dir)) / (todos.length - 1))
+  const y = (v: number) => topo + (1 - v / maior) * (H - topo - baixo)
+  const iHoje = real.length - 1
+  const pts = (xs: Array<{ valor: number }>, de = 0) => xs.map((m, i) => `${x(i + de)},${y(m.valor)}`).join(' ')
+  const faixaCima = projecao.map((m, i) => `${x(i + real.length)},${y(m.valor * 1.18)}`)
+  const faixaBaixo = [...projecao].map((m, i) => `${x(i + real.length)},${y(m.valor * 0.82)}`).reverse()
+  const grade = [0, 0.25, 0.5, 0.75, 1].map((f) => f * maior)
+  return (
+    <svg className="rc-curva" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Curva de crescimento: ${real.map((m) => `${curto(m.mes)} ${reais(m.valor, 0)}`).join(', ')}; projeção para ${curto(projecao[projecao.length - 1]?.mes ?? '')}: ${reais(projecao[projecao.length - 1]?.valor ?? 0, 0)}`}>
+      {grade.map((v) => <g key={v}><line x1={esq} x2={W - dir} y1={y(v)} y2={y(v)} className="rc-grade" /><text x={esq - 8} y={y(v) + 4} textAnchor="end" className="rc-eixo">{milhar(v)}</text></g>)}
+      {todos.map((m, i) => <text key={m.mes} x={x(i)} y={H - 8} textAnchor="middle" className="rc-eixo">{curto(m.mes)}</text>)}
+      {projecao.length > 0 && <polygon points={[`${x(iHoje)},${y(real[iHoje].valor)}`, ...faixaCima, ...faixaBaixo].join(' ')} className="rc-faixa" />}
+      <line x1={x(iHoje)} x2={x(iHoje)} y1={topo} y2={H - baixo} className="rc-hoje" />
+      <text x={x(iHoje) + 6} y={topo + 10} className="rc-eixo">hoje</text>
+      {meta !== null && <g><line x1={esq} x2={W - dir} y1={y(meta)} y2={y(meta)} className="rc-meta" /><text x={W - dir} y={y(meta) - 6} textAnchor="end" className="rc-meta-txt">{`sua meta ${reais(meta, 0)}/mês`}</text></g>}
+      <polyline points={pts(real)} className="rc-real" />
+      {projecao.length > 0 && <polyline points={`${x(iHoje)},${y(real[iHoje].valor)} ${pts(projecao, real.length)}`} className="rc-proj" />}
+      {real.map((m, i) => <circle key={m.mes} cx={x(i)} cy={y(m.valor)} r={4} className="rc-ponto" />)}
+    </svg>
+  )
+}
+
+function Vendas({ p }: { p: PainelDoRepresentante }) {
+  const hoje = new Date()
+  const meses = Array.from({ length: 6 }, (_, i) => { const d = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 5 + i, 1)); return d.toISOString().slice(0, 7) })
+  const n = meses.map((m) => p.clientes.filter((c) => c.desde?.slice(0, 7) === m).length)
+  const maior = Math.max(1, ...n)
+  const W = 360, H = 150
+  return (
+    <svg className="rc-barras" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Clientes novos por mês: ${meses.map((m, i) => `${curto(m)} ${n[i]}`).join(', ')}`}>
+      {meses.map((m, i) => {
+        const h = (n[i] / maior) * 95
+        const bx = 18 + i * 56
+        return <g key={m}><rect x={bx} y={118 - h} width={34} height={Math.max(h, 2)} rx={6} className={i === 5 ? 'rc-barra--agora' : 'rc-barra'} /><text x={bx + 17} y={112 - h} textAnchor="middle" className="rc-num">{n[i]}</text><text x={bx + 17} y={138} textAnchor="middle" className="rc-eixo">{curto(m)}</text></g>
+      })}
+    </svg>
+  )
+}
+
+function FormMetas({ api, metas, onSalvo, onFechar }: { api: RepresentanteApi; metas: MetasRep; onSalvo: (m: MetasRep) => void; onFechar: () => void }) {
+  const txt = (v: number | null) => (v === null ? '' : String(v).replace('.', ','))
+  const [d, setD] = useState({ receita: txt(metas.receita), clientes: txt(metas.clientes), reunioes: txt(metas.reunioes) })
+  const [erro, setErro] = useState('')
+  const num = (s: string) => (s.trim() === '' ? null : Number(s.replace(/\./g, '').replace(',', '.')))
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault()
+    const r = await api.salvarMetas({ receita: num(d.receita), clientes: num(d.clientes), reunioes: num(d.reunioes) })
+    if (r.ok) onSalvo(r.metas); else setErro(r.mensagem)
+  }
+  return (
+    <form className="rc-form" aria-label="Suas metas do mês" onSubmit={salvar}>
+      <label className="nc-campo"><span className="nc-rot">Quanto quero receber no mês (R$)</span><input inputMode="decimal" value={d.receita} onChange={(e) => setD({ ...d, receita: e.target.value })} placeholder="1500" /></label>
+      <label className="nc-campo"><span className="nc-rot">Clientes novos no mês</span><input inputMode="numeric" value={d.clientes} onChange={(e) => setD({ ...d, clientes: e.target.value })} placeholder="4" /></label>
+      <label className="nc-campo"><span className="nc-rot">Reuniões no mês</span><input inputMode="numeric" value={d.reunioes} onChange={(e) => setD({ ...d, reunioes: e.target.value })} placeholder="12" /></label>
+      {erro && <p role="alert" className="ad-erro">{erro}</p>}
+      <div className="ad-linha"><button type="submit" className="ad-botao ad-botao--lime">Salvar as metas</button><button type="button" className="ad-botao" onClick={onFechar}>Não salvar</button></div>
+      <p className="ad-mute2">Deixe em branco a meta que você não quer usar.</p>
+    </form>
+  )
+}
+
+export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteApi; p: PainelDoRepresentante; podeMexer: boolean }) {
+  const { crm } = useCrm(api)
+  const [fechar, setFechar] = useState(50)
+  const [metas, setMetas] = useState<MetasRep>(p.metas ?? { receita: null, clientes: null, reunioes: null })
+  const [editando, setEditando] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const r = p.representante
+  const faixas = p.faixas ?? [{ piso: 0, faixa: r.faixa }]
+  const anterior = p.recebimentos.find((m) => m.fechado)
+  const variacao = anterior && anterior.valor > 0 ? ((r.recebe_mes - anterior.valor) / anterior.valor) * 100 : null
+  const recebido = p.recebimentos.filter((m) => m.fechado).reduce((s, m) => s + m.valor, 0)
+  const pagando = p.clientes.filter((c) => c.situacao === 'em_dia').length
+  const mesAgora = new Date().toISOString().slice(0, 7)
+  const novosNoMes = p.clientes.filter((c) => c.desde?.slice(0, 7) === mesAgora).length
+  const sim = simularFechamento(r, crm?.negocios ?? [], fechar, faixas)
+  const proporcao = r.faturou_mes > 0 ? r.liquido_mes / r.faturou_mes : 1
+  const falta = metas.receita !== null ? metaFalta(metas.receita, r.recebe_mes, proporcao, faixaPara(r.faturou_mes, faixas)) : null
+  const progresso = metas.receita ? Math.min(100, (r.recebe_mes / metas.receita) * 100) : 0
+  return (
+    <div className="rc">
+      <div className="ad-titulo"><h1>Recebimentos</h1><span className="ad-mute">o que você ganhou, o que vem por aí e a sua meta</span></div>
+      {aviso && <p role="status" className="ad-mute">{aviso}</p>}
+      <div className="ad-kpis" role="group" aria-label="Seus números">
+        <div className="ad-kpi"><span className="ad-kpi-nome">Você recebe neste mês</span><span className="ad-kpi-v">{reais(r.recebe_mes)}</span><span className={variacao !== null && variacao < 0 ? 'rc-desce' : 'rc-sobe'}>{variacao === null ? 'primeiro mês da carteira' : `${variacao >= 0 ? '↑' : '↓'} ${pct(Math.abs(Math.round(variacao)))} sobre o mês passado`}</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Já recebido</span><span className="ad-kpi-v">{reais(recebido)}</span><span className="ad-mute2">{`nos meses fechados (${p.recebimentos.filter((m) => m.fechado).length})`}</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Clientes pagando</span><span className="ad-kpi-v">{pagando.toLocaleString('pt-BR')}</span><span className="rc-sobe">{novosNoMes ? `+${novosNoMes} neste mês` : 'nenhum novo neste mês'}</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Sua faixa</span><span className="ad-kpi-v">{pct(r.faixa)}</span><span className="ad-mute2">{r.proxima ? `faltam ${reais(r.proxima.falta, 0)} de faturamento para ${pct(r.proxima.faixa)}` : 'a faixa mais alta'}</span></div>
+      </div>
+
+      <div className="rc-duas">
+        <section className="ad-card" aria-label="Curva de crescimento">
+          <div className="rc-cab"><b>Curva de crescimento</b><span className="ad-mute2">— realizado · - - projeção pelo ritmo dos últimos meses</span></div>
+          <Curva p={p} meta={metas.receita} />
+        </section>
+        <section className="ad-card" aria-label="E se eu fechar">
+          <b>E se eu fechar…</b>
+          <p className="ad-mute2">{crm ? `Você tem ${reais(sim.emAberto, 0)} por mês em negócios abertos no funil (${sim.abertos === 1 ? '1 negócio' : `${sim.abertos} negócios`}). O plano anual conta 1/12 por mês.` : 'Carregando o seu funil…'}</p>
+          <label className="rc-regua"><span className="crm-so-leitor">Quanto do funil você fecha</span>
+            <input type="range" min={0} max={100} step={10} value={fechar} onChange={(e) => setFechar(Number(e.target.value))} aria-label="Quanto do funil você fecha" aria-valuetext={`${fechar}%`} />
+          </label>
+          <p className="rc-centro">fechando <b>{`${fechar}%`}</b> do funil</p>
+          <div className="rc-par">
+            <div className="ad-kpi"><span className="ad-kpi-nome">Você passa a receber</span><span className="ad-kpi-v rc-lime">{`${reais(sim.recebe, 0)}/mês`}</span><span className="rc-sobe">{`+${reais(Math.max(0, sim.aMais), 0)}`}</span></div>
+            <div className="ad-kpi"><span className="ad-kpi-nome">Sua faixa vira</span><span className="ad-kpi-v">{pct(sim.faixa)}</span><span className="ad-mute2">{sim.faixa > r.faixa ? 'sobe de faixa' : 'a mesma faixa'}</span></div>
+          </div>
+          <p className="ad-mute2">É uma estimativa, com os seus negócios abertos, o plano de cada um e a regra das faixas.</p>
+        </section>
+      </div>
+
+      <div className="rc-duas">
+        <section className="ad-card" aria-label="Suas metas">
+          <div className="rc-cab"><b>Suas metas do mês</b>{podeMexer && !editando && <button type="button" className="ad-botao rc-pq" onClick={() => setEditando(true)}><Icone nome="alvo" tamanho={14} />{metas.receita === null && metas.clientes === null && metas.reunioes === null ? 'Criar metas' : 'Mudar as metas'}</button>}</div>
+          {editando && <FormMetas api={api} metas={metas} onFechar={() => setEditando(false)} onSalvo={(m) => { setMetas(m); setEditando(false); setAviso('Metas salvas.') }} />}
+          {!editando && metas.receita === null && metas.clientes === null && metas.reunioes === null && <p className="ad-mute">Ainda sem meta. Dê uma meta a você mesmo: quanto quer receber, quantos clientes novos e quantas reuniões no mês.</p>}
+          {!editando && metas.receita !== null && (
+            <div className="rc-meta" role="group" aria-label="Meta de receita">
+              <div className="rc-cab"><b className="ad-num">{reais(r.recebe_mes, 0)}</b><span className="ad-mute2">{`de ${reais(metas.receita, 0)}`}</span><b className="rc-lime">{`${Math.round(progresso)}%`}</b></div>
+              <div className="rc-trilho" aria-hidden="true"><i style={{ width: `${progresso}%` }} /></div>
+              <p className="ad-mute2">{falta && falta.falta > 0 ? `Faltam ${reais(falta.falta, 0)}: cerca de ${falta.team} ${falta.team === 1 ? 'cliente' : 'clientes'} no Team mensal ou ${falta.start} no Start.` : 'Meta batida. Que tal subir a meta do mês que vem?'}</p>
+            </div>
+          )}
+          {!editando && metas.clientes !== null && <p className="ad-p">{`Clientes novos: ${novosNoMes} de ${metas.clientes}`}</p>}
+          {!editando && metas.reunioes !== null && <p className="ad-p">{`Reuniões no mês: meta de ${metas.reunioes}. Veja as marcadas na Agenda.`}</p>}
+        </section>
+        <section className="ad-card" aria-label="Clientes novos por mês">
+          <b>Clientes novos por mês</b>
+          <Vendas p={p} />
+        </section>
+      </div>
+
+      <section className="ad-card" aria-label="Recebimentos mês a mês">
+        <b>Mês a mês</b>
+        <div className="ad-tabela ad-tabela--cart ad-tabela--cab" aria-hidden="true"><span>Mês</span><span>Faixa</span><span className="ad-dir">Valor líquido da carteira</span><span className="ad-dir">Sua parte</span></div>
+        {p.recebimentos.map((m) => (
+          <div key={m.mes} className="ad-tabela ad-tabela--cart" role="group" aria-label={`${nomeDoMes(m.mes)}${m.fechado ? '' : ' (mês em andamento)'}`}>
+            <span><b>{nomeDoMes(m.mes)}</b><br /><span className="ad-mute2">{m.fechado ? 'mês fechado' : 'mês em andamento, até hoje'}</span></span>
+            <span><span className="rp-rot">Faixa</span><span className="ad-num">{pct(m.faixa)}</span></span>
+            <span className="ad-dir"><span className="rp-rot">Valor líquido da carteira</span><span className="ad-num">{reais(m.liquido)}</span></span>
+            <span className="ad-dir"><span className="rp-rot">Sua parte</span><span className="ad-num">{reais(m.valor)}</span></span>
+          </div>
+        ))}
+        <p className="ad-mute2">O pagamento é liberado uma vez por mês, depois que a nota fiscal do mês é conferida. Sem a nota, o valor fica guardado até ela chegar. O envio da nota por este painel ainda não está disponível.</p>
+      </section>
+    </div>
+  )
+}

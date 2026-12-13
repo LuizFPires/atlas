@@ -21,7 +21,7 @@ const diaHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZon
 
 interface Crm { contatos: Contato[]; negocios: Negocio[] }
 /** Carrega o CRM de quem está logado. `recarregar` busca de novo depois de uma mudança. */
-function useCrm(api: RepresentanteApi) {
+export function useCrm(api: RepresentanteApi) {
   const [crm, setCrm] = useState<Crm | null>(null)
   const [erro, setErro] = useState('')
   const aplicar = useCallback((r: Awaited<ReturnType<RepresentanteApi['crm']>>) => {
@@ -475,7 +475,7 @@ export function Contatos({ api, podeMexer }: { api: RepresentanteApi; podeMexer:
   )
 }
 
-function FormContato({ api, contato, onFechar, onSalvo }: { api: RepresentanteApi; contato?: Contato; onFechar: () => void; onSalvo: (c: Contato) => void | Promise<void> }) {
+export function FormContato({ api, contato, onFechar, onSalvo }: { api: RepresentanteApi; contato?: Contato; onFechar: () => void; onSalvo: (c: Contato) => void | Promise<void> }) {
   const [d, setD] = useState({ nome: contato?.nome ?? '', email: contato?.email ?? '', telefone: contato?.telefone ?? '', empresa: contato?.empresa ?? '', cargo: contato?.cargo ?? '', cidade: contato?.cidade ?? '', uf: contato?.uf ?? '' })
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -516,7 +516,7 @@ function FormContato({ api, contato, onFechar, onSalvo }: { api: RepresentanteAp
   )
 }
 
-function UmContato({ api, contato, negocios, podeMexer, onMudou, onVoltar }: { api: RepresentanteApi; contato: Contato; negocios: Negocio[]; podeMexer: boolean; onMudou: () => Promise<void>; onVoltar: (aviso: string) => void }) {
+export function UmContato({ api, contato, negocios, podeMexer, onMudou, onVoltar }: { api: RepresentanteApi; contato: Contato; negocios: Negocio[]; podeMexer: boolean; onMudou: () => Promise<void>; onVoltar: (aviso: string) => void }) {
   const [atividades, setAtividades] = useState<Atividade[] | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
