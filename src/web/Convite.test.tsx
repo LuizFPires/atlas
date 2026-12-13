@@ -73,3 +73,9 @@ test('Login: senha errada aparece na tela; "Esqueci minha senha" pede o e-mail d
   await userEvent.click(screen.getByRole('button', { name: 'Esqueci minha senha' }))
   expect(rep.recuperarSenha).toHaveBeenCalledWith('x@y.com')
 })
+
+// Luiz (13/12/2026 17h37): o "Entrar" do topo do site cai aqui também; o cliente acha o caminho da conta dele.
+test('Login: o cliente tem o caminho para a conta dele (código pelo e-mail)', () => {
+  render(<Login admin={{ entrar: vi.fn(), eu: vi.fn(), sair: vi.fn() }} rep={{ entrar: vi.fn(), recuperarSenha: vi.fn() }} ir={vi.fn()} />)
+  expect(screen.getByRole('link', { name: /Sou cliente/ })).toHaveAttribute('href', '/conta')
+})

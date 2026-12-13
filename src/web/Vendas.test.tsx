@@ -220,7 +220,9 @@ test('testar a ideia: vídeo acelerado e sem moldura', () => {
 })
 
 // Luiz (10/12/2026 10h30, vídeo): o site não mostrava onde entrar na conta.
-test('o topo do site tem "Entrar" que leva à conta', () => {
+// Luiz (13/12/2026 17h37): o "Entrar" do topo abre a mesma tela de login do rodapé (/login).
+test('o topo do site tem "Entrar" que leva à mesma tela de login do rodapé', () => {
   render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
-  expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/conta')
+  expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login')
+  expect(screen.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
 })
