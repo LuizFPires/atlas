@@ -84,3 +84,24 @@ export function tarefasDoDia({ leads, clientes, reunioes, agora = new Date() }: 
   for (const l of esquecidos) t.push({ id: `esquecido:${l.contato.id}`, tipo: 'esquecido', titulo: `${l.contato.nome} está sem contato há ${l.diasSemContato} dias`, contatoId: l.contato.id, nome: l.contato.nome, telefone: l.contato.telefone, email: l.contato.email })
   return t
 }
+
+/**
+ * Luiz, 13/12/2026 (13h18): previsibilidade. Cartões em "Fechou" (com plano) cujo contato ainda não aparece pagando
+ * (mesmo e-mail entre os clientes em dia): quanto da parte dele vem por mês quando pagarem, na faixa e no líquido de hoje.
+ */
+export function aCaminho(negocios: Negocio[], contatos: Contato[], clientes: MeuCliente[], faixa: number, proporcaoLiquido: number) {
+  const pagando = new Set(clientes.filter((c) => c.situacao === 'em_dia').map((c) => c.email.trim().toLowerCase()))
+  const porId = new Map(contatos.map((c) => [c.id, c]))
+  const fechados = negocios.filter((n) => n.etapa === 'ganho')
+  let jaPagando = 0
+  let semPlano = 0
+  const itens: Array<{ negocio: Negocio; nome: string; telefone: string | null; mensal: number; suaParte: number }> = []
+  for (const n of fechados) {
+    const c = n.contato_id ? porId.get(n.contato_id) : undefined
+    if (c?.email && pagando.has(c.email.trim().toLowerCase())) { jaPagando++; continue }
+    if (!(n.valor > 0)) { semPlano++; continue }
+    const mensal = mensalDoNegocio(n.valor)
+    itens.push({ negocio: n, nome: c?.nome ?? n.contato_nome ?? n.titulo, telefone: c?.telefone ?? null, mensal, suaParte: Math.round(mensal * proporcaoLiquido * (faixa / 100) * 100) / 100 })
+  }
+  return { itens, jaPagando, semPlano, porMes: Math.round(itens.reduce((s, i) => s + i.suaParte, 0) * 100) / 100 }
+}

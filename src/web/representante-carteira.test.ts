@@ -85,3 +85,20 @@ describe('tarefas do dia', () => {
     expect(tarefasDoDia({ leads: [], clientes: [], reunioes: [], agora: AGORA })).toEqual([])
   })
 })
+
+// Luiz, 13/12/2026 (13h18): "se alguém já fechou, é bem provável que o dinheiro caia na conta": previsibilidade do que vem.
+describe('fechados a caminho', () => {
+  it('cartões em "Fechou" que ainda não pagam: a parte dele por mês; quem já paga (mesmo e-mail) sai da conta', async () => {
+    const { aCaminho } = await import('./representante-carteira')
+    const contatos = [contato('ana', { email: 'Ana@X.com', telefone: '(31) 98888-7777' }), contato('bia', { email: 'bia@x.com' }), contato('caio', { email: null })]
+    const negs = [neg('n1', 'ana', 'ganho', 297), neg('n2', 'bia', 'ganho', 3811.2), neg('n3', 'caio', 'ganho', 0), neg('n4', 'caio', 'proposta', 397)]
+    const clientes = [{ email: 'bia@x.com', situacao: 'em_dia' }] as MeuCliente[]
+    const r = aCaminho(negs, contatos, clientes, 20, 0.9)
+    expect(r.itens.map((i) => i.negocio.id)).toEqual(['n1'])
+    expect(r.itens[0]).toMatchObject({ nome: 'ana', telefone: '(31) 98888-7777', mensal: 297 })
+    expect(r.itens[0].suaParte).toBeCloseTo(297 * 0.9 * 0.2)
+    expect(r.semPlano).toBe(1)
+    expect(r.jaPagando).toBe(1)
+    expect(r.porMes).toBeCloseTo(297 * 0.9 * 0.2)
+  })
+})

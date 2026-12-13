@@ -681,3 +681,11 @@ button.cr-pessoa:hover b { color: var(--lime-txt); }
 .rc-conta { border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; color: var(--mute); }
 .rc-conta summary { cursor: pointer; color: var(--text); font-weight: 600; }
 .rc-conta ol { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+
+/* Fechados, a caminho (Luiz, 13/12/2026, 13h18): previsibilidade do que vem quando os fechados pagarem. */
+.rc-caminho { display: grid; gap: 10px; }
+.rc-fila { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rc-fila li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
+.rc-fila li > span:first-child { display: grid; gap: 2px; min-width: 0; }
+@media (max-width: 700px) { .rc-fila li { grid-template-columns: 1fr; } }
+.rc-fech { fill: none; stroke: var(--lime); stroke-width: 2; stroke-dasharray: 1 5; stroke-linecap: round; opacity: 0.9; }

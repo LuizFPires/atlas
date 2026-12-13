@@ -154,6 +154,16 @@ describe('Recebimentos', () => {
     expect(conta).toHaveTextContent(/“Fechou” não entra/)
   })
 
+  it('"Fechados, a caminho": quem fechou no funil e ainda não pagou, quanto vem por mês e o botão do link; a curva mostra com eles', async () => {
+    await entrar('Recebimentos')
+    const caixa = await screen.findByRole('region', { name: 'Fechados, a caminho' })
+    await waitFor(() => expect(caixa).toHaveTextContent('Renata Lopes'))
+    expect(caixa).toHaveTextContent('Master anual')
+    expect(caixa).toHaveTextContent(/\+R\$ [\d.]+\/mês quando pagarem/)
+    expect(within(caixa).getByRole('link', { name: 'Mandar o meu link para Renata' })).toHaveAttribute('href', expect.stringContaining('atlas-ia.app.br%2Fr%2Fmarina'))
+    expect(screen.getByRole('img', { name: /Curva de crescimento/ })).toHaveAccessibleName(/com os fechados/)
+  })
+
   it('metas: mostra o progresso e o que falta; mudar e salvar', async () => {
     const api = await entrar('Recebimentos', criarRepresentanteFixture())
     const salvar = vi.spyOn(api, 'salvarMetas')
