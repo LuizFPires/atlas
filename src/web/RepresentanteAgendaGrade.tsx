@@ -58,7 +58,7 @@ export function pedidosDeTrava(dias: DiaAgenda[], escolhidos: Set<string>): Pedi
   return [...blocos, ...pedidos]
 }
 
-export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, aviso, setAviso }: { api: RepresentanteApi; podeMexer: boolean; onAbrirConversa: (id: string) => void; onMeusHorarios: () => void; aviso: string; setAviso: (s: string) => void }) {
+export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, onSala, aviso, setAviso }: { api: RepresentanteApi; podeMexer: boolean; onAbrirConversa: (id: string) => void; onMeusHorarios: () => void; onSala?: () => void; aviso: string; setAviso: (s: string) => void }) {
   const [vista, setVista] = useState<Vista>(() => (typeof window !== 'undefined' && window.innerWidth < 700 ? 'dia' : 'semana'))
   const [foco, setFoco] = useState<string | null>(null)
   const [hoje, setHoje] = useState<string | null>(null)
@@ -185,7 +185,7 @@ export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, a
         <section className="ad-card ag-alerta" aria-label="Falta a sua sala de vídeo">
           <div className="ag-cab"><span className="ag-bola ag-bola--aviso" aria-hidden="true"><Icone nome="alerta" tamanho={16} /></span><b>Falta a sua sala de vídeo</b></div>
           <p className="ad-p">Salve o link da sua sala (Google Meet, Zoom ou Teams). Sem ela, o site não marca conversas com você. Até 3 pessoas entram juntas na mesma chamada.</p>
-          {podeMexer && <button type="button" className="ad-botao ad-botao--lime" onClick={onMeusHorarios}>Salvar a minha sala</button>}
+          {podeMexer && <button type="button" className="ad-botao ad-botao--lime" onClick={onSala ?? onMeusHorarios}>Salvar a minha sala</button>}
         </section>
       )}
       {ag && (

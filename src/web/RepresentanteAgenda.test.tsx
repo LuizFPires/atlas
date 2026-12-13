@@ -247,14 +247,18 @@ describe('agenda: sala de vídeo e até 3 pessoas por horário', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Agenda' }))
     await screen.findByRole('grid', { name: 'Horários' })
   }
-  it('sem sala salva: aviso em destaque; salvando em "Meus horários", o aviso some', async () => {
+  // Luiz, 13/12/2026 (12h49): "Salvar a minha sala" abria "Meus horários" e o campo da sala ficava escondido lá embaixo.
+  it('sem sala salva: aviso em destaque; "Salvar a minha sala" abre só o campo da sala e, salvando, o aviso some', async () => {
     await entrar()
     const aviso = screen.getByRole('region', { name: 'Falta a sua sala de vídeo' })
     expect(aviso).toHaveTextContent('Sem ela, o site não marca conversas com você.')
     await userEvent.click(within(aviso).getByRole('button', { name: 'Salvar a minha sala' }))
-    await screen.findByRole('heading', { name: 'Meus horários' })
-    await userEvent.type(screen.getByLabelText('Link da sua sala de vídeo'), 'https://meet.google.com/abc-defg-hij')
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar meus horários' }))
+    const g = await screen.findByRole('dialog', { name: 'Sua sala de vídeo' })
+    expect(within(g).queryByRole('group', { name: 'Dias em que você atende' })).toBeNull()
+    const campo = within(g).getByLabelText('Link da sua sala de vídeo')
+    await waitFor(() => expect(campo).toHaveFocus())
+    await userEvent.type(campo, 'https://meet.google.com/abc-defg-hij')
+    await userEvent.click(within(g).getByRole('button', { name: 'Salvar a sala' }))
     await screen.findByRole('grid', { name: 'Horários' })
     expect(screen.queryByRole('region', { name: 'Falta a sua sala de vídeo' })).toBeNull()
   })
@@ -274,7 +278,7 @@ describe('agenda: sala de vídeo e até 3 pessoas por horário', () => {
 // Luiz, 13/12/2026: "o menu da esquerda precisa ser colapsável (igual do admin é)".
 describe('menu do representante recolhível', () => {
   beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
-  it('começa recolhido só com ícones (o nome fica no aria-label), abre, lembra a escolha e recolhe de novo', async () => {
+  it('começa recolhido só com ícones (o nome fica no aria-label), abre e recolhe de novo', async () => {
     render(<TemaProvider><Representante api={criarRepresentanteFixture()} /></TemaProvider>)
     await userEvent.type(await screen.findByLabelText('Seu e-mail'), 'marina@exemplo.com.br')
     await userEvent.type(screen.getByLabelText('Senha'), 'senha-de-teste')
@@ -285,9 +289,16 @@ describe('menu do representante recolhível', () => {
     expect(within(menu).getByRole('link', { name: 'Agenda' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Abrir o menu' }))
     expect(within(menu).getByText('Agenda')).toBeInTheDocument()
-    expect(localStorage.getItem('atlas.representante.menu-recolhido')).toBe('0')
     await userEvent.click(screen.getByRole('button', { name: 'Recolher o menu' }))
     expect(within(menu).queryByText('Agenda')).toBeNull()
-    expect(localStorage.getItem('atlas.representante.menu-recolhido')).toBe('1')
+  })
+  it('sempre abre recolhido, mesmo se da outra vez ele deixou aberto (Luiz, 13/12/2026 12h48)', async () => {
+    localStorage.setItem('atlas.representante.menu-recolhido', '0')
+    render(<TemaProvider><Representante api={criarRepresentanteFixture()} /></TemaProvider>)
+    await userEvent.type(await screen.findByLabelText('Seu e-mail'), 'marina@exemplo.com.br')
+    await userEvent.type(screen.getByLabelText('Senha'), 'senha-de-teste')
+    await userEvent.click(screen.getByRole('button', { name: /^Entrar/ }))
+    await screen.findByRole('heading', { name: /Olá, Marina/ })
+    expect(within(screen.getByRole('navigation', { name: 'Menu do representante' })).queryByText('Agenda')).toBeNull()
   })
 })

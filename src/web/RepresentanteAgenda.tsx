@@ -7,7 +7,7 @@ import type { RepresentanteApi } from './representante-api'
 import { GradeAgenda } from './RepresentanteAgendaGrade'
 import { DIAS_CURTOS, diaMes, horaBonita, linkWhatsapp, type ConversaRep, type DetalheConversa, type HorarioLivre, type HorariosRep } from './representante-agenda'
 
-type Tela = { qual: 'agenda' } | { qual: 'horarios' } | { qual: 'conversa'; id: string }
+type Tela = { qual: 'agenda' } | { qual: 'horarios' } | { qual: 'sala' } | { qual: 'conversa'; id: string }
 
 const HORAS = Array.from({ length: 33 }, (_, i) => `${String(6 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`) // 06:00 … 22:00
 const primeiro = (nome: string) => nome.split(' ')[0]
@@ -17,13 +17,15 @@ export function Agenda({ api, podeMexer }: { api: RepresentanteApi; podeMexer: b
   const [aviso, setAviso] = useState('')
   const voltar = (msg = '') => { setAviso(msg); setTela({ qual: 'agenda' }) }
   const [grade, setGrade] = useState(0)
+  const fecharGaveta = (msg?: string) => { setTela({ qual: 'agenda' }); if (msg) { setAviso(msg); setGrade((g) => g + 1) } }
 
   if (tela.qual === 'conversa') return <Conversa api={api} id={tela.id} podeMexer={podeMexer} onVoltar={voltar} />
   // Luiz, 13/12/2026: a agenda é uma grade como a do Google Agenda (Dia, Semana e Mês) e trava tocando nos horários.
   return (
     <>
-      <GradeAgenda key={grade} api={api} podeMexer={podeMexer} aviso={aviso} setAviso={setAviso} onAbrirConversa={(id) => setTela({ qual: 'conversa', id })} onMeusHorarios={() => setTela({ qual: 'horarios' })} />
-      {tela.qual === 'horarios' && <MeusHorarios api={api} onFechar={(msg) => { setTela({ qual: 'agenda' }); if (msg) { setAviso(msg); setGrade((g) => g + 1) } }} />}
+      <GradeAgenda key={grade} api={api} podeMexer={podeMexer} aviso={aviso} setAviso={setAviso} onAbrirConversa={(id) => setTela({ qual: 'conversa', id })} onMeusHorarios={() => setTela({ qual: 'horarios' })} onSala={() => setTela({ qual: 'sala' })} />
+      {tela.qual === 'horarios' && <MeusHorarios api={api} onFechar={fecharGaveta} />}
+      {tela.qual === 'sala' && <SuaSala api={api} onFechar={fecharGaveta} />}
     </>
   )
 }
@@ -87,6 +89,38 @@ function MeusHorarios({ api, onFechar }: { api: RepresentanteApi; onFechar: (msg
             <button type="submit" className="ad-botao ad-botao--lime">Salvar meus horários</button>
           </form>
         )}
+      </aside>
+    </div>
+  )
+}
+
+/** Luiz, 13/12/2026 (12h49): "Salvar a minha sala" abre só o campo da sala, já com o cursor nele. */
+function SuaSala({ api, onFechar }: { api: RepresentanteApi; onFechar: (msg?: string) => void }) {
+  const [sala, setSala] = useState('')
+  const [erro, setErro] = useState('')
+  const [indo, setIndo] = useState(false)
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onFechar])
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault()
+    setIndo(true)
+    const r = await api.salvarSala(sala.trim())
+    setIndo(false)
+    if (r.ok) onFechar('Sala salva. O site já pode marcar conversas com você.'); else setErro(r.mensagem)
+  }
+  return (
+    <div className="ag-gaveta-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar() }}>
+      <aside className="ag-gaveta" role="dialog" aria-modal="true" aria-label="Sua sala de vídeo">
+        <div className="ag-gaveta-topo"><h2>Sua sala de vídeo</h2><button type="button" className="ad-gaveta-x" aria-label="Fechar" onClick={() => onFechar()}><Icone nome="x" tamanho={18} /></button></div>
+        <p className="ad-mute2">Um link fixo (Google Meet, Zoom ou Teams). Ele vai no e-mail de confirmação de quem marcar. Até 3 pessoas entram juntas na mesma chamada.</p>
+        {erro && <p role="alert" className="ad-erro">{erro}</p>}
+        <form className="ag-coluna" onSubmit={salvar}>
+          <label className="ad-campo"><span>Link da sua sala de vídeo</span><input type="url" inputMode="url" autoFocus required value={sala} placeholder="https://meet.google.com/abc-defg-hij" onChange={(e) => setSala(e.target.value)} /></label>
+          <button type="submit" className="ad-botao ad-botao--lime" disabled={indo || !sala.trim()}>{indo ? 'Salvando…' : 'Salvar a sala'}</button>
+        </form>
       </aside>
     </div>
   )
