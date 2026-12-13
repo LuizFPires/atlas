@@ -74,7 +74,7 @@ describe('agenda do representante', () => {
     await entrar()
     await userEvent.click(screen.getByRole('button', { name: 'Travar horário ou dia' }))
     await userEvent.click(await screen.findByRole('radio', { name: /Um horário/ }))
-    const amanha = new Date(Date.now() + 86_400_000)
+    const amanha = new Date(Date.now() + 25 * 86_400_000) // longe das conversas de exemplo (senão pede para decidir)
     const iso = `${amanha.getFullYear()}-${String(amanha.getMonth() + 1).padStart(2, '0')}-${String(amanha.getDate()).padStart(2, '0')}`
     await userEvent.type(screen.getByLabelText('Dia'), iso)
     await userEvent.selectOptions(screen.getByLabelText('Das'), '14:00')
