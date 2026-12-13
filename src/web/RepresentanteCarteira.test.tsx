@@ -138,6 +138,22 @@ describe('Recebimentos', () => {
     expect(caixa.textContent).not.toBe(antes)
   })
 
+  it('"E se eu fechar…": escolhe as colunas do funil que entram e mostra a conta em palavras simples', async () => {
+    await entrar('Recebimentos')
+    const caixa = await screen.findByRole('region', { name: 'E se eu fechar' })
+    await waitFor(() => expect(caixa).toHaveTextContent(/negócios abertos no funil \(3 negócios\)/))
+    const colunas = within(caixa).getByRole('group', { name: 'Colunas do funil que entram na conta' })
+    expect(within(colunas).getAllByRole('button', { pressed: true })).toHaveLength(5)
+    await userEvent.click(within(colunas).getByRole('button', { name: /^Novo/ }))
+    expect(within(colunas).getByRole('button', { name: /^Novo/, pressed: false })).toBeInTheDocument()
+    expect(caixa).toHaveTextContent(/\(2 negócios\)/)
+    expect(localStorage.getItem('atlas.representante.simulador-colunas')).not.toContain('novo')
+    const conta = within(caixa).getByRole('list', { name: 'Como a conta é feita' })
+    expect(conta).toHaveTextContent('O plano anual conta 1/12 por mês')
+    expect(conta).toHaveTextContent(/sobre o valor líquido/)
+    expect(conta).toHaveTextContent(/“Fechou” não entra/)
+  })
+
   it('metas: mostra o progresso e o que falta; mudar e salvar', async () => {
     const api = await entrar('Recebimentos', criarRepresentanteFixture())
     const salvar = vi.spyOn(api, 'salvarMetas')

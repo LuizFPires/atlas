@@ -30,15 +30,17 @@ export function mensalDoNegocio(valor: number): number {
 export const faixaPara = (faturamento: number, faixas: Array<{ piso: number; faixa: number }>) => [...faixas].sort((a, b) => b.piso - a.piso).find((f) => faturamento >= f.piso)?.faixa ?? faixas[0]?.faixa ?? 20
 
 /** "E se eu fechar X% do funil": quanto entra a mais por mês, a faixa e quanto o representante passa a receber. É estimativa. */
-export function simularFechamento(r: { faturou_mes: number; liquido_mes: number; recebe_mes: number }, negocios: Negocio[], pct: number, faixas: Array<{ piso: number; faixa: number }>) {
-  const abertos = negocios.filter((n) => etapaDe(n.etapa).aberta && n.valor > 0)
+export function simularFechamento(r: { faturou_mes: number; liquido_mes: number; recebe_mes: number }, negocios: Negocio[], pct: number, faixas: Array<{ piso: number; faixa: number }>, etapas?: readonly EtapaNegocio[]) {
+  // Luiz, 13/12/2026 (12h51): o representante escolhe as colunas que entram (padrão: todas as abertas).
+  const naConta = negocios.filter((n) => etapaDe(n.etapa).aberta && (!etapas || etapas.includes(n.etapa)))
+  const abertos = naConta.filter((n) => n.valor > 0)
   const emAberto = abertos.reduce((s, n) => s + mensalDoNegocio(n.valor), 0)
   const extraMes = Math.round(emAberto * (pct / 100) * 100) / 100
   const fat = r.faturou_mes + extraMes
   const faixa = faixaPara(fat, faixas)
   const proporcao = r.faturou_mes > 0 ? r.liquido_mes / r.faturou_mes : 1
   const recebe = Math.round(fat * proporcao * (faixa / 100) * 100) / 100
-  return { abertos: abertos.length, emAberto: Math.round(emAberto * 100) / 100, extraMes, faixa, recebe, aMais: Math.round((recebe - r.recebe_mes) * 100) / 100 }
+  return { abertos: abertos.length, semPlano: naConta.length - abertos.length, emAberto: Math.round(emAberto * 100) / 100, extraMes, faixa, recebe, aMais: Math.round((recebe - r.recebe_mes) * 100) / 100, faturaHoje: r.faturou_mes, faturaCom: Math.round(fat * 100) / 100, proporcao }
 }
 
 const mesMais = (mes: string, n: number) => { const [a, m] = mes.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 7) }

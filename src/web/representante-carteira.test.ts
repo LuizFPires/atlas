@@ -33,7 +33,20 @@ describe('projeção e "e se eu fechar…"', () => {
   })
   it('fechar 50% do funil soma ao faturamento e pode subir a faixa', () => {
     const r = simularFechamento({ faturou_mes: 70_000, liquido_mes: 63_000, recebe_mes: 12_600 }, [neg('a', 'a', 'proposta', 10_000), neg('b', 'b', 'negociacao', 2_000), neg('c', 'c', 'ganho', 9_000)], 50, FAIXAS)
-    expect(r).toEqual({ abertos: 2, emAberto: 12_000, extraMes: 6_000, faixa: 22.5, recebe: Math.round(76_000 * 0.9 * 0.225 * 100) / 100, aMais: Math.round((76_000 * 0.9 * 0.225 - 12_600) * 100) / 100 })
+    expect(r).toMatchObject({ abertos: 2, emAberto: 12_000, extraMes: 6_000, faixa: 22.5, recebe: Math.round(76_000 * 0.9 * 0.225 * 100) / 100, aMais: Math.round((76_000 * 0.9 * 0.225 - 12_600) * 100) / 100 })
+  })
+  // Luiz, 13/12/2026 (12h51): o representante escolhe quais colunas do funil entram na conta, e a tela explica a conta.
+  it('simulação só com as colunas escolhidas; conta os sem plano e dá a conta passo a passo', () => {
+    const negs = [neg('a', 'a', 'proposta', 3_811.2), neg('b', 'b', 'negociacao', 297), neg('c', 'c', 'novo', 197), neg('d', 'd', 'conversando', 0)]
+    const r = simularFechamento({ faturou_mes: 1_000, liquido_mes: 900, recebe_mes: 180 }, negs, 100, FAIXAS, ['proposta', 'negociacao', 'conversando'])
+    expect(r.abertos).toBe(2)
+    expect(r.semPlano).toBe(1)
+    expect(r.emAberto).toBeCloseTo(317.6 + 297)
+    expect(r.faturaHoje).toBe(1_000)
+    expect(r.faturaCom).toBeCloseTo(1_000 + 317.6 + 297)
+    expect(r.proporcao).toBeCloseTo(0.9)
+    const todas = simularFechamento({ faturou_mes: 1_000, liquido_mes: 900, recebe_mes: 180 }, negs, 100, FAIXAS)
+    expect(todas.abertos).toBe(3)
   })
   it('curva: os meses que já foram e 6 à frente pelo ritmo dos últimos 3', () => {
     const c = projetarCurva([{ mes: '2026-12', valor: 820 }, { mes: '2026-11', valor: 690 }, { mes: '2026-10', valor: 560 }, { mes: '2026-09', valor: 410 }], 6)
