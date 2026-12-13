@@ -671,3 +671,13 @@ button.cr-pessoa:hover b { color: var(--lime-txt); }
 .gh-inteiro { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .gh-inteiro input { accent-color: var(--lime); width: 18px; height: 18px; }
 .gh-zap { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+
+/* "E se eu fechar…": colunas do funil que entram e a conta em palavras (Luiz, 13/12/2026, 12h51). */
+.rc-colunas { display: flex; flex-wrap: wrap; gap: 6px; }
+.rc-col { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; height: 32px; padding: 0 10px; }
+.rc-col .crm-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--crm-cor, var(--mute)); }
+.rc-col[aria-pressed='false'] { opacity: 0.55; }
+.rc-col b { font: 600 11px var(--font-mono, ui-monospace, monospace); }
+.rc-conta { border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; color: var(--mute); }
+.rc-conta summary { cursor: pointer; color: var(--text); font-weight: 600; }
+.rc-conta ol { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }

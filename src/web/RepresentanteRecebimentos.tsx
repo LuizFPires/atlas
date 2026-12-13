@@ -6,6 +6,7 @@ import { Icone } from '../ui/Icone'
 import type { MetasRep, PainelDoRepresentante, RepresentanteApi } from './representante-api'
 import { faixaPara, metaFalta, projetarCurva, simularFechamento } from './representante-carteira'
 import { useCrm } from './RepresentanteCrm'
+import { ETAPAS, type EtapaNegocio } from './representante-crm'
 
 const reais = (v: number, casas = 2) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas })
 const pct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
@@ -82,9 +83,20 @@ function FormMetas({ api, metas, onSalvo, onFechar }: { api: RepresentanteApi; m
   )
 }
 
+const ABERTAS = ETAPAS.filter((e) => e.aberta)
+const CHAVE_COLUNAS = 'atlas.representante.simulador-colunas'
+// A escolha das colunas fica guardada neste aparelho (padrão: todas as abertas).
+const lerColunas = (): EtapaNegocio[] => {
+  try { const v = JSON.parse(localStorage.getItem(CHAVE_COLUNAS) ?? 'null'); if (Array.isArray(v)) return v.filter((x) => ABERTAS.some((e) => e.id === x)) } catch { /* sem escolha guardada */ }
+  return ABERTAS.map((e) => e.id)
+}
+const guardarColunas = (v: EtapaNegocio[]) => { try { localStorage.setItem(CHAVE_COLUNAS, JSON.stringify(v)) } catch { /* vale só nesta carga */ } }
+
 export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteApi; p: PainelDoRepresentante; podeMexer: boolean }) {
   const { crm } = useCrm(api)
   const [fechar, setFechar] = useState(50)
+  const [colunas, setColunas] = useState<EtapaNegocio[]>(lerColunas)
+  const alternarColuna = (e: EtapaNegocio) => setColunas((cs) => { const n = cs.includes(e) ? cs.filter((x) => x !== e) : [...cs, e]; guardarColunas(n); return n })
   const [metas, setMetas] = useState<MetasRep>(p.metas ?? { receita: null, clientes: null, reunioes: null })
   const [editando, setEditando] = useState(false)
   const [aviso, setAviso] = useState('')
@@ -96,7 +108,7 @@ export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteAp
   const pagando = p.clientes.filter((c) => c.situacao === 'em_dia').length
   const mesAgora = new Date().toISOString().slice(0, 7)
   const novosNoMes = p.clientes.filter((c) => c.desde?.slice(0, 7) === mesAgora).length
-  const sim = simularFechamento(r, crm?.negocios ?? [], fechar, faixas)
+  const sim = simularFechamento(r, crm?.negocios ?? [], fechar, faixas, colunas)
   const proporcao = r.faturou_mes > 0 ? r.liquido_mes / r.faturou_mes : 1
   const falta = metas.receita !== null ? metaFalta(metas.receita, r.recebe_mes, proporcao, faixaPara(r.faturou_mes, faixas)) : null
   const progresso = metas.receita ? Math.min(100, (r.recebe_mes / metas.receita) * 100) : 0
@@ -118,7 +130,13 @@ export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteAp
         </section>
         <section className="ad-card" aria-label="E se eu fechar">
           <b>E se eu fechar…</b>
-          <p className="ad-mute2">{crm ? `Você tem ${reais(sim.emAberto, 0)} por mês em negócios abertos no funil (${sim.abertos === 1 ? '1 negócio' : `${sim.abertos} negócios`}). O plano anual conta 1/12 por mês.` : 'Carregando o seu funil…'}</p>
+          <div className="rc-colunas" role="group" aria-label="Colunas do funil que entram na conta">
+            {ABERTAS.map((e) => {
+              const n = (crm?.negocios ?? []).filter((x) => x.etapa === e.id).length
+              return <button key={e.id} type="button" className={`ag-chip rc-col ${e.classe}`} aria-pressed={colunas.includes(e.id)} onClick={() => alternarColuna(e.id)}><i className="crm-ponto" aria-hidden="true" />{e.nome}<b>{n}</b></button>
+            })}
+          </div>
+          <p className="ad-mute2">{crm ? (colunas.length ? `Você tem ${reais(sim.emAberto, 0)} por mês em negócios abertos no funil (${sim.abertos === 1 ? '1 negócio' : `${sim.abertos} negócios`}), nas colunas marcadas.` : 'Marque ao menos uma coluna do funil para fazer a conta.') : 'Carregando o seu funil…'}</p>
           <label className="rc-regua"><span className="crm-so-leitor">Quanto do funil você fecha</span>
             <input type="range" min={0} max={100} step={10} value={fechar} onChange={(e) => setFechar(Number(e.target.value))} aria-label="Quanto do funil você fecha" aria-valuetext={`${fechar}%`} />
           </label>
@@ -127,7 +145,16 @@ export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteAp
             <div className="ad-kpi"><span className="ad-kpi-nome">Você passa a receber</span><span className="ad-kpi-v rc-lime">{`${reais(sim.recebe, 0)}/mês`}</span><span className="rc-sobe">{`+${reais(Math.max(0, sim.aMais), 0)}`}</span></div>
             <div className="ad-kpi"><span className="ad-kpi-nome">Sua faixa vira</span><span className="ad-kpi-v">{pct(sim.faixa)}</span><span className="ad-mute2">{sim.faixa > r.faixa ? 'sobe de faixa' : 'a mesma faixa'}</span></div>
           </div>
-          <p className="ad-mute2">É uma estimativa, com os seus negócios abertos, o plano de cada um e a regra das faixas.</p>
+          <details className="rc-conta" open>
+            <summary>Como a conta é feita</summary>
+            <ol aria-label="Como a conta é feita">
+              <li>{`Entram os cartões das colunas marcadas que têm plano na ficha: ${sim.abertos === 1 ? '1 negócio' : `${sim.abertos} negócios`}${sim.semPlano ? `. ${sim.semPlano === 1 ? '1 sem plano ficou de fora' : `${sim.semPlano} sem plano ficaram de fora`}: escolha o plano na ficha para entrar` : ''}.`}</li>
+              <li>{`O plano anual conta 1/12 por mês (o Master anual de R$ 3.811,20 conta R$ 317,60). Somados: ${reais(sim.emAberto, 0)} por mês.`}</li>
+              <li>{`Fechando ${fechar}% disso, a sua carteira passa de ${reais(sim.faturaHoje, 0)} para ${reais(sim.faturaCom, 0)} por mês.`}</li>
+              <li>{`Você recebe ${pct(sim.faixa)} sobre o valor líquido (o que sobra depois das taxas do pagamento, hoje ${Math.round(sim.proporcao * 100)}% do valor): ${reais(sim.recebe, 0)} por mês.`}</li>
+              <li>“Fechou” não entra aqui: só conta quando o cliente paga pelo seu link e aparece em “Clientes pagando”.</li>
+            </ol>
+          </details>
         </section>
       </div>
 
