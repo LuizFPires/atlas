@@ -360,3 +360,21 @@ describe('gaveta do horário', () => {
     expect(screen.queryByRole('dialog', { name: 'Este horário' })).toBeNull()
   })
 })
+
+// Luiz, 13/12/2026 (14h32): tocar na reunião da grade abre os dados numa gaveta lateral, com a agenda atrás.
+describe('conversa na gaveta', () => {
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
+  it('abre numa gaveta à direita, a grade continua atrás; "Fechar" e Esc voltam para a agenda', async () => {
+    await entrar()
+    await userEvent.click(juliana())
+    const g = await screen.findByRole('dialog', { name: 'Conversa com Juliana Reis' })
+    expect(within(g).getByRole('heading', { name: 'Juliana Reis' })).toBeInTheDocument()
+    expect(screen.getByRole('grid', { name: 'Horários' })).toBeInTheDocument()
+    await userEvent.click(within(g).getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog', { name: /Conversa com/ })).toBeNull()
+    await userEvent.click(juliana())
+    await screen.findByRole('dialog', { name: 'Conversa com Juliana Reis' })
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: /Conversa com/ })).toBeNull()
+  })
+})

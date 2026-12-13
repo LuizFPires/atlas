@@ -702,3 +702,4 @@ button.cr-pessoa:hover b { color: var(--lime-txt); }
 .rc-sw--faixa { background: color-mix(in srgb, var(--lime) 18%, transparent); border-radius: 3px; }
 .rc-sw--fech { background-image: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 7px); background-size: 100% 3px; }
 .rc-sw--meta { background-image: repeating-linear-gradient(90deg, #b48cff 0 6px, transparent 6px 10px); background-size: 100% 2px; }
+.ag-gaveta--larga { width: min(560px, 100%); }

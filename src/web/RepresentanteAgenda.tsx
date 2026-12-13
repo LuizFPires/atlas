@@ -19,13 +19,14 @@ export function Agenda({ api, podeMexer }: { api: RepresentanteApi; podeMexer: b
   const [grade, setGrade] = useState(0)
   const fecharGaveta = (msg?: string) => { setTela({ qual: 'agenda' }); if (msg) { setAviso(msg); setGrade((g) => g + 1) } }
 
-  if (tela.qual === 'conversa') return <Conversa api={api} id={tela.id} podeMexer={podeMexer} onVoltar={voltar} />
   // Luiz, 13/12/2026: a agenda é uma grade como a do Google Agenda (Dia, Semana e Mês) e trava tocando nos horários.
   return (
     <>
       <GradeAgenda key={grade} api={api} podeMexer={podeMexer} aviso={aviso} setAviso={setAviso} onAbrirConversa={(id) => setTela({ qual: 'conversa', id })} onMeusHorarios={() => setTela({ qual: 'horarios' })} onSala={() => setTela({ qual: 'sala' })} />
       {tela.qual === 'horarios' && <MeusHorarios api={api} onFechar={fecharGaveta} />}
       {tela.qual === 'sala' && <SuaSala api={api} onFechar={fecharGaveta} />}
+      {/* Luiz, 13/12/2026 (14h32): a conversa abre numa gaveta lateral, com a agenda atrás. */}
+      {tela.qual === 'conversa' && <Conversa api={api} id={tela.id} podeMexer={podeMexer} onVoltar={(msg) => { voltar(msg); if (msg) setGrade((g) => g + 1) }} />}
     </>
   )
 }
@@ -177,6 +178,22 @@ function DepoisDaConversa({ api, c }: { api: RepresentanteApi; c: ConversaRep })
 
 const LINHAS_RESUMO: Array<[keyof NonNullable<ConversaRep['resumo']>, string]> = [['negocio', 'Negócio'], ['quer', 'Quer'], ['hoje', 'Hoje'], ['quem_usa', 'Quem usa'], ['nao_pode_faltar', 'Não pode faltar']]
 
+function GavetaConversa({ titulo, cabeca, onFechar, children }: { titulo: string; cabeca?: React.ReactNode; onFechar: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onFechar])
+  return (
+    <div className="ag-gaveta-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget) onFechar() }}>
+      <aside className="ag-gaveta ag-gaveta--larga" role="dialog" aria-modal="true" aria-label={titulo}>
+        <div className="ag-gaveta-topo">{cabeca ?? <h2>{titulo}</h2>}<button type="button" className="ad-gaveta-x" aria-label="Fechar" onClick={onFechar}><Icone nome="x" tamanho={18} /></button></div>
+        {children}
+      </aside>
+    </div>
+  )
+}
+
 function Conversa({ api, id, podeMexer, onVoltar }: { api: RepresentanteApi; id: string; podeMexer: boolean; onVoltar: (msg?: string) => void }) {
   const [d, setD] = useState<DetalheConversa | null>(null)
   const [erro, setErro] = useState('')
@@ -202,17 +219,14 @@ function Conversa({ api, id, podeMexer, onVoltar }: { api: RepresentanteApi; id:
     setAviso(`Horário trocado para ${l.semana_dia}, ${diaMes(l.dia)} às ${l.hora}. A ${d ? primeiro(d.conversa.nome) : 'pessoa'} recebe um aviso por e-mail.`)
   }
   if (!d) return (
-    <>
-      <button type="button" className="ad-link" onClick={() => onVoltar()}>← Voltar à agenda</button>
+    <GavetaConversa titulo="Conversa marcada" onFechar={() => onVoltar()}>
       {erro ? <p role="alert" className="ad-erro">{erro}</p> : <p role="status" className="ad-mute">Abrindo a conversa…</p>}
-    </>
+    </GavetaConversa>
   )
   const c = d.conversa
   const resumo = LINHAS_RESUMO.filter(([k]) => c.resumo?.[k])
   return (
-    <>
-      <button type="button" className="ad-link" onClick={() => onVoltar()}>← Voltar à agenda</button>
-      <div className="ad-titulo"><h1>{c.nome}</h1><span className="ad-mute">{`Conversa marcada · ${c.semana_dia}, ${diaMes(c.dia)}, às ${c.hora}`}</span></div>
+    <GavetaConversa titulo={`Conversa com ${c.nome}`} cabeca={<div><h2>{c.nome}</h2><span className="ad-mute">{`Conversa marcada · ${c.semana_dia}, ${diaMes(c.dia)}, às ${c.hora}`}</span></div>} onFechar={() => onVoltar()}>
       {erro && <p role="alert" className="ad-erro">{erro}</p>}
       {aviso && <p role="status" className="ad-aviso-msg">{aviso}</p>}
       <div className="ag-coluna">
@@ -270,6 +284,6 @@ function Conversa({ api, id, podeMexer, onVoltar }: { api: RepresentanteApi; id:
         )}
         <p className="ad-mute2">“Não consigo atender” passa a conversa para o próximo representante da fila, no mesmo horário.</p>
       </div>
-    </>
+    </GavetaConversa>
   )
 }
