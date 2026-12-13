@@ -348,3 +348,76 @@ button.ag-slot { cursor: pointer; }
 a.ad-botao { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 @media (max-width: 560px) { .ag-par { grid-template-columns: 1fr; } }
 .ag-caixa { text-transform: uppercase; }
+
+/* Agenda em grade (Luiz, 13/12/2026, proposta 1): Dia, Semana e Mês, como o Google Agenda. Verde = conversa; hachurado = travado;
+   laranja = escolhido para travar. */
+.gr-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gr-barra h1 { margin: 0; font-size: 26px; }
+.gr-esp { flex: 1; }
+.gr-pq { height: 38px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; }
+.gr-on { background: var(--soft); border-color: var(--lime); color: var(--lime-txt); }
+.gr-titulo { font-size: 15px; margin: 0 6px; min-width: 130px; }
+.gr-seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--card-b); border-radius: 12px; }
+.gr-seg button { height: 32px; padding: 0 12px; border-radius: 9px; border: 0; background: transparent; color: var(--mute2); font: 600 13px var(--font-text, 'Geist', system-ui, sans-serif); cursor: pointer; }
+.gr-seg button.on { background: var(--soft); color: var(--lime-txt); }
+.gr-disp { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--card-b); background: var(--card); font-size: 14px; }
+.gr-disp--on { background: var(--soft); border-color: var(--lime); }
+.gr-modo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--aviso); color: var(--text); font-size: 14px; }
+.gr-modo svg { color: var(--aviso-txt); flex: none; }
+.gr-tira { display: flex; gap: 6px; overflow-x: auto; }
+.gr-tdia { flex: 1 0 46px; padding: 6px 0; border-radius: 12px; border: 1px solid var(--card-b); background: transparent; color: var(--mute2); font: 500 12px var(--font-text, 'Geist', system-ui, sans-serif); cursor: pointer; }
+.gr-tdia b { display: block; font-size: 17px; color: var(--text); }
+.gr-tdia.on { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
+.gr-tdia.on b { color: var(--on-lime); }
+.gr-grade { display: grid; border: 1px solid var(--card-b); border-radius: 16px; overflow: auto; background: var(--card); max-width: 100%; }
+.gr-grade--travando { touch-action: none; user-select: none; }
+.gr-cab { position: sticky; top: 0; z-index: 2; background: var(--card); border: 0; border-bottom: 1px solid var(--card-b); padding: 8px 4px; text-align: center; color: var(--mute2); font: 500 12px var(--font-text, 'Geist', system-ui, sans-serif); }
+.gr-cab b { display: block; font-size: 18px; color: var(--text); }
+button.gr-cab { cursor: pointer; }
+button.gr-cab:hover b { color: var(--aviso-txt); }
+.gr-hoje b { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: 2px auto 0; border-radius: 50%; background: var(--lime); color: var(--on-lime); }
+.gr-canto { position: sticky; left: 0; z-index: 3; }
+.gr-hr { position: sticky; left: 0; z-index: 1; background: var(--card); border-right: 1px solid var(--card-b); text-align: right; padding: 4px 6px 0 0; font: 500 11px var(--font-mono, 'Geist Mono', monospace); color: var(--mute2); }
+.gr-cel { position: relative; height: 50px; border-top: 1px solid var(--card-b); border-left: 1px solid var(--card-b); }
+.gr-fora { background: repeating-linear-gradient(0deg, transparent, transparent 4px, color-mix(in srgb, var(--card-b) 35%, transparent) 4px, color-mix(in srgb, var(--card-b) 35%, transparent) 8px); opacity: 0.7; }
+.gr-passou { opacity: 0.45; }
+.gr-ev, .gr-trav, .gr-livre { position: absolute; inset: 3px; border-radius: 8px; font: 700 12px var(--font-text, 'Geist', system-ui, sans-serif); text-align: left; padding: 4px 7px; line-height: 1.2; overflow: hidden; }
+.gr-ev { border: 1px solid var(--lime); background: var(--soft); color: var(--lime-txt); cursor: pointer; }
+.gr-ev small { display: block; font-weight: 500; color: var(--text); }
+.gr-trav { display: flex; align-items: flex-start; gap: 4px; border: 1px dashed var(--mute2); color: var(--mute2); font-weight: 500; font-size: 11px; background: repeating-linear-gradient(135deg, transparent, transparent 6px, color-mix(in srgb, var(--card-b) 70%, transparent) 6px, color-mix(in srgb, var(--card-b) 70%, transparent) 8px); }
+button.gr-trav { cursor: pointer; }
+.gr-livre { border: 0; background: transparent; color: var(--aviso-txt); }
+button.gr-livre { cursor: cell; }
+button.gr-livre:hover { background: color-mix(in srgb, var(--aviso) 10%, transparent); }
+.gr-sel { border: 2px solid var(--aviso); background: color-mix(in srgb, var(--aviso) 16%, transparent); }
+.gr-agora { position: absolute; left: 0; right: 0; height: 2px; background: #ff5a5a; z-index: 1; pointer-events: none; }
+.gr-agora::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #ff5a5a; }
+.gr-mes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.gr-mes-sem { text-align: center; font: 500 11px var(--font-mono, 'Geist Mono', monospace); color: var(--mute2); padding-bottom: 2px; }
+.gr-mdia { position: relative; height: 64px; border-radius: 10px; border: 1px solid var(--card-b); background: var(--card); color: var(--text); text-align: left; padding: 6px 7px; cursor: pointer; font: inherit; }
+.gr-mdia b { font-size: 13px; }
+.gr-mdia--fora { opacity: 0.35; }
+.gr-mdia--hoje b { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--lime); color: var(--on-lime); }
+.gr-mdia--trav { border-style: dashed; background: repeating-linear-gradient(135deg, var(--card), var(--card) 6px, color-mix(in srgb, var(--card-b) 70%, transparent) 6px, color-mix(in srgb, var(--card-b) 70%, transparent) 8px); }
+.gr-mdia--sel { border: 2px solid var(--aviso); background: color-mix(in srgb, var(--aviso) 14%, var(--card)); }
+.gr-mdia:disabled { cursor: default; }
+.gr-pts { position: absolute; left: 7px; bottom: 7px; display: flex; gap: 3px; }
+.gr-pts i { width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
+.gr-leg { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--mute2); }
+.gr-li { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -2px; border: 1px solid var(--card-b); background: var(--card); }
+.gr-li--m { border-color: var(--lime); background: var(--soft); }
+.gr-li--t { border-style: dashed; border-color: var(--mute2); }
+.gr-li--f { background: color-mix(in srgb, var(--card-b) 50%, transparent); }
+.gr-flut { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; margin: 0 auto; padding: 10px 12px 10px 16px; border-radius: 14px; border: 1px solid var(--aviso); background: var(--bg, #0d0f11); box-shadow: 0 12px 40px rgb(0 0 0 / 0.5); }
+.gr-flut b { color: var(--aviso-txt); }
+.gr-fab { display: none; }
+.gr-confirma { position: sticky; bottom: 12px; z-index: 6; }
+@media (max-width: 700px) {
+  .gr-barra h1 { font-size: 22px; }
+  .gr-titulo { order: 10; width: 100%; margin: 0; }
+  .gr-barra .gr-travar-btn { display: none; }
+  .gr-fab { display: grid; place-items: center; position: fixed; right: 18px; bottom: 18px; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--lime); color: var(--on-lime); box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); z-index: 7; }
+}
+.gr-cab { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.gr-hoje b { margin: 0; }
+.ag-alerta .ad-botao { align-self: flex-start; }

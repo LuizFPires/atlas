@@ -4,7 +4,7 @@
 import { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO } from './admin-api'
 import { configPortal, type ConfigPortal } from './portal-api'
 import type { Atividade, Contato, EtapaNegocio, Negocio, SituacaoContato, TipoAtividade } from './representante-crm'
-import type { AgendaRep, ConversaRep, DetalheConversa, HorarioLivre, HorariosRep, PedidoTrava, RespostaTrava } from './representante-agenda'
+import type { AgendaRep, ConversaRep, DetalheConversa, HorarioLivre, HorariosRep, JanelaAgenda, PedidoTrava, RespostaTrava } from './representante-agenda'
 import { semMensagem } from './sem-mensagem'
 
 export { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO }
@@ -39,7 +39,8 @@ export interface RepresentanteApi {
   moverNegocio(id: string, etapa: EtapaNegocio, posicao: number): Promise<Resp<{ negocio: Negocio }>>
   apagarNegocio(id: string): Promise<Resp>
   // ── Agenda (M92): só de quem está logado. ──
-  agenda(semana?: string): Promise<Resp<AgendaRep>>
+  /** Sem argumento: esta semana. Com uma data: a semana dela. Com { de, dias }: um dia, a semana ou o mês. */
+  agenda(janela?: string | JanelaAgenda): Promise<Resp<AgendaRep>>
   salvarHorarios(h: HorariosRep): Promise<Resp<{ horarios: HorariosRep }>>
   salvarSala(sala: string): Promise<Resp<{ sala_video: string | null }>>
   disponivel(ligado: boolean): Promise<Resp<{ disponivel_ate: string | null }>>
@@ -149,8 +150,8 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
     salvarNegocio: (n) => servidor<{ negocio: Negocio }>('/representante/crm/negocio/salvar', n),
     moverNegocio: (id, etapa, posicao) => servidor<{ negocio: Negocio }>('/representante/crm/negocio/mover', { id, etapa, posicao }),
     apagarNegocio: (id) => servidor('/representante/crm/negocio/apagar', { id }),
-    async agenda(semana) {
-      const r = await servidor<Partial<AgendaRep>>('/representante/agenda', semana ? { semana } : {})
+    async agenda(janela) {
+      const r = await servidor<Partial<AgendaRep>>('/representante/agenda', typeof janela === 'string' ? { semana: janela } : janela ? { de: janela.de, dias: janela.dias } : {})
       if (!r.ok) return r
       if (!r.horarios || !r.semana || !Array.isArray(r.proximas) || !Array.isArray(r.travas)) return { ok: false, mensagem: 'A sua agenda ainda está sendo ligada no servidor. Tente de novo em alguns minutos.' }
       return r as Resp<AgendaRep>

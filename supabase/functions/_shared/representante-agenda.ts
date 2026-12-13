@@ -144,16 +144,18 @@ const conversaParaFora = (c: ConversaMarcada) => ({
 const travaParaFora = (t: TravaRep) => ({ id: t.id, inicio: t.inicio.toISOString(), fim: t.fim.toISOString(), de: diaDe(t.inicio), ate: diaDe(new Date(t.fim.getTime() - 1)), das: horaDe(t.inicio), ate_hora: horaDe(t.fim) })
 
 /** A agenda de quem entrou: horários, "disponível agora", travas futuras, próximas conversas e a semana pedida (padrão: esta). */
-export async function verAgenda(d: DepsAgenda, jwt: string, p: { semana?: unknown } = {}) {
+export async function verAgenda(d: DepsAgenda, jwt: string, p: { semana?: unknown; de?: unknown; dias?: unknown } = {}) {
   const r = await representanteLogado(d, jwt)
   const agora = d.agora()
-  const segunda = typeof p.semana === 'string' && dataValida(p.semana) ? segundaDa(meiaNoite(p.semana)) : segundaDa(agora)
+  // Agenda em grade (13/12/2026): a tela pede um dia, a semana ou o mês (de + quantos dias, até 42).
+  const segunda = typeof p.de === 'string' && dataValida(p.de) ? p.de : typeof p.semana === 'string' && dataValida(p.semana) ? segundaDa(meiaNoite(p.semana)) : segundaDa(agora)
+  const nDias = typeof p.dias === 'number' && Number.isInteger(p.dias) && p.dias >= 1 && p.dias <= 42 ? p.dias : 7
   const h = r.horarios ?? HORARIOS_PADRAO
   const travas = (await d.store.travasDoRep(r.id)).filter((t) => t.fim > agora)
   const proximas = (await d.store.conversasEntre(new Date(agora.getTime() - DURACAO_MS), new Date(agora.getTime() + 60 * DIA))).filter((c) => c.representante_id === r.id && c.situacao === 'marcada')
-  const daSemana = (await d.store.conversasEntre(meiaNoite(segunda), meiaNoite(somarDias(segunda, 7)))).filter((c) => c.representante_id === r.id && c.situacao === 'marcada')
+  const daSemana = (await d.store.conversasEntre(meiaNoite(segunda), meiaNoite(somarDias(segunda, nDias)))).filter((c) => c.representante_id === r.id && c.situacao === 'marcada')
   const todasTravas = await d.store.travasDoRep(r.id)
-  const dias = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i)).map((dia) => {
+  const dias = Array.from({ length: nDias }, (_, i) => somarDias(segunda, i)).map((dia) => {
     const slots = slotsDoDia(h, dia)
     const cs = daSemana.filter((c) => diaDe(c.inicio) === dia)
     const inicios = new Set([...slots.map((s) => s.getTime()), ...cs.map((c) => c.inicio.getTime())])
@@ -163,7 +165,7 @@ export async function verAgenda(d: DepsAgenda, jwt: string, p: { semana?: unknow
       const tr = travado(ini, todasTravas)
       return juntas.length
         ? { inicio: ini.toISOString(), hora: horaDe(ini), tipo: 'marcada' as const, nome: juntas[0].nome, conversa_id: juntas[0].id, pessoas: juntas.length, vagas: CAPACIDADE }
-        : { inicio: ini.toISOString(), hora: horaDe(ini), tipo: tr ? ('travado' as const) : ini.getTime() < agora.getTime() ? ('passou' as const) : ('livre' as const) }
+        : tr ? { inicio: ini.toISOString(), hora: horaDe(ini), tipo: 'travado' as const, trava_id: tr.id } : { inicio: ini.toISOString(), hora: horaDe(ini), tipo: ini.getTime() < agora.getTime() ? ('passou' as const) : ('livre' as const) }
     })
     const diaInteiro = slots.length > 0 && slots.every((s) => travado(s, todasTravas))
     return { dia, semana_dia: DIAS_SEMANA[semanaDia(dia)], atende: slots.length > 0, dia_inteiro_travado: diaInteiro, itens }
@@ -175,7 +177,9 @@ export async function verAgenda(d: DepsAgenda, jwt: string, p: { semana?: unknow
     capacidade: CAPACIDADE,
     disponivel_ate: ligado ? r.disponivel_ate!.toISOString() : null,
     tem_whatsapp: !!r.telefone,
-    semana: { de: segunda, ate: somarDias(segunda, 6), dias },
+    semana: { de: segunda, ate: somarDias(segunda, nDias - 1), dias },
+    hoje: diaDe(agora),
+    agora: agora.toISOString(),
     proximas: proximas.map(conversaParaFora),
     travas: travas.map(travaParaFora),
   }

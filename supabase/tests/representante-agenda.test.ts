@@ -231,3 +231,17 @@ describe('a fila (próximo da vez)', () => {
     expect(await proximoDaVez(admin, ini)).toBeNull()
   })
 })
+
+describe('agenda em grade (Luiz, 13/12/2026: dia, semana e mês)', () => {
+  it('pede um dia, a semana ou o mês (até 42 dias); o horário travado traz o id da trava', async () => {
+    const { post } = await montar()
+    const t = await post('/representante/agenda/travar', { de: '2026-12-16', das: '14:00', ate_hora: '15:00' })
+    const dia = await post('/representante/agenda', { de: '2026-12-16', dias: 1 })
+    expect(dia.semana).toMatchObject({ de: '2026-12-16', ate: '2026-12-16' })
+    expect(dia.semana.dias[0].itens.find((i: { hora: string }) => i.hora === '14h00')).toMatchObject({ tipo: 'travado', trava_id: t.trava.id })
+    expect(dia).toMatchObject({ hoje: '2026-12-14' })
+    const mes = await post('/representante/agenda', { de: '2026-11-30', dias: 42 })
+    expect(mes.semana.dias).toHaveLength(42)
+    expect((await post('/representante/agenda', { de: '2026-12-01', dias: 90 })).semana.dias).toHaveLength(7)
+  })
+})
