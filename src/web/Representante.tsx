@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { CampoFalado, Icone } from '../ui'
 import type { NomeIcone } from '../ui/Icone'
 import { Monograma, NomeAtlas } from '../marca/Marca'
@@ -7,6 +7,7 @@ import { juntarFalaEmail } from './compra'
 import { linkDeRecuperacaoComErro, MSG_LINK_VENCIDO, MSG_SENHA_ENVIADA, tokenDeRecuperacao, validarNovaSenha, type MeuCliente, type PainelDoRepresentante, type RepresentanteApi, type SituacaoRep } from './representante-api'
 import { Agenda } from './RepresentanteAgenda'
 import { Contatos, NegociosNoInicio, Propostas } from './RepresentanteCrm'
+import { MenuDeBaixo } from './MenuDeBaixo'
 import './admin.css'
 
 // M91 — Painel do representante (Luiz, 04 e 05/12/2026). Entra com e-mail e senha. Vê só a carteira dele:
@@ -65,7 +66,7 @@ export function Representante({ api }: { api: RepresentanteApi }) {
   if (recuperacao) return <NovaSenha api={api} token={recuperacao.token} vencido={recuperacao.vencido} onVoltar={(msg) => { setRecuperacao(null); setInfo(msg) }} />
   if (carregando) return <div className="ad-solo"><p role="status" className="ad-mute">Abrindo o seu painel…</p></div>
   if (nome === null) return <Entrada api={api} aviso={aviso} info={info} onEntrou={(n, s) => { setNome(n); setSituacao(s); setInfo('') }} />
-  return <Painel api={api} nome={nome} situacao={situacao} onSair={() => { api.sair(); setNome(null); setAviso('') }} />
+  return <PainelRepresentante api={api} nome={nome} situacao={situacao} onSair={() => { api.sair(); setNome(null); setAviso('') }} />
 }
 
 const Marca = () => <div className="ad-marca"><Monograma fundo="escuro" largura={40} altura={22} /><NomeAtlas fundo="escuro" largura={96} altura={14} /></div>
@@ -151,7 +152,9 @@ function NovaSenha({ api, token, vencido, onVoltar }: { api: RepresentanteApi; t
   )
 }
 
-function Painel({ api, nome, situacao, onSair }: { api: RepresentanteApi; nome: string; situacao: SituacaoRep; onSair: () => void }) {
+/** No app do celular (perfis, 13/12/2026): `noApp.topo` vai no alto e a barra de baixo troca o menu da esquerda.
+ *  `consulta` = o administrador vendo como este representante: tudo só para ler. */
+export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consulta = false }: { api: RepresentanteApi; nome: string; situacao: SituacaoRep; onSair: () => void; noApp?: { topo: ReactNode }; consulta?: boolean }) {
   const [aba, setAba] = useState<Aba>('inicio')
   const [p, setP] = useState<PainelDoRepresentante | null>(null)
   const [erro, setErro] = useState('')
@@ -166,9 +169,10 @@ function Painel({ api, nome, situacao, onSair }: { api: RepresentanteApi; nome: 
   const primeiroNome = nome.trim().split(/\s+/)[0]
   const [recolhido, setRecolhido] = useState(lerRecolhido)
   const alternarMenu = () => { const novo = !recolhido; setRecolhido(novo); guardarRecolhido(novo) }
+  const mexe = !consulta
   return (
-    <div className="ad rp">
-      <aside className={`ad-lateral ${recolhido ? 'ad-lateral--recolhida' : ''}`}>
+    <div className={`ad rp ${noApp ? 'ad--app' : ''}`}>
+      {!noApp && <aside className={`ad-lateral ${recolhido ? 'ad-lateral--recolhida' : ''}`}>
         {recolhido ? <div className="ad-marca"><Monograma fundo="escuro" largura={40} altura={22} /></div> : <Marca />}
         {!recolhido && <span className="ad-rotulo-lime">REPRESENTANTE</span>}
         <nav aria-label="Menu do representante">
@@ -185,8 +189,10 @@ function Painel({ api, nome, situacao, onSair }: { api: RepresentanteApi; nome: 
           {!recolhido && <span>{nome}</span>}
           <button type="button" className="ad-link" aria-label="Sair" title="Sair" onClick={onSair}>{recolhido ? <Icone nome="x" tamanho={18} /> : 'Sair'}</button>
         </div>
-      </aside>
+      </aside>}
       <main className="ad-main">
+        {noApp?.topo}
+        {consulta && <p role="status" className="ad-aviso-msg rp-consulta">{`Só para consulta: você está vendo o painel de ${nome}. Aqui nada muda; quem muda é o próprio representante.`}</p>}
         {situacao === 'suspenso' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">Você está suspenso: o seu link não recebe vendas novas por enquanto. A sua carteira e os seus recebimentos continuam valendo.</p>}
         {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. Você recebe o que os seus clientes pagaram até esse dia, com o percentual do dia da saída. A indenização da lei dos representantes, quando couber, é paga à parte.</p>}
         {erro && <p role="alert" className="ad-erro">{erro}</p>}
@@ -194,12 +200,13 @@ function Painel({ api, nome, situacao, onSair }: { api: RepresentanteApi; nome: 
         {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">a sua carteira hoje</span></div>}
         {p && aba === 'inicio' && <Inicio p={p} />}
         {p && aba === 'inicio' && <NegociosNoInicio api={api} />}
-        {aba === 'agenda' && <Agenda api={api} podeMexer={situacao === 'ativo'} />}
-        {aba === 'propostas' && <Propostas api={api} podeMexer={situacao !== 'desligado'} />}
-        {aba === 'contatos' && <Contatos api={api} podeMexer={situacao !== 'desligado'} />}
+        {aba === 'agenda' && <Agenda api={api} podeMexer={mexe && situacao === 'ativo'} />}
+        {aba === 'propostas' && <Propostas api={api} podeMexer={mexe && situacao !== 'desligado'} />}
+        {aba === 'contatos' && <Contatos api={api} podeMexer={mexe && situacao !== 'desligado'} />}
         {p && aba === 'clientes' && <Clientes p={p} />}
         {p && aba === 'recebimentos' && <Recebimentos p={p} />}
       </main>
+      {noApp && <MenuDeBaixo rotulo="Menu do representante" itens={MENU} principais={['inicio', 'agenda', 'propostas']} aba={aba} onAba={setAba} />}
     </div>
   )
 }

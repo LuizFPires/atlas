@@ -3,6 +3,8 @@
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
 import { PerguntaCidade } from '../app/PerguntaCidade'
+import { ChipPerfil, EscolherPerfil, FolhaPerfis } from './PerfisDoApp'
+import { guardarUltimoPerfil, listaDePerfis, ultimoPerfil, type IdPerfil, type PontePerfis } from './perfis'
 import { paisDoNavegador } from '../web/paises'
 import { CartaoUsar } from './UsarCelular'
 import { FolhaPedirMudanca, MenuDaObra } from './FolhasDaObra'
@@ -10,7 +12,7 @@ import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
 import { CartaoNuvem, JeitoNaConta, rotuloDoLugar, type AcaoNuvem } from './NuvemCelular'
 import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
 import type { Idioma } from '../i18n/idioma'
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icone, type NomeIcone } from '../ui/Icone'
 import { useVoz } from '../ui/voz'
 import { Monograma } from '../marca/Marca'
@@ -33,6 +35,9 @@ import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
 import { localDaTela, fusoDaTela } from '../i18n/formato'
 import { Alca } from './Alca'
+// Os painéis do representante e do administrador só carregam para quem entra nesses perfis.
+const PerfilRepresentante = lazy(() => import('../web/PaineisNoApp').then((m) => ({ default: m.PerfilRepresentante })))
+const PerfilAdmin = lazy(() => import('../web/PaineisNoApp').then((m) => ({ default: m.PerfilAdmin })))
 
 type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos' | 'plano'
 type Aba = 'andamento' | 'concluidas' | 'paradas' | 'excluidas'
@@ -189,8 +194,8 @@ function textoContasFaltando(f: (keyof typeof NOME_CONTA)[]): string {
   return f.length === 1 ? `Falta ligar ${NOME_CONTA[f[0]]} neste notebook. Dá para ligar daqui.` : `Falta ligar ${f.length} contas. Dá para ligar daqui.`
 }
 
-function Obras({ estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook, contasAbertas, onContas }: {
-  api?: ApiCelular; onProntos?: () => void; contasAbertas?: boolean; onContas?: (aberta: boolean) => void; estado: EstadoCelular | null; obras: ObraStatus[]; nome: string; onNova: () => void; onAbrirObra: (id: string) => void; onAbrirProjeto: (id: string) => void; onNotebook: () => void; menu: ReactNode
+function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook, contasAbertas, onContas }: {
+  perfilTopo?: ReactNode; api?: ApiCelular; onProntos?: () => void; contasAbertas?: boolean; onContas?: (aberta: boolean) => void; estado: EstadoCelular | null; obras: ObraStatus[]; nome: string; onNova: () => void; onAbrirObra: (id: string) => void; onAbrirProjeto: (id: string) => void; onNotebook: () => void; menu: ReactNode
   /** Pedido que vale para o notebook todo (ligar uma conta). */
   pedirNotebook?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 }) {
@@ -221,7 +226,7 @@ function Obras({ estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirPro
   const c = estado?.computador
   return (
     <main className="cel">
-      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span></header>
+      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span>{perfilTopo}</header>
       <div className="cel-corpo">
         <div><span className="cel-rotulo">{nome ? `Olá, ${nome}` : 'Olá'}</span><h1 className="cel-titulo">Minhas obras</h1></div>
         <button type="button" className="cel-cartao cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={onNotebook}>
@@ -749,7 +754,7 @@ const CHAVE_IDIOMA = 'atlas_celular_idioma'
 
 const RECARREGAR = () => window.location.reload()
 
-export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarregar = RECARREGAR }: { api: ApiCelular; intervalo?: number; faceId?: FaceId; recarregar?: () => void }) {
+export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarregar = RECARREGAR, perfis }: { api: ApiCelular; intervalo?: number; faceId?: FaceId; recarregar?: () => void; perfis?: PontePerfis }) {
   // Luiz (09/12/2026, 22h27): o iPhone volta o app de onde parou, sem recarregar, e ele ficava na versão velha.
   // Voltando depois de 30 min fora, recarrega (a página nunca é guardada pelo service worker: vem a versão publicada).
   useEffect(() => {
@@ -777,6 +782,25 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   const [emailEntrou, setEmailEntrou] = useState('')
   const logado = tela !== 'entrar' && tela !== 'faceid-abrir'
   const viva = useRef(true)
+  // Perfis no app (Luiz, 13/12/2026): depois de entrar, o servidor diz os perfis do e-mail. null = ainda perguntando.
+  const [quais, setQuais] = useState<{ lista: IdPerfil[]; consulta: boolean } | null>(null)
+  const [perfil, setPerfil] = useState<IdPerfil | null>(null)
+  const [trocando, setTrocando] = useState(false)
+  useEffect(() => {
+    if (!perfis || !logado || quais) return
+    let vivo = true
+    perfis.ver().then((r) => {
+      if (!vivo) return
+      // Sem resposta (servidor antigo, sem internet) ou sem perfil nenhum: abre como cliente, como sempre foi.
+      const lista = r.ok ? listaDePerfis(r) : []
+      const l: IdPerfil[] = lista.length ? lista : ['cliente']
+      const ult = ultimoPerfil()
+      setQuais({ lista: l, consulta: r.ok && r.admin && !r.representante })
+      setPerfil(l.length === 1 ? l[0] : ult && l.includes(ult) ? ult : null)
+    }, () => { if (vivo) { setQuais({ lista: ['cliente'], consulta: false }); setPerfil('cliente') } })
+    return () => { vivo = false }
+  }, [perfis, logado, quais])
+  const comoCliente = !perfis || perfil === 'cliente'
   // M31: o idioma da licença. Lembrado no celular para a tela de entrar da próxima vez já sair no idioma certo.
   const [idioma, setIdioma] = useState<Idioma>(() => { try { if (localStorage.getItem(CHAVE_IDIOMA) === 'en') return 'en' } catch { /* sem armazenamento */ } return idiomaAntesDeAtivar() })
   useEffect(() => usarIdiomaNaTela(idioma), [idioma])
@@ -794,7 +818,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
 
   useEffect(() => {
     viva.current = true
-    if (!logado) return
+    if (!logado || !comoCliente) return
     void (async () => { await atualizar() })()
     void api.nome().then((n) => { if (viva.current) setNome(n) }, () => {})
     // Luiz, 11/12/2026 21h49: quem ainda não disse a cidade é perguntado ao entrar (só quem não tem).
@@ -811,7 +835,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     window.addEventListener('pageshow', voltou)
     window.addEventListener('focus', voltou)
     return () => { viva.current = false; clearInterval(t); document.removeEventListener('visibilitychange', voltou); window.removeEventListener('pageshow', voltou); window.removeEventListener('focus', voltou) }
-  }, [logado, api, atualizar, intervalo])
+  }, [logado, comoCliente, api, atualizar, intervalo])
 
   const pedir = async (tipo: Parameters<ApiCelular['pedir']>[0], id: string | null, dados: object = {}) => {
     const r = await api.pedir(tipo, id, dados)
@@ -901,16 +925,28 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
           <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); irObras(); setContasAbertas(true) }}><span className="cel-bolinha"><Icone nome="cadeado" /></span><span className="cel-item__txt"><span className="cel-forte">Suas contas</span><span className="cel-sub">GitHub, Vercel e Supabase, ligadas no seu computador</span></span></button>
           {api.nuvem && estado?.nuvem && Object.keys(estado.nuvem).length > 0 && <JeitoNaConta pausada={Object.values(estado.nuvem).some((n) => n.pausada)} acao={async (a) => { await api.nuvem!(a) }} />}
           <CartaoAvisos api={api} />
-          <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); api.sair(); faceId.desligar(); setTela('entrar') }}><span className="cel-bolinha cel-bolinha--neutra"><Icone nome="x" /></span><span className="cel-item__txt"><span className="cel-forte">Sair</span><span className="cel-sub">Desligar este celular do Atlas</span></span></button>
+          <button type="button" className="cel-cartao cel-item" onClick={() => { setFolha(null); sairDoApp() }}><span className="cel-bolinha cel-bolinha--neutra"><Icone nome="x" /></span><span className="cel-item__txt"><span className="cel-forte">Sair</span><span className="cel-sub">Desligar este celular do Atlas</span></span></button>
         </div>
       </div>
     </div>
   ) : null
   const menu = <>{barraMenu}{folhaMenu}</>
+  function sairDoApp() { api.sair(); faceId.desligar(); setQuais(null); setPerfil(null); setTela('entrar') }
+  let chipCliente: ReactNode = null
 
   if (tela === 'entrar') return <Entrar api={api} onEntrou={(em) => { setEmailEntrou(em); void faceId.disponivel().then((d) => setTela(d && !faceId.ligado() ? 'faceid-ligar' : 'obras'), () => setTela('obras')) }} />
   if (tela === 'faceid-ligar') return <LigarFaceId onAgoraNao={() => setTela('obras')} onLigar={async () => { await faceId.ligar(emailEntrou, nome); setTela('obras') }} />
   if (tela === 'faceid-abrir') return <AbrirComFaceId nome={nome} onCodigo={() => { api.sair(); faceId.desligar(); setTela('entrar') }} onConferir={async () => { const ok = await faceId.conferir(); if (ok) setTela('obras'); return ok }} />
+  if (perfis && logado) {
+    if (!quais) return <main className="cel"><div className="cel-corpo"><p role="status" className="cel-sub">Abrindo…</p></div></main>
+    if (!perfil) return <EscolherPerfil perfis={quais.lista} consulta={quais.consulta} onEscolher={(p, lembrar) => { guardarUltimoPerfil(lembrar ? p : null); setPerfil(p) }} />
+    const folhaPerfis = trocando && <FolhaPerfis perfis={quais.lista} atual={perfil} consulta={quais.consulta} onFechar={() => setTrocando(false)} onSair={() => { setTrocando(false); sairDoApp() }}
+      onEscolher={(p) => { setTrocando(false); if (ultimoPerfil()) guardarUltimoPerfil(p); setPerfil(p) }} />
+    const chip = quais.lista.length > 1 ? <ChipPerfil atual={perfil} onClick={() => setTrocando(true)} /> : null
+    if (perfil === 'representante') return <Suspense fallback={null}><PerfilRepresentante key={`rep-${quais.consulta}`} ponte={perfis} consulta={quais.consulta} topo={chip} onSair={sairDoApp} />{folhaPerfis}</Suspense>
+    if (perfil === 'admin') return <Suspense fallback={null}><PerfilAdmin ponte={perfis} topo={chip} onSair={sairDoApp} />{folhaPerfis}</Suspense>
+    chipCliente = <>{chip}{folhaPerfis}</>
+  }
   if (tela === 'ideia') return <Ideia relato={relato} setRelato={setRelato} onVoltar={irObras} onContinuar={() => setTela('visual')} />
   if (tela === 'visual') {
     return <VisualTela api={api} visual={visual} setVisual={setVisual} onVoltar={() => setTela('ideia')} enviando={enviando} erro={erro} onMandar={async () => {
@@ -976,7 +1012,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   }
   return (
     <>
-    <Obras api={api} estado={estado} obras={obras} nome={nome} menu={menu} contasAbertas={contasAbertas} onContas={setContasAbertas}
+    <Obras api={api} estado={estado} obras={obras} nome={nome} menu={menu} perfilTopo={chipCliente} contasAbertas={contasAbertas} onContas={setContasAbertas}
       onProntos={api.appsProntos ? () => setTela('prontos') : undefined}
       onNova={() => { setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}
       onAbrirObra={(id) => { tocar(id); setObraId(id); setTela('obra') }}

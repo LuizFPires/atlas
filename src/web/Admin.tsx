@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CampoFalado, Icone } from '../ui'
 import type { NomeIcone } from '../ui/Icone'
 import { Monograma, NomeAtlas } from '../marca/Marca'
@@ -10,6 +10,7 @@ import { LegendaMapa, MapaBrasil, MapaMundo, nomeUf, resumirMapa, textoPais, tex
 import { nomePais } from './paises'
 import { NOME_REGIAO } from './mapa-brasil'
 import { Representantes } from './AdminRepresentantes'
+import { MenuDeBaixo } from './MenuDeBaixo'
 import './admin.css'
 
 type Aba = 'geral' | 'caixa' | 'acoes' | 'radar' | 'politica' | 'travas' | 'consumo' | 'mapa' | 'representantes' | 'entregas'
@@ -101,7 +102,7 @@ export function Admin({ api }: { api: AdminApi }) {
   }
   if (carregando) return <div className="ad-solo"><p role="status" className="ad-mute">Abrindo o painel…</p></div>
   if (!email) return <Entrada api={api} aviso={aviso} info={info} onEntrou={setEmail} />
-  return <Painel api={api} email={email} onSair={() => { api.sair(); setEmail(null); setAviso('') }} />
+  return <PainelDoAdmin api={api} email={email} onSair={() => { api.sair(); setEmail(null); setAviso('') }} />
 }
 
 /** Campo de senha com o olho que mostra/oculta o que foi digitado. A senha nunca é guardada nem registrada. */
@@ -204,13 +205,15 @@ function Entrada({ api, aviso, info: infoInicial = '', onEntrou }: { api: AdminA
   )
 }
 
-function Painel({ api, email, onSair }: { api: AdminApi; email: string; onSair: () => void }) {
+/** No app do celular (perfis, 13/12/2026): `noApp.topo` no alto e a barra de baixo no lugar do menu da esquerda. */
+export function PainelDoAdmin({ api, email, onSair, noApp }: { api: AdminApi; email: string; onSair: () => void; noApp?: { topo: ReactNode } }) {
   const [aba, setAba] = useState<Aba>('geral')
   const [recolhido, setRecolhido] = useState(lerRecolhido)
   const alternarMenu = () => { const novo = !recolhido; setRecolhido(novo); guardarRecolhido(novo) }
   return (
-    <div className="ad">
-      <aside className={`ad-lateral ${recolhido ? 'ad-lateral--recolhida' : ''}`}>
+    <div className={`ad ${noApp ? 'ad--app' : ''}`}>
+      {noApp && <MenuDeBaixo rotulo="Menu do administrador" itens={MENU} principais={['geral', 'acoes', 'representantes']} aba={aba} onAba={setAba} />}
+      {!noApp && <aside className={`ad-lateral ${recolhido ? 'ad-lateral--recolhida' : ''}`}>
         <div className="ad-marca">
           <Monograma fundo="escuro" largura={40} altura={22} />
           {!recolhido && <NomeAtlas fundo="escuro" largura={96} altura={14} />}
@@ -231,8 +234,9 @@ function Painel({ api, email, onSair }: { api: AdminApi; email: string; onSair: 
           {!recolhido && <span>{email}</span>}
           <button type="button" className="ad-link" aria-label="Sair" title="Sair" onClick={onSair}>{recolhido ? <Icone nome="x" tamanho={18} /> : 'Sair'}</button>
         </div>
-      </aside>
+      </aside>}
       <main className="ad-main">
+        {noApp?.topo}
         {aba === 'geral' && <VisaoGeral api={api} />}
         {aba === 'caixa' && <FluxoCaixa api={api} />}
         {aba === 'acoes' && <Acoes api={api} />}

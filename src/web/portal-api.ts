@@ -60,6 +60,9 @@ export interface PortalApi {
   pedirCodigoLogin(email: string): Promise<Resp>
   entrar(email: string, codigo: string): Promise<Resp>
   eu(): Promise<Resp<{ perfil: PerfilPortal }>>
+  /** Perfis no app (13/12/2026): chamada autenticada com o mesmo login (renova sozinha). Os painéis do representante e do
+   *  administrador usam isto dentro do app, em vez de um login próprio. */
+  postar?<T extends object>(rota: string, corpo?: object): Promise<Resp<T>>
   /** Luiz, 11/12/2026: guarda a cidade de quem ainda não tinha (o servidor nunca troca a que já existe). */
   guardarCidade?(cidade: string, uf: string, pais: string): Promise<Resp<object>>
   conta(): Promise<Resp<{ conta: ContaPortal }>>
@@ -205,6 +208,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
   }
   return {
     logado: () => token !== '' || longa !== null,
+    postar: (rota, corpo = {}) => servidor(rota, corpo),
     async pedirCodigoLogin(email) {
       const e = email.trim().toLowerCase()
       if (!EMAIL_RE.test(e)) return { ok: false, mensagem: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.' }

@@ -464,3 +464,25 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-validade > b { font: 600 11px 'Geist Mono', monospace; letter-spacing: .12em; color: var(--lime-txt, var(--lime)); }
 .cel-validade > span { font-size: 14px; line-height: 1.5; color: var(--text); }
 .cel-noar { border-color: var(--lime); }
+
+/* Perfis no app (Luiz, 13/12/2026): escolher como entrar e trocar pelo topo. */
+.pf-lista { display: flex; flex-direction: column; gap: 10px; }
+.pf-perfil { width: 100%; border-radius: 18px; }
+.pf-perfil--on { border-color: var(--lime); background: var(--soft); }
+.pf-bola { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.pf-cor--cliente { background: #2A3A12; color: #C6F135; }
+.pf-cor--rep { background: #1d2c40; color: #6aa9ff; }
+.pf-cor--admin { background: #2c2440; color: #b48cff; }
+.pf-chave { all: unset; display: flex; align-items: center; gap: 12px; color: var(--mute); font-size: 14px; cursor: pointer; padding: 4px 0; }
+.pf-chave:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; border-radius: 8px; }
+.pf-chave__trilho { width: 42px; height: 26px; border-radius: 13px; background: var(--cardB); position: relative; flex: none; transition: background .15s; }
+.pf-chave__trilho::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--mute2); transition: left .15s, background .15s; }
+.pf-chave__trilho--on { background: var(--lime); }
+.pf-chave__trilho--on::after { left: 19px; background: #141619; }
+.pf-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid #3A3F46; background: transparent; color: #EDEFEA; font: 600 13px 'Geist', system-ui, sans-serif; cursor: pointer; }
+.pf-chip svg { transform: rotate(-90deg); }
+.pf-ponto { width: 8px; height: 8px; border-radius: 50%; }
+.pf-ponto.pf-cor--cliente { background: #C6F135; } .pf-ponto.pf-cor--rep { background: #6aa9ff; } .pf-ponto.pf-cor--admin { background: #b48cff; }
+.pf-sair { all: unset; align-self: center; color: var(--mute); font-size: 14px; padding: 8px; cursor: pointer; }
+.pf-topo { display: flex; align-items: center; gap: 10px; }
+.pf-outro { margin-left: auto; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #3A3F46; background: transparent; color: #EDEFEA; font: 600 13px 'Geist', system-ui, sans-serif; cursor: pointer; }

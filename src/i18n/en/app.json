@@ -6154,5 +6154,18 @@
 "Liberar o Atlas no meu GitHub": "Allow Atlas in my GitHub",
 "Esta obra está pausada.": "This project is paused.",
 "Pausada, ela não anda nem aqui nem na nuvem.": "While paused, it does not move here or in the cloud.",
-"Deixar pausada": "Leave it paused"
+"Deixar pausada": "Leave it paused",
+"Minhas obras e meus sistemas": "My projects and my systems",
+"Meus clientes, agenda e recebimentos": "My clients, schedule and earnings",
+"Painel do Atlas inteiro": "The whole Atlas dashboard",
+"Ver o painel de um representante, só para consulta": "See a representative's dashboard, view only",
+"Como você quer entrar?": "How do you want to sign in?",
+"O seu e-mail tem {0} perfis. Você troca quando quiser, tocando no seu perfil no alto da tela.": "Your email has {0} profiles. Switch any time by tapping your profile at the top of the screen.",
+"Perfis": "Profiles",
+"Da próxima vez, entrar direto no último que usei": "Next time, go straight to the last one I used",
+"Trocar de perfil (agora: {0})": "Switch profile (now: {0})",
+"Entrar como": "Sign in as",
+"Sair deste celular": "Sign out of this phone",
+"Representante": "Representative",
+"Administrador": "Administrator"
 }

@@ -1,0 +1,52 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protótipo — Perfis no aplicativo (cliente, representante, administrador)</title>
+<style>
+:root{--bg:#141619;--card:#1E2125;--in:#16181B;--b:#2C3036;--b2:#3A3F46;--lime:#C6F135;--soft:#2A3A12;--t:#EDEFEA;--m:#8E968C;--av:#FFB86B;--az:#6aa9ff;--rx:#b48cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 Geist,system-ui,sans-serif}
+.tela{min-height:100vh;display:flex;flex-direction:column;padding:18px 16px 90px;gap:14px}
+.mono{font:500 11px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--m)}
+h1{margin:0;font-size:26px;line-height:1.15}h2{margin:0;font-size:19px}
+.sub{color:var(--m);font-size:14px}
+.perfil{display:flex;align-items:center;gap:14px;border:1px solid var(--b2);border-radius:18px;padding:16px;background:var(--card)}
+.perfil.on{border-color:var(--lime);background:var(--soft)}
+.bola{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:none}
+.perfil b{font-size:17px;display:block}.perfil span.s{color:var(--m);font-size:13px}
+.seta{margin-left:auto;color:var(--m)}
+.chave{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--m)}.ch{width:40px;height:24px;border-radius:12px;background:var(--lime);position:relative;flex:none}.ch:after{content:'';position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#111}
+.topo{display:flex;align-items:center;gap:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--b2);font-weight:600;font-size:13px}
+.chip i{width:8px;height:8px;border-radius:50%}
+.esp{flex:1}
+.av{width:34px;height:34px;border-radius:50%;background:#2a2d33;display:grid;place-items:center;font-weight:700;font-size:13px}
+.card{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kpi{background:var(--card);border:1px solid var(--b);border-radius:14px;padding:12px}.kpi b{display:block;font-size:22px;font-family:ui-monospace,monospace}.kpi span{color:var(--m);font-size:12px}
+.lin{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--b)}.lin:first-of-type{border-top:0}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#0f1113;border-top:1px solid var(--b);display:flex;justify-content:space-around;padding:8px 4px 18px}
+.nav span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--m);min-width:64px}.nav span.on{color:var(--lime)}.nav svg{width:22px;height:22px}
+.fundo{position:fixed;inset:0;background:#000a}
+.folha{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--b2);border-radius:22px 22px 0 0;padding:14px 16px 26px;display:flex;flex-direction:column;gap:12px}
+.puxa{width:40px;height:4px;border-radius:2px;background:var(--b2);margin:0 auto}
+.btn{height:48px;border-radius:14px;border:1px solid var(--b2);display:flex;align-items:center;justify-content:center;font-weight:600}
+.btn.lime{background:var(--lime);color:#111;border-color:var(--lime)}
+.obra{display:flex;align-items:center;gap:12px}.obra .q{width:44px;height:44px;border-radius:12px;background:#2a2d33}
+.barra{height:6px;border-radius:3px;background:#2a2d33;overflow:hidden}.barra i{display:block;height:100%;background:var(--lime)}
+</style></head><body><div id="r"></div>
+<script>
+const q=new URLSearchParams(location.search),t=q.get('t')||'escolher'
+const S=(p,c='currentColor')=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`
+const I={obra:'<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',brilho:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',pess:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c1.9.7 3.1 2.6 3.5 5.4"/>',cal:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',alvo:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',casa:'<path d="M4 11l8-7 8 7v9H4z"/>',raio:'<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',graf:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',mais:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',chev:'<path d="M9 6l6 6-6 6"/>',baixo:'<path d="M6 9l6 6 6-6"/>',esc:'<path d="M12 3 4.5 6v6c0 4.4 3.2 7.9 7.5 9 4.3-1.1 7.5-4.6 7.5-9V6z"/>'}
+const P={cliente:['Cliente','Minhas obras e meus sistemas','var(--lime)',I.obra],rep:['Representante','Meus clientes, agenda e recebimentos','var(--az)',I.pess],admin:['Administrador','Painel do Atlas inteiro','var(--rx)',I.esc]}
+const chip=k=>`<span class="chip"><i style="background:${P[k][2]}"></i>${P[k][0]}${S(I.baixo).replace(/22/g,'14')}</span>`
+const topo=k=>`<div class="topo">${chip(k)}<span class="esp"></span><span class="av">LF</span></div>`
+const nav=(itens,on)=>`<div class="nav">${itens.map(([n,i],x)=>`<span class="${x===on?'on':''}">${S(i)}${n}</span>`).join('')}</div>`
+const perfil=(k,on)=>`<div class="perfil ${on?'on':''}"><span class="bola" style="background:color-mix(in srgb,${P[k][2]} 18%,transparent);color:${P[k][2]}">${S(P[k][3])}</span><span><b>${P[k][0]}</b><span class="s">${P[k][1]}</span></span><span class="seta">${S(I.chev)}</span></div>`
+let h=''
+if(t==='escolher') h=`<div class="tela"><span class="mono">Atlas</span><h1>Olá, Luiz.<br>Como você quer entrar?</h1><span class="sub">O seu e-mail tem 3 perfis. Você troca quando quiser, tocando no seu perfil no topo.</span>${perfil('cliente')}${perfil('rep')}${perfil('admin')}<div class="chave"><span class="ch"></span>Da próxima vez, entrar direto no último que usei</div></div>`
+if(t==='rep2') h=`<div class="tela"><span class="mono">Atlas</span><h1>Olá, Marina.<br>Como você quer entrar?</h1><span class="sub">O seu e-mail é de representante e também de cliente.</span>${perfil('rep')}${perfil('cliente')}<div class="chave"><span class="ch"></span>Da próxima vez, entrar direto no último que usei</div></div>`
+if(t==='cliente') h=`<div class="tela">${topo('cliente')}<h1>Suas obras</h1>${[['Barbearia do Zé','Construindo · etapa 3 de 6',55],['Agenda da Clínica','No ar',100]].map(([a,b,p])=>`<div class="card"><div class="obra"><span class="q"></span><span><b>${a}</b><br><span class="sub">${b}</span></span></div><div class="barra"><i style="width:${p}%"></i></div></div>`).join('')}</div>${nav([['Obras',I.obra],['Nova obra',I.mic],['Claude',I.brilho],['Conta',I.pess]],0)}`
+if(t==='rep') h=`<div class="tela">${topo('rep')}<h1>Olá, Marina</h1><div class="kpis"><div class="kpi"><span>Clientes na carteira</span><b>12</b></div><div class="kpi"><span>Você recebe este mês</span><b>R$ 640</b></div></div><div class="card"><span class="mono">Hoje</span><div class="lin"><span class="dot" style="background:var(--az)"></span><span><b>15h00 · Juliana +1</b><br><span class="sub">Conversa por vídeo · 2 de 3</span></span></div><div class="lin"><span class="dot" style="background:var(--av)"></span><span><b>Paulo Mendes</b><br><span class="sub">Falar de novo hoje</span></span></div></div></div>${nav([['Início',I.casa],['Agenda',I.cal],['Clientes',I.alvo],['Mais',I.mais]],0)}`
+if(t==='admin') h=`<div class="tela">${topo('admin')}<h1>Visão geral</h1><div class="kpis"><div class="kpi"><span>Clientes ativos</span><b>148</b></div><div class="kpi"><span>Receita por mês</span><b>R$ 41,2 mil</b></div><div class="kpi"><span>Ativações no mês</span><b>23</b></div><div class="kpi"><span>Travados</span><b style="color:var(--av)">3</b></div></div><div class="card"><span class="mono">Precisa de você</span><div class="lin"><span class="dot" style="background:var(--av)"></span><span><b>3 clientes parados há 2 dias</b><br><span class="sub">Toque para ver quem</span></span></div><div class="lin"><span class="dot" style="background:var(--rx)"></span><span><b>1 venda sem representante</b><br><span class="sub">Código digitado na compra</span></span></div></div></div>${nav([['Geral',I.graf],['Ações',I.raio],['Representantes',I.pess],['Mais',I.mais]],0)}`
+if(t==='trocar') h=`<div class="tela">${topo('cliente')}<h1>Suas obras</h1></div>${nav([['Obras',I.obra],['Nova obra',I.mic],['Claude',I.brilho],['Conta',I.pess]],0)}<div class="fundo"></div><div class="folha"><span class="puxa"></span><h2>Entrar como</h2>${perfil('cliente',1)}${perfil('rep')}${perfil('admin')}<span class="sub" style="text-align:center">luizfsap@gmail.com · Sair</span></div>`
+document.getElementById('r').innerHTML=h
+</script></body></html>
