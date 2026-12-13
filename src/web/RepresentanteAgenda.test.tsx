@@ -303,3 +303,60 @@ describe('menu do representante recolhível', () => {
     expect(within(screen.getByRole('navigation', { name: 'Menu do representante' })).queryByText('Agenda')).toBeNull()
   })
 })
+
+// Luiz, 13/12/2026 (12h48): tocar num horário livre abre uma gaveta, como no Google Agenda: marcar uma reunião ou travar com um motivo.
+describe('gaveta do horário', () => {
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
+  const abrirDez = async () => {
+    await userEvent.click(screen.getAllByRole('button', { name: /^Livre: .* 10h00$/ })[0])
+    return screen.findByRole('dialog', { name: 'Este horário' })
+  }
+
+  it('marca reunião com alguém da carteira e dá a mensagem pronta do WhatsApp', async () => {
+    await entrar()
+    const g = await abrirDez()
+    expect(within(g).getByRole('heading')).toHaveTextContent('10h00')
+    expect(within(g).getByRole('tab', { name: 'Marcar reunião', selected: true })).toBeInTheDocument()
+    await userEvent.type(within(g).getByLabelText('Com quem?'), 'diego')
+    await userEvent.click(await within(g).findByRole('button', { name: /Diego Faria/ }))
+    await userEvent.click(within(g).getByRole('button', { name: 'Marcar a reunião' }))
+    expect(await within(g).findByRole('status')).toHaveTextContent('Reunião marcada com Diego.')
+    expect(within(g).getByRole('link', { name: 'Avisar Diego no WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/'))
+    await userEvent.click(within(g).getByRole('button', { name: 'Fechar' }))
+    expect(await screen.findByRole('button', { name: /10h00 · Diego/ })).toBeInTheDocument()
+  })
+
+  it('marca reunião com alguém novo (nome e WhatsApp, sem microfone)', async () => {
+    await entrar()
+    const g = await abrirDez()
+    await userEvent.type(within(g).getByLabelText('Com quem?'), 'Rita Gomes')
+    await userEvent.click(within(g).getByRole('button', { name: 'Alguém novo: Rita Gomes' }))
+    const zap = within(g).getByLabelText('WhatsApp (opcional)')
+    expect(within(g).queryByRole('button', { name: /Falar|microfone/i })).toBeNull()
+    await userEvent.type(zap, '31977776666')
+    await userEvent.click(within(g).getByRole('button', { name: 'Marcar a reunião' }))
+    expect(await within(g).findByRole('status')).toHaveTextContent('Reunião marcada com Rita.')
+  })
+
+  it('trava com um motivo: o motivo aparece no horário e no "Destravar?"', async () => {
+    await entrar()
+    const g = await abrirDez()
+    await userEvent.click(within(g).getByRole('tab', { name: 'Travar' }))
+    await userEvent.click(within(g).getByRole('button', { name: 'Almoço', pressed: false }))
+    expect(within(g).getByLabelText('Motivo (só você vê)')).toHaveValue('Almoço')
+    expect(within(g).getByLabelText('Até')).toHaveValue('11:00')
+    await userEvent.click(within(g).getByRole('button', { name: 'Travar este horário' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Este horário' })).toBeNull())
+    const cel = await screen.findByRole('button', { name: /^Travado: .* 10h00 \(Almoço\)\. Destravar$/ })
+    expect(cel).toHaveTextContent('Almoço')
+    await userEvent.click(cel)
+    expect(screen.getByRole('alertdialog', { name: 'Destravar?' })).toHaveTextContent('Almoço')
+  })
+
+  it('no modo travar, tocar no horário escolhe (não abre a gaveta)', async () => {
+    await entrar()
+    await userEvent.click(screen.getByRole('button', { name: 'Travar', pressed: false }))
+    await userEvent.click(screen.getAllByRole('button', { name: /^Travar .* 10h00$/ })[0])
+    expect(screen.queryByRole('dialog', { name: 'Este horário' })).toBeNull()
+  })
+})

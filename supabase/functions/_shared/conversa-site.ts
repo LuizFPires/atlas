@@ -201,6 +201,8 @@ export async function lembrarConversas(d: DepsConversa) {
 /** Avisos ao cliente quando o REPRESENTANTE mexe (passou, trocou de horário, ninguém livre). Ligado em DepsAgenda.avisarConversa. */
 export function avisosDoRepresentante(d: DepsConversa): (tipo: AvisoConversa, c: ConversaMarcada, r: Representante | null) => Promise<void> {
   return async (tipo, c, r) => {
+    // Reunião marcada pelo próprio representante, com alguém sem e-mail: quem avisa é ele (WhatsApp).
+    if (!c.email) return
     // O token não é guardado: o cliente recebe um link novo, que passa a valer no lugar do antigo.
     const token = (d.novoToken ?? tokenAleatorio)()
     await d.store.atualizarConversa(c.id, { token_hash: await hashToken(token), lembrete_1d_em: null, lembrete_1h_em: null })

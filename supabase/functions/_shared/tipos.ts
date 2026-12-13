@@ -60,7 +60,8 @@ export interface Representante {
 export interface MetasRep { receita: number | null; clientes: number | null; reunioes: number | null }
 export interface HorariosRep { dias: number[]; inicio: string; fim: string; pausas?: Array<{ das: string; ate: string }> }
 /** M92: horário travado pelo representante (nunca é oferecido). */
-export interface TravaRep { id: string; representante_id: string; inicio: Date; fim: Date; criado_em: Date }
+/** Luiz, 13/12/2026 (12h48): o motivo é dele (almoço, treino, médico…), até 60 letras; o site nunca mostra. */
+export interface TravaRep { id: string; representante_id: string; inicio: Date; fim: Date; criado_em: Date; motivo?: string | null }
 /** M92/M93: o que o cliente contou antes da conversa (tudo opcional). */
 export interface ResumoConversa { negocio?: string; quer?: string; hoje?: string; quem_usa?: string; nao_pode_faltar?: string }
 export type SituacaoConversa = 'marcada' | 'cancelada' | 'sem_representante'

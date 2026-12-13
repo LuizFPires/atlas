@@ -4,7 +4,7 @@
 import { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO } from './admin-api'
 import { configPortal, type ConfigPortal } from './portal-api'
 import type { Atividade, Contato, EtapaNegocio, Negocio, SituacaoContato, TipoAtividade } from './representante-crm'
-import type { AgendaRep, ConversaRep, DetalheConversa, HorarioLivre, HorariosRep, JanelaAgenda, PedidoTrava, RespostaTrava } from './representante-agenda'
+import type { AgendaRep, ConversaRep, DetalheConversa, HorarioLivre, HorariosRep, JanelaAgenda, PedidoReuniao, PedidoTrava, RespostaTrava } from './representante-agenda'
 import { semMensagem } from './sem-mensagem'
 
 export { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO }
@@ -54,6 +54,7 @@ export interface RepresentanteApi {
   disponivel(ligado: boolean): Promise<Resp<{ disponivel_ate: string | null }>>
   travar(p: PedidoTrava): Promise<Resp<RespostaTrava>>
   destravar(id: string): Promise<Resp>
+  marcar(p: PedidoReuniao): Promise<Resp<{ conversa: ConversaRep; mensagem_whatsapp: string }>>
   conversa(id: string): Promise<Resp<DetalheConversa>>
   naoConsigo(id: string): Promise<Resp<{ para: string | null }>>
   trocarHorario(id: string, inicio: string): Promise<Resp<{ conversa: ConversaRep }>>
@@ -174,6 +175,7 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
     disponivel: (ligado) => servidor<{ disponivel_ate: string | null }>('/representante/agenda/disponivel', { ligado }),
     travar: (p) => servidor<RespostaTrava>('/representante/agenda/travar', p) as Promise<Resp<RespostaTrava>>,
     destravar: (id) => servidor('/representante/agenda/destravar', { id }),
+    marcar: (p) => servidor<{ conversa: ConversaRep; mensagem_whatsapp: string }>('/representante/agenda/marcar', p) as Promise<Resp<{ conversa: ConversaRep; mensagem_whatsapp: string }>>,
     conversa: (id) => servidor<DetalheConversa>('/representante/agenda/conversa', { id }),
     naoConsigo: (id) => servidor<{ para: string | null }>('/representante/agenda/nao-consigo', { id }),
     trocarHorario: (id, inicio) => servidor<{ conversa: ConversaRep }>('/representante/agenda/trocar', { id, inicio }),

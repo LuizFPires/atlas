@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react'
 import { Icone } from '../ui'
 import type { RepresentanteApi } from './representante-api'
+import { GavetaHorario } from './RepresentanteAgendaGaveta'
 import { DIAS_CURTOS, diaDaSemana, diaMes, diasPorExtenso, horaBonita, horaParaHHMM, mesLongo, segundaDe, somarDias, type AgendaRep, type DiaAgenda, type ItemAgenda, type PedidoTrava } from './representante-agenda'
 
 export type Vista = 'dia' | 'semana' | 'mes'
@@ -69,6 +70,7 @@ export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, o
   const [escolhidos, setEscolhidos] = useState<Set<string>>(new Set())
   const [indo, setIndo] = useState(false)
   const [destravar, setDestravar] = useState<{ id: string; texto: string } | null>(null)
+  const [gaveta, setGaveta] = useState<{ item: ItemAgenda; dia: DiaAgenda } | null>(null)
   const arrasto = useRef<{ marcar: boolean } | null>(null)
 
   useEffect(() => {
@@ -136,7 +138,7 @@ export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, o
     const t = ag?.travas.find((x) => x.id === it.trava_id)
     if (!t) return
     const texto = t.das !== '0h00' || t.ate_hora !== '0h00' ? `${diaMes(t.de)}, das ${t.das} às ${t.ate_hora}` : t.de === t.ate ? `${NOMES_DIA[diaDaSemana(d.dia)]}, ${diaMes(t.de)}, o dia inteiro` : `de ${diaMes(t.de)} a ${diaMes(t.ate)}`
-    setDestravar({ id: t.id, texto })
+    setDestravar({ id: t.id, texto: t.motivo ? `${texto}, ${t.motivo}` : texto })
   }
   const confirmarDestravar = async () => {
     if (!destravar) return
@@ -210,7 +212,7 @@ export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, o
       {ag && foco && vista !== 'mes' && (
         <Grade dias={naVista} hoje={hoje} agora={ag.agora ?? null} travando={travando} escolhidos={escolhidos} podeMexer={podeMexer}
           onSlot={noInicio} onMover={noMovimento} onFim={fimArrasto} onTeclaSlot={(i) => alternar(i)} onDia={alternarDia}
-          onConversa={onAbrirConversa} onTravado={pedirDestravar} />
+          onConversa={onAbrirConversa} onTravado={pedirDestravar} onLivre={(item, dia) => setGaveta({ item, dia })} />
       )}
       {ag && foco && vista === 'mes' && (
         <Mes dias={dias} foco={foco} hoje={hoje} travando={travando} escolhidos={escolhidos} onDia={(d) => { if (travando) alternarDia(d); else { setFoco(d.dia); setVista('dia') } }} />
@@ -235,6 +237,10 @@ export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, o
       )}
       {podeMexer && !travando && <button type="button" className="gr-fab" aria-label="Travar horários" onClick={() => setTravando(true)}><Icone nome="cadeado" tamanho={22} /></button>}
 
+      {gaveta && ag && (
+        <GavetaHorario api={api} item={gaveta.item} dia={gaveta.dia} fimDoDia={ag.horarios.fim}
+          onFechar={(mudou, msg) => { setGaveta(null); if (msg) setAviso(msg); if (mudou) setVersao((v) => v + 1) }} />
+      )}
       {destravar && (
         <div role="alertdialog" aria-label="Destravar?" className="ad-card ad-rep-confirma gr-confirma">
           <b>Destravar?</b>
@@ -249,10 +255,10 @@ export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, o
   )
 }
 
-function Grade({ dias, hoje, agora, travando, escolhidos, podeMexer, onSlot, onMover, onFim, onTeclaSlot, onDia, onConversa, onTravado }: {
+function Grade({ dias, hoje, agora, travando, escolhidos, podeMexer, onSlot, onMover, onFim, onTeclaSlot, onDia, onConversa, onTravado, onLivre }: {
   dias: DiaAgenda[]; hoje: string | null; agora: string | null; travando: boolean; escolhidos: Set<string>; podeMexer: boolean
   onSlot: (e: PE<HTMLElement>, inicio: string) => void; onMover: (e: PE<HTMLElement>) => void; onFim: () => void; onTeclaSlot: (inicio: string) => void
-  onDia: (d: DiaAgenda) => void; onConversa: (id: string) => void; onTravado: (it: ItemAgenda, d: DiaAgenda) => void
+  onDia: (d: DiaAgenda) => void; onConversa: (id: string) => void; onTravado: (it: ItemAgenda, d: DiaAgenda) => void; onLivre: (it: ItemAgenda, d: DiaAgenda) => void
 }) {
   // As linhas são as horas que aparecem em algum dia da vista (horário de atendimento e conversas).
   const horas = [...new Set(dias.flatMap((d) => d.itens.map((i) => i.hora)))].sort((a, b) => minutosDe(a) - minutosDe(b))
@@ -269,15 +275,15 @@ function Grade({ dias, hoje, agora, travando, escolhidos, podeMexer, onSlot, onM
       })}
       {horas.map((h) => (
         <Linha key={h} hora={h} dias={dias} hoje={hoje} agoraMin={agoraMin} travando={travando} escolhidos={escolhidos} podeMexer={podeMexer}
-          onSlot={onSlot} onTeclaSlot={onTeclaSlot} onConversa={onConversa} onTravado={onTravado} />
+          onSlot={onSlot} onTeclaSlot={onTeclaSlot} onConversa={onConversa} onTravado={onTravado} onLivre={onLivre} />
       ))}
     </div>
   )
 }
 
-function Linha({ hora, dias, hoje, agoraMin, travando, escolhidos, podeMexer, onSlot, onTeclaSlot, onConversa, onTravado }: {
+function Linha({ hora, dias, hoje, agoraMin, travando, escolhidos, podeMexer, onSlot, onTeclaSlot, onConversa, onTravado, onLivre }: {
   hora: string; dias: DiaAgenda[]; hoje: string | null; agoraMin: number | null; travando: boolean; escolhidos: Set<string>; podeMexer: boolean
-  onSlot: (e: PE<HTMLElement>, inicio: string) => void; onTeclaSlot: (inicio: string) => void; onConversa: (id: string) => void; onTravado: (it: ItemAgenda, d: DiaAgenda) => void
+  onSlot: (e: PE<HTMLElement>, inicio: string) => void; onTeclaSlot: (inicio: string) => void; onConversa: (id: string) => void; onTravado: (it: ItemAgenda, d: DiaAgenda) => void; onLivre: (it: ItemAgenda, d: DiaAgenda) => void
 }) {
   const m = minutosDe(hora)
   return (
@@ -304,8 +310,8 @@ function Linha({ hora, dias, hoje, agoraMin, travando, escolhidos, podeMexer, on
           return (
             <div key={d.dia} className="gr-cel">
               {podeMexer && !travando
-                ? <button type="button" className="gr-trav" aria-label={`Travado: ${rot}. Destravar`} onClick={() => onTravado(it, d)}><Icone nome="cadeado" tamanho={12} /> travado</button>
-                : <span className="gr-trav"><Icone nome="cadeado" tamanho={12} /> travado</span>}
+                ? <button type="button" className="gr-trav" aria-label={`Travado: ${rot}${it.motivo ? ` (${it.motivo})` : ''}. Destravar`} onClick={() => onTravado(it, d)}><Icone nome="cadeado" tamanho={12} /> {it.motivo || 'travado'}</button>
+                : <span className="gr-trav"><Icone nome="cadeado" tamanho={12} /> {it.motivo || 'travado'}</span>}
               {linhaAgora}
             </div>
           )
@@ -316,7 +322,9 @@ function Linha({ hora, dias, hoje, agoraMin, travando, escolhidos, podeMexer, on
           <div key={d.dia} className="gr-cel">
             {travando
               ? <button type="button" data-slot={it.inicio} aria-label={`Travar ${rot}`} aria-pressed={sel} className={`gr-livre${sel ? ' gr-sel' : ''}`} onPointerDown={(e) => onSlot(e, it.inicio)} onClick={(e) => { if (e.detail === 0) onTeclaSlot(it.inicio) }}>{sel ? `${hora} · travar` : ''}</button>
-              : <span className="gr-livre" aria-label={`Livre: ${rot}`} />}
+              : podeMexer
+                ? <button type="button" className="gr-livre gr-livre--toca" aria-label={`Livre: ${rot}`} onClick={() => onLivre(it, d)}><span className="gr-mais" aria-hidden="true">+</span></button>
+                : <span className="gr-livre" aria-label={`Livre: ${rot}`} />}
             {linhaAgora}
           </div>
         )

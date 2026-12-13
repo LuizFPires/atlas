@@ -147,7 +147,7 @@ const conversaParaFora = (c: ConversaMarcada) => ({
   id: c.id, inicio: c.inicio.toISOString(), dia: diaDe(c.inicio), hora: horaDe(c.inicio), semana_dia: DIAS_SEMANA[semanaDia(diaDe(c.inicio))],
   nome: c.nome, email: c.email, whatsapp: c.whatsapp, cidade: c.cidade, uf: c.uf, resumo: c.resumo, negocio_id: c.negocio_id,
 })
-const travaParaFora = (t: TravaRep) => ({ id: t.id, inicio: t.inicio.toISOString(), fim: t.fim.toISOString(), de: diaDe(t.inicio), ate: diaDe(new Date(t.fim.getTime() - 1)), das: horaDe(t.inicio), ate_hora: horaDe(t.fim) })
+const travaParaFora = (t: TravaRep) => ({ id: t.id, motivo: t.motivo ?? null, inicio: t.inicio.toISOString(), fim: t.fim.toISOString(), de: diaDe(t.inicio), ate: diaDe(new Date(t.fim.getTime() - 1)), das: horaDe(t.inicio), ate_hora: horaDe(t.fim) })
 
 /** A agenda de quem entrou: horários, "disponível agora", travas futuras, próximas conversas e a semana pedida (padrão: esta). */
 export async function verAgenda(d: DepsAgenda, jwt: string, p: { semana?: unknown; de?: unknown; dias?: unknown } = {}) {
@@ -171,7 +171,7 @@ export async function verAgenda(d: DepsAgenda, jwt: string, p: { semana?: unknow
       const tr = travado(ini, todasTravas)
       return juntas.length
         ? { inicio: ini.toISOString(), hora: horaDe(ini), tipo: 'marcada' as const, nome: juntas[0].nome, conversa_id: juntas[0].id, pessoas: juntas.length, vagas: CAPACIDADE }
-        : tr ? { inicio: ini.toISOString(), hora: horaDe(ini), tipo: 'travado' as const, trava_id: tr.id } : { inicio: ini.toISOString(), hora: horaDe(ini), tipo: ini.getTime() < agora.getTime() ? ('passou' as const) : ('livre' as const) }
+        : tr ? { inicio: ini.toISOString(), hora: horaDe(ini), tipo: 'travado' as const, trava_id: tr.id, motivo: tr.motivo ?? null } : { inicio: ini.toISOString(), hora: horaDe(ini), tipo: ini.getTime() < agora.getTime() ? ('passou' as const) : ('livre' as const) }
     })
     const diaInteiro = slots.length > 0 && slots.every((s) => travado(s, todasTravas))
     return { dia, semana_dia: DIAS_SEMANA[semanaDia(dia)], atende: slots.length > 0, dia_inteiro_travado: diaInteiro, itens }
@@ -243,7 +243,7 @@ export async function ficarDisponivel(d: DepsAgenda, jwt: string, p: { ligado?: 
  * Com conversa marcada no período e sem decisão, devolve as conversas para o representante escolher:
  * "manter" (atende essas e trava o resto) ou "passar" (vão para o próximo da vez, no mesmo horário, com aviso ao cliente).
  */
-export async function travar(d: DepsAgenda, jwt: string, p: { de?: unknown; ate?: unknown; das?: unknown; ate_hora?: unknown; conflitos?: unknown }) {
+export async function travar(d: DepsAgenda, jwt: string, p: { de?: unknown; ate?: unknown; das?: unknown; ate_hora?: unknown; conflitos?: unknown; motivo?: unknown }) {
   const r = await representanteLogado(d, jwt)
   podeEscrever(r)
   const de = typeof p.de === 'string' && dataValida(p.de) ? p.de : ''
@@ -270,7 +270,7 @@ export async function travar(d: DepsAgenda, jwt: string, p: { de?: unknown; ate?
   if (escolha === 'passar') {
     for (const c of marcadas) { const { para } = await passarAdiante(d, c, r); passadas.push({ id: c.id, para: para ? para.nome.split(' ')[0] : null }) }
   }
-  const t = await d.store.criarTravaRep({ representante_id: r.id, inicio, fim, criado_em: agora })
+  const t = await d.store.criarTravaRep({ representante_id: r.id, inicio, fim, criado_em: agora, motivo: texto(p.motivo, 60) || null })
   return { trava: travaParaFora(t), mantidas: escolha === 'manter' ? marcadas.length : 0, passadas }
 }
 
@@ -337,6 +337,48 @@ export async function meusLivres(d: DepsAgenda, jwt: string) {
   const ate = somarDias(de, 13)
   const cs = await d.store.conversasEntre(meiaNoite(de), meiaNoite(somarDias(ate, 1)))
   return { livres: livresDoRep(r, de, ate, await d.store.travasDoRep(r.id), cs, agora).map((s) => ({ inicio: s.toISOString(), dia: diaDe(s), semana_dia: DIAS_SEMANA[semanaDia(diaDe(s))], hora: horaDe(s) })) }
+}
+
+const ABERTAS: readonly string[] = ['novo', 'conversa_marcada', 'conversando', 'proposta', 'negociacao']
+
+/**
+ * Luiz, 13/12/2026 (12h48): o representante marca uma reunião tocando num horário dele (alguém da carteira ou alguém novo).
+ * Vira conversa marcada dele (conta na vaga do horário) e o negócio aberto do contato anda para "Conversa marcada".
+ * Quem avisa a pessoa é ele (mensagem pronta do WhatsApp): o Atlas não manda e-mail de confirmação nem lembrete.
+ */
+export async function marcarPeloRepresentante(d: DepsAgenda, jwt: string, p: { inicio?: unknown; contato_id?: unknown; nome?: unknown; whatsapp?: unknown }) {
+  const r = await representanteLogado(d, jwt)
+  podeEscrever(r)
+  const agora = d.agora()
+  const inicio = typeof p.inicio === 'string' ? new Date(p.inicio) : null
+  if (!inicio || Number.isNaN(inicio.getTime()) || inicio <= agora) throw new ErroRegra('horario_invalido', 'Escolha um horário que ainda não passou.')
+  const dia = diaDe(inicio)
+  if (!slotsDoDia(r.horarios ?? HORARIOS_PADRAO, dia).some((s) => s.getTime() === inicio.getTime())) throw new ErroRegra('horario_invalido', 'Esse horário está fora do seu horário de atendimento. Mude em “Meus horários”.')
+  const minhas = (await d.store.conversasEntre(meiaNoite(dia), meiaNoite(somarDias(dia, 1)))).filter((c) => c.representante_id === r.id)
+  if (travado(inicio, await d.store.travasDoRep(r.id)) || lotado(inicio, minhas)) throw new ErroRegra('horario_ocupado', 'Esse horário não está livre na sua agenda. Escolha outro.', 409)
+  let contato
+  if (typeof p.contato_id === 'string' && p.contato_id) {
+    contato = (await d.store.contatosDoRep(r.id)).find((c) => c.id === p.contato_id)
+    if (!contato) throw new ErroRegra('contato_nao_encontrado', 'Não achei esse contato na sua carteira.', 404)
+  } else {
+    const nome = texto(p.nome, 120)
+    if (nome.length < 2) throw new ErroRegra('nome_obrigatorio', 'Escreva o nome de quem vai conversar com você.')
+    contato = await d.store.criarContatoRep({ representante_id: r.id, nome, email: null, telefone: texto(p.whatsapp, 30) || null, empresa: null, cargo: null, cidade: null, uf: null, situacao: 'novo', origem: 'manual', criado_em: agora })
+  }
+  const negocios = await d.store.negociosDoRep(r.id)
+  const aberto = negocios.filter((n) => n.contato_id === contato.id && ABERTAS.includes(n.etapa)).sort((a, b) => b.criado_em.getTime() - a.criado_em.getTime())[0]
+  let negocio
+  if (aberto) negocio = (await d.store.atualizarNegocioRep(r.id, aberto.id, { etapa: 'conversa_marcada', prazo: dia }))!
+  else {
+    const ultima = negocios.filter((n) => n.etapa === 'conversa_marcada').reduce<number | undefined>((m, n) => (m === undefined || n.posicao > m ? n.posicao : m), undefined)
+    negocio = await d.store.criarNegocioRep({ representante_id: r.id, contato_id: contato.id, titulo: `Conversa com ${contato.nome}`.slice(0, 120), valor: 0, etapa: 'conversa_marcada', prazo: dia, posicao: posicaoAoSoltar(ultima, undefined), criado_em: agora })
+  }
+  const c = await d.store.criarConversa({ representante_id: r.id, inicio, fim: new Date(inicio.getTime() + DURACAO_MS), nome: contato.nome, email: contato.email ?? '', whatsapp: contato.telefone ?? '', cidade: contato.cidade, uf: contato.uf, resumo: null, situacao: 'marcada', contato_id: contato.id, negocio_id: negocio.id, criado_em: agora, lembrete_1d_em: agora, lembrete_1h_em: agora, idioma: 'pt' })
+  const primeiroNome = contato.nome.split(' ')[0]
+  return {
+    conversa: conversaParaFora(c),
+    mensagem_whatsapp: `Oi, ${primeiroNome}! Aqui é ${r.nome.split(' ')[0]}, do Atlas. Combinamos de conversar ${DIAS_SEMANA[semanaDia(dia)].toLowerCase()}, ${Number(dia.slice(8))}/${dia.slice(5, 7)}, às ${horaDe(inicio)}${r.sala_video ? `, por vídeo: ${r.sala_video}` : ''}. Até lá!`,
+  }
 }
 
 export const _interno = { texto, somarDias, noHorario, lotado, travado, conversaParaFora, tirarDoQuadro, DIAS_SEMANA, semanaDia }

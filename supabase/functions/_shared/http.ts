@@ -23,7 +23,7 @@ import { criarCheckout } from './pagamento/checkout.ts'
 import { apagarContato, apagarNegocio, criarAtividade, crmDoRepresentante, historicoDoContato, moverNegocio, salvarContato, salvarNegocio } from './representante-crm.ts'
 import { euRepresentante, painelRepresentante, salvarMetas } from './representante-painel.ts'
 import { desmarcarPeloLink, falarAgora, horariosDoSite, horariosParaTrocar, lembrarConversas, marcarConversa, trocarPeloLink, verPeloLink } from './conversa-site.ts'
-import { destravar, ficarDisponivel, salvarSala, meusLivres, naoConsigoAtender, salvarHorarios, travar, trocarHorario, verAgenda, verConversa } from './representante-agenda.ts'
+import { destravar, ficarDisponivel, salvarSala, meusLivres, naoConsigoAtender, salvarHorarios, marcarPeloRepresentante, travar, trocarHorario, verAgenda, verConversa } from './representante-agenda.ts'
 import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, representantePublico, verRepresentante } from './representantes.ts'
 import { type FontesAtualizacao, verAtualizacao } from './atualizacao.ts'
 import { type ArmazemPrototipos, publicarPrototipo, verPrototipo } from './prototipo-link.ts'
@@ -201,7 +201,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/representante/agenda/horarios': return json(await salvarHorarios(dRep, jwtRep, { dias: o.dias, inicio: o.inicio, fim: o.fim, pausas: o.pausas }))
         case '/representante/agenda/sala': return json(await salvarSala(dRep, jwtRep, { sala: o.sala }))
         case '/representante/agenda/disponivel': return json(await ficarDisponivel(dRep, jwtRep, { ligado: o.ligado }))
-        case '/representante/agenda/travar': return json(await travar(dRep, jwtRep, { de: o.de, ate: o.ate, das: o.das, ate_hora: o.ate_hora, conflitos: o.conflitos }))
+        case '/representante/agenda/travar': return json(await travar(dRep, jwtRep, { de: o.de, ate: o.ate, das: o.das, ate_hora: o.ate_hora, conflitos: o.conflitos, motivo: o.motivo }))
+        case '/representante/agenda/marcar': return json(await marcarPeloRepresentante(dRep, jwtRep, { inicio: o.inicio, contato_id: o.contato_id, nome: o.nome, whatsapp: o.whatsapp }))
         case '/representante/agenda/destravar': return json(await destravar(dRep, jwtRep, { id: o.id }))
         case '/representante/agenda/conversa': return json(await verConversa(dRep, jwtRep, { id: o.id }))
         case '/representante/agenda/nao-consigo': return json(await naoConsigoAtender(dRep, jwtRep, { id: o.id }))
