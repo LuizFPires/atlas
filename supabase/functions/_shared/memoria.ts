@@ -5,7 +5,7 @@ import type { CanalVez, Vez } from './vez.ts'
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { AtividadeCelular, CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
-import type { AtividadeRep, ContatoRep, NegocioRep, Representante, AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
+import type { AtividadeRep, ContatoRep, ConversaMarcada, TravaRep, NegocioRep, Representante, AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
   clientes: Cliente[] = []
@@ -506,6 +506,25 @@ export class StoreMemoria implements Store {
   }
   async atividadesDoContatoRep(repId: string, contatoId: string) { return this.atividadesRep.filter((a) => a.representante_id === repId && a.contato_id === contatoId).sort((a, b) => b.ocorreu_em.getTime() - a.ocorreu_em.getTime()).map((a) => ({ ...a })) }
   async criarAtividadeRep(a: Omit<AtividadeRep, 'id'>) { const n = { ...a, id: this.id() }; this.atividadesRep.push(n); return { ...n } }
+  travasRep: TravaRep[] = []
+  conversas: ConversaMarcada[] = []
+  async travasDoRep(repId: string) { return this.travasRep.filter((t) => t.representante_id === repId).sort((a, b) => a.inicio.getTime() - b.inicio.getTime()).map((t) => ({ ...t })) }
+  async criarTravaRep(t: Omit<TravaRep, 'id'>) { const n = { ...t, id: this.id() }; this.travasRep.push(n); return { ...n } }
+  async apagarTravaRep(repId: string, id: string) {
+    const i = this.travasRep.findIndex((t) => t.id === id && t.representante_id === repId)
+    if (i < 0) return false
+    this.travasRep.splice(i, 1)
+    return true
+  }
+  async conversasEntre(de: Date, ate: Date) { return this.conversas.filter((c) => c.inicio >= de && c.inicio < ate).sort((a, b) => a.inicio.getTime() - b.inicio.getTime()).map((c) => ({ ...c, resumo: c.resumo ? { ...c.resumo } : null })) }
+  async conversaPorId(id: string) { const c = this.conversas.find((x) => x.id === id); return c ? { ...c, resumo: c.resumo ? { ...c.resumo } : null } : null }
+  async criarConversa(c: Omit<ConversaMarcada, 'id'>) { const n = { ...c, id: this.id() }; this.conversas.push(n); return { ...n } }
+  async atualizarConversa(id: string, set: Partial<ConversaMarcada>) {
+    const c = this.conversas.find((x) => x.id === id)
+    if (!c) return null
+    Object.assign(c, set)
+    return { ...c }
+  }
   representantes: Representante[] = []
   async listarRepresentantes() { return this.representantes.map((r) => ({ ...r })) }
   async criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'>) {

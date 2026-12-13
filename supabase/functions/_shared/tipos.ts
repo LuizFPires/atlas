@@ -47,6 +47,34 @@ export interface Representante {
   convite_expira_em?: Date | null
   contrato_versao?: string | null
   contrato_aceito_em?: Date | null
+  // M92 — Agenda (12/12/2026): dias e horas em que atende, "Estou disponível agora" (até quando) e a vez na fila.
+  horarios?: HorariosRep | null
+  disponivel_ate?: Date | null
+  ultima_conversa_em?: Date | null
+}
+/** M92: os dias da semana (0 = domingo … 6 = sábado) e o horário de atendimento, no horário de Brasília ("HH:MM"). */
+export interface HorariosRep { dias: number[]; inicio: string; fim: string }
+/** M92: horário travado pelo representante (nunca é oferecido). */
+export interface TravaRep { id: string; representante_id: string; inicio: Date; fim: Date; criado_em: Date }
+/** M92/M93: o que o cliente contou antes da conversa (tudo opcional). */
+export interface ResumoConversa { negocio?: string; quer?: string; hoje?: string; quem_usa?: string; nao_pode_faltar?: string }
+export type SituacaoConversa = 'marcada' | 'cancelada' | 'sem_representante'
+/** M92/M93: conversa marcada pelo site com um representante (uma pessoa). */
+export interface ConversaMarcada {
+  id: string
+  representante_id: string | null
+  inicio: Date
+  fim: Date
+  nome: string
+  email: string
+  whatsapp: string
+  cidade: string | null
+  uf: string | null
+  resumo: ResumoConversa | null
+  situacao: SituacaoConversa
+  contato_id: string | null
+  negocio_id: string | null
+  criado_em: Date
 }
 // ── M91 parte 2: CRM do representante (0054), aproveitando o Pipeflow CRM do Luiz ──
 export type SituacaoContatoRep = 'novo' | 'em_contato' | 'convertido' | 'perdido'
@@ -492,7 +520,7 @@ export interface Store {
   /** INSERT representantes. Código ou e-mail repetido não lança: devolve qual dos dois já existe. */
   criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'>): Promise<Representante | 'codigo_em_uso' | 'email_em_uso'>
   /** UPDATE representantes SET … WHERE id. null = não existe. */
-  atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida' | 'convite_pendente' | 'convite_hash' | 'convite_expira_em' | 'contrato_versao' | 'contrato_aceito_em'>>): Promise<Representante | null>
+  atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida' | 'convite_pendente' | 'convite_hash' | 'convite_expira_em' | 'contrato_versao' | 'contrato_aceito_em' | 'horarios' | 'disponivel_ate' | 'ultima_conversa_em'>>): Promise<Representante | null>
   /** UPDATE clientes SET representante_id, representante_codigo, representante_origem, representante_ligado_em WHERE id. */
   ligarRepresentante(clienteId: string, l: { representante_id: string | null; codigo: string | null; origem: 'link' | 'manual' | null; quando: Date | null }): Promise<void>
 
@@ -511,6 +539,17 @@ export interface Store {
   /** Do mais novo para o mais velho. */
   atividadesDoContatoRep(repId: string, contatoId: string): Promise<AtividadeRep[]>
   criarAtividadeRep(a: Omit<AtividadeRep, 'id'>): Promise<AtividadeRep>
+
+  // ── M92: agenda do representante (0064) ──
+  travasDoRep(repId: string): Promise<TravaRep[]>
+  criarTravaRep(t: Omit<TravaRep, 'id'>): Promise<TravaRep>
+  /** DELETE … WHERE id AND representante_id. false = não existia (ou é de outro). */
+  apagarTravaRep(repId: string, id: string): Promise<boolean>
+  /** Conversas (de todos) que começam entre `de` e `ate`, na ordem do horário. */
+  conversasEntre(de: Date, ate: Date): Promise<ConversaMarcada[]>
+  conversaPorId(id: string): Promise<ConversaMarcada | null>
+  criarConversa(c: Omit<ConversaMarcada, 'id'>): Promise<ConversaMarcada>
+  atualizarConversa(id: string, set: Partial<Omit<ConversaMarcada, 'id' | 'criado_em'>>): Promise<ConversaMarcada | null>
 }
 
 export type OndePolitica = 'ideia' | 'prototipo' | 'planilha' | 'posobra' | 'codigo' | 'engano'
