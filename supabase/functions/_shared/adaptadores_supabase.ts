@@ -164,8 +164,8 @@ const codigo = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, finalidade
 const link = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, token_hash: r.token_hash, expira_em: new Date(r.expira_em), usado_em: dt(r.usado_em) }
 const troca = (r: any) => ({ licenca_id: r.licenca_id, de_hash: r.de_hash, para_hash: r.para_hash ?? null, feita_em: new Date(r.feita_em), por_admin: r.por_admin })
 const conviteTeste = (r: any) => ({ codigo: r.codigo, licenca_id: r.licenca_id, obra_id: r.obra_id, app_nome: r.app_nome, grupo_url: r.grupo_url, optin_url: r.optin_url, criado_em: new Date(r.criado_em) })
-const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida,convite_pendente,convite_hash,convite_expira_em,contrato_versao,contrato_aceito_em,horarios,disponivel_ate,ultima_conversa_em,sala_video,metas'
-const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida), convite_pendente: r.convite_pendente === true, convite_hash: r.convite_hash ?? null, convite_expira_em: dt(r.convite_expira_em), contrato_versao: r.contrato_versao ?? null, contrato_aceito_em: dt(r.contrato_aceito_em), horarios: r.horarios ?? null, metas: r.metas ?? null, disponivel_ate: dt(r.disponivel_ate), ultima_conversa_em: dt(r.ultima_conversa_em), sala_video: r.sala_video ?? null })
+const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida,convite_pendente,convite_hash,convite_expira_em,contrato_versao,contrato_aceito_em,horarios,disponivel_ate,ultima_conversa_em,sala_video,metas,modelos'
+const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida), convite_pendente: r.convite_pendente === true, convite_hash: r.convite_hash ?? null, convite_expira_em: dt(r.convite_expira_em), contrato_versao: r.contrato_versao ?? null, contrato_aceito_em: dt(r.contrato_aceito_em), horarios: r.horarios ?? null, metas: r.metas ?? null, modelos: r.modelos ?? null, disponivel_ate: dt(r.disponivel_ate), ultima_conversa_em: dt(r.ultima_conversa_em), sala_video: r.sala_video ?? null })
 const C_CONTATO_REP = 'id,representante_id,nome,email,telefone,empresa,cargo,cidade,uf,situacao,origem,criado_em'
 const contatoRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, nome: r.nome, email: r.email ?? null, telefone: r.telefone ?? null, empresa: r.empresa ?? null, cargo: r.cargo ?? null, cidade: r.cidade ?? null, uf: r.uf ?? null, situacao: r.situacao, origem: r.origem, criado_em: new Date(r.criado_em) })
 const semTeste = (q: any, o: { comTeste?: boolean }) => (o.comTeste ? q : q.eq('teste', false))
@@ -596,6 +596,7 @@ export function criarStoreSupabase() {
       return m
     },
     async atividadesDoContatoRep(repId: string, contatoId: string) { return (await ler(() => t('representante_atividades').select(C_ATIVIDADE_REP).eq('representante_id', repId).eq('contato_id', contatoId).order('ocorreu_em', { ascending: false }).order('id'), 2000)).map(atividadeRep) },
+    async atividadesDoRep(repId: string, limite: number) { return ok(await t('representante_atividades').select(C_ATIVIDADE_REP).eq('representante_id', repId).order('ocorreu_em', { ascending: false }).order('id').limit(limite), 'atividadesDoRep').map(atividadeRep) },
     async criarAtividadeRep(a: any) {
       return atividadeRep(ok(await t('representante_atividades').insert({ representante_id: a.representante_id, contato_id: a.contato_id, tipo: a.tipo, descricao: a.descricao, ocorreu_em: iso(a.ocorreu_em) }).select(C_ATIVIDADE_REP).single(), 'criarAtividadeRep'))
     },
@@ -615,6 +616,7 @@ export function criarStoreSupabase() {
       for (const k of ['convite_expira_em', 'contrato_aceito_em', 'disponivel_ate', 'ultima_conversa_em'] as const) if (set[k] !== undefined) campos[k] = set[k] ? iso(set[k]) : null
       if (set.horarios !== undefined) campos.horarios = set.horarios
       if (set.metas !== undefined) campos.metas = set.metas
+      if (set.modelos !== undefined) campos.modelos = set.modelos
       if (set.sala_video !== undefined) campos.sala_video = set.sala_video
       const x = ok(await t('representantes').update(campos).eq('id', id).select(C_REP).maybeSingle(), 'atualizarRepresentante')
       return x ? representante(x) : null

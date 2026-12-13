@@ -518,6 +518,7 @@ export class StoreMemoria implements Store {
     for (const a of this.atividadesRep) if (a.representante_id === repId && (!m.has(a.contato_id) || m.get(a.contato_id)!.getTime() < a.ocorreu_em.getTime())) m.set(a.contato_id, a.ocorreu_em)
     return m
   }
+  async atividadesDoRep(repId: string, limite: number) { return this.atividadesRep.filter((a) => a.representante_id === repId).sort((a, b) => b.ocorreu_em.getTime() - a.ocorreu_em.getTime()).slice(0, limite).map((a) => ({ ...a })) }
   async criarAtividadeRep(a: Omit<AtividadeRep, 'id'>) { const n = { ...a, id: this.id() }; this.atividadesRep.push(n); return { ...n } }
   travasRep: TravaRep[] = []
   conversas: ConversaMarcada[] = []

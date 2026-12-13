@@ -12,6 +12,8 @@ import { Hoje } from './RepresentanteHoje'
 import { MapaRepresentante } from './RepresentanteMapa'
 import { RecebimentosPainel } from './RepresentanteRecebimentos'
 import { MenuDeBaixo } from './MenuDeBaixo'
+import { SinoDeAvisos } from './RepresentanteAvisos'
+import { Anotacoes } from './RepresentanteAnotacoes'
 import './admin.css'
 
 // M91 — Painel do representante (Luiz, 04 e 05/12/2026). Entra com e-mail e senha. Vê só a carteira dele:
@@ -23,12 +25,13 @@ const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits:
 const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '')
 const semHttps = (link: string) => link.replace(/^https?:\/\//, '')
 // Luiz, 13/12/2026: Contatos e Clientes viraram a Carteira (abas Leads e Clientes); o Mapa entrou no menu.
-type Aba = 'inicio' | 'agenda' | 'propostas' | 'carteira' | 'mapa' | 'recebimentos'
+type Aba = 'inicio' | 'agenda' | 'propostas' | 'carteira' | 'anotacoes' | 'mapa' | 'recebimentos'
 const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'inicio', nome: 'Início', icone: 'grade' },
   { id: 'agenda', nome: 'Agenda', icone: 'relogio' },
   { id: 'propostas', nome: 'Funil de vendas', icone: 'alvo' },
   { id: 'carteira', nome: 'Carteira', icone: 'pessoas' },
+  { id: 'anotacoes', nome: 'Anotações', icone: 'lista' },
   { id: 'mapa', nome: 'Mapa', icone: 'mapa' },
   { id: 'recebimentos', nome: 'Recebimentos', icone: 'moeda' },
 ]
@@ -155,7 +158,7 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
     let vivo = true
     api.painel().then((r) => {
       if (!vivo) return
-      if (r.ok) setP({ representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos, faixas: r.faixas, metas: r.metas }); else setErro(r.mensagem)
+      if (r.ok) setP({ representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos, faixas: r.faixas, metas: r.metas, modelos: r.modelos }); else setErro(r.mensagem)
     })
     return () => { vivo = false }
   }, [api])
@@ -185,6 +188,7 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
       </aside>}
       <main className="ad-main">
         {noApp?.topo}
+        {mexe && <div className="rp-topo"><SinoDeAvisos api={api} p={p} onIr={setAba} /></div>}
         {consulta && <p role="status" className="ad-aviso-msg rp-consulta">{`Só para consulta: você está vendo o painel de ${nome}. Aqui nada muda; quem muda é o próprio representante.`}</p>}
         {situacao === 'suspenso' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">Você está suspenso: o seu link não recebe vendas novas por enquanto. A sua carteira e os seus recebimentos continuam valendo.</p>}
         {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. Você recebe o que os seus clientes pagaram até esse dia, com o percentual do dia da saída. A indenização da lei dos representantes, quando couber, é paga à parte.</p>}
@@ -197,6 +201,7 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
         {aba === 'agenda' && <Agenda api={api} podeMexer={mexe && situacao === 'ativo'} />}
         {aba === 'propostas' && <Propostas api={api} podeMexer={mexe && situacao !== 'desligado'} />}
         {aba === 'carteira' && <Carteira api={api} p={p} podeMexer={mexe && situacao !== 'desligado'} />}
+        {aba === 'anotacoes' && <Anotacoes api={api} podeMexer={mexe && situacao !== 'desligado'} />}
         {aba === 'mapa' && <MapaRepresentante api={api} p={p} />}
         {p && aba === 'recebimentos' && <RecebimentosPainel api={api} p={p} podeMexer={mexe && situacao !== 'desligado'} />}
       </main>

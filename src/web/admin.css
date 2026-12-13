@@ -702,3 +702,48 @@ button.cr-pessoa:hover b { color: var(--lime-txt); }
 .rc-sw--faixa { background: color-mix(in srgb, var(--lime) 18%, transparent); border-radius: 3px; }
 .rc-sw--fech { background-image: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 7px); background-size: 100% 3px; }
 .rc-sw--meta { background-image: repeating-linear-gradient(90deg, #b48cff 0 6px, transparent 6px 10px); background-size: 100% 2px; }
+/* Avisos do representante (sininho; Luiz, 13/12/2026, 14h22). */
+.rp-topo { display: flex; justify-content: flex-end; margin: -6px 0 -34px; position: relative; z-index: 5; pointer-events: none; }
+.rp-topo > * { pointer-events: auto; }
+.rp-sino { position: relative; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--card-b); background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.rp-sino:hover, .rp-sino:focus-visible { border-color: var(--lime); outline: none; }
+.rp-sino b { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--lime); color: #111; font: 700 11px/18px var(--font-mono, ui-monospace, monospace); text-align: center; box-sizing: border-box; }
+.rp-av-todos { justify-self: start; }
+.rp-av-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rp-av { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); color: var(--mute); font-size: 14px; cursor: pointer; }
+.rp-av:hover, .rp-av:focus-visible { border-color: var(--lime); }
+.rp-av--novo { color: var(--text); background: color-mix(in srgb, var(--lime) 6%, transparent); border-color: var(--card-b); }
+.rp-av-ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--lime-txt); }
+.rp-av--atrasado .rp-av-ic, .rp-av--parado .rp-av-ic { background: color-mix(in srgb, var(--aviso) 15%, transparent); color: var(--aviso-txt); }
+.rp-av--logo .rp-av-ic { background: var(--lime); color: #111; }
+.rp-av-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); }
+@media (max-width: 700px) { .rp-topo { margin: 0 0 4px; } }
+/* Modelos de mensagem (Luiz, 13/12/2026, 14h22). */
+button.cr-acao { background: transparent; cursor: pointer; font: inherit; }
+.md-texto-caixa { position: relative; display: block; }
+.md-texto-caixa textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.5; padding: 10px 44px 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; resize: vertical; }
+.md-mic { position: absolute; right: 6px; top: 6px; }
+.md-mandar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.md-mandar .ad-botao { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.md-campos { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--mute); }
+.md-campos code { color: var(--lime-txt); font-size: 12px; }
+.md-modelo { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.md-modelo-topo { display: flex; gap: 8px; align-items: flex-end; }
+.md-modelo-topo .ad-campo { flex: 1; }
+.ag-gaveta--larga { width: min(560px, 100%); }
+/* Anotações em cartões (Luiz, 13/12/2026, 14h22). */
+.an-quadro { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.an-cartao { background: var(--card); border: 1px solid var(--card-b); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.an-tag { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font: 600 11px var(--font-mono, ui-monospace, monospace); text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 9px; border-radius: 9px; background: var(--soft); color: var(--lime-txt); }
+.an--whatsapp .an-tag { background: color-mix(in srgb, #25d366 14%, transparent); color: #5fe08f; }
+.an--reuniao .an-tag { background: color-mix(in srgb, #6aa9ff 14%, transparent); color: #8bbcff; }
+.an--ligacao .an-tag { background: color-mix(in srgb, #b48cff 14%, transparent); color: #c9adff; }
+.an--email .an-tag { background: color-mix(in srgb, var(--aviso) 14%, transparent); color: var(--aviso-txt); }
+.an-texto { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+.an-cartao footer { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
+.an-cartao footer .cr-av { grid-row: span 2; width: 30px; height: 30px; font-size: 11px; }
+.an-cartao footer > span:nth-child(2) { display: grid; min-width: 0; }
+.an-cartao footer time { grid-column: 2; font-size: 12px; }
+.md-texto-caixa { position: relative; display: block; }
+.md-texto-caixa textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.5; padding: 10px 44px 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; resize: vertical; }
+.md-mic { position: absolute; right: 6px; top: 6px; }
