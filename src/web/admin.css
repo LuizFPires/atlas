@@ -730,3 +730,4 @@ button.cr-acao { background: transparent; cursor: pointer; font: inherit; }
 .md-modelo { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .md-modelo-topo { display: flex; gap: 8px; align-items: flex-end; }
 .md-modelo-topo .ad-campo { flex: 1; }
+.ag-gaveta--larga { width: min(560px, 100%); }
