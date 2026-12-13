@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { TemaProvider } from '../tema/tema'
@@ -33,6 +33,37 @@ describe('agenda em grade', () => {
     expect(screen.getByRole('button', { name: /Travado: .* 16h00\. Destravar/ })).toBeInTheDocument()
     for (const n of ['Hoje', 'Anterior', 'Próximo', 'Meus horários']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Estou disponível agora' })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  // Luiz, 13/12/2026 (domingo): "não está funcionando" — a semana aberta já tinha passado inteira, sem horário livre para travar.
+  it('semana já sem horário livre (fim de semana): abre na próxima semana', async () => {
+    const api = criarRepresentanteFixture()
+    const original = api.agenda.bind(api)
+    const pedidos: unknown[] = []
+    api.agenda = async (j) => {
+      pedidos.push(j)
+      const r = await original(j)
+      if (!r.ok || j !== undefined) return r
+      return { ...r, semana: { ...r.semana, dias: r.semana.dias.map((d) => ({ ...d, itens: d.itens.map((i) => (i.tipo === 'livre' ? { ...i, tipo: 'passou' as const } : i)) })) } }
+    }
+    await entrar(api)
+    await waitFor(() => expect(pedidos.length).toBeGreaterThan(1))
+    const segunda = (pedidos[1] as { de: string }).de
+    expect(new Date(`${segunda}T12:00:00Z`).getUTCDay()).toBe(1)
+  })
+
+  it('modo travar sem nenhum horário livre na tela: explica e aponta a próxima semana', async () => {
+    const api = criarRepresentanteFixture()
+    const original = api.agenda.bind(api)
+    api.agenda = async (j) => { const r = await original(j); if (!r.ok) return r; return { ...r, semana: { ...r.semana, dias: r.semana.dias.map((d) => ({ ...d, itens: d.itens.map((i) => (i.tipo === 'livre' ? { ...i, tipo: 'passou' as const } : i)) })) } } }
+    await entrar(api)
+    await userEvent.click(screen.getByRole('button', { name: 'Travar', pressed: false }))
+    expect(screen.getByRole('note')).toHaveTextContent('Aqui não sobrou horário livre para travar. Toque na seta → para ver a próxima semana.')
+  })
+
+  it('o menu da esquerda começa recolhido (Luiz, 13/12/2026)', async () => {
+    await entrar()
+    expect(screen.getByRole('button', { name: 'Abrir o menu' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('Dia mostra um dia só, com a faixa dos dias da semana; tocar num dia da faixa troca o dia', async () => {
@@ -114,7 +145,50 @@ describe('agenda em grade', () => {
     expect(screen.getByText(/Você atende segunda a quinta e sábado, das 13h00 às 17h00/)).toBeInTheDocument()
   })
 
-  it('a conversa marcada: resumo, WhatsApp com a mensagem pronta, link de venda, aviso da carteira, Propostas e "Não consigo atender"', async () => {
+  // Luiz, 13/12/2026: "Meus horários" numa gaveta à direita (a agenda continua atrás) e intervalos para quebrar o dia.
+  it('"Meus horários" abre numa gaveta à direita, com a agenda atrás; intervalos (almoço, treino) vão junto', async () => {
+    const api = await entrar()
+    const salvar = vi.spyOn(api, 'salvarHorarios')
+    await userEvent.click(screen.getByRole('button', { name: 'Meus horários' }))
+    const g = screen.getByRole('dialog', { name: 'Meus horários' })
+    expect(screen.getByRole('grid', { name: 'Horários' })).toBeInTheDocument()
+    await userEvent.click(within(g).getByRole('button', { name: 'Acrescentar um intervalo' }))
+    const linha = within(g).getByRole('group', { name: 'Intervalo 1' })
+    await userEvent.selectOptions(within(linha).getByLabelText('Das'), '12:00')
+    await userEvent.selectOptions(within(linha).getByLabelText('Até'), '13:30')
+    await userEvent.click(within(g).getByRole('button', { name: 'Acrescentar um intervalo' }))
+    await userEvent.click(within(within(g).getByRole('group', { name: 'Intervalo 2' })).getByRole('button', { name: 'Tirar este intervalo' }))
+    await userEvent.click(within(g).getByRole('button', { name: 'Salvar meus horários' }))
+    expect(salvar).toHaveBeenCalledWith(expect.objectContaining({ pausas: [{ das: '12:00', ate: '13:30' }] }))
+    expect(screen.queryByRole('dialog', { name: 'Meus horários' })).toBeNull()
+    expect(await screen.findByText(/Pausa das 12h00 às 13h30/)).toBeInTheDocument()
+  })
+
+  it('fechar a gaveta sem salvar não muda nada', async () => {
+    const api = await entrar()
+    const salvar = vi.spyOn(api, 'salvarHorarios')
+    await userEvent.click(screen.getByRole('button', { name: 'Meus horários' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Meus horários' })).getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog', { name: 'Meus horários' })).toBeNull()
+    expect(salvar).not.toHaveBeenCalled()
+  })
+
+  // Luiz, 13/12/2026: depois da reunião, anotar na própria agenda e o cartão do funil já anda.
+  it('depois da conversa: anota como foi, escolhe a etapa e o retorno, e o cartão do funil anda', async () => {
+    const api = await entrar()
+    const nota = vi.spyOn(api, 'criarAtividade'), negocio = vi.spyOn(api, 'salvarNegocio')
+    await userEvent.click(juliana())
+    const r = await screen.findByRole('region', { name: 'Depois da conversa' })
+    await userEvent.type(within(r).getByLabelText('Como foi a conversa?'), 'Gostou do Team, vai falar com o sócio.')
+    await userEvent.click(within(r).getByRole('button', { name: 'Proposta enviada' }))
+    await userEvent.click(within(r).getByRole('button', { name: 'Em 3 dias' }))
+    await userEvent.click(within(r).getByRole('button', { name: 'Guardar no funil' }))
+    expect(nota).toHaveBeenCalledWith({ contato_id: 'juliana', tipo: 'reuniao', descricao: 'Gostou do Team, vai falar com o sócio.' })
+    expect(negocio).toHaveBeenCalledWith(expect.objectContaining({ id: 'n2', etapa: 'proposta', contato_id: 'juliana', prazo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }))
+    expect(await within(r).findByRole('status')).toHaveTextContent('Anotado. Juliana está em Proposta enviada no seu funil de vendas.')
+  })
+
+  it('a conversa marcada: resumo, WhatsApp com a mensagem pronta, link de venda, aviso da carteira, depois da conversa e "Não consigo atender"', async () => {
     await entrar()
     await userEvent.click(juliana())
     await screen.findByRole('heading', { name: 'Juliana Reis' })
@@ -124,7 +198,7 @@ describe('agenda em grade', () => {
     expect(zap.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/5531900000000\?text=Oi%2C%20Juliana/)
     expect(screen.getByRole('link', { name: 'Mandar o meu link de venda' }).getAttribute('href')).toContain(encodeURIComponent('atlas-ia.app.br/r/marina'))
     expect(screen.getByText(/A venda só é sua pelo seu link/)).toBeInTheDocument()
-    expect(screen.getByText(/coluna Conversa marcada/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Depois da conversa' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Não consigo atender' }))
     const confirma = screen.getByRole('alertdialog', { name: 'Passar a conversa?' })
     await userEvent.click(within(confirma).getByRole('button', { name: 'Sim, passar' }))
@@ -200,20 +274,20 @@ describe('agenda: sala de vídeo e até 3 pessoas por horário', () => {
 // Luiz, 13/12/2026: "o menu da esquerda precisa ser colapsável (igual do admin é)".
 describe('menu do representante recolhível', () => {
   beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
-  it('recolhe só com ícones (o nome fica no aria-label), lembra a escolha e abre de novo', async () => {
+  it('começa recolhido só com ícones (o nome fica no aria-label), abre, lembra a escolha e recolhe de novo', async () => {
     render(<TemaProvider><Representante api={criarRepresentanteFixture()} /></TemaProvider>)
     await userEvent.type(await screen.findByLabelText('Seu e-mail'), 'marina@exemplo.com.br')
     await userEvent.type(screen.getByLabelText('Senha'), 'senha-de-teste')
     await userEvent.click(screen.getByRole('button', { name: /^Entrar/ }))
     await screen.findByRole('heading', { name: /Olá, Marina/ })
     const menu = screen.getByRole('navigation', { name: 'Menu do representante' })
-    expect(within(menu).getByText('Agenda')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Recolher o menu' }))
     expect(within(menu).queryByText('Agenda')).toBeNull()
     expect(within(menu).getByRole('link', { name: 'Agenda' })).toBeInTheDocument()
-    expect(localStorage.getItem('atlas.representante.menu-recolhido')).toBe('1')
     await userEvent.click(screen.getByRole('button', { name: 'Abrir o menu' }))
     expect(within(menu).getByText('Agenda')).toBeInTheDocument()
     expect(localStorage.getItem('atlas.representante.menu-recolhido')).toBe('0')
+    await userEvent.click(screen.getByRole('button', { name: 'Recolher o menu' }))
+    expect(within(menu).queryByText('Agenda')).toBeNull()
+    expect(localStorage.getItem('atlas.representante.menu-recolhido')).toBe('1')
   })
 })

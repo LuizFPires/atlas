@@ -23,8 +23,8 @@ describe('CRM do representante', () => {
   describe('Novos clientes (o quadro)', () => {
     const cartaoDe = async (col: string, nome: string) => within(await coluna(col)).findByRole('group', { name: nome })
     it('mostra as sete colunas com quantos e o total em reais de cada uma', async () => {
-      await entrar('Novos clientes')
-      expect(await screen.findByRole('heading', { name: 'Novos clientes' })).toBeInTheDocument()
+      await entrar('Funil de vendas')
+      expect(await screen.findByRole('heading', { name: 'Funil de vendas' })).toBeInTheDocument()
       for (const nome of ['Novo', 'Conversa marcada', 'Conversando', 'Proposta enviada', 'Negociação', 'Fechou', 'Perdeu']) expect(await coluna(nome)).toBeInTheDocument()
       const novo = await coluna('Novo')
       expect(within(novo).getByText('1 cliente')).toBeInTheDocument()
@@ -34,7 +34,7 @@ describe('CRM do representante', () => {
     })
 
     it('o cartão mostra o cliente, a empresa, o plano, o valor e o retorno; prazo vencido e perto ficam marcados', async () => {
-      await entrar('Novos clientes')
+      await entrar('Funil de vendas')
       const cartao = await cartaoDe('Conversa marcada', 'Juliana Reis')
       expect(within(cartao).getByText('Loja da Ju · Team mensal')).toBeInTheDocument()
       expect(within(cartao).getByText('R$ 297,00')).toBeInTheDocument()
@@ -44,7 +44,7 @@ describe('CRM do representante', () => {
     })
 
     it('cadastro rápido: só nome e WhatsApp, sem microfone; o cartão nasce em Novo mostrando o que falta', async () => {
-      const api = await entrar('Novos clientes')
+      const api = await entrar('Funil de vendas')
       const contato = vi.spyOn(api, 'salvarContato'), negocio = vi.spyOn(api, 'salvarNegocio')
       await userEvent.click(await screen.findByRole('button', { name: 'Novo cliente' }))
       const d = screen.getByRole('dialog', { name: 'Novo cliente' })
@@ -64,7 +64,7 @@ describe('CRM do representante', () => {
     })
 
     it('cadastro rápido: se a pessoa já está nos contatos, "Usar" liga o negócio a ela sem duplicar', async () => {
-      const api = await entrar('Novos clientes')
+      const api = await entrar('Funil de vendas')
       const contato = vi.spyOn(api, 'salvarContato'), negocio = vi.spyOn(api, 'salvarNegocio')
       await userEvent.click(await screen.findByRole('button', { name: 'Novo cliente' }))
       const d = screen.getByRole('dialog', { name: 'Novo cliente' })
@@ -79,7 +79,7 @@ describe('CRM do representante', () => {
     })
 
     it('tocar no cartão abre a ficha completa: plano dá o valor, etapa e retorno por toque, observação vai para o histórico', async () => {
-      const api = await entrar('Novos clientes')
+      const api = await entrar('Funil de vendas')
       const negocio = vi.spyOn(api, 'salvarNegocio'), nota = vi.spyOn(api, 'criarAtividade')
       await userEvent.click(within(await cartaoDe('Novo', 'Paulo Mendes')).getByRole('button', { name: 'Abrir Paulo Mendes' }))
       const f = screen.getByRole('form', { name: 'Ficha de Paulo Mendes' })
@@ -102,7 +102,7 @@ describe('CRM do representante', () => {
     })
 
     it('"Preencher tudo agora" leva o nome para a ficha; salvar cria o contato e o negócio', async () => {
-      const api = await entrar('Novos clientes')
+      const api = await entrar('Funil de vendas')
       const contato = vi.spyOn(api, 'salvarContato')
       await userEvent.click(await screen.findByRole('button', { name: 'Novo cliente' }))
       await userEvent.type(screen.getByLabelText('Nome do cliente'), 'Ana Prado')
@@ -119,7 +119,7 @@ describe('CRM do representante', () => {
     it('o erro do servidor ao salvar aparece na ficha', async () => {
       const api = criarRepresentanteFixture()
       api.salvarNegocio = async () => ({ ok: false, mensagem: 'Confira o valor: use só números, como 297 ou 297,00.' })
-      await entrar('Novos clientes', api)
+      await entrar('Funil de vendas', api)
       await userEvent.click(within(await cartaoDe('Novo', 'Paulo Mendes')).getByRole('button', { name: 'Abrir Paulo Mendes' }))
       const f = screen.getByRole('form', { name: 'Ficha de Paulo Mendes' })
       await userEvent.click(within(f).getByRole('button', { name: 'Salvar' }))
@@ -131,7 +131,7 @@ describe('CRM do representante', () => {
       const pedidos: Array<[string, string, number]> = []
       const mover = api.moverNegocio
       api.moverNegocio = async (id, etapa, posicao) => { pedidos.push([id, etapa, posicao]); return mover(id, etapa, posicao) }
-      await entrar('Novos clientes', api)
+      await entrar('Funil de vendas', api)
       const cartao = await cartaoDe('Novo', 'Paulo Mendes')
       await userEvent.selectOptions(within(cartao).getByLabelText('Mover Paulo Mendes para'), 'proposta')
       expect(await cartaoDe('Proposta enviada', 'Paulo Mendes')).toBeInTheDocument()
@@ -143,7 +143,7 @@ describe('CRM do representante', () => {
     it('se o servidor recusar a mudança, o cartão volta para onde estava e o erro aparece', async () => {
       const api = criarRepresentanteFixture()
       api.moverNegocio = async () => ({ ok: false, mensagem: 'Sem conexão com o servidor. Veja a sua internet e tente de novo.' })
-      await entrar('Novos clientes', api)
+      await entrar('Funil de vendas', api)
       const cartao = await cartaoDe('Novo', 'Paulo Mendes')
       await userEvent.selectOptions(within(cartao).getByLabelText('Mover Paulo Mendes para'), 'proposta')
       expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão com o servidor')
@@ -151,7 +151,7 @@ describe('CRM do representante', () => {
     })
 
     it('tirar do quadro fica dentro da ficha e pede confirmação', async () => {
-      await entrar('Novos clientes')
+      await entrar('Funil de vendas')
       await userEvent.click(within(await cartaoDe('Novo', 'Paulo Mendes')).getByRole('button', { name: 'Abrir Paulo Mendes' }))
       await userEvent.click(screen.getByRole('button', { name: 'Tirar do quadro' }))
       const aviso = screen.getByRole('alertdialog', { name: 'Tirar do quadro?' })
@@ -285,10 +285,10 @@ describe('CRM do representante', () => {
   })
 
   it('desligado vê o quadro, mas sem os botões de criar, mover, editar e apagar', async () => {
-    await entrar('Novos clientes', criarRepresentanteFixture({ situacao: 'desligado' }))
+    await entrar('Funil de vendas', criarRepresentanteFixture({ situacao: 'desligado' }))
     expect(await coluna('Novo')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Novo cliente' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/^Mover /)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Abrir / })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Abrir [A-Z]/ })).not.toBeInTheDocument()
   })
 })

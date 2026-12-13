@@ -53,7 +53,13 @@ export function slotsDoDia(h: HorariosRep, dia: string): Date[] {
   if (!h.dias.includes(semanaDia(dia))) return []
   const base = meiaNoite(dia).getTime()
   const fora: Date[] = []
-  for (let m = minutos(h.inicio); m + DURACAO_MS / 60_000 <= minutos(h.fim); m += DURACAO_MS / 60_000) fora.push(new Date(base + m * 60_000))
+  const dur = DURACAO_MS / 60_000
+  // Intervalos (almoço, treino…): o horário que encosta neles não existe.
+  const pausas = (h.pausas ?? []).map((p) => [minutos(p.das), minutos(p.ate)] as const)
+  for (let m = minutos(h.inicio); m + dur <= minutos(h.fim); m += dur) {
+    if (pausas.some(([a, b]) => m < b && a < m + dur)) continue
+    fora.push(new Date(base + m * 60_000))
+  }
   return fora
 }
 
@@ -185,7 +191,7 @@ export async function verAgenda(d: DepsAgenda, jwt: string, p: { semana?: unknow
   }
 }
 
-export async function salvarHorarios(d: DepsAgenda, jwt: string, p: { dias?: unknown; inicio?: unknown; fim?: unknown }) {
+export async function salvarHorarios(d: DepsAgenda, jwt: string, p: { dias?: unknown; inicio?: unknown; fim?: unknown; pausas?: unknown }) {
   const r = await representanteLogado(d, jwt)
   podeEscrever(r)
   const dias = Array.isArray(p.dias) ? [...new Set(p.dias.filter((x): x is number => Number.isInteger(x) && x >= 0 && x <= 6))].sort() : []
@@ -194,7 +200,19 @@ export async function salvarHorarios(d: DepsAgenda, jwt: string, p: { dias?: unk
   if (!dias.length) throw new ErroRegra('dias_obrigatorios', 'Marque pelo menos um dia em que você atende.')
   if (!inicio || !fim) throw new ErroRegra('hora_invalida', 'Escolha a hora de começar e a de terminar.')
   if (minutos(fim) - minutos(inicio) < DURACAO_MS / 60_000) throw new ErroRegra('hora_invalida', 'O fim precisa ser pelo menos 1 hora depois do começo.')
-  const horarios: HorariosRep = { dias, inicio, fim }
+  const brutas = Array.isArray(p.pausas) ? p.pausas : []
+  const MSG_INTERVALO = 'Confira os intervalos: cada um começa antes de terminar, e são no máximo 4.'
+  if (brutas.length > 4) throw new ErroRegra('intervalo_invalido', MSG_INTERVALO)
+  const pausas: Array<{ das: string; ate: string }> = []
+  for (const x of brutas) {
+    const das = (x as { das?: unknown })?.das, ate = (x as { ate?: unknown })?.ate
+    if (typeof das !== 'string' || typeof ate !== 'string' || !HORA_RE.test(das) || !HORA_RE.test(ate) || minutos(ate) <= minutos(das)) throw new ErroRegra('intervalo_invalido', MSG_INTERVALO)
+    // Intervalo fora do horário de atendimento não muda nada: não guarda.
+    if (minutos(ate) <= minutos(inicio) || minutos(das) >= minutos(fim)) continue
+    pausas.push({ das, ate })
+  }
+  pausas.sort((a, b) => minutos(a.das) - minutos(b.das))
+  const horarios: HorariosRep = { dias, inicio, fim, ...(pausas.length ? { pausas } : {}) }
   await d.store.atualizarRepresentante(r.id, { horarios })
   return { horarios }
 }

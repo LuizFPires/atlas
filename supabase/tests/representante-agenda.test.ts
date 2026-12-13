@@ -77,6 +77,21 @@ describe('agenda pelo painel', () => {
     expect((await post('/representante/agenda/horarios', { dias: [], inicio: '09:00', fim: '17:00' })).erro).toBe('dias_obrigatorios')
     expect((await post('/representante/agenda/horarios', { dias: [1], inicio: '10:00', fim: '10:30' })).erro).toBe('hora_invalida')
   })
+  // Luiz, 13/12/2026: intervalos que quebram o dia (almoço, treino). Valem em todos os dias marcados.
+  it('intervalos do dia: os horários que encostam no intervalo somem da agenda e do site', async () => {
+    const { post } = await montar()
+    const h = (await post('/representante/agenda/horarios', { dias: [1, 2, 3, 4, 5], inicio: '09:00', fim: '18:00', pausas: [{ das: '12:00', ate: '13:30' }, { das: '07:00', ate: '08:00' }] })).horarios
+    expect(h.pausas).toEqual([{ das: '12:00', ate: '13:30' }])
+    const ter = (await post('/representante/agenda')).semana.dias[1]
+    const horas = ter.itens.map((i: { hora: string }) => i.hora)
+    expect(horas).toEqual(['9h00', '10h00', '11h00', '14h00', '15h00', '16h00', '17h00'])
+  })
+  it('intervalo que termina antes de começar, ou mais de 4 intervalos: recusa', async () => {
+    const { post } = await montar()
+    expect((await post('/representante/agenda/horarios', { dias: [1], inicio: '09:00', fim: '17:00', pausas: [{ das: '13:00', ate: '12:00' }] })).erro).toBe('intervalo_invalido')
+    const muitos = Array.from({ length: 5 }, (_, i) => ({ das: `1${i}:00`, ate: `1${i}:30` }))
+    expect((await post('/representante/agenda/horarios', { dias: [1], inicio: '09:00', fim: '17:00', pausas: muitos })).erro).toBe('intervalo_invalido')
+  })
   it('"Estou disponível agora" liga por 2 horas e some sozinho depois', async () => {
     const { post, passar } = await montar()
     expect((await post('/representante/agenda/disponivel', { ligado: true })).disponivel_ate).toBe('2026-12-14T13:00:00.000Z')

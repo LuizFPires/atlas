@@ -55,7 +55,7 @@ export interface Representante {
   sala_video?: string | null
 }
 /** M92: os dias da semana (0 = domingo … 6 = sábado) e o horário de atendimento, no horário de Brasília ("HH:MM"). */
-export interface HorariosRep { dias: number[]; inicio: string; fim: string }
+export interface HorariosRep { dias: number[]; inicio: string; fim: string; pausas?: Array<{ das: string; ate: string }> }
 /** M92: horário travado pelo representante (nunca é oferecido). */
 export interface TravaRep { id: string; representante_id: string; inicio: Date; fim: Date; criado_em: Date }
 /** M92/M93: o que o cliente contou antes da conversa (tudo opcional). */

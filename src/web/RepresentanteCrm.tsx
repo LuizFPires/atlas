@@ -44,7 +44,7 @@ function Prazo({ n, retorno = false }: { n: Negocio; retorno?: boolean }) {
 }
 
 // ───────────────────────────── Novos clientes (o quadro) ─────────────────────────────
-// Luiz, 13/12/2026 ("3 com 1"): o quadro se chama Novos clientes. "Novo cliente" abre o cadastro rápido (nome e WhatsApp);
+// Luiz, 13/12/2026 ("3 com 1"): o quadro se chamou Novos clientes e virou "Funil de vendas" (Luiz, 13/12/2026). "Novo cliente" abre o cadastro rápido (nome e WhatsApp);
 // tocar no cartão abre a ficha completa (quem é, plano, etapa, retorno). Sem microfone nos campos curtos (decisão do Luiz):
 // ele fica só na observação, que é texto longo.
 
@@ -94,7 +94,7 @@ export function Propostas({ api, podeMexer }: { api: RepresentanteApi; podeMexer
   return (
     <div className={`nc-tela ${ficha ? 'nc-tela--com-ficha' : ''}`}>
       <div className="nc-quadro">
-        <div className="ad-titulo nc-topo"><h1>Novos clientes</h1><span className="ad-mute">cada cliente, etapa por etapa</span>
+        <div className="ad-titulo nc-topo"><h1>Funil de vendas</h1><span className="ad-mute">do primeiro contato até fechar</span>
           {podeMexer && crm && <button type="button" className="ad-botao ad-botao--lime nc-novo" aria-label="Novo cliente" onClick={() => { setRapido(true); setAviso('') }}><Icone nome="mais" tamanho={18} /><span>Novo cliente</span></button>}
         </div>
         {erro && <p role="alert" className="ad-erro">{erro}</p>}
@@ -587,7 +587,7 @@ function UmContato({ api, contato, negocios, podeMexer, onMudou, onVoltar }: { a
 
       <section className="ad-card" aria-label="Negócios deste contato">
         <span className="ad-rotulo">NEGÓCIOS DESTE CONTATO</span>
-        {negocios.length === 0 && <p className="ad-mute">Nenhum negócio ligado a este contato. Crie um em “Novos clientes”.</p>}
+        {negocios.length === 0 && <p className="ad-mute">Nenhum negócio ligado a este contato. Crie um no “Funil de vendas”.</p>}
         {negocios.map((n) => (
           <div key={n.id} className="ad-tabela ad-tabela--cart">
             <span><b>{n.titulo}</b></span>
@@ -633,7 +633,7 @@ export function NegociosNoInicio({ api }: { api: RepresentanteApi }) {
   return (
     <>
       <div className="ad-kpis" role="group" aria-label="Seus negócios">
-        <div className="ad-kpi"><span className="ad-kpi-nome">Negócios em aberto</span><span className="ad-kpi-v">{n.abertos}</span><span className="ad-mute2">no seu quadro de Novos clientes</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Negócios em aberto</span><span className="ad-kpi-v">{n.abertos}</span><span className="ad-mute2">no seu funil de vendas</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Valor em aberto</span><span className="ad-kpi-v">{reais(n.valor_aberto)}</span><span className="ad-mute2">soma dos negócios ainda não fechados</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Você fecha</span><span className="ad-kpi-v">{pct(n.conversao)}</span><span className="ad-mute2">dos negócios que chegam ao fim</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Contatos</span><span className="ad-kpi-v">{n.contatos.toLocaleString('pt-BR')}</span><span className="ad-mute2">pessoas na sua lista</span></div>
