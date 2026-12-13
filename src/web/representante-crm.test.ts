@@ -1,6 +1,6 @@
 // Lógica do CRM do representante, trazida do Pipeflow CRM do Luiz: etapas, prazo, busca, números e o destino ao soltar o cartão.
 import { describe, expect, it } from 'vitest'
-import { contatoParecido, destinoAoSoltar, diaDoRetorno, ETAPAS, faltaNoCartao, filtrarContatos, numerosDoCrm, planoDoValor, porEtapa, retornoPorExtenso, situacaoDoPrazo, tituloDoNegocio, valorDoPlano, type Contato, type Negocio } from './representante-crm'
+import { COLUNA_ABERTA, COLUNA_FINA, contatoParecido, GAP_QUADRO, largurasDoQuadro, destinoAoSoltar, diaDoRetorno, ETAPAS, faltaNoCartao, filtrarContatos, numerosDoCrm, planoDoValor, porEtapa, retornoPorExtenso, situacaoDoPrazo, tituloDoNegocio, valorDoPlano, type Contato, type Negocio } from './representante-crm'
 
 const neg = (id: string, etapa: Negocio['etapa'], posicao: number, valor = 100, prazo: string | null = null): Negocio => ({ id, titulo: `Negócio ${id}`, valor, etapa, prazo, posicao, contato_id: null, contato_nome: null, contato_empresa: null, criado_em: '2026-11-01T12:00:00Z' })
 const HOJE = new Date(2026, 11, 5, 15, 0, 0)
@@ -117,5 +117,46 @@ describe('novos clientes: regras da ficha', () => {
     expect(contatoParecido(cs, 'Ju')).toBeNull()
     expect(contatoParecido(cs, 'Juliana Reis')?.id).toBe('j')
     expect(contatoParecido(cs, 'Carla')).toBeNull()
+  })
+})
+
+// Quadro sanfona (Luiz, 13/12/2026): todas as colunas cabem na tela; a do mouse abre larga e as outras viram tiras com o
+// título em pé; a coluna com alfinete fica sempre aberta; só aparece a barra de rolar quando as fixas não cabem.
+describe('quadro sanfona: largura das colunas', () => {
+  const soma = (ws: number[]) => ws.reduce((s, w) => s + w, 0) + GAP_QUADRO * (ws.length - 1)
+  it('sem mouse e sem alfinete: todas dividem a tela por igual e cabem', () => {
+    const r = largurasDoQuadro(1200, 7, new Set())!
+    expect(new Set(r.larguras.map((w) => Math.round(w))).size).toBe(1)
+    expect(soma(r.larguras)).toBeCloseTo(1200)
+    expect(r.finas.every((f) => !f)).toBe(true)
+    expect(r.rola).toBe(false)
+  })
+  it('tela pequena demais para todas normais: viram tiras, mesmo sem mouse', () => {
+    const r = largurasDoQuadro(700, 7, new Set())!
+    expect(r.finas.every(Boolean)).toBe(true)
+    expect(r.rola).toBe(false)
+  })
+  it('mouse numa coluna, tela larga: ela abre e as outras continuam normais (só mais estreitas)', () => {
+    const r = largurasDoQuadro(1250, 7, new Set([2]))!
+    expect(r.larguras[2]).toBeGreaterThanOrEqual(COLUNA_ABERTA)
+    expect(r.larguras[0]).toBeLessThan(r.larguras[2])
+    expect(r.finas.some(Boolean)).toBe(false)
+    expect(soma(r.larguras)).toBeCloseTo(1250)
+  })
+  it('mouse numa coluna, tela menor: ela ocupa o resto e as outras viram tiras', () => {
+    const r = largurasDoQuadro(1000, 7, new Set([2]))!
+    expect(r.finas).toEqual([true, true, false, true, true, true, true])
+    expect(r.larguras[0]).toBe(COLUNA_FINA)
+    expect(soma(r.larguras)).toBeCloseTo(1000)
+    expect(r.rola).toBe(false)
+  })
+  it('alfinetes demais para a tela: as abertas ficam com a largura mínima e a barra de rolar aparece', () => {
+    const r = largurasDoQuadro(1000, 7, new Set([0, 2, 3, 4]))!
+    expect(r.larguras[2]).toBe(COLUNA_ABERTA)
+    expect(r.finas).toEqual([false, true, false, false, false, true, true])
+    expect(r.rola).toBe(true)
+  })
+  it('sem medida da tela (0): devolve nada, e a tela usa o jeito antigo', () => {
+    expect(largurasDoQuadro(0, 7, new Set([1]))).toBeNull()
   })
 })

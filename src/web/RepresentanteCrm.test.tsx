@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { TemaProvider } from '../tema/tema'
@@ -157,6 +157,62 @@ describe('CRM do representante', () => {
       const aviso = screen.getByRole('alertdialog', { name: 'Tirar do quadro?' })
       await userEvent.click(within(aviso).getByRole('button', { name: 'Sim, tirar' }))
       expect(await within(await coluna('Novo')).findByText('Ninguém aqui')).toBeInTheDocument()
+    })
+  })
+
+  describe('quadro sanfona (computador)', () => {
+    const largura = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    beforeEach(() => { Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return 1000 } }); window.innerWidth = 1280 })
+    afterEach(() => { if (largura) Object.defineProperty(HTMLElement.prototype, 'clientWidth', largura); window.innerWidth = 1024 })
+
+    it('mouse numa coluna: ela abre e as outras viram tiras com o nome e quantos clientes', async () => {
+      await entrar('Novos clientes')
+      fireEvent.mouseEnter(await coluna('Conversa marcada'))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir a coluna Novo, 1 cliente' })).toBeInTheDocument())
+      expect(within(await coluna('Conversa marcada')).getByRole('group', { name: 'Juliana Reis' })).toBeVisible()
+      expect(await coluna('Novo')).toHaveClass('crm-coluna--fina')
+      expect(within(await coluna('Novo')).getByRole('group', { name: 'Paulo Mendes', hidden: true })).not.toBeVisible()
+      fireEvent.mouseLeave(document.querySelector('.crm-quadro')!)
+      expect(await coluna('Novo')).not.toHaveClass('crm-coluna--fina')
+    })
+
+    it('tocar numa tira abre aquela coluna na hora (tablet, sem mouse)', async () => {
+      await entrar('Novos clientes')
+      fireEvent.mouseEnter(await coluna('Conversa marcada'))
+      await userEvent.click(await screen.findByRole('button', { name: 'Abrir a coluna Proposta enviada, 1 cliente' }))
+      expect(await coluna('Proposta enviada')).not.toHaveClass('crm-coluna--fina')
+      expect(await coluna('Conversa marcada')).toHaveClass('crm-coluna--fina')
+    })
+
+    it('o alfinete deixa a coluna sempre aberta e fica guardado no aparelho; tocar de novo solta', async () => {
+      await entrar('Novos clientes')
+      expect(within(await coluna('Negociação')).queryByRole('button', { name: /Deixar a coluna/ })).toBeNull()
+      fireEvent.mouseEnter(await coluna('Negociação'))
+      await userEvent.click(await within(await coluna('Negociação')).findByRole('button', { name: 'Deixar a coluna Negociação aberta' }))
+      fireEvent.mouseLeave(document.querySelector('.crm-quadro')!)
+      expect(within(await coluna('Negociação')).getByRole('button', { name: 'Soltar a coluna Negociação' })).toHaveAttribute('aria-pressed', 'true')
+      expect(await coluna('Negociação')).toHaveClass('crm-coluna--fixa')
+      expect(await coluna('Novo')).toHaveClass('crm-coluna--fina')
+      expect(JSON.parse(localStorage.getItem('atlas.representante.colunas-fixas') ?? '[]')).toEqual(['negociacao'])
+      await userEvent.click(within(await coluna('Negociação')).getByRole('button', { name: 'Soltar a coluna Negociação' }))
+      expect(await coluna('Novo')).not.toHaveClass('crm-coluna--fina')
+      expect(JSON.parse(localStorage.getItem('atlas.representante.colunas-fixas') ?? '[]')).toEqual([])
+    })
+
+    it('alfinetes demais para a tela: aparece a barra de rolar', async () => {
+      localStorage.setItem('atlas.representante.colunas-fixas', JSON.stringify(['novo', 'conversando', 'proposta', 'negociacao']))
+      await entrar('Novos clientes')
+      await coluna('Novo')
+      expect(document.querySelector('.crm-quadro')).toHaveClass('crm-quadro--rola')
+    })
+
+    it('no celular fica o jeito de antes: sem tiras e sem alfinete', async () => {
+      window.innerWidth = 390
+      await entrar('Novos clientes')
+      fireEvent.mouseEnter(await coluna('Conversa marcada'))
+      await new Promise((r) => setTimeout(r, 200))
+      expect(await coluna('Novo')).not.toHaveClass('crm-coluna--fina')
+      expect(screen.queryByRole('button', { name: /^Deixar a coluna/ })).toBeNull()
     })
   })
 

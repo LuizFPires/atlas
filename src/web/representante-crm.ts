@@ -135,3 +135,33 @@ export function contatoParecido(contatos: Contato[], nome: string): Contato | nu
   if (q.length < 3) return null
   return contatos.find((c) => { const n = semAcento(c.nome); return n.startsWith(q) || n.split(/\s+/).some((p) => p.startsWith(q)) }) ?? null
 }
+
+// ── Quadro sanfona (Luiz, 13/12/2026) ──
+export const COLUNA_ABERTA = 300
+export const COLUNA_FINA = 52
+export const GAP_QUADRO = 8
+const COLUNA_NORMAL_MIN = 150
+const COLUNA_LEGIVEL = 110
+/**
+ * Largura de cada coluna para caber tudo em `largura` px. `abertas` = a do mouse e as com alfinete.
+ * Fechada que não cabe com 150 px vira tira (título em pé). A barra de rolar só aparece quando as abertas não cabem.
+ * null = não deu para medir a tela: a tela usa o jeito antigo (rolar para o lado).
+ */
+export function largurasDoQuadro(largura: number, n: number, abertas: ReadonlySet<number>): { larguras: number[]; finas: boolean[]; rola: boolean } | null {
+  if (!(largura > 0) || n <= 0) return null
+  const vaos = GAP_QUADRO * (n - 1)
+  const idx = Array.from({ length: n }, (_, i) => i)
+  if (abertas.size === 0) {
+    // Sem mouse e sem alfinete, todas dividem a tela; só viram tira se nem assim dá para ler.
+    const w = (largura - vaos) / n
+    return { larguras: idx.map(() => w), finas: idx.map(() => w < COLUNA_LEGIVEL), rola: false }
+  }
+  const qtAbertas = idx.filter((i) => abertas.has(i)).length
+  const fechadas = n - qtAbertas
+  let wf = fechadas ? (largura - vaos - qtAbertas * COLUNA_ABERTA) / fechadas : 0
+  const fina = wf < COLUNA_NORMAL_MIN
+  if (fina) wf = COLUNA_FINA
+  const total = qtAbertas * COLUNA_ABERTA + fechadas * wf + vaos
+  const wa = total < largura ? COLUNA_ABERTA + (largura - total) / qtAbertas : COLUNA_ABERTA
+  return { larguras: idx.map((i) => (abertas.has(i) ? wa : wf)), finas: idx.map((i) => !abertas.has(i) && fina), rola: total > largura + 0.5 }
+}

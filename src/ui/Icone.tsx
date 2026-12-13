@@ -156,6 +156,7 @@ const CAMINHOS = {
     </>
   ),
   mais: <path d="M12 5v14M5 12h14" />,
+  alfinete: <path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" />,
   // Luiz, 11/12/2026: o ⋯ das opções da obra no celular.
   pontos: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth={3.2} />,
   // Grade de quadradinhos: "todas as telas" (Usar o sistema web, Luiz 30/11/2026).
