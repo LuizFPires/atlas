@@ -1,4 +1,4 @@
-import { guardarLinkDoRepresentante } from './web/representante-link'
+import { codigoDoRepresentante, guardarCodigoDaBusca, guardarLinkDoRepresentante } from './web/representante-link'
 import { VerPrototipo } from './web/VerPrototipo'
 import { ConviteTeste } from './web/ConviteTeste'
 import { lazy, Suspense, useEffect, useState } from 'react'
@@ -80,7 +80,9 @@ export default function App() {
   let caminho = window.location.pathname.replace(/\/+$/, '') || '/'
   // M89: link do representante (/r/<código>). Guarda o código neste aparelho e mostra a página de vendas.
   // Luiz (12/12/2026): quem abre o link do representante já quer comprar, então a página abre direto nos planos (#preco).
-  if (guardarLinkDoRepresentante(caminho)) { window.history.replaceState(null, '', '/#preco'); caminho = '/' }
+  // O código também fica no endereço (?r=), para "Abrir no Safari" e o link repassado não perderem a venda (12/12/2026).
+  if (guardarLinkDoRepresentante(caminho)) { window.history.replaceState(null, '', `/?r=${codigoDoRepresentante() ?? ''}#preco`); caminho = '/' }
+  if (caminho === '/') guardarCodigoDaBusca(window.location.search)
   // M91: o link de criar senha do representante pode cair na página inicial. Se foi ele quem pediu neste aparelho, vai para o painel dele.
   if (caminho === '/' && pediuSenhaHaPouco() && (tokenDeRecuperacao(window.location.hash) || linkDeRecuperacaoComErro(window.location.hash))) {
     window.history.replaceState(null, '', `/representante${window.location.hash}`)

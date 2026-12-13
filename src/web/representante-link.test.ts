@@ -1,7 +1,7 @@
 // M89: o cliente chega pelo link do representante (/r/<código>). O código fica lembrado neste aparelho, sem prazo,
 // e vale o último link aberto. É ele que segue junto com a compra.
 import { beforeEach, describe, expect, it } from 'vitest'
-import { codigoDoRepresentante, guardarLinkDoRepresentante } from './representante-link'
+import { codigoDoRepresentante, esquecerRepresentante, guardarCodigoDaBusca, guardarLinkDoRepresentante } from './representante-link'
 import { iniciarCompra } from './compra'
 
 beforeEach(() => localStorage.clear())
@@ -23,6 +23,21 @@ describe('link do representante', () => {
   })
   it('valor estragado no aparelho é ignorado', () => {
     localStorage.setItem('atlas.representante', '<script>')
+    expect(codigoDoRepresentante()).toBeNull()
+  })
+})
+
+// Luiz (12/12/2026, 21h50): o código vai junto no endereço (?r=), para "Abrir no Safari" e o link repassado não perderem a venda.
+describe('código no endereço (?r=)', () => {
+  it('?r=LUIZ10 guarda "luiz10"; endereço sem ?r= ou com código estragado não mexe no que já estava', () => {
+    expect(guardarCodigoDaBusca('?r=LUIZ10')).toBe('luiz10')
+    expect(codigoDoRepresentante()).toBe('luiz10')
+    for (const b of ['', '?x=1', '?r=', '?r=a%20b', '?r=<b>']) expect(guardarCodigoDaBusca(b)).toBeNull()
+    expect(codigoDoRepresentante()).toBe('luiz10')
+  })
+  it('"Não foi ele": esquecer apaga o código deste aparelho', () => {
+    guardarCodigoDaBusca('?r=luiz10')
+    esquecerRepresentante()
     expect(codigoDoRepresentante()).toBeNull()
   })
 })

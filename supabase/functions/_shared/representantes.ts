@@ -210,3 +210,15 @@ export async function ligarCliente(d: DepsAdmin, jwt: string, p: { id?: unknown;
   await d.store.ligarRepresentante(c.id, r ? { representante_id: r.id, codigo: r.codigo, origem: 'manual', quando: d.agora() } : { representante_id: null, codigo: null, origem: null, quando: null })
   return { ok: true }
 }
+
+/**
+ * Luiz (12/12/2026): o site mostra "Você está sendo atendido por <nome>" e confirma o código digitado na compra.
+ * Público: só nome, cidade e UF, e só de quem está ativo e já aceitou o convite. Qualquer outro caso tem a MESMA resposta.
+ */
+export async function representantePublico(d: Pick<Deps, 'store'>, p: { codigo?: unknown }): Promise<{ ok: true; nome: string; cidade: string; uf: string } | { ok: false }> {
+  const codigo = limparCodigo(p.codigo)
+  if (!codigo) return { ok: false }
+  const r = (await d.store.listarRepresentantes()).find((x) => x.codigo === codigo)
+  if (!r || r.situacao !== 'ativo' || r.convite_pendente) return { ok: false }
+  return { ok: true, nome: r.nome, cidade: r.cidade ?? '', uf: r.uf ?? '' }
+}

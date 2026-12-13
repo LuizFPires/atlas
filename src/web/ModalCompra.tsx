@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CampoFalado, Icone } from '../ui'
 import { CHAVE_EMAIL_COMPRA } from './Cadastro'
 import { prateleira } from './conteudo'
+import { IndicacaoCompra } from './RepresentanteVendas'
 import { iniciarCompra, juntarFalaEmail } from './compra'
 import { sugerirEmail } from './email-conferir'
 import { mascaraDocumento } from './documento'
@@ -85,7 +86,8 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
             <CampoFalado rotulo="What’s your email?" type="email" autoComplete="email" valor={email} onChange={setEmail} placeholder="you@yourcompany.com" juntar={juntarFalaEmail} en />
             {blocoSugestao}
             <p className="v-parcelas-nota">{resumoPlano ?? `${segmento ? TEXTOS_VENDAS.en.precoPronto.avista : TEXTOS_VENDAS.en.preco.valorImplantacao}, one payment.`}</p>
-            <label className="v-consent">
+            <IndicacaoCompra en={en} />
+          <label className="v-consent">
               <input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
               <span>I have read and accept the <a href={DOCS_LEGAIS_EN.privacidade.caminho} target="_blank" rel="noopener noreferrer">Privacy Policy</a> and the <a href={DOCS_LEGAIS_EN.termos.caminho} target="_blank" rel="noopener noreferrer">Terms of Use</a>.</span>
             </label>
@@ -120,6 +122,7 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
             {plano.temJuros ? 'Acima de 3x, com juros de 2% ao mês.' : 'Até 3x sem juros.'} No Pix, é à vista.
           </p>
           </>}
+          <IndicacaoCompra en={en} />
           <label className="v-consent">
             <input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
             <span>Li e aceito a <a href={DOCS_LEGAIS.privacidade.caminho} target="_blank" rel="noopener noreferrer">Política de Privacidade</a> e os <a href={DOCS_LEGAIS.termos.caminho} target="_blank" rel="noopener noreferrer">Termos de Uso</a>.</span>

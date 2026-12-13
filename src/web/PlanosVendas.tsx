@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Icone } from '../ui'
+import { FaixaRepresentante } from './RepresentanteVendas'
 import { APPS_ANUAL, dinheiro, mensalNoAnual, MENSAL, PLANOS, TEXTOS_PLANOS, valorAnual, type Ciclo, type IdPlano } from './planos'
 
 /**
@@ -14,6 +15,7 @@ export function PlanosVendas({ onAssinar, en = false, avisoClaude }: { onAssinar
     : v === false ? <span className="v-tab-nao" aria-label={T.nao}>—</span> : <span>{v}</span>)
   return (
     <section id="preco" className="v-sec v-planos" aria-labelledby="v-planos-t">
+      <FaixaRepresentante en={en} />
       <div className="v-cab"><span className="v-mono">{T.mono}</span><h2 id="v-planos-t">{T.titulo}</h2><p>{T.texto}</p></div>
       <div className="v-ciclo" role="group" aria-label={`${T.mensal} / ${T.anual}`}>
         <button type="button" aria-pressed={ciclo === 'mensal'} onClick={() => setCiclo('mensal')}>{T.mensal}</button>

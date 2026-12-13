@@ -538,3 +538,15 @@
 .p-perde { margin: 4px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--mute); font-size: 14px; }
 .p-pag-st--erro { color: #E5604D; }
 .p-pag-st--espera { color: #C98A1B; }
+
+/* Representante (Luiz, 12/12/2026): faixa "Você está sendo atendido por" nos planos e "Indicado por" na compra. Verde = soft + borda lime. */
+.v-rep-faixa { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; margin: 0 auto 28px; padding: 10px 16px; border-radius: 12px; background: var(--soft); border: 1px solid var(--lime); font-size: 14px; line-height: 1.4; text-align: left; }
+.v-rep-faixa b { color: var(--lime-txt); }
+.v-rep-faixa small { display: block; margin-top: 2px; font: 500 11px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.v-rep-bola { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--lime); color: #0b0b0b; }
+.v-rep-ind { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--soft); border: 1px solid var(--lime); font-size: 14px; text-align: left; }
+.v-rep-ind b { color: var(--lime-txt); }
+.v-rep-abrir { display: block; margin: 0 0 14px; font-size: 14px; text-align: left; }
+.v-rep-campo { margin: 0 0 6px; text-align: left; }
+.v-rep-ok, .v-modal .v-rep-ok { display: flex; align-items: center; gap: 6px; margin: 8px 0 14px; font-size: 13px; color: var(--lime-txt); }
+.v-rep-nao, .v-modal .v-rep-nao { margin: 8px 0 14px; font-size: 13px; color: var(--erro, #ff8a80); }
