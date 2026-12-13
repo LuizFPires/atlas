@@ -13,6 +13,7 @@ import { MapaRepresentante } from './RepresentanteMapa'
 import { RecebimentosPainel } from './RepresentanteRecebimentos'
 import { MenuDeBaixo } from './MenuDeBaixo'
 import { SinoDeAvisos } from './RepresentanteAvisos'
+import { Anotacoes } from './RepresentanteAnotacoes'
 import './admin.css'
 
 // M91 — Painel do representante (Luiz, 04 e 05/12/2026). Entra com e-mail e senha. Vê só a carteira dele:
@@ -24,12 +25,13 @@ const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits:
 const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '')
 const semHttps = (link: string) => link.replace(/^https?:\/\//, '')
 // Luiz, 13/12/2026: Contatos e Clientes viraram a Carteira (abas Leads e Clientes); o Mapa entrou no menu.
-type Aba = 'inicio' | 'agenda' | 'propostas' | 'carteira' | 'mapa' | 'recebimentos'
+type Aba = 'inicio' | 'agenda' | 'propostas' | 'carteira' | 'anotacoes' | 'mapa' | 'recebimentos'
 const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'inicio', nome: 'Início', icone: 'grade' },
   { id: 'agenda', nome: 'Agenda', icone: 'relogio' },
   { id: 'propostas', nome: 'Funil de vendas', icone: 'alvo' },
   { id: 'carteira', nome: 'Carteira', icone: 'pessoas' },
+  { id: 'anotacoes', nome: 'Anotações', icone: 'lista' },
   { id: 'mapa', nome: 'Mapa', icone: 'mapa' },
   { id: 'recebimentos', nome: 'Recebimentos', icone: 'moeda' },
 ]
@@ -199,6 +201,7 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
         {aba === 'agenda' && <Agenda api={api} podeMexer={mexe && situacao === 'ativo'} />}
         {aba === 'propostas' && <Propostas api={api} podeMexer={mexe && situacao !== 'desligado'} />}
         {aba === 'carteira' && <Carteira api={api} p={p} podeMexer={mexe && situacao !== 'desligado'} />}
+        {aba === 'anotacoes' && <Anotacoes api={api} podeMexer={mexe && situacao !== 'desligado'} />}
         {aba === 'mapa' && <MapaRepresentante api={api} p={p} />}
         {p && aba === 'recebimentos' && <RecebimentosPainel api={api} p={p} podeMexer={mexe && situacao !== 'desligado'} />}
       </main>

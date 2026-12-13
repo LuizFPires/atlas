@@ -178,6 +178,7 @@ describe('o que o representante vê', () => {
     const m = await comCarteira()
     for (const r of m.store.representantes) Object.assign(r, { criado_em: new Date('2023-01-10T12:00:00Z') })
     expect((await m.post('/representante/painel')).recebimentos).toHaveLength(24)
+  })
   // Luiz, 13/12/2026 (14h22): modelos de mensagem do representante (ideia 3 das referências de CRM).
   it('modelos de mensagem: salva a lista (título e texto), volta no painel e recusa o que passa do limite', async () => {
     const m = await comCarteira()

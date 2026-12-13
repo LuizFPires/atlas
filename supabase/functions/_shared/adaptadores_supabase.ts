@@ -596,6 +596,7 @@ export function criarStoreSupabase() {
       return m
     },
     async atividadesDoContatoRep(repId: string, contatoId: string) { return (await ler(() => t('representante_atividades').select(C_ATIVIDADE_REP).eq('representante_id', repId).eq('contato_id', contatoId).order('ocorreu_em', { ascending: false }).order('id'), 2000)).map(atividadeRep) },
+    async atividadesDoRep(repId: string, limite: number) { return ok(await t('representante_atividades').select(C_ATIVIDADE_REP).eq('representante_id', repId).order('ocorreu_em', { ascending: false }).order('id').limit(limite), 'atividadesDoRep').map(atividadeRep) },
     async criarAtividadeRep(a: any) {
       return atividadeRep(ok(await t('representante_atividades').insert({ representante_id: a.representante_id, contato_id: a.contato_id, tipo: a.tipo, descricao: a.descricao, ocorreu_em: iso(a.ocorreu_em) }).select(C_ATIVIDADE_REP).single(), 'criarAtividadeRep'))
     },

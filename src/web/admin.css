@@ -731,3 +731,19 @@ button.cr-acao { background: transparent; cursor: pointer; font: inherit; }
 .md-modelo-topo { display: flex; gap: 8px; align-items: flex-end; }
 .md-modelo-topo .ad-campo { flex: 1; }
 .ag-gaveta--larga { width: min(560px, 100%); }
+/* Anotações em cartões (Luiz, 13/12/2026, 14h22). */
+.an-quadro { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.an-cartao { background: var(--card); border: 1px solid var(--card-b); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.an-tag { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font: 600 11px var(--font-mono, ui-monospace, monospace); text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 9px; border-radius: 9px; background: var(--soft); color: var(--lime-txt); }
+.an--whatsapp .an-tag { background: color-mix(in srgb, #25d366 14%, transparent); color: #5fe08f; }
+.an--reuniao .an-tag { background: color-mix(in srgb, #6aa9ff 14%, transparent); color: #8bbcff; }
+.an--ligacao .an-tag { background: color-mix(in srgb, #b48cff 14%, transparent); color: #c9adff; }
+.an--email .an-tag { background: color-mix(in srgb, var(--aviso) 14%, transparent); color: var(--aviso-txt); }
+.an-texto { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+.an-cartao footer { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
+.an-cartao footer .cr-av { grid-row: span 2; width: 30px; height: 30px; font-size: 11px; }
+.an-cartao footer > span:nth-child(2) { display: grid; min-width: 0; }
+.an-cartao footer time { grid-column: 2; font-size: 12px; }
+.md-texto-caixa { position: relative; display: block; }
+.md-texto-caixa textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.5; padding: 10px 44px 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; resize: vertical; }
+.md-mic { position: absolute; right: 6px; top: 6px; }

@@ -117,6 +117,19 @@ describe('histórico do contato', () => {
     await m.post('/representante/crm/atividade/criar', { contato_id: contato.id, tipo: 'nota', descricao: 'b', ocorreu_em: '2026-11-12T14:00:00Z' })
     expect((await m.post('/representante/crm')).contatos[0].ultimo_contato).toBe('2026-11-12T14:00:00.000Z')
   })
+  // Luiz, 13/12/2026 (14h22): anotações em cartões (ideia 4 das referências de CRM): todas as do representante numa tela.
+  it('anotações: todas as dele, das mais novas para as mais velhas, com o nome do contato; nada de outro representante', async () => {
+    const m = await montar()
+    const { contato } = await m.post('/representante/crm/contato/salvar', JU)
+    const outro = (await m.post('/representante/crm/contato/salvar', { nome: 'Beto Lima' })).contato
+    await m.post('/representante/crm/atividade/criar', { contato_id: contato.id, tipo: 'nota', descricao: 'Quer o Team', ocorreu_em: '2026-11-10T14:00:00Z' })
+    await m.post('/representante/crm/atividade/criar', { contato_id: outro.id, tipo: 'reuniao', descricao: 'Gostou da demo', ocorreu_em: '2026-11-12T14:00:00Z' })
+    const doCaio = (await m.post('/representante/crm/contato/salvar', { nome: 'Do Caio' }, JWT_CAIO)).contato
+    await m.post('/representante/crm/atividade/criar', { contato_id: doCaio.id, tipo: 'nota', descricao: 'segredo do Caio' }, JWT_CAIO)
+    const r = await m.post('/representante/crm/atividades')
+    expect(r.atividades.map((a: { descricao: string; contato_nome: string }) => [a.descricao, a.contato_nome])).toEqual([['Gostou da demo', 'Beto Lima'], ['Quer o Team', contato.nome]])
+    expect(JSON.stringify(r)).not.toContain('segredo do Caio')
+  })
   it('tipo inventado, texto vazio e data no futuro distante são recusados', async () => {
     const m = await montar()
     const { contato } = await m.post('/representante/crm/contato/salvar', JU)
