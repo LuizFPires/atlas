@@ -1,15 +1,17 @@
 // M92 — Agenda do representante: os tipos que o servidor devolve e as contas simples da tela.
 export interface HorariosRep { dias: number[]; inicio: string; fim: string; pausas?: Array<{ das: string; ate: string }> }
 export type TipoItemAgenda = 'livre' | 'marcada' | 'travado' | 'passou'
-export interface ItemAgenda { inicio: string; hora: string; tipo: TipoItemAgenda; nome?: string; conversa_id?: string; pessoas?: number; vagas?: number; trava_id?: string }
+export interface ItemAgenda { inicio: string; hora: string; tipo: TipoItemAgenda; nome?: string; conversa_id?: string; pessoas?: number; vagas?: number; trava_id?: string; motivo?: string | null }
 export interface DiaAgenda { dia: string; semana_dia: string; atende: boolean; dia_inteiro_travado: boolean; itens: ItemAgenda[] }
 export interface ResumoConversa { negocio?: string; quer?: string; hoje?: string; quem_usa?: string; nao_pode_faltar?: string }
 export interface ConversaRep { id: string; inicio: string; dia: string; hora: string; semana_dia: string; nome: string; email: string; whatsapp: string; cidade: string | null; uf: string | null; resumo: ResumoConversa | null; negocio_id: string | null }
-export interface TravaRep { id: string; inicio: string; fim: string; de: string; ate: string; das: string; ate_hora: string }
+export interface TravaRep { id: string; inicio: string; fim: string; de: string; ate: string; das: string; ate_hora: string; motivo?: string | null }
 export interface AgendaRep { hoje?: string; agora?: string; horarios: HorariosRep; sala_video?: string | null; capacidade?: number; disponivel_ate: string | null; tem_whatsapp: boolean; semana: { de: string; ate: string; dias: DiaAgenda[] }; proximas: ConversaRep[]; travas: TravaRep[] }
 export interface DetalheConversa { conversa: ConversaRep; no_mesmo_horario?: ConversaRep[]; sala_video?: string | null; link_venda: string; mensagem_whatsapp: string; mensagem_link: string }
 export interface HorarioLivre { inicio: string; dia: string; semana_dia: string; hora: string }
-export interface PedidoTrava { de: string; ate?: string; das?: string; ate_hora?: string; conflitos?: 'manter' | 'passar' }
+export interface PedidoTrava { de: string; ate?: string; das?: string; ate_hora?: string; conflitos?: 'manter' | 'passar'; motivo?: string }
+/** Reunião que o representante marca tocando num horário: alguém da carteira (contato_id) ou alguém novo (nome). */
+export interface PedidoReuniao { inicio: string; contato_id?: string; nome?: string; whatsapp?: string }
 export type RespostaTrava = { precisa_decidir: true; conversas: ConversaRep[] } | { precisa_decidir?: undefined; trava: TravaRep; mantidas: number; passadas: Array<{ id: string; para: string | null }> }
 
 const NOMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']

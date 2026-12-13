@@ -3,7 +3,7 @@ import type { RepresentanteApi } from './representante-api'
 import type { AgendaRep, ConversaRep, DiaAgenda, HorariosRep, ItemAgenda, TravaRep } from './representante-agenda'
 import { DIAS_CURTOS, horaBonita } from './representante-agenda'
 
-type MetodosAgenda = Pick<RepresentanteApi, 'agenda' | 'salvarHorarios' | 'salvarSala' | 'disponivel' | 'travar' | 'destravar' | 'conversa' | 'naoConsigo' | 'trocarHorario' | 'livres'>
+type MetodosAgenda = Pick<RepresentanteApi, 'agenda' | 'salvarHorarios' | 'salvarSala' | 'disponivel' | 'travar' | 'destravar' | 'marcar' | 'conversa' | 'naoConsigo' | 'trocarHorario' | 'livres'>
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const isoDia = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -13,7 +13,7 @@ const semanaDia = (dia: string) => dataDe(dia).getDay()
 const instante = (dia: string, hhmm: string) => `${dia}T${hhmm}:00-03:00`
 const segundaDe = (dia: string) => somar(dia, -((semanaDia(dia) + 6) % 7))
 
-export function agendaFixture(): MetodosAgenda {
+export function agendaFixture(contatoDe: (id: string) => { nome: string; telefone: string | null } | undefined = () => undefined): MetodosAgenda {
   const ok = <T extends object>(v: T) => Promise.resolve({ ok: true as const, ...v })
   let horarios: HorariosRep = { dias: [1, 2, 3, 4, 5], inicio: '09:00', fim: '17:00' }
   let disponivelAte: string | null = null
@@ -48,7 +48,7 @@ export function agendaFixture(): MetodosAgenda {
       const juntas = cs.filter((x) => x.inicio === ini)
       const c = juntas[0]
       const tr = travas.find((t) => ini >= t.inicio && ini < t.fim)
-      return c ? { inicio: ini, hora: horaBonita(h), tipo: 'marcada', nome: c.nome, conversa_id: c.id, pessoas: juntas.length, vagas: 3 } : tr ? { inicio: ini, hora: horaBonita(h), tipo: 'travado', trava_id: tr.id } : { inicio: ini, hora: horaBonita(h), tipo: new Date(ini) < new Date() ? 'passou' : 'livre' }
+      return c ? { inicio: ini, hora: horaBonita(h), tipo: 'marcada', nome: c.nome, conversa_id: c.id, pessoas: juntas.length, vagas: 3 } : tr ? { inicio: ini, hora: horaBonita(h), tipo: 'travado', trava_id: tr.id, motivo: tr.motivo ?? null } : { inicio: ini, hora: horaBonita(h), tipo: new Date(ini) < new Date() ? 'passou' : 'livre' }
     })
     return { dia, semana_dia: DIAS_CURTOS[semanaDia(dia)], atende: s.length > 0, dia_inteiro_travado: s.length > 0 && s.every((h) => travado(instante(dia, h))), itens }
   }
@@ -85,11 +85,20 @@ export function agendaFixture(): MetodosAgenda {
       const dentro = conversas.filter((c) => c.inicio >= inicio && c.inicio < fim)
       if (dentro.length && !p.conflitos) return ok({ precisa_decidir: true as const, conversas: dentro })
       if (p.conflitos === 'passar') conversas = conversas.filter((c) => !dentro.includes(c))
-      const t: TravaRep = { id: `t-${++seq}`, inicio, fim, de: p.de, ate: p.ate ?? p.de, das: p.das ? horaBonita(p.das) : '0h00', ate_hora: p.ate_hora ? horaBonita(p.ate_hora) : '0h00' }
+      const t: TravaRep = { id: `t-${++seq}`, inicio, fim, de: p.de, ate: p.ate ?? p.de, das: p.das ? horaBonita(p.das) : '0h00', ate_hora: p.ate_hora ? horaBonita(p.ate_hora) : '0h00', motivo: p.motivo?.trim().slice(0, 60) || null }
       travas = [...travas, t]
       return ok({ trava: t, mantidas: p.conflitos === 'manter' ? dentro.length : 0, passadas: p.conflitos === 'passar' ? dentro.map((c) => ({ id: c.id, para: 'Caio' })) : [] })
     },
     destravar(id) { travas = travas.filter((t) => t.id !== id); return ok({}) },
+    marcar(p) {
+      const quem = p.contato_id ? contatoDe(p.contato_id) : p.nome?.trim() ? { nome: p.nome.trim(), telefone: p.whatsapp?.trim() || null } : undefined
+      if (!quem) return Promise.resolve({ ok: false as const, mensagem: 'Escreva o nome de quem vai conversar com você.' })
+      const dia = p.inicio.slice(0, 10)
+      const hora = p.inicio.slice(11, 16)
+      const c: ConversaRep = { ...conversa(`c-${++seq}`, dia, hora, quem.nome, null), email: '', whatsapp: quem.telefone ?? '' }
+      conversas = [...conversas, c]
+      return ok({ conversa: c, mensagem_whatsapp: `Oi, ${quem.nome.split(' ')[0]}! Aqui é Marina, do Atlas. Combinamos de conversar ${c.semana_dia.toLowerCase()}, às ${c.hora}. Até lá!` })
+    },
     conversa(id) {
       const c = conversas.find((x) => x.id === id)
       if (!c) return Promise.resolve({ ok: false as const, mensagem: 'Não achei essa conversa. Volte à agenda e abra de novo.' })

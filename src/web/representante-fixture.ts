@@ -106,7 +106,7 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
       return ok({ negocio: comNome(novo) })
     },
     apagarNegocio(id) { negocios = negocios.filter((n) => n.id !== id); return ok({}) },
-    ...agendaFixture(),
+    ...agendaFixture((id) => contatos.find((c) => c.id === id)),
     logado: () => dentro,
     entrar: async () => { dentro = true; return { ok: true } },
     recuperarSenha: () => ok({}),

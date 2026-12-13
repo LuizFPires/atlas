@@ -260,3 +260,68 @@ describe('agenda em grade (Luiz, 13/12/2026: dia, semana e mês)', () => {
     expect((await post('/representante/agenda', { de: '2026-12-01', dias: 90 })).semana.dias).toHaveLength(7)
   })
 })
+
+// Luiz, 13/12/2026 (12h48): tocar num horário da grade abre a gaveta: marcar uma reunião ou travar com um motivo.
+describe('gaveta do horário: marcar reunião e travar com motivo', () => {
+  it('trava com motivo: o motivo volta na agenda (na trava e no horário da grade)', async () => {
+    const { post } = await montar()
+    const r = await post('/representante/agenda/travar', { de: '2026-12-15', das: '12:00', ate_hora: '13:00', motivo: '  Almoço com a família  ' })
+    expect(r.trava.motivo).toBe('Almoço com a família')
+    const ag = await post('/representante/agenda', { de: '2026-12-15', dias: 1 })
+    expect(ag.travas[0].motivo).toBe('Almoço com a família')
+    expect(ag.semana.dias[0].itens.find((i: { hora: string }) => i.hora === '12h00')).toMatchObject({ tipo: 'travado', motivo: 'Almoço com a família' })
+  })
+  it('motivo é opcional e cortado em 60 letras', async () => {
+    const { post } = await montar()
+    expect((await post('/representante/agenda/travar', { de: '2026-12-15', das: '10:00', ate_hora: '11:00' })).trava.motivo).toBeNull()
+    expect((await post('/representante/agenda/travar', { de: '2026-12-15', das: '11:00', ate_hora: '12:00', motivo: 'x'.repeat(80) })).trava.motivo).toHaveLength(60)
+  })
+  it('marca reunião com alguém da carteira: vira conversa marcada dele e o negócio aberto anda para "Conversa marcada"', async () => {
+    const { post, m, rep } = await montar()
+    const c = await post('/representante/crm/contato/salvar', { nome: 'Paulo Souza', telefone: '31988887777' })
+    const n = await post('/representante/crm/negocio/salvar', { titulo: 'Loja do Paulo', contato_id: c.contato.id, etapa: 'proposta', valor: 297 })
+    const r = await post('/representante/agenda/marcar', { inicio: '2026-12-15T13:00:00.000Z', contato_id: c.contato.id })
+    expect(r.status).toBe(200)
+    expect(r.conversa).toMatchObject({ nome: 'Paulo Souza', hora: '10h00', dia: '2026-12-15' })
+    expect(r.mensagem_whatsapp).toContain('Oi, Paulo!')
+    expect(r.mensagem_whatsapp).toContain('https://meet.google.com/sala-marina')
+    const conv = m.store.conversas.find((x) => x.id === r.conversa.id)!
+    expect(conv).toMatchObject({ representante_id: rep('marina').id, situacao: 'marcada', contato_id: c.contato.id, negocio_id: n.negocio.id })
+    // Reunião marcada pelo próprio representante: ele avisa pelo WhatsApp; o Atlas não manda e-mail de lembrete.
+    expect(conv.lembrete_1d_em).toBeTruthy()
+    expect(conv.lembrete_1h_em).toBeTruthy()
+    const neg = (await m.store.negociosDoRep(rep('marina').id)).find((x) => x.id === n.negocio.id)!
+    expect(neg).toMatchObject({ etapa: 'conversa_marcada', prazo: '2026-12-15' })
+    const ag = await post('/representante/agenda', { de: '2026-12-15', dias: 1 })
+    expect(ag.semana.dias[0].itens.find((i: { hora: string }) => i.hora === '10h00')).toMatchObject({ tipo: 'marcada', nome: 'Paulo Souza' })
+  })
+  it('marca reunião com alguém novo: cria o contato e o cartão em "Conversa marcada"', async () => {
+    const { post, m, rep } = await montar()
+    const r = await post('/representante/agenda/marcar', { inicio: '2026-12-15T14:00:00.000Z', nome: 'Rita Gomes', whatsapp: '(31) 97777-6666' })
+    expect(r.status).toBe(200)
+    const contato = (await m.store.contatosDoRep(rep('marina').id)).find((x) => x.nome === 'Rita Gomes')!
+    expect(contato.telefone).toBe('(31) 97777-6666')
+    const neg = (await m.store.negociosDoRep(rep('marina').id)).find((x) => x.contato_id === contato.id)!
+    expect(neg).toMatchObject({ etapa: 'conversa_marcada', titulo: 'Conversa com Rita Gomes' })
+  })
+  it('recusa: horário passado, travado, fora do horário dele, cheio, sem nome, contato de outro e parceria parada', async () => {
+    const { post, m, rep, conversa } = await montar()
+    expect((await post('/representante/agenda/marcar', { inicio: '2026-12-14T10:00:00.000Z', nome: 'Ana' })).erro).toBe('horario_invalido')
+    expect((await post('/representante/agenda/marcar', { inicio: '2026-12-15T23:00:00.000Z', nome: 'Ana' })).erro).toBe('horario_invalido')
+    await post('/representante/agenda/travar', { de: '2026-12-15', das: '12:00', ate_hora: '13:00' })
+    expect((await post('/representante/agenda/marcar', { inicio: '2026-12-15T15:00:00.000Z', nome: 'Ana' })).erro).toBe('horario_ocupado')
+    for (const n of ['A1', 'A2', 'A3']) await conversa('marina', '2026-12-15T16:00:00.000Z', n)
+    expect((await post('/representante/agenda/marcar', { inicio: '2026-12-15T16:00:00.000Z', nome: 'Ana' })).erro).toBe('horario_ocupado')
+    expect((await post('/representante/agenda/marcar', { inicio: '2026-12-15T17:00:00.000Z', nome: ' ' })).erro).toBe('nome_obrigatorio')
+    const deCaio = await post('/representante/crm/contato/salvar', { nome: 'Do Caio' }, J.caio)
+    const r = await post('/representante/agenda/marcar', { inicio: '2026-12-15T17:00:00.000Z', contato_id: deCaio.contato.id })
+    expect(r.status).toBe(404)
+    Object.assign(rep('marina'), { situacao: 'pausado' })
+    expect((await post('/representante/agenda/marcar', { inicio: '2026-12-15T17:00:00.000Z', nome: 'Ana' })).status).toBe(403)
+    expect(m.store.conversas.filter((c) => c.nome === 'Ana')).toHaveLength(0)
+  })
+  it('marcar não é rota de consulta (o administrador vendo como o representante não marca)', async () => {
+    const { ROTAS_CONSULTA } = await import('../functions/_shared/perfis.ts')
+    expect(ROTAS_CONSULTA.has('/representante/agenda/marcar')).toBe(false)
+  })
+})
