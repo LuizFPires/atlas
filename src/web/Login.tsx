@@ -48,7 +48,8 @@ export function Login({ admin, rep, ir }: { admin: LoginAdmin; rep: LoginRep; ir
         {info && <p role="status" className="ad-mute">{info}</p>}
         <button type="submit" className="ad-botao ad-botao--lime" disabled={ocupado}>{ocupado ? 'Entrando…' : <>Entrar <Icone nome="seta" /></>}</button>
         <button type="button" className="ad-link ad-link--centro" disabled={ocupado} onClick={() => void esqueci()}>Esqueci minha senha</button>
-        <p className="ad-mute2">Para representantes e para a equipe do Atlas. Quem é cliente entra pelo aplicativo do Atlas no computador.</p>
+        <p className="ad-mute2">Para representantes e para a equipe do Atlas. Quem é cliente entra pelo aplicativo do Atlas no computador ou pela conta, com um código no e-mail.</p>
+        <a className="ad-link ad-link--centro" href="/conta">Sou cliente: entrar na minha conta</a>
       </form>
     </div>
   )
