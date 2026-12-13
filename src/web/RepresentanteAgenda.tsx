@@ -58,6 +58,13 @@ function Semana({ api, podeMexer, aviso, setAviso, abrir }: { api: Representante
       {!ag && !erro && <p role="status" className="ad-mute">Carregando a sua agenda…</p>}
       {ag && (
         <div className="ag-coluna">
+          {!ag.sala_video && (
+            <section className="ad-card ag-alerta" aria-label="Falta a sua sala de vídeo">
+              <div className="ag-cab"><span className="ag-bola ag-bola--aviso" aria-hidden="true"><Icone nome="alerta" tamanho={16} /></span><b>Falta a sua sala de vídeo</b></div>
+              <p className="ad-p">Salve o link da sua sala (Google Meet, Zoom ou Teams). Sem ela, o site não marca conversas com você. Até 3 pessoas entram juntas na mesma chamada.</p>
+              {podeMexer && <button type="button" className="ad-botao ad-botao--lime" onClick={() => abrir({ qual: 'horarios' })}>Salvar a minha sala</button>}
+            </section>
+          )}
           <div className={`ad-card ag-disp${ag.disponivel_ate ? ' ag-disp--on' : ''}`}>
             <div>
               <b id="ag-disp-t">Estou disponível agora</b>
@@ -95,7 +102,7 @@ function Semana({ api, podeMexer, aviso, setAviso, abrir }: { api: Representante
                   {d.dia_inteiro_travado
                     ? <span className="ag-slot ag-slot--travado">dia inteiro travado</span>
                     : d.itens.map((it) => it.tipo === 'marcada'
-                      ? <button key={it.inicio} type="button" className="ag-slot ag-slot--marcada" onClick={() => it.conversa_id && abrir({ qual: 'conversa', id: it.conversa_id })}>{`${it.hora} · ${primeiro(it.nome ?? '')}`}</button>
+                      ? <button key={it.inicio} type="button" className="ag-slot ag-slot--marcada" onClick={() => it.conversa_id && abrir({ qual: 'conversa', id: it.conversa_id })}>{(it.pessoas ?? 1) > 1 ? `${it.hora} · ${primeiro(it.nome ?? '')} +${(it.pessoas ?? 1) - 1} (${it.pessoas} de ${it.vagas ?? 3})` : `${it.hora} · ${primeiro(it.nome ?? '')}`}</button>
                       : <span key={it.inicio} className={`ag-slot ag-slot--${it.tipo}`}>{it.tipo === 'travado' ? `${it.hora} · travado` : it.hora}</span>)}
                 </span>
               </div>
@@ -132,12 +139,18 @@ function Semana({ api, podeMexer, aviso, setAviso, abrir }: { api: Representante
 
 function MeusHorarios({ api, onVoltar }: { api: RepresentanteApi; onVoltar: (msg?: string) => void }) {
   const [h, setH] = useState<HorariosRep | null>(null)
+  const [sala, setSala] = useState('')
+  const [salaAntes, setSalaAntes] = useState('')
   const [erro, setErro] = useState('')
-  useEffect(() => { void api.agenda().then((r) => (r.ok ? setH(r.horarios) : setErro(r.mensagem))) }, [api])
+  useEffect(() => { void api.agenda().then((r) => { if (r.ok) { setH(r.horarios); setSala(r.sala_video ?? ''); setSalaAntes(r.sala_video ?? '') } else setErro(r.mensagem) }) }, [api])
   const alternar = (d: number) => h && setH({ ...h, dias: h.dias.includes(d) ? h.dias.filter((x) => x !== d) : [...h.dias, d] })
   const salvar = async (e: FormEvent) => {
     e.preventDefault()
     if (!h) return
+    if (sala.trim() !== salaAntes) {
+      const rs = await api.salvarSala(sala.trim())
+      if (!rs.ok) { setErro(rs.mensagem); return }
+    }
     const r = await api.salvarHorarios(h)
     if (r.ok) onVoltar('Horários salvos.'); else setErro(r.mensagem)
   }
@@ -157,6 +170,9 @@ function MeusHorarios({ api, onVoltar }: { api: RepresentanteApi; onVoltar: (msg
             <label className="ad-campo"><span>Fim</span><select value={h.fim} onChange={(e) => setH({ ...h, fim: e.target.value })}>{HORAS.map((x) => <option key={x} value={x}>{horaBonita(x)}</option>)}</select></label>
           </div>
           <p className="ad-mute2">Cada conversa dura 1 hora. O site só oferece horários dentro destes, e nunca os que você travar.</p>
+          <span className="ad-rotulo">SALA DE VÍDEO</span>
+          <label className="ad-campo"><span>Link da sua sala de vídeo</span><input type="url" inputMode="url" value={sala} placeholder="https://meet.google.com/abc-defg-hij" onChange={(e) => setSala(e.target.value)} /></label>
+          <p className="ad-mute2">Um link fixo (Google Meet, Zoom ou Teams). Ele vai no e-mail de confirmação de quem marcar. Até 3 pessoas entram juntas na mesma chamada.</p>
           <button type="submit" className="ad-botao ad-botao--lime">Salvar meus horários</button>
         </form>
       )}
@@ -295,9 +311,17 @@ function Conversa({ api, id, podeMexer, onVoltar }: { api: RepresentanteApi; id:
           {resumo.length ? <dl className="ag-resumo">{resumo.map(([k, t]) => <div key={k}><dt>{t}:</dt> <dd>{c.resumo?.[k]}</dd></div>)}</dl> : <p className="ad-p">{`${primeiro(c.nome)} preferiu não responder as perguntas antes da conversa.`}</p>}
           <p className="ad-mute2">{[c.email, c.whatsapp, c.cidade && c.uf ? `${c.cidade}, ${c.uf}` : c.cidade].filter(Boolean).join(' · ')}</p>
         </div>
+        {(d.no_mesmo_horario?.length ?? 0) > 0 && (
+          <section className="ad-card" aria-label="Também nesta chamada">
+            <span className="ad-rotulo ag-caixa">Também nesta chamada</span>
+            {d.no_mesmo_horario!.map((o) => <p key={o.id} className="ad-p"><b>{o.nome}</b>{o.resumo?.negocio ? ` · ${o.resumo.negocio}` : ''}{` · ${o.whatsapp}`}</p>)}
+          </section>
+        )}
         <div className="ad-card">
           <div className="ag-cab"><span className="ag-bola" aria-hidden="true"><Icone nome="celular" tamanho={16} /></span><b>Na hora da conversa</b></div>
-          <a className="ad-botao ad-botao--lime" href={linkWhatsapp(c.whatsapp, d.mensagem_whatsapp)} target="_blank" rel="noopener noreferrer">Chamar no WhatsApp</a>
+          {d.sala_video && <a className="ad-botao ad-botao--lime" href={d.sala_video} target="_blank" rel="noopener noreferrer">Entrar na sala de vídeo</a>}
+          <p className="ad-mute2">Até 3 pessoas na mesma chamada de vídeo. Todas recebem o mesmo link no e-mail de confirmação.</p>
+          <a className={`ad-botao${d.sala_video ? '' : ' ad-botao--lime'}`} href={linkWhatsapp(c.whatsapp, d.mensagem_whatsapp)} target="_blank" rel="noopener noreferrer">Chamar no WhatsApp</a>
           <a className="ad-botao" href={linkWhatsapp(c.whatsapp, d.mensagem_link)} target="_blank" rel="noopener noreferrer">Mandar o meu link de venda</a>
           <p className="ad-mute2">{`A mensagem já vai escrita, com o seu link ${d.link_venda.replace(/^https:\/\//, '')}. Você pode mudar o texto antes de enviar.`}</p>
         </div>

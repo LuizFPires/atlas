@@ -3,7 +3,7 @@ import type { RepresentanteApi } from './representante-api'
 import type { AgendaRep, ConversaRep, DiaAgenda, HorariosRep, ItemAgenda, TravaRep } from './representante-agenda'
 import { DIAS_CURTOS, horaBonita } from './representante-agenda'
 
-type MetodosAgenda = Pick<RepresentanteApi, 'agenda' | 'salvarHorarios' | 'disponivel' | 'travar' | 'destravar' | 'conversa' | 'naoConsigo' | 'trocarHorario' | 'livres'>
+type MetodosAgenda = Pick<RepresentanteApi, 'agenda' | 'salvarHorarios' | 'salvarSala' | 'disponivel' | 'travar' | 'destravar' | 'conversa' | 'naoConsigo' | 'trocarHorario' | 'livres'>
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const isoDia = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -17,6 +17,7 @@ export function agendaFixture(): MetodosAgenda {
   const ok = <T extends object>(v: T) => Promise.resolve({ ok: true as const, ...v })
   let horarios: HorariosRep = { dias: [1, 2, 3, 4, 5], inicio: '09:00', fim: '17:00' }
   let disponivelAte: string | null = null
+  let sala: string | null = null
   let seq = 0
   // O próximo dia útil a partir de amanhã: a conversa da Juliana às 15h00 e a do Paulo no dia seguinte útil.
   let d1 = somar(isoDia(new Date()), 1)
@@ -26,6 +27,7 @@ export function agendaFixture(): MetodosAgenda {
   const conversa = (id: string, dia: string, hora: string, nome: string, resumo: ConversaRep['resumo']): ConversaRep => ({ id, inicio: instante(dia, hora), dia, hora: horaBonita(hora), semana_dia: DIAS_CURTOS[semanaDia(dia)], nome, email: `${id}@exemplo.com.br`, whatsapp: '(31) 90000-0000', cidade: 'Belo Horizonte', uf: 'MG', resumo, negocio_id: 'n2' })
   let conversas: ConversaRep[] = [
     conversa('c-juliana', d1, '15:00', 'Juliana Reis', { negocio: 'loja de roupas', quer: 'sistema de estoque', hoje: 'caderno e planilha', quem_usa: '3 pessoas', nao_pode_faltar: 'aviso de peça acabando e lista do que mais vende' }),
+    conversa('c-renata', d1, '15:00', 'Renata Lopes', { negocio: 'ateliê' }),
     conversa('c-paulo', d2, '10:00', 'Paulo Mendes', { negocio: 'oficina' }),
   ]
   let travas: TravaRep[] = []
@@ -42,8 +44,9 @@ export function agendaFixture(): MetodosAgenda {
     const horas = [...new Set([...s, ...cs.map((c) => c.inicio.slice(11, 16))])].sort()
     const itens: ItemAgenda[] = horas.map((h) => {
       const ini = instante(dia, h)
-      const c = cs.find((x) => x.inicio === ini)
-      return c ? { inicio: ini, hora: horaBonita(h), tipo: 'marcada', nome: c.nome, conversa_id: c.id } : { inicio: ini, hora: horaBonita(h), tipo: travado(ini) ? 'travado' : new Date(ini) < new Date() ? 'passou' : 'livre' }
+      const juntas = cs.filter((x) => x.inicio === ini)
+      const c = juntas[0]
+      return c ? { inicio: ini, hora: horaBonita(h), tipo: 'marcada', nome: c.nome, conversa_id: c.id, pessoas: juntas.length, vagas: 3 } : { inicio: ini, hora: horaBonita(h), tipo: travado(ini) ? 'travado' : new Date(ini) < new Date() ? 'passou' : 'livre' }
     })
     return { dia, semana_dia: DIAS_CURTOS[semanaDia(dia)], atende: s.length > 0, dia_inteiro_travado: s.length > 0 && s.every((h) => travado(instante(dia, h))), itens }
   }
@@ -53,7 +56,7 @@ export function agendaFixture(): MetodosAgenda {
       const dia = somar(isoDia(new Date()), i)
       for (const h of slots(dia)) {
         const ini = instante(dia, h)
-        if (new Date(ini).getTime() > Date.now() + 3600_000 && !travado(ini) && !conversas.some((c) => c.id !== excluir && c.inicio === ini)) fora.push({ inicio: ini, dia, semana_dia: DIAS_CURTOS[semanaDia(dia)], hora: horaBonita(h) })
+        if (new Date(ini).getTime() > Date.now() + 3600_000 && !travado(ini) && conversas.filter((c) => c.id !== excluir && c.inicio === ini).length < 3) fora.push({ inicio: ini, dia, semana_dia: DIAS_CURTOS[semanaDia(dia)], hora: horaBonita(h) })
       }
     }
     return fora
@@ -62,13 +65,14 @@ export function agendaFixture(): MetodosAgenda {
     agenda(semana) {
       const seg = segundaDe(semana ?? d1)
       const ag: AgendaRep = {
-        horarios, disponivel_ate: disponivelAte && new Date(disponivelAte) > new Date() ? disponivelAte : null, tem_whatsapp: true,
+        horarios, sala_video: sala, capacidade: 3, disponivel_ate: disponivelAte && new Date(disponivelAte) > new Date() ? disponivelAte : null, tem_whatsapp: true,
         semana: { de: seg, ate: somar(seg, 6), dias: Array.from({ length: 7 }, (_, i) => diaDaSemana(somar(seg, i))) },
         proximas: [...conversas].sort((a, b) => a.inicio.localeCompare(b.inicio)), travas: [...travas],
       }
       return ok(ag)
     },
     salvarHorarios(h) { horarios = h; return ok({ horarios }) },
+    salvarSala(s) { if (s && !/^https:\/\//.test(s)) return Promise.resolve({ ok: false as const, mensagem: 'Cole o link da sua sala de vídeo, começando com https://.' }); sala = s || null; return ok({ sala_video: sala }) },
     disponivel(ligado) { disponivelAte = ligado ? new Date(Date.now() + 2 * 3600_000).toISOString() : null; return ok({ disponivel_ate: disponivelAte }) },
     travar(p) {
       const inicio = p.das ? instante(p.de, p.das) : instante(p.de, '00:00')
@@ -86,7 +90,7 @@ export function agendaFixture(): MetodosAgenda {
       if (!c) return Promise.resolve({ ok: false as const, mensagem: 'Não achei essa conversa. Volte à agenda e abra de novo.' })
       const link = 'https://atlas-ia.app.br/r/marina'
       const primeiro = c.nome.split(' ')[0]
-      return ok({ conversa: c, link_venda: link, mensagem_whatsapp: `Oi, ${primeiro}! Aqui é Marina, do Atlas. Combinamos de conversar ${c.semana_dia.toLowerCase()}, às ${c.hora}. Quando quiser assinar, use o meu link: ${link}`, mensagem_link: `Oi, ${primeiro}! Este é o meu link do Atlas. Assinando por ele, eu continuo te acompanhando: ${link}` })
+      return ok({ conversa: c, no_mesmo_horario: conversas.filter((x) => x.id !== c.id && x.inicio === c.inicio), sala_video: sala, link_venda: link, mensagem_whatsapp: `Oi, ${primeiro}! Aqui é Marina, do Atlas. Combinamos de conversar ${c.semana_dia.toLowerCase()}, às ${c.hora}. Quando quiser assinar, use o meu link: ${link}`, mensagem_link: `Oi, ${primeiro}! Este é o meu link do Atlas. Assinando por ele, eu continuo te acompanhando: ${link}` })
     },
     naoConsigo(id) { conversas = conversas.filter((c) => c.id !== id); return ok({ para: 'Caio' }) },
     trocarHorario(id, inicio) {

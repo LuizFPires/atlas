@@ -41,6 +41,7 @@ export interface RepresentanteApi {
   // ── Agenda (M92): só de quem está logado. ──
   agenda(semana?: string): Promise<Resp<AgendaRep>>
   salvarHorarios(h: HorariosRep): Promise<Resp<{ horarios: HorariosRep }>>
+  salvarSala(sala: string): Promise<Resp<{ sala_video: string | null }>>
   disponivel(ligado: boolean): Promise<Resp<{ disponivel_ate: string | null }>>
   travar(p: PedidoTrava): Promise<Resp<RespostaTrava>>
   destravar(id: string): Promise<Resp>
@@ -155,6 +156,7 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
       return r as Resp<AgendaRep>
     },
     salvarHorarios: (h) => servidor<{ horarios: HorariosRep }>('/representante/agenda/horarios', h),
+    salvarSala: (sala) => servidor<{ sala_video: string | null }>('/representante/agenda/sala', { sala }),
     disponivel: (ligado) => servidor<{ disponivel_ate: string | null }>('/representante/agenda/disponivel', { ligado }),
     travar: (p) => servidor<RespostaTrava>('/representante/agenda/travar', p) as Promise<Resp<RespostaTrava>>,
     destravar: (id) => servidor('/representante/agenda/destravar', { id }),
