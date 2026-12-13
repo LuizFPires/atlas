@@ -34,7 +34,7 @@ describe('perfis no aplicativo', () => {
     await userEvent.click(within(lista).getByRole('button', { name: /Representante/ }))
     expect(await screen.findByRole('heading', { name: /Olá, Marina/ }, LENTO)).toBeInTheDocument()
     expect(screen.queryByText(/Só para consulta/)).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Novos clientes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Funil de vendas' }))
     expect(await screen.findByRole('button', { name: 'Novo cliente' })).toBeInTheDocument()
   })
 
@@ -46,8 +46,8 @@ describe('perfis no aplicativo', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Marina Duarte/ }, LENTO))
     expect(await screen.findByRole('heading', { name: /Olá, Marina/ }, LENTO)).toBeInTheDocument()
     expect(screen.getByText(/Só para consulta/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Novos clientes' }))
-    await screen.findByRole('heading', { name: 'Novos clientes' })
+    await userEvent.click(screen.getByRole('button', { name: 'Funil de vendas' }))
+    await screen.findByRole('heading', { name: 'Funil de vendas' })
     expect(screen.queryByRole('button', { name: 'Novo cliente' })).toBeNull()
   })
 
