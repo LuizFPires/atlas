@@ -58,8 +58,9 @@ describe('perfis no aplicativo', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Trocar de perfil (agora: Cliente)' }))
     const folha = screen.getByRole('dialog', { name: 'Entrar como' })
     await userEvent.click(within(folha).getByRole('button', { name: /Administrador/ }))
-    expect(await screen.findByRole('button', { name: 'Trocar de perfil (agora: Administrador)' }, LENTO)).toBeInTheDocument()
+    // Primeiro o painel termina de abrir (ele carrega à parte); só então o topo é o de verdade.
     expect(await screen.findByRole('navigation', { name: 'Menu do administrador' }, LENTO)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Trocar de perfil (agora: Administrador)' })).toBeInTheDocument()
   })
 
   it('"entrar direto no último que usei" fica guardado no aparelho', async () => {
