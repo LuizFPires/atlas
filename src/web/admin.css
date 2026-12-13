@@ -483,3 +483,33 @@ button.gr-livre:hover { background: color-mix(in srgb, var(--aviso) 10%, transpa
   .nc-topo .nc-novo { position: fixed; right: 18px; bottom: 18px; z-index: 40; width: 56px; height: 56px; padding: 0; border-radius: 50%; justify-content: center; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
   .nc-topo .nc-novo span { display: none; }
 }
+
+/* Quadro sanfona (Luiz, 13/12/2026): no computador todas as colunas cabem; a do mouse abre, as outras viram tiras com o título em pé.
+   A barra de rolar (fundo preto, barra cinza) só aparece quando as colunas com alfinete não cabem. No celular fica como antes. */
+.crm-quadro--sanfona { gap: 8px; overflow-x: hidden; scroll-snap-type: none; align-items: stretch; }
+.crm-quadro--sanfona .crm-coluna { transition: flex-basis 0.22s ease, width 0.22s ease; min-width: 0; overflow: hidden; align-content: start; }
+.crm-quadro--rola { overflow-x: auto; scrollbar-color: #5a5f66 #000; scrollbar-width: thin; }
+.crm-quadro--rola::-webkit-scrollbar { height: 10px; }
+.crm-quadro--rola::-webkit-scrollbar-track { background: #000; border-radius: 6px; }
+.crm-quadro--rola::-webkit-scrollbar-thumb { background: #5a5f66; border-radius: 6px; }
+.crm-coluna-dentro { display: grid; gap: 8px; min-width: 0; }
+.crm-coluna-dentro[hidden] { display: none; }
+.crm-coluna--fina { padding: 10px 0; }
+.crm-tira { all: unset; box-sizing: border-box; width: 100%; min-height: 220px; display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; padding-top: 2px; }
+.crm-tira:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; border-radius: 10px; }
+.crm-tira .crm-ponto { background: var(--crm-cor); }
+.crm-tira-n { min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--line); display: grid; place-items: center; font-size: 12px; color: var(--text); }
+.crm-tira-nome { writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 700; font-size: 14px; white-space: nowrap; color: var(--text); }
+.crm-tira-mini { display: grid; gap: 5px; }
+.crm-tira-mini i { width: 24px; height: 6px; border-radius: 3px; background: var(--crm-cor); opacity: 0.6; }
+.crm-alfinete { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--card-b); background: transparent; color: var(--mute); display: grid; place-items: center; cursor: pointer; flex: none; }
+.crm-alfinete--on { background: var(--soft); border-color: var(--lime); color: var(--lime-txt); }
+.crm-coluna--fixa { border-color: color-mix(in srgb, var(--lime) 45%, var(--card-b)); border-top-color: var(--crm-cor); }
+.crm-quadro--sanfona .crm-coluna-cab b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .crm-quadro--sanfona .crm-coluna { transition: none; } }
+.crm-quadro--sanfona .crm-coluna-corpo, .crm-quadro--sanfona .crm-cartao, .crm-quadro--sanfona .nc-abrir { min-width: 0; }
+.crm-quadro--sanfona .crm-cartao { overflow-wrap: anywhere; }
+.crm-quadro--sanfona .crm-mover, .crm-quadro--sanfona .crm-mover select { width: 100%; min-width: 0; }
+.crm-quadro--sanfona .crm-coluna-total { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-quadro--sanfona .crm-vazia { min-width: 0; overflow: hidden; }
+.crm-quadro--sanfona .crm-cartao-valor { white-space: nowrap; overflow-wrap: normal; }

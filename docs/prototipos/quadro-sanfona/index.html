@@ -1,0 +1,84 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protótipo — Quadro sanfona (Novos clientes)</title>
+<style>
+:root{--bg:#141619;--card:#1E2125;--in:#16181B;--b:#2C3036;--b2:#3A3F46;--lime:#C6F135;--soft:#2A3A12;--t:#EDEFEA;--m:#8E968C;--av:#FFB86B}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.4 Geist,system-ui,sans-serif}
+.app{display:flex;height:100vh}.side{width:64px;border-right:1px solid var(--b);padding:20px 10px;display:flex;flex-direction:column;gap:10px;align-items:center;flex:none}
+.side .logo{font:800 18px system-ui;color:var(--lime);margin-bottom:12px}.side i{width:40px;height:36px;border-radius:10px;display:block;background:#1a1d21}.side i.on{background:var(--card);outline:1px solid var(--b2)}
+.main{flex:1;min-width:0;padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.topo{display:flex;align-items:center;gap:12px}h1{margin:0;font-size:24px}.esp{flex:1}
+.btn{height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--lime);background:var(--lime);color:#111;font:600 14px system-ui;display:inline-flex;align-items:center}
+.dica{color:var(--m);font-size:12px}
+.quadro{display:flex;gap:8px;flex:1;min-height:0;overflow-x:hidden;padding-bottom:6px}
+.quadro.rola{overflow-x:auto}
+.quadro::-webkit-scrollbar{height:10px}.quadro::-webkit-scrollbar-track{background:#000;border-radius:6px}.quadro::-webkit-scrollbar-thumb{background:#5A5F66;border-radius:6px}
+.quadro{scrollbar-color:#5A5F66 #000}
+.col{flex:none;background:var(--card);border:1px solid var(--b);border-top:3px solid var(--c);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;transition:width .22s ease;overflow:hidden;position:relative}
+.col.alvo{border-color:var(--lime);border-top-color:var(--c)}
+.cab{display:flex;align-items:center;gap:8px;white-space:nowrap}.cab b{flex:1;overflow:hidden;text-overflow:ellipsis}.cab .n{color:var(--m);font-size:12px}
+.pt{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.pin{width:28px;height:28px;border-radius:8px;border:1px solid var(--b2);background:transparent;color:var(--m);display:grid;place-items:center;cursor:pointer;flex:none}
+.pin.on{background:var(--soft);border-color:var(--lime);color:var(--lime)}
+.tot{font:500 12px ui-monospace,monospace;color:var(--m);white-space:nowrap}
+.cart{background:var(--bg);border:1px solid var(--b);border-left:3px solid var(--c);border-radius:10px;padding:9px 11px;display:grid;gap:3px;font-size:13px}
+.cart b{font-size:14px}.cart .s{color:var(--m);font-size:12px}.cart .v{color:var(--lime);font:600 13px ui-monospace,monospace}
+.falta{display:flex;gap:5px;flex-wrap:wrap}.falta span{font-size:11px;padding:1px 7px;border-radius:9px;border:1px dashed var(--av);color:var(--av)}
+/* coluna estreita: título em pé */
+.col.fina{padding:10px 0;align-items:center;cursor:pointer}
+.col.fina .cab,.col.fina .tot,.col.fina .cart{display:none}
+.vert{display:none;flex-direction:column;align-items:center;gap:10px;height:100%}
+.col.fina .vert{display:flex}
+.vert .nome{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700;white-space:nowrap;letter-spacing:.02em}
+.vert .bola{min-width:24px;height:24px;border-radius:12px;background:#2a2d33;display:grid;place-items:center;font:600 12px ui-monospace,monospace;color:var(--t);padding:0 6px}
+.vert .mini{display:flex;flex-direction:column;gap:5px;margin-top:4px}.vert .mini i{width:24px;height:6px;border-radius:3px;background:var(--c);opacity:.6}
+.leg{font-size:12px;color:var(--m);display:flex;gap:16px;align-items:center}
+</style></head><body>
+<div class="app"><div class="side"><div class="logo">A</div><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div>
+<div class="main">
+ <div class="topo"><h1>Novos clientes</h1><span class="dica">Passe o mouse numa coluna para abrir. Toque no alfinete para deixar aberta.</span><span class="esp"></span><span class="btn">+ Novo cliente</span></div>
+ <div class="quadro" id="q"></div>
+ <div class="leg" id="leg"></div>
+</div></div>
+<script>
+const P=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg>`
+const C=[['Novo','#8E968C',[['Paulo Mendes','Oficina Mendes · Team mensal','R$ 297,00',[]],['Carla Souza','',null,['WhatsApp','plano','retorno']],['Ana Prado','Salão Prado',null,['plano']]]],
+['Conversa marcada','#6aa9ff',[['Juliana Reis','Loja da Ju · Team mensal','R$ 297,00',[]],['Renata Alves','Studio RA',null,['plano']]]],
+['Conversando','#4fd1c5',[['Diego Souza','Oficina DS · Master mensal','R$ 397,00',[]],['Bruno Lima','Padaria Lima · Start mensal','R$ 197,00',[]],['Lia Couto','Clínica Couto · Team anual','R$ 2.851,20',[]],['Rafa Nunes','',null,['plano','retorno']]]],
+['Proposta enviada','#FFB86B',[['Agenda da Clínica Sorriso','Master mensal','R$ 397,00',[]]]],
+['Negociação','#b48cff',[['Marcos Teles','Ótica Teles · Team mensal','R$ 297,00',[]],['Sofia Rios','Ateliê Rios · Master anual','R$ 3.811,20',[]]]],
+['Fechou','#C6F135',[['Renata Lopes','Ateliê Fio Fino · Master anual','R$ 3.811,20',[]]]],
+['Perdeu','#ff6b6b',[['Diego Faria','Mercadinho Faria · Start mensal','R$ 197,00',[]]]]]
+const q=new URLSearchParams(location.search)
+let hover=q.has('h')?+q.get('h'):-1
+let fixas=new Set((q.get('f')||'').split(',').filter(Boolean).map(Number))
+const LARGA=300,FINA=52,GAP=8
+function larguras(W){
+ const n=C.length,abertas=new Set(fixas);if(hover>=0)abertas.add(hover)
+ if(abertas.size===0){const w=(W-GAP*(n-1))/n;return {ws:C.map(()=>w),fina:w<150?C.map(()=>true):C.map(()=>false),rola:false}}
+ const fechadas=n-abertas.size
+ let livre=W-GAP*(n-1)-abertas.size*LARGA
+ let wf=fechadas?livre/fechadas:0
+ // fechadas ficam finas (título em pé) quando não cabem 150px
+ const fina=wf<150
+ if(fina)wf=FINA
+ // se sobrar espaço com as fechadas finas, as abertas crescem para ocupar a tela
+ let wa=LARGA;const tot=abertas.size*LARGA+fechadas*wf+GAP*(n-1)
+ if(tot<W)wa=LARGA+(W-tot)/abertas.size
+ const rola=tot>W
+ return {ws:C.map((_,i)=>abertas.has(i)?wa:wf),fina:C.map((_,i)=>!abertas.has(i)&&fina),rola}
+}
+function desenha(){
+ const el=document.getElementById('q'),W=el.clientWidth,{ws,fina,rola}=larguras(W)
+ el.className='quadro'+(rola?' rola':'')
+ el.innerHTML=C.map(([nome,cor,cs],i)=>`<section class="col ${fina[i]?'fina':''} ${i===hover?'alvo':''}" style="--c:${cor};width:${ws[i]}px" data-i="${i}">
+ <div class="cab"><span class="pt"></span><b>${nome}</b><span class="n">${cs.length}</span><button class="pin ${fixas.has(i)?'on':''}" data-p="${i}" title="${fixas.has(i)?'Soltar a coluna':'Deixar aberta'}">${P}</button></div>
+ <div class="tot">Total R$ ${cs.reduce((s,c)=>s+(c[2]?+c[2].replace(/[R$ .]/g,'').replace(',','.'):0),0).toLocaleString('pt-BR',{minimumFractionDigits:2})}</div>
+ ${cs.map(([a,s,v,f])=>`<div class="cart"><b>${a}</b>${s?`<span class="s">${s}</span>`:''}${v?`<span class="v">${v}</span>`:''}${f.length?`<span class="falta">${f.map(x=>`<span>+ ${x}</span>`).join('')}</span>`:''}</div>`).join('')}
+ <div class="vert"><span class="pt"></span><span class="bola">${cs.length}</span><span class="nome">${nome}</span><span class="mini">${cs.map(()=>'<i></i>').join('')}</span></div></section>`).join('')
+ document.getElementById('leg').innerHTML=fixas.size?`<span>${fixas.size} ${fixas.size===1?'coluna fixa':'colunas fixas'}${rola?' · role para o lado para ver as outras':''}</span>`:'<span>Todas as colunas cabem na tela.</span>'
+}
+document.getElementById('q').addEventListener('mouseover',e=>{const c=e.target.closest('.col');if(!c)return;const i=+c.dataset.i;if(i!==hover){hover=i;desenha()}})
+document.getElementById('q').addEventListener('mouseleave',()=>{hover=-1;desenha()})
+document.getElementById('q').addEventListener('click',e=>{const b=e.target.closest('.pin');if(!b)return;const i=+b.dataset.p;fixas.has(i)?fixas.delete(i):fixas.add(i);desenha()})
+addEventListener('resize',desenha);desenha()
+</script></body></html>

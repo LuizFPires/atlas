@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -8,7 +8,7 @@ import { ESTADOS } from './mapa-brasil'
 import type { RepresentanteApi } from './representante-api'
 import { MENSAL, PLANOS, type Ciclo, type IdPlano } from './planos'
 import { Icone } from '../ui/Icone'
-import { contatoParecido, destinoAoSoltar, diaDoRetorno, ETAPAS, etapaDe, faltaNoCartao, filtrarContatos, NOME_DO_PLANO, planoDoValor, retornoPorExtenso, tituloDoNegocio, valorDoPlano, numerosDoCrm, porEtapa, posicaoAoSoltar, SITUACOES_CONTATO, situacaoDoPrazo, TIPOS_ATIVIDADE, type Atividade, type Contato, type EtapaNegocio, type Negocio, type SituacaoContato, type TipoAtividade } from './representante-crm'
+import { contatoParecido, destinoAoSoltar, largurasDoQuadro, diaDoRetorno, ETAPAS, etapaDe, faltaNoCartao, filtrarContatos, NOME_DO_PLANO, planoDoValor, retornoPorExtenso, tituloDoNegocio, valorDoPlano, numerosDoCrm, porEtapa, posicaoAoSoltar, SITUACOES_CONTATO, situacaoDoPrazo, TIPOS_ATIVIDADE, type Atividade, type Contato, type EtapaNegocio, type Negocio, type SituacaoContato, type TipoAtividade } from './representante-crm'
 
 // M91 parte 2 — CRM do representante (Luiz, 05/12/2026), aproveitando o Pipeflow CRM dele.
 // O quadro é o pipeline-board do Pipeflow (mesma biblioteca de arrastar, mesma conta de posição, mesma volta atrás quando o
@@ -62,6 +62,7 @@ export function Propostas({ api, podeMexer }: { api: RepresentanteApi; podeMexer
   const colunas = useMemo(() => porEtapa(crm?.negocios ?? []), [crm])
   const cartaoNoAr = crm?.negocios.find((n) => n.id === arrastando) ?? null
   const contatoDe = (n: Negocio) => crm?.contatos.find((c) => c.id === n.contato_id) ?? null
+  const { medir, medidas, fixas, entrar, abrir, sair, fixar } = useSanfona()
 
   /** Muda o cartão de lugar na hora (otimista) e desfaz se o servidor recusar: o mesmo desenho do Pipeflow. */
   const mover = async (id: string, etapa: EtapaNegocio, posicao: number) => {
@@ -103,9 +104,9 @@ export function Propostas({ api, podeMexer }: { api: RepresentanteApi; podeMexer
           <>
             <p className="ad-mute2">{podeMexer ? 'Toque no cartão para ver e completar a ficha. Arraste para mudar de etapa; no celular, use “Mover”.' : 'A sua parceria foi encerrada: o quadro fica só para consulta.'}</p>
             <DndContext sensors={sensores} onDragStart={(ev: DragStartEvent) => setArrastando(String(ev.active.id))} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}>
-              <div className="crm-quadro">
-                {ETAPAS.map((e) => (
-                  <Coluna key={e.id} etapa={e.id} negocios={colunas[e.id]}>
+              <div ref={medir} className={`crm-quadro ${medidas ? 'crm-quadro--sanfona' : ''} ${medidas?.rola ? 'crm-quadro--rola' : ''}`} onMouseLeave={sair}>
+                {ETAPAS.map((e, i) => (
+                  <Coluna key={e.id} etapa={e.id} negocios={colunas[e.id]} largura={medidas?.larguras[i]} fina={!!medidas?.finas[i]} fixa={fixas.has(e.id)} onEntrar={() => entrar(i)} onAbrir={() => abrir(i)} onFixar={() => fixar(e.id)}>
                     {colunas[e.id].map((n) => (
                       <CartaoArrastavel key={n.id} n={n} travado={!podeMexer} aberto={ficha?.negocio?.id === n.id}>
                         <Cartao n={n} contato={contatoDe(n)} podeMexer={podeMexer} onAbrir={() => { setFicha({ negocio: n }); setAviso('') }} onMover={(etapa) => moverParaOFim(n, etapa)} />
@@ -133,18 +134,70 @@ export function Propostas({ api, podeMexer }: { api: RepresentanteApi; podeMexer
   )
 }
 
-function Coluna({ etapa, negocios, children }: { etapa: EtapaNegocio; negocios: Negocio[]; children: ReactNode }) {
+const CHAVE_FIXAS = 'atlas.representante.colunas-fixas'
+const lerFixas = (): Set<EtapaNegocio> => { try { const v = JSON.parse(localStorage.getItem(CHAVE_FIXAS) ?? '[]'); return new Set(Array.isArray(v) ? v.filter((x): x is EtapaNegocio => ETAPAS.some((e) => e.id === x)) : []) } catch { return new Set() } }
+const ESPERA_ABRIR_MS = 120
+
+/** Quadro sanfona (Luiz, 13/12/2026): mede a largura do quadro, guarda a coluna do mouse (com uma espera curta, para a tela
+ *  não pular quando o mouse só passa) e as colunas com alfinete (no aparelho). No celular fica o jeito antigo: uma coluna por vez. */
+function useSanfona() {
+  const [largura, setLargura] = useState(0)
+  const [mouse, setMouse] = useState<number | null>(null)
+  const [fixas, setFixas] = useState<Set<EtapaNegocio>>(lerFixas)
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const parar = () => { if (espera.current) clearTimeout(espera.current); espera.current = null }
+  useEffect(() => () => parar(), [])
+  const medir = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const ler = () => setLargura(window.innerWidth <= 760 ? 0 : el.clientWidth)
+    ler()
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(ler).observe(el)
+    else window.addEventListener('resize', ler)
+  }, [])
+  const abertas = new Set<number>(ETAPAS.map((e, i) => (fixas.has(e.id) ? i : -1)).filter((i) => i >= 0))
+  if (mouse !== null) abertas.add(mouse)
+  const medidas = largurasDoQuadro(largura, ETAPAS.length, abertas)
+  return {
+    medir, medidas, fixas,
+    entrar: (i: number) => { parar(); espera.current = setTimeout(() => setMouse(i), ESPERA_ABRIR_MS) },
+    abrir: (i: number) => { parar(); setMouse(i) },
+    sair: () => { parar(); setMouse(null) },
+    fixar: (id: EtapaNegocio) => setFixas((f) => {
+      const n = new Set(f)
+      if (n.has(id)) n.delete(id); else n.add(id)
+      try { localStorage.setItem(CHAVE_FIXAS, JSON.stringify([...n])) } catch { /* sem armazenamento: vale só nesta visita */ }
+      return n
+    }),
+  }
+}
+
+function Coluna({ etapa, negocios, largura, fina, fixa, onEntrar, onAbrir, onFixar, children }: { etapa: EtapaNegocio; negocios: Negocio[]; largura?: number; fina: boolean; fixa: boolean; onEntrar: () => void; onAbrir: () => void; onFixar: () => void; children: ReactNode }) {
   const meta = etapaDe(etapa)
   const { setNodeRef, isOver } = useDroppable({ id: etapa })
   const total = negocios.reduce((s, n) => s + n.valor, 0)
+  const estilo = largura ? { flex: `0 0 ${largura}px`, width: largura } : undefined
+  // Coluna estreita (todas dividindo a tela): só o número de clientes, e o alfinete aparece ao passar o mouse.
+  const compacta = largura !== undefined && largura < 220
   return (
-    <section ref={setNodeRef} className={`crm-coluna ${meta.classe} ${isOver ? 'crm-coluna--alvo' : ''}`} aria-label={`Coluna ${meta.nome}`}>
-      <div className="crm-coluna-cab"><span className="crm-ponto" aria-hidden="true" /><b>{meta.nome}</b><span className="ad-mute2">{quantosClientes(negocios.length)}</span></div>
-      <div className="crm-coluna-total ad-num">{`Total ${reais(total)}`}</div>
-      <div className="crm-coluna-corpo">
-        <SortableContext items={negocios.map((n) => n.id)} strategy={verticalListSortingStrategy}>
-          {negocios.length > 0 ? children : <div className="crm-vazia">{isOver ? 'Solte aqui' : 'Ninguém aqui'}</div>}
-        </SortableContext>
+    <section ref={setNodeRef} style={estilo} onMouseEnter={onEntrar} className={`crm-coluna ${meta.classe} ${isOver ? 'crm-coluna--alvo' : ''} ${fina ? 'crm-coluna--fina' : ''} ${fixa ? 'crm-coluna--fixa' : ''}`} aria-label={`Coluna ${meta.nome}`}>
+      {fina && (
+        <button type="button" className="crm-tira" aria-label={`Abrir a coluna ${meta.nome}, ${quantosClientes(negocios.length)}`} onClick={onAbrir}>
+          <span className="crm-ponto" aria-hidden="true" />
+          <span className="crm-tira-n ad-num">{negocios.length}</span>
+          <span className="crm-tira-nome">{meta.nome}</span>
+          <span className="crm-tira-mini" aria-hidden="true">{negocios.slice(0, 8).map((n) => <i key={n.id} />)}</span>
+        </button>
+      )}
+      <div className="crm-coluna-dentro" hidden={fina}>
+        <div className="crm-coluna-cab"><span className="crm-ponto" aria-hidden="true" /><b>{meta.nome}</b><span className="ad-mute2" title={quantosClientes(negocios.length)}>{compacta ? negocios.length : quantosClientes(negocios.length)}</span>
+          {largura !== undefined && (!compacta || fixa) && <button type="button" className={`crm-alfinete ${fixa ? 'crm-alfinete--on' : ''}`} aria-pressed={fixa} aria-label={fixa ? `Soltar a coluna ${meta.nome}` : `Deixar a coluna ${meta.nome} aberta`} title={fixa ? 'Soltar a coluna' : 'Deixar sempre aberta'} onClick={onFixar}><Icone nome="alfinete" tamanho={14} /></button>}
+        </div>
+        <div className="crm-coluna-total ad-num">{`Total ${reais(total)}`}</div>
+        <div className="crm-coluna-corpo">
+          <SortableContext items={negocios.map((n) => n.id)} strategy={verticalListSortingStrategy}>
+            {negocios.length > 0 ? children : <div className="crm-vazia">{isOver ? 'Solte aqui' : 'Ninguém aqui'}</div>}
+          </SortableContext>
+        </div>
       </div>
     </section>
   )
