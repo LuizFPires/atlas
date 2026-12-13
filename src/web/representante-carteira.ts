@@ -1,5 +1,6 @@
 // Carteira, Recebimentos e Mapa do representante (Luiz, 13/12/2026): as contas das telas, em funções puras.
 import type { ConversaRep } from './representante-agenda'
+import type { MeuCliente } from './representante-api'
 import { etapaDe, planoDoValor, type Contato, type EtapaNegocio, type Negocio } from './representante-crm'
 
 const DIA = 86_400_000
@@ -58,4 +59,26 @@ export function metaFalta(meta: number, recebe: number, proporcaoLiquido: number
   const falta = Math.max(0, Math.round((meta - recebe) * 100) / 100)
   const por = (preco: number) => (falta > 0 ? Math.ceil(falta / (preco * proporcaoLiquido * (faixa / 100))) : 0)
   return { falta, team: por(297), start: por(197) }
+}
+
+// ── Tarefas do dia (Luiz, 13/12/2026) ──
+export type TipoTarefa = 'reuniao' | 'retorno' | 'atrasado' | 'parado' | 'esquecido'
+export interface Tarefa { id: string; tipo: TipoTarefa; titulo: string; contatoId?: string; conversaId?: string; telefone?: string | null; email?: string | null; nome: string }
+
+const diaMes = (dia: string) => dia.split('-').reverse().slice(0, 2).join('/')
+/** O que fazer hoje, na ordem: reuniões de hoje, retornos vencidos ou de hoje, clientes atrasados, clientes parados e leads
+ *  esquecidos (sem contato há 7+ dias). Parados e esquecidos: no máximo 3 de cada, os piores primeiro. */
+export function tarefasDoDia({ leads, clientes, reunioes, agora = new Date() }: { leads: Lead[]; clientes: MeuCliente[]; reunioes: ConversaRep[]; agora?: Date }): Tarefa[] {
+  const hoje = new Date(agora.getTime() - 3 * 3600_000).toISOString().slice(0, 10)
+  const t: Tarefa[] = []
+  for (const r of [...reunioes].filter((r) => r.dia === hoje).sort((a, b) => a.inicio.localeCompare(b.inicio))) t.push({ id: `reuniao:${r.id}`, tipo: 'reuniao', titulo: `Reunião com ${r.nome} às ${r.hora}`, conversaId: r.id, nome: r.nome, telefone: r.whatsapp, email: r.email })
+  const comRetorno = leads.filter((l) => l.negocio?.prazo && etapaDe(l.negocio.etapa).aberta && l.negocio.prazo <= hoje).sort((a, b) => a.negocio!.prazo!.localeCompare(b.negocio!.prazo!))
+  for (const l of comRetorno) t.push({ id: `retorno:${l.negocio!.id}`, tipo: 'retorno', titulo: `Retorno de ${l.contato.nome} (${l.negocio!.prazo === hoje ? 'hoje' : `venceu ${diaMes(l.negocio!.prazo!)}`})`, contatoId: l.contato.id, nome: l.contato.nome, telefone: l.contato.telefone, email: l.contato.email })
+  for (const c of clientes.filter((c) => c.situacao === 'atrasada' || c.situacao === 'pausada')) t.push({ id: `atrasado:${c.email}`, tipo: 'atrasado', titulo: `${c.nome} está com o pagamento atrasado`, nome: c.nome, email: c.email })
+  const parados = clientes.filter((c) => c.situacao !== 'cancelada' && c.situacao !== 'atrasada' && c.situacao !== 'pausada' && c.uso === 'parado').sort((a, b) => (a.ultimo_uso ?? '').localeCompare(b.ultimo_uso ?? '')).slice(0, 3)
+  for (const c of parados) t.push({ id: `parado:${c.email}`, tipo: 'parado', titulo: `${c.nome} parou de usar o Atlas`, nome: c.nome, email: c.email })
+  const comTarefa = new Set(t.map((x) => x.contatoId).filter(Boolean))
+  const esquecidos = leads.filter((l) => l.diasSemContato >= 7 && !comTarefa.has(l.contato.id) && (!l.etapa || etapaDe(l.etapa).aberta)).sort((a, b) => b.diasSemContato - a.diasSemContato).slice(0, 3)
+  for (const l of esquecidos) t.push({ id: `esquecido:${l.contato.id}`, tipo: 'esquecido', titulo: `${l.contato.nome} está sem contato há ${l.diasSemContato} dias`, contatoId: l.contato.id, nome: l.contato.nome, telefone: l.contato.telefone, email: l.contato.email })
+  return t
 }

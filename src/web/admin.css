@@ -623,3 +623,33 @@ button.cr-pessoa:hover b { color: var(--lime-txt); }
 .rm-ranking li { display: grid; grid-template-columns: minmax(120px, 1fr) 1.2fr auto; gap: 10px; align-items: center; font-size: 13px; }
 .rm-trilho { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
 .rm-trilho i { display: block; height: 100%; background: #6aa9ff; }
+
+/* Início: para fazer hoje e agenda de hoje (Luiz, 13/12/2026). */
+.hj { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1000px) { .hj { grid-template-columns: minmax(0, 1fr); } }
+.hj-tit { font-size: 16px; }
+.hj-tarefas, .hj-agenda { display: grid; gap: 10px; }
+.hj-lista, .hj-ag { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.hj-item { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 6px; border-top: 1px solid var(--line); }
+.hj-item:first-child { border-top: 0; }
+.hj-item--feita .hj-txt b { text-decoration: line-through; color: var(--mute2); }
+.hj-item--feita .hj-ico { opacity: 0.4; }
+.hj-check { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--card-b); background: transparent; display: grid; place-items: center; color: #111; cursor: pointer; padding: 0; }
+.hj-check[aria-checked='true'] { background: var(--lime); border-color: var(--lime); }
+.hj-check:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.hj-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; }
+.hj-t--az { background: color-mix(in srgb, #6aa9ff 16%, transparent); color: #8bbcff; }
+.hj-t--av { background: color-mix(in srgb, var(--aviso) 16%, transparent); color: var(--aviso-txt); }
+.hj-t--vm { background: color-mix(in srgb, var(--erro, #f05a4f) 16%, transparent); color: var(--erro, #f05a4f); }
+.hj-t--cz { background: var(--line); color: var(--mute); }
+.hj-txt { display: grid; min-width: 0; }
+.hj-txt b { font-size: 14px; font-weight: 600; }
+.hj-tipo { font: 500 10px var(--font-mono, ui-monospace, monospace); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute2); }
+.hj-acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.hj-acoes button.cr-acao { background: transparent; cursor: pointer; font: inherit; font-weight: 600; font-size: 12px; }
+@media (max-width: 700px) { .hj-item { grid-template-columns: auto auto minmax(0, 1fr); } .hj-acoes { grid-column: 3; justify-content: flex-start; } }
+.hj-ag li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.hj-ag li:first-child { border-top: 0; }
+.hj-ag li > span:last-child { display: grid; }
+.hj-hora { font-size: 13px; color: var(--lime-txt); font-weight: 600; }
+.hj-ag--prox .hj-hora { color: var(--mute); font-weight: 500; }

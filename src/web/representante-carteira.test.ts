@@ -1,6 +1,7 @@
 // Carteira, Recebimentos e Mapa do representante (Luiz, 13/12/2026): as contas da tela, em funções puras.
 import { describe, expect, it } from 'vitest'
-import { enriquecerLeads, faixaPara, mensalDoNegocio, metaFalta, projetarCurva, simularFechamento } from './representante-carteira'
+import { enriquecerLeads, faixaPara, mensalDoNegocio, metaFalta, projetarCurva, simularFechamento, tarefasDoDia } from './representante-carteira'
+import type { MeuCliente } from './representante-api'
 import type { Contato, Negocio } from './representante-crm'
 import type { ConversaRep } from './representante-agenda'
 
@@ -43,5 +44,31 @@ describe('projeção e "e se eu fechar…"', () => {
   it('meta: quanto falta e quantos clientes de cada plano fecham a diferença', () => {
     expect(metaFalta(1000, 820, 0.9, 20)).toEqual({ falta: 180, team: 4, start: 6 })
     expect(metaFalta(1000, 1200, 0.9, 20)).toEqual({ falta: 0, team: 0, start: 0 })
+  })
+})
+
+// Tarefas do dia no Início (Luiz, 13/12/2026, ideias 1 e 5): o que o representante tem que fazer hoje, numa lista só.
+describe('tarefas do dia', () => {
+  const cli = (nome: string, extra: Partial<MeuCliente>): MeuCliente => ({ nome, email: `${nome}@x.com`, cidade: null, uf: null, plano: 'team', ciclo: 'mensal', situacao: 'em_dia', pagou_mes: 297, rende_mes: 50, uso: 'ativo', ...extra })
+  it('reunião de hoje primeiro, depois retorno vencido ou de hoje, cliente atrasado, cliente parado e lead esquecido', () => {
+    const reuniao = { id: 'cv1', inicio: '2026-12-13T18:00:00Z', dia: '2026-12-13', hora: '15h00', semana_dia: 'Dom', nome: 'Ana Prado', negocio_id: null, email: 'ana@x.com', whatsapp: '(31) 9' } as ConversaRep
+    const amanha = { ...reuniao, id: 'cv2', dia: '2026-12-14', inicio: '2026-12-14T13:00:00Z' }
+    const leads = enriquecerLeads(
+      [contato('carla', { nome: 'Carla Souza', ultimo_contato: '2026-12-12T12:00:00Z' }), contato('paulo', { nome: 'Paulo Mendes', ultimo_contato: '2026-11-30T12:00:00Z' }), contato('bia', { nome: 'Bia', ultimo_contato: '2026-12-12T12:00:00Z' })],
+      [neg('n1', 'carla', 'proposta', 297, '2026-12-12'), neg('n2', 'bia', 'conversando', 297, '2026-12-13')], [], AGORA)
+    const clientes = [cli('Zeca', { situacao: 'atrasada', uso: 'ativo' }), cli('Tonho', { uso: 'parado', ultimo_uso: '2026-11-10T12:00:00Z' }), cli('Rita', { uso: 'muito_ativo' }), cli('Velho', { situacao: 'cancelada', uso: 'parado' })]
+    const t = tarefasDoDia({ leads, clientes, reunioes: [reuniao, amanha], agora: AGORA })
+    expect(t.map((x) => [x.tipo, x.titulo])).toEqual([
+      ['reuniao', 'Reunião com Ana Prado às 15h00'],
+      ['retorno', 'Retorno de Carla Souza (venceu 12/12)'],
+      ['retorno', 'Retorno de Bia (hoje)'],
+      ['atrasado', 'Zeca está com o pagamento atrasado'],
+      ['parado', 'Tonho parou de usar o Atlas'],
+      ['esquecido', 'Paulo Mendes está sem contato há 13 dias'],
+    ])
+    expect(t.every((x) => x.id.length > 0)).toBe(true)
+  })
+  it('sem nada para fazer: lista vazia', () => {
+    expect(tarefasDoDia({ leads: [], clientes: [], reunioes: [], agora: AGORA })).toEqual([])
   })
 })
