@@ -35,7 +35,14 @@ test('/r/<código> abre a página de vendas já rolada até os planos', () => {
     expect(rolar).toHaveBeenCalled()
     expect(rolar.mock.contexts[0]).toBe(document.getElementById('preco'))
     expect(window.location.hash).toBe('#preco')
+    expect(window.location.search).toBe('?r=luiz10')
   } finally { Element.prototype.scrollIntoView = antes }
+})
+
+test('/?r=<código> (link aberto de novo no Safari ou repassado) também guarda o código', () => {
+  localStorage.clear()
+  abrir('/?r=Marina#preco')
+  expect(localStorage.getItem('atlas.representante')).toBe('marina')
 })
 
 test('a página de vendas aberta normalmente (sem o link) começa do topo', () => {

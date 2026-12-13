@@ -22,7 +22,7 @@ import { verificar } from './verificar.ts'
 import { criarCheckout } from './pagamento/checkout.ts'
 import { apagarContato, apagarNegocio, criarAtividade, crmDoRepresentante, historicoDoContato, moverNegocio, salvarContato, salvarNegocio } from './representante-crm.ts'
 import { euRepresentante, painelRepresentante } from './representante-painel.ts'
-import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, verRepresentante } from './representantes.ts'
+import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, representantePublico, verRepresentante } from './representantes.ts'
 import { type FontesAtualizacao, verAtualizacao } from './atualizacao.ts'
 import { type ArmazemPrototipos, publicarPrototipo, verPrototipo } from './prototipo-link.ts'
 import type { DepsPagamento } from './pagamento/config.ts'
@@ -142,6 +142,11 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       const o = (b ?? {}) as Record<string, unknown>
       if (!(await ctx.deps.store.tentarEvento(`convite-rep:${ipDe(req) ?? 'sem-ip'}`, 30, 60 * 60_000, ctx.deps.agora()))) return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos e tente de novo.' }, 429)
       return json(rota.endsWith('/ver') ? await verConvite(ctx.admin, o) : await aceitarConvite(ctx.admin, o), 200, { 'Cache-Control': 'no-store' })
+    }
+    // Luiz (12/12/2026): o site mostra quem está atendendo pelo link e confirma o código digitado. Público, com limite por IP.
+    if (rota === '/representante-publico') {
+      if (!(await ctx.deps.store.tentarEvento(`rep-publico:${ipDe(req) ?? 'sem-ip'}`, 60, 60 * 60_000, ctx.deps.agora()))) return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos e tente de novo.' }, 429)
+      return json(await representantePublico(ctx.deps, b ?? {}), 200, { 'Cache-Control': 'no-store' })
     }
     if (rota.startsWith('/representante/')) {
       if (!ctx.admin) return json({ erro: 'painel_indisponivel' }, 503)
