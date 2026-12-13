@@ -164,6 +164,19 @@ describe('Recebimentos', () => {
     expect(screen.getByRole('img', { name: /Curva de crescimento/ })).toHaveAccessibleName(/com os fechados/)
   })
 
+  // Luiz, 13/12/2026 (13h24): "o que essa sombra verde representa? … não deixar nenhuma informação no ar".
+  it('a curva explica cada linha e a sombra numa legenda com palavras simples, com os valores do último mês', async () => {
+    await entrar('Recebimentos')
+    const leg = await screen.findByRole('list', { name: 'O que cada linha do gráfico mostra' })
+    await waitFor(() => expect(leg).toHaveTextContent('com os fechados'))
+    const itens = within(leg).getAllByRole('listitem').map((li) => li.textContent ?? '')
+    expect(itens.some((t) => /Linha cheia.*o que você recebeu de verdade/i.test(t))).toBe(true)
+    expect(itens.some((t) => /Tracejada.*ritmo dos últimos 3 meses/i.test(t))).toBe(true)
+    expect(itens.some((t) => /Sombra verde.*18% abaixo até 18% acima/i.test(t))).toBe(true)
+    expect(itens.some((t) => /Pontilhada.*com os fechados.*quando pagarem/i.test(t))).toBe(true)
+    expect(itens.some((t) => /Roxa.*sua meta/i.test(t))).toBe(true)
+  })
+
   it('metas: mostra o progresso e o que falta; mudar e salvar', async () => {
     const api = await entrar('Recebimentos', criarRepresentanteFixture())
     const salvar = vi.spyOn(api, 'salvarMetas')

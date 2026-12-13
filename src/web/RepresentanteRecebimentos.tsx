@@ -43,6 +43,8 @@ function Curva({ p, meta, fechados = 0 }: { p: PainelDoRepresentante; meta: numb
       <polyline points={pts(real)} className="rc-real" />
       {projecao.length > 0 && <polyline points={`${x(iHoje)},${y(real[iHoje].valor)} ${pts(projecao, real.length)}`} className="rc-proj" />}
       {comFechados.length > 0 && <polyline points={`${x(iHoje)},${y(real[iHoje].valor)} ${pts(comFechados, real.length)}`} className="rc-fech" />}
+      {projecao.length > 0 && <text x={x(todos.length - 1) - 4} y={y(projecao[projecao.length - 1].valor) + 14} textAnchor="end" className="rc-fim">{reais(projecao[projecao.length - 1].valor, 0)}</text>}
+      {comFechados.length > 0 && <text x={x(todos.length - 1) - 4} y={y(comFechados[comFechados.length - 1].valor) - 6} textAnchor="end" className="rc-fim rc-fim--fech">{reais(comFechados[comFechados.length - 1].valor, 0)}</text>}
       {real.map((m, i) => <circle key={m.mes} cx={x(i)} cy={y(m.valor)} r={4} className="rc-ponto" />)}
     </svg>
   )
@@ -155,8 +157,15 @@ export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteAp
 
       <div className="rc-duas">
         <section className="ad-card" aria-label="Curva de crescimento">
-          <div className="rc-cab"><b>Curva de crescimento</b><span className="ad-mute2">— realizado · - - projeção pelo ritmo dos últimos meses{vem.porMes > 0 ? ' · ··· com os fechados' : ''}</span></div>
+          <div className="rc-cab"><b>Curva de crescimento</b><span className="ad-mute2">quanto você recebe por mês</span></div>
           <Curva p={p} meta={metas.receita} fechados={vem.porMes} />
+          <ul className="rc-legenda" aria-label="O que cada linha do gráfico mostra">
+            <li><i className="rc-sw rc-sw--real" aria-hidden="true" /><span><b>Linha cheia:</b> o que você recebeu de verdade, mês a mês.</span></li>
+            <li><i className="rc-sw rc-sw--proj" aria-hidden="true" /><span><b>Tracejada:</b> para onde você vai se continuar no ritmo dos últimos 3 meses (o valor no fim é o de daqui a 6 meses).</span></li>
+            <li><i className="rc-sw rc-sw--faixa" aria-hidden="true" /><span><b>Sombra verde:</b> a margem da previsão, de 18% abaixo até 18% acima da tracejada. O futuro pode variar: é uma folga para você ver o pior e o melhor caso, não uma garantia.</span></li>
+            {vem.porMes > 0 && <li><i className="rc-sw rc-sw--fech" aria-hidden="true" /><span><b>Pontilhada branca:</b> {`com os fechados que ainda não pagaram, quando pagarem: mais ${reais(vem.porMes, 0)} por mês (veja “Fechados, a caminho”).`}</span></li>}
+            {metas.receita !== null && <li><i className="rc-sw rc-sw--meta" aria-hidden="true" /><span><b>Roxa:</b> {`a sua meta de ${reais(metas.receita, 0)} por mês.`}</span></li>}
+          </ul>
         </section>
         <section className="ad-card" aria-label="E se eu fechar">
           <b>E se eu fechar…</b>

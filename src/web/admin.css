@@ -689,3 +689,16 @@ button.cr-pessoa:hover b { color: var(--lime-txt); }
 .rc-fila li > span:first-child { display: grid; gap: 2px; min-width: 0; }
 @media (max-width: 700px) { .rc-fila li { grid-template-columns: 1fr; } }
 .rc-fech { fill: none; stroke: var(--lime); stroke-width: 2; stroke-dasharray: 1 5; stroke-linecap: round; opacity: 0.9; }
+/* Legenda da curva (Luiz, 13/12/2026, 13h24): cada linha e a sombra explicadas. */
+.rc-fech { stroke: var(--text); stroke-dasharray: 1 6; stroke-width: 2.5; }
+.rc-fim { fill: var(--lime-txt); font: 600 11px var(--font-mono, ui-monospace, monospace); paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+.rc-fim--fech { fill: var(--text); }
+.rc-legenda { list-style: none; margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; font-size: 13px; color: var(--mute); }
+.rc-legenda li { display: flex; gap: 10px; align-items: flex-start; }
+.rc-legenda b { color: var(--text); font-weight: 600; }
+.rc-sw { flex: none; width: 26px; height: 12px; margin-top: 3px; display: inline-block; background-repeat: no-repeat; background-position: center; }
+.rc-sw--real { background-image: linear-gradient(var(--lime), var(--lime)); background-size: 100% 3px; }
+.rc-sw--proj { background-image: repeating-linear-gradient(90deg, var(--lime) 0 5px, transparent 5px 10px); background-size: 100% 2px; }
+.rc-sw--faixa { background: color-mix(in srgb, var(--lime) 18%, transparent); border-radius: 3px; }
+.rc-sw--fech { background-image: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 7px); background-size: 100% 3px; }
+.rc-sw--meta { background-image: repeating-linear-gradient(90deg, #b48cff 0 6px, transparent 6px 10px); background-size: 100% 2px; }
