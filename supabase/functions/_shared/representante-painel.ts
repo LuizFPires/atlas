@@ -56,10 +56,10 @@ export async function painelRepresentante(d: DepsRep, jwt: string) {
   }))
   const agora = chaveMes(b.agora)
   const entrou = chaveMes(r.criado_em)
-  const recebimentos: Array<{ mes: string; faturou: number; liquido: number; faixa: number; valor: number; fechado: boolean }> = []
+  const recebimentos: Array<{ mes: string; faturou: number; liquido: number; faixa: number; valor: number; fechado: boolean; pagantes: number }> = []
   for (let mes = agora, i = 0; i < MESES_NO_PAINEL && mes >= entrou; mes = mesAnterior(mes), i += 1) {
     const m = mes === agora ? c : contaDe(r, b, mes)
-    recebimentos.push({ mes, faturou: m.faturou_mes, liquido: m.liquido_mes, faixa: m.faixa, valor: m.recebe_mes, fechado: mes !== agora })
+    recebimentos.push({ mes, faturou: m.faturou_mes, liquido: m.liquido_mes, faixa: m.faixa, valor: m.recebe_mes, fechado: mes !== agora, pagantes: [...m.pagoNoMes.values()].filter((v) => v > 0).length })
   }
   const l = linha(r, c)
   return {
@@ -116,4 +116,20 @@ export async function salvarModelos(d: DepsRep, jwt: string, p: Record<string, u
   })
   await d.store.atualizarRepresentante(r.id, { modelos })
   return { modelos }
+}
+
+/** Análises (Luiz, 13/12/2026, 14h24): as reuniões de cada mês (as canceladas não contam), nos últimos 24 meses. */
+export async function analisesRepresentante(d: DepsRep, jwt: string) {
+  const r = await representanteLogado(d, jwt)
+  const agora = chaveMes(d.agora())
+  let primeiro = agora
+  for (let i = 1; i < MESES_NO_PAINEL; i += 1) primeiro = mesAnterior(primeiro)
+  const desde = new Date(`${primeiro}-01T03:00:00Z`) // meia-noite em Brasília
+  const cont = new Map<string, number>()
+  for (const c of await d.store.conversasDoRep(r.id, desde)) {
+    if (c.situacao === 'cancelada') continue
+    const mes = chaveMes(c.inicio)
+    cont.set(mes, (cont.get(mes) ?? 0) + 1)
+  }
+  return { reunioes: [...cont.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([mes, quantas]) => ({ mes, quantas })) }
 }

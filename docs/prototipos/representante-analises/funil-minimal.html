@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas · Funil (minimalista)</title>
+<style>
+@font-face{font-family:Geist;src:url(../../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+@font-face{font-family:'Geist Mono';src:url(../../../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+:root{--bg:#0E0F11;--t:#EDEFEA;--m:#7C837A;--l:#C6F135}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font-family:Geist,Inter,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+</style></head><body>
+<canvas id="c"></canvas>
+<script>
+// Funil minimalista (Luiz, 13/12/2026 15h24: "sofisticado, minimalista e premium").
+// Cada ponto é um lead. Eles descem pelo funil desenhado em linha fina; em cada etapa, quem não segue se solta para o lado e apaga.
+// Os números reais de cada etapa aparecem grandes à esquerda; embaixo, quem fechou se junta num ponto de luz e o valor sobe.
+const ETAPAS = [['Novo', 60], ['Conversa marcada', 37], ['Conversando', 30], ['Proposta enviada', 23], ['Negociação', 18], ['Fechou', 13]]
+const VALOR = 4602
+const MODO = (new URLSearchParams(location.search).get('modo') || 'a').toLowerCase()
+const cv = document.getElementById('c'), g = cv.getContext('2d')
+let W, H, S
+function tamanho() { S = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * S; cv.height = H * S; g.setTransform(S, 0, 0, S, 0, 0) }
+tamanho(); addEventListener('resize', tamanho)
+
+// geometria
+const N0 = ETAPAS.map((e) => e[1])
+const geo = () => {
+  const movel = W < 760
+  const cx = W * (movel ? 0.5 : 0.56), topo = H * (movel ? 0.2 : 0.17), base = H * (movel ? 0.7 : 0.72), sp = movel ? (W - 56) / N0[0] : Math.min(8.2, Math.min(W * 0.44, 560) / N0[0])
+  const yN = ETAPAS.map((_, i) => topo + (base - topo) * (i / (ETAPAS.length - 1)))
+  // A largura de cada nível é a quantidade real: cada ponto ocupa o mesmo espaço.
+  const meiaN = N0.map((n) => (n * sp) / 2)
+  const meia = (y) => {
+    if (y <= yN[0]) return meiaN[0]
+    for (let k = 0; k < yN.length - 1; k++) if (y <= yN[k + 1]) { const u = (y - yN[k]) / (yN[k + 1] - yN[k]), e = u * u * (3 - 2 * u); return meiaN[k] + (meiaN[k + 1] - meiaN[k]) * e }
+    return meiaN[meiaN.length - 1]
+  }
+  return { cx, topo, base, sp, yN, meia, meiaN, larg: meiaN[0] * 2 }
+}
+// leads: até onde cada um vai
+const N = ETAPAS.map((e) => e[1])
+const ate = []; N.forEach((n, k) => { const fica = k < N.length - 1 ? n - N[k + 1] : n; for (let q = 0; q < fica; q++) ate.push(k) })
+let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647
+for (let i = ate.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ate[i], ate[j]] = [ate[j], ate[i]] }
+const pts = ate.map((para, i) => ({ para, i, lane: rnd() * 2 - 1, nasce: i * 0.11, y: -1, vy: 0, nivel: -1, sai: null, a: 1 }))
+const cont = N.map(() => 0); let fech = 0, valorMostra = 0
+const DUR = pts.length * 0.11 + 5.5
+
+let t = 0
+function avancar(dt) {
+  t += dt
+  if (t > DUR + 3) { t = 0; cont.fill(0); fech = 0; valorMostra = 0; pts.forEach((p) => { p.y = -1; p.nivel = -1; p.sai = null; p.a = 1; p.feito = false }) }
+  const G = geo()
+  for (const p of pts) {
+    if (t < p.nasce || p.feito) continue
+    if (p.y < 0) { p.y = G.topo - 40; p.vy = 60 }
+    if (p.sai) { // soltou-se: desliza para fora e apaga
+      p.sai.x += p.sai.vx * dt; p.y += p.sai.vy * dt; p.sai.vy += 160 * dt; p.a -= dt * 0.9; if (p.a <= 0) p.feito = true; continue
+    }
+    p.vy = Math.min(p.vy + 220 * dt, 150); p.y += p.vy * dt
+    const prox = p.nivel + 1
+    if (prox < N.length && p.y >= G.yN[prox]) {
+      if (prox > p.para) { const lado = p.lane >= 0 ? 1 : -1; p.sai = { x: MODO === 'c' ? G.cx + lado * (Math.ceil(N[prox - 1] / 3) * 4.8 + 8) : G.cx + lado * (G.meiaN[prox - 1] + 6), vx: lado * (70 + rnd() * 60), vy: -16 } }
+      else { p.nivel = prox; cont[prox]++ }
+    }
+    if (p.nivel === N.length - 1 && p.y >= G.base + 54) { p.feito = true; fech++ }
+  }
+  valorMostra += (fech / N[N.length - 1] * VALOR - valorMostra) * Math.min(1, dt * 6)
+}
+
+function desenha() {
+  const G = geo()
+  g.clearRect(0, 0, W, H)
+  // fundo: luz suave atrás do funil
+  const rg = g.createRadialGradient(G.cx, G.base + 60, 10, G.cx, G.base + 60, G.larg * 0.9)
+  rg.addColorStop(0, 'rgba(198,241,53,0.10)'); rg.addColorStop(1, 'rgba(198,241,53,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H)
+  // contorno do funil (linha fina)
+  g.lineWidth = 1; g.strokeStyle = 'rgba(237,239,234,0.22)'
+  if (MODO === 'b') { // área suave entre as barras (a forma do funil, sem contorno)
+    const ar = g.createLinearGradient(0, G.topo, 0, G.base); ar.addColorStop(0, 'rgba(237,239,234,0.05)'); ar.addColorStop(1, 'rgba(198,241,53,0.09)')
+    g.fillStyle = ar; g.beginPath(); for (let y = G.topo; y <= G.base; y += 3) g.lineTo(G.cx - G.meia(y), y); for (let y = G.base; y >= G.topo; y -= 3) g.lineTo(G.cx + G.meia(y), y); g.closePath(); g.fill()
+  }
+  if (MODO === 'c') { g.strokeStyle = 'rgba(237,239,234,0.08)'; g.beginPath(); g.moveTo(G.cx, G.topo - 30); g.lineTo(G.cx, G.base + 50); g.stroke() }
+  if (MODO === 'a') for (const lado of [-1, 1]) { g.beginPath(); for (let y = G.topo - 14; y <= G.base + 1; y += 3) { const x = G.cx + lado * (G.meia(y) + 9); y === G.topo - 14 ? g.moveTo(x, y) : g.lineTo(x, y) } g.quadraticCurveTo(G.cx + lado * (G.meiaN[G.meiaN.length - 1] + 9), G.base + 40, G.cx + lado * 4, G.base + 52); g.stroke() }
+  // etapas: linha fina atravessando o funil e o número real à esquerda
+  const esq = W < 760 ? 18 : Math.max(40, G.cx - G.larg / 2 - 330)
+  ETAPAS.forEach(([nome, n], k) => {
+    const y = G.yN[k], w = G.meia(y), ultimo = k === N.length - 1
+    if (W >= 760) { g.strokeStyle = 'rgba(237,239,234,0.07)'; g.beginPath(); g.moveTo(esq + 230, y); g.lineTo(G.cx - G.meiaN[k] - 16, y); g.stroke() }
+    const cor = ultimo ? '198,241,53' : '237,239,234'
+    if (MODO === 'a') { // a fileira: um ponto por lead que chegou aqui (vazio = ainda não chegou)
+      for (let q = 0; q < n; q++) {
+        const x = G.cx - G.meiaN[k] + G.sp / 2 + q * G.sp, cheio = q < cont[k]
+        g.fillStyle = cheio ? (ultimo ? '#C6F135' : 'rgba(237,239,234,0.85)') : 'rgba(237,239,234,0.10)'
+        g.beginPath(); g.arc(x, y, (cheio ? 2.1 : 1.4) * (W < 760 ? 0.8 : 1), 0, 7); g.fill()
+      }
+    } else if (MODO === 'b') { // barra de luz: o trilho é o total da etapa; acende conforme os leads chegam
+      const x0 = G.cx - G.meiaN[k], L = n * G.sp, aceso = cont[k] * G.sp
+      g.fillStyle = 'rgba(237,239,234,0.07)'; g.fillRect(x0, y - 1, L, 2)
+      if (aceso > 0) {
+        const lg = g.createLinearGradient(x0, 0, x0 + aceso, 0); lg.addColorStop(0, `rgba(${cor},0.25)`); lg.addColorStop(1, `rgba(${cor},1)`)
+        g.save(); g.shadowColor = `rgba(${cor},0.9)`; g.shadowBlur = 14; g.fillStyle = lg; g.fillRect(x0, y - 1.5, aceso, 3); g.restore()
+        g.fillStyle = `rgb(${cor})`; g.beginPath(); g.arc(x0 + aceso, y, 3, 0, 7); g.fill()
+      }
+      g.fillStyle = 'rgba(237,239,234,0.25)'; g.fillRect(x0 + L - 0.5, y - 6, 1, 12)
+    } else { // matriz: um quadradinho por lead, em blocos de até 12 por linha
+      const linhas = 3, cols = Math.ceil(n / linhas), c = W < 760 ? 3.5 : 6, gap = W < 760 ? 2 : 3.5
+      const bw = cols * (c + gap) - gap, bh = linhas * (c + gap) - gap, x0 = G.cx - bw / 2, y0 = y - bh / 2
+      for (let q = 0; q < n; q++) {
+        const cx2 = x0 + (q % cols) * (c + gap), cy2 = y0 + Math.floor(q / cols) * (c + gap), cheio = q < cont[k]
+        g.fillStyle = cheio ? (ultimo ? '#C6F135' : 'rgba(237,239,234,0.88)') : 'rgba(237,239,234,0.08)'
+        g.fillRect(cx2, cy2, c, c)
+      }
+    }
+    const mostra = cont[k], movel = W < 760
+    const xn = movel ? 18 : esq, yn = movel ? y - 22 : y - 4, xt = movel ? 18 + 44 : esq + 78
+    g.fillStyle = ultimo ? '#C6F135' : '#EDEFEA'; g.font = `300 ${movel ? 22 : 38}px Geist, Inter, system-ui`; g.textBaseline = 'middle'; g.fillText(String(mostra), xn, yn)
+    g.fillStyle = '#7C837A'; g.font = '500 10.5px "Geist Mono", ui-monospace, monospace'
+    const sub = k > 0 ? `${Math.round(n / N[k - 1] * 100)}% passam · −${N[k - 1] - n}` : 'entraram'
+    if (movel) g.fillText(`${nome.toUpperCase()} · ${sub}`, xt, yn + 1)
+    else { g.fillText(nome.toUpperCase(), xt, y - 10); g.fillText(sub, xt, y + 8) }
+  })
+  // leads
+  for (const p of pts) {
+    if (t < p.nasce || p.y < 0 || p.feito) continue
+    if (p.sai) { g.fillStyle = `rgba(124,131,122,${Math.max(0, p.a) * 0.9})`; if (MODO === 'c') g.fillRect(p.sai.x - 2.5, p.y - 2.5, 5, 5); else { g.beginPath(); g.arc(p.sai.x, p.y, 2.2, 0, 7); g.fill() } continue }
+    const yy = Math.min(p.y, G.base + 40), w = Math.max(6, G.meia(Math.min(yy, G.base))) * 0.85
+    const x = G.cx + p.lane * w * (yy > G.base ? Math.max(0, 1 - (yy - G.base) / 40) : 1)
+    const chegou = p.nivel === N.length - 1
+    const xx = MODO === 'c' ? G.cx + p.lane * 22 * (yy > G.base ? Math.max(0, 1 - (yy - G.base) / 40) : 1) : x
+    if (MODO === 'b') { // rastro de luz
+      const rg2 = g.createLinearGradient(0, yy - 22, 0, yy); rg2.addColorStop(0, 'rgba(237,239,234,0)'); rg2.addColorStop(1, chegou ? 'rgba(198,241,53,1)' : 'rgba(237,239,234,0.95)')
+      g.strokeStyle = rg2; g.lineWidth = 1.6; g.beginPath(); g.moveTo(xx, yy - 22); g.lineTo(xx, yy); g.stroke(); g.lineWidth = 1
+    } else if (MODO === 'c') { g.fillStyle = chegou ? '#C6F135' : 'rgba(237,239,234,0.92)'; g.fillRect(xx - 2.5, yy - 2.5, 5, 5) }
+    else { g.fillStyle = chegou ? '#C6F135' : 'rgba(237,239,234,0.92)'; g.beginPath(); g.arc(xx, yy, chegou ? 2.6 : 2.2, 0, 7); g.fill() }
+  }
+  // ponto de luz de quem fechou + valor
+  const r = 4 + Math.sqrt(fech) * 3.2
+  const gl = g.createRadialGradient(G.cx, G.base + 58, 0, G.cx, G.base + 58, r * 5); gl.addColorStop(0, 'rgba(198,241,53,0.55)'); gl.addColorStop(1, 'rgba(198,241,53,0)')
+  g.fillStyle = gl; g.beginPath(); g.arc(G.cx, G.base + 58, r * 5, 0, 7); g.fill()
+  g.fillStyle = '#C6F135'; g.beginPath(); g.arc(G.cx, G.base + 58, r, 0, 7); g.fill()
+  g.textAlign = 'center'; g.fillStyle = '#EDEFEA'; g.font = `200 ${W < 760 ? 34 : 52}px Geist, Inter, system-ui`
+  g.fillText(`R$ ${Math.round(valorMostra).toLocaleString('pt-BR')}`, G.cx, G.base + 120)
+  g.fillStyle = '#7C837A'; g.font = '500 11px "Geist Mono", ui-monospace, monospace'
+  g.fillText(`POR MÊS · ${fech} ${fech === 1 ? 'CLIENTE FECHOU' : 'CLIENTES FECHARAM'}`, G.cx, G.base + 156)
+  g.textAlign = 'left'
+  // cabeçalho discreto
+  g.fillStyle = '#EDEFEA'; g.font = '500 15px Geist, Inter, system-ui'; g.fillText('Funil de vendas', W < 760 ? 18 : 40, 34)
+  g.fillStyle = '#7C837A'; g.font = '400 13px Geist, Inter, system-ui'; g.fillText(`últimos 12 meses · cada ${MODO === 'c' ? 'quadrado' : MODO === 'b' ? 'risco de luz' : 'ponto'} é um lead`, W < 760 ? 18 : 40, 54)
+  g.textAlign = 'right'; g.fillStyle = '#7C837A'; g.font = '500 11px "Geist Mono", monospace'
+  if (W >= 760) { g.fillText('CONVERSÃO', W - 40, 34); g.fillStyle = '#C6F135'; g.font = '300 30px Geist, Inter, system-ui'; g.fillText('22%', W - 40, 64); g.fillStyle = '#7C837A'; g.font = '500 11px "Geist Mono", monospace'; g.fillText('ATÉ FECHAR', W - 40, 98); g.fillStyle = '#EDEFEA'; g.font = '300 30px Geist, Inter, system-ui'; g.fillText('19 dias', W - 40, 128) }
+  g.textAlign = 'left'
+}
+window.passo = (dt) => { avancar(dt); desenha() }
+if (!location.search.includes('filmar')) { let u = performance.now(); const loop = (n) => { const dt = Math.min(0.05, (n - u) / 1000); u = n; window.passo(dt); requestAnimationFrame(loop) }; requestAnimationFrame(loop) }
+Promise.all([document.fonts.load('300 38px Geist'), document.fonts.load('500 11px "Geist Mono"')]).finally(() => { window.pronto = true })
+</script>
+</body></html>

@@ -173,8 +173,8 @@ const C_TRAVA_REP = 'id,representante_id,inicio,fim,criado_em,motivo'
 const travaRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, inicio: new Date(r.inicio), fim: new Date(r.fim), criado_em: new Date(r.criado_em), motivo: r.motivo ?? null })
 const C_CONVERSA = 'id,representante_id,inicio,fim,nome,email,whatsapp,cidade,uf,resumo,situacao,contato_id,negocio_id,criado_em,token_hash,lembrete_1d_em,lembrete_1h_em,idioma,fuso'
 const conversa = (r: any) => ({ id: r.id, representante_id: r.representante_id ?? null, inicio: new Date(r.inicio), fim: new Date(r.fim), nome: r.nome, email: r.email, whatsapp: r.whatsapp, cidade: r.cidade ?? null, uf: r.uf ?? null, resumo: r.resumo ?? null, situacao: r.situacao, contato_id: r.contato_id ?? null, negocio_id: r.negocio_id ?? null, criado_em: new Date(r.criado_em), token_hash: r.token_hash ?? null, lembrete_1d_em: dt(r.lembrete_1d_em), lembrete_1h_em: dt(r.lembrete_1h_em), idioma: r.idioma === 'en' ? 'en' : 'pt', fuso: r.fuso ?? null })
-const C_NEGOCIO_REP = 'id,representante_id,contato_id,titulo,valor,etapa,prazo,posicao,criado_em'
-const negocioRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, contato_id: r.contato_id ?? null, titulo: r.titulo, valor: Number(r.valor), etapa: r.etapa, prazo: r.prazo ?? null, posicao: Number(r.posicao), criado_em: new Date(r.criado_em) })
+const C_NEGOCIO_REP = 'id,representante_id,contato_id,titulo,valor,etapa,prazo,posicao,criado_em,etapas_em'
+const negocioRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, contato_id: r.contato_id ?? null, titulo: r.titulo, valor: Number(r.valor), etapa: r.etapa, prazo: r.prazo ?? null, posicao: Number(r.posicao), criado_em: new Date(r.criado_em), etapas_em: r.etapas_em && typeof r.etapas_em === 'object' ? r.etapas_em : {} })
 const C_ATIVIDADE_REP = 'id,representante_id,contato_id,tipo,descricao,ocorreu_em'
 const atividadeRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, contato_id: r.contato_id, tipo: r.tipo, descricao: r.descricao, ocorreu_em: new Date(r.ocorreu_em) })
 const C_CONVITE = 'codigo,licenca_id,obra_id,app_nome,grupo_url,optin_url,criado_em'
@@ -575,13 +575,14 @@ export function criarStoreSupabase() {
       const x = ok(await t('representante_contatos').delete().eq('id', id).eq('representante_id', repId).select('id'), 'apagarContatoRep')
       return Array.isArray(x) && x.length > 0
     },
+    async conversasDoRep(repId: string, desde: Date) { return (await ler(() => t('conversas_marcadas').select('id,inicio,situacao').eq('representante_id', repId).gte('inicio', iso(desde)).order('inicio').order('id'), 5000)).map((r: any) => ({ inicio: new Date(r.inicio), situacao: r.situacao })) },
     async negociosDoRep(repId: string) { return (await ler(() => t('representante_negocios').select(C_NEGOCIO_REP).eq('representante_id', repId).order('posicao').order('id'), 2000)).map(negocioRep) },
     async criarNegocioRep(n: any) {
-      return negocioRep(ok(await t('representante_negocios').insert({ representante_id: n.representante_id, contato_id: n.contato_id, titulo: n.titulo, valor: n.valor, etapa: n.etapa, prazo: n.prazo, posicao: n.posicao, criado_em: iso(n.criado_em) }).select(C_NEGOCIO_REP).single(), 'criarNegocioRep'))
+      return negocioRep(ok(await t('representante_negocios').insert({ representante_id: n.representante_id, contato_id: n.contato_id, titulo: n.titulo, valor: n.valor, etapa: n.etapa, prazo: n.prazo, posicao: n.posicao, criado_em: iso(n.criado_em), etapas_em: n.etapas_em ?? {} }).select(C_NEGOCIO_REP).single(), 'criarNegocioRep'))
     },
     async atualizarNegocioRep(repId: string, id: string, set: any) {
       const campos: Record<string, unknown> = { atualizado_em: new Date().toISOString() }
-      for (const k of ['contato_id', 'titulo', 'valor', 'etapa', 'prazo', 'posicao']) if (set[k] !== undefined) campos[k] = set[k]
+      for (const k of ['contato_id', 'titulo', 'valor', 'etapa', 'prazo', 'posicao', 'etapas_em']) if (set[k] !== undefined) campos[k] = set[k]
       const x = ok(await t('representante_negocios').update(campos).eq('id', id).eq('representante_id', repId).select(C_NEGOCIO_REP).maybeSingle(), 'atualizarNegocioRep')
       return x ? negocioRep(x) : null
     },

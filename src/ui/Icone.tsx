@@ -165,6 +165,8 @@ const CAMINHOS = {
   pontos: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth={3.2} />,
   // Grade de quadradinhos: "todas as telas" (Usar o sistema web, Luiz 30/11/2026).
   grade: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
+  // Análises do representante (13/12/2026): barras subindo.
+  grafico: <path d="M4 20h16M7 16v-4M12 16V8M17 16V5" />,
   lixeira: (
     <>
       <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />

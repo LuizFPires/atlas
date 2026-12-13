@@ -38,9 +38,11 @@ const semContato = () => new ErroRegra('contato_nao_encontrado', 'Não achei ess
 const semNegocio = () => new ErroRegra('negocio_nao_encontrado', 'Não achei esse negócio. Volte ao quadro e abra de novo.', 404)
 
 const contatoParaFora = (c: ContatoRep) => ({ id: c.id, nome: c.nome, email: c.email, telefone: c.telefone, empresa: c.empresa, cargo: c.cargo, cidade: c.cidade, uf: c.uf, situacao: c.situacao, origem: c.origem, criado_em: c.criado_em })
+/** A primeira chegada em cada coluna fica guardada; voltar para uma coluna não troca a data. */
+const chegou = (n: NegocioRep, etapa: NegocioRep['etapa'], agora: Date) => (n.etapas_em?.[etapa] ? { ...n.etapas_em } : { ...n.etapas_em, [etapa]: agora.toISOString() })
 const negocioParaFora = (n: NegocioRep, contatos: Map<string, ContatoRep>) => {
   const c = n.contato_id ? contatos.get(n.contato_id) : undefined
-  return { id: n.id, titulo: n.titulo, valor: n.valor, etapa: n.etapa, prazo: n.prazo, posicao: n.posicao, contato_id: n.contato_id, contato_nome: c?.nome ?? null, contato_empresa: c?.empresa ?? null, criado_em: n.criado_em }
+  return { id: n.id, titulo: n.titulo, valor: n.valor, etapa: n.etapa, prazo: n.prazo, posicao: n.posicao, contato_id: n.contato_id, contato_nome: c?.nome ?? null, contato_empresa: c?.empresa ?? null, criado_em: n.criado_em, etapas_em: n.etapas_em ?? {} }
 }
 
 /** Tudo do CRM de quem está logado: contatos (mais novos primeiro) e negócios (na ordem das posições). */
@@ -167,11 +169,11 @@ export async function salvarNegocio(d: DepsRep, jwt: string, p: Record<string, u
   if (novo) {
     if (negocios.length >= MAX_POR_REPRESENTANTE) throw new ErroRegra('limite_de_negocios', `Você chegou a ${MAX_POR_REPRESENTANTE} negócios. Apague os antigos para criar outros.`, 409)
     const etapa = set.etapa ?? 'novo'
-    const n = await d.store.criarNegocioRep({ representante_id: r.id, contato_id: set.contato_id ?? null, titulo: set.titulo as string, valor: set.valor ?? 0, etapa, prazo: set.prazo ?? null, posicao: fimDaColuna(negocios, etapa), criado_em: d.agora() })
+    const n = await d.store.criarNegocioRep({ representante_id: r.id, contato_id: set.contato_id ?? null, titulo: set.titulo as string, valor: set.valor ?? 0, etapa, prazo: set.prazo ?? null, posicao: fimDaColuna(negocios, etapa), criado_em: d.agora(), etapas_em: { [etapa]: d.agora().toISOString() } })
     return { negocio: negocioParaFora(n, mapa) }
   }
   // Mudou de etapa pelo formulário: vai para o fim da coluna nova. Mesma etapa: a posição fica.
-  if (set.etapa && atual && set.etapa !== atual.etapa) set.posicao = fimDaColuna(negocios, set.etapa, atual.id)
+  if (set.etapa && atual && set.etapa !== atual.etapa) { set.posicao = fimDaColuna(negocios, set.etapa, atual.id); set.etapas_em = chegou(atual, set.etapa, d.agora()) }
   const n = await d.store.atualizarNegocioRep(r.id, p.id as string, set)
   if (!n) throw semNegocio()
   return { negocio: negocioParaFora(n, mapa) }
@@ -183,7 +185,8 @@ export async function moverNegocio(d: DepsRep, jwt: string, p: { id?: unknown; e
   podeEscrever(r)
   const etapa = lerEtapa(p.etapa)
   if (typeof p.posicao !== 'number' || !Number.isFinite(p.posicao) || Math.abs(p.posicao) > 1e12) throw new ErroRegra('posicao_invalida', 'Não consegui guardar o lugar do cartão. Solte de novo.', 400)
-  const n = typeof p.id === 'string' ? await d.store.atualizarNegocioRep(r.id, p.id, { etapa, posicao: p.posicao }) : null
+  const atual = typeof p.id === 'string' ? (await d.store.negociosDoRep(r.id)).find((x) => x.id === p.id) : undefined
+  const n = atual ? await d.store.atualizarNegocioRep(r.id, atual.id, { etapa, posicao: p.posicao, ...(etapa !== atual.etapa ? { etapas_em: chegou(atual, etapa, d.agora()) } : {}) }) : null
   if (!n) throw semNegocio()
   return { negocio: negocioParaFora(n, new Map((await d.store.contatosDoRep(r.id)).map((c) => [c.id, c]))) }
 }

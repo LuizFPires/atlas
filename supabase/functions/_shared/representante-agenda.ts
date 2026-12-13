@@ -111,7 +111,7 @@ export async function entregarConversa(d: Pick<DepsAgenda, 'store' | 'agora'>, c
   const contato = await d.store.criarContatoRep({ representante_id: r.id, nome: c.nome, email: c.email, telefone: c.whatsapp, empresa: c.resumo?.negocio?.slice(0, 120) ?? null, cargo: null, cidade: c.cidade, uf: c.uf, situacao: 'novo', origem: 'site', criado_em: d.agora() })
   const coluna = (await d.store.negociosDoRep(r.id)).filter((n) => n.etapa === 'conversa_marcada')
   const ultima = coluna.reduce<number | undefined>((m, n) => (m === undefined || n.posicao > m ? n.posicao : m), undefined)
-  const negocio = await d.store.criarNegocioRep({ representante_id: r.id, contato_id: contato.id, titulo: tituloDoNegocio(c), valor: 0, etapa: 'conversa_marcada', prazo: diaDe(c.inicio), posicao: posicaoAoSoltar(ultima, undefined), criado_em: d.agora() })
+  const negocio = await d.store.criarNegocioRep({ representante_id: r.id, contato_id: contato.id, titulo: tituloDoNegocio(c), valor: 0, etapa: 'conversa_marcada', prazo: diaDe(c.inicio), posicao: posicaoAoSoltar(ultima, undefined), criado_em: d.agora(), etapas_em: { conversa_marcada: d.agora().toISOString() } })
   await d.store.atualizarRepresentante(r.id, { ultima_conversa_em: d.agora() })
   return (await d.store.atualizarConversa(c.id, { representante_id: r.id, situacao: 'marcada', contato_id: contato.id, negocio_id: negocio.id })) ?? c
 }
@@ -368,10 +368,10 @@ export async function marcarPeloRepresentante(d: DepsAgenda, jwt: string, p: { i
   const negocios = await d.store.negociosDoRep(r.id)
   const aberto = negocios.filter((n) => n.contato_id === contato.id && ABERTAS.includes(n.etapa)).sort((a, b) => b.criado_em.getTime() - a.criado_em.getTime())[0]
   let negocio
-  if (aberto) negocio = (await d.store.atualizarNegocioRep(r.id, aberto.id, { etapa: 'conversa_marcada', prazo: dia }))!
+  if (aberto) negocio = (await d.store.atualizarNegocioRep(r.id, aberto.id, { etapa: 'conversa_marcada', prazo: dia, etapas_em: aberto.etapas_em?.conversa_marcada ? aberto.etapas_em : { ...aberto.etapas_em, conversa_marcada: agora.toISOString() } }))!
   else {
     const ultima = negocios.filter((n) => n.etapa === 'conversa_marcada').reduce<number | undefined>((m, n) => (m === undefined || n.posicao > m ? n.posicao : m), undefined)
-    negocio = await d.store.criarNegocioRep({ representante_id: r.id, contato_id: contato.id, titulo: `Conversa com ${contato.nome}`.slice(0, 120), valor: 0, etapa: 'conversa_marcada', prazo: dia, posicao: posicaoAoSoltar(ultima, undefined), criado_em: agora })
+    negocio = await d.store.criarNegocioRep({ representante_id: r.id, contato_id: contato.id, titulo: `Conversa com ${contato.nome}`.slice(0, 120), valor: 0, etapa: 'conversa_marcada', prazo: dia, posicao: posicaoAoSoltar(ultima, undefined), criado_em: agora, etapas_em: { conversa_marcada: agora.toISOString() } })
   }
   const c = await d.store.criarConversa({ representante_id: r.id, inicio, fim: new Date(inicio.getTime() + DURACAO_MS), nome: contato.nome, email: contato.email ?? '', whatsapp: contato.telefone ?? '', cidade: contato.cidade, uf: contato.uf, resumo: null, situacao: 'marcada', contato_id: contato.id, negocio_id: negocio.id, criado_em: agora, lembrete_1d_em: agora, lembrete_1h_em: agora, idioma: 'pt' })
   const primeiroNome = contato.nome.split(' ')[0]

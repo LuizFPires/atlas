@@ -25,7 +25,7 @@ export interface MeuCliente {
 import type { ModeloMensagem } from './representante-modelos'
 export type Anotacao = Atividade & { contato_id: string; contato_nome: string | null; contato_empresa: string | null }
 export interface MetasRep { receita: number | null; clientes: number | null; reunioes: number | null }
-export interface MeuMes { mes: string; faturou: number; liquido: number; faixa: number; valor: number; fechado: boolean }
+export interface MeuMes { mes: string; faturou: number; liquido: number; faixa: number; valor: number; fechado: boolean; /** Quantos clientes pagaram no mês (Análises). */ pagantes?: number }
 export interface PainelDoRepresentante { representante: MeuResumo; clientes: MeuCliente[]; recebimentos: MeuMes[]; faixas?: Array<{ piso: number; faixa: number }>; metas?: MetasRep; modelos?: ModeloMensagem[] | null }
 
 export interface RepresentanteApi {
@@ -38,6 +38,8 @@ export interface RepresentanteApi {
   painel(): Promise<Resp<PainelDoRepresentante>>
   /** Metas do mês (13/12/2026). Vazio apaga aquela meta. */
   salvarMetas(m: MetasRep): Promise<Resp<{ metas: MetasRep }>>
+  /** Análises (13/12/2026): as reuniões de cada mês, nos últimos 24 meses. */
+  analises(): Promise<Resp<{ reunioes: Array<{ mes: string; quantas: number }> }>>
   /** Modelos de mensagem (13/12/2026): a lista toda de uma vez. */
   salvarModelos(m: ModeloMensagem[]): Promise<Resp<{ modelos: ModeloMensagem[] }>>
   // ── CRM (M91 parte 2): contatos, quadro de negócios e histórico. Tudo só de quem está logado. ──
@@ -151,6 +153,11 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
     },
     eu: () => servidor<{ nome: string; email: string; situacao: SituacaoRep }>('/representante/eu'),
     salvarMetas: (m) => servidor<{ metas: MetasRep }>('/representante/metas', m),
+    analises: async () => {
+      const r = await servidor<{ reunioes?: Array<{ mes: string; quantas: number }> }>('/representante/analises')
+      if (!r.ok) return r
+      return { ok: true, reunioes: Array.isArray(r.reunioes) ? r.reunioes : [] } // servidor antigo: sem reuniões
+    },
     salvarModelos: (modelos) => servidor<{ modelos: ModeloMensagem[] }>('/representante/modelos', { modelos }),
     async painel() {
       const r = await servidor<Partial<PainelDoRepresentante>>('/representante/painel')

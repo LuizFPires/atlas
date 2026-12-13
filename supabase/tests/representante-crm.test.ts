@@ -171,6 +171,21 @@ describe('quadro de negócios', () => {
     expect((await (await m.bruto('/representante/crm/negocio/mover', { id: b.id, etapa: 'lua', posicao: 1 })).json()).erro).toBe('etapa_invalida')
     expect((await (await m.bruto('/representante/crm/negocio/mover', { id: b.id, etapa: 'ganho', posicao: 'x' })).json()).erro).toBe('posicao_invalida')
   })
+  // Análises (Luiz, 13/12/2026): o funil precisa saber até onde cada cartão chegou e quando.
+  it('cada cartão guarda quando chegou pela primeira vez em cada coluna', async () => {
+    const m = await montar()
+    const a = (await m.post('/representante/crm/negocio/salvar', { titulo: 'Negócio A', valor: 100 })).negocio
+    const criado = a.etapas_em.novo
+    expect(Object.keys(a.etapas_em)).toEqual(['novo'])
+    const b = (await m.post('/representante/crm/negocio/mover', { id: a.id, etapa: 'proposta', posicao: 1 })).negocio
+    expect(Object.keys(b.etapas_em).sort()).toEqual(['novo', 'proposta'])
+    const c = (await m.post('/representante/crm/negocio/mover', { id: a.id, etapa: 'novo', posicao: 1 })).negocio
+    expect(c.etapas_em.novo).toBe(criado) // voltar não apaga nem troca a primeira chegada
+    const d = (await m.post('/representante/crm/negocio/salvar', { id: a.id, titulo: 'Negócio A', valor: 100, etapa: 'ganho' })).negocio
+    expect(Object.keys(d.etapas_em).sort()).toEqual(['ganho', 'novo', 'proposta'])
+    const e = (await m.post('/representante/crm/negocio/salvar', { titulo: 'Negócio B', valor: 100, etapa: 'conversando' })).negocio
+    expect(Object.keys(e.etapas_em)).toEqual(['conversando'])
+  })
   it('editar mudando a etapa manda o cartão para o fim da coluna nova; sem mudar a etapa a posição fica', async () => {
     const m = await montar()
     const a = (await m.post('/representante/crm/negocio/salvar', { titulo: 'Negócio A', valor: 100, etapa: 'proposta' })).negocio

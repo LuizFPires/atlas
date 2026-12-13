@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas · Funil 3D com cofre (protótipo)</title>
+<style>
+:root{--bg:#141619;--card:#1E2125;--b:#2C3036;--lime:#C6F135;--t:#EDEFEA;--m:#8E968C;--er:#f05a4f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font:14px/1.4 Geist,system-ui,sans-serif;overflow:hidden}
+#palco{position:fixed;inset:0}
+.topo{position:fixed;left:28px;top:22px;z-index:2}.topo h1{margin:0;font-size:22px}.topo span{color:var(--m)}
+.etapas{position:fixed;right:28px;top:50%;transform:translateY(-50%);display:grid;gap:10px;z-index:2;width:270px}
+.et{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;background:rgba(30,33,37,.72);border:1px solid var(--b);backdrop-filter:blur(8px);transition:border-color .3s,transform .3s}
+.et i{width:10px;height:10px;border-radius:50%}.et b{font-size:14px}.et small{display:block;color:var(--m);font:12px "Geist Mono",ui-monospace,monospace}
+.et .n{font:700 20px "Geist Mono",ui-monospace,monospace}.et .p{color:var(--er);font:600 12px "Geist Mono",monospace;text-align:right}
+.et.pulso{border-color:var(--lime);transform:translateX(-4px)}
+.cofre{position:fixed;left:calc(50% + 235px);bottom:70px;text-align:left;z-index:2}
+.cofre .v{font:700 30px Geist,system-ui;color:var(--lime);text-shadow:0 0 24px rgba(198,241,53,.45)}.cofre small{color:var(--m)}
+.lado{position:fixed;left:28px;bottom:24px;z-index:2;display:grid;gap:12px}
+.rot{position:fixed;z-index:2;transform:translate(-100%,-50%);font:700 22px 'Geist Mono',ui-monospace,monospace;text-shadow:0 0 18px rgba(0,0,0,.8);pointer-events:none}
+.k{background:rgba(30,33,37,.72);border:1px solid var(--b);border-radius:14px;padding:12px 16px;backdrop-filter:blur(8px)}.k small{color:var(--m);font:11px "Geist Mono",monospace;letter-spacing:.08em}.k b{display:block;font-size:24px}
+@media(max-width:760px){.cofre{left:50%;transform:translateX(-50%);bottom:auto;top:70px;text-align:center}.etapas{right:10px;left:10px;top:auto;bottom:96px;transform:none;width:auto;grid-template-columns:1fr 1fr 1fr;gap:6px}.et{grid-template-columns:8px 1fr;padding:7px 9px}.et .p{display:none}.et .n{font-size:15px}.lado{display:none}.topo{left:16px;top:14px}.topo h1{font-size:18px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head><body>
+<div id="palco"></div>
+<div class="topo"><h1>Seu funil</h1><span>últimos 12 meses · cada moeda é um lead</span></div>
+<div class="etapas" id="etapas"></div>
+<div class="lado"><div class="k"><small>CONVERSÃO</small><b style="color:var(--lime)">22%</b></div><div class="k"><small>ATÉ FECHAR</small><b>19 dias</b></div></div>
+<div class="cofre"><div class="v" id="valor">R$ 0/mês</div><small id="cont">0 clientes no seu cofre</small></div>
+<script type="module">
+import * as THREE from 'three'
+// Dados (exemplo): quantos chegaram em cada etapa.
+const ETAPAS = [
+  { nome: 'Novo', n: 60, cor: 0x8E968C }, { nome: 'Conversa marcada', n: 37, cor: 0x6aa9ff }, { nome: 'Conversando', n: 30, cor: 0x4fd1c5 },
+  { nome: 'Proposta enviada', n: 23, cor: 0xFFB86B }, { nome: 'Negociação', n: 18, cor: 0xb48cff }, { nome: 'Fechou', n: 13, cor: 0xC6F135 },
+]
+const VALOR_POR_CLIENTE = 4602 / 13
+const hex = (c) => '#' + c.toString(16).padStart(6, '0')
+const lista = document.getElementById('etapas')
+const els = ETAPAS.map((e, i) => {
+  const d = document.createElement('div'); d.className = 'et'
+  d.innerHTML = `<i style="background:${hex(e.cor)}"></i><span><b>${e.nome}</b><small>${i ? Math.round(e.n / ETAPAS[i - 1].n * 100) + '% passam' : 'entraram'}</small></span><span><span class="n">0</span>${i ? `<div class="p">−${ETAPAS[i - 1].n - e.n}</div>` : ''}</span>`
+  lista.appendChild(d); return d
+})
+
+const palco = document.getElementById('palco')
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true })
+r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight)
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.85; r.outputColorSpace = THREE.SRGBColorSpace
+r.setClearColor(0x141619); palco.appendChild(r.domElement)
+const cena = new THREE.Scene(); cena.fog = new THREE.Fog(0x141619, 14, 30)
+const cam = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 100)
+const mobile = innerWidth < 760
+cam.position.set(mobile ? 0 : -1.4, 5.2, mobile ? 19 : 15); cam.lookAt(mobile ? 0 : -1.4, -0.7, 0)
+
+// Luz
+cena.add(new THREE.HemisphereLight(0xdfe7d0, 0x0b0c0d, 0.55))
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-5, 8, 6); cena.add(key)
+const rim = new THREE.PointLight(0xC6F135, 30, 12, 1.6); rim.position.set(0, -3.4, 1.8); cena.add(rim)
+const rim2 = new THREE.PointLight(0x6aa9ff, 14, 14, 1.6); rim2.position.set(4, 3, -2); cena.add(rim2)
+
+// Funil (perfil girado): boca larga em cima, bico embaixo.
+const TOPO = 3.2, BICO = -1.9
+const raioEm = (y) => { const t = Math.min(1, Math.max(0, (TOPO - y) / (TOPO - BICO))); return 0.42 + (1 - t) ** 1.35 * 2.55 }
+const perfil = []
+for (let i = 0; i <= 60; i++) { const y = BICO + (TOPO - BICO) * (i / 60); perfil.push(new THREE.Vector2(raioEm(y), y)) }
+perfil.push(new THREE.Vector2(0.42, BICO - 0.7))
+const vidro = new THREE.MeshPhysicalMaterial({ color: 0xbfc8bd, metalness: 0.2, roughness: 0.05, transparent: true, opacity: 0.2, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false })
+const funil = new THREE.Mesh(new THREE.LatheGeometry(perfil.reverse(), 96), vidro)
+cena.add(funil)
+// Borda metálica no topo
+const aro = new THREE.Mesh(new THREE.TorusGeometry(raioEm(TOPO), 0.06, 16, 120), new THREE.MeshStandardMaterial({ color: 0xd8dccf, metalness: 1, roughness: 0.25 }))
+aro.rotation.x = Math.PI / 2; aro.position.y = TOPO; cena.add(aro)
+
+// Anéis de luz de cada etapa (passagens)
+const NIVEIS = ETAPAS.map((_, i) => TOPO - 0.35 - i * ((TOPO - BICO - 0.3) / (ETAPAS.length - 1)))
+const aneis = ETAPAS.map((e, i) => {
+  const m = new THREE.MeshStandardMaterial({ color: e.cor, emissive: e.cor, emissiveIntensity: 0.55, metalness: 0.2, roughness: 0.5 })
+  const t = new THREE.Mesh(new THREE.TorusGeometry(raioEm(NIVEIS[i]) + 0.02, 0.035, 12, 120), m)
+  t.rotation.x = Math.PI / 2; t.position.y = NIVEIS[i]; cena.add(t); return t
+})
+
+// Cofre embaixo
+const cofre = new THREE.Group(); cofre.position.set(0, -4.1, 0); cena.add(cofre)
+const aco = new THREE.MeshStandardMaterial({ color: 0x59606a, metalness: 0.85, roughness: 0.35 })
+const caixa = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.7, 2.0), aco); cofre.add(caixa)
+const porta = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 48), new THREE.MeshStandardMaterial({ color: 0x3a3f44, metalness: 1, roughness: 0.2 }))
+porta.rotation.x = Math.PI / 2; porta.position.set(0, 0, 1.02); cofre.add(porta)
+for (let k = 0; k < 6; k++) { const raio = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.04), new THREE.MeshStandardMaterial({ color: 0xC6F135, emissive: 0xC6F135, emissiveIntensity: 0.6 })); raio.position.set(0, 0, 1.08); raio.rotation.z = k * Math.PI / 3; cofre.add(raio) }
+const fenda = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.35), new THREE.MeshStandardMaterial({ color: 0xC6F135, emissive: 0xC6F135, emissiveIntensity: 1.4 })); fenda.position.y = 0.86; cofre.add(fenda)
+const chao = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 })); chao.rotation.x = -Math.PI / 2; chao.position.y = -4.96; cena.add(chao)
+
+// Moedas — três jeitos de mostrar a quantidade real em cada nível (?modo=a|b|c)
+const MODO = (new URLSearchParams(location.search).get('modo') || 'b').toLowerCase()
+document.querySelector('.topo span').textContent = { a: 'A · fluxo contínuo com pilhas ao lado', b: 'B · etapa por etapa', c: 'C · etapa por etapa com pilhas ao lado' }[MODO] + ' · cada moeda é um lead'
+const geoMoeda = new THREE.CylinderGeometry(0.15, 0.15, 0.045, 28)
+const matOuro = () => new THREE.MeshStandardMaterial({ color: 0xf2ff8a, emissive: 0x7d9612, metalness: 0.75, roughness: 0.3, transparent: true })
+const N = ETAPAS.map((e) => e.n)
+// Para cada lead, até que nível ele chega (0 = só entrou … 5 = fechou)
+const ate = []; N.forEach((n, k) => { const fica = k < N.length - 1 ? n - N[k + 1] : n; for (let q = 0; q < fica; q++) ate.push(k) })
+for (let i = ate.length - 1; i > 0; i--) { const j = Math.floor((Math.sin(i * 91.7) * 0.5 + 0.5) * (i + 1)); [ate[i], ate[j]] = [ate[j], ate[i]] }
+const moedas = ate.map((para, idx) => { const m = new THREE.Mesh(geoMoeda, matOuro()); m.visible = false; cena.add(m); return { m, para, idx } })
+// posição de cada moeda dentro da "pilha" de um anel (um prato de moedas)
+const ordemNo = N.map(() => new Map()); // nível -> idx -> posição na fila
+moedas.forEach((c) => { for (let k = 0; k <= c.para; k++) ordemNo[k].set(c.idx, ordemNo[k].size) })
+function vaga(k, j) {
+  const porCamada = Math.max(6, Math.round(N[k] / 3)), camada = Math.floor(j / porCamada), q = j % porCamada
+  const a = q * 2.399 + camada * 0.7, rmax = raioEm(NIVEIS[k]) * 0.78, rr = rmax * Math.sqrt((q + 0.5) / porCamada)
+  return new THREE.Vector3(Math.cos(a) * rr, NIVEIS[k] - 0.12 + camada * 0.05, Math.sin(a) * rr)
+}
+// Pilhas ao lado (A e C): colunas de 10 moedas na prateleira de cada anel, crescendo conforme passam
+const PILHAS = MODO === 'a' || MODO === 'c'
+const pilhas = N.map((_, k) => { const g = new THREE.Group(); g.position.set(-raioEm(NIVEIS[k]) - 1.35, NIVEIS[k] - 0.18, 0.6); cena.add(g); return { g, n: 0 } })
+const geoPil = new THREE.CylinderGeometry(0.09, 0.09, 0.03, 20)
+const matPil = N.map((_, k) => new THREE.MeshStandardMaterial({ color: ETAPAS[k].cor, emissive: ETAPAS[k].cor, emissiveIntensity: 0.25, metalness: 0.6, roughness: 0.35 }))
+function empilhar(k) { if (!PILHAS) return; const p = pilhas[k]; const m = new THREE.Mesh(geoPil, matPil[k]); const col = Math.floor(p.n / 10), lin = p.n % 10; m.position.set(-col * 0.2, lin * 0.034, 0); p.g.add(m); p.n++ }
+// Números em cima de cada anel (projetados na tela)
+const rot = N.map((_, k) => { const d = document.createElement('div'); d.className = 'rot'; d.style.color = hex(ETAPAS[k].cor); document.body.appendChild(d); return d })
+const contagem = N.map(() => 0); let noCofre = 0
+const marcar = (k) => { contagem[k]++; els[k].querySelector('.n').textContent = contagem[k]; rot[k].textContent = contagem[k]; empilhar(k); els[k].classList.add('pulso'); setTimeout(() => els[k].classList.remove('pulso'), 220) }
+const guardar = () => { noCofre++; document.getElementById('valor').textContent = `R$ ${Math.round(noCofre * VALOR_POR_CLIENTE).toLocaleString('pt-BR')}/mês`; document.getElementById('cont').textContent = `${noCofre} ${noCofre === 1 ? 'cliente' : 'clientes'} no seu cofre`; fenda.material.emissiveIntensity = 4; rim.intensity = 80 }
+const reset = () => {
+  contagem.fill(0); noCofre = 0; els.forEach((e) => (e.querySelector('.n').textContent = '0')); rot.forEach((r) => (r.textContent = ''))
+  pilhas.forEach((p) => { p.g.clear(); p.n = 0 })
+  document.getElementById('valor').textContent = 'R$ 0/mês'; document.getElementById('cont').textContent = '0 clientes no seu cofre'
+  moedas.forEach((c) => { c.m.visible = false; c.m.material.opacity = 1; c.m.material.color.set(0xf2ff8a); c.m.material.emissive.set(0x7d9612); c.fase = 'espera'; c.marcados = -1 })
+}
+reset()
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
+const fora = (c, t) => { // caindo fora do funil, vermelha
+  const a = c.idx * 2.399, ini = c.saiDe
+  c.m.material.color.set(0xf05a4f); c.m.material.emissive.set(0x5a1410)
+  c.m.position.set(ini.x + Math.cos(a) * 2.6 * t, ini.y + 0.6 * t - 4.5 * t * t, ini.z + Math.sin(a) * 2.6 * t + 1.2 * t)
+  c.m.rotation.x = t * 9; c.m.material.opacity = Math.max(0, 1 - t * 0.9); c.m.visible = c.m.material.opacity > 0
+}
+
+// ---------- B e C: etapa por etapa (ondas) ----------
+const T_ENCHE = 2.6, T_PASSO = 2.0, T_COFRE = 1.8
+const DUR_ONDAS = T_ENCHE + (N.length - 1) * T_PASSO + T_COFRE + 3
+function ondas(t) {
+  for (const c of moedas) {
+    const m = c.m
+    if (t < T_ENCHE) { // chuva de moedas no primeiro anel
+      const nasce = (c.idx / moedas.length) * (T_ENCHE - 0.9), u = (t - nasce) / 0.9
+      if (u < 0) { m.visible = false; continue }
+      const alvo = vaga(0, ordemNo[0].get(c.idx)), de = new THREE.Vector3(alvo.x * 0.5, TOPO + 2.2, alvo.z * 0.5)
+      m.visible = true; m.position.lerpVectors(de, alvo, ease(Math.min(1, u))); m.rotation.set(Math.min(1, u) < 1 ? u * 8 : 0, 0, 0)
+      if (u >= 1 && c.marcados < 0) { c.marcados = 0; marcar(0) }
+      continue
+    }
+    if (c.marcados < 0) { c.marcados = 0; marcar(0) }
+    const tp = t - T_ENCHE, k = Math.min(N.length - 1, Math.floor(tp / T_PASSO)), u = (tp - k * T_PASSO) / T_PASSO
+    if (tp >= (N.length - 1) * T_PASSO) { // final: os que fecharam vão para o cofre
+      if (c.para < N.length - 1) { m.visible = false; continue }
+      const w = (tp - (N.length - 1) * T_PASSO) / T_COFRE, j = ordemNo[N.length - 1].get(c.idx)
+      const atraso = (j / N[N.length - 1]) * 0.6, v = ease((w - atraso) / 0.5)
+      const de = vaga(N.length - 1, j), para = new THREE.Vector3(0, -3.25, 0)
+      m.visible = v < 1; m.position.lerpVectors(de, para, v); m.rotation.set(0, 0, 0)
+      if (v >= 1 && c.marcados < N.length) { c.marcados = N.length; guardar() }
+      continue
+    }
+    if (c.para < k) { m.visible = false; continue } // já saiu antes
+    const de = vaga(k, ordemNo[k].get(c.idx))
+    if (c.para === k) { c.saiDe = de; fora(c, Math.max(0, (u - 0.1) / 0.6) * 1.6); continue } // sai nesta passagem
+    const para = vaga(k + 1, ordemNo[k + 1].get(c.idx)), v = ease((u - 0.35) / 0.5)
+    m.visible = true; m.material.opacity = 1; m.position.lerpVectors(de, para, v); m.rotation.set(v > 0 && v < 1 ? v * 6 : 0.25 * Math.sin(c.idx), 0, 0.25 * Math.cos(c.idx))
+    if (v >= 1 && c.marcados < k + 1) { c.marcados = k + 1; marcar(k + 1); aneis[k + 1].material.emissiveIntensity = 1.6 }
+  }
+}
+
+// ---------- A: fluxo contínuo ----------
+const DUR_FLUXO = moedas.length * 0.16 + 6
+function fluxo(t) {
+  for (const c of moedas) {
+    const m = c.m, nasce = c.idx * 0.16
+    if (t < nasce) { m.visible = false; continue }
+    if (c.fase === 'espera') { c.fase = 'cai'; c.y = TOPO + 1.6; c.vy = 0; c.ang = (c.idx * 2.399) % (Math.PI * 2); c.nivel = -1; m.visible = true }
+    if (c.fase === 'cai') {
+      c.vy = Math.min(c.vy + 5.5 * DT, 3.2); c.y -= c.vy * DT; c.ang += DT * (1.6 + (TOPO - c.y) * 0.5)
+      const rr = Math.max(0.12, raioEm(Math.min(c.y, TOPO)) * 0.72)
+      m.position.set(Math.cos(c.ang) * rr, c.y, Math.sin(c.ang) * rr); m.rotation.x += DT * 6
+      const prox = c.nivel + 1
+      if (prox < N.length && c.y <= NIVEIS[prox]) {
+        if (prox > c.para) { c.fase = 'perde'; c.saiDe = m.position.clone(); c.tp = 0 } else { c.nivel = prox; marcar(prox); aneis[prox].material.emissiveIntensity = 1.6 }
+      }
+      if (c.y <= BICO - 0.6) { c.fase = 'cofre' }
+    }
+    if (c.fase === 'perde') { c.tp += DT; fora(c, c.tp * 1.4); if (!m.visible) c.fase = 'fim' }
+    if (c.fase === 'cofre') { c.y -= 3 * DT; m.position.set(m.position.x * 0.9, c.y, m.position.z * 0.9); if (c.y <= -3.25) { c.fase = 'fim'; m.visible = false; guardar() } }
+  }
+}
+
+let tempo = 0, DT = 1 / 30
+const DUR = MODO === 'a' ? DUR_FLUXO : DUR_ONDAS
+const v3 = new THREE.Vector3()
+function quadro(dt) {
+  DT = dt; tempo += dt
+  if (tempo > DUR) { tempo = 0; reset() }
+  if (MODO === 'a') fluxo(tempo); else ondas(tempo)
+  aneis.forEach((a) => (a.material.emissiveIntensity += (0.55 - a.material.emissiveIntensity) * Math.min(1, dt * 3)))
+  fenda.material.emissiveIntensity += (1.4 - fenda.material.emissiveIntensity) * Math.min(1, dt * 3)
+  rim.intensity += (30 - rim.intensity) * Math.min(1, dt * 3)
+  funil.rotation.y += dt * 0.08
+  // números ao lado de cada anel
+  rot.forEach((d, k) => { v3.set(-raioEm(NIVEIS[k]) - (PILHAS ? 0.25 : 0.35), NIVEIS[k], 0.6).project(cam); d.style.left = `${(v3.x * 0.5 + 0.5) * innerWidth}px`; d.style.top = `${(-v3.y * 0.5 + 0.5) * innerHeight}px` })
+  r.render(cena, cam)
+}
+// Relógio controlável (para filmar): window.passo(dt) avança sem tempo real.
+window.passo = (dt) => quadro(dt)
+if (!location.search.includes('filmar')) { let ult = performance.now(); r.setAnimationLoop((t) => { const dt = Math.min(0.05, (t - ult) / 1000); ult = t; quadro(dt) }) }
+addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix() })
+window.pronto = true
+</script>
+</body></html>

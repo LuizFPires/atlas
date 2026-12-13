@@ -29,4 +29,4 @@ export async function entraSemSerCliente(admin: DepsAdmin | undefined, email: st
 }
 
 // Rotas do representante que o administrador pode abrir "como" ele (só leitura).
-export const ROTAS_CONSULTA = new Set(['/representante/eu', '/representante/painel', '/representante/crm', '/representante/crm/contato/historico', '/representante/crm/atividades', '/representante/agenda', '/representante/agenda/conversa', '/representante/agenda/livres'])
+export const ROTAS_CONSULTA = new Set(['/representante/eu', '/representante/painel', '/representante/analises', '/representante/crm', '/representante/crm/contato/historico', '/representante/crm/atividades', '/representante/agenda', '/representante/agenda/conversa', '/representante/agenda/livres'])

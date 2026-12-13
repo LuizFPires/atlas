@@ -19,10 +19,10 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
     { nome: 'Mercadinho Bom Preço', email: 'bompreco@exemplo.com.br', cidade: 'Sabará', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'cancelada', pagou_mes: 0, rende_mes: 0, desde: haDias(200), ultimo_uso: null, obras: 0, uso: 'parado' },
   ]
   const recebimentos: MeuMes[] = [
-    { mes: '2026-12', faturou: 130086, liquido: 124895.57, faixa: 25, valor: 31223.89, fechado: false },
-    { mes: '2026-11', faturou: 124740, liquido: 119762.87, faixa: 22.5, valor: 26946.65, fechado: true },
-    { mes: '2026-10', faturou: 112266, liquido: 107786.59, faixa: 22.5, valor: 24251.98, fechado: true },
-    { mes: '2026-09', faturou: 98604, liquido: 94669.7, faixa: 22.5, valor: 21300.68, fechado: true },
+    { mes: '2026-12', faturou: 130086, liquido: 124895.57, faixa: 25, valor: 31223.89, fechado: false, pagantes: 438 },
+    { mes: '2026-11', faturou: 124740, liquido: 119762.87, faixa: 22.5, valor: 26946.65, fechado: true, pagantes: 421 },
+    { mes: '2026-10', faturou: 112266, liquido: 107786.59, faixa: 22.5, valor: 24251.98, fechado: true, pagantes: 398 },
+    { mes: '2026-09', faturou: 98604, liquido: 94669.7, faixa: 22.5, valor: 21300.68, fechado: true, pagantes: 371 },
   ]
   // CRM de demonstração: guardado só na memória desta aba.
   let seq = 0
@@ -37,7 +37,7 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
     contato('diego', 'Diego Faria', 'Mercadinho Faria', 'perdido', { cargo: 'Dono' }),
   ]
   const nomeDe = (id: string | null) => contatos.find((c) => c.id === id)
-  const negocio = (id: string, titulo: string, valor: number, etapa: Negocio['etapa'], posicao: number, contatoId: string | null, prazo: string | null): Negocio => ({ id, titulo, valor, etapa, prazo, posicao, contato_id: contatoId, contato_nome: nomeDe(contatoId)?.nome ?? null, contato_empresa: nomeDe(contatoId)?.empresa ?? null, criado_em: hoje.toISOString() })
+  const negocio = (id: string, titulo: string, valor: number, etapa: Negocio['etapa'], posicao: number, contatoId: string | null, prazo: string | null): Negocio => ({ id, titulo, valor, etapa, prazo, posicao, contato_id: contatoId, contato_nome: nomeDe(contatoId)?.nome ?? null, contato_empresa: nomeDe(contatoId)?.empresa ?? null, criado_em: hoje.toISOString(), etapas_em: { [etapa]: hoje.toISOString() } })
   let negocios: Negocio[] = [
     negocio('n1', 'Estoque da Oficina Mendes', 297, 'novo', 1024, 'paulo', emDias(9)),
     negocio('n2', 'Plano Team da Loja da Ju', 297, 'conversa_marcada', 1024, 'juliana', emDias(2)),
@@ -124,6 +124,7 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
       modelos,
     }),
     salvarMetas(m) { metas = { ...m }; return ok({ metas }) },
+    analises: () => ok({ reunioes: [{ mes: '2026-10', quantas: 9 }, { mes: '2026-11', quantas: 12 }, { mes: '2026-12', quantas: 6 }] }),
     salvarModelos(m) { modelos = m.map((x, i) => ({ ...x, id: x.id || `m-${i}` })); return ok({ modelos }) },
     sair() { dentro = false },
   }

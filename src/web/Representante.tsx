@@ -14,6 +14,7 @@ import { RecebimentosPainel } from './RepresentanteRecebimentos'
 import { MenuDeBaixo } from './MenuDeBaixo'
 import { SinoDeAvisos } from './RepresentanteAvisos'
 import { Anotacoes } from './RepresentanteAnotacoes'
+import { Analises } from './RepresentanteAnalises'
 import './admin.css'
 
 // M91 — Painel do representante (Luiz, 04 e 05/12/2026). Entra com e-mail e senha. Vê só a carteira dele:
@@ -25,7 +26,7 @@ const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits:
 const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '')
 const semHttps = (link: string) => link.replace(/^https?:\/\//, '')
 // Luiz, 13/12/2026: Contatos e Clientes viraram a Carteira (abas Leads e Clientes); o Mapa entrou no menu.
-type Aba = 'inicio' | 'agenda' | 'propostas' | 'carteira' | 'anotacoes' | 'mapa' | 'recebimentos'
+type Aba = 'inicio' | 'agenda' | 'propostas' | 'carteira' | 'anotacoes' | 'mapa' | 'recebimentos' | 'analises'
 const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'inicio', nome: 'Início', icone: 'grade' },
   { id: 'agenda', nome: 'Agenda', icone: 'relogio' },
@@ -34,6 +35,7 @@ const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'anotacoes', nome: 'Anotações', icone: 'lista' },
   { id: 'mapa', nome: 'Mapa', icone: 'mapa' },
   { id: 'recebimentos', nome: 'Recebimentos', icone: 'moeda' },
+  { id: 'analises', nome: 'Análises', icone: 'grafico' },
 ]
 
 export function Representante({ api }: { api: RepresentanteApi }) {
@@ -204,6 +206,7 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
         {aba === 'anotacoes' && <Anotacoes api={api} podeMexer={mexe && situacao !== 'desligado'} />}
         {aba === 'mapa' && <MapaRepresentante api={api} p={p} />}
         {p && aba === 'recebimentos' && <RecebimentosPainel api={api} p={p} podeMexer={mexe && situacao !== 'desligado'} />}
+        {aba === 'analises' && <Analises api={api} p={p} onIr={setAba} />}
       </main>
       {noApp && <MenuDeBaixo rotulo="Menu do representante" itens={MENU} principais={['inicio', 'agenda', 'propostas']} aba={aba} onAba={setAba} />}
     </div>

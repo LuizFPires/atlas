@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas · Funil (espiral, magnetismo, órbitas)</title>
+<style>
+@font-face{font-family:Geist;src:url(../../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+@font-face{font-family:'Geist Mono';src:url(../../../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+html,body{margin:0;height:100%;background:#0E0F11;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}
+</style></head><body><canvas id="c"></canvas>
+<script>
+// Luiz, 13/12/2026 15h33: variações "espirais, magnetismo e etc" na linha minimalista. Quantidades reais em cada nível.
+const ETAPAS = [['Novo', 60], ['Conversa marcada', 37], ['Conversando', 30], ['Proposta enviada', 23], ['Negociação', 18], ['Fechou', 13]]
+const VALOR = 4602, N = ETAPAS.map((e) => e[1]), K = N.length
+const MODO = (new URLSearchParams(location.search).get('modo') || 'd').toLowerCase()
+const NOME = { d: 'D · Espiral', e: 'E · Magnetismo', f: 'F · Órbitas', g: 'F + C · Órbitas em matriz' }[MODO]
+const ORB = MODO === 'f' || MODO === 'g', QUAD = MODO === 'e' || MODO === 'g'
+const cv = document.getElementById('c'), g = cv.getContext('2d')
+let W, H; function tam() { const S = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * S; cv.height = H * S; g.setTransform(S, 0, 0, S, 0, 0) } tam(); addEventListener('resize', tam)
+const L = 'rgba(198,241,53,', B = 'rgba(237,239,234,'
+// leads: até onde vão, e em que vaga ficam em cada nível
+const ate = []; N.forEach((n, k) => { const f = k < K - 1 ? n - N[k + 1] : n; for (let q = 0; q < f; q++) ate.push(k) })
+let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647
+for (let i = ate.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ate[i], ate[j]] = [ate[j], ate[i]] }
+const vaga = N.map(() => 0)
+const pts = ate.map((para, i) => { const v = []; for (let k = 0; k <= para; k++) v.push(vaga[k]++); return { para, i, v, lado: rnd() < 0.5 ? -1 : 1, jit: rnd() } })
+const ENTRA = 0.09, PASSO = 0.85, DUR = pts.length * ENTRA + K * PASSO + 4
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
+
+function geo() {
+  const movel = W < 760, cx = movel ? W / 2 : W * 0.6, cy = movel ? H * 0.47 : H * 0.5
+  return { movel, cx, cy }
+}
+// posição de um lead parado no nível k (vaga j) e trajetos entre níveis, por modo
+function noNivel(G, k, j, t) {
+  const n = N[k]
+  if (MODO === 'd') { const r = raioD(G, k), a = (j / n) * Math.PI * 2 + k * 0.55 + t * 0.12 * (k % 2 ? -1 : 1); return [G.cx + Math.cos(a) * r, G.cy + Math.sin(a) * r, a] }
+  if (MODO === 'g') { // funil de órbitas em perspectiva; os leads se acumulam no centro de cada órbita, num bloco de quadradinhos (3 linhas) com a quantidade real
+    const o = orbG(G, k), cols = Math.ceil(n / 3), lin = j % 3, col = Math.floor(j / 3), span = (cols - 1) * 9
+    return [G.cx - span / 2 + col * 9, o.y + (lin - 1) * 6.5, 0] }
+  if (MODO === 'f') { const r = raioD(G, k) * 1.25, a = (j / n) * Math.PI * 2 + t * (0.18 + k * 0.05); return [G.cx + Math.cos(a) * r, G.cy + Math.sin(a) * r * 0.38 - (k - 2.5) * 14, a] }
+  // e: magnetismo — um girassol de pontos em volta de cada polo
+  const p = polo(G, k), ang = j * 2.39996, rr = (G.movel ? 4.6 : 6.6) * Math.sqrt(j + 0.5)
+  return [p[0] + Math.cos(ang) * rr, p[1] + Math.sin(ang) * rr * 0.62, ang]
+}
+const orbG = (G, k) => { const R0 = G.movel ? Math.min(W * 0.44, 180) : Math.min(W * 0.26, 320), topo = G.movel ? H * 0.2 : H * 0.2, passoY = G.movel ? 54 : 74; return { R: R0 * (1 - k * 0.15), y: topo + k * passoY } }
+const raioD = (G, k) => { const R0 = G.movel ? Math.min(W * 0.42, H * 0.26) : Math.min(H * 0.36, W * 0.22); return Math.max(16, R0 * N[k] / N[0]) } // a volta de cada anel é a quantidade real
+const polo = (G, k) => { const topo = G.movel ? H * 0.2 : H * 0.17, base = G.movel ? H * 0.72 : H * 0.74; return [G.cx, topo + (base - topo) * k / (K - 1)] }
+function entre(G, k, a, b, u, p, t) {
+  // caminho do nível k para o k+1 (u de 0 a 1)
+  const e = ease(u)
+  if (MODO === 'e') { // segue uma linha de campo (curva para o lado)
+    const ctrlX = (a[0] + b[0]) / 2 + p.lado * (40 + p.jit * 60), ctrlY = (a[1] + b[1]) / 2
+    return [(1 - e) ** 2 * a[0] + 2 * (1 - e) * e * ctrlX + e * e * b[0], (1 - e) ** 2 * a[1] + 2 * (1 - e) * e * ctrlY + e * e * b[1]]
+  }
+  if (MODO === 'g') return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e - Math.sin(e * Math.PI) * 18]
+  // d e f: espirala para dentro
+  const ra = Math.hypot(a[0] - G.cx, (a[1] - G.cy) / (MODO === 'g' ? 0.42 : ORB ? 0.38 : 1)), rb = Math.hypot(b[0] - G.cx, (b[1] - G.cy) / (MODO === 'g' ? 0.42 : ORB ? 0.38 : 1))
+  const r = ra + (rb - ra) * e, ang = a[2] + (Math.PI * 1.2) * e
+  return [G.cx + Math.cos(ang) * r, G.cy + Math.sin(ang) * r * (MODO === 'g' ? 0.42 : ORB ? 0.38 : 1) - (ORB ? (k + e - 2.5) * (MODO === 'g' ? 22 : 14) : 0)]
+}
+function posicao(G, p, t) {
+  const t0 = p.i * ENTRA
+  if (t < t0) return null
+  const s = (t - t0) / PASSO // 0..: nível fracionário
+  if (s < 1) { // entrando no primeiro nível
+    const b = noNivel(G, 0, p.v[0], t), u = ease(s)
+    const de = MODO === 'g' ? [G.cx + (p.jit - 0.5) * 30, b[1] - 170] : MODO === 'e' ? [b[0] + p.lado * 260 * (1 - p.jit * 0.3), b[1] - 120] : [G.cx + Math.cos(b[2] - 1.2) * raioD(G, 0) * 2.1, G.cy + Math.sin(b[2] - 1.2) * raioD(G, 0) * (MODO === 'f' ? 0.6 : 2.1)]
+    return { x: de[0] + (b[0] - de[0]) * u, y: de[1] + (b[1] - de[1]) * u, nivel: s > 0.98 ? 0 : -1, a: 1 }
+  }
+  const k = Math.floor(s) - 1 + 0, u = s - Math.floor(s) // está no nível k e indo para k+1
+  const nv = Math.min(Math.floor(s) - 1, K - 1)
+  const parado = Math.min(nv, p.para)
+  if (nv >= p.para) { // chegou no último nível dele: se não fechou, sai; se fechou, desce para o centro
+    const a = noNivel(G, p.para, p.v[p.para], t), w = s - 1 - p.para
+    if (w < 1) return { x: a[0], y: a[1], nivel: p.para, a: 1 }
+    const z = Math.min(1, (w - 1) / 1.1)
+    if (p.para === K - 1) { // fechou: vai para o núcleo
+      const alvo = MODO === 'e' ? [G.cx, polo(G, K - 1)[1] + 70] : MODO === 'g' ? [G.cx, orbG(G, K - 1).y + 78] : [G.cx, G.cy]
+      return { x: a[0] + (alvo[0] - a[0]) * ease(z), y: a[1] + (alvo[1] - a[1]) * ease(z), nivel: K - 1, a: 1 - Math.max(0, z - 0.85) * 6, fechou: z >= 1 }
+    }
+    // perdeu: é repelido para fora e apaga
+    const dx = MODO === 'e' || MODO === 'g' ? p.lado : (a[0] - G.cx) / (Math.hypot(a[0] - G.cx, a[1] - G.cy) || 1), dy = MODO === 'e' || MODO === 'g' ? -0.15 : (a[1] - G.cy) / (Math.hypot(a[0] - G.cx, a[1] - G.cy) || 1)
+    const dist = MODO === 'g' ? orbG(G, p.para).R + 60 : 160
+    return { x: a[0] + dx * dist * ease(z), y: a[1] + dy * dist * ease(z), nivel: p.para, a: 1 - z * z, perdeu: true }
+  }
+  const a = noNivel(G, parado, p.v[parado], t), b = noNivel(G, parado + 1, p.v[parado + 1], t)
+  if (u < 0.45) return { x: a[0], y: a[1], nivel: parado, a: 1 }
+  const q = entre(G, parado, a, b, (u - 0.45) / 0.55, p, t)
+  return { x: q[0], y: q[1], nivel: (u - 0.45) / 0.55 > 0.97 ? parado + 1 : parado, a: 1 }
+}
+
+let t = 0
+function desenha() {
+  const G = geo()
+  g.clearRect(0, 0, W, H)
+  const centro = MODO === 'e' ? [G.cx, polo(G, K - 1)[1] + 70] : MODO === 'g' ? [G.cx, orbG(G, K - 1).y + 78] : [G.cx, G.cy]
+  const rg = g.createRadialGradient(centro[0], centro[1], 4, centro[0], centro[1], 320); rg.addColorStop(0, L + '0.10)'); rg.addColorStop(1, L + '0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H)
+  // estrutura de cada modo (anéis, órbitas, linhas de campo)
+  g.lineWidth = 1
+  if (MODO === 'd') for (let k = 0; k < K; k++) { g.strokeStyle = k === K - 1 ? L + '0.35)' : B + '0.07)'; g.beginPath(); g.arc(G.cx, G.cy, raioD(G, k), 0, 7); g.stroke() }
+  if (MODO === 'g') { for (let k = 0; k < K; k++) { const o = orbG(G, k); g.strokeStyle = k === K - 1 ? L + '0.4)' : B + '0.09)'; g.beginPath(); g.ellipse(G.cx, o.y, o.R, o.R * 0.3, 0, 0, 7); g.stroke() }
+    g.strokeStyle = B + '0.07)'; g.beginPath(); g.moveTo(G.cx, orbG(G, 0).y - 60); g.lineTo(G.cx, orbG(G, K - 1).y + 70); g.stroke()
+    g.strokeStyle = B + '0.06)'; for (const lado of [-1, 1]) { g.beginPath(); for (let k = 0; k < K; k++) { const o = orbG(G, k); k ? g.lineTo(G.cx + lado * o.R, o.y) : g.moveTo(G.cx + lado * o.R, o.y) } g.stroke() } }
+  if (MODO === 'f') for (let k = 0; k < K; k++) { g.strokeStyle = k === K - 1 ? L + '0.35)' : B + '0.08)'; g.beginPath(); g.ellipse(G.cx, G.cy - (k - 2.5) * 14, raioD(G, k) * 1.25, raioD(G, k) * 1.25 * 0.38, 0, 0, 7); g.stroke() }
+  if (MODO === 'e') for (let k = 0; k < K - 1; k++) {
+    const a = polo(G, k), b = polo(G, k + 1)
+    for (let l = -3; l <= 3; l++) { if (!l) continue; g.strokeStyle = B + (0.035 + 0.012 * (3 - Math.abs(l))) + ')'; g.setLineDash([2, 6]); g.lineDashOffset = -t * 18; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(a[0] + l * 34, (a[1] + b[1]) / 2, b[0], b[1]); g.stroke() }
+    g.setLineDash([])
+  }
+  // contagem real: quantos já chegaram em cada nível
+  const cont = N.map(() => 0); let fech = 0
+  const vivos = [], aceso = N.map(() => new Set())
+  for (const p of pts) { const q = posicao(G, p, t); if (!q) continue; vivos.push([p, q]); for (let k = 0; k <= Math.min(q.nivel, p.para); k++) { cont[k]++; aceso[k].add(p.v[k]) } if (q.fechou) fech++ }
+  // vagas vazias (o que ainda vai chegar) em cada nível
+  // cada vaga acende quando um lead chega naquele nível e fica acesa: a quantidade real fica à vista
+  for (let k = 0; k < K; k++) for (let j = 0; j < N[k]; j++) {
+    const s = noNivel(G, k, j, t), on = aceso[k].has(j), atras = MODO === 'f' && Math.sin(s[2]) < 0
+    g.fillStyle = on ? (k === K - 1 ? L + (atras ? 0.5 : 0.95) + ')' : B + (atras ? 0.28 : 0.62) + ')') : B + '0.09)'
+    const r = on ? (ORB && atras ? 1.3 : 1.8) : 1.1
+    if (MODO === 'g') { const q = on ? 4 : 2.4; g.fillRect(s[0] - q / 2, s[1] - q / 2, q, q) }
+    else QUAD ? g.fillRect(s[0] - r, s[1] - r, r * 2, r * 2) : (g.beginPath(), g.arc(s[0], s[1], r, 0, 7), g.fill())
+  }
+  // leads
+  for (const [p, q] of vivos) {
+    if (q.fechou) continue
+    const fechou = p.para === K - 1 && q.nivel === K - 1
+    const atras = MODO === 'f' && Math.sin(Math.atan2((q.y - G.cy) / 0.38, q.x - G.cx)) < 0
+    g.fillStyle = q.perdeu ? `rgba(124,131,122,${Math.max(0, q.a) * 0.8})` : fechou ? L + (atras ? 0.55 : 1) + ')' : B + (atras ? 0.35 : 0.9) + ')'
+    const r = ORB ? (atras ? 1.7 : 2.4) : 2.1
+    if (QUAD) g.fillRect(q.x - r, q.y - r, r * 2, r * 2); else { g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill() }
+  }
+  // núcleo + valor
+  const rr = 3 + Math.sqrt(fech) * 3
+  const gl = g.createRadialGradient(centro[0], centro[1], 0, centro[0], centro[1], rr * 5); gl.addColorStop(0, L + '0.5)'); gl.addColorStop(1, L + '0)'); g.fillStyle = gl; g.beginPath(); g.arc(centro[0], centro[1], rr * 5, 0, 7); g.fill()
+  g.fillStyle = '#C6F135'; g.beginPath(); g.arc(centro[0], centro[1], rr, 0, 7); g.fill()
+  g.textAlign = 'center'; g.textBaseline = 'middle'
+  const vy = MODO === 'e' ? centro[1] + 58 : MODO === 'g' ? orbG(G, K - 1).y + 136 : ORB ? G.cy + raioD(G, 0) * 0.6 + 64 : G.cy + raioD(G, 0) + 52
+  g.fillStyle = '#EDEFEA'; g.font = `200 ${G.movel ? 32 : 44}px Geist`; g.fillText(`R$ ${Math.round(fech / N[K - 1] * VALOR).toLocaleString('pt-BR')}`, G.cx, vy)
+  g.fillStyle = '#7C837A'; g.font = '500 11px "Geist Mono"'; g.fillText(`POR MÊS · ${fech} ${fech === 1 ? 'CLIENTE FECHOU' : 'CLIENTES FECHARAM'}`, G.cx, vy + 30)
+  // etapas à esquerda (ou embaixo no celular)
+  g.textAlign = 'left'
+  ETAPAS.forEach(([nome, n], k) => {
+    const x = G.movel ? 18 + (k % 3) * ((W - 36) / 3) : 48, y = G.movel ? H - 120 + Math.floor(k / 3) * 46 : MODO === 'g' ? orbG(G, k).y : H * 0.2 + k * (H * 0.62 / (K - 1))
+    if (MODO === 'g' && !G.movel) { const o = orbG(G, k), span = (Math.ceil(n / 3) - 1) * 9 / 2; g.strokeStyle = B + '0.07)'; g.beginPath(); g.moveTo(x + 240, y); g.lineTo(G.cx - span - 18, y); g.stroke() }
+    g.fillStyle = k === K - 1 ? '#C6F135' : '#EDEFEA'; g.font = `300 ${G.movel ? 20 : 34}px Geist`; g.fillText(String(cont[k]), x, y)
+    g.fillStyle = '#7C837A'; g.font = `500 ${G.movel ? 9 : 10.5}px "Geist Mono"`
+    const sub = k ? `${Math.round(n / N[k - 1] * 100)}% · −${N[k - 1] - n}` : 'entraram'
+    if (G.movel) g.fillText(nome.split(' ')[0].toUpperCase() + ' ' + sub, x, y + 18)
+    else { g.fillText(nome.toUpperCase(), x + 72, y - 8); g.fillText(sub, x + 72, y + 10) }
+  })
+  g.fillStyle = '#EDEFEA'; g.font = '500 15px Geist'; g.fillText('Funil de vendas', G.movel ? 18 : 48, 34)
+  g.fillStyle = '#7C837A'; g.font = '400 13px Geist'; g.fillText(G.movel ? `últimos 12 meses · cada ${QUAD ? 'quadrado' : 'ponto'} é um lead` : `${NOME} · últimos 12 meses · cada ${QUAD ? 'quadrado' : 'ponto'} é um lead`, G.movel ? 18 : 48, 54)
+  if (!G.movel) { g.textAlign = 'right'; g.font = '500 11px "Geist Mono"'; g.fillText('CONVERSÃO', W - 40, 34); g.fillStyle = '#C6F135'; g.font = '300 30px Geist'; g.fillText('22%', W - 40, 64); g.fillStyle = '#7C837A'; g.font = '500 11px "Geist Mono"'; g.fillText('ATÉ FECHAR', W - 40, 98); g.fillStyle = '#EDEFEA'; g.font = '300 30px Geist'; g.fillText('19 dias', W - 40, 128); g.textAlign = 'left' }
+}
+window.passo = (dt) => { t += dt; if (t > DUR + 2.5) t = 0; desenha() }
+if (!location.search.includes('filmar')) { let u = performance.now(); const loop = (n) => { const dt = Math.min(0.05, (n - u) / 1000); u = n; window.passo(dt); requestAnimationFrame(loop) }; requestAnimationFrame(loop) }
+Promise.all([document.fonts.load('300 34px Geist'), document.fonts.load('500 11px "Geist Mono"')]).finally(() => { window.pronto = true })
+</script></body></html>
