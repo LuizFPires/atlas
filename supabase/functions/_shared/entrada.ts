@@ -13,6 +13,8 @@ export interface DepsEntrada extends Deps {
   gerarCodigoEntrada(email: string): Promise<string>
   /** Manda o código pelo e-mail do Atlas. */
   enviarCodigoEntrada(email: string, codigo: string, nome?: string): Promise<void>
+  /** Perfis no app (13/12/2026): representante e administrador também entram, mesmo sem licença de cliente. */
+  entraSemSerCliente?(email: string): Promise<boolean>
 }
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/
@@ -24,9 +26,14 @@ export async function pedirCodigoEntrada(d: DepsEntrada, emailBruto: string, ip 
     throw new ErroRegra('muitas_solicitacoes', 'Você pediu códigos demais. Espere uns 15 minutos e tente de novo.', 429)
   }
   const cliente = await d.store.clientePorEmail(email)
-  if (!cliente) return { ok: true }
-  const lic = await d.store.licencaDoCliente(cliente.id)
-  if (!lic || lic.status === 'cancelada') return { ok: true }
+  const lic = cliente ? await d.store.licencaDoCliente(cliente.id) : null
+  if (!cliente || !lic || lic.status === 'cancelada') {
+    // Representante ou administrador sem licença de cliente: também recebe (mesma resposta para todo e-mail).
+    if (!(await d.entraSemSerCliente?.(email))) return { ok: true }
+    if (!(await d.store.tentarEvento(`entrada:email:${email}`, MAX_EMISSOES, JANELA_LIMITE_MS, d.agora()))) return { ok: true }
+    await d.enviarCodigoEntrada(email, await d.gerarCodigoEntrada(email))
+    return { ok: true }
+  }
   if (!(await d.store.tentarEvento(`entrada:cliente:${cliente.id}`, MAX_EMISSOES, JANELA_LIMITE_MS, d.agora()))) return { ok: true }
   const codigo = await d.gerarCodigoEntrada(cliente.email_compra)
   await d.enviarCodigoEntrada(cliente.email_compra, codigo, cliente.nome_tratamento ?? undefined)

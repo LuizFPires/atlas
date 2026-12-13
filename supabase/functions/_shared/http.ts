@@ -36,6 +36,7 @@ import { cadastrar, corrigirEmailDaCompra, type DepsCadastro } from './cadastro.
 import { criarConviteTeste, entrarNoTeste, situacaoTestadores, verConviteTeste } from './lojas.ts'
 import { decidirPolitica, painelPolitica, pedirAnalise, registrarPolitica, situacaoPolitica } from './politica.ts'
 import { adicionarDominio, auditarDegustacao, configDegustacaoAdmin, confirmarDegustacao, listarDominios, removerDominio, type DepsDegustacao, estadoDegustacao, pedirDegustacao } from './degustacao.ts'
+import { entraSemSerCliente, perfisDoLogin, ROTAS_CONSULTA } from './perfis.ts'
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, cidadeDoPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
@@ -180,29 +181,39 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       if (!ctx.admin) return json({ erro: 'painel_indisponivel' }, 503)
       const jwtRep = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
       const o = (b ?? {}) as Record<string, unknown>
+      // Perfis no app (13/12/2026): o administrador vê "como" um representante, só para consulta.
+      let dRep = ctx.admin
+      if (o.como !== undefined) {
+        await adminLogado(ctx.admin, jwtRep)
+        if (!ROTAS_CONSULTA.has(rota)) return json({ erro: 'somente_consulta', mensagem: 'Aqui é só para consulta: quem muda é o próprio representante.' }, 403)
+        const alvo = (await ctx.admin.store.listarRepresentantes()).find((r) => r.id === String(o.como))
+        if (!alvo) return json({ erro: 'nao_encontrado', mensagem: 'Esse representante não existe mais.' }, 404)
+        dRep = { ...ctx.admin, autenticarPortal: async () => ({ auth_user_id: `consulta:${alvo.id}`, email: alvo.email }) }
+        if (rota === '/representante/eu') return json({ ...(await euRepresentante(dRep, jwtRep)), consulta: true })
+      }
       switch (rota) {
-        case '/representante/eu': return json(await euRepresentante(ctx.admin, jwtRep))
-        case '/representante/painel': return json(await painelRepresentante(ctx.admin, jwtRep))
+        case '/representante/eu': return json(await euRepresentante(dRep, jwtRep))
+        case '/representante/painel': return json(await painelRepresentante(dRep, jwtRep))
         // CRM do representante (M91 parte 2): tudo só de quem está logado.
         // M92: agenda do representante (só de quem está logado).
-        case '/representante/agenda': return json(await verAgenda(ctx.admin, jwtRep, { semana: o.semana, de: o.de, dias: o.dias }))
-        case '/representante/agenda/horarios': return json(await salvarHorarios(ctx.admin, jwtRep, { dias: o.dias, inicio: o.inicio, fim: o.fim, pausas: o.pausas }))
-        case '/representante/agenda/sala': return json(await salvarSala(ctx.admin, jwtRep, { sala: o.sala }))
-        case '/representante/agenda/disponivel': return json(await ficarDisponivel(ctx.admin, jwtRep, { ligado: o.ligado }))
-        case '/representante/agenda/travar': return json(await travar(ctx.admin, jwtRep, { de: o.de, ate: o.ate, das: o.das, ate_hora: o.ate_hora, conflitos: o.conflitos }))
-        case '/representante/agenda/destravar': return json(await destravar(ctx.admin, jwtRep, { id: o.id }))
-        case '/representante/agenda/conversa': return json(await verConversa(ctx.admin, jwtRep, { id: o.id }))
-        case '/representante/agenda/nao-consigo': return json(await naoConsigoAtender(ctx.admin, jwtRep, { id: o.id }))
-        case '/representante/agenda/trocar': return json(await trocarHorario(ctx.admin, jwtRep, { id: o.id, inicio: o.inicio }))
-        case '/representante/agenda/livres': return json(await meusLivres(ctx.admin, jwtRep))
-        case '/representante/crm': return json(await crmDoRepresentante(ctx.admin, jwtRep))
-        case '/representante/crm/contato/salvar': return json(await salvarContato(ctx.admin, jwtRep, o))
-        case '/representante/crm/contato/apagar': return json(await apagarContato(ctx.admin, jwtRep, { id: o.id }))
-        case '/representante/crm/contato/historico': return json(await historicoDoContato(ctx.admin, jwtRep, { id: o.id }))
-        case '/representante/crm/atividade/criar': return json(await criarAtividade(ctx.admin, jwtRep, { contato_id: o.contato_id, tipo: o.tipo, descricao: o.descricao, ocorreu_em: o.ocorreu_em }))
-        case '/representante/crm/negocio/salvar': return json(await salvarNegocio(ctx.admin, jwtRep, o))
-        case '/representante/crm/negocio/mover': return json(await moverNegocio(ctx.admin, jwtRep, { id: o.id, etapa: o.etapa, posicao: o.posicao }))
-        case '/representante/crm/negocio/apagar': return json(await apagarNegocio(ctx.admin, jwtRep, { id: o.id }))
+        case '/representante/agenda': return json(await verAgenda(dRep, jwtRep, { semana: o.semana, de: o.de, dias: o.dias }))
+        case '/representante/agenda/horarios': return json(await salvarHorarios(dRep, jwtRep, { dias: o.dias, inicio: o.inicio, fim: o.fim, pausas: o.pausas }))
+        case '/representante/agenda/sala': return json(await salvarSala(dRep, jwtRep, { sala: o.sala }))
+        case '/representante/agenda/disponivel': return json(await ficarDisponivel(dRep, jwtRep, { ligado: o.ligado }))
+        case '/representante/agenda/travar': return json(await travar(dRep, jwtRep, { de: o.de, ate: o.ate, das: o.das, ate_hora: o.ate_hora, conflitos: o.conflitos }))
+        case '/representante/agenda/destravar': return json(await destravar(dRep, jwtRep, { id: o.id }))
+        case '/representante/agenda/conversa': return json(await verConversa(dRep, jwtRep, { id: o.id }))
+        case '/representante/agenda/nao-consigo': return json(await naoConsigoAtender(dRep, jwtRep, { id: o.id }))
+        case '/representante/agenda/trocar': return json(await trocarHorario(dRep, jwtRep, { id: o.id, inicio: o.inicio }))
+        case '/representante/agenda/livres': return json(await meusLivres(dRep, jwtRep))
+        case '/representante/crm': return json(await crmDoRepresentante(dRep, jwtRep))
+        case '/representante/crm/contato/salvar': return json(await salvarContato(dRep, jwtRep, o))
+        case '/representante/crm/contato/apagar': return json(await apagarContato(dRep, jwtRep, { id: o.id }))
+        case '/representante/crm/contato/historico': return json(await historicoDoContato(dRep, jwtRep, { id: o.id }))
+        case '/representante/crm/atividade/criar': return json(await criarAtividade(dRep, jwtRep, { contato_id: o.contato_id, tipo: o.tipo, descricao: o.descricao, ocorreu_em: o.ocorreu_em }))
+        case '/representante/crm/negocio/salvar': return json(await salvarNegocio(dRep, jwtRep, o))
+        case '/representante/crm/negocio/mover': return json(await moverNegocio(dRep, jwtRep, { id: o.id, etapa: o.etapa, posicao: o.posicao }))
+        case '/representante/crm/negocio/apagar': return json(await apagarNegocio(dRep, jwtRep, { id: o.id }))
       }
       return json({ erro: 'nao_encontrado' }, 404)
     }
@@ -288,8 +299,10 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/portal/entrar/codigo': {
           const p = ctx.portal as Partial<DepsEntrada>
           if (!p.gerarCodigoEntrada || !p.enviarCodigoEntrada) return json({ erro: 'portal_indisponivel' }, 503)
-          return json(await pedirCodigoEntrada(ctx.portal as unknown as DepsEntrada, s('email'), ipDe(req)))
+          return json(await pedirCodigoEntrada({ ...(ctx.portal as unknown as DepsEntrada), entraSemSerCliente: (e: string) => entraSemSerCliente(ctx.admin, e) }, s('email'), ipDe(req)))
         }
+        case '/portal/perfis':
+          return json(await perfisDoLogin(ctx.portal, ctx.admin, jwt), 200, { 'Cache-Control': 'no-store' })
         case '/portal/eu':
           return json(await eu(ctx.portal, jwt))
         case '/portal/cidade':

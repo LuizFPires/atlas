@@ -1,3 +1,4 @@
+import { criarPerfisFixture, criarPerfisPortal } from './web/perfis-pontes'
 import { codigoDoRepresentante, guardarCodigoDaBusca, guardarLinkDoRepresentante } from './web/representante-link'
 import { VerPrototipo } from './web/VerPrototipo'
 import { ConviteTeste } from './web/ConviteTeste'
@@ -54,8 +55,12 @@ const statusObras = modoFixture() ? criarStatusObrasFixture() : criarStatusObras
 
 // M33: o aplicativo do dono no celular (PWA) fica em "/app": o projeto e a obra, com o notebook do escritório trabalhando.
 const apiCelular = modoFixture() ? criarApiCelularFixture() : criarApiCelularPortal(portalApi)
+// Perfis no app (Luiz, 13/12/2026): cliente, representante e administrador no mesmo login. Na demonstração, ?perfis=1 liga os três.
+const perfisDoApp = modoFixture()
+  ? (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('perfis') ? criarPerfisFixture({ cliente: true, representante: false, admin: true, consulta_representante: true }) : undefined)
+  : criarPerfisPortal(portalApi)
 function Aplicativo() {
-  return <AppCelular api={apiCelular} faceId={modoFixture() ? undefined : faceIdCelular} />
+  return <AppCelular api={apiCelular} faceId={modoFixture() ? undefined : faceIdCelular} perfis={perfisDoApp} />
 }
 
 function PaginaVendas({ idioma = 'pt' }: { idioma?: Idioma }) {

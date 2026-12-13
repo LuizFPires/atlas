@@ -196,14 +196,18 @@ export function linkDeRecuperacaoComErro(hash: string): boolean {
 const ler = () => { try { return sessionStorage.getItem(CHAVE_SESSAO_ADMIN) ?? '' } catch { return '' } }
 const guardar = (t: string) => { try { if (t) sessionStorage.setItem(CHAVE_SESSAO_ADMIN, t); else sessionStorage.removeItem(CHAVE_SESSAO_ADMIN) } catch { /* vale só nesta carga */ } }
 
-export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: typeof fetch = fetch): AdminApi {
-  let token = ler()
+/** Dentro do aplicativo (perfis, 13/12/2026): as chamadas vão pelo login do app (`via`); sem login próprio. */
+export interface PeloApp { via: <T extends object>(rota: string, corpo?: object) => Promise<Resp<T>>; como?: string }
+
+export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: typeof fetch = fetch, peloApp?: PeloApp): AdminApi {
+  let token = peloApp ? 'app' : ler()
   const auth = async (caminho: string, corpo: object) => {
     const r = await f(`${cfg!.authUrl}${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: cfg!.anonKey }, body: JSON.stringify(corpo) })
     return { r, d: (await r.json().catch(() => ({}))) as Record<string, unknown> }
   }
   /** POST autenticado. 401/403 derrubam a sessão local: quem não é admin não fica com token guardado. */
   const servidor = async <T extends object>(rota: string, corpo: object = {}): Promise<Resp<T>> => {
+    if (peloApp) return peloApp.via<T>(rota, peloApp.como ? { ...corpo, como: peloApp.como } : corpo)
     if (!cfg || !token) return { ok: false, mensagem: MSG_OFF }
     try {
       const r = await f(`${cfg.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(corpo) })
