@@ -4,6 +4,7 @@
 import { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO } from './admin-api'
 import { configPortal, type ConfigPortal } from './portal-api'
 import type { Atividade, Contato, EtapaNegocio, Negocio, SituacaoContato, TipoAtividade } from './representante-crm'
+import type { AgendaRep, ConversaRep, DetalheConversa, HorarioLivre, HorariosRep, PedidoTrava, RespostaTrava } from './representante-agenda'
 import { semMensagem } from './sem-mensagem'
 
 export { linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha, MSG_LINK_VENCIDO }
@@ -37,6 +38,16 @@ export interface RepresentanteApi {
   /** Arrastar e soltar (ou "Mover"): só a etapa e a posição do cartão. */
   moverNegocio(id: string, etapa: EtapaNegocio, posicao: number): Promise<Resp<{ negocio: Negocio }>>
   apagarNegocio(id: string): Promise<Resp>
+  // ── Agenda (M92): só de quem está logado. ──
+  agenda(semana?: string): Promise<Resp<AgendaRep>>
+  salvarHorarios(h: HorariosRep): Promise<Resp<{ horarios: HorariosRep }>>
+  disponivel(ligado: boolean): Promise<Resp<{ disponivel_ate: string | null }>>
+  travar(p: PedidoTrava): Promise<Resp<RespostaTrava>>
+  destravar(id: string): Promise<Resp>
+  conversa(id: string): Promise<Resp<DetalheConversa>>
+  naoConsigo(id: string): Promise<Resp<{ para: string | null }>>
+  trocarHorario(id: string, inicio: string): Promise<Resp<{ conversa: ConversaRep }>>
+  livres(): Promise<Resp<{ livres: HorarioLivre[] }>>
   sair(): void
 }
 export interface DadosContato { id?: string; nome: string; email?: string; telefone?: string; empresa?: string; cargo?: string; cidade?: string; uf?: string; situacao?: SituacaoContato }
@@ -137,6 +148,20 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
     salvarNegocio: (n) => servidor<{ negocio: Negocio }>('/representante/crm/negocio/salvar', n),
     moverNegocio: (id, etapa, posicao) => servidor<{ negocio: Negocio }>('/representante/crm/negocio/mover', { id, etapa, posicao }),
     apagarNegocio: (id) => servidor('/representante/crm/negocio/apagar', { id }),
+    async agenda(semana) {
+      const r = await servidor<Partial<AgendaRep>>('/representante/agenda', semana ? { semana } : {})
+      if (!r.ok) return r
+      if (!r.horarios || !r.semana || !Array.isArray(r.proximas) || !Array.isArray(r.travas)) return { ok: false, mensagem: 'A sua agenda ainda está sendo ligada no servidor. Tente de novo em alguns minutos.' }
+      return r as Resp<AgendaRep>
+    },
+    salvarHorarios: (h) => servidor<{ horarios: HorariosRep }>('/representante/agenda/horarios', h),
+    disponivel: (ligado) => servidor<{ disponivel_ate: string | null }>('/representante/agenda/disponivel', { ligado }),
+    travar: (p) => servidor<RespostaTrava>('/representante/agenda/travar', p) as Promise<Resp<RespostaTrava>>,
+    destravar: (id) => servidor('/representante/agenda/destravar', { id }),
+    conversa: (id) => servidor<DetalheConversa>('/representante/agenda/conversa', { id }),
+    naoConsigo: (id) => servidor<{ para: string | null }>('/representante/agenda/nao-consigo', { id }),
+    trocarHorario: (id, inicio) => servidor<{ conversa: ConversaRep }>('/representante/agenda/trocar', { id, inicio }),
+    livres: () => servidor<{ livres: HorarioLivre[] }>('/representante/agenda/livres'),
     sair() { token = ''; guardar('') },
   }
 }
