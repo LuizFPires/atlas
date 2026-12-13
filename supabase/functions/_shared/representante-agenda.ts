@@ -20,6 +20,8 @@ export const DURACAO_MS = HORA
 export const DISPONIVEL_MS = 2 * HORA
 /** Conversa nova só a partir de 1 hora depois de agora (o representante precisa ver e se preparar). */
 export const ANTECEDENCIA_MS = HORA
+/** Luiz, 13/12/2026: até 3 pessoas por horário, juntas numa chamada de vídeo do representante. */
+export const CAPACIDADE = 3
 export const HORARIOS_PADRAO: HorariosRep = { dias: [1, 2, 3, 4, 5], inicio: '09:00', fim: '17:00' }
 const MAX_TRAVA_DIAS = 120
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
@@ -57,7 +59,9 @@ export function slotsDoDia(h: HorariosRep, dia: string): Date[] {
 
 const choca = (ini: Date, fim: Date, a: Date, b: Date) => ini < b && a < fim
 const travado = (ini: Date, travas: TravaRep[]) => travas.find((t) => choca(ini, new Date(ini.getTime() + DURACAO_MS), t.inicio, t.fim)) ?? null
-const conversaNo = (ini: Date, cs: ConversaMarcada[]) => cs.find((c) => c.situacao === 'marcada' && choca(ini, new Date(ini.getTime() + DURACAO_MS), c.inicio, c.fim)) ?? null
+const noHorario = (ini: Date, cs: ConversaMarcada[]) => cs.filter((c) => c.situacao === 'marcada' && choca(ini, new Date(ini.getTime() + DURACAO_MS), c.inicio, c.fim))
+/** O horário está cheio (3 pessoas marcadas). */
+const lotado = (ini: Date, cs: ConversaMarcada[]) => noHorario(ini, cs).length >= CAPACIDADE
 
 /** Horários livres de um representante entre dois dias (inclusive), a partir de agora + antecedência. */
 export function livresDoRep(r: Representante, de: string, ate: string, travas: TravaRep[], conversas: ConversaMarcada[], agora: Date): Date[] {
@@ -66,13 +70,13 @@ export function livresDoRep(r: Representante, de: string, ate: string, travas: T
   const minhas = conversas.filter((c) => c.representante_id === r.id)
   const fora: Date[] = []
   for (let dia = de; dia <= ate; dia = somarDias(dia, 1)) {
-    for (const s of slotsDoDia(h, dia)) if (s.getTime() >= limite && !travado(s, travas) && !conversaNo(s, minhas)) fora.push(s)
+    for (const s of slotsDoDia(h, dia)) if (s.getTime() >= limite && !travado(s, travas) && !lotado(s, minhas)) fora.push(s)
   }
   return fora
 }
 
-/** Recebe conversa pelo site: ativo, convite aceito. */
-export const atende = (r: Representante) => r.situacao === 'ativo' && !r.convite_pendente
+/** Recebe conversa pelo site: ativo, convite aceito e com a sala de vídeo salva. */
+export const atende = (r: Representante) => r.situacao === 'ativo' && !r.convite_pendente && !!r.sala_video
 
 /**
  * O próximo da vez para um horário: entre quem atende e está livre nele, quem recebeu conversa há mais tempo (ou nunca).
@@ -87,7 +91,7 @@ export async function proximoDaVez(d: Pick<DepsAgenda, 'store' | 'agora'>, inici
     const h = r.horarios ?? HORARIOS_PADRAO
     if (!slotsDoDia(h, dia).some((s) => s.getTime() === inicio.getTime())) continue
     const travas = await d.store.travasDoRep(r.id)
-    if (travado(inicio, travas) || conversaNo(inicio, conversas.filter((c) => c.representante_id === r.id))) continue
+    if (travado(inicio, travas) || lotado(inicio, conversas.filter((c) => c.representante_id === r.id))) continue
     livres.push(r)
   }
   livres.sort((a, b) => (a.ultima_conversa_em?.getTime() ?? 0) - (b.ultima_conversa_em?.getTime() ?? 0) || a.criado_em.getTime() - b.criado_em.getTime())
@@ -155,10 +159,10 @@ export async function verAgenda(d: DepsAgenda, jwt: string, p: { semana?: unknow
     const inicios = new Set([...slots.map((s) => s.getTime()), ...cs.map((c) => c.inicio.getTime())])
     const itens = [...inicios].sort((a, b) => a - b).map((t) => {
       const ini = new Date(t)
-      const c = conversaNo(ini, cs)
+      const juntas = noHorario(ini, cs).filter((c) => c.inicio.getTime() === t)
       const tr = travado(ini, todasTravas)
-      return c && c.inicio.getTime() === t
-        ? { inicio: ini.toISOString(), hora: horaDe(ini), tipo: 'marcada' as const, nome: c.nome, conversa_id: c.id }
+      return juntas.length
+        ? { inicio: ini.toISOString(), hora: horaDe(ini), tipo: 'marcada' as const, nome: juntas[0].nome, conversa_id: juntas[0].id, pessoas: juntas.length, vagas: CAPACIDADE }
         : { inicio: ini.toISOString(), hora: horaDe(ini), tipo: tr ? ('travado' as const) : ini.getTime() < agora.getTime() ? ('passou' as const) : ('livre' as const) }
     })
     const diaInteiro = slots.length > 0 && slots.every((s) => travado(s, todasTravas))
@@ -167,6 +171,8 @@ export async function verAgenda(d: DepsAgenda, jwt: string, p: { semana?: unknow
   const ligado = !!r.disponivel_ate && r.disponivel_ate > agora
   return {
     horarios: h,
+    sala_video: r.sala_video ?? null,
+    capacidade: CAPACIDADE,
     disponivel_ate: ligado ? r.disponivel_ate!.toISOString() : null,
     tem_whatsapp: !!r.telefone,
     semana: { de: segunda, ate: somarDias(segunda, 6), dias },
@@ -187,6 +193,17 @@ export async function salvarHorarios(d: DepsAgenda, jwt: string, p: { dias?: unk
   const horarios: HorariosRep = { dias, inicio, fim }
   await d.store.atualizarRepresentante(r.id, { horarios })
   return { horarios }
+}
+
+const SALA_RE = /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s<>"']*)?$/i
+/** A sala de vídeo fixa do representante (Google Meet, Zoom, Teams…). Só link https; vazio apaga (e ele deixa de receber pelo site). */
+export async function salvarSala(d: DepsAgenda, jwt: string, p: { sala?: unknown }) {
+  const r = await representanteLogado(d, jwt)
+  podeEscrever(r)
+  const sala = typeof p.sala === 'string' ? p.sala.trim() : ''
+  if (sala && (sala.length > 300 || !SALA_RE.test(sala))) throw new ErroRegra('sala_invalida', 'Cole o link da sua sala de vídeo, começando com https:// (por exemplo, https://meet.google.com/abc-defg-hij).')
+  await d.store.atualizarRepresentante(r.id, { sala_video: sala || null })
+  return { sala_video: sala || null }
 }
 
 /** "Estou disponível agora": liga por 2 horas (desliga sozinho) ou desliga na hora. */
@@ -254,10 +271,13 @@ export async function verConversa(d: DepsAgenda, jwt: string, p: { id?: unknown 
   const c = await minhaConversa(d, r, p.id)
   const primeiro = c.nome.split(' ')[0]
   const link = `https://atlas-ia.app.br/r/${r.codigo}`
+  const juntas = (await d.store.conversasEntre(c.inicio, new Date(c.inicio.getTime() + 1))).filter((x) => x.id !== c.id && x.representante_id === r.id && x.situacao === 'marcada')
   return {
     conversa: conversaParaFora(c),
+    no_mesmo_horario: juntas.map(conversaParaFora),
+    sala_video: r.sala_video ?? null,
     link_venda: link,
-    mensagem_whatsapp: `Oi, ${primeiro}! Aqui é ${r.nome.split(' ')[0]}, do Atlas. Combinamos de conversar ${DIAS_SEMANA[semanaDia(diaDe(c.inicio))].toLowerCase()}, às ${horaDe(c.inicio)}. Quando quiser assinar, use o meu link: ${link}`,
+    mensagem_whatsapp: `Oi, ${primeiro}! Aqui é ${r.nome.split(' ')[0]}, do Atlas. Combinamos de conversar ${DIAS_SEMANA[semanaDia(diaDe(c.inicio))].toLowerCase()}, às ${horaDe(c.inicio)}${r.sala_video ? `, por vídeo: ${r.sala_video}` : ''}. Quando quiser assinar, use o meu link: ${link}`,
     mensagem_link: `Oi, ${primeiro}! Este é o meu link do Atlas. Assinando por ele, eu continuo te acompanhando: ${link}`,
   }
 }
@@ -297,4 +317,4 @@ export async function meusLivres(d: DepsAgenda, jwt: string) {
   return { livres: livresDoRep(r, de, ate, await d.store.travasDoRep(r.id), cs, agora).map((s) => ({ inicio: s.toISOString(), dia: diaDe(s), semana_dia: DIAS_SEMANA[semanaDia(diaDe(s))], hora: horaDe(s) })) }
 }
 
-export const _interno = { texto, somarDias }
+export const _interno = { texto, somarDias, noHorario, lotado, travado, conversaParaFora, tirarDoQuadro, DIAS_SEMANA, semanaDia }

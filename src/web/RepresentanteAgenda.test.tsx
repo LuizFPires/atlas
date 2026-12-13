@@ -114,3 +114,39 @@ describe('agenda do representante', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(`Horário trocado para ${rotulo}. A Juliana recebe um aviso por e-mail.`)
   })
 })
+
+// Luiz, 13/12/2026: até 3 pessoas por horário, juntas numa chamada de vídeo do representante.
+describe('agenda: sala de vídeo e até 3 pessoas por horário', () => {
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
+  const entrar = async () => {
+    render(<TemaProvider><Representante api={criarRepresentanteFixture()} /></TemaProvider>)
+    await userEvent.type(await screen.findByLabelText('Seu e-mail'), 'marina@exemplo.com.br')
+    await userEvent.type(screen.getByLabelText('Senha'), 'senha-de-teste')
+    await userEvent.click(screen.getByRole('button', { name: /^Entrar/ }))
+    await screen.findByRole('heading', { name: /Olá, Marina/ })
+    await userEvent.click(screen.getByRole('link', { name: 'Agenda' }))
+    await screen.findByRole('heading', { name: 'A sua agenda de conversas' })
+  }
+  it('sem sala salva: aviso em destaque; salvando em "Meus horários", o aviso some', async () => {
+    await entrar()
+    const aviso = screen.getByRole('region', { name: 'Falta a sua sala de vídeo' })
+    expect(aviso).toHaveTextContent('Sem ela, o site não marca conversas com você.')
+    await userEvent.click(within(aviso).getByRole('button', { name: 'Salvar a minha sala' }))
+    await screen.findByRole('heading', { name: 'Meus horários' })
+    await userEvent.type(screen.getByLabelText('Link da sua sala de vídeo'), 'https://meet.google.com/abc-defg-hij')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar meus horários' }))
+    await screen.findByRole('heading', { name: 'A sua agenda de conversas' })
+    expect(screen.queryByRole('region', { name: 'Falta a sua sala de vídeo' })).toBeNull()
+  })
+  it('o horário com 2 pessoas mostra "Juliana +1 (2 de 3)"', async () => {
+    await entrar()
+    expect(within(screen.getByRole('region', { name: 'Esta semana' })).getByText('15h00 · Juliana +1 (2 de 3)')).toBeInTheDocument()
+  })
+  it('a conversa mostra quem mais está no horário e o botão de entrar na sala', async () => {
+    await entrar()
+    await userEvent.click(within(screen.getByRole('region', { name: 'Próximas conversas' })).getByRole('button', { name: /Juliana Reis/ }))
+    const juntos = await screen.findByRole('region', { name: 'Também nesta chamada' })
+    expect(juntos).toHaveTextContent('Renata Lopes')
+    expect(screen.getByText(/Até 3 pessoas na mesma chamada de vídeo/)).toBeInTheDocument()
+  })
+})

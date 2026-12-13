@@ -8,9 +8,9 @@ Regras curtas que valem em todo turno. O detalhe mora em PRD.md (o quê/por quê
 - Não altere o formato do PLAN.md: o painel do canteiro lê peso/spec/tela para calcular o progresso.
 
 ## Produto
-- Atlas transforma a linha de produção do Claude Code num produto para leigo, vendido no Brasil. Público: dono de pequeno negócio que não programa.
+- Atlas transforma a linha de produção do Claude Code num produto para leigo, vendido no Brasil e fora dele (português e inglês). Público: dono de pequeno negócio que não programa.
 - São 5 partes: kit (plugin), app Windows, servidor de licenças, web do Luiz, instalador.
-- Idioma: sempre português do Brasil. Tom: "amigo na mesa de um restaurante"; explique como para alguém de 5 anos. Nunca prometa atendimento humano — todo suporte é a Ajuda do Atlas.
+- Idioma: português do Brasil E inglês — o Atlas é internacional (Luiz, 13/12/2026): tudo o que existe em português tem também a versão em inglês (telas, e-mails, site, painéis), e horários aparecem no fuso de quem vê. Tom: "amigo na mesa de um restaurante"; explique como para alguém de 5 anos. Nunca prometa atendimento humano — todo suporte é a Ajuda do Atlas.
 - "Tudo pode ser falado": microfone em toda entrada de texto, com transcrição editável.
 - Tudo que faz a obra andar também pelo celular (Luiz, 28/11/2026): o dono longe do notebook destrava, aprova, decide, liga contas, coloca no ar e pede mudança pelo app. Toda ação nova do computador (canal em app/main.cjs) entra classificada em src/app/celular-cobertura.ts; o que ficar só no computador vira exceção com motivo e nota no PLAN. O teste celular-cobertura.test.ts reprova o que faltar. Nunca escreva "abra o notebook" como solução numa tela do celular.
 

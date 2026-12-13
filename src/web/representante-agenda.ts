@@ -1,13 +1,13 @@
 // M92 — Agenda do representante: os tipos que o servidor devolve e as contas simples da tela.
 export interface HorariosRep { dias: number[]; inicio: string; fim: string }
 export type TipoItemAgenda = 'livre' | 'marcada' | 'travado' | 'passou'
-export interface ItemAgenda { inicio: string; hora: string; tipo: TipoItemAgenda; nome?: string; conversa_id?: string }
+export interface ItemAgenda { inicio: string; hora: string; tipo: TipoItemAgenda; nome?: string; conversa_id?: string; pessoas?: number; vagas?: number }
 export interface DiaAgenda { dia: string; semana_dia: string; atende: boolean; dia_inteiro_travado: boolean; itens: ItemAgenda[] }
 export interface ResumoConversa { negocio?: string; quer?: string; hoje?: string; quem_usa?: string; nao_pode_faltar?: string }
 export interface ConversaRep { id: string; inicio: string; dia: string; hora: string; semana_dia: string; nome: string; email: string; whatsapp: string; cidade: string | null; uf: string | null; resumo: ResumoConversa | null; negocio_id: string | null }
 export interface TravaRep { id: string; inicio: string; fim: string; de: string; ate: string; das: string; ate_hora: string }
-export interface AgendaRep { horarios: HorariosRep; disponivel_ate: string | null; tem_whatsapp: boolean; semana: { de: string; ate: string; dias: DiaAgenda[] }; proximas: ConversaRep[]; travas: TravaRep[] }
-export interface DetalheConversa { conversa: ConversaRep; link_venda: string; mensagem_whatsapp: string; mensagem_link: string }
+export interface AgendaRep { horarios: HorariosRep; sala_video?: string | null; capacidade?: number; disponivel_ate: string | null; tem_whatsapp: boolean; semana: { de: string; ate: string; dias: DiaAgenda[] }; proximas: ConversaRep[]; travas: TravaRep[] }
+export interface DetalheConversa { conversa: ConversaRep; no_mesmo_horario?: ConversaRep[]; sala_video?: string | null; link_venda: string; mensagem_whatsapp: string; mensagem_link: string }
 export interface HorarioLivre { inicio: string; dia: string; semana_dia: string; hora: string }
 export interface PedidoTrava { de: string; ate?: string; das?: string; ate_hora?: string; conflitos?: 'manter' | 'passar' }
 export type RespostaTrava = { precisa_decidir: true; conversas: ConversaRep[] } | { precisa_decidir?: undefined; trava: TravaRep; mantidas: number; passadas: Array<{ id: string; para: string | null }> }

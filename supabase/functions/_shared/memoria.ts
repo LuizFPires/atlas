@@ -518,6 +518,7 @@ export class StoreMemoria implements Store {
   }
   async conversasEntre(de: Date, ate: Date) { return this.conversas.filter((c) => c.inicio >= de && c.inicio < ate).sort((a, b) => a.inicio.getTime() - b.inicio.getTime()).map((c) => ({ ...c, resumo: c.resumo ? { ...c.resumo } : null })) }
   async conversaPorId(id: string) { const c = this.conversas.find((x) => x.id === id); return c ? { ...c, resumo: c.resumo ? { ...c.resumo } : null } : null }
+  async conversaPorToken(h: string) { const c = this.conversas.find((x) => x.token_hash === h); return c ? { ...c, resumo: c.resumo ? { ...c.resumo } : null } : null }
   async criarConversa(c: Omit<ConversaMarcada, 'id'>) { const n = { ...c, id: this.id() }; this.conversas.push(n); return { ...n } }
   async atualizarConversa(id: string, set: Partial<ConversaMarcada>) {
     const c = this.conversas.find((x) => x.id === id)

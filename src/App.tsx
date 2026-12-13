@@ -18,6 +18,7 @@ import { Admin } from './web/Admin'
 import { ConfirmarDegustacao } from './web/Degustacao'
 import { Instalar } from './web/Instalar'
 import { CompraPeloApp } from './web/CompraPeloApp'
+import { GerenciarConversa } from './web/GerenciarConversa'
 import { Representante } from './web/Representante'
 import { criarRepresentanteApi, linkDeRecuperacaoComErro, pediuSenhaHaPouco, tokenDeRecuperacao } from './web/representante-api'
 import { criarRepresentanteFixture } from './web/representante-fixture'
@@ -64,7 +65,7 @@ function PaginaVendas({ idioma = 'pt' }: { idioma?: Idioma }) {
   // M31: a página em inglês (/en ou o domínio de fora) declara o idioma para o navegador e para o Google.
   useEffect(() => { document.documentElement.lang = idioma === 'en' ? 'en-US' : 'pt-BR' }, [idioma])
   // Chegou pelo link do representante (ou por /#preco): abre já nos planos, sem o clique em "Quero o meu".
-  useEffect(() => { if (window.location.hash === '#preco') document.getElementById('preco')?.scrollIntoView?.({ block: 'start' }) }, [])
+  useEffect(() => { if (['#preco', '#conversar'].includes(window.location.hash)) document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.({ block: 'start' }) }, [])
   return (
     <>
       <Vendas idioma={idioma} onComprar={() => document.getElementById('preco')?.scrollIntoView({ behavior: 'smooth' })} onAssinar={(plano, ciclo) => { setEscolha({ plano, ciclo }); setComprando(true) }} />
@@ -120,6 +121,7 @@ export default function App() {
   // Painel do administrador: o link existe para todos, mas só o servidor decide quem entra (JWT + allowlist).
   if (caminho === '/admin') return <Admin api={adminApi} />
   // Painel do representante (M91): entra com e-mail e senha; quem é representante o servidor decide.
+  if (caminho === '/conversa') return <GerenciarConversa />
   if (caminho === '/representante') return <Representante api={representanteApi} />
   // Demonstração do app-modelo da barbearia (M32 d1): só em modo fixture (desenvolvimento ou VITE_FIXTURE=1). Em produção a rota não existe.
   if (caminho === '/modelo/barbearia' && modoFixture()) return <Suspense fallback={null}><AppBarbearia /></Suspense>

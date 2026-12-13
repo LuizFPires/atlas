@@ -24,7 +24,7 @@ async function montar() {
   const nomes: Record<string, string> = { marina: 'Marina Duarte', caio: 'Caio Figueiredo', bia: 'Bia Lima' }
   for (const k of Object.keys(J)) await post('/admin/representantes/criar', { nome: nomes[k], email: `${k}@exemplo.com.br`, codigo: k, telefone: '31999990000' }, JWT_LUIZ)
   // Convite aceito; Marina entrou primeiro no programa.
-  m.store.representantes.forEach((r, i) => Object.assign(r, { convite_pendente: false, criado_em: new Date(AGORA.getTime() - (10 - i) * 86_400_000) }))
+  m.store.representantes.forEach((r, i) => Object.assign(r, { convite_pendente: false, sala_video: `https://meet.google.com/sala-${r.codigo}`, criado_em: new Date(AGORA.getTime() - (10 - i) * 86_400_000) }))
   const rep = (k: string) => m.store.representantes.find((r) => r.codigo === k)!
   const conversa = async (k: string, inicio: string, nome = 'Juliana Reis') => {
     const c = await m.store.criarConversa({ representante_id: null, inicio: new Date(inicio), fim: new Date(new Date(inicio).getTime() + 3600_000), nome, email: 'ju@x.com', whatsapp: '31900000000', cidade: 'Belo Horizonte', uf: 'MG', resumo: { negocio: 'loja de roupas', quer: 'estoque' }, situacao: 'marcada', contato_id: null, negocio_id: null, criado_em: agora })
@@ -43,9 +43,10 @@ describe('horários de atendimento (regras fixas)', () => {
     expect(segundaDa(new Date('2026-12-20T02:00:00Z'))).toBe('2026-12-14') // sábado 19/12, 23h em Brasília
     expect(meiaNoite('2026-12-14').toISOString()).toBe('2026-12-14T03:00:00.000Z')
   })
-  it('livre = dentro do horário, a partir de 1 hora depois de agora, sem trava e sem conversa marcada', async () => {
+  it('livre = dentro do horário, a partir de 1 hora depois de agora, sem trava e com vaga (até 3 pessoas por horário)', async () => {
     const { rep, m, conversa } = await montar()
-    await conversa('marina', '2026-12-14T14:00:00Z')
+    for (const n of ['Ana', 'Bruno', 'Carla']) await conversa('marina', '2026-12-14T14:00:00Z', n)
+    await conversa('marina', '2026-12-14T15:00:00Z', 'Davi') // 1 de 3: continua livre
     await m.store.criarTravaRep({ representante_id: rep('marina').id, inicio: new Date('2026-12-14T17:00:00Z'), fim: new Date('2026-12-14T19:00:00Z'), criado_em: AGORA })
     const livres = livresDoRep(rep('marina'), '2026-12-14', '2026-12-14', await m.store.travasDoRep(rep('marina').id), m.store.conversas, new Date('2026-12-14T12:30:00Z'))
     expect(livres.map((x) => x.toISOString().slice(11, 16))).toEqual(['15:00', '16:00', '19:00'])
@@ -169,7 +170,7 @@ describe('a conversa marcada', () => {
   it('"Trocar o horário": só para um horário livre dela; o prazo do cartão acompanha e o cliente é avisado', async () => {
     const { post, conversa, m, rep, avisos } = await montar()
     const c = await conversa('marina', '2026-12-15T13:00:00Z')
-    await conversa('marina', '2026-12-16T13:00:00Z', 'Paulo Mendes')
+    for (const n of ['Paulo Mendes', 'Rita Lopes', 'Davi Melo']) await conversa('marina', '2026-12-16T13:00:00Z', n)
     expect((await post('/representante/agenda/trocar', { id: c.id, inicio: '2026-12-16T13:00:00.000Z' })).erro).toBe('horario_ocupado')
     expect((await post('/representante/agenda/trocar', { id: c.id, inicio: '2026-12-19T13:00:00.000Z' })).erro).toBe('horario_ocupado') // sábado
     const t = await post('/representante/agenda/trocar', { id: c.id, inicio: '2026-12-17T17:00:00.000Z' })
@@ -178,6 +179,41 @@ describe('a conversa marcada', () => {
     expect(avisos.at(-1)).toEqual({ tipo: 'trocou', nome: 'Juliana Reis', para: 'Marina Duarte' })
     const livres = await post('/representante/agenda/livres')
     expect(livres.livres[0]).toMatchObject({ dia: '2026-12-14', hora: '9h00' })
+  })
+})
+
+describe('até 3 pessoas por horário, numa sala de vídeo (Luiz, 13/12/2026)', () => {
+  it('a agenda mostra quantas pessoas estão no horário; a conversa mostra as outras do mesmo horário e a sala', async () => {
+    const { post, conversa } = await montar()
+    const c = await conversa('marina', '2026-12-14T18:00:00Z', 'Juliana Reis')
+    await conversa('marina', '2026-12-14T18:00:00Z', 'Paulo Mendes')
+    const item = (await post('/representante/agenda')).semana.dias[0].itens.find((i: { hora: string }) => i.hora === '15h00')
+    expect(item).toMatchObject({ tipo: 'marcada', nome: 'Juliana Reis', pessoas: 2, vagas: 3 })
+    const v = await post('/representante/agenda/conversa', { id: c.id })
+    expect(v.no_mesmo_horario.map((x: { nome: string }) => x.nome)).toEqual(['Paulo Mendes'])
+    expect(v.sala_video).toBe('https://meet.google.com/sala-marina')
+    expect(v.mensagem_whatsapp).toContain('por vídeo: https://meet.google.com/sala-marina')
+  })
+  it('"Minha sala de vídeo": só link https; vazio apaga; sem sala, não entra na fila do site', async () => {
+    const { post, admin, rep } = await montar()
+    expect((await post('/representante/agenda/sala', { sala: 'meet.google.com/x' })).erro).toBe('sala_invalida')
+    expect((await post('/representante/agenda/sala', { sala: 'javascript:alert(1)' })).erro).toBe('sala_invalida')
+    expect((await post('/representante/agenda/sala', { sala: ' https://meet.google.com/abc-defg-hij ' })).sala_video).toBe('https://meet.google.com/abc-defg-hij')
+    expect((await post('/representante/agenda')).sala_video).toBe('https://meet.google.com/abc-defg-hij')
+    expect((await post('/representante/agenda/sala', { sala: '' })).sala_video).toBeNull()
+    await admin.store.atualizarRepresentante(rep('caio').id, { sala_video: null })
+    await admin.store.atualizarRepresentante(rep('bia').id, { sala_video: null })
+    expect(await proximoDaVez(admin, new Date('2026-12-15T13:00:00Z'))).toBeNull()
+  })
+  it('a fila só pula quem está cheio: com 1 ou 2 pessoas no horário, ainda recebe', async () => {
+    const { admin, conversa, m, rep } = await montar()
+    const ini = new Date('2026-12-15T13:00:00Z')
+    for (const k of ['caio', 'bia']) await m.store.atualizarRepresentante(rep(k).id, { situacao: 'suspenso' })
+    await conversa('marina', ini.toISOString(), 'A')
+    await conversa('marina', ini.toISOString(), 'B')
+    expect((await proximoDaVez(admin, ini))!.codigo).toBe('marina')
+    await conversa('marina', ini.toISOString(), 'C')
+    expect(await proximoDaVez(admin, ini)).toBeNull()
   })
 })
 

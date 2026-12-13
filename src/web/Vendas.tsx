@@ -13,6 +13,7 @@ import type { Idioma } from '../i18n/idioma'
 import { BlocoDegustacao } from './Degustacao'
 import type { DegustacaoApi } from './degustacao-api'
 import { LinksLegais } from './Legal'
+import { AgendarConversa } from './AgendarConversa'
 import { PlanosVendas } from './PlanosVendas'
 import type { Ciclo, IdPlano } from './planos'
 import './web.css'
@@ -175,6 +176,8 @@ export function Vendas({ onComprar, onAssinar, extra, degustacaoApi, idioma = 'p
       </section>
 
       <PlanosVendas en={en} avisoClaude={T.avisoClaude} onAssinar={(p, c) => (onAssinar ? onAssinar(p, c) : onComprar())} />
+      {/* M92 parte 3 (13/12/2026): conversar com um representante antes de assinar (português e inglês: o Atlas é internacional). */}
+      <AgendarConversa en={en} />
 
       <section className="v-sec">
         <div className="v-cab"><span className="v-mono">{T.quem.mono}</span><h2>{T.quem.titulo}</h2></div>
