@@ -1,0 +1,61 @@
+// Carteira, Recebimentos e Mapa do representante (Luiz, 13/12/2026): as contas das telas, em funções puras.
+import type { ConversaRep } from './representante-agenda'
+import { etapaDe, planoDoValor, type Contato, type EtapaNegocio, type Negocio } from './representante-crm'
+
+const DIA = 86_400_000
+
+export interface Lead { contato: Contato; negocio: Negocio | null; etapa: EtapaNegocio | null; reuniao: ConversaRep | null; diasSemContato: number; retornoVencido: boolean }
+
+/** Os leads (quem ainda não fechou), com etapa do funil, reunião marcada, dias sem contato e retorno vencido. */
+export function enriquecerLeads(contatos: Contato[], negocios: Negocio[], reunioes: ConversaRep[], agora: Date = new Date()): Lead[] {
+  const hoje = new Date(agora.getTime() - 3 * 3600_000).toISOString().slice(0, 10)
+  return contatos.flatMap((c) => {
+    const ns = negocios.filter((n) => n.contato_id === c.id)
+    const aberto = ns.find((n) => etapaDe(n.etapa).aberta) ?? null
+    if (!aberto && (c.situacao === 'convertido' || ns.some((n) => n.etapa === 'ganho'))) return []
+    const negocio = aberto ?? ns[0] ?? null
+    const reuniao = reunioes.find((r) => (negocio && r.negocio_id === negocio.id) || (!!c.email && r.email === c.email)) ?? null
+    const desde = new Date(c.ultimo_contato ?? c.criado_em).getTime()
+    return [{ contato: c, negocio, etapa: negocio?.etapa ?? null, reuniao, diasSemContato: Math.max(0, Math.floor((agora.getTime() - desde) / DIA)), retornoVencido: !!aberto?.prazo && aberto.prazo < hoje }]
+  })
+}
+
+/** O que o negócio rende por mês: plano anual vira 1/12 do valor; o resto fica como está. */
+export function mensalDoNegocio(valor: number): number {
+  const p = planoDoValor(valor)
+  return p?.ciclo === 'anual' ? Math.round((valor / 12) * 100) / 100 : valor
+}
+
+export const faixaPara = (faturamento: number, faixas: Array<{ piso: number; faixa: number }>) => [...faixas].sort((a, b) => b.piso - a.piso).find((f) => faturamento >= f.piso)?.faixa ?? faixas[0]?.faixa ?? 20
+
+/** "E se eu fechar X% do funil": quanto entra a mais por mês, a faixa e quanto o representante passa a receber. É estimativa. */
+export function simularFechamento(r: { faturou_mes: number; liquido_mes: number; recebe_mes: number }, negocios: Negocio[], pct: number, faixas: Array<{ piso: number; faixa: number }>) {
+  const abertos = negocios.filter((n) => etapaDe(n.etapa).aberta && n.valor > 0)
+  const emAberto = abertos.reduce((s, n) => s + mensalDoNegocio(n.valor), 0)
+  const extraMes = Math.round(emAberto * (pct / 100) * 100) / 100
+  const fat = r.faturou_mes + extraMes
+  const faixa = faixaPara(fat, faixas)
+  const proporcao = r.faturou_mes > 0 ? r.liquido_mes / r.faturou_mes : 1
+  const recebe = Math.round(fat * proporcao * (faixa / 100) * 100) / 100
+  return { abertos: abertos.length, emAberto: Math.round(emAberto * 100) / 100, extraMes, faixa, recebe, aMais: Math.round((recebe - r.recebe_mes) * 100) / 100 }
+}
+
+const mesMais = (mes: string, n: number) => { const [a, m] = mes.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 7) }
+
+/** Curva de crescimento: os meses que já foram (do mais velho ao mais novo) e `adiante` meses pelo ritmo médio dos últimos 3. */
+export function projetarCurva(meses: Array<{ mes: string; valor: number }>, adiante = 6) {
+  const real = [...meses].sort((a, b) => a.mes.localeCompare(b.mes))
+  if (!real.length) return { real, projecao: [] as Array<{ mes: string; valor: number }> }
+  const ult = real[real.length - 1]
+  const base = real[Math.max(0, real.length - 4)]
+  const passos = real.length - 1 - Math.max(0, real.length - 4)
+  const ritmo = passos > 0 ? Math.max(0, (ult.valor - base.valor) / passos) : 0
+  return { real, projecao: Array.from({ length: adiante }, (_, i) => ({ mes: mesMais(ult.mes, i + 1), valor: Math.round((ult.valor + ritmo * (i + 1)) * 100) / 100 })) }
+}
+
+/** Meta de receita: quanto falta e quantos clientes no Team (ou no Start) mensal fecham a diferença, na faixa de hoje. */
+export function metaFalta(meta: number, recebe: number, proporcaoLiquido: number, faixa: number) {
+  const falta = Math.max(0, Math.round((meta - recebe) * 100) / 100)
+  const por = (preco: number) => (falta > 0 ? Math.ceil(falta / (preco * proporcaoLiquido * (faixa / 100))) : 0)
+  return { falta, team: por(297), start: por(197) }
+}

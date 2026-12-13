@@ -4,9 +4,12 @@ import type { NomeIcone } from '../ui/Icone'
 import { Monograma, NomeAtlas } from '../marca/Marca'
 import { CampoSenha } from './Admin'
 import { juntarFalaEmail } from './compra'
-import { linkDeRecuperacaoComErro, MSG_LINK_VENCIDO, MSG_SENHA_ENVIADA, tokenDeRecuperacao, validarNovaSenha, type MeuCliente, type PainelDoRepresentante, type RepresentanteApi, type SituacaoRep } from './representante-api'
+import { linkDeRecuperacaoComErro, MSG_LINK_VENCIDO, MSG_SENHA_ENVIADA, tokenDeRecuperacao, validarNovaSenha, type PainelDoRepresentante, type RepresentanteApi, type SituacaoRep } from './representante-api'
 import { Agenda } from './RepresentanteAgenda'
-import { Contatos, NegociosNoInicio, Propostas } from './RepresentanteCrm'
+import { NegociosNoInicio, Propostas } from './RepresentanteCrm'
+import { Carteira } from './RepresentanteCarteira'
+import { MapaRepresentante } from './RepresentanteMapa'
+import { RecebimentosPainel } from './RepresentanteRecebimentos'
 import { MenuDeBaixo } from './MenuDeBaixo'
 import './admin.css'
 
@@ -17,23 +20,15 @@ import './admin.css'
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '')
-const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
-const nomeDoMes = (chave: string) => { const [a, m] = chave.split('-').map(Number); return `${MESES[m - 1] ?? chave} de ${a}` }
 const semHttps = (link: string) => link.replace(/^https?:\/\//, '')
-const PLANO = { start: 'Start', team: 'Team', master: 'Master' } as const
-const SITUACAO_CLIENTE: Record<MeuCliente['situacao'], { texto: string; classe: string }> = {
-  em_dia: { texto: 'Em dia', classe: 'ad-st--ok' },
-  atrasada: { texto: 'Atrasado', classe: 'ad-st--aviso' },
-  pausada: { texto: 'Pausado', classe: 'ad-st--aviso' },
-  cancelada: { texto: 'Cancelou', classe: 'ad-st--erro' },
-}
-type Aba = 'inicio' | 'agenda' | 'propostas' | 'contatos' | 'clientes' | 'recebimentos'
+// Luiz, 13/12/2026: Contatos e Clientes viraram a Carteira (abas Leads e Clientes); o Mapa entrou no menu.
+type Aba = 'inicio' | 'agenda' | 'propostas' | 'carteira' | 'mapa' | 'recebimentos'
 const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'inicio', nome: 'Início', icone: 'grade' },
   { id: 'agenda', nome: 'Agenda', icone: 'relogio' },
   { id: 'propostas', nome: 'Funil de vendas', icone: 'alvo' },
-  { id: 'contatos', nome: 'Contatos', icone: 'atendente' },
-  { id: 'clientes', nome: 'Clientes', icone: 'pessoas' },
+  { id: 'carteira', nome: 'Carteira', icone: 'pessoas' },
+  { id: 'mapa', nome: 'Mapa', icone: 'mapa' },
   { id: 'recebimentos', nome: 'Recebimentos', icone: 'moeda' },
 ]
 
@@ -162,7 +157,7 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
     let vivo = true
     api.painel().then((r) => {
       if (!vivo) return
-      if (r.ok) setP({ representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos }); else setErro(r.mensagem)
+      if (r.ok) setP({ representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos, faixas: r.faixas, metas: r.metas }); else setErro(r.mensagem)
     })
     return () => { vivo = false }
   }, [api])
@@ -196,15 +191,15 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
         {situacao === 'suspenso' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">Você está suspenso: o seu link não recebe vendas novas por enquanto. A sua carteira e os seus recebimentos continuam valendo.</p>}
         {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. Você recebe o que os seus clientes pagaram até esse dia, com o percentual do dia da saída. A indenização da lei dos representantes, quando couber, é paga à parte.</p>}
         {erro && <p role="alert" className="ad-erro">{erro}</p>}
-        {!p && !erro && (aba === 'inicio' || aba === 'clientes' || aba === 'recebimentos') && <p role="status" className="ad-mute">Carregando a sua carteira…</p>}
+        {!p && !erro && (aba === 'inicio' || aba === 'recebimentos') && <p role="status" className="ad-mute">Carregando a sua carteira…</p>}
         {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">a sua carteira hoje</span></div>}
         {p && aba === 'inicio' && <Inicio p={p} />}
         {p && aba === 'inicio' && <NegociosNoInicio api={api} />}
         {aba === 'agenda' && <Agenda api={api} podeMexer={mexe && situacao === 'ativo'} />}
         {aba === 'propostas' && <Propostas api={api} podeMexer={mexe && situacao !== 'desligado'} />}
-        {aba === 'contatos' && <Contatos api={api} podeMexer={mexe && situacao !== 'desligado'} />}
-        {p && aba === 'clientes' && <Clientes p={p} />}
-        {p && aba === 'recebimentos' && <Recebimentos p={p} />}
+        {aba === 'carteira' && <Carteira api={api} p={p} podeMexer={mexe && situacao !== 'desligado'} />}
+        {aba === 'mapa' && <MapaRepresentante api={api} p={p} />}
+        {p && aba === 'recebimentos' && <RecebimentosPainel api={api} p={p} podeMexer={mexe && situacao !== 'desligado'} />}
       </main>
       {noApp && <MenuDeBaixo rotulo="Menu do representante" itens={MENU} principais={['inicio', 'agenda', 'propostas']} aba={aba} onAba={setAba} />}
     </div>
@@ -222,7 +217,7 @@ function Inicio({ p }: { p: PainelDoRepresentante }) {
       <div className="ad-kpis" role="group" aria-label="Seu mês até agora">
         <div className="ad-kpi"><span className="ad-kpi-nome">Você recebe neste mês</span><span className="ad-kpi-v">{reais(r.recebe_mes)}</span><span className="ad-mute2">{pct(r.faixa)} do valor líquido de {reais(r.liquido_mes)}</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Sua faixa neste mês</span><span className="ad-kpi-v">{pct(r.faixa)}</span><span className="ad-mute2">a carteira fechou o mês passado com {reais(r.fechou_mes_anterior)}</span></div>
-        <div className="ad-kpi"><span className="ad-kpi-nome">Clientes na carteira</span><span className="ad-kpi-v">{r.clientes.toLocaleString('pt-BR')}</span><span className="ad-mute2">veja cada um em “Clientes”</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Clientes na carteira</span><span className="ad-kpi-v">{r.clientes.toLocaleString('pt-BR')}</span><span className="ad-mute2">veja cada um na “Carteira”</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">A carteira faturou no mês</span><span className="ad-kpi-v">{reais(r.faturou_mes)}</span><span className="ad-mute2">valor cheio, até hoje</span></div>
       </div>
       {r.proxima && <p className="ad-aviso-msg">Faltam {reais(r.proxima.falta)} de faturamento neste mês para a sua faixa do mês que vem subir para {pct(r.proxima.faixa)}.</p>}
@@ -241,43 +236,3 @@ function Inicio({ p }: { p: PainelDoRepresentante }) {
   )
 }
 
-function Clientes({ p }: { p: PainelDoRepresentante }) {
-  return (
-    <>
-      <div className="ad-titulo"><h1>Clientes</h1><span className="ad-mute">quem está na sua carteira</span></div>
-      <section className="ad-card" aria-label="Clientes da sua carteira">
-        {p.clientes.length === 0 && <p className="ad-mute">Você ainda não tem clientes na carteira. Mande o seu link de venda: quem assinar por ele aparece aqui.</p>}
-        {p.clientes.length > 0 && <div className="ad-tabela ad-tabela--cart ad-tabela--cab" aria-hidden="true"><span>Cliente</span><span>Plano</span><span className="ad-dir">Rende para você no mês</span><span className="ad-dir">Situação</span></div>}
-        {p.clientes.map((c) => (
-          <div key={c.email} className="ad-tabela ad-tabela--cart" role="group" aria-label={c.nome}>
-            <span><b>{c.nome}</b><br /><span className="ad-mute2">{[c.email, [c.cidade, c.uf].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</span></span>
-            <span className="ad-mute">{c.plano ? `${PLANO[c.plano]} · ${c.ciclo ?? ''}` : 'sem plano'}</span>
-            <span className="ad-dir"><span className="rp-rot">Rende para você no mês</span><span className="ad-num">{reais(c.rende_mes)}</span></span>
-            <span className="ad-dir"><span className={`ad-st ${SITUACAO_CLIENTE[c.situacao].classe}`}>{SITUACAO_CLIENTE[c.situacao].texto}</span></span>
-          </div>
-        ))}
-        <p className="ad-mute2">Cliente atrasado ou que cancelou não rende enquanto não pagar. A carteira é do Atlas: você tem direito à participação, nas regras do programa.</p>
-      </section>
-    </>
-  )
-}
-
-function Recebimentos({ p }: { p: PainelDoRepresentante }) {
-  return (
-    <>
-      <div className="ad-titulo"><h1>Recebimentos</h1><span className="ad-mute">mês a mês</span></div>
-      <section className="ad-card" aria-label="Recebimentos mês a mês">
-        <div className="ad-tabela ad-tabela--cart ad-tabela--cab" aria-hidden="true"><span>Mês</span><span>Faixa</span><span className="ad-dir">Valor líquido da carteira</span><span className="ad-dir">Sua parte</span></div>
-        {p.recebimentos.map((m) => (
-          <div key={m.mes} className="ad-tabela ad-tabela--cart" role="group" aria-label={`${nomeDoMes(m.mes)}${m.fechado ? '' : ' (mês em andamento)'}`}>
-            <span><b>{nomeDoMes(m.mes)}</b><br /><span className="ad-mute2">{m.fechado ? 'mês fechado' : 'mês em andamento, até hoje'}</span></span>
-            <span><span className="rp-rot">Faixa</span><span className="ad-num">{pct(m.faixa)}</span></span>
-            <span className="ad-dir"><span className="rp-rot">Valor líquido da carteira</span><span className="ad-num">{reais(m.liquido)}</span></span>
-            <span className="ad-dir"><span className="rp-rot">Sua parte</span><span className="ad-num">{reais(m.valor)}</span></span>
-          </div>
-        ))}
-        <p className="ad-mute2">O pagamento é liberado uma vez por mês, depois que a nota fiscal do mês é conferida. Sem a nota, o valor fica guardado até ela chegar. O envio da nota por este painel ainda não está disponível.</p>
-      </section>
-    </>
-  )
-}

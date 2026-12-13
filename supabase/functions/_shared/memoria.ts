@@ -158,6 +158,14 @@ export class StoreMemoria implements Store {
   async substituirStatusObras(licencaId: string, obras: StatusObraLinha[]) {
     this.statusObras = this.statusObras.filter((s) => s.licenca_id !== licencaId).concat(obras.map((o) => ({ ...o, licenca_id: licencaId })))
   }
+  async usoDasLicencas(ids: string[]) {
+    const m = new Map<string, { ultimo: Date | null; obras: number }>()
+    for (const id of ids) {
+      const os = this.statusObras.filter((s) => s.licenca_id === id)
+      m.set(id, { obras: os.length, ultimo: os.reduce<Date | null>((u, o) => (!u || o.ultima_noticia_em > u ? o.ultima_noticia_em : u), null) })
+    }
+    return m
+  }
   async statusObrasDaLicenca(licencaId: string) {
     return this.statusObras.filter((s) => s.licenca_id === licencaId).map((s) => { const o: Record<string, unknown> = { ...s }; delete o.licenca_id; return o as unknown as StatusObraLinha })
   }
@@ -505,6 +513,11 @@ export class StoreMemoria implements Store {
     return true
   }
   async atividadesDoContatoRep(repId: string, contatoId: string) { return this.atividadesRep.filter((a) => a.representante_id === repId && a.contato_id === contatoId).sort((a, b) => b.ocorreu_em.getTime() - a.ocorreu_em.getTime()).map((a) => ({ ...a })) }
+  async ultimosContatosDoRep(repId: string) {
+    const m = new Map<string, Date>()
+    for (const a of this.atividadesRep) if (a.representante_id === repId && (!m.has(a.contato_id) || m.get(a.contato_id)!.getTime() < a.ocorreu_em.getTime())) m.set(a.contato_id, a.ocorreu_em)
+    return m
+  }
   async criarAtividadeRep(a: Omit<AtividadeRep, 'id'>) { const n = { ...a, id: this.id() }; this.atividadesRep.push(n); return { ...n } }
   travasRep: TravaRep[] = []
   conversas: ConversaMarcada[] = []

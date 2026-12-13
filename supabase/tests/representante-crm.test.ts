@@ -108,6 +108,15 @@ describe('histórico do contato', () => {
     const r = await m.post('/representante/crm/contato/historico', { id: contato.id })
     expect(r.atividades.map((a: { tipo: string; descricao: string }) => [a.tipo, a.descricao])).toEqual([['whatsapp', 'Mandei o link'], ['ligacao', 'Primeira conversa']])
   })
+  // Carteira (13/12/2026): "último contato" de cada lead, para filtrar quem está esquecido.
+  it('o CRM traz o último contato de cada pessoa (a atividade mais nova); sem atividade, null', async () => {
+    const m = await montar()
+    const { contato } = await m.post('/representante/crm/contato/salvar', JU)
+    expect((await m.post('/representante/crm')).contatos[0].ultimo_contato).toBeNull()
+    await m.post('/representante/crm/atividade/criar', { contato_id: contato.id, tipo: 'ligacao', descricao: 'a', ocorreu_em: '2026-11-10T14:00:00Z' })
+    await m.post('/representante/crm/atividade/criar', { contato_id: contato.id, tipo: 'nota', descricao: 'b', ocorreu_em: '2026-11-12T14:00:00Z' })
+    expect((await m.post('/representante/crm')).contatos[0].ultimo_contato).toBe('2026-11-12T14:00:00.000Z')
+  })
   it('tipo inventado, texto vazio e data no futuro distante são recusados', async () => {
     const m = await montar()
     const { contato } = await m.post('/representante/crm/contato/salvar', JU)

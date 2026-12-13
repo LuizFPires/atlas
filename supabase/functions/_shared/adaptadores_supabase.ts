@@ -164,8 +164,8 @@ const codigo = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, finalidade
 const link = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, token_hash: r.token_hash, expira_em: new Date(r.expira_em), usado_em: dt(r.usado_em) }
 const troca = (r: any) => ({ licenca_id: r.licenca_id, de_hash: r.de_hash, para_hash: r.para_hash ?? null, feita_em: new Date(r.feita_em), por_admin: r.por_admin })
 const conviteTeste = (r: any) => ({ codigo: r.codigo, licenca_id: r.licenca_id, obra_id: r.obra_id, app_nome: r.app_nome, grupo_url: r.grupo_url, optin_url: r.optin_url, criado_em: new Date(r.criado_em) })
-const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida,convite_pendente,convite_hash,convite_expira_em,contrato_versao,contrato_aceito_em,horarios,disponivel_ate,ultima_conversa_em,sala_video'
-const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida), convite_pendente: r.convite_pendente === true, convite_hash: r.convite_hash ?? null, convite_expira_em: dt(r.convite_expira_em), contrato_versao: r.contrato_versao ?? null, contrato_aceito_em: dt(r.contrato_aceito_em), horarios: r.horarios ?? null, disponivel_ate: dt(r.disponivel_ate), ultima_conversa_em: dt(r.ultima_conversa_em), sala_video: r.sala_video ?? null })
+const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida,convite_pendente,convite_hash,convite_expira_em,contrato_versao,contrato_aceito_em,horarios,disponivel_ate,ultima_conversa_em,sala_video,metas'
+const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida), convite_pendente: r.convite_pendente === true, convite_hash: r.convite_hash ?? null, convite_expira_em: dt(r.convite_expira_em), contrato_versao: r.contrato_versao ?? null, contrato_aceito_em: dt(r.contrato_aceito_em), horarios: r.horarios ?? null, metas: r.metas ?? null, disponivel_ate: dt(r.disponivel_ate), ultima_conversa_em: dt(r.ultima_conversa_em), sala_video: r.sala_video ?? null })
 const C_CONTATO_REP = 'id,representante_id,nome,email,telefone,empresa,cargo,cidade,uf,situacao,origem,criado_em'
 const contatoRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, nome: r.nome, email: r.email ?? null, telefone: r.telefone ?? null, empresa: r.empresa ?? null, cargo: r.cargo ?? null, cidade: r.cidade ?? null, uf: r.uf ?? null, situacao: r.situacao, origem: r.origem, criado_em: new Date(r.criado_em) })
 const C_TRAVA_REP = 'id,representante_id,inicio,fim,criado_em'
@@ -409,6 +409,17 @@ export function criarStoreSupabase() {
         await enviar(obras.map((o) => ({ ...o, percentual: Math.floor(o.percentual) })))
       }
     },
+    async usoDasLicencas(ids: string[]) {
+      const m = new Map<string, { ultimo: Date | null; obras: number }>(ids.map((id) => [id, { ultimo: null, obras: 0 }]))
+      for (let i = 0; i < ids.length; i += 200) {
+        const linhas = await ler(() => t('status_obras').select('licenca_id,ultima_noticia_em').in('licenca_id', ids.slice(i, i + 200)).order('licenca_id').order('obra_id'), 20000)
+        for (const l of linhas as Array<{ licenca_id: string; ultima_noticia_em: string }>) {
+          const u = m.get(l.licenca_id)!; const q = new Date(l.ultima_noticia_em)
+          m.set(l.licenca_id, { obras: u.obras + 1, ultimo: !u.ultimo || q > u.ultimo ? q : u.ultimo })
+        }
+      }
+      return m
+    },
     async statusObrasDaLicenca(licencaId: string) {
       const linhas = await ler(() => t('status_obras').select('obra_id,nome,segmento,etapa_atual_numero,etapa_atual_rotulo,total_etapas,percentual,estado,ativa_agora,ultima_noticia,ultima_noticia_em').eq('licenca_id', licencaId).order('obra_id'), 100)
       return linhas.map((r: any) => ({ ...r, percentual: Number(r.percentual), segmento: r.segmento ?? null, ultima_noticia_em: new Date(r.ultima_noticia_em) }))
@@ -576,6 +587,12 @@ export function criarStoreSupabase() {
       const x = ok(await t('representante_negocios').delete().eq('id', id).eq('representante_id', repId).select('id'), 'apagarNegocioRep')
       return Array.isArray(x) && x.length > 0
     },
+    async ultimosContatosDoRep(repId: string) {
+      const linhas = await ler(() => t('representante_atividades').select('contato_id,ocorreu_em').eq('representante_id', repId).order('ocorreu_em', { ascending: false }).order('id'), 5000)
+      const m = new Map<string, Date>()
+      for (const l of linhas as Array<{ contato_id: string; ocorreu_em: string }>) if (!m.has(l.contato_id)) m.set(l.contato_id, new Date(l.ocorreu_em))
+      return m
+    },
     async atividadesDoContatoRep(repId: string, contatoId: string) { return (await ler(() => t('representante_atividades').select(C_ATIVIDADE_REP).eq('representante_id', repId).eq('contato_id', contatoId).order('ocorreu_em', { ascending: false }).order('id'), 2000)).map(atividadeRep) },
     async criarAtividadeRep(a: any) {
       return atividadeRep(ok(await t('representante_atividades').insert({ representante_id: a.representante_id, contato_id: a.contato_id, tipo: a.tipo, descricao: a.descricao, ocorreu_em: iso(a.ocorreu_em) }).select(C_ATIVIDADE_REP).single(), 'criarAtividadeRep'))
@@ -595,6 +612,7 @@ export function criarStoreSupabase() {
       for (const k of ['convite_pendente', 'convite_hash', 'contrato_versao'] as const) if (set[k] !== undefined) campos[k] = set[k]
       for (const k of ['convite_expira_em', 'contrato_aceito_em', 'disponivel_ate', 'ultima_conversa_em'] as const) if (set[k] !== undefined) campos[k] = set[k] ? iso(set[k]) : null
       if (set.horarios !== undefined) campos.horarios = set.horarios
+      if (set.metas !== undefined) campos.metas = set.metas
       if (set.sala_video !== undefined) campos.sala_video = set.sala_video
       const x = ok(await t('representantes').update(campos).eq('id', id).select(C_REP).maybeSingle(), 'atualizarRepresentante')
       return x ? representante(x) : null

@@ -1,0 +1,47 @@
+// Carteira, Recebimentos e Mapa do representante (Luiz, 13/12/2026): as contas da tela, em funções puras.
+import { describe, expect, it } from 'vitest'
+import { enriquecerLeads, faixaPara, mensalDoNegocio, metaFalta, projetarCurva, simularFechamento } from './representante-carteira'
+import type { Contato, Negocio } from './representante-crm'
+import type { ConversaRep } from './representante-agenda'
+
+const AGORA = new Date('2026-12-13T15:00:00Z')
+const contato = (id: string, extra: Partial<Contato> = {}): Contato => ({ id, nome: id, email: `${id}@x.com`, telefone: '(31) 9', empresa: null, cargo: null, cidade: null, uf: null, situacao: 'novo', origem: 'manual', criado_em: '2026-11-01T12:00:00Z', ultimo_contato: null, ...extra })
+const neg = (id: string, contato_id: string, etapa: Negocio['etapa'], valor = 297, prazo: string | null = null): Negocio => ({ id, titulo: id, valor, etapa, prazo, posicao: 1, contato_id, contato_nome: null, contato_empresa: null, criado_em: '2026-11-01T12:00:00Z' })
+const FAIXAS = [{ piso: 0, faixa: 20 }, { piso: 75_000, faixa: 22.5 }, { piso: 120_000, faixa: 25 }]
+
+describe('leads da Carteira', () => {
+  it('junta etapa do funil, reunião marcada, dias sem contato e retorno vencido', () => {
+    const conversa = { id: 'cv1', inicio: '2026-12-14T13:00:00Z', negocio_id: 'n1', email: 'a@x.com', dia: '2026-12-14', hora: '10h00', semana_dia: 'Seg' } as ConversaRep
+    const ls = enriquecerLeads([contato('a', { ultimo_contato: '2026-12-12T12:00:00Z' }), contato('b', { ultimo_contato: '2026-11-20T12:00:00Z' }), contato('c')], [neg('n1', 'a', 'conversa_marcada'), neg('n2', 'b', 'proposta', 297, '2026-12-10')], [conversa], AGORA)
+    expect(ls.map((l) => [l.contato.id, l.etapa, !!l.reuniao, l.diasSemContato, l.retornoVencido])).toEqual([['a', 'conversa_marcada', true, 1, false], ['b', 'proposta', false, 23, true], ['c', null, false, 42, false]])
+  })
+  it('cliente que já fechou (Fechou) não é lead', () => {
+    expect(enriquecerLeads([contato('a', { situacao: 'convertido' })], [neg('n', 'a', 'ganho')], [], AGORA)).toEqual([])
+  })
+})
+
+describe('projeção e "e se eu fechar…"', () => {
+  it('o valor do negócio por mês: anual vira 1/12; mensal fica', () => {
+    expect(mensalDoNegocio(297)).toBe(297)
+    expect(mensalDoNegocio(3811.2)).toBeCloseTo(317.6)
+    expect(mensalDoNegocio(250)).toBe(250)
+  })
+  it('a faixa sai do faturamento do mês, com as faixas do servidor', () => {
+    expect(faixaPara(80_000, FAIXAS)).toBe(22.5)
+    expect(faixaPara(10, FAIXAS)).toBe(20)
+  })
+  it('fechar 50% do funil soma ao faturamento e pode subir a faixa', () => {
+    const r = simularFechamento({ faturou_mes: 70_000, liquido_mes: 63_000, recebe_mes: 12_600 }, [neg('a', 'a', 'proposta', 10_000), neg('b', 'b', 'negociacao', 2_000), neg('c', 'c', 'ganho', 9_000)], 50, FAIXAS)
+    expect(r).toEqual({ abertos: 2, emAberto: 12_000, extraMes: 6_000, faixa: 22.5, recebe: Math.round(76_000 * 0.9 * 0.225 * 100) / 100, aMais: Math.round((76_000 * 0.9 * 0.225 - 12_600) * 100) / 100 })
+  })
+  it('curva: os meses que já foram e 6 à frente pelo ritmo dos últimos 3', () => {
+    const c = projetarCurva([{ mes: '2026-12', valor: 820 }, { mes: '2026-11', valor: 690 }, { mes: '2026-10', valor: 560 }, { mes: '2026-09', valor: 410 }], 6)
+    expect(c.real.map((x) => x.mes)).toEqual(['2026-09', '2026-10', '2026-11', '2026-12'])
+    expect(c.projecao.map((x) => x.mes)).toEqual(['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'])
+    expect(c.projecao[0].valor).toBeCloseTo(820 + (820 - 410) / 3)
+  })
+  it('meta: quanto falta e quantos clientes de cada plano fecham a diferença', () => {
+    expect(metaFalta(1000, 820, 0.9, 20)).toEqual({ falta: 180, team: 4, start: 6 })
+    expect(metaFalta(1000, 1200, 0.9, 20)).toEqual({ falta: 0, team: 0, start: 0 })
+  })
+})

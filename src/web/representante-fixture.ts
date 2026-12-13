@@ -1,5 +1,5 @@
 // M91 — Painel do representante em modo demonstração (?fixture) e nos testes: nenhum servidor, os mesmos números do protótipo.
-import type { MeuCliente, MeuMes, RepresentanteApi, SituacaoRep } from './representante-api'
+import type { MeuCliente, MeuMes, RepresentanteApi, SituacaoRep, MetasRep } from './representante-api'
 import { agendaFixture } from './representante-agenda-fixture'
 import { PASSO_POSICAO, type Atividade, type Contato, type Negocio } from './representante-crm'
 
@@ -7,12 +7,14 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
   const situacao = opcoes.situacao ?? 'ativo'
   let dentro = false
   const ok = <T extends object>(v: T) => Promise.resolve({ ok: true as const, ...v })
+  const haDias = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
+  let metas: MetasRep = { receita: 35000, clientes: 6, reunioes: null }
   const clientes: MeuCliente[] = [
-    { nome: 'Padaria Trigo de Ouro', email: 'trigo@exemplo.com.br', cidade: 'Contagem', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'em_dia', pagou_mes: 297, rende_mes: 71.29 },
-    { nome: 'Clínica Sorriso Certo', email: 'sorriso@exemplo.com.br', cidade: 'Belo Horizonte', uf: 'MG', plano: 'master', ciclo: 'anual', situacao: 'em_dia', pagou_mes: 3811.2, rende_mes: 914.77 },
-    { nome: 'Oficina do Tonho', email: 'tonho@exemplo.com.br', cidade: 'Betim', uf: 'MG', plano: 'start', ciclo: 'mensal', situacao: 'atrasada', pagou_mes: 0, rende_mes: 0 },
-    { nome: 'Studio Corpo Leve', email: 'corpo@exemplo.com.br', cidade: 'Nova Lima', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'em_dia', pagou_mes: 297, rende_mes: 71.29 },
-    { nome: 'Mercadinho Bom Preço', email: 'bompreco@exemplo.com.br', cidade: 'Sabará', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'cancelada', pagou_mes: 0, rende_mes: 0 },
+    { nome: 'Padaria Trigo de Ouro', email: 'trigo@exemplo.com.br', cidade: 'Contagem', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'em_dia', pagou_mes: 297, rende_mes: 71.29, desde: haDias(120), ultimo_uso: haDias(0.1), obras: 2, uso: 'muito_ativo' },
+    { nome: 'Clínica Sorriso Certo', email: 'sorriso@exemplo.com.br', cidade: 'Belo Horizonte', uf: 'MG', plano: 'master', ciclo: 'anual', situacao: 'em_dia', pagou_mes: 3811.2, rende_mes: 914.77, desde: haDias(60), ultimo_uso: haDias(3), obras: 1, uso: 'ativo' },
+    { nome: 'Oficina do Tonho', email: 'tonho@exemplo.com.br', cidade: 'Betim', uf: 'MG', plano: 'start', ciclo: 'mensal', situacao: 'atrasada', pagou_mes: 0, rende_mes: 0, desde: haDias(90), ultimo_uso: haDias(30), obras: 1, uso: 'parado' },
+    { nome: 'Studio Corpo Leve', email: 'corpo@exemplo.com.br', cidade: 'Nova Lima', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'em_dia', pagou_mes: 297, rende_mes: 71.29, desde: haDias(20), ultimo_uso: haDias(12), obras: 1, uso: 'pouco_uso' },
+    { nome: 'Mercadinho Bom Preço', email: 'bompreco@exemplo.com.br', cidade: 'Sabará', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'cancelada', pagou_mes: 0, rende_mes: 0, desde: haDias(200), ultimo_uso: null, obras: 0, uso: 'parado' },
   ]
   const recebimentos: MeuMes[] = [
     { mes: '2026-12', faturou: 130086, liquido: 124895.57, faixa: 25, valor: 31223.89, fechado: false },
@@ -51,7 +53,7 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
   const comNome = (n: Negocio): Negocio => ({ ...n, contato_nome: nomeDe(n.contato_id)?.nome ?? null, contato_empresa: nomeDe(n.contato_id)?.empresa ?? null })
   const fimDaColuna = (etapa: Negocio['etapa'], menos?: string) => Math.max(0, ...negocios.filter((n) => n.etapa === etapa && n.id !== menos).map((n) => n.posicao)) + PASSO_POSICAO
   return {
-    crm: () => ok({ contatos: [...contatos], negocios: [...negocios].sort((a, b) => a.posicao - b.posicao).map(comNome) }),
+    crm: () => ok({ contatos: contatos.map((c) => ({ ...c, ultimo_contato: atividades[c.id]?.[0]?.ocorreu_em ?? null })), negocios: [...negocios].sort((a, b) => a.posicao - b.posicao).map(comNome) }),
     salvarContato(c) {
       if (c.nome.trim().length < 2) return erro('Escreva o nome do contato.')
       const limpo = { nome: c.nome.trim(), email: c.email?.trim().toLowerCase() || null, telefone: c.telefone?.trim() || null, empresa: c.empresa?.trim() || null, cargo: c.cargo?.trim() || null, cidade: c.cidade?.trim() || null, uf: c.uf?.trim().toUpperCase() || null }
@@ -114,7 +116,10 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
       representante: { nome: 'Marina Duarte', cidade: 'Belo Horizonte', uf: 'MG', codigo: 'marina', link: 'https://atlas-ia.app.br/r/marina', situacao, desligado_em: null, recebe_ate: null, clientes: 438, faturou_mes: 130086, liquido_mes: 124895.57, fechou_mes_anterior: 124740, faixa: 25, recebe_mes: 31223.89, proxima: { faixa: 27.5, falta: 19914 } },
       clientes,
       recebimentos,
+      faixas: [{ piso: 0, faixa: 20 }, { piso: 75_000, faixa: 22.5 }, { piso: 120_000, faixa: 25 }, { piso: 150_000, faixa: 27.5 }, { piso: 170_000, faixa: 30 }, { piso: 210_000, faixa: 32.5 }],
+      metas,
     }),
+    salvarMetas(m) { metas = { ...m }; return ok({ metas }) },
     sair() { dentro = false },
   }
 }

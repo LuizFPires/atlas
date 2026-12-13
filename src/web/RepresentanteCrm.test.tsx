@@ -216,63 +216,6 @@ describe('CRM do representante', () => {
     })
   })
 
-  describe('Contatos', () => {
-    it('lista com busca e filtro por situação', async () => {
-      await entrar('Contatos')
-      const lista = await screen.findByRole('region', { name: 'Seus contatos' })
-      expect(within(lista).getAllByRole('button', { name: /^Abrir / })).toHaveLength(4)
-      await userEvent.type(screen.getByLabelText('Buscar contato'), 'oficina')
-      expect(within(lista).getAllByRole('button', { name: /^Abrir / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Abrir Paulo Mendes'])
-      await userEvent.clear(screen.getByLabelText('Buscar contato'))
-      await userEvent.selectOptions(screen.getByLabelText('Mostrar'), 'perdido')
-      expect(within(lista).getAllByRole('button', { name: /^Abrir / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Abrir Diego Faria'])
-      await userEvent.type(screen.getByLabelText('Buscar contato'), 'zzz')
-      expect(within(lista).getByText(/Nenhum contato com essa busca/)).toBeInTheDocument()
-    })
-
-    it('novo contato: só o nome é obrigatório; depois de salvar ele aparece na lista', async () => {
-      await entrar('Contatos')
-      await userEvent.click(await screen.findByRole('button', { name: 'Novo contato' }))
-      const form = screen.getByRole('form', { name: 'Novo contato' })
-      expect(within(form).getByRole('button', { name: 'Salvar o contato' })).toBeDisabled()
-      await userEvent.type(within(form).getByLabelText('Nome'), 'Carla Souza')
-      await userEvent.type(within(form).getByLabelText(/^Empresa/), 'Padaria Souza')
-      await userEvent.click(within(form).getByRole('button', { name: 'Salvar o contato' }))
-      expect(await screen.findByRole('button', { name: 'Abrir Carla Souza' })).toBeInTheDocument()
-    })
-
-    it('abre o contato: dados, histórico do mais novo para o mais velho e registrar o que aconteceu', async () => {
-      await entrar('Contatos')
-      await userEvent.click(await screen.findByRole('button', { name: 'Abrir Juliana Reis' }))
-      expect(await screen.findByRole('heading', { name: 'Juliana Reis' })).toBeInTheDocument()
-      expect(screen.getByText(/juliana@exemplo.com.br/)).toBeInTheDocument()
-      const hist = screen.getByRole('region', { name: 'Histórico' })
-      const itens = () => within(hist).getAllByRole('listitem').map((li) => li.textContent ?? '')
-      expect(itens()[0]).toContain('Mandei o meu link de venda')
-      expect(itens()[1]).toContain('Marcou conversa pelo site')
-      await userEvent.selectOptions(screen.getByLabelText('O que aconteceu?'), 'ligacao')
-      await userEvent.type(screen.getByLabelText('Conte com as suas palavras'), 'Liguei e ela pediu a proposta.')
-      await userEvent.click(screen.getByRole('button', { name: 'Guardar no histórico' }))
-      expect(await within(hist).findByText('Liguei e ela pediu a proposta.')).toBeInTheDocument()
-      expect(itens()[0]).toContain('Ligação')
-      await userEvent.click(screen.getByRole('button', { name: /Voltar aos contatos/ }))
-      expect(await screen.findByRole('region', { name: 'Seus contatos' })).toBeInTheDocument()
-    })
-
-    it('muda a situação do contato e apaga com confirmação', async () => {
-      await entrar('Contatos')
-      await userEvent.click(await screen.findByRole('button', { name: 'Abrir Paulo Mendes' }))
-      await userEvent.selectOptions(await screen.findByLabelText('Situação do contato'), 'em_contato')
-      expect(await screen.findByText('Situação guardada.')).toBeInTheDocument()
-      await userEvent.click(screen.getByRole('button', { name: 'Apagar este contato' }))
-      const aviso = screen.getByRole('alertdialog', { name: 'Apagar Paulo Mendes?' })
-      expect(aviso).toHaveTextContent(/O histórico dele vai junto/)
-      await userEvent.click(within(aviso).getByRole('button', { name: 'Sim, apagar' }))
-      const lista = await screen.findByRole('region', { name: 'Seus contatos' })
-      expect(within(lista).queryByRole('button', { name: 'Abrir Paulo Mendes' })).not.toBeInTheDocument()
-    })
-  })
-
   it('Início: os números dos negócios (abertos, valor em aberto, conversão) e os próximos prazos', async () => {
     await entrar()
     const g = await screen.findByRole('group', { name: 'Seus negócios' })

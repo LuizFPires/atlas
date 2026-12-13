@@ -2,7 +2,7 @@
 // Quem é representante o SERVIDOR decide: o e-mail confirmado do login tem de ser o e-mail de um representante cadastrado.
 // Tudo aqui é só leitura e só da carteira de quem está logado: nenhuma rota recebe o id de outro representante.
 import type { DepsAdmin } from './admin.ts'
-import { base, centavos, chaveMes, contaDe, FAIXAS, linha, mesAnterior } from './representantes.ts'
+import { base, centavos, chaveMes, contaDe, FAIXA_INICIAL, FAIXAS, linha, mesAnterior } from './representantes.ts'
 import { ErroRegra, type Representante } from './tipos.ts'
 
 type DepsRep = Pick<DepsAdmin, 'store' | 'agora' | 'autenticarPortal'>
@@ -36,8 +36,11 @@ export async function painelRepresentante(d: DepsRep, jwt: string) {
   const b = await base(d)
   const c = contaDe(r, b)
   const licDoCliente = new Map(b.licencas.map((l) => [l.cliente_id, l]))
-  const clientes = await Promise.all(c.carteira.slice(0, 2000).map(async (cli) => {
+  const carteira = c.carteira.slice(0, 2000)
+  const uso = await d.store.usoDasLicencas(carteira.map((cli) => licDoCliente.get(cli.id)?.id).filter((x): x is string => !!x))
+  const clientes = await Promise.all(carteira.map(async (cli) => {
     const l = licDoCliente.get(cli.id)
+    const u = (l && uso.get(l.id)) || { ultimo: null, obras: 0 }
     const plano = l ? await d.store.planoDaLicenca(l.id) : null
     const pagou = c.pagoNoMes.get(cli.id) ?? 0
     const parte = c.faturou_mes > 0 ? pagou / c.faturou_mes : 0
@@ -46,6 +49,8 @@ export async function painelRepresentante(d: DepsRep, jwt: string) {
       plano: plano?.plano ?? null, ciclo: plano?.ciclo ?? null,
       situacao: !l || l.status === 'cancelada' ? 'cancelada' : l.status === 'ativa' ? 'em_dia' : l.status,
       pagou_mes: centavos(pagou), rende_mes: centavos(c.recebe_mes * parte),
+      desde: l?.comprada_em ? l.comprada_em.toISOString() : null,
+      ultimo_uso: u.ultimo ? u.ultimo.toISOString() : null, obras: u.obras, uso: nivelDeUso(u.ultimo, b.agora),
     }
   }))
   const agora = chaveMes(b.agora)
@@ -64,5 +69,32 @@ export async function painelRepresentante(d: DepsRep, jwt: string) {
     },
     clientes,
     recebimentos,
+    // Projeção (13/12/2026): as faixas do programa, para a tela fazer o "e se eu fechar…" com a mesma regra.
+    faixas: [...FAIXAS].map(([piso, faixa]) => ({ piso, faixa })).concat([{ piso: 0, faixa: FAIXA_INICIAL }]).sort((a, x) => a.piso - x.piso),
+    metas: r.metas ?? { receita: null, clientes: null, reunioes: null },
   }
+}
+
+export type NivelDeUso = 'muito_ativo' | 'ativo' | 'pouco_uso' | 'parado'
+/** Uso do Atlas pelo último sinal das obras: até 1 dia, muito ativo; até 7, ativo; até 21, pouco uso; depois (ou nunca), parado. */
+export function nivelDeUso(ultimo: Date | null, agora: Date): NivelDeUso {
+  if (!ultimo) return 'parado'
+  const dias = (agora.getTime() - ultimo.getTime()) / 86_400_000
+  return dias <= 1 ? 'muito_ativo' : dias <= 7 ? 'ativo' : dias <= 21 ? 'pouco_uso' : 'parado'
+}
+
+const META_MAX = { receita: 10_000_000, clientes: 10_000, reunioes: 10_000 }
+/** Metas do mês do representante. Vazio apaga aquela meta. */
+export async function salvarMetas(d: DepsRep, jwt: string, p: Record<string, unknown>) {
+  const r = await representanteLogado(d, jwt)
+  const ler = (k: keyof typeof META_MAX): number | null => {
+    const v = p[k]
+    if (v === undefined || v === null || v === '') return null
+    const n = typeof v === 'number' ? v : Number(String(v).replace(/\./g, '').replace(',', '.'))
+    if (!Number.isFinite(n) || n < 0 || n > META_MAX[k]) throw new ErroRegra('meta_invalida', 'Confira a meta: use só números, como 1500 ou 4.')
+    return k === 'receita' ? Math.round(n * 100) / 100 : Math.round(n)
+  }
+  const metas = { receita: ler('receita'), clientes: ler('clientes'), reunioes: ler('reunioes') }
+  await d.store.atualizarRepresentante(r.id, { metas })
+  return { metas }
 }

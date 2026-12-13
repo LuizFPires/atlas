@@ -6,7 +6,7 @@ import { MENSAL, PLANOS, valorAnual, type Ciclo, type IdPlano } from './planos'
 export type EtapaNegocio = 'novo' | 'conversa_marcada' | 'conversando' | 'proposta' | 'negociacao' | 'ganho' | 'perdido'
 export type SituacaoContato = 'novo' | 'em_contato' | 'convertido' | 'perdido'
 export type TipoAtividade = 'ligacao' | 'whatsapp' | 'email' | 'reuniao' | 'nota'
-export interface Contato { id: string; nome: string; email: string | null; telefone: string | null; empresa: string | null; cargo: string | null; cidade: string | null; uf: string | null; situacao: SituacaoContato; origem: 'manual' | 'site'; criado_em: string }
+export interface Contato { id: string; nome: string; email: string | null; telefone: string | null; empresa: string | null; cargo: string | null; cidade: string | null; uf: string | null; situacao: SituacaoContato; origem: 'manual' | 'site'; criado_em: string; ultimo_contato?: string | null }
 export interface Negocio { id: string; titulo: string; valor: number; etapa: EtapaNegocio; prazo: string | null; posicao: number; contato_id: string | null; contato_nome: string | null; contato_empresa: string | null; criado_em: string }
 export interface Atividade { id: string; tipo: TipoAtividade; descricao: string; ocorreu_em: string }
 

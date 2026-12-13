@@ -16,9 +16,15 @@ export interface MeuResumo {
   /** Quanto falta de faturamento bruto neste mês para o próximo degrau (que vale no mês seguinte). null = já está no mais alto. */
   proxima: { faixa: number; falta: number } | null
 }
-export interface MeuCliente { nome: string; email: string; cidade: string | null; uf: string | null; plano: 'start' | 'team' | 'master' | null; ciclo: 'mensal' | 'anual' | null; situacao: 'em_dia' | 'atrasada' | 'pausada' | 'cancelada'; pagou_mes: number; rende_mes: number }
+export type NivelDeUso = 'muito_ativo' | 'ativo' | 'pouco_uso' | 'parado'
+export interface MeuCliente {
+  nome: string; email: string; cidade: string | null; uf: string | null; plano: 'start' | 'team' | 'master' | null; ciclo: 'mensal' | 'anual' | null; situacao: 'em_dia' | 'atrasada' | 'pausada' | 'cancelada'; pagou_mes: number; rende_mes: number
+  /** Carteira (13/12/2026): desde quando é cliente, o último sinal das obras, quantas obras e o nível de uso do Atlas. Ausentes = servidor antigo. */
+  desde?: string | null; ultimo_uso?: string | null; obras?: number; uso?: NivelDeUso
+}
+export interface MetasRep { receita: number | null; clientes: number | null; reunioes: number | null }
 export interface MeuMes { mes: string; faturou: number; liquido: number; faixa: number; valor: number; fechado: boolean }
-export interface PainelDoRepresentante { representante: MeuResumo; clientes: MeuCliente[]; recebimentos: MeuMes[] }
+export interface PainelDoRepresentante { representante: MeuResumo; clientes: MeuCliente[]; recebimentos: MeuMes[]; faixas?: Array<{ piso: number; faixa: number }>; metas?: MetasRep }
 
 export interface RepresentanteApi {
   logado(): boolean
@@ -28,6 +34,8 @@ export interface RepresentanteApi {
   definirNovaSenha(token: string, senha: string): Promise<Resp>
   eu(): Promise<Resp<{ nome: string; email: string; situacao: SituacaoRep }>>
   painel(): Promise<Resp<PainelDoRepresentante>>
+  /** Metas do mês (13/12/2026). Vazio apaga aquela meta. */
+  salvarMetas(m: MetasRep): Promise<Resp<{ metas: MetasRep }>>
   // ── CRM (M91 parte 2): contatos, quadro de negócios e histórico. Tudo só de quem está logado. ──
   crm(): Promise<Resp<{ contatos: Contato[]; negocios: Negocio[] }>>
   salvarContato(c: DadosContato): Promise<Resp<{ contato: Contato }>>
@@ -135,11 +143,12 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
       } catch { return { ok: false, mensagem: MSG_REDE } }
     },
     eu: () => servidor<{ nome: string; email: string; situacao: SituacaoRep }>('/representante/eu'),
+    salvarMetas: (m) => servidor<{ metas: MetasRep }>('/representante/metas', m),
     async painel() {
       const r = await servidor<Partial<PainelDoRepresentante>>('/representante/painel')
       if (!r.ok) return r
       if (!r.representante || !Array.isArray(r.clientes) || !Array.isArray(r.recebimentos)) return { ok: false, mensagem: 'O seu painel ainda está sendo ligado no servidor. Tente de novo em alguns minutos.' }
-      return { ok: true, representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos }
+      return { ok: true, representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos, faixas: r.faixas, metas: r.metas }
     },
     async crm() {
       const r = await servidor<{ contatos?: Contato[]; negocios?: Negocio[] }>('/representante/crm')

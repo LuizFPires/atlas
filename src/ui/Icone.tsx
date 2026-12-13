@@ -156,6 +156,10 @@ const CAMINHOS = {
     </>
   ),
   mais: <path d="M12 5v14M5 12h14" />,
+  whatsapp: <path d="M4 20l1.3-4A8 8 0 1 1 8.2 18.8zM9 9.5c.2 2.6 2.4 4.8 5 5l1-1.2-1.8-.9-.8.7a4 4 0 0 1-2-2l.7-.8-.9-1.8z" />,
+  email: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
+  telefone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
+  estrela: <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />,
   alfinete: <path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" />,
   // Luiz, 11/12/2026: o ⋯ das opções da obra no celular.
   pontos: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth={3.2} />,
