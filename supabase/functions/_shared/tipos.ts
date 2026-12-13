@@ -25,6 +25,8 @@ export interface Cliente {
   representante_codigo?: string | null
   representante_origem?: 'link' | 'manual' | null
   representante_ligado_em?: Date | null
+  /** Cliente fictício de teste (Luiz, 13/12/2026): só aparece no painel do representante dele; fora dos números do admin. */
+  teste?: boolean
 }
 export type SituacaoRepresentante = 'ativo' | 'suspenso' | 'desligado'
 /** M89: quem vende o Atlas. `percentual_saida` = faixa do dia do desligamento (vale pelos 12 meses seguintes). */
@@ -161,6 +163,8 @@ export interface Licenca {
   plano?: 'start' | 'team' | 'master'
   /** Ausente = 'mensal'. */
   ciclo?: 'mensal' | 'anual'
+  /** Fictício de teste (Luiz, 13/12/2026): fora das listas, a não ser com { comTeste: true }. */
+  teste?: boolean
 }
 /** M81: descer de plano vale no fim do ciclo pago. `desligar` = ativações que o dono escolheu desligar no dia (ids). */
 export interface TrocaPlanoPendente {
@@ -199,6 +203,8 @@ export interface Pagamento {
   taxa_gateway?: number | null
   /** App pronto comprado na prateleira (M32). Ausente/nulo = implantação do zero ou mensalidade. */
   segmento?: string | null
+  /** Fictício de teste (Luiz, 13/12/2026): fora das listas, a não ser com { comTeste: true }. */
+  teste?: boolean
 }
 /** Conta de pagamento do cliente. Guarda só a REFERÊNCIA dos segredos (nome no cofre/ambiente), nunca o valor. */
 export interface ContaGateway {
@@ -467,9 +473,10 @@ export interface Store {
   // ── M7: painel do administrador (só leitura agregada + resolver ocorrência) ──
   // Adaptador real (/entregar): service_role, SELECT só das colunas abaixo (nunca token_hash, gateway_*, conta_gateway_id).
   // Com ~1.200 clientes/ano as listas cabem na memória do painel; se crescer, trocar por RPC de agregação/paginação.
-  listarClientes(): Promise<Cliente[]>
-  listarLicencas(): Promise<Licenca[]>
-  listarPagamentos(): Promise<Pagamento[]>
+  /** Sem os de teste, a não ser com { comTeste: true } (só o painel do representante pede). */
+  listarClientes(o?: { comTeste?: boolean }): Promise<Cliente[]>
+  listarLicencas(o?: { comTeste?: boolean }): Promise<Licenca[]>
+  listarPagamentos(o?: { comTeste?: boolean }): Promise<Pagamento[]>
   listarAtivacoes(): Promise<Ativacao[]>
   listarTrocas(): Promise<Troca[]>
   /** ocorrencias_admin WHERE NOT resolvida ORDER BY criada_em DESC LIMIT n. */

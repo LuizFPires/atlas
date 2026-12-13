@@ -158,4 +158,26 @@ describe('o que o representante vê', () => {
     expect((await m.post('/representante/metas', { receita: -3 })).erro).toBe('meta_invalida')
   })
 
+  // Luiz, 13/12/2026 (14h32): clientes fictícios marcados como teste, para ver 2 anos de recebimentos no painel dele.
+  it('cliente de teste: aparece no painel do representante dele, mas fica fora dos números do administrador', async () => {
+    const m = await comCarteira()
+    Object.assign(m.store.clientes[0], { teste: true })
+    Object.assign(m.store.licencas[0], { teste: true })
+    for (const p of m.store.pagamentos) Object.assign(p, { teste: true })
+    const r = await m.post('/representante/painel')
+    expect(r.clientes.map((c: { nome: string }) => c.nome)).toEqual(['Loja da Ana'])
+    expect(r.representante.faturou_mes).toBe(4800)
+    expect((await m.store.listarClientes()).some((c) => c.teste)).toBe(false)
+    expect((await m.store.listarLicencas()).some((l) => l.teste)).toBe(false)
+    expect((await m.store.listarPagamentos()).some((p) => p.teste)).toBe(false)
+    expect((await m.store.listarClientes({ comTeste: true })).some((c) => c.teste)).toBe(true)
+    const adm = await m.post('/admin/representantes', {}, JWT_LUIZ)
+    expect(adm.resumo.faturamento_carteiras).toBe(0)
+  })
+  it('recebimentos: até 24 meses (2 anos) desde que ele entrou', async () => {
+    const m = await comCarteira()
+    for (const r of m.store.representantes) Object.assign(r, { criado_em: new Date('2023-01-10T12:00:00Z') })
+    expect((await m.post('/representante/painel')).recebimentos).toHaveLength(24)
+  })
+
 })

@@ -7,7 +7,7 @@ import { ErroRegra, type Representante } from './tipos.ts'
 
 type DepsRep = Pick<DepsAdmin, 'store' | 'agora' | 'autenticarPortal'>
 /** Quantos meses de recebimentos o painel mostra (o mês de agora e os anteriores). */
-export const MESES_NO_PAINEL = 12
+export const MESES_NO_PAINEL = 24 // Luiz, 13/12/2026: 2 anos de recebimentos
 
 export async function representanteLogado(d: DepsRep, jwt: string): Promise<Representante> {
   const u = await d.autenticarPortal(jwt)
@@ -33,7 +33,8 @@ function proximaFaixa(faturouNoMes: number): { faixa: number; falta: number } | 
 /** Início, clientes e recebimentos de quem está logado. */
 export async function painelRepresentante(d: DepsRep, jwt: string) {
   const r = await representanteLogado(d, jwt)
-  const b = await base(d)
+  // Os fictícios de teste ligados a ele aparecem só aqui (Luiz, 13/12/2026).
+  const b = await base(d, { comTeste: true })
   const c = contaDe(r, b)
   const licDoCliente = new Map(b.licencas.map((l) => [l.cliente_id, l]))
   const carteira = c.carteira.slice(0, 2000)
