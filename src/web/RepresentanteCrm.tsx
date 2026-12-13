@@ -6,7 +6,9 @@ import { CampoFalado } from '../ui'
 import { juntarFalaEmail } from './compra'
 import { ESTADOS } from './mapa-brasil'
 import type { RepresentanteApi } from './representante-api'
-import { destinoAoSoltar, ETAPAS, etapaDe, filtrarContatos, numerosDoCrm, porEtapa, posicaoAoSoltar, SITUACOES_CONTATO, situacaoDoPrazo, TIPOS_ATIVIDADE, type Atividade, type Contato, type EtapaNegocio, type Negocio, type SituacaoContato, type TipoAtividade } from './representante-crm'
+import { MENSAL, PLANOS, type Ciclo, type IdPlano } from './planos'
+import { Icone } from '../ui/Icone'
+import { contatoParecido, destinoAoSoltar, diaDoRetorno, ETAPAS, etapaDe, faltaNoCartao, filtrarContatos, NOME_DO_PLANO, planoDoValor, retornoPorExtenso, tituloDoNegocio, valorDoPlano, numerosDoCrm, porEtapa, posicaoAoSoltar, SITUACOES_CONTATO, situacaoDoPrazo, TIPOS_ATIVIDADE, type Atividade, type Contato, type EtapaNegocio, type Negocio, type SituacaoContato, type TipoAtividade } from './representante-crm'
 
 // M91 parte 2 — CRM do representante (Luiz, 05/12/2026), aproveitando o Pipeflow CRM dele.
 // O quadro é o pipeline-board do Pipeflow (mesma biblioteca de arrastar, mesma conta de posição, mesma volta atrás quando o
@@ -16,7 +18,6 @@ const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curr
 const pct = (v: number) => `${(v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 const diaDoPrazo = (p: string) => { const [a, m, d] = p.split('-'); return `${d}/${m}/${a}` }
 const diaHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-const quantos = (n: number) => (n === 1 ? '1 negócio' : `${n} negócios`)
 
 interface Crm { contatos: Contato[]; negocios: Negocio[] }
 /** Carrega o CRM de quem está logado. `recarregar` busca de novo depois de uma mudança. */
@@ -35,23 +36,32 @@ function useCrm(api: RepresentanteApi) {
   return { crm, setCrm, erro, setErro, recarregar }
 }
 
-function Prazo({ n }: { n: Negocio }) {
+function Prazo({ n, retorno = false }: { n: Negocio; retorno?: boolean }) {
   if (!n.prazo) return <span className="ad-mute2">sem prazo</span>
   const s = situacaoDoPrazo(n.prazo, n.etapa)
-  return <span className={`crm-prazo crm-prazo--${s}`}>{s === 'vencido' ? 'Venceu em' : 'Vence em'} {diaDoPrazo(n.prazo)}</span>
+  const rot = retorno ? (s === 'vencido' ? 'Era para falar em' : 'Falar de novo em') : s === 'vencido' ? 'Venceu em' : 'Vence em'
+  return <span className={`crm-prazo crm-prazo--${s}`}>{rot} {diaDoPrazo(n.prazo)}</span>
 }
 
-// ───────────────────────────── Propostas (o quadro) ─────────────────────────────
+// ───────────────────────────── Novos clientes (o quadro) ─────────────────────────────
+// Luiz, 13/12/2026 ("3 com 1"): o quadro se chama Novos clientes. "Novo cliente" abre o cadastro rápido (nome e WhatsApp);
+// tocar no cartão abre a ficha completa (quem é, plano, etapa, retorno). Sem microfone nos campos curtos (decisão do Luiz):
+// ele fica só na observação, que é texto longo.
+
+const nomeDoCartao = (n: Negocio) => n.contato_nome ?? n.titulo
+const quantosClientes = (n: number) => (n === 1 ? '1 cliente' : `${n} clientes`)
+const valorParaEnviar = (v: number) => String(v)
 
 export function Propostas({ api, podeMexer }: { api: RepresentanteApi; podeMexer: boolean }) {
   const { crm, setCrm, erro, setErro, recarregar } = useCrm(api)
   const [arrastando, setArrastando] = useState<string | null>(null)
-  const [form, setForm] = useState<{ negocio?: Negocio } | null>(null)
-  const [apagando, setApagando] = useState<Negocio | null>(null)
+  const [rapido, setRapido] = useState(false)
+  const [ficha, setFicha] = useState<{ negocio?: Negocio; nome?: string; telefone?: string } | null>(null)
   const [aviso, setAviso] = useState('')
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const colunas = useMemo(() => porEtapa(crm?.negocios ?? []), [crm])
   const cartaoNoAr = crm?.negocios.find((n) => n.id === arrastando) ?? null
+  const contatoDe = (n: Negocio) => crm?.contatos.find((c) => c.id === n.contato_id) ?? null
 
   /** Muda o cartão de lugar na hora (otimista) e desfaz se o servidor recusar: o mesmo desenho do Pipeflow. */
   const mover = async (id: string, etapa: EtapaNegocio, posicao: number) => {
@@ -66,7 +76,7 @@ export function Propostas({ api, podeMexer }: { api: RepresentanteApi; podeMexer
       setErro(r.mensagem)
       return
     }
-    if (etapa !== antes.etapa) setAviso(`Negócio movido para ${etapaDe(etapa).nome}.`)
+    if (etapa !== antes.etapa) setAviso(`${nomeDoCartao(atual)} foi para ${etapaDe(etapa).nome}.`)
   }
   const aoSoltar = (ev: DragEndEvent) => {
     setArrastando(null)
@@ -78,55 +88,48 @@ export function Propostas({ api, podeMexer }: { api: RepresentanteApi; podeMexer
     const coluna = colunas[etapa]
     void mover(n.id, etapa, posicaoAoSoltar(coluna[coluna.length - 1]?.posicao, undefined))
   }
-  const apagar = async () => {
-    if (!apagando) return
-    const r = await api.apagarNegocio(apagando.id)
-    setApagando(null)
-    if (!r.ok) { setErro(r.mensagem); return }
-    setAviso('Negócio apagado.')
-    await recarregar()
-  }
+  const fechouFicha = async (msg: string) => { setFicha(null); setAviso(msg); await recarregar() }
 
   return (
-    <>
-      <div className="ad-titulo"><h1>Propostas</h1><span className="ad-mute">os seus negócios, etapa por etapa</span></div>
-      {erro && <p role="alert" className="ad-erro">{erro}</p>}
-      {!crm && !erro && <p role="status" className="ad-mute">Carregando o seu quadro…</p>}
-      {crm && (
-        <>
-          <div className="ad-linha">
-            {podeMexer && <button type="button" className="ad-botao ad-botao--lime" onClick={() => { setForm({}); setAviso('') }}>Novo negócio</button>}
-            {aviso && <span role="status" className="ad-mute">{aviso}</span>}
-          </div>
-          {form && <FormNegocio api={api} negocio={form.negocio} contatos={crm.contatos} onFechar={() => setForm(null)} onSalvo={async () => { setForm(null); setAviso('Negócio guardado.'); await recarregar() }} />}
-          {apagando && (
-            <div role="alertdialog" aria-label="Apagar o negócio?" className="ad-rep-confirma">
-              <b>Apagar o negócio?</b>
-              <p className="ad-p">“{apagando.titulo}” sai do seu quadro. Isso não dá para desfazer. O contato continua na sua lista.</p>
-              <div className="ad-linha">
-                <button type="button" className="ad-botao ad-botao--aviso" onClick={() => void apagar()}>Sim, apagar</button>
-                <button type="button" className="ad-botao" onClick={() => setApagando(null)}>Não apagar</button>
+    <div className={`nc-tela ${ficha ? 'nc-tela--com-ficha' : ''}`}>
+      <div className="nc-quadro">
+        <div className="ad-titulo nc-topo"><h1>Novos clientes</h1><span className="ad-mute">cada cliente, etapa por etapa</span>
+          {podeMexer && crm && <button type="button" className="ad-botao ad-botao--lime nc-novo" aria-label="Novo cliente" onClick={() => { setRapido(true); setAviso('') }}><Icone nome="mais" tamanho={18} /><span>Novo cliente</span></button>}
+        </div>
+        {erro && <p role="alert" className="ad-erro">{erro}</p>}
+        {!crm && !erro && <p role="status" className="ad-mute">Carregando o seu quadro…</p>}
+        {aviso && <p role="status" className="ad-mute">{aviso}</p>}
+        {crm && (
+          <>
+            <p className="ad-mute2">{podeMexer ? 'Toque no cartão para ver e completar a ficha. Arraste para mudar de etapa; no celular, use “Mover”.' : 'A sua parceria foi encerrada: o quadro fica só para consulta.'}</p>
+            <DndContext sensors={sensores} onDragStart={(ev: DragStartEvent) => setArrastando(String(ev.active.id))} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}>
+              <div className="crm-quadro">
+                {ETAPAS.map((e) => (
+                  <Coluna key={e.id} etapa={e.id} negocios={colunas[e.id]}>
+                    {colunas[e.id].map((n) => (
+                      <CartaoArrastavel key={n.id} n={n} travado={!podeMexer} aberto={ficha?.negocio?.id === n.id}>
+                        <Cartao n={n} contato={contatoDe(n)} podeMexer={podeMexer} onAbrir={() => { setFicha({ negocio: n }); setAviso('') }} onMover={(etapa) => moverParaOFim(n, etapa)} />
+                      </CartaoArrastavel>
+                    ))}
+                  </Coluna>
+                ))}
               </div>
-            </div>
-          )}
-          <p className="ad-mute2">{podeMexer ? 'Arraste um cartão para mudar de etapa ou de ordem. No celular, use “Mover” no próprio cartão.' : 'A sua parceria foi encerrada: o quadro fica só para consulta.'}</p>
-          <DndContext sensors={sensores} onDragStart={(ev: DragStartEvent) => setArrastando(String(ev.active.id))} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}>
-            <div className="crm-quadro">
-              {ETAPAS.map((e) => (
-                <Coluna key={e.id} etapa={e.id} negocios={colunas[e.id]}>
-                  {colunas[e.id].map((n) => (
-                    <CartaoArrastavel key={n.id} n={n} travado={!podeMexer}>
-                      <Cartao n={n} podeMexer={podeMexer} onEditar={() => { setForm({ negocio: n }); setAviso('') }} onApagar={() => setApagando(n)} onMover={(etapa) => moverParaOFim(n, etapa)} />
-                    </CartaoArrastavel>
-                  ))}
-                </Coluna>
-              ))}
-            </div>
-            <DragOverlay>{cartaoNoAr ? <div className="crm-cartao crm-cartao--no-ar"><b>{cartaoNoAr.titulo}</b><span className="ad-num">{reais(cartaoNoAr.valor)}</span></div> : null}</DragOverlay>
-          </DndContext>
-        </>
+              <DragOverlay>{cartaoNoAr ? <div className="crm-cartao crm-cartao--no-ar"><b>{nomeDoCartao(cartaoNoAr)}</b><span className="ad-num">{reais(cartaoNoAr.valor)}</span></div> : null}</DragOverlay>
+            </DndContext>
+          </>
+        )}
+      </div>
+      {crm && rapido && (
+        <CadastroRapido api={api} contatos={crm.contatos}
+          onFechar={() => setRapido(false)}
+          onSalvo={async (nome) => { setRapido(false); setAviso(`${nome} entrou no seu quadro.`); await recarregar() }}
+          onCompleto={(nome, telefone) => { setRapido(false); setFicha({ nome, telefone }) }} />
       )}
-    </>
+      {crm && ficha && (
+        <FichaCliente key={ficha.negocio?.id ?? 'novo'} api={api} negocio={ficha.negocio} contato={ficha.negocio ? contatoDe(ficha.negocio) : null} nomeInicial={ficha.nome} telefoneInicial={ficha.telefone}
+          onFechar={() => setFicha(null)} onSalvo={(nome) => fechouFicha(`${nome}: ficha guardada.`)} onTirado={(nome) => fechouFicha(`${nome} saiu do quadro.`)} />
+      )}
+    </div>
   )
 }
 
@@ -136,92 +139,231 @@ function Coluna({ etapa, negocios, children }: { etapa: EtapaNegocio; negocios: 
   const total = negocios.reduce((s, n) => s + n.valor, 0)
   return (
     <section ref={setNodeRef} className={`crm-coluna ${meta.classe} ${isOver ? 'crm-coluna--alvo' : ''}`} aria-label={`Coluna ${meta.nome}`}>
-      <div className="crm-coluna-cab"><span className="crm-ponto" aria-hidden="true" /><b>{meta.nome}</b><span className="ad-mute2">{quantos(negocios.length)}</span></div>
+      <div className="crm-coluna-cab"><span className="crm-ponto" aria-hidden="true" /><b>{meta.nome}</b><span className="ad-mute2">{quantosClientes(negocios.length)}</span></div>
       <div className="crm-coluna-total ad-num">{`Total ${reais(total)}`}</div>
       <div className="crm-coluna-corpo">
         <SortableContext items={negocios.map((n) => n.id)} strategy={verticalListSortingStrategy}>
-          {negocios.length > 0 ? children : <div className="crm-vazia">{isOver ? 'Solte aqui' : 'Sem negócios'}</div>}
+          {negocios.length > 0 ? children : <div className="crm-vazia">{isOver ? 'Solte aqui' : 'Ninguém aqui'}</div>}
         </SortableContext>
       </div>
     </section>
   )
 }
 
-function CartaoArrastavel({ n, travado, children }: { n: Negocio; travado: boolean; children: ReactNode }) {
+function CartaoArrastavel({ n, travado, aberto, children }: { n: Negocio; travado: boolean; aberto: boolean; children: ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: n.id, disabled: travado })
   return (
-    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} {...attributes} {...(travado ? {} : listeners)} role="group" aria-label={n.titulo} aria-roledescription={travado ? undefined : 'cartão que pode ser arrastado'} className={`crm-cartao ${etapaDe(n.etapa).classe} ${isDragging ? 'crm-cartao--saindo' : ''} ${travado ? '' : 'crm-cartao--pega'}`}>
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} {...attributes} {...(travado ? {} : listeners)} role="group" aria-label={nomeDoCartao(n)} aria-roledescription={travado ? undefined : 'cartão que pode ser arrastado'} className={`crm-cartao ${etapaDe(n.etapa).classe} ${isDragging ? 'crm-cartao--saindo' : ''} ${travado ? '' : 'crm-cartao--pega'} ${aberto ? 'crm-cartao--aberto' : ''}`}>
       {children}
     </div>
   )
 }
 
-function Cartao({ n, podeMexer, onEditar, onApagar, onMover }: { n: Negocio; podeMexer: boolean; onEditar: () => void; onApagar: () => void; onMover: (e: EtapaNegocio) => void }) {
-  // Os controles ficam dentro do cartão arrastável: parar o "pointerdown" impede que tocar neles comece um arrasto.
+function Cartao({ n, contato, podeMexer, onAbrir, onMover }: { n: Negocio; contato: Contato | null; podeMexer: boolean; onAbrir: () => void; onMover: (e: EtapaNegocio) => void }) {
   const naoArrastar = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation() }
+  const nome = nomeDoCartao(n)
+  const pl = planoDoValor(n.valor)
+  const linha = [n.contato_empresa, pl ? `${NOME_DO_PLANO[pl.plano]} ${pl.ciclo}` : null].filter(Boolean).join(' · ')
+  const falta = podeMexer ? faltaNoCartao(n, n.contato_id ? contato : null) : []
+  const corpo = (
+    <>
+      <b className="crm-cartao-titulo">{nome}</b>
+      {linha && <span className="ad-mute2">{linha}</span>}
+      {n.valor > 0 && <span className="crm-cartao-valor ad-num">{reais(n.valor)}</span>}
+      {n.prazo && <Prazo n={n} retorno />}
+      {falta.length > 0 && <span className="nc-falta">{falta.map((f) => <span key={f}>{`+ ${f}`}</span>)}</span>}
+    </>
+  )
   return (
     <>
-      <b className="crm-cartao-titulo">{n.titulo}</b>
-      <span className="crm-cartao-valor ad-num">{reais(n.valor)}</span>
-      <span className="ad-mute2">{n.contato_nome ? [n.contato_nome, n.contato_empresa].filter(Boolean).join(' · ') : 'sem contato ligado'}</span>
-      <Prazo n={n} />
+      {podeMexer ? <button type="button" className="nc-abrir" aria-label={`Abrir ${nome}`} onClick={onAbrir}>{corpo}</button> : corpo}
       {podeMexer && (
         <div className="crm-cartao-acoes" {...naoArrastar}>
-          <label className="crm-mover"><span className="crm-so-leitor">{`Mover ${n.titulo} para`}</span>
-            <select aria-label={`Mover ${n.titulo} para`} value={n.etapa} onChange={(e) => onMover(e.target.value as EtapaNegocio)}>
+          <label className="crm-mover"><span className="crm-so-leitor">{`Mover ${nome} para`}</span>
+            <select aria-label={`Mover ${nome} para`} value={n.etapa} onChange={(e) => onMover(e.target.value as EtapaNegocio)}>
               {ETAPAS.map((e) => <option key={e.id} value={e.id}>{e.id === n.etapa ? `Mover (está em ${e.nome})` : e.nome}</option>)}
             </select>
           </label>
-          <button type="button" className="ad-link" aria-label={`Editar ${n.titulo}`} onClick={onEditar}>Editar</button>
-          <button type="button" className="ad-link crm-link-apagar" aria-label={`Apagar ${n.titulo}`} onClick={onApagar}>Apagar</button>
         </div>
       )}
     </>
   )
 }
 
-function FormNegocio({ api, negocio, contatos, contatoFixo, onFechar, onSalvo }: { api: RepresentanteApi; negocio?: Negocio; contatos: Contato[]; contatoFixo?: string; onFechar: () => void; onSalvo: () => void | Promise<void> }) {
-  const [d, setD] = useState({ titulo: negocio?.titulo ?? '', valor: negocio ? negocio.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '', contato: negocio?.contato_id ?? contatoFixo ?? '', etapa: negocio?.etapa ?? ('novo' as EtapaNegocio), prazo: negocio?.prazo ?? '' })
+/** Campo de texto curto, sem microfone (Luiz, 13/12/2026). */
+function Campo({ rotulo, obs, valor, onChange, placeholder, type = 'text', autoFocus, autoComplete }: { rotulo: string; obs?: string; valor: string; onChange: (v: string) => void; placeholder?: string; type?: string; autoFocus?: boolean; autoComplete?: string }) {
+  return (
+    <label className="nc-campo"><span className="nc-rot">{rotulo}{obs && <span> {obs}</span>}</span>
+      <input type={type} value={valor} placeholder={placeholder} autoFocus={autoFocus} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  )
+}
+
+function CadastroRapido({ api, contatos, onFechar, onSalvo, onCompleto }: { api: RepresentanteApi; contatos: Contato[]; onFechar: () => void; onSalvo: (nome: string) => void | Promise<void>; onCompleto: (nome: string, telefone: string) => void }) {
+  const [nome, setNome] = useState('')
+  const [telefone, setTelefone] = useState('')
+  const [usar, setUsar] = useState<Contato | null>(null)
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
-  const pronto = d.titulo.trim().length >= 2
-  const titulo = negocio ? 'Editar o negócio' : 'Novo negócio'
-  const enviar = async (e: FormEvent) => {
+  const parecido = usar ? null : contatoParecido(contatos, nome)
+  const pronto = nome.trim().length >= 2
+  const salvar = async (e: FormEvent) => {
     e.preventDefault()
     if (!pronto || enviando) return
-    setEnviando(true)
-    const r = await api.salvarNegocio({ id: negocio?.id, titulo: d.titulo, valor: d.valor, etapa: d.etapa, prazo: d.prazo || null, contato_id: d.contato || null })
+    setEnviando(true); setErro('')
+    let contatoId = usar?.id
+    if (!contatoId) {
+      const c = await api.salvarContato({ nome: nome.trim(), telefone: telefone.trim() })
+      if (!c.ok) { setEnviando(false); setErro(c.mensagem); return }
+      contatoId = c.contato.id
+    }
+    const r = await api.salvarNegocio({ titulo: nome.trim(), valor: '0', etapa: 'novo', prazo: null, contato_id: contatoId })
     setEnviando(false)
-    if (r.ok) await onSalvo(); else setErro(r.mensagem)
+    if (r.ok) await onSalvo(nome.trim()); else setErro(r.mensagem)
   }
   return (
-    <form className="ad-card ad-rep-form" aria-label={titulo} onSubmit={enviar}>
-      <span className="ad-rotulo">{titulo.toUpperCase()}</span>
-      <div className="ad-rep-campos">
-        <CampoFalado rotulo="Nome do negócio" valor={d.titulo} onChange={(titulo) => setD({ ...d, titulo })} placeholder="Plano Team da Loja da Ju" />
-        <CampoFalado rotulo="Valor (R$)" valor={d.valor} onChange={(valor) => setD({ ...d, valor })} placeholder="297,00" />
-        <label className="ad-campo-data">Contato
-          <select value={d.contato} onChange={(e) => setD({ ...d, contato: e.target.value })} disabled={!!contatoFixo}>
-            <option value="">Sem contato ligado</option>
-            {contatos.map((c) => <option key={c.id} value={c.id}>{c.empresa ? `${c.nome} · ${c.empresa}` : c.nome}</option>)}
-          </select>
-        </label>
-        <label className="ad-campo-data">Etapa
-          <select value={d.etapa} onChange={(e) => setD({ ...d, etapa: e.target.value as EtapaNegocio })}>
-            {ETAPAS.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
-          </select>
-        </label>
-        <label className="ad-campo-data">Prazo
-          <input type="date" value={d.prazo} onChange={(e) => setD({ ...d, prazo: e.target.value })} />
-        </label>
+    <div className="nc-fundo" onClick={onFechar}>
+      <form role="dialog" aria-modal="true" aria-label="Novo cliente" className="nc-folha" onClick={(e) => e.stopPropagation()} onSubmit={salvar}>
+        <span className="nc-puxa" aria-hidden="true" />
+        <div className="nc-cab"><h2>Novo cliente</h2><button type="button" className="nc-x" aria-label="Fechar" onClick={onFechar}><Icone nome="x" tamanho={16} /></button></div>
+        <Campo rotulo="Nome do cliente" valor={nome} onChange={(v) => { setNome(v); setUsar(null) }} placeholder="Nome e sobrenome" autoFocus autoComplete="off" />
+        {parecido && (
+          <div className="nc-sug">
+            <span>Já está nos seus contatos: <b>{[parecido.nome, parecido.empresa].filter(Boolean).join(' · ')}</b></span>
+            <button type="button" className="ad-botao ad-botao--lime" aria-label={`Usar ${parecido.nome}`} onClick={() => { setUsar(parecido); setNome(parecido.nome); setTelefone(parecido.telefone ?? '') }}>Usar</button>
+          </div>
+        )}
+        {!usar && <Campo rotulo="WhatsApp" obs="(se tiver)" type="tel" valor={telefone} onChange={setTelefone} placeholder="(31) 90000-0000" autoComplete="off" />}
+        {usar && <p className="ad-mute2">{`O negócio fica ligado a ${usar.nome}, que já está nos seus contatos.`}</p>}
+        {erro && <p role="alert" className="ad-erro">{erro}</p>}
+        <button type="submit" className="ad-botao ad-botao--lime nc-cheio" disabled={!pronto || enviando}>Salvar</button>
+        {!usar && <button type="button" className="ad-botao nc-cheio" disabled={!pronto} onClick={() => onCompleto(nome.trim(), telefone.trim())}>Preencher tudo agora</button>}
+        <p className="ad-mute2 nc-centro">Plano, etapa e retorno você completa depois, tocando no cartão.</p>
+      </form>
+    </div>
+  )
+}
+
+const RETORNOS: ReadonlyArray<{ nome: string; dias: number }> = [{ nome: 'Hoje', dias: 0 }, { nome: 'Amanhã', dias: 1 }, { nome: 'Em 3 dias', dias: 3 }, { nome: 'Em 1 semana', dias: 7 }]
+
+function FichaCliente({ api, negocio, contato, nomeInicial, telefoneInicial, onFechar, onSalvo, onTirado }: { api: RepresentanteApi; negocio?: Negocio; contato: Contato | null; nomeInicial?: string; telefoneInicial?: string; onFechar: () => void; onSalvo: (nome: string) => void | Promise<void>; onTirado: (nome: string) => void | Promise<void> }) {
+  const pl = negocio ? planoDoValor(negocio.valor) : null
+  const [d, setD] = useState({
+    nome: contato?.nome ?? (negocio && !negocio.contato_id ? negocio.titulo : nomeInicial ?? ''),
+    telefone: contato?.telefone ?? telefoneInicial ?? '',
+    empresa: contato?.empresa ?? '',
+    plano: pl?.plano ?? null as IdPlano | null,
+    ciclo: pl?.ciclo ?? ('mensal' as Ciclo),
+    etapa: negocio?.etapa ?? ('novo' as EtapaNegocio),
+    prazo: negocio?.prazo ?? '',
+    obs: '',
+  })
+  const [escolherDia, setEscolherDia] = useState(false)
+  const [erro, setErro] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [tirando, setTirando] = useState(false)
+  // Valor que não bate com nenhum plano (negócio antigo, desconto): fica como está até escolher um plano.
+  const valor = d.plano ? valorDoPlano(d.plano, d.ciclo) : (negocio?.valor ?? 0)
+  const pronto = d.nome.trim().length >= 2
+  const titulo = `Ficha de ${d.nome.trim() || 'novo cliente'}`
+  const tituloFixo = negocio ? `Ficha de ${nomeDoCartao(negocio)}` : (nomeInicial ? `Ficha de ${nomeInicial}` : titulo)
+  const zap = d.telefone.replace(/\D/g, '')
+  // No celular a ficha ocupa a tela: começa do topo, não de onde o quadro estava rolado.
+  const topo = useCallback((el: HTMLFormElement | null) => { el?.scrollIntoView?.({ block: 'start' }) }, [])
+
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!pronto || enviando) return
+    setEnviando(true); setErro('')
+    let contatoId = negocio?.contato_id ?? null
+    const dadosContato = { nome: d.nome.trim(), telefone: d.telefone.trim(), empresa: d.empresa.trim() }
+    const mudouContato = !contato || contato.nome !== dadosContato.nome || (contato.telefone ?? '') !== dadosContato.telefone || (contato.empresa ?? '') !== dadosContato.empresa
+    if (mudouContato) {
+      const c = await api.salvarContato(contato ? { id: contato.id, email: contato.email ?? '', cargo: contato.cargo ?? '', cidade: contato.cidade ?? '', uf: contato.uf ?? '', ...dadosContato } : dadosContato)
+      if (!c.ok) { setEnviando(false); setErro(c.mensagem); return }
+      contatoId = c.contato.id
+    }
+    const titulo = tituloDoNegocio(d.plano, d.ciclo, d.plano || !negocio ? d.nome : (negocio.contato_id ? d.nome : negocio.titulo))
+    const r = await api.salvarNegocio({ id: negocio?.id, titulo: d.plano || !negocio || negocio.contato_id ? titulo : negocio.titulo, valor: valorParaEnviar(valor), etapa: d.etapa, prazo: d.prazo || null, contato_id: contatoId })
+    if (!r.ok) { setEnviando(false); setErro(r.mensagem); return }
+    if (d.obs.trim() && contatoId) await api.criarAtividade({ contato_id: contatoId, tipo: 'nota', descricao: d.obs.trim() })
+    setEnviando(false)
+    await onSalvo(d.nome.trim())
+  }
+  const tirar = async () => {
+    if (!negocio) return
+    const r = await api.apagarNegocio(negocio.id)
+    setTirando(false)
+    if (!r.ok) { setErro(r.mensagem); return }
+    await onTirado(nomeDoCartao(negocio))
+  }
+
+  return (
+    <form ref={topo} className="nc-ficha" aria-label={tituloFixo} onSubmit={salvar}>
+      <div className="nc-cab">
+        <button type="button" className="nc-x nc-so-fone" aria-label="Voltar ao quadro" onClick={onFechar}><Icone nome="seta-esquerda" tamanho={18} /></button>
+        <h2>{d.nome.trim() || 'Novo cliente'}</h2>
+        <button type="button" className="nc-x nc-so-pc" aria-label="Fechar a ficha" onClick={onFechar}><Icone nome="x" tamanho={16} /></button>
       </div>
-      <p className="ad-mute2">O valor é quanto o cliente vai pagar por mês (ou no ano). O prazo é o dia em que você combinou de dar retorno; o cartão avisa quando estiver perto.</p>
+
+      <span className="ad-rotulo">QUEM É</span>
+      <Campo rotulo="Nome do cliente" valor={d.nome} onChange={(nome) => setD({ ...d, nome })} placeholder="Nome e sobrenome" autoComplete="off" />
+      <div className="nc-dois">
+        <Campo rotulo="WhatsApp" type="tel" valor={d.telefone} onChange={(telefone) => setD({ ...d, telefone })} placeholder="(31) 90000-0000" autoComplete="off" />
+        <Campo rotulo="Empresa" obs="(se tiver)" valor={d.empresa} onChange={(empresa) => setD({ ...d, empresa })} placeholder="Loja da Ju" autoComplete="off" />
+      </div>
+
+      <span className="ad-rotulo">O QUE VAI COMPRAR {!(valor > 0) && <span className="nc-falta-tag">falta</span>}</span>
+      <div className="nc-planos" role="group" aria-label="Plano">
+        {PLANOS.map((p) => (
+          <button key={p} type="button" className={`nc-plano ${d.plano === p ? 'nc-plano--on' : ''}`} aria-pressed={d.plano === p} onClick={() => setD({ ...d, plano: d.plano === p ? null : p })}>
+            <b>{NOME_DO_PLANO[p]}</b><span>{`${reais(MENSAL[p]).replace(/,00$/, '')}/mês`}</span>
+          </button>
+        ))}
+      </div>
+      <div className="nc-seg" role="group" aria-label="Como vai pagar">
+        <button type="button" aria-pressed={d.ciclo === 'mensal'} onClick={() => setD({ ...d, ciclo: 'mensal' })}>Mensal</button>
+        <button type="button" aria-pressed={d.ciclo === 'anual'} onClick={() => setD({ ...d, ciclo: 'anual' })}>Anual −20%</button>
+      </div>
+      <p className="ad-mute2">{valor > 0 ? `Valor: ${reais(valor)} ${d.plano && d.ciclo === 'anual' ? 'por ano' : 'por mês'}.` : 'Toque no plano que o cliente quer: o valor entra sozinho.'}</p>
+
+      <span className="ad-rotulo">PRÓXIMO PASSO {!d.prazo && <span className="nc-falta-tag">falta</span>}</span>
+      <span className="nc-rot">Em que pé está</span>
+      <div className="nc-chips" role="group" aria-label="Em que pé está">
+        {ETAPAS.map((e) => <button key={e.id} type="button" className={`nc-chip ${e.classe}`} aria-pressed={d.etapa === e.id} onClick={() => setD({ ...d, etapa: e.id })}><span className="crm-ponto" aria-hidden="true" />{e.nome}</button>)}
+      </div>
+      <span className="nc-rot">Quando falar de novo</span>
+      <div className="nc-chips" role="group" aria-label="Quando falar de novo">
+        {RETORNOS.map((r) => { const dia = diaDoRetorno(r.dias); return <button key={r.nome} type="button" className="nc-chip" aria-pressed={!escolherDia && d.prazo === dia} onClick={() => { setEscolherDia(false); setD({ ...d, prazo: dia }) }}>{r.nome}</button> })}
+        <button type="button" className="nc-chip" aria-pressed={escolherDia || (!!d.prazo && !RETORNOS.some((r) => diaDoRetorno(r.dias) === d.prazo))} onClick={() => setEscolherDia(true)}>Escolher o dia</button>
+      </div>
+      {escolherDia && <label className="nc-campo"><span className="nc-rot">Dia</span><input type="date" value={d.prazo} onChange={(e) => setD({ ...d, prazo: e.target.value })} /></label>}
+      {d.prazo && <p className="ad-mute2">{`${retornoPorExtenso(d.prazo)}. O cartão avisa no dia.`}</p>}
+
+      <CampoFalado rotulo="Observação" obs="(se quiser)" valor={d.obs} onChange={(obs) => setD({ ...d, obs })} placeholder="O que o cliente contou, em poucas palavras" />
+      {d.obs.trim() && <p className="ad-mute2">Vai para o histórico do contato.</p>}
+
       {erro && <p role="alert" className="ad-erro">{erro}</p>}
       <div className="ad-linha">
-        <button type="submit" className="ad-botao ad-botao--lime" disabled={!pronto || enviando}>Salvar o negócio</button>
-        <button type="button" className="ad-botao" onClick={onFechar}>Não salvar</button>
-        {!pronto && <span className="ad-mute2">Dê um nome ao negócio para liberar o botão.</span>}
+        <button type="submit" className="ad-botao ad-botao--lime nc-salvar" disabled={!pronto || enviando}>Salvar</button>
+        <button type="button" className="ad-botao nc-so-pc" onClick={onFechar}>Fechar</button>
       </div>
+      {(zap.length >= 10 || negocio) && (
+        <div className="nc-rodape">
+          {zap.length >= 10 && <a className="ad-botao" href={`https://wa.me/${zap.length <= 11 ? `55${zap}` : zap}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
+          {negocio && <button type="button" className="ad-link crm-link-apagar" onClick={() => setTirando(true)}>Tirar do quadro</button>}
+        </div>
+      )}
+      {tirando && negocio && (
+        <div role="alertdialog" aria-label="Tirar do quadro?" className="ad-rep-confirma">
+          <b>Tirar do quadro?</b>
+          <p className="ad-p">{`O cartão de ${nomeDoCartao(negocio)} sai do quadro e não dá para desfazer. O contato continua na sua lista.`}</p>
+          <div className="ad-linha">
+            <button type="button" className="ad-botao ad-botao--aviso" onClick={() => void tirar()}>Sim, tirar</button>
+            <button type="button" className="ad-botao" onClick={() => setTirando(false)}>Não tirar</button>
+          </div>
+        </div>
+      )}
     </form>
   )
 }
@@ -392,7 +534,7 @@ function UmContato({ api, contato, negocios, podeMexer, onMudou, onVoltar }: { a
 
       <section className="ad-card" aria-label="Negócios deste contato">
         <span className="ad-rotulo">NEGÓCIOS DESTE CONTATO</span>
-        {negocios.length === 0 && <p className="ad-mute">Nenhum negócio ligado a este contato. Crie um em “Propostas” e escolha este contato.</p>}
+        {negocios.length === 0 && <p className="ad-mute">Nenhum negócio ligado a este contato. Crie um em “Novos clientes”.</p>}
         {negocios.map((n) => (
           <div key={n.id} className="ad-tabela ad-tabela--cart">
             <span><b>{n.titulo}</b></span>
@@ -438,7 +580,7 @@ export function NegociosNoInicio({ api }: { api: RepresentanteApi }) {
   return (
     <>
       <div className="ad-kpis" role="group" aria-label="Seus negócios">
-        <div className="ad-kpi"><span className="ad-kpi-nome">Negócios em aberto</span><span className="ad-kpi-v">{n.abertos}</span><span className="ad-mute2">no seu quadro de Propostas</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Negócios em aberto</span><span className="ad-kpi-v">{n.abertos}</span><span className="ad-mute2">no seu quadro de Novos clientes</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Valor em aberto</span><span className="ad-kpi-v">{reais(n.valor_aberto)}</span><span className="ad-mute2">soma dos negócios ainda não fechados</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Você fecha</span><span className="ad-kpi-v">{pct(n.conversao)}</span><span className="ad-mute2">dos negócios que chegam ao fim</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Contatos</span><span className="ad-kpi-v">{n.contatos.toLocaleString('pt-BR')}</span><span className="ad-mute2">pessoas na sua lista</span></div>

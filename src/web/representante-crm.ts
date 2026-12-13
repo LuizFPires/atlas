@@ -2,6 +2,7 @@
 // lib/leads/filter.ts, lib/dashboard/metrics.ts e a conta de posição do pipeline-board.tsx), com os nomes e as etapas do Atlas.
 // Só funções puras: a tela e os testes usam exatamente as mesmas.
 
+import { MENSAL, PLANOS, valorAnual, type Ciclo, type IdPlano } from './planos'
 export type EtapaNegocio = 'novo' | 'conversa_marcada' | 'conversando' | 'proposta' | 'negociacao' | 'ganho' | 'perdido'
 export type SituacaoContato = 'novo' | 'em_contato' | 'convertido' | 'perdido'
 export type TipoAtividade = 'ligacao' | 'whatsapp' | 'email' | 'reuniao' | 'nota'
@@ -96,4 +97,41 @@ export function numerosDoCrm(negocios: Negocio[], contatos: number, limite = 5):
     funil: ETAPAS.map((e) => ({ etapa: e.id, nome: e.nome, classe: e.classe, quantos: negocios.filter((n) => n.etapa === e.id).length })),
     proximos: abertos.filter((n) => n.prazo).sort((a, b) => String(a.prazo).localeCompare(String(b.prazo))).slice(0, limite),
   }
+}
+
+// ── Novos clientes (Luiz, 13/12/2026, proposta "3 com 1") ──
+// O plano vira o valor do negócio (e o valor diz qual é o plano), sem coluna nova no banco: os preços são fixos (planos.ts).
+export function valorDoPlano(plano: IdPlano, ciclo: Ciclo): number { return ciclo === 'anual' ? valorAnual(plano) : MENSAL[plano] }
+export function planoDoValor(valor: number): { plano: IdPlano; ciclo: Ciclo } | null {
+  for (const plano of PLANOS) for (const ciclo of ['mensal', 'anual'] as const) if (Math.abs(valorDoPlano(plano, ciclo) - valor) < 0.005) return { plano, ciclo }
+  return null
+}
+export const NOME_DO_PLANO: Record<IdPlano, string> = { start: 'Start', team: 'Team', master: 'Master' }
+export function tituloDoNegocio(plano: IdPlano | null, ciclo: Ciclo, nome: string): string { return plano ? `Plano ${NOME_DO_PLANO[plano]} ${ciclo}` : nome.trim() }
+
+/** O que ainda falta no cartão, para o representante completar tocando nele. Cartão fechado (Fechou/Perdeu) não cobra nada. */
+export function faltaNoCartao(n: Pick<Negocio, 'valor' | 'prazo' | 'etapa'>, contato: Pick<Contato, 'telefone'> | null): string[] {
+  if (!etapaDe(n.etapa).aberta) return []
+  return [!contato?.telefone?.trim() && 'WhatsApp', !(n.valor > 0) && 'plano', !n.prazo && 'retorno'].filter((x): x is string => !!x)
+}
+
+const FUSO_BRASILIA = -3 * 3_600_000
+const diaISO = (t: number) => new Date(t).toISOString().slice(0, 10)
+/** O dia de "daqui a N dias", contado no calendário de Brasília. */
+export function diaDoRetorno(dias: number, agora: Date = new Date()): string { return diaISO(agora.getTime() + FUSO_BRASILIA + dias * 86_400_000) }
+const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+/** "Amanhã, segunda, 14/12" — como a gente fala. */
+export function retornoPorExtenso(dia: string, agora: Date = new Date()): string {
+  const [a, m, d] = dia.split('-').map(Number)
+  const semana = SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]
+  const dm = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
+  const quando = dia === diaDoRetorno(0, agora) ? 'Hoje' : dia === diaDoRetorno(1, agora) ? 'Amanhã' : ''
+  return quando ? `${quando}, ${semana}, ${dm}` : `${semana[0].toUpperCase()}${semana.slice(1)}, ${dm}`
+}
+
+/** O contato que já existe com esse nome (qualquer palavra começando pelo que foi digitado, sem acento), a partir de 3 letras. */
+export function contatoParecido(contatos: Contato[], nome: string): Contato | null {
+  const q = semAcento(nome.trim())
+  if (q.length < 3) return null
+  return contatos.find((c) => { const n = semAcento(c.nome); return n.startsWith(q) || n.split(/\s+/).some((p) => p.startsWith(q)) }) ?? null
 }

@@ -129,7 +129,7 @@ function Conversa({ api, id, podeMexer, onVoltar }: { api: RepresentanteApi; id:
           <p className="ad-p">{`Se ${primeiro(c.nome)} assinar pelo seu link (ou digitar o seu código na compra), entra na sua carteira sozinha. Se assinar direto no site, sem o link, a venda não fica com você.`}</p>
         </div>
         <div className="ad-card">
-          <span className="ad-rotulo ag-caixa">Em Propostas</span>
+          <span className="ad-rotulo ag-caixa">Em Novos clientes</span>
           <p className="ad-p">Esta conversa já está no seu quadro, na coluna Conversa marcada. Depois de falar, arraste o cartão para a coluna certa.</p>
         </div>
         {livres && (

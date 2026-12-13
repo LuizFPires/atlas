@@ -1,6 +1,6 @@
 // Lógica do CRM do representante, trazida do Pipeflow CRM do Luiz: etapas, prazo, busca, números e o destino ao soltar o cartão.
 import { describe, expect, it } from 'vitest'
-import { destinoAoSoltar, ETAPAS, filtrarContatos, numerosDoCrm, porEtapa, situacaoDoPrazo, type Contato, type Negocio } from './representante-crm'
+import { contatoParecido, destinoAoSoltar, diaDoRetorno, ETAPAS, faltaNoCartao, filtrarContatos, numerosDoCrm, planoDoValor, porEtapa, retornoPorExtenso, situacaoDoPrazo, tituloDoNegocio, valorDoPlano, type Contato, type Negocio } from './representante-crm'
 
 const neg = (id: string, etapa: Negocio['etapa'], posicao: number, valor = 100, prazo: string | null = null): Negocio => ({ id, titulo: `Negócio ${id}`, valor, etapa, prazo, posicao, contato_id: null, contato_nome: null, contato_empresa: null, criado_em: '2026-11-01T12:00:00Z' })
 const HOJE = new Date(2026, 11, 5, 15, 0, 0)
@@ -73,5 +73,49 @@ describe('números do Início (os do painel do Pipeflow)', () => {
   })
   it('sem negócio fechado, a conversão é zero (e não um erro)', () => {
     expect(numerosDoCrm([neg('a', 'novo', 1)], 0).conversao).toBe(0)
+  })
+})
+
+// Novos clientes (Luiz, 13/12/2026, proposta "3 com 1"): cadastro rápido e a ficha completa tocando no cartão.
+describe('novos clientes: regras da ficha', () => {
+  const ag = new Date('2026-12-13T15:00:00Z') // domingo, 12h em Brasília
+  it('o plano e o ciclo dão o valor; o valor devolve o plano (assim o cartão sabe qual é)', () => {
+    expect(valorDoPlano('team', 'mensal')).toBe(297)
+    expect(valorDoPlano('master', 'anual')).toBe(3811.2)
+    expect(planoDoValor(197)).toEqual({ plano: 'start', ciclo: 'mensal' })
+    expect(planoDoValor(3811.2)).toEqual({ plano: 'master', ciclo: 'anual' })
+    expect(planoDoValor(0)).toBeNull()
+    expect(planoDoValor(250)).toBeNull()
+  })
+  it('o nome do negócio vem do plano; sem plano, do nome do cliente', () => {
+    expect(tituloDoNegocio('team', 'mensal', 'Juliana Reis')).toBe('Plano Team mensal')
+    expect(tituloDoNegocio('start', 'anual', 'Juliana Reis')).toBe('Plano Start anual')
+    expect(tituloDoNegocio(null, 'mensal', 'Juliana Reis')).toBe('Juliana Reis')
+  })
+  it('o que falta no cartão: WhatsApp, plano e retorno; cartão fechado não cobra nada', () => {
+    const n = { valor: 0, prazo: null, etapa: 'novo' as const }
+    expect(faltaNoCartao(n, { telefone: null })).toEqual(['WhatsApp', 'plano', 'retorno'])
+    expect(faltaNoCartao({ ...n, valor: 297, prazo: '2026-12-20' }, { telefone: '(31) 9' })).toEqual([])
+    expect(faltaNoCartao({ ...n, valor: 120 }, { telefone: '(31) 9' })).toEqual(['retorno'])
+    expect(faltaNoCartao({ ...n, etapa: 'perdido' }, { telefone: null })).toEqual([])
+  })
+  it('retorno: hoje, amanhã, em 3 dias e em 1 semana, contados no dia de Brasília', () => {
+    expect(diaDoRetorno(0, ag)).toBe('2026-12-13')
+    expect(diaDoRetorno(1, ag)).toBe('2026-12-14')
+    expect(diaDoRetorno(7, ag)).toBe('2026-12-20')
+    expect(diaDoRetorno(1, new Date('2026-12-14T02:30:00Z'))).toBe('2026-12-14') // 23h30 do dia 13 em Brasília
+  })
+  it('o retorno escrito como gente fala', () => {
+    expect(retornoPorExtenso('2026-12-14', ag)).toBe('Amanhã, segunda, 14/12')
+    expect(retornoPorExtenso('2026-12-13', ag)).toBe('Hoje, domingo, 13/12')
+    expect(retornoPorExtenso('2026-12-18', ag)).toBe('Sexta, 18/12')
+  })
+  it('acha o contato que já existe pelo começo do nome (sem acento), a partir de 3 letras', () => {
+    const cs = [{ id: 'j', nome: 'Juliana Reis' }, { id: 'p', nome: 'Paulo Mendes' }] as Contato[]
+    expect(contatoParecido(cs, 'juli')?.id).toBe('j')
+    expect(contatoParecido(cs, 'mendes')?.id).toBe('p')
+    expect(contatoParecido(cs, 'Ju')).toBeNull()
+    expect(contatoParecido(cs, 'Juliana Reis')?.id).toBe('j')
+    expect(contatoParecido(cs, 'Carla')).toBeNull()
   })
 })
