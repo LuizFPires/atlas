@@ -2,7 +2,7 @@
 // Regras fixas: só horários dentro dos horários do representante, sem trava, com vaga (até 3 pessoas) e com sala de vídeo salva.
 // Quem chegou pelo link de um representante vê primeiro os horários dele. O link do e-mail (trocar ou desmarcar) é um token
 // guardado só como hash; ele vale até o horário da conversa.
-import { type AvisoRep, montarAvisoRepresentante, montarConfirmacaoConversa, montarLembreteConversa, montarSemRepresentante, type EmailMontado } from './emails-conversa.ts'
+import { type AvisoRep, fusoValido, montarAvisoRepresentante, montarConfirmacaoConversa, montarLembreteConversa, montarSemRepresentante, type EmailMontado } from './emails-conversa.ts'
 import { atende, DURACAO_MS, diaDe, entregarConversa, HORARIOS_PADRAO, horaDe, livresDoRep, meiaNoite, _interno, type AvisoConversa } from './representante-agenda.ts'
 import { limparCodigo } from './representantes.ts'
 import { type ConversaMarcada, ErroRegra, type Representante, type ResumoConversa, type Store } from './tipos.ts'
@@ -100,7 +100,7 @@ export async function marcarConversa(d: DepsConversa, p: Record<string, unknown>
   const r = await repLivreNo(d, codigo, inicio)
   if (!r) throw ocupado()
   const token = (d.novoToken ?? tokenAleatorio)()
-  const base = await d.store.criarConversa({ representante_id: null, inicio, fim: new Date(inicio.getTime() + DURACAO_MS), nome, email, whatsapp, cidade: texto(p.cidade, 80) || null, uf: texto(p.uf, 4) || null, resumo: lerResumo(p.resumo), situacao: 'marcada', contato_id: null, negocio_id: null, criado_em: d.agora(), token_hash: await hashToken(token) })
+  const base = await d.store.criarConversa({ representante_id: null, inicio, fim: new Date(inicio.getTime() + DURACAO_MS), nome, email, whatsapp, cidade: texto(p.cidade, 80) || null, uf: texto(p.uf, 4) || null, resumo: lerResumo(p.resumo), situacao: 'marcada', contato_id: null, negocio_id: null, criado_em: d.agora(), token_hash: await hashToken(token), idioma: p.idioma === 'en' ? 'en' : 'pt', fuso: fusoValido(p.fuso) })
   const c = await entregarConversa(d, base, r)
   await enviar(d, email, montarConfirmacaoConversa(c, r, linkGerenciar(token), 'marcada'))
   await enviar(d, r.email, montarAvisoRepresentante('nova', c, r))
@@ -119,7 +119,7 @@ async function pelaChave(d: DepsConversa, token: unknown) {
 /** A página do link do e-mail: a conversa e com quem. Só o primeiro nome do cliente volta (o resto ele já sabe). */
 export async function verPeloLink(d: DepsConversa, p: { token?: unknown }) {
   const { c, r } = await pelaChave(d, p.token)
-  return { nome: c.nome.split(' ')[0], quando: c.inicio.toISOString(), dia: diaDe(c.inicio), semana_dia: DIAS[_interno.semanaDia(diaDe(c.inicio))], hora: horaDe(c.inicio), representante: r ? nomePublico(r) : null, situacao: c.situacao }
+  return { nome: c.nome.split(' ')[0], quando: c.inicio.toISOString(), dia: diaDe(c.inicio), semana_dia: DIAS[_interno.semanaDia(diaDe(c.inicio))], hora: horaDe(c.inicio), representante: r ? nomePublico(r) : null, situacao: c.situacao, idioma: c.idioma ?? 'pt' }
 }
 
 /** Horários para trocar: os do mesmo representante, ou os dos outros ("outros": true). */

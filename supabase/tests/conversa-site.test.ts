@@ -171,3 +171,26 @@ describe('lembretes e avisos', () => {
     expect(await post('/conversa/falar-agora')).toEqual({ status: 200, disponivel: true, nome: 'Caio Figueiredo', whatsapp: '5531999990000' })
   })
 })
+
+describe('internacional (Luiz, 13/12/2026: tudo também em inglês)', () => {
+  it('quem marca em inglês recebe a confirmação em inglês, no fuso dele', async () => {
+    const { post, emails, dados } = await montar()
+    await post('/conversa/marcar', dados({ idioma: 'en', fuso: 'Europe/Lisbon' }))
+    const [cli, rep] = emails
+    expect(cli.assunto).toBe('Your call is booked: Tuesday, Dec 15, at 1:00 PM')
+    expect(cli.html).toContain('(your local time), by video.')
+    expect(cli.html).toContain('Change the time or cancel')
+    expect(cli.html).toContain('lang="en-US"')
+    expect(rep.assunto).toBe('Nova conversa marcada: Juliana Reis, Terça, 15/12, às 10h00') // o representante continua no horário de Brasília
+    expect(await post('/conversa/ver', { token: TOKEN })).toMatchObject({ idioma: 'en' })
+  })
+  it('fuso inválido vira Brasília; brasileiro de outro fuso vê "no seu horário"', async () => {
+    const { post, emails, dados } = await montar()
+    await post('/conversa/marcar', dados({ fuso: 'Lua/Base' }))
+    expect(emails[0].html).toContain('(horário de Brasília)')
+    emails.length = 0
+    await post('/conversa/marcar', dados({ nome: 'Ana', fuso: 'America/Manaus' }))
+    expect(emails[0].assunto).toBe('Sua conversa está marcada: Terça, 15/12, às 9h00')
+    expect(emails[0].html).toContain('(no seu horário)')
+  })
+})

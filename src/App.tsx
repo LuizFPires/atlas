@@ -65,7 +65,7 @@ function PaginaVendas({ idioma = 'pt' }: { idioma?: Idioma }) {
   // M31: a página em inglês (/en ou o domínio de fora) declara o idioma para o navegador e para o Google.
   useEffect(() => { document.documentElement.lang = idioma === 'en' ? 'en-US' : 'pt-BR' }, [idioma])
   // Chegou pelo link do representante (ou por /#preco): abre já nos planos, sem o clique em "Quero o meu".
-  useEffect(() => { if (window.location.hash === '#preco' || window.location.hash === '#conversar') document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.({ block: 'start' }) }, [])
+  useEffect(() => { if (['#preco', '#conversar'].includes(window.location.hash)) document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.({ block: 'start' }) }, [])
   return (
     <>
       <Vendas idioma={idioma} onComprar={() => document.getElementById('preco')?.scrollIntoView({ behavior: 'smooth' })} onAssinar={(plano, ciclo) => { setEscolha({ plano, ciclo }); setComprando(true) }} />

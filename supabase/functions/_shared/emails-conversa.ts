@@ -4,81 +4,113 @@ import { botao, caixa, destaque, esc, moldura, p, rodape } from './emails.ts'
 import type { ConversaMarcada, Representante } from './tipos.ts'
 
 export interface EmailMontado { assunto: string; texto: string; html: string }
-const FUSO_MS = 3 * 3600_000
+const BRASILIA = 'America/Sao_Paulo'
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const IDX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as Record<string, number>
 
-/** "Segunda, 14/12, às 15h00" (horário de Brasília). */
-export function quandoConversa(t: Date): string {
-  const x = new Date(t.getTime() - FUSO_MS)
-  const dd = String(x.getUTCDate()).padStart(2, '0')
-  const mm = String(x.getUTCMonth() + 1).padStart(2, '0')
-  return `${DIAS[x.getUTCDay()]}, ${dd}/${mm}, às ${x.getUTCHours()}h${String(x.getUTCMinutes()).padStart(2, '0')}`
+/** Um fuso que o Intl conhece (IANA); senão, Brasília. */
+export function fusoValido(f: unknown): string | null {
+  if (typeof f !== 'string' || !f || f.length > 64) return null
+  try { new Intl.DateTimeFormat('en-US', { timeZone: f }); return f } catch { return null }
+}
+function partes(t: Date, fuso: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: fuso, weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t).map((x) => [x.type, x.value]))
+  return { dia: Number(p.day), mes: Number(p.month), h: Number(p.hour), min: p.minute, sem: IDX[p.weekday] ?? 0 }
+}
+/** "Segunda, 14/12, às 15h00" ou "Monday, Dec 14, at 3:00 PM", no fuso de quem vai ler. */
+export function quandoConversa(t: Date, idioma: 'pt' | 'en' = 'pt', fuso: string | null = null): string {
+  const x = partes(t, fusoValido(fuso) ?? BRASILIA)
+  if (idioma === 'en') return `${DAYS[x.sem]}, ${MONTHS[x.mes - 1]} ${x.dia}, at ${((x.h + 11) % 12) + 1}:${x.min} ${x.h < 12 ? 'AM' : 'PM'}`
+  return `${DIAS[x.sem]}, ${String(x.dia).padStart(2, '0')}/${String(x.mes).padStart(2, '0')}, às ${x.h}h${x.min}`
+}
+/** "(horário de Brasília)", "(no seu horário)", "(your local time)" ou "(Brasília time, UTC−3)". */
+export function qualFuso(idioma: 'pt' | 'en', fuso: string | null): string {
+  const f = fusoValido(fuso)
+  if (idioma === 'en') return f ? 'your local time' : 'Brasília time, UTC−3'
+  return !f || f === BRASILIA ? 'horário de Brasília' : 'no seu horário'
 }
 const primeiro = (nome: string) => nome.trim().split(/\s+/)[0] ?? nome
 const RESUMO: Array<[keyof NonNullable<ConversaMarcada['resumo']>, string]> = [['negocio', 'Negócio'], ['quer', 'Quer'], ['hoje', 'Hoje'], ['quem_usa', 'Quem usa'], ['nao_pode_faltar', 'Não pode faltar']]
 const linhasResumo = (c: ConversaMarcada) => RESUMO.filter(([k]) => c.resumo?.[k]).map(([k, t]) => `${t}: ${c.resumo![k]}`)
-const RODAPE_CLIENTE = 'Você recebeu este e-mail porque marcou uma conversa no site do Atlas. Usamos os seus dados só para esta conversa.'
+const RODAPE = { pt: 'Você recebeu este e-mail porque marcou uma conversa no site do Atlas. Usamos os seus dados só para esta conversa.', en: 'You got this email because you booked a call on the Atlas website. We use your details only for this call.' }
+const RESUMO_EN: Record<string, string> = { negocio: 'Business', quer: 'Wants', hoje: 'Today', quem_usa: 'Who uses it', nao_pode_faltar: 'Must have' }
+const lang = (c: ConversaMarcada): 'pt' | 'en' => (c.idioma === 'en' ? 'en' : 'pt')
+const resumoDo = (c: ConversaMarcada) => (lang(c) === 'en' ? RESUMO.filter(([k]) => c.resumo?.[k]).map(([k]) => `${RESUMO_EN[k]}: ${c.resumo![k]}`) : linhasResumo(c))
 
-function blocoComoVaiSer(r: Representante): string {
-  return caixa('Como vai ser', [`Quem fala com você: ${r.nome}, representante do Atlas.`, 'A conversa é por vídeo. Na hora, é só tocar em “Entrar na chamada”.'])
+function blocoComoVaiSer(r: Representante, en: boolean): string {
+  return en
+    ? caixa('How it works', [`Who talks to you: ${r.nome}, an Atlas representative.`, 'It is a video call. At the time, just tap “Join the call”.'])
+    : caixa('Como vai ser', [`Quem fala com você: ${r.nome}, representante do Atlas.`, 'A conversa é por vídeo. Na hora, é só tocar em “Entrar na chamada”.'])
 }
 
-/** Confirmação para o cliente: marcou, trocou de horário ou mudou de representante. */
+/** Confirmação para o cliente (no idioma e no fuso dele): marcou, trocou de horário ou mudou de representante. */
 export function montarConfirmacaoConversa(c: ConversaMarcada, r: Representante, linkGerenciar: string, tipo: 'marcada' | 'trocada' | 'passou'): EmailMontado {
-  const quando = quandoConversa(c.inicio)
-  const titulo = tipo === 'marcada' ? 'Sua conversa está marcada' : tipo === 'trocada' ? 'Seu horário foi trocado' : 'Sua conversa mudou de representante'
-  const abertura = tipo === 'marcada' ? `Oi, ${primeiro(c.nome)}! Obrigado por querer conhecer o Atlas.`
-    : tipo === 'trocada' ? `Oi, ${primeiro(c.nome)}! O horário da sua conversa mudou.`
-    : `Oi, ${primeiro(c.nome)}! O representante que ia falar com você não vai conseguir. ${primeiro(r.nome)} fica no lugar, no mesmo horário.`
-  const resumo = linhasResumo(c)
+  const en = lang(c) === 'en'
+  const quando = quandoConversa(c.inicio, lang(c), c.fuso ?? null)
+  const fuso = qualFuso(lang(c), c.fuso ?? null)
+  const T = en
+    ? { titulo: tipo === 'marcada' ? 'Your call is booked' : tipo === 'trocada' ? 'Your time was changed' : 'Your call has a new representative', abertura: tipo === 'marcada' ? `Hi, ${primeiro(c.nome)}! Thanks for wanting to get to know Atlas.` : tipo === 'trocada' ? `Hi, ${primeiro(c.nome)}! The time of your call changed.` : `Hi, ${primeiro(c.nome)}! The representative who was going to talk to you can’t make it. ${primeiro(r.nome)} takes over, at the same time.`, sub: `${quando} (${fuso}), by video.`, pre: `${r.nome}, an Atlas representative, talks to you at this time.`, entrar: 'Join the call', contou: 'What you told us', lembrete: 'We send a reminder 1 day and 1 hour before.', mudar: 'Need to change the time or reschedule the meeting?', botao: 'Change the time or cancel' }
+    : { titulo: tipo === 'marcada' ? 'Sua conversa está marcada' : tipo === 'trocada' ? 'Seu horário foi trocado' : 'Sua conversa mudou de representante', abertura: tipo === 'marcada' ? `Oi, ${primeiro(c.nome)}! Obrigado por querer conhecer o Atlas.` : tipo === 'trocada' ? `Oi, ${primeiro(c.nome)}! O horário da sua conversa mudou.` : `Oi, ${primeiro(c.nome)}! O representante que ia falar com você não vai conseguir. ${primeiro(r.nome)} fica no lugar, no mesmo horário.`, sub: `${quando} (${fuso}), por vídeo.`, pre: `${r.nome}, representante do Atlas, fala com você nesse horário.`, entrar: 'Entrar na chamada', contou: 'O que você contou', lembrete: 'Mandamos um lembrete 1 dia antes e 1 hora antes.', mudar: 'Precisa mudar o horário ou remarcar a reunião?', botao: 'Trocar o horário ou desmarcar' }
+  const resumo = resumoDo(c)
   const html = moldura({
-    titulo,
-    subtitulo: `${quando} (horário de Brasília), por vídeo.`,
-    preheader: `${r.nome}, representante do Atlas, fala com você nesse horário.`,
+    lang: en ? 'en-US' : 'pt-BR',
+    titulo: T.titulo,
+    subtitulo: T.sub,
+    preheader: T.pre,
     corpo:
-      p(esc(abertura))
-      + blocoComoVaiSer(r)
-      + (r.sala_video ? botao(r.sala_video, 'Entrar na chamada') : '')
-      + (resumo.length ? caixa('O que você contou', resumo) : '')
-      + destaque('relogio', 'Mandamos um lembrete 1 dia antes e 1 hora antes.')
-      + p(esc('Precisa mudar o horário ou remarcar a reunião?'), 'margin:0 0 10px')
-      + botao(linkGerenciar, 'Trocar o horário ou desmarcar')
-      + rodape(RODAPE_CLIENTE),
+      p(esc(T.abertura))
+      + blocoComoVaiSer(r, en)
+      + (r.sala_video ? botao(r.sala_video, T.entrar) : '')
+      + (resumo.length ? caixa(T.contou, resumo) : '')
+      + destaque('relogio', esc(T.lembrete))
+      + p(esc(T.mudar), 'margin:0 0 10px')
+      + botao(linkGerenciar, T.botao)
+      + rodape(RODAPE[en ? 'en' : 'pt']),
   })
-  const texto = [abertura, '', `${quando} (horário de Brasília), por vídeo.`, `Quem fala com você: ${r.nome}, representante do Atlas.`, r.sala_video ? `Entrar na chamada: ${r.sala_video}` : '', '', 'Precisa mudar o horário ou remarcar a reunião?', linkGerenciar].filter((l) => l !== null).join('\n')
-  return { assunto: `${titulo}: ${quando}`, texto, html }
+  const texto = [T.abertura, '', T.sub, en ? `Who talks to you: ${r.nome}, an Atlas representative.` : `Quem fala com você: ${r.nome}, representante do Atlas.`, r.sala_video ? `${T.entrar}: ${r.sala_video}` : '', '', T.mudar, linkGerenciar].join('\n')
+  return { assunto: `${T.titulo}: ${quando}`, texto, html }
 }
 
-/** Lembrete para o cliente, 1 dia ou 1 hora antes. */
+/** Lembrete para o cliente, 1 dia ou 1 hora antes (no idioma e no fuso dele). */
 export function montarLembreteConversa(c: ConversaMarcada, r: Representante, quando: '1d' | '1h'): EmailMontado {
-  const q = quandoConversa(c.inicio)
-  const titulo = quando === '1d' ? 'Amanhã é a sua conversa' : 'Sua conversa começa em 1 hora'
+  const en = lang(c) === 'en'
+  const q = quandoConversa(c.inicio, lang(c), c.fuso ?? null)
+  const fuso = qualFuso(lang(c), c.fuso ?? null)
+  const titulo = en ? (quando === '1d' ? 'Your call is tomorrow' : 'Your call starts in 1 hour') : quando === '1d' ? 'Amanhã é a sua conversa' : 'Sua conversa começa em 1 hora'
+  const entrar = en ? 'Join the call' : 'Entrar na chamada'
+  const naoVai = en ? 'Can’t make it? Use the “Change the time or cancel” button in the confirmation email.' : 'Não vai dar? Use o botão “Trocar o horário ou desmarcar” do e-mail de confirmação.'
   const html = moldura({
+    lang: en ? 'en-US' : 'pt-BR',
     titulo,
-    subtitulo: `${q} (horário de Brasília), por vídeo, com ${r.nome}.`,
-    preheader: `${titulo}. Na hora, é só tocar em “Entrar na chamada”.`,
+    subtitulo: en ? `${q} (${fuso}), by video, with ${r.nome}.` : `${q} (${fuso}), por vídeo, com ${r.nome}.`,
+    preheader: en ? `${titulo}. At the time, just tap “Join the call”.` : `${titulo}. Na hora, é só tocar em “Entrar na chamada”.`,
     corpo:
-      p(esc(`Oi, ${primeiro(c.nome)}! Passando para lembrar.`))
-      + blocoComoVaiSer(r)
-      + (r.sala_video ? botao(r.sala_video, 'Entrar na chamada') : '')
-      + p(esc('Não vai dar? Use o botão “Trocar o horário ou desmarcar” do e-mail de confirmação.'))
-      + rodape(RODAPE_CLIENTE),
+      p(esc(en ? `Hi, ${primeiro(c.nome)}! Just a reminder.` : `Oi, ${primeiro(c.nome)}! Passando para lembrar.`))
+      + blocoComoVaiSer(r, en)
+      + (r.sala_video ? botao(r.sala_video, entrar) : '')
+      + p(esc(naoVai))
+      + rodape(RODAPE[en ? 'en' : 'pt']),
   })
-  return { assunto: `${titulo}: ${q}`, texto: [`${titulo}: ${q}, com ${r.nome}.`, r.sala_video ? `Entrar na chamada: ${r.sala_video}` : '', 'Para trocar ou desmarcar, use o link do e-mail de confirmação.'].join('\n'), html }
+  return { assunto: `${titulo}: ${q}`, texto: [`${titulo}: ${q}, ${en ? 'with' : 'com'} ${r.nome}.`, r.sala_video ? `${entrar}: ${r.sala_video}` : '', naoVai].join('\n'), html }
 }
 
 /** Ninguém livre no horário (o representante não pôde e não havia outro): o cliente escolhe outro horário. */
 export function montarSemRepresentante(c: ConversaMarcada, linkGerenciar: string): EmailMontado {
-  const q = quandoConversa(c.inicio)
+  const en = lang(c) === 'en'
+  const q = quandoConversa(c.inicio, lang(c), c.fuso ?? null)
+  const titulo = en ? 'We need to reschedule your call' : 'Precisamos remarcar a sua conversa'
   const html = moldura({
-    titulo: 'Precisamos remarcar a sua conversa',
-    subtitulo: `O horário de ${q} não vai dar certo.`,
-    preheader: 'Escolha outro horário em um toque.',
-    corpo: p(esc(`Oi, ${primeiro(c.nome)}! O representante que ia falar com você teve um imprevisto, e nenhum outro está livre nesse horário. Desculpe.`))
-      + botao(linkGerenciar, 'Escolher outro horário')
-      + rodape(RODAPE_CLIENTE),
+    lang: en ? 'en-US' : 'pt-BR',
+    titulo,
+    subtitulo: en ? `${q} won’t work out.` : `O horário de ${q} não vai dar certo.`,
+    preheader: en ? 'Pick another time in one tap.' : 'Escolha outro horário em um toque.',
+    corpo: p(esc(en ? `Hi, ${primeiro(c.nome)}! The representative who was going to talk to you had an issue, and nobody else is free at that time. Sorry.` : `Oi, ${primeiro(c.nome)}! O representante que ia falar com você teve um imprevisto, e nenhum outro está livre nesse horário. Desculpe.`))
+      + botao(linkGerenciar, en ? 'Pick another time' : 'Escolher outro horário')
+      + rodape(RODAPE[en ? 'en' : 'pt']),
   })
-  return { assunto: 'Precisamos remarcar a sua conversa', texto: `O horário de ${q} não vai dar certo. Escolha outro: ${linkGerenciar}`, html }
+  return { assunto: titulo, texto: en ? `${q} won’t work out. Pick another time: ${linkGerenciar}` : `O horário de ${q} não vai dar certo. Escolha outro: ${linkGerenciar}`, html }
 }
 
 export type AvisoRep = 'nova' | 'trocou' | 'desmarcou' | 'saiu'

@@ -81,6 +81,9 @@ export interface ConversaMarcada {
   token_hash?: string | null
   lembrete_1d_em?: Date | null
   lembrete_1h_em?: Date | null
+  /** Idioma e fuso (IANA) de quem marcou: os e-mails saem nesse idioma e nesse horário. */
+  idioma?: 'pt' | 'en'
+  fuso?: string | null
 }
 // ── M91 parte 2: CRM do representante (0054), aproveitando o Pipeflow CRM do Luiz ──
 export type SituacaoContatoRep = 'novo' | 'em_contato' | 'convertido' | 'perdido'

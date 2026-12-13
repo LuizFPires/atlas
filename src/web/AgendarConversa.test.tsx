@@ -25,19 +25,19 @@ function fakeApi(extra: Partial<ConversaApi> = {}): ConversaApi {
   }
 }
 const abrir = async (api = fakeApi()) => {
-  render(<AgendarConversa api={api} hoje="2026-12-14" />)
+  render(<AgendarConversa api={api} hoje="2026-12-14" fuso="America/Sao_Paulo" />)
   await userEvent.click(screen.getByRole('button', { name: /Agendar uma conversa/ }))
   return within(await screen.findByRole('dialog', { name: /Quando fica melhor para você/ }))
 }
 
 describe('marcar a conversa pelo site', () => {
   it('a chamada depois dos planos; "Falar agora" só com alguém disponível, com o nome dele', async () => {
-    const { unmount } = render(<AgendarConversa api={fakeApi()} hoje="2026-12-14" />)
+    const { unmount } = render(<AgendarConversa api={fakeApi()} hoje="2026-12-14" fuso="America/Sao_Paulo" />)
     expect(screen.getByRole('heading', { name: 'Quer conversar com uma pessoa antes de assinar?' })).toBeInTheDocument()
     await screen.findByRole('button', { name: /Agendar uma conversa/ })
     expect(screen.queryByRole('link', { name: /Falar agora/ })).toBeNull()
     unmount()
-    render(<AgendarConversa api={fakeApi({ falarAgora: vi.fn(async () => ({ ok: true as const, disponivel: true, nome: 'Caio Figueiredo', whatsapp: '5531999990000' })) })} hoje="2026-12-14" />)
+    render(<AgendarConversa api={fakeApi({ falarAgora: vi.fn(async () => ({ ok: true as const, disponivel: true, nome: 'Caio Figueiredo', whatsapp: '5531999990000' })) })} hoje="2026-12-14" fuso="America/Sao_Paulo" />)
     const zap = await screen.findByRole('link', { name: /Falar agora no WhatsApp/ })
     expect(zap).toHaveTextContent('Caio Figueiredo está disponível agora')
     expect(zap.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/5531999990000\?text=/)
@@ -70,7 +70,7 @@ describe('marcar a conversa pelo site', () => {
     await userEvent.click(m.getByRole('button', { name: 'Próxima pergunta' }))
     await userEvent.type(m.getByLabelText('Como você faz isso hoje?'), 'caderno')
     await userEvent.click(m.getByRole('button', { name: 'Marcar a conversa' }))
-    expect(api.marcar).toHaveBeenCalledWith({ inicio: HS[1].inicio, codigo: 'marina', nome: 'Juliana Reis', email: 'juliana@exemplo.com.br', whatsapp: '31900000000', resumo: { negocio: 'loja de roupas', quer: 'estoque', hoje: 'caderno' } })
+    expect(api.marcar).toHaveBeenCalledWith({ inicio: HS[1].inicio, codigo: 'marina', nome: 'Juliana Reis', email: 'juliana@exemplo.com.br', whatsapp: '31900000000', resumo: { negocio: 'loja de roupas', quer: 'estoque', hoje: 'caderno' }, idioma: 'pt', fuso: 'America/Sao_Paulo' })
     const ok = await screen.findByRole('dialog', { name: 'Conversa marcada' })
     expect(ok).toHaveTextContent('Terça, 15/12, às 9h00')
     expect(ok).toHaveTextContent('Quem vai falar com você: Marina Duarte, representante do Atlas.')
@@ -121,7 +121,7 @@ describe('marcar a conversa pelo site', () => {
   it('chegou pelo link do representante: pede os horários dele', async () => {
     localStorage.setItem('atlas.representante', 'marina')
     const api = fakeApi()
-    render(<AgendarConversa api={api} hoje="2026-12-14" />)
+    render(<AgendarConversa api={api} hoje="2026-12-14" fuso="America/Sao_Paulo" />)
     await userEvent.click(await screen.findByRole('button', { name: /Agendar uma conversa/ }))
     expect(api.horarios).toHaveBeenCalledWith('marina')
     localStorage.clear()
@@ -131,7 +131,7 @@ describe('marcar a conversa pelo site', () => {
 describe('o link do e-mail: trocar ou desmarcar', () => {
   beforeEach(() => window.history.replaceState(null, '', '/conversa#t=token-do-email-0123456789'))
   it('mostra a conversa com quem e as duas escolhas', async () => {
-    render(<GerenciarConversa api={fakeApi()} />)
+    render(<GerenciarConversa fuso="America/Sao_Paulo" hoje="2026-12-14" api={fakeApi()} />)
     expect(await screen.findByRole('heading', { name: 'Oi, Juliana. O que você precisa?' })).toBeInTheDocument()
     expect(screen.getByText(/Segunda, 14\/12, às 15h00/)).toBeInTheDocument()
     expect(screen.getByText(/Marina Duarte/)).toBeInTheDocument()
@@ -139,7 +139,7 @@ describe('o link do e-mail: trocar ou desmarcar', () => {
   })
   it('trocar com a mesma pessoa: deixa claro de quem são os horários; troca e confirma', async () => {
     const api = fakeApi()
-    render(<GerenciarConversa api={api} />)
+    render(<GerenciarConversa fuso="America/Sao_Paulo" hoje="2026-12-14" api={api} />)
     await userEvent.click(await screen.findByRole('button', { name: /Trocar o horário/ }))
     expect(await screen.findByText('Você está vendo os horários de')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Marina Duarte', selected: true })).toBeInTheDocument()
@@ -151,7 +151,7 @@ describe('o link do e-mail: trocar ou desmarcar', () => {
   })
   it('outros representantes: cada horário diz com quem; ao escolher, avisa que a conversa passa a ser com ele', async () => {
     const api = fakeApi()
-    render(<GerenciarConversa api={api} />)
+    render(<GerenciarConversa fuso="America/Sao_Paulo" hoje="2026-12-14" api={api} />)
     await userEvent.click(await screen.findByRole('button', { name: /Trocar o horário/ }))
     await userEvent.click(await screen.findByRole('tab', { name: 'Outros representantes' }))
     expect(await screen.findByText('A sua conversa hoje é com Marina Duarte.')).toBeInTheDocument()
@@ -160,7 +160,7 @@ describe('o link do e-mail: trocar ou desmarcar', () => {
   })
   it('desmarcar pede confirmação e oferece marcar de novo', async () => {
     const api = fakeApi()
-    render(<GerenciarConversa api={api} />)
+    render(<GerenciarConversa fuso="America/Sao_Paulo" hoje="2026-12-14" api={api} />)
     await userEvent.click(await screen.findByRole('button', { name: /Desmarcar a conversa/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Sim, desmarcar' }))
     expect(api.desmarcar).toHaveBeenCalledWith('token-do-email-0123456789')
@@ -168,8 +168,41 @@ describe('o link do e-mail: trocar ou desmarcar', () => {
     expect(screen.getByRole('link', { name: 'Marcar outro dia' })).toHaveAttribute('href', '/#conversar')
   })
   it('link vencido: explica e oferece marcar uma nova', async () => {
-    render(<GerenciarConversa api={fakeApi({ ver: vi.fn(async () => ({ ok: false as const, erro: 'link_vencido', mensagem: 'Este link não vale mais. Se quiser, marque uma conversa nova no site.' })) })} />)
+    render(<GerenciarConversa fuso="America/Sao_Paulo" hoje="2026-12-14" api={fakeApi({ ver: vi.fn(async () => ({ ok: false as const, erro: 'link_vencido', mensagem: 'Este link não vale mais. Se quiser, marque uma conversa nova no site.' })) })} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Este link não vale mais')
     expect(screen.getByRole('link', { name: 'Marcar uma conversa' })).toHaveAttribute('href', '/#conversar')
+  })
+})
+
+describe('internacional (Luiz, 13/12/2026: tudo também em inglês)', () => {
+  it('em inglês: textos em inglês e horários no fuso de quem vê (Lisboa)', async () => {
+    const api = fakeApi()
+    render(<AgendarConversa api={api} en hoje="2026-12-14" fuso="Europe/Lisbon" />)
+    expect(screen.getByRole('heading', { name: 'Want to talk to a person before you subscribe?' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Book a call/ }))
+    const m = within(await screen.findByRole('dialog', { name: 'When works best for you?' }))
+    expect(m.getAllByRole('radio')[0]).toHaveTextContent('Monday, Dec 14, at 6:00 PM') // 15h00 em Brasília = 18h00 em Lisboa
+    expect(m.getByText(/Times in your local time/)).toBeInTheDocument()
+    await userEvent.click(m.getByRole('button', { name: 'Continue' }))
+    await userEvent.type(m.getByLabelText('Your name'), 'Ann')
+    await userEvent.type(m.getByLabelText('Your email'), 'ann@x.com')
+    await userEvent.type(m.getByLabelText('Your WhatsApp'), '+351 910 000 000')
+    await userEvent.click(m.getByRole('button', { name: 'Continue' }))
+    await userEvent.click(m.getByRole('button', { name: 'Skip the questions' }))
+    expect(api.marcar).toHaveBeenCalledWith(expect.objectContaining({ idioma: 'en', fuso: 'Europe/Lisbon' }))
+    expect(await screen.findByRole('dialog', { name: 'Call booked' })).toHaveTextContent('Who will talk to you: Marina Duarte, Atlas representative.')
+  })
+  it('no português, quem está em outro fuso do Brasil vê "no seu horário"', async () => {
+    render(<AgendarConversa api={fakeApi()} hoje="2026-12-14" fuso="America/Manaus" />)
+    await userEvent.click(screen.getByRole('button', { name: /Agendar uma conversa/ }))
+    const m = within(await screen.findByRole('dialog', { name: /Quando fica melhor/ }))
+    expect(m.getAllByRole('radio')[0]).toHaveTextContent('Segunda, 14/12, às 14h00')
+    expect(m.getByText(/No seu horário/)).toBeInTheDocument()
+  })
+  it('o link do e-mail abre no idioma de quem marcou', async () => {
+    window.history.replaceState(null, '', '/conversa#t=token-do-email-0123456789')
+    render(<GerenciarConversa fuso="America/Sao_Paulo" hoje="2026-12-14" api={fakeApi({ ver: vi.fn(async () => ({ ok: true as const, nome: 'Ann', quando: HS[0].inicio, dia: '2026-12-14', semana_dia: 'Seg', hora: '15h00', representante: MARINA, situacao: 'marcada', idioma: 'en' as const })) })} />)
+    expect(await screen.findByRole('heading', { name: 'Hi, Ann. What do you need?' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Change the time/ })).toBeInTheDocument()
   })
 })

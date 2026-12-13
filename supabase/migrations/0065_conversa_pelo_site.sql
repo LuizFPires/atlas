@@ -5,7 +5,10 @@ alter table representantes add column if not exists sala_video text check (sala_
 alter table conversas_marcadas
   add column if not exists token_hash text,
   add column if not exists lembrete_1d_em timestamptz,
-  add column if not exists lembrete_1h_em timestamptz;
+  add column if not exists lembrete_1h_em timestamptz,
+  -- Luiz, 13/12/2026: o Atlas é internacional. Idioma e fuso de quem marcou (e-mails no idioma e no horário dele).
+  add column if not exists idioma text not null default 'pt' check (idioma in ('pt', 'en')),
+  add column if not exists fuso text check (fuso is null or char_length(fuso) <= 64);
 create unique index if not exists conversas_marcadas_token on conversas_marcadas (token_hash) where token_hash is not null;
 
 -- Lembretes (1 dia e 1 hora antes): a cada 10 minutos o banco chama a rota aberta /agenda/lembrar,

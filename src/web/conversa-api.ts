@@ -3,12 +3,12 @@
 import { configCompra } from './compra'
 
 export interface RepPublico { codigo: string; nome: string }
-export interface Horario { inicio: string; dia: string; semana_dia: string; hora: string; representante: RepPublico }
+export interface Horario { inicio: string; dia: string; semana_dia: string; hora: string; representante: RepPublico; /** hora cheia (0–23) no fuso de quem vê */ h24?: number }
 export interface Horarios { representante: RepPublico | null; horarios: Horario[] }
 export interface ResumoCliente { negocio?: string; quer?: string; hoje?: string }
-export interface DadosMarcar { inicio: string; codigo: string; nome: string; email: string; whatsapp: string; resumo?: ResumoCliente | null }
+export interface DadosMarcar { inicio: string; codigo: string; nome: string; email: string; whatsapp: string; resumo?: ResumoCliente | null; idioma?: 'pt' | 'en'; fuso?: string }
 export interface Marcada { quando: string; dia: string; semana_dia: string; hora: string; representante: RepPublico; email?: string }
-export interface ConversaDoLink { nome: string; quando: string; dia: string; semana_dia: string; hora: string; representante: RepPublico | null; situacao: string }
+export interface ConversaDoLink { nome: string; quando: string; dia: string; semana_dia: string; hora: string; representante: RepPublico | null; situacao: string; idioma?: 'pt' | 'en' }
 export type Resp<T extends object = object> = ({ ok: true } & T) | { ok: false; mensagem: string; erro?: string }
 
 export interface ConversaApi {
@@ -47,21 +47,43 @@ export function criarConversaApi(cfg = configCompra(), f: typeof fetch = (...a) 
 
 /** As 3 sugestões prontas (opção C, aprovada pelo Luiz em 13/12/2026): o mais cedo, amanhã de manhã e amanhã à tarde.
  *  Sem amanhã de manhã ou de tarde, completa com os próximos horários (sem repetir). */
-export function sugestoes(hs: Horario[], hoje: string): Array<{ rotulo: string; h: Horario }> {
+export function sugestoes(hs: Horario[], hoje: string, en = false): Array<{ rotulo: string; h: Horario }> {
   if (!hs.length) return []
   const amanha = new Date(Date.parse(`${hoje}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
-  const horaNum = (h: Horario) => Number(h.hora.split('h')[0])
-  const fora: Array<{ rotulo: string; h: Horario }> = [{ rotulo: 'O mais cedo', h: hs[0] }]
+  const horaNum = (h: Horario) => h.h24 ?? Number(h.hora.split('h')[0])
+  const R = en ? ['The earliest', 'Tomorrow morning', 'Tomorrow afternoon', 'Another option'] : ['O mais cedo', 'Amanhã de manhã', 'Amanhã à tarde', 'Outra opção']
+  const fora: Array<{ rotulo: string; h: Horario }> = [{ rotulo: R[0], h: hs[0] }]
   const usados = new Set([hs[0].inicio])
   const add = (rotulo: string, h: Horario | undefined) => { if (h && !usados.has(h.inicio)) { fora.push({ rotulo, h }); usados.add(h.inicio) } }
-  add('Amanhã de manhã', hs.find((h) => h.dia === amanha && horaNum(h) < 12))
-  add('Amanhã à tarde', hs.find((h) => h.dia === amanha && horaNum(h) >= 12))
-  for (const h of hs) { if (fora.length >= 3) break; add('Outra opção', h) }
+  add(R[1], hs.find((h) => h.dia === amanha && horaNum(h) < 12))
+  add(R[2], hs.find((h) => h.dia === amanha && horaNum(h) >= 12))
+  for (const h of hs) { if (fora.length >= 3) break; add(R[3], h) }
   // Na ordem do relógio, para a lista ler de cima para baixo.
   return fora.slice(0, 3).sort((a, b) => a.h.inicio.localeCompare(b.h.inicio))
 }
 
-const DIAS_LONGOS: Record<string, string> = { Dom: 'Domingo', Seg: 'Segunda', Ter: 'Terça', Qua: 'Quarta', Qui: 'Quinta', Sex: 'Sexta', Sáb: 'Sábado' }
-/** "Terça, 15/12, às 10h00". */
-export const quandoLongo = (h: { semana_dia: string; dia: string; hora: string }) => `${DIAS_LONGOS[h.semana_dia] ?? h.semana_dia}, ${h.dia.slice(8, 10)}/${h.dia.slice(5, 7)}, às ${h.hora}`
+const DIAS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const DIAS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const LONGO: Record<string, string> = { Dom: 'Domingo', Seg: 'Segunda', Ter: 'Terça', Qua: 'Quarta', Qui: 'Quinta', Sex: 'Sexta', Sáb: 'Sábado', Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' }
+const MESES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** "Terça, 15/12, às 10h00" ou "Tuesday, Dec 15, at 10:00 AM". */
+export const quandoLongo = (h: { semana_dia: string; dia: string; hora: string }, en = false) =>
+  en ? `${LONGO[h.semana_dia] ?? h.semana_dia}, ${MESES_EN[Number(h.dia.slice(5, 7)) - 1]} ${Number(h.dia.slice(8, 10))}, at ${h.hora}` : `${LONGO[h.semana_dia] ?? h.semana_dia}, ${h.dia.slice(8, 10)}/${h.dia.slice(5, 7)}, às ${h.hora}`
 export const iniciais = (nome: string) => nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')
+
+/** O fuso deste aparelho (IANA); sem ele, Brasília. */
+export function fusoDoAparelho(): string {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo' } catch { return 'America/Sao_Paulo' }
+}
+/** Dia, dia da semana e hora de um instante no fuso de quem vê, no idioma da tela (o Atlas é internacional). */
+export function noFuso(iso: string, en = false, fuso = fusoDoAparelho()): { dia: string; semana_dia: string; hora: string; h24: number } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: fuso, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]))
+  const h24 = Number(p.hour)
+  const sem = DIAS_EN.indexOf(p.weekday)
+  return { dia: `${p.year}-${p.month}-${p.day}`, semana_dia: (en ? DIAS_EN : DIAS_PT)[sem], hora: en ? `${((h24 + 11) % 12) + 1}:${p.minute} ${h24 < 12 ? 'AM' : 'PM'}` : `${h24}h${p.minute}`, h24 }
+}
+export const localizarHorario = (h: Horario, en = false, fuso = fusoDoAparelho()): Horario => ({ ...h, ...noFuso(h.inicio, en, fuso) })
+/** "(horário de Brasília)", "(no seu horário)" ou "(your local time)". */
+export const rotuloFuso = (en: boolean, fuso = fusoDoAparelho()) => (en ? 'your local time' : fuso === 'America/Sao_Paulo' ? 'horário de Brasília' : 'no seu horário')
+/** "Hoje" no fuso de quem vê. */
+export const hojeNoFuso = (fuso = fusoDoAparelho()) => noFuso(new Date().toISOString(), false, fuso).dia
