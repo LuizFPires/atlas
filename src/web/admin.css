@@ -486,7 +486,7 @@ button.gr-livre:hover { background: color-mix(in srgb, var(--aviso) 10%, transpa
 
 /* Quadro sanfona (Luiz, 13/12/2026): no computador todas as colunas cabem; a do mouse abre, as outras viram tiras com o título em pé.
    A barra de rolar (fundo preto, barra cinza) só aparece quando as colunas com alfinete não cabem. No celular fica como antes. */
-.crm-quadro--sanfona { gap: 8px; overflow-x: clip; scroll-snap-type: none; align-items: stretch; }
+.crm-quadro--sanfona { gap: 8px; min-width: 0; max-width: 100%; overflow-x: clip; scroll-snap-type: none; align-items: stretch; }
 .crm-quadro--sanfona .crm-coluna { transition: flex-basis 0.22s ease, width 0.22s ease; min-width: 0; overflow: clip; align-content: start; }
 .crm-quadro--rola { overflow-x: auto; scrollbar-color: #5a5f66 #000; scrollbar-width: thin; }
 .crm-quadro--rola::-webkit-scrollbar { height: 10px; }

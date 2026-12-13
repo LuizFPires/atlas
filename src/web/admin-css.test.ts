@@ -33,6 +33,11 @@ describe('admin.css — funil e Carteira', () => {
     expect(css).toMatch(/\.crm-quadro--sanfona\s*\{[^}]*overflow-x:\s*clip/)
     expect(css).toMatch(/\.crm-quadro--sanfona \.crm-coluna\s*\{[^}]*overflow:\s*clip/)
   })
+  // Luiz, 13/12/2026 (17h45): com clip o quadro deixou de ser caixa de rolagem e cresceu até caber todas as colunas
+  // abertas (rolagem para o lado de volta). min-width: 0 devolve o tamanho da tela para a conta da sanfona.
+  it('o quadro do funil não cresce além da tela (min-width: 0)', () => {
+    expect(css).toMatch(/\.crm-quadro--sanfona\s*\{[^}]*min-width:\s*0/)
+  })
   it('a coluna de ações da lista de leads cabe os 4 botões (4 × 34 px + 3 × 6 px) e não quebra linha', () => {
     const cols = css.match(/\.cr-linha\s*\{[^}]*grid-template-columns:([^;]*);/)?.[1] ?? ''
     expect(Number(cols.trim().split(/\s+/).pop()?.replace('px', ''))).toBeGreaterThanOrEqual(4 * 34 + 3 * 6)
