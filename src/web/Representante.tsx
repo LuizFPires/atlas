@@ -30,7 +30,7 @@ type Aba = 'inicio' | 'agenda' | 'propostas' | 'contatos' | 'clientes' | 'recebi
 const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'inicio', nome: 'Início', icone: 'grade' },
   { id: 'agenda', nome: 'Agenda', icone: 'relogio' },
-  { id: 'propostas', nome: 'Propostas', icone: 'alvo' },
+  { id: 'propostas', nome: 'Novos clientes', icone: 'alvo' },
   { id: 'contatos', nome: 'Contatos', icone: 'atendente' },
   { id: 'clientes', nome: 'Clientes', icone: 'pessoas' },
   { id: 'recebimentos', nome: 'Recebimentos', icone: 'moeda' },

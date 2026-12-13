@@ -1,0 +1,81 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protótipo — Novo cliente do representante (3 propostas)</title>
+<style>
+:root{--bg:#141619;--card:#1E2125;--in:#16181B;--b:#2C3036;--b2:#3A3F46;--lime:#C6F135;--soft:#2A3A12;--t:#EDEFEA;--m:#8E968C;--av:#FFB86B}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 Geist,system-ui,sans-serif}
+.mono{font:500 11px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--m)}
+.app{display:flex;min-height:100vh}.side{width:200px;border-right:1px solid var(--b);padding:20px 14px;display:flex;flex-direction:column;gap:6px;flex:none}
+.side .logo{font:800 18px Geist;letter-spacing:.16em;color:var(--lime);margin-bottom:14px}.side a{padding:9px 12px;border-radius:10px;color:var(--m)}.side a.on{background:var(--card);color:var(--t);font-weight:700}
+.main{flex:1;padding:22px 26px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.fone .side{display:none}.fone .main{padding:14px}
+h1{margin:0;font-size:22px}h2{margin:0;font-size:18px}
+.btn{height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--b2);background:transparent;color:var(--t);font:600 14px Geist,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.lime{background:var(--lime);color:#111;border-color:var(--lime)}.btn.full{width:100%}
+.card{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:16px}
+.campo{display:flex;flex-direction:column;gap:6px}.campo label{font-weight:600;font-size:13px}.campo label span{color:var(--m);font-weight:400}
+.inp{height:48px;border-radius:12px;border:1px solid var(--b2);background:var(--in);padding:0 14px;display:flex;align-items:center;color:var(--t);font-size:15px}.inp.ph{color:var(--m)}.inp.foco{border-color:var(--lime);box-shadow:0 0 0 3px #c6f13522}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fone .dois{grid-template-columns:1fr}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--b2);display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;color:var(--t)}
+.chip.on{background:var(--soft);border-color:var(--lime);color:var(--lime)}.chip small{color:var(--m);font-weight:500}.chip.on small{color:var(--lime)}
+.plano{flex:1;min-width:92px;border:1px solid var(--b2);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.plano b{font-size:15px}.plano span{color:var(--m);font-size:12px}.plano.on{background:var(--soft);border-color:var(--lime)}.plano.on b,.plano.on span{color:var(--lime)}
+.seg{display:inline-flex;border:1px solid var(--b2);border-radius:10px;padding:3px;gap:2px;align-self:flex-start}.seg span{padding:6px 12px;border-radius:7px;color:var(--m);font-weight:600;font-size:13px}.seg span.on{background:var(--soft);color:var(--lime)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.sug{border:1px solid var(--lime);background:var(--soft);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:13px}.sug b{color:var(--lime)}
+.nota{color:var(--m);font-size:12px}
+.passos{display:flex;gap:6px}.passos i{flex:1;height:4px;border-radius:2px;background:var(--b2)}.passos i.on{background:var(--lime)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.fone .cols{grid-template-columns:1fr}
+.col{background:#181a1d;border:1px solid var(--b);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}.col h3{margin:0;font:600 11px ui-monospace,monospace;letter-spacing:.1em;color:var(--m);text-transform:uppercase}
+.cart{background:var(--card);border:1px solid var(--b);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.cart b{font-size:14px}.falta{display:flex;gap:6px;flex-wrap:wrap}.falta span{font-size:11px;padding:3px 8px;border-radius:10px;border:1px dashed var(--av);color:var(--av)}
+.folha{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--b2);border-radius:20px 20px 0 0;padding:18px 16px 22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 -20px 60px #000c}
+.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center}.modal .card{width:460px}
+.puxa{width:40px;height:4px;border-radius:2px;background:var(--b2);margin:0 auto}
+.rot{display:flex;align-items:center;gap:10px}.esp{flex:1}
+.wa{color:#25D366}
+</style></head><body><div id="r"></div>
+<script>
+const q=new URLSearchParams(location.search),o=q.get('o')||'1',fone=q.get('t')==='fone',p=+(q.get('p')||1);document.body.className=fone?'fone':''
+const S=x=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${x}</svg>`
+const voltar=S('<path d="M15 18l-6-6 6-6"/>'),zap=S('<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/>'),user=S('<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/>')
+const side=`<div class="side"><div class="logo">ATLAS</div>${['Início','Agenda','Novos clientes','Contatos','Clientes','Recebimentos'].map(x=>`<a class="${x=='Novos clientes'?'on':''}">${x}</a>`).join('')}</div>`
+const ETAPAS=[['Novo','#8E968C'],['Conversa marcada','#C6F135'],['Conversando','#6BC5FF'],['Proposta enviada','#FFB86B'],['Negociação','#C49BFF']]
+const quem=(foco)=>`<div class="campo"><label>Nome do cliente</label><div class="inp ${foco?'foco':''}">Juliana Re|</div></div>
+<div class="sug">${user}<span>Já está nos seus contatos: <b>Juliana Reis</b> · Loja da Ju</span><span class="esp"></span><span class="chip on" style="height:32px">Usar</span></div>
+<div class="dois"><div class="campo"><label>WhatsApp</label><div class="inp ph">(31) 90000-0000</div></div><div class="campo"><label>Empresa <span>(se tiver)</span></label><div class="inp ph">Loja da Ju</div></div></div>`
+const plano=`<div class="campo"><label>Plano que ela quer</label><div class="chips">${[['Start','R$ 197'],['Team','R$ 297'],['Master','R$ 397']].map(([n,v],i)=>`<div class="plano ${i==1?'on':''}"><b>${n}</b><span>${v}/mês</span></div>`).join('')}</div><div class="seg"><span class="on">Mensal</span><span>Anual −20%</span></div><span class="nota">Valor do negócio: R$ 297,00 por mês (preenchido sozinho).</span></div>`
+const etapa=`<div class="campo"><label>Em que pé está</label><div class="chips">${ETAPAS.map(([n,c],i)=>`<span class="chip ${i==0?'on':''}"><i class="dot" style="background:${c}"></i>${n}</span>`).join('')}</div></div>`
+const retorno=`<div class="campo"><label>Quando falar de novo</label><div class="chips">${['Hoje','Amanhã','Em 3 dias','Em 1 semana','Escolher o dia'].map((x,i)=>`<span class="chip ${i==1?'on':''}">${x}</span>`).join('')}</div><span class="nota">Amanhã, segunda, 14/12. O cartão avisa no dia.</span></div>`
+const obs=`<div class="campo"><label>Observação <span>(se quiser)</span></label><div class="inp ph" style="height:72px;align-items:flex-start;padding-top:12px">O que ela contou, em poucas palavras</div></div>`
+const topo=t=>`<div class="rot">${fone?`<span class="btn" style="width:44px;padding:0">${voltar}</span>`:''}<h1>${t}</h1></div>`
+let h=''
+if(o==='1'){
+ const corpo=`${topo('Novo cliente')}<div class="card"><span class="mono">Quem é</span>${quem(1)}<span class="mono">O que vai comprar</span>${plano}<span class="mono">Próximo passo</span>${etapa}${retorno}${obs}<div class="rot"><span class="btn lime ${fone?'full':''}">Salvar o cliente</span>${fone?'':'<span class="btn">Cancelar</span><span class="nota">Só o nome é obrigatório.</span>'}</div></div>`
+ h=fone?`<div class="main">${corpo}</div>`:`<div class="app">${side}<div class="main" style="max-width:860px">${corpo}</div></div>`
+}
+if(o==='2'){
+ const tit=['Quem é o cliente?','O que ela vai comprar?','Quando falar de novo?'][p-1]
+ const conteudo=[quem(1),plano,`${etapa}${retorno}${obs}`][p-1]
+ const card=`<div class="card"><div class="passos">${[1,2,3].map(i=>`<i class="${i<=p?'on':''}"></i>`).join('')}</div><span class="mono">Passo ${p} de 3</span><h2>${tit}</h2>${conteudo}<div class="rot">${p>1?'<span class="btn">Voltar</span>':''}<span class="esp"></span>${p<3?`<span class="btn">Pular</span><span class="btn lime">Continuar</span>`:'<span class="btn lime">Salvar o cliente</span>'}</div></div>`
+ h=fone?`<div class="main">${topo('Novo cliente')}${card}</div>`:`<div class="app">${side}<div class="main"><div class="modal">${card}</div></div></div>`
+}
+if(o==='3'){
+ const quadro=`<div class="rot"><h1>Novos clientes</h1><span class="esp"></span>${fone?'':'<span class="btn lime">+ Novo cliente</span>'}</div><div class="cols">${[['Novo',[['Juliana Reis','Loja da Ju',['plano','retorno']],['Paulo Lima','',['WhatsApp','plano']]]],['Conversa marcada',[['Renata Alves','Studio RA',[]]]],['Proposta enviada',[['Diego Souza','Oficina DS',[]]]]].map(([n,cs])=>`<div class="col"><h3>${n} · ${cs.length}</h3>${cs.map(([a,b,f])=>`<div class="cart"><b>${a}</b><span class="nota">${b||'sem empresa'}${f.length?'':' · Team · R$ 297'}</span>${f.length?`<div class="falta">${f.map(x=>`<span>+ ${x}</span>`).join('')}</div>`:''}</div>`).join('')}</div>`).join('')}</div>`
+ const folha=`<div class="${fone?'folha':'modal'}">${fone?'<div class="puxa"></div>':''}${fone?'':'<div class="card">'}<h2>Novo cliente</h2><div class="campo"><label>Nome do cliente</label><div class="inp foco">Paulo Lima|</div></div><div class="campo"><label>WhatsApp <span>(se tiver)</span></label><div class="inp ph">(31) 90000-0000</div></div><span class="btn lime full">Salvar</span><span class="nota" style="text-align:center">Plano, etapa e retorno você completa depois, tocando no cartão.</span>${fone?'':'</div>'}</div>`
+ h=fone?`<div class="main">${quadro}${q.get('f')?folha:''}</div>`:`<div class="app">${side}<div class="main">${quadro}${q.get('f')?folha:''}</div></div>`
+}
+if(o==='31'){
+ const v=q.get('v')||'rapido'
+ const quadro=`<div class="rot"><h1>Novos clientes</h1><span class="esp"></span>${fone?'':'<span class="btn lime">+ Novo cliente</span>'}</div><div class="cols">${[['Novo',[['Juliana Reis','Loja da Ju',['plano','retorno'],v==='completo'],['Paulo Lima','',['WhatsApp','plano']]]],['Conversa marcada',[['Renata Alves','Studio RA',[]]]],['Proposta enviada',[['Diego Souza','Oficina DS',[]]]]].map(([n,cs])=>`<div class="col"><h3>${n} · ${cs.length}</h3>${cs.map(([a,b,f,sel])=>`<div class="cart" style="${sel?'border-color:var(--lime)':''}"><b>${a}</b><span class="nota">${b||'sem empresa'}${f.length?'':' · Team · R$ 297'}</span>${f.length?`<div class="falta">${f.map(x=>`<span>+ ${x}</span>`).join('')}</div>`:''}</div>`).join('')}</div>`).join('')}</div>${fone&&v!=='completo'?`<div style="position:fixed;right:18px;bottom:18px;width:56px;height:56px;border-radius:50%;background:var(--lime);color:#111;display:grid;place-items:center;font-size:28px;font-weight:700;box-shadow:0 10px 30px #000a">+</div>`:''}`
+ const rapido=`<h2>Novo cliente</h2><div class="campo"><label>Nome do cliente</label><div class="inp foco">Paulo Lima|</div></div><div class="campo"><label>WhatsApp <span>(se tiver)</span></label><div class="inp ph">(31) 90000-0000</div></div><span class="btn lime full">Salvar</span><span class="btn full">Preencher tudo agora</span><span class="nota" style="text-align:center">Plano, etapa e retorno você completa depois, tocando no cartão.</span>`
+ const preenchido=`<div class="campo"><label>Nome do cliente</label><div class="inp">Juliana Reis</div></div><div class="dois"><div class="campo"><label>WhatsApp</label><div class="inp">(31) 98765-4321</div></div><div class="campo"><label>Empresa <span>(se tiver)</span></label><div class="inp">Loja da Ju</div></div></div>`
+ const falta=t=>`<span style="font-size:11px;padding:2px 8px;border-radius:10px;border:1px dashed var(--av);color:var(--av);margin-left:6px">falta</span>`
+ const completo=`<span class="mono">Quem é</span>${preenchido}<span class="mono">O que vai comprar ${falta()}</span>${plano}<span class="mono">Próximo passo ${falta()}</span>${etapa}${retorno}${obs}<div class="rot"><span class="btn lime ${fone?'full':''}">Salvar</span>${fone?'':'<span class="btn">Fechar</span>'}</div><div class="rot" style="border-top:1px solid var(--b);padding-top:12px"><span class="btn" style="flex:1"><span class="wa">${zap}</span> Chamar no WhatsApp</span><span class="btn" style="flex:1">Mandar o meu link</span></div>`
+ if(fone){
+  if(v==='completo') h=`<div class="main">${topo('Juliana Reis')}<div class="card">${completo}</div></div>`
+  else h=`<div class="main">${quadro}${v==='folha'?`<div style="position:fixed;inset:0;background:#0008"></div><div class="folha"><div class="puxa"></div>${rapido}</div>`:''}</div>`
+ } else {
+  if(v==='completo') h=`<div class="app">${side}<div class="main" style="display:grid;grid-template-columns:1fr 440px;gap:16px;align-items:start"><div style="display:flex;flex-direction:column;gap:14px;min-width:0">${quadro}</div><div class="card" style="position:sticky;top:16px"><div class="rot"><h2>Juliana Reis</h2><span class="esp"></span><span class="btn" style="height:32px;width:32px;padding:0">×</span></div>${completo}</div></div></div>`
+  else h=`<div class="app">${side}<div class="main">${quadro}${v==='folha'?`<div class="modal"><div class="card" style="width:420px">${rapido}</div></div>`:''}</div></div>`
+ }
+}
+document.getElementById('r').innerHTML=h
+</script></body></html>
