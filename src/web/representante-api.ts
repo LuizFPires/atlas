@@ -22,6 +22,7 @@ export interface MeuCliente {
   /** Carteira (13/12/2026): desde quando é cliente, o último sinal das obras, quantas obras e o nível de uso do Atlas. Ausentes = servidor antigo. */
   desde?: string | null; ultimo_uso?: string | null; obras?: number; uso?: NivelDeUso
 }
+export type Anotacao = Atividade & { contato_id: string; contato_nome: string | null; contato_empresa: string | null }
 export interface MetasRep { receita: number | null; clientes: number | null; reunioes: number | null }
 export interface MeuMes { mes: string; faturou: number; liquido: number; faixa: number; valor: number; fechado: boolean }
 export interface PainelDoRepresentante { representante: MeuResumo; clientes: MeuCliente[]; recebimentos: MeuMes[]; faixas?: Array<{ piso: number; faixa: number }>; metas?: MetasRep }
@@ -41,6 +42,8 @@ export interface RepresentanteApi {
   salvarContato(c: DadosContato): Promise<Resp<{ contato: Contato }>>
   apagarContato(id: string): Promise<Resp>
   historico(contatoId: string): Promise<Resp<{ atividades: Atividade[] }>>
+  /** Anotações em cartões (13/12/2026): as mais novas de todos os contatos dele. */
+  anotacoes(): Promise<Resp<{ atividades: Anotacao[] }>>
   criarAtividade(a: { contato_id: string; tipo: TipoAtividade; descricao: string; ocorreu_em?: string }): Promise<Resp<{ atividade: Atividade }>>
   salvarNegocio(n: DadosNegocio): Promise<Resp<{ negocio: Negocio }>>
   /** Arrastar e soltar (ou "Mover"): só a etapa e a posição do cartão. */
@@ -161,6 +164,7 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
     apagarContato: (id) => servidor('/representante/crm/contato/apagar', { id }),
     historico: (id) => servidor<{ atividades: Atividade[] }>('/representante/crm/contato/historico', { id }),
     criarAtividade: (a) => servidor<{ atividade: Atividade }>('/representante/crm/atividade/criar', a),
+    anotacoes: () => servidor<{ atividades: Anotacao[] }>('/representante/crm/atividades', {}),
     salvarNegocio: (n) => servidor<{ negocio: Negocio }>('/representante/crm/negocio/salvar', n),
     moverNegocio: (id, etapa, posicao) => servidor<{ negocio: Negocio }>('/representante/crm/negocio/mover', { id, etapa, posicao }),
     apagarNegocio: (id) => servidor('/representante/crm/negocio/apagar', { id }),

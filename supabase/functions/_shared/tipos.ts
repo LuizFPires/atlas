@@ -553,6 +553,8 @@ export interface Store {
   apagarNegocioRep(repId: string, id: string): Promise<boolean>
   /** Do mais novo para o mais velho. */
   atividadesDoContatoRep(repId: string, contatoId: string): Promise<AtividadeRep[]>
+  /** As mais novas primeiro, até `limite` (anotações em cartões, 13/12/2026). */
+  atividadesDoRep(repId: string, limite: number): Promise<AtividadeRep[]>
   /** Carteira (13/12/2026): a atividade mais nova de cada contato do representante. */
   ultimosContatosDoRep(repId: string): Promise<Map<string, Date>>
   criarAtividadeRep(a: Omit<AtividadeRep, 'id'>): Promise<AtividadeRep>

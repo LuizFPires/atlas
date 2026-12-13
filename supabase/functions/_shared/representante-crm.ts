@@ -194,3 +194,11 @@ export async function apagarNegocio(d: DepsRep, jwt: string, p: { id?: unknown }
   if (typeof p.id !== 'string' || !(await d.store.apagarNegocioRep(r.id, p.id))) throw semNegocio()
   return { ok: true }
 }
+
+/** Anotações em cartões (Luiz, 13/12/2026, 14h22): as 300 atividades mais novas dele, com o nome e a empresa do contato. */
+export async function anotacoesDoRepresentante(d: DepsRep, jwt: string) {
+  const r = await representanteLogado(d, jwt)
+  const [contatos, atividades] = await Promise.all([d.store.contatosDoRep(r.id), d.store.atividadesDoRep(r.id, 300)])
+  const mapa = new Map(contatos.map((c) => [c.id, c]))
+  return { atividades: atividades.map((a) => ({ ...atividadeParaFora(a), contato_id: a.contato_id, contato_nome: mapa.get(a.contato_id)?.nome ?? null, contato_empresa: mapa.get(a.contato_id)?.empresa ?? null })) }
+}
