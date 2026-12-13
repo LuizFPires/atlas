@@ -702,3 +702,19 @@ button.cr-pessoa:hover b { color: var(--lime-txt); }
 .rc-sw--faixa { background: color-mix(in srgb, var(--lime) 18%, transparent); border-radius: 3px; }
 .rc-sw--fech { background-image: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 7px); background-size: 100% 3px; }
 .rc-sw--meta { background-image: repeating-linear-gradient(90deg, #b48cff 0 6px, transparent 6px 10px); background-size: 100% 2px; }
+/* Avisos do representante (sininho; Luiz, 13/12/2026, 14h22). */
+.rp-topo { display: flex; justify-content: flex-end; margin: -6px 0 -34px; position: relative; z-index: 5; pointer-events: none; }
+.rp-topo > * { pointer-events: auto; }
+.rp-sino { position: relative; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--card-b); background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.rp-sino:hover, .rp-sino:focus-visible { border-color: var(--lime); outline: none; }
+.rp-sino b { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--lime); color: #111; font: 700 11px/18px var(--font-mono, ui-monospace, monospace); text-align: center; box-sizing: border-box; }
+.rp-av-todos { justify-self: start; }
+.rp-av-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rp-av { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); color: var(--mute); font-size: 14px; cursor: pointer; }
+.rp-av:hover, .rp-av:focus-visible { border-color: var(--lime); }
+.rp-av--novo { color: var(--text); background: color-mix(in srgb, var(--lime) 6%, transparent); border-color: var(--card-b); }
+.rp-av-ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--lime-txt); }
+.rp-av--atrasado .rp-av-ic, .rp-av--parado .rp-av-ic { background: color-mix(in srgb, var(--aviso) 15%, transparent); color: var(--aviso-txt); }
+.rp-av--logo .rp-av-ic { background: var(--lime); color: #111; }
+.rp-av-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); }
+@media (max-width: 700px) { .rp-topo { margin: 0 0 4px; } }
