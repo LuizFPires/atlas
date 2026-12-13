@@ -8,6 +8,9 @@ import { criarApiCelularFixture } from './api'
 import { criarPerfisFixture } from '../web/perfis-pontes'
 import type { QuaisPerfis } from './perfis'
 
+// Os painéis do representante e do administrador carregam à parte; na máquina do GitHub isso passa de 1 segundo.
+const LENTO = { timeout: 8000 }
+
 const montar = (p: Partial<QuaisPerfis>) => {
   const perfis = criarPerfisFixture({ cliente: false, representante: false, admin: false, consulta_representante: false, ...p })
   render(<AppCelular api={criarApiCelularFixture()} intervalo={20} perfis={perfis} />)
@@ -29,7 +32,7 @@ describe('perfis no aplicativo', () => {
     const lista = await screen.findByRole('group', { name: 'Perfis' })
     expect(within(lista).getAllByRole('button').map((b) => b.textContent)).toEqual([expect.stringMatching(/^Representante/), expect.stringMatching(/^Cliente/)])
     await userEvent.click(within(lista).getByRole('button', { name: /Representante/ }))
-    expect(await screen.findByRole('heading', { name: /Olá, Marina/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Olá, Marina/ }, LENTO)).toBeInTheDocument()
     expect(screen.queryByText(/Só para consulta/)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Novos clientes' }))
     expect(await screen.findByRole('button', { name: 'Novo cliente' })).toBeInTheDocument()
@@ -40,8 +43,8 @@ describe('perfis no aplicativo', () => {
     const lista = await screen.findByRole('group', { name: 'Perfis' })
     expect(within(lista).getAllByRole('button')).toHaveLength(3)
     await userEvent.click(within(lista).getByRole('button', { name: /Representante/ }))
-    await userEvent.click(await screen.findByRole('button', { name: /Marina Duarte/ }))
-    expect(await screen.findByRole('heading', { name: /Olá, Marina/ })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /Marina Duarte/ }, LENTO))
+    expect(await screen.findByRole('heading', { name: /Olá, Marina/ }, LENTO)).toBeInTheDocument()
     expect(screen.getByText(/Só para consulta/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Novos clientes' }))
     await screen.findByRole('heading', { name: 'Novos clientes' })
@@ -55,21 +58,21 @@ describe('perfis no aplicativo', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Trocar de perfil (agora: Cliente)' }))
     const folha = screen.getByRole('dialog', { name: 'Entrar como' })
     await userEvent.click(within(folha).getByRole('button', { name: /Administrador/ }))
-    expect(await screen.findByRole('button', { name: 'Trocar de perfil (agora: Administrador)' })).toBeInTheDocument()
-    expect(await screen.findByRole('navigation', { name: 'Menu do administrador' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Trocar de perfil (agora: Administrador)' }, LENTO)).toBeInTheDocument()
+    expect(await screen.findByRole('navigation', { name: 'Menu do administrador' }, LENTO)).toBeInTheDocument()
   })
 
   it('"entrar direto no último que usei" fica guardado no aparelho', async () => {
     montar({ cliente: true, representante: true })
     await userEvent.click(within(await screen.findByRole('group', { name: 'Perfis' })).getByRole('button', { name: /Representante/ }))
-    await screen.findByRole('heading', { name: /Olá, Marina/ })
+    await screen.findByRole('heading', { name: /Olá, Marina/ }, LENTO)
     expect(localStorage.getItem('atlas.app.perfil')).toBe('representante')
   })
 
   it('com o último perfil guardado, abre direto nele', async () => {
     localStorage.setItem('atlas.app.perfil', 'representante')
     montar({ cliente: true, representante: true })
-    expect(await screen.findByRole('heading', { name: /Olá, Marina/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Olá, Marina/ }, LENTO)).toBeInTheDocument()
   })
 
   it('desligar a chave: da próxima vez pergunta de novo', async () => {
