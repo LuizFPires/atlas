@@ -134,6 +134,8 @@ export interface AtividadeRep {
   tipo: TipoAtividadeRep
   descricao: string
   ocorreu_em: Date
+  /** Anotação resolvida (Luiz, 13/12/2026): fica em "Arquivadas"; null = ativa. */
+  arquivada_em?: Date | null
 }
 export interface Licenca {
   id: string
@@ -572,6 +574,7 @@ export interface Store {
   /** Carteira (13/12/2026): a atividade mais nova de cada contato do representante. */
   ultimosContatosDoRep(repId: string): Promise<Map<string, Date>>
   criarAtividadeRep(a: Omit<AtividadeRep, 'id'>): Promise<AtividadeRep>
+  arquivarAtividadeRep(repId: string, id: string, quando: Date | null): Promise<AtividadeRep | null>
 
   // ── M92: agenda do representante (0064) ──
   travasDoRep(repId: string): Promise<TravaRep[]>

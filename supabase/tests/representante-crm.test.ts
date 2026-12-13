@@ -130,6 +130,18 @@ describe('histórico do contato', () => {
     expect(r.atividades.map((a: { descricao: string; contato_nome: string }) => [a.descricao, a.contato_nome])).toEqual([['Gostou da demo', 'Beto Lima'], ['Quer o Team', contato.nome]])
     expect(JSON.stringify(r)).not.toContain('segredo do Caio')
   })
+  // Luiz, 13/12/2026 (17h12): anotação resolvida vai para "Arquivadas" e pode voltar quando ele quiser.
+  it('arquivar e desarquivar uma anotação; só a dele', async () => {
+    const m = await montar()
+    const { contato } = await m.post('/representante/crm/contato/salvar', JU)
+    const { atividade } = await m.post('/representante/crm/atividade/criar', { contato_id: contato.id, tipo: 'nota', descricao: 'Mandar proposta' })
+    expect((await m.post('/representante/crm/atividades')).atividades[0].arquivada_em).toBeNull()
+    const r = await m.post('/representante/crm/atividade/arquivar', { id: atividade.id, arquivar: true })
+    expect(r.atividade.arquivada_em).toEqual(expect.any(String))
+    expect((await m.post('/representante/crm/atividades')).atividades[0].arquivada_em).toEqual(r.atividade.arquivada_em)
+    expect((await m.bruto('/representante/crm/atividade/arquivar', { id: atividade.id, arquivar: false }, JWT_CAIO)).status).toBe(404)
+    expect((await m.post('/representante/crm/atividade/arquivar', { id: atividade.id, arquivar: false })).atividade.arquivada_em).toBeNull()
+  })
   it('tipo inventado, texto vazio e data no futuro distante são recusados', async () => {
     const m = await montar()
     const { contato } = await m.post('/representante/crm/contato/salvar', JU)

@@ -49,6 +49,8 @@ export interface RepresentanteApi {
   historico(contatoId: string): Promise<Resp<{ atividades: Atividade[] }>>
   /** Anotações em cartões (13/12/2026): as mais novas de todos os contatos dele. */
   anotacoes(): Promise<Resp<{ atividades: Anotacao[] }>>
+  /** Luiz, 13/12/2026 (17h12): anotação resolvida vai para "Arquivadas" (true) ou volta (false). */
+  arquivarAnotacao(id: string, arquivar: boolean): Promise<Resp<{ atividade: Atividade }>>
   criarAtividade(a: { contato_id: string; tipo: TipoAtividade; descricao: string; ocorreu_em?: string }): Promise<Resp<{ atividade: Atividade }>>
   salvarNegocio(n: DadosNegocio): Promise<Resp<{ negocio: Negocio }>>
   /** Arrastar e soltar (ou "Mover"): só a etapa e a posição do cartão. */
@@ -174,6 +176,7 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
     salvarContato: (c) => servidor<{ contato: Contato }>('/representante/crm/contato/salvar', c),
     apagarContato: (id) => servidor('/representante/crm/contato/apagar', { id }),
     historico: (id) => servidor<{ atividades: Atividade[] }>('/representante/crm/contato/historico', { id }),
+    arquivarAnotacao: (id, arquivar) => servidor<{ atividade: Atividade }>('/representante/crm/atividade/arquivar', { id, arquivar }),
     criarAtividade: (a) => servidor<{ atividade: Atividade }>('/representante/crm/atividade/criar', a),
     anotacoes: () => servidor<{ atividades: Anotacao[] }>('/representante/crm/atividades', {}),
     salvarNegocio: (n) => servidor<{ negocio: Negocio }>('/representante/crm/negocio/salvar', n),

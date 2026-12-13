@@ -83,7 +83,8 @@ export function vistaDoEstado(uf: string): Vista {
   return centrar({ k, cx: (c.x0 + c.x1) / 2, cy: (c.y0 + c.y1) / 2 })
 }
 
-export function MapaBrasil({ por_uf, por_cidade, maximo, ativo, onAtivo, onEscolher }: { por_uf: LinhaUf[]; por_cidade?: CidadeCliente[]; maximo: number; ativo: string | null; onAtivo: (uf: string | null) => void; onEscolher: (uf: string) => void }) {
+/** `destaque` (Luiz, 13/12/2026, 17h13): a cidade em que o mouse está na lista ao lado ganha um anel no mapa e o estado dela acende. */
+export function MapaBrasil({ por_uf, por_cidade, maximo, ativo, onAtivo, onEscolher, destaque = null }: { por_uf: LinhaUf[]; por_cidade?: CidadeCliente[]; maximo: number; ativo: string | null; onAtivo: (uf: string | null) => void; onEscolher: (uf: string) => void; destaque?: { uf: string; cidade: string } | null }) {
   const dados = new Map(por_uf.map((l) => [l.uf, l]))
   const [vista, setVista] = useState<Vista>(VISTA_INICIAL)
   const svg = useRef<SVGSVGElement>(null)
@@ -144,7 +145,7 @@ export function MapaBrasil({ por_uf, por_cidade, maximo, ativo, onAtivo, onEscol
           const l = dados.get(e.uf) ?? { uf: e.uf, regiao: e.regiao, clientes: 0, compras: 0 }
           const rotulo = `${e.nome} — ${textoUf(l)}`
           return (
-            <path key={e.uf} d={e.d} data-uf={e.uf} className={`ad-uf ${ativo === e.uf ? 'ad-uf--ativo' : ''}`} fill={FUNDO_UF} tabIndex={0} role="button" aria-label={rotulo} aria-pressed={ativo === e.uf} vectorEffect="non-scaling-stroke"
+            <path key={e.uf} d={e.d} data-uf={e.uf} className={`ad-uf ${ativo === e.uf || destaque?.uf === e.uf ? 'ad-uf--ativo' : ''}`} fill={FUNDO_UF} tabIndex={0} role="button" aria-label={rotulo} aria-pressed={ativo === e.uf} vectorEffect="non-scaling-stroke"
               onMouseEnter={() => onAtivo(e.uf)} onFocus={() => onAtivo(e.uf)} onBlur={() => onAtivo(null)} onClick={() => aoEscolher(e.uf)}
               onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); aoEscolher(e.uf) } }}>
               <title>{rotulo}</title>
@@ -186,6 +187,17 @@ export function MapaBrasil({ por_uf, por_cidade, maximo, ativo, onAtivo, onEscol
             )
           })}
         </g>
+        {destaque && (() => {
+          const p = posicaoCidade(destaque.uf, destaque.cidade) ?? CENTRO_UF[destaque.uf]
+          if (!p) return null
+          return (
+            <g className="ad-destaque" data-destaque={destaque.cidade} aria-hidden="true">
+              <circle className="ad-destaque-anel" cx={p[0]} cy={p[1]} r={14 / vista.k} vectorEffect="non-scaling-stroke" />
+              <circle className="ad-destaque-ponto" cx={p[0]} cy={p[1]} r={4 / vista.k} />
+              <text className="ad-destaque-txt" x={p[0]} y={p[1] - 20 / vista.k} fontSize={13 / vista.k} textAnchor="middle">{destaque.cidade}</text>
+            </g>
+          )
+        })()}
       </svg>
       <p className="ad-mapa-nivel" role="status">{nivelCidade ? 'Por cidade — afaste para voltar aos estados' : 'Por estado — clique num estado para ver as cidades'}</p>
       {nivelCidade && !temCidades && (

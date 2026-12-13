@@ -99,7 +99,16 @@ async function contatoDele(d: DepsRep, r: Representante, id: unknown): Promise<C
   if (!c) throw semContato()
   return c
 }
-const atividadeParaFora = (a: AtividadeRep) => ({ id: a.id, tipo: a.tipo, descricao: a.descricao, ocorreu_em: a.ocorreu_em })
+const atividadeParaFora = (a: AtividadeRep) => ({ id: a.id, tipo: a.tipo, descricao: a.descricao, ocorreu_em: a.ocorreu_em, arquivada_em: a.arquivada_em ?? null })
+
+/** Luiz, 13/12/2026 (17h12): a anotação resolvida vai para "Arquivadas" (arquivar: true) e volta quando ele quiser (false). */
+export async function arquivarAtividade(d: DepsRep, jwt: string, p: { id?: unknown; arquivar?: unknown }) {
+  const r = await representanteLogado(d, jwt)
+  podeEscrever(r)
+  const a = typeof p.id === 'string' ? await d.store.arquivarAtividadeRep(r.id, p.id, p.arquivar === false ? null : d.agora()) : null
+  if (!a) throw new ErroRegra('atividade_nao_encontrada', 'Não achei essa anotação. Volte à lista e tente de novo.', 404)
+  return { atividade: atividadeParaFora(a) }
+}
 
 export async function historicoDoContato(d: DepsRep, jwt: string, p: { id?: unknown }) {
   const r = await representanteLogado(d, jwt)

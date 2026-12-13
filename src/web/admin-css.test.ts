@@ -25,3 +25,17 @@ describe('admin.css — ícone do calendário', () => {
     expect(corpo).toMatch(/(^|[;\s])mask:\s*url\("data:image\/svg\+xml/)
   })
 })
+
+// Luiz, 13/12/2026 (17h09 e 17h10): títulos do funil parados no alto; os 4 ícones da Carteira numa linha só.
+describe('admin.css — funil e Carteira', () => {
+  it('o topo da coluna do funil é sticky e o quadro corta com clip (hidden quebraria o sticky)', () => {
+    expect(css).toMatch(/\.crm-coluna-topo\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0/)
+    expect(css).toMatch(/\.crm-quadro--sanfona\s*\{[^}]*overflow-x:\s*clip/)
+    expect(css).toMatch(/\.crm-quadro--sanfona \.crm-coluna\s*\{[^}]*overflow:\s*clip/)
+  })
+  it('a coluna de ações da lista de leads cabe os 4 botões (4 × 34 px + 3 × 6 px) e não quebra linha', () => {
+    const cols = css.match(/\.cr-linha\s*\{[^}]*grid-template-columns:([^;]*);/)?.[1] ?? ''
+    expect(Number(cols.trim().split(/\s+/).pop()?.replace('px', ''))).toBeGreaterThanOrEqual(4 * 34 + 3 * 6)
+    expect(css).toMatch(/\.cr-linha > \.cr-acoes\s*\{[^}]*flex-wrap:\s*nowrap/)
+  })
+})

@@ -18,6 +18,7 @@ export function MapaRepresentante({ api, p }: { api: RepresentanteApi; p: Painel
   const [quem, setQuem] = useState<Quem>('clientes')
   const [ativo, setAtivo] = useState<string | null>(null)
   const [uf, setUf] = useState<string | null>(null)
+  const [foco, setFoco] = useState<{ uf: string; cidade: string } | null>(null)
   const pontos = useMemo(() => {
     const cs = quem === 'leads' ? [] : (p?.clientes ?? []).filter((c) => c.situacao !== 'cancelada').map((c) => ({ uf: c.uf, cidade: c.cidade }))
     const ls = quem === 'clientes' || quem === 'receita' ? [] : (crm?.contatos ?? []).filter((c) => c.situacao !== 'convertido').map((c) => ({ uf: c.uf, cidade: c.cidade }))
@@ -44,7 +45,7 @@ export function MapaRepresentante({ api, p }: { api: RepresentanteApi; p: Painel
       </div>
       <div className="rc-duas">
         <section className="ad-card" aria-label="Mapa do Brasil">
-          <MapaBrasil por_uf={por_uf} por_cidade={por_cidade} maximo={maximo} ativo={ativo} onAtivo={setAtivo} onEscolher={(u) => setUf(uf === u ? null : u)} />
+          <MapaBrasil por_uf={por_uf} por_cidade={por_cidade} maximo={maximo} ativo={ativo} onAtivo={setAtivo} onEscolher={(u) => setUf(uf === u ? null : u)} destaque={foco} />
           <LegendaMapa maximo={maximo} />
         </section>
         <section className="ad-card" aria-label="Por cidade">
@@ -52,7 +53,7 @@ export function MapaRepresentante({ api, p }: { api: RepresentanteApi; p: Painel
           {ranking.length === 0 && <p className="ad-mute">{`Nenhum ${nome[0]} com cidade ${uf ? 'neste estado' : 'ainda'}. A cidade vem do cadastro de cada um.`}</p>}
           <ul className="rm-ranking">
             {ranking.slice(0, 15).map((c) => (
-              <li key={`${c.cidade}-${c.uf}`}><span>{`${c.cidade}/${c.uf}`}</span><span className="rm-trilho" aria-hidden="true"><i style={{ width: `${(medida(c) / maiorCidade) * 100}%` }} /></span><span className="ad-num">{rendas ? `${reais(c.receita ?? 0)}/mês` : `${c.clientes} ${c.clientes === 1 ? nome[0] : nome[1]}`}</span></li>
+              <li key={`${c.cidade}-${c.uf}`} tabIndex={0} onMouseEnter={() => setFoco({ uf: c.uf, cidade: c.cidade })} onMouseLeave={() => setFoco(null)} onFocus={() => setFoco({ uf: c.uf, cidade: c.cidade })} onBlur={() => setFoco(null)}><span>{`${c.cidade}/${c.uf}`}</span><span className="rm-trilho" aria-hidden="true"><i style={{ width: `${(medida(c) / maiorCidade) * 100}%` }} /></span><span className="ad-num">{rendas ? `${reais(c.receita ?? 0)}/mês` : `${c.clientes} ${c.clientes === 1 ? nome[0] : nome[1]}`}</span></li>
             ))}
           </ul>
           {semLugar > 0 && <p className="ad-mute2">{`${semLugar} ${semLugar === 1 ? nome[0] : nome[1]} sem cidade no cadastro ${semLugar === 1 ? 'não aparece' : 'não aparecem'} no mapa.`}</p>}

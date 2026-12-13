@@ -175,8 +175,8 @@ const C_CONVERSA = 'id,representante_id,inicio,fim,nome,email,whatsapp,cidade,uf
 const conversa = (r: any) => ({ id: r.id, representante_id: r.representante_id ?? null, inicio: new Date(r.inicio), fim: new Date(r.fim), nome: r.nome, email: r.email, whatsapp: r.whatsapp, cidade: r.cidade ?? null, uf: r.uf ?? null, resumo: r.resumo ?? null, situacao: r.situacao, contato_id: r.contato_id ?? null, negocio_id: r.negocio_id ?? null, criado_em: new Date(r.criado_em), token_hash: r.token_hash ?? null, lembrete_1d_em: dt(r.lembrete_1d_em), lembrete_1h_em: dt(r.lembrete_1h_em), idioma: r.idioma === 'en' ? 'en' : 'pt', fuso: r.fuso ?? null })
 const C_NEGOCIO_REP = 'id,representante_id,contato_id,titulo,valor,etapa,prazo,posicao,criado_em,etapas_em'
 const negocioRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, contato_id: r.contato_id ?? null, titulo: r.titulo, valor: Number(r.valor), etapa: r.etapa, prazo: r.prazo ?? null, posicao: Number(r.posicao), criado_em: new Date(r.criado_em), etapas_em: r.etapas_em && typeof r.etapas_em === 'object' ? r.etapas_em : {} })
-const C_ATIVIDADE_REP = 'id,representante_id,contato_id,tipo,descricao,ocorreu_em'
-const atividadeRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, contato_id: r.contato_id, tipo: r.tipo, descricao: r.descricao, ocorreu_em: new Date(r.ocorreu_em) })
+const C_ATIVIDADE_REP = 'id,representante_id,contato_id,tipo,descricao,ocorreu_em,arquivada_em'
+const atividadeRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, contato_id: r.contato_id, tipo: r.tipo, descricao: r.descricao, ocorreu_em: new Date(r.ocorreu_em), arquivada_em: dt(r.arquivada_em) })
 const C_CONVITE = 'codigo,licenca_id,obra_id,app_nome,grupo_url,optin_url,criado_em'
 const eventoPolitica = (r: any) => ({ licenca_id: r.licenca_id, obra_id: r.obra_id, onde: r.onde, texto: r.texto, criado_em: new Date(r.criado_em) })
 const situacaoPolitica = (r: any) => ({ licenca_id: r.licenca_id, obra_id: r.obra_id, situacao: r.situacao, desde: new Date(r.desde), decidido_por: r.decidido_por ?? null })
@@ -598,6 +598,10 @@ export function criarStoreSupabase() {
     },
     async atividadesDoContatoRep(repId: string, contatoId: string) { return (await ler(() => t('representante_atividades').select(C_ATIVIDADE_REP).eq('representante_id', repId).eq('contato_id', contatoId).order('ocorreu_em', { ascending: false }).order('id'), 2000)).map(atividadeRep) },
     async atividadesDoRep(repId: string, limite: number) { return ok(await t('representante_atividades').select(C_ATIVIDADE_REP).eq('representante_id', repId).order('ocorreu_em', { ascending: false }).order('id').limit(limite), 'atividadesDoRep').map(atividadeRep) },
+    async arquivarAtividadeRep(repId: string, id: string, quando: Date | null) {
+      const x = ok(await t('representante_atividades').update({ arquivada_em: quando ? iso(quando) : null }).eq('id', id).eq('representante_id', repId).select(C_ATIVIDADE_REP).maybeSingle(), 'arquivarAtividadeRep')
+      return x ? atividadeRep(x) : null
+    },
     async criarAtividadeRep(a: any) {
       return atividadeRep(ok(await t('representante_atividades').insert({ representante_id: a.representante_id, contato_id: a.contato_id, tipo: a.tipo, descricao: a.descricao, ocorreu_em: iso(a.ocorreu_em) }).select(C_ATIVIDADE_REP).single(), 'criarAtividadeRep'))
     },
