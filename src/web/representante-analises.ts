@@ -41,7 +41,7 @@ export function serieRecebido(recebimentos: MeuMes[], meses: string[]) {
   const total = r2(pontos.reduce((s, p) => s + p.valor, 0))
   const antes = periodoAnterior(meses).map((m) => por.get(m)).filter((m): m is MeuMes => !!m)
   const totalAntes = antes.reduce((s, m) => s + m.valor, 0)
-  return { pontos, total, variacao: antes.length ? variacao(total, totalAntes) : null }
+  return { pontos, total, variacao: antes.length ? variacao(total, totalAntes) : null, antes: antes.length ? r2(totalAntes) : null }
 }
 
 export type Indicador = 'clientes_novos' | 'taxa' | 'reunioes' | 'leads_novos'
@@ -66,7 +66,7 @@ function contarPorMes(datas: Array<string | null | undefined>, meses: string[]):
 export function indicadores(d: { clientes: MeuCliente[]; contatos: Pick<Contato, 'criado_em'>[]; negocios: Negocio[]; reunioes: Array<{ mes: string; quantas: number }> }, meses: string[]) {
   const antes = periodoAnterior(meses)
   const soma = (s: Serie) => s.reduce((t, x) => t + x.v, 0)
-  const contagem = (datas: Array<string | null | undefined>) => { const s = contarPorMes(datas, meses); const t = soma(s); return { total: t, porMes: s, variacao: variacao(t, soma(contarPorMes(datas, antes))) } }
+  const contagem = (datas: Array<string | null | undefined>) => { const s = contarPorMes(datas, meses); const t = soma(s), a = soma(contarPorMes(datas, antes)); return { total: t, porMes: s, variacao: variacao(t, a), antes: a as number | null } }
   const reu = new Map(d.reunioes.map((r) => [r.mes, r.quantas]))
   const reuS = (ms: string[]) => ms.map((mes) => ({ mes, v: reu.get(mes) ?? 0 }))
   const ganhos = d.negocios.filter((n) => n.etapa === 'ganho').map((n) => quandoFoi(n, 'ganho'))
@@ -80,8 +80,8 @@ export function indicadores(d: { clientes: MeuCliente[]; contatos: Pick<Contato,
   const tx = taxaDe(meses), txAntes = taxaDe(antes)
   return {
     clientes_novos: contagem(d.clientes.map((c) => c.desde)),
-    taxa: { total: tx.total, porMes: tx.porMes, variacao: txAntes.base ? Math.round(tx.total - txAntes.total) : null },
-    reunioes: { total: soma(reuS(meses)), porMes: reuS(meses), variacao: variacao(soma(reuS(meses)), soma(reuS(antes))) },
+    taxa: { total: tx.total, porMes: tx.porMes, variacao: txAntes.base ? Math.round(tx.total - txAntes.total) : null, antes: txAntes.base ? txAntes.total : null },
+    reunioes: { total: soma(reuS(meses)), porMes: reuS(meses), variacao: variacao(soma(reuS(meses)), soma(reuS(antes))), antes: soma(reuS(antes)) as number | null },
     leads_novos: contagem(d.contatos.map((c) => c.criado_em)),
   }
 }

@@ -137,7 +137,20 @@ describe('Recebimentos', () => {
     expect(k).toHaveTextContent('Você recebe neste mês')
     expect(k).toHaveTextContent('↑ 16% sobre o mês passado')
     expect(screen.getByRole('img', { name: /Curva de crescimento/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Mês a mês' }))
     expect(screen.getByRole('region', { name: 'Recebimentos mês a mês' })).toHaveTextContent('novembro de 2026')
+  })
+
+  // Luiz, 13/12/2026 (17h15): a tela em 3 abas — Principal, Fechados a caminho e Mês a mês.
+  it('três abas: Principal (curva, simulador, metas), Fechados a caminho e Mês a mês', async () => {
+    await entrar('Recebimentos')
+    const abas = within(await screen.findByRole('tablist', { name: 'Recebimentos' })).getAllByRole('tab')
+    expect(abas.map((a) => a.textContent)).toEqual(['Principal', expect.stringMatching(/^Fechados, a caminho/), 'Mês a mês'])
+    expect(screen.getByRole('region', { name: 'E se eu fechar' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Fechados, a caminho' })).toBeNull()
+    await userEvent.click(abas[1])
+    expect(screen.getByRole('region', { name: 'Fechados, a caminho' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'E se eu fechar' })).toBeNull()
   })
 
   it('"E se eu fechar…": mexer na régua muda quanto passa a receber', async () => {
@@ -168,12 +181,13 @@ describe('Recebimentos', () => {
 
   it('"Fechados, a caminho": quem fechou no funil e ainda não pagou, quanto vem por mês e o botão do link; a curva mostra com eles', async () => {
     await entrar('Recebimentos')
+    expect(await screen.findByRole('img', { name: /Curva de crescimento/ })).toHaveAccessibleName(/com os fechados/)
+    await userEvent.click(screen.getByRole('tab', { name: /^Fechados, a caminho/ }))
     const caixa = await screen.findByRole('region', { name: 'Fechados, a caminho' })
     await waitFor(() => expect(caixa).toHaveTextContent('Renata Lopes'))
     expect(caixa).toHaveTextContent('Master anual')
     expect(caixa).toHaveTextContent(/\+R\$ [\d.]+\/mês quando pagarem/)
     expect(within(caixa).getByRole('link', { name: 'Mandar o meu link para Renata' })).toHaveAttribute('href', expect.stringContaining('atlas-ia.app.br%2Fr%2Fmarina'))
-    expect(screen.getByRole('img', { name: /Curva de crescimento/ })).toHaveAccessibleName(/com os fechados/)
   })
 
   // Luiz, 13/12/2026 (13h24): "o que essa sombra verde representa? … não deixar nenhuma informação no ar".

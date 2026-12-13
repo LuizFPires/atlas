@@ -5,14 +5,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../ui'
 import type { ConversaRep } from './representante-agenda'
 import type { Anotacao, MeuCliente, PainelDoRepresentante, RepresentanteApi } from './representante-api'
-import { contarAtividades, feitasNosUltimosDias, filtrarClientesDoMes, funilDoPeriodo, INDICADORES, indicadores, mesDe, mesesDoPeriodo, mesesEntre, PERIODOS, serieRecebido, type FiltroCliente, type FunilDoPeriodo, type Indicador, type OrdemCliente, type PeriodoFixo, type Serie } from './representante-analises'
+import { contarAtividades, feitasNosUltimosDias, periodoAnterior, filtrarClientesDoMes, funilDoPeriodo, INDICADORES, indicadores, mesDe, mesesDoPeriodo, mesesEntre, PERIODOS, serieRecebido, type FiltroCliente, type FunilDoPeriodo, type Indicador, type OrdemCliente, type PeriodoFixo, type Serie } from './representante-analises'
 import { enriquecerLeads, tarefasDoDia } from './representante-carteira'
 import { etapaDe, NOME_DO_PLANO, TIPOS_ATIVIDADE } from './representante-crm'
 import { useCrm } from './RepresentanteCrm'
 import { FunilOrbitas } from './FunilOrbitas'
 import './representante-analises.css'
 
-type Aba = 'vendas' | 'atividade'
+// Luiz, 13/12/2026 (17h17): a tela estava longa demais; cada assunto numa aba.
+type Aba = 'recebido' | 'indicadores' | 'funil' | 'clientes' | 'atividade'
+const ABAS: ReadonlyArray<[Aba, string]> = [['recebido', 'Você recebeu'], ['indicadores', 'Indicadores'], ['funil', 'Funil'], ['clientes', 'Clientes do mês'], ['atividade', 'Atividade']]
 type Ir = (aba: 'propostas' | 'carteira' | 'inicio') => void
 
 const reais = (v: number, casas = 2) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas })
@@ -25,10 +27,17 @@ const hojeBrasilia = () => new Date(Date.now() - 3 * 3600_000).toISOString().sli
 const lerFeitas = (dia: string) => { try { const v = JSON.parse(localStorage.getItem(`atlas.representante.feitas.${dia}`) ?? '[]'); return Array.isArray(v) ? v.map(String) : [] } catch { return [] } }
 const deBR = (dia: string) => dia.split('-').reverse().join('/')
 
-function Variacao({ v, pontos = false }: { v: number | null; pontos?: boolean }) {
-  if (v === null) return null
-  const txt = `${v > 0 ? '+' : ''}${v}${pontos ? ' pontos' : '%'}`
-  return <span className={`an-var ${v < 0 ? 'an-var--cai' : ''}`}>{txt}</span>
+/** O período de comparação, por extenso curto: "dez/24 a nov/25" (Luiz, 17h16: "em relação a quê?"). */
+const rotuloAnterior = (meses: string[]) => { const a = periodoAnterior(meses); const m = (x: string) => `${curto(x)}/${x.slice(2, 4)}`; return a.length ? (a.length === 1 ? m(a[0]) : `${m(a[0])} a ${m(a[a.length - 1])}`) : '' }
+
+/** Quanto mudou contra o período anterior, do mesmo tamanho. Número pequeno antes (menos de 5) mostra a diferença,
+ *  não a porcentagem (de 1 para 60 não é "+5900%", é "+59"). A taxa compara em pontos. */
+function Comparacao({ agora, antes, meses, pontos = false, dinheiro = false }: { agora: number; antes: number | null; meses: string[]; pontos?: boolean; dinheiro?: boolean }) {
+  if (antes === null) return <small className="an-antes">sem dado no período anterior</small>
+  const dif = agora - antes
+  const chip = pontos ? `${dif > 0 ? '+' : ''}${Math.round(dif)} pontos` : antes >= 5 ? `${dif > 0 ? '+' : ''}${Math.round((dif / antes) * 100)}%` : `${dif > 0 ? '+' : ''}${Math.round(dif)}`
+  const valorAntes = pontos ? `${Math.round(antes)}%` : dinheiro ? reais(antes, 0) : String(antes)
+  return <small className="an-antes"><span className={`an-var ${dif < 0 ? 'an-var--cai' : ''}`}>{chip}</span>{` contra ${valorAntes} em ${rotuloAnterior(meses)}`}</small>
 }
 
 /** Linha (dinheiro) ou barras (contagens) mês a mês. Passar o mouse, tocar ou usar o Tab num mês mostra o valor dele. */
@@ -99,7 +108,7 @@ function Periodo({ fixo, livre, onFixo, onLivre }: { fixo: PeriodoFixo | null; l
 }
 
 export function Analises({ api, p, onIr }: { api: RepresentanteApi; p: PainelDoRepresentante | null; onIr: Ir }) {
-  const [aba, setAba] = useState<Aba>('vendas')
+  const [aba, setAba] = useState<Aba>('recebido')
   const [fixo, setFixo] = useState<PeriodoFixo | null>(12)
   const [livre, setLivre] = useState<{ de: string; ate: string } | null>(null)
   const meses = useMemo(() => (livre ? mesesEntre(livre.de, livre.ate) : mesesDoPeriodo(fixo ?? 12)), [fixo, livre])
@@ -118,21 +127,16 @@ export function Analises({ api, p, onIr }: { api: RepresentanteApi; p: PainelDoR
         <Periodo fixo={livre ? null : fixo} livre={livre} onFixo={(x) => { setLivre(null); setFixo(x) }} onLivre={(de, ate) => setLivre({ de, ate })} />
       </div>
       <div className="an-abas" role="tablist" aria-label="Análises">
-        {([['vendas', 'Vendas'], ['atividade', 'Atividade']] as const).map(([id, nome]) => <button key={id} type="button" role="tab" id={`an-aba-${id}`} aria-selected={aba === id} aria-controls={`an-painel-${id}`} onClick={() => setAba(id)}>{nome}</button>)}
+        {ABAS.map(([id, nome]) => <button key={id} type="button" role="tab" id={`an-aba-${id}`} aria-selected={aba === id} aria-controls={`an-painel-${id}`} onClick={() => setAba(id)}>{nome}</button>)}
       </div>
       {!p && <p role="status" className="ad-mute">Carregando a sua carteira…</p>}
-      {p && aba === 'vendas' && (
-        <div role="tabpanel" id="an-painel-vendas" aria-labelledby="an-aba-vendas" className="an-painel">
-          <Recebido p={p} meses={meses} descricao={descricao} />
-          <Indicadores p={p} crm={crm} reunioes={reunioes} meses={meses} descricao={descricao} />
-          <SeuFunil crm={crm} meses={meses} descricao={descricao} onIr={onIr} />
-          <ClientesDoMes clientes={p.clientes} />
-        </div>
-      )}
-      {p && aba === 'atividade' && (
-        <div role="tabpanel" id="an-painel-atividade" aria-labelledby="an-aba-atividade" className="an-painel">
-          <Tarefas api={api} p={p} crm={crm} onIr={onIr} />
-          <Registros api={api} meses={meses} descricao={descricao} />
+      {p && (
+        <div role="tabpanel" id={`an-painel-${aba}`} aria-labelledby={`an-aba-${aba}`} className="an-painel">
+          {aba === 'recebido' && <Recebido p={p} meses={meses} descricao={descricao} />}
+          {aba === 'indicadores' && <Indicadores p={p} crm={crm} reunioes={reunioes} meses={meses} descricao={descricao} />}
+          {aba === 'funil' && <SeuFunil crm={crm} meses={meses} descricao={descricao} onIr={onIr} />}
+          {aba === 'clientes' && <ClientesDoMes clientes={p.clientes} />}
+          {aba === 'atividade' && <><Tarefas api={api} p={p} crm={crm} onIr={onIr} /><Registros api={api} meses={meses} descricao={descricao} /></>}
         </div>
       )}
     </div>
@@ -145,7 +149,7 @@ function Recebido({ p, meses, descricao }: { p: PainelDoRepresentante; meses: st
   return (
     <section className="ad-card an-card" aria-label="Você recebeu">
       <div className="rc-cab">
-        <div><b>Você recebeu</b><div className="an-grande">{reais(s.total)} <Variacao v={s.variacao} /></div><span className="ad-mute2">{descricao}{s.variacao !== null ? ', comparado com o mesmo tanto de meses antes' : ''}</span></div>
+        <div><b>Você recebeu</b><div className="an-grande">{reais(s.total)}</div><span className="ad-mute2">{descricao}</span><Comparacao agora={s.total} antes={s.antes} meses={meses} dinheiro /></div>
       </div>
       <Grafico serie={serie} tipo="linha" rotulo={`Quanto você recebeu em cada mês, ${descricao}`} dica={(i) => { const x = s.pontos[i]; return `${nomeDoMes(x.mes)}: ${reais(x.valor)}${x.clientes !== null ? ` · ${x.clientes} ${x.clientes === 1 ? 'cliente pagou' : 'clientes pagaram'}` : ''}` }} />
       <p className="ad-mute2">É a sua parte de cada mês: a faixa daquele mês sobre o valor líquido que os seus clientes pagaram (sem a taxa do meio de pagamento e as devoluções). Mês antes de você entrar no programa conta como zero.</p>
@@ -164,12 +168,12 @@ function Indicadores({ p, crm, reunioes, meses, descricao }: { p: PainelDoRepres
       <div className="an-kpis" role="tablist" aria-label="Indicadores">
         {INDICADORES.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={qual === x.id} onClick={() => setQual(x.id)}>
-            <small>{x.nome}</small><b>{valor(x.id)} <Variacao v={ind[x.id].variacao} pontos={x.id === 'taxa'} /></b>
+            <small>{x.nome}</small><b>{valor(x.id)}</b><Comparacao agora={ind[x.id].total} antes={ind[x.id].antes} meses={meses} pontos={x.id === 'taxa'} />
           </button>
         ))}
       </div>
       <Grafico serie={ind[qual].porMes} tipo="barras" rotulo={`${info.nome} em cada mês, ${descricao}`} dica={(i) => { const x = ind[qual].porMes[i]; return `${nomeDoMes(x.mes)}: ${qual === 'taxa' ? `${x.v}%` : x.v}` }} />
-      <p className="ad-mute2">{info.explica} O número grande é o total {descricao}; o verde ou vermelho ao lado compara com o mesmo tanto de meses antes.</p>
+      <p className="ad-mute2">{info.explica} O número grande é o total {descricao}. Embaixo dele, a comparação com o mesmo tanto de meses logo antes ({rotuloAnterior(meses)}): verde se subiu, vermelho se caiu.</p>
     </section>
   )
 }

@@ -37,6 +37,7 @@ describe('você recebeu', () => {
     expect(s.pontos.map((p) => p.valor)).toEqual([100, 200, 300])
     expect(s.pontos.map((p) => p.clientes)).toEqual([null, 3, 4])
     expect(s.variacao).toBe(100) // 600 contra 300
+    expect(s.antes).toBe(300)
   })
   it('sem nada no período anterior não inventa variação', () => {
     expect(serieRecebido(rec, ['2026-11', '2026-12']).variacao).toBe(150) // 500 contra 200 (set+out)
@@ -56,6 +57,7 @@ describe('indicadores mês a mês', () => {
   it('clientes novos pela data em que viraram clientes', () => {
     expect(i.clientes_novos.total).toBe(3)
     expect(i.clientes_novos.porMes).toEqual([{ mes: '2026-11', v: 1 }, { mes: '2026-12', v: 2 }])
+    expect(i.clientes_novos.antes).toBe(0) // o número do período anterior, para a tela dizer "em relação a quê"
   })
   it('taxa de fechamento = fechou ÷ (fechou + perdeu), pelo mês em que cada um foi para a coluna', () => {
     expect(i.taxa.total).toBeCloseTo(66.67, 1)
@@ -63,6 +65,9 @@ describe('indicadores mês a mês', () => {
   })
   it('reuniões vêm do servidor; leads novos pela data de cadastro', () => {
     expect(i.reunioes.total).toBe(7)
+    expect(i.reunioes.antes).toBe(0)
+    expect(i.taxa.antes).toBeNull() // em set e out ninguém saiu do funil: sem base para comparar
+
     expect(i.leads_novos.total).toBe(1)
   })
 })

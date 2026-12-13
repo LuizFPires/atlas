@@ -117,3 +117,12 @@ export function aCaminho(negocios: Negocio[], contatos: Contato[], clientes: Meu
   }
   return { itens, jaPagando, semPlano, porMes: Math.round(itens.reduce((s, i) => s + i.suaParte, 0) * 100) / 100 }
 }
+
+/** Afasta rótulos verticais que ficariam um em cima do outro (a pelo menos `min` px), mantendo o meio dos dois. */
+export function separarRotulos(ys: number[], min: number): number[] {
+  if (ys.length !== 2) return ys
+  const [a, b] = ys
+  if (Math.abs(a - b) >= min) return ys
+  const meio = (a + b) / 2, sobe = a <= b ? -1 : 1
+  return [meio + (sobe * min) / 2, meio - (sobe * min) / 2]
+}

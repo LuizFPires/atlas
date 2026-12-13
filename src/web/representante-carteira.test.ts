@@ -1,6 +1,6 @@
 // Carteira, Recebimentos e Mapa do representante (Luiz, 13/12/2026): as contas da tela, em funções puras.
 import { describe, expect, it } from 'vitest'
-import { enriquecerLeads, faixaPara, mensalDoNegocio, metaFalta, projetarCurva, simularFechamento, tarefasDoDia } from './representante-carteira'
+import { enriquecerLeads, separarRotulos, faixaPara, mensalDoNegocio, metaFalta, projetarCurva, simularFechamento, tarefasDoDia } from './representante-carteira'
 import type { MeuCliente } from './representante-api'
 import type { Contato, Negocio } from './representante-crm'
 import type { ConversaRep } from './representante-agenda'
@@ -116,5 +116,19 @@ describe('fechados a caminho', () => {
     expect(r.semPlano).toBe(1)
     expect(r.jaPagando).toBe(1)
     expect(r.porMes).toBeCloseTo(297 * 0.9 * 0.2)
+  })
+})
+
+// Luiz, 13/12/2026 (17h15): "melhorar esses rótulos… está tudo embolado" — os valores do fim da curva nunca se sobrepõem.
+describe('separarRotulos', () => {
+  it('afasta rótulos perto demais, mantendo a ordem e o meio', () => {
+    const [a, b] = separarRotulos([100, 104], 16)
+    expect(b - a).toBeGreaterThanOrEqual(16)
+    expect((a + b) / 2).toBeCloseTo(102, 5)
+  })
+  it('rótulos já afastados ficam onde estão; respeita a ordem de entrada', () => {
+    expect(separarRotulos([40, 120], 16)).toEqual([40, 120])
+    const [c, d] = separarRotulos([110, 100], 16)
+    expect(c - d).toBeGreaterThanOrEqual(16)
   })
 })

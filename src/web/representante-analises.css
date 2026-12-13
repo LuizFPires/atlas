@@ -5,7 +5,9 @@
 .an-livre { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .an-livre label { display: grid; gap: 4px; font-size: 12px; color: var(--mute); }
 .an-livre input { background: var(--input, var(--card)); border: 1px solid var(--card-b); border-radius: 10px; color: var(--text); padding: 8px 10px; font: inherit; color-scheme: dark light; }
-.an-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.an-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.an-abas button { white-space: nowrap; }
+.an-antes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--mute); font-size: 12px; font-weight: 400; }
 .an-abas button { border: 0; background: transparent; color: var(--mute); padding: 10px 14px; font: 600 14px var(--font-text, 'Geist', system-ui, sans-serif); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .an-abas button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--lime); }
 .an-abas button:focus-visible, .an-kpis button:focus-visible, .an-niveis button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }

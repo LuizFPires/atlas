@@ -90,6 +90,7 @@ describe('painel do representante', () => {
   it('recebimentos: mês a mês com a faixa que valia, e a regra do pagamento depois da nota', async () => {
     await entrar()
     await userEvent.click(screen.getByRole('link', { name: 'Recebimentos' }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Mês a mês' }))
     const lista = await screen.findByRole('region', { name: 'Recebimentos mês a mês' })
     const mesAberto = within(lista).getByRole('group', { name: /mês em andamento/ })
     expect(within(mesAberto).getByText('R$ 31.223,89')).toBeInTheDocument()
