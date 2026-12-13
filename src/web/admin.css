@@ -513,3 +513,15 @@ button.gr-livre:hover { background: color-mix(in srgb, var(--aviso) 10%, transpa
 .crm-quadro--sanfona .crm-coluna-total { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crm-quadro--sanfona .crm-vazia { min-width: 0; overflow: hidden; }
 .crm-quadro--sanfona .crm-cartao-valor { white-space: nowrap; overflow-wrap: normal; }
+/* Meus horários numa gaveta à direita (Luiz, 13/12/2026) e intervalos do dia. */
+.ag-gaveta-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.5); display: flex; justify-content: flex-end; }
+.ag-gaveta { width: min(440px, 100%); height: 100%; overflow: auto; background: var(--card); border-left: 1px solid var(--card-b); padding: 20px; display: grid; gap: 12px; align-content: start; box-shadow: -20px 0 50px rgba(0, 0, 0, 0.4); animation: ag-gaveta-entra 0.2s ease; }
+@keyframes ag-gaveta-entra { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ag-gaveta { animation: none; } }
+.ag-gaveta-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ag-gaveta-topo h2 { margin: 0; font-size: 20px; }
+.ag-intervalo { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+.ag-intervalo-x { margin-bottom: 4px; }
+.ag-mais { justify-self: start; }
+.ag-depois { display: grid; gap: 10px; }
+.ag-sub { font-size: 13px; }

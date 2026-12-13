@@ -30,7 +30,7 @@ type Aba = 'inicio' | 'agenda' | 'propostas' | 'contatos' | 'clientes' | 'recebi
 const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'inicio', nome: 'Início', icone: 'grade' },
   { id: 'agenda', nome: 'Agenda', icone: 'relogio' },
-  { id: 'propostas', nome: 'Novos clientes', icone: 'alvo' },
+  { id: 'propostas', nome: 'Funil de vendas', icone: 'alvo' },
   { id: 'contatos', nome: 'Contatos', icone: 'atendente' },
   { id: 'clientes', nome: 'Clientes', icone: 'pessoas' },
   { id: 'recebimentos', nome: 'Recebimentos', icone: 'moeda' },
@@ -69,10 +69,10 @@ export function Representante({ api }: { api: RepresentanteApi }) {
 }
 
 const Marca = () => <div className="ad-marca"><Monograma fundo="escuro" largura={40} altura={22} /><NomeAtlas fundo="escuro" largura={96} altura={14} /></div>
-// Luiz, 13/12/2026: o menu recolhe como o do admin (só os ícones). O representante começa com o menu aberto (nomes à vista);
+// Luiz, 13/12/2026: o menu recolhe como o do admin (só os ícones). Luiz, 13/12/2026 (10h31): começa recolhido, como o do admin;
 // a escolha fica guardada neste aparelho.
 const CHAVE_MENU = 'atlas.representante.menu-recolhido'
-const lerRecolhido = () => { try { return localStorage.getItem(CHAVE_MENU) === '1' } catch { return false } }
+const lerRecolhido = () => { try { return localStorage.getItem(CHAVE_MENU) !== '0' } catch { return true } }
 const guardarRecolhido = (v: boolean) => { try { localStorage.setItem(CHAVE_MENU, v ? '1' : '0') } catch { /* vale só nesta carga */ } }
 
 function Entrada({ api, aviso, info: infoInicial, onEntrou }: { api: RepresentanteApi; aviso: string; info: string; onEntrou: (nome: string, situacao: SituacaoRep) => void }) {

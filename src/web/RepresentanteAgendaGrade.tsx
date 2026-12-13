@@ -81,7 +81,9 @@ export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, a
       if (!foco) {
         const h = r.hoje ?? r.semana.de
         setHoje(h)
-        setFoco(h)
+        // Luiz, 13/12/2026 (domingo): a semana aberta já tinha passado inteira. Sem horário livre nela, abre na próxima.
+        const temLivre = r.semana.dias.some((d) => d.itens.some((i) => i.tipo === 'livre'))
+        setFoco(temLivre ? h : somarDias(segundaDe(h), 7))
       }
     })
     return () => { vivo = false }
@@ -192,7 +194,9 @@ export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, a
           <span><b id="gr-disp-t">Estou disponível agora</b> <span className="ad-mute2">{ag.disponivel_ate ? `Ligado até ${horaDoIso(ag.disponivel_ate)}. O site mostra “Falar agora no WhatsApp” com o seu nome.` : 'Desliga sozinho em 2 horas.'}</span></span>
         </div>
       )}
-      {travando && <div className="gr-modo" role="note"><Icone nome="cadeado" tamanho={16} /><span><b>Modo travar.</b> Toque ou arraste nos horários livres. Toque no dia, no topo, para escolher o dia inteiro.</span></div>}
+      {travando && <div className="gr-modo" role="note"><Icone nome="cadeado" tamanho={16} /><span><b>Modo travar.</b> {naVista.some((d) => d.itens.some((i) => i.tipo === 'livre'))
+        ? 'Toque ou arraste nos horários livres. Toque no dia, no topo, para escolher o dia inteiro.'
+        : `Aqui não sobrou horário livre para travar. Toque na seta → para ver ${vista === 'dia' ? 'o próximo dia' : vista === 'mes' ? 'o próximo mês' : 'a próxima semana'}.`}</span></div>}
       {!ag && !erro && <p role="status" className="ad-mute">Carregando a sua agenda…</p>}
 
       {ag && foco && vista === 'dia' && (
@@ -220,7 +224,7 @@ export function GradeAgenda({ api, podeMexer, onAbrirConversa, onMeusHorarios, a
           <span><i className="gr-li" />Livre</span>
         </div>
       )}
-      {ag && <p className="ad-mute2">{`Você atende ${diasPorExtenso(ag.horarios.dias)}, das ${horaBonita(ag.horarios.inicio)} às ${horaBonita(ag.horarios.fim)}. Para mudar, toque em “Meus horários”.`}</p>}
+      {ag && <p className="ad-mute2">{`Você atende ${diasPorExtenso(ag.horarios.dias)}, das ${horaBonita(ag.horarios.inicio)} às ${horaBonita(ag.horarios.fim)}.${(ag.horarios.pausas ?? []).map((p) => ` Pausa das ${horaBonita(p.das)} às ${horaBonita(p.ate)}.`).join('')} Para mudar, toque em “Meus horários”.`}</p>}
 
       {travando && (
         <div className="gr-flut" role="region" aria-label="Horários escolhidos para travar">

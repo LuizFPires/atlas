@@ -1,5 +1,5 @@
 // M92 — Agenda do representante: os tipos que o servidor devolve e as contas simples da tela.
-export interface HorariosRep { dias: number[]; inicio: string; fim: string }
+export interface HorariosRep { dias: number[]; inicio: string; fim: string; pausas?: Array<{ das: string; ate: string }> }
 export type TipoItemAgenda = 'livre' | 'marcada' | 'travado' | 'passou'
 export interface ItemAgenda { inicio: string; hora: string; tipo: TipoItemAgenda; nome?: string; conversa_id?: string; pessoas?: number; vagas?: number; trava_id?: string }
 export interface DiaAgenda { dia: string; semana_dia: string; atende: boolean; dia_inteiro_travado: boolean; itens: ItemAgenda[] }

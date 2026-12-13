@@ -186,7 +186,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         // CRM do representante (M91 parte 2): tudo só de quem está logado.
         // M92: agenda do representante (só de quem está logado).
         case '/representante/agenda': return json(await verAgenda(ctx.admin, jwtRep, { semana: o.semana, de: o.de, dias: o.dias }))
-        case '/representante/agenda/horarios': return json(await salvarHorarios(ctx.admin, jwtRep, { dias: o.dias, inicio: o.inicio, fim: o.fim }))
+        case '/representante/agenda/horarios': return json(await salvarHorarios(ctx.admin, jwtRep, { dias: o.dias, inicio: o.inicio, fim: o.fim, pausas: o.pausas }))
         case '/representante/agenda/sala': return json(await salvarSala(ctx.admin, jwtRep, { sala: o.sala }))
         case '/representante/agenda/disponivel': return json(await ficarDisponivel(ctx.admin, jwtRep, { ligado: o.ligado }))
         case '/representante/agenda/travar': return json(await travar(ctx.admin, jwtRep, { de: o.de, ate: o.ate, das: o.das, ate_hora: o.ate_hora, conflitos: o.conflitos }))
