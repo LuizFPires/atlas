@@ -2,7 +2,7 @@
 
 **Versão 1.6 · 9 de dezembro de 2026**
 
-Estes Termos regulam a contratação e o uso do Atlas, oferecido por **PL Participações LTDA**, CNPJ 30.484.256/0001-82, com sede na Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, CEP 30411-516 ("PL Participações LTDA", "nós"), pelo site **atlas-ia.app.br**. Quem contrata o Atlas é chamado aqui de "Cliente" ou "você".
+Estes Termos regulam a contratação e o uso do Atlas, oferecido por **SBL Engenharia Tecnologia e Participações LTDA**, CNPJ 70.456.520/0001-99, com sede na Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, CEP 30411-516 ("SBL Engenharia Tecnologia e Participações LTDA", "nós"), pelo site **atlas-ia.app.br**. Quem contrata o Atlas é chamado aqui de "Cliente" ou "você".
 
 Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes Termos, com a Licença de Uso e com a Política de Privacidade.
 
@@ -13,7 +13,7 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 - (b) o kit de construção, que funciona dentro do Claude Code, ferramenta oficial da Anthropic;
 - (c) o portal da conta, em atlas-ia.app.br.
 
-1.2. O trabalho de construção é feito pela inteligência artificial **Claude**, da Anthropic, usando **a assinatura do próprio Cliente**. A PL Participações LTDA não vende, não revende e não intermedia a assinatura do Claude.
+1.2. O trabalho de construção é feito pela inteligência artificial **Claude**, da Anthropic, usando **a assinatura do próprio Cliente**. A SBL Engenharia Tecnologia e Participações LTDA não vende, não revende e não intermedia a assinatura do Claude.
 
 1.3. Os sistemas criados pelo Cliente com o Atlas são chamados de "Obras".
 
@@ -30,7 +30,7 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 2.1.3. Os apps prontos da prateleira custam R$ 590,00 (quinhentos e noventa reais) cada, pagos uma vez, dentro do Atlas. Nos planos anuais, o Team inclui 1 (um) e o Master inclui 2 (dois), enquanto a assinatura estiver ativa.
 
-2.2. Os pagamentos são processados por Stripe. A PL Participações LTDA não armazena dados de cartão.
+2.2. Os pagamentos são processados por Stripe. A SBL Engenharia Tecnologia e Participações LTDA não armazena dados de cartão.
 
 2.3. **Custos de terceiros não estão incluídos** e são contratados e pagos diretamente pelo Cliente a cada fornecedor, quando ele decidir usá-los. Por exemplo:
 - assinatura do Claude (Anthropic);
@@ -42,7 +42,7 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 ## 3. Direito de arrependimento
 
-3.1. Como a compra é feita pela internet, o Cliente pode desistir em até **7 (sete) dias corridos** contados da compra, conforme o art. 49 do Código de Defesa do Consumidor. A PL Participações LTDA devolverá integralmente os valores pagos, pelo mesmo meio de pagamento.
+3.1. Como a compra é feita pela internet, o Cliente pode desistir em até **7 (sete) dias corridos** contados da compra, conforme o art. 49 do Código de Defesa do Consumidor. A SBL Engenharia Tecnologia e Participações LTDA devolverá integralmente os valores pagos, pelo mesmo meio de pagamento.
 
 3.2. Para desistir, basta usar o botão "Cancelar compra" no portal da conta ou escrever para contato@atlas-ia.app.br. Com a desistência, a licença é desativada.
 
@@ -64,7 +64,7 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 4.5. O cancelamento e a desistência são livres: o Cliente não precisa informar o motivo. Para confirmar, o portal pede apenas o e-mail da conta, e o Cliente recebe um e-mail com o resumo do que acontece. O Cliente pode contratar o Atlas de novo a qualquer momento e continuar as Obras de onde parou, com ajustes, melhorias e publicações, nas condições e nos preços vigentes na data da nova contratação.
 
-4.6. Se o Cliente contestar no banco ou na operadora do cartão uma cobrança do Atlas (contestação ou "chargeback"), o uso do Atlas fica bloqueado a partir do aviso da contestação, porque o valor contestado deixa de estar pago. Se a contestação for decidida a favor da PL Participações LTDA, o uso é liberado de novo automaticamente. Se a contestação foi um engano, o Cliente pode pedir a liberação pelo e-mail contato@atlas-ia.app.br. O bloqueio não muda a propriedade das Obras (item 7): as Obras já publicadas seguem as regras do item 4.3. Para desistir da compra ou cancelar a assinatura, o caminho é o portal da conta (itens 3 e 4.1), sem necessidade de contestar a cobrança.
+4.6. Se o Cliente contestar no banco ou na operadora do cartão uma cobrança do Atlas (contestação ou "chargeback"), o uso do Atlas fica bloqueado a partir do aviso da contestação, porque o valor contestado deixa de estar pago. Se a contestação for decidida a favor da SBL Engenharia Tecnologia e Participações LTDA, o uso é liberado de novo automaticamente. Se a contestação foi um engano, o Cliente pode pedir a liberação pelo e-mail contato@atlas-ia.app.br. O bloqueio não muda a propriedade das Obras (item 7): as Obras já publicadas seguem as regras do item 4.3. Para desistir da compra ou cancelar a assinatura, o caminho é o portal da conta (itens 3 e 4.1), sem necessidade de contestar a cobrança.
 
 ## 5. O que o Cliente precisa ter e fazer
 
@@ -88,19 +88,19 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 6.2. Prazos e previsões mostrados pelo Atlas são **estimativas**. Eles dependem do plano do Claude, da disponibilidade de serviços de terceiros, da complexidade da Obra e da participação do Cliente.
 
-6.3. A PL Participações LTDA não se responsabiliza por indisponibilidade, mudanças de preço ou de regras de serviços de terceiros (Anthropic, GitHub, Supabase, Vercel, Registro.br, Apple, Google e outros), nem pela aprovação ou recusa de aplicativos pelas lojas.
+6.3. A SBL Engenharia Tecnologia e Participações LTDA não se responsabiliza por indisponibilidade, mudanças de preço ou de regras de serviços de terceiros (Anthropic, GitHub, Supabase, Vercel, Registro.br, Apple, Google e outros), nem pela aprovação ou recusa de aplicativos pelas lojas.
 
 ## 7. Propriedade
 
 7.1. **As Obras são do Cliente.** O código, os dados, a marca e o nome dos sistemas criados pelo Cliente com o Atlas pertencem ao Cliente, ficam guardados nas contas dele e continuam dele para sempre, mesmo que deixe de usar o Atlas.
 
-7.2. O Atlas (aplicativo, kit, textos, modelos, imagens, marca e documentação) é de propriedade da PL Participações LTDA. Seu uso é regido pela **Licença de Uso**, que faz parte destes Termos.
+7.2. O Atlas (aplicativo, kit, textos, modelos, imagens, marca e documentação) é de propriedade da SBL Engenharia Tecnologia e Participações LTDA. Seu uso é regido pela **Licença de Uso**, que faz parte destes Termos.
 
 ## 8. Dados pessoais
 
-8.1. O tratamento de dados pessoais do Cliente pela PL Participações LTDA segue a **Política de Privacidade**.
+8.1. O tratamento de dados pessoais do Cliente pela SBL Engenharia Tecnologia e Participações LTDA segue a **Política de Privacidade**.
 
-8.2. Nos sistemas que o Cliente cria e publica, quem decide sobre os dados dos usuários desses sistemas é o próprio Cliente (controlador, nos termos da Lei nº 13.709/2018, a LGPD). A PL Participações LTDA não tem acesso a esses dados.
+8.2. Nos sistemas que o Cliente cria e publica, quem decide sobre os dados dos usuários desses sistemas é o próprio Cliente (controlador, nos termos da Lei nº 13.709/2018, a LGPD). A SBL Engenharia Tecnologia e Participações LTDA não tem acesso a esses dados.
 
 ## 9. Usos proibidos
 
@@ -123,13 +123,13 @@ O descumprimento pode levar à suspensão da licença, sem prejuízo das medidas
 
 ## 11. Responsabilidade
 
-11.1. A PL Participações LTDA responde pelos danos que causar diretamente ao Cliente na forma da lei.
+11.1. A SBL Engenharia Tecnologia e Participações LTDA responde pelos danos que causar diretamente ao Cliente na forma da lei.
 
-11.2. Quando o Cliente contrata para a sua atividade empresarial, e na medida permitida em lei, a responsabilidade total da PL Participações LTDA fica limitada ao valor pago pelo Cliente nos 12 (doze) meses anteriores ao fato. Essa limitação não se aplica a casos de dolo ou culpa grave, nem a relações de consumo em que a lei a proíba.
+11.2. Quando o Cliente contrata para a sua atividade empresarial, e na medida permitida em lei, a responsabilidade total da SBL Engenharia Tecnologia e Participações LTDA fica limitada ao valor pago pelo Cliente nos 12 (doze) meses anteriores ao fato. Essa limitação não se aplica a casos de dolo ou culpa grave, nem a relações de consumo em que a lei a proíba.
 
 ## 12. Alterações destes Termos
 
-A PL Participações LTDA pode atualizar estes Termos e avisará o Cliente por e-mail e no aplicativo com pelo menos 30 (trinta) dias de antecedência. Se o Cliente não concordar, pode cancelar a manutenção sem custo antes da entrada em vigor.
+A SBL Engenharia Tecnologia e Participações LTDA pode atualizar estes Termos e avisará o Cliente por e-mail e no aplicativo com pelo menos 30 (trinta) dias de antecedência. Se o Cliente não concordar, pode cancelar a manutenção sem custo antes da entrada em vigor.
 
 ## 13. Lei e foro
 

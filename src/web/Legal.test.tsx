@@ -19,8 +19,11 @@ test('a página da política mostra o texto de docs/legal, com tabela e os dados
   const texto = document.body.textContent ?? ''
   // Textos finalizados (19/11/2026): sem placeholders e com os dados da controladora.
   expect(texto).not.toMatch(/\[__|\[nome|\[e-mail|\[endereço|\[cidade|\[data de publ|\[pedido de registro|\[nome do gateway/)
-  expect(texto).toContain('PL Participações LTDA')
-  expect(texto).toContain('30.484.256/0001-82')
+  // Luiz, 13/12/2026 (18h31): a dona do Atlas passou a ser a SBL (contrato social e cartão do CNPJ).
+  expect(texto).toContain('SBL Engenharia Tecnologia e Participações LTDA')
+  expect(texto).toContain('70.456.520/0001-99')
+  expect(texto).not.toContain('PL Participações')
+  expect(texto).not.toContain('30.484.256')
   expect(texto).toContain('luizfsap@gmail.com')
 })
 
@@ -50,7 +53,7 @@ describe('textos legais em inglês (M31)', () => {
     render(<TemaProvider><PaginaLegal id="privacidade" idioma="en" /></TemaProvider>)
     expect(screen.getByRole('heading', { level: 1, name: 'Atlas Privacy Policy' })).toBeInTheDocument()
     expect(document.body.textContent).toContain('the Portuguese original prevails')
-    expect(document.body.textContent).toContain('30.484.256/0001-82')
+    expect(document.body.textContent).toContain('70.456.520/0001-99')
     expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/en')
   })
 
