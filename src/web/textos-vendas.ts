@@ -92,7 +92,7 @@ const pt: TextosVendas = {
   duvidas: PT.duvidas,
   depoimentos: '[Espaço para depoimentos reais dos primeiros clientes, com nome, empresa e foto autorizados]',
   final: { titulo: 'A sua ideia merece sair do papel.', apoio: 'Comece hoje. A primeira obra começa no mesmo dia.' },
-  rodape: { empresa: 'Atlas · PL Participações LTDA · CNPJ 30.484.256/0001-82', contato: 'Contato' },
+  rodape: { empresa: 'Atlas · SBL Engenharia Tecnologia e Participações LTDA · CNPJ 70.456.520/0001-99', contato: 'Contato' },
 }
 
 const en: TextosVendas = {
@@ -198,7 +198,7 @@ const en: TextosVendas = {
   ],
   depoimentos: '[Space for real testimonials from the first customers, with approved name, company and photo]',
   final: { titulo: 'Your idea deserves to get off the napkin.', apoio: 'Start today. Your first project starts the same day.' },
-  rodape: { empresa: 'Atlas · PL Participações LTDA', contato: 'Contact' },
+  rodape: { empresa: 'Atlas · SBL Engenharia Tecnologia e Participações LTDA', contato: 'Contact' },
 }
 
 export const TEXTOS_VENDAS: Dicionario<TextosVendas> = { pt, en }

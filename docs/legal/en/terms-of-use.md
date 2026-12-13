@@ -4,7 +4,7 @@
 
 > English translation for customers of the English site (use-atlas-ai.com). It is under legal review. If there is any difference between this text and the Portuguese original, the Portuguese original prevails.
 
-These Terms govern the purchase and use of Atlas, offered by **PL Participações LTDA**, Brazilian company registration (CNPJ) 30.484.256/0001-82, located at Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, Brazil, ZIP 30411-516 ("PL Participações LTDA", "we"), through the websites **atlas-ia.app.br** and **use-atlas-ai.com**. Whoever purchases Atlas is called the "Customer" or "you".
+These Terms govern the purchase and use of Atlas, offered by **SBL Engenharia Tecnologia e Participações LTDA**, Brazilian company registration (CNPJ) 70.456.520/0001-99, located at Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, Brazil, ZIP 30411-516 ("SBL Engenharia Tecnologia e Participações LTDA", "we"), through the websites **atlas-ia.app.br** and **use-atlas-ai.com**. Whoever purchases Atlas is called the "Customer" or "you".
 
 By completing the purchase or using Atlas, you declare that you have read and agree to these Terms, the Software License and the Privacy Policy.
 
@@ -15,7 +15,7 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 - (b) the build kit, which runs inside Claude Code, Anthropic's official tool;
 - (c) the account portal, on the Atlas website.
 
-1.2. The building work is done by Anthropic's artificial intelligence **Claude**, using **the Customer's own subscription**. PL Participações LTDA does not sell, resell or broker the Claude subscription.
+1.2. The building work is done by Anthropic's artificial intelligence **Claude**, using **the Customer's own subscription**. SBL Engenharia Tecnologia e Participações LTDA does not sell, resell or broker the Claude subscription.
 
 1.3. The systems the Customer creates with Atlas are called "Projects".
 
@@ -32,7 +32,7 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 
 2.1.3. Ready-made apps from the shelf cost US$ 590.00 each, paid once, inside Atlas. On yearly plans, Team includes 1 (one) and Master includes 2 (two), while the subscription is active.
 
-2.2. Payments are processed by Stripe. PL Participações LTDA does not store card data.
+2.2. Payments are processed by Stripe. SBL Engenharia Tecnologia e Participações LTDA does not store card data.
 
 2.3. **Third-party costs are not included.** The Customer contracts and pays them directly to each provider, when deciding to use them. For example:
 - the Claude subscription (Anthropic);
@@ -44,7 +44,7 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 
 ## 3. Right of withdrawal
 
-3.1. Because the purchase is made online, the Customer may cancel within **7 (seven) calendar days** of the purchase. PL Participações LTDA will refund the full amount paid, through the same payment method.
+3.1. Because the purchase is made online, the Customer may cancel within **7 (seven) calendar days** of the purchase. SBL Engenharia Tecnologia e Participações LTDA will refund the full amount paid, through the same payment method.
 
 3.2. To cancel, use the "Cancel purchase" button in the account portal or write to contato@atlas-ia.app.br. With the cancellation, the license is deactivated.
 
@@ -66,7 +66,7 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 
 4.5. Cancelling and withdrawing are free: the Customer does not need to give a reason. To confirm, the portal only asks for the account email, and the Customer receives an email summarizing what happens. The Customer may subscribe to Atlas again at any time and continue the Projects from where they stopped, with adjustments, improvements and publishing, under the conditions and prices in force on the date of the new subscription.
 
-4.6. If the Customer disputes an Atlas charge with the bank or the card issuer (a dispute or "chargeback"), use of Atlas is blocked from the moment the dispute is notified, because the disputed amount is no longer paid. If the dispute is decided in favor of PL Participações LTDA, use is unblocked automatically. If the dispute was a mistake, the Customer may ask for the unblock by email at contato@atlas-ia.app.br. The block does not change ownership of the Projects (item 7): Projects already published follow the rules in item 4.3. To withdraw from the purchase or cancel the subscription, the way is the account portal (items 3 and 4.1), with no need to dispute the charge.
+4.6. If the Customer disputes an Atlas charge with the bank or the card issuer (a dispute or "chargeback"), use of Atlas is blocked from the moment the dispute is notified, because the disputed amount is no longer paid. If the dispute is decided in favor of SBL Engenharia Tecnologia e Participações LTDA, use is unblocked automatically. If the dispute was a mistake, the Customer may ask for the unblock by email at contato@atlas-ia.app.br. The block does not change ownership of the Projects (item 7): Projects already published follow the rules in item 4.3. To withdraw from the purchase or cancel the subscription, the way is the account portal (items 3 and 4.1), with no need to dispute the charge.
 
 ## 5. What the Customer needs to have and do
 
@@ -90,19 +90,19 @@ By completing the purchase or using Atlas, you declare that you have read and ag
 
 6.2. Deadlines and forecasts shown by Atlas are **estimates**. They depend on the Claude plan, the availability of third-party services, the complexity of the Project and the Customer's participation.
 
-6.3. PL Participações LTDA is not responsible for unavailability, price changes or rule changes of third-party services (Anthropic, GitHub, Supabase, Vercel, domain registrars, Apple, Google and others), nor for the approval or rejection of apps by the stores.
+6.3. SBL Engenharia Tecnologia e Participações LTDA is not responsible for unavailability, price changes or rule changes of third-party services (Anthropic, GitHub, Supabase, Vercel, domain registrars, Apple, Google and others), nor for the approval or rejection of apps by the stores.
 
 ## 7. Ownership
 
 7.1. **The Projects belong to the Customer.** The code, the data, the brand and the name of the systems the Customer creates with Atlas belong to the Customer, are kept in the Customer's accounts and remain the Customer's forever, even if the Customer stops using Atlas.
 
-7.2. Atlas (app, kit, texts, templates, images, brand and documentation) is the property of PL Participações LTDA. Its use is governed by the **Software License**, which is part of these Terms.
+7.2. Atlas (app, kit, texts, templates, images, brand and documentation) is the property of SBL Engenharia Tecnologia e Participações LTDA. Its use is governed by the **Software License**, which is part of these Terms.
 
 ## 8. Personal data
 
-8.1. The processing of the Customer's personal data by PL Participações LTDA follows the **Privacy Policy**.
+8.1. The processing of the Customer's personal data by SBL Engenharia Tecnologia e Participações LTDA follows the **Privacy Policy**.
 
-8.2. In the systems the Customer creates and publishes, the Customer decides about the data of those systems' users (as the controller, under Brazilian Law No. 13,709/2018, the LGPD, and any other data protection law that applies to the Customer). PL Participações LTDA has no access to that data.
+8.2. In the systems the Customer creates and publishes, the Customer decides about the data of those systems' users (as the controller, under Brazilian Law No. 13,709/2018, the LGPD, and any other data protection law that applies to the Customer). SBL Engenharia Tecnologia e Participações LTDA has no access to that data.
 
 ## 9. Prohibited uses
 
@@ -125,13 +125,13 @@ Non-compliance may lead to suspension of the license, without prejudice to legal
 
 ## 11. Liability
 
-11.1. PL Participações LTDA is liable for damages it directly causes to the Customer, as provided by law.
+11.1. SBL Engenharia Tecnologia e Participações LTDA is liable for damages it directly causes to the Customer, as provided by law.
 
-11.2. When the Customer purchases for business purposes, and to the extent permitted by law, the total liability of PL Participações LTDA is limited to the amount paid by the Customer in the 12 (twelve) months before the event. This limitation does not apply to cases of willful misconduct or gross negligence, nor to consumer relationships in which the law prohibits it.
+11.2. When the Customer purchases for business purposes, and to the extent permitted by law, the total liability of SBL Engenharia Tecnologia e Participações LTDA is limited to the amount paid by the Customer in the 12 (twelve) months before the event. This limitation does not apply to cases of willful misconduct or gross negligence, nor to consumer relationships in which the law prohibits it.
 
 ## 12. Changes to these Terms
 
-PL Participações LTDA may update these Terms and will notify the Customer by email and in the app at least 30 (thirty) days in advance. If the Customer does not agree, the Customer may cancel the maintenance at no cost before the change takes effect.
+SBL Engenharia Tecnologia e Participações LTDA may update these Terms and will notify the Customer by email and in the app at least 30 (thirty) days in advance. If the Customer does not agree, the Customer may cancel the maintenance at no cost before the change takes effect.
 
 ## 13. Governing law and jurisdiction
 

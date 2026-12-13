@@ -3,7 +3,7 @@
 // RASCUNHO: validado pelo Luiz em 07/12/2026 (só a indenização da lei; sem os 12 meses depois da saída), falta a revisão do advogado
 // e os pontos [conferir]. Fonte: o doc "Contrato de Representação Comercial — Atlas (rascunho)".
 export const CONTRATO_REPRESENTANTE = {
-  versao: '2026-12-07-rascunho',
+  versao: '2026-12-13-sbl', // Luiz, 13/12/2026 (18h31): a dona do Atlas passou a ser a SBL.
   resumo: [
     'Você trabalha por conta própria, sem vínculo de emprego.',
     'Recebe de 20% a 45% do que os seus clientes pagam, já sem a taxa do meio de pagamento.',
@@ -13,7 +13,7 @@ export const CONTRATO_REPRESENTANTE = {
   texto: `CONTRATO DE REPRESENTAÇÃO COMERCIAL AUTÔNOMA
 
 1. PARTES
-ATLAS: PL Participações LTDA, CNPJ 30.484.256/0001-82, dona do software Atlas.
+ATLAS: SBL Engenharia Tecnologia e Participações LTDA, CNPJ 70.456.520/0001-99, dona do software Atlas.
 REPRESENTANTE: a pessoa (física ou jurídica) cujos dados constam no cadastro de representante do Atlas e que aceitou este contrato pelo convite eletrônico enviado ao seu e-mail.
 O aceite eletrônico (data, hora, versão deste texto e e-mail) fica registrado no Atlas e vale como assinatura.
 

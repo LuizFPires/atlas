@@ -4,9 +4,9 @@
 
 > English translation for customers of the English site (use-atlas-ai.com). It is under legal review. If there is any difference between this text and the Portuguese original, the Portuguese original prevails.
 
-This Policy explains how **PL Participações LTDA**, Brazilian company registration (CNPJ) 30.484.256/0001-82, located at Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, Brazil, ZIP 30411-516, processes the personal data of people who visit the Atlas websites (atlas-ia.app.br and use-atlas-ai.com) and of people who purchase and use Atlas. It follows Brazilian Law No. 13,709/2018, the General Data Protection Law (LGPD).
+This Policy explains how **SBL Engenharia Tecnologia e Participações LTDA**, Brazilian company registration (CNPJ) 70.456.520/0001-99, located at Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, Brazil, ZIP 30411-516, processes the personal data of people who visit the Atlas websites (atlas-ia.app.br and use-atlas-ai.com) and of people who purchase and use Atlas. It follows Brazilian Law No. 13,709/2018, the General Data Protection Law (LGPD).
 
-**Controller:** PL Participações LTDA.
+**Controller:** SBL Engenharia Tecnologia e Participações LTDA.
 **Data Protection Officer (DPO):** Luiz Felipe Souza Alvarenga Pires · luizfsap@gmail.com.
 
 ## 1. What data we process and why
@@ -15,16 +15,16 @@ This Policy explains how **PL Participações LTDA**, Brazilian company registra
 |---|---|---|---|
 | Name or nickname, company name, description of the business, email | At sign-up, right after the purchase | Create the account, send access, personalize Atlas (call you by name, suggest ideas for your field) | Performance of a contract (V) |
 | Billing data: name, tax ID (Brazilian CPF or CNPJ, when paying in reais), amounts, dates and payment status | At purchase and on monthly payments | Charge, issue invoices and meet tax obligations | Performance of a contract (V) and legal obligation (II) |
-| Card or payment account data | At purchase | Process the payment. **It stays only with the payment processor** (Stripe); PL Participações LTDA does not store card data | Performance of a contract (V) |
+| Card or payment account data | At purchase | Process the payment. **It stays only with the payment processor** (Stripe); SBL Engenharia Tecnologia e Participações LTDA does not store card data | Performance of a contract (V) |
 | License data: computer identifier, machine name, operating system version, activation and transfer dates, last access | At activation and during use | Validate the license, allow changing computers and prevent copying and passing it on | Performance of a contract (V) and legitimate interest (IX), to prevent fraud |
 | Project usage data: the stage each Project is at, percentage completed, pauses, technical errors, the step where the Customer stopped and each Project's stop notices (short plain-language sentences, without code, links, file paths or passwords, kept for up to 30 days) and the Claude usage numbers of each Project (equivalent cost, tokens and duration of each round, without the conversation text, kept for up to 30 days) | During use | Show progress, warn when something gets stuck and improve Atlas | Legitimate interest (IX) |
 | News preferences on the phone | At setup | Send Project news at the chosen frequency | Performance of a contract (V) |
 | Website browsing data: IP address, pages visited, cookies | When visiting the Atlas websites | Operation and security of the website and, if you accept, statistics | Legitimate interest (IX) and consent (I) for non-essential cookies |
 
-## 2. What PL Participações LTDA does **not** receive
+## 2. What SBL Engenharia Tecnologia e Participações LTDA does **not** receive
 
-- **The code and data of your Projects.** They stay on your computer and in your accounts (GitHub, Supabase, Vercel and others). PL Participações LTDA has no access.
-- **The content of your conversations with Atlas, microphone recordings and screenshots sent to Atlas Help.** They are processed on your computer and by Anthropic's Claude, **in your own Claude account**, following Anthropic's privacy policy. PL Participações LTDA does not store this content.
+- **The code and data of your Projects.** They stay on your computer and in your accounts (GitHub, Supabase, Vercel and others). SBL Engenharia Tecnologia e Participações LTDA has no access.
+- **The content of your conversations with Atlas, microphone recordings and screenshots sent to Atlas Help.** They are processed on your computer and by Anthropic's Claude, **in your own Claude account**, following Anthropic's privacy policy. SBL Engenharia Tecnologia e Participações LTDA does not store this content.
 - **Your passwords** for Claude, GitHub, domain registrars, app stores and other services.
 
 ## 3. Who we share data with

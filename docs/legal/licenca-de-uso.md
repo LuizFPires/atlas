@@ -2,7 +2,7 @@
 
 **Versão 1.0 · 19 de novembro de 2026**
 
-Esta Licença é concedida por **PL Participações LTDA**, CNPJ 30.484.256/0001-82 ("Licenciante"), ao Cliente que contratou o Atlas ("Licenciado"). Ela faz parte dos Termos de Uso. O Atlas é protegido pela Lei nº 9.609/1998 (Lei do Software) e pela Lei nº 9.610/1998 (Direitos Autorais).
+Esta Licença é concedida por **SBL Engenharia Tecnologia e Participações LTDA**, CNPJ 70.456.520/0001-99 ("Licenciante"), ao Cliente que contratou o Atlas ("Licenciado"). Ela faz parte dos Termos de Uso. O Atlas é protegido pela Lei nº 9.609/1998 (Lei do Software) e pela Lei nº 9.610/1998 (Direitos Autorais).
 
 ## 1. O que a licença permite
 

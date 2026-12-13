@@ -309,7 +309,7 @@ Restrições gerais:
 
 Decisões já tomadas pelo Luiz (18/11/2026):
 - domínio do Atlas: **atlas-ia.app.br** (site, portal em /conta, cadastro em /comecar);
-- empresa: **PL Engenharia** (CNPJ a informar);
+- empresa: **SBL Engenharia Tecnologia e Participações LTDA** (CNPJ 70.456.520/0001-99);
 - textos legais: rascunhos em docs/legal/ (termos-de-uso.md, licenca-de-uso.md, politica-de-privacidade.md), com os campos entre colchetes para completar e revisão de advogado antes de publicar.
 
 Decisões ainda pendentes:

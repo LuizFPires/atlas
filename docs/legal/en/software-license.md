@@ -4,7 +4,7 @@
 
 > English translation for customers of the English site (use-atlas-ai.com). It is under legal review. If there is any difference between this text and the Portuguese original, the Portuguese original prevails.
 
-This License is granted by **PL Participações LTDA**, Brazilian company registration (CNPJ) 30.484.256/0001-82 ("Licensor"), to the Customer who purchased Atlas ("Licensee"). It is part of the Terms of Use. Atlas is protected by Brazilian Law No. 9,609/1998 (Software Law) and Law No. 9,610/1998 (Copyright).
+This License is granted by **SBL Engenharia Tecnologia e Participações LTDA**, Brazilian company registration (CNPJ) 70.456.520/0001-99 ("Licensor"), to the Customer who purchased Atlas ("Licensee"). It is part of the Terms of Use. Atlas is protected by Brazilian Law No. 9,609/1998 (Software Law) and Law No. 9,610/1998 (Copyright).
 
 ## 1. What the license allows
 

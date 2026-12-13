@@ -122,8 +122,8 @@ describe('página em inglês (M31)', () => {
 
   test('nenhum texto do português aparece na página em inglês', () => {
     const { container } = montarEn()
-    // O nome da empresa (PL Participações LTDA) é nome próprio: fica como é.
-    const texto = (container.textContent ?? '').replace('PL Participações LTDA', '')
+    // O nome da empresa (SBL Engenharia Tecnologia e Participações LTDA) é nome próprio: fica como é.
+    const texto = (container.textContent ?? '').replace('SBL Engenharia Tecnologia e Participações LTDA', '')
     for (const pt of ['Quero', 'Você', 'Preço', 'Dúvidas', 'obra', 'português simples', 'Pix', 'R$']) expect(texto).not.toContain(pt)
     expect(texto).not.toMatch(/[ãõçáéíóúâêô]/)
   })

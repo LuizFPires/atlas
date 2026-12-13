@@ -79,7 +79,7 @@ Cada tela cita o arquivo do protótipo (fonte da verdade). Notas de UX em canvas
 - **Pasta das obras:** C:\Users\<nome>\Atlas\Obras (fora de Desktop/Documentos por causa do OneDrive), com atalho na Área de Trabalho; a cópia oficial do código é o GitHub do cliente.
 - **Tudo pode ser falado:** microfone em toda entrada, transcrição editável; tom de "amigo na mesa de um restaurante".
 - **Escala:** preparado para ~100 clientes novos/mês desde o início; cadastro, ativação, cobrança e portal self-service, sem operação manual por cliente.
-- **Legal:** empresa PL Engenharia; domínio atlas-ia.app.br (site, /conta, /comecar); rascunhos em docs/legal/ (termos, licença, privacidade) com revisão de advogado antes de publicar; botão "Cancelar compra", cancelamento sem fidelidade, aviso antes da pausa, banner de cookies.
+- **Legal:** empresa SBL Engenharia Tecnologia e Participações LTDA, CNPJ 70.456.520/0001-99 (antes PL Participações LTDA; troca em 13/12/2026); domínio atlas-ia.app.br (site, /conta, /comecar); rascunhos em docs/legal/ (termos, licença, privacidade) com revisão de advogado antes de publicar; botão "Cancelar compra", cancelamento sem fidelidade, aviso antes da pausa, banner de cookies.
 
 ## 7. Fora de escopo (v1)
 - App nativo do Atlas publicado em loja (produto é plugin oficial + app Windows).

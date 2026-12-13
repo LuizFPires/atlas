@@ -2,9 +2,9 @@
 
 **Versão 1.0 · 19 de novembro de 2026**
 
-Esta Política explica como a **PL Participações LTDA**, CNPJ 30.484.256/0001-82, com sede na Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, CEP 30411-516, trata os dados pessoais de quem visita o site atlas-ia.app.br e de quem contrata e usa o Atlas. Ela segue a Lei nº 13.709/2018, a Lei Geral de Proteção de Dados (LGPD).
+Esta Política explica como a **SBL Engenharia Tecnologia e Participações LTDA**, CNPJ 70.456.520/0001-99, com sede na Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, CEP 30411-516, trata os dados pessoais de quem visita o site atlas-ia.app.br e de quem contrata e usa o Atlas. Ela segue a Lei nº 13.709/2018, a Lei Geral de Proteção de Dados (LGPD).
 
-**Controladora:** PL Participações LTDA.
+**Controladora:** SBL Engenharia Tecnologia e Participações LTDA.
 **Encarregado (DPO):** Luiz Felipe Souza Alvarenga Pires · luizfsap@gmail.com.
 
 ## 1. Que dados tratamos e por quê
@@ -13,16 +13,16 @@ Esta Política explica como a **PL Participações LTDA**, CNPJ 30.484.256/0001-
 |---|---|---|---|
 | Nome ou apelido, nome da empresa, descrição da atividade, e-mail | No cadastro, logo após a compra | Criar a conta, enviar o acesso, personalizar o Atlas (te chamar pelo nome, sugerir ideias do seu ramo) | Execução de contrato (V) |
 | Dados de cobrança: nome, CPF ou CNPJ, valores, datas e status de pagamento | Na compra e nas mensalidades | Cobrar, emitir nota fiscal e cumprir obrigações fiscais | Execução de contrato (V) e obrigação legal (II) |
-| Dados do cartão ou da conta de pagamento | Na compra | Processar o pagamento. **Ficam somente com o processador de pagamentos** (Stripe); a PL Participações LTDA não armazena dados de cartão | Execução de contrato (V) |
+| Dados do cartão ou da conta de pagamento | Na compra | Processar o pagamento. **Ficam somente com o processador de pagamentos** (Stripe); a SBL Engenharia Tecnologia e Participações LTDA não armazena dados de cartão | Execução de contrato (V) |
 | Dados da licença: identificador do computador, nome da máquina, versão do Windows, datas de ativação e troca, último acesso | Na ativação e no uso | Validar a licença, permitir a troca de computador e evitar cópias e repasse | Execução de contrato (V) e legítimo interesse (IX), na prevenção a fraudes |
 | Dados de uso das Obras: etapa em que cada Obra está, porcentagem concluída, pausas, erros técnicos, a etapa em que o Cliente parou e os avisos de parada de cada Obra (frases curtas em palavras simples, sem código, links, caminhos de arquivo ou senhas, guardadas por até 30 dias) e os números de consumo do Claude em cada Obra (custo equivalente, tokens e duração de cada rodada, sem o texto da conversa, guardados por até 30 dias) | Durante o uso | Mostrar o progresso, avisar quando algo travar e melhorar o Atlas | Legítimo interesse (IX) |
 | Preferências de notícias pelo celular | Na configuração | Enviar as notícias da obra na frequência escolhida | Execução de contrato (V) |
 | Dados de navegação no site: endereço IP, páginas visitadas, cookies | Ao visitar atlas-ia.app.br | Funcionamento e segurança do site e, se você aceitar, estatísticas | Legítimo interesse (IX) e consentimento (I) para cookies não essenciais |
 
-## 2. O que a PL Participações LTDA **não** recebe
+## 2. O que a SBL Engenharia Tecnologia e Participações LTDA **não** recebe
 
-- **O código e os dados das suas Obras.** Eles ficam no seu computador e nas suas contas (GitHub, Supabase, Vercel e outras). A PL Participações LTDA não tem acesso.
-- **O conteúdo das suas conversas com o Atlas, os áudios do microfone e os prints de tela enviados à Ajuda do Atlas.** Eles são processados no seu computador e pelo Claude, da Anthropic, **na sua própria conta do Claude**, seguindo a política de privacidade da Anthropic. A PL Participações LTDA não armazena esse conteúdo.
+- **O código e os dados das suas Obras.** Eles ficam no seu computador e nas suas contas (GitHub, Supabase, Vercel e outras). A SBL Engenharia Tecnologia e Participações LTDA não tem acesso.
+- **O conteúdo das suas conversas com o Atlas, os áudios do microfone e os prints de tela enviados à Ajuda do Atlas.** Eles são processados no seu computador e pelo Claude, da Anthropic, **na sua própria conta do Claude**, seguindo a política de privacidade da Anthropic. A SBL Engenharia Tecnologia e Participações LTDA não armazena esse conteúdo.
 - **As suas senhas** do Claude, do GitHub, do Registro.br, das lojas de aplicativos e de outros serviços.
 
 ## 3. Com quem compartilhamos
