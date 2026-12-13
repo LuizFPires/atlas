@@ -300,3 +300,51 @@ button.ad-rank-linha:focus-visible { outline: 2px solid var(--lime); outline-off
 .ad-abas-mapa { display: inline-flex; width: fit-content; gap: 4px; padding: 4px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-b); margin-bottom: 16px; }
 .ad-aba-mapa { min-height: 40px; padding: 0 18px; border-radius: 9px; border: 0; background: transparent; color: var(--mute); font: 600 14px var(--font-text); cursor: pointer; }
 .ad-aba-mapa--ativa { background: var(--soft); color: var(--text); outline: 1px solid var(--lime); }
+
+/* M92 — Agenda do representante (telas r1, r2 e r3 de 04/12/2026). Verde = soft + borda lime; tracejado = travado. */
+.ag-coluna { display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.ag-cab { display: flex; align-items: center; gap: 10px; }
+.ag-cab--entre { justify-content: space-between; }
+.ag-bola { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--soft); color: var(--lime-txt); border: 1px solid var(--lime); }
+.ag-bola--aviso { background: transparent; border-color: var(--aviso); color: var(--aviso-txt); }
+.ag-disp { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+.ag-disp--on { background: var(--soft); border-color: var(--lime); }
+.ag-chave { flex: none; width: 52px; height: 30px; border-radius: 999px; border: 1px solid var(--card-b); background: var(--bg, transparent); position: relative; cursor: pointer; padding: 0; }
+.ag-chave i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--mute2); transition: transform 0.15s; }
+.ag-chave[aria-checked="true"] { background: var(--lime); border-color: var(--lime); }
+.ag-chave[aria-checked="true"] i { transform: translateX(22px); background: var(--on-lime); }
+.ag-chave:focus-visible, .ag-op:focus-visible, .ag-chip:focus-visible, .ag-slot:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.ag-lista { display: flex; flex-direction: column; gap: 8px; }
+.ag-op { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.ag-op span { font-size: 13px; color: var(--mute2); }
+.ag-op--on { background: var(--soft); border-color: var(--lime); }
+.ag-op--on span { color: var(--text); }
+.ag-nav { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; }
+.ag-dia { display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--card-b); }
+.ag-dia-n { display: flex; flex-direction: column; line-height: 1.15; font-size: 12px; color: var(--mute2); }
+.ag-dia-n b { font-size: 18px; color: var(--text); }
+.ag-slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-slot { display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--card-b); font-size: 13px; background: transparent; color: var(--text); font-family: inherit; }
+button.ag-slot { cursor: pointer; }
+.ag-slot--marcada { background: var(--soft); border-color: var(--lime); color: var(--lime-txt); font-weight: 600; }
+.ag-slot--travado { border-style: dashed; color: var(--mute2); }
+.ag-slot--passou { opacity: 0.45; }
+.ag-trava { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; padding: 6px 0; border-top: 1px solid var(--card-b); }
+.ag-botoes { display: flex; gap: 10px; flex-wrap: wrap; }
+.ag-botoes .ad-botao { flex: 1 1 200px; }
+.ag-dias { display: flex; flex-wrap: wrap; gap: 8px; }
+.ag-chip { height: 38px; min-width: 52px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 14px var(--font-text, 'Geist', system-ui, sans-serif); cursor: pointer; }
+.ag-chip[aria-pressed="true"] { background: var(--soft); border-color: var(--lime); color: var(--lime-txt); }
+.ag-par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ad-campo { display: grid; gap: 6px; font-size: 13px; color: var(--mute2); }
+.ad-campo input, .ad-campo select { height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: inherit; font-size: 15px; color-scheme: dark; }
+.ag-alerta { border-color: var(--aviso); }
+.ag-alerta .ad-p { white-space: pre-line; }
+.ag-sel { background: var(--soft); border-color: var(--lime); }
+.ag-resumo { margin: 0; display: grid; gap: 4px; font-size: 14px; }
+.ag-resumo div { display: flex; gap: 4px; flex-wrap: wrap; }
+.ag-resumo dt { font-weight: 700; }
+.ag-resumo dd { margin: 0; }
+a.ad-botao { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+@media (max-width: 560px) { .ag-par { grid-template-columns: 1fr; } }
+.ag-caixa { text-transform: uppercase; }

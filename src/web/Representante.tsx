@@ -5,12 +5,13 @@ import { Monograma, NomeAtlas } from '../marca/Marca'
 import { CampoSenha } from './Admin'
 import { juntarFalaEmail } from './compra'
 import { linkDeRecuperacaoComErro, MSG_LINK_VENCIDO, MSG_SENHA_ENVIADA, tokenDeRecuperacao, validarNovaSenha, type MeuCliente, type PainelDoRepresentante, type RepresentanteApi, type SituacaoRep } from './representante-api'
+import { Agenda } from './RepresentanteAgenda'
 import { Contatos, NegociosNoInicio, Propostas } from './RepresentanteCrm'
 import './admin.css'
 
 // M91 — Painel do representante (Luiz, 04 e 05/12/2026). Entra com e-mail e senha. Vê só a carteira dele:
 // quanto recebe no mês, a faixa, os clientes (inclusive os atrasados) e os recebimentos mês a mês.
-// Propostas (quadro) e Contatos vêm do Pipeflow CRM do Luiz (RepresentanteCrm.tsx). Agenda e envio da nota fiscal são os próximos passos.
+// Propostas (quadro) e Contatos vêm do Pipeflow CRM do Luiz (RepresentanteCrm.tsx). Agenda (M92) em RepresentanteAgenda.tsx; o envio da nota fiscal é o próximo passo.
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
@@ -25,9 +26,10 @@ const SITUACAO_CLIENTE: Record<MeuCliente['situacao'], { texto: string; classe: 
   pausada: { texto: 'Pausado', classe: 'ad-st--aviso' },
   cancelada: { texto: 'Cancelou', classe: 'ad-st--erro' },
 }
-type Aba = 'inicio' | 'propostas' | 'contatos' | 'clientes' | 'recebimentos'
+type Aba = 'inicio' | 'agenda' | 'propostas' | 'contatos' | 'clientes' | 'recebimentos'
 const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'inicio', nome: 'Início', icone: 'grade' },
+  { id: 'agenda', nome: 'Agenda', icone: 'relogio' },
   { id: 'propostas', nome: 'Propostas', icone: 'alvo' },
   { id: 'contatos', nome: 'Contatos', icone: 'atendente' },
   { id: 'clientes', nome: 'Clientes', icone: 'pessoas' },
@@ -179,6 +181,7 @@ function Painel({ api, nome, situacao, onSair }: { api: RepresentanteApi; nome: 
         {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">a sua carteira hoje</span></div>}
         {p && aba === 'inicio' && <Inicio p={p} />}
         {p && aba === 'inicio' && <NegociosNoInicio api={api} />}
+        {aba === 'agenda' && <Agenda api={api} podeMexer={situacao === 'ativo'} />}
         {aba === 'propostas' && <Propostas api={api} podeMexer={situacao !== 'desligado'} />}
         {aba === 'contatos' && <Contatos api={api} podeMexer={situacao !== 'desligado'} />}
         {p && aba === 'clientes' && <Clientes p={p} />}

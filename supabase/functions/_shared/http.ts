@@ -22,6 +22,7 @@ import { verificar } from './verificar.ts'
 import { criarCheckout } from './pagamento/checkout.ts'
 import { apagarContato, apagarNegocio, criarAtividade, crmDoRepresentante, historicoDoContato, moverNegocio, salvarContato, salvarNegocio } from './representante-crm.ts'
 import { euRepresentante, painelRepresentante } from './representante-painel.ts'
+import { destravar, ficarDisponivel, meusLivres, naoConsigoAtender, salvarHorarios, travar, trocarHorario, verAgenda, verConversa } from './representante-agenda.ts'
 import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, representantePublico, verRepresentante } from './representantes.ts'
 import { type FontesAtualizacao, verAtualizacao } from './atualizacao.ts'
 import { type ArmazemPrototipos, publicarPrototipo, verPrototipo } from './prototipo-link.ts'
@@ -156,6 +157,16 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/representante/eu': return json(await euRepresentante(ctx.admin, jwtRep))
         case '/representante/painel': return json(await painelRepresentante(ctx.admin, jwtRep))
         // CRM do representante (M91 parte 2): tudo só de quem está logado.
+        // M92: agenda do representante (só de quem está logado).
+        case '/representante/agenda': return json(await verAgenda(ctx.admin, jwtRep, { semana: o.semana }))
+        case '/representante/agenda/horarios': return json(await salvarHorarios(ctx.admin, jwtRep, { dias: o.dias, inicio: o.inicio, fim: o.fim }))
+        case '/representante/agenda/disponivel': return json(await ficarDisponivel(ctx.admin, jwtRep, { ligado: o.ligado }))
+        case '/representante/agenda/travar': return json(await travar(ctx.admin, jwtRep, { de: o.de, ate: o.ate, das: o.das, ate_hora: o.ate_hora, conflitos: o.conflitos }))
+        case '/representante/agenda/destravar': return json(await destravar(ctx.admin, jwtRep, { id: o.id }))
+        case '/representante/agenda/conversa': return json(await verConversa(ctx.admin, jwtRep, { id: o.id }))
+        case '/representante/agenda/nao-consigo': return json(await naoConsigoAtender(ctx.admin, jwtRep, { id: o.id }))
+        case '/representante/agenda/trocar': return json(await trocarHorario(ctx.admin, jwtRep, { id: o.id, inicio: o.inicio }))
+        case '/representante/agenda/livres': return json(await meusLivres(ctx.admin, jwtRep))
         case '/representante/crm': return json(await crmDoRepresentante(ctx.admin, jwtRep))
         case '/representante/crm/contato/salvar': return json(await salvarContato(ctx.admin, jwtRep, o))
         case '/representante/crm/contato/apagar': return json(await apagarContato(ctx.admin, jwtRep, { id: o.id }))

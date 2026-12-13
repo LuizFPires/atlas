@@ -1,5 +1,6 @@
 // M91 — Painel do representante em modo demonstração (?fixture) e nos testes: nenhum servidor, os mesmos números do protótipo.
 import type { MeuCliente, MeuMes, RepresentanteApi, SituacaoRep } from './representante-api'
+import { agendaFixture } from './representante-agenda-fixture'
 import { PASSO_POSICAO, type Atividade, type Contato, type Negocio } from './representante-crm'
 
 export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {}): RepresentanteApi {
@@ -103,6 +104,7 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
       return ok({ negocio: comNome(novo) })
     },
     apagarNegocio(id) { negocios = negocios.filter((n) => n.id !== id); return ok({}) },
+    ...agendaFixture(),
     logado: () => dentro,
     entrar: async () => { dentro = true; return { ok: true } },
     recuperarSenha: () => ok({}),

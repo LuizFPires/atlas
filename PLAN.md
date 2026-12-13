@@ -1041,14 +1041,14 @@ Notas: Pedido do Luiz (04/12/2026, 17h04): painel com login, compradores, situa�
 peso: 2
 spec: SPEC.md
 tela: docs/prototipos/representantes (gerar-agendamento.py: r1, r2, r3)
-- [ ] "Meus horários": os dias e as horas em que o representante atende
-- [ ] Travar um horário, um dia inteiro ou vários dias seguidos; horário travado nunca é oferecido
-- [ ] Ao travar dias com conversa marcada: manter ou passar para outro representante, com aviso ao cliente
-- [ ] "Estou disponível agora" para o "Falar agora no WhatsApp" do site
+- [x] "Meus horários": os dias e as horas em que o representante atende
+- [x] Travar um horário, um dia inteiro ou vários dias seguidos; horário travado nunca é oferecido
+- [x] Ao travar dias com conversa marcada: manter ou passar para outro representante, com aviso ao cliente
+- [x] "Estou disponível agora" para o "Falar agora no WhatsApp" do site
 - [ ] Conversa marcada: resumo do cliente, "Para você se preparar", chamar no WhatsApp, mandar o link de venda, trocar o horário e "Não consigo atender"
-- [ ] A conversa marcada entra sozinha no quadro de Propostas
+- [x] A conversa marcada entra sozinha no quadro de Propostas
 
-Notas: Pedidos do Luiz (04/12/2026, 19h16 a 21h15): agendar em vez de só falar; agenda simples dentro do Atlas, lida pelo assistente; dias travados ficam fora da oferta; o cliente passa um resumo antes da reunião, para o representante se preparar. Telas mandadas às 21h08 e 21h13; resposta "Ok, siga". DECISÕES MINHAS (para o Luiz conferir): (a) "Estou disponível agora" desliga sozinho em 2 horas; (b) se o representante da vez está travado, a conversa vai para o próximo da fila; (c) convite por e-mail aos dois, com lembrete um dia antes e uma hora antes; (d) "Ver o exemplo de estoque" depende de sistemas de exemplo que o Atlas ainda não tem, e fica fora deste milestone.
+Notas: Pedidos do Luiz (04/12/2026, 19h16 a 21h15): agendar em vez de só falar; agenda simples dentro do Atlas, lida pelo assistente; dias travados ficam fora da oferta; o cliente passa um resumo antes da reunião, para o representante se preparar. Telas mandadas às 21h08 e 21h13; resposta "Ok, siga". DECISÕES MINHAS (para o Luiz conferir): (a) "Estou disponível agora" desliga sozinho em 2 horas; (b) se o representante da vez está travado, a conversa vai para o próximo da fila; (c) convite por e-mail aos dois, com lembrete um dia antes e uma hora antes; (d) "Ver o exemplo de estoque" depende de sistemas de exemplo que o Atlas ainda não tem, e fica fora deste milestone. Construção (12/12/2026, 22h50 em diante): servidor (migração 0064: horários, travas e conversas_marcadas; fila por quem recebeu há mais tempo) e aba "Agenda" no painel. O item da conversa marcada fica aberto até o e-mail ao cliente sair (parte 3, junto com o site). DECISÕES MINHAS (para o Luiz conferir, 12/12/2026): (e) cada conversa dura 1 hora, de hora em hora a partir do começo do horário; (f) conversa nova só a partir de 1 hora depois de agora; (g) padrão para quem nunca mexeu: segunda a sexta, das 9h às 17h; (h) "Para você se preparar" (sugestões a partir do resumo) precisa de IA e entra com o assistente do Milestone 93; (i) passando a conversa, o cartão ainda em "Conversa marcada" sai do quadro de quem passou (o contato fica); sem ninguém livre, a conversa fica "sem representante" para o Atlas cuidar; (j) suspenso ou desligado não mexe na agenda.
 
 ## Milestone 93 — Assistente de IA no site: tira dúvida, guarda o contato e marca a conversa
 peso: 3
