@@ -498,13 +498,14 @@ export class StoreMemoria implements Store {
     for (const n of this.negociosRep) if (n.contato_id === id) n.contato_id = null // on delete set null
     return true
   }
+  async conversasDoRep(repId: string, desde: Date) { return this.conversas.filter((c) => c.representante_id === repId && c.inicio >= desde).map((c) => ({ inicio: c.inicio, situacao: c.situacao })) }
   async negociosDoRep(repId: string) { return this.negociosRep.filter((n) => n.representante_id === repId).sort((a, b) => a.posicao - b.posicao).map((n) => ({ ...n })) }
-  async criarNegocioRep(n: Omit<NegocioRep, 'id'>) { const novo = { ...n, id: this.id() }; this.negociosRep.push(novo); return { ...novo } }
+  async criarNegocioRep(n: Omit<NegocioRep, 'id'>) { const novo = { ...n, etapas_em: { ...n.etapas_em }, id: this.id() }; this.negociosRep.push(novo); return { ...novo } }
   async atualizarNegocioRep(repId: string, id: string, set: Partial<NegocioRep>) {
     const n = this.negociosRep.find((x) => x.id === id && x.representante_id === repId)
     if (!n) return null
     Object.assign(n, set)
-    return { ...n }
+    return { ...n, etapas_em: { ...n.etapas_em } }
   }
   async apagarNegocioRep(repId: string, id: string) {
     const i = this.negociosRep.findIndex((x) => x.id === id && x.representante_id === repId)

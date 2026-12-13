@@ -109,12 +109,12 @@ describe('o que o representante vê', () => {
     const m = await comCarteira()
     const r = await m.post('/representante/painel')
     expect(r.recebimentos.slice(0, 3)).toEqual([
-      { mes: '2026-11', faturou: 4800, liquido: 4800, faixa: 22.5, valor: 1080, fechado: false },
-      { mes: '2026-10', faturou: 80000, liquido: 77000, faixa: 20, valor: 15400, fechado: true }, // setembro fechou em R$ 1.000 → 20%
-      { mes: '2026-09', faturou: 1000, liquido: 960, faixa: 20, valor: 192, fechado: true },
+      { mes: '2026-11', faturou: 4800, liquido: 4800, faixa: 22.5, valor: 1080, fechado: false, pagantes: 1 },
+      { mes: '2026-10', faturou: 80000, liquido: 77000, faixa: 20, valor: 15400, fechado: true, pagantes: 1 }, // setembro fechou em R$ 1.000 → 20%
+      { mes: '2026-09', faturou: 1000, liquido: 960, faixa: 20, valor: 192, fechado: true, pagantes: 1 },
     ])
     expect(r.recebimentos).toHaveLength(4) // de agosto (mês em que entrou) até novembro
-    expect(r.recebimentos[3]).toEqual({ mes: '2026-08', faturou: 0, liquido: 0, faixa: 20, valor: 0, fechado: true })
+    expect(r.recebimentos[3]).toEqual({ mes: '2026-08', faturou: 0, liquido: 0, faixa: 20, valor: 0, fechado: true, pagantes: 0 })
   })
   it('na faixa mais alta não existe "próxima"', async () => {
     const m = await comCarteira()
@@ -195,4 +195,16 @@ describe('o que o representante vê', () => {
     expect((await m.post('/representante/modelos', { modelos: [] })).modelos).toEqual([])
   })
 
+  // Luiz, 13/12/2026 (14h24): Análises — reuniões de cada mês, só as dele e sem as canceladas.
+  it('análises: reuniões por mês (24 meses), só as dele e sem as canceladas', async () => {
+    const m = await comCarteira()
+    const conversa = (rep: string | null, inicio: string, situacao: 'marcada' | 'cancelada' = 'marcada') => m.store.criarConversa({ representante_id: rep, inicio: new Date(inicio), fim: new Date(new Date(inicio).getTime() + 3600_000), nome: 'Ju', email: 'ju@x.com', whatsapp: '31900000000', cidade: null, uf: null, resumo: null, situacao, contato_id: null, negocio_id: null, criado_em: new Date(inicio) })
+    await conversa(m.marina.id, '2026-11-03T13:00:00Z'); await conversa(m.marina.id, '2026-11-20T13:00:00Z'); await conversa(m.marina.id, '2026-10-01T13:00:00Z')
+    await conversa(m.marina.id, '2026-11-04T13:00:00Z', 'cancelada'); await conversa(m.caio.id, '2026-11-05T13:00:00Z'); await conversa(null, '2026-11-06T13:00:00Z')
+    await conversa(m.marina.id, '2023-01-01T13:00:00Z') // velha demais
+    const r = await m.post('/representante/analises')
+    expect(r.reunioes).toEqual([{ mes: '2026-10', quantas: 1 }, { mes: '2026-11', quantas: 2 }])
+    expect((await m.post('/representante/analises', {}, JWT_CAIO)).reunioes).toEqual([{ mes: '2026-11', quantas: 1 }])
+    expect((await m.bruto('/representante/analises', {}, JWT_ANA)).status).toBe(403)
+  })
 })

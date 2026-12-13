@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas · Análises do representante (protótipo)</title>
+<style>
+:root{--bg:#141619;--card:#1E2125;--in:#16181B;--b:#2C3036;--b2:#3A3F46;--lime:#C6F135;--soft:#2A3A12;--t:#EDEFEA;--m:#8E968C;--av:#FFB86B;--az:#6aa9ff;--rx:#b48cff;--er:#f05a4f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 Geist,system-ui,sans-serif}
+.app{display:grid;grid-template-columns:72px 1fr;min-height:100vh}
+.lat{background:#101214;border-right:1px solid var(--b);display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0}
+.lat i{width:36px;height:36px;border-radius:10px;display:block;background:#1a1d21}.lat i.on{background:var(--soft);outline:1px solid var(--lime)}
+main{padding:24px 28px;display:grid;gap:16px;max-width:1280px}
+h1{font-size:30px;margin:0}h2{font-size:15px;margin:0}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+.m{color:var(--m)}.l{color:var(--lime)}
+.card{background:var(--card);border:1px solid var(--b);border-radius:16px;padding:18px;display:grid;gap:12px;position:relative}
+.ideia{position:absolute;top:-11px;left:14px;background:var(--lime);color:#111;font:700 11px "Geist Mono",monospace;padding:3px 9px;border-radius:8px;letter-spacing:.04em}
+.topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.abas{display:flex;gap:4px;border-bottom:1px solid var(--b)}.abas b{padding:10px 14px;color:var(--m);font-weight:600}.abas b.on{color:var(--t);border-bottom:2px solid var(--lime)}
+.seg{display:inline-flex;border:1px solid var(--b);border-radius:10px;padding:3px;gap:2px}.seg span{padding:6px 11px;border-radius:7px;color:var(--m);font-weight:600;font-size:13px}.seg span.on{background:var(--soft);color:var(--lime)}
+.cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.cab>:first-child{flex:1}
+.big{font-size:30px;font-weight:700}.sobe{color:var(--lime);font-size:12px;border:1px solid var(--soft);background:var(--soft);padding:2px 8px;border-radius:8px}
+.duas{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}.tres{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpitab{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--b);border-radius:12px;overflow:hidden}
+.kpitab div{padding:10px 12px;border-right:1px solid var(--b);display:grid;gap:2px}.kpitab div:last-child{border-right:0}.kpitab div.on{background:var(--soft)}
+.kpitab small{color:var(--m)}.kpitab b{font-size:18px}
+.funil{display:grid;gap:8px}.fl{display:grid;grid-template-columns:150px 1fr 120px;gap:10px;align-items:center;font-size:13px}
+.barra{height:26px;border-radius:7px;display:flex;align-items:center;padding-left:10px;font:600 12px "Geist Mono",monospace;color:#111}
+.perda{color:var(--er);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--m);font:500 11px "Geist Mono",monospace;text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:8px 10px;border-bottom:1px solid var(--b)}
+td{padding:10px;border-bottom:1px solid var(--b)}.st{padding:2px 9px;border-radius:9px;font-size:12px;font-weight:600}
+.pago{background:var(--soft);color:var(--lime)}.atr{background:#3a2a14;color:var(--av)}.can{background:#2a2c30;color:var(--m)}
+.busca{display:flex;gap:8px}.busca span{border:1px solid var(--b);border-radius:10px;padding:7px 12px;color:var(--m);font-size:13px}
+.kpi{background:var(--in);border:1px solid var(--b);border-radius:14px;padding:14px;display:grid;gap:4px}.kpi b{font-size:26px}
+.rank{display:grid;gap:8px}.rk{display:grid;grid-template-columns:130px 1fr 110px;gap:10px;align-items:center;font-size:13px}.tr{height:10px;border-radius:5px;background:var(--b)}.tr i{display:block;height:100%;border-radius:5px;background:var(--az)}
+.nota{font-size:12.5px;color:var(--m)}
+.periodo{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}.periodo label{display:grid;gap:4px;font-size:12px;color:var(--m)}.periodo input{background:var(--in);border:1px solid var(--b2);border-radius:10px;color:var(--t);padding:8px 10px;font:inherit;width:130px}.periodo button{background:var(--lime);color:#111;border:0;border-radius:10px;padding:9px 14px;font-weight:700}
+.funil-vis{display:grid;grid-template-columns:1fr 280px;gap:18px;align-items:center}.dica{background:var(--in);border:1px solid #5a3f1c;border-radius:14px;padding:14px;display:grid;gap:8px}.dica b{color:var(--av)}.dica p{margin:0;font-size:13px}.chipx{justify-self:start;background:var(--lime);color:#111;font-weight:700;font-size:12.5px;padding:8px 12px;border-radius:10px}
+@media(max-width:700px){.funil-vis{grid-template-columns:1fr}}
+@media(max-width:700px){.app{grid-template-columns:1fr}.lat{display:none}main{padding:16px}.duas,.tres{grid-template-columns:1fr 1fr}.duas{grid-template-columns:1fr}.kpitab{grid-template-columns:1fr 1fr}.kpitab div:nth-child(2){border-right:0}.kpitab div:nth-child(-n+2){border-bottom:1px solid var(--b)}.fl{grid-template-columns:100px 1fr}.fl .perda{grid-column:2}.rk{grid-template-columns:100px 1fr 90px}.oc{display:none}h1{font-size:24px}}
+</style></head><body>
+<div class="app"><nav class="lat"><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i></nav>
+<main>
+ <div class="topo"><h1>Análises</h1><span class="m">como a sua carteira anda, mês a mês</span></div>
+
+ <section class="card"><span class="ideia">IDEIA 1</span>
+  <div class="abas"><b class="on">Vendas</b><b>Atividade</b></div>
+  <p class="nota" style="margin:0">Uma tela nova no menu, com duas abas: <b>Vendas</b> (dinheiro, clientes, funil) e <b>Atividade</b> (o que você fez: reuniões, mensagens, anotações).</p>
+ </section>
+
+ <div class="duas">
+ <section class="card"><span class="ideia">IDEIA 2</span>
+  <div class="cab"><div><h2>Você recebeu</h2><span class="big">R$ 31.880</span> <span class="sobe">↑ 18%</span><div class="m" style="font-size:12px">nos últimos 12 meses</div></div>
+   <span class="seg"><span>3 meses</span><span>6 meses</span><span>12 meses</span><span>2 anos</span><span class="on">Escolher…</span></span></div>
+  <div class="periodo"><label>De<input value="01/03/2025"></label><label>Até<input value="13/12/2026"></label><button>Aplicar</button><span class="m">21 meses · R$ 54.210 recebidos</span></div>
+  <svg viewBox="0 0 640 230" width="100%"><g stroke="#2C3036">
+   <line x1="40" x2="630" y1="30" y2="30"/><line x1="40" x2="630" y1="80" y2="80"/><line x1="40" x2="630" y1="130" y2="130"/><line x1="40" x2="630" y1="180" y2="180"/></g>
+   <g fill="#8E968C" font-size="10" font-family="monospace"><text x="34" y="34" text-anchor="end">4k</text><text x="34" y="84" text-anchor="end">3k</text><text x="34" y="134" text-anchor="end">2k</text><text x="34" y="184" text-anchor="end">1k</text>
+   <text x="50" y="222">jan</text><text x="99" y="222">fev</text><text x="148" y="222">mar</text><text x="197" y="222">abr</text><text x="246" y="222">mai</text><text x="295" y="222">jun</text><text x="344" y="222">jul</text><text x="393" y="222">ago</text><text x="442" y="222">set</text><text x="491" y="222">out</text><text x="540" y="222">nov</text><text x="589" y="222">dez</text></g>
+   <path d="M55 170 L104 150 L153 172 L202 132 L251 160 L300 110 L349 140 L398 130 L447 100 L496 72 L545 72 L594 150" fill="none" stroke="#C6F135" stroke-width="2.5"/>
+   <path d="M55 170 L104 150 L153 172 L202 132 L251 160 L300 110 L349 140 L398 130 L447 100 L496 72 L545 72 L594 150 L594 200 L55 200Z" fill="#C6F135" opacity=".07"/>
+   <line x1="496" x2="496" y1="30" y2="200" stroke="#3A3F46" stroke-dasharray="3 3"/><circle cx="496" cy="72" r="5" fill="#C6F135"/>
+   <rect x="430" y="20" width="132" height="40" rx="8" fill="#16181B" stroke="#3A3F46"/><text x="442" y="36" fill="#8E968C" font-size="10.5">outubro de 2026</text><text x="442" y="52" fill="#EDEFEA" font-size="13" font-weight="700">R$ 3.340 · 17 clientes</text>
+  </svg>
+  <p class="nota" style="margin:0">Escolha o período (3, 6, 12 meses, 2 anos) ou “Escolher…” para marcar de / até no calendário. Toque ou passe o dedo num ponto para ver o valor daquele mês e quantos clientes pagaram.</p>
+ </section>
+
+ <section class="card"><span class="ideia">IDEIA 6</span>
+  <h2>Suas tarefas (últimos 30 dias)</h2>
+  <div class="tres" style="grid-template-columns:1fr 1fr">
+   <div class="kpi"><span class="m">Feitas</span><b class="l">86</b><span class="nota">do “Para fazer hoje”</span></div>
+   <div class="kpi"><span class="m">Em aberto</span><b>12</b><span class="nota">ainda para hoje</span></div>
+   <div class="kpi"><span class="m">Atrasadas</span><b style="color:var(--av)">5</b><span class="nota">retornos vencidos</span></div>
+   <div class="kpi"><span class="m">Total</span><b>103</b><span class="nota">84% feitas</span></div>
+  </div>
+  <p class="nota" style="margin:0">Os cartões do KPI dashboard deles, com as tarefas do “Para fazer hoje”: quanto você fez, o que está aberto e o que venceu.</p>
+ </section>
+ </div>
+
+ <section class="card"><span class="ideia">IDEIA 3</span>
+  <div class="kpitab"><div class="on"><small>Clientes novos</small><b>4 <span class="sobe">+33%</span></b></div><div><small>Taxa de fechamento</small><b>27%</b></div><div><small>Reuniões</small><b>15</b></div><div><small>Leads novos</small><b>22</b></div></div>
+  <svg viewBox="0 0 640 170" width="100%" style="max-height:220px"><g fill="#3A3F46">
+   <rect x="50" y="120" width="30" height="30" rx="5"/><rect x="99" y="105" width="30" height="45" rx="5"/><rect x="148" y="120" width="30" height="30" rx="5"/><rect x="197" y="90" width="30" height="60" rx="5"/><rect x="246" y="105" width="30" height="45" rx="5"/><rect x="295" y="75" width="30" height="75" rx="5"/><rect x="344" y="105" width="30" height="45" rx="5"/><rect x="393" y="90" width="30" height="60" rx="5"/><rect x="442" y="75" width="30" height="75" rx="5"/><rect x="491" y="60" width="30" height="90" rx="5"/><rect x="540" y="90" width="30" height="60" rx="5"/></g>
+   <rect x="589" y="40" width="30" height="110" rx="5" fill="#C6F135"/><rect x="540" y="6" width="92" height="28" rx="7" fill="#16181B" stroke="#3A3F46"/><text x="550" y="24" fill="#EDEFEA" font-size="12" font-weight="700">dez: 4 novos</text>
+   <g fill="#8E968C" font-size="10" font-family="monospace"><text x="55" y="166">jan</text><text x="104" y="166">fev</text><text x="153" y="166">mar</text><text x="202" y="166">abr</text><text x="251" y="166">mai</text><text x="300" y="166">jun</text><text x="349" y="166">jul</text><text x="398" y="166">ago</text><text x="447" y="166">set</text><text x="496" y="166">out</text><text x="545" y="166">nov</text><text x="594" y="166">dez</text></g>
+  </svg>
+  <p class="nota" style="margin:0">Quatro indicadores em abas, como os de e-mail deles. Toque numa aba e as barras mostram aquele número mês a mês. Taxa de fechamento = cartões que foram para “Fechou” ÷ (Fechou + Perdeu).</p>
+ </section>
+
+ <section class="card"><span class="ideia">IDEIA 4</span>
+  <div class="cab"><h2>Seu funil (últimos 12 meses)</h2><span class="m">tempo médio até fechar: <b style="color:var(--t)">19 dias</b></span></div>
+  <div class="funil-vis">
+  <svg viewBox="0 0 760 430" width="100%" style="max-width:760px">
+   <defs><linearGradient id="br" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient></defs>
+   <!-- entradas caindo no funil -->
+   <g fill="#8E968C"><circle cx="300" cy="14" r="5"/><circle cx="340" cy="8" r="5"/><circle cx="380" cy="18" r="5"/><circle cx="420" cy="6" r="5"/><circle cx="455" cy="16" r="5"/></g>
+   <text x="380" y="40" fill="#8E968C" font-size="12" text-anchor="middle">60 leads entraram</text>
+   <!-- camadas -->
+   <g font-family="Geist,system-ui" font-weight="700">
+    <path d="M150 52 L610 52 L570 102 L190 102Z" fill="#8E968C"/><path d="M150 52 L610 52 L570 102 L190 102Z" fill="url(#br)"/>
+    <text x="380" y="83" text-anchor="middle" fill="#111" font-size="15">Novo · 60</text>
+    <path d="M196 108 L564 108 L528 158 L232 158Z" fill="#6aa9ff"/><path d="M196 108 L564 108 L528 158 L232 158Z" fill="url(#br)"/>
+    <text x="380" y="139" text-anchor="middle" fill="#111" font-size="15">Conversa marcada · 37</text>
+    <path d="M238 164 L522 164 L490 214 L270 214Z" fill="#4fd1c5"/><path d="M238 164 L522 164 L490 214 L270 214Z" fill="url(#br)"/>
+    <text x="380" y="195" text-anchor="middle" fill="#111" font-size="15">Conversando · 30</text>
+    <path d="M276 220 L484 220 L456 270 L304 270Z" fill="#FFB86B"/><path d="M276 220 L484 220 L456 270 L304 270Z" fill="url(#br)"/>
+    <text x="380" y="251" text-anchor="middle" fill="#111" font-size="14">Proposta · 23</text>
+    <path d="M310 276 L450 276 L426 326 L334 326Z" fill="#b48cff"/><path d="M310 276 L450 276 L426 326 L334 326Z" fill="url(#br)"/>
+    <text x="380" y="307" text-anchor="middle" fill="#111" font-size="13">Negociação · 18</text>
+    <path d="M340 332 L420 332 L410 372 L350 372Z" fill="#C6F135"/>
+    <text x="380" y="357" text-anchor="middle" fill="#111" font-size="13">13</text>
+   </g>
+   <!-- gotas que vazam (perdas) -->
+   <g font-size="12" font-family="Geist,system-ui">
+    <path d="M584 112 q18 6 30 22" stroke="#f05a4f" stroke-width="2" fill="none" stroke-dasharray="3 4"/><circle cx="622" cy="140" r="7" fill="#f05a4f"/>
+    <text x="636" y="136" fill="#f05a4f" font-weight="700">−23 não marcaram</text><text x="636" y="152" fill="#FFB86B">o maior vazamento</text>
+    <path d="M536 168 q14 6 24 18" stroke="#f05a4f" stroke-width="2" fill="none" stroke-dasharray="3 4"/><circle cx="566" cy="192" r="5" fill="#f05a4f"/><text x="578" y="196" fill="#f05a4f">−7</text>
+    <path d="M492 224 q14 6 24 18" stroke="#f05a4f" stroke-width="2" fill="none" stroke-dasharray="3 4"/><circle cx="522" cy="248" r="5" fill="#f05a4f"/><text x="534" y="252" fill="#f05a4f">−7</text>
+    <path d="M456 280 q14 6 24 18" stroke="#f05a4f" stroke-width="2" fill="none" stroke-dasharray="3 4"/><circle cx="486" cy="304" r="5" fill="#f05a4f"/><text x="498" y="308" fill="#f05a4f">−5</text>
+   </g>
+   <!-- porcentagens de passagem à esquerda -->
+   <g font-size="12" fill="#8E968C" font-family="Geist Mono,monospace" text-anchor="end">
+    <text x="182" y="139">62% passam</text><text x="226" y="195">81%</text><text x="266" y="251">77%</text><text x="300" y="307">78%</text><text x="332" y="357">72%</text>
+   </g>
+   <!-- saída: moedas -->
+   <g><circle cx="368" cy="396" r="11" fill="#C6F135"/><circle cx="392" cy="402" r="11" fill="#C6F135" opacity=".85"/><text x="368" y="400" text-anchor="middle" font-size="11" font-weight="700" fill="#111">$</text><text x="392" y="406" text-anchor="middle" font-size="11" font-weight="700" fill="#111">$</text></g>
+   <text x="420" y="400" fill="#C6F135" font-size="14" font-weight="700">13 fecharam · R$ 4.602/mês</text>
+   <text x="420" y="418" fill="#8E968C" font-size="12">22% dos que entraram</text>
+  </svg>
+  <div class="dica"><b>Onde agir agora</b><p>O funil vaza mais entre <b>Novo</b> e <b>Conversa marcada</b>: 23 de 60 não chegaram a marcar. Uma mensagem pronta para quem acabou de entrar pode ajudar a tapar esse furo.</p><span class="chipx">Mandar mensagem para os 8 novos sem conversa</span></div>
+  </div>
+  <p class="nota" style="margin:0">Um funil de verdade: cada faixa é uma etapa, do tamanho de quantos chegaram nela. As gotas vermelhas que pingam pelo lado são os que se perderam em cada passagem, e a maior ganha destaque. Embaixo saem as moedas: quantos fecharam e quanto isso rende. Tocar numa faixa abre a lista daquelas pessoas.</p>
+ </section>
+
+ <section class="card"><span class="ideia">IDEIA 5</span>
+  <div class="cab"><h2>Clientes de dezembro</h2><div class="busca"><span>Buscar…</span><span>Ordenar ▾</span><span>Filtro ▾</span></div></div>
+  <table><thead><tr><th>Cliente</th><th class="oc">Plano</th><th>Valor</th><th>Situação</th><th>Sua parte</th></tr></thead><tbody>
+   <tr><td><b>Padaria Pão Dourado</b><br><span class="m">Belo Horizonte/MG</span></td><td class="oc">Team mensal</td><td>R$ 297,00</td><td><span class="st pago">pago 05/12</span></td><td>R$ 57,04</td></tr>
+   <tr><td><b>Pousada Serra Azul</b><br><span class="m">Ouro Preto/MG</span></td><td class="oc">Master anual</td><td>R$ 3.811,20</td><td><span class="st pago">pago 30/10</span></td><td>R$ 61,00/mês</td></tr>
+   <tr><td><b>Farmácia Saúde Já</b><br><span class="m">Salvador/BA</span></td><td class="oc">Team mensal</td><td>R$ 297,00</td><td><span class="st atr">atrasado</span></td><td>—</td></tr>
+   <tr><td><b>Barbearia Navalha</b><br><span class="m">Juiz de Fora/MG</span></td><td class="oc">Start mensal</td><td>R$ 197,00</td><td><span class="st can">cancelou em mar</span></td><td>—</td></tr>
+  </tbody></table>
+  <p class="nota" style="margin:0">Como o “Transaction Details” deles: cada cliente do mês, quanto pagou, a situação e a sua parte. Busca, ordenar (valor, data, situação) e filtro (pagos, atrasados, cancelados).</p>
+ </section>
+
+ <section class="card"><span class="ideia">IDEIA 7</span>
+  <div class="cab"><h2>Mapa · quanto cada cidade rende</h2><span class="seg"><span>Clientes</span><span class="on">Receita</span></span></div>
+  <div class="rank">
+   <div class="rk"><span>Belo Horizonte</span><div class="tr"><i style="width:100%"></i></div><span class="mono">R$ 1.190/mês</span></div>
+   <div class="rk"><span>Campinas</span><div class="tr"><i style="width:33%"></i></div><span class="mono">R$ 397/mês</span></div>
+   <div class="rk"><span>Ouro Preto</span><div class="tr"><i style="width:27%"></i></div><span class="mono">R$ 318/mês</span></div>
+   <div class="rk"><span>Contagem</span><div class="tr"><i style="width:27%"></i></div><span class="mono">R$ 318/mês</span></div>
+   <div class="rk"><span>Curitiba</span><div class="tr"><i style="width:25%"></i></div><span class="mono">R$ 297/mês</span></div>
+  </div>
+  <p class="nota" style="margin:0">No Mapa que já existe, um botão “Receita” troca a contagem de clientes pelo quanto cada cidade rende por mês, como o “Revenue by City” do KPI dashboard.</p>
+ </section>
+</main></div>
+</body></html>

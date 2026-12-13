@@ -123,6 +123,8 @@ export interface NegocioRep {
   /** Ordem dentro da coluna (número com casas: média dos vizinhos ao soltar). */
   posicao: number
   criado_em: Date
+  /** Análises (13/12/2026): quando chegou pela primeira vez em cada coluna (ISO). */
+  etapas_em: Partial<Record<EtapaNegocioRep, string>>
 }
 export type TipoAtividadeRep = 'ligacao' | 'whatsapp' | 'email' | 'reuniao' | 'nota'
 export interface AtividadeRep {
@@ -558,6 +560,8 @@ export interface Store {
   apagarContatoRep(repId: string, id: string): Promise<boolean>
   /** Na ordem das posições (menor primeiro). */
   negociosDoRep(repId: string): Promise<NegocioRep[]>
+  /** Análises (13/12/2026): as conversas do representante a partir de uma data (só o que a conta usa). */
+  conversasDoRep(repId: string, desde: Date): Promise<Array<Pick<ConversaMarcada, 'inicio' | 'situacao'>>>
   criarNegocioRep(n: Omit<NegocioRep, 'id'>): Promise<NegocioRep>
   atualizarNegocioRep(repId: string, id: string, set: Partial<Omit<NegocioRep, 'id' | 'representante_id' | 'criado_em'>>): Promise<NegocioRep | null>
   apagarNegocioRep(repId: string, id: string): Promise<boolean>

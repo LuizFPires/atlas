@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas · Funil premium (3 variações)</title>
+<style>
+:root{--bg:#141619;--card:#1E2125;--in:#16181B;--b:#2C3036;--lime:#C6F135;--t:#EDEFEA;--m:#8E968C;--av:#FFB86B;--er:#f05a4f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 Geist,system-ui,sans-serif;padding:28px;display:grid;gap:22px}
+.card{background:var(--card);border:1px solid var(--b);border-radius:18px;padding:22px;display:grid;gap:12px;position:relative;overflow:hidden}
+.tag{position:absolute;top:16px;right:18px;font:700 11px "Geist Mono",monospace;letter-spacing:.08em;color:#111;background:var(--lime);padding:4px 10px;border-radius:8px}
+h2{margin:0;font-size:18px}.m{color:var(--m)}.nota{color:var(--m);font-size:12.5px;margin:0;max-width:900px}
+svg text{font-family:Geist,system-ui,sans-serif}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+</style></head><body>
+
+<!-- ============ A · Cone de vidro 3D ============ -->
+<section class="card" id="a"><span class="tag">VARIAÇÃO A · VIDRO 3D</span>
+ <h2>Seu funil <span class="m" style="font-weight:400">· últimos 12 meses</span></h2>
+ <svg viewBox="0 0 1100 520" width="100%">
+  <defs>
+   <radialGradient id="aglow" cx="50%" cy="100%" r="60%"><stop offset="0" stop-color="#C6F135" stop-opacity=".35"/><stop offset="1" stop-color="#C6F135" stop-opacity="0"/></radialGradient>
+   <linearGradient id="avid" x1="0" x2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset=".35" stop-color="#ffffff" stop-opacity=".04"/><stop offset=".7" stop-color="#ffffff" stop-opacity=".02"/><stop offset="1" stop-color="#ffffff" stop-opacity=".12"/></linearGradient>
+   <linearGradient id="aliq" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#C6F135" stop-opacity=".95"/><stop offset="1" stop-color="#7a9a10" stop-opacity=".95"/></linearGradient>
+   <filter id="ablur"><feGaussianBlur stdDeviation="8"/></filter>
+  </defs>
+  <ellipse cx="420" cy="470" rx="260" ry="40" fill="url(#aglow)"/>
+  <!-- corpo de vidro -->
+  <path d="M170 70 L670 70 L455 430 L385 430 Z" fill="url(#avid)" stroke="#ffffff" stroke-opacity=".18"/>
+  <ellipse cx="420" cy="70" rx="250" ry="30" fill="#ffffff" fill-opacity=".05" stroke="#ffffff" stroke-opacity=".25"/>
+  <!-- camadas líquidas (anéis) -->
+  <g>
+   <ellipse cx="420" cy="128" rx="215" ry="25" fill="#8E968C" opacity=".85"/>
+   <ellipse cx="420" cy="188" rx="180" ry="21" fill="#6aa9ff" opacity=".9"/>
+   <ellipse cx="420" cy="248" rx="145" ry="17" fill="#4fd1c5" opacity=".9"/>
+   <ellipse cx="420" cy="308" rx="110" ry="13" fill="#FFB86B" opacity=".92"/>
+   <ellipse cx="420" cy="364" rx="76" ry="10" fill="#b48cff" opacity=".95"/>
+   <ellipse cx="420" cy="416" rx="40" ry="6" fill="url(#aliq)"/>
+  </g>
+  <!-- reflexo -->
+  <path d="M215 85 L300 85 L410 400 L395 400 Z" fill="#fff" opacity=".06"/>
+  <!-- gota de saída -->
+  <circle cx="420" cy="458" r="10" fill="#C6F135"/><circle cx="420" cy="458" r="22" fill="#C6F135" opacity=".18" filter="url(#ablur)"/>
+  <!-- rótulos à direita com linhas guia -->
+  <g font-size="14">
+   <g><line x1="640" y1="128" x2="760" y2="128" stroke="#3A3F46"/><circle cx="640" cy="128" r="3" fill="#8E968C"/><text x="770" y="124" fill="#EDEFEA" font-weight="700">Novo</text><text x="770" y="142" fill="#8E968C" class="mono" font-size="12">60 leads</text></g>
+   <g><line x1="606" y1="188" x2="760" y2="188" stroke="#3A3F46"/><circle cx="606" cy="188" r="3" fill="#6aa9ff"/><text x="770" y="184" fill="#EDEFEA" font-weight="700">Conversa marcada</text><text x="770" y="202" fill="#8E968C" class="mono" font-size="12">37 · 62% passam</text><text x="960" y="196" fill="#f05a4f" font-weight="700" font-size="13">−23 ●</text></g>
+   <g><line x1="570" y1="248" x2="760" y2="248" stroke="#3A3F46"/><circle cx="570" cy="248" r="3" fill="#4fd1c5"/><text x="770" y="244" fill="#EDEFEA" font-weight="700">Conversando</text><text x="770" y="262" fill="#8E968C" class="mono" font-size="12">30 · 81%</text><text x="960" y="256" fill="#f05a4f" font-size="13">−7</text></g>
+   <g><line x1="535" y1="308" x2="760" y2="308" stroke="#3A3F46"/><circle cx="535" cy="308" r="3" fill="#FFB86B"/><text x="770" y="304" fill="#EDEFEA" font-weight="700">Proposta enviada</text><text x="770" y="322" fill="#8E968C" class="mono" font-size="12">23 · 77%</text><text x="960" y="316" fill="#f05a4f" font-size="13">−7</text></g>
+   <g><line x1="500" y1="364" x2="760" y2="364" stroke="#3A3F46"/><circle cx="500" cy="364" r="3" fill="#b48cff"/><text x="770" y="360" fill="#EDEFEA" font-weight="700">Negociação</text><text x="770" y="378" fill="#8E968C" class="mono" font-size="12">18 · 78%</text><text x="960" y="372" fill="#f05a4f" font-size="13">−5</text></g>
+   <g><line x1="465" y1="416" x2="760" y2="416" stroke="#3A3F46"/><circle cx="465" cy="416" r="3" fill="#C6F135"/><text x="770" y="412" fill="#C6F135" font-weight="700">Fechou</text><text x="770" y="430" fill="#8E968C" class="mono" font-size="12">13 · 72%</text></g>
+  </g>
+  <text x="420" y="500" text-anchor="middle" fill="#C6F135" font-size="16" font-weight="700">13 clientes · R$ 4.602/mês</text>
+  <text x="80" y="40" fill="#8E968C" font-size="12" class="mono">TEMPO MÉDIO ATÉ FECHAR</text><text x="80" y="62" fill="#EDEFEA" font-size="22" font-weight="700">19 dias</text>
+ </svg>
+ <p class="nota">Um cone de vidro com “líquido” em camadas: cada anel é uma etapa, mais estreito conforme as pessoas passam. A última gota acende em verde-limão: quem fechou. Rótulos limpos à direita, perdas em vermelho só no número. Toque num anel para ver as pessoas.</p>
+</section>
+
+<!-- ============ B · Fluxo (Sankey) ============ -->
+<section class="card" id="b"><span class="tag">VARIAÇÃO B · FLUXO</span>
+ <h2>Para onde vão os seus leads <span class="m" style="font-weight:400">· últimos 12 meses</span></h2>
+ <svg viewBox="0 0 1100 440" width="100%">
+  <defs>
+   <linearGradient id="b1" x1="0" x2="1"><stop offset="0" stop-color="#8E968C"/><stop offset="1" stop-color="#6aa9ff"/></linearGradient>
+   <linearGradient id="b2" x1="0" x2="1"><stop offset="0" stop-color="#6aa9ff"/><stop offset="1" stop-color="#4fd1c5"/></linearGradient>
+   <linearGradient id="b3" x1="0" x2="1"><stop offset="0" stop-color="#4fd1c5"/><stop offset="1" stop-color="#FFB86B"/></linearGradient>
+   <linearGradient id="b4" x1="0" x2="1"><stop offset="0" stop-color="#FFB86B"/><stop offset="1" stop-color="#b48cff"/></linearGradient>
+   <linearGradient id="b5" x1="0" x2="1"><stop offset="0" stop-color="#b48cff"/><stop offset="1" stop-color="#C6F135"/></linearGradient>
+   <linearGradient id="bp" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f05a4f" stop-opacity=".55"/><stop offset="1" stop-color="#f05a4f" stop-opacity="0"/></linearGradient>
+  </defs>
+  <!-- colunas (nós) -->
+  <g>
+   <rect x="40" y="40" width="14" height="240" rx="4" fill="#8E968C"/>
+   <rect x="250" y="40" width="14" height="148" rx="4" fill="#6aa9ff"/>
+   <rect x="460" y="40" width="14" height="120" rx="4" fill="#4fd1c5"/>
+   <rect x="670" y="40" width="14" height="92" rx="4" fill="#FFB86B"/>
+   <rect x="880" y="40" width="14" height="72" rx="4" fill="#b48cff"/>
+   <rect x="1060" y="40" width="14" height="52" rx="4" fill="#C6F135"/>
+  </g>
+  <!-- fitas que seguem -->
+  <g opacity=".55">
+   <path d="M54 40 C150 40 154 40 250 40 L250 188 C154 188 150 188 54 188Z" fill="url(#b1)"/>
+   <path d="M264 40 C360 40 364 40 460 40 L460 160 C364 160 360 160 264 160Z" fill="url(#b2)"/>
+   <path d="M474 40 C570 40 574 40 670 40 L670 132 C574 132 570 132 474 132Z" fill="url(#b3)"/>
+   <path d="M684 40 C780 40 784 40 880 40 L880 112 C784 112 780 112 684 112Z" fill="url(#b4)"/>
+   <path d="M894 40 C980 40 980 40 1060 40 L1060 92 C980 92 980 92 894 112Z" fill="url(#b5)"/>
+  </g>
+  <!-- fitas que caem (perdas) -->
+  <g>
+   <path d="M54 188 C140 188 150 200 170 260 L170 400 L130 400 L130 300 C110 285 80 280 54 280Z" fill="url(#bp)"/>
+   <path d="M264 160 C330 160 340 170 350 230 L350 400 L330 400 L330 250 C300 200 290 188 264 188Z" fill="url(#bp)"/>
+   <path d="M474 132 C540 132 550 140 560 200 L560 400 L540 400 L540 220 C510 170 500 160 474 160Z" fill="url(#bp)"/>
+   <path d="M684 112 C740 112 750 120 760 180 L760 400 L745 400 L745 200 C720 140 710 132 684 132Z" fill="url(#bp)"/>
+  </g>
+  <g font-size="13">
+   <text x="40" y="306" fill="#EDEFEA" font-weight="700">Novo</text><text x="40" y="324" fill="#8E968C" class="mono" font-size="12">60</text>
+   <text x="250" y="212" fill="#EDEFEA" font-weight="700">Conversa</text><text x="250" y="230" fill="#8E968C" class="mono" font-size="12">37 · 62%</text>
+   <text x="460" y="184" fill="#EDEFEA" font-weight="700">Conversando</text><text x="460" y="202" fill="#8E968C" class="mono" font-size="12">30 · 81%</text>
+   <text x="670" y="156" fill="#EDEFEA" font-weight="700">Proposta</text><text x="670" y="174" fill="#8E968C" class="mono" font-size="12">23 · 77%</text>
+   <text x="880" y="136" fill="#EDEFEA" font-weight="700">Negociação</text><text x="880" y="154" fill="#8E968C" class="mono" font-size="12">18 · 78%</text>
+   <text x="1074" y="116" fill="#C6F135" font-weight="700" text-anchor="end">Fechou</text><text x="1074" y="134" fill="#C6F135" class="mono" font-size="12" text-anchor="end">13</text>
+   <text x="150" y="422" fill="#f05a4f" font-weight="700" text-anchor="middle">−23 · o maior vazamento</text>
+   <text x="340" y="422" fill="#f05a4f" text-anchor="middle">−7</text><text x="550" y="422" fill="#f05a4f" text-anchor="middle">−7</text><text x="752" y="422" fill="#f05a4f" text-anchor="middle">−5</text>
+  </g>
+  <text x="1074" y="190" fill="#C6F135" font-size="18" font-weight="700" text-anchor="end">R$ 4.602/mês</text>
+  <text x="1074" y="210" fill="#8E968C" font-size="12" text-anchor="end">22% dos que entraram · 19 dias em média</text>
+ </svg>
+ <p class="nota">Um rio que corre da esquerda para a direita: a fita fica mais fina a cada etapa e as perdas escorrem para baixo em vermelho, quanto mais grossa, mais gente se perdeu ali. Leitura instantânea de onde o funil vaza; no celular, o rio corre de cima para baixo.</p>
+</section>
+
+<!-- ============ C · Anéis empilhados (minimalista) ============ -->
+<section class="card" id="c"><span class="tag">VARIAÇÃO C · ANÉIS</span>
+ <h2>Seu funil <span class="m" style="font-weight:400">· últimos 12 meses</span></h2>
+ <svg viewBox="0 0 1100 500" width="100%">
+  <defs>
+   <linearGradient id="cl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#C6F135"/><stop offset="1" stop-color="#9cc51c"/></linearGradient>
+   <filter id="csh"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity=".45"/></filter>
+  </defs>
+  <g filter="url(#csh)">
+   <!-- cada anel: elipse de baixo (lado) + elipse de cima (tampa) -->
+   <g><path d="M200 80 a250 34 0 0 0 500 0 v26 a250 34 0 0 1 -500 0z" fill="#2C3036"/><ellipse cx="450" cy="80" rx="250" ry="34" fill="#3A3F46"/><ellipse cx="450" cy="80" rx="250" ry="34" fill="none" stroke="#8E968C" stroke-opacity=".6"/></g>
+   <g><path d="M245 160 a205 28 0 0 0 410 0 v26 a205 28 0 0 1 -410 0z" fill="#2C3036"/><ellipse cx="450" cy="160" rx="205" ry="28" fill="#33373d"/><ellipse cx="450" cy="160" rx="205" ry="28" fill="none" stroke="#6aa9ff" stroke-opacity=".9"/></g>
+   <g><path d="M285 235 a165 23 0 0 0 330 0 v26 a165 23 0 0 1 -330 0z" fill="#2C3036"/><ellipse cx="450" cy="235" rx="165" ry="23" fill="#33373d"/><ellipse cx="450" cy="235" rx="165" ry="23" fill="none" stroke="#4fd1c5" stroke-opacity=".9"/></g>
+   <g><path d="M322 305 a128 18 0 0 0 256 0 v24 a128 18 0 0 1 -256 0z" fill="#2C3036"/><ellipse cx="450" cy="305" rx="128" ry="18" fill="#33373d"/><ellipse cx="450" cy="305" rx="128" ry="18" fill="none" stroke="#FFB86B" stroke-opacity=".95"/></g>
+   <g><path d="M355 368 a95 14 0 0 0 190 0 v22 a95 14 0 0 1 -190 0z" fill="#2C3036"/><ellipse cx="450" cy="368" rx="95" ry="14" fill="#33373d"/><ellipse cx="450" cy="368" rx="95" ry="14" fill="none" stroke="#b48cff"/></g>
+   <g><path d="M385 425 a65 10 0 0 0 130 0 v22 a65 10 0 0 1 -130 0z" fill="#7a9a10"/><ellipse cx="450" cy="425" rx="65" ry="10" fill="url(#cl)"/></g>
+  </g>
+  <g text-anchor="middle" font-weight="700">
+   <text x="450" y="86" font-size="20" fill="#EDEFEA">60</text>
+   <text x="450" y="166" font-size="19" fill="#EDEFEA">37</text>
+   <text x="450" y="241" font-size="18" fill="#EDEFEA">30</text>
+   <text x="450" y="311" font-size="17" fill="#EDEFEA">23</text>
+   <text x="450" y="373" font-size="15" fill="#EDEFEA">18</text>
+   <text x="450" y="430" font-size="14" fill="#111">13</text>
+  </g>
+  <g font-size="13">
+   <text x="740" y="84" fill="#EDEFEA">Novo</text>
+   <text x="700" y="164" fill="#EDEFEA">Conversa marcada <tspan fill="#8E968C" class="mono" font-size="12">62%</tspan> <tspan fill="#f05a4f" font-weight="700">−23</tspan></text>
+   <text x="660" y="239" fill="#EDEFEA">Conversando <tspan fill="#8E968C" class="mono" font-size="12">81%</tspan> <tspan fill="#f05a4f">−7</tspan></text>
+   <text x="622" y="309" fill="#EDEFEA">Proposta enviada <tspan fill="#8E968C" class="mono" font-size="12">77%</tspan> <tspan fill="#f05a4f">−7</tspan></text>
+   <text x="590" y="372" fill="#EDEFEA">Negociação <tspan fill="#8E968C" class="mono" font-size="12">78%</tspan> <tspan fill="#f05a4f">−5</tspan></text>
+   <text x="560" y="430" fill="#C6F135" font-weight="700">Fechou · R$ 4.602/mês</text>
+  </g>
+  <g><rect x="40" y="160" width="130" height="150" rx="14" fill="#16181B" stroke="#2C3036"/>
+   <text x="58" y="190" fill="#8E968C" font-size="11" class="mono">CONVERSÃO</text><text x="58" y="222" fill="#C6F135" font-size="30" font-weight="700">22%</text>
+   <text x="58" y="256" fill="#8E968C" font-size="11" class="mono">ATÉ FECHAR</text><text x="58" y="286" fill="#EDEFEA" font-size="24" font-weight="700">19 dias</text></g>
+ </svg>
+ <p class="nota">Discos empilhados em perspectiva, como fichas de cassino: só o contorno tem a cor da etapa, o número fica grande no meio e o último disco é o único aceso em limão. Elegante e sóbrio, com os dois números que importam num cartão ao lado.</p>
+</section>
+</body></html>
