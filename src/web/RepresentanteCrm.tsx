@@ -8,11 +8,11 @@ import { ESTADOS } from './mapa-brasil'
 import type { RepresentanteApi } from './representante-api'
 import { MENSAL, PLANOS, type Ciclo, type IdPlano } from './planos'
 import { Icone } from '../ui/Icone'
-import { contatoParecido, destinoAoSoltar, largurasDoQuadro, diaDoRetorno, ETAPAS, etapaDe, faltaNoCartao, filtrarContatos, NOME_DO_PLANO, planoDoValor, retornoPorExtenso, tituloDoNegocio, valorDoPlano, numerosDoCrm, porEtapa, posicaoAoSoltar, SITUACOES_CONTATO, situacaoDoPrazo, TIPOS_ATIVIDADE, type Atividade, type Contato, type EtapaNegocio, type Negocio, type SituacaoContato, type TipoAtividade } from './representante-crm'
+import { contatoParecido, destinoAoSoltar, largurasDoQuadro, diaDoRetorno, ETAPAS, etapaDe, faltaNoCartao, filtrarContatos, NOME_DO_PLANO, planoDoValor, retornoPorExtenso, tituloDoNegocio, valorDoPlano, numerosDoCrm, porEtapa, SITUACOES_CONTATO, situacaoDoPrazo, TIPOS_ATIVIDADE, type Atividade, type Contato, type EtapaNegocio, type Negocio, type SituacaoContato, type TipoAtividade } from './representante-crm'
 
 // M91 parte 2 — CRM do representante (Luiz, 05/12/2026), aproveitando o Pipeflow CRM dele.
 // O quadro é o pipeline-board do Pipeflow (mesma biblioteca de arrastar, mesma conta de posição, mesma volta atrás quando o
-// servidor recusa), reescrito com a identidade do Atlas. No celular, cada cartão tem "Mover", porque arrastar em tela pequena é ruim.
+// servidor recusa), reescrito com a identidade do Atlas. Luiz, 13/12/2026 (12h53): sem "Mover" no cartão; muda de etapa arrastando (no celular, dentro da ficha).
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const pct = (v: number) => `${(v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
@@ -84,11 +84,6 @@ export function Propostas({ api, podeMexer }: { api: RepresentanteApi; podeMexer
     const destino = destinoAoSoltar(crm?.negocios ?? [], String(ev.active.id), ev.over ? String(ev.over.id) : null)
     if (destino) void mover(String(ev.active.id), destino.etapa, destino.posicao)
   }
-  const moverParaOFim = (n: Negocio, etapa: EtapaNegocio) => {
-    if (etapa === n.etapa) return
-    const coluna = colunas[etapa]
-    void mover(n.id, etapa, posicaoAoSoltar(coluna[coluna.length - 1]?.posicao, undefined))
-  }
   const fechouFicha = async (msg: string) => { setFicha(null); setAviso(msg); await recarregar() }
 
   return (
@@ -102,14 +97,14 @@ export function Propostas({ api, podeMexer }: { api: RepresentanteApi; podeMexer
         {aviso && <p role="status" className="ad-mute">{aviso}</p>}
         {crm && (
           <>
-            <p className="ad-mute2">{podeMexer ? 'Toque no cartão para ver e completar a ficha. Arraste para mudar de etapa; no celular, use “Mover”.' : 'A sua parceria foi encerrada: o quadro fica só para consulta.'}</p>
+            <p className="ad-mute2">{podeMexer ? 'Toque no cartão para ver e completar a ficha. Arraste o cartão para mudar de etapa; no celular, mude a etapa dentro da ficha.' : 'A sua parceria foi encerrada: o quadro fica só para consulta.'}</p>
             <DndContext sensors={sensores} onDragStart={(ev: DragStartEvent) => setArrastando(String(ev.active.id))} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}>
               <div ref={medir} className={`crm-quadro ${medidas ? 'crm-quadro--sanfona' : ''} ${medidas?.rola ? 'crm-quadro--rola' : ''}`} onMouseLeave={sair}>
                 {ETAPAS.map((e, i) => (
                   <Coluna key={e.id} etapa={e.id} negocios={colunas[e.id]} largura={medidas?.larguras[i]} fina={!!medidas?.finas[i]} fixa={fixas.has(e.id)} onEntrar={() => entrar(i)} onAbrir={() => abrir(i)} onFixar={() => fixar(e.id)}>
                     {colunas[e.id].map((n) => (
                       <CartaoArrastavel key={n.id} n={n} travado={!podeMexer} aberto={ficha?.negocio?.id === n.id}>
-                        <Cartao n={n} contato={contatoDe(n)} podeMexer={podeMexer} onAbrir={() => { setFicha({ negocio: n }); setAviso('') }} onMover={(etapa) => moverParaOFim(n, etapa)} />
+                        <Cartao n={n} contato={contatoDe(n)} podeMexer={podeMexer} onAbrir={() => { setFicha({ negocio: n }); setAviso('') }} />
                       </CartaoArrastavel>
                     ))}
                   </Coluna>
@@ -212,8 +207,7 @@ function CartaoArrastavel({ n, travado, aberto, children }: { n: Negocio; travad
   )
 }
 
-function Cartao({ n, contato, podeMexer, onAbrir, onMover }: { n: Negocio; contato: Contato | null; podeMexer: boolean; onAbrir: () => void; onMover: (e: EtapaNegocio) => void }) {
-  const naoArrastar = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation() }
+function Cartao({ n, contato, podeMexer, onAbrir }: { n: Negocio; contato: Contato | null; podeMexer: boolean; onAbrir: () => void }) {
   const nome = nomeDoCartao(n)
   const pl = planoDoValor(n.valor)
   const linha = [n.contato_empresa, pl ? `${NOME_DO_PLANO[pl.plano]} ${pl.ciclo}` : null].filter(Boolean).join(' · ')
@@ -230,15 +224,6 @@ function Cartao({ n, contato, podeMexer, onAbrir, onMover }: { n: Negocio; conta
   return (
     <>
       {podeMexer ? <button type="button" className="nc-abrir" aria-label={`Abrir ${nome}`} onClick={onAbrir}>{corpo}</button> : corpo}
-      {podeMexer && (
-        <div className="crm-cartao-acoes" {...naoArrastar}>
-          <label className="crm-mover"><span className="crm-so-leitor">{`Mover ${nome} para`}</span>
-            <select aria-label={`Mover ${nome} para`} value={n.etapa} onChange={(e) => onMover(e.target.value as EtapaNegocio)}>
-              {ETAPAS.map((e) => <option key={e.id} value={e.id}>{e.id === n.etapa ? `Mover (está em ${e.nome})` : e.nome}</option>)}
-            </select>
-          </label>
-        </div>
-      )}
     </>
   )
 }
