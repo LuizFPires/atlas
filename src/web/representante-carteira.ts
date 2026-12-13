@@ -45,15 +45,27 @@ export function simularFechamento(r: { faturou_mes: number; liquido_mes: number;
 
 const mesMais = (mes: string, n: number) => { const [a, m] = mes.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 7) }
 
-/** Curva de crescimento: os meses que já foram (do mais velho ao mais novo) e `adiante` meses pelo ritmo médio dos últimos 3. */
+/**
+ * Curva de crescimento: os meses que já foram (do mais velho ao mais novo) e `adiante` meses pelo ritmo médio dos últimos 3.
+ * Luiz, 13/12/2026 (13h27): a margem (a sombra) sai do histórico de cada um, e não de um número fixo: o quanto o ganho dele
+ * variou de um mês para o outro (desvio padrão das variações, últimos até 6 meses), abrindo com a raiz dos meses à frente
+ * (prever longe é mais incerto). Com menos de 3 meses não há como medir: sem sombra.
+ */
 export function projetarCurva(meses: Array<{ mes: string; valor: number }>, adiante = 6) {
   const real = [...meses].sort((a, b) => a.mes.localeCompare(b.mes))
-  if (!real.length) return { real, projecao: [] as Array<{ mes: string; valor: number }> }
+  const vazio = { real, projecao: [] as Array<{ mes: string; valor: number }>, margem: [] as Array<{ mes: string; baixo: number; cima: number }>, ritmo: 0, variacao: null as number | null }
+  if (!real.length) return vazio
   const ult = real[real.length - 1]
   const base = real[Math.max(0, real.length - 4)]
   const passos = real.length - 1 - Math.max(0, real.length - 4)
   const ritmo = passos > 0 ? Math.max(0, (ult.valor - base.valor) / passos) : 0
-  return { real, projecao: Array.from({ length: adiante }, (_, i) => ({ mes: mesMais(ult.mes, i + 1), valor: Math.round((ult.valor + ritmo * (i + 1)) * 100) / 100 })) }
+  const projecao = Array.from({ length: adiante }, (_, i) => ({ mes: mesMais(ult.mes, i + 1), valor: Math.round((ult.valor + ritmo * (i + 1)) * 100) / 100 }))
+  const deltas = real.slice(-7).slice(1).map((m, i) => m.valor - real.slice(-7)[i].valor)
+  if (deltas.length < 2) return { ...vazio, projecao, ritmo }
+  const media = deltas.reduce((a, b) => a + b, 0) / deltas.length
+  const variacao = Math.sqrt(deltas.reduce((a, d) => a + (d - media) ** 2, 0) / (deltas.length - 1))
+  const margem = projecao.map((m, i) => { const folga = variacao * Math.sqrt(i + 1); return { mes: m.mes, baixo: Math.max(0, m.valor - folga), cima: m.valor + folga } })
+  return { real, projecao, margem, ritmo, variacao }
 }
 
 /** Meta de receita: quanto falta e quantos clientes no Team (ou no Start) mensal fecham a diferença, na faixa de hoje. */

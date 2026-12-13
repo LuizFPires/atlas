@@ -54,6 +54,22 @@ describe('projeção e "e se eu fechar…"', () => {
     expect(c.projecao.map((x) => x.mes)).toEqual(['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06'])
     expect(c.projecao[0].valor).toBeCloseTo(820 + (820 - 410) / 3)
   })
+  // Luiz, 13/12/2026 (13h27): "porque 18%?" — a sombra sai do histórico dele e abre com a distância.
+  it('margem da curva: pelo quanto ele variou de um mês para o outro, abrindo com a raiz dos meses à frente', () => {
+    const c = projetarCurva([{ mes: '2026-09', valor: 410 }, { mes: '2026-10', valor: 560 }, { mes: '2026-11', valor: 690 }, { mes: '2026-12', valor: 820 }], 6)
+    const dp = Math.sqrt(((150 - 410 / 3) ** 2 + 2 * (130 - 410 / 3) ** 2) / 2)
+    expect(c.variacao).toBeCloseTo(dp)
+    expect(c.ritmo).toBeCloseTo(410 / 3)
+    expect(c.margem).toHaveLength(6)
+    expect(c.margem[0].baixo).toBeCloseTo(c.projecao[0].valor - dp)
+    expect(c.margem[0].cima).toBeCloseTo(c.projecao[0].valor + dp)
+    expect(c.margem[3].cima - c.projecao[3].valor).toBeCloseTo(dp * 2)
+  })
+  it('margem: com menos de 3 meses não há sombra; nunca fica abaixo de zero', () => {
+    expect(projetarCurva([{ mes: '2026-11', valor: 100 }, { mes: '2026-12', valor: 300 }]).margem).toEqual([])
+    const c = projetarCurva([{ mes: '2026-10', valor: 100 }, { mes: '2026-11', valor: 0 }, { mes: '2026-12', valor: 300 }])
+    expect(c.margem.every((m) => m.baixo >= 0)).toBe(true)
+  })
   it('meta: quanto falta e quantos clientes de cada plano fecham a diferença', () => {
     expect(metaFalta(1000, 820, 0.9, 20)).toEqual({ falta: 180, team: 4, start: 6 })
     expect(metaFalta(1000, 1200, 0.9, 20)).toEqual({ falta: 0, team: 0, start: 0 })
