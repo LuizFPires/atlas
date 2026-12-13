@@ -1,14 +1,14 @@
 // M92 — Agenda do representante e conversa marcada (telas r1, r2 e r3 aprovadas pelo Luiz em 04/12/2026).
 // A agenda da semana, "Estou disponível agora", "Meus horários", travar horários ou dias e a tela da conversa marcada.
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Icone } from '../ui'
 import type { RepresentanteApi } from './representante-api'
-import { DIAS_CURTOS, diaMes, diasPorExtenso, horaBonita, linkWhatsapp, type AgendaRep, type ConversaRep, type DetalheConversa, type HorarioLivre, type HorariosRep, type PedidoTrava } from './representante-agenda'
+import { GradeAgenda } from './RepresentanteAgendaGrade'
+import { DIAS_CURTOS, diaMes, horaBonita, linkWhatsapp, type ConversaRep, type DetalheConversa, type HorarioLivre, type HorariosRep } from './representante-agenda'
 
-type Tela = { qual: 'agenda' } | { qual: 'horarios' } | { qual: 'travar' } | { qual: 'conversa'; id: string }
+type Tela = { qual: 'agenda' } | { qual: 'horarios' } | { qual: 'conversa'; id: string }
 
 const HORAS = Array.from({ length: 33 }, (_, i) => `${String(6 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`) // 06:00 … 22:00
-const horaDoIso = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: 'numeric', minute: '2-digit' }).replace(':', 'h')
 const primeiro = (nome: string) => nome.split(' ')[0]
 
 export function Agenda({ api, podeMexer }: { api: RepresentanteApi; podeMexer: boolean }) {
@@ -16,125 +16,9 @@ export function Agenda({ api, podeMexer }: { api: RepresentanteApi; podeMexer: b
   const [aviso, setAviso] = useState('')
   const voltar = (msg = '') => { setAviso(msg); setTela({ qual: 'agenda' }) }
   if (tela.qual === 'horarios') return <MeusHorarios api={api} onVoltar={voltar} />
-  if (tela.qual === 'travar') return <Travar api={api} onVoltar={voltar} />
   if (tela.qual === 'conversa') return <Conversa api={api} id={tela.id} podeMexer={podeMexer} onVoltar={voltar} />
-  return <Semana api={api} podeMexer={podeMexer} aviso={aviso} setAviso={setAviso} abrir={setTela} />
-}
-
-function Semana({ api, podeMexer, aviso, setAviso, abrir }: { api: RepresentanteApi; podeMexer: boolean; aviso: string; setAviso: (s: string) => void; abrir: (t: Tela) => void }) {
-  const [ag, setAg] = useState<AgendaRep | null>(null)
-  const [erro, setErro] = useState('')
-  const [semana, setSemana] = useState<string | undefined>(undefined)
-  const [versao, setVersao] = useState(0)
-  const carregar = useCallback(() => setVersao((v) => v + 1), [])
-  useEffect(() => {
-    let vivo = true
-    api.agenda(semana).then((r) => {
-      if (!vivo) return
-      if (r.ok) { setAg(r); setErro('') } else setErro(r.mensagem)
-    })
-    return () => { vivo = false }
-  }, [api, semana, versao])
-  const mudarSemana = (dias: number) => {
-    if (!ag) return
-    const d = new Date(`${ag.semana.de}T12:00:00Z`)
-    d.setUTCDate(d.getUTCDate() + dias)
-    setSemana(d.toISOString().slice(0, 10))
-  }
-  const disponivel = async () => {
-    if (!ag) return
-    const r = await api.disponivel(!ag.disponivel_ate)
-    if (r.ok) setAg({ ...ag, disponivel_ate: r.disponivel_ate }); else setErro(r.mensagem)
-  }
-  const destravar = async (id: string) => {
-    const r = await api.destravar(id)
-    if (r.ok) { setAviso('Destravado.'); carregar() } else setErro(r.mensagem)
-  }
-  return (
-    <>
-      <div className="ad-titulo"><h1>A sua agenda de conversas</h1><span className="ad-mute">quem marca pelo site fala com você</span></div>
-      {erro && <p role="alert" className="ad-erro">{erro}</p>}
-      {aviso && <p role="status" className="ad-aviso-msg">{aviso}</p>}
-      {!ag && !erro && <p role="status" className="ad-mute">Carregando a sua agenda…</p>}
-      {ag && (
-        <div className="ag-coluna">
-          {!ag.sala_video && (
-            <section className="ad-card ag-alerta" aria-label="Falta a sua sala de vídeo">
-              <div className="ag-cab"><span className="ag-bola ag-bola--aviso" aria-hidden="true"><Icone nome="alerta" tamanho={16} /></span><b>Falta a sua sala de vídeo</b></div>
-              <p className="ad-p">Salve o link da sua sala (Google Meet, Zoom ou Teams). Sem ela, o site não marca conversas com você. Até 3 pessoas entram juntas na mesma chamada.</p>
-              {podeMexer && <button type="button" className="ad-botao ad-botao--lime" onClick={() => abrir({ qual: 'horarios' })}>Salvar a minha sala</button>}
-            </section>
-          )}
-          <div className={`ad-card ag-disp${ag.disponivel_ate ? ' ag-disp--on' : ''}`}>
-            <div>
-              <b id="ag-disp-t">Estou disponível agora</b>
-              <p className="ad-p">{ag.disponivel_ate ? `Ligado até ${horaDoIso(ag.disponivel_ate)}. O site mostra “Falar agora no WhatsApp” com o seu nome.` : 'O site mostra “Falar agora no WhatsApp” com o seu nome. Desliga sozinho em 2 horas.'}</p>
-            </div>
-            <button type="button" role="switch" aria-checked={!!ag.disponivel_ate} aria-labelledby="ag-disp-t" className="ag-chave" disabled={!podeMexer} onClick={() => void disponivel()}><i /></button>
-          </div>
-
-          <section className="ad-card" aria-labelledby="ag-prox-t">
-            <div className="ag-cab"><span className="ag-bola" aria-hidden="true"><Icone nome="relogio" tamanho={16} /></span><b id="ag-prox-t">Próximas conversas</b></div>
-            {ag.proximas.length === 0 && <p className="ad-mute2">Nenhuma conversa marcada ainda. Quando alguém marcar pelo site, ela aparece aqui e no seu quadro de Propostas.</p>}
-            <div className="ag-lista">
-              {ag.proximas.map((c, i) => (
-                <button key={c.id} type="button" className={`ag-op${i === 0 ? ' ag-op--on' : ''}`} onClick={() => abrir({ qual: 'conversa', id: c.id })}>
-                  <b>{`${c.semana_dia}, ${diaMes(c.dia)} · ${c.hora}`}</b>
-                  <span>{[c.nome, c.resumo?.negocio, 'marcou pelo site'].filter(Boolean).join(' · ')}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="ad-card" aria-label="Esta semana">
-            <div className="ag-cab ag-cab--entre">
-              <b>Esta semana</b>
-              <span className="ag-nav">
-                <button type="button" className="ad-link" aria-label="Semana anterior" onClick={() => mudarSemana(-7)}>←</button>
-                <span className="ad-num">{`${diaMes(ag.semana.de)} a ${diaMes(ag.semana.ate)}`}</span>
-                <button type="button" className="ad-link" aria-label="Próxima semana" onClick={() => mudarSemana(7)}>→</button>
-              </span>
-            </div>
-            {ag.semana.dias.filter((d) => d.atende || d.itens.length > 0).map((d) => (
-              <div key={d.dia} className="ag-dia">
-                <span className="ag-dia-n"><span className="ad-num">{d.semana_dia}</span><b>{d.dia.slice(8, 10)}</b></span>
-                <span className="ag-slots">
-                  {d.dia_inteiro_travado
-                    ? <span className="ag-slot ag-slot--travado">dia inteiro travado</span>
-                    : d.itens.map((it) => it.tipo === 'marcada'
-                      ? <button key={it.inicio} type="button" className="ag-slot ag-slot--marcada" onClick={() => it.conversa_id && abrir({ qual: 'conversa', id: it.conversa_id })}>{(it.pessoas ?? 1) > 1 ? `${it.hora} · ${primeiro(it.nome ?? '')} +${(it.pessoas ?? 1) - 1} (${it.pessoas} de ${it.vagas ?? 3})` : `${it.hora} · ${primeiro(it.nome ?? '')}`}</button>
-                      : <span key={it.inicio} className={`ag-slot ag-slot--${it.tipo}`}>{it.tipo === 'travado' ? `${it.hora} · travado` : it.hora}</span>)}
-                </span>
-              </div>
-            ))}
-            <p className="ad-mute2">Verde: conversa marcada. Tracejado: travado por você. O resto está livre, e o site pode oferecer.</p>
-          </section>
-
-          {ag.travas.length > 0 && (
-            <section className="ad-card" aria-label="Horários travados">
-              <b>Horários travados</b>
-              <div className="ag-lista">
-                {ag.travas.map((t) => (
-                  <div key={t.id} className="ag-trava">
-                    <span>{t.das !== '0h00' || t.ate_hora !== '0h00' ? `${diaMes(t.de)}, das ${t.das} às ${t.ate_hora}` : t.de === t.ate ? `${diaMes(t.de)}, o dia inteiro` : `${diaMes(t.de)} a ${diaMes(t.ate)}`}</span>
-                    {podeMexer && <button type="button" className="ad-link" aria-label={`Destravar ${diaMes(t.de)}`} onClick={() => void destravar(t.id)}>Destravar</button>}
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {podeMexer && (
-            <div className="ag-botoes">
-              <button type="button" className="ad-botao ad-botao--lime" onClick={() => abrir({ qual: 'travar' })}>Travar horário ou dia</button>
-              <button type="button" className="ad-botao" onClick={() => abrir({ qual: 'horarios' })}>Meus horários</button>
-            </div>
-          )}
-          <p className="ad-mute2">{`Em “Meus horários” você diz os dias e as horas em que atende. Hoje: ${diasPorExtenso(ag.horarios.dias)}, das ${horaBonita(ag.horarios.inicio)} às ${horaBonita(ag.horarios.fim)}.`}</p>
-        </div>
-      )}
-    </>
-  )
+  // Luiz, 13/12/2026: a agenda é uma grade como a do Google Agenda (Dia, Semana e Mês) e trava tocando nos horários.
+  return <GradeAgenda api={api} podeMexer={podeMexer} aviso={aviso} setAviso={setAviso} onAbrirConversa={(id) => setTela({ qual: 'conversa', id })} onMeusHorarios={() => setTela({ qual: 'horarios' })} />
 }
 
 function MeusHorarios({ api, onVoltar }: { api: RepresentanteApi; onVoltar: (msg?: string) => void }) {
@@ -176,91 +60,6 @@ function MeusHorarios({ api, onVoltar }: { api: RepresentanteApi; onVoltar: (msg
           <button type="submit" className="ad-botao ad-botao--lime">Salvar meus horários</button>
         </form>
       )}
-    </>
-  )
-}
-
-type Modo = 'horario' | 'dia' | 'dias'
-const OPCOES: Array<{ id: Modo; nome: string; ex: string }> = [
-  { id: 'horario', nome: 'Um horário', ex: 'exemplo: quinta, das 14h00 às 16h00' },
-  { id: 'dia', nome: 'Um dia inteiro', ex: 'exemplo: a sexta toda' },
-  { id: 'dias', nome: 'Vários dias seguidos', ex: 'exemplo: férias ou viagem' },
-]
-
-function Travar({ api, onVoltar }: { api: RepresentanteApi; onVoltar: (msg?: string) => void }) {
-  const [modo, setModo] = useState<Modo>('dia')
-  const [de, setDe] = useState('')
-  const [ate, setAte] = useState('')
-  const [das, setDas] = useState('14:00')
-  const [ateHora, setAteHora] = useState('16:00')
-  const [conflito, setConflito] = useState<ConversaRep[] | null>(null)
-  const [escolha, setEscolha] = useState<'manter' | 'passar'>('manter')
-  const [erro, setErro] = useState('')
-  const [indo, setIndo] = useState(false)
-  const pedido = (): PedidoTrava => (modo === 'horario' ? { de, das, ate_hora: ateHora } : modo === 'dia' ? { de } : { de, ate })
-  const rotulo = modo === 'dias' && de && ate ? `Travar de ${diaMes(de)} a ${diaMes(ate)}` : modo === 'horario' && de ? `Travar ${diaMes(de)}, das ${horaBonita(das)} às ${horaBonita(ateHora)}` : de ? `Travar ${diaMes(de)}` : 'Travar'
-  const enviar = async (e: FormEvent) => {
-    e.preventDefault()
-    setErro('')
-    if (!de || (modo === 'dias' && !ate)) { setErro('Escolha o dia (ou os dias) que você quer travar.'); return }
-    setIndo(true)
-    const r = await api.travar({ ...pedido(), ...(conflito ? { conflitos: escolha } : {}) })
-    setIndo(false)
-    if (!r.ok) { setErro(r.mensagem); return }
-    if (r.precisa_decidir) { setConflito(r.conversas); return }
-    const passou = r.passadas.length
-    const semNinguem = r.passadas.filter((p) => !p.para).length
-    onVoltar(['Travado.', r.mantidas ? `${r.mantidas === 1 ? 'A conversa marcada continua' : `As ${r.mantidas} conversas marcadas continuam`} com você.` : '', passou ? `${passou === 1 ? 'A conversa marcada passou' : `${passou} conversas passaram`} para outro representante, e o cliente recebe um aviso por e-mail.` : '', semNinguem ? `${semNinguem === 1 ? 'Uma ficou' : `${semNinguem} ficaram`} sem representante livre; o Atlas cuida dela.` : ''].filter(Boolean).join(' '))
-  }
-  const muda = (f: () => void) => { f(); setConflito(null) }
-  return (
-    <>
-      <button type="button" className="ad-link" onClick={() => onVoltar()}>← Voltar à agenda</button>
-      <div className="ad-titulo"><h1>Travar a agenda</h1><span className="ad-mute">horário travado nunca é oferecido no site</span></div>
-      <form className="ag-coluna" onSubmit={enviar}>
-        <span className="ad-rotulo">O QUE VOCÊ QUER TRAVAR?</span>
-        <div className="ag-lista" role="radiogroup" aria-label="O que você quer travar?">
-          {OPCOES.map((o) => (
-            <button key={o.id} type="button" role="radio" aria-checked={modo === o.id} className={`ag-op${modo === o.id ? ' ag-op--on' : ''}`} onClick={() => muda(() => setModo(o.id))}>
-              <b>{o.nome}</b><span>{o.ex}</span>
-            </button>
-          ))}
-        </div>
-        {modo === 'dias' ? (
-          <div className="ag-par">
-            <label className="ad-campo"><span>Do dia</span><input type="date" value={de} onChange={(e) => muda(() => setDe(e.target.value))} /></label>
-            <label className="ad-campo"><span>Até o dia</span><input type="date" value={ate} onChange={(e) => muda(() => setAte(e.target.value))} /></label>
-          </div>
-        ) : (
-          <label className="ad-campo"><span>Dia</span><input type="date" value={de} onChange={(e) => muda(() => setDe(e.target.value))} /></label>
-        )}
-        {modo === 'horario' && (
-          <div className="ag-par">
-            <label className="ad-campo"><span>Das</span><select value={das} onChange={(e) => muda(() => setDas(e.target.value))}>{HORAS.map((x) => <option key={x} value={x}>{horaBonita(x)}</option>)}</select></label>
-            <label className="ad-campo"><span>Até</span><select value={ateHora} onChange={(e) => muda(() => setAteHora(e.target.value))}>{HORAS.map((x) => <option key={x} value={x}>{horaBonita(x)}</option>)}</select></label>
-          </div>
-        )}
-        {conflito && (
-          <div className="ad-card ag-alerta" role="group" aria-label={conflito.length === 1 ? 'Você tem 1 conversa marcada nesses dias' : `Você tem ${conflito.length} conversas marcadas nesses dias`}>
-            <div className="ag-cab"><span className="ag-bola ag-bola--aviso" aria-hidden="true"><Icone nome="alerta" tamanho={16} /></span><b>{conflito.length === 1 ? 'Você tem 1 conversa marcada nesses dias' : `Você tem ${conflito.length} conversas marcadas nesses dias`}</b></div>
-            <p className="ad-p">{conflito.map((c) => `${diaMes(c.dia)} · ${c.hora} · ${c.nome}`).join('\n')}</p>
-            <div className="ag-lista" role="radiogroup" aria-label="O que fazer com elas?">
-              <button type="button" role="radio" aria-checked={escolha === 'manter'} className={`ag-op${escolha === 'manter' ? ' ag-op--on' : ''}`} onClick={() => setEscolha('manter')}>
-                <b>{conflito.length === 1 ? 'Manter essa conversa' : `Manter essas ${conflito.length}`}</b><span>Você atende, e o resto fica travado.</span>
-              </button>
-              <button type="button" role="radio" aria-checked={escolha === 'passar'} className={`ag-op${escolha === 'passar' ? ' ag-op--on' : ''}`} onClick={() => setEscolha('passar')}>
-                <b>Passar para outro representante</b><span>O cliente é avisado por e-mail, no mesmo horário.</span>
-              </button>
-            </div>
-          </div>
-        )}
-        <div className="ad-card ag-sel">
-          <b>O que acontece ao travar</b>
-          <p className="ad-p">Nesse tempo, o site não oferece nenhum horário seu. Quem pedir uma conversa vai para o próximo representante da fila. Você pode destravar quando quiser.</p>
-        </div>
-        {erro && <p role="alert" className="ad-erro">{erro}</p>}
-        <button type="submit" className="ad-botao ad-botao--lime" disabled={indo}>{indo ? 'Travando…' : rotulo}</button>
-      </form>
     </>
   )
 }

@@ -30,7 +30,8 @@ export function agendaFixture(): MetodosAgenda {
     conversa('c-renata', d1, '15:00', 'Renata Lopes', { negocio: 'ateliê' }),
     conversa('c-paulo', d2, '10:00', 'Paulo Mendes', { negocio: 'oficina' }),
   ]
-  let travas: TravaRep[] = []
+  // Um horário já travado (dia seguinte útil, 16h00) para mostrar e destravar.
+  let travas: TravaRep[] = [{ id: 't-0', inicio: instante(d2, '16:00'), fim: instante(d2, '17:00'), de: d2, ate: d2, das: '16h00', ate_hora: '17h00' }]
   const travado = (ini: string) => travas.some((t) => ini >= t.inicio && ini < t.fim)
   const slots = (dia: string) => {
     if (!horarios.dias.includes(semanaDia(dia))) return []
@@ -46,7 +47,8 @@ export function agendaFixture(): MetodosAgenda {
       const ini = instante(dia, h)
       const juntas = cs.filter((x) => x.inicio === ini)
       const c = juntas[0]
-      return c ? { inicio: ini, hora: horaBonita(h), tipo: 'marcada', nome: c.nome, conversa_id: c.id, pessoas: juntas.length, vagas: 3 } : { inicio: ini, hora: horaBonita(h), tipo: travado(ini) ? 'travado' : new Date(ini) < new Date() ? 'passou' : 'livre' }
+      const tr = travas.find((t) => ini >= t.inicio && ini < t.fim)
+      return c ? { inicio: ini, hora: horaBonita(h), tipo: 'marcada', nome: c.nome, conversa_id: c.id, pessoas: juntas.length, vagas: 3 } : tr ? { inicio: ini, hora: horaBonita(h), tipo: 'travado', trava_id: tr.id } : { inicio: ini, hora: horaBonita(h), tipo: new Date(ini) < new Date() ? 'passou' : 'livre' }
     })
     return { dia, semana_dia: DIAS_CURTOS[semanaDia(dia)], atende: s.length > 0, dia_inteiro_travado: s.length > 0 && s.every((h) => travado(instante(dia, h))), itens }
   }
@@ -62,11 +64,14 @@ export function agendaFixture(): MetodosAgenda {
     return fora
   }
   return {
-    agenda(semana) {
-      const seg = segundaDe(semana ?? d1)
+    agenda(janela) {
+      // Na demonstração, "hoje" é o dia da conversa da Juliana (assim a semana aberta sempre tem conversas).
+      const de = typeof janela === 'object' ? janela.de : segundaDe(janela ?? d1)
+      const n = typeof janela === 'object' ? janela.dias : 7
       const ag: AgendaRep = {
+        hoje: d1, agora: instante(d1, '08:00'),
         horarios, sala_video: sala, capacidade: 3, disponivel_ate: disponivelAte && new Date(disponivelAte) > new Date() ? disponivelAte : null, tem_whatsapp: true,
-        semana: { de: seg, ate: somar(seg, 6), dias: Array.from({ length: 7 }, (_, i) => diaDaSemana(somar(seg, i))) },
+        semana: { de, ate: somar(de, n - 1), dias: Array.from({ length: n }, (_, i) => diaDaSemana(somar(de, i))) },
         proximas: [...conversas].sort((a, b) => a.inicio.localeCompare(b.inicio)), travas: [...travas],
       }
       return ok(ag)

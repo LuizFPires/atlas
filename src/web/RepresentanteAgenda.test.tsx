@@ -1,34 +1,95 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
 import { TemaProvider } from '../tema/tema'
 import { Representante } from './Representante'
 import { criarRepresentanteFixture } from './representante-fixture'
+import { pedidosDeTrava } from './RepresentanteAgendaGrade'
+import type { DiaAgenda } from './representante-agenda'
 
-// M92 (telas r1, r2 e r3 aprovadas pelo Luiz em 04/12/2026): a agenda do representante e a conversa marcada.
-describe('agenda do representante', () => {
+// M92 (telas aprovadas pelo Luiz) e a agenda em grade (13/12/2026, proposta 1: como o Google Agenda, com Dia, Semana e Mês,
+// e travar tocando ou arrastando nos horários).
+const entrar = async (api = criarRepresentanteFixture()) => {
+  render(<TemaProvider><Representante api={api} /></TemaProvider>)
+  await userEvent.type(await screen.findByLabelText('Seu e-mail'), 'marina@exemplo.com.br')
+  await userEvent.type(screen.getByLabelText('Senha'), 'senha-de-teste')
+  await userEvent.click(screen.getByRole('button', { name: /^Entrar/ }))
+  await screen.findByRole('heading', { name: /Olá, Marina/ })
+  await userEvent.click(screen.getByRole('link', { name: 'Agenda' }))
+  await screen.findByRole('grid', { name: 'Horários' })
+  return api
+}
+const juliana = () => screen.getByRole('button', { name: /Juliana \+1/ })
+
+describe('agenda em grade', () => {
   beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
-  const entrar = async (api = criarRepresentanteFixture()) => {
-    render(<TemaProvider><Representante api={api} /></TemaProvider>)
-    await userEvent.type(await screen.findByLabelText('Seu e-mail'), 'marina@exemplo.com.br')
-    await userEvent.type(screen.getByLabelText('Senha'), 'senha-de-teste')
-    await userEvent.click(screen.getByRole('button', { name: /^Entrar/ }))
-    await screen.findByRole('heading', { name: /Olá, Marina/ })
-    await userEvent.click(screen.getByRole('link', { name: 'Agenda' }))
-    await screen.findByRole('heading', { name: 'A sua agenda de conversas' })
-    return api
-  }
 
-  it('mostra "Estou disponível agora", as próximas conversas, a semana com a legenda e os dois botões', async () => {
+  it('abre na semana: dias nas colunas, horas nas linhas, conversa em verde com quantas pessoas; legenda e botões', async () => {
     await entrar()
+    expect(screen.getByRole('heading', { name: 'Agenda' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Semana', pressed: true })).toBeInTheDocument()
+    expect(juliana()).toHaveTextContent('15h00 · Juliana +12 de 3')
+    expect(screen.getByText('Conversa marcada (até 3 pessoas)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Travado: .* 16h00\. Destravar/ })).toBeInTheDocument()
+    for (const n of ['Hoje', 'Anterior', 'Próximo', 'Meus horários']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Estou disponível agora' })).toHaveAttribute('aria-checked', 'false')
-    const proximas = screen.getByRole('region', { name: 'Próximas conversas' })
-    expect(within(proximas).getByRole('button', { name: /Juliana Reis/ })).toBeInTheDocument()
-    const semana = screen.getByRole('region', { name: 'Esta semana' })
-    expect(within(semana).getByText(/Juliana/, { selector: '.ag-slot--marcada' })).toBeInTheDocument()
-    expect(within(semana).getByText(/Verde: conversa marcada/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Travar horário ou dia' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Meus horários' })).toBeInTheDocument()
-    expect(screen.getByText(/Hoje: segunda a sexta, das 9h00 às 17h00/)).toBeInTheDocument()
+  })
+
+  it('Dia mostra um dia só, com a faixa dos dias da semana; tocar num dia da faixa troca o dia', async () => {
+    await entrar()
+    await userEvent.click(screen.getByRole('button', { name: 'Dia' }))
+    const grade = await screen.findByRole('grid', { name: 'Horários' })
+    expect(within(grade).getByRole('button', { name: /Juliana \+1/ })).toBeInTheDocument()
+    const faixa = screen.getByRole('group', { name: 'Dias da semana' })
+    const outro = within(faixa).getAllByRole('button', { pressed: false })[0]
+    await userEvent.click(outro)
+    expect(outro).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('Mês mostra o calendário; tocar num dia com conversa abre aquele dia', async () => {
+    await entrar()
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+    const [dia] = await screen.findAllByRole('button', { name: /, 1 conversa$/ })
+    await userEvent.click(dia)
+    expect(screen.getByRole('button', { name: 'Dia', pressed: true })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Juliana \+1/ })).toBeInTheDocument()
+  })
+
+  it('modo travar: toca em dois horários seguidos e trava; vira um pedido só, das… às…', async () => {
+    const api = await entrar()
+    const travar = vi.spyOn(api, 'travar')
+    await userEvent.click(screen.getByRole('button', { name: 'Travar', pressed: false }))
+    expect(screen.getByRole('note')).toHaveTextContent('Modo travar.')
+    const livres = screen.getAllByRole('button', { name: /^Travar .* 9h00$/ })
+    const dia = livres[0].getAttribute('aria-label')!.replace(' 9h00', '')
+    fireEvent.pointerDown(livres[0])
+    fireEvent.pointerDown(screen.getByRole('button', { name: `${dia} 10h00` }))
+    expect(screen.getByRole('region', { name: 'Horários escolhidos para travar' })).toHaveTextContent('2 horários escolhidos')
+    await userEvent.click(within(screen.getByRole('region', { name: 'Horários escolhidos para travar' })).getByRole('button', { name: 'Travar' }))
+    expect(travar).toHaveBeenCalledWith(expect.objectContaining({ das: '09:00', ate_hora: '11:00' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Travado. Esses 2 horários não aparecem mais no site.')
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('modo travar: tocar no dia, no topo, escolhe o dia inteiro (sem conversa: trava o dia todo)', async () => {
+    const api = await entrar()
+    const travar = vi.spyOn(api, 'travar')
+    await userEvent.click(screen.getByRole('button', { name: 'Travar horários' }))
+    const dias = screen.getAllByRole('button', { name: /^Escolher o dia inteiro/ })
+    const semConversa = dias[dias.length - 1]
+    await userEvent.click(semConversa)
+    await userEvent.click(within(screen.getByRole('region', { name: 'Horários escolhidos para travar' })).getByRole('button', { name: 'Travar' }))
+    expect(travar).toHaveBeenCalledWith({ de: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
+  })
+
+  it('travado: tocar fora do modo travar pergunta se quer destravar', async () => {
+    const api = await entrar()
+    const destravar = vi.spyOn(api, 'destravar')
+    await userEvent.click(screen.getByRole('button', { name: /Travado: .* Destravar/ }))
+    const c = screen.getByRole('alertdialog', { name: 'Destravar?' })
+    await userEvent.click(within(c).getByRole('button', { name: 'Sim, destravar' }))
+    expect(destravar).toHaveBeenCalledWith('t-0')
+    expect(await screen.findByRole('status')).toHaveTextContent('Destravado.')
   })
 
   it('ligar "Estou disponível agora" mostra até que horas fica ligado; desligar volta', async () => {
@@ -49,46 +110,13 @@ describe('agenda do representante', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sáb', pressed: false }))
     await userEvent.selectOptions(screen.getByLabelText('Começo'), '13:00')
     await userEvent.click(screen.getByRole('button', { name: 'Salvar meus horários' }))
-    await screen.findByRole('heading', { name: 'A sua agenda de conversas' })
-    expect(screen.getByText(/Hoje: segunda a quinta e sábado, das 13h00 às 17h00/)).toBeInTheDocument()
-  })
-
-  it('travar vários dias com conversa marcada: pede para decidir; "Passar para outro representante" trava e conta', async () => {
-    await entrar()
-    await userEvent.click(screen.getByRole('button', { name: 'Travar horário ou dia' }))
-    await screen.findByRole('heading', { name: 'Travar a agenda' })
-    await userEvent.click(screen.getByRole('radio', { name: /Vários dias seguidos/ }))
-    const hoje = new Date()
-    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    await userEvent.type(screen.getByLabelText('Do dia'), iso(hoje))
-    await userEvent.type(screen.getByLabelText('Até o dia'), iso(new Date(hoje.getTime() + 20 * 86_400_000)))
-    await userEvent.click(screen.getByRole('button', { name: /^Travar/ }))
-    const aviso = await screen.findByRole('group', { name: /conversas? marcadas? nesses dias/ })
-    expect(within(aviso).getByText(/Juliana Reis/)).toBeInTheDocument()
-    await userEvent.click(within(aviso).getByRole('radio', { name: /Passar para outro representante/ }))
-    await userEvent.click(screen.getByRole('button', { name: /^Travar/ }))
-    expect(await screen.findByRole('status')).toHaveTextContent(/Travado\..*(passou|passaram) para outro representante/)
-  })
-
-  it('travar um horário de um dia e destravar', async () => {
-    await entrar()
-    await userEvent.click(screen.getByRole('button', { name: 'Travar horário ou dia' }))
-    await userEvent.click(await screen.findByRole('radio', { name: /Um horário/ }))
-    const amanha = new Date(Date.now() + 25 * 86_400_000) // longe das conversas de exemplo (senão pede para decidir)
-    const iso = `${amanha.getFullYear()}-${String(amanha.getMonth() + 1).padStart(2, '0')}-${String(amanha.getDate()).padStart(2, '0')}`
-    await userEvent.type(screen.getByLabelText('Dia'), iso)
-    await userEvent.selectOptions(screen.getByLabelText('Das'), '14:00')
-    await userEvent.selectOptions(screen.getByLabelText('Até'), '16:00')
-    await userEvent.click(screen.getByRole('button', { name: /^Travar/ }))
-    await screen.findByRole('heading', { name: 'A sua agenda de conversas' })
-    const travas = screen.getByRole('region', { name: 'Horários travados' })
-    await userEvent.click(within(travas).getAllByRole('button', { name: /Destravar/ }).at(-1)!)
-    expect(await screen.findByRole('status')).toHaveTextContent('Destravado.')
+    await screen.findByRole('grid', { name: 'Horários' })
+    expect(screen.getByText(/Você atende segunda a quinta e sábado, das 13h00 às 17h00/)).toBeInTheDocument()
   })
 
   it('a conversa marcada: resumo, WhatsApp com a mensagem pronta, link de venda, aviso da carteira, Propostas e "Não consigo atender"', async () => {
     await entrar()
-    await userEvent.click(within(screen.getByRole('region', { name: 'Próximas conversas' })).getByRole('button', { name: /Juliana Reis/ }))
+    await userEvent.click(juliana())
     await screen.findByRole('heading', { name: 'Juliana Reis' })
     expect(screen.getByText(/Resumo que a Juliana passou/)).toBeInTheDocument()
     expect(screen.getByText('loja de roupas')).toBeInTheDocument()
@@ -105,7 +133,7 @@ describe('agenda do representante', () => {
 
   it('"Trocar o horário": escolhe um horário livre e a conversa muda', async () => {
     await entrar()
-    await userEvent.click(within(screen.getByRole('region', { name: 'Próximas conversas' })).getByRole('button', { name: /Juliana Reis/ }))
+    await userEvent.click(juliana())
     await userEvent.click(await screen.findByRole('button', { name: 'Trocar o horário' }))
     const lista = await screen.findByRole('group', { name: 'Escolha o novo horário' })
     const primeiro = within(lista).getAllByRole('button')[0]
@@ -115,7 +143,25 @@ describe('agenda do representante', () => {
   })
 })
 
-// Luiz, 13/12/2026: até 3 pessoas por horário, juntas numa chamada de vídeo do representante.
+describe('agenda: transformar os horários escolhidos em pedidos de trava', () => {
+  const it_ = (hora: string, tipo: 'livre' | 'marcada' | 'travado' = 'livre') => ({ inicio: `x-${hora}`, hora, tipo })
+  const dia = (d: string, itens: ReturnType<typeof it_>[]): DiaAgenda => ({ dia: d, semana_dia: 'Seg', atende: true, dia_inteiro_travado: false, itens })
+  it('trechos seguidos viram um pedido; horas separadas viram pedidos separados', () => {
+    const d = dia('2026-12-16', ['9h00', '10h00', '11h00', '12h00', '13h00'].map((h) => it_(h)))
+    expect(pedidosDeTrava([d], new Set(['x-9h00', 'x-10h00', 'x-12h00']))).toEqual([{ de: '2026-12-16', das: '09:00', ate_hora: '11:00' }, { de: '2026-12-16', das: '12:00', ate_hora: '13:00' }])
+  })
+  it('todos os livres de dias seguidos sem conversa viram "de … até …"; dia com conversa vira trechos (a conversa fica)', () => {
+    const d1 = dia('2026-12-21', [it_('9h00'), it_('10h00')])
+    const d2 = dia('2026-12-22', [it_('9h00').inicio === 'x' ? it_('9h00') : { ...it_('9h00'), inicio: 'y-9h00' }, { ...it_('10h00'), inicio: 'y-10h00' }])
+    const d3 = dia('2026-12-23', [{ ...it_('9h00'), inicio: 'z-9h00' }, { ...it_('10h00', 'marcada'), inicio: 'z-10h00' }, { ...it_('11h00'), inicio: 'z-11h00' }])
+    expect(pedidosDeTrava([d1, d2, d3], new Set(['x-9h00', 'x-10h00', 'y-9h00', 'y-10h00', 'z-9h00', 'z-11h00']))).toEqual([
+      { de: '2026-12-21', ate: '2026-12-22' },
+      { de: '2026-12-23', das: '09:00', ate_hora: '10:00' },
+      { de: '2026-12-23', das: '11:00', ate_hora: '12:00' },
+    ])
+  })
+})
+
 describe('agenda: sala de vídeo e até 3 pessoas por horário', () => {
   beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
   const entrar = async () => {
@@ -125,7 +171,7 @@ describe('agenda: sala de vídeo e até 3 pessoas por horário', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Entrar/ }))
     await screen.findByRole('heading', { name: /Olá, Marina/ })
     await userEvent.click(screen.getByRole('link', { name: 'Agenda' }))
-    await screen.findByRole('heading', { name: 'A sua agenda de conversas' })
+    await screen.findByRole('grid', { name: 'Horários' })
   }
   it('sem sala salva: aviso em destaque; salvando em "Meus horários", o aviso some', async () => {
     await entrar()
@@ -135,18 +181,39 @@ describe('agenda: sala de vídeo e até 3 pessoas por horário', () => {
     await screen.findByRole('heading', { name: 'Meus horários' })
     await userEvent.type(screen.getByLabelText('Link da sua sala de vídeo'), 'https://meet.google.com/abc-defg-hij')
     await userEvent.click(screen.getByRole('button', { name: 'Salvar meus horários' }))
-    await screen.findByRole('heading', { name: 'A sua agenda de conversas' })
+    await screen.findByRole('grid', { name: 'Horários' })
     expect(screen.queryByRole('region', { name: 'Falta a sua sala de vídeo' })).toBeNull()
   })
-  it('o horário com 2 pessoas mostra "Juliana +1 (2 de 3)"', async () => {
+  it('o horário com 2 pessoas mostra "Juliana +1" e "2 de 3"', async () => {
     await entrar()
-    expect(within(screen.getByRole('region', { name: 'Esta semana' })).getByText('15h00 · Juliana +1 (2 de 3)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Juliana \+1/ })).toHaveTextContent('15h00 · Juliana +12 de 3')
   })
   it('a conversa mostra quem mais está no horário e o botão de entrar na sala', async () => {
     await entrar()
-    await userEvent.click(within(screen.getByRole('region', { name: 'Próximas conversas' })).getByRole('button', { name: /Juliana Reis/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Juliana \+1/ }))
     const juntos = await screen.findByRole('region', { name: 'Também nesta chamada' })
     expect(juntos).toHaveTextContent('Renata Lopes')
     expect(screen.getByText(/Até 3 pessoas na mesma chamada de vídeo/)).toBeInTheDocument()
+  })
+})
+
+// Luiz, 13/12/2026: "o menu da esquerda precisa ser colapsável (igual do admin é)".
+describe('menu do representante recolhível', () => {
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
+  it('recolhe só com ícones (o nome fica no aria-label), lembra a escolha e abre de novo', async () => {
+    render(<TemaProvider><Representante api={criarRepresentanteFixture()} /></TemaProvider>)
+    await userEvent.type(await screen.findByLabelText('Seu e-mail'), 'marina@exemplo.com.br')
+    await userEvent.type(screen.getByLabelText('Senha'), 'senha-de-teste')
+    await userEvent.click(screen.getByRole('button', { name: /^Entrar/ }))
+    await screen.findByRole('heading', { name: /Olá, Marina/ })
+    const menu = screen.getByRole('navigation', { name: 'Menu do representante' })
+    expect(within(menu).getByText('Agenda')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Recolher o menu' }))
+    expect(within(menu).queryByText('Agenda')).toBeNull()
+    expect(within(menu).getByRole('link', { name: 'Agenda' })).toBeInTheDocument()
+    expect(localStorage.getItem('atlas.representante.menu-recolhido')).toBe('1')
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir o menu' }))
+    expect(within(menu).getByText('Agenda')).toBeInTheDocument()
+    expect(localStorage.getItem('atlas.representante.menu-recolhido')).toBe('0')
   })
 })

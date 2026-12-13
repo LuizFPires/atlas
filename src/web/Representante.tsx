@@ -69,6 +69,11 @@ export function Representante({ api }: { api: RepresentanteApi }) {
 }
 
 const Marca = () => <div className="ad-marca"><Monograma fundo="escuro" largura={40} altura={22} /><NomeAtlas fundo="escuro" largura={96} altura={14} /></div>
+// Luiz, 13/12/2026: o menu recolhe como o do admin (só os ícones). O representante começa com o menu aberto (nomes à vista);
+// a escolha fica guardada neste aparelho.
+const CHAVE_MENU = 'atlas.representante.menu-recolhido'
+const lerRecolhido = () => { try { return localStorage.getItem(CHAVE_MENU) === '1' } catch { return false } }
+const guardarRecolhido = (v: boolean) => { try { localStorage.setItem(CHAVE_MENU, v ? '1' : '0') } catch { /* vale só nesta carga */ } }
 
 function Entrada({ api, aviso, info: infoInicial, onEntrou }: { api: RepresentanteApi; aviso: string; info: string; onEntrou: (nome: string, situacao: SituacaoRep) => void }) {
   const [email, setEmail] = useState('')
@@ -159,19 +164,27 @@ function Painel({ api, nome, situacao, onSair }: { api: RepresentanteApi; nome: 
     return () => { vivo = false }
   }, [api])
   const primeiroNome = nome.trim().split(/\s+/)[0]
+  const [recolhido, setRecolhido] = useState(lerRecolhido)
+  const alternarMenu = () => { const novo = !recolhido; setRecolhido(novo); guardarRecolhido(novo) }
   return (
     <div className="ad rp">
-      <aside className="ad-lateral">
-        <Marca />
-        <span className="ad-rotulo-lime">REPRESENTANTE</span>
+      <aside className={`ad-lateral ${recolhido ? 'ad-lateral--recolhida' : ''}`}>
+        {recolhido ? <div className="ad-marca"><Monograma fundo="escuro" largura={40} altura={22} /></div> : <Marca />}
+        {!recolhido && <span className="ad-rotulo-lime">REPRESENTANTE</span>}
         <nav aria-label="Menu do representante">
           {MENU.map((m) => (
-            <a key={m.id} href={`#/${m.id}`} className={`ad-item ${aba === m.id ? 'ad-item--ativo' : ''}`} aria-current={aba === m.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setAba(m.id) }}>
-              <Icone nome={m.icone} tamanho={20} /><span>{m.nome}</span>
+            <a key={m.id} href={`#/${m.id}`} title={m.nome} aria-label={m.nome} className={`ad-item ${aba === m.id ? 'ad-item--ativo' : ''}`} aria-current={aba === m.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); setAba(m.id) }}>
+              <Icone nome={m.icone} tamanho={20} />{!recolhido && <span>{m.nome}</span>}
             </a>
           ))}
         </nav>
-        <div className="ad-eu"><span>{nome}</span><button type="button" className="ad-link" onClick={onSair}>Sair</button></div>
+        <div className="ad-eu">
+          <button type="button" className="ad-recolher" aria-expanded={!recolhido} aria-label={recolhido ? 'Abrir o menu' : 'Recolher o menu'} title={recolhido ? 'Abrir o menu' : 'Recolher o menu'} onClick={alternarMenu}>
+            <Icone nome="chevron" tamanho={18} />
+          </button>
+          {!recolhido && <span>{nome}</span>}
+          <button type="button" className="ad-link" aria-label="Sair" title="Sair" onClick={onSair}>{recolhido ? <Icone nome="x" tamanho={18} /> : 'Sair'}</button>
+        </div>
       </aside>
       <main className="ad-main">
         {situacao === 'suspenso' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">Você está suspenso: o seu link não recebe vendas novas por enquanto. A sua carteira e os seus recebimentos continuam valendo.</p>}

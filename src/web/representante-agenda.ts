@@ -1,12 +1,12 @@
 // M92 — Agenda do representante: os tipos que o servidor devolve e as contas simples da tela.
 export interface HorariosRep { dias: number[]; inicio: string; fim: string }
 export type TipoItemAgenda = 'livre' | 'marcada' | 'travado' | 'passou'
-export interface ItemAgenda { inicio: string; hora: string; tipo: TipoItemAgenda; nome?: string; conversa_id?: string; pessoas?: number; vagas?: number }
+export interface ItemAgenda { inicio: string; hora: string; tipo: TipoItemAgenda; nome?: string; conversa_id?: string; pessoas?: number; vagas?: number; trava_id?: string }
 export interface DiaAgenda { dia: string; semana_dia: string; atende: boolean; dia_inteiro_travado: boolean; itens: ItemAgenda[] }
 export interface ResumoConversa { negocio?: string; quer?: string; hoje?: string; quem_usa?: string; nao_pode_faltar?: string }
 export interface ConversaRep { id: string; inicio: string; dia: string; hora: string; semana_dia: string; nome: string; email: string; whatsapp: string; cidade: string | null; uf: string | null; resumo: ResumoConversa | null; negocio_id: string | null }
 export interface TravaRep { id: string; inicio: string; fim: string; de: string; ate: string; das: string; ate_hora: string }
-export interface AgendaRep { horarios: HorariosRep; sala_video?: string | null; capacidade?: number; disponivel_ate: string | null; tem_whatsapp: boolean; semana: { de: string; ate: string; dias: DiaAgenda[] }; proximas: ConversaRep[]; travas: TravaRep[] }
+export interface AgendaRep { hoje?: string; agora?: string; horarios: HorariosRep; sala_video?: string | null; capacidade?: number; disponivel_ate: string | null; tem_whatsapp: boolean; semana: { de: string; ate: string; dias: DiaAgenda[] }; proximas: ConversaRep[]; travas: TravaRep[] }
 export interface DetalheConversa { conversa: ConversaRep; no_mesmo_horario?: ConversaRep[]; sala_video?: string | null; link_venda: string; mensagem_whatsapp: string; mensagem_link: string }
 export interface HorarioLivre { inicio: string; dia: string; semana_dia: string; hora: string }
 export interface PedidoTrava { de: string; ate?: string; das?: string; ate_hora?: string; conflitos?: 'manter' | 'passar' }
@@ -38,3 +38,13 @@ export function linkWhatsapp(numero: string, texto: string): string {
 
 /** "22/12" a partir de "2026-12-22". */
 export const diaMes = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`
+
+/** O que a agenda em grade pede: um dia, a semana ou o mês (até 42 dias a partir de "de"). */
+export interface JanelaAgenda { de: string; dias: number }
+const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+export const mesLongo = (dia: string) => MESES_LONGOS[Number(dia.slice(5, 7)) - 1]
+export const somarDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+export const diaDaSemana = (dia: string) => new Date(`${dia}T12:00:00Z`).getUTCDay()
+export const segundaDe = (dia: string) => somarDias(dia, -((diaDaSemana(dia) + 6) % 7))
+/** "9h00" → "09:00". */
+export const horaParaHHMM = (h: string) => { const [a, b] = h.split('h'); return `${a.padStart(2, '0')}:${(b || '00').padStart(2, '0')}` }
