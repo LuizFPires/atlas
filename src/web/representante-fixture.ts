@@ -1,5 +1,6 @@
 // M91 — Painel do representante em modo demonstração (?fixture) e nos testes: nenhum servidor, os mesmos números do protótipo.
 import type { MeuCliente, MeuMes, RepresentanteApi, SituacaoRep, MetasRep } from './representante-api'
+import type { ModeloMensagem } from './representante-modelos'
 import { agendaFixture } from './representante-agenda-fixture'
 import { PASSO_POSICAO, type Atividade, type Contato, type Negocio } from './representante-crm'
 
@@ -9,6 +10,7 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
   const ok = <T extends object>(v: T) => Promise.resolve({ ok: true as const, ...v })
   const haDias = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
   let metas: MetasRep = { receita: 35000, clientes: 6, reunioes: null }
+  let modelos: ModeloMensagem[] | null = null
   const clientes: MeuCliente[] = [
     { nome: 'Padaria Trigo de Ouro', email: 'trigo@exemplo.com.br', cidade: 'Contagem', uf: 'MG', plano: 'team', ciclo: 'mensal', situacao: 'em_dia', pagou_mes: 297, rende_mes: 71.29, desde: haDias(120), ultimo_uso: haDias(0.1), obras: 2, uso: 'muito_ativo' },
     { nome: 'Clínica Sorriso Certo', email: 'sorriso@exemplo.com.br', cidade: 'Belo Horizonte', uf: 'MG', plano: 'master', ciclo: 'anual', situacao: 'em_dia', pagou_mes: 3811.2, rende_mes: 914.77, desde: haDias(60), ultimo_uso: haDias(3), obras: 1, uso: 'ativo' },
@@ -118,8 +120,10 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
       recebimentos,
       faixas: [{ piso: 0, faixa: 20 }, { piso: 75_000, faixa: 22.5 }, { piso: 120_000, faixa: 25 }, { piso: 150_000, faixa: 27.5 }, { piso: 170_000, faixa: 30 }, { piso: 210_000, faixa: 32.5 }],
       metas,
+      modelos,
     }),
     salvarMetas(m) { metas = { ...m }; return ok({ metas }) },
+    salvarModelos(m) { modelos = m.map((x, i) => ({ ...x, id: x.id || `m-${i}` })); return ok({ modelos }) },
     sair() { dentro = false },
   }
 }

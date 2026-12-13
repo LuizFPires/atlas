@@ -22,9 +22,10 @@ export interface MeuCliente {
   /** Carteira (13/12/2026): desde quando é cliente, o último sinal das obras, quantas obras e o nível de uso do Atlas. Ausentes = servidor antigo. */
   desde?: string | null; ultimo_uso?: string | null; obras?: number; uso?: NivelDeUso
 }
+import type { ModeloMensagem } from './representante-modelos'
 export interface MetasRep { receita: number | null; clientes: number | null; reunioes: number | null }
 export interface MeuMes { mes: string; faturou: number; liquido: number; faixa: number; valor: number; fechado: boolean }
-export interface PainelDoRepresentante { representante: MeuResumo; clientes: MeuCliente[]; recebimentos: MeuMes[]; faixas?: Array<{ piso: number; faixa: number }>; metas?: MetasRep }
+export interface PainelDoRepresentante { representante: MeuResumo; clientes: MeuCliente[]; recebimentos: MeuMes[]; faixas?: Array<{ piso: number; faixa: number }>; metas?: MetasRep; modelos?: ModeloMensagem[] | null }
 
 export interface RepresentanteApi {
   logado(): boolean
@@ -36,6 +37,8 @@ export interface RepresentanteApi {
   painel(): Promise<Resp<PainelDoRepresentante>>
   /** Metas do mês (13/12/2026). Vazio apaga aquela meta. */
   salvarMetas(m: MetasRep): Promise<Resp<{ metas: MetasRep }>>
+  /** Modelos de mensagem (13/12/2026): a lista toda de uma vez. */
+  salvarModelos(m: ModeloMensagem[]): Promise<Resp<{ modelos: ModeloMensagem[] }>>
   // ── CRM (M91 parte 2): contatos, quadro de negócios e histórico. Tudo só de quem está logado. ──
   crm(): Promise<Resp<{ contatos: Contato[]; negocios: Negocio[] }>>
   salvarContato(c: DadosContato): Promise<Resp<{ contato: Contato }>>
@@ -145,11 +148,12 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
     },
     eu: () => servidor<{ nome: string; email: string; situacao: SituacaoRep }>('/representante/eu'),
     salvarMetas: (m) => servidor<{ metas: MetasRep }>('/representante/metas', m),
+    salvarModelos: (modelos) => servidor<{ modelos: ModeloMensagem[] }>('/representante/modelos', { modelos }),
     async painel() {
       const r = await servidor<Partial<PainelDoRepresentante>>('/representante/painel')
       if (!r.ok) return r
       if (!r.representante || !Array.isArray(r.clientes) || !Array.isArray(r.recebimentos)) return { ok: false, mensagem: 'O seu painel ainda está sendo ligado no servidor. Tente de novo em alguns minutos.' }
-      return { ok: true, representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos, faixas: r.faixas, metas: r.metas }
+      return { ok: true, representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos, faixas: r.faixas, metas: r.metas, modelos: r.modelos }
     },
     async crm() {
       const r = await servidor<{ contatos?: Contato[]; negocios?: Negocio[] }>('/representante/crm')

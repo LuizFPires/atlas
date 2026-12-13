@@ -1,6 +1,8 @@
 // Carteira do representante (Luiz, 13/12/2026): Contatos e Clientes num menu só, com as abas Leads e Clientes, para
 // acompanhar cada um de perto — reunião marcada, último contato, quanto o cliente usa o Atlas — e agir na hora
 // (WhatsApp, e-mail, ligar, parabenizar quem usa muito, oferecer ajuda a quem parou). Ideias da referência de CRM do Luiz.
+import { MandarMensagem, ModelosDeMensagem, type Destinatario } from './RepresentanteModelos'
+import { MODELOS_PRONTOS, type ModeloMensagem } from './representante-modelos'
 import { useEffect, useMemo, useState } from 'react'
 import { Icone, type NomeIcone } from '../ui/Icone'
 import type { ConversaRep } from './representante-agenda'
@@ -76,6 +78,9 @@ export function Carteira({ api, p, podeMexer }: { api: RepresentanteApi; p: Pain
   const [aberto, setAberto] = useState<string | null>(null)
   const [criando, setCriando] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [modelos, setModelos] = useState<readonly ModeloMensagem[]>(() => p?.modelos ?? MODELOS_PRONTOS)
+  const [mensagem, setMensagem] = useState<Destinatario | null>(null)
+  const [editandoModelos, setEditandoModelos] = useState(false)
   useEffect(() => {
     let vivo = true
     api.agenda().then((r) => { if (vivo && r.ok) setReunioes(r.proximas) })
@@ -104,8 +109,11 @@ export function Carteira({ api, p, podeMexer }: { api: RepresentanteApi; p: Pain
           <button type="button" aria-pressed={jeito === 'lista'} aria-label="Lista" title="Lista" onClick={() => mudarJeito('lista')}><Icone nome="lista" tamanho={16} /></button>
           <button type="button" aria-pressed={jeito === 'cartoes'} aria-label="Cartões" title="Cartões" onClick={() => mudarJeito('cartoes')}><Icone nome="grade" tamanho={16} /></button>
         </div>
+        {podeMexer && <button type="button" className="ad-botao" onClick={() => setEditandoModelos(true)}><Icone nome="email" tamanho={16} />Modelos de mensagem</button>}
         {podeMexer && aba === 'leads' && <button type="button" className="ad-botao ad-botao--lime" onClick={() => { setCriando(true); setAviso('') }}><Icone nome="mais" tamanho={16} />Novo lead</button>}
       </div>
+      {mensagem && <MandarMensagem para={mensagem} modelos={modelos} meuNome={p?.representante.nome ?? ''} meuLink={p?.representante.link ?? ''} onFechar={() => setMensagem(null)} />}
+      {editandoModelos && <ModelosDeMensagem api={api} modelos={modelos} onFechar={() => setEditandoModelos(false)} onSalvo={(m) => { setModelos(m); setEditandoModelos(false); setAviso('Modelos salvos.') }} />}
       <div className="cr-abas" role="tablist" aria-label="Carteira">
         <button type="button" role="tab" aria-selected={aba === 'leads'} onClick={() => setAba('leads')}>Leads<b>{leads.length}</b></button>
         <button type="button" role="tab" aria-selected={aba === 'clientes'} onClick={() => setAba('clientes')}>Clientes<b>{clientes.length}</b></button>
@@ -144,6 +152,7 @@ export function Carteira({ api, p, podeMexer }: { api: RepresentanteApi; p: Pain
                   <span className={l.diasSemContato >= 7 ? 'cr-alerta' : 'ad-mute2'}>{c.ultimo_contato ? haQuanto(c.ultimo_contato) : `sem registro (${haQuanto(c.criado_em)})`}</span>
                   <span className={l.retornoVencido ? 'cr-alerta' : 'ad-mute2'}>{l.negocio?.prazo ? `${l.retornoVencido ? 'venceu ' : ''}${l.negocio.prazo.split('-').reverse().slice(0, 2).join('/')}` : '—'}</span>
                   <span className="cr-acoes">
+                    {podeMexer && <button type="button" className="cr-acao" aria-label={`Mensagem pronta para ${c.nome}`} title={`Mensagem pronta para ${c.nome}`} onClick={() => setMensagem({ nome: c.nome, empresa: c.empresa, telefone: c.telefone, email: c.email })}><Icone nome="lista" tamanho={16} /></button>}
                     <Acao href={zap} icone="whatsapp" rotulo={`WhatsApp para ${c.nome}`} />
                     <Acao href={c.email ? email(c.email, 'Atlas', `Oi, ${primeiro(c.nome)}! Tudo bem?`) : null} icone="email" rotulo={`E-mail para ${c.nome}`} />
                     <Acao href={c.telefone ? `tel:${c.telefone.replace(/[^\d+]/g, '')}` : null} icone="telefone" rotulo={`Ligar para ${c.nome}`} />
@@ -189,6 +198,7 @@ export function Carteira({ api, p, podeMexer }: { api: RepresentanteApi; p: Pain
                     {c.situacao !== 'cancelada' && (uso === 'muito_ativo' || uso === 'ativo'
                       ? <Acao href={destino} icone="estrela" rotulo={`Parabenizar ${c.nome}`} texto="Parabenizar" />
                       : <Acao href={destino} icone="atendente" rotulo={`Oferecer ajuda a ${c.nome}`} texto="Oferecer ajuda" tom="aviso" />)}
+                    {podeMexer && <button type="button" className="cr-acao" aria-label={`Mensagem pronta para ${c.nome}`} title={`Mensagem pronta para ${c.nome}`} onClick={() => setMensagem({ nome: c.nome, empresa: null, telefone: tel, email: c.email })}><Icone nome="lista" tamanho={16} /></button>}
                     <Acao href={whatsapp(tel, `Oi, ${primeiro(c.nome)}! Tudo bem?`)} icone="whatsapp" rotulo={`WhatsApp para ${c.nome}`} />
                     <Acao href={email(c.email, 'Atlas', `Oi, ${primeiro(c.nome)}! Tudo bem?`)} icone="email" rotulo={`E-mail para ${c.nome}`} />
                   </span>

@@ -702,3 +702,15 @@ button.cr-pessoa:hover b { color: var(--lime-txt); }
 .rc-sw--faixa { background: color-mix(in srgb, var(--lime) 18%, transparent); border-radius: 3px; }
 .rc-sw--fech { background-image: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 7px); background-size: 100% 3px; }
 .rc-sw--meta { background-image: repeating-linear-gradient(90deg, #b48cff 0 6px, transparent 6px 10px); background-size: 100% 2px; }
+/* Modelos de mensagem (Luiz, 13/12/2026, 14h22). */
+button.cr-acao { background: transparent; cursor: pointer; font: inherit; }
+.md-texto-caixa { position: relative; display: block; }
+.md-texto-caixa textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.5; padding: 10px 44px 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; resize: vertical; }
+.md-mic { position: absolute; right: 6px; top: 6px; }
+.md-mandar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.md-mandar .ad-botao { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.md-campos { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--mute); }
+.md-campos code { color: var(--lime-txt); font-size: 12px; }
+.md-modelo { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.md-modelo-topo { display: flex; gap: 8px; align-items: flex-end; }
+.md-modelo-topo .ad-campo { flex: 1; }

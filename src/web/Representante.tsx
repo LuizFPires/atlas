@@ -155,7 +155,7 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
     let vivo = true
     api.painel().then((r) => {
       if (!vivo) return
-      if (r.ok) setP({ representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos, faixas: r.faixas, metas: r.metas }); else setErro(r.mensagem)
+      if (r.ok) setP({ representante: r.representante, clientes: r.clientes, recebimentos: r.recebimentos, faixas: r.faixas, metas: r.metas, modelos: r.modelos }); else setErro(r.mensagem)
     })
     return () => { vivo = false }
   }, [api])
