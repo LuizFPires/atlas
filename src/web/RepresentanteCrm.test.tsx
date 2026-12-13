@@ -22,6 +22,14 @@ describe('CRM do representante', () => {
 
   describe('Novos clientes (o quadro)', () => {
     const cartaoDe = async (col: string, nome: string) => within(await coluna(col)).findByRole('group', { name: nome })
+    // Luiz, 13/12/2026 (17h09): o título e o total de cada coluna ficam parados no alto ao rolar a página.
+    it('o título e o total de cada coluna ficam juntos no topo fixo da coluna', async () => {
+      await entrar('Funil de vendas')
+      const novo = await coluna('Novo')
+      const topo = novo.querySelector('.crm-coluna-topo')
+      expect(topo).not.toBeNull()
+      expect(topo).toHaveTextContent(/^Novo.*Total/)
+    })
     it('mostra as sete colunas com quantos e o total em reais de cada uma', async () => {
       await entrar('Funil de vendas')
       expect(await screen.findByRole('heading', { name: 'Funil de vendas' })).toBeInTheDocument()

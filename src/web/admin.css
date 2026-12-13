@@ -486,13 +486,16 @@ button.gr-livre:hover { background: color-mix(in srgb, var(--aviso) 10%, transpa
 
 /* Quadro sanfona (Luiz, 13/12/2026): no computador todas as colunas cabem; a do mouse abre, as outras viram tiras com o título em pé.
    A barra de rolar (fundo preto, barra cinza) só aparece quando as colunas com alfinete não cabem. No celular fica como antes. */
-.crm-quadro--sanfona { gap: 8px; overflow-x: hidden; scroll-snap-type: none; align-items: stretch; }
-.crm-quadro--sanfona .crm-coluna { transition: flex-basis 0.22s ease, width 0.22s ease; min-width: 0; overflow: hidden; align-content: start; }
+.crm-quadro--sanfona { gap: 8px; overflow-x: clip; scroll-snap-type: none; align-items: stretch; }
+.crm-quadro--sanfona .crm-coluna { transition: flex-basis 0.22s ease, width 0.22s ease; min-width: 0; overflow: clip; align-content: start; }
 .crm-quadro--rola { overflow-x: auto; scrollbar-color: #5a5f66 #000; scrollbar-width: thin; }
 .crm-quadro--rola::-webkit-scrollbar { height: 10px; }
 .crm-quadro--rola::-webkit-scrollbar-track { background: #000; border-radius: 6px; }
 .crm-quadro--rola::-webkit-scrollbar-thumb { background: #5a5f66; border-radius: 6px; }
 .crm-coluna-dentro { display: grid; gap: 8px; min-width: 0; }
+/* Luiz, 13/12/2026 (17h09): título e total da coluna ficam parados no alto ao rolar a página (o quadro corta com clip, não com hidden, para o sticky funcionar). */
+.crm-coluna-topo { position: sticky; top: 0; z-index: 3; display: grid; gap: 8px; min-width: 0; margin: -12px -12px 0; padding: 12px 12px 10px; background: var(--card); border-radius: 12px 12px 0 0; border-bottom: 1px solid var(--line); }
+.crm-coluna--alvo .crm-coluna-topo { background: var(--soft); }
 .crm-coluna-dentro[hidden] { display: none; }
 .crm-coluna--fina { padding: 10px 0; }
 .crm-tira { all: unset; box-sizing: border-box; width: 100%; min-height: 220px; display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; padding-top: 2px; }
@@ -560,11 +563,11 @@ button.gr-livre:hover { background: color-mix(in srgb, var(--aviso) 10%, transpa
 .cr-aviso--az { border-color: #6aa9ff; background: color-mix(in srgb, #6aa9ff 10%, transparent); }
 .cr-aviso--av { border-color: var(--aviso); background: color-mix(in srgb, var(--aviso) 10%, transparent); }
 .cr-lista { background: var(--card); border: 1px solid var(--card-b); border-radius: 14px; overflow: hidden; }
-.cr-linha { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 0.9fr) 130px; gap: 12px; align-items: center; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.cr-linha { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 0.9fr) 160px; gap: 12px; align-items: center; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 13px; }
 .cr-linha--cli { grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 0.8fr) 200px; }
 /* Luiz, 13/12/2026: títulos e dados alinhados — colunas de largura fixa (nada depende do conteúdo de cada linha). */
 .cr-linha > * { min-width: 0; justify-self: start; text-align: left; }
-.cr-linha > .cr-acoes { justify-self: end; }
+.cr-linha > .cr-acoes { justify-self: end; flex-wrap: nowrap; } /* Luiz, 13/12/2026 (17h10): os 4 ícones numa linha só; a linha fica mais baixa. */
 .cr-linha--cab { border-top: 0; background: color-mix(in srgb, var(--bg) 60%, var(--card)); font: 500 11px var(--font-mono, ui-monospace, monospace); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute2); }
 .cr-pessoa { all: unset; display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
 span.cr-pessoa { cursor: default; }
@@ -747,3 +750,34 @@ button.cr-acao { background: transparent; cursor: pointer; font: inherit; }
 .md-texto-caixa { position: relative; display: block; }
 .md-texto-caixa textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.5; padding: 10px 44px 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; resize: vertical; }
 .md-mic { position: absolute; right: 6px; top: 6px; }
+/* Luiz, 13/12/2026 (17h10): novo lead / editar contato numa gaveta lateral. */
+.cr-form-gaveta { display: grid; gap: 12px; }
+/* Anotações em linha do tempo (Luiz, 13/12/2026, 17h11): um bloco por dia, hora à esquerda, ícone do tipo na linha. */
+.tl-barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tl { display: grid; gap: 22px; }
+.tl-titulo { margin: 0 0 8px; font: 500 11px var(--font-mono, ui-monospace, monospace); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute2); }
+.tl-lista { list-style: none; margin: 0; padding: 0; position: relative; }
+.tl-lista::before { content: ''; position: absolute; left: 79px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
+.tl-item { display: grid; grid-template-columns: 52px 46px minmax(0, 1fr) auto; align-items: start; gap: 0 4px; padding: 8px 0; }
+.tl-hora { font-size: 12.5px; color: var(--mute); padding-top: 9px; text-align: right; padding-right: 6px; }
+.tl-ponto { position: relative; z-index: 1; justify-self: center; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 1px solid var(--card-b); color: var(--lime-txt); }
+.an--whatsapp .tl-ponto { color: #5fe08f; } .an--reuniao .tl-ponto { color: #8bbcff; } .an--ligacao .tl-ponto { color: #c9adff; } .an--email .tl-ponto { color: var(--aviso-txt); }
+.tl-corpo { background: var(--card); border: 1px solid var(--card-b); border-radius: 12px; padding: 10px 14px; display: grid; gap: 6px; min-width: 0; }
+.tl-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.tl-cab .an-tag { justify-self: auto; }
+.tl-arquivar { align-self: center; padding: 0 0 0 12px; font-size: 13px; }
+@media (max-width: 700px) {
+  .tl-lista::before { left: 64px; }
+  .tl-item { grid-template-columns: 44px 32px minmax(0, 1fr); }
+  .tl-ponto { width: 26px; height: 26px; }
+  .tl-arquivar { grid-column: 3; justify-self: start; padding: 6px 0 0; }
+}
+/* Destaque da cidade no mapa (Luiz, 13/12/2026, 17h13): passar o mouse numa cidade da lista. */
+.ad-destaque-anel { fill: none; stroke: var(--lime); stroke-width: 2.5; }
+.ad-destaque-ponto { fill: var(--lime); }
+.ad-destaque-txt { fill: var(--text); font-weight: 700; paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
+.ad-destaque { animation: ad-destaque-entra .18s ease; }
+@keyframes ad-destaque-entra { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ad-destaque { animation: none; } }
+.rm-ranking li { cursor: default; border-radius: 8px; }
+.rm-ranking li:hover, .rm-ranking li:focus-visible { background: var(--soft); outline: none; }

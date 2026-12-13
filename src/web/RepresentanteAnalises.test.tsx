@@ -103,4 +103,16 @@ describe('Análises', () => {
     expect(r).toHaveTextContent(/Belo Horizonte\/MG.*R\$\s317,60\/mês/)
     expect(r).not.toHaveTextContent('Sabará')
   })
+  // Luiz, 13/12/2026 (17h13): passar o mouse numa cidade da lista destaca a cidade (e o estado) no mapa.
+  it('Mapa: passar o mouse numa cidade da lista destaca ela no mapa', async () => {
+    await entrar('Mapa')
+    const lista = await screen.findByRole('region', { name: 'Por cidade' })
+    const mapa = screen.getByRole('group', { name: /Mapa do Brasil/ })
+    expect(mapa.querySelector('[data-destaque]')).toBeNull()
+    await userEvent.hover(within(lista).getByText('Contagem/MG'))
+    expect(mapa.querySelector('[data-destaque="Contagem"]')).not.toBeNull()
+    expect(mapa.querySelector('[data-uf="MG"]')).toHaveClass('ad-uf--ativo')
+    await userEvent.unhover(within(lista).getByText('Contagem/MG'))
+    expect(mapa.querySelector('[data-destaque]')).toBeNull()
+  })
 })

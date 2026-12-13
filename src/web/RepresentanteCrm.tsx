@@ -3,7 +3,6 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDroppable, u
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { CampoFalado } from '../ui'
-import { juntarFalaEmail } from './compra'
 import { ESTADOS } from './mapa-brasil'
 import type { RepresentanteApi } from './representante-api'
 import { MENSAL, PLANOS, type Ciclo, type IdPlano } from './planos'
@@ -184,10 +183,12 @@ function Coluna({ etapa, negocios, largura, fina, fixa, onEntrar, onAbrir, onFix
         </button>
       )}
       <div className="crm-coluna-dentro" hidden={fina}>
+        <div className="crm-coluna-topo">
         <div className="crm-coluna-cab"><span className="crm-ponto" aria-hidden="true" /><b>{meta.nome}</b><span className="ad-mute2" title={quantosClientes(negocios.length)}>{compacta ? negocios.length : quantosClientes(negocios.length)}</span>
           {largura !== undefined && (!compacta || fixa) && <button type="button" className={`crm-alfinete ${fixa ? 'crm-alfinete--on' : ''}`} aria-pressed={fixa} aria-label={fixa ? `Soltar a coluna ${meta.nome}` : `Deixar a coluna ${meta.nome} aberta`} title={fixa ? 'Soltar a coluna' : 'Deixar sempre aberta'} onClick={onFixar}><Icone nome="alfinete" tamanho={14} /></button>}
         </div>
         <div className="crm-coluna-total ad-num">{`Total ${reais(total)}`}</div>
+        </div>
         <div className="crm-coluna-corpo">
           <SortableContext items={negocios.map((n) => n.id)} strategy={verticalListSortingStrategy}>
             {negocios.length > 0 ? children : <div className="crm-vazia">{isOver ? 'Solte aqui' : 'Ninguém aqui'}</div>}
@@ -474,30 +475,36 @@ export function FormContato({ api, contato, onFechar, onSalvo }: { api: Represen
     setEnviando(false)
     if (r.ok) await onSalvo(r.contato); else setErro(r.mensagem)
   }
+  // Luiz, 13/12/2026 (17h10): abre numa gaveta lateral, com a tela atrás, e os campos são só de escrever (cadastro curto, sem microfone).
+  const campo = (rotulo: string, k: 'nome' | 'telefone' | 'email' | 'empresa' | 'cargo' | 'cidade', placeholder: string, extra: { type?: string; inputMode?: 'tel' | 'email'; autoComplete?: string } = {}) => (
+    <label className="ad-campo"><span>{rotulo}</span><input type={extra.type ?? 'text'} inputMode={extra.inputMode} autoComplete={extra.autoComplete ?? 'off'} value={d[k]} placeholder={placeholder} onChange={(e) => setD({ ...d, [k]: e.target.value })} /></label>
+  )
   return (
-    <form className="ad-card ad-rep-form" aria-label={titulo} onSubmit={enviar}>
-      <span className="ad-rotulo">{titulo.toUpperCase()}</span>
-      <div className="ad-rep-campos">
-        <CampoFalado rotulo="Nome" valor={d.nome} onChange={(nome) => setD({ ...d, nome })} placeholder="Nome e sobrenome" />
-        <CampoFalado rotulo="Telefone (WhatsApp)" valor={d.telefone} onChange={(telefone) => setD({ ...d, telefone })} placeholder="(31) 90000-0000" />
-        <CampoFalado rotulo="E-mail" type="email" valor={d.email} onChange={(email) => setD({ ...d, email })} placeholder="nome@exemplo.com.br" juntar={juntarFalaEmail} />
-        <CampoFalado rotulo="Empresa" valor={d.empresa} onChange={(empresa) => setD({ ...d, empresa })} placeholder="Loja da Ju" />
-        <CampoFalado rotulo="Cargo" valor={d.cargo} onChange={(cargo) => setD({ ...d, cargo })} placeholder="Dona" />
-        <CampoFalado rotulo="Cidade" valor={d.cidade} onChange={(cidade) => setD({ ...d, cidade })} placeholder="Belo Horizonte" />
-        <label className="ad-campo-data">Estado
-          <select value={d.uf} onChange={(e) => setD({ ...d, uf: e.target.value })}>
-            <option value="">Escolha</option>
-            {ESTADOS.map((uf) => <option key={uf.uf} value={uf.uf}>{uf.nome}</option>)}
-          </select>
-        </label>
-      </div>
-      {erro && <p role="alert" className="ad-erro">{erro}</p>}
-      <div className="ad-linha">
-        <button type="submit" className="ad-botao ad-botao--lime" disabled={!pronto || enviando}>Salvar o contato</button>
-        <button type="button" className="ad-botao" onClick={onFechar}>Não salvar</button>
-        {!pronto && <span className="ad-mute2">Só o nome é obrigatório. O resto você completa depois.</span>}
-      </div>
-    </form>
+    <div className="ad-gaveta-fundo" onClick={onFechar}>
+      <aside className="ag-gaveta" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') onFechar() }}>
+        <div className="ag-gaveta-topo"><h2>{titulo}</h2><button type="button" className="ad-gaveta-x" aria-label="Fechar" onClick={onFechar}><Icone nome="x" tamanho={18} /></button></div>
+        <form className="cr-form-gaveta" aria-label={titulo} onSubmit={enviar}>
+          {campo('Nome', 'nome', 'Nome e sobrenome')}
+          {campo('Telefone (WhatsApp)', 'telefone', '(31) 90000-0000', { type: 'tel', inputMode: 'tel' })}
+          {campo('E-mail', 'email', 'nome@exemplo.com.br', { type: 'email', inputMode: 'email' })}
+          {campo('Empresa', 'empresa', 'Loja da Ju')}
+          {campo('Cargo', 'cargo', 'Dona')}
+          {campo('Cidade', 'cidade', 'Belo Horizonte')}
+          <label className="ad-campo"><span>Estado</span>
+            <select value={d.uf} onChange={(e) => setD({ ...d, uf: e.target.value })}>
+              <option value="">Escolha</option>
+              {ESTADOS.map((uf) => <option key={uf.uf} value={uf.uf}>{uf.nome}</option>)}
+            </select>
+          </label>
+          {erro && <p role="alert" className="ad-erro">{erro}</p>}
+          {!pronto && <span className="ad-mute2">Só o nome é obrigatório. O resto você completa depois.</span>}
+          <div className="ad-linha">
+            <button type="submit" className="ad-botao ad-botao--lime" disabled={!pronto || enviando}>Salvar o contato</button>
+            <button type="button" className="ad-botao" onClick={onFechar}>Não salvar</button>
+          </div>
+        </form>
+      </aside>
+    </div>
   )
 }
 

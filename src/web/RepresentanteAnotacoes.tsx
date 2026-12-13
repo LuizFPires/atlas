@@ -8,7 +8,16 @@ import { TIPOS_ATIVIDADE, type Contato, type TipoAtividade } from './representan
 const ICONE: Record<TipoAtividade, NomeIcone> = { whatsapp: 'whatsapp', ligacao: 'telefone', reuniao: 'calendario', email: 'email', nota: 'lista' }
 const nomeTipo = (t: TipoAtividade) => TIPOS_ATIVIDADE.find((x) => x.id === t)?.nome ?? t
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
+const diaDe = (iso: string | number) => new Date(new Date(iso).getTime() - 3 * 3600_000).toISOString().slice(0, 10)
+/** Título de cada dia da linha do tempo: "Hoje", "Ontem" ou o dia por extenso (horário de Brasília). */
+function nomeDoDia(dia: string): string {
+  const hoje = diaDe(Date.now()), ontem = diaDe(Date.now() - 86_400_000)
+  if (dia === hoje) return 'Hoje'
+  if (dia === ontem) return 'Ontem'
+  const txt = new Date(`${dia}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', ...(dia.slice(0, 4) !== hoje.slice(0, 4) ? { year: 'numeric' } : {}) })
+  return txt.charAt(0).toUpperCase() + txt.slice(1)
+}
 
 export function Anotacoes({ api, podeMexer }: { api: RepresentanteApi; podeMexer: boolean }) {
   const [lista, setLista] = useState<Anotacao[] | null>(null)
@@ -17,13 +26,23 @@ export function Anotacoes({ api, podeMexer }: { api: RepresentanteApi; podeMexer
   const [tipo, setTipo] = useState<TipoAtividade | 'todas'>('todas')
   const [nova, setNova] = useState(false)
   const [versao, setVersao] = useState(0)
+  // Luiz, 13/12/2026 (17h12): anotação resolvida vai para "Arquivadas"; dá para ver e trazer de volta a qualquer hora.
+  const [vista, setVista] = useState<'ativas' | 'arquivadas'>('ativas')
   useEffect(() => {
     let vivo = true
     void api.anotacoes().then((r) => { if (!vivo) return; if (r.ok) setLista(r.atividades); else setErro(r.mensagem) })
     return () => { vivo = false }
   }, [api, versao])
   const q = semAcento(busca.trim())
-  const visiveis = useMemo(() => (lista ?? []).filter((a) => (tipo === 'todas' || a.tipo === tipo) && (!q || semAcento(`${a.descricao} ${a.contato_nome ?? ''} ${a.contato_empresa ?? ''}`).includes(q))), [lista, tipo, q])
+  const daVista = useMemo(() => (lista ?? []).filter((a) => (vista === 'arquivadas') === !!a.arquivada_em), [lista, vista])
+  const visiveis = useMemo(() => daVista.filter((a) => (tipo === 'todas' || a.tipo === tipo) && (!q || semAcento(`${a.descricao} ${a.contato_nome ?? ''} ${a.contato_empresa ?? ''}`).includes(q))), [daVista, tipo, q])
+  const dias = useMemo(() => { const g = new Map<string, Anotacao[]>(); for (const a of visiveis) { const d = diaDe(a.ocorreu_em); g.set(d, [...(g.get(d) ?? []), a]) } return [...g.entries()] }, [visiveis])
+  const arquivadas = (lista ?? []).filter((a) => a.arquivada_em).length
+  const arquivar = async (a: Anotacao, sim: boolean) => {
+    const r = await api.arquivarAnotacao(a.id, sim)
+    if (!r.ok) { setErro(r.mensagem); return }
+    setErro(''); setLista((l) => (l ?? []).map((x) => (x.id === a.id ? { ...x, arquivada_em: r.atividade.arquivada_em ?? null } : x)))
+  }
   return (
     <div className="cr">
       <div className="ad-titulo cr-topo">
@@ -31,21 +50,40 @@ export function Anotacoes({ api, podeMexer }: { api: RepresentanteApi; podeMexer
         <label className="cr-busca"><Icone nome="lupa" tamanho={16} /><span className="crm-so-leitor">Buscar nas anotações</span><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar texto, nome, empresa…" /></label>
         {podeMexer && <button type="button" className="ad-botao ad-botao--lime" onClick={() => setNova(true)}><Icone nome="mais" tamanho={16} />Nova anotação</button>}
       </div>
-      <div className="cr-chips" role="group" aria-label="Filtrar por tipo">
-        <button type="button" className="nc-chip" aria-pressed={tipo === 'todas'} onClick={() => setTipo('todas')}>Todas<b>{lista?.length ?? 0}</b></button>
-        {TIPOS_ATIVIDADE.map((t) => <button key={t.id} type="button" className="nc-chip" aria-pressed={tipo === t.id} onClick={() => setTipo(t.id)}>{t.nome}<b>{(lista ?? []).filter((a) => a.tipo === t.id).length}</b></button>)}
+      <div className="tl-barra">
+        <div className="cr-chips" role="group" aria-label="Filtrar por tipo">
+          <button type="button" className="nc-chip" aria-pressed={tipo === 'todas'} onClick={() => setTipo('todas')}>Todas<b>{daVista.length}</b></button>
+          {TIPOS_ATIVIDADE.map((t) => <button key={t.id} type="button" className="nc-chip" aria-pressed={tipo === t.id} onClick={() => setTipo(t.id)}>{t.nome}<b>{daVista.filter((a) => a.tipo === t.id).length}</b></button>)}
+        </div>
+        <div className="cr-jeito" role="group" aria-label="Quais anotações">
+          <button type="button" aria-pressed={vista === 'ativas'} onClick={() => setVista('ativas')}>Ativas</button>
+          <button type="button" aria-pressed={vista === 'arquivadas'} onClick={() => setVista('arquivadas')}>{`Arquivadas (${arquivadas})`}</button>
+        </div>
       </div>
       {erro && <p role="alert" className="ad-erro">{erro}</p>}
       {!lista && !erro && <p role="status" className="ad-mute">Carregando as suas anotações…</p>}
       {lista && lista.length === 0 && <p className="ad-mute">Nenhuma anotação ainda. Elas aparecem aqui quando você registra uma conversa, uma ligação ou uma nota num contato.</p>}
-      {lista && lista.length > 0 && visiveis.length === 0 && <p className="ad-mute">Nada com essa busca ou esse filtro.</p>}
-      <section className="an-quadro" aria-label="Suas anotações">
-        {visiveis.map((a) => (
-          <article key={a.id} className={`an-cartao an--${a.tipo}`}>
-            <span className="an-tag"><Icone nome={ICONE[a.tipo]} tamanho={12} />{nomeTipo(a.tipo)}</span>
-            <p className="an-texto">{a.descricao}</p>
-            <footer><span className="cr-av">{(a.contato_nome ?? '?').split(/\s+/).map((x) => x[0]).join('').slice(0, 2).toUpperCase()}</span><span><b>{a.contato_nome ?? 'Contato apagado'}</b>{a.contato_empresa && <span className="ad-mute2">{a.contato_empresa}</span>}</span><time className="ad-mute2" dateTime={a.ocorreu_em}>{quando(a.ocorreu_em)}</time></footer>
-          </article>
+      {lista && lista.length > 0 && visiveis.length === 0 && <p className="ad-mute">{vista === 'arquivadas' && !arquivadas ? 'Nenhuma anotação arquivada. Quando uma anotação estiver resolvida, toque em “Arquivar” nela.' : 'Nada com essa busca ou esse filtro.'}</p>}
+      <section className="tl" aria-label="Suas anotações">
+        {dias.map(([dia, itens]) => (
+          <div key={dia} className="tl-dia">
+            <h2 className="tl-titulo">{nomeDoDia(dia)}</h2>
+            <ol className="tl-lista">
+              {itens.map((a) => (
+                <li key={a.id}>
+                  <article className={`tl-item an--${a.tipo}`}>
+                    <time className="tl-hora ad-num" dateTime={a.ocorreu_em}>{hora(a.ocorreu_em)}</time>
+                    <span className="tl-ponto" aria-hidden="true"><Icone nome={ICONE[a.tipo]} tamanho={14} /></span>
+                    <div className="tl-corpo">
+                      <div className="tl-cab"><span className="an-tag">{nomeTipo(a.tipo)}</span><b>{a.contato_nome ?? 'Contato apagado'}</b>{a.contato_empresa && <span className="ad-mute2">{a.contato_empresa}</span>}</div>
+                      <p className="an-texto">{a.descricao}</p>
+                    </div>
+                    {podeMexer && <button type="button" className="ad-link tl-arquivar" aria-label={`${a.arquivada_em ? 'Desarquivar' : 'Arquivar'} a anotação de ${a.contato_nome ?? 'contato apagado'}`} onClick={() => void arquivar(a, !a.arquivada_em)}>{a.arquivada_em ? 'Desarquivar' : 'Arquivar'}</button>}
+                  </article>
+                </li>
+              ))}
+            </ol>
+          </div>
         ))}
       </section>
       {nova && <NovaAnotacao api={api} onFechar={() => setNova(false)} onGuardou={() => { setNova(false); setVersao((v) => v + 1) }} />}

@@ -78,6 +78,13 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
     },
     historico: (id) => ok({ atividades: [...(atividades[id] ?? [])] }),
     anotacoes: () => ok({ atividades: Object.entries(atividades).flatMap(([id, as]) => as.map((x) => ({ ...x, contato_id: id, contato_nome: nomeDe(id)?.nome ?? null, contato_empresa: nomeDe(id)?.empresa ?? null }))).sort((x, y) => y.ocorreu_em.localeCompare(x.ocorreu_em)) }),
+    arquivarAnotacao(id, arquivar) {
+      for (const lista of Object.values(atividades)) {
+        const a = lista.find((x) => x.id === id)
+        if (a) { a.arquivada_em = arquivar ? new Date().toISOString() : null; return ok({ atividade: { ...a } }) }
+      }
+      return erro('Não achei essa anotação. Volte à lista e tente de novo.')
+    },
     criarAtividade(a) {
       if (!a.descricao.trim()) return erro('Escreva o que aconteceu, com as suas palavras.')
       const nova: Atividade = { id: novoId('atividade'), tipo: a.tipo, descricao: a.descricao.trim(), ocorreu_em: a.ocorreu_em ?? new Date().toISOString() }

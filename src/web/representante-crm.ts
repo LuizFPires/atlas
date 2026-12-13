@@ -10,7 +10,7 @@ export interface Contato { id: string; nome: string; email: string | null; telef
 export interface Negocio { id: string; titulo: string; valor: number; etapa: EtapaNegocio; prazo: string | null; posicao: number; contato_id: string | null; contato_nome: string | null; contato_empresa: string | null; criado_em: string
   /** Análises (13/12/2026): quando o cartão chegou pela primeira vez em cada coluna. Ausente = servidor antigo. */
   etapas_em?: Partial<Record<EtapaNegocio, string>> }
-export interface Atividade { id: string; tipo: TipoAtividade; descricao: string; ocorreu_em: string }
+export interface Atividade { id: string; tipo: TipoAtividade; descricao: string; ocorreu_em: string; /** Arquivada (13/12/2026); null ou ausente = ativa. */ arquivada_em?: string | null }
 
 /** Fonte única das colunas do quadro: nome e a classe da cor. Nenhuma tela repete o nome de uma etapa por conta própria. */
 export const ETAPAS: ReadonlyArray<{ id: EtapaNegocio; nome: string; classe: string; aberta: boolean }> = [

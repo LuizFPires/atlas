@@ -68,6 +68,18 @@ describe('Carteira', () => {
     expect(screen.getByText('Carla Souza entrou nos seus leads.')).toBeInTheDocument()
   })
 
+  // Luiz, 13/12/2026 (17h10): "Novo lead" abre numa gaveta lateral, só com texto nos campos (sem microfone).
+  it('novo lead abre numa gaveta lateral, com os campos só de escrever, e fecha em "Não salvar"', async () => {
+    await entrar('Carteira')
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo lead' }))
+    const g = screen.getByRole('dialog', { name: 'Novo contato' })
+    expect(g.closest('.ad-gaveta-fundo')).not.toBeNull()
+    for (const r of ['Nome', 'Telefone (WhatsApp)', 'E-mail', 'Empresa', 'Cargo', 'Cidade', 'Estado']) expect(within(g).getByLabelText(r)).toBeInTheDocument()
+    expect(within(g).queryByRole('button', { name: /Falar|microfone/i })).toBeNull()
+    await userEvent.click(within(g).getByRole('button', { name: 'Não salvar' }))
+    expect(screen.queryByRole('dialog', { name: 'Novo contato' })).not.toBeInTheDocument()
+  })
+
   it('abrir o lead: dados, histórico e registrar o que aconteceu; voltar', async () => {
     await entrar('Carteira')
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir Juliana Reis' }))
