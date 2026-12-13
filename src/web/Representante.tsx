@@ -67,10 +67,7 @@ export function Representante({ api }: { api: RepresentanteApi }) {
 
 const Marca = () => <div className="ad-marca"><Monograma fundo="escuro" largura={40} altura={22} /><NomeAtlas fundo="escuro" largura={96} altura={14} /></div>
 // Luiz, 13/12/2026: o menu recolhe como o do admin (só os ícones). Luiz, 13/12/2026 (10h31): começa recolhido, como o do admin;
-// a escolha fica guardada neste aparelho.
-const CHAVE_MENU = 'atlas.representante.menu-recolhido'
-const lerRecolhido = () => { try { return localStorage.getItem(CHAVE_MENU) !== '0' } catch { return true } }
-const guardarRecolhido = (v: boolean) => { try { localStorage.setItem(CHAVE_MENU, v ? '1' : '0') } catch { /* vale só nesta carga */ } }
+// Luiz, 13/12/2026 (12h48): sempre abre recolhido; aberto vale só até recarregar a página (não guarda mais a escolha).
 
 function Entrada({ api, aviso, info: infoInicial, onEntrou }: { api: RepresentanteApi; aviso: string; info: string; onEntrou: (nome: string, situacao: SituacaoRep) => void }) {
   const [email, setEmail] = useState('')
@@ -163,8 +160,8 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
     return () => { vivo = false }
   }, [api])
   const primeiroNome = nome.trim().split(/\s+/)[0]
-  const [recolhido, setRecolhido] = useState(lerRecolhido)
-  const alternarMenu = () => { const novo = !recolhido; setRecolhido(novo); guardarRecolhido(novo) }
+  const [recolhido, setRecolhido] = useState(true)
+  const alternarMenu = () => setRecolhido((v) => !v)
   const mexe = !consulta
   return (
     <div className={`ad rp ${noApp ? 'ad--app' : ''}`}>
