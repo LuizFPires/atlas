@@ -178,6 +178,20 @@ describe('o que o representante vê', () => {
     const m = await comCarteira()
     for (const r of m.store.representantes) Object.assign(r, { criado_em: new Date('2023-01-10T12:00:00Z') })
     expect((await m.post('/representante/painel')).recebimentos).toHaveLength(24)
+  // Luiz, 13/12/2026 (14h22): modelos de mensagem do representante (ideia 3 das referências de CRM).
+  it('modelos de mensagem: salva a lista (título e texto), volta no painel e recusa o que passa do limite', async () => {
+    const m = await comCarteira()
+    expect((await m.post('/representante/painel')).modelos).toBeNull()
+    const r = await m.post('/representante/modelos', { modelos: [{ titulo: '  Boas-vindas ', texto: 'Oi, {primeiro_nome}! Bem-vindo ao Atlas.' }, { id: 'abc', titulo: 'Cobrança', texto: 'Oi, {nome}' }] })
+    expect(r.modelos).toHaveLength(2)
+    expect(r.modelos[0]).toMatchObject({ titulo: 'Boas-vindas', texto: 'Oi, {primeiro_nome}! Bem-vindo ao Atlas.' })
+    expect(r.modelos[0].id).toMatch(/^m-/)
+    expect(r.modelos[1].id).toBe('abc')
+    expect((await m.post('/representante/painel')).modelos).toEqual(r.modelos)
+    expect((await m.post('/representante/modelos', { modelos: [{ titulo: '', texto: 'x' }] })).erro).toBe('modelo_invalido')
+    expect((await m.post('/representante/modelos', { modelos: [{ titulo: 'a', texto: 'x'.repeat(1001) }] })).erro).toBe('modelo_invalido')
+    expect((await m.post('/representante/modelos', { modelos: Array.from({ length: 21 }, (_, i) => ({ titulo: `t${i}`, texto: 'x' })) })).erro).toBe('modelo_invalido')
+    expect((await m.post('/representante/modelos', { modelos: [] })).modelos).toEqual([])
   })
 
 })

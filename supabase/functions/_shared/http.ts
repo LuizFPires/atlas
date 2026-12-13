@@ -21,7 +21,7 @@ import { trocarComputador } from './troca.ts'
 import { verificar } from './verificar.ts'
 import { criarCheckout } from './pagamento/checkout.ts'
 import { apagarContato, apagarNegocio, criarAtividade, crmDoRepresentante, historicoDoContato, moverNegocio, salvarContato, salvarNegocio } from './representante-crm.ts'
-import { euRepresentante, painelRepresentante, salvarMetas } from './representante-painel.ts'
+import { euRepresentante, painelRepresentante, salvarMetas, salvarModelos } from './representante-painel.ts'
 import { desmarcarPeloLink, falarAgora, horariosDoSite, horariosParaTrocar, lembrarConversas, marcarConversa, trocarPeloLink, verPeloLink } from './conversa-site.ts'
 import { destravar, ficarDisponivel, salvarSala, meusLivres, naoConsigoAtender, salvarHorarios, marcarPeloRepresentante, travar, trocarHorario, verAgenda, verConversa } from './representante-agenda.ts'
 import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, representantePublico, verRepresentante } from './representantes.ts'
@@ -194,6 +194,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       switch (rota) {
         case '/representante/eu': return json(await euRepresentante(dRep, jwtRep))
         case '/representante/metas': return json(await salvarMetas(dRep, jwtRep, o))
+        case '/representante/modelos': return json(await salvarModelos(dRep, jwtRep, o))
         case '/representante/painel': return json(await painelRepresentante(dRep, jwtRep))
         // CRM do representante (M91 parte 2): tudo só de quem está logado.
         // M92: agenda do representante (só de quem está logado).

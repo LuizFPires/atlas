@@ -73,6 +73,7 @@ export async function painelRepresentante(d: DepsRep, jwt: string) {
     // Projeção (13/12/2026): as faixas do programa, para a tela fazer o "e se eu fechar…" com a mesma regra.
     faixas: [...FAIXAS].map(([piso, faixa]) => ({ piso, faixa })).concat([{ piso: 0, faixa: FAIXA_INICIAL }]).sort((a, x) => a.piso - x.piso),
     metas: r.metas ?? { receita: null, clientes: null, reunioes: null },
+    modelos: r.modelos ?? null,
   }
 }
 
@@ -98,4 +99,21 @@ export async function salvarMetas(d: DepsRep, jwt: string, p: Record<string, unk
   const metas = { receita: ler('receita'), clientes: ler('clientes'), reunioes: ler('reunioes') }
   await d.store.atualizarRepresentante(r.id, { metas })
   return { metas }
+}
+
+/** Modelos de mensagem (Luiz, 13/12/2026, 14h22): até 20, título até 40 letras e texto até 1000. A lista toda é salva de uma vez. */
+export async function salvarModelos(d: DepsRep, jwt: string, p: Record<string, unknown>) {
+  const r = await representanteLogado(d, jwt)
+  const invalido = () => new ErroRegra('modelo_invalido', 'Confira os modelos: cada um precisa de um título (até 40 letras) e de um texto (até 1.000 letras), e cabem até 20.')
+  if (!Array.isArray(p.modelos) || p.modelos.length > 20) throw invalido()
+  const modelos = p.modelos.map((x: unknown) => {
+    const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+    const titulo = typeof o.titulo === 'string' ? o.titulo.trim() : ''
+    const texto = typeof o.texto === 'string' ? o.texto.trim() : ''
+    if (!titulo || titulo.length > 40 || !texto || texto.length > 1000) throw invalido()
+    const id = typeof o.id === 'string' && /^[\w-]{1,40}$/.test(o.id) ? o.id : `m-${crypto.randomUUID().slice(0, 8)}`
+    return { id, titulo, texto }
+  })
+  await d.store.atualizarRepresentante(r.id, { modelos })
+  return { modelos }
 }
