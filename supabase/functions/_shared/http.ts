@@ -22,7 +22,8 @@ import { verificar } from './verificar.ts'
 import { criarCheckout } from './pagamento/checkout.ts'
 import { apagarContato, apagarNegocio, criarAtividade, crmDoRepresentante, historicoDoContato, moverNegocio, salvarContato, salvarNegocio } from './representante-crm.ts'
 import { euRepresentante, painelRepresentante } from './representante-painel.ts'
-import { destravar, ficarDisponivel, meusLivres, naoConsigoAtender, salvarHorarios, travar, trocarHorario, verAgenda, verConversa } from './representante-agenda.ts'
+import { desmarcarPeloLink, falarAgora, horariosDoSite, horariosParaTrocar, lembrarConversas, marcarConversa, trocarPeloLink, verPeloLink } from './conversa-site.ts'
+import { destravar, ficarDisponivel, salvarSala, meusLivres, naoConsigoAtender, salvarHorarios, travar, trocarHorario, verAgenda, verConversa } from './representante-agenda.ts'
 import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, representantePublico, verRepresentante } from './representantes.ts'
 import { type FontesAtualizacao, verAtualizacao } from './atualizacao.ts'
 import { type ArmazemPrototipos, publicarPrototipo, verPrototipo } from './prototipo-link.ts'
@@ -145,6 +146,32 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       return json(rota.endsWith('/ver') ? await verConvite(ctx.admin, o) : await aceitarConvite(ctx.admin, o), 200, { 'Cache-Control': 'no-store' })
     }
     // Luiz (12/12/2026): o site mostra quem está atendendo pelo link e confirma o código digitado. Público, com limite por IP.
+    // M92 parte 3 (13/12/2026): o cliente marca, troca ou desmarca a conversa pelo site. Públicas, com limite por IP.
+    if (rota.startsWith('/conversa/')) {
+      const o = (b ?? {}) as Record<string, unknown>
+      const ip = ipDe(req) ?? 'sem-ip'
+      const limite = rota === '/conversa/marcar' ? 10 : 60
+      if (!(await ctx.deps.store.tentarEvento(`conversa:${rota}:${ip}`, limite, 60 * 60_000, ctx.deps.agora()))) return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos e tente de novo.' }, 429)
+      if (!ctx.admin) return json({ erro: 'indisponivel', mensagem: 'A agenda ainda não está aberta por aqui.' }, 503)
+      const dc = ctx.admin
+      switch (rota) {
+        case '/conversa/horarios': return json(await horariosDoSite(dc, { codigo: o.codigo }), 200, { 'Cache-Control': 'no-store' })
+        case '/conversa/marcar': return json(await marcarConversa(dc, o))
+        case '/conversa/ver': return json(await verPeloLink(dc, { token: o.token }), 200, { 'Cache-Control': 'no-store' })
+        case '/conversa/horarios-troca': return json(await horariosParaTrocar(dc, { token: o.token, outros: o.outros }), 200, { 'Cache-Control': 'no-store' })
+        case '/conversa/trocar': return json(await trocarPeloLink(dc, { token: o.token, inicio: o.inicio, codigo: o.codigo }))
+        case '/conversa/desmarcar': return json(await desmarcarPeloLink(dc, { token: o.token }))
+        case '/conversa/falar-agora': return json(await falarAgora(dc, { codigo: o.codigo }), 200, { 'Cache-Control': 'no-store' })
+        default: return json({ erro: 'nao_encontrado' }, 404)
+      }
+    }
+    // Agendador (a cada 10 min): lembretes de 1 dia e de 1 hora antes. Aberta de propósito: só manda o que está na hora,
+    // uma vez por conversa, e se limita a uma vez por minuto no total.
+    if (rota === '/agenda/lembrar') {
+      if (!(await ctx.deps.store.tentarEvento('agenda-lembrar', 1, 55_000, ctx.deps.agora()))) return json({ ok: true, pulou: true })
+      if (!ctx.admin) return json({ ok: true, pulou: true })
+      return json(await lembrarConversas(ctx.admin))
+    }
     if (rota === '/representante-publico') {
       if (!(await ctx.deps.store.tentarEvento(`rep-publico:${ipDe(req) ?? 'sem-ip'}`, 60, 60 * 60_000, ctx.deps.agora()))) return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos e tente de novo.' }, 429)
       return json(await representantePublico(ctx.deps, b ?? {}), 200, { 'Cache-Control': 'no-store' })
@@ -160,6 +187,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         // M92: agenda do representante (só de quem está logado).
         case '/representante/agenda': return json(await verAgenda(ctx.admin, jwtRep, { semana: o.semana }))
         case '/representante/agenda/horarios': return json(await salvarHorarios(ctx.admin, jwtRep, { dias: o.dias, inicio: o.inicio, fim: o.fim }))
+        case '/representante/agenda/sala': return json(await salvarSala(ctx.admin, jwtRep, { sala: o.sala }))
         case '/representante/agenda/disponivel': return json(await ficarDisponivel(ctx.admin, jwtRep, { ligado: o.ligado }))
         case '/representante/agenda/travar': return json(await travar(ctx.admin, jwtRep, { de: o.de, ate: o.ate, das: o.das, ate_hora: o.ate_hora, conflitos: o.conflitos }))
         case '/representante/agenda/destravar': return json(await destravar(ctx.admin, jwtRep, { id: o.id }))

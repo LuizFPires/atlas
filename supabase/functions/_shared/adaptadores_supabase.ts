@@ -164,14 +164,14 @@ const codigo = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, finalidade
 const link = (r: any) => r && { id: r.id, cliente_id: r.cliente_id, token_hash: r.token_hash, expira_em: new Date(r.expira_em), usado_em: dt(r.usado_em) }
 const troca = (r: any) => ({ licenca_id: r.licenca_id, de_hash: r.de_hash, para_hash: r.para_hash ?? null, feita_em: new Date(r.feita_em), por_admin: r.por_admin })
 const conviteTeste = (r: any) => ({ codigo: r.codigo, licenca_id: r.licenca_id, obra_id: r.obra_id, app_nome: r.app_nome, grupo_url: r.grupo_url, optin_url: r.optin_url, criado_em: new Date(r.criado_em) })
-const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida,convite_pendente,convite_hash,convite_expira_em,contrato_versao,contrato_aceito_em,horarios,disponivel_ate,ultima_conversa_em'
-const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida), convite_pendente: r.convite_pendente === true, convite_hash: r.convite_hash ?? null, convite_expira_em: dt(r.convite_expira_em), contrato_versao: r.contrato_versao ?? null, contrato_aceito_em: dt(r.contrato_aceito_em), horarios: r.horarios ?? null, disponivel_ate: dt(r.disponivel_ate), ultima_conversa_em: dt(r.ultima_conversa_em) })
+const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspenso_em,desligado_em,percentual_saida,convite_pendente,convite_hash,convite_expira_em,contrato_versao,contrato_aceito_em,horarios,disponivel_ate,ultima_conversa_em,sala_video'
+const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida), convite_pendente: r.convite_pendente === true, convite_hash: r.convite_hash ?? null, convite_expira_em: dt(r.convite_expira_em), contrato_versao: r.contrato_versao ?? null, contrato_aceito_em: dt(r.contrato_aceito_em), horarios: r.horarios ?? null, disponivel_ate: dt(r.disponivel_ate), ultima_conversa_em: dt(r.ultima_conversa_em), sala_video: r.sala_video ?? null })
 const C_CONTATO_REP = 'id,representante_id,nome,email,telefone,empresa,cargo,cidade,uf,situacao,origem,criado_em'
 const contatoRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, nome: r.nome, email: r.email ?? null, telefone: r.telefone ?? null, empresa: r.empresa ?? null, cargo: r.cargo ?? null, cidade: r.cidade ?? null, uf: r.uf ?? null, situacao: r.situacao, origem: r.origem, criado_em: new Date(r.criado_em) })
 const C_TRAVA_REP = 'id,representante_id,inicio,fim,criado_em'
 const travaRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, inicio: new Date(r.inicio), fim: new Date(r.fim), criado_em: new Date(r.criado_em) })
-const C_CONVERSA = 'id,representante_id,inicio,fim,nome,email,whatsapp,cidade,uf,resumo,situacao,contato_id,negocio_id,criado_em'
-const conversa = (r: any) => ({ id: r.id, representante_id: r.representante_id ?? null, inicio: new Date(r.inicio), fim: new Date(r.fim), nome: r.nome, email: r.email, whatsapp: r.whatsapp, cidade: r.cidade ?? null, uf: r.uf ?? null, resumo: r.resumo ?? null, situacao: r.situacao, contato_id: r.contato_id ?? null, negocio_id: r.negocio_id ?? null, criado_em: new Date(r.criado_em) })
+const C_CONVERSA = 'id,representante_id,inicio,fim,nome,email,whatsapp,cidade,uf,resumo,situacao,contato_id,negocio_id,criado_em,token_hash,lembrete_1d_em,lembrete_1h_em'
+const conversa = (r: any) => ({ id: r.id, representante_id: r.representante_id ?? null, inicio: new Date(r.inicio), fim: new Date(r.fim), nome: r.nome, email: r.email, whatsapp: r.whatsapp, cidade: r.cidade ?? null, uf: r.uf ?? null, resumo: r.resumo ?? null, situacao: r.situacao, contato_id: r.contato_id ?? null, negocio_id: r.negocio_id ?? null, criado_em: new Date(r.criado_em), token_hash: r.token_hash ?? null, lembrete_1d_em: dt(r.lembrete_1d_em), lembrete_1h_em: dt(r.lembrete_1h_em) })
 const C_NEGOCIO_REP = 'id,representante_id,contato_id,titulo,valor,etapa,prazo,posicao,criado_em'
 const negocioRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, contato_id: r.contato_id ?? null, titulo: r.titulo, valor: Number(r.valor), etapa: r.etapa, prazo: r.prazo ?? null, posicao: Number(r.posicao), criado_em: new Date(r.criado_em) })
 const C_ATIVIDADE_REP = 'id,representante_id,contato_id,tipo,descricao,ocorreu_em'
@@ -595,6 +595,7 @@ export function criarStoreSupabase() {
       for (const k of ['convite_pendente', 'convite_hash', 'contrato_versao'] as const) if (set[k] !== undefined) campos[k] = set[k]
       for (const k of ['convite_expira_em', 'contrato_aceito_em', 'disponivel_ate', 'ultima_conversa_em'] as const) if (set[k] !== undefined) campos[k] = set[k] ? iso(set[k]) : null
       if (set.horarios !== undefined) campos.horarios = set.horarios
+      if (set.sala_video !== undefined) campos.sala_video = set.sala_video
       const x = ok(await t('representantes').update(campos).eq('id', id).select(C_REP).maybeSingle(), 'atualizarRepresentante')
       return x ? representante(x) : null
     },
@@ -603,13 +604,15 @@ export function criarStoreSupabase() {
     async apagarTravaRep(repId: string, id: string) { return ok(await t('representante_travas').delete().eq('id', id).eq('representante_id', repId).select('id'), 'apagarTravaRep').length > 0 },
     async conversasEntre(de: Date, ate: Date) { return (await ler(() => t('conversas_marcadas').select(C_CONVERSA).gte('inicio', iso(de)).lt('inicio', iso(ate)).order('inicio').order('id'), 5000)).map(conversa) },
     async conversaPorId(id: string) { const x = ok(await t('conversas_marcadas').select(C_CONVERSA).eq('id', id).maybeSingle(), 'conversaPorId'); return x ? conversa(x) : null },
+    async conversaPorToken(h: string) { const x = ok(await t('conversas_marcadas').select(C_CONVERSA).eq('token_hash', h).maybeSingle(), 'conversaPorToken'); return x ? conversa(x) : null },
     async criarConversa(c: any) {
-      return conversa(ok(await t('conversas_marcadas').insert({ representante_id: c.representante_id, inicio: iso(c.inicio), fim: iso(c.fim), nome: c.nome, email: c.email, whatsapp: c.whatsapp, cidade: c.cidade, uf: c.uf, resumo: c.resumo, situacao: c.situacao, contato_id: c.contato_id, negocio_id: c.negocio_id, criado_em: iso(c.criado_em) }).select(C_CONVERSA).single(), 'criarConversa'))
+      return conversa(ok(await t('conversas_marcadas').insert({ representante_id: c.representante_id, inicio: iso(c.inicio), fim: iso(c.fim), nome: c.nome, email: c.email, whatsapp: c.whatsapp, cidade: c.cidade, uf: c.uf, resumo: c.resumo, situacao: c.situacao, contato_id: c.contato_id, negocio_id: c.negocio_id, criado_em: iso(c.criado_em), token_hash: c.token_hash ?? null }).select(C_CONVERSA).single(), 'criarConversa'))
     },
     async atualizarConversa(id: string, set: any) {
       const campos: Record<string, unknown> = {}
-      for (const k of ['representante_id', 'nome', 'email', 'whatsapp', 'cidade', 'uf', 'resumo', 'situacao', 'contato_id', 'negocio_id'] as const) if (set[k] !== undefined) campos[k] = set[k]
+      for (const k of ['representante_id', 'nome', 'email', 'whatsapp', 'cidade', 'uf', 'resumo', 'situacao', 'contato_id', 'negocio_id', 'token_hash'] as const) if (set[k] !== undefined) campos[k] = set[k]
       for (const k of ['inicio', 'fim'] as const) if (set[k] !== undefined) campos[k] = iso(set[k])
+      for (const k of ['lembrete_1d_em', 'lembrete_1h_em'] as const) if (set[k] !== undefined) campos[k] = set[k] ? iso(set[k]) : null
       const x = ok(await t('conversas_marcadas').update(campos).eq('id', id).select(C_CONVERSA).maybeSingle(), 'atualizarConversa')
       return x ? conversa(x) : null
     },
@@ -838,6 +841,11 @@ export async function criarLoginRepresentante(email: string): Promise<void> {
   if (!url || !chave) throw new Error('auth não configurado')
   const c = await fetch(`${url}/auth/v1/admin/users`, { method: 'POST', headers: { Authorization: `Bearer ${chave}`, apikey: chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, email_confirm: true }) })
   if (!c.ok && c.status !== 422) throw new Error(`auth admin users: ${c.status}`)
+}
+
+/** M92 parte 3: e-mails da conversa marcada (cliente e representante), montados em emails-conversa.ts. */
+export async function enviarEmailConversa(para: string, m: { assunto: string; texto: string; html: string }) {
+  await enviador({ para, assunto: m.assunto, texto: m.texto, html: m.html })
 }
 
 /** Convite do representante (07/12/2026): o e-mail com o link (o token só vai no #, nunca no servidor do site). */
