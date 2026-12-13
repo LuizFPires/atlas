@@ -22,6 +22,12 @@ describe('Análises', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
+  it('cada assunto numa aba (a tela não fica longa)', async () => {
+    await entrar()
+    expect((await screen.findAllByRole('tab')).map((t) => t.textContent)).toEqual(expect.arrayContaining(['Você recebeu', 'Indicadores', 'Funil', 'Clientes do mês', 'Atividade']))
+    expect(screen.queryByRole('region', { name: 'Seu funil' })).toBeNull()
+  })
+
   it('"Você recebeu" soma o período escolhido; 3 meses e "Escolher…" (de / até) mudam a conta', async () => {
     await entrar()
     expect(await screen.findByRole('heading', { name: 'Análises' })).toBeInTheDocument()
@@ -48,15 +54,18 @@ describe('Análises', () => {
 
   it('indicadores em abas: clientes novos, taxa de fechamento, reuniões e leads novos', async () => {
     await entrar()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Indicadores' }))
     const ind = await screen.findByRole('region', { name: 'Indicadores' })
     const abas = await within(ind).findAllByRole('tab')
     expect(abas.map((a) => a.textContent)).toEqual([expect.stringMatching(/^Clientes novos5/), expect.stringMatching(/^Taxa de fechamento50%/), expect.stringMatching(/^Reuniões27/), expect.stringMatching(/^Leads novos4/)])
+    expect(abas[0]).toHaveTextContent('+5 contra 0 em jan/25 a dez/25') // em relação a quê: o período anterior, com o número dele
     await userEvent.click(abas[2])
     expect(ind).toHaveTextContent('Conversas marcadas na sua agenda')
   })
 
   it('o funil conta quem chegou em cada etapa, aponta onde agir e abre a lista de quem chegou', async () => {
     await entrar()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Funil' }))
     const f = await screen.findByRole('region', { name: 'Seu funil' })
     const niveis = await within(f).findByRole('list', { name: 'Quantos chegaram em cada etapa' })
     expect(within(niveis).getAllByRole('button').map((b) => b.querySelector('b')?.textContent)).toEqual(['5', '3', '2', '2', '1', '1'])
@@ -72,6 +81,7 @@ describe('Análises', () => {
 
   it('clientes do mês: busca, filtro pela situação e a sua parte', async () => {
     await entrar()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Clientes do mês' }))
     const c = await screen.findByRole('region', { name: 'Clientes deste mês' })
     expect(within(c).getAllByRole('row')).toHaveLength(6) // cabeçalho + 5
     await userEvent.selectOptions(within(c).getByLabelText('Mostrar'), 'atrasados')
