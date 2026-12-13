@@ -560,8 +560,11 @@ button.gr-livre:hover { background: color-mix(in srgb, var(--aviso) 10%, transpa
 .cr-aviso--az { border-color: #6aa9ff; background: color-mix(in srgb, #6aa9ff 10%, transparent); }
 .cr-aviso--av { border-color: var(--aviso); background: color-mix(in srgb, var(--aviso) 10%, transparent); }
 .cr-lista { background: var(--card); border: 1px solid var(--card-b); border-radius: 14px; overflow: hidden; }
-.cr-linha { display: grid; grid-template-columns: minmax(200px, 2.2fr) 1.3fr 1fr 1.1fr 0.9fr auto; gap: 12px; align-items: center; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 13px; }
-.cr-linha--cli { grid-template-columns: minmax(200px, 2.2fr) 0.9fr 1.3fr 1.4fr 0.9fr auto; }
+.cr-linha { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 0.9fr) 130px; gap: 12px; align-items: center; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.cr-linha--cli { grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 0.8fr) 200px; }
+/* Luiz, 13/12/2026: títulos e dados alinhados — colunas de largura fixa (nada depende do conteúdo de cada linha). */
+.cr-linha > * { min-width: 0; justify-self: start; text-align: left; }
+.cr-linha > .cr-acoes { justify-self: end; }
 .cr-linha--cab { border-top: 0; background: color-mix(in srgb, var(--bg) 60%, var(--card)); font: 500 11px var(--font-mono, ui-monospace, monospace); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute2); }
 .cr-pessoa { all: unset; display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
 span.cr-pessoa { cursor: default; }
