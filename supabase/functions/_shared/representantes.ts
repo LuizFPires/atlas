@@ -102,8 +102,8 @@ export const linha = (r: Representante, c: Conta) => ({
   clientes: c.clientes, faturou_mes: c.faturou_mes, taxa_mes: c.taxa_mes, liquido_mes: c.liquido_mes, pagamentos_sem_taxa: c.pagamentos_sem_taxa, fechou_mes_anterior: c.fechou_mes_anterior, faixa: c.faixa, recebe_mes: c.recebe_mes, recebe_ate: c.recebe_ate,
 })
 
-export async function base(d: Pick<DepsAdmin, 'store' | 'agora'>): Promise<Base> {
-  const [clientes, licencas, pagamentos] = await Promise.all([d.store.listarClientes(), d.store.listarLicencas(), d.store.listarPagamentos()])
+export async function base(d: Pick<DepsAdmin, 'store' | 'agora'>, o: { comTeste?: boolean } = {}): Promise<Base> {
+  const [clientes, licencas, pagamentos] = await Promise.all([d.store.listarClientes(o), d.store.listarLicencas(o), d.store.listarPagamentos(o)])
   return { clientes, licencas, pagamentos, agora: d.agora() }
 }
 

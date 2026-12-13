@@ -558,9 +558,9 @@ export class StoreMemoria implements Store {
     const c = this.clientes.find((x) => x.id === clienteId)
     if (c) Object.assign(c, { representante_id: l.representante_id, representante_codigo: l.codigo, representante_origem: l.origem, representante_ligado_em: l.quando })
   }
-  async listarClientes() { return this.clientes.map((c) => ({ ...c })) }
-  async listarLicencas() { return this.licencas.map((l) => ({ ...l })) }
-  async listarPagamentos() { return this.pagamentos.map((p) => ({ ...p })) }
+  async listarClientes(o: { comTeste?: boolean } = {}) { return this.clientes.filter((c) => o.comTeste || !c.teste).map((c) => ({ ...c })) }
+  async listarLicencas(o: { comTeste?: boolean } = {}) { return this.licencas.filter((l) => o.comTeste || !l.teste).map((l) => ({ ...l })) }
+  async listarPagamentos(o: { comTeste?: boolean } = {}) { return this.pagamentos.filter((p) => o.comTeste || !p.teste).map((p) => ({ ...p })) }
   async listarAtivacoes() { return this.ativacoes.map((a) => ({ ...a })) }
   async listarTrocas() { return this.trocas.map((t) => ({ ...t })) }
   async ocorrenciasAbertas(limite: number) {

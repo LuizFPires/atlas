@@ -168,6 +168,7 @@ const C_REP = 'id,nome,cidade,uf,email,telefone,codigo,situacao,criado_em,suspen
 const representante = (r: any) => ({ id: r.id, nome: r.nome, cidade: r.cidade ?? null, uf: r.uf ?? null, email: r.email, telefone: r.telefone ?? null, codigo: r.codigo, situacao: r.situacao, criado_em: new Date(r.criado_em), suspenso_em: dt(r.suspenso_em), desligado_em: dt(r.desligado_em), percentual_saida: r.percentual_saida === null || r.percentual_saida === undefined ? null : Number(r.percentual_saida), convite_pendente: r.convite_pendente === true, convite_hash: r.convite_hash ?? null, convite_expira_em: dt(r.convite_expira_em), contrato_versao: r.contrato_versao ?? null, contrato_aceito_em: dt(r.contrato_aceito_em), horarios: r.horarios ?? null, metas: r.metas ?? null, disponivel_ate: dt(r.disponivel_ate), ultima_conversa_em: dt(r.ultima_conversa_em), sala_video: r.sala_video ?? null })
 const C_CONTATO_REP = 'id,representante_id,nome,email,telefone,empresa,cargo,cidade,uf,situacao,origem,criado_em'
 const contatoRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, nome: r.nome, email: r.email ?? null, telefone: r.telefone ?? null, empresa: r.empresa ?? null, cargo: r.cargo ?? null, cidade: r.cidade ?? null, uf: r.uf ?? null, situacao: r.situacao, origem: r.origem, criado_em: new Date(r.criado_em) })
+const semTeste = (q: any, o: { comTeste?: boolean }) => (o.comTeste ? q : q.eq('teste', false))
 const C_TRAVA_REP = 'id,representante_id,inicio,fim,criado_em,motivo'
 const travaRep = (r: any) => ({ id: r.id, representante_id: r.representante_id, inicio: new Date(r.inicio), fim: new Date(r.fim), criado_em: new Date(r.criado_em), motivo: r.motivo ?? null })
 const C_CONVERSA = 'id,representante_id,inicio,fim,nome,email,whatsapp,cidade,uf,resumo,situacao,contato_id,negocio_id,criado_em,token_hash,lembrete_1d_em,lembrete_1h_em,idioma,fuso'
@@ -252,9 +253,9 @@ export function criarStoreSupabase() {
       if (ref.cliente) return um(t('licencas').select(C_LICENCA).eq('conta_gateway_id', conta).eq('gateway_cliente_ref', ref.cliente), licenca)
       return null
     },
-    async licencasAtrasadas() { return (await ler(() => t('licencas').select(C_LICENCA).eq('status', 'atrasada').order('id'))).map(licenca) },
+    async licencasAtrasadas() { return (await ler(() => t('licencas').select(C_LICENCA).eq('status', 'atrasada').eq('teste', false).order('id'))).map(licenca) },
     async licencasEncerramentoVencido(agora: Date) {
-      return (await ler(() => t('licencas').select(C_LICENCA).neq('status', 'cancelada').not('mensalidade_encerra_em', 'is', null).lte('mensalidade_encerra_em', agora.toISOString()).order('id'))).map(licenca)
+      return (await ler(() => t('licencas').select(C_LICENCA).neq('status', 'cancelada').eq('teste', false).not('mensalidade_encerra_em', 'is', null).lte('mensalidade_encerra_em', agora.toISOString()).order('id'))).map(licenca)
     },
     async criarCortesia(c: any) {
       const r = await rpc('criar_cortesia', { p_email: c.email, p_nome: c.nome, p_validade: iso(c.validade_em), p_agora: iso(c.agora) })
@@ -487,10 +488,11 @@ export function criarStoreSupabase() {
     sessaoPorId: (id: string) => um(t('sessoes_checkout').select('conta_gateway_id,sessao_id,email,paga').eq('sessao_id', id), (r: any) => r && { conta_gateway_id: r.conta_gateway_id, sessao_id: r.sessao_id, email: r.email, paga: r.paga }),
 
     // ── painel do administrador (M7): só colunas seguras ──
-    async listarClientes() { return (await ler(() => t('clientes').select(C_CLIENTE).order('id'))).map(cliente) },
-    async listarLicencas() { return (await ler(() => t('licencas').select(C_LICENCA).order('id'))).map(licenca) },
-    async listarPagamentos() {
-      return (await ler(() => t('pagamentos').select('licenca_id,tipo,valor,status,pago_em,segmento').order('id'))).map(pagamento) // sem gateway_ref/pi/conta (segmento não é sensível: diz só qual app pronto)
+    // Luiz, 13/12/2026: fictícios de teste (coluna teste, 0069) ficam fora, a não ser com { comTeste: true }.
+    async listarClientes(o: { comTeste?: boolean } = {}) { return (await ler(() => semTeste(t('clientes').select(`${C_CLIENTE},teste`), o).order('id'))).map((r: any) => ({ ...cliente(r), teste: !!r.teste })) },
+    async listarLicencas(o: { comTeste?: boolean } = {}) { return (await ler(() => semTeste(t('licencas').select(`${C_LICENCA},teste`), o).order('id'))).map((r: any) => ({ ...licenca(r), teste: !!r.teste })) },
+    async listarPagamentos(o: { comTeste?: boolean } = {}) {
+      return (await ler(() => semTeste(t('pagamentos').select('licenca_id,tipo,valor,status,pago_em,segmento,teste'), o).order('id'))).map((r: any) => ({ ...pagamento(r), teste: !!r.teste })) // sem gateway_ref/pi/conta (segmento não é sensível: diz só qual app pronto)
     },
     async listarAtivacoes() { return (await ler(() => t('ativacoes').select(C_ATIVACAO_ADMIN).order('id'))).map(ativacao) }, // sem token_hash
     async listarTrocas() { return (await ler(() => t('trocas_computador').select('licenca_id,de_hash,para_hash,feita_em,por_admin').order('feita_em').order('id'))).map(troca) },
