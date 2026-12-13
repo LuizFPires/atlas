@@ -4,9 +4,10 @@
 import { useState, type FormEvent } from 'react'
 import { Icone } from '../ui/Icone'
 import type { MetasRep, PainelDoRepresentante, RepresentanteApi } from './representante-api'
-import { faixaPara, metaFalta, projetarCurva, simularFechamento } from './representante-carteira'
+import { aCaminho, faixaPara, metaFalta, projetarCurva, simularFechamento } from './representante-carteira'
+import { linkWhatsapp } from './representante-agenda'
 import { useCrm } from './RepresentanteCrm'
-import { ETAPAS, type EtapaNegocio } from './representante-crm'
+import { ETAPAS, NOME_DO_PLANO, planoDoValor, type EtapaNegocio } from './representante-crm'
 
 const reais = (v: number, casas = 2) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas })
 const pct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
@@ -16,29 +17,34 @@ const curto = (mes: string) => MES_CURTO[Number(mes.slice(5, 7)) - 1] ?? mes
 const nomeDoMes = (mes: string) => `${MES_LONGO[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`
 const milhar = (v: number) => (v >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k` : String(Math.round(v)))
 
-function Curva({ p, meta }: { p: PainelDoRepresentante; meta: number | null }) {
-  const { real, projecao } = projetarCurva(p.recebimentos.map((m) => ({ mes: m.mes, valor: m.valor })), 6)
+function Curva({ curva, meta, fechados = 0 }: { curva: ReturnType<typeof projetarCurva>; meta: number | null; fechados?: number }) {
+  const { real, projecao, margem } = curva
+  // Luiz, 13/12/2026 (13h18): com os fechados que ainda não pagaram, a partir do mês que vem.
+  const comFechados = fechados > 0 ? projecao.map((m) => ({ ...m, valor: m.valor + fechados })) : []
   const todos = [...real, ...projecao]
   if (real.length === 0) return <p className="ad-mute">A curva aparece quando a sua carteira tiver o primeiro mês.</p>
   const W = 720, H = 240, esq = 46, dir = 16, topo = 18, baixo = 28
-  const maior = Math.max(meta ?? 0, ...todos.map((x) => x.valor * 1.15), 100)
+  const maior = Math.max(meta ?? 0, ...todos.map((x) => x.valor * 1.15), ...comFechados.map((x) => x.valor * 1.05), ...margem.map((x) => x.cima * 1.03), 100)
   const x = (i: number) => esq + (todos.length === 1 ? 0 : (i * (W - esq - dir)) / (todos.length - 1))
   const y = (v: number) => topo + (1 - v / maior) * (H - topo - baixo)
   const iHoje = real.length - 1
   const pts = (xs: Array<{ valor: number }>, de = 0) => xs.map((m, i) => `${x(i + de)},${y(m.valor)}`).join(' ')
-  const faixaCima = projecao.map((m, i) => `${x(i + real.length)},${y(m.valor * 1.18)}`)
-  const faixaBaixo = [...projecao].map((m, i) => `${x(i + real.length)},${y(m.valor * 0.82)}`).reverse()
+  const faixaCima = margem.map((m, i) => `${x(i + real.length)},${y(m.cima)}`)
+  const faixaBaixo = margem.map((m, i) => `${x(i + real.length)},${y(m.baixo)}`).reverse()
   const grade = [0, 0.25, 0.5, 0.75, 1].map((f) => f * maior)
   return (
-    <svg className="rc-curva" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Curva de crescimento: ${real.map((m) => `${curto(m.mes)} ${reais(m.valor, 0)}`).join(', ')}; projeção para ${curto(projecao[projecao.length - 1]?.mes ?? '')}: ${reais(projecao[projecao.length - 1]?.valor ?? 0, 0)}`}>
+    <svg className="rc-curva" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Curva de crescimento: ${real.map((m) => `${curto(m.mes)} ${reais(m.valor, 0)}`).join(', ')}; projeção para ${curto(projecao[projecao.length - 1]?.mes ?? '')}: ${reais(projecao[projecao.length - 1]?.valor ?? 0, 0)}${comFechados.length ? `; com os fechados que ainda não pagaram: ${reais(comFechados[comFechados.length - 1].valor, 0)}` : ''}`}>
       {grade.map((v) => <g key={v}><line x1={esq} x2={W - dir} y1={y(v)} y2={y(v)} className="rc-grade" /><text x={esq - 8} y={y(v) + 4} textAnchor="end" className="rc-eixo">{milhar(v)}</text></g>)}
       {todos.map((m, i) => <text key={m.mes} x={x(i)} y={H - 8} textAnchor="middle" className="rc-eixo">{curto(m.mes)}</text>)}
-      {projecao.length > 0 && <polygon points={[`${x(iHoje)},${y(real[iHoje].valor)}`, ...faixaCima, ...faixaBaixo].join(' ')} className="rc-faixa" />}
+      {margem.length > 0 && <polygon points={[`${x(iHoje)},${y(real[iHoje].valor)}`, ...faixaCima, ...faixaBaixo].join(' ')} className="rc-faixa" />}
       <line x1={x(iHoje)} x2={x(iHoje)} y1={topo} y2={H - baixo} className="rc-hoje" />
       <text x={x(iHoje) + 6} y={topo + 10} className="rc-eixo">hoje</text>
       {meta !== null && <g><line x1={esq} x2={W - dir} y1={y(meta)} y2={y(meta)} className="rc-meta" /><text x={W - dir} y={y(meta) - 6} textAnchor="end" className="rc-meta-txt">{`sua meta ${reais(meta, 0)}/mês`}</text></g>}
       <polyline points={pts(real)} className="rc-real" />
       {projecao.length > 0 && <polyline points={`${x(iHoje)},${y(real[iHoje].valor)} ${pts(projecao, real.length)}`} className="rc-proj" />}
+      {comFechados.length > 0 && <polyline points={`${x(iHoje)},${y(real[iHoje].valor)} ${pts(comFechados, real.length)}`} className="rc-fech" />}
+      {projecao.length > 0 && <text x={x(todos.length - 1) - 4} y={y(projecao[projecao.length - 1].valor) + 14} textAnchor="end" className="rc-fim">{reais(projecao[projecao.length - 1].valor, 0)}</text>}
+      {comFechados.length > 0 && <text x={x(todos.length - 1) - 4} y={y(comFechados[comFechados.length - 1].valor) - 6} textAnchor="end" className="rc-fim rc-fim--fech">{reais(comFechados[comFechados.length - 1].valor, 0)}</text>}
       {real.map((m, i) => <circle key={m.mes} cx={x(i)} cy={y(m.valor)} r={4} className="rc-ponto" />)}
     </svg>
   )
@@ -110,6 +116,11 @@ export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteAp
   const novosNoMes = p.clientes.filter((c) => c.desde?.slice(0, 7) === mesAgora).length
   const sim = simularFechamento(r, crm?.negocios ?? [], fechar, faixas, colunas)
   const proporcao = r.faturou_mes > 0 ? r.liquido_mes / r.faturou_mes : 1
+  const curva = projetarCurva(p.recebimentos.map((m) => ({ mes: m.mes, valor: m.valor })), 6)
+  const ultProj = curva.projecao[curva.projecao.length - 1]
+  const m0 = curva.margem[0]
+  const mN = curva.margem[curva.margem.length - 1]
+  const vem = aCaminho(crm?.negocios ?? [], crm?.contatos ?? [], p.clientes, r.faixa, proporcao)
   const falta = metas.receita !== null ? metaFalta(metas.receita, r.recebe_mes, proporcao, faixaPara(r.faturou_mes, faixas)) : null
   const progresso = metas.receita ? Math.min(100, (r.recebe_mes / metas.receita) * 100) : 0
   return (
@@ -123,10 +134,42 @@ export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteAp
         <div className="ad-kpi"><span className="ad-kpi-nome">Sua faixa</span><span className="ad-kpi-v">{pct(r.faixa)}</span><span className="ad-mute2">{r.proxima ? `faltam ${reais(r.proxima.falta, 0)} de faturamento para ${pct(r.proxima.faixa)}` : 'a faixa mais alta'}</span></div>
       </div>
 
+      <section className="ad-card rc-caminho" aria-label="Fechados, a caminho">
+        <div className="rc-cab"><b>Fechados, a caminho</b><b className="rc-lime ad-num">{crm ? `+${reais(vem.porMes, 0)}/mês quando pagarem` : ''}</b></div>
+        <p className="ad-mute2">Clientes que você marcou como “Fechou” no funil e ainda não pagaram. Quando o pagamento entra pelo seu link, eles saem daqui e passam a contar em “Clientes pagando”.</p>
+        {!crm && <p className="ad-mute">Carregando o seu funil…</p>}
+        {crm && vem.itens.length === 0 && <p className="ad-mute">Nenhum cliente fechado esperando pagamento.</p>}
+        {vem.itens.length > 0 && (
+          <ul className="rc-fila">
+            {vem.itens.map((it) => {
+              const pl = planoDoValor(it.negocio.valor)
+              const nome1 = it.nome.split(' ')[0]
+              return (
+                <li key={it.negocio.id}>
+                  <span><b>{it.nome}</b><span className="ad-mute2">{pl ? `${NOME_DO_PLANO[pl.plano]} ${pl.ciclo}` : reais(it.negocio.valor)}</span></span>
+                  <span className="ad-num">{`sua parte ${reais(it.suaParte, 0)}/mês`}</span>
+                  {it.telefone
+                    ? <a className="cr-acao cr-acao--texto" href={linkWhatsapp(it.telefone, `Oi, ${nome1}! Este é o meu link do Atlas para assinar: ${r.link}`)} target="_blank" rel="noreferrer" aria-label={`Mandar o meu link para ${nome1}`}><Icone nome="whatsapp" tamanho={14} />Mandar o meu link</a>
+                    : <span className="ad-mute2">sem WhatsApp na ficha</span>}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {(vem.jaPagando > 0 || vem.semPlano > 0) && <p className="ad-mute2">{[vem.jaPagando ? `${vem.jaPagando === 1 ? '1 fechado já está pagando' : `${vem.jaPagando} fechados já estão pagando`} (já contam no mês)` : '', vem.semPlano ? `${vem.semPlano === 1 ? '1 sem plano' : `${vem.semPlano} sem plano`} na ficha (escolha o plano para entrar na conta)` : ''].filter(Boolean).join('. ')}.</p>}
+      </section>
+
       <div className="rc-duas">
         <section className="ad-card" aria-label="Curva de crescimento">
-          <div className="rc-cab"><b>Curva de crescimento</b><span className="ad-mute2">— realizado · - - projeção pelo ritmo dos últimos meses</span></div>
-          <Curva p={p} meta={metas.receita} />
+          <div className="rc-cab"><b>Curva de crescimento</b><span className="ad-mute2">quanto você recebe por mês</span></div>
+          <Curva curva={curva} meta={metas.receita} fechados={vem.porMes} />
+          <ul className="rc-legenda" aria-label="O que cada linha do gráfico mostra">
+            <li><i className="rc-sw rc-sw--real" aria-hidden="true" /><span><b>Linha cheia:</b> o que você recebeu de verdade, mês a mês.</span></li>
+            <li><i className="rc-sw rc-sw--proj" aria-hidden="true" /><span><b>Tracejada:</b> {!ultProj ? 'a previsão aparece quando você tiver o primeiro mês de recebimento.' : curva.ritmo > 0 ? `nos últimos meses você cresceu em média ${reais(curva.ritmo, 0)} por mês. A tracejada continua esse ritmo: em ${nomeDoMes(ultProj.mes)} você chegaria a ${reais(ultProj.valor, 0)} por mês.` : `nos últimos meses o seu ganho não cresceu. A tracejada fica no valor de hoje (${reais(ultProj.valor, 0)} por mês) até você voltar a crescer.`}</span></li>
+            <li><i className="rc-sw rc-sw--faixa" aria-hidden="true" /><span><b>Sombra verde:</b> {curva.variacao !== null && m0 && mN ? `a margem da previsão, tirada do seu histórico. De um mês para o outro, o seu ganho variou cerca de ${reais(curva.variacao, 0)} para mais ou para menos, fora do ritmo. Por isso o mês que vem deve ficar entre ${reais(m0.baixo, 0)} e ${reais(m0.cima, 0)}. A sombra abre com o tempo porque prever longe é mais incerto: em ${nomeDoMes(mN.mes)}, entre ${reais(mN.baixo, 0)} e ${reais(mN.cima, 0)}. É uma estimativa, não uma garantia.` : 'a margem da previsão aparece quando você tiver 3 meses de recebimento. Antes disso não dá para medir quanto o seu ganho varia de um mês para o outro.'}</span></li>
+            {vem.porMes > 0 && <li><i className="rc-sw rc-sw--fech" aria-hidden="true" /><span><b>Pontilhada branca:</b> {`com os fechados que ainda não pagaram, quando pagarem: mais ${reais(vem.porMes, 0)} por mês (veja “Fechados, a caminho”).`}</span></li>}
+            {metas.receita !== null && <li><i className="rc-sw rc-sw--meta" aria-hidden="true" /><span><b>Roxa:</b> {`a sua meta de ${reais(metas.receita, 0)} por mês.`}</span></li>}
+          </ul>
         </section>
         <section className="ad-card" aria-label="E se eu fechar">
           <b>E se eu fechar…</b>

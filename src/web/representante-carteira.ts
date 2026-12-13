@@ -45,15 +45,27 @@ export function simularFechamento(r: { faturou_mes: number; liquido_mes: number;
 
 const mesMais = (mes: string, n: number) => { const [a, m] = mes.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + n, 1)); return d.toISOString().slice(0, 7) }
 
-/** Curva de crescimento: os meses que já foram (do mais velho ao mais novo) e `adiante` meses pelo ritmo médio dos últimos 3. */
+/**
+ * Curva de crescimento: os meses que já foram (do mais velho ao mais novo) e `adiante` meses pelo ritmo médio dos últimos 3.
+ * Luiz, 13/12/2026 (13h27): a margem (a sombra) sai do histórico de cada um, e não de um número fixo: o quanto o ganho dele
+ * variou de um mês para o outro (desvio padrão das variações, últimos até 6 meses), abrindo com a raiz dos meses à frente
+ * (prever longe é mais incerto). Com menos de 3 meses não há como medir: sem sombra.
+ */
 export function projetarCurva(meses: Array<{ mes: string; valor: number }>, adiante = 6) {
   const real = [...meses].sort((a, b) => a.mes.localeCompare(b.mes))
-  if (!real.length) return { real, projecao: [] as Array<{ mes: string; valor: number }> }
+  const vazio = { real, projecao: [] as Array<{ mes: string; valor: number }>, margem: [] as Array<{ mes: string; baixo: number; cima: number }>, ritmo: 0, variacao: null as number | null }
+  if (!real.length) return vazio
   const ult = real[real.length - 1]
   const base = real[Math.max(0, real.length - 4)]
   const passos = real.length - 1 - Math.max(0, real.length - 4)
   const ritmo = passos > 0 ? Math.max(0, (ult.valor - base.valor) / passos) : 0
-  return { real, projecao: Array.from({ length: adiante }, (_, i) => ({ mes: mesMais(ult.mes, i + 1), valor: Math.round((ult.valor + ritmo * (i + 1)) * 100) / 100 })) }
+  const projecao = Array.from({ length: adiante }, (_, i) => ({ mes: mesMais(ult.mes, i + 1), valor: Math.round((ult.valor + ritmo * (i + 1)) * 100) / 100 }))
+  const deltas = real.slice(-7).slice(1).map((m, i) => m.valor - real.slice(-7)[i].valor)
+  if (deltas.length < 2) return { ...vazio, projecao, ritmo }
+  const media = deltas.reduce((a, b) => a + b, 0) / deltas.length
+  const variacao = Math.sqrt(deltas.reduce((a, d) => a + (d - media) ** 2, 0) / (deltas.length - 1))
+  const margem = projecao.map((m, i) => { const folga = variacao * Math.sqrt(i + 1); return { mes: m.mes, baixo: Math.max(0, m.valor - folga), cima: m.valor + folga } })
+  return { real, projecao, margem, ritmo, variacao }
 }
 
 /** Meta de receita: quanto falta e quantos clientes no Team (ou no Start) mensal fecham a diferença, na faixa de hoje. */
@@ -83,4 +95,25 @@ export function tarefasDoDia({ leads, clientes, reunioes, agora = new Date() }: 
   const esquecidos = leads.filter((l) => l.diasSemContato >= 7 && !comTarefa.has(l.contato.id) && (!l.etapa || etapaDe(l.etapa).aberta)).sort((a, b) => b.diasSemContato - a.diasSemContato).slice(0, 3)
   for (const l of esquecidos) t.push({ id: `esquecido:${l.contato.id}`, tipo: 'esquecido', titulo: `${l.contato.nome} está sem contato há ${l.diasSemContato} dias`, contatoId: l.contato.id, nome: l.contato.nome, telefone: l.contato.telefone, email: l.contato.email })
   return t
+}
+
+/**
+ * Luiz, 13/12/2026 (13h18): previsibilidade. Cartões em "Fechou" (com plano) cujo contato ainda não aparece pagando
+ * (mesmo e-mail entre os clientes em dia): quanto da parte dele vem por mês quando pagarem, na faixa e no líquido de hoje.
+ */
+export function aCaminho(negocios: Negocio[], contatos: Contato[], clientes: MeuCliente[], faixa: number, proporcaoLiquido: number) {
+  const pagando = new Set(clientes.filter((c) => c.situacao === 'em_dia').map((c) => c.email.trim().toLowerCase()))
+  const porId = new Map(contatos.map((c) => [c.id, c]))
+  const fechados = negocios.filter((n) => n.etapa === 'ganho')
+  let jaPagando = 0
+  let semPlano = 0
+  const itens: Array<{ negocio: Negocio; nome: string; telefone: string | null; mensal: number; suaParte: number }> = []
+  for (const n of fechados) {
+    const c = n.contato_id ? porId.get(n.contato_id) : undefined
+    if (c?.email && pagando.has(c.email.trim().toLowerCase())) { jaPagando++; continue }
+    if (!(n.valor > 0)) { semPlano++; continue }
+    const mensal = mensalDoNegocio(n.valor)
+    itens.push({ negocio: n, nome: c?.nome ?? n.contato_nome ?? n.titulo, telefone: c?.telefone ?? null, mensal, suaParte: Math.round(mensal * proporcaoLiquido * (faixa / 100) * 100) / 100 })
+  }
+  return { itens, jaPagando, semPlano, porMes: Math.round(itens.reduce((s, i) => s + i.suaParte, 0) * 100) / 100 }
 }

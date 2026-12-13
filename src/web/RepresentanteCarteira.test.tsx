@@ -154,6 +154,30 @@ describe('Recebimentos', () => {
     expect(conta).toHaveTextContent(/“Fechou” não entra/)
   })
 
+  it('"Fechados, a caminho": quem fechou no funil e ainda não pagou, quanto vem por mês e o botão do link; a curva mostra com eles', async () => {
+    await entrar('Recebimentos')
+    const caixa = await screen.findByRole('region', { name: 'Fechados, a caminho' })
+    await waitFor(() => expect(caixa).toHaveTextContent('Renata Lopes'))
+    expect(caixa).toHaveTextContent('Master anual')
+    expect(caixa).toHaveTextContent(/\+R\$ [\d.]+\/mês quando pagarem/)
+    expect(within(caixa).getByRole('link', { name: 'Mandar o meu link para Renata' })).toHaveAttribute('href', expect.stringContaining('atlas-ia.app.br%2Fr%2Fmarina'))
+    expect(screen.getByRole('img', { name: /Curva de crescimento/ })).toHaveAccessibleName(/com os fechados/)
+  })
+
+  // Luiz, 13/12/2026 (13h24): "o que essa sombra verde representa? … não deixar nenhuma informação no ar".
+  it('a curva explica cada linha e a sombra numa legenda com palavras simples, com os valores do último mês', async () => {
+    await entrar('Recebimentos')
+    const leg = await screen.findByRole('list', { name: 'O que cada linha do gráfico mostra' })
+    await waitFor(() => expect(leg).toHaveTextContent('com os fechados'))
+    const itens = within(leg).getAllByRole('listitem').map((li) => li.textContent ?? '')
+    expect(itens.some((t) => /Linha cheia.*o que você recebeu de verdade/i.test(t))).toBe(true)
+    expect(itens.some((t) => /Tracejada.*cresceu em média R\$\s[\d.]+ por mês.*continua esse ritmo/i.test(t))).toBe(true)
+    expect(itens.some((t) => /Sombra verde.*tirada do seu histórico.*variou cerca de R\$\s[\d.]+.*o mês que vem deve ficar entre R\$\s[\d.]+ e R\$\s[\d.]+/i.test(t))).toBe(true)
+    expect(leg).not.toHaveTextContent('18%')
+    expect(itens.some((t) => /Pontilhada.*com os fechados.*quando pagarem/i.test(t))).toBe(true)
+    expect(itens.some((t) => /Roxa.*sua meta/i.test(t))).toBe(true)
+  })
+
   it('metas: mostra o progresso e o que falta; mudar e salvar', async () => {
     const api = await entrar('Recebimentos', criarRepresentanteFixture())
     const salvar = vi.spyOn(api, 'salvarMetas')
