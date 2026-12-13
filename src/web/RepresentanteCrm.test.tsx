@@ -6,7 +6,7 @@ import { Representante } from './Representante'
 import { criarRepresentanteFixture } from './representante-fixture'
 
 // M91 parte 2 (Luiz, 05/12/2026): o CRM do representante, aproveitando o Pipeflow CRM dele.
-// Quadro de Propostas (arrastar e soltar, e "Mover" para o celular), Contatos com histórico e os números no Início.
+// Quadro de Propostas (arrastar e soltar; no celular, a etapa muda na ficha), Contatos com histórico e os números no Início.
 describe('CRM do representante', () => {
   beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
   const entrar = async (aba?: string, api = criarRepresentanteFixture()) => {
@@ -126,28 +126,14 @@ describe('CRM do representante', () => {
       expect(await within(f).findByRole('alert')).toHaveTextContent('Confira o valor')
     })
 
-    it('"Mover" (para o celular) leva o cartão para o fim da outra coluna e avisa', async () => {
-      const api = criarRepresentanteFixture()
-      const pedidos: Array<[string, string, number]> = []
-      const mover = api.moverNegocio
-      api.moverNegocio = async (id, etapa, posicao) => { pedidos.push([id, etapa, posicao]); return mover(id, etapa, posicao) }
-      await entrar('Funil de vendas', api)
+    // Luiz, 13/12/2026 (12h53): "pode tirar essa opção... o movimento vai ser sempre por drag n drop".
+    it('o cartão não tem mais "Mover": no computador arrasta; no celular a etapa muda dentro da ficha', async () => {
+      await entrar('Funil de vendas')
       const cartao = await cartaoDe('Novo', 'Paulo Mendes')
-      await userEvent.selectOptions(within(cartao).getByLabelText('Mover Paulo Mendes para'), 'proposta')
-      expect(await cartaoDe('Proposta enviada', 'Paulo Mendes')).toBeInTheDocument()
-      expect(within(await coluna('Novo')).getByText('Ninguém aqui')).toBeInTheDocument()
-      expect(pedidos).toEqual([['n1', 'proposta', 2048]])
-      expect(await screen.findByText('Paulo Mendes foi para Proposta enviada.')).toBeInTheDocument()
-    })
-
-    it('se o servidor recusar a mudança, o cartão volta para onde estava e o erro aparece', async () => {
-      const api = criarRepresentanteFixture()
-      api.moverNegocio = async () => ({ ok: false, mensagem: 'Sem conexão com o servidor. Veja a sua internet e tente de novo.' })
-      await entrar('Funil de vendas', api)
-      const cartao = await cartaoDe('Novo', 'Paulo Mendes')
-      await userEvent.selectOptions(within(cartao).getByLabelText('Mover Paulo Mendes para'), 'proposta')
-      expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão com o servidor')
-      expect(await cartaoDe('Novo', 'Paulo Mendes')).toBeInTheDocument()
+      expect(within(cartao).queryByRole('combobox')).toBeNull()
+      expect(screen.queryByLabelText(/^Mover /)).toBeNull()
+      expect(screen.queryByText(/use “Mover”/)).toBeNull()
+      expect(screen.getByText(/Arraste o cartão para mudar de etapa/)).toBeInTheDocument()
     })
 
     it('tirar do quadro fica dentro da ficha e pede confirmação', async () => {
