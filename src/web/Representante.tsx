@@ -8,6 +8,7 @@ import { linkDeRecuperacaoComErro, MSG_LINK_VENCIDO, MSG_SENHA_ENVIADA, tokenDeR
 import { Agenda } from './RepresentanteAgenda'
 import { NegociosNoInicio, Propostas } from './RepresentanteCrm'
 import { Carteira } from './RepresentanteCarteira'
+import { Hoje } from './RepresentanteHoje'
 import { MapaRepresentante } from './RepresentanteMapa'
 import { RecebimentosPainel } from './RepresentanteRecebimentos'
 import { MenuDeBaixo } from './MenuDeBaixo'
@@ -192,7 +193,8 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
         {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. Você recebe o que os seus clientes pagaram até esse dia, com o percentual do dia da saída. A indenização da lei dos representantes, quando couber, é paga à parte.</p>}
         {erro && <p role="alert" className="ad-erro">{erro}</p>}
         {!p && !erro && (aba === 'inicio' || aba === 'recebimentos') && <p role="status" className="ad-mute">Carregando a sua carteira…</p>}
-        {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">a sua carteira hoje</span></div>}
+        {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">{new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' })}</span></div>}
+        {aba === 'inicio' && <Hoje api={api} p={p} podeMexer={situacao !== 'desligado'} onAgenda={() => setAba('agenda')} />}
         {p && aba === 'inicio' && <Inicio p={p} />}
         {p && aba === 'inicio' && <NegociosNoInicio api={api} />}
         {aba === 'agenda' && <Agenda api={api} podeMexer={mexe && situacao === 'ativo'} />}

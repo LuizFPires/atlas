@@ -47,8 +47,9 @@ describe('agenda em grade', () => {
       return { ...r, semana: { ...r.semana, dias: r.semana.dias.map((d) => ({ ...d, itens: d.itens.map((i) => (i.tipo === 'livre' ? { ...i, tipo: 'passou' as const } : i)) })) } }
     }
     await entrar(api)
-    await waitFor(() => expect(pedidos.length).toBeGreaterThan(1))
-    const segunda = (pedidos[1] as { de: string }).de
+    // O Início também lê a agenda (sem janela); a grade pede depois a semana escolhida, com { de }.
+    await waitFor(() => expect(pedidos.some((p) => typeof p === 'object' && p !== null)).toBe(true))
+    const segunda = (pedidos.find((p) => typeof p === 'object' && p !== null) as { de: string }).de
     expect(new Date(`${segunda}T12:00:00Z`).getUTCDay()).toBe(1)
   })
 

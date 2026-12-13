@@ -165,3 +165,41 @@ describe('Mapa', () => {
     await waitFor(() => expect(within(r).getAllByRole('listitem')[0]).toHaveTextContent('Belo Horizonte/MG'))
   })
 })
+
+describe('Início: para fazer hoje e agenda de hoje', () => {
+  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
+  const naHome = async (api = criarRepresentanteFixture()) => {
+    render(<TemaProvider><Representante api={api} /></TemaProvider>)
+    await userEvent.type(await screen.findByLabelText('Seu e-mail'), 'marina@exemplo.com.br')
+    await userEvent.type(screen.getByLabelText('Senha'), 'senha-de-teste')
+    await userEvent.click(screen.getByRole('button', { name: /^Entrar/ }))
+    await screen.findByRole('heading', { name: /Olá, Marina/ })
+    return api
+  }
+  it('a lista junta cliente atrasado e cliente parado, com a ação ali mesmo', async () => {
+    await naHome()
+    const r = await screen.findByRole('region', { name: 'Para fazer hoje' })
+    await waitFor(() => expect(within(r).getAllByRole('listitem').length).toBeGreaterThan(0))
+    expect(r).toHaveTextContent('Oficina do Tonho está com o pagamento atrasado')
+    const ajuda = within(r).getByRole('link', { name: 'Lembrar: Oficina do Tonho' })
+    expect(decodeURIComponent(ajuda.getAttribute('href') ?? '')).toContain('o pagamento do Atlas deste mês ainda não entrou')
+  })
+  it('marcar como feito risca, conta e fica guardado no aparelho; desmarcar volta', async () => {
+    await naHome()
+    const r = await screen.findByRole('region', { name: 'Para fazer hoje' })
+    const marcar = await within(r).findByRole('checkbox', { name: /Marcar como feito: Oficina do Tonho está com o pagamento atrasado/ })
+    await userEvent.click(marcar)
+    expect(within(r).getByRole('checkbox', { name: /Desmarcar: Oficina do Tonho/ })).toHaveAttribute('aria-checked', 'true')
+    expect(r).toHaveTextContent(/1 de \d+ feitas/)
+    const dia = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
+    expect(JSON.parse(localStorage.getItem(`atlas.representante.feitas.${dia}`) ?? '[]')).toEqual(['atrasado:tonho@exemplo.com.br'])
+    await userEvent.click(within(r).getByRole('checkbox', { name: /Desmarcar: Oficina do Tonho/ }))
+    expect(r).toHaveTextContent(/0 de \d+ feitas/)
+  })
+  it('agenda de hoje ao lado, com "Ver a agenda"', async () => {
+    await naHome()
+    const ag = await screen.findByRole('region', { name: 'Agenda de hoje' })
+    await userEvent.click(within(ag).getByRole('button', { name: 'Ver a agenda' }))
+    expect(await screen.findByRole('grid', { name: 'Horários' })).toBeInTheDocument()
+  })
+})
