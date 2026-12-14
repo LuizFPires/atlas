@@ -3598,7 +3598,14 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				});
 				if (!linha.rodando(pasta)) {
 					if (typeof linha.garantirVez === "function") await linha.garantirVez(pasta);
-					linha.religar(pasta);
+					const arqDecisao = path.join(pastaDaObra(raiz, pasta), ".atlas", "decisao-pendente.json");
+					const pendente = lerJson(arqDecisao);
+					if (pendente && typeof pendente.decisao === "string" && pendente.decisao) {
+						linha.religar(pasta, { decisao: String(pendente.decisao).slice(0, 120) });
+						try {
+							fs.unlinkSync(arqDecisao);
+						} catch {}
+					} else linha.religar(pasta);
 				}
 			},
 			/** Conta religada (27/11/2026): a obra que parou por causa dela continua sozinha, e a pergunta velha some. Obra pausada pelo
@@ -3631,7 +3638,10 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				const v = vigia ? vigia.estado(pasta) : null;
 				const opcao = v && Array.isArray(v.opcoes) ? v.opcoes.find((o) => o.rotulo === rotulo) : null;
 				if (!opcao) throw new Error("opcao-invalida");
-				if (OPCOES_QUE_PAUSAM.has(opcao.rotulo)) {
+				if (opcao.pausa === true && OPCOES_QUE_PAUSAM.has(opcao.rotulo)) {
+					try {
+						fs.unlinkSync(path.join(cwd, ".atlas", "decisao-pendente.json"));
+					} catch {}
 					gravarEstadoLocal(pasta, {
 						...lerEstadoLocal(pasta),
 						pausada: true
@@ -5588,16 +5598,17 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const arqDecisao = path.join(dir, ".atlas", "decisao-pendente.json");
 			const pendente = lerJson(arqDecisao);
 			if (pendente && typeof pendente.decisao === "string" && pendente.decisao && l.estado !== "rodando" && !construcao.linha.rodando(pasta)) {
-				try {
-					require("node:fs").unlinkSync(arqDecisao);
-				} catch {}
+				if ((lerJson(path.join(dir, ".atlas", "estado.json")) || {}).pausada === true) return;
 				try {
 					await garantirKit(pasta);
 					construcao.linha.religar(pasta, { decisao: String(pendente.decisao).slice(0, 120) });
+					try {
+						require("node:fs").unlinkSync(arqDecisao);
+					} catch {}
 					zerar(pasta);
 				} catch (e) {
-					if (e && e.message === "ja-rodando") try {
-						gravarAtomico(arqDecisao, JSON.stringify(pendente) + "\n");
+					if (!(e && (e.message === "ja-rodando" || e.message === "obra-na-nuvem"))) try {
+						require("node:fs").unlinkSync(arqDecisao);
 					} catch {}
 				}
 				return;
@@ -5753,7 +5764,8 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					rotulo: String(o.rotulo).slice(0, 80),
 					explica: String(o.explica || "").slice(0, 200),
 					...estimativas(o),
-					recomendada: !!o.recomendada
+					recomendada: !!o.recomendada,
+					...o.pausa === true ? { pausa: true } : {}
 				})) : [];
 				gravar(pasta, {
 					situacao: "precisa-voce",
@@ -6834,7 +6846,8 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		if (u === "k" || u === "mil") return `≈ ${num(m[1])} mil tokens`;
 		return `≈ ${num(m[1])} ${Number(m[1].replace(",", ".")) >= 2 ? "milhões" : "milhão"} de tokens`;
 	}
-	const RE_OK_PUBLICAR = /\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b[\s\S]{0,160}?(?:publica|no ar|juntar|PR\b|produ[cç][aã]o)|(?:publica|no ar|juntar|PR\b)[\s\S]{0,160}?\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b/i;
+	const PUBLICA_RE = String.raw`(?:publica\w*|ir ao ar|vai ao ar|no ar\b|merge\b|PR\b|produ[cç][aã]o)`;
+	const RE_OK_PUBLICAR = new RegExp(String.raw`\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b[^.?!]{0,120}?` + PUBLICA_RE + "|" + PUBLICA_RE + String.raw`[^.?!]{0,120}?\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b`, "i");
 	const OPCAO_AINDA_NAO = "Ainda não";
 	const OPCOES_PUBLICAR = [{
 		rotulo: "Pode publicar",
@@ -6843,11 +6856,13 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		recomendada: true
 	}, {
 		rotulo: OPCAO_AINDA_NAO,
-		explica: "A mudança fica pronta e guardada, sem ir ao ar. A obra pausa; toque em Continuar quando quiser publicar.",
+		explica: "A mudança fica pronta e guardada, sem ir ao ar. A obra pausa; toque em Continuar obra quando quiser publicar.",
 		tempo: "≈ 1 min",
-		recomendada: false
+		recomendada: false,
+		pausa: true
 	}];
 	const RE_NADA_A_FAZER = /n[aã]o h[aá] (?:mais )?nada (?:para|que eu possa) construir|n[aã]o sobrou nada que eu possa|n[aã]o tem mais nada para construir|n[aã]o consigo (?:aprovar|testar|conferir)/i;
+	const RE_ACAO_DA_PESSOA = /\b(?:at[eé]|quando|depois que|se)\s+voc[eê]\b|\bvoc[eê]\s+(?:precisa|pode|consegue)\b|\b(?:ligue|ligar|mande|mandar|envie|enviar|entre|entrar|crie|criar)\s+(?:a|o|as|os|sua|seu)\b/i;
 	const OPCOES_FECHAR = [{
 		rotulo: "Concluir assim",
 		explica: "O que falta fica anotado como pendência (você vê em Ver como ficou) e a obra fecha em 100%.",
@@ -6855,17 +6870,19 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		recomendada: true
 	}, {
 		rotulo: "Tentar mais tarde",
-		explica: "A obra pausa sem gastar sua cota. Toque em Continuar quando quiser tentar de novo.",
+		explica: "A obra pausa sem gastar sua cota. Toque em Continuar obra quando quiser tentar de novo.",
 		tempo: "≈ 1 min",
-		recomendada: false
+		recomendada: false,
+		pausa: true
 	}];
 	/** Rede de segurança (revisão geral, 14/12/2026): o mesmo pedido de novo em menos de 1 hora não vira outro aviso no diário e no
-	*  celular. "Mesmo" = os primeiros 70 caracteres iguais, sem diferença de maiúsculas, espaços e pontuação. */
+	*  celular. "Mesmo" = um é o começo do outro (ao menos 60 caracteres), até 140, sem diferença de maiúsculas, espaços e pontuação. */
 	const JANELA_PEDIDO_REPETIDO_MS = 36e5;
-	const chavePedido = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 70);
+	const chavePedido = (t) => String(t || "").replace(/^Pediu a voc[eê]:\s*/i, "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 140);
 	function pedidoRepetido(anterior, texto, agoraMs) {
 		if (!anterior || !Number.isFinite(anterior.em) || agoraMs - anterior.em >= JANELA_PEDIDO_REPETIDO_MS) return false;
-		return chavePedido(anterior.texto) === chavePedido(texto);
+		const [x, y] = [chavePedido(anterior.texto), chavePedido(texto)].sort((p, q) => p.length - q.length);
+		return x === y || x.length >= 60 && y.startsWith(x);
 	}
 	function opcoesDaFala(fala) {
 		const t = String(fala || "");
@@ -6886,7 +6903,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 		if (opcoes.length) return opcoes;
 		if (RE_OK_PUBLICAR.test(t)) return OPCOES_PUBLICAR.map((o) => ({ ...o }));
-		if (RE_NADA_A_FAZER.test(t)) return OPCOES_FECHAR.map((o) => ({ ...o }));
+		if (RE_NADA_A_FAZER.test(t) && !RE_PEDE_PESSOA.test(t) && !RE_ACAO_DA_PESSOA.test(t)) return OPCOES_FECHAR.map((o) => ({ ...o }));
 		return RE_PERGUNTA.test(t) ? OPCOES_PADRAO.map((o) => ({ ...o })) : [];
 	}
 	const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i;

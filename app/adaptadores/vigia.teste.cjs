@@ -34,6 +34,23 @@ test('escolha guardada durante um turno: quando a linha para, religa na hora com
   assert.equal(fs.existsSync(path.join(m.raiz, 'obra', '.atlas', 'decisao-pendente.json')), false)
 })
 
+test('escolha guardada: obra pausada pelo cliente não religa; obra na nuvem não perde a escolha', async () => {
+  const m = montar()
+  const arq = path.join(m.raiz, 'obra', '.atlas', 'decisao-pendente.json')
+  fs.writeFileSync(arq, JSON.stringify({ decisao: 'Corrigir e revisar de novo', em: '2026-11-24T09:00:00Z' }))
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'estado.json'), JSON.stringify({ versao: 1, pausada: true }))
+  const religadas = []
+  m.construcao.linha.religar = (p, o) => { religadas.push([p, o]) }
+  m.parou('precisa-voce', 'Escolha')
+  await m.vigia.rodada()
+  assert.deepEqual(religadas, [])
+  assert.equal(fs.existsSync(arq), true, 'a escolha continua guardada para o Continuar')
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'estado.json'), JSON.stringify({ versao: 1, pausada: false }))
+  m.construcao.linha.religar = () => { throw new Error('obra-na-nuvem') }
+  await m.vigia.rodada()
+  assert.equal(fs.existsSync(arq), true, 'a nuvem devolve depois: a escolha não se perde')
+})
+
 test('parou sem avançar: tenta de novo sozinho em 2, 5 e 15 minutos, com o kit garantido antes', async () => {
   const m = montar()
   assert.deepEqual(BACKOFF_MIN, [2, 5, 15])

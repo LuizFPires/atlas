@@ -1065,3 +1065,22 @@ test('pedidoRepetido: mesmo começo de pedido em menos de 1 hora é repetido; ou
   assert.equal(pedidoRepetido(a, 'Pediu a você: Você já tem no seu GitHub um repositório chamado talkin.', t0 + 60_000), false)
   assert.equal(pedidoRepetido(null, 'Pediu a você: x', t0), false)
 })
+
+// Revisão independente (14/12/2026): os botões fixos não podem engolir pedidos que são de outra coisa.
+test('opcoesDaFala: pedido de ação da pessoa não vira "Concluir assim"; pergunta comum não vira "Pode publicar"', () => {
+  const { opcoesDaFala } = require('./construcao.cjs')
+  const rot = (f) => opcoesDaFala(f).map((x) => x.rotulo)
+  assert.equal(rot('Não consigo testar o pagamento até você ligar a conta do Asaas. Pode ligar?').includes('Concluir assim'), false)
+  assert.equal(rot('Preciso da sua decisão: qual cor usar no armário da recepção?').includes('Pode publicar'), false)
+  assert.equal(rot('Preciso da sua aprovação do texto da página de produtos antes de juntar ao resto.').includes('Pode publicar'), false)
+  // os botões fixos que pausam vêm marcados (uma OPÇÃO da linha chamada "Ainda não" não pausa)
+  assert.equal(opcoesDaFala('Falta o seu OK para publicar.').find((o) => o.rotulo === 'Ainda não').pausa, true)
+  assert.equal(opcoesDaFala('Escolha:\nOPÇÃO 1: Ainda não | espero a cor').find((o) => o.rotulo === 'Ainda não').pausa, undefined)
+})
+
+test('pedidoRepetido: pedidos diferentes que só começam igual não são juntados', () => {
+  const { pedidoRepetido } = require('./construcao.cjs')
+  const t0 = Date.parse('2026-12-01T10:00:00Z')
+  const a = { texto: 'Pediu a você: A mudança está pronta, mas ainda não está no ar. Falta escolher a cor do botão de entrar.', em: t0 }
+  assert.equal(pedidoRepetido(a, 'Pediu a você: A mudança está pronta, mas ainda não está no ar. Falta mandar a planilha de preços da SETOP.', t0 + 60_000), false)
+})

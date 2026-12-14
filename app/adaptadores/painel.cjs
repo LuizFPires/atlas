@@ -507,7 +507,13 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       if (!linha.rodando(pasta)) {
         // Luiz, 11/12/2026: pergunta a vez da obra NA HORA; sem isso o 1º toque depois de abrir o Atlas era barrado ("obra-na-nuvem").
         if (typeof linha.garantirVez === 'function') await linha.garantirVez(pasta)
-        linha.religar(pasta)
+        // Escolha guardada (feita com um turno rodando e depois pausada): o Continuar religa com ela.
+        const arqDecisao = path.join(pastaDaObra(raiz, pasta), '.atlas', 'decisao-pendente.json')
+        const pendente = lerJson(arqDecisao)
+        if (pendente && typeof pendente.decisao === 'string' && pendente.decisao) {
+          linha.religar(pasta, { decisao: String(pendente.decisao).slice(0, 120) })
+          try { fs.unlinkSync(arqDecisao) } catch { /* já foi */ }
+        } else linha.religar(pasta)
       }
     },
 
@@ -533,7 +539,8 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       const opcao = v && Array.isArray(v.opcoes) ? v.opcoes.find((o) => o.rotulo === rotulo) : null
       if (!opcao) throw new Error('opcao-invalida')
       // "Ainda não" (OK para publicar, construcao.cjs): a mudança fica guardada e a obra pausa. Religar só perguntaria de novo.
-      if (OPCOES_QUE_PAUSAM.has(opcao.rotulo)) {
+      if (opcao.pausa === true && OPCOES_QUE_PAUSAM.has(opcao.rotulo)) {
+        try { fs.unlinkSync(path.join(cwd, '.atlas', 'decisao-pendente.json')) } catch { /* não havia */ }
         gravarEstadoLocal(pasta, { ...lerEstadoLocal(pasta), pausada: true })
         if (vigia && vigia.zerar) vigia.zerar(pasta)
         if (diario) diario.registrar(cwd, { tipo: 'info', texto: opcao.rotulo === 'Ainda não' ? 'Você preferiu não publicar agora. A mudança fica guardada e a obra pausada; toque em Continuar quando quiser publicar.' : 'Você preferiu tentar mais tarde. A obra fica pausada, sem gastar sua cota; toque em Continuar quando quiser.' })
