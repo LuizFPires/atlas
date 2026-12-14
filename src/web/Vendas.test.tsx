@@ -8,16 +8,21 @@ const montar = (onComprar = vi.fn()) => {
   return { onComprar, ...r }
 }
 
-test('mostra as seções da página de vendas e o preço confirmado', () => {
-  montar()
+test('página enxuta (Luiz, 14/12/2026): 8 blocos, sem os blocos repetidos nem textos de espaço reservado', () => {
+  const { container } = montar()
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sem saber programar')
-  for (const t of ['Se dá para explicar, dá para construir.', 'O Atlas faz o resto, da ideia até o sistema no ar.', 'Escolha até onde o seu sistema vai.', 'Perguntas de quem nunca programou']) {
+  for (const t of ['Se dá para explicar, dá para construir.', 'Escolha até onde o seu sistema vai.', 'Perguntas de quem nunca programou']) {
     expect(screen.getByRole('heading', { name: t })).toBeInTheDocument()
   }
+  expect(screen.getByRole('heading', { name: /Você faz 3 coisas\. O Atlas faz o resto\./ })).toBeInTheDocument()
   // Planos (28/11/2026): sem implantação.
   expect(screen.queryByText('R$ 4.800')).toBeNull()
   expect(screen.queryByText(/Implantação/)).toBeNull()
-  expect(screen.getByText(/Espaço para depoimentos reais/)).toBeInTheDocument()
+  // saíram: depoimentos (até ter de verdade), "O que você recebe", "Para quem é", "Fale como um amigo", "sobe andar por andar", apps prontos.
+  expect(container.textContent).not.toMatch(/Espaço para depoimentos|espaço do seu vídeo|O que você recebe|não é para todo mundo|Curso e treinamento|app do Claude/)
+  expect(container.querySelector('#pronto')).toBeNull()
+  expect(container.textContent).not.toMatch(/3 estilos/)
+  expect(screen.getByText(/10 jeitos prontos/)).toBeInTheDocument()
   expect(screen.getAllByAltText(/canteiro 3D/i).length).toBeGreaterThan(0)
 })
 
@@ -33,17 +38,17 @@ test('não usa emoji nem promete atendimento humano', () => {
   expect(container.textContent).not.toMatch(/atendente|suporte humano|falar com (uma )?pessoa/i)
 })
 
-test('vitrine Comece pronto: 4 exemplares, sem preço na página (o valor só aparece dentro do Atlas); telas só quando os apps estiverem prontos', () => {
-  const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
-  // Opção B (Luiz, 28/11/2026): lista de ramos e a vitrine do escolhido.
-  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument()
-  expect(container.querySelectorAll('#pronto img')).toHaveLength(0)
-  // cada app pronto diz o que vem (app + sistema web, só app ou só web).
-  expect(screen.getByText('App + Web')).toBeInTheDocument()
-  expect(container.querySelector('#pronto')?.textContent).not.toMatch(/R\$|590/)
-  expect(screen.queryByRole('link', { name: /Ver os planos: / })).toBeNull()
-  expect(screen.getByText(/Inclusos no Team anual \(1 app\) e no Master anual \(2 apps\)/)).toBeInTheDocument()
-  expect(screen.getByText(/de uma empresa só/)).toBeInTheDocument()
+// Luiz (14/12/2026): os apps prontos saíram da página; o "app pronto incluso" do plano abre a explicação.
+test('apps prontos: o plano anual abre a explicação (o que são, como chegam, sem preço), e fecha', async () => {
+  render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
+  await userEvent.click(screen.getByRole('button', { name: /2 apps prontos inclusos · em breve/ }))
+  const d = screen.getByRole('dialog', { name: /Escolha um app que já está feito/ })
+  for (const n of ['Barbearia', 'Restaurante', 'Mercearia', 'Academia']) expect(within(d).getByText(n)).toBeInTheDocument()
+  expect(d.textContent).toMatch(/pronto para usar na sua empresa, ainda fora do ar\. Colocar no ar é com você/)
+  expect(d.textContent).toMatch(/Inclusos no Team anual \(1 app\) e no Master anual \(2 apps\)/)
+  expect(d.textContent).not.toMatch(/R\$|590/)
+  await userEvent.click(within(d).getByRole('button', { name: 'Fechar' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 test('planos: Start, Team e Master; anual com 20% e o valor do ano; tabela compara; assinar manda plano e ciclo', async () => {
@@ -71,24 +76,27 @@ test('perto do preço: o Atlas só funciona com uma assinatura do Claude, paga �
   expect(aviso).not.toHaveTextContent(/plano Pro|no Max/)
 })
 
-test('dúvidas explicam quando o sistema vai para o ar: usar por dentro desde o 1º dia, publicar a partir do 8º dia da compra', () => {
+test('dúvidas fechadas: só a pergunta aparece; abrir mostra a resposta (quando vai para o ar: 8º dia da compra)', async () => {
   montar()
   const p = screen.getByText('Quando o meu sistema vai para o ar?')
-  expect(p.parentElement).toHaveTextContent('Desde o primeiro dia')
-  expect(p.parentElement).toHaveTextContent('sem publicar nada')
-  expect(p.parentElement).toHaveTextContent('a partir do 8º dia da compra')
+  const d = p.closest('details') as HTMLDetailsElement
+  expect(d.open).toBe(false)
+  await userEvent.click(p)
+  expect(d.open).toBe(true)
+  expect(d).toHaveTextContent('Desde o primeiro dia')
+  expect(d).toHaveTextContent('a partir do 8º dia da compra')
 })
 
 // Luiz (02/12/2026): cancelamento a qualquer momento, sem multa nem fidelidade; 2ª pergunta, 8 no total.
-test('dúvidas: cancelar quando quiser é a 2ª pergunta, a do pagamento que não passa vem logo depois, e são 9 ao todo', () => {
+test('dúvidas: cancelar é a 2ª, o pagamento que não passa logo depois, e são 6 ao todo', () => {
   montar()
-  const p = screen.getByText('Posso cancelar quando quiser?')
-  expect(p.parentElement).toHaveTextContent('sem multa e sem fidelidade')
-  expect(p.parentElement).toHaveTextContent('até o fim do período já pago')
-  const cards = p.parentElement!.parentElement!.children
-  expect(cards).toHaveLength(9)
-  expect(cards[1]).toBe(p.parentElement)
-  expect(cards[2]).toHaveTextContent('E se o pagamento não passar?')
+  const d = screen.getByText('Posso cancelar quando quiser?').closest('details') as HTMLElement
+  expect(d).toHaveTextContent('sem multa e sem fidelidade')
+  expect(d).toHaveTextContent('até o fim do período já pago')
+  const todas = d.parentElement!.children
+  expect(todas).toHaveLength(6)
+  expect(todas[1]).toBe(d)
+  expect(todas[2]).toHaveTextContent('E se o pagamento não passar?')
 })
 
 test('seção dos agentes: o mestre de obras coordena especialistas de mesa limpa, e a conta de tokens aparece com premissas', () => {
@@ -143,7 +151,7 @@ test('português: bandeira do Brasil marcada, Windows e Mac (nada de "só Window
   montar()
   expect(screen.getByRole('link', { name: 'Português (Brasil)' })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByLabelText('Funciona em Windows, Mac')).toBeInTheDocument()
-  expect(screen.getByText(/no Windows 10 ou 11 e no Mac/)).toBeInTheDocument()
+  expect(screen.getByText('O código é seu, para sempre')).toBeInTheDocument()
 })
 
 // Luiz, 28/11/2026: Testar a ideia com o VÍDEO da própria tela do Atlas (a ideia no centro, as pessoas em volta, as conexões,
@@ -170,9 +178,13 @@ test('Testar a ideia em inglês', () => {
 })
 
 // Luiz, 28/11/2026: o app pronto vem construído e pronto para usar, ainda fora do ar; colocar no ar é do cliente, com as contas dele.
-test('vitrine deixa claro como o app pronto chega', () => {
-  const { container } = render(<TemaProvider><Vendas onComprar={vi.fn()} /></TemaProvider>)
-  expect((container.querySelector('#pronto') as HTMLElement).textContent).toMatch(/pronto para usar na sua empresa, ainda fora do ar\. Colocar no ar é com você/)
+test('a equipe em três frases; o detalhe fica para quem abre "Ver a equipe por dentro"', () => {
+  const { container } = montar()
+  const s = container.querySelector('#equipe-resumo') as HTMLElement
+  expect(s.textContent).toMatch(/14 especialistas de IA/)
+  const d = s.querySelector('details') as HTMLDetailsElement
+  expect(d.open).toBe(false)
+  expect(within(d).getByText('Ver a equipe por dentro')).toBeInTheDocument()
 })
 
 // Luiz (02/12/2026): a equipe do Atlas por modelo do Claude, com gráfico de pizza, em português e em inglês.

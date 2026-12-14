@@ -85,7 +85,7 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
           <form onSubmit={ir} noValidate>
             <CampoFalado rotulo="What’s your email?" type="email" autoComplete="email" valor={email} onChange={setEmail} placeholder="you@yourcompany.com" juntar={juntarFalaEmail} en />
             {blocoSugestao}
-            <p className="v-parcelas-nota">{resumoPlano ?? `${segmento ? TEXTOS_VENDAS.en.precoPronto.avista : TEXTOS_VENDAS.en.preco.valorImplantacao}, one payment.`}</p>
+            <p className="v-parcelas-nota">{resumoPlano ?? `${segmento ? TEXTOS_VENDAS.en.precoPronto.avista : '$1,700' /* implantação antiga (sem plano) */}, one payment.`}</p>
             <IndicacaoCompra en={en} />
           <label className="v-consent">
               <input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />

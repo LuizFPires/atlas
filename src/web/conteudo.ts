@@ -50,8 +50,8 @@ export const prateleira: ItemPronto[] = [
 
 // Ordem do caminho novo (pedido do Luiz, 23/11/2026): a ideia primeiro; as telas começam a nascer enquanto você segue.
 export const tresPassos: Array<{ nome: string; icone: NomeIcone; apoio: string }> = [
-  { nome: 'Conte a sua ideia.', icone: 'microfone', apoio: 'Falando, do seu jeito, com um roteiro do lado. As telas começam a nascer na hora.' },
-  { nome: 'Escolha o visual.', icone: 'imagem', apoio: 'Mostre um site ou app que você gosta. O Atlas monta 3 estilos e você escolhe um.' },
+  { nome: 'Conte a sua ideia.', icone: 'microfone', apoio: 'Falando, como para um amigo. As telas começam a aparecer na hora.' },
+  { nome: 'Escolha o visual.', icone: 'imagem', apoio: 'Entre 10 jeitos prontos, com a sua ideia já desenhada em cada um. Ou mostre um que você gosta.' },
   { nome: 'Escolha um nome.', icone: 'brilho', apoio: 'Um dos nomes que o Atlas sugere, ou o seu. Só isso.' },
 ]
 
@@ -117,9 +117,6 @@ export const duvidas = [
   // Luiz (04/12/2026): a trava por falta de pagamento, bem comunicada antes da compra (a regra é a dos Termos 4.2 e 4.3).
   { p: 'E se o pagamento não passar?', r: 'Você recebe avisos por e-mail e tem 7 dias para regularizar. Depois disso, o Atlas para de construir até o pagamento entrar. O que já está no ar continua funcionando para os seus clientes, e tudo o que você construiu continua seu.' },
   { p: 'Quanto tempo leva uma obra?', r: 'Um sistema simples costuma ficar pronto em poucos dias. O Atlas mostra a previsão antes de começar.' },
-  { p: 'O computador precisa ficar ligado?', r: 'Não o tempo todo. A obra anda enquanto ele está ligado, mas se você desligar nada se perde: quando ligar de novo e abrir o Atlas, ela continua de onde parou. E depois que o sistema está no ar, ele funciona na internet mesmo com o computador desligado.' },
   { p: 'O sistema é meu?', r: 'Sim. O código fica na sua conta e continua seu mesmo se um dia você parar de usar o Atlas.' },
   { p: 'Quando o meu sistema vai para o ar?', r: 'Quando você quiser. Desde o primeiro dia, o Atlas entrega o sistema funcionando para você e a sua equipe usarem por dentro da empresa, sem publicar nada. Para colocar no ar, com o seu endereço e nas lojas, é só pedir quando estiver pronto: a publicação libera a partir do 8º dia da compra, quando termina o prazo de 7 dias para desistir.' },
-  { p: 'E se eu quiser mudar algo depois?', r: 'Você pede com as suas palavras. O Atlas mostra o que vai mudar e só publica quando você aprovar.' },
-  { p: 'Funciona no meu computador?', r: 'Funciona no Windows 10 ou 11 e no Mac, com internet. O instalador confere tudo para você.' },
 ]
