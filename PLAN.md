@@ -1730,3 +1730,16 @@ tela: Representante
 - [ ] 3. O cadastro do representante no admin guarda o idioma e o fuso
 
 Notas: Luiz, 13/12/2026, 07h11: "tudo do ATLAS em português precisa ter também a opção em inglês. O ATLAS será um sistema internacional." A parte do cliente da conversa marcada já saiu bilíngue no Milestone 92; o painel do representante era só em português.
+
+## Milestone 158 — Vender no Brasil pelo Asaas (Pix, boleto, cartão e nota fiscal)
+peso: 3
+spec: SPEC.md
+tela: Vendas
+- [ ] 1. Conta do Asaas da SBL ligada ao Atlas (chave no cofre do Supabase, digitada pelo Luiz; ambiente de teste primeiro)
+- [ ] 2. Compra em real pelo Asaas: o cliente escolhe Pix, boleto ou cartão; assinatura mensal ou anual; o anual pode ser parcelado no cartão; dólar continua no Stripe
+- [ ] 3. Aviso de pagamento do Asaas (webhook com token): libera a licença, atraso, pausa, cancelamento, reembolso e contestação, como no Stripe
+- [ ] 4. Nota fiscal de serviço da SBL emitida sozinha a cada pagamento confirmado, enviada por e-mail ao cliente e listada em "Minha conta"
+- [ ] 5. Painel do Luiz: de onde veio cada pagamento (Asaas ou Stripe) e a situação de cada nota fiscal
+- [ ] 6. Teste de ponta a ponta no ambiente de teste do Asaas (Pix, boleto e cartão) e uma compra real de R$ 197 com reembolso
+
+Notas: Luiz, 14/12/2026, 05h46–05h47: "podemos ter STRIPE e ASAAS simultaneamente?" — sim: Asaas para as vendas em real no Brasil (Pix, boleto e nota fiscal de serviço automática) e Stripe para as vendas em dólar fora do Brasil. O Stripe vai ao ar antes, só com cartão, enquanto este milestone é construído. Protótipo em docs/prototipos/pagamento-asaas/. A parte do representante separada pelo Asaas em cada cobrança (split) fica para o Milestone 90.

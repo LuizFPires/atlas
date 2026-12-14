@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas · Pagar no Brasil pelo Asaas (protótipo)</title>
+<style>
+@font-face{font-family:Geist;src:url(../../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+@font-face{font-family:"Geist Mono";src:url(../../../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+:root{--bg:#141619;--card:#1E2125;--in:#16181B;--b:#2C3036;--b2:#3A3F46;--lime:#C6F135;--soft:#2A3A12;--t:#EDEFEA;--m:#8E968C;--av:#FFB86B;--er:#f05a4f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 Geist,system-ui,sans-serif}
+main{min-width:0;max-width:1180px;margin:0 auto;padding:28px 24px 60px;display:grid;gap:28px}
+h1{font-size:28px;margin:0}h2{font-size:20px;margin:0}h3{font-size:15px;margin:0}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}.m{color:var(--m)}.l{color:var(--lime)}
+.rot{font:600 11px "Geist Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--m)}
+.tela{display:grid;gap:10px}.tela>.rot{color:var(--lime)}
+.card{min-width:0;background:var(--card);border:1px solid var(--b);border-radius:18px;padding:22px;display:grid;gap:16px}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.resumo{display:flex;justify-content:space-between;align-items:center;background:var(--in);border:1px solid var(--b);border-radius:14px;padding:14px 16px}
+.resumo b{font-size:22px}
+.seg{display:inline-flex;border:1px solid var(--b);border-radius:12px;padding:3px;gap:2px}.seg button{all:unset;cursor:pointer;padding:8px 14px;border-radius:9px;color:var(--m);font-weight:600}.seg button[aria-pressed=true]{background:var(--soft);color:var(--lime)}
+.formas{display:grid;gap:10px}
+.forma{all:unset;cursor:pointer;display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;border:1px solid var(--b);border-radius:14px;padding:14px}
+.forma[aria-pressed=true]{border-color:var(--lime);background:var(--soft)}
+.ico{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--in);border:1px solid var(--b2)}
+.ico svg{width:20px;height:20px;stroke:var(--lime);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.forma small{display:block;color:var(--m);font-size:13px}
+.tag{font:600 11px "Geist Mono",monospace;padding:3px 8px;border-radius:8px;background:var(--in);border:1px solid var(--b2);color:var(--m)}
+.tag.l{color:var(--lime);border-color:var(--soft);background:var(--soft)}
+.parc{display:flex;gap:8px;flex-wrap:wrap}.parc span{border:1px solid var(--b);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--m)}.parc span.on{border-color:var(--lime);color:var(--lime)}
+label.c{display:grid;gap:6px;font-weight:600;font-size:14px}label.c span{color:var(--m);font-weight:400;font-size:12.5px}
+.in{background:var(--in);border:1px solid var(--b2);border-radius:12px;padding:12px 14px;color:var(--m)}
+.aceite{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--m)}.aceite i{width:18px;height:18px;border-radius:5px;background:var(--lime);flex:none;margin-top:2px}
+.botao{all:unset;cursor:pointer;text-align:center;background:var(--lime);color:#111;font-weight:700;border-radius:14px;padding:14px 18px}
+.seguro{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--m)}
+.ok{width:56px;height:56px;border-radius:50%;background:var(--soft);display:grid;place-items:center}.ok svg{width:28px;height:28px;stroke:var(--lime);fill:none;stroke-width:2.4}
+.linha{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--b);font-size:14px}.linha:last-child{border-bottom:0}
+.espera{border:1px solid #5a3f1c;background:#22190e;border-radius:14px;padding:14px;display:grid;gap:6px}.espera b{color:var(--av)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th{color:var(--m);font:500 11px "Geist Mono",monospace;text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:8px 10px;border-bottom:1px solid var(--b)}
+td{padding:11px 10px;border-bottom:1px solid var(--b)}.st{padding:2px 9px;border-radius:9px;font-size:12px;font-weight:600;white-space:nowrap}
+.pago{background:var(--soft);color:var(--lime)}.esp{background:#3a2a14;color:var(--av)}.can{background:#2a2c30;color:var(--m)}
+.link{color:var(--lime);text-decoration:underline;font-size:13px}
+.decisao{border:1px dashed var(--b2);border-radius:14px;padding:14px 16px;font-size:13.5px;color:var(--m);display:grid;gap:6px}.decisao b{color:var(--t)}
+@media(max-width:760px){main{padding:18px 14px 40px}td,th{padding:9px 6px}.duas{grid-template-columns:1fr}.oc{display:none}.card{padding:16px}h1{font-size:24px}}
+</style></head><body>
+<main>
+  <div><span class="rot">Protótipo · Milestone 158</span><h1>Pagar no Brasil pelo Asaas</h1><p class="m" style="margin:6px 0 0">Em real: Pix, boleto ou cartão, com a nota fiscal da SBL chegando sozinha no e-mail. Em dólar continua o Stripe.</p></div>
+
+  <section class="tela">
+    <span class="rot">Tela 1 · Site, depois de escolher o plano</span>
+    <div class="duas">
+      <div class="card">
+        <div class="resumo"><div><span class="rot">Seu plano</span><div style="font-weight:700">Atlas Team</div></div><div style="text-align:right"><b id="valor">R$ 297</b><div class="m" id="porciclo" style="font-size:13px">por mês</div></div></div>
+        <div class="seg" role="group" aria-label="Ciclo"><button aria-pressed="true" data-ciclo="mensal">Mensal</button><button aria-pressed="false" data-ciclo="anual">Anual · 20% off</button></div>
+        <h2>Como você quer pagar?</h2>
+        <div class="formas" role="group" aria-label="Forma de pagamento">
+          <button class="forma" aria-pressed="true" data-forma="pix"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z"/><path d="M8.5 12h7"/></svg></span><span><b>Pix</b><small id="t-pix">Todo mês chega o Pix no seu e-mail e no celular. Pagou, segue usando.</small></span><span class="tag l">na hora</span></button>
+          <button class="forma" aria-pressed="false" data-forma="boleto"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v14M14 5v14M17 5v14M20 5v14"/></svg></span><span><b>Boleto</b><small id="t-boleto">Chega por e-mail todo mês. O acesso libera quando o banco confirma (até 3 dias úteis).</small></span><span class="tag">1 a 3 dias</span></button>
+          <button class="forma" aria-pressed="false" data-forma="cartao"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg></span><span><b>Cartão de crédito</b><small id="t-cartao">Renova sozinho todo mês. Você cancela quando quiser.</small></span><span class="tag l">na hora</span></button>
+        </div>
+        <div id="parcelas" hidden><span class="rot">Parcelas no cartão</span><div class="parc" style="margin-top:8px"><span class="on">1x R$ 2.851,20</span><span>2x R$ 1.425,60</span><span>3x R$ 950,40</span><span>até 10x com juros</span></div></div>
+      </div>
+      <div class="card">
+        <label class="c">Seu e-mail<span>É nele que chegam o acesso ao Atlas e a nota fiscal.</span><div class="in">nome@empresa.com.br</div></label>
+        <label class="c">CPF ou CNPJ<span>Vai na nota fiscal. Não tem documento brasileiro? Compre pela página em inglês, em dólar.</span><div class="in">00.000.000/0001-00</div></label>
+        <div class="aceite"><i></i><span>Li e aceito a Política de Privacidade e os Termos de Uso.</span></div>
+        <span class="botao">Ir para o pagamento seguro</span>
+        <div class="seguro"><span class="ico" style="width:32px;height:32px"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span><span>Você termina o pagamento na página segura do Asaas, a empresa de pagamentos que recebe pela SBL. O Atlas nunca vê o número do seu cartão.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tela">
+    <span class="rot">Tela 2 · A volta para o Atlas</span>
+    <div class="duas">
+      <div class="card">
+        <div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+        <h2>Pagamento recebido</h2>
+        <div><div class="linha"><span class="m">Plano</span><b>Atlas Team · mensal</b></div><div class="linha"><span class="m">Pago com</span><b>Pix · R$ 297,00</b></div><div class="linha"><span class="m">Nota fiscal</span><b>chega no seu e-mail em até 1 hora</b></div></div>
+        <span class="botao">Receber meu acesso por e-mail</span>
+      </div>
+      <div class="card">
+        <span class="rot">Se escolheu boleto</span>
+        <div class="espera"><b>Esperando o banco confirmar o boleto</b><span class="m">Leva de 1 a 3 dias úteis. Assim que o banco confirmar, mandamos o acesso para o seu e-mail. Você não precisa fazer mais nada.</span></div>
+        <span class="link">Ver o boleto de novo</span>
+        <span class="link">Pagar com Pix em vez do boleto (libera na hora)</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="tela">
+    <span class="rot">Tela 3 · Minha conta (cliente)</span>
+    <div class="card">
+      <h3>Pagamentos e notas fiscais</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>Mês</th><th class="oc">Forma</th><th>Valor</th><th>Situação</th><th>Nota fiscal</th></tr></thead><tbody>
+        <tr><td>dezembro de 2026</td><td class="oc">Pix</td><td class="mono">R$ 297,00</td><td><span class="st pago">pago</span></td><td><span class="link">Baixar (PDF)</span></td></tr>
+        <tr><td>novembro de 2026</td><td class="oc">Cartão</td><td class="mono">R$ 297,00</td><td><span class="st pago">pago</span></td><td><span class="link">Baixar (PDF)</span></td></tr>
+        <tr><td>outubro de 2026</td><td class="oc">Boleto</td><td class="mono">R$ 297,00</td><td><span class="st esp">esperando o banco</span></td><td class="m">sai quando pagar</td></tr>
+      </tbody></table></div>
+      <span class="link">Trocar a forma de pagamento</span>
+    </div>
+  </section>
+
+  <section class="tela">
+    <span class="rot">Tela 4 · Painel do Luiz</span>
+    <div class="card">
+      <h3>Pagamentos</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>Cliente</th><th>Por onde</th><th class="oc">Forma</th><th>Valor</th><th>Nota fiscal</th></tr></thead><tbody>
+        <tr><td>Padaria Sol Nascente</td><td><span class="tag">Asaas</span></td><td class="oc">Pix</td><td class="mono">R$ 297,00</td><td><span class="st pago">emitida</span></td></tr>
+        <tr><td>Studio Fit (EUA)</td><td><span class="tag">Stripe</span></td><td class="oc">Cartão</td><td class="mono">US$ 297.00</td><td class="m">não se aplica</td></tr>
+        <tr><td>Oficina Roda Viva</td><td><span class="tag">Asaas</span></td><td class="oc">Boleto</td><td class="mono">R$ 197,00</td><td><span class="st esp">esperando o pagamento</span></td></tr>
+        <tr><td>Clínica Bem Estar</td><td><span class="tag">Asaas</span></td><td class="oc">Cartão</td><td class="mono">R$ 397,00</td><td><span class="st can">erro na prefeitura · tentar de novo</span></td></tr>
+      </tbody></table></div>
+    </div>
+  </section>
+
+  <section class="decisao">
+    <b>Para você decidir</b>
+    <span>1. Boleto entra? Ele demora até 3 dias úteis para liberar o acesso. Sem ele ficam Pix e cartão, que liberam na hora.</span>
+    <span>2. Anual parcelado: até 10x no cartão, como a implantação era (1 a 3x sem juros; de 4x em diante com juros de 2% ao mês). Ou só à vista?</span>
+    <span>3. Nota fiscal: emitida quando o pagamento é confirmado (minha sugestão), não quando a cobrança é criada.</span>
+  </section>
+</main>
+<script>
+const precos={mensal:['R$ 297','por mês'],anual:['R$ 2.851,20','por ano (R$ 237,60/mês)']}
+const textos={mensal:{pix:'Todo mês chega o Pix no seu e-mail e no celular. Pagou, segue usando.',boleto:'Chega por e-mail todo mês. O acesso libera quando o banco confirma (até 3 dias úteis).',cartao:'Renova sozinho todo mês. Você cancela quando quiser.'},anual:{pix:'Paga o ano de uma vez, à vista. Libera na hora.',boleto:'Paga o ano de uma vez. Libera quando o banco confirma (até 3 dias úteis).',cartao:'À vista ou parcelado. Renova sozinho daqui a um ano.'}}
+let ciclo='mensal',forma='pix'
+function pinta(){document.querySelectorAll('[data-ciclo]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ciclo===ciclo));document.querySelectorAll('[data-forma]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.forma===forma));
+ valor.textContent=precos[ciclo][0];porciclo.textContent=precos[ciclo][1];for(const f of ['pix','boleto','cartao'])document.getElementById('t-'+f).textContent=textos[ciclo][f];parcelas.hidden=!(ciclo==='anual'&&forma==='cartao')}
+document.querySelectorAll('[data-ciclo]').forEach(b=>b.onclick=()=>{ciclo=b.dataset.ciclo;pinta()})
+document.querySelectorAll('[data-forma]').forEach(b=>b.onclick=()=>{forma=b.dataset.forma;pinta()})
+if(location.hash==='#anual'){ciclo='anual';forma='cartao'}pinta()
+</script>
+</body></html>
