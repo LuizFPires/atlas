@@ -657,3 +657,8 @@
 .v-forma-pagar small { font-size: 11px; opacity: .7; }
 .v-forma-pagar[aria-pressed="true"] { border-color: var(--lime, #c6f432); background: var(--lime-soft, rgba(198,244,50,.12)); }
 @media (max-width: 480px) { .v-formas-pagar { grid-template-columns: 1fr; } }
+
+/* Luiz (14/12/2026): na equipe, a lista de pontos e o "Ver a equipe por dentro" no centro, embaixo do título.
+   A lista fica num bloco centralizado com os itens alinhados entre si (os checks um embaixo do outro). */
+.v-equipe-resumo .v-recebe-lista { width: fit-content; max-width: 100%; margin-inline: auto; }
+.v-equipe-resumo .v-por-dentro > summary { text-align: center; }
