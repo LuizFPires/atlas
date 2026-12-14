@@ -23,7 +23,7 @@ export function dinheiro(v: number, en = false): string {
   return `${en ? 'US$' : 'R$'} ${n}`
 }
 
-export interface TextoPlano { nome: string; resumo: string; para: string; destaque?: string }
+export interface TextoPlano { nome: string; resumo: string; para: string; destaque?: string; /** Página enxuta (14/12/2026): 3 itens curtos no cartão; o resto fica na tabela recolhida. */ itens: [string, string, string] }
 export interface LinhaTabela { item: string; ajuda?: string; valores: [string | boolean, string | boolean, string | boolean] }
 
 export const TEXTOS_PLANOS = {
@@ -37,13 +37,13 @@ export const TEXTOS_PLANOS = {
     avisoCiclo: { anual: 'No anual, o valor do ano é cobrado de uma vez no cartão e ocupa o limite do ano. Sem fidelidade: você cancela a renovação quando quiser. Depois dos 7 dias de desistência, o ano já pago vale até o fim e não há devolução do restante.', mensal: 'No mensal, a cobrança é mês a mês no cartão, como uma assinatura de streaming: ocupa no limite só o valor do mês. Sem fidelidade: cancele quando quiser.' },
     apps: (n: number) => (n === 1 ? `1 app pronto incluso · em breve` : `${n} apps prontos inclusos · em breve`),
     assinar: (nome: string) => `Assinar o ${nome}`,
-    tabelaTitulo: 'Compare os planos',
+    tabelaTitulo: 'Compare os planos', oQueE: 'o que é?', verTudo: 'Ver tudo o que cada plano inclui', precisaClaude: 'Preciso assinar o Claude?',
     sim: 'Incluso', nao: 'Não incluso',
     avisoClaude: 'Cada computador usa a conta do Claude da sua empresa. No Team e no Master, para construir em mais de um computador ao mesmo tempo, use um plano maior do Claude ou uma conta do Claude por computador: dois computadores na mesma conta dividem a mesma cota.',
     planos: {
-      start: { nome: 'Start', resumo: 'Para usar na sua empresa', para: 'Organize a sua empresa com sistemas feitos do seu jeito, para você e a sua equipe.' },
-      team: { nome: 'Team', resumo: 'Para começar a vender', para: 'Venda o seu sistema para outras empresas, com página de vendas, cobrança e painel do dono.', destaque: 'Mais escolhido' },
-      master: { nome: 'Master', resumo: 'O Atlas completo', para: 'Vários sistemas à venda, nas lojas da Apple e do Google, no Brasil e fora dele.' },
+      start: { nome: 'Start', resumo: 'Para usar na sua empresa', para: 'Organize a sua empresa com sistemas feitos do seu jeito, para você e a sua equipe.', itens: ['Sistemas sem limite', 'Equipe com login e app no celular', 'Teste da ideia com até 100 pessoas'] },
+      team: { nome: 'Team', resumo: 'Para começar a vender', para: 'Venda o seu sistema para outras empresas, com página de vendas, cobrança e painel do dono.', destaque: 'Mais escolhido', itens: ['Tudo do Start', 'Venda 1 sistema para outras empresas', 'Teste da ideia com até 500 pessoas'] },
+      master: { nome: 'Master', resumo: 'O Atlas completo', para: 'Vários sistemas à venda, nas lojas da Apple e do Google, no Brasil e fora dele.', itens: ['Tudo do Team', 'Venda sem limite, no Brasil e fora', 'App Store e Google Play'] },
     } as Record<IdPlano, TextoPlano>,
     linhas: [
       { item: 'Sistemas para a sua empresa', ajuda: 'Quantos quiser, um de cada vez por computador.', valores: ['Sem limite', 'Sem limite', 'Sem limite'] },
@@ -68,13 +68,13 @@ export const TEXTOS_PLANOS = {
     avisoCiclo: { anual: 'On yearly, the full year is charged to your card at once and uses that amount of your credit limit. No lock-in: cancel the renewal anytime. After the 7-day withdrawal period, the year you paid for stays valid until its end and the remainder is not refunded.', mensal: 'On monthly, your card is charged month by month, like a streaming subscription: it only uses one month of your credit limit. No lock-in: cancel anytime.' },
     apps: (n: number) => (n === 1 ? `1 ready-made app included · coming soon` : `${n} ready-made apps included · coming soon`),
     assinar: (nome: string) => `Get ${nome}`,
-    tabelaTitulo: 'Compare the plans',
+    tabelaTitulo: 'Compare the plans', oQueE: 'what is it?', verTudo: 'See everything each plan includes', precisaClaude: 'Do I need a Claude subscription?',
     sim: 'Included', nao: 'Not included',
     avisoClaude: 'Each computer uses your company’s Claude account. On Team and Master, to build on more than one computer at once, use a bigger Claude plan or one Claude account per computer: two computers on the same account share the same usage.',
     planos: {
-      start: { nome: 'Start', resumo: 'For your own business', para: 'Run your business with systems made your way, for you and your team.' },
-      team: { nome: 'Team', resumo: 'To start selling', para: 'Sell your system to other businesses, with a sales page, billing and an owner’s dashboard.', destaque: 'Most popular' },
-      master: { nome: 'Master', resumo: 'The full Atlas', para: 'Many systems for sale, on the Apple and Google stores, in Brazil and abroad.' },
+      start: { nome: 'Start', resumo: 'For your own business', para: 'Run your business with systems made your way, for you and your team.', itens: ['Unlimited systems', 'Team logins and a phone app', 'Idea test with up to 100 people'] },
+      team: { nome: 'Team', resumo: 'To start selling', para: 'Sell your system to other businesses, with a sales page, billing and an owner’s dashboard.', destaque: 'Most popular', itens: ['Everything in Start', 'Sell 1 system to other businesses', 'Idea test with up to 500 people'] },
+      master: { nome: 'Master', resumo: 'The full Atlas', para: 'Many systems for sale, on the Apple and Google stores, in Brazil and abroad.', itens: ['Everything in Team', 'Sell without limits, at home and abroad', 'App Store and Google Play'] },
     } as Record<IdPlano, TextoPlano>,
     linhas: [
       { item: 'Systems for your business', ajuda: 'As many as you want, one at a time per computer.', valores: ['Unlimited', 'Unlimited', 'Unlimited'] },
