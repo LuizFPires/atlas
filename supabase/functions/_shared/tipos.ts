@@ -221,6 +221,8 @@ export interface ContaGateway {
   modo: 'teste' | 'ao_vivo'
   /** Origem https do site do cliente para onde a Stripe devolve o comprador (nunca vem da requisição). */
   base_retorno?: string | null
+  /** M158: de qual meio de pagamento é a conta. Ausente = 'stripe' (as contas de antes). */
+  gateway?: 'stripe' | 'asaas'
 }
 /** Condição do UPDATE condicional da licença (todas as informadas valem juntas, como um WHERE ... AND ...). */
 export interface CondicaoLicenca {

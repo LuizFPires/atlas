@@ -59,6 +59,14 @@ Edge Functions (todas exigem licença válida quando aplicável):
 - Cancelar compra: botão no portal, arrependimento 7 dias (CDC art. 49). Cancelar mensalidade: sem fidelidade.
 - Gateway: Stripe (Checkout + Billing). Carência: 7 dias com Smart Retries e 3 avisos por e-mail, depois pausa (decidido 18/11/2026).
 
+### S6.1 — Vendas em real pelo Asaas da SBL (M158)
+- Real (Brasil): Asaas da SBL, com Pix, boleto ou cartão. Dólar e compra de dentro do app: Stripe, como antes. O servidor escolhe a conta do Asaas por ATLAS_CONTA_ASAAS (linha de contas_gateway com gateway 'asaas'); o pedido nunca escolhe.
+- Segredos só no cofre do Supabase: ASAAS_<ref>_SK (chave da API, sem permissão de saque) e ASAAS_<ref>_WEBHOOK (token do aviso). Sandbox ou produção pela própria chave ($aact_hmlg_ / $aact_prod_).
+- Compra (POST /pagamento/checkout com tipo 'assinatura' e forma pix|boleto|cartao): confere plano, forma, parcelas, e-mail, CPF/CNPJ e aceite ANTES de falar com o Asaas; registra consentimento e sessão; cria o cliente; mensal ou anual à vista = assinatura (MONTHLY/YEARLY, 1ª cobrança vencendo hoje em Brasília); anual no cartão em 2x–10x = parcelamento com o total de planoParcelado. Devolve só link https do asaas.com.
+- externalReference = atlas1:<plano>:<ciclo>:<parcelas>:<rep|->:<nonce>; é também o id da sessão (prova a compra no cadastro, /compra/sucesso?session_id=…).
+- Aviso (POST /webhook/asaas/<conta_id>, cabeçalho asaas-access-token, comparação em tempo constante, idempotente pelo id do evento): PAYMENT_CONFIRMED/RECEIVED libera (1ª cobrança só com sessão desta conta e valor mínimo da compra) ou grava a cobrança seguinte e tira do atraso; OVERDUE = atraso; REFUNDED = estornado; CHARGEBACK_REQUESTED/DISPUTE = bloqueio; AWAITING_CHARGEBACK_REVERSAL = desbloqueio; SUBSCRIPTION_DELETED/INACTIVATED = cancelada. Taxa do Asaas = valor − líquido.
+- Anual parcelado vale 12 meses (mensalidade_encerra_em) e não renova sozinho.
+
 ## S7 — Web: página de vendas (F00) e cadastro (F00b)
 - `prototipo/F00Vendas.dc.html`: hero com vídeo 16:9 (placeholder do Luiz) + botão de compra; seções "o que dá para construir", canteiro 3D (cena real do .claude/canteiro ou imagem-assinatura), "como funciona" (5 etapas), "você não precisa digitar", "o que você recebe", preço, "para quem é/não é", dúvidas, depoimentos (reservado), chamada final; banner de cookies. Textos/vídeo editáveis pelo Luiz via Claude (sem painel de edição).
 - `prototipo/F00bCadastro.dc.html`: após pagamento confirmado, 4 campos com microfone (tratamento, empresa, ramo livre, e-mail); POST `/cadastro`; dispara e-mail de boas-vindas.

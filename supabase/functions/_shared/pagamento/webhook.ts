@@ -163,7 +163,7 @@ async function sessaoPaga(d: DepsPagamento, contaId: string, s: Obj) {
 }
 
 /** M89: quem já tinha licença paga antes desta compra não muda de carteira por comprar de novo com o link de alguém. Teste grátis não conta. */
-async function jaEraCliente(d: DepsPagamento, email: string): Promise<boolean> {
+export async function jaEraCliente(d: DepsPagamento, email: string): Promise<boolean> {
   const c = await d.store.clientePorEmail(email)
   const l = c ? await d.store.licencaDoCliente(c.id) : null
   return !!l && l.tipo !== 'cortesia'
@@ -246,7 +246,7 @@ async function faturaFalhou(d: DepsPagamento, contaId: string, f: Obj) {
   await marcarAtraso(d, lic)
 }
 
-async function assinaturaEncerrada(d: DepsPagamento, contaId: string, sub: Obj) {
+export async function assinaturaEncerrada(d: DepsPagamento, contaId: string, sub: Obj) {
   const lic = await d.store.licencaPorGateway(contaId, { assinatura: idDe(sub) })
   if (!lic || lic.status === 'cancelada') return
   await d.store.atualizarLicencaSe(lic.id, { status: 'cancelada', pausa_prevista_em: null, cancelada_em: lic.cancelada_em ?? d.agora() }, { status_diferente: 'cancelada' }) // vale o PRIMEIRO pedido
@@ -264,7 +264,7 @@ async function licencasDoPagamento(d: DepsPagamento, contaId: string, o: Obj) {
 }
 
 /** Contestação aberta: bloqueia o uso na hora (o /verificar passa a negar) e avisa o admin. Repetir não muda nada. */
-async function contestado(d: DepsPagamento, contaId: string, o: Obj) {
+export async function contestado(d: DepsPagamento, contaId: string, o: Obj) {
   for (const lic of await licencasDoPagamento(d, contaId, o)) {
     if (lic.bloqueada_em) continue
     await d.store.atualizarLicencaSe(lic.id, { bloqueada_em: d.agora(), bloqueio_motivo: MOTIVO_CONTESTACAO }, {})
@@ -274,7 +274,7 @@ async function contestado(d: DepsPagamento, contaId: string, o: Obj) {
 
 /** Contestação encerrada: se o banco decidiu a favor do Atlas (o dinheiro ficou), tira o bloqueio que a contestação pôs.
  *  Bloqueio por outro motivo (posto pelo admin) não é desfeito aqui. Perdida: continua bloqueada. */
-async function contestacaoEncerrada(d: DepsPagamento, contaId: string, o: Obj) {
+export async function contestacaoEncerrada(d: DepsPagamento, contaId: string, o: Obj) {
   if (o.status !== 'won') return
   for (const lic of await licencasDoPagamento(d, contaId, o)) {
     if (!lic.bloqueada_em || lic.bloqueio_motivo !== MOTIVO_CONTESTACAO) continue

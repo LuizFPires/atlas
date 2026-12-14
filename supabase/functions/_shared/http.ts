@@ -31,6 +31,8 @@ import type { DepsPagamento } from './pagamento/config.ts'
 import { cancelarCompra, cancelarMensalidade } from './pagamento/cancelamento.ts'
 import { processarAtrasos } from './pagamento/atraso.ts'
 import { processarWebhook } from './pagamento/webhook.ts'
+import { criarCheckoutAsaas } from './pagamento/asaas-checkout.ts'
+import { type DepsAsaas, processarWebhookAsaas } from './pagamento/asaas-webhook.ts'
 import { lerPersonalizacao, salvarPersonalizacaoDoPortal } from './personalizacao.ts'
 import { cadastrar, corrigirEmailDaCompra, type DepsCadastro } from './cadastro.ts'
 import { criarConviteTeste, entrarNoTeste, situacaoTestadores, verConviteTeste } from './lojas.ts'
@@ -70,6 +72,8 @@ export interface Contexto {
   chavePublicaPush?: string
   /** Pagamento (Stripe do cliente). Ausente = rotas de pagamento respondem 503. */
   pagamento?: DepsPagamento
+  /** M158: vendas em real pelo Asaas da SBL. contaId vem do servidor (ATLAS_CONTA_ASAAS), nunca do pedido. Ausente = tudo pela Stripe. */
+  asaas?: { deps: DepsAsaas; contaId: string }
   /** Cadastro pós-pagamento (M4) e e-mail de boas-vindas. Ausente = /cadastro responde 503. */
   cadastro?: DepsCadastro
   /** Degustação self-service (bloco B). Ausente = /degustacao/* responde 503. */
@@ -129,6 +133,11 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
     if (wh) {
       if (!ctx.pagamento) return json({ erro: 'pagamento_indisponivel' }, 503)
       return json(await processarWebhook(ctx.pagamento, wh[1], await req.text(), req.headers.get('Stripe-Signature')))
+    }
+    const wa = rota.match(/^\/webhook\/asaas\/([\w-]+)$/)
+    if (wa) {
+      if (!ctx.asaas) return json({ erro: 'pagamento_indisponivel' }, 503)
+      return json(await processarWebhookAsaas(ctx.asaas.deps, wa[1], await req.text(), req.headers.get('asaas-access-token')))
     }
     const b = (await req.json().catch(() => ({}))) as Record<string, string>
     const s = (k: string) => (typeof b[k] === 'string' ? b[k] : '')
@@ -434,6 +443,10 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         if (tipo === 'mensalidade' && !ctx.autorizarServico(req)) return json({ erro: 'nao_autorizado' }, 401)
         if (tipo !== 'mensalidade' && !(await ctx.pagamento.store.tentarEvento(`checkout:ip:${ipDe(req)}`, 10, 15 * 60_000, ctx.pagamento.agora()))) {
           return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos.' }, 429)
+        }
+        // M158: plano em real com forma escolhida (Pix, boleto ou cartão) vai pelo Asaas. Dólar e compra de dentro do app seguem na Stripe.
+        if (ctx.asaas && tipo === 'assinatura' && s('mercado') !== 'us' && s('origem') !== 'app' && s('forma')) {
+          return json(await criarCheckoutAsaas(ctx.asaas.deps, { conta_id: ctx.asaas.contaId, plano: s('plano'), ciclo: s('ciclo'), forma: s('forma'), parcelas: Number((b as Record<string, unknown>).parcelas) || 1, email: s('email'), documento: s('documento'), representante: s('representante'), aceite_termos_versao: (b as Record<string, unknown>).aceite_termos === true ? s('versao_termos') : '' }))
         }
         return json(await criarCheckout(ctx.pagamento, { conta_id: s('conta_id'), tipo, segmento: s('segmento'), plano: s('plano'), ciclo: s('ciclo'), email: s('email'), representante: s('representante'), documento: s('documento'), parcelas: Number((b as Record<string, unknown>).parcelas) || 1, licenca_id: s('licenca_id'), aceite_termos_versao: (b as Record<string, unknown>).aceite_termos === true ? s('versao_termos') : '', ...(s('origem') === 'app' ? { origem: 'app' as const } : {}), ...(s('mercado') === 'us' ? { mercado: 'us' as const } : {}) }))
       }
