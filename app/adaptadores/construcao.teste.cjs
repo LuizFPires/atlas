@@ -678,6 +678,22 @@ test('licença em português: nada muda na linha', async () => {
 })
 
 // Luiz (01/12/2026): toda escolha mostra o tempo e o consumo estimados de cada opção, e a recomendada é a de melhor resultado.
+// Guilherme (07–14/12/2026): 5 pedidos "falta o seu OK para publicar" sem as linhas OPÇÃO: a tela mostrava o texto e nenhum botão.
+test('opcoesDaFala: pedido de OK para publicar sem opções ganha os botões "Pode publicar" e "Ainda não"', () => {
+  const { opcoesDaFala } = require('./construcao.cjs')
+  for (const fala of [
+    'O pedido p079 está pronto, mas ainda não está no ar. Falta o seu OK, porque juntar essa mudança ao projeto já publica o sistema.',
+    'O milestone 44 (seu pedido p079) está programado, mas ainda não está no ar. Preciso do seu OK para publicar.',
+    'A revisão de segurança aprovou. Ainda falta a sua decisão sobre o PR…',
+  ]) {
+    const o = opcoesDaFala(fala)
+    assert.deepEqual(o.map((x) => x.rotulo), ['Pode publicar', 'Ainda não'], fala)
+    assert.equal(o[0].recomendada, true)
+  }
+  // Pedido de ação da pessoa (ligar conta, mandar arquivo) não vira "publicar".
+  assert.deepEqual(opcoesDaFala('USUÁRIO: Ligue o GitHub no Atlas para eu continuar.'), [])
+})
+
 test('opcoesDaFala: tempo e consumo estimados de cada opção, normalizados; estimativa estranha some', () => {
   const { opcoesDaFala } = require('./construcao.cjs')
   const r = opcoesDaFala('Parei no M4.\nOPÇÃO 1: Refazer o login com Google | Fica como o protótipo | ~25 min | ~120 mil tokens (recomendada)\nOPÇÃO 2: Manter só e-mail | Mais rápido, mas diferente do protótipo | 5 a 10 minutos | 30k tokens\nOPÇÃO 3: Trocar o banco | Muda tudo | 2 horas | 1,5 milhão de tokens\nOPÇÃO 4: Esperar | Nada muda | rapidinho | muitos')

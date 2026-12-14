@@ -2892,6 +2892,8 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const { comoDado } = require_plan_md();
 	const { ehModoObra, gravarRecomendadoGlobal } = require_modo();
 	const { criarCronograma, duracaoPrevista } = require_cronograma();
+	/** O mesmo rótulo de construcao.cjs (OPCOES_PUBLICAR): "Ainda não" pausa a obra em vez de religar. */
+	const OPCAO_AINDA_NAO = "Ainda não";
 	const { calcularDesempenho } = require_desempenho();
 	const RE_MS = /^##\s+(?:Milestone\s+|M)(\d+)\s*[—–:-]\s*(.+?)\s*$/i;
 	const RE_ENDERECO = /^http:\/\/127\.0\.0\.1:\d{2,5}(\/[A-Za-z0-9._~\-/?=&%]*)?$/;
@@ -3629,6 +3631,19 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				const v = vigia ? vigia.estado(pasta) : null;
 				const opcao = v && Array.isArray(v.opcoes) ? v.opcoes.find((o) => o.rotulo === rotulo) : null;
 				if (!opcao) throw new Error("opcao-invalida");
+				if (opcao.rotulo === OPCAO_AINDA_NAO) {
+					gravarEstadoLocal(pasta, {
+						...lerEstadoLocal(pasta),
+						pausada: true
+					});
+					if (vigia && vigia.zerar) vigia.zerar(pasta);
+					if (diario) diario.registrar(cwd, {
+						tipo: "info",
+						texto: "Você preferiu não publicar agora. A mudança fica guardada e a obra pausada; toque em Continuar quando quiser publicar."
+					});
+					if (linha.rodando(pasta)) linha.parar(pasta);
+					return;
+				}
 				gravarEstadoLocal(pasta, {
 					...lerEstadoLocal(pasta),
 					pausada: false
@@ -6818,6 +6833,19 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		if (u === "k" || u === "mil") return `≈ ${num(m[1])} mil tokens`;
 		return `≈ ${num(m[1])} ${Number(m[1].replace(",", ".")) >= 2 ? "milhões" : "milhão"} de tokens`;
 	}
+	const RE_OK_PUBLICAR = /\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b[\s\S]{0,160}?(?:publica|no ar|juntar|PR\b|produ[cç][aã]o)|(?:publica|no ar|juntar|PR\b)[\s\S]{0,160}?\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b/i;
+	const OPCAO_AINDA_NAO = "Ainda não";
+	const OPCOES_PUBLICAR = [{
+		rotulo: "Pode publicar",
+		explica: "O Atlas junta a mudança ao sistema e ela vai ao ar.",
+		tempo: "≈ 5–10 min",
+		recomendada: true
+	}, {
+		rotulo: OPCAO_AINDA_NAO,
+		explica: "A mudança fica pronta e guardada, sem ir ao ar. A obra pausa; toque em Continuar quando quiser publicar.",
+		tempo: "≈ 1 min",
+		recomendada: false
+	}];
 	function opcoesDaFala(fala) {
 		const t = String(fala || "");
 		const opcoes = [];
@@ -6836,6 +6864,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			if (opcoes.length >= 4) break;
 		}
 		if (opcoes.length) return opcoes;
+		if (RE_OK_PUBLICAR.test(t)) return OPCOES_PUBLICAR.map((o) => ({ ...o }));
 		return RE_PERGUNTA.test(t) ? OPCOES_PADRAO.map((o) => ({ ...o })) : [];
 	}
 	const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i;
@@ -7097,7 +7126,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				}
 				const linhasOpcao = reg.fala ? reg.fala.split(/\r?\n/).filter((x) => /^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)) : [];
 				const travaDoAtlas = linhasOpcao.length ? RE_TRAVA_DO_ATLAS.test(linhasOpcao.join("\n")) : RE_TRAVA_DO_ATLAS.test(reg.fala || "");
-				if ((motivo === "sem-avanco" || motivo === "concluiu") && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
+				if ((motivo === "sem-avanco" || motivo === "concluiu") && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || RE_OK_PUBLICAR.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
 					let pctAgora = 0;
 					try {
 						const t = lerTexto(path.join(cwd, "PLAN.md"));
@@ -7393,6 +7422,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		};
 	}
 	module.exports = {
+		OPCAO_AINDA_NAO,
 		mudancaDoTexto,
 		montarPedidoMudar,
 		cobrirTelas,
