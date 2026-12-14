@@ -194,3 +194,43 @@ test('Mac: fechar o Atlas normalmente troca a versão, mas não reabre sozinho',
   assert.equal(a.instalarAoSair(), true)
   assert.deepEqual(trocas, [{ reabrir: false }])
 })
+
+// Matheus (14/12/2026): a barra ficou em 0% com "falta cerca de 12338571 minutos" — o download parou (a conexão morreu sem
+// fechar) e o Atlas ficava esperando. Sem dado por um tempo, desiste e tenta de novo na próxima conferência (2 min).
+test('download parado (nada chega por um tempo): desiste, joga a sobra fora e tenta de novo na próxima conferência', async () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-atu-'))
+  let pedidos = 0
+  const buscar = async (url, init = {}) => {
+    if (url.endsWith('/atualizacao')) return new Response(JSON.stringify({ atualizar: true, versao: '0.1.42', sha512: SHA, tamanho: EXE.length, url: 'https://s/a' }))
+    pedidos++
+    if (pedidos > 1) return new Response(EXE)
+    // primeira vez: manda 3 bytes e trava (só solta se alguém cancelar)
+    return new Response(new ReadableStream({
+      start(c) {
+        c.enqueue(EXE.subarray(0, 3))
+        init.signal?.addEventListener('abort', () => c.error(init.signal.reason))
+      },
+    }))
+  }
+  const a = criarAtualizador({ versaoAtual: '0.1.0', cofre: cofre(), hashComputador: async () => 'h', api: 'https://api.test/x', buscar, pasta, executar: () => {}, semDadosMs: 50 })
+  const r1 = await a.verificarEBaixar()
+  assert.equal(r1.estado, 'erro')
+  assert.equal(a.andamento(), null, 'parado: a barra some em vez de mostrar um tempo absurdo')
+  assert.deepEqual(fs.readdirSync(pasta).filter((n) => n.endsWith('.part')), [])
+  assert.equal((await a.verificarEBaixar()).estado, 'baixada')
+})
+
+test('enquanto baixa, guarda quando chegou o último pedaço (para a barra saber que parou)', async () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-atu-'))
+  let soltar
+  const segura = new Promise((ok) => { soltar = ok })
+  const buscar = async (url) => url.endsWith('/atualizacao')
+    ? new Response(JSON.stringify({ atualizar: true, versao: '0.1.42', sha512: SHA, tamanho: EXE.length, url: 'https://s/a' }))
+    : new Response(new ReadableStream({ async start(c) { c.enqueue(EXE.subarray(0, 10)); await segura; c.enqueue(EXE.subarray(10)); c.close() } }))
+  const a = criarAtualizador({ versaoAtual: '0.1.0', cofre: cofre(), hashComputador: async () => 'h', api: 'https://api.test/x', buscar, pasta, executar: () => {} })
+  const fim = a.verificarEBaixar()
+  for (let i = 0; i < 50 && !a.andamento()?.baixados; i++) await new Promise((r) => setTimeout(r, 5))
+  assert.ok(typeof a.andamento().ultimo === 'number' && a.andamento().ultimo >= a.andamento().inicio)
+  soltar()
+  assert.equal((await fim).estado, 'baixada')
+})

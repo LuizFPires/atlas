@@ -23,6 +23,9 @@ const MAX_TAMANHO = 600 * 1024 * 1024
  *  só recebia a versão da tarde à noite; caso do Guilherme, 23/11/2026). A conferência é um pedido pequeno; o download é uma vez só. */
 const PRIMEIRA_CONFERENCIA_MS = 10_000
 const INTERVALO_CONFERENCIA_MS = 2 * 60_000
+/** Matheus (14/12/2026): a conexão morreu sem fechar e a barra ficou em 0% com "12338571 minutos". Sem nenhum pedaço por
+ *  90 s, desiste do download (a sobra vai fora) e a próxima conferência (2 min) começa de novo. */
+const SEM_DADOS_MS = 90_000
 
 function compararVersoes(a, b) {
   const pa = a.split('.').map(Number), pb = b.split('.').map(Number)
@@ -33,7 +36,7 @@ function compararVersoes(a, b) {
 /** deps: { versaoAtual, cofre, hashComputador, api, buscar (fetch), pasta (userData\atualizacao), executar(cmd, args) }.
  *  Mac (M48): sistema 'mac' pede a versão do Mac (um .zip do Atlas.app, conferido pela mesma impressão digital) e, ao fechar,
  *  trocarApp(zip, { reabrir }) troca o Atlas.app (sem senha: a pasta Aplicativos do cliente aceita). Reabre só no "Atualizar agora". */
-function criarAtualizador({ versaoAtual, cofre, hashComputador, api, buscar = globalThis.fetch, pasta, executar, sistema = 'windows', trocarApp = null }) {
+function criarAtualizador({ versaoAtual, cofre, hashComputador, api, buscar = globalThis.fetch, pasta, executar, sistema = 'windows', trocarApp = null, semDadosMs = SEM_DADOS_MS }) {
   const arqPronta = path.join(pasta, 'pronta.json')
   const ext = sistema === 'mac' ? 'zip' : 'exe'
   let instalou = false
@@ -59,19 +62,31 @@ function criarAtualizador({ versaoAtual, cofre, hashComputador, api, buscar = gl
     fs.mkdirSync(pasta, { recursive: true })
     const destino = path.join(pasta, `Atlas-${info.versao}.${ext}`)
     const parcial = `${destino}.part`
+    const parar = new AbortController()
+    let vigia = null
+    const vigiar = () => { clearTimeout(vigia); vigia = setTimeout(() => parar.abort(new Error('download')), semDadosMs) }
+    const cancelou = new Promise((_, erro) => parar.signal.addEventListener('abort', () => erro(new Error('download')), { once: true }))
+    cancelou.catch(() => {})
+    let saida = null
+    let leitor = null
+    const limite = setTimeout(() => parar.abort(new Error('download')), 30 * 60_000)
     try {
-      const r = await buscar(info.url, { signal: AbortSignal.timeout(30 * 60_000) })
+      vigiar()
+      const r = await Promise.race([buscar(info.url, { signal: parar.signal }), cancelou])
       if (!r.ok || !r.body) throw new Error('download')
       const hash = crypto.createHash('sha512')
       let total = 0
-      const saida = fs.createWriteStream(parcial)
-      const leitor = r.body.getReader()
-      andamento = { versao: info.versao, baixados: 0, total: info.tamanho, inicio: Date.now() }
+      saida = fs.createWriteStream(parcial)
+      leitor = r.body.getReader()
+      const comeco = Date.now()
+      andamento = { versao: info.versao, baixados: 0, total: info.tamanho, inicio: comeco, ultimo: comeco }
+      vigiar()
       for (;;) {
-        const { done, value } = await leitor.read()
+        const { done, value } = await Promise.race([leitor.read(), cancelou])
         if (done) break
+        vigiar()
         total += value.length
-        andamento = { ...andamento, baixados: total }
+        andamento = { ...andamento, baixados: total, ultimo: Date.now() }
         if (total > info.tamanho) throw new Error('grande-demais')
         hash.update(value)
         if (!saida.write(value)) await new Promise((ok) => saida.once('drain', ok))
@@ -82,10 +97,12 @@ function criarAtualizador({ versaoAtual, cofre, hashComputador, api, buscar = gl
       fs.writeFileSync(arqPronta, JSON.stringify({ versao: info.versao }))
       return { estado: 'baixada', versao: info.versao }
     } catch {
+      try { leitor?.cancel().catch(() => {}) } catch { /* nada */ }
+      if (saida && !saida.closed) await new Promise((ok) => { saida.once('close', ok); saida.destroy(); setTimeout(ok, 500) })
       fs.rmSync(parcial, { force: true })
       fs.rmSync(destino, { force: true })
       return { estado: 'erro' }
-    } finally { andamento = null }
+    } finally { clearTimeout(vigia); clearTimeout(limite); andamento = null }
   }
 
   async function conferir() {

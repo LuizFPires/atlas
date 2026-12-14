@@ -19,3 +19,11 @@ test('dado estranho não quebra a barra', () => {
   expect(descreverDownload({ baixados: 200, total: 100, inicio: 0, agora: 10_000 }).pct).toBe(100)
   expect(descreverDownload({ baixados: 10, total: 0, inicio: 0, agora: 10_000 }).pct).toBe(0)
 })
+
+// Matheus (14/12/2026): "falta cerca de 12338571 minutos" com 0%. Número absurdo nunca aparece.
+test('sem chegar nada há um tempo: diz que a internet parou e que o Atlas tenta de novo, sem número', () => {
+  expect(descreverDownload({ baixados: 300, total: 150 * MB, inicio: 0, agora: 1_800_000, ultimo: 1_000 }).falta).toBe('a internet parou por um momento; o Atlas tenta de novo sozinho')
+})
+test('muito devagar (mais de 3 horas): não mostra minutos absurdos', () => {
+  expect(descreverDownload({ baixados: 300, total: 150 * MB, inicio: 0, agora: 1_800_000, ultimo: 1_799_000 }).falta).toBe('a internet está muito lenta; pode levar algumas horas')
+})
