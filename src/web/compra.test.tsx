@@ -171,12 +171,40 @@ describe('planos (28/11/2026)', () => {
     expect(corpo).toMatchObject({ tipo: 'assinatura', plano: 'team', ciclo: 'anual', documento: '52998224725' })
     expect('parcelas' in corpo).toBe(false)
   })
-  test('modal do plano: mostra o plano, o valor do ano, que é no cartão e renova sozinho; sem parcelas', () => {
-    render(<ModalCompra aberto plano="team" ciclo="anual" onFechar={() => {}} abrirPagamento={() => {}} />)
-    expect(screen.getByText(/Team/)).toBeInTheDocument()
+  // M158 (Luiz, 14/12/2026): em real, Pix, boleto ou cartão; o anual no cartão parcela em até 10x (1 a 3x sem juros, 4x+ 2% a.m.).
+  test('enquanto o Asaas não está em produção (padrão), o modal não oferece Pix/boleto e a compra segue pela Stripe', () => {
+    render(<ModalCompra aberto plano="team" ciclo="mensal" onFechar={() => {}} abrirPagamento={() => {}} />)
+    expect(screen.queryByRole('group', { name: 'Como você quer pagar?' })).toBeNull()
+    expect(screen.getByText(/R\$\s297 por mês, no cartão/)).toBeInTheDocument()
+  })
+  test('modal do plano em real: escolhe Pix, boleto ou cartão; Pix vem marcado e o resumo acompanha', async () => {
+    render(<ModalCompra aberto plano="team" ciclo="mensal" onFechar={() => {}} abrirPagamento={() => {}} formasReal />)
+    const formas = screen.getByRole('group', { name: 'Como você quer pagar?' })
+    expect(within(formas).getByRole('button', { name: /Pix/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/R\$\s297 por mês, no Pix/)).toBeInTheDocument()
+    await userEvent.click(within(formas).getByRole('button', { name: /Boleto/ }))
+    expect(screen.getByText(/no boleto/)).toBeInTheDocument()
+    expect(screen.getByText(/O acesso libera quando o banco confirma, em até 3 dias úteis/)).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).toBeNull() // mensal não parcela
+  })
+  test('anual no cartão: aparecem as parcelas de 1 a 10x do valor do ano', async () => {
+    render(<ModalCompra aberto plano="team" ciclo="anual" onFechar={() => {}} abrirPagamento={() => {}} formasReal />)
     expect(screen.getByText(/R\$\s2\.851,20 por ano/)).toBeInTheDocument()
-    expect(screen.getByText(/renova sozinho/i)).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Cartão/ }))
+    const sel = screen.getByRole('combobox') as HTMLSelectElement
+    expect(sel.options).toHaveLength(10)
+    expect(sel.options[2].textContent).toMatch(/3x de R\$\s950,40 \(sem juros\)/)
+    expect(sel.options[9].textContent).toMatch(/10x de R\$\s317,41 \(com juros\)/)
+  })
+  test('assinatura em real manda a forma e, no anual no cartão, as parcelas', async () => {
+    const f = vi.fn(() => resp(200, { url: 'https://sandbox.asaas.com/i/pay_1' }))
+    await iniciarCompra('ana@loja.com', cfg, f as unknown as typeof fetch, '1.0', 10, undefined, undefined, undefined, '52998224725', { plano: 'team', ciclo: 'anual', forma: 'cartao' })
+    expect(JSON.parse(((f.mock.calls[0] as unknown as [string, RequestInit])[1].body) as string)).toMatchObject({ tipo: 'assinatura', forma: 'cartao', parcelas: 10 })
+    await iniciarCompra('ana@loja.com', cfg, f as unknown as typeof fetch, '1.0', 10, undefined, undefined, undefined, '52998224725', { plano: 'team', ciclo: 'mensal', forma: 'pix' })
+    const c2 = JSON.parse(((f.mock.calls[1] as unknown as [string, RequestInit])[1].body) as string)
+    expect(c2).toMatchObject({ forma: 'pix' })
+    expect('parcelas' in c2).toBe(false)
   })
   test('modal do plano em inglês: US$ 197 por mês', () => {
     render(<ModalCompra idioma="en" aberto plano="start" ciclo="mensal" onFechar={() => {}} abrirPagamento={() => {}} />)
