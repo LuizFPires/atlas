@@ -56,7 +56,7 @@
 //   inserirOcorrencia          INSERT ocorrencias_admin (cliente_id,tipo,descricao,autor,resolvida,criada_em)
 //   substituirStatusObras / statusObrasDaLicenca   RPC substituir_status_obras (0022; 2 casas no 0035) / SELECT status_obras WHERE licenca_id
 //   salvarPersonalizacao / personalizacaoDaLicenca   UPSERT / SELECT personalizacao_app (0024) por licenca_id
-//   contaGateway               SELECT contas_gateway (id,conta_stripe_id,segredo_ref,modo,base_retorno) WHERE id  [só a referência do segredo]
+//   contaGateway               SELECT contas_gateway (id,conta_stripe_id,segredo_ref,modo,base_retorno,gateway) WHERE id  [só a referência do segredo]
 //   registrarEventoGateway     INSERT eventos_gateway; violação de PK (23505) = já visto = false
 //   liberarEventoGateway       DELETE eventos_gateway WHERE (conta_gateway_id, evento_id)
 //   gravarPagamento            RPC gravar_pagamento (0010)
@@ -433,7 +433,7 @@ export function criarStoreSupabase() {
     personalizacaoDaLicenca: (licencaId: string) => um(t('personalizacao_app').select('nome_negocio,logo_url,cor_principal,cor_apoio').eq('licenca_id', licencaId), (r: any) => r && { nome_negocio: r.nome_negocio, logo_url: r.logo_url ?? null, cor_principal: r.cor_principal, cor_apoio: r.cor_apoio }),
 
     // ── pagamento (M3) ──
-    contaGateway: (id: string) => um(t('contas_gateway').select('id,conta_stripe_id,segredo_ref,modo,base_retorno').eq('id', id), (r: any) => r && { id: r.id, conta_stripe_id: r.conta_stripe_id, segredo_ref: r.segredo_ref, modo: r.modo, base_retorno: r.base_retorno ?? null }),
+    contaGateway: (id: string) => um(t('contas_gateway').select('id,conta_stripe_id,segredo_ref,modo,base_retorno,gateway').eq('id', id), (r: any) => r && { id: r.id, conta_stripe_id: r.conta_stripe_id, segredo_ref: r.segredo_ref, modo: r.modo, base_retorno: r.base_retorno ?? null, gateway: r.gateway === 'asaas' ? 'asaas' : 'stripe' }),
     async registrarEventoGateway(conta: string, ev: string) {
       const r = await t('eventos_gateway').insert({ conta_gateway_id: conta, evento_id: ev })
       if (r.error?.code === '23505') return false // PK (conta, evento): já visto

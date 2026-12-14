@@ -2,6 +2,8 @@ import { hmac } from '../functions/_shared/cripto.ts'
 import type { AvisoAtraso, DepsPagamento } from '../functions/_shared/pagamento/config.ts'
 import { criarStripeApi, type FetchFn } from '../functions/_shared/pagamento/stripe-api.ts'
 import { montar } from './helpers.ts'
+import { criarAsaasApi } from '../functions/_shared/pagamento/asaas-api.ts'
+import type { DepsAsaas } from '../functions/_shared/pagamento/asaas-webhook.ts'
 
 export const CONTA = 'conta-1'
 export const SK_TESTE = 'sk_test_fixture_da_conta_1'
@@ -59,3 +61,33 @@ export async function assinarStripe(corpo: string, segredo = WHSEC_TESTE, ts = M
 
 let seq = 0
 export const evento = (type: string, object: Record<string, unknown>, id = `evt_${++seq}`) => ({ id, type, data: { object } })
+
+/** M158: conta do Asaas (SBL) em memória, ao lado da Stripe. Chave e token de fixture; API falsa gravada. */
+export const CONTA_ASAAS = 'conta-asaas'
+export const TOKEN_ASAAS = 'token_de_teste_do_webhook_asaas_0123456789'
+export function montarAsaas() {
+  const m = montarPag()
+  m.store.contas.push({ id: CONTA_ASAAS, conta_stripe_id: 'asaas-sbl', segredo_ref: 'SBL', modo: 'teste', base_retorno: 'https://loja.atlas.test', gateway: 'asaas' })
+  const chamadasAsaas: ChamadaStripe[] = []
+  const respAsaas: { fn: ((url: string, init: { method: string; body?: string }) => { status: number; corpo: unknown } | null) | null } = { fn: null }
+  let seqA = 0
+  const fetchAsaas: FetchFn = async (url, init) => {
+    chamadasAsaas.push({ url, ...init })
+    const sob = respAsaas.fn?.(url, init)
+    if (sob) return { status: sob.status, json: async () => sob.corpo }
+    if (url.endsWith('/customers')) return { status: 200, json: async () => ({ id: `cus_a${++seqA}` }) }
+    if (url.endsWith('/subscriptions')) return { status: 200, json: async () => ({ id: `sub_a${++seqA}` }) }
+    if (/\/subscriptions\/[^/]+\/payments$/.test(url)) return { status: 200, json: async () => ({ data: [{ id: 'pay_a1', invoiceUrl: 'https://sandbox.asaas.com/i/pay_a1', value: 197, status: 'PENDING' }] }) }
+    if (url.endsWith('/payments')) return { status: 200, json: async () => ({ id: 'pay_p1', invoiceUrl: 'https://sandbox.asaas.com/i/pay_p1', value: 1, status: 'PENDING', installment: 'ins_1' }) }
+    return { status: 200, json: async () => ({ id: 'ok' }) }
+  }
+  const deps: DepsAsaas = {
+    ...m.deps,
+    segredosAsaas: {
+      chave: async (ref) => (ref === 'SBL' ? '$aact_hmlg_fixture' : null),
+      tokenWebhook: async (ref) => (ref === 'SBL' ? TOKEN_ASAAS : null),
+    },
+    asaas: (chave) => criarAsaasApi(chave, fetchAsaas),
+  }
+  return { ...m, deps, chamadasAsaas, respAsaas }
+}
