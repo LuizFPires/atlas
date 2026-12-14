@@ -172,8 +172,13 @@ describe('planos (28/11/2026)', () => {
     expect('parcelas' in corpo).toBe(false)
   })
   // M158 (Luiz, 14/12/2026): em real, Pix, boleto ou cartão; o anual no cartão parcela em até 10x (1 a 3x sem juros, 4x+ 2% a.m.).
-  test('modal do plano em real: escolhe Pix, boleto ou cartão; Pix vem marcado e o resumo acompanha', async () => {
+  test('enquanto o Asaas não está em produção (padrão), o modal não oferece Pix/boleto e a compra segue pela Stripe', () => {
     render(<ModalCompra aberto plano="team" ciclo="mensal" onFechar={() => {}} abrirPagamento={() => {}} />)
+    expect(screen.queryByRole('group', { name: 'Como você quer pagar?' })).toBeNull()
+    expect(screen.getByText(/R\$\s297 por mês, no cartão/)).toBeInTheDocument()
+  })
+  test('modal do plano em real: escolhe Pix, boleto ou cartão; Pix vem marcado e o resumo acompanha', async () => {
+    render(<ModalCompra aberto plano="team" ciclo="mensal" onFechar={() => {}} abrirPagamento={() => {}} formasReal />)
     const formas = screen.getByRole('group', { name: 'Como você quer pagar?' })
     expect(within(formas).getByRole('button', { name: /Pix/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(/R\$\s297 por mês, no Pix/)).toBeInTheDocument()
@@ -183,7 +188,7 @@ describe('planos (28/11/2026)', () => {
     expect(screen.queryByRole('combobox')).toBeNull() // mensal não parcela
   })
   test('anual no cartão: aparecem as parcelas de 1 a 10x do valor do ano', async () => {
-    render(<ModalCompra aberto plano="team" ciclo="anual" onFechar={() => {}} abrirPagamento={() => {}} />)
+    render(<ModalCompra aberto plano="team" ciclo="anual" onFechar={() => {}} abrirPagamento={() => {}} formasReal />)
     expect(screen.getByText(/R\$\s2\.851,20 por ano/)).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /Cartão/ }))

@@ -13,6 +13,10 @@ import type { Idioma } from '../i18n/idioma'
 import { dinheiro, MENSAL, TEXTOS_PLANOS, valorAnual, type Ciclo, type IdPlano } from './planos'
 
 /** Pede só o e-mail e leva ao pagamento (Pix ou cartão) no gateway. Com `segmento`, é a compra de um app pronto da prateleira. */
+// M158 (Luiz, 14/12/2026): desligado até a chave de PRODUÇÃO do Asaas estar no cofre — com a de teste, quem comprasse
+// não pagaria de verdade. Desligado, a compra em real segue só no cartão pela Stripe. Ligar = trocar para true.
+export const ASAAS_NO_SITE = false
+
 const NOME_FORMA = { pix: 'Pix', boleto: 'Boleto', cartao: 'Cartão de crédito' } as const
 const NO_FORMA = { pix: 'no Pix', boleto: 'no boleto', cartao: 'no cartão' } as const
 const AJUDA_FORMA = {
@@ -21,13 +25,14 @@ const AJUDA_FORMA = {
   cartao: (c: Ciclo) => (c === 'anual' ? 'Em até 10x' : 'Todo mês, sozinho'),
 }
 
-export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, ciclo = 'anual', abrirPagamento = (url) => window.location.assign(url), idioma = 'pt' }: { aberto: boolean; onFechar: () => void; segmento?: string; /** Planos (28/11/2026): contratar Start, Team ou Master. */ plano?: IdPlano; ciclo?: Ciclo; abrirPagamento?: (url: string) => void; idioma?: Idioma }) {
+export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, ciclo = 'anual', abrirPagamento = (url) => window.location.assign(url), idioma = 'pt', formasReal = ASAAS_NO_SITE }: { aberto: boolean; /** M158: Pix, boleto e cartão pelo Asaas (só com a chave de produção no cofre). */ formasReal?: boolean; onFechar: () => void; segmento?: string; /** Planos (28/11/2026): contratar Start, Team ou Master. */ plano?: IdPlano; ciclo?: Ciclo; abrirPagamento?: (url: string) => void; idioma?: Idioma }) {
   const en = idioma === 'en'
   const [email, setEmail] = useState('')
   const [documento, setDocumento] = useState('')
   const [parcelas, setParcelas] = useState(1)
   // M158 (Luiz, 14/12/2026): em real, o cliente escolhe Pix, boleto ou cartão (Asaas). Em dólar segue só cartão (Stripe).
-  const [forma, setForma] = useState<'pix' | 'boleto' | 'cartao'>('pix')
+  const [formaEscolhida, setForma] = useState<'pix' | 'boleto' | 'cartao'>('pix')
+  const forma = formasReal ? formaEscolhida : 'cartao'
   const [erro, setErro] = useState('')
   const [indo, setIndo] = useState(false)
   const [aceito, setAceito] = useState(false)
@@ -57,7 +62,7 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
     setConferido(limpo)
     setConferindo(false)
     setIndo(true)
-    const r = await iniciarCompra(email, undefined, undefined, VERSAO_TERMOS, en ? 1 : parcelas, planoAtlas ? undefined : segmento, undefined, en ? 'us' : undefined, en ? undefined : documento, planoAtlas ? { plano: planoAtlas, ciclo, ...(en ? {} : { forma }) } : undefined)
+    const r = await iniciarCompra(email, undefined, undefined, VERSAO_TERMOS, en ? 1 : parcelas, planoAtlas ? undefined : segmento, undefined, en ? 'us' : undefined, en ? undefined : documento, planoAtlas ? { plano: planoAtlas, ciclo, ...(en || !formasReal ? {} : { forma }) } : undefined)
     if (r.ok) {
       try { localStorage.setItem(CHAVE_EMAIL_COMPRA, email.trim().toLowerCase()) } catch { /* sem armazenamento: o e-mail é pedido de novo */ }
       abrirPagamento(r.url)
@@ -83,7 +88,7 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
   const resumoPlano = planoAtlas ? (en
     ? `Atlas ${TP.planos[planoAtlas].nome}: ${ciclo === 'anual' ? `${dinheiro(valorAnual(planoAtlas), true)} a year` : `${dinheiro(MENSAL[planoAtlas], true)} a month`}, by card. It renews on its own; cancel anytime.`
     : `Atlas ${TP.planos[planoAtlas].nome}: ${ciclo === 'anual' ? `${dinheiro(valorAnual(planoAtlas))} por ano` : `${dinheiro(MENSAL[planoAtlas])} por mês`}, ${NO_FORMA[forma]}. ${forma === 'boleto' ? 'O acesso libera quando o banco confirma, em até 3 dias úteis. ' : ''}${ciclo === 'anual' && forma === 'cartao' ? '' : 'Renova sozinho; você cancela quando quiser.'}`) : null
-  const anualNoCartao = !en && !!planoAtlas && ciclo === 'anual' && forma === 'cartao'
+  const anualNoCartao = !en && formasReal && !!planoAtlas && ciclo === 'anual' && forma === 'cartao'
   const opcoesAnual = planoAtlas ? Array.from({ length: MAX_PARCELAS }, (_, k) => planoParcelado(valorAnual(planoAtlas), k + 1)) : []
   if (en) {
     // M31: em dólar é à vista, só cartão. Os textos legais ainda estão em português (o link avisa).
@@ -117,12 +122,12 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
       <div ref={ref} className="v-modal" role="dialog" aria-modal="true" aria-labelledby="v-modal-t" onClick={(e) => e.stopPropagation()}>
         <h2 id="v-modal-t">Para onde mandamos o seu acesso?</h2>
         {segmento && !planoAtlas && <p>Você escolheu o app pronto de <b>{prateleira.find((x) => x.segmento === segmento)?.nome.toLowerCase() ?? segmento}</b>. Ele é de uma empresa só: a sua.</p>}
-        <p>{segmento && !planoAtlas ? 'Coloque o e-mail que você mais usa: é nele que chega o acesso ao seu app. Em seguida' : 'Coloque o e-mail que você abre no computador onde vai construir. Em seguida'} você paga {planoAtlas ? 'com Pix, boleto ou cartão' : 'com Pix ou cartão'}, em uma página segura.</p>
+        <p>{segmento && !planoAtlas ? 'Coloque o e-mail que você mais usa: é nele que chega o acesso ao seu app. Em seguida' : 'Coloque o e-mail que você abre no computador onde vai construir. Em seguida'} você paga {planoAtlas ? (formasReal ? 'com Pix, boleto ou cartão' : 'no cartão') : 'com Pix ou cartão'}, em uma página segura.</p>
         <form onSubmit={ir} noValidate>
           <CampoFalado rotulo="Qual o seu e-mail?" type="email" autoComplete="email" valor={email} onChange={setEmail} placeholder="voce@suaempresa.com.br" juntar={juntarFalaEmail} />
           {blocoSugestao}
           <CampoFalado rotulo="CPF ou CNPJ de quem compra" valor={documento} onChange={(v) => setDocumento(mascaraDocumento(v))} placeholder="000.000.000-00" juntar={(a, f) => mascaraDocumento(`${a} ${f}`)} ajuda="Vai na nota da compra. O preço em real é para quem tem documento brasileiro; de fora do Brasil, a compra é pela página em inglês, em dólar." />
-          {planoAtlas && (
+          {planoAtlas && formasReal && (
             <div className="v-formas-pagar" role="group" aria-label="Como você quer pagar?">
               <span className="v-formas-pagar-t">Como você quer pagar?</span>
               {(['pix', 'boleto', 'cartao'] as const).map((f) => (
