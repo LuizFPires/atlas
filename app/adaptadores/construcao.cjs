@@ -420,6 +420,14 @@ function consumoEstimado(x) {
   if (u === 'k' || u === 'mil') return `≈ ${num(m[1])} mil tokens`
   return `≈ ${num(m[1])} ${Number(m[1].replace(',', '.')) >= 2 ? 'milhões' : 'milhão'} de tokens`
 }
+// Guilherme (07–14/12/2026): "falta o seu OK para publicar" vinha sem as linhas OPÇÃO e a tela ficava sem botão. Regra fixa no código:
+// pedido de OK/decisão para publicar ou juntar a mudança sempre ganha os dois botões. "Ainda não" pausa a obra (painel.decidir).
+const RE_OK_PUBLICAR = /\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b[\s\S]{0,160}?(?:publica|no ar|juntar|PR\b|produ[cç][aã]o)|(?:publica|no ar|juntar|PR\b)[\s\S]{0,160}?\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b/i
+const OPCAO_AINDA_NAO = 'Ainda não'
+const OPCOES_PUBLICAR = [
+  { rotulo: 'Pode publicar', explica: 'O Atlas junta a mudança ao sistema e ela vai ao ar.', tempo: '≈ 5–10 min', recomendada: true },
+  { rotulo: OPCAO_AINDA_NAO, explica: 'A mudança fica pronta e guardada, sem ir ao ar. A obra pausa; toque em Continuar quando quiser publicar.', tempo: '≈ 1 min', recomendada: false },
+]
 function opcoesDaFala(fala) {
   const t = String(fala || '')
   const opcoes = []
@@ -431,6 +439,7 @@ function opcoesDaFala(fala) {
     if (opcoes.length >= 4) break
   }
   if (opcoes.length) return opcoes
+  if (RE_OK_PUBLICAR.test(t)) return OPCOES_PUBLICAR.map((o) => ({ ...o }))
   return RE_PERGUNTA.test(t) ? OPCOES_PADRAO.map((o) => ({ ...o })) : []
 }
 
@@ -587,7 +596,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       // passagem na explicação não esconde as opções do cliente).
       const linhasOpcao = reg.fala ? reg.fala.split(/\r?\n/).filter((x) => /^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)) : []
       const travaDoAtlas = linhasOpcao.length ? RE_TRAVA_DO_ATLAS.test(linhasOpcao.join('\n')) : RE_TRAVA_DO_ATLAS.test(reg.fala || '')
-      if ((motivo === 'sem-avanco' || motivo === 'concluiu') && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
+      if ((motivo === 'sem-avanco' || motivo === 'concluiu') && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || RE_OK_PUBLICAR.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
         let pctAgora = 0
         try { const t = lerTexto(path.join(cwd, 'PLAN.md')); if (t !== null) pctAgora = lerPlanoDoTexto(t).pct } catch { pctAgora = 0 }
         if (pctAgora < 100) motivo = 'precisa-voce'
@@ -738,4 +747,4 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
   }
 }
 
-module.exports = { mudancaDoTexto, montarPedidoMudar, cobrirTelas, telasDoPrototipo, PEDIDO_PLANEJAR, opcoesDaFala, criarConstrucao, envGitIsolado, caminhoGh, caminhoGitBash, ARGS_SEM_CONFIG_DE_PROJETO, FERRAMENTAS_NEGADAS, RE_COTA, etapasDoTexto, resumirLinha, previsaoPorEtapas, FERRAMENTAS_LINHA }
+module.exports = { OPCAO_AINDA_NAO, mudancaDoTexto, montarPedidoMudar, cobrirTelas, telasDoPrototipo, PEDIDO_PLANEJAR, opcoesDaFala, criarConstrucao, envGitIsolado, caminhoGh, caminhoGitBash, ARGS_SEM_CONFIG_DE_PROJETO, FERRAMENTAS_NEGADAS, RE_COTA, etapasDoTexto, resumirLinha, previsaoPorEtapas, FERRAMENTAS_LINHA }

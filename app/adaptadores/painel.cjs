@@ -34,6 +34,8 @@ const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson, lerTexto } = require('.
 const { comoDado } = require('./plan-md.cjs')
 const { ehModoObra, gravarRecomendadoGlobal } = require('./modo.cjs')
 const { criarCronograma, duracaoPrevista } = require('./cronograma.cjs')
+/** O mesmo rótulo de construcao.cjs (OPCOES_PUBLICAR): "Ainda não" pausa a obra em vez de religar. */
+const OPCAO_AINDA_NAO = 'Ainda não'
 const { calcularDesempenho } = require('./desempenho.cjs')
 
 const RE_MS = /^##\s+(?:Milestone\s+|M)(\d+)\s*[—–:-]\s*(.+?)\s*$/i
@@ -530,6 +532,14 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       const v = vigia ? vigia.estado(pasta) : null
       const opcao = v && Array.isArray(v.opcoes) ? v.opcoes.find((o) => o.rotulo === rotulo) : null
       if (!opcao) throw new Error('opcao-invalida')
+      // "Ainda não" (OK para publicar, construcao.cjs): a mudança fica guardada e a obra pausa. Religar só perguntaria de novo.
+      if (opcao.rotulo === OPCAO_AINDA_NAO) {
+        gravarEstadoLocal(pasta, { ...lerEstadoLocal(pasta), pausada: true })
+        if (vigia && vigia.zerar) vigia.zerar(pasta)
+        if (diario) diario.registrar(cwd, { tipo: 'info', texto: 'Você preferiu não publicar agora. A mudança fica guardada e a obra pausada; toque em Continuar quando quiser publicar.' })
+        if (linha.rodando(pasta)) linha.parar(pasta)
+        return
+      }
       gravarEstadoLocal(pasta, { ...lerEstadoLocal(pasta), pausada: false })
       const modo = await modos.ler(pasta)
       if (modo) gravarRecomendadoGlobal(modo, { home, agora: agora() })

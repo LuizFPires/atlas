@@ -285,6 +285,18 @@ test('decidir: religa a linha com a opção escolhida (só uma das opções ofer
   assert.ok(diario.ler(path.join(raiz, 'obra')).some((e) => /Você escolheu: Corrigir e revisar de novo/.test(e.texto)))
 })
 
+test('decidir "Ainda não" (OK para publicar): pausa a obra em vez de religar (não pergunta de novo)', async () => {
+  const vigia = { estado: () => ({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: [{ rotulo: 'Pode publicar', explica: '', recomendada: true }, { rotulo: 'Ainda não', explica: '', recomendada: false }] }), zerar: () => {} }
+  const { raiz, c, painel } = montar({ vigia })
+  await c.iniciar('obra', 'Ponto', 'automatico', ETAPAS)
+  c.linha.parar('obra'); await new Promise((r) => setTimeout(r, 20))
+  const religadas = []
+  c.linha.religar = (p, o) => { religadas.push([p, o]) }
+  await painel.decidir('obra', 'Ainda não')
+  assert.deepEqual(religadas, [])
+  assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'estado.json'), 'utf8')).pausada, true)
+})
+
 // Talkin do Luiz (11/12/2026 00h06): a escolha chegou com um turno ainda rodando e se perdeu; o turno perguntou de novo.
 test('decidir com a linha rodando: a escolha fica guardada para o próximo turno (não se perde)', async () => {
   const vigia = { estado: () => ({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: [{ rotulo: 'Chamar de talkin-app', explica: '', recomendada: false }] }), zerar: () => {} }
