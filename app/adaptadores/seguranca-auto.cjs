@@ -140,6 +140,8 @@ const PADROES = [
 ]
 const RE_JWT = /\beyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{6,}/g
 const RE_VAR_FRENTE = /\b((?:VITE|NEXT_PUBLIC|EXPO_PUBLIC|REACT_APP)_[A-Z0-9_]*(?:SERVICE_ROLE|SECRET|PRIVATE|SENHA|PASSWORD)[A-Z0-9_]*)\b/
+/** Texto (pedido, nota, documento): citar o NOME da variável não leva nada ao navegador. Chave de verdade escrita nele continua achado. */
+const ehTexto = (arq) => /\.(md|mdx|markdown|txt)$/i.test(arq)
 const ehEnv = (arq) => /(^|\/)\.env(\.[A-Za-z0-9_-]+)?$/.test(arq) && !/\.(example|exemplo|sample|template)$/i.test(arq)
 /** [{arquivo, conteudo}] → achados "arquivo, linha N: tipo". Nunca devolve a chave. */
 function procurarSegredos(arquivos) {
@@ -158,7 +160,7 @@ function procurarSegredos(arquivos) {
           try { if (JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8')).role === 'service_role') tipo = 'chave secreta do banco (service_role)' } catch { /* não é um JWT de verdade */ }
         }
       }
-      const v = !tipo && RE_VAR_FRENTE.exec(l)
+      const v = !tipo && !ehTexto(arq) && RE_VAR_FRENTE.exec(l)
       if (tipo) { achados.push(`${arq}, linha ${i + 1}: tem uma ${tipo} escrita no arquivo. Quem vê o código consegue usar. Conserto: tirar a chave do código; depois o dono troca essa chave por uma nova no serviço.`); ja = true }
       else if (v) { achados.push(`${arq}, linha ${i + 1}: a variável ${v[1]} leva um segredo para a parte do sistema que roda no navegador, onde qualquer pessoa consegue ver. Conserto: o segredo passa a ficar só no servidor.`); ja = true }
     }

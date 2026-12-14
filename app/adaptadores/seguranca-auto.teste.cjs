@@ -126,6 +126,21 @@ test('segredos: acha chave de verdade, diz o arquivo e a linha e NUNCA repete a 
   assert.equal(tudo.includes(servico), false)
 })
 
+test('segredos: texto que só CITA o nome da variável (pedido, nota, documento) não é achado; chave de verdade no texto é (Guilherme, 14/12/2026)', () => {
+  // O pedido de correção da vistoria repetia o achado ("a variável NEXT_PUBLIC_…_SERVICE_ROLE_KEY leva um segredo…") e a vistoria
+  // seguinte apontava o próprio pedido: a obra nunca abria as portas.
+  const citado = 'Antes de abrir ao público, falta corrigir: a variável NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY leva um segredo'
+  assert.deepEqual(procurarSegredos([
+    { arquivo: 'posobra/pedidos/p044.md', conteudo: `# Pedido\n${citado}\n` },
+    { arquivo: 'docs/PLAN.md', conteudo: citado },
+    { arquivo: 'notas.txt', conteudo: citado },
+  ]), [])
+  const viva = 'sk_' + 'live_' + 'a1B2c3D4e5F6g7H8i9J0k1L2'
+  assert.match(procurarSegredos([{ arquivo: 'posobra/pedidos/p045.md', conteudo: `chave: ${viva}` }]).join(''), /p045\.md, linha 1/)
+  // No código, o nome da variável continua sendo achado.
+  assert.match(procurarSegredos([{ arquivo: 'src/lib/supabase.ts', conteudo: 'const k = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY' }]).join(''), /NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY/)
+})
+
 test('segredos: chave pública (anon) e exemplos vazios não são achado', () => {
   const anon = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url'), 'assinatura'].join('.')
   assert.deepEqual(procurarSegredos([{ arquivo: 'src/a.ts', conteudo: `const k='${anon}'; const s = process.env.STRIPE_SECRET_KEY` }, { arquivo: '.env.example', conteudo: 'STRIPE_SECRET_KEY=\n' }]), [])

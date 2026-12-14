@@ -128,6 +128,19 @@ test('correção travou porque outra obra está trabalhando: espera a vez e corr
   expect(tentativas).toBe(3)
 })
 
+test('correção travou porque a obra está num passo na nuvem do GitHub: espera a nuvem devolver e corrige sozinho (Guilherme, 14/12/2026)', async () => {
+  const user = userEvent.setup()
+  const base = criarNoArFixture({ passoMs: 5, reprovar: true })
+  let tentativas = 0
+  montar({ ...base, corrigir: async (p) => { tentativas++; if (tentativas < 2) throw new Error('obra-na-nuvem'); return base.corrigir(p) } }, { intervaloMs: 10 })
+  await user.click(await screen.findByRole('button', { name: 'Colocar no ar →' }))
+  await user.click(await screen.findByRole('button', { name: 'Corrigir e continuar →' }))
+  expect(await screen.findByText(/terminando um passo na nuvem do seu GitHub\. Assim que ela devolver, o Atlas corrige sozinho/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
+  await waitFor(() => expect(screen.getByText('ESTÁ NO AR · ENTREGA DAS CHAVES')).toBeInTheDocument(), { timeout: 3000 })
+  expect(tentativas).toBe(2)
+})
+
 test('correção travou de outro jeito: o cliente destrava pelo app (tentar de novo ou pedir ao Atlas), sem esperar versão nova', async () => {
   const user = userEvent.setup()
   const base = criarNoArFixture({ passoMs: 5, reprovar: true })
