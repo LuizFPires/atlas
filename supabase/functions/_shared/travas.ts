@@ -7,7 +7,7 @@ import { limparTexto } from './status-obras.ts'
 import { type Deps, ErroRegra, HASH_RE, type TipoTrava, type TravaObra } from './tipos.ts'
 
 export const MAX_TRAVAS_LOTE = 100
-const TIPOS: TipoTrava[] = ['parada', 'defeito', 'pedido', 'retomada']
+const TIPOS: TipoTrava[] = ['parada', 'defeito', 'pedido', 'retomada', 'entrega']
 const DIA = 24 * 60 * 60_000
 const invalido = () => new ErroRegra('travas_invalidas', 'Paradas da obra inválidas.', 400)
 
@@ -71,10 +71,10 @@ export async function painelTravas(d: DepsAdmin, jwt: string) {
     if (e.tipo === 'parada') { g.paradas++; if (COTA.test(e.texto)) g.cota++; else g.sem_avanco++ }
     else if (e.tipo === 'defeito') g.defeitos++
     else if (e.tipo === 'pedido') g.pedidos++
-    else g.retomadas++
+    else if (e.tipo === 'retomada') g.retomadas++
     if (g.ultimas.length < 8) g.ultimas.push({ tipo: e.tipo, texto: e.texto, em: e.em })
     grupos.set(k, g)
   }
   const obras = [...grupos.values()].sort((a, b) => b.ultima_em.getTime() - a.ultima_em.getTime())
-  return { obras, total_7d: eventos.length - obras.reduce((s, g) => s + g.retomadas, 0) }
+  return { obras, total_7d: eventos.filter((e) => e.tipo !== 'retomada' && e.tipo !== 'entrega').length }
 }

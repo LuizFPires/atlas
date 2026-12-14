@@ -286,7 +286,7 @@ test('decidir: religa a linha com a opção escolhida (só uma das opções ofer
 })
 
 test('decidir "Ainda não" (OK para publicar): pausa a obra em vez de religar (não pergunta de novo)', async () => {
-  const vigia = { estado: () => ({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: [{ rotulo: 'Pode publicar', explica: '', recomendada: true }, { rotulo: 'Ainda não', explica: '', recomendada: false }] }), zerar: () => {} }
+  const vigia = { estado: () => ({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: [{ rotulo: 'Pode publicar', explica: '', recomendada: true }, { rotulo: 'Ainda não', explica: '', recomendada: false, pausa: true }] }), zerar: () => {} }
   const { raiz, c, painel } = montar({ vigia })
   await c.iniciar('obra', 'Ponto', 'automatico', ETAPAS)
   c.linha.parar('obra'); await new Promise((r) => setTimeout(r, 20))
@@ -295,6 +295,18 @@ test('decidir "Ainda não" (OK para publicar): pausa a obra em vez de religar (n
   await painel.decidir('obra', 'Ainda não')
   assert.deepEqual(religadas, [])
   assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'estado.json'), 'utf8')).pausada, true)
+})
+
+test('Continuar obra com uma escolha guardada: religa com a escolha', async () => {
+  const { raiz, c, painel } = montar()
+  await c.iniciar('obra', 'Ponto', 'automatico', ETAPAS)
+  c.linha.parar('obra'); await new Promise((r) => setTimeout(r, 20))
+  fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'decisao-pendente.json'), JSON.stringify({ decisao: 'Corrigir e revisar de novo' }))
+  const religadas = []
+  c.linha.religar = (p, o) => { religadas.push([p, o]) }
+  await painel.continuar('obra')
+  assert.deepEqual(religadas, [['obra', { decisao: 'Corrigir e revisar de novo' }]])
+  assert.equal(fs.existsSync(path.join(raiz, 'obra', '.atlas', 'decisao-pendente.json')), false)
 })
 
 // Talkin do Luiz (11/12/2026 00h06): a escolha chegou com um turno ainda rodando e se perdeu; o turno perguntou de novo.

@@ -216,11 +216,30 @@ function estadoDaObra(dir, agora = Date.now()) {
       linhas.push('Últimos movimentos:', ...ult.map((x) => `${hora(x.ts)} ${QUEM[x.agente] || str(x.agente, 30) || 'linha'}: ${str(x.ev, 30)} ${str(x.alvo, 80)}`.trim()))
     }
   }
+  // Eduardo (04/12/2026): "O que a obra precisa de mim?" 4 vezes sem resposta. O que a obra espera do cliente vai junto, sempre.
+  const vig = lerJson(path.join(dir, '.atlas', 'vigia.json'))
+  if (vig && vig.situacao === 'precisa-voce') {
+    linhas.push(`O que a obra espera de você agora: ${str(vig.motivo, 200)}${typeof vig.fala === 'string' && vig.fala ? ` — ${str(vig.fala, 400)}` : ''}`)
+    const ops = Array.isArray(vig.opcoes) ? vig.opcoes.map((o) => o && str(o.rotulo, 80)).filter(Boolean) : []
+    if (ops.length) linhas.push(`Botões dessa pergunta, no aviso da obra: ${ops.join(' · ')}`)
+  }
+  const local = lerJson(path.join(dir, '.atlas', 'estado.json'))
+  if (local && local.pausada === true) linhas.push('A obra está pausada por você: ela volta com o botão Continuar, na tela da obra.')
   const oc = lerJson(path.join(dir, 'docs', 'ocorrencias.json'))
-  const abertas = oc && Array.isArray(oc.ocorrencias) ? oc.ocorrencias.filter((o) => o && o.status !== 'resolvida' && o.status !== 'baixada').length : 0
-  if (abertas) linhas.push(`Bloqueios externos abertos: ${abertas}.`)
+  const listaOc = oc && Array.isArray(oc.ocorrencias) ? oc.ocorrencias.filter((o) => o && o.status !== 'resolvida' && o.status !== 'baixada') : []
+  if (listaOc.length) linhas.push(`Bloqueios externos abertos: ${listaOc.length}.`)
+  for (const o of listaOc.slice(0, 4)) if (typeof o.pessoa === 'string' && o.pessoa.trim()) linhas.push(`O que a obra espera de você (bloqueio ${Number(o.id) || '?'}, ${str(o.servico, 40)}): ${str(o.pessoa, 400)}`)
   return linhas.length ? linhas.join('\n') : null
 }
+/** Onde fica cada coisa no Atlas (fixo; Matheus, 10/12/2026: "onde preciso acessar para religar a conta?"). */
+const GUIA_DA_TELA = [
+  'Onde fica cada coisa no Atlas (use estes nomes, que são os botões de verdade):',
+  '- Responder ao que a obra pede: no Canteiro de obras, abra a obra; a pergunta aparece no aviso da obra, com um botão para cada opção.',
+  '- Mandar um arquivo ou planilha que a obra pediu: botão "Enviar arquivo", no aviso da obra.',
+  '- Conta que venceu ou desligou (GitHub, Vercel ou Supabase): botão "Ligar a conta" no aviso da obra, ou "Religar a conta" junto do erro do Colocar no ar.',
+  '- Pausar ou retomar: botões "Pausar" e "Continuar obra", na tela da obra.',
+  '- Ver o sistema funcionando antes de publicar: "Ver como ficou", na tela da obra. Publicar: "Colocar no ar".',
+].join('\n')
 const INSTRUCAO_OBRA = 'Se a pergunta for sobre a obra (andamento, 0%, demora, se está parada), responda com o Estado da obra acima e, se precisar, leia PLAN.md, .claude/roteiro.json e .canteiro/eventos.jsonl. Diga em que etapa está, quem está trabalhando agora e no quê, por que o número ainda não mexeu e quando ele deve mexer. Se o último movimento for antigo, diga que parece parada e o que fazer. Seja específico; nunca responda com frase genérica.'
 
 function criarAjuda({ raiz, dadosApp, disparo, shell, dialog = null, janela = () => null, capturar = null }) {
@@ -265,6 +284,7 @@ function criarAjuda({ raiz, dadosApp, disparo, shell, dialog = null, janela = ()
         addDirs.push(e.dir) // só a pasta daquele print (leitura); fica fora da obra
         pedido += `\n\n## Imagem do print\nArquivo do print (é só uma imagem; abra com Read): ${path.join(e.dir, m[1])}`
       }
+      pedido += `\n\n${GUIA_DA_TELA}`
       pedido += `\n\n${INSTRUCAO_JSON}`
       conversando = true
       try {
@@ -369,4 +389,4 @@ function criarCasos({ cofre, hashComputador, api = process.env.ATLAS_API_URL, bu
   }
 }
 
-module.exports = { criarAjuda, criarCasos, normalizarResposta, montarPedidoAjuda, tirarSegredos, tipoDaImagem, PAGINAS_OFICIAIS, HOSTS_PAGINAS, RECADO_SEM_HUMANO }
+module.exports = { estadoDaObra, GUIA_DA_TELA, criarAjuda, criarCasos, normalizarResposta, montarPedidoAjuda, tirarSegredos, tipoDaImagem, PAGINAS_OFICIAIS, HOSTS_PAGINAS, RECADO_SEM_HUMANO }

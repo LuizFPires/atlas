@@ -147,12 +147,16 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     const arqDecisao = path.join(dir, '.atlas', 'decisao-pendente.json')
     const pendente = lerJson(arqDecisao)
     if (pendente && typeof pendente.decisao === 'string' && pendente.decisao && l.estado !== 'rodando' && !construcao.linha.rodando(pasta)) {
-      try { require('node:fs').unlinkSync(arqDecisao) } catch { /* some na próxima */ }
+      if ((lerJson(path.join(dir, '.atlas', 'estado.json')) || {}).pausada === true) return // pausada: o Continuar obra religa com ela
       try {
         await garantirKit(pasta)
         construcao.linha.religar(pasta, { decisao: String(pendente.decisao).slice(0, 120) })
+        try { require('node:fs').unlinkSync(arqDecisao) } catch { /* já foi */ }
         zerar(pasta)
-      } catch (e) { if (e && e.message === 'ja-rodando') try { gravarAtomico(arqDecisao, JSON.stringify(pendente) + '\n') } catch { /* tenta no minuto seguinte */ } }
+      } catch (e) {
+        // Outra obra ou a nuvem com a vez: a escolha fica guardada e o vigia tenta no minuto seguinte. Outro erro: o cliente escolhe de novo.
+        if (!(e && (e.message === 'ja-rodando' || e.message === 'obra-na-nuvem'))) { try { require('node:fs').unlinkSync(arqDecisao) } catch { /* já foi */ } }
+      }
       return
     }
     if (l.estado === 'rodando' || construcao.linha.rodando(pasta)) {
@@ -253,7 +257,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     if (l.motivo === 'precisa-voce') {
       const fala = limparFala(l.fala)
       const conta = contaDaFala(fala)
-      const opcoes = Array.isArray(l.opcoes) ? l.opcoes.filter((o) => o && typeof o.rotulo === 'string' && o.rotulo).slice(0, 4).map((o) => ({ rotulo: String(o.rotulo).slice(0, 80), explica: String(o.explica || '').slice(0, 200), ...estimativas(o), recomendada: !!o.recomendada })) : []
+      const opcoes = Array.isArray(l.opcoes) ? l.opcoes.filter((o) => o && typeof o.rotulo === 'string' && o.rotulo).slice(0, 4).map((o) => ({ rotulo: String(o.rotulo).slice(0, 80), explica: String(o.explica || '').slice(0, 200), ...estimativas(o), recomendada: !!o.recomendada, ...(o.pausa === true ? { pausa: true } : {}) })) : []
       gravar(pasta, { situacao: 'precisa-voce', tentativa: 0, de: MAX_TENTATIVAS, motivo: opcoes.length ? 'A obra precisa que você escolha como seguir.' : fala ? 'A obra está esperando uma coisa que só você pode fazer.' : 'A obra está esperando você.', ...(fala ? { fala } : {}), ...(conta ? { conta } : {}), ...(opcoes.length ? { opcoes } : {}), fimVisto: fim })
       return
     }

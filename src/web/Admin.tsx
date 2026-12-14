@@ -920,6 +920,7 @@ const TIPO_TRAVA: Record<TipoTrava, { texto: string; classe: string }> = {
   defeito: { texto: 'Com defeito', classe: 'ad-st--erro' },
   pedido: { texto: 'Pediu ao cliente', classe: 'ad-st--neutro' },
   retomada: { texto: 'Voltou', classe: 'ad-st--ok' },
+  entrega: { texto: 'Colocar no ar', classe: 'ad-st--neutro' },
 }
 
 const NOME_TIPO: Record<string, string> = { linha: 'Construção', pedido: 'Protótipo, estilo e mudanças', ajuda: 'Ajuda do Atlas', vistoria: 'Vistoria antes do ar', prototipo: 'Protótipo', estilo: 'Estilo e nomes', outro: 'Outros' }

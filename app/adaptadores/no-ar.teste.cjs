@@ -1593,3 +1593,16 @@ test('conferirAntes: organização paga do Supabase não tem o limite de 2 (cont
   const b = await criarNoAr({ raiz, ...deps({ apiSupabase: gratis }).d }).conferirAntes('ponto')
   assert.equal(b.supabasePago, false)
 })
+
+// Matheus (11/12/2026): ninguém sabia se ele tinha tocado em "Colocar no ar" — o histórico da publicação só existia no computador
+// dele. Agora o começo, o fim e a parada da publicação avisam (main.cjs grava no diário da obra, que vai ao servidor e ao celular).
+test('colocar no ar avisa quando começa, quando fica no ar e quando para', async () => {
+  const o = obra()
+  const marcos = []
+  const { d } = deps({ aoComecar: async (p, nome) => marcos.push(['comecou', p, nome]), aoFicarNoAr: async (p) => marcos.push(['noar', p]), aoParar: async (p, erro) => marcos.push(['parou', p, erro && erro.motivo]) })
+  const n = criarNoAr({ raiz: o.raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.deepEqual(marcos.map((x) => x[0]), ['comecou', 'noar'])
+  assert.deepEqual(marcos[0], ['comecou', 'ponto', 'ponto'])
+})

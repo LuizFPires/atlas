@@ -597,7 +597,7 @@ export interface Testador { codigo: string; nome: string; entrou_em: Date }
 export type TipoConsumo = 'linha' | 'pedido' | 'ajuda' | 'vistoria' | 'prototipo' | 'estilo' | 'outro'
 /** Os números de uma rodada do Claude numa obra (consumo no admin, 01/12/2026). Nunca texto. */
 export interface ConsumoObra { licenca_id: string; obra_id: string; obra_nome: string; tipo: TipoConsumo; fim: Date; custo: number; passos: number; entrada: number; saida: number; cache_lido: number; cache_criado: number; duracao_ms: number; motivo: string | null; por_agente: Record<string, { custo: number; saida: number; cache_lido: number; chamadas: number }> }
-export type TipoTrava = 'parada' | 'defeito' | 'pedido' | 'retomada'
+export type TipoTrava = 'parada' | 'defeito' | 'pedido' | 'retomada' | 'entrega'
 /** Uma parada do diário de uma obra (travas recentes no admin), já limpa pelo servidor. */
 export interface TravaObra { licenca_id: string; obra_id: string; obra_nome: string; tipo: TipoTrava; texto: string; em: Date }
 export interface EventoPolitica { licenca_id: string; obra_id: string; onde: OndePolitica; texto: string; criado_em: Date }

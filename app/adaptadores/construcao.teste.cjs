@@ -678,6 +678,18 @@ test('licença em português: nada muda na linha', async () => {
 })
 
 // Luiz (01/12/2026): toda escolha mostra o tempo e o consumo estimados de cada opção, e a recomendada é a de melhor resultado.
+// Eduardo (07/12/2026, 99,6%) e Guilherme (27/11, "não há mais nada para construir" 8 vezes): a última tarefa não dá para fazer
+// ou conferir agora e a obra ficava perguntando, sem botão. Agora sempre há saída: concluir com a pendência anotada, ou pausar.
+test('opcoesDaFala: "não há mais nada para construir" / "não consigo aprovar" ganha "Concluir assim" e "Tentar mais tarde"', () => {
+  const { opcoesDaFala, OPCOES_QUE_PAUSAM } = require('./construcao.cjs')
+  for (const fala of [
+    'Não há mais nada para construir: 70 das 71 tarefas estão feitas, e não mexi em nenhum arquivo nesta rodada. A tarefa que falta é testar a busca automática de preços com dados reais, e ela continua sem aprovação.',
+    'A obra está em 99,6% e falta um teste só, que não consigo aprovar: o sistema buscar sozinho as tabelas de preços.',
+    'A construção acabou e não há nada para construir agora. Os itens do M17 dependem de você.',
+  ]) assert.deepEqual(opcoesDaFala(fala).map((x) => x.rotulo), ['Concluir assim', 'Tentar mais tarde'], fala)
+  assert.deepEqual([...OPCOES_QUE_PAUSAM].sort(), ['Ainda não', 'Tentar mais tarde'])
+})
+
 // Guilherme (07–14/12/2026): 5 pedidos "falta o seu OK para publicar" sem as linhas OPÇÃO: a tela mostrava o texto e nenhum botão.
 test('opcoesDaFala: pedido de OK para publicar sem opções ganha os botões "Pode publicar" e "Ainda não"', () => {
   const { opcoesDaFala } = require('./construcao.cjs')
@@ -1040,4 +1052,35 @@ test('vez da obra: fechar o Atlas no meio do trabalho não solta a vez (a nuvem 
   c.linha.religar('obra')
   c.encerrar(); await new Promise((r) => setTimeout(r, 20))
   assert.deepEqual(soltas, [])
+})
+
+// Guilherme (27/11/2026): "não há mais nada para construir" avisado 8 vezes em 1 hora; Talkin (11/12): o mesmo nome perguntado 3
+// vezes em 2 minutos. Rede de segurança: o mesmo pedido, de novo em menos de 1 hora, não vira outro aviso.
+test('pedidoRepetido: mesmo começo de pedido em menos de 1 hora é repetido; outro pedido ou mais tarde, não', () => {
+  const { pedidoRepetido } = require('./construcao.cjs')
+  const t0 = Date.parse('2026-11-27T23:52:00Z')
+  const a = { texto: 'Pediu a você: Não há mais nada para construir. O que falta: só o Milestone 17 (pedido p012).', em: t0 }
+  assert.equal(pedidoRepetido(a, 'Pediu a você: Não há mais nada para construir. O que falta: só o Milestone 17 (pedido p012), que depende de você.', t0 + 20 * 60_000), true)
+  assert.equal(pedidoRepetido(a, 'Pediu a você: Não há mais nada para construir. O que falta: só o Milestone 17 (pedido p012).', t0 + 61 * 60_000), false)
+  assert.equal(pedidoRepetido(a, 'Pediu a você: Você já tem no seu GitHub um repositório chamado talkin.', t0 + 60_000), false)
+  assert.equal(pedidoRepetido(null, 'Pediu a você: x', t0), false)
+})
+
+// Revisão independente (14/12/2026): os botões fixos não podem engolir pedidos que são de outra coisa.
+test('opcoesDaFala: pedido de ação da pessoa não vira "Concluir assim"; pergunta comum não vira "Pode publicar"', () => {
+  const { opcoesDaFala } = require('./construcao.cjs')
+  const rot = (f) => opcoesDaFala(f).map((x) => x.rotulo)
+  assert.equal(rot('Não consigo testar o pagamento até você ligar a conta do Asaas. Pode ligar?').includes('Concluir assim'), false)
+  assert.equal(rot('Preciso da sua decisão: qual cor usar no armário da recepção?').includes('Pode publicar'), false)
+  assert.equal(rot('Preciso da sua aprovação do texto da página de produtos antes de juntar ao resto.').includes('Pode publicar'), false)
+  // os botões fixos que pausam vêm marcados (uma OPÇÃO da linha chamada "Ainda não" não pausa)
+  assert.equal(opcoesDaFala('Falta o seu OK para publicar.').find((o) => o.rotulo === 'Ainda não').pausa, true)
+  assert.equal(opcoesDaFala('Escolha:\nOPÇÃO 1: Ainda não | espero a cor').find((o) => o.rotulo === 'Ainda não').pausa, undefined)
+})
+
+test('pedidoRepetido: pedidos diferentes que só começam igual não são juntados', () => {
+  const { pedidoRepetido } = require('./construcao.cjs')
+  const t0 = Date.parse('2026-12-01T10:00:00Z')
+  const a = { texto: 'Pediu a você: A mudança está pronta, mas ainda não está no ar. Falta escolher a cor do botão de entrar.', em: t0 }
+  assert.equal(pedidoRepetido(a, 'Pediu a você: A mudança está pronta, mas ainda não está no ar. Falta mandar a planilha de preços da SETOP.', t0 + 60_000), false)
 })

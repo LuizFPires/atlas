@@ -133,6 +133,8 @@ const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env
 app.whenReady().then(() => contasCli.recarregar())
 const { criarDiario } = require('./adaptadores/diario.cjs')
 const diario = criarDiario() // M41: diário da obra (.atlas/diario.jsonl), escrito pela linha e pelo vigia
+/** Marco do Colocar no ar no diário da obra (vai ao servidor e ao celular pelo canal das travas). Nunca derruba a publicação. */
+const anotarEntrega = (pasta, tipo, texto) => { try { diario.registrar(require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta)), { tipo, texto }) } catch { /* sem diário */ } }
 const { criarAvisoCelular, textoDoAviso } = require('./adaptadores/aviso-celular.cjs')
 // M41: aviso no celular do dono (a cota voltou, a obra parou, a obra ficou pronta). Nunca trava a obra.
 // M31 (Task 7): o idioma da licença (gravado no cofre na ativação). Quem comprou em inglês recebe em inglês tudo o que o Claude
@@ -336,11 +338,18 @@ const noAr = criarNoAr({
   corrigirSozinho: true,
   // A parada "a Vercel não publica a main sozinha" se resolve quando o Atlas publica: fecha aqui (04/12/2026).
   aoFicarNoAr: async (pasta) => {
+    anotarEntrega(pasta, 'entrega', 'Colocar no ar terminou: o sistema está no ar com a versão nova.')
     // A tela promete avisar no celular quando terminar (auditoria de 04/12/2026: prometia e não avisava).
     void avisoCelular.avisar('O sistema está no ar', `${nomeDaObra(String(pasta))} já abre no endereço de verdade. Abra o Atlas para ver.`)
     return ocorrencias.fecharDaPublicacao(String(pasta))
   },
-  aoParar: async (pasta) => { void avisoCelular.avisar('Colocar no ar parou', `${nomeDaObra(String(pasta))} ainda não está no ar. Abra o Atlas: ele explica o motivo e o que fazer.`) },
+  // Matheus (11/12/2026): o histórico da publicação ia só para a tela deste computador. Agora vai ao diário da obra (e dele ao
+  // servidor e ao celular): começou, ficou no ar, parou. Só o código do motivo, sem segredo.
+  aoComecar: async (pasta) => { anotarEntrega(pasta, 'entrega', 'Colocar no ar começou.') },
+  aoParar: async (pasta, erro) => {
+    anotarEntrega(pasta, 'defeito', `Colocar no ar parou${erro && erro.motivo ? ` (${String(erro.motivo).slice(0, 60)})` : ''}. O sistema no ar continua o de antes.`)
+    void avisoCelular.avisar('Colocar no ar parou', `${nomeDaObra(String(pasta))} ainda não está no ar. Abra o Atlas: ele explica o motivo e o que fazer.`)
+  },
   antesDeCorrigir: (pasta) => posobra.aguardarLivre(String(pasta)),
   corrigir: async (pasta, achados) => { await garantirObra(String(pasta)); return posobra.executar(pasta, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }) },
   // Regra B: registra a obra no servidor do Atlas (credencial deste computador) e recebe a chave pública da obra.

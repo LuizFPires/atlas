@@ -48,7 +48,7 @@ const path = require('node:path')
 const { caminhoSeguro, criarArquivoExclusivo, envMinimo, executarClaude, iniciarClaudeEmFluxo, resolverClaude } = require('../seguro.cjs')
 const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson, lerTexto, garantirSemConfigDeProjeto } = require('./obra-fs.cjs')
 const { criarLojaDeParadas } = require('./cota-store.cjs')
-const { lerPlanoDoTexto } = require('./painel.cjs')
+const { lerPlanoDoTexto, OPCOES_QUE_PAUSAM } = require('./painel.cjs') // OPCOES_QUE_PAUSAM: escolhas que pausam em vez de religar
 const { retratoDaObra, consumoDoResultado, registrarConsumo, criarContadorDeAgentes } = require('./retrato-obra.cjs')
 const { argsEnxutos } = require('./recursos-claude.cjs')
 const { montarPlanMd, validarPlanNovo, comoDado, tarefasLimpas } = require('./plan-md.cjs')
@@ -422,12 +422,30 @@ function consumoEstimado(x) {
 }
 // Guilherme (07–14/12/2026): "falta o seu OK para publicar" vinha sem as linhas OPÇÃO e a tela ficava sem botão. Regra fixa no código:
 // pedido de OK/decisão para publicar ou juntar a mudança sempre ganha os dois botões. "Ainda não" pausa a obra (painel.decidir).
-const RE_OK_PUBLICAR = /\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b[\s\S]{0,160}?(?:publica|no ar|juntar|PR\b|produ[cç][aã]o)|(?:publica|no ar|juntar|PR\b)[\s\S]{0,160}?\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b/i
+const PUBLICA_RE = String.raw`(?:publica\w*|ir ao ar|vai ao ar|no ar\b|merge\b|PR\b|produ[cç][aã]o)`
+const RE_OK_PUBLICAR = new RegExp(String.raw`\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b[^.?!]{0,120}?` + PUBLICA_RE + '|' + PUBLICA_RE + String.raw`[^.?!]{0,120}?\b(?:seu|sua)\s+(?:OK|autoriza[cç][aã]o|aprova[cç][aã]o|decis[aã]o)\b`, 'i')
 const OPCAO_AINDA_NAO = 'Ainda não'
 const OPCOES_PUBLICAR = [
   { rotulo: 'Pode publicar', explica: 'O Atlas junta a mudança ao sistema e ela vai ao ar.', tempo: '≈ 5–10 min', recomendada: true },
-  { rotulo: OPCAO_AINDA_NAO, explica: 'A mudança fica pronta e guardada, sem ir ao ar. A obra pausa; toque em Continuar quando quiser publicar.', tempo: '≈ 1 min', recomendada: false },
+  { rotulo: OPCAO_AINDA_NAO, explica: 'A mudança fica pronta e guardada, sem ir ao ar. A obra pausa; toque em Continuar obra quando quiser publicar.', tempo: '≈ 1 min', recomendada: false, pausa: true },
 ]
+// Eduardo (07/12/2026, 99,6%) e Guilherme (27/11): a última tarefa não dá para fazer ou conferir agora; a obra perguntava sem botão.
+// "Concluir assim" volta ao /construir (a skill marca a tarefa com a pendência anotada); "Tentar mais tarde" pausa (painel.decidir).
+const RE_NADA_A_FAZER = /n[aã]o h[aá] (?:mais )?nada (?:para|que eu possa) construir|n[aã]o sobrou nada que eu possa|n[aã]o tem mais nada para construir|n[aã]o consigo (?:aprovar|testar|conferir)/i
+const RE_ACAO_DA_PESSOA = /\b(?:at[eé]|quando|depois que|se)\s+voc[eê]\b|\bvoc[eê]\s+(?:precisa|pode|consegue)\b|\b(?:ligue|ligar|mande|mandar|envie|enviar|entre|entrar|crie|criar)\s+(?:a|o|as|os|sua|seu)\b/i
+const OPCOES_FECHAR = [
+  { rotulo: 'Concluir assim', explica: 'O que falta fica anotado como pendência (você vê em Ver como ficou) e a obra fecha em 100%.', tempo: '≈ 2 min', recomendada: true },
+  { rotulo: 'Tentar mais tarde', explica: 'A obra pausa sem gastar sua cota. Toque em Continuar obra quando quiser tentar de novo.', tempo: '≈ 1 min', recomendada: false, pausa: true },
+]
+/** Rede de segurança (revisão geral, 14/12/2026): o mesmo pedido de novo em menos de 1 hora não vira outro aviso no diário e no
+ *  celular. "Mesmo" = um é o começo do outro (ao menos 60 caracteres), até 140, sem diferença de maiúsculas, espaços e pontuação. */
+const JANELA_PEDIDO_REPETIDO_MS = 60 * 60_000
+const chavePedido = (t) => String(t || '').replace(/^Pediu a voc[eê]:\s*/i, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 140)
+function pedidoRepetido(anterior, texto, agoraMs) {
+  if (!anterior || !Number.isFinite(anterior.em) || agoraMs - anterior.em >= JANELA_PEDIDO_REPETIDO_MS) return false
+  const [x, y] = [chavePedido(anterior.texto), chavePedido(texto)].sort((p, q) => p.length - q.length)
+  return x === y || (x.length >= 60 && y.startsWith(x))
+}
 function opcoesDaFala(fala) {
   const t = String(fala || '')
   const opcoes = []
@@ -440,6 +458,8 @@ function opcoesDaFala(fala) {
   }
   if (opcoes.length) return opcoes
   if (RE_OK_PUBLICAR.test(t)) return OPCOES_PUBLICAR.map((o) => ({ ...o }))
+  // Pedido de ação da pessoa ("até você ligar a conta") nunca vira "Concluir assim": fecharia a obra sem o teste.
+  if (RE_NADA_A_FAZER.test(t) && !RE_PEDE_PESSOA.test(t) && !RE_ACAO_DA_PESSOA.test(t)) return OPCOES_FECHAR.map((o) => ({ ...o }))
   return RE_PERGUNTA.test(t) ? OPCOES_PADRAO.map((o) => ({ ...o })) : []
 }
 
@@ -451,6 +471,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
   // M41: diário da obra (o Atlas escreve; nunca o Claude). Sem diário injetado, nada muda.
   const dirDe = (pasta) => { try { return pastaDaObra(raiz, pasta) } catch { return null } }
   const anotar = (pasta, tipo, texto) => { if (!diario) return; const d = dirDe(pasta); if (d) diario.registrar(d, { tipo, texto }) }
+  const ultimosPedidos = new Map() // pasta -> { texto, em }: o último pedido avisado (pedidoRepetido)
   const TRABALHO_A_CADA_MS = 3 * 60_000
   const hora = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }
   function anotarFim(pasta, motivo, { voltaEm, fala }) {
@@ -463,7 +484,12 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       erro: ['defeito', 'Parou com um erro. O Atlas vai tentar de novo sozinho.'],
       fechou: ['parada', 'A linha de produção fechou (o Atlas foi fechado ou o computador desligou)'],
     }
-    if (motivo === 'precisa-voce') { anotar(pasta, 'pedido', `Pediu a você: ${limparFala(fala) || 'uma ação sua'}`); return }
+    if (motivo === 'precisa-voce') {
+      const texto = `Pediu a você: ${limparFala(fala) || 'uma ação sua'}`
+      const t = agora().getTime()
+      if (!pedidoRepetido(ultimosPedidos.get(pasta), texto, t)) { anotar(pasta, 'pedido', texto); ultimosPedidos.set(pasta, { texto, em: t }) }
+      return
+    }
     const [tipo, texto] = T[motivo] || T.erro
     anotar(pasta, tipo, texto)
   }
@@ -596,7 +622,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       // passagem na explicação não esconde as opções do cliente).
       const linhasOpcao = reg.fala ? reg.fala.split(/\r?\n/).filter((x) => /^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)) : []
       const travaDoAtlas = linhasOpcao.length ? RE_TRAVA_DO_ATLAS.test(linhasOpcao.join('\n')) : RE_TRAVA_DO_ATLAS.test(reg.fala || '')
-      if ((motivo === 'sem-avanco' || motivo === 'concluiu') && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || RE_OK_PUBLICAR.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
+      if ((motivo === 'sem-avanco' || motivo === 'concluiu') && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || RE_OK_PUBLICAR.test(reg.fala) || RE_NADA_A_FAZER.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
         let pctAgora = 0
         try { const t = lerTexto(path.join(cwd, 'PLAN.md')); if (t !== null) pctAgora = lerPlanoDoTexto(t).pct } catch { pctAgora = 0 }
         if (pctAgora < 100) motivo = 'precisa-voce'
@@ -747,4 +773,4 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
   }
 }
 
-module.exports = { OPCAO_AINDA_NAO, mudancaDoTexto, montarPedidoMudar, cobrirTelas, telasDoPrototipo, PEDIDO_PLANEJAR, opcoesDaFala, criarConstrucao, envGitIsolado, caminhoGh, caminhoGitBash, ARGS_SEM_CONFIG_DE_PROJETO, FERRAMENTAS_NEGADAS, RE_COTA, etapasDoTexto, resumirLinha, previsaoPorEtapas, FERRAMENTAS_LINHA }
+module.exports = { pedidoRepetido, OPCAO_AINDA_NAO, OPCOES_QUE_PAUSAM, mudancaDoTexto, montarPedidoMudar, cobrirTelas, telasDoPrototipo, PEDIDO_PLANEJAR, opcoesDaFala, criarConstrucao, envGitIsolado, caminhoGh, caminhoGitBash, ARGS_SEM_CONFIG_DE_PROJETO, FERRAMENTAS_NEGADAS, RE_COTA, etapasDoTexto, resumirLinha, previsaoPorEtapas, FERRAMENTAS_LINHA }

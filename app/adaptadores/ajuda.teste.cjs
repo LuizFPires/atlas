@@ -298,3 +298,21 @@ test('pedido de mudança (design, função nova) vira "Ver a proposta", nunca "P
   assert.doesNotMatch(r.texto, /passei para a obra/)
   assert.equal(r.depois, 'Ainda não mudou nada: toque em "Ver a proposta" e o Atlas mostra como vai ficar. Só muda depois do seu OK.')
 })
+
+// Eduardo (04/12/2026): perguntou 4 vezes "O que a obra precisa de mim?" e a Ajuda não sabia. Matheus (10/12): "onde religo a
+// conta?". A Ajuda agora recebe o que a obra espera do cliente e o mapa fixo dos botões do Atlas.
+test('Ajuda: o estado da obra diz o que ela espera do cliente (pedido, opções e ocorrência com a pessoa) e onde ficam os botões', () => {
+  const { estadoDaObra, GUIA_DA_TELA } = require('./ajuda.cjs')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ajuda-estado-'))
+  fs.mkdirSync(path.join(dir, '.atlas')); fs.mkdirSync(path.join(dir, 'docs'))
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), '## Milestone 1 — Base\npeso: 1\n- [x] a\n- [ ] b\n')
+  fs.writeFileSync(path.join(dir, '.atlas', 'vigia.json'), JSON.stringify({ situacao: 'precisa-voce', motivo: 'A obra precisa que você escolha como seguir.', fala: 'Faltam as planilhas da SETOP.', opcoes: [{ rotulo: 'Concluir assim' }, { rotulo: 'Tentar mais tarde' }] }))
+  fs.writeFileSync(path.join(dir, 'docs', 'ocorrencias.json'), JSON.stringify({ ocorrencias: [{ id: 3, status: 'aberta', servico: 'SETOP', pessoa: 'Mande as planilhas da SETOP pelo botão Enviar arquivo.' }] }))
+  const e = estadoDaObra(dir)
+  assert.match(e, /espera de você/i)
+  assert.match(e, /Faltam as planilhas da SETOP/)
+  assert.match(e, /Concluir assim.*Tentar mais tarde/)
+  assert.match(e, /Mande as planilhas da SETOP pelo botão Enviar arquivo/)
+  assert.match(GUIA_DA_TELA, /Religar a conta/)
+  assert.match(GUIA_DA_TELA, /Enviar arquivo/)
+})
