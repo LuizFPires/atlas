@@ -42,6 +42,11 @@ describe('/status-obras/travas — o computador manda as paradas', () => {
     await m.enviar([ev()])
     expect(m.store.travas).toHaveLength(2)
   })
+  it('publicação (entrega) também é gravada: começou, ficou no ar ou parou (Matheus, 11/12/2026)', async () => {
+    const m = await montar()
+    await m.enviar([ev({ tipo: 'entrega', texto: 'Colocar no ar começou.' })])
+    expect(m.store.travas.map((t) => t.tipo)).toEqual(['entrega'])
+  })
   it('as travas com mais de 30 dias daquela licença são apagadas a cada envio', async () => {
     const m = await montar()
     m.store.travas.push({ licenca_id: 'l1', obra_id: 'o1', obra_nome: 'x', tipo: 'parada', texto: 'velha', em: new Date('2025-01-01T00:00:00Z') })

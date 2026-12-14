@@ -10052,7 +10052,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const importantes = limpas.filter((l) => /error|erro|statement|hint|detail|failed|falhou/i.test(l));
 		return (importantes.length ? importantes : limpas.slice(-4)).join(" · ").slice(0, 600);
 	}
-	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null }) {
+	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null, aoComecar = null }) {
 		const jobs = /* @__PURE__ */ new Map();
 		const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), ".atlas", "no-ar.json");
 		const lerRegistro = (pasta) => {
@@ -11440,6 +11440,9 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				const e = novoEstado(nome);
 				jobs.set(pasta, e);
 				autoTentou.delete(pasta);
+				if (aoComecar) try {
+					Promise.resolve(aoComecar(pasta, nome)).catch(() => {});
+				} catch {}
 				e.promessa = rodar(pasta, e);
 				return publico(e);
 			},

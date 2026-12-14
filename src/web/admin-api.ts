@@ -159,7 +159,7 @@ export interface NovoRepresentante { nome: string; cidade?: string; uf?: string;
 export type DecisaoPolitica = 'liberar' | 'manter' | 'recusar'
 export interface CasoPolitica { licenca_id: string; obra_id: string; cliente: string; bloqueios: number; ultimo: { onde: string; texto: string; quando: string }; analise: string | null; situacao: 'livre' | 'embargada' | 'mantida' | 'recusada' | 'liberada' }
 export interface PainelPolitica { casos: CasoPolitica[]; no_mes: number }
-export type TipoTrava = 'parada' | 'defeito' | 'pedido' | 'retomada'
+export type TipoTrava = 'parada' | 'defeito' | 'pedido' | 'retomada' | 'entrega'
 export interface ObraTravada { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; paradas: number; sem_avanco: number; cota: number; defeitos: number; pedidos: number; retomadas: number; ultima_em: string; ultimas: Array<{ tipo: TipoTrava; texto: string; em: string }> }
 export interface PainelTravas { obras: ObraTravada[]; total_7d: number }
 export interface ObraConsumo { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; custo: number; rodadas: number; sem_avanco: number; passos_por_rodada: number; cache_pct: number; por_tipo: Record<string, number>; agentes?: Array<{ agente: string; custo: number }> }

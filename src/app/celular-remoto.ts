@@ -40,9 +40,9 @@ import { b64, criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from
 
 
 /** Uma parada do diário que vai para o painel do Luiz (travas recentes no admin). */
-export interface TravaEnvio { obra_id: string; obra_nome: string; tipo: 'parada' | 'defeito' | 'pedido' | 'retomada'; texto: string; em: string }
+export interface TravaEnvio { obra_id: string; obra_nome: string; tipo: 'parada' | 'defeito' | 'pedido' | 'retomada' | 'entrega'; texto: string; em: string }
 const SEM_CAUSA_AJUDA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
-const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', 'retomada']
+const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', 'retomada', 'entrega']
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
   'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
