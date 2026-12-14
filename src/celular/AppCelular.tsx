@@ -288,7 +288,7 @@ function Ideia({ relato, setRelato, onVoltar, onContinuar }: { relato: string; s
         {!escrevendo ? (
           <>
             <span className="cel-rotulo">Ideias do que contar</span>
-            <div className="cel-chips">{['Como é hoje, no papel', 'O que mais te incomoda', 'Quem vai usar', 'O que o cliente vê', 'Relatórios que você quer'].map((c) => <span key={c}>{c}</span>)}</div>
+            <div className="cel-chips">{['Como é hoje, no papel', 'Quem usa e o que cada um vê', 'As regras da casa', 'Tem dinheiro ou avisos', 'Relatórios, fotos e arquivos', 'O que você já usa hoje'].map((c) => <span key={c}>{c}</span>)}</div>
             <button type="button" className="cel-link" style={{ alignSelf: 'flex-start' }} onClick={() => setEscrevendo(true)}>Digitar em vez de falar</button>
           </>
         ) : (
