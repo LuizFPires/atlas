@@ -650,3 +650,10 @@
 /* Luiz (14/12/2026): o cabeçalho de TODAS as seções da página de vendas no centro, alinhado com o conteúdo. */
 .v-sec .v-cab { margin-inline: auto; align-items: center; text-align: center; }
 .cv-cartao > h2, .cv-cartao > p { text-align: center; }
+/* M158 — forma de pagamento (Pix, boleto, cartão) no modal do plano */
+.v-formas-pagar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+.v-formas-pagar-t { grid-column: 1 / -1; font-size: 13px; opacity: .8; }
+.v-forma-pagar { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 10px; border: 1px solid var(--borda, rgba(255,255,255,.15)); background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.v-forma-pagar small { font-size: 11px; opacity: .7; }
+.v-forma-pagar[aria-pressed="true"] { border-color: var(--lime, #c6f432); background: var(--lime-soft, rgba(198,244,50,.12)); }
+@media (max-width: 480px) { .v-formas-pagar { grid-template-columns: 1fr; } }
