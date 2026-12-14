@@ -23,6 +23,17 @@ function montar({ kitFalha = null, diario = null, diagnosticar = null, preCondic
   return { raiz, vigia, construcao, religadas, parou, passar: (ms) => { t += ms }, ler: () => vigia.estado('obra') }
 }
 
+test('escolha guardada durante um turno: quando a linha para, religa na hora com a escolha e apaga o guardado', async () => {
+  const m = montar()
+  const religadas = []
+  m.construcao.linha.religar = (p, o) => { religadas.push([p, o]) }
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'decisao-pendente.json'), JSON.stringify({ decisao: 'Chamar de talkin-app', em: '2026-11-24T09:00:00Z' }))
+  m.parou('precisa-voce', 'Qual nome eu dou? OPÇÃO 1: Chamar de talkin-app | ...')
+  await m.vigia.rodada()
+  assert.deepEqual(religadas, [['obra', { decisao: 'Chamar de talkin-app' }]])
+  assert.equal(fs.existsSync(path.join(m.raiz, 'obra', '.atlas', 'decisao-pendente.json')), false)
+})
+
 test('parou sem avançar: tenta de novo sozinho em 2, 5 e 15 minutos, com o kit garantido antes', async () => {
   const m = montar()
   assert.deepEqual(BACKOFF_MIN, [2, 5, 15])
@@ -317,6 +328,40 @@ test('ocorrência "a Vercel não publica sozinha" (autor/TEAM_ACCESS) não segur
   m.passar(2 * MIN); await m.vigia.rodada()
   assert.equal(m.religadas.length, 1)
   assert.notEqual(m.ler().proximaEm, '2026-12-04T12:00:00.000Z')
+})
+
+// FIO do Luiz (09/12/2026): a ocorrência #1 prendia só o M8, mas o M9 também dependia dela. O vigia religou 3 vezes, cada turno
+// parou em segundos sem avançar e a obra terminou em "não conseguiu continuar sozinho". Depois de UM religar sem avanço com
+// ocorrência aberta esperando a hora, a obra espera a hora (sem gastar tentativa nem cota) em vez de insistir.
+test('ocorrência com hora aberta e o religar não avançou: espera a hora em vez de gastar as tentativas', async () => {
+  const m = montar()
+  fs.writeFileSync(path.join(m.raiz, 'obra', 'PLAN.md'), '## Milestone 1 — Base\npeso: 1\n- [ ] a\n## Milestone 2 — Mais\npeso: 1\n- [ ] b\n')
+  ocorrencias(m.raiz, [OC({ servico: 'Supabase', motivo: 'entrega em produção travada', liberar_em: '2026-11-24T12:00:00Z' })])
+  m.parou()
+  m.passar(2 * MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1, 'tenta uma vez: talvez o resto ande')
+  m.passar(30_000); m.parou() // o turno parou em segundos, sem avançar
+  for (let i = 0; i < 6; i++) { m.passar(10 * MIN); await m.vigia.rodada() } // 1 hora
+  assert.equal(m.religadas.length, 1, 'não insiste: o resto também depende da ocorrência')
+  const e = m.ler()
+  assert.equal(e.situacao, 'tentando')
+  assert.equal(e.proximaEm, '2026-11-24T12:00:00.000Z')
+  assert.match(e.motivo, /Esperando Supabase liberar/)
+  m.passar(3 * 60 * MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 2, 'na hora de liberar, tenta de novo')
+})
+
+test('ocorrência que precisa da pessoa aberta e o religar não avançou: pede a pessoa uma vez em vez de insistir', async () => {
+  const m = montar()
+  fs.writeFileSync(path.join(m.raiz, 'obra', 'PLAN.md'), '## Milestone 1 — Base\npeso: 1\n- [ ] a\n## Milestone 2 — Mais\npeso: 1\n- [ ] b\n')
+  ocorrencias(m.raiz, [OC({ pessoa: 'Entre no site e envie uma planta.' })])
+  m.parou()
+  m.passar(2 * MIN); await m.vigia.rodada()
+  m.passar(30_000); m.parou()
+  for (let i = 0; i < 4; i++) { m.passar(10 * MIN); await m.vigia.rodada() }
+  assert.equal(m.religadas.length, 1)
+  assert.equal(m.ler().situacao, 'precisa-voce')
+  assert.match(m.ler().fala, /envie uma planta/)
 })
 
 test('ocorrência aberta que não prende tudo o que falta: a obra segue normal', async () => {

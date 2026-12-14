@@ -81,7 +81,9 @@ const OPCOES_PESSOA = [
 ]
 // A Vercel que não publica a main sozinha não segura a obra: a linha publica ela mesma (kit). Mesmo filtro do .claude/hooks/ocorrencias.cjs.
 const VERCEL_SEM_ESPERA = (o) => /vercel/i.test(String(o.servico || '')) && !/limite/i.test(String(o.motivo || '')) && /team_?access|must have access|autor|author|bloquead|n[aã]o publica|sem reposit[oó]rio|reposit[oó]rio ligado/i.test(String(o.motivo || ''))
-function presoEmOcorrencia(dir, t) {
+/** parcial (FIO do Luiz, 09/12/2026): o religar já mostrou que o resto não anda; basta UMA ocorrência aberta segurando alguma etapa
+ *  que falta (o "bloqueia" nem sempre lista todas as que dependem dela). */
+function presoEmOcorrencia(dir, t, { parcial = false } = {}) {
   const d = lerJson(path.join(dir, 'docs', 'ocorrencias.json'))
   const abertas = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === 'aberta' && Array.isArray(o.bloqueia) && !VERCEL_SEM_ESPERA(o)) : []
   if (!abertas.length) return null
@@ -90,7 +92,7 @@ function presoEmOcorrencia(dir, t) {
   const ms = (o) => o.bloqueia.map((b) => /^\s*M(\d+)\b/i.exec(String(b))).filter(Boolean).map((x) => Number(x[1]))
   const travam = abertas.filter((o) => ms(o).some((n) => pendentes.includes(n)))
   const presos = new Set(travam.flatMap(ms))
-  if (!pendentes.every((n) => presos.has(n))) return null
+  if (!travam.length || (!parcial && !pendentes.every((n) => presos.has(n)))) return null
   const pessoa = travam.filter((o) => typeof o.pessoa === 'string' && o.pessoa.trim())
   if (pessoa.length) return { tipo: 'pessoa', fala: limparFala(pessoa.map((o) => o.pessoa).join(' ')) }
   const horas = travam.map((o) => Date.parse(o.liberar_em)).filter((x) => Number.isFinite(x) && x > t)
@@ -141,6 +143,18 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     const v = ler(pasta)
     const t = agora().getTime()
     if (!l || typeof l !== 'object') return
+    // Escolha do cliente feita com um turno rodando (painel.decidir): assim que a linha para, religa com ela, na hora.
+    const arqDecisao = path.join(dir, '.atlas', 'decisao-pendente.json')
+    const pendente = lerJson(arqDecisao)
+    if (pendente && typeof pendente.decisao === 'string' && pendente.decisao && l.estado !== 'rodando' && !construcao.linha.rodando(pasta)) {
+      try { require('node:fs').unlinkSync(arqDecisao) } catch { /* some na próxima */ }
+      try {
+        await garantirKit(pasta)
+        construcao.linha.religar(pasta, { decisao: String(pendente.decisao).slice(0, 120) })
+        zerar(pasta)
+      } catch (e) { if (e && e.message === 'ja-rodando') try { gravarAtomico(arqDecisao, JSON.stringify(pendente) + '\n') } catch { /* tenta no minuto seguinte */ } }
+      return
+    }
     if (l.estado === 'rodando' || construcao.linha.rodando(pasta)) {
       if (v && Date.parse(l.desde) && t - Date.parse(l.desde) >= TRABALHOU_MS) zerar(pasta) // trabalhou de verdade
       return
@@ -243,7 +257,9 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       gravar(pasta, { situacao: 'precisa-voce', tentativa: 0, de: MAX_TENTATIVAS, motivo: opcoes.length ? 'A obra precisa que você escolha como seguir.' : fala ? 'A obra está esperando uma coisa que só você pode fazer.' : 'A obra está esperando você.', ...(fala ? { fala } : {}), ...(conta ? { conta } : {}), ...(opcoes.length ? { opcoes } : {}), fimVisto: fim })
       return
     }
-    const preso = presoEmOcorrencia(dir, t)
+    // Já religou uma vez e o turno de novo não avançou: com ocorrência aberta, o resto também depende dela (espera em vez de insistir).
+    const naoAndou = l.motivo === 'sem-avanco' && v && v.fimVisto === 'religou' && Number(v.tentativa) >= 1
+    const preso = presoEmOcorrencia(dir, t) || (naoAndou ? presoEmOcorrencia(dir, t, { parcial: true }) : null)
     if (preso && preso.tipo === 'pessoa') {
       gravar(pasta, { situacao: 'precisa-voce', tentativa: 0, de: MAX_TENTATIVAS, motivo: 'Só falta uma coisa que só você pode fazer. Para não gastar sua cota à toa, o Atlas espera você.', fala: preso.fala, opcoes: OPCOES_PESSOA, fimVisto: fim })
       anotar(pasta, 'pedido', `Pediu a você: ${preso.fala}`)

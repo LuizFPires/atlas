@@ -285,6 +285,17 @@ test('decidir: religa a linha com a opção escolhida (só uma das opções ofer
   assert.ok(diario.ler(path.join(raiz, 'obra')).some((e) => /Você escolheu: Corrigir e revisar de novo/.test(e.texto)))
 })
 
+// Talkin do Luiz (11/12/2026 00h06): a escolha chegou com um turno ainda rodando e se perdeu; o turno perguntou de novo.
+test('decidir com a linha rodando: a escolha fica guardada para o próximo turno (não se perde)', async () => {
+  const vigia = { estado: () => ({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: [{ rotulo: 'Chamar de talkin-app', explica: '', recomendada: false }] }), zerar: () => {} }
+  const { raiz, c, painel } = montar({ vigia })
+  await c.iniciar('obra', 'Talkin', 'automatico', ETAPAS)
+  assert.equal(c.linha.rodando('obra'), true)
+  await painel.decidir('obra', 'Chamar de talkin-app')
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'decisao-pendente.json'), 'utf8')).decisao, 'Chamar de talkin-app')
+  c.linha.parar('obra')
+})
+
 // Luiz (10/12/2026 21h07, obra Talkin): a escolha do nome do cofre tem que valer na hora, sem depender de a linha lembrar.
 test('decidir "Chamar de talkin-app": grava a escolha do cofre na obra (a papelada usa sem perguntar de novo)', async () => {
   const vigia = { estado: () => ({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: [{ rotulo: 'Chamar de talkin-app', explica: '', recomendada: false }] }), zerar: () => {} }
