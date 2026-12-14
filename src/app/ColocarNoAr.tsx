@@ -156,26 +156,28 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
   // Destravar pelo app (26/11/2026): a correção que não sai nunca deixa o cliente preso esperando uma versão nova.
   // Outra obra ocupando a linha: o Atlas espera a vez e tenta sozinho. Outro motivo: "Tentar de novo" e "Pedir ao Atlas para destravar".
   const [travou, setTravou] = useState<string | null>(null)
-  const [esperandoVez, setEsperandoVez] = useState(false)
+  // '' = não espera; 'computador' = outra obra usando a linha aqui; 'nuvem' = a obra está num passo na nuvem do GitHub (Guilherme, 14/12/2026).
+  const [esperandoVez, setEsperandoVez] = useState<'' | 'computador' | 'nuvem'>('')
   const [vez, setVez] = useState(0) // cada tentativa na fila reagenda a próxima
   const corrigir = async () => {
     setAviso('')
     try {
       const novo = await noAr.corrigir(obra.pasta)
       if (!vivo.current) return
-      setTravou(null); setEsperandoVez(false); setEstado(novo)
+      setTravou(null); setEsperandoVez(''); setEstado(novo)
     } catch (e) {
       if (!vivo.current) return
       const codigo = e instanceof Error ? e.message : ''
-      if (codigo === 'ja-rodando') { setTravou(null); setEsperandoVez(true); setVez((v) => v + 1); return }
-      setEsperandoVez(false); setTravou(codigo); setAviso(motivoDaCorrecao(codigo))
+      if (codigo === 'ja-rodando' || codigo === 'obra-na-nuvem') { setTravou(null); setEsperandoVez(codigo === 'obra-na-nuvem' ? 'nuvem' : 'computador'); setVez((v) => v + 1); return }
+      setEsperandoVez(''); setTravou(codigo); setAviso(motivoDaCorrecao(codigo))
     }
   }
   const corrigirDeNovo = useRef(corrigir)
   useEffect(() => { corrigirDeNovo.current = corrigir })
   useEffect(() => {
     if (!esperandoVez) return
-    const t = setTimeout(() => { void corrigirDeNovo.current() }, intervaloMs * 5)
+    // A nuvem leva minutos para devolver o passo: pergunta com menos pressa (não enche o servidor de pedidos de vez).
+    const t = setTimeout(() => { void corrigirDeNovo.current() }, intervaloMs * (esperandoVez === 'nuvem' ? 30 : 5))
     return () => clearTimeout(t)
   }, [esperandoVez, vez, intervaloMs])
 
@@ -332,7 +334,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
               <ul className="at-noar__achados">{estado.achados.map((a) => <li key={a}>{a}</li>)}</ul>
               <span className="at-noar__txt">O Atlas corrige pela mesma linha da obra, testa de novo e continua a publicação sozinho.</span>
               {esperandoVez
-                ? <span className="at-noar__txt" role="status">Outra obra está trabalhando agora neste computador. Assim que ela terminar, o Atlas corrige sozinho; pode deixar esta tela aberta.</span>
+                ? <span className="at-noar__txt" role="status">{esperandoVez === 'nuvem' ? 'A obra está terminando um passo na nuvem do seu GitHub. Assim que ela devolver, o Atlas corrige sozinho; pode deixar esta tela aberta.' : 'Outra obra está trabalhando agora neste computador. Assim que ela terminar, o Atlas corrige sozinho; pode deixar esta tela aberta.'}</span>
                 : <button type="button" className="at-noar__prim" onClick={() => void corrigir()}>Corrigir e continuar →</button>}
               {travou !== null && (
                 <div className="at-noar__destravar">
