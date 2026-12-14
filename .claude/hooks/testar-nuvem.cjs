@@ -3648,7 +3648,17 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					fs.mkdirSync(path.join(cwd, ".atlas"), { recursive: true });
 					fs.writeFileSync(path.join(cwd, ".atlas", "nome-do-cofre.json"), JSON.stringify({ nome: cofre[1].toLowerCase() }) + "\n");
 				} catch {}
-				if (!linha.rodando(pasta)) linha.religar(pasta, { decisao: opcao.rotulo });
+				if (!linha.rodando(pasta)) {
+					linha.religar(pasta, { decisao: opcao.rotulo });
+					return;
+				}
+				try {
+					fs.mkdirSync(path.join(cwd, ".atlas"), { recursive: true });
+					fs.writeFileSync(path.join(cwd, ".atlas", "decisao-pendente.json"), JSON.stringify({
+						decisao: opcao.rotulo,
+						em: agora().toISOString()
+					}) + "\n");
+				} catch {}
 			},
 			async aprovarEtapa(pasta) {
 				const p = planoDa(pastaDaObra(raiz, pasta));
@@ -5468,7 +5478,9 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		recomendada: false
 	}];
 	const VERCEL_SEM_ESPERA = (o) => /vercel/i.test(String(o.servico || "")) && !/limite/i.test(String(o.motivo || "")) && /team_?access|must have access|autor|author|bloquead|n[aã]o publica|sem reposit[oó]rio|reposit[oó]rio ligado/i.test(String(o.motivo || ""));
-	function presoEmOcorrencia(dir, t) {
+	/** parcial (FIO do Luiz, 09/12/2026): o religar já mostrou que o resto não anda; basta UMA ocorrência aberta segurando alguma etapa
+	*  que falta (o "bloqueia" nem sempre lista todas as que dependem dela). */
+	function presoEmOcorrencia(dir, t, { parcial = false } = {}) {
 		const d = lerJson(path.join(dir, "docs", "ocorrencias.json"));
 		const abertas = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === "aberta" && Array.isArray(o.bloqueia) && !VERCEL_SEM_ESPERA(o)) : [];
 		if (!abertas.length) return null;
@@ -5477,7 +5489,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const ms = (o) => o.bloqueia.map((b) => /^\s*M(\d+)\b/i.exec(String(b))).filter(Boolean).map((x) => Number(x[1]));
 		const travam = abertas.filter((o) => ms(o).some((n) => pendentes.includes(n)));
 		const presos = new Set(travam.flatMap(ms));
-		if (!pendentes.every((n) => presos.has(n))) return null;
+		if (!travam.length || !parcial && !pendentes.every((n) => presos.has(n))) return null;
 		const pessoa = travam.filter((o) => typeof o.pessoa === "string" && o.pessoa.trim());
 		if (pessoa.length) return {
 			tipo: "pessoa",
@@ -5557,6 +5569,23 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const v = ler(pasta);
 			const t = agora().getTime();
 			if (!l || typeof l !== "object") return;
+			const arqDecisao = path.join(dir, ".atlas", "decisao-pendente.json");
+			const pendente = lerJson(arqDecisao);
+			if (pendente && typeof pendente.decisao === "string" && pendente.decisao && l.estado !== "rodando" && !construcao.linha.rodando(pasta)) {
+				try {
+					require("node:fs").unlinkSync(arqDecisao);
+				} catch {}
+				try {
+					await garantirKit(pasta);
+					construcao.linha.religar(pasta, { decisao: String(pendente.decisao).slice(0, 120) });
+					zerar(pasta);
+				} catch (e) {
+					if (e && e.message === "ja-rodando") try {
+						gravarAtomico(arqDecisao, JSON.stringify(pendente) + "\n");
+					} catch {}
+				}
+				return;
+			}
 			if (l.estado === "rodando" || construcao.linha.rodando(pasta)) {
 				if (v && Date.parse(l.desde) && t - Date.parse(l.desde) >= TRABALHOU_MS) zerar(pasta);
 				return;
@@ -5722,7 +5751,8 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				});
 				return;
 			}
-			const preso = presoEmOcorrencia(dir, t);
+			const naoAndou = l.motivo === "sem-avanco" && v && v.fimVisto === "religou" && Number(v.tentativa) >= 1;
+			const preso = presoEmOcorrencia(dir, t) || (naoAndou ? presoEmOcorrencia(dir, t, { parcial: true }) : null);
 			if (preso && preso.tipo === "pessoa") {
 				gravar(pasta, {
 					situacao: "precisa-voce",

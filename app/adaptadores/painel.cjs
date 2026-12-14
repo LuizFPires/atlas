@@ -538,7 +538,10 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       // Nome do cofre (Luiz, 10/12/2026, Talkin): grava a escolha para a papelada usar sem perguntar de novo.
       const cofre = /^chamar de\s+([a-z0-9][a-z0-9._-]{0,99})\s*$/i.exec(opcao.rotulo)
       if (cofre) { try { fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true }); fs.writeFileSync(path.join(cwd, '.atlas', 'nome-do-cofre.json'), JSON.stringify({ nome: cofre[1].toLowerCase() }) + '\n') } catch { /* a linha ainda recebe a escolha no pedido */ } }
-      if (!linha.rodando(pasta)) linha.religar(pasta, { decisao: opcao.rotulo })
+      if (!linha.rodando(pasta)) { linha.religar(pasta, { decisao: opcao.rotulo }); return }
+      // Talkin do Luiz (11/12/2026): com um turno ainda rodando, a escolha se perdia e o turno perguntava de novo. Fica guardada e o
+      // vigia religa com ela assim que o turno parar.
+      try { fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true }); fs.writeFileSync(path.join(cwd, '.atlas', 'decisao-pendente.json'), JSON.stringify({ decisao: opcao.rotulo, em: agora().toISOString() }) + '\n') } catch { /* sem o guardado: o cliente escolhe de novo */ }
     },
 
     async aprovarEtapa(pasta) {
