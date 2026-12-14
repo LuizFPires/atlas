@@ -10075,6 +10075,50 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		/** Os links de senha e confirmação do Supabase apontam para localhost:3000 num projeto novo (Guilherme, 28/11/2026: "não
 		*  funcionou o reset de senha"). Aponta para o endereço do sistema, sem trocar um endereço que o cliente já configurou. */
 		/** O sistema confere código? Então os e-mails do Supabase dele levam só o código (o nome do sistema entra no texto). */
+		/** LOCAPONTO do Guilherme (14/12/2026): o registro local pode não saber a ref (obra publicada pela nuvem do GitHub, registro
+		*  perdido). Antes de criar banco novo, procura NA CONTA o banco que já é desta obra: pelo endereço que o código da obra usa
+		*  (supabase/.temp/project-ref ou a URL *.supabase.co dos .env locais; só a URL é lida) ou pelo nome do endereço no registro.
+		*  Só vale banco que está na conta e ativo, e só quando há um único candidato. Achou: grava a ref (não pergunta de novo). */
+		async function bancoJaDaObra(pasta, token) {
+			const cwd = cwdDe(pasta);
+			const refs = /* @__PURE__ */ new Set();
+			try {
+				const r = fs.readFileSync(path.join(cwd, "supabase", ".temp", "project-ref"), "utf8").trim();
+				if (/^[a-z0-9]{10,40}$/.test(r)) refs.add(r);
+			} catch {}
+			for (const f of [
+				".env",
+				".env.local",
+				".env.production",
+				".env.production.local"
+			]) {
+				let txt = "";
+				try {
+					txt = fs.readFileSync(path.join(cwd, f), "utf8").slice(0, 2e5);
+				} catch {
+					continue;
+				}
+				for (const m of txt.matchAll(/https:\/\/([a-z0-9]{10,40})\.supabase\.co\b/g)) refs.add(m[1]);
+			}
+			const reg = lerRegistro(pasta);
+			let lista = null;
+			try {
+				lista = await apiSupabase("GET", "/v1/projects", null, token);
+			} catch {
+				return null;
+			}
+			if (!Array.isArray(lista)) return null;
+			const vivos = lista.filter((p) => p && typeof p.id === "string" && /^[a-z0-9]{10,40}$/.test(p.id) && !/REMOVED|GOING_DOWN|FAILED/.test(String(p.status || "")));
+			let achados = vivos.filter((p) => refs.has(p.id));
+			if (!achados.length && reg.nome) achados = vivos.filter((p) => typeof p.name === "string" && p.name.toLowerCase() === reg.nome);
+			if (achados.length !== 1) return null;
+			const ref = achados[0].id;
+			gravarRegistro(pasta, {
+				...lerRegistro(pasta),
+				ref
+			});
+			return ref;
+		}
 		const codigoDe = (pasta, e) => {
 			try {
 				return jeitoDoLogin(cwdDe(pasta)) === "codigo" ? { nome: e && e.nome || lerRegistro(pasta).nome || pasta } : null;
@@ -10516,7 +10560,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			}
 			if (!token) throw Object.assign(/* @__PURE__ */ new Error("sem-conta-supabase"), { passo: "banco" });
 			const reg = lerRegistro(pasta);
-			let ref = reg.ref;
+			let ref = reg.ref || await bancoJaDaObra(pasta, token);
 			let senha = null;
 			try {
 				senha = await cofre.ler(chaveSenha(pasta));
@@ -11419,7 +11463,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					bancosAtivos: null,
 					...robo
 				};
-				const bancoNovo = !lerRegistro(pasta).ref;
+				const bancoNovo = !lerRegistro(pasta).ref && !(contaLigada && await bancoJaDaObra(pasta, token));
 				if (!contaLigada || !bancoNovo) return {
 					precisaBanco: true,
 					bancoNovo,

@@ -280,6 +280,41 @@ test('conferirAntes: avisa ANTES de começar quanto banco a conta do Supabase j�
   assert.equal((await criarNoAr({ raiz, ...d3 }).conferirAntes('ponto')).bancosAtivos, null)
 })
 
+test('banco que já existe na conta é desta obra: não pede banco novo nem avisa do limite (LOCAPONTO do Guilherme, 14/12/2026)', async () => {
+  // O registro local perdeu a ref (a obra foi publicada pela nuvem do GitHub), mas o banco da obra está na conta.
+  const projetos = [{ id: 'outrobancoqualquer01', name: 'invest-diario', status: 'ACTIVE_HEALTHY' }, { id: 'refdolocaponto00001', name: 'locaponto-app', status: 'ACTIVE_HEALTHY' }]
+  const api = async (m, c) => (c === '/v1/projects' ? projetos : c === '/v1/organizations' ? [{ id: 'x', slug: 'ana-org' }] : null)
+  // 1) pelo endereço do banco que a obra já usa (.env local: só a URL é lida)
+  const a = obra()
+  fs.writeFileSync(path.join(a.cwd, '.env'), 'VITE_SUPABASE_URL=https://refdolocaponto00001.supabase.co\nVITE_SUPABASE_ANON_KEY=xyz\n')
+  const ra = await criarNoAr({ raiz: a.raiz, ...deps({ apiSupabase: api }).d }).conferirAntes('ponto')
+  assert.equal(ra.bancoNovo, false)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(a.cwd, '.atlas', 'no-ar.json'), 'utf8')).ref, 'refdolocaponto00001')
+  // 2) pelo nome do endereço guardado no registro
+  const b = obra()
+  fs.mkdirSync(path.join(b.cwd, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(b.cwd, '.atlas', 'no-ar.json'), JSON.stringify({ nome: 'locaponto-app' }))
+  assert.equal((await criarNoAr({ raiz: b.raiz, ...deps({ apiSupabase: api }).d }).conferirAntes('ponto')).bancoNovo, false)
+  // 3) URL de um banco que NÃO está na conta: não é desta obra; segue pedindo banco novo
+  const c = obra()
+  fs.writeFileSync(path.join(c.cwd, '.env.local'), 'VITE_SUPABASE_URL=https://bancodeoutraconta001.supabase.co\n')
+  assert.equal((await criarNoAr({ raiz: c.raiz, ...deps({ apiSupabase: api }).d }).conferirAntes('ponto')).bancoNovo, true)
+})
+
+test('colocar no ar reaproveita o banco desta obra que já está na conta, sem criar outro', async () => {
+  const o = obra()
+  fs.writeFileSync(path.join(o.cwd, '.env'), 'VITE_SUPABASE_URL=https://abcdefghijklmnopqrst.supabase.co\n')
+  const { d, chamadas } = deps()
+  const base = d.apiSupabase
+  d.apiSupabase = async (m, c, corpo) => (m === 'GET' && c === '/v1/projects' ? [{ id: 'abcdefghijklmnopqrst', name: 'ponto', status: 'ACTIVE_HEALTHY' }] : base(m, c, corpo))
+  const n = criarNoAr({ raiz: o.raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar', JSON.stringify(n.estado('ponto')))
+  assert.equal(chamadas.api.some((x) => x.m === 'POST' && x.c === '/v1/projects'), false)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(o.cwd, '.atlas', 'no-ar.json'), 'utf8')).ref, 'abcdefghijklmnopqrst')
+})
+
 function obraComMigrations() {
   const o = obra()
   const dir = path.join(o.cwd, 'supabase', 'migrations')
