@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { criarIdeia, TOPICOS } = require('./ideia.cjs')
+const { criarIdeia, TOPICOS, ASSUNTOS } = require('./ideia.cjs')
 const { criarDisparo } = require('./projeto-comum.cjs')
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-ideia-'))
@@ -17,7 +17,58 @@ function montar(resposta) {
 
 // Caminho novo (Luiz, 23/11/2026): o roteiro à esquerda fica verde conforme a pessoa fala; no fim, o Atlas pergunta só o que faltou.
 test('o roteiro tem 7 tópicos, na ordem combinada', () => {
-  assert.deepEqual(TOPICOS.map((t) => t.id), ['problema', 'quem', 'primeiro', 'essencial', 'informacoes', 'hoje', 'mais'])
+  assert.deepEqual(TOPICOS.map((t) => t.id), ['problema', 'quem', 'primeiro', 'essencial', 'informacoes', 'dinheiro', 'hoje'])
+})
+
+// Luiz (14/12/2026): o roteiro puxa, na fala, o que muda a construção (o que cada um vê, regras, dinheiro, avisos, arquivos).
+test('o roteiro novo pergunta o que muda a construção', () => {
+  const t = Object.fromEntries(TOPICOS.map((x) => [x.id, x.pergunta]))
+  assert.equal(t.quem, 'Quem vai usar, e o que cada um pode ver?')
+  assert.equal(t.essencial, 'O que não pode faltar, e quais são as regras da casa?')
+  assert.equal(t.dinheiro, 'Tem dinheiro ou avisos?')
+})
+
+// Luiz (14/12/2026, protótipo docs/prototipos/perguntas-ideia): depois da fala, só perguntas que mudam a construção, tiradas de
+// 10 assuntos fixos, cada uma com respostas prontas e uma recomendada.
+test('são 10 assuntos fixos; dois deles o Atlas decide sozinho, sem perguntar', () => {
+  assert.equal(ASSUNTOS.length, 10)
+  assert.deepEqual(ASSUNTOS.filter((a) => !a.pergunta).map((a) => a.id), ['quantas', 'sensiveis'])
+})
+
+test('no fim, o pedido lista os assuntos e pede respostas prontas com uma recomendada', async () => {
+  const { chamadas, ideia } = montar({ cobertos: [], faltam: [] })
+  await ideia.conferir('x', { fim: true })
+  const pedido = String(chamadas[0].o.entrada)
+  for (const a of ASSUNTOS.filter((x) => x.pergunta)) assert.ok(pedido.includes(`- ${a.id}:`), a.id)
+  assert.match(pedido, /"opcoes"/)
+  assert.match(pedido, /"recomendada"/)
+  assert.match(pedido, /NÃO pergunte o que o relato já respondeu/)
+})
+
+test('pergunta com respostas prontas: assunto, 2 a 4 opções limpas, recomendada válida e se aceita várias', async () => {
+  const { ideia } = montar({ cobertos: [], faltam: [
+    { assunto: 'ver', pergunta: 'Os barbeiros veem a agenda de todo mundo?', porque: 'Define quem vê o quê.', opcoes: [{ titulo: 'Cada um vê a sua', detalhe: 'Você vê tudo' }, { titulo: 'Todo mundo vê tudo' }, 'Só você', { titulo: 'D' }, { titulo: 'E' }], recomendada: 0 },
+    { assunto: 'avisos', pergunta: 'Como o cliente fica sabendo?', porque: 'p', opcoes: [{ titulo: 'WhatsApp' }, { titulo: 'E-mail' }], recomendada: 9, varias: true },
+  ] })
+  const r = await ideia.conferir('x', { fim: true })
+  assert.deepEqual(r.faltam[0], { assunto: 'ver', pergunta: 'Os barbeiros veem a agenda de todo mundo?', porque: 'Define quem vê o quê.', opcoes: [{ titulo: 'Cada um vê a sua', detalhe: 'Você vê tudo' }, { titulo: 'Todo mundo vê tudo' }, { titulo: 'Só você' }, { titulo: 'D' }], recomendada: 0, varias: false })
+  assert.equal(r.faltam[1].recomendada, 0, 'recomendada fora da lista vira a primeira')
+  assert.equal(r.faltam[1].varias, true)
+})
+
+test('no máximo 7 perguntas, uma por assunto; assunto que o Atlas decide sozinho ou desconhecido não vira pergunta', async () => {
+  const op = [{ titulo: 'a' }, { titulo: 'b' }]
+  const ids = ASSUNTOS.filter((a) => a.pergunta).map((a) => a.id)
+  const faltam = [{ assunto: 'sensiveis', pergunta: 'S?', porque: 'p', opcoes: op }, { assunto: 'inventado', pergunta: 'I?', porque: 'p', opcoes: op }, { assunto: ids[0], pergunta: 'A?', porque: 'p', opcoes: op }, { assunto: ids[0], pergunta: 'A de novo?', porque: 'p', opcoes: op }, ...ids.slice(1).map((id) => ({ assunto: id, pergunta: `${id}?`, porque: 'p', opcoes: op }))]
+  const { ideia } = montar({ cobertos: [], faltam })
+  const r = await ideia.conferir('x', { fim: true })
+  assert.equal(r.faltam.length, 7)
+  assert.deepEqual(r.faltam.map((f) => f.assunto), ids.slice(0, 7))
+})
+
+test('pergunta sem respostas prontas (ou com uma só) continua valendo, como pergunta aberta', async () => {
+  const { ideia } = montar({ cobertos: [], faltam: [{ assunto: 'regras', pergunta: 'Qual é a regra de cancelamento?', porque: 'p', opcoes: [{ titulo: 'só uma' }] }] })
+  assert.deepEqual((await ideia.conferir('x', { fim: true })).faltam, [{ assunto: 'regras', pergunta: 'Qual é a regra de cancelamento?', porque: 'p' }])
 })
 
 test('conferir devolve os tópicos já respondidos e um resumo curto de cada um, sem pasta e com o modelo rápido', async () => {
@@ -29,11 +80,11 @@ test('conferir devolve os tópicos já respondidos e um resumo curto de cada um,
   assert.ok(!chamadas[0].args.includes('--allowedTools'), 'sem pasta: o Claude não lê arquivo nenhum')
 })
 
-test('no fim, devolve no máximo 3 perguntas do que faltou, cada uma com o porquê', async () => {
-  const faltam = Array.from({ length: 5 }, (_, i) => ({ pergunta: `P${i}?`, porque: `porque ${i}` }))
+test('pergunta sem assunto (resposta antiga) ainda vale, até 7, cada uma com o porquê', async () => {
+  const faltam = Array.from({ length: 9 }, (_, i) => ({ pergunta: `P${i}?`, porque: `porque ${i}` }))
   const { ideia } = montar({ cobertos: [], faltam })
   const r = await ideia.conferir('x', { fim: true })
-  assert.equal(r.faltam.length, 3)
+  assert.equal(r.faltam.length, 7)
   assert.deepEqual(r.faltam[0], { pergunta: 'P0?', porque: 'porque 0' })
 })
 

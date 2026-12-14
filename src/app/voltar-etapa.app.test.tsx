@@ -21,8 +21,8 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   expect(await screen.findByRole('heading', { name: 'Conte a sua ideia para o Atlas' })).toBeInTheDocument()
   await user.type(screen.getByRole('textbox', { name: 'O que você contou' }), RELATO)
   await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
-  // Ideia falada (03/12/2026): o que faltou fica no cartão do que o Atlas entendeu; aqui o Atlas decide.
-  await user.click(await screen.findByRole('button', { name: 'O Atlas decide' }))
+  // Perguntas que mudam a construção (14/12/2026): aqui a pessoa pula e o Atlas decide tudo.
+  await user.click(await screen.findByRole('button', { name: 'Pular: o Atlas decide tudo' }))
   await user.click(screen.getByRole('button', { name: 'Está certo, seguir para o visual →' }))
   expect(await screen.findByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeInTheDocument()
   expect(obras.criadas).toHaveLength(1)
@@ -32,7 +32,7 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   // O que foi contado volta junto com a resposta do que faltou.
   expect((await screen.findByRole('textbox', { name: 'O que você contou' }) as HTMLTextAreaElement).value.startsWith(RELATO)).toBe(true)
   await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
-  await user.click(await screen.findByRole('button', { name: 'O Atlas decide' }))
+  await user.click(await screen.findByRole('button', { name: 'Pular: o Atlas decide tudo' }))
   await user.click(screen.getByRole('button', { name: 'Está certo, seguir para o visual →' }))
   expect(await screen.findByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeInTheDocument()
   expect(obras.criadas).toHaveLength(1)

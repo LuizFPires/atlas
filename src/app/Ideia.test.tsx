@@ -116,18 +116,109 @@ test('corrigir uma parte: o texto novo fica no cartão (CORRIGIDO) e vai junto d
   expect(onConcluir.mock.calls[0][0].relato).toBe(`${LONGO}\n\nCorreção do cliente (Quem usa): Os pedreiros e os mestres de obra.`)
 })
 
-test('faltou: só segue depois de responder ou deixar o Atlas decidir; as respostas vão no relato', async () => {
-  const { onConcluir } = montar({ conferir: so({ cobertos: [], faltam: [{ pergunta: 'Como os funcionários entram?', porque: 'Você não contou como cada um entra.' }, { pergunta: 'Tem mais de uma obra?', porque: 'Isso muda o painel.' }], titulo: 'Ponto' }) })
+// Luiz (14/12/2026, protótipo docs/prototipos/perguntas-ideia): depois da fala, o Atlas pergunta só o que muda a construção,
+// uma pergunta por tela, com respostas prontas; as respostas viram "Decisões do dono" no relato.
+const P_VER = { assunto: 'ver', pergunta: 'Os barbeiros veem a agenda de todo mundo?', porque: 'Define quem pode ver o quê.', opcoes: [{ titulo: 'Cada barbeiro vê a sua', detalhe: 'Você vê tudo' }, { titulo: 'Todo mundo vê tudo' }], recomendada: 0, varias: false }
+const P_AVISOS = { assunto: 'avisos', pergunta: 'Como o cliente fica sabendo do horário?', porque: 'Cada aviso é uma ligação a mais.', opcoes: [{ titulo: 'WhatsApp' }, { titulo: 'E-mail' }, { titulo: 'Aviso no celular' }], recomendada: 0, varias: true }
+const P_ABERTA = { assunto: 'regras', pergunta: 'Qual é a regra de cancelamento?', porque: 'O sistema precisa obedecer.' }
+const comPerguntas = async (faltam: Conferencia['faltam'], cobertos: Conferencia['cobertos'] = []) => {
+  const r = montar({ conferir: so({ cobertos, faltam, titulo: 'Agenda' }) })
   await escrever(LONGO)
   await terminei()
-  expect(await screen.findByText('Você não contou como cada um entra.')).toBeInTheDocument()
-  expect(seguir()).toBeDisabled()
-  await userEvent.type(screen.getByRole('textbox', { name: 'Como os funcionários entram?' }), 'com o CPF')
-  expect(seguir()).toBeDisabled()
-  await userEvent.click(within(screen.getByRole('region', { name: 'Tem mais de uma obra?' })).getByRole('button', { name: 'O Atlas decide' }))
-  expect(seguir()).toBeEnabled()
+  return r
+}
+const proxima = () => screen.getByRole('button', { name: /^(Próxima|Ver as minhas decisões)/ })
+const DECISOES = '## Decisões do dono (o cliente já respondeu; não pergunte de novo)'
+
+test('faltou decidir: primeiro diz quantas perguntas são e o que já entendeu; dá para pular tudo', async () => {
+  const { onConcluir } = await comPerguntas([P_VER, P_AVISOS], [{ id: 'problema', resumo: 'Agenda no WhatsApp vira bagunça.' }])
+  expect(await screen.findByRole('heading', { name: 'Só faltaram 2 perguntas.' })).toBeInTheDocument()
+  expect(screen.getByText('O que cada um vê')).toBeInTheDocument()
+  expect(screen.getByText('Avisos')).toBeInTheDocument()
+  expect(within(screen.getByRole('list', { name: 'O que o Atlas já entendeu' })).getByText('O problema')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Pular: o Atlas decide tudo' }))
   await userEvent.click(seguir())
-  expect(onConcluir).toHaveBeenCalledWith({ relato: `${LONGO}\n\nComo os funcionários entram? com o CPF\n\nTem mais de uma obra? O cliente deixou o Atlas decidir: escolha o mais simples.`, titulo: 'Ponto' })
+  expect(onConcluir.mock.calls[0][0].relato).toBe(`${LONGO}\n\n${DECISOES}\n- Os barbeiros veem a agenda de todo mundo? O cliente deixou o Atlas decidir. Recomendado: Cada barbeiro vê a sua.\n- Como o cliente fica sabendo do horário? O cliente deixou o Atlas decidir. Recomendado: WhatsApp.`)
+})
+
+test('uma pergunta com a pergunta só: o título fala em 1 pergunta', async () => {
+  await comPerguntas([P_VER])
+  expect(await screen.findByRole('heading', { name: 'Só faltou 1 pergunta.' })).toBeInTheDocument()
+})
+
+test('uma pergunta por tela: o porquê, as respostas prontas com a recomendada, e só segue depois de responder', async () => {
+  const { onConcluir } = await comPerguntas([P_VER, P_AVISOS])
+  await userEvent.click(await screen.findByRole('button', { name: 'Começar as perguntas' }))
+  expect(screen.getByText('1 DE 2')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: P_VER.pergunta })).toBeInTheDocument()
+  expect(screen.getByText('Define quem pode ver o quê.')).toBeInTheDocument()
+  const rec = screen.getByRole('button', { name: /Cada barbeiro vê a sua/ })
+  expect(within(rec).getByText('RECOMENDADO')).toBeInTheDocument()
+  expect(rec).toHaveAttribute('aria-pressed', 'false')
+  expect(proxima()).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: /Todo mundo vê tudo/ }))
+  await userEvent.click(proxima())
+  // a segunda aceita várias
+  expect(screen.getByText('2 DE 2')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /WhatsApp/ }))
+  await userEvent.click(screen.getByRole('button', { name: /E-mail/ }))
+  expect(screen.getByRole('button', { name: /WhatsApp/ })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(proxima())
+  // as decisões aparecem para conferir, com quem decidiu
+  const dec = await screen.findByRole('list', { name: 'Suas decisões' })
+  expect(within(dec).getByText('Todo mundo vê tudo')).toBeInTheDocument()
+  expect(within(dec).getByText('WhatsApp e E-mail')).toBeInTheDocument()
+  expect(within(dec).getAllByText('VOCÊ DECIDIU')).toHaveLength(2)
+  await userEvent.click(seguir())
+  expect(onConcluir.mock.calls[0][0].relato).toBe(`${LONGO}\n\n${DECISOES}\n- Os barbeiros veem a agenda de todo mundo? Todo mundo vê tudo\n- Como o cliente fica sabendo do horário? WhatsApp e E-mail`)
+})
+
+test('"Deixa o Atlas decidir" fica com a recomendada; "O Atlas decide o resto" pula o que falta; "Mudar" volta à pergunta', async () => {
+  const { onConcluir } = await comPerguntas([P_VER, P_AVISOS, P_ABERTA])
+  await userEvent.click(await screen.findByRole('button', { name: 'Começar as perguntas' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Deixa o Atlas decidir' }))
+  expect(screen.getByText(/Fica com a recomendada/)).toBeInTheDocument()
+  await userEvent.click(proxima())
+  await userEvent.click(screen.getByRole('button', { name: 'O Atlas decide o resto' }))
+  const dec = await screen.findByRole('list', { name: 'Suas decisões' })
+  expect(within(dec).getAllByText('O ATLAS DECIDE')).toHaveLength(3)
+  // muda a última (aberta): responde com as próprias palavras
+  await userEvent.click(within(dec).getAllByRole('button', { name: 'Mudar' })[2])
+  expect(screen.getByRole('heading', { name: P_ABERTA.pergunta })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Responder eu mesmo' }))
+  await userEvent.type(screen.getByRole('textbox', { name: 'Fale ou escreva a sua resposta' }), 'até 2 horas antes')
+  await userEvent.click(proxima())
+  await userEvent.click(seguir())
+  expect(onConcluir.mock.calls[0][0].relato).toBe(`${LONGO}\n\n${DECISOES}\n- Os barbeiros veem a agenda de todo mundo? O cliente deixou o Atlas decidir. Recomendado: Cada barbeiro vê a sua.\n- Como o cliente fica sabendo do horário? O cliente deixou o Atlas decidir. Recomendado: WhatsApp.\n- Qual é a regra de cancelamento? até 2 horas antes`)
+})
+
+test('"Outro jeito": a resposta com as palavras da pessoa vale sozinha ou junto da escolha; o campo vem vazio', async () => {
+  const { onConcluir } = await comPerguntas([P_VER])
+  await userEvent.click(await screen.findByRole('button', { name: 'Começar as perguntas' }))
+  const campo = screen.getByRole('textbox', { name: 'Outro jeito? Fale ou escreva' })
+  expect(campo).not.toHaveAttribute('placeholder')
+  await userEvent.type(campo, 'só o gerente vê tudo')
+  expect(proxima()).toBeEnabled()
+  await userEvent.click(proxima())
+  await userEvent.click(seguir())
+  expect(onConcluir.mock.calls[0][0].relato).toBe(`${LONGO}\n\n${DECISOES}\n- Os barbeiros veem a agenda de todo mundo? só o gerente vê tudo`)
+})
+
+test('contou tudo: nenhuma pergunta, vai direto para conferir o que o Atlas entendeu', async () => {
+  const { onConcluir } = await comPerguntas([])
+  expect(await screen.findByText('Nenhuma pergunta: você já contou o que o Atlas precisava.')).toBeInTheDocument()
+  expect(screen.queryByRole('list', { name: 'Suas decisões' })).toBeNull()
+  await userEvent.click(seguir())
+  expect(onConcluir).toHaveBeenCalledWith({ relato: LONGO, titulo: 'Agenda' })
+})
+
+test('o roteiro novo puxa o que muda a construção e convida a contar mais no fim', () => {
+  montar({ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) })
+  expect(topico(/Quem vai usar, e o que cada um pode ver\?/)).toBeInTheDocument()
+  expect(topico(/Tem dinheiro ou avisos\?/)).toBeInTheDocument()
+  expect(within(roteiro()).queryByText(/Algo mais/)).toBeNull()
+  expect(screen.getByText('Lembrou de mais alguma coisa? Pode falar: qualquer ideia solta vale.')).toBeInTheDocument()
+  expect(screen.getByText('Quanto mais você contar aqui, menos perguntas o Atlas faz depois.')).toBeInTheDocument()
 })
 
 test('para vender: confirma no próprio cartão e a obra já nasce sabendo (dados por empresa, cadastro, planos, LGPD)', async () => {
