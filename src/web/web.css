@@ -646,3 +646,7 @@
 .v-prontos-lista .v-pronto-mini { display: flex; gap: 12px; align-items: center; border: 1px solid var(--card-b); border-radius: 14px; padding: 10px 12px; }
 .v-prontos-lista .v-pronto-mini span { display: flex; flex-direction: column; }
 .v-prontos-lista small { opacity: .75; font-size: 13px; }
+
+/* Luiz (14/12/2026): o cabeçalho de TODAS as seções da página de vendas no centro, alinhado com o conteúdo. */
+.v-sec .v-cab { margin-inline: auto; align-items: center; text-align: center; }
+.cv-cartao > h2, .cv-cartao > p { text-align: center; }
