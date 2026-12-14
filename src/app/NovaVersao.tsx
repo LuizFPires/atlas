@@ -13,7 +13,7 @@ export type PonteAtualizacao = {
   /** Download em curso, para a barra de progresso. */
   andamento?(): Promise<Andamento | null>
 }
-export type Andamento = { versao: string; baixados: number; total: number; inicio: number }
+export type Andamento = { versao: string; baixados: number; total: number; inicio: number; ultimo?: number }
 
 function Barra({ pct }: { pct?: number }) {
   return (
