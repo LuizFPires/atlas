@@ -34,8 +34,8 @@ const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson, lerTexto } = require('.
 const { comoDado } = require('./plan-md.cjs')
 const { ehModoObra, gravarRecomendadoGlobal } = require('./modo.cjs')
 const { criarCronograma, duracaoPrevista } = require('./cronograma.cjs')
-/** O mesmo rótulo de construcao.cjs (OPCOES_PUBLICAR): "Ainda não" pausa a obra em vez de religar. */
-const OPCAO_AINDA_NAO = 'Ainda não'
+/** Escolhas (OPCOES_PUBLICAR e OPCOES_FECHAR de construcao.cjs) que pausam a obra em vez de religar: religar só faria a linha perguntar de novo. */
+const OPCOES_QUE_PAUSAM = new Set(['Ainda não', 'Tentar mais tarde'])
 const { calcularDesempenho } = require('./desempenho.cjs')
 
 const RE_MS = /^##\s+(?:Milestone\s+|M)(\d+)\s*[—–:-]\s*(.+?)\s*$/i
@@ -533,10 +533,10 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       const opcao = v && Array.isArray(v.opcoes) ? v.opcoes.find((o) => o.rotulo === rotulo) : null
       if (!opcao) throw new Error('opcao-invalida')
       // "Ainda não" (OK para publicar, construcao.cjs): a mudança fica guardada e a obra pausa. Religar só perguntaria de novo.
-      if (opcao.rotulo === OPCAO_AINDA_NAO) {
+      if (OPCOES_QUE_PAUSAM.has(opcao.rotulo)) {
         gravarEstadoLocal(pasta, { ...lerEstadoLocal(pasta), pausada: true })
         if (vigia && vigia.zerar) vigia.zerar(pasta)
-        if (diario) diario.registrar(cwd, { tipo: 'info', texto: 'Você preferiu não publicar agora. A mudança fica guardada e a obra pausada; toque em Continuar quando quiser publicar.' })
+        if (diario) diario.registrar(cwd, { tipo: 'info', texto: opcao.rotulo === 'Ainda não' ? 'Você preferiu não publicar agora. A mudança fica guardada e a obra pausada; toque em Continuar quando quiser publicar.' : 'Você preferiu tentar mais tarde. A obra fica pausada, sem gastar sua cota; toque em Continuar quando quiser.' })
         if (linha.rodando(pasta)) linha.parar(pasta)
         return
       }
@@ -641,4 +641,4 @@ function responde(porta, nonce = null) {
   })
 }
 
-module.exports = { lerProjetoMd, criarContadorDeCommits, historicoDaObra, avancoFino, parcialDaEtapa, kitDirDoApp, criarPainel, portaLivre, responde, lerPlanoDoTexto, paradaDeOcorrencias, textoRestante, textoPrevisao, RE_ENDERECO }
+module.exports = { OPCOES_QUE_PAUSAM, lerProjetoMd, criarContadorDeCommits, historicoDaObra, avancoFino, parcialDaEtapa, kitDirDoApp, criarPainel, portaLivre, responde, lerPlanoDoTexto, paradaDeOcorrencias, textoRestante, textoPrevisao, RE_ENDERECO }

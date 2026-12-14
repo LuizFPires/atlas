@@ -2892,8 +2892,8 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const { comoDado } = require_plan_md();
 	const { ehModoObra, gravarRecomendadoGlobal } = require_modo();
 	const { criarCronograma, duracaoPrevista } = require_cronograma();
-	/** O mesmo rótulo de construcao.cjs (OPCOES_PUBLICAR): "Ainda não" pausa a obra em vez de religar. */
-	const OPCAO_AINDA_NAO = "Ainda não";
+	/** Escolhas (OPCOES_PUBLICAR e OPCOES_FECHAR de construcao.cjs) que pausam a obra em vez de religar: religar só faria a linha perguntar de novo. */
+	const OPCOES_QUE_PAUSAM = /* @__PURE__ */ new Set(["Ainda não", "Tentar mais tarde"]);
 	const { calcularDesempenho } = require_desempenho();
 	const RE_MS = /^##\s+(?:Milestone\s+|M)(\d+)\s*[—–:-]\s*(.+?)\s*$/i;
 	const RE_ENDERECO = /^http:\/\/127\.0\.0\.1:\d{2,5}(\/[A-Za-z0-9._~\-/?=&%]*)?$/;
@@ -3631,7 +3631,7 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				const v = vigia ? vigia.estado(pasta) : null;
 				const opcao = v && Array.isArray(v.opcoes) ? v.opcoes.find((o) => o.rotulo === rotulo) : null;
 				if (!opcao) throw new Error("opcao-invalida");
-				if (opcao.rotulo === OPCAO_AINDA_NAO) {
+				if (OPCOES_QUE_PAUSAM.has(opcao.rotulo)) {
 					gravarEstadoLocal(pasta, {
 						...lerEstadoLocal(pasta),
 						pausada: true
@@ -3639,7 +3639,7 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					if (vigia && vigia.zerar) vigia.zerar(pasta);
 					if (diario) diario.registrar(cwd, {
 						tipo: "info",
-						texto: "Você preferiu não publicar agora. A mudança fica guardada e a obra pausada; toque em Continuar quando quiser publicar."
+						texto: opcao.rotulo === "Ainda não" ? "Você preferiu não publicar agora. A mudança fica guardada e a obra pausada; toque em Continuar quando quiser publicar." : "Você preferiu tentar mais tarde. A obra fica pausada, sem gastar sua cota; toque em Continuar quando quiser."
 					});
 					if (linha.rodando(pasta)) linha.parar(pasta);
 					return;
@@ -3794,6 +3794,7 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		});
 	}
 	module.exports = {
+		OPCOES_QUE_PAUSAM,
 		lerProjetoMd,
 		criarContadorDeCommits,
 		historicoDaObra,
@@ -6264,7 +6265,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const { caminhoSeguro, criarArquivoExclusivo, envMinimo, executarClaude, iniciarClaudeEmFluxo, resolverClaude } = require_seguro();
 	const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson, lerTexto, garantirSemConfigDeProjeto } = require_obra_fs();
 	const { criarLojaDeParadas } = require_cota_store();
-	const { lerPlanoDoTexto } = require_painel();
+	const { lerPlanoDoTexto, OPCOES_QUE_PAUSAM } = require_painel();
 	const { retratoDaObra, consumoDoResultado, registrarConsumo, criarContadorDeAgentes } = require_retrato_obra();
 	const { argsEnxutos } = require_recursos_claude();
 	const { montarPlanMd, validarPlanNovo, comoDado, tarefasLimpas } = require_plan_md();
@@ -6846,6 +6847,26 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		tempo: "≈ 1 min",
 		recomendada: false
 	}];
+	const RE_NADA_A_FAZER = /n[aã]o h[aá] (?:mais )?nada (?:para|que eu possa) construir|n[aã]o sobrou nada que eu possa|n[aã]o tem mais nada para construir|n[aã]o consigo (?:aprovar|testar|conferir)/i;
+	const OPCOES_FECHAR = [{
+		rotulo: "Concluir assim",
+		explica: "O que falta fica anotado como pendência (você vê em Ver como ficou) e a obra fecha em 100%.",
+		tempo: "≈ 2 min",
+		recomendada: true
+	}, {
+		rotulo: "Tentar mais tarde",
+		explica: "A obra pausa sem gastar sua cota. Toque em Continuar quando quiser tentar de novo.",
+		tempo: "≈ 1 min",
+		recomendada: false
+	}];
+	/** Rede de segurança (revisão geral, 14/12/2026): o mesmo pedido de novo em menos de 1 hora não vira outro aviso no diário e no
+	*  celular. "Mesmo" = os primeiros 70 caracteres iguais, sem diferença de maiúsculas, espaços e pontuação. */
+	const JANELA_PEDIDO_REPETIDO_MS = 36e5;
+	const chavePedido = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().slice(0, 70);
+	function pedidoRepetido(anterior, texto, agoraMs) {
+		if (!anterior || !Number.isFinite(anterior.em) || agoraMs - anterior.em >= JANELA_PEDIDO_REPETIDO_MS) return false;
+		return chavePedido(anterior.texto) === chavePedido(texto);
+	}
 	function opcoesDaFala(fala) {
 		const t = String(fala || "");
 		const opcoes = [];
@@ -6865,6 +6886,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 		if (opcoes.length) return opcoes;
 		if (RE_OK_PUBLICAR.test(t)) return OPCOES_PUBLICAR.map((o) => ({ ...o }));
+		if (RE_NADA_A_FAZER.test(t)) return OPCOES_FECHAR.map((o) => ({ ...o }));
 		return RE_PERGUNTA.test(t) ? OPCOES_PADRAO.map((o) => ({ ...o })) : [];
 	}
 	const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i;
@@ -6886,6 +6908,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				texto
 			});
 		};
+		const ultimosPedidos = /* @__PURE__ */ new Map();
 		const TRABALHO_A_CADA_MS = 18e4;
 		const hora = (iso) => {
 			const d = new Date(iso);
@@ -6905,7 +6928,15 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				fechou: ["parada", "A linha de produção fechou (o Atlas foi fechado ou o computador desligou)"]
 			};
 			if (motivo === "precisa-voce") {
-				anotar(pasta, "pedido", `Pediu a você: ${limparFala(fala) || "uma ação sua"}`);
+				const texto = `Pediu a você: ${limparFala(fala) || "uma ação sua"}`;
+				const t = agora().getTime();
+				if (!pedidoRepetido(ultimosPedidos.get(pasta), texto, t)) {
+					anotar(pasta, "pedido", texto);
+					ultimosPedidos.set(pasta, {
+						texto,
+						em: t
+					});
+				}
 				return;
 			}
 			const [tipo, texto] = T[motivo] || T.erro;
@@ -7126,7 +7157,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				}
 				const linhasOpcao = reg.fala ? reg.fala.split(/\r?\n/).filter((x) => /^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)) : [];
 				const travaDoAtlas = linhasOpcao.length ? RE_TRAVA_DO_ATLAS.test(linhasOpcao.join("\n")) : RE_TRAVA_DO_ATLAS.test(reg.fala || "");
-				if ((motivo === "sem-avanco" || motivo === "concluiu") && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || RE_OK_PUBLICAR.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
+				if ((motivo === "sem-avanco" || motivo === "concluiu") && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || RE_OK_PUBLICAR.test(reg.fala) || RE_NADA_A_FAZER.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
 					let pctAgora = 0;
 					try {
 						const t = lerTexto(path.join(cwd, "PLAN.md"));
@@ -7422,7 +7453,9 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		};
 	}
 	module.exports = {
+		pedidoRepetido,
 		OPCAO_AINDA_NAO,
+		OPCOES_QUE_PAUSAM,
 		mudancaDoTexto,
 		montarPedidoMudar,
 		cobrirTelas,

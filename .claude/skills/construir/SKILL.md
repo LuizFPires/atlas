@@ -176,6 +176,7 @@ No Atlas, o cliente responde tocando num botão. Por isso, sempre que parar para
 - Tempo e consumo são estimativas honestas de quanto aquela opção leva e gasta do Claude do cliente (pelo tamanho do trabalho: arquivos, testes, revisão). Em dúvida, dê uma faixa (`~20 a 40 min`).
 - A recomendada é sempre a que deixa o produto do cliente melhor (fiel ao protótipo e ao que ele pediu, seguro, sem gambiarra), mesmo que leve mais tempo ou gaste mais. Nunca recomende uma opção só por ser mais rápida ou mais barata; o tempo e o consumo estão lá para ele decidir sabendo.
 A escolha volta para você junto com o `/construir` ("O cliente escolheu: …"): siga com ela.
+- **"O cliente escolheu: Concluir assim"** (o Atlas oferece quando a tarefa que falta não dá para fazer ou conferir agora): não tente de novo. Troque `- [ ]` por `- [x]` nessas tarefas, escreva em `Notas:` do milestone `concluída pelo dono sem conferência (DD/MM): <o que faltou, em uma frase>`, faça a medição na base e siga para o fim da obra. **"Pode publicar"**: junte o PR (merge) e siga. **"Ainda não"** e **"Tentar mais tarde"** pausam a obra no próprio Atlas: elas não voltam para você.
 - o `fiscal` respondeu `não reproduziu` num pedido de conserto (a pergunta e as opções estão na Etapa 2);
 - a papelada respondeu `nome repetido` (o dono escolhe o nome do repositório; as opções vêm prontas do script);
 - a pergunta não tem opção recomendada (ex.: não há PLAN e é preciso saber o próximo bloco);
