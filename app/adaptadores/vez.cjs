@@ -94,7 +94,13 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
       // Pegou a vez: antes de liberar a linha, traz do GitHub o que a nuvem pode ter feito (estado da obra e a main).
       // Falhou ao trazer: ainda não libera (a linha trabalharia num ponto velho); tenta de novo no minuto seguinte.
       if (r.pega && !r.semServidor && estado) {
-        try { await estado.trazer(dirDe(pasta)); await estado.puxar(dirDe(pasta)) } catch { r = { pega: false, com: 'computador', devolver: false, trazendo: true } }
+        try {
+          await estado.trazer(dirDe(pasta))
+          const p = await estado.puxar(dirDe(pasta))
+          // TALKIN (15/12/2026): a main daqui ficou para trás da do GitHub e não deu para trazer. Ligar agora faria a linha refazer
+          // o que a nuvem já fez (e criar uma segunda versão por cima). Não libera; tenta de novo no minuto seguinte.
+          if (p && p.atrasada === true) r = { pega: false, com: 'computador', devolver: false, trazendo: true, motivo: 'main-atrasada' }
+        } catch { r = { pega: false, com: 'computador', devolver: false, trazendo: true } }
       }
       guardada.set(pasta, { ...r, em: agora().getTime() })
       return r

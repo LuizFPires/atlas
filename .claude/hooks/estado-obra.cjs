@@ -113,15 +113,25 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
       return { ok: false, mudou: false }
     },
 
-    /** Leva a main do computador até a do GitHub, quando dá sem risco: no ramo main e sem arquivo do git mexido aqui.
-     *  Sem internet: lança (a vez não é liberada). Outros casos: só avisa, e a linha resolve com o git dela. */
+    /** Leva a main do computador até a do GitHub, quando dá sem risco: na main e sem arquivo do git mexido aqui; em outro ramo,
+     *  só a main anda (sem trocar de ramo). `atrasada`: a main daqui continua atrás da do GitHub (quem chama não deve ligar a
+     *  linha: ela refaria o que a nuvem já fez). Sem internet: lança (a vez não é liberada).
+     *  TALKIN (15/12/2026): junta com origin/main, nunca com o FETCH_HEAD (a busca do estado da obra troca esse arquivo no meio). */
     async puxar(dir) {
-      await g(dir, ['fetch', '-q', 'origin', 'main'])
-      if ((await tenta(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])) !== 'main') return { ok: false, andou: false, motivo: 'outro-ramo' }
-      if ((await tenta(dir, ['status', '--porcelain', '--untracked-files=no'])) !== '') return { ok: false, andou: false, motivo: 'mexido' }
-      const antes = await tenta(dir, ['rev-parse', 'HEAD'])
-      if ((await tenta(dir, ['merge', '-q', '--ff-only', 'FETCH_HEAD'])) === null) return { ok: false, andou: false, motivo: 'separou' }
-      return { ok: true, andou: (await tenta(dir, ['rev-parse', 'HEAD'])) !== antes }
+      await g(dir, ['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main'])
+      const la = await g(dir, ['rev-parse', '-q', '--verify', 'refs/remotes/origin/main^{commit}'])
+      const aqui = async () => tenta(dir, ['rev-parse', '-q', '--verify', 'refs/heads/main^{commit}'])
+      const atrasada = async () => { const m = await aqui(); return !!m && m !== la && (await tenta(dir, ['merge-base', '--is-ancestor', la, 'refs/heads/main'])) === null }
+      if ((await tenta(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])) !== 'main') {
+        // Fora da main: só avança a main daqui se for só andar para frente (nada daqui se perde).
+        const m = await aqui()
+        if (m && m !== la && (await tenta(dir, ['merge-base', '--is-ancestor', m, la])) !== null) await tenta(dir, ['update-ref', 'refs/heads/main', la, m])
+        return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: await atrasada() }
+      }
+      if ((await tenta(dir, ['status', '--porcelain', '--untracked-files=no'])) !== '') return { ok: false, andou: false, motivo: 'mexido', atrasada: await atrasada() }
+      const antes = await aqui()
+      if ((await tenta(dir, ['merge', '-q', '--ff-only', la])) === null) return { ok: false, andou: false, motivo: 'separou', atrasada: await atrasada() }
+      return { ok: true, andou: (await aqui()) !== antes }
     },
 
     async trazer(dir) {
