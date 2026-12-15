@@ -858,3 +858,70 @@ describe('protótipo nasce das telas do jeito escolhido', () => {
     assert.doesNotMatch(pedidoDe(chamadas[1]), /TELAS-MODELO/)
   })
 })
+
+// Luiz (14/12/2026): a logomarca que o cliente já tem aparece nas telas do protótipo. O Claude marca onde vai a marca
+// (data-atlas-logo, com o nome dentro); na hora de mostrar, o Atlas põe a imagem da logo. Sem logo, fica o nome.
+describe('logomarca do cliente nas telas', () => {
+  const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
+  const comMarca = { resumo: 'r', resposta: 'ok', telas: [{ id: 'inicio', nome: 'Início', html: '<header><span class="marca" data-atlas-logo>Capita</span></header><p>oi</p>' }] }
+  const guardar = (raiz, rel, dados) => { fs.mkdirSync(path.dirname(path.join(raiz, 'obra', rel)), { recursive: true }); fs.writeFileSync(path.join(raiz, 'obra', rel), dados) }
+
+  test('o pedido das telas manda marcar o lugar da marca com data-atlas-logo', async () => {
+    const { p, chamadas } = montar()
+    await p.desenhar('obra', 'Capita', ESTILO)
+    assert.match(String(chamadas[chamadas.length - 1].o.entrada), /data-atlas-logo/)
+  })
+
+  test('sem logo: a tela mostra o nome, do jeito que o Claude desenhou', async () => {
+    const { p, responder } = montar()
+    responder(comMarca)
+    await p.desenhar('obra', 'Capita', ESTILO)
+    assert.match((await p.estado('obra')).versoes[0].telas[0].html, /<span class="marca" data-atlas-logo>Capita<\/span>/)
+  })
+
+  test('logo do nome ("Já tenho nome e logomarca"): entra no lugar marcado, como imagem, só na hora de mostrar', async () => {
+    const { p, raiz, responder } = montar()
+    responder(comMarca)
+    await p.desenhar('obra', 'Capita', ESTILO)
+    guardar(raiz, 'marca/capita.png', PNG)
+    guardar(raiz, 'marca/marca.md', '# Marca da obra\n\n## Logo\n- arquivo: marca/capita.png\n')
+    const html = (await p.estado('obra')).versoes[0].telas[0].html
+    assert.match(html, /<span class="marca" data-atlas-logo><img src="data:image\/png;base64,[A-Za-z0-9+/=]+" alt="Capita" style="[^"]+"><\/span>/)
+    assert.match(html, /<p>oi<\/p>/)
+    // No disco a tela continua com o nome (a logo não vai para o Claude nos ajustes).
+    assert.doesNotMatch(fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'versoes', 'v001', 'telas', 'inicio.html'), 'utf8'), /data:image/)
+  })
+
+  test('logo da identidade ("Já tenho" no visual): vale quando não há logo no nome', async () => {
+    const { p, raiz, responder } = montar()
+    responder(comMarca)
+    await p.desenhar('obra', 'Capita', ESTILO)
+    guardar(raiz, 'estilo/identidade/logo-capita.png', PNG)
+    guardar(raiz, 'estilo/logo.json', JSON.stringify({ arquivo: 'logo-capita.png' }))
+    assert.match((await p.estado('obra')).versoes[0].telas[0].html, /<img src="data:image\/png;base64,/)
+  })
+
+  test('logo que não é imagem (PDF), caminho para fora da obra ou arquivo grande demais: fica o nome', async () => {
+    for (const [rel, md, dados] of [['marca/capita.pdf', '- arquivo: marca/capita.pdf', Buffer.from('%PDF')], ['marca/x.png', '- arquivo: ../../x.png', PNG], ['marca/g.png', '- arquivo: marca/g.png', Buffer.alloc(3 * 1024 * 1024)]]) {
+      const { p, raiz, responder } = montar()
+      responder(comMarca)
+      await p.desenhar('obra', 'Capita', ESTILO)
+      guardar(raiz, rel, dados)
+      guardar(raiz, 'marca/marca.md', `## Logo\n${md}\n`)
+      assert.doesNotMatch((await p.estado('obra')).versoes[0].telas[0].html, /data:image/, rel)
+    }
+  })
+
+  test('a logo passa pela redução de tamanho antes de entrar nas telas', async () => {
+    const raiz = tmp(); fs.mkdirSync(path.join(raiz, 'obra'))
+    const executar = async () => ({ codigo: 0, saida: JSON.stringify({ result: JSON.stringify(comMarca) }), erro: '' })
+    const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+    const reduzidas = []
+    const p = criarPrototipo({ raiz, disparo, reduzirImagem: (buf, tipo) => { reduzidas.push(tipo); return { dados: Buffer.from('menor'), tipo: 'png' } } })
+    await p.desenhar('obra', 'Capita', ESTILO)
+    guardar(raiz, 'marca/capita.jpg', PNG)
+    guardar(raiz, 'marca/marca.md', '- arquivo: marca/capita.jpg\n')
+    assert.match((await p.estado('obra')).versoes[0].telas[0].html, new RegExp(`data:image/png;base64,${Buffer.from('menor').toString('base64')}`))
+    assert.deepEqual(reduzidas, ['jpeg'])
+  })
+})

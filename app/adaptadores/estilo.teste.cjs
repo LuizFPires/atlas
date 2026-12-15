@@ -242,3 +242,13 @@ test('há arrumação escrita para os 10 jeitos, no celular e no computador', ()
     assert.ok(ARRUMACAO[k].computador.length > 40, `computador ${k}`)
   }
 })
+
+// Luiz (14/12/2026): a logo mandada no "Já tenho" vira a logomarca das telas do protótipo (estilo/logo.json).
+test('materializar identidade com logo: grava estilo/logo.json só se a logo estiver entre os arquivos', async () => {
+  const { e, raiz } = montar(TRES)
+  await e.materializar('obra', { tipo: 'identidade', identidade: { arquivos: ['logo-capita.png', 'manual.pdf'], cores: '', logo: 'logo-capita.png' } })
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'estilo', 'logo.json'), 'utf8')), { arquivo: 'logo-capita.png' })
+  const { e: e2, raiz: r2 } = montar(TRES)
+  await e2.materializar('obra', { tipo: 'identidade', identidade: { arquivos: ['a.png'], cores: '', logo: '../fora.png' } })
+  assert.equal(fs.existsSync(path.join(r2, 'obra', 'estilo', 'logo.json')), false)
+})

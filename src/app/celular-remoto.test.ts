@@ -104,6 +104,19 @@ test('decisões de uma obra que não está esperando perguntas: erro, nada é de
   expect(desenhar).not.toHaveBeenCalled()
 })
 
+// Luiz (14/12/2026): "Já tenho a minha marca" no celular: as fotos vão para estilo/identidade (onde o design system lê) e a
+// primeira é a logomarca, que entra nas telas do protótipo.
+test('obra nova com a marca do celular: fotos em estilo/identidade e a primeira vira a logo', async () => {
+  const { ex, pontes } = montar([[obraNova({ visual: { modo: 'marca', observacao: '', cores: ['#10233B'], referencias: ['b'.repeat(32), 'c'.repeat(32)] } })]])
+  const destinos: string[] = []
+  const guardar = pontes.arquivos.guardarImagem
+  Object.assign(pontes.arquivos, { guardarImagem: async (pasta: string, nome: string, _d: string, destino?: string) => { destinos.push(String(destino)); return guardar(pasta, nome) } })
+  const materializar = vi.spyOn(pontes.estilo, 'materializar')
+  await ex.batida(); await ex.ocioso()
+  expect(destinos).toEqual(['estilo/identidade', 'estilo/identidade'])
+  expect(materializar.mock.calls[0][1]).toMatchObject({ tipo: 'identidade', identidade: { arquivos: ['celular-1.jpg', 'celular-2.jpg'], logo: 'celular-1.jpg' } })
+})
+
 test('obra nova com fotos do celular: baixa cada foto para a pasta da obra antes de pedir o estilo', async () => {
   const { ex, imagens, respostas } = montar([[obraNova({ visual: { modo: 'prints', observacao: 'gostei da agenda', cores: [], referencias: ['b'.repeat(32), 'c'.repeat(32)] } })]])
   await ex.batida(); await ex.ocioso()

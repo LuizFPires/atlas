@@ -162,7 +162,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
     try {
       const { caminho } = await estilo.materializar(obra.pasta, {
         tipo: 'identidade',
-        identidade: { arquivos: todosArquivos.filter((n) => n !== prontoDS), cores: [paleta.length ? `Cores da marca: ${paleta.join(', ')}` : '', coresTxt.trim(), figmaOk ?? ''].filter(Boolean).join(String.fromCharCode(10)), prontoDS: prontoDS || undefined },
+        identidade: { arquivos: todosArquivos.filter((n) => n !== prontoDS), cores: [paleta.length ? `Cores da marca: ${paleta.join(', ')}` : '', coresTxt.trim(), figmaOk ?? ''].filter(Boolean).join(String.fromCharCode(10)), prontoDS: prontoDS || undefined, logo: (enviados.logo ?? []).find((n) => /\.(png|jpe?g|webp)$/i.test(n)) },
       })
       setGuardado({ estilo: null, caminho })
     } catch (x) { setErro(textoDaTrava(x, 'Não consegui guardar o design system na pasta da obra. O que você mandou continua aqui.')) }

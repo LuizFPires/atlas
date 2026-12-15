@@ -61,6 +61,8 @@ export interface Identidade {
    * Quando existe, o arquivo do cliente PREVALECE: nenhum esqueleto é gerado nem gravado.
    */
   prontoDS?: string
+  /** Qual dos arquivos é a logomarca (14/12/2026): entra nas telas do protótipo. */
+  logo?: string
 }
 
 /** As cores e medidas de um jeito, no formato que o computador confere (as mesmas chaves de um estilo). */
@@ -192,6 +194,8 @@ export interface EstiloFixture extends PonteEstilo {
   /** Pedidos feitos e documentos "escritos" (só na memória). */
   readonly pedidos: EntradaEstilo[]
   readonly escritos: { pasta: string; caminho: string; texto: string }[]
+  /** As origens recebidas no materializar, como vieram (14/12/2026: a logo da identidade). */
+  readonly origens: OrigemDoDesignSystem[]
   /** Nomes que já existem na raiz de cada obra (ex.: um design-system.md do cliente). Nunca são sobrescritos. */
   readonly existentes: { pasta: string; nome: string }[]
 }
@@ -200,14 +204,17 @@ export interface EstiloFixture extends PonteEstilo {
 export function criarEstiloFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): EstiloFixture {
   const pedidos: EntradaEstilo[] = []
   const escritos: EstiloFixture['escritos'] = []
+  const origens: OrigemDoDesignSystem[] = []
   const existentes: EstiloFixture['existentes'] = []
   return {
     pedidos,
     escritos,
+    origens,
     existentes,
     async propor(entrada) { pedidos.push(entrada); return ESTILOS_EXEMPLO.map((e) => ({ ...e, tela: TELA_EXEMPLO })) },
     async adaptarFrases(_pasta, frases) { return [...frases] },
     async materializar(pasta, origem) {
+      origens.push(origem)
       if (!/^[a-z0-9][a-z0-9-]*$/.test(pasta)) throw new Error('pasta-invalida')
       // O design-system.md pronto do cliente prevalece: já está na obra, não se gera nem se grava esqueleto.
       if (origem.tipo === 'identidade' && origem.identidade.prontoDS) {

@@ -210,7 +210,13 @@ function criarEstilo({ raiz, disparo }) {
         }
         const arquivos = (Array.isArray(id.arquivos) ? id.arquivos : []).slice(0, 50).map(String).filter((a) => NOME_ARQ_IDENTIDADE.test(a) && !a.includes('..'))
         const md = montarDesignSystemMd({ tipo: 'identidade', arquivos, cores: String(id.cores ?? '') })
-        return { caminho: gravarSemSobrescrever(raiz, pasta, [], 'design-system.md', md).caminho }
+        const r = { caminho: gravarSemSobrescrever(raiz, pasta, [], 'design-system.md', md).caminho }
+        // Luiz (14/12/2026): qual dos arquivos é a logo, para as telas do protótipo mostrarem a imagem (prototipo.cjs).
+        if (typeof id.logo === 'string' && arquivos.includes(id.logo)) {
+          const dir = garantirSubpasta(raiz, pasta, 'estilo')
+          fs.writeFileSync(path.join(dir, 'logo.json'), JSON.stringify({ arquivo: id.logo }))
+        }
+        return r
       }
       if (origem.tipo === 'estilo') {
         const estilo = estiloValido(origem.estilo)

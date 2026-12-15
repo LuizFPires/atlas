@@ -64,7 +64,7 @@ function telasDoJson(obj, { podeVazio = false } = {}) {
   }
 }
 
-const FORMATO = 'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"resumo":"até 80 letras do que mudou","resposta":"1 ou 2 frases em português simples para o cliente","telas":[{"id":"minusculas-e-hifen","nome":"nome para o cliente","aparelho":"celular","html":"<style>…</style><div>…</div>"}]}. Cada html é um trecho de página no tamanho do APARELHO da tela (o mesmo do mapa): "celular" = tela de telefone com 390 px de largura (uma coluna, botões grandes para o dedo, barra de navegação embaixo); "computador" = tela de sistema web ou site com 1280 px de largura (menu lateral ou no topo, tabelas e painéis lado a lado, aproveitando a largura). Use larguras relativas (100%, fr) e nunca uma largura fixa maior que o aparelho: nada pode rolar para o lado. CSS no próprio trecho, sem script, sem imagens externas, sem links externos; links entre telas só com href="#tela-<id>".'
+const FORMATO = 'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"resumo":"até 80 letras do que mudou","resposta":"1 ou 2 frases em português simples para o cliente","telas":[{"id":"minusculas-e-hifen","nome":"nome para o cliente","aparelho":"celular","html":"<style>…</style><div>…</div>"}]}. Cada html é um trecho de página no tamanho do APARELHO da tela (o mesmo do mapa): "celular" = tela de telefone com 390 px de largura (uma coluna, botões grandes para o dedo, barra de navegação embaixo); "computador" = tela de sistema web ou site com 1280 px de largura (menu lateral ou no topo, tabelas e painéis lado a lado, aproveitando a largura). Use larguras relativas (100%, fr) e nunca uma largura fixa maior que o aparelho: nada pode rolar para o lado. CSS no próprio trecho, sem script, sem imagens externas, sem links externos; links entre telas só com href="#tela-<id>". Onde a MARCA do sistema aparecer (topo, tela de entrada, menu), escreva o nome do sistema dentro de um elemento com o atributo data-atlas-logo, só com texto dentro (ex.: <span class="marca" data-atlas-logo>Nome</span>): se o cliente tiver logomarca, o Atlas coloca a imagem dela ali.'
 
 const linhaDoEstilo = (estilo) => (estilo ? [JSON.stringify({ nome: estilo.nome, fundo: estilo.fundo, topo: estilo.topo, topoTxt: estilo.topoTxt, destaque: estilo.destaque, destTxt: estilo.destTxt, linha: estilo.linha, raio: estilo.raio, fonte: estilo.fonte })] : ['(siga o design-system.md)'])
 
@@ -319,7 +319,57 @@ function pedidoLoteAjuste(pedido, mapa, lote, referencia, anexos = []) {
 }
 
 /** `deps`: { raiz, disparo (criarDisparo de projeto-comum.cjs) }. */
-function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000, esperaVezMaxMs = 60 * 60_000 }) {
+// ---- Logomarca do cliente (Luiz, 14/12/2026) ----
+// De onde vem: o "Já tenho nome e logomarca" do nome (marca/marca.md, "- arquivo: marca/X") ou o "Já tenho" do visual
+// (estilo/logo.json, {arquivo} dentro de estilo/identidade). Só imagem (PNG, JPG, WebP), dentro da obra e até 2 MB; vira data URL
+// (a prévia só aceita imagem data:) e só entra na hora de MOSTRAR: no disco e nos pedidos ao Claude a tela fica com o nome.
+const MAX_LOGO = 2 * 1024 * 1024
+const MAX_LOGO_TELA = 400_000
+const NOME_LOGO = /^[\w][\w .-]{0,100}$/
+const TIPO_LOGO = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', webp: 'webp' }
+function arquivoDaLogo(raiz, pasta) {
+  const md = lerTexto(caminhoSeguro(raiz, pasta, 'marca', 'marca.md'), 20_000)
+  const m = md && /^- arquivo: marca\/([^\r\n/\\]+)\s*$/m.exec(md)
+  if (m && NOME_LOGO.test(m[1]) && !m[1].includes('..')) return ['marca', m[1]]
+  const j = lerJson(caminhoSeguro(raiz, pasta, 'estilo', 'logo.json'))
+  if (j && typeof j.arquivo === 'string' && NOME_LOGO.test(j.arquivo) && !j.arquivo.includes('..')) return ['estilo', 'identidade', j.arquivo]
+  return null
+}
+const LOGO_RE = /<(span|div|b|strong|p|a|h1|h2|h3|h4)\b([^>]*\sdata-atlas-logo\b[^>]*)>([^<]*)<\/\1>/gi
+const ESTILO_LOGO = 'display:block;height:100%;max-height:2.4em;width:auto;max-width:100%;object-fit:contain'
+const escAttr = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+function comLogo(html, url) {
+  if (!url) return html
+  return html.replace(LOGO_RE, (_t, tag, attrs, texto) => `<${tag}${attrs}><img src="${url}" alt="${escAttr(texto.trim())}" style="${ESTILO_LOGO}"></${tag}>`)
+}
+
+function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000, esperaVezMaxMs = 60 * 60_000, reduzirImagem = null }) {
+  const logos = new Map() // pasta -> { chave, url }
+  function logoDaObra(pasta) {
+    let partes
+    try { partes = arquivoDaLogo(raiz, pasta) } catch { return '' }
+    if (!partes) return ''
+    const ext = path.extname(partes[partes.length - 1]).slice(1).toLowerCase()
+    if (!Object.hasOwn(TIPO_LOGO, ext)) return ''
+    let caminho, st
+    try { caminho = caminhoSeguro(raiz, pasta, ...partes); st = fs.lstatSync(caminho) } catch { return '' }
+    if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_LOGO) return ''
+    const chave = `${caminho}:${st.size}:${st.mtimeMs}`
+    const guardada = logos.get(pasta)
+    if (guardada && guardada.chave === chave) return guardada.url
+    let url = ''
+    try {
+      let dados = fs.readFileSync(caminho)
+      let tipo = TIPO_LOGO[ext]
+      if (reduzirImagem) { const r = reduzirImagem(dados, tipo); if (r && Buffer.isBuffer(r.dados) && TIPO_LOGO[r.tipo]) { dados = r.dados; tipo = TIPO_LOGO[r.tipo] } }
+      const u = `data:image/${tipo};base64,${dados.toString('base64')}`
+      url = u.length <= MAX_LOGO_TELA ? u : ''
+    } catch { url = '' }
+    logos.set(pasta, { chave, url })
+    return url
+  }
+  const telasComLogo = (pasta, telas) => { const url = logoDaObra(pasta); return url ? telas.map((t) => ({ ...t, html: comLogo(t.html, url) })) : telas }
+
   const ocupadas = new Set() // uma geração por obra por vez
   // Relógio do desenho (Luiz, 02/12/2026: "o usuário tem que ter certeza do prazo"). A tela calcula a previsão a partir daqui:
   // quando começou, cada lote (telas, início, fim) e o ritmo medido neste computador nas obras anteriores (arquivoRitmo).
@@ -578,7 +628,11 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
   }
 
   return {
-    async estado(pasta) { return ler(String(pasta)) },
+    async estado(pasta) {
+      pasta = String(pasta)
+      const e = ler(pasta)
+      return { ...e, versoes: e.versoes.map((v) => ({ ...v, telas: telasComLogo(pasta, v.telas) })) }
+    },
     async adotarImportado(pasta) { return adotarImportado(pasta) },
 
     /** Caminho novo, parte 1 (logo depois da ideia, em segundo plano): grava o relato e o mapa de telas em prototipo/mapa.json.
@@ -660,7 +714,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
       if (a) {
         const tempo = tempoDe(pasta)
         if (tempo) for (const l of tempo.lotes) delete l.ids // só números para a tela
-        return { fase: a.fase, mapa: a.mapa.map((t) => ({ ...t })), telas: a.telas.map((t) => ({ ...t })), ...(tempo ? { tempo } : {}) }
+        return { fase: a.fase, mapa: a.mapa.map((t) => ({ ...t })), telas: telasComLogo(pasta, a.telas.map((t) => ({ ...t }))), ...(tempo ? { tempo } : {}) }
       }
       // Parado com o mapa pronto e nada desenhado ainda (esperando o estilo), ou pintura que parou no meio: o mapa e as telas
       // já prontas continuam visíveis; parado = a pintura tinha começado (ela continua sozinha quando der).
@@ -669,7 +723,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
       const m = desenhado ? null : lerMapa(pasta)
       if (!m) return null
       const prontas = lerRascunho(pasta, m)
-      return { fase: 'mapa', parado: !!lerEstiloSalvo(pasta), mapa: m.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho === 'computador' ? 'computador' : 'celular' })), telas: m.filter((t) => prontas.has(t.id)).map((t) => ({ ...prontas.get(t.id) })) }
+      return { fase: 'mapa', parado: !!lerEstiloSalvo(pasta), mapa: m.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho === 'computador' ? 'computador' : 'celular' })), telas: telasComLogo(pasta, m.filter((t) => prontas.has(t.id)).map((t) => ({ ...prontas.get(t.id) }))) }
     },
 
     ajustar(pasta, pedido) {

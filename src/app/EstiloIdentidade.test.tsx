@@ -41,6 +41,8 @@ test('logo e cores sobem pelo port para estilo/identidade e viram o design-syste
   expect(arquivos.guardados[0].endsWith(['estilo', 'identidade', 'logo-barbearia.png'].join(BS))).toBe(true)
   expect(est.escritos[0].texto).toContain('estilo/identidade/logo-barbearia.png')
   expect(est.escritos[0].texto).toContain('azul #1D3557')
+  // Luiz (14/12/2026): o Atlas sabe qual arquivo é a logo, para pôr a imagem nas telas do protótipo.
+  expect(est.origens[0]).toMatchObject({ tipo: 'identidade', identidade: { logo: 'logo-barbearia.png' } })
   await clicar('Seguir para o nome →')
   expect(onConcluir).toHaveBeenCalled()
 })
