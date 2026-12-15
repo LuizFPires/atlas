@@ -7,7 +7,9 @@ import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra, type Licenca } from './tipos.ts'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const SESSAO_RE = /^cs_[A-Za-z0-9_]{8,200}$/
+// A prova da compra: o id da sessão da Stripe (cs_…) ou a referência que NÓS criamos na compra pelo Asaas (atlas1:…, com 16+
+// letras sorteadas no fim). Auditoria de 15/12/2026: só a da Stripe era aceita e quem pagava pelo Asaas ficava sem acesso.
+const SESSAO_RE = /^(cs_[A-Za-z0-9_]{8,200}|atlas1:(start|team|master):(mensal|anual):\d{1,2}:(-|[A-Za-z0-9_-]{1,40}):[A-Za-z0-9]{16,40})$/
 /** Nome de cidade: só letras (com acento), espaço, ponto, apóstrofo e hífen; 2 a 80 caracteres. */
 const CIDADE_RE = /^[\p{L}][\p{L} .'’-]{1,79}$/u
 const limpar = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
