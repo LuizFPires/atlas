@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   if (!segredo || !servico || !sk) return new Response('configuração ausente', { status: 503 })
   const { criarStoreSupabase, criarCarregarKit, criarCarregarApp, criarAppsDisponiveis, criarPrateleira, enviarCodigo } = await import('../_shared/adaptadores_supabase.ts')
   const { criarCanalPush, criarEnvioPush, criarCanalVez, criarCanalNuvem, lerAppGithub } = await import('../_shared/adaptadores_supabase.ts')
-  const { criarLoginRepresentante, enviarConviteRepresentante, definirSenhaRepresentante, enviarEmailConversa, criarArmazemPrototipos, criarCanalCelular, criarAtualizacao, criarInstalador, criarInstaladorMac, avisarTrocaDeEmail, enviarAvisoAtraso, enviarBoasVindas, enviarConfirmacaoDegustacao, enviarCortesia, linkInstalar, gerarCodigoEntrada, enviarCodigoEntrada } = await import('../_shared/adaptadores_supabase.ts')
+  const { criarLoginRepresentante, enviarConviteRepresentante, definirSenhaRepresentante, enviarEmailConversa, criarArmazemPrototipos, criarCanalCelular, criarAtualizacao, criarInstalador, criarInstaladorMac, avisarTrocaDeEmail, avisarPagamentoConfirmado, enviarAvisoAtraso, enviarBoasVindas, enviarConfirmacaoDegustacao, enviarCortesia, linkInstalar, gerarCodigoEntrada, enviarCodigoEntrada } = await import('../_shared/adaptadores_supabase.ts')
   const deps = { store: criarStoreSupabase(), agora: () => new Date(), enviarCodigoPorEmail: enviarCodigo, segredo, chaveAssinatura: await importarChavePrivada(sk), chavePublica: await chavePublicaDe(sk).catch(() => undefined), appsDisponiveis: criarAppsDisponiveis() }
   // Pagamento: a conta Stripe é SEMPRE do cliente. Chaves por conta (STRIPE_<ref>_SK / STRIPE_<ref>_WHSEC) vêm dos
   // segredos do Supabase, resolvidas por referência guardada em contas_gateway. Nunca uma conta central do Luiz.
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
     chave: async (ref: string) => Deno.env.get(`ASAAS_${ref}_SK`) ?? null,
     tokenWebhook: async (ref: string) => Deno.env.get(`ASAAS_${ref}_WEBHOOK`) ?? null,
   }
-  const asaas = contaAsaas ? { contaId: contaAsaas, deps: { ...pagamento, segredosAsaas, asaas: (chave: string) => criarAsaasApi(chave, fetch) } } : undefined
+  const asaas = contaAsaas ? { contaId: contaAsaas, deps: { ...pagamento, segredosAsaas, asaas: (chave: string) => criarAsaasApi(chave, fetch), avisarPagamentoConfirmado } } : undefined
   // Cadastro pós-pagamento (M4). enviarBoasVindas monta o texto com montarBoasVindas (_shared/emails.ts); o envio real é do /entregar.
   // Download do instalador (/instalar/baixar): só liga com ATLAS_INSTALADOR_ARQUIVO definido; sem ele a página avisa que ainda não há arquivo.
   // E-mail da compra corrigido na primeira hora (04/12/2026): o recibo das próximas cobranças também passa para o e-mail certo.

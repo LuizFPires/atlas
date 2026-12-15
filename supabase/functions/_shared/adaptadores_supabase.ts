@@ -99,7 +99,7 @@ import type { AppProntoDaLicenca } from './tipos.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { urlPublica } from './url-publica.ts'
 import { montarBoasVindas, montarCancelamento, montarConfirmacaoDegustacao, montarCortesia, remetentePessoal } from './emails.ts'
-import { montarAvisoAtraso, montarCodigoAtivacao } from './emails-avisos.ts'
+import { montarAvisoAtraso, montarCodigoAtivacao, montarPagamentoConfirmado } from './emails-avisos.ts'
 import { ARQUIVO_ATUALIZACAO_MAC, ARQUIVO_MANIFESTO, ARQUIVO_MANIFESTO_MAC, criarFonteAtualizacaoStorage, criarLinkInstaladorStorage, lerConfigInstalador } from './instalador-storage.ts'
 import { KIT_EMBUTIDO } from './kit-embutido.ts'
 import { juntarKit } from './kit.ts'
@@ -903,6 +903,11 @@ export async function definirSenhaRepresentante(email: string, senha: string): P
 
 export async function enviarAvisoAtraso(email: string, aviso: { n: 1 | 2 | 3; pausa_em: Date; nome: string; idioma?: 'en' }) {
   const m = montarAvisoAtraso(aviso)
+  await enviador({ para: email, assunto: m.assunto, texto: m.texto, html: m.html })
+}
+
+export async function avisarPagamentoConfirmado(email: string, aviso: { link: string }) {
+  const m = montarPagamentoConfirmado(aviso)
   await enviador({ para: email, assunto: m.assunto, texto: m.texto, html: m.html })
 }
 

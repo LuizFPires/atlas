@@ -3,6 +3,7 @@
 // antes paravam na licença criada: quem pagava voltava para /compra/sucesso?session_id=atlas1:… e o cadastro RECUSAVA a prova
 // (só aceitava "cs_…", da Stripe) — pagou e ficou sem acesso. Este teste usa a prova de verdade que o checkout gera.
 import { describe, expect, it } from 'vitest'
+import { montarPagamentoConfirmado } from '../functions/_shared/emails-avisos.ts'
 import { cadastrar, type BoasVindas, type DepsCadastro } from '../functions/_shared/cadastro.ts'
 import { criarCheckoutAsaas } from '../functions/_shared/pagamento/asaas-checkout.ts'
 import { processarWebhookAsaas } from '../functions/_shared/pagamento/asaas-webhook.ts'
@@ -52,5 +53,43 @@ describe('Asaas de ponta a ponta: do site ao e-mail de acesso', () => {
     }
     expect(sessionIdDaUrl('?session_id=atlas1:ouro:mensal:1:-:abcdefghijklmnopqrstuvwx')).toBe('')
     expect(sessionIdDaUrl('?session_id=cs_test_a1B2c3D4e5')).toBe('cs_test_a1B2c3D4e5')
+  })
+
+  // Boleto pago dias depois, ou Pix pago com a página fechada: ninguém volta para o site. O e-mail é o único caminho.
+  describe('e-mail "pagamento confirmado" (quem pagou com a página fechada)', () => {
+    async function comAviso(falha = false) {
+      const c = await comprar({ plano: 'start', ciclo: 'mensal', forma: 'boleto' }, { subscription: 'sub_a2', billingType: 'BOLETO', value: 197 })
+      const avisos: Array<{ email: string; link: string }> = []
+      c.m.deps.avisarPagamentoConfirmado = async (email, a) => { if (falha) throw new Error('e-mail fora do ar'); avisos.push({ email, link: a.link }) }
+      return { ...c, avisos }
+    }
+    it('o primeiro pagamento manda UM e-mail para o e-mail da compra, com o mesmo endereço da volta do site', async () => {
+      const c = await comAviso()
+      await c.pagar('evt_1')
+      await c.pagar('evt_1') // reentrega do mesmo aviso
+      await c.pagar('evt_2') // CONFIRMED e depois RECEIVED do mesmo pagamento
+      expect(c.avisos).toEqual([{ email: 'bia@padaria.com', link: c.volta.toString() }])
+      expect(sessionIdDaUrl(new URL(c.avisos[0].link).search)).toBe(c.prova)
+    })
+    it('e-mail fora do ar não desfaz a compra: a licença fica ativa e o cadastro continua aberto', async () => {
+      const c = await comAviso(true)
+      await c.pagar()
+      expect(await cadastrar(c.deps, { session_id: c.prova, ...dados })).toMatchObject({ ok: true })
+    })
+    it('a cobrança do mês seguinte não manda esse e-mail de novo', async () => {
+      const c = await comAviso()
+      await c.pagar()
+      await processarWebhookAsaas(c.m.deps, CONTA_ASAAS, JSON.stringify({ id: 'evt_9', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_2', customer: 'cus_a1', subscription: 'sub_a2', externalReference: c.pedido.externalReference, billingType: 'BOLETO', value: 197, netValue: 190, status: 'RECEIVED' } }), TOKEN_ASAAS)
+      expect(c.avisos).toHaveLength(1)
+    })
+    it('o e-mail diz o que fazer, tem o botão e não promete atendimento humano', () => {
+      const m = montarPagamentoConfirmado({ link: 'https://atlas-ia.app.br/compra/sucesso?session_id=atlas1%3Astart%3Amensal%3A1%3A-%3Aabcdefghijklmnopqrstuvwx' })
+      expect(m.assunto).toBe('Pagamento confirmado: falta um passo para usar o Atlas')
+      expect(m.html).toContain('href="https://atlas-ia.app.br/compra/sucesso?session_id=atlas1%3Astart')
+      expect(m.texto).toContain('https://atlas-ia.app.br/compra/sucesso?session_id=')
+      expect(m.texto + m.html).not.toMatch(/atendente|suporte humano|fale com a gente|WhatsApp/i)
+      // Endereço que não é https seguro: sem botão (nunca um link estranho num e-mail nosso).
+      expect(montarPagamentoConfirmado({ link: 'javascript:alert(1)' }).html).not.toContain('javascript:')
+    })
   })
 })

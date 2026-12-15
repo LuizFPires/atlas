@@ -7,7 +7,7 @@ import { documentoBR } from '../documento.ts'
 import { limparCodigo } from '../representantes.ts'
 import { ErroRegra } from '../tipos.ts'
 import type { FormaAsaas } from './asaas-api.ts'
-import { type DepsAsaas, montarReferencia } from './asaas-webhook.ts'
+import { type DepsAsaas, montarReferencia, urlDaCompra } from './asaas-webhook.ts'
 import { cicloDe, MAX_PARCELAS, planoDe, planoParcelado, valorDoPlano } from './config.ts'
 
 export type FormaPagamentoBR = 'pix' | 'boleto' | 'cartao'
@@ -42,10 +42,9 @@ function linkDoAsaas(u: string | null): string {
 }
 
 function urlSucesso(base: string | null | undefined, ref: string): string {
-  let u: URL | null
-  try { u = base ? new URL(/^https:\/\/[^/]+\.vercel\.app(\/|$)/i.test(base) ? 'https://atlas-ia.app.br' : base) : null } catch { u = null }
-  if (!u || u.protocol !== 'https:' || u.username || u.password) throw new ErroRegra('retorno_nao_configurado', FECHADO, 503)
-  return `${u.origin}/compra/sucesso?session_id=${encodeURIComponent(ref)}`
+  const u = urlDaCompra(base, ref)
+  if (!u) throw new ErroRegra('retorno_nao_configurado', FECHADO, 503)
+  return u
 }
 
 export async function criarCheckoutAsaas(d: DepsAsaas, p: PedidoAsaas): Promise<{ url: string }> {
