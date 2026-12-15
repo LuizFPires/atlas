@@ -390,13 +390,14 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     for (const [i, id] of (v.referencias ?? []).entries()) {
       const dataUrl = await canal.referencia(id)
       if (!p.arquivos.guardarImagem) break
-      const g = await p.arquivos.guardarImagem(o.pasta, `celular-${i + 1}`, dataUrl)
+      // A marca do cliente vai para estilo/identidade, onde o design system lê (14/12/2026); referências de apps, para estilo/referencias.
+      const g = v.modo === 'marca' ? await p.arquivos.guardarImagem(o.pasta, `celular-${i + 1}`, dataUrl, 'estilo/identidade') : await p.arquivos.guardarImagem(o.pasta, `celular-${i + 1}`, dataUrl)
       prints.push(g.nome)
     }
     const extra = [v.observacao, (v.cores ?? []).length ? `Cores que o cliente escolheu: ${(v.cores ?? []).join(', ')}` : ''].filter(Boolean).join('\n')
     let estilo: EstiloProposto | null = null
     if (v.modo === 'marca') {
-      await p.estilo.materializar(o.pasta, { tipo: 'identidade', identidade: { arquivos: prints, cores: (v.cores ?? []).join(' ') } })
+      await p.estilo.materializar(o.pasta, { tipo: 'identidade', identidade: { arquivos: prints, cores: (v.cores ?? []).join(' '), ...(prints[0] ? { logo: prints[0] } : {}) } })
     } else {
       const entrada: EntradaEstilo = { referencias: [...prints.map((n) => ({ tipo: 'print' as const, valor: n })), ...(extra ? [{ tipo: 'fala' as const, valor: extra }] : [])], sentimentos: [], extra }
       const propostos = await p.estilo.propor(entrada, o.pasta)

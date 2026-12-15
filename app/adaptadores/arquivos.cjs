@@ -119,7 +119,8 @@ function criarArquivos({ raiz, dialog, janela = () => null }) {
     async guardarImagem(pasta, nome, dataUrl, destino = 'estilo/referencias') {
       pasta = String(pasta); nome = String(nome); dataUrl = String(dataUrl)
       // 03/12/2026: o print do pedido de mudança feito no celular vai para posobra/prints. Só estes dois destinos.
-      if (destino !== 'estilo/referencias' && destino !== 'posobra/prints') throw new Error('destino-invalido')
+      // 14/12/2026: a marca mandada pelo celular vai para estilo/identidade (onde o design system da obra lê).
+      if (destino !== 'estilo/referencias' && destino !== 'posobra/prints' && destino !== 'estilo/identidade') throw new Error('destino-invalido')
       const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl)
       if (!m) throw new Error('tipo-nao-aceito')
       const bytes = Buffer.from(m[2], 'base64')
