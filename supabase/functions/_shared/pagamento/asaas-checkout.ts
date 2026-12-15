@@ -23,6 +23,8 @@ export interface PedidoAsaas {
   documento?: string
   aceite_termos_versao?: string
   representante?: string
+  /** Compra de dentro do Atlas instalado (15/12/2026): volta para a página "pelo app" e converte o teste grátis. */
+  origem?: 'app'
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -41,6 +43,12 @@ function linkDoAsaas(u: string | null): string {
   throw new ErroRegra('asaas_sem_link', 'O pagamento não devolveu o link agora. Nada foi cobrado. Tente de novo em alguns minutos.', 502)
 }
 
+/** Compra pelo app: a pessoa volta para a página que diz "pode voltar ao Atlas" (o app confere a licença sozinho). */
+function urlPeloApp(base: string | null | undefined): string {
+  const u = urlDaCompra(base, 'x')
+  if (!u) throw new ErroRegra('retorno_nao_configurado', FECHADO, 503)
+  return `${new URL(u).origin}/compra/pelo-app`
+}
 function urlSucesso(base: string | null | undefined, ref: string): string {
   const u = urlDaCompra(base, ref)
   if (!u) throw new ErroRegra('retorno_nao_configurado', FECHADO, 503)
@@ -71,7 +79,8 @@ export async function criarCheckoutAsaas(d: DepsAsaas, p: PedidoAsaas): Promise<
   // Teste real de 15/12/2026: e-mail que já tem o Atlas pagava e ficava sem nada (o aviso do pagamento era recusado). Barra antes.
   const existente = await d.store.clientePorEmail(email)
   const licAntiga = existente ? await d.store.licencaDoCliente(existente.id) : null
-  if (licAntiga && licAntiga.status !== 'cancelada') {
+  // Teste grátis ou cortesia (tipo 'cortesia') pode comprar: a compra converte a mesma licença (o computador segue ativado).
+  if (licAntiga && licAntiga.status !== 'cancelada' && licAntiga.tipo !== 'cortesia') {
     throw new ErroRegra('ja_tem_licenca', 'Esse e-mail já tem o Atlas. Para mudar de plano ou a forma de pagamento, entre em Minha conta, no site, com esse e-mail. Se a compra é para outra empresa, use outro e-mail.', 409)
   }
   const conta = await d.store.contaGateway(p.conta_id)
@@ -79,7 +88,8 @@ export async function criarCheckoutAsaas(d: DepsAsaas, p: PedidoAsaas): Promise<
   const chave = await d.segredosAsaas.chave(conta.segredo_ref)
   if (!chave) throw new ErroRegra('gateway_nao_configurado', FECHADO, 503)
   const ref = montarReferencia({ plano, ciclo, parcelas, rep: limparCodigo(p.representante), nonce: tokenAleatorio().replace(/[^A-Za-z0-9]/g, '').slice(0, 24) })
-  const callback = { successUrl: urlSucesso(conta.base_retorno, ref), autoRedirect: true }
+  const successUrl = p.origem === 'app' ? urlPeloApp(conta.base_retorno) : urlSucesso(conta.base_retorno, ref)
+  const callback = { successUrl, autoRedirect: true }
   const agora = d.agora()
 
   // 2) Consentimento e sessão antes da cobrança: o aviso de pagamento só libera compra que começou aqui.

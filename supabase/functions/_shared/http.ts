@@ -450,9 +450,9 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         if (tipo !== 'mensalidade' && !(await ctx.pagamento.store.tentarEvento(`checkout:ip:${ipDe(req)}`, 10, 15 * 60_000, ctx.pagamento.agora()))) {
           return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos.' }, 429)
         }
-        // M158: plano em real com forma escolhida (Pix, boleto ou cartão) vai pelo Asaas. Dólar e compra de dentro do app seguem na Stripe.
-        if (ctx.asaas && tipo === 'assinatura' && s('mercado') !== 'us' && s('origem') !== 'app' && s('forma')) {
-          return json(await criarCheckoutAsaas(ctx.asaas.deps, { conta_id: ctx.asaas.contaId, plano: s('plano'), ciclo: s('ciclo'), forma: s('forma'), parcelas: Number((b as Record<string, unknown>).parcelas) || 1, email: s('email'), documento: s('documento'), representante: s('representante'), aceite_termos_versao: (b as Record<string, unknown>).aceite_termos === true ? s('versao_termos') : '' }))
+        // M158: plano em real com forma escolhida (Pix, boleto ou cartão) vai pelo Asaas, também de dentro do app (Luiz, 15/12/2026). Dólar segue na Stripe.
+        if (ctx.asaas && tipo === 'assinatura' && s('mercado') !== 'us' && s('forma')) {
+          return json(await criarCheckoutAsaas(ctx.asaas.deps, { conta_id: ctx.asaas.contaId, plano: s('plano'), ciclo: s('ciclo'), forma: s('forma'), parcelas: Number((b as Record<string, unknown>).parcelas) || 1, email: s('email'), documento: s('documento'), representante: s('representante'), aceite_termos_versao: (b as Record<string, unknown>).aceite_termos === true ? s('versao_termos') : '', ...(s('origem') === 'app' ? { origem: 'app' as const } : {}) }))
         }
         return json(await criarCheckout(ctx.pagamento, { conta_id: s('conta_id'), tipo, segmento: s('segmento'), plano: s('plano'), ciclo: s('ciclo'), email: s('email'), representante: s('representante'), documento: s('documento'), parcelas: Number((b as Record<string, unknown>).parcelas) || 1, licenca_id: s('licenca_id'), aceite_termos_versao: (b as Record<string, unknown>).aceite_termos === true ? s('versao_termos') : '', ...(s('origem') === 'app' ? { origem: 'app' as const } : {}), ...(s('mercado') === 'us' ? { mercado: 'us' as const } : {}) }))
       }
