@@ -100,11 +100,12 @@ function* arquivosDeCodigo(raizObra, limite = 4000) {
  * desligado) não é a obra construindo sistemas. Só vale o arquivo idêntico ao que o Atlas gera; mexido ou com outro nome, conta. */
 function ehNuvemDoAtlas(raizObra, arq, texto) {
   try {
-    const { workflowDaNuvem, CAMINHO } = require('./nuvem-workflow.cjs')
+    const { workflowsDaNuvem, CAMINHO } = require('./nuvem-workflow.cjs')
     if (path.relative(raizObra, arq).split(path.sep).join('/') !== CAMINHO) return false
     texto = texto.replace(/\r\n/g, '\n') // Windows com autocrlf grava o mesmo arquivo com \r\n
     const apis = new Set(texto.match(/https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[A-Za-z0-9._\/-]*)?/g) || [])
-    for (const api of apis) { try { if (workflowDaNuvem(api) === texto) return true } catch { /* não é o endereço */ } }
+    // Qualquer versão que o Atlas já gravou (14/12/2026): obra que ligou a nuvem antes de uma mudança do arquivo.
+    for (const api of apis) { try { if (workflowsDaNuvem(api).includes(texto)) return true } catch { /* não é o endereço */ } }
   } catch { /* sem o gerador */ }
   return false
 }
