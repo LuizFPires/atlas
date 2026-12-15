@@ -161,7 +161,7 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
       <header className="at-ct__cab">
         <div className="at-ct__titulo">
           <span className="at-ct__rotulo">{modo === 'canteiro' ? 'CANTEIRO DE OBRAS' : `OBRAS CONCLUÍDAS · ${daqui.length}`}</span>
-          <h1>{modo === 'canteiro' ? 'Suas obras em andamento' : 'Prontas e no ar'}</h1>
+          <h1>{modo === 'canteiro' ? 'Suas obras em andamento' : 'Obras prontas'}</h1>
         </div>
         <label className="at-ct__busca">
           <Icone nome="lupa" tamanho={18} />
@@ -301,8 +301,9 @@ function Cartao({ o, enderecoDe, onAbrir, onExcluir, onEnviar }: { o: Lida; ende
   const inacabada = fase.etapa !== 'obra'
   const passo = inacabada ? PASSO[fase.etapa as Exclude<EtapaObra, 'obra'>] : null
   const vivo = o.vivo
-  const selo = fase.concluida ? 'NO AR' : passo ? `FALTA TERMINAR · ETAPA ${passo.n} DE 6` : vivo?.selo ?? 'EM CONSTRUÇÃO'
-  const linha = fase.concluida ? 'Pronta. Abra para ver o endereço ou pedir uma mudança.' : passo ? 'O canteiro ainda não começou. Termine as etapas e o Atlas constrói sozinho.' : vivo?.linha ?? fase.rotulo
+  // Luiz, 15/12/2026: pronta não é o mesmo que no ar. O selo NO AR só com o endereço publicado (o.noAr).
+  const selo = fase.concluida ? (o.noAr ? 'NO AR' : 'PRONTA · FALTA COLOCAR NO AR') : passo ? `FALTA TERMINAR · ETAPA ${passo.n} DE 6` : vivo?.selo ?? 'EM CONSTRUÇÃO'
+  const linha = fase.concluida ? 'Pronta. Falta só colocar no ar: abra a obra e toque em Colocar no ar.' : passo ? 'O canteiro ainda não começou. Termine as etapas e o Atlas constrói sozinho.' : vivo?.linha ?? fase.rotulo
   const acao = passo ? `Próximo: ${passo.proximo}` : vivo?.acao ?? 'Abrir a obra'
   return (
     <article onMouseEnter={() => setEmCima(true)} onMouseLeave={() => setEmCima(false)} onFocus={() => setEmCima(true)} onBlur={() => setEmCima(false)} className={`at-ct__cartao${inacabada ? ' at-ct__cartao--falta' : ''}${fase.concluida ? ' at-ct__cartao--pronta' : ''}${vivo ? ` at-ct__cartao--${vivo.tom}` : ''}`} aria-label={`${o.nome}: ${fase.concluida ? 'no ar' : passo ? `falta terminar, etapa ${passo.n} de 6` : `${(vivo?.selo ?? 'em construção').toLocaleLowerCase('pt-BR')}${fase.pct !== undefined ? `, ${textoAvanco(fase.pct)}%` : ''}`}`}>
