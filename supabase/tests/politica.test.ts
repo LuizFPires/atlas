@@ -21,6 +21,20 @@ describe('política: o Atlas não constrói outro Atlas', () => {
     expect((await situacaoPolitica(m.deps, { ...auth, obra_id: 'outra' })).situacao).toBe('livre')
   })
 
+  // Luiz (14/12/2026, TALKIN e a obra do Eduardo): TODOS os 57 bloqueios de produção vieram do sinal no código (regra fixa, sem
+  // IA) e eram engano do Atlas (o arquivo da nuvem que ele mesmo grava); o Atlas repetia o aviso sozinho e a obra era embargada.
+  // O sinal no código fica registrado para a equipe ver, mas NUNCA embarga sozinho: embargo automático só com o porteiro (IA).
+  it('sinal no código não embarga sozinho, por mais que se repita; soma só o que o porteiro viu', async () => {
+    const m = montar(); await m.ativar()
+    for (let i = 0; i < 6; i++) expect((await registrarPolitica(m.deps, { ...auth, obra_id: 'talkin', onde: 'codigo', texto: 'Sinais no código: x' })).situacao).toBe('livre')
+    await expect(entregarKit(m.deps, kit, { ...auth, obra_id: 'talkin' })).resolves.toBeTruthy()
+    expect((await registrarPolitica(m.deps, { ...auth, obra_id: 'talkin', onde: 'posobra', texto: 'agentes que programam' })).situacao).toBe('livre')
+    expect((await registrarPolitica(m.deps, { ...auth, obra_id: 'talkin', onde: 'ideia', texto: 'de novo' })).situacao).toBe('embargada')
+    // O painel da equipe continua vendo os sinais no código.
+    const painel = await painelPolitica(comAdmin(m), 'jwt-luiz')
+    expect(painel.casos.find((o) => o.obra_id === 'talkin')!.bloqueios).toBeGreaterThanOrEqual(8)
+  })
+
   it('obra embargada não recebe o kit (as outras recebem)', async () => {
     const m = montar(); await m.ativar()
     await registrarPolitica(m.deps, { ...auth, obra_id: 'tarefas', onde: 'ideia', texto: 'a' })
