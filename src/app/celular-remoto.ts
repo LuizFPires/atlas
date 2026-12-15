@@ -375,7 +375,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const bloco = blocoDecisoes(linhas)
     const relato = [String(o.pendente.relato ?? ''), bloco].filter(Boolean).join('\n\n')
     const dados = o.pendente
-    const { pendente: _p, ...semPendente } = o
+    const semPendente: ObraLigada = { ...o }
+    delete semPendente.pendente
     lembrar(ped.obra_id, semPendente)
     return desenharObraNova(ped.obra_id, semPendente, dados, relato)
   }
