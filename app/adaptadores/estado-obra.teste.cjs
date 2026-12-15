@@ -130,13 +130,43 @@ test('puxar: em outro ramo, a main daqui anda sozinha; quando não dá para anda
   escrever(nuvem, 'tela.html', '<p>andar 6</p>\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'nuvem'); git(nuvem, 'push', '-q', 'origin', 'main')
   git(pc, 'checkout', '-q', '-b', 'feat/m5')
   const r = await e.puxar(pc)
-  assert.deepEqual(r, { ok: false, andou: false, motivo: 'outro-ramo', atrasada: false })
-  assert.equal(git(pc, 'rev-parse', 'main').trim(), git(nuvem, 'rev-parse', 'HEAD').trim(), 'a main daqui foi até a da nuvem sem trocar de ramo')
+  assert.equal(r.ok, true, 'ramo sem nada novo e a nuvem andou: volta para a main em dia')
+  assert.equal(git(pc, 'rev-parse', 'main').trim(), git(nuvem, 'rev-parse', 'HEAD').trim())
   // Na main, com arquivo mexido e a nuvem à frente: não puxa por cima e diz que a main ficou para trás.
   git(pc, 'checkout', '-q', 'main')
   escrever(nuvem, 'tela.html', '<p>andar 7</p>\n'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'andar 7'); git(nuvem, 'push', '-q', 'origin', 'main')
   escrever(pc, 'README.md', 'mexido\n')
   assert.deepEqual(await e.puxar(pc), { ok: false, andou: false, motivo: 'mexido', atrasada: true })
+})
+
+// Auditoria (15/12/2026), mesma família do TALKIN: o computador parou no meio de um andar (num ramo feat/…, sem mandar), a nuvem
+// pegou e terminou esse andar na main. Ao voltar, a linha seguia no ramo velho e refazia o andar por cima do que a nuvem fez.
+test('puxar: ramo velho (a main do GitHub andou e ele não tem isso) é guardado de lado e o computador volta para a main em dia', async () => {
+  const { pc, nuvem } = montar()
+  const e = criarEstadoDaObra({ rodarGit })
+  git(pc, 'checkout', '-q', '-b', 'feat/m6')
+  escrever(pc, 'm6.txt', 'meio do andar 6\n'); git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'm6 pela metade')
+  escrever(nuvem, 'm6.txt', 'andar 6 pronto\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'nuvem fez o andar 6'); git(nuvem, 'push', '-q', 'origin', 'main')
+  const r = await e.puxar(pc)
+  assert.equal(r.ok, true)
+  assert.match(r.guardou, /^atlas-guardado\/feat\/m6-\d{12}$/)
+  assert.equal(git(pc, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'main')
+  assert.equal(fs.readFileSync(path.join(pc, 'm6.txt'), 'utf8'), 'andar 6 pronto\n')
+  // Nada se perde: o trabalho do ramo velho continua guardado.
+  assert.equal(git(pc, 'log', '-1', '--format=%s', r.guardou).trim(), 'm6 pela metade')
+})
+
+test('puxar: ramo em dia (a nuvem não andou) segue como está; ramo velho com arquivo mexido não é tocado e fica atrasado', async () => {
+  const { pc, nuvem } = montar()
+  const e = criarEstadoDaObra({ rodarGit })
+  git(pc, 'checkout', '-q', '-b', 'feat/m6')
+  escrever(pc, 'm6.txt', 'meio\n'); git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'meio')
+  assert.deepEqual(await e.puxar(pc), { ok: false, andou: false, motivo: 'outro-ramo', atrasada: false })
+  escrever(nuvem, 'outro.txt', 'x\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'nuvem'); git(nuvem, 'push', '-q', 'origin', 'main')
+  escrever(pc, 'm6.txt', 'mexido sem commit\n')
+  const r = await e.puxar(pc)
+  assert.deepEqual([r.ok, r.motivo, r.atrasada], [false, 'mexido', true])
+  assert.equal(git(pc, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'feat/m6')
 })
 
 // Luiz, 11/12/2026 18h57: o Testar a ideia também roda na nuvem; os testes viajam com o estado (o notebook vê o que a nuvem fez).

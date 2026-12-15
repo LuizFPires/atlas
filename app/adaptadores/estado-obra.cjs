@@ -122,11 +122,30 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
       const la = await g(dir, ['rev-parse', '-q', '--verify', 'refs/remotes/origin/main^{commit}'])
       const aqui = async () => tenta(dir, ['rev-parse', '-q', '--verify', 'refs/heads/main^{commit}'])
       const atrasada = async () => { const m = await aqui(); return !!m && m !== la && (await tenta(dir, ['merge-base', '--is-ancestor', la, 'refs/heads/main'])) === null }
-      if ((await tenta(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])) !== 'main') {
+      const ramo = await tenta(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])
+      if (ramo !== 'main') {
         // Fora da main: só avança a main daqui se for só andar para frente (nada daqui se perde).
         const m = await aqui()
         if (m && m !== la && (await tenta(dir, ['merge-base', '--is-ancestor', m, la])) !== null) await tenta(dir, ['update-ref', 'refs/heads/main', la, m])
-        return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: await atrasada() }
+        // Ramo em dia (tem tudo o que a main do GitHub tem): a linha continua o andar de onde parou.
+        if ((await tenta(dir, ['merge-base', '--is-ancestor', la, 'HEAD'])) !== null) return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: false }
+        // Ramo VELHO (auditoria 15/12/2026, família do TALKIN): a nuvem andou na main enquanto este ramo ficou parado aqui. Seguir
+        // nele refaria o que a nuvem já fez. Com nada mexido: guarda o ramo de lado (nada se perde) e volta para a main em dia.
+        if ((await tenta(dir, ['status', '--porcelain', '--untracked-files=no'])) !== '') return { ok: false, andou: false, motivo: 'mexido', atrasada: true }
+        const temProprio = (await tenta(dir, ['merge-base', '--is-ancestor', 'HEAD', la])) === null
+        let guardou = null
+        if (temProprio && ramo && ramo !== 'HEAD') {
+          const d = agora()
+          const carimbo = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`
+          guardou = `atlas-guardado/${ramo}-${carimbo}`
+          if ((await tenta(dir, ['branch', '-m', ramo, guardou])) === null) return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: true }
+        } else if (temProprio) return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: true } // HEAD solto com trabalho: não mexe
+        if ((await tenta(dir, ['checkout', '-q', 'main'])) === null) {
+          if (guardou) await tenta(dir, ['branch', '-m', guardou, ramo])
+          return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: true }
+        }
+        if ((await aqui()) !== la && (await tenta(dir, ['merge', '-q', '--ff-only', la])) === null) return { ok: false, andou: false, motivo: 'separou', atrasada: true }
+        return { ok: true, andou: true, ...(guardou ? { guardou } : {}) }
       }
       if ((await tenta(dir, ['status', '--porcelain', '--untracked-files=no'])) !== '') return { ok: false, andou: false, motivo: 'mexido', atrasada: await atrasada() }
       const antes = await aqui()
