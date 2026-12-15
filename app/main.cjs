@@ -361,6 +361,9 @@ const noAr = criarNoAr({
     void avisoCelular.avisar('Colocar no ar parou', `${nomeDaObra(String(pasta))} ainda não está no ar. Abra o Atlas: ele explica o motivo e o que fazer.`)
   },
   antesDeCorrigir: (pasta) => posobra.aguardarLivre(String(pasta)),
+  // Conserto que entrou na fila (outra obra segurava o computador): o Atlas aplica e espera antes de publicar de novo.
+  correcaoNaFila: (pasta) => posobra.temFila(String(pasta)),
+  aplicarCorrecao: (pasta) => posobra.aplicarFila(String(pasta)),
   corrigir: async (pasta, achados) => { await garantirObra(String(pasta)); return posobra.executar(pasta, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }) },
   // Regra B: registra a obra no servidor do Atlas (credencial deste computador) e recebe a chave pública da obra.
   apiAtlas: /^https:\/\//.test(process.env.ATLAS_API_URL || '') ? String(process.env.ATLAS_API_URL).replace(/\/+$/, '') : null,

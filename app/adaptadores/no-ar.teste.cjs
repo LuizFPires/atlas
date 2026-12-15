@@ -1667,3 +1667,34 @@ test('diário da parada: leva o passo e o motivo do serviço, sem chave nem e-ma
   assert.equal(textoDaParada({ motivo: 'vercel-build' }), 'Colocar no ar parou (vercel-build). O sistema no ar continua o de antes.')
   assert.equal(textoDaParada(null), 'Colocar no ar parou. O sistema no ar continua o de antes.')
 })
+
+// Teste pago de 15/12/2026: o conserto sozinho não começou e ninguém soube por quê (o motivo era engolido).
+test('conserto sozinho que não pôde começar: o erro diz por quê (conserto: <motivo>)', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d } = depsQuebraDepois()
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true, corrigir: async () => { throw new Error('plano-invalido') } })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'erro')
+  assert.equal(e.erro.conserto, 'plano-invalido')
+})
+
+// Teste pago de 15/12/2026: outra obra ainda segurava o computador, então o conserto entrou na FILA (não começou na hora).
+// O Atlas só esperava "a linha desta obra rodando" (não estava), publicou de novo a mesma versão quebrada e desistiu.
+test('conserto sozinho que entrou na fila: espera a correção da fila ser aplicada e a linha terminar antes de publicar de novo', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d, deploys } = depsQuebraDepois()
+  let naFila = false; let aplicada = false; let rodando = 0; const ordem = []
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true,
+    corrigir: async () => { naFila = true; ordem.push('na-fila'); return { naFila: true } },
+    correcaoNaFila: () => naFila,
+    aplicarCorrecao: async () => { if (aplicada) return false; aplicada = true; naFila = false; rodando = 2; ordem.push('aplicou'); return true },
+    linhaRodando: () => rodando-- > 0,
+  })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.deepEqual(ordem, ['na-fila', 'aplicou'])
+  assert.equal(n.estado('ponto').fase, 'noar', 'publicou de novo só depois da correção, e ficou no ar')
+  assert.equal(deploys(), 2)
+})

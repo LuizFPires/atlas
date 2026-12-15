@@ -239,6 +239,8 @@ async function principal() {
     corrigirSozinho: true,
     aoFicarNoAr: (p) => require('../app/adaptadores/ocorrencias.cjs').criarOcorrencias({ raiz }).fecharDaPublicacao(p),
     antesDeCorrigir: (p) => posobra.aguardarLivre(p),
+    correcaoNaFila: (p) => posobra.temFila(p),
+    aplicarCorrecao: (p) => posobra.aplicarFila(p),
     corrigir: async (p, achados) => posobra.executar(p, { tipo: 'quebrou', texto: `Antes de abrir ao público, falta corrigir: ${achados.join(' ')}` }, { entendi: 'Você quer abrir o sistema ao público com tudo seguro. Vou:', passos: achados, minutos: 20 }),
     linhaRodando: (p) => construcao.linha.rodando(p),
   })
