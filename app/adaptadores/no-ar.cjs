@@ -1056,7 +1056,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       cwdDe(pasta)
       if (!nomeValido(nome)) throw new Error('nome-invalido')
       const atual = jobs.get(pasta)
-      if (atual && atual.fase === 'rodando') throw new Error('ja-rodando')
+      // 'corrigindo' também é publicação em andamento: a linha conserta e o Atlas publica de novo sozinho (auditoria de 15/12/2026).
+      if (atual && (atual.fase === 'rodando' || atual.fase === 'corrigindo')) throw new Error('ja-rodando')
       const situacao = await nomeLivre(nome, pasta)
       if (situacao === 'ocupado' || situacao === 'invalido') throw new Error('nome-ocupado')
       const e = novoEstado(nome)

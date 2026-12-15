@@ -1171,6 +1171,19 @@ test('conserto sozinho: no meio, a tela sabe que o Atlas está consertando por c
   for (let i = 0; i < 400 && n.estado('ponto').fase !== 'corrigindo'; i++) { if (solto) { const s = solto; solto = null; s() } await new Promise((r) => setImmediate(r)) }
   assert.deepEqual([n.estado('ponto').fase, n.estado('ponto').sozinho], ['corrigindo', true])
 })
+// Auditoria de lançamento (15/12/2026): pedir "Colocar no ar" de novo (clique repetido, ou pelo celular) enquanto o Atlas conserta
+// criava uma segunda publicação na mesma pasta; a primeira voltava do conserto e as duas rodavam juntas.
+test('enquanto o Atlas conserta, pedir "Colocar no ar" de novo não começa outra publicação por cima', async () => {
+  const { raiz } = obra({ supabase: false })
+  const { d } = depsQuebraDepois()
+  let solto = null
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true, linhaRodando: () => true, esperar: () => new Promise((r) => { solto = r }) })
+  await n.iniciar('ponto', 'ponto')
+  for (let i = 0; i < 400 && n.estado('ponto').fase !== 'corrigindo'; i++) { if (solto) { const s = solto; solto = null; s() } await new Promise((r) => setImmediate(r)) }
+  assert.equal(n.estado('ponto').fase, 'corrigindo')
+  await assert.rejects(() => n.iniciar('ponto', 'ponto'), /ja-rodando/)
+  assert.deepEqual([n.estado('ponto').fase, n.estado('ponto').sozinho], ['corrigindo', true], 'o conserto em andamento continua o mesmo')
+})
 test('conserto sozinho: só uma vez por tentativa; se quebrar de novo fica o erro explicado (não entra em laço)', async () => {
   const { raiz } = obra({ supabase: false })
   const { d, corrigidos } = depsQuebraDepois({ sempreQuebrado: true })
