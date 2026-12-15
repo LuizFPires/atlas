@@ -1654,3 +1654,16 @@ test('conserto sozinho da vistoria: se o conserto não pode começar, ficam os p
   await n._esperar('ponto')
   assert.deepEqual([n.estado('ponto').fase, n.estado('ponto').achados.length], ['vistoria', 1])
 })
+
+// Talkin (14/12/2026): o diário só guardou "Colocar no ar parou (supabase-400)". Sem o passo e o motivo do Supabase, ninguém
+// conseguiu saber o que falhou depois. Agora o diário leva o passo e o motivo, sem segredo nenhum.
+test('diário da parada: leva o passo e o motivo do serviço, sem chave nem e-mail, e curto', () => {
+  const { textoDaParada } = require('./no-ar.cjs')
+  const t = textoDaParada({ passo: 'banco', motivo: 'supabase-400', detalhe: `relation "reunioes" already exists; token ${'sbp' + '_' + '0a'.repeat(20)} ${'eyJ' + 'hbGciOiJIUzI1NiJ9'}.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.abc123 dono@empresa.com.br` })
+  assert.match(t, /^Colocar no ar parou no passo do banco de dados \(supabase-400\): relation "reunioes" already exists/)
+  assert.doesNotMatch(t, /sbp_0a0a|eyJhbGci|dono@empresa/)
+  assert.ok(t.length <= 400, `longo demais: ${t.length}`)
+  assert.match(t, /O sistema no ar continua o de antes\.$/)
+  assert.equal(textoDaParada({ motivo: 'vercel-build' }), 'Colocar no ar parou (vercel-build). O sistema no ar continua o de antes.')
+  assert.equal(textoDaParada(null), 'Colocar no ar parou. O sistema no ar continua o de antes.')
+})

@@ -298,7 +298,7 @@ const casos = criarCasos({ cofre, hashComputador: async () => hash() })
 // Publicação (F13a/b): sites e consultas só de hosts oficiais; o deploy (publicarNoAr) falha honesto até haver token/fluxo (ver publicar.cjs).
 const publicar = criarPublicar({ raiz: obras.raiz(), shell, cofre })
 // Colocar no ar com um clique (M56): contas do cliente já ligadas (contas-cli), Claude só leitor na vistoria, correções pela linha da obra.
-const { criarNoAr } = require('./adaptadores/no-ar.cjs')
+const { criarNoAr, textoDaParada } = require('./adaptadores/no-ar.cjs')
 const { pedirApiSupabase, pedirAuthSupabase, sondarSite, lerDeForaSupabase, entrarSupabase, restDaObra, sondarDominio, pedir: pedirHttps } = require('./adaptadores/no-ar-rede.cjs')
 // Resend, o carteiro (28/11/2026): 4ª conta, opcional, para o sistema mandar e-mail para qualquer pessoa.
 const { criarResend } = require('./adaptadores/resend.cjs')
@@ -357,7 +357,7 @@ const noAr = criarNoAr({
   // servidor e ao celular): começou, ficou no ar, parou. Só o código do motivo, sem segredo.
   aoComecar: async (pasta) => { anotarEntrega(pasta, 'entrega', 'Colocar no ar começou.') },
   aoParar: async (pasta, erro) => {
-    anotarEntrega(pasta, 'defeito', `Colocar no ar parou${erro && erro.motivo ? ` (${String(erro.motivo).slice(0, 60)})` : ''}. O sistema no ar continua o de antes.`)
+    anotarEntrega(pasta, 'defeito', textoDaParada(erro))
     void avisoCelular.avisar('Colocar no ar parou', `${nomeDaObra(String(pasta))} ainda não está no ar. Abra o Atlas: ele explica o motivo e o que fazer.`)
   },
   antesDeCorrigir: (pasta) => posobra.aguardarLivre(String(pasta)),
