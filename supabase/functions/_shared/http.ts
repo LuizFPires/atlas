@@ -32,7 +32,7 @@ import { cancelarCompra, cancelarMensalidade } from './pagamento/cancelamento.ts
 import { processarAtrasos } from './pagamento/atraso.ts'
 import { processarWebhook } from './pagamento/webhook.ts'
 import { criarCheckoutAsaas, situacaoDaCompra } from './pagamento/asaas-checkout.ts'
-import { type DepsAsaas, processarWebhookAsaas } from './pagamento/asaas-webhook.ts'
+import { type DepsAsaas, enviarAvisosDeCompra, processarWebhookAsaas } from './pagamento/asaas-webhook.ts'
 import { lerPersonalizacao, salvarPersonalizacaoDoPortal } from './personalizacao.ts'
 import { cadastrar, corrigirEmailDaCompra, type DepsCadastro } from './cadastro.ts'
 import { criarConviteTeste, entrarNoTeste, situacaoTestadores, verConviteTeste } from './lojas.ts'
@@ -181,6 +181,12 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       if (!(await ctx.deps.store.tentarEvento('agenda-lembrar', 1, 55_000, ctx.deps.agora()))) return json({ ok: true, pulou: true })
       if (!ctx.admin) return json({ ok: true, pulou: true })
       return json(await lembrarConversas(ctx.admin))
+    }
+    // "Pagamento confirmado: falta um passo" (15/12/2026): o banco chama a cada 5 min; só manda o que venceu (15 min sem cadastro).
+    if (rota === '/compra/lembrar') {
+      if (!ctx.asaas) return json({ ok: true, pulou: true })
+      if (!(await ctx.asaas.deps.store.tentarEvento('compra-lembrar', 1, 55_000, ctx.asaas.deps.agora()))) return json({ ok: true, pulou: true })
+      return json({ ok: true, ...(await enviarAvisosDeCompra(ctx.asaas.deps)) })
     }
     if (rota === '/representante-publico') {
       if (!(await ctx.deps.store.tentarEvento(`rep-publico:${ipDe(req) ?? 'sem-ip'}`, 60, 60 * 60_000, ctx.deps.agora()))) return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos e tente de novo.' }, 429)

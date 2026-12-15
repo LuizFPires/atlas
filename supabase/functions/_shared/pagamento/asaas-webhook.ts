@@ -129,14 +129,33 @@ async function licencaDaCobranca(d: DepsAsaas, contaId: string, p: Obj): Promise
   return ref ? d.store.licencaPorGateway(contaId, { assinatura: ref }) : null
 }
 
-/** Nunca derruba o aviso de pagamento: e-mail que não saiu não desfaz a compra (quem voltar ao site termina por lá). */
+/** Luiz (15/12/2026 15h28): quem paga o Pix no site cai direto no cadastro e termina em segundos; o "falta um passo" chegava mesmo
+ *  assim. Agora o aviso só fica agendado: sai 15 minutos depois (enviarAvisosDeCompra, chamado pelo relógio do banco) e só para
+ *  quem ainda não fez o cadastro. Nunca derruba o aviso de pagamento: e-mail que não saiu não desfaz a compra. */
+export const ESPERA_AVISO_COMPRA_MS = 15 * 60_000
 async function avisarQuemPagou(d: DepsAsaas, contaId: string, email: string, ref: string): Promise<void> {
   if (!d.avisarPagamentoConfirmado) return
   try {
     if ((await d.store.clientePorEmail(email))?.cadastro_em) return // já tem cadastro (voltou a assinar): o acesso é pela Minha conta
     const link = urlDaCompra((await d.store.contaGateway(contaId))?.base_retorno, ref)
-    if (link) await d.avisarPagamentoConfirmado(email, { link })
+    if (link) await d.store.agendarAvisoCompra(ref, link, new Date(d.agora().getTime() + ESPERA_AVISO_COMPRA_MS))
   } catch { /* segue: a licença já está ativa */ }
+}
+
+/** Manda os avisos "falta um passo" que venceram, só para quem ainda não terminou o cadastro. Falhou o envio: tenta na próxima volta. */
+export async function enviarAvisosDeCompra(d: DepsAsaas): Promise<{ enviados: number; pulados: number }> {
+  let enviados = 0, pulados = 0
+  if (!d.avisarPagamentoConfirmado) return { enviados, pulados }
+  const agora = d.agora()
+  for (const a of await d.store.avisosCompraVencidos(agora)) {
+    try {
+      if ((await d.store.clientePorEmail(a.email))?.cadastro_em) { await d.store.marcarAvisoCompra(a.sessao_id, agora); pulados++; continue }
+      await d.avisarPagamentoConfirmado(a.email, { link: a.link })
+      await d.store.marcarAvisoCompra(a.sessao_id, agora)
+      enviados++
+    } catch (e) { console.warn(`aviso de compra ${a.sessao_id.slice(0, 18)}…: ${e instanceof Error ? e.message : e}`) }
+  }
+  return { enviados, pulados }
 }
 
 async function pagamentoConfirmado(d: DepsAsaas, contaId: string, p: Obj): Promise<boolean> {

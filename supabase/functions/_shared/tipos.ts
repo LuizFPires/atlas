@@ -465,6 +465,11 @@ export interface Store {
   /** Marca a sessão como paga (upsert: cria se o webhook chegar sem registro prévio). */
   marcarSessaoPaga(contaId: string, sessaoId: string, email: string): Promise<void>
   sessaoPorId(sessaoId: string): Promise<SessaoCheckout | null>
+  /** "Pagamento confirmado: falta um passo" (15/12/2026): agenda o aviso da sessão para depois de `apos` (só a 1ª vez). */
+  agendarAvisoCompra(sessaoId: string, link: string, apos: Date): Promise<void>
+  /** Avisos agendados que já venceram e ainda não saíram. */
+  avisosCompraVencidos(agora: Date): Promise<Array<{ sessao_id: string; email: string; link: string }>>
+  marcarAvisoCompra(sessaoId: string, quando: Date): Promise<void>
   /** E-mail da compra digitado errado (04/12/2026): a conta, a sessão da compra e o aceite dos termos passam para o e-mail novo.
    *  false = o e-mail novo já é de outro cliente (nada muda). */
   trocarEmailDoCliente(clienteId: string, sessaoId: string, novo: string): Promise<boolean>

@@ -17,10 +17,12 @@ interface Props {
   juntar?: (atual: string, falado: string) => string
   /** M31: campo da página em inglês (voz em inglês e avisos em inglês). */
   en?: boolean
+  /** Luiz, 15/12/2026: false = sem microfone (cadastro curto, tela limpa). */
+  falar?: boolean
 }
 
 /** Campo de texto com microfone: "tudo pode ser falado". A transcrição cai no campo e continua editável. */
-export function CampoFalado({ rotulo, obs, valor, onChange, placeholder, ajuda, type = 'text', autoComplete, juntar, en = false }: Props) {
+export function CampoFalado({ rotulo, obs, valor, onChange, placeholder, ajuda, type = 'text', autoComplete, juntar, en = false, falar = true }: Props) {
   const id = useId()
   const { gravando, alternar, suportado } = useVoz((falado) => onChange(juntar ? juntar(valor, falado) : [valor, falado].filter(Boolean).join(' ')), en ? 'en-US' : 'pt-BR')
   // Palavras ouvidas em cinza junto do campo de quem está falando (02/12/2026), enquanto ouve e enquanto escreve.
@@ -35,10 +37,10 @@ export function CampoFalado({ rotulo, obs, valor, onChange, placeholder, ajuda, 
       <label htmlFor={id} className="at-campo-rotulo">{rotulo} {obs && <span>{obs}</span>}</label>
       <div className="at-campo-linha">
         <input id={id} type={type} value={valor} placeholder={placeholder} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} />
-        <Microfone gravando={gravando} onAlternar={alternar} className="at-mic--campo" en={en} />
+        {falar && <Microfone gravando={gravando} onAlternar={alternar} className="at-mic--campo" en={en} />}
       </div>
       {cinza && <span className="at-campo-cinza" aria-live="polite">{cinza}</span>}
-      {!suportado && <span className="at-campo-ajuda">{en ? 'This browser can’t hear your voice. Just type instead.' : 'Este navegador não escuta a sua voz. Pode digitar normalmente.'}</span>}
+      {falar && !suportado && <span className="at-campo-ajuda">{en ? 'This browser can’t hear your voice. Just type instead.' : 'Este navegador não escuta a sua voz. Pode digitar normalmente.'}</span>}
       {ajuda && <span className="at-campo-ajuda">{ajuda}</span>}
     </div>
   )

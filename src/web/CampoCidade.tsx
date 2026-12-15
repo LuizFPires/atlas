@@ -12,10 +12,12 @@ interface Props {
   onEscolher: (cidade: string, uf: string) => void
   /** Luiz, 11/12/2026: país da cidade (sigla). Brasil (padrão) = lista do IBGE com o estado; fora = lista mundial, e a "uf" vira a sigla do país. */
   pais?: string
+  /** Luiz, 15/12/2026: false = sem microfone (cadastro). */
+  falar?: boolean
 }
 
 /** Cidade com sugestões (combobox + listbox) e microfone. Escolher a sugestão já preenche o estado. Base do IBGE baixada só no primeiro foco/dígito. */
-export function CampoCidade({ valor, uf, onDigitar, onEscolher, pais = 'BR' }: Props) {
+export function CampoCidade({ valor, uf, onDigitar, onEscolher, pais = 'BR', falar = true }: Props) {
   const id = useId()
   const [base, setBase] = useState<Municipio[] | null>(null)
   const [basePais, setBasePais] = useState(pais)
@@ -79,7 +81,7 @@ export function CampoCidade({ valor, uf, onDigitar, onEscolher, pais = 'BR' }: P
           onBlur={() => { aceitarExato() }}
         />
         {uf && <span className="cc-uf" aria-label={brasil ? `Estado: ${uf}` : `País: ${uf}`}>{uf}</span>}
-        <Microfone gravando={gravando} onAlternar={alternar} className="at-mic--campo" />
+        {falar && <Microfone gravando={gravando} onAlternar={alternar} className="at-mic--campo" />}
         <ul id={`${id}-lista`} role="listbox" aria-label="Cidades sugeridas" className="cc-lista" hidden={!(mostrar && sugestoes.length > 0)}>
           {sugestoes.map((m, i) => (
             <li key={m.nome + m.uf} id={opId(i)} role="option" aria-selected={i === ativa} className={i === ativa ? 'cc-op cc-op--ativa' : 'cc-op'}
@@ -96,7 +98,7 @@ export function CampoCidade({ valor, uf, onDigitar, onEscolher, pais = 'BR' }: P
           : mostrar && !base ? 'Procurando…'
           : brasil ? 'Escolha a sua cidade na lista: o estado aparece sozinho.' : 'Escolha a sua cidade na lista.'}
       </span>
-      {!suportado && <span className="at-campo-ajuda">Este navegador não escuta a sua voz. Pode digitar normalmente.</span>}
+      {falar && !suportado && <span className="at-campo-ajuda">Este navegador não escuta a sua voz. Pode digitar normalmente.</span>}
     </div>
   )
 }

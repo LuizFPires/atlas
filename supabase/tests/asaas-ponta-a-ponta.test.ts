@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vitest'
 import { montarPagamentoConfirmado } from '../functions/_shared/emails-avisos.ts'
 import { cadastrar, type BoasVindas, type DepsCadastro } from '../functions/_shared/cadastro.ts'
 import { criarCheckoutAsaas, situacaoDaCompra } from '../functions/_shared/pagamento/asaas-checkout.ts'
-import { processarWebhookAsaas } from '../functions/_shared/pagamento/asaas-webhook.ts'
+import { enviarAvisosDeCompra, processarWebhookAsaas } from '../functions/_shared/pagamento/asaas-webhook.ts'
 import { sessionIdDaUrl } from '../../src/web/cadastro-api.ts'
 import { CONTA_ASAAS, montarAsaas, TOKEN_ASAAS } from './helpers-pagamento.ts'
+import { chamar } from './helpers-portal.ts'
 
 const compra = { conta_id: CONTA_ASAAS, email: 'bia@padaria.com', documento: '52998224725', aceite_termos_versao: '1.0' }
 
@@ -63,23 +64,52 @@ describe('Asaas de ponta a ponta: do site ao e-mail de acesso', () => {
       c.m.deps.avisarPagamentoConfirmado = async (email, a) => { if (falha) throw new Error('e-mail fora do ar'); avisos.push({ email, link: a.link }) }
       return { ...c, avisos }
     }
-    it('o primeiro pagamento manda UM e-mail para o e-mail da compra, com o mesmo endereço da volta do site', async () => {
+    const inicio = new WeakMap<object, number>()
+    const depois = (c: { m: { deps: { agora: () => Date } } }, min: number) => { if (!inicio.has(c.m)) inicio.set(c.m, c.m.deps.agora().getTime()); const t = inicio.get(c.m)! + min * 60_000; c.m.deps.agora = () => new Date(t) }
+    // Luiz (15/12/2026 15h28): pagou o Pix no site, preencheu o cadastro em 44 s e mesmo assim recebeu "falta um passo".
+    // O aviso agora espera 15 minutos e só sai para quem ainda não fez o cadastro.
+    it('o primeiro pagamento agenda UM e-mail, que só sai 15 minutos depois, com o mesmo endereço da volta do site', async () => {
       const c = await comAviso()
       await c.pagar('evt_1')
       await c.pagar('evt_1') // reentrega do mesmo aviso
       await c.pagar('evt_2') // CONFIRMED e depois RECEIVED do mesmo pagamento
+      expect(c.avisos).toEqual([])
+      depois(c, 14); await enviarAvisosDeCompra(c.m.deps)
+      expect(c.avisos).toEqual([])
+      depois(c, 16); await enviarAvisosDeCompra(c.m.deps); await enviarAvisosDeCompra(c.m.deps)
       expect(c.avisos).toEqual([{ email: 'bia@padaria.com', link: c.volta.toString() }])
       expect(sessionIdDaUrl(new URL(c.avisos[0].link).search)).toBe(c.prova)
     })
-    it('e-mail fora do ar não desfaz a compra: a licença fica ativa e o cadastro continua aberto', async () => {
+    it('quem terminou o cadastro na tela não recebe o "falta um passo"', async () => {
+      const c = await comAviso()
+      await c.pagar()
+      expect(await cadastrar(c.deps, { session_id: c.prova, ...dados })).toMatchObject({ ok: true })
+      depois(c, 16); await enviarAvisosDeCompra(c.m.deps)
+      expect(c.avisos).toEqual([])
+    })
+    it('e-mail fora do ar não desfaz a compra: a licença fica ativa, o cadastro continua aberto e o aviso tenta de novo depois', async () => {
       const c = await comAviso(true)
       await c.pagar()
+      depois(c, 16)
+      await expect(enviarAvisosDeCompra(c.m.deps)).resolves.toMatchObject({ enviados: 0 })
       expect(await cadastrar(c.deps, { session_id: c.prova, ...dados })).toMatchObject({ ok: true })
     })
     it('a cobrança do mês seguinte não manda esse e-mail de novo', async () => {
       const c = await comAviso()
       await c.pagar()
       await processarWebhookAsaas(c.m.deps, CONTA_ASAAS, JSON.stringify({ id: 'evt_9', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_2', customer: 'cus_a1', subscription: 'sub_a2', externalReference: c.pedido.externalReference, billingType: 'BOLETO', value: 197, netValue: 190, status: 'RECEIVED' } }), TOKEN_ASAAS)
+      depois(c, 16); await enviarAvisosDeCompra(c.m.deps)
+      expect(c.avisos).toHaveLength(1)
+    })
+    it('o relógio do banco chama /compra/lembrar (rota aberta, sem segredo), que manda os vencidos, no máximo uma volta por minuto', async () => {
+      const c = await comAviso()
+      await c.pagar()
+      depois(c, 16)
+      const ctx = { deps: c.m.deps, pagamento: c.m.deps, asaas: { deps: c.m.deps, contaId: CONTA_ASAAS }, carregarKit: async () => [], autorizarServico: () => false }
+      const r1 = await (await chamar(ctx as never, '/compra/lembrar', null)).json()
+      const r2 = await (await chamar(ctx as never, '/compra/lembrar', null)).json()
+      expect(r1).toMatchObject({ ok: true, enviados: 1 })
+      expect(r2).toMatchObject({ ok: true, pulou: true })
       expect(c.avisos).toHaveLength(1)
     })
     it('o e-mail diz o que fazer, tem o botão e não promete atendimento humano', () => {
