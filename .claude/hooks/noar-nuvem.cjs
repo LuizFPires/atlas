@@ -10071,7 +10071,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const importantes = limpas.filter((l) => /error|erro|statement|hint|detail|failed|falhou/i.test(l));
 		return (importantes.length ? importantes : limpas.slice(-4)).join(" · ").slice(0, 600);
 	}
-	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null, aoComecar = null }) {
+	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null }) {
 		const jobs = /* @__PURE__ */ new Map();
 		const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), ".atlas", "no-ar.json");
 		const lerRegistro = (pasta) => {
@@ -10566,6 +10566,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		});
 		const publico = (e) => e && {
 			...e.sozinho ? { sozinho: true } : {},
+			...e.conserto ? { conserto: e.conserto } : {},
 			fase: e.fase,
 			nome: e.nome,
 			passos: PASSOS.map((id) => ({
@@ -11267,6 +11268,28 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			return p;
 		}
 		const autoTentou = /* @__PURE__ */ new Set();
+		/** Espera o conserto: a linha desta obra trabalhando OU a correção ainda na fila (outra obra segurava o computador). Com a
+		*  linha livre e a correção na fila, aplica (teste pago de 15/12/2026: sem isso publicava de novo a versão quebrada). */
+		const esperarConserto = async (pasta) => {
+			await esperar(15e3);
+			for (let i = 0; i < 2880; i++) {
+				if (linhaRodando(pasta)) {
+					await esperar(15e3);
+					continue;
+				}
+				let naFila = false;
+				try {
+					naFila = !!correcaoNaFila(pasta);
+				} catch {
+					naFila = false;
+				}
+				if (!naFila) return;
+				if (aplicarCorrecao) try {
+					await aplicarCorrecao(pasta);
+				} catch {}
+				await esperar(15e3);
+			}
+		};
 		async function rodar(pasta, e, { pularVistoria = false } = {}) {
 			const marca = (p, s) => {
 				if (s === "agora") {
@@ -11289,14 +11312,14 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				} catch {}
 				try {
 					await corrigir(pasta, achados);
-				} catch {
+				} catch (x) {
+					e.conserto = String(x && x.message || "falhou").slice(0, 60);
 					return;
 				}
 				e.fase = "corrigindo";
 				e.sozinho = true;
 				e.achados = [];
-				await esperar(15e3);
-				for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15e3);
+				await esperarConserto(pasta);
 				const nome = e.nome;
 				delete e.sozinho;
 				Object.assign(e, novoEstado(nome));
@@ -11418,13 +11441,14 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					try {
 						await corrigir(pasta, [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || "", e)]);
 						comecou = true;
-					} catch {}
+					} catch (x) {
+						e.erro.conserto = String(x && x.message || "falhou").slice(0, 60);
+					}
 					if (comecou) {
 						e.fase = "corrigindo";
 						e.sozinho = true;
 						e.achados = [];
-						await esperar(15e3);
-						for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15e3);
+						await esperarConserto(pasta);
 						const nome = e.nome;
 						delete e.sozinho;
 						Object.assign(e, novoEstado(nome));
@@ -11860,10 +11884,11 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const motivo = erro.motivo ? String(erro.motivo).slice(0, 60) : "";
 		const passo = NOME_DO_PASSO[erro.passo] ? ` no passo ${NOME_DO_PASSO[erro.passo]}` : "";
 		const det = typeof erro.detalhe === "string" ? erro.detalhe.replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, "[chave]").replace(/\b(sbp|sb_secret|sb_publishable|sk|pk|rk|whsec|ghp|gho|ghs|github_pat|vercel)_[\w-]{8,}/gi, "[chave]").replace(/\$aact_[\w$-]{8,}/g, "[chave]").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[e-mail]").replace(/\s+/g, " ").trim() : "";
+		const conserto = erro.conserto ? ` O conserto sozinho não começou (${String(erro.conserto).slice(0, 60)}).` : "";
 		const base = `Colocar no ar parou${passo}${motivo ? ` (${motivo})` : ""}`;
-		if (!det) return `${base}.${fim}`;
-		const cabe = 400 - base.length - 37 - 3;
-		return `${base}: ${det.length > cabe ? `${det.slice(0, cabe - 1)}…` : det}.${fim}`.replace(/\.\.(?= O sistema)/, ".");
+		if (!det) return `${base}.${conserto}${fim}`;
+		const cabe = 400 - base.length - 37 - conserto.length - 3;
+		return `${base}: ${det.length > cabe ? `${det.slice(0, cabe - 1)}…` : det}.${conserto}${fim}`.replace(/\.\.(?= O sistema)/, ".");
 	}
 	module.exports = {
 		textoDaParada,

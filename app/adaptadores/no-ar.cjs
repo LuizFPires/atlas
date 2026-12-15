@@ -201,7 +201,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, aoFicarNoAr = null, aoParar = null, aoComecar = null}) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null}) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -435,7 +435,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   }
 
   const novoEstado = (nome) => ({ fase: 'rodando', nome, passos: Object.fromEntries(PASSOS.map((p) => [p, 'falta'])), achados: [], endereco: null, erro: null, avisos: [], acesso: null, email: null, esperandoCota: false, sub: null, duracoes: {}, diario: [], inicioPasso: null })
-  const publico = (e) => e && ({ ...(e.sozinho ? { sozinho: true } : {}), fase: e.fase, nome: e.nome, passos: PASSOS.map((id) => ({ id, estado: e.passos[id] })), achados: [...e.achados], endereco: e.endereco, erro: e.erro, avisos: [...e.avisos], acesso: e.acesso ? { ...e.acesso } : null, email: e.email ? { ...e.email } : null, esperandoCota: e.esperandoCota === true, sub: e.sub ? { ...e.sub } : null, duracoes: { ...(e.duracoes || {}) }, diario: (e.diario || []).map((l) => ({ ...l })) })
+  const publico = (e) => e && ({ ...(e.sozinho ? { sozinho: true } : {}), ...(e.conserto ? { conserto: e.conserto } : {}), fase: e.fase, nome: e.nome, passos: PASSOS.map((id) => ({ id, estado: e.passos[id] })), achados: [...e.achados], endereco: e.endereco, erro: e.erro, avisos: [...e.avisos], acesso: e.acesso ? { ...e.acesso } : null, email: e.email ? { ...e.email } : null, esperandoCota: e.esperandoCota === true, sub: e.sub ? { ...e.sub } : null, duracoes: { ...(e.duracoes || {}) }, diario: (e.diario || []).map((l) => ({ ...l })) })
 
   // Acompanhamento (PG1Progresso, 27/11/2026): o que a etapa faz agora, quanto já foi DE VERDADE e o diário com hora.
   const ms = () => agora().getTime()
@@ -894,6 +894,19 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   }
 
   const autoTentou = new Set()
+  /** Espera o conserto: a linha desta obra trabalhando OU a correção ainda na fila (outra obra segurava o computador). Com a
+   *  linha livre e a correção na fila, aplica (teste pago de 15/12/2026: sem isso publicava de novo a versão quebrada). */
+  const esperarConserto = async (pasta) => {
+    await esperar(15_000)
+    for (let i = 0; i < 2880; i++) {
+      if (linhaRodando(pasta)) { await esperar(15_000); continue }
+      let naFila = false
+      try { naFila = !!correcaoNaFila(pasta) } catch { naFila = false }
+      if (!naFila) return
+      if (aplicarCorrecao) { try { await aplicarCorrecao(pasta) } catch { /* tenta na próxima volta */ } }
+      await esperar(15_000)
+    }
+  }
   async function rodar(pasta, e, { pularVistoria = false } = {}) {
     const marca = (p, s) => {
       if (s === 'agora') { e.inicioPasso = ms(); e.sub = null }
@@ -911,12 +924,11 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       if (!corrigirSozinho || autoTentou.has(pasta)) return
       autoTentou.add(pasta)
       try { if (antesDeCorrigir) await antesDeCorrigir(pasta) } catch { /* segue */ }
-      try { await corrigir(pasta, achados) } catch { return }
+      try { await corrigir(pasta, achados) } catch (x) { e.conserto = String((x && x.message) || 'falhou').slice(0, 60); return }
       e.fase = 'corrigindo'
       e.sozinho = true
       e.achados = []
-      await esperar(15_000)
-      for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000)
+      await esperarConserto(pasta)
       const nome = e.nome
       delete e.sozinho
       Object.assign(e, novoEstado(nome))
@@ -1018,13 +1030,13 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
         // O "Publicar agora" segura a obra fora da branch dela até ver que a publicação parou: espera ele devolver.
         try { if (antesDeCorrigir) await antesDeCorrigir(pasta) } catch { /* segue: no pior caso o pedido entra na fila */ }
         let comecou = false
-        try { await corrigir(pasta, [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || '', e)]); comecou = true } catch { /* sem licença, sem plano: fica o erro de sempre */ }
+        // Sem licença, sem plano: fica o erro de sempre, mas diz por que o conserto não começou (teste pago de 15/12/2026).
+        try { await corrigir(pasta, [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || '', e)]); comecou = true } catch (x) { e.erro.conserto = String((x && x.message) || 'falhou').slice(0, 60) }
         if (comecou) {
           e.fase = 'corrigindo'
           e.sozinho = true
           e.achados = []
-          await esperar(15_000)
-          for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000)
+          await esperarConserto(pasta)
           const nome = e.nome
           delete e.sozinho
           Object.assign(e, novoEstado(nome))
@@ -1296,10 +1308,11 @@ function textoDaParada(erro) {
     .replace(/\$aact_[\w$-]{8,}/g, '[chave]')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[e-mail]')
     .replace(/\s+/g, ' ').trim() : ''
+  const conserto = erro.conserto ? ` O conserto sozinho não começou (${String(erro.conserto).slice(0, 60)}).` : ''
   const base = `Colocar no ar parou${passo}${motivo ? ` (${motivo})` : ''}`
-  if (!det) return `${base}.${fim}`
-  const cabe = 400 - base.length - fim.length - 3
-  return `${base}: ${det.length > cabe ? `${det.slice(0, cabe - 1)}…` : det}.${fim}`.replace(/\.\.(?= O sistema)/, '.')
+  if (!det) return `${base}.${conserto}${fim}`
+  const cabe = 400 - base.length - fim.length - conserto.length - 3
+  return `${base}: ${det.length > cabe ? `${det.slice(0, cabe - 1)}…` : det}.${conserto}${fim}`.replace(/\.\.(?= O sistema)/, '.')
 }
 
 module.exports = { textoDaParada, jeitoDoLogin, emailsDeCodigo, ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA, ITENS_DA_VISTORIA }
