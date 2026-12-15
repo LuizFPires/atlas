@@ -474,6 +474,16 @@ export function criarStoreSupabase() {
       }
       throw new Error('banco (marcarSessaoPaga): não foi possível gravar a sessão')
     },
+    async agendarAvisoCompra(id: string, link: string, apos: Date) {
+      ok(await t('sessoes_checkout').update({ aviso_link: link, aviso_apos: iso(apos) }).eq('sessao_id', id).is('aviso_apos', null), 'agendarAvisoCompra')
+    },
+    async avisosCompraVencidos(agora: Date) {
+      const r = ok(await t('sessoes_checkout').select('sessao_id, email, aviso_link').is('avisado_em', null).not('aviso_apos', 'is', null).lte('aviso_apos', iso(agora)).limit(50), 'avisosCompraVencidos') as Array<{ sessao_id: string; email: string; aviso_link: string }>
+      return r.map((x) => ({ sessao_id: x.sessao_id, email: x.email, link: x.aviso_link }))
+    },
+    async marcarAvisoCompra(id: string, quando: Date) {
+      ok(await t('sessoes_checkout').update({ avisado_em: iso(quando) }).eq('sessao_id', id), 'marcarAvisoCompra')
+    },
     // E-mail da compra digitado errado (04/12/2026). email_compra é único: 23505 = o e-mail novo já é de outro cliente.
     async trocarEmailDoCliente(clienteId: string, sessaoId: string, novo: string) {
       const antes = ok(await t('clientes').select('email_compra').eq('id', clienteId).maybeSingle(), 'trocarEmailDoCliente ler') as { email_compra: string } | null

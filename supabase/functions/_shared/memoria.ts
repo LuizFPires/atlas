@@ -436,6 +436,19 @@ export class StoreMemoria implements Store {
     if (s) s.paga = true
     else this.sessoes.push({ conta_gateway_id: conta, sessao_id: id, email, paga: true })
   }
+  avisosCompra: Array<{ sessao_id: string; link: string; apos: Date; avisado_em: Date | null }> = []
+  async agendarAvisoCompra(id: string, link: string, apos: Date) {
+    if (!this.avisosCompra.some((a) => a.sessao_id === id)) this.avisosCompra.push({ sessao_id: id, link, apos, avisado_em: null })
+  }
+  async avisosCompraVencidos(agora: Date) {
+    return this.avisosCompra.filter((a) => !a.avisado_em && a.apos <= agora)
+      .map((a) => ({ sessao_id: a.sessao_id, link: a.link, email: this.sessoes.find((x) => x.sessao_id === a.sessao_id)?.email ?? '' }))
+      .filter((a) => a.email)
+  }
+  async marcarAvisoCompra(id: string, quando: Date) {
+    const a = this.avisosCompra.find((x) => x.sessao_id === id)
+    if (a) a.avisado_em = quando
+  }
   consentimentos: Array<{ email: string; cliente_id: string | null; versao_termos: string; origem: string; aceito_em: Date }> = []
   async registrarConsentimento(email: string, versao: string, origem: 'checkout', quando: Date) {
     this.consentimentos.push({ email, cliente_id: null, versao_termos: versao, origem, aceito_em: quando })

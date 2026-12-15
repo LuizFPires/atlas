@@ -16,32 +16,12 @@ const escolherCidade = async (digitar: string, opcao: string) => {
   await userEvent.click(await screen.findByRole('option', { name: opcao }))
 }
 
-test('tem as 5 perguntas, cada uma com microfone', () => {
+test('tem as 5 perguntas, sem microfone (Luiz, 15/12/2026: cadastro curto, tela limpa)', () => {
   montar()
   for (const r of [/Como o Atlas vai te chamar/, /nome da sua empresa/, /O que a sua empresa faz/, /De qual cidade/, /Qual o seu e-mail/]) expect(screen.getByLabelText(r)).toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: 'Falar' })).toHaveLength(5)
-})
-
-test('a transcrição é editável: o texto falado cai no campo e dá para mudar', async () => {
-  const w = window as unknown as { webkitSpeechRecognition: unknown }
-  let inst: { onresult: (e: unknown) => void; onend: () => void } | undefined
-  w.webkitSpeechRecognition = class {
-    lang = ''; continuous = false; interimResults = false
-    onresult: ((e: unknown) => void) | null = null
-    onend: (() => void) | null = null
-    onerror = null
-    constructor() { inst = this as never }
-    start() {}
-    stop() { this.onend?.() }
-  }
-  montar()
-  await userEvent.click(screen.getAllByRole('button', { name: 'Falar' })[2])
-  const falado = { isFinal: true, 0: { transcript: 'barbearia de bairro' } }
-  inst!.onresult({ resultIndex: 0, results: [falado] })
-  const campo = await screen.findByDisplayValue('barbearia de bairro')
-  await userEvent.type(campo, ' e produtos')
-  expect(campo).toHaveValue('barbearia de bairro e produtos')
-  delete (w as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
+  expect(screen.queryAllByRole('button', { name: 'Falar' })).toHaveLength(0)
+  expect(screen.queryByText(/tudo pode ser falado/i)).not.toBeInTheDocument()
+  expect(screen.queryByText(/não escuta a sua voz/i)).not.toBeInTheDocument()
 })
 
 test('valida antes de enviar e mostra a tela de e-mail depois de enviar', async () => {
@@ -147,7 +127,7 @@ describe('cadastro em inglês (M31)', () => {
   test('4 perguntas (sem cidade do Brasil), compra em dólar e nenhum texto em português', () => {
     const { container } = montarEn()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome to Atlas! Just 4 quick answers.')
-    expect(screen.getAllByRole('button', { name: 'Speak' })).toHaveLength(4)
+    expect(screen.queryAllByRole('button', { name: 'Speak' })).toHaveLength(0)
     expect(screen.getByText('Atlas subscription')).toBeInTheDocument()
     expect((container.textContent ?? '').replace(/SBL Engenharia Tecnologia e Participações LTDA/g, '')).not.toMatch(/[ãõçáéíóúâêô]|R\$/)
   })

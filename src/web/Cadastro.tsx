@@ -17,7 +17,6 @@ const TX = {
     uf: 'Não consegui achar o estado. Escolha a sua cidade na lista que aparece embaixo do campo, que o estado vem junto.', email: 'Confira o e-mail: ele precisa ter um @ e um final, como .com.br.',
     endereco: 'atlas-ia.app.br/comecar', falta: 'Falta pouco', semProva: 'Para abrir o cadastro, volte pelo botão da página de pagamento: é ele que mostra ao Atlas que a compra é sua.',
     titulo: 'Bem-vindo ao Atlas! Só faltam 5 respostas.', lead: 'Com elas o Atlas te chama pelo nome, já entende o seu negócio e manda o seu acesso por e-mail.',
-    dicaB: 'No Atlas, tudo pode ser falado.', dica: 'Aperte o microfone e responda como se estivesse conversando com um amigo na mesa de um restaurante. O Atlas escreve por você.',
     suaCompra: 'Sua compra', implantacao: 'Assinatura do Atlas', valorImpl: 'Paga', mensal: 'Renova sozinha no cartão; você cancela quando quiser', valorMensal: '', recibo: 'Recibo enviado para o seu e-mail',
     pronto: (n: string) => `Pronto, ${n}! Olhe o seu e-mail.`, mandamos: 'Mandamos o seu acesso para', daCompra: 'o e-mail da sua compra', mandamos2: ', o e-mail que você usou para pagar. Ele chega em até 1 minuto. Abra no computador onde você vai construir.',
     diferente: 'O e-mail que você digitou é diferente do da compra, então o acesso foi para o da compra.', caraLead: 'Agora falta pouco para o seu app ficar com a sua cara: nome, logo e duas cores.', cara: 'Deixar o app com a minha cara',
@@ -30,7 +29,6 @@ const TX = {
     nome: 'Tell us what Atlas should call you.', faz: 'Tell us, in your own words, what your business does.', cidade: '', uf: '', email: 'Check the email: it needs an @ and an ending, like .com.',
     endereco: 'use-atlas-ai.com/start', falta: 'Almost there', semProva: 'To open sign-up, come back through the button on the payment page: that’s how Atlas knows the purchase is yours.',
     titulo: 'Welcome to Atlas! Just 4 quick answers.', lead: 'With them Atlas calls you by name, already understands your business and emails you your access.',
-    dicaB: 'In Atlas, everything can be spoken.', dica: 'Tap the microphone and answer like you’re chatting with a friend over dinner. Atlas writes it down for you.',
     suaCompra: 'Your purchase', implantacao: 'Atlas subscription', valorImpl: 'Paid', mensal: 'Renews on its own by card; cancel anytime', valorMensal: '', recibo: 'Receipt sent to your email',
     pronto: (n: string) => `Done, ${n}! Check your email.`, mandamos: 'We sent your access to', daCompra: 'your purchase email', mandamos2: ', the email you paid with. It arrives within 1 minute. Open it on the computer where you’ll build.',
     diferente: 'The email you typed is different from the purchase one, so the access went to the purchase email.', caraLead: 'Almost done making the app yours: name, logo and two colors.', cara: 'Make the app mine',
@@ -114,10 +112,6 @@ export function Cadastro({ onEnviar, onCorrigir, temProva = sessionIdDaUrl() !==
           {!temProva && <p role="alert" className="v-erro">{T.semProva}</p>}
           <h1>{T.titulo}</h1>
           <p className="c-lead">{T.lead}</p>
-          <div className="c-dica">
-            <span className="c-dica-mic"><Icone nome="microfone" tamanho={20} /></span>
-            <span><b>{T.dicaB}</b> {T.dica}</span>
-          </div>
           <div className="c-compra">
             <span className="v-mono" style={{ color: 'var(--mute2)', fontSize: 12, fontWeight: 500 }}>{T.suaCompra}</span>
             <div className="c-linha"><span>{T.implantacao}</span><b>{T.valorImpl}</b></div>
@@ -141,7 +135,7 @@ export function Cadastro({ onEnviar, onCorrigir, temProva = sessionIdDaUrl() !==
             {onCorrigir && !corrigindo && <button type="button" className="p-link" onClick={() => { setCorrigindo(true); setErroCorrigir('') }}>{en ? 'Is the email wrong? Fix it' : 'O e-mail está errado? Corrigir'}</button>}
             {onCorrigir && corrigindo && (
               <form className="p-confirma p-confirma--ok" onSubmit={corrigir} noValidate>
-                <CampoFalado en={en} rotulo={en ? 'What’s the right email?' : 'Qual é o e-mail certo?'} type="email" autoComplete="email" valor={novoEmail} onChange={setNovoEmail} placeholder={T.pEmail} juntar={juntarFalaEmail} ajuda={en ? 'For safety, this only works in the first hour after the purchase. The old email gets a notice.' : 'Por segurança, isso só funciona na primeira hora depois da compra. O e-mail antigo recebe um aviso.'} />
+                <CampoFalado falar={false} en={en} rotulo={en ? 'What’s the right email?' : 'Qual é o e-mail certo?'} type="email" autoComplete="email" valor={novoEmail} onChange={setNovoEmail} placeholder={T.pEmail} juntar={juntarFalaEmail} ajuda={en ? 'For safety, this only works in the first hour after the purchase. The old email gets a notice.' : 'Por segurança, isso só funciona na primeira hora depois da compra. O e-mail antigo recebe um aviso.'} />
                 {erroCorrigir && <p role="alert" className="v-erro">{erroCorrigir}</p>}
                 <button type="submit" className="v-acao" disabled={enviando} data-tema={tema}>{enviando ? T.enviando : en ? 'Fix it and send again' : 'Corrigir e mandar de novo'}</button>
                 <button type="button" className="p-link" onClick={() => setCorrigindo(false)}>{en ? 'Leave it as it is' : 'Deixar como está'}</button>
@@ -158,15 +152,17 @@ export function Cadastro({ onEnviar, onCorrigir, temProva = sessionIdDaUrl() !==
           </div>
         ) : (
           <form className="c-form" onSubmit={enviar} noValidate>
-            <CampoFalado en={en} rotulo={T.rNome} valor={d.nome} onChange={mudar('nome')} placeholder={T.pNome} autoComplete="given-name" />
-            <CampoFalado en={en} rotulo={T.rEmpresa} obs={T.oEmpresa} valor={d.empresa} onChange={mudar('empresa')} placeholder={T.pEmpresa} autoComplete="organization" />
-            <CampoFalado en={en} rotulo={T.rFaz} obs={T.oFaz} valor={d.faz} onChange={mudar('faz')} placeholder={T.pFaz} />
+            <CampoFalado falar={false} en={en} rotulo={T.rNome} valor={d.nome} onChange={mudar('nome')} placeholder={T.pNome} autoComplete="given-name" />
+            <CampoFalado falar={false} en={en} rotulo={T.rEmpresa} obs={T.oEmpresa} valor={d.empresa} onChange={mudar('empresa')} placeholder={T.pEmpresa} autoComplete="organization" />
+            <CampoFalado falar={false} en={en} rotulo={T.rFaz} obs={T.oFaz} valor={d.faz} onChange={mudar('faz')} placeholder={T.pFaz} />
             {!en && <CampoCidade
+              falar={false}
               valor={d.cidade} uf={d.uf}
               onDigitar={(t) => setD((x) => ({ ...x, cidade: t, uf: '' }))}
               onEscolher={(cidade, uf) => setD((x) => ({ ...x, cidade, uf }))}
             />}
             <CampoFalado
+              falar={false}
               en={en}
               rotulo={T.rEmail} obs={T.oEmail}
               type="email"
