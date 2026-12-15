@@ -194,6 +194,15 @@ test('Claude saiu da conta: cartão próprio, sem "Resolver agora"; já entrou, 
   }
 })
 
+// TALKIN (15/12/2026): a vez veio, mas o computador ainda está trazendo do GitHub o que a nuvem fez. Não pode dizer "a nuvem está trabalhando".
+test('trazendo do GitHub o que a nuvem fez: diz isso, que a obra espera para não refazer nada, e dá o Chamar o Claude', () => {
+  const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'x', codigo: 'main-atrasada' } }, 'andando', AGORA)
+  expect(m.rotulo).toBe('TRAZENDO O QUE A NUVEM FEZ · NÃO É ERRO')
+  expect(m.titulo).toBe('O Atlas está trazendo do GitHub o que a nuvem já fez.')
+  expect(m.texto).toBe('A obra só continua neste computador depois que isso chegar, para não refazer nada. Ele tenta de novo a cada minuto. Se passar de 10 minutos, toque em Chamar o Claude.')
+  expect(m.nivel).toBe('esperando')
+})
+
 // Luiz, 11/12/2026 08h45: a nuvem terminando um passo não é erro; a obra volta sozinha para o computador.
 test('obra esperando a nuvem entregar: diz o que acontece e que não precisa fazer nada', () => {
   const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'x', codigo: 'obra-na-nuvem' } }, 'andando', AGORA)

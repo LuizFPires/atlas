@@ -76,6 +76,10 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
   if (v && v.fala && RE_VERCEL_TIME.test(v.fala)) {
     return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ · 1 TOQUE', titulo: 'A Vercel não publicou sozinha a versão nova do seu sistema.', texto: 'A Vercel só publica sozinha o que vem de quem é do time dela, e o Atlas não é. Isso não é erro da obra e você não precisa mexer em nada na Vercel. Toque em “Publicar agora”: o Atlas publica direto, e a obra segue sozinha.', fala: v.fala, acoes: ['publicar', 'ajuda', 'diario'] }
   }
+  // TALKIN (15/12/2026): a vez veio, mas a main deste computador ainda não chegou à do GitHub (vez.cjs). A obra espera para não refazer.
+  if (v && v.codigo === 'main-atrasada') {
+    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'TRAZENDO O QUE A NUVEM FEZ · NÃO É ERRO', titulo: 'O Atlas está trazendo do GitHub o que a nuvem já fez.', texto: 'A obra só continua neste computador depois que isso chegar, para não refazer nada. Ele tenta de novo a cada minuto. Se passar de 10 minutos, toque em Chamar o Claude.', acoes: ['diario'] }
+  }
   // Luiz, 11/12/2026 08h45: a nuvem terminando um passo não é erro; a obra volta sozinha para o computador.
   if (v && v.codigo === 'obra-na-nuvem') {
     return { nivel: 'esperando', selo: 'Esperando', rotulo: 'A NUVEM ESTÁ ENTREGANDO · NÃO É ERRO', titulo: 'A nuvem do seu GitHub está terminando um passo desta obra.', texto: 'Assim que ela entregar (no máximo 10 minutos), a obra continua no computador sozinha. Você não precisa fazer nada.', acoes: ['diario'] }

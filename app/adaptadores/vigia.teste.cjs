@@ -510,3 +510,17 @@ test('obra esperando a vez da nuvem: sem a vez espera sem gastar tentativa; a ve
   assert.equal(m.religadas.length, 1)
   assert.deepEqual(pedidos, ['obra', 'obra'])
 })
+
+test('TALKIN (15/12/2026): a vez não veio porque a main daqui ficou para trás: diz que está TRAZENDO do GitHub, não que a nuvem está trabalhando', async () => {
+  const m = montar()
+  const c = m.construcao
+  c.linha.esperandoVez = () => true
+  c.linha.garantirVez = async () => ({ pega: false, com: 'computador', trazendo: true, motivo: 'main-atrasada' })
+  m.parou('erro')
+  await m.vigia.rodada()
+  assert.equal(m.religadas.length, 0)
+  const e = m.vigia.estado('obra')
+  assert.equal(e.codigo, 'main-atrasada')
+  assert.match(e.motivo, /trazendo do GitHub o que a nuvem já fez/)
+  assert.doesNotMatch(e.motivo, /terminando um passo/)
+})
