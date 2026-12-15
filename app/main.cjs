@@ -235,7 +235,17 @@ const testarIdeia = require('./adaptadores/testar-ideia.cjs').criarTestarIdeia({
   aoPronto: (pasta, _n, rel) => { const g = rel && rel.geral; void avisoCelular.noIdioma('O teste da ideia ficou pronto', g ? `${g.pctUsaria}% dos agentes de IA usariam.` : '').then((t) => avisoCelular.avisar(t.titulo, `${String(nomeDaObra(pasta)).slice(0, 60)}: ${t.texto ? `${t.texto} ` : ''}${t.idioma === 'en' ? 'Tap to see the report.' : 'Toque para ver o relatório.'}`)) },
 })
 const estilo = criarEstilo({ raiz: obras.raiz(), disparo: disparoLeve })
-const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
+// Logomarca do cliente nas telas (14/12/2026): reduzida para no máximo 160 px de altura (o documento do protótipo fica leve).
+// Imagem que o Electron não abre: segue a original (o protótipo só a usa se couber).
+const reduzirLogo = (dados) => {
+  try {
+    const img = require('electron').nativeImage.createFromBuffer(dados)
+    if (img.isEmpty()) return null
+    const { height } = img.getSize()
+    return { dados: (height > 160 ? img.resize({ height: 160, quality: 'best' }) : img).toPNG(), tipo: 'png' }
+  } catch { return null }
+}
+const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, reduzirImagem: reduzirLogo, arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
 // Protótipo que parou no meio (sem internet, computador desligado; pedido do Luiz, 23/11/2026): ao abrir o Atlas e a cada 2 min,
 // continua sozinho de onde parou (as telas prontas ficam salvas). Ainda sem internet: tenta de novo na próxima volta.
 const retomarPrototipos = () => { void prototipo.retomarPendentes().catch(() => {}) }

@@ -23,7 +23,7 @@ export interface ArquivoGuardado {
 
 export interface PonteArquivos {
   /** M33: grava em estilo/referencias da obra uma foto que veio do celular (data URL jpeg/png/webp, até 2 MB). Nunca sobrescreve. */
-  guardarImagem?(pasta: string, nome: string, dataUrl: string, destino?: 'posobra/prints'): Promise<ArquivoGuardado>
+  guardarImagem?(pasta: string, nome: string, dataUrl: string, destino?: 'posobra/prints' | 'estilo/identidade'): Promise<ArquivoGuardado>
   /** Arquivo que a obra pediu numa parada, mandado pelo celular e já destrancado (04/12/2026). Vai para arquivos-do-cliente. */
   guardarDocumento?(pasta: string, nome: string, base64: string): Promise<ArquivoGuardado>
   /** Abre o "Escolher arquivo" do computador, já filtrado pelo tipo. Devolve null se o cliente desistir. */

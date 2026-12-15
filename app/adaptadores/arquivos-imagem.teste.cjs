@@ -42,3 +42,10 @@ test('foto do celular para o pedido de mudança: guarda em posobra/prints; desti
   await assert.rejects(a.guardarImagem('barbearia', 'x', JPG, '../fora'), /destino-invalido/)
   await assert.rejects(a.guardarImagem('barbearia', 'x', JPG, 'marca'), /destino-invalido/)
 })
+
+// 14/12/2026: a marca mandada pelo celular vai para estilo/identidade (onde o design system da obra lê).
+test('a marca do celular pode ir para estilo/identidade', async () => {
+  const { a, raiz } = montar()
+  const r = await a.guardarImagem('barbearia', 'celular-1', JPG, 'estilo/identidade')
+  assert.equal(r.caminho, path.join(raiz, 'barbearia', 'estilo', 'identidade', 'celular-1.jpg'))
+})
