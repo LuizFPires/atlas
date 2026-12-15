@@ -151,3 +151,19 @@ test('guardar sem servidor: não guarda (não dá para saber se a nuvem está tr
   await v.guardar(['agenda'])
   assert.deepEqual(guardados, [])
 })
+
+test('TALKIN (15/12/2026): a main daqui ficou para trás da nuvem e não deu para trazer: NÃO libera a linha (ela refaria o que a nuvem já fez)', async () => {
+  let atrasada = true
+  const estado = { trazer: async () => ({ ok: true }), guardar: async () => {}, puxar: async () => (atrasada ? { ok: false, andou: false, motivo: 'mexido', atrasada: true } : { ok: true, andou: true }) }
+  const v = criarVez(base({ buscar: servidorFalso({ pegar: { pega: true, com: 'computador', devolver: false } }).buscar, estado }))
+  const r = await v.pedir('agenda')
+  assert.equal(r.pega, false)
+  assert.equal(r.motivo, 'main-atrasada')
+  assert.equal(v.podeLigar('agenda'), false)
+  atrasada = false
+  await v.pedir('agenda')
+  assert.equal(v.podeLigar('agenda'), true)
+  // Outro ramo sem atraso (a linha parou no meio de um andar e a nuvem não andou): libera como sempre.
+  estado.puxar = async () => ({ ok: false, andou: false, motivo: 'outro-ramo', atrasada: false })
+  assert.equal((await v.pedir('agenda')).pega, true)
+})
