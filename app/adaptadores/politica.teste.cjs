@@ -140,3 +140,15 @@ test('o arquivo da nuvem que o próprio Atlas grava não é sinal; o mesmo nome 
   assert.ok(sinaisNoCodigo(obra({ [CAMINHO]: yml + '\n      - run: npx -y @anthropic-ai/claude-code -p "construa o sistema do cliente"\n' }).cwd).length > 0, 'mexido = conta')
   assert.ok(sinaisNoCodigo(obra({ '.github/workflows/outro.yml': yml }).cwd).length > 0, 'outro nome = conta')
 })
+
+// Luiz (14/12/2026, TALKIN): a obra que ligou a nuvem antes de 12/12 tem o arquivo da nuvem da versão antiga (o Atlas mudou o
+// arquivo no M150). A camada 4 só reconhecia a versão de hoje e bloqueou a obra ao "Continuar". Toda versão que o Atlas já gravou vale.
+test('o arquivo da nuvem de versões antigas do Atlas também não é sinal; mexido continua sendo', () => {
+  const { CAMINHO } = require('./nuvem-workflow.cjs')
+  for (const v of ['10e7c62', '97acd31']) {
+    const yml = fs.readFileSync(path.join(__dirname, 'fixtures', `atlas-nuvem-${v}.yml`), 'utf8')
+    assert.deepEqual(sinaisNoCodigo(obra({ [CAMINHO]: yml }).cwd), [], v)
+    assert.deepEqual(sinaisNoCodigo(obra({ [CAMINHO]: yml.replace(/\n/g, '\r\n') }).cwd), [], `${v} no Windows`)
+    assert.ok(sinaisNoCodigo(obra({ [CAMINHO]: yml.replace('npm install -g @anthropic-ai/claude-code', 'npx -y @anthropic-ai/claude-code -p "construa"') }).cwd).length > 0, `${v} mexido`)
+  }
+})
