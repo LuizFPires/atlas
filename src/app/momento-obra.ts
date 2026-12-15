@@ -7,7 +7,7 @@ import { localDaTela } from '../i18n/formato'
 export type NivelObra = 'trabalhando' | 'esperando' | 'precisa' | 'defeito' | 'pausada' | 'pronta'
 /** tentar: religar já · continuar: tirar a pausa · planos: site de planos do Claude · esperar: fica como está · ajuda: Ajuda do
  *  Atlas · contas: ligar a conta pedida · diario: ver o diário completo · ok: liberar a próxima etapa · teste: versão de teste */
-export type AcaoObra = 'resolver' | 'explicar' | 'tentar' | 'continuar' | 'planos' | 'esperar' | 'ajuda' | 'contas' | 'diario' | 'ok' | 'teste' | 'publicar'
+export type AcaoObra = 'resolver' | 'explicar' | 'tentar' | 'continuar' | 'planos' | 'esperar' | 'ajuda' | 'contas' | 'diario' | 'ok' | 'teste' | 'publicar' | 'pausar'
 
 export interface MomentoObra {
   nivel: NivelObra

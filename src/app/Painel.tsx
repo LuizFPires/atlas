@@ -270,6 +270,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       case 'ok': return agir(() => painel.aprovarEtapa(obra.pasta))
       case 'teste': return agir(() => painel.abrirTeste(obra.pasta))
       case 'publicar': return (onPublicarAgora ?? onPublicar)?.()
+      case 'pausar': return agir(() => painel.pausar(obra.pasta))
     }
   }
   const revAgir = async (f: () => Promise<unknown>) => {
@@ -393,7 +394,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           </section>
         )}
         {momento && momento.nivel !== 'pronta' && (
-          <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar) }} recentes={[]} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} semAcoes={momento.nivel === 'trabalhando'} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
+          <FaixaDoMomento m={momento} fazer={fazer} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar), pausar: sit === 'andando' || sit === 'espera-ok' }} recentes={[]} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)) } : undefined} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
         )}
         {/* Luiz, 11/12/2026 14h24: o monitor ao vivo (o mesmo do celular) com a obra trabalhando. */}
         {momento?.nivel === 'trabalhando' && <MonitorAoVivo painel={painel} pasta={obra.pasta} />}
@@ -438,7 +439,6 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           )}
         </div>
         <div className="at-pn__discreto">
-          {(sit === 'andando' || sit === 'espera-ok') && <button type="button" onClick={() => agir(() => painel.pausar(obra.pasta))}>Pausar obra</button>}
           {onLigarContas && !concluida && <button type="button" onClick={onLigarContas}>Contas ligadas</button>}
         </div>
       <section className="at-pn__modo at-pn__modo--a" aria-label="Modo da obra">
@@ -503,10 +503,10 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
 /** Luiz, 09/12/2026 (opção C): o que vai para o Claude ao tocar em "Resolver agora" / "Me explica". */
 export const PEDIDO_RESOLVER = 'Ache a causa deste problema e resolva.'
 export const PEDIDO_EXPLICAR = 'Me explica o que aconteceu, de um jeito simples.'
-const NOME_ACAO: Record<AcaoObra, string> = { resolver: 'Resolver agora', explicar: 'Me explica', tentar: 'Tentar agora', continuar: 'Continuar obra', planos: 'Ver planos do Claude', esperar: 'Esperar, volta sozinha', ajuda: 'Chamar o Claude', contas: 'Ligar a conta', diario: 'Ver o diário completo', ok: 'Pode seguir', teste: 'Ver versão de teste', publicar: 'Publicar agora ↑' }
+const NOME_ACAO: Record<AcaoObra, string> = { resolver: 'Resolver agora', explicar: 'Me explica', tentar: 'Tentar agora', continuar: 'Continuar obra', pausar: 'Pausar obra', planos: 'Ver planos do Claude', esperar: 'Esperar, volta sozinha', ajuda: 'Chamar o Claude', contas: 'Ligar a conta', diario: 'Ver o diário completo', ok: 'Pode seguir', teste: 'Ver versão de teste', publicar: 'Publicar agora ↑' }
 
 /** M41: a faixa do momento. Sempre uma frase do que está acontecendo e pelo menos uma ação (a obra nunca fica no escuro). */
-function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = false, enviarArquivo }: { m: MomentoObra; fazer: (a: AcaoObra) => void; pode: { planos: boolean; ajuda: boolean; contas: boolean; publicar?: boolean }; recentes?: LinhaDiario[]; escolher?: (rotulo: string) => void; semAcoes?: boolean; enviarArquivo?: () => Promise<string | null> }) {
+function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = false, enviarArquivo }: { m: MomentoObra; fazer: (a: AcaoObra) => void; pode: { planos: boolean; ajuda: boolean; contas: boolean; publicar?: boolean; /** Luiz, 15/12/2026: obra andando = dá para pausar daqui. */ pausar?: boolean }; recentes?: LinhaDiario[]; escolher?: (rotulo: string) => void; semAcoes?: boolean; enviarArquivo?: () => Promise<string | null> }) {
   const [recebidos, setRecebidos] = useState<string[]>([])
   const [erroArquivo, setErroArquivo] = useState('')
   const pegarArquivo = async () => {
@@ -539,14 +539,16 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
   }
   // Luiz, 09/12/2026 (opção C): parada vista pelo Claude: "Resolver agora" primeiro, "Me explica" depois, e o resto (sem repetir).
   const base: AcaoObra[] = m.claude && pode.ajuda ? ['resolver', 'explicar', ...m.acoes.filter((a) => a !== 'ajuda' && a !== 'publicar')] : m.acoes
-  const acoes = [...base, ...(base.includes('diario') ? [] : ['diario' as AcaoObra])].filter((a) => (a === 'planos' ? pode.planos : a === 'ajuda' ? pode.ajuda : a === 'contas' ? pode.contas : a === 'publicar' ? !!pode.publicar : true))
+  // Luiz, 15/12/2026 (protótipo aprovado às 08h13): o Pausar obra mora no cartão, logo antes do diário.
+  const acoes = [...base.filter((a) => a !== 'diario'), ...(pode.pausar ? ['pausar' as AcaoObra] : []), 'diario' as AcaoObra].filter((a) => (a === 'planos' ? pode.planos : a === 'ajuda' ? pode.ajuda : a === 'contas' ? pode.contas : a === 'publicar' ? !!pode.publicar : true))
   const nome = (a: AcaoObra) => (a === 'contas' && m.conta ? `Ligar o ${m.conta}` : a === 'ajuda' && m.nivel === 'defeito' ? 'Corrigir com a Ajuda do Atlas' : NOME_ACAO[a])
   // M50 (PalcoObra): sem opções nem conferências, a faixa é UMA linha — a frase à esquerda e os botões à direita.
   const compacta = !(m.opcoes && escolher) && !m.checagens && !m.fala
   const botoes = !semAcoes && acoes.length > 0 && (
     <div className="at-pn__faixa-acoes">
-      {acoes.map((a, i) => <Botao key={a} variante={i === 0 && a !== 'diario' && a !== 'esperar' ? undefined : 'secundario'} className="at-pn__btn" onClick={() => fazer(a)}>{nome(a)}</Botao>)}
+      {acoes.map((a, i) => <Botao key={a} variante={i === 0 && a !== 'diario' && a !== 'esperar' && a !== 'pausar' ? undefined : 'secundario'} className="at-pn__btn" onClick={() => fazer(a)}>{nome(a)}</Botao>)}
       {m.claude && pode.ajuda && <Botao variante="secundario" className="at-pn__btn" onClick={() => setAdiado(chave)}>Depois</Botao>}
+      {acoes.includes('pausar') && m.nivel === 'trabalhando' && <span className="at-pn__faixa-nota">Nada se perde: quando você toca em Continuar obra, ela segue de onde parou.</span>}
     </div>
   )
   return (
