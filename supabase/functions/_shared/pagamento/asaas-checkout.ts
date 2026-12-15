@@ -7,7 +7,7 @@ import { documentoBR } from '../documento.ts'
 import { limparCodigo } from '../representantes.ts'
 import { ErroRegra } from '../tipos.ts'
 import type { FormaAsaas } from './asaas-api.ts'
-import { type DepsAsaas, montarReferencia, urlDaCompra } from './asaas-webhook.ts'
+import { type DepsAsaas, lerReferencia, montarReferencia, urlDaCompra } from './asaas-webhook.ts'
 import { cicloDe, MAX_PARCELAS, planoDe, planoParcelado, valorDoPlano } from './config.ts'
 
 export type FormaPagamentoBR = 'pix' | 'boleto' | 'cartao'
@@ -47,7 +47,10 @@ function urlSucesso(base: string | null | undefined, ref: string): string {
   return u
 }
 
-export async function criarCheckoutAsaas(d: DepsAsaas, p: PedidoAsaas): Promise<{ url: string }> {
+/** No Pix, o QR Code para o site mostrar; `ref` é a prova da compra (a mesma do endereço de volta). */
+export interface PixNoSite { imagem: string; copia: string; ref: string; valor: number }
+
+export async function criarCheckoutAsaas(d: DepsAsaas, p: PedidoAsaas): Promise<{ url: string; pix?: PixNoSite }> {
   // 1) Tudo o que depende só do pedido é conferido ANTES de falar com o Asaas: pedido ruim não cria nada lá.
   const plano = planoDe(p.plano)
   const ciclo = cicloDe(p.ciclo)
@@ -89,5 +92,18 @@ export async function criarCheckoutAsaas(d: DepsAsaas, p: PedidoAsaas): Promise<
   }
   const sub = await api.criarAssinatura({ customer: cliente.id, billingType: FORMAS[forma], value: total, cycle: ciclo === 'anual' ? 'YEARLY' : 'MONTHLY', nextDueDate: hoje, description: descricao, externalReference: ref, callback })
   const [primeira] = await api.cobrancasDaAssinatura(sub.id)
-  return { url: linkDoAsaas(primeira?.invoiceUrl ?? null) }
+  const url = linkDoAsaas(primeira?.invoiceUrl ?? null)
+  // Luiz (15/12/2026, protótipo aprovado): no Pix, o QR Code aparece no próprio site do Atlas. Sem QR (ex.: conta sem chave Pix),
+  // segue pela página do Asaas: a compra nunca quebra por isso.
+  if (forma === 'pix' && primeira) {
+    try { const q = await api.pixDaCobranca(primeira.id); return { url, pix: { imagem: q.imagem, copia: q.copia, ref, valor: total } } } catch { /* reserva: página do Asaas */ }
+  }
+  return { url }
+}
+
+/** A tela do Pix pergunta se ele já caiu. Só responde sim/não, e só para a prova certa (nada de dado de cliente). */
+export async function situacaoDaCompra(d: DepsAsaas, contaId: string, ref: unknown): Promise<{ paga: boolean }> {
+  if (typeof ref !== 'string' || !lerReferencia(ref)) return { paga: false }
+  const s = await d.store.sessaoPorId(ref)
+  return { paga: !!s && s.conta_gateway_id === contaId && s.paga === true }
 }

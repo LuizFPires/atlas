@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { montarPagamentoConfirmado } from '../functions/_shared/emails-avisos.ts'
 import { cadastrar, type BoasVindas, type DepsCadastro } from '../functions/_shared/cadastro.ts'
-import { criarCheckoutAsaas } from '../functions/_shared/pagamento/asaas-checkout.ts'
+import { criarCheckoutAsaas, situacaoDaCompra } from '../functions/_shared/pagamento/asaas-checkout.ts'
 import { processarWebhookAsaas } from '../functions/_shared/pagamento/asaas-webhook.ts'
 import { sessionIdDaUrl } from '../../src/web/cadastro-api.ts'
 import { CONTA_ASAAS, montarAsaas, TOKEN_ASAAS } from './helpers-pagamento.ts'
@@ -90,6 +90,40 @@ describe('Asaas de ponta a ponta: do site ao e-mail de acesso', () => {
       expect(m.texto + m.html).not.toMatch(/atendente|suporte humano|fale com a gente|WhatsApp/i)
       // Endereço que não é https seguro: sem botão (nunca um link estranho num e-mail nosso).
       expect(montarPagamentoConfirmado({ link: 'javascript:alert(1)' }).html).not.toContain('javascript:')
+    })
+  })
+
+  // Luiz (15/12/2026 13h33): a página de fatura do Asaas "parece golpe". Protótipo aprovado às 13h42: no Pix, o QR Code aparece no
+  // próprio site do Atlas, e a tela segue sozinha quando o Pix cai.
+  describe('Pix no próprio site', () => {
+    const QR = { encodedImage: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk', payload: '00020126580014br.gov.bcb.pix0136abc5204000053039865406197.005802BR', expirationDate: '2026-12-16 23:59:59' }
+    it('no Pix mensal, devolve o QR Code, o copia e cola e a prova da compra (e o endereço do Asaas de reserva)', async () => {
+      const m = montarAsaas()
+      m.respAsaas.fn = (url) => (/\/payments\/pay_a1\/pixQrCode$/.test(url) ? { status: 200, corpo: QR } : null)
+      const r = await criarCheckoutAsaas(m.deps, { ...compra, plano: 'start', ciclo: 'mensal', forma: 'pix' } as never)
+      expect(r.url).toMatch(/^https:\/\//)
+      expect(r.pix).toEqual({ imagem: QR.encodedImage, copia: QR.payload, ref: expect.stringMatching(/^atlas1:start:mensal:1:-:/), valor: 197 })
+      expect(sessionIdDaUrl(`?session_id=${encodeURIComponent(r.pix!.ref)}`)).toBe(r.pix!.ref)
+    })
+    it('sem QR Code (ex.: conta sem chave Pix) segue pela página do Asaas, sem quebrar a compra', async () => {
+      const m = montarAsaas()
+      m.respAsaas.fn = (url) => (/pixQrCode$/.test(url) ? { status: 400, corpo: { errors: [{ description: 'Chave Pix não encontrada' }] } } : null)
+      const r = await criarCheckoutAsaas(m.deps, { ...compra, plano: 'start', ciclo: 'mensal', forma: 'pix' } as never)
+      expect(r.url).toMatch(/^https:\/\//)
+      expect(r.pix).toBeUndefined()
+    })
+    it('boleto e cartão não pedem QR Code', async () => {
+      const m = montarAsaas()
+      const r = await criarCheckoutAsaas(m.deps, { ...compra, plano: 'start', ciclo: 'mensal', forma: 'boleto' } as never)
+      expect(r.pix).toBeUndefined()
+      expect(m.chamadasAsaas.some((c) => /pixQrCode/.test(c.url))).toBe(false)
+    })
+    it('situação da compra: a tela pergunta se o Pix caiu; prova inventada responde só "não pago"', async () => {
+      const c = await comprar({ plano: 'start', ciclo: 'mensal', forma: 'pix' }, { subscription: 'sub_a2', billingType: 'PIX', value: 197 })
+      expect(await situacaoDaCompra(c.m.deps, CONTA_ASAAS, c.prova)).toEqual({ paga: false })
+      await c.pagar()
+      expect(await situacaoDaCompra(c.m.deps, CONTA_ASAAS, c.prova)).toEqual({ paga: true })
+      for (const ruim of ['', 'atlas1:start:mensal:1:-:chute', 'cs_test_123456789', null, 42]) expect(await situacaoDaCompra(c.m.deps, CONTA_ASAAS, ruim)).toEqual({ paga: false })
     })
   })
 })

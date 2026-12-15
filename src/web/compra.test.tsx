@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { medicaoAnonima } from './medicao'
 import { ModalCompra } from './ModalCompra'
-import { iniciarCompra } from './compra'
+import { iniciarCompra, pixPago } from './compra'
 
 const cfg = { api: 'https://api.atlas.test/functions/v1', contaId: 'conta-1' }
 const resp = (status: number, corpo: unknown) => Promise.resolve(new Response(JSON.stringify(corpo), { status }))
@@ -65,7 +65,7 @@ describe('conferir o e-mail antes de pagar', () => {
     const f = vi.fn(() => resp(200, { url: 'https://checkout.stripe.com/c/pay/cs_9' }))
     vi.stubGlobal('fetch', f)
     vi.stubEnv('VITE_API_URL', 'https://api.atlas.test/functions/v1'); vi.stubEnv('VITE_CONTA_ID', 'conta-1')
-    render(<ModalCompra aberto plano="team" ciclo="mensal" onFechar={() => {}} abrirPagamento={abrir} />)
+    render(<ModalCompra aberto plano="team" ciclo="mensal" onFechar={() => {}} abrirPagamento={abrir} formasReal={false} />)
     await preencher('ana@loja.com')
     await userEvent.click(screen.getByRole('button', { name: /Ir para o pagamento/ }))
     const caixa = await screen.findByRole('alertdialog', { name: 'Confira o seu e-mail' })
@@ -216,3 +216,56 @@ describe('planos (28/11/2026)', () => {
     expect(screen.getByText(/US\$ 197 a month/)).toBeInTheDocument()
   })
 })
+
+// Luiz (15/12/2026 13h33, protótipo aprovado às 13h42): o formulário cabe na tela e, no Pix, o QR Code aparece no próprio site.
+describe('Pix no próprio site', () => {
+  const PIX = { imagem: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB', copia: '00020126580014br.gov.bcb.pix0136abc5204000053039865406197.005802BR', ref: 'atlas1:start:mensal:1:-:abcdefghijklmnopqrstuvwx', valor: 197 }
+  test('o checkout devolve o Pix; coisa estranha no lugar do Pix é ignorada (fica só o endereço)', async () => {
+    const ok = vi.fn(() => resp(200, { url: 'https://www.asaas.com/i/1', pix: PIX }))
+    expect(await iniciarCompra('ana@loja.com', cfg, ok as unknown as typeof fetch, '1.0', 1, undefined, undefined, undefined, '52998224725', { plano: 'start', ciclo: 'mensal', forma: 'pix' })).toEqual({ ok: true, url: 'https://www.asaas.com/i/1', pix: PIX })
+    for (const ruim of [{ ...PIX, imagem: '<svg onload=x>' }, { ...PIX, copia: 'javascript:1' }, { ...PIX, ref: 'qualquer' }, { ...PIX, valor: 'x' }]) {
+      const f = vi.fn(() => resp(200, { url: 'https://www.asaas.com/i/1', pix: ruim }))
+      expect(await iniciarCompra('ana@loja.com', cfg, f as unknown as typeof fetch, '1.0', 1, undefined, undefined, undefined, '52998224725', { plano: 'start', ciclo: 'mensal', forma: 'pix' })).toEqual({ ok: true, url: 'https://www.asaas.com/i/1' })
+    }
+  })
+  test('pergunta ao servidor se o Pix caiu (só sim ou não)', async () => {
+    const f = vi.fn(() => resp(200, { paga: true }))
+    expect(await pixPago(PIX.ref, cfg, f as unknown as typeof fetch)).toBe(true)
+    expect(JSON.parse(((f.mock.calls[0] as unknown as [string, RequestInit])[1].body) as string)).toEqual({ ref: PIX.ref })
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe('https://api.atlas.test/functions/v1/compra/situacao')
+    expect(await pixPago(PIX.ref, cfg, (() => Promise.reject(new Error('rede'))) as unknown as typeof fetch)).toBe(false)
+  })
+  test('no Pix, a janela mostra o QR Code, o valor, para quem vai e o copia e cola; quando cai, segue sozinha para o cadastro', async () => {
+    const abrir = vi.fn()
+    let pago = false
+    render(<ModalCompra aberto plano="start" ciclo="mensal" onFechar={() => {}} abrirPagamento={abrir} formasReal
+      pedirCompra={async () => ({ ok: true, url: 'https://www.asaas.com/i/1', pix: PIX })} consultarPix={async () => pago} intervaloPix={20} />)
+    await userEvent.type(screen.getByLabelText('Qual o seu e-mail?'), 'ana@loja.com')
+    await userEvent.type(screen.getByLabelText(/CPF ou CNPJ/), '52998224725')
+    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: /Gerar o Pix de R\$\s197/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sim, gerar o Pix' }))
+    const tela = await screen.findByRole('dialog', { name: 'Pague com Pix' })
+    expect(within(tela).getByRole('img', { name: /QR Code do Pix/ })).toHaveAttribute('src', `data:image/png;base64,${PIX.imagem}`)
+    expect(within(tela).getByText(/R\$\s197,00/)).toBeInTheDocument()
+    expect(within(tela).getByText(/SBL Engenharia/)).toBeInTheDocument()
+    expect(within(tela).getByText(PIX.copia)).toBeInTheDocument()
+    expect(within(tela).getByRole('button', { name: 'Copiar' })).toBeInTheDocument()
+    expect(within(tela).getByText('Esperando o Pix cair…')).toBeInTheDocument()
+    expect(abrir).not.toHaveBeenCalled()
+    pago = true
+    await waitFor(() => expect(abrir).toHaveBeenCalledWith(`/compra/sucesso?session_id=${encodeURIComponent(PIX.ref)}`))
+  })
+  test('boleto e cartão continuam abrindo a página segura do Asaas', async () => {
+    const abrir = vi.fn()
+    render(<ModalCompra aberto plano="start" ciclo="mensal" onFechar={() => {}} abrirPagamento={abrir} formasReal pedirCompra={async () => ({ ok: true, url: 'https://www.asaas.com/i/2' })} consultarPix={async () => false} />)
+    await userEvent.click(screen.getByRole('button', { name: /Boleto/ }))
+    await userEvent.type(screen.getByLabelText('Qual o seu e-mail?'), 'ana@loja.com')
+    await userEvent.type(screen.getByLabelText(/CPF ou CNPJ/), '52998224725')
+    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: /Ir para o pagamento/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sim, ir para o pagamento' }))
+    await waitFor(() => expect(abrir).toHaveBeenCalledWith('https://www.asaas.com/i/2'))
+  })
+})
+
