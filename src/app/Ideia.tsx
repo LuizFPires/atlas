@@ -4,9 +4,10 @@ import { Botao, CampoFalado, Icone, Microfone, useVoz } from '../ui'
 import type { EstadoVoz } from '../ui/voz-motor'
 import { useIdioma } from '../i18n/app'
 import { assinarVoz, estadoVoz } from '../ui/voz-motor'
-import { NOME_ASSUNTO, TOPICOS, type Conferencia, type Faltou, type IdAssunto, type IdTopico, type PonteIdeia } from './ponte-ideia'
+import { TOPICOS, type Conferencia, type Faltou, type IdTopico, type PonteIdeia } from './ponte-ideia'
 import { BloqueioPolitica } from './BloqueioPolitica'
 import { politicaIndisponivel, type PontePolitica } from './ponte-politica'
+import { blocoDecisoes, linhaDecisao, nomeDoAssunto, recomendadaDe, respondida as respondidaR, respostaDe as respostaR } from './decisoes'
 import './ideia.css'
 
 /** O que a pessoa contou fica guardado (sair pelo menu ou fechar o Atlas não perde nada; pedido do Luiz, 23/11/2026). */
@@ -57,11 +58,7 @@ const BLOCO_VENDA = [`${MARCA_VENDA} (confirmado pelo cliente)`, '- Os dados de 
 /** Ideia falada (Luiz, 03/12/2026, protótipo "O que o Atlas entendeu" aprovado): o nome de cada parte no cartão. */
 const TITULO_PARTE: Record<IdTopico, string> = { problema: 'O problema', quem: 'Quem usa', primeiro: 'O primeiro passo', essencial: 'Não pode faltar', informacoes: 'O que você quer ver', dinheiro: 'Dinheiro e avisos', hoje: 'O que você usa hoje' }
 const ETAPAS_FIM = ['Terminando de ouvir', 'Entendendo a sua ideia', 'Montando o resumo']
-const DECIDE = 'O cliente deixou o Atlas decidir: escolha o mais simples.'
-/** Luiz (14/12/2026): as respostas do que faltou viram decisões do dono no relato (o briefing não pergunta de novo). */
-export const MARCA_DECISOES = '## Decisões do dono (o cliente já respondeu; não pergunte de novo)'
-const nomeDoAssunto = (f: Faltou) => NOME_ASSUNTO[f.assunto as IdAssunto] ?? 'Faltou decidir'
-const juntarE = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`)
+export { MARCA_DECISOES } from './decisoes'
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 const temVozDoNavegador = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
 
@@ -233,9 +230,9 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   }
 
   // Resposta de cada pergunta, do jeito que vai para o relato e para a lista "Suas decisões".
-  const respondida = (i: number) => decididas[i] || (escolhas[i]?.length ?? 0) > 0 || !!respostas[i]?.trim()
-  const respostaDe = (f: Faltou, i: number) => [juntarE((escolhas[i] ?? []).map((k) => f.opcoes?.[k]?.titulo ?? '').filter(Boolean)), respostas[i]?.trim() ?? ''].filter(Boolean).join('. ')
-  const recomendadaDe = (f: Faltou) => f.opcoes?.[f.recomendada ?? 0]?.titulo ?? ''
+  const resp = (i: number) => ({ decidiu: !!decididas[i], escolhas: escolhas[i] ?? [], texto: respostas[i] ?? '' })
+  const respondida = (i: number) => respondidaR(resp(i))
+  const respostaDe = (f: Faltou, i: number) => respostaR(f, resp(i))
   const decidirResto = () => { setDecididas((a) => a.map((x, i) => x || !respondida(i))); setEtapa('entendeu') }
 
   if (etapa === 'perguntas' && conf) {
@@ -318,8 +315,8 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
     const pendencias = [faltaResposta ? 'responda o que faltou' : '', faltaVenda ? 'diga para quem é o sistema' : ''].filter(Boolean)
     const seguir = () => {
       const corr = partes.filter((p) => correcoes[p.id]?.trim()).map((p) => `Correção do cliente (${TITULO_PARTE[p.id]}): ${correcoes[p.id]!.trim()}`)
-      const linhas = conf.faltam.map((f, i) => (decididas[i] ? `- ${f.pergunta} ${recomendadaDe(f) ? `O cliente deixou o Atlas decidir. Recomendado: ${recomendadaDe(f)}.` : DECIDE}` : respostaDe(f, i) ? `- ${f.pergunta} ${respostaDe(f, i)}` : '')).filter(Boolean)
-      const extras = linhas.length ? [[MARCA_DECISOES, ...linhas].join('\n')] : []
+      const bloco = blocoDecisoes(conf.faltam.map((f, i) => linhaDecisao(f, resp(i))))
+      const extras = bloco ? [bloco] : []
       void concluir([relato, ...corr, ...extras].join('\n\n'), conf.titulo ?? '', conf.venda ? vender : undefined)
     }
     const resumoFalado = [conf.frase ?? '', ...partes.map((p) => `${TITULO_PARTE[p.id]}: ${correcoes[p.id] ?? p.c!.resumo}`)].filter(Boolean).join('. ')

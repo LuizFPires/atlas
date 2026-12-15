@@ -90,6 +90,30 @@ describe('celular → pedidos', () => {
 })
 
 describe('notebook → sinal, resposta e projeto', () => {
+  // Luiz (14/12/2026): a obra nova pelo celular também passa pelas perguntas que mudam a construção.
+  it('perguntas: o notebook publica até 7, limpas; o celular lê e responde com as decisões', async () => {
+    const { pc, cel } = await preparar()
+    const op = [{ titulo: 'Cada barbeiro vê a sua', detalhe: 'Você vê tudo' }, { titulo: 'Todo mundo vê tudo' }]
+    const perguntas = [
+      { assunto: 'ver', pergunta: 'Os barbeiros veem a agenda de todo mundo?', porque: 'Define quem vê o quê.', opcoes: op, recomendada: 0, varias: false },
+      { pergunta: 'Qual é a regra de cancelamento?', porque: 'O sistema obedece.', lixo: '<script>' },
+    ]
+    const base = { nome: 'Agenda', fase: 'perguntas', progresso: { feitas: 0, total: 0, atual: '', telas: [] }, nomes: [], mensagem: '' }
+    expect((await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: { ...base, perguntas } })).status).toBe(200)
+    const e = await (await cel('/portal/celular')).json()
+    expect(e.projetos[0]).toEqual(expect.objectContaining({ fase: 'perguntas', perguntas: [perguntas[0], { pergunta: 'Qual é a regra de cancelamento?', porque: 'O sistema obedece.' }] }))
+    // Fora dos limites: recusa.
+    for (const ruim of [Array.from({ length: 8 }, () => perguntas[1]), [{ ...perguntas[0], opcoes: Array.from({ length: 5 }, () => op[0]) }], [{ ...perguntas[0], recomendada: 7 }], [{ ...perguntas[0], assunto: '../x' }]])
+      expect((await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: { ...base, perguntas: ruim } })).status).toBe(400)
+    // O celular manda as decisões; o notebook recebe as linhas.
+    const r = await cel('/portal/celular/pedido', { tipo: 'decisoes', obra_id: 'c0123456789abcdef', dados: { linhas: ['- Os barbeiros veem a agenda de todo mundo? Todo mundo vê tudo'] } })
+    expect(r.status).toBe(200)
+    const s = await (await pc('/celular/sinal')).json()
+    expect(s.pedidos).toEqual([expect.objectContaining({ tipo: 'decisoes', dados: { linhas: ['- Os barbeiros veem a agenda de todo mundo? Todo mundo vê tudo'] } })])
+    for (const dados of [{ linhas: [] }, { linhas: Array.from({ length: 8 }, () => '- a') }, { linhas: ['x'.repeat(601)] }, { linhas: 'oi' }])
+      expect((await cel('/portal/celular/pedido', { tipo: 'decisoes', obra_id: 'c0123456789abcdef', dados })).status).toBe(400)
+  })
+
   it('sinal: só o computador ativado com o token certo; o celular vê "ligado" por 90 segundos', async () => {
     const { m, pc, cel } = await preparar()
     expect((await pc('/celular/sinal', {}, { 'X-Atlas-Dispositivo': 'errado' })).status).toBe(403)
