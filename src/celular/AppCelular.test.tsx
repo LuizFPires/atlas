@@ -104,7 +104,8 @@ test('do celular: ideia, visual, telas surgindo, ajuste, nome e deixar o Atlas c
   await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
   expect(api.pedidos[0]).toMatchObject({ tipo: 'obra_nova', dados: { relato, visual: { modo: 'sugere' } } })
   // O notebook desenha: o mapa de telas aparece e as telas ficam prontas.
-  expect(await screen.findByRole('heading', { name: /desenhando as telas/ })).toBeInTheDocument()
+  // O notebook de mentira desenha em milésimos: com a máquina carregada a tela "desenhando" já passou (falhou 2x no GitHub, 14/12/2026).
+  await waitFor(() => expect(screen.queryByRole('heading', { name: /desenhando as telas/ }) ?? screen.queryByTitle(/Protótipo/)).toBeTruthy())
   expect(await screen.findByTitle(/Protótipo/, {}, { timeout: 3000 })).toBeInTheDocument()
   // Ajuste falado (aqui, escrito na barra de baixo).
   await userEvent.type(screen.getByLabelText('Peça um ajuste'), 'deixa o botão de marcar maior')
