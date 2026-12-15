@@ -13,9 +13,9 @@ import type { Idioma } from '../i18n/idioma'
 import { dinheiro, MENSAL, TEXTOS_PLANOS, valorAnual, type Ciclo, type IdPlano } from './planos'
 
 /** Pede só o e-mail e leva ao pagamento (Pix ou cartão) no gateway. Com `segmento`, é a compra de um app pronto da prateleira. */
-// M158 (Luiz, 14/12/2026): desligado até a chave de PRODUÇÃO do Asaas estar no cofre — com a de teste, quem comprasse
-// não pagaria de verdade. Desligado, a compra em real segue só no cartão pela Stripe. Ligar = trocar para true.
-export const ASAAS_NO_SITE = false
+// M158 (Luiz, 14/12/2026, 21h35): ligado — a chave e o webhook de PRODUÇÃO do Asaas estão no cofre. Em real, Pix, boleto e
+// cartão pelo Asaas; em dólar, cartão pela Stripe. Desligar (false) volta a compra em real só para o cartão da Stripe.
+export const ASAAS_NO_SITE = true
 
 const NOME_FORMA = { pix: 'Pix', boleto: 'Boleto', cartao: 'Cartão de crédito' } as const
 const NO_FORMA = { pix: 'no Pix', boleto: 'no boleto', cartao: 'no cartão' } as const
