@@ -1,3 +1,4 @@
+import { AJUDA_FORMA, NO_FORMA, NOME_FORMA } from './formas-pagamento'
 import { useEffect, useRef, useState } from 'react'
 import { CampoFalado, Icone } from '../ui'
 import { CHAVE_EMAIL_COMPRA } from './Cadastro'
@@ -17,13 +18,6 @@ import { dinheiro, MENSAL, TEXTOS_PLANOS, valorAnual, type Ciclo, type IdPlano }
 // cartão pelo Asaas; em dólar, cartão pela Stripe. Desligar (false) volta a compra em real só para o cartão da Stripe.
 export const ASAAS_NO_SITE = true
 
-const NOME_FORMA = { pix: 'Pix', boleto: 'Boleto', cartao: 'Cartão de crédito' } as const
-const NO_FORMA = { pix: 'no Pix', boleto: 'no boleto', cartao: 'no cartão' } as const
-const AJUDA_FORMA = {
-  pix: (c: Ciclo) => (c === 'anual' ? 'À vista, na hora' : 'Todo mês, na hora'),
-  boleto: () => 'Libera em até 3 dias úteis',
-  cartao: (c: Ciclo) => (c === 'anual' ? 'Em até 10x' : 'Todo mês, sozinho'),
-}
 
 export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, ciclo = 'anual', abrirPagamento = (url) => window.location.assign(url), idioma = 'pt', formasReal = ASAAS_NO_SITE, pedirCompra = iniciarCompra, consultarPix = (ref) => pixPago(ref), intervaloPix = 4000 }: { aberto: boolean; /** M158: Pix, boleto e cartão pelo Asaas (só com a chave de produção no cofre). */ formasReal?: boolean; onFechar: () => void; segmento?: string; /** Planos (28/11/2026): contratar Start, Team ou Master. */ plano?: IdPlano; ciclo?: Ciclo; abrirPagamento?: (url: string) => void; idioma?: Idioma; /** Testes: a compra e a pergunta "o Pix caiu?". */ pedirCompra?: typeof iniciarCompra; consultarPix?: (ref: string) => Promise<boolean>; intervaloPix?: number }) {
   const en = idioma === 'en'

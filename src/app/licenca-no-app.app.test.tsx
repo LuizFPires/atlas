@@ -22,7 +22,7 @@ test('app em teste grátis: a lateral mostra o contador e o botão abre a compra
   const dialogo = await screen.findByRole('dialog', { name: 'Ficar com o Atlas' })
   expect(within(dialogo).getByText('ana@loja.com')).toBeInTheDocument()
   await userEvent.click(within(dialogo).getByRole('checkbox'))
-  await userEvent.click(within(dialogo).getByRole('button', { name: /Ir para o pagamento/ }))
+  await userEvent.click(within(dialogo).getByRole('button', { name: /Ir para o pagamento|Gerar o Pix/ }))
   expect(iniciar).toHaveBeenCalledWith(expect.objectContaining({ email: 'ana@loja.com', origem: 'app' }))
   expect(abrir).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/x')
 })
@@ -48,7 +48,7 @@ test('pagou: a tela de compra some sozinha e a lateral volta a "Licença ativa"'
     await user.click(await screen.findByRole('button', { name: 'Quero o Atlas' }))
     const dialogo = await screen.findByRole('dialog', { name: 'Ficar com o Atlas' })
     await user.click(within(dialogo).getByRole('checkbox'))
-    await user.click(within(dialogo).getByRole('button', { name: /Ir para o pagamento/ }))
+    await user.click(within(dialogo).getByRole('button', { name: /Ir para o pagamento|Gerar o Pix/ }))
     await within(dialogo).findByRole('status')
     atual = paga
     await vi.advanceTimersByTimeAsync(10_000)

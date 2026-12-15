@@ -31,7 +31,8 @@ function caminhoSeguro(raiz, ...partes) {
 const HOSTS_OFICIAIS = Object.freeze(['claude.ai', 'www.claude.ai', 'docs.claude.com', 'support.claude.com', 'github.com', 'vercel.com'])
 
 // Pagamento: a compra de dentro do app abre SÓ a página de pagamento da Stripe (lista separada da dos sites oficiais).
-const HOSTS_PAGAMENTO = Object.freeze(['checkout.stripe.com'])
+// Compra de dentro do app (15/12/2026): no Brasil, boleto e cartão abrem a fatura do Asaas; em dólar, a Stripe.
+const HOSTS_PAGAMENTO = Object.freeze(['checkout.stripe.com', 'www.asaas.com'])
 
 /** Valida (https, sem usuário/senha, sem porta, host na allowlist). Devolve a URL normalizada ou lança. */
 function urlOficial(url, hosts = HOSTS_OFICIAIS) {

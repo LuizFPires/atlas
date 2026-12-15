@@ -5,13 +5,14 @@ const assert = require('node:assert/strict')
 const { urlOficial, HOSTS_PAGAMENTO, HOSTS_OFICIAIS } = require('./seguro-puro.cjs')
 const { ROTAS } = require('./adaptadores/servidor.cjs')
 
-test('o app só abre no navegador a página de pagamento da Stripe', () => {
-  assert.deepEqual([...HOSTS_PAGAMENTO], ['checkout.stripe.com'])
+test('o app só abre no navegador a página de pagamento da Stripe e a fatura do Asaas', () => {
+  assert.deepEqual([...HOSTS_PAGAMENTO], ['checkout.stripe.com', 'www.asaas.com'])
+  assert.equal(urlOficial('https://www.asaas.com/i/abc123', HOSTS_PAGAMENTO), 'https://www.asaas.com/i/abc123')
   assert.equal(urlOficial('https://checkout.stripe.com/c/pay/cs_test_a1b2#fid', HOSTS_PAGAMENTO), 'https://checkout.stripe.com/c/pay/cs_test_a1b2#fid')
 })
 
 test('qualquer outro endereço é recusado, mesmo parecido', () => {
-  for (const u of ['http://checkout.stripe.com/c/pay/x', 'https://checkout.stripe.com.golpe.test/pay', 'https://golpe.test/checkout.stripe.com', 'https://user:senha@checkout.stripe.com/x', 'https://checkout.stripe.com:8443/x', 'https://stripe.com/x', 'javascript:alert(1)', 'file:///C:/x', '', null]) {
+  for (const u of ['http://checkout.stripe.com/c/pay/x', 'https://checkout.stripe.com.golpe.test/pay', 'https://golpe.test/checkout.stripe.com', 'https://user:senha@checkout.stripe.com/x', 'https://checkout.stripe.com:8443/x', 'https://stripe.com/x', 'https://asaas.com.golpe.test/i/x', 'http://www.asaas.com/i/x', 'https://sandbox.asaas.com/i/x', 'javascript:alert(1)', 'file:///C:/x', '', null]) {
     assert.throws(() => urlOficial(u, HOSTS_PAGAMENTO), /host-nao-permitido|url-invalida/, String(u))
   }
 })

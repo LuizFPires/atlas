@@ -91,13 +91,20 @@ describe('Asaas (M158): rotas', () => {
     expect(m.chamadas).toHaveLength(0) // Stripe não foi chamada
   })
 
-  it('sem forma, em dólar, de dentro do app ou sem Asaas ligado: segue pela Stripe como antes', async () => {
-    for (const [extra, comAsaas] of [[{}, true], [{ forma: 'pix', mercado: 'us' }, true], [{ forma: 'pix', origem: 'app' }, true], [{ forma: 'pix' }, false]] as const) {
+  it('sem forma, em dólar ou sem Asaas ligado: segue pela Stripe como antes', async () => {
+    for (const [extra, comAsaas] of [[{}, true], [{ forma: 'pix', mercado: 'us' }, true], [{ forma: 'pix' }, false]] as const) {
       const m = montarAsaas()
       await tratar(ctx(m, comAsaas), checkout(extra))
       expect(m.chamadasAsaas).toHaveLength(0)
       expect(m.chamadas.length).toBeGreaterThan(0)
     }
+  })
+
+  it('de dentro do app, em real e com forma, também vai pelo Asaas (Luiz, 15/12/2026)', async () => {
+    const m = montarAsaas()
+    await tratar(ctx(m), checkout({ forma: 'boleto', origem: 'app' }))
+    expect(m.chamadasAsaas.length).toBeGreaterThan(0)
+    expect(m.chamadas).toHaveLength(0)
   })
 
   it('aviso do Asaas: token no cabeçalho asaas-access-token; sem Asaas ligado, 503', async () => {

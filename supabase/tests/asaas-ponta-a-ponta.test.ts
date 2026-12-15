@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { montarPagamentoConfirmado } from '../functions/_shared/emails-avisos.ts'
 import { cadastrar, type BoasVindas, type DepsCadastro } from '../functions/_shared/cadastro.ts'
 import { criarCheckoutAsaas, situacaoDaCompra } from '../functions/_shared/pagamento/asaas-checkout.ts'
+import { valorDoPlano } from '../functions/_shared/pagamento/config.ts'
 import { enviarAvisosDeCompra, processarWebhookAsaas } from '../functions/_shared/pagamento/asaas-webhook.ts'
 import { sessionIdDaUrl } from '../../src/web/cadastro-api.ts'
 import { CONTA_ASAAS, montarAsaas, TOKEN_ASAAS } from './helpers-pagamento.ts'
@@ -120,6 +121,38 @@ describe('Asaas de ponta a ponta: do site ao e-mail de acesso', () => {
       expect(m.texto + m.html).not.toMatch(/atendente|suporte humano|fale com a gente|WhatsApp/i)
       // Endereço que não é https seguro: sem botão (nunca um link estranho num e-mail nosso).
       expect(montarPagamentoConfirmado({ link: 'javascript:alert(1)' }).html).not.toContain('javascript:')
+    })
+  })
+
+  // Luiz (15/12/2026 17h43): a compra de dentro do Atlas instalado, no Brasil, também vai pelo Asaas (antes ia pela Stripe).
+  // Quem compra pelo app já tem a licença do teste grátis (cortesia): a compra a converte, sem barrar e sem criar outra.
+  describe('compra de dentro do app (teste grátis virando pago)', () => {
+    async function comCortesia() {
+      const m = montarAsaas()
+      const { licenca } = await m.store.criarCompra({ email: 'bia@padaria.com', nome: 'Bia', valor: 0, conta_gateway_id: null as never, gateway_cliente_ref: null as never, agora: m.deps.agora() })
+      Object.assign(licenca, { tipo: 'cortesia', origem: 'degustacao', conta_gateway_id: null, validade_em: new Date(m.deps.agora().getTime() + 7 * 86_400_000) })
+      return { m, licenca }
+    }
+    it('o checkout aceita o e-mail com teste grátis e devolve o Pix, com a volta na página "pelo app"', async () => {
+      const { m } = await comCortesia()
+      m.respAsaas.fn = (url) => (/pixQrCode$/.test(url) ? { status: 200, corpo: { encodedImage: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk', payload: '00020126580014br.gov.bcb.pix0136abc5204000053039865406197.005802BR', expirationDate: '2026-12-16 23:59:59' } } : null)
+      const r = await criarCheckoutAsaas(m.deps, { ...compra, plano: 'team', ciclo: 'mensal', forma: 'pix', origem: 'app' } as never)
+      expect(r.pix?.copia).toBeTruthy()
+      const pedido = m.chamadasAsaas.map((c) => JSON.parse(String(c.body ?? '{}'))).find((b) => b.callback)
+      expect(new URL(pedido.callback.successUrl).pathname).toBe('/compra/pelo-app')
+    })
+    it('pago, a licença do teste grátis vira paga, na mesma licença (o computador segue ativado)', async () => {
+      const { m, licenca } = await comCortesia()
+      await criarCheckoutAsaas(m.deps, { ...compra, plano: 'team', ciclo: 'mensal', forma: 'pix', origem: 'app' } as never)
+      const pedido = m.chamadasAsaas.map((c) => JSON.parse(String(c.body ?? '{}'))).find((b) => b.callback)
+      await processarWebhookAsaas(m.deps, CONTA_ASAAS, JSON.stringify({ id: 'evt_app', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_app', customer: 'cus_a1', subscription: 'sub_app', externalReference: pedido.externalReference, billingType: 'PIX', value: valorDoPlano('team', 'mensal'), netValue: 1, status: 'RECEIVED' } }), TOKEN_ASAAS)
+      expect(m.store.licencas.filter((l) => l.cliente_id === licenca.cliente_id)).toHaveLength(1)
+      expect(m.store.licencas.find((l) => l.id === licenca.id)).toMatchObject({ tipo: 'paga', status: 'ativa', conta_gateway_id: CONTA_ASAAS })
+    })
+    it('licença já paga continua barrada, mesmo pelo app', async () => {
+      const { m, licenca } = await comCortesia()
+      Object.assign(licenca, { tipo: 'paga', conta_gateway_id: 'outra' })
+      await expect(criarCheckoutAsaas(m.deps, { ...compra, plano: 'team', ciclo: 'mensal', forma: 'pix', origem: 'app' } as never)).rejects.toMatchObject({ codigo: 'ja_tem_licenca' })
     })
   })
 
