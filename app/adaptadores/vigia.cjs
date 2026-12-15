@@ -32,6 +32,8 @@ const textoDe = (cod) => MOTIVO[cod] || MOTIVO.erro
 /** Luiz, 11/12/2026: o que o Claude diz quando saiu da conta (sessão vencida, precisa entrar de novo). Não é defeito da obra. */
 const RE_SAIU_DA_CONTA = /OAuth (session|token) (has )?expired|could not be refreshed|Please run \/login|not logged in|Invalid API key|authentication_error|Failed to authenticate/i
 const MAX_RELIGAR_LOGIN = 2
+// TALKIN (15/12/2026): a vez veio, mas a main daqui ficou para trás da do GitHub e o Atlas ainda não conseguiu trazer (vez.cjs).
+const MOTIVO_TRAZENDO = 'O Atlas está trazendo do GitHub o que a nuvem já fez nesta obra. A obra só continua neste computador depois que isso chegar, para não refazer nada. Ele tenta de novo a cada minuto. Se passar de 10 minutos, toque em Chamar o Claude.'
 const MOTIVO_NUVEM = 'A nuvem do seu GitHub está terminando um passo desta obra. Assim que ela entregar (no máximo 10 minutos), a obra continua neste computador sozinha. Você não precisa fazer nada.'
 const MOTIVO_LOGIN = 'O Claude deste computador saiu da conta. Entre de novo no Claude (à esquerda, em Plano Claude): assim que entrar, a obra volta sozinha, sem gastar tentativa.'
 /** A conta que a fala da linha pede para ligar (o painel mostra o botão "Ligar as contas"). */
@@ -178,7 +180,9 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
           return
         } catch (e) { if (e && e.message === 'ja-rodando') return /* o resto: tenta no minuto seguinte */ }
       }
-      if (!v || v.codigo !== 'obra-na-nuvem') gravar(pasta, { situacao: 'tentando', tentativa: 0, de: MAX_TENTATIVAS, motivo: MOTIVO_NUVEM, codigo: 'obra-na-nuvem', fimVisto: 'nuvem' })
+      const trazendo = !!(r && r.motivo === 'main-atrasada')
+      const codigo = trazendo ? 'main-atrasada' : 'obra-na-nuvem'
+      if (!v || v.codigo !== codigo) gravar(pasta, { situacao: 'tentando', tentativa: 0, de: MAX_TENTATIVAS, motivo: trazendo ? MOTIVO_TRAZENDO : MOTIVO_NUVEM, codigo, fimVisto: 'nuvem' })
       return
     }
     // Correção pedida na Ajuda (Luiz, 01/12/2026) esperando a linha parar: entra antes de tudo (até com a obra pronta, pausada
@@ -357,7 +361,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     estado(pasta) {
       const v = ler(pasta)
       if (!v) return null
-      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.codigo === 'claude-nao-logado' || v.codigo === 'obra-na-nuvem' ? { codigo: v.codigo } : {}), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
+      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.codigo === 'claude-nao-logado' || v.codigo === 'obra-na-nuvem' || v.codigo === 'main-atrasada' ? { codigo: v.codigo } : {}), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
     },
     /** "Tentar agora" do cliente: começa do zero (inclusive a conta de turnos sem avanço). */
     zerar(pasta) { zerar(pasta); try { require('node:fs').unlinkSync(path.join(pastaDaObra(raiz, pasta), '.atlas', 'seguir.json')) } catch { /* não havia */ } },
