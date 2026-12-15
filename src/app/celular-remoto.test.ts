@@ -102,6 +102,8 @@ test('decisões de uma obra que não está esperando perguntas: erro, nada é de
   await ex.batida(); await ex.ocioso()
   expect(respostas[0].estado).toBe('erro')
   expect(desenhar).not.toHaveBeenCalled()
+})
+
 // Luiz (14/12/2026): "Já tenho a minha marca" no celular: as fotos vão para estilo/identidade (onde o design system lê) e a
 // primeira é a logomarca, que entra nas telas do protótipo.
 test('obra nova com a marca do celular: fotos em estilo/identidade e a primeira vira a logo', async () => {
