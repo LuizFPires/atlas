@@ -465,6 +465,21 @@ test('projeto: o que o Atlas supôs aparece marcado, com o convite para corrigir
 
 // Luiz (07/12/2026, 06h41: "Vamos de opção A"): o prédio à esquerda; à direita, o que precisa do dono, a situação e o que ele
 // pode fazer. Nada de botões soltos no topo.
+// Luiz, 15/12/2026 06h30 ("não tem botão de pausar"): o Pausar obra morava num link pequeno no fim da coluna. Protótipo aprovado
+// às 08h13: ele fica no cartão "Agora na obra", ao lado de "Ver o diário completo", e o link do fim sai.
+test('trabalhando: "Pausar obra" no cartão Agora na obra, ao lado do diário, e em nenhum outro lugar', async () => {
+  const { fx, user } = montar('automatico', { onLigarContas: () => {} })
+  const cartao = await screen.findByRole('status', { name: 'O que está acontecendo agora' })
+  expect(within(cartao).getByText('AGORA NA OBRA')).toBeInTheDocument()
+  const botoes = within(cartao).getAllByRole('button').map((b) => b.textContent)
+  expect(botoes).toEqual(['Pausar obra', 'Ver o diário completo'])
+  expect(within(cartao).getByText(/Nada se perde: quando você toca em Continuar obra, ela segue de onde parou/)).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: 'Pausar obra' })).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'Contas ligadas' })).toBeInTheDocument()
+  await user.click(within(cartao).getByRole('button', { name: 'Pausar obra' }))
+  expect(fx.chamadas).toContain('pausar')
+})
+
 test('opção A: nenhum botão solto no topo; as ações moram na coluna da direita', async () => {
   const onPedirMudanca = vi.fn()
   const { user } = montar('automatico', { onPedirMudanca, onLigarContas: () => {} })
