@@ -11259,6 +11259,30 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				}
 				e.passos[p] = s;
 			};
+			const pontos = async (passo, achados) => {
+				marca(passo, "atencao");
+				e.achados = achados;
+				e.fase = "vistoria";
+				if (!corrigirSozinho || autoTentou.has(pasta)) return;
+				autoTentou.add(pasta);
+				try {
+					if (antesDeCorrigir) await antesDeCorrigir(pasta);
+				} catch {}
+				try {
+					await corrigir(pasta, achados);
+				} catch {
+					return;
+				}
+				e.fase = "corrigindo";
+				e.sozinho = true;
+				e.achados = [];
+				await esperar(15e3);
+				for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15e3);
+				const nome = e.nome;
+				delete e.sozinho;
+				Object.assign(e, novoEstado(nome));
+				return rodar(pasta, e);
+			};
 			try {
 				const veio = await atualizarDoGitHub(cwdDe(pasta));
 				if (veio === "sem-github") e.avisos.push("Não consegui buscar a versão mais nova no GitHub agora. Publiquei a versão que está neste computador; se faltar alguma mudança, toque em Publicar de novo daqui a pouco.");
@@ -11268,20 +11292,10 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					marca("vistoria", "agora");
 					sub(e, "Procurando chaves secretas nos arquivos", { costume: [2, 20] });
 					const chaves = await segredosNosArquivos(pasta);
-					if (chaves.length) {
-						marca("vistoria", "atencao");
-						e.achados = chaves;
-						e.fase = "vistoria";
-						return;
-					}
+					if (chaves.length) return pontos("vistoria", chaves);
 					sub(e, "Conferindo segurança, privacidade e acessos", { costume: [60, 180] });
 					const laudo = laudoDoTexto(await vistoriaEsperandoCota(pasta, e));
-					if (laudo.laudo === "reprovado") {
-						marca("vistoria", "atencao");
-						e.achados = laudo.achados;
-						e.fase = "vistoria";
-						return;
-					}
+					if (laudo.laudo === "reprovado") return pontos("vistoria", laudo.achados);
 				}
 				if (!pularVistoria) contar(e, "Vistoria aprovada.");
 				marca("vistoria", "feito");
@@ -11290,12 +11304,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				if (banco) {
 					sub(e, "Conferindo as trancas do banco de verdade", { pct: 99 });
 					const abertos = await trancasDoBanco(pasta, e, banco);
-					if (abertos.length) {
-						marca("banco", "atencao");
-						e.achados = abertos;
-						e.fase = "vistoria";
-						return;
-					}
+					if (abertos.length) return pontos("banco", abertos);
 				}
 				marca("banco", banco ? "feito" : "pulado");
 				marca("publicar", "agora");

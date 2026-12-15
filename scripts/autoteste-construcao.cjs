@@ -458,6 +458,7 @@ async function principal() {
         let eq = noAr.estado(pasta)
         let viuConserto = false
         const fases = []
+        let toquesVistoria = 0
         await tempo('publicação quebrada e conserto sozinho', async () => {
           const t0 = Date.now()
           await esperar(5000)
@@ -465,6 +466,8 @@ async function principal() {
             eq = noAr.estado(pasta)
             if (fases[fases.length - 1] !== eq.fase) fases.push(eq.fase)
             if (eq.fase === 'corrigindo' && eq.sozinho) viuConserto = true
+            // A vistoria reprovou de novo depois do conserto sozinho: o teste faz o papel do cliente e toca em "Corrigir e continuar" (até 2 vezes).
+            if (eq.fase === 'vistoria' && (eq.achados || []).length && toquesVistoria < 2) { toquesVistoria++; console.log('   vistoria achou:', JSON.stringify(eq.achados).slice(0, 400)); try { await noAr.corrigir(pasta) } catch { /* fica o estado */ } await esperar(10_000); continue }
             if ((eq.fase !== 'rodando' && eq.fase !== 'corrigindo') || Date.now() - t0 > 90 * 60_000) break
             // O teste faz o papel do vigia e do cliente: se a linha parar pedindo uma decisão, escolhe a recomendada.
             if (eq.fase === 'corrigindo' && !construcao.linha.rodando(pasta) && pctDoPlan() < 100) {
