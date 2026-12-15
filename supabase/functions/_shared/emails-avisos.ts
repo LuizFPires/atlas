@@ -129,3 +129,30 @@ function atrasoEn(d: DadosAvisoAtraso, agora: Date): EmailMontado {
     html: moldura({ lang: 'en-US', titulo, subtitulo: 'No stress: there’s time to fix it.', preheader: `Your projects keep going until ${data}.`, corpo }),
   }
 }
+
+/** Asaas (auditoria de 15/12/2026): o 1º pagamento caiu e a pessoa ainda não fez o cadastro. Boleto compensa dias depois e o Pix
+ *  pode ser pago com a página fechada: sem este e-mail, quem pagou não tinha como chegar ao Atlas. Só Brasil, só português. */
+export function montarPagamentoConfirmado(d: { link: string }): EmailMontado {
+  const link = linkSeguro(d.link)
+  const corpo = [
+    p('Recebemos o seu pagamento. Obrigado por escolher o Atlas!'),
+    p('Agora falta <b>um passo só</b>: contar o seu nome e o que a sua empresa faz. Leva 1 minuto. Depois disso, o Atlas te manda o e-mail para instalar.'),
+    link ? botao(link, 'Terminar o meu cadastro') : '',
+    caixa('O que vai acontecer', ['1. Você clica no botão e responde 4 perguntas curtas.', '2. Chega outro e-mail, com o botão de instalar o Atlas.', '3. Você abre esse e-mail no computador onde vai trabalhar.']),
+    rodape('Já fez o cadastro logo depois de pagar? Então está tudo certo: pode ignorar este e-mail.'),
+    `<p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:${COR.claro}">Perdeu este e-mail depois? Entre em Minha conta, no site do Atlas, com o e-mail da compra.</p>`,
+  ].join('')
+  return {
+    assunto: 'Pagamento confirmado: falta um passo para usar o Atlas',
+    texto: [
+      'Recebemos o seu pagamento. Obrigado por escolher o Atlas!',
+      '',
+      'Agora falta um passo só: contar o seu nome e o que a sua empresa faz. Leva 1 minuto.',
+      ...(link ? ['', `Termine o seu cadastro aqui: ${link}`] : []),
+      '',
+      'Depois disso, o Atlas te manda o e-mail para instalar.',
+      'Já fez o cadastro logo depois de pagar? Então está tudo certo: pode ignorar este e-mail.',
+    ].join('\n'),
+    html: moldura({ titulo: 'Pagamento confirmado.', subtitulo: 'Falta um passo só para você começar a usar o Atlas.', preheader: 'Clique no botão e termine o seu cadastro. Leva 1 minuto.', corpo }),
+  }
+}

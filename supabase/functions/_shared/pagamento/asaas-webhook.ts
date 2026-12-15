@@ -19,6 +19,17 @@ export interface SegredosAsaas {
 export interface DepsAsaas extends DepsPagamento {
   segredosAsaas: SegredosAsaas
   asaas: (chave: string) => AsaasApi
+  /** 1º pagamento confirmado e a pessoa ainda sem cadastro: e-mail com o endereço para terminar (boleto pago dias depois, Pix pago
+   *  com a página fechada). Ausente ou falhando: a compra vale do mesmo jeito. */
+  avisarPagamentoConfirmado?: (email: string, aviso: { link: string }) => Promise<void>
+}
+
+/** O endereço do site para onde quem pagou volta (e o do e-mail "pagamento confirmado"). null = endereço de retorno não configurado. */
+export function urlDaCompra(base: string | null | undefined, ref: string): string | null {
+  let u: URL | null
+  try { u = base ? new URL(/^https:\/\/[^/]+\.vercel\.app(\/|$)/i.test(base) ? 'https://atlas-ia.app.br' : base) : null } catch { u = null }
+  if (!u || u.protocol !== 'https:' || u.username || u.password) return null
+  return `${u.origin}/compra/sucesso?session_id=${encodeURIComponent(ref)}`
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -118,6 +129,16 @@ async function licencaDaCobranca(d: DepsAsaas, contaId: string, p: Obj): Promise
   return ref ? d.store.licencaPorGateway(contaId, { assinatura: ref }) : null
 }
 
+/** Nunca derruba o aviso de pagamento: e-mail que não saiu não desfaz a compra (quem voltar ao site termina por lá). */
+async function avisarQuemPagou(d: DepsAsaas, contaId: string, email: string, ref: string): Promise<void> {
+  if (!d.avisarPagamentoConfirmado) return
+  try {
+    if ((await d.store.clientePorEmail(email))?.cadastro_em) return // já tem cadastro (voltou a assinar): o acesso é pela Minha conta
+    const link = urlDaCompra((await d.store.contaGateway(contaId))?.base_retorno, ref)
+    if (link) await d.avisarPagamentoConfirmado(email, { link })
+  } catch { /* segue: a licença já está ativa */ }
+}
+
 async function pagamentoConfirmado(d: DepsAsaas, contaId: string, p: Obj): Promise<boolean> {
   const payId = str(p.id)
   const ref = lerReferencia(p.externalReference)
@@ -139,6 +160,7 @@ async function pagamentoConfirmado(d: DepsAsaas, contaId: string, p: Obj): Promi
     if (prev === 'estornado') return true // compra devolvida: reentrega não reativa
     await d.store.atualizarLicencaSe(licenca.id, { status: 'ativa', gateway_assinatura_ref: refRecorrente(p), gateway_cliente_ref: str(p.customer) ?? licenca.gateway_cliente_ref ?? null, mensalidade_encerra_em: umAnoDepois(ref, agora), cancelada_em: null, pausa_prevista_em: null, avisos_atraso: 0 }, {})
     await d.store.marcarSessaoPaga(contaId, sessao.sessao_id, email)
+    await avisarQuemPagou(d, contaId, email, sessao.sessao_id)
     return true
   }
   // Cobranças seguintes (próximo mês, próximo ano ou próxima parcela).
