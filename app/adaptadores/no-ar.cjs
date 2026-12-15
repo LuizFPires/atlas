@@ -900,6 +900,28 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       else if (e.passos[p] === 'agora') { if (e.inicioPasso) e.duracoes[p] = Math.max(0, ms() - e.inicioPasso); e.sub = null }
       e.passos[p] = s
     }
+    // A vistoria (ou as trancas do banco) achou pontos. Auditoria de lançamento (Luiz, 14/12/2026; teste de domingo de 13/12): o
+    // mesmo princípio do conserto sozinho — o que a linha corrige não espera o clique em "Corrigir e continuar". Uma vez por
+    // tentativa de publicar: a linha corrige, o Atlas espera e confere tudo de novo. Reprovou de novo (ou o conserto não pôde
+    // começar): para e mostra os pontos, como sempre. Nada é publicado enquanto houver ponto aberto.
+    const pontos = async (passo, achados) => {
+      marca(passo, 'atencao')
+      e.achados = achados
+      e.fase = 'vistoria'
+      if (!corrigirSozinho || autoTentou.has(pasta)) return
+      autoTentou.add(pasta)
+      try { if (antesDeCorrigir) await antesDeCorrigir(pasta) } catch { /* segue */ }
+      try { await corrigir(pasta, achados) } catch { return }
+      e.fase = 'corrigindo'
+      e.sozinho = true
+      e.achados = []
+      await esperar(15_000)
+      for (let i = 0; i < 2880 && linhaRodando(pasta); i++) await esperar(15_000)
+      const nome = e.nome
+      delete e.sozinho
+      Object.assign(e, novoEstado(nome))
+      return rodar(pasta, e)
+    }
     try {
       // Auditoria (04/12/2026): se a versão mais nova do GitHub não veio, a publicação segue com a deste computador, mas DIZ.
       const veio = await atualizarDoGitHub(cwdDe(pasta))
@@ -913,10 +935,10 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
         marca('vistoria', 'agora')
         sub(e, 'Procurando chaves secretas nos arquivos', { costume: [2, 20] })
         const chaves = await segredosNosArquivos(pasta)
-        if (chaves.length) { marca('vistoria', 'atencao'); e.achados = chaves; e.fase = 'vistoria'; return }
+        if (chaves.length) return pontos('vistoria', chaves)
         sub(e, 'Conferindo segurança, privacidade e acessos', { costume: [60, 180] })
         const laudo = laudoDoTexto(await vistoriaEsperandoCota(pasta, e))
-        if (laudo.laudo === 'reprovado') { marca('vistoria', 'atencao'); e.achados = laudo.achados; e.fase = 'vistoria'; return }
+        if (laudo.laudo === 'reprovado') return pontos('vistoria', laudo.achados)
       }
       if (!pularVistoria) contar(e, 'Vistoria aprovada.')
       marca('vistoria', 'feito')
@@ -926,7 +948,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
         // Antes de o site ir ao ar: o banco de verdade está trancado? Ponto aberto para aqui, como na vistoria (a linha corrige).
         sub(e, 'Conferindo as trancas do banco de verdade', { pct: 99 })
         const abertos = await trancasDoBanco(pasta, e, banco)
-        if (abertos.length) { marca('banco', 'atencao'); e.achados = abertos; e.fase = 'vistoria'; return }
+        if (abertos.length) return pontos('banco', abertos)
       }
       marca('banco', banco ? 'feito' : 'pulado')
       marca('publicar', 'agora')

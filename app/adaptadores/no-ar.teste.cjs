@@ -1606,3 +1606,38 @@ test('colocar no ar avisa quando começa, quando fica no ar e quando para', asyn
   assert.deepEqual(marcos.map((x) => x[0]), ['comecou', 'noar'])
   assert.deepEqual(marcos[0], ['comecou', 'ponto', 'ponto'])
 })
+
+// Auditoria de lançamento (Luiz, 14/12/2026): no teste de domingo (13/12) a vistoria achou um ponto e a publicação ficou
+// parada esperando alguém tocar em "Corrigir e continuar". O mesmo princípio do conserto sozinho (04/12/2026): o que a linha
+// corrige não espera o clique. Uma vez por tentativa; se a vistoria reprovar de novo, mostra os pontos como sempre.
+test('conserto sozinho: vistoria reprovada manda os pontos para a linha sem ninguém tocar e publica depois', async () => {
+  const { raiz } = obra()
+  const corrigidos = []
+  let rodando = 2
+  const { d } = deps({ perguntar: async () => (corrigidos.length ? APROVADO : '{"laudo":"reprovado","bloqueia":["Falta a página de privacidade."]}'), corrigir: async (p, a) => { corrigidos.push([p, a]) }, linhaRodando: () => rodando-- > 0 })
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.deepEqual(corrigidos, [['ponto', ['Falta a página de privacidade.']]])
+  assert.equal(n.estado('ponto').fase, 'noar')
+})
+test('conserto sozinho da vistoria: só uma vez; reprovou de novo, para e mostra os pontos para o cliente', async () => {
+  const { raiz } = obra()
+  const corrigidos = []
+  const { d, chamadas } = deps({ perguntar: async () => '{"laudo":"reprovado","bloqueia":["Falta a página de privacidade."]}', corrigir: async (p, a) => { corrigidos.push([p, a]) }, linhaRodando: () => false })
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(corrigidos.length, 1)
+  const e = n.estado('ponto')
+  assert.deepEqual([e.fase, e.achados], ['vistoria', ['Falta a página de privacidade.']])
+  assert.equal(chamadas.vercel.length, 0, 'nada foi publicado com a vistoria reprovada')
+})
+test('conserto sozinho da vistoria: se o conserto não pode começar, ficam os pontos na tela', async () => {
+  const { raiz } = obra()
+  const { d } = deps({ perguntar: async () => '{"laudo":"reprovado","bloqueia":["Falta a página de privacidade."]}', corrigir: async () => { throw new Error('sem-licenca') } })
+  const n = criarNoAr({ raiz, ...d, corrigirSozinho: true })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.deepEqual([n.estado('ponto').fase, n.estado('ponto').achados.length], ['vistoria', 1])
+})
