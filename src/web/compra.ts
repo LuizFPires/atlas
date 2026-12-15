@@ -23,7 +23,30 @@ export function configCompra(): ConfigCompra | null {
   return api && contaId ? { api, contaId } : null
 }
 
-export type ResultadoCompra = { ok: true; url: string } | { ok: false; mensagem: string }
+/** Pix no próprio site (Luiz, 15/12/2026): QR Code (PNG em base64), copia e cola, a prova da compra e o valor. */
+export interface PixNoSite { imagem: string; copia: string; ref: string; valor: number }
+export type ResultadoCompra = { ok: true; url: string; pix?: PixNoSite } | { ok: false; mensagem: string }
+
+/** Só aceita um Pix com cara de Pix: nada vira HTML, link estranho ou outra prova (o resto cai na página do Asaas). */
+function pixValido(v: unknown): PixNoSite | null {
+  if (!v || typeof v !== 'object') return null
+  const p = v as Record<string, unknown>
+  if (typeof p.imagem !== 'string' || !/^[A-Za-z0-9+/=]{20,400000}$/.test(p.imagem)) return null
+  if (typeof p.copia !== 'string' || !/^0002[\x20-\x7e]{20,600}$/.test(p.copia)) return null
+  if (typeof p.ref !== 'string' || !/^atlas1:(start|team|master):(mensal|anual):\d{1,2}:(-|[A-Za-z0-9_-]{1,40}):[A-Za-z0-9]{16,40}$/.test(p.ref)) return null
+  if (typeof p.valor !== 'number' || !(p.valor > 0)) return null
+  return { imagem: p.imagem, copia: p.copia, ref: p.ref, valor: p.valor }
+}
+
+/** A tela do Pix pergunta se ele já caiu. Qualquer falha = "ainda não" (pergunta de novo em seguida). */
+export async function pixPago(ref: string, cfg: Pick<ConfigCompra, 'api'> | null = configCompra(), f: typeof fetch = fetch): Promise<boolean> {
+  if (!cfg) return false
+  try {
+    const r = await f(`${cfg.api}/compra/situacao`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref }) })
+    const j = (await r.json().catch(() => ({}))) as { paga?: unknown }
+    return r.ok && j.paga === true
+  } catch { return false }
+}
 
 /**
  * `versaoAceita` é a versão dos Termos/Política que o cliente marcou que leu e aceita (LGPD).
@@ -52,8 +75,8 @@ export async function iniciarCompra(email: string, cfg: ConfigCompra | null = co
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ conta_id: cfg.contaId, ...(assinatura ? { tipo: 'assinatura', plano: assinatura.plano, ciclo: assinatura.ciclo, ...(assinatura.forma && mercado !== 'us' ? { forma: assinatura.forma, ...(assinatura.forma === 'cartao' && assinatura.ciclo === 'anual' && parcelas > 1 ? { parcelas } : {}) } : {}) } : { tipo: segmento ? 'prateleira' : 'implantacao', ...(segmento ? { segmento } : {}), parcelas }), email: e, aceite_termos: true, versao_termos: versaoAceita, ...(origem ? { origem } : {}), ...(mercado ? { mercado } : {}), ...(doc ? { documento: doc.digitos } : {}), ...(rep ? { representante: rep } : {}) }),
     })
-    const corpo = (await r.json().catch(() => ({}))) as { url?: string; mensagem?: string }
-    if (r.ok && corpo.url && corpo.url.startsWith('https://')) return { ok: true, url: corpo.url }
+    const corpo = (await r.json().catch(() => ({}))) as { url?: string; mensagem?: string; pix?: unknown }
+    if (r.ok && corpo.url && corpo.url.startsWith('https://')) { const pix = pixValido(corpo.pix); return pix ? { ok: true, url: corpo.url, pix } : { ok: true, url: corpo.url } }
     return { ok: false, mensagem: (mercado === 'us' ? undefined : corpo.mensagem) ?? M.falhou }
   } catch {
     return { ok: false, mensagem: M.rede }

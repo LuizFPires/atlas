@@ -21,6 +21,8 @@ export interface AsaasApi {
   /** Anual parcelado no cartão: uma cobrança com installmentCount e o total (com juros, quando houver). Devolve a 1ª parcela. */
   criarParcelamento(p: { customer: string; installmentCount: number; totalValue: number; dueDate: string; description: string; externalReference: string; callback?: { successUrl: string; autoRedirect: boolean } }): Promise<CobrancaAsaas>
   cancelarAssinatura(id: string): Promise<void>
+  /** QR Code do Pix de uma cobrança (imagem PNG em base64 e o copia e cola). Conta sem chave Pix: o Asaas recusa. */
+  pixDaCobranca(id: string): Promise<{ imagem: string; copia: string }>
   /** Liga o aviso de pagamento (webhook) com o token que o Asaas manda no cabeçalho asaas-access-token. */
   criarWebhook(w: { name: string; url: string; email: string; authToken: string; events: string[] }): Promise<{ id: string }>
 }
@@ -53,6 +55,13 @@ export function criarAsaasApi(chave: string, fetchFn: FetchFn): AsaasApi {
     async criarAssinatura(a) { const j = await chamar('POST', '/subscriptions', a); return { id: String(j.id) } },
     async cobrancasDaAssinatura(id) { const j = await chamar('GET', `/subscriptions/${encodeURIComponent(id)}/payments`); return (Array.isArray(j.data) ? j.data : []).map(cobranca) },
     async criarParcelamento(p) { return cobranca(await chamar('POST', '/payments', { ...p, billingType: 'CREDIT_CARD', value: p.totalValue })) },
+    async pixDaCobranca(id) {
+      const j = await chamar('GET', `/payments/${encodeURIComponent(id)}/pixQrCode`)
+      const imagem = typeof j.encodedImage === 'string' && /^[A-Za-z0-9+/=]{20,400000}$/.test(j.encodedImage) ? j.encodedImage : ''
+      const copia = typeof j.payload === 'string' && /^0002[\x20-\x7e]{20,600}$/.test(j.payload) ? j.payload : ''
+      if (!imagem || !copia) throw new ErroRegra('asaas_sem_pix', 'O Pix não veio agora.', 502)
+      return { imagem, copia }
+    },
     async cancelarAssinatura(id) { await chamar('DELETE', `/subscriptions/${encodeURIComponent(id)}`) },
     async criarWebhook(w) { const j = await chamar('POST', '/webhooks', { ...w, enabled: true, interrupted: false, apiVersion: 3, sendType: 'SEQUENTIALLY' }); return { id: String(j.id) } },
   }

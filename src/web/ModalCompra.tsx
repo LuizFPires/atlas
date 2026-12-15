@@ -3,7 +3,7 @@ import { CampoFalado, Icone } from '../ui'
 import { CHAVE_EMAIL_COMPRA } from './Cadastro'
 import { prateleira } from './conteudo'
 import { IndicacaoCompra } from './RepresentanteVendas'
-import { iniciarCompra, juntarFalaEmail } from './compra'
+import { iniciarCompra, juntarFalaEmail, pixPago, type PixNoSite } from './compra'
 import { sugerirEmail } from './email-conferir'
 import { mascaraDocumento } from './documento'
 import { opcoesParcelas, planoDoTipo, planoParcelado, reais, rotuloParcela, MAX_PARCELAS } from './parcelas'
@@ -25,7 +25,7 @@ const AJUDA_FORMA = {
   cartao: (c: Ciclo) => (c === 'anual' ? 'Em até 10x' : 'Todo mês, sozinho'),
 }
 
-export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, ciclo = 'anual', abrirPagamento = (url) => window.location.assign(url), idioma = 'pt', formasReal = ASAAS_NO_SITE }: { aberto: boolean; /** M158: Pix, boleto e cartão pelo Asaas (só com a chave de produção no cofre). */ formasReal?: boolean; onFechar: () => void; segmento?: string; /** Planos (28/11/2026): contratar Start, Team ou Master. */ plano?: IdPlano; ciclo?: Ciclo; abrirPagamento?: (url: string) => void; idioma?: Idioma }) {
+export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, ciclo = 'anual', abrirPagamento = (url) => window.location.assign(url), idioma = 'pt', formasReal = ASAAS_NO_SITE, pedirCompra = iniciarCompra, consultarPix = (ref) => pixPago(ref), intervaloPix = 4000 }: { aberto: boolean; /** M158: Pix, boleto e cartão pelo Asaas (só com a chave de produção no cofre). */ formasReal?: boolean; onFechar: () => void; segmento?: string; /** Planos (28/11/2026): contratar Start, Team ou Master. */ plano?: IdPlano; ciclo?: Ciclo; abrirPagamento?: (url: string) => void; idioma?: Idioma; /** Testes: a compra e a pergunta "o Pix caiu?". */ pedirCompra?: typeof iniciarCompra; consultarPix?: (ref: string) => Promise<boolean>; intervaloPix?: number }) {
   const en = idioma === 'en'
   const [email, setEmail] = useState('')
   const [documento, setDocumento] = useState('')
@@ -33,6 +33,9 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
   // M158 (Luiz, 14/12/2026): em real, o cliente escolhe Pix, boleto ou cartão (Asaas). Em dólar segue só cartão (Stripe).
   const [formaEscolhida, setForma] = useState<'pix' | 'boleto' | 'cartao'>('pix')
   const forma = formasReal ? formaEscolhida : 'cartao'
+  // Pix no próprio site (Luiz, 15/12/2026): o botão já diz o valor do Pix.
+  const vaiPix = !en && formasReal && !!planoAtlas && forma === 'pix'
+  const valorPix = planoAtlas ? (ciclo === 'anual' ? valorAnual(planoAtlas) : MENSAL[planoAtlas]) : 0
   const [erro, setErro] = useState('')
   const [indo, setIndo] = useState(false)
   const [aceito, setAceito] = useState(false)
@@ -40,8 +43,18 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
   const [conferindo, setConferindo] = useState(false)
   const [conferido, setConferido] = useState('')
   const ref = useRef<HTMLDivElement>(null)
+  // Luiz (15/12/2026, protótipo aprovado): no Pix, o QR Code aparece aqui mesmo; quando cai, segue sozinho para o cadastro.
+  const [pix, setPix] = useState<PixNoSite | null>(null)
+  const [copiado, setCopiado] = useState(false)
   const tipo = segmento ? 'prateleira' : 'implantacao'
   const plano = planoDoTipo(tipo, parcelas)
+
+  useEffect(() => {
+    if (!pix) return
+    let vivo = true
+    const t = setInterval(() => { void consultarPix(pix.ref).then((ok) => { if (vivo && ok) { clearInterval(t); abrirPagamento(`/compra/sucesso?session_id=${encodeURIComponent(pix.ref)}`) } }) }, intervaloPix)
+    return () => { vivo = false; clearInterval(t) }
+  }, [pix, consultarPix, intervaloPix, abrirPagamento])
 
   useEffect(() => {
     if (!aberto) return
@@ -62,10 +75,10 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
     setConferido(limpo)
     setConferindo(false)
     setIndo(true)
-    const r = await iniciarCompra(email, undefined, undefined, VERSAO_TERMOS, en ? 1 : parcelas, planoAtlas ? undefined : segmento, undefined, en ? 'us' : undefined, en ? undefined : documento, planoAtlas ? { plano: planoAtlas, ciclo, ...(en || !formasReal ? {} : { forma }) } : undefined)
+    const r = await pedirCompra(email, undefined, undefined, VERSAO_TERMOS, en ? 1 : parcelas, planoAtlas ? undefined : segmento, undefined, en ? 'us' : undefined, en ? undefined : documento, planoAtlas ? { plano: planoAtlas, ciclo, ...(en || !formasReal ? {} : { forma }) } : undefined)
     if (r.ok) {
       try { localStorage.setItem(CHAVE_EMAIL_COMPRA, email.trim().toLowerCase()) } catch { /* sem armazenamento: o e-mail é pedido de novo */ }
-      abrirPagamento(r.url)
+      if (r.pix) { setPix(r.pix); setIndo(false) } else abrirPagamento(r.url)
     }
     else { setErro(r.mensagem); setIndo(false) }
   }
@@ -79,7 +92,7 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
       <span className="c-mute">{en ? 'Is this the right one?' : 'É este mesmo?'}</span>
       <b className="v-email-grande">{email.trim().toLowerCase()}</b>
       <span className="c-mute">{en ? 'This is where your Atlas arrives. If one letter is wrong, the access goes to someone else.' : 'É nele que chega o seu Atlas. Se uma letra estiver errada, o acesso vai para outra pessoa.'}</span>
-      <button type="button" className="v-acao" disabled={indo} onClick={() => void ir(null, true)}>{indo ? (en ? 'Opening the payment page…' : 'Abrindo o pagamento…') : en ? 'Yes, go to payment' : 'Sim, ir para o pagamento'}</button>
+      <button type="button" className="v-acao" disabled={indo} onClick={() => void ir(null, true)}>{indo ? (en ? 'Opening the payment page…' : vaiPix ? 'Gerando o Pix…' : 'Abrindo o pagamento…') : en ? 'Yes, go to payment' : vaiPix ? 'Sim, gerar o Pix' : 'Sim, ir para o pagamento'}</button>
       <button type="button" className="v-acao v-acao--contorno" onClick={corrigir}>{en ? 'Fix the email' : 'Corrigir o e-mail'}</button>
     </div>
   ) : null
@@ -90,6 +103,24 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
     : `Atlas ${TP.planos[planoAtlas].nome}: ${ciclo === 'anual' ? `${dinheiro(valorAnual(planoAtlas))} por ano` : `${dinheiro(MENSAL[planoAtlas])} por mês`}, ${NO_FORMA[forma]}. ${forma === 'boleto' ? 'O acesso libera quando o banco confirma, em até 3 dias úteis. ' : ''}${ciclo === 'anual' && forma === 'cartao' ? '' : 'Renova sozinho; você cancela quando quiser.'}`) : null
   const anualNoCartao = !en && formasReal && !!planoAtlas && ciclo === 'anual' && forma === 'cartao'
   const opcoesAnual = planoAtlas ? Array.from({ length: MAX_PARCELAS }, (_, k) => planoParcelado(valorAnual(planoAtlas), k + 1)) : []
+  if (pix && !en) {
+    const copiar = async () => { try { await navigator.clipboard.writeText(pix.copia); setCopiado(true) } catch { setCopiado(false) } }
+    return (
+      <div className="v-fundo" onClick={onFechar}>
+        <div className="v-modal v-pix" role="dialog" aria-modal="true" aria-labelledby="v-pix-t" onClick={(e) => e.stopPropagation()}>
+          <h2 id="v-pix-t">Pague com Pix</h2>
+          <div className="v-modal-corpo">
+            <p className="v-pix-valor">{reais(pix.valor)}</p>
+            <p className="v-pix-para">Para SBL Engenharia (Atlas) · CNPJ 70.456.520/0001-99</p>
+            <img className="v-pix-qr" src={`data:image/png;base64,${pix.imagem}`} alt="QR Code do Pix" width={220} height={220} />
+            <div className="v-pix-copia"><code>{pix.copia}</code><button type="button" className="v-acao v-pix-copiar" onClick={() => void copiar()}>{copiado ? 'Copiado' : 'Copiar'}</button></div>
+            <p className="v-pix-espera" role="status"><i aria-hidden="true" />Esperando o Pix cair…</p>
+            <ol className="v-pix-passos"><li>Abra o app do seu banco e escolha Pix.</li><li>Leia o QR Code ou cole o código.</li><li>Pronto: esta tela segue sozinha.</li></ol>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (en) {
     // M31: em dólar é à vista, só cartão. Os textos legais ainda estão em português (o link avisa).
     const nomePronto = TEXTOS_VENDAS.en.prateleira.find((x) => x.segmento === segmento)?.nome.toLowerCase() ?? segmento
@@ -165,7 +196,7 @@ export function ModalCompra({ aberto, onFechar, segmento, plano: planoAtlas, cic
           </label>
           {erro && <p role="alert" className="v-erro">{erro}</p>}
           {blocoConferir}
-          {!conferindo && <button type="submit" className="v-acao" disabled={indo || !aceito}>{indo ? 'Abrindo o pagamento…' : <>Ir para o pagamento <Icone nome="seta" /></>}</button>}
+          {!conferindo && <button type="submit" className="v-acao v-acao--fixa" disabled={indo || !aceito}>{indo ? (vaiPix ? 'Gerando o Pix…' : 'Abrindo o pagamento…') : vaiPix ? <>Gerar o Pix de {dinheiro(valorPix)} <Icone nome="seta" /></> : <>Ir para o pagamento <Icone nome="seta" /></>}</button>}
           <button type="button" className="v-acao v-acao--contorno" onClick={onFechar}>Agora não</button>
         </form>
       </div>

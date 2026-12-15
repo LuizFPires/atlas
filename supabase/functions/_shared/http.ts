@@ -31,7 +31,7 @@ import type { DepsPagamento } from './pagamento/config.ts'
 import { cancelarCompra, cancelarMensalidade } from './pagamento/cancelamento.ts'
 import { processarAtrasos } from './pagamento/atraso.ts'
 import { processarWebhook } from './pagamento/webhook.ts'
-import { criarCheckoutAsaas } from './pagamento/asaas-checkout.ts'
+import { criarCheckoutAsaas, situacaoDaCompra } from './pagamento/asaas-checkout.ts'
 import { type DepsAsaas, processarWebhookAsaas } from './pagamento/asaas-webhook.ts'
 import { lerPersonalizacao, salvarPersonalizacaoDoPortal } from './personalizacao.ts'
 import { cadastrar, corrigirEmailDaCompra, type DepsCadastro } from './cadastro.ts'
@@ -449,6 +449,12 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await criarCheckoutAsaas(ctx.asaas.deps, { conta_id: ctx.asaas.contaId, plano: s('plano'), ciclo: s('ciclo'), forma: s('forma'), parcelas: Number((b as Record<string, unknown>).parcelas) || 1, email: s('email'), documento: s('documento'), representante: s('representante'), aceite_termos_versao: (b as Record<string, unknown>).aceite_termos === true ? s('versao_termos') : '' }))
         }
         return json(await criarCheckout(ctx.pagamento, { conta_id: s('conta_id'), tipo, segmento: s('segmento'), plano: s('plano'), ciclo: s('ciclo'), email: s('email'), representante: s('representante'), documento: s('documento'), parcelas: Number((b as Record<string, unknown>).parcelas) || 1, licenca_id: s('licenca_id'), aceite_termos_versao: (b as Record<string, unknown>).aceite_termos === true ? s('versao_termos') : '', ...(s('origem') === 'app' ? { origem: 'app' as const } : {}), ...(s('mercado') === 'us' ? { mercado: 'us' as const } : {}) }))
+      }
+      // Luiz (15/12/2026): a tela do Pix no site pergunta se ele já caiu. Pública, só sim/não, e com limite por IP.
+      case '/compra/situacao': {
+        if (!ctx.asaas) return json({ paga: false })
+        if (!(await ctx.asaas.deps.store.tentarEvento(`situacao:ip:${ipDe(req)}`, 300, 15 * 60_000, ctx.asaas.deps.agora()))) return json({ erro: 'muitas_solicitacoes' }, 429)
+        return json(await situacaoDaCompra(ctx.asaas.deps, ctx.asaas.contaId, (b as Record<string, unknown>).ref))
       }
       case '/cadastro': {
         if (!ctx.cadastro) return json({ erro: 'cadastro_indisponivel' }, 503)
