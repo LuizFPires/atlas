@@ -59,12 +59,22 @@ test('clicar no cartão abre a obra na etapa em que ela está; "Nova obra" leva 
   expect(onNova).toHaveBeenCalled()
 })
 
-test('Obras concluídas: só as prontas, com o selo No ar', async () => {
+// Luiz, 15/12/2026 09h00 (print do Talkin): a obra pronta que ainda não foi colocada no ar aparecia com o selo NO AR.
+test('Obras concluídas: pronta sem estar no ar diz isso e chama para colocar no ar (nunca NO AR)', async () => {
   render(<Canteiro modo="concluidas" obras={ponte} painel={painel} onAbrir={() => {}} onNova={() => {}} />)
   const cartoes = await screen.findAllByRole('article')
   expect(cartoes).toHaveLength(1)
-  expect(within(cartoes[0]).getByText('NO AR')).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Prontas e no ar' })).toBeInTheDocument()
+  expect(within(cartoes[0]).queryByText('NO AR')).toBeNull()
+  expect(within(cartoes[0]).getByText('PRONTA · FALTA COLOCAR NO AR')).toBeInTheDocument()
+  expect(within(cartoes[0]).getByText('Pronta. Falta só colocar no ar: abra a obra e toque em Colocar no ar.')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Obras prontas' })).toBeInTheDocument()
+})
+
+test('Obras concluídas: no ar de verdade (com endereço) leva o selo NO AR', async () => {
+  const comEnd = { ...ponte, situacao: async (p: string) => (p === 'barbearia-do-ze' ? { ...SITUACOES[p], noAr: { endereco: 'barbeariadoze.app.br', quando: '2026-10-28T15:00:00.000Z' } } : SITUACOES[p]) } as unknown as PonteObras
+  render(<Canteiro modo="concluidas" obras={comEnd} painel={painel} onAbrir={() => {}} onNova={() => {}} />)
+  const [c] = await screen.findAllByRole('article')
+  expect(within(c).getByText('NO AR')).toBeInTheDocument()
 })
 
 test('sem obras: o Canteiro convida a começar a primeira', async () => {

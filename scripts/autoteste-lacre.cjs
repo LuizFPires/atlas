@@ -20,17 +20,29 @@ const matarTodos = () => {
   else spawnSync('pkill', ['-x', nomeProc], { stdio: 'ignore' })
 }
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
+// Espera o Atlas sumir de verdade (até 15 s): um processo que ainda segura a trava de "uma janela só" faz o novo sair com 0
+// em seguida, e o teste lia isso como "não abre" (falhou assim 2 vezes em 15/12/2026, sem relação com a mudança testada).
+const aindaRodando = () => {
+  if (process.platform !== 'win32') return spawnSync('pgrep', ['-x', nomeProc]).status === 0
+  const r = spawnSync('tasklist', ['/FI', `IMAGENAME eq ${nomeProc}.exe`, '/NH'], { encoding: 'utf8' })
+  return String(r.stdout || '').toLowerCase().includes(`${nomeProc.toLowerCase()}.exe`)
+}
+async function matarEEsperar() {
+  matarTodos()
+  for (let i = 0; i < 30 && aindaRodando(); i++) { await dormir(500); if (i % 6 === 5) matarTodos() }
+  await dormir(1500)
+}
 
 /** Abre o Atlas e diz se ele continua aberto depois da espera. */
 async function ficaAberto() {
-  matarTodos(); await dormir(1500)
+  await matarEEsperar()
   let saiu = null
   const p = spawn(exe, [], { stdio: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined } })
   p.on('exit', (c, s) => { saiu = c ?? s ?? 'saiu' })
   p.on('error', (e) => { saiu = String(e && e.message) })
   await dormir(ESPERA_MS)
   const aberto = saiu === null
-  matarTodos(); await dormir(1500)
+  await matarEEsperar()
   return { aberto, saiu }
 }
 
@@ -40,7 +52,9 @@ async function main() {
   const alvo = pacotes.map((arq) => ({ arq, dados: fs.readFileSync(arq) })).map((x) => ({ ...x, i: x.dados.indexOf(MARCA) })).find((x) => x.i >= 0)
   if (!alvo) throw new Error('não achei o trecho de teste dentro do pacote: o autoteste precisa ser atualizado')
 
-  const a = await ficaAberto()
+  // Abrir intacto e reabrir no fim: uma segunda chance se sair com 0 (a trava de uma janela só), nunca no teste do pacote mexido.
+  const abrirComChance = async () => { const r = await ficaAberto(); return r.aberto || r.saiu !== 0 ? r : ficaAberto() }
+  const a = await abrirComChance()
   console.log(`1. Atlas intacto abre: ${a.aberto ? 'sim' : 'NÃO (saiu: ' + a.saiu + ')'}`)
   if (!a.aberto) throw new Error('o Atlas instalado não abre (antes de qualquer alteração)')
 
@@ -54,7 +68,7 @@ async function main() {
   console.log(`2. Atlas com UMA letra trocada em ${path.basename(alvo.arq)} abre: ${b.aberto ? 'SIM (lacre não funcionou)' : 'não (saiu: ' + b.saiu + ')'}`)
   if (b.aberto) throw new Error('o lacre não funcionou: o Atlas abriu com o pacote alterado')
 
-  const c = await ficaAberto()
+  const c = await abrirComChance()
   console.log(`3. Pacote devolvido, Atlas abre de novo: ${c.aberto ? 'sim' : 'NÃO'}`)
   if (!c.aberto) throw new Error('depois de devolver o pacote, o Atlas não abriu')
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n## Lacre do pacote\n- Atlas intacto abre: **sim**\n- Com uma letra trocada no pacote: **não abre**\n- Pacote devolvido: **abre**\n')

@@ -102,6 +102,7 @@
 .at-pn__faixa-txt > span { font-size: 14px; line-height: 1.5; color: var(--mute); }
 .at-pn__faixa-rot { font: 600 11px var(--font-mono); letter-spacing: 0.12em; color: var(--cor) !important; }
 .at-pn__faixa-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.at-pn__faixa-nota { flex-basis: 100%; font-size: 14px; color: var(--mute); }
 .at-pn__faixa-sinal { flex: none; font: 500 12px var(--font-mono); color: var(--mute2, var(--mute)); }
 .at-pn__balao { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); max-width: 320px; padding: 10px 14px; border-radius: 14px; background: rgba(16, 18, 20, 0.92); border: 1px solid #C6F135; color: #EDEFEA; font-size: 14px; line-height: 1.4; text-align: center; pointer-events: none; z-index: 2; }
 .at-pn__balao b { display: block; margin-bottom: 2px; color: #C6F135; }

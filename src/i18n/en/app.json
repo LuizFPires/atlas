@@ -1,4 +1,8 @@
 {
+"Obras prontas": "Finished projects",
+"PRONTA · FALTA COLOCAR NO AR": "FINISHED · NOT LIVE YET",
+"Pronta. Falta só colocar no ar: abra a obra e toque em Colocar no ar.": "Finished. It just needs to go live: open the project and tap Go live.",
+"Nada se perde: quando você toca em Continuar obra, ela segue de onde parou.": "Nothing is lost: when you tap Continue project, it picks up where it left off.",
 "TRAZENDO O QUE A NUVEM FEZ · NÃO É ERRO": "BRINGING IN THE CLOUD'S WORK · NOT AN ERROR",
 "O Atlas está trazendo do GitHub o que a nuvem já fez.": "Atlas is bringing in from GitHub what the cloud already did.",
 "A obra só continua neste computador depois que isso chegar, para não refazer nada. Ele tenta de novo a cada minuto. Se passar de 10 minutos, toque em Chamar o Claude.": "The project only continues on this computer once that arrives, so nothing is redone. It tries again every minute. If it takes more than 10 minutes, tap Call Claude.",
