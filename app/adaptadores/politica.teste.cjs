@@ -151,6 +151,7 @@ test('o arquivo da nuvem de versões antigas do Atlas também não é sinal; mex
     assert.deepEqual(sinaisNoCodigo(obra({ [CAMINHO]: yml.replace(/\n/g, '\r\n') }).cwd), [], `${v} no Windows`)
     assert.ok(sinaisNoCodigo(obra({ [CAMINHO]: yml.replace('npm install -g @anthropic-ai/claude-code', 'npx -y @anthropic-ai/claude-code -p "construa"') }).cwd).length > 0, `${v} mexido`)
   }
+})
 
 // Luiz (14/12/2026, TALKIN): o Atlas tenta religar a obra sozinho; cada tentativa avisava o servidor de novo (7 avisos em 9 min).
 // O mesmo sinal da mesma obra é avisado UMA vez; a recusa continua em toda tentativa.
