@@ -9687,12 +9687,20 @@ var require_assinatura_servidor = /* @__PURE__ */ __commonJSMin(((exports, modul
 		return Buffer.from(chave, "base64").length === 32;
 	}
 	/** true só se `resposta` foi assinada pelo servidor dono de `chave`, para ESTE computador (`hash`), e ainda está no prazo. */
-	function confere({ chave, resposta, hash, agora = /* @__PURE__ */ new Date() }) {
+	function confere(dados) {
+		return motivoDaRecusa(dados) === null;
+	}
+	/**
+	* Por que a resposta não vale: null (vale), 'assinatura' (não é do servidor de verdade, ou é de outro computador) ou 'relogio'
+	* (a assinatura é boa, mas o prazo não bate com a hora deste computador: relógio errado em mais de 24 h, ou resposta velha).
+	* 'relogio' continua NÃO liberando; só serve para dizer ao dono o motivo certo, em vez de "confira a sua licença".
+	*/
+	function motivoDaRecusa({ chave, resposta, hash, agora = /* @__PURE__ */ new Date() }) {
 		try {
-			if (!chaveValida(chave) || !resposta || typeof resposta !== "object") return false;
-			if (typeof resposta.assinatura !== "string" || !/^[A-Za-z0-9_-]{80,90}$/.test(resposta.assinatura)) return false;
+			if (!chaveValida(chave) || !resposta || typeof resposta !== "object") return "assinatura";
+			if (typeof resposta.assinatura !== "string" || !/^[A-Za-z0-9_-]{80,90}$/.test(resposta.assinatura)) return "assinatura";
 			const ate = Date.parse(resposta.valido_ate);
-			if (!Number.isFinite(ate) || Math.abs(ate - agora.getTime()) > FOLGA_RELOGIO_MS) return false;
+			if (!Number.isFinite(ate)) return "assinatura";
 			const pk = crypto.createPublicKey({
 				key: {
 					kty: "OKP",
@@ -9701,13 +9709,15 @@ var require_assinatura_servidor = /* @__PURE__ */ __commonJSMin(((exports, modul
 				},
 				format: "jwk"
 			});
-			return crypto.verify(null, Buffer.from(payload(resposta, hash)), pk, Buffer.from(resposta.assinatura, "base64url"));
+			if (!crypto.verify(null, Buffer.from(payload(resposta, hash)), pk, Buffer.from(resposta.assinatura, "base64url"))) return "assinatura";
+			return Math.abs(ate - agora.getTime()) > FOLGA_RELOGIO_MS ? "relogio" : null;
 		} catch {
-			return false;
+			return "assinatura";
 		}
 	}
 	module.exports = {
 		confere,
+		motivoDaRecusa,
 		chaveValida,
 		payload,
 		FOLGA_RELOGIO_MS
@@ -9715,7 +9725,7 @@ var require_assinatura_servidor = /* @__PURE__ */ __commonJSMin(((exports, modul
 }));
 // app/adaptadores/licenca.cjs
 var require_licenca = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	const { confere, chaveValida } = require_assinatura_servidor();
+	const { motivoDaRecusa, chaveValida } = require_assinatura_servidor();
 	const CHAVE_COFRE = "atlas/dispositivo";
 	const MAX_RESPOSTA = 2e4;
 	function enderecoDaApi(bruto) {
@@ -9815,12 +9825,18 @@ var require_licenca = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						d = JSON.parse(texto);
 					} catch {}
 					if (d && d.pode_construir === true && d.motivo === "ok") {
-						if (comChave ? !confere({
-							chave,
-							resposta: d,
-							hash,
-							agora: agora()
-						}) : exigirAssinatura) return {
+						if (comChave) {
+							const recusa = motivoDaRecusa({
+								chave,
+								resposta: d,
+								hash,
+								agora: agora()
+							});
+							if (recusa) return {
+								ok: false,
+								motivo: recusa === "relogio" ? "relogio" : "negado"
+							};
+						} else if (exigirAssinatura) return {
 							ok: false,
 							motivo: "negado"
 						};

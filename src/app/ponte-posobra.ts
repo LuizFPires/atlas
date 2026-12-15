@@ -176,7 +176,7 @@ export interface PedidoGuardado { pedido: PedidoPosObra; etapa: 'recebido' | 'en
 
 // ---- Licença ------------------------------------------------------------------------------------------------------------------
 
-export type MotivoSemLicenca = 'atrasada' | 'pausada' | 'cancelada' | 'cortesia-expirada' | 'negado' | 'sem-conexao' | 'indisponivel'
+export type MotivoSemLicenca = 'atrasada' | 'pausada' | 'cancelada' | 'cortesia-expirada' | 'negado' | 'sem-conexao' | 'indisponivel' | 'relogio'
 export type ResultadoLicenca = { ok: true } | { ok: false; motivo: MotivoSemLicenca }
 
 export interface PonteLicenca {
@@ -196,6 +196,8 @@ export function recadoLicenca(motivo: MotivoSemLicenca): string {
       return 'A sua cortesia de acesso chegou ao fim, então eu não consigo mexer na obra agora. O que já está no ar e o código no seu GitHub continuam seus. Para continuar, é só assinar o Atlas.'
     case 'sem-conexao':
       return 'Não consegui conferir a sua licença porque estou sem internet. Confira a conexão e tente de novo: eu só mexo na obra depois de conferir.'
+    case 'relogio':
+      return 'A data e a hora deste computador estão erradas, e por isso eu não consegui conferir a sua licença. Acerte a data e a hora (o jeito mais fácil é ligar "Definir horário automaticamente" nas configurações do computador) e tente de novo. A sua licença não tem nada de errado.'
     case 'indisponivel':
       return 'A conferência da licença ainda não está disponível por aqui. Por segurança eu não mexo na obra sem ela. Tente de novo daqui a pouco.'
     default:

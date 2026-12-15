@@ -62,3 +62,9 @@ test('main.cjs liga o vigia da licença, de tempos em tempos, e confere de novo 
   const eu = main.indexOf('criarVigiaLicenca({')
   for (const nome of ['const licenca = ', 'const construcao = ', 'const diario = ', 'const obras = ']) assert.ok(main.indexOf(nome) >= 0 && main.indexOf(nome) < eu, nome)
 })
+
+test('relógio do computador errado NUNCA para uma obra que já está rodando (auditoria de 15/12/2026)', async () => {
+  const m = montar({ respostas: [{ ok: false, motivo: 'relogio' }] })
+  for (let i = 0; i < 4; i++) assert.equal(await m.v.conferir(), 'sem-resposta')
+  assert.deepEqual(m.paradas, [])
+})

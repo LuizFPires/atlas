@@ -140,11 +140,12 @@ const MSG = {
   incompleto: 'O kit chegou incompleto. Tente de novo em instantes; nada foi guardado.',
   rede: 'Sem internet no momento, ou o servidor do Atlas não respondeu (tentei 3 vezes). Confira a conexão e tente de novo.',
   negado: 'Não foi possível liberar o kit agora. Confira a sua licença.',
+  relogio: 'A data e a hora deste computador estão erradas, e por isso o Atlas não conseguiu conferir a sua licença. Acerte a data e a hora (o jeito mais fácil é ligar "Definir horário automaticamente" nas configurações do computador) e tente de novo. A sua licença não tem nada de errado.',
 }
 
 /**
  * `deps`: { dadosApp, cofre, hashComputador (async () => hex), api (string|null), buscar? (fetch), licencaEmDia? }.
- * `licencaEmDia` (async () => boolean; Atlas instalado): a licença é conferida ANTES de pedir o kit, com a assinatura do servidor
+ * `licencaEmDia` (async () => boolean | { ok, motivo }; Atlas instalado): a licença é conferida ANTES de pedir o kit, com a assinatura do servidor
  * de verdade (licenca.cjs). Sem isso, um servidor falso com um kit copiado bastava para a obra começar.
  */
 function criarKit({ dadosApp, cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), licencaEmDia = null }) {
@@ -197,7 +198,13 @@ function criarKit({ dadosApp, cofre, hashComputador, api = process.env.ATLAS_API
         if (g && typeof g.token === 'string' && g.token) ativ = { token: g.token, email: typeof g.email === 'string' ? g.email : '' }
       } catch { /* cofre indisponível = sem licença */ }
       if (!ativ) return { ok: false, mensagem: MSG.ativar }
-      if (licencaEmDia && !(await Promise.resolve().then(licencaEmDia).catch(() => false))) return { ok: false, mensagem: MSG.negado }
+      if (licencaEmDia) {
+        // Aceita true/false (antigo) ou o resultado inteiro de licenca.verificar(), para dizer o motivo certo.
+        const lic = await Promise.resolve().then(licencaEmDia).catch(() => false)
+        const emDia = lic === true || (!!lic && lic.ok === true)
+        const motivo = lic && typeof lic === 'object' ? lic.motivo : null
+        if (!emDia) return { ok: false, mensagem: motivo === 'sem-conexao' ? MSG.rede : motivo === 'relogio' ? MSG.relogio : MSG.negado }
+      }
       let texto
       let ok
       // Servidor que pisca (sem internet por um instante, erro 5xx): tenta 3 vezes antes de parar a obra (27/11/2026).
