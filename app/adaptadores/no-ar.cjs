@@ -1282,4 +1282,24 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   }
 }
 
-module.exports = { jeitoDoLogin, emailsDeCodigo, ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA, ITENS_DA_VISTORIA }
+/** Talkin (14/12/2026): a frase da parada para o diário da obra (que vai ao servidor e ao celular). Leva o passo e o motivo do
+ *  serviço para dar para saber depois o que falhou; tira chave, token e e-mail. */
+const NOME_DO_PASSO = { vistoria: 'da vistoria', banco: 'do banco de dados', publicar: 'de publicar o site', robo: 'do robô', github: 'do GitHub', teste: 'do teste no ar', acesso: 'do acesso do dono', celular: 'dos avisos no celular' }
+function textoDaParada(erro) {
+  const fim = ' O sistema no ar continua o de antes.'
+  if (!erro || typeof erro !== 'object') return `Colocar no ar parou.${fim}`
+  const motivo = erro.motivo ? String(erro.motivo).slice(0, 60) : ''
+  const passo = NOME_DO_PASSO[erro.passo] ? ` no passo ${NOME_DO_PASSO[erro.passo]}` : ''
+  const det = typeof erro.detalhe === 'string' ? erro.detalhe
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, '[chave]')
+    .replace(/\b(sbp|sb_secret|sb_publishable|sk|pk|rk|whsec|ghp|gho|ghs|github_pat|vercel)_[\w-]{8,}/gi, '[chave]')
+    .replace(/\$aact_[\w$-]{8,}/g, '[chave]')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[e-mail]')
+    .replace(/\s+/g, ' ').trim() : ''
+  const base = `Colocar no ar parou${passo}${motivo ? ` (${motivo})` : ''}`
+  if (!det) return `${base}.${fim}`
+  const cabe = 400 - base.length - fim.length - 3
+  return `${base}: ${det.length > cabe ? `${det.slice(0, cabe - 1)}…` : det}.${fim}`.replace(/\.\.(?= O sistema)/, '.')
+}
+
+module.exports = { textoDaParada, jeitoDoLogin, emailsDeCodigo, ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA, ITENS_DA_VISTORIA }
