@@ -9,9 +9,9 @@ import { type ArmazemPrototipos, guardarTelasDoProjeto } from './prototipo-link.
 import { ErroRegra, type Deps } from './tipos.ts'
 import { motivoDaLicenca, verificar } from './verificar.ts'
 
-export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral'] as const
+export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO)[number]
-export const FASES = ['na_fila', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro'] as const
+export const FASES = ['na_fila', 'perguntas', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro'] as const
 export type FaseProjeto = (typeof FASES)[number]
 export type EstadoPedido = 'pendente' | 'entregue' | 'feito' | 'erro'
 
@@ -26,12 +26,15 @@ export interface Pedido {
   criado_em: Date
   entregue_em: Date | null
 }
+export interface PerguntaCelular { assunto?: string; pergunta: string; porque: string; opcoes?: Array<{ titulo: string; detalhe?: string }>; recomendada?: number; varias?: boolean }
 export interface ProjetoCelular {
   obra_id: string
   nome: string
   fase: FaseProjeto
   progresso: { feitas: number; total: number; atual: string; telas: Array<{ nome: string; pronta: boolean }> }
   nomes: Array<{ nome: string; porque: string }>
+  /** Luiz (14/12/2026): na fase 'perguntas', o que faltou decidir (as mesmas perguntas da tela do computador). */
+  perguntas?: PerguntaCelular[]
   mensagem: string
   telas_token: string | null
   atualizado_em: Date
@@ -156,6 +159,12 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       }
     }
     case 'ajuste': return { texto: textoLivre(dados.texto, 1, 4000) }
+    // Luiz (14/12/2026): as respostas das perguntas que mudam a construção, já em linhas ("- pergunta resposta").
+    case 'decisoes': {
+      const l = dados.linhas
+      if (!Array.isArray(l) || l.length < 1 || l.length > 7) throw invalido()
+      return { linhas: l.map((x) => textoLivre(x, 3, 600)) }
+    }
     case 'nome': {
       const nome = limparTexto(dados.nome, 60)
       if (!nome) throw invalido()
@@ -419,6 +428,7 @@ function validarProjeto(obra_id: unknown, x: unknown): Omit<ProjetoCelular, 'tel
   if (!Array.isArray(telas) || telas.length > 40) throw invalido()
   const nomes = p.nomes ?? []
   if (!Array.isArray(nomes) || nomes.length > 3) throw invalido()
+  const perguntas = validarPerguntas(p.perguntas)
   return {
     obra_id,
     nome: limparTexto(p.nome, 80),
@@ -428,8 +438,28 @@ function validarProjeto(obra_id: unknown, x: unknown): Omit<ProjetoCelular, 'tel
       telas: telas.map((t) => ({ nome: limparTexto((t as Record<string, unknown>)?.nome, 60), pronta: (t as Record<string, unknown>)?.pronta === true })),
     },
     nomes: nomes.map((n) => ({ nome: limparTexto((n as Record<string, unknown>)?.nome, 60), porque: limparTexto((n as Record<string, unknown>)?.porque, 140) })).filter((n) => n.nome),
+    ...(perguntas.length ? { perguntas } : {}),
     mensagem: limparTexto(p.mensagem, 280),
   }
+}
+
+const ASSUNTO_RE = /^[a-z]{1,20}$/
+function validarPerguntas(v: unknown): PerguntaCelular[] {
+  if (v === undefined || v === null) return []
+  if (!Array.isArray(v) || v.length > 7) throw invalido()
+  return v.map((x) => {
+    const q = objeto(x)
+    const pergunta = limparTexto(q.pergunta, 160)
+    if (!pergunta) throw invalido()
+    if (q.assunto !== undefined && (typeof q.assunto !== 'string' || !ASSUNTO_RE.test(q.assunto))) throw invalido()
+    const base: PerguntaCelular = { ...(q.assunto ? { assunto: q.assunto as string } : {}), pergunta, porque: limparTexto(q.porque, 200) }
+    if (q.opcoes === undefined) return base
+    if (!Array.isArray(q.opcoes) || q.opcoes.length < 2 || q.opcoes.length > 4) throw invalido()
+    const opcoes = q.opcoes.map((o) => { const r = objeto(o); const titulo = limparTexto(r.titulo, 80); if (!titulo) throw invalido(); const detalhe = limparTexto(r.detalhe, 120); return { titulo, ...(detalhe ? { detalhe } : {}) } })
+    const rec = q.recomendada ?? 0
+    if (typeof rec !== 'number' || !Number.isInteger(rec) || rec < 0 || rec >= opcoes.length) throw invalido()
+    return { ...base, opcoes, recomendada: rec, varias: q.varias === true }
+  })
 }
 
 export async function publicarProjeto(d: Deps, canal: CanalCelular | undefined, armazem: ArmazemPrototipos | undefined, a: Auth & { obra_id: unknown; projeto: unknown; documento: unknown }) {

@@ -486,3 +486,18 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .pf-sair { all: unset; align-self: center; color: var(--mute); font-size: 14px; padding: 8px; cursor: pointer; }
 .pf-topo { display: flex; align-items: center; gap: 10px; }
 .pf-outro { margin-left: auto; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #3A3F46; background: transparent; color: #EDEFEA; font: 600 13px 'Geist', system-ui, sans-serif; cursor: pointer; }
+
+/* Luiz (14/12/2026): perguntas que mudam a construção, uma por tela. */
+.cel-perg-vem, .cel-perg-dec { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cel-perg-vem li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--card-b); background: var(--card); }
+.cel-perg-dec li { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--card-b); background: var(--card); }
+.cel-perg-dec__pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cel-perg-dec__pe em { font: 600 10px var(--font-mono); letter-spacing: .06em; font-style: normal; border: 1px solid var(--card-b); border-radius: 999px; padding: 3px 8px; color: var(--mute); }
+.cel-perg-dec__pe em.cel-perg-dec__voce { border-color: transparent; background: var(--soft); color: var(--lime-txt, var(--lime)); }
+.cel-perg-prog { display: flex; align-items: center; gap: 10px; }
+.cel-perg-prog span { flex: 1; height: 6px; border-radius: 9px; background: var(--card-b); overflow: hidden; }
+.cel-perg-prog i { display: block; height: 100%; border-radius: 9px; background: var(--lime); }
+.cel-perg-prog b { font: 600 11px var(--font-mono); color: var(--mute); }
+.cel-perg-porque { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--card-b); font-size: 14px; color: var(--mute); }
+.cel-perg-porque b { color: var(--text); }
+.cel-perg-rec { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font: 600 10px var(--font-mono); letter-spacing: .08em; font-style: normal; vertical-align: 2px; }

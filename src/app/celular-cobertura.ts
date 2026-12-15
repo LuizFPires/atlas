@@ -71,7 +71,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:prototipo:progresso': { mostra: 'projeto (telas ficando prontas)' }, 'atlas:prototipo:mapear': { celular: ['obra_nova'] }, 'atlas:prototipo:pintar': { celular: ['obra_nova'] },
   'atlas:prototipo:adotarImportado': { excecao: 'parte de atlas:importar:escolher' },
 
-  'atlas:ideia:conferir': { sozinho: 'confere o relato antes de desenhar (pelo celular, junto com a obra nova)' },
+  'atlas:ideia:conferir': { celular: ['obra_nova', 'decisoes'] },
   'atlas:politica:analise': { excecao: '"Acha que é engano? Explique" vai para a equipe do Atlas com o texto do dono; fica no computador, onde o bloqueio aparece com o motivo.' },
   'atlas:politica:situacao': { mostra: 'mudança bloqueada aparece no cartão de mudança' },
   'atlas:batismo:sugerir': { celular: ['aprovar_telas'] }, 'atlas:batismo:batizar': { celular: ['nome'] }, 'atlas:nomes:conferir': { sozinho: 'confere nomes livres ao sugerir' },

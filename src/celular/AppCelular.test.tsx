@@ -44,6 +44,51 @@ test('Minhas obras: estado do notebook e as abas Em andamento, Concluídas, Para
   expect(screen.getByText(/Nenhuma obra excluída/)).toBeInTheDocument()
 })
 
+// Luiz (14/12/2026): pelo celular a obra nova também passa pelas perguntas que mudam a construção, uma por tela.
+test('do celular: faltou decidir — perguntas com respostas prontas, as decisões vão para o notebook e ele desenha', async () => {
+  const perguntas = [
+    { assunto: 'ver', pergunta: 'Os barbeiros veem a agenda de todo mundo?', porque: 'Define quem vê o quê.', opcoes: [{ titulo: 'Cada barbeiro vê a sua', detalhe: 'Você vê tudo' }, { titulo: 'Todo mundo vê tudo' }], recomendada: 0, varias: false },
+    { assunto: 'regras', pergunta: 'Até quando o cliente pode cancelar?', porque: 'O sistema obedece.', opcoes: [{ titulo: 'Até 2 horas antes' }, { titulo: 'A qualquer hora' }], recomendada: 0, varias: false },
+  ]
+  const api = criarApiCelularFixture({ perguntas })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Digitar em vez de falar' }))
+  await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
+  expect(await screen.findByRole('heading', { name: 'Só faltaram 2 perguntas.' }, { timeout: 3000 })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Começar as perguntas' }))
+  expect(screen.getByText('1 DE 2')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: perguntas[0].pergunta })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: /Todo mundo vê tudo/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Próxima' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Deixa o Atlas decidir' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ver as minhas decisões' }))
+  const dec = screen.getByRole('list', { name: 'Suas decisões' })
+  expect(within(dec).getByText('Todo mundo vê tudo')).toBeInTheDocument()
+  expect(within(dec).getByText('Até 2 horas antes')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Está certo, mandar desenhar' }))
+  expect(api.pedidos[1]).toMatchObject({ tipo: 'decisoes', dados: { linhas: ['- Os barbeiros veem a agenda de todo mundo? Todo mundo vê tudo', '- Até quando o cliente pode cancelar? O cliente deixou o Atlas decidir. Recomendado: Até 2 horas antes.'] } })
+  expect(await screen.findByRole('heading', { name: /desenhando as telas/ }, { timeout: 3000 })).toBeInTheDocument()
+})
+
+test('do celular: "Pular: o Atlas decide tudo" manda as decisões recomendadas de uma vez', async () => {
+  const api = criarApiCelularFixture({ perguntas: [{ pergunta: 'Qual é a regra?', porque: 'p' }] })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Digitar em vez de falar' }))
+  await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Pular: o Atlas decide tudo' }, { timeout: 3000 }))
+  await userEvent.click(screen.getByRole('button', { name: 'Está certo, mandar desenhar' }))
+  expect(api.pedidos[1]).toMatchObject({ tipo: 'decisoes', dados: { linhas: ['- Qual é a regra? O cliente deixou o Atlas decidir: escolha o mais simples.'] } })
+})
+
 test('do celular: ideia, visual, telas surgindo, ajuste, nome e deixar o Atlas construir', async () => {
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)

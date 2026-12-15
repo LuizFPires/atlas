@@ -64,6 +64,46 @@ test('obra nova: cria a pasta, escolhe o estilo, desenha a partir do relato e pu
   expect(respostas).toEqual([{ id: 'a'.repeat(32), estado: 'feito', mensagem: '' }])
 })
 
+// Luiz (14/12/2026): pelo celular a obra nova também passa pelas perguntas que mudam a construção. O notebook confere o relato
+// com o Claude; faltou decidir: publica as perguntas e espera. As decisões chegam e a obra segue com elas no relato.
+test('obra nova com perguntas: publica a fase "perguntas" e não desenha; as decisões entram no relato e a obra segue', async () => {
+  const id = (n: number) => String(n).repeat(32)
+  const { ex, respostas, projetos, pontes, memoria } = montar([[obraNova()], [pedido({ id: id(1), tipo: 'decisoes', dados: { linhas: ['- Os barbeiros veem a agenda de todo mundo? Todo mundo vê tudo'] } })]])
+  const faltam = [{ assunto: 'ver', pergunta: 'Os barbeiros veem a agenda de todo mundo?', porque: 'Define quem vê o quê.', opcoes: [{ titulo: 'Cada um vê a sua' }, { titulo: 'Todo mundo vê tudo' }], recomendada: 0, varias: false }]
+  const conferir = vi.fn(async () => ({ cobertos: [], faltam }))
+  const desenhar = vi.spyOn(pontes.prototipo, 'desenhar')
+  Object.assign(pontes, { ideia: { conferir } })
+  await ex.batida(); await ex.ocioso()
+  expect(conferir).toHaveBeenCalledWith(relato, true)
+  expect(projetos[projetos.length - 1].p).toEqual(expect.objectContaining({ fase: 'perguntas', perguntas: faltam }))
+  expect(desenhar).not.toHaveBeenCalled()
+  expect(respostas[0].estado).toBe('feito')
+  await ex.batida(); await ex.ocioso()
+  expect(desenhar).toHaveBeenCalledTimes(1)
+  expect(desenhar.mock.calls[0][3]).toBe(`${relato}\n\n## Decisões do dono (o cliente já respondeu; não pergunte de novo)\n- Os barbeiros veem a agenda de todo mundo? Todo mundo vê tudo`)
+  expect(projetos[projetos.length - 1].p.fase).toBe('telas_prontas')
+  expect(respostas.map((r) => r.estado)).toEqual(['feito', 'feito'])
+  expect(memoria.ler()['c0123456789abcdef'].pendente).toBeUndefined()
+})
+
+test('obra nova: contou tudo (sem perguntas) ou o Claude não respondeu a conferência: desenha direto', async () => {
+  for (const conferir of [vi.fn(async () => ({ cobertos: [], faltam: [] })), vi.fn(async () => { throw new Error('claude-falhou') })]) {
+    const { ex, projetos, pontes } = montar([[obraNova()]])
+    Object.assign(pontes, { ideia: { conferir } })
+    await ex.batida(); await ex.ocioso()
+    expect(projetos.some((p) => p.p.fase === 'perguntas')).toBe(false)
+    expect(projetos[projetos.length - 1].p.fase).toBe('telas_prontas')
+  }
+})
+
+test('decisões de uma obra que não está esperando perguntas: erro, nada é desenhado', async () => {
+  const { ex, respostas, pontes } = montar([[pedido({ tipo: 'decisoes', dados: { linhas: ['- a b'] } })]])
+  const desenhar = vi.spyOn(pontes.prototipo, 'desenhar')
+  await ex.batida(); await ex.ocioso()
+  expect(respostas[0].estado).toBe('erro')
+  expect(desenhar).not.toHaveBeenCalled()
+})
+
 test('obra nova com fotos do celular: baixa cada foto para a pasta da obra antes de pedir o estilo', async () => {
   const { ex, imagens, respostas } = montar([[obraNova({ visual: { modo: 'prints', observacao: 'gostei da agenda', cores: [], referencias: ['b'.repeat(32), 'c'.repeat(32)] } })]])
   await ex.batida(); await ex.ocioso()
