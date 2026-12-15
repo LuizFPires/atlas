@@ -22,6 +22,8 @@ import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
 import type { EstadoObra } from './ponte-painel'
 import type { PonteObras } from './ponte-obras'
+import type { Faltou, PonteIdeia } from './ponte-ideia'
+import { blocoDecisoes } from './decisoes'
 import type { PonteArquivos } from './ponte-arquivos'
 import type { ObraStatus } from '../web/obras-status'
 import type { PonteTestar } from './ponte-testar'
@@ -44,9 +46,9 @@ export interface TravaEnvio { obra_id: string; obra_nome: string; tipo: 'parada'
 const SEM_CAUSA_AJUDA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
 const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', 'retomada', 'entrega']
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
-  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral'] as const
+  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
-export type FaseProjeto = 'na_fila' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
+export type FaseProjeto = 'na_fila' | 'perguntas' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
 
 export interface PedidoRemoto { id: string; tipo: TipoPedido; obra_id: string; dados: Record<string, unknown>; criado_em: string }
 export interface ProjetoRemoto {
@@ -54,6 +56,8 @@ export interface ProjetoRemoto {
   fase: FaseProjeto
   progresso: { feitas: number; total: number; atual: string; telas: Array<{ nome: string; pronta: boolean }> }
   nomes: Array<{ nome: string; porque: string }>
+  /** Luiz (14/12/2026): na fase 'perguntas', o que faltou decidir (mesmo formato da tela do computador). */
+  perguntas?: Faltou[]
   mensagem: string
 }
 
@@ -181,7 +185,7 @@ export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
 
 
 /** O que o notebook lembra de cada obra que nasceu no celular (obra_id do servidor → pasta daqui). */
-export interface ObraLigada { pasta: string; nome: string; nomes?: NomeProposto[]; /** Começou no computador (o celular a vê pelo nome da pasta). */ doNotebook?: boolean }
+export interface ObraLigada { pasta: string; nome: string; nomes?: NomeProposto[]; /** Esperando as decisões do dono (14/12/2026): o pedido da obra nova, para seguir depois. */ pendente?: Record<string, unknown>; /** Começou no computador (o celular a vê pelo nome da pasta). */ doNotebook?: boolean }
 export interface MemoriaRemoto {
   ler(): Record<string, ObraLigada>
   gravar(m: Record<string, ObraLigada>): void
@@ -190,6 +194,8 @@ export interface MemoriaRemoto {
 }
 
 export interface PontesRemoto {
+  /** Perguntas que mudam a construção (14/12/2026): a mesma conferência da tela da ideia do computador. */
+  ideia?: PonteIdeia
   obras: PonteObras
   prototipo: PontePrototipo
   estilo: PonteEstilo
@@ -227,7 +233,7 @@ export interface PontesRemoto {
 }
 
 const OCUPADO: Record<TipoPedido, string> = {
-  obra_nova: 'Desenhando as telas', ajuste: 'Ajustando as telas', aprovar_telas: 'Pensando nos nomes', nome: 'Guardando o nome',
+  obra_nova: 'Desenhando as telas', decisoes: 'Guardando as suas decisões', ajuste: 'Ajustando as telas', aprovar_telas: 'Pensando nos nomes', nome: 'Guardando o nome',
   construir: 'Preparando a obra', pausar: 'Pausando a obra', continuar: 'Continuando a obra', foto_ajuda: 'Levando a foto para a Ajuda',
   testar: 'Começando o teste da ideia', entrevistar: 'Entrevistando um agente',
   aprovar_etapa: 'Seguindo para a próxima etapa', decidir: 'Seguindo com a sua escolha', ajuda: 'A Ajuda do Atlas está respondendo',
@@ -341,7 +347,6 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
 
   async function obraNova(ped: PedidoRemoto) {
     const relato = String(ped.dados.relato ?? '')
-    const v = (ped.dados.visual ?? {}) as { modo?: string; observacao?: string; cores?: string[]; referencias?: string[] }
     const nome = nomeProvisorio(relato)
     // Reentrega depois de desligar no meio: reaproveita a pasta que já foi criada para este pedido.
     let o = memoria.ler()[ped.obra_id]
@@ -350,6 +355,35 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       o = { pasta: criada.pasta, nome }
       lembrar(ped.obra_id, o)
     }
+    // Luiz (14/12/2026): antes de desenhar, o que faltou decidir. Sem resposta do Claude, segue sem perguntas (não trava o dono).
+    if (p.ideia) {
+      await canal.projeto(ped.obra_id, vazio(o.nome, 'desenhando', { progresso: { feitas: 0, total: 0, atual: 'Lendo a sua ideia', telas: [] } }))
+      const conf = await p.ideia.conferir(relato, true).catch(() => null)
+      if (conf && conf.faltam.length > 0) {
+        lembrar(ped.obra_id, { ...o, pendente: ped.dados })
+        return canal.projeto(ped.obra_id, vazio(o.nome, 'perguntas', { perguntas: conf.faltam }))
+      }
+    }
+    return desenharObraNova(ped.obra_id, o, ped.dados, relato)
+  }
+
+  /** As decisões do dono chegaram do celular: entram no relato e a obra nova segue para o desenho. */
+  async function decisoes(ped: PedidoRemoto) {
+    const o = ligada(ped.obra_id)
+    if (!o.pendente) throw new ErroLeigo('Esta obra não está esperando perguntas. Abra a obra de novo no celular.')
+    const linhas = Array.isArray(ped.dados.linhas) ? ped.dados.linhas.map(String) : []
+    const bloco = blocoDecisoes(linhas)
+    const relato = [String(o.pendente.relato ?? ''), bloco].filter(Boolean).join('\n\n')
+    const dados = o.pendente
+    const semPendente: ObraLigada = { ...o }
+    delete semPendente.pendente
+    lembrar(ped.obra_id, semPendente)
+    return desenharObraNova(ped.obra_id, semPendente, dados, relato)
+  }
+
+  async function desenharObraNova(obraId: string, o: ObraLigada, dados: Record<string, unknown>, relato: string) {
+    const v = (dados.visual ?? {}) as { modo?: string; observacao?: string; cores?: string[]; referencias?: string[] }
+    const ped = { obra_id: obraId }
     await canal.projeto(ped.obra_id, vazio(o.nome, 'desenhando', { progresso: { feitas: 0, total: 0, atual: 'Lendo a sua ideia', telas: [] } }))
     // Fotos do celular: para a pasta da obra, para o Claude olhar junto.
     const prints: string[] = []
@@ -377,6 +411,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   async function executar(ped: PedidoRemoto) {
     switch (ped.tipo) {
       case 'obra_nova': return obraNova(ped)
+      case 'decisoes': return decisoes(ped)
       case 'ajuste': {
         // Ideias do teste (28/11/2026) também chegam aqui, e podem ser de uma obra criada no computador: aí só cria a versão nova
         // do protótipo (o dono aprova na aba Protótipo). A resposta leva a versão para o celular mostrar.

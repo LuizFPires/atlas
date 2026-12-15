@@ -172,8 +172,13 @@ describe('planos (28/11/2026)', () => {
     expect('parcelas' in corpo).toBe(false)
   })
   // M158 (Luiz, 14/12/2026): em real, Pix, boleto ou cartão; o anual no cartão parcela em até 10x (1 a 3x sem juros, 4x+ 2% a.m.).
-  test('enquanto o Asaas não está em produção (padrão), o modal não oferece Pix/boleto e a compra segue pela Stripe', () => {
+  // Luiz (14/12/2026, 21h35): chave e webhook de produção do Asaas no cofre: Pix, boleto e cartão ligados no site.
+  test('no site, o Asaas está ligado: o modal oferece Pix, boleto e cartão', () => {
     render(<ModalCompra aberto plano="team" ciclo="mensal" onFechar={() => {}} abrirPagamento={() => {}} />)
+    expect(screen.getByRole('group', { name: 'Como você quer pagar?' })).toBeInTheDocument()
+  })
+  test('com o Asaas desligado, o modal não oferece Pix/boleto e a compra segue pela Stripe', () => {
+    render(<ModalCompra aberto plano="team" ciclo="mensal" onFechar={() => {}} abrirPagamento={() => {}} formasReal={false} />)
     expect(screen.queryByRole('group', { name: 'Como você quer pagar?' })).toBeNull()
     expect(screen.getByText(/R\$\s297 por mês, no cartão/)).toBeInTheDocument()
   })

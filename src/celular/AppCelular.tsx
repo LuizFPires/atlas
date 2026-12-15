@@ -2,6 +2,8 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
+import type { Faltou } from '../app/ponte-ideia'
+import { linhaDecisao, nomeDoAssunto, recomendadaDe, respondida, respostaDe, type Resposta } from '../app/decisoes'
 import { PerguntaCidade } from '../app/PerguntaCidade'
 import { ChipPerfil, EscolherPerfil, FolhaPerfis } from './PerfisDoApp'
 import { guardarUltimoPerfil, listaDePerfis, ultimoPerfil, type IdPerfil, type PontePerfis } from './perfis'
@@ -123,10 +125,10 @@ function selo(o: ObraStatus): { texto: string; classe: string } {
   return { texto: 'Construindo', classe: '' }
 }
 const SELO_FASE: Record<Projeto['fase'], string> = {
-  na_fila: 'Na fila', desenhando: 'Desenhando', telas_prontas: 'Sua vez', ajustando: 'Ajustando', pensando_nomes: 'Pensando', nomes_prontos: 'Sua vez', pronto_para_construir: 'Sua vez', construindo: 'Construindo', erro: 'Deu erro',
+  na_fila: 'Na fila', perguntas: 'Sua vez', desenhando: 'Desenhando', telas_prontas: 'Sua vez', ajustando: 'Ajustando', pensando_nomes: 'Pensando', nomes_prontos: 'Sua vez', pronto_para_construir: 'Sua vez', construindo: 'Construindo', erro: 'Deu erro',
 }
 const ETAPA_FASE: Record<Projeto['fase'], string> = {
-  na_fila: 'Projeto · esperando o notebook', desenhando: 'Projeto · desenhando as telas', telas_prontas: 'Projeto · as telas estão prontas', ajustando: 'Projeto · ajustando as telas',
+  na_fila: 'Projeto · esperando o notebook', perguntas: 'Projeto · faltou decidir', desenhando: 'Projeto · desenhando as telas', telas_prontas: 'Projeto · as telas estão prontas', ajustando: 'Projeto · ajustando as telas',
   pensando_nomes: 'Projeto · pensando nos nomes', nomes_prontos: 'Projeto · escolha o nome', pronto_para_construir: 'Projeto · pronto para construir', construindo: 'Obra começando', erro: 'Projeto · algo deu errado',
 }
 
@@ -302,6 +304,103 @@ function Ideia({ relato, setRelato, onVoltar, onContinuar }: { relato: string; s
       <footer className="cel-rodape" style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1 }}><MicFalar aoFalar={juntar} titulo={relato ? 'Falar mais' : 'Aperte e fale'} sub={relato ? 'Junta ao texto acima' : 'Pode falar à vontade'} /></div>
         {relato.trim().length >= 20 && <button type="button" className="cel-botao" style={{ width: 'auto', padding: '0 18px', height: 52, minHeight: 52 }} onClick={onContinuar}>Continuar</button>}
+      </footer>
+    </main>
+  )
+}
+
+// ── Luiz (14/12/2026): as perguntas que mudam a construção, uma por tela (as mesmas da tela do computador) ──
+function PerguntasCelular({ perguntas, onVoltar, onMandar }: { perguntas: Faltou[]; onVoltar: () => void; onMandar: (linhas: string[]) => Promise<void> }) {
+  const total = perguntas.length
+  const [i, setI] = useState(-1) // -1 = antes; total = as decisões
+  const [resp, setResp] = useState<Resposta[]>(() => perguntas.map(() => ({ decidiu: false, escolhas: [], texto: '' })))
+  const [mandando, setMandando] = useState(false)
+  const [erro, setErro] = useState('')
+  const idTexto = useId()
+  const mudar = (k: number, r: Partial<Resposta>) => setResp((a) => a.map((x, j) => (j === k ? { ...x, ...r } : x)))
+  const decidirResto = () => { setResp((a) => a.map((x) => (respondida(x) ? x : { ...x, decidiu: true }))); setI(total) }
+  const mandar = async () => {
+    setMandando(true); setErro('')
+    try { await onMandar(perguntas.map((f, k) => linhaDecisao(f, resp[k])).filter(Boolean)) } catch (e) { setErro((e as Error).message || 'Não foi. Tente de novo.'); setMandando(false) }
+  }
+  if (i < 0) {
+    return (
+      <main className="cel">
+        <Cabecalho rotulo="Projeto · faltou decidir" onVoltar={onVoltar} voltarRotulo="Voltar para Minhas obras" />
+        <div className="cel-corpo">
+          <span className="cel-rotulo">Falta pouco</span>
+          <h1 className="cel-titulo">{total === 1 ? 'Só faltou 1 pergunta.' : `Só faltaram ${total} perguntas.`}</h1>
+          <p className="cel-texto">Você contou a ideia. Agora o Atlas pergunta só o que ainda não sabe e que faria a obra sair diferente. Toda pergunta tem uma resposta recomendada.</p>
+          <ul className="cel-perg-vem" aria-label="Os assuntos das perguntas">{perguntas.map((f) => <li key={f.pergunta}><span className="cel-bolinha cel-bolinha--lima"><Icone nome="check" /></span><b>{nomeDoAssunto(f)}</b></li>)}</ul>
+        </div>
+        <footer className="cel-rodape">
+          <button type="button" className="cel-botao" onClick={() => setI(0)}>Começar as perguntas</button>
+          <button type="button" className="cel-link" onClick={decidirResto}>Pular: o Atlas decide tudo</button>
+        </footer>
+      </main>
+    )
+  }
+  if (i >= total) {
+    return (
+      <main className="cel">
+        <Cabecalho rotulo="Projeto · suas decisões" onVoltar={() => setI(total - 1)} voltarRotulo="Voltar para a última pergunta" />
+        <div className="cel-corpo">
+          <span className="cel-rotulo">Suas decisões</span>
+          <h1 className="cel-titulo">É assim que vai funcionar.</h1>
+          <p className="cel-texto">A equipe de IA não vai perguntar isso de novo, e as telas já nascem desse jeito.</p>
+          <ul className="cel-perg-dec" aria-label="Suas decisões">
+            {perguntas.map((f, k) => (
+              <li key={f.pergunta}>
+                <span className="cel-rotulo">{nomeDoAssunto(f)}</span>
+                <span>{resp[k].decidiu ? (recomendadaDe(f) || 'O jeito mais simples') : respostaDe(f, resp[k])}</span>
+                <span className="cel-perg-dec__pe"><em className={resp[k].decidiu ? '' : 'cel-perg-dec__voce'}>{resp[k].decidiu ? 'O ATLAS DECIDE' : 'VOCÊ DECIDIU'}</em><button type="button" className="cel-link" onClick={() => setI(k)}>Mudar</button></span>
+              </li>
+            ))}
+          </ul>
+          {erro && <p className="cel-erro" role="alert">{erro}</p>}
+        </div>
+        <footer className="cel-rodape"><button type="button" className="cel-botao" disabled={mandando} onClick={() => void mandar()}>{mandando ? 'Mandando…' : 'Está certo, mandar desenhar'}</button></footer>
+      </main>
+    )
+  }
+  const f = perguntas[i]
+  const r = resp[i]
+  const marcar = (k: number) => mudar(i, { escolhas: f.varias ? (r.escolhas.includes(k) ? r.escolhas.filter((y) => y !== k) : [...r.escolhas, k].sort((a, b) => a - b)) : r.escolhas.includes(k) ? [] : [k] })
+  const ultima = i === total - 1
+  return (
+    <main className="cel">
+      <Cabecalho rotulo={`Pergunta ${i + 1} de ${total}`} onVoltar={() => setI(i - 1)} voltarRotulo="Voltar" />
+      <div className="cel-corpo">
+        <div className="cel-perg-prog"><span aria-hidden="true"><i style={{ width: `${((i + 1) / total) * 100}%` }} /></span><b>{i + 1} DE {total}</b></div>
+        <span className="cel-rotulo">{nomeDoAssunto(f)}</span>
+        <h1 className="cel-titulo">{f.pergunta}</h1>
+        {f.porque && <p className="cel-perg-porque"><b>Por que perguntamos:</b> {f.porque}</p>}
+        {r.decidiu ? (
+          <div className="cel-cartao">
+            <b>O Atlas decide.</b>
+            <span className="cel-sub">{recomendadaDe(f) ? `Fica com a recomendada: ${recomendadaDe(f)}. Dá para mudar no protótipo.` : 'Fica com o jeito mais simples. Dá para mudar no protótipo.'}</span>
+            <button type="button" className="cel-link" style={{ alignSelf: 'flex-start' }} onClick={() => mudar(i, { decidiu: false })}>Responder eu mesmo</button>
+          </div>
+        ) : (
+          <>
+            {f.opcoes?.map((o, k) => (
+              <button key={o.titulo} type="button" className="cel-opcao" aria-pressed={r.escolhas.includes(k)} onClick={() => marcar(k)}>
+                <span><b>{o.titulo}{k === (f.recomendada ?? 0) && <em className="cel-perg-rec">RECOMENDADO</em>}</b>{o.detalhe && <small>{o.detalhe}</small>}</span>
+              </button>
+            ))}
+            {f.varias && <span className="cel-sub">Pode marcar mais de uma.</span>}
+            <div className="cel-campo">
+              <label htmlFor={idTexto} className="cel-rotulo">{f.opcoes ? 'Outro jeito? Fale ou escreva' : 'Fale ou escreva a sua resposta'}</label>
+              <textarea id={idTexto} value={r.texto} onChange={(e) => mudar(i, { texto: e.target.value })} rows={2} />
+              <MicFalar pequeno aoFalar={(t) => mudar(i, { texto: [r.texto, t].filter(Boolean).join(' ') })} />
+            </div>
+            <p className="cel-sub">Não sabe? <button type="button" className="cel-link" onClick={() => mudar(i, { decidiu: true })}>Deixa o Atlas decidir</button></p>
+          </>
+        )}
+      </div>
+      <footer className="cel-rodape">
+        <button type="button" className="cel-botao" disabled={!respondida(r)} onClick={() => setI(i + 1)}>{ultima ? 'Ver as minhas decisões' : 'Próxima'}</button>
+        {!ultima && <button type="button" className="cel-link" onClick={decidirResto}>O Atlas decide o resto</button>}
       </footer>
     </main>
   )
@@ -1006,6 +1105,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
         </main>
       )
     }
+    if (f === 'perguntas') return <PerguntasCelular perguntas={projeto.perguntas ?? []} onVoltar={irObras} onMandar={async (linhas) => { await pedir('decisoes', obraId, { linhas }) }} />
     if (f === 'telas_prontas' || f === 'ajustando') return <PrototipoTela api={api} projeto={projeto} onVoltar={irObras} onAjuste={async (t) => { await pedir('ajuste', obraId, { texto: t }) }} onAprovar={() => void pedir('aprovar_telas', obraId)} />
     if (f === 'pensando_nomes' || f === 'nomes_prontos') return <NomeTela projeto={projeto} onVoltar={irObras} onUsar={async (n) => { await pedir('nome', obraId, { nome: n }) }} />
     return <AprovarTela projeto={projeto} ligado={ligado} onVoltar={irObras} onConstruir={async (modo, tampa) => { await pedir('construir', obraId, { modo, tampa }); setTela('obra') }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('projeto'); setTela('testar') }} notebook={estado?.notebook ?? null} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />

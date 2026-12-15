@@ -14,9 +14,10 @@ import type { PontePlanoCelular } from './PlanoCelular'
 import type { TravaObra } from '../app/travas'
 import type { Idioma } from '../i18n/idioma'
 export type { TipoPedido }
+import type { Faltou } from '../app/ponte-ideia'
 import { lerResumoTeste, montarResumoTeste, type ResumoTesteCelular } from '../app/teste-celular'
 
-export type FaseProjeto = 'na_fila' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
+export type FaseProjeto = 'na_fila' | 'perguntas' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
 
 export interface Projeto {
   obra_id: string
@@ -24,6 +25,8 @@ export interface Projeto {
   fase: FaseProjeto
   progresso: { feitas: number; total: number; atual: string; telas: Array<{ nome: string; pronta: boolean }> }
   nomes: Array<{ nome: string; porque: string }>
+  /** Luiz (14/12/2026): na fase 'perguntas', o que faltou decidir. */
+  perguntas?: Faltou[]
   mensagem: string
   telas_token: string | null
   atualizado_em: string
@@ -107,7 +110,7 @@ export interface ApiCelular {
 }
 
 const falha = (r: { ok: false; mensagem: string }) => new Error(r.mensagem)
-const FASES: FaseProjeto[] = ['na_fila', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro']
+const FASES: FaseProjeto[] = ['na_fila', 'perguntas', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro']
 
 /** Confere a resposta do servidor: o que não tem o formato esperado é descartado. */
 export function lerEstado(d: Record<string, unknown>): EstadoCelular {
@@ -235,7 +238,7 @@ export interface ApiCelularFixture extends ApiCelular {
   falharPedido(tipo: TipoPedido, mensagem: string): void
 }
 
-export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; projetos?: Projeto[]; idioma?: Idioma; faltaCidade?: boolean; nuvem?: Record<string, LugarDaObra>; atividades?: Record<string, AtividadeObra> } = {}): ApiCelularFixture {
+export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; projetos?: Projeto[]; idioma?: Idioma; faltaCidade?: boolean; nuvem?: Record<string, LugarDaObra>; atividades?: Record<string, AtividadeObra>; /** O notebook de mentira pergunta o que faltou decidir na obra nova. */ perguntas?: Faltou[] } = {}): ApiCelularFixture {
   const assistindo: string[] = []
   let logado = opcoes.logado ?? true
   let ligado = opcoes.ligado ?? true
@@ -326,7 +329,8 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
         if (tipo === 'entrevistar') { await f.entrevistar(obra_id, d.teste ?? 1, d.agente ?? '', d.pergunta ?? '').then(() => resultados.set(i, { estado: 'feito', mensagem: '' }), (e) => resultados.set(i, { estado: 'erro', mensagem: (e as Error).message })) }
         if (tipo === 'ajuste' && !p) resultados.set(i, { estado: 'feito', mensagem: 'versao:4' })
       }
-      if (tipo === 'obra_nova') projetos.set(obra_id, novo(obra_id, 'Barbearia três cadeiras'))
+      if (tipo === 'obra_nova') projetos.set(obra_id, opcoes.perguntas?.length ? { ...novo(obra_id, 'Barbearia três cadeiras'), fase: 'perguntas', perguntas: structuredClone(opcoes.perguntas) } : novo(obra_id, 'Barbearia três cadeiras'))
+      else if (p && tipo === 'decisoes') projetos.set(obra_id, novo(obra_id, p.nome))
       else if (p && tipo === 'ajuste') p.fase = 'ajustando'
       else if (p && tipo === 'aprovar_telas') p.fase = 'pensando_nomes'
       else if (p && tipo === 'nome') Object.assign(p, { fase: 'pronto_para_construir', nome: String((dados as { nome?: string }).nome ?? p.nome) })
