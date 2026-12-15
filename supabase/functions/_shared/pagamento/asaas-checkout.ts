@@ -68,6 +68,12 @@ export async function criarCheckoutAsaas(d: DepsAsaas, p: PedidoAsaas): Promise<
   const versao = typeof p.aceite_termos_versao === 'string' ? p.aceite_termos_versao.trim() : ''
   if (!VERSAO_RE.test(versao)) throw new ErroRegra('aceite_obrigatorio', 'Para continuar, marque que você leu e aceita a Política de Privacidade e os Termos de Uso.', 400)
 
+  // Teste real de 15/12/2026: e-mail que já tem o Atlas pagava e ficava sem nada (o aviso do pagamento era recusado). Barra antes.
+  const existente = await d.store.clientePorEmail(email)
+  const licAntiga = existente ? await d.store.licencaDoCliente(existente.id) : null
+  if (licAntiga && licAntiga.status !== 'cancelada') {
+    throw new ErroRegra('ja_tem_licenca', 'Esse e-mail já tem o Atlas. Para mudar de plano ou a forma de pagamento, entre em Minha conta, no site, com esse e-mail. Se a compra é para outra empresa, use outro e-mail.', 409)
+  }
   const conta = await d.store.contaGateway(p.conta_id)
   if (!conta || conta.gateway !== 'asaas') throw new ErroRegra('conta_desconhecida', 'Conta de pagamento não encontrada.', 404)
   const chave = await d.segredosAsaas.chave(conta.segredo_ref)

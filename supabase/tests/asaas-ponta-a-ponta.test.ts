@@ -126,4 +126,27 @@ describe('Asaas de ponta a ponta: do site ao e-mail de acesso', () => {
       for (const ruim of ['', 'atlas1:start:mensal:1:-:chute', 'cs_test_123456789', null, 42]) expect(await situacaoDaCompra(c.m.deps, CONTA_ASAAS, ruim)).toEqual({ paga: false })
     })
   })
+
+  // Teste real do Luiz (15/12/2026 14h51): pagou com um e-mail que já tinha licença (de 20/11). O site deixou pagar e o servidor
+  // recusou o aviso do Asaas (409): dinheiro recebido, nenhum acesso, e o Asaas tentando de novo (fila de avisos em risco).
+  describe('e-mail que já tem o Atlas', () => {
+    it('o checkout recusa ANTES de criar cliente ou cobrança no Asaas, e diz o que fazer', async () => {
+      const c = await comprar({ plano: 'start', ciclo: 'mensal', forma: 'pix' }, { subscription: 'sub_a2', billingType: 'PIX', value: 197 })
+      await c.pagar()
+      const antes = c.m.chamadasAsaas.length
+      await expect(criarCheckoutAsaas(c.m.deps, { ...compra, plano: 'team', ciclo: 'mensal', forma: 'pix' } as never)).rejects.toMatchObject({ codigo: 'ja_tem_licenca', status: 409, message: expect.stringMatching(/Minha conta/) })
+      expect(c.m.chamadasAsaas.length).toBe(antes)
+    })
+    it('se mesmo assim um pagamento chegar para e-mail com licença de outra conta, o aviso é aceito (não trava a fila do Asaas) e nada é criado', async () => {
+      const m = montarAsaas()
+      await criarCheckoutAsaas(m.deps, { ...compra, plano: 'start', ciclo: 'mensal', forma: 'pix' } as never)
+      const pedido = m.chamadasAsaas.map((x) => JSON.parse(String(x.body ?? '{}'))).find((b) => b.callback)
+      // A licença antiga do mesmo e-mail é de outra conta (Stripe), criada depois do checkout (corrida rara, mas possível).
+      const { licenca } = await m.store.criarCompra({ email: 'bia@padaria.com', nome: 'bia', valor: 4800, conta_gateway_id: 'conta-stripe', gateway_cliente_ref: null, agora: m.deps.agora() })
+      const r = await processarWebhookAsaas(m.deps, CONTA_ASAAS, JSON.stringify({ id: 'evt_x', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_1', customer: 'cus_a1', subscription: 'sub_a2', externalReference: pedido.externalReference, billingType: 'PIX', value: 197, netValue: 190, status: 'RECEIVED' } }), TOKEN_ASAAS)
+      expect(r).toMatchObject({ ok: true, ignorado: true })
+      expect((await m.store.licencaPorId(licenca.id))?.conta_gateway_id).toBe('conta-stripe')
+    })
+  })
 })
+

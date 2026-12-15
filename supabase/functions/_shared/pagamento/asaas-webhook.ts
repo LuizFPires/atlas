@@ -153,7 +153,9 @@ async function pagamentoConfirmado(d: DepsAsaas, contaId: string, p: Obj): Promi
     const email = sessao.email.trim().toLowerCase()
     const jaEra = await jaEraCliente(d, email)
     const { licenca } = await d.store.criarCompra({ email, nome: email.split('@')[0], valor: dinheiro(p.value), conta_gateway_id: contaId, gateway_cliente_ref: str(p.customer), agora })
-    if (licenca.conta_gateway_id !== contaId) throw new ErroRegra('conta_divergente', 'Esse e-mail já tem uma licença comprada por outra conta de pagamento. Use outro e-mail ou a Ajuda do Atlas para juntar as compras.', 409)
+    // E-mail com licença de outra conta: aceita o aviso (recusar faz o Asaas insistir e pode pausar TODOS os avisos da conta) e não
+    // cria nada. Fica no registro da função para o Luiz devolver o dinheiro (teste real de 15/12/2026).
+    if (licenca.conta_gateway_id !== contaId) { console.warn(`asaas: pagamento ${payId} de e-mail que já tem licença de outra conta; nada criado (devolver)`); return false }
     if (!jaEra) await atribuirVenda(d, licenca.cliente_id, ref.rep)
     await d.store.definirPlanoLicenca(licenca.id, ref.plano, ref.ciclo)
     const prev = await gravar(d, contaId, licenca.id, p, agora)
