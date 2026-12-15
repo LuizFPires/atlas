@@ -10,7 +10,7 @@
 // apontando para o servidor de licenças, ativar o app e pedir uma mudança no pós-obra; licença em pausa => o pedido não executa.
 'use strict'
 
-const { confere, chaveValida } = require('./assinatura-servidor.cjs')
+const { motivoDaRecusa, chaveValida } = require('./assinatura-servidor.cjs')
 
 const CHAVE_COFRE = 'atlas/dispositivo' // igual a CHAVE_COFRE de src/app/ativacao-api.ts
 const MAX_RESPOSTA = 20_000
@@ -74,7 +74,11 @@ function criarLicenca({ cofre, hashComputador, api = process.env.ATLAS_API_URL, 
         try { d = JSON.parse(texto) } catch { /* resposta estranha */ }
         if (d && d.pode_construir === true && d.motivo === 'ok') {
           // Servidor falso responde "ok", mas não assina como o de verdade.
-          if (comChave ? !confere({ chave, resposta: d, hash, agora: agora() }) : exigirAssinatura) return { ok: false, motivo: 'negado' }
+          if (comChave) {
+            const recusa = motivoDaRecusa({ chave, resposta: d, hash, agora: agora() })
+            // Relógio do computador errado: não libera, mas não é "licença negada" (auditoria de 15/12/2026).
+            if (recusa) return { ok: false, motivo: recusa === 'relogio' ? 'relogio' : 'negado' }
+          } else if (exigirAssinatura) return { ok: false, motivo: 'negado' }
           return { ok: true }
         }
         return { ok: false, motivo: 'negado' }

@@ -122,7 +122,7 @@ let planoClaude = null
 const estadoClaude = async () => { const e = await claude.estado(); if (e && (e.plano === 'pro' || e.plano === 'max')) planoClaude = e.plano; return e }
 const modos = criarModo({ raiz: obras.raiz() })
 // Kit por obra (PonteKit): plugin numa pasta temporária do app (fora da obra e do repositório), descartado ao fechar. Sem API configurada, vale ATLAS_KIT_PLUGIN.
-const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador: async () => hash(), licencaEmDia: app.isPackaged ? async () => (await licenca.verificar()).ok : null })
+const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador: async () => hash(), licencaEmDia: app.isPackaged ? async () => licenca.verificar() : null })
 // Modelo do Claude: fixo (Opus 5.5; na construção, Sonnet no plano Pro). O cliente não escolhe (Luiz, 02/12/2026).
 const modelo = criarModelo()
 // Contas ligadas a este computador (tela C1): gh, Vercel e Supabase. A chave do Supabase fica só no cofre e chega à linha pelo ambiente.
