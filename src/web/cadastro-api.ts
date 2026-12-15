@@ -7,7 +7,8 @@ import type { DadosCadastro, ResultadoCadastro, ResultadoCorrigir } from './Cada
 /** Lê o session_id da URL de retorno do pagamento (ou '' se não veio). */
 export function sessionIdDaUrl(busca: string = typeof window === 'undefined' ? '' : window.location.search): string {
   const v = new URLSearchParams(busca).get('session_id') ?? ''
-  return /^cs_[A-Za-z0-9_]{8,200}$/.test(v) ? v : ''
+  // Stripe (cs_…) ou Asaas (atlas1:…): o mesmo formato que o servidor aceita (cadastro.ts).
+  return /^(cs_[A-Za-z0-9_]{8,200}|atlas1:(start|team|master):(mensal|anual):\d{1,2}:(-|[A-Za-z0-9_-]{1,40}):[A-Za-z0-9]{16,40})$/.test(v) ? v : ''
 }
 
 export async function enviarCadastro(d: DadosCadastro, cfg: Pick<ConfigCompra, 'api'> | null = configCompra(), f: typeof fetch = fetch, sessionId: string = sessionIdDaUrl()): Promise<ResultadoCadastro> {
