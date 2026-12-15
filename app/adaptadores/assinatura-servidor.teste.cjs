@@ -72,3 +72,32 @@ test('kit: quando há conferência de licença, licença negada não chega nem a
   assert.match(r.mensagem, /licença/)
   assert.deepEqual(pedidos, [])
 })
+
+// Auditoria de lançamento (15/12/2026): cliente em dia não pode ouvir "confira a sua licença" por causa do relógio ou da internet.
+test('relógio do computador errado em mais de um dia: a assinatura é boa, o motivo é o RELÓGIO (não "licença negada")', async () => {
+  const { motivoDaRecusa } = require('./assinatura-servidor.cjs')
+  const errado = new Date('2026-12-09T12:00:00Z') // 5 dias adiantado
+  assert.equal(motivoDaRecusa({ chave: CHAVE, resposta: OK(), hash: HASH, agora: AGORA }), null)
+  assert.equal(motivoDaRecusa({ chave: CHAVE, resposta: OK(), hash: HASH, agora: errado }), 'relogio')
+  // Assinatura ruim com relógio errado continua sendo assinatura ruim: o relógio não vira desculpa para servidor falso.
+  assert.equal(motivoDaRecusa({ chave: CHAVE, resposta: { ...OK(), assinatura: 'A'.repeat(86) }, hash: HASH, agora: errado }), 'assinatura')
+  assert.equal(motivoDaRecusa({ chave: CHAVE, resposta: OK(), hash: 'b'.repeat(64), agora: errado }), 'assinatura')
+  const base = { cofre, hashComputador: async () => HASH, api: 'https://api.atlas.test', esperar: async () => {}, chave: CHAVE, buscar: servidor(OK()) }
+  // Continua sem liberar (resposta guardada de dias atrás não vale), mas diz o motivo certo.
+  assert.deepEqual(await criarLicenca({ ...base, agora: () => errado }).verificar(), { ok: false, motivo: 'relogio' })
+})
+
+test('kit: sem internet ou relógio errado na conferência da licença NÃO viram "confira a sua licença"', async () => {
+  const montar = (resultado) => criarKit({ dadosApp: require('node:os').tmpdir(), cofre, hashComputador: async () => HASH, api: 'https://api.atlas.test', buscar: async () => { throw new Error('não era para pedir o kit') }, esperar: async () => {}, licencaEmDia: async () => resultado })
+  const rede = await montar({ ok: false, motivo: 'sem-conexao' }).entregar('obra-1')
+  assert.equal(rede.ok, false)
+  assert.match(rede.mensagem, /Sem internet/)
+  assert.doesNotMatch(rede.mensagem, /licença/)
+  const relogio = await montar({ ok: false, motivo: 'relogio' }).entregar('obra-1')
+  assert.equal(relogio.ok, false)
+  assert.match(relogio.mensagem, /data e a hora deste computador/)
+  assert.doesNotMatch(relogio.mensagem, /Confira a sua licença/)
+  // Negado de verdade (e o formato antigo, true/false) seguem como antes.
+  assert.match((await montar({ ok: false, motivo: 'negado' }).entregar('obra-1')).mensagem, /Confira a sua licença/)
+  assert.match((await montar(false).entregar('obra-1')).mensagem, /Confira a sua licença/)
+})
