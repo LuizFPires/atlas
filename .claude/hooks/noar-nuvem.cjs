@@ -11459,7 +11459,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				cwdDe(pasta);
 				if (!nomeValido(nome)) throw new Error("nome-invalido");
 				const atual = jobs.get(pasta);
-				if (atual && atual.fase === "rodando") throw new Error("ja-rodando");
+				if (atual && (atual.fase === "rodando" || atual.fase === "corrigindo")) throw new Error("ja-rodando");
 				const situacao = await nomeLivre(nome, pasta);
 				if (situacao === "ocupado" || situacao === "invalido") throw new Error("nome-ocupado");
 				const e = novoEstado(nome);
