@@ -140,3 +140,16 @@ test('o arquivo da nuvem que o próprio Atlas grava não é sinal; o mesmo nome 
   assert.ok(sinaisNoCodigo(obra({ [CAMINHO]: yml + '\n      - run: npx -y @anthropic-ai/claude-code -p "construa o sistema do cliente"\n' }).cwd).length > 0, 'mexido = conta')
   assert.ok(sinaisNoCodigo(obra({ '.github/workflows/outro.yml': yml }).cwd).length > 0, 'outro nome = conta')
 })
+
+// Luiz (14/12/2026, TALKIN): o Atlas tenta religar a obra sozinho; cada tentativa avisava o servidor de novo (7 avisos em 9 min).
+// O mesmo sinal da mesma obra é avisado UMA vez; a recusa continua em toda tentativa.
+test('conferirCodigo: o mesmo sinal da mesma obra avisa o servidor uma vez só; sinal novo avisa de novo', async () => {
+  const { raiz, cwd } = obra({ 'package.json': JSON.stringify({ dependencies: { '@anthropic-ai/claude-code': '2' } }) })
+  const s = servidor(() => ({ situacao: 'livre' }))
+  const p = criarPolitica({ raiz, cofre, hashComputador: async () => 'h', api: 'https://api.atlas.test', buscar: s.buscar })
+  for (let i = 0; i < 4; i++) await assert.rejects(p.conferirCodigo('tarefas'), /politica-bloqueado/)
+  assert.equal(s.vistos.filter((v) => v.url.endsWith('/politica/registrar')).length, 1)
+  fs.writeFileSync(path.join(cwd, 'a.js'), "spawn('codex', ['exec'])")
+  await assert.rejects(p.conferirCodigo('tarefas'), /politica-bloqueado/)
+  assert.equal(s.vistos.filter((v) => v.url.endsWith('/politica/registrar')).length, 2)
+})

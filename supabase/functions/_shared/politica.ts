@@ -53,7 +53,9 @@ export async function registrarPolitica(d: Deps, a: Auth & { obra_id: unknown; o
   const situacoes = await semTabelaEhVazio(() => d.store.situacoesPolitica(lic.id))
   const atual = situacoes.find((s) => s.obra_id === a.obra_id)
   const desde = atual && atual.situacao === 'liberada' ? new Date(atual.desde.getTime() + 1) : new Date(0)
-  const bloqueios = (await d.store.eventosPoliticaDaObra(lic.id, a.obra_id, desde)).filter((e) => e.onde !== 'engano').length
+  const bloqueios = (await d.store.eventosPoliticaDaObra(lic.id, a.obra_id, desde))// Luiz (14/12/2026): o sinal no código ('codigo', regra fixa, sem IA) fica registrado para a equipe, mas não conta para o embargo
+    // automático: em produção, todos os 57 eram engano do Atlas (o arquivo da nuvem que ele mesmo grava) e o aviso se repetia sozinho.
+    .filter((e) => e.onde !== 'engano' && e.onde !== 'codigo').length
   if (bloqueios >= BLOQUEIOS_PARA_EMBARGO && situacaoDaObra(situacoes, a.obra_id) === 'livre') {
     await d.store.definirSituacaoPolitica({ licenca_id: lic.id, obra_id: a.obra_id, situacao: 'embargada', desde: agora, decidido_por: null })
   }

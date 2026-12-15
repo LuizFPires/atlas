@@ -152,6 +152,7 @@ function criarPolitica({ raiz, cofre, hashComputador, api = process.env.ATLAS_AP
     if (!r.ok) throw new Error(d && typeof d.erro === 'string' ? d.erro : 'indisponivel')
     return d
   }
+  const avisados = new Map() // "pasta|sinais" -> situação devolvida no 1º aviso
   const obraValida = (o) => typeof o === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(o)
 
   return {
@@ -178,7 +179,11 @@ function criarPolitica({ raiz, cofre, hashComputador, api = process.env.ATLAS_AP
       try { cwd = caminhoSeguro(raiz, String(pasta)) } catch { return [] }
       const sinais = sinaisNoCodigo(cwd)
       if (sinais.length === 0) return []
-      const s = await this.registrar(String(pasta), 'codigo', `Sinais no código: ${sinais.join('; ')}`)
+      // O mesmo sinal da mesma obra é avisado uma vez só (o Atlas religa a obra sozinho; 7 avisos em 9 min no TALKIN, 14/12/2026).
+      const chave = `${pasta}|${sinais.join(';')}`
+      let s = avisados.get(chave)
+      if (s === undefined) { s = await this.registrar(String(pasta), 'codigo', `Sinais no código: ${sinais.join('; ')}`); avisados.set(chave, s) }
+      else s = await this.situacao(String(pasta)).then((x) => (x === 'livre' ? s : x), () => s)
       throw new Error(s === 'embargada' ? 'obra-embargada' : s === 'recusada' ? 'uso-recusado' : 'politica-bloqueado')
     },
   }
