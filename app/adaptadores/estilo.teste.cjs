@@ -175,11 +175,30 @@ test('pedido das frases: regra do conteúdo do cliente, lê o relato da obra, pe
 test('adaptarFrases: pergunta ao Claude uma vez por obra e guarda em estilo/frases.json', async () => {
   const { e, chamadas, raiz } = montar(['Clínica da Ana', 'Pacientes', 'Marcar consulta', 'R$ 120'])
   const r1 = await e.adaptarFrases('obra', FR)
-  assert.deepEqual(r1, ['Clínica da Ana', 'Pacientes', 'Marcar consulta', 'R$ 120'])
+  assert.deepEqual(r1, { frases: ['Clínica da Ana', 'Pacientes', 'Marcar consulta', 'R$ 120'], tema: 'geral' })
   assert.ok(fs.existsSync(path.join(raiz, 'obra', 'estilo', 'frases.json')))
   const r2 = await e.adaptarFrases('obra', FR)
   assert.deepEqual(r2, r1)
   assert.equal(chamadas.length, 1)
+})
+
+// Luiz (16/12/2026): app de bolsa de valores com cadeira de barbeiro nas telas. O Claude também diz o assunto, de uma lista fechada.
+test('adaptarFrases: o Claude devolve as frases e, por último, o tema das imagens (só palavra da lista)', async () => {
+  const { e } = montar(['Mesa de Ações', 'Assinantes', 'Publicar', 'R$ 99', 'financas'])
+  assert.deepEqual(await e.adaptarFrases('obra', FR), { frases: ['Mesa de Ações', 'Assinantes', 'Publicar', 'R$ 99'], tema: 'financas' })
+  const fora = montar(['a', 'b', 'c', 'd', '<script>alert(1)</script>'])
+  assert.equal((await fora.e.adaptarFrases('obra', FR)).tema, 'geral')
+  const p = montarPedidoFrases(FR)
+  assert.ok(p.includes('5 textos') && p.includes('financas') && p.includes('geral'))
+})
+
+test('adaptarFrases: frases guardadas por um Atlas antigo (sem tema) são pedidas de novo', async () => {
+  const { e, chamadas, raiz } = montar(['a', 'b', 'c', 'd', 'saude'])
+  await e.adaptarFrases('obra', FR)
+  const arq = path.join(raiz, 'obra', 'estilo', 'frases.json')
+  const j = JSON.parse(fs.readFileSync(arq, 'utf8')); delete j.tema; fs.writeFileSync(arq, JSON.stringify(j))
+  assert.equal((await e.adaptarFrases('obra', FR)).tema, 'saude')
+  assert.equal(chamadas.length, 2)
 })
 
 test('adaptarFrases: se as frases do Atlas mudarem (versão nova), pergunta de novo', async () => {

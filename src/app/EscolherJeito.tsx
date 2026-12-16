@@ -6,6 +6,7 @@ import { corValida, cor6, harmonias, trioDoTema, type Trio } from './jeitos/core
 import { estiloDoJeito, JEITOS, limparFrases, PASSOS, telasDoComputador, telasParaGuardar } from './jeitos/jeitos'
 import { FRASES } from './jeitos/moldes'
 import { TelaJeito } from './jeitos/TelaJeito'
+import { temaValido, type TemaArte } from './jeitos/arte'
 import './escolher-jeito.css'
 
 interface Props {
@@ -39,6 +40,8 @@ const Seta = ({ para }: { para: 'e' | 'd' }) => (
 export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConectarClaude }: Props) {
   const [frases, setFrases] = useState<readonly string[] | null>(null)
   const [aviso, setAviso] = useState('')
+  // O assunto das imagens: o que o Claude escolheu; no exemplo da barbearia (sem Claude), a barbearia.
+  const [tema, setTema] = useState<TemaArte>('geral')
   const [espera, setEspera] = useState(0)
   const [passou, setPassou] = useState(false)
   const [pag, setPag] = useState(0)
@@ -57,11 +60,12 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
   useEffect(() => {
     let vivo = true
     estilo.adaptarFrases(obra.pasta, FRASES)
-      .then((f) => { if (vivo) setFrases(limparFrases(f)) })
+      .then((r) => { if (!vivo) return; const lista = Array.isArray(r) ? r : r?.frases; const limpas = limparFrases(lista); setTema(limpas.every((x, i) => x === FRASES[i]) ? 'barbearia' : temaValido(Array.isArray(r) ? undefined : r?.tema)); setFrases(limpas) })
       .catch((e: unknown) => {
         if (!vivo) return
         const c = e instanceof Error ? e.message : ''
         setAviso(c === 'claude-nao-logado' || c === 'claude-nao-instalado' ? SEM_CLAUDE : SEM_FRASES)
+        setTema('barbearia')
         setFrases(FRASES)
       })
     return () => { vivo = false }
@@ -123,7 +127,7 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
     setGuardando(true)
     try {
       const doEstilo = estiloDoJeito(jeito, trio)
-      const { caminho } = await estilo.materializar(obra.pasta, { tipo: 'jeito', jeito: { k: jeito.k }, estilo: doEstilo, telas: telasParaGuardar(jeito, frases, trio) })
+      const { caminho } = await estilo.materializar(obra.pasta, { tipo: 'jeito', jeito: { k: jeito.k }, estilo: doEstilo, telas: telasParaGuardar(jeito, frases, trio, tema) })
       onGuardado({ estilo: { ...doEstilo, id: `jeito-${jeito.k}` }, caminho })
     } catch (e) { setErro(textoDaTrava(e, 'Não consegui guardar o visual na pasta da obra. Sua escolha continua aqui.')) }
     finally { setGuardando(false) }
@@ -194,14 +198,14 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
             {vista === 'celular'
               ? PASSOS.map((p, n) => (
                 <figure key={p.nome} className="at-jeitos__passo" style={{ width: largCelular + 12 }}>
-                  <div className="at-jeitos__fone"><TelaJeito jeito={jeito} tipo="celular" n={n} largura={largCelular} frases={frases} trio={trio} /></div>
+                  <div className="at-jeitos__fone"><TelaJeito jeito={jeito} tipo="celular" n={n} largura={largCelular} frases={frases} trio={trio} tema={tema} /></div>
                   <figcaption><i>{`0${n + 1}`}</i><b>{p.nome}</b><span>{p.de}</span></figcaption>
                 </figure>
               ))
               : nomesComputador.map((nome, n) => (
                 <figure key={n} className="at-jeitos__passo" style={{ width: largComputador }}>
                   <button type="button" className="at-jeitos__web" aria-label={`Ampliar a tela ${nome}`} onClick={() => setAmpliada(n)}>
-                    <TelaJeito jeito={jeito} tipo="computador" n={n} largura={largComputador} frases={frases} trio={trio} />
+                    <TelaJeito jeito={jeito} tipo="computador" n={n} largura={largComputador} frases={frases} trio={trio} tema={tema} />
                   </button>
                   <figcaption><i>{`0${n + 1}`}</i><b>{nome}</b><span>Toque para ampliar</span></figcaption>
                 </figure>
@@ -226,7 +230,7 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
 
       {ampliada !== null && vista === 'computador' && (
         <div className="at-jeitos__zoom" role="dialog" aria-modal="true" aria-label={`${jeito.nome} · ${nomesComputador[ampliada]}`} onClick={() => setAmpliada(null)}>
-          <TelaJeito jeito={jeito} tipo="computador" n={ampliada} largura={Math.max(320, Math.min(1180, (typeof window === 'undefined' ? 1280 : window.innerWidth) - 48))} frases={frases} trio={trio} />
+          <TelaJeito jeito={jeito} tipo="computador" n={ampliada} largura={Math.max(320, Math.min(1180, (typeof window === 'undefined' ? 1280 : window.innerWidth) - 48))} frases={frases} trio={trio} tema={tema} />
           <button type="button" className="at-jeitos__fechar" aria-label="Fechar" onClick={() => setAmpliada(null)}>Fechar</button>
         </div>
       )}

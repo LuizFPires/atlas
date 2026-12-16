@@ -199,3 +199,19 @@ test('com cores escolhidas, as fotos de exemplo também ganham as cores (não fi
   await userEvent.click(within(within(cartao).getByRole('group', { name: 'Cores' })).getByRole('button', { name: 'Cores opostas' }))
   expect(within(cartao).getAllByRole('img')[0]).toHaveClass('at-jeito--cores')
 })
+
+// Luiz (16/12/2026): as imagens das telas combinam com a ideia do cliente.
+// O encosto da cadeira do barbeiro (jeitos/arte.ts, ORIGINAL.cad), como o navegador escreve.
+const CADEIRA = 'x="70" y="52" width="60" height="62"'
+test('com o tema que o Claude escolheu (ações), as telas não mostram a cadeira do barbeiro', async () => {
+  montar((e) => { e.adaptarFrases = async (_p, f) => ({ frases: f.map((x) => (x === 'Barbearia do Zé' ? 'Mesa de Ações' : x)), tema: 'financas' }) })
+  expect((await pronto()).innerHTML).not.toContain(CADEIRA)
+})
+
+test('frases adaptadas sem tema (Atlas antigo): desenho neutro, nunca a cadeira; no exemplo da barbearia, a cadeira fica', async () => {
+  const { unmount } = render(<EscolherJeito obra={OBRA} estilo={{ ...criarEstiloFixture(), adaptarFrases: async (_p, f) => f.map((x) => (x === 'Barbearia do Zé' ? 'Clínica da Ana' : x)) }} onGuardado={() => {}} onReferencia={() => {}} />)
+  expect((await pronto()).innerHTML).not.toContain(CADEIRA)
+  unmount()
+  montar((e) => { e.adaptarFrases = async () => { throw new Error('claude-nao-logado') } })
+  expect((await pronto()).innerHTML).toContain(CADEIRA)
+})

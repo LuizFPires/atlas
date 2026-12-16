@@ -3,6 +3,7 @@
 // a limpeza das frases que vêm de fora e as telas prontas para mostrar.
 import { criarMoldes, FRASES } from './moldes'
 import { CSS_SOLTO } from './css-solto'
+import { vestir, type TemaArte } from './arte'
 import { cor6, cssDoTema, temaDoTrio, type Tema, type Trio } from './cores'
 import type { EstiloDoJeito, TelaGuardada } from '../ponte-estilo'
 
@@ -66,15 +67,15 @@ function moldesDe(frases: readonly string[]): Moldes {
 }
 
 /** Uma tela de celular (390 × 844) do jeito `k` (1 a 10), no passo `p` (0 a 4). */
-export function telaCelular(k: number, p: number, frases: readonly string[] = FRASES): string {
+export function telaCelular(k: number, p: number, frases: readonly string[] = FRASES, tema: TemaArte = 'barbearia'): string {
   const f = moldesDe(frases).KIT[k]?.[p]
-  return f ? `<div class="real F kt k${k}">${f()}</div>` : ''
+  return f ? `<div class="real F kt k${k}">${vestir(f(), tema)}</div>` : ''
 }
 
 /** Uma tela de computador (1280 × 800) do jeito `k` (1 a 10): 0 início, 1 pessoas, 2 a ação principal. */
-export function telaComputador(k: number, t: number, frases: readonly string[] = FRASES): string {
+export function telaComputador(k: number, t: number, frases: readonly string[] = FRASES, tema: TemaArte = 'barbearia'): string {
   const f = moldesDe(frases).KW[k]?.[t]
-  return f ? `<div class="real kt kw k${k}">${f()}</div>` : ''
+  return f ? `<div class="real kt kw k${k}">${vestir(f(), tema)}</div>` : ''
 }
 
 const frase = (frases: readonly string[], padrao: string) => frases[FRASES.indexOf(padrao)] ?? padrao
@@ -114,13 +115,13 @@ export function estiloDoJeito(jeito: Jeito, trio: Trio | null | undefined): Esti
 }
 
 /** As 8 telas do jeito escolhido (5 de celular, 3 de computador), já com as frases e as cores, para o protótipo seguir. */
-export function telasParaGuardar(jeito: Jeito, frases: readonly string[], trio: Trio | null | undefined): TelaGuardada[] {
+export function telasParaGuardar(jeito: Jeito, frases: readonly string[], trio: Trio | null | undefined, tema: TemaArte = 'barbearia'): TelaGuardada[] {
   // Página inteira: o CSS só deste jeito (sem aninhamento), as cores como variáveis e o molde. As cores passam por cssDoTema
   // (só #hex e fontes do Atlas), então nada de fora entra no <style>.
   const css = `${CSS_SOLTO[jeito.k]}\n.at-jeito{${cssDoTema(temaDoTrio(jeito.tema, trio))}}`
   const cerca = (html: string) => `<style>${css}</style><div class="at-jeito">${html}</div>`
   return [
-    ...[0, 1, 2, 3, 4].map((p) => ({ nome: `celular-${p + 1}`, html: cerca(telaCelular(jeito.k, p, frases)) })),
-    ...[0, 1, 2].map((t) => ({ nome: `computador-${t + 1}`, html: cerca(telaComputador(jeito.k, t, frases)) })),
+    ...[0, 1, 2, 3, 4].map((p) => ({ nome: `celular-${p + 1}`, html: cerca(telaCelular(jeito.k, p, frases, tema)) })),
+    ...[0, 1, 2].map((t) => ({ nome: `computador-${t + 1}`, html: cerca(telaComputador(jeito.k, t, frases, tema)) })),
   ]
 }

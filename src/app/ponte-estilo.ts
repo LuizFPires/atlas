@@ -84,7 +84,8 @@ export interface PonteEstilo {
    * As frases das telas dos 10 jeitos nas palavras da ideia do cliente (uma pergunta ao Claude por obra; fica guardada na obra).
    * Quem chama ainda limpa e escapa o que voltar (limparFrases): texto de fora nunca vira código.
    */
-  adaptarFrases(pasta: string, frases: readonly string[]): Promise<string[]>
+  adaptarFrases(pasta: string, frases: readonly string[]): Promise<string[] | { frases: string[]; tema?: string }>
+  // (16/12/2026) Junto vem o tema das imagens das telas (jeitos/arte.ts). Um Atlas antigo devolve só a lista.
   /** Transforma a escolha no design-system.md dentro da subpasta da obra. Devolve o caminho, só para mostrar. */
   materializar(pasta: string, origem: OrigemDoDesignSystem): Promise<{ caminho: string }>
 }
