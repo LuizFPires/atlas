@@ -151,3 +151,51 @@ test('se não der para guardar, a escolha continua na tela com o motivo', async 
   expect(onGuardado).not.toHaveBeenCalled()
   expect(screen.getByText('Você escolheu este')).toBeInTheDocument()
 })
+
+// Luiz (16/12/2026 11h41–11h43, com o João): a barra da espera chegava a 100% e ainda faltava; os pontos de 1 a 10 ficavam escondidos
+// embaixo; a setinha para o próximo jeito era apagada; e as cores escolhidas quase não apareciam nas telas com foto.
+test('espera: a barra anda devagar e nunca chega a 100% antes das telas ficarem prontas', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  try {
+    let soltar: (f: string[]) => void = () => {}
+    montar((e) => { e.adaptarFrases = () => new Promise((r) => { soltar = r }) })
+    const barra = () => Number(screen.getByRole('progressbar', { name: 'Montando as telas' }).getAttribute('aria-valuenow'))
+    expect(barra()).toBeLessThan(10)
+    await vi.advanceTimersByTimeAsync(120_000)
+    const em2min = barra()
+    expect(em2min).toBeGreaterThan(50)
+    expect(em2min).toBeLessThan(90)
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(barra()).toBeLessThan(96)
+    expect(screen.getByRole('status')).toHaveTextContent(/um pouco mais/)
+    soltar([...FRASES])
+  } finally { vi.useRealTimers() }
+  expect(await pronto()).toBeInTheDocument()
+})
+
+test('os 10 jeitos ficam no alto, à vista, e cada ponto leva ao jeito', async () => {
+  montar()
+  await pronto()
+  const nav = screen.getByRole('navigation', { name: 'Os 10 jeitos' })
+  expect(nav.compareDocumentPosition(screen.getByRole('article', { name: 'Vitrine' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(within(nav).getByText('1 de 10')).toBeInTheDocument()
+  await userEvent.click(within(nav).getByRole('button', { name: 'Ver o jeito 3' }))
+  expect(screen.getByRole('article', { name: 'Linha do tempo' })).toBeInTheDocument()
+  expect(within(nav).getByRole('button', { name: 'Ver o jeito 3' })).toHaveAttribute('aria-current', 'true')
+})
+
+test('a setinha do próximo jeito chama a atenção (pulsa) até a pessoa passar para o lado a primeira vez', async () => {
+  montar()
+  await pronto()
+  expect(screen.getByRole('button', { name: 'Próximo jeito' })).toHaveClass('at-jeitos__seta--chama')
+  await clicar('Próximo jeito')
+  expect(screen.getByRole('button', { name: 'Próximo jeito' })).not.toHaveClass('at-jeitos__seta--chama')
+})
+
+test('com cores escolhidas, as fotos de exemplo também ganham as cores (não ficam marrons)', async () => {
+  montar()
+  const cartao = await pronto()
+  expect(within(cartao).getAllByRole('img')[0]).not.toHaveClass('at-jeito--cores')
+  await userEvent.click(within(within(cartao).getByRole('group', { name: 'Cores' })).getByRole('button', { name: 'Cores opostas' }))
+  expect(within(cartao).getAllByRole('img')[0]).toHaveClass('at-jeito--cores')
+})

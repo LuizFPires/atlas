@@ -670,3 +670,11 @@ test('pedidos: só o microfone no canto; a gaveta tem o campo, o clipe com toolt
   const itens = within(within(gaveta).getByRole('list', { name: 'Conversa com o Claude' })).getAllByRole('listitem').map((li) => li.textContent)
   expect(itens.findIndex((x) => x?.includes('segundo pedido'))).toBeLessThan(itens.findIndex((x) => x?.includes('primeiro pedido')))
 })
+
+// Luiz (16/12/2026): "você navega e pede o que quiser mudar" precisa saltar aos olhos, em lime.
+test('enquanto desenha, "você navega e pede o que quiser mudar" vem em destaque', async () => {
+  const p: PontePrototipo = { ...prototipoIndisponivel, async estado() { return { versoes: [], atual: 0 } }, async progresso() { return { fase: 'mapeando', mapa: [], telas: [] } } }
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={{ nome: 'Ações', pasta: 'acoes' }} estilo={null} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+  await screen.findByRole('status', { name: 'O Claude está desenhando as telas' })
+  expect(screen.getByText('você navega e pede o que quiser mudar.')).toHaveClass('at-proto__destaque')
+})
