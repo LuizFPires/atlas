@@ -1041,6 +1041,13 @@ export function criarCanalCelular(): CanalCelular {
       const linhas = await ler(() => t('celular_atividade').select('obra_id,linhas,em').eq('licenca_id', l).not('em', 'is', null).order('em', { ascending: false }), 20)
       return linhas.map((r: any) => ({ obra_id: r.obra_id, linhas: Array.isArray(r.linhas) ? r.linhas : [], em: new Date(r.em) }))
     },
+    async salvarPrototipo(l, p) {
+      ok(await t('celular_prototipos').upsert({ licenca_id: l, obra_id: p.obra_id, token: p.token, atualizado_em: iso(p.atualizado_em) }), 'celular salvarPrototipo')
+    },
+    async prototipos(l) {
+      const linhas = await ler(() => t('celular_prototipos').select('obra_id,token,atualizado_em').eq('licenca_id', l).order('atualizado_em', { ascending: false }), 60)
+      return linhas.map((r: any) => ({ obra_id: r.obra_id, token: r.token, atualizado_em: new Date(r.atualizado_em) }))
+    },
     async salvarTeste(l, x) {
       ok(await t('celular_testes').upsert({ licenca_id: l, obra_id: x.obra_id, dados: x.dados, atualizado_em: iso(x.atualizado_em) }), 'celular salvarTeste')
     },

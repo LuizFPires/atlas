@@ -20,6 +20,8 @@ const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/at
   // Destravar pelo celular (Eduardo, 03/12/2026): o momento da obra (motivo, opções e botões) e o resumo do Testar a ideia.
   // Faltavam aqui desde 28/11: o processo principal barrava a chamada e o celular só mostrava "Tentar de novo".
   '/celular/momento', '/celular/atividade', '/celular/teste',
+  // O protótipo da obra para o dono abrir no celular a qualquer hora (Luiz, 16/12/2026).
+  '/celular/prototipo',
   // Travas recentes no admin (01/12/2026): as paradas do diário das obras.
   '/status-obras/travas', '/status-obras/consumo',
   // M41: avisos no celular do dono (a cota voltou, a obra parou, a obra ficou pronta).
@@ -36,6 +38,7 @@ const MAX_RESPOSTA = 20_000
 // pedidos pode trazer relatos longos. Todo o resto continua no limite pequeno.
 const LIMITES = {
   '/celular/projeto': { corpo: 10_500_000, resposta: MAX_RESPOSTA }, // M42: até 10 MB de telas (prototipo-link.ts)
+  '/celular/prototipo': { corpo: 10_500_000, resposta: MAX_RESPOSTA },
   '/celular/referencia': { corpo: MAX_CORPO, resposta: 3_000_000 },
   '/celular/sinal': { corpo: MAX_CORPO, resposta: 300_000 },
   '/status-obras/publicar': { corpo: 80_000, resposta: MAX_RESPOSTA },
@@ -82,7 +85,7 @@ function criarServidor({ api = process.env.ATLAS_API_URL, buscar = globalThis.fe
       if (typeof disp === 'string' && disp && disp.length <= 500 && !/[\r\n]/.test(disp)) headers['X-Atlas-Dispositivo'] = disp
       if (comSessao) headers['X-Atlas-Sessao'] = sessao
       try {
-        const r = await buscar(`${base}${rota}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(rota === '/celular/projeto' || rota === '/celular/referencia' || rota === '/apps-prontos/entregar' || rota === '/apps-prontos/envio/arquivo' ? 60_000 : 15_000), headers, body: texto })
+        const r = await buscar(`${base}${rota}`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(rota === '/celular/projeto' || rota === '/celular/prototipo' || rota === '/celular/referencia' || rota === '/apps-prontos/entregar' || rota === '/apps-prontos/envio/arquivo' ? 60_000 : 15_000), headers, body: texto })
         return { status: r.status, corpo: (await r.text()).slice(0, lim.resposta) }
       } catch { throw new Error('sem-conexao') }
     },

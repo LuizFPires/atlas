@@ -609,6 +609,7 @@ export function criarCanalCelularMemoria() {
   const pedidos: Pedido[] = []
   const projetos = new Map<string, ProjetoCelular>()
   const testes = new Map<string, TesteCelular>()
+  const prototiposDaObra = new Map<string, import('./celular.ts').PrototipoDaObra>()
   const momentos = new Map<string, MomentoCelular>()
   const atividades = new Map<string, { a: AtividadeCelular | null; ate: Date | null }>()
   const referencias = new Map<string, Referencia>()
@@ -642,6 +643,8 @@ export function criarCanalCelularMemoria() {
     async salvarMomento(l, m) { momentos.set(`${l}|${m.obra_id}`, copia(m)) },
     async momentos(l) { return [...momentos.entries()].filter(([k]) => k.startsWith(`${l}|`)).map(([, v]) => copia(v)) },
     async salvarTeste(l, t) { testes.set(`${l}|${t.obra_id}`, copia(t)) },
+    async salvarPrototipo(l, p) { prototiposDaObra.set(`${l}|${p.obra_id}`, copia(p)) },
+    async prototipos(l) { return [...prototiposDaObra.entries()].filter(([k]) => k.startsWith(`${l}|`)).map(([, v]) => copia(v)) },
     async testes(l) { return [...testes.entries()].filter(([k]) => k.startsWith(`${l}|`)).map(([, v]) => copia(v)).sort((a, b) => b.atualizado_em.getTime() - a.atualizado_em.getTime()) },
     async projetos(l) { return [...projetos.entries()].filter(([k]) => k.startsWith(`${l}|`)).map(([, v]) => copia(v)).sort((a, b) => b.atualizado_em.getTime() - a.atualizado_em.getTime()) },
     async guardarReferencia(id, r) { referencias.set(id, copia(r)) },

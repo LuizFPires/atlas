@@ -1057,3 +1057,54 @@ test('Ajuda pelo celular: pedido de mudança vira "Ver a proposta"; o toque mont
   expect(ultima.propor).toBeUndefined()
   expect(m.respostas.map((r) => r.estado)).toEqual(['feito', 'feito'])
 })
+
+// Luiz (16/12/2026 15h46): o dono abre o protótipo da obra pelo celular a qualquer hora, também com a obra em construção ou pronta.
+describe('protótipo da obra no celular, a qualquer hora', () => {
+  const comProtos = () => {
+    const t = montar()
+    const protos: Array<{ obra: string; nome: string; documento: string }> = []
+    t.canal.prototipo = async (obra, nome, documento) => { protos.push({ obra, nome, documento }) }
+    return { ...t, protos }
+  }
+  test('publica o protótipo navegável de cada obra que tem telas, uma vez; de novo só quando as telas mudam', async () => {
+    const t = comProtos()
+    const { pasta } = await t.pontes.obras.criarSubpasta('Agenda da Barbearia')
+    await t.pontes.obras.criarSubpasta('Sem telas ainda')
+    await t.pontes.prototipo.desenhar(pasta, 'Agenda da Barbearia', null, relato)
+    await t.ex.publicarPrototipos()
+    await t.ex.publicarPrototipos()
+    expect(t.protos.map((x) => x.obra)).toEqual([pasta])
+    expect(t.protos[0].documento.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy"')).toBe(true)
+    await t.pontes.prototipo.ajustar(pasta, 'botão maior')
+    await t.ex.publicarPrototipos()
+    expect(t.protos).toHaveLength(2)
+    expect(t.projetos).toEqual([]) // não mexe no projeto do celular
+  })
+  test('renova sozinho depois de 7 dias (o endereço do celular não vence com a obra parada)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const t = comProtos()
+      const { pasta } = await t.pontes.obras.criarSubpasta('Agenda da Barbearia')
+      await t.pontes.prototipo.desenhar(pasta, 'Agenda da Barbearia', null, relato)
+      await t.ex.publicarPrototipos()
+      vi.setSystemTime(Date.now() + 6 * 24 * 60 * 60_000)
+      await t.ex.publicarPrototipos()
+      expect(t.protos).toHaveLength(1)
+      vi.setSystemTime(Date.now() + 2 * 24 * 60 * 60_000)
+      await t.ex.publicarPrototipos()
+      expect(t.protos).toHaveLength(2)
+    } finally { vi.useRealTimers() }
+  })
+  test('servidor fora do ar: tenta de novo na próxima vez, sem derrubar o resto', async () => {
+    const t = comProtos()
+    const { pasta } = await t.pontes.obras.criarSubpasta('Agenda da Barbearia')
+    await t.pontes.prototipo.desenhar(pasta, 'Agenda da Barbearia', null, relato)
+    let cai = true
+    const real = t.canal.prototipo!
+    t.canal.prototipo = async (obra, nome, doc) => { if (cai) throw new Error('servidor-503'); return real(obra, nome, doc) }
+    await expect(t.ex.publicarPrototipos()).resolves.toBeUndefined()
+    cai = false
+    await t.ex.publicarPrototipos()
+    expect(t.protos).toHaveLength(1)
+  })
+})

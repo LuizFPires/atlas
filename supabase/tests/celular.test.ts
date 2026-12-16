@@ -430,3 +430,35 @@ describe('atividade ao vivo da obra', () => {
     expect((await pc('/celular/atividade', { obra_id: '../x', linhas })).status).toBe(400)
   })
 })
+
+// Luiz (16/12/2026 15h46): "quero que o usuário abra o protótipo da sua aplicação pelo celular", a qualquer hora (também com a
+// obra em construção ou pronta). O notebook publica o protótipo num lugar próprio da obra, que não se mistura com o projeto.
+describe('protótipo da obra para o celular, a qualquer hora', () => {
+  it('o notebook publica o protótipo da obra e o celular do dono recebe o token para abrir', async () => {
+    const { pc, cel, guardados } = await preparar()
+    const r = await pc('/celular/prototipo', { obra_id: 'talkin', nome: 'Talkin', documento: DOC })
+    expect(r.status).toBe(200)
+    const est = await (await cel('/portal/celular')).json()
+    expect(est.prototipos).toEqual([expect.objectContaining({ obra_id: 'talkin', token: expect.stringMatching(/^[\w-]{43}$/) })])
+    const g = guardados.get(est.prototipos[0].token) as { documento: string; nome: string; criado_em: string; expira_em: string }
+    expect(g.documento).toBe(DOC)
+    // Vale bem mais que os 7 dias do link: a obra demora semanas e o dono abre quando quiser.
+    expect(new Date(g.expira_em).getTime() - new Date(g.criado_em).getTime()).toBeGreaterThanOrEqual(60 * 24 * 60 * 60_000)
+    // Não vira "projeto" no celular, nem mexe no projeto que existe.
+    expect(est.projetos).toEqual([])
+    // Publicar de novo troca o token da mesma obra (não acumula).
+    await pc('/celular/prototipo', { obra_id: 'talkin', nome: 'Talkin', documento: DOC })
+    const est2 = await (await cel('/portal/celular')).json()
+    expect(est2.prototipos).toHaveLength(1)
+    expect(est2.prototipos[0].token).not.toBe(est.prototipos[0].token)
+  })
+
+  it('só o dono vê; documento que não é protótipo protegido, obra com id estranho e notebook de fora são recusados', async () => {
+    const { pc, cel } = await preparar()
+    await pc('/celular/prototipo', { obra_id: 'talkin', nome: 'Talkin', documento: DOC })
+    expect((await (await cel('/portal/celular', {}, JWT_BETO)).json()).prototipos).toEqual([])
+    expect((await pc('/celular/prototipo', { obra_id: 'talkin', nome: 'x', documento: '<script>alert(1)</script>' })).status).toBe(400)
+    expect((await pc('/celular/prototipo', { obra_id: '../x', nome: 'x', documento: DOC })).status).toBe(400)
+    expect((await pc('/celular/prototipo', { obra_id: 'talkin', nome: 'x', documento: DOC }, {})).status).toBeGreaterThanOrEqual(400)
+  })
+})

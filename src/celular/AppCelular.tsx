@@ -530,11 +530,43 @@ function Desenhando({ projeto, ligado, onVoltar, onVerTelas }: { projeto: Projet
   )
 }
 
+/** Luiz (16/12/2026): o protótipo ocupando o telefone inteiro, como se fosse o aplicativo de verdade. Abre a qualquer hora
+ *  (obra em construção ou pronta). O documento só vive dentro do quadro com sandbox vazio, igual ao visor das telas. */
+function PrototipoCheio({ api, nome, token, doc: pronto, onFechar }: { api: ApiCelular; nome: string; token: string | null; doc?: string | null; onFechar: () => void }) {
+  const [doc, setDoc] = useState<string | null>(pronto && protegido(pronto) ? pronto : null)
+  const [erro, setErro] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    if (doc || !token) return
+    api.telas(token).then((d) => { if (!vivo) return; if (protegido(d)) setDoc(d); else setErro(true) }, () => { if (vivo) setErro(true) })
+    return () => { vivo = false }
+  }, [api, token, doc])
+  return (
+    <div className="cel-cheio" role="dialog" aria-modal="true" aria-label={`Protótipo · ${nome}`}>
+      {doc ? <iframe className="cel-cheio__quadro" title={`Protótipo · ${nome}`} sandbox="" srcDoc={doc} referrerPolicy="no-referrer" />
+        : <div className="cel-carregando" role="status">{erro || !token ? 'Essas telas não abriram agora. Feche e tente de novo em instantes.' : 'Abrindo o protótipo…'}</div>}
+      <button type="button" className="cel-cheio__fechar" aria-label="Fechar o protótipo" onClick={onFechar}><Icone nome="x" /><span>Fechar</span></button>
+    </div>
+  )
+}
+
+/** O botão que abre o protótipo da obra em tela cheia (só aparece quando o protótipo já chegou ao celular). */
+function CartaoPrototipo({ onAbrir }: { onAbrir: () => void }) {
+  return (
+    <button type="button" className="cel-cartao cel-vproto" onClick={onAbrir}>
+      <span className="cel-vproto__bola"><Icone nome="celular" /></span>
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, textAlign: 'left' }}><b>Ver o protótipo</b><span className="cel-sub">As telas do seu sistema, em tela cheia, para navegar aqui no celular.</span></span>
+      <Icone nome="seta" />
+    </button>
+  )
+}
+
 function PrototipoTela({ api, projeto, onVoltar, onAjuste, onAprovar }: { api: ApiCelular; projeto: Projeto; onVoltar: () => void; onAjuste: (t: string) => Promise<void>; onAprovar: () => void }) {
   const [doc, setDoc] = useState<string | null>(null)
   const [erro, setErro] = useState('')
   const [texto, setTexto] = useState('')
   const [fala, setFala] = useState('')
+  const [cheio, setCheio] = useState(false)
   const id = useId()
   useEffect(() => {
     let vivo = true
@@ -554,7 +586,9 @@ function PrototipoTela({ api, projeto, onVoltar, onAjuste, onAprovar }: { api: A
       <div className="cel-proto">
         {doc ? <iframe className="cel-proto__quadro" title={`Protótipo · ${projeto.nome}`} sandbox="" srcDoc={doc} referrerPolicy="no-referrer" />
           : <div className="cel-carregando" role="status">{erro || 'Abrindo as telas…'}</div>}
+        {doc && <button type="button" className="cel-proto__cheio" onClick={() => setCheio(true)}><Icone nome="celular" />Tela cheia</button>}
       </div>
+      {cheio && doc && <PrototipoCheio api={api} nome={projeto.nome} token={projeto.telas_token} doc={doc} onFechar={() => setCheio(false)} />}
       <footer className="cel-rodape" style={{ background: '#101214', borderTop: 0 }}>
         {fala && <span className="cel-fala">{fala}</span>}
         {ajustando && <span className="cel-sub" role="status"><span className="cel-ponto cel-ponto--vivo" />O notebook está ajustando as telas…</span>}
@@ -608,7 +642,7 @@ function NomeTela({ projeto, onVoltar, onUsar }: { projeto: Projeto; onVoltar: (
   )
 }
 
-function AprovarTela({ projeto, ligado, onVoltar, onConstruir, teste, onTestar, notebook, pedir }: { projeto: Projeto; ligado: boolean; onVoltar: () => void; onConstruir: (modo: 'auto' | 'passo', tampa: boolean) => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; notebook?: NotebookCelular | null; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void> }) {
+function AprovarTela({ projeto, ligado, onVoltar, onConstruir, teste, onTestar, notebook, pedir, onVerPrototipo }: { onVerPrototipo?: () => void; projeto: Projeto; ligado: boolean; onVoltar: () => void; onConstruir: (modo: 'auto' | 'passo', tampa: boolean) => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; notebook?: NotebookCelular | null; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void> }) {
   const [modo, setModo] = useState<'auto' | 'passo'>('auto')
   const [indo, setIndo] = useState(false)
   // As contas antes de construir (como no computador): sem elas a obra para no primeiro passo.
@@ -648,6 +682,7 @@ function AprovarTela({ projeto, ligado, onVoltar, onConstruir, teste, onTestar, 
             <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}><b className="cel-forte">Trabalhar com a tampa fechada</b><span className="cel-sub">Na tomada, o notebook continua a obra mesmo fechado. Volta ao normal quando a obra acabar.</span></span>
           </label>
         )}
+        {onVerPrototipo && <CartaoPrototipo onAbrir={onVerPrototipo} />}
         {onTestar && <CartaoTestar resumo={teste ?? null} nome={projeto.nome} convite onAbrir={onTestar} />}
         {contas && pedir && <FolhaContas notebook={notebook} ligado={ligado} pedir={pedir} onFechar={() => setContas(false)} />}
       </div>
@@ -679,7 +714,7 @@ function notebookDesligado(vistoEm: string | null) {
   return hoje ? `Notebook desligado desde ${h}` : `Notebook desligado desde ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`
 }
 
-function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook, abrirDesenho, mandarFoto, subirArquivo, nuvem, acaoNuvem }: { atividade?: AtividadeObra | null; vistoEm?: string | null; esperando?: PedidoResumo[]; nuvem?: LugarDaObra | null; acaoNuvem?: AcaoNuvem; abrirDesenho?: () => Promise<string>; mandarFoto?: (f: File) => Promise<string>; subirArquivo?: (c: { k: string; iv: string; c: string }) => Promise<string>; obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {
+function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook, abrirDesenho, mandarFoto, subirArquivo, nuvem, acaoNuvem, onVerPrototipo }: { onVerPrototipo?: () => void; atividade?: AtividadeObra | null; vistoEm?: string | null; esperando?: PedidoResumo[]; nuvem?: LugarDaObra | null; acaoNuvem?: AcaoNuvem; abrirDesenho?: () => Promise<string>; mandarFoto?: (f: File) => Promise<string>; subirArquivo?: (c: { k: string; iv: string; c: string }) => Promise<string>; obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {
   const aviso = avisoDoPedido(pedido, obra)
   const [contas, setContas] = useState(false)
   const [indo, setIndo] = useState(false)
@@ -712,6 +747,7 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
         {/* Luiz, 11/12/2026 18h16 (protótipo aprovado): obra pronta = usar. O cartão "Usar" vai no topo; os passos de colocar no ar
             (rodando, vistoria, erro, ou faltando conta) seguem no cartão de sempre. "Onde a obra trabalha" sai da obra pronta. */}
         {usarSimples && pedir && <CartaoUsar nome={nome} noar={momento?.noar} ligado={ligado} naNuvem={!!nuvem && !nuvem.pausada} pedir={pedir} />}
+        {onVerPrototipo && <CartaoPrototipo onAbrir={onVerPrototipo} />}
         <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} pronta={pronta} />
         {momento?.ocorrencia && pedir && <CartaoOcorrencia oc={momento.ocorrencia} notebook={notebook} ligado={ligado} pedir={pedir} subirArquivo={subirArquivo} />}
         {precisaAgir(momento) && pedir && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} soBotoes={!!momento.ocorrencia} />}
@@ -879,6 +915,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   const [nome, setNome] = useState('')
   const [pedirCidade, setPedirCidade] = useState(false)
   const [obraId, setObraId] = useState<string | null>(null)
+  const [protoAberto, setProtoAberto] = useState(false)
   const [relato, setRelato] = useState('')
   const [visual, setVisual] = useState<Visual & { previas: string[] }>({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] })
   const [enviando, setEnviando] = useState(false)
@@ -947,6 +984,9 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     return r
   }
   const projeto = (obraId && estado?.projetos.find((p) => p.obra_id === obraId)) || null
+  // O protótipo da obra aberta, para ver em tela cheia a qualquer hora (Luiz, 16/12/2026).
+  const tokenProto = (obraId && estado?.prototipos?.[obraId]) || null
+  const nomeProto = (obraId && (obras.find((o) => o.id === obraId)?.nome || projeto?.nome)) || 'Protótipo'
   // Testar a ideia: leitura do estado com cache, para as partes da tela do teste não martelarem o servidor.
   const lerTestes = useMemo(() => leitorComCache(api), [api])
   const [voltaTestar, setVoltaTestar] = useState<'obra' | 'projeto'>('obra')
@@ -1082,7 +1122,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     const pedidoDaObra = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && (p.tipo === 'pausar' || p.tipo === 'continuar'))
       .sort((a, b) => b.criado_em.localeCompare(a.criado_em) || b.id.localeCompare(a.id))[0] ?? null
     const esperando = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && !!p.texto)
-    return <ObraTela atividade={estado?.atividades?.[obraId] ?? null} vistoEm={estado?.computador.visto_em ?? null} esperando={esperando} nuvem={estado?.nuvem?.[obraId] ?? null} acaoNuvem={api.nuvem ? async (a) => { await api.nuvem!({ ...a, obra_id: obraId }) } : undefined} obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} mandarFoto={async (f) => api.foto(await reduzirFoto(f, 2500))} subirArquivo={api.arquivo ? (c) => api.arquivo!(c) : undefined} abrirDesenho={projeto?.telas_token ? async () => { const d = await api.telas(projeto.telas_token!); if (!protegido(d)) throw new Error('O desenho não abriu.'); return d } : undefined} />
+    return <><ObraTela onVerPrototipo={tokenProto ? () => setProtoAberto(true) : undefined} atividade={estado?.atividades?.[obraId] ?? null} vistoEm={estado?.computador.visto_em ?? null} esperando={esperando} nuvem={estado?.nuvem?.[obraId] ?? null} acaoNuvem={api.nuvem ? async (a) => { await api.nuvem!({ ...a, obra_id: obraId }) } : undefined} obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} mandarFoto={async (f) => api.foto(await reduzirFoto(f, 2500))} subirArquivo={api.arquivo ? (c) => api.arquivo!(c) : undefined} abrirDesenho={projeto?.telas_token ? async () => { const d = await api.telas(projeto.telas_token!); if (!protegido(d)) throw new Error('O desenho não abriu.'); return d } : undefined} />{protoAberto && tokenProto && <PrototipoCheio api={api} nome={nomeProto} token={tokenProto} onFechar={() => setProtoAberto(false)} />}</>
   }
   if (tela === 'testar' && obraId) {
     const nomeObra = obras.find((o) => o.id === obraId)?.nome ?? projeto?.nome ?? 'Obra'
@@ -1113,7 +1153,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     if (f === 'perguntas') return <PerguntasCelular perguntas={projeto.perguntas ?? []} onVoltar={irObras} onMandar={async (linhas) => { await pedir('decisoes', obraId, { linhas }) }} />
     if (f === 'telas_prontas' || f === 'ajustando') return <PrototipoTela api={api} projeto={projeto} onVoltar={irObras} onAjuste={async (t) => { await pedir('ajuste', obraId, { texto: t }) }} onAprovar={() => void pedir('aprovar_telas', obraId)} />
     if (f === 'pensando_nomes' || f === 'nomes_prontos') return <NomeTela projeto={projeto} onVoltar={irObras} onUsar={async (n) => { await pedir('nome', obraId, { nome: n }) }} />
-    return <AprovarTela projeto={projeto} ligado={ligado} onVoltar={irObras} onConstruir={async (modo, tampa) => { await pedir('construir', obraId, { modo, tampa }); setTela('obra') }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('projeto'); setTela('testar') }} notebook={estado?.notebook ?? null} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
+    return <><AprovarTela onVerPrototipo={tokenProto ? () => setProtoAberto(true) : undefined} projeto={projeto} ligado={ligado} onVoltar={irObras} onConstruir={async (modo, tampa) => { await pedir('construir', obraId, { modo, tampa }); setTela('obra') }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('projeto'); setTela('testar') }} notebook={estado?.notebook ?? null} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />{protoAberto && tokenProto && <PrototipoCheio api={api} nome={nomeProto} token={tokenProto} onFechar={() => setProtoAberto(false)} />}</>
   }
   return (
     <>

@@ -1213,3 +1213,60 @@ describe('cidade de quem ainda não disse', () => {
     expect(screen.queryByRole('dialog', { name: 'De qual cidade você é?' })).toBeNull()
   })
 })
+
+// Luiz (16/12/2026 15h46): "quero que o usuário abra o protótipo da sua aplicação pelo celular": a qualquer hora (obra em
+// construção ou pronta) e em tela cheia, como se fosse o aplicativo de verdade.
+const DOC_PROTO = '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"><section id="tela-inicio">Agenda</section>'
+test('obra em construção: "Ver o protótipo" abre as telas em tela cheia, e "Fechar" volta para a obra', async () => {
+  const api = criarApiCelularFixture({ prototipos: { o1: { token: 'p'.repeat(43), doc: DOC_PROTO } } })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  await userEvent.click(await screen.findByRole('button', { name: /Ver o protótipo/ }))
+  const cheio = await screen.findByRole('dialog', { name: 'Protótipo · Agenda da Barbearia' })
+  const quadro = await within(cheio).findByTitle('Protótipo · Agenda da Barbearia')
+  expect(quadro).toHaveAttribute('sandbox', '')
+  expect(quadro).toHaveAttribute('srcdoc', DOC_PROTO)
+  expect(cheio).toHaveClass('cel-cheio')
+  await userEvent.click(within(cheio).getByRole('button', { name: 'Fechar o protótipo' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('progressbar', { name: 'Avanço da obra' })).toBeInTheDocument()
+})
+
+test('obra pronta também abre o protótipo; obra sem protótipo publicado não mostra o botão', async () => {
+  const api = criarApiCelularFixture({ prototipos: { o2: { token: 'q'.repeat(43), doc: DOC_PROTO } } })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+  await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+  expect(await screen.findByRole('button', { name: /Ver o protótipo/ })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar para Minhas obras' }))
+  await userEvent.click(await screen.findByRole('tab', { name: /andamento/i }))
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  await screen.findByRole('progressbar', { name: 'Avanço da obra' })
+  expect(screen.queryByRole('button', { name: /Ver o protótipo/ })).toBeNull()
+})
+
+test('se as telas não abrirem, a tela cheia diz isso com calma e deixa fechar', async () => {
+  const api = criarApiCelularFixture({ prototipos: { o1: { token: 'p'.repeat(43), doc: '<script>alert(1)</script>' } } })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+  await userEvent.click(await screen.findByRole('button', { name: /Ver o protótipo/ }))
+  const cheio = await screen.findByRole('dialog')
+  expect(await within(cheio).findByRole('status')).toHaveTextContent('Essas telas não abriram agora')
+  expect(within(cheio).queryByTitle(/Protótipo/)).toBeNull()
+  await userEvent.click(within(cheio).getByRole('button', { name: 'Fechar o protótipo' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('na etapa das telas, "Tela cheia" abre o mesmo protótipo ocupando o telefone inteiro', async () => {
+  const api = criarApiCelularFixture()
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Digitar em vez de falar' }))
+  await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Tela cheia' }, { timeout: 4000 }))
+  const cheio = await screen.findByRole('dialog')
+  expect(within(cheio).getByTitle(/^Protótipo/)).toHaveAttribute('sandbox', '')
+})

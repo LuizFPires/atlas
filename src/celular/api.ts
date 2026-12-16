@@ -56,10 +56,20 @@ export interface EstadoCelular {
   notebook?: NotebookCelular | null
   /** Luiz, 11/12/2026: as últimas ações de cada obra, ao vivo (por id da obra). */
   atividades?: Record<string, AtividadeObra>
+  /** Luiz, 16/12/2026: o protótipo de cada obra para abrir a qualquer hora (por id da obra: o token das telas). */
+  prototipos?: Record<string, string>
 }
 export interface LinhaAtividadeCelular { t: string; ic: string; txt: string; arq?: string }
 export interface AtividadeObra { linhas: LinhaAtividadeCelular[]; em: string }
 const ICONES_ATIVIDADE = ['escrever', 'ler', 'procurar', 'testar', 'guardar', 'enviar', 'equipe', 'organizar', 'publicar', 'trabalhar']
+/** Os protótipos das obras: só id de obra e token com o formato certo passam. */
+export function lerPrototipos(v: unknown): Record<string, string> {
+  if (!Array.isArray(v)) return {}
+  return Object.fromEntries(v.slice(0, 60).flatMap((p) => {
+    const o = p && typeof p === 'object' ? (p as { obra_id?: unknown; token?: unknown }) : null
+    return o && typeof o.obra_id === 'string' && /^[\w.-]{1,64}$/.test(o.obra_id) && typeof o.token === 'string' && /^[A-Za-z0-9_-]{40,64}$/.test(o.token) ? [[o.obra_id, o.token] as const] : []
+  }))
+}
 export function lerAtividades(v: unknown): Record<string, AtividadeObra> {
   if (!Array.isArray(v)) return {}
   const txt = (x: unknown, max: number) => typeof x === 'string' && x.length > 0 && x.length <= max
@@ -122,6 +132,7 @@ export function lerEstado(d: Record<string, unknown>): EstadoCelular {
     projetos, pedidos,
     momentos: Object.fromEntries((Array.isArray(d.momentos) ? d.momentos : []).flatMap((x) => { const m = lerMomento(x); return m ? [m] : [] })),
     atividades: lerAtividades(d.atividades),
+    prototipos: lerPrototipos(d.prototipos),
     notebook: lerNotebook((Array.isArray(d.momentos) ? d.momentos : []).find((x) => x && typeof x === 'object' && (x as { obra_id?: unknown }).obra_id === ID_NOTEBOOK)),
     testes: Object.fromEntries((Array.isArray(d.testes) ? d.testes : []).flatMap((t) => { const id = t && typeof t === 'object' ? (t as { obra_id?: unknown }).obra_id : null; const r = lerResumoTeste(t); return typeof id === 'string' && r ? [[id, r]] : [] })),
     nuvem: Object.fromEntries((Array.isArray(d.nuvem) ? d.nuvem : []).flatMap((x) => {
@@ -243,7 +254,7 @@ export interface ApiCelularFixture extends ApiCelular {
   falharPedido(tipo: TipoPedido, mensagem: string): void
 }
 
-export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; projetos?: Projeto[]; idioma?: Idioma; faltaCidade?: boolean; nuvem?: Record<string, LugarDaObra>; atividades?: Record<string, AtividadeObra>; /** O notebook de mentira pergunta o que faltou decidir na obra nova. */ perguntas?: Faltou[] } = {}): ApiCelularFixture {
+export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: boolean; travada?: boolean; notebook?: NotebookCelular | null; momentos?: Record<string, MomentoCelular>; projetoComErro?: boolean; projetoPronto?: boolean; projetos?: Projeto[]; idioma?: Idioma; faltaCidade?: boolean; nuvem?: Record<string, LugarDaObra>; atividades?: Record<string, AtividadeObra>; /** Protótipos já publicados, por id da obra (token e o documento que o servidor devolve). */ prototipos?: Record<string, { token: string; doc: string }>; /** O notebook de mentira pergunta o que faltou decidir na obra nova. */ perguntas?: Faltou[] } = {}): ApiCelularFixture {
   const assistindo: string[] = []
   let logado = opcoes.logado ?? true
   let ligado = opcoes.ligado ?? true
@@ -308,7 +319,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
       await andar()
       return { computador: { ligado, visto_em: new Date().toISOString(), ocupado: ligado && [...projetos.values()].some((p) => p.fase === 'desenhando') ? 'Desenhando as telas' : null }, projetos: [...projetos.values()].map((p) => structuredClone(p)),
         pedidos: pedidos.map((p, i) => ({ id: String(i + 1).padStart(32, '0'), tipo: p.tipo, obra_id: p.obra_id, estado: falhas.has(p.tipo) ? 'erro' as const : resultados.get(i)?.estado ?? 'pendente' as const, mensagem: falhas.get(p.tipo) ?? resultados.get(i)?.mensagem ?? '', criado_em: new Date().toISOString(), ...(p.tipo === 'mudanca' && typeof (p.dados as { texto?: unknown }).texto === 'string' && !ligado ? { texto: (p.dados as { texto: string }).texto } : {}) })),
-        momentos: Object.fromEntries(momentos), notebook: opcoes.notebook ?? null, ...(opcoes.nuvem ? { nuvem: structuredClone(opcoes.nuvem) } : {}), ...(opcoes.atividades ? { atividades: structuredClone(opcoes.atividades) } : {}),
+        momentos: Object.fromEntries(momentos), notebook: opcoes.notebook ?? null, ...(opcoes.nuvem ? { nuvem: structuredClone(opcoes.nuvem) } : {}), ...(opcoes.atividades ? { atividades: structuredClone(opcoes.atividades) } : {}), ...(opcoes.prototipos ? { prototipos: Object.fromEntries(Object.entries(opcoes.prototipos).map(([id, p]) => [id, p.token])) } : {}),
         testes: Object.fromEntries((await Promise.all([...testar].map(async ([id, f]) => [id, await montarResumoTeste(f, id)] as const))).filter((x): x is [string, ResumoTesteCelular] => !!x[1])) }
     },
     async obras() { return structuredClone(obras) },
@@ -348,7 +359,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
     async foto() { return String(pedidos.length + 1).padStart(32, 'a') },
     arquivosEnviados,
     async arquivo(cifra) { arquivosEnviados.push(cifra); return arquivosEnviados.length.toString(16).padStart(32, 'f') },
-    async telas() { if (!telasDoc) throw new Error('Essas telas ainda não estão prontas.'); return telasDoc },
+    async telas(token) { const p = Object.values(opcoes.prototipos ?? {}).find((x) => x.token === token); if (p) return p.doc; if (!telasDoc) throw new Error('Essas telas ainda não estão prontas.'); return telasDoc },
   }
   return api
 }
