@@ -73,3 +73,6 @@
 .at-nv-conf__agora small { color: var(--mute); }
 .at-nv-conf p.at-nv-conf__aviso { padding: 10px 12px; border-radius: 10px; border-left: 3px solid #F2B33D; background: rgba(242, 179, 61, 0.12); font-size: 14px; }
 .at-nv-conf__acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+/* Luiz, 16/12/2026: "só com o computador" é a exceção, num link discreto. */
+.at-nuv__link { background: none; border: 0; padding: 0 0 0 4px; color: var(--mute); font: inherit; text-decoration: underline; cursor: pointer; }
+.at-nuv__link:hover { color: var(--text); }

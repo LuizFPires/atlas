@@ -10,15 +10,15 @@ const montar = (nuvem: PonteNuvem = criarNuvemFixture()) => {
   return { nuvem, onVoltar, onConcluir }
 }
 
-test('tela 1: pergunta, as duas escolhas com a nuvem recomendada e a nota de que dá para trocar depois', async () => {
+// Luiz, 16/12/2026 10h48: "para tocar a obra com o computador desligado queria que fosse padrão do ATLAS! se o usuário quiser, ele
+// depois desliga". Não é mais uma escolha entre dois cartões: a nuvem é o padrão e a tela só mostra os passos para ligar.
+test('tela 1: a nuvem é o padrão; sem cartões de escolha, só os passos; "só com o computador" vira um link discreto', async () => {
   montar()
-  expect(screen.getByRole('heading', { name: 'Quer que a obra continue mesmo com o computador desligado?' })).toBeInTheDocument()
-  const opcoes = screen.getAllByRole('radio')
-  expect(opcoes.map((o) => o.textContent)).toEqual([expect.stringContaining('Computador ou nuvem'), expect.stringContaining('Só com o computador ligado')])
-  expect(screen.getByText('RECOMENDADO')).toBeInTheDocument()
-  expect(screen.getByText('Dá para trocar depois, em Conta.')).toBeInTheDocument()
-  // Começa marcada a recomendada.
-  await waitFor(() => expect(opcoes[0]).toHaveAttribute('aria-checked', 'true'))
+  expect(screen.getByRole('heading', { name: 'A obra continua mesmo com o computador desligado' })).toBeInTheDocument()
+  expect(screen.queryAllByRole('radio')).toHaveLength(0)
+  expect(await screen.findByRole('button', { name: 'Autorizar o Claude na nuvem' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Prefiro só com o computador ligado' })).toBeInTheDocument()
+  expect(screen.getByText(/Dá para desligar depois, em Conta/)).toBeInTheDocument()
 })
 
 test('com a nuvem: autorizar o Claude e liberar o GitHub, cada um vira feito; Continuar guarda a escolha', async () => {
@@ -40,12 +40,10 @@ test('Continuar com a nuvem sem autorizar o Claude: avisa o que falta em vez de 
   expect(onConcluir).not.toHaveBeenCalled()
 })
 
-test('só com o computador: some a lista do que o Atlas faz e Continuar guarda "computador"', async () => {
+test('só com o computador (o link): guarda "computador" e segue', async () => {
   const nuvem = criarNuvemFixture()
   const { onConcluir } = montar(nuvem)
-  await userEvent.click(screen.getAllByRole('radio')[1])
-  expect(screen.queryByRole('button', { name: 'Autorizar o Claude na nuvem' })).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Prefiro só com o computador ligado' }))
   await waitFor(() => expect(onConcluir).toHaveBeenCalled())
   expect((await nuvem.config()).escolha).toBe('computador')
 })
@@ -89,8 +87,7 @@ test('instalação com a nuvem: o passo 3 explica as chaves do colocar no ar e C
 test('só com o computador: nada é liberado para a nuvem', async () => {
   const nuvem = criarNuvemFixture()
   const { onConcluir } = montar(nuvem)
-  await userEvent.click(await screen.findByRole('radio', { name: /Só com o computador ligado/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Prefiro só com o computador ligado' }))
   await waitFor(() => expect(onConcluir).toHaveBeenCalled())
   expect((await nuvem.config()).noar).toBeUndefined()
 })
