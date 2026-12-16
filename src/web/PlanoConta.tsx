@@ -1,10 +1,10 @@
 // M81 (Luiz, 30/11/2026): trocar de plano por dentro do Atlas, no "Minha conta" (abre no computador e no celular).
 // Subir vale na hora e cobra só a diferença. Descer vale no fim do período já pago, sem devolução; se o plano novo tiver
 // menos computadores do que os ligados, o dono escolhe aqui quais desligam no dia.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AVISO_EMAIL } from '../ui/aviso-email'
 import { CampoFalado, Icone } from '../ui'
-import type { Ciclo, ContaPortal, NomePlano, PortalApi, PreviaTroca } from './portal-api'
+import type { Ciclo, ContaPortal, NomePlano, PortalApi, PreviaTroca, ResultadoTroca } from './portal-api'
 import { dinheiro as dinheiroSolto, MENSAL, oQueDeixaDeTer, PLANOS, valorAnual } from './planos'
 
 export const NOME: Record<NomePlano, string> = { start: 'Start', team: 'Team', master: 'Master' }
@@ -18,7 +18,7 @@ const porCiclo = (c: Ciclo) => (c === 'anual' ? '/ano' : '/mês')
 const pcs = (n: number) => `${n} ${n === 1 ? 'computador' : 'computadores'}`
 
 /** Cartão "Seu plano": o plano de hoje, a troca marcada e o botão de trocar. */
-export function PlanoConta({ api, conta, recarregar }: { api: PortalApi; conta: ContaPortal; recarregar: () => Promise<void> }) {
+export function PlanoConta({ api, conta, recarregar, intervaloPagamento = 4000 }: { api: PortalApi; conta: ContaPortal; recarregar: () => Promise<void>; intervaloPagamento?: number }) {
   const p = conta.plano
   const [abrir, setAbrir] = useState(false)
   const [ocupado, setOcupado] = useState(false)
@@ -61,6 +61,8 @@ export function PlanoConta({ api, conta, recarregar }: { api: PortalApi; conta: 
         <EscolherPlano
           api={api}
           conta={conta}
+          recarregar={recarregar}
+          intervaloPagamento={intervaloPagamento}
           onFechar={() => setAbrir(false)}
           onFeito={(msg) => { setAbrir(false); setFeito(msg); void recarregar() }}
         />
@@ -70,7 +72,7 @@ export function PlanoConta({ api, conta, recarregar }: { api: PortalApi; conta: 
   )
 }
 
-function EscolherPlano({ api, conta, onFechar, onFeito }: { api: PortalApi; conta: ContaPortal; onFechar: () => void; onFeito: (msg: string) => void }) {
+function EscolherPlano({ api, conta, recarregar, intervaloPagamento, onFechar, onFeito }: { api: PortalApi; conta: ContaPortal; recarregar: () => Promise<void>; intervaloPagamento: number; onFechar: () => void; onFeito: (msg: string) => void }) {
   const hoje = conta.plano!
   const [ciclo, setCiclo] = useState<Ciclo>(hoje.ciclo)
   const [plano, setPlano] = useState<NomePlano | null>(null)
@@ -79,6 +81,17 @@ function EscolherPlano({ api, conta, onFechar, onFeito }: { api: PortalApi; cont
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const lista = conta.computadores ?? []
+  // Asaas (16/12/2026): a diferença é paga à parte; o plano muda quando ela cai. Enquanto isso, confere a conta de tempos em tempos.
+  const [pagar, setPagar] = useState<{ plano: NomePlano; ciclo: Ciclo; info: NonNullable<ResultadoTroca['pagar']> } | null>(null)
+  const [copiado, setCopiado] = useState(false)
+  useEffect(() => {
+    if (!pagar) return
+    const t = setInterval(() => { void recarregar() }, intervaloPagamento)
+    return () => clearInterval(t)
+  }, [pagar, recarregar, intervaloPagamento])
+  useEffect(() => {
+    if (pagar && hoje.plano === pagar.plano && hoje.ciclo === pagar.ciclo) onFeito(`Pronto: você já está no ${NOME[pagar.plano]} ${pagar.ciclo}. Tudo o que você já fez continua igual.`)
+  }, [pagar, hoje.plano, hoje.ciclo, onFeito])
 
   const escolher = async (pl: NomePlano, c: Ciclo) => {
     setPlano(pl); setCiclo(c); setPrevia(null); setDesligar([]); setErro('')
@@ -96,6 +109,7 @@ function EscolherPlano({ api, conta, onFechar, onFeito }: { api: PortalApi; cont
     const r = await api.trocarPlano(plano, ciclo, desligar)
     setOcupado(false)
     if (!r.ok) return setErro(r.mensagem)
+    if (r.aguardando_pagamento && r.pagar) return setPagar({ plano, ciclo, info: r.pagar })
     onFeito(r.direcao === 'descer'
       ? `Combinado. No dia ${dia(r.muda_em)} o plano muda para o ${NOME[plano]} ${ciclo}. Até lá, tudo continua como está.`
       : `Pronto: você já está no ${NOME[plano]} ${ciclo}. Tudo o que você já fez continua igual.`)
@@ -104,6 +118,25 @@ function EscolherPlano({ api, conta, onFechar, onFeito }: { api: PortalApi; cont
   const precisa = previa?.direcao === 'descer' ? previa.desligar_quantos : 0
   const falta = Math.max(0, precisa - desligar.length)
   const marcar = (id: string) => setDesligar((d) => (d.includes(id) ? d.filter((x) => x !== id) : d.length < precisa ? [...d, id] : d))
+
+  if (pagar) {
+    const copiar = async () => { try { await navigator.clipboard.writeText(pagar.info.pix?.copia ?? ''); setCopiado(true) } catch { setCopiado(false) } }
+    return (
+      <div className="p-trocar-plano p-pagar-dif" role="region" aria-label="Pagar a diferença">
+        <b>Pague a diferença: {dinheiro(pagar.info.valor)}</b>
+        <span className="c-mute">Assim que o pagamento cair, você passa para o {NOME[pagar.plano]} {pagar.ciclo}. Esta tela atualiza sozinha.</span>
+        {pagar.info.pix && (
+          <div className="v-pix">
+            <img className="v-pix-qr" src={`data:image/png;base64,${pagar.info.pix.imagem}`} alt="QR Code do Pix" width={200} height={200} />
+            <div className="v-pix-copia"><code>{pagar.info.pix.copia}</code><button type="button" className="v-acao v-pix-copiar" onClick={() => void copiar()}>{copiado ? 'Copiado' : 'Copiar'}</button></div>
+          </div>
+        )}
+        <p className="v-pix-espera" role="status"><i aria-hidden="true" />Esperando o pagamento cair…</p>
+        {pagar.info.url && <a className="p-link" href={pagar.info.url} target="_blank" rel="noopener noreferrer">{pagar.info.pix ? 'Prefere boleto ou cartão? Abrir a página de pagamento' : 'Abrir a página de pagamento (Pix, boleto ou cartão)'}</a>}
+        <button type="button" className="p-link" onClick={onFechar}>Fechar</button>
+      </div>
+    )
+  }
 
   return (
     <div className="p-trocar-plano">
@@ -134,13 +167,17 @@ function EscolherPlano({ api, conta, onFechar, onFeito }: { api: PortalApi; cont
         <div className="p-confirma p-confirma--ok" role="alertdialog" aria-label="Confirmar a troca de plano">
           <b>Muda agora para o {NOME[plano]} {ciclo}.</b>
           <span className="c-mute">
-            {previa.cobra_agora !== null
-              ? <>Hoje cobramos só a diferença dos dias que faltam: <b className="p-forte">{dinheiro(previa.cobra_agora)}</b>, no mesmo cartão.</>
-              : <>Hoje cobramos só a diferença dos dias que faltam, no mesmo cartão.</>}
+            {previa.pagar_por === 'pagina'
+              ? previa.cobra_agora
+                ? <>Agora você paga só a diferença dos dias que faltam: <b className="p-forte">{dinheiro(previa.cobra_agora)}</b>, por Pix, boleto ou cartão. O plano muda assim que o pagamento cair.</>
+                : <>A diferença dos dias que faltam é pequena, então não cobramos nada hoje.</>
+              : previa.cobra_agora !== null
+                ? <>Hoje cobramos só a diferença dos dias que faltam: <b className="p-forte">{dinheiro(previa.cobra_agora)}</b>, no mesmo cartão.</>
+                : <>Hoje cobramos só a diferença dos dias que faltam, no mesmo cartão.</>}
             {' '}Depois, {dinheiro(previa.valor)}{porCiclo(ciclo)}.
           </span>
           <div className="p-linha">
-            <button type="button" className="v-acao v-acao--pequeno" disabled={ocupado} onClick={confirmar}>{ocupado ? 'Um instante…' : 'Confirmar e pagar a diferença'}</button>
+            <button type="button" className="v-acao v-acao--pequeno" disabled={ocupado} onClick={confirmar}>{ocupado ? 'Um instante…' : previa.pagar_por === 'pagina' ? (previa.cobra_agora ? 'Gerar o pagamento da diferença' : `Subir para o ${NOME[plano]}`) : 'Confirmar e pagar a diferença'}</button>
             <button type="button" className="p-link" onClick={onFechar}>Agora não</button>
           </div>
         </div>

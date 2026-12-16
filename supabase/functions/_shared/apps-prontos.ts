@@ -89,6 +89,7 @@ async function comprarDa(d: DepsPagamento, lic: Licenca, seg: unknown, contaId: 
   exigirAssinaturaEmDia(lic)
   if ((await d.store.appsProntosDaLicenca(lic.id)).some((x) => x.segmento === segmento)) throw new ErroRegra('ja_tem', 'Esse app pronto já é seu.', 409)
   if (!(await disponiveis(d)).includes(segmento)) throw EM_PREPARO()
+  if (d.stripeDesligada) throw new ErroRegra('stripe_desligada', 'A compra de apps prontos extras abre em breve. Nada foi cobrado.', 409)
   const conta = await d.store.contaGateway(contaId)
   if (!conta) throw new ErroRegra('conta_desconhecida', 'Conta de pagamento não encontrada.', 404)
   const sk = await d.segredos.chaveSecreta(conta.segredo_ref)

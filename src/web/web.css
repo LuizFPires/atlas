@@ -683,3 +683,7 @@
    A lista fica num bloco centralizado com os itens alinhados entre si (os checks um embaixo do outro). */
 .v-equipe-resumo .v-recebe-lista { width: fit-content; max-width: 100%; margin-inline: auto; }
 .v-equipe-resumo .v-por-dentro > summary { text-align: center; }
+
+/* Asaas (16/12/2026): pagar a diferença da troca de plano (Pix aqui mesmo, ou a página de pagamento). */
+.p-pagar-dif { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.p-pagar-dif .v-pix { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; }

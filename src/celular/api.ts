@@ -145,7 +145,8 @@ export function lerEstado(d: Record<string, unknown>): EstadoCelular {
 }
 
 /** Só abre páginas de pagamento da Stripe (nunca um endereço qualquer vindo da resposta). */
-const STRIPE = /^https:\/\/(checkout|billing)\.stripe\.com\//
+// Asaas (16/12/2026): a fatura do Asaas também é página de pagamento oficial.
+const STRIPE = /^https:\/\/((checkout|billing)\.stripe\.com|www\.asaas\.com)\//
 function urlStripe(u: unknown): string {
   if (typeof u !== 'string' || !STRIPE.test(u)) throw new Error('Não consegui abrir a página de pagamento. Tente de novo em instantes.')
   return u
@@ -155,15 +156,19 @@ function pontePlanoDoPortal(portal: PortalApi): PontePlanoCelular {
   return {
     async conta() { const r = await portal.conta(); if (!r.ok) throw falha(r); return r.conta },
     async previa(plano, ciclo) { const r = await portal.previaPlano!(plano, ciclo); if (!r.ok) throw falha(r); return r as unknown as PreviaTroca },
-    async trocar(plano, ciclo, desligar) { const r = await portal.trocarPlano!(plano, ciclo, desligar); if (!r.ok) throw falha(r); return { direcao: r.direcao, ...(r.muda_em ? { muda_em: r.muda_em } : {}) } },
+    async trocar(plano, ciclo, desligar) {
+      const r = await portal.trocarPlano!(plano, ciclo, desligar)
+      if (!r.ok) throw falha(r)
+      return { direcao: r.direcao, ...(r.muda_em ? { muda_em: r.muda_em } : {}), ...(r.aguardando_pagamento && r.pagar ? { aguardando_pagamento: true, pagar: { ...r.pagar, url: r.pagar.url ? urlStripe(r.pagar.url) : null } } : {}) }
+    },
     async desfazer() { const r = await portal.desfazerTrocaPlano!(); if (!r.ok) throw falha(r) },
     async formaPagamento() { const r = await portal.formaPagamento(); if (!r.ok) throw falha(r); return urlStripe(r.url) },
     async assinar(p) {
       const eu = await portal.eu()
       if (!eu.ok) throw falha(eu)
-      const r = await iniciarCompra(eu.perfil.email, configCompra(), fetch, p.versaoTermos, 1, undefined, 'app', undefined, p.documento, { plano: p.plano, ciclo: p.ciclo })
+      const r = await iniciarCompra(eu.perfil.email, configCompra(), fetch, p.versaoTermos, 1, undefined, 'app', undefined, p.documento, { plano: p.plano, ciclo: p.ciclo, forma: p.forma })
       if (!r.ok) throw new Error(r.mensagem)
-      return urlStripe(r.url)
+      return { url: urlStripe(r.url), ...(r.pix ? { pix: r.pix } : {}) }
     },
   }
 }

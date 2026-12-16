@@ -501,3 +501,12 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-perg-porque { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--card-b); font-size: 14px; color: var(--mute); }
 .cel-perg-porque b { color: var(--text); }
 .cel-perg-rec { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: var(--lime); color: var(--on-lime); font: 600 10px var(--font-mono); letter-spacing: .08em; font-style: normal; vertical-align: 2px; }
+
+/* Asaas (16/12/2026): forma de pagamento na assinatura e o Pix copia e cola no celular. */
+.cel-pl-formas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cel-pl-forma { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; }
+.cel-pl-forma[aria-pressed="true"] { border-color: var(--lime, #c6f432); background: var(--lime-soft, rgba(198,244,50,.12)); }
+.cel-pl-forma .cel-sub { font-size: 11.5px; }
+.cel-pl-pix { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.cel-pl-pix-codigo { font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; word-break: break-all; line-height: 1.45; padding: 10px; border-radius: 10px; background: rgba(255,255,255,.05); }
+@media (max-width: 360px) { .cel-pl-formas { grid-template-columns: 1fr; } }

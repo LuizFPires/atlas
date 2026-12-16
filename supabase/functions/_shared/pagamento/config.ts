@@ -1,6 +1,7 @@
 // Dependências e preços do pagamento. Tudo que é segredo vem do cofre/ambiente por referência.
-import type { Deps } from '../tipos.ts'
+import { type Deps, ErroRegra } from '../tipos.ts'
 import type { StripeApi } from './stripe-api.ts'
+import type { AsaasApi } from './asaas-api.ts'
 
 export const VALOR_IMPLANTACAO = 4800
 /** App pronto da prateleira (M32): preço único; a mensalidade (R$ 200) é a mesma e cobrada à parte. */
@@ -78,4 +79,16 @@ export interface DepsPagamento extends Deps {
   /** Monta o cliente da Stripe com a chave da conta do cliente. */
   stripe: (chaveSecreta: string) => StripeApi
   enviarAvisoAtraso: (email: string, aviso: AvisoAtraso) => Promise<void>
+  /** Minha conta pelo Asaas (16/12/2026): licenças pagas pelo Asaas cancelam, trocam de plano e estornam por aqui, nunca pela Stripe. */
+  segredosAsaas?: { chave(ref: string): Promise<string | null>; tokenWebhook(ref: string): Promise<string | null> }
+  asaas?: (chave: string) => AsaasApi
+  /** Luiz (16/12/2026): só Asaas por enquanto. true = nenhuma compra nova pela Stripe (dólar, app antigo, apps prontos). */
+  stripeDesligada?: boolean
+}
+
+/** A frase de quando a Stripe está desligada, para cada caso (16/12/2026). */
+export function erroStripeDesligada(p: { mercado?: unknown; origem?: unknown }): ErroRegra {
+  if (p.mercado === 'us') return new ErroRegra('stripe_desligada', 'Buying Atlas outside Brazil is not open yet. It is coming soon. Nothing was charged.', 409)
+  if (p.origem === 'app') return new ErroRegra('stripe_desligada', 'Atualize o Atlas para comprar: feche e abra o Atlas, ele pega a versão nova sozinho. Nada foi cobrado.', 409)
+  return new ErroRegra('stripe_desligada', 'Essa compra ainda não está aberta por aqui. Os planos do Atlas você compra no site, com Pix, boleto ou cartão. Nada foi cobrado.', 409)
 }

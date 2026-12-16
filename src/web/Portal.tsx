@@ -11,7 +11,7 @@ import type { PonteStatusObras } from './obras-status'
 import './web.css'
 
 /** Portal do cliente (F15) em /conta: login próprio do Atlas (e-mail + código), independente do login do Claude. */
-export function Portal({ api, obras }: { api: PortalApi; obras?: PonteStatusObras }) {
+export function Portal({ api, obras, intervaloPagamento }: { api: PortalApi; obras?: PonteStatusObras; /** Testes: espera da diferença paga (ms). */ intervaloPagamento?: number }) {
   const [perfil, setPerfil] = useState<PerfilPortal | null>(null)
   const [carregando, setCarregando] = useState(api.logado())
   const [aviso, setAviso] = useState('')
@@ -43,7 +43,7 @@ export function Portal({ api, obras }: { api: PortalApi; obras?: PonteStatusObra
       {carregando ? (
         <main className="p-main"><p className="c-lead" role="status">Abrindo a sua conta…</p></main>
       ) : perfil ? (
-        <Conta api={api} obras={obras} onExcluida={contaExcluida} />
+        <Conta api={api} obras={obras} onExcluida={contaExcluida} intervaloPagamento={intervaloPagamento} />
       ) : (
         <Entrada api={api} aviso={aviso} onEntrou={(p) => setPerfil(p)} />
       )}
@@ -118,7 +118,7 @@ const STATUS_LICENCA = {
 const STATUS_PAGAMENTO = { pago: 'Pago', pendente: 'Aguardando', falhou: 'Não passou', estornado: 'Devolvido' } as const
 
 /** Tela principal (F15): licença, computador com a licença e pagamentos. Tudo vem do servidor, já escopado pelo login. */
-function Conta({ api, obras, onExcluida }: { api: PortalApi; obras?: PonteStatusObras; onExcluida: () => void }) {
+function Conta({ api, obras, onExcluida, intervaloPagamento }: { api: PortalApi; obras?: PonteStatusObras; onExcluida: () => void; intervaloPagamento?: number }) {
   const [conta, setConta] = useState<ContaPortal | null>(null)
   const [erro, setErro] = useState('')
   const [fora, setFora] = useState(false)
@@ -138,10 +138,10 @@ function Conta({ api, obras, onExcluida }: { api: PortalApi; obras?: PonteStatus
 
   if (fora) return <main className="p-main"><p role="alert" className="v-erro">{erro} Atualize a página para entrar de novo.</p></main>
   if (!conta) return <main className="p-main">{erro ? <p role="alert" className="v-erro">{erro}</p> : <p className="c-lead" role="status">Abrindo a sua conta…</p>}</main>
-  return <ContaTela api={api} obras={obras} conta={conta} erro={erro} recarregar={recarregar} onExcluida={onExcluida} />
+  return <ContaTela api={api} obras={obras} conta={conta} erro={erro} recarregar={recarregar} onExcluida={onExcluida} intervaloPagamento={intervaloPagamento} />
 }
 
-function ContaTela({ api, obras, conta, erro, recarregar, onExcluida }: { api: PortalApi; obras?: PonteStatusObras; conta: ContaPortal; erro: string; recarregar: () => Promise<void>; onExcluida: () => void }) {
+function ContaTela({ api, obras, conta, erro, recarregar, onExcluida, intervaloPagamento }: { api: PortalApi; obras?: PonteStatusObras; conta: ContaPortal; erro: string; recarregar: () => Promise<void>; onExcluida: () => void; intervaloPagamento?: number }) {
   const { licenca: l } = conta
   const [msgPag, setMsgPag] = useState('')
   const mudarPagamento = async () => {
@@ -179,7 +179,7 @@ function ContaTela({ api, obras, conta, erro, recarregar, onExcluida }: { api: P
           {varios ? <Computadores api={api} conta={conta} recarregar={recarregar} /> : <Computador api={api} conta={conta} recarregar={recarregar} />}
         </section>
       </div>
-      <PlanoConta api={api} conta={conta} recarregar={recarregar} />
+      <PlanoConta api={api} conta={conta} recarregar={recarregar} intervaloPagamento={intervaloPagamento} />
 
       <section className="p-card" aria-labelledby="p-pg">
         <span className="v-mono p-rotulo" id="p-pg">Pagamentos</span>

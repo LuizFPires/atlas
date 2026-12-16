@@ -6,22 +6,26 @@ import { useCallback, useEffect, useState } from 'react'
 import { Icone } from '../ui'
 import { documentoBR, mascaraDocumento } from '../web/documento'
 import { dinheiro, MENSAL, mensalNoAnual, oQueDeixaDeTer, PLANOS, TEXTOS_PLANOS, valorAnual, type Ciclo, type IdPlano } from '../web/planos'
-import type { ContaPortal, PreviaTroca } from '../web/portal-api'
+import type { ContaPortal, PreviaTroca, ResultadoTroca } from '../web/portal-api'
+import type { PixNoSite } from '../web/compra'
+import { AJUDA_FORMA, FORMAS, NOME_FORMA, type FormaPagamento } from '../web/formas-pagamento'
 import { VERSAO_TERMOS } from '../web/textos-legais'
 
 export interface PontePlanoCelular {
   conta(): Promise<ContaPortal>
   previa(plano: IdPlano, ciclo: Ciclo): Promise<PreviaTroca>
-  trocar(plano: IdPlano, ciclo: Ciclo, desligar: string[]): Promise<{ direcao: 'subir' | 'descer' | 'igual'; muda_em?: string }>
+  trocar(plano: IdPlano, ciclo: Ciclo, desligar: string[]): Promise<ResultadoTroca>
   desfazer(): Promise<void>
-  /** Página segura da Stripe (trocar o cartão ou pagar o que não passou). */
+  /** Página de pagamento (trocar a forma ou pagar o que não passou). */
   formaPagamento(): Promise<string>
-  /** Teste grátis: abre a assinatura (Stripe Checkout) e devolve o endereço. */
-  assinar(p: { plano: IdPlano; ciclo: Ciclo; documento: string; versaoTermos: string }): Promise<string>
+  /** Teste grátis: cria a assinatura pelo Asaas (16/12/2026). Pix: vem o copia e cola; boleto e cartão: a página de pagamento. */
+  assinar(p: { plano: IdPlano; ciclo: Ciclo; forma: FormaPagamento; documento: string; versaoTermos: string }): Promise<{ url: string; pix?: PixNoSite }>
 }
 
-type Props = { ponte: PontePlanoCelular; onVoltar: () => void; abrirPagamento: (url: string) => void }
-type Passo = { t: 'inicio' } | { t: 'escolher' } | { t: 'descer'; plano: IdPlano; ciclo: Ciclo; previa: Extract<PreviaTroca, { direcao: 'descer' }> } | { t: 'subiu'; plano: IdPlano }
+type Props = { ponte: PontePlanoCelular; onVoltar: () => void; abrirPagamento: (url: string) => void; /** Testes: de quanto em quanto confere se o pagamento caiu (ms). */ intervalo?: number }
+/** O que está sendo pago à parte (Asaas): a diferença da subida ou a assinatura do teste grátis. */
+type Pagando = { valor: number; url: string | null; copia: string | null; feito: (c: ContaPortal) => boolean; titulo: string; depois: Passo }
+type Passo = { t: 'inicio' } | { t: 'assinou' } | { t: 'escolher' } | { t: 'descer'; plano: IdPlano; ciclo: Ciclo; previa: Extract<PreviaTroca, { direcao: 'descer' }> } | { t: 'subiu'; plano: IdPlano }
 
 const COMPUTADORES: Record<IdPlano, number> = { start: 1, team: 2, master: 4 }
 const NOME = (p: IdPlano) => TEXTOS_PLANOS.pt.planos[p].nome
@@ -48,13 +52,22 @@ function Ciclos({ ciclo, onCiclo }: { ciclo: Ciclo; onCiclo: (c: Ciclo) => void 
   )
 }
 
-export function PlanoCelular({ ponte, onVoltar, abrirPagamento }: Props) {
+export function PlanoCelular({ ponte, onVoltar, abrirPagamento, intervalo = 4000 }: Props) {
   const [c, setC] = useState<ContaPortal | null>(null)
   const [erro, setErro] = useState('')
   const [passo, setPasso] = useState<Passo>({ t: 'inicio' })
   const [aviso, setAviso] = useState('')
-  const ler = useCallback(() => ponte.conta().then((x) => { setC(x); setErro('') }, (e) => setErro(erroDe(e, 'Não consegui abrir a sua conta agora. Confira a internet e tente de novo.'))), [ponte])
+  const ler = useCallback(() => ponte.conta().then((x) => { setC(x); setErro(''); return x }, (e) => { setErro(erroDe(e, 'Não consegui abrir a sua conta agora. Confira a internet e tente de novo.')); return null }), [ponte])
   useEffect(() => { void ler() }, [ler])
+  // Pagamento à parte (Asaas): confere a conta de tempos em tempos e segue quando ele cai.
+  const [pagando, setPagando] = useState<Pagando | null>(null)
+  useEffect(() => {
+    if (!pagando) return
+    const t = setInterval(() => {
+      void ler().then((x) => { if (x && pagando.feito(x)) { setPasso(pagando.depois); setPagando(null) } })
+    }, intervalo)
+    return () => clearInterval(t)
+  }, [pagando, ler, intervalo])
 
   const pagar = async () => {
     try { abrirPagamento(await ponte.formaPagamento()) } catch (e) { setErro(erroDe(e, 'Não consegui abrir a página de pagamento. Tente de novo em instantes.')) }
@@ -68,10 +81,30 @@ export function PlanoCelular({ ponte, onVoltar, abrirPagamento }: Props) {
       </main>
     )
   }
-  if (c.licenca.teste_gratis) return <Assinar ponte={ponte} onVoltar={onVoltar} abrirPagamento={abrirPagamento} />
+  if (pagando) return <PagarCelular p={pagando} abrirPagamento={abrirPagamento} onVoltar={() => setPagando(null)} />
+  if (passo.t === 'assinou') {
+    return (
+      <main className="cel cel-plano">
+        <Topo titulo="Conta" onVoltar={() => setPasso({ t: 'inicio' })} />
+        <div className="cel-corpo">
+          <div className="cel-pl-feito">
+            <span className="cel-bolinha cel-bolinha--lima" style={{ width: 72, height: 72, borderRadius: 36 }}><Icone nome="check" /></span>
+            <h1 className="cel-titulo">Pronto: você assinou o Atlas</h1>
+            <p className="cel-texto">Já vale no computador. O recibo foi para o seu e-mail.</p>
+          </div>
+          <button type="button" className="cel-botao" style={{ marginTop: 'auto' }} onClick={onVoltar}>Voltar para as obras</button>
+        </div>
+      </main>
+    )
+  }
+  if (c.licenca.teste_gratis) {
+    return <Assinar ponte={ponte} onVoltar={onVoltar} abrirPagamento={abrirPagamento}
+      onPix={(pix, url) => setPagando({ valor: pix.valor, url, copia: pix.copia, titulo: 'Pague com Pix', feito: (x) => !x.licenca.teste_gratis, depois: { t: 'assinou' } })} />
+  }
   if (passo.t === 'escolher' && c.plano) {
     return <Escolher conta={c} ponte={ponte} onVoltar={() => setPasso({ t: 'inicio' })}
       onSubiu={(plano) => { setPasso({ t: 'subiu', plano }); void ler() }}
+      onPagar={(plano, ciclo, info) => setPagando({ valor: info.valor, url: info.url, copia: info.pix?.copia ?? null, titulo: 'Pague a diferença', feito: (x) => x.plano?.plano === plano && x.plano?.ciclo === ciclo, depois: { t: 'subiu', plano } })}
       onDescer={(plano, ciclo, previa) => setPasso({ t: 'descer', plano, ciclo, previa })} />
   }
   if (passo.t === 'descer' && c.plano) {
@@ -164,7 +197,7 @@ export function PlanoCelular({ ponte, onVoltar, abrirPagamento }: Props) {
   )
 }
 
-function Escolher({ conta, ponte, onVoltar, onSubiu, onDescer }: { conta: ContaPortal; ponte: PontePlanoCelular; onVoltar: () => void; onSubiu: (p: IdPlano) => void; onDescer: (p: IdPlano, c: Ciclo, previa: Extract<PreviaTroca, { direcao: 'descer' }>) => void }) {
+function Escolher({ conta, ponte, onVoltar, onSubiu, onPagar, onDescer }: { conta: ContaPortal; ponte: PontePlanoCelular; onVoltar: () => void; onSubiu: (p: IdPlano) => void; onPagar: (p: IdPlano, c: Ciclo, info: NonNullable<ResultadoTroca['pagar']>) => void; onDescer: (p: IdPlano, c: Ciclo, previa: Extract<PreviaTroca, { direcao: 'descer' }>) => void }) {
   const hoje = conta.plano!
   const [ciclo, setCiclo] = useState<Ciclo>(hoje.ciclo)
   const [plano, setPlano] = useState<IdPlano | null>(null)
@@ -179,7 +212,11 @@ function Escolher({ conta, ponte, onVoltar, onSubiu, onDescer }: { conta: ContaP
   const subir = async () => {
     if (!plano) return
     setOcupado(true); setErro('')
-    try { await ponte.trocar(plano, ciclo, []); onSubiu(plano) } catch (e) { setErro(erroDe(e, 'O pagamento da diferença não passou. Nada mudou no seu plano. Confira o cartão e tente de novo.')) } finally { setOcupado(false) }
+    try {
+      const r = await ponte.trocar(plano, ciclo, [])
+      if (r.aguardando_pagamento && r.pagar) onPagar(plano, ciclo, r.pagar)
+      else onSubiu(plano)
+    } catch (e) { setErro(erroDe(e, 'O pagamento da diferença não passou. Nada mudou no seu plano. Confira o cartão e tente de novo.')) } finally { setOcupado(false) }
   }
   const valor = (p: IdPlano) => (ciclo === 'anual' ? valorAnual(p) : MENSAL[p])
   return (
@@ -202,7 +239,10 @@ function Escolher({ conta, ponte, onVoltar, onSubiu, onDescer }: { conta: ContaP
             )
           })}
         </div>
-        {previa?.direcao === 'subir' && (
+        {previa?.direcao === 'subir' && previa.pagar_por === 'pagina' && (
+          <p className="cel-pl-nota">{previa.cobra_agora ? <>Você paga agora só a diferença dos dias que faltam: <b>{dinheiro(previa.cobra_agora)}</b>, por Pix, boleto ou cartão. O plano muda assim que o pagamento cair.</> : 'A diferença dos dias que faltam é pequena: não cobramos nada hoje.'} Depois, {dinheiro(previa.valor)} {porCiclo(ciclo)}.</p>
+        )}
+        {previa?.direcao === 'subir' && previa.pagar_por !== 'pagina' && (
           <p className="cel-pl-nota">Subir vale na hora. {previa.cobra_agora !== null ? <>Hoje você paga só a diferença dos dias que faltam: <b>{dinheiro(previa.cobra_agora)}</b>, no cartão de sempre.</> : 'A diferença dos dias que faltam vai no cartão de sempre.'} Depois, {dinheiro(previa.valor)} {porCiclo(ciclo)}.</p>
         )}
         {previa?.direcao === 'descer' && (
@@ -210,7 +250,7 @@ function Escolher({ conta, ponte, onVoltar, onSubiu, onDescer }: { conta: ContaP
         )}
         {erro && <p className="cel-sub" role="alert">{erro}</p>}
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {previa?.direcao === 'subir' && plano && <button type="button" className="cel-botao" disabled={ocupado} onClick={() => void subir()}>{ocupado ? 'Um instante…' : `Subir para o ${NOME(plano)}${previa.cobra_agora !== null ? ` · ${dinheiro(previa.cobra_agora)}` : ''}`}</button>}
+          {previa?.direcao === 'subir' && plano && <button type="button" className="cel-botao" disabled={ocupado} onClick={() => void subir()}>{ocupado ? 'Um instante…' : `Subir para o ${NOME(plano)}${previa.cobra_agora ? ` · ${dinheiro(previa.cobra_agora)}` : ''}`}</button>}
           {previa?.direcao === 'descer' && plano && <button type="button" className="cel-botao" onClick={() => onDescer(plano, ciclo, previa)}>Ver o que muda</button>}
           <span className="cel-sub" style={{ textAlign: 'center', fontSize: 12.5, justifyContent: 'center' }}>Sem fidelidade. Subir vale na hora; descer vale no fim do período já pago.</span>
         </div>
@@ -265,8 +305,9 @@ function Descer({ conta, ponte, plano, ciclo, previa, onVoltar, onMarcado }: { c
   )
 }
 
-function Assinar({ ponte, onVoltar, abrirPagamento }: { ponte: PontePlanoCelular; onVoltar: () => void; abrirPagamento: (url: string) => void }) {
+function Assinar({ ponte, onVoltar, abrirPagamento, onPix }: { ponte: PontePlanoCelular; onVoltar: () => void; abrirPagamento: (url: string) => void; onPix: (pix: PixNoSite, url: string) => void }) {
   const [ciclo, setCiclo] = useState<Ciclo>('anual')
+  const [forma, setForma] = useState<FormaPagamento>('pix')
   const [plano, setPlano] = useState<IdPlano>('team')
   const [documento, setDocumento] = useState('')
   const [aceito, setAceito] = useState(false)
@@ -277,7 +318,11 @@ function Assinar({ ponte, onVoltar, abrirPagamento }: { ponte: PontePlanoCelular
   const ir = async () => {
     if (!pronto) return
     setIndo(true); setErro('')
-    try { abrirPagamento(await ponte.assinar({ plano, ciclo, documento, versaoTermos: VERSAO_TERMOS })) } catch (e) { setErro(erroDe(e, 'Não consegui abrir o pagamento agora. Nada foi cobrado. Tente de novo.')) } finally { setIndo(false) }
+    try {
+      const r = await ponte.assinar({ plano, ciclo, forma, documento, versaoTermos: VERSAO_TERMOS })
+      if (forma === 'pix' && r.pix) onPix(r.pix, r.url)
+      else abrirPagamento(r.url)
+    } catch (e) { setErro(erroDe(e, 'Não consegui abrir o pagamento agora. Nada foi cobrado. Tente de novo.')) } finally { setIndo(false) }
   }
   return (
     <main className="cel cel-plano">
@@ -297,6 +342,14 @@ function Assinar({ ponte, onVoltar, abrirPagamento }: { ponte: PontePlanoCelular
             </button>
           ))}
         </div>
+        <div className="cel-pl-formas" role="group" aria-label="Como você quer pagar?">
+          {FORMAS.map((f) => (
+            <button key={f} type="button" className="cel-cartao cel-pl-forma" aria-pressed={forma === f} onClick={() => setForma(f)}>
+              <span className="cel-forte">{NOME_FORMA[f]}</span>
+              <span className="cel-sub">{f === 'cartao' && ciclo === 'anual' ? 'À vista, no cartão' : AJUDA_FORMA[f](ciclo)}</span>
+            </button>
+          ))}
+        </div>
         <label className="cel-pl-campo">
           <span className="cel-rotulo">CPF ou CNPJ de quem compra</span>
           <input inputMode="numeric" autoComplete="off" value={documento} placeholder="000.000.000-00" onChange={(e) => setDocumento(mascaraDocumento(e.target.value))} />
@@ -309,7 +362,36 @@ function Assinar({ ponte, onVoltar, abrirPagamento }: { ponte: PontePlanoCelular
         {erro && <p className="cel-sub" role="alert">{erro}</p>}
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button type="button" className="cel-botao" disabled={!pronto || indo} onClick={() => void ir()}>{indo ? 'Abrindo o pagamento…' : `Assinar o ${NOME(plano)} · ${dinheiro(valor(plano))} ${porCiclo(ciclo)}`}</button>
-          <span className="cel-sub" style={{ textAlign: 'center', fontSize: 12.5, justifyContent: 'center' }}>Apple Pay, cartão ou Pix, na página segura da Stripe. 7 dias para desistir e receber tudo de volta.</span>
+          <span className="cel-sub" style={{ textAlign: 'center', fontSize: 12.5, justifyContent: 'center' }}>{forma === 'pix' ? 'O código do Pix aparece aqui mesmo.' : forma === 'boleto' ? 'O boleto abre numa página segura; libera em até 3 dias úteis.' : 'O cartão é digitado numa página segura.'} 7 dias para desistir e receber tudo de volta.</span>
+        </div>
+      </div>
+    </main>
+  )
+}
+
+/** Pagamento à parte pelo Asaas (16/12/2026): Pix copia e cola aqui mesmo; boleto e cartão na página de pagamento. */
+function PagarCelular({ p, abrirPagamento, onVoltar }: { p: Pagando; abrirPagamento: (url: string) => void; onVoltar: () => void }) {
+  const [copiado, setCopiado] = useState(false)
+  const copiar = async () => { if (!p.copia) return; try { await navigator.clipboard.writeText(p.copia); setCopiado(true) } catch { setCopiado(false) } }
+  return (
+    <main className="cel cel-plano">
+      <Topo titulo="Conta" onVoltar={onVoltar} />
+      <div className="cel-corpo">
+        <h1 className="cel-titulo">{p.titulo}</h1>
+        <p className="cel-pl-preco" style={{ fontSize: 28 }}>{dinheiro(p.valor)}</p>
+        <p className="cel-sub">Para SBL Engenharia (Atlas) · CNPJ 70.456.520/0001-99</p>
+        {p.copia && (
+          <div className="cel-cartao cel-pl-pix">
+            <span className="cel-rotulo">Pix copia e cola</span>
+            <code className="cel-pl-pix-codigo">{p.copia}</code>
+            <button type="button" className="cel-botao" aria-label="Copiar o código do Pix" onClick={() => void copiar()}>{copiado ? 'Copiado' : 'Copiar o código'}</button>
+            <span className="cel-sub" style={{ fontSize: 12.5 }}>Abra o app do seu banco, escolha Pix copia e cola e cole o código.</span>
+          </div>
+        )}
+        <p className="cel-sub" role="status">Esperando o pagamento cair… Esta tela atualiza sozinha.</p>
+        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {p.url && <button type="button" className={p.copia ? 'cel-pl-link' : 'cel-botao'} onClick={() => abrirPagamento(p.url as string)}>{p.copia ? 'Prefiro boleto ou cartão' : 'Abrir a página de pagamento'}</button>}
+          <button type="button" className="cel-pl-link cel-pl-link--mudo" style={{ alignSelf: 'center' }} onClick={onVoltar}>Fechar</button>
         </div>
       </div>
     </main>

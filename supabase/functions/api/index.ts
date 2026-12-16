@@ -26,7 +26,6 @@ Deno.serve(async (req) => {
     chaveSecreta: async (ref: string) => Deno.env.get(`STRIPE_${ref}_SK`) ?? null,
     segredoWebhook: async (ref: string) => Deno.env.get(`STRIPE_${ref}_WHSEC`) ?? null,
   }
-  const pagamento = { ...deps, segredos, stripe: (chave: string) => criarStripeApi(chave, fetch), enviarAvisoAtraso }
   // M158: vendas em real pelo Asaas da SBL. Chave e token do aviso só no cofre (ASAAS_<ref>_SK / ASAAS_<ref>_WEBHOOK), digitados pelo Luiz.
   // ATLAS_CONTA_ASAAS = id da linha em contas_gateway (gateway 'asaas'). Sem ele, tudo segue pela Stripe.
   const contaAsaas = Deno.env.get('ATLAS_CONTA_ASAAS')
@@ -34,12 +33,21 @@ Deno.serve(async (req) => {
     chave: async (ref: string) => Deno.env.get(`ASAAS_${ref}_SK`) ?? null,
     tokenWebhook: async (ref: string) => Deno.env.get(`ASAAS_${ref}_WEBHOOK`) ?? null,
   }
+  // Minha conta (16/12/2026): licença paga pelo Asaas cancela, troca de plano e estorna pelo Asaas (gateway-da-licenca.ts).
+  const pagamento = { ...deps, segredos, stripe: (chave: string) => criarStripeApi(chave, fetch), enviarAvisoAtraso, segredosAsaas, asaas: (chave: string) => criarAsaasApi(chave, fetch),
+    // Luiz (16/12/2026): só Asaas por enquanto. Para religar a Stripe: segredo ATLAS_STRIPE_LIGADA=1.
+    stripeDesligada: Deno.env.get('ATLAS_STRIPE_LIGADA') !== '1' }
   const asaas = contaAsaas ? { contaId: contaAsaas, deps: { ...pagamento, segredosAsaas, asaas: (chave: string) => criarAsaasApi(chave, fetch), avisarPagamentoConfirmado } } : undefined
   // Cadastro pós-pagamento (M4). enviarBoasVindas monta o texto com montarBoasVindas (_shared/emails.ts); o envio real é do /entregar.
   // Download do instalador (/instalar/baixar): só liga com ATLAS_INSTALADOR_ARQUIVO definido; sem ele a página avisa que ainda não há arquivo.
   // E-mail da compra corrigido na primeira hora (04/12/2026): o recibo das próximas cobranças também passa para o e-mail certo.
   const atualizarEmailNoGateway = async (lic: { conta_gateway_id?: string | null; gateway_cliente_ref?: string | null }, novo: string) => {
     const conta = lic.conta_gateway_id ? await deps.store.contaGateway(lic.conta_gateway_id) : null
+    if (conta?.gateway === 'asaas') {
+      const ch = await segredosAsaas.chave(conta.segredo_ref)
+      if (ch && lic.gateway_cliente_ref) await criarAsaasApi(ch, fetch).atualizarCliente(lic.gateway_cliente_ref, { email: novo })
+      return
+    }
     const chave = conta ? await segredos.chaveSecreta(conta.segredo_ref) : null
     if (chave && lic.gateway_cliente_ref) await criarStripeApi(chave, fetch).atualizarEmailCliente(lic.gateway_cliente_ref, novo)
   }

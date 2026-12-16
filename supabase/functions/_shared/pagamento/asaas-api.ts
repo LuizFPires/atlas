@@ -11,6 +11,8 @@ export const ehSandbox = (chave: string) => chave.startsWith('$aact_hmlg_')
 export type FormaAsaas = 'PIX' | 'BOLETO' | 'CREDIT_CARD' | 'UNDEFINED'
 export interface CobrancaAsaas { id: string; invoiceUrl: string | null; value: number; status: string; installment?: string | null }
 
+export interface AssinaturaAsaas { id: string; status: string; nextDueDate: string; value: number; cycle: 'MONTHLY' | 'YEARLY'; billingType: FormaAsaas }
+
 export interface AsaasApi {
   readonly sandbox: boolean
   criarCliente(c: { name: string; email: string; cpfCnpj: string; externalReference: string }): Promise<{ id: string }>
@@ -21,6 +23,15 @@ export interface AsaasApi {
   /** Anual parcelado no cartão: uma cobrança com installmentCount e o total (com juros, quando houver). Devolve a 1ª parcela. */
   criarParcelamento(p: { customer: string; installmentCount: number; totalValue: number; dueDate: string; description: string; externalReference: string; callback?: { successUrl: string; autoRedirect: boolean } }): Promise<CobrancaAsaas>
   cancelarAssinatura(id: string): Promise<void>
+  /** Minha conta (16/12/2026): o que a assinatura cobra e quando é o próximo vencimento. */
+  lerAssinatura(id: string): Promise<AssinaturaAsaas>
+  atualizarAssinatura(id: string, a: { value?: number; cycle?: 'MONTHLY' | 'YEARLY'; nextDueDate?: string; billingType?: FormaAsaas; updatePendingPayments: boolean }): Promise<void>
+  /** Cobrança avulsa (diferença da troca de plano). */
+  criarCobranca(c: { customer: string; billingType: FormaAsaas; value: number; dueDate: string; description: string; externalReference: string; callback?: { successUrl: string; autoRedirect: boolean } }): Promise<CobrancaAsaas>
+  reembolsar(paymentId: string): Promise<void>
+  excluirCobranca(paymentId: string): Promise<void>
+  cobrancasDoParcelamento(id: string): Promise<CobrancaAsaas[]>
+  atualizarCliente(id: string, c: { email: string }): Promise<void>
   /** QR Code do Pix de uma cobrança (imagem PNG em base64 e o copia e cola). Conta sem chave Pix: o Asaas recusa. */
   pixDaCobranca(id: string): Promise<{ imagem: string; copia: string }>
   /** Liga o aviso de pagamento (webhook) com o token que o Asaas manda no cabeçalho asaas-access-token. */
@@ -63,6 +74,19 @@ export function criarAsaasApi(chave: string, fetchFn: FetchFn): AsaasApi {
       return { imagem, copia }
     },
     async cancelarAssinatura(id) { await chamar('DELETE', `/subscriptions/${encodeURIComponent(id)}`) },
+    async lerAssinatura(id) {
+      const j = await chamar('GET', `/subscriptions/${encodeURIComponent(id)}`)
+      const venc = typeof j.nextDueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j.nextDueDate) ? j.nextDueDate : ''
+      if (!venc) throw new ErroRegra('asaas_recusou', 'O pagamento não respondeu direito agora. Nada mudou. Tente de novo em alguns minutos.', 502)
+      const forma = ['PIX', 'BOLETO', 'CREDIT_CARD', 'UNDEFINED'].includes(String(j.billingType)) ? (String(j.billingType) as FormaAsaas) : 'UNDEFINED'
+      return { id: String(j.id ?? id), status: String(j.status ?? ''), nextDueDate: venc, value: Number(j.value) || 0, cycle: j.cycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY', billingType: forma }
+    },
+    async atualizarAssinatura(id, a) { await chamar('POST', `/subscriptions/${encodeURIComponent(id)}`, a) },
+    async criarCobranca(c) { return cobranca(await chamar('POST', '/payments', c)) },
+    async reembolsar(id) { await chamar('POST', `/payments/${encodeURIComponent(id)}/refund`, {}) },
+    async excluirCobranca(id) { await chamar('DELETE', `/payments/${encodeURIComponent(id)}`) },
+    async cobrancasDoParcelamento(id) { const j = await chamar('GET', `/payments?installment=${encodeURIComponent(id)}&limit=24`); return (Array.isArray(j.data) ? j.data : []).map(cobranca) },
+    async atualizarCliente(id, c) { await chamar('POST', `/customers/${encodeURIComponent(id)}`, c) },
     async criarWebhook(w) { const j = await chamar('POST', '/webhooks', { ...w, enabled: true, interrupted: false, apiVersion: 3, sendType: 'SEQUENTIALLY' }); return { id: String(j.id) } },
   }
 }

@@ -2,6 +2,7 @@
 // Regra de ouro: TUDO aqui parte do cliente AUTENTICADO. Nenhuma função recebe id de cliente, licença,
 // pagamento ou e-mail do corpo da requisição: o dono é sempre descoberto pelo login (anti-IDOR).
 // O portal também nunca devolve token_hash, refs do gateway (cus_/sub_/pi_/in_), conta do gateway nem hash do computador.
+import { asaasDaLicenca, cobrancaDaLicenca, ehAssinaturaAsaas } from './pagamento/gateway-da-licenca.ts'
 import { consumirCodigo, solicitarCodigo } from './ativacao.ts'
 import { faltaCidade, guardarCidade } from './cidade-cliente.ts'
 import type { DepsCadastro } from './cadastro.ts'
@@ -159,12 +160,26 @@ export async function conta(d: DepsPortal, jwt: string): Promise<ContaPortal> {
   }
 }
 
+/** Asaas (16/12/2026): não há portal de cobrança. A próxima cobrança (a em atraso primeiro) passa a aceitar Pix, boleto ou cartão
+ *  e abre a página dela. DECISÃO MINHA (para o Luiz conferir): cartão salvo para de ser cobrado sozinho; a pessoa escolhe na página. */
+async function formaDePagamentoAsaas(d: DepsPortal, l: Licenca): Promise<{ url: string }> {
+  const fechado = 'A troca da forma de pagamento está indisponível por um ajuste do nosso lado. Nada mudou na sua assinatura. Tente de novo mais tarde.'
+  const api = await asaasDaLicenca(d, l, fechado)
+  const ref = l.gateway_assinatura_ref ?? ''
+  const abertas = (ehAssinaturaAsaas(ref) ? await api.cobrancasDaAssinatura(ref) : await api.cobrancasDoParcelamento(ref)).filter((c) => (c.status === 'OVERDUE' || c.status === 'PENDING') && !!c.invoiceUrl)
+  const c = abertas.find((x) => x.status === 'OVERDUE') ?? abertas[0]
+  if (!c?.invoiceUrl) throw new ErroRegra('sem_cobranca_aberta', 'Nenhuma cobrança em aberto agora. A próxima chega por e-mail alguns dias antes do vencimento, e lá você escolhe Pix, boleto ou cartão.', 409)
+  if (ehAssinaturaAsaas(ref)) await api.atualizarAssinatura(ref, { billingType: 'UNDEFINED', updatePendingPayments: true })
+  return { url: c.invoiceUrl }
+}
+
 /** "Trocar forma de pagamento": abre o portal de cobrança da Stripe na conta DO CLIENTE; o retorno vem do servidor. */
 export async function formaDePagamento(d: DepsPortal, jwt: string): Promise<{ url: string }> {
   const { licenca: l } = await clienteLogado(d, jwt)
   const contaGw = l.status !== 'cancelada' && l.conta_gateway_id ? await d.store.contaGateway(l.conta_gateway_id) : null
   if (!contaGw || !l.gateway_cliente_ref) throw new ErroRegra('sem_pagamento', 'Não há forma de pagamento para trocar agora.', 409)
   if (!contaGw.base_retorno) throw new ErroRegra('retorno_nao_configurado', 'A troca da forma de pagamento está indisponível por um ajuste do nosso lado. Nada mudou na sua assinatura. Tente de novo mais tarde.', 503)
+  if (contaGw.gateway === 'asaas') return formaDePagamentoAsaas(d, l)
   const sk = await d.segredos.chaveSecreta(contaGw.segredo_ref)
   if (!sk) throw new ErroRegra('gateway_nao_configurado', 'A troca da forma de pagamento está indisponível por um ajuste do nosso lado. Nada mudou na sua assinatura. Tente de novo mais tarde.', 503)
   return { url: await d.stripe(sk).criarPortalCobranca(l.gateway_cliente_ref, `${new URL(contaGw.base_retorno).origin}/conta`) }
@@ -300,10 +315,9 @@ export async function excluirConta(d: DepsPortal, jwt: string, confirmar: unknow
     throw new ErroRegra('muitas_solicitacoes', 'Muitas tentativas. Espere um pouco e olhe a sua conta.', 429)
   }
   if (!cliente.excluido_em && licenca && licenca.gateway_assinatura_ref && licenca.status !== 'cancelada') {
-    const contaGw = licenca.conta_gateway_id ? await d.store.contaGateway(licenca.conta_gateway_id) : null
-    const sk = contaGw ? await d.segredos.chaveSecreta(contaGw.segredo_ref) : null
-    if (!sk) throw new ErroRegra('gateway_nao_configurado', 'Não deu para parar a cobrança da mensalidade agora, então nada foi apagado. Tente de novo em instantes.', 503)
-    await d.stripe(sk).cancelarAssinatura(licenca.gateway_assinatura_ref, true)
+    // Stripe ou Asaas, pela conta de pagamento da licença (16/12/2026).
+    const api = await cobrancaDaLicenca(d, licenca, 'Não deu para parar a cobrança da mensalidade agora, então nada foi apagado. Tente de novo em instantes.')
+    await api.cancelarAssinatura(licenca.gateway_assinatura_ref, true)
   }
   if (!(await d.store.excluirConta(cliente.id, d.agora()))) throw new ErroRegra('sem_conta', 'Não achamos essa conta. Confira se é o mesmo e-mail da compra.', 404)
   if (cliente.auth_user_id) {
