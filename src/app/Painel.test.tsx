@@ -628,7 +628,10 @@ test('nuvem: quem instalou antes da nuvem vê o convite para ligar; quem já esc
   const onLigarNuvem = vi.fn()
   const { unmount } = render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture()} onLigarNuvem={onLigarNuvem} sondagemMs={0} /></TemaProvider>)
   const c = await screen.findByRole('region', { name: 'Trabalhar com o computador desligado' })
-  await userEvent.click(within(c).getByRole('button', { name: 'Ver como funciona' }))
+  // Luiz, 16/12/2026: a nuvem é o padrão; o cartão diz o que falta, não oferece uma novidade.
+  expect(c).toHaveTextContent('A obra ainda para quando o computador desliga')
+  expect(c).not.toHaveTextContent('Novo no Atlas')
+  await userEvent.click(within(c).getByRole('button', { name: 'Ligar agora (1 minuto)' }))
   expect(onLigarNuvem).toHaveBeenCalled()
   unmount()
   render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture({ escolha: 'computador' })} onLigarNuvem={onLigarNuvem} sondagemMs={0} /></TemaProvider>)

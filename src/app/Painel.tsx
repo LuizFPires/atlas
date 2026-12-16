@@ -407,9 +407,10 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         {nv && <CartaoOndeTrabalha nuvem={nv} onJeito={trocarJeito} />}
         {!nv && semEscolha && onLigarNuvem && (
           <section className="at-rg__convite" aria-label="Trabalhar com o computador desligado">
-            <span className="at-rg__cab"><span className="at-pn__acao-bola"><Icone nome="nuvem" tamanho={17} /></span><span><b>Trabalhar com o computador desligado?</b><small>Novo no Atlas.</small></span></span>
-            <span>Desligado o computador, a obra pode seguir na nuvem do seu GitHub. Você manda pelo celular e acompanha tudo de lá.</span>
-            <Botao className="at-pn__btn" onClick={onLigarNuvem}>Ver como funciona</Botao>
+            {/* Luiz, 16/12/2026 10h48: a nuvem é o padrão do Atlas. O cartão diz o que falta para ligar, não oferece uma novidade. */}
+            <span className="at-rg__cab"><span className="at-pn__acao-bola"><Icone nome="nuvem" tamanho={17} /></span><span><b>A obra ainda para quando o computador desliga</b><small>Falta ligar a nuvem, o jeito padrão do Atlas.</small></span></span>
+            <span>Ligada, a obra segue na nuvem do seu GitHub quando o computador desliga, e você manda pelo celular. São 2 autorizações, cerca de 1 minuto.</span>
+            <Botao className="at-pn__btn" onClick={onLigarNuvem}>Ligar agora (1 minuto)</Botao>
           </section>
         )}
         {melhoria && onAplicarMelhoria && melh?.mostrar && melh.texto && (
