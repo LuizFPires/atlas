@@ -71,6 +71,9 @@ export type EstiloDoJeito = Omit<EstiloProposto, 'id' | 'tela'>
 /** Uma tela escolhida, para o protótipo seguir: nome fixo (celular-1 a 5, computador-1 a 3) e o HTML do molde. */
 export interface TelaGuardada { nome: string; html: string }
 
+export interface PedidoJeitoNovo { print: string | null; extra: string; feitos: { base: number; nome: string; c: string }[] }
+export interface JeitoNovo { base: number; nome: string; de: string; a: string; b: string; c: string }
+
 export type OrigemDoDesignSystem =
   | { tipo: 'estilo'; estilo: EstiloProposto; entrada: EntradaEstilo }
   | { tipo: 'identidade'; identidade: Identidade }
@@ -84,7 +87,14 @@ export interface PonteEstilo {
    * As frases das telas dos 10 jeitos nas palavras da ideia do cliente (uma pergunta ao Claude por obra; fica guardada na obra).
    * Quem chama ainda limpa e escapa o que voltar (limparFrases): texto de fora nunca vira código.
    */
-  adaptarFrases(pasta: string, frases: readonly string[]): Promise<string[]>
+  adaptarFrases(pasta: string, frases: readonly string[]): Promise<string[] | { frases: string[]; tema?: string }>
+  // (16/12/2026) Junto vem o tema das imagens das telas (jeitos/arte.ts). Um Atlas antigo devolve só a lista.
+  /**
+   * "Nenhum me agradou" (Luiz, 16/12/2026): o Claude monta mais um jeito, o 11, 12…: uma das 10 arrumações (`base`) com nome e
+   * três cores novas (60 · 30 · 10). `print`: nome do print de referência já guardado em estilo/referencias, ou null.
+   * Quem chama confere de novo o que voltar (jeitoNovoValido).
+   */
+  novoJeito?(pasta: string, pedido: PedidoJeitoNovo): Promise<JeitoNovo>
   /** Transforma a escolha no design-system.md dentro da subpasta da obra. Devolve o caminho, só para mostrar. */
   materializar(pasta: string, origem: OrigemDoDesignSystem): Promise<{ caminho: string }>
 }
@@ -213,6 +223,7 @@ export function criarEstiloFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Estil
     existentes,
     async propor(entrada) { pedidos.push(entrada); return ESTILOS_EXEMPLO.map((e) => ({ ...e, tela: TELA_EXEMPLO })) },
     async adaptarFrases(_pasta, frases) { return [...frases] },
+    async novoJeito(_pasta, pedido) { return pedido.feitos.length % 2 ? { base: 9, nome: 'Aurora', de: 'Blocos claros com um azul vivo: tudo num relance.', a: '#f4f7fb', b: '#dfe8f5', c: '#2f6bff' } : { base: 6, nome: 'Pregão', de: 'Fundo escuro e verde de alta, com os números na frente.', a: '#0f1512', b: '#1c2a22', c: '#35d07f' } },
     async materializar(pasta, origem) {
       origens.push(origem)
       if (!/^[a-z0-9][a-z0-9-]*$/.test(pasta)) throw new Error('pasta-invalida')

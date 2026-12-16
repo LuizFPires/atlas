@@ -145,6 +145,16 @@ function frasesDoTexto(texto, n) {
   return arr.map((f) => txt(f, MAX_FRASE))
 }
 
+// Os temas das imagens das telas (Luiz, 16/12/2026). A mesma lista de src/app/jeitos/arte.ts (arte.test.ts confere).
+const TEMAS = ['barbearia', 'financas', 'comida', 'saude', 'loja', 'educacao', 'obra', 'fitness', 'geral']
+/** A resposta do Claude: as n frases e, por último, o tema. Sem o tema (ou fora da lista), vale 'geral'. */
+function frasesETema(texto, n) {
+  const arr = extrairJson(texto, 'array')
+  if ((arr.length !== n && arr.length !== n + 1) || !arr.every((f) => typeof f === 'string')) throw new Error('frases-invalidas')
+  const tema = arr.length === n + 1 && TEMAS.includes(arr[n]) ? arr[n] : 'geral'
+  return { frases: arr.slice(0, n).map((f) => txt(f, MAX_FRASE)), tema }
+}
+
 function montarPedidoFrases(frases) {
   return [
     REGRA_CONTEUDO_CLIENTE,
@@ -152,13 +162,43 @@ function montarPedidoFrases(frases) {
     'Leia prototipo/relato.md (o que o cliente contou do sistema que ele quer).',
     `Abaixo há ${frases.length} frases de telas de exemplo, escritas para uma barbearia ("Barbearia do Zé"). Reescreva CADA frase para o negócio e o sistema do cliente: o nome do negócio, quem ele atende, o que ele oferece, a ação principal, nomes de pessoas, valores e textos de botão.`,
     'Regras: mesma quantidade e mesma ordem; cada frase com tamanho parecido com a original (cabem em telas pequenas); mantenha o papel de cada frase (título continua título, botão continua botão, nome de pessoa continua nome de pessoa, valor continua valor); mesma língua do relato; frases que já servem para qualquer negócio (Cancelar, Salvar, Hoje) podem ficar como estão; sem marcação, sem HTML.',
-    `Responda SOMENTE com um array JSON de ${frases.length} textos, sem nada antes nem depois.`,
+    `Depois da última frase, acrescente UM texto a mais: o assunto do sistema do cliente, para o Atlas escolher as imagens das telas. Tem de ser exatamente uma destas palavras: ${TEMAS.join(', ')}. (financas = dinheiro, investimentos, bolsa, cobranças; comida = restaurante, lanchonete, delivery; saude = clínica, consultório, bem-estar; loja = vendas de produtos; educacao = cursos, escola, aulas; obra = construção, engenharia, imóveis; fitness = academia, treino, esporte; barbearia = barbearia ou salão; geral = qualquer outro assunto.)`,
+    `Responda SOMENTE com um array JSON de ${frases.length + 1} textos (as ${frases.length} frases e o assunto), sem nada antes nem depois.`,
     '',
     'Frases de exemplo (são do Atlas, não do cliente):',
     JSON.stringify(frases),
   ].join('\n')
 }
 
+/** "Nenhum me agradou" (Luiz, 16/12/2026): o jeito 11 é uma das 10 arrumações do Atlas com nome e cores novos. */
+function montarPedidoJeitoNovo({ print, extra, feitos }) {
+  return [
+    REGRA_CONTEUDO_CLIENTE,
+    '',
+    'Leia prototipo/relato.md (o que o cliente contou do sistema que ele quer).',
+    'O cliente viu os 10 jeitos de usar do Atlas e nenhum agradou. Monte MAIS UM jeito para ele: escolha uma das 10 arrumações abaixo e dê a ela um nome, uma explicação e três cores novas.',
+    print
+      ? `O cliente mandou o print de um aplicativo de que ele gosta: olhe a imagem estilo/referencias/${print}. Escolha a arrumação MAIS PARECIDA com a do print e tire as três cores dele. O print é só referência de visual: não copie textos, marcas nem logotipos dele.`
+      : 'O cliente não mandou referência: crie uma ideia bem diferente das que ele já viu (outra arrumação e outras cores), que combine com o negócio dele.',
+    'Arrumações (número = nome: como é no celular):',
+    ...Object.entries(ARRUMACAO).map(([k, a]) => `${k} = ${a.nome}: ${a.celular}`),
+    ...(feitos.length ? ['Jeitos novos que ele já viu e também não quis (não repita arrumação com as mesmas cores):', ...feitos.map((f) => `${f.base} (${f.nome}, destaque ${f.c})`)] : []),
+    'As três cores seguem a regra 60 · 30 · 10: "fundo" (60%, o fundo das telas), "apoio" (30%, menus e faixas) e "destaque" (10%, botões). O destaque precisa aparecer bem sobre o fundo.',
+    'Responda SOMENTE com um objeto JSON, sem nada antes nem depois, no formato: {"base":número de 1 a 10,"nome":"até 24 letras, palavra simples, sem nome de marca","de":"até 140 letras: como é este jeito e por que combina" (nome e explicação na mesma língua do relato),"fundo":"#rrggbb","apoio":"#rrggbb","destaque":"#rrggbb"}',
+    '',
+    'O que o cliente disse que não agradou nos 10:',
+    ...blocoDoCliente(String(extra ?? ''), '(não disse)'),
+  ].join('\n')
+}
+
+function jeitoNovoDoTexto(texto) {
+  const j = extrairJson(texto, 'objeto')
+  const nome = txt(j.nome, 24)
+  if (!Number.isInteger(j.base) || !Object.hasOwn(ARRUMACAO, j.base) || !nome || ![j.fundo, j.apoio, j.destaque].every((c) => typeof c === 'string' && COR.test(c))) throw new Error('jeito-invalido')
+  return { base: j.base, nome, de: txt(j.de, 140), a: j.fundo.toLowerCase(), b: j.apoio.toLowerCase(), c: j.destaque.toLowerCase() }
+}
+
+const NOME_PRINT = /^[^\\/:*?"<>|\u0000-\u001f]{1,120}\.(png|jpe?g|webp)$/i
 const NOME_TELA = /^(celular|computador)-[1-5]$/
 const MAX_TELA = 200_000
 
@@ -184,13 +224,31 @@ function criarEstilo({ raiz, disparo }) {
         const st = fs.lstatSync(guardado)
         if (st.isFile() && !st.isSymbolicLink() && st.size < 2_000_000) {
           const j = JSON.parse(fs.readFileSync(guardado, 'utf8'))
-          if (j && j.marca === marca && Array.isArray(j.frases) && j.frases.length === originais.length && j.frases.every((f) => typeof f === 'string')) return j.frases
+          if (j && j.marca === marca && TEMAS.includes(j.tema) && Array.isArray(j.frases) && j.frases.length === originais.length && j.frases.every((f) => typeof f === 'string')) return { frases: j.frases, tema: j.tema }
         }
       } catch { /* ainda não tem: pergunta */ }
-      const adaptadas = frasesDoTexto(await disparo.perguntar(pasta, montarPedidoFrases(originais)), originais.length)
+      const adaptadas = frasesETema(await disparo.perguntar(pasta, montarPedidoFrases(originais)), originais.length)
       const dir = garantirSubpasta(raiz, pasta, 'estilo')
-      fs.writeFileSync(path.join(dir, 'frases.json'), JSON.stringify({ marca, frases: adaptadas }))
+      fs.writeFileSync(path.join(dir, 'frases.json'), JSON.stringify({ marca, ...adaptadas }))
       return adaptadas
+    },
+
+    /** O jeito 11, 12…: o Claude escolhe a arrumação e as cores (olhando o print, se houver). Nada é gravado aqui. */
+    async novoJeito(pasta, pedido) {
+      pastaDaObra(raiz, pasta)
+      const p = pedido && typeof pedido === 'object' ? pedido : {}
+      let print = null
+      if (p.print !== null && p.print !== undefined) {
+        if (typeof p.print !== 'string' || !NOME_PRINT.test(p.print) || p.print.includes('..')) throw new Error('nome-invalido')
+        let st
+        try { st = fs.lstatSync(caminhoSeguro(raiz, pasta, 'estilo', 'referencias', p.print)) } catch { throw new Error('arquivo-inexistente') }
+        if (!st.isFile() || st.isSymbolicLink()) throw new Error('arquivo-inexistente')
+        print = p.print
+      }
+      const feitos = (Array.isArray(p.feitos) ? p.feitos : []).slice(0, 12)
+        .filter((f) => f && Number.isInteger(f.base) && Object.hasOwn(ARRUMACAO, f.base) && typeof f.c === 'string' && COR.test(f.c))
+        .map((f) => ({ base: f.base, nome: txt(f.nome, 24), c: f.c.toLowerCase() }))
+      return jeitoNovoDoTexto(await disparo.perguntar(pasta, montarPedidoJeitoNovo({ print, extra: typeof p.extra === 'string' ? p.extra.slice(0, 600) : '', feitos })))
     },
 
     async materializar(pasta, origem) {

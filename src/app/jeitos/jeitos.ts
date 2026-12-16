@@ -3,7 +3,8 @@
 // a limpeza das frases que vêm de fora e as telas prontas para mostrar.
 import { criarMoldes, FRASES } from './moldes'
 import { CSS_SOLTO } from './css-solto'
-import { cor6, cssDoTema, temaDoTrio, type Tema, type Trio } from './cores'
+import { vestir, type TemaArte } from './arte'
+import { cor6, corValida, cssDoTema, temaDoTrio, type Tema, type Trio } from './cores'
 import type { EstiloDoJeito, TelaGuardada } from '../ponte-estilo'
 
 export interface Jeito { k: number; nome: string; de: string; tema: Tema }
@@ -66,15 +67,15 @@ function moldesDe(frases: readonly string[]): Moldes {
 }
 
 /** Uma tela de celular (390 × 844) do jeito `k` (1 a 10), no passo `p` (0 a 4). */
-export function telaCelular(k: number, p: number, frases: readonly string[] = FRASES): string {
+export function telaCelular(k: number, p: number, frases: readonly string[] = FRASES, tema: TemaArte = 'barbearia'): string {
   const f = moldesDe(frases).KIT[k]?.[p]
-  return f ? `<div class="real F kt k${k}">${f()}</div>` : ''
+  return f ? `<div class="real F kt k${k}">${vestir(f(), tema)}</div>` : ''
 }
 
 /** Uma tela de computador (1280 × 800) do jeito `k` (1 a 10): 0 início, 1 pessoas, 2 a ação principal. */
-export function telaComputador(k: number, t: number, frases: readonly string[] = FRASES): string {
+export function telaComputador(k: number, t: number, frases: readonly string[] = FRASES, tema: TemaArte = 'barbearia'): string {
   const f = moldesDe(frases).KW[k]?.[t]
-  return f ? `<div class="real kt kw k${k}">${f()}</div>` : ''
+  return f ? `<div class="real kt kw k${k}">${vestir(f(), tema)}</div>` : ''
 }
 
 const frase = (frases: readonly string[], padrao: string) => frases[FRASES.indexOf(padrao)] ?? padrao
@@ -114,13 +115,27 @@ export function estiloDoJeito(jeito: Jeito, trio: Trio | null | undefined): Esti
 }
 
 /** As 8 telas do jeito escolhido (5 de celular, 3 de computador), já com as frases e as cores, para o protótipo seguir. */
-export function telasParaGuardar(jeito: Jeito, frases: readonly string[], trio: Trio | null | undefined): TelaGuardada[] {
+export function telasParaGuardar(jeito: Jeito, frases: readonly string[], trio: Trio | null | undefined, tema: TemaArte = 'barbearia'): TelaGuardada[] {
   // Página inteira: o CSS só deste jeito (sem aninhamento), as cores como variáveis e o molde. As cores passam por cssDoTema
   // (só #hex e fontes do Atlas), então nada de fora entra no <style>.
   const css = `${CSS_SOLTO[jeito.k]}\n.at-jeito{${cssDoTema(temaDoTrio(jeito.tema, trio))}}`
   const cerca = (html: string) => `<style>${css}</style><div class="at-jeito">${html}</div>`
   return [
-    ...[0, 1, 2, 3, 4].map((p) => ({ nome: `celular-${p + 1}`, html: cerca(telaCelular(jeito.k, p, frases)) })),
-    ...[0, 1, 2].map((t) => ({ nome: `computador-${t + 1}`, html: cerca(telaComputador(jeito.k, t, frases)) })),
+    ...[0, 1, 2, 3, 4].map((p) => ({ nome: `celular-${p + 1}`, html: cerca(telaCelular(jeito.k, p, frases, tema)) })),
+    ...[0, 1, 2].map((t) => ({ nome: `computador-${t + 1}`, html: cerca(telaComputador(jeito.k, t, frases, tema)) })),
   ]
+}
+
+/** O jeito 11, 12… ("Nenhum me agradou", 16/12/2026): uma das 10 arrumações com nome e cores novos. */
+export interface JeitoExtra { base: number; nome: string; de: string; trio: Trio }
+
+/** O que o Claude devolveu para o jeito novo, conferido de novo na tela. Fora do formato: null (nada é aproveitado). */
+export function jeitoNovoValido(v: unknown): JeitoExtra | null {
+  if (!v || typeof v !== 'object') return null
+  const j = v as Record<string, unknown>
+  const texto = (t: unknown, max: number) => (typeof t === 'string' ? t.normalize('NFC').replace(INVISIVEIS, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '')
+  const nome = texto(j.nome, 24)
+  if (!Number.isInteger(j.base) || !JEITOS.some((x) => x.k === j.base) || !nome) return null
+  if (![j.a, j.b, j.c].every((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) && corValida(c))) return null
+  return { base: j.base as number, nome, de: texto(j.de, 140), trio: { a: cor6(j.a as string), b: cor6(j.b as string), c: cor6(j.c as string) } }
 }

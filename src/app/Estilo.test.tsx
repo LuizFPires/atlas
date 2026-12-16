@@ -5,13 +5,17 @@ import { Estilo } from './Estilo'
 import { ContextoPlano } from './plano-no-menu'
 import { ContextoConectarClaude } from './conectar-claude'
 import { criarEstiloFixture, type EstiloFixture } from './ponte-estilo'
+
+// As referências e os 3 estilos ficaram como o caminho de um Atlas sem a criação do jeito 11 (16/12/2026): é esse caminho que
+// estes testes cobrem. Com ela, "Nenhum me agradou" abre a pergunta do jeito novo (EscolherJeito.test.tsx).
+const fixtureAntiga = (): EstiloFixture => { const e = criarEstiloFixture(); delete e.novoJeito; return e }
 import { criarArquivosFixture, type ArquivosFixture } from './ponte-arquivos'
 
 const OBRA = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda-da-barbearia-do-ze' }
 
 const montar = (arquivos: ArquivosFixture = criarArquivosFixture()) => {
   const onVoltar = vi.fn()
-  render(<TemaProvider><Estilo obra={OBRA} arquivos={arquivos} estilo={criarEstiloFixture()} onVoltar={onVoltar} /></TemaProvider>)
+  render(<TemaProvider><Estilo obra={OBRA} arquivos={arquivos} estilo={fixtureAntiga()} onVoltar={onVoltar} /></TemaProvider>)
   return { arquivos, onVoltar }
 }
 // Luiz (12/12/2026): a etapa abre nos 10 jeitos de usar (EscolherJeito.test.tsx). As referências e os 3 estilos ficam
@@ -97,7 +101,7 @@ test('cada Enter vira uma etiqueta embaixo, com x para tirar; cabem várias (at�
 // Luiz (29/11/2026, 15:22): o campo do sentimento fica logo abaixo da pergunta; digita, Enter e vira mais um item, já marcado,
 // junto dos que vêm prontos. Sem microfone aqui.
 test('sentimentos: toca nos prontos ou escreve um seu, dá Enter e ele entra na lista já marcado', async () => {
-  const est = criarEstiloFixture()
+  const est = fixtureAntiga()
   render(<TemaProvider><Estilo obra={OBRA} arquivos={criarArquivosFixture()} estilo={est} onVoltar={() => {}} /></TemaProvider>)
   await porReferencia()
   await colar('aesop.com')
@@ -125,7 +129,7 @@ test('não tem botão de voltar antes de escolher', async () => {
 })
 
 describe('3 estilos e design system', () => {
-  const montarCompleto = (est: EstiloFixture = criarEstiloFixture()) => {
+  const montarCompleto = (est: EstiloFixture = fixtureAntiga()) => {
     const arquivos = criarArquivosFixture()
     const onConcluir = vi.fn()
     render(<TemaProvider><Estilo obra={OBRA} arquivos={arquivos} estilo={est} onVoltar={() => {}} onConcluir={onConcluir} /></TemaProvider>)
@@ -171,7 +175,7 @@ describe('3 estilos e design system', () => {
 
   test('enquanto monta os estilos, um pincel pinta a tela do sistema; quando chegam, os 3 aparecem', async () => {
     let soltar: () => void = () => {}
-    const base = criarEstiloFixture()
+    const base = fixtureAntiga()
     const est = { ...base, propor: (e: Parameters<typeof base.propor>[0], p: string) => new Promise<Awaited<ReturnType<typeof base.propor>>>((ok) => { soltar = () => void base.propor(e, p).then(ok) }) }
     montarCompleto(est as EstiloFixture)
     await porReferencia()
@@ -207,7 +211,7 @@ describe('3 estilos e design system', () => {
 
   test('depois de guardar o estilo, Voltar volta à escolha dos 3 estilos (uma etapa), não sai da tela', async () => {
     const onVoltar = vi.fn()
-    render(<TemaProvider><Estilo obra={OBRA} arquivos={criarArquivosFixture()} estilo={criarEstiloFixture()} onVoltar={onVoltar} onConcluir={() => {}} /></TemaProvider>)
+    render(<TemaProvider><Estilo obra={OBRA} arquivos={criarArquivosFixture()} estilo={fixtureAntiga()} onVoltar={onVoltar} onConcluir={() => {}} /></TemaProvider>)
     await porReferencia()
     await preencher()
     await clicar('Mostrar 3 estilos')
@@ -221,7 +225,7 @@ describe('3 estilos e design system', () => {
   })
 
   test('falha do Claude não perde as referências e mostra recado calmo', async () => {
-    const { est } = montarCompleto({ ...criarEstiloFixture(), propor: async () => { throw new Error('x') } })
+    const { est } = montarCompleto({ ...fixtureAntiga(), propor: async () => { throw new Error('x') } })
     await porReferencia()
     expect(est).toBeTruthy()
     await preencher()
@@ -240,7 +244,7 @@ describe('Claude não conectado neste computador', () => {
   // Guilherme, 23/11/2026: a tela de conexão dizia "Conectado · plano Pro", o menu ainda mostrava a leitura velha "Não conectado"
   // e a tela de estilo bloqueava sem nem chamar o Claude. Quem decide é o Claude de verdade, não o cartão do menu.
   test('menu ainda com a leitura velha "Não conectado": chama o Claude mesmo assim e mostra os estilos', async () => {
-    const est = criarEstiloFixture()
+    const est = fixtureAntiga()
     render(<TemaProvider><ContextoPlano.Provider value={{ valor: 'Não conectado', sub: 'Conecte o Claude para construir' }}>
       <Estilo obra={OBRA} arquivos={criarArquivosFixture()} estilo={est} onVoltar={() => {}} />
     </ContextoPlano.Provider></TemaProvider>)
@@ -253,7 +257,7 @@ describe('Claude não conectado neste computador', () => {
   })
 
   test('o Claude responde que não está logado: explica o motivo e leva direto para conectar', async () => {
-    const est = criarEstiloFixture()
+    const est = fixtureAntiga()
     est.propor = async () => { throw new Error('claude-nao-logado') }
     const conectar = vi.fn()
     render(<TemaProvider><ContextoConectarClaude.Provider value={conectar}>
@@ -277,7 +281,7 @@ describe('Claude não conectado neste computador', () => {
 
 describe('os 10 jeitos de usar vêm na frente', () => {
   const abrir = () => {
-    const est = criarEstiloFixture(), onConcluir = vi.fn()
+    const est = fixtureAntiga(), onConcluir = vi.fn()
     render(<TemaProvider><Estilo obra={OBRA} arquivos={criarArquivosFixture()} estilo={est} onVoltar={() => {}} onConcluir={onConcluir} /></TemaProvider>)
     return { est, onConcluir }
   }

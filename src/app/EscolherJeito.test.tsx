@@ -9,7 +9,8 @@ const montar = (mudar: (e: ReturnType<typeof criarEstiloFixture>) => void = () =
   const estilo = criarEstiloFixture()
   mudar(estilo)
   const onGuardado = vi.fn(), onReferencia = vi.fn()
-  render(<EscolherJeito obra={OBRA} estilo={estilo} onGuardado={onGuardado} onReferencia={onReferencia} />)
+  const arquivos = { escolher: vi.fn(async () => null), guardar: vi.fn(async () => ({ nome: 'x.png', caminho: 'x' })) }
+  render(<EscolherJeito obra={OBRA} estilo={estilo} arquivos={arquivos} onGuardado={onGuardado} onReferencia={onReferencia} />)
   return { estilo, onGuardado, onReferencia }
 }
 const clicar = (n: string | RegExp) => userEvent.click(screen.getByRole('button', { name: n }))
@@ -135,10 +136,103 @@ test('sem o Claude conectado, oferece conectar e ainda mostra os jeitos', async 
   expect(conectar).toHaveBeenCalled()
 })
 
-test('"Nenhum me agradou" leva ao caminho da referência', async () => {
+// Luiz (16/12/2026 11h48 e 11h55, protótipo aprovado 13h12): "Nenhum me agradou" não volta ao modo antigo dos 3 estilos.
+// Pergunta se a pessoa quer mostrar um print de referência ou só ver mais uma ideia, e o resultado entra como jeito 11.
+const NOVO = { base: 6, nome: 'Pregão', de: 'Fundo escuro e verde de alta, como o aplicativo que você mostrou.', a: '#0f1512', b: '#1c2a22', c: '#35d07f' }
+const abrirPergunta = async () => { await pronto(); await clicar(/Nenhum me agradou/) }
+
+test('"Nenhum me agradou" pergunta como a pessoa quer o próximo, e dá para voltar aos 10', async () => {
   const { onReferencia } = montar()
+  await abrirPergunta()
+  expect(screen.getByRole('heading', { name: 'Sem problema. Como você quer o próximo?' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Vou mostrar um aplicativo que eu gosto/ })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: /Só quero ver mais uma ideia/ })).toHaveAttribute('aria-pressed', 'false')
+  expect(onReferencia).not.toHaveBeenCalled()
+  await clicar('Voltar aos 10 jeitos')
+  expect(screen.getByRole('article', { name: 'Vitrine' })).toBeInTheDocument()
+})
+
+test('"Só quero ver mais uma ideia": o Atlas cria o jeito 11 e ele entra no mesmo carrossel, com os 10 ainda lá', async () => {
+  const novoJeito = vi.fn(async () => NOVO)
+  montar((e) => { e.novoJeito = novoJeito })
+  await abrirPergunta()
+  await clicar(/Só quero ver mais uma ideia/)
+  await clicar('Criar o jeito 11 →')
+  const cartao = await screen.findByRole('article', { name: 'Pregão' })
+  expect(novoJeito).toHaveBeenCalledWith(OBRA.pasta, { print: null, extra: '', feitos: [] })
+  expect(within(cartao).getByText('11 / 11')).toBeInTheDocument()
+  expect(within(cartao).getByText('NOVO · IDEIA DO ATLAS')).toBeInTheDocument()
+  expect(within(cartao).getByText(NOVO.de)).toBeInTheDocument()
+  expect(within(screen.getByRole('navigation')).getByText('11 de 11')).toBeInTheDocument()
+  await clicar('Jeito anterior')
+  expect(screen.getByRole('article', { name: 'Mural' })).toBeInTheDocument()
+  await clicar('Próximo jeito')
+  // Não era isso ainda: pede o 12, contando ao Claude o que já foi feito.
+  await clicar('Ainda não é isso: criar o jeito 12')
+  await clicar(/Só quero ver mais uma ideia/)
+  await clicar('Criar o jeito 12 →')
+  await waitFor(() => expect(novoJeito).toHaveBeenLastCalledWith(OBRA.pasta, { print: null, extra: '', feitos: [{ base: 6, nome: 'Pregão', c: '#35d07f' }] }))
+  expect(await screen.findByText('12 de 12')).toBeInTheDocument()
+})
+
+test('com print de referência: guarda o print na obra e o Claude desenha parecido', async () => {
+  const novoJeito = vi.fn(async () => NOVO)
+  const arquivos = { escolher: vi.fn(async () => ({ nome: 'app-que-gosto.png', tamanho: 10, token: 't1' })), guardar: vi.fn(async () => ({ nome: 'app-que-gosto.png', caminho: 'x' })) }
+  const estilo = { ...criarEstiloFixture(), novoJeito }
+  render(<EscolherJeito obra={OBRA} estilo={estilo} arquivos={arquivos} onGuardado={vi.fn()} onReferencia={vi.fn()} />)
+  await abrirPergunta()
+  // Sem o print, não segue: diz o que falta.
+  await clicar('Criar o jeito 11 →')
+  expect(screen.getByRole('alert')).toHaveTextContent('Escolha o print primeiro')
+  expect(novoJeito).not.toHaveBeenCalled()
+  await clicar('Escolher o print')
+  expect(arquivos.guardar).toHaveBeenCalledWith(OBRA.pasta, 'estilo/referencias', 't1')
+  expect(await screen.findByText('app-que-gosto.png')).toBeInTheDocument()
+  await clicar('Criar o jeito 11 →')
+  const cartao = await screen.findByRole('article', { name: 'Pregão' })
+  expect(novoJeito).toHaveBeenCalledWith(OBRA.pasta, { print: 'app-que-gosto.png', extra: '', feitos: [] })
+  expect(within(cartao).getByText('NOVO · PELA SUA REFERÊNCIA')).toBeInTheDocument()
+})
+
+test('o jeito 11 escolhido é guardado com a arrumação de base e as cores novas', async () => {
+  const { estilo, onGuardado } = montar((e) => { e.novoJeito = async () => NOVO })
+  await abrirPergunta()
+  await clicar(/Só quero ver mais uma ideia/)
+  await clicar('Criar o jeito 11 →')
+  await screen.findByRole('article', { name: 'Pregão' })
+  await clicar('Quero este')
+  await clicar('Usar este visual →')
+  await waitFor(() => expect(onGuardado).toHaveBeenCalled())
+  const origem = estilo.origens.at(-1)!
+  expect(origem.tipo === 'jeito' && origem.jeito.k).toBe(6)
+  expect(origem.tipo === 'jeito' && origem.estilo.destaque).toBe('#35d07f')
+  expect(origem.tipo === 'jeito' && origem.estilo.fundo).toBe('#0f1512')
+})
+
+test('se o Claude falhar ou responder fora do formato, a pessoa fica na pergunta com um recado calmo e os 10 continuam', async () => {
+  let resposta: unknown = null
+  montar((e) => { e.novoJeito = async () => { if (!resposta) throw new Error('resposta-invalida'); return resposta as typeof NOVO } })
+  await abrirPergunta()
+  await clicar(/Só quero ver mais uma ideia/)
+  await clicar('Criar o jeito 11 →')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Não consegui criar o jeito 11 agora')
+  resposta = { ...NOVO, base: 99 }
+  await clicar('Criar o jeito 11 →')
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Não consegui criar o jeito 11 agora'))
+  resposta = { ...NOVO, c: 'javascript:alert(1)' }
+  await clicar('Criar o jeito 11 →')
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Não consegui criar o jeito 11 agora'))
+  await clicar('Voltar aos 10 jeitos')
+  expect(within(screen.getByRole('navigation')).getByText('1 de 10')).toBeInTheDocument()
+})
+
+test('num Atlas sem a criação do jeito novo, "Nenhum me agradou" segue para o caminho da referência de antes', async () => {
+  const estilo = criarEstiloFixture()
+  delete estilo.novoJeito
+  const onReferencia = vi.fn()
+  render(<EscolherJeito obra={OBRA} estilo={estilo} onGuardado={vi.fn()} onReferencia={onReferencia} />)
   await pronto()
-  await clicar('Nenhum me agradou: criar outro pela minha referência')
+  await clicar(/Nenhum me agradou/)
   expect(onReferencia).toHaveBeenCalled()
 })
 
@@ -176,7 +270,7 @@ test('espera: a barra anda devagar e nunca chega a 100% antes das telas ficarem 
 test('os 10 jeitos ficam no alto, à vista, e cada ponto leva ao jeito', async () => {
   montar()
   await pronto()
-  const nav = screen.getByRole('navigation', { name: 'Os 10 jeitos' })
+  const nav = screen.getByRole('navigation', { name: 'Os jeitos' })
   expect(nav.compareDocumentPosition(screen.getByRole('article', { name: 'Vitrine' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(within(nav).getByText('1 de 10')).toBeInTheDocument()
   await userEvent.click(within(nav).getByRole('button', { name: 'Ver o jeito 3' }))
@@ -198,4 +292,20 @@ test('com cores escolhidas, as fotos de exemplo também ganham as cores (não fi
   expect(within(cartao).getAllByRole('img')[0]).not.toHaveClass('at-jeito--cores')
   await userEvent.click(within(within(cartao).getByRole('group', { name: 'Cores' })).getByRole('button', { name: 'Cores opostas' }))
   expect(within(cartao).getAllByRole('img')[0]).toHaveClass('at-jeito--cores')
+})
+
+// Luiz (16/12/2026): as imagens das telas combinam com a ideia do cliente.
+// O encosto da cadeira do barbeiro (jeitos/arte.ts, ORIGINAL.cad), como o navegador escreve.
+const CADEIRA = 'x="70" y="52" width="60" height="62"'
+test('com o tema que o Claude escolheu (ações), as telas não mostram a cadeira do barbeiro', async () => {
+  montar((e) => { e.adaptarFrases = async (_p, f) => ({ frases: f.map((x) => (x === 'Barbearia do Zé' ? 'Mesa de Ações' : x)), tema: 'financas' }) })
+  expect((await pronto()).innerHTML).not.toContain(CADEIRA)
+})
+
+test('frases adaptadas sem tema (Atlas antigo): desenho neutro, nunca a cadeira; no exemplo da barbearia, a cadeira fica', async () => {
+  const { unmount } = render(<EscolherJeito obra={OBRA} estilo={{ ...criarEstiloFixture(), adaptarFrases: async (_p, f) => f.map((x) => (x === 'Barbearia do Zé' ? 'Clínica da Ana' : x)) }} onGuardado={() => {}} onReferencia={() => {}} />)
+  expect((await pronto()).innerHTML).not.toContain(CADEIRA)
+  unmount()
+  montar((e) => { e.adaptarFrases = async () => { throw new Error('claude-nao-logado') } })
+  expect((await pronto()).innerHTML).toContain(CADEIRA)
 })
