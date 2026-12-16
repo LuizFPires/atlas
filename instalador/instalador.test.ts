@@ -111,7 +111,15 @@ describe('config do electron-builder e scripts', () => {
       expect(destinos).toContain(`instalador/${f}`)
     }
     expect(destinos).not.toContain('instalador/plugin-atlas')
-    expect(nsh).toContain('resources\\instalador\\instalar.ps1')
+  })
+  // João (cortesia, 16/12/2026): ficou quase 30 minutos parado em "Installing, please wait…". O instalador rodava o winget e o npm
+  // escondidos, sem prazo e sem mostrar nada (o pedido de permissão do Windows para o Node podia ficar escondido atrás). Agora o
+  // instalador só copia o Atlas, cria o atalho e abre: a preparação do computador acontece DENTRO do Atlas, passo a passo na tela,
+  // sem senha de administrador (preparar-windows.cjs).
+  it('o instalador termina em segundos: não roda winget, PowerShell nem npm escondidos', () => {
+    const inst = nsh.slice(nsh.indexOf('!macro customInstall'), nsh.indexOf('!macroend')).split(/\r?\n/).filter((l) => !l.trim().startsWith(';')).join('\n')
+    expect(inst).not.toMatch(/nsExec|ExecWait|powershell|instalar\.ps1|winget|npm/i)
+    expect(inst).toMatch(/Exec '"\$INSTDIR\\Atlas\.exe" --tela=F02/)
   })
   it('o pacote leva o app e a tela dele (dist-app), abre por app/main.cjs e fixa a versão do Electron', () => {
     expect(config.files).toContain('app/**/*')
@@ -135,10 +143,8 @@ describe('config do electron-builder e scripts', () => {
   it('a janela do app não mostra o menu padrão do Electron (File, Edit, View, Window); no Mac, só o mínimo para Cmd+C/V/Q (M46)', () => {
     expect(principal).toMatch(/Menu\.setApplicationMenu\(process\.platform === 'darwin' \? Menu\.buildFromTemplate\(\[\{ role: 'appMenu' \}, \{ role: 'editMenu' \}, \{ role: 'windowMenu' \}\]\) : null\)/)
   })
-  it('o aviso de erro não trava a instalação silenciosa', () => {
-    expect(nsh).toMatch(/MessageBox MB_ICON(EXCLAMATION|INFORMATION) "[^"]+" \/SD IDOK/)
-    // Elias (02/12/2026): o aviso não promete o que não existe; o Atlas termina a preparação ao abrir (preparar-windows.cjs).
-    expect(nsh).toMatch(/o Atlas termina de preparar/)
+  it('sem janela que espera clique no meio da instalação (nada trava a instalação silenciosa)', () => {
+    expect(nsh).not.toMatch(/MessageBox/)
   })
   it('ps1 só faz bootstrap do Node, aborta em erro e delega ao executarPlano', () => {
     expect(ps1).toContain('OpenJS.NodeJS.LTS')
