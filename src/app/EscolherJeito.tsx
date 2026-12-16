@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { Botao } from '../ui'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Botao, CampoFalado } from '../ui'
 import { textoDaTrava } from './explicar-trava'
 import type { EstiloProposto, PonteEstilo } from './ponte-estilo'
+import type { PonteArquivos } from './ponte-arquivos'
 import { corValida, cor6, harmonias, trioDoTema, type Trio } from './jeitos/cores'
-import { estiloDoJeito, JEITOS, limparFrases, PASSOS, telasDoComputador, telasParaGuardar } from './jeitos/jeitos'
+import { estiloDoJeito, jeitoNovoValido, JEITOS, limparFrases, PASSOS, telasDoComputador, telasParaGuardar, type Jeito, type JeitoExtra } from './jeitos/jeitos'
 import { FRASES } from './jeitos/moldes'
 import { TelaJeito } from './jeitos/TelaJeito'
 import { temaValido, type TemaArte } from './jeitos/arte'
@@ -14,7 +15,9 @@ interface Props {
   estilo: PonteEstilo
   /** O jeito e as cores já estão no design system da obra. */
   onGuardado: (r: { estilo: EstiloProposto; caminho: string }) => void
-  /** Nenhum dos 10 agradou: segue pelo caminho da referência. */
+  /** Para a pessoa escolher o print de referência do jeito novo (fica em estilo/referencias da obra). */
+  arquivos?: Pick<PonteArquivos, 'escolher' | 'guardar'>
+  /** Só num Atlas sem a criação do jeito novo: segue pelo caminho da referência de antes. */
   onReferencia: () => void
   onConectarClaude?: () => void
 }
@@ -32,12 +35,19 @@ const PARTES = [
 const SEM_CLAUDE = 'O Claude ainda não está conectado neste computador. É ele quem escreve as telas com as palavras da sua ideia. Enquanto isso, elas aparecem com o exemplo de uma barbearia: o jeito e as cores valem igual.'
 const SEM_FRASES = 'Não consegui escrever as telas com as palavras da sua ideia agora. Elas aparecem com o exemplo de uma barbearia: o jeito e as cores valem igual.'
 
+/** Quantos jeitos novos cabem numa escolha (do 11 ao 20). */
+const MAX_EXTRAS = 10
+type Item = { id: string; jeito: Jeito; extra: (JeitoExtra & { porReferencia: boolean }) | null }
+type Pergunta = { modo: 'referencia' | 'ideia'; print: string | null; extra: string; erro: string }
+const IMAGEM = <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-8 8" /></svg>
+const FAISCA = <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" /></svg>
+
 const Seta = ({ para }: { para: 'e' | 'd' }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={para === 'e' ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} /></svg>
 )
 
 /** Etapa do visual (Luiz, 12/12/2026): o cliente escolhe um dos 10 jeitos de usar, já com as telas da ideia dele. */
-export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConectarClaude }: Props) {
+export function EscolherJeito({ obra, estilo, arquivos, onGuardado, onReferencia, onConectarClaude }: Props) {
   const [frases, setFrases] = useState<readonly string[] | null>(null)
   const [aviso, setAviso] = useState('')
   // O assunto das imagens: o que o Claude escolheu; no exemplo da barbearia (sem Claude), a barbearia.
@@ -46,10 +56,14 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
   const [passou, setPassou] = useState(false)
   const [pag, setPag] = useState(0)
   const [vista, setVista] = useState<'celular' | 'computador'>('celular')
-  const [cores, setCores] = useState<Record<number, Trio>>({})
+  const [cores, setCores] = useState<Record<string, Trio>>({})
+  // "Nenhum me agradou": os jeitos novos (11, 12…) entram no mesmo carrossel.
+  const [extras, setExtras] = useState<NonNullable<Item['extra']>[]>([])
+  const [pergunta, setPergunta] = useState<Pergunta | null>(null)
+  const [criando, setCriando] = useState(false)
   const [parte, setParte] = useState<'a' | 'b' | 'c' | null>(null)
   const [codigo, setCodigo] = useState('')
-  const [escolhido, setEscolhido] = useState<number | null>(null)
+  const [escolhido, setEscolhido] = useState<string | null>(null)
   const [ampliada, setAmpliada] = useState<number | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [erro, setErro] = useState('')
@@ -72,14 +86,15 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
   }, [estilo, obra.pasta])
 
   // Enquanto espera, conta os segundos de verdade: a frase e a barra seguem o tempo que o Claude costuma levar.
+  const esperando = !frases || criando
   useEffect(() => {
-    if (frases) return
+    if (!esperando) return
     const inicio = Date.now()
     const t = setInterval(() => setEspera(Math.floor((Date.now() - inicio) / 1000)), 1000)
     return () => clearInterval(t)
-  }, [frases])
+  }, [esperando])
 
-  const pronto = frases !== null
+  const pronto = frases !== null && !pergunta && !criando
   useEffect(() => {
     const el = palco.current
     if (!el || typeof ResizeObserver === 'undefined') return
@@ -90,27 +105,98 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
     return () => ro.disconnect()
   }, [pronto])
 
-  if (!frases) {
+  const lista: Item[] = [...JEITOS.map((j) => ({ id: `j${j.k}`, jeito: j, extra: null })), ...extras.map((x, i) => ({ id: `n${i}`, jeito: { ...JEITOS[x.base - 1], nome: x.nome, de: x.de }, extra: x }))]
+  const proximo = lista.length + 1
+
+  if (!frases || criando) {
     return (
       <div className="at-jeitos">
         <div className="at-jeitos__espera" role="status">
-          <b>Pensando em algumas telas para você escolher…</b>
-          <span>{ETAPAS.filter(([t]) => espera >= t).at(-1)![1]}</span>
+          <b>{criando ? `Criando o jeito ${proximo} para você…` : 'Pensando em algumas telas para você escolher…'}</b>
+          <span>{criando ? (pergunta?.modo === 'referencia' ? 'Olhando o print que você mandou' : 'Pensando numa ideia diferente das que você viu') : ETAPAS.filter(([t]) => espera >= t).at(-1)![1]}</span>
           <span className="at-jeitos__trilho" role="progressbar" aria-label="Montando as telas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={avancoDaEspera(espera)}><i style={{ width: `${avancoDaEspera(espera)}%` }} /></span>
-          <span>{espera >= DEMORA ? 'Está levando um pouco mais que o normal. Já está quase: as telas aparecem aqui sozinhas.' : 'O Atlas monta as suas telas em 10 jeitos diferentes de usar. Leva cerca de 2 minutos.'}</span>
+          <span>{espera >= DEMORA ? 'Está levando um pouco mais que o normal. Já está quase: as telas aparecem aqui sozinhas.' : criando ? 'Leva cerca de 2 minutos. Os outros jeitos continuam guardados.' : 'O Atlas monta as suas telas em 10 jeitos diferentes de usar. Leva cerca de 2 minutos.'}</span>
         </div>
       </div>
     )
   }
 
-  const jeito = JEITOS[pag]
-  const trio = cores[jeito.k] ?? null
-  const doJeito = trioDoTema(jeito.tema)
+  const abrirPergunta = () => {
+    if (!estilo.novoJeito) { onReferencia(); return }
+    setEspera(0)
+    setPergunta({ modo: arquivos ? 'referencia' : 'ideia', print: null, extra: '', erro: '' })
+  }
+  const escolherPrint = async () => {
+    if (!arquivos || !pergunta) return
+    try {
+      const a = await arquivos.escolher('imagem')
+      if (!a) return
+      const g = await arquivos.guardar(obra.pasta, 'estilo/referencias', a.token)
+      setPergunta((p) => (p ? { ...p, print: g.nome, erro: '' } : p))
+    } catch (e) { setPergunta((p) => (p ? { ...p, erro: textoDaTrava(e, 'Não consegui guardar esse print. Tente outra imagem (PNG ou JPG).') } : p)) }
+  }
+  const criar = async () => {
+    if (!pergunta || !estilo.novoJeito) return
+    const porReferencia = pergunta.modo === 'referencia'
+    if (porReferencia && !pergunta.print) { setPergunta({ ...pergunta, erro: 'Escolha o print primeiro. Sem print, toque em "Só quero ver mais uma ideia".' }); return }
+    setEspera(0)
+    setCriando(true)
+    try {
+      const novo = jeitoNovoValido(await estilo.novoJeito(obra.pasta, { print: porReferencia ? pergunta.print : null, extra: pergunta.extra.trim(), feitos: extras.map((x) => ({ base: x.base, nome: x.nome, c: x.trio.c })) }))
+      if (!novo) throw new Error('jeito-invalido')
+      setExtras((e) => [...e, { ...novo, porReferencia }])
+      setPag(lista.length)
+      setPassou(true); setParte(null); setAmpliada(null); setErro(''); setEscolhido(null)
+      setPergunta(null)
+    } catch (e) {
+      setPergunta({ ...pergunta, erro: textoDaTrava(e, `Não consegui criar o jeito ${proximo} agora. Os outros continuam aqui: tente de novo em um minuto.`) })
+    } finally { setCriando(false) }
+  }
+
+  if (pergunta) {
+    const opcao = (modo: Pergunta['modo'], icone: ReactNode, titulo: string, texto: string) => (
+      <button type="button" className={`at-jeitos__opcao${pergunta.modo === modo ? ' at-jeitos__opcao--on' : ''}`} aria-pressed={pergunta.modo === modo} onClick={() => setPergunta({ ...pergunta, modo, erro: '' })}>
+        <span className="at-jeitos__opcao-bola">{icone}</span><b>{titulo}</b><span>{texto}</span>
+      </button>
+    )
+    return (
+      <div className="at-jeitos">
+        <section className="at-jeitos__perg" aria-label="Criar mais um jeito">
+          <span className="at-jeitos__olho">{`NENHUM DOS ${lista.length} AGRADOU`}</span>
+          <h2>Sem problema. Como você quer o próximo?</h2>
+          <p>{`O Atlas cria mais um jeito e coloca junto dos outros, como o número ${proximo}. Os que você já viu continuam ali para comparar.`}</p>
+          <div className="at-jeitos__opcoes" role="group" aria-label="Como criar o próximo">
+            {arquivos && opcao('referencia', IMAGEM, 'Vou mostrar um aplicativo que eu gosto', 'Mande um print. O Atlas olha as cores e a arrumação e desenha as suas telas num jeito parecido.')}
+            {opcao('ideia', FAISCA, 'Só quero ver mais uma ideia', 'O Atlas cria sozinho um jeito diferente dos que você já viu.')}
+          </div>
+          {pergunta.modo === 'referencia' && (
+            <div className="at-jeitos__print">
+              <button type="button" onClick={() => { void escolherPrint() }}>{pergunta.print ? 'Trocar o print' : 'Escolher o print'}</button>
+              <span>{pergunta.print ?? 'Pode ser de qualquer aplicativo ou site.'}</span>
+            </div>
+          )}
+          <CampoFalado rotulo="Se quiser, conte o que não agradou" obs="(não é obrigatório)" valor={pergunta.extra} onChange={(v) => setPergunta((p) => (p ? { ...p, extra: v.slice(0, 600) } : p))} />
+          {pergunta.erro && <p className="at-nova__erro" role="alert">{pergunta.erro}</p>}
+          <div className="at-jeitos__perg-acoes">
+            <Botao onClick={() => { void criar() }}>{`Criar o jeito ${proximo} →`}</Botao>
+            <button type="button" className="at-jeitos__link" onClick={() => setPergunta(null)}>{`Voltar aos ${lista.length} jeitos`}</button>
+            <span>Leva cerca de 2 minutos</span>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  const item = lista[Math.min(pag, lista.length - 1)]
+  const jeito = item.jeito
+  const proprio = cores[item.id] ?? null
+  const trio = proprio ?? item.extra?.trio ?? null
+  const doJeito = item.extra?.trio ?? trioDoTema(jeito.tema)
   const atual = trio ?? doJeito
   const sugestoes = harmonias(atual.c)
-  const igual = (x: Trio) => !!trio && cor6(x.a) === cor6(trio.a) && cor6(x.b) === cor6(trio.b) && cor6(x.c) === cor6(trio.c)
-  const usar = (t: Trio | null) => { setCores((c) => { const n = { ...c }; if (t) n[jeito.k] = { a: t.a, b: t.b, c: t.c }; else delete n[jeito.k]; return n }); setEscolhido(null) }
-  const irPara = (n: number) => { setPassou(true); setPag(Math.max(0, Math.min(JEITOS.length - 1, n))); setParte(null); setAmpliada(null); setErro('') }
+  const igual = (x: Trio) => !!proprio && cor6(x.a) === cor6(proprio.a) && cor6(x.b) === cor6(proprio.b) && cor6(x.c) === cor6(proprio.c)
+  const usar = (t: Trio | null) => { setCores((c) => { const n = { ...c }; if (t) n[item.id] = { a: t.a, b: t.b, c: t.c }; else delete n[item.id]; return n }); setEscolhido(null) }
+  const irPara = (n: number) => { setPassou(true); setPag(Math.max(0, Math.min(lista.length - 1, n))); setParte(null); setAmpliada(null); setErro('') }
   const abrirParte = (q: 'a' | 'b' | 'c') => { setParte(parte === q ? null : q); setCodigo(atual[q].toUpperCase()) }
   const trocarCor = (q: 'a' | 'b' | 'c', valor: string) => {
     setCodigo(valor)
@@ -142,24 +228,24 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
   return (
     <div className="at-jeitos">
       <div className="at-jeitos__topo">
-        <button type="button" className="at-jeitos__ref" onClick={onReferencia}>+ Criar outro pela minha referência</button>
+        <button type="button" className="at-jeitos__ref" onClick={abrirPergunta}>+ Criar outro pela minha referência</button>
       </div>
       {aviso && <p className="at-jeitos__aviso" role="alert">{aviso}</p>}
       {aviso === SEM_CLAUDE && onConectarClaude && <Botao onClick={onConectarClaude}>Conectar o Claude agora</Botao>}
 
-      <nav className="at-jeitos__pontos" aria-label="Os 10 jeitos">
-        {JEITOS.map((j, n) => (
-          <button key={j.k} type="button" className={n === pag ? 'on' : ''} aria-label={`Ver o jeito ${n + 1}`} aria-current={n === pag ? 'true' : undefined} title={j.nome} onClick={() => irPara(n)} />
+      <nav className="at-jeitos__pontos" aria-label="Os jeitos">
+        {lista.map(({ id, jeito: j }, n) => (
+          <button key={id} type="button" className={n === pag ? 'on' : ''} aria-label={`Ver o jeito ${n + 1}`} aria-current={n === pag ? 'true' : undefined} title={j.nome} onClick={() => irPara(n)} />
         ))}
-        <span>{`${pag + 1} de ${JEITOS.length}`}</span>
+        <span>{`${pag + 1} de ${lista.length}`}</span>
       </nav>
 
       <div className="at-jeitos__carro">
         <button type="button" className="at-jeitos__seta at-jeitos__seta--e" aria-label="Jeito anterior" disabled={pag === 0} onClick={() => irPara(pag - 1)}><Seta para="e" /></button>
-        <article className={`at-jeitos__cartao${escolhido === jeito.k ? ' at-jeitos__cartao--sel' : ''}`} aria-label={jeito.nome}>
+        <article className={`at-jeitos__cartao${escolhido === item.id ? ' at-jeitos__cartao--sel' : ''}`} aria-label={jeito.nome}>
           <div className="at-jeitos__cab">
-            <div><b>{jeito.nome}</b><span>{jeito.de}</span></div>
-            <span className="at-jeitos__num">{`${String(pag + 1).padStart(2, '0')} / ${JEITOS.length}`}</span>
+            <div><b>{jeito.nome}{item.extra && <em className="at-jeitos__novo">{item.extra.porReferencia ? 'NOVO · PELA SUA REFERÊNCIA' : 'NOVO · IDEIA DO ATLAS'}</em>}</b><span>{jeito.de}</span></div>
+            <span className="at-jeitos__num">{`${String(pag + 1).padStart(2, '0')} / ${lista.length}`}</span>
           </div>
           <div className="at-jeitos__vista" role="group" aria-label="Onde ver">
             <button type="button" aria-pressed={vista === 'celular'} onClick={() => { setVista('celular'); setAmpliada(null) }}>No celular</button>
@@ -169,7 +255,7 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
           <div className="at-jeitos__paleta">
             <div className="at-jeitos__cores" role="group" aria-label="Cores">
               <span aria-hidden="true">CORES</span>
-              {mini(doJeito, 'Cores deste jeito', !trio, () => usar(null))}
+              {mini(doJeito, 'Cores deste jeito', !proprio, () => usar(null))}
               {sugestoes.map((s) => mini(s, s.nome, igual(s), () => usar(s)))}
             </div>
             <div className="at-jeitos__graf">
@@ -212,21 +298,24 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
               ))}
           </div>
 
-          {escolhido === jeito.k ? (
+          {escolhido === item.id ? (
             <div className="at-jeitos__escolha">
               <span className="at-jeitos__ok">Você escolheu este</span>
               <Botao disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Usar este visual →'}</Botao>
               <button type="button" className="at-jeitos__link" disabled={guardando} onClick={() => setEscolhido(null)}>Trocar</button>
             </div>
           ) : (
-            <Botao className="at-jeitos__quero" onClick={() => { setEscolhido(jeito.k); setErro('') }}>Quero este</Botao>
+            <div className="at-jeitos__decide">
+              <Botao className="at-jeitos__quero" onClick={() => { setEscolhido(item.id); setErro('') }}>Quero este</Botao>
+              {item.extra && extras.length < MAX_EXTRAS && <button type="button" className="at-jeitos__outro" onClick={abrirPergunta}>{`Ainda não é isso: criar o jeito ${proximo}`}</button>}
+            </div>
           )}
           {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
         </article>
-        <button type="button" className={`at-jeitos__seta at-jeitos__seta--d${passou ? '' : ' at-jeitos__seta--chama'}`} aria-label="Próximo jeito" disabled={pag === JEITOS.length - 1} onClick={() => irPara(pag + 1)}><Seta para="d" /></button>
+        <button type="button" className={`at-jeitos__seta at-jeitos__seta--d${passou ? '' : ' at-jeitos__seta--chama'}`} aria-label="Próximo jeito" disabled={pag === lista.length - 1} onClick={() => irPara(pag + 1)}><Seta para="d" /></button>
       </div>
 
-      <button type="button" className="at-jeitos__nenhum" onClick={onReferencia}>Nenhum me agradou: criar outro pela minha referência</button>
+      {extras.length < MAX_EXTRAS && <button type="button" className="at-jeitos__nenhum" onClick={abrirPergunta}>{estilo.novoJeito ? 'Nenhum me agradou: criar outro jeito' : 'Nenhum me agradou: criar outro pela minha referência'}</button>}
 
       {ampliada !== null && vista === 'computador' && (
         <div className="at-jeitos__zoom" role="dialog" aria-modal="true" aria-label={`${jeito.nome} · ${nomesComputador[ampliada]}`} onClick={() => setAmpliada(null)}>

@@ -4,7 +4,7 @@
 import { criarMoldes, FRASES } from './moldes'
 import { CSS_SOLTO } from './css-solto'
 import { vestir, type TemaArte } from './arte'
-import { cor6, cssDoTema, temaDoTrio, type Tema, type Trio } from './cores'
+import { cor6, corValida, cssDoTema, temaDoTrio, type Tema, type Trio } from './cores'
 import type { EstiloDoJeito, TelaGuardada } from '../ponte-estilo'
 
 export interface Jeito { k: number; nome: string; de: string; tema: Tema }
@@ -124,4 +124,18 @@ export function telasParaGuardar(jeito: Jeito, frases: readonly string[], trio: 
     ...[0, 1, 2, 3, 4].map((p) => ({ nome: `celular-${p + 1}`, html: cerca(telaCelular(jeito.k, p, frases, tema)) })),
     ...[0, 1, 2].map((t) => ({ nome: `computador-${t + 1}`, html: cerca(telaComputador(jeito.k, t, frases, tema)) })),
   ]
+}
+
+/** O jeito 11, 12… ("Nenhum me agradou", 16/12/2026): uma das 10 arrumações com nome e cores novos. */
+export interface JeitoExtra { base: number; nome: string; de: string; trio: Trio }
+
+/** O que o Claude devolveu para o jeito novo, conferido de novo na tela. Fora do formato: null (nada é aproveitado). */
+export function jeitoNovoValido(v: unknown): JeitoExtra | null {
+  if (!v || typeof v !== 'object') return null
+  const j = v as Record<string, unknown>
+  const texto = (t: unknown, max: number) => (typeof t === 'string' ? t.normalize('NFC').replace(INVISIVEIS, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '')
+  const nome = texto(j.nome, 24)
+  if (!Number.isInteger(j.base) || !JEITOS.some((x) => x.k === j.base) || !nome) return null
+  if (![j.a, j.b, j.c].every((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) && corValida(c))) return null
+  return { base: j.base as number, nome, de: texto(j.de, 140), trio: { a: cor6(j.a as string), b: cor6(j.b as string), c: cor6(j.c as string) } }
 }

@@ -170,6 +170,35 @@ function montarPedidoFrases(frases) {
   ].join('\n')
 }
 
+/** "Nenhum me agradou" (Luiz, 16/12/2026): o jeito 11 é uma das 10 arrumações do Atlas com nome e cores novos. */
+function montarPedidoJeitoNovo({ print, extra, feitos }) {
+  return [
+    REGRA_CONTEUDO_CLIENTE,
+    '',
+    'Leia prototipo/relato.md (o que o cliente contou do sistema que ele quer).',
+    'O cliente viu os 10 jeitos de usar do Atlas e nenhum agradou. Monte MAIS UM jeito para ele: escolha uma das 10 arrumações abaixo e dê a ela um nome, uma explicação e três cores novas.',
+    print
+      ? `O cliente mandou o print de um aplicativo de que ele gosta: olhe a imagem estilo/referencias/${print}. Escolha a arrumação MAIS PARECIDA com a do print e tire as três cores dele. O print é só referência de visual: não copie textos, marcas nem logotipos dele.`
+      : 'O cliente não mandou referência: crie uma ideia bem diferente das que ele já viu (outra arrumação e outras cores), que combine com o negócio dele.',
+    'Arrumações (número = nome: como é no celular):',
+    ...Object.entries(ARRUMACAO).map(([k, a]) => `${k} = ${a.nome}: ${a.celular}`),
+    ...(feitos.length ? ['Jeitos novos que ele já viu e também não quis (não repita arrumação com as mesmas cores):', ...feitos.map((f) => `${f.base} (${f.nome}, destaque ${f.c})`)] : []),
+    'As três cores seguem a regra 60 · 30 · 10: "fundo" (60%, o fundo das telas), "apoio" (30%, menus e faixas) e "destaque" (10%, botões). O destaque precisa aparecer bem sobre o fundo.',
+    'Responda SOMENTE com um objeto JSON, sem nada antes nem depois, no formato: {"base":número de 1 a 10,"nome":"até 24 letras, palavra simples, sem nome de marca","de":"até 140 letras: como é este jeito e por que combina" (nome e explicação na mesma língua do relato),"fundo":"#rrggbb","apoio":"#rrggbb","destaque":"#rrggbb"}',
+    '',
+    'O que o cliente disse que não agradou nos 10:',
+    ...blocoDoCliente(String(extra ?? ''), '(não disse)'),
+  ].join('\n')
+}
+
+function jeitoNovoDoTexto(texto) {
+  const j = extrairJson(texto, 'objeto')
+  const nome = txt(j.nome, 24)
+  if (!Number.isInteger(j.base) || !Object.hasOwn(ARRUMACAO, j.base) || !nome || ![j.fundo, j.apoio, j.destaque].every((c) => typeof c === 'string' && COR.test(c))) throw new Error('jeito-invalido')
+  return { base: j.base, nome, de: txt(j.de, 140), a: j.fundo.toLowerCase(), b: j.apoio.toLowerCase(), c: j.destaque.toLowerCase() }
+}
+
+const NOME_PRINT = /^[^\\/:*?"<>|\u0000-\u001f]{1,120}\.(png|jpe?g|webp)$/i
 const NOME_TELA = /^(celular|computador)-[1-5]$/
 const MAX_TELA = 200_000
 
@@ -202,6 +231,24 @@ function criarEstilo({ raiz, disparo }) {
       const dir = garantirSubpasta(raiz, pasta, 'estilo')
       fs.writeFileSync(path.join(dir, 'frases.json'), JSON.stringify({ marca, ...adaptadas }))
       return adaptadas
+    },
+
+    /** O jeito 11, 12…: o Claude escolhe a arrumação e as cores (olhando o print, se houver). Nada é gravado aqui. */
+    async novoJeito(pasta, pedido) {
+      pastaDaObra(raiz, pasta)
+      const p = pedido && typeof pedido === 'object' ? pedido : {}
+      let print = null
+      if (p.print !== null && p.print !== undefined) {
+        if (typeof p.print !== 'string' || !NOME_PRINT.test(p.print) || p.print.includes('..')) throw new Error('nome-invalido')
+        let st
+        try { st = fs.lstatSync(caminhoSeguro(raiz, pasta, 'estilo', 'referencias', p.print)) } catch { throw new Error('arquivo-inexistente') }
+        if (!st.isFile() || st.isSymbolicLink()) throw new Error('arquivo-inexistente')
+        print = p.print
+      }
+      const feitos = (Array.isArray(p.feitos) ? p.feitos : []).slice(0, 12)
+        .filter((f) => f && Number.isInteger(f.base) && Object.hasOwn(ARRUMACAO, f.base) && typeof f.c === 'string' && COR.test(f.c))
+        .map((f) => ({ base: f.base, nome: txt(f.nome, 24), c: f.c.toLowerCase() }))
+      return jeitoNovoDoTexto(await disparo.perguntar(pasta, montarPedidoJeitoNovo({ print, extra: typeof p.extra === 'string' ? p.extra.slice(0, 600) : '', feitos })))
     },
 
     async materializar(pasta, origem) {

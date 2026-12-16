@@ -197,7 +197,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
       {/* Luiz (29/11/2026, 14:48): troca da conversa pelos 3 cartões em sequência (opção A do quadro, EstiloCartoes). O cartão da
           vez acende em verde; o seguinte só pisca quando chega a vez dele. */}
       {nosJeitos && !guardado && (
-        <EscolherJeito obra={obra} estilo={estilo} onConectarClaude={conectarClaude ?? undefined}
+        <EscolherJeito obra={obra} estilo={estilo} arquivos={arquivos} onConectarClaude={conectarClaude ?? undefined}
           onGuardado={(r) => { setErro(''); setGuardado(r) }} onReferencia={() => { setPorReferencia(true); setErro(''); setAviso('') }} />
       )}
       {modo === 'criar' && porReferencia && !emEstilos && <button type="button" className="at-estilo__mais" onClick={() => { setPorReferencia(false); setErro('') }}>← Ver os 10 jeitos de novo</button>}

@@ -59,3 +59,21 @@
 .at-jeitos__zoom{position:fixed;inset:0;z-index:60;background:rgba(10,11,13,.92);display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;cursor:zoom-out;padding:12px}
 .at-jeitos__fechar{min-height:44px;padding:0 20px;border-radius:99px;border:1px solid #555;background:transparent;color:#ddd;font:inherit;cursor:pointer}
 @media (max-width:860px){.at-jeitos__seta{top:auto;bottom:300px}.at-jeitos__seta--e{left:2px}.at-jeitos__seta--d{right:2px}.at-jeitos__graf{margin-left:0}}
+
+/* "Nenhum me agradou" (Luiz, 16/12/2026): a pergunta do jeito novo e o jeito 11 no mesmo carrossel. */
+.at-jeitos__perg{display:flex;flex-direction:column;gap:18px;max-width:980px}
+.at-jeitos__olho{font:600 12px var(--font-mono);letter-spacing:.14em;color:var(--lime)}
+.at-jeitos__perg h2{margin:0;font-size:32px;letter-spacing:-.02em;line-height:1.15}
+.at-jeitos__perg>p{margin:0;font-size:17px;line-height:1.5;color:var(--mute);max-width:760px}
+.at-jeitos__opcoes{display:flex;gap:16px;flex-wrap:wrap}
+.at-jeitos__opcao{flex:1 1 300px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;padding:22px;border-radius:20px;border:2px solid var(--card-b);background:var(--card);color:inherit;font:inherit;cursor:pointer}
+.at-jeitos__opcao b{font-size:19px;line-height:1.25}.at-jeitos__opcao>span:last-child{font-size:15px;line-height:1.45;color:var(--mute)}
+.at-jeitos__opcao-bola{width:52px;height:52px;border-radius:50%;background:var(--card-b);color:var(--lime);display:grid;place-items:center}
+.at-jeitos__opcao--on{border-color:var(--lime);background:var(--soft)}.at-jeitos__opcao--on .at-jeitos__opcao-bola{background:var(--lime);color:#141619}
+.at-jeitos__print{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:2px dashed var(--lime);border-radius:14px;padding:14px 16px;color:var(--mute);font-size:14px}
+.at-jeitos__print button{min-height:44px;padding:0 20px;border-radius:12px;border:0;background:var(--lime);color:#141619;font:inherit;font-weight:600;cursor:pointer}
+.at-jeitos__perg-acoes{display:flex;align-items:center;gap:20px;flex-wrap:wrap}.at-jeitos__perg-acoes>span{margin-left:auto;color:var(--mute);font-size:14px}
+.at-jeitos__novo{display:inline-block;margin-left:12px;vertical-align:middle;font:600 11px var(--font-mono);font-style:normal;letter-spacing:.12em;color:#141619;background:var(--lime);border-radius:99px;padding:5px 12px}
+.at-jeitos__decide{display:flex;gap:14px;flex-wrap:wrap}.at-jeitos__decide .at-jeitos__quero{flex:1 1 260px;width:auto}
+.at-jeitos__outro{min-height:52px;padding:0 24px;border-radius:14px;border:2px solid var(--card-b);background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.at-jeitos__outro:hover,.at-jeitos__opcao:hover{border-color:var(--lime)}
