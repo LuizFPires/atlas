@@ -166,3 +166,27 @@
 .at-ideia__tag { font: 600 10px var(--font-mono); letter-spacing: .06em; font-style: normal; border-radius: 999px; padding: 3px 8px; border: 1px solid var(--card-b); color: var(--mute); white-space: nowrap; }
 .at-ideia__tag--voce { border-color: transparent; background: var(--soft); color: var(--lime-txt, var(--lime)); }
 @media (max-width: 720px) { .at-ideia__decisoes li { grid-template-columns: 1fr auto; } .at-ideia__dec-tema, .at-ideia__dec-resp { grid-column: 1 / -1; } .at-ideia__perg h1 { font-size: 23px; } }
+
+/* Protótipo "A ideia, decisões mais claras" (Luiz, 16/12/2026, aprovado). */
+.at-ideia__ops--grandes { gap: 12px; }
+.at-ideia__ops--grandes .at-ideia__op { padding: 20px 22px; border-width: 2px; border-radius: 18px; }
+.at-ideia__ops--grandes .at-ideia__op b { font-size: 18px; }
+.at-ideia__ops--grandes .at-ideia__op small { font-size: 14.5px; line-height: 1.45; margin-top: 6px; }
+.at-ideia__frase b { font-size: 20px; }
+.at-ideia__frase-ico { border-radius: 12px; }
+.at-ideia__decisoes { display: flex; flex-direction: column; gap: 12px; }
+.at-ideia__secao-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.at-ideia__secao-dica { font-size: 13px; color: var(--mute); }
+.at-ideia__decisoes .at-ideia__dec-grade { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.at-ideia__decisoes .at-ideia__dec { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--card-b); }
+.at-ideia__dec-cab { display: flex; align-items: center; gap: 10px; }
+.at-ideia__dec-ico { flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--soft); color: var(--lime-txt, var(--lime)); display: grid; place-items: center; }
+.at-ideia__dec-resp { font-size: 18px; font-weight: 600; line-height: 1.3; flex: 1; }
+.at-ideia__dec-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--mute2, var(--mute)); }
+.at-ideia__dec-pe .at-ideia__link { font-size: 14px; min-height: 32px; }
+.at-ideia__rotulo--secao { margin-top: 4px; }
+.at-ideia__fim--fixo { position: sticky; bottom: 0; z-index: 2; margin-top: 8px; padding: 16px 0; background: var(--painel, var(--bg)); border-top: 1px solid var(--card-b); justify-content: space-between; }
+.at-ideia__fim-dir { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.at-ideia__fim-ok { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--mute); }
+.at-ideia__fim-ok i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); }
+.at-ideia__fim--fixo .at-botao:last-child { min-height: 52px; padding-inline: 28px; font-size: 16px; }

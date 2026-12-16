@@ -21,7 +21,7 @@ const escrever = async (texto: string) => {
 const terminei = () => userEvent.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
 const LONGO = 'hoje o ponto é no papel e os pedreiros vão usar pelo celular, abre e bate o ponto com a localização da obra e eu vejo as horas do mês de cada um'
 const so = (fim: Conferencia) => vi.fn(async (_r: string, f?: boolean) => (f ? fim : { cobertos: [], faltam: [] }))
-const seguir = () => screen.getByRole('button', { name: 'Está certo, seguir para o visual →' })
+const seguir = () => screen.getByRole('button', { name: 'Está certo, criar o visual →' })
 afterEach(() => { localStorage.clear(); usarMotorDeVoz(null, undefined, { forcar: false }) })
 
 test('a primeira tela é o microfone grande, com o roteiro ao lado; o campo de texto só aparece em "Prefiro escrever"', async () => {
@@ -168,7 +168,7 @@ test('uma pergunta por tela: o porquê, as respostas prontas com a recomendada, 
   const dec = await screen.findByRole('list', { name: 'Suas decisões' })
   expect(within(dec).getByText('Todo mundo vê tudo')).toBeInTheDocument()
   expect(within(dec).getByText('WhatsApp e E-mail')).toBeInTheDocument()
-  expect(within(dec).getAllByText('VOCÊ DECIDIU')).toHaveLength(2)
+  expect(within(dec).getAllByText('Você decidiu')).toHaveLength(2)
   await userEvent.click(seguir())
   expect(onConcluir.mock.calls[0][0].relato).toBe(`${LONGO}\n\n${DECISOES}\n- Os barbeiros veem a agenda de todo mundo? Todo mundo vê tudo\n- Como o cliente fica sabendo do horário? WhatsApp e E-mail`)
 })
@@ -181,7 +181,7 @@ test('"Deixa o Atlas decidir" fica com a recomendada; "O Atlas decide o resto" p
   await userEvent.click(proxima())
   await userEvent.click(screen.getByRole('button', { name: 'O Atlas decide o resto' }))
   const dec = await screen.findByRole('list', { name: 'Suas decisões' })
-  expect(within(dec).getAllByText('O ATLAS DECIDE')).toHaveLength(3)
+  expect(within(dec).getAllByText('O Atlas decide')).toHaveLength(3)
   // muda a última (aberta): responde com as próprias palavras
   await userEvent.click(within(dec).getAllByRole('button', { name: 'Mudar' })[2])
   expect(screen.getByRole('heading', { name: P_ABERTA.pergunta })).toBeInTheDocument()
@@ -221,28 +221,49 @@ test('o roteiro novo puxa o que muda a construção e convida a contar mais no f
   expect(screen.getByText('Quanto mais você contar aqui, menos perguntas o Atlas faz depois.')).toBeInTheDocument()
 })
 
-test('para vender: confirma no próprio cartão e a obra já nasce sabendo (dados por empresa, cadastro, planos, LGPD)', async () => {
+// Protótipo "A ideia, decisões mais claras" (Luiz, 16/12/2026, aprovado): o João não achou o cartão "Para quem é o sistema" no pé da
+// revisão. Agora é a última pergunta, uma por vez, com a resposta do que a pessoa contou já marcada; a revisão só confere.
+test('para quem é: vira a última pergunta, com o que a pessoa contou já marcado, e a obra já nasce sabendo', async () => {
   const { onConcluir } = montar({ conferir: so({ cobertos: [], faltam: [], titulo: 'Ponto', venda: { paraVender: true, motivo: 'Você falou que outras construtoras vão assinar.' } }) })
   await escrever(LONGO)
   await terminei()
-  const para = await screen.findByRole('region', { name: 'Para quem é o sistema' })
-  expect(para).toHaveTextContent('Pelo que você contou, é para vender a outras empresas. Certo?')
-  expect(para).toHaveTextContent('outras construtoras vão assinar')
-  expect(seguir()).toBeDisabled()
-  await userEvent.click(within(para).getByRole('button', { name: 'Sim, é para vender' }))
+  expect(await screen.findByRole('heading', { name: 'Quem vai usar este sistema?' })).toBeInTheDocument()
+  expect(screen.getByText('outras construtoras vão assinar', { exact: false })).toBeInTheDocument()
+  const vender = screen.getByRole('button', { name: /Para vender a outras empresas/ })
+  expect(vender).toHaveAttribute('aria-pressed', 'true')
+  expect(vender).toHaveTextContent('PELO QUE VOCÊ CONTOU')
+  await userEvent.click(screen.getByRole('button', { name: 'Ver as minhas decisões →' }))
+  const dec = await screen.findByRole('region', { name: 'Suas decisões' })
+  expect(within(dec).getByRole('listitem', { name: 'Para quem é' })).toHaveTextContent('Para vender a outras empresas')
+  expect(seguir()).toBeEnabled()
   await userEvent.click(seguir())
   expect(onConcluir).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Ponto', paraVender: true }))
   expect(onConcluir.mock.calls[0][0].relato).toMatch(/## Para vender a outras empresas/)
 })
 
-test('o cliente corrige: "Não, é só para a minha empresa" vira uso interno, sem o bloco de venda', async () => {
+test('o cliente corrige na pergunta: "Só para a minha empresa" vira uso interno, sem o bloco de venda; "Mudar" volta à pergunta', async () => {
   const { onConcluir } = montar({ conferir: so({ cobertos: [], faltam: [], titulo: 'Ponto', venda: { paraVender: true, motivo: 'x' } }) })
   await escrever(LONGO)
   await terminei()
-  await userEvent.click(await screen.findByRole('button', { name: 'Não, é só para a minha empresa' }))
-  await userEvent.click(seguir())
+  await userEvent.click(await screen.findByRole('button', { name: 'Ver as minhas decisões →' }))
+  const dec = await screen.findByRole('region', { name: 'Suas decisões' })
+  await userEvent.click(within(within(dec).getByRole('listitem', { name: 'Para quem é' })).getByRole('button', { name: 'Mudar' }))
+  await userEvent.click(await screen.findByRole('button', { name: /Só para a minha empresa/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Ver as minhas decisões →' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Está certo, criar o visual →' }))
   expect(onConcluir).toHaveBeenCalledWith(expect.objectContaining({ paraVender: false }))
   expect(onConcluir.mock.calls[0][0].relato).not.toMatch(/Para vender a outras empresas/)
+})
+
+test('a revisão não tem pendência escondida: nada de cartão "Para quem é o sistema" no pé, um botão só para seguir', async () => {
+  montar({ conferir: so({ cobertos: [], faltam: [], titulo: 'Ponto', venda: { paraVender: false, motivo: 'x' } }) })
+  await escrever(LONGO)
+  await terminei()
+  await userEvent.click(await screen.findByRole('button', { name: 'Ver as minhas decisões →' }))
+  await screen.findByRole('heading', { name: 'Entendi assim. Está certo?' })
+  expect(screen.queryByRole('region', { name: 'Para quem é o sistema' })).toBeNull()
+  expect(screen.queryByText(/Para seguir,/)).toBeNull()
+  expect(screen.getByText('Tudo respondido')).toBeInTheDocument()
 })
 
 test('o Claude não respondeu no fim: segue mesmo assim, sem travar a pessoa', async () => {
@@ -279,7 +300,7 @@ test('não conseguiu criar a obra: avisa e o que foi contado continua guardado',
   render(<TemaProvider><Ideia ideia={{ conferir: so({ cobertos: [], faltam: [], titulo: 'Ponto' }) }} onVoltar={() => {}} onConcluir={onConcluir} esperaMs={10} /></TemaProvider>)
   await escrever(LONGO)
   await terminei()
-  await userEvent.click(await screen.findByRole('button', { name: 'Está certo, seguir para o visual →' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Está certo, criar o visual →' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Não consegui criar a pasta da obra')
   expect(localStorage.getItem('atlas:rascunho:ideia')).toContain('pedreiros')
 })
