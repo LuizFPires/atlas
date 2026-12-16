@@ -64,6 +64,18 @@ test('situação: obra no ar traz o endereço e o dia (o domínio próprio no ar
   assert.equal((await o.situacao('lixo')).noAr, undefined)
 })
 
+// Luiz (16/12/2026): o Talkin estava no ar (o painel dizia "pronto e no ar"), mas em Obras concluídas aparecia "falta
+// colocar no ar". O registro de verdade guarda o endereço com https:// e a situação só aceitava o nome sem ele.
+test('situação: o registro de verdade (endereço com https://) também conta como no ar', async () => {
+  const { raiz, o } = montar()
+  const c = path.join(raiz, 'talkin', '.atlas', 'no-ar.json')
+  fs.mkdirSync(path.dirname(c), { recursive: true })
+  fs.writeFileSync(c, JSON.stringify({ nome: 'talkin', endereco: 'https://talkin-app.vercel.app', quando: '2026-12-14T12:00:00.000Z', testado: true }))
+  assert.deepEqual((await o.situacao('talkin')).noAr, { endereco: 'talkin-app.vercel.app', quando: '2026-12-14T12:00:00.000Z' })
+  fs.writeFileSync(c, JSON.stringify({ endereco: 'https://talkin-app.vercel.app', quebrado: true }))
+  assert.equal((await o.situacao('talkin')).noAr, undefined, 'site fora do ar não ganha o selo NO AR')
+})
+
 // Luiz, 26/11/2026: obra que recebeu um protótipo de outra IA (telas em prototipo/telas, ainda sem versão) continua nas telas.
 test('situação: protótipo trazido de outra IA (prototipo/telas/*.html) conta como protótipo', async () => {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'obras-'))

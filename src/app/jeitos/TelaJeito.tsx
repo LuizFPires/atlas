@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { cssDoTema, temaDoTrio, type Trio } from './cores'
 import { PASSOS, telaCelular, telaComputador, telasDoComputador, type Jeito } from './jeitos'
 import './jeitos.css'
+import './tela-jeito.css'
 
 interface Props {
   jeito: Jeito
@@ -27,7 +28,7 @@ export function TelaJeito({ jeito, tipo, n, largura, frases, trio }: Props) {
   // Os moldes só recebem frases escapadas (jeitos.ts): o que vem de fora entra como texto.
   const html = tipo === 'celular' ? telaCelular(jeito.k, n, frases) : telaComputador(jeito.k, n, frases)
   return (
-    <div className={`at-jeito at-jeito--${tipo}`} role="img" aria-label={`${jeito.nome} · ${nome ?? ''}, no ${tipo}`}
+    <div className={`at-jeito at-jeito--${tipo}${trio ? ' at-jeito--cores' : ''}`} role="img" aria-label={`${jeito.nome} · ${nome ?? ''}, no ${tipo}`}
       style={{ width: `${Math.round(largura)}px`, height: `${Math.round(h * k)}px`, ...vars } as CSSProperties}>
       <div className="at-jeito__real" style={{ transform: `scale(${k})` }} dangerouslySetInnerHTML={{ __html: html }} />
     </div>

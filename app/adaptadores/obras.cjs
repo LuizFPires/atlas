@@ -85,7 +85,9 @@ function criarObras({ raiz = raizPadrao(), shell, pararLinha } = {}) {
       const host = (v) => (typeof v === 'string' && /^[a-z0-9.-]{3,253}$/i.test(v) ? v.toLowerCase() : null)
       const reg = json('no-ar.json')
       const dom = json('dominio.json')
-      const endereco = (dom && dom.fase === 'noar' && host(dom.dominio)) || (reg && host(reg.endereco))
+      // O registro de verdade guarda o endereço com https:// (no-ar.cjs); site quebrado não conta como no ar (Luiz, 16/12/2026).
+      const doRegistro = reg && !reg.quebrado && typeof reg.endereco === 'string' ? host(reg.endereco.replace(/^https?:\/\//i, '').replace(/\/+$/, '')) : null
+      const endereco = (dom && dom.fase === 'noar' && host(dom.dominio)) || doRegistro
       if (endereco) s.noAr = { endereco, quando: reg && typeof reg.quando === 'string' && !Number.isNaN(Date.parse(reg.quando)) ? reg.quando : null }
       // O nome como a pessoa escreveu (Luiz, 10/12/2026): o da marca (o batismo) e, sem ele, o do começo da obra. Nunca o da pasta.
       const nome = nomeDaMarca(raiz, String(pasta)) || (() => { try { const j = JSON.parse(fs.readFileSync(caminhoSeguro(raiz, String(pasta), 'prototipo', 'obra.json'), 'utf8')); return typeof j.nome === 'string' ? limparNome(j.nome) : '' } catch { return '' } })()

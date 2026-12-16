@@ -484,14 +484,14 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       {pronto && !versao && !desenhando && !pedeRelato && (
         <section className="at-proto__palco at-proto__palco--obra" aria-label="Telas sendo desenhadas">
           <Trabalhando titulo="O Atlas está começando a desenhar as suas telas" segundos={480} etapas={['Lendo tudo o que você contou', 'Montando o mapa de telas', 'Desenhando as telas no seu estilo']} />
-          <p className="at-proto__ja-contou">Você já contou a sua ideia na etapa 1. Aqui é só acompanhar: as telas aparecem uma a uma e, quando ficarem prontas, você navega e pede o que quiser mudar.</p>
+          <p className="at-proto__ja-contou">Você já contou a sua ideia na etapa 1. Aqui é só acompanhar: as telas aparecem uma a uma e, quando ficarem prontas, <strong className="at-proto__destaque">você navega e pede o que quiser mudar.</strong></p>
         </section>
       )}
 
       {desenhando && (
         <section className="at-proto__palco at-proto__palco--obra" aria-label="Telas sendo desenhadas">
           <Trabalhando titulo="O Claude está desenhando as telas" segundos={480} andamento={prototipo.progresso ? (seg) => { const prontas = mapaAoVivo.filter((m) => prontasAoVivo.has(m.id)).length; return andamento?.tempo ? andamentoDoDesenho({ agoraMs: Date.now(), total: mapaAoVivo.length, prontas, tempo: andamento.tempo }) : andamentoDoDesenho({ segundos: seg, total: mapaAoVivo.length, prontas, segundosAteMapa: mapaSaiuEm.current, parado: !!andamento?.parado }) } : undefined} etapas={['Lendo tudo o que você contou', 'Montando o mapa de telas: nada do que você falou fica de fora', 'Desenhando as telas, em lotes, no seu estilo', 'Ligando as telas entre si para dar para navegar', 'Caprichando nos detalhes e conferindo tudo']} />
-          <p className="at-proto__ja-contou">Você já contou a sua ideia na etapa 1. Aqui é só acompanhar: as telas aparecem uma a uma e, quando ficarem prontas, você navega e pede o que quiser mudar.</p>
+          <p className="at-proto__ja-contou">Você já contou a sua ideia na etapa 1. Aqui é só acompanhar: as telas aparecem uma a uma e, quando ficarem prontas, <strong className="at-proto__destaque">você navega e pede o que quiser mudar.</strong></p>
           {aoVivoDosDois && (
             <div className="at-proto__abas-vivo" role="tablist" aria-label="Telas por aparelho">
               {(['celular', 'computador'] as const).map((a) => (

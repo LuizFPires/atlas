@@ -18,7 +18,11 @@ interface Props {
   onConectarClaude?: () => void
 }
 
-const ETAPAS = ['Lendo a sua ideia', 'Desenhando as telas do celular', 'Desenhando as telas do computador', 'Montando os 10 jeitos de usar']
+// Luiz (16/12/2026): a barra anda pelo tempo de verdade (≈2 min) e nunca chega a 100% antes das telas ficarem prontas.
+const ETAPAS: [number, string][] = [[0, 'Lendo a sua ideia'], [20, 'Desenhando as telas do celular'], [55, 'Desenhando as telas do computador'], [95, 'Montando os 10 jeitos de usar']]
+const DEMORA = 150
+/** Quanto da barra mostrar depois de `s` segundos: sobe rápido no começo, desacelera e para antes de 95%. */
+export const avancoDaEspera = (s: number) => Math.round(95 * (1 - Math.exp(-Math.max(0, s) / 75)))
 const PARTES = [
   { q: 'a', pct: '60%', nome: 'fundo', de: 'Fundo das telas e áreas grandes' },
   { q: 'b', pct: '30%', nome: 'apoio', de: 'Menus, faixas e fundos suaves' },
@@ -35,7 +39,8 @@ const Seta = ({ para }: { para: 'e' | 'd' }) => (
 export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConectarClaude }: Props) {
   const [frases, setFrases] = useState<readonly string[] | null>(null)
   const [aviso, setAviso] = useState('')
-  const [etapa, setEtapa] = useState(0)
+  const [espera, setEspera] = useState(0)
+  const [passou, setPassou] = useState(false)
   const [pag, setPag] = useState(0)
   const [vista, setVista] = useState<'celular' | 'computador'>('celular')
   const [cores, setCores] = useState<Record<number, Trio>>({})
@@ -62,10 +67,11 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
     return () => { vivo = false }
   }, [estilo, obra.pasta])
 
-  // Enquanto espera, a frase de baixo vai mudando (não mede nada de verdade: só mostra que o Atlas está trabalhando).
+  // Enquanto espera, conta os segundos de verdade: a frase e a barra seguem o tempo que o Claude costuma levar.
   useEffect(() => {
     if (frases) return
-    const t = setInterval(() => setEtapa((n) => Math.min(n + 1, ETAPAS.length - 1)), 4000)
+    const inicio = Date.now()
+    const t = setInterval(() => setEspera(Math.floor((Date.now() - inicio) / 1000)), 1000)
     return () => clearInterval(t)
   }, [frases])
 
@@ -85,9 +91,9 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
       <div className="at-jeitos">
         <div className="at-jeitos__espera" role="status">
           <b>Pensando em algumas telas para você escolher…</b>
-          <span>{ETAPAS[etapa]}</span>
-          <span className="at-jeitos__trilho" aria-hidden="true"><i style={{ width: `${((etapa + 1) / ETAPAS.length) * 100}%` }} /></span>
-          <span>O Atlas monta as suas telas em 10 jeitos diferentes de usar. Leva cerca de 2 minutos.</span>
+          <span>{ETAPAS.filter(([t]) => espera >= t).at(-1)![1]}</span>
+          <span className="at-jeitos__trilho" role="progressbar" aria-label="Montando as telas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={avancoDaEspera(espera)}><i style={{ width: `${avancoDaEspera(espera)}%` }} /></span>
+          <span>{espera >= DEMORA ? 'Está levando um pouco mais que o normal. Já está quase: as telas aparecem aqui sozinhas.' : 'O Atlas monta as suas telas em 10 jeitos diferentes de usar. Leva cerca de 2 minutos.'}</span>
         </div>
       </div>
     )
@@ -100,7 +106,7 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
   const sugestoes = harmonias(atual.c)
   const igual = (x: Trio) => !!trio && cor6(x.a) === cor6(trio.a) && cor6(x.b) === cor6(trio.b) && cor6(x.c) === cor6(trio.c)
   const usar = (t: Trio | null) => { setCores((c) => { const n = { ...c }; if (t) n[jeito.k] = { a: t.a, b: t.b, c: t.c }; else delete n[jeito.k]; return n }); setEscolhido(null) }
-  const irPara = (n: number) => { setPag(Math.max(0, Math.min(JEITOS.length - 1, n))); setParte(null); setAmpliada(null); setErro('') }
+  const irPara = (n: number) => { setPassou(true); setPag(Math.max(0, Math.min(JEITOS.length - 1, n))); setParte(null); setAmpliada(null); setErro('') }
   const abrirParte = (q: 'a' | 'b' | 'c') => { setParte(parte === q ? null : q); setCodigo(atual[q].toUpperCase()) }
   const trocarCor = (q: 'a' | 'b' | 'c', valor: string) => {
     setCodigo(valor)
@@ -136,6 +142,13 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
       </div>
       {aviso && <p className="at-jeitos__aviso" role="alert">{aviso}</p>}
       {aviso === SEM_CLAUDE && onConectarClaude && <Botao onClick={onConectarClaude}>Conectar o Claude agora</Botao>}
+
+      <nav className="at-jeitos__pontos" aria-label="Os 10 jeitos">
+        {JEITOS.map((j, n) => (
+          <button key={j.k} type="button" className={n === pag ? 'on' : ''} aria-label={`Ver o jeito ${n + 1}`} aria-current={n === pag ? 'true' : undefined} title={j.nome} onClick={() => irPara(n)} />
+        ))}
+        <span>{`${pag + 1} de ${JEITOS.length}`}</span>
+      </nav>
 
       <div className="at-jeitos__carro">
         <button type="button" className="at-jeitos__seta at-jeitos__seta--e" aria-label="Jeito anterior" disabled={pag === 0} onClick={() => irPara(pag - 1)}><Seta para="e" /></button>
@@ -206,13 +219,9 @@ export function EscolherJeito({ obra, estilo, onGuardado, onReferencia, onConect
           )}
           {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
         </article>
-        <button type="button" className="at-jeitos__seta at-jeitos__seta--d" aria-label="Próximo jeito" disabled={pag === JEITOS.length - 1} onClick={() => irPara(pag + 1)}><Seta para="d" /></button>
+        <button type="button" className={`at-jeitos__seta at-jeitos__seta--d${passou ? '' : ' at-jeitos__seta--chama'}`} aria-label="Próximo jeito" disabled={pag === JEITOS.length - 1} onClick={() => irPara(pag + 1)}><Seta para="d" /></button>
       </div>
 
-      <div className="at-jeitos__pontos" aria-hidden="true">
-        {JEITOS.map((j, n) => <i key={j.k} className={n === pag ? 'on' : ''} />)}
-        <span>{`${pag + 1} de ${JEITOS.length}`}</span>
-      </div>
       <button type="button" className="at-jeitos__nenhum" onClick={onReferencia}>Nenhum me agradou: criar outro pela minha referência</button>
 
       {ampliada !== null && vista === 'computador' && (

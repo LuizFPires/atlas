@@ -1,0 +1,17 @@
+/* Luiz (16/12/2026): com as cores do cliente, as fotos de exemplo também ganham as cores (antes ficavam marrons e
+   parecia que a paleta não mudava nada). Não fica em jeitos.css porque aquele é gerado pelo scripts/gerar-jeitos.mjs. */
+.at-jeito--cores .ph{background:radial-gradient(120% 80% at 82% 0%,var(--s-soft) 0%,transparent 55%),radial-gradient(90% 70% at 8% 100%,var(--s-pri-d) 0%,transparent 62%),linear-gradient(160deg,var(--s-pri),var(--s-pri-d))}
+.at-jeito--cores .ph.b{background:radial-gradient(110% 80% at 15% 0%,var(--s-soft) 0%,transparent 55%),linear-gradient(200deg,var(--s-pri-d),var(--s-pri))}
+.at-jeito--cores .ph.c{background:linear-gradient(170deg,var(--s-pri-d),var(--s-pri))}
+.at-jeito--cores .ph.d{background:radial-gradient(120% 90% at 20% 0%,var(--s-bg) 0%,transparent 60%),linear-gradient(160deg,var(--s-soft),var(--s-pri))}
+
+/* Luiz (16/12/2026): classes das telas dos jeitos que também existem soltas no CSS do app ou do site (ex.: .v do
+   web.css pintava os valores de preto). Aqui só se desfaz o que a regra de fora põe e a tela não define; o que a tela
+   define continua valendo, porque as regras dela são mais específicas. O teste colisao-css.test.ts vigia novas. */
+.at-jeito .ti{min-height:auto;line-height:inherit;font-family:inherit;font-weight:inherit;font-style:inherit;color:inherit}
+.at-jeito .ac{min-height:auto;background:none;color:inherit;font-family:inherit;flex-direction:row;position:static}
+.at-jeito .bb{min-height:auto;color:inherit;font-family:inherit;position:static}
+.at-jeito .mc{min-height:auto;color:inherit;font-family:inherit;display:block;position:static}
+.at-jeito .tl{display:block;gap:normal}
+.at-jeito .ct{min-height:auto;max-width:none;margin:0;padding:0;flex-direction:row;gap:normal;background:none;font-family:inherit}
+.at-jeito .v{max-width:none;margin:0;background:none;color:inherit}
