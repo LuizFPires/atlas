@@ -10,6 +10,7 @@ import { COMPUTADORES, type Plano } from './planos.ts'
 import { cicloDe, type CicloPlano, type DepsPagamento, planoDe, valorDoPlano } from './pagamento/config.ts'
 import type { PrecoNovo } from './pagamento/stripe-api.ts'
 import { type Ativacao, ErroRegra, type Licenca } from './tipos.ts'
+import { contaEhAsaas, descerAsaas, desfazerAsaas, previaAsaas, subirAsaas } from './pagamento/troca-plano-asaas.ts'
 
 const ORDEM: Record<Plano, number> = { start: 0, team: 1, master: 2 }
 export type Direcao = 'subir' | 'descer' | 'igual'
@@ -76,6 +77,12 @@ export async function previaTroca(d: DepsPortal, jwt: string, plano: unknown, ci
   const de = await d.store.planoDaLicenca(l.id)
   const direcao = direcaoDaTroca(de, para)
   if (direcao === 'igual') return { direcao, valor: valorDoPlano(para.plano, para.ciclo) }
+  if (await contaEhAsaas(d, l)) {
+    const r = await previaAsaas(d, l, de, para, direcao)
+    if (direcao === 'subir') return { direcao, valor: valorDoPlano(para.plano, para.ciclo), ...r }
+    const ativos = await ligadas(d, l.id)
+    return { direcao, valor: valorDoPlano(para.plano, para.ciclo), muda_em: (r as { muda_em: Date }).muda_em, desligar_quantos: Math.max(0, ativos.length - COMPUTADORES[para.plano]) }
+  }
   const st = await stripeDa(d, l)
   const a = await st.lerAssinatura(l.gateway_assinatura_ref as string)
   if (direcao === 'subir') {
@@ -99,6 +106,7 @@ export async function trocarPlano(d: DepsPortal, jwt: string, b: { plano?: unkno
   }
   const de = await d.store.planoDaLicenca(l.id)
   const direcao = direcaoDaTroca(de, para)
+  if (await contaEhAsaas(d, l)) return trocarPeloAsaas(d, l, de, para, direcao, b.desligar)
   const st = await stripeDa(d, l)
   const sub = l.gateway_assinatura_ref as string
   const pendente = await d.store.trocaPlanoPendente(l.id)
@@ -140,6 +148,29 @@ export async function trocarPlano(d: DepsPortal, jwt: string, b: { plano?: unkno
 
 const nome = (p: Plano) => ({ start: 'Start', team: 'Team', master: 'Master' })[p]
 
+/** Asaas (16/12/2026): mesmas regras, outro caminho (troca-plano-asaas.ts). */
+async function trocarPeloAsaas(d: DepsPortal, l: Licenca, de: { plano: Plano; ciclo: CicloPlano }, para: { plano: Plano; ciclo: CicloPlano }, direcao: Direcao, desligarPedido: unknown) {
+  const pendente = await d.store.trocaPlanoPendente(l.id)
+  if (direcao === 'igual') {
+    if (pendente) await desfazerAsaas(d, l)
+    return { ok: true as const, direcao, plano: de.plano, ciclo: de.ciclo }
+  }
+  if (pendente) await desfazerAsaas(d, l)
+  if (direcao === 'subir') {
+    const r = await subirAsaas(d, l, de, para)
+    return { ok: true as const, direcao, plano: para.plano, ciclo: para.ciclo, ...r }
+  }
+  const ativos = await ligadas(d, l.id)
+  const precisa = Math.max(0, ativos.length - COMPUTADORES[para.plano])
+  const escolhidos = Array.isArray(desligarPedido) ? [...new Set(desligarPedido.filter((x): x is string => typeof x === 'string'))] : []
+  if (escolhidos.some((id) => !ativos.some((x) => x.id === id))) throw new ErroRegra('computador_invalido', 'Esse computador não está mais ligado. Atualize a página e escolha de novo.', 400)
+  if (escolhidos.length < precisa) {
+    throw Object.assign(new ErroRegra('escolher_computadores', `O plano ${nome(para.plano)} usa até ${COMPUTADORES[para.plano]} ${COMPUTADORES[para.plano] === 1 ? 'computador' : 'computadores'}. Escolha ${precisa === 1 ? 'qual computador desliga' : `quais ${precisa} computadores desligam`} no dia da mudança.`, 400), { desligar_quantos: precisa })
+  }
+  const { muda_em } = await descerAsaas(d, l, para, escolhidos)
+  return { ok: true as const, direcao, plano: para.plano, ciclo: para.ciclo, muda_em }
+}
+
 async function desfazer(d: DepsPortal | DepsPagamento, st: Awaited<ReturnType<typeof stripeDa>>, lid: string, agenda: string) {
   if (agenda) await st.soltarAgenda(agenda)
   await d.store.definirTrocaPlanoPendente(lid, null)
@@ -150,6 +181,7 @@ export async function desfazerTrocaPlano(d: DepsPortal, jwt: string) {
   const { licenca: l } = await clienteLogado(d, jwt)
   const p = await d.store.trocaPlanoPendente(l.id)
   if (!p) return { ok: true as const }
+  if (await contaEhAsaas(d, l)) { await desfazerAsaas(d, l); return { ok: true as const } }
   await desfazer(d, await stripeDa(d, l), l.id, p.agenda_ref)
   return { ok: true as const }
 }
@@ -157,7 +189,10 @@ export async function desfazerTrocaPlano(d: DepsPortal, jwt: string) {
 /** Antes de cancelar a mensalidade: uma descida agendada sai primeiro (a agenda prenderia a assinatura). */
 export async function soltarTrocaAntesDeCancelar(d: DepsPortal, l: Licenca) {
   const p = await d.store.trocaPlanoPendente(l.id)
-  if (p) await desfazer(d, await stripeDa(d, l), l.id, p.agenda_ref)
+  if (!p) return
+  // Asaas: a assinatura vai ser apagada; basta tirar a troca marcada.
+  if (await contaEhAsaas(d, l)) return d.store.definirTrocaPlanoPendente(l.id, null)
+  await desfazer(d, await stripeDa(d, l), l.id, p.agenda_ref)
 }
 
 /**
@@ -185,7 +220,7 @@ export async function assinaturaAtualizada(d: DepsPagamento, contaId: string, su
   if (pendente) await d.store.definirTrocaPlanoPendente(licenca.id, null)
 }
 
-async function desligarExcesso(d: DepsPagamento, l: Licenca, limite: number, escolhidos: string[]) {
+export async function desligarExcesso(d: DepsPagamento, l: Licenca, limite: number, escolhidos: string[]) {
   const ativos = await ligadas(d, l.id)
   const sobra = ativos.length - limite
   if (sobra <= 0) return

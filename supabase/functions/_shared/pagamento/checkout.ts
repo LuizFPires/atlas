@@ -4,7 +4,7 @@
 import { limparCodigo } from '../representantes.ts'
 import { ErroRegra } from '../tipos.ts'
 import { documentoBR } from '../documento.ts'
-import { cicloDe, type DepsPagamento, type Mercado, mercadoDe, planoDe, PRECOS_USD, planoDoTipo, SEGMENTOS_PRATELEIRA, type SegmentoPrateleira, VALOR_MENSALIDADE, valorDoPlano } from './config.ts'
+import { cicloDe, type DepsPagamento, erroStripeDesligada, type Mercado, mercadoDe, planoDe, PRECOS_USD, planoDoTipo, SEGMENTOS_PRATELEIRA, type SegmentoPrateleira, VALOR_MENSALIDADE, valorDoPlano } from './config.ts'
 
 /** A página de pagamento da Stripe com a cara do Atlas (tokens do tema escuro A; Geist não está na lista da Stripe, Inter é a mais próxima). */
 export const MARCA_CHECKOUT = { display_name: 'Atlas', background_color: '#141619', button_color: '#C6F135', border_style: 'rounded', font_family: 'inter' } as const
@@ -63,6 +63,8 @@ function urlsDeRetorno(base: string | null | undefined, origem?: 'app', mercado:
 }
 
 export async function criarCheckout(d: DepsPagamento, p: PedidoCheckout): Promise<{ url: string }> {
+  // Só Asaas por enquanto (Luiz, 16/12/2026): nenhuma compra nova pela Stripe. A mensalidade antiga (serviço) segue.
+  if (d.stripeDesligada && p.tipo !== 'mensalidade') throw erroStripeDesligada(p)
   const { conta, api } = await apiDaConta(d, p.conta_id)
   const meta: Record<string, string> = { atlas_conta: conta.id, atlas_tipo: p.tipo }
   const mercado = mercadoDe(p.mercado)

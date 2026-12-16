@@ -75,9 +75,10 @@ export async function iniciarCompra(email: string, cfg: ConfigCompra | null = co
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ conta_id: cfg.contaId, ...(assinatura ? { tipo: 'assinatura', plano: assinatura.plano, ciclo: assinatura.ciclo, ...(assinatura.forma && mercado !== 'us' ? { forma: assinatura.forma, ...(assinatura.forma === 'cartao' && assinatura.ciclo === 'anual' && parcelas > 1 ? { parcelas } : {}) } : {}) } : { tipo: segmento ? 'prateleira' : 'implantacao', ...(segmento ? { segmento } : {}), parcelas }), email: e, aceite_termos: true, versao_termos: versaoAceita, ...(origem ? { origem } : {}), ...(mercado ? { mercado } : {}), ...(doc ? { documento: doc.digitos } : {}), ...(rep ? { representante: rep } : {}) }),
     })
-    const corpo = (await r.json().catch(() => ({}))) as { url?: string; mensagem?: string; pix?: unknown }
+    const corpo = (await r.json().catch(() => ({}))) as { url?: string; mensagem?: string; pix?: unknown; erro?: string }
     if (r.ok && corpo.url && corpo.url.startsWith('https://')) { const pix = pixValido(corpo.pix); return pix ? { ok: true, url: corpo.url, pix } : { ok: true, url: corpo.url } }
-    return { ok: false, mensagem: (mercado === 'us' ? undefined : corpo.mensagem) ?? M.falhou }
+    // Stripe desligada (16/12/2026): a frase do servidor já vem em inglês para quem compra em dólar.
+    return { ok: false, mensagem: (mercado === 'us' && corpo.erro !== 'stripe_desligada' ? undefined : corpo.mensagem) ?? M.falhou }
   } catch {
     return { ok: false, mensagem: M.rede }
   }

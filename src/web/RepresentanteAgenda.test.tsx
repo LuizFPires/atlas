@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { vi } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 import { TemaProvider } from '../tema/tema'
 import { Representante } from './Representante'
 import { criarRepresentanteFixture } from './representante-fixture'
@@ -104,6 +104,11 @@ describe('agenda em grade', () => {
   })
 
   it('modo travar: tocar no dia, no topo, escolhe o dia inteiro (sem conversa: trava o dia todo)', async () => {
+    // As conversas de exemplo caem nos 2 próximos dias úteis; numa segunda-feira, a sexta (último dia da semana) fica sem conversa.
+    // Sem fixar o dia, o teste quebrava às quartas, quintas e sextas (16/12/2026).
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-14T10:00:00-03:00'))
+    onTestFinished(() => { vi.useRealTimers() })
     const api = await entrar()
     const travar = vi.spyOn(api, 'travar')
     await userEvent.click(screen.getByRole('button', { name: 'Travar horários' }))

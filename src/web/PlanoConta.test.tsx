@@ -56,6 +56,31 @@ describe('seu plano', () => {
     expect(corpos(f, '/portal/plano/trocar')[0]).toEqual({ plano: 'master', ciclo: 'mensal', desligar: [], confirmar: true })
   })
 
+  // Luiz (16/12/2026): pelo Asaas a diferença é paga na hora, por Pix (aqui mesmo), boleto ou cartão; o plano muda quando cai.
+  test('subir pelo Asaas: mostra a diferença, gera o Pix aqui mesmo e só diz que mudou quando o pagamento cai', async () => {
+    let pago = false
+    const pix = { imagem: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk', copia: '00020126580014br.gov.bcb.pix' }
+    const { api } = sessaoAberta({
+      '/portal/eu': () => resp(PERFIL),
+      '/portal/conta': () => resp(contaCom(pago ? { plano: 'master', valor: 397, computadores: 4 } : {})),
+      '/portal/plano/previa': () => resp({ direcao: 'subir', valor: 397, cobra_agora: 66.67, pagar_por: 'pagina' }),
+      '/portal/plano/trocar': () => resp({ ok: true, direcao: 'subir', plano: 'master', ciclo: 'mensal', aguardando_pagamento: true, pagar: { valor: 66.67, url: 'https://www.asaas.com/i/pay_dif', pix } }),
+    })
+    render(<TemaProvider><Portal api={api} intervaloPagamento={20} /></TemaProvider>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Trocar de plano' }))
+    await userEvent.click(screen.getByRole('radio', { name: /Master/ }))
+    const caixa = await screen.findByRole('alertdialog', { name: 'Confirmar a troca de plano' })
+    expect(within(caixa).getByText(/Pix, boleto ou cartão/)).toBeInTheDocument()
+    await userEvent.click(within(caixa).getByRole('button', { name: 'Gerar o pagamento da diferença' }))
+    expect(await screen.findByRole('img', { name: 'QR Code do Pix' })).toBeInTheDocument()
+    expect(screen.getByText(pix.copia)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /boleto ou cartão/ })).toHaveAttribute('href', 'https://www.asaas.com/i/pay_dif')
+    expect(screen.getByText(/Esperando o pagamento cair/)).toBeInTheDocument()
+    expect(screen.queryByText(/você já está no Master/)).not.toBeInTheDocument()
+    pago = true
+    expect(await screen.findByText(/você já está no Master mensal/, {}, { timeout: 2000 })).toBeInTheDocument()
+  })
+
   test('descer com 2 computadores: escolhe qual desliga no dia, e só então confirma', async () => {
     const { api, f } = sessaoAberta({
       '/portal/eu': () => resp(PERFIL),

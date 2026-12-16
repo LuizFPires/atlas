@@ -32,8 +32,8 @@ function ponte(c: ContaPortal, o: Partial<PontePlanoCelular> = {}): PontePlanoCe
       return subir ? { direcao: 'subir' as const } : { direcao: 'descer' as const, muda_em: '2026-12-28T12:00:00Z' }
     }),
     desfazer: vi.fn(async () => { atual = { ...atual, plano: { ...atual.plano!, pendente: null } } }),
-    formaPagamento: vi.fn(async () => 'https://billing.stripe.com/p/x'),
-    assinar: vi.fn(async () => 'https://checkout.stripe.com/c/pay/x'),
+    formaPagamento: vi.fn(async () => 'https://www.asaas.com/i/pay_prox'),
+    assinar: vi.fn(async () => ({ url: 'https://www.asaas.com/i/pay_x' })),
     ...o,
   }
 }
@@ -62,7 +62,7 @@ test('pagamento que não passou: etiqueta vermelha e o aviso com "Pagar agora" a
   const lista = screen.getByRole('list', { name: 'Pagamentos' })
   for (const t of ['Não passou', 'Aguardando', 'Devolvido']) expect(within(lista).getByText(t)).toBeInTheDocument()
   await userEvent.click(within(aviso).getByRole('button', { name: /Pagar agora/ }))
-  await waitFor(() => expect(abrir).toHaveBeenCalledWith('https://billing.stripe.com/p/x'))
+  await waitFor(() => expect(abrir).toHaveBeenCalledWith('https://www.asaas.com/i/pay_prox'))
 })
 
 test('subir: escolhe o Master, vê quanto cobra hoje e confirma; o preço fica numa linha só', async () => {
@@ -108,7 +108,46 @@ test('teste grátis: "Assine o Atlas" com os planos, CPF e o aceite; abre o paga
   expect(botao).toBeDisabled()
   await userEvent.type(screen.getByLabelText(/CPF ou CNPJ/), '52998224725')
   await userEvent.click(screen.getByRole('checkbox', { name: /Li e aceito/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Cartão/ }))
   await userEvent.click(botao)
-  expect(p.assinar).toHaveBeenCalledWith(expect.objectContaining({ plano: 'team', ciclo: 'anual', documento: '529.982.247-25' }))
-  await waitFor(() => expect(abrir).toHaveBeenCalledWith('https://checkout.stripe.com/c/pay/x'))
+  expect(p.assinar).toHaveBeenCalledWith(expect.objectContaining({ plano: 'team', ciclo: 'anual', forma: 'cartao', documento: '529.982.247-25' }))
+  await waitFor(() => expect(abrir).toHaveBeenCalledWith('https://www.asaas.com/i/pay_x'))
+})
+
+// Luiz (16/12/2026): só Asaas. No celular, o Pix vem como copia e cola aqui mesmo; boleto e cartão abrem a página de pagamento.
+const PIX = { imagem: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk', copia: '00020126580014br.gov.bcb.pix' }
+test('teste grátis pelo Pix (o padrão): copia e cola aqui mesmo e, quando cai, mostra que assinou', async () => {
+  const c = conta({ plano: { plano: 'start', ciclo: 'mensal', valor: 0, computadores: 1, pendente: null, pode_trocar: false }, pagamentos: [] }, { teste_gratis: true, proxima_cobranca_em: null, mensalidade_ativa: false })
+  let pago = false
+  const p = ponte(c, { conta: vi.fn(async () => (pago ? conta() : c)), assinar: vi.fn(async () => ({ url: 'https://www.asaas.com/i/pay_x', pix: { ...PIX, ref: 'r', valor: 2851.2 } })) })
+  const abrir = vi.fn()
+  render(<PlanoCelular ponte={p} onVoltar={vi.fn()} abrirPagamento={abrir} intervalo={20} />)
+  expect(await screen.findByRole('button', { name: /^Pix/ })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.type(screen.getByLabelText(/CPF ou CNPJ/), '52998224725')
+  await userEvent.click(screen.getByRole('checkbox', { name: /Li e aceito/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Assinar o Team/ }))
+  expect(await screen.findByText(PIX.copia)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Copiar o código do Pix' })).toBeInTheDocument()
+  expect(abrir).not.toHaveBeenCalled()
+  pago = true
+  expect(await screen.findByRole('heading', { name: /Pronto: você assinou o Atlas/ }, { timeout: 2000 })).toBeInTheDocument()
+})
+
+test('subir pelo Asaas: paga a diferença pelo Pix copia e cola e só diz que subiu quando o pagamento cai', async () => {
+  let pago = false
+  const base = conta()
+  const p = ponte(base, {
+    conta: vi.fn(async () => (pago ? conta({ plano: { ...base.plano!, plano: 'master', valor: 397, computadores: 4 } }) : base)),
+    previa: vi.fn(async () => ({ direcao: 'subir' as const, valor: 397, cobra_agora: 66.7, pagar_por: 'pagina' as const })),
+    trocar: vi.fn(async () => ({ direcao: 'subir' as const, aguardando_pagamento: true, pagar: { valor: 66.7, url: 'https://www.asaas.com/i/pay_dif', pix: PIX } })),
+  })
+  render(<PlanoCelular ponte={p} onVoltar={vi.fn()} abrirPagamento={vi.fn()} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Trocar de plano' }))
+  await userEvent.click(screen.getByRole('radio', { name: /Master/ }))
+  expect(await screen.findByText(/Pix, boleto ou cartão/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /Subir para o Master/ }))
+  expect(await screen.findByText(PIX.copia)).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Agora você está no Master' })).not.toBeInTheDocument()
+  pago = true
+  expect(await screen.findByRole('heading', { name: 'Agora você está no Master' }, { timeout: 2000 })).toBeInTheDocument()
 })

@@ -2,6 +2,9 @@
 // O Asaas não assina o corpo: manda o token que cadastramos no cabeçalho asaas-access-token. Comparação em tempo constante.
 // Ordem igual à da Stripe: conta → token → idempotência por evento → tratamento. Falha ao tratar libera o evento e
 // devolve erro para o Asaas reenviar. Evento desconhecido responde 200 (não adianta reenviar).
+import { diferencaPaga, lerReferenciaTroca, renovacaoPaga } from './troca-plano-asaas.ts'
+import { desligarExcesso } from '../troca-plano.ts'
+import { COMPUTADORES } from '../planos.ts'
 import { iguais } from '../cripto.ts'
 import { atribuirVenda, limparCodigo } from '../representantes.ts'
 import type { Licenca } from '../tipos.ts'
@@ -160,11 +163,17 @@ export async function enviarAvisosDeCompra(d: DepsAsaas): Promise<{ enviados: nu
 
 async function pagamentoConfirmado(d: DepsAsaas, contaId: string, p: Obj): Promise<boolean> {
   const payId = str(p.id)
+  // Diferença da troca de plano (16/12/2026): referência própria, "atlas1t:".
+  const troca = payId ? lerReferenciaTroca(p.externalReference) : null
+  if (troca) return diferencaPaga(d, contaId, troca, { id: payId as string, customer: str(p.customer), valor: dinheiro(p.value) })
   const ref = lerReferencia(p.externalReference)
   // Só cobrança que NÓS criamos, com o valor cheio desta compra. Qualquer outra: ignora (fail-closed).
-  if (!payId || !ref || dinheiro(p.value) < valorMinimoDaCobranca(ref)) return false
+  if (!payId || !ref) return false
   const agora = d.agora()
   let lic = await licencaDaCobranca(d, contaId, p)
+  // A assinatura pode ter trocado de plano depois da compra (16/12/2026): a renovação vale pelo plano de agora ou pelo da descida
+  // marcada, nunca pelo da referência antiga (senão a renovação mais barata depois de descer seria ignorada).
+  if (dinheiro(p.value) < (lic && ref.parcelas <= 1 ? await minimoDaRenovacao(d, lic) : valorMinimoDaCobranca(ref))) return false
   if (!lic) {
     // 1ª cobrança: a compra precisa ter começado no nosso site (sessão registrada nesta conta, com o e-mail de quem compra).
     const sessao = await d.store.sessaoPorId(String(p.externalReference))
@@ -187,9 +196,17 @@ async function pagamentoConfirmado(d: DepsAsaas, contaId: string, p: Obj): Promi
   // Cobranças seguintes (próximo mês, próximo ano ou próxima parcela).
   const prev = await gravar(d, contaId, lic.id, p, agora)
   if (prev === 'estornado' || lic.status === 'cancelada') return true
+  // Descida de plano marcada: vale quando a cobrança do período novo é paga.
+  await renovacaoPaga(d, lic, str(p.dueDate), (l, limite, escolhidos) => desligarExcesso(d, l, limite, escolhidos), (pl) => COMPUTADORES[pl])
   lic = (await d.store.licencaPorId(lic.id)) ?? lic
   await sairDoAtraso(d, lic)
   return true
+}
+
+async function minimoDaRenovacao(d: DepsAsaas, l: Licenca): Promise<number> {
+  const atual = await d.store.planoDaLicenca(l.id)
+  const pend = await d.store.trocaPlanoPendente(l.id)
+  return Math.min(valorDoPlano(atual.plano, atual.ciclo), pend ? valorDoPlano(pend.plano, pend.ciclo) : Infinity)
 }
 
 /** Grava a cobrança paga (idempotente por id da cobrança) e a taxa do Asaas (valor − líquido). Estorno nunca é desfeito. */

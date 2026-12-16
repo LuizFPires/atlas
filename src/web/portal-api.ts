@@ -49,8 +49,11 @@ export interface PlanoDaConta {
 /** M81: o que acontece se trocar (subir cobra a diferença agora; descer muda no fim do ciclo). */
 export type PreviaTroca =
   | { direcao: 'igual'; valor: number }
-  | { direcao: 'subir'; valor: number; cobra_agora: number | null }
+  | { direcao: 'subir'; valor: number; cobra_agora: number | null; /** Asaas (16/12/2026): a diferença é paga numa cobrança à parte (Pix aqui, boleto ou cartão). */ pagar_por?: 'pagina' }
   | { direcao: 'descer'; valor: number; muda_em: string; desligar_quantos: number }
+
+/** Resultado da troca. Asaas (16/12/2026): subir pode ficar esperando a diferença ser paga (pagar). */
+export interface ResultadoTroca { direcao: 'subir' | 'descer' | 'igual'; muda_em?: string; aguardando_pagamento?: boolean; pagar?: { valor: number; url: string | null; pix?: { imagem: string; copia: string } } }
 
 export interface PortalApi {
   /** Já existe uma sessão aberta nesta aba? */
@@ -74,7 +77,7 @@ export interface PortalApi {
   desativarComputador(codigo: string, computador?: string): Promise<Resp<{ enviado_para: string; proxima_troca_em: string | null }>>
   /** M81: trocar de plano (prévia, troca confirmada e desfazer a descida marcada). */
   previaPlano?(plano: NomePlano, ciclo: Ciclo): Promise<Resp<PreviaTroca>>
-  trocarPlano?(plano: NomePlano, ciclo: Ciclo, desligar: string[]): Promise<Resp<{ direcao: 'subir' | 'descer' | 'igual'; muda_em?: string }>>
+  trocarPlano?(plano: NomePlano, ciclo: Ciclo, desligar: string[]): Promise<Resp<ResultadoTroca>>
   desfazerTrocaPlano?(): Promise<Resp>
   /** Arrependimento (7 dias, CDC art. 49): devolve tudo e encerra a licença. */
   cancelarCompra(emailConfirmacao?: string): Promise<Resp<{ estornados: number }>>
@@ -253,7 +256,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     desativarComputador: (codigo, computador) => servidor<{ enviado_para: string; proxima_troca_em: string | null }>('/portal/trocar/desativar', { codigo: codigo.replace(/\s+/g, ''), ...(computador ? { computador } : {}) }),
     guardarCidade: (cidade, uf, pais) => servidor<object>('/portal/cidade', { cidade, uf, pais }),
     previaPlano: (plano, ciclo) => servidor<PreviaTroca>('/portal/plano/previa', { plano, ciclo }),
-    trocarPlano: (plano, ciclo, desligar) => servidor<{ direcao: 'subir' | 'descer' | 'igual'; muda_em?: string }>('/portal/plano/trocar', { plano, ciclo, desligar, confirmar: true }),
+    trocarPlano: (plano, ciclo, desligar) => servidor<ResultadoTroca>('/portal/plano/trocar', { plano, ciclo, desligar, confirmar: true }),
     desfazerTrocaPlano: () => servidor('/portal/plano/desfazer'),
     reenviarAcesso: () => servidor<{ enviado_para: string }>('/portal/reenviar-acesso'),
     async obras() {

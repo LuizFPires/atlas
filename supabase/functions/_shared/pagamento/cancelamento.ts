@@ -1,7 +1,8 @@
 // Item 4 — cancelar compra (arrependimento de 7 dias, CDC art. 49) e cancelar mensalidade (sem fidelidade).
-// Quem chama é o portal já autenticado (credencial de serviço na borda HTTP). O estorno sai da conta Stripe DO CLIENTE.
+// Quem chama é o portal já autenticado (credencial de serviço na borda HTTP). O estorno sai da conta de pagamento da licença (Stripe ou Asaas).
 import { ErroRegra, type Licenca } from '../tipos.ts'
 import { type DepsPagamento, PRAZO_ARREPENDIMENTO_MS } from './config.ts'
+import { cobrancaDaLicenca } from './gateway-da-licenca.ts'
 
 async function licencaDoEmail(d: DepsPagamento, email: string): Promise<Licenca> {
   const cli = await d.store.clientePorEmail(email.trim().toLowerCase())
@@ -10,13 +11,9 @@ async function licencaDoEmail(d: DepsPagamento, email: string): Promise<Licenca>
   return lic
 }
 
-async function apiDaLicenca(d: DepsPagamento, lic: Licenca) {
-  const conta = lic.conta_gateway_id ? await d.store.contaGateway(lic.conta_gateway_id) : null
-  if (!conta) throw new ErroRegra('gateway_nao_configurado', 'O cancelamento está indisponível agora por um ajuste do nosso lado. Nada mudou na sua assinatura. Tente de novo mais tarde ou use a Ajuda do Atlas.', 503)
-  const sk = await d.segredos.chaveSecreta(conta.segredo_ref)
-  if (!sk) throw new ErroRegra('gateway_nao_configurado', 'O cancelamento está indisponível agora por um ajuste do nosso lado. Nada mudou na sua assinatura. Tente de novo mais tarde ou use a Ajuda do Atlas.', 503)
-  return d.stripe(sk)
-}
+const FECHADO = 'O cancelamento está indisponível agora por um ajuste do nosso lado. Nada mudou na sua assinatura. Tente de novo mais tarde ou use a Ajuda do Atlas.'
+// Stripe ou Asaas: quem decide é a conta de pagamento da licença (gateway-da-licenca.ts, 16/12/2026).
+const apiDaLicenca = (d: DepsPagamento, lic: Licenca) => cobrancaDaLicenca(d, lic, FECHADO)
 
 /** Arrependimento: dentro de 7 dias da compra, devolve tudo e encerra a licença. */
 export async function cancelarCompra(d: DepsPagamento, email: string) {
