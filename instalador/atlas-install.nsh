@@ -6,12 +6,9 @@
   CreateDirectory "$PROFILE\Atlas"
   CreateDirectory "$PROFILE\Atlas\Obras"
 
-  ; 2) Node e Claude Code: bootstrap em PowerShell + executarPlano (refazivel sem estragar nada)
-  DetailPrint "Preparando o seu computador..."
-  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\instalador\instalar.ps1"'
-  Pop $0
-  StrCmp $0 "0" +2 0
-    MessageBox MB_ICONINFORMATION "Falta pouco: o Atlas termina de preparar o seu computador quando abrir (você acompanha cada passo na tela). Clique em OK." /SD IDOK
+  ; 2) Node, Git, GitHub e Claude Code: NAO sao instalados aqui. Joao (16/12/2026) ficou ~30 min parado em "Installing, please
+  ; wait..." porque o winget/npm rodavam escondidos, sem prazo. O Atlas prepara tudo ao abrir, passo a passo na tela e sem senha
+  ; de administrador (app/adaptadores/preparar-windows.cjs).
 
   ; 3) Atalho na Área de Trabalho, chamado só "Atlas" (pedido do Luiz, 24/11/2026), SEM flag. O nome antigo sai ao instalar e ao atualizar.
   Delete "$DESKTOP\Atlas · minhas obras.lnk"
