@@ -51,6 +51,7 @@ export function criarCanalRemotoApi(ponte: Pick<PonteDesktop, 'cofre' | 'hashCom
     async momento(obraId, m) { await postar('/celular/momento', { obra_id: obraId, momento: m }) },
     async atividade(obraId, linhas) { const r = await postar('/celular/atividade', { obra_id: obraId, linhas }); return { assistindo: r?.assistindo === true } },
     async notebook(n) { await postar('/celular/momento', { obra_id: ID_NOTEBOOK, momento: n }) },
+    async prototipo(obraId, nome, documento) { await postar('/celular/prototipo', { obra_id: obraId, nome, documento }) },
     async teste(obraId, resumo) { await postar('/celular/teste', { obra_id: obraId, teste: resumo }) },
   }
 }

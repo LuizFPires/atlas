@@ -68,6 +68,8 @@ export interface CanalRemoto {
   responder(id: string, estado: 'feito' | 'erro', mensagem: string): Promise<void>
   /** Publica o projeto; `documento` = as telas navegáveis protegidas (só quando mudaram). */
   projeto(obraId: string, p: ProjetoRemoto, documento?: string): Promise<void>
+  /** O protótipo navegável da obra (já protegido), para o dono abrir no celular a qualquer hora (16/12/2026). */
+  prototipo?(obraId: string, nome: string, documento: string): Promise<void>
   /** Baixa (e apaga do servidor) uma foto de referência que o celular mandou. Devolve o data URL. */
   referencia(id: string): Promise<string>
   /** Baixa (e apaga do servidor) um arquivo TRANCADO que o celular mandou numa parada (04/12/2026). Só este notebook abre. */
@@ -1019,6 +1021,35 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     }
   }
 
+  // O protótipo de cada obra no celular do dono (Luiz, 16/12/2026): sobe quando as telas mudam e renova a cada 7 dias
+  // (no servidor ele vale 60). Fica num lugar próprio: o "projeto" do celular não muda.
+  const ultimoPrototipo = new Map<string, { chave: string; em: number }>()
+  async function publicarPrototipos() {
+    const subir = canal.prototipo
+    if (!subir) return
+    const ligadas = memoria.ler()
+    const porPasta = new Map(Object.entries(ligadas).map(([id, o]) => [o.pasta, id]))
+    const pastas = await p.obras.listar().catch(() => [] as string[])
+    for (const o of Object.values(ligadas)) if (!pastas.includes(o.pasta)) pastas.push(o.pasta)
+    for (const pasta of pastas.slice(0, 40)) {
+      const id = porPasta.get(pasta) ?? pasta
+      if (!/^[\w.-]{1,64}$/.test(id)) continue
+      try {
+        const est = await p.prototipo.estado(pasta)
+        const versao = est.versoes.find((v) => v.numero === est.atual) ?? est.versoes[est.versoes.length - 1]
+        if (!versao || !versao.telas.length) continue
+        const doc = montarNavegavel(versao.telas, versao.telas[0].id)
+        if (!doc || doc.length > MAX_DOC_CELULAR) continue
+        const chave = `${versao.numero}:${doc.length}`
+        const u = ultimoPrototipo.get(id)
+        if (u && u.chave === chave && Date.now() - u.em < RENOVAR_PROTOTIPO_MS) continue
+        const nome = (p.obras.situacao ? (await p.obras.situacao(pasta).catch(() => null))?.nome : undefined) || ligadas[id]?.nome || pasta.replace(/-/g, ' ')
+        await subir(id, nome.slice(0, 60), doc)
+        ultimoPrototipo.set(id, { chave, em: Date.now() })
+      } catch { /* obra sem protótipo, ou servidor fora: tenta na próxima */ }
+    }
+  }
+
   async function trabalhar() {
     while (fila.length) {
       atual = fila.shift()!
@@ -1160,6 +1191,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     publicarStatus,
     publicarAtividade,
     publicarTestes,
+    publicarPrototipos,
     publicarNotebook,
     /** Ao abrir: as obras que andavam antes de uma atualização pedida pelo celular continuam sozinhas. */
     async religarDepoisDeAtualizar() {
@@ -1202,6 +1234,9 @@ export const BATIDA_MS = 20_000
 export const BATIDA_RAPIDA_MS = 5_000
 export const STATUS_MS = 30_000
 export const TESTES_MS = 15_000
+export const PROTOTIPOS_MS = 60_000
+/** De quanto em quanto tempo o protótipo de uma obra parada sobe de novo (no servidor ele vale 60 dias). */
+export const RENOVAR_PROTOTIPO_MS = 7 * 24 * 60 * 60_000
 export const ATIVIDADE_MS = 3_000
 export const ATIVIDADE_SEM_OLHAR_MS = 10_000
 export function ligarCelularRemoto(ex: ReturnType<typeof criarExecutorRemoto>): () => void {
@@ -1211,11 +1246,13 @@ export function ligarCelularRemoto(ex: ReturnType<typeof criarExecutorRemoto>): 
   const status = () => { void ex.publicarStatus().catch(() => {}) }
   const testes = () => { void ex.publicarTestes().catch(() => {}) }
   const atividade = () => { void ex.publicarAtividade().catch(() => {}) }
-  bater(); status(); testes()
+  const prototipos = () => { void ex.publicarPrototipos().catch(() => {}) }
+  bater(); status(); testes(); prototipos()
   // Batida a cada 20 s; a cada 5 s enquanto alguém entrevista um agente pelo celular.
   const t = setInterval(() => { if (Date.now() - ultima >= (ex.rapido() ? BATIDA_RAPIDA_MS : BATIDA_MS) - 500) bater() }, BATIDA_RAPIDA_MS)
   const s = setInterval(status, STATUS_MS)
   const q = setInterval(testes, TESTES_MS)
   const a = setInterval(atividade, ATIVIDADE_MS)
-  return () => { clearInterval(t); clearInterval(s); clearInterval(q); clearInterval(a) }
+  const pr = setInterval(prototipos, PROTOTIPOS_MS)
+  return () => { clearInterval(t); clearInterval(s); clearInterval(q); clearInterval(a); clearInterval(pr) }
 }

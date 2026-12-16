@@ -5,7 +5,7 @@
 // ficam só até o notebook baixar.
 import { clienteLogado, type DepsPortal } from './portal.ts'
 import { limparTexto } from './status-obras.ts'
-import { type ArmazemPrototipos, guardarTelasDoProjeto } from './prototipo-link.ts'
+import { type ArmazemPrototipos, guardarTelasDoProjeto, VALIDADE_PROTOTIPO_DA_OBRA_MS } from './prototipo-link.ts'
 import { ErroRegra, type Deps } from './tipos.ts'
 import { motivoDaLicenca, verificar } from './verificar.ts'
 
@@ -71,8 +71,12 @@ export interface CanalCelular {
   /** Luiz, 11/12/2026: a atividade ao vivo da obra (as últimas ações). Devolve até quando alguém está olhando no celular. */
   salvarAtividade?(licencaId: string, a: AtividadeCelular): Promise<Date | null>
   assistir?(licencaId: string, obraId: string, ate: Date): Promise<void>
+  /** Luiz, 16/12/2026: o protótipo da obra para o dono abrir no celular a qualquer hora (um por obra; o novo troca o antigo). */
+  salvarPrototipo?(licencaId: string, p: PrototipoDaObra): Promise<void>
+  prototipos?(licencaId: string): Promise<PrototipoDaObra[]>
   atividades?(licencaId: string): Promise<AtividadeCelular[]>
 }
+export interface PrototipoDaObra { obra_id: string; token: string; atualizado_em: Date }
 export interface LinhaAtividade { t: string; ic: string; txt: string; arq?: string }
 export interface AtividadeCelular { obra_id: string; linhas: LinhaAtividade[]; em: Date }
 export const ICONES_ATIVIDADE = ['escrever', 'ler', 'procurar', 'testar', 'guardar', 'enviar', 'equipe', 'organizar', 'publicar', 'trabalhar'] as const
@@ -325,6 +329,7 @@ export async function estadoDoCelular(d: DepsPortal, canal: CanalCelular | undef
   if (canal.assistir && typeof assistindo === 'string' && OBRA_RE.test(assistindo)) await canal.assistir(lic.id, assistindo, new Date(d.agora().getTime() + ASSISTINDO_MS)).catch(() => {})
   const recentes = canal.atividades ? (await canal.atividades(lic.id).catch(() => [])).filter((a) => d.agora().getTime() - a.em.getTime() <= 10 * 60_000) : []
   const [s, projetos, pedidos, testes, momentos] = await Promise.all([canal.ultimoSinal(lic.id), canal.projetos(lic.id), canal.pedidosRecentes(lic.id, 30), canal.testes(lic.id), canal.momentos(lic.id)])
+  const prototipos = canal.prototipos ? await canal.prototipos(lic.id).catch(() => []) : []
   const ligado = !!s && d.agora().getTime() - s.visto_em.getTime() <= LIGADO_MS
   return {
     licenca_id: lic.id,
@@ -334,6 +339,7 @@ export async function estadoDoCelular(d: DepsPortal, canal: CanalCelular | undef
     momentos: momentos.map((m) => ({ ...m.dados, obra_id: m.obra_id, atualizado_em: m.atualizado_em.toISOString() })),
     testes: testes.map((t) => ({ ...t.dados, obra_id: t.obra_id, atualizado_em: t.atualizado_em.toISOString() })),
     atividades: recentes.map((a) => ({ obra_id: a.obra_id, linhas: a.linhas, em: a.em.toISOString() })),
+    prototipos: prototipos.map((p) => ({ obra_id: p.obra_id, token: p.token, atualizado_em: p.atualizado_em.toISOString() })),
   }
 }
 
@@ -474,6 +480,17 @@ export async function publicarProjeto(d: Deps, canal: CanalCelular | undefined, 
   }
   await canal.salvarProjeto(lic, { ...base, telas_token, atualizado_em: d.agora() })
   return { ok: true, telas_token }
+}
+
+/** Luiz, 16/12/2026: o notebook publica o protótipo da obra para o dono abrir no celular a qualquer hora (em construção ou pronta). */
+export async function publicarPrototipoDaObra(d: Deps, canal: CanalCelular | undefined, armazem: ArmazemPrototipos | undefined, a: Auth & { obra_id: unknown; nome: unknown; documento: unknown }) {
+  if (!canal?.salvarPrototipo) throw indisponivel()
+  const lic = await licencaDoComputador(d, a)
+  if (typeof a.obra_id !== 'string' || !OBRA_RE.test(a.obra_id)) throw invalido()
+  if (!(await d.store.tentarEvento(`celular-prototipo:${lic}`, 60, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
+  const token = await guardarTelasDoProjeto(d, armazem, limparTexto(a.nome, 60) || 'Protótipo', a.documento, VALIDADE_PROTOTIPO_DA_OBRA_MS)
+  await canal.salvarPrototipo(lic, { obra_id: a.obra_id, token, atualizado_em: d.agora() })
+  return { ok: true }
 }
 
 /** Testar a ideia: o notebook publica o resumo dos testes de uma obra (substitui o anterior). */

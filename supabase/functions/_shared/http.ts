@@ -12,7 +12,7 @@ import { atualizarStatusDaNuvem, obrasDoPortal, publicarStatusObras } from './st
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, enviarAviso, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, tarefaDaNuvem, guardarNoArDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, publicarPrototipoDaObra, tarefaDaNuvem, guardarNoArDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -379,7 +379,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
             }
           }
           const nuvem = lugares.map((l) => { const { sumiu: _s, repo: _r, ...resto } = l as typeof l & { sumiu?: boolean; repo?: string }; void _s; void _r; return resto })
-          return json({ computador: e.computador, projetos: e.projetos, pedidos: e.pedidos, momentos: e.momentos, testes: e.testes, atividades: e.atividades, ...(nuvem.length ? { nuvem } : {}) })
+          return json({ computador: e.computador, projetos: e.projetos, pedidos: e.pedidos, momentos: e.momentos, testes: e.testes, atividades: e.atividades, prototipos: e.prototipos, ...(nuvem.length ? { nuvem } : {}) })
         }
         case '/portal/celular/pedido': {
           const r = await pedirPeloCelular(ctx.portal, ctx.celular, jwt, b as Record<string, unknown>)
@@ -661,6 +661,10 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       case '/celular/projeto': {
         const o = b as Record<string, unknown>
         return json(await publicarProjeto(ctx.deps, ctx.celular, ctx.prototipos, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, obra_id: o.obra_id, projeto: o.projeto, documento: o.documento }))
+      }
+      case '/celular/prototipo': {
+        const o = b as Record<string, unknown>
+        return json(await publicarPrototipoDaObra(ctx.deps, ctx.celular, ctx.prototipos, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, obra_id: o.obra_id, nome: o.nome, documento: o.documento }))
       }
       case '/celular/momento': {
         const o = b as Record<string, unknown>
