@@ -167,10 +167,11 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
     // M65: o Atlas não constrói outro Atlas — a ideia não vira obra.
     if (c.politica?.bloqueia) { setSinaisPolitica(c.politica.sinais); setEtapa('politica'); return }
     setConf(c); setCorrecoes({}); setCorrigindo(null); setVerTexto(false)
-    setRespostas(c.faltam.map(() => '')); setDecididas(c.faltam.map(() => false)); setEscolhas(c.faltam.map(() => [])); setPergunta(-1); setVender(undefined)
+    // Protótipo "decisões mais claras" (Luiz, 16/12/2026): "Para quem é" é a última pergunta, já marcada com o que a pessoa contou.
+    setRespostas(c.faltam.map(() => '')); setDecididas(c.faltam.map(() => false)); setEscolhas(c.faltam.map(() => [])); setPergunta(c.faltam.length > 0 ? -1 : 0); setVender(c.venda ? c.venda.paraVender : undefined)
     setPasso(2)
     await new Promise((ok) => setTimeout(ok, 350))
-    setEtapa(c.faltam.length > 0 ? 'perguntas' : 'entendeu')
+    setEtapa(c.faltam.length > 0 || c.venda ? 'perguntas' : 'entendeu')
   }
 
   // Falando: ao tocar de novo no microfone, o Atlas espera o fim da escrita (por trás) e já segue para entender.
@@ -234,9 +235,10 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   const respondida = (i: number) => respondidaR(resp(i))
   const respostaDe = (f: Faltou, i: number) => respostaR(f, resp(i))
   const decidirResto = () => { setDecididas((a) => a.map((x, i) => x || !respondida(i))); setEtapa('entendeu') }
+  const nomeVenda = (v: boolean | undefined) => (v ? 'Para vender a outras empresas' : 'Só para a minha empresa')
 
   if (etapa === 'perguntas' && conf) {
-    const total = conf.faltam.length
+    const total = conf.faltam.length + (conf.venda ? 1 : 0)
     if (pergunta < 0) {
       const partesOk = TOPICOS.filter((t) => conf.cobertos.some((x) => x.id === t.id))
       return (
@@ -247,6 +249,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
             <p className="at-ideia__perg-sub">Você contou a ideia. Agora o Atlas pergunta só o que ainda não sabe e que faria a obra sair diferente. Toda pergunta tem uma resposta recomendada.</p>
             <ul className="at-ideia__vem" aria-label="Os assuntos das perguntas">
               {conf.faltam.map((f) => <li key={f.pergunta}><span className="at-ideia__vem-ico" aria-hidden="true"><Icone nome="check" tamanho={15} /></span><b>{nomeDoAssunto(f)}</b></li>)}
+              {conf.venda && <li><span className="at-ideia__vem-ico" aria-hidden="true"><Icone nome="check" tamanho={15} /></span><b>Para quem é</b></li>}
             </ul>
             {partesOk.length > 0 && (
               <div className="at-ideia__ja">
@@ -263,6 +266,36 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
       )
     }
     const i = Math.min(pergunta, total - 1)
+    if (conf.venda && i === conf.faltam.length) {
+      const v = conf.venda
+      const opcoes = [
+        { vende: false, titulo: 'Só para a minha empresa', detalhe: 'Você e a sua equipe usam. Fica mais simples e fica pronto antes.' },
+        { vende: true, titulo: 'Para vender a outras empresas', detalhe: 'Outras empresas assinam e pagam. Já nasce com cadastro, cobrança e o seu painel de dono. Leva mais tempo.' },
+      ]
+      return (
+        <div className="at-ideia at-ideia--faltou at-ideia--perguntas">
+          <section className="at-ideia__perg" aria-label="Para quem é o sistema">
+            <div className="at-ideia__prog"><span className="at-ideia__trilho" aria-hidden="true"><i style={{ width: '100%' }} /></span><span className="at-ideia__rotulo">{total} DE {total}{total > 1 ? ' · ÚLTIMA' : ''}</span></div>
+            <span className="at-ideia__rotulo at-ideia__rotulo--lime">PARA QUEM É O SISTEMA</span>
+            <h1>Quem vai usar este sistema?</h1>
+            <p className="at-ideia__perg-porque"><b>Por que perguntamos:</b> <span>um sistema para vender a outras empresas já nasce com cadastro de clientes, cobrança e painel do dono. Só para a sua empresa, ele fica mais simples e fica pronto antes.</span></p>
+            <div className="at-ideia__ops at-ideia__ops--grandes" role="group" aria-label="Respostas prontas">
+              {opcoes.map((o) => (
+                <button key={o.titulo} type="button" className="at-ideia__op" aria-pressed={vender === o.vende} onClick={() => setVender(o.vende)}>
+                  <span className="at-ideia__op-bola" aria-hidden="true" />
+                  <span><b>{o.titulo}{o.vende === v.paraVender && <em className="at-ideia__rec">PELO QUE VOCÊ CONTOU</em>}</b><small>{o.vende === v.paraVender && v.motivo ? v.motivo : o.detalhe}</small></span>
+                </button>
+              ))}
+            </div>
+            <span className="at-ideia__dica">Dá para mudar depois. Se um sistema da sua empresa virar venda, o Atlas faz uma obra de adaptação.</span>
+            <div className="at-ideia__perg-nav">
+              <Botao variante="secundario" onClick={() => (i === 0 ? (setEscrevendo(false), setEtapa('contar')) : setPergunta(i - 1))}>← Voltar</Botao>
+              <Botao onClick={() => setEtapa('entendeu')} disabled={vender === undefined}>Ver as minhas decisões →</Botao>
+            </div>
+          </section>
+        </div>
+      )
+    }
     const f = conf.faltam[i]
     const marcadas = escolhas[i] ?? []
     const marcar = (k: number) => setEscolhas((a) => a.map((x, j) => (j !== i ? x : f.varias ? (x.includes(k) ? x.filter((y) => y !== k) : [...x, k].sort((p, q) => p - q)) : x.includes(k) ? [] : [k])))
@@ -327,7 +360,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
           <div>
             <span className="at-ideia__rotulo">NOVA OBRA · 1 · A IDEIA · O QUE O ATLAS ENTENDEU</span>
             <h1>Entendi assim. Está certo?</h1>
-            <span className="at-ideia__sub">Corrija o que estiver errado. Nada é construído sem você aprovar.</span>
+            <span className="at-ideia__sub">Confira e toque em “Mudar” no que estiver errado. Nada é construído sem você aprovar.</span>
             {conf.faltam.length === 0 && <span className="at-ideia__sub at-ideia__sub--ok">Nenhuma pergunta: você já contou o que o Atlas precisava.</span>}
           </div>
           <div className="at-ideia__topo-acoes">
@@ -348,6 +381,28 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
             <div><span className="at-ideia__rotulo at-ideia__rotulo--lime">EM UMA FRASE</span><b>{conf.frase || conf.titulo}</b></div>
           </div>
         )}
+        {(conf.faltam.length > 0 || conf.venda) && (
+          <section className="at-ideia__decisoes" aria-label="Suas decisões">
+            <div className="at-ideia__secao-topo"><span className="at-ideia__rotulo">SUAS DECISÕES</span><span className="at-ideia__secao-dica">O protótipo já nasce assim. A equipe não pergunta de novo.</span></div>
+            <ul className="at-ideia__dec-grade" aria-label="Suas decisões">
+              {conf.venda && (
+                <li aria-label="Para quem é" className="at-ideia__dec">
+                  <span className="at-ideia__dec-cab"><span className="at-ideia__dec-ico" aria-hidden="true"><Icone nome="check" tamanho={15} /></span><span className="at-ideia__rotulo">PARA QUEM É</span></span>
+                  <b className="at-ideia__dec-resp">{nomeVenda(vender)}</b>
+                  <span className="at-ideia__dec-pe"><span>{vender === conf.venda.paraVender ? 'Pelo que você contou' : 'Você decidiu'}</span><button type="button" className="at-ideia__link at-ideia__link--lime" onClick={() => { setPergunta(conf.faltam.length); setEtapa('perguntas') }}>Mudar</button></span>
+                </li>
+              )}
+              {conf.faltam.map((f, i) => (
+                <li key={f.pergunta} aria-label={nomeDoAssunto(f)} className="at-ideia__dec">
+                  <span className="at-ideia__dec-cab"><span className="at-ideia__dec-ico" aria-hidden="true"><Icone nome="check" tamanho={15} /></span><span className="at-ideia__rotulo">{nomeDoAssunto(f).toLocaleUpperCase('pt-BR')}</span></span>
+                  <b className="at-ideia__dec-resp">{decididas[i] ? (recomendadaDe(f) || 'O jeito mais simples') : respostaDe(f, i) || 'Falta responder'}</b>
+                  <span className="at-ideia__dec-pe"><span>{decididas[i] ? 'O Atlas decide' : 'Você decidiu'}</span><button type="button" className="at-ideia__link at-ideia__link--lime" onClick={() => { setPergunta(i); setEtapa('perguntas') }}>Mudar</button></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {partes.length > 0 && <span className="at-ideia__rotulo at-ideia__rotulo--secao">O QUE O ATLAS ENTENDEU DA SUA FALA</span>}
         {partes.length > 0 && (
           <div className="at-ideia__partes">
             {partes.map(({ id, c }) => {
@@ -376,47 +431,15 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
             })}
           </div>
         )}
-        {(conf.faltam.length > 0 || conf.venda) && (
-          <div className="at-ideia__pendentes">
-            {conf.faltam.length > 0 && (
-              <section className="at-ideia__faltou at-ideia__faltou--ok at-ideia__decisoes" aria-label="Suas decisões">
-                <span className="at-ideia__rotulo">SUAS DECISÕES</span>
-                <ul aria-label="Suas decisões">
-                  {conf.faltam.map((f, i) => (
-                    <li key={f.pergunta}>
-                      <span className="at-ideia__dec-tema">{nomeDoAssunto(f)}</span>
-                      <span className="at-ideia__dec-resp">{decididas[i] ? (recomendadaDe(f) || 'O jeito mais simples') : respostaDe(f, i) || 'Falta responder'}</span>
-                      <em className={`at-ideia__tag${decididas[i] ? '' : ' at-ideia__tag--voce'}`}>{decididas[i] ? 'O ATLAS DECIDE' : 'VOCÊ DECIDIU'}</em>
-                      <button type="button" className="at-ideia__link" onClick={() => { setPergunta(i); setEtapa('perguntas') }}>Mudar</button>
-                    </li>
-                  ))}
-                </ul>
-                <span className="at-ideia__dica">A equipe de IA não vai perguntar isso de novo, e o protótipo já nasce desse jeito.</span>
-              </section>
-            )}
-            {conf.venda && (
-              <section className={`at-ideia__faltou${vender !== undefined ? ' at-ideia__faltou--ok' : ''}`} aria-label="Para quem é o sistema">
-                <span className="at-ideia__rotulo">PARA QUEM É O SISTEMA</span>
-                <b>{conf.venda.paraVender ? 'Pelo que você contou, é para vender a outras empresas. Certo?' : 'Pelo que você contou, é para usar na sua empresa. Certo?'}</b>
-                {conf.venda.motivo && <p className="at-ideia__porque">{conf.venda.motivo}</p>}
-                <div className="at-ideia__parte-acoes">
-                  {[conf.venda.paraVender, !conf.venda.paraVender].map((v, k) => (
-                    <button key={k} type="button" aria-pressed={vender === v} className={`at-ideia__escolha${vender === v ? ' at-ideia__escolha--on' : ''}`} onClick={() => setVender(v)}>
-                      {k === 0 ? (v ? 'Sim, é para vender' : 'Sim, é só para a minha empresa') : (v ? 'Não, é para vender' : 'Não, é só para a minha empresa')}
-                    </button>
-                  ))}
-                </div>
-                {vender && <ul className="at-ideia__venda">{ITENS_VENDA.map((t) => <li key={t}>✓ {t}</li>)}</ul>}
-                <span className="at-ideia__dica">Dá para mudar depois. Se um sistema de uso interno virar venda, o Atlas faz uma obra de adaptação (leva mais tempo).</span>
-              </section>
-            )}
-          </div>
-        )}
         {erro && <p className="at-ideia__erro" role="alert">{erro}</p>}
-        <div className="at-ideia__fim">
+        <div className="at-ideia__fim at-ideia__fim--fixo">
           <Botao variante="secundario" onClick={() => { setEscrevendo(false); setEtapa('contar') }}>← Contar mais</Botao>
-          <span className="at-ideia__dica">{pendencias.length ? `Para seguir, ${pendencias.join(' e ')}.` : ''}</span>
-          <Botao onClick={seguir} disabled={pendencias.length > 0}>Está certo, seguir para o visual →</Botao>
+          <span className="at-ideia__fim-dir">
+            {pendencias.length
+              ? <button type="button" className="at-ideia__link at-ideia__link--lime" onClick={() => { setPergunta(conf.faltam.findIndex((_, i) => !respondida(i))); setEtapa('perguntas') }}>Falta responder: abrir a pergunta</button>
+              : <span className="at-ideia__fim-ok"><i aria-hidden="true" />Tudo respondido</span>}
+            <Botao onClick={seguir} disabled={pendencias.length > 0}>Está certo, criar o visual →</Botao>
+          </span>
         </div>
       </div>
     )

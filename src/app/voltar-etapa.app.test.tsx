@@ -23,7 +23,7 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
   // Perguntas que mudam a construção (14/12/2026): aqui a pessoa pula e o Atlas decide tudo.
   await user.click(await screen.findByRole('button', { name: 'Pular: o Atlas decide tudo' }))
-  await user.click(screen.getByRole('button', { name: 'Está certo, seguir para o visual →' }))
+  await user.click(screen.getByRole('button', { name: 'Está certo, criar o visual →' }))
   expect(await screen.findByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeInTheDocument()
   expect(obras.criadas).toHaveLength(1)
   // Luiz (29/11/2026): sem botão Voltar nas telas; volta-se pela faixa das etapas no topo, com o que já tinha contado.
@@ -33,7 +33,7 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   expect((await screen.findByRole('textbox', { name: 'O que você contou' }) as HTMLTextAreaElement).value.startsWith(RELATO)).toBe(true)
   await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
   await user.click(await screen.findByRole('button', { name: 'Pular: o Atlas decide tudo' }))
-  await user.click(screen.getByRole('button', { name: 'Está certo, seguir para o visual →' }))
+  await user.click(screen.getByRole('button', { name: 'Está certo, criar o visual →' }))
   expect(await screen.findByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeInTheDocument()
   expect(obras.criadas).toHaveLength(1)
   // Escolhe o estilo: vai para o nome (as telas são pintadas em segundo plano). Do nome, Voltar volta para o estilo.

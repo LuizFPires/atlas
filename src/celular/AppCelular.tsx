@@ -350,10 +350,15 @@ function PerguntasCelular({ perguntas, onVoltar, onMandar }: { perguntas: Faltou
           <p className="cel-texto">A equipe de IA não vai perguntar isso de novo, e as telas já nascem desse jeito.</p>
           <ul className="cel-perg-dec" aria-label="Suas decisões">
             {perguntas.map((f, k) => (
-              <li key={f.pergunta}>
-                <span className="cel-rotulo">{nomeDoAssunto(f)}</span>
-                <span>{resp[k].decidiu ? (recomendadaDe(f) || 'O jeito mais simples') : respostaDe(f, resp[k])}</span>
-                <span className="cel-perg-dec__pe"><em className={resp[k].decidiu ? '' : 'cel-perg-dec__voce'}>{resp[k].decidiu ? 'O ATLAS DECIDE' : 'VOCÊ DECIDIU'}</em><button type="button" className="cel-link" onClick={() => setI(k)}>Mudar</button></span>
+              <li key={f.pergunta} aria-label={nomeDoAssunto(f)}>
+                {/* Protótipo "decisões mais claras" (Luiz, 16/12/2026): o assunto pequeno, a resposta grande, quem decidiu e "Mudar". */}
+                <span className="cel-bolinha cel-bolinha--lima cel-perg-dec__ico" aria-hidden="true"><Icone nome="check" /></span>
+                <span className="cel-perg-dec__txt">
+                  <span className="cel-rotulo">{nomeDoAssunto(f)}</span>
+                  <b>{resp[k].decidiu ? (recomendadaDe(f) || 'O jeito mais simples') : respostaDe(f, resp[k])}</b>
+                  <small>{resp[k].decidiu ? 'O Atlas decide' : 'Você decidiu'}</small>
+                </span>
+                <button type="button" className="cel-link" onClick={() => setI(k)}>Mudar</button>
               </li>
             ))}
           </ul>
