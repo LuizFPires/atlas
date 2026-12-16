@@ -76,3 +76,7 @@
 /* Luiz, 16/12/2026: "só com o computador" é a exceção, num link discreto. */
 .at-nuv__link { background: none; border: 0; padding: 0 0 0 4px; color: var(--mute); font: inherit; text-decoration: underline; cursor: pointer; }
 .at-nuv__link:hover { color: var(--text); }
+
+/* Luiz (16/12/2026): computador ligado não acelera a obra. */
+.at-nv-obra__veloz { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--lime); background: var(--soft); font-size: 14px; line-height: 1.45; }
+.at-nv-obra__veloz svg { flex: none; color: var(--lime); margin-top: 2px; }

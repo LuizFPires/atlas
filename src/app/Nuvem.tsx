@@ -146,7 +146,10 @@ export function AvisoNoArNuvem({ nuvem, onFechar }: { nuvem: PonteNuvem; onFecha
 }
 
 /** Tela 2 (e a 6 no computador): onde a obra está trabalhando, o saldo do GitHub e o jeito de trabalhar (parte 9). */
-export function CartaoOndeTrabalha({ nuvem: n, onJeito }: { nuvem: NuvemDaObra; onJeito: (j: JeitoDeTrabalhar) => void }) {
+/** Luiz (16/12/2026): deixar o computador ligado não acelera a obra. Só é verdade com a obra em construção e a nuvem ligada. */
+export const AVISO_VELOCIDADE = 'Pode desligar o computador. Depois que a construção começa, a obra anda na mesma velocidade com ele ligado ou desligado: quem constrói é o Claude da sua assinatura.'
+
+export function CartaoOndeTrabalha({ nuvem: n, onJeito, construindo = false }: { nuvem: NuvemDaObra; onJeito: (j: JeitoDeTrabalhar) => void; /** A obra já está em construção (e ainda não ficou pronta). */ construindo?: boolean }) {
   // Luiz, 11/12/2026 06h32 (protótipo aprovado): os dois cartões pareciam botões e não faziam nada. Agora: uma linha diz onde a
   // obra trabalha agora, e uma chave liga e desliga a nuvem, com o que acontece em cada caso.
   const ligada = !n.pausada
@@ -171,6 +174,7 @@ export function CartaoOndeTrabalha({ nuvem: n, onJeito }: { nuvem: NuvemDaObra; 
             </button>
           )}
         {!n.devolvendo && ligada && <span className="at-nv-obra__txt">Você não precisa fazer nada. Pode desligar o computador quando quiser.</span>}
+        {!n.devolvendo && ligada && construindo && <p className="at-nv-obra__veloz" role="note" aria-label="Sobre a velocidade da obra"><Icone nome="raio" tamanho={16} /><span>{AVISO_VELOCIDADE}</span></p>}
       </section>
       {n.minutos && !n.pausada && (
         <section className="at-nv-obra" aria-label="Minutos grátis do GitHub">

@@ -63,3 +63,20 @@ test('lerEstado: guarda onde cada obra trabalha e descarta o que vier estranho',
   const e = lerEstado({ computador: {}, nuvem: [{ obra_id: 'agenda', com: 'nuvem', desde: '2026-12-07T01:14:00Z' }, { obra_id: 'x', com: 'marte' }, 'lixo'] })
   expect(e.nuvem).toEqual({ agenda: { com: 'nuvem', desde: '2026-12-07T01:14:00Z' }, x: { com: null, desde: null } })
 })
+
+// Luiz (16/12/2026 17h29): no celular também: computador ligado não acelera a obra (só com a obra em construção e a nuvem ligada).
+const VELOCIDADE = 'Pode desligar o computador. Depois que a construção começa, a obra anda na mesma velocidade com ele ligado ou desligado: quem constrói é o Claude da sua assinatura.'
+test('obra em construção: o aviso da velocidade aparece com a obra na nuvem e com a nuvem ligada no computador', () => {
+  const { unmount } = render(<CartaoNuvem nuvem={{ com: 'nuvem', desde: '2026-12-07T01:14:00Z' }} ligado={false} />)
+  expect(screen.getByRole('note', { name: 'Sobre a velocidade da obra' })).toHaveTextContent(VELOCIDADE)
+  unmount()
+  render(<CartaoNuvem nuvem={{ com: 'computador', desde: null }} ligado />)
+  expect(screen.getByRole('note', { name: 'Sobre a velocidade da obra' })).toHaveTextContent(VELOCIDADE)
+})
+test('obra pronta ou com a nuvem desligada: sem o aviso da velocidade', () => {
+  const { unmount } = render(<CartaoNuvem nuvem={{ com: 'nuvem', desde: '2026-12-07T01:14:00Z' }} ligado={false} pronta />)
+  expect(screen.queryByRole('note')).toBeNull()
+  unmount()
+  render(<CartaoNuvem nuvem={{ com: 'computador', desde: null, pausada: true }} ligado />)
+  expect(screen.queryByRole('note')).toBeNull()
+})

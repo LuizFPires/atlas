@@ -528,3 +528,7 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-vproto b { font-size: 16px; }
 .cel-vproto__bola { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--lime); color: #141619; display: grid; place-items: center; }
 .cel-proto__cheio { align-self: center; margin: 10px 0 0; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--lime); background: transparent; color: var(--lime); font: 600 14px var(--font-text, system-ui, sans-serif); cursor: pointer; }
+
+/* Luiz (16/12/2026): computador ligado não acelera a obra. */
+.cel-veloz { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid var(--lime); background: rgba(198,241,53,.08); font-size: 14px; line-height: 1.45; }
+.cel-veloz svg { flex: none; color: var(--lime); margin-top: 2px; }

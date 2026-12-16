@@ -31,6 +31,9 @@ const ESCOLHAS = [
   { id: 'abrir', nome: 'Deixar o código aberto por um tempo', sub: 'No GitHub, código aberto não gasta minutos. Mas qualquer pessoa pode ver e copiar.', risco: true },
 ] as const
 
+const AVISO_VELOCIDADE = 'Pode desligar o computador. Depois que a construção começa, a obra anda na mesma velocidade com ele ligado ou desligado: quem constrói é o Claude da sua assinatura.'
+const Veloz = () => <span className="cel-veloz" role="note" aria-label="Sobre a velocidade da obra"><Icone nome="raio" tamanho={16} /><span>{AVISO_VELOCIDADE}</span></span>
+
 export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = false }: { nuvem: LugarDaObra | null | undefined; ligado: boolean; acao?: AcaoNuvem; agora?: Date; /** Luiz, 11/12/2026 18h16: obra pronta sem o Onde a obra trabalha. */ pronta?: boolean }) {
   const [escolha, setEscolha] = useState<string>(nuvem?.escolha ?? 'esperar-computador')
   const [abrindo, setAbrindo] = useState(false)
@@ -67,6 +70,7 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = 
           <span className="cel-rotulo" style={{ color: 'var(--lime)' }}>Obra rodando na nuvem</span>
           <span className="cel-forte">A obra segue andando normalmente</span>
           <span className="cel-sub">{h ? `Mesmo com o computador desligado, a nuvem do seu GitHub assumiu às ${h}.` : 'Mesmo com o computador desligado, a nuvem do seu GitHub assumiu.'} Você acompanha tudo daqui.</span>
+          {!pronta && <Veloz />}
         </section>
       )}
       {/* Luiz, 11/12/2026 06h32 (protótipo aprovado): a obra no computador mostra onde está e a chave da nuvem. */}
@@ -85,6 +89,7 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = 
               <span className="cel-chave__txt"><span className="cel-forte">Nuvem quando desligar</span><span className="cel-chave__sub">{ligadaNuvem ? 'Ligada. Desligou o computador, a nuvem do seu GitHub continua.' : 'Desligada. Desligou o computador, a obra espera.'}</span></span>
               <span className={`cel-chave__trilho${ligadaNuvem ? ' cel-chave__trilho--on' : ''}`} aria-hidden="true"><i /></span>
             </button>
+            {ligadaNuvem && <Veloz />}
           </section>
         )
       })()}

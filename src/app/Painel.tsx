@@ -404,7 +404,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           <ConfirmacaoNuvem claude={cfgNuvem.claude} github={githubOk} chaves={cfgNuvem.chaves} onde={nv} pausada={sit === 'pausada'} onEntendi={fecharConfirmacao}
             onContinuar={() => { void agir(() => painel.continuar(obra.pasta)) }} onLiberarGithub={() => { void nuvem.instalarApp() }} />
         )}
-        {nv && <CartaoOndeTrabalha nuvem={nv} onJeito={trocarJeito} />}
+        {nv && <CartaoOndeTrabalha nuvem={nv} onJeito={trocarJeito} construindo={!concluida} />}
         {!nv && semEscolha && onLigarNuvem && (
           <section className="at-rg__convite" aria-label="Trabalhar com o computador desligado">
             {/* Luiz, 16/12/2026 10h48: a nuvem é o padrão do Atlas. O cartão diz o que falta para ligar, não oferece uma novidade. */}

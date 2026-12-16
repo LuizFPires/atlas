@@ -105,3 +105,19 @@ describe('confirmação: a nuvem está ligada nesta obra', () => {
     expect(screen.getByRole('status', { name: 'Nuvem ligada nesta obra' })).toHaveTextContent('Nuvem ligada')
   })
 })
+
+// Luiz (16/12/2026 17h29): o usuário precisa saber que deixar o computador ligado não acelera a obra. Só vale dizer isso com a
+// obra em construção e a nuvem ligada: antes da construção (telas, nome) e sem a nuvem, o computador desligado faz a obra esperar.
+const VELOCIDADE = 'Pode desligar o computador. Depois que a construção começa, a obra anda na mesma velocidade com ele ligado ou desligado: quem constrói é o Claude da sua assinatura.'
+test('obra em construção com a nuvem ligada: avisa que o computador ligado não acelera a obra', () => {
+  render(<CartaoOndeTrabalha nuvem={{ com: 'computador', devolvendo: false, minutos: null, pausada: false }} onJeito={vi.fn()} construindo />)
+  expect(screen.getByRole('note', { name: 'Sobre a velocidade da obra' })).toHaveTextContent(VELOCIDADE)
+})
+test('sem a nuvem, com a nuvem devolvendo ou com a obra pronta: o aviso da velocidade não aparece', () => {
+  const { rerender } = render(<CartaoOndeTrabalha nuvem={{ com: 'computador', devolvendo: false, minutos: null, pausada: true }} onJeito={vi.fn()} construindo />)
+  expect(screen.queryByRole('note')).toBeNull()
+  rerender(<CartaoOndeTrabalha nuvem={{ com: 'nuvem', devolvendo: true, minutos: null, pausada: false }} onJeito={vi.fn()} construindo />)
+  expect(screen.queryByRole('note')).toBeNull()
+  rerender(<CartaoOndeTrabalha nuvem={{ com: 'computador', devolvendo: false, minutos: null, pausada: false }} onJeito={vi.fn()} />)
+  expect(screen.queryByRole('note')).toBeNull()
+})
