@@ -51,6 +51,7 @@ describe('domínio próprio (M57, PB6/PB7)', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Seu domínio' }), 'pontoampla.com.br')
     await userEvent.click(screen.getByRole('button', { name: /Conferir e ligar/ }))
     expect(await screen.findByText(/DOMÍNIO PRÓPRIO NO AR/, {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(onNoAr).toHaveBeenCalledWith('https://pontoampla.com.br')
+    // O aviso à tela vem logo depois do texto (efeito): no CI lento o expect direto às vezes chegava antes (16/12/2026).
+    await vi.waitFor(() => expect(onNoAr).toHaveBeenCalledWith('https://pontoampla.com.br'), { timeout: 3000 })
   })
 })

@@ -33,7 +33,7 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
       if (!vivo) return
       if (c.claudeAutorizado) setClaude('feito')
       if (a?.app_instalado) setGithub('feito')
-      if (!a) { setDisponivel(false); setEscolha('computador') } else if (c.escolha) setEscolha(c.escolha)
+      if (!a) { setDisponivel(false); setEscolha('computador') }
     })
     return () => { vivo = false }
   }, [nuvem])
@@ -57,9 +57,16 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
       setGithub('parado')
     } catch (e) { setGithub('parado'); setErro(explicar(e)) }
   }
+  // Quem prefere sem a nuvem: guarda "computador" e segue (é a exceção, num link discreto).
+  const soComputador = async () => {
+    setErro(''); setSalvando(true)
+    try { await nuvem.escolher('computador') } catch { /* segue só com o computador */ }
+    setSalvando(false)
+    onConcluir()
+  }
   const continuar = async () => {
     setErro('')
-    if (escolha === 'nuvem' && claude !== 'feito') { setErro('Falta autorizar o Claude na nuvem. Toque em "Autorizar o Claude na nuvem" acima. Se preferir, escolha "Só com o computador ligado" e ligue a nuvem depois, em Conta.'); return }
+    if (escolha === 'nuvem' && claude !== 'feito') { setErro('Falta autorizar o Claude na nuvem. Toque em "Autorizar o Claude na nuvem" ao lado.'); return }
     setSalvando(true)
     try {
       await nuvem.escolher(escolha)
@@ -92,21 +99,12 @@ export function OndeTrabalha({ nuvem, onVoltar, onConcluir }: Props) {
         <LateralPassos agora={6} />
         <section className="at-nuv__corpo">
           <div className="at-nuv__col">
-            <span className="at-claude__rotulo">ÚLTIMO PASSO · ONDE A SUA OBRA VAI TRABALHAR</span>
-            <h1>Quer que a obra continue mesmo com o computador desligado?</h1>
-            <span className="at-ativ__txt">Quando o computador desliga, a obra pode seguir numa máquina do GitHub, que é seu. Você acompanha e decide tudo pelo celular. Quando o computador liga de novo, a obra volta para ele sozinha.</span>
+            {/* Luiz, 16/12/2026 10h48: a nuvem é o padrão do Atlas ("se o usuário quiser, ele depois desliga"). Sem cartões de escolha. */}
+            <span className="at-claude__rotulo">ÚLTIMO PASSO · A OBRA NÃO PARA</span>
+            <h1>A obra continua mesmo com o computador desligado</h1>
+            <span className="at-ativ__txt">É o jeito padrão do Atlas. Ligado, a obra anda no computador. Desligado, ela segue numa máquina do GitHub, que é seu: constrói, testa a ideia e coloca no ar. Você acompanha e decide tudo pelo celular. Quando o computador liga de novo, a obra volta para ele sozinha. Usa os minutos grátis do GitHub (cerca de 33 horas de obra por mês).</span>
             {!disponivel && <p className="at-nuv__calmo" role="status">A nuvem ainda não está disponível neste computador. A obra trabalha no computador; dá para ligar a nuvem depois, em Conta.</p>}
-            <div role="radiogroup" aria-label="Onde a obra trabalha" className="at-nuv__opcoes">
-              <button type="button" role="radio" aria-checked={escolha === 'nuvem'} disabled={!disponivel} className={`at-nuv__opc ${escolha === 'nuvem' ? 'at-nuv__opc--sel' : ''}`} onClick={() => setEscolha('nuvem')}>
-                <span className="at-nuv__radio" aria-hidden="true" />
-                <span className="at-nuv__opc-txt"><b>Computador ou nuvem <span className="at-nuv__tag">RECOMENDADO</span></b><span>Ligado, a obra anda no computador. Desligado, a nuvem do seu GitHub constrói, testa a ideia e coloca no ar. Usa os minutos grátis do GitHub (cerca de 33 horas de obra por mês).</span></span>
-              </button>
-              <button type="button" role="radio" aria-checked={escolha === 'computador'} className={`at-nuv__opc ${escolha === 'computador' ? 'at-nuv__opc--sel' : ''}`} onClick={() => setEscolha('computador')}>
-                <span className="at-nuv__radio" aria-hidden="true" />
-                <span className="at-nuv__opc-txt"><b>Só com o computador ligado</b><span>Desligou o computador, a obra espera. O celular continua mostrando tudo e guardando os seus pedidos.</span></span>
-              </button>
-            </div>
-            <p className="at-nuv__nota">Dá para trocar depois, em Conta.</p>
+            {disponivel && <p className="at-nuv__nota">Dá para desligar depois, em Conta. <button type="button" className="at-nuv__link" onClick={() => { void soComputador() }} disabled={salvando}>Prefiro só com o computador ligado</button></p>}
           </div>
           <div className="at-nuv__lado">
             {escolha === 'nuvem' && (
