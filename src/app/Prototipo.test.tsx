@@ -690,7 +690,7 @@ describe('mudança pequena em segundos', () => {
       async ajustar(pasta, pedido, opcoes) {
         vistos.push(opcoes ?? {})
         const r = await base.ajustar(pasta, pedido)
-        return { ...r, resposta: 'Troquei o título.', rapido: opcoes?.tela ? { tela: opcoes.tela } : undefined }
+        return { ...r, resposta: 'Troquei o título.', rapido: opcoes?.tela ? { tela: opcoes.tela, ...(/menu/.test(pedido) ? { telas: 3 } : {}) } : undefined }
       },
       async voltar(pasta, numero) { voltas.push(numero); return base.voltar(pasta, numero) },
     }
@@ -708,5 +708,14 @@ describe('mudança pequena em segundos', () => {
     expect(vistos[0].tela).toBeTruthy()
     await user.click(within(aviso).getByRole('button', { name: 'Desfazer' }))
     expect(voltas).toEqual([1])
+  })
+  test('mudança que vale para todas: o aviso diz em quantas telas entrou', async () => {
+    const { p } = comRapido()
+    const { user } = await montar(p)
+    await screen.findByTitle(/Tela Marcar horário/)
+    await abrirPedido(user)
+    await user.type(screen.getByLabelText('Pedir ajuste'), 'Estoque no menu')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    expect(await screen.findByRole('status', { name: 'Mudança pronta' })).toHaveTextContent(/Valeu para 3 telas/)
   })
 })
