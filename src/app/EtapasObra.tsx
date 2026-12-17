@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import '../ui/progresso.css'
 import type { ProgressoProto } from './ponte-prototipo'
 import './etapas-obra.css'
@@ -42,10 +42,23 @@ export function EtapasObra({ atual, progresso, onVerTelas, intervaloMs = 3000, a
     const t = setInterval(ler, intervaloMs)
     return () => { vivo = false; clearInterval(t) }
   }, [progresso, intervaloMs])
+  // Luiz (17/12/2026): a faixa fica presa no alto ao rolar; a altura dela vai para --at-etapas-h, para o cabeçalho de cada
+  // etapa poder se prender logo abaixo.
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const raiz = document.documentElement
+    const medir = () => raiz.style.setProperty('--at-etapas-h', `${Math.ceil(el.getBoundingClientRect().height)}px`)
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    medir()
+    return () => { ro.disconnect(); raiz.style.removeProperty('--at-etapas-h') }
+  }, [])
   const i = ETAPAS.findIndex((e) => e.id === atual)
   const ate = Math.max(i, ETAPAS.findIndex((e) => e.id === alcancada))
   return (
-    <div className="at-etapas">
+    <div className="at-etapas at-etapas--fixa" ref={ref}>
       <ol className="at-etapas__lista" aria-label="Etapas da obra">
         {ETAPAS.map((e, k) => (
           <li key={e.id} data-estado={k === i ? 'agora' : k <= ate ? 'feito' : 'depois'} aria-current={!onIr && k === i ? 'step' : undefined}>

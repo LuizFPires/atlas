@@ -184,11 +184,66 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, nuv
 
   return (
     <div className="at-apr">
-      <header className="at-apr__cab">
-        <span className="at-apr__rotulo">PROTÓTIPO APROVADO · VERSÃO 3</span>
-        <h1>Pronto para a obra. Confira antes de começar.</h1>
+      {/* Luiz (17/12/2026 15h14): os dois botões no alto, ao lado do título; o que eles abrem aparece logo abaixo. */}
+      <header className="at-apr__cab at-apr__cab--fixo">
+        <div className="at-apr__titulo">
+          <span className="at-apr__rotulo">PROTÓTIPO APROVADO · VERSÃO 3</span>
+          <h1>Pronto para a obra. Confira antes de começar.</h1>
+        </div>
+        {plan && (
+          <div className="at-apr__fim" role="group" aria-label="Começar a obra">
+            {construcao.replanejar && !comecou && mudar === 'fechado' && <Botao variante="secundario" className="at-apr__quero" onClick={() => { setMudar('aberto'); setErroMudar('') }}>Quero mudar algo</Botao>}
+            <Botao className="at-apr__comecar" disabled={ocupado || !!comecou || mudar === 'mudando'} onClick={() => void pedirComecar()}>{ocupado ? 'Começando a obra…' : 'Começar a obra'}</Botao>
+            {erroComecar && (
+              <div className="at-apr__erro at-apr__erro--perto" role="alert">
+                <span>{erroComecar.texto}</span>
+                {onComecou && erroComecar.codigo === 'ja-iniciada' && <button type="button" className="at-apr__link" onClick={onComecou}>Ver a obra</button>}
+              </div>
+            )}
+          </div>
+        )}
       </header>
       {erro && <p className="at-apr__erro" role="alert">{erro}</p>}
+      {plan && (
+        <div className="at-apr__topo">
+        {comecou && (
+          <p className="at-apr__ok" role="status">
+            <b>A obra começou.</b> {comecou.modo === 'automatico' ? 'O Atlas vai tocar tudo sozinho e só te chama nas paradas de verdade.' : 'O Atlas vai parar no fim de cada etapa para você aprovar.'} O plano da obra foi guardado em {comecou.plan}.
+            {onComecou && <> <button type="button" className="at-apr__link" onClick={onComecou}>Ver minhas obras</button></>}
+          </p>
+        )}
+        {mudanca && mudar === 'fechado' && (
+          <section className="at-apr__card at-apr__mudancas" aria-label="Depois do seu pedido" ref={refMudancas}>
+            <span className="at-apr__rotulo at-apr__rotulo--lime">O QUE MUDOU NO PLANO</span>
+            {mudanca.linhas.length > 0
+              ? <ul className="at-apr__linhas" aria-label="O que mudou no plano">{mudanca.linhas.map((m) => <li key={m.tipo + m.texto} data-tipo={m.tipo}>{m.tipo === 'entrou' ? '+ ' : m.tipo === 'saiu' ? '− ' : ''}{m.texto}</li>)}</ul>
+              : <span className="at-apr__texto" role="status">Não mudei nada no plano: não entendi o que você pediu. Toque em "Quero mudar algo" e fale de outro jeito.</span>}
+            {mudanca.telaNova && (
+              <div className="at-apr__telanova">
+                <span>{mudanca.telaNova}</span>
+                {onDesenhar && <button type="button" className="at-apr__link" aria-label="Desenhar no protótipo" onClick={() => onDesenhar(mudanca.pedido)}>Desenhar no protótipo →</button>}
+              </div>
+            )}
+          </section>
+        )}
+        {mudar === 'aberto' && (
+          <div className="at-apr__card at-apr__pedir" role="group" aria-label="Pedir uma mudança no plano">
+            <label className="at-apr__rotulo at-apr__rotulo--lime" htmlFor="apr-pedido">O que você quer mudar?</label>
+            <div className="at-apr__fala">
+              <textarea id="apr-pedido" rows={3} value={pedido} onChange={(e) => setPedido(e.target.value)} placeholder="Ex.: tira o relatório e acrescenta controle de fiado." />
+              {voz.suportado && <Microfone gravando={voz.gravando} onAlternar={voz.alternar} />}
+            </div>
+            <span className="at-apr__texto">Pode tirar, acrescentar ou mudar. Fale do seu jeito, ou escreva. O que você falou aparece aqui e dá para corrigir antes de mandar.</span>
+            {erroMudar && <span className="at-apr__erro at-apr__erro--perto" role="alert">{erroMudar}</span>}
+            <div className="at-apr__pedir-botoes">
+              <Botao disabled={pedido.trim().length < 3} onClick={() => void mudarOPlano()}>Mudar o plano</Botao>
+              <Botao variante="secundario" onClick={() => { setMudar('fechado'); setErroMudar('') }}>Deixar como está</Botao>
+            </div>
+          </div>
+        )}
+        {mudar === 'mudando' && <Trabalhando titulo="O Atlas está mudando o plano" segundos={90} etapas={['Entendendo o que você pediu', 'Mudando as etapas do plano', 'Vendo se precisa de alguma tela nova', 'Conferindo e mostrando o que mudou']} />}
+        </div>
+      )}
       {!plan && !erro && <Trabalhando titulo="O Atlas está montando o plano da obra" segundos={120} etapas={['Lendo as telas aprovadas do protótipo', 'Dividindo a obra em etapas', 'Escrevendo o que cada etapa entrega', 'Calculando o prazo no seu plano do Claude', 'Conferindo o plano antes de mostrar']} />}
       {plan && (
         <div className="at-apr__grade">
@@ -254,54 +309,6 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, nuv
               <span className="at-apr__item"><Icone nome="pessoas" tamanho={16} /><span><b>Google Play (conta nova):</b> exige 12 pessoas testando o app por 14 dias seguidos antes de poder publicar. O Atlas te ajuda a juntar essa turma.</span></span>
               <span>Se você só quer instalar pelo celular, sem loja, não precisa de nada disso.</span>
             </section>
-            {comecou && (
-              <p className="at-apr__ok" role="status">
-                <b>A obra começou.</b> {comecou.modo === 'automatico' ? 'O Atlas vai tocar tudo sozinho e só te chama nas paradas de verdade.' : 'O Atlas vai parar no fim de cada etapa para você aprovar.'} O plano da obra foi guardado em {comecou.plan}.
-                {onComecou && <> <button type="button" className="at-apr__link" onClick={onComecou}>Ver minhas obras</button></>}
-              </p>
-            )}
-            {mudanca && mudar === 'fechado' && (
-              <section className="at-apr__card at-apr__mudancas" aria-label="Depois do seu pedido" ref={refMudancas}>
-                <span className="at-apr__rotulo at-apr__rotulo--lime">O QUE MUDOU NO PLANO</span>
-                {mudanca.linhas.length > 0
-                  ? <ul className="at-apr__linhas" aria-label="O que mudou no plano">{mudanca.linhas.map((m) => <li key={m.tipo + m.texto} data-tipo={m.tipo}>{m.tipo === 'entrou' ? '+ ' : m.tipo === 'saiu' ? '− ' : ''}{m.texto}</li>)}</ul>
-                  : <span className="at-apr__texto" role="status">Não mudei nada no plano: não entendi o que você pediu. Toque em "Quero mudar algo" e fale de outro jeito.</span>}
-                {mudanca.telaNova && (
-                  <div className="at-apr__telanova">
-                    <span>{mudanca.telaNova}</span>
-                    {onDesenhar && <button type="button" className="at-apr__link" aria-label="Desenhar no protótipo" onClick={() => onDesenhar(mudanca.pedido)}>Desenhar no protótipo →</button>}
-                  </div>
-                )}
-              </section>
-            )}
-            {construcao.replanejar && !comecou && mudar === 'fechado' && <Botao variante="secundario" className="at-apr__quero" onClick={() => { setMudar('aberto'); setErroMudar('') }}>Quero mudar algo</Botao>}
-            {mudar === 'aberto' && (
-              <div className="at-apr__card at-apr__pedir" role="group" aria-label="Pedir uma mudança no plano">
-                <label className="at-apr__rotulo at-apr__rotulo--lime" htmlFor="apr-pedido">O que você quer mudar?</label>
-                <div className="at-apr__fala">
-                  <textarea id="apr-pedido" rows={3} value={pedido} onChange={(e) => setPedido(e.target.value)} placeholder="Ex.: tira o relatório e acrescenta controle de fiado." />
-                  {voz.suportado && <Microfone gravando={voz.gravando} onAlternar={voz.alternar} />}
-                </div>
-                <span className="at-apr__texto">Pode tirar, acrescentar ou mudar. Fale do seu jeito, ou escreva. O que você falou aparece aqui e dá para corrigir antes de mandar.</span>
-                {erroMudar && <span className="at-apr__erro at-apr__erro--perto" role="alert">{erroMudar}</span>}
-                <div className="at-apr__pedir-botoes">
-                  <Botao disabled={pedido.trim().length < 3} onClick={() => void mudarOPlano()}>Mudar o plano</Botao>
-                  <Botao variante="secundario" onClick={() => { setMudar('fechado'); setErroMudar('') }}>Deixar como está</Botao>
-                </div>
-              </div>
-            )}
-            {mudar === 'mudando' && <Trabalhando titulo="O Atlas está mudando o plano" segundos={90} etapas={['Entendendo o que você pediu', 'Mudando as etapas do plano', 'Vendo se precisa de alguma tela nova', 'Conferindo e mostrando o que mudou']} />}
-            <div className="at-apr__fim" role="group" aria-label="Começar a obra">
-              {erroComecar && (
-                <div className="at-apr__erro at-apr__erro--perto" role="alert">
-                  <span>{erroComecar.texto}</span>
-                  {onComecou && erroComecar.codigo === 'ja-iniciada' && <button type="button" className="at-apr__link" onClick={onComecou}>Ver a obra</button>}
-                </div>
-              )}
-              <div className="at-apr__rodape">
-                <Botao className="at-apr__comecar" disabled={ocupado || !!comecou || mudar === 'mudando'} onClick={() => void pedirComecar()}>{ocupado ? 'Começando a obra…' : 'Começar a obra'}</Botao>
-              </div>
-            </div>
           </div>
         </div>
       )}

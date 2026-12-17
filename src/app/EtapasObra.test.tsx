@@ -45,3 +45,9 @@ describe('navegar entre as etapas', () => {
     expect(screen.getByRole('button', { name: /4 · O protótipo/i })).toHaveAttribute('aria-current', 'step')
   })
 })
+
+// Luiz (17/12/2026 15h15): a faixa das 6 etapas fica presa no alto ao rolar.
+test('a faixa das etapas fica presa no alto ao rolar', () => {
+  const { container } = render(<EtapasObra atual="aprovar" />)
+  expect(container.querySelector('.at-etapas')).toHaveClass('at-etapas--fixa')
+})

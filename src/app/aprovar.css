@@ -72,3 +72,13 @@
 .at-apr__linhas li { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--lime); background: var(--soft); font-size: 15px; }
 .at-apr__linhas li[data-tipo="saiu"] { border-color: var(--line); background: transparent; }
 .at-apr__telanova { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--aviso, #E0A93B); font-size: 15px; }
+
+/* Luiz (17/12/2026 15h14/15h15): o título e os dois botões no alto, presos ao rolar, logo abaixo da faixa das etapas. */
+.at-apr__cab--fixo { position: sticky; top: var(--at-etapas-h, 0px); z-index: 29; background: var(--bg); flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 4px 0 16px; border-bottom: 1px solid var(--line); }
+.at-apr__titulo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.at-apr__cab--fixo .at-apr__fim { flex-direction: row; align-items: center; gap: 12px; flex-wrap: wrap; }
+.at-apr__cab--fixo .at-apr__quero { width: auto; }
+.at-apr__cab--fixo .at-apr__comecar { min-width: 220px; }
+.at-apr__topo { display: flex; flex-direction: column; gap: 14px; }
+.at-apr__topo:empty { display: none; }
+.at-apr__cab--fixo .at-apr__fim > .at-apr__erro { flex-basis: 100%; max-width: 640px; margin-left: auto; }

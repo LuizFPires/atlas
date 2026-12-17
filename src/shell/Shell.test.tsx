@@ -94,9 +94,12 @@ test('a faixa do topo (ex.: nova versão) vem antes do conteúdo da tela', () =>
   expect(main.firstElementChild).toHaveTextContent('faixa')
 })
 
+// Cada teste começa como o Atlas recém-aberto: menu recolhido.
+beforeEach(() => { localStorage.removeItem('atlas:menu:aberto'); sessionStorage.removeItem('atlas:menu:aberto') })
+
 // Luiz, 24/11/2026: "colocar ícones para esses menus e tornar esse menu lateral colapsável ... por default, ele deveria vir colapsado".
 describe('menu recolhível', () => {
-  beforeEach(() => localStorage.removeItem('atlas:menu:aberto'))
+  beforeEach(() => { localStorage.removeItem('atlas:menu:aberto'); sessionStorage.removeItem('atlas:menu:aberto') })
 
   test('vem recolhido: só ícones, com o nome no aviso do mouse; o botão abre e a escolha fica guardada', async () => {
     const { container, unmount } = render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} />)
@@ -111,6 +114,14 @@ describe('menu recolhível', () => {
     unmount()
     const r = render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} />)
     expect(r.container.querySelector('.at-lateral')).not.toHaveClass('at-lateral--recolhida')
+  })
+
+  // Luiz (17/12/2026 15h15): "o menu lateral colapsado por default". Aberto uma vez, ele ficava aberto para sempre; agora a escolha
+  // vale só enquanto o Atlas está aberto. Toda vez que o Atlas abre, o menu vem recolhido.
+  test('ao abrir o Atlas de novo, o menu volta recolhido (mesmo que da última vez ficou aberto)', () => {
+    localStorage.setItem('atlas:menu:aberto', '1')
+    const { container } = render(<Shell ativo="obras" onNavegar={() => {}} onFalar={() => {}} />)
+    expect(container.querySelector('.at-lateral')).toHaveClass('at-lateral--recolhida')
   })
 
   test('recolhido, o prazo da cortesia continua à vista (só o número de dias)', () => {
