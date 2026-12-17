@@ -182,11 +182,41 @@ test('ajuste devolve só o que mudou: as outras telas continuam; dá para remove
   assert.equal(v.telas.find((t) => t.id === 'a').html, '<div>a</div>')
 })
 
-test('mapa com mais de 40 telas é recusado', async () => {
+test('mapa com mais de 40 telas (sistema grande, ZOE CLINIC 17/12/2026): fica com as 40 primeiras, sem pedir de novo', async () => {
+  const { p, emFila, chamadas, raiz } = montar()
+  const grande = { telas: Array.from({ length: 55 }, (_, i) => ({ id: `t${i}`, nome: `T${i}` })) }
+  emFila(grande)
+  await p.mapear('obra', 'Clínica', 'x')
+  assert.equal(chamadas.length, 1, 'um só pedido ao Claude')
+  const salvo = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'mapa.json'), 'utf8'))
+  assert.equal(salvo.telas.length, 40)
+  assert.equal(salvo.telas[0].id, 't0', 'a jornada principal vem primeiro e fica')
+  assert.equal(salvo.telas[39].id, 't39')
+})
+
+test('mapa sem tela nenhuma continua recusado', async () => {
   const { p, emFila } = montar()
-  const grande = { telas: Array.from({ length: 41 }, (_, i) => ({ id: `t${i}`, nome: `T${i}` })) }
-  emFila(grande, grande) // o Atlas pede de novo uma vez; recusado nas duas
+  emFila({ telas: [] }, { telas: [] })
   await assert.rejects(p.desenhar('obra', 'Colore', ESTILO, 'x'), /mapa-invalido/)
+})
+
+test('id de tela fora do padrão (acento, maiúscula, comprido, repetido) é ajeitado em vez de derrubar o mapa', () => {
+  const { mapaDoJson } = require('./prototipo.cjs')
+  const m = mapaDoJson({ telas: [
+    { id: 'Confirmação de Agendamento', nome: 'A' },
+    { id: 'confirmacao-do-agendamento-do-paciente-pelo-whatsapp-e-email', nome: 'B' },
+    { id: 'inicio', nome: 'C' },
+    { id: 'inicio', nome: 'D' },
+    { id: '', nome: 'Relatórios' },
+    { nome: '???' },
+    null,
+  ] })
+  const ids = m.map((t) => t.id)
+  assert.equal(ids[0], 'confirmacao-de-agendamento')
+  assert.ok(ids.every((id) => /^[a-z0-9][a-z0-9-]{0,40}$/.test(id)), ids.join(','))
+  assert.equal(new Set(ids).size, ids.length, 'ids únicos')
+  assert.ok(ids.includes('relatorios'), 'sem id: usa o nome')
+  assert.equal(m.length, 5, 'só fica de fora o que não tem id nem nome aproveitável')
 })
 
 test('andamento ao vivo: o mapa aparece primeiro e cada lote pronto já pode ser visto; no fim, limpa', async () => {
@@ -388,6 +418,22 @@ describe('protótipo que para no meio (sem internet, computador desligado) conti
     assert.deepEqual(await p.retomarPendentes(), ['obra'])
     await p.esperarTudo()
     assert.equal(p.progresso('obra').fase, 'mapa')
+  })
+
+  test('retomar: mapa que voltou torto duas vezes não é repetido sem fim (ZOE CLINIC, 17/12/2026)', async () => {
+    const { p, raiz, emFila, chamadas } = montar()
+    fs.mkdirSync(path.join(raiz, 'obra', 'prototipo'), { recursive: true })
+    fs.writeFileSync(path.join(raiz, 'obra', 'prototipo', 'relato.md'), '# Relato do cliente\n\nclínica\n')
+    fs.writeFileSync(path.join(raiz, 'obra', 'prototipo', 'obra.json'), JSON.stringify({ nome: 'Clínica' }))
+    emFila('isto não é json', 'nem isto')
+    assert.deepEqual(await p.retomarPendentes(), ['obra'])
+    await p.esperarTudo()
+    assert.equal(chamadas.length, 2)
+    assert.deepEqual(await p.retomarPendentes(), [], 'não tenta sozinho de novo')
+    assert.equal(chamadas.length, 2)
+    // o cliente pedindo (abrir a etapa de novo) ainda tenta
+    await p.mapear('obra', 'Clínica', 'clínica')
+    assert.equal(chamadas.length, 3)
   })
 
   test('retomar não briga com o que já está rodando nem repete obra já desenhada', async () => {

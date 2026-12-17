@@ -68,15 +68,31 @@ const FORMATO = 'Responda SOMENTE com um objeto JSON, sem texto antes nem depois
 
 const linhaDoEstilo = (estilo) => (estilo ? [JSON.stringify({ nome: estilo.nome, fundo: estilo.fundo, topo: estilo.topo, topoTxt: estilo.topoTxt, destaque: estilo.destaque, destTxt: estilo.destTxt, linha: estilo.linha, raio: estilo.raio, fonte: estilo.fonte })] : ['(siga o design-system.md)'])
 
-/** Mapa de telas (fase 1): [{id, nome, descricao}], 1 a MAX_TELAS_MAPA, ids únicos. Lança 'mapa-invalido'. */
+/** id do mapa no formato das telas (minúsculas, hífen, até 41): acento, maiúscula e espaço viram hífen; comprido é cortado. */
+function idDeTela(v) {
+  if (typeof v !== 'string') return ''
+  return v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 41).replace(/-+$/, '')
+}
+
+/** Mapa de telas (fase 1): [{id, nome, descricao}], ids únicos. Sistema grande (ZOE CLINIC, 17/12/2026: mais de 40 telas
+ *  derrubavam o mapa inteiro e o Atlas repetia sem fim): fica com as MAX_TELAS_MAPA primeiras (a jornada principal vem
+ *  primeiro; o resto o cliente pede navegando). id fora do padrão é ajeitado; sem id, vem do nome. Nenhuma tela: 'mapa-invalido'. */
 function mapaDoJson(obj) {
-  if (!obj || !Array.isArray(obj.telas) || obj.telas.length === 0 || obj.telas.length > MAX_TELAS_MAPA) throw new Error('mapa-invalido')
+  if (!obj || !Array.isArray(obj.telas)) throw new Error('mapa-invalido')
   const ids = new Set()
-  return obj.telas.map((t) => {
-    if (!t || typeof t.id !== 'string' || !ID_TELA.test(t.id) || ids.has(t.id)) throw new Error('mapa-invalido')
-    ids.add(t.id)
-    return { id: t.id, nome: umaLinha(t.nome, 60, t.id), descricao: umaLinha(t.descricao, 400), aparelho: aparelhoDe(t.aparelho), ...comOrigem(t.origem) }
-  })
+  const telas = []
+  for (const t of obj.telas) {
+    if (telas.length >= MAX_TELAS_MAPA) break
+    if (!t || typeof t !== 'object') continue
+    const base = idDeTela(t.id) || idDeTela(t.nome)
+    if (!base || !ID_TELA.test(base)) continue
+    let id = base
+    for (let n = 2; ids.has(id); n++) id = `${base.slice(0, 41 - String(n).length - 1).replace(/-+$/, '')}-${n}`
+    ids.add(id)
+    telas.push({ id, nome: umaLinha(t.nome, 60, id), descricao: umaLinha(t.descricao, 400), aparelho: aparelhoDe(t.aparelho), ...comOrigem(t.origem) })
+  }
+  if (!telas.length) throw new Error('mapa-invalido')
+  return telas
 }
 
 const FORMATO_MAPA = 'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"telas":[{"id":"minusculas-e-hifen","nome":"nome para o cliente","aparelho":"celular","descricao":"o que a tela mostra, o que dá para fazer nela e para quais telas ela leva"}]}. Em cada tela, "aparelho":"celular" ou "computador": onde quem usa essa tela vai usá-la. Aplicativo de quem está na rua, no canteiro ou com o cliente = celular; painel do escritório, sistema de gestão, relatórios grandes e site = computador. Um mesmo sistema pode ter as duas partes (ex.: o app da equipe no celular e o painel do escritório no computador). Se o relato não deixar claro, use celular. Se a obra nasceu de uma PLANILHA, cada tela leva também "origem": o nome da aba de onde ela veio (ex.: "origem":"Pedidos"); tela que não veio de aba nenhuma fica sem "origem".'
@@ -85,9 +101,9 @@ function pedidoMapa(obraNome, estilo, relato, anexos = []) {
   return [
     REGRA_CONTEUDO_CLIENTE,
     'FASE 1 de 2: leia o RELATO do cliente abaixo (ele contou com as palavras dele, falando, tudo o que espera do sistema) e monte o MAPA DE TELAS do protótipo.',
-    '- Liste TODAS as telas que o relato do cliente pede, sem limite fixo: cada funcionalidade, lista, cadastro, detalhe, formulário, confirmação e estado importante que ele citou precisa ter onde aparecer. Acrescente as telas que um app de primeira linha teria para a jornada fazer sentido (início, navegação, sucesso).',
+    '- Liste TODAS as telas que o relato do cliente pede: cada funcionalidade, lista, cadastro, detalhe, formulário, confirmação e estado importante que ele citou precisa ter onde aparecer. Acrescente as telas que um app de primeira linha teria para a jornada fazer sentido (início, navegação, sucesso).',
     '- Ordem: a jornada principal primeiro, a começar pela tela de entrada.',
-    `- Até ${MAX_TELAS_MAPA} telas, tentando cobrir 100% do sistema que o cliente contou (o que faltar, ele pede depois, navegando). Na descrição de cada uma, diga para quais telas ela leva (os links).`,
+    `- NO MÁXIMO ${MAX_TELAS_MAPA} telas, tentando cobrir 100% do sistema que o cliente contou. Sistema grande que passaria disso: junte o que for parecido numa tela só e deixe por último o que é menos usado (o que faltar, ele pede depois, navegando). Na descrição de cada uma, diga para quais telas ela leva (os links).`,
     '- Antes de responder, releia o relato e confira se NADA que o cliente disse ficou sem tela.',
     '- Se existir planilha/raio-x.md na pasta da obra, o sistema NASCE dessa planilha (leia o arquivo): faça uma lista, um formulário (as listas suspensas viram as opções; as fórmulas viram campos calculados, nunca digitados) e um detalhe para cada aba de cadastro ou movimento; um painel para as abas de resumo, tabelas dinâmicas e gráficos; e transforme cada regra de cor em alerta. Use os títulos das colunas da planilha.',
     FORMATO_MAPA,
@@ -448,6 +464,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
   }
 
   const mapeando = new Map() // pasta → trabalho do mapa em andamento (a pintura espera por ele)
+  const mapaTorto = new Set() // obras cujo mapa voltou torto (2 tentativas): retomarPendentes não repete sozinho sem fim (ZOE CLINIC, 17/12/2026)
   const emSegundoPlano = new Set() // trabalhos começados por retomarPendentes (esperarTudo, para os testes e para fechar o app)
   const arqMapa = (pasta) => caminhoSeguro(raiz, pasta, 'prototipo', 'mapa.json')
   const lerMapa = (pasta) => { try { const j = lerJson(arqMapa(pasta)); return j ? mapaDoJson(j) : null } catch { return null } }
@@ -644,7 +661,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
       const trabalho = exclusivo(pasta, async () => {
         const salvo = lerMapa(pasta)
         if (salvo) return salvo
-        return fazerMapa(pasta, String(obraNome ?? ''), relato)
+        try { const m = await fazerMapa(pasta, String(obraNome ?? ''), relato); mapaTorto.delete(pasta); return m } catch (e) { if (e && TORTA.has(e.message)) mapaTorto.add(pasta); throw e }
       }).finally(() => mapeando.delete(pasta))
       mapeando.set(pasta, trabalho)
       return trabalho
@@ -678,7 +695,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
           const nome = typeof info?.nome === 'string' ? info.nome : pasta
           let trabalho = null
           if (lerMapa(pasta)) { if (lerEstiloSalvo(pasta)) trabalho = this.pintar(pasta, nome, null) }
-          else if (info && existe(pasta, 'prototipo', 'relato.md')) {
+          else if (info && existe(pasta, 'prototipo', 'relato.md') && !mapaTorto.has(pasta)) {
             const relato = lerTexto(caminhoSeguro(raiz, pasta, 'prototipo', 'relato.md'), 40_000).replace(/^# Relato do cliente\s*/, '')
             trabalho = this.mapear(pasta, nome, relato)
           }
