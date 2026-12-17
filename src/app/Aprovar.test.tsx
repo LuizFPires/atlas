@@ -385,3 +385,24 @@ test('antes de começar: com a nuvem ligada, diz que a obra segue na nuvem quand
   expect(within(d).getByText(/Desligou\? A obra segue na nuvem/)).toBeInTheDocument()
   expect(within(d).queryByRole('button', { name: 'Trabalhar com o notebook desligado' })).toBeNull()
 })
+
+// Luiz (17/12/2026 15h14): "Quero mudar algo" e "Começar a obra" ficavam no fim da página, depois das lojas; vão para o alto,
+// ao lado do título, e o que eles abrem aparece logo abaixo (não lá embaixo).
+test('os dois botões ficam no alto, ao lado do título, antes do plano; a caixa de mudar abre logo abaixo deles', async () => {
+  const { user } = montar({ ...criarConstrucaoFixture(), replanejar: vi.fn() })
+  await screen.findByText('Base e login')
+  const topo = screen.getByRole('group', { name: 'Começar a obra' })
+  const plano = screen.getByRole('region', { name: 'O que vai ser construído' })
+  expect(topo.compareDocumentPosition(plano) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(within(topo).getByRole('button', { name: 'Começar a obra' })).toBeInTheDocument()
+  await user.click(within(topo).getByRole('button', { name: 'Quero mudar algo' }))
+  const caixa = screen.getByRole('group', { name: 'Pedir uma mudança no plano' })
+  expect(caixa.compareDocumentPosition(plano) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+// Luiz (17/12/2026 15h15): "vamos deixar esse cabeçalho congelado": o título e os dois botões ficam presos no alto ao rolar.
+test('o cabeçalho (título e botões) fica preso no alto ao rolar a página', async () => {
+  montar()
+  await screen.findByText('Base e login')
+  expect(screen.getByRole('banner')).toHaveClass('at-apr__cab--fixo')
+})

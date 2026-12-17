@@ -19,9 +19,10 @@ export const ITENS_MENU: { id: Exclude<IdTela, 'ajuda'>; nome: string; icone: No
   { id: 'prontos', nome: 'Apps prontos', icone: 'brilho' },
 ]
 
-/** Menu recolhido por padrão (Luiz, 24/11/2026); a escolha da pessoa fica guardada neste computador. */
+/** Menu recolhido por padrão (Luiz, 24/11/2026). Luiz, 17/12/2026: a escolha vale só enquanto o Atlas está aberto; toda vez que
+ *  ele abre, o menu vem recolhido (antes, aberto uma vez, ficava aberto para sempre). */
 const CHAVE_MENU = 'atlas:menu:aberto'
-const lerAberto = () => { try { return localStorage.getItem(CHAVE_MENU) === '1' } catch { return false } }
+const lerAberto = () => { try { return sessionStorage.getItem(CHAVE_MENU) === '1' } catch { return false } }
 /** "Faltam 5 dias" → "5d" (o prazo continua à vista com o menu recolhido). */
 const diasCurto = (titulo: string) => { const m = /(\d+)\s*dia/.exec(titulo); return m ? `${m[1]}d` : '!' }
 
@@ -101,7 +102,7 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, on
   ) : null
   const { tema } = useTema()
   const [aberto, setAberto] = useState(lerAberto)
-  const alternar = () => setAberto((a) => { try { localStorage.setItem(CHAVE_MENU, a ? '0' : '1') } catch { /* sem armazenamento */ } return !a })
+  const alternar = () => setAberto((a) => { try { sessionStorage.setItem(CHAVE_MENU, a ? '0' : '1') } catch { /* sem armazenamento */ } return !a })
   return (
     <div className={`at-shell${aberto ? '' : ' at-shell--recolhida'}`}>
       <aside className={`at-lateral${aberto ? '' : ' at-lateral--recolhida'}`}>
