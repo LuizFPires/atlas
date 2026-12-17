@@ -1039,10 +1039,19 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       try {
         const est = await p.prototipo.estado(pasta)
         const versao = est.versoes.find((v) => v.numero === est.atual) ?? est.versoes[est.versoes.length - 1]
-        if (!versao || !versao.telas.length) continue
-        const doc = montarNavegavel(versao.telas, versao.telas[0].id)
+        // Navegar já (Luiz, 17/12/2026): sem versão ainda, vão as telas já prontas do desenho, na ordem do caminho (mapa).
+        let telas = versao?.telas ?? []
+        let marca = versao ? String(versao.numero) : ''
+        if (!versao && p.prototipo.progresso) {
+          const a = await p.prototipo.progresso(pasta).catch(() => null)
+          const prontas = new Map((a?.telas ?? []).map((t) => [t.id, t]))
+          telas = (a?.mapa ?? []).map((m) => prontas.get(m.id)).filter((t): t is NonNullable<typeof t> => !!t)
+          marca = `desenhando-${telas.length}`
+        }
+        if (!telas.length) continue
+        const doc = montarNavegavel(telas, telas[0].id)
         if (!doc || doc.length > MAX_DOC_CELULAR) continue
-        const chave = `${versao.numero}:${doc.length}`
+        const chave = `${marca}:${doc.length}`
         const u = ultimoPrototipo.get(id)
         if (u && u.chave === chave && Date.now() - u.em < RENOVAR_PROTOTIPO_MS) continue
         const nome = (p.obras.situacao ? (await p.obras.situacao(pasta).catch(() => null))?.nome : undefined) || ligadas[id]?.nome || pasta.replace(/-/g, ' ')
