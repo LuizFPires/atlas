@@ -379,6 +379,7 @@ function garantirEspecificacao(cwd, idioma = 'pt') {
       '- O que o cliente contou, com as palavras dele: prototipo/relato.md (leia inteiro antes de cada etapa).',
       '- O projeto da obra (o que o sistema guarda, quem pode ver e mudar, as regras numeradas): projeto.md. A linha escreve sozinha antes da primeira etapa; use os nomes dele.',
       '- As telas aprovadas: telas.md.',
+      '- As regras que o cliente anotou em cada tela do protótipo: prototipo/regras-das-telas.md, se existir. O sistema obedece a cada uma.',
       '- O visual (cores, letras, cantos): design-system.md.',
       '- O nome e a marca: marca/marca.md, se existir.',
       '- Obra que nasceu de uma planilha: planilha/raio-x.md, se existir.',

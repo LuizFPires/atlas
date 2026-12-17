@@ -1,4 +1,9 @@
 [
+"if(m&&m.tipo==='atlas:ir'&&typeof m.id==='string'&&ids.indexOf(m.id)>=0)location.hash='tela-'+m.id;",
+"if(m&&m.tipo==='atlas:editar')ed=!!m.ligado});var ed=false;",
+"addEventListener('click',function(e){if(!ed)return;var p=e.composedPath?e.composedPath():[],el=null;",
+"for(var i=0;i<p.length;i++){var n=p[i];if(n&&n.nodeType===1){var t=(n.innerText||n.textContent||'').trim();if(t){el=n;break}}}",
+"e.preventDefault();e.stopPropagation();if(!el)return;var tx=(el.innerText||el.textContent||'').trim().replace(/\\s+/g,' ').slice(0,200);",
 "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
 "# PLAN — {0}",
 "## Milestone {0} — {1}",

@@ -518,3 +518,40 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-proto__conf-grupo li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--card-b); font-size: 14px; }
 .at-proto__conf-grupo li button, .at-proto__conf-todos { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 99px; border: 0; background: var(--lime); color: var(--on-lime); font: 600 12px var(--font-text); cursor: pointer; white-space: nowrap; }
 .at-proto__conf-todos--sec { background: none; border: 1px solid var(--card-b); color: var(--text); }
+
+/* ---- Modos do carrossel: Navegar, Editar e Aprovar (Luiz, 17/12/2026) ---------------------------------------------------- */
+.at-play__modos { margin-left: auto; display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #1E2125; border: 1px solid #2C3036; }
+.at-play__modos button { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: transparent; color: #B4BBB2; font: 600 14px var(--font-text); cursor: pointer; }
+.at-play__modos .at-play__modo--on { background: #C6F135; color: #141619; }
+/* Editar: o carrossel desliza para a esquerda, a tela aberta fica em destaque e as ferramentas abrem à direita. */
+.at-play--editar .at-play__palco, .at-play--aprovar .at-play__palco { justify-content: flex-start; padding-right: 440px; transition: padding .25s ease; }
+.at-play--editar .at-play__vizinha { opacity: .35; transform: scale(.85); }
+.at-play--editar .at-play__aparelho .at-proto__celular { box-shadow: 0 0 0 3px #C6F135, 0 20px 50px rgba(0, 0, 0, .35); border-radius: 44px; }
+.at-play--editar .at-play__lado, .at-play--aprovar .at-play__lado { width: 400px; justify-content: flex-start; top: 88px; bottom: 24px; overflow-y: auto; }
+.at-play__editar { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 18px; background: rgba(20, 22, 25, .97); border: 1px solid #2C3036; box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+.at-play__m-rot--lime { color: #C6F135; }
+.at-play__ferr { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.at-play__ferr button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 12px; border: 1px solid #2C3036; background: transparent; color: #EDEFEA; font: 600 12px var(--font-text); cursor: pointer; }
+.at-play__ferr .at-play__ferr--on { border-color: #C6F135; background: rgba(198, 241, 53, .12); color: #C6F135; }
+.at-play__cartao { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid #2C3036; background: #1E2125; }
+.at-play__cartao b { font-size: 15px; }
+.at-play__cartao > span { font-size: 13px; color: #B4BBB2; line-height: 1.45; }
+.at-play__entrada { height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #2C3036; background: #141619; color: #EDEFEA; font: 15px var(--font-text); caret-color: #C6F135; }
+.at-play__entrada:focus { outline: none; border-color: #C6F135; }
+.at-play__cores { display: flex; flex-wrap: wrap; gap: 10px; }
+.at-play__cores button { width: 34px; height: 34px; border-radius: 10px; border: 2px solid #2C3036; cursor: pointer; }
+.at-play__cores button:hover, .at-play__cores button:focus-visible { border-color: #C6F135; outline: none; }
+.at-play__regras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.at-play__regras li { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #141619; font-size: 14px; }
+.at-play__regras button { border: 0; background: none; color: #8E968C; cursor: pointer; }
+.at-play__cartao--falar { align-items: center; text-align: center; }
+.at-play__falar { width: 84px; height: 84px; border-radius: 50%; border: 0; background: #C6F135; color: #141619; display: grid; place-items: center; cursor: pointer; box-shadow: 0 0 0 10px rgba(198, 241, 53, .12); }
+.at-play__falar--on { animation: at-ideia-pulsa 1.4s infinite; }
+.at-play__editar-fim { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid #2C3036; font-size: 13px; color: #B4BBB2; }
+.at-play__aprov-tit { font-size: 18px; }
+.at-play__barra { height: 8px; border-radius: 4px; background: #2C3036; overflow: hidden; }
+.at-play__barra i { display: block; height: 100%; background: #C6F135; transition: width .3s ease; }
+.at-play__link-lime { align-self: flex-start; border: 0; background: none; color: #C6F135; font: 600 14px var(--font-text); text-decoration: underline; cursor: pointer; padding: 0; }
+.at-play__numeros .at-play__n--ok:not(.at-play__n--on) { color: #C6F135; box-shadow: inset 0 0 0 1px #C6F135; }
+@keyframes at-ideia-pulsa { 0%, 100% { box-shadow: 0 0 0 10px rgba(198, 241, 53, .12); } 50% { box-shadow: 0 0 0 18px rgba(198, 241, 53, .05); } }
+@media (prefers-reduced-motion: reduce) { .at-play__falar--on { animation: none; } .at-play--editar .at-play__palco { transition: none; } }

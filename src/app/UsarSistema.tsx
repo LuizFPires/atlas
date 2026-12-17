@@ -27,7 +27,26 @@ interface Props {
   esperaOcupadoMs?: number
   /** Missões de teste (Luiz, 29/11/2026): sem, o botão "Testar com missões" não aparece. */
   missoes?: () => Promise<Missao[]>
+  /** Modo Editar · Texto (17/12/2026): troca na hora; null = não achou e a tela pede ao Claude. */
+  onTrocarTexto?: (tela: string, de: string, para: string) => Promise<null | { rapido?: boolean; desfazer?: () => Promise<void> }>
+  /** Modo Editar · Regra: as regras anotadas em cada tela, e anotar/tirar. */
+  regras?: Record<string, string[]>
+  onAnotarRegra?: (tela: string, texto: string) => Promise<void>
+  onTirarRegra?: (tela: string, indice: number) => Promise<void>
+  /** Modo Aprovar: as telas aprovadas (ids) e aprovar uma, várias ou todas. */
+  aprovadas?: string[]
+  onAprovar?: (ids: string[] | 'todas') => Promise<void>
 }
+
+type Modo = 'navegar' | 'editar' | 'aprovar'
+type Ferramenta = 'texto' | 'cor' | 'ordem' | 'regra' | 'falar'
+const FERRAMENTAS: { id: Ferramenta; nome: string; icone: 'lapis' | 'paleta' | 'lista' | 'alfinete' | 'microfone' }[] = [
+  { id: 'texto', nome: 'Texto', icone: 'lapis' }, { id: 'cor', nome: 'Cor', icone: 'paleta' }, { id: 'ordem', nome: 'Ordem', icone: 'lista' },
+  { id: 'regra', nome: 'Regra', icone: 'alfinete' }, { id: 'falar', nome: 'Falar', icone: 'microfone' },
+]
+const SEM_REGRAS: Record<string, string[]> = {}
+const NENHUMA: string[] = []
+const CORES = ['#6B5443', '#0F6B5C', '#2B4C7E', '#8A3B5C', '#C48A2C', '#1F1F1F']
 
 interface Marca {
   id: number
@@ -54,7 +73,7 @@ const TIPO: Record<SugestaoMarcacao['tipo'], { rotulo: string; classe: string; s
 
 const tamanho = (t: TelaDesenhada) => (aparelhoDaTela(t) === 'computador' ? { w: LARGURA_COMPUTADOR, h: ALTURA_COMPUTADOR } : { w: LARGURA_CELULAR, h: ALTURA_CELULAR })
 
-export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMandar, missoes, esperaOcupadoMs = 5000 }: Props) {
+export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMandar, missoes, esperaOcupadoMs = 5000, onTrocarTexto, regras = SEM_REGRAS, onAnotarRegra, onTirarRegra, aprovadas = NENHUMA, onAprovar }: Props) {
   const aberto = useRef(true)
   useEffect(() => () => { aberto.current = false }, [])
   const [i, setI] = useState(Math.max(0, telas.findIndex((t) => t.id === inicial)))
@@ -66,6 +85,13 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   const [aviso, setAviso] = useState('')
   const [desfazer, setDesfazer] = useState<null | (() => Promise<void>)>(null)
   const [mudou, setMudou] = useState(false)
+  // Modos do carrossel (Luiz, 17/12/2026): Navegar, Editar (ferramentas ao lado) e Aprovar.
+  const [modo, setModo] = useState<Modo>('navegar')
+  const [ferramenta, setFerramenta] = useState<Ferramenta>('texto')
+  const [tocado, setTocado] = useState('')
+  const [trocarPor, setTrocarPor] = useState('')
+  const [novaRegra, setNovaRegra] = useState('')
+  const [editou, setEditou] = useState(0)
   const [falha, setFalha] = useState('')
   const [esperando, setEsperando] = useState(false) // o Atlas faz outro pedido desta obra: as marcações vão em seguida
   const [geo, setGeo] = useState({ left: 0, top: 0, escala: 1 })
@@ -114,7 +140,59 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   useEffect(() => { const h = setTimeout(() => setAssentada(i), 350); return () => clearTimeout(h) }, [i])
   // Ao abrir uma marcação, o cursor já vai para o campo: a pessoa fala ou escreve na hora (Luiz, 29/11/2026).
   useEffect(() => { if (ed === null) return; const t = setTimeout(() => document.getElementById('at-nota')?.focus(), 0); return () => clearTimeout(t) }, [ed])
-  const voz = useVoz((falado) => { if (ed !== null) setMarcas((ms) => ms.map((m) => (m.id === ed ? { ...m, texto: [m.texto, falado].filter(Boolean).join(' ') } : m))) })
+  const voz = useVoz((falado) => {
+    if (ed !== null) setMarcas((ms) => ms.map((m) => (m.id === ed ? { ...m, texto: [m.texto, falado].filter(Boolean).join(' ') } : m)))
+    else if (modo === 'editar' && ferramenta === 'falar' && falado.trim()) void pedirDireto(falado.trim(), t.id) // Falar: cada fala vira pedido desta tela
+  })
+
+  // ---- Modos Editar e Aprovar (Luiz, 17/12/2026) ----
+  const [aprovadasAqui, setAprovadasAqui] = useState<string[]>(aprovadas)
+  // A lista de fora mudou de verdade (outra versão): fica a de fora (ajuste durante a renderização, sem efeito).
+  const chaveAprovadas = aprovadas.join(',')
+  const [chaveVista, setChaveVista] = useState(chaveAprovadas)
+  if (chaveVista !== chaveAprovadas) { setChaveVista(chaveAprovadas); setAprovadasAqui(aprovadas) }
+  const pronto = (r: void | null | { rapido?: boolean; telas?: number; desfazer?: () => Promise<void> }) => {
+    setEditou((n) => n + 1)
+    if (r && r.rapido) {
+      setAviso((r.telas ?? 0) > 1 ? `A mudança já está nas ${r.telas} telas.` : 'A mudança já está na tela.')
+      if (r.desfazer) { const d = r.desfazer; setDesfazer(() => d) }
+      setMudou(true); setTimeout(() => setMudou(false), 3500)
+    } else setAviso('O ajuste foi feito.')
+  }
+  async function pedirDireto(pedido: string, tela: string) {
+    if (!onMandar) return
+    setTrabalhando(true); setFalha(''); setAviso(''); setDesfazer(null)
+    try { pronto(await onMandar(pedido, tela)) } catch (e) { setFalha(textoDaTrava(e, 'Não consegui fazer essa mudança agora. Tente de novo.')) } finally { setTrabalhando(false) }
+  }
+  const nomeDaTela = () => `a tela ${i + 1} (${t.nome})`
+  const trocarTexto = async () => {
+    const de = tocado, para = trocarPor.trim()
+    if (!de || !para || de === para) return
+    setTocado(''); setTrocarPor('')
+    const r = onTrocarTexto ? await onTrocarTexto(t.id, de, para).catch(() => null) : null
+    if (r) { pronto(r); return }
+    await pedirDireto(`Em ${nomeDaTela()}, troque o texto "${de}" por "${para}".`, t.id)
+  }
+  const mover = (para: 'cima' | 'baixo' | 'tirar') => {
+    const item = tocado
+    if (!item) return
+    setTocado('')
+    void pedirDireto(para === 'tirar' ? `Em ${nomeDaTela()}, tire o item "${item}".` : `Em ${nomeDaTela()}, mova o item "${item}" uma posição para ${para === 'cima' ? 'cima' : 'baixo'}.`, t.id)
+  }
+  const trocarCor = (cor: string) => void pedirDireto(`Troque a cor de destaque para ${cor} em todas as telas (botões, links e realces), mantendo o resto do visual.`, t.id)
+  const anotar = async () => {
+    const texto = novaRegra.trim()
+    if (!texto || !onAnotarRegra) return
+    setNovaRegra('')
+    try { await onAnotarRegra(t.id, texto); setEditou((n) => n + 1) } catch (e) { setFalha(textoDaTrava(e, 'Não consegui anotar a regra agora.')) }
+  }
+  const aprovar = async (ids: string[] | 'todas') => {
+    if (!onAprovar) return
+    setAprovadasAqui((a) => (ids === 'todas' ? telas.map((x) => x.id) : [...new Set([...a, ...ids])]))
+    try { await onAprovar(ids) } catch (e) { setFalha(textoDaTrava(e, 'Não consegui aprovar agora.')) }
+    if (ids !== 'todas') { const j = telas.findIndex((x, k) => k > i && !aprovadasAqui.includes(x.id) && !ids.includes(x.id)); if (j >= 0) vai(j) }
+  }
+  const mudarModo = (m: Modo) => { setModo(m); setTocado(''); setMarcando(false); if (m === 'navegar') setEditou(0) }
 
   // ---- Missões de teste (Luiz, 29/11/2026: Teste 2 do quadro, aprovado) ----
   const missao = mis.aberto && mis.lista ? mis.lista[mis.atual] ?? null : null
@@ -213,7 +291,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
     <div className={cls} role="group" aria-label="Telas">
       {web && <span className="at-play__faixa-rot" aria-hidden="true">TELAS</span>}
       {telas.map((x, j) => (
-        <button key={x.id} type="button" aria-label={`Ir para a tela ${j + 1}`} aria-current={j === i ? 'true' : undefined} className={j === i ? 'at-play__n--on' : ''} title={web ? undefined : x.nome} onClick={() => irPelaLista(j)}
+        <button key={x.id} type="button" aria-label={`Ir para a tela ${j + 1}`} aria-current={j === i ? 'true' : undefined} className={`${j === i ? 'at-play__n--on' : ''}${modo === 'aprovar' && aprovadasAqui.includes(x.id) ? ' at-play__n--ok' : ''}`} title={web ? undefined : x.nome} onClick={() => irPelaLista(j)}
           onMouseEnter={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
           onMouseLeave={web ? () => setPrevia(null) : undefined}
           onFocus={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
@@ -229,7 +307,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
       : <div className="at-play__mini-web at-play__mini-web--cel">{doc && <iframe title={`Miniatura: ${x.nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} />}</div>
   }
   const inicialDaPrevia = doMesmo.some((x) => x.id === abriu) ? abriu : t.id
-  const avisoDaPrevia = { nonce, onTela: aoMudarTela, irPara }
+  const avisoDaPrevia = { nonce, onTela: aoMudarTela, irPara, editar: modo === 'editar' && (ferramenta === 'texto' || ferramenta === 'ordem'), onToque: (tx: string) => { setTocado(tx); setTrocarPor(tx) } }
   // Luiz (29/11/2026): até 2 telas de cada lado, pequenas e sem toque (só olhar), com a legenda embaixo; tocar leva até ela.
   const vizinhas = (lado: -1 | 1) => {
     if (aparelhoDaTela(t) !== 'celular') return null
@@ -333,10 +411,15 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   }
 
   return (
-    <div className={`at-play${mis.aberto ? ' at-play--missoes' : ''}${web ? ' at-play--web' : ''}`} role="dialog" aria-modal="true" aria-label="Usando o sistema">
+    <div className={`at-play${mis.aberto ? ' at-play--missoes' : ''}${web ? ' at-play--web' : ''}${modo === 'editar' ? ' at-play--editar' : ''}${modo === 'aprovar' ? ' at-play--aprovar' : ''}`} role="dialog" aria-modal="true" aria-label="Usando o sistema">
       <div className="at-play__topo">
         <button ref={fechar} type="button" className="at-play__fechar" aria-label="Sair da tela cheia" onClick={onFechar}><Icone nome="x" tamanho={18} /></button>
         <div className="at-play__tit"><span>{obraNome.toLocaleUpperCase('pt-BR')} · USANDO O SISTEMA</span><b>{web ? t.nome : `Tela ${i + 1} de ${total} · ${t.nome}`}</b></div>
+        <div className="at-play__modos" role="group" aria-label="Modo">
+          {([['navegar', 'Navegar', 'olho'], ['editar', 'Editar', 'lapis'], ['aprovar', 'Aprovar', 'check']] as const).map(([m, nome, ic]) => (
+            <button key={m} type="button" aria-pressed={modo === m} className={modo === m ? 'at-play__modo--on' : ''} onClick={() => mudarModo(m)}><Icone nome={ic} tamanho={15} />{nome}</button>
+          ))}
+        </div>
         {web && (
           <div className="at-play__nav-web">
             <button type="button" className="at-play__nav-btn" aria-label="Tela anterior" onClick={() => vai((i + total - 1) % total)}>‹</button>
@@ -376,6 +459,70 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
       </div>
 
       <div className="at-play__lado">
+        {modo === 'editar' && (
+          <section className="at-play__editar" aria-label="Ferramentas de edição">
+            <span className="at-play__m-rot at-play__m-rot--lime">MODO EDIÇÃO · TELA {i + 1} · {t.nome.toLocaleUpperCase('pt-BR')}</span>
+            <div className="at-play__ferr" role="tablist" aria-label="Ferramentas">
+              {FERRAMENTAS.map((f) => (
+                <button key={f.id} type="button" role="tab" aria-selected={ferramenta === f.id} className={ferramenta === f.id ? 'at-play__ferr--on' : ''} onClick={() => { setFerramenta(f.id); setTocado('') }}><Icone nome={f.icone} tamanho={18} />{f.nome}</button>
+              ))}
+            </div>
+            {ferramenta === 'texto' && (tocado
+              ? <form className="at-play__cartao" onSubmit={(e) => { e.preventDefault(); void trocarTexto() }}>
+                  <span className="at-play__m-rot">VOCÊ TOCOU EM</span><b>{tocado}</b>
+                  <label htmlFor="at-trocar" className="at-play__pergunta">Trocar por</label>
+                  <input id="at-trocar" className="at-play__entrada" value={trocarPor} autoFocus onChange={(e) => setTrocarPor(e.target.value)} />
+                  <div className="at-play__acoes"><button type="submit" className="at-play__prim" disabled={!trocarPor.trim() || trocarPor.trim() === tocado || trabalhando}>Trocar</button><button type="button" className="at-play__sec" onClick={() => setTocado('')}>Cancelar</button></div>
+                </form>
+              : <div className="at-play__cartao"><b>Toque no texto da tela e escreva</b><span>Título, botão, rótulo. Muda na hora, sem gastar a assinatura.</span></div>)}
+            {ferramenta === 'cor' && (
+              <div className="at-play__cartao"><b>Cor de destaque · vale para todas as telas</b>
+                <div className="at-play__cores">{CORES.map((c) => <button key={c} type="button" aria-label={`Cor ${c}`} style={{ background: c }} disabled={trabalhando} onClick={() => trocarCor(c)} />)}</div>
+              </div>
+            )}
+            {ferramenta === 'ordem' && (tocado
+              ? <div className="at-play__cartao"><span className="at-play__m-rot">VOCÊ TOCOU EM</span><b>{tocado}</b>
+                  <div className="at-play__acoes"><button type="button" className="at-play__sec" disabled={trabalhando} onClick={() => mover('cima')}>Subir</button><button type="button" className="at-play__sec" disabled={trabalhando} onClick={() => mover('baixo')}>Descer</button><button type="button" className="at-play__sec" disabled={trabalhando} onClick={() => mover('tirar')}>Tirar</button></div>
+                </div>
+              : <div className="at-play__cartao"><b>Toque num item da tela para mudar a ordem</b><span>Itens do menu, cartões e campos do formulário.</span></div>)}
+            {ferramenta === 'regra' && (
+              <form className="at-play__cartao" onSubmit={(e) => { e.preventDefault(); void anotar() }}>
+                <b>Regras desta tela · {(regras[t.id] ?? []).length}</b>
+                {(regras[t.id] ?? []).length > 0 && <ul className="at-play__regras">{(regras[t.id] ?? []).map((r, k) => <li key={k}><span>{r}</span>{onTirarRegra && <button type="button" aria-label={`Tirar a regra: ${r}`} onClick={() => void onTirarRegra(t.id, k)}><Icone nome="x" tamanho={12} /></button>}</li>)}</ul>}
+                <label htmlFor="at-regra" className="at-play__pergunta">Nova regra desta tela</label>
+                <div className="at-play__campo"><textarea id="at-regra" rows={2} value={novaRegra} onChange={(e) => setNovaRegra(e.target.value)} /></div>
+                <span>A regra não muda o desenho: vai junto para a construção.</span>
+                <div className="at-play__acoes"><button type="submit" className="at-play__prim" disabled={!novaRegra.trim()}>Anotar a regra</button></div>
+              </form>
+            )}
+            {ferramenta === 'falar' && (
+              <div className="at-play__cartao at-play__cartao--falar">
+                <button type="button" className={`at-play__falar${voz.gravando ? ' at-play__falar--on' : ''}`} aria-pressed={voz.gravando} aria-label={voz.gravando ? 'Parar de ouvir' : 'Falar um pedido desta tela'} disabled={!voz.suportado || trabalhando} onClick={voz.alternar}><Icone nome="microfone" tamanho={28} /></button>
+                <b>{voz.gravando ? 'Ouvindo esta tela' : 'Toque e fale o que quer mudar'}</b>
+                <span>Quando você para, o que falou vira um pedido desta tela.</span>
+              </div>
+            )}
+            {trabalhando && <div className="at-play__olhando" role="status"><span>O Atlas está fazendo a mudança…</span><Esperando rotulo="Fazendo a mudança" agora="Mudando a tela" costume={[10, 60]} /></div>}
+            {aviso && <p className="at-play__aviso" role="status" aria-label={desfazer ? 'Mudança pronta' : undefined}><b>Pronto.</b> {aviso}{desfazer && <button type="button" className="at-play__desfazer" onClick={() => { const d = desfazer; setDesfazer(null); setAviso(''); void d() }}>Desfazer</button>}</p>}
+            {falha && <p className="at-play__falha" role="alert">{falha}</p>}
+            <div className="at-play__editar-fim">
+              <span>{editou === 0 ? 'Nenhuma mudança ainda' : editou === 1 ? '1 mudança nesta edição' : `${editou} mudanças nesta edição`}</span>
+              <button type="button" className="at-play__prim" onClick={() => mudarModo('navegar')}><Icone nome="check" tamanho={15} /> Concluir e voltar ao carrossel</button>
+            </div>
+          </section>
+        )}
+        {modo === 'aprovar' && (
+          <section className="at-play__editar" aria-label="Aprovar as telas">
+            <b className="at-play__aprov-tit">{aprovadasAqui.filter((id) => telas.some((x) => x.id === id)).length} de {total} telas aprovadas</b>
+            <div className="at-play__barra"><i style={{ width: `${Math.round((100 * aprovadasAqui.filter((id) => telas.some((x) => x.id === id)).length) / Math.max(1, total))}%` }} /></div>
+            {aprovadasAqui.includes(t.id)
+              ? <p className="at-play__aviso" role="status"><b>Aprovada.</b> Esta tela já está aprovada.</p>
+              : <div className="at-play__acoes"><button type="button" className="at-play__prim" onClick={() => void aprovar([t.id])}><Icone nome="check" tamanho={15} /> Aprovar esta tela</button></div>}
+            <div className="at-play__acoes"><button type="button" className="at-play__sec" onClick={() => mudarModo('editar')}>Quero mudar</button></div>
+            {(() => { const faltam = telas.filter((x) => !aprovadasAqui.includes(x.id)).length; return faltam > 0 && <button type="button" className="at-play__link-lime" onClick={() => void aprovar('todas')}>{`Aprovar as ${faltam} que faltam`}</button> })()}
+            <span className="at-play__miuda">Aprovou, o carrossel passa para a próxima que falta. Tela que mudar depois volta a pedir aprovação.</span>
+          </section>
+        )}
         {editando && (() => {
           const k = TIPO[editando.tipo]
           const n = numero(editando)
@@ -421,7 +568,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
             </div>
           )
         })()}
-        {!editando && guardadas.length > 0 && (
+        {modo === 'navegar' && !editando && guardadas.length > 0 && (
           <section className="at-play__lista" aria-label="Suas marcações">
             <span className="at-play__lista-tit">SUAS MARCAÇÕES · {guardadas.length}</span>
             {guardadas.map((m) => (
@@ -438,7 +585,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
             <span className="at-play__miuda">O Atlas cria o que falta e ajusta o que já existe, do jeito que você explicou.</span>
           </section>
         )}
-        {!editando && !guardadas.length && aviso && (
+        {modo === 'navegar' && !editando && !guardadas.length && aviso && (
           <p className="at-play__aviso" role="status" aria-label={desfazer ? 'Mudança pronta' : undefined}><b>Pronto.</b> {aviso}
             {desfazer && <button type="button" className="at-play__desfazer" onClick={() => { const d = desfazer; setDesfazer(null); setAviso(''); void d().catch((e) => setFalha(textoDaTrava(e, 'Não consegui desfazer agora. Tente de novo.'))) }}>Desfazer</button>}
           </p>
@@ -538,7 +685,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
           </div>
         )
       })()}
-      <div className="at-play__rodape">
+      {modo === 'navegar' && <div className="at-play__rodape">
         {mis.aberto ? <span /> : <button type="button" className="at-play__realce" aria-pressed={realce} onClick={() => setRealce((r) => !r)}>{realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'}</button>}
         <div className="at-play__ferramentas" role="toolbar" aria-label="Ferramentas do teste">
           <Ferramenta id="marcar" icone="alvo" curto="Marcar" nome="Marcar um ponto" ligado={marcando} onClick={() => { setMarcando((v) => !v); setEd(null) }}
@@ -548,7 +695,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
           {missoes && <Ferramenta id="missoes" icone="bandeira" curto={mis.aberto ? 'Uso livre' : 'Missões'} nome={mis.aberto ? 'Voltar ao uso livre' : 'Testar com missões'} ligado={mis.aberto} onClick={alternarMissoes}
             dica={mis.aberto ? 'Sai das missões e volta a usar o protótipo do seu jeito.' : 'O Atlas dá tarefas curtas, como um cliente de verdade faria, e mostra onde você travou.'} />}
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

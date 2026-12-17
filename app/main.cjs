@@ -637,6 +637,13 @@ handle('atlas:prototipo:adotarImportado', (pasta) => prototipo.adotarImportado(S
 handle('atlas:prototipo:desenhar', (pasta, nome, estilo, relato) => prototipo.desenhar(String(pasta), String(nome), estilo, String(relato ?? '')))
 handle('atlas:prototipo:ajustar', (pasta, pedido, opcoes) => prototipo.ajustar(String(pasta), String(pedido), opcoes && typeof opcoes.tela === 'string' ? { tela: opcoes.tela.slice(0, 64) } : {}))
 handle('atlas:prototipo:conferir', (pasta) => prototipo.conferir(String(pasta)))
+// Modo Editar e modo Aprovar do carrossel (Luiz, 17/12/2026, grupo A).
+handle('atlas:prototipo:trocarTexto', (pasta, tela, de, para) => prototipo.trocarTexto(String(pasta), String(tela), String(de ?? ''), String(para ?? '')))
+handle('atlas:prototipo:regras', (pasta) => prototipo.regras(String(pasta)))
+handle('atlas:prototipo:anotarRegra', (pasta, tela, texto) => prototipo.anotarRegra(String(pasta), String(tela), String(texto ?? '')))
+handle('atlas:prototipo:tirarRegra', (pasta, tela, i) => prototipo.tirarRegra(String(pasta), String(tela), Number(i)))
+handle('atlas:prototipo:aprovacao', (pasta) => prototipo.aprovacao(String(pasta)))
+handle('atlas:prototipo:aprovar', (pasta, ids) => prototipo.aprovar(String(pasta), ids === 'todas' ? 'todas' : (Array.isArray(ids) ? ids.slice(0, 2000).map(String) : [])))
 handle('atlas:prototipo:voltar', (pasta, numero) => prototipo.voltar(String(pasta), Number(numero)))
 // 3 versões de uma tela (Milestone 36): comparar e escolher. A escolha vira versão nova.
 handle('atlas:prototipo:relato', (pasta) => prototipo.relato(String(pasta)))

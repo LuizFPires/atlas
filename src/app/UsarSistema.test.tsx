@@ -330,3 +330,81 @@ test('pedido de uma tela só leva a tela; mudança rápida mostra "Pronto" com D
   await user.click(within(aviso).getByRole('button', { name: 'Desfazer' }))
   expect(desfazer).toHaveBeenCalledTimes(1)
 })
+
+// Luiz (17/12/2026, grupo A): no carrossel, os modos Navegar, Editar e Aprovar. Editar desliza o carrossel e abre as ferramentas.
+describe('modos Navegar, Editar e Aprovar', () => {
+  async function abrirModos(extra: { onTrocarTexto?: (tela: string, de: string, para: string) => Promise<null> } = {}) {
+    const p = criarPrototipoFixture()
+    const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
+    const telas = e.versoes[0].telas
+    const props = {
+      onMandar: vi.fn<(pedido: string, tela?: string) => Promise<void>>(async () => {}),
+      onTrocarTexto: vi.fn<(tela: string, de: string, para: string) => Promise<null>>(async () => null),
+      onAnotarRegra: vi.fn<(tela: string, texto: string) => Promise<void>>(async () => {}),
+      onAprovar: vi.fn<(ids: string[] | 'todas') => Promise<void>>(async () => {}),
+      ...extra,
+    }
+    const user = userEvent.setup()
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} regras={{ [telas[0].id]: ['Não deixa marcar no domingo.'] }} aprovadas={[]} {...props} /></TemaProvider>)
+    return { user, telas, ...props }
+  }
+  const tocarNoTexto = (texto: string) => {
+    const quadro = document.querySelector('iframe.at-proto__tela') as HTMLIFrameElement
+    act(() => { window.dispatchEvent(new MessageEvent('message', { data: { tipo: 'atlas:toque', texto }, source: quadro.contentWindow })) })
+  }
+  test('começa no Navegar; Editar abre as ferramentas e "Concluir" volta ao carrossel', async () => {
+    const { user } = await abrirModos()
+    const modos = screen.getByRole('group', { name: 'Modo' })
+    expect(within(modos).getByRole('button', { name: 'Navegar' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(modos).getByRole('button', { name: 'Editar' }))
+    const painel = screen.getByRole('region', { name: 'Ferramentas de edição' })
+    for (const f of ['Texto', 'Cor', 'Ordem', 'Regra', 'Falar']) expect(within(painel).getByRole('tab', { name: f })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Usando o sistema' })).toHaveClass('at-play--editar')
+    await user.click(screen.getByRole('button', { name: 'Concluir e voltar ao carrossel' }))
+    expect(within(modos).getByRole('button', { name: 'Navegar' })).toHaveAttribute('aria-pressed', 'true')
+  })
+  test('Texto: toca no texto, escreve o novo e troca; não achou na hora, vira pedido para o Claude', async () => {
+    const { user, telas, onTrocarTexto, onMandar } = await abrirModos()
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    tocarNoTexto('Marcar horário')
+    const campo = screen.getByRole('textbox', { name: 'Trocar por' })
+    expect(campo).toHaveValue('Marcar horário')
+    await user.clear(campo); await user.type(campo, 'Agendar')
+    await user.click(screen.getByRole('button', { name: 'Trocar' }))
+    expect(onTrocarTexto).toHaveBeenCalledWith(telas[0].id, 'Marcar horário', 'Agendar')
+    await waitFor(() => expect(onMandar).toHaveBeenCalled())
+    expect(onMandar.mock.calls[0][0]).toMatch(/Marcar horário[\s\S]*Agendar/)
+    expect(onMandar.mock.calls[0][1]).toBe(telas[0].id)
+  })
+  test('Ordem: toca num item e sobe; Cor: escolhe e vale para todas as telas', async () => {
+    const { user, onMandar } = await abrirModos()
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(screen.getByRole('tab', { name: 'Ordem' }))
+    tocarNoTexto('Caixa')
+    await user.click(screen.getByRole('button', { name: 'Subir' }))
+    expect(onMandar.mock.calls[0][0]).toMatch(/"Caixa"[\s\S]*para cima/)
+    await user.click(screen.getByRole('tab', { name: 'Cor' }))
+    await user.click(screen.getByRole('button', { name: 'Cor #0F6B5C' }))
+    expect(onMandar.mock.calls[1][0]).toMatch(/#0F6B5C[\s\S]*todas as telas/)
+  })
+  test('Regra: as regras da tela aparecem e uma nova é anotada', async () => {
+    const { user, telas, onAnotarRegra } = await abrirModos()
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(screen.getByRole('tab', { name: 'Regra' }))
+    expect(screen.getByText('Não deixa marcar no domingo.')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: 'Nova regra desta tela' }), 'Desconto acima de 10% precisa do gerente.')
+    await user.click(screen.getByRole('button', { name: 'Anotar a regra' }))
+    expect(onAnotarRegra).toHaveBeenCalledWith(telas[0].id, 'Desconto acima de 10% precisa do gerente.')
+  })
+  test('Aprovar: esta tela, ou todas as que faltam; "Quero mudar" abre o Editar', async () => {
+    const { user, telas, onAprovar } = await abrirModos()
+    await user.click(screen.getByRole('button', { name: 'Aprovar' }))
+    expect(screen.getByText(`0 de ${telas.length} telas aprovadas`)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Aprovar esta tela' }))
+    expect(onAprovar).toHaveBeenCalledWith([telas[0].id])
+    await user.click(screen.getByRole('button', { name: /^Aprovar as \d+ que faltam$/ }))
+    expect(onAprovar).toHaveBeenLastCalledWith('todas')
+    await user.click(screen.getByRole('button', { name: 'Quero mudar' }))
+    expect(screen.getByRole('region', { name: 'Ferramentas de edição' })).toBeInTheDocument()
+  })
+})

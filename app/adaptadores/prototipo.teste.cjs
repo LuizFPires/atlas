@@ -1224,3 +1224,50 @@ describe('conferência: o que falta no protótipo', () => {
     assert.ok(!c.faltam[0].titulo.includes('\n'))
   })
 })
+
+// Luiz (17/12/2026, grupo A aprovado): modo Editar no carrossel (texto na hora, regras na tela) e modo Aprovar (tela por tela).
+describe('modo Editar e modo Aprovar', () => {
+  async function pronto() {
+    const m = montar()
+    m.emFila({ telas: [{ id: 'a', nome: 'Agenda' }, { id: 'b', nome: 'Caixa' }] }, { telas: [{ id: 'a', nome: 'Agenda', html: '<h1>Agenda</h1><p>Total &amp; resumo</p>' }, { id: 'b', nome: 'Caixa', html: '<h1>Caixa</h1>' }] })
+    await m.p.desenhar('obra', 'Clínica', ESTILO, 'x')
+    m.chamadas.length = 0
+    return m
+  }
+  test('trocar texto: na hora, sem o Claude; vira versão nova e o texto novo entra escapado', async () => {
+    const { p, chamadas } = await pronto()
+    const r = await p.trocarTexto('obra', 'a', 'Agenda', 'Agenda <do dia>')
+    assert.equal(chamadas.length, 0)
+    assert.equal(r.estado.atual, 2)
+    assert.equal(r.estado.versoes.at(-1).telas.find((t) => t.id === 'a').html, '<h1>Agenda &lt;do dia&gt;</h1><p>Total &amp; resumo</p>')
+    assert.deepEqual(r.rapido, { tela: 'a' })
+  })
+  test('trocar texto com caractere especial acha o texto escapado no HTML', async () => {
+    const { p } = await pronto()
+    const r = await p.trocarTexto('obra', 'a', 'Total & resumo', 'Resumo do dia')
+    assert.match(r.estado.versoes.at(-1).telas.find((t) => t.id === 'a').html, /<p>Resumo do dia<\/p>/)
+  })
+  test('texto que não aparece uma vez só: null (a tela pede ao Claude)', async () => {
+    const { p } = await pronto()
+    assert.equal(await p.trocarTexto('obra', 'a', 'não existe', 'x'), null)
+  })
+  test('regras na tela: guardadas por tela e escritas em prototipo/regras-das-telas.md para a construção', async () => {
+    const { p, raiz } = await pronto()
+    await p.anotarRegra('obra', 'a', 'Não deixa marcar no domingo.')
+    const r = await p.anotarRegra('obra', 'b', 'Só o gerente vê o total do dia.')
+    assert.deepEqual(r, { a: ['Não deixa marcar no domingo.'], b: ['Só o gerente vê o total do dia.'] })
+    const md = fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'regras-das-telas.md'), 'utf8')
+    assert.match(md, /Agenda[\s\S]*Não deixa marcar no domingo\./)
+    assert.match(md, /Caixa[\s\S]*Só o gerente vê o total do dia\./)
+    assert.deepEqual(await p.tirarRegra('obra', 'a', 0), { b: ['Só o gerente vê o total do dia.'] })
+    assert.deepEqual(await p.regras('obra'), { b: ['Só o gerente vê o total do dia.'] })
+  })
+  test('aprovar: tela por tela ou todas; tela que mudou depois de aprovada volta a pedir aprovação', async () => {
+    const { p } = await pronto()
+    assert.deepEqual(await p.aprovacao('obra'), { aprovadas: [], total: 2 })
+    assert.deepEqual(await p.aprovar('obra', ['a']), { aprovadas: ['a'], total: 2 })
+    await p.trocarTexto('obra', 'a', 'Agenda', 'Agenda do dia')
+    assert.deepEqual(await p.aprovacao('obra'), { aprovadas: [], total: 2 }, 'mudou depois de aprovada')
+    assert.deepEqual(await p.aprovar('obra', 'todas'), { aprovadas: ['a', 'b'], total: 2 })
+  })
+})
