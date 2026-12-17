@@ -760,3 +760,42 @@ describe('pedidos em paralelo e pergunta curta', () => {
     expect(screen.queryByRole('button', { name: 'Na hora' })).toBeNull()
   })
 })
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 5): a conferência roda sozinha. Caminho sem saída o Atlas arruma sem perguntar;
+// o que o cliente falou e não tem tela, e as situações que faltam, aparecem com "Criar".
+describe('o Atlas confere o que falta', () => {
+  beforeEach(() => sessionStorage.clear())
+  test('caminho sem saída: o Atlas manda arrumar sozinho, uma vez só, e conta que está arrumando', async () => {
+    const base = criarPrototipoFixture()
+    const pedidos: string[] = []
+    const p: PontePrototipo = {
+      ...base,
+      async desenhar(pasta, nome, estilo, relato) {
+        const e = await base.desenhar(pasta, nome, estilo, relato)
+        e.versoes[0].telas[0] = { ...e.versoes[0].telas[0], html: e.versoes[0].telas[0].html + '<a href="#tela-nao-existe">Ver recibo</a>' }
+        return e
+      },
+      async ajustar(_p, pedido) { pedidos.push(pedido); return new Promise(() => {}) },
+    }
+    await montar(p)
+    const conf = await screen.findByRole('status', { name: 'Conferência do Atlas' })
+    expect(conf).toHaveTextContent(/arrumando sozinho/)
+    expect(pedidos).toHaveLength(1)
+    expect(pedidos[0]).toMatch(/Ver recibo/)
+  })
+  test('o que você falou e não tem tela: aparece com "Criar"; tocar manda o pedido', async () => {
+    const base = criarPrototipoFixture()
+    const pedidos: string[] = []
+    const p: PontePrototipo = {
+      ...base,
+      async conferir() { return { faltam: [{ titulo: 'Emissão de nota fiscal', pedido: 'Crie a tela de emissão de nota fiscal' }], estados: [{ titulo: 'Agenda sem consultas', pedido: 'Crie o estado vazio da agenda' }] } },
+      async ajustar(pasta, pedido) { pedidos.push(pedido); return base.ajustar(pasta, pedido) },
+    }
+    const { user } = await montar(p)
+    const grupo = await screen.findByRole('group', { name: 'Você falou, mas ainda não tem tela' })
+    expect(grupo).toHaveTextContent('Emissão de nota fiscal')
+    expect(screen.getByRole('group', { name: 'Situações que faltam' })).toHaveTextContent('Agenda sem consultas')
+    await user.click(within(grupo).getByRole('button', { name: 'Criar: Emissão de nota fiscal' }))
+    expect(pedidos.at(-1)).toBe('Crie a tela de emissão de nota fiscal')
+  })
+})

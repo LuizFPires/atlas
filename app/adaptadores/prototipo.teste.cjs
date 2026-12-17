@@ -1161,3 +1161,43 @@ describe('pedidos em paralelo e pergunta curta', () => {
     assert.equal(r.resposta, 'O aviso vai na hora do encaixe ou um dia antes?')
   })
 })
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 5): o Atlas confere sozinho o que o cliente falou e ainda não tem tela, e as
+// situações que faltam (lista vazia, erro, sucesso). Guardado por conjunto de telas: mudança pequena não confere de novo.
+describe('conferência: o que falta no protótipo', () => {
+  async function comRelato() {
+    const m = montar()
+    await m.p.desenhar('obra', 'Clínica', ESTILO, 'Quero agenda, nota fiscal e fotos de antes e depois.')
+    m.chamadas.length = 0
+    return m
+  }
+  test('pergunta uma vez (modelo leve, sem ferramentas) e guarda; de novo com as mesmas telas não pergunta', async () => {
+    const { p, chamadas, responder } = await comRelato()
+    responder({ faltam: [{ titulo: 'Emissão de nota fiscal', pedido: 'Crie a tela de emissão de nota fiscal' }], estados: [{ titulo: 'Agenda sem consultas no dia', pedido: 'Crie o estado vazio da agenda' }] })
+    const c = await p.conferir('obra')
+    assert.equal(chamadas.length, 1)
+    assert.equal(chamadas[0].args[chamadas[0].args.indexOf('--model') + 1], 'claude-sonnet-5-5')
+    assert.match(pedidoDe(chamadas[0]), /nota fiscal e fotos de antes e depois/)
+    assert.deepEqual(c.faltam, [{ titulo: 'Emissão de nota fiscal', pedido: 'Crie a tela de emissão de nota fiscal' }])
+    assert.equal(c.estados.length, 1)
+    await p.conferir('obra')
+    assert.equal(chamadas.length, 1, 'mesmas telas: usa o guardado')
+  })
+  test('resposta estranha: nada a mostrar, sem erro e sem guardar', async () => {
+    const { p, chamadas, responder } = await comRelato()
+    responder('isto não é json')
+    const c = await p.conferir('obra')
+    assert.deepEqual([c.faltam, c.estados], [[], []])
+    await p.conferir('obra')
+    assert.equal(chamadas.length, 2, 'não guardou: pergunta de novo na próxima')
+  })
+  test('no máximo 6 de cada, cada item em uma linha', async () => {
+    const { p, responder } = await comRelato()
+    const muitos = Array.from({ length: 9 }, (_, i) => ({ titulo: `Item ${i}\nquebrado`, pedido: `Faça ${i}` }))
+    responder({ faltam: muitos, estados: muitos })
+    const c = await p.conferir('obra')
+    assert.equal(c.faltam.length, 6)
+    assert.equal(c.estados.length, 6)
+    assert.ok(!c.faltam[0].titulo.includes('\n'))
+  })
+})

@@ -503,3 +503,13 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-proto__msg-estado--erro { color: var(--mute); border: 1px solid var(--card-b); }
 .at-proto__msg-opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .at-proto__msg-opcoes button { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--lime); background: none; color: var(--text); font: 500 13px var(--font-text); cursor: pointer; }
+
+/* Conferência do que falta (17/12/2026): grupos com "Criar". */
+.at-proto__conf-falta { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 10px 0 14px; }
+.at-proto__conf-grupo { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--card-b); background: var(--card); }
+.at-proto__conf-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.at-proto__conf-cab b { font-size: 15px; }
+.at-proto__conf-grupo ul { list-style: none; margin: 0; padding: 0; }
+.at-proto__conf-grupo li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--card-b); font-size: 14px; }
+.at-proto__conf-grupo li button, .at-proto__conf-todos { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 99px; border: 0; background: var(--lime); color: var(--on-lime); font: 600 12px var(--font-text); cursor: pointer; white-space: nowrap; }
+.at-proto__conf-todos--sec { background: none; border: 1px solid var(--card-b); color: var(--text); }
