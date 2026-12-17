@@ -494,3 +494,12 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 [data-theme='claro'] .at-play__desfazer { color: var(--lime-txt, #4d6b00); }
 .at-play__aparelho--mudou { animation: at-mudou 1.6s ease-out 2; border-radius: 24px; }
 @media (prefers-reduced-motion: reduce) { .at-play__aparelho--mudou { animation: none; } }
+
+/* Pedidos em paralelo e pergunta curta (17/12/2026). */
+.at-proto__msg-estado { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 99px; font: 600 10px var(--font-mono); letter-spacing: .12em; vertical-align: middle; }
+.at-proto__msg-estado--fazendo { background: var(--lime); color: var(--on-lime); }
+.at-proto__msg-estado--pronto { color: var(--lime); border: 1px solid var(--card-b); }
+[data-theme='claro'] .at-proto__msg-estado--pronto { color: var(--lime-txt, #4d6b00); }
+.at-proto__msg-estado--erro { color: var(--mute); border: 1px solid var(--card-b); }
+.at-proto__msg-opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.at-proto__msg-opcoes button { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--lime); background: none; color: var(--text); font: 500 13px var(--font-text); cursor: pointer; }

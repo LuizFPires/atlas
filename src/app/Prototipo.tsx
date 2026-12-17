@@ -35,7 +35,8 @@ interface Props {
   pedidoInicial?: string
 }
 
-interface Msg { quem: 'CLAUDE' | 'VOCÊ'; txt: string }
+/** Pedidos em paralelo (17/12/2026): cada pedido tem o seu estado; a pergunta curta do Atlas traz opções e o pedido de origem. */
+interface Msg { quem: 'CLAUDE' | 'VOCÊ'; txt: string; id?: number; estado?: 'fazendo' | 'pronto' | 'erro'; opcoes?: string[]; origem?: { texto: string; tela: string | null } }
 
 export const recadoDoErroProto = (e: unknown) => {
   switch (e instanceof Error ? e.message : '') {
@@ -334,29 +335,38 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     } catch (e) { setErro(textoDaTrava(e, 'Não consegui pegar essa imagem (você pode descrever com palavras).')) }
   }
 
-  const enviar = async () => {
-    const texto = pedido.trim()
-    if (!texto || ocupado) return
-    setOcupado(true)
+  // Pedidos em paralelo (Luiz, 17/12/2026): manda o próximo sem esperar o anterior; cada um mostra se está fazendo ou pronto.
+  const seq = useRef(0)
+  const enviar = async (resposta?: { texto: string; tela: string | null; escolha: string }) => {
+    const texto = resposta ? resposta.texto : pedido.trim()
+    if (!texto) return
     setErro('')
     // O pedido (e os nomes dos prints) são DADO para o Claude: o adaptador monta com comoDado/blocoDoCliente.
     const atual = estado.versoes.find((v) => v.numero === estado.atual)
-    const alvo = marcada && atual ? atual.telas.findIndex((t) => t.id === marcada) : -1
+    const alvo = !resposta && marcada && atual ? atual.telas.findIndex((t) => t.id === marcada) : -1
     const comTela = alvo >= 0 && atual ? `Na tela ${alvo + 1} (${atual.telas[alvo].nome}): ${texto}` : texto
-    const completo = [comTela, ...prints.map((n) => `print guardado: ${n}`)].join('\n')
-    setMarcada(null)
-    setMsgs((m) => [...m, { quem: 'VOCÊ', txt: texto }])
-    setPedido('')
-    setPrints([])
+    const completo = resposta ? `${texto}\nResposta do cliente à pergunta do Atlas: ${resposta.escolha}` : [comTela, ...prints.map((n) => `print guardado: ${n}`)].join('\n')
+    const telaAberta = resposta ? resposta.tela : marcada ?? (aba || null)
+    const id = ++seq.current
+    if (!resposta) { setMarcada(null); setPedido(''); setPrints([]) }
+    setMsgs((m) => [...m, { quem: 'VOCÊ', txt: resposta ? resposta.escolha : texto, id, estado: 'fazendo' }])
+    const marcar = (e: Msg['estado']) => setMsgs((m) => m.map((x) => (x.id === id ? { ...x, estado: e } : x)))
     const antes = estado.atual
-    const telaAberta = marcada ?? (aba || null)
     setPronta(null)
     try {
       const r = await prototipo.ajustar(obra.pasta, completo, telaAberta ? { tela: telaAberta } : undefined)
-      setEstado(r.estado)
-      setMsgs((m) => [...m, { quem: 'CLAUDE', txt: r.resposta }])
+      // Respostas podem chegar fora de ordem: fica sempre a versão mais nova.
+      setEstado((e) => (r.estado.versoes.length >= e.versoes.length ? r.estado : e))
+      marcar('pronto')
+      setMsgs((m) => [...m, r.pergunta ? { quem: 'CLAUDE', txt: r.pergunta.texto, opcoes: r.pergunta.opcoes, origem: { texto: completo, tela: telaAberta } } : { quem: 'CLAUDE', txt: r.resposta }])
       if (r.rapido) setPronta({ resposta: (r.rapido.telas ?? 0) > 1 ? `${r.resposta} Valeu para ${r.rapido.telas} telas.` : r.resposta, antes })
-    } catch (x) { setErro(recadoDoErroProto(x)); setPedido(texto) } finally { setOcupado(false) }
+    } catch (x) { marcar('erro'); setErro(recadoDoErroProto(x)); if (!resposta) setPedido((p) => p || texto) }
+  }
+  const responder = (m: Msg, escolha: string) => {
+    if (!m.origem) return
+    const origem = m.origem
+    setMsgs((ms) => ms.map((x) => (x === m ? { ...x, opcoes: undefined } : x)))
+    void enviar({ texto: origem.texto, tela: origem.tela, escolha })
   }
 
   // 3 versões de uma tela: "Quero esta" e "Misturar" (o misturar é um ajuste que cita as versões guardadas na obra).
@@ -428,7 +438,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
             {marcada && versao && (() => { const n = versao.telas.findIndex((t) => t.id === marcada); return n >= 0 ? <span className="at-proto__chip-tela"><span>TELA {n + 1}</span><button type="button" aria-label="Tirar a tela do pedido" onClick={() => setMarcada(null)}><Icone nome="x" tamanho={12} /></button></span> : null })()}
             <textarea id="pedido" rows={1} value={pedido} onChange={(e) => setPedido(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar() } }} placeholder="Fale o que quer mudar: “troque a cor”, “crie uma tela de estoque”…" />
             {arquivos && <button type="button" className="at-proto__clipe at-proto__clipe--txt" aria-label="Mandar foto ou print" title="Mande o print de um app ou site que você gosta, como exemplo do que quer no seu" onClick={() => void anexar()}><Icone nome="clipe" tamanho={18} /> Print de exemplo</button>}
-            <Botao type="submit" disabled={!pedido.trim() || ocupado || !versao}>{ocupado ? 'Ajustando…' : 'Enviar'}</Botao>
+            <Botao type="submit" disabled={!pedido.trim() || !versao}>Enviar</Botao>
           </>}
     </form>
   )
@@ -648,7 +658,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
                   <span role="tooltip" id="at-dica-clipe">Print de exemplo: mande o print de um app ou site que você gosta e diga o que quer igual. O Claude olha a imagem ao ajustar as telas.</span>
                 </span>
               )}
-              <Botao type="submit" disabled={!pedido.trim() || ocupado || !versao}>{ocupado ? 'Ajustando…' : 'Enviar'}</Botao>
+              <Botao type="submit" disabled={!pedido.trim() || !versao}>Enviar</Botao>
             </div>
           </form>
           {msgs.length > 0 && (
@@ -656,7 +666,13 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
               <span className="at-proto__historico-tit">SEUS PEDIDOS</span>
               <ul className="at-proto__msgs" aria-live="polite" aria-label="Conversa com o Claude">
                 {[...msgs].reverse().map((m, i) => (
-                  <li key={`${msgs.length - i}`} className={`at-proto__msg ${m.quem === 'VOCÊ' ? 'at-proto__msg--eu' : ''}`}><b>{m.quem}</b>{m.txt}</li>
+                  <li key={`${msgs.length - i}`} className={`at-proto__msg ${m.quem === 'VOCÊ' ? 'at-proto__msg--eu' : ''}`}>
+                    <b>{m.quem}</b>{m.txt}
+                    {m.estado && <span className={`at-proto__msg-estado at-proto__msg-estado--${m.estado}`}>{m.estado === 'fazendo' ? 'FAZENDO' : m.estado === 'pronto' ? 'PRONTO' : 'NÃO DEU'}</span>}
+                    {m.opcoes && m.opcoes.length > 0 && (
+                      <span className="at-proto__msg-opcoes">{m.opcoes.map((o) => <button key={o} type="button" onClick={() => responder(m, o)}>{o}</button>)}</span>
+                    )}
+                  </li>
                 ))}
               </ul>
             </section>
