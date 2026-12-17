@@ -73,6 +73,8 @@ export interface CanalCelular {
   assistir?(licencaId: string, obraId: string, ate: Date): Promise<void>
   /** Luiz, 16/12/2026: o protótipo da obra para o dono abrir no celular a qualquer hora (um por obra; o novo troca o antigo). */
   salvarPrototipo?(licencaId: string, p: PrototipoDaObra): Promise<void>
+  /** Luiz, 17/12/2026: tira do celular os projetos (e protótipos) de obras fora de `vivas` mexidos antes de `antesDe`. Devolve quantos. */
+  podarProjetos?(licencaId: string, vivas: string[], antesDe: Date): Promise<number>
   prototipos?(licencaId: string): Promise<PrototipoDaObra[]>
   atividades?(licencaId: string): Promise<AtividadeCelular[]>
 }
@@ -491,6 +493,19 @@ export async function publicarPrototipoDaObra(d: Deps, canal: CanalCelular | und
   const token = await guardarTelasDoProjeto(d, armazem, limparTexto(a.nome, 60) || 'Protótipo', a.documento, VALIDADE_PROTOTIPO_DA_OBRA_MS)
   await canal.salvarPrototipo(lic, { obra_id: a.obra_id, token, atualizado_em: d.agora() })
   return { ok: true }
+}
+
+/** Luiz (17/12/2026 14h17: "4 obras em andamento, mas o aplicativo marca 7"): o notebook manda as obras que ainda existem nele;
+ *  o projeto de qualquer outra sai do celular. A obra mexida nos últimos 30 minutos fica (pode ser a que o celular acabou de pedir). */
+export const PODAR_DEPOIS_MS = 30 * 60_000
+export async function podarObrasDoCelular(d: Deps, canal: CanalCelular | undefined, a: Auth & { vivas: unknown }) {
+  if (!canal?.podarProjetos) throw indisponivel()
+  const lic = await licencaDoComputador(d, a)
+  const v = a.vivas
+  if (!Array.isArray(v) || v.length === 0 || v.length > 300 || !v.every((x) => typeof x === 'string' && OBRA_RE.test(x))) throw invalido()
+  if (!(await d.store.tentarEvento(`celular-podar:${lic}`, 120, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
+  const removidas = await canal.podarProjetos(lic, [...new Set(v as string[])], new Date(d.agora().getTime() - PODAR_DEPOIS_MS))
+  return { ok: true, removidas }
 }
 
 /** Testar a ideia: o notebook publica o resumo dos testes de uma obra (substitui o anterior). */

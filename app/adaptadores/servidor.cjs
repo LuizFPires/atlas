@@ -22,6 +22,8 @@ const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/at
   '/celular/momento', '/celular/atividade', '/celular/teste',
   // O protótipo da obra para o dono abrir no celular a qualquer hora (Luiz, 16/12/2026).
   '/celular/prototipo',
+  // As obras que existem no computador; o servidor tira as outras do celular (Luiz, 17/12/2026).
+  '/celular/obras-vivas',
   // Travas recentes no admin (01/12/2026): as paradas do diário das obras.
   '/status-obras/travas', '/status-obras/consumo',
   // M41: avisos no celular do dono (a cota voltou, a obra parou, a obra ficou pronta).

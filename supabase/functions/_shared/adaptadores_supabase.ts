@@ -1041,6 +1041,13 @@ export function criarCanalCelular(): CanalCelular {
       const linhas = await ler(() => t('celular_atividade').select('obra_id,linhas,em').eq('licenca_id', l).not('em', 'is', null).order('em', { ascending: false }), 20)
       return linhas.map((r: any) => ({ obra_id: r.obra_id, linhas: Array.isArray(r.linhas) ? r.linhas : [], em: new Date(r.em) }))
     },
+    async podarProjetos(l, vivas, antesDe) {
+      // Os ids já passaram por OBRA_RE (letras, números, _ . -); vão entre aspas na lista do filtro.
+      const fora = `(${vivas.map((v) => `"${v}"`).join(',')})`
+      const saiu = ok(await t('celular_projetos').delete().eq('licenca_id', l).not('obra_id', 'in', fora).lt('atualizado_em', iso(antesDe)).select('obra_id'), 'celular podarProjetos')
+      ok(await t('celular_prototipos').delete().eq('licenca_id', l).not('obra_id', 'in', fora).lt('atualizado_em', iso(antesDe)), 'celular podarPrototipos')
+      return (saiu ?? []).length
+    },
     async salvarPrototipo(l, p) {
       ok(await t('celular_prototipos').upsert({ licenca_id: l, obra_id: p.obra_id, token: p.token, atualizado_em: iso(p.atualizado_em) }), 'celular salvarPrototipo')
     },
