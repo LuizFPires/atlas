@@ -435,6 +435,9 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const abaVista: Aparelho = abaAoVivo ?? (nComputador > nCelular ? 'computador' : 'celular')
   const mapaVisto = aoVivoDosDois ? mapaAoVivo.filter((m) => aparelhoDaTela(m) === abaVista) : mapaAoVivo
   const prontasAoVivo = new Map((andamento?.telas ?? []).map((t) => [t.id, t]))
+  // Navegar já (Luiz, 17/12/2026): as telas prontas, na ordem do caminho (mapa), já dão para usar enquanto o resto é desenhado.
+  const prontasEmOrdem = mapaAoVivo.map((m) => prontasAoVivo.get(m.id)).filter((t): t is TelaDesenhada => !!t)
+  const telasDoPlay = versao ? versao.telas : desenhando ? prontasEmOrdem : []
 
   return (
     <div className="at-proto">
@@ -492,6 +495,15 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
         <section className="at-proto__palco at-proto__palco--obra" aria-label="Telas sendo desenhadas">
           <Trabalhando titulo="O Claude está desenhando as telas" segundos={480} andamento={prototipo.progresso ? (seg) => { const prontas = mapaAoVivo.filter((m) => prontasAoVivo.has(m.id)).length; return andamento?.tempo ? andamentoDoDesenho({ agoraMs: Date.now(), total: mapaAoVivo.length, prontas, tempo: andamento.tempo }) : andamentoDoDesenho({ segundos: seg, total: mapaAoVivo.length, prontas, segundosAteMapa: mapaSaiuEm.current, parado: !!andamento?.parado }) } : undefined} etapas={['Lendo tudo o que você contou', 'Montando o mapa de telas: nada do que você falou fica de fora', 'Desenhando as telas, em lotes, no seu estilo', 'Ligando as telas entre si para dar para navegar', 'Caprichando nos detalhes e conferindo tudo']} />
           <p className="at-proto__ja-contou">Você já contou a sua ideia na etapa 1. Aqui é só acompanhar: as telas aparecem uma a uma e, quando ficarem prontas, <strong className="at-proto__destaque">você navega e pede o que quiser mudar.</strong></p>
+          {prontasEmOrdem.length > 0 && mapaAoVivo.length > 0 && (
+            <div className="at-proto__ja-navegar" role="status" aria-label="Já dá para navegar">
+              <div>
+                <b>{prontasEmOrdem.length} de {mapaAoVivo.length} telas prontas · o caminho principal primeiro</b>
+                <span>Você já pode tocar, navegar e pedir mudança. Não precisa esperar as {mapaAoVivo.length}: as outras aparecem uma a uma.</span>
+              </div>
+              <Botao onClick={() => setPlayEm(prontasEmOrdem[0].id)}><Icone nome="play" tamanho={16} /> Navegar agora</Botao>
+            </div>
+          )}
           {aoVivoDosDois && (
             <div className="at-proto__abas-vivo" role="tablist" aria-label="Telas por aparelho">
               {(['celular', 'computador'] as const).map((a) => (
@@ -589,8 +601,8 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
         <QuadroDeTelas telas={versao.telas} marcada={marcada} onMarcar={(id) => { setMarcada(id); if (id) abrirGaveta(false) }} onUsar={(id) => setPlayEm(id)} />
       )}
 
-      {versao && playEm && (
-        <UsarSistema obraNome={obra.nome} telas={versao.telas} inicial={playEm} onFechar={() => setPlayEm(null)}
+      {playEm && telasDoPlay.length > 0 && (
+        <UsarSistema obraNome={obra.nome} telas={telasDoPlay} inicial={playEm} onFechar={() => setPlayEm(null)}
           sugerir={prototipo.sugerirMarcacao ? (id, x, y) => prototipo.sugerirMarcacao!(obra.pasta, id, x, y) : undefined}
           missoes={prototipo.missoes ? () => prototipo.missoes!(obra.pasta) : undefined}
           onMandar={async (texto) => {

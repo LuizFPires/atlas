@@ -380,6 +380,22 @@ describe('protótipo desenhado em segundo plano', () => {
     expect(await screen.findByRole('button', { name: /Telas aprovadas: abrir as contas/ }, { timeout: 4000 })).toBeInTheDocument()
   })
 
+  // Luiz (17/12/2026, fluidez do protótipo): não precisa esperar as 40 telas; com as primeiras prontas, já dá para navegar e pedir.
+  test('navegar já: com as primeiras telas prontas, "Navegar agora" abre o protótipo só com elas, enquanto o resto é desenhado', async () => {
+    const user = userEvent.setup()
+    const B = { id: 'b', nome: 'Agenda', html: '<div>agenda</div>' }
+    const p: PontePrototipo = {
+      ...prototipoIndisponivel,
+      async estado() { return { versoes: [], atual: 0 } },
+      async progresso() { return { fase: 'pintando', mapa: [{ id: 'inicio', nome: 'Início' }, { id: 'b', nome: 'Agenda' }, { id: 'c', nome: 'Caixa' }, { id: 'd', nome: 'Mais' }], telas: [B, TELA] } },
+    }
+    render(<TemaProvider><Prototipo vistaInicial="navegar" obra={OBRA_BG} estilo={ESTILOS_EXEMPLO[0]} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+    expect(await screen.findByText(/2 de 4 telas prontas/, {}, { timeout: 4000 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Navegar agora' }))
+    // na ordem do mapa (Início antes de Agenda), só as prontas
+    expect(await screen.findByText('Tela 1 de 2 · Início')).toBeInTheDocument()
+  })
+
   test('mapa pronto e nada pintado ainda: começa a pintar sozinho, com o estilo escolhido', async () => {
     const pintar = vi.fn(async () => ({ versoes: [{ numero: 1, resumo: 'Primeiras telas', telas: [TELA] }], atual: 1 }))
     const p: PontePrototipo = {
