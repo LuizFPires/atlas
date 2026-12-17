@@ -735,3 +735,44 @@ describe('mudança pequena em segundos', () => {
     expect(await screen.findByRole('status', { name: 'Mudança pronta' })).toHaveTextContent(/Valeu para 3 telas/)
   })
 })
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 4): pede várias coisas sem esperar a anterior; vago, o Atlas pergunta UMA coisa.
+describe('pedidos em paralelo e pergunta curta', () => {
+  test('dá para mandar o segundo pedido com o primeiro ainda andando; cada um mostra se está fazendo ou pronto', async () => {
+    const base = criarPrototipoFixture()
+    const soltar: Array<() => void> = []
+    const p: PontePrototipo = { ...base, async ajustar(pasta, pedido) { await new Promise<void>((ok) => soltar.push(ok)); return base.ajustar(pasta, pedido) } }
+    const { user } = await montar(p)
+    await screen.findByTitle(/Tela Marcar horário/)
+    await abrirPedido(user)
+    await user.type(screen.getByLabelText('Pedir ajuste'), 'botão maior')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    await user.type(screen.getByLabelText('Pedir ajuste'), 'troque a cor')
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    const lista = screen.getByRole('list', { name: 'Conversa com o Claude' })
+    expect(within(lista).getAllByText('FAZENDO')).toHaveLength(2)
+    await act(async () => { soltar.shift()!(); soltar.shift()!() })
+    expect(await within(lista).findAllByText('PRONTO')).toHaveLength(2)
+  })
+  test('pergunta curta: as opções viram botões; tocar numa manda o pedido de novo com a resposta', async () => {
+    const base = criarPrototipoFixture()
+    const vistos: string[] = []
+    const p: PontePrototipo = {
+      ...base,
+      async ajustar(pasta, pedido, opcoes) {
+        vistos.push(pedido)
+        if (vistos.length === 1) return { estado: await base.estado(pasta), resposta: 'O aviso vai na hora ou um dia antes?', pergunta: { texto: 'O aviso vai na hora ou um dia antes?', opcoes: ['Na hora', 'Um dia antes'] } }
+        return { ...(await base.ajustar(pasta, pedido)), rapido: opcoes?.tela ? { tela: opcoes.tela } : undefined }
+      },
+    }
+    const { user } = await montar(p)
+    await screen.findByTitle(/Tela Marcar horário/)
+    await abrirPedido(user)
+    await user.type(screen.getByLabelText('Pedir ajuste'), 'avisa pelo WhatsApp')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    await user.click(await screen.findByRole('button', { name: 'Um dia antes' }))
+    expect(vistos[1]).toMatch(/avisa pelo WhatsApp[\s\S]*Um dia antes/)
+    expect(screen.queryByRole('button', { name: 'Na hora' })).toBeNull()
+  })
+})

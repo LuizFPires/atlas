@@ -1129,3 +1129,58 @@ describe('mudança que vale para todas as telas', () => {
     assert.deepEqual(r.rapido, { tela: 'a' })
   })
 })
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 4): pedidos em telas diferentes andam juntos; vago, o Atlas pergunta UMA coisa.
+describe('pedidos em paralelo e pergunta curta', () => {
+  async function duas(executarExtra) {
+    const raiz = tmp()
+    fs.mkdirSync(path.join(raiz, 'obra'))
+    let rodando = 0, pico = 0
+    const fila = [resp(1), resp(1)] // mapa + 1 lote
+    const executar = async (args, o) => {
+      const pedido = String(o.entrada)
+      if (/MUDANÇA PEQUENA/.test(pedido)) {
+        rodando++; pico = Math.max(pico, rodando)
+        await new Promise((r) => setTimeout(r, 40))
+        rodando--
+        return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(executarExtra(pedido)) }), erro: '' }
+      }
+      const r = fila.shift() ?? resp(9)
+      return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(r) }), erro: '' }
+    }
+    const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+    const p = criarPrototipo({ raiz, disparo, esperaVezMs: 5 })
+    await p.desenhar('obra', 'Barbearia', ESTILO) // inicio = <div>v1</div>, agenda = <div>agenda</div>
+    return { p, pico: () => pico }
+  }
+  test('telas diferentes: os dois pedidos ao Claude saem juntos e a versão final tem as duas mudanças', async () => {
+    const { p, pico } = await duas((pedido) => /Tela aberta: inicio/.test(pedido)
+      ? { rapido: true, trocas: [{ de: '<div>v1</div>', para: '<div>INICIO NOVO</div>' }], resposta: 'ok 1' }
+      : { rapido: true, trocas: [{ de: '<div>agenda</div>', para: '<div>AGENDA NOVA</div>' }], resposta: 'ok 2' })
+    const [a, b] = await Promise.all([p.ajustar('obra', 'muda o início', { tela: 'inicio' }), p.ajustar('obra', 'muda a agenda', { tela: 'agenda' })])
+    assert.equal(pico(), 2, 'ao mesmo tempo')
+    assert.ok(a.rapido && b.rapido)
+    const e = await p.estado('obra')
+    const v = e.versoes.find((x) => x.numero === e.atual)
+    assert.equal(e.atual, 3)
+    assert.match(v.telas.find((t) => t.id === 'inicio').html, /INICIO NOVO/)
+    assert.match(v.telas.find((t) => t.id === 'agenda').html, /AGENDA NOVA/)
+  })
+  test('a mesma tela: um depois do outro (o segundo já vê o que o primeiro fez)', async () => {
+    let n = 0
+    const { p, pico } = await duas(() => (++n === 1
+      ? { rapido: true, trocas: [{ de: '<div>v1</div>', para: '<div>v1</div><b>A</b>' }], resposta: 'ok' }
+      : { rapido: true, trocas: [{ de: '<b>A</b>', para: '<b>A</b><b>B</b>' }], resposta: 'ok' }))
+    await Promise.all([p.ajustar('obra', 'põe A', { tela: 'inicio' }), p.ajustar('obra', 'põe B', { tela: 'inicio' })])
+    assert.equal(pico(), 1)
+    const e = await p.estado('obra')
+    assert.match(e.versoes.find((x) => x.numero === e.atual).telas.find((t) => t.id === 'inicio').html, /<b>A<\/b><b>B<\/b>/)
+  })
+  test('pedido vago: o Atlas faz UMA pergunta com opções e não muda nada', async () => {
+    const { p } = await duas(() => ({ pergunta: 'O aviso vai na hora do encaixe ou um dia antes?', opcoes: ['Na hora', 'Um dia antes', 'Os dois'] }))
+    const r = await p.ajustar('obra', 'avisa o paciente pelo WhatsApp', { tela: 'inicio' })
+    assert.deepEqual(r.pergunta, { texto: 'O aviso vai na hora do encaixe ou um dia antes?', opcoes: ['Na hora', 'Um dia antes', 'Os dois'] })
+    assert.equal(r.estado.atual, 1, 'nada muda até a pessoa responder')
+    assert.equal(r.resposta, 'O aviso vai na hora do encaixe ou um dia antes?')
+  })
+})

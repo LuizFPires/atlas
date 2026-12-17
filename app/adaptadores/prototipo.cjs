@@ -80,8 +80,9 @@ function pedidoRapido(pedido, tela, nomesDasTelas) {
     '- Se o pedido é pequeno e só desta tela (trocar um texto, uma cor, um tamanho, um ícone, a ordem de itens, tirar ou pôr um botão, um campo ou um item de lista), faça com TROCAS EXATAS de trecho: cada "de" é um pedaço que aparece UMA vez só, igualzinho, no HTML abaixo; "para" é o que fica no lugar.',
     '- Se o pedido mexe em outra tela, cria tela nova, muda o fluxo ou o jeito da tela inteira, ou você não tem certeza: responda só {"rapido": false}.',
     '- Se o que muda se REPETE em todas as telas (menu de baixo ou lateral, topo, cores, letra, jeito dos botões), ponha "todas": true e escolha trechos que aparecem igualzinho nas outras telas (o CSS base em <style data-atlas-base>, a lista de itens do menu sem a classe da tela ativa). O Atlas aplica as mesmas trocas em todas as telas do mesmo aparelho.',
+    '- Se o pedido está vago e falta UMA informação que muda o resultado (ex.: quando um aviso vai, para quem, qual opção), não adivinhe: responda {"pergunta": "uma pergunta curta e simples", "opcoes": ["2 a 4 respostas curtas"]}.',
     '- Sem script, sem imagens ou links externos; links entre telas só com href="#tela-<id>".',
-    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"rapido": true, "todas": false, "trocas": [{"de": "...", "para": "..."}], "resumo": "até 80 letras do que mudou", "resposta": "1 frase simples para o cliente"} ou {"rapido": false}.',
+    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"rapido": true, "todas": false, "trocas": [{"de": "...", "para": "..."}], "resumo": "até 80 letras do que mudou", "resposta": "1 frase simples para o cliente"}, {"pergunta": "...", "opcoes": [...]} ou {"rapido": false}.',
     '',
     `Telas do protótipo (para saber se o pedido é desta tela): ${nomesDasTelas.join('; ').slice(0, 4000)}`,
     `Tela aberta: ${tela.id} (${tela.nome})`,
@@ -653,6 +654,52 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
     } finally { andamento.delete(pasta); relogios.delete(pasta) }
   }
 
+  // Pedidos em paralelo (Luiz, 17/12/2026): a mudança pequena de uma tela não espera a de outra tela. Na MESMA tela, um depois do
+  // outro (o segundo já vê o que o primeiro fez). A gravação da versão é curta e segue a vez da obra.
+  const travasTela = new Map()
+  async function naTela(chave, fn) {
+    const antes = travasTela.get(chave) ?? Promise.resolve()
+    let soltar = () => {}
+    const minha = new Promise((ok) => { soltar = ok })
+    const cauda = antes.then(() => minha)
+    travasTela.set(chave, cauda)
+    await antes
+    try { return await fn() } finally { soltar(); if (travasTela.get(chave) === cauda) travasTela.delete(chave) }
+  }
+  /** Mudança pequena numa tela: devolve o resultado, uma pergunta curta, ou null (não é pequena: o caminho de sempre). */
+  function rapido(pasta, pedido, telaId) {
+    if (!comoDado(pedido, 2000).length) return Promise.reject(new Error('pedido-vazio'))
+    return naTela(`${pasta}\0${telaId}`, async () => {
+      const e = ler(pasta)
+      const atual = e.versoes.find((v) => v.numero === e.atual)
+      if (!atual) throw new Error('sem-prototipo')
+      const alvo = atual.telas.find((t) => t.id === telaId)
+      if (!alvo) return null
+      let j = null
+      try {
+        j = extrairJson(await disparo.perguntar(pasta, pedidoRapido(pedido, alvo, atual.telas.map((t) => `${t.id} (${t.nome})`)), { modelo: ECONOMICO, ferramentas: false, timeoutMs: 120_000, maxSaida: 400_000, tipo: 'protótipo · mudança rápida' }), 'objeto')
+      } catch (x) { if (x && /^(claude-nao-logado|claude-cota|obra-excluida)$/.test(x.message)) throw x; return null }
+      // Vago: UMA pergunta com opções para tocar; nada muda até a pessoa responder.
+      if (j && typeof j.pergunta === 'string' && j.pergunta.trim()) {
+        const texto = umaLinha(j.pergunta, 200)
+        const opcoes = (Array.isArray(j.opcoes) ? j.opcoes : []).filter((o) => typeof o === 'string').map((o) => umaLinha(o, 40)).filter(Boolean).slice(0, 4)
+        return { estado: ler(pasta), resposta: texto, pergunta: { texto, opcoes } }
+      }
+      if (!aplicarTrocas(alvo.html, j)) return null
+      return naVez(pasta, async () => {
+        // Grava em cima da versão de AGORA (outro pedido pode ter entrado enquanto o Claude pensava). A tela mudou: caminho de sempre.
+        const e2 = ler(pasta)
+        const a2 = e2.versoes.find((v) => v.numero === e2.atual)
+        const alvo2 = a2?.telas.find((t) => t.id === telaId)
+        if (!alvo2 || alvo2.html !== alvo.html) return null
+        const novo = j.todas === true ? trocasEmTodas(a2.telas, alvo2, j.trocas) : (() => { const h = aplicarTrocas(alvo2.html, j); return h ? { telas: a2.telas.map((t) => (t.id === telaId ? { ...t, html: h } : t)), mudaram: 1, so: true } : null })()
+        if (!novo) return null
+        const numero = gravarVersao(pasta, umaLinha(j.resumo, 80, 'Ajuste pedido por você'), novo.telas, pedido)
+        return { estado: ler(pasta), resposta: umaLinha(j.resposta, 300) || `Pronto, fiz o ajuste. Está na versão ${numero}.`, rapido: novo.so ? { tela: telaId } : { tela: telaId, telas: novo.mudaram } }
+      })
+    })
+  }
+
   async function exclusivo(pasta, fn) {
     pastaDaObra(raiz, pasta)
     if (ocupadas.has(pasta)) throw new Error('ocupado')
@@ -822,26 +869,12 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
     ajustar(pasta, pedido, opcoes = {}) {
       pasta = String(pasta)
       const telaId = opcoes && typeof opcoes.tela === 'string' ? opcoes.tela : null
-      return naVez(pasta, async () => {
+      const normal = () => naVez(pasta, async () => {
         const linhas = comoDado(String(pedido ?? ''), 2000)
         if (!linhas.length) throw new Error('pedido-vazio')
         const e = ler(pasta)
         const atual = e.versoes.find((v) => v.numero === e.atual)
         if (!atual) throw new Error('sem-prototipo')
-        // Mudança pequena em segundos (17/12/2026): com a tela aberta, tenta primeiro só nela, com o modelo leve e sem ferramentas.
-        const alvo = telaId ? atual.telas.find((t) => t.id === telaId) : null
-        if (alvo) {
-          let novo = null, j = null
-          try {
-            j = extrairJson(await disparo.perguntar(pasta, pedidoRapido(String(pedido), alvo, atual.telas.map((t) => `${t.id} (${t.nome})`)), { modelo: ECONOMICO, ferramentas: false, timeoutMs: 120_000, maxSaida: 400_000, tipo: 'protótipo · mudança rápida' }), 'objeto')
-            if (j && j.todas === true && aplicarTrocas(alvo.html, j)) novo = trocasEmTodas(atual.telas, alvo, j.trocas)
-            else { const h = aplicarTrocas(alvo.html, j); novo = h ? { telas: atual.telas.map((t) => (t.id === alvo.id ? { ...t, html: h } : t)), mudaram: 1, so: true } : null }
-          } catch (x) { if (x && /^(claude-nao-logado|claude-cota|obra-excluida)$/.test(x.message)) throw x /* o resto: o caminho de sempre */ }
-          if (novo) {
-            const numero = gravarVersao(pasta, umaLinha(j.resumo, 80, 'Ajuste pedido por você'), novo.telas, pedido)
-            return { estado: ler(pasta), resposta: umaLinha(j.resposta, 300) || `Pronto, fiz o ajuste. Está na versão ${numero}.`, rapido: novo.so ? { tela: alvo.id } : { tela: alvo.id, telas: novo.mudaram } }
-          }
-        }
         const bruto = extrairJson(await disparo.perguntar(pasta, pedidoAjustar(String(pedido), atual.telas.map((t) => `${t.id} (${t.nome}, ${t.aparelho ?? "celular"})`), atual.numero), { permitirGit: true, timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · ajuste' }), 'objeto')
         // Pedido grande: veio só o plano. O Atlas desenha em partes de LOTE, até LOTES_JUNTOS ao mesmo tempo (como no 1º desenho).
         const plano = planoDoJson(bruto)
@@ -876,6 +909,9 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
         const numero = gravarVersao(pasta, r.resumo, telas, pedido)
         return { estado: ler(pasta), resposta: r.resposta || `Pronto, fiz o ajuste. Está na versão ${numero}.` }
       })
+      // Mudança pequena em segundos (17/12/2026): com a tela aberta, tenta primeiro só nela; não sendo pequena, o caminho de sempre.
+      if (!telaId) return normal()
+      return rapido(pasta, String(pedido ?? ''), telaId).then((r) => r ?? normal())
     },
 
     /** O que o cliente contou (prototipo/relato.md), para voltar à etapa da ideia sem perder nada. */
