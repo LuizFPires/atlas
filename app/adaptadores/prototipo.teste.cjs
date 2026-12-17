@@ -131,9 +131,9 @@ test('sem limite de 8: mapa de telas primeiro, depois desenho em lotes de 5 com 
   const ids = Array.from({ length: 12 }, (_, i) => `t${i + 1}`)
   emFila(
     { telas: ids.map((id) => ({ id, nome: `Tela ${id}`, descricao: `o que a ${id} mostra` })) },
-    { telas: ids.slice(0, 5).map(tela) },
-    { telas: ids.slice(5, 10).map(tela) },
-    { telas: ids.slice(10).map(tela) },
+    { telas: ids.slice(0, 3).map(tela) },
+    { telas: ids.slice(3, 8).map(tela) },
+    { telas: ids.slice(8).map(tela) },
   )
   const e = await p.desenhar('obra', 'Colore', ESTILO, 'muitas telas')
   assert.equal(chamadas.length, 4)
@@ -150,8 +150,8 @@ test('estilo compartilhado: depois da 1ª tela, o Claude não reescreve o CSS ba
   const BASE = '<style>.btn{background:#123;border-radius:10px}.card{padding:16px}</style>'
   emFila(
     { telas: ids.map((id) => ({ id, nome: `Tela ${id}`, descricao: 'x' })) },
-    { telas: ids.slice(0, 5).map((id) => ({ id, nome: id, html: `${BASE}<div class="btn">${id}</div>` })) },
-    { telas: [{ id: 't6', nome: 't6', html: '<style>.so-esta{color:red}</style><div class="card so-esta">t6</div>' }, { id: 't7', nome: 't7', html: '<div class="card">t7</div>' }] },
+    { telas: ids.slice(0, 3).map((id) => ({ id, nome: id, html: `${BASE}<div class="btn">${id}</div>` })) },
+    { telas: [{ id: 't4', nome: 't4', html: '<div class="card">t4</div>' }, { id: 't5', nome: 't5', html: '<div class="card">t5</div>' }, { id: 't6', nome: 't6', html: '<style>.so-esta{color:red}</style><div class="card so-esta">t6</div>' }, { id: 't7', nome: 't7', html: '<div class="card">t7</div>' }] },
   )
   const e = await p.desenhar('obra', 'Colore', ESTILO, 'telas')
   assert.match(pedidoDe(chamadas[2]), /NÃO repita/)
@@ -258,14 +258,37 @@ test('andamento ao vivo: o mapa aparece primeiro e cada lote pronto já pode ser
   const { p, emFila, aoChamar } = montar()
   assert.equal(p.progresso('obra'), null)
   const ids = Array.from({ length: 7 }, (_, i) => `t${i + 1}`)
-  emFila({ telas: ids.map((id) => ({ id, nome: `Tela ${id}` })) }, { telas: ids.slice(0, 5).map(tela) }, { telas: ids.slice(5).map(tela) })
+  emFila({ telas: ids.map((id) => ({ id, nome: `Tela ${id}` })) }, { telas: ids.slice(0, 3).map(tela) }, { telas: ids.slice(3).map(tela) })
   const vistos = []
   let obra = null
   aoChamar((n) => { const a = p.progresso('obra'); vistos.push(a ? `${n}:${a.mapa.length}:${a.telas.length}` : `${n}:-`) })
   obra = await p.desenhar('obra', 'Colore', ESTILO, 'x')
-  assert.deepEqual(vistos, ['0:0:0', '1:7:0', '2:7:5']) // antes do mapa; mapa pronto; 1º lote pronto
+  assert.deepEqual(vistos, ['0:0:0', '1:7:0', '2:7:3']) // antes do mapa; mapa pronto; 1º lote (o caminho principal, 3 telas) pronto
   assert.equal(p.progresso('obra'), null)
   assert.equal(obra.versoes[0].telas.length, 7)
+})
+
+// Luiz, 17/12/2026 (fluidez do protótipo): o caminho principal sai primeiro, num lote menor, para já dar para navegar.
+test('navegar já: o 1º lote é só o caminho principal (as 3 primeiras telas do mapa); os outros, de 5 em 5', async () => {
+  const raiz = tmp()
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  const ids = Array.from({ length: 13 }, (_, i) => `t${i + 1}`)
+  const lotes = []
+  const executar = async (args, o) => {
+    const pedido = String(o.entrada)
+    let r
+    if (/FASE 2 de 2/.test(pedido)) {
+      const m = /\(ids: ([^)]+)\)/.exec(pedido)
+      lotes.push(m[1].split(', '))
+      r = { telas: m[1].split(', ').map(tela) }
+    } else r = { telas: ids.map((id) => ({ id, nome: `Tela ${id}` })) }
+    return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(r) }), erro: '' }
+  }
+  const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+  const p = criarPrototipo({ raiz, disparo })
+  await p.desenhar('obra', 'Colore', ESTILO, 'x')
+  assert.deepEqual(lotes[0], ['t1', 't2', 't3'])
+  assert.deepEqual(lotes.slice(1).map((l) => l.length), [5, 5])
 })
 
 // Luiz, 23/11/2026: "direto no Claude é muito mais rápido que pelo Atlas". Os lotes iam um depois do outro.
@@ -602,7 +625,7 @@ describe('marcações (Milestone 40, Luiz 24/11/2026: "o Atlas pode sugerir ou r
 test('depois do 1º desenho (até 40), o protótipo cresce sem teto: pedir mais telas nunca trava', async () => {
   const { p, emFila } = montar()
   const ids = Array.from({ length: 40 }, (_, i) => `t${i + 1}`)
-  emFila({ telas: ids.map((id) => ({ id, nome: `Tela ${id}` })) }, ...Array.from({ length: 8 }, (_, k) => ({ telas: ids.slice(k * 5, k * 5 + 5).map(tela) })))
+  emFila({ telas: ids.map((id) => ({ id, nome: `Tela ${id}` })) }, ...[0, 3, 8, 13, 18, 23, 28, 33, 38].map((de, k, l) => ({ telas: ids.slice(de, l[k + 1] ?? 40).map(tela) })))
   await p.desenhar('obra', 'Colore', ESTILO, 'x')
   let total = 40
   for (const n of [3, 10, 25]) {
@@ -641,7 +664,7 @@ test('economia: os arquivos da obra (design system, relato, planilha) vão junto
   const { raiz, p, chamadas, emFila } = montar()
   fs.writeFileSync(path.join(raiz, 'obra', 'design-system.md'), '# Design system da obra\n\n## Cores\n- destaque: #B5651D\n')
   const ids = ['t1', 't2', 't3', 't4', 't5', 't6']
-  emFila({ telas: ids.map((id) => ({ id, nome: `Tela ${id}`, descricao: 'x' })) }, { telas: ids.slice(0, 5).map(tela) }, { telas: ids.slice(5).map(tela) })
+  emFila({ telas: ids.map((id) => ({ id, nome: `Tela ${id}`, descricao: 'x' })) }, { telas: ids.slice(0, 3).map(tela) }, { telas: ids.slice(3).map(tela) })
   await p.desenhar('obra', 'Colore', ESTILO, 'quero ver a agenda do dia')
   const lote = pedidoDe(chamadas[1])
   assert.match(lote, /## Cores\n- destaque: #B5651D/) // inteiro, com a marcação (não vira texto corrido)
@@ -765,7 +788,7 @@ test('tempo do desenho: o andamento traz o início real e cada lote, e o ritmo f
   assert.equal(noUltimoLote.fase, 'pintando')
   assert.equal(noUltimoLote.tempo.inicioMs, mapeando.tempo.inicioMs, 'mapa e telas no mesmo relógio')
   assert.equal(noUltimoLote.tempo.juntos, 3)
-  assert.deepEqual(noUltimoLote.tempo.lotes.map((l) => l.telas), [5, 5, 2])
+  assert.deepEqual(noUltimoLote.tempo.lotes.map((l) => l.telas), [3, 5, 4]) // o caminho principal sai num lote menor
   assert.ok(noUltimoLote.tempo.lotes[0].fimMs >= noUltimoLote.tempo.lotes[0].inicioMs + 25, '1º lote terminou e foi medido')
   assert.ok(noUltimoLote.tempo.lotes.slice(1).every((l) => l.inicioMs !== null && l.fimMs === null), 'os outros estão rodando juntos')
   assert.ok(noUltimoLote.tempo.agoraMs >= noUltimoLote.tempo.inicioMs)
@@ -879,7 +902,7 @@ describe('protótipo nasce das telas do jeito escolhido', () => {
   test('todo lote leva as telas-modelo e o CSS do jeito; o Atlas põe esse CSS em todas as telas, inclusive nas primeiras', async () => {
     const { p, raiz, chamadas, emFila } = montar()
     comJeito(raiz)
-    emFila(mapa(), lote(0, 5), lote(5, 7))
+    emFila(mapa(), lote(0, 3), lote(3, 7))
     const e = await p.desenhar('obra', 'Colore', ESTILO, 'telas')
     for (const c of chamadas.slice(1)) {
       const pedido = pedidoDe(c)
@@ -904,7 +927,7 @@ describe('protótipo nasce das telas do jeito escolhido', () => {
       juntos++; pico = Math.max(pico, juntos)
       await new Promise((r) => setTimeout(r, 30))
       juntos--
-      return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(meu === 2 ? lote(0, 5) : lote(5, 7)) }), erro: '' }
+      return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(meu === 2 ? lote(0, 3) : lote(3, 7)) }), erro: '' }
     }
     const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
     const e = await criarPrototipo({ raiz, disparo }).desenhar('obra', 'Colore', ESTILO, 'telas')
@@ -915,7 +938,7 @@ describe('protótipo nasce das telas do jeito escolhido', () => {
   test('o modelo acompanha o aparelho do lote: tela de computador recebe os moldes de computador', async () => {
     const { p, raiz, chamadas, emFila } = montar()
     comJeito(raiz)
-    emFila(mapa((i) => (i < 5 ? 'celular' : 'computador')), lote(0, 5), lote(5, 7))
+    emFila(mapa((i) => (i < 3 ? 'celular' : 'computador')), lote(0, 3), lote(3, 7))
     await p.desenhar('obra', 'Colore', ESTILO, 'telas')
     const [so1, so2] = [pedidoDe(chamadas[1]), pedidoDe(chamadas[2])].sort((a, b) => (a.includes('molde computador 1') ? 1 : 0) - (b.includes('molde computador 1') ? 1 : 0))
     assert.ok(so1.includes('molde celular 3') && !so1.includes('molde computador 1'))
@@ -925,7 +948,7 @@ describe('protótipo nasce das telas do jeito escolhido', () => {
   test('molde estragado ou com código não entra: o desenho segue como antes, pela 1ª tela', async () => {
     const { p, raiz, chamadas, emFila } = montar()
     comJeito(raiz, { 'celular-2.html': '<style>x</style><script>alert(1)</script>' })
-    emFila(mapa(), lote(0, 5), lote(5, 7))
+    emFila(mapa(), lote(0, 3), lote(3, 7))
     const e = await p.desenhar('obra', 'Colore', ESTILO, 'telas')
     assert.equal(e.versoes[0].telas.length, 7)
     assert.doesNotMatch(pedidoDe(chamadas[1]), /TELAS-MODELO/)
@@ -934,7 +957,7 @@ describe('protótipo nasce das telas do jeito escolhido', () => {
 
   test('obra sem jeito escolhido (identidade própria ou obra antiga): nada muda', async () => {
     const { p, chamadas, emFila } = montar()
-    emFila(mapa(), lote(0, 5), lote(5, 7))
+    emFila(mapa(), lote(0, 3), lote(3, 7))
     await p.desenhar('obra', 'Colore', ESTILO, 'telas')
     assert.doesNotMatch(pedidoDe(chamadas[1]), /TELAS-MODELO/)
   })

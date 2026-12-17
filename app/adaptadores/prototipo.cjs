@@ -40,6 +40,7 @@ const RESERVA_APARELHO = 15 // sistema com celular e computador: pelo menos 15 t
 const limiteDoMapa = (plano) => (plano === 'max' || plano === 'ultra' ? MAX_TELAS_MAPA_MAX : MAX_TELAS_MAPA)
 const MAX_TELAS_TOTAL = 2000
 const LOTE = 5
+const LOTE_PRIMEIRO = 3 // o caminho principal sai primeiro, num lote menor: já dá para navegar (Luiz, 17/12/2026)
 const LOTES_JUNTOS = 3 // lotes desenhados ao mesmo tempo depois do 1º (mais rápido, sem disparar dezenas de pedidos de uma vez)
 const ID_TELA = /^[a-z0-9][a-z0-9-]{0,40}$/
 const PERIGOSO = /<\s*(script|iframe|object|embed)\b/i
@@ -606,7 +607,9 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
       }
       const faltam = mapa.filter((t) => !feitas.has(t.id))
       const lotes = []
-      for (let i = 0; i < faltam.length; i += LOTE) lotes.push(faltam.slice(i, i + LOTE))
+      // O 1º lote é o caminho principal (as primeiras telas do mapa), menor, para sair logo; os outros, de LOTE em LOTE.
+      const primeiro = faltam[0]?.id === mapa[0].id ? LOTE_PRIMEIRO : LOTE
+      for (let i = 0; i < faltam.length; i += (i === 0 ? primeiro : LOTE)) lotes.push(faltam.slice(i, i + (i === 0 ? primeiro : LOTE)))
       relogio.lotes = lotes.map((l) => ({ ids: l, telas: l.length, inicioMs: null, fimMs: null }))
       // Com o jeito escolhido, o modelo já existe: nenhum lote espera a 1ª tela e todos seguem as mesmas telas-modelo.
       const modelo = modeloDoJeito(raiz, pasta)

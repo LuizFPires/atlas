@@ -1080,6 +1080,25 @@ describe('protótipo da obra no celular, a qualquer hora', () => {
     expect(t.protos).toHaveLength(2)
     expect(t.projetos).toEqual([]) // não mexe no projeto do celular
   })
+  // Luiz (17/12/2026, fluidez do protótipo): no celular também dá para navegar nas primeiras telas enquanto o resto é desenhado.
+  test('navegar já: com as telas sendo desenhadas, publica as prontas (na ordem do mapa) e de novo quando chegam mais', async () => {
+    const t = comProtos()
+    await t.pontes.obras.criarSubpasta('Zoe Clinic')
+    const mapa = [{ id: 'inicio', nome: 'Início' }, { id: 'agenda', nome: 'Agenda' }, { id: 'caixa', nome: 'Caixa' }]
+    let telas = [{ id: 'agenda', nome: 'Agenda', html: '<div>AGENDA-PRONTA</div>' }, { id: 'inicio', nome: 'Início', html: '<div>INICIO-PRONTO</div>' }]
+    t.pontes.prototipo.progresso = async () => ({ fase: 'pintando', mapa, telas })
+    await t.ex.publicarPrototipos()
+    expect(t.protos).toHaveLength(1)
+    const doc = t.protos[0].documento
+    expect(doc.indexOf('INICIO-PRONTO')).toBeGreaterThan(-1)
+    expect(doc.indexOf('INICIO-PRONTO')).toBeLessThan(doc.indexOf('AGENDA-PRONTA'))
+    await t.ex.publicarPrototipos()
+    expect(t.protos).toHaveLength(1) // nada novo: não manda de novo
+    telas = [...telas, { id: 'caixa', nome: 'Caixa', html: '<div>CAIXA-PRONTA</div>' }]
+    await t.ex.publicarPrototipos()
+    expect(t.protos).toHaveLength(2)
+    expect(t.protos[1].documento).toContain('CAIXA-PRONTA')
+  })
   test('renova sozinho depois de 7 dias (o endereço do celular não vence com a obra parada)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
