@@ -22,7 +22,14 @@ const entrar = async (api = criarRepresentanteFixture()) => {
 const juliana = () => screen.getByRole('button', { name: /Juliana \+1/ })
 
 describe('agenda em grade', () => {
-  beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante') })
+  // As conversas e o horário travado de exemplo caem nos 2 próximos dias úteis. Numa quinta ou sexta, o segundo cai na semana
+  // seguinte e some da grade: os testes quebravam nesses dias (17/12/2026). Fixa uma segunda-feira para todos.
+  beforeEach(() => {
+    sessionStorage.clear(); localStorage.clear(); window.history.replaceState(null, '', '/representante')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-14T10:00:00-03:00'))
+  })
+  afterEach(() => { vi.useRealTimers() })
 
   it('abre na semana: dias nas colunas, horas nas linhas, conversa em verde com quantas pessoas; legenda e botões', async () => {
     await entrar()
