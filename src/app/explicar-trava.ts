@@ -98,6 +98,9 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'kit-grande': { houve: 'As instruções de construção chegaram corrompidas.', fazer: 'Tente de novo. Se repetir, toque em Chamar o Claude.' },
   'kit-temp': { houve: 'Não consegui preparar uma pasta temporária para a construção.', fazer: 'Confira se o disco não está cheio e tente de novo.' },
   'obra-com-config-suspeita': { houve: 'Apareceu na pasta da obra um arquivo de configuração que o Atlas não criou, e por segurança ele não mexe na obra.', fazer: 'Toque em Chamar o Claude: ele mostra qual arquivo é e como tirar.' },
+  // Luiz (17/12/2026): ao excluir, o Atlas já parou o Claude daquela obra e tentou de novo; quem segura é outro programa.
+  'obra-excluida': { houve: 'Esta obra foi excluída enquanto o Claude trabalhava nela, e o trabalho parou junto.', fazer: 'Não precisa fazer nada: ela já saiu do Canteiro.' },
+  'obra-em-uso': { houve: 'Algum programa do computador está com a pasta da obra aberta, e o Windows não deixa mandar para a Lixeira.', fazer: 'Feche o Explorador de Arquivos, o VS Code ou o terminal que estiverem nessa pasta e toque em Excluir de novo.' },
   'obra-concluida': { houve: 'Esta obra já está concluída.', fazer: 'Para mudar algo, use Pedir mudança na obra.' },
   'nada-para-corrigir': { houve: 'A vistoria já não tem pontos para corrigir.', fazer: 'Toque em Colocar no ar de novo.' },
   'obra-embargada': { houve: 'Esta obra foi pausada pela regra de uso do Atlas.', fazer: 'Leia o aviso na tela da obra; se achar que foi engano, conte por lá.' },

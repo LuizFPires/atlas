@@ -88,6 +88,17 @@ function resolverClaude(env = process.env) {
  * como flag); texto do cliente só entra por `entrada` (stdin). Sem shell (nunca), com timeout e saída limitada.
  * `cwd` (pasta da obra) deve vir de caminhoSeguro. Executável: resolverClaude (ou `resolvido` injetado em teste).
  */
+// O Claude que está rodando, com a pasta onde roda (Luiz, 17/12/2026): ao excluir uma obra, o Atlas para o que estiver lá dentro,
+// porque o Windows não manda para a Lixeira uma pasta com programa trabalhando dentro.
+const RODANDO = new Set()
+const dentroDe = (dir, cwd) => { const r = path.relative(path.resolve(dir), path.resolve(String(cwd || ''))); return r === '' || (!!r && !r.startsWith('..') && !path.isAbsolute(r)) }
+/** Para o Claude que roda dentro de `dir`; quem esperava recebe "obra-excluida". Espera os programas fecharem. Devolve quantos parou. */
+async function pararClaudeEm(dir) {
+  const alvos = [...RODANDO].filter((x) => dentroDe(dir, x.cwd))
+  await Promise.all(alvos.map((x) => x.parar()))
+  return alvos.length
+}
+
 function executarClaude(args, { cwd, entrada, timeoutMs = 30_000, maxSaida = 1_000_000, env = process.env, resolvido, pronto } = {}) {
   if (!Array.isArray(args) || args.some((a) => typeof a !== 'string' || /[\r\n\0]/.test(a))) return Promise.reject(new Error('args-invalidos'))
   const r = resolvido || resolverClaude(env)
@@ -100,6 +111,12 @@ function executarClaude(args, { cwd, entrada, timeoutMs = 30_000, maxSaida = 1_0
     let out = ''
     let err = ''
     let fim = false
+    let fechou
+    const fechado = new Promise((r) => { fechou = r })
+    const vivo = { cwd, parar: async () => { require('./plataforma.cjs').pararArvore(filho); encerrar(reject, new Error('obra-excluida')); await Promise.race([fechado, new Promise((r) => setTimeout(r, 5000))]) } }
+    RODANDO.add(vivo)
+    filho.on('close', () => { RODANDO.delete(vivo); fechou() })
+    filho.on('error', () => { RODANDO.delete(vivo); fechou() })
     const t = setTimeout(() => { require('./plataforma.cjs').pararArvore(filho); encerrar(reject, new Error('claude-timeout')) }, timeoutMs)
     function encerrar(fn, v) { if (fim) return; fim = true; clearTimeout(t); fn(v) }
     filho.stdout.on('data', (d) => {
@@ -212,4 +229,4 @@ function iniciarClaudeEmFluxo(args, { cwd, entrada, env = process.env, resolvido
   return { parar, fim }
 }
 
-module.exports = { envMinimo, caminhoSeguro, criarArquivoExclusivo, copiarExclusivo, HOSTS_OFICIAIS, urlOficial, abrirExterno, executarClaude, executarClaudeNoTerminal, iniciarClaudeEmFluxo, resolverClaude, pastasDoClaudeWindows }
+module.exports = { envMinimo, caminhoSeguro, criarArquivoExclusivo, copiarExclusivo, HOSTS_OFICIAIS, urlOficial, abrirExterno, executarClaude, pararClaudeEm, executarClaudeNoTerminal, iniciarClaudeEmFluxo, resolverClaude, pastasDoClaudeWindows }

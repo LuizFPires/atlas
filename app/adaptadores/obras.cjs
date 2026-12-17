@@ -10,7 +10,7 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { caminhoSeguro } = require('../seguro.cjs')
+const { caminhoSeguro, pararClaudeEm } = require('../seguro.cjs')
 
 /** Igual a nomeParaPasta de src/app/ponte-obras.ts (manter em sincronia). */
 function nomeParaPasta(nome) {
@@ -47,7 +47,7 @@ function nomeDaMarca(raiz, pasta) {
   return n === '(sem nome)' ? '' : n
 }
 
-function criarObras({ raiz = raizPadrao(), shell, pararLinha } = {}) {
+function criarObras({ raiz = raizPadrao(), shell, pararLinha, pararClaude = pararClaudeEm, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const garantirRaiz = () => { fs.mkdirSync(raiz, { recursive: true }) }
   return {
     raiz: () => raiz,
@@ -106,7 +106,15 @@ function criarObras({ raiz = raizPadrao(), shell, pararLinha } = {}) {
       try { plan = fs.readFileSync(caminhoSeguro(raiz, pasta, 'PLAN.md'), 'utf8') } catch { /* sem plano: ainda no projeto */ }
       if (plan !== null && /^\s*[-*]\s+\[[xX]\]/m.test(plan) && !/^\s*[-*]\s+\[ \]/m.test(plan)) throw new Error('obra-concluida')
       if (pararLinha) pararLinha(pasta)
-      await shell.trashItem(dir)
+      // Luiz, 17/12/2026: o Claude trabalhando dentro da pasta (ex.: os textos das telas dos jeitos) segura a pasta no Windows.
+      // Para ele, espera o Windows soltar e tenta de novo sozinho; se ainda não der, é a pasta aberta em outro programa.
+      try { await pararClaude(dir) } catch { /* segue: a Lixeira diz se ainda está presa */ }
+      for (let tentativa = 1; ; tentativa++) {
+        try { await shell.trashItem(dir); return } catch {
+          if (tentativa >= 4) throw new Error('obra-em-uso')
+          await esperar(1500)
+        }
+      }
     },
     async abrirPasta() {
       garantirRaiz()

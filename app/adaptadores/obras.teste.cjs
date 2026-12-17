@@ -49,6 +49,30 @@ test('excluir obra (Luiz, 23/11/2026): só em andamento; para a construção e m
   await assert.rejects(o.excluir('nao-existe'), /obra-inexistente/)
 })
 
+// Luiz (17/12/2026 13h03): o Claude trabalhava dentro da pasta e o Windows recusou a Lixeira. O Atlas para o Claude daquela obra,
+// espera ele soltar a pasta e tenta de novo sozinho; se ainda assim não der, diz o motivo certo ("obra-em-uso").
+test('excluir: para o Claude da obra antes, e tenta de novo enquanto o Windows ainda segura a pasta', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-obras-'))
+  fs.mkdirSync(path.join(raiz, 'sinal-verde'))
+  const ordem = []
+  let recusas = 2
+  const o = criarObras({ raiz, esperar: async () => {}, pararLinha: () => ordem.push('linha'), pararClaude: async (dir) => { ordem.push(`claude:${path.basename(dir)}`); return 1 },
+    shell: { trashItem: async (p) => { ordem.push('lixeira'); if (recusas-- > 0) throw new Error('Failed to move item to trash'); fs.rmSync(p, { recursive: true }) } } })
+  await o.excluir('sinal-verde')
+  assert.deepEqual(ordem, ['linha', 'claude:sinal-verde', 'lixeira', 'lixeira', 'lixeira'])
+  assert.equal(fs.existsSync(path.join(raiz, 'sinal-verde')), false)
+})
+
+test('excluir: se o Windows seguir segurando a pasta, o erro é "obra-em-uso" (e a pasta fica)', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-obras-'))
+  fs.mkdirSync(path.join(raiz, 'aberta'))
+  let tentativas = 0
+  const o = criarObras({ raiz, esperar: async () => {}, pararClaude: async () => 0, shell: { trashItem: async () => { tentativas++; throw new Error('Failed to move item to trash') } } })
+  await assert.rejects(o.excluir('aberta'), /^Error: obra-em-uso$/)
+  assert.equal(tentativas, 4)
+  assert.ok(fs.existsSync(path.join(raiz, 'aberta')))
+})
+
 test('situação: obra no ar traz o endereço e o dia (o domínio próprio no ar vence o .vercel.app)', async () => {
   const { raiz, o } = montar()
   const escrever = (pasta, arq, obj) => { const c = path.join(raiz, pasta, '.atlas', arq); fs.mkdirSync(path.dirname(c), { recursive: true }); fs.writeFileSync(c, JSON.stringify(obj)) }

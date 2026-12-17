@@ -95,7 +95,7 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
       setLidas((l) => (l ?? []).filter((x) => x.pasta !== o.pasta))
       setExcluindo(null)
     } catch (e) {
-      setErroExcluir(e instanceof Error && e.message === 'obra-concluida' ? 'Obra concluída não pode ser excluída.' : textoDaTrava(e, 'Não consegui excluir. Feche a pasta da obra se ela estiver aberta.'))
+      setErroExcluir(e instanceof Error && e.message === 'obra-concluida' ? 'Obra concluída não pode ser excluída.' : (e instanceof Error && e.message === 'obra-em-uso' ? textoDaTrava(e, 'Não consegui excluir.').replace(/ \(código: [^)]*\)$/, '') : textoDaTrava(e, 'Não consegui excluir. Feche a pasta da obra se ela estiver aberta.')))
     } finally { setOcupado(false) }
   }
 

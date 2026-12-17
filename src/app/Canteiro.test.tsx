@@ -134,6 +134,20 @@ describe('excluir obra (Luiz, 23/11/2026)', () => {
     expect(screen.queryByRole('article', { name: /^Academia do ze/ })).toBeNull()
   })
 
+  // Luiz (17/12/2026 13h03): "Não consegui excluir… Aconteceu algo que o Atlas ainda não sabe explicar (código: Error)".
+  test('pasta presa por outro programa: diz o que houve e o que fazer, sem "não sei explicar"', async () => {
+    const comExcluir = { ...ponte, excluir: async () => { throw new Error('obra-em-uso') } } as PonteObras
+    render(<Canteiro modo="canteiro" obras={comExcluir} painel={painel} onAbrir={() => {}} onNova={() => {}} />)
+    const cartao = await screen.findByRole('article', { name: /^Academia do ze/ })
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Excluir a obra Academia do ze' }))
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Excluir para sempre' }))
+    const dlg = screen.getByRole('alertdialog')
+    expect(dlg).toHaveTextContent('Não consegui excluir. Algum programa do computador está com a pasta da obra aberta')
+    expect(dlg).toHaveTextContent('Feche o Explorador de Arquivos, o VS Code ou o terminal que estiverem nessa pasta')
+    expect(dlg).not.toHaveTextContent(/não sabe explicar|código: Error/)
+    expect(screen.getByRole('article', { name: /^Academia do ze/ })).toBeInTheDocument()
+  })
+
   test('obra concluída nunca tem lixeira', async () => {
     const comExcluir = { ...ponte, excluir: async () => {} } as PonteObras
     render(<Canteiro modo="concluidas" obras={comExcluir} painel={painel} onAbrir={() => {}} onNova={() => {}} />)
