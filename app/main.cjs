@@ -245,7 +245,7 @@ const reduzirLogo = (dados) => {
     return { dados: (height > 160 ? img.resize({ height: 160, quality: 'best' }) : img).toPNG(), tipo: 'png' }
   } catch { return null }
 }
-const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, reduzirImagem: reduzirLogo, arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
+const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, plano: () => planoClaude, reduzirImagem: reduzirLogo, arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
 // Protótipo que parou no meio (sem internet, computador desligado; pedido do Luiz, 23/11/2026): ao abrir o Atlas e a cada 2 min,
 // continua sozinho de onde parou (as telas prontas ficam salvas). Ainda sem internet: tenta de novo na próxima volta.
 const retomarPrototipos = () => { void prototipo.retomarPendentes().catch(() => {}) }
