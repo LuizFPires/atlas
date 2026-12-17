@@ -15,7 +15,6 @@ const montar = (ideia: PonteIdeia, onConcluir = vi.fn()) => {
 const roteiro = () => screen.getByRole('list', { name: 'Roteiro da conversa' })
 const topico = (nome: RegExp) => within(roteiro()).getByText(nome).closest('li')!
 const escrever = async (texto: string) => {
-  await userEvent.click(screen.getByRole('button', { name: 'Prefiro escrever' }))
   await userEvent.type(screen.getByRole('textbox', { name: 'O que você contou' }), texto)
 }
 const terminei = () => userEvent.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
@@ -24,16 +23,18 @@ const so = (fim: Conferencia) => vi.fn(async (_r: string, f?: boolean) => (f ? f
 const seguir = () => screen.getByRole('button', { name: 'Está certo, criar o visual →' })
 afterEach(() => { localStorage.clear(); usarMotorDeVoz(null, undefined, { forcar: false }) })
 
-test('a primeira tela é o microfone grande, com o roteiro ao lado; o campo de texto só aparece em "Prefiro escrever"', async () => {
+// Luiz (17/12/2026, teste da ZOE CLINIC: a pessoa travou para falar): falar e escrever lado a lado, com o mesmo peso.
+test('a primeira tela tem os dois jeitos lado a lado (falar e escrever), com o roteiro; sem "Prefiro escrever" escondido', async () => {
   montar({ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) })
-  expect(screen.getByRole('button', { name: 'Começar a falar' })).toBeInTheDocument()
-  expect(screen.getByText('Toque no microfone e comece a falar')).toBeInTheDocument()
-  expect(screen.queryByRole('textbox', { name: 'O que você contou' })).toBeNull()
+  const falar = screen.getByRole('region', { name: 'Conte falando' })
+  const escreverQuadro = screen.getByRole('region', { name: 'Conte escrevendo' })
+  expect(within(falar).getByRole('button', { name: 'Começar a falar' })).toBeInTheDocument()
+  expect(within(falar).getByText('Toque no microfone e comece a falar')).toBeInTheDocument()
+  expect(within(escreverQuadro).getByRole('textbox', { name: 'O que você contou' })).toHaveValue('')
+  expect(screen.queryByRole('button', { name: 'Prefiro escrever' })).toBeNull()
   expect(within(roteiro()).getAllByRole('listitem')).toHaveLength(7)
   expect(screen.getByText('Aplicativo, sistema ou site: o Atlas faz os três.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Voltar|Minhas obras/ })).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Prefiro escrever' }))
-  expect(screen.getByRole('textbox', { name: 'O que você contou' })).toBeInTheDocument()
 })
 
 test('a pessoa conta: depois de uma pausa o Atlas confere e as bolinhas dos tópicos respondidos ficam verdes', async () => {
@@ -370,5 +371,48 @@ describe('a ideia abre no modo que a pessoa escolheu na tela de obra nova', () =
     localStorage.setItem('atlas:rascunho:ideia', JSON.stringify({ relato: 'já contei uma parte', pulados: [] }))
     abrir('falar')
     expect(screen.queryByRole('button', { name: 'Terminei de falar' })).toBeNull()
+  })
+})
+
+// Luiz (17/12/2026): como no Claude direto, depois das perguntas o Atlas sugere e conversa. Nada entra sem "Incluir".
+describe('o Atlas sugere antes da revisão', () => {
+  const SUG = [
+    { tipo: 'funcionalidade' as const, titulo: 'Confirmação com 1 toque', porque: 'Menos faltas.', pedido: 'Crie a confirmação da consulta pelo WhatsApp.' },
+    { tipo: 'boa-pratica' as const, titulo: 'Autorização para fotos', porque: 'Protege a clínica.', pedido: 'Peça a autorização do paciente antes de guardar fotos.' },
+  ]
+  const comSugestoes = async (extra: Partial<PonteIdeia> = {}) => {
+    const r = montar({ conferir: so({ cobertos: [], faltam: [], titulo: 'Agenda' }), sugerir: vi.fn(async () => ({ sugestoes: SUG })), ...extra })
+    await escrever(LONGO)
+    await terminei()
+    return r
+  }
+  test('incluir uma e deixar a outra: só a incluída vai junto do relato', async () => {
+    const { onConcluir } = await comSugestoes()
+    expect(await screen.findByRole('heading', { name: 'Pensei em mais coisas para o seu negócio' })).toBeInTheDocument()
+    const cartao = screen.getByRole('group', { name: 'Confirmação com 1 toque' })
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Incluir' }))
+    expect(within(cartao).getByText('INCLUÍDA')).toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('group', { name: 'Autorização para fotos' })).getByRole('button', { name: 'Agora não' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Seguir com 1 ideia →' }))
+    await userEvent.click(seguir())
+    const relato = onConcluir.mock.calls[0][0].relato as string
+    expect(relato).toContain('Crie a confirmação da consulta pelo WhatsApp.')
+    expect(relato).not.toContain('Peça a autorização')
+  })
+  test('conversa: a pessoa pergunta, o Atlas responde e o pedido vira cartão para incluir', async () => {
+    const conversar = vi.fn<NonNullable<PonteIdeia['conversar']>>(async () => ({ resposta: 'Dá sim. Sugiro um link de agendamento.', sugestao: { tipo: 'pedido' as const, titulo: 'Agendamento online', porque: 'Menos ligações.', pedido: 'Crie o agendamento online.' } }))
+    await comSugestoes({ conversar })
+    await screen.findByRole('heading', { name: 'Pensei em mais coisas para o seu negócio' })
+    await userEvent.type(screen.getByRole('textbox', { name: 'Converse com o Atlas' }), 'E dá para o paciente agendar sozinho?')
+    await userEvent.click(screen.getByRole('button', { name: 'Mandar para o Atlas' }))
+    expect(await screen.findByText('Dá sim. Sugiro um link de agendamento.')).toBeInTheDocument()
+    expect(conversar.mock.calls[0][2]).toBe('E dá para o paciente agendar sozinho?')
+    expect(screen.getByRole('group', { name: 'Agendamento online' })).toBeInTheDocument()
+  })
+  test('o Claude não respondeu as sugestões: segue para a revisão, sem travar', async () => {
+    montar({ conferir: so({ cobertos: [], faltam: [], titulo: 'Agenda' }), sugerir: vi.fn(async () => { throw new Error('claude-falhou') }) })
+    await escrever(LONGO)
+    await terminei()
+    expect(await screen.findByRole('button', { name: 'Está certo, criar o visual →' })).toBeInTheDocument()
   })
 })

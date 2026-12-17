@@ -53,7 +53,7 @@ test('do celular: faltou decidir — perguntas com respostas prontas, as decisõ
   const api = criarApiCelularFixture({ perguntas })
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Digitar em vez de falar' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
   await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
@@ -79,7 +79,7 @@ test('do celular: "Pular: o Atlas decide tudo" manda as decisões recomendadas d
   const api = criarApiCelularFixture({ perguntas: [{ pergunta: 'Qual é a regra?', porque: 'p' }] })
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Digitar em vez de falar' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
   await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
@@ -95,7 +95,7 @@ test('do celular: ideia, visual, telas surgindo, ajuste, nome e deixar o Atlas c
   await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
   // Etapa 1: a ideia (falada ou escrita).
   expect(screen.getByText(/Etapa 1 de 3/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Digitar em vez de falar' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
   await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   // Etapa 2: o visual.
@@ -1261,7 +1261,7 @@ test('na etapa das telas, "Tela cheia" abre o mesmo protótipo ocupando o telefo
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Digitar em vez de falar' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
   await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
@@ -1269,4 +1269,14 @@ test('na etapa das telas, "Tela cheia" abre o mesmo protótipo ocupando o telefo
   await userEvent.click(await screen.findByRole('button', { name: 'Tela cheia' }, { timeout: 4000 }))
   const cheio = await screen.findByRole('dialog')
   expect(within(cheio).getByTitle(/^Protótipo/)).toHaveAttribute('sandbox', '')
+})
+
+// Luiz (17/12/2026, teste da ZOE CLINIC): no celular também, falar e escrever com o mesmo peso, lado a lado.
+test('a ideia no celular: Falar e Escrever lado a lado; Escrever abre o campo já com o cursor', async () => {
+  render(<AppCelular api={criarApiCelularFixture()} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+  const jeitos = screen.getByRole('group', { name: 'Como você quer contar' })
+  expect(within(jeitos).getByRole('button', { name: 'Falar' })).toBeInTheDocument()
+  await userEvent.click(within(jeitos).getByRole('button', { name: 'Escrever' }))
+  expect(screen.getByLabelText(/O que o Atlas escreveu/)).toHaveFocus()
 })

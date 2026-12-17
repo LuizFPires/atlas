@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { textoDaTrava } from './explicar-trava'
-import { Botao, CampoFalado, Icone, Microfone, useVoz } from '../ui'
+import { Botao, CampoFalado, Esperando, Icone, useVoz } from '../ui'
 import type { EstadoVoz } from '../ui/voz-motor'
 import { useIdioma } from '../i18n/app'
 import { assinarVoz, estadoVoz } from '../ui/voz-motor'
-import { TOPICOS, type Conferencia, type Faltou, type IdTopico, type PonteIdeia } from './ponte-ideia'
+import { TOPICOS, type Conferencia, type Faltou, type IdTopico, type MensagemIdeia, type PonteIdeia, type SugestaoIdeia } from './ponte-ideia'
 import { BloqueioPolitica } from './BloqueioPolitica'
 import { politicaIndisponivel, type PontePolitica } from './ponte-politica'
 import { blocoDecisoes, linhaDecisao, nomeDoAssunto, recomendadaDe, respondida as respondidaR, respostaDe as respostaR } from './decisoes'
@@ -76,12 +76,14 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   const [rascunho, setRascunho] = useState<Rascunho>(() => { const r = lerRascunho(); return relatoInicial && !r.relato ? { ...r, relato: relatoInicial } : r })
   const [erro, setErro] = useState('')
   const [cobertos, setCobertos] = useState<Partial<Record<IdTopico, string>>>({})
-  const [etapa, setEtapa] = useState<'contar' | 'entendendo' | 'perguntas' | 'entendeu' | 'politica'>('contar')
+  const [etapa, setEtapa] = useState<'contar' | 'entendendo' | 'perguntas' | 'sugestoes' | 'entendeu' | 'politica'>('contar')
   const [passo, setPasso] = useState(0)
   const [sinaisPolitica, setSinaisPolitica] = useState<string[]>([])
   const { relato, pulados } = rascunho
   // Escrever (ou ver o texto) é a exceção: a pessoa fala com o microfone grande e o texto não aparece (03/12/2026).
-  const [escrevendo, setEscrevendo] = useState(() => !!rascunho.relato.trim() || iniciar === 'escrever')
+  // "escrever" (tela de obra nova): o cursor já fica no campo, piscando em verde-limão (Luiz, 17/12/2026).
+  const campoRelato = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { if (iniciar === 'escrever') campoRelato.current?.focus() }, [iniciar])
   const relatoRef = useRef(relato)
   useEffect(() => { relatoRef.current = relato }, [relato])
   const vozAgora = useSyncExternalStore(assinarVoz, estadoVoz, estadoVoz)
@@ -171,8 +173,38 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
     setRespostas(c.faltam.map(() => '')); setDecididas(c.faltam.map(() => false)); setEscolhas(c.faltam.map(() => [])); setPergunta(c.faltam.length > 0 ? -1 : 0); setVender(c.venda ? c.venda.paraVender : undefined)
     setPasso(2)
     await new Promise((ok) => setTimeout(ok, 350))
-    setEtapa(c.faltam.length > 0 || c.venda ? 'perguntas' : 'entendeu')
+    if (c.faltam.length > 0 || c.venda) setEtapa('perguntas'); else irParaRevisao()
   }
+
+  // Sugestões do Atlas (Luiz, 17/12/2026: "o Claude sugere, pergunta, extrapola o raciocínio do cliente"): depois das perguntas e
+  // antes da revisão. Nada entra sem "Incluir"; o Claude não respondeu: segue para a revisão sem travar.
+  const [sugestoes, setSugestoes] = useState<SugestaoIdeia[] | null>(null)
+  const [incluidas, setIncluidas] = useState<string[]>([])
+  const [recusadas, setRecusadas] = useState<string[]>([])
+  const [conversa, setConversa] = useState<MensagemIdeia[]>([])
+  const [mensagem, setMensagem] = useState('')
+  const [conversando, setConversando] = useState(false)
+  const sugeriuPara = useRef<string | null>(null)
+  const irParaRevisao = () => {
+    if (!ideia.sugerir || sugeriuPara.current === relatoRef.current) { setEtapa(sugestoes && sugestoes.length ? 'sugestoes' : 'entendeu'); return }
+    sugeriuPara.current = relatoRef.current
+    setSugestoes(null); setIncluidas([]); setRecusadas([]); setConversa([])
+    setEtapa('sugestoes')
+    ideia.sugerir(relatoRef.current).then((r) => { if (r.sugestoes.length) setSugestoes(r.sugestoes); else setEtapa('entendeu') }, () => setEtapa('entendeu'))
+  }
+  const mandarConversa = async () => {
+    const m = mensagem.trim()
+    if (!m || conversando || !ideia.conversar) return
+    setConversando(true); setMensagem('')
+    const antes = conversa
+    setConversa([...antes, { quem: 'eu', texto: m }])
+    try {
+      const r = await ideia.conversar(relatoRef.current, antes, m)
+      setConversa((c) => [...c, { quem: 'atlas', texto: r.resposta }])
+      if (r.sugestao) { const sg = r.sugestao; setSugestoes((l) => [...(l ?? []).filter((x) => x.titulo !== sg.titulo), sg]) }
+    } catch (e) { setConversa((c) => [...c, { quem: 'atlas', texto: textoDaTrava(e, 'Não consegui responder agora. Tente de novo.') }]) } finally { setConversando(false) }
+  }
+  const ideiasIncluidas = () => (sugestoes ?? []).filter((x) => incluidas.includes(x.titulo))
 
   // Falando: ao tocar de novo no microfone, o Atlas espera o fim da escrita (por trás) e já segue para entender.
   const fimAoParar = useRef(false)
@@ -199,7 +231,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   if (etapa === 'politica') {
     return (
       <div className="at-ideia at-ideia--faltou">
-        <BloqueioPolitica modo="ideia" sinais={sinaisPolitica} obra="nova-obra" politica={politica} onVoltar={() => { mudar({ relato: '' }); setCobertos({}); setEscrevendo(false); setEtapa('contar') }} />
+        <BloqueioPolitica modo="ideia" sinais={sinaisPolitica} obra="nova-obra" politica={politica} onVoltar={() => { mudar({ relato: '' }); setCobertos({}); setEtapa('contar') }} />
       </div>
     )
   }
@@ -234,7 +266,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   const resp = (i: number) => ({ decidiu: !!decididas[i], escolhas: escolhas[i] ?? [], texto: respostas[i] ?? '' })
   const respondida = (i: number) => respondidaR(resp(i))
   const respostaDe = (f: Faltou, i: number) => respostaR(f, resp(i))
-  const decidirResto = () => { setDecididas((a) => a.map((x, i) => x || !respondida(i))); setEtapa('entendeu') }
+  const decidirResto = () => { setDecididas((a) => a.map((x, i) => x || !respondida(i))); irParaRevisao() }
   const nomeVenda = (v: boolean | undefined) => (v ? 'Para vender a outras empresas' : 'Só para a minha empresa')
 
   if (etapa === 'perguntas' && conf) {
@@ -289,8 +321,8 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
             </div>
             <span className="at-ideia__dica">Dá para mudar depois. Se um sistema da sua empresa virar venda, o Atlas faz uma obra de adaptação.</span>
             <div className="at-ideia__perg-nav">
-              <Botao variante="secundario" onClick={() => (i === 0 ? (setEscrevendo(false), setEtapa('contar')) : setPergunta(i - 1))}>← Voltar</Botao>
-              <Botao onClick={() => setEtapa('entendeu')} disabled={vender === undefined}>Ver as minhas decisões →</Botao>
+              <Botao variante="secundario" onClick={() => (i === 0 ? setEtapa('contar') : setPergunta(i - 1))}>← Voltar</Botao>
+              <Botao onClick={irParaRevisao} disabled={vender === undefined}>Ver as minhas decisões →</Botao>
             </div>
           </section>
         </div>
@@ -333,10 +365,65 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
           )}
           <div className="at-ideia__perg-nav">
             <Botao variante="secundario" onClick={() => setPergunta(i - 1)}>Voltar</Botao>
-            <Botao onClick={() => (ultima ? setEtapa('entendeu') : setPergunta(i + 1))} disabled={!respondida(i)}>{ultima ? 'Ver as minhas decisões →' : 'Próxima →'}</Botao>
+            <Botao onClick={() => (ultima ? irParaRevisao() : setPergunta(i + 1))} disabled={!respondida(i)}>{ultima ? 'Ver as minhas decisões →' : 'Próxima →'}</Botao>
           </div>
           {!ultima && <button type="button" className="at-ideia__link at-ideia__perg-resto" onClick={decidirResto}>O Atlas decide o resto</button>}
         </section>
+      </div>
+    )
+  }
+
+  if (etapa === 'sugestoes') {
+    const n = incluidas.length
+    const ROTULO: Record<SugestaoIdeia['tipo'], string> = { funcionalidade: 'FUNCIONALIDADE', 'boa-pratica': 'BOA PRÁTICA', mercado: 'IDEIA DO MERCADO', pedido: 'VOCÊ PEDIU' }
+    return (
+      <div className="at-ideia at-ideia--faltou at-ideia--sugestoes">
+        <header className="at-ideia__topo">
+          <div>
+            <span className="at-ideia__rotulo">A IDEIA · DEPOIS DAS SUAS RESPOSTAS</span>
+            <h1>Pensei em mais coisas para o seu negócio</h1>
+            <span className="at-ideia__sub">Pelo que você contou e pelo que costuma dar certo no seu tipo de negócio. Inclua o que fizer sentido; o resto fica de fora.</span>
+          </div>
+        </header>
+        <div className="at-ideia__sug">
+          {sugestoes === null
+            ? <div className="at-ideia__sug-lista" role="status"><Esperando rotulo="Pensando em ideias para o seu negócio" agora="Lendo o que você contou" costume={[15, 45]} /></div>
+            : <div className="at-ideia__sug-lista">
+                {sugestoes.filter((x) => !recusadas.includes(x.titulo)).map((x) => {
+                  const ok = incluidas.includes(x.titulo)
+                  return (
+                    <div key={x.titulo} role="group" aria-label={x.titulo} className={`at-ideia__sug-cartao${ok ? ' at-ideia__sug-cartao--ok' : ''}`}>
+                      <span className={`at-ideia__sug-tipo at-ideia__sug-tipo--${x.tipo}`}>{ROTULO[x.tipo]}</span>
+                      <b>{x.titulo}</b>
+                      {x.porque && <span>{x.porque}</span>}
+                      <div className="at-ideia__sug-acoes">
+                        {ok
+                          ? <><span className="at-ideia__sug-ok"><Icone nome="check" tamanho={12} /> INCLUÍDA</span><button type="button" className="at-ideia__link" onClick={() => setIncluidas((l) => l.filter((t) => t !== x.titulo))}>Tirar</button></>
+                          : <><Botao onClick={() => setIncluidas((l) => [...l, x.titulo])}><Icone nome="mais" tamanho={14} /> Incluir</Botao><button type="button" className="at-ideia__link" onClick={() => setRecusadas((l) => [...l, x.titulo])}>Agora não</button></>}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>}
+          {ideia.conversar && (
+            <aside className="at-ideia__conversa" aria-label="Conversa com o Atlas">
+              <span className="at-ideia__rotulo">CONVERSE COM O ATLAS</span>
+              <div className="at-ideia__msgs" aria-live="polite">
+                {conversa.length === 0 && <p className="at-ideia__dica">Quer algo que não está aí? Pergunte ou peça do seu jeito: "e se o cliente agendar sozinho?"</p>}
+                {conversa.map((m, i) => <p key={i} className={`at-ideia__msg at-ideia__msg--${m.quem}`}>{m.quem === 'atlas' && <b>ATLAS</b>}{m.texto}</p>)}
+                {conversando && <p className="at-ideia__msg at-ideia__msg--atlas" role="status"><b>ATLAS</b>Pensando…</p>}
+              </div>
+              <form className="at-ideia__conversa-campo" onSubmit={(e) => { e.preventDefault(); void mandarConversa() }}>
+                <CampoFalado rotulo="Converse com o Atlas" valor={mensagem} onChange={setMensagem} />
+                <Botao type="submit" disabled={!mensagem.trim() || conversando} aria-label="Mandar para o Atlas"><Icone nome="enviar" tamanho={16} /></Botao>
+              </form>
+            </aside>
+          )}
+        </div>
+        <div className="at-ideia__fim at-ideia__fim--fixo">
+          <span className="at-ideia__fim-info"><b>{n === 0 ? 'Nenhuma incluída' : n === 1 ? '1 incluída' : `${n} incluídas`}</b> · vão para o protótipo junto com o que você contou</span>
+          <Botao onClick={() => setEtapa('entendeu')}>{n === 0 ? 'Seguir sem ideias →' : n === 1 ? 'Seguir com 1 ideia →' : `Seguir com ${n} ideias →`}</Botao>
+        </div>
       </div>
     )
   }
@@ -349,7 +436,9 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
     const seguir = () => {
       const corr = partes.filter((p) => correcoes[p.id]?.trim()).map((p) => `Correção do cliente (${TITULO_PARTE[p.id]}): ${correcoes[p.id]!.trim()}`)
       const bloco = blocoDecisoes(conf.faltam.map((f, i) => linhaDecisao(f, resp(i))))
-      const extras = bloco ? [bloco] : []
+      const ideias = ideiasIncluidas()
+      const blocoIdeias = ideias.length ? ['## Ideias do Atlas que o cliente incluiu', ...ideias.map((x) => `- ${x.titulo}: ${x.pedido}`)].join('\n') : ''
+      const extras = [bloco, blocoIdeias].filter(Boolean)
       void concluir([relato, ...corr, ...extras].join('\n\n'), conf.titulo ?? '', conf.venda ? vender : undefined)
     }
     const resumoFalado = [conf.frase ?? '', ...partes.map((p) => `${TITULO_PARTE[p.id]}: ${correcoes[p.id] ?? p.c!.resumo}`)].filter(Boolean).join('. ')
@@ -372,7 +461,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
           <section className="at-ideia__texto" aria-label="O que você falou">
             <span className="at-ideia__rotulo">O QUE VOCÊ FALOU</span>
             <p>{relato}</p>
-            <button type="button" className="at-ideia__link" onClick={() => { setEscrevendo(true); setEtapa('contar') }}>Corrigir o texto</button>
+            <button type="button" className="at-ideia__link" onClick={() => { setEtapa('contar'); setTimeout(() => campoRelato.current?.focus(), 0) }}>Corrigir o texto</button>
           </section>
         )}
         {(conf.frase || conf.titulo) && (
@@ -433,7 +522,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
         )}
         {erro && <p className="at-ideia__erro" role="alert">{erro}</p>}
         <div className="at-ideia__fim at-ideia__fim--fixo">
-          <Botao variante="secundario" onClick={() => { setEscrevendo(false); setEtapa('contar') }}>← Contar mais</Botao>
+          <Botao variante="secundario" onClick={() => setEtapa('contar')}>← Contar mais</Botao>
           <span className="at-ideia__fim-dir">
             {pendencias.length
               ? <button type="button" className="at-ideia__link at-ideia__link--lime" onClick={() => { setPergunta(conf.faltam.findIndex((_, i) => !respondida(i))); setEtapa('perguntas') }}>Falta responder: abrir a pergunta</button>
@@ -457,7 +546,48 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
           {onPlanilha && <Botao variante="secundario" onClick={onPlanilha}>Tenho uma planilha →</Botao>}
         </div>
       </header>
-      <div className="at-ideia__grade">
+      {/* Luiz (17/12/2026, teste da ZOE CLINIC: a pessoa travou para falar): falar e escrever lado a lado, com o mesmo peso. */}
+      <div className="at-ideia__grade at-ideia__grade--dois">
+        <section className="at-ideia__cartao at-ideia__falar" aria-label="Conte falando">
+          <span className="at-ideia__rotulo at-ideia__rotulo--lime">FALAR</span>
+          <h2>Conte falando</h2>
+          <span className="at-ideia__sub">Como se contasse a um amigo. Sem pressa: dá para parar e continuar.</span>
+          <div className="at-ideia__centro">
+            <button type="button" className={`at-ideia__micgrande${voz.gravando ? ' at-ideia__micgrande--on' : ''}`} aria-label={voz.gravando ? 'Terminei de falar' : 'Começar a falar'} aria-pressed={voz.gravando} onClick={microfone} disabled={!voz.suportado}>
+              {voz.gravando ? <span className="at-ideia__parar" aria-hidden="true" /> : <Icone nome="microfone" tamanho={64} />}
+            </button>
+            {voz.gravando ? (
+              <div className="at-ideia__falando">
+                <span className="at-ideia__onda" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 6) * 0.12 + (i > 5 ? 0.06 : 0)}s` }} />)}</span>
+                <b className="at-ideia__tempo">{mmss(segundos)}</b>
+                <b>Estou ouvindo. Toque de novo quando terminar.</b>
+                <span>Se ficar em dúvida do que contar, olhe o roteiro ao lado.</span>
+              </div>
+            ) : (
+              <div className="at-ideia__falando">
+                <b>{relato.trim() ? 'Toque no microfone e continue de onde parou' : 'Toque no microfone e comece a falar'}</b>
+              </div>
+            )}
+            {!voz.suportado && <span className="at-ideia__dica">Este computador não liberou o microfone. Pode escrever ao lado.</span>}
+          </div>
+        </section>
+        <section className={`at-ideia__cartao at-ideia__escrever${voz.gravando ? ' at-ideia__escrever--quieto' : ''}`} aria-label="Conte escrevendo">
+          <span className="at-ideia__rotulo">ESCREVER</span>
+          <h2>Conte escrevendo</h2>
+          <span className="at-ideia__sub">Do seu jeito, encadeando as ideias. Ou cole um texto que você já tem pronto.</span>
+          {voz.gravando
+            ? <p className="at-ideia__quieto">Enquanto você fala, o Atlas ouve. Depois, dá para escrever aqui também.</p>
+            : <>
+                <label htmlFor="at-ideia-relato" className="at-ideia__escondido">O que você contou</label>
+                <textarea id="at-ideia-relato" ref={campoRelato} aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} />
+                <div className="at-ideia__rodape">
+                  <span className="at-ideia__rotulo">{palavras(relato)} PALAVRAS</span>
+                  <span className="at-ideia__espaco" />
+                  <Botao onClick={() => void terminar(relato)} disabled={!pronto}>Pronto, terminei →</Botao>
+                </div>
+              </>}
+          {erro && <p className="at-ideia__erro" role="alert">{erro}</p>}
+        </section>
         <aside className="at-ideia__roteiro">
           <span className="at-ideia__rotulo">ROTEIRO · {feitos} DE {TOPICOS.length}</span>
           <p>Use como guia, em qualquer ordem. O Atlas marca sozinho o que você já contou.</p>
@@ -480,45 +610,6 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
           </ol>
           <p className="at-ideia__solta">Lembrou de mais alguma coisa? Pode falar: qualquer ideia solta vale.</p>
         </aside>
-        {escrevendo ? (
-          <section className="at-ideia__cartao" aria-label="A sua ideia">
-            <div className="at-ideia__cab-relato">
-              <h2>Conte do seu jeito, na ordem que quiser.</h2>
-              <span className="at-ideia__rotulo">{palavras(relato)} PALAVRAS</span>
-            </div>
-            <label htmlFor="at-ideia-relato" className="at-ideia__escondido">O que você contou</label>
-            <textarea id="at-ideia-relato" aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} placeholder="Escreva com as suas palavras, olhando o roteiro ao lado. Se já tem um texto pronto, pode colar aqui." />
-            <div className="at-ideia__rodape">
-              <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-ideia__mic-peq" semBolha />
-              <button type="button" className="at-ideia__link" onClick={() => setEscrevendo(false)}>Prefiro falar</button>
-              <span className="at-ideia__espaco" />
-              <Botao onClick={() => void terminar(relato)} disabled={!pronto}>Pronto, terminei →</Botao>
-            </div>
-            {erro && <p className="at-ideia__erro" role="alert">{erro}</p>}
-          </section>
-        ) : (
-          <section className="at-ideia__cartao at-ideia__falar" aria-label="A sua ideia">
-            <button type="button" className={`at-ideia__micgrande${voz.gravando ? ' at-ideia__micgrande--on' : ''}`} aria-label={voz.gravando ? 'Terminei de falar' : 'Começar a falar'} aria-pressed={voz.gravando} onClick={microfone} disabled={!voz.suportado}>
-              {voz.gravando ? <span className="at-ideia__parar" aria-hidden="true" /> : <Icone nome="microfone" tamanho={64} />}
-            </button>
-            {voz.gravando ? (
-              <div className="at-ideia__falando">
-                <span className="at-ideia__onda" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 6) * 0.12 + (i > 5 ? 0.06 : 0)}s` }} />)}</span>
-                <b className="at-ideia__tempo">{mmss(segundos)}</b>
-                <b>Estou ouvindo. Toque de novo quando terminar.</b>
-                <span>Se ficar em dúvida do que contar, olhe o roteiro ao lado.</span>
-              </div>
-            ) : (
-              <div className="at-ideia__falando">
-                <b>{relato.trim() ? 'Toque no microfone e continue de onde parou' : 'Toque no microfone e comece a falar'}</b>
-                <span>Pode falar o tempo que quiser, na ordem que quiser. Quando terminar, toque de novo.</span>
-              </div>
-            )}
-            {erro && <p className="at-ideia__erro" role="alert">{erro}</p>}
-            {!voz.suportado && <span className="at-ideia__dica">Este computador não liberou o microfone. Use "Prefiro escrever".</span>}
-            {!voz.gravando && <button type="button" className="at-ideia__link" onClick={() => setEscrevendo(true)}>Prefiro escrever</button>}
-          </section>
-        )}
       </div>
     </div>
   )

@@ -184,7 +184,11 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     abrirSite: (destino, b, termo) => chamar('atlas:resend:abrirSite', String(destino), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }, termo === undefined ? undefined : String(termo)),
   },
   // Roteiro da ideia: quais tópicos o relato já respondeu e, no fim, o que faltou.
-  ideia: { conferir: (relato, fim) => chamar('atlas:ideia:conferir', String(relato ?? ''), fim === true) },
+  ideia: {
+    conferir: (relato, fim) => chamar('atlas:ideia:conferir', String(relato ?? ''), fim === true),
+    sugerir: (relato) => chamar('atlas:ideia:sugerir', String(relato ?? '')),
+    conversar: (relato, conversa, mensagem) => chamar('atlas:ideia:conversar', String(relato ?? ''), JSON.parse(JSON.stringify(Array.isArray(conversa) ? conversa : [])), String(mensagem ?? '')),
+  },
   prototipo: {
     estado: (pasta) => chamar('atlas:prototipo:estado', String(pasta)),
     adotarImportado: (pasta) => chamar('atlas:prototipo:adotarImportado', String(pasta)),

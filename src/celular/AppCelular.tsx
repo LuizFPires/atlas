@@ -289,20 +289,24 @@ function Ideia({ relato, setRelato, onVoltar, onContinuar }: { relato: string; s
         <p className="cel-texto">Fale como se estivesse com um amigo na mesa de um restaurante. Quanto mais detalhe, mais certeiras ficam as telas.</p>
         {!escrevendo ? (
           <>
+            {/* Luiz (17/12/2026, teste da ZOE CLINIC): falar e escrever com o mesmo peso, lado a lado. */}
+            <div className="cel-jeitos" role="group" aria-label="Como você quer contar">
+              <div className="cel-jeito cel-jeito--on"><MicFalar aoFalar={juntar} /><b>Falar</b></div>
+              <button type="button" className="cel-jeito" aria-label="Escrever" onClick={() => setEscrevendo(true)}><span className="cel-jeito__icone"><Icone nome="lapis" tamanho={26} /></span><b>Escrever</b></button>
+            </div>
             <span className="cel-rotulo">Ideias do que contar</span>
             <div className="cel-chips">{['Como é hoje, no papel', 'Quem usa e o que cada um vê', 'As regras da casa', 'Tem dinheiro ou avisos', 'Relatórios, fotos e arquivos', 'O que você já usa hoje'].map((c) => <span key={c}>{c}</span>)}</div>
-            <button type="button" className="cel-link" style={{ alignSelf: 'flex-start' }} onClick={() => setEscrevendo(true)}>Digitar em vez de falar</button>
           </>
         ) : (
           <div className="cel-campo">
             <label htmlFor={id} className="cel-rotulo">O que o Atlas escreveu · pode mexer</label>
-            <textarea id={id} value={relato} onChange={(e) => setRelato(e.target.value)} placeholder="Conte como funciona hoje e o que você quer que o sistema faça." />
+            <textarea id={id} autoFocus value={relato} onChange={(e) => setRelato(e.target.value)} />
             <span className="cel-sub">Esqueceu algo? Toque no microfone e continue falando: o Atlas junta ao que já está aqui.</span>
           </div>
         )}
       </div>
       <footer className="cel-rodape" style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <div style={{ flex: 1 }}><MicFalar aoFalar={juntar} titulo={relato ? 'Falar mais' : 'Aperte e fale'} sub={relato ? 'Junta ao texto acima' : 'Pode falar à vontade'} /></div>
+        <div style={{ flex: 1 }}>{escrevendo && <MicFalar aoFalar={juntar} titulo="Falar mais" sub="Junta ao texto acima" />}</div>
         {relato.trim().length >= 20 && <button type="button" className="cel-botao" style={{ width: 'auto', padding: '0 18px', height: 52, minHeight: 52 }} onClick={onContinuar}>Continuar</button>}
       </footer>
     </main>
