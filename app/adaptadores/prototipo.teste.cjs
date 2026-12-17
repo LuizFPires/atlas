@@ -194,6 +194,41 @@ test('mapa com mais de 40 telas (sistema grande, ZOE CLINIC 17/12/2026): fica co
   assert.equal(salvo.telas[39].id, 't39')
 })
 
+test('limite do mapa conforme o plano (Luiz, 17/12/2026): Max 60, Pro ou sem saber 40; o pedido diz o número', async () => {
+  const setenta = { telas: Array.from({ length: 70 }, (_, i) => ({ id: `t${i}`, nome: `T${i}` })) }
+  for (const [plano, esperado] of [['max', 60], ['pro', 40], [null, 40]]) {
+    const raiz = tmp()
+    fs.mkdirSync(path.join(raiz, 'obra'))
+    const pedidos = []
+    const executar = async (args, o) => { pedidos.push(args.join(' ') + JSON.stringify(o ?? {})); return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(setenta) }), erro: '' } }
+    const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+    const p = criarPrototipo({ raiz, disparo, plano: () => plano })
+    await p.mapear('obra', 'Clínica', 'x')
+    const salvo = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'mapa.json'), 'utf8'))
+    assert.equal(salvo.telas.length, esperado, String(plano))
+    assert.ok(pedidos.some((q) => q.includes(`NO MÁXIMO ${esperado} telas`)), `pedido com ${esperado}`)
+  }
+})
+
+test('reserva por aparelho: celular não come o computador (pelo menos 15 de cada, na ordem do mapa)', () => {
+  const { mapaDoJson } = require('./prototipo.cjs')
+  const telas = [
+    ...Array.from({ length: 50 }, (_, i) => ({ id: `cel-${i}`, nome: 'C', aparelho: 'celular' })),
+    ...Array.from({ length: 20 }, (_, i) => ({ id: `pc-${i}`, nome: 'P', aparelho: 'computador' })),
+  ]
+  const m = mapaDoJson({ telas }, 40)
+  assert.equal(m.length, 40)
+  assert.equal(m.filter((t) => t.aparelho === 'computador').length, 15)
+  assert.equal(m.filter((t) => t.aparelho === 'celular').length, 25)
+  assert.deepEqual(m.slice(0, 25).map((t) => t.id), Array.from({ length: 25 }, (_, i) => `cel-${i}`), 'a ordem do mapa fica')
+  // poucas de um aparelho: todas entram, o resto completa com o outro
+  const poucas = mapaDoJson({ telas: [...telas.slice(0, 50), ...telas.slice(50, 53)] }, 40)
+  assert.equal(poucas.filter((t) => t.aparelho === 'computador').length, 3)
+  assert.equal(poucas.length, 40)
+  // um aparelho só: as 40 primeiras
+  assert.equal(mapaDoJson({ telas: telas.slice(0, 50) }, 40).length, 40)
+})
+
 test('mapa sem tela nenhuma continua recusado', async () => {
   const { p, emFila } = montar()
   emFila({ telas: [] }, { telas: [] })

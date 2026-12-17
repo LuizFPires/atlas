@@ -33,7 +33,10 @@ const MAX_HTML = 500_000
 // Luiz, 24/11/2026: o 1º desenho tem até 40 telas, tentando cobrir 100% do sistema; depois o protótipo CRESCE conforme o cliente
 // navega e pede ("às vezes mais uma, duas, às vezes mais 10"), sem teto prático: pedir mais telas nunca trava. O total só tem uma
 // trava técnica de sanidade (muito acima de qualquer sistema real), para um erro do Claude não encher o disco.
-const MAX_TELAS_MAPA = 40
+const MAX_TELAS_MAPA = 40 // plano Pro ou sem saber (Luiz, 17/12/2026)
+const MAX_TELAS_MAPA_MAX = 60 // plano Max: mais telas, sem exagero (Luiz, 17/12/2026)
+const RESERVA_APARELHO = 15 // sistema com celular e computador: pelo menos 15 telas de cada no corte (Luiz, 17/12/2026)
+const limiteDoMapa = (plano) => (plano === 'max' || plano === 'ultra' ? MAX_TELAS_MAPA_MAX : MAX_TELAS_MAPA)
 const MAX_TELAS_TOTAL = 2000
 const LOTE = 5
 const LOTES_JUNTOS = 3 // lotes desenhados ao mesmo tempo depois do 1º (mais rápido, sem disparar dezenas de pedidos de uma vez)
@@ -75,35 +78,42 @@ function idDeTela(v) {
 }
 
 /** Mapa de telas (fase 1): [{id, nome, descricao}], ids únicos. Sistema grande (ZOE CLINIC, 17/12/2026: mais de 40 telas
- *  derrubavam o mapa inteiro e o Atlas repetia sem fim): fica com as MAX_TELAS_MAPA primeiras (a jornada principal vem
- *  primeiro; o resto o cliente pede navegando). id fora do padrão é ajeitado; sem id, vem do nome. Nenhuma tela: 'mapa-invalido'. */
-function mapaDoJson(obj) {
+ *  derrubavam o mapa inteiro e o Atlas repetia sem fim): fica com até `max` telas (40 no Pro, 60 no Max), na ordem do mapa
+ *  (a jornada principal vem primeiro; o resto o cliente pede navegando). Com celular e computador, cada aparelho guarda pelo
+ *  menos RESERVA_APARELHO telas no corte. id fora do padrão é ajeitado; sem id, vem do nome. Nenhuma tela: 'mapa-invalido'. */
+function mapaDoJson(obj, max = MAX_TELAS_MAPA) {
   if (!obj || !Array.isArray(obj.telas)) throw new Error('mapa-invalido')
   const ids = new Set()
-  const telas = []
-  for (const t of obj.telas) {
-    if (telas.length >= MAX_TELAS_MAPA) break
+  const todas = []
+  for (const t of obj.telas.slice(0, 500)) {
     if (!t || typeof t !== 'object') continue
     const base = idDeTela(t.id) || idDeTela(t.nome)
     if (!base || !ID_TELA.test(base)) continue
     let id = base
     for (let n = 2; ids.has(id); n++) id = `${base.slice(0, 41 - String(n).length - 1).replace(/-+$/, '')}-${n}`
     ids.add(id)
-    telas.push({ id, nome: umaLinha(t.nome, 60, id), descricao: umaLinha(t.descricao, 400), aparelho: aparelhoDe(t.aparelho), ...comOrigem(t.origem) })
+    todas.push({ id, nome: umaLinha(t.nome, 60, id), descricao: umaLinha(t.descricao, 400), aparelho: aparelhoDe(t.aparelho), ...comOrigem(t.origem) })
   }
-  if (!telas.length) throw new Error('mapa-invalido')
-  return telas
+  if (!todas.length) throw new Error('mapa-invalido')
+  if (todas.length <= max) return todas
+  // Corte: primeiro a reserva de cada aparelho (as primeiras dele), depois o resto na ordem do mapa até completar.
+  const fica = new Set()
+  for (const ap of ['celular', 'computador']) {
+    todas.filter((t) => t.aparelho === ap).slice(0, Math.min(RESERVA_APARELHO, Math.floor(max / 2))).forEach((t) => fica.add(t))
+  }
+  for (const t of todas) { if (fica.size >= max) break; fica.add(t) }
+  return todas.filter((t) => fica.has(t))
 }
 
 const FORMATO_MAPA = 'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"telas":[{"id":"minusculas-e-hifen","nome":"nome para o cliente","aparelho":"celular","descricao":"o que a tela mostra, o que dá para fazer nela e para quais telas ela leva"}]}. Em cada tela, "aparelho":"celular" ou "computador": onde quem usa essa tela vai usá-la. Aplicativo de quem está na rua, no canteiro ou com o cliente = celular; painel do escritório, sistema de gestão, relatórios grandes e site = computador. Um mesmo sistema pode ter as duas partes (ex.: o app da equipe no celular e o painel do escritório no computador). Se o relato não deixar claro, use celular. Se a obra nasceu de uma PLANILHA, cada tela leva também "origem": o nome da aba de onde ela veio (ex.: "origem":"Pedidos"); tela que não veio de aba nenhuma fica sem "origem".'
 
-function pedidoMapa(obraNome, estilo, relato, anexos = []) {
+function pedidoMapa(obraNome, estilo, relato, anexos = [], max = MAX_TELAS_MAPA) {
   return [
     REGRA_CONTEUDO_CLIENTE,
     'FASE 1 de 2: leia o RELATO do cliente abaixo (ele contou com as palavras dele, falando, tudo o que espera do sistema) e monte o MAPA DE TELAS do protótipo.',
     '- Liste TODAS as telas que o relato do cliente pede: cada funcionalidade, lista, cadastro, detalhe, formulário, confirmação e estado importante que ele citou precisa ter onde aparecer. Acrescente as telas que um app de primeira linha teria para a jornada fazer sentido (início, navegação, sucesso).',
     '- Ordem: a jornada principal primeiro, a começar pela tela de entrada.',
-    `- NO MÁXIMO ${MAX_TELAS_MAPA} telas, tentando cobrir 100% do sistema que o cliente contou. Sistema grande que passaria disso: junte o que for parecido numa tela só e deixe por último o que é menos usado (o que faltar, ele pede depois, navegando). Na descrição de cada uma, diga para quais telas ela leva (os links).`,
+    `- NO MÁXIMO ${max} telas, tentando cobrir 100% do sistema que o cliente contou. Sistema grande que passaria disso: junte o que for parecido numa tela só e deixe por último o que é menos usado; se ele usa celular e computador, pelo menos ${RESERVA_APARELHO} telas para cada um (o que faltar, ele pede depois, navegando). Na descrição de cada uma, diga para quais telas ela leva (os links).`,
     '- Antes de responder, releia o relato e confira se NADA que o cliente disse ficou sem tela.',
     '- Se existir planilha/raio-x.md na pasta da obra, o sistema NASCE dessa planilha (leia o arquivo): faça uma lista, um formulário (as listas suspensas viram as opções; as fórmulas viram campos calculados, nunca digitados) e um detalhe para cada aba de cadastro ou movimento; um painel para as abas de resumo, tabelas dinâmicas e gráficos; e transforme cada regra de cor em alerta. Use os títulos das colunas da planilha.',
     FORMATO_MAPA,
@@ -359,7 +369,7 @@ function comLogo(html, url) {
   return html.replace(LOGO_RE, (_t, tag, attrs, texto) => `<${tag}${attrs}><img src="${url}" alt="${escAttr(texto.trim())}" style="${ESTILO_LOGO}"></${tag}>`)
 }
 
-function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000, esperaVezMaxMs = 60 * 60_000, reduzirImagem = null }) {
+function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null, esperaVezMs = 1000, esperaVezMaxMs = 60 * 60_000, reduzirImagem = null }) {
   const logos = new Map() // pasta -> { chave, url }
   function logoDaObra(pasta) {
     let partes
@@ -467,7 +477,7 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
   const mapaTorto = new Set() // obras cujo mapa voltou torto (2 tentativas): retomarPendentes não repete sozinho sem fim (ZOE CLINIC, 17/12/2026)
   const emSegundoPlano = new Set() // trabalhos começados por retomarPendentes (esperarTudo, para os testes e para fechar o app)
   const arqMapa = (pasta) => caminhoSeguro(raiz, pasta, 'prototipo', 'mapa.json')
-  const lerMapa = (pasta) => { try { const j = lerJson(arqMapa(pasta)); return j ? mapaDoJson(j) : null } catch { return null } }
+  const lerMapa = (pasta) => { try { const j = lerJson(arqMapa(pasta)); return j ? mapaDoJson(j, MAX_TELAS_MAPA_MAX) : null } catch { return null } } // salvo: já passou pelo corte do plano
   const existe = (...p) => { try { return fs.statSync(caminhoSeguro(raiz, ...p)).isFile() } catch { return false } }
 
   // Rascunho da pintura (Luiz, 23/11/2026: sem internet ou computador desligado, continua de onde parou): cada tela pronta é
@@ -514,7 +524,8 @@ function criarPrototipo({ raiz, disparo, arquivoRitmo = null, esperaVezMs = 1000
       garantirSubpasta(raiz, pasta, 'prototipo')
       gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'obra.json'), JSON.stringify({ nome }))
       if (textoRelato.trim()) gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'relato.md'), `# Relato do cliente\n\n${textoRelato.trim()}\n`)
-      const mapa = await deNovoSeTorta(async () => mapaDoJson(extrairJson(await disparo.perguntar(pasta, pedidoMapa(nome, est, textoRelato, anexosDaObra(raiz, pasta)), { timeoutMs: 600_000, maxSaida: 2_000_000, tipo: 'protótipo · mapa' }), 'objeto')))
+      const max = limiteDoMapa((() => { try { return plano() } catch { return null } })())
+      const mapa = await deNovoSeTorta(async () => mapaDoJson(extrairJson(await disparo.perguntar(pasta, pedidoMapa(nome, est, textoRelato, anexosDaObra(raiz, pasta), max), { timeoutMs: 600_000, maxSaida: 2_000_000, tipo: 'protótipo · mapa' }), 'objeto'), max))
       gravarAtomico(arqMapa(pasta), JSON.stringify({ versao: 1, telas: mapa }))
       guardarRitmo('mapa', Date.now() - inicio)
       return mapa
