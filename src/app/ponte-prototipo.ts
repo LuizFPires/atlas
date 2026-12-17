@@ -31,6 +31,8 @@ export type Aparelho = 'celular' | 'computador'
 /** ajustar = já funciona e muda; desenhar = existe mas não leva a lugar nenhum; criar = não há nada ali. */
 /** Missão de teste (Luiz, 29/11/2026): uma tarefa real por papel, com os passos e a tela onde cada passo termina. */
 export interface Missao { id: string; papel: string; titulo: string; passos: { texto: string; tela: string }[] }
+/** Conferência (17/12/2026): o que o cliente falou e não tem tela, ou uma situação que falta; pedido = o que mandar ao Atlas. */
+export interface ItemConferencia { titulo: string; pedido: string }
 export interface SugestaoMarcacao { tipo: 'ajustar' | 'desenhar' | 'criar'; alvo: string; sugestoes: string[] }
 /** Uma das 3 versões de uma tela: o jeito, para quem é boa, o cuidado e o HTML (NÃO CONFIÁVEL: só em iframe sandbox). */
 export interface VersaoDaTela { titulo: string; desc: string; bom: string; cuidado: string; html: string }
@@ -68,6 +70,8 @@ export interface PontePrototipo {
   ajustar(pasta: string, pedido: string, opcoes?: { tela?: string }): Promise<{ estado: EstadoProto; resposta: string; rapido?: { tela: string; telas?: number }; pergunta?: { texto: string; opcoes: string[] } }>
   /** Volta a ver uma versão anterior. Não apaga nem reescreve nada: só muda a versão atual. */
   voltar(pasta: string, numero: number): Promise<EstadoProto>
+  /** Conferência do que falta (17/12/2026): relato sem tela e situações que faltam. Não grava nada no protótipo. */
+  conferir?(pasta: string): Promise<{ faltam: ItemConferencia[]; estados: ItemConferencia[] }>
   /** O que o cliente contou (prototipo/relato.md), para voltar à etapa da ideia. */
   relato?(pasta: string): Promise<string>
   /** 3 jeitos de uma tela, para comparar (Milestone 36). Não grava nada. */

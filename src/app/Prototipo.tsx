@@ -15,7 +15,7 @@ import { dicasDaTela } from './dicas-do-atlas'
 import { conferirTelas, pedidoDaConferencia } from './conferencia-telas'
 import type { PonteArquivos } from './ponte-arquivos'
 import type { EstiloProposto } from './ponte-estilo'
-import { aparelhoDaTela, MAX_DOC_CELULAR, montarNavegavel, montarSrcDoc, SANDBOX_NAVEGAVEL, SANDBOX_PREVIEW, type Aparelho, type EstadoProto, type PontePrototipo, type ProgressoProto, type TelaDesenhada, type VersaoDaTela } from './ponte-prototipo'
+import { aparelhoDaTela, MAX_DOC_CELULAR, montarNavegavel, montarSrcDoc, SANDBOX_NAVEGAVEL, SANDBOX_PREVIEW, type Aparelho, type EstadoProto, type ItemConferencia, type PontePrototipo, type ProgressoProto, type TelaDesenhada, type VersaoDaTela } from './ponte-prototipo'
 import type { ObraDoEstilo } from './Estilo'
 import './prototipo.css'
 
@@ -337,36 +337,69 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
 
   // Pedidos em paralelo (Luiz, 17/12/2026): manda o próximo sem esperar o anterior; cada um mostra se está fazendo ou pronto.
   const seq = useRef(0)
-  const enviar = async (resposta?: { texto: string; tela: string | null; escolha: string }) => {
-    const texto = resposta ? resposta.texto : pedido.trim()
-    if (!texto) return
+  const mandar = async ({ completo, mostrar, tela, campo }: { completo: string; mostrar: string; tela: string | null; campo?: string }) => {
     setErro('')
-    // O pedido (e os nomes dos prints) são DADO para o Claude: o adaptador monta com comoDado/blocoDoCliente.
-    const atual = estado.versoes.find((v) => v.numero === estado.atual)
-    const alvo = !resposta && marcada && atual ? atual.telas.findIndex((t) => t.id === marcada) : -1
-    const comTela = alvo >= 0 && atual ? `Na tela ${alvo + 1} (${atual.telas[alvo].nome}): ${texto}` : texto
-    const completo = resposta ? `${texto}\nResposta do cliente à pergunta do Atlas: ${resposta.escolha}` : [comTela, ...prints.map((n) => `print guardado: ${n}`)].join('\n')
-    const telaAberta = resposta ? resposta.tela : marcada ?? (aba || null)
     const id = ++seq.current
-    if (!resposta) { setMarcada(null); setPedido(''); setPrints([]) }
-    setMsgs((m) => [...m, { quem: 'VOCÊ', txt: resposta ? resposta.escolha : texto, id, estado: 'fazendo' }])
+    setMsgs((m) => [...m, { quem: 'VOCÊ', txt: mostrar, id, estado: 'fazendo' }])
     const marcar = (e: Msg['estado']) => setMsgs((m) => m.map((x) => (x.id === id ? { ...x, estado: e } : x)))
     const antes = estado.atual
     setPronta(null)
     try {
-      const r = await prototipo.ajustar(obra.pasta, completo, telaAberta ? { tela: telaAberta } : undefined)
+      const r = await prototipo.ajustar(obra.pasta, completo, tela ? { tela } : undefined)
       // Respostas podem chegar fora de ordem: fica sempre a versão mais nova.
       setEstado((e) => (r.estado.versoes.length >= e.versoes.length ? r.estado : e))
       marcar('pronto')
-      setMsgs((m) => [...m, r.pergunta ? { quem: 'CLAUDE', txt: r.pergunta.texto, opcoes: r.pergunta.opcoes, origem: { texto: completo, tela: telaAberta } } : { quem: 'CLAUDE', txt: r.resposta }])
+      setMsgs((m) => [...m, r.pergunta ? { quem: 'CLAUDE', txt: r.pergunta.texto, opcoes: r.pergunta.opcoes, origem: { texto: completo, tela } } : { quem: 'CLAUDE', txt: r.resposta }])
       if (r.rapido) setPronta({ resposta: (r.rapido.telas ?? 0) > 1 ? `${r.resposta} Valeu para ${r.rapido.telas} telas.` : r.resposta, antes })
-    } catch (x) { marcar('erro'); setErro(recadoDoErroProto(x)); if (!resposta) setPedido((p) => p || texto) }
+      return r
+    } catch (x) { marcar('erro'); setErro(recadoDoErroProto(x)); if (campo) setPedido((p) => p || campo); return null }
+  }
+  const enviar = async () => {
+    const texto = pedido.trim()
+    if (!texto) return
+    // O pedido (e os nomes dos prints) são DADO para o Claude: o adaptador monta com comoDado/blocoDoCliente.
+    const atual = estado.versoes.find((v) => v.numero === estado.atual)
+    const alvo = marcada && atual ? atual.telas.findIndex((t) => t.id === marcada) : -1
+    const comTela = alvo >= 0 && atual ? `Na tela ${alvo + 1} (${atual.telas[alvo].nome}): ${texto}` : texto
+    const completo = [comTela, ...prints.map((n) => `print guardado: ${n}`)].join('\n')
+    const tela = marcada ?? (aba || null)
+    setMarcada(null); setPedido(''); setPrints([])
+    await mandar({ completo, mostrar: texto, tela, campo: texto })
   }
   const responder = (m: Msg, escolha: string) => {
     if (!m.origem) return
     const origem = m.origem
     setMsgs((ms) => ms.map((x) => (x === m ? { ...x, opcoes: undefined } : x)))
-    void enviar({ texto: origem.texto, tela: origem.tela, escolha })
+    void mandar({ completo: `${origem.texto}\nResposta do cliente à pergunta do Atlas: ${escolha}`, mostrar: escolha, tela: origem.tela })
+  }
+
+  // Conferência (Luiz, 17/12/2026): caminho sem saída e detalhes o Atlas arruma sozinho, uma vez por versão (a versão do conserto
+  // não é consertada de novo: sem laço). O que falta (relato sem tela, situações) vem do Claude, com "Criar".
+  // Lembrado no navegador da sessão: abrir a obra de novo não manda arrumar a mesma versão outra vez.
+  const chaveAuto = `atlas:conferencia-auto:${obra.pasta}`
+  const autoFeito = useRef(new Set<number>((() => { try { return JSON.parse(sessionStorage.getItem(chaveAuto) ?? '[]') as number[] } catch { return [] } })()))
+  const lembrarAuto = (n: number) => { autoFeito.current.add(n); try { sessionStorage.setItem(chaveAuto, JSON.stringify([...autoFeito.current].slice(-50))) } catch { /* sem lembrar */ } }
+  const [arrumando, setArrumando] = useState(false)
+  const [falta, setFalta] = useState<{ faltam: ItemConferencia[]; estados: ItemConferencia[] } | null>(null)
+  const versaoAtual = estado.versoes.find((v) => v.numero === estado.atual)
+  useEffect(() => {
+    if (!versaoAtual || desenhando) return
+    const n = versaoAtual.numero
+    const pontos = conferirTelas(versaoAtual.telas)
+    if (pontos.length && !autoFeito.current.has(n)) {
+      lembrarAuto(n)
+      setArrumando(true)
+      void mandar({ completo: pedidoDaConferencia(pontos), mostrar: `Arrumar ${pontos.length === 1 ? '1 ponto' : `${pontos.length} pontos`} que conferi (sozinho)`, tela: null }).then((r) => {
+        if (r) lembrarAuto(r.estado.atual)
+        setArrumando(false)
+      })
+    }
+    if (prototipo.conferir) prototipo.conferir(obra.pasta).then(setFalta, () => setFalta(null))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- confere a cada versão nova
+  }, [versaoAtual?.numero, desenhando])
+  const criar = (itens: ItemConferencia[]) => {
+    setFalta((f) => (f ? { faltam: f.faltam.filter((x) => !itens.includes(x)), estados: f.estados.filter((x) => !itens.includes(x)) } : f))
+    void mandar({ completo: itens.map((x) => x.pedido).join('\n'), mostrar: itens.length === 1 ? itens[0].titulo : `Criar ${itens.length}: ${itens.map((x) => x.titulo).join(', ')}`, tela: null })
   }
 
   // 3 versões de uma tela: "Quero esta" e "Misturar" (o misturar é um ajuste que cita as versões guardadas na obra).
@@ -585,16 +618,32 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           </div>
           {(() => {
             const pontos = conferirTelas(versao.telas)
-            return (
-              <div className={`at-proto__conf${pontos.length ? ' at-proto__conf--pontos' : ''}`} role="status" aria-label="Conferência do Atlas">
-                <Icone nome={pontos.length ? 'alerta' : 'check'} tamanho={16} />
-                {pontos.length === 0
-                  ? <span>Conferi as {versao.telas.length} telas: tudo certo (botões, larguras e letras).</span>
-                  : <>
-                      <span><b>{pontos.length === 1 ? '1 ponto para conferir' : `${pontos.length} pontos para conferir`}:</b> {pontos.slice(0, 3).map((p) => `${p.tela}: ${p.texto}`).join(' ')}{pontos.length > 3 ? ' …' : ''}</span>
-                      <button type="button" className="at-proto__conf-btn" onClick={() => setPedido(pedidoDaConferencia(pontos))}>Pedir para corrigir</button>
-                    </>}
+            const grupo = (rotulo: string, itens: ItemConferencia[], prim: boolean) => itens.length > 0 && (
+              <div className="at-proto__conf-grupo" role="group" aria-label={rotulo}>
+                <div className="at-proto__conf-cab"><b>{rotulo}</b>{itens.length > 1 && <button type="button" className={prim ? 'at-proto__conf-todos' : 'at-proto__conf-todos at-proto__conf-todos--sec'} onClick={() => criar(itens)}>Criar {itens.length === 2 ? 'as 2' : `as ${itens.length}`}</button>}</div>
+                <ul>{itens.map((x) => <li key={x.titulo}><span>{x.titulo}</span><button type="button" aria-label={`Criar: ${x.titulo}`} onClick={() => criar([x])}><Icone nome="mais" tamanho={12} /> Criar</button></li>)}</ul>
               </div>
+            )
+            return (
+              <>
+                <div className={`at-proto__conf${pontos.length ? ' at-proto__conf--pontos' : ''}`} role="status" aria-label="Conferência do Atlas">
+                  <Icone nome={pontos.length && !arrumando ? 'alerta' : 'check'} tamanho={16} />
+                  {pontos.length === 0
+                    ? <span>Conferi as {versao.telas.length} telas: tudo certo (botões, larguras e letras).</span>
+                    : arrumando
+                      ? <span><b>{pontos.length === 1 ? '1 ponto' : `${pontos.length} pontos`}:</b> {pontos.slice(0, 2).map((p) => `${p.tela}: ${p.texto}`).join(' ')} O Atlas está arrumando sozinho.</span>
+                      : <>
+                          <span><b>{pontos.length === 1 ? '1 ponto para conferir' : `${pontos.length} pontos para conferir`}:</b> {pontos.slice(0, 3).map((p) => `${p.tela}: ${p.texto}`).join(' ')}{pontos.length > 3 ? ' …' : ''}</span>
+                          <button type="button" className="at-proto__conf-btn" onClick={() => setPedido(pedidoDaConferencia(pontos))}>Pedir para corrigir</button>
+                        </>}
+                </div>
+                {falta && (falta.faltam.length > 0 || falta.estados.length > 0) && (
+                  <div className="at-proto__conf-falta">
+                    {grupo('Você falou, mas ainda não tem tela', falta.faltam, true)}
+                    {grupo('Situações que faltam', falta.estados, false)}
+                  </div>
+                )}
+              </>
             )
           })()}
           <div className="at-proto__ferramentas">

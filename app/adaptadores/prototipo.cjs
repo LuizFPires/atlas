@@ -118,6 +118,30 @@ function trocasEmTodas(telas, alvo, trocas) {
   return { telas: novas, mudaram }
 }
 
+/** Conferência (Luiz, 17/12/2026): o que o cliente contou e ainda não tem tela, e as situações que faltam para o fluxo ficar
+ *  completo. O relato e as telas são DADO; a resposta vira só títulos e pedidos curtos (o pedido vai depois pelo ajustar). */
+function pedidoConferir(relato, telas) {
+  return [
+    REGRA_CONTEUDO_CLIENTE,
+    'CONFERÊNCIA DO PROTÓTIPO. Compare o que o cliente contou (RELATO) com as telas que já existem (TELAS).',
+    '- "faltam": o que o cliente FALOU e ainda não tem tela nem parte de tela. Só o que ele falou de verdade; nada inventado.',
+    '- "estados": situações que faltam para o fluxo ficar completo nas telas que existem: lista vazia, erro (ex.: pagamento recusado, sem internet), confirmação de sucesso. Só as importantes.',
+    '- Até 6 de cada. "titulo": curto, em português simples, para o cliente ler. "pedido": o pedido para o Atlas criar aquilo, numa frase.',
+    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"faltam": [{"titulo": "...", "pedido": "..."}], "estados": [{"titulo": "...", "pedido": "..."}]}.',
+    '',
+    'RELATO do cliente:',
+    ...blocoDoCliente(relato, '(o cliente não contou detalhes)'),
+    '',
+    'TELAS (id, nome, aparelho, o que mostra):',
+    ...telas.map((t) => `- ${t.id} | ${umaLinha(t.nome, 60, t.id)} | ${aparelhoDe(t.aparelho)} | ${umaLinha(t.descricao ?? '', 200)}`),
+  ].join('\n')
+}
+const itensDaConferencia = (v) => (Array.isArray(v) ? v : [])
+  .filter((x) => x && typeof x.titulo === 'string' && typeof x.pedido === 'string')
+  .map((x) => ({ titulo: umaLinha(x.titulo, 80), pedido: umaLinha(x.pedido, 300) }))
+  .filter((x) => x.titulo && x.pedido)
+  .slice(0, 6)
+
 /** Aplica as trocas da mudança pequena. Qualquer coisa estranha (trecho que não existe ou aparece 2 vezes, código, tamanho):
  *  null, e o pedido segue o caminho de sempre. */
 function aplicarTrocas(html, obj) {
@@ -912,6 +936,30 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
       // Mudança pequena em segundos (17/12/2026): com a tela aberta, tenta primeiro só nela; não sendo pequena, o caminho de sempre.
       if (!telaId) return normal()
       return rapido(pasta, String(pedido ?? ''), telaId).then((r) => r ?? normal())
+    },
+
+    /** Conferência do que falta (17/12/2026): guardada em prototipo/conferencia.json para o mesmo conjunto de telas (mudança
+     *  pequena não muda as telas que existem, então não confere de novo). Resposta estranha: nada a mostrar, sem guardar. */
+    async conferir(pasta) {
+      pasta = String(pasta)
+      const e = ler(pasta)
+      const atual = e.versoes.find((v) => v.numero === e.atual)
+      if (!atual) throw new Error('sem-prototipo')
+      const chave = atual.telas.map((t) => t.id).join(',')
+      const arq = caminhoSeguro(raiz, pasta, 'prototipo', 'conferencia.json')
+      try { const g = lerJson(arq); if (g && g.chave === chave) return { faltam: itensDaConferencia(g.faltam), estados: itensDaConferencia(g.estados) } } catch { /* sem guardado */ }
+      const relato = (() => { try { return (lerTexto(caminhoSeguro(raiz, pasta, 'prototipo', 'relato.md'), 20_000) ?? '').replace(/^# Relato do cliente\s*/, '') } catch { return '' } })()
+      const doMapa = new Map((lerMapa(pasta) ?? []).map((t) => [t.id, t.descricao]))
+      const telas = atual.telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho, descricao: doMapa.get(t.id) ?? '' }))
+      let j = null
+      try { j = extrairJson(await disparo.perguntar(pasta, pedidoConferir(relato, telas), { modelo: ECONOMICO, ferramentas: false, timeoutMs: 180_000, maxSaida: 400_000, tipo: 'protótipo · conferência' }), 'objeto') } catch (x) {
+        if (x && /^(claude-nao-logado|claude-cota|obra-excluida)$/.test(x.message)) throw x
+        return { faltam: [], estados: [] }
+      }
+      if (!j || typeof j !== 'object') return { faltam: [], estados: [] }
+      const r = { faltam: itensDaConferencia(j.faltam), estados: itensDaConferencia(j.estados) }
+      try { gravarAtomico(arq, JSON.stringify({ chave, ...r })) } catch { /* sem guardar: confere de novo na próxima */ }
+      return r
     },
 
     /** O que o cliente contou (prototipo/relato.md), para voltar à etapa da ideia sem perder nada. */
