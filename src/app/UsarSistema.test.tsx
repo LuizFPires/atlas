@@ -311,3 +311,22 @@ test('Atlas ocupado com outro pedido da obra: as marcações esperam e vão sozi
   expect(await screen.findByText(/O ajuste foi feito/)).toBeInTheDocument()
   expect(screen.queryByText(/Não consegui fazer os ajustes/)).toBeNull()
 })
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 2): pedido de uma tela só vai com a tela; pronto rápido, aparece Desfazer.
+test('pedido de uma tela só leva a tela; mudança rápida mostra "Pronto" com Desfazer', async () => {
+  const p = criarPrototipoFixture()
+  const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
+  const telas = e.versoes[0].telas
+  const desfazer = vi.fn(async () => {})
+  const mandar = vi.fn<(pedido: string, tela?: string) => Promise<{ rapido: boolean; desfazer: () => Promise<void> }>>(async () => ({ rapido: true, desfazer }))
+  const user = userEvent.setup()
+  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onMandar={mandar} /></TemaProvider>)
+  await user.click(screen.getByRole('button', { name: 'Pedir mudança nesta tela' }))
+  const balao = screen.getByRole('dialog', { name: 'Pedido para a tela 1' })
+  await user.type(within(balao).getByRole('textbox'), 'Troca o título')
+  await user.click(within(balao).getByRole('button', { name: 'Mandar para o Atlas fazer' }))
+  expect(mandar.mock.calls[0][1]).toBe(telas[0].id)
+  const aviso = await screen.findByRole('status', { name: 'Mudança pronta' })
+  await user.click(within(aviso).getByRole('button', { name: 'Desfazer' }))
+  expect(desfazer).toHaveBeenCalledTimes(1)
+})

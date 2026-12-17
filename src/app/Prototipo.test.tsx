@@ -678,3 +678,35 @@ test('enquanto desenha, "você navega e pede o que quiser mudar" vem em destaque
   await screen.findByRole('status', { name: 'O Claude está desenhando as telas' })
   expect(screen.getByText('você navega e pede o que quiser mudar.')).toHaveClass('at-proto__destaque')
 })
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 2): mudança pequena volta em segundos, realçada, com Desfazer na hora.
+describe('mudança pequena em segundos', () => {
+  const comRapido = () => {
+    const base = criarPrototipoFixture()
+    const vistos: Array<{ tela?: string }> = []
+    const voltas: number[] = []
+    const p: PontePrototipo = {
+      ...base,
+      async ajustar(pasta, pedido, opcoes) {
+        vistos.push(opcoes ?? {})
+        const r = await base.ajustar(pasta, pedido)
+        return { ...r, resposta: 'Troquei o título.', rapido: opcoes?.tela ? { tela: opcoes.tela } : undefined }
+      },
+      async voltar(pasta, numero) { voltas.push(numero); return base.voltar(pasta, numero) },
+    }
+    return { p, vistos, voltas }
+  }
+  test('o pedido vai com a tela aberta; pronto, aparece "Pronto" com Desfazer, que volta à versão de antes', async () => {
+    const { p, vistos, voltas } = comRapido()
+    const { user } = await montar(p)
+    await screen.findByTitle(/Tela Marcar horário/)
+    await abrirPedido(user)
+    await user.type(screen.getByLabelText('Pedir ajuste'), 'troca o título')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    const aviso = await screen.findByRole('status', { name: 'Mudança pronta' })
+    expect(aviso).toHaveTextContent(/Troquei o título/)
+    expect(vistos[0].tela).toBeTruthy()
+    await user.click(within(aviso).getByRole('button', { name: 'Desfazer' }))
+    expect(voltas).toEqual([1])
+  })
+})

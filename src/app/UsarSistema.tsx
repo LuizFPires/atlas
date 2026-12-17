@@ -21,7 +21,8 @@ interface Props {
   /** O Atlas olha o ponto e sugere. Sem: a marcação pede o texto direto. */
   sugerir?: (telaId: string, x: number, y: number) => Promise<SugestaoMarcacao>
   /** Manda todas as marcações juntas (vira uma versão nova). */
-  onMandar?: (pedido: string) => Promise<void>
+  /** tela = o pedido é de uma tela só (a mudança pequena é feita só nela, em segundos). Rápido: devolve como desfazer (17/12/2026). */
+  onMandar?: (pedido: string, tela?: string) => Promise<void | { rapido?: boolean; desfazer?: () => Promise<void> }>
   /** Intervalo entre as tentativas quando o Atlas está ocupado com outro pedido da obra (testes usam pouco). */
   esperaOcupadoMs?: number
   /** Missões de teste (Luiz, 29/11/2026): sem, o botão "Testar com missões" não aparece. */
@@ -63,6 +64,8 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   const [ed, setEd] = useState<number | null>(null)
   const [trabalhando, setTrabalhando] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [desfazer, setDesfazer] = useState<null | (() => Promise<void>)>(null)
+  const [mudou, setMudou] = useState(false)
   const [falha, setFalha] = useState('')
   const [esperando, setEsperando] = useState(false) // o Atlas faz outro pedido desta obra: as marcações vão em seguida
   const [geo, setGeo] = useState({ left: 0, top: 0, escala: 1 })
@@ -297,12 +300,14 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
     const pedido = ['Marcações do cliente no protótipo. Faça todas: crie o que falta e ajuste o que já existe, ligando as telas entre si.', ...linhas].join('\n')
     setTrabalhando(true)
     setFalha('')
+    setDesfazer(null)
+    let rapida: { rapido?: boolean; desfazer?: () => Promise<void> } | null
     try {
       // Luiz, 02/12/2026: "código: ocupado" = o Atlas ainda faz outro pedido desta obra. Não é erro: espera e manda sozinho
       // (até uns 30 minutos; fechar a tela cheia desiste e as marcações ficam guardadas).
       const limite = Math.max(1, Math.round(30 * 60_000 / esperaOcupadoMs))
       for (let tentativa = 1; ; tentativa++) {
-        try { await onMandar(pedido); break } catch (e) {
+        try { const r = await onMandar(pedido, todas.every((m) => m.telaId === todas[0].telaId) ? todas[0].telaId : undefined); rapida = r && r.rapido ? r : null; break } catch (e) {
           if (!/\bocupado\b/.test(String((e as Error)?.message ?? e)) || tentativa >= limite || !aberto.current) throw e
           setEsperando(true)
           await new Promise((r) => setTimeout(r, esperaOcupadoMs))
@@ -313,7 +318,11 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
       const n = todas.length
       setMarcas((ms) => ms.filter((m) => m.fase !== 'guardada' && m.id !== junto?.id))
       setEd(null)
-      setAviso(`${n === 1 ? 'O ajuste foi feito' : `Os ${n} ajustes foram feitos`}. As bolinhas novas já estão na tela.`)
+      if (rapida) {
+        setAviso('A mudança já está na tela.')
+        if (rapida.desfazer) { const d = rapida.desfazer; setDesfazer(() => d) }
+        setMudou(true); setTimeout(() => setMudou(false), 3500)
+      } else setAviso(`${n === 1 ? 'O ajuste foi feito' : `Os ${n} ajustes foram feitos`}. As bolinhas novas já estão na tela.`)
     } catch (e) {
       setAviso('')
       setEsperando(false)
@@ -348,7 +357,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
         {!web && <button type="button" className="at-play__seta" aria-label="Tela anterior" onClick={() => vai((i + total - 1) % total)}>‹</button>}
         {vizinhas(-1)}
         <div className="at-play__foco">
-        <div className={`at-play__aparelho${marcando ? ' at-play__aparelho--marcando' : ''}`} ref={aparelho}>
+        <div className={`at-play__aparelho${marcando ? ' at-play__aparelho--marcando' : ''}${mudou ? ' at-play__aparelho--mudou' : ''}`} ref={aparelho}>
           {aparelhoDaTela(t) === 'computador'
             ? <ComputadorPreview key={`computador-${inicialDaPrevia}`} telas={doMesmo} inicial={inicialDaPrevia} realce={realce} aviso={avisoDaPrevia} titulo={`Tela ${t.nome} no computador (dá para clicar e navegar)`} />
             : <CelularPreview key={`celular-${inicialDaPrevia}`} html={t.html} telas={doMesmo} inicial={inicialDaPrevia} realce={realce} aviso={avisoDaPrevia} titulo={`Tela ${t.nome} no celular (dá para tocar e navegar)`} />}
@@ -429,7 +438,11 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
             <span className="at-play__miuda">O Atlas cria o que falta e ajusta o que já existe, do jeito que você explicou.</span>
           </section>
         )}
-        {!editando && !guardadas.length && aviso && <p className="at-play__aviso" role="status"><b>Pronto.</b> {aviso}</p>}
+        {!editando && !guardadas.length && aviso && (
+          <p className="at-play__aviso" role="status" aria-label={desfazer ? 'Mudança pronta' : undefined}><b>Pronto.</b> {aviso}
+            {desfazer && <button type="button" className="at-play__desfazer" onClick={() => { const d = desfazer; setDesfazer(null); setAviso(''); void d().catch((e) => setFalha(textoDaTrava(e, 'Não consegui desfazer agora. Tente de novo.'))) }}>Desfazer</button>}
+          </p>
+        )}
       </div>
 
       {mis.aberto && (

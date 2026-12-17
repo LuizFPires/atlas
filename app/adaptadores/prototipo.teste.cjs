@@ -1006,3 +1006,59 @@ describe('logomarca do cliente nas telas', () => {
     assert.deepEqual(reduzidas, ['jpeg'])
   })
 })
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 2): mudança pequena (texto, cor, botão) volta em segundos. O Atlas manda só a
+// tela e o pedido a um modelo mais leve, sem ferramentas, e recebe trocas exatas de trecho. Não sendo pequena: o caminho de sempre.
+describe('mudança pequena em segundos', () => {
+  const ARGS_MODELO = (c) => c.args[c.args.indexOf('--model') + 1]
+  async function comProtótipo() {
+    const m = montar()
+    await m.p.desenhar('obra', 'Barbearia', ESTILO) // resp(1): inicio = <div>v1</div>, agenda = <div>agenda</div>
+    m.chamadas.length = 0
+    return m
+  }
+  test('pequena: uma chamada só, modelo leve e sem ferramentas; só a tela pedida muda e vira versão nova', async () => {
+    const { p, chamadas, responder } = await comProtótipo()
+    responder({ rapido: true, trocas: [{ de: '<div>v1</div>', para: '<div>Bem-vindo</div>' }], resumo: 'Título trocado', resposta: 'Troquei o título.' })
+    const r = await p.ajustar('obra', 'troca o título para Bem-vindo', { tela: 'inicio' })
+    assert.equal(chamadas.length, 1)
+    assert.equal(ARGS_MODELO(chamadas[0]), 'claude-sonnet-5-5')
+    assert.ok(!chamadas[0].args.includes('--allowedTools'), 'sem ferramentas: o Claude não abre arquivos')
+    assert.match(pedidoDe(chamadas[0]), /<div>v1<\/div>/, 'a tela vai no pedido')
+    const v = r.estado.versoes.at(-1)
+    assert.equal(r.estado.atual, 2)
+    assert.equal(v.telas.find((t) => t.id === 'inicio').html, '<div>Bem-vindo</div>')
+    assert.equal(v.telas.find((t) => t.id === 'agenda').html, '<div>agenda</div>')
+    assert.deepEqual(r.rapido, { tela: 'inicio' })
+    assert.equal(r.resposta, 'Troquei o título.')
+  })
+  test('não é pequena: segue o caminho de sempre, na mesma vez', async () => {
+    const { p, chamadas, emFila } = await comProtótipo()
+    emFila({ rapido: false }, resp(2))
+    const r = await p.ajustar('obra', 'crie uma tela de estoque', { tela: 'inicio' })
+    assert.equal(chamadas.length, 2)
+    assert.equal(r.rapido, undefined)
+    assert.equal(r.estado.atual, 2)
+  })
+  test('troca que não acha o trecho (ou acha duas vezes) não vale: segue o caminho de sempre', async () => {
+    const { p, chamadas, emFila } = await comProtótipo()
+    emFila({ rapido: true, trocas: [{ de: '<div>não existe</div>', para: 'x' }], resposta: 'ok' }, resp(2))
+    const r = await p.ajustar('obra', 'troca o título', { tela: 'inicio' })
+    assert.equal(chamadas.length, 2)
+    assert.equal(r.rapido, undefined)
+  })
+  test('troca que põe código na tela é recusada: segue o caminho de sempre', async () => {
+    const { p, chamadas, emFila } = await comProtótipo()
+    emFila({ rapido: true, trocas: [{ de: '<div>v1</div>', para: '<script>alert(1)</script>' }], resposta: 'ok' }, resp(2))
+    const r = await p.ajustar('obra', 'troca o título', { tela: 'inicio' })
+    assert.equal(chamadas.length, 2)
+    assert.ok(!r.estado.versoes.at(-1).telas.some((t) => /<script/i.test(t.html)))
+  })
+  test('sem tela no pedido: nada muda (o caminho de sempre)', async () => {
+    const { p, chamadas, responder } = await comProtótipo()
+    responder(resp(2))
+    await p.ajustar('obra', 'troca o título')
+    assert.equal(chamadas.length, 1)
+    assert.notEqual(ARGS_MODELO(chamadas[0]), 'claude-sonnet-5-5')
+  })
+})

@@ -1,4 +1,7 @@
 {
+  "A mudança já está na tela.": "The change is already on the screen.",
+  "Mudança pronta": "Change ready",
+  "Não consegui desfazer agora. Tente de novo.": "I couldn't undo it right now. Try again.",
   "Algum programa do computador está com a pasta da obra aberta, e o Windows não deixa mandar para a Lixeira.": "Some program on your computer has the project folder open, and Windows won't move it to the Recycle Bin.",
   "Feche o Explorador de Arquivos, o VS Code ou o terminal que estiverem nessa pasta e toque em Excluir de novo.": "Close File Explorer, VS Code or any terminal open in that folder and tap Delete again.",
   "Não consegui excluir.": "I couldn't delete it.",

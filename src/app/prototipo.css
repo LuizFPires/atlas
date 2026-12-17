@@ -478,3 +478,19 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play--web .at-play__rodape { bottom: 46px; padding: 0 28px 8px; justify-content: flex-end; }
 /* "Esconder as bolinhas" desce para a faixa de baixo (à direita), para não ficar em cima da tela. */
 .at-play--web .at-play__rodape > .at-play__realce { position: absolute; right: 28px; bottom: -38px; margin: 0; padding: 4px 12px; font-size: 12px; }
+
+/* Mudança pequena em segundos (17/12/2026): aviso "Pronto" com Desfazer e a prévia piscando em lima. */
+.at-proto__pronta { position: sticky; top: calc(var(--at-etapas-h, 0px) + 8px); z-index: 5; display: flex; align-items: center; gap: 12px; max-width: 900px; margin: 0 auto 14px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--lime); background: var(--card); color: var(--text); animation: at-pronta-entra .25s ease-out; }
+.at-proto__pronta > svg { color: var(--lime); flex: none; }
+.at-proto__pronta > span { flex: 1; font-size: 14px; }
+.at-proto__pronta button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--lime); font: 600 14px var(--font-text); cursor: pointer; }
+[data-theme='claro'] .at-proto__pronta button, [data-theme='claro'] .at-proto__pronta > svg { color: var(--lime-txt, #4d6b00); }
+.at-proto__pronta .at-proto__pronta-x { color: var(--mute); }
+.at-proto__palco--mudou .at-proto__vidro, .at-proto__palco--mudou .at-proto__computador { animation: at-mudou 1.6s ease-out 2; }
+@keyframes at-pronta-entra { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes at-mudou { 0% { box-shadow: 0 0 0 0 rgba(198, 241, 53, .0); } 30% { box-shadow: 0 0 0 6px rgba(198, 241, 53, .55); } 100% { box-shadow: 0 0 0 0 rgba(198, 241, 53, 0); } }
+@media (prefers-reduced-motion: reduce) { .at-proto__pronta, .at-proto__palco--mudou .at-proto__vidro, .at-proto__palco--mudou .at-proto__computador { animation: none; } }
+.at-play__desfazer { margin-left: 10px; border: 0; background: none; color: var(--lime); font: 600 14px var(--font-text); cursor: pointer; text-decoration: underline; }
+[data-theme='claro'] .at-play__desfazer { color: var(--lime-txt, #4d6b00); }
+.at-play__aparelho--mudou { animation: at-mudou 1.6s ease-out 2; border-radius: 24px; }
+@media (prefers-reduced-motion: reduce) { .at-play__aparelho--mudou { animation: none; } }

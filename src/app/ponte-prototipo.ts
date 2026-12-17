@@ -64,7 +64,8 @@ export interface PontePrototipo {
   /** relato = o que o cliente contou (falando) sobre o sistema: base de TODAS as telas, sem limite fixo de quantidade. */
   desenhar(pasta: string, obraNome: string, estilo: EstiloProposto | null, relato?: string): Promise<EstadoProto>
   /** O pedido do cliente (fala ou texto) vira uma versão NOVA. Devolve também o que o Claude diz de volta. */
-  ajustar(pasta: string, pedido: string): Promise<{ estado: EstadoProto; resposta: string }>
+  /** opcoes.tela = a tela aberta: a mudança pequena é feita só nela, em segundos (17/12/2026); rapido diz que foi assim. */
+  ajustar(pasta: string, pedido: string, opcoes?: { tela?: string }): Promise<{ estado: EstadoProto; resposta: string; rapido?: { tela: string } }>
   /** Volta a ver uma versão anterior. Não apaga nem reescreve nada: só muda a versão atual. */
   voltar(pasta: string, numero: number): Promise<EstadoProto>
   /** O que o cliente contou (prototipo/relato.md), para voltar à etapa da ideia. */

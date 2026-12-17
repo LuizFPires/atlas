@@ -635,7 +635,7 @@ handle('atlas:estilo:materializar', (pasta, origem) => estilo.materializar(Strin
 handle('atlas:prototipo:estado', (pasta) => prototipo.estado(String(pasta)))
 handle('atlas:prototipo:adotarImportado', (pasta) => prototipo.adotarImportado(String(pasta)))
 handle('atlas:prototipo:desenhar', (pasta, nome, estilo, relato) => prototipo.desenhar(String(pasta), String(nome), estilo, String(relato ?? '')))
-handle('atlas:prototipo:ajustar', (pasta, pedido) => prototipo.ajustar(String(pasta), String(pedido)))
+handle('atlas:prototipo:ajustar', (pasta, pedido, opcoes) => prototipo.ajustar(String(pasta), String(pedido), opcoes && typeof opcoes.tela === 'string' ? { tela: opcoes.tela.slice(0, 64) } : {}))
 handle('atlas:prototipo:voltar', (pasta, numero) => prototipo.voltar(String(pasta), Number(numero)))
 // 3 versões de uma tela (Milestone 36): comparar e escolher. A escolha vira versão nova.
 handle('atlas:prototipo:relato', (pasta) => prototipo.relato(String(pasta)))
