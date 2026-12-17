@@ -1,4 +1,9 @@
 {
+  "Algum programa do computador está com a pasta da obra aberta, e o Windows não deixa mandar para a Lixeira.": "Some program on your computer has the project folder open, and Windows won't move it to the Recycle Bin.",
+  "Feche o Explorador de Arquivos, o VS Code ou o terminal que estiverem nessa pasta e toque em Excluir de novo.": "Close File Explorer, VS Code or any terminal open in that folder and tap Delete again.",
+  "Não consegui excluir.": "I couldn't delete it.",
+  "Esta obra foi excluída enquanto o Claude trabalhava nela, e o trabalho parou junto.": "This project was deleted while Claude was working on it, so that work stopped too.",
+  "Não precisa fazer nada: ela já saiu do Canteiro.": "Nothing to do: it's already gone from the Job site.",
   "Pode desligar o computador. Depois que a construção começa, a obra anda na mesma velocidade com ele ligado ou desligado: quem constrói é o Claude da sua assinatura.": "You can turn off the computer. Once the build starts, it moves at the same speed with the computer on or off: the one building is the Claude from your subscription.",
   "Sobre a velocidade da obra": "About the build speed",
   "Essas telas não abriram agora. Feche e tente de novo em instantes.": "These screens didn't open right now. Close and try again in a moment.",

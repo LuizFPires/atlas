@@ -135,6 +135,8 @@ function criarDisparo({ raiz, dadosApp, claudeEstado, executar = executarClaude,
       for (let tentativa = 1; ; tentativa++) {
         const inicio = new Date().toISOString()
         const r = await executar(args, { cwd, entrada: pedido, timeoutMs, maxSaida, env: envMinimo({ CLAUDE_PROJECT_DIR: cwd, ...envGitIsolado(dadosApp) }) })
+        // Obra excluída enquanto o Claude trabalhava (17/12/2026): não grava nada nela (recriaria a pasta) nem tenta de novo.
+        if (pasta !== null && !fs.existsSync(cwd)) throw new Error('obra-excluida')
         let texto = r.saida
         let j = null
         try { j = JSON.parse(r.saida) } catch { /* saída já era o texto */ }
