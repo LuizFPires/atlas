@@ -1108,3 +1108,43 @@ describe('protótipo da obra no celular, a qualquer hora', () => {
     expect(t.protos).toHaveLength(1)
   })
 })
+
+// Luiz (17/12/2026 14h17): "tenho 4 obras em andamento, mas no aplicativo está marcando 7". O notebook diz ao servidor quais obras
+// ainda existem nele (a pasta, e o id do celular ligado a ela); o servidor tira as outras do celular.
+describe('obras que saíram do computador somem do celular', () => {
+  const comPoda = () => {
+    const t = montar()
+    const enviadas: string[][] = []
+    t.canal.obrasVivas = async (vivas) => { enviadas.push([...vivas].sort()) }
+    return { ...t, enviadas }
+  }
+  test('manda as pastas que existem e o id do celular ligado a cada uma; obra que sumiu da pasta não vai', async () => {
+    const t = comPoda()
+    const { pasta } = await t.pontes.obras.criarSubpasta('Agenda da Barbearia')
+    await t.pontes.obras.criarSubpasta('Prateleira')
+    t.memoria.gravar({ c0123456789abcdef: { pasta, nome: 'Agenda' }, cfedcba9876543210: { pasta: 'pasta-que-saiu', nome: 'Sinal Verde' } })
+    await t.ex.publicarObrasVivas()
+    expect(t.enviadas).toEqual([[pasta, 'c0123456789abcdef', 'prateleira'].sort()])
+    // Sem mudança, não manda de novo; depois de excluir uma, manda a lista nova.
+    await t.ex.publicarObrasVivas()
+    expect(t.enviadas).toHaveLength(1)
+    const criadas = (t.pontes.obras as unknown as { criadas: string[] }).criadas
+    criadas.splice(criadas.indexOf('prateleira'), 1)
+    await t.ex.publicarObrasVivas()
+    expect(t.enviadas.at(-1)).toEqual([pasta, 'c0123456789abcdef'].sort())
+  })
+  test('obra que o celular pediu e o computador ainda está criando continua na lista', async () => {
+    const t = comPoda()
+    await t.pontes.obras.criarSubpasta('Prateleira')
+    t.memoria.gravar({ c0123456789abcdef: { pasta: '', nome: 'Nova', pendente: { relato: 'x' } } as never })
+    await t.ex.publicarObrasVivas()
+    expect(t.enviadas[0]).toContain('c0123456789abcdef')
+  })
+  test('se não der para ler as obras do computador (ou não houver nenhuma), não manda nada: nada some do celular por engano', async () => {
+    const t = comPoda()
+    await t.ex.publicarObrasVivas()
+    t.pontes.obras.listar = async () => { throw new Error('EPERM') }
+    await t.ex.publicarObrasVivas()
+    expect(t.enviadas).toEqual([])
+  })
+})

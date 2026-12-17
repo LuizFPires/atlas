@@ -68,6 +68,8 @@ export interface CanalRemoto {
   responder(id: string, estado: 'feito' | 'erro', mensagem: string): Promise<void>
   /** Publica o projeto; `documento` = as telas navegáveis protegidas (só quando mudaram). */
   projeto(obraId: string, p: ProjetoRemoto, documento?: string): Promise<void>
+  /** As obras que existem neste computador (pasta e id do celular ligado a ela); o servidor tira as outras do celular (17/12/2026). */
+  obrasVivas?(vivas: string[]): Promise<void>
   /** O protótipo navegável da obra (já protegido), para o dono abrir no celular a qualquer hora (16/12/2026). */
   prototipo?(obraId: string, nome: string, documento: string): Promise<void>
   /** Baixa (e apaga do servidor) uma foto de referência que o celular mandou. Devolve o data URL. */
@@ -1050,6 +1052,25 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     }
   }
 
+  // Luiz (17/12/2026 14h17): obra excluída ou com a pasta trocada seguia no celular ("4 obras, o aplicativo marca 7"). Manda ao
+  // servidor as obras que existem aqui; ele tira as outras. Sem conseguir ler as obras, não manda nada (nada some por engano).
+  let ultimasVivas = { chave: '', em: 0 }
+  async function publicarObrasVivas() {
+    const enviar = canal.obrasVivas
+    if (!enviar) return
+    let pastas: string[]
+    try { pastas = await p.obras.listar() } catch { return }
+    if (!pastas.length) return
+    const existe = new Set(pastas)
+    const vivas = new Set(pastas.filter((x) => /^[\w.-]{1,64}$/.test(x)))
+    for (const [id, o] of Object.entries(memoria.ler())) if (/^[\w.-]{1,64}$/.test(id) && (existe.has(o.pasta) || o.pendente)) vivas.add(id)
+    const lista = [...vivas].sort().slice(0, 300)
+    const chave = lista.join('|')
+    if (chave === ultimasVivas.chave && Date.now() - ultimasVivas.em < 10 * 60_000) return
+    await enviar(lista)
+    ultimasVivas = { chave, em: Date.now() }
+  }
+
   async function trabalhar() {
     while (fila.length) {
       atual = fila.shift()!
@@ -1192,6 +1213,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     publicarAtividade,
     publicarTestes,
     publicarPrototipos,
+    publicarObrasVivas,
     publicarNotebook,
     /** Ao abrir: as obras que andavam antes de uma atualização pedida pelo celular continuam sozinhas. */
     async religarDepoisDeAtualizar() {
@@ -1246,7 +1268,7 @@ export function ligarCelularRemoto(ex: ReturnType<typeof criarExecutorRemoto>): 
   const status = () => { void ex.publicarStatus().catch(() => {}) }
   const testes = () => { void ex.publicarTestes().catch(() => {}) }
   const atividade = () => { void ex.publicarAtividade().catch(() => {}) }
-  const prototipos = () => { void ex.publicarPrototipos().catch(() => {}) }
+  const prototipos = () => { void ex.publicarPrototipos().catch(() => {}); void ex.publicarObrasVivas().catch(() => {}) }
   bater(); status(); testes(); prototipos()
   // Batida a cada 20 s; a cada 5 s enquanto alguém entrevista um agente pelo celular.
   const t = setInterval(() => { if (Date.now() - ultima >= (ex.rapido() ? BATIDA_RAPIDA_MS : BATIDA_MS) - 500) bater() }, BATIDA_RAPIDA_MS)

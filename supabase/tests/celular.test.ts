@@ -462,3 +462,36 @@ describe('protótipo da obra para o celular, a qualquer hora', () => {
     expect((await pc('/celular/prototipo', { obra_id: 'talkin', nome: 'x', documento: DOC }, {})).status).toBeGreaterThanOrEqual(400)
   })
 })
+
+// Luiz (17/12/2026 14h17): "tenho 4 obras em andamento, mas no aplicativo está marcando 7". O servidor guardava para sempre o cartão
+// de obra que já saiu do computador (excluída ou com a pasta trocada). Agora o notebook diz quais obras existem e o resto sai.
+describe('obras que saíram do computador somem do celular', () => {
+  const base = { fase: 'pronto_para_construir', progresso: { feitas: 0, total: 0, atual: '', telas: [] }, nomes: [], mensagem: '' }
+  it('o notebook manda as obras que existem; as outras (antigas) saem do celular, junto com o protótipo delas', async () => {
+    const { m, pc, cel } = await preparar()
+    for (const id of ['prateleira', 'sinal-verde', 'agenda-da-barbearia']) await pc('/celular/projeto', { obra_id: id, projeto: { ...base, nome: id } })
+    await pc('/celular/prototipo', { obra_id: 'sinal-verde', nome: 'Sinal Verde', documento: DOC })
+    m.avancar(31 * 60_000)
+    await pc('/celular/projeto', { obra_id: 'carta-viva', projeto: { ...base, nome: 'carta-viva' } })
+    const r = await pc('/celular/obras-vivas', { vivas: ['prateleira', 'carta-viva'] })
+    expect(r.status).toBe(200)
+    expect(await r.json()).toEqual({ ok: true, removidas: 2 })
+    const est = await (await cel('/portal/celular')).json()
+    expect(est.projetos.map((p: { obra_id: string }) => p.obra_id).sort()).toEqual(['carta-viva', 'prateleira'])
+    expect(est.prototipos).toEqual([])
+  })
+  it('obra mexida há pouco (pode ser a que o celular acabou de pedir) fica, mesmo fora da lista', async () => {
+    const { pc, cel } = await preparar()
+    await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: { ...base, nome: 'nova' } })
+    expect(await (await pc('/celular/obras-vivas', { vivas: ['outra'] })).json()).toEqual({ ok: true, removidas: 0 })
+    expect((await (await cel('/portal/celular')).json()).projetos).toHaveLength(1)
+  })
+  it('lista vazia, grande demais ou com id estranho é recusada (nada sai); só mexe na licença de quem manda', async () => {
+    const { m, pc, cel } = await preparar()
+    await pc('/celular/projeto', { obra_id: 'prateleira', projeto: { ...base, nome: 'p' } })
+    m.avancar(31 * 60_000)
+    for (const vivas of [[], ['../x'], Array.from({ length: 301 }, (_, i) => `o${i}`), 'prateleira']) expect((await pc('/celular/obras-vivas', { vivas })).status).toBe(400)
+    expect((await pc('/celular/obras-vivas', { vivas: ['x'] }, {})).status).toBeGreaterThanOrEqual(400)
+    expect((await (await cel('/portal/celular')).json()).projetos).toHaveLength(1)
+  })
+})
