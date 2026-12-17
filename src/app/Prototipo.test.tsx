@@ -706,7 +706,7 @@ describe('mudança pequena em segundos', () => {
       async ajustar(pasta, pedido, opcoes) {
         vistos.push(opcoes ?? {})
         const r = await base.ajustar(pasta, pedido)
-        return { ...r, resposta: 'Troquei o título.', rapido: opcoes?.tela ? { tela: opcoes.tela } : undefined }
+        return { ...r, resposta: 'Troquei o título.', rapido: opcoes?.tela ? { tela: opcoes.tela, ...(/menu/.test(pedido) ? { telas: 3 } : {}) } : undefined }
       },
       async voltar(pasta, numero) { voltas.push(numero); return base.voltar(pasta, numero) },
     }
@@ -724,5 +724,94 @@ describe('mudança pequena em segundos', () => {
     expect(vistos[0].tela).toBeTruthy()
     await user.click(within(aviso).getByRole('button', { name: 'Desfazer' }))
     expect(voltas).toEqual([1])
+  })
+  test('mudança que vale para todas: o aviso diz em quantas telas entrou', async () => {
+    const { p } = comRapido()
+    const { user } = await montar(p)
+    await screen.findByTitle(/Tela Marcar horário/)
+    await abrirPedido(user)
+    await user.type(screen.getByLabelText('Pedir ajuste'), 'Estoque no menu')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    expect(await screen.findByRole('status', { name: 'Mudança pronta' })).toHaveTextContent(/Valeu para 3 telas/)
+  })
+})
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 4): pede várias coisas sem esperar a anterior; vago, o Atlas pergunta UMA coisa.
+describe('pedidos em paralelo e pergunta curta', () => {
+  test('dá para mandar o segundo pedido com o primeiro ainda andando; cada um mostra se está fazendo ou pronto', async () => {
+    const base = criarPrototipoFixture()
+    const soltar: Array<() => void> = []
+    const p: PontePrototipo = { ...base, async ajustar(pasta, pedido) { await new Promise<void>((ok) => soltar.push(ok)); return base.ajustar(pasta, pedido) } }
+    const { user } = await montar(p)
+    await screen.findByTitle(/Tela Marcar horário/)
+    await abrirPedido(user)
+    await user.type(screen.getByLabelText('Pedir ajuste'), 'botão maior')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    await user.type(screen.getByLabelText('Pedir ajuste'), 'troque a cor')
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    const lista = screen.getByRole('list', { name: 'Conversa com o Claude' })
+    expect(within(lista).getAllByText('FAZENDO')).toHaveLength(2)
+    await act(async () => { soltar.shift()!(); soltar.shift()!() })
+    expect(await within(lista).findAllByText('PRONTO')).toHaveLength(2)
+  })
+  test('pergunta curta: as opções viram botões; tocar numa manda o pedido de novo com a resposta', async () => {
+    const base = criarPrototipoFixture()
+    const vistos: string[] = []
+    const p: PontePrototipo = {
+      ...base,
+      async ajustar(pasta, pedido, opcoes) {
+        vistos.push(pedido)
+        if (vistos.length === 1) return { estado: await base.estado(pasta), resposta: 'O aviso vai na hora ou um dia antes?', pergunta: { texto: 'O aviso vai na hora ou um dia antes?', opcoes: ['Na hora', 'Um dia antes'] } }
+        return { ...(await base.ajustar(pasta, pedido)), rapido: opcoes?.tela ? { tela: opcoes.tela } : undefined }
+      },
+    }
+    const { user } = await montar(p)
+    await screen.findByTitle(/Tela Marcar horário/)
+    await abrirPedido(user)
+    await user.type(screen.getByLabelText('Pedir ajuste'), 'avisa pelo WhatsApp')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    await user.click(await screen.findByRole('button', { name: 'Um dia antes' }))
+    expect(vistos[1]).toMatch(/avisa pelo WhatsApp[\s\S]*Um dia antes/)
+    expect(screen.queryByRole('button', { name: 'Na hora' })).toBeNull()
+  })
+})
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 5): a conferência roda sozinha. Caminho sem saída o Atlas arruma sem perguntar;
+// o que o cliente falou e não tem tela, e as situações que faltam, aparecem com "Criar".
+describe('o Atlas confere o que falta', () => {
+  beforeEach(() => sessionStorage.clear())
+  test('caminho sem saída: o Atlas manda arrumar sozinho, uma vez só, e conta que está arrumando', async () => {
+    const base = criarPrototipoFixture()
+    const pedidos: string[] = []
+    const p: PontePrototipo = {
+      ...base,
+      async desenhar(pasta, nome, estilo, relato) {
+        const e = await base.desenhar(pasta, nome, estilo, relato)
+        e.versoes[0].telas[0] = { ...e.versoes[0].telas[0], html: e.versoes[0].telas[0].html + '<a href="#tela-nao-existe">Ver recibo</a>' }
+        return e
+      },
+      async ajustar(_p, pedido) { pedidos.push(pedido); return new Promise(() => {}) },
+    }
+    await montar(p)
+    const conf = await screen.findByRole('status', { name: 'Conferência do Atlas' })
+    expect(conf).toHaveTextContent(/arrumando sozinho/)
+    expect(pedidos).toHaveLength(1)
+    expect(pedidos[0]).toMatch(/Ver recibo/)
+  })
+  test('o que você falou e não tem tela: aparece com "Criar"; tocar manda o pedido', async () => {
+    const base = criarPrototipoFixture()
+    const pedidos: string[] = []
+    const p: PontePrototipo = {
+      ...base,
+      async conferir() { return { faltam: [{ titulo: 'Emissão de nota fiscal', pedido: 'Crie a tela de emissão de nota fiscal' }], estados: [{ titulo: 'Agenda sem consultas', pedido: 'Crie o estado vazio da agenda' }] } },
+      async ajustar(pasta, pedido) { pedidos.push(pedido); return base.ajustar(pasta, pedido) },
+    }
+    const { user } = await montar(p)
+    const grupo = await screen.findByRole('group', { name: 'Você falou, mas ainda não tem tela' })
+    expect(grupo).toHaveTextContent('Emissão de nota fiscal')
+    expect(screen.getByRole('group', { name: 'Situações que faltam' })).toHaveTextContent('Agenda sem consultas')
+    await user.click(within(grupo).getByRole('button', { name: 'Criar: Emissão de nota fiscal' }))
+    expect(pedidos.at(-1)).toBe('Crie a tela de emissão de nota fiscal')
   })
 })

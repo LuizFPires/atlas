@@ -79,8 +79,10 @@ function pedidoRapido(pedido, tela, nomesDasTelas) {
     'MUDANÇA PEQUENA NUMA TELA DO PROTÓTIPO. Abaixo estão o pedido do cliente e o HTML da tela que ele está vendo.',
     '- Se o pedido é pequeno e só desta tela (trocar um texto, uma cor, um tamanho, um ícone, a ordem de itens, tirar ou pôr um botão, um campo ou um item de lista), faça com TROCAS EXATAS de trecho: cada "de" é um pedaço que aparece UMA vez só, igualzinho, no HTML abaixo; "para" é o que fica no lugar.',
     '- Se o pedido mexe em outra tela, cria tela nova, muda o fluxo ou o jeito da tela inteira, ou você não tem certeza: responda só {"rapido": false}.',
+    '- Se o que muda se REPETE em todas as telas (menu de baixo ou lateral, topo, cores, letra, jeito dos botões), ponha "todas": true e escolha trechos que aparecem igualzinho nas outras telas (o CSS base em <style data-atlas-base>, a lista de itens do menu sem a classe da tela ativa). O Atlas aplica as mesmas trocas em todas as telas do mesmo aparelho.',
+    '- Se o pedido está vago e falta UMA informação que muda o resultado (ex.: quando um aviso vai, para quem, qual opção), não adivinhe: responda {"pergunta": "uma pergunta curta e simples", "opcoes": ["2 a 4 respostas curtas"]}.',
     '- Sem script, sem imagens ou links externos; links entre telas só com href="#tela-<id>".',
-    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"rapido": true, "trocas": [{"de": "...", "para": "..."}], "resumo": "até 80 letras do que mudou", "resposta": "1 frase simples para o cliente"} ou {"rapido": false}.',
+    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"rapido": true, "todas": false, "trocas": [{"de": "...", "para": "..."}], "resumo": "até 80 letras do que mudou", "resposta": "1 frase simples para o cliente"}, {"pergunta": "...", "opcoes": [...]} ou {"rapido": false}.',
     '',
     `Telas do protótipo (para saber se o pedido é desta tela): ${nomesDasTelas.join('; ').slice(0, 4000)}`,
     `Tela aberta: ${tela.id} (${tela.nome})`,
@@ -93,6 +95,52 @@ function pedidoRapido(pedido, tela, nomesDasTelas) {
     'HTML>>>',
   ].join('\n')
 }
+
+/** Mudança que vale para todas as telas (17/12/2026): as trocas entram em cada tela do MESMO aparelho onde o trecho aparece uma
+ *  vez só (menu, topo, CSS base); onde não aparece, a tela fica como está. A tela aberta precisa aceitar todas as trocas. */
+function trocasEmTodas(telas, alvo, trocas) {
+  const doAlvo = aplicarTrocas(alvo.html, { rapido: true, trocas })
+  if (!doAlvo) return null
+  const ap = aparelhoDe(alvo.aparelho)
+  let mudaram = 0
+  const novas = telas.map((t) => {
+    if (t.id === alvo.id) { mudaram++; return { ...t, html: doAlvo } }
+    if (aparelhoDe(t.aparelho) !== ap) return t
+    let html = t.html
+    for (const x of trocas) {
+      const i = html.indexOf(x.de)
+      if (i >= 0 && html.indexOf(x.de, i + 1) < 0) html = html.slice(0, i) + x.para + html.slice(i + x.de.length)
+    }
+    if (html === t.html || html.length > MAX_HTML || PERIGOSO.test(html) || html.includes('\0')) return t
+    mudaram++
+    return { ...t, html }
+  })
+  return { telas: novas, mudaram }
+}
+
+/** Conferência (Luiz, 17/12/2026): o que o cliente contou e ainda não tem tela, e as situações que faltam para o fluxo ficar
+ *  completo. O relato e as telas são DADO; a resposta vira só títulos e pedidos curtos (o pedido vai depois pelo ajustar). */
+function pedidoConferir(relato, telas) {
+  return [
+    REGRA_CONTEUDO_CLIENTE,
+    'CONFERÊNCIA DO PROTÓTIPO. Compare o que o cliente contou (RELATO) com as telas que já existem (TELAS).',
+    '- "faltam": o que o cliente FALOU e ainda não tem tela nem parte de tela. Só o que ele falou de verdade; nada inventado.',
+    '- "estados": situações que faltam para o fluxo ficar completo nas telas que existem: lista vazia, erro (ex.: pagamento recusado, sem internet), confirmação de sucesso. Só as importantes.',
+    '- Até 6 de cada. "titulo": curto, em português simples, para o cliente ler. "pedido": o pedido para o Atlas criar aquilo, numa frase.',
+    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"faltam": [{"titulo": "...", "pedido": "..."}], "estados": [{"titulo": "...", "pedido": "..."}]}.',
+    '',
+    'RELATO do cliente:',
+    ...blocoDoCliente(relato, '(o cliente não contou detalhes)'),
+    '',
+    'TELAS (id, nome, aparelho, o que mostra):',
+    ...telas.map((t) => `- ${t.id} | ${umaLinha(t.nome, 60, t.id)} | ${aparelhoDe(t.aparelho)} | ${umaLinha(t.descricao ?? '', 200)}`),
+  ].join('\n')
+}
+const itensDaConferencia = (v) => (Array.isArray(v) ? v : [])
+  .filter((x) => x && typeof x.titulo === 'string' && typeof x.pedido === 'string')
+  .map((x) => ({ titulo: umaLinha(x.titulo, 80), pedido: umaLinha(x.pedido, 300) }))
+  .filter((x) => x.titulo && x.pedido)
+  .slice(0, 6)
 
 /** Aplica as trocas da mudança pequena. Qualquer coisa estranha (trecho que não existe ou aparece 2 vezes, código, tamanho):
  *  null, e o pedido segue o caminho de sempre. */
@@ -630,6 +678,52 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
     } finally { andamento.delete(pasta); relogios.delete(pasta) }
   }
 
+  // Pedidos em paralelo (Luiz, 17/12/2026): a mudança pequena de uma tela não espera a de outra tela. Na MESMA tela, um depois do
+  // outro (o segundo já vê o que o primeiro fez). A gravação da versão é curta e segue a vez da obra.
+  const travasTela = new Map()
+  async function naTela(chave, fn) {
+    const antes = travasTela.get(chave) ?? Promise.resolve()
+    let soltar = () => {}
+    const minha = new Promise((ok) => { soltar = ok })
+    const cauda = antes.then(() => minha)
+    travasTela.set(chave, cauda)
+    await antes
+    try { return await fn() } finally { soltar(); if (travasTela.get(chave) === cauda) travasTela.delete(chave) }
+  }
+  /** Mudança pequena numa tela: devolve o resultado, uma pergunta curta, ou null (não é pequena: o caminho de sempre). */
+  function rapido(pasta, pedido, telaId) {
+    if (!comoDado(pedido, 2000).length) return Promise.reject(new Error('pedido-vazio'))
+    return naTela(`${pasta}\0${telaId}`, async () => {
+      const e = ler(pasta)
+      const atual = e.versoes.find((v) => v.numero === e.atual)
+      if (!atual) throw new Error('sem-prototipo')
+      const alvo = atual.telas.find((t) => t.id === telaId)
+      if (!alvo) return null
+      let j = null
+      try {
+        j = extrairJson(await disparo.perguntar(pasta, pedidoRapido(pedido, alvo, atual.telas.map((t) => `${t.id} (${t.nome})`)), { modelo: ECONOMICO, ferramentas: false, timeoutMs: 120_000, maxSaida: 400_000, tipo: 'protótipo · mudança rápida' }), 'objeto')
+      } catch (x) { if (x && /^(claude-nao-logado|claude-cota|obra-excluida)$/.test(x.message)) throw x; return null }
+      // Vago: UMA pergunta com opções para tocar; nada muda até a pessoa responder.
+      if (j && typeof j.pergunta === 'string' && j.pergunta.trim()) {
+        const texto = umaLinha(j.pergunta, 200)
+        const opcoes = (Array.isArray(j.opcoes) ? j.opcoes : []).filter((o) => typeof o === 'string').map((o) => umaLinha(o, 40)).filter(Boolean).slice(0, 4)
+        return { estado: ler(pasta), resposta: texto, pergunta: { texto, opcoes } }
+      }
+      if (!aplicarTrocas(alvo.html, j)) return null
+      return naVez(pasta, async () => {
+        // Grava em cima da versão de AGORA (outro pedido pode ter entrado enquanto o Claude pensava). A tela mudou: caminho de sempre.
+        const e2 = ler(pasta)
+        const a2 = e2.versoes.find((v) => v.numero === e2.atual)
+        const alvo2 = a2?.telas.find((t) => t.id === telaId)
+        if (!alvo2 || alvo2.html !== alvo.html) return null
+        const novo = j.todas === true ? trocasEmTodas(a2.telas, alvo2, j.trocas) : (() => { const h = aplicarTrocas(alvo2.html, j); return h ? { telas: a2.telas.map((t) => (t.id === telaId ? { ...t, html: h } : t)), mudaram: 1, so: true } : null })()
+        if (!novo) return null
+        const numero = gravarVersao(pasta, umaLinha(j.resumo, 80, 'Ajuste pedido por você'), novo.telas, pedido)
+        return { estado: ler(pasta), resposta: umaLinha(j.resposta, 300) || `Pronto, fiz o ajuste. Está na versão ${numero}.`, rapido: novo.so ? { tela: telaId } : { tela: telaId, telas: novo.mudaram } }
+      })
+    })
+  }
+
   async function exclusivo(pasta, fn) {
     pastaDaObra(raiz, pasta)
     if (ocupadas.has(pasta)) throw new Error('ocupado')
@@ -799,26 +893,12 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
     ajustar(pasta, pedido, opcoes = {}) {
       pasta = String(pasta)
       const telaId = opcoes && typeof opcoes.tela === 'string' ? opcoes.tela : null
-      return naVez(pasta, async () => {
+      const normal = () => naVez(pasta, async () => {
         const linhas = comoDado(String(pedido ?? ''), 2000)
         if (!linhas.length) throw new Error('pedido-vazio')
         const e = ler(pasta)
         const atual = e.versoes.find((v) => v.numero === e.atual)
         if (!atual) throw new Error('sem-prototipo')
-        // Mudança pequena em segundos (17/12/2026): com a tela aberta, tenta primeiro só nela, com o modelo leve e sem ferramentas.
-        const alvo = telaId ? atual.telas.find((t) => t.id === telaId) : null
-        if (alvo) {
-          let novo = null, j = null
-          try {
-            j = extrairJson(await disparo.perguntar(pasta, pedidoRapido(String(pedido), alvo, atual.telas.map((t) => `${t.id} (${t.nome})`)), { modelo: ECONOMICO, ferramentas: false, timeoutMs: 120_000, maxSaida: 400_000, tipo: 'protótipo · mudança rápida' }), 'objeto')
-            novo = aplicarTrocas(alvo.html, j)
-          } catch (x) { if (x && /^(claude-nao-logado|claude-cota|obra-excluida)$/.test(x.message)) throw x /* o resto: o caminho de sempre */ }
-          if (novo) {
-            const telas = atual.telas.map((t) => (t.id === alvo.id ? { ...t, html: novo } : t))
-            const numero = gravarVersao(pasta, umaLinha(j.resumo, 80, 'Ajuste pedido por você'), telas, pedido)
-            return { estado: ler(pasta), resposta: umaLinha(j.resposta, 300) || `Pronto, fiz o ajuste. Está na versão ${numero}.`, rapido: { tela: alvo.id } }
-          }
-        }
         const bruto = extrairJson(await disparo.perguntar(pasta, pedidoAjustar(String(pedido), atual.telas.map((t) => `${t.id} (${t.nome}, ${t.aparelho ?? "celular"})`), atual.numero), { permitirGit: true, timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · ajuste' }), 'objeto')
         // Pedido grande: veio só o plano. O Atlas desenha em partes de LOTE, até LOTES_JUNTOS ao mesmo tempo (como no 1º desenho).
         const plano = planoDoJson(bruto)
@@ -853,6 +933,33 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
         const numero = gravarVersao(pasta, r.resumo, telas, pedido)
         return { estado: ler(pasta), resposta: r.resposta || `Pronto, fiz o ajuste. Está na versão ${numero}.` }
       })
+      // Mudança pequena em segundos (17/12/2026): com a tela aberta, tenta primeiro só nela; não sendo pequena, o caminho de sempre.
+      if (!telaId) return normal()
+      return rapido(pasta, String(pedido ?? ''), telaId).then((r) => r ?? normal())
+    },
+
+    /** Conferência do que falta (17/12/2026): guardada em prototipo/conferencia.json para o mesmo conjunto de telas (mudança
+     *  pequena não muda as telas que existem, então não confere de novo). Resposta estranha: nada a mostrar, sem guardar. */
+    async conferir(pasta) {
+      pasta = String(pasta)
+      const e = ler(pasta)
+      const atual = e.versoes.find((v) => v.numero === e.atual)
+      if (!atual) throw new Error('sem-prototipo')
+      const chave = atual.telas.map((t) => t.id).join(',')
+      const arq = caminhoSeguro(raiz, pasta, 'prototipo', 'conferencia.json')
+      try { const g = lerJson(arq); if (g && g.chave === chave) return { faltam: itensDaConferencia(g.faltam), estados: itensDaConferencia(g.estados) } } catch { /* sem guardado */ }
+      const relato = (() => { try { return (lerTexto(caminhoSeguro(raiz, pasta, 'prototipo', 'relato.md'), 20_000) ?? '').replace(/^# Relato do cliente\s*/, '') } catch { return '' } })()
+      const doMapa = new Map((lerMapa(pasta) ?? []).map((t) => [t.id, t.descricao]))
+      const telas = atual.telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho, descricao: doMapa.get(t.id) ?? '' }))
+      let j = null
+      try { j = extrairJson(await disparo.perguntar(pasta, pedidoConferir(relato, telas), { modelo: ECONOMICO, ferramentas: false, timeoutMs: 180_000, maxSaida: 400_000, tipo: 'protótipo · conferência' }), 'objeto') } catch (x) {
+        if (x && /^(claude-nao-logado|claude-cota|obra-excluida)$/.test(x.message)) throw x
+        return { faltam: [], estados: [] }
+      }
+      if (!j || typeof j !== 'object') return { faltam: [], estados: [] }
+      const r = { faltam: itensDaConferencia(j.faltam), estados: itensDaConferencia(j.estados) }
+      try { gravarAtomico(arq, JSON.stringify({ chave, ...r })) } catch { /* sem guardar: confere de novo na próxima */ }
+      return r
     },
 
     /** O que o cliente contou (prototipo/relato.md), para voltar à etapa da ideia sem perder nada. */
@@ -938,4 +1045,4 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
   }
 }
 
-module.exports = { criarPrototipo, telasDoJson, mapaDoJson, pedidoAjustar, MAX_HTML }
+module.exports = { criarPrototipo, telasDoJson, mapaDoJson, pedidoAjustar, trocasEmTodas, MAX_HTML }

@@ -1085,3 +1085,142 @@ describe('mudança pequena em segundos', () => {
     assert.notEqual(ARGS_MODELO(chamadas[0]), 'claude-sonnet-5-5')
   })
 })
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 3): o que se repete (menu, topo, cores, letra, botões) muda uma vez e vale para
+// todas as telas do mesmo aparelho, sem redesenhar nada.
+describe('mudança que vale para todas as telas', () => {
+  const BASE = '<style data-atlas-base>.btn{background:#123}</style>'
+  const MENU = (ativo) => `<nav><a class="${ativo === 'a' ? 'on' : ''}" href="#tela-a">Agenda</a><a href="#tela-b">Caixa</a></nav>`
+  async function tres() {
+    const m = montar()
+    m.emFila({ telas: [{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }, { id: 'c', nome: 'C' }] },
+      { telas: [{ id: 'a', nome: 'A', html: `${BASE}<h1>A</h1>${MENU('a')}` }, { id: 'b', nome: 'B', html: `${BASE}<h1>B</h1>${MENU('b')}` }, { id: 'c', nome: 'C', html: `${BASE}<h1>C</h1><p>sem menu</p>` }] })
+    await m.p.desenhar('obra', 'Colore', ESTILO, 'x')
+    m.chamadas.length = 0
+    return m
+  }
+  test('"todas": a troca entra em toda tela do mesmo aparelho onde o trecho aparece; uma chamada só', async () => {
+    const { p, chamadas, responder } = await tres()
+    responder({ rapido: true, todas: true, trocas: [{ de: '<a href="#tela-b">Caixa</a></nav>', para: '<a href="#tela-b">Caixa</a><a href="#tela-c">Estoque</a></nav>' }, { de: '.btn{background:#123}', para: '.btn{background:#0a6}' }], resumo: 'Estoque no menu', resposta: 'Coloquei Estoque no menu.' })
+    const r = await p.ajustar('obra', 'coloca Estoque no menu e o botão verde', { tela: 'a' })
+    assert.equal(chamadas.length, 1)
+    const v = r.estado.versoes.at(-1)
+    const html = (id) => v.telas.find((t) => t.id === id).html
+    assert.match(html('a'), /Estoque/); assert.match(html('b'), /Estoque/)
+    assert.doesNotMatch(html('c'), /Estoque/, 'tela sem menu: o menu não aparece do nada')
+    assert.match(html('c'), /#0a6/, 'o CSS base é de todas')
+    assert.deepEqual(r.rapido, { tela: 'a', telas: 3 })
+  })
+  test('outro aparelho não muda: as telas de computador ficam como estavam', () => {
+    const { trocasEmTodas } = require('./prototipo.cjs')
+    const telas = [{ id: 'a', aparelho: 'celular', html: `${BASE}<h1>A</h1>` }, { id: 'w', aparelho: 'computador', html: `${BASE}<h1>W</h1>` }]
+    const r = trocasEmTodas(telas, telas[0], [{ de: '.btn{background:#123}', para: '.btn{background:#0a6}' }])
+    assert.match(r.telas[0].html, /#0a6/)
+    assert.match(r.telas[1].html, /#123/)
+    assert.equal(r.mudaram, 1)
+  })
+  test('sem "todas", só a tela aberta muda (como antes)', async () => {
+    const { p, responder } = await tres()
+    responder({ rapido: true, trocas: [{ de: '.btn{background:#123}', para: '.btn{background:#0a6}' }], resposta: 'ok' })
+    const r = await p.ajustar('obra', 'botão verde', { tela: 'a' })
+    const v = r.estado.versoes.at(-1)
+    assert.match(v.telas.find((t) => t.id === 'a').html, /#0a6/)
+    assert.match(v.telas.find((t) => t.id === 'b').html, /#123/)
+    assert.deepEqual(r.rapido, { tela: 'a' })
+  })
+})
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 4): pedidos em telas diferentes andam juntos; vago, o Atlas pergunta UMA coisa.
+describe('pedidos em paralelo e pergunta curta', () => {
+  async function duas(executarExtra) {
+    const raiz = tmp()
+    fs.mkdirSync(path.join(raiz, 'obra'))
+    let rodando = 0, pico = 0
+    const fila = [resp(1), resp(1)] // mapa + 1 lote
+    const executar = async (args, o) => {
+      const pedido = String(o.entrada)
+      if (/MUDANÇA PEQUENA/.test(pedido)) {
+        rodando++; pico = Math.max(pico, rodando)
+        await new Promise((r) => setTimeout(r, 40))
+        rodando--
+        return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(executarExtra(pedido)) }), erro: '' }
+      }
+      const r = fila.shift() ?? resp(9)
+      return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(r) }), erro: '' }
+    }
+    const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+    const p = criarPrototipo({ raiz, disparo, esperaVezMs: 5 })
+    await p.desenhar('obra', 'Barbearia', ESTILO) // inicio = <div>v1</div>, agenda = <div>agenda</div>
+    return { p, pico: () => pico }
+  }
+  test('telas diferentes: os dois pedidos ao Claude saem juntos e a versão final tem as duas mudanças', async () => {
+    const { p, pico } = await duas((pedido) => /Tela aberta: inicio/.test(pedido)
+      ? { rapido: true, trocas: [{ de: '<div>v1</div>', para: '<div>INICIO NOVO</div>' }], resposta: 'ok 1' }
+      : { rapido: true, trocas: [{ de: '<div>agenda</div>', para: '<div>AGENDA NOVA</div>' }], resposta: 'ok 2' })
+    const [a, b] = await Promise.all([p.ajustar('obra', 'muda o início', { tela: 'inicio' }), p.ajustar('obra', 'muda a agenda', { tela: 'agenda' })])
+    assert.equal(pico(), 2, 'ao mesmo tempo')
+    assert.ok(a.rapido && b.rapido)
+    const e = await p.estado('obra')
+    const v = e.versoes.find((x) => x.numero === e.atual)
+    assert.equal(e.atual, 3)
+    assert.match(v.telas.find((t) => t.id === 'inicio').html, /INICIO NOVO/)
+    assert.match(v.telas.find((t) => t.id === 'agenda').html, /AGENDA NOVA/)
+  })
+  test('a mesma tela: um depois do outro (o segundo já vê o que o primeiro fez)', async () => {
+    let n = 0
+    const { p, pico } = await duas(() => (++n === 1
+      ? { rapido: true, trocas: [{ de: '<div>v1</div>', para: '<div>v1</div><b>A</b>' }], resposta: 'ok' }
+      : { rapido: true, trocas: [{ de: '<b>A</b>', para: '<b>A</b><b>B</b>' }], resposta: 'ok' }))
+    await Promise.all([p.ajustar('obra', 'põe A', { tela: 'inicio' }), p.ajustar('obra', 'põe B', { tela: 'inicio' })])
+    assert.equal(pico(), 1)
+    const e = await p.estado('obra')
+    assert.match(e.versoes.find((x) => x.numero === e.atual).telas.find((t) => t.id === 'inicio').html, /<b>A<\/b><b>B<\/b>/)
+  })
+  test('pedido vago: o Atlas faz UMA pergunta com opções e não muda nada', async () => {
+    const { p } = await duas(() => ({ pergunta: 'O aviso vai na hora do encaixe ou um dia antes?', opcoes: ['Na hora', 'Um dia antes', 'Os dois'] }))
+    const r = await p.ajustar('obra', 'avisa o paciente pelo WhatsApp', { tela: 'inicio' })
+    assert.deepEqual(r.pergunta, { texto: 'O aviso vai na hora do encaixe ou um dia antes?', opcoes: ['Na hora', 'Um dia antes', 'Os dois'] })
+    assert.equal(r.estado.atual, 1, 'nada muda até a pessoa responder')
+    assert.equal(r.resposta, 'O aviso vai na hora do encaixe ou um dia antes?')
+  })
+})
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 5): o Atlas confere sozinho o que o cliente falou e ainda não tem tela, e as
+// situações que faltam (lista vazia, erro, sucesso). Guardado por conjunto de telas: mudança pequena não confere de novo.
+describe('conferência: o que falta no protótipo', () => {
+  async function comRelato() {
+    const m = montar()
+    await m.p.desenhar('obra', 'Clínica', ESTILO, 'Quero agenda, nota fiscal e fotos de antes e depois.')
+    m.chamadas.length = 0
+    return m
+  }
+  test('pergunta uma vez (modelo leve, sem ferramentas) e guarda; de novo com as mesmas telas não pergunta', async () => {
+    const { p, chamadas, responder } = await comRelato()
+    responder({ faltam: [{ titulo: 'Emissão de nota fiscal', pedido: 'Crie a tela de emissão de nota fiscal' }], estados: [{ titulo: 'Agenda sem consultas no dia', pedido: 'Crie o estado vazio da agenda' }] })
+    const c = await p.conferir('obra')
+    assert.equal(chamadas.length, 1)
+    assert.equal(chamadas[0].args[chamadas[0].args.indexOf('--model') + 1], 'claude-sonnet-5-5')
+    assert.match(pedidoDe(chamadas[0]), /nota fiscal e fotos de antes e depois/)
+    assert.deepEqual(c.faltam, [{ titulo: 'Emissão de nota fiscal', pedido: 'Crie a tela de emissão de nota fiscal' }])
+    assert.equal(c.estados.length, 1)
+    await p.conferir('obra')
+    assert.equal(chamadas.length, 1, 'mesmas telas: usa o guardado')
+  })
+  test('resposta estranha: nada a mostrar, sem erro e sem guardar', async () => {
+    const { p, chamadas, responder } = await comRelato()
+    responder('isto não é json')
+    const c = await p.conferir('obra')
+    assert.deepEqual([c.faltam, c.estados], [[], []])
+    await p.conferir('obra')
+    assert.equal(chamadas.length, 2, 'não guardou: pergunta de novo na próxima')
+  })
+  test('no máximo 6 de cada, cada item em uma linha', async () => {
+    const { p, responder } = await comRelato()
+    const muitos = Array.from({ length: 9 }, (_, i) => ({ titulo: `Item ${i}\nquebrado`, pedido: `Faça ${i}` }))
+    responder({ faltam: muitos, estados: muitos })
+    const c = await p.conferir('obra')
+    assert.equal(c.faltam.length, 6)
+    assert.equal(c.estados.length, 6)
+    assert.ok(!c.faltam[0].titulo.includes('\n'))
+  })
+})

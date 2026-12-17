@@ -191,6 +191,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     desenhar: (pasta, obraNome, estilo, relato) => chamar('atlas:prototipo:desenhar', String(pasta), String(obraNome), JSON.parse(JSON.stringify(estilo ?? {})), String(relato ?? '')),
     ajustar: (pasta, pedido, opcoes) => chamar('atlas:prototipo:ajustar', String(pasta), String(pedido), opcoes && typeof opcoes.tela === 'string' ? { tela: String(opcoes.tela) } : {}),
     voltar: (pasta, numero) => chamar('atlas:prototipo:voltar', String(pasta), Number(numero)),
+    conferir: (pasta) => chamar('atlas:prototipo:conferir', String(pasta)),
     relato: (pasta) => chamar('atlas:prototipo:relato', String(pasta)),
     versoesDaTela: (pasta, telaId) => chamar('atlas:prototipo:versoes', String(pasta), String(telaId)),
     sugerirMarcacao: (pasta, telaId, x, y) => chamar('atlas:prototipo:marcacao', String(pasta), String(telaId), Number(x), Number(y)),
