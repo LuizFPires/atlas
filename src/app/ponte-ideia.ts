@@ -24,9 +24,16 @@ export type Faltou = { pergunta: string; porque: string; assunto?: string; opcoe
 /** frase e trecho (03/12/2026, "O que o Atlas entendeu"): só no fim — o sistema numa frase e o trecho ouvido de cada parte. */
 export type Conferencia = { cobertos: { id: IdTopico; resumo: string; trecho?: string }[]; frase?: string; faltam: Faltou[]; titulo?: string; politica?: ResultadoPolitica; venda?: { paraVender: boolean; motivo: string } | null }
 
+/** Sugestão do Atlas (17/12/2026): funcionalidade, boa prática, ideia do mercado, ou algo que a pessoa pediu na conversa. */
+export interface SugestaoIdeia { tipo: 'funcionalidade' | 'boa-pratica' | 'mercado' | 'pedido'; titulo: string; porque: string; pedido: string }
+export interface MensagemIdeia { quem: 'eu' | 'atlas'; texto: string }
 export interface PonteIdeia {
   /** Quais tópicos o relato já respondeu. fim = true: também o que faltou decidir (no máximo 7 perguntas, só do que muda a construção). */
   conferir(relato: string, fim?: boolean): Promise<Conferencia>
+  /** Depois das perguntas: o que enriquece o sistema e o cliente não falou (até 6). Nada entra sem ele incluir. */
+  sugerir?(relato: string): Promise<{ sugestoes: SugestaoIdeia[] }>
+  /** Conversa sobre a ideia: a resposta e, se fizer sentido, uma sugestão para incluir. */
+  conversar?(relato: string, conversa: MensagemIdeia[], mensagem: string): Promise<{ resposta: string; sugestao?: SugestaoIdeia }>
 }
 
 /** Modo fixture: reconhece palavras simples de cada tópico, para a demonstração andar sem o Claude. */

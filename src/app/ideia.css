@@ -190,3 +190,49 @@
 .at-ideia__fim-ok { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; color: var(--mute); }
 .at-ideia__fim-ok i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); }
 .at-ideia__fim--fixo .at-botao:last-child { min-height: 52px; padding-inline: 28px; font-size: 16px; }
+
+/* Falar e escrever lado a lado, com o mesmo peso (Luiz, 17/12/2026). O roteiro vai para a direita. */
+.at-ideia__grade--dois { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 320px; }
+.at-ideia__grade--dois > .at-ideia__falar { order: 1; justify-content: flex-start; gap: 10px; padding: 26px; }
+.at-ideia__grade--dois > .at-ideia__escrever { order: 2; align-items: center; gap: 10px; padding: 26px; text-align: center; }
+.at-ideia__grade--dois > .at-ideia__roteiro { order: 3; }
+.at-ideia__grade--dois h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+.at-ideia__grade--dois .at-ideia__sub { max-width: 320px; color: var(--mute); font-size: 14px; }
+.at-ideia__rotulo--lime { color: var(--lime); }
+[data-theme='claro'] .at-ideia__rotulo--lime { color: var(--lime-txt, #4d6b00); }
+/* O microfone fica grande e no centro do espaço que sobra embaixo do subtítulo. */
+.at-ideia__centro { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; min-height: 260px; }
+.at-ideia__grade--dois .at-ideia__micgrande { width: 184px; height: 184px; }
+/* Escrever: o campo ocupa o quadro; tocar nele já deixa o cursor verde-limão piscando, com a borda acesa. */
+.at-ideia__grade--dois .at-ideia__relato { width: 100%; margin: 8px 0 0; caret-color: var(--lime); text-align: left; }
+.at-ideia__grade--dois .at-ideia__relato:focus { border-color: var(--lime); outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--lime) 14%, transparent); }
+[data-theme='claro'] .at-ideia__grade--dois .at-ideia__relato { caret-color: var(--lime-txt, #4d6b00); }
+.at-ideia__grade--dois .at-ideia__rodape { width: 100%; padding: 12px 0 0; }
+.at-ideia__quieto { flex: 1; display: grid; place-items: center; margin: 0; color: var(--mute); font-size: 14px; }
+.at-ideia__escrever--quieto { opacity: .7; }
+@media (max-width: 1100px) { .at-ideia__grade--dois { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .at-ideia__grade--dois > .at-ideia__roteiro { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .at-ideia__grade--dois { grid-template-columns: 1fr; } }
+
+/* Sugestões do Atlas (Luiz, 17/12/2026): cartões com Incluir/Agora não e a conversa ao lado. */
+.at-ideia--sugestoes .at-ideia__sug { flex: 1; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 22px; min-height: 0; }
+.at-ideia__sug-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-content: start; }
+.at-ideia__sug-cartao { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 16px; border: 1px solid var(--card-b); background: var(--card); }
+.at-ideia__sug-cartao--ok { border-color: var(--lime); }
+.at-ideia__sug-cartao b { font-size: 15px; }
+.at-ideia__sug-cartao > span:not(.at-ideia__sug-tipo) { font-size: 13px; color: var(--mute); line-height: 1.45; }
+.at-ideia__sug-tipo { font: 600 10px var(--font-mono); letter-spacing: .14em; color: var(--lime); }
+.at-ideia__sug-tipo--boa-pratica { color: #8ec5ff; }
+[data-theme='claro'] .at-ideia__sug-tipo { color: var(--lime-txt, #4d6b00); }
+[data-theme='claro'] .at-ideia__sug-tipo--boa-pratica { color: #1f5fbf; }
+.at-ideia__sug-acoes { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
+.at-ideia__sug-ok { display: inline-flex; align-items: center; gap: 4px; font: 600 10px var(--font-mono); letter-spacing: .14em; color: var(--lime); }
+[data-theme='claro'] .at-ideia__sug-ok { color: var(--lime-txt, #4d6b00); }
+.at-ideia__conversa { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; border: 1px solid var(--card-b); background: var(--card); min-height: 0; }
+.at-ideia__msgs { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 120px; }
+.at-ideia__msg { margin: 0; max-width: 88%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.45; }
+.at-ideia__msg b { display: block; font: 600 9px var(--font-mono); letter-spacing: .14em; color: var(--lime); margin-bottom: 4px; }
+.at-ideia__msg--eu { align-self: flex-end; background: var(--card2, #2a2f35); border-radius: 16px 16px 4px 16px; }
+.at-ideia__msg--atlas { align-self: flex-start; border: 1px solid var(--card-b); border-radius: 16px 16px 16px 4px; }
+.at-ideia__conversa-campo { display: flex; gap: 8px; align-items: flex-end; }
+.at-ideia__conversa-campo > :first-child { flex: 1; }
+@media (max-width: 900px) { .at-ideia--sugestoes .at-ideia__sug { grid-template-columns: 1fr; } }

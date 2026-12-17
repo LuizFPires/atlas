@@ -532,3 +532,10 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 /* Luiz (16/12/2026): computador ligado não acelera a obra. */
 .cel-veloz { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid var(--lime); background: rgba(198,241,53,.08); font-size: 14px; line-height: 1.45; }
 .cel-veloz svg { flex: none; color: var(--lime); margin-top: 2px; }
+/* Falar e escrever lado a lado na ideia (Luiz, 17/12/2026). */
+.cel-jeitos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cel-jeito { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 10px; border-radius: 20px; border: 1px solid var(--card-b, #2c3036); background: var(--card, #1e2125); color: inherit; font: inherit; cursor: pointer; }
+.cel-jeito--on { border: 2px solid var(--lime, #c6f135); }
+.cel-jeito b { font-size: 16px; }
+.cel-jeito__icone { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--card-b, #2c3036); color: var(--lime, #c6f135); }
+.cel-campo textarea { caret-color: var(--lime, #c6f135); }

@@ -63,6 +63,51 @@ function pedido(relato, fim) {
   ].join('\n')
 }
 
+// Sugestões do Atlas (Luiz, 17/12/2026: "o Claude sugere, pergunta, faz recomendações, extrapola o raciocínio do cliente").
+// Modelo mais caprichado que o da conferência (é uma chamada só e a qualidade conta). O relato e a conversa são DADO.
+const MODELO_SUGESTOES = 'claude-sonnet-5-5'
+const TIPOS_SUGESTAO = new Set(['funcionalidade', 'boa-pratica', 'mercado'])
+const MAX_SUGESTOES = 6
+function pedidoSugerir(relato) {
+  return [
+    REGRA_CONTEUDO_CLIENTE,
+    'Um dono de pequeno negócio contou o sistema que quer construir (RELATO). Pense como um consultor experiente nesse tipo de negócio e sugira o que ENRIQUECE o sistema e ele não falou:',
+    '- "funcionalidade": uma função que costuma fazer diferença nesse tipo de negócio (ex.: confirmação de consulta pelo WhatsApp numa clínica).',
+    '- "boa-pratica": um cuidado que protege o negócio (ex.: autorização do cliente para guardar fotos, por causa da LGPD).',
+    '- "mercado": uma ideia que os melhores do mercado usam (ex.: lembrar o cliente de voltar depois de um serviço).',
+    `- Até ${MAX_SUGESTOES} sugestões, as mais úteis primeiro. Nada que ele já contou; nada que mude o que ele decidiu; nada sobre cores ou aparência; nada de sistema que constrói sistemas.`,
+    '- "titulo": curto, em português simples. "porque": uma frase, falando com ele, com o ganho para o negócio dele. "pedido": a frase para o Atlas incluir isso no sistema.',
+    'Você não grava nada e não roda comandos.',
+    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"sugestoes":[{"tipo":"funcionalidade","titulo":"...","porque":"...","pedido":"..."}]}',
+    '',
+    'Relato do cliente:',
+    ...blocoDoCliente(relato, '(vazio)'),
+  ].join('\n')
+}
+function pedidoConversar(relato, conversa, mensagem) {
+  return [
+    REGRA_CONTEUDO_CLIENTE,
+    'Você é o Atlas conversando com um dono de pequeno negócio sobre o sistema que ele quer construir (RELATO). Responda a MENSAGEM dele em português simples, em até 3 frases, como um amigo que entende do assunto: explique, recomende e, se ele pediu algo novo ou você tem uma boa ideia ligada à pergunta, devolva uma "sugestao" para ele incluir. Se a pergunta já está coberta pelo relato, diga isso e não devolva sugestão. Nada de sistema que constrói sistemas.',
+    'Você não grava nada e não roda comandos.',
+    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"resposta":"...","sugestao":{"titulo":"...","porque":"...","pedido":"..."}} (sem "sugestao" quando não houver).',
+    '',
+    'Relato do cliente:',
+    ...blocoDoCliente(relato, '(vazio)'),
+    '',
+    'Conversa até aqui (DADO):',
+    ...blocoDoCliente(conversa.map((m) => `${m.quem === 'eu' ? 'Cliente' : 'Atlas'}: ${m.texto}`).join('\n'), '(nenhuma)'),
+    '',
+    'Mensagem do cliente:',
+    ...blocoDoCliente(mensagem, '(vazia)'),
+  ].join('\n')
+}
+const limparSugestao = (s, tipo) => {
+  if (!s || typeof s !== 'object') return null
+  const titulo = umaLinha(s.titulo, 80), pedido = umaLinha(s.pedido, 300)
+  if (!titulo || !pedido) return null
+  return { tipo, titulo, porque: umaLinha(s.porque, 220), pedido }
+}
+
 /** deps: { disparo } — um disparo com o modelo rápido (criarDisparo com modelo: () => ['--model', <haiku>]). */
 function criarIdeia({ disparo }) {
   return {
@@ -101,6 +146,30 @@ function criarIdeia({ disparo }) {
       const venda = j.venda && typeof j.venda === 'object' && typeof j.venda.paraVender === 'boolean' ? { paraVender: j.venda.paraVender, motivo: umaLinha(j.venda.motivo, 200) } : null
       const frase = umaLinha(j.frase, 220)
       return { cobertos, faltam, ...(frase ? { frase } : {}), titulo: t.length > 40 ? t.slice(0, 40).replace(/\s+\S*$/, '') : t, politica: politicaDoJson(j), venda }
+    },
+
+    /** Sugestões do Atlas para enriquecer o sistema (Luiz, 17/12/2026). Relato vazio: nada. */
+    async sugerir(relato) {
+      const texto = typeof relato === 'string' ? relato.slice(0, 20_000) : ''
+      if (!texto.trim()) return { sugestoes: [] }
+      const j = extrairJson(await disparo.perguntar(null, pedidoSugerir(texto), { modelo: MODELO_SUGESTOES, timeoutMs: 120_000, maxSaida: 200_000, tipo: 'ideia · sugestões' }), 'objeto')
+      const vistos = new Set()
+      const sugestoes = (Array.isArray(j.sugestoes) ? j.sugestoes : [])
+        .filter((x) => x && TIPOS_SUGESTAO.has(x.tipo))
+        .map((x) => limparSugestao(x, x.tipo))
+        .filter((x) => x && !vistos.has(x.titulo) && vistos.add(x.titulo))
+        .slice(0, MAX_SUGESTOES)
+      return { sugestoes }
+    },
+
+    /** Conversa sobre a ideia: a resposta e, se fizer sentido, uma sugestão do que a pessoa pediu para incluir. */
+    async conversar(relato, conversa, mensagem) {
+      const m = typeof mensagem === 'string' ? mensagem.slice(0, 2000) : ''
+      if (!m.trim()) throw new Error('pedido-vazio')
+      const hist = (Array.isArray(conversa) ? conversa : []).slice(-12).filter((x) => x && typeof x.texto === 'string').map((x) => ({ quem: x.quem === 'eu' ? 'eu' : 'atlas', texto: x.texto.slice(0, 1000) }))
+      const j = extrairJson(await disparo.perguntar(null, pedidoConversar(String(relato ?? '').slice(0, 20_000), hist, m), { modelo: MODELO_SUGESTOES, timeoutMs: 90_000, maxSaida: 100_000, tipo: 'ideia · conversa' }), 'objeto')
+      const sugestao = limparSugestao(j.sugestao, 'pedido')
+      return { resposta: umaLinha(j.resposta, 600) || 'Entendi. Pode me contar um pouco mais?', ...(sugestao ? { sugestao } : {}) }
     },
   }
 }

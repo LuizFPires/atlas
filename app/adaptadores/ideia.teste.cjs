@@ -145,3 +145,32 @@ test('durante a fala (pausas), não pede frase nem trecho', async () => {
   assert.equal(r.cobertos[0].trecho, undefined)
   assert.doesNotMatch(String(chamadas[0].o.entrada), /"frase"/)
 })
+
+// Luiz (17/12/2026): como no Claude direto, o Atlas sugere, pergunta e extrapola — funcionalidades, boas práticas e ideias do
+// mercado — depois das perguntas da ideia. Nada entra sem o cliente tocar em Incluir.
+test('sugerir: modelo mais caprichado (Sonnet), sem pasta; até 6 sugestões limpas, só dos 3 tipos', async () => {
+  const muitas = Array.from({ length: 8 }, (_, i) => ({ tipo: i === 7 ? 'invasao' : ['funcionalidade', 'boa-pratica', 'mercado'][i % 3], titulo: `Ideia ${i}\nquebrada`, porque: 'Porque sim.', pedido: `Faça a ideia ${i}` }))
+  const { chamadas, ideia } = montar({ sugestoes: muitas })
+  const r = await ideia.sugerir('clínica com agenda e prontuário')
+  assert.equal(chamadas[0].args[chamadas[0].args.indexOf('--model') + 1], 'claude-sonnet-5-5')
+  assert.match(String(chamadas[0].o.entrada), /clínica com agenda e prontuário/)
+  assert.equal(r.sugestoes.length, 6)
+  assert.ok(r.sugestoes.every((s) => ['funcionalidade', 'boa-pratica', 'mercado'].includes(s.tipo) && !s.titulo.includes('\n') && s.pedido))
+})
+test('sugerir: relato vazio não chama o Claude', async () => {
+  const { chamadas, ideia } = montar({ sugestoes: [] })
+  assert.deepEqual(await ideia.sugerir('  '), { sugestoes: [] })
+  assert.equal(chamadas.length, 0)
+})
+test('conversar: responde em linguagem simples e, quando faz sentido, devolve uma sugestão para incluir', async () => {
+  const { chamadas, ideia } = montar({ resposta: 'Dá sim. Sugiro um link de agendamento.', sugestao: { titulo: 'Agendamento online pelo paciente', porque: 'Menos ligações.', pedido: 'Crie o agendamento online.' } })
+  const r = await ideia.conversar('clínica', [{ quem: 'eu', texto: 'oi' }], 'E dá para o paciente agendar sozinho?')
+  assert.equal(r.resposta, 'Dá sim. Sugiro um link de agendamento.')
+  assert.deepEqual(r.sugestao, { tipo: 'pedido', titulo: 'Agendamento online pelo paciente', porque: 'Menos ligações.', pedido: 'Crie o agendamento online.' })
+  assert.match(String(chamadas[0].o.entrada), /E dá para o paciente agendar sozinho\?/)
+})
+test('conversar: sem sugestão, só a resposta', async () => {
+  const { ideia } = montar({ resposta: 'Isso já está no que você contou.' })
+  const r = await ideia.conversar('clínica', [], 'tem agenda?')
+  assert.equal(r.sugestao, undefined)
+})

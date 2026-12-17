@@ -654,6 +654,9 @@ handle('atlas:ideia:conferir', async (relato, fim) => {
   if (r && r.politica && r.politica.bloqueia) r.politica.situacao = (await politica.registrar('nova-obra', 'ideia', String(relato ?? ''))) || 'livre'
   return r
 })
+// Sugestões do Atlas na ideia (Luiz, 17/12/2026): o Claude sugere e conversa antes da revisão.
+handle('atlas:ideia:sugerir', (relato) => ideia.sugerir(String(relato ?? '')))
+handle('atlas:ideia:conversar', (relato, conversa, mensagem) => ideia.conversar(String(relato ?? ''), Array.isArray(conversa) ? conversa.slice(-12).map((m) => ({ quem: m && m.quem === 'eu' ? 'eu' : 'atlas', texto: String(m && m.texto ? m.texto : '').slice(0, 1000) })) : [], String(mensagem ?? '')))
 handle('atlas:politica:analise', (obra, texto) => politica.analise(String(obra), String(texto ?? '')))
 handle('atlas:politica:situacao', (obra) => politica.situacao(String(obra)))
 handle('atlas:prototipo:mapear', (pasta, nome, relato) => prototipo.mapear(String(pasta), String(nome), String(relato ?? '')))

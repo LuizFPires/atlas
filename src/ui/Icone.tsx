@@ -156,6 +156,7 @@ const CAMINHOS = {
     </>
   ),
   mais: <path d="M12 5v14M5 12h14" />,
+  lapis: <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,
   whatsapp: <path d="M4 20l1.3-4A8 8 0 1 1 8.2 18.8zM9 9.5c.2 2.6 2.4 4.8 5 5l1-1.2-1.8-.9-.8.7a4 4 0 0 1-2-2l.7-.8-.9-1.8z" />,
   email: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
   telefone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,

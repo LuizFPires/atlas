@@ -74,6 +74,8 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:prototipo:adotarImportado': { excecao: 'parte de atlas:importar:escolher' },
 
   'atlas:ideia:conferir': { celular: ['obra_nova', 'decisoes'] },
+  'atlas:ideia:sugerir': { excecao: 'As sugestões do Atlas aparecem quando a ideia é contada no computador (17/12/2026). No celular a ideia segue direto e o dono pede o que quiser em Pedir mudança, que já funciona pelo celular.' },
+  'atlas:ideia:conversar': { excecao: 'A conversa sobre a ideia acontece na tela de sugestões do computador (17/12/2026). No celular, o dono pede o que quiser em Pedir mudança, que já funciona pelo celular.' },
   'atlas:politica:analise': { excecao: '"Acha que é engano? Explique" vai para a equipe do Atlas com o texto do dono; fica no computador, onde o bloqueio aparece com o motivo.' },
   'atlas:politica:situacao': { mostra: 'mudança bloqueada aparece no cartão de mudança' },
   'atlas:batismo:sugerir': { celular: ['aprovar_telas'] }, 'atlas:batismo:batizar': { celular: ['nome'] }, 'atlas:nomes:conferir': { sozinho: 'confere nomes livres ao sugerir' },
