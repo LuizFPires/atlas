@@ -22,7 +22,7 @@ interface Props {
   sugerir?: (telaId: string, x: number, y: number) => Promise<SugestaoMarcacao>
   /** Manda todas as marcações juntas (vira uma versão nova). */
   /** tela = o pedido é de uma tela só (a mudança pequena é feita só nela, em segundos). Rápido: devolve como desfazer (17/12/2026). */
-  onMandar?: (pedido: string, tela?: string) => Promise<void | { rapido?: boolean; desfazer?: () => Promise<void> }>
+  onMandar?: (pedido: string, tela?: string) => Promise<void | { rapido?: boolean; telas?: number; desfazer?: () => Promise<void> }>
   /** Intervalo entre as tentativas quando o Atlas está ocupado com outro pedido da obra (testes usam pouco). */
   esperaOcupadoMs?: number
   /** Missões de teste (Luiz, 29/11/2026): sem, o botão "Testar com missões" não aparece. */
@@ -301,7 +301,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
     setTrabalhando(true)
     setFalha('')
     setDesfazer(null)
-    let rapida: { rapido?: boolean; desfazer?: () => Promise<void> } | null
+    let rapida: { rapido?: boolean; telas?: number; desfazer?: () => Promise<void> } | null
     try {
       // Luiz, 02/12/2026: "código: ocupado" = o Atlas ainda faz outro pedido desta obra. Não é erro: espera e manda sozinho
       // (até uns 30 minutos; fechar a tela cheia desiste e as marcações ficam guardadas).
@@ -319,7 +319,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
       setMarcas((ms) => ms.filter((m) => m.fase !== 'guardada' && m.id !== junto?.id))
       setEd(null)
       if (rapida) {
-        setAviso('A mudança já está na tela.')
+        setAviso((rapida.telas ?? 0) > 1 ? `A mudança já está nas ${rapida.telas} telas.` : 'A mudança já está na tela.')
         if (rapida.desfazer) { const d = rapida.desfazer; setDesfazer(() => d) }
         setMudou(true); setTimeout(() => setMudou(false), 3500)
       } else setAviso(`${n === 1 ? 'O ajuste foi feito' : `Os ${n} ajustes foram feitos`}. As bolinhas novas já estão na tela.`)

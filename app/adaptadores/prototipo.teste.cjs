@@ -1085,3 +1085,47 @@ describe('mudança pequena em segundos', () => {
     assert.notEqual(ARGS_MODELO(chamadas[0]), 'claude-sonnet-5-5')
   })
 })
+
+// Luiz (17/12/2026, fluidez do protótipo, parte 3): o que se repete (menu, topo, cores, letra, botões) muda uma vez e vale para
+// todas as telas do mesmo aparelho, sem redesenhar nada.
+describe('mudança que vale para todas as telas', () => {
+  const BASE = '<style data-atlas-base>.btn{background:#123}</style>'
+  const MENU = (ativo) => `<nav><a class="${ativo === 'a' ? 'on' : ''}" href="#tela-a">Agenda</a><a href="#tela-b">Caixa</a></nav>`
+  async function tres() {
+    const m = montar()
+    m.emFila({ telas: [{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }, { id: 'c', nome: 'C' }] },
+      { telas: [{ id: 'a', nome: 'A', html: `${BASE}<h1>A</h1>${MENU('a')}` }, { id: 'b', nome: 'B', html: `${BASE}<h1>B</h1>${MENU('b')}` }, { id: 'c', nome: 'C', html: `${BASE}<h1>C</h1><p>sem menu</p>` }] })
+    await m.p.desenhar('obra', 'Colore', ESTILO, 'x')
+    m.chamadas.length = 0
+    return m
+  }
+  test('"todas": a troca entra em toda tela do mesmo aparelho onde o trecho aparece; uma chamada só', async () => {
+    const { p, chamadas, responder } = await tres()
+    responder({ rapido: true, todas: true, trocas: [{ de: '<a href="#tela-b">Caixa</a></nav>', para: '<a href="#tela-b">Caixa</a><a href="#tela-c">Estoque</a></nav>' }, { de: '.btn{background:#123}', para: '.btn{background:#0a6}' }], resumo: 'Estoque no menu', resposta: 'Coloquei Estoque no menu.' })
+    const r = await p.ajustar('obra', 'coloca Estoque no menu e o botão verde', { tela: 'a' })
+    assert.equal(chamadas.length, 1)
+    const v = r.estado.versoes.at(-1)
+    const html = (id) => v.telas.find((t) => t.id === id).html
+    assert.match(html('a'), /Estoque/); assert.match(html('b'), /Estoque/)
+    assert.doesNotMatch(html('c'), /Estoque/, 'tela sem menu: o menu não aparece do nada')
+    assert.match(html('c'), /#0a6/, 'o CSS base é de todas')
+    assert.deepEqual(r.rapido, { tela: 'a', telas: 3 })
+  })
+  test('outro aparelho não muda: as telas de computador ficam como estavam', () => {
+    const { trocasEmTodas } = require('./prototipo.cjs')
+    const telas = [{ id: 'a', aparelho: 'celular', html: `${BASE}<h1>A</h1>` }, { id: 'w', aparelho: 'computador', html: `${BASE}<h1>W</h1>` }]
+    const r = trocasEmTodas(telas, telas[0], [{ de: '.btn{background:#123}', para: '.btn{background:#0a6}' }])
+    assert.match(r.telas[0].html, /#0a6/)
+    assert.match(r.telas[1].html, /#123/)
+    assert.equal(r.mudaram, 1)
+  })
+  test('sem "todas", só a tela aberta muda (como antes)', async () => {
+    const { p, responder } = await tres()
+    responder({ rapido: true, trocas: [{ de: '.btn{background:#123}', para: '.btn{background:#0a6}' }], resposta: 'ok' })
+    const r = await p.ajustar('obra', 'botão verde', { tela: 'a' })
+    const v = r.estado.versoes.at(-1)
+    assert.match(v.telas.find((t) => t.id === 'a').html, /#0a6/)
+    assert.match(v.telas.find((t) => t.id === 'b').html, /#123/)
+    assert.deepEqual(r.rapido, { tela: 'a' })
+  })
+})

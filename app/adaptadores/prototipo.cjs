@@ -79,8 +79,9 @@ function pedidoRapido(pedido, tela, nomesDasTelas) {
     'MUDANÇA PEQUENA NUMA TELA DO PROTÓTIPO. Abaixo estão o pedido do cliente e o HTML da tela que ele está vendo.',
     '- Se o pedido é pequeno e só desta tela (trocar um texto, uma cor, um tamanho, um ícone, a ordem de itens, tirar ou pôr um botão, um campo ou um item de lista), faça com TROCAS EXATAS de trecho: cada "de" é um pedaço que aparece UMA vez só, igualzinho, no HTML abaixo; "para" é o que fica no lugar.',
     '- Se o pedido mexe em outra tela, cria tela nova, muda o fluxo ou o jeito da tela inteira, ou você não tem certeza: responda só {"rapido": false}.',
+    '- Se o que muda se REPETE em todas as telas (menu de baixo ou lateral, topo, cores, letra, jeito dos botões), ponha "todas": true e escolha trechos que aparecem igualzinho nas outras telas (o CSS base em <style data-atlas-base>, a lista de itens do menu sem a classe da tela ativa). O Atlas aplica as mesmas trocas em todas as telas do mesmo aparelho.',
     '- Sem script, sem imagens ou links externos; links entre telas só com href="#tela-<id>".',
-    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"rapido": true, "trocas": [{"de": "...", "para": "..."}], "resumo": "até 80 letras do que mudou", "resposta": "1 frase simples para o cliente"} ou {"rapido": false}.',
+    'Responda SOMENTE com um objeto JSON, sem texto antes nem depois: {"rapido": true, "todas": false, "trocas": [{"de": "...", "para": "..."}], "resumo": "até 80 letras do que mudou", "resposta": "1 frase simples para o cliente"} ou {"rapido": false}.',
     '',
     `Telas do protótipo (para saber se o pedido é desta tela): ${nomesDasTelas.join('; ').slice(0, 4000)}`,
     `Tela aberta: ${tela.id} (${tela.nome})`,
@@ -92,6 +93,28 @@ function pedidoRapido(pedido, tela, nomesDasTelas) {
     tela.html,
     'HTML>>>',
   ].join('\n')
+}
+
+/** Mudança que vale para todas as telas (17/12/2026): as trocas entram em cada tela do MESMO aparelho onde o trecho aparece uma
+ *  vez só (menu, topo, CSS base); onde não aparece, a tela fica como está. A tela aberta precisa aceitar todas as trocas. */
+function trocasEmTodas(telas, alvo, trocas) {
+  const doAlvo = aplicarTrocas(alvo.html, { rapido: true, trocas })
+  if (!doAlvo) return null
+  const ap = aparelhoDe(alvo.aparelho)
+  let mudaram = 0
+  const novas = telas.map((t) => {
+    if (t.id === alvo.id) { mudaram++; return { ...t, html: doAlvo } }
+    if (aparelhoDe(t.aparelho) !== ap) return t
+    let html = t.html
+    for (const x of trocas) {
+      const i = html.indexOf(x.de)
+      if (i >= 0 && html.indexOf(x.de, i + 1) < 0) html = html.slice(0, i) + x.para + html.slice(i + x.de.length)
+    }
+    if (html === t.html || html.length > MAX_HTML || PERIGOSO.test(html) || html.includes('\0')) return t
+    mudaram++
+    return { ...t, html }
+  })
+  return { telas: novas, mudaram }
 }
 
 /** Aplica as trocas da mudança pequena. Qualquer coisa estranha (trecho que não existe ou aparece 2 vezes, código, tamanho):
@@ -811,12 +834,12 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
           let novo = null, j = null
           try {
             j = extrairJson(await disparo.perguntar(pasta, pedidoRapido(String(pedido), alvo, atual.telas.map((t) => `${t.id} (${t.nome})`)), { modelo: ECONOMICO, ferramentas: false, timeoutMs: 120_000, maxSaida: 400_000, tipo: 'protótipo · mudança rápida' }), 'objeto')
-            novo = aplicarTrocas(alvo.html, j)
+            if (j && j.todas === true && aplicarTrocas(alvo.html, j)) novo = trocasEmTodas(atual.telas, alvo, j.trocas)
+            else { const h = aplicarTrocas(alvo.html, j); novo = h ? { telas: atual.telas.map((t) => (t.id === alvo.id ? { ...t, html: h } : t)), mudaram: 1, so: true } : null }
           } catch (x) { if (x && /^(claude-nao-logado|claude-cota|obra-excluida)$/.test(x.message)) throw x /* o resto: o caminho de sempre */ }
           if (novo) {
-            const telas = atual.telas.map((t) => (t.id === alvo.id ? { ...t, html: novo } : t))
-            const numero = gravarVersao(pasta, umaLinha(j.resumo, 80, 'Ajuste pedido por você'), telas, pedido)
-            return { estado: ler(pasta), resposta: umaLinha(j.resposta, 300) || `Pronto, fiz o ajuste. Está na versão ${numero}.`, rapido: { tela: alvo.id } }
+            const numero = gravarVersao(pasta, umaLinha(j.resumo, 80, 'Ajuste pedido por você'), novo.telas, pedido)
+            return { estado: ler(pasta), resposta: umaLinha(j.resposta, 300) || `Pronto, fiz o ajuste. Está na versão ${numero}.`, rapido: novo.so ? { tela: alvo.id } : { tela: alvo.id, telas: novo.mudaram } }
           }
         }
         const bruto = extrairJson(await disparo.perguntar(pasta, pedidoAjustar(String(pedido), atual.telas.map((t) => `${t.id} (${t.nome}, ${t.aparelho ?? "celular"})`), atual.numero), { permitirGit: true, timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · ajuste' }), 'objeto')
@@ -938,4 +961,4 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
   }
 }
 
-module.exports = { criarPrototipo, telasDoJson, mapaDoJson, pedidoAjustar, MAX_HTML }
+module.exports = { criarPrototipo, telasDoJson, mapaDoJson, pedidoAjustar, trocasEmTodas, MAX_HTML }

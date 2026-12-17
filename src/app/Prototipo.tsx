@@ -355,7 +355,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       const r = await prototipo.ajustar(obra.pasta, completo, telaAberta ? { tela: telaAberta } : undefined)
       setEstado(r.estado)
       setMsgs((m) => [...m, { quem: 'CLAUDE', txt: r.resposta }])
-      if (r.rapido) setPronta({ resposta: r.resposta, antes })
+      if (r.rapido) setPronta({ resposta: (r.rapido.telas ?? 0) > 1 ? `${r.resposta} Valeu para ${r.rapido.telas} telas.` : r.resposta, antes })
     } catch (x) { setErro(recadoDoErroProto(x)); setPedido(texto) } finally { setOcupado(false) }
   }
 
@@ -628,7 +628,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
               setEstado(r.estado)
               setMsgs((m) => [...m, { quem: 'CLAUDE', txt: r.resposta }])
               // Mudança pequena (17/12/2026): Desfazer volta à versão de antes, sem apagar nada.
-              return r.rapido ? { rapido: true, desfazer: async () => { setEstado(await prototipo.voltar(obra.pasta, antes)) } } : undefined
+              return r.rapido ? { rapido: true, telas: r.rapido.telas, desfazer: async () => { setEstado(await prototipo.voltar(obra.pasta, antes)) } } : undefined
             } catch (x) { setErro(recadoDoErroProto(x)); throw x }
           }} />
       )}
