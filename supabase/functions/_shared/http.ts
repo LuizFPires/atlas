@@ -12,7 +12,7 @@ import { atualizarStatusDaNuvem, obrasDoPortal, publicarStatusObras } from './st
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, enviarAviso, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, publicarPrototipoDaObra, tarefaDaNuvem, guardarNoArDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, publicarPrototipoDaObra, podarObrasDoCelular, tarefaDaNuvem, guardarNoArDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -662,6 +662,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         const o = b as Record<string, unknown>
         return json(await publicarProjeto(ctx.deps, ctx.celular, ctx.prototipos, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, obra_id: o.obra_id, projeto: o.projeto, documento: o.documento }))
       }
+      case '/celular/obras-vivas':
+        return json(await podarObrasDoCelular(ctx.deps, ctx.celular, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, vivas: (b as Record<string, unknown>).vivas }))
       case '/celular/prototipo': {
         const o = b as Record<string, unknown>
         return json(await publicarPrototipoDaObra(ctx.deps, ctx.celular, ctx.prototipos, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, obra_id: o.obra_id, nome: o.nome, documento: o.documento }))

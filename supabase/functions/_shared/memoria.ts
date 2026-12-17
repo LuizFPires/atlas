@@ -643,6 +643,12 @@ export function criarCanalCelularMemoria() {
     async salvarMomento(l, m) { momentos.set(`${l}|${m.obra_id}`, copia(m)) },
     async momentos(l) { return [...momentos.entries()].filter(([k]) => k.startsWith(`${l}|`)).map(([, v]) => copia(v)) },
     async salvarTeste(l, t) { testes.set(`${l}|${t.obra_id}`, copia(t)) },
+    async podarProjetos(l, vivas, antesDe) {
+      let n = 0
+      for (const [k, p] of [...projetos.entries()]) if (k.startsWith(`${l}|`) && !vivas.includes(p.obra_id) && p.atualizado_em < antesDe) { projetos.delete(k); prototiposDaObra.delete(k); n++ }
+      for (const [k, p] of [...prototiposDaObra.entries()]) if (k.startsWith(`${l}|`) && !vivas.includes(p.obra_id) && p.atualizado_em < antesDe) prototiposDaObra.delete(k)
+      return n
+    },
     async salvarPrototipo(l, p) { prototiposDaObra.set(`${l}|${p.obra_id}`, copia(p)) },
     async prototipos(l) { return [...prototiposDaObra.entries()].filter(([k]) => k.startsWith(`${l}|`)).map(([, v]) => copia(v)) },
     async testes(l) { return [...testes.entries()].filter(([k]) => k.startsWith(`${l}|`)).map(([, v]) => copia(v)).sort((a, b) => b.atualizado_em.getTime() - a.atualizado_em.getTime()) },
