@@ -181,6 +181,8 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     requestAnimationFrame(() => document.getElementById('pedido')?.focus())
   }
   const [ocupado, setOcupado] = useState(false)
+  // Mudança pequena em segundos (17/12/2026): o aviso "Pronto" com Desfazer, que volta à versão de antes.
+  const [pronta, setPronta] = useState<{ resposta: string; antes: number } | null>(null)
   // Microfone: a transcrição cai no campo e continua editável antes de enviar.
   const { gravando, alternar, suportado } = useVoz((falado) => setPedido((p) => [p, falado].filter(Boolean).join(' ')))
   const vozRelato = useVoz((falado) => setRelato((r) => [r, falado].filter(Boolean).join(' ')))
@@ -346,10 +348,14 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     setMsgs((m) => [...m, { quem: 'VOCÊ', txt: texto }])
     setPedido('')
     setPrints([])
+    const antes = estado.atual
+    const telaAberta = marcada ?? (aba || null)
+    setPronta(null)
     try {
-      const r = await prototipo.ajustar(obra.pasta, completo)
+      const r = await prototipo.ajustar(obra.pasta, completo, telaAberta ? { tela: telaAberta } : undefined)
       setEstado(r.estado)
       setMsgs((m) => [...m, { quem: 'CLAUDE', txt: r.resposta }])
+      if (r.rapido) setPronta({ resposta: r.resposta, antes })
     } catch (x) { setErro(recadoDoErroProto(x)); setPedido(texto) } finally { setOcupado(false) }
   }
 
@@ -538,8 +544,16 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
         return t ? <VersoesDaTela tela={t} carregar={() => prototipo.versoesDaTela!(obra.pasta, t.id)} onEscolher={(v) => escolherVersao(t.id, v)} onMisturar={(x) => misturarVersoes(t, x)} onFechar={() => setComparando(null)} /> : null
       })()}
 
+      {pronta && (
+        <div className="at-proto__pronta" role="status" aria-label="Mudança pronta">
+          <Icone nome="check" tamanho={18} />
+          <span><b>Pronto.</b> {pronta.resposta}</span>
+          <button type="button" onClick={() => { const n = pronta.antes; setPronta(null); void prototipo.voltar(obra.pasta, n).then(setEstado, (x) => setErro(recadoDoErroProto(x))) }}><Icone nome="seta-esquerda" tamanho={14} /> Desfazer</button>
+          <button type="button" className="at-proto__pronta-x" aria-label="Fechar o aviso" onClick={() => setPronta(null)}><Icone nome="x" tamanho={14} /></button>
+        </div>
+      )}
       {versao && !comparando && vista === 'navegar' && tela && (
-        <section className="at-proto__palco" aria-label="Preview do celular">
+        <section className={`at-proto__palco${pronta ? ' at-proto__palco--mudou' : ''}`} aria-label="Preview do celular">
           {temOsDois && (
             <div className="at-proto__aparelhos" role="group" aria-label="Ver o protótipo em">
               {(['celular', 'computador'] as const).map((a) => {
@@ -605,13 +619,16 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
         <UsarSistema obraNome={obra.nome} telas={telasDoPlay} inicial={playEm} onFechar={() => setPlayEm(null)}
           sugerir={prototipo.sugerirMarcacao ? (id, x, y) => prototipo.sugerirMarcacao!(obra.pasta, id, x, y) : undefined}
           missoes={prototipo.missoes ? () => prototipo.missoes!(obra.pasta) : undefined}
-          onMandar={async (texto) => {
+          onMandar={async (texto, telaId) => {
             setErro('')
             setMsgs((m) => [...m, { quem: 'VOCÊ', txt: 'Mandei os pedidos do teste do protótipo.' }])
+            const antes = estado.atual
             try {
-              const r = await prototipo.ajustar(obra.pasta, texto)
+              const r = await prototipo.ajustar(obra.pasta, texto, telaId ? { tela: telaId } : undefined)
               setEstado(r.estado)
               setMsgs((m) => [...m, { quem: 'CLAUDE', txt: r.resposta }])
+              // Mudança pequena (17/12/2026): Desfazer volta à versão de antes, sem apagar nada.
+              return r.rapido ? { rapido: true, desfazer: async () => { setEstado(await prototipo.voltar(obra.pasta, antes)) } } : undefined
             } catch (x) { setErro(recadoDoErroProto(x)); throw x }
           }} />
       )}

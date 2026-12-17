@@ -117,7 +117,7 @@ function criarDisparo({ raiz, dadosApp, claudeEstado, executar = executarClaude,
   }
   return {
     claudePronto,
-    async perguntar(pasta, pedido, { timeoutMs = 300_000, maxSaida = 4_000_000, permitirGit = false, addDirs = [], tipo = 'pedido' } = {}) {
+    async perguntar(pasta, pedido, { timeoutMs = 300_000, maxSaida = 4_000_000, permitirGit = false, addDirs = [], tipo = 'pedido', modelo: modeloDoPedido = null, ferramentas = true } = {}) {
       let cwd
       if (pasta === null) { cwd = path.join(dadosApp, 'claude-vazio'); fs.mkdirSync(cwd, { recursive: true }) } else cwd = pastaDaObra(raiz, pasta)
       garantirSemConfigDeProjeto(cwd, { permitirGit })
@@ -128,9 +128,13 @@ function criarDisparo({ raiz, dadosApp, claudeEstado, executar = executarClaude,
       let lingua = 'pt'
       try { lingua = (await idioma()) === 'en' ? 'en' : 'pt' } catch { lingua = 'pt' }
       pedido = pedidoNoIdioma(lingua, pedido)
-      const negadas = [...(pasta === null ? ['Read', 'Glob', 'Grep'] : []), 'Edit', 'Write', 'Bash', 'Task', 'NotebookEdit', 'WebFetch', 'WebSearch', FERRAMENTAS_NEGADAS]
+      // Sem ferramentas (pasta null ou ferramentas: false — o pedido já leva tudo, ex.: a mudança pequena do protótipo): o Claude só responde.
+      const leitor = pasta !== null && ferramentas !== false
+      const negadas = [...(leitor ? [] : ['Read', 'Glob', 'Grep']), 'Edit', 'Write', 'Bash', 'Task', 'NotebookEdit', 'WebFetch', 'WebSearch', FERRAMENTAS_NEGADAS]
+      // Modelo do pedido (ex.: o mais leve para a mudança pequena, 17/12/2026); sem dizer, o de sempre.
+      const argsModelo = typeof modeloDoPedido === 'string' && /^[\w.-]{1,60}$/.test(modeloDoPedido) ? ['--model', modeloDoPedido] : modelo()
       // Economia: só as ferramentas que o pedido usa vão ao Claude (recursos-claude.cjs; Claude antigo: nada muda).
-      const args = ['-p', '--output-format', 'json', ...modelo(), ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, pasta === null ? '' : 'Read,Glob,Grep'), ...(pasta === null ? [] : ['--allowedTools', 'Read,Glob,Grep']), ...(pasta === null ? [] : addDirs.flatMap((d) => ['--add-dir', d])), '--disallowedTools', negadas.join(',')]
+      const args = ['-p', '--output-format', 'json', ...argsModelo, ...ARGS_SEM_CONFIG_DE_PROJETO, ...argsEnxutos(recursos, leitor ? 'Read,Glob,Grep' : ''), ...(leitor ? ['--allowedTools', 'Read,Glob,Grep'] : []), ...(leitor ? addDirs.flatMap((d) => ['--add-dir', d]) : []), '--disallowedTools', negadas.join(',')]
       // Uma segunda tentativa sozinha quando a falha é passageira ou sem explicação (o cliente não precisa clicar de novo).
       for (let tentativa = 1; ; tentativa++) {
         const inicio = new Date().toISOString()

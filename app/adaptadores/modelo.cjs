@@ -19,4 +19,4 @@ function criarModelo() {
   }
 }
 
-module.exports = { criarModelo, RECOMENDADO }
+module.exports = { criarModelo, RECOMENDADO, ECONOMICO }
