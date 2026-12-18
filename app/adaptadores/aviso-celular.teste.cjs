@@ -37,3 +37,8 @@ test('licença em inglês (M31): o aviso vai em inglês', async () => {
   assert.deepEqual(JSON.parse(chamadas[0].body), { email: 'john@shop.com', computador_hash: 'h', titulo: 'The project is ready', texto: 'The project Barbershop is ready. Open Atlas to publish.' })
   assert.deepEqual(await a.noIdioma('A obra parou', 'A linha de produção parou com um erro.'), { titulo: 'The project stopped', texto: 'The production line stopped with an error.', idioma: 'en' })
 })
+
+// Grupo B (Luiz, 17/12/2026): aviso no celular quando as telas do protótipo ficam prontas.
+test('aviso de telas prontas: diz a obra e quantas telas', () => {
+  assert.deepEqual(textoDoAviso('telas', 'Zoe Clinic', '40'), { titulo: 'As telas ficaram prontas', texto: 'As 40 telas do protótipo de Zoe Clinic estão prontas. Abra para navegar e pedir mudanças.' })
+})

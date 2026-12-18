@@ -935,6 +935,29 @@ describe('protótipo nasce das telas do jeito escolhido', () => {
     assert.equal(pico, 2)
   })
 
+  // Grupo B (Luiz, 17/12/2026): no plano Max, 5 lotes ao mesmo tempo (no Pro, 3); sem saber o plano, 3.
+  for (const [plano, esperado] of [['max', 5], ['pro', 3], [null, 3]]) {
+    test(`lotes juntos pelo plano (${plano}): até ${esperado} ao mesmo tempo`, async () => {
+      const raiz = tmp()
+      fs.mkdirSync(path.join(raiz, 'obra'))
+      comJeito(raiz)
+      const muitos = Array.from({ length: 33 }, (_, i) => `m${i + 1}`)
+      let n = 0, juntos = 0, pico = 0
+      const executar = async (args, o) => {
+        n++
+        if (n === 1) return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify({ telas: muitos.map((id) => ({ id, nome: id, aparelho: 'celular', descricao: 'x' })) }) }), erro: '' }
+        const pedidas = muitos.filter((id) => String(o?.entrada ?? '').includes(`"${id}"`) || String(o?.entrada ?? '').includes(`id: ${id}`) || new RegExp(`\\b${id}\\b`).test(String(o?.entrada ?? '')))
+        juntos++; pico = Math.max(pico, juntos)
+        await new Promise((r) => setTimeout(r, 25))
+        juntos--
+        return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify({ telas: pedidas.map((id) => ({ id, nome: id, html: `<div class="at-jeito"><div class="real F kt k2"><div class="cd">${id}</div></div></div>` })) }) }), erro: '' }
+      }
+      const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+      await criarPrototipo({ raiz, disparo, plano: () => plano }).desenhar('obra', 'Colore', ESTILO, 'telas').catch(() => null)
+      assert.equal(pico, esperado)
+    })
+  }
+
   test('o modelo acompanha o aparelho do lote: tela de computador recebe os moldes de computador', async () => {
     const { p, raiz, chamadas, emFila } = montar()
     comJeito(raiz)
@@ -1319,4 +1342,44 @@ test('comentários da equipe: sem link ligado ou servidor fora, mostra o que já
   assert.deepEqual(await p.comentariosEquipe('obra'), [])
   const p2 = criarPrototipo({ raiz, disparo: {} })
   assert.deepEqual(await p2.comentariosEquipe('obra'), [])
+})
+
+// Grupo B (Luiz, 17/12/2026): os lotes saem juntos e cada um inventava os seus dados. Agora o mapa traz os DADOS DE EXEMPLO da
+// obra (as mesmas pessoas, produtos e valores) e todo lote usa os mesmos: a Ana da agenda é a mesma Ana do detalhe.
+test('dados de exemplo: vêm com o mapa, ficam guardados e vão iguais em todos os lotes (como dado)', async () => {
+  const { p, raiz, chamadas, emFila } = montar()
+  const ids = ['agenda', 'detalhe', 'caixa', 'clientes']
+  const exemplos = ['Cliente: Ana Souza, (31) 99999-1234, botox', 'Cliente: Marcos Lima, consulta às 09:15', 'Valor do dia: R$ 2.340,00']
+  const tela = (id) => ({ id, nome: id, html: `<div>${id}</div>` })
+  emFila({ telas: ids.map((id) => ({ id, nome: id, aparelho: 'celular', descricao: 'x' })), exemplos: [...exemplos, 'x'.repeat(500), 42] }, { telas: ids.slice(0, 3).map(tela) }, { telas: ids.slice(3).map(tela) })
+  await p.desenhar('obra', 'Zoe', ESTILO, 'agenda e caixa')
+  assert.match(pedidoDe(chamadas[0]), /"exemplos"/)
+  const salvo = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'mapa.json'), 'utf8'))
+  assert.equal(salvo.exemplos.length, 4)
+  assert.ok(salvo.exemplos[3].length <= 160)
+  for (const c of chamadas.slice(1)) {
+    const pedido = pedidoDe(c)
+    assert.match(pedido, /DADOS DE EXEMPLO/)
+    for (const e of exemplos) assert.ok(pedido.includes(e), e)
+  }
+})
+
+test('dados de exemplo: mapa antigo (sem exemplos) continua desenhando, sem o bloco', async () => {
+  const { p, chamadas, emFila } = montar()
+  emFila({ telas: [{ id: 'inicio', nome: 'Início', aparelho: 'celular', descricao: 'x' }] }, { telas: [{ id: 'inicio', nome: 'Início', html: '<div>i</div>' }] })
+  const e = await p.desenhar('obra', 'Zoe', ESTILO, 'x')
+  assert.equal(e.versoes[0].telas.length, 1)
+  assert.doesNotMatch(pedidoDe(chamadas[1]), /DADOS DE EXEMPLO/)
+})
+
+test('aviso de telas prontas: quando o primeiro desenho termina, avisa uma vez com o número de telas', async () => {
+  const raiz = tmp(); fs.mkdirSync(path.join(raiz, 'obra'))
+  const fila = [{ telas: [{ id: 'inicio', nome: 'Início', aparelho: 'celular', descricao: 'x' }, { id: 'agenda', nome: 'Agenda', aparelho: 'celular', descricao: 'x' }] }, { telas: [{ id: 'inicio', nome: 'Início', html: '<div>i</div>' }, { id: 'agenda', nome: 'Agenda', html: '<div>a</div>' }] }]
+  const executar = async () => ({ codigo: 0, saida: JSON.stringify({ result: JSON.stringify(fila.shift() ?? {}) }), erro: '' })
+  const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+  const avisos = []
+  const p = criarPrototipo({ raiz, disparo, aoTelasProntas: (pasta, n) => avisos.push([pasta, n]) })
+  await p.desenhar('obra', 'Zoe', ESTILO, 'x')
+  await p.desenhar('obra', 'Zoe', ESTILO, 'x')
+  assert.deepEqual(avisos, [['obra', 2]])
 })

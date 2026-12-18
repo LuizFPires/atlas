@@ -11,6 +11,8 @@ const TEXTOS = {
   // Luiz, 09/12/2026 (opção C): quem avisa é o Claude, já oferecendo resolver.
   parou: (obra, motivo) => ({ titulo: 'O Claude viu um problema', texto: `Vi um problema na obra ${obra}${motivo ? `: ${motivo}` : '.'} Toque para eu resolver.` }),
   pronta: (obra) => ({ titulo: 'A obra ficou pronta', texto: `A obra ${obra} ficou pronta. Abra o Atlas para publicar.` }),
+  // Grupo B (Luiz, 17/12/2026): o primeiro desenho do protótipo terminou (o motivo leva o número de telas).
+  telas: (obra, n) => ({ titulo: 'As telas ficaram prontas', texto: `As ${n || ''} telas do protótipo de ${obra} estão prontas. Abra para navegar e pedir mudanças.`.replace('As  telas', 'As telas') }),
 }
 function textoDoAviso(tipo, obra, motivo) {
   const nome = String(obra || 'sua obra').slice(0, 60)
