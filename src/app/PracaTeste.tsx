@@ -225,7 +225,7 @@ export function PracaTeste({ agentes, eventos, fase, nome, hud, grupo = 'Profiss
         face([b[1], b[2], tp[2], tp[1]], 'rgba(198,241,53,.07)'); face([b[2], b[3], tp[3], tp[2]], 'rgba(198,241,53,.04)'); face(tp, `rgba(198,241,53,${0.09 + pul * 0.05})`); ctx.setLineDash([])
       }
       cubo(0, 0, 1.15, 1.15, 2.6, 0.45 + pul * 0.25)
-      cubo(0.55, -0.4, 0.45, 0.5, 3.6, 0.35)
+      // Luiz, 18/12/2026 19h34: só o cubo (a torre de dentro parecia outra coisa).
       const lista = st.agentes.map((a) => [a, pos.get(a.id)] as const).filter(([, p]) => p).sort((x, y) => (x[1]!.x + x[1]!.y) - (y[1]!.x + y[1]!.y))
       lista.forEach(([a, p], i) => {
         if (i / lista.length > vis) return
@@ -264,7 +264,9 @@ export function PracaTeste({ agentes, eventos, fase, nome, hud, grupo = 'Profiss
         st.arcos = st.arcos.filter((u) => u.t <= 1)
       }
       rastros.filter((r) => r[2]).forEach(cometa)
-      const pl = proj(W, H, s, 1.2, 1.25, 1.2)
+      // O nome fica embaixo do cubo, sem cruzar o desenho (19h34).
+      const pb0 = proj(W, H, s, 1.15, 1.15, 0)
+      const pl: [number, number] = [pb0[0], pb0[1] + Math.max(14, s * 0.95)]
       ctx.font = `600 ${Math.max(10, s * 0.42)}px "Geist Mono Variable", "Geist Mono", monospace`; ctx.fillStyle = 'rgba(198,241,53,.9)'; ctx.textAlign = 'center'
       ctx.fillText(`${nome.toUpperCase()} · IDEIA`, pl[0], pl[1]); ctx.textAlign = 'start'
       if (!quieto) raf = requestAnimationFrame(desenhar)

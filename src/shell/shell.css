@@ -123,3 +123,6 @@
 .at-lateral:not(.at-lateral--recolhida) .at-falar { height: auto; min-height: 56px; padding: 9px 14px; }
 .at-falar__txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
 .at-falar__txt small { font: 500 12px var(--font-text); opacity: .85; }
+
+/* Luiz, 18/12/2026 19h40: a barra de rolagem não empurra o conteúdo (as abas da obra ficam no mesmo lugar em toda tela). */
+html { scrollbar-gutter: stable; }

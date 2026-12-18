@@ -25,6 +25,8 @@ interface Props {
   ondeAprovar?: string
   /** No celular: o computador está desligado ou com o Atlas fechado. O teste só anda no computador, então a tela diz que parou. */
   parado?: boolean
+  /** Luiz, 18/12/2026 19h33: "novo" = veio do ícone Testar a ideia do protótipo; abre direto em Quem vai testar. */
+  inicio?: 'novo'
 }
 
 const pct = (x: number) => `${x}%`
@@ -37,9 +39,9 @@ const quando = (iso: string) => {
 }
 const mil = (n: number) => n.toLocaleString(localDaTela())
 
-export function TestarIdeia({ pasta, nome, ponte, lerVersao, revisarPrototipo, onVerPrototipo, onConstruir, ondeAprovar, parado }: Props) {
+export function TestarIdeia({ pasta, nome, ponte, lerVersao, revisarPrototipo, onVerPrototipo, onConstruir, ondeAprovar, parado, inicio }: Props) {
   const [testes, setTestes] = useState<ResumoTeste[] | null>(null)
-  const [tela, setTela] = useState<Tela>({ t: 'lista' })
+  const [tela, setTela] = useState<Tela>(inicio === 'novo' ? { t: 'novo', mesmosDe: null } : { t: 'lista' })
   const [erro, setErro] = useState<string | null>(null)
 
   const ler = useCallback(() => ponte.listar(pasta).then(setTestes, () => setTestes([])), [ponte, pasta])

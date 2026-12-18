@@ -206,6 +206,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   // undefined = conferindo; null = não deu para conferir (segue o passo a passo normal).
   const [situacaoContas, setSituacaoContas] = useState<SituacaoContas | null | undefined>(undefined)
   const [outrasContas, setOutrasContas] = useState(false)
+  // Luiz, 18/12/2026 19h33: o ícone Testar a ideia do protótipo abre direto em "Quem vai testar".
+  const [testarNovo, setTestarNovo] = useState(false)
   // Luiz, 18/12/2026 (canvas EsperaContas/EsperaContasGuia): ligando as contas enquanto as telas são desenhadas.
   const [contasNoDesenho, setContasNoDesenho] = useState<string | null>(null) // a pasta da obra
   const voltarAsTelas = useCallback(() => { setContasNoDesenho(null); setSituacaoContas(undefined) }, [])
@@ -666,7 +668,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     : <SemObra rotulo="COMO RETOMAR" titulo="Nenhuma obra parada agora." texto="Se o computador desligar ou a cota do Claude acabar, a obra para no ponto em que estava. Quando você abrir o Atlas pelo ícone, ele mostra a obra aqui, com um botão só: Continuar obra." onIrObras={() => setAtivo('obras')} />
   // Luiz, 18/12/2026 16h40: dentro da obra, o protótipo tem uma linha só no topo, como o painel (abas e Testar a ideia nela).
   else if (ativo === 'prototipo' && obraAtual) conteudo = <Prototipo obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setAtivo('obras')} onConcluir={() => { setAtivo('obras'); setFluxo('batismo') }}
-    onCanteiro={() => setAtivo('canteiro')} onTestarIdeia={() => setAtivo('testar')}
+    onCanteiro={() => setAtivo('canteiro')} onTestarIdeia={() => { setTestarNovo(true); setAtivo('testar') }}
     abas={<AbasDaObra so="abas" nome={obraAtual.nome} atual="prototipo" comUsar={obraPublicada?.pasta === obraAtual.pasta} pronta={obraPronta} onIr={(p) => setAtivo(p)} onCanteiro={() => setAtivo('canteiro')} />} />
   else if (ativo === 'prototipo' || ativo === 'obra') conteudo = <SemObra rotulo={ativo === 'prototipo' ? 'PROTÓTIPO' : 'OBRA'} titulo="Escolha uma obra primeiro." texto="Escolha uma obra em Minhas obras (ou comece a primeira). Depois é aqui que você vê as telas dela e acompanha a construção." onIrObras={() => setAtivo('obras')} />
   else if (ativo === 'lancamentos' && lancObra && guiaAberto?.volta === 'lancamento') conteudo = <GuiaSite guia={guiaAberto.guia} navegador={modoFixture() ? undefined : ponte.navegador} abrirFora={(d) => pontePublicar.abrirSite(d)} onFim={() => { const p = lancObra; setGuiaAberto(null); void ponteLancamento.contaPronta(p).catch(() => {}) }} onVoltar={() => setGuiaAberto(null)} onAjuda={(p) => { void ponteAjuda.tirarPrint(lancObra).catch(() => null).then((img) => abrirAjuda({ ...contextoDoPasso(p), pasta: lancObra, ...(img ? { print: img } : {}) })) }} />
@@ -677,7 +679,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     onEmails={ponteLigar && ponteResend ? exige('emails', () => setReligandoConta(true)) : undefined}
     onLojas={ponteLojas.indisponivel ? undefined : exige('lojas', () => { setGuiaAberto(null); setAbrirNoAr('lojas'); setFluxo('publicar'); setAtivo('obra') })}
     onVender={ponteLancamento.indisponivel ? undefined : exigeVenda(obraAtual.pasta, () => { setLancObra(obraAtual.pasta); setGuiaAberto(null); setAtivo('lancamentos') })} />
-  else if (ativo === 'testar' && obraAtual && ponteTestar) conteudo = <TestarIdeia key={obraAtual.pasta} pasta={obraAtual.pasta} nome={obraAtual.nome} ponte={ponteTestar}
+  else if (ativo === 'testar' && obraAtual && ponteTestar) conteudo = <TestarIdeia key={`${obraAtual.pasta}${testarNovo ? ':novo' : ''}`} inicio={testarNovo ? 'novo' : undefined} pasta={obraAtual.pasta} nome={obraAtual.nome} ponte={ponteTestar}
     lerVersao={() => pontePrototipo.estado(obraAtual.pasta).then((e) => (e.versoes.length ? `v${e.atual}` : null))}
     revisarPrototipo={(pedido) => pontePrototipo.ajustar(obraAtual.pasta, pedido).then((r) => r.estado.atual)}
     onVerPrototipo={() => setAtivo('prototipo')} onConstruir={() => setAtivo('obra')} />
