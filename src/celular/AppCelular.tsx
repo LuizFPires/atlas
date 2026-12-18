@@ -32,7 +32,7 @@ import { PlanoCelular } from './PlanoCelular'
 import { CartaoMomento, FolhaAjuda, precisaAgir } from './MomentoCelular'
 import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular } from '../app/celular-remoto'
 import { AppsProntos } from '../app/AppsProntos'
-import { CartaoMelhoriaLogin, CartaoMudanca, CartaoNoAr, CartaoOcorrencia, CartaoRevisao, CartaoTrava, FolhaContas, contasFaltando } from './TudoCelular'
+import { CartaoMelhoriaLogin, CartaoMudanca, CartaoNoAr, CartaoOcorrencia, CartaoRevisao, CartaoTrava, FolhaContas, contasFaltando, type Pedir } from './TudoCelular'
 import { leitorComCache } from './ponte-testar-celular'
 import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
@@ -518,7 +518,49 @@ function TemRascunho({ rascunho, onContinuar, onOutra, onVoltar }: { rascunho: R
 }
 
 // ── M04 a M07: o projeto, conforme a fase que o notebook publicou ──
-function Desenhando({ projeto, ligado, onVoltar, onVerTelas }: { projeto: Projeto | null; ligado: boolean; onVoltar: () => void; onVerTelas: () => void }) {
+// Luiz, 18/12/2026 19h07: as contas enquanto o notebook desenha, também no celular (a mesma folha "Suas contas" de sempre).
+// A ordem é a da trilha das contas no computador: GitHub → Supabase → Vercel.
+const ORDEM_CONTAS_DESENHO = [
+  { conta: 'github', nome: 'GitHub', papel: 'onde fica o código', depois: '' },
+  { conta: 'supabase', nome: 'Supabase', papel: 'onde ficam os dados', depois: 'Depois do GitHub' },
+  { conta: 'hosp', nome: 'Vercel', papel: 'onde o sistema fica no ar', depois: 'Depois do Supabase' },
+] as const
+const CHAVE_CONTAS_DEPOIS = 'atlas.cel.contas.depois'
+const contasDepois = (obra: string) => { try { const v = JSON.parse(localStorage.getItem(CHAVE_CONTAS_DEPOIS) || '[]'); return Array.isArray(v) && v.includes(obra) } catch { return false } }
+function guardarContasDepois(obra: string) {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAVE_CONTAS_DEPOIS) || '[]')
+    const l = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+    localStorage.setItem(CHAVE_CONTAS_DEPOIS, JSON.stringify([...new Set([...l, obra])].slice(-50)))
+  } catch { /* sem armazenamento: só não fica lembrado */ }
+}
+
+function ContasNoDesenhoCelular({ obra, notebook, onLigar }: { obra: string; notebook: NotebookCelular | null | undefined; onLigar: () => void }) {
+  const [depois, setDepois] = useState(() => contasDepois(obra))
+  const c = notebook?.contas
+  if (!c || depois) return null
+  if (ORDEM_CONTAS_DESENHO.every((x) => c[x.conta].ligado)) return <div className="cel-cartao" role="status"><span className="cel-forte">Contas ligadas.</span><span className="cel-sub">GitHub, Supabase e Vercel prontos.</span></div>
+  const vez = ORDEM_CONTAS_DESENHO.find((x) => !c[x.conta].ligado)
+  const titulo = 'Vamos ligando as contas enquanto o Atlas constrói as suas telas'
+  return (
+    <section className="cel-cartao" aria-label={titulo}>
+      <span className="cel-rotulo">ENQUANTO O ATLAS DESENHA</span>
+      <span className="cel-forte" style={{ fontSize: 18 }}>{titulo}</span>
+      <span className="cel-sub">São as contas onde o seu sistema vai morar. Ligando agora, quando você aprovar as telas a construção começa na hora, sem esperar. As telas continuam sendo desenhadas enquanto isso.</span>
+      <ul className="cel-mapa" style={{ margin: 0, padding: 0 }}>
+        {ORDEM_CONTAS_DESENHO.map((x, i) => {
+          const ok = c[x.conta].ligado
+          return <li key={x.conta} className={ok ? 'pronta' : x === vez ? 'agora' : ''}><i aria-hidden="true" />{`${i + 1}. ${x.nome} · ${x.papel}`}<small style={{ marginLeft: 'auto' }}>{ok ? 'Ligada' : x === vez ? 'Falta entrar e autorizar' : x.depois}</small></li>
+        })}
+      </ul>
+      <button type="button" className="cel-botao" onClick={onLigar}>Ligar agora</button>
+      <span className="cel-sub">Prefere depois? <button type="button" className="cel-link" onClick={() => { guardarContasDepois(obra); setDepois(true) }}>Ligo depois de aprovar as telas</button>, como antes.</span>
+    </section>
+  )
+}
+
+function Desenhando({ projeto, ligado, onVoltar, onVerTelas, obra, notebook, pedir }: { projeto: Projeto | null; ligado: boolean; onVoltar: () => void; onVerTelas: () => void; obra?: string; notebook?: NotebookCelular | null; pedir?: Pedir }) {
+  const [contas, setContas] = useState(false)
   const g = projeto?.progresso
   const pct = g && g.total ? Math.round((g.feitas / g.total) * 100) : 0
   const prontas = g?.telas.filter((t) => t.pronta).length ?? 0
@@ -541,6 +583,8 @@ function Desenhando({ projeto, ligado, onVoltar, onVerTelas }: { projeto: Projet
             </ul>
           </>
         )}
+        {obra && pedir && <ContasNoDesenhoCelular obra={obra} notebook={notebook} onLigar={() => setContas(true)} />}
+        {contas && pedir && <FolhaContas notebook={notebook} ligado={ligado} pedir={pedir} onFechar={() => setContas(false)} />}
       </div>
       {prontas > 0 && projeto?.telas_token && <footer className="cel-rodape"><button type="button" className="cel-botao cel-botao--sec" onClick={onVerTelas}>Ver as telas prontas</button></footer>}
     </main>
@@ -1190,7 +1234,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   if (tela === 'projeto' && obraId) {
     const f = projeto?.fase ?? 'na_fila'
     if (f === 'visual_no_computador' || f === 'na_fila') return <SuaVezNoComputador projeto={projeto} ligado={ligado} onVoltar={irObras} />
-    if (!projeto || f === 'desenhando') return <Desenhando projeto={projeto} ligado={ligado} onVoltar={irObras} onVerTelas={() => {}} />
+    if (!projeto || f === 'desenhando') return <Desenhando projeto={projeto} ligado={ligado} onVoltar={irObras} onVerTelas={() => {}} obra={obraId} notebook={estado?.notebook ?? null} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
     if (f === 'erro') {
       return (
         <main className="cel">

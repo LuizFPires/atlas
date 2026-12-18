@@ -18,6 +18,7 @@ import { Celular } from './Celular'
 import { Contas } from './Contas'
 import { ComecarPlanilha } from './ComecarPlanilha'
 import { criarPlanilhaFixture, type PontePlanilha } from './ponte-planilha'
+import { FaixaDesenho } from './ContasNoDesenho'
 import { LigarContas } from './LigarContas'
 import { ConferindoContas, ContasProntas, motivoDasContas, todasLigadas } from './ContasProntas'
 import { criarLigarContasFixture, type PonteLigarContas, type SituacaoContas } from './ponte-ligar-contas'
@@ -205,6 +206,9 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   // undefined = conferindo; null = não deu para conferir (segue o passo a passo normal).
   const [situacaoContas, setSituacaoContas] = useState<SituacaoContas | null | undefined>(undefined)
   const [outrasContas, setOutrasContas] = useState(false)
+  // Luiz, 18/12/2026 (canvas EsperaContas/EsperaContasGuia): ligando as contas enquanto as telas são desenhadas.
+  const [contasNoDesenho, setContasNoDesenho] = useState<string | null>(null) // a pasta da obra
+  const voltarAsTelas = useCallback(() => { setContasNoDesenho(null); setSituacaoContas(undefined) }, [])
   // Ficha "conta desligada" dentro da obra: liga de novo e volta para a obra.
   const [religandoConta, setReligandoConta] = useState(false)
   // Conta nova que a obra pediu (Fly.io, 29/11/2026): a trilha das contas abre só com ela e volta para onde estava.
@@ -216,7 +220,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const [obraPublicada, setObraPublicada] = useState<{ pasta: string; endereco: string } | null>(null)
   /** "Abrir para clientes" (aba Usar o sistema) leva direto ao domínio ou às lojas dentro do Colocar no ar. */
   const [abrirNoAr, setAbrirNoAr] = useState<'dominio' | 'lojas' | null>(null)
-  const naEtapaContas = fluxo === 'contas'
+  const naEtapaContas = fluxo === 'contas' || (fluxo === 'telas' && !!contasNoDesenho)
   useEffect(() => {
     if (!naEtapaContas || !ponteLigar) return
     let vivo = true
@@ -613,7 +617,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     conteudo = <EtapaFeita key={c.etapa} etapa={c.etapa} obra={obraAtual} consulta={ponteConsulta} volta={c.volta} onVoltar={() => { setConferindo(null); setFluxo(c.volta) }} onMudar={() => { setConferindo(null); void abrirParaFazer(c.etapa) }} />
   }
   else if (ativo === 'obras' && fluxo === 'estilo' && obraAtual) conteudo = <Estilo obra={obraAtual} arquivos={ponteArquivos} estilo={ponteEstilo} onAvancar={ORDEM_ETAPAS.indexOf(alcancada) > 1 ? () => setFluxo('batismo') : undefined} onVoltar={() => setFluxo(relatoDaObra !== null ? 'ideia' : 'lista')} onConcluir={(r) => { setEstiloEscolhido(r.estilo); void pontePrototipo.pintar?.(obraAtual.pasta, obraAtual.nome, r.estilo).catch(() => {}); setFluxo('batismo') }} />
-  else if (ativo === 'obras' && fluxo === 'telas' && obraAtual) conteudo = <Prototipo key={pedidoDoPlano} obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setFluxo('batismo')} onConcluir={() => { setPedidoDoPlano(''); setFluxo('contas') }} pedidoInicial={pedidoDoPlano} />
+  else if (ativo === 'obras' && fluxo === 'telas' && obraAtual && contasNoDesenho === obraAtual.pasta) conteudo = <div className="at-cnd-trilha"><FaixaDesenho pasta={obraAtual.pasta} progresso={pontePrototipo.progresso ? (p) => pontePrototipo.progresso!(p) : undefined} onVoltar={voltarAsTelas} />{situacaoContas === undefined && ponteLigar ? <ConferindoContas /> : <Contas porQue={motivoDasContas(situacaoContas)} contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} rotuloFim="Tudo ligado · Voltar às telas →" onVoltar={voltarAsTelas} onContinuar={voltarAsTelas} onPedirAjuda={pedirAjudaPasso} />}</div>
+  else if (ativo === 'obras' && fluxo === 'telas' && obraAtual) conteudo = <Prototipo key={pedidoDoPlano} obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setFluxo('batismo')} onConcluir={() => { setPedidoDoPlano(''); setFluxo('contas') }} pedidoInicial={pedidoDoPlano} contasNoDesenho={ponteLigar ? { situacao: () => ponteLigar.situacao(), onLigar: () => setContasNoDesenho(obraAtual.pasta) } : undefined} />
   else if (ativo === 'obras' && fluxo === 'batismo' && obraAtual) conteudo = <Batismo obra={obraAtual} batismo={ponteBatismo} nomes={ponteNomes} arquivos={ponteArquivos} onVoltar={() => setFluxo('estilo')} onConcluir={() => setFluxo('telas')} />
   else if (ativo === 'cronograma') conteudo = obraAtual ? <CronogramaDaObra obra={obraAtual} painel={pontePainel} /> : <p>Escolha uma obra para ver o cronograma dela.</p>
   else if (ativo === 'desempenho') conteudo = obraAtual ? <DesempenhoDaObra obra={obraAtual} painel={pontePainel} posobra={pontePosObra} /> : <p>Escolha uma obra para ver o desempenho dela.</p>

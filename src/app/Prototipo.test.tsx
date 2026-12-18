@@ -998,3 +998,20 @@ test('apontar e falar: o pedido diz a tela e o pedaço tocado', async () => {
   await user.click(screen.getByRole('button', { name: 'Enviar' }))
   expect(ajustar.mock.calls.at(-1)![1]).toMatch(/^Na tela 3 \(Confirmação\), no pedaço botão "Confirmar": deixa maior/)
 })
+
+
+// Luiz, 18/12/2026 (canvas EsperaContas): enquanto desenha, o convite das contas aparece por cima das telas sendo desenhadas.
+test('enquanto desenha: o convite para ir ligando as contas aparece e "Ligar agora" abre a trilha das contas', async () => {
+  const user = userEvent.setup()
+  const onLigar = vi.fn()
+  const p: PontePrototipo = {
+    ...prototipoIndisponivel,
+    async estado() { return { versoes: [], atual: 0 } },
+    async progresso() { return { fase: 'pintando', mapa: [{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }], telas: [] } },
+  }
+  const situacao = async () => ({ github: { ligado: false, usuario: null }, supabase: { ligado: false, usuario: null }, hosp: { ligado: false, usuario: null } })
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={{ nome: 'Meu Ponto', pasta: 'meu-ponto-contas' }} estilo={ESTILOS_EXEMPLO[0]} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} contasNoDesenho={{ situacao, onLigar }} /></TemaProvider>)
+  expect(await screen.findByRole('region', { name: 'Vamos ligando as contas enquanto o Atlas constrói as suas telas' }, { timeout: 4000 })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Ligar agora' }))
+  expect(onLigar).toHaveBeenCalled()
+})
