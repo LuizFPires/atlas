@@ -1383,3 +1383,85 @@ test('aviso de telas prontas: quando o primeiro desenho termina, avisa uma vez c
   await p.desenhar('obra', 'Zoe', ESTILO, 'x')
   assert.deepEqual(avisos, [['obra', 2]])
 })
+
+// Grupo B, parte 2 (Luiz, 18/12/2026, opção 1): peças prontas feitas PARA CADA OBRA, uma vez. O 1º lote não espera (sai com os
+// moldes do jeito, como hoje); os outros lotes montam as telas com a caixa de peças e o CSS delas vai em todas essas telas.
+describe('peças prontas da obra', () => {
+  const CSSJ = '.at-jeito{position:relative}.at-jeito .cd{padding:24px}'
+  function comJeito(raiz) {
+    const dir = path.join(raiz, 'obra', 'estilo', 'telas')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(raiz, 'obra', 'estilo', 'jeito.json'), JSON.stringify({ k: 2, nome: 'Painel' }))
+    const m = (t) => `<style>${CSSJ}</style><div class="at-jeito"><div class="real F kt k2"><div class="cd">${t}</div></div></div>`
+    for (let n = 1; n <= 5; n++) fs.writeFileSync(path.join(dir, `celular-${n}.html`), m(`molde ${n}`))
+    for (let n = 1; n <= 3; n++) fs.writeFileSync(path.join(dir, `computador-${n}.html`), m(`molde pc ${n}`))
+  }
+  const ids = Array.from({ length: 8 }, (_, i) => `t${i + 1}`)
+  const PECAS_CSS = '.pc-lista{display:grid;gap:8px}.pc-menu{background:#5b2a4e}'
+  const PECAS = { css: PECAS_CSS, pecas: [{ nome: 'lista', aparelho: 'celular', html: '<div class="pc-lista"><div class="pc-item">Ana Souza</div></div>' }, { nome: 'menu', aparelho: 'celular', html: '<nav class="pc-menu">Agenda</nav>' }] }
+  function montarPecas({ pecas = PECAS, ligadas = true } = {}) {
+    const raiz = tmp(); fs.mkdirSync(path.join(raiz, 'obra')); comJeito(raiz)
+    const pedidos = []
+    const executar = async (args, o) => {
+      const p = String(o?.entrada ?? '')
+      pedidos.push(p)
+      const r = (x) => ({ codigo: 0, saida: JSON.stringify({ result: typeof x === 'string' ? x : JSON.stringify(x) }), erro: '' })
+      if (p.includes('FASE 1 de 2')) return r({ telas: ids.map((id) => ({ id, nome: id, aparelho: 'celular', descricao: 'x' })) })
+      if (p.includes('CAIXA DE PEÇAS: desenhe')) { await new Promise((ok) => setTimeout(ok, 30)); return r(pecas) }
+      const m = p.match(/ids: ([a-z0-9, -]+)\)/)
+      const lote = m ? m[1].split(', ') : []
+      return r({ telas: lote.map((id) => ({ id, nome: id, html: `<div class="at-jeito"><div class="pc-lista">${id}</div></div>` })) })
+    }
+    const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+    return { raiz, pedidos, p: criarPrototipo({ raiz, disparo, pecas: ligadas }) }
+  }
+  const dosLotes = (pedidos) => pedidos.filter((x) => x.includes('FASE 2 de 2'))
+
+  test('a caixa de peças é desenhada uma vez para a obra e os lotes depois do 1º montam as telas com ela', async () => {
+    const { p, raiz, pedidos } = montarPecas()
+    const e = await p.desenhar('obra', 'Zoe', ESTILO, 'agenda')
+    assert.equal(pedidos.filter((x) => x.includes('CAIXA DE PEÇAS: desenhe')).length, 1)
+    const pedidoPecas = pedidos.find((x) => x.includes('CAIXA DE PEÇAS: desenhe'))
+    assert.match(pedidoPecas, /molde 1/)
+    const salvo = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'pecas.json'), 'utf8'))
+    assert.equal(salvo.pecas.length, 2)
+    const lotes = dosLotes(pedidos)
+    assert.doesNotMatch(lotes[0], /CAIXA DE PEÇAS DA OBRA/, 'o 1º lote não espera as peças')
+    for (const l of lotes.slice(1)) { assert.match(l, /CAIXA DE PEÇAS DA OBRA/); assert.ok(l.includes('<div class="pc-lista"><div class="pc-item">Ana Souza</div></div>')) }
+    const telas = e.versoes[0].telas
+    assert.equal(telas.length, 8)
+    assert.ok(telas.slice(3).every((t) => t.html.includes(PECAS_CSS)), 'o CSS das peças vai nas telas montadas com elas')
+  })
+
+  test('peças já feitas (retomada): não desenha de novo', async () => {
+    const { p, raiz, pedidos } = montarPecas()
+    fs.mkdirSync(path.join(raiz, 'obra', 'prototipo'), { recursive: true })
+    fs.writeFileSync(path.join(raiz, 'obra', 'prototipo', 'pecas.json'), JSON.stringify(PECAS))
+    await p.desenhar('obra', 'Zoe', ESTILO, 'agenda')
+    assert.equal(pedidos.filter((x) => x.includes('CAIXA DE PEÇAS: desenhe')).length, 0)
+    assert.ok(dosLotes(pedidos).every((l) => l.includes('CAIXA DE PEÇAS DA OBRA')), 'com as peças prontas, nenhum lote espera')
+  })
+
+  test('peças tortas ou com código: o desenho segue sem elas, como hoje', async () => {
+    const { p, raiz, pedidos } = montarPecas({ pecas: { css: 'x', pecas: [{ nome: 'lista', aparelho: 'celular', html: '<script>alert(1)</script>' }] } })
+    const e = await p.desenhar('obra', 'Zoe', ESTILO, 'agenda')
+    assert.equal(e.versoes[0].telas.length, 8)
+    assert.ok(dosLotes(pedidos).every((l) => !l.includes('CAIXA DE PEÇAS DA OBRA')))
+    assert.equal(fs.existsSync(path.join(raiz, 'obra', 'prototipo', 'pecas.json')), false)
+  })
+
+  test('jeito trocado depois das peças: a caixa antiga não serve, o Claude desenha outra', async () => {
+    const { p, raiz, pedidos } = montarPecas()
+    fs.mkdirSync(path.join(raiz, 'obra', 'prototipo'), { recursive: true })
+    fs.writeFileSync(path.join(raiz, 'obra', 'prototipo', 'pecas.json'), JSON.stringify({ ...PECAS, jeito: 7 }))
+    await p.desenhar('obra', 'Zoe', ESTILO, 'agenda')
+    assert.equal(pedidos.filter((x) => x.includes('CAIXA DE PEÇAS: desenhe')).length, 1)
+    assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'pecas.json'), 'utf8')).jeito, 2)
+  })
+
+  test('desligado (sem a opção): nenhum pedido de peças', async () => {
+    const { p, pedidos } = montarPecas({ ligadas: false })
+    await p.desenhar('obra', 'Zoe', ESTILO, 'agenda')
+    assert.equal(pedidos.filter((x) => x.includes('CAIXA DE PEÇAS')).length, 0)
+  })
+})
