@@ -32,3 +32,19 @@ test('limpeza: fica a liberada e as 10 mais novas', () => {
   const fora = paraApagar(vs, '0.1.2')
   assert.deepEqual(fora, ['0.1.4', '0.1.3', '0.1.1'])
 })
+
+// Luiz, 18/12/2026 11h48: sem canal de teste por enquanto. Atualizou, todo mundo recebe na hora: quem usa hoje é testador.
+test('sem espera: cada instalador (Windows e Mac) libera para todos logo depois de enviar, e o relógio não espera horas', () => {
+  const fs = require('node:fs'), path = require('node:path')
+  const wf = (n) => fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', n), 'utf8')
+  for (const n of ['instalador-teste.yml', 'instalador-mac.yml']) {
+    const s = wf(n)
+    const i = s.indexOf('Liberar para todos na hora')
+    assert.ok(i > s.indexOf('Enviar para a pasta privada do Supabase'), `${n}: liberar depois de enviar`)
+    const passo = s.slice(i, s.indexOf('- name:', i + 10) === -1 ? undefined : s.indexOf('- name:', i + 10))
+    assert.match(passo, /pull_request/)
+    assert.match(passo, /AGORA: '1'/)
+    assert.match(passo, /promover-versao\.cjs/)
+  }
+  assert.match(wf('liberar-versao.yml'), /HORAS: '0'/)
+})

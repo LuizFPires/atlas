@@ -207,6 +207,16 @@ jobs:
           echo "Endereco direto, sem credencial: HTTP $direto"
           if [ "$direto" = "200" ]; then echo "::error::A pasta do instalador esta PUBLICA no Supabase."; exit 1; fi
 
+      # Luiz, 18/12/2026 11h48: sem canal de teste por enquanto. Atualizou, todo mundo recebe na hora (quem usa hoje é testador).
+      - name: Liberar para todos na hora
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          HORAS: '0'
+          AGORA: '1'
+        run: node scripts/promover-versao.cjs
+
       - name: Guardar o instalador
         if: always()
         uses: actions/upload-artifact@v4
