@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Prototipo } from './Prototipo'
 import { ESTILOS_EXEMPLO } from './ponte-estilo'
+import { criarArquivosFixture } from './ponte-arquivos'
 import { caminhoDaVersao, criarPrototipoFixture, montarSrcDoc, MAX_HTML, prototipoIndisponivel, type PontePrototipo, type PrototipoFixture } from './ponte-prototipo'
 const abrirPedido = async (u: { click: (e: Element) => Promise<void> }) => { if (!screen.queryByLabelText('Pedir ajuste')) await u.click((await screen.findAllByRole('button', { name: /^Pedir mudança/ })).at(-1)!) }
 
@@ -667,7 +668,6 @@ test('desenho em segundo plano: deixa claro que a ideia já foi contada e não m
 
 // Luiz (29/11/2026): o clipe fica discreto, e a explicação aparece ao passar o mouse (tooltip), sem texto a mais na tela.
 test('pedidos: só o microfone no canto; a gaveta tem o campo, o clipe com tooltip e o histórico do mais novo para o mais antigo', async () => {
-  const { criarArquivosFixture } = await import('./ponte-arquivos')
   const p = criarPrototipoFixture()
   await p.desenhar(obra.pasta, obra.nome, ESTILOS_EXEMPLO[0], 'x')
   const user = userEvent.setup()
@@ -866,5 +866,54 @@ describe('comentários da equipe', () => {
     await screen.findByText(/atlas-ia\.app\.br\/p\//, undefined, { timeout: 4000 }).catch(() => null)
     expect(link).toHaveBeenCalled()
     expect(link.mock.calls[0][2]).toBe('agenda-da-barbearia-do-ze')
+  })
+})
+
+// Grupo D3 (Luiz, 17/12/2026): "Sua marca" no protótipo. Só a logo entra na hora (sem gastar); a identidade inteira vira pedido.
+describe('Sua marca', () => {
+  async function abrirMarca(temLogo = false) {
+    const base = criarPrototipoFixture()
+    const usarLogo = vi.fn(async (pasta: string) => base.estado(pasta))
+    const ajustar = vi.spyOn(base, 'ajustar')
+    const p: PontePrototipo = { ...base, ajustar, marca: async () => ({ temLogo }), usarLogo }
+    const arquivos = criarArquivosFixture()
+    const user = userEvent.setup()
+    render(<TemaProvider><Prototipo vistaInicial="navegar" obra={obra} estilo={ESTILOS_EXEMPLO[0]} prototipo={p} arquivos={arquivos} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+    await user.type(await screen.findByRole('textbox', { name: /Conte tudo o que você imagina/ }), 'Quero a agenda do dia.')
+    await user.click(screen.getByRole('button', { name: 'Desenhar as telas' }))
+    await screen.findByText(/Versão 1/)
+    return { user, usarLogo, ajustar, arquivos }
+  }
+  test('sem logo: o aviso chama para colocar; "Só a logomarca" guarda o arquivo e entra na hora, sem pedir ao Claude', async () => {
+    const { user, usarLogo, ajustar, arquivos } = await abrirMarca()
+    expect(await screen.findByText('Seu sistema ainda está sem a sua logomarca.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Colocar agora' }))
+    const painel = screen.getByRole('dialog', { name: 'Sua marca no sistema' })
+    const antes = ajustar.mock.calls.length
+    arquivos.fila.push({ nome: 'logo-zoe.png', tamanho: 80_000 })
+    await user.click(within(painel).getByRole('button', { name: 'Escolher o arquivo da logo' }))
+    expect(usarLogo).toHaveBeenCalledWith('agenda-da-barbearia-do-ze', 'logo-zoe.png')
+    expect(ajustar.mock.calls.length).toBe(antes)
+    expect(await screen.findByText(/A logo entrou em todas as telas/)).toBeInTheDocument()
+    expect(screen.queryByText('Seu sistema ainda está sem a sua logomarca.')).toBeNull()
+  })
+  test('identidade inteira: as cores escolhidas viram um pedido de mudança para todas as telas', async () => {
+    const { user, ajustar } = await abrirMarca(true)
+    expect(screen.queryByText('Seu sistema ainda está sem a sua logomarca.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Sua marca' }))
+    const painel = screen.getByRole('dialog', { name: 'Sua marca no sistema' })
+    await user.click(within(painel).getByRole('button', { name: 'Escolher as cores' }))
+    await user.click(within(painel).getByRole('button', { name: 'Aplicar as cores em todas as telas' }))
+    const pedido = ajustar.mock.calls.at(-1)![1]
+    expect(pedido).toMatch(/identidade visual/i)
+    expect(pedido).toMatch(/#[0-9a-f]{6}/i)
+    expect(screen.queryByRole('dialog', { name: 'Sua marca no sistema' })).toBeNull()
+  })
+  test('identidade inteira: o manual da marca vai para a obra e vira pedido citando o arquivo', async () => {
+    const { user, ajustar, arquivos } = await abrirMarca(true)
+    await user.click(screen.getByRole('button', { name: 'Sua marca' }))
+    arquivos.fila.push({ nome: 'manual-zoe.pdf', tamanho: 900_000 })
+    await user.click(within(screen.getByRole('dialog', { name: 'Sua marca no sistema' })).getByRole('button', { name: 'Mandar o manual da marca' }))
+    expect(ajustar.mock.calls.at(-1)![1]).toContain('estilo/identidade/manual-zoe.pdf')
   })
 })

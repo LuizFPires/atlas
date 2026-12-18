@@ -433,13 +433,50 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     const alvo = versaoAtual?.telas.find((t) => t.nome === c.tela)
     void mandar({ completo: `Comentário de ${c.nome}, da equipe, pelo link do protótipo${c.tela ? ` (sobre a tela ${c.tela})` : ''}: ${c.texto}`, mostrar: `${c.nome} (equipe): ${c.texto}`, tela: alvo?.id ?? null })
   }
+  const [temLogo, setTemLogo] = useState<boolean | null>(null)
   // Regras e aprovação: carregadas de novo a cada versão (a tela que mudou volta a pedir aprovação).
   useEffect(() => {
     if (!versaoAtual) return
     prototipo.regras?.(obra.pasta).then(setRegras, () => {})
     prototipo.aprovacao?.(obra.pasta).then(setAprovacao, () => {})
+    prototipo.marca?.(obra.pasta).then((m) => setTemLogo(m.temLogo), () => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a cada versão nova
   }, [versaoAtual?.numero])
+  // "Sua marca" (grupo D3, Luiz 17/12/2026): só a logo entra na hora, sem gastar; a identidade inteira vira um pedido de mudança.
+  const [marcaAberta, setMarcaAberta] = useState(false)
+  const [cores, setCores] = useState<{ aberto: boolean; principal: string; destaque: string }>({ aberto: false, principal: estilo?.topo ?? '#2B4C7E', destaque: estilo?.destaque ?? '#C48A2C' })
+  const [marcaRecado, setMarcaRecado] = useState('')
+  const [logoNova, setLogoNova] = useState(false)
+  const podeMarca = !!(prototipo.usarLogo && arquivos)
+  const recadoMarca = (x: unknown) => {
+    const m = x instanceof Error ? x.message : ''
+    if (m === 'tipo-nao-aceito' || m === 'logo-invalida') return 'Esse arquivo não serve aqui. A logo pode ser PNG, JPG ou WebP, de até 2 MB; o manual também pode ser PDF.'
+    if (m === 'grande-demais') return 'Esse arquivo é grande demais. Tente um menor, de até 20 MB.'
+    return textoDaTrava(x, 'Não consegui pegar esse arquivo. Tente de novo.')
+  }
+  const colocarLogo = async () => {
+    if (!arquivos || !prototipo.usarLogo) return
+    setMarcaRecado('')
+    try {
+      const a = await arquivos.escolher('imagem')
+      if (!a) return
+      const g = await arquivos.guardar(obra.pasta, 'estilo/identidade', a.token)
+      const e = await prototipo.usarLogo(obra.pasta, g.nome)
+      setEstado(e); setTemLogo(true); setMarcaAberta(false)
+      setLogoNova(true); setTimeout(() => setLogoNova(false), 6000)
+    } catch (x) { setMarcaRecado(recadoMarca(x)) }
+  }
+  const pedirIdentidade = (completo: string, mostrar: string) => { setMarcaAberta(false); setCores((c) => ({ ...c, aberto: false })); void mandar({ completo, mostrar, tela: null }) }
+  const mandarArquivoDaMarca = async (tipo: 'manual' | 'imagem', oque: string) => {
+    if (!arquivos) return
+    setMarcaRecado('')
+    try {
+      const a = await arquivos.escolher(tipo)
+      if (!a) return
+      const g = await arquivos.guardar(obra.pasta, 'estilo/identidade', a.token)
+      pedirIdentidade(`Aplique a identidade visual da marca do cliente em todas as telas, a partir do arquivo estilo/identidade/${g.nome} (${oque}). Use as cores, as letras e a logo dele e mantenha tudo o que já foi pedido.`, `Aplicar a identidade visual (${oque})`)
+    } catch (x) { setMarcaRecado(recadoMarca(x)) }
+  }
   const criar = (itens: ItemConferencia[]) => {
     setFalta((f) => (f ? { faltam: f.faltam.filter((x) => !itens.includes(x)), estados: f.estados.filter((x) => !itens.includes(x)) } : f))
     void mandar({ completo: itens.map((x) => x.pedido).join('\n'), mostrar: itens.length === 1 ? itens[0].titulo : `Criar ${itens.length}: ${itens.map((x) => x.titulo).join(', ')}`, tela: null })
@@ -544,8 +581,49 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           {estado.versoes.length > 1 && <Botao variante="secundario" disabled={ocupado} onClick={() => setVerVersoes(true)}><Icone nome="relogio" tamanho={16} /> Versões · {estado.versoes.length}</Botao>}
           {versao && <Botao variante="secundario" onClick={() => setPlayEm(marcada ?? versao.telas[0].id)}><Icone nome="play" tamanho={16} /> Testar</Botao>}
           {versao && prototipo.linkCelular && <Botao variante="secundario" onClick={() => setCelular(true)}><Icone nome="qrcode" tamanho={16} /> Ver no celular</Botao>}
+          {versao && podeMarca && <Botao variante="secundario" onClick={() => setMarcaAberta(true)}><Icone nome="paleta" tamanho={16} /> Sua marca</Botao>}
         </div>
       </header>
+      {logoNova && <p className="at-proto__logo-nova" role="status"><Icone nome="check" tamanho={16} /> A logo entrou em todas as telas.</p>}
+      {versao && podeMarca && temLogo === false && !marcaAberta && (
+        <div className="at-proto__sem-logo" role="status">
+          <Icone nome="paleta" tamanho={16} /><span>Seu sistema ainda está sem a sua logomarca.</span>
+          <button type="button" onClick={() => setMarcaAberta(true)}>Colocar agora</button>
+        </div>
+      )}
+      {marcaAberta && (
+        <div className="at-proto__marca-fundo" onClick={() => setMarcaAberta(false)}>
+          <section className="at-proto__marca" role="dialog" aria-modal="true" aria-label="Sua marca no sistema" onClick={(e) => e.stopPropagation()}>
+            <div className="at-proto__marca-cab"><span>SUA MARCA NO SISTEMA · ESCOLHA UM JEITO</span><button type="button" aria-label="Fechar" onClick={() => setMarcaAberta(false)}><Icone nome="x" tamanho={16} /></button></div>
+            <div className="at-proto__marca-jeitos">
+              <div className="at-proto__marca-jeito">
+                <span className="at-proto__marca-selo">NA HORA · SEM GASTAR</span>
+                <b>Só a logomarca</b>
+                <p>Entra no topo de todas as telas na hora. Nada é refeito.</p>
+                <button type="button" className="at-proto__marca-prim" onClick={() => void colocarLogo()}><Icone nome="imagem" tamanho={16} /> Escolher o arquivo da logo</button>
+                <small>PNG, JPG ou WebP</small>
+              </div>
+              <div className="at-proto__marca-jeito">
+                <span className="at-proto__marca-selo at-proto__marca-selo--sec">CERCA DE 20 MIN</span>
+                <b>A identidade visual inteira</b>
+                <p>{`Cores, letras e logo. O Atlas redesenha as ${versao?.telas.length ?? 0} telas e mantém tudo o que você já pediu.`}</p>
+                <button type="button" className="at-proto__marca-sec" onClick={() => void mandarArquivoDaMarca('manual', 'manual da marca')}><Icone nome="livro" tamanho={16} /> Mandar o manual da marca</button>
+                <button type="button" className="at-proto__marca-sec" onClick={() => void mandarArquivoDaMarca('imagem', 'print do site ou do Instagram')}><Icone nome="camera" tamanho={16} /> Print do seu site ou Instagram</button>
+                <button type="button" className="at-proto__marca-sec" aria-expanded={cores.aberto} onClick={() => setCores((c) => ({ ...c, aberto: !c.aberto }))}><Icone nome="paleta" tamanho={16} /> Escolher as cores</button>
+                {cores.aberto && (
+                  <div className="at-proto__marca-cores">
+                    <label>Cor principal <input type="color" value={cores.principal} onChange={(e) => setCores((c) => ({ ...c, principal: e.target.value }))} /></label>
+                    <label>Cor de destaque <input type="color" value={cores.destaque} onChange={(e) => setCores((c) => ({ ...c, destaque: e.target.value }))} /></label>
+                    <button type="button" className="at-proto__marca-prim" onClick={() => pedirIdentidade(`Aplique a identidade visual do cliente em todas as telas: cor principal ${cores.principal} e cor de destaque ${cores.destaque}. Ajuste fundos, botões e textos para combinar e mantenha tudo o que já foi pedido.`, `Aplicar as cores ${cores.principal} e ${cores.destaque}`)}>Aplicar as cores em todas as telas</button>
+                  </div>
+                )}
+                <small>Vira um pedido na lista "Seus pedidos". A versão de antes fica guardada: dá para voltar.</small>
+              </div>
+            </div>
+            {marcaRecado && <p className="at-nova__erro" role="alert">{marcaRecado}</p>}
+          </section>
+        </div>
+      )}
       {versao && !gaveta && (() => {
         // Modo Aprovar (17/12/2026): faltando telas, seguir aprova as que faltam (o dono já viu e quer seguir).
         const faltam = aprovacao ? Math.max(0, aprovacao.total - aprovacao.aprovadas.length) : 0

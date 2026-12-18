@@ -114,6 +114,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'nao-esta-para-conferir': { houve: 'Essa mudança não está mais esperando você conferir (já foi para o ar ou foi descartada).', fazer: 'Peça uma mudança nova contando o que você quer.' },
   'pedido-inexistente': { houve: 'O Atlas não achou essa mudança na lista.', fazer: 'Abra a lista de pedidos de novo e escolha a mudança outra vez.' },
   'politica-bloqueado': { houve: 'Este pedido foi parado pela regra de uso do Atlas.', fazer: 'Leia o aviso na tela da obra; se achar que foi engano, conte por lá.' },
+  'logo-invalida': { houve: 'Esse arquivo não serve como logo: as telas só mostram imagem PNG, JPG ou WebP, de até 2 MB.', fazer: 'Escolha a logo nesse formato; se você só tem PDF, mande pelo "Mandar o manual da marca".' },
   'pedido-vazio': { houve: 'O pedido chegou vazio.', fazer: 'Conte o que você quer mudar e mande de novo.' },
   'texto-vazio': { houve: 'Não chegou nenhum texto.', fazer: 'Escreva ou fale o que você quer e mande de novo.' },
   'ocupado': { houve: 'O Atlas ainda está trabalhando no pedido anterior desta obra.', fazer: 'Espere terminar; a tela atualiza sozinha.' },

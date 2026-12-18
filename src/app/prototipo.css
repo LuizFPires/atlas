@@ -584,3 +584,26 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play__n--celular, .at-play__n--computador { position: relative; }
 .at-play__n--celular::after, .at-play__n--computador::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #C6F135; }
 .at-play__n--computador::after { background: #6EA8FF; }
+
+/* Grupo D3 (17/12/2026): "Sua marca" no protótipo. */
+.at-proto__sem-logo { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--lime); background: var(--card); font-size: 14px; }
+.at-proto__sem-logo span { flex: 1; }
+.at-proto__sem-logo button { padding: 6px 14px; border-radius: 99px; border: 0; background: var(--lime); color: var(--on-lime); font: 600 13px var(--font-text); cursor: pointer; }
+.at-proto__logo-nova { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--lime); font-weight: 600; }
+.at-proto__marca-fundo { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, 0.55); }
+.at-proto__marca { width: min(820px, 100%); max-height: 90vh; overflow: auto; padding: 20px; border-radius: 20px; border: 1px solid var(--card-b); background: #141619; color: #EDEFEA; }
+.at-proto__marca-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font: 500 11px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.14em; color: #B4BBB2; }
+.at-proto__marca-cab button { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; border: 1px solid #2C3036; background: none; color: #EDEFEA; cursor: pointer; }
+.at-proto__marca-jeitos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.at-proto__marca-jeito { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid #2C3036; background: #1B1E22; }
+.at-proto__marca-jeito b { font-size: 18px; }
+.at-proto__marca-jeito p { margin: 0; color: #B4BBB2; font-size: 14px; line-height: 1.45; }
+.at-proto__marca-jeito small { color: #8E968C; font-size: 12px; }
+.at-proto__marca-selo { align-self: flex-start; padding: 3px 8px; border-radius: 99px; background: rgba(198, 241, 53, 0.12); color: #C6F135; font: 600 10px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.12em; }
+.at-proto__marca-selo--sec { background: rgba(110, 168, 255, 0.12); color: #6EA8FF; }
+.at-proto__marca-prim, .at-proto__marca-sec { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 12px; font: 600 14px var(--font-text); cursor: pointer; }
+.at-proto__marca-prim { border: 0; background: #C6F135; color: #141619; }
+.at-proto__marca-sec { border: 1px solid #2C3036; background: #141619; color: #EDEFEA; }
+.at-proto__marca-cores { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.at-proto__marca-cores label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.at-proto__marca-cores input[type="color"] { width: 40px; height: 32px; border: 1px solid #2C3036; border-radius: 8px; background: none; padding: 2px; }

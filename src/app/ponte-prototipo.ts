@@ -95,6 +95,9 @@ export interface PontePrototipo {
   escolherVersao?(pasta: string, telaId: string, html: string, titulo: string): Promise<EstadoProto>
   /** Link provisório (7 dias) para abrir o protótipo navegável no celular. `documento` = montarNavegavel(...). */
   linkCelular?(nome: string, documento: string, obra?: string): Promise<{ url: string; expira_em: string }>
+  /** "Sua marca" (grupo D3, 17/12/2026): o sistema já tem logo? E a logo escolhida (arquivo já em estilo/identidade), na hora. */
+  marca?(pasta: string): Promise<{ temLogo: boolean }>
+  usarLogo?(pasta: string, arquivo: string): Promise<EstadoProto>
   /** Comentários da equipe que chegaram pelo link (grupo A2, 17/12/2026). Busca os novos e devolve os que ainda não viraram pedido. */
   comentariosEquipe?(pasta: string): Promise<ComentarioEquipe[]>
   /** "Virar pedido" ou "Agora não": tira o comentário da lista (não volta). */
