@@ -14,25 +14,27 @@ const clicar = (n: string | RegExp) => userEvent.click(screen.getByRole('button'
 // Luiz (12/12/2026): o primeiro contato com o Atlas tinha botões e etapas demais ("gera mais dúvida do que direcionamento").
 // A tela virou uma pergunta só, com o microfone grande pulsando; o resto ficou atrás de três links discretos.
 describe('obra nova: uma pergunta só', () => {
-  test('a tela é a pergunta, o microfone grande pulsando e "Prefiro escrever"; nada de cartões, prédio ou 5 etapas', () => {
+  // Luiz (17/12/2026, grupo C; 18/12 05h19 esta primeira tela tinha ficado de fora): falar e escrever lado a lado, do mesmo tamanho.
+  test('a tela é a pergunta com os dois jeitos lado a lado (falar e escrever); nada de cartões, prédio ou 5 etapas', () => {
     montar()
     expect(screen.getByRole('heading', { level: 1, name: 'O que você quer construir, Zé?' })).toBeInTheDocument()
     const mic = screen.getByRole('button', { name: 'Começar a falar' })
     expect(mic.className).toContain('at-obras__mic--pulsa')
     // Luiz (12/12/2026, 14h19): microfone um pouco menor, para a tela respirar.
     expect(mic.querySelector('svg')?.getAttribute('width')).toBe('48')
-    expect(screen.getByText('Toque no microfone e conte a sua ideia')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Prefiro escrever' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Conte falando' })).getByRole('button', { name: 'Começar a falar' })).toBe(mic)
+    expect(within(screen.getByRole('group', { name: 'Conte escrevendo' })).getByRole('button', { name: 'Começar a escrever' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Prefiro escrever' })).toBeNull()
     expect(screen.queryByText('NUMA CASA')).toBeNull()
     expect(screen.queryByRole('img', { name: /prédio subindo/ })).toBeNull()
     for (const antigo of ['Começar do zero →', 'Já tenho um protótipo', 'Já tenho um sistema', 'Abrir a pasta']) expect(screen.queryByRole('button', { name: antigo })).toBeNull()
   })
 
-  test('tocar no microfone já começa a ouvir a ideia; "Prefiro escrever" abre a ideia para escrever', async () => {
+  test('tocar no microfone já começa a ouvir a ideia; "Conte escrevendo" abre a ideia para escrever', async () => {
     const { onComecar } = montar()
     await clicar('Começar a falar')
     expect(onComecar).toHaveBeenLastCalledWith('falar')
-    await clicar('Prefiro escrever')
+    await clicar('Começar a escrever')
     expect(onComecar).toHaveBeenLastCalledWith('escrever')
   })
 
@@ -46,7 +48,7 @@ describe('obra nova: uma pergunta só', () => {
     expect(within(roteiro).getByText('O que dá trabalho hoje? O que você quer que fique fácil?')).toBeInTheDocument()
     expect(screen.getByText('ROTEIRO · 7 PERGUNTAS')).toBeInTheDocument()
     // Luiz (12/12/2026, 14h19): o texto aponta para o roteiro ("aqui do lado esquerdo") e esse trecho vai em verde limão.
-    const instrucao = screen.getByText(/mostra o que contar\. Leia antes, pense no que vai falar e tente responder todas as perguntas\. Quando estiver pronto, toque no microfone\./)
+    const instrucao = screen.getByText(/mostra o que contar\. Leia antes, pense no que vai contar e tente responder todas as perguntas\. Pode misturar os dois jeitos\./)
     const destaque = within(instrucao).getByText('O roteiro')
     expect(destaque.className).toContain('at-obras__lima')
     expect(destaque).toHaveTextContent('O roteiro aqui do lado esquerdo')

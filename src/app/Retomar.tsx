@@ -23,6 +23,8 @@ interface Props {
   esperaNuvemMs?: number
 }
 
+const daNuvem = (n: NonNullable<ObraParada['nuvem']>) => (n.etapa ? `a nuvem fez até o M${n.etapa.n} ${textoDaObra(n.etapa.nome, 60)}` : 'a nuvem seguiu a obra')
+
 /** Quanto um passo da nuvem costuma levar para devolver a obra (só para a barra andar; nunca chega a 100 sem a obra voltar). */
 const PASSO_NUVEM_MS = 5 * 60_000
 
@@ -52,25 +54,35 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
   const varias = outras.length > 0
   const etapa = obra.etapa ? `M${obra.etapa.n} ${textoDaObra(obra.etapa.nome, 60)}` : null
 
+  // Luiz, 18/12/2026: cada obra religa por conta própria. Uma que não volta agora (nuvem ou trazer do GitHub) não segura as outras;
+  // quem pôde, continua (as que esperam ficam marcadas e o vigia religa sozinho quando der).
+  const [trazendo, setTrazendo] = useState(false)
   const continuar = async () => {
     if (ligando) return
     setLigando(true)
     setFalhou('')
-    try {
-      for (const o of [obra, ...outras]) await retomar.continuar(o)
-      onContinuou(obra)
-    } catch (e) {
-      setLigando(false)
-      if (e instanceof Error && e.message === 'obra-na-nuvem') {
-        const agoraAgora = Date.now()
-        setNuvemDesde((d) => d ?? agoraAgora)
-        setAgoraMs(agoraAgora)
-        setTentativas((n) => n + 1)
-        return
+    const foram: ObraParada[] = []
+    let espera: string | null = null
+    let erro: unknown = null
+    for (const o of [obra, ...outras]) {
+      try { await retomar.continuar(o); foram.push(o) } catch (e) {
+        const c = e instanceof Error ? e.message : ''
+        if (c === 'obra-na-nuvem' || c === 'main-atrasada') espera = espera === 'main-atrasada' ? espera : c
+        else erro = erro ?? e
       }
-      setNuvemDesde(null)
-      setFalhou(textoDaTrava(e, 'Não consegui religar a obra.'))
     }
+    if (foram.length) { onContinuou(foram[0]); return }
+    setLigando(false)
+    if (espera) {
+      const agoraAgora = Date.now()
+      setTrazendo(espera === 'main-atrasada')
+      setNuvemDesde((d) => d ?? agoraAgora)
+      setAgoraMs(agoraAgora)
+      setTentativas((n) => n + 1)
+      return
+    }
+    setNuvemDesde(null)
+    setFalhou(textoDaTrava(erro, 'Não consegui religar a obra.'))
   }
   useEffect(() => { continuarRef.current = continuar })
   const pctNuvem = nuvemDesde === null ? 0 : Math.min(95, Math.max(3, Math.round(((agoraMs - nuvemDesde) / PASSO_NUVEM_MS) * 100)))
@@ -82,13 +94,15 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
         <img className="at-rt__cena" src={canteiroImagem} alt="Canteiro 3D da obra, parado onde ficou" />
         <div className="at-rt__corpo">
           <span className="at-rt__rotulo">{saudacao(agora().getHours(), nome ?? '')}</span>
-          {varias
-            ? <h1>{`Suas ${outras.length + 1} obras pararam ${quando ?? ''}`.trimEnd()}, quando o computador foi desligado.</h1>
-            : <h1>{quando ? `Sua obra parou ${quando}, quando o computador foi desligado.` : 'Sua obra ficou parada quando o computador foi desligado.'}</h1>}
+          {!varias && obra.nuvem
+            ? <h1>{`A ${textoDaObra(obra.nome, 80)} seguiu na nuvem do seu GitHub enquanto o computador estava desligado.`}</h1>
+            : varias
+              ? <h1>{`Suas ${outras.length + 1} obras pararam neste computador ${quando ?? ''}`.trimEnd()}{[obra, ...outras].some((o) => o.nuvem) ? '. Na nuvem do GitHub, o trabalho seguiu.' : ', quando o computador foi desligado.'}</h1>
+              : <h1>{quando ? `Sua obra parou ${quando}, quando o computador foi desligado.` : 'Sua obra ficou parada quando o computador foi desligado.'}</h1>}
           <div className="at-rt__info">
             {varias
-              ? <ul className="at-rt__lista">{[obra, ...outras].map((o) => <li key={o.pasta}><b>{textoDaObra(o.nome, 80)}</b><span>{Math.round(o.pct)}%</span></li>)}</ul>
-              : <span><b>{textoDaObra(obra.nome, 80)}</b> · {Math.round(obra.pct)}%{etapa ? ` · ${etapa}` : ''}</span>}
+              ? <ul className="at-rt__lista">{[obra, ...outras].map((o) => <li key={o.pasta}><b>{textoDaObra(o.nome, 80)}</b><span>{o.nuvem ? `${Math.round(o.nuvem.pct)}% · ${daNuvem(o.nuvem)}` : `${Math.round(o.pct)}%`}</span></li>)}</ul>
+              : <span><b>{textoDaObra(obra.nome, 80)}</b> · {obra.nuvem ? `${Math.round(obra.nuvem.pct)}% · ${daNuvem(obra.nuvem)}` : `${Math.round(obra.pct)}%${etapa ? ` · ${etapa}` : ''}`}</span>}
             <span className="at-rt__ok"><Icone nome="check" tamanho={14} /> {varias ? 'Nada se perdeu. Cada uma continua exatamente dali.' : 'Nada se perdeu. Ela continua exatamente dali.'}</span>
           </div>
           <Botao className="at-rt__btn" onClick={() => { void continuar() }} disabled={ligando}>
@@ -97,8 +111,10 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
           </Botao>
           {nuvemDesde !== null && !falhou && (
             <div className="at-rt__nuvem" role="status">
-              <p>A nuvem do seu GitHub está terminando um passo desta obra. Só um lugar trabalha por vez. Assim que ela terminar, a obra continua aqui sozinha. Pode deixar o Atlas aberto.</p>
-              <div className="at-rt__barra" role="progressbar" aria-label="Esperando a nuvem terminar o passo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctNuvem}><i style={{ width: `${pctNuvem}%` }} /></div>
+              {trazendo
+                ? <p>A nuvem do seu GitHub já fez parte da obra, mas o Atlas não conseguiu trazer isso para este computador. Feche programas que estejam com a pasta da obra aberta (editor de código, Explorador de Arquivos ou terminal). O Atlas tenta de novo sozinho; se não andar em 10 minutos, abra a obra e toque em Chamar o Claude.</p>
+                : <p>A nuvem do seu GitHub está terminando um passo desta obra. Só um lugar trabalha por vez. Assim que ela terminar, a obra continua aqui sozinha. Pode deixar o Atlas aberto.</p>}
+              {!trazendo && <div className="at-rt__barra" role="progressbar" aria-label="Esperando a nuvem terminar o passo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctNuvem}><i style={{ width: `${pctNuvem}%` }} /></div>}
             </div>
           )}
           {falhou && <p className="at-rt__nota" role="status">{falhou}</p>}

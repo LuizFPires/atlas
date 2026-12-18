@@ -115,3 +115,30 @@ test('duas obras paradas: o aviso diz quantas, lista as duas e "Continuar todas"
   await waitFor(() => expect(base.chamadas).toEqual(expect.arrayContaining([`continuar:${parada.pasta}`, `continuar:${outra.pasta}`])))
   expect(await screen.findByRole('heading', { level: 1, name: parada.nome })).toBeInTheDocument()
 })
+
+// Luiz, 18/12/2026 05h18: a ZOE CLINIC travou ao trazer o que a nuvem fez e o "Continuar todas" nunca chegava à Carta Viva.
+test('Continuar todas: uma obra que não volta agora não segura as outras; quem pôde, continua', async () => {
+  const outra = { nome: 'Carta Viva', pasta: 'carta-viva', pct: 27, etapa: null, paradaEm: parada.paradaEm }
+  const continuadas: string[] = []
+  const onContinuou = vi.fn()
+  const retomar: PonteRetomar = { obraEmAndamento: async () => parada, continuar: async (o) => { if (o.pasta === parada.pasta) throw new Error('main-atrasada'); continuadas.push(o.pasta) } }
+  render(<TemaProvider><Retomar obra={parada} outras={[outra]} retomar={retomar} onContinuou={onContinuou} onAgoraNao={() => {}} esperaNuvemMs={60_000} /></TemaProvider>)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar todas' }))
+  await waitFor(() => expect(onContinuou).toHaveBeenCalledWith(outra))
+  expect(continuadas).toEqual(['carta-viva'])
+})
+
+test('obra que não conseguiu trazer o que a nuvem fez: diz isso (não "a nuvem está terminando") e o que fazer', async () => {
+  const retomar: PonteRetomar = { obraEmAndamento: async () => parada, continuar: async () => { throw new Error('main-atrasada') } }
+  render(<TemaProvider><Retomar obra={parada} retomar={retomar} onContinuou={() => {}} onAgoraNao={() => {}} esperaNuvemMs={60_000} /></TemaProvider>)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar obra' }))
+  expect(await screen.findByText(/não conseguiu trazer isso para este computador/)).toBeInTheDocument()
+  expect(screen.queryByText(/está terminando um passo/)).toBeNull()
+})
+
+test('a nuvem andou sem o computador: o aviso diz que ela seguiu e mostra até onde chegou', () => {
+  const zoe = { ...parada, nome: 'ZOE CLINIC', pct: 0, nuvem: { pct: 72, etapa: { n: 8, nome: 'Financeiro da clínica' } } }
+  render(<TemaProvider><Retomar obra={zoe} retomar={criarRetomarFixture(zoe)} onContinuou={() => {}} onAgoraNao={() => {}} agora={() => new Date(2026, 10, 18, 8, 0)} /></TemaProvider>)
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A ZOE CLINIC seguiu na nuvem do seu GitHub enquanto o computador estava desligado.')
+  expect(screen.getByText(/ZOE CLINIC/, { selector: 'b' }).parentElement).toHaveTextContent('72% · a nuvem fez até o M8 Financeiro da clínica')
+})

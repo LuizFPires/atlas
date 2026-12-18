@@ -18,6 +18,8 @@ export interface ObraParada {
   etapa: { n: number; nome: string } | null
   /** Quando a obra parou (ISO), ou null se não dá para saber. */
   paradaEm: string | null
+  /** Luiz, 18/12/2026: a nuvem do GitHub andou sem o computador (o PLAN da main do GitHub está à frente). DADO. */
+  nuvem?: { pct: number; etapa: { n: number; nome: string } | null }
 }
 
 export interface PonteRetomar {

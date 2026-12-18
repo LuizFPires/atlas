@@ -105,6 +105,8 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
       guardada.set(pasta, { ...r, em: agora().getTime() })
       return r
     },
+    /** Luiz, 18/12/2026: o que a última conversa disse (null sem conversa). A construção usa para avisar main-atrasada. */
+    situacao(pasta) { const g = guardada.get(pasta); return g ? { ...g } : null },
     async bater(pastas, parar) {
       for (const pasta of pastas) {
         if (!ativa(pasta)) continue

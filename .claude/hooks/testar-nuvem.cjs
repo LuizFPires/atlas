@@ -72,7 +72,7 @@ var require_seguro_puro = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		"github.com",
 		"vercel.com"
 	]);
-	const HOSTS_PAGAMENTO = Object.freeze(["checkout.stripe.com"]);
+	const HOSTS_PAGAMENTO = Object.freeze(["checkout.stripe.com", "www.asaas.com"]);
 	/** Valida (https, sem usuário/senha, sem porta, host na allowlist). Devolve a URL normalizada ou lança. */
 	function urlOficial(url, hosts = HOSTS_OFICIAIS) {
 		let u;
@@ -1621,6 +1621,17 @@ var require_seguro = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	* como flag); texto do cliente só entra por `entrada` (stdin). Sem shell (nunca), com timeout e saída limitada.
 	* `cwd` (pasta da obra) deve vir de caminhoSeguro. Executável: resolverClaude (ou `resolvido` injetado em teste).
 	*/
+	const RODANDO = /* @__PURE__ */ new Set();
+	const dentroDe = (dir, cwd) => {
+		const r = path.relative(path.resolve(dir), path.resolve(String(cwd || "")));
+		return r === "" || !!r && !r.startsWith("..") && !path.isAbsolute(r);
+	};
+	/** Para o Claude que roda dentro de `dir`; quem esperava recebe "obra-excluida". Espera os programas fecharem. Devolve quantos parou. */
+	async function pararClaudeEm(dir) {
+		const alvos = [...RODANDO].filter((x) => dentroDe(dir, x.cwd));
+		await Promise.all(alvos.map((x) => x.parar()));
+		return alvos.length;
+	}
 	function executarClaude(args, { cwd, entrada, timeoutMs = 3e4, maxSaida = 1e6, env = process.env, resolvido, pronto } = {}) {
 		if (!Array.isArray(args) || args.some((a) => typeof a !== "string" || /[\r\n\0]/.test(a))) return Promise.reject(/* @__PURE__ */ new Error("args-invalidos"));
 		const r = resolvido || resolverClaude(env);
@@ -1647,6 +1658,27 @@ var require_seguro = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			let out = "";
 			let err = "";
 			let fim = false;
+			let fechou;
+			const fechado = new Promise((r) => {
+				fechou = r;
+			});
+			const vivo = {
+				cwd,
+				parar: async () => {
+					require_plataforma().pararArvore(filho);
+					encerrar(reject, /* @__PURE__ */ new Error("obra-excluida"));
+					await Promise.race([fechado, new Promise((r) => setTimeout(r, 5e3))]);
+				}
+			};
+			RODANDO.add(vivo);
+			filho.on("close", () => {
+				RODANDO.delete(vivo);
+				fechou();
+			});
+			filho.on("error", () => {
+				RODANDO.delete(vivo);
+				fechou();
+			});
 			const t = setTimeout(() => {
 				require_plataforma().pararArvore(filho);
 				encerrar(reject, /* @__PURE__ */ new Error("claude-timeout"));
@@ -1881,6 +1913,7 @@ var require_seguro = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		urlOficial,
 		abrirExterno,
 		executarClaude,
+		pararClaudeEm,
 		executarClaudeNoTerminal,
 		iniciarClaudeEmFluxo,
 		resolverClaude,
@@ -6803,6 +6836,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			"- O que o cliente contou, com as palavras dele: prototipo/relato.md (leia inteiro antes de cada etapa).",
 			"- O projeto da obra (o que o sistema guarda, quem pode ver e mudar, as regras numeradas): projeto.md. A linha escreve sozinha antes da primeira etapa; use os nomes dele.",
 			"- As telas aprovadas: telas.md.",
+			"- As regras que o cliente anotou em cada tela do protótipo: prototipo/regras-das-telas.md, se existir. O sistema obedece a cada uma.",
 			"- O visual (cores, letras, cantos): design-system.md.",
 			"- O nome e a marca: marca/marca.md, se existir.",
 			"- Obra que nasceu de uma planilha: planilha/raio-x.md, se existir.",
@@ -6909,6 +6943,8 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		if (RE_NADA_A_FAZER.test(t) && !RE_PEDE_PESSOA.test(t) && !RE_ACAO_DA_PESSOA.test(t)) return OPCOES_FECHAR.map((o) => ({ ...o }));
 		return RE_PERGUNTA.test(t) ? OPCOES_PADRAO.map((o) => ({ ...o })) : [];
 	}
+	const RE_SEGUE = /\bO Atlas segue (?:com|para) o pr[oó]ximo|\bsig[oa] (?:com|para) o pr[oó]ximo milestone|\bsegu(?:e|imos|indo) (?:com|para) o pr[oó]ximo milestone/i;
+	const RE_TRAVA_DE_VERDADE = /USU[AÁ]RIO\s*:|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|depois disso|antes de seguir|n[aã]o (?:d[aá]|consigo) (?:para )?seguir/i;
 	const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i;
 	function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => /* @__PURE__ */ new Date(), dadosApp = path.join(path.dirname(raiz), ".atlas-app"), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, aoFim = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null, idioma = () => "pt", contatoDoDono = () => null, vez = null }) {
 		/** pasta -> { parar, recentes: string[], desde }. M51: mais de uma só quando o cliente escolheu "ao mesmo tempo" (fila-obras.cjs). */
@@ -7007,7 +7043,13 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					fs.mkdirSync(path.dirname(arq), { recursive: true });
 					gravarAtomico(arq, JSON.stringify({ desde: agora().toISOString() }) + "\n");
 				} catch {}
-				throw new Error("obra-na-nuvem");
+				let sit = null;
+				try {
+					sit = typeof vez.situacao === "function" ? vez.situacao(pasta) : null;
+				} catch {
+					sit = null;
+				}
+				throw new Error(sit && sit.trazendo ? "main-atrasada" : "obra-na-nuvem");
 			}
 			try {
 				fs.unlinkSync(caminhoSeguro(raiz, pasta, ".atlas", "esperando-vez.json"));
@@ -7177,6 +7219,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				}
 				const linhasOpcao = reg.fala ? reg.fala.split(/\r?\n/).filter((x) => /^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)) : [];
 				const travaDoAtlas = linhasOpcao.length ? RE_TRAVA_DO_ATLAS.test(linhasOpcao.join("\n")) : RE_TRAVA_DO_ATLAS.test(reg.fala || "");
+				let soParaDepois = false;
 				if ((motivo === "sem-avanco" || motivo === "concluiu") && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || RE_OK_PUBLICAR.test(reg.fala) || RE_NADA_A_FAZER.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
 					let pctAgora = 0;
 					try {
@@ -7185,7 +7228,9 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					} catch {
 						pctAgora = 0;
 					}
-					if (pctAgora < 100) motivo = "precisa-voce";
+					soParaDepois = motivo === "concluiu" && RE_SEGUE.test(reg.fala) && !RE_TRAVA_DE_VERDADE.test(reg.fala) && !RE_PERGUNTA.test(reg.fala) && !RE_OK_PUBLICAR.test(reg.fala) && !RE_NADA_A_FAZER.test(reg.fala) && !linhasOpcao.length;
+					if (soParaDepois) anotar(pasta, "pedido", `Para quando puder (a obra seguiu): ${String(reg.fala).replace(/\s+/g, " ").slice(0, 900)}`);
+					else if (pctAgora < 100) motivo = "precisa-voce";
 				}
 				const ultimas = reg.recentes.slice(-6).map((x) => String(x).slice(0, 200));
 				anotarFim(pasta, motivo, {
@@ -7214,7 +7259,8 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						ultimas,
 						...reg.fala ? { fala: reg.fala } : {}
 					} : {},
-					...motivo === "precisa-voce" && opcoesDaFala(reg.fala).length ? { opcoes: opcoesDaFala(reg.fala) } : {}
+					...motivo === "precisa-voce" && opcoesDaFala(reg.fala).length ? { opcoes: opcoesDaFala(reg.fala) } : {},
+					...soParaDepois ? { paraDepois: String(reg.fala).slice(0, 2e3) } : {}
 				});
 				try {
 					aoFim(pasta, motivo);
@@ -7616,7 +7662,7 @@ var require_projeto_comum = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 		}
 		return {
 			claudePronto,
-			async perguntar(pasta, pedido, { timeoutMs = 3e5, maxSaida = 4e6, permitirGit = false, addDirs = [], tipo = "pedido" } = {}) {
+			async perguntar(pasta, pedido, { timeoutMs = 3e5, maxSaida = 4e6, permitirGit = false, addDirs = [], tipo = "pedido", modelo: modeloDoPedido = null, ferramentas = true } = {}) {
 				let cwd;
 				if (pasta === null) {
 					cwd = path.join(dadosApp, "claude-vazio");
@@ -7633,12 +7679,13 @@ var require_projeto_comum = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 					lingua = "pt";
 				}
 				pedido = pedidoNoIdioma(lingua, pedido);
+				const leitor = pasta !== null && ferramentas !== false;
 				const negadas = [
-					...pasta === null ? [
+					...leitor ? [] : [
 						"Read",
 						"Glob",
 						"Grep"
-					] : [],
+					],
 					"Edit",
 					"Write",
 					"Bash",
@@ -7652,11 +7699,11 @@ var require_projeto_comum = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 					"-p",
 					"--output-format",
 					"json",
-					...modelo(),
+					...typeof modeloDoPedido === "string" && /^[\w.-]{1,60}$/.test(modeloDoPedido) ? ["--model", modeloDoPedido] : modelo(),
 					...ARGS_SEM_CONFIG_DE_PROJETO,
-					...argsEnxutos(recursos, pasta === null ? "" : "Read,Glob,Grep"),
-					...pasta === null ? [] : ["--allowedTools", "Read,Glob,Grep"],
-					...pasta === null ? [] : addDirs.flatMap((d) => ["--add-dir", d]),
+					...argsEnxutos(recursos, leitor ? "Read,Glob,Grep" : ""),
+					...leitor ? ["--allowedTools", "Read,Glob,Grep"] : [],
+					...leitor ? addDirs.flatMap((d) => ["--add-dir", d]) : [],
 					"--disallowedTools",
 					negadas.join(",")
 				];
@@ -7672,6 +7719,7 @@ var require_projeto_comum = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 							...envGitIsolado(dadosApp)
 						})
 					});
+					if (pasta !== null && !fs.existsSync(cwd)) throw new Error("obra-excluida");
 					let texto = r.saida;
 					let j = null;
 					try {
