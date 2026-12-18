@@ -295,6 +295,21 @@ describe('palco do protótipo', () => {
     expect(await screen.findByRole('region', { name: 'Preview do celular' })).toBeInTheDocument()
   })
 
+  // Luiz (18/12/2026 05h47): sem a cena do pintor nos primeiros segundos. Antes do mapa, já aparecem as telas com o laser passando.
+  test('antes do mapa ficar pronto, já mostra as molduras com o laser (sem a cena do pintor)', async () => {
+    const base = criarPrototipoFixture()
+    const p: PontePrototipo = {
+      ...base,
+      desenhar: () => new Promise(() => {}),
+      progresso: async () => ({ mapa: [], telas: [] }),
+    }
+    await montar(p)
+    const fila = await screen.findByRole('list', { name: 'Preparando o mapa de telas' }, { timeout: 4000 })
+    expect(within(fila).getAllByRole('listitem').length).toBeGreaterThanOrEqual(4)
+    expect(document.querySelector('.at-proto__pintor')).toBeNull()
+    expect(screen.queryByText('Misturando as cores…')).toBeNull()
+  })
+
   // Luiz (02/12/2026, protótipo do Elias): tela de computador aparecia dentro de um iPhone. Cada uma no seu aparelho, em abas.
   test('ao vivo: telas de computador em moldura de computador e celular em celular, separadas em duas abas', async () => {
     const base = criarPrototipoFixture()
