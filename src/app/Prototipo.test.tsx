@@ -981,3 +981,20 @@ describe('protótipo no jeito limpo', () => {
     expect(await screen.findByLabelText('Pedir ajuste')).toBeInTheDocument()
   })
 })
+
+// Luiz, 18/12/2026 17h32: o pedido vai com o pedaço apontado na tela marcada.
+test('apontar e falar: o pedido diz a tela e o pedaço tocado', async () => {
+  const user = userEvent.setup()
+  const prototipo = criarPrototipoFixture()
+  const ajustar = vi.spyOn(prototipo, 'ajustar')
+  render(<TemaProvider><Prototipo obra={obra} estilo={ESTILOS_EXEMPLO[0]} prototipo={prototipo} onVoltar={() => {}} onConcluir={() => {}} localizarPedaco={() => ({ tipo: 'botão', texto: 'Confirmar', ret: { x: 0, y: 0, w: 10, h: 10 } })} /></TemaProvider>)
+  await user.type(await screen.findByRole('textbox', { name: /Conte tudo o que você imagina/ }), 'Agenda do dia e marcar horário.')
+  await user.click(screen.getByRole('button', { name: 'Desenhar as telas' }))
+  const quadro = await screen.findByRole('region', { name: 'Quadro de telas' })
+  await user.click(within(quadro).getByRole('button', { name: /^Tela 3 · / }))
+  await user.click(within(quadro).getByRole('button', { name: 'Apontar um pedaço da tela 3' }))
+  expect(screen.getAllByText(/TELA 3 · botão "Confirmar"/).length).toBeGreaterThan(0)
+  await user.type(screen.getByLabelText('Pedir ajuste'), 'deixa maior')
+  await user.click(screen.getByRole('button', { name: 'Enviar' }))
+  expect(ajustar.mock.calls.at(-1)![1]).toMatch(/^Na tela 3 \(Confirmação\), no pedaço botão "Confirmar": deixa maior/)
+})

@@ -44,3 +44,30 @@ test('aparelho mandado por quem chama: sem as abas, só as telas daquele aparelh
   expect(within(quadro).getAllByRole('button', { name: /^Tela \d+ · / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Tela 3 · Tela painel'])
   expect(within(quadro).getByRole('group', { name: 'Tamanho das telas' }).className).toMatch(/at-quadro__zoom--vidro/)
 })
+
+// Luiz, 18/12/2026 17h32 (protótipo aprovado, "apontar e falar"): com a tela marcada, um toque num pedaço dela acende a borda
+// com o nome ("ESTE CARTÃO") e o pedido vai com ele. Sem marcar, tocar na tela continua abrindo o Testar.
+import { descreverPedaco } from './QuadroDeTelas'
+
+test('descreverPedaco: dá nome ao pedaço tocado (botão, campo, cartão, item) com o texto dele', () => {
+  const d = document.createElement('div')
+  d.innerHTML = '<div class="card"><b>Votorantim</b><span>R$ 4.320</span></div><button><span>Aprovar</span></button><input placeholder="Quantidade"><ul><li>Cimento CP-II</li></ul>'
+  expect(descreverPedaco(d.querySelector('b')!)).toEqual({ tipo: 'cartão', texto: 'Votorantim R$ 4.320' })
+  expect(descreverPedaco(d.querySelector('button span')!)).toEqual({ tipo: 'botão', texto: 'Aprovar' })
+  expect(descreverPedaco(d.querySelector('input')!)).toEqual({ tipo: 'campo', texto: 'Quantidade' })
+  expect(descreverPedaco(d.querySelector('li')!)).toEqual({ tipo: 'item', texto: 'Cimento CP-II' })
+})
+
+test('apontar: na tela marcada, o toque acha o pedaço e avisa quem chamou; nas outras, abre o Testar', async () => {
+  const user = userEvent.setup()
+  const onApontar = vi.fn()
+  const onUsar = vi.fn()
+  const localizar = vi.fn(() => ({ tipo: 'cartão', texto: 'Votorantim R$ 4.320', ret: { x: 10, y: 20, w: 100, h: 40 } }))
+  render(<QuadroDeTelas telas={telas} marcada="b" onMarcar={() => {}} onUsar={onUsar} onApontar={onApontar} localizar={localizar} />)
+  await user.click(screen.getByRole('button', { name: 'Apontar um pedaço da tela 2' }))
+  expect(onApontar).toHaveBeenCalledWith('b', 'cartão "Votorantim R$ 4.320"')
+  expect(screen.getByText('ESTE CARTÃO')).toBeInTheDocument()
+  expect(onUsar).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Usar o sistema a partir da tela 1' }))
+  expect(onUsar).toHaveBeenCalledWith('a')
+})

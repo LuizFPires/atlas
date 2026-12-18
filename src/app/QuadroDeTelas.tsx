@@ -16,6 +16,46 @@ interface Props {
   onUsar: (id: string) => void
   /** Luiz, 18/12/2026: a chave celular ↔ computador mora no topo do protótipo; mandado aqui, o quadro não mostra as abas. */
   aparelho?: 'celular' | 'computador'
+  /** Luiz, 18/12/2026 (apontar e falar): com a tela marcada, o toque num pedaço dela avisa qual foi ("cartão \"Votorantim\""). */
+  onApontar?: (telaId: string, pedaco: string | null) => void
+  /** Acha o pedaço tocado (troca nos testes: o jsdom não tem elementFromPoint). */
+  localizar?: LocalizarPedaco
+}
+
+export interface PedacoAchado { tipo: string; texto: string; ret: { x: number; y: number; w: number; h: number } }
+export type LocalizarPedaco = (frame: HTMLIFrameElement | null, x: number, y: number) => PedacoAchado | null
+
+const ROTULO_TIPO = (tipo: string) => (tipo === 'cartão' ? 'ESTE CARTÃO' : tipo === 'campo' ? 'ESTE CAMPO' : tipo === 'botão' ? 'ESTE BOTÃO' : tipo === 'imagem' ? 'ESTA IMAGEM' : tipo === 'título' ? 'ESTE TÍTULO' : tipo === 'link' ? 'ESTE LINK' : tipo === 'item' ? 'ESTE ITEM' : 'ESTE PEDAÇO')
+/** O texto de um pedaço com espaço entre as partes (textContent cola "Votorantim" em "R$ 4.320"). */
+const textoDe = (e: Element) => { const partes: string[] = []; const w = e.ownerDocument.createTreeWalker(e, 4); for (let n = w.nextNode(); n; n = w.nextNode()) partes.push(n.textContent ?? ''); return partes.join(' ') }
+const curto = (t: string) => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > 40 ? `${x.slice(0, 39)}…` : x }
+
+/** Dá nome ao pedaço tocado: sobe até um botão, campo, link, item ou cartão e pega o texto dele (curto). Regra fixa, sem IA. */
+export function descreverPedaco(alvo: Element): { tipo: string; texto: string } {
+  const tag = (e: Element) => e.tagName.toLowerCase()
+  const pedaco = alvo.closest('button, [role="button"], a, input, textarea, select, label, li, tr, img, svg, h1, h2, h3, h4, h5, h6') as Element | null
+  const doCampo = (e: Element) => (e.getAttribute('aria-label') || e.getAttribute('placeholder') || (e as HTMLInputElement).value || '').trim()
+  if (pedaco) {
+    const t = tag(pedaco)
+    const tipo = t === 'button' || pedaco.getAttribute('role') === 'button' ? 'botão' : t === 'a' ? 'link' : t === 'input' || t === 'textarea' || t === 'select' ? 'campo' : t === 'li' || t === 'tr' ? 'item' : t === 'img' || t === 'svg' ? 'imagem' : t === 'label' ? 'campo' : 'título'
+    const texto = tipo === 'campo' && t !== 'label' ? doCampo(pedaco) : tipo === 'imagem' ? (pedaco.getAttribute('alt') ?? '') : textoDe(pedaco)
+    return { tipo, texto: curto(texto) }
+  }
+  // Sem nada disso: o menor bloco com classe de cartão ou com pouco texto em volta.
+  for (let e: Element | null = alvo, i = 0; e && i < 5; e = e.parentElement, i++) {
+    const cls = typeof e.className === 'string' ? e.className : ''
+    if (/(^|[\s_-])(card|cd|cartao|item|linha|tile|box)([\s_-]|$)/i.test(cls)) return { tipo: 'cartão', texto: curto(textoDe(e)) }
+  }
+  return { tipo: 'trecho', texto: curto(textoDe(alvo)) }
+}
+
+/** O jeito de verdade: a cópia da tela marcada abre sem script e com a mesma origem, só para o Atlas achar o pedaço no ponto. */
+const localizarNaTela: LocalizarPedaco = (frame, x, y) => {
+  const doc = frame?.contentDocument
+  const el = doc?.elementFromPoint?.(x, y)
+  if (!el || el === doc?.body || el === doc?.documentElement) return null
+  const r = el.closest('button, [role="button"], a, input, textarea, select, label, li, tr, img, svg, h1, h2, h3, h4, h5, h6')?.getBoundingClientRect() ?? el.getBoundingClientRect()
+  return { ...descreverPedaco(el), ret: { x: r.left, y: r.top, w: r.width, h: r.height } }
 }
 
 /** Quais telas estão perto da área visível (Luiz, 24/11/2026: o protótipo cresce além de 40 telas e "não pode travar").
@@ -50,7 +90,9 @@ function useTelasVisiveis(ids: string[]) {
 const BORDA = 14
 const RAIO = 50
 
-export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar, aparelho }: Props) {
+export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar, aparelho, onApontar, localizar = localizarNaTela }: Props) {
+  const [apontado, setApontado] = useState<{ id: string; p: PedacoAchado } | null>(null)
+  const frameMarcado = useRef<HTMLIFrameElement | null>(null)
   const [z, setZ] = useState(1) // índice em ZOOMS: começa em 40%
   const zoom = ZOOMS[z]
   // Luiz (03/12/2026): celular e computador misturados se sobrepunham no "Ver todas". Com os dois, uma aba para cada;
@@ -124,9 +166,24 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar, aparelho }: Pr
                     ? <div className="at-quadro__longe" aria-hidden="true"><span>{i + 1}</span></div>
                     : doc === null
                     ? <div className="at-proto__seguro" role="img" aria-label="Tela grande demais para mostrar">Tela grande demais para mostrar aqui.</div>
-                    : <iframe title={`Tela ${i + 1}: ${t.nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1}
+                    : <iframe title={`Tela ${i + 1}: ${t.nome}`} ref={on && onApontar ? frameMarcado : undefined}
+                        // Só a tela marcada, para apontar: sem script (a CSP também barra) e com a mesma origem, para o Atlas achar o pedaço.
+                        sandbox={on && onApontar ? 'allow-same-origin' : SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1}
                         style={{ width: w, height: h, transform: `scale(${zoom})` }} />}
-                  <button type="button" className="at-quadro__abrir" aria-label={`Usar o sistema a partir da tela ${i + 1}`} onClick={() => onUsar(t.id)} />
+                  {on && onApontar
+                    ? <button type="button" className="at-quadro__abrir at-quadro__apontar" aria-label={`Apontar um pedaço da tela ${i + 1}`} title="Toque num pedaço da tela para dizer exatamente o que mudar"
+                        onClick={(e) => {
+                          const caixa = e.currentTarget.getBoundingClientRect()
+                          const p = localizar(frameMarcado.current, (e.clientX - caixa.left) / zoom, (e.clientY - caixa.top) / zoom)
+                          setApontado(p ? { id: t.id, p } : null)
+                          onApontar(t.id, p ? `${p.tipo}${p.texto ? ` "${p.texto}"` : ''}` : null)
+                        }} />
+                    : <button type="button" className="at-quadro__abrir" aria-label={`Usar o sistema a partir da tela ${i + 1}`} onClick={() => onUsar(t.id)} />}
+                  {on && apontado && apontado.id === t.id && (
+                    <span className="at-quadro__pedaco" aria-hidden="true" style={{ left: apontado.p.ret.x * zoom - 3, top: apontado.p.ret.y * zoom - 3, width: apontado.p.ret.w * zoom + 6, height: apontado.p.ret.h * zoom + 6 }}>
+                      <b>{ROTULO_TIPO(apontado.p.tipo)}</b>
+                    </span>
+                  )}
                 </div>
               </div>
               {t.origem && <em className="at-proto__origem">VEIO DA ABA {t.origem.toLocaleUpperCase('pt-BR')}</em>}

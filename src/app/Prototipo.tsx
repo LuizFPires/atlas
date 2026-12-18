@@ -7,7 +7,7 @@ import { JanelaCelular } from './JanelaCelular'
 import { DicaDoAtlas } from './DicaDoAtlas'
 import { VersoesDaTela } from './VersoesDaTela'
 import { GavetaVersoes } from './GavetaVersoes'
-import { QuadroDeTelas } from './QuadroDeTelas'
+import { QuadroDeTelas, type LocalizarPedaco } from './QuadroDeTelas'
 import { Acao, Chave } from './BarraObra'
 import { UsarSistema } from './UsarSistema'
 import { ALTURA_CELULAR, ALTURA_COMPUTADOR, LARGURA_CELULAR, LARGURA_COMPUTADOR } from './tamanhos-tela'
@@ -38,6 +38,8 @@ interface Props {
   onCanteiro?: () => void
   /** "Testar a ideia com agentes de IA" vira um ícone do topo. */
   onTestarIdeia?: () => void
+  /** Apontar e falar: acha o pedaço tocado na tela marcada (troca nos testes). */
+  localizarPedaco?: LocalizarPedaco
 }
 
 /** Pedidos em paralelo (17/12/2026): cada pedido tem o seu estado; a pergunta curta do Atlas traz opções e o pedido de origem. */
@@ -163,7 +165,9 @@ export function ComputadorPreview({ telas, inicial, titulo, realce = false, avis
 const PAROU = 'O desenho parou no meio: sem internet ou o Claude não respondeu. Nada se perdeu: o protótipo continua sozinho quando der. Deixe o Atlas aberto.'
 
 /** F07: telas desenhadas com o Claude no estilo escolhido, com o celular ao lado. */
-export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro', pedidoInicial = '', abas, onCanteiro, onTestarIdeia }: Props) {
+export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro', pedidoInicial = '', abas, onCanteiro, onTestarIdeia, localizarPedaco }: Props) {
+  // Apontar e falar (Luiz, 18/12/2026): o pedaço tocado na tela marcada ("cartão \"Votorantim\"") vai junto do pedido.
+  const [apontado, setApontado] = useState<{ tela: string; pedaco: string } | null>(null)
   const [aparelhoQ, setAparelhoQ] = useState<'celular' | 'computador' | null>(null) // a chave celular ↔ computador do topo
   const [estado, setEstado] = useState<EstadoProto>({ versoes: [], atual: 0 })
   const [aba, setAba] = useState('')
@@ -384,10 +388,11 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     // O pedido (e os nomes dos prints) são DADO para o Claude: o adaptador monta com comoDado/blocoDoCliente.
     const atual = estado.versoes.find((v) => v.numero === estado.atual)
     const alvo = marcada && atual ? atual.telas.findIndex((t) => t.id === marcada) : -1
-    const comTela = alvo >= 0 && atual ? `Na tela ${alvo + 1} (${atual.telas[alvo].nome}): ${texto}` : texto
+    const pedaco = apontado && apontado.tela === marcada ? `, no pedaço ${apontado.pedaco}` : ''
+    const comTela = alvo >= 0 && atual ? `Na tela ${alvo + 1} (${atual.telas[alvo].nome})${pedaco}: ${texto}` : texto
     const completo = [comTela, ...prints.map((n) => `print guardado: ${n}`)].join('\n')
     const tela = marcada ?? (aba || null)
-    setMarcada(null); setPedido(''); setPrints([])
+    setMarcada(null); setApontado(null); setPedido(''); setPrints([])
     await mandar({ completo, mostrar: texto, tela, campo: texto })
   }
   const responder = (m: Msg, escolha: string) => {
@@ -554,7 +559,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           </>
         : <>
             <label htmlFor="pedido" className="at-proto__so-leitor">Pedir ajuste</label>
-            {marcada && versao && (() => { const n = versao.telas.findIndex((t) => t.id === marcada); return n >= 0 ? <span className="at-proto__chip-tela"><span>TELA {n + 1}</span><button type="button" aria-label="Tirar a tela do pedido" onClick={() => setMarcada(null)}><Icone nome="x" tamanho={12} /></button></span> : null })()}
+            {marcada && versao && (() => { const n = versao.telas.findIndex((t) => t.id === marcada); return n >= 0 ? <span className="at-proto__chip-tela"><span>{apontado && apontado.tela === marcada ? `TELA ${n + 1} · ${apontado.pedaco}` : `TELA ${n + 1}`}</span><button type="button" aria-label="Tirar a tela do pedido" onClick={() => { setMarcada(null); setApontado(null) }}><Icone nome="x" tamanho={12} /></button></span> : null })()}
             <textarea id="pedido" rows={1} value={pedido} onChange={(e) => setPedido(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar() } }} placeholder="Fale o que quer mudar: “troque a cor”, “crie uma tela de estoque”…" />
             {arquivos && <button type="button" className="at-proto__clipe at-proto__clipe--txt" aria-label="Mandar foto ou print" title="Mande o print de um app ou site que você gosta, como exemplo do que quer no seu" onClick={() => void anexar()}><Icone nome="clipe" tamanho={18} /> Print de exemplo</button>}
             <Botao type="submit" disabled={!pedido.trim() || !versao}>Enviar</Botao>
@@ -846,7 +851,8 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       )}
 
       {versao && !comparando && vista === 'quadro' && (
-        <QuadroDeTelas telas={versao.telas} aparelho={quadroDosDois ? aparelhoVisto : undefined} marcada={marcada} onMarcar={(id) => { setMarcada(id); if (id) abrirGaveta(false) }} onUsar={(id) => setPlayEm(id)} />
+        <QuadroDeTelas telas={versao.telas} aparelho={quadroDosDois ? aparelhoVisto : undefined} marcada={marcada} onMarcar={(id) => { setMarcada(id); setApontado(null); if (id) abrirGaveta(false) }}
+          onApontar={(tela, pedaco) => setApontado(pedaco ? { tela, pedaco } : null)} localizar={localizarPedaco} onUsar={(id) => setPlayEm(id)} />
       )}
 
       {playEm && telasDoPlay.length > 0 && (
@@ -894,7 +900,8 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
             <button type="button" className="at-proto__gaveta-x" aria-label="Fechar os pedidos" onClick={() => { if (gravando) alternar(); setGaveta(false); setVistas(msgs.length) }}><Icone nome="x" tamanho={18} /></button>
           </div>
           <form className="at-proto__gaveta-form" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
-            {marcada && versao && (() => { const n = versao.telas.findIndex((t) => t.id === marcada); return n >= 0 ? <span className="at-proto__chip-tela"><span>TELA {n + 1}</span><button type="button" aria-label="Tirar a tela do pedido" onClick={() => setMarcada(null)}><Icone nome="x" tamanho={12} /></button></span> : null })()}
+            {marcada && versao && (() => { const n = versao.telas.findIndex((t) => t.id === marcada); return n >= 0 ? <span className="at-proto__chip-tela"><span>{apontado && apontado.tela === marcada ? `TELA ${n + 1} · ${apontado.pedaco}` : `TELA ${n + 1}`}</span><button type="button" aria-label="Tirar a tela do pedido" onClick={() => { setMarcada(null); setApontado(null) }}><Icone nome="x" tamanho={12} /></button></span> : null })()}
+            {marcada && !(apontado && apontado.tela === marcada) && <span className="at-proto__dica">Toque num pedaço da tela marcada para dizer exatamente o que mudar, ou fale sobre a tela toda.</span>}
             <label htmlFor="pedido" className="at-proto__so-leitor">Pedir ajuste</label>
             <textarea id="pedido" value={pedido} onChange={(e) => setPedido(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void enviar() } }} placeholder="Fale ou escreva o que quer mudar: “troque a cor”, “crie uma tela de estoque”…" />
             {!suportado && <span className="at-proto__dica">Este computador não liberou o microfone. Pode digitar normalmente.</span>}

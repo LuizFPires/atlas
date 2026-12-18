@@ -1,4 +1,10 @@
 [
+"cartão",
+"botão",
+"título",
+"button, [role=\"button\"], a, input, textarea, select, label, li, tr, img, svg, h1, h2, h3, h4, h5, h6",
+", no pedaço {0}",
+"Na tela {0} ({1}){2}: {3}",
 "Conte um pouco mais",
 "Aplique a identidade visual da marca do cliente em todas as telas, a partir do arquivo estilo/identidade/{0} ({1}). Use as cores, as letras e a logo dele e mantenha tudo o que já foi pedido.",
 "Aplique a identidade visual do cliente em todas as telas: cor principal {0} e cor de destaque {1}. Ajuste fundos, botões e textos para combinar e mantenha tudo o que já foi pedido.",
