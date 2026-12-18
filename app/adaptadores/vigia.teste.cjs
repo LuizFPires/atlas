@@ -524,3 +524,27 @@ test('TALKIN (15/12/2026): a vez não veio porque a main daqui ficou para trás:
   assert.match(e.motivo, /trazendo do GitHub o que a nuvem já fez/)
   assert.doesNotMatch(e.motivo, /terminando um passo/)
 })
+
+// Luiz, 18/12/2026 17h40 ("o Claude já não está ligado para resolver isso sozinho?"): a internet do computador caiu
+// (ENOTFOUND). Não é problema da obra nem do Claude: espera a internet voltar sem gastar tentativa e religa na hora.
+const SEM_REDE = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"
+test('internet caiu: espera sem gastar tentativa e diz que é a internet; voltou, religa na rodada seguinte', async () => {
+  let online = false
+  const m = montar({ preCondicoes: async () => (online ? { ok: true } : { ok: false, motivo: 'Este computador está sem internet.' }) })
+  m.parou('erro', SEM_REDE); await m.vigia.rodada()
+  m.passar(30 * MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 0)
+  const e = m.ler()
+  assert.equal(e.situacao, 'tentando'); assert.equal(e.tentativa, 0); assert.equal(e.codigo, 'sem-internet')
+  assert.match(e.motivo, /internet/)
+  online = true
+  m.passar(MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1)
+  assert.equal(m.ler().tentativa, 0)
+})
+
+test('internet caindo de novo logo depois de religar: na 4ª vez volta ao ritmo normal (não fica num laço)', async () => {
+  const m = montar({ preCondicoes: async () => ({ ok: true }) })
+  for (let i = 0; i < 4; i++) { m.parou('erro', SEM_REDE); m.passar(10_000); await m.vigia.rodada() }
+  assert.equal(m.religadas.length, 3)
+})
