@@ -219,7 +219,7 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
       const doEstilo = estiloDoJeito(jeito, trio)
       const { caminho } = await estilo.materializar(obra.pasta, { tipo: 'jeito', jeito: { k: jeito.k }, estilo: doEstilo, telas: telasParaGuardar(jeito, frases, trio, tema) })
       onGuardado({ estilo: { ...doEstilo, id: `jeito-${jeito.k}` }, caminho })
-    } catch (e) { setErro(textoDaTrava(e, 'Não consegui guardar o visual na pasta da obra. Sua escolha continua aqui.')) }
+    } catch (e) { setEscolhido(null); setErro(textoDaTrava(e, 'Não consegui guardar o visual na pasta da obra. Toque em "Quero este" de novo.')) }
     finally { setGuardando(false) }
   }
 
@@ -303,18 +303,11 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
               ))}
           </div>
 
-          {escolhido === item.id ? (
-            <div className="at-jeitos__escolha">
-              <span className="at-jeitos__ok">Você escolheu este</span>
-              <Botao disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Usar este visual →'}</Botao>
-              <button type="button" className="at-jeitos__link" disabled={guardando} onClick={() => setEscolhido(null)}>Trocar</button>
-            </div>
-          ) : (
-            <div className="at-jeitos__decide">
-              <Botao className="at-jeitos__quero" onClick={() => { setEscolhido(item.id); setErro('') }}>Quero este</Botao>
-              {item.extra && extras.length < MAX_EXTRAS && <button type="button" className="at-jeitos__outro" onClick={abrirPergunta}>{`Ainda não é isso: criar o jeito ${proximo}`}</button>}
-            </div>
-          )}
+          {/* Luiz (18/12/2026 05h38): um toque só. "Quero este" já guarda e segue para o nome. */}
+          <div className="at-jeitos__decide">
+            <Botao className="at-jeitos__quero" disabled={guardando} onClick={() => { setEscolhido(item.id); void guardar() }}>{guardando ? 'Guardando…' : 'Quero este'}</Botao>
+            {item.extra && extras.length < MAX_EXTRAS && <button type="button" className="at-jeitos__outro" disabled={guardando} onClick={abrirPergunta}>{`Ainda não é isso: criar o jeito ${proximo}`}</button>}
+          </div>
           {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
         </article>
         <button type="button" className={`at-jeitos__seta at-jeitos__seta--d${passou ? '' : ' at-jeitos__seta--chama'}`} aria-label="Próximo jeito" disabled={pag === lista.length - 1} onClick={() => irPara(pag + 1)}><Seta para="d" /></button>

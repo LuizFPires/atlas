@@ -122,6 +122,9 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
     finally { setOcupado('') }
   }
 
+  // Luiz (18/12/2026 05h38): escolheu, guardou, já segue para o nome. Sem tela de "guardado!" no meio.
+  const concluir = (r: { estilo: EstiloProposto | null; caminho: string }) => { if (onConcluir) onConcluir(r); else setGuardado(r) }
+
   const usar = async () => {
     const e = propostos?.find((p) => p.id === escolhido)
     if (!e) return
@@ -129,7 +132,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
     setOcupado('guardando')
     try {
       const { caminho } = await estilo.materializar(obra.pasta, { tipo: 'estilo', estilo: e, entrada: entrada() })
-      setGuardado({ estilo: e, caminho })
+      concluir({ estilo: e, caminho })
     } catch (x) { setErro(textoDaTrava(x, 'Não consegui guardar o estilo na pasta da obra. Sua escolha continua aqui.')) }
     finally { setOcupado('') }
   }
@@ -164,7 +167,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
         tipo: 'identidade',
         identidade: { arquivos: todosArquivos.filter((n) => n !== prontoDS), cores: [paleta.length ? `Cores da marca: ${paleta.join(', ')}` : '', coresTxt.trim(), figmaOk ?? ''].filter(Boolean).join(String.fromCharCode(10)), prontoDS: prontoDS || undefined, logo: (enviados.logo ?? []).find((n) => /\.(png|jpe?g|webp)$/i.test(n)) },
       })
-      setGuardado({ estilo: null, caminho })
+      concluir({ estilo: null, caminho })
     } catch (x) { setErro(textoDaTrava(x, 'Não consegui guardar o design system na pasta da obra. O que você mandou continua aqui.')) }
     finally { setOcupado('') }
   }
@@ -202,7 +205,7 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
           vez acende em verde; o seguinte só pisca quando chega a vez dele. */}
       {nosJeitos && !guardado && (
         <EscolherJeito acoesAntes={modosDeComecar} obra={obra} estilo={estilo} arquivos={arquivos} onConectarClaude={conectarClaude ?? undefined}
-          onGuardado={(r) => { setErro(''); setGuardado(r) }} onReferencia={() => { setPorReferencia(true); setErro(''); setAviso('') }} />
+          onGuardado={(r) => { setErro(''); concluir(r) }} onReferencia={() => { setPorReferencia(true); setErro(''); setAviso('') }} />
       )}
       {modo === 'criar' && porReferencia && !emEstilos && <button type="button" className="at-estilo__mais" onClick={() => { setPorReferencia(false); setErro('') }}>← Ver os 10 jeitos de novo</button>}
       {modo === 'criar' && porReferencia && !emEstilos && (

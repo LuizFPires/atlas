@@ -81,3 +81,6 @@
 .at-jeitos__topo{flex-wrap:wrap;align-items:center;gap:10px}
 .at-jeitos__topo .at-estilo__modo{height:36px;padding:0 14px;border-width:1.5px;border-radius:10px;font-size:14px}
 .at-jeitos__topo .at-jeitos__ref{min-height:36px;padding:0 14px;border-radius:10px;font-size:14px}
+/* Luiz (18/12/2026 05h38): "Nenhum me agradou" era um botão grande demais embaixo; vira um link discreto. */
+.at-jeitos__nenhum{min-height:40px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.at-jeitos__nenhum:hover{color:var(--text)}

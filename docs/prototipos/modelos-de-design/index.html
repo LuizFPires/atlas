@@ -637,7 +637,7 @@ function cartao(m0,rot,chave){const escolhido=sel===chave,m={...m0,v:temaDe(m0,c
   </div>
   ${paleta(m0,chave)}
   <div class="palco j" style="${css(m.v)}">${telas}</div>
-  ${escolhido?`<div class="escolha"><span class="ok"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Você escolheu este</span><button class="bt lime">Usar este visual →</button><button class="link" data-sel="${chave}">Trocar</button></div>`:`<div class="escolha"><button class="bt lime" data-sel="${chave}" style="flex:1">Quero este</button>${chave==='n'?'':`<button class="bt" data-base="${chave}">Quero este, com um ajuste</button>`}</div>`}
+  ${`<div class="escolha"><!-- Luiz (18/12/2026 05h38): um toque em "Quero este" já guarda e segue para o nome. --><button class="bt lime" data-sel="${chave}" style="flex:1">Quero este</button>${chave==='n'?'':`<button class="bt" data-base="${chave}">Quero este, com um ajuste</button>`}</div>`}
  </article>`}
 // Design 9 em diante: criado pela referência do usuário; cada ajuste gera uma versão nova.
 const N=[

@@ -12,7 +12,7 @@ const TEXTOS = [
   'O Atlas monta as suas telas em 10 jeitos diferentes de usar. Leva cerca de 2 minutos.',
   'Criar outro pela minha referência', 'Nenhum me agradou: criar outro pela minha referência',
   'No celular', 'No computador', 'Toque para ampliar', 'TOQUE PARA TROCAR', 'Código da cor',
-  'Quero este', 'Você escolheu este', 'Usar este visual →',
+  'Quero este',
   'Fundo das telas e áreas grandes',
 ]
 
