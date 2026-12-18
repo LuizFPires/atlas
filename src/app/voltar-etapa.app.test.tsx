@@ -8,6 +8,7 @@ import { CHAVE_COFRE } from './ativacao-api'
 import { criarCofreMemoria, criarPonteFixture } from './ponte'
 import { criarClaudeFixture } from './ponte-claude'
 import { criarObrasFixture } from './ponte-obras'
+import { criarConsultaFixture } from './ponte-consulta'
 
 const RELATO = 'quero uma agenda para a minha barbearia onde o cliente marca o horário pelo celular e eu vejo tudo no computador'
 
@@ -43,5 +44,31 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   expect(await screen.findByRole('heading', { name: 'Hora do batismo.' }, { timeout: 4000 })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Voltar/ })).toBeNull()
   await user.click(screen.getByRole('button', { name: '2 · O visual' }))
+  expect(await screen.findByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeInTheDocument()
+}, 30000)
+
+// Luiz (18/12/2026 05h15, 05h42 e 05h52): voltar a uma etapa já feita mostra o que foi decidido (selo Guardado), sem refazer nada.
+test('tocar em "2 · O visual" depois de feito mostra o visual guardado e volta para o nome sem refazer', async () => {
+  const user = userEvent.setup()
+  const cofre = criarCofreMemoria({ [CHAVE_COFRE]: JSON.stringify({ token: 't', email: 'ze@x.com', nome: 'Zé' }) })
+  const obras = criarObrasFixture('Zé')
+  const consulta = criarConsultaFixture({ estilo: { tipo: 'jeito', nome: 'Cofre', de: 'Topo escuro e folha clara.', cores: null, telas: [], quando: '2026-12-17T22:14:00-03:00' } })
+  render(<TemaProvider><AppDesktop ponte={criarPonteFixture(['--tela=F05'], cofre)} obras={obras} consulta={consulta} claude={criarClaudeFixture({ conectado: true, conta: 'ze@x.com', plano: 'pro' })} /></TemaProvider>)
+  await user.click(await screen.findByRole('button', { name: 'Começar a escrever' }))
+  await user.type(await screen.findByRole('textbox', { name: 'O que você contou' }), RELATO)
+  await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
+  await user.click(await screen.findByRole('button', { name: 'Pular: o Atlas decide tudo' }))
+  await user.click(screen.getByRole('button', { name: 'Está certo, criar o visual →' }))
+  await user.click(await screen.findByRole('button', { name: 'Quero este' }, { timeout: 4000 }))
+  expect(await screen.findByRole('heading', { name: 'Hora do batismo.' }, { timeout: 4000 })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '2 · O visual' }))
+  expect(await screen.findByRole('heading', { name: 'O visual que você escolheu' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Voltar para o nome →' }))
+  expect(await screen.findByRole('heading', { name: 'Hora do batismo.' })).toBeInTheDocument()
+  // Mudar é um toque explícito: abre os jeitos.
+  await user.click(screen.getByRole('button', { name: '2 · O visual' }))
+  await user.click(await screen.findByRole('button', { name: 'Mudar o visual' }))
+  await user.click(screen.getByRole('button', { name: 'Sim, escolher outro visual' }))
   expect(await screen.findByRole('heading', { name: 'Como o seu sistema vai parecer?' })).toBeInTheDocument()
 }, 30000)

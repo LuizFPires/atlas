@@ -78,6 +78,7 @@ const { criarPrototipo } = require('./adaptadores/prototipo.cjs')
 const { criarLinkCelular } = require('./adaptadores/link-celular.cjs')
 const { criarModelo } = require('./adaptadores/modelo.cjs')
 const { criarBatismo } = require('./adaptadores/batismo.cjs')
+const { criarConsulta } = require('./adaptadores/consulta.cjs')
 const { criarNomes } = require('./adaptadores/nomes.cjs')
 const { criarPosObra } = require('./adaptadores/posobra.cjs')
 const { criarLicenca } = require('./adaptadores/licenca.cjs')
@@ -252,6 +253,8 @@ const retomarPrototipos = () => { void prototipo.retomarPendentes().catch(() => 
 setTimeout(retomarPrototipos, 20_000).unref?.()
 setInterval(retomarPrototipos, 2 * 60_000).unref?.()
 const batismo = criarBatismo({ raiz: obras.raiz(), disparo: disparoLeve })
+// Luiz (18/12/2026): consultar uma etapa já feita (ideia, visual, nome) sem refazer nada.
+const consulta = criarConsulta({ raiz: obras.raiz() })
 const nomes = criarNomes()
 // Pós-obra: roda pela MESMA linha da obra (construcao.linha) e só com licença em dia, conferida AQUI no processo principal (token do cofre).
 // O endereço da API vem de ATLAS_API_URL (https); sem ele a licença nega (fail-closed) e o pós-obra não executa.
@@ -678,6 +681,7 @@ handle('atlas:prototipo:pintar', (pasta, nome, estilo) => prototipo.pintar(Strin
 // Batismo (F07b): 3 nomes (logo só de lista fechada) e marca/marca.md sem sobrescrever.
 handle('atlas:batismo:sugerir', (pasta, nome, pedido) => batismo.sugerir(String(pasta), String(nome), pedido))
 handle('atlas:batismo:batizar', (pasta, marca) => batismo.batizar(String(pasta), marca))
+handle('atlas:consulta:ler', (pasta, etapa) => consulta.ler(String(pasta), String(etapa)))
 
 // Nomes: conferir endereço livre (.app / .com.br) só por RDAP oficial, anti-SSRF (host fixo, IP público, sem redirect, timeout).
 handle('atlas:nomes:conferir', (nome) => nomes.conferir(String(nome)))
