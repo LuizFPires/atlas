@@ -77,3 +77,10 @@
 .at-jeitos__decide{display:flex;gap:14px;flex-wrap:wrap}.at-jeitos__decide .at-jeitos__quero{flex:1 1 260px;width:auto}
 .at-jeitos__outro{min-height:52px;padding:0 24px;border-radius:14px;border:2px solid var(--card-b);background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
 .at-jeitos__outro:hover,.at-jeitos__opcao:hover{border-color:var(--lime)}
+/* Luiz (18/12/2026 05h34): os três botões numa linha só, menores e discretos. */
+.at-jeitos__topo{flex-wrap:wrap;align-items:center;gap:10px}
+.at-jeitos__topo .at-estilo__modo{height:36px;padding:0 14px;border-width:1.5px;border-radius:10px;font-size:14px}
+.at-jeitos__topo .at-jeitos__ref{min-height:36px;padding:0 14px;border-radius:10px;font-size:14px}
+/* Luiz (18/12/2026 05h38): "Nenhum me agradou" era um botão grande demais embaixo; vira um link discreto. */
+.at-jeitos__nenhum{min-height:40px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.at-jeitos__nenhum:hover{color:var(--text)}

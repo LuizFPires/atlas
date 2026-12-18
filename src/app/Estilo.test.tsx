@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Estilo } from './Estilo'
@@ -199,19 +199,19 @@ describe('3 estilos e design system', () => {
     expect(await screen.findAllByRole('radio')).toHaveLength(3)
     await userEvent.click(screen.getByRole('radio', { name: /Navalha/ }))
     await clicar('Usar "Navalha" e desenhar as telas →')
-    expect(await screen.findByText('Estilo "Navalha" guardado!')).toBeInTheDocument()
+    // Luiz (18/12/2026 05h38): guardou, já segue. Sem tela de "guardado!" no meio.
+    await waitFor(() => expect(onConcluir).toHaveBeenCalled())
     expect(est.escritos).toHaveLength(1)
     expect(est.escritos[0].caminho).toBe(['C:', 'Users', 'Zé', 'Atlas', 'Obras', 'agenda-da-barbearia-do-ze', 'design-system.md'].join(String.fromCharCode(92)))
     expect(est.escritos[0].texto).toContain('Estilo: Navalha')
     expect(est.escritos[0].texto).toContain('- Confiança')
     expect(est.escritos[0].texto).toContain('- Tradição')
-    await clicar('Seguir para o nome →')
-    expect(onConcluir).toHaveBeenCalled()
+    expect(screen.queryByText('Estilo "Navalha" guardado!')).toBeNull()
   })
 
-  test('depois de guardar o estilo, Voltar volta à escolha dos 3 estilos (uma etapa), não sai da tela', async () => {
+  test('sem quem siga adiante (sem onConcluir), depois de guardar dá para voltar à escolha dos 3 estilos', async () => {
     const onVoltar = vi.fn()
-    render(<TemaProvider><Estilo obra={OBRA} arquivos={criarArquivosFixture()} estilo={fixtureAntiga()} onVoltar={onVoltar} onConcluir={() => {}} /></TemaProvider>)
+    render(<TemaProvider><Estilo obra={OBRA} arquivos={criarArquivosFixture()} estilo={fixtureAntiga()} onVoltar={onVoltar} /></TemaProvider>)
     await porReferencia()
     await preencher()
     await clicar('Mostrar 3 estilos')
@@ -298,10 +298,9 @@ describe('os 10 jeitos de usar vêm na frente', () => {
     const { est, onConcluir } = abrir()
     await screen.findByRole('article', { name: 'Vitrine' })
     await clicar('Quero este')
-    await clicar('Usar este visual →')
-    expect(await screen.findByText('Estilo "Vitrine" guardado!')).toBeInTheDocument()
+    await waitFor(() => expect(onConcluir).toHaveBeenCalled())
     expect(est.pedidos).toHaveLength(0)
-    await clicar('Seguir para o nome →')
+    expect(screen.queryByText('Estilo "Vitrine" guardado!')).toBeNull()
     expect(onConcluir).toHaveBeenCalledWith(expect.objectContaining({ estilo: expect.objectContaining({ nome: 'Vitrine' }) }))
   })
 

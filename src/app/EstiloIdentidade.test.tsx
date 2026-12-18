@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TemaProvider } from '../tema/tema'
 import { Estilo } from './Estilo'
@@ -37,39 +37,39 @@ test('logo e cores sobem pelo port para estilo/identidade e viram o design-syste
   expect(await screen.findByText('logo-barbearia.png')).toBeInTheDocument()
   await userEvent.type(screen.getByLabelText(/Ou conte as cores/), 'azul #1D3557')
   await clicar(/Usar a minha identidade/)
-  expect(await screen.findByText('Identidade visual guardada!')).toBeInTheDocument()
+  // Luiz (18/12/2026 05h38): guardou, já segue para o nome.
+  await waitFor(() => expect(onConcluir).toHaveBeenCalled())
   expect(arquivos.guardados[0].endsWith(['estilo', 'identidade', 'logo-barbearia.png'].join(BS))).toBe(true)
   expect(est.escritos[0].texto).toContain('estilo/identidade/logo-barbearia.png')
   expect(est.escritos[0].texto).toContain('azul #1D3557')
   // Luiz (14/12/2026): o Atlas sabe qual arquivo é a logo, para pôr a imagem nas telas do protótipo.
   expect(est.origens[0]).toMatchObject({ tipo: 'identidade', identidade: { logo: 'logo-barbearia.png' } })
-  await clicar('Seguir para o nome →')
-  expect(onConcluir).toHaveBeenCalled()
 })
 
 test('design-system.md pronto vai para a raiz da obra, prevalece e nenhum esqueleto é gravado por cima', async () => {
-  const { arquivos, est } = montar()
+  const { arquivos, est, onConcluir } = montar()
   await clicar('Já tenho a minha identidade visual')
   arquivos.fila.push({ nome: 'design-system.md', tamanho: 3000 })
   await clicar('Manual da marca ou design system pronto: escolher arquivo')
   expect(await screen.findByLabelText('Arquivos de Manual da marca ou design system pronto')).toBeInTheDocument()
   expect(arquivos.guardados[0].endsWith([OBRA.pasta, 'design-system.md'].join(BS))).toBe(true)
   await clicar(/Usar a minha identidade/)
-  await screen.findByText('Identidade visual guardada!')
+  await waitFor(() => expect(onConcluir).toHaveBeenCalled())
   expect(est.escritos).toHaveLength(0)
-  expect(screen.getByText(/design-system\.md$/, { selector: 'code' })).toBeInTheDocument()
+  expect(onConcluir.mock.calls[0][0].caminho).toMatch(/design-system\.md$/)
 })
 
 test('se já havia um design-system.md na raiz, o do cliente é rastreado pelo nome realmente gravado', async () => {
-  const { arquivos, est } = montar()
+  const { arquivos, est, onConcluir } = montar()
   await clicar('Já tenho a minha identidade visual')
   arquivos.fila.push({ nome: 'design-system.md', tamanho: 10 }, { nome: 'design-system.md', tamanho: 10 })
   await clicar('Manual da marca ou design system pronto: escolher arquivo')
   await clicar('Manual da marca ou design system pronto: escolher arquivo')
   expect(await screen.findByText('design-system-2.md')).toBeInTheDocument()
   await clicar(/Usar a minha identidade/)
-  await screen.findByText('Identidade visual guardada!')
+  await waitFor(() => expect(onConcluir).toHaveBeenCalled())
   expect(est.escritos).toHaveLength(0)
+  expect(onConcluir.mock.calls[0][0].caminho).toMatch(/design-system-2\.md$/)
 })
 
 test('logo em SVG é recusada', async () => {
@@ -104,14 +104,14 @@ test('link do Figma inválido não passa; tirar um envio funciona', async () => 
 })
 
 test('cores escolhidas na paleta (tocando ou pelo código) vão para o design-system.md', async () => {
-  const { est } = montar()
+  const { est, onConcluir } = montar()
   await clicar('Já tenho a minha identidade visual')
   expect(screen.getByRole('button', { name: /Usar a minha identidade/ })).toBeDisabled()
   await clicar('Usar a cor #1D3557')
   await userEvent.type(screen.getByRole('textbox', { name: 'Código da cor 2' }), 'd8b45a{enter}')
   expect(screen.getByRole('button', { name: /Usar a minha identidade/ })).toBeEnabled()
   await clicar(/Usar a minha identidade/)
-  await screen.findByText('Identidade visual guardada!')
+  await waitFor(() => expect(onConcluir).toHaveBeenCalled())
   expect(est.escritos[0].texto).toContain('#1D3557')
   expect(est.escritos[0].texto).toContain('#D8B45A')
 })

@@ -38,9 +38,8 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   expect(obras.criadas).toHaveLength(1)
   // Escolhe o estilo: vai para o nome (as telas são pintadas em segundo plano). Do nome, Voltar volta para o estilo.
   // Luiz (12/12/2026): o visual agora é um dos 10 jeitos de usar.
+  // Luiz (18/12/2026 05h38): um toque em "Quero este" já leva ao nome.
   await user.click(await screen.findByRole('button', { name: 'Quero este' }, { timeout: 4000 }))
-  await user.click(screen.getByRole('button', { name: 'Usar este visual →' }))
-  await user.click(await screen.findByRole('button', { name: 'Seguir para o nome →' }, { timeout: 4000 }))
   expect(await screen.findByRole('heading', { name: 'Hora do batismo.' }, { timeout: 4000 })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Voltar/ })).toBeNull()
   await user.click(screen.getByRole('button', { name: '2 · O visual' }))

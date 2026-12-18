@@ -94,14 +94,15 @@ test('o gráfico 60 · 30 · 10 deixa trocar uma cor só, pelo seletor ou digita
   expect(within(cartao).getAllByRole('img')[0].style.getPropertyValue('--s-pri')).toBe('#0f9d86')
 })
 
-test('"Quero este" e "Usar este visual" guardam o jeito, as cores e as 8 telas no design system da obra', async () => {
+// Luiz (18/12/2026 05h38): um toque em "Quero este" já guarda e segue; sem a etapa "Você escolheu este / Usar este visual".
+test('um toque em "Quero este" guarda o jeito, as cores e as 8 telas no design system da obra', async () => {
   const { estilo, onGuardado } = montar()
   const guardar = vi.spyOn(estilo, 'materializar')
   await pronto()
   await clicar('Próximo jeito')
   await clicar('Quero este')
-  expect(screen.getByText('Você escolheu este')).toBeInTheDocument()
-  await clicar('Usar este visual →')
+  expect(screen.queryByText('Você escolheu este')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Usar este visual →' })).toBeNull()
   await waitFor(() => expect(onGuardado).toHaveBeenCalled())
   const [pasta, origem] = guardar.mock.calls[0]
   expect(pasta).toBe(OBRA.pasta)
@@ -110,13 +111,14 @@ test('"Quero este" e "Usar este visual" guardam o jeito, as cores e as 8 telas n
   expect(onGuardado.mock.calls[0][0]).toMatchObject({ estilo: { nome: 'Painel' }, caminho: expect.stringMatching(/design-system\.md$/) })
 })
 
-test('"Trocar" desfaz a escolha e deixa escolher outro jeito', async () => {
-  montar()
+test('enquanto guarda, o botão avisa e não aceita outro toque', async () => {
+  let soltar = () => {}
+  const { onGuardado } = montar((e) => { const orig = e.materializar.bind(e); e.materializar = (p, o) => new Promise((r) => { soltar = () => r(orig(p, o)) }) })
   await pronto()
   await clicar('Quero este')
-  await clicar('Trocar')
-  expect(screen.queryByText('Você escolheu este')).toBeNull()
-  expect(screen.getByRole('button', { name: 'Quero este' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled()
+  soltar()
+  await waitFor(() => expect(onGuardado).toHaveBeenCalledTimes(1))
 })
 
 test('se o Claude não responder, os jeitos aparecem com textos de exemplo e um aviso calmo', async () => {
@@ -201,7 +203,6 @@ test('o jeito 11 escolhido é guardado com a arrumação de base e as cores nova
   await clicar('Criar o jeito 11 →')
   await screen.findByRole('article', { name: 'Pregão' })
   await clicar('Quero este')
-  await clicar('Usar este visual →')
   await waitFor(() => expect(onGuardado).toHaveBeenCalled())
   const origem = estilo.origens.at(-1)!
   expect(origem.tipo === 'jeito' && origem.jeito.k).toBe(6)
@@ -240,10 +241,9 @@ test('se não der para guardar, a escolha continua na tela com o motivo', async 
   const { onGuardado } = montar((e) => { e.materializar = async () => { throw new Error('sem-espaco') } })
   await pronto()
   await clicar('Quero este')
-  await clicar('Usar este visual →')
   expect(await screen.findByRole('alert')).toHaveTextContent('Não consegui guardar o visual')
   expect(onGuardado).not.toHaveBeenCalled()
-  expect(screen.getByText('Você escolheu este')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Quero este' })).toBeEnabled()
 })
 
 // Luiz (16/12/2026 11h41–11h43, com o João): a barra da espera chegava a 100% e ainda faltava; os pontos de 1 a 10 ficavam escondidos

@@ -16,3 +16,7 @@
 /* D1: dentro da gaveta da Ajuda, logo acima do campo: não flutua, ocupa a largura do painel. */
 .at-svoz.at-svoz--embutido { position: static; transform: none; left: auto; bottom: auto; max-width: none; width: 100%; box-sizing: border-box; animation: none; }
 .at-svoz--embutido.at-svoz--ouvindo { background: rgba(240, 90, 79, 0.08); }
+
+/* Luiz (18/12/2026 05h30): depois de falar ("Áudio registrado" e o texto sendo escrito), o aviso desce para o espaço vazio de baixo
+   e não fica por cima do topo nem do conteúdo. Ouvindo, continua em cima (embaixo cobria o microfone, 29/11/2026). */
+.at-svoz--escrevendo:not(.at-svoz--embutido), .at-svoz--erro:not(.at-svoz--embutido) { top: auto; bottom: 48px; }
