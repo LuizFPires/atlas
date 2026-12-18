@@ -3,7 +3,6 @@ import '../ui/progresso.css'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, Icone, Microfone, Trabalhando, useVoz } from '../ui'
 import { andamentoDoDesenho } from './andamento-telas'
-import { Pintor } from './Pintor'
 import { JanelaCelular } from './JanelaCelular'
 import { DicaDoAtlas } from './DicaDoAtlas'
 import { VersoesDaTela } from './VersoesDaTela'
@@ -704,7 +703,17 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
                   )
                 })}
               </ul>
-            : <div className="at-proto__pintor"><Pintor soCena /></div>}
+            // Luiz (18/12/2026 05h47): sem a cena do pintor. Antes do mapa, as molduras já aparecem com o laser passando.
+            : <ul className={`at-proto__galeria ${abaVista === 'computador' ? 'at-proto__galeria--computador' : ''}`} aria-label="Preparando o mapa de telas">
+                {[0, 1, 2, 3, 4].map((n) => (
+                  <li key={n} className="at-proto__miniatura">
+                    <div className={abaVista === 'computador' ? 'at-proto__mini-computador' : 'at-proto__mini-celular'}>
+                      <div className="at-proto__mini-vazio"><span className="at-prog__vivo" aria-hidden="true" /><span className="at-proto__mini-fila">lendo a ideia</span></div>
+                    </div>
+                    <span aria-hidden="true">{'\u00a0'}</span>
+                  </li>
+                ))}
+              </ul>}
         </section>
       )}
 
