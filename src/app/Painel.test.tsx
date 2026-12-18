@@ -623,7 +623,7 @@ test('nuvem: obra fora da nuvem não mostra nada', async () => {
   expect(screen.queryByRole('region', { name: 'Onde a obra está trabalhando' })).toBeNull()
 })
 
-test('nuvem: quem instalou antes da nuvem vê o convite para ligar; quem já escolheu não vê', async () => {
+test('nuvem: quem não escolheu a nuvem (ainda não escolheu ou ficou só no computador) vê o convite para ligar; quem escolheu a nuvem não vê', async () => {
   const { criarNuvemFixture } = await import('./ponte-nuvem')
   const onLigarNuvem = vi.fn()
   const { unmount } = render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture()} onLigarNuvem={onLigarNuvem} sondagemMs={0} /></TemaProvider>)
@@ -634,9 +634,25 @@ test('nuvem: quem instalou antes da nuvem vê o convite para ligar; quem já esc
   await userEvent.click(within(c).getByRole('button', { name: 'Ligar agora (1 minuto)' }))
   expect(onLigarNuvem).toHaveBeenCalled()
   unmount()
-  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture({ escolha: 'computador' })} onLigarNuvem={onLigarNuvem} sondagemMs={0} /></TemaProvider>)
+  // Luiz, 18/12/2026 12h05 (obra APV do João): quem marcou "só no computador" no cadastro não tinha por onde ligar depois.
+  const u2 = render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture({ escolha: 'computador' })} onLigarNuvem={onLigarNuvem} sondagemMs={0} /></TemaProvider>)
+  const c2 = await screen.findByRole('region', { name: 'Trabalhar com o computador desligado' })
+  await userEvent.click(within(c2).getByRole('button', { name: 'Ligar agora (1 minuto)' }))
+  expect(onLigarNuvem).toHaveBeenCalledTimes(2)
+  u2.unmount()
+  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture({ escolha: 'nuvem', ligada: true, claudeAutorizado: true })} onLigarNuvem={onLigarNuvem} sondagemMs={0} /></TemaProvider>)
   await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
   expect(screen.queryByRole('region', { name: 'Trabalhar com o computador desligado' })).toBeNull()
+})
+
+// O selo "Nuvem ligada" no título só aparece quando ESTA obra está mesmo ligada à nuvem (antes bastava ter escolhido a nuvem).
+test('nuvem: o selo "Nuvem ligada" só aparece com a obra ligada de verdade', async () => {
+  const { criarNuvemFixture } = await import('./ponte-nuvem')
+  const nuvem = Object.assign(criarNuvemFixture({ escolha: 'nuvem', ligada: true, claudeAutorizado: true }), { obra: async () => null })
+  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
+  await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+  await new Promise((r) => setTimeout(r, 30))
+  expect(screen.queryByText('Nuvem ligada')).toBeNull()
 })
 
 // Luiz, 08/12/2026 (14h55): "estou achando muito lento… esse cálculo". Antes do 1º avanço medido, mostra a previsão do plano.

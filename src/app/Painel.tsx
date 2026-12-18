@@ -136,7 +136,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   const [perguntarNoAr, setPerguntarNoAr] = useState(false)
   useEffect(() => {
     let vivo = true
-    if (nuvem) nuvem.config().then((c) => { if (!vivo) return; if (onLigarNuvem) setSemEscolha(c.escolha === null); setPerguntarNoAr(!!nuvem.liberarNoAr && c.ligada && !c.noarPerguntado); setCfgNuvem({ ligada: c.ligada, claude: c.claudeAutorizado, chaves: !!c.noar }) }, () => undefined)
+    if (nuvem) nuvem.config().then((c) => { if (!vivo) return; if (onLigarNuvem) setSemEscolha(c.escolha !== 'nuvem') /* Luiz, 18/12/2026: quem ficou só no computador também liga depois */; setPerguntarNoAr(!!nuvem.liberarNoAr && c.ligada && !c.noarPerguntado); setCfgNuvem({ ligada: c.ligada, claude: c.claudeAutorizado, chaves: !!c.noar }) }, () => undefined)
     // M156: o app do GitHub pode não estar liberado (ou não dar para saber agora): a confirmação só marca o que está pronto.
     if (nuvem) nuvem.app().then((a) => { if (vivo) setGithubOk(a ? a.app_instalado : null) }, () => undefined)
     return () => { vivo = false }
@@ -287,7 +287,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           {onCanteiro
             ? <button type="button" className="at-pn__voltar" onClick={onCanteiro}><Icone nome="seta-esquerda" tamanho={12} />Canteiro de obras</button>
             : <span className="at-pn__rotulo">OBRA 1 DE 1</span>}
-          <h1>{obra.nome}{nuvemLigada && <SeloNuvem />}</h1>
+          <h1>{obra.nome}{nuvemLigada && nv && <SeloNuvem />}</h1>
         </div>
         {abas}
         {momento && noAr && momento.nivel === 'trabalhando' && <span className="at-pn__selo at-pn__selo--pronta" role="status" aria-label="Situação da obra: No ar · funcionando">● No ar · funcionando</span>}
