@@ -1381,3 +1381,33 @@ describe('visual no computador e rascunho', () => {
     expect(await screen.findByText('No computador')).toBeInTheDocument()
   })
 })
+
+
+// Luiz, 18/12/2026 19h07 ("vamos já fazer isso no celular também"): enquanto o notebook desenha, o celular convida a ir ligando
+// as contas, pela mesma folha "Suas contas" de sempre. "Prefere depois?" segue o caminho de antes.
+test('celular: enquanto desenha, convida a ligar as contas e "Ligar agora" abre a folha Suas contas', async () => {
+  localStorage.clear()
+  const par = await criarChaveDoNotebook()
+  const notebook = { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: false, usuario: null }, supabase: { ligado: false, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: false }
+  const api = criarApiCelularFixture({ notebook, projetos: [{ obra_id: 'p9', nome: 'mesas da pizzaria', fase: 'desenhando', progresso: { feitas: 1, total: 200, atual: 'Agenda', telas: [] }, nomes: [], mensagem: '', telas_token: null, atualizado_em: new Date().toISOString() }] })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /mesas da pizzaria/ }))
+  const card = await screen.findByRole('region', { name: 'Vamos ligando as contas enquanto o Atlas constrói as suas telas' })
+  expect(card).toHaveTextContent('As telas continuam sendo desenhadas enquanto isso.')
+  expect(card).toHaveTextContent('1. GitHub · onde fica o código')
+  expect(card).toHaveTextContent('2. Supabase · onde ficam os dados')
+  expect(card).toHaveTextContent('3. Vercel · onde o sistema fica no ar')
+  await userEvent.click(within(card).getByRole('button', { name: 'Ligar agora' }))
+  expect(screen.getByRole('dialog', { name: 'Suas contas' })).toBeInTheDocument()
+})
+
+test('celular: "Prefere depois?" esconde o convite das contas nesta obra', async () => {
+  localStorage.clear()
+  const par = await criarChaveDoNotebook()
+  const notebook = { contas: { github: { ligado: false, usuario: null }, hosp: { ligado: false, usuario: null }, supabase: { ligado: false, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: false }
+  const api = criarApiCelularFixture({ notebook, projetos: [{ obra_id: 'p8', nome: 'reservas', fase: 'desenhando', progresso: { feitas: 1, total: 200, atual: '', telas: [] }, nomes: [], mensagem: '', telas_token: null, atualizado_em: new Date().toISOString() }] })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /reservas/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Ligo depois de aprovar as telas' }))
+  expect(screen.queryByRole('region', { name: /Vamos ligando as contas/ })).toBeNull()
+})
