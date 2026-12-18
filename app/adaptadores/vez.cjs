@@ -105,6 +105,15 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
       guardada.set(pasta, { ...r, em: agora().getTime() })
       return r
     },
+    /** Luiz, 18/12/2026 19h15: quem está com a obra AGORA, sem pegar nem pedir de volta. null: sem nuvem ou sem servidor. */
+    async ver(pasta) {
+      if (!ativa(pasta)) return null
+      try {
+        const x = await chamar('ver', pasta)
+        const com = x && (x.com === 'nuvem' || x.com === 'computador') ? x.com : null
+        return { com, devolvendo: !!(x && x.devolvendo === true) }
+      } catch { return null }
+    },
     /** Luiz, 18/12/2026: o que a última conversa disse (null sem conversa). A construção usa para avisar main-atrasada. */
     situacao(pasta) { const g = guardada.get(pasta); return g ? { ...g } : null },
     async bater(pastas, parar) {

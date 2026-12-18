@@ -175,3 +175,13 @@ test('situacao: devolve o que a última conversa com o servidor disse (a tela sa
   await v.pedir('agenda')
   assert.deepEqual({ trazendo: v.situacao('agenda').trazendo, motivo: v.situacao('agenda').motivo }, { trazendo: true, motivo: 'main-atrasada' })
 })
+
+// Luiz, 18/12/2026 19h15 (opção A): ao abrir o Atlas, saber se a nuvem está com a obra AGORA, sem pedir a vez de volta.
+test('ver: diz quem está com a obra agora sem pegar a vez; sem servidor ou sem nuvem, null', async () => {
+  const s = servidorFalso({ ver: { com: 'nuvem', devolvendo: false } })
+  const v = criarVez(base({ buscar: s.buscar }))
+  assert.deepEqual(await v.ver('agenda'), { com: 'nuvem', devolvendo: false })
+  assert.deepEqual(s.chamadas.map((c) => c.rota), ['ver'])
+  assert.equal(await criarVez(base({ buscar: servidorFalso({ ver: new Error('rede') }).buscar })).ver('agenda'), null)
+  assert.equal(await criarVez(base({ ligada: () => false, buscar: s.buscar })).ver('agenda'), null)
+})

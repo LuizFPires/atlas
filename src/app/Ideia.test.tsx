@@ -418,13 +418,20 @@ describe('o Atlas sugere antes da revisão', () => {
   })
   // Luiz, 18/12/2026 17h32 (protótipo aprovado): o lado deixa de ser uma conversa comprida. Cada pedido vira uma sugestão no
   // TOPO da lista (VOCÊ PEDIU · NOVA), e o lado só diz em que sugestão o pedido virou.
+  // Luiz, 18/12/2026 19h16 ("o que esse botão faz?"): o botão de mandar tem nome escrito, não só uma setinha.
+  test('o botão de pedir a ideia diz o que faz (texto, não só ícone)', async () => {
+    await comSugestoes({ conversar: async () => ({ resposta: 'ok' }) })
+    await screen.findByRole('heading', { name: 'Pensei em mais coisas para o seu negócio' })
+    const lado = screen.getByRole('complementary', { name: 'Peça uma ideia ao Atlas' })
+    expect(within(lado).getByRole('button', { name: 'Pedir esta ideia' })).toHaveTextContent('Pedir esta ideia')
+  })
   test('peça uma ideia: o pedido vira cartão no topo da lista, sem conversa comprida ao lado', async () => {
     const conversar = vi.fn<NonNullable<PonteIdeia['conversar']>>(async () => ({ resposta: 'Dá sim. Sugiro um link de agendamento.', sugestao: { tipo: 'pedido' as const, titulo: 'Agendamento online', porque: 'Menos ligações.', pedido: 'Crie o agendamento online.' } }))
     await comSugestoes({ conversar })
     await screen.findByRole('heading', { name: 'Pensei em mais coisas para o seu negócio' })
     const lado = screen.getByRole('complementary', { name: 'Peça uma ideia ao Atlas' })
     await userEvent.type(within(lado).getByRole('textbox', { name: 'Peça uma ideia ao Atlas' }), 'E dá para o paciente agendar sozinho?')
-    await userEvent.click(within(lado).getByRole('button', { name: 'Mandar para o Atlas' }))
+    await userEvent.click(within(lado).getByRole('button', { name: 'Pedir esta ideia' }))
     expect(await within(lado).findByRole('status')).toHaveTextContent('Virou a sugestão "Agendamento online", no topo da lista.')
     expect(conversar.mock.calls[0][2]).toBe('E dá para o paciente agendar sozinho?')
     const cartoes = screen.getAllByRole('group').filter((g) => g.className.includes('at-ideia__sug-cartao'))
@@ -437,7 +444,7 @@ describe('o Atlas sugere antes da revisão', () => {
     await comSugestoes({ conversar })
     const lado = await screen.findByRole('complementary', { name: 'Peça uma ideia ao Atlas' })
     await userEvent.type(within(lado).getByRole('textbox', { name: 'Peça uma ideia ao Atlas' }), 'E a confirmação?')
-    await userEvent.click(within(lado).getByRole('button', { name: 'Mandar para o Atlas' }))
+    await userEvent.click(within(lado).getByRole('button', { name: 'Pedir esta ideia' }))
     expect(await within(lado).findByRole('status')).toHaveTextContent('Isso já está nas sugestões')
   })
   test('o Claude não respondeu as sugestões: segue para a revisão, sem travar', async () => {
@@ -447,3 +454,4 @@ describe('o Atlas sugere antes da revisão', () => {
     expect(await screen.findByRole('button', { name: 'Está certo, criar o visual →' })).toBeInTheDocument()
   })
 })
+

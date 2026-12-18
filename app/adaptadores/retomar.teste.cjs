@@ -97,3 +97,18 @@ test('obra com a nuvem: mostra o avanço que a nuvem fez (PLAN da main do GitHub
   const sem = await criarRetomar({ raiz, painel, construcao, planoDaNuvem: async () => local }).obraEmAndamento()
   assert.equal(sem.nuvem, undefined, 'nuvem sem avanço a mais: nada muda')
 })
+
+// Luiz, 18/12/2026 19h15 (opção A): a nuvem está com a obra agora? A tela oferece deixar lá em vez de pedir de volta.
+test('obra com a nuvem trabalhando agora: vem marcada; sem nuvem.json nem pergunta', async () => {
+  const { raiz, construcao, painel } = montar()
+  fs.mkdirSync(path.join(raiz, 'carta'))
+  await construcao.iniciar('carta', 'Carta Viva', 'automatico', ETAPAS)
+  construcao.encerrar(); await new Promise((r) => setImmediate(r))
+  const perguntas = []
+  const naNuvemAgora = async (p) => { perguntas.push(p); return true }
+  assert.equal((await criarRetomar({ raiz, painel, construcao, naNuvemAgora }).obraEmAndamento()).naNuvemAgora, undefined)
+  assert.deepEqual(perguntas, [])
+  fs.writeFileSync(path.join(raiz, 'carta', '.atlas', 'nuvem.json'), JSON.stringify({ repo: 'a/carta' }))
+  assert.equal((await criarRetomar({ raiz, painel, construcao, naNuvemAgora }).obraEmAndamento()).naNuvemAgora, true)
+  assert.equal((await criarRetomar({ raiz, painel, construcao, naNuvemAgora: async () => { throw new Error('rede') } }).obraEmAndamento()).naNuvemAgora, undefined)
+})

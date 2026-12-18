@@ -273,7 +273,8 @@ describe('ferramentas no canto', () => {
 
 // Opção 4 (Luiz, 30/11/2026): tela de computador ocupa a tela toda; números numa faixa embaixo e "Telas" abre a lista.
 // A tela de celular continua com os números em cima e as setas dos lados.
-test('tela de computador: faixa embaixo e painel "Telas"; celular continua igual', async () => {
+// Luiz, 18/12/2026 19h24: a régua dos números fica SEMPRE travada no topo, no celular e no computador (não muda de lugar).
+test('tela de computador: a régua continua no topo (a mesma do celular) e o painel "Telas"', async () => {
   const p = criarPrototipoFixture()
   const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
   const base = e.versoes[0].telas
@@ -281,7 +282,8 @@ test('tela de computador: faixa embaixo e painel "Telas"; celular continua igual
   const user = userEvent.setup()
   const { unmount } = render(<TemaProvider><UsarSistema obraNome="Colore" telas={web} inicial={web[0].id} onFechar={() => {}} onMandar={async () => {}} /></TemaProvider>)
   expect(document.querySelector('.at-play--web')).not.toBeNull()
-  expect(document.querySelector('.at-play__numeros--faixa')).not.toBeNull()
+  expect(document.querySelector('.at-play__numeros--faixa')).toBeNull()
+  expect(document.querySelector('.at-play__topo')!.nextElementSibling).toHaveClass('at-play__numeros')
   expect(document.querySelector('.at-play__seta')).toBeNull()
   expect(screen.getByLabelText(`Tela 1 de ${web.length}`)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: /Telas/, expanded: false }))
@@ -292,7 +294,7 @@ test('tela de computador: faixa embaixo e painel "Telas"; celular continua igual
   render(<TemaProvider><UsarSistema obraNome="Colore" telas={base} inicial={base[0].id} onFechar={() => {}} onMandar={async () => {}} /></TemaProvider>)
   expect(document.querySelector('.at-play--web')).toBeNull()
   expect(document.querySelectorAll('.at-play__seta')).toHaveLength(2)
-  expect(document.querySelector('.at-play__numeros--faixa')).toBeNull()
+  expect(document.querySelector('.at-play__topo')!.nextElementSibling).toHaveClass('at-play__numeros')
 })
 
 // Luiz, 02/12/2026 (print): "Não consegui fazer os ajustes... O Atlas ainda está trabalhando no pedido anterior desta obra.
@@ -432,4 +434,20 @@ describe('telas por aparelho', () => {
     expect(screen.queryByRole('group', { name: 'Telas por aparelho' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Ir para a tela 1' })).not.toHaveClass('at-play__n--celular')
   })
+})
+
+// Luiz, 18/12/2026 19h23: "esconder as bolinhas" vira um olhinho discreto lá em cima, perto de Navegar/Editar/Aprovar;
+// Marcar, Pedir mudança e Missões ficam num cantinho, sem a caixa grande em volta.
+test('o olhinho das bolinhas fica no topo, junto dos modos, e alterna mostrar/esconder', async () => {
+  const p = criarPrototipoFixture()
+  const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
+  const telas = e.versoes[0].telas
+  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onMandar={async () => {}} /></TemaProvider>)
+  const modos = screen.getByRole('group', { name: 'Modo' })
+  const olho = within(modos.parentElement!).getByRole('button', { name: 'Esconder as bolinhas' })
+  expect(olho).toHaveAttribute('aria-pressed', 'true')
+  expect(olho.textContent).toBe('')
+  await userEvent.click(olho)
+  expect(within(modos.parentElement!).getByRole('button', { name: 'Mostrar as bolinhas' })).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('toolbar', { name: 'Ferramentas do teste' }).closest('.at-play__rodape')?.querySelector('.at-play__realce')).toBeNull()
 })

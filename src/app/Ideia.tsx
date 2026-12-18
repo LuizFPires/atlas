@@ -428,9 +428,10 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
             <aside className="at-ideia__conversa at-ideia__conversa--pedir" aria-label="Peça uma ideia ao Atlas">
               <span className="at-ideia__rotulo">PEÇA UMA IDEIA AO ATLAS</span>
               <p className="at-ideia__dica">Quer algo que não está aí? Fale ou escreva do seu jeito. O Atlas transforma o pedido numa sugestão na lista, com o porquê, para você incluir ou não.</p>
-              <form className="at-ideia__conversa-campo" onSubmit={(e) => { e.preventDefault(); void mandarConversa() }}>
+              {/* Luiz, 18/12/2026 19h16: o botão diz o que faz (a setinha sozinha parecia "enviar arquivo") e fica embaixo do campo. */}
+              <form className="at-ideia__conversa-campo at-ideia__conversa-campo--pilha" onSubmit={(e) => { e.preventDefault(); void mandarConversa() }}>
                 <CampoFalado rotulo="Peça uma ideia ao Atlas" valor={mensagem} onChange={setMensagem} />
-                <Botao type="submit" disabled={!mensagem.trim() || conversando} aria-label="Mandar para o Atlas"><Icone nome="enviar" tamanho={16} /></Botao>
+                <Botao type="submit" disabled={!mensagem.trim() || conversando}>Pedir esta ideia</Botao>
               </form>
               {(conversando || recado) && <p className="at-ideia__recado" role="status">{conversando ? 'Pensando na sua ideia…' : <><Icone nome="check" tamanho={14} /> {recado}</>}</p>}
               <span className="at-ideia__dica at-ideia__dica--peq">Sem conversa comprida: cada pedido vira uma sugestão que você vê ao lado das outras.</span>

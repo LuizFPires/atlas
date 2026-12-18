@@ -1,4 +1,10 @@
 {
+  "A {0} está andando agora na nuvem do seu GitHub.": "{0} is moving forward right now in your GitHub cloud.",
+  "O computador ficou parado, então a nuvem pegou a obra e ela segue sozinha. Você não precisa esperar nada.": "The computer was idle, so the cloud took over the project and it keeps going on its own. You don't need to wait for anything.",
+  "Deixar na nuvem": "Leave it in the cloud",
+  "Trazer para o computador (até 10 minutos)": "Bring it to the computer (up to 10 minutes)",
+  "A nuvem do seu GitHub está terminando um passo desta obra. Só um lugar trabalha por vez: ela guarda o que fez e devolve, no máximo até as {0}. Depois a obra continua aqui sozinha. Pode deixar o Atlas aberto.": "Your GitHub cloud is finishing a step of this project. Only one place works at a time: it saves what it did and hands it back, at the latest by {0}. Then the project continues here on its own. You can leave Atlas open.",
+  "Pedir esta ideia": "Ask for this idea",
   "ESTE CARTÃO": "THIS CARD",
   "ESTE CAMPO": "THIS FIELD",
   "ESTE BOTÃO": "THIS BUTTON",
