@@ -177,6 +177,16 @@ jobs:
           cat atualizacao-mac.json; echo
           enviar atualizacao-mac.json atualizacao-mac.json application/json
 
+      # Luiz, 18/12/2026 11h48: sem canal de teste por enquanto. Atualizou, todo mundo recebe na hora (quem usa hoje é testador).
+      - name: Liberar para todos na hora
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          HORAS: '0'
+          AGORA: '1'
+        run: node scripts/promover-versao.cjs
+
       - name: Guardar o Atlas para Mac
         if: always()
         uses: actions/upload-artifact@v4

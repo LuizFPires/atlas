@@ -33,6 +33,6 @@ jobs:
         env:
           SUPABASE_URL: https://jwnrzcyudurdrxhjfdua.supabase.co
           SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          HORAS: '3'
+          HORAS: '0' # Luiz, 18/12/2026: sem espera de canal de teste por enquanto
           AGORA: ${{ inputs.agora && '1' || '0' }}
         run: node scripts/promover-versao.cjs
