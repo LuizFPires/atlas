@@ -1,0 +1,26 @@
+/* Luiz, 18/12/2026: as ações da obra em ícones e chaves no canto de cima, com a explicação só no hover. */
+.at-bo { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.at-bo__grupo { display: flex; align-items: center; gap: 8px; }
+.at-bo__sep { width: 1px; height: 30px; background: var(--card-b); margin: 0 2px; }
+.at-bo__item { position: relative; display: inline-flex; }
+.at-bo__btn { width: 46px; height: 46px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-b); color: var(--lime); display: grid; place-items: center; cursor: pointer; transition: border-color .15s, transform .15s; }
+.at-bo__btn:hover, .at-bo__btn:focus-visible { border-color: var(--lime); outline: none; }
+.at-bo__btn:active { transform: scale(.96); }
+.at-bo__btn--on { border-color: var(--lime); background: color-mix(in srgb, var(--lime) 14%, var(--card)); }
+
+.at-bo__chave { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 11px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-b); cursor: pointer; color: var(--mute); }
+.at-bo__chave:hover, .at-bo__chave:focus-visible { border-color: var(--lime); outline: none; }
+.at-bo__lado { display: grid; place-items: center; color: var(--mute); transition: color .15s; }
+.at-bo__chave--esq .at-bo__lado--esq, .at-bo__chave--dir .at-bo__lado--dir { color: var(--lime); }
+.at-bo__trilho { position: relative; width: 46px; height: 26px; border-radius: 99px; background: var(--card-b); border: 1px solid var(--card-b); transition: background .15s, border-color .15s; }
+.at-bo__trilho i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--mute); transition: left .18s, background .15s; }
+.at-bo__chave--dir .at-bo__trilho { background: color-mix(in srgb, var(--lime) 18%, var(--card)); border-color: var(--lime); }
+.at-bo__chave--dir .at-bo__trilho i { left: 23px; background: var(--lime); }
+.at-bo__chave--esq .at-bo__trilho i { background: var(--lime); }
+.at-bo__chave:not(.at-bo__chave--esq):not(.at-bo__chave--dir) .at-bo__trilho i { left: 13px; }
+
+.at-bo__dica { position: absolute; top: calc(100% + 12px); right: -6px; z-index: 40; width: 300px; padding: 13px 15px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-b); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); font-size: 13px; line-height: 1.5; color: var(--mute); display: none; flex-direction: column; gap: 5px; pointer-events: none; text-align: left; }
+.at-bo__dica > b { font-size: 14px; color: var(--text); }
+.at-bo__dica b { color: var(--text); }
+.at-bo__item:hover .at-bo__dica, .at-bo__item:focus-within .at-bo__dica { display: flex; }
+@media (prefers-reduced-motion: reduce) { .at-bo__trilho i, .at-bo__btn { transition: none; } }
