@@ -606,3 +606,23 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-proto__marca-cores { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .at-proto__marca-cores label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .at-proto__marca-cores input[type="color"] { width: 40px; height: 32px; border: 1px solid #2C3036; border-radius: 8px; background: none; padding: 2px; }
+
+/* Luiz, 18/12/2026 16h35–16h40 (protótipo aprovado): o quadro ocupa a área toda e o zoom vira uma pílula de vidro no canto de baixo. */
+.at-quadro--vidro { display: flex; flex-direction: column; }
+.at-quadro--vidro .at-quadro__palco { order: 1; padding-bottom: 120px; }
+.at-quadro--vidro .at-quadro__topo { order: 2; margin-top: auto; top: auto; bottom: 0; padding: 0 16px 16px; pointer-events: none; }
+.at-quadro--vidro .at-quadro__topo > * { pointer-events: auto; }
+.at-quadro__zoom--vidro { background: rgba(30, 33, 37, .55); border-color: rgba(255, 255, 255, .14); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+.at-quadro__zoom--vidro .at-quadro__todas { border-left-color: rgba(255, 255, 255, .16); }
+
+/* Luiz, 18/12/2026 16h35–16h40: pedir mudança vira uma barra de vidro no centro, embaixo; a resposta do Claude num balão de vidro acima. */
+.at-proto__fala { left: calc(var(--menu-w, 76px) + (100vw - var(--menu-w, 76px)) / 2); transform: translateX(-50%); width: min(560px, calc(100vw - var(--menu-w, 76px) - 520px)); min-width: 380px; gap: 14px; padding: 7px 20px 7px 7px; background: rgba(30, 33, 37, .55); border-color: rgba(255, 255, 255, .14); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
+.at-proto__fala-mic { width: 48px; height: 48px; border-radius: 24px; flex: none; }
+.at-proto__fala-txt { flex: 1; text-align: left; font-weight: 500; color: #B4BBB2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-proto__fala-txt:hover { color: #EDEFEA; }
+.at-proto__fala-conta { flex: none; font: 600 10px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #7D847B; }
+.at-proto__fala-balao { left: 50%; transform: translateX(-50%); width: min(560px, 100%); background: rgba(30, 33, 37, .62); border-color: rgba(255, 255, 255, .14); color: #EDEFEA; backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
+.at-proto__canteiro { background: none; border: 0; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
+.at-proto__canteiro:hover { color: var(--text); }
+.at-proto__cab .at-abobra__abas { align-self: flex-end; }
+.at-proto__acoes.at-bo { flex-wrap: nowrap; }

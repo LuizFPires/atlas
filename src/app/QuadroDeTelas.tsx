@@ -14,6 +14,8 @@ interface Props {
   marcada: string | null
   onMarcar: (id: string | null) => void
   onUsar: (id: string) => void
+  /** Luiz, 18/12/2026: a chave celular ↔ computador mora no topo do protótipo; mandado aqui, o quadro não mostra as abas. */
+  aparelho?: 'celular' | 'computador'
 }
 
 /** Quais telas estão perto da área visível (Luiz, 24/11/2026: o protótipo cresce além de 40 telas e "não pode travar").
@@ -48,7 +50,7 @@ function useTelasVisiveis(ids: string[]) {
 const BORDA = 14
 const RAIO = 50
 
-export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
+export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar, aparelho }: Props) {
   const [z, setZ] = useState(1) // índice em ZOOMS: começa em 40%
   const zoom = ZOOMS[z]
   // Luiz (03/12/2026): celular e computador misturados se sobrepunham no "Ver todas". Com os dois, uma aba para cada;
@@ -58,7 +60,7 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
   const nCel = numeradas.length - nPc
   const dosDois = nPc > 0 && nCel > 0
   const [aba, setAba] = useState<'celular' | 'computador' | null>(null)
-  const abaVista = aba ?? (nPc > nCel ? 'computador' : 'celular')
+  const abaVista = aparelho ?? aba ?? (nPc > nCel ? 'computador' : 'celular')
   const vistas = dosDois ? numeradas.filter((x) => x.pc === (abaVista === 'computador')) : numeradas
   const soPc = vistas.length > 0 && vistas.every((x) => x.pc)
   const { visivel, guardar } = useTelasVisiveis(telas.map((t) => t.id))
@@ -77,11 +79,11 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
     return () => window.removeEventListener('keydown', tecla)
   }, [cheia])
   return (
-    <section className={`at-quadro${cheia ? ' at-quadro--cheia' : ''}`} aria-label={cheia ? 'Todas as telas do protótipo' : 'Quadro de telas'}
+    <section className={`at-quadro at-quadro--vidro${cheia ? ' at-quadro--cheia' : ''}`} aria-label={cheia ? 'Todas as telas do protótipo' : 'Quadro de telas'}
       {...(cheia ? { role: 'dialog', 'aria-modal': true } : {})}>
       {/* Luiz (03/12/2026): zoom à esquerda e as abas Celular / Computador no canto de cima à direita, na mesma linha. */}
       <div className="at-quadro__topo">
-      <div className="at-quadro__zoom" role="group" aria-label="Tamanho das telas">
+      <div className="at-quadro__zoom at-quadro__zoom--vidro" role="group" aria-label="Tamanho das telas">
         <button type="button" aria-label="Diminuir" disabled={z === 0} onClick={() => setZ((v) => Math.max(0, v - 1))}><Icone nome="zoom-menos" tamanho={16} /></button>
         <span role="status" aria-label="Zoom do quadro">{Math.round(zoom * 100)}%</span>
         <button type="button" aria-label="Aumentar" disabled={z === ZOOMS.length - 1} onClick={() => setZ((v) => Math.min(ZOOMS.length - 1, v + 1))}><Icone nome="zoom-mais" tamanho={16} /></button>
@@ -90,7 +92,7 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar }: Props) {
           : <button type="button" className="at-quadro__todas" aria-label="Ver todas as telas em tela cheia" title="Ver todas as telas em tela cheia" onClick={abrirCheia}><span>Ver todas</span></button>}
         {cheia && <em className="at-quadro__conta">{vistas.length} {vistas.length === 1 ? 'tela' : 'telas'}</em>}
       </div>
-      {dosDois && (
+      {dosDois && !aparelho && (
         <div className="at-proto__abas-vivo at-quadro__abas" role="tablist" aria-label="Telas por aparelho">
           {(['celular', 'computador'] as const).map((a) => (
             <button key={a} type="button" role="tab" aria-selected={a === abaVista} className={`at-proto__aparelho ${a === abaVista ? 'at-proto__aparelho--on' : ''}`} onClick={() => setAba(a)}>

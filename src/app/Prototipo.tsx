@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import '../ui/progresso.css'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, Icone, Microfone, Trabalhando, useVoz } from '../ui'
@@ -8,6 +8,7 @@ import { DicaDoAtlas } from './DicaDoAtlas'
 import { VersoesDaTela } from './VersoesDaTela'
 import { GavetaVersoes } from './GavetaVersoes'
 import { QuadroDeTelas } from './QuadroDeTelas'
+import { Acao, Chave } from './BarraObra'
 import { UsarSistema } from './UsarSistema'
 import { ALTURA_CELULAR, ALTURA_COMPUTADOR, LARGURA_CELULAR, LARGURA_COMPUTADOR } from './tamanhos-tela'
 import { dicasDaTela } from './dicas-do-atlas'
@@ -32,6 +33,11 @@ interface Props {
   vistaInicial?: 'quadro' | 'navegar'
   /** Pedido já escrito na caixa de mudar (vem do "Quero mudar algo" da tela de aprovar, quando falta uma tela). */
   pedidoInicial?: string
+  /** Luiz, 18/12/2026: dentro da obra, as abas (Obra · Protótipo) moram na linha do título, como no painel. */
+  abas?: ReactNode
+  onCanteiro?: () => void
+  /** "Testar a ideia com agentes de IA" vira um ícone do topo. */
+  onTestarIdeia?: () => void
 }
 
 /** Pedidos em paralelo (17/12/2026): cada pedido tem o seu estado; a pergunta curta do Atlas traz opções e o pedido de origem. */
@@ -157,7 +163,8 @@ export function ComputadorPreview({ telas, inicial, titulo, realce = false, avis
 const PAROU = 'O desenho parou no meio: sem internet ou o Claude não respondeu. Nada se perdeu: o protótipo continua sozinho quando der. Deixe o Atlas aberto.'
 
 /** F07: telas desenhadas com o Claude no estilo escolhido, com o celular ao lado. */
-export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro', pedidoInicial = '' }: Props) {
+export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro', pedidoInicial = '', abas, onCanteiro, onTestarIdeia }: Props) {
+  const [aparelhoQ, setAparelhoQ] = useState<'celular' | 'computador' | null>(null) // a chave celular ↔ computador do topo
   const [estado, setEstado] = useState<EstadoProto>({ versoes: [], atual: 0 })
   const [aba, setAba] = useState('')
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -567,20 +574,37 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const prontasEmOrdem = mapaAoVivo.map((m) => prontasAoVivo.get(m.id)).filter((t): t is TelaDesenhada => !!t)
   const telasDoPlay = versao ? versao.telas : desenhando ? prontasEmOrdem : []
 
+  // A chave celular ↔ computador (18/12/2026): começa onde há mais telas, como as abas do quadro faziam.
+  const quadroNPc = versao ? versao.telas.filter((t) => aparelhoDaTela(t) === 'computador').length : 0
+  const quadroNCel = versao ? versao.telas.length - quadroNPc : 0
+  const quadroDosDois = quadroNPc > 0 && quadroNCel > 0
+  const aparelhoVisto: 'celular' | 'computador' = aparelhoQ ?? (quadroNPc > quadroNCel ? 'computador' : 'celular')
+
   return (
     <div className="at-proto">
       <header className="at-proto__cab">
         <div className="at-proto__tit">
-          <span className="at-proto__rotulo">O protótipo{estilo ? ` · Estilo "${estilo.nome}"` : ''}{versao ? ` · Versão ${versao.numero}` : ''}</span>
+          {/* Luiz, 18/12/2026 16h35–16h40 (protótipo aprovado): uma linha só no topo, como no painel da obra. */}
+          <span className="at-proto__rotulo">{onCanteiro && <><button type="button" className="at-proto__canteiro" onClick={onCanteiro}>← Canteiro de obras</button> · </>}O protótipo{estilo ? ` · Estilo "${estilo.nome}"` : ''}{versao ? ` · Versão ${versao.numero}` : ''}</span>
           <h1>{obra.nome}</h1>
         </div>
+        {abas}
         {/* Luiz (29/11/2026): sempre o quadro (sem "Uma tela por vez"); sem "← Voltar" (a faixa das etapas faz isso);
-            Testar e Ver no celular na linha do título; "Telas aprovadas" desce para o canto de baixo à direita. */}
-        <div className="at-proto__acoes">
-          {estado.versoes.length > 1 && <Botao variante="secundario" disabled={ocupado} onClick={() => setVerVersoes(true)}><Icone nome="relogio" tamanho={16} /> Versões · {estado.versoes.length}</Botao>}
-          {versao && <Botao variante="secundario" onClick={() => setPlayEm(marcada ?? versao.telas[0].id)}><Icone nome="play" tamanho={16} /> Testar</Botao>}
-          {versao && prototipo.linkCelular && <Botao variante="secundario" onClick={() => setCelular(true)}><Icone nome="qrcode" tamanho={16} /> Ver no celular</Botao>}
-          {versao && podeMarca && <Botao variante="secundario" onClick={() => setMarcaAberta(true)}><Icone nome="paleta" tamanho={16} /> Sua marca</Botao>}
+            "Telas aprovadas" desce para o canto de baixo à direita. 18/12/2026: as ações viram ícones com nome e frase no hover. */}
+        <div className="at-bo at-proto__acoes" role="toolbar" aria-label="Ações do protótipo">
+          <span className="at-bo__grupo">
+            {estado.versoes.length > 1 && <Acao icone="relogio" nome={`Versões · ${estado.versoes.length}`} frase="Cada vez que as telas mudam, o Atlas guarda uma versão. Volte a qualquer uma com um toque." onClick={() => { if (!ocupado) setVerVersoes(true) }} />}
+            {versao && <Acao icone="play" nome="Testar" frase="Abre o sistema em tela cheia para você tocar e navegar como se já estivesse pronto." onClick={() => setPlayEm(marcada ?? versao.telas[0].id)} />}
+            {versao && prototipo.linkCelular && <Acao icone="qrcode" nome="Ver no celular" frase="Mostra um código para abrir as telas no seu celular e mandar para a equipe comentar." onClick={() => setCelular(true)} />}
+            {versao && podeMarca && <Acao icone="paleta" nome="Sua marca" frase="Coloque a sua logo ou a identidade visual inteira (cores, letras e logo) nas telas." onClick={() => setMarcaAberta(true)} />}
+            {versao && onTestarIdeia && <Acao icone="robo" nome="Testar a ideia com agentes de IA" frase="Agentes de IA fazem o papel dos seus clientes e dizem o que acharam da ideia, antes de construir." onClick={onTestarIdeia} />}
+          </span>
+          {versao && quadroDosDois && <>
+            <i className="at-bo__sep" aria-hidden="true" />
+            <Chave nome="Celular ou computador" esquerda="celular" direita="computador" ligada={aparelhoVisto === 'computador'} onClick={() => setAparelhoQ(aparelhoVisto === 'computador' ? 'celular' : 'computador')}>
+              <b>Celular:</b> as telas do app no celular.<br /><b>Computador:</b> as telas do sistema no computador.<br />{`Agora: ${aparelhoVisto === 'computador' ? (quadroNPc === 1 ? '1 tela de computador' : `${quadroNPc} telas de computador`) : (quadroNCel === 1 ? '1 tela de celular' : `${quadroNCel} telas de celular`)}.`}
+            </Chave>
+          </>}
         </div>
       </header>
       {logoNova && <p className="at-proto__logo-nova" role="status"><Icone nome="check" tamanho={16} /> A logo entrou em todas as telas.</p>}
@@ -822,7 +846,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       )}
 
       {versao && !comparando && vista === 'quadro' && (
-        <QuadroDeTelas telas={versao.telas} marcada={marcada} onMarcar={(id) => { setMarcada(id); if (id) abrirGaveta(false) }} onUsar={(id) => setPlayEm(id)} />
+        <QuadroDeTelas telas={versao.telas} aparelho={quadroDosDois ? aparelhoVisto : undefined} marcada={marcada} onMarcar={(id) => { setMarcada(id); if (id) abrirGaveta(false) }} onUsar={(id) => setPlayEm(id)} />
       )}
 
       {playEm && telasDoPlay.length > 0 && (
@@ -855,10 +879,12 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       )}
 
       {!pedeRelato && !desenhando && pronto && versao && !gaveta && (
-        <div className="at-proto__fala">
+        <div className="at-proto__fala" role="group" aria-label="Pedir mudança nas telas">
           {(() => { const ult = [...msgs].reverse().find((m) => m.quem === 'CLAUDE'); return ult && msgs.length > vistas ? <div className="at-proto__fala-balao" role="status"><b>CLAUDE</b><span>{ult.txt}</span><button type="button" aria-label="Fechar o recado" onClick={() => setVistas(msgs.length)}><Icone nome="x" tamanho={14} /></button></div> : null })()}
           <button type="button" className="at-proto__fala-mic" aria-label="Pedir mudança falando" onClick={() => abrirGaveta(true)}><Icone nome="microfone" tamanho={26} /></button>
-          <button type="button" className="at-proto__fala-txt" onClick={() => abrirGaveta(false)}>Pedir mudança{msgs.some((m) => m.quem === 'VOCÊ') ? ` · ${msgs.filter((m) => m.quem === 'VOCÊ').length}` : ''}</button>
+          {/* 18/12/2026: uma barra de vidro no centro, embaixo; os pedidos já feitos viram um número discreto. */}
+          <button type="button" className="at-proto__fala-txt" aria-label="Pedir mudança escrevendo: Fale o que quer mudar nas telas" onClick={() => abrirGaveta(false)}>Fale o que quer mudar nas telas</button>
+          {msgs.some((m) => m.quem === 'VOCÊ') && <span className="at-proto__fala-conta">{msgs.filter((m) => m.quem === 'VOCÊ').length === 1 ? '1 pedido' : `${msgs.filter((m) => m.quem === 'VOCÊ').length} pedidos`}</span>}
         </div>
       )}
       {!pedeRelato && gaveta && (

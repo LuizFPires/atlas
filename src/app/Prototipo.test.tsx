@@ -932,3 +932,52 @@ describe('Sua marca', () => {
     expect(ajustar.mock.calls.at(-1)![1]).toContain('estilo/identidade/manual-zoe.pdf')
   })
 })
+
+// Luiz, 18/12/2026 16h35–16h40 (protótipo aprovado no canvas, "Protótipo das telas"): o mesmo jeito limpo do painel.
+describe('protótipo no jeito limpo', () => {
+  const abrir = async (extra: Record<string, unknown> = {}, prototipo: PontePrototipo = criarPrototipoFixture()) => {
+    const user = userEvent.setup()
+    render(<TemaProvider><Prototipo obra={obra} estilo={ESTILOS_EXEMPLO[0]} prototipo={prototipo} onVoltar={() => {}} onConcluir={() => {}} {...extra} /></TemaProvider>)
+    await user.type(await screen.findByRole('textbox', { name: /Conte tudo o que você imagina/ }), 'Agenda do dia e marcar horário.')
+    await user.click(screen.getByRole('button', { name: 'Desenhar as telas' }))
+    await screen.findByRole('region', { name: 'Quadro de telas' })
+    return user
+  }
+
+  test('o topo é uma linha só: ícones com o nome e uma frase no hover; Testar a ideia vai para os agentes', async () => {
+    const onTestarIdeia = vi.fn()
+    const onCanteiro = vi.fn()
+    const user = await abrir({ onTestarIdeia, onCanteiro, abas: <div role="tablist" aria-label="Partes da obra X" /> })
+    const barra = screen.getByRole('toolbar', { name: 'Ações do protótipo' })
+    expect(barra.closest('header')).not.toBeNull()
+    expect(screen.getByRole('tablist', { name: 'Partes da obra X' }).closest('header')).toBe(barra.closest('header'))
+    expect(within(barra).getByRole('button', { name: 'Testar' })).toHaveAccessibleDescription(/Abre o sistema em tela cheia/)
+    await user.click(within(barra).getByRole('button', { name: 'Testar a ideia com agentes de IA' }))
+    expect(onTestarIdeia).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /Canteiro de obras/ }))
+    expect(onCanteiro).toHaveBeenCalled()
+  })
+
+  test('celular e computador: uma chave no topo troca as telas do quadro, com a explicação no hover', async () => {
+    const base = criarPrototipoFixture()
+    const p: PontePrototipo = { ...base, desenhar: async (...a: Parameters<PontePrototipo['desenhar']>) => { const e = await base.desenhar(...a); e.versoes[0].telas[0] = { ...e.versoes[0].telas[0], aparelho: 'computador' }; return e } }
+    const user = await abrir({}, p)
+    const chave = screen.getByRole('switch', { name: 'Celular ou computador' })
+    expect(chave).toHaveAccessibleDescription(/Celular: as telas do app no celular/)
+    expect(chave).toHaveAttribute('aria-checked', 'false')
+    const quadro = screen.getByRole('region', { name: 'Quadro de telas' })
+    expect(within(quadro).getAllByRole('button', { name: /^Tela \d+ · / })).toHaveLength(3)
+    await user.click(chave)
+    expect(chave).toHaveAttribute('aria-checked', 'true')
+    expect(within(quadro).getAllByRole('button', { name: /^Tela \d+ · / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Tela 1 · Marcar horário'])
+    expect(screen.queryByRole('tablist', { name: 'Telas por aparelho' })).toBeNull()
+  })
+
+  test('pedir mudança é uma barra de vidro no centro, embaixo, com o microfone', async () => {
+    const user = await abrir()
+    const barra = screen.getByRole('group', { name: 'Pedir mudança nas telas' })
+    expect(within(barra).getByRole('button', { name: 'Pedir mudança falando' })).toBeInTheDocument()
+    await user.click(within(barra).getByRole('button', { name: /Fale o que quer mudar nas telas/ }))
+    expect(await screen.findByLabelText('Pedir ajuste')).toBeInTheDocument()
+  })
+})
