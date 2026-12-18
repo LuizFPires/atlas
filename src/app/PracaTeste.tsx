@@ -78,7 +78,7 @@ export function PracaTeste({ agentes, eventos, fase, nome, hud, grupo = 'Profiss
   const { pos, grupos } = useMemo(() => posicoes(agentes, grupo), [agentes.length, grupo]) // eslint-disable-line react-hooks/exhaustive-deps
   const { rede, ligas } = useMemo(() => montarRede(agentes, eventos, pos, grupos.length), [agentes.length, eventos.length, pos, grupos.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const porId = useMemo(() => new Map(agentes.map((a) => [a.id, a])), [agentes])
-  const estado = useRef({ agentes, fase, calor, vista, sel, rede, ligas, porId, arcos: [] as Arco[], vistos: 0, t0: 0, cometas: Array.from({ length: 16 }, (_, i) => ({ r: 1.5 + ((i * 37) % 14) / 10, v: 0.6 + ((i * 53) % 9) / 10, f: i * 0.7, h: 0.4 + ((i * 29) % 24) / 10 })) })
+  const estado = useRef({ agentes, fase, calor, vista, sel, rede, ligas, porId, arcos: [] as Arco[], vistos: 0, t0: 0, sementes: new Map<string, number>(), conversaEm: 0, cometas: Array.from({ length: 16 }, (_, i) => ({ r: 1.5 + ((i * 37) % 14) / 10, v: 0.6 + ((i * 53) % 9) / 10, f: i * 0.7, h: 0.4 + ((i * 29) % 24) / 10 })) })
   useEffect(() => { Object.assign(estado.current, { agentes, fase, calor, vista, sel, rede, ligas, porId }) }, [agentes, fase, calor, vista, sel, rede, ligas, porId])
 
   // contadores da conversa (iguais ao protótipo): quem posta, comenta, discute e muda de opinião
@@ -218,6 +218,19 @@ export function PracaTeste({ agentes, eventos, fase, nome, hud, grupo = 'Profiss
       const cometa = ([x, y]: [number, number, boolean]) => { ctx.fillStyle = '#F4FFD6'; ctx.shadowColor = '#C6F135'; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(x, y, 2.3, 0, 6.29); ctx.fill(); ctx.shadowBlur = 0 }
       rastros.filter((r) => !r[2]).forEach(cometa)
       const pul = 0.5 + 0.5 * Math.sin(tempo * 2)
+      // Luiz, 18/12/2026 19h36 ("mais dinamismo, como uma história"): cada pessoa anda devagar pela praça (mais na conversa),
+      // a ideia manda raios com um ponto andando até quem está olhando, e na conversa sempre há alguém falando com alguém.
+      const andar = (id: string, p: { x: number; y: number }) => {
+        let f = st.sementes.get(id)
+        if (f === undefined) { let h = 0; for (let k = 0; k < id.length; k++) h = (h * 31 + id.charCodeAt(k)) | 0; f = ((h >>> 0) % 1000) / 1000 * 6.28; st.sementes.set(id, f) }
+        const amp = st.fase === 'conversa' ? 0.55 : 0.3
+        return { x: p.x + Math.sin(tempo * 0.45 + f) * amp, y: p.y + Math.cos(tempo * 0.38 + f * 1.7) * amp }
+      }
+      if (!quieto && st.fase === 'conversa' && st.ligas.length && st.arcos.length < 8 && agoraMs - st.conversaEm > 350) {
+        st.conversaEm = agoraMs
+        const [a, b] = st.ligas[Math.floor(Math.random() * st.ligas.length)]
+        st.arcos.push({ de: a, para: b, cor: `rgb(${rgb(st.porId.get(a)?.r ?? null)})`, t: 0 })
+      }
       const cubo = (cx: number, cy: number, w: number, d: number, h: number, alfa: number) => {
         const p = (x: number, y: number, z: number) => proj(W, H, s, x, y, z)
         const b = [p(cx - w, cy - d, 0), p(cx + w, cy - d, 0), p(cx + w, cy + d, 0), p(cx - w, cy + d, 0)], tp = [p(cx - w, cy - d, h), p(cx + w, cy - d, h), p(cx + w, cy + d, h), p(cx - w, cy + d, h)]
@@ -229,7 +242,8 @@ export function PracaTeste({ agentes, eventos, fase, nome, hud, grupo = 'Profiss
       const lista = st.agentes.map((a) => [a, pos.get(a.id)] as const).filter(([, p]) => p).sort((x, y) => (x[1]!.x + x[1]!.y) - (y[1]!.x + y[1]!.y))
       lista.forEach(([a, p], i) => {
         if (i / lista.length > vis) return
-        const q = proj(W, H, s, p!.x, p!.y, 0)
+        const w = andar(a.id, p!)
+        const q = proj(W, H, s, w.x, w.y, 0)
         const k = s * 0.22 * p!.alt
         ctx.globalAlpha = st.calor ? 0.3 : 1
         ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(q[0], q[1], k * 0.9, k * 0.4, 0, 0, 6.29); ctx.fill()
@@ -242,9 +256,12 @@ export function PracaTeste({ agentes, eventos, fase, nome, hud, grupo = 'Profiss
         const topo = proj(W, H, s, 0, 0, 2.6)
         ctx.lineWidth = 1
         lista.forEach(([a, p], i) => {
-          if (a.r || (i + Math.floor(tempo * 3)) % 9) return
-          const q = proj(W, H, s, p!.x, p!.y, 0.4)
-          ctx.strokeStyle = 'rgba(198,241,53,.3)'; ctx.beginPath(); ctx.moveTo(topo[0], topo[1]); ctx.lineTo(q[0], q[1]); ctx.stroke()
+          if ((i + Math.floor(tempo * 2)) % (a.r ? 11 : 5)) return
+          const w = andar(a.id, p!)
+          const q = proj(W, H, s, w.x, w.y, 0.4)
+          ctx.strokeStyle = a.r ? `rgba(${rgb(a.r)},.35)` : 'rgba(198,241,53,.32)'; ctx.beginPath(); ctx.moveTo(topo[0], topo[1]); ctx.lineTo(q[0], q[1]); ctx.stroke()
+          const fr = (tempo * 1.3 + i * 0.17) % 1
+          ctx.fillStyle = '#F4FFD6'; ctx.shadowColor = '#C6F135'; ctx.shadowBlur = 8; ctx.beginPath(); ctx.arc(topo[0] + (q[0] - topo[0]) * fr, topo[1] + (q[1] - topo[1]) * fr, 2.2, 0, 6.29); ctx.fill(); ctx.shadowBlur = 0
         })
       }
       if (st.calor) grupos.forEach((nomeG, gi) => { const a = ((gi + 0.5) / grupos.length) * Math.PI * 2 - Math.PI; const q = proj(W, H, s, Math.cos(a) * 7.6, Math.sin(a) * 7.6, 0); rotulo(q[0], q[1], nomeG, statsGrupo(gi)) })
@@ -252,7 +269,8 @@ export function PracaTeste({ agentes, eventos, fase, nome, hud, grupo = 'Profiss
         for (const u of st.arcos) {
           u.t += quieto ? 1 : 0.012
           if (u.t < 0 || u.t > 1) continue
-          const de = pos.get(u.de), para = pos.get(u.para); if (!de || !para) continue
+          const de0 = pos.get(u.de), para0 = pos.get(u.para); if (!de0 || !para0) continue
+          const de = andar(u.de, de0), para = andar(u.para, para0)
           const pa = proj(W, H, s, de.x, de.y, 0.7), pb = proj(W, H, s, para.x, para.y, 0.7)
           const d = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]); const mx = (pa[0] + pb[0]) / 2, my = (pa[1] + pb[1]) / 2 - d * 0.35
           const al = Math.sin(u.t * Math.PI)

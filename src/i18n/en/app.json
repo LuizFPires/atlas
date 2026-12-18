@@ -1,4 +1,6 @@
 {
+  "Conversa entre as pessoas: rodada {0} de {1}": "Conversation between people: round {0} of {1}",
+  "· RODADA {0} DE {1}": "· ROUND {0} OF {1}",
   "onde fica o código": "where the code lives",
   "Depois do GitHub": "After GitHub",
   "Depois do Supabase": "After Supabase",
