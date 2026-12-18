@@ -162,6 +162,7 @@ const contatoDoDono = () => { try { licenca.email().then((e) => { if (e) emailDo
 // a nuvem devolve no fim do passo. Nuvem desligada (o padrão): nada muda.
 const { criarVez, repoDaPasta, criarChamada } = require('./adaptadores/vez.cjs')
 // O jeito de trabalhar do dono (tela 1: "Computador ou nuvem" / "Só com o computador ligado") e a chave do Claude no cofre.
+const { situacaoDaLigacao } = require('./adaptadores/nuvem.cjs')
 const nuvemCfg = require('./adaptadores/nuvem.cjs').criarNuvem({
   dados: path.join(app.getPath('userData'), 'nuvem'), cofre,
   rodarClaude: (args, o) => require('./seguro.cjs').executarClaude(args, o),
@@ -1083,9 +1084,26 @@ const ligarNuvemDasObras = async () => {
     const repo = repoDaPasta(dir)
     if (!repo) continue
     if (nuvemCfg.obraLigada(dir)) { if (await nuvemCfg.faltaCopiar(dir).catch(() => false)) await nuvemCfg.copiarChavesNoAr([dir]).catch(() => 0); continue }
-    try { await nuvemCfg.ligarObra(dir, repo, String(pasta)) } catch { /* tenta na próxima volta */ }
+    try { await nuvemCfg.ligarObra(dir, repo, String(pasta)); erroAoLigar.delete(String(pasta)) } catch (e) { erroAoLigar.set(String(pasta), String((e && e.message) || 'desconhecido')) /* tenta na próxima volta */ }
   }
 }
+// Luiz (18/12/2026, obra APV do João): a ligação falhava calada. Guarda o último motivo por obra e diz em que pé está, para o Atlas avisar.
+const erroAoLigar = new Map()
+async function situacaoDaNuvemDaObra(pasta) {
+  let dir = null; try { dir = dirDaObraVez(String(pasta)) } catch { dir = null }
+  const repo = dir ? repoDaPasta(dir) : null
+  const app = nuvemLigada() && repo ? await nuvemCfg.appInstalado().then((a) => (a ? a.app_instalado === true : null), () => null) : null
+  return situacaoDaLigacao({ nuvemEscolhida: nuvemLigada(), temRepo: !!repo, ligada: !!(dir && nuvemCfg.obraLigada(dir)), claudeAutorizado: await nuvemCfg.claudeAutorizado(), appInstalado: app, erro: erroAoLigar.get(String(pasta)) ?? null })
+}
+handle('atlas:nuvem:ligacao', (pasta) => situacaoDaNuvemDaObra(String(pasta)))
+handle('atlas:nuvem:ligarAgora', async (pasta) => {
+  let dir; try { dir = dirDaObraVez(String(pasta)) } catch { return situacaoDaNuvemDaObra(String(pasta)) }
+  const repo = repoDaPasta(dir)
+  if (nuvemLigada() && repo && !nuvemCfg.obraLigada(dir) && (await nuvemCfg.claudeAutorizado())) {
+    try { await nuvemCfg.ligarObra(dir, repo, String(pasta)); erroAoLigar.delete(String(pasta)) } catch (e) { erroAoLigar.set(String(pasta), String((e && e.message) || 'desconhecido')) }
+  }
+  return situacaoDaNuvemDaObra(String(pasta))
+})
 // Conta ligada ou chave trocada (Vercel/Supabase): a chave nova vai para o cofre do GitHub das obras já ligadas (com a licença do dono).
 const copiarChavesNoArDepois = () => {
   if (!nuvemLigada() || !nuvemCfg.config().noar) return

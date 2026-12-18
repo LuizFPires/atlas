@@ -239,4 +239,22 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarClaudeNoTerminal = rodarCl
   }
 }
 
-module.exports = { criarNuvem, tokenDaSaida, WORKFLOW_VERSAO }
+/** Códigos de falha que a tela sabe explicar (o resto vira "desconhecido": nada de texto cru de erro na tela). */
+const ERROS_LIGAR = new Set(['nuvem-claude-nao-autorizou', 'nuvem-repo-invalido', 'servidor-indisponivel', 'nuvem-sem-github', 'nuvem-segredo', 'nuvem-workflow', 'sem-internet'])
+
+/**
+ * Luiz (18/12/2026 11h06, obra APV do João): em que pé está a ligação de UMA obra com a nuvem, por regra fixa.
+ * so-computador (a pessoa escolheu só o computador), ligada, sem-github (a obra ainda não foi para o GitHub), sem-claude (falta
+ * autorizar o Claude para a nuvem), sem-app (falta liberar o app do Atlas no GitHub), ligando (o Atlas ainda vai tentar), falhou.
+ */
+function situacaoDaLigacao({ nuvemEscolhida, temRepo, ligada, claudeAutorizado, appInstalado, erro }) {
+  if (!nuvemEscolhida) return { situacao: 'so-computador' }
+  if (ligada) return { situacao: 'ligada' }
+  if (!temRepo) return { situacao: 'sem-github' }
+  if (!claudeAutorizado) return { situacao: 'sem-claude' }
+  if (appInstalado === false) return { situacao: 'sem-app' }
+  if (erro) return { situacao: 'falhou', erro: ERROS_LIGAR.has(erro) ? erro : 'desconhecido' }
+  return { situacao: 'ligando' }
+}
+
+module.exports = { criarNuvem, tokenDaSaida, WORKFLOW_VERSAO, situacaoDaLigacao }

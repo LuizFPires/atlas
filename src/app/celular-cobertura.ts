@@ -100,6 +100,9 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:nuvem:app': { interno: 'confere se o app do Atlas está no GitHub do dono' },
   'atlas:nuvem:escolher': { excecao: 'Escolher computador ou nuvem acontece na instalação, no computador, junto com a autorização do Claude (que é sempre no site da Anthropic, no computador do dono). É essa escolha que faz a obra andar pelo celular com o computador desligado.' },
   'atlas:nuvem:autorizarClaude': { excecao: 'Autorizar o Claude é sempre no site da Anthropic, no computador do dono (regra da Anthropic: o Atlas nunca faz o login do Claude por ninguém).' },
+  // Luiz (18/12/2026, obra APV do João): em que pé está a ligação da obra com a nuvem e o "Ligar agora".
+  'atlas:nuvem:ligacao': { excecao: 'Ligar a obra à nuvem grava a chave do Claude, que mora só no cofre deste computador; sem o computador ligado não há como ligar. O aviso aparece no computador.' },
+  'atlas:nuvem:ligarAgora': { excecao: 'Ligar a obra à nuvem grava a chave do Claude, que mora só no cofre deste computador; sem o computador ligado não há como ligar.' },
   'atlas:nuvem:obra': { mostra: 'nuvem (onde a obra está, minutos do GitHub e "voltando para o computador": o servidor manda ao celular)' },
   'atlas:nuvem:liberarNoAr': { celular: ['chave_conta'] },
   'atlas:nuvem:jeito': { mostra: 'o celular troca direto no servidor do Atlas (Conta → Jeito de trabalhar), sem pedido ao computador; o computador fica sabendo na próxima conta dos minutos' },

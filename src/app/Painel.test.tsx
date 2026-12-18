@@ -792,3 +792,47 @@ describe('nuvem ligada: confirmação uma vez e selo sempre', () => {
     await waitFor(() => expect(painel.chamadas).toContain('continuar'))
   })
 })
+
+// Luiz (18/12/2026 11h06, obra APV do João): a nuvem escolhida e a obra nunca ligada, sem ninguém saber. Agora o painel avisa,
+// explica para que serve a nuvem (a construção segue com o computador desligado) e mostra o botão certo para o que falta.
+test('nuvem escolhida e obra não ligada: o painel avisa, explica a vantagem e o botão resolve o que falta', async () => {
+  const agora = () => new Date(2026, 10, 18, 14, 40)
+  const { criarNuvemFixture } = await import('./ponte-nuvem')
+  const nuvem = criarNuvemFixture({ escolha: 'nuvem', ligada: true, claudeAutorizado: false })
+  let situacao: 'sem-claude' | 'ligada' = 'sem-claude'
+  const ligarAgora = vi.fn(async () => { situacao = 'ligada'; return { situacao } })
+  Object.assign(nuvem, { ligacao: async () => ({ situacao }), ligarAgora, obra: async () => null })
+  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
+  const aviso = await screen.findByRole('region', { name: 'Esta obra ainda não está ligada à nuvem' })
+  expect(aviso).toHaveTextContent('mesmo com o computador desligado')
+  expect(aviso).toHaveTextContent('Falta autorizar o Claude')
+  await userEvent.click(within(aviso).getByRole('button', { name: 'Autorizar o Claude e ligar' }))
+  await waitFor(() => expect(ligarAgora).toHaveBeenCalledWith(obra.pasta))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Esta obra ainda não está ligada à nuvem' })).toBeNull())
+})
+
+test('nuvem escolhida e a ligação falhou: mostra o motivo em palavras simples e "Ligar agora"', async () => {
+  const agora = () => new Date(2026, 10, 18, 14, 40)
+  const { criarNuvemFixture } = await import('./ponte-nuvem')
+  const nuvem = criarNuvemFixture({ escolha: 'nuvem', ligada: true, claudeAutorizado: true })
+  const ligarAgora = vi.fn(async () => ({ situacao: 'falhou' as const, erro: 'servidor-indisponivel' }))
+  Object.assign(nuvem, { ligacao: async () => ({ situacao: 'falhou', erro: 'servidor-indisponivel' }), ligarAgora, obra: async () => null })
+  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
+  const aviso = await screen.findByRole('region', { name: 'Esta obra ainda não está ligada à nuvem' })
+  expect(aviso).toHaveTextContent('não conseguiu falar com o servidor do Atlas')
+  await userEvent.click(within(aviso).getByRole('button', { name: 'Ligar agora' }))
+  expect(ligarAgora).toHaveBeenCalledWith(obra.pasta)
+})
+
+test('só com o computador (ou já ligada): nenhum aviso de ligação', async () => {
+  const agora = () => new Date(2026, 10, 18, 14, 40)
+  const { criarNuvemFixture } = await import('./ponte-nuvem')
+  for (const situacao of ['so-computador', 'ligada'] as const) {
+    const nuvem = criarNuvemFixture({ escolha: 'nuvem', ligada: true, claudeAutorizado: true })
+    Object.assign(nuvem, { ligacao: async () => ({ situacao }) })
+    const { unmount } = render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
+    await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
+    expect(screen.queryByRole('region', { name: 'Esta obra ainda não está ligada à nuvem' })).toBeNull()
+    unmount()
+  }
+})
