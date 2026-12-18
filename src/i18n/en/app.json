@@ -6,6 +6,8 @@
   "Um toque e ele fica num endereço grátis da Vercel (algo como": "One tap and it goes to a free Vercel address (something like",
   ".vercel.app). Depois você cria a sua senha de dono e coloca a equipe, aqui mesmo.": ".vercel.app). Then you create your owner password and add your team, right here.",
   "DEPOIS DE COLOCAR NO AR": "AFTER IT GOES ONLINE",
+  "Conversa entre as pessoas: rodada {0} de {1}": "Conversation between people: round {0} of {1}",
+  "· RODADA {0} DE {1}": "· ROUND {0} OF {1}",
   "onde fica o código": "where the code lives",
   "Depois do GitHub": "After GitHub",
   "Depois do Supabase": "After Supabase",

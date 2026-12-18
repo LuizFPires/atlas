@@ -25,7 +25,8 @@ const { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, umaLinha, extrairJson } = requir
 
 const QUANTIDADES = [100, 250, 500, 1000]
 const LOTE = 20
-const RODADAS = 6
+// Luiz, 18/12/2026 19h36: 3 rodadas com o dobro de gente falando em cada (a mesma conversa, metade das esperas).
+const RODADAS = 3
 const LOTE_CONVERSA = 15
 // Rapidez (Luiz, 28/11/2026, "Testar a ideia está muito lento"): até JUNTOS lotes perguntam ao Claude ao mesmo tempo.
 const JUNTOS = 5
@@ -327,7 +328,7 @@ function criarTestarIdeia({ raiz, disparo, agora = () => new Date(), agendar = (
     const rnd = semente(n * 104729 + (meta.rodada || 0))
     const com = agentes.filter((a) => reacoes[a.id])
     const porId = new Map(agentes.map((a) => [a.id, a]))
-    const k = Math.min(100, Math.max(10, Math.round(com.length * 0.12)))
+    const k = Math.min(200, Math.max(20, Math.round(com.length * 0.24)))
     const peso = (a) => ({ Animado: 1.4, Apressado: 1.1, Detalhista: 0.9, Desconfiado: 1.2 }[a.tracos.Jeito] || 1)
     for (let rodada = (meta.rodada || 0) + 1; rodada <= RODADAS; rodada++) {
       // quem fala nesta rodada: sorteio com peso pelo jeito (como o "activity_level" do MiroFish)
@@ -442,7 +443,7 @@ function criarTestarIdeia({ raiz, disparo, agora = () => new Date(), agendar = (
     const m = ler(cwd, n, 'teste.json', null)
     if (!m) return null
     const r = m.etapa === 'pronto' ? ler(cwd, n, 'relatorio.json', null) : null
-    return { n, criadoEm: m.criadoEm, quantidade: m.quantidade, mesmosDe: m.mesmosDe || null, versao: m.versao || null, etapa: m.etapa, estado: m.estado, motivo: m.motivo || null, feitos: m.feitos || 0, olhados: m.olhados || 0, rodada: m.rodada || 0, termometro: r ? r.geral : null, maisContra: r && r.fracos[0] ? r.fracos[0].tema : null }
+    return { n, rodadas: RODADAS, criadoEm: m.criadoEm, quantidade: m.quantidade, mesmosDe: m.mesmosDe || null, versao: m.versao || null, etapa: m.etapa, estado: m.estado, motivo: m.motivo || null, feitos: m.feitos || 0, olhados: m.olhados || 0, rodada: m.rodada || 0, termometro: r ? r.geral : null, maisContra: r && r.fracos[0] ? r.fracos[0].tema : null }
   }
 
   return {

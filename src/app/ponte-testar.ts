@@ -14,6 +14,8 @@ export interface ResumoTeste {
   feitos: number
   olhados: number
   rodada?: number
+  /** Quantas rodadas a conversa tem (18/12/2026: 3; testes antigos não mandam = 6). */
+  rodadas?: number
   termometro: ContagemTeste | null
   maisContra: string | null
 }

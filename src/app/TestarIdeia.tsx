@@ -187,7 +187,7 @@ function andamentoDoTeste(r: ResumoTeste, parado = false, agora = Date.now()): {
   const q = Math.max(1, r.quantidade)
   // Luiz, 07/12/2026: com o Atlas fechado no computador a barra andava sozinha até 90% e parecia travada. Parado é parado.
   if (parado) {
-    const pct = r.etapa === 'entender' ? 3 : r.etapa === 'agentes' ? 95 : r.etapa === 'olhar' ? Math.round((Math.min(r.olhados, q) / q) * 100) : r.etapa === 'conversa' ? Math.round(((r.rodada || 0) / 6) * 100) : 95
+    const pct = r.etapa === 'entender' ? 3 : r.etapa === 'agentes' ? 95 : r.etapa === 'olhar' ? Math.round((Math.min(r.olhados, q) / q) * 100) : r.etapa === 'conversa' ? Math.round(((r.rodada || 0) / (r.rodadas || 6)) * 100) : 95
     return { pct, texto: 'Parado: o notebook está desligado ou com o Atlas fechado. O teste continua sozinho, do ponto em que estava, quando o Atlas abrir de novo no computador.' }
   }
   if (r.etapa === 'entender' || r.etapa === 'agentes') {
@@ -196,7 +196,7 @@ function andamentoDoTeste(r: ResumoTeste, parado = false, agora = Date.now()): {
     return { pct, texto: `O Claude está lendo o seu sistema para criar ${mil(q)} pessoas diferentes. Costuma levar 1 a 2 minutos.` }
   }
   if (r.etapa === 'olhar') return { pct: Math.round((Math.min(r.olhados, q) / q) * 100), texto: `${mil(Math.min(r.olhados, q))} de ${mil(q)} pessoas já olharam as telas` }
-  if (r.etapa === 'conversa') return { pct: Math.round(((r.rodada || 0) / 6) * 100), texto: `Conversa entre as pessoas: rodada ${r.rodada || 0} de 6` }
+  if (r.etapa === 'conversa') return { pct: Math.round(((r.rodada || 0) / (r.rodadas || 6)) * 100), texto: `Conversa entre as pessoas: rodada ${r.rodada || 0} de ${r.rodadas || 6}` }
   return { pct: 95, texto: 'Montando o relatório: falta pouco' }
 }
 
@@ -240,7 +240,7 @@ function TesteAberto({ pasta, nome, ponte, n, direto, entrevistar, onVoltar, onD
   const quem = new Map(cena.agentes.map((a) => [a.id, a]))
   const comoTelas = telas ? `as ${telas} telas` : 'as telas'
   const fase = FASES[Math.max(0, Math.min(idx, FASES.length - 1))]
-  const hud = { rotulo: pronto ? 'PRONTO' : `${fase.hud}${r.etapa === 'conversa' && r.rodada ? ` · RODADA ${r.rodada} DE 6` : ''}`, n: r.etapa === 'olhar' ? r.olhados : r.feitos, de: r.quantidade }
+  const hud = { rotulo: pronto ? 'PRONTO' : `${fase.hud}${r.etapa === 'conversa' && r.rodada ? ` · RODADA ${r.rodada} DE ${r.rodadas || 6}` : ''}`, n: r.etapa === 'olhar' ? r.olhados : r.feitos, de: r.quantidade }
   const pausadoVoce = r.estado === 'pausado-voce'
   return (
     <>
