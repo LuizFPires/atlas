@@ -815,3 +815,15 @@ describe('o Atlas confere o que falta', () => {
     expect(pedidos.at(-1)).toBe('Crie a tela de emissão de nota fiscal')
   })
 })
+
+// Luiz (17/12/2026, grupo A): o botão de seguir mostra quantas telas faltam aprovar e aprova as que faltam ao seguir.
+test('aprovação: faltando telas, o botão de seguir aprova as que faltam e segue para as contas', async () => {
+  const base = criarPrototipoFixture()
+  const aprovar = vi.fn(async () => ({ aprovadas: ['a', 'b'], total: 2 }))
+  const p: PontePrototipo = { ...base, aprovacao: async () => ({ aprovadas: ['a'], total: 2 }), aprovar }
+  const { user, onConcluir } = await montar(p)
+  const botao = await screen.findByRole('button', { name: 'Aprovar a 1 tela que falta e abrir as contas →' })
+  await user.click(botao)
+  expect(aprovar).toHaveBeenCalledWith('agenda-da-barbearia-do-ze', 'todas')
+  expect(onConcluir).toHaveBeenCalled()
+})

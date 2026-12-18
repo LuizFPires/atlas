@@ -55,9 +55,12 @@ export function escalaDoCelular(largura: number, altura: number): number {
 }
 
 /** M35 (P1Computador): a prévia conta qual tela está aberta (só o script do Atlas, com nonce) e volta a uma tela a pedido. */
-export type AvisoDaTela = { nonce: string; onTela: (id: string) => void; irPara: { id: string; n: number } | null }
+export type AvisoDaTela = { nonce: string; onTela: (id: string) => void; irPara: { id: string; n: number } | null
+  /** Modo Editar (17/12/2026): tocar num texto não navega; a prévia conta qual texto foi tocado. */
+  editar?: boolean; onToque?: (texto: string) => void }
 function useAvisoDaTela(quadro: RefObject<HTMLIFrameElement | null>, aviso?: AvisoDaTela) {
   const onTela = aviso?.onTela
+  const onToque = aviso?.onToque
   useEffect(() => {
     if (!onTela) return
     const ouvir = (ev: MessageEvent) => {
@@ -65,10 +68,22 @@ function useAvisoDaTela(quadro: RefObject<HTMLIFrameElement | null>, aviso?: Avi
       if (!janela || ev.source !== janela) return
       const d = ev.data as { tipo?: unknown; id?: unknown } | null
       if (d && d.tipo === 'atlas:tela' && typeof d.id === 'string' && /^[a-z0-9][a-z0-9-]{0,80}$/.test(d.id)) onTela(d.id)
+      const tx = (d as { texto?: unknown } | null)?.texto
+      if (d && d.tipo === 'atlas:toque' && typeof tx === 'string' && onToque) onToque(tx.slice(0, 200))
     }
     window.addEventListener('message', ouvir)
     return () => window.removeEventListener('message', ouvir)
-  }, [quadro, onTela])
+  }, [quadro, onTela, onToque])
+  // Só quem tem o modo Editar (o carrossel) manda o aviso; a prévia comum não muda nada.
+  const editar = aviso?.editar
+  useEffect(() => {
+    if (editar === undefined) return
+    const mandar = () => { try { quadro.current?.contentWindow?.postMessage({ tipo: 'atlas:editar', ligado: editar }, '*') } catch { /* a prévia não respondeu */ } }
+    mandar()
+    const f = quadro.current
+    f?.addEventListener('load', mandar)
+    return () => f?.removeEventListener('load', mandar)
+  }, [quadro, editar])
   const ir = aviso?.irPara
   useEffect(() => {
     if (!ir) return
@@ -184,6 +199,9 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const [ocupado, setOcupado] = useState(false)
   // Mudança pequena em segundos (17/12/2026): o aviso "Pronto" com Desfazer, que volta à versão de antes.
   const [pronta, setPronta] = useState<{ resposta: string; antes: number } | null>(null)
+  // Modos do carrossel (17/12/2026): as regras anotadas em cada tela e as telas aprovadas.
+  const [regras, setRegras] = useState<Record<string, string[]>>({})
+  const [aprovacao, setAprovacao] = useState<{ aprovadas: string[]; total: number } | null>(null)
   // Microfone: a transcrição cai no campo e continua editável antes de enviar.
   const { gravando, alternar, suportado } = useVoz((falado) => setPedido((p) => [p, falado].filter(Boolean).join(' ')))
   const vozRelato = useVoz((falado) => setRelato((r) => [r, falado].filter(Boolean).join(' ')))
@@ -397,6 +415,13 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     if (prototipo.conferir) prototipo.conferir(obra.pasta).then(setFalta, () => setFalta(null))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- confere a cada versão nova
   }, [versaoAtual?.numero, desenhando])
+  // Regras e aprovação: carregadas de novo a cada versão (a tela que mudou volta a pedir aprovação).
+  useEffect(() => {
+    if (!versaoAtual) return
+    prototipo.regras?.(obra.pasta).then(setRegras, () => {})
+    prototipo.aprovacao?.(obra.pasta).then(setAprovacao, () => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a cada versão nova
+  }, [versaoAtual?.numero])
   const criar = (itens: ItemConferencia[]) => {
     setFalta((f) => (f ? { faltam: f.faltam.filter((x) => !itens.includes(x)), estados: f.estados.filter((x) => !itens.includes(x)) } : f))
     void mandar({ completo: itens.map((x) => x.pedido).join('\n'), mostrar: itens.length === 1 ? itens[0].titulo : `Criar ${itens.length}: ${itens.map((x) => x.titulo).join(', ')}`, tela: null })
@@ -503,7 +528,12 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           {versao && prototipo.linkCelular && <Botao variante="secundario" onClick={() => setCelular(true)}><Icone nome="qrcode" tamanho={16} /> Ver no celular</Botao>}
         </div>
       </header>
-      {versao && !gaveta && <Botao className="at-proto__aprovadas" onClick={() => onConcluir ? onConcluir() : onVoltar()}>Telas aprovadas: abrir as contas →</Botao>}
+      {versao && !gaveta && (() => {
+        // Modo Aprovar (17/12/2026): faltando telas, seguir aprova as que faltam (o dono já viu e quer seguir).
+        const faltam = aprovacao ? Math.max(0, aprovacao.total - aprovacao.aprovadas.length) : 0
+        const seguir = async () => { if (faltam && prototipo.aprovar) { try { setAprovacao(await prototipo.aprovar(obra.pasta, 'todas')) } catch { /* segue mesmo assim */ } } if (onConcluir) onConcluir(); else onVoltar() }
+        return <Botao className="at-proto__aprovadas" onClick={() => void seguir()}>{faltam === 0 ? 'Telas aprovadas: abrir as contas →' : faltam === 1 ? 'Aprovar a 1 tela que falta e abrir as contas →' : `Aprovar as ${faltam} telas que faltam e abrir as contas →`}</Botao>
+      })()}
 
       {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
       {celular && versao && prototipo.linkCelular && (
@@ -676,6 +706,17 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
 
       {playEm && telasDoPlay.length > 0 && (
         <UsarSistema obraNome={obra.nome} telas={telasDoPlay} inicial={playEm} onFechar={() => setPlayEm(null)}
+          regras={regras} aprovadas={aprovacao?.aprovadas}
+          onTrocarTexto={prototipo.trocarTexto ? async (tela, de, para) => {
+            const antes = estado.atual
+            const r = await prototipo.trocarTexto!(obra.pasta, tela, de, para)
+            if (!r) return null
+            setEstado(r.estado)
+            return { rapido: true, desfazer: async () => { setEstado(await prototipo.voltar(obra.pasta, antes)) } }
+          } : undefined}
+          onAnotarRegra={prototipo.anotarRegra ? async (tela, texto) => { setRegras(await prototipo.anotarRegra!(obra.pasta, tela, texto)) } : undefined}
+          onTirarRegra={prototipo.tirarRegra ? async (tela, k) => { setRegras(await prototipo.tirarRegra!(obra.pasta, tela, k)) } : undefined}
+          onAprovar={prototipo.aprovar ? async (ids) => { setAprovacao(await prototipo.aprovar!(obra.pasta, ids)) } : undefined}
           sugerir={prototipo.sugerirMarcacao ? (id, x, y) => prototipo.sugerirMarcacao!(obra.pasta, id, x, y) : undefined}
           missoes={prototipo.missoes ? () => prototipo.missoes!(obra.pasta) : undefined}
           onMandar={async (texto, telaId) => {

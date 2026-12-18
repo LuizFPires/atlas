@@ -72,6 +72,14 @@ export interface PontePrototipo {
   voltar(pasta: string, numero: number): Promise<EstadoProto>
   /** Conferência do que falta (17/12/2026): relato sem tela e situações que faltam. Não grava nada no protótipo. */
   conferir?(pasta: string): Promise<{ faltam: ItemConferencia[]; estados: ItemConferencia[] }>
+  /** Modo Editar (17/12/2026): troca um texto na hora (null = não achou: pedir ao Claude) e as regras de cada tela. */
+  trocarTexto?(pasta: string, tela: string, de: string, para: string): Promise<{ estado: EstadoProto; resposta: string; rapido?: { tela: string } } | null>
+  regras?(pasta: string): Promise<Record<string, string[]>>
+  anotarRegra?(pasta: string, tela: string, texto: string): Promise<Record<string, string[]>>
+  tirarRegra?(pasta: string, tela: string, indice: number): Promise<Record<string, string[]>>
+  /** Modo Aprovar (17/12/2026): telas aprovadas (tela que mudou depois volta a pedir aprovação). */
+  aprovacao?(pasta: string): Promise<{ aprovadas: string[]; total: number }>
+  aprovar?(pasta: string, ids: string[] | 'todas'): Promise<{ aprovadas: string[]; total: number }>
   /** O que o cliente contou (prototipo/relato.md), para voltar à etapa da ideia. */
   relato?(pasta: string): Promise<string>
   /** 3 jeitos de uma tela, para comparar (Milestone 36). Não grava nada. */
@@ -181,7 +189,13 @@ const AVISO_TELA = (nonce: string, ids: string[], abre: string) =>
   `<script nonce="${nonce}">(function(){var ids=${JSON.stringify(ids)},abre=${JSON.stringify(abre)};` +
   `function d(){var h=location.hash.slice(6);parent.postMessage({tipo:'atlas:tela',id:h==='falta'?'falta':(ids.indexOf(h)>=0?h:abre)},'*')}` +
   `addEventListener('hashchange',d);addEventListener('message',function(e){if(e.source!==parent)return;var m=e.data;` +
-  `if(m&&m.tipo==='atlas:ir'&&typeof m.id==='string'&&ids.indexOf(m.id)>=0)location.hash='tela-'+m.id});d()})()</script>`
+  `if(m&&m.tipo==='atlas:ir'&&typeof m.id==='string'&&ids.indexOf(m.id)>=0)location.hash='tela-'+m.id;` +
+  // Modo Editar (17/12/2026): tocar num texto não navega; o Atlas recebe o texto tocado (só leitura do que está na tela).
+  `if(m&&m.tipo==='atlas:editar')ed=!!m.ligado});var ed=false;` +
+  `addEventListener('click',function(e){if(!ed)return;var p=e.composedPath?e.composedPath():[],el=null;` +
+  `for(var i=0;i<p.length;i++){var n=p[i];if(n&&n.nodeType===1){var t=(n.innerText||n.textContent||'').trim();if(t){el=n;break}}}` +
+  `e.preventDefault();e.stopPropagation();if(!el)return;var tx=(el.innerText||el.textContent||'').trim().replace(/\\s+/g,' ').slice(0,200);` +
+  `parent.postMessage({tipo:'atlas:toque',texto:tx},'*')},true);d()})()</script>`
 
 export function montarNavegavel(telas: TelaDesenhada[], inicial: string, o: { realce?: boolean; avisar?: string } = {}): string | null {
   if (o.avisar !== undefined && !/^[A-Za-z0-9]{16,64}$/.test(o.avisar)) throw new Error('nonce-invalido')
