@@ -42,7 +42,7 @@ import { entraSemSerCliente, perfisDoLogin, ROTAS_CONSULTA } from './perfis.ts'
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, cidadeDoPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
-import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ligarNuvem, ondeTrabalham, partidaSeDesligado, situacaoNuvem, vigiarNuvem } from './nuvem.ts'
+import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ESPERA_NUVEM_MS, ligarNuvem, ondeTrabalham, partidaSeDesligado, situacaoNuvem, vigiarNuvem } from './nuvem.ts'
 import { aceitarConvite, reenviarConvite, verConvite } from './representante-convite.ts'
 import { acaoDoCelular, fecharSeAberto, fecharVencidos, guardarMinutos, mudarJeito, resultadoDaConferencia } from './nuvem-minutos.ts'
 import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, VEZ_VALIDA_MS, verVez, vezIndisponivel } from './vez.ts'
@@ -371,7 +371,9 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           await fecharVencidos(ctx.deps, ctx.nuvem, ctx.githubApp, e.licenca_id).catch(() => {}) // código aberto: fecha sozinho dia 1º
           const lugares = await ondeTrabalham(ctx.nuvem, ctx.vez, e.licenca_id, ctx.deps.agora(), VEZ_VALIDA_MS).catch(() => [])
           // O computador sumiu no meio do trabalho e continua desligado: a nuvem assume (uma partida por obra a cada 10 minutos).
-          if (!e.computador.ligado && ctx.githubApp) {
+          // Luiz, 18/12/2026 (opção 1): só depois de 20 min de computador em silêncio, não a cada cafezinho.
+          const silencio = e.computador.visto_em ? ctx.deps.agora().getTime() - new Date(e.computador.visto_em).getTime() : Infinity
+          if (!e.computador.ligado && silencio > ESPERA_NUVEM_MS && ctx.githubApp) {
             for (const l of lugares) {
               if (!('sumiu' in l) || !l.repo) continue
               if (!(await ctx.deps.store.tentarEvento(`nuvem-partida:${e.licenca_id}:${l.obra_id}`, 1, 10 * 60_000, ctx.deps.agora()))) continue

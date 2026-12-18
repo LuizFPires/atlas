@@ -169,7 +169,7 @@ export function CartaoOndeTrabalha({ nuvem: n, onJeito, construindo = false }: {
           : (
             <button type="button" role="switch" aria-checked={ligada} aria-label="Continuar na nuvem quando eu desligar" className="at-nv-obra__chave" onClick={() => onJeito(ligada ? 'computador' : 'nuvem')}>
               <span className="at-pn__acao-bola"><Icone nome="nuvem" tamanho={17} /></span>
-              <span className="at-nv-obra__chave-txt"><b>Continuar na nuvem quando eu desligar</b><small>{ligada ? 'Ligada. A nuvem do seu GitHub assume em 1 a 2 minutos.' : 'Desligada. Desligou o computador, a obra espera ele ligar.'}</small></span>
+              <span className="at-nv-obra__chave-txt"><b>Continuar na nuvem quando eu desligar</b><small>{ligada ? 'Ligada. Com o computador desligado ou parado por 20 minutos, a nuvem do seu GitHub assume.' : 'Desligada. Desligou o computador, a obra espera ele ligar.'}</small></span>
               <span className={`at-nv-obra__trilho${ligada ? ' at-nv-obra__trilho--on' : ''}`} aria-hidden="true"><i /></span>
             </button>
           )}
