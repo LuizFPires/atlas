@@ -561,3 +561,17 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-proto__equipe li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .at-proto__equipe-acoes { display: inline-flex; gap: 6px; flex-shrink: 0; }
 .at-proto__conf-grupo li button.at-proto__equipe-nao { background: none; color: var(--text); border: 1px solid var(--card-b); }
+
+/* Grupo D (17/12/2026): fila "Seus pedidos" — cada pedido com o seu estado. */
+.at-play__lista { max-height: 60vh; overflow-y: auto; }
+.at-play__lista-sub { margin-top: -6px; font-size: 12px; color: #B4BBB2; }
+.at-play__pedido { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid #2C3036; background: #141619; color: #EDEFEA; font: 400 13px/1.4 var(--font-text); }
+.at-play__pedido-cab { display: flex; justify-content: space-between; gap: 8px; }
+.at-play__pedido-cab em { font: 500 11px var(--font-mono, 'Geist Mono', monospace); font-style: normal; color: #8E968C; }
+.at-play__pedido-cab b { font: 600 10px var(--font-mono, 'Geist Mono', monospace); letter-spacing: 0.1em; color: #8E968C; white-space: nowrap; }
+.at-play__pedido--fazendo { border-color: #C6F135; }
+.at-play__pedido--fazendo .at-play__pedido-cab b { color: #C6F135; }
+.at-play__pedido--pronto .at-play__pedido-cab b { color: #7FD99A; }
+.at-play__pedido--erro { border-color: #FF8A7A; }
+.at-play__pedido--erro .at-play__pedido-cab b { color: #FF8A7A; }
+.at-play__pedido .at-play__link-lime { align-self: flex-start; }

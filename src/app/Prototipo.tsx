@@ -751,19 +751,19 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
           onAnotarRegra={prototipo.anotarRegra ? async (tela, texto) => { setRegras(await prototipo.anotarRegra!(obra.pasta, tela, texto)) } : undefined}
           onTirarRegra={prototipo.tirarRegra ? async (tela, k) => { setRegras(await prototipo.tirarRegra!(obra.pasta, tela, k)) } : undefined}
           onAprovar={prototipo.aprovar ? async (ids) => { setAprovacao(await prototipo.aprovar!(obra.pasta, ids)) } : undefined}
-          sugerir={prototipo.sugerirMarcacao ? (id, x, y) => prototipo.sugerirMarcacao!(obra.pasta, id, x, y) : undefined}
           missoes={prototipo.missoes ? () => prototipo.missoes!(obra.pasta) : undefined}
           onMandar={async (texto, telaId) => {
             setErro('')
-            setMsgs((m) => [...m, { quem: 'VOCÊ', txt: 'Mandei os pedidos do teste do protótipo.' }])
+            setMsgs((m) => [...m, { quem: 'VOCÊ', txt: 'Mandei um pedido de mudança do teste do protótipo.' }])
             const antes = estado.atual
             try {
               const r = await prototipo.ajustar(obra.pasta, texto, telaId ? { tela: telaId } : undefined)
-              setEstado(r.estado)
+              // Grupo D: pedidos andam juntos e podem voltar fora de ordem; fica sempre a versão mais nova.
+              setEstado((e) => (r.estado.versoes.length >= e.versoes.length ? r.estado : e))
               setMsgs((m) => [...m, { quem: 'CLAUDE', txt: r.resposta }])
               // Mudança pequena (17/12/2026): Desfazer volta à versão de antes, sem apagar nada.
               return r.rapido ? { rapido: true, telas: r.rapido.telas, desfazer: async () => { setEstado(await prototipo.voltar(obra.pasta, antes)) } } : undefined
-            } catch (x) { setErro(recadoDoErroProto(x)); throw x }
+            } catch (x) { if (!/\bocupado\b/.test(String((x as Error)?.message ?? x))) setErro(recadoDoErroProto(x)); throw x }
           }} />
       )}
 

@@ -5,8 +5,8 @@ import { UsarSistema } from './UsarSistema'
 import { criarPrototipoFixture } from './ponte-prototipo'
 import { ESTILOS_EXEMPLO } from './ponte-estilo'
 
-// Milestone 40 (Luiz, 24/11/2026): marcação na tela, o Atlas sugere a ação (Aceitar, Sugerir outra, Editar) e as marcações vão
-// juntas para o Atlas fazer, criando o que falta ou ajustando o que já existe.
+// Milestone 40 (Luiz, 24/11/2026): marcação na tela. Grupo D (17/12/2026): sem sugestão do Atlas; cada pedido vai na hora e
+// entra na fila "Seus pedidos".
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 390, height: 844, right: 390, bottom: 844, x: 0, y: 0, toJSON: () => ({}) } as DOMRect)
 })
@@ -28,52 +28,74 @@ const marcar = async (user: ReturnType<typeof userEvent.setup>, x: number, y: nu
   fireEvent.click(screen.getByRole('button', { name: 'Escolher o lugar da marcação' }), { clientX: x, clientY: y })
 }
 
-test('marcar: o pino cai no lugar e o Atlas sugere a ação; "Sugerir outra" troca; "Aceitar" guarda', async () => {
-  const { user } = await abrir()
+// Grupo D (Luiz, 17/12/2026): pedido direto. Sem "O Atlas sugere", sem Aceitar/Sugerir outra/Guardar: a pessoa fala ou escreve,
+// toca em "Enviar pedido de mudança" e continua navegando; a fila "Seus pedidos" mostra cada um (na fila, fazendo, pronto).
+test('marcar: o campo abre na hora, vazio e sem sugestão do Atlas; enviar manda o pedido e ele aparece em "Seus pedidos"', async () => {
+  const sugerir = vi.fn()
+  const p = criarPrototipoFixture()
+  const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
+  const telas = e.versoes[0].telas
+  let soltar: () => void = () => {}
+  const mandar = vi.fn<(pedido: string, tela?: string) => Promise<void>>(() => new Promise<void>((ok) => { soltar = ok }))
+  const user = userEvent.setup()
+  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} sugerir={sugerir} onMandar={mandar} /></TemaProvider>)
   await marcar(user, 100, 300)
   expect(screen.getByRole('button', { name: 'Marcação 1' })).toBeInTheDocument()
   const balao = await screen.findByRole('dialog', { name: 'Marcação 1' })
-  expect(balao).toHaveTextContent('DESENHAR O QUE FALTA')
-  expect(await within(balao).findByText(/O ATLAS SUGERE · 1 DE 3/)).toBeInTheDocument()
-  expect(balao).toHaveTextContent('Ao tocar no item, abrir o detalhe com tudo dele.')
-  await user.click(within(balao).getByRole('button', { name: 'Sugerir outra' }))
-  expect(balao).toHaveTextContent(/2 DE 3/)
-  await user.click(within(balao).getByRole('button', { name: 'Aceitar' }))
-  const lista = screen.getByRole('region', { name: 'Suas marcações' })
-  expect(lista).toHaveTextContent('SUAS MARCAÇÕES · 1')
-  expect(lista).toHaveTextContent('Ao tocar no item, abrir um resumo curto com dois botões.')
-})
-
-test('"Editar" abre a sugestão como texto para mudar (com microfone) e "Guardar marcação" guarda o que a pessoa escreveu', async () => {
-  const { user } = await abrir()
-  await marcar(user, 100, 700)
-  const balao = await screen.findByRole('dialog', { name: 'Marcação 1' })
-  expect(balao).toHaveTextContent('CRIAR ALGO NOVO AQUI')
-  await within(balao).findByText(/O ATLAS SUGERE/)
-  await user.click(within(balao).getByRole('button', { name: 'Editar' }))
-  const campo = within(balao).getByRole('textbox')
-  expect(campo).toHaveValue('Colocar aqui um botão "Repetir o último".')
+  const campo = within(balao).getByRole('textbox', { name: 'O que você quer aqui?' })
+  await waitFor(() => expect(campo).toHaveFocus())
+  expect(campo).not.toHaveAttribute('placeholder')
   expect(within(balao).getByRole('button', { name: 'Falar' })).toBeInTheDocument()
-  await user.clear(campo)
-  await user.type(campo, 'Um botão de ligar para o cliente')
-  await user.click(within(balao).getByRole('button', { name: 'Guardar marcação' }))
-  expect(screen.getByRole('region', { name: 'Suas marcações' })).toHaveTextContent('Um botão de ligar para o cliente')
+  for (const nome of ['Aceitar', 'Sugerir outra', 'Guardar marcação', 'Editar']) expect(within(balao).queryByRole('button', { name: nome })).toBeNull()
+  expect(balao).not.toHaveTextContent(/O ATLAS SUGERE/)
+  expect(sugerir).not.toHaveBeenCalled()
+  await user.type(campo, 'Mostrar o telefone do cliente')
+  await user.click(within(balao).getByRole('button', { name: 'Enviar pedido de mudança' }))
+  expect(mandar).toHaveBeenCalledTimes(1)
+  expect(mandar.mock.calls[0][0]).toContain(`Tela 1 (${telas[0].nome}), no ponto x=100, y=300: Mostrar o telefone do cliente`)
+  expect(mandar.mock.calls[0][1]).toBe(telas[0].id)
+  expect(screen.queryByRole('dialog', { name: 'Marcação 1' })).toBeNull()
+  const lista = screen.getByRole('region', { name: 'Seus pedidos' })
+  expect(lista).toHaveTextContent('SEUS PEDIDOS · 1')
+  expect(lista).toHaveTextContent('Mostrar o telefone do cliente')
+  expect(lista).toHaveTextContent('FAZENDO AGORA')
+  await act(async () => { soltar(); await new Promise((r) => setTimeout(r, 0)) })
+  expect(lista).toHaveTextContent('PRONTO')
+  expect(screen.queryByRole('button', { name: /^Marcação \d/ })).toBeNull()
 })
 
-test('"Mandar para o Atlas fazer" leva todas as marcações num pedido só (tela, ponto, o que é e o que fazer) e limpa os pinos', async () => {
-  const { user, mandar, telas } = await abrir()
-  await marcar(user, 100, 300)
-  await user.click(await screen.findByRole('button', { name: 'Aceitar' }))
+test('pedidos não esperam um ao outro: o segundo vai enquanto o primeiro é feito, cada um com o seu estado', async () => {
+  const soltar: (() => void)[] = []
+  const { user, mandar } = await abrir(() => new Promise<void>((ok) => { soltar.push(ok) }))
+  await user.click(screen.getByRole('button', { name: 'Pedir mudança nesta tela' }))
+  await user.type(within(screen.getByRole('dialog', { name: 'Pedido para a tela 1' })).getByRole('textbox'), 'Primeiro')
+  await user.click(screen.getByRole('button', { name: 'Enviar pedido de mudança' }))
   await user.click(screen.getByRole('button', { name: 'Próxima tela' }))
-  await marcar(user, 50, 60)
-  await user.click(await screen.findByRole('button', { name: 'Aceitar' }))
-  await user.click(screen.getByRole('button', { name: 'Mandar para o Atlas fazer' }))
-  await waitFor(() => expect(mandar).toHaveBeenCalledTimes(1))
-  const pedido = mandar.mock.calls[0][0]
-  expect(pedido).toContain(`1. Tela 1 (${telas[0].nome}), no ponto x=100, y=300 [desenhar: Item da lista]: Ao tocar no item, abrir o detalhe com tudo dele.`)
-  expect(pedido).toContain(`2. Tela 2 (${telas[1].nome}), no ponto x=50, y=60 [ajustar: Título da tela]: Trocar o título por um mais curto.`)
-  expect(await screen.findByText(/Pronto/)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^Marcação \d/ })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Pedir mudança nesta tela' }))
+  await user.type(within(screen.getByRole('dialog', { name: 'Pedido para a tela 2' })).getByRole('textbox'), 'Segundo')
+  await user.click(screen.getByRole('button', { name: 'Enviar pedido de mudança' }))
+  expect(mandar).toHaveBeenCalledTimes(2)
+  const lista = screen.getByRole('region', { name: 'Seus pedidos' })
+  expect(within(lista).getAllByText('FAZENDO AGORA')).toHaveLength(2)
+  await act(async () => { soltar[0](); await new Promise((r) => setTimeout(r, 0)) })
+  expect(within(lista).getAllByText('FAZENDO AGORA')).toHaveLength(1)
+  expect(lista).toHaveTextContent(/1 pronto · 1 andando/)
+  await user.click(within(lista).getByRole('button', { name: 'Ver na tela: Primeiro' }))
+  expect(screen.getByText(/Tela 1 de/)).toBeInTheDocument()
+})
+
+test('não deu: o pedido mostra NÃO DEU com "Tentar de novo", que manda outra vez', async () => {
+  let falhar = true
+  const { user, mandar } = await abrir(async () => { if (falhar) throw new Error('x') })
+  await user.click(screen.getByRole('button', { name: 'Pedir mudança nesta tela' }))
+  await user.type(within(screen.getByRole('dialog', { name: 'Pedido para a tela 1' })).getByRole('textbox'), 'Botão maior')
+  await user.click(screen.getByRole('button', { name: 'Enviar pedido de mudança' }))
+  const lista = screen.getByRole('region', { name: 'Seus pedidos' })
+  expect(await within(lista).findByText('NÃO DEU')).toBeInTheDocument()
+  falhar = false
+  await user.click(within(lista).getByRole('button', { name: 'Tentar de novo: Botão maior' }))
+  expect(await within(lista).findByText('PRONTO')).toBeInTheDocument()
+  expect(mandar).toHaveBeenCalledTimes(2)
 })
 
 test('"Tirar a marcação" apaga o pino', async () => {
@@ -101,11 +123,10 @@ test('tocar num botão dentro do protótipo: o topo, os números e a marcação 
   expect(document.querySelector<HTMLIFrameElement>('.at-play__aparelho iframe')).toBe(frame) // mesma prévia: a navegação de dentro não recarrega
   await marcar(user, 100, 300)
   const balao = await screen.findByRole('dialog', { name: 'Marcação 1' })
-  await within(balao).findByText(/O ATLAS SUGERE/)
-  await user.click(within(balao).getByRole('button', { name: 'Aceitar' }))
-  await user.click(screen.getByRole('button', { name: /Mandar para o Atlas fazer/ }))
+  await user.type(within(balao).getByRole('textbox'), 'Mais espaço')
+  await user.click(within(balao).getByRole('button', { name: 'Enviar pedido de mudança' }))
   await waitFor(() => expect(mandar).toHaveBeenCalled())
-  expect(mandar.mock.calls[0][0]).toContain(`1. Tela 2 (${telas[1].nome})`)
+  expect(mandar.mock.calls[0][0]).toContain(`Tela 2 (${telas[1].nome})`)
   // Os números do app levam a prévia à tela pedida sem recarregar
   await user.click(screen.getByRole('button', { name: 'Ir para a tela 3' }))
   expect(pedidos).toContainEqual({ tipo: 'atlas:ir', id: telas[2].id })
@@ -116,28 +137,6 @@ test('tocar num botão dentro do protótipo: o topo, os números e a marcação 
 
 // Luiz (29/11/2026): "vamos ouvir o usuário primeiro". Ao marcar, o campo com o microfone já aparece; a sugestão do Atlas chega
 // em segundo plano, embaixo, sem travar quem já está falando.
-test('marcar: o campo para falar/escrever aparece na hora; a sugestão chega embaixo e não apaga o que a pessoa já escreveu', async () => {
-  const p = criarPrototipoFixture()
-  const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
-  const telas = e.versoes[0].telas
-  let soltar: () => void = () => {}
-  const sugerir = (id: string, x: number, y: number) => new Promise<Awaited<ReturnType<NonNullable<typeof p.sugerirMarcacao>>>>((ok) => { soltar = () => void p.sugerirMarcacao!('obra', id, x, y).then(ok) })
-  const user = userEvent.setup()
-  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} sugerir={sugerir} onMandar={async () => {}} /></TemaProvider>)
-  await marcar(user, 100, 300)
-  const balao = await screen.findByRole('dialog', { name: 'Marcação 1' })
-  const campo = within(balao).getByRole('textbox', { name: 'O que você quer aqui?' })
-  await waitFor(() => expect(campo).toHaveFocus())
-  expect(within(balao).getByRole('button', { name: 'Falar' })).toBeInTheDocument()
-  expect(within(balao).getByRole('status')).toHaveTextContent(/O Atlas também está olhando este ponto/)
-  await user.type(campo, 'Mostrar o telefone do cliente')
-  await act(async () => { soltar(); await new Promise((r) => setTimeout(r, 0)) })
-  expect(await within(balao).findByText(/O ATLAS SUGERE/)).toBeInTheDocument()
-  expect(campo).toHaveValue('Mostrar o telefone do cliente')
-  await user.click(within(balao).getByRole('button', { name: 'Guardar marcação' }))
-  expect(screen.getByRole('region', { name: 'Suas marcações' })).toHaveTextContent('Mostrar o telefone do cliente')
-})
-
 // Luiz (29/11/2026): ver mais telas ao mesmo tempo, com a legenda embaixo de cada uma; os números ficam numa faixa própria.
 test('mostra as telas vizinhas dos lados, com "Tela N · nome" embaixo; tocar numa vizinha vai para ela', async () => {
   const { user, telas } = await abrir()
@@ -188,14 +187,14 @@ describe('missões de teste', () => {
     expect(within(painel).getByText(/MISSÃO 2 DE 2 · COMO BARBEIRO/)).toBeInTheDocument()
   })
 
-  test('botão que não leva a nada: o Atlas avisa e "Certo, anota" vira uma marcação guardada', async () => {
+  test('botão que não leva a nada: o Atlas avisa e "Certo, anota" vira um pedido na hora', async () => {
     const { user, avisar } = await abrirComMissoes()
     await user.click(screen.getByRole('button', { name: 'Testar com missões' }))
     await screen.findByText(/MISSÃO 1 DE 2/)
     avisar('falta')
     const alerta = await screen.findByRole('alertdialog', { name: 'Parece que você travou aqui' })
     await user.click(within(alerta).getByRole('button', { name: 'Certo, anota' }))
-    expect(screen.getByRole('region', { name: 'Suas marcações' })).toHaveTextContent(/ainda não leva a lugar nenhum/)
+    expect(screen.getByRole('region', { name: 'Seus pedidos' })).toHaveTextContent(/ainda não leva a lugar nenhum/)
   })
 
   test('"Pular esta missão" segue para a próxima', async () => {
@@ -254,11 +253,11 @@ describe('ferramentas no canto', () => {
     await user.click(screen.getByRole('button', { name: 'Pedir mudança nesta tela' }))
     const balao = screen.getByRole('dialog', { name: 'Pedido para a tela 1' })
     await user.type(within(balao).getByRole('textbox'), 'Deixe o botão maior')
-    await user.click(within(balao).getByRole('button', { name: 'Mandar para o Atlas fazer' }))
+    await user.click(within(balao).getByRole('button', { name: 'Enviar pedido de mudança' }))
     expect(mandar).toHaveBeenCalledTimes(1)
     expect(mandar.mock.calls[0][0]).toContain(`Tela 1 (${telas[0].nome}), na tela toda: Deixe o botão maior`)
     expect(screen.getByRole('dialog', { name: 'Usando o sistema' })).toBeInTheDocument()
-    expect(await screen.findByText(/O ajuste foi feito/)).toBeInTheDocument()
+    expect(await within(screen.getByRole('region', { name: 'Seus pedidos' })).findByText('PRONTO')).toBeInTheDocument()
   })
 
   test('com as missões abertas, o mesmo botão volta ao uso livre', async () => {
@@ -298,18 +297,19 @@ test('tela de computador: faixa embaixo e painel "Telas"; celular continua igual
 
 // Luiz, 02/12/2026 (print): "Não consegui fazer os ajustes... O Atlas ainda está trabalhando no pedido anterior desta obra.
 // (código: ocupado)". Não é erro de quem marcou: as marcações esperam o pedido anterior terminar e vão sozinhas.
-test('Atlas ocupado com outro pedido da obra: as marcações esperam e vão sozinhas, sem mostrar erro', async () => {
+test('Atlas ocupado com outro pedido da obra: o pedido fica NA FILA e vai sozinho, sem mostrar erro', async () => {
   let livre = false
   const { user, mandar } = await abrir(async () => { if (!livre) throw new Error('ocupado') })
   await marcar(user, 100, 300)
-  await user.click(await screen.findByRole('button', { name: 'Aceitar' }))
-  await user.click(screen.getByRole('button', { name: 'Mandar para o Atlas fazer' }))
-  expect(await screen.findByText(/terminando outro pedido desta obra/)).toBeInTheDocument()
+  await user.type(within(await screen.findByRole('dialog', { name: 'Marcação 1' })).getByRole('textbox'), 'Botão maior')
+  await user.click(screen.getByRole('button', { name: 'Enviar pedido de mudança' }))
+  const lista = screen.getByRole('region', { name: 'Seus pedidos' })
+  expect(await within(lista).findByText('NA FILA')).toBeInTheDocument()
   expect(screen.queryByText(/código: ocupado/)).toBeNull()
   await waitFor(() => expect(mandar.mock.calls.length).toBeGreaterThanOrEqual(3))
   livre = true
-  expect(await screen.findByText(/O ajuste foi feito/)).toBeInTheDocument()
-  expect(screen.queryByText(/Não consegui fazer os ajustes/)).toBeNull()
+  expect(await within(lista).findByText('PRONTO')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 // Luiz (17/12/2026, fluidez do protótipo, parte 2): pedido de uma tela só vai com a tela; pronto rápido, aparece Desfazer.
@@ -324,7 +324,7 @@ test('pedido de uma tela só leva a tela; mudança rápida mostra "Pronto" com D
   await user.click(screen.getByRole('button', { name: 'Pedir mudança nesta tela' }))
   const balao = screen.getByRole('dialog', { name: 'Pedido para a tela 1' })
   await user.type(within(balao).getByRole('textbox'), 'Troca o título')
-  await user.click(within(balao).getByRole('button', { name: 'Mandar para o Atlas fazer' }))
+  await user.click(within(balao).getByRole('button', { name: 'Enviar pedido de mudança' }))
   expect(mandar.mock.calls[0][1]).toBe(telas[0].id)
   const aviso = await screen.findByRole('status', { name: 'Mudança pronta' })
   await user.click(within(aviso).getByRole('button', { name: 'Desfazer' }))
