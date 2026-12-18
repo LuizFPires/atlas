@@ -32,11 +32,13 @@ interface Props {
   capacidades?: () => Promise<{ tem: CapacidadeId[] } | null>
   /** "Quero isso": abre o Pedir mudança com o pedido já escrito. */
   onPedir?: (texto: string) => void
+  /** Luiz, 18/12/2026 19h39: obra pronta e fora do ar: o botão Colocar no ar (abre o publicar). */
+  onColocarNoAr?: () => void
 }
 
 const erroDe = (e: unknown) => { const x = explicarTrava(e instanceof Error ? e.message : String(e)); return `${x.houve} ${x.fazer}` }
 
-export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVender, inicio = 'usar', lerPct, avisos, capacidades, onPedir }: Props) {
+export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVender, inicio = 'usar', lerPct, avisos, capacidades, onPedir, onColocarNoAr }: Props) {
   const [tem, setTem] = useState<CapacidadeId[] | null>(null)
   useEffect(() => { let vivo = true; capacidades?.().then((c) => { if (vivo) setTem(c?.tem ?? null) }, () => {}); return () => { vivo = false } }, [capacidades])
   const [estado, setEstado] = useState<EstadoNoAr | null>(null)
@@ -97,6 +99,28 @@ export function UsarOSistema({ obra, noAr, onDominio, onEmails, onLojas, onVende
   )
 
   if (!estado) return <div className="at-usar"><span className="at-usar__txt" role="status">Lendo a sua obra…</span></div>
+
+  // Luiz, 18/12/2026 19h39: com a obra a 100% e ainda fora do ar, o lado esquerdo deixa de só explicar e vira ação.
+  if (!noArJa && pct !== null && pct >= 100 && onColocarNoAr) {
+    return (
+      <div className="at-usar">
+        <section className="at-usar__metade" aria-label="A obra está pronta">
+          <div className="at-usar__mtit"><span className="at-usar__pto" aria-hidden="true" /><b>A obra está pronta</b><span className="at-acd__tag at-acd__tag--ok">100% CONSTRUÍDO</span></div>
+          <div className="at-noar__card at-noar__card--lime">
+            <span className="at-noar__rot">FALTA SÓ UM PASSO · R$ 0 POR MÊS</span>
+            <b className="at-usar__tit">Coloque o seu sistema no ar.</b>
+            <span className="at-usar__txt">Um toque e ele fica num endereço grátis da Vercel (algo como {estado.nome || obra.pasta}.vercel.app). Depois você cria a sua senha de dono e coloca a equipe, aqui mesmo.</span>
+            <button type="button" className="at-acd__prim" onClick={onColocarNoAr}>Colocar no ar →</button>
+          </div>
+          <div className="at-noar__card at-usar__apagado" aria-label="Pessoas da equipe">
+            <div className="at-usar__lin"><span className="at-noar__rot">PESSOAS DA EQUIPE</span><span className="at-acd__tag at-usar__tag">DEPOIS DE COLOCAR NO AR</span></div>
+            <span className="at-usar__txt">Aqui você vai colocar quem usa o sistema, com o papel de cada um (os papéis vêm do seu sistema).</span>
+          </div>
+        </section>
+        {ladoDireito}
+      </div>
+    )
+  }
 
   if (!noArJa) {
     return (

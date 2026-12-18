@@ -1,4 +1,11 @@
 {
+  "A obra está pronta": "The project is ready",
+  "100% CONSTRUÍDO": "100% BUILT",
+  "FALTA SÓ UM PASSO · R$ 0 POR MÊS": "ONE STEP LEFT · $0 PER MONTH",
+  "Coloque o seu sistema no ar.": "Put your system online.",
+  "Um toque e ele fica num endereço grátis da Vercel (algo como": "One tap and it goes to a free Vercel address (something like",
+  ".vercel.app). Depois você cria a sua senha de dono e coloca a equipe, aqui mesmo.": ".vercel.app). Then you create your owner password and add your team, right here.",
+  "DEPOIS DE COLOCAR NO AR": "AFTER IT GOES ONLINE",
   "onde fica o código": "where the code lives",
   "Depois do GitHub": "After GitHub",
   "Depois do Supabase": "After Supabase",
