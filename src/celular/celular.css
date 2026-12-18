@@ -539,3 +539,30 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-jeito b { font-size: 16px; }
 .cel-jeito__icone { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--card-b, #2c3036); color: var(--lime, #c6f135); }
 .cel-campo textarea { caret-color: var(--lime, #c6f135); }
+
+/* Grupo D2 (Luiz, 17/12/2026): o protótipo ocupa o telefone inteiro, sem borda; "Pedir mudança" flutua e abre a gaveta. */
+.cel-protocheio { position: fixed; inset: 0; background: #101214; overflow: hidden; }
+.cel-protocheio__quadro { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #F4F1EA; }
+.cel-protocheio .cel-carregando { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+.cel-protocheio__topo { position: absolute; left: 10px; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; justify-content: space-between; pointer-events: none; }
+.cel-protocheio__topo > * { pointer-events: auto; }
+.cel-protocheio__redondo { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(16,18,20,.82); color: #EDEFEA; backdrop-filter: blur(6px); cursor: pointer; }
+.cel-protocheio__redondo--p { width: 36px; height: 36px; }
+.cel-protocheio__aprovar { min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid rgba(255,255,255,.18); background: rgba(16,18,20,.82); color: #EDEFEA; font: 600 15px 'Geist', sans-serif; backdrop-filter: blur(6px); cursor: pointer; }
+.cel-protocheio__aprovar:disabled { opacity: .5; }
+.cel-protocheio__pedir { position: absolute; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px; border-radius: 99px; border: 0; background: var(--lime); color: var(--onLime); font: 700 16px 'Geist', sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.45); cursor: pointer; }
+.cel-protocheio__aviso { position: absolute; left: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 99px; background: rgba(16,18,20,.88); color: #EDEFEA; font-size: 13px; }
+.cel-protocheio__veu { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+.cel-gaveta { position: absolute; left: 0; right: 0; bottom: 0; max-height: 82dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 20px); border-radius: 24px 24px 0 0; background: #141619; color: #EDEFEA; }
+.cel-gaveta__alca { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #2C3036; }
+.cel-gaveta__cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cel-gaveta__tit { font: 700 20px 'Geist', sans-serif; }
+.cel-gaveta__campo { width: 100%; box-sizing: border-box; min-height: 84px; padding: 12px; border-radius: 14px; border: 1px solid #2C3036; background: #101214; color: #EDEFEA; font: 16px/1.4 'Geist', sans-serif; resize: none; caret-color: var(--lime); }
+.cel-gaveta__campo:focus { outline: none; border-color: var(--lime); }
+.cel-gaveta__acoes { display: flex; gap: 10px; align-items: center; }
+.cel-gaveta__acoes .cel-botao { flex: 1; height: 52px; min-height: 52px; border-radius: 99px; }
+.cel-gaveta__lista { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid #2C3036; }
+.cel-gaveta__pedido { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+.cel-gaveta__estado { flex: none; font: 600 9px 'Geist Mono', monospace; letter-spacing: .14em; padding: 3px 8px; border-radius: 99px; color: #B4BBB2; border: 1px solid #2C3036; }
+.cel-gaveta__estado--fazendo { background: var(--lime); color: var(--onLime); border-color: var(--lime); }
+.cel-gaveta__estado--pronto { color: var(--lime); border-color: transparent; }

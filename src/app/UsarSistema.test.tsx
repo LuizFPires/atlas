@@ -408,3 +408,28 @@ describe('modos Navegar, Editar e Aprovar', () => {
     expect(screen.getByRole('region', { name: 'Ferramentas de edição' })).toBeInTheDocument()
   })
 })
+
+// Grupo D2 (Luiz, 17/12/2026): telas de celular e de computador separadas no carrossel, com marcador (celular lime, computador azul).
+describe('telas por aparelho', () => {
+  const TELAS = [
+    { id: 'agenda', nome: 'Agenda', aparelho: 'celular' as const, html: '<div>a</div>' },
+    { id: 'caixa', nome: 'Caixa', aparelho: 'celular' as const, html: '<div>b</div>' },
+    { id: 'painel', nome: 'Painel', aparelho: 'computador' as const, html: '<div>c</div>' },
+  ]
+  test('com os dois aparelhos: contador de cada um no topo; cada número leva o marcador do aparelho; tocar leva à primeira tela', async () => {
+    const user = userEvent.setup()
+    render(<TemaProvider><UsarSistema obraNome="Zoe" telas={TELAS} inicial="agenda" onFechar={() => {}} /></TemaProvider>)
+    const grupo = screen.getByRole('group', { name: 'Telas por aparelho' })
+    expect(within(grupo).getByRole('button', { name: 'Celular · 2' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Ir para a tela 1' })).toHaveClass('at-play__n--celular')
+    expect(screen.getByRole('button', { name: 'Ir para a tela 3' })).toHaveClass('at-play__n--computador')
+    await user.click(within(grupo).getByRole('button', { name: 'Computador · 1' }))
+    expect(screen.getByText('Painel')).toBeInTheDocument()
+    expect(within(grupo).getByRole('button', { name: 'Computador · 1' })).toHaveAttribute('aria-pressed', 'true')
+  })
+  test('só um aparelho: sem contador nem marcador', () => {
+    render(<TemaProvider><UsarSistema obraNome="Zoe" telas={TELAS.slice(0, 2)} inicial="agenda" onFechar={() => {}} /></TemaProvider>)
+    expect(screen.queryByRole('group', { name: 'Telas por aparelho' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Ir para a tela 1' })).not.toHaveClass('at-play__n--celular')
+  })
+})

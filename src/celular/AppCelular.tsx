@@ -565,12 +565,18 @@ function CartaoPrototipo({ onAbrir }: { onAbrir: () => void }) {
   )
 }
 
+/** Grupo D2 (Luiz, 17/12/2026): o protótipo ocupa o telefone inteiro, sem borda nem moldura, como o aplicativo de verdade.
+ *  Só as telas de celular vêm para cá (o notebook separa). "Pedir mudança" flutua embaixo e abre a gaveta com o campo,
+ *  o microfone e a lista "Seus pedidos" (ENVIADO, FAZENDO e PRONTO, pelo que o notebook conta da obra). */
+interface PedidoCel { id: number; texto: string; estado: 'enviado' | 'pronto' }
 function PrototipoTela({ api, projeto, onVoltar, onAjuste, onAprovar }: { api: ApiCelular; projeto: Projeto; onVoltar: () => void; onAjuste: (t: string) => Promise<void>; onAprovar: () => void }) {
   const [doc, setDoc] = useState<string | null>(null)
   const [erro, setErro] = useState('')
   const [texto, setTexto] = useState('')
-  const [fala, setFala] = useState('')
-  const [cheio, setCheio] = useState(false)
+  const [gaveta, setGaveta] = useState(false)
+  const [pedidos, setPedidos] = useState<PedidoCel[]>([])
+  const [enviando, setEnviando] = useState(false)
+  const seq = useRef(0)
   const id = useId()
   useEffect(() => {
     let vivo = true
@@ -578,32 +584,60 @@ function PrototipoTela({ api, projeto, onVoltar, onAjuste, onAprovar }: { api: A
     api.telas(projeto.telas_token).then((d) => { if (vivo) { if (protegido(d)) { setDoc(d); setErro('') } else setErro('Essas telas não abriram.') } }, (e) => { if (vivo) setErro((e as Error).message) })
     return () => { vivo = false }
   }, [api, projeto.telas_token])
-  const mandar = async (t: string) => { if (!t.trim()) return; setFala(t.trim()); setTexto(''); await onAjuste(t.trim()) }
   const ajustando = projeto.fase === 'ajustando'
+  // O notebook terminou de ajustar (saiu de "ajustando"): o que foi enviado até ali ficou pronto.
+  const [faseVista, setFaseVista] = useState(projeto.fase)
+  if (faseVista !== projeto.fase) {
+    if (faseVista === 'ajustando') setPedidos((ps) => ps.map((p) => ({ ...p, estado: 'pronto' })))
+    setFaseVista(projeto.fase)
+  }
+  const mandar = async (t: string) => {
+    const txt = t.trim()
+    if (!txt || enviando) return
+    setEnviando(true)
+    try {
+      await onAjuste(txt)
+      setPedidos((ps) => [...ps, { id: ++seq.current, texto: txt, estado: 'enviado' as const }].slice(-12))
+      setTexto('')
+      setGaveta(false)
+    } finally { setEnviando(false) }
+  }
+  const estadoDe = (p: PedidoCel) => (p.estado === 'pronto' ? 'PRONTO' : ajustando ? 'FAZENDO' : 'ENVIADO')
   return (
-    <main className="cel" style={{ background: '#101214', minHeight: '100dvh' }}>
-      <header className="cel-topo">
-        <Voltar onClick={onVoltar} rotulo="Voltar para Minhas obras" />
-        <span style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}><span className="cel-rotulo">Protótipo · {projeto.progresso.telas.length} telas</span><span className="cel-forte" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{projeto.nome}</span></span>
-        <button type="button" className="cel-botao" style={{ width: 'auto', height: 44, minHeight: 44, padding: '0 14px', fontSize: 15 }} disabled={ajustando} onClick={onAprovar}>Aprovar</button>
-      </header>
-      <div className="cel-proto">
-        {doc ? <iframe className="cel-proto__quadro" title={`Protótipo · ${projeto.nome}`} sandbox="" srcDoc={doc} referrerPolicy="no-referrer" />
-          : <div className="cel-carregando" role="status">{erro || 'Abrindo as telas…'}</div>}
-        {doc && <button type="button" className="cel-proto__cheio" onClick={() => setCheio(true)}><Icone nome="celular" />Tela cheia</button>}
+    <main className="cel-protocheio">
+      {doc ? <iframe className="cel-protocheio__quadro" title={`Protótipo · ${projeto.nome}`} sandbox="" srcDoc={doc} referrerPolicy="no-referrer" />
+        : <div className="cel-carregando" role="status">{erro || 'Abrindo as telas…'}</div>}
+      <div className="cel-protocheio__topo">
+        <button type="button" className="cel-protocheio__redondo" aria-label="Voltar para Minhas obras" onClick={onVoltar}><Icone nome="x" /></button>
+        <button type="button" className="cel-protocheio__aprovar" disabled={ajustando} onClick={onAprovar}>Aprovar</button>
       </div>
-      {cheio && doc && <PrototipoCheio api={api} nome={projeto.nome} token={projeto.telas_token} doc={doc} onFechar={() => setCheio(false)} />}
-      <footer className="cel-rodape" style={{ background: '#101214', borderTop: 0 }}>
-        {fala && <span className="cel-fala">{fala}</span>}
-        {ajustando && <span className="cel-sub" role="status"><span className="cel-ponto cel-ponto--vivo" />O notebook está ajustando as telas…</span>}
-        <div className="cel-barra-voz">
-          <label htmlFor={id} className="cel-sub" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>Peça um ajuste</label>
-          <input id={id} placeholder="Peça um ajuste falando" value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void mandar(texto) }} />
-          {texto.trim()
-            ? <button type="button" className="cel-mic cel-mic--p" aria-label="Mandar o ajuste" onClick={() => void mandar(texto)}><Icone nome="seta" /></button>
-            : <MicFalar pequeno aoFalar={(t) => void mandar(t)} />}
-        </div>
-      </footer>
+      {ajustando && !gaveta && <span className="cel-protocheio__aviso" role="status"><span className="cel-ponto cel-ponto--vivo" />O notebook está ajustando as telas…</span>}
+      {!gaveta && <button type="button" className="cel-protocheio__pedir" aria-label="Pedir mudança" onClick={() => setGaveta(true)}><Icone nome="lapis" />Pedir mudança{pedidos.length ? ` · ${pedidos.length}` : ''}</button>}
+      {gaveta && (
+        <>
+          <div className="cel-protocheio__veu" onClick={() => setGaveta(false)} aria-hidden="true" />
+          <section className="cel-gaveta" role="dialog" aria-modal="true" aria-label="Pedir mudança">
+            <i className="cel-gaveta__alca" aria-hidden="true" />
+            <div className="cel-gaveta__cab">
+              <label htmlFor={id} className="cel-gaveta__tit">O que você quer mudar?</label>
+              <button type="button" className="cel-protocheio__redondo cel-protocheio__redondo--p" aria-label="Fechar o pedido" onClick={() => setGaveta(false)}><Icone nome="x" /></button>
+            </div>
+            <textarea id={id} className="cel-gaveta__campo" rows={3} maxLength={1000} value={texto} onChange={(e) => setTexto(e.target.value)} />
+            <div className="cel-gaveta__acoes">
+              <MicFalar pequeno aoFalar={(t) => setTexto((x) => [x.trim(), t].filter(Boolean).join(' '))} />
+              <button type="button" className="cel-botao" disabled={!texto.trim() || enviando} onClick={() => void mandar(texto)}><Icone nome="enviar" />Enviar pedido</button>
+            </div>
+            {pedidos.length > 0 && (
+              <section className="cel-gaveta__lista" aria-label="Seus pedidos">
+                <span className="cel-rotulo">SEUS PEDIDOS · {pedidos.length}</span>
+                {[...pedidos].reverse().map((p) => (
+                  <div key={p.id} className="cel-gaveta__pedido"><span>{p.texto}</span><b className={`cel-gaveta__estado cel-gaveta__estado--${estadoDe(p).toLowerCase()}`}>{estadoDe(p)}</b></div>
+                ))}
+              </section>
+            )}
+          </section>
+        </>
+      )}
     </main>
   )
 }

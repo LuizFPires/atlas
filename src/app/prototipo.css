@@ -575,3 +575,12 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play__pedido--erro { border-color: #FF8A7A; }
 .at-play__pedido--erro .at-play__pedido-cab b { color: #FF8A7A; }
 .at-play__pedido .at-play__link-lime { align-self: flex-start; }
+
+/* Grupo D2 (17/12/2026): telas por aparelho no carrossel — celular lime, computador azul. */
+.at-play__aparelhos { display: flex; gap: 6px; margin-left: 16px; }
+.at-play__ap { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid #2C3036; background: transparent; color: #B4BBB2; font: 600 13px var(--font-text); cursor: pointer; }
+.at-play__ap--celular[aria-pressed="true"] { border-color: #C6F135; color: #C6F135; background: rgba(198, 241, 53, 0.1); }
+.at-play__ap--computador[aria-pressed="true"] { border-color: #6EA8FF; color: #6EA8FF; background: rgba(110, 168, 255, 0.1); }
+.at-play__n--celular, .at-play__n--computador { position: relative; }
+.at-play__n--celular::after, .at-play__n--computador::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #C6F135; }
+.at-play__n--computador::after { background: #6EA8FF; }

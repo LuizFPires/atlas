@@ -9,7 +9,7 @@
 //  - Nada de caminho, código ou segredo sai daqui: o status leva só nome, etapa, % e uma frase.
 import { noArParaCelular } from './noar-celular'
 import type { PonteNuvem } from './ponte-nuvem'
-import { MAX_DOC_CELULAR, montarNavegavel, type PontePrototipo, type TelaDesenhada } from './ponte-prototipo'
+import { MAX_DOC_CELULAR, montarNavegavel, telasDoCelular, type PontePrototipo, type TelaDesenhada } from './ponte-prototipo'
 import type { EstadoRevisao, PonteRevisao } from './ponte-revisao'
 import type { PonteMelhoria } from './ponte-melhoria'
 import type { EntradaEstilo, EstiloProposto, PonteEstilo } from './ponte-estilo'
@@ -322,7 +322,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const est = await p.prototipo.estado(o.pasta)
     const versao = est.versoes.find((v) => v.numero === est.atual) ?? est.versoes[est.versoes.length - 1]
     const telas = telasDoEstado(versao)
-    const doc = versao && versao.telas.length ? montarNavegavel(versao.telas, versao.telas[0].id) : null
+    // Grupo D2 (17/12/2026): no telefone, só as telas de celular, encaixadas na largura (nada rola para o lado).
+    const doCel = versao ? telasDoCelular(versao.telas) : []
+    const doc = doCel.length ? montarNavegavel(doCel, doCel[0].id, { celular: true }) : null
     await canal.projeto(obraId, vazio(o.nome, fase, { progresso: { feitas: telas.length, total: telas.length, atual: '', telas }, ...extra }), doc && doc.length <= MAX_DOC_CELULAR ? doc : undefined)
   }
 
@@ -1048,8 +1050,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           telas = (a?.mapa ?? []).map((m) => prontas.get(m.id)).filter((t): t is NonNullable<typeof t> => !!t)
           marca = `desenhando-${telas.length}`
         }
+        telas = telasDoCelular(telas)
         if (!telas.length) continue
-        const doc = montarNavegavel(telas, telas[0].id)
+        const doc = montarNavegavel(telas, telas[0].id, { celular: true })
         if (!doc || doc.length > MAX_DOC_CELULAR) continue
         const chave = `${marca}:${doc.length}`
         const u = ultimoPrototipo.get(id)

@@ -1,4 +1,8 @@
 {
+  "Fechar o pedido": "Close the request",
+  "Enviar pedido": "Send request",
+  "ENVIADO": "SENT",
+  "FAZENDO": "DOING IT",
   "FAZENDO AGORA": "DOING IT NOW",
   "Não consegui fazer esse pedido agora. Toque em \"Tentar de novo\".": "I couldn't do that request right now. Tap \"Try again\".",
   "Enviar pedido de mudança": "Send change request",

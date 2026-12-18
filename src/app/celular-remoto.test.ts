@@ -1167,3 +1167,24 @@ describe('obras que saíram do computador somem do celular', () => {
     expect(t.enviadas).toEqual([])
   })
 })
+
+// Grupo D2 (Luiz, 17/12/2026): no celular, só as telas de celular, encaixadas na largura do telefone.
+test('as telas que sobem para o celular são só as de celular, sem rolar para o lado', async () => {
+  const { ex, projetos, pontes } = montar([[obraNova()]])
+  const desenhar = pontes.prototipo.desenhar.bind(pontes.prototipo)
+  pontes.prototipo.desenhar = async (...a: Parameters<typeof desenhar>) => {
+    const e = await desenhar(...a)
+    const v = e.versoes[e.versoes.length - 1]
+    v.telas = [...v.telas, { id: 'painel-do-dono', nome: 'Painel do dono', aparelho: 'computador', html: '<div>painel</div>' }]
+    return e
+  }
+  const estado = pontes.prototipo.estado.bind(pontes.prototipo)
+  let ultimo: Awaited<ReturnType<typeof estado>> | null = null
+  pontes.prototipo.estado = async (p: string) => { const e = await estado(p); if (ultimo) return ultimo; const v = e.versoes.at(-1); if (v && !v.telas.some((t) => t.id === 'painel-do-dono')) v.telas = [...v.telas, { id: 'painel-do-dono', nome: 'Painel do dono', aparelho: 'computador', html: '<div>painel</div>' }]; ultimo = e.versoes.length ? e : null; return e }
+  await ex.batida()
+  await ex.ocioso()
+  const doc = projetos.map((p) => p.documento).filter(Boolean).at(-1)!
+  expect(doc).toBeTruthy()
+  expect(doc).not.toContain('tela-painel-do-dono')
+  expect(doc).toContain('overflow-x:hidden')
+})

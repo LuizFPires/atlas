@@ -279,11 +279,14 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
   const doMesmo = telas.filter((x) => aparelhoDaTela(x) === aparelhoDaTela(t))
   const web = aparelhoDaTela(t) === 'computador'
   const irPelaLista = (j: number) => { setPainelTelas(false); setBusca(''); setPrevia(null); vai(j) }
+  // Grupo D2 (Luiz, 17/12/2026): com telas dos dois aparelhos, cada número leva o marcador do seu (celular lime, computador azul).
+  const nCel = telas.filter((x) => aparelhoDaTela(x) === 'celular').length
+  const dosDois = nCel > 0 && nCel < total
   const numeros = (cls: string) => (
     <div className={cls} role="group" aria-label="Telas">
       {web && <span className="at-play__faixa-rot" aria-hidden="true">TELAS</span>}
       {telas.map((x, j) => (
-        <button key={x.id} type="button" aria-label={`Ir para a tela ${j + 1}`} aria-current={j === i ? 'true' : undefined} className={`${j === i ? 'at-play__n--on' : ''}${modo === 'aprovar' && aprovadasAqui.includes(x.id) ? ' at-play__n--ok' : ''}`} title={web ? undefined : x.nome} onClick={() => irPelaLista(j)}
+        <button key={x.id} type="button" aria-label={`Ir para a tela ${j + 1}`} aria-current={j === i ? 'true' : undefined} className={`${j === i ? 'at-play__n--on' : ''}${modo === 'aprovar' && aprovadasAqui.includes(x.id) ? ' at-play__n--ok' : ''}${dosDois ? ` at-play__n--${aparelhoDaTela(x)}` : ''}`} title={web ? undefined : x.nome} onClick={() => irPelaLista(j)}
           onMouseEnter={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
           onMouseLeave={web ? () => setPrevia(null) : undefined}
           onFocus={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
@@ -403,6 +406,16 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
       <div className="at-play__topo">
         <button ref={fechar} type="button" className="at-play__fechar" aria-label="Sair da tela cheia" onClick={onFechar}><Icone nome="x" tamanho={18} /></button>
         <div className="at-play__tit"><span>{obraNome.toLocaleUpperCase('pt-BR')} · USANDO O SISTEMA</span><b>{web ? t.nome : `Tela ${i + 1} de ${total} · ${t.nome}`}</b></div>
+        {dosDois && (
+          <div className="at-play__aparelhos" role="group" aria-label="Telas por aparelho">
+            {(['celular', 'computador'] as const).map((a) => (
+              <button key={a} type="button" aria-pressed={aparelhoDaTela(t) === a} className={`at-play__ap at-play__ap--${a}`}
+                onClick={() => { const j = telas.findIndex((x) => aparelhoDaTela(x) === a); if (j >= 0 && aparelhoDaTela(t) !== a) vai(j) }}>
+                <Icone nome={a} tamanho={14} />{a === 'celular' ? `Celular · ${nCel}` : `Computador · ${total - nCel}`}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="at-play__modos" role="group" aria-label="Modo">
           {([['navegar', 'Navegar', 'olho'], ['editar', 'Editar', 'lapis'], ['aprovar', 'Aprovar', 'check']] as const).map(([m, nome, ic]) => (
             <button key={m} type="button" aria-pressed={modo === m} className={modo === m ? 'at-play__modo--on' : ''} onClick={() => mudarModo(m)}><Icone nome={ic} tamanho={15} />{nome}</button>

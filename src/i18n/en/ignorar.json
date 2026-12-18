@@ -1,4 +1,6 @@
 [
+"<style>html,body{margin:0;padding:0{0}}section{display:none;min-height:100vh}section:target{display:block}body:not(:has(section:target)) #tela-{1}{display:block}</style>",
+"<section id=\"tela-{0}\"><template shadowrootmode=\"open\"><style>:host{display:block{1}}.atlas-corpo{min-height:100vh}</style>{2}{3}</template></section>",
 "no ponto x={0}, y={1}",
 "Pedido do cliente no protótipo. Faça: crie o que falta ou ajuste o que já existe, ligando as telas entre si. Tela {0} ({1}), {2}: {3}",
 "Comentário de {0}, da equipe, pelo link do protótipo{1}: {2}",
