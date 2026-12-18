@@ -86,12 +86,29 @@ test('falou pouco: volta para falar mais, sem perguntar ao Claude', async () => 
   expect(screen.getByRole('button', { name: 'Começar a falar' })).toBeInTheDocument()
 })
 
-test('escrevendo: com pouca coisa não dá para terminar; contando mais, dá', async () => {
-  montar({ conferir: vi.fn(async () => ({ cobertos: [], faltam: [] })) })
-  await escrever('quero um ponto')
+// Luiz (18/12/2026 09h34): parou de digitar, o botão fica disponível. Com pouca coisa, ele explica o que falta (não fica apagado sem dizer).
+test('escrevendo: o botão fica disponível; com pouca coisa ele diz quanto falta e não avança; contando mais, avança', async () => {
+  const conferir = vi.fn(async () => ({ cobertos: [], faltam: [] }))
+  montar({ conferir })
   expect(screen.getByRole('button', { name: 'Pronto, terminei →' })).toBeDisabled()
-  await userEvent.type(screen.getByRole('textbox', { name: 'O que você contou' }), ' para a minha equipe nas obras com localização e relatório do mês para pagar')
+  await escrever('quero um ponto')
   expect(screen.getByRole('button', { name: 'Pronto, terminei →' })).toBeEnabled()
+  await terminei()
+  expect(screen.getByRole('alert')).toHaveTextContent('Conte um pouco mais: até agora são 3 palavras')
+  expect(screen.getByRole('textbox', { name: 'O que você contou' })).toBeInTheDocument()
+  await userEvent.type(screen.getByRole('textbox', { name: 'O que você contou' }), ' para a minha equipe nas obras com localização e relatório do mês para pagar')
+  expect(screen.queryByRole('alert')).toBeNull()
+  await terminei()
+  expect(screen.queryByRole('textbox', { name: 'O que você contou' })).toBeNull()
+})
+
+// Luiz (18/12/2026 09h34): uma palavra sem sentido marcou "Qual problema você resolve?" como contado. Com pouco texto, nada fica verde.
+test('com menos de 5 palavras, o roteiro não marca nada como contado', async () => {
+  const conferir = vi.fn(async () => ({ cobertos: [{ id: 'problema' as const, resumo: 'Relato sem conteúdo legível' }], faltam: [] }))
+  montar({ conferir })
+  await escrever('fhgesadsadasdasdas')
+  await new Promise((r) => setTimeout(r, 60))
+  expect(topico(/Qual problema você resolve\?/)).toHaveAttribute('data-estado', 'depois')
 })
 
 test('nada faltou: mostra o que entendeu e segue com o título e o relato', async () => {

@@ -31,6 +31,9 @@ interface Props {
   onTrazerSistema?: () => void
   /** "Uma planilha": o Atlas transforma a planilha em sistema. */
   onPlanilha?: () => void
+  /** Luiz (18/12/2026 09h25): a obra nova abre direto na ideia; daqui só os outros caminhos, e o Voltar volta para a ideia. */
+  parteInicial?: 'tenho' | 'como'
+  onVoltarIdeia?: () => void
 }
 
 /** O que dizer quando o arquivo recebido não serve (códigos de app/adaptadores/transferir-obra.cjs). */
@@ -45,8 +48,10 @@ const ERROS_RECEBER: Record<string, string> = {
 /** F05: obra nova. Luiz (12/12/2026): o primeiro contato tinha botões e etapas demais. Agora é uma pergunta só, com o microfone
  *  grande pulsando; quem já tem algo pronto e a comparação com a casa ficam atrás de links discretos (PLAN, Milestone 155).
  *  Diferente do protótipo F05Obras por essa decisão; o desenho aprovado está em docs/prototipos/obra-nova. */
-export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistema, onPlanilha, onVerCanteiro }: Props) {
-  const [parte, setParte] = useState<'pergunta' | 'tenho' | 'como'>('pergunta')
+export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistema, onPlanilha, onVerCanteiro, parteInicial, onVoltarIdeia }: Props) {
+  const [parteEstado, setParteEstado] = useState<'pergunta' | 'tenho' | 'como'>(parteInicial ?? 'pergunta')
+  const parte = parteInicial ?? parteEstado
+  const setParte = (p: 'pergunta' | 'tenho' | 'como') => { if (p === 'pergunta' && onVoltarIdeia) onVoltarIdeia(); else setParteEstado(p) }
   const [aviso, setAviso] = useState('')
   const [recebida, setRecebida] = useState<string | null>(null)
   const [erroReceber, setErroReceber] = useState('')

@@ -43,6 +43,12 @@ interface Props {
   iniciar?: 'falar' | 'escrever'
   /** M65: "Acha que é engano? Explique" quando a ideia é bloqueada pela política. */
   politica?: PontePolitica
+  /** Luiz (18/12/2026 09h25): obra nova entra direto aqui. Com o nome, o topo cumprimenta como a tela de antes. */
+  nome?: string
+  /** "Já tem algo pronto? Trazer protótipo, sistema ou planilha". */
+  onTrazer?: () => void
+  /** "Como funciona? (1 minuto)". */
+  onComoFunciona?: () => void
 }
 
 /**
@@ -72,7 +78,7 @@ function subDaEtapa(i: number, passo: number, voz: EstadoVoz): string {
   return 'O que entendi e o que faltou perguntar'
 }
 
-export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPlanilha, iniciar, politica = politicaIndisponivel }: Props) {
+export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPlanilha, iniciar, politica = politicaIndisponivel, nome, onTrazer, onComoFunciona }: Props) {
   const [rascunho, setRascunho] = useState<Rascunho>(() => { const r = lerRascunho(); return relatoInicial && !r.relato ? { ...r, relato: relatoInicial } : r })
   const [erro, setErro] = useState('')
   const [cobertos, setCobertos] = useState<Partial<Record<IdTopico, string>>>({})
@@ -127,7 +133,8 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
       const p = ideia.conferir(relato, completa)
       if (completa) adiantada.current = { texto: relato, p }
       void p
-        .then((c) => setCobertos((a) => { const n = { ...a }; for (const x of c.cobertos) n[x.id] = x.resumo; return n }), () => {})
+        // Com menos de 5 palavras não há o que marcar (uma palavra sem sentido marcava "Qual problema"; Luiz, 18/12/2026).
+        .then((c) => { if (palavras(relato) < 5) return; setCobertos((a) => { const n = { ...a }; for (const x of c.cobertos) n[x.id] = x.resumo; return n }) }, () => {})
         .finally(() => { conferindo.current = false })
     }, esperaMs)
     return () => clearTimeout(t)
@@ -137,6 +144,9 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   const feitos = TOPICOS.filter((t) => estadoDe(t.id) === 'feito').length
   const daVez = TOPICOS.find((t) => !estadoDe(t.id))?.id ?? null
   const pronto = palavras(relato) >= MIN_PALAVRAS
+  // Luiz (18/12/2026 09h34): o botão fica disponível assim que há texto; com pouca coisa, ele explica quanto falta.
+  const poucoTexto = `Conte um pouco mais: até agora são ${palavras(relato)} palavras. O Atlas precisa de pelo menos ${MIN_PALAVRAS} para entender a ideia.`
+  const terminarEscrito = () => { if (pronto) { void terminar(relato); return } setErro(poucoTexto) }
 
   // Só apaga o rascunho quando a obra foi criada de verdade (falhou: avisa e nada se perde).
   const concluir = async (texto: string, titulo: string, vender: boolean | undefined) => {
@@ -539,11 +549,17 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
       <header className="at-ideia__topo">
         <div>
           <span className="at-ideia__rotulo">NOVA OBRA · PRIMEIRO PASSO</span>
-          <h1>Conte a sua ideia para o Atlas</h1>
-          <span className="at-ideia__sub">Aplicativo, sistema ou site: o Atlas faz os três.</span>
+          <h1>{nome ? `O que você quer construir, ${nome}?` : 'Conte a sua ideia para o Atlas'}</h1>
+          <span className="at-ideia__sub">{nome ? 'Aplicativo, sistema ou site: o Atlas faz os três. Pode contar o tempo que quiser, na ordem que quiser: nada é construído antes de você aprovar.' : 'Aplicativo, sistema ou site: o Atlas faz os três.'}</span>
         </div>
         <div className="at-ideia__topo-acoes">
           {onPlanilha && <Botao variante="secundario" onClick={onPlanilha}>Tenho uma planilha →</Botao>}
+          {(onTrazer || onComoFunciona) && (
+            <nav className="at-ideia__caminhos" aria-label="Outros caminhos">
+              {onTrazer && <button type="button" className="at-ideia__caminho" onClick={onTrazer}>Já tem algo pronto? <b>Trazer protótipo, sistema ou planilha</b></button>}
+              {onComoFunciona && <button type="button" className="at-ideia__caminho" onClick={onComoFunciona}>Como funciona? (1 minuto)</button>}
+            </nav>
+          )}
         </div>
       </header>
       {/* Luiz (17/12/2026, teste da ZOE CLINIC: a pessoa travou para falar): falar e escrever lado a lado, com o mesmo peso. */}
@@ -579,18 +595,18 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
             ? <p className="at-ideia__quieto">Enquanto você fala, o Atlas ouve. Depois, dá para escrever aqui também.</p>
             : <>
                 <label htmlFor="at-ideia-relato" className="at-ideia__escondido">O que você contou</label>
-                <textarea id="at-ideia-relato" ref={campoRelato} aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} />
+                <textarea id="at-ideia-relato" ref={campoRelato} aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => { mudar({ relato: e.target.value }); if (erro.startsWith('Conte um pouco mais')) setErro('') }} />
                 <div className="at-ideia__rodape">
                   <span className="at-ideia__rotulo">{palavras(relato)} PALAVRAS</span>
                   <span className="at-ideia__espaco" />
-                  <Botao onClick={() => void terminar(relato)} disabled={!pronto}>Pronto, terminei →</Botao>
+                  <Botao onClick={terminarEscrito} disabled={!relato.trim()}>Pronto, terminei →</Botao>
                 </div>
               </>}
           {erro && <p className="at-ideia__erro" role="alert">{erro}</p>}
         </section>
         <aside className="at-ideia__roteiro">
           <span className="at-ideia__rotulo">ROTEIRO · {feitos} DE {TOPICOS.length}</span>
-          <p>Use como guia, em qualquer ordem. O Atlas marca sozinho o que você já contou.</p>
+          <p>Leia antes e pense no que vai contar. Use como guia, em qualquer ordem: o Atlas marca sozinho o que você já contou. Pode misturar falar e escrever.</p>
           <p className="at-ideia__menos">Quanto mais você contar aqui, menos perguntas o Atlas faz depois.</p>
           <ol aria-label="Roteiro da conversa">
             {TOPICOS.map((t) => {
