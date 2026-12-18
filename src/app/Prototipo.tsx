@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { ContasNoDesenho } from './ContasNoDesenho'
+import type { SituacaoContas } from './ponte-ligar-contas'
 import '../ui/progresso.css'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, Icone, Microfone, Trabalhando, useVoz } from '../ui'
@@ -40,6 +42,8 @@ interface Props {
   onTestarIdeia?: () => void
   /** Apontar e falar: acha o pedaço tocado na tela marcada (troca nos testes). */
   localizarPedaco?: LocalizarPedaco
+  /** Luiz, 18/12/2026 (canvas EsperaContas): enquanto desenha, o convite para ir ligando as contas (abre a trilha de sempre). */
+  contasNoDesenho?: { situacao: () => Promise<SituacaoContas>; onLigar: () => void }
 }
 
 /** Pedidos em paralelo (17/12/2026): cada pedido tem o seu estado; a pergunta curta do Atlas traz opções e o pedido de origem. */
@@ -165,7 +169,7 @@ export function ComputadorPreview({ telas, inicial, titulo, realce = false, avis
 const PAROU = 'O desenho parou no meio: sem internet ou o Claude não respondeu. Nada se perdeu: o protótipo continua sozinho quando der. Deixe o Atlas aberto.'
 
 /** F07: telas desenhadas com o Claude no estilo escolhido, com o celular ao lado. */
-export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro', pedidoInicial = '', abas, onCanteiro, onTestarIdeia, localizarPedaco }: Props) {
+export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro', pedidoInicial = '', abas, onCanteiro, onTestarIdeia, localizarPedaco, contasNoDesenho }: Props) {
   // Apontar e falar (Luiz, 18/12/2026): o pedaço tocado na tela marcada ("cartão \"Votorantim\"") vai junto do pedido.
   const [apontado, setApontado] = useState<{ tela: string; pedaco: string } | null>(null)
   const [aparelhoQ, setAparelhoQ] = useState<'celular' | 'computador' | null>(null) // a chave celular ↔ computador do topo
@@ -707,6 +711,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
               <Botao onClick={() => setPlayEm(prontasEmOrdem[0].id)}><Icone nome="play" tamanho={16} /> Navegar agora</Botao>
             </div>
           )}
+          {contasNoDesenho && <ContasNoDesenho pasta={obra.pasta} situacao={contasNoDesenho.situacao} onLigar={contasNoDesenho.onLigar} />}
           {aoVivoDosDois && (
             <div className="at-proto__abas-vivo" role="tablist" aria-label="Telas por aparelho">
               {(['celular', 'computador'] as const).map((a) => (
