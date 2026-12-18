@@ -11,6 +11,7 @@ import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, useVoz } from '../ui'
 import { CelularPreview, ComputadorPreview } from './Prototipo'
 import { aparelhoDaTela, montarSrcDoc, SANDBOX_PREVIEW, type Missao, type SugestaoMarcacao, type TelaDesenhada } from './ponte-prototipo'
+type RespostaMandar = void | null | { rapido?: boolean; telas?: number; desfazer?: () => Promise<void> }
 import { ALTURA_CELULAR, ALTURA_COMPUTADOR, LARGURA_CELULAR, LARGURA_COMPUTADOR } from './tamanhos-tela'
 
 interface Props {
@@ -18,7 +19,7 @@ interface Props {
   telas: TelaDesenhada[]
   inicial: string
   onFechar: () => void
-  /** O Atlas olha o ponto e sugere. Sem: a marcação pede o texto direto. */
+  /** Grupo D (17/12/2026): não é mais usado (pedido direto, sem sugestão). Fica no tipo para quem ainda passa. */
   sugerir?: (telaId: string, x: number, y: number) => Promise<SugestaoMarcacao>
   /** Manda todas as marcações juntas (vira uma versão nova). */
   /** tela = o pedido é de uma tela só (a mudança pequena é feita só nela, em segundos). Rápido: devolve como desfazer (17/12/2026). */
@@ -48,32 +49,23 @@ const SEM_REGRAS: Record<string, string[]> = {}
 const NENHUMA: string[] = []
 const CORES = ['#6B5443', '#0F6B5C', '#2B4C7E', '#8A3B5C', '#C48A2C', '#1F1F1F']
 
+/** Um pedido sendo escrito: com pino (x, y) ou para a tela toda. Grupo D (17/12/2026): vai direto, sem sugestão do Atlas. */
 interface Marca {
   id: number
   telaId: string
   x: number
   y: number
-  fase: 'olhando' | 'sugestao' | 'escrevendo' | 'guardada'
-  tipo: SugestaoMarcacao['tipo']
-  alvo: string
-  sugestoes: string[]
-  idx: number
   texto: string
-  /** A sugestão do Atlas ainda está chegando (em segundo plano; a pessoa já pode falar). */
-  buscando?: boolean
   /** Pedido para a tela toda (sem ponto): o microfone do canto, ou o aviso de trava da missão. */
   geral?: boolean
 }
-
-const TIPO: Record<SugestaoMarcacao['tipo'], { rotulo: string; classe: string; sobre: (alvo: string) => string; pergunta: string }> = {
-  ajustar: { rotulo: 'AJUSTAR O QUE JÁ EXISTE', classe: 'ajustar', sobre: (a) => `${a ? `"${a}"` : 'Isto'} já funciona. Diga o que mudar e o Atlas ajusta.`, pergunta: 'O que você quer mudar aqui?' },
-  desenhar: { rotulo: 'DESENHAR O QUE FALTA', classe: 'desenhar', sobre: (a) => `${a ? `"${a}"` : 'Isto'} ainda não leva a lugar nenhum. Diga o que deve acontecer e o Atlas desenha.`, pergunta: 'O que deve acontecer quando tocar aqui?' },
-  criar: { rotulo: 'CRIAR ALGO NOVO AQUI', classe: 'criar', sobre: () => 'Aqui não tem nada ainda. Diga o que você quer neste lugar e o que ele faz.', pergunta: 'O que você quer neste lugar?' },
-}
+/** Pedido já enviado, na fila "Seus pedidos": cada um anda sozinho (não espera o anterior). */
+interface Pedido { id: number; telaId: string; texto: string; completo: string; estado: 'fila' | 'fazendo' | 'pronto' | 'erro' }
+const ESTADO_PEDIDO: Record<Pedido['estado'], string> = { fila: 'NA FILA', fazendo: 'FAZENDO AGORA', pronto: 'PRONTO', erro: 'NÃO DEU' }
 
 const tamanho = (t: TelaDesenhada) => (aparelhoDaTela(t) === 'computador' ? { w: LARGURA_COMPUTADOR, h: ALTURA_COMPUTADOR } : { w: LARGURA_CELULAR, h: ALTURA_CELULAR })
 
-export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMandar, missoes, esperaOcupadoMs = 5000, onTrocarTexto, regras = SEM_REGRAS, onAnotarRegra, onTirarRegra, aprovadas = NENHUMA, onAprovar }: Props) {
+export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, missoes, esperaOcupadoMs = 5000, onTrocarTexto, regras = SEM_REGRAS, onAnotarRegra, onTirarRegra, aprovadas = NENHUMA, onAprovar }: Props) {
   const aberto = useRef(true)
   useEffect(() => () => { aberto.current = false }, [])
   const [i, setI] = useState(Math.max(0, telas.findIndex((t) => t.id === inicial)))
@@ -93,7 +85,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   const [novaRegra, setNovaRegra] = useState('')
   const [editou, setEditou] = useState(0)
   const [falha, setFalha] = useState('')
-  const [esperando, setEsperando] = useState(false) // o Atlas faz outro pedido desta obra: as marcações vão em seguida
+  const [pedidos, setPedidos] = useState<Pedido[]>([])
   const [geo, setGeo] = useState({ left: 0, top: 0, escala: 1 })
   // Missões de teste: a lista vem do Atlas; `feitos` = passos já cumpridos da missão da vez; `travou` = aviso de "parece que travou".
   const [mis, setMis] = useState<{ aberto: boolean; lista: Missao[] | null; erro: string; atual: number; feitos: number; fim: Record<string, 'certo' | 'pulada'> }>({ aberto: false, lista: null, erro: '', atual: 0, feitos: 0, fim: {} })
@@ -243,13 +235,13 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
     const id = proximo.current++
     const prox = missao.passos[mis.feitos]?.texto ?? ''
     const texto = `Na missão "${missao.titulo}", um botão desta tela ainda não leva a lugar nenhum${prox ? ` (o próximo passo era: ${prox})` : ''}. Desenhar o que falta.`
-    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, geral: true, fase: 'guardada', tipo: 'desenhar', alvo: '', sugestoes: [], idx: 0, texto }])
+    void enviar({ id, telaId: t.id, x: 0, y: 0, geral: true, texto })
     setTravou(null)
   }
   const falarDaTrava = () => {
     if (!t) return
     const id = proximo.current++
-    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, geral: true, fase: 'escrevendo', tipo: 'criar', alvo: '', sugestoes: [], idx: 0, texto: '' }])
+    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, geral: true, texto: '' }])
     setEd(id)
     setTravou(null)
   }
@@ -339,23 +331,16 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
     if (x < 0 || y < 0 || x > w || y > h) return
     setGeo(m.g)
     const id = proximo.current++
-    const nova: Marca = { id, telaId: t.id, x, y, fase: 'escrevendo', buscando: !!sugerir, tipo: 'criar', alvo: '', sugestoes: [], idx: 0, texto: '' }
-    setMarcas((ms) => [...ms, nova])
+    setMarcas((ms) => [...ms, { id, telaId: t.id, x, y, texto: '' }])
     setEd(id)
     setMarcando(false)
     setAviso('')
-    if (sugerir) {
-      sugerir(t.id, x, y).then(
-        (s) => mudar(id, (mm) => ({ ...mm, buscando: false, tipo: s.tipo, alvo: s.alvo, sugestoes: s.sugestoes, idx: 0 })),
-        () => mudar(id, (mm) => ({ ...mm, buscando: false })),
-      )
-    }
   }
 
   // Microfone do canto: pedido para a tela toda, aqui mesmo (sem voltar para a tela anterior); já começa ouvindo.
   const pedirNaTela = () => {
     const id = proximo.current++
-    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, geral: true, fase: 'escrevendo', tipo: 'ajustar', alvo: '', sugestoes: [], idx: 0, texto: '' }])
+    setMarcas((ms) => [...ms, { id, telaId: t.id, x: 0, y: 0, geral: true, texto: '' }])
     setEd(id)
     setMarcando(false)
     setAviso('')
@@ -363,52 +348,55 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
   }
   const alternarMissoes = () => { if (mis.aberto) { setMis((x) => ({ ...x, aberto: false })); setTravou(null) } else abrirMissoes() }
 
-  const guardadas = marcas.filter((m) => m.fase === 'guardada')
   const numero = (m: Marca) => marcas.indexOf(m) + 1
   const telaN = (id: string) => telas.findIndex((x) => x.id === id) + 1
+  const mudarPedido = (id: number, estado: Pedido['estado']) => setPedidos((ps) => ps.map((p) => (p.id === id ? { ...p, estado } : p)))
 
-  const mandar = async (junto?: Marca) => {
-    const todas = junto ? [...guardadas, junto] : guardadas
-    if (!onMandar || !todas.length || trabalhando) return
-    const linhas = todas.map((m, k) => {
-      const n = telaN(m.telaId)
-      const onde = m.geral ? 'na tela toda' : `no ponto x=${m.x}, y=${m.y} [${m.tipo}${m.alvo ? `: ${m.alvo}` : ''}]`
-      return `${k + 1}. Tela ${n} (${telas[n - 1]?.nome ?? m.telaId}), ${onde}: ${m.texto}`
-    })
-    const pedido = ['Marcações do cliente no protótipo. Faça todas: crie o que falta e ajuste o que já existe, ligando as telas entre si.', ...linhas].join('\n')
-    setTrabalhando(true)
-    setFalha('')
-    setDesfazer(null)
-    let rapida: { rapido?: boolean; telas?: number; desfazer?: () => Promise<void> } | null
+  // Grupo D (Luiz, 17/12/2026): cada pedido vai na hora e anda sozinho; a pessoa continua navegando. "ocupado" = o Atlas faz outro
+  // pedido desta obra: o pedido fica NA FILA e tenta de novo sozinho (até uns 30 minutos; fechar a tela cheia desiste).
+  const rodar = async (p: Pedido) => {
+    if (!onMandar) return
+    mudarPedido(p.id, 'fazendo')
+    const limite = Math.max(1, Math.round(30 * 60_000 / esperaOcupadoMs))
     try {
-      // Luiz, 02/12/2026: "código: ocupado" = o Atlas ainda faz outro pedido desta obra. Não é erro: espera e manda sozinho
-      // (até uns 30 minutos; fechar a tela cheia desiste e as marcações ficam guardadas).
-      const limite = Math.max(1, Math.round(30 * 60_000 / esperaOcupadoMs))
+      let r: RespostaMandar = null
       for (let tentativa = 1; ; tentativa++) {
-        try { const r = await onMandar(pedido, todas.every((m) => m.telaId === todas[0].telaId) ? todas[0].telaId : undefined); rapida = r && r.rapido ? r : null; break } catch (e) {
+        try { r = await onMandar(p.completo, p.telaId); break } catch (e) {
           if (!/\bocupado\b/.test(String((e as Error)?.message ?? e)) || tentativa >= limite || !aberto.current) throw e
-          setEsperando(true)
-          await new Promise((r) => setTimeout(r, esperaOcupadoMs))
+          mudarPedido(p.id, 'fila')
+          await new Promise((ok) => setTimeout(ok, esperaOcupadoMs))
           if (!aberto.current) return
+          mudarPedido(p.id, 'fazendo')
         }
       }
-      setEsperando(false)
-      const n = todas.length
-      setMarcas((ms) => ms.filter((m) => m.fase !== 'guardada' && m.id !== junto?.id))
-      setEd(null)
-      if (rapida) {
-        setAviso((rapida.telas ?? 0) > 1 ? `A mudança já está nas ${rapida.telas} telas.` : 'A mudança já está na tela.')
-        if (rapida.desfazer) { const d = rapida.desfazer; setDesfazer(() => d) }
+      mudarPedido(p.id, 'pronto')
+      setEditou((n) => n + 1)
+      if (r && r.rapido) {
+        setAviso((r.telas ?? 0) > 1 ? `A mudança já está nas ${r.telas} telas.` : 'A mudança já está na tela.')
+        if (r.desfazer) { const d = r.desfazer; setDesfazer(() => d) }
         setMudou(true); setTimeout(() => setMudou(false), 3500)
-      } else setAviso(`${n === 1 ? 'O ajuste foi feito' : `Os ${n} ajustes foram feitos`}. As bolinhas novas já estão na tela.`)
+      }
     } catch (e) {
-      setAviso('')
-      setEsperando(false)
-      setFalha(textoDaTrava(e, 'Não consegui fazer os ajustes. Suas marcações continuam guardadas.'))
-    } finally {
-      setTrabalhando(false)
+      mudarPedido(p.id, 'erro')
+      setFalha(textoDaTrava(e, 'Não consegui fazer esse pedido agora. Toque em "Tentar de novo".'))
     }
   }
+  const enviar = async (m: Marca) => {
+    const texto = m.texto.trim()
+    if (!onMandar || !texto) return
+    if (voz.gravando) voz.alternar()
+    const n = telaN(m.telaId)
+    const onde = m.geral ? 'na tela toda' : `no ponto x=${m.x}, y=${m.y}`
+    const completo = `Pedido do cliente no protótipo. Faça: crie o que falta ou ajuste o que já existe, ligando as telas entre si.\nTela ${n} (${telas[n - 1]?.nome ?? m.telaId}), ${onde}: ${texto}`
+    const p: Pedido = { id: m.id, telaId: m.telaId, texto, completo, estado: 'fazendo' }
+    setMarcas((ms) => ms.filter((x) => x.id !== m.id))
+    setEd(null)
+    setFalha(''); setAviso(''); setDesfazer(null)
+    setPedidos((ps) => [...ps.filter((x) => x.id !== p.id), p].slice(-12))
+    await rodar(p)
+  }
+  const prontos = pedidos.filter((p) => p.estado === 'pronto').length
+  const andando = pedidos.filter((p) => p.estado === 'fila' || p.estado === 'fazendo').length
 
   return (
     <div className={`at-play${mis.aberto ? ' at-play--missoes' : ''}${web ? ' at-play--web' : ''}${modo === 'editar' ? ' at-play--editar' : ''}${modo === 'aprovar' ? ' at-play--aprovar' : ''}`} role="dialog" aria-modal="true" aria-label="Usando o sistema">
@@ -524,7 +512,6 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
           </section>
         )}
         {editando && (() => {
-          const k = TIPO[editando.tipo]
           const n = numero(editando)
           return (
             <div className="at-play__balao" role="dialog" aria-label={editando.geral ? `Pedido para a tela ${telaN(editando.telaId)}` : `Marcação ${n}`}>
@@ -536,56 +523,35 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
               {/* Luiz (29/11/2026): ouvir a pessoa primeiro. O campo com o microfone vem na hora; a sugestão chega embaixo. */}
               <label htmlFor="at-nota" className="at-play__pergunta">{editando.geral ? 'O que você quer mudar nesta tela?' : 'O que você quer aqui?'}</label>
               <div className="at-play__campo">
-                <textarea id="at-nota" rows={4} autoFocus value={editando.texto} onChange={(e) => { const v = e.target.value; mudar(editando.id, (m) => ({ ...m, texto: v })) }} placeholder="Fale ou escreva do seu jeito: o que mudar, o que deve acontecer, o que falta." />
+                <textarea id="at-nota" rows={4} autoFocus value={editando.texto} onChange={(e) => { const v = e.target.value; mudar(editando.id, (m) => ({ ...m, texto: v })) }} />
                 <Microfone gravando={voz.gravando} onAlternar={voz.alternar} className="at-play__mic-campo" />
               </div>
-              <div className="at-play__acoes">
-                {editando.geral && onMandar
-                  ? <>
-                      <button type="button" className="at-play__prim" disabled={!editando.texto.trim() || trabalhando} onClick={() => { if (voz.gravando) voz.alternar(); void mandar({ ...editando, fase: 'guardada', texto: editando.texto.trim() }) }}>Mandar para o Atlas fazer</button>
-                      <button type="button" className="at-play__sec" disabled={!editando.texto.trim()} onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: m.texto.trim() })); setEd(null) }}>Guardar e marcar mais</button>
-                    </>
-                  : <button type="button" className="at-play__prim" disabled={!editando.texto.trim()} onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: m.texto.trim() })); setEd(null) }}>{editando.geral ? 'Guardar pedido' : 'Guardar marcação'}</button>}
-              </div>
-              {editando.buscando && (
-                <div className="at-play__olhando" role="status"><span>O Atlas também está olhando este ponto para sugerir…</span><Esperando rotulo="Olhando o ponto marcado" agora="Lendo a tela" costume={[10, 40]} /></div>
+              {onMandar && (
+                <div className="at-play__acoes">
+                  <button type="button" className="at-play__prim" disabled={!editando.texto.trim()} onClick={() => void enviar(editando)}>Enviar pedido de mudança</button>
+                </div>
               )}
-              {!editando.buscando && editando.sugestoes.length > 0 && (
-                <>
-                  {sugerir && <div className={`at-play__tipo at-play__tipo--${k.classe}`}><b>{k.rotulo}</b><span>{k.sobre(editando.alvo)}</span></div>}
-                  <div className="at-play__sug">
-                    <span className="at-play__sug-tit"><Icone nome="brilho" tamanho={14} /> O ATLAS SUGERE · {editando.idx + 1} DE {editando.sugestoes.length}</span>
-                    <span>{editando.sugestoes[editando.idx]}</span>
-                  </div>
-                  <div className="at-play__acoes">
-                    <button type="button" className="at-play__sec" onClick={() => { mudar(editando.id, (m) => ({ ...m, fase: 'guardada', texto: [m.texto.trim(), m.sugestoes[m.idx]].filter(Boolean).join('. ') })); setEd(null) }}>Aceitar</button>
-                    {editando.sugestoes.length > 1 && <button type="button" className="at-play__sec" onClick={() => mudar(editando.id, (m) => ({ ...m, idx: (m.idx + 1) % m.sugestoes.length }))}>Sugerir outra</button>}
-                    <button type="button" className="at-play__sec" onClick={() => { mudar(editando.id, (m) => ({ ...m, texto: [m.texto.trim(), m.sugestoes[m.idx]].filter(Boolean).join('. ') })); requestAnimationFrame(() => document.getElementById('at-nota')?.focus()) }}>Editar</button>
-                  </div>
-                </>
-              )}
+              <span className="at-play__miuda">Fale ou escreva do seu jeito. O Atlas faz e você continua navegando.</span>
               <button type="button" className="at-play__tirar" onClick={() => { setMarcas((ms) => ms.filter((m) => m.id !== editando.id)); setEd(null) }}>{editando.geral ? 'Desistir deste pedido' : 'Tirar a marcação'}</button>
             </div>
           )
         })()}
-        {modo === 'navegar' && !editando && guardadas.length > 0 && (
-          <section className="at-play__lista" aria-label="Suas marcações">
-            <span className="at-play__lista-tit">SUAS MARCAÇÕES · {guardadas.length}</span>
-            {guardadas.map((m) => (
-              <button key={m.id} type="button" className="at-play__item" onClick={() => { vai(telaN(m.telaId) - 1); setEd(m.id) }}>
-                <span className="at-play__bola">{numero(m)}</span>
-                <span><em>TELA {telaN(m.telaId)} · {m.geral ? 'A TELA TODA' : m.tipo === 'ajustar' ? 'AJUSTAR' : m.tipo === 'desenhar' ? 'DESENHAR' : 'CRIAR'}</em>{m.texto}</span>
-              </button>
+        {modo === 'navegar' && pedidos.length > 0 && (
+          <section className="at-play__lista" aria-label="Seus pedidos">
+            <span className="at-play__lista-tit">SEUS PEDIDOS · {pedidos.length}</span>
+            <span className="at-play__lista-sub">{[prontos && (prontos === 1 ? '1 pronto' : `${prontos} prontos`), andando && `${andando} andando`].filter(Boolean).join(' · ')}</span>
+            {[...pedidos].reverse().map((p) => (
+              <div key={p.id} className={`at-play__pedido at-play__pedido--${p.estado}`}>
+                <span className="at-play__pedido-cab"><em>TELA {telaN(p.telaId)} · {telas[telaN(p.telaId) - 1]?.nome ?? ''}</em><b>{ESTADO_PEDIDO[p.estado]}</b></span>
+                <span className="at-play__pedido-txt">{p.texto}</span>
+                {p.estado === 'pronto' && telaN(p.telaId) > 0 && <button type="button" className="at-play__link-lime" aria-label={`Ver na tela: ${p.texto}`} onClick={() => vai(telaN(p.telaId) - 1)}>Ver na tela</button>}
+                {p.estado === 'erro' && <button type="button" className="at-play__link-lime" aria-label={`Tentar de novo: ${p.texto}`} onClick={() => { setFalha(''); void rodar(p) }}>Tentar de novo</button>}
+              </div>
             ))}
-            {trabalhando
-              ? <div className="at-play__olhando" role="status"><span>O Atlas está fazendo {guardadas.length === 1 ? 'o ajuste' : `os ${guardadas.length} ajustes`}…</span><Esperando rotulo="Fazendo os ajustes" agora={guardadas.length === 1 ? '1 ajuste' : `${guardadas.length} ajustes`} costume={[60, 60 + 90 * guardadas.length]} /></div>
-              : onMandar && <button type="button" className="at-play__prim" onClick={() => void mandar()}>Mandar para o Atlas fazer</button>}
-            {esperando && <p className="at-play__aviso" role="status">O Atlas está terminando outro pedido desta obra. Suas marcações vão logo em seguida, sozinhas: pode continuar usando o sistema.</p>}
             {falha && <p className="at-play__falha" role="alert">{falha}</p>}
-            <span className="at-play__miuda">O Atlas cria o que falta e ajusta o que já existe, do jeito que você explicou.</span>
           </section>
         )}
-        {modo === 'navegar' && !editando && !guardadas.length && aviso && (
+        {modo === 'navegar' && !editando && aviso && (
           <p className="at-play__aviso" role="status" aria-label={desfazer ? 'Mudança pronta' : undefined}><b>Pronto.</b> {aviso}
             {desfazer && <button type="button" className="at-play__desfazer" onClick={() => { const d = desfazer; setDesfazer(null); setAviso(''); void d().catch((e) => setFalha(textoDaTrava(e, 'Não consegui desfazer agora. Tente de novo.'))) }}>Desfazer</button>}
           </p>
@@ -622,7 +588,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, sugerir, onMan
           {mis.lista && !missao && (
             <div className="at-play__m-cartao" role="status">
               <b>{Object.values(mis.fim).filter((v) => v === 'certo').length} de {mis.lista.length} missões deram certo</b>
-              <span>{guardadas.length ? `${guardadas.length === 1 ? '1 ajuste anotado' : `${guardadas.length} ajustes anotados`}: mande para o Atlas fazer na lista ao lado.` : 'Nenhum ajuste anotado.'}</span>
+              <span>{pedidos.length ? `${pedidos.length === 1 ? '1 pedido' : `${pedidos.length} pedidos`} na lista "Seus pedidos".` : 'Nenhum pedido.'}</span>
               <button type="button" className="at-play__sec" onClick={() => mis.lista && comecar(mis.lista, 0)}>Fazer de novo</button>
             </div>
           )}
