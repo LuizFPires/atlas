@@ -436,6 +436,7 @@ describe('telas por aparelho', () => {
   })
 })
 
+<<<<<<< HEAD
 // Luiz, 18/12/2026 19h23: "esconder as bolinhas" vira um olhinho discreto lá em cima, perto de Navegar/Editar/Aprovar;
 // Marcar, Pedir mudança e Missões ficam num cantinho, sem a caixa grande em volta.
 test('o olhinho das bolinhas fica no topo, junto dos modos, e alterna mostrar/esconder', async () => {
@@ -450,4 +451,65 @@ test('o olhinho das bolinhas fica no topo, junto dos modos, e alterna mostrar/es
   await userEvent.click(olho)
   expect(within(modos.parentElement!).getByRole('button', { name: 'Mostrar as bolinhas' })).toHaveAttribute('aria-pressed', 'false')
   expect(screen.getByRole('toolbar', { name: 'Ferramentas do teste' }).closest('.at-play__rodape')?.querySelector('.at-play__realce')).toBeNull()
+=======
+// Luiz, 18/12/2026 19h27–19h29: os pedidos ficam guardados na fila da obra. Sair da tela e voltar: continuam lá. No Editar, dá
+// para mandar vários sem travar (cada um entra na fila). O que está sendo feito mostra uma barrinha; os outros, a posição.
+describe('fila de pedidos guardada', () => {
+  const telasDe = async () => { const p = criarPrototipoFixture(); return (await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')).versoes[0].telas }
+  const filaFalsa = () => {
+    let lista: import('./ponte-prototipo').FilaDePedidos = { pedidos: [], estimadoMs: 60_000 }
+    const pedir = vi.fn(async (tela: string | null, texto: string) => {
+      const n = lista.pedidos.length
+      lista = { ...lista, pedidos: [...lista.pedidos, { id: `p${n}`, tela, texto, estado: n === 0 ? 'fazendo' : 'fila', criadoEm: Date.now(), ...(n === 0 ? { inicioEm: Date.now() - 30_000 } : {}) }] }
+      return lista
+    })
+    return { pedir, ler: async () => lista }
+  }
+
+  test('pedidos voltam ao abrir de novo (vêm da fila guardada), com barrinha no que está sendo feito e posição na fila', async () => {
+    const telas = await telasDe()
+    const f = filaFalsa()
+    await f.pedir(telas[0].id, 'cor verde')
+    await f.pedir(telas[1].id, 'texto numa linha')
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onMandar={async () => {}} fila={f} /></TemaProvider>)
+    const lista = await screen.findByRole('region', { name: 'Seus pedidos' })
+    expect(lista).toHaveTextContent('cor verde')
+    expect(lista).toHaveTextContent('texto numa linha')
+    expect(within(lista).getByRole('progressbar', { name: 'Andamento: cor verde' })).toHaveAttribute('aria-valuenow', '50')
+    expect(lista).toHaveTextContent('NA FILA · 1º')
+  })
+
+  test('no Editar, mandar uma cor e depois uma ordem não trava: os dois entram na fila', async () => {
+    const telas = await telasDe()
+    const f = filaFalsa()
+    const onMandar = vi.fn(async () => {})
+    const user = userEvent.setup()
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onMandar={onMandar} fila={f} /></TemaProvider>)
+    await user.click(screen.getByRole('button', { name: /Editar/ }))
+    await user.click(screen.getByRole('tab', { name: 'Cor' }))
+    const cores = screen.getAllByRole('button', { name: /^Cor #/ })
+    await user.click(cores[0])
+    await user.click(cores[1])
+    expect(cores[1]).not.toBeDisabled()
+    expect(f.pedir).toHaveBeenCalledTimes(2)
+    expect(onMandar).not.toHaveBeenCalled()
+    expect(await screen.findByRole('region', { name: 'Seus pedidos' })).toBeInTheDocument()
+  })
+})
+
+// Luiz, 18/12/2026 19h31: a cor muda na hora (regra fixa), sem esperar a fila nem o Claude.
+test('Editar · Cor: troca na hora pela regra fixa e mostra "Pronto"', async () => {
+  const p = criarPrototipoFixture()
+  const telas = (await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')).versoes[0].telas
+  const onTrocarCor = vi.fn(async () => ({ rapido: true, telas: 4 }))
+  const onMandar = vi.fn(async () => {})
+  const user = userEvent.setup()
+  render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onMandar={onMandar} onTrocarCor={onTrocarCor} /></TemaProvider>)
+  await user.click(screen.getByRole('button', { name: /Editar/ }))
+  await user.click(screen.getByRole('tab', { name: 'Cor' }))
+  await user.click(screen.getAllByRole('button', { name: /^Cor #/ })[1])
+  expect(onTrocarCor).toHaveBeenCalledWith('#0F6B5C')
+  expect(onMandar).not.toHaveBeenCalled()
+  expect(await screen.findByText(/A mudança já está nas 4 telas/)).toBeInTheDocument()
+>>>>>>> 83b2977 (feat(prototipo): fila guardada de pedidos de mudança, barrinha por pedido e cor na hora)
 })

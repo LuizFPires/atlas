@@ -18,7 +18,11 @@ import { Celular } from './Celular'
 import { Contas } from './Contas'
 import { ComecarPlanilha } from './ComecarPlanilha'
 import { criarPlanilhaFixture, type PontePlanilha } from './ponte-planilha'
+<<<<<<< HEAD
 import { FaixaDesenho } from './ContasNoDesenho'
+=======
+import { pedirEEsperar } from './fila-pedidos'
+>>>>>>> 83b2977 (feat(prototipo): fila guardada de pedidos de mudança, barrinha por pedido e cor na hora)
 import { LigarContas } from './LigarContas'
 import { ConferindoContas, ContasProntas, motivoDasContas, todasLigadas } from './ContasProntas'
 import { criarLigarContasFixture, type PonteLigarContas, type SituacaoContas } from './ponte-ligar-contas'
@@ -680,7 +684,12 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     onVender={ponteLancamento.indisponivel ? undefined : exigeVenda(obraAtual.pasta, () => { setLancObra(obraAtual.pasta); setGuiaAberto(null); setAtivo('lancamentos') })} />
   else if (ativo === 'testar' && obraAtual && ponteTestar) conteudo = <TestarIdeia key={obraAtual.pasta} pasta={obraAtual.pasta} nome={obraAtual.nome} ponte={ponteTestar}
     lerVersao={() => pontePrototipo.estado(obraAtual.pasta).then((e) => (e.versoes.length ? `v${e.atual}` : null))}
-    revisarPrototipo={(pedido) => pontePrototipo.ajustar(obraAtual.pasta, pedido).then((r) => r.estado.atual)}
+    revisarPrototipo={(pedido) => {
+      // Luiz, 18/12/2026 19h38: a revisão do teste entra na mesma fila de pedidos (a aba Protótipo mostra o Atlas trabalhando nela).
+      const pasta = obraAtual.pasta
+      if (pontePrototipo.pedir && pontePrototipo.filaPedidos) return pedirEEsperar({ pedir: (t, x, c) => pontePrototipo.pedir!(pasta, t, x, c), ler: () => pontePrototipo.filaPedidos!(pasta) }, null, 'Ideias do teste com agentes de IA', pedido).then(() => pontePrototipo.estado(pasta)).then((e) => e.atual)
+      return pontePrototipo.ajustar(pasta, pedido).then((r) => r.estado.atual)
+    }}
     onVerPrototipo={() => setAtivo('prototipo')} onConstruir={() => setAtivo('obra')} />
   else if (ativo === 'testar' && obraAtual) conteudo = <p className="ti-nota">Esta versão do Atlas ainda não tem o teste com agentes de IA. Atualize o Atlas para usar.</p>
   else if (ativo === 'prontos') conteudo = <AppsProntos apps={ponteAppsProntos} abrirPagamento={abrirPagamento} onMontar={montarAppPronto} prateleira={ponte.appsProntos?.enviar ? { obras: () => ponteObras.listar(), enviar: (p, seg) => ponte.appsProntos!.enviar!(p, seg) } : undefined} />

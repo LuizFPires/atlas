@@ -999,6 +999,7 @@ test('apontar e falar: o pedido diz a tela e o pedaço tocado', async () => {
   expect(ajustar.mock.calls.at(-1)![1]).toMatch(/^Na tela 3 \(Confirmação\), no pedaço botão "Confirmar": deixa maior/)
 })
 
+<<<<<<< HEAD
 
 // Luiz, 18/12/2026 (canvas EsperaContas): enquanto desenha, o convite das contas aparece por cima das telas sendo desenhadas.
 test('enquanto desenha: o convite para ir ligando as contas aparece e "Ligar agora" abre a trilha das contas', async () => {
@@ -1014,4 +1015,19 @@ test('enquanto desenha: o convite para ir ligando as contas aparece e "Ligar ago
   expect(await screen.findByRole('region', { name: 'Vamos ligando as contas enquanto o Atlas constrói as suas telas' }, { timeout: 4000 })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Ligar agora' }))
   expect(onLigar).toHaveBeenCalled()
+=======
+// Luiz, 18/12/2026 19h38: voltando à aba Protótipo, o usuário vê que o Atlas está mexendo nas telas (e quanto falta).
+test('aba Protótipo: com pedidos na fila, mostra o Atlas mexendo nas telas, com barrinha', async () => {
+  const TELA = { id: 'inicio', nome: 'Início', html: '<div>oi</div>' }
+  const p: PontePrototipo = {
+    ...prototipoIndisponivel,
+    async estado() { return { versoes: [{ numero: 1, resumo: 'x', telas: [TELA] }], atual: 1 } },
+    async filaPedidos() { return { estimadoMs: 100_000, pedidos: [{ id: 'a', tela: null, texto: 'Ideias do teste com agentes', estado: 'fazendo' as const, criadoEm: 1, inicioEm: Date.now() - 50_000 }, { id: 'b', tela: 'inicio', texto: 'cor verde', estado: 'fila' as const, criadoEm: 2 }] } },
+  }
+  render(<TemaProvider><Prototipo obra={{ nome: 'Zoe', pasta: 'zoe' }} estilo={ESTILOS_EXEMPLO[0]} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} /></TemaProvider>)
+  const s = await screen.findByRole('status', { name: 'O Atlas está mexendo nas telas' }, { timeout: 4000 })
+  expect(s).toHaveTextContent('Fazendo agora: Ideias do teste com agentes')
+  expect(s).toHaveTextContent('2 pedidos na fila')
+  expect(within(s).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
+>>>>>>> 83b2977 (feat(prototipo): fila guardada de pedidos de mudança, barrinha por pedido e cor na hora)
 })

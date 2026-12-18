@@ -117,6 +117,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'politica-bloqueado': { houve: 'Este pedido foi parado pela regra de uso do Atlas.', fazer: 'Leia o aviso na tela da obra; se achar que foi engano, conte por lá.' },
   'logo-invalida': { houve: 'Esse arquivo não serve como logo: as telas só mostram imagem PNG, JPG ou WebP, de até 2 MB.', fazer: 'Escolha a logo nesse formato; se você só tem PDF, mande pelo "Mandar o manual da marca".' },
   'pedido-vazio': { houve: 'O pedido chegou vazio.', fazer: 'Conte o que você quer mudar e mande de novo.' },
+  'cor-invalida': { houve: 'Essa cor não veio num formato que o Atlas entende.', fazer: 'Toque numa das cores da paleta de novo.' },
+  'pedido-sumiu': { houve: 'O pedido saiu da lista antes de ficar pronto.', fazer: 'Mande o pedido de novo; ele entra no fim da fila.' },
   'texto-vazio': { houve: 'Não chegou nenhum texto.', fazer: 'Escreva ou fale o que você quer e mande de novo.' },
   'ocupado': { houve: 'O Atlas ainda está trabalhando no pedido anterior desta obra.', fazer: 'Espere terminar; a tela atualiza sozinha.' },
   'ajuda-ocupada': { houve: 'O Atlas ainda está respondendo a pergunta anterior.', fazer: 'Espere a resposta aparecer e mande a próxima.' },
