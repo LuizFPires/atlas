@@ -236,3 +236,8 @@
 .at-ideia__conversa-campo { display: flex; gap: 8px; align-items: flex-end; }
 .at-ideia__conversa-campo > :first-child { flex: 1; }
 @media (max-width: 900px) { .at-ideia--sugestoes .at-ideia__sug { grid-template-columns: 1fr; } }
+/* Luiz (18/12/2026 09h25): os caminhos da tela de antes, discretos no topo da ideia. */
+.at-ideia__caminhos { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.at-ideia__caminho { background: none; border: 0; padding: 0; font: 14px var(--font-text); color: var(--mute); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: right; }
+.at-ideia__caminho b { color: var(--lime); font-weight: 600; }
+.at-ideia__caminho:hover { color: var(--text); }

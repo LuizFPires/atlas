@@ -159,7 +159,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const [paradaF12, setParadaF12] = useState<ObraParada | null>(null)
   const [outrasF12, setOutrasF12] = useState<ObraParada[]>([])
   // Dentro de Minhas obras: lista (F05), nova obra (F06) ou trazer protótipo (F06c, do M15).
-  const [fluxo, setFluxo] = useState<'lista' | 'ideia' | 'planilha' | 'trazer' | 'sistema' | 'estilo' | 'telas' | 'batismo' | 'contas' | 'aprovar' | 'publicar' | 'publicando' | 'entrega' | 'guia'>('lista')
+  const [fluxo, setFluxo] = useState<'lista' | 'tenho' | 'como' | 'ideia' | 'planilha' | 'trazer' | 'sistema' | 'estilo' | 'telas' | 'batismo' | 'contas' | 'aprovar' | 'publicar' | 'publicando' | 'entrega' | 'guia'>('lista')
   // "Quero mudar algo" pediu uma tela que não existe: o pedido vai escrito para a caixa de mudar do protótipo.
   const [pedidoDoPlano, setPedidoDoPlano] = useState('')
   const [obraAtual, setObraAtual] = useState<ObraDoEstilo | null>(null)
@@ -243,13 +243,20 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     if (k >= 0) setAlcancada((a) => (ORDEM_ETAPAS.indexOf(a) >= k ? a : ORDEM_ETAPAS[k]))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ORDEM_ETAPAS é fixa
   }, [fluxo])
+  // Luiz (18/12/2026 09h25): um clique a menos. A tela de obra nova é a própria ideia (falar e escrever), sem a tela de antes.
+  useEffect(() => {
+    if (ativo !== 'obras' || fluxo !== 'lista') return
+    /* eslint-disable react-hooks/set-state-in-effect -- obra nova: começa do zero na etapa da ideia */
+    setModoIdeia('roteiro'); setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia')
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [ativo, fluxo])
   const decidiuInicio = useRef(false)
   const fluxoAgora = useRef('lista')
   useEffect(() => { fluxoAgora.current = fluxo })
   useEffect(() => {
     if (decidiuInicio.current) return
     decidiuInicio.current = true
-    void ponteObras.listar().then((l) => { if (l.length > 0 && fluxoAgora.current === 'lista') setAtivo((a) => (a === 'obras' ? 'canteiro' : a)) }, () => {})
+    void ponteObras.listar().then((l) => { if (l.length > 0 && (fluxoAgora.current === 'lista' || fluxoAgora.current === 'ideia')) setAtivo((a) => (a === 'obras' ? 'canteiro' : a)) }, () => {})
   }, [ponteObras])
 
   // Idem para os arquivos que o cliente sobe para a obra (print, logo, manual): sem adaptador real, não finge que subiu.
@@ -621,7 +628,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     void pontePrototipo.mapear?.(pasta, nome, relato).catch(() => {})
     setFluxo('estilo')
   }} />
-  else if (ativo === 'obras' && fluxo === 'ideia') conteudo = <Ideia ideia={ponteIdeia} politica={pontePolitica} relatoInicial={relatoDaObra ?? undefined} iniciar={relatoDaObra === null && modoIdeia !== 'roteiro' ? modoIdeia : undefined} onVoltar={() => setFluxo('lista')} onConcluir={async ({ relato, titulo }) => {
+  else if (ativo === 'obras' && (fluxo === 'tenho' || fluxo === 'como')) conteudo = <ListaObras key={fluxo} parteInicial={fluxo} onVoltarIdeia={() => setFluxo('ideia')} obras={ponteObras} painel={pontePainel} nome={dono || undefined} onComecar={(modo) => { setModoIdeia(modo); setFluxo('ideia') }} onTrazer={() => setFluxo('trazer')} onTrazerSistema={() => setFluxo('sistema')} onPlanilha={pontePlanilha ? () => setFluxo('planilha') : undefined} onVerCanteiro={() => setAtivo('canteiro')} />
+  else if (ativo === 'obras' && fluxo === 'ideia') conteudo = <Ideia key={relatoDaObra === null ? 'nova' : 'volta'} {...(relatoDaObra === null ? { nome: dono.split(' ')[0] || undefined, onTrazer: () => setFluxo('tenho'), onComoFunciona: () => setFluxo('como') } : {})} ideia={ponteIdeia} politica={pontePolitica} relatoInicial={relatoDaObra ?? undefined} iniciar={relatoDaObra === null && modoIdeia !== 'roteiro' ? modoIdeia : undefined} onVoltar={() => setFluxo('lista')} onConcluir={async ({ relato, titulo }) => {
     // Já criada nesta sessão (voltou do estilo): segue, sem criar outra pasta. Nova: cria a pasta e começa o mapa em segundo plano.
     if (relatoDaObra !== null && obraAtual) { setRelatoDaObra(relato); setFluxo('estilo'); return }
     const nome = titulo.trim() || 'Nova obra'

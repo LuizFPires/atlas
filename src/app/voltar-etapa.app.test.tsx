@@ -17,9 +17,8 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   const cofre = criarCofreMemoria({ [CHAVE_COFRE]: JSON.stringify({ token: 't', email: 'ze@x.com', nome: 'Zé' }) })
   const obras = criarObrasFixture('Zé')
   render(<TemaProvider><AppDesktop ponte={criarPonteFixture(['--tela=F05'], cofre)} obras={obras} claude={criarClaudeFixture({ conectado: true, conta: 'ze@x.com', plano: 'pro' })} /></TemaProvider>)
-  // Luiz (12/12/2026): a obra nova é a pergunta com o microfone grande e o roteiro ao lado; "Prefiro escrever" já abre a ideia no texto.
-  await user.click(await screen.findByRole('button', { name: 'Começar a escrever' }))
-  expect(await screen.findByRole('heading', { name: 'Conte a sua ideia para o Atlas' })).toBeInTheDocument()
+  // Luiz (18/12/2026 09h25): a obra nova já abre na ideia, com falar e escrever lado a lado.
+  expect(await screen.findByRole('heading', { name: /O que você quer construir/ })).toBeInTheDocument()
   await user.type(screen.getByRole('textbox', { name: 'O que você contou' }), RELATO)
   await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
   // Perguntas que mudam a construção (14/12/2026): aqui a pessoa pula e o Atlas decide tudo.
@@ -54,7 +53,6 @@ test('tocar em "2 · O visual" depois de feito mostra o visual guardado e volta 
   const obras = criarObrasFixture('Zé')
   const consulta = criarConsultaFixture({ estilo: { tipo: 'jeito', nome: 'Cofre', de: 'Topo escuro e folha clara.', cores: null, telas: [], quando: '2026-12-17T22:14:00-03:00' } })
   render(<TemaProvider><AppDesktop ponte={criarPonteFixture(['--tela=F05'], cofre)} obras={obras} consulta={consulta} claude={criarClaudeFixture({ conectado: true, conta: 'ze@x.com', plano: 'pro' })} /></TemaProvider>)
-  await user.click(await screen.findByRole('button', { name: 'Começar a escrever' }))
   await user.type(await screen.findByRole('textbox', { name: 'O que você contou' }), RELATO)
   await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))
   await user.click(await screen.findByRole('button', { name: 'Pular: o Atlas decide tudo' }))
