@@ -13144,6 +13144,10 @@ var init_explicar_trava = __esmMin((() => {
 			houve: "A página do app do Atlas no GitHub não abriu agora (o GitHub não está ligado no Atlas ou o servidor não respondeu).",
 			fazer: "Ligue o GitHub em Contas e toque de novo. Se continuar, siga: dá para liberar depois, em Conta."
 		},
+		"main-atrasada": {
+			houve: "A nuvem do seu GitHub já fez parte da obra, mas o Atlas não conseguiu trazer isso para este computador.",
+			fazer: "Feche programas que estejam com a pasta da obra aberta (editor de código, Explorador de Arquivos ou terminal). O Atlas tenta de novo sozinho; se não andar em 10 minutos, toque em Chamar o Claude."
+		},
 		"obra-na-nuvem": {
 			houve: "A obra está terminando um passo na nuvem do seu GitHub. Só um lugar trabalha por vez, para nenhum arquivo ficar desatualizado.",
 			fazer: "Não precisa fazer nada: assim que a nuvem guardar o passo, a obra volta para este computador sozinha, em poucos minutos."

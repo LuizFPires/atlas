@@ -122,6 +122,16 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
       const la = await g(dir, ['rev-parse', '-q', '--verify', 'refs/remotes/origin/main^{commit}'])
       const aqui = async () => tenta(dir, ['rev-parse', '-q', '--verify', 'refs/heads/main^{commit}'])
       const atrasada = async () => { const m = await aqui(); return !!m && m !== la && (await tenta(dir, ['merge-base', '--is-ancestor', la, 'refs/heads/main'])) === null }
+      const carimbo = () => { const d = agora(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}` }
+      // ZOE CLINIC (18/12/2026): a main daqui tem commits que nunca subiram e a do GitHub seguiu por outro caminho (a nuvem fez os
+      // andares). A main do GitHub é a verdade: a daqui fica guardada num ramo (nada se perde) e a main volta a ser a do GitHub.
+      // Só com nada mexido (quem chama já conferiu) e só na main.
+      const realinhar = async () => {
+        const guardou = `atlas-guardado/main-${carimbo()}`
+        if ((await tenta(dir, ['branch', guardou, 'refs/heads/main'])) === null) return null
+        if ((await tenta(dir, ['reset', '-q', '--keep', la])) === null) { await tenta(dir, ['branch', '-D', guardou]); return null }
+        return guardou
+      }
       const ramo = await tenta(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])
       if (ramo !== 'main') {
         // Fora da main: só avança a main daqui se for só andar para frente (nada daqui se perde).
@@ -135,21 +145,29 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
         const temProprio = (await tenta(dir, ['merge-base', '--is-ancestor', 'HEAD', la])) === null
         let guardou = null
         if (temProprio && ramo && ramo !== 'HEAD') {
-          const d = agora()
-          const carimbo = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`
-          guardou = `atlas-guardado/${ramo}-${carimbo}`
+          guardou = `atlas-guardado/${ramo}-${carimbo()}`
           if ((await tenta(dir, ['branch', '-m', ramo, guardou])) === null) return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: true }
         } else if (temProprio) return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: true } // HEAD solto com trabalho: não mexe
         if ((await tenta(dir, ['checkout', '-q', 'main'])) === null) {
           if (guardou) await tenta(dir, ['branch', '-m', guardou, ramo])
           return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: true }
         }
-        if ((await aqui()) !== la && (await tenta(dir, ['merge', '-q', '--ff-only', la])) === null) return { ok: false, andou: false, motivo: 'separou', atrasada: true }
+        if ((await aqui()) !== la && (await tenta(dir, ['merge', '-q', '--ff-only', la])) === null) {
+          const main = await realinhar()
+          if (!main) return { ok: false, andou: false, motivo: 'separou', atrasada: true }
+          return { ok: true, andou: true, guardou: guardou ?? main, ...(guardou ? { guardouMain: main } : {}) }
+        }
         return { ok: true, andou: true, ...(guardou ? { guardou } : {}) }
       }
       if ((await tenta(dir, ['status', '--porcelain', '--untracked-files=no'])) !== '') return { ok: false, andou: false, motivo: 'mexido', atrasada: await atrasada() }
       const antes = await aqui()
-      if ((await tenta(dir, ['merge', '-q', '--ff-only', la])) === null) return { ok: false, andou: false, motivo: 'separou', atrasada: await atrasada() }
+      if ((await tenta(dir, ['merge', '-q', '--ff-only', la])) === null) {
+        // Só realinha quando a main do GitHub não está contida na daqui (separou de verdade, não "daqui à frente").
+        if (!(await atrasada())) return { ok: false, andou: false, motivo: 'separou', atrasada: false }
+        const guardou = await realinhar()
+        if (!guardou) return { ok: false, andou: false, motivo: 'separou', atrasada: true }
+        return { ok: true, andou: true, guardou }
+      }
       return { ok: true, andou: (await aqui()) !== antes }
     },
 
