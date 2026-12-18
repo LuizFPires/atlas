@@ -194,6 +194,9 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   const [conversa, setConversa] = useState<MensagemIdeia[]>([])
   const [mensagem, setMensagem] = useState('')
   const [conversando, setConversando] = useState(false)
+  // Luiz, 18/12/2026: o lado só diz em que o pedido virou; as sugestões pedidas sobem para o topo com o selo NOVA.
+  const [recado, setRecado] = useState('')
+  const [novas, setNovas] = useState<string[]>([])
   const sugeriuPara = useRef<string | null>(null)
   const irParaRevisao = () => {
     if (!ideia.sugerir || sugeriuPara.current === relatoRef.current) { setEtapa(sugestoes && sugestoes.length ? 'sugestoes' : 'entendeu'); return }
@@ -211,8 +214,14 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
     try {
       const r = await ideia.conversar(relatoRef.current, antes, m)
       setConversa((c) => [...c, { quem: 'atlas', texto: r.resposta }])
-      if (r.sugestao) { const sg = r.sugestao; setSugestoes((l) => [...(l ?? []).filter((x) => x.titulo !== sg.titulo), sg]) }
-    } catch (e) { setConversa((c) => [...c, { quem: 'atlas', texto: textoDaTrava(e, 'Não consegui responder agora. Tente de novo.') }]) } finally { setConversando(false) }
+      if (r.sugestao) {
+        const sg = r.sugestao
+        setSugestoes((l) => [sg, ...(l ?? []).filter((x) => x.titulo !== sg.titulo)])
+        setRecusadas((l) => l.filter((t) => t !== sg.titulo))
+        setNovas((l) => [...l.filter((t) => t !== sg.titulo), sg.titulo])
+        setRecado(`Virou a sugestão "${sg.titulo}", no topo da lista.`)
+      } else setRecado(r.resposta)
+    } catch (e) { setRecado(textoDaTrava(e, 'Não consegui responder agora. Tente de novo.')) } finally { setConversando(false) }
   }
   const ideiasIncluidas = () => (sugestoes ?? []).filter((x) => incluidas.includes(x.titulo))
 
@@ -403,7 +412,7 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
                   const ok = incluidas.includes(x.titulo)
                   return (
                     <div key={x.titulo} role="group" aria-label={x.titulo} className={`at-ideia__sug-cartao${ok ? ' at-ideia__sug-cartao--ok' : ''}`}>
-                      <span className={`at-ideia__sug-tipo at-ideia__sug-tipo--${x.tipo}`}>{ROTULO[x.tipo]}</span>
+                      <span className={`at-ideia__sug-tipo at-ideia__sug-tipo--${x.tipo}`}>{novas.includes(x.titulo) ? `${ROTULO[x.tipo]} · NOVA` : ROTULO[x.tipo]}</span>
                       <b>{x.titulo}</b>
                       {x.porque && <span>{x.porque}</span>}
                       <div className="at-ideia__sug-acoes">
@@ -416,17 +425,15 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
                 })}
               </div>}
           {ideia.conversar && (
-            <aside className="at-ideia__conversa" aria-label="Conversa com o Atlas">
-              <span className="at-ideia__rotulo">CONVERSE COM O ATLAS</span>
-              <div className="at-ideia__msgs" aria-live="polite">
-                {conversa.length === 0 && <p className="at-ideia__dica">Quer algo que não está aí? Pergunte ou peça do seu jeito: "e se o cliente agendar sozinho?"</p>}
-                {conversa.map((m, i) => <p key={i} className={`at-ideia__msg at-ideia__msg--${m.quem}`}>{m.quem === 'atlas' && <b>ATLAS</b>}{m.texto}</p>)}
-                {conversando && <p className="at-ideia__msg at-ideia__msg--atlas" role="status"><b>ATLAS</b>Pensando…</p>}
-              </div>
+            <aside className="at-ideia__conversa at-ideia__conversa--pedir" aria-label="Peça uma ideia ao Atlas">
+              <span className="at-ideia__rotulo">PEÇA UMA IDEIA AO ATLAS</span>
+              <p className="at-ideia__dica">Quer algo que não está aí? Fale ou escreva do seu jeito. O Atlas transforma o pedido numa sugestão na lista, com o porquê, para você incluir ou não.</p>
               <form className="at-ideia__conversa-campo" onSubmit={(e) => { e.preventDefault(); void mandarConversa() }}>
-                <CampoFalado rotulo="Converse com o Atlas" valor={mensagem} onChange={setMensagem} />
+                <CampoFalado rotulo="Peça uma ideia ao Atlas" valor={mensagem} onChange={setMensagem} />
                 <Botao type="submit" disabled={!mensagem.trim() || conversando} aria-label="Mandar para o Atlas"><Icone nome="enviar" tamanho={16} /></Botao>
               </form>
+              {(conversando || recado) && <p className="at-ideia__recado" role="status">{conversando ? 'Pensando na sua ideia…' : <><Icone nome="check" tamanho={14} /> {recado}</>}</p>}
+              <span className="at-ideia__dica at-ideia__dica--peq">Sem conversa comprida: cada pedido vira uma sugestão que você vê ao lado das outras.</span>
             </aside>
           )}
         </div>
