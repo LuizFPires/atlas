@@ -1,3 +1,4 @@
+import { fusoDaTela } from '../i18n/formato'
 // Consulta das etapas já feitas (Luiz, 18/12/2026 05h15 e 05h42): tocar numa etapa anterior mostra o que foi decidido,
 // com o selo "Guardado", sem nada ser refeito. Lê só arquivos da obra (adaptadores/consulta.cjs).
 
@@ -27,10 +28,10 @@ export function criarConsultaFixture(dados: Partial<{ ideia: IdeiaGuardada | nul
   return { ler: (async (_pasta: string, etapa: EtapaConsultavel) => dados[etapa] ?? null) as PonteConsulta['ler'] }
 }
 
-/** "17/12 às 22:14", no fuso de quem vê. */
+/** "17/12 às 22:14", no fuso de quem vê (Brasília em português; o do computador em inglês). */
 export function quandoCurto(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)} às ${p(d.getHours())}:${p(d.getMinutes())}`
+  const partes = Object.fromEntries(new Intl.DateTimeFormat('pt-BR', { timeZone: fusoDaTela(), day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((p) => [p.type, p.value]))
+  return `${partes.day}/${partes.month} às ${partes.hour}:${partes.minute}`
 }
