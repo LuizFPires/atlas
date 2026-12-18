@@ -256,3 +256,7 @@ label.ti-sug input { width: 20px; height: 20px; accent-color: #C6F135; margin: 0
   .ti-bt { white-space: normal; text-align: center; min-height: 44px; height: auto; padding-top: 8px; padding-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .ti-bal, .ti-card-op, .ti-fala, .ti-gv { animation: none; } }
+
+/* Luiz, 18/12/2026 19h37: fortes e fracos dividem a largura toda, metade cada. */
+.ti-dois { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 800px) { .ti-dois { grid-template-columns: minmax(0, 1fr); } }

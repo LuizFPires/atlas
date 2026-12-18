@@ -21,3 +21,15 @@
 /* Opção A (07/12/2026): o caminho para as partes que deixaram de ser aba (Testar a ideia, Cronograma, Desempenho). */
 .at-abobra__sub { all: unset; cursor: pointer; display: inline-flex; align-items: center; margin: -6px 0 14px; font: 600 14px var(--font-text); color: var(--lime); }
 .at-abobra__sub:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: 4px; }
+
+/* Luiz, 18/12/2026 19h40: as abas Obra · Protótipo · Usar o sistema ficam SEMPRE no mesmo lugar, em todas as partes da obra:
+   o topo de cada parte tem a mesma altura e as abas ficam no centro dele, do mesmo tamanho. */
+.at-abobra, .at-pn__topo:has(.at-abobra__abas), .at-proto__cab:has(.at-abobra__abas) { box-sizing: border-box; min-height: 96px; padding-top: 12px; padding-bottom: 12px; }
+.at-proto__cab:has(.at-abobra__abas) { position: relative; }
+.at-abobra__linha { position: static; }
+.at-abobra .at-abobra__abas, .at-pn__topo > .at-abobra__abas, .at-proto__cab > .at-abobra__abas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; z-index: 2; }
+.at-abobra .at-abobra__aba, .at-pn__topo .at-abobra__aba, .at-proto__cab .at-abobra__aba { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.at-abobra__tit { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.at-abobra__nome { font: 700 26px var(--font-text); letter-spacing: -0.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+.at-pn__topo:has(.at-abobra__abas) .at-pn__titulo, .at-proto__cab:has(.at-abobra__abas) .at-proto__tit { max-width: calc(50% - 230px); min-width: 0; }
+.at-proto__cab:has(.at-abobra__abas) .at-proto__rotulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }

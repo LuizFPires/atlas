@@ -70,8 +70,11 @@ export function RelatorioTesteView({ rel, resumo, nome, cena, pasta, ponte, entr
           </div>
           <span className="ti-nota">{topo && topo.n > 0 ? `O mais escolhido: ${topo.rotulo}.` : 'Ninguém disse quanto pagaria.'}{rel.produto.preco ? ` Hoje o ${nome} está em R$ ${mil(rel.produto.preco)}.` : ''}</span>
         </div>
-        <Temas titulo="PONTOS FORTES" lista={rel.fortes} cor="var(--azul)" />
-        <Temas titulo="PONTOS FRACOS" lista={rel.fracos} cor="var(--verm)" />
+        {/* Luiz, 18/12/2026 19h37: pontos fortes e fracos na largura toda, metade cada (sem o vazio preto à direita). */}
+        <div className="ti-span3 ti-dois">
+          <Temas titulo="PONTOS FORTES" lista={rel.fortes} cor="var(--azul)" />
+          <Temas titulo="PONTOS FRACOS" lista={rel.fracos} cor="var(--verm)" />
+        </div>
         {dim && (
           <div className="ti-card ti-span3">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><span className="ti-r">MAPA DE CALOR · QUEM GOSTOU, POR TIPO DE AGENTE</span><span className="ti-nota">Toque numa linha para ver o que esse grupo disse.</span></div>
