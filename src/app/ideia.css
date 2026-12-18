@@ -241,3 +241,14 @@
 .at-ideia__caminho { background: none; border: 0; padding: 0; font: 14px var(--font-text); color: var(--mute); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: right; }
 .at-ideia__caminho b { color: var(--lime); font-weight: 600; }
 .at-ideia__caminho:hover { color: var(--text); }
+/* Luiz (18/12/2026 10h59): os dois caminhos do canto direito numa linha só, e o roteiro inteiro cabendo sem rolar. */
+.at-ideia__caminhos { flex-direction: row; align-items: center; gap: 22px; flex-wrap: nowrap; }
+.at-ideia__caminho { white-space: nowrap; }
+.at-ideia__grade--dois > .at-ideia__roteiro { padding: 18px 18px; gap: 4px; }
+.at-ideia__grade--dois > .at-ideia__roteiro > p { margin: 0 0 4px; font-size: 13px; line-height: 1.4; }
+.at-ideia__grade--dois .at-ideia__topico { grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding-bottom: 4px; }
+.at-ideia__grade--dois .at-ideia__topico > div { gap: 1px; padding-top: 1px; }
+.at-ideia__grade--dois .at-ideia__topico b { font-size: 14px; line-height: 1.3; }
+.at-ideia__grade--dois .at-ideia__topico .at-ideia__dica { font-size: 12px; line-height: 1.3; }
+.at-ideia__grade--dois .at-ideia__bola { width: 22px; height: 22px; }
+.at-ideia__grade--dois .at-ideia__solta { font-size: 12.5px; }
