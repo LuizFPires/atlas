@@ -56,8 +56,7 @@ test('do celular: faltou decidir — perguntas com respostas prontas, as decisõ
   await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
   await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
-  await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Mandar para o computador/ }))
   expect(await screen.findByRole('heading', { name: 'Só faltaram 2 perguntas.' }, { timeout: 3000 })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Começar as perguntas' }))
   expect(screen.getByText('1 DE 2')).toBeInTheDocument()
@@ -72,7 +71,7 @@ test('do celular: faltou decidir — perguntas com respostas prontas, as decisõ
   expect(within(dec).getByText('Até 2 horas antes')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Está certo, mandar desenhar' }))
   expect(api.pedidos[1]).toMatchObject({ tipo: 'decisoes', dados: { linhas: ['- Os barbeiros veem a agenda de todo mundo? Todo mundo vê tudo', '- Até quando o cliente pode cancelar? O cliente deixou o Atlas decidir. Recomendado: Até 2 horas antes.'] } })
-  expect(await screen.findByRole('heading', { name: /desenhando as telas/ }, { timeout: 3000 })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /escolher o visual/ }, { timeout: 3000 })).toBeInTheDocument()
 })
 
 test('do celular: "Pular: o Atlas decide tudo" manda as decisões recomendadas de uma vez', async () => {
@@ -82,8 +81,7 @@ test('do celular: "Pular: o Atlas decide tudo" manda as decisões recomendadas d
   await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
   await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
-  await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Mandar para o computador/ }))
   await userEvent.click(await screen.findByRole('button', { name: 'Pular: o Atlas decide tudo' }, { timeout: 3000 }))
   await userEvent.click(screen.getByRole('button', { name: 'Está certo, mandar desenhar' }))
   expect(api.pedidos[1]).toMatchObject({ tipo: 'decisoes', dados: { linhas: ['- Qual é a regra? O cliente deixou o Atlas decidir: escolha o mais simples.'] } })
@@ -100,9 +98,11 @@ test('do celular: ideia, visual, telas surgindo, ajuste, nome e deixar o Atlas c
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   // Etapa 2: o visual.
   expect(screen.getByText(/Etapa 2 de 3/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
-  await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
-  expect(api.pedidos[0]).toMatchObject({ tipo: 'obra_nova', dados: { relato, visual: { modo: 'sugere' } } })
+  await userEvent.click(screen.getByRole('button', { name: /Mandar para o computador/ }))
+  expect(api.pedidos[0]).toMatchObject({ tipo: 'obra_nova', dados: { relato, visual: { modo: 'computador' } } })
+  // Luiz (18/12/2026 06h16): o visual se escolhe no computador; quando ele escolhe, o protótipo fica pronto e se navega aqui.
+  expect(await screen.findByRole('heading', { name: /escolher o visual/ }, { timeout: 3000 })).toBeInTheDocument()
+  api.computadorEscolheuVisual()
   // O notebook desenha: o mapa de telas aparece e as telas ficam prontas.
   // O notebook de mentira desenha em milésimos: com a máquina carregada a tela "desenhando" já passou (falhou 2x no GitHub, 14/12/2026).
   await waitFor(() => expect(screen.queryByRole('heading', { name: /desenhando as telas/ }) ?? screen.queryByTitle(/Protótipo/)).toBeTruthy())
@@ -1265,8 +1265,8 @@ test('na etapa das telas, o protótipo já ocupa o telefone inteiro, sem borda, 
   await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
   await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
-  await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Mandar para o computador/ }))
+  api.computadorEscolheuVisual()
   const quadro = await screen.findByTitle(/^Protótipo/, {}, { timeout: 4000 })
   expect(quadro).toHaveAttribute('sandbox', '')
   expect(quadro).toHaveClass('cel-protocheio__quadro')
@@ -1282,8 +1282,8 @@ test('pedir mudança no celular: campo vazio sem texto de exemplo; o pedido apar
   await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
   await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-  await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
-  await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Mandar para o computador/ }))
+  api.computadorEscolheuVisual()
   await screen.findByTitle(/^Protótipo/, {}, { timeout: 4000 })
   await userEvent.click(screen.getByRole('button', { name: 'Pedir mudança' }))
   const gaveta = screen.getByRole('dialog', { name: 'Pedir mudança' })
@@ -1306,4 +1306,78 @@ test('a ideia no celular: Falar e Escrever lado a lado; Escrever abre o campo j�
   expect(within(jeitos).getByRole('button', { name: 'Falar' })).toBeInTheDocument()
   await userEvent.click(within(jeitos).getByRole('button', { name: 'Escrever' }))
   expect(screen.getByLabelText(/O que o Atlas escreveu/)).toHaveFocus()
+})
+
+// Luiz (18/12/2026 06h16): pelo celular, o visual se escolhe no computador (os 10 jeitos), e nada do que a pessoa fez se perde.
+describe('visual no computador e rascunho', () => {
+  beforeEach(() => { try { localStorage.clear() } catch { /* sem armazenamento */ } })
+  const contar = async (texto: string) => {
+    await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
+    await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), texto)
+  }
+
+  test('a etapa 2 diz que o visual se escolhe no computador e manda a ideia para lá', async () => {
+    const api = criarApiCelularFixture()
+    render(<AppCelular api={api} intervalo={20} />)
+    await contar(relato)
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(screen.getByRole('heading', { name: 'O visual você escolhe no computador' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /O Atlas sugere 3 estilos/ })).toBeNull()
+    expect(screen.getByText('SUA IDEIA ESTÁ GUARDADA')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Mandar para o computador/ }))
+    expect(api.pedidos[0]).toMatchObject({ tipo: 'obra_nova', dados: { relato, visual: { modo: 'computador' } } })
+    expect(await screen.findByRole('heading', { name: /escolher o visual/ })).toBeInTheDocument()
+    expect(screen.queryByText(/está desenhando as telas/)).toBeNull()
+  })
+
+  test('com o computador desligado: a etapa 2 avisa e a obra mostra "Ligue o computador", nunca "está desenhando"', async () => {
+    const api = criarApiCelularFixture({ ligado: false })
+    render(<AppCelular api={api} intervalo={20} />)
+    await contar(relato)
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(await screen.findByText('Seu computador está desligado')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Mandar para o computador/ }))
+    expect(await screen.findByRole('heading', { name: 'Ligue o computador para escolher o visual' })).toBeInTheDocument()
+    expect(screen.queryByText(/está desenhando as telas/)).toBeNull()
+  })
+
+  test('a ideia fica guardada: voltar para Minhas obras mostra o rascunho e "Continuar de onde parei" traz o texto', async () => {
+    const api = criarApiCelularFixture()
+    const { unmount } = render(<AppCelular api={api} intervalo={20} />)
+    await contar('quero um app para a minha mesa de bolsa')
+    unmount()
+    // Fechou o app: abrindo de novo, o rascunho está lá.
+    render(<AppCelular api={api} intervalo={20} />)
+    const cartao = await screen.findByRole('article', { name: /Rascunho/ })
+    expect(within(cartao).getByText('RASCUNHO')).toBeInTheDocument()
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Continuar de onde parei' }))
+    expect(screen.getByLabelText(/O que o Atlas escreveu/)).toHaveValue('quero um app para a minha mesa de bolsa')
+  })
+
+  test('"Nova obra" com rascunho pergunta: continuar a ideia de antes ou começar outra', async () => {
+    const api = criarApiCelularFixture()
+    const { unmount } = render(<AppCelular api={api} intervalo={20} />)
+    await contar('ideia de antes')
+    unmount()
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+    expect(screen.getByRole('heading', { name: 'Você tem uma ideia guardada' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Começar outra' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
+    expect(screen.getByLabelText(/O que o Atlas escreveu/)).toHaveValue('')
+  })
+
+  test('mandou para o computador: o rascunho sai de Minhas obras', async () => {
+    const api = criarApiCelularFixture()
+    render(<AppCelular api={api} intervalo={20} />)
+    await contar(relato)
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    await userEvent.click(screen.getByRole('button', { name: /Mandar para o computador/ }))
+    await screen.findByRole('heading', { name: /escolher o visual/ })
+    await userEvent.click(screen.getByRole('button', { name: 'Ir para Minhas obras' }))
+    await screen.findByRole('heading', { name: 'Minhas obras' })
+    expect(screen.queryByRole('article', { name: /Rascunho/ })).toBeNull()
+    expect(await screen.findByText('No computador')).toBeInTheDocument()
+  })
 })

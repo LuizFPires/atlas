@@ -33,7 +33,7 @@ export const recadoDoErroBatismo = (e: unknown) => {
   }
 }
 
-const Logo = ({ id, tamanho }: { id: string; tamanho: number }) => (
+export const Logo = ({ id, tamanho }: { id: string; tamanho: number }) => (
   <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="#D9A066" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
     <path d={id in LOGOS ? LOGOS[id as keyof typeof LOGOS] : ''} />
   </svg>

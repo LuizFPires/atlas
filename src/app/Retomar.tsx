@@ -23,7 +23,20 @@ interface Props {
   esperaNuvemMs?: number
 }
 
-const daNuvem = (n: NonNullable<ObraParada['nuvem']>) => (n.etapa ? `a nuvem fez até o M${n.etapa.n} ${textoDaObra(n.etapa.nome, 60)}` : 'a nuvem seguiu a obra')
+/** Luiz (18/12/2026 06h54): cada obra numa linha limpa (nome, porcentagem, onde está e uma barrinha). */
+function LinhaObra({ o }: { o: ObraParada }) {
+  const pct = Math.round(o.nuvem ? o.nuvem.pct : o.pct)
+  const onde = o.nuvem
+    ? (o.nuvem.etapa ? `Na nuvem: chegou ao M${o.nuvem.etapa.n} · ${textoDaObra(o.nuvem.etapa.nome, 60)}` : 'Na nuvem: o trabalho seguiu')
+    : (o.etapa ? `Parou no M${o.etapa.n} · ${textoDaObra(o.etapa.nome, 60)}` : 'Parada neste computador')
+  return (
+    <li className="at-rt__obra">
+      <span className="at-rt__obra-cab"><b title={o.nome}>{textoDaObra(o.nome, 80)}</b><span className="at-rt__pct">{`${pct}%`}</span></span>
+      <span className="at-rt__onde"><Icone nome={o.nuvem ? 'nuvem' : 'pausa'} tamanho={14} />{onde}</span>
+      <span className="at-rt__mini" role="progressbar" aria-label={`Andamento de ${textoDaObra(o.nome, 80)}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${Math.max(2, pct)}%` }} /></span>
+    </li>
+  )
+}
 
 /** Quanto um passo da nuvem costuma levar para devolver a obra (só para a barra andar; nunca chega a 100 sem a obra voltar). */
 const PASSO_NUVEM_MS = 5 * 60_000
@@ -52,7 +65,6 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
   }, [nuvemDesde, tentativas, esperaNuvemMs])
   const quando = quandoParou(obra.paradaEm, agora())
   const varias = outras.length > 0
-  const etapa = obra.etapa ? `M${obra.etapa.n} ${textoDaObra(obra.etapa.nome, 60)}` : null
 
   // Luiz, 18/12/2026: cada obra religa por conta própria. Uma que não volta agora (nuvem ou trazer do GitHub) não segura as outras;
   // quem pôde, continua (as que esperam ficam marcadas e o vigia religa sozinho quando der).
@@ -100,9 +112,7 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
               ? <h1>{`Suas ${outras.length + 1} obras pararam neste computador ${quando ?? ''}`.trimEnd()}{[obra, ...outras].some((o) => o.nuvem) ? '. Na nuvem do GitHub, o trabalho seguiu.' : ', quando o computador foi desligado.'}</h1>
               : <h1>{quando ? `Sua obra parou ${quando}, quando o computador foi desligado.` : 'Sua obra ficou parada quando o computador foi desligado.'}</h1>}
           <div className="at-rt__info">
-            {varias
-              ? <ul className="at-rt__lista">{[obra, ...outras].map((o) => <li key={o.pasta}><b>{textoDaObra(o.nome, 80)}</b><span>{o.nuvem ? `${Math.round(o.nuvem.pct)}% · ${daNuvem(o.nuvem)}` : `${Math.round(o.pct)}%`}</span></li>)}</ul>
-              : <span><b>{textoDaObra(obra.nome, 80)}</b> · {obra.nuvem ? `${Math.round(obra.nuvem.pct)}% · ${daNuvem(obra.nuvem)}` : `${Math.round(obra.pct)}%${etapa ? ` · ${etapa}` : ''}`}</span>}
+            <ul className="at-rt__lista" aria-label="As obras">{[obra, ...outras].map((o) => <LinhaObra key={o.pasta} o={o} />)}</ul>
             <span className="at-rt__ok"><Icone nome="check" tamanho={14} /> {varias ? 'Nada se perdeu. Cada uma continua exatamente dali.' : 'Nada se perdeu. Ela continua exatamente dali.'}</span>
           </div>
           <Botao className="at-rt__btn" onClick={() => { void continuar() }} disabled={ligando}>

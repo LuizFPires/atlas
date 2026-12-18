@@ -2,7 +2,7 @@
 .at-rt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; min-height: 100vh; padding: 24px; box-sizing: border-box; background: var(--bg); color: var(--text); font-family: var(--font-text); }
 .at-rt__marca { display: flex; align-items: center; gap: 12px; }
 .at-rt__card { width: 100%; max-width: 880px; background: var(--card); border: 1px solid var(--card-b); border-radius: 26px; overflow: hidden; display: grid; grid-template-columns: 340px minmax(0, 1fr); }
-.at-rt__cena { width: 340px; height: 420px; object-fit: cover; display: block; }
+.at-rt__cena { width: 340px; height: 100%; min-height: 420px; object-fit: cover; display: block; }
 .at-rt__corpo { padding: 36px; display: flex; flex-direction: column; gap: 16px; }
 .at-rt__rotulo { font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--mute2); }
 .at-rt h1 { margin: 0; font-size: 30px; line-height: 1.2; letter-spacing: -0.01em; }
@@ -15,9 +15,18 @@
 .at-rt__rodape { font-size: 14px; color: var(--mute2); text-align: center; }
 @media (max-width: 760px) { .at-rt__card { grid-template-columns: 1fr; } .at-rt__cena { width: 100%; height: 220px; } }
 /* M37: várias obras paradas */
-.at-rt__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.at-rt__lista li { display: flex; justify-content: space-between; gap: 12px; }
-.at-rt__lista span { font-family: var(--font-mono); color: var(--mute); }
+/* Luiz (18/12/2026 06h54): cada obra numa linha limpa, dentro de um quadro só. */
+.at-rt__lista { list-style: none; margin: 0; padding: 4px 16px; display: flex; flex-direction: column; background: var(--card2, rgba(255, 255, 255, 0.03)); border: 1px solid var(--card-b); border-radius: 16px; }
+.at-rt__obra { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; }
+.at-rt__obra + .at-rt__obra { border-top: 1px solid var(--card-b); }
+.at-rt__obra-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.at-rt__obra-cab b { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.at-rt__pct { flex: none; font: 600 15px var(--font-mono); color: var(--text); }
+.at-rt__onde { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--mute); }
+.at-rt__onde svg { flex: none; color: var(--lime); }
+.at-rt__mini { height: 4px; border-radius: 99px; background: var(--card-b); overflow: hidden; }
+.at-rt__mini i { display: block; height: 100%; border-radius: 99px; background: var(--lime); }
+.at-rt__info .at-rt__ok { color: var(--lime); font-size: 14px; margin-top: 4px; }
 /* Luiz, 11/12/2026: esperando a nuvem devolver a obra (não é erro) */
 .at-rt__nuvem { display: flex; flex-direction: column; gap: 10px; }
 .at-rt__nuvem p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--mute); }
