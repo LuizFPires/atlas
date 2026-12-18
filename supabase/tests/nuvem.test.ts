@@ -236,7 +236,11 @@ describe('o computador sumiu no meio da obra (desligou, dormiu, fechou o Atlas)'
     // Ainda batendo o ponto: nada acontece.
     await chamar(c, '/portal/celular', JWT_ANA)
     expect(github.some((u) => u.endsWith('/dispatches'))).toBe(false)
+    // Luiz, 18/12/2026 11h30 (opção 1): parado só alguns minutos (foi tomar um café) ainda é do computador.
     agora = new Date(agora.getTime() + 4 * 60_000)
+    await chamar(c, '/portal/celular', JWT_ANA)
+    expect(github.some((u) => u.endsWith('/dispatches'))).toBe(false)
+    agora = new Date(agora.getTime() + 17 * 60_000)
     await chamar(c, '/portal/celular', JWT_ANA)
     await chamar(c, '/portal/celular', JWT_ANA)
     expect(github.filter((u) => u.endsWith('/dispatches'))).toHaveLength(1)
@@ -270,7 +274,9 @@ describe('o computador sumiu e ninguém abriu o celular: o servidor confere sozi
     const t = await montar()
     expect((await t.vigiar()).status).toBe(200)
     expect(t.dispatches()).toHaveLength(0)
-    t.passar(4 * 60_000)
+    t.passar(4 * 60_000); await t.vigiar()
+    expect(t.dispatches()).toHaveLength(0) // Luiz, 18/12/2026 (opção 1): só depois de 20 min de silêncio
+    t.passar(17 * 60_000)
     const r = await (await t.vigiar()).json()
     expect(r.partidas).toBe(1)
     expect(t.dispatches()).toEqual(['https://api.github.com/repos/ana/agenda/dispatches'])
@@ -282,7 +288,7 @@ describe('o computador sumiu e ninguém abriu o celular: o servidor confere sozi
 
   it('a conferência é aberta (o agendador não guarda segredo), mas roda no máximo uma vez por minuto', async () => {
     const t = await montar()
-    t.passar(4 * 60_000)
+    t.passar(21 * 60_000)
     await t.vigiar()
     const r = await (await t.vigiar()).json()
     expect(r.pulou).toBe(true)
@@ -301,6 +307,8 @@ describe('o computador sumiu e ninguém abriu o celular: o servidor confere sozi
     expect(t.dispatches()).toHaveLength(0)
     await status('construindo', 30)
     t.passar(2 * 60_000); await t.vigiar()
+    expect(t.dispatches()).toHaveLength(0) // o computador contou da obra há 2 min: ainda é dele
+    t.passar(19 * 60_000); await t.vigiar()
     expect(t.dispatches()).toHaveLength(1)
     t.passar(11 * 60_000); await t.vigiar()
     expect(t.dispatches()).toHaveLength(1) // não insiste a cada 10 min sem vez: espera 30

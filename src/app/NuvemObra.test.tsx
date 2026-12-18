@@ -19,7 +19,7 @@ test('tela 2: trabalhando agora neste computador, a chave da nuvem ligada e os m
   const c = screen.getByRole('region', { name: 'Onde a obra está trabalhando' })
   expect(c).toHaveTextContent('Trabalhando agora: neste computador')
   expect(within(c).getByRole('switch', { name: 'Continuar na nuvem quando eu desligar' })).toHaveAttribute('aria-checked', 'true')
-  expect(c).toHaveTextContent('Ligada. A nuvem do seu GitHub assume em 1 a 2 minutos.')
+  expect(c).toHaveTextContent('Ligada. Com o computador desligado ou parado por 20 minutos, a nuvem do seu GitHub assume.')
   expect(c).toHaveTextContent('Você não precisa fazer nada. Pode desligar o computador quando quiser.')
   const m = screen.getByRole('region', { name: 'Minutos grátis do GitHub' })
   expect(within(m).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '29')

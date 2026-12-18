@@ -167,6 +167,11 @@ export async function partidaSeDesligado(d: Deps, canal: CanalNuvem | undefined,
   } catch { return null }
 }
 
+/** Luiz, 18/12/2026 11h30 (opção 1): a nuvem só assume a obra sozinha depois de 20 min de computador em silêncio.
+ *  Antes eram ~3 a 5 min: a pessoa saía para um café, a nuvem pegava a obra e, na volta, a tela pedia para esperar
+ *  "a nuvem do seu GitHub está terminando um passo". O pedido feito pelo celular continua imediato (é a pessoa pedindo). */
+export const ESPERA_NUVEM_MS = 20 * 60_000
+
 /** Para o celular (tela 3): onde cada obra com a nuvem ligada está trabalhando agora. */
 export async function ondeTrabalham(canal: CanalNuvem | undefined, vez: { ler(l: string, o: string): Promise<{ lugar: string; desde: Date; batida: Date; devolver?: boolean } | null> } | undefined, licencaId: string, agora: Date, validaMs: number) {
   if (!canal || !vez) return []
@@ -175,7 +180,7 @@ export async function ondeTrabalham(canal: CanalNuvem | undefined, vez: { ler(l:
     const v = await vez.ler(licencaId, o.obra_id)
     const viva = v && agora.getTime() - v.batida.getTime() <= validaMs
     // O computador estava com a obra e parou de bater o ponto sem soltar: desligou, dormiu ou o Atlas fechou no meio do trabalho.
-    const sumiu = !!v && !viva && v.lugar === 'computador'
+    const sumiu = !!v && !viva && v.lugar === 'computador' && agora.getTime() - v.batida.getTime() > ESPERA_NUVEM_MS
     // Tela 6: a nuvem está com a obra e o computador já pediu de volta.
     const devolvendo = !!viva && v!.lugar === 'nuvem' && v!.devolver === true
     return { obra_id: o.obra_celular as string, com: viva ? v!.lugar : null, desde: viva ? v!.desde.toISOString() : null, ...(devolvendo ? { devolvendo: true } : {}), ...extrasParaOCelular(o), ...(sumiu && podeDarPartida(o, agora).ok ? { sumiu: true, repo: o.repo } : {}) }
@@ -188,12 +193,13 @@ export async function ondeTrabalham(canal: CanalNuvem | undefined, vez: { ler(l:
 export async function vigiarNuvem(d: Deps, canal: CanalNuvem | undefined, vez: { sumidas?(desde: Date, ate: Date): Promise<{ licencaId: string; obraId: string }[]>; ler?(l: string, o: string): Promise<{ batida: Date } | null> } | undefined, app: AppGithub | undefined, ultimoSinal: ((licencaId: string) => Promise<{ visto_em: Date } | null>) | undefined, validaMs: number, ligadoMs: number) {
   if (!canal || !vez?.sumidas || !app) return { partidas: 0 }
   const agora = d.agora()
-  const lista = await vez.sumidas(new Date(agora.getTime() - 12 * 3600_000), new Date(agora.getTime() - validaMs))
+  const esperaVez = Math.max(validaMs, ESPERA_NUVEM_MS), esperaSinal = Math.max(ligadoMs, ESPERA_NUVEM_MS)
+  const lista = await vez.sumidas(new Date(agora.getTime() - 12 * 3600_000), new Date(agora.getTime() - esperaVez))
   let partidas = 0
   for (const { licencaId, obraId } of lista) {
     try {
       const s = ultimoSinal ? await ultimoSinal(licencaId) : null
-      if (s && agora.getTime() - s.visto_em.getTime() <= ligadoMs) continue // o computador está ligado: ele mesmo cuida
+      if (s && agora.getTime() - s.visto_em.getTime() <= esperaSinal) continue // o computador esteve ligado há pouco: ele mesmo cuida
       const o = (await canal.daLicenca(licencaId)).find((x) => x.obra_id === obraId)
       if (!o || !podeDarPartida(o, agora).ok) continue
       const chave = o.obra_celular ? `nuvem-partida:${licencaId}:${o.obra_celular}` : `nuvem-partida:${licencaId}:${obraId}`
@@ -214,11 +220,12 @@ export async function vigiarNuvem(d: Deps, canal: CanalNuvem | undefined, vez: {
         if (!status.has(o.licenca_id)) status.set(o.licenca_id, await d.store.statusObrasDaLicenca(o.licenca_id))
         const st = status.get(o.licenca_id)!.find((x) => x.obra_id === o.obra_celular || x.obra_id === o.obra_id)
         if (!st || st.estado !== 'construindo' || Number(st.percentual) >= 100) continue
-        if (agora.getTime() - new Date(st.ultima_noticia_em).getTime() > 12 * 3600_000) continue
+        const noticia = agora.getTime() - new Date(st.ultima_noticia_em).getTime()
+        if (noticia > 12 * 3600_000 || noticia <= ESPERA_NUVEM_MS) continue // velha demais, ou o computador contou da obra há pouco
         const v = vez.ler ? await vez.ler(o.licenca_id, o.obra_id) : null
-        if (v && agora.getTime() - v.batida.getTime() <= validaMs) continue // alguém está com a obra
+        if (v && agora.getTime() - v.batida.getTime() <= esperaVez) continue // alguém está (ou esteve há pouco) com a obra
         const s = ultimoSinal ? await ultimoSinal(o.licenca_id) : null
-        if (s && agora.getTime() - s.visto_em.getTime() <= ligadoMs) continue
+        if (s && agora.getTime() - s.visto_em.getTime() <= esperaSinal) continue
         if (!podeDarPartida(o, agora).ok) continue
         if (!(await d.store.tentarEvento(`nuvem-partida:${o.licenca_id}:${o.obra_celular}`, 1, 10 * 60_000, agora))) continue
         if (!(await d.store.tentarEvento(`nuvem-retoma:${o.licenca_id}:${o.obra_celular}`, 1, 30 * 60_000, agora))) continue
