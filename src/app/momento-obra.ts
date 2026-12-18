@@ -47,6 +47,8 @@ const RE_PRECISA_PUBLICAR = /public(ar|ação|adas?|ado)|no ar\b|colocar no ar|d
 const acoesDaParada = (fala?: string): AcaoObra[] => (fala && RE_PRECISA_PUBLICAR.test(fala) ? ['publicar', 'ajuda', 'diario'] : ['ajuda', 'diario'])
 
 /** Luiz, 11/12/2026: o que o Claude diz quando saiu da conta (mesma regra do vigia.cjs). */
+/** A internet do computador caiu (o Claude não alcança a API). Mesma regra do vigia. */
+const RE_SEM_INTERNET = /Can't reach the API server|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|network (is )?unreachable|check your internet/i
 const RE_SAIU_DA_CONTA = /OAuth (session|token) (has )?expired|could not be refreshed|Please run \/login|not logged in|Invalid API key|authentication_error|Failed to authenticate/i
 
 const RE_VERCEL_TIME = /TEAM_ACCESS_REQUIRED|must have access to the team|n[aã]o [ée] membro do time|acesso ao time da Vercel/i
@@ -87,6 +89,10 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
   // Luiz, 11/12/2026 06h14: o Claude saiu da conta. Não é problema da obra: diz o que fazer e que ela volta sozinha.
   if (v && (v.codigo === 'claude-nao-logado' || (v.fala && RE_SAIU_DA_CONTA.test(v.fala)))) {
     return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'O CLAUDE SAIU DA CONTA · NÃO É ERRO DA OBRA', titulo: 'O Claude deste computador saiu da conta.', texto: 'Entre de novo no Claude (à esquerda, em Plano Claude). Assim que ele estiver conectado, a obra volta sozinha em até 1 minuto, sem gastar tentativa. Já entrou? Toque em Continuar obra.', acoes: ['continuar', 'diario'] }
+  }
+  // Luiz, 18/12/2026 17h40: a internet do computador caiu. Não é problema da obra nem algo que o Claude conserte: cartão calmo.
+  if (v && v.situacao === 'tentando' && (v.codigo === 'sem-internet' || (v.fala && RE_SEM_INTERNET.test(v.fala)))) {
+    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'SEM INTERNET · NÃO É ERRO DA OBRA', titulo: 'A internet deste computador caiu.', texto: 'Quando a conexão voltar, a obra continua sozinha, sem gastar tentativa. Você não precisa fazer nada. Confira o wi-fi ou o cabo se demorar.', acoes: ['diario'] }
   }
   // Luiz (03/12/2026): a causa vai sempre para a tela. Com o que a linha disse, o cartão mostra o motivo e quando tenta de novo.
   if (v && v.situacao === 'tentando' && v.fala) {

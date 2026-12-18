@@ -32,6 +32,11 @@ const textoDe = (cod) => MOTIVO[cod] || MOTIVO.erro
 /** Luiz, 11/12/2026: o que o Claude diz quando saiu da conta (sessão vencida, precisa entrar de novo). Não é defeito da obra. */
 const RE_SAIU_DA_CONTA = /OAuth (session|token) (has )?expired|could not be refreshed|Please run \/login|not logged in|Invalid API key|authentication_error|Failed to authenticate/i
 const MAX_RELIGAR_LOGIN = 2
+// Luiz, 18/12/2026 17h40: a internet do computador caiu (o Claude não alcança a API). Não é problema da obra: espera a internet
+// voltar sem gastar tentativa e religa na hora. Caindo de novo logo depois, 3 vezes: volta ao ritmo normal (sem laço).
+const RE_SEM_INTERNET = /Can't reach the API server|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|network (is )?unreachable|check your internet/i
+const MAX_RELIGAR_REDE = 3
+const MOTIVO_REDE = 'A internet deste computador caiu. Não é problema da obra: quando a conexão voltar, ela continua sozinha, sem gastar tentativa.'
 // TALKIN (15/12/2026): a vez veio, mas a main daqui ficou para trás da do GitHub e o Atlas ainda não conseguiu trazer (vez.cjs).
 const MOTIVO_TRAZENDO = 'O Atlas está trazendo do GitHub o que a nuvem já fez nesta obra. A obra só continua neste computador depois que isso chegar, para não refazer nada. Ele tenta de novo a cada minuto. Se passar de 10 minutos, toque em Chamar o Claude.'
 const MOTIVO_NUVEM = 'A nuvem do seu GitHub está terminando um passo desta obra. Assim que ela entregar (no máximo 10 minutos), a obra continua neste computador sozinha. Você não precisa fazer nada.'
@@ -295,6 +300,22 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
         } catch (e) { if (e && e.message === 'ja-rodando') return /* o resto segue o ritmo normal abaixo */ }
       }
     }
+    if (RE_SEM_INTERNET.test(String(l.fala || ''))) {
+      const vezes = v && v.codigo === 'sem-internet' ? Number(v.religouRede) || 0 : 0
+      if (vezes < MAX_RELIGAR_REDE) {
+        if (await falta(pasta)) {
+          if (!v || v.codigo !== 'sem-internet' || v.fimVisto !== fim) gravar(pasta, { situacao: 'tentando', tentativa: v ? Number(v.tentativa) || 0 : 0, de: MAX_TENTATIVAS, motivo: MOTIVO_REDE, codigo: 'sem-internet', religouRede: vezes, fimVisto: fim })
+          return
+        }
+        try {
+          await garantirKit(pasta)
+          construcao.linha.religar(pasta)
+          anotar(pasta, 'retomada', 'A internet voltou: o Atlas religou a obra na hora.')
+          gravar(pasta, { situacao: 'tentando', tentativa: v ? Number(v.tentativa) || 0 : 0, de: MAX_TENTATIVAS, motivo: MOTIVO_REDE, codigo: 'sem-internet', religouRede: vezes + 1, fimVisto: 'religou', religouEm: new Date(t).toISOString() })
+          return
+        } catch (e) { if (e && e.message === 'ja-rodando') return /* o resto segue o ritmo normal abaixo */ }
+      }
+    }
     // Luiz (03/12/2026): a causa vai sempre para a tela. O que a linha disse ao parar acompanha o "tentando" e a desistência.
     const falaLinha = limparFala(l.fala) || (v && typeof v.fala === 'string' ? v.fala : '')
     const comFala = falaLinha ? { fala: falaLinha } : {}
@@ -361,7 +382,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     estado(pasta) {
       const v = ler(pasta)
       if (!v) return null
-      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.codigo === 'claude-nao-logado' || v.codigo === 'obra-na-nuvem' || v.codigo === 'main-atrasada' ? { codigo: v.codigo } : {}), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
+      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.codigo === 'claude-nao-logado' || v.codigo === 'obra-na-nuvem' || v.codigo === 'main-atrasada' || v.codigo === 'sem-internet' ? { codigo: v.codigo } : {}), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
     },
     /** "Tentar agora" do cliente: começa do zero (inclusive a conta de turnos sem avanço). */
     zerar(pasta) { zerar(pasta); try { require('node:fs').unlinkSync(path.join(pastaDaObra(raiz, pasta), '.atlas', 'seguir.json')) } catch { /* não havia */ } },
