@@ -20,6 +20,8 @@ export interface ObraParada {
   paradaEm: string | null
   /** Luiz, 18/12/2026: a nuvem do GitHub andou sem o computador (o PLAN da main do GitHub está à frente). DADO. */
   nuvem?: { pct: number; etapa: { n: number; nome: string } | null }
+  /** Luiz, 18/12/2026 19h15 (opção A): a nuvem está trabalhando nela AGORA (a tela oferece deixar lá, sem esperar). */
+  naNuvemAgora?: boolean
 }
 
 export interface PonteRetomar {

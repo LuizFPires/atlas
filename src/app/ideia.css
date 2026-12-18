@@ -258,3 +258,5 @@
 .at-ideia__recado { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #E8A33A 14%, var(--card)); border: 1px solid #E8A33A; font-size: 13px; line-height: 1.45; color: var(--text); }
 .at-ideia__recado svg { flex: none; margin-top: 2px; color: #E8A33A; }
 .at-ideia__dica--peq { font-size: 12px; color: var(--mute2, var(--mute)); }
+.at-ideia__conversa-campo--pilha { flex-direction: column; align-items: stretch; }
+.at-ideia__conversa-campo--pilha > * { min-width: 0; }

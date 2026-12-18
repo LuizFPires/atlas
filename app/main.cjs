@@ -219,7 +219,7 @@ const celular = criarCelular({ dados: require('node:path').join(app.getPath('use
 const importar = criarImportar({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal })
 // "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas (cópia em Atlas\Obras; o original não muda). Ver sistema-existente.cjs.
 const sistemaExistente = require('./adaptadores/sistema-existente.cjs').criarSistemaExistente({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal, gh: require('./adaptadores/construcao.cjs').caminhoGh() })
-const retomar = criarRetomar({ raiz: obras.raiz(), painel, cota, construcao, fila: filaObras, planoDaNuvem: (pasta) => estadoDaObra.planoRemoto(dirDaObraVez(pasta)) })
+const retomar = criarRetomar({ raiz: obras.raiz(), painel, cota, construcao, fila: filaObras, planoDaNuvem: (pasta) => estadoDaObra.planoRemoto(dirDaObraVez(pasta)), naNuvemAgora: async (pasta) => { const v = await vezDaObra.ver(pasta); return !!(v && v.com === 'nuvem') } })
 // Bloco "criação de projeto": o Claude destes passos é só leitor (projeto-comum.cjs); o git isolado é o mesmo da construção.
 const disparo = criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => modelo.args(), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
 // Economia (24/11/2026): estilo, nomes e Ajuda são pedidos curtos; usam o Opus só no plano Max (no Pro, Sonnet). O protótipo segue o escolhido.

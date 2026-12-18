@@ -94,7 +94,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
   // com prévia ao passar o mouse, e "Telas" abre o painel com todas. A tela de celular continua como antes.
   const [painelTelas, setPainelTelas] = useState(false)
   const [busca, setBusca] = useState('')
-  const [previa, setPrevia] = useState<{ j: number; x: number } | null>(null)
+  const [previa, setPrevia] = useState<{ j: number; x: number; y: number } | null>(null)
   // Fluidez (Luiz, 29/11/2026: "muito lento"): as vizinhas só desenham depois que a pessoa para de trocar de tela (350 ms).
   const [assentada, setAssentada] = useState(-1)
   // A prévia conta qual tela está aberta (script do Atlas com nonce; o HTML das telas continua sem script). Tocar num botão
@@ -284,12 +284,11 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
   const dosDois = nCel > 0 && nCel < total
   const numeros = (cls: string) => (
     <div className={cls} role="group" aria-label="Telas">
-      {web && <span className="at-play__faixa-rot" aria-hidden="true">TELAS</span>}
       {telas.map((x, j) => (
         <button key={x.id} type="button" aria-label={`Ir para a tela ${j + 1}`} aria-current={j === i ? 'true' : undefined} className={`${j === i ? 'at-play__n--on' : ''}${modo === 'aprovar' && aprovadasAqui.includes(x.id) ? ' at-play__n--ok' : ''}${dosDois ? ` at-play__n--${aparelhoDaTela(x)}` : ''}`} title={web ? undefined : x.nome} onClick={() => irPelaLista(j)}
-          onMouseEnter={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
+          onMouseEnter={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2, y: e.currentTarget.getBoundingClientRect().bottom }) : undefined}
           onMouseLeave={web ? () => setPrevia(null) : undefined}
-          onFocus={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
+          onFocus={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2, y: e.currentTarget.getBoundingClientRect().bottom }) : undefined}
           onBlur={web ? () => setPrevia(null) : undefined}>{j + 1}</button>
       ))}
     </div>
@@ -416,6 +415,10 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
             ))}
           </div>
         )}
+        {/* Luiz, 18/12/2026 19h23: mostrar/esconder as bolinhas vira um olhinho discreto aqui em cima, junto dos modos. */}
+        {modo === 'navegar' && !mis.aberto && (
+          <button type="button" className="at-play__olho" aria-pressed={realce} aria-label={realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'} title={realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'} onClick={() => setRealce((r) => !r)}><Icone nome={realce ? 'olho' : 'olho-corte'} tamanho={18} /></button>
+        )}
         <div className="at-play__modos" role="group" aria-label="Modo">
           {([['navegar', 'Navegar', 'olho'], ['editar', 'Editar', 'lapis'], ['aprovar', 'Aprovar', 'check']] as const).map(([m, nome, ic]) => (
             <button key={m} type="button" aria-pressed={modo === m} className={modo === m ? 'at-play__modo--on' : ''} onClick={() => mudarModo(m)}><Icone nome={ic} tamanho={15} />{nome}</button>
@@ -436,7 +439,8 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
           <button type="button" onClick={() => setMarcando(false)}>Cancelar</button>
         </div>
       )}
-      {!web && numeros('at-play__numeros')}
+      {/* Luiz, 18/12/2026 19h24: a régua fica sempre travada no topo, também nas telas de computador. */}
+      {numeros('at-play__numeros')}
       <div className="at-play__palco">
         {!web && <button type="button" className="at-play__seta" aria-label="Tela anterior" onClick={() => vai((i + total - 1) % total)}>‹</button>}
         {vizinhas(-1)}
@@ -628,9 +632,8 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
         </div>
       )}
 
-      {web && numeros('at-play__numeros at-play__numeros--faixa')}
       {web && previa && telas[previa.j] && (
-        <div className="at-play__previa" aria-hidden="true" style={{ left: Math.max(12, Math.min(previa.x - 118, (typeof window === 'undefined' ? 1440 : window.innerWidth) - 248)) }}>
+        <div className="at-play__previa" aria-hidden="true" style={{ top: previa.y + 10, left: Math.max(12, Math.min(previa.x - 118, (typeof window === 'undefined' ? 1440 : window.innerWidth) - 248)) }}>
           {miniatura(previa.j)}
           <span><b>{previa.j + 1}</b> · {telas[previa.j].nome}</span>
         </div>
@@ -665,7 +668,6 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
         )
       })()}
       {modo === 'navegar' && <div className="at-play__rodape">
-        {mis.aberto ? <span /> : <button type="button" className="at-play__realce" aria-pressed={realce} onClick={() => setRealce((r) => !r)}>{realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'}</button>}
         <div className="at-play__ferramentas" role="toolbar" aria-label="Ferramentas do teste">
           <Ferramenta id="marcar" icone="alvo" curto="Marcar" nome="Marcar um ponto" ligado={marcando} onClick={() => { setMarcando((v) => !v); setEd(null) }}
             dica="Toque num lugar da tela e diga o que quer criar ou mudar ali. O Atlas olha o ponto e sugere." />
