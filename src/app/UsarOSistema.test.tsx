@@ -147,8 +147,8 @@ test('nova senha e tirar acesso (com confirmação); o dono não tem esses botõ
   expect(await within(lista).findByText('SEM ACESSO')).toBeInTheDocument()
 })
 
-test('aba "Usar o sistema" existe desde o início; o pontinho fica verde quando está no ar', () => {
-  const { rerender } = render(<AbasDaObra nome="Ponto" atual="obra" onIr={() => {}} onCanteiro={() => {}} so="abas" />)
+test('aba "Usar o sistema" com a obra pronta; o pontinho fica verde quando está no ar', () => {
+  const { rerender } = render(<AbasDaObra nome="Ponto" atual="obra" onIr={() => {}} onCanteiro={() => {}} so="abas" pronta />)
   expect(screen.getByRole('tab', { name: /Usar o sistema/ }).querySelector('.at-abobra__pto--off')).not.toBeNull()
   rerender(<AbasDaObra nome="Ponto" atual="obra" onIr={() => {}} onCanteiro={() => {}} so="abas" comUsar />)
   expect(screen.getByRole('tab', { name: /Usar o sistema/ }).querySelector('.at-abobra__pto--off')).toBeNull()

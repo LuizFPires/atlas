@@ -34,7 +34,7 @@ test('o palco: o % ponderado, a etapa, quanto falta e quando termina, por cima d
   expect(within(palco).getByText('Hoje, ~17h')).toBeInTheDocument()
   expect(within(palco).getByRole('img', { name: /Canteiro em 3D/ })).toBeInTheDocument()
   // Opção A (07/12/2026): a frase do momento saiu de cima do prédio e foi para a coluna da direita.
-  expect(within(screen.getByRole('complementary', { name: 'Situação e ações da obra' })).getByRole('status', { name: 'O que está acontecendo agora' })).toHaveTextContent('Construindo a etapa Confirmação por WhatsApp')
+  expect(within(screen.getByRole('region', { name: 'Palco da obra' })).getByRole('status', { name: 'O que está acontecendo agora' })).toHaveTextContent('Construindo a etapa Confirmação por WhatsApp')
   expect(screen.getByRole('heading', { name: 'Agenda da Barbearia do Zé' })).toBeInTheDocument()
   expect(screen.getByText(/^● Trabalhando/)).toBeInTheDocument()
 })
@@ -55,15 +55,28 @@ test('com canteiro vivo a cena real entra num iframe com sandbox', async () => {
   expect(screen.queryByRole('img', { name: /Canteiro em 3D/ })).toBeNull()
 })
 
-// Luiz, 11/12/2026 14h24: o monitor ao vivo também no painel do computador, logo abaixo do "Agora na obra".
-test('obra trabalhando: o monitor ao vivo mostra as últimas ações na coluna da direita', async () => {
-  const fx = criarPainelFixture({ agora })
-  const painel: PontePainel = { ...fx, atividade: async () => [{ t: '2026-12-11T17:20:04.000Z', ic: 'escrever', txt: 'Escrevendo o código', arq: 'src/telas/Reuniao.tsx' }] }
-  montar('automatico', { painel })
-  const lado = await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
-  const lista = await within(lado).findByRole('list', { name: 'Agora na obra, ao vivo' })
-  expect(lista).toHaveTextContent('Escrevendo o código')
-  expect(lista).toHaveTextContent('src/telas/Reuniao.tsx')
+// Luiz, 18/12/2026 12h13–12h24 (protótipo aprovado): as ações viram ícones no canto de cima; o canteiro ocupa a tela.
+test('barra da obra: as ações em ícones no topo, com o nome e uma frase de cada uma (a explicação do hover)', async () => {
+  const onPedirMudanca = vi.fn()
+  const { user } = montar('automatico', { onPedirMudanca, onLigarContas: () => {} })
+  const barra = await screen.findByRole('toolbar', { name: 'Ações da obra' })
+  const nomes = (await within(barra).findAllByRole('button')).map((b) => b.getAttribute('aria-label'))
+  expect(nomes).toEqual(expect.arrayContaining(['Pausar obra', 'Diário completo', 'Pedir mudança', 'Contas ligadas']))
+  expect(within(barra).getByRole('button', { name: 'Pausar obra' })).toHaveAccessibleDescription(/Nada se perde/)
+  await user.click(within(barra).getByRole('button', { name: 'Pedir mudança' }))
+  expect(onPedirMudanca).toHaveBeenCalled()
+  expect(document.querySelector('.at-pn__lado')).toBeNull() // a coluna da direita saiu
+  expect(screen.queryByRole('group', { name: 'O que você pode fazer' })).toBeNull()
+})
+
+test('barra da obra: as duas chaves explicam as duas opções só no hover, sem o ícone i', async () => {
+  const { criarNuvemFixture } = await import('./ponte-nuvem')
+  render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture({ escolha: 'nuvem', ligada: true })} sondagemMs={0} /></TemaProvider>)
+  const modo = await screen.findByRole('switch', { name: 'Automático ou passo a passo' })
+  expect(modo).toHaveAccessibleDescription(/Automático \(robô\): segue etapa após etapa.*Passo a passo \(mão\): para no fim de cada etapa/)
+  const onde = await screen.findByRole('switch', { name: 'Computador ou nuvem' })
+  await waitFor(() => expect(onde).toHaveAccessibleDescription(/Computador: a obra anda só com ele ligado.*Nuvem: quando o computador desliga/))
+  expect(screen.queryByRole('button', { name: 'Entender os modos' })).toBeNull()
 })
 
 test('endereço de canteiro que não é o servidor local nunca vira iframe', async () => {
@@ -125,31 +138,15 @@ test.each(['automatico', 'passo-a-passo'] as const)('parada real (cota) vale no 
   }
 })
 
-test('o modo fica sempre à vista, em dois botões discretos, sem abrir nem fechar (regrava o modo.json e a linha de produção)', async () => {
+test('o modo é uma chave sempre à vista: robô (automático) ↔ mão (passo a passo); regrava o modo.json e a linha de produção', async () => {
   const { fx, user, modos } = montar('automatico')
-  const caixa = await screen.findByRole('region', { name: 'Modo da obra' })
-  expect(within(caixa).queryByRole('button', { name: /Trocar o modo|Fechar/ })).toBeNull()
-  expect(within(caixa).getAllByRole('radio')).toHaveLength(2)
-  expect(within(caixa).getByRole('radio', { name: 'Automático' })).toHaveAttribute('aria-checked', 'true')
-  await user.click(within(caixa).getByRole('radio', { name: 'Passo a passo' }))
-  expect(await modos.ler(obra.pasta)).toBe('passo-a-passo')
+  const chave = await screen.findByRole('switch', { name: 'Automático ou passo a passo' })
+  await waitFor(() => expect(chave).toHaveAttribute('aria-checked', 'false'))
+  await user.click(chave)
+  await waitFor(async () => expect(await modos.ler(obra.pasta)).toBe('passo-a-passo'))
   expect(fx.modoAplicado).toBe('passo-a-passo')
-  expect(within(caixa).getByRole('radio', { name: 'Passo a passo' })).toHaveAttribute('aria-checked', 'true')
+  expect(chave).toHaveAttribute('aria-checked', 'true')
   expect(screen.getByText(/Pronto: ao fim de cada etapa/)).toBeInTheDocument()
-})
-
-test('o (i) abre uma gaveta lateral explicando a diferença dos dois modos', async () => {
-  const { user } = montar('automatico')
-  await screen.findByRole('region', { name: 'Modo da obra' })
-  expect(screen.queryByRole('dialog', { name: 'Os dois modos da obra' })).toBeNull()
-  await user.click(screen.getByRole('button', { name: 'Entender os modos' }))
-  const gaveta = screen.getByRole('dialog', { name: 'Os dois modos da obra' })
-  expect(within(gaveta).getByText(/Automático do começo ao fim/)).toBeInTheDocument()
-  expect(within(gaveta).getByText(/Me chamar para aprovar cada etapa/)).toBeInTheDocument()
-  expect(within(gaveta).getByText('RECOMENDADO')).toBeInTheDocument()
-  expect(within(gaveta).getByText(/só para nas paradas de verdade/)).toBeInTheDocument()
-  await user.click(within(gaveta).getByRole('button', { name: 'Fechar a explicação' }))
-  expect(screen.queryByRole('dialog', { name: 'Os dois modos da obra' })).toBeNull()
 })
 
 test('trocar para o automático com uma etapa esperando o OK libera a obra', async () => {
@@ -159,7 +156,7 @@ test('trocar para o automático com uma etapa esperando o OK libera a obra', asy
   await user.click(screen.getByRole('button', { name: 'Pausar obra' }))
   await user.click(screen.getByRole('button', { name: 'Continuar obra' }))
   expect(await screen.findByRole('button', { name: 'Pode seguir' })).toBeInTheDocument()
-  await user.click(screen.getByRole('radio', { name: 'Automático' }))
+  await user.click(screen.getByRole('switch', { name: 'Automático ou passo a passo' }))
   await waitFor(() => expect(fx.chamadas).toContain('aprovarEtapa'))
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Pode seguir' })).toBeNull())
 })
@@ -167,7 +164,7 @@ test('trocar para o automático com uma etapa esperando o OK libera a obra', asy
 test('sem modo guardado o painel não adivinha: espera o OK e pede a escolha', async () => {
   const { fx, user } = montar(null)
   await screen.findByText(PCT)
-  expect(screen.getByText('Você ainda não escolheu.')).toBeInTheDocument()
+  expect(await screen.findByText(/porque você ainda não escolheu o modo/)).toBeInTheDocument()
   fx.simular.concluirEtapa()
   await user.click(screen.getByRole('button', { name: 'Pausar obra' }))
   await user.click(screen.getByRole('button', { name: 'Continuar obra' }))
@@ -259,7 +256,7 @@ test('diário: últimas linhas na obra e o completo na gaveta, com filtro de par
   const faixa = await screen.findByRole('status', { name: 'O que está acontecendo agora' })
   expect(faixa).toBeInTheDocument()
   expect(within(screen.getByRole('region', { name: 'Diário da obra' })).getByText(/Escrevendo o código/)).toBeInTheDocument() // opção A: as últimas linhas moram no diário, embaixo do prédio
-  await user.click(within(screen.getByRole('region', { name: 'Diário da obra' })).getByRole('button', { name: 'Ver tudo' })) // opção A: o diário fica embaixo do prédio
+  await user.click(within(screen.getByRole('toolbar', { name: 'Ações da obra' })).getByRole('button', { name: 'Diário completo' })) // 18/12: o completo abre pelo livro, lá em cima
   const gaveta = await screen.findByRole('dialog', { name: 'Diário completo da obra' })
   expect(within(gaveta).getByText('Terminou a etapa Agenda do dia')).toBeInTheDocument()
   await user.click(within(gaveta).getByRole('button', { name: 'Paradas' }))
@@ -290,13 +287,14 @@ test('sem o balão repetido: a frase do momento aparece uma vez só', async () =
 })
 
 // M50 (Luiz, 25/11/2026: "com menos interferência visual"): o balão só aparece com a equipe trabalhando; parada, quem fala é a faixa.
-test('pausada: sem balão por cima do prédio, e a faixa é uma linha com os botões ao lado', async () => {
+test('pausada: sem balão por cima do prédio; o aviso diz que pausou e o ▶ do topo continua', async () => {
   const { user } = montar('automatico', { sondagemMs: 30 })
   await screen.findByText(PCT)
-  expect(screen.getByRole('status', { name: 'O que está acontecendo agora' }).className).toMatch(/at-pn__faixa--compacta/)
+  expect(screen.getByRole('status', { name: 'O que está acontecendo agora' }).className).toMatch(/at-pn__agora/)
   await user.click(screen.getByRole('button', { name: 'Pausar obra' }))
   await screen.findByText('Você pausou a obra.')
   expect(screen.queryByRole('note', { name: 'O que está acontecendo no canteiro' })).toBeNull()
+  expect(screen.getAllByRole('button', { name: 'Continuar obra' })).toHaveLength(1)
 })
 
 
@@ -467,30 +465,15 @@ test('projeto: o que o Atlas supôs aparece marcado, com o convite para corrigir
 // pode fazer. Nada de botões soltos no topo.
 // Luiz, 15/12/2026 06h30 ("não tem botão de pausar"): o Pausar obra morava num link pequeno no fim da coluna. Protótipo aprovado
 // às 08h13: ele fica no cartão "Agora na obra", ao lado de "Ver o diário completo", e o link do fim sai.
-test('trabalhando: "Pausar obra" no cartão Agora na obra, ao lado do diário, e em nenhum outro lugar', async () => {
+test('trabalhando: "Agora na obra" é uma faixa por cima do canteiro; "Pausar obra" mora só no ícone do topo', async () => {
   const { fx, user } = montar('automatico', { onLigarContas: () => {} })
-  const cartao = await screen.findByRole('status', { name: 'O que está acontecendo agora' })
-  expect(within(cartao).getByText('AGORA NA OBRA')).toBeInTheDocument()
-  const botoes = within(cartao).getAllByRole('button').map((b) => b.textContent)
-  expect(botoes).toEqual(['Pausar obra', 'Ver o diário completo'])
-  expect(within(cartao).getByText(/Nada se perde: quando você toca em Continuar obra, ela segue de onde parou/)).toBeInTheDocument()
+  const faixa = await screen.findByRole('status', { name: 'O que está acontecendo agora' })
+  expect(within(faixa).getByText('AGORA NA OBRA')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Palco da obra' })).getByRole('status', { name: 'O que está acontecendo agora' })).toBe(faixa)
+  expect(within(faixa).queryAllByRole('button')).toHaveLength(0)
   expect(screen.getAllByRole('button', { name: 'Pausar obra' })).toHaveLength(1)
-  expect(screen.getByRole('button', { name: 'Contas ligadas' })).toBeInTheDocument()
-  await user.click(within(cartao).getByRole('button', { name: 'Pausar obra' }))
+  await user.click(screen.getByRole('button', { name: 'Pausar obra' }))
   expect(fx.chamadas).toContain('pausar')
-})
-
-test('opção A: nenhum botão solto no topo; as ações moram na coluna da direita', async () => {
-  const onPedirMudanca = vi.fn()
-  const { user } = montar('automatico', { onPedirMudanca, onLigarContas: () => {} })
-  const lado = await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
-  const acoes = within(lado).getByRole('group', { name: 'O que você pode fazer' })
-  expect(await within(acoes).findByRole('button', { name: /Ver como está ficando/ })).toBeInTheDocument()
-  await user.click(within(acoes).getByRole('button', { name: /Pedir mudança/ }))
-  expect(onPedirMudanca).toHaveBeenCalled()
-  expect(within(lado).getByRole('button', { name: 'Pausar obra' })).toBeInTheDocument()
-  expect(within(lado).getByRole('button', { name: 'Contas ligadas' })).toBeInTheDocument()
-  expect(document.querySelector('.at-pn__topo .at-pn__acoes')).toBeNull()
 })
 
 test('opção A: modo ainda não escolhido aparece primeiro, como "Precisa de você", e um toque resolve', async () => {
@@ -503,14 +486,13 @@ test('opção A: modo ainda não escolhido aparece primeiro, como "Precisa de vo
   await waitFor(() => expect(within(lado).queryByRole('region', { name: 'Precisa de você' })).toBeNull())
 })
 
-test('opção A: modo já escolhido não ocupa a coluna; fica numa linha discreta com o nome do modo', async () => {
+test('modo já escolhido: nada de "Precisa de você"; só a chave no topo', async () => {
   montar('automatico')
-  const lado = await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
-  expect(within(lado).queryByRole('region', { name: 'Precisa de você' })).toBeNull()
-  expect(within(lado).getByRole('radiogroup', { name: 'Modo da obra' })).toBeInTheDocument()
+  await screen.findByRole('switch', { name: 'Automático ou passo a passo' })
+  expect(screen.queryByRole('region', { name: 'Precisa de você' })).toBeNull()
 })
 
-test('opção A: o diário fica embaixo do prédio, com o caminho para o cronograma e para o gasto da cota', async () => {
+test('o diário é um painel de vidro por cima do canteiro, com o caminho para o cronograma e para o gasto da cota', async () => {
   const onVerCronograma = vi.fn()
   const onVerDesempenho = vi.fn()
   const { user } = montar('automatico', { onVerCronograma, onVerDesempenho })
@@ -519,7 +501,7 @@ test('opção A: o diário fica embaixo do prédio, com o caminho para o cronogr
   expect(onVerCronograma).toHaveBeenCalled()
   await user.click(within(diario).getByRole('button', { name: 'Gasto da cota' }))
   expect(onVerDesempenho).toHaveBeenCalled()
-  expect(within(diario).getByRole('button', { name: 'Ver tudo' })).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Palco da obra' })).getByRole('region', { name: 'Diário da obra' })).toBe(diario)
 })
 
 // Revisão geral (Luiz, 07/12/2026: protótipo aprovado com a revisão permanente, "pronto para todos").
@@ -532,7 +514,7 @@ test('revisão geral: fica na coluna, sempre; em obra de antes das melhorias, o 
   await user.click(within(convite).getByRole('button', { name: 'Agora não' }))
   expect(revisao.chamadas).toEqual(['dispensar:agenda'])
   await waitFor(() => expect(within(lado).queryByRole('region', { name: 'Convite para a revisão geral' })).toBeNull())
-  expect(within(within(lado).getByRole('group', { name: 'O que você pode fazer' })).getByRole('button', { name: /Revisão geral/ })).toBeInTheDocument()
+  expect(within(screen.getByRole('toolbar', { name: 'Ações da obra' })).getByRole('button', { name: 'Revisão geral' })).toBeInTheDocument()
 })
 
 test('revisão geral: a gaveta começa a revisão e mostra os passos enquanto os especialistas conferem', async () => {
@@ -590,16 +572,17 @@ test('melhoria no login: obra que já entra por código não mostra nada', async
   expect(screen.queryByRole('region', { name: 'Melhoria no login' })).toBeNull()
 })
 
-// M96 partes 6, 7 e 9: obra com a nuvem ligada mostra onde trabalha, os minutos e o jeito de trabalhar.
-test('nuvem: a coluna da obra mostra onde ela trabalha e os minutos; "Só com o computador ligado" troca o jeito', async () => {
+// M96 partes 6, 7 e 9 + 18/12/2026: a chave computador ↔ nuvem; o hover diz onde a obra trabalha agora e os minutos.
+test('nuvem: a chave do topo diz onde a obra trabalha e os minutos; um toque volta para só o computador', async () => {
   const { criarNuvemFixture } = await import('./ponte-nuvem')
   const nuvem = criarNuvemFixture({ escolha: 'nuvem', ligada: true })
   render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
-  const c = await screen.findByRole('region', { name: 'Onde a obra está trabalhando' })
-  expect(await screen.findByRole('region', { name: 'Minutos grátis do GitHub' })).toHaveTextContent('1.420 de 2.000')
-  await userEvent.click(within(c).getByRole('switch', { name: 'Continuar na nuvem quando eu desligar' }))
+  const c = await screen.findByRole('switch', { name: 'Computador ou nuvem' })
+  await waitFor(() => expect(c).toHaveAttribute('aria-checked', 'true'))
+  expect(c).toHaveAccessibleDescription(/1\.420 de 2\.000/)
+  await userEvent.click(c)
   await waitFor(() => expect(nuvem.pausada).toBe(true))
-  await waitFor(() => expect(screen.getByRole('switch', { name: 'Continuar na nuvem quando eu desligar' })).toHaveAttribute('aria-checked', 'false'))
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Computador ou nuvem' })).toHaveAttribute('aria-checked', 'false'))
 })
 
 // Luiz, 11/12/2026 20h24: quem já usa a nuvem libera o colocar no ar com um toque; respondido, não aparece de novo.
@@ -612,15 +595,14 @@ test('nuvem: o aviso "A nuvem agora também coloca no ar" aparece uma vez para q
   await waitFor(() => expect(screen.queryByRole('region', { name: 'A nuvem agora também coloca no ar' })).toBeNull())
   unmount()
   render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={nuvem} sondagemMs={0} /></TemaProvider>)
-  await screen.findByRole('region', { name: 'Onde a obra está trabalhando' })
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'Computador ou nuvem' })).toHaveAttribute('aria-checked', 'true'))
   expect(screen.queryByRole('region', { name: 'A nuvem agora também coloca no ar' })).toBeNull()
 })
 
 test('nuvem: obra fora da nuvem não mostra nada', async () => {
   const { criarNuvemFixture } = await import('./ponte-nuvem')
   render(<TemaProvider><Painel obra={obra} painel={criarPainelFixture({ agora })} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} nuvem={criarNuvemFixture()} sondagemMs={0} /></TemaProvider>)
-  await screen.findByRole('complementary', { name: 'Situação e ações da obra' })
-  expect(screen.queryByRole('region', { name: 'Onde a obra está trabalhando' })).toBeNull()
+  expect(await screen.findByRole('switch', { name: 'Computador ou nuvem' })).toHaveAttribute('aria-checked', 'false')
 })
 
 test('nuvem: quem não escolheu a nuvem (ainda não escolheu ou ficou só no computador) vê o convite para ligar; quem escolheu a nuvem não vê', async () => {

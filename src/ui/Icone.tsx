@@ -16,6 +16,9 @@ const CAMINHOS = {
   // Câmera do campo de conversa, como no WhatsApp (Luiz, 09/12/2026).
   camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   play: <path d="M8 5l12 7-12 7z" />,
+  // Chave do modo da obra (Luiz, 18/12/2026 12h21): robozinho = automático; mão = passo a passo.
+  robo: <><rect x="5" y="8" width="14" height="11" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01M10 16.5h4M3 12v3M21 12v3" /><circle cx="12" cy="3.5" r="1" /></>,
+  mao: <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v7.5a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.6-2.2L3.6 15a1.6 1.6 0 0 1 2.4-2.1L8 15" />,
   'seta-esquerda': <path d="M19 12H5M11 18l-6-6 6-6" />,
   recarregar: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />,
   nuvem: <path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6.9 9.1 4.5 4.5 0 0 0 7 18z" />,
