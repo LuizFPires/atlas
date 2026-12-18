@@ -1,4 +1,6 @@
 [
+"Aplique a identidade visual da marca do cliente em todas as telas, a partir do arquivo estilo/identidade/{0} ({1}). Use as cores, as letras e a logo dele e mantenha tudo o que já foi pedido.",
+"Aplique a identidade visual do cliente em todas as telas: cor principal {0} e cor de destaque {1}. Ajuste fundos, botões e textos para combinar e mantenha tudo o que já foi pedido.",
 "<style>html,body{margin:0;padding:0{0}}section{display:none;min-height:100vh}section:target{display:block}body:not(:has(section:target)) #tela-{1}{display:block}</style>",
 "<section id=\"tela-{0}\"><template shadowrootmode=\"open\"><style>:host{display:block{1}}.atlas-corpo{min-height:100vh}</style>{2}{3}</template></section>",
 "no ponto x={0}, y={1}",

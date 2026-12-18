@@ -644,6 +644,9 @@ handle('atlas:prototipo:anotarRegra', (pasta, tela, texto) => prototipo.anotarRe
 handle('atlas:prototipo:tirarRegra', (pasta, tela, i) => prototipo.tirarRegra(String(pasta), String(tela), Number(i)))
 handle('atlas:prototipo:aprovacao', (pasta) => prototipo.aprovacao(String(pasta)))
 // Comentários da equipe pelo link (grupo A2, 17/12/2026).
+// "Sua marca" (grupo D3, 17/12/2026): só o nome de um arquivo já guardado em estilo/identidade (o adaptador confere).
+handle('atlas:prototipo:marca', (pasta) => prototipo.marca(String(pasta)))
+handle('atlas:prototipo:usarLogo', (pasta, arquivo) => prototipo.usarLogo(String(pasta), String(arquivo)))
 handle('atlas:prototipo:comentariosEquipe', (pasta) => prototipo.comentariosEquipe(String(pasta)))
 handle('atlas:prototipo:tirarComentarioEquipe', (pasta, id) => prototipo.tirarComentarioEquipe(String(pasta), String(id)))
 handle('atlas:prototipo:aprovar', (pasta, ids) => prototipo.aprovar(String(pasta), ids === 'todas' ? 'todas' : (Array.isArray(ids) ? ids.slice(0, 2000).map(String) : [])))

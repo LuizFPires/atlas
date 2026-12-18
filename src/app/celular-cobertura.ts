@@ -68,6 +68,8 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:prototipo:tirarRegra': { excecao: 'Tirar uma regra anotada é do modo Editar no computador (17/12/2026), junto com anotar.' },
   'atlas:prototipo:aprovacao': { mostra: 'projeto (telas aprovadas)' },
   'atlas:prototipo:aprovar': { celular: ['aprovar_telas'] },
+  'atlas:prototipo:marca': { mostra: 'projeto (se o sistema já tem logomarca)' },
+  'atlas:prototipo:usarLogo': { excecao: 'Colocar a logo pela tela "Sua marca" (17/12/2026) é do protótipo no computador; o arquivo é escolhido no disco. Pelo celular, a logo chega hoje pela marca da obra nova (fotos) e por Pedir mudança com a foto; a tela "Sua marca" no celular (galeria ou câmera) entra numa próxima etapa (anotado no PLAN).' },
   'atlas:prototipo:comentariosEquipe': { excecao: 'Os comentários da equipe (17/12/2026) chegam pelo link do protótipo e aparecem no protótipo do computador, onde viram pedido. Pelo celular, o dono vê o comentário no WhatsApp ou no próprio link e pede a mesma coisa em Pedir mudança, que já funciona; a lista no celular entra com o grupo D (anotado no PLAN).' },
   'atlas:prototipo:tirarComentarioEquipe': { excecao: 'Parte de atlas:prototipo:comentariosEquipe (Agora não, no protótipo do computador).' },
   'atlas:prototipo:conferir': { excecao: 'A conferência do que falta (17/12/2026) roda junto com o protótipo no computador e vira pedido de mudança; pelo celular, o dono pede o que falta em Pedir mudança, que já funciona. Os cartões da conferência no celular entram com a proposta dos pedidos de mudança.' },

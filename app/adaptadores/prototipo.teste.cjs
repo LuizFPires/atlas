@@ -1016,6 +1016,33 @@ describe('logomarca do cliente nas telas', () => {
     }
   })
 
+  // Grupo D3 (Luiz, 17/12/2026): "Sua marca" no protótipo. A logo escolhida ali vale na hora (nada é refeito) e passa na frente.
+  test('Sua marca: sem logo avisa; a logo escolhida entra em todas as telas na hora e passa na frente da do nome', async () => {
+    const { p, raiz, responder, chamadas } = montar()
+    responder(comMarca)
+    await p.desenhar('obra', 'Capita', ESTILO)
+    assert.deepEqual(await p.marca('obra'), { temLogo: false })
+    guardar(raiz, 'marca/velha.png', PNG)
+    guardar(raiz, 'marca/marca.md', '- arquivo: marca/velha.png\n')
+    guardar(raiz, 'estilo/identidade/nova.png', Buffer.concat([PNG, Buffer.from('nova')]))
+    const antes = chamadas.length
+    const e = await p.usarLogo('obra', 'nova.png')
+    assert.equal(chamadas.length, antes, 'não chama o Claude')
+    const nova = Buffer.concat([PNG, Buffer.from('nova')]).toString('base64')
+    assert.ok(e.versoes[0].telas[0].html.includes(nova))
+    assert.deepEqual(await p.marca('obra'), { temLogo: true })
+  })
+
+  test('Sua marca: arquivo que não é imagem, fora da identidade ou inexistente é recusado', async () => {
+    const { p, raiz } = montar()
+    await p.desenhar('obra', 'Capita', ESTILO)
+    guardar(raiz, 'estilo/identidade/manual.pdf', Buffer.from('%PDF'))
+    await assert.rejects(p.usarLogo('obra', 'manual.pdf'), /logo-invalida/)
+    await assert.rejects(p.usarLogo('obra', '../marca.md'), /logo-invalida/)
+    await assert.rejects(p.usarLogo('obra', 'nao-existe.png'), /logo-invalida/)
+    assert.equal(fs.existsSync(path.join(raiz, 'obra', 'estilo', 'logo.json')), false)
+  })
+
   test('a logo passa pela redução de tamanho antes de entrar nas telas', async () => {
     const raiz = tmp(); fs.mkdirSync(path.join(raiz, 'obra'))
     const executar = async () => ({ codigo: 0, saida: JSON.stringify({ result: JSON.stringify(comMarca) }), erro: '' })

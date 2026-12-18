@@ -443,6 +443,9 @@ const MAX_LOGO_TELA = 400_000
 const NOME_LOGO = /^[\w][\w .-]{0,100}$/
 const TIPO_LOGO = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', webp: 'webp' }
 function arquivoDaLogo(raiz, pasta) {
+  // "Sua marca" (grupo D3, 17/12/2026): a logo escolhida no protótipo passa na frente da do nome e da do visual.
+  const j0 = lerJson(caminhoSeguro(raiz, pasta, 'estilo', 'logo.json'))
+  if (j0 && j0.escolhida === true && typeof j0.arquivo === 'string' && NOME_LOGO.test(j0.arquivo) && !j0.arquivo.includes('..')) return ['estilo', 'identidade', j0.arquivo]
   const md = lerTexto(caminhoSeguro(raiz, pasta, 'marca', 'marca.md'), 20_000)
   const m = md && /^- arquivo: marca\/([^\r\n/\\]+)\s*$/m.exec(md)
   if (m && NOME_LOGO.test(m[1]) && !m[1].includes('..')) return ['marca', m[1]]
@@ -1041,6 +1044,23 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
       if (!l.length) delete r[telaId]
       gravarRegras(pasta, r)
       return Promise.resolve(r)
+    },
+
+    /** "Sua marca" (grupo D3, 17/12/2026): o sistema já tem logo? E a logo escolhida no protótipo (um arquivo já guardado em
+     *  estilo/identidade): entra em todas as telas na hora, sem refazer nada nem chamar o Claude. */
+    async marca(pasta) { return { temLogo: !!logoDaObra(String(pasta)) } },
+    async usarLogo(pasta, arquivo) {
+      pasta = String(pasta)
+      const nome = String(arquivo ?? '')
+      const ext = path.extname(nome).slice(1).toLowerCase()
+      if (!NOME_LOGO.test(nome) || nome.includes('..') || nome.includes('/') || nome.includes('\\') || !Object.hasOwn(TIPO_LOGO, ext)) throw new Error('logo-invalida')
+      let st
+      try { st = fs.lstatSync(caminhoSeguro(raiz, pasta, 'estilo', 'identidade', nome)) } catch { throw new Error('logo-invalida') }
+      if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_LOGO) throw new Error('logo-invalida')
+      const dir = garantirSubpasta(raiz, pasta, 'estilo')
+      gravarAtomico(path.join(dir, 'logo.json'), JSON.stringify({ arquivo: nome, escolhida: true }))
+      logos.delete(pasta)
+      return this.estado(pasta)
     },
 
     /** Comentários da equipe (grupo A2, 17/12/2026): quem recebeu o link comenta; aqui buscamos os novos (o servidor apaga o
