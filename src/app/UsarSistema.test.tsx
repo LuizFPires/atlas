@@ -436,7 +436,6 @@ describe('telas por aparelho', () => {
   })
 })
 
-<<<<<<< HEAD
 // Luiz, 18/12/2026 19h23: "esconder as bolinhas" vira um olhinho discreto lá em cima, perto de Navegar/Editar/Aprovar;
 // Marcar, Pedir mudança e Missões ficam num cantinho, sem a caixa grande em volta.
 test('o olhinho das bolinhas fica no topo, junto dos modos, e alterna mostrar/esconder', async () => {
@@ -451,7 +450,8 @@ test('o olhinho das bolinhas fica no topo, junto dos modos, e alterna mostrar/es
   await userEvent.click(olho)
   expect(within(modos.parentElement!).getByRole('button', { name: 'Mostrar as bolinhas' })).toHaveAttribute('aria-pressed', 'false')
   expect(screen.getByRole('toolbar', { name: 'Ferramentas do teste' }).closest('.at-play__rodape')?.querySelector('.at-play__realce')).toBeNull()
-=======
+})
+
 // Luiz, 18/12/2026 19h27–19h29: os pedidos ficam guardados na fila da obra. Sair da tela e voltar: continuam lá. No Editar, dá
 // para mandar vários sem travar (cada um entra na fila). O que está sendo feito mostra uma barrinha; os outros, a posição.
 describe('fila de pedidos guardada', () => {
@@ -511,5 +511,4 @@ test('Editar · Cor: troca na hora pela regra fixa e mostra "Pronto"', async () 
   expect(onTrocarCor).toHaveBeenCalledWith('#0F6B5C')
   expect(onMandar).not.toHaveBeenCalled()
   expect(await screen.findByText(/A mudança já está nas 4 telas/)).toBeInTheDocument()
->>>>>>> 83b2977 (feat(prototipo): fila guardada de pedidos de mudança, barrinha por pedido e cor na hora)
 })

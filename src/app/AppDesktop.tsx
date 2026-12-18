@@ -18,11 +18,8 @@ import { Celular } from './Celular'
 import { Contas } from './Contas'
 import { ComecarPlanilha } from './ComecarPlanilha'
 import { criarPlanilhaFixture, type PontePlanilha } from './ponte-planilha'
-<<<<<<< HEAD
 import { FaixaDesenho } from './ContasNoDesenho'
-=======
 import { pedirEEsperar } from './fila-pedidos'
->>>>>>> 83b2977 (feat(prototipo): fila guardada de pedidos de mudança, barrinha por pedido e cor na hora)
 import { LigarContas } from './LigarContas'
 import { ConferindoContas, ContasProntas, motivoDasContas, todasLigadas } from './ContasProntas'
 import { criarLigarContasFixture, type PonteLigarContas, type SituacaoContas } from './ponte-ligar-contas'

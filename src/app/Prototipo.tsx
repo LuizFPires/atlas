@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-<<<<<<< HEAD
 import { ContasNoDesenho } from './ContasNoDesenho'
 import type { SituacaoContas } from './ponte-ligar-contas'
-=======
 import { andamentoDaFila } from './fila-pedidos'
->>>>>>> 83b2977 (feat(prototipo): fila guardada de pedidos de mudança, barrinha por pedido e cor na hora)
 import '../ui/progresso.css'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, Icone, Microfone, Trabalhando, useVoz } from '../ui'
