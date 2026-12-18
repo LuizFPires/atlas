@@ -17,7 +17,7 @@ export type { TipoPedido }
 import type { Faltou } from '../app/ponte-ideia'
 import { lerResumoTeste, montarResumoTeste, type ResumoTesteCelular } from '../app/teste-celular'
 
-export type FaseProjeto = 'na_fila' | 'perguntas' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
+export type FaseProjeto = 'na_fila' | 'perguntas' | 'visual_no_computador' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
 
 export interface Projeto {
   obra_id: string
@@ -120,7 +120,7 @@ export interface ApiCelular {
 }
 
 const falha = (r: { ok: false; mensagem: string }) => new Error(r.mensagem)
-const FASES: FaseProjeto[] = ['na_fila', 'perguntas', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro']
+const FASES: FaseProjeto[] = ['na_fila', 'perguntas', 'visual_no_computador', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro']
 
 /** Confere a resposta do servidor: o que não tem o formato esperado é descartado. */
 export function lerEstado(d: Record<string, unknown>): EstadoCelular {
@@ -245,6 +245,8 @@ export interface ApiCelularFixture extends ApiCelular {
   readonly pedidos: Array<{ tipo: TipoPedido; obra_id: string; dados: object }>
   readonly arquivosEnviados: Array<{ k: string; iv: string; c: string }>
   readonly acoesNuvem: Array<Record<string, unknown>>
+  /** Simula o dono escolhendo o visual no computador (18/12/2026): a obra passa a desenhar e as telas ficam prontas. */
+  computadorEscolheuVisual(obraId?: string): void
   /** As obras que a tela disse estar olhando (atividade ao vivo). */
   readonly assistindo: string[]
   /** A cidade que o celular guardou (Luiz, 11/12/2026). */
@@ -300,7 +302,11 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
       else if (p.fase === 'pensando_nomes') Object.assign(p, { fase: 'nomes_prontos', nomes: [{ nome: 'Navalha', porque: 'Curto, forte e com cara de barbearia.' }, { nome: 'Cadeira Livre', porque: 'Diz o que o cliente procura: um horário.' }, { nome: 'Agenda do Zé', porque: 'Leva o seu nome, como a barbearia.' }] })
     }
   }
+  const visualNoComputador = new Set<string>()
   const api: ApiCelularFixture = {
+    computadorEscolheuVisual(obraId) {
+      for (const p of projetos.values()) if (p.fase === 'visual_no_computador' && (!obraId || p.obra_id === obraId)) projetos.set(p.obra_id, novo(p.obra_id, p.nome))
+    },
     cidadeGuardada: null,
     pedidos,
     desligar() { ligado = false },
@@ -345,8 +351,11 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
         if (tipo === 'entrevistar') { await f.entrevistar(obra_id, d.teste ?? 1, d.agente ?? '', d.pergunta ?? '').then(() => resultados.set(i, { estado: 'feito', mensagem: '' }), (e) => resultados.set(i, { estado: 'erro', mensagem: (e as Error).message })) }
         if (tipo === 'ajuste' && !p) resultados.set(i, { estado: 'feito', mensagem: 'versao:4' })
       }
-      if (tipo === 'obra_nova') projetos.set(obra_id, opcoes.perguntas?.length ? { ...novo(obra_id, 'Barbearia três cadeiras'), fase: 'perguntas', perguntas: structuredClone(opcoes.perguntas) } : novo(obra_id, 'Barbearia três cadeiras'))
-      else if (p && tipo === 'decisoes') projetos.set(obra_id, novo(obra_id, p.nome))
+      const noComputador = ((dados as { visual?: { modo?: string } }).visual?.modo ?? '') === 'computador'
+      if (tipo === 'obra_nova' && noComputador) visualNoComputador.add(obra_id)
+      const esperaVisual = (id: string, nome: string): Projeto => ({ ...novo(id, nome), fase: 'visual_no_computador', progresso: { feitas: 0, total: 0, atual: '', telas: [] } })
+      if (tipo === 'obra_nova') projetos.set(obra_id, opcoes.perguntas?.length ? { ...novo(obra_id, 'Barbearia três cadeiras'), fase: 'perguntas', perguntas: structuredClone(opcoes.perguntas) } : noComputador ? esperaVisual(obra_id, 'Barbearia três cadeiras') : novo(obra_id, 'Barbearia três cadeiras'))
+      else if (p && tipo === 'decisoes') projetos.set(obra_id, visualNoComputador.has(obra_id) ? esperaVisual(obra_id, p.nome) : novo(obra_id, p.nome))
       else if (p && tipo === 'ajuste') p.fase = 'ajustando'
       else if (p && tipo === 'aprovar_telas') p.fase = 'pensando_nomes'
       else if (p && tipo === 'nome') Object.assign(p, { fase: 'pronto_para_construir', nome: String((dados as { nome?: string }).nome ?? p.nome) })

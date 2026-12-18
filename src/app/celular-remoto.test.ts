@@ -96,6 +96,43 @@ test('obra nova: contou tudo (sem perguntas) ou o Claude não respondeu a confer
   }
 })
 
+// Luiz (18/12/2026 06h16): pelo celular, o visual se escolhe no computador (os 10 jeitos). A obra nasce com a ideia guardada, sem
+// desenhar nada, e o celular vê "no computador". Quando o computador escolhe o visual e o protótipo fica pronto, o celular navega.
+test('obra nova com o visual no computador: guarda a ideia, não desenha e o celular vê "visual_no_computador"', async () => {
+  const { ex, projetos, pontes, memoria, respostas } = montar([[obraNova({ visual: { modo: 'computador' } })]])
+  const desenhar = vi.spyOn(pontes.prototipo, 'desenhar')
+  const propor = vi.spyOn(pontes.estilo, 'propor')
+  const mapear = vi.fn(async () => [])
+  Object.assign(pontes.prototipo, { mapear })
+  await ex.batida(); await ex.ocioso()
+  const ligada = memoria.ler()['c0123456789abcdef']
+  expect(mapear).toHaveBeenCalledWith(ligada.pasta, ligada.nome, relato)
+  expect(desenhar).not.toHaveBeenCalled()
+  expect(propor).not.toHaveBeenCalled()
+  expect(projetos[projetos.length - 1].p.fase).toBe('visual_no_computador')
+  expect(ligada.visualNoComputador).toBe(true)
+  expect(respostas[0].estado).toBe('feito')
+})
+
+test('visual no computador: escolhido o visual, o celular vê "desenhando"; com o protótipo pronto, as telas vão para o celular', async () => {
+  const { ex, projetos, pontes, memoria } = montar([[obraNova({ visual: { modo: 'computador' } })]])
+  Object.assign(pontes.prototipo, { mapear: vi.fn(async () => []) })
+  let sit = { estilo: false, prototipo: false, marca: false, plano: false }
+  Object.assign(pontes.obras, { situacao: async () => sit })
+  await ex.batida(); await ex.ocioso()
+  const ligada = memoria.ler()['c0123456789abcdef']
+  sit = { ...sit, estilo: true }
+  await ex.batida(); await ex.ocioso()
+  expect(projetos[projetos.length - 1].p.fase).toBe('desenhando')
+  await pontes.prototipo.desenhar(ligada.pasta, ligada.nome, null, relato)
+  sit = { ...sit, prototipo: true }
+  await ex.batida(); await ex.ocioso()
+  const ultimo = projetos[projetos.length - 1]
+  expect(ultimo.p.fase).toBe('telas_prontas')
+  expect(ultimo.documento).toMatch(/^<!doctype html>/)
+  expect(memoria.ler()['c0123456789abcdef'].visualNoComputador).toBeUndefined()
+})
+
 test('decisões de uma obra que não está esperando perguntas: erro, nada é desenhado', async () => {
   const { ex, respostas, pontes } = montar([[pedido({ tipo: 'decisoes', dados: { linhas: ['- a b'] } })]])
   const desenhar = vi.spyOn(pontes.prototipo, 'desenhar')

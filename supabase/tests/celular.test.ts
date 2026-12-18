@@ -463,6 +463,16 @@ describe('protótipo da obra para o celular, a qualquer hora', () => {
   })
 })
 
+// Luiz (18/12/2026 06h16): obra nova do celular espera o visual no computador; o celular vê essa fase.
+describe('fase "visual_no_computador"', () => {
+  it('o notebook publica e o celular vê', async () => {
+    const { pc, cel } = await preparar()
+    const r = await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: { fase: 'visual_no_computador', nome: 'Mesa de bolsa', progresso: { feitas: 0, total: 0, atual: '', telas: [] }, nomes: [], mensagem: '' } })
+    expect(r.status).toBe(200)
+    expect((await (await cel('/portal/celular')).json()).projetos[0].fase).toBe('visual_no_computador')
+  })
+})
+
 // Luiz (17/12/2026 14h17): "tenho 4 obras em andamento, mas no aplicativo está marcando 7". O servidor guardava para sempre o cartão
 // de obra que já saiu do computador (excluída ou com a pasta trocada). Agora o notebook diz quais obras existem e o resto sai.
 describe('obras que saíram do computador somem do celular', () => {

@@ -566,3 +566,10 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-gaveta__estado { flex: none; font: 600 9px 'Geist Mono', monospace; letter-spacing: .14em; padding: 3px 8px; border-radius: 99px; color: #B4BBB2; border: 1px solid #2C3036; }
 .cel-gaveta__estado--fazendo { background: var(--lime); color: var(--onLime); border-color: var(--lime); }
 .cel-gaveta__estado--pronto { color: var(--lime); border-color: transparent; }
+/* Luiz (18/12/2026 06h16): os passos da obra nova que espera o visual no computador. */
+.cel-passos-obra { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.cel-passos-obra li { display: flex; align-items: center; gap: 12px; }
+.cel-passos-obra li > span:first-child { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; font: 600 11px 'Geist Mono', monospace; border: 1px solid var(--card-b); color: var(--mute); }
+.cel-passos-obra li[data-fase='feito'] > span:first-child { background: var(--lime); color: #141619; border-color: var(--lime); }
+.cel-passos-obra li[data-fase='agora'] > span:first-child { border: 2px solid #f2b04a; color: #f2b04a; }
+.cel-passos-obra li > span:last-child { display: flex; flex-direction: column; gap: 2px; }
