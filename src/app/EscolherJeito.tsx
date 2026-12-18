@@ -11,6 +11,8 @@ import { temaValido, type TemaArte } from './jeitos/arte'
 import './escolher-jeito.css'
 
 interface Props {
+  /** Luiz (18/12/2026 05h34): os botões de "Como você quer começar" ficam na MESMA linha do "+ Criar outro", menores. */
+  acoesAntes?: ReactNode
   obra: { nome: string; pasta: string }
   estilo: PonteEstilo
   /** O jeito e as cores já estão no design system da obra. */
@@ -47,7 +49,7 @@ const Seta = ({ para }: { para: 'e' | 'd' }) => (
 )
 
 /** Etapa do visual (Luiz, 12/12/2026): o cliente escolhe um dos 10 jeitos de usar, já com as telas da ideia dele. */
-export function EscolherJeito({ obra, estilo, arquivos, onGuardado, onReferencia, onConectarClaude }: Props) {
+export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, onReferencia, onConectarClaude }: Props) {
   const [frases, setFrases] = useState<readonly string[] | null>(null)
   const [aviso, setAviso] = useState('')
   // O assunto das imagens: o que o Claude escolheu; no exemplo da barbearia (sem Claude), a barbearia.
@@ -111,6 +113,7 @@ export function EscolherJeito({ obra, estilo, arquivos, onGuardado, onReferencia
   if (!frases || criando) {
     return (
       <div className="at-jeitos">
+        {acoesAntes && <div className="at-jeitos__topo">{acoesAntes}</div>}
         <div className="at-jeitos__espera" role="status">
           <b>{criando ? `Criando o jeito ${proximo} para você…` : 'Pensando em algumas telas para você escolher…'}</b>
           <span>{criando ? (pergunta?.modo === 'referencia' ? 'Olhando o print que você mandou' : 'Pensando numa ideia diferente das que você viu') : ETAPAS.filter(([t]) => espera >= t).at(-1)![1]}</span>
@@ -161,6 +164,7 @@ export function EscolherJeito({ obra, estilo, arquivos, onGuardado, onReferencia
     )
     return (
       <div className="at-jeitos">
+        {acoesAntes && <div className="at-jeitos__topo">{acoesAntes}</div>}
         <section className="at-jeitos__perg" aria-label="Criar mais um jeito">
           <span className="at-jeitos__olho">{`NENHUM DOS ${lista.length} AGRADOU`}</span>
           <h2>Sem problema. Como você quer o próximo?</h2>
@@ -228,6 +232,7 @@ export function EscolherJeito({ obra, estilo, arquivos, onGuardado, onReferencia
   return (
     <div className="at-jeitos">
       <div className="at-jeitos__topo">
+        {acoesAntes}
         <button type="button" className="at-jeitos__ref" onClick={abrirPergunta}>+ Criar outro pela minha referência</button>
       </div>
       {aviso && <p className="at-jeitos__aviso" role="alert">{aviso}</p>}

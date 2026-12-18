@@ -180,6 +180,12 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
   }
   const alternarSentir = (s: string) => setSentir(sentir.includes(s) ? sentir.filter((x) => x !== s) : [...sentir, s])
 
+  const modosDeComecar = (
+    <div className="at-estilo__modos" role="group" aria-label="Como você quer começar">
+      {MODOS.map((m) => <button key={m.id} type="button" aria-pressed={modo === m.id} className={`at-estilo__modo ${modo === m.id ? 'at-estilo__modo--on' : ''}`} onClick={() => { setModo(m.id); setErro(''); setAviso(''); setGuardado(null) }}>{m.nome}</button>)}
+    </div>
+  )
+
   return (
     <div className="at-estilo">
       {/* As etapas ficam só na faixa de cima (EtapasObra); aqui, só o nome da obra. */}
@@ -190,14 +196,12 @@ export function Estilo({ obra, arquivos, estilo, onConcluir, onAvancar }: Props)
         {!nosJeitos && !(modo === 'criar' && emEstilos) && <span>Antes de desenhar as telas, vamos escolher as cores, as letras e o jeito dos botões. Assim o protótipo já nasce com o jeito {seuNegocio(obra.nome).replace(/^a /, 'da ').replace(/^o /, 'do ')}.</span>}
       </header>
 
-      <div className="at-estilo__modos" role="group" aria-label="Como você quer começar">
-        {MODOS.map((m) => <button key={m.id} type="button" aria-pressed={modo === m.id} className={`at-estilo__modo ${modo === m.id ? 'at-estilo__modo--on' : ''}`} onClick={() => { setModo(m.id); setErro(''); setAviso(''); setGuardado(null) }}>{m.nome}</button>)}
-      </div>
+      {!(nosJeitos && !guardado) && modosDeComecar}
       <div className="at-estilo__grade at-estilo__grade--uma">
       {/* Luiz (29/11/2026, 14:48): troca da conversa pelos 3 cartões em sequência (opção A do quadro, EstiloCartoes). O cartão da
           vez acende em verde; o seguinte só pisca quando chega a vez dele. */}
       {nosJeitos && !guardado && (
-        <EscolherJeito obra={obra} estilo={estilo} arquivos={arquivos} onConectarClaude={conectarClaude ?? undefined}
+        <EscolherJeito acoesAntes={modosDeComecar} obra={obra} estilo={estilo} arquivos={arquivos} onConectarClaude={conectarClaude ?? undefined}
           onGuardado={(r) => { setErro(''); setGuardado(r) }} onReferencia={() => { setPorReferencia(true); setErro(''); setAviso('') }} />
       )}
       {modo === 'criar' && porReferencia && !emEstilos && <button type="button" className="at-estilo__mais" onClick={() => { setPorReferencia(false); setErro('') }}>← Ver os 10 jeitos de novo</button>}
