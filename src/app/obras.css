@@ -193,3 +193,12 @@
 .at-obras__lima { color: var(--lime-txt, var(--lime)); font-weight: 600; }
 .at-obras__so-estreito { display: none; }
 @media (max-width: 900px) { .at-obras__so-largo { display: none; } .at-obras__so-estreito { display: inline; } }
+
+/* Grupo C (Luiz, 17/12/2026): os dois jeitos de contar lado a lado, do mesmo tamanho. */
+.at-obras__jeitos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: min(640px, 100%); margin: 8px 0 4px; }
+.at-obras__jeito { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 16px; border-radius: 20px; border: 1px solid var(--card-b); background: var(--card); text-align: center; }
+.at-obras__jeito > b { font-size: 20px; letter-spacing: -0.01em; }
+.at-obras__jeito > span { color: var(--mute); font-size: 14px; }
+.at-obras__escrever { width: 128px; height: 128px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: transparent; color: var(--lime); border: 2px solid var(--lime); margin: 8px 0; }
+.at-obras__escrever:hover { background: color-mix(in srgb, var(--lime) 12%, transparent); }
+@media (max-width: 700px) { .at-obras__jeitos { grid-template-columns: 1fr; } .at-obras__escrever { width: 112px; height: 112px; } }

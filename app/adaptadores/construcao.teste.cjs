@@ -1084,3 +1084,41 @@ test('pedidoRepetido: pedidos diferentes que só começam igual não são juntad
   const a = { texto: 'Pediu a você: A mudança está pronta, mas ainda não está no ar. Falta escolher a cor do botão de entrar.', em: t0 }
   assert.equal(pedidoRepetido(a, 'Pediu a você: A mudança está pronta, mas ainda não está no ar. Falta mandar a planilha de preços da SETOP.', t0 + 60_000), false)
 })
+
+// Carta Viva (Luiz, 18/12/2026): o fim do turno trazia "Precisa de você: mande os números reais…" e terminava com "O Atlas segue
+// com o próximo milestone". O pedido é para depois (não trava nada): a obra segue e o pedido fica anotado no diário.
+test('pedido que não trava nada ("O Atlas segue com o próximo milestone") não para a obra: fica anotado e o turno conta como concluído', async () => {
+  let t = Date.UTC(2026, 11, 17, 19, 27)
+  const { raiz, c, chamadas, terminar } = montar({ agora: () => new Date(t) })
+  await c.iniciar('obra', 'Carta Viva', 'automatico', ETAPAS)
+  chamadas[0].o.onLinha(JSON.stringify({ type: 'result', is_error: false, result: 'O Milestone 3 está pronto.\nPrecisa de você:** deixei fora do site os números "+480 eventos" e o telefone do rodapé. Mande os seus para eles entrarem.\nO avanço está registrado no plano. O Atlas segue com o próximo milestone.' }))
+  t += 12 * 60_000
+  terminar({ codigo: 0, parado: false })
+  await new Promise((r) => setTimeout(r, 30))
+  const l = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), 'utf8'))
+  assert.equal(l.motivo, 'concluiu')
+  assert.match(l.paraDepois, /Mande os seus para eles entrarem/)
+})
+
+test('pedido que trava (ligar o GitHub) continua parando, mesmo com a frase de seguir', async () => {
+  let t = Date.UTC(2026, 11, 17, 19, 27)
+  const { raiz, c, chamadas, terminar } = montar({ agora: () => new Date(t) })
+  await c.iniciar('obra', 'Carta Viva', 'automatico', ETAPAS)
+  chamadas[0].o.onLinha(JSON.stringify({ type: 'result', is_error: false, result: 'USUÁRIO: ligue o GitHub no Atlas. O Atlas segue com o próximo milestone depois disso.' }))
+  t += 12 * 60_000
+  terminar({ codigo: 0, parado: false })
+  await new Promise((r) => setTimeout(r, 30))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), 'utf8')).motivo, 'precisa-voce')
+})
+
+// ZOE CLINIC (Luiz, 18/12/2026 05h): o computador já tinha a vez, mas não conseguiu trazer o que a nuvem fez (main atrasada).
+// Não é "a nuvem está terminando": é main-atrasada (a tela diz o que fazer).
+test('vez da obra: com a vez mas trazendo do GitHub sem conseguir, avisa main-atrasada (não obra-na-nuvem)', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez4-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez4-h-'))
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  const vez = { podeLigar: () => false, situacao: () => ({ pega: false, trazendo: true, motivo: 'main-atrasada' }), pedir: async () => ({ pega: false, trazendo: true }), soltar: async () => {} }
+  const c = criarConstrucao({ raiz, home, dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez4-d-')), modos: criarModo({ raiz }), claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }), iniciarFluxo: () => ({ parar: () => {}, fim: new Promise(() => {}) }), vez })
+  fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('B', ETAPAS))
+  assert.throws(() => c.linha.religar('obra'), /main-atrasada/)
+  assert.ok(fs.existsSync(path.join(raiz, 'obra', '.atlas', 'esperando-vez.json')), 'o vigia continua tentando sozinho')
+})

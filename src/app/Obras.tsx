@@ -157,13 +157,25 @@ export function Obras({ obras, nome = 'Zé', onComecar, onTrazer, onTrazerSistem
       <section className="at-obras__falar" aria-label="Conte a sua ideia">
         <span className="at-obras__rotulo">NOVA OBRA</span>
         <h1>O que você quer construir, {nome}?</h1>
-        <button type="button" className="at-obras__mic at-obras__mic--pulsa" aria-label="Começar a falar" onClick={() => onComecar('falar')}>
-          <Icone nome="microfone" tamanho={48} />
-        </button>
-        <b className="at-obras__chamada">Toque no microfone e conte a sua ideia</b>
-        <p className="at-obras__sub"><b className="at-obras__lima">O roteiro <span className="at-obras__so-largo">aqui do lado esquerdo</span><span className="at-obras__so-estreito">aqui embaixo</span></b> mostra o que contar. Leia antes, pense no que vai falar e tente responder todas as perguntas. Quando estiver pronto, toque no microfone.</p>
-        <p className="at-obras__sub at-obras__sub--fina">Pode falar o tempo que quiser, na ordem que quiser. O Atlas desenha as telas com você e nada é construído antes de você aprovar.</p>
-        <button type="button" className="at-obras__sublink" onClick={() => onComecar('escrever')}>Prefiro escrever</button>
+        {/* Luiz (17/12/2026, grupo C): falar e escrever lado a lado, do mesmo tamanho. Escrever deixa de ser um link escondido. */}
+        <div className="at-obras__jeitos">
+          <div className="at-obras__jeito" role="group" aria-label="Conte falando">
+            <b>Conte falando</b>
+            <button type="button" className="at-obras__mic at-obras__mic--pulsa" aria-label="Começar a falar" onClick={() => onComecar('falar')}>
+              <Icone nome="microfone" tamanho={48} />
+            </button>
+            <span>Toque no microfone e conte a sua ideia</span>
+          </div>
+          <div className="at-obras__jeito" role="group" aria-label="Conte escrevendo">
+            <b>Conte escrevendo</b>
+            <button type="button" className="at-obras__escrever" aria-label="Começar a escrever" onClick={() => onComecar('escrever')}>
+              <Icone nome="lapis" tamanho={40} />
+            </button>
+            <span>Escreva ou cole um texto pronto</span>
+          </div>
+        </div>
+        <p className="at-obras__sub"><b className="at-obras__lima">O roteiro <span className="at-obras__so-largo">aqui do lado esquerdo</span><span className="at-obras__so-estreito">aqui embaixo</span></b> mostra o que contar. Leia antes, pense no que vai contar e tente responder todas as perguntas. Pode misturar os dois jeitos.</p>
+        <p className="at-obras__sub at-obras__sub--fina">Pode contar o tempo que quiser, na ordem que quiser. O Atlas desenha as telas com você e nada é construído antes de você aprovar.</p>
         <nav className="at-obras__rodape" aria-label="Outros caminhos">
           <button type="button" className="at-obras__sublink" onClick={() => setParte('tenho')}>Já tem algo pronto? <b>Trazer protótipo, sistema ou planilha</b></button>
           <button type="button" className="at-obras__sublink" onClick={() => setParte('como')}>Como funciona? (1 minuto)</button>

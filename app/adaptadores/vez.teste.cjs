@@ -167,3 +167,11 @@ test('TALKIN (15/12/2026): a main daqui ficou para trás da nuvem e não deu par
   estado.puxar = async () => ({ ok: false, andou: false, motivo: 'outro-ramo', atrasada: false })
   assert.equal((await v.pedir('agenda')).pega, true)
 })
+
+test('situacao: devolve o que a última conversa com o servidor disse (a tela sabe se está trazendo do GitHub)', async () => {
+  const estado = { trazer: async () => ({ ok: true }), guardar: async () => {}, puxar: async () => ({ ok: false, andou: false, motivo: 'separou', atrasada: true }) }
+  const v = criarVez(base({ buscar: servidorFalso({ pegar: { pega: true, com: 'computador', devolver: false } }).buscar, estado, dirDe: (p) => `/obras/${p}` }))
+  assert.equal(v.situacao('agenda'), null)
+  await v.pedir('agenda')
+  assert.deepEqual({ trazendo: v.situacao('agenda').trazendo, motivo: v.situacao('agenda').motivo }, { trazendo: true, motivo: 'main-atrasada' })
+})

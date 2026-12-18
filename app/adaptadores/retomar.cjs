@@ -28,7 +28,7 @@ function nomeDoPlan(texto, pasta) {
 const mtime = (caminho) => { try { return fs.statSync(caminho).mtimeMs } catch { return 0 } }
 
 /** `deps`: { raiz, painel (real), cota? (PonteCota), construcao (para saber se a linha roda agora) } */
-function criarRetomar({ raiz, painel, cota, construcao, fila = null }) {
+function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuvem = null }) {
   return {
     /** Todas as obras paradas (M37: "Continuar todas" no F12), a mais recente primeiro. */
     async paradas() {
@@ -45,12 +45,26 @@ function criarRetomar({ raiz, painel, cota, construcao, fila = null }) {
           if (!p.milestones.length || !(p.pct < 100)) continue
           const quando = Math.max(mtime(caminhoSeguro(raiz, pasta, '.atlas', 'linha.json')), mtime(caminhoSeguro(raiz, pasta, 'PLAN.md')))
           const prox = p.milestones.find((m) => m.n === p.proximo)
+          // ZOE CLINIC (18/12/2026): com a nuvem do GitHub ligada, ela pode ter andado com o computador desligado. O PLAN da main
+          // do GitHub (já buscada pelo vigia) diz até onde: a tela mostra isso em vez do 0% daqui. Sem nada a mais: nada muda.
+          let nuvem
+          if (typeof planoDaNuvem === 'function' && fs.existsSync(caminhoSeguro(raiz, pasta, '.atlas', 'nuvem.json'))) {
+            try {
+              const t = await planoDaNuvem(pasta)
+              const pn = typeof t === 'string' && t.length < 2_000_000 ? lerPlanoDoTexto(t) : null
+              if (pn && pn.pct > p.pct) {
+                const feito = [...pn.milestones].reverse().find((m) => m.status === 'concluido')
+                nuvem = { pct: Math.round(pn.pct), etapa: feito ? { n: feito.n, nome: comoDado(feito.titulo, 80).join(' ').slice(0, 60) || 'Etapa' } : null }
+              }
+            } catch { /* sem a main do GitHub: mostra o daqui */ }
+          }
           achadas.push({
             quando,
             obra: {
               nome: nomeDoPlan(texto, pasta), pasta, pct: Math.round(p.pct),
               etapa: prox ? { n: prox.n, nome: comoDado(prox.titulo, 80).join(' ').slice(0, 60) || 'Etapa' } : null,
               paradaEm: quando ? new Date(quando).toISOString() : null,
+              ...(nuvem ? { nuvem } : {}),
             },
           })
         } catch { /* pasta estranha: ignora */ }

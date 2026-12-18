@@ -153,6 +153,9 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
       return { ok: true, andou: (await aqui()) !== antes }
     },
 
+    /** O PLAN.md da main do GitHub que o computador já buscou (sem buscar de novo). null se não houver. */
+    async planoRemoto(dir) { return tenta(dir, ['show', 'refs/remotes/origin/main:PLAN.md']) },
+
     async trazer(dir) {
       const ref = await buscar(dir)
       if (!ref || ref === lerMarca(dir)) return { ok: true, trouxe: 0 }

@@ -464,6 +464,10 @@ function opcoesDaFala(fala) {
   return RE_PERGUNTA.test(t) ? OPCOES_PADRAO.map((o) => ({ ...o })) : []
 }
 
+// Carta Viva (Luiz, 18/12/2026): "Precisa de você: mande os números reais…" seguido de "O Atlas segue com o próximo milestone" é
+// um pedido para depois, não uma trava. Só vale sem USUÁRIO:, sem ligar contas, sem pergunta, sem opções e sem OK de publicar.
+const RE_SEGUE = /\bO Atlas segue (?:com|para) o pr[oó]ximo|\bsig[oa] (?:com|para) o pr[oó]ximo milestone|\bsegu(?:e|imos|indo) (?:com|para) o pr[oó]ximo milestone/i
+const RE_TRAVA_DE_VERDADE = /USU[AÁ]RIO\s*:|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|depois disso|antes de seguir|n[aã]o (?:d[aá]|consigo) (?:para )?seguir/i
 const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i
 
 function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, aoFim = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null , idioma = () => 'pt', contatoDoDono = () => null, vez = null }) {
@@ -525,7 +529,10 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       try { Promise.resolve(vez.pedir(pasta)).catch(() => {}) } catch { /* segue */ }
       // Luiz, 11/12/2026: o pedido de continuar não se perde. A obra fica marcada e o vigia religa quando a nuvem entregar.
       try { const arq = caminhoSeguro(raiz, pasta, '.atlas', 'esperando-vez.json'); fs.mkdirSync(path.dirname(arq), { recursive: true }); gravarAtomico(arq, JSON.stringify({ desde: agora().toISOString() }) + '\n') } catch { /* sem marca: o vigia tenta pelo caminho normal */ }
-      throw new Error('obra-na-nuvem')
+      // ZOE CLINIC (18/12/2026): com a vez, mas sem conseguir trazer o que a nuvem fez: não é "a nuvem está terminando".
+      let sit = null
+      try { sit = typeof vez.situacao === 'function' ? vez.situacao(pasta) : null } catch { sit = null }
+      throw new Error(sit && sit.trazendo ? 'main-atrasada' : 'obra-na-nuvem')
     }
     try { fs.unlinkSync(caminhoSeguro(raiz, pasta, '.atlas', 'esperando-vez.json')) } catch { /* não havia */ }
     garantirSemConfigDeProjeto(cwd, { permitirGit: !nova }) // config de projeto suspeita: não roda (obra nova: .git de fora também não)
@@ -623,16 +630,19 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       // passagem na explicação não esconde as opções do cliente).
       const linhasOpcao = reg.fala ? reg.fala.split(/\r?\n/).filter((x) => /^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)) : []
       const travaDoAtlas = linhasOpcao.length ? RE_TRAVA_DO_ATLAS.test(linhasOpcao.join('\n')) : RE_TRAVA_DO_ATLAS.test(reg.fala || '')
+      let soParaDepois = false
       if ((motivo === 'sem-avanco' || motivo === 'concluiu') && reg.fala && (RE_PEDE_PESSOA.test(reg.fala) || RE_PERGUNTA.test(reg.fala) || RE_OK_PUBLICAR.test(reg.fala) || RE_NADA_A_FAZER.test(reg.fala) || linhasOpcao.length > 0) && !travaDoAtlas) {
         let pctAgora = 0
         try { const t = lerTexto(path.join(cwd, 'PLAN.md')); if (t !== null) pctAgora = lerPlanoDoTexto(t).pct } catch { pctAgora = 0 }
-        if (pctAgora < 100) motivo = 'precisa-voce'
+        soParaDepois = motivo === 'concluiu' && RE_SEGUE.test(reg.fala) && !RE_TRAVA_DE_VERDADE.test(reg.fala) && !RE_PERGUNTA.test(reg.fala) && !RE_OK_PUBLICAR.test(reg.fala) && !RE_NADA_A_FAZER.test(reg.fala) && !linhasOpcao.length
+        if (soParaDepois) anotar(pasta, 'pedido', `Para quando puder (a obra seguiu): ${String(reg.fala).replace(/\s+/g, ' ').slice(0, 900)}`)
+        else if (pctAgora < 100) motivo = 'precisa-voce'
       }
       const ultimas = reg.recentes.slice(-6).map((x) => String(x).slice(0, 200))
       anotarFim(pasta, motivo, { voltaEm, fala: reg.fala })
       if (reg.consumo) registrarConsumo(cwd, { inicio: reg.desde, fim: agora().toISOString(), motivo, ...reg.consumo })
       if (motivo === 'concluiu') { try { const t = lerTexto(path.join(cwd, 'PLAN.md')); if (t !== null && lerPlanoDoTexto(t).pct >= 100) aoAviso('pronta', pasta) } catch { /* aviso é extra */ } }
-      gravarLinha(pasta, { estado: 'parou', motivo, codigo, desde: reg.desde, fimEm: agora().toISOString(), ...(reg.consumo ? { consumo: reg.consumo } : {}), ...(motivo === 'cota' && voltaEm ? { voltaEm } : {}), ...(motivo === 'sem-avanco' || motivo === 'erro' || motivo === 'precisa-voce' ? { ultimas, ...(reg.fala ? { fala: reg.fala } : {}) } : {}), ...(motivo === 'precisa-voce' && opcoesDaFala(reg.fala).length ? { opcoes: opcoesDaFala(reg.fala) } : {}) })
+      gravarLinha(pasta, { estado: 'parou', motivo, codigo, desde: reg.desde, fimEm: agora().toISOString(), ...(reg.consumo ? { consumo: reg.consumo } : {}), ...(motivo === 'cota' && voltaEm ? { voltaEm } : {}), ...(motivo === 'sem-avanco' || motivo === 'erro' || motivo === 'precisa-voce' ? { ultimas, ...(reg.fala ? { fala: reg.fala } : {}) } : {}), ...(motivo === 'precisa-voce' && opcoesDaFala(reg.fala).length ? { opcoes: opcoesDaFala(reg.fala) } : {}), ...(soParaDepois ? { paraDepois: String(reg.fala).slice(0, 2000) } : {}) })
       // 02/12/2026 (performance): avisa na hora que o turno acabou; o main chama o vigia em seguida (não espera a volta de 1 min).
       try { aoFim(pasta, motivo) } catch { /* aviso é extra */ }
       // Registro do APP (fora da obra) que permite a retomada automática: só em fim por cota de uma linha que o app iniciou, com a obra

@@ -17,7 +17,7 @@ test('ideia → estilo → nome: cada Voltar volta uma etapa só, e voltar à id
   const obras = criarObrasFixture('Zé')
   render(<TemaProvider><AppDesktop ponte={criarPonteFixture(['--tela=F05'], cofre)} obras={obras} claude={criarClaudeFixture({ conectado: true, conta: 'ze@x.com', plano: 'pro' })} /></TemaProvider>)
   // Luiz (12/12/2026): a obra nova é a pergunta com o microfone grande e o roteiro ao lado; "Prefiro escrever" já abre a ideia no texto.
-  await user.click(await screen.findByRole('button', { name: 'Prefiro escrever' }))
+  await user.click(await screen.findByRole('button', { name: 'Começar a escrever' }))
   expect(await screen.findByRole('heading', { name: 'Conte a sua ideia para o Atlas' })).toBeInTheDocument()
   await user.type(screen.getByRole('textbox', { name: 'O que você contou' }), RELATO)
   await user.click(screen.getByRole('button', { name: 'Pronto, terminei →' }))

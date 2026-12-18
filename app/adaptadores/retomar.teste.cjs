@@ -78,3 +78,22 @@ test('paradas: todas as obras paradas, a mais recente primeiro (obraEmAndamento 
   assert.deepEqual(l.map((o) => o.pasta), ['nova', 'velha'])
   assert.equal((await retomar.obraEmAndamento()).pasta, 'nova')
 })
+
+// ZOE CLINIC (Luiz, 18/12/2026): a nuvem fez do M1 ao M8 com o computador desligado, e a tela mostrava 0%.
+test('obra com a nuvem: mostra o avanço que a nuvem fez (PLAN da main do GitHub) e até onde ela chegou', async () => {
+  const { raiz, construcao, painel } = montar()
+  fs.mkdirSync(path.join(raiz, 'zoe'))
+  await construcao.iniciar('zoe', 'ZOE CLINIC', 'automatico', ETAPAS)
+  construcao.encerrar(); await new Promise((r) => setImmediate(r))
+  fs.writeFileSync(path.join(raiz, 'zoe', '.atlas', 'nuvem.json'), JSON.stringify({ repo: 'a/zoe' }))
+  const local = fs.readFileSync(path.join(raiz, 'zoe', 'PLAN.md'), 'utf8')
+  const [antesM2, depois] = local.split(/(?=^## Milestone 2\b)/m)
+  const daNuvem = antesM2.replace(/- \[ \]/g, '- [x]') + (depois ?? '')
+  const r = criarRetomar({ raiz, painel, construcao, planoDaNuvem: async (p) => (p === 'zoe' ? daNuvem : null) })
+  const o = await r.obraEmAndamento()
+  assert.equal(o.pct, 0)
+  assert.ok(o.nuvem && o.nuvem.pct > 0)
+  assert.deepEqual(o.nuvem.etapa, { n: 1, nome: 'Base' })
+  const sem = await criarRetomar({ raiz, painel, construcao, planoDaNuvem: async () => local }).obraEmAndamento()
+  assert.equal(sem.nuvem, undefined, 'nuvem sem avanço a mais: nada muda')
+})
