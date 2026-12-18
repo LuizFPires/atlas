@@ -204,16 +204,22 @@ const AVISO_TELA = (nonce: string, ids: string[], abre: string) =>
   `e.preventDefault();e.stopPropagation();if(!el)return;var tx=(el.innerText||el.textContent||'').trim().replace(/\\s+/g,' ').slice(0,200);` +
   `parent.postMessage({tipo:'atlas:toque',texto:tx},'*')},true);d()})()</script>`
 
-export function montarNavegavel(telas: TelaDesenhada[], inicial: string, o: { realce?: boolean; avisar?: string } = {}): string | null {
+/** Grupo D2 (Luiz, 17/12/2026): o celular mostra só as telas de celular (as de computador ficam no notebook). Sem nenhuma, todas. */
+export function telasDoCelular(telas: TelaDesenhada[]): TelaDesenhada[] {
+  const cel = telas.filter((t) => aparelhoDaTela(t) === 'celular')
+  return cel.length ? cel : telas
+}
+
+export function montarNavegavel(telas: TelaDesenhada[], inicial: string, o: { realce?: boolean; avisar?: string; celular?: boolean } = {}): string | null {
   if (o.avisar !== undefined && !/^[A-Za-z0-9]{16,64}$/.test(o.avisar)) throw new Error('nonce-invalido')
   const total = telas.reduce((n, t) => n + t.html.length, 0)
   if (total > MAX_NAVEGAVEL || telas.length === 0) return null
   const ids = telas.map((t) => t.id).filter((id) => /^[a-z0-9][a-z0-9-]*$/.test(id))
   const abre = ids.includes(inicial) ? inicial : ids[0]
-  const estilo = `<style>html,body{margin:0;padding:0}section{display:none;min-height:100vh}section:target{display:block}body:not(:has(section:target)) #tela-${abre}{display:block}</style>`
+  const estilo = `<style>html,body{margin:0;padding:0${o.celular ? ';overflow-x:hidden;max-width:100%' : ''}}section{display:none;min-height:100vh}section:target{display:block}body:not(:has(section:target)) #tela-${abre}{display:block}</style>`
   const secoes = telas
     .filter((t) => ids.includes(t.id))
-    .map((t) => `<section id="tela-${t.id}"><template shadowrootmode="open"><style>:host{display:block}.atlas-corpo{min-height:100vh}</style>${o.realce ? REALCE : ''}${soLinksInternos(paraSombra(t.html), new Set(ids))}</template></section>`)
+    .map((t) => `<section id="tela-${t.id}"><template shadowrootmode="open"><style>:host{display:block${o.celular ? ';overflow-x:hidden;max-width:100vw' : ''}}.atlas-corpo{min-height:100vh}</style>${o.realce ? REALCE : ''}${soLinksInternos(paraSombra(t.html), new Set(ids))}</template></section>`)
     .join('') + TELA_FALTA(abre)
   const csp = o.avisar ? `${CSP}; script-src 'nonce-${o.avisar}'` : CSP
   const aviso = o.avisar ? AVISO_TELA(o.avisar, ids, abre) : ''

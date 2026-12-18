@@ -107,9 +107,10 @@ test('do celular: ideia, visual, telas surgindo, ajuste, nome e deixar o Atlas c
   // O notebook de mentira desenha em milésimos: com a máquina carregada a tela "desenhando" já passou (falhou 2x no GitHub, 14/12/2026).
   await waitFor(() => expect(screen.queryByRole('heading', { name: /desenhando as telas/ }) ?? screen.queryByTitle(/Protótipo/)).toBeTruthy())
   expect(await screen.findByTitle(/Protótipo/, {}, { timeout: 3000 })).toBeInTheDocument()
-  // Ajuste falado (aqui, escrito na barra de baixo).
-  await userEvent.type(screen.getByLabelText('Peça um ajuste'), 'deixa o botão de marcar maior')
-  await userEvent.click(screen.getByRole('button', { name: 'Mandar o ajuste' }))
+  // Ajuste (grupo D2): o botão flutuante "Pedir mudança" abre a gaveta; escrito aqui (no app de verdade, falado também).
+  await userEvent.click(screen.getByRole('button', { name: 'Pedir mudança' }))
+  await userEvent.type(screen.getByRole('textbox', { name: 'O que você quer mudar?' }), 'deixa o botão de marcar maior')
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar pedido' }))
   expect(api.pedidos[1]).toMatchObject({ tipo: 'ajuste', dados: { texto: 'deixa o botão de marcar maior' } })
   // Aprovar as telas: o notebook pensa em 3 nomes.
   await userEvent.click(await screen.findByRole('button', { name: 'Aprovar' }, { timeout: 3000 }))
@@ -1257,7 +1258,7 @@ test('se as telas não abrirem, a tela cheia diz isso com calma e deixa fechar',
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('na etapa das telas, "Tela cheia" abre o mesmo protótipo ocupando o telefone inteiro', async () => {
+test('na etapa das telas, o protótipo já ocupa o telefone inteiro, sem borda, com o botão flutuante de pedir mudança', async () => {
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
@@ -1266,9 +1267,35 @@ test('na etapa das telas, "Tela cheia" abre o mesmo protótipo ocupando o telefo
   await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
   await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
   await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Tela cheia' }, { timeout: 4000 }))
-  const cheio = await screen.findByRole('dialog')
-  expect(within(cheio).getByTitle(/^Protótipo/)).toHaveAttribute('sandbox', '')
+  const quadro = await screen.findByTitle(/^Protótipo/, {}, { timeout: 4000 })
+  expect(quadro).toHaveAttribute('sandbox', '')
+  expect(quadro).toHaveClass('cel-protocheio__quadro')
+  expect(screen.queryByRole('button', { name: 'Tela cheia' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Pedir mudança' })).toHaveClass('cel-protocheio__pedir')
+  expect(screen.queryByLabelText('Peça um ajuste')).toBeNull()
+})
+
+test('pedir mudança no celular: campo vazio sem texto de exemplo; o pedido aparece em Seus pedidos e a gaveta fecha', async () => {
+  const api = criarApiCelularFixture()
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
+  await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await userEvent.click(screen.getByRole('button', { name: /O Atlas sugere 3 estilos/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Mandar o notebook desenhar/ }))
+  await screen.findByTitle(/^Protótipo/, {}, { timeout: 4000 })
+  await userEvent.click(screen.getByRole('button', { name: 'Pedir mudança' }))
+  const gaveta = screen.getByRole('dialog', { name: 'Pedir mudança' })
+  const campo = within(gaveta).getByRole('textbox', { name: 'O que você quer mudar?' })
+  expect(campo).not.toHaveAttribute('placeholder')
+  expect(within(gaveta).getByRole('button', { name: 'Enviar pedido' })).toBeDisabled()
+  await userEvent.type(campo, 'Total do dia em cima')
+  await userEvent.click(within(gaveta).getByRole('button', { name: 'Enviar pedido' }))
+  expect(screen.queryByRole('dialog', { name: 'Pedir mudança' })).toBeNull()
+  expect(api.pedidos.at(-1)).toMatchObject({ tipo: 'ajuste', dados: { texto: 'Total do dia em cima' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Pedir mudança' }))
+  expect(within(screen.getByRole('region', { name: 'Seus pedidos' })).getByText('Total do dia em cima')).toBeInTheDocument()
 })
 
 // Luiz (17/12/2026, teste da ZOE CLINIC): no celular também, falar e escrever com o mesmo peso, lado a lado.
