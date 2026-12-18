@@ -198,3 +198,13 @@ describe('o que o seu sistema tem', () => {
     expect(screen.queryByRole('region', { name: 'O que o seu sistema tem' })).not.toBeInTheDocument()
   })
 })
+
+// Luiz, 18/12/2026 19h39 ("é só informativo?"): com a obra a 100% e ainda fora do ar, o lado esquerdo vira AÇÃO.
+test('obra pronta e fora do ar: "A obra está pronta" com o botão Colocar no ar', async () => {
+  const colocar = vi.fn()
+  montar(ponte({ estado: async () => ({ ...structuredClone(noArBase), fase: 'parado', endereco: null }) }), { lerPct: async () => 100, onColocarNoAr: colocar })
+  const lado = await screen.findByRole('region', { name: 'A obra está pronta' })
+  expect(within(lado).queryByText('Quando a obra ficar pronta')).toBeNull()
+  await userEvent.click(within(lado).getByRole('button', { name: 'Colocar no ar →' }))
+  expect(colocar).toHaveBeenCalled()
+})
