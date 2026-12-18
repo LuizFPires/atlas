@@ -48,7 +48,7 @@ const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', '
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
   'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
-export type FaseProjeto = 'na_fila' | 'perguntas' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
+export type FaseProjeto = 'na_fila' | 'perguntas' | 'visual_no_computador' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
 
 export interface PedidoRemoto { id: string; tipo: TipoPedido; obra_id: string; dados: Record<string, unknown>; criado_em: string }
 export interface ProjetoRemoto {
@@ -189,7 +189,7 @@ export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
 
 
 /** O que o notebook lembra de cada obra que nasceu no celular (obra_id do servidor → pasta daqui). */
-export interface ObraLigada { pasta: string; nome: string; nomes?: NomeProposto[]; /** Esperando as decisões do dono (14/12/2026): o pedido da obra nova, para seguir depois. */ pendente?: Record<string, unknown>; /** Começou no computador (o celular a vê pelo nome da pasta). */ doNotebook?: boolean }
+export interface ObraLigada { pasta: string; nome: string; nomes?: NomeProposto[]; /** Esperando as decisões do dono (14/12/2026): o pedido da obra nova, para seguir depois. */ pendente?: Record<string, unknown>; /** Começou no computador (o celular a vê pelo nome da pasta). */ doNotebook?: boolean; /** Luiz (18/12/2026): nasceu no celular e espera o visual ser escolhido no computador. */ visualNoComputador?: boolean }
 export interface MemoriaRemoto {
   ler(): Record<string, ObraLigada>
   gravar(m: Record<string, ObraLigada>): void
@@ -370,7 +370,37 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         return canal.projeto(ped.obra_id, vazio(o.nome, 'perguntas', { perguntas: conf.faltam }))
       }
     }
+    if (modoDoVisual(ped.dados) === 'computador') return esperarVisualNoComputador(ped.obra_id, o, relato)
     return desenharObraNova(ped.obra_id, o, ped.dados, relato)
+  }
+
+  const modoDoVisual = (dados: Record<string, unknown>) => String(((dados.visual ?? {}) as { modo?: unknown }).modo ?? '')
+  /** Luiz (18/12/2026 06h16): pelo celular, o visual se escolhe no computador (os 10 jeitos). A ideia fica guardada na pasta (o mapa
+   *  começa em segundo plano, como no computador), nada é desenhado e o celular vê "no computador". */
+  async function esperarVisualNoComputador(obraId: string, o: ObraLigada, relato: string) {
+    void p.prototipo.mapear?.(o.pasta, o.nome, relato).catch(() => {})
+    lembrar(obraId, { ...o, visualNoComputador: true })
+    return canal.projeto(obraId, vazio(o.nome, 'visual_no_computador'))
+  }
+  /** O visual foi escolhido no computador: o celular acompanha o desenho e, com o protótipo pronto, recebe as telas. */
+  const visualVisto = new Map<string, FaseProjeto>()
+  async function visualNoComputadorAndou() {
+    if (!p.obras.situacao) return
+    for (const [id, o] of Object.entries(memoria.ler())) {
+      if (!o.visualNoComputador) continue
+      const s = await p.obras.situacao(o.pasta).catch(() => null)
+      if (!s) continue
+      if (s.prototipo) {
+        const semEspera: ObraLigada = { ...o }
+        delete semEspera.visualNoComputador
+        lembrar(id, semEspera)
+        visualVisto.delete(id)
+        await publicarTelas(id, semEspera, s.marca ? 'pronto_para_construir' : 'telas_prontas').catch(() => {})
+      } else if (s.estilo && visualVisto.get(id) !== 'desenhando') {
+        visualVisto.set(id, 'desenhando')
+        await canal.projeto(id, vazio(o.nome, 'desenhando', { progresso: { feitas: 0, total: 0, atual: 'Desenhando as telas no visual que você escolheu', telas: [] } })).catch(() => {})
+      }
+    }
   }
 
   /** As decisões do dono chegaram do celular: entram no relato e a obra nova segue para o desenho. */
@@ -384,6 +414,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const semPendente: ObraLigada = { ...o }
     delete semPendente.pendente
     lembrar(ped.obra_id, semPendente)
+    if (modoDoVisual(dados) === 'computador') return esperarVisualNoComputador(ped.obra_id, semPendente, relato)
     return desenharObraNova(ped.obra_id, semPendente, dados, relato)
   }
 
@@ -1218,6 +1249,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       }
       if (!rodando && fila.length) rodando = trabalhar().finally(() => { rodando = null })
       await vigiarLogin().catch(() => {})
+      await visualNoComputadorAndou().catch(() => {})
     },
     /** Espera a fila esvaziar (testes e desligamento). */
     async ocioso() { while (rodando) await rodando },

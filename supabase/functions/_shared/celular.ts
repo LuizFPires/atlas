@@ -11,7 +11,7 @@ import { motivoDaLicenca, verificar } from './verificar.ts'
 
 export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO)[number]
-export const FASES = ['na_fila', 'perguntas', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro'] as const
+export const FASES = ['na_fila', 'perguntas', 'visual_no_computador', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro'] as const
 export type FaseProjeto = (typeof FASES)[number]
 export type EstadoPedido = 'pendente' | 'entregue' | 'feito' | 'erro'
 

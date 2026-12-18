@@ -15,12 +15,13 @@ import { CartaoNuvem, JeitoNaConta, rotuloDoLugar, type AcaoNuvem } from './Nuve
 import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
 import type { Idioma } from '../i18n/idioma'
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Icone, type NomeIcone } from '../ui/Icone'
+import { Icone } from '../ui/Icone'
 import { useVoz } from '../ui/voz'
 import { Monograma } from '../marca/Marca'
 import canteiro from '../assets/canteiro-3d.jpg'
 import type { ObraStatus } from '../web/obras-status'
-import type { ApiCelular, AtividadeObra, EstadoCelular, LugarDaObra, PedidoResumo, Projeto, TipoPedido, Visual } from './api'
+import type { ApiCelular, AtividadeObra, EstadoCelular, LugarDaObra, PedidoResumo, Projeto, TipoPedido } from './api'
+import { apagarRascunho, guardarRascunho, lerRascunho, type Rascunho } from './rascunho'
 import { textoAvanco } from '../app/avanco'
 import { ambienteDoNavegador, desligarAvisos, ligarAvisos, situacaoDosAvisos, type SituacaoAvisos } from './avisos'
 import { semFaceId, type FaceId } from './faceid'
@@ -41,7 +42,7 @@ import { Alca } from './Alca'
 const PerfilRepresentante = lazy(() => import('../web/PaineisNoApp').then((m) => ({ default: m.PerfilRepresentante })))
 const PerfilAdmin = lazy(() => import('../web/PaineisNoApp').then((m) => ({ default: m.PerfilAdmin })))
 
-type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos' | 'plano'
+type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'rascunho' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos' | 'plano'
 type Aba = 'andamento' | 'concluidas' | 'paradas' | 'excluidas'
 
 const protegido = (d: string) => d.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'')
@@ -125,10 +126,10 @@ function selo(o: ObraStatus): { texto: string; classe: string } {
   return { texto: 'Construindo', classe: '' }
 }
 const SELO_FASE: Record<Projeto['fase'], string> = {
-  na_fila: 'Na fila', perguntas: 'Sua vez', desenhando: 'Desenhando', telas_prontas: 'Sua vez', ajustando: 'Ajustando', pensando_nomes: 'Pensando', nomes_prontos: 'Sua vez', pronto_para_construir: 'Sua vez', construindo: 'Construindo', erro: 'Deu erro',
+  na_fila: 'No computador', perguntas: 'Sua vez', visual_no_computador: 'No computador', desenhando: 'Desenhando', telas_prontas: 'Sua vez', ajustando: 'Ajustando', pensando_nomes: 'Pensando', nomes_prontos: 'Sua vez', pronto_para_construir: 'Sua vez', construindo: 'Construindo', erro: 'Deu erro',
 }
 const ETAPA_FASE: Record<Projeto['fase'], string> = {
-  na_fila: 'Projeto · esperando o notebook', perguntas: 'Projeto · faltou decidir', desenhando: 'Projeto · desenhando as telas', telas_prontas: 'Projeto · as telas estão prontas', ajustando: 'Projeto · ajustando as telas',
+  na_fila: 'Projeto · escolher o visual no computador', perguntas: 'Projeto · faltou decidir', visual_no_computador: 'Projeto · escolher o visual no computador', desenhando: 'Projeto · desenhando as telas', telas_prontas: 'Projeto · as telas estão prontas', ajustando: 'Projeto · ajustando as telas',
   pensando_nomes: 'Projeto · pensando nos nomes', nomes_prontos: 'Projeto · escolha o nome', pronto_para_construir: 'Projeto · pronto para construir', construindo: 'Obra começando', erro: 'Projeto · algo deu errado',
 }
 
@@ -196,8 +197,8 @@ function textoContasFaltando(f: (keyof typeof NOME_CONTA)[]): string {
   return f.length === 1 ? `Falta ligar ${NOME_CONTA[f[0]]} neste notebook. Dá para ligar daqui.` : `Falta ligar ${f.length} contas. Dá para ligar daqui.`
 }
 
-function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook, contasAbertas, onContas }: {
-  perfilTopo?: ReactNode; api?: ApiCelular; onProntos?: () => void; contasAbertas?: boolean; onContas?: (aberta: boolean) => void; estado: EstadoCelular | null; obras: ObraStatus[]; nome: string; onNova: () => void; onAbrirObra: (id: string) => void; onAbrirProjeto: (id: string) => void; onNotebook: () => void; menu: ReactNode
+function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook, contasAbertas, onContas, rascunho, onRascunho }: {
+  rascunho?: Rascunho | null; onRascunho?: () => void; perfilTopo?: ReactNode; api?: ApiCelular; onProntos?: () => void; contasAbertas?: boolean; onContas?: (aberta: boolean) => void; estado: EstadoCelular | null; obras: ObraStatus[]; nome: string; onNova: () => void; onAbrirObra: (id: string) => void; onAbrirProjeto: (id: string) => void; onNotebook: () => void; menu: ReactNode
   /** Pedido que vale para o notebook todo (ligar uma conta). */
   pedirNotebook?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 }) {
@@ -254,6 +255,16 @@ function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra
           <span><b>Começar uma obra nova</b><span>Conte a ideia falando. O notebook desenha as telas.</span></span>
         </button>
         {onProntos && <button type="button" className="cel-link cel-link--centro" onClick={onProntos}>Ou comece de um app pronto</button>}
+        {rascunho && onRascunho && (
+          <article className="cel-obra" aria-label={`Rascunho: ${rascunho.relato.slice(0, 40)}`}>
+            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="cel-obra__nome">Ideia guardada</span><span className="cel-sub">Ideia contada · ainda não mandou</span></span>
+              <span className="cel-selo">RASCUNHO</span>
+            </span>
+            <span className="cel-sub">{rascunho.relato.length > 90 ? `${rascunho.relato.slice(0, 89).trimEnd()}…` : rascunho.relato}</span>
+            <button type="button" className="cel-botao" onClick={onRascunho}>Continuar de onde parei</button>
+          </article>
+        )}
         <div className="cel-abas" role="tablist" aria-label="Situação das obras">
           {([['andamento', 'Em andamento'], ['concluidas', 'Concluídas'], ['paradas', 'Paradas'], ['excluidas', 'Excluídas']] as const).map(([id, n]) => (
             <button key={id} type="button" role="tab" className="cel-aba" aria-selected={aba === id} onClick={() => setAba(id)}>{n} <span style={{ fontFamily: "'Geist Mono', monospace", opacity: 0.75 }}>{lista[id].length}</span></button>
@@ -416,7 +427,6 @@ function PerguntasCelular({ perguntas, onVoltar, onMandar }: { perguntas: Faltou
 }
 
 // ── M03 Etapa 2: o visual ──
-const AMOSTRAS = ['#10233B', '#1F6F5C', '#C6F135', '#E8C27A', '#E36B3C', '#B4314C', '#6C4AB6', '#F4F1EA']
 
 /** Reduz a foto no próprio celular (até 1600 px, JPEG) antes de mandar: chega rápido e cabe no limite de 2 MB. */
 async function reduzirFoto(arquivo: File, esperaMs = 8000): Promise<string> {
@@ -436,69 +446,72 @@ async function reduzirFoto(arquivo: File, esperaMs = 8000): Promise<string> {
   } finally { URL.revokeObjectURL(url) }
 }
 
-function VisualTela({ api, visual, setVisual, onVoltar, onMandar, enviando, erro }: { api: ApiCelular; visual: Visual & { previas: string[] }; setVisual: (v: Visual & { previas: string[] }) => void; onVoltar: () => void; onMandar: () => void; enviando: boolean; erro: string }) {
-  const [slot, setSlot] = useState(0)
-  const [subindo, setSubindo] = useState('')
-  const idObs = useId()
-  const opcoes: Array<[Visual['modo'], string, string, NomeIcone]> = [
-    ['prints', 'Mostrar apps que eu gosto', 'Tire foto da tela ou escolha prints da galeria.', 'imagem'],
-    ['marca', 'Já tenho a minha marca', 'Mande a logo e as cores que você já usa.', 'brilho'],
-    ['sugere', 'O Atlas sugere 3 estilos', 'O notebook escolhe o melhor e você ajusta falando.', 'paleta'],
-  ]
-  const cores = visual.cores.length ? visual.cores : ['#10233B', '#E8C27A', '#F4F1EA']
-  const foto = async (f: File | undefined) => {
-    if (!f) return
-    setSubindo('Mandando a foto…')
-    try {
-      const dataUrl = await reduzirFoto(f)
-      const id = await api.foto(dataUrl)
-      setVisual({ ...visual, referencias: [...visual.referencias, id], previas: [...visual.previas, dataUrl] })
-      setSubindo('')
-    } catch (e) { setSubindo((e as Error).message || 'Essa foto não foi. Tente outra.') }
-  }
+/** Luiz (18/12/2026 06h16): pelo celular, o visual se escolhe no computador, entre os 10 jeitos, na tela grande. A ideia fica guardada. */
+function VisualNoComputador({ relato, ligado, onVoltar, onMandar, enviando, erro }: { relato: string; ligado: boolean; onVoltar: () => void; onMandar: () => void; enviando: boolean; erro: string }) {
+  const trecho = relato.trim().length > 140 ? `${relato.trim().slice(0, 139).trimEnd()}…` : relato.trim()
   return (
     <main className="cel">
       <Cabecalho rotulo="Etapa 2 de 3 · O visual" onVoltar={onVoltar} voltarRotulo="Voltar para a ideia" etapa={2} />
       <div className="cel-corpo">
-        <h1 className="cel-titulo">Com que cara vai ficar?</h1>
-        <p className="cel-texto">Mostre o que você gosta. O notebook usa isso para desenhar as telas.</p>
-        {opcoes.map(([m, t, s, ic]) => (
-          <button key={m} type="button" className="cel-opcao" aria-pressed={visual.modo === m} onClick={() => setVisual({ ...visual, modo: m })}>
-            <span className="cel-bolinha cel-bolinha--lima"><Icone nome={ic} /></span><span><b>{t}</b><small>{s}</small></span>
-          </button>
-        ))}
-        {visual.modo !== 'sugere' && (
-          <>
-            <span className="cel-rotulo">{visual.modo === 'marca' ? 'Sua logo e o que mais tiver' : 'Suas referências'} · {visual.referencias.length}</span>
-            <div className="cel-fotos">
-              {visual.previas.map((p, i) => <img key={i} src={p} alt={`Referência ${i + 1}`} />)}
-              {visual.referencias.length < 6 && (
-                <label><Icone nome="imagem" tamanho={24} />Foto ou print<input type="file" accept="image/*" onChange={(e) => void foto(e.target.files?.[0])} /></label>
-              )}
-            </div>
-            {subindo && <span className="cel-sub" role="status">{subindo}</span>}
-            <div className="cel-campo">
-              <label htmlFor={idObs} className="cel-sub">O que você gostou nelas</label>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input id={idObs} value={visual.observacao} onChange={(e) => setVisual({ ...visual, observacao: e.target.value })} style={{ height: 48 }} />
-                <MicFalar pequeno aoFalar={(t) => setVisual({ ...visual, observacao: [visual.observacao, t].filter(Boolean).join(' ') })} />
-              </div>
-            </div>
-          </>
-        )}
-        <span className="cel-rotulo">Cores · toque para trocar</span>
-        <div className="cel-cores">
-          {cores.map((c, i) => (
-            <button key={i} type="button" className="cel-cor" aria-pressed={slot === i} onClick={() => setSlot(i)}><i style={{ background: c }} />{c}<span style={{ fontFamily: "'Geist', system-ui, sans-serif", color: 'var(--mute2)' }}>{['Principal', 'Destaque', 'Fundo'][i]}</span></button>
-          ))}
+        <h1 className="cel-titulo">O visual você escolhe no computador</h1>
+        <p className="cel-texto">Lá aparecem as suas telas em 10 jeitos bem diferentes, na tela grande, para você escolher com calma.</p>
+        <div className={`cel-cartao cel-linha${ligado ? '' : ' cel-cartao--aviso'}`} style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <span className={`cel-bolinha${ligado ? '' : ' cel-bolinha--aviso'}`}><Icone nome="computador" /></span>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}>
+            <span className="cel-forte">{ligado ? 'Seu computador está ligado' : 'Seu computador está desligado'}</span>
+            <span className="cel-sub">{ligado ? 'A obra aparece lá em Minhas obras, pronta para escolher o visual.' : 'Ligue e abra o Atlas. A obra já vai estar lá, na escolha do visual.'}</span>
+          </span>
         </div>
-        <div className="cel-amostras">
-          {AMOSTRAS.map((c) => <button key={c} type="button" aria-label={`Usar a cor ${c}`} style={{ background: c }} onClick={() => { const n = cores.slice(); n[slot] = c; setVisual({ ...visual, cores: n }) }} />)}
+        <div className="cel-cartao" style={{ gap: 8 }}>
+          <span className="cel-selo cel-selo--vez" style={{ alignSelf: 'flex-start' }}>SUA IDEIA ESTÁ GUARDADA</span>
+          <span className="cel-texto">{`"${trecho}"`}</span>
+          <span className="cel-sub">Mesmo se você fechar o app, nada se perde.</span>
         </div>
+        <span className="cel-sub">Depois de escolher, o protótipo fica pronto e você navega nele aqui pelo celular.</span>
         {erro && <p className="cel-erro" role="alert">{erro}</p>}
       </div>
       <footer className="cel-rodape">
-        <button type="button" className="cel-botao" disabled={enviando} onClick={onMandar}><Icone nome="computador" />{enviando ? 'Mandando…' : 'Mandar o notebook desenhar'}</button>
+        <button type="button" className="cel-botao" disabled={enviando} onClick={onMandar}><Icone nome="computador" />{enviando ? 'Mandando…' : 'Mandar para o computador'}</button>
+      </footer>
+    </main>
+  )
+}
+
+/** A obra nasceu no celular e espera o visual no computador (no lugar de "o seu notebook está desenhando", que não era verdade). */
+function SuaVezNoComputador({ projeto, ligado, onVoltar }: { projeto: Projeto | null; ligado: boolean; onVoltar: () => void }) {
+  const passos: Array<[string, string, 'feito' | 'agora' | 'depois']> = [
+    ['A ideia', 'guardada', 'feito'], ['O visual', 'no computador', 'agora'], ['O nome', 'no computador', 'depois'], ['O protótipo', 'você navega aqui pelo celular', 'depois'],
+  ]
+  return (
+    <main className="cel">
+      <Cabecalho rotulo={projeto?.nome || 'Obra nova'} onVoltar={onVoltar} voltarRotulo="Voltar para Minhas obras" />
+      <div className="cel-corpo">
+        <span className="cel-selo cel-selo--vez" style={{ alignSelf: 'flex-start' }}>SUA VEZ · NO COMPUTADOR</span>
+        <h1 className="cel-titulo">{ligado ? 'Abra o Atlas no computador para escolher o visual' : 'Ligue o computador para escolher o visual'}</h1>
+        <p className="cel-texto">{ligado ? 'A obra está em Minhas obras, no computador, com os 10 jeitos para você escolher.' : 'Seu computador está desligado. Quando ligar e abrir o Atlas, os 10 jeitos já aparecem lá para você escolher.'}</p>
+        <ol className="cel-cartao cel-passos-obra" aria-label="Os passos da obra">
+          {passos.map(([t, d, f], i) => (
+            <li key={t} data-fase={f}><span aria-hidden="true">{f === 'feito' ? <Icone nome="check" tamanho={14} /> : i + 1}</span><span><b>{t}</b><span className="cel-sub">{d}</span></span></li>
+          ))}
+        </ol>
+      </div>
+      <footer className="cel-rodape"><button type="button" className="cel-botao cel-botao--sec" onClick={onVoltar}>Ir para Minhas obras</button></footer>
+    </main>
+  )
+}
+
+/** "Nova obra" com uma ideia guardada: continuar ela ou começar outra (Luiz, 18/12/2026). */
+function TemRascunho({ rascunho, onContinuar, onOutra, onVoltar }: { rascunho: Rascunho; onContinuar: () => void; onOutra: () => void; onVoltar: () => void }) {
+  return (
+    <main className="cel">
+      <Cabecalho rotulo="Nova obra" onVoltar={onVoltar} voltarRotulo="Voltar para Minhas obras" />
+      <div className="cel-corpo">
+        <h1 className="cel-titulo">Você tem uma ideia guardada</h1>
+        <div className="cel-cartao"><span className="cel-texto">{rascunho.relato.length > 200 ? `${rascunho.relato.slice(0, 199).trimEnd()}…` : rascunho.relato}</span></div>
+      </div>
+      <footer className="cel-rodape">
+        <button type="button" className="cel-botao" onClick={onContinuar}>Continuar de onde parei</button>
+        <button type="button" className="cel-botao cel-botao--sec" onClick={onOutra}>Começar outra</button>
       </footer>
     </main>
   )
@@ -881,7 +894,7 @@ function Desligado({ visto, onVoltar }: { visto: string | null; onVoltar: () => 
         </ol>
         <p className="cel-sub" style={{ lineHeight: 1.5 }}>Dica: no notebook, deixe a energia em “nunca suspender” enquanto houver obra.</p>
       </div>
-      <footer className="cel-rodape"><button type="button" className="cel-botao cel-botao--sec" onClick={onVoltar}>Voltar para Minhas obras</button></footer>
+      <footer className="cel-rodape"><button type="button" className="cel-botao cel-botao--sec" onClick={onVoltar}>Ir para Minhas obras</button></footer>
     </main>
   )
 }
@@ -954,8 +967,10 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   const [pedirCidade, setPedirCidade] = useState(false)
   const [obraId, setObraId] = useState<string | null>(null)
   const [protoAberto, setProtoAberto] = useState(false)
-  const [relato, setRelato] = useState('')
-  const [visual, setVisual] = useState<Visual & { previas: string[] }>({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] })
+  // Luiz (18/12/2026 06h16): a ideia contada fica guardada no celular na hora; nada se perde ao voltar ou fechar o app.
+  const [relato, setRelatoEstado] = useState(() => lerRascunho()?.relato ?? '')
+  const setRelato = useCallback((t: string) => { setRelatoEstado(t); guardarRascunho(t) }, [])
+  const [rascunho, setRascunho] = useState<Rascunho | null>(() => lerRascunho())
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
   const [emailEntrou, setEmailEntrou] = useState('')
@@ -1029,7 +1044,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   const lerTestes = useMemo(() => leitorComCache(api), [api])
   const [voltaTestar, setVoltaTestar] = useState<'obra' | 'projeto'>('obra')
   const ligado = estado?.computador.ligado ?? false
-  const irObras = () => { setTela('obras'); setObraId(null) }
+  const irObras = () => { setTela('obras'); setObraId(null); setRascunho(lerRascunho()) }
+  const novaObra = () => { const r = lerRascunho(); if (r) { setRascunho(r); setTela('rascunho'); return } setRelato(''); setTela('ideia') }
   // M58: a foto vai para a Ajuda do Atlas no computador (o notebook baixa e mostra na conversa).
   const [avisoFoto, setAvisoFoto] = useState('')
   const [folha, setFolha] = useState<'ajuda' | 'conta' | null>(null)
@@ -1049,7 +1065,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   const barraMenu = (
     <nav className="cel-menu" aria-label="Menu">
       <button type="button" aria-current={tela === 'obras' && !folha ? 'page' : undefined} onClick={() => { setFolha(null); irObras() }}><Icone nome="obra" />Obras</button>
-      <button type="button" onClick={() => { setFolha(null); setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}><Icone nome="microfone" />Nova obra</button>
+      <button type="button" onClick={() => { setFolha(null); novaObra() }}><Icone nome="microfone" />Nova obra</button>
       <button type="button" aria-current={folha === 'ajuda' ? 'page' : undefined} onClick={() => setFolha('ajuda')}><Icone nome="brilho" />Claude</button>
       <button type="button" aria-current={folha === 'conta' ? 'page' : undefined} onClick={() => setFolha('conta')}><Icone nome="pessoas" />Conta</button>
     </nav>
@@ -1130,11 +1146,14 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     chipCliente = <>{chip}{folhaPerfis}</>
   }
   if (tela === 'ideia') return <Ideia relato={relato} setRelato={setRelato} onVoltar={irObras} onContinuar={() => setTela('visual')} />
+  if (tela === 'rascunho' && rascunho) return <TemRascunho rascunho={rascunho} onVoltar={irObras} onContinuar={() => { setRelatoEstado(rascunho.relato); setTela('ideia') }} onOutra={() => { setRelato(''); setRascunho(null); setTela('ideia') }} />
   if (tela === 'visual') {
-    return <VisualTela api={api} visual={visual} setVisual={setVisual} onVoltar={() => setTela('ideia')} enviando={enviando} erro={erro} onMandar={async () => {
+    return <VisualNoComputador relato={relato} ligado={ligado} onVoltar={() => setTela('ideia')} enviando={enviando} erro={erro} onMandar={async () => {
       setEnviando(true); setErro('')
       try {
-        const { obra_id } = await pedir('obra_nova', null, { relato: relato.trim(), visual: { modo: visual.modo, observacao: visual.observacao.trim(), cores: visual.cores, referencias: visual.referencias } })
+        const { obra_id } = await pedir('obra_nova', null, { relato: relato.trim(), visual: { modo: 'computador' } })
+        // Mandou: a ideia agora mora na obra (no computador); o rascunho sai do celular.
+        apagarRascunho(); setRelatoEstado(''); setRascunho(null)
         setObraId(obra_id); setTela('projeto')
       } catch (e) { setErro((e as Error).message) } finally { setEnviando(false) }
     }} />
@@ -1170,7 +1189,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   }
   if (tela === 'projeto' && obraId) {
     const f = projeto?.fase ?? 'na_fila'
-    if (!projeto || f === 'na_fila' || f === 'desenhando') return <Desenhando projeto={projeto} ligado={ligado} onVoltar={irObras} onVerTelas={() => {}} />
+    if (f === 'visual_no_computador' || f === 'na_fila') return <SuaVezNoComputador projeto={projeto} ligado={ligado} onVoltar={irObras} />
+    if (!projeto || f === 'desenhando') return <Desenhando projeto={projeto} ligado={ligado} onVoltar={irObras} onVerTelas={() => {}} />
     if (f === 'erro') {
       return (
         <main className="cel">
@@ -1197,7 +1217,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     <>
     <Obras api={api} estado={estado} obras={obras} nome={nome} menu={menu} perfilTopo={chipCliente} contasAbertas={contasAbertas} onContas={setContasAbertas}
       onProntos={api.appsProntos ? () => setTela('prontos') : undefined}
-      onNova={() => { setRelato(''); setVisual({ modo: 'sugere', observacao: '', cores: [], referencias: [], previas: [] }); setTela('ideia') }}
+      onNova={novaObra}
+      rascunho={rascunho} onRascunho={() => setTela('ideia')}
       onAbrirObra={(id) => { tocar(id); setObraId(id); setTela('obra') }}
       onAbrirProjeto={(id) => { tocar(id); setObraId(id); setTela('projeto') }}
       onNotebook={() => setTela(estado?.computador.ligado ? 'obras' : 'desligado')}
