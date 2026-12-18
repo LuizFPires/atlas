@@ -1,0 +1,35 @@
+/* Conferir uma etapa já feita (Luiz, 18/12/2026; quadros "Consulta*" do canvas). */
+.at-feita { display: flex; flex-direction: column; gap: 22px; min-height: 60vh; }
+.at-feita__topo { display: flex; flex-direction: column; gap: 10px; }
+.at-feita__topo h1 { margin: 0; font-size: 34px; letter-spacing: -0.02em; }
+.at-feita__topo p { margin: 0; font-size: 16px; color: var(--mute); max-width: 860px; line-height: 1.45; }
+.at-feita__linha { display: flex; gap: 12px; align-items: center; }
+.at-feita__olho { font: 500 11px var(--font-mono); letter-spacing: 0.14em; color: var(--mute); }
+.at-feita__selo { display: inline-flex; align-items: center; gap: 6px; font: 600 11px var(--font-mono); letter-spacing: 0.12em; color: #141619; background: var(--lime); padding: 5px 10px; border-radius: 99px; }
+.at-feita__cartao { background: var(--card); border: 1px solid var(--card-b); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.at-feita__relato { margin: 0; font-size: 16px; line-height: 1.6; white-space: pre-wrap; max-height: 46vh; overflow: auto; }
+.at-feita__visual-cab { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.at-feita__visual-cab b { font-size: 24px; }
+.at-feita__visual-cab > span:not(.at-feita__cores) { font-size: 15px; color: var(--mute); }
+.at-feita__cores { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.at-feita__trio { display: flex; width: 120px; height: 22px; border-radius: 7px; overflow: hidden; border: 1px solid var(--card-b); }
+.at-feita__trio i { display: block; }
+.at-feita__telas { display: flex; gap: 14px; flex-wrap: wrap; }
+.at-feita__tela { width: 140px; height: 303px; border-radius: 22px; border: 4px solid #0b0c0e; overflow: hidden; flex: none; background: #0b0c0e; }
+.at-feita__tela iframe { width: 390px; height: 844px; border: 0; transform: scale(0.338); transform-origin: 0 0; pointer-events: none; }
+.at-feita__quando { color: var(--mute2, var(--mute)); }
+.at-feita__marca { flex-direction: row; align-items: center; gap: 28px; }
+.at-feita__logo { width: 132px; height: 132px; border-radius: 30px; background: #1a1c20; display: grid; place-items: center; flex: none; overflow: hidden; }
+.at-feita__logo img { width: 100%; height: 100%; object-fit: contain; }
+.at-feita__marca-txt { display: flex; flex-direction: column; gap: 8px; }
+.at-feita__marca-txt b { font-size: 40px; letter-spacing: -0.02em; }
+.at-feita__marca-txt > span:not(.at-feita__olho) { font-size: 18px; color: var(--mute); }
+.at-feita__acoes { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: auto; }
+.at-feita__acoes .at-botao { display: inline-flex; align-items: center; gap: 8px; }
+.at-feita__nota { font-size: 14px; color: var(--mute); }
+.at-feita__fundo { position: fixed; inset: 0; z-index: 60; background: rgba(10, 11, 13, 0.7); display: grid; place-items: center; padding: 16px; }
+.at-feita__confirma { max-width: 480px; background: var(--card); border: 1px solid var(--card-b); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.at-feita__confirma h2 { margin: 0; font-size: 22px; }
+.at-feita__confirma p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--mute); }
+.at-feita__confirma-acoes { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+@media (max-width: 700px) { .at-feita__marca { flex-direction: column; align-items: flex-start; } .at-feita__cores { margin-left: 0; } }

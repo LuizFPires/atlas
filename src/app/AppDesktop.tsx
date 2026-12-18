@@ -35,6 +35,8 @@ import { CronogramaDaObra } from './CronogramaDaObra'
 import { DesempenhoDaObra } from './DesempenhoDaObra'
 import { Ideia } from './Ideia'
 import { EtapasObra, type EtapaDoCaminho } from './EtapasObra'
+import { EtapaFeita } from './EtapaFeita'
+import { criarConsultaFixture, type EtapaConsultavel, type PonteConsulta } from './ponte-consulta'
 import { criarIdeiaFixture, ideiaIndisponivel, type PonteIdeia } from './ponte-ideia'
 import { Estilo, type ObraDoEstilo } from './Estilo'
 import { TrazerPrototipo } from './Trazer'
@@ -140,7 +142,7 @@ function Obras({ ativo, onNavegar, onFalar, children }: { ativo: IdTela; onNaveg
 let ponteFixture: PonteDesktop | null = null
 const ponteInicial = () => ponteDoAmbiente() ?? (ponteFixture ??= criarPonteFixture())
 
-export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celular, obras, arquivos, estilo, importar, prototipo, batismo, nomes, construcao, modos, painel, cota, ocorrencias, retomar, publicar, noAr, dominio, lojas, lancamento, vendas, posobra, revisao, licenca, ajuda, casos, resumoLicenca, iniciarCompraNoApp, guardarCidade }: { /** Luiz, 11/12/2026: guarda a cidade de quem ainda não disse. Padrão: servidor, pela ponte. */ guardarCidade?: (cidade: string, uf: string, pais: string) => Promise<void>; ponte?: PonteDesktop; api?: AtivacaoApi; /** Lê o tipo e a validade da licença (contador do teste). Padrão: servidor, pela ponte. */ resumoLicenca?: () => Promise<ResumoLicenca | null>; /** Abre o checkout da compra de dentro do app. Padrão: servidor, pela ponte. */ iniciarCompraNoApp?: (p: PedidoCompraNoApp) => Promise<ResultadoCompra>; claude?: PonteClaude; contas?: PonteContas; celular?: PonteCelular; obras?: PonteObras; arquivos?: PonteArquivos; estilo?: PonteEstilo; importar?: PonteImportar; prototipo?: PontePrototipo; batismo?: PonteBatismo; nomes?: PonteNomes; construcao?: PonteConstrucao; modos?: PonteModoObra; painel?: PontePainel; cota?: PonteCota; ocorrencias?: PonteOcorrencias; retomar?: PonteRetomar; publicar?: PontePublicar; noAr?: PonteNoAr; dominio?: PonteDominio; lojas?: PonteLojas; lancamento?: PonteLancamento; vendas?: PonteVendas; posobra?: PontePosObra; revisao?: PonteRevisao; licenca?: PonteLicenca; ajuda?: PonteAjuda; casos?: PonteCasosAdmin }) {
+export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celular, obras, arquivos, estilo, importar, prototipo, batismo, consulta, nomes, construcao, modos, painel, cota, ocorrencias, retomar, publicar, noAr, dominio, lojas, lancamento, vendas, posobra, revisao, licenca, ajuda, casos, resumoLicenca, iniciarCompraNoApp, guardarCidade }: { /** Luiz, 11/12/2026: guarda a cidade de quem ainda não disse. Padrão: servidor, pela ponte. */ guardarCidade?: (cidade: string, uf: string, pais: string) => Promise<void>; ponte?: PonteDesktop; api?: AtivacaoApi; /** Lê o tipo e a validade da licença (contador do teste). Padrão: servidor, pela ponte. */ resumoLicenca?: () => Promise<ResumoLicenca | null>; /** Abre o checkout da compra de dentro do app. Padrão: servidor, pela ponte. */ iniciarCompraNoApp?: (p: PedidoCompraNoApp) => Promise<ResultadoCompra>; claude?: PonteClaude; contas?: PonteContas; celular?: PonteCelular; obras?: PonteObras; arquivos?: PonteArquivos; estilo?: PonteEstilo; importar?: PonteImportar; prototipo?: PontePrototipo; batismo?: PonteBatismo; consulta?: PonteConsulta; nomes?: PonteNomes; construcao?: PonteConstrucao; modos?: PonteModoObra; painel?: PontePainel; cota?: PonteCota; ocorrencias?: PonteOcorrencias; retomar?: PonteRetomar; publicar?: PontePublicar; noAr?: PonteNoAr; dominio?: PonteDominio; lojas?: PonteLojas; lancamento?: PonteLancamento; vendas?: PonteVendas; posobra?: PontePosObra; revisao?: PonteRevisao; licenca?: PonteLicenca; ajuda?: PonteAjuda; casos?: PonteCasosAdmin }) {
   const [tela, setTela] = useState<string | null>(null)
   const [ativo, setAtivo] = useState<IdTela>('obras')
   const [instalando, setInstalando] = useState(false)
@@ -269,10 +271,20 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const ponteIdeia = useMemo<PonteIdeia>(() => (modoFixture() ? criarIdeiaFixture() : (ponte.ideia ?? ideiaIndisponivel)), [ponte])
   const pontePrototipo = useMemo<PontePrototipo>(() => prototipo ?? (modoFixture() ? criarPrototipoFixture(ponteObras.raiz()) : (ponte.prototipo ?? prototipoIndisponivel)), [prototipo, ponteObras, ponte])
 
-  const irParaEtapa = async (e: EtapaDoCaminho) => {
+  // Luiz (18/12/2026 05h15, 05h42 e 05h52): tocar numa etapa já feita (ideia, visual, nome) abre a CONSULTA do que foi decidido,
+  // com o selo Guardado; nada é refeito sozinho. Mudar é um toque explícito na consulta.
+  const ponteConsulta = useMemo<PonteConsulta>(() => consulta ?? ponte.consulta ?? criarConsultaFixture(), [consulta, ponte])
+  const [conferindo, setConferindo] = useState<{ etapa: EtapaConsultavel; volta: EtapaDoCaminho } | null>(null)
+  const abrirParaFazer = async (e: EtapaDoCaminho) => {
     // Voltar à ideia de uma obra já criada: traz o que foi contado (senão o Atlas criaria outra obra).
     if (e === 'ideia' && obraAtual && relatoDaObra === null) setRelatoDaObra((await pontePrototipo.relato?.(obraAtual.pasta).catch(() => '')) ?? '')
     setFluxo(e)
+  }
+  const irParaEtapa = async (e: EtapaDoCaminho) => {
+    const feita = (e === 'ideia' || e === 'estilo' || e === 'batismo') && obraAtual && ORDEM_ETAPAS.indexOf(e) < ORDEM_ETAPAS.indexOf(alcancada)
+    if (feita && e !== fluxo) { setConferindo({ etapa: e, volta: fluxo as EtapaDoCaminho }); setFluxo(e); return }
+    setConferindo(null)
+    await abrirParaFazer(e)
   }
   // Idem para o Claude que sugere os nomes e grava a marca na pasta da obra: sem adaptador real, não finge.
   const ponteBatismo = useMemo<PonteBatismo>(() => batismo ?? (modoFixture() ? criarBatismoFixture(ponteObras.raiz()) : (ponte.batismo ?? batismoIndisponivel)), [batismo, ponteObras, ponte])
@@ -578,6 +590,10 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     setAlcancada('telas')
     setFluxo('telas')
   }} />
+  else if (ativo === 'obras' && obraAtual && conferindo && fluxo === conferindo.etapa) {
+    const c = conferindo
+    conteudo = <EtapaFeita key={c.etapa} etapa={c.etapa} obra={obraAtual} consulta={ponteConsulta} volta={c.volta} onVoltar={() => { setConferindo(null); setFluxo(c.volta) }} onMudar={() => { setConferindo(null); void abrirParaFazer(c.etapa) }} />
+  }
   else if (ativo === 'obras' && fluxo === 'estilo' && obraAtual) conteudo = <Estilo obra={obraAtual} arquivos={ponteArquivos} estilo={ponteEstilo} onAvancar={ORDEM_ETAPAS.indexOf(alcancada) > 1 ? () => setFluxo('batismo') : undefined} onVoltar={() => setFluxo(relatoDaObra !== null ? 'ideia' : 'lista')} onConcluir={(r) => { setEstiloEscolhido(r.estilo); void pontePrototipo.pintar?.(obraAtual.pasta, obraAtual.nome, r.estilo).catch(() => {}); setFluxo('batismo') }} />
   else if (ativo === 'obras' && fluxo === 'telas' && obraAtual) conteudo = <Prototipo key={pedidoDoPlano} obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setFluxo('batismo')} onConcluir={() => { setPedidoDoPlano(''); setFluxo('contas') }} pedidoInicial={pedidoDoPlano} />
   else if (ativo === 'obras' && fluxo === 'batismo' && obraAtual) conteudo = <Batismo obra={obraAtual} batismo={ponteBatismo} nomes={ponteNomes} arquivos={ponteArquivos} onVoltar={() => setFluxo('estilo')} onConcluir={() => setFluxo('telas')} />

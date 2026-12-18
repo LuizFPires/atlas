@@ -12,6 +12,7 @@ import type { PontePainel } from './ponte-painel'
 import type { PonteEstilo } from './ponte-estilo'
 import type { PontePrototipo } from './ponte-prototipo'
 import type { PonteBatismo, PonteNomes } from './ponte-batismo'
+import type { PonteConsulta } from './ponte-consulta'
 import type { PontePosObra } from './ponte-posobra'
 import type { PonteRevisao } from './ponte-revisao'
 import type { PonteRetomar } from './ponte-retomar'
@@ -80,6 +81,8 @@ export interface PonteDesktop {
   estilo?: PonteEstilo
   prototipo?: PontePrototipo
   batismo?: PonteBatismo
+  /** Conferir uma etapa já feita (18/12/2026): só lê o que foi decidido. */
+  consulta?: PonteConsulta
   nomes?: PonteNomes
   posobra?: PontePosObra
   /** Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro. */

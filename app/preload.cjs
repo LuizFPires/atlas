@@ -217,6 +217,9 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     mapear: (pasta, obraNome, relato) => chamar('atlas:prototipo:mapear', String(pasta), String(obraNome), String(relato ?? '')),
     pintar: (pasta, obraNome, estilo) => chamar('atlas:prototipo:pintar', String(pasta), String(obraNome), JSON.parse(JSON.stringify(estilo ?? {}))),
   },
+  consulta: {
+    ler: (pasta, etapa) => chamar('atlas:consulta:ler', String(pasta), String(etapa)),
+  },
   batismo: {
     sugerir: (pasta, obraNome, pedido) => chamar('atlas:batismo:sugerir', String(pasta), String(obraNome), JSON.parse(JSON.stringify(pedido ?? {}))),
     batizar: (pasta, marca) => chamar('atlas:batismo:batizar', String(pasta), JSON.parse(JSON.stringify(marca ?? {}))),
