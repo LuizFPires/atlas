@@ -212,3 +212,20 @@ test('obra esperando a nuvem entregar: diz o que acontece e que não precisa faz
   expect(m.acoes).toEqual(['diario'])
   expect(m.nivel).toBe('esperando')
 })
+
+// Luiz, 18/12/2026 17h40: a internet do computador caiu (ENOTFOUND). Não é "o Claude viu um problema": cartão calmo, sem
+// "Resolver agora" (o Claude não conserta a internet); a obra volta sozinha quando a conexão voltar.
+test('internet caiu: cartão calmo, sem "Resolver agora"; a obra volta sozinha', () => {
+  const fala = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"
+  for (const vigia of [
+    { situacao: 'tentando' as const, tentativa: 0, de: 3, motivo: 'x', fala, proximaEm: '2026-11-24T15:02:00.000Z' },
+    { situacao: 'tentando' as const, tentativa: 0, de: 3, motivo: 'x', codigo: 'sem-internet' as const },
+  ]) {
+    const m = momentoDaObra({ ...base, agora: [], vigia }, 'andando', AGORA)
+    expect(m.rotulo).toBe('SEM INTERNET · NÃO É ERRO DA OBRA')
+    expect(m.titulo).toBe('A internet deste computador caiu.')
+    expect(m.texto).toBe('Quando a conexão voltar, a obra continua sozinha, sem gastar tentativa. Você não precisa fazer nada. Confira o wi-fi ou o cabo se demorar.')
+    expect(m.acoes).toEqual(['diario'])
+    expect(m.claude).toBeUndefined()
+  }
+})

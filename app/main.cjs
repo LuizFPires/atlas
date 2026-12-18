@@ -247,7 +247,8 @@ const reduzirLogo = (dados) => {
     return { dados: (height > 160 ? img.resize({ height: 160, quality: 'best' }) : img).toPNG(), tipo: 'png' }
   } catch { return null }
 }
-const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, plano: () => planoClaude, reduzirImagem: reduzirLogo, comentariosDoLink: (pasta) => linkCelular.comentarios(String(pasta)), aoTelasProntas: (pasta, n) => avisarNoCelular('telas', pasta, String(n)), arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
+// Grupo B, parte 2 (Luiz, 18/12/2026): peças prontas ligadas — a caixa de peças da obra acelera os lotes depois do 1º.
+const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, pecas: true, plano: () => planoClaude, reduzirImagem: reduzirLogo, comentariosDoLink: (pasta) => linkCelular.comentarios(String(pasta)), aoTelasProntas: (pasta, n) => avisarNoCelular('telas', pasta, String(n)), arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
 // Protótipo que parou no meio (sem internet, computador desligado; pedido do Luiz, 23/11/2026): ao abrir o Atlas e a cada 2 min,
 // continua sozinho de onde parou (as telas prontas ficam salvas). Ainda sem internet: tenta de novo na próxima volta.
 const retomarPrototipos = () => { void prototipo.retomarPendentes().catch(() => {}) }

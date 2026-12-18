@@ -416,15 +416,29 @@ describe('o Atlas sugere antes da revisão', () => {
     expect(relato).toContain('Crie a confirmação da consulta pelo WhatsApp.')
     expect(relato).not.toContain('Peça a autorização')
   })
-  test('conversa: a pessoa pergunta, o Atlas responde e o pedido vira cartão para incluir', async () => {
+  // Luiz, 18/12/2026 17h32 (protótipo aprovado): o lado deixa de ser uma conversa comprida. Cada pedido vira uma sugestão no
+  // TOPO da lista (VOCÊ PEDIU · NOVA), e o lado só diz em que sugestão o pedido virou.
+  test('peça uma ideia: o pedido vira cartão no topo da lista, sem conversa comprida ao lado', async () => {
     const conversar = vi.fn<NonNullable<PonteIdeia['conversar']>>(async () => ({ resposta: 'Dá sim. Sugiro um link de agendamento.', sugestao: { tipo: 'pedido' as const, titulo: 'Agendamento online', porque: 'Menos ligações.', pedido: 'Crie o agendamento online.' } }))
     await comSugestoes({ conversar })
     await screen.findByRole('heading', { name: 'Pensei em mais coisas para o seu negócio' })
-    await userEvent.type(screen.getByRole('textbox', { name: 'Converse com o Atlas' }), 'E dá para o paciente agendar sozinho?')
-    await userEvent.click(screen.getByRole('button', { name: 'Mandar para o Atlas' }))
-    expect(await screen.findByText('Dá sim. Sugiro um link de agendamento.')).toBeInTheDocument()
+    const lado = screen.getByRole('complementary', { name: 'Peça uma ideia ao Atlas' })
+    await userEvent.type(within(lado).getByRole('textbox', { name: 'Peça uma ideia ao Atlas' }), 'E dá para o paciente agendar sozinho?')
+    await userEvent.click(within(lado).getByRole('button', { name: 'Mandar para o Atlas' }))
+    expect(await within(lado).findByRole('status')).toHaveTextContent('Virou a sugestão "Agendamento online", no topo da lista.')
     expect(conversar.mock.calls[0][2]).toBe('E dá para o paciente agendar sozinho?')
-    expect(screen.getByRole('group', { name: 'Agendamento online' })).toBeInTheDocument()
+    const cartoes = screen.getAllByRole('group').filter((g) => g.className.includes('at-ideia__sug-cartao'))
+    expect(cartoes[0]).toHaveAccessibleName('Agendamento online')
+    expect(within(cartoes[0]).getByText('VOCÊ PEDIU · NOVA')).toBeInTheDocument()
+    expect(screen.queryByText('Dá sim. Sugiro um link de agendamento.')).toBeNull()
+  })
+  test('peça uma ideia sem virar sugestão: o lado mostra a resposta curta do Atlas', async () => {
+    const conversar = vi.fn<NonNullable<PonteIdeia['conversar']>>(async () => ({ resposta: 'Isso já está nas sugestões: veja "Confirmação com 1 toque".' }))
+    await comSugestoes({ conversar })
+    const lado = await screen.findByRole('complementary', { name: 'Peça uma ideia ao Atlas' })
+    await userEvent.type(within(lado).getByRole('textbox', { name: 'Peça uma ideia ao Atlas' }), 'E a confirmação?')
+    await userEvent.click(within(lado).getByRole('button', { name: 'Mandar para o Atlas' }))
+    expect(await within(lado).findByRole('status')).toHaveTextContent('Isso já está nas sugestões')
   })
   test('o Claude não respondeu as sugestões: segue para a revisão, sem travar', async () => {
     montar({ conferir: so({ cobertos: [], faltam: [], titulo: 'Agenda' }), sugerir: vi.fn(async () => { throw new Error('claude-falhou') }) })
