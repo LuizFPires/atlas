@@ -319,15 +319,12 @@ function pedidoPecas(obraNome, estilo, modelo, exemplos = []) {
 
 /** Valida a caixa de peças (dado de fora). Qualquer coisa fora do formato: null (o desenho segue sem peças). */
 function pecasDoJson(obj) {
-  try {
-    if (!obj || typeof obj.css !== 'string' || obj.css.length > MAX_PECAS_CSS || obj.css.includes('<') || !Array.isArray(obj.pecas)) return null
-    const pecas = obj.pecas.slice(0, MAX_PECAS).map((x) => {
-      if (!x || typeof x.html !== 'string' || !x.html || x.html.length > MAX_PECA_HTML || PERIGOSO.test(x.html) || x.html.includes('\0') || /<\s*style\b/i.test(x.html)) throw new Error('peca')
-      const nome = typeof x.nome === 'string' ? x.nome.slice(0, 40) : 'peça'
-      return { nome, aparelho: x.aparelho === 'computador' ? 'computador' : 'celular', html: x.html }
-    })
-    return pecas.length ? { css: obj.css, pecas } : null
-  } catch { return null }
+  if (!obj || typeof obj.css !== 'string' || obj.css.length > MAX_PECAS_CSS || obj.css.includes('<') || !Array.isArray(obj.pecas)) return null
+  const lista = obj.pecas.slice(0, MAX_PECAS)
+  const boa = (x) => !!x && typeof x.html === 'string' && !!x.html && x.html.length <= MAX_PECA_HTML && !PERIGOSO.test(x.html) && !x.html.includes('\0') && !/<\s*style\b/i.test(x.html)
+  if (!lista.every(boa)) return null // uma peça fora do formato invalida a caixa inteira
+  const pecas = lista.map((x) => ({ nome: typeof x.nome === 'string' ? x.nome.slice(0, 40) : 'peça', aparelho: x.aparelho === 'computador' ? 'computador' : 'celular', html: x.html }))
+  return pecas.length ? { css: obj.css, pecas } : null
 }
 
 /** O trecho do pedido do lote com a caixa de peças da obra, só dos aparelhos que o lote tem. */
