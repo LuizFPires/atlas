@@ -133,7 +133,8 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
       const p = ideia.conferir(relato, completa)
       if (completa) adiantada.current = { texto: relato, p }
       void p
-        .then((c) => setCobertos((a) => { const n = { ...a }; for (const x of c.cobertos) n[x.id] = x.resumo; return n }), () => {})
+        // Com menos de 5 palavras não há o que marcar (uma palavra sem sentido marcava "Qual problema"; Luiz, 18/12/2026).
+        .then((c) => { if (palavras(relato) < 5) return; setCobertos((a) => { const n = { ...a }; for (const x of c.cobertos) n[x.id] = x.resumo; return n }) }, () => {})
         .finally(() => { conferindo.current = false })
     }, esperaMs)
     return () => clearTimeout(t)
@@ -143,6 +144,9 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
   const feitos = TOPICOS.filter((t) => estadoDe(t.id) === 'feito').length
   const daVez = TOPICOS.find((t) => !estadoDe(t.id))?.id ?? null
   const pronto = palavras(relato) >= MIN_PALAVRAS
+  // Luiz (18/12/2026 09h34): o botão fica disponível assim que há texto; com pouca coisa, ele explica quanto falta.
+  const poucoTexto = `Conte um pouco mais: até agora são ${palavras(relato)} palavras. O Atlas precisa de pelo menos ${MIN_PALAVRAS} para entender a ideia.`
+  const terminarEscrito = () => { if (pronto) { void terminar(relato); return } setErro(poucoTexto) }
 
   // Só apaga o rascunho quando a obra foi criada de verdade (falhou: avisa e nada se perde).
   const concluir = async (texto: string, titulo: string, vender: boolean | undefined) => {
@@ -591,11 +595,11 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
             ? <p className="at-ideia__quieto">Enquanto você fala, o Atlas ouve. Depois, dá para escrever aqui também.</p>
             : <>
                 <label htmlFor="at-ideia-relato" className="at-ideia__escondido">O que você contou</label>
-                <textarea id="at-ideia-relato" ref={campoRelato} aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => mudar({ relato: e.target.value })} />
+                <textarea id="at-ideia-relato" ref={campoRelato} aria-label="O que você contou" className="at-ideia__relato" value={relato} onChange={(e) => { mudar({ relato: e.target.value }); if (erro.startsWith('Conte um pouco mais')) setErro('') }} />
                 <div className="at-ideia__rodape">
                   <span className="at-ideia__rotulo">{palavras(relato)} PALAVRAS</span>
                   <span className="at-ideia__espaco" />
-                  <Botao onClick={() => void terminar(relato)} disabled={!pronto}>Pronto, terminei →</Botao>
+                  <Botao onClick={terminarEscrito} disabled={!relato.trim()}>Pronto, terminei →</Botao>
                 </div>
               </>}
           {erro && <p className="at-ideia__erro" role="alert">{erro}</p>}
