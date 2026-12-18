@@ -10,7 +10,7 @@ function Dica({ id, titulo, children }: { id: string; titulo: string; children: 
   return <span id={id} role="tooltip" className="at-bo__dica"><b>{titulo}</b><span>{children}</span></span>
 }
 
-function Acao({ icone, nome, frase, onClick, destaque = false }: { icone: NomeIcone; nome: string; frase: string; onClick: () => void; destaque?: boolean }) {
+export function Acao({ icone, nome, frase, onClick, destaque = false }: { icone: NomeIcone; nome: string; frase: string; onClick: () => void; destaque?: boolean }) {
   const id = useId()
   return (
     <span className="at-bo__item">
@@ -20,7 +20,7 @@ function Acao({ icone, nome, frase, onClick, destaque = false }: { icone: NomeIc
   )
 }
 
-function Chave({ nome, esquerda, direita, ligada, neutra = false, onClick, children }: { nome: string; esquerda: NomeIcone; direita: NomeIcone; ligada: boolean; neutra?: boolean; onClick: () => void; children: ReactNode }) {
+export function Chave({ nome, esquerda, direita, ligada, neutra = false, onClick, children }: { nome: string; esquerda: NomeIcone; direita: NomeIcone; ligada: boolean; neutra?: boolean; onClick: () => void; children: ReactNode }) {
   const id = useId()
   const lado = neutra ? '' : ligada ? ' at-bo__chave--dir' : ' at-bo__chave--esq'
   return (

@@ -34,3 +34,13 @@ test('na aba do computador, a grade do "Ver todas" usa a largura do computador (
   const palco = screen.getByRole('dialog').querySelector('.at-quadro__palco') as HTMLElement
   expect(parseInt(palco.style.getPropertyValue('--col'), 10)).toBeGreaterThan(300)
 })
+
+// Luiz, 18/12/2026 16h40 (protótipo aprovado): quem chama pode mandar o aparelho (a chave celular ↔ computador fica no topo);
+// aí o quadro não mostra as abas. O zoom vira uma pílula de vidro no canto de baixo, por cima das telas.
+test('aparelho mandado por quem chama: sem as abas, só as telas daquele aparelho; o zoom fica no vidro', () => {
+  render(<QuadroDeTelas telas={telas} marcada={null} onMarcar={() => {}} onUsar={() => {}} aparelho="computador" />)
+  expect(screen.queryByRole('tablist')).toBeNull()
+  const quadro = screen.getByRole('region', { name: 'Quadro de telas' })
+  expect(within(quadro).getAllByRole('button', { name: /^Tela \d+ · / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Tela 3 · Tela painel'])
+  expect(within(quadro).getByRole('group', { name: 'Tamanho das telas' }).className).toMatch(/at-quadro__zoom--vidro/)
+})
