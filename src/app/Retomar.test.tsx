@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { TemaProvider } from '../tema/tema'
 import { AppDesktop } from './AppDesktop'
 import { Retomar } from './Retomar'
@@ -99,7 +99,10 @@ test('mostra quando parou, a obra, o progresso e o aviso do auto-início', () =>
   render(<TemaProvider><Retomar obra={parada} nome="Zé" retomar={criarRetomarFixture(parada)} onContinuou={() => {}} onAgoraNao={() => {}} agora={() => new Date(2026, 10, 18, 8, 0)} /></TemaProvider>)
   expect(screen.getByText('BOM DIA, ZÉ')).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Sua obra parou ontem às 22h14, quando o computador foi desligado.')
-  expect(screen.getByText(/Agenda da Barbearia do Zé/).parentElement).toHaveTextContent('62% · M5 Confirmação por WhatsApp')
+  const item = screen.getByRole('listitem')
+  expect(item).toHaveTextContent('Agenda da Barbearia do Zé')
+  expect(item).toHaveTextContent('62%')
+  expect(item).toHaveTextContent('Parou no M5 · Confirmação por WhatsApp')
   expect(screen.getByText(/Ela continua quando você abre o Atlas pelo ícone/)).toBeInTheDocument()
 })
 
@@ -140,5 +143,22 @@ test('a nuvem andou sem o computador: o aviso diz que ela seguiu e mostra até o
   const zoe = { ...parada, nome: 'ZOE CLINIC', pct: 0, nuvem: { pct: 72, etapa: { n: 8, nome: 'Financeiro da clínica' } } }
   render(<TemaProvider><Retomar obra={zoe} retomar={criarRetomarFixture(zoe)} onContinuou={() => {}} onAgoraNao={() => {}} agora={() => new Date(2026, 10, 18, 8, 0)} /></TemaProvider>)
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A ZOE CLINIC seguiu na nuvem do seu GitHub enquanto o computador estava desligado.')
-  expect(screen.getByText(/ZOE CLINIC/, { selector: 'b' }).parentElement).toHaveTextContent('72% · a nuvem fez até o M8 Financeiro da clínica')
+  const item = screen.getByRole('listitem')
+  expect(item).toHaveTextContent('72%')
+  expect(item).toHaveTextContent('Na nuvem: chegou ao M8 · Financeiro da clínica')
+})
+
+// Luiz (18/12/2026 06h54): "aqui não está bonito". Cada obra numa linha limpa: o nome, a porcentagem, onde está e uma barrinha.
+test('várias obras: cada uma com nome, porcentagem, onde parou (ou até onde a nuvem chegou) e a barra', () => {
+  const zoe = { ...parada, nome: 'ZOE CLINIC', pct: 0, nuvem: { pct: 62, etapa: { n: 8, nome: 'Financeiro da clínica' } } }
+  const carta = { nome: 'Carta Viva', pasta: 'carta-viva', pct: 27, etapa: { n: 4, nome: 'Pedido de orçamento' }, paradaEm: parada.paradaEm }
+  render(<TemaProvider><Retomar obra={zoe} outras={[carta]} retomar={criarRetomarFixture(zoe)} onContinuou={() => {}} onAgoraNao={() => {}} /></TemaProvider>)
+  const lista = screen.getByRole('list', { name: 'As obras' })
+  const [a, b] = within(lista).getAllByRole('listitem')
+  expect(within(a).getByText('ZOE CLINIC')).toBeInTheDocument()
+  expect(within(a).getByText('62%')).toBeInTheDocument()
+  expect(a).toHaveTextContent('Na nuvem: chegou ao M8 · Financeiro da clínica')
+  expect(within(a).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '62')
+  expect(within(b).getByText('27%')).toBeInTheDocument()
+  expect(b).toHaveTextContent('Parou no M4 · Pedido de orçamento')
 })
