@@ -1271,3 +1271,25 @@ describe('modo Editar e modo Aprovar', () => {
     assert.deepEqual(await p.aprovar('obra', 'todas'), { aprovadas: ['a', 'b'], total: 2 })
   })
 })
+
+// 17/12/2026 (grupo A2): comentários da equipe que chegaram pelo link (o servidor apaga ao entregar; aqui ficam até virar pedido).
+test('comentários da equipe: busca no link, guarda na obra sem repetir, e some quando vira pedido ou "agora não"', async () => {
+  const raiz = tmp(); fs.mkdirSync(path.join(raiz, 'obra'))
+  const chegadas = [[{ id: '1', nome: 'Bia', tela: 'Agenda', texto: 'Falta o almoço', criado_em: '2026-12-17T20:00:00.000Z' }], [{ id: '1', nome: 'Bia', tela: 'Agenda', texto: 'Falta o almoço', criado_em: '2026-12-17T20:00:00.000Z' }, { id: '2', nome: 'Caio', tela: '', texto: 'Botão maior', criado_em: '2026-12-17T20:05:00.000Z' }]]
+  const pedidas = []
+  const p = criarPrototipo({ raiz, disparo: {}, comentariosDoLink: async (obra) => { pedidas.push(obra); return chegadas.shift() ?? [] } })
+  assert.deepEqual((await p.comentariosEquipe('obra')).map((c) => c.id), ['1'])
+  assert.deepEqual((await p.comentariosEquipe('obra')).map((c) => c.id), ['1', '2'])
+  assert.deepEqual(pedidas, ['obra', 'obra'])
+  assert.ok(fs.existsSync(path.join(raiz, 'obra', 'prototipo', 'comentarios-equipe.json')))
+  assert.deepEqual((await p.tirarComentarioEquipe('obra', '1')).map((c) => c.id), ['2'])
+  assert.deepEqual((await p.comentariosEquipe('obra')).map((c) => c.id), ['2'], 'o que foi tirado não volta')
+})
+
+test('comentários da equipe: sem link ligado ou servidor fora, mostra o que já chegou', async () => {
+  const raiz = tmp(); fs.mkdirSync(path.join(raiz, 'obra'))
+  const p = criarPrototipo({ raiz, disparo: {}, comentariosDoLink: async () => { throw new Error('fora') } })
+  assert.deepEqual(await p.comentariosEquipe('obra'), [])
+  const p2 = criarPrototipo({ raiz, disparo: {} })
+  assert.deepEqual(await p2.comentariosEquipe('obra'), [])
+})

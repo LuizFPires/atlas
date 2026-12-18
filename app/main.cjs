@@ -245,7 +245,7 @@ const reduzirLogo = (dados) => {
     return { dados: (height > 160 ? img.resize({ height: 160, quality: 'best' }) : img).toPNG(), tipo: 'png' }
   } catch { return null }
 }
-const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, plano: () => planoClaude, reduzirImagem: reduzirLogo, arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
+const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, plano: () => planoClaude, reduzirImagem: reduzirLogo, comentariosDoLink: (pasta) => linkCelular.comentarios(String(pasta)), arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
 // Protótipo que parou no meio (sem internet, computador desligado; pedido do Luiz, 23/11/2026): ao abrir o Atlas e a cada 2 min,
 // continua sozinho de onde parou (as telas prontas ficam salvas). Ainda sem internet: tenta de novo na próxima volta.
 const retomarPrototipos = () => { void prototipo.retomarPendentes().catch(() => {}) }
@@ -643,6 +643,9 @@ handle('atlas:prototipo:regras', (pasta) => prototipo.regras(String(pasta)))
 handle('atlas:prototipo:anotarRegra', (pasta, tela, texto) => prototipo.anotarRegra(String(pasta), String(tela), String(texto ?? '')))
 handle('atlas:prototipo:tirarRegra', (pasta, tela, i) => prototipo.tirarRegra(String(pasta), String(tela), Number(i)))
 handle('atlas:prototipo:aprovacao', (pasta) => prototipo.aprovacao(String(pasta)))
+// Comentários da equipe pelo link (grupo A2, 17/12/2026).
+handle('atlas:prototipo:comentariosEquipe', (pasta) => prototipo.comentariosEquipe(String(pasta)))
+handle('atlas:prototipo:tirarComentarioEquipe', (pasta, id) => prototipo.tirarComentarioEquipe(String(pasta), String(id)))
 handle('atlas:prototipo:aprovar', (pasta, ids) => prototipo.aprovar(String(pasta), ids === 'todas' ? 'todas' : (Array.isArray(ids) ? ids.slice(0, 2000).map(String) : [])))
 handle('atlas:prototipo:voltar', (pasta, numero) => prototipo.voltar(String(pasta), Number(numero)))
 // 3 versões de uma tela (Milestone 36): comparar e escolher. A escolha vira versão nova.
@@ -653,7 +656,7 @@ handle('atlas:prototipo:missoes', (pasta) => prototipo.missoes(String(pasta)))
 handle('atlas:prototipo:escolher', (pasta, telaId, html, titulo) => prototipo.escolherVersao(String(pasta), String(telaId), String(html), String(titulo)))
 // Link provisório para o celular (7 dias, servidor do Atlas): só o protótipo protegido sai; WhatsApp só do link recém-gerado.
 const linkCelular = criarLinkCelular({ cofre, hashComputador: async () => hash(), shell })
-handle('atlas:prototipo:link', (nome, documento) => linkCelular.publicar(String(nome), String(documento)))
+handle('atlas:prototipo:link', (nome, documento, obra) => linkCelular.publicar(String(nome), String(documento), typeof obra === 'string' ? obra : undefined))
 handle('atlas:prototipo:whatsapp', (url) => linkCelular.abrirWhatsApp(String(url)))
 handle('atlas:prototipo:progresso', (pasta) => prototipo.progresso(String(pasta)))
 handle('atlas:ideia:conferir', async (relato, fim) => {

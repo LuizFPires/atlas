@@ -789,6 +789,25 @@ export function criarArmazemPrototipos() {
       if (error || !data || data.size > 2_000_000) return null
       return JSON.parse(await data.text())
     },
+    // Comentários da equipe (17/12/2026): um arquivo por comentário em comentarios/<licenca>/<obra>/; apagados ao entregar.
+    async guardarComentario(caminho: string, c: unknown) {
+      const r = await pasta().upload(caminho, new Blob([JSON.stringify(c)], { type: 'application/json' }), { upsert: false, contentType: 'application/json' })
+      if (r.error) throw new Error(`comentario upload: ${String((r.error as { message?: string }).message ?? r.error)}`)
+    },
+    async listarComentarios(prefixo: string) {
+      const dir = prefixo.replace(/\/+$/, '')
+      const { data, error } = await pasta().list(dir, { limit: 200, sortBy: { column: 'name', order: 'asc' } })
+      if (error || !data) return []
+      return data.filter((f) => f.name.endsWith('.json')).map((f) => `${dir}/${f.name}`)
+    },
+    async lerComentario(caminho: string) {
+      const { data, error } = await pasta().download(caminho)
+      if (error || !data || data.size > 20_000) return null
+      return JSON.parse(await data.text())
+    },
+    async apagarComentarios(caminhos: string[]) {
+      if (caminhos.length) await pasta().remove(caminhos)
+    },
   }
 }
 

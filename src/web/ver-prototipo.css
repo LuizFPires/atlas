@@ -8,3 +8,21 @@
 .vp--msg p { margin: 0; max-width: 320px; font-size: 16px; line-height: 1.5; }
 
 .vp__prog { width: min(360px, 80vw); }
+
+/* Comentar o protótipo (grupo A2, 17/12/2026): botão na faixa e painel por cima, embaixo (cabe no celular). */
+.vp__comentar { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 99px; border: 0; background: #C6F135; color: #141619; font: 600 13px var(--font-text, system-ui, sans-serif); cursor: pointer; }
+.vp__painel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 80vh; overflow: auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); background: #1B1E22; border-top: 1px solid #2A2E33; border-radius: 18px 18px 0 0; box-shadow: 0 -12px 32px rgba(0,0,0,.45); }
+@media (min-width: 720px) { .vp__painel { left: auto; right: 16px; bottom: 16px; width: 380px; border: 1px solid #2A2E33; border-radius: 18px; } }
+.vp__painel-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.vp__painel-cab b { font-size: 16px; color: #EDEFEA; }
+.vp__x { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; border: 1px solid #2A2E33; background: none; color: #EDEFEA; cursor: pointer; }
+.vp__painel form { display: grid; gap: 8px; }
+.vp__rotulo { margin-top: 4px; font-size: 15px; font-weight: 600; color: #EDEFEA; }
+.vp__select, .vp__texto textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid #2A2E33; background: #141619; color: #EDEFEA; font: 15px var(--font-text, system-ui, sans-serif); }
+.vp__texto { display: flex; gap: 8px; align-items: flex-start; }
+.vp__texto textarea { resize: vertical; caret-color: #C6F135; }
+.vp__texto textarea:focus, .vp__select:focus { outline: none; border-color: #C6F135; }
+.vp__ok { margin: 0; color: #C6F135; font-size: 14px; }
+.vp__erro { margin: 0; color: #FF8A7A; font-size: 14px; }
+.vp__mandar { height: 44px; border-radius: 12px; border: 0; background: #C6F135; color: #141619; font: 700 15px var(--font-text, system-ui, sans-serif); cursor: pointer; }
+.vp__mandar:disabled { opacity: .45; cursor: default; }

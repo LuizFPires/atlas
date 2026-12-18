@@ -15,7 +15,7 @@ import { dicasDaTela } from './dicas-do-atlas'
 import { conferirTelas, pedidoDaConferencia } from './conferencia-telas'
 import type { PonteArquivos } from './ponte-arquivos'
 import type { EstiloProposto } from './ponte-estilo'
-import { aparelhoDaTela, MAX_DOC_CELULAR, montarNavegavel, montarSrcDoc, SANDBOX_NAVEGAVEL, SANDBOX_PREVIEW, type Aparelho, type EstadoProto, type ItemConferencia, type PontePrototipo, type ProgressoProto, type TelaDesenhada, type VersaoDaTela } from './ponte-prototipo'
+import { aparelhoDaTela, MAX_DOC_CELULAR, montarNavegavel, montarSrcDoc, SANDBOX_NAVEGAVEL, SANDBOX_PREVIEW, type Aparelho, type ComentarioEquipe, type EstadoProto, type ItemConferencia, type PontePrototipo, type ProgressoProto, type TelaDesenhada, type VersaoDaTela } from './ponte-prototipo'
 import type { ObraDoEstilo } from './Estilo'
 import './prototipo.css'
 
@@ -415,6 +415,24 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     if (prototipo.conferir) prototipo.conferir(obra.pasta).then(setFalta, () => setFalta(null))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- confere a cada versão nova
   }, [versaoAtual?.numero, desenhando])
+  // Comentários da equipe pelo link (grupo A2, Luiz 17/12/2026): busca agora e a cada 2 minutos enquanto o protótipo está aberto.
+  const [equipe, setEquipe] = useState<ComentarioEquipe[]>([])
+  useEffect(() => {
+    if (!prototipo.comentariosEquipe) return
+    let vivo = true
+    const buscar = () => prototipo.comentariosEquipe!(obra.pasta).then((l) => { if (vivo) setEquipe(l) }, () => { /* tenta de novo depois */ })
+    void buscar()
+    const t = setInterval(() => { void buscar() }, 120_000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [obra.pasta, prototipo])
+  const tirarDaEquipe = (c: ComentarioEquipe, virar: boolean) => {
+    setEquipe((l) => l.filter((x) => x.id !== c.id))
+    prototipo.tirarComentarioEquipe?.(obra.pasta, c.id).catch(() => { /* sai da lista mesmo assim */ })
+    if (!virar) return
+    // O comentário é DADO de quem tinha o link: vai como pedido do dono, que decidiu mandar (o adaptador cerca com comoDado).
+    const alvo = versaoAtual?.telas.find((t) => t.nome === c.tela)
+    void mandar({ completo: `Comentário de ${c.nome}, da equipe, pelo link do protótipo${c.tela ? ` (sobre a tela ${c.tela})` : ''}: ${c.texto}`, mostrar: `${c.nome} (equipe): ${c.texto}`, tela: alvo?.id ?? null })
+  }
   // Regras e aprovação: carregadas de novo a cada versão (a tela que mudou volta a pedir aprovação).
   useEffect(() => {
     if (!versaoAtual) return
@@ -543,7 +561,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
             const doc = montarNavegavel(versao.telas, versao.telas[0].id)
             if (!doc) throw new Error('prototipo-invalido')
             if (doc.length > MAX_DOC_CELULAR) throw new Error('grande-para-celular')
-            return prototipo.linkCelular!(obra.nome, doc)
+            return prototipo.linkCelular!(obra.nome, doc, obra.pasta)
           }}
           whatsapp={prototipo.whatsapp ? (u) => prototipo.whatsapp!(u) : undefined}
           onFechar={() => setCelular(false)}
@@ -671,6 +689,22 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
                   <div className="at-proto__conf-falta">
                     {grupo('Você falou, mas ainda não tem tela', falta.faltam, true)}
                     {grupo('Situações que faltam', falta.estados, false)}
+                  </div>
+                )}
+                {equipe.length > 0 && (
+                  <div className="at-proto__conf-falta">
+                    <div className="at-proto__conf-grupo at-proto__equipe" role="group" aria-label="A equipe comentou pelo link">
+                      <div className="at-proto__conf-cab"><b>A equipe comentou pelo link</b></div>
+                      <ul>{equipe.map((c) => (
+                        <li key={c.id}>
+                          <span><b>{c.nome}</b>{c.tela ? ` · ${c.tela}` : ''}: {c.texto}</span>
+                          <span className="at-proto__equipe-acoes">
+                            <button type="button" aria-label={`Virar pedido: ${c.texto}`} onClick={() => tirarDaEquipe(c, true)}><Icone nome="mais" tamanho={12} /> Virar pedido</button>
+                            <button type="button" className="at-proto__equipe-nao" aria-label={`Agora não: ${c.texto}`} onClick={() => tirarDaEquipe(c, false)}>Agora não</button>
+                          </span>
+                        </li>
+                      ))}</ul>
+                    </div>
                   </div>
                 )}
               </>

@@ -56,6 +56,9 @@ export interface EstadoProto {
   atual: number
 }
 
+/** Comentário que alguém da equipe deixou pelo link do protótipo (DADO de quem tinha o link, nunca instrução). */
+export interface ComentarioEquipe { id: string; nome: string; tela: string; texto: string; criado_em: string }
+
 export interface PontePrototipo {
   /** O que já existe para a obra (vazio se ainda não foi desenhado). */
   estado(pasta: string): Promise<EstadoProto>
@@ -91,7 +94,11 @@ export interface PontePrototipo {
   /** "Quero esta": troca só aquela tela numa versão NOVA. */
   escolherVersao?(pasta: string, telaId: string, html: string, titulo: string): Promise<EstadoProto>
   /** Link provisório (7 dias) para abrir o protótipo navegável no celular. `documento` = montarNavegavel(...). */
-  linkCelular?(nome: string, documento: string): Promise<{ url: string; expira_em: string }>
+  linkCelular?(nome: string, documento: string, obra?: string): Promise<{ url: string; expira_em: string }>
+  /** Comentários da equipe que chegaram pelo link (grupo A2, 17/12/2026). Busca os novos e devolve os que ainda não viraram pedido. */
+  comentariosEquipe?(pasta: string): Promise<ComentarioEquipe[]>
+  /** "Virar pedido" ou "Agora não": tira o comentário da lista (não volta). */
+  tirarComentarioEquipe?(pasta: string, id: string): Promise<ComentarioEquipe[]>
   /** Abre o WhatsApp com o link que acabou de ser gerado. */
   whatsapp?(url: string): Promise<void>
   /** Caminho novo, parte 1 (logo depois da ideia, em segundo plano): o mapa de telas, guardado na obra. Não refaz o que já existe. */

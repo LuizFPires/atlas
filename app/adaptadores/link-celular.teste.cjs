@@ -51,3 +51,28 @@ test('link do celular aceita protótipo grande (5 MB, M42)', async () => {
   await l.publicar('Colore', DOC + 'x'.repeat(5_000_000))
   assert.equal(chamadas.length, 1)
 })
+
+// 17/12/2026 (grupo A2): o link leva a pasta da obra, para os comentários da equipe voltarem para ela.
+test('publicar com a obra: manda o nome da pasta junto', async () => {
+  const { l, chamadas } = montar()
+  await l.publicar('Colore', DOC, 'colore')
+  assert.equal(JSON.parse(chamadas[0].init.body).obra, 'colore')
+})
+
+test('comentários da equipe: busca os da obra com a credencial e devolve só o que é comentário de verdade', async () => {
+  const { l, chamadas } = montar({ comentarios: [
+    { id: '1', nome: 'Bia', tela: 'Agenda', texto: 'Falta o almoço', criado_em: '2026-12-17T20:00:00.000Z' },
+    { id: 2, nome: 'x' }, 'lixo',
+  ] })
+  const r = await l.comentarios('colore')
+  assert.deepEqual(r, [{ id: '1', nome: 'Bia', tela: 'Agenda', texto: 'Falta o almoço', criado_em: '2026-12-17T20:00:00.000Z' }])
+  assert.equal(chamadas[0].url, 'https://api.test/functions/v1/api/prototipo/comentarios')
+  assert.equal(chamadas[0].init.headers['X-Atlas-Dispositivo'], 'tok')
+  assert.deepEqual(JSON.parse(chamadas[0].init.body), { email: 'ana@loja.com', computador_hash: 'h'.repeat(64), obra: 'colore' })
+})
+
+test('comentários: sem internet ou servidor recusando, devolve lista vazia (tenta de novo depois)', async () => {
+  assert.deepEqual(await montar({ erro: 'x' }, 500).l.comentarios('colore'), [])
+  const l = criarLinkCelular({ cofre: { ler: async () => null }, hashComputador: async () => 'h', api: 'https://api.test/functions/v1/api', buscar: async () => { throw new Error('x') }, shell: {} })
+  assert.deepEqual(await l.comentarios('colore'), [])
+})
