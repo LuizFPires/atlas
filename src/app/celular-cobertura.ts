@@ -62,6 +62,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   // Os 10 jeitos de usar (M152): no celular, a obra nova segue com o visual que o Atlas escolhe; escolher o jeito pelo celular é o M154.
   'atlas:estilo:jeito-novo': { excecao: 'Criar o jeito 11 ("Nenhum me agradou") faz parte da tela de escolha dos jeitos, que hoje é do computador. Pelo celular, a obra nova anda com o visual que o Atlas escolhe; a escolha do jeito pelo celular entra no milestone 154 (anotado no PLAN).' },
   'atlas:estilo:frases': { excecao: 'Adaptar as telas dos 10 jeitos à ideia serve à tela de escolha do computador. Pelo celular, a obra nova anda com o visual que o Atlas escolhe; a escolha do jeito pelo celular entra no milestone 154 (anotado no PLAN).' },
+  'atlas:prototipo:trocarCor': { excecao: 'Trocar a cor tocando na paleta é do modo Editar no computador (18/12/2026). Pelo celular, o dono pede a troca de cor em Pedir mudança, que já funciona.' },
   'atlas:prototipo:trocarTexto': { excecao: 'Trocar texto tocando na tela é do modo Editar no computador (17/12/2026). Pelo celular, o dono pede a mesma troca em Pedir mudança, que já funciona.' },
   'atlas:prototipo:regras': { mostra: 'projeto (regras das telas, no protótipo)' },
   'atlas:prototipo:anotarRegra': { excecao: 'Anotar regra na tela é do modo Editar no computador (17/12/2026). Pelo celular, a regra vai em Pedir mudança, que já funciona; a tela de Editar no celular entra com o grupo D.' },
@@ -73,7 +74,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:prototipo:comentariosEquipe': { excecao: 'Os comentários da equipe (17/12/2026) chegam pelo link do protótipo e aparecem no protótipo do computador, onde viram pedido. Pelo celular, o dono vê o comentário no WhatsApp ou no próprio link e pede a mesma coisa em Pedir mudança, que já funciona; a lista no celular entra com o grupo D (anotado no PLAN).' },
   'atlas:prototipo:tirarComentarioEquipe': { excecao: 'Parte de atlas:prototipo:comentariosEquipe (Agora não, no protótipo do computador).' },
   'atlas:prototipo:conferir': { excecao: 'A conferência do que falta (17/12/2026) roda junto com o protótipo no computador e vira pedido de mudança; pelo celular, o dono pede o que falta em Pedir mudança, que já funciona. Os cartões da conferência no celular entram com a proposta dos pedidos de mudança.' },
-  'atlas:prototipo:estado': { mostra: 'projeto (telas navegáveis)' }, 'atlas:prototipo:desenhar': { celular: ['obra_nova'] }, 'atlas:prototipo:ajustar': { celular: ['ajuste'] },
+  'atlas:prototipo:estado': { mostra: 'projeto (telas navegáveis)' }, 'atlas:prototipo:desenhar': { celular: ['obra_nova'] }, 'atlas:prototipo:ajustar': { celular: ['ajuste'] }, 'atlas:prototipo:pedir': { celular: ['ajuste'] }, 'atlas:prototipo:pedidos': { mostra: 'projeto (pedidos de mudança)' }, 'atlas:prototipo:refazerPedido': { celular: ['ajuste'] },
   'atlas:prototipo:voltar': { excecao: 'Voltar a uma versão antiga compara as versões lado a lado. Pelo celular, peça o ajuste em palavras ("volte o botão como estava").' },
   'atlas:prototipo:relato': { interno: 'lê o relato guardado' }, 'atlas:prototipo:versoes': { mostra: 'projeto' },
   'atlas:prototipo:marcacao': { excecao: 'Marcar um ponto exato na tela com o mouse. Pelo celular, o ajuste é falado.' },

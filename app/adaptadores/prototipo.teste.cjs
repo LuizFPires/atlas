@@ -1297,6 +1297,24 @@ describe('modo Editar e modo Aprovar', () => {
     const r = await p.trocarTexto('obra', 'a', 'Total & resumo', 'Resumo do dia')
     assert.match(r.estado.versoes.at(-1).telas.find((t) => t.id === 'a').html, /<p>Resumo do dia<\/p>/)
   })
+  // Luiz, 18/12/2026 19h31 ("o pedido de mudança de cor até agora não aconteceu"): trocar a cor de destaque é regra fixa, na hora,
+  // sem o Claude: a cor de destaque das telas (a cor forte que mais aparece) vira a nova em todas as telas.
+  test('trocar a cor de destaque: na hora, sem o Claude, em todas as telas; cinzas e brancos ficam', async () => {
+    const m = montar()
+    m.emFila({ telas: [{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }] }, { telas: [{ id: 'a', nome: 'A', html: '<style>.b{background:#C48A2C;color:#fff;border:1px solid #E5E5E5}</style><button class="b">Ok</button>' }, { id: 'b', nome: 'B', html: '<a style="color:#c48a2c">x</a><p style="color:#333333">y</p>' }] })
+    await m.p.desenhar('obra', 'Clínica', ESTILO, 'x')
+    m.chamadas.length = 0
+    const r = await m.p.trocarCor('obra', '#0F6B5C')
+    assert.equal(m.chamadas.length, 0)
+    const [a, b] = r.estado.versoes.at(-1).telas
+    assert.match(a.html, /background:#0F6B5C/)
+    assert.match(a.html, /#fff/)
+    assert.match(a.html, /#E5E5E5/)
+    assert.match(b.html, /color:#0F6B5C/)
+    assert.match(b.html, /#333333/)
+    assert.equal(r.rapido.telas, 2)
+    await assert.rejects(() => m.p.trocarCor('obra', 'red;}</style>'), /cor-invalida/)
+  })
   test('texto que não aparece uma vez só: null (a tela pede ao Claude)', async () => {
     const { p } = await pronto()
     assert.equal(await p.trocarTexto('obra', 'a', 'não existe', 'x'), null)
