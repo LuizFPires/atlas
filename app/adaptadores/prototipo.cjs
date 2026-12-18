@@ -458,7 +458,7 @@ function comLogo(html, url) {
   return html.replace(LOGO_RE, (_t, tag, attrs, texto) => `<${tag}${attrs}><img src="${url}" alt="${escAttr(texto.trim())}" style="${ESTILO_LOGO}"></${tag}>`)
 }
 
-function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null, esperaVezMs = 1000, esperaVezMaxMs = 60 * 60_000, reduzirImagem = null }) {
+function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null, esperaVezMs = 1000, esperaVezMaxMs = 60 * 60_000, reduzirImagem = null, comentariosDoLink = null }) {
   const logos = new Map() // pasta -> { chave, url }
   function logoDaObra(pasta) {
     let partes
@@ -682,6 +682,16 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
   // Regras das telas e telas aprovadas (modo Editar e modo Aprovar, 17/12/2026).
   const marca = (html) => crypto.createHash('sha1').update(String(html)).digest('hex').slice(0, 16)
   const lerAprovadas = (pasta) => { try { const j = lerJson(caminhoSeguro(raiz, pasta, 'prototipo', 'aprovadas.json')); return j && typeof j === 'object' && !Array.isArray(j) ? j : {} } catch { return {} } }
+  function lerComentariosEquipe(pasta) {
+    try {
+      const j = lerJson(caminhoSeguro(raiz, pasta, 'prototipo', 'comentarios-equipe.json'))
+      return { lista: Array.isArray(j?.lista) ? j.lista.filter((c) => c && typeof c.id === 'string') : [], tirados: Array.isArray(j?.tirados) ? j.tirados.filter((x) => typeof x === 'string') : [] }
+    } catch { return { lista: [], tirados: [] } }
+  }
+  function gravarComentariosEquipe(pasta, c) {
+    garantirSubpasta(raiz, pasta, 'prototipo')
+    gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'comentarios-equipe.json'), JSON.stringify(c))
+  }
   function lerRegras(pasta) {
     try {
       const j = lerJson(caminhoSeguro(raiz, pasta, 'prototipo', 'regras.json'))
@@ -1031,6 +1041,31 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
       if (!l.length) delete r[telaId]
       gravarRegras(pasta, r)
       return Promise.resolve(r)
+    },
+
+    /** Comentários da equipe (grupo A2, 17/12/2026): quem recebeu o link comenta; aqui buscamos os novos (o servidor apaga o
+     *  que entregou) e guardamos em prototipo/comentarios-equipe.json até o dono virar em pedido ou dizer "agora não".
+     *  Comentário é DADO de quem tinha o link: nunca vira instrução sem o dono mandar. */
+    async comentariosEquipe(pasta) {
+      pasta = String(pasta)
+      const atuais = lerComentariosEquipe(pasta)
+      let novos = []
+      if (typeof comentariosDoLink === 'function') { try { novos = await comentariosDoLink(pasta) } catch { novos = [] } }
+      const vistos = new Set([...atuais.lista.map((c) => c.id), ...atuais.tirados])
+      const chegaram = (Array.isArray(novos) ? novos : []).filter((c) => c && typeof c.id === 'string' && !vistos.has(c.id) && typeof c.texto === 'string' && c.texto.trim())
+        .map((c) => ({ id: c.id.slice(0, 80), nome: umaLinha(c.nome, 40), tela: umaLinha(c.tela ?? '', 80), texto: String(c.texto).slice(0, 1000), criado_em: typeof c.criado_em === 'string' ? c.criado_em : '' }))
+      if (chegaram.length) { atuais.lista = [...atuais.lista, ...chegaram].slice(-200); gravarComentariosEquipe(pasta, atuais) }
+      return atuais.lista
+    },
+    async tirarComentarioEquipe(pasta, id) {
+      pasta = String(pasta)
+      const atuais = lerComentariosEquipe(pasta)
+      if (atuais.lista.some((c) => c.id === String(id))) {
+        atuais.lista = atuais.lista.filter((c) => c.id !== String(id))
+        atuais.tirados = [...atuais.tirados, String(id)].slice(-400)
+        gravarComentariosEquipe(pasta, atuais)
+      }
+      return atuais.lista
     },
 
     /** Modo Aprovar (17/12/2026): telas aprovadas uma a uma (ou todas). Guardado com a impressão de cada tela: a tela que muda

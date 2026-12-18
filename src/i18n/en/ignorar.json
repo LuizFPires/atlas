@@ -1,4 +1,6 @@
 [
+"Comentário de {0}, da equipe, pelo link do protótipo{1}: {2}",
+"(sobre a tela {0})",
 "if(m&&m.tipo==='atlas:ir'&&typeof m.id==='string'&&ids.indexOf(m.id)>=0)location.hash='tela-'+m.id;",
 "if(m&&m.tipo==='atlas:editar')ed=!!m.ligado});var ed=false;",
 "addEventListener('click',function(e){if(!ed)return;var p=e.composedPath?e.composedPath():[],el=null;",

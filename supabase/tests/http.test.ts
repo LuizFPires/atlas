@@ -80,6 +80,28 @@ describe('http', () => {
   })
 })
 
+describe('/prototipo/comentar e /prototipo/comentarios (grupo A2)', () => {
+  it('a equipe comenta pelo token; o computador busca com a credencial e recebe só os da obra', async () => {
+    const { m, c } = ctx()
+    await m.ativar()
+    const guardados = new Map<string, unknown>(); const com = new Map<string, unknown>()
+    const cc = { ...c, origemWeb: 'https://atlas-ia.app.br', prototipos: {
+      guardar: async (t: string, v: unknown) => { guardados.set(t, v) }, ler: async (t: string) => (guardados.get(t) as never) ?? null,
+      guardarComentario: async (k: string, v: unknown) => { com.set(k, v) }, listarComentarios: async (p: string) => [...com.keys()].filter((k) => k.startsWith(p)),
+      lerComentario: async (k: string) => (com.get(k) as never) ?? null, apagarComentarios: async (ks: string[]) => { for (const k of ks) com.delete(k) },
+    } }
+    const doc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"><section id="tela-a">oi</section>'
+    const r = await post(cc, '/prototipo/link', { email: 'ana@loja.com', computador_hash: H1, nome: 'Colore', documento: doc, obra: 'colore' }, { 'X-Atlas-Dispositivo': TOKEN })
+    const token = (await r.json()).url.split('/p/')[1]
+    expect((await post(cc, '/prototipo/comentar', { token, nome: 'Bia', tela: 'Início', texto: 'Gostei' })).status).toBe(200)
+    expect((await post(cc, '/prototipo/comentarios', { email: 'ana@loja.com', computador_hash: H1, obra: 'colore', token_dispositivo: TOKEN })).status).toBe(403)
+    const b = await post(cc, '/prototipo/comentarios', { email: 'ana@loja.com', computador_hash: H1, obra: 'colore' }, { 'X-Atlas-Dispositivo': TOKEN })
+    expect(b.status).toBe(200)
+    expect(b.headers.get('Cache-Control')).toBe('no-store')
+    expect((await b.json()).comentarios).toEqual([expect.objectContaining({ nome: 'Bia', texto: 'Gostei', tela: 'Início' })])
+  })
+})
+
 describe('/prototipo/link e /prototipo/ver', () => {
   it('o app publica com a credencial no cabeçalho; o site lê pelo token; resposta sem cache', async () => {
     const { m, c } = ctx()

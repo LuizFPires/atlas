@@ -26,7 +26,7 @@ import { desmarcarPeloLink, falarAgora, horariosDoSite, horariosParaTrocar, lemb
 import { destravar, ficarDisponivel, salvarSala, meusLivres, naoConsigoAtender, salvarHorarios, marcarPeloRepresentante, travar, trocarHorario, verAgenda, verConversa } from './representante-agenda.ts'
 import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, representantePublico, verRepresentante } from './representantes.ts'
 import { type FontesAtualizacao, verAtualizacao } from './atualizacao.ts'
-import { type ArmazemPrototipos, publicarPrototipo, verPrototipo } from './prototipo-link.ts'
+import { type ArmazemPrototipos, buscarComentarios, comentarPrototipo, publicarPrototipo, verPrototipo } from './prototipo-link.ts'
 import type { DepsPagamento } from './pagamento/config.ts'
 import { cancelarCompra, cancelarMensalidade } from './pagamento/cancelamento.ts'
 import { processarAtrasos } from './pagamento/atraso.ts'
@@ -686,10 +686,15 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         return json(await baixarReferencia(ctx.deps, ctx.celular, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, id: b.id }), 200, { 'Cache-Control': 'no-store' })
       case '/prototipo/link': {
         const origem = (ctx.origemWeb ?? '').split(',').map((x) => x.trim()).find(Boolean)
-        return json(await publicarPrototipo(ctx.deps, ctx.prototipos, origem, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, nome: s('nome'), documento: s('documento') }), 200, { 'Cache-Control': 'no-store' })
+        return json(await publicarPrototipo(ctx.deps, ctx.prototipos, origem, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, nome: s('nome'), documento: s('documento'), obra: s('obra') }), 200, { 'Cache-Control': 'no-store' })
       }
       case '/prototipo/ver':
         return json(await verPrototipo(ctx.deps, ctx.prototipos, s('token')), 200, { 'Cache-Control': 'no-store' })
+      // 17/12/2026 (grupo A2): comentários da equipe pelo link (público, com limite) e a busca do computador (apaga ao entregar).
+      case '/prototipo/comentar':
+        return json(await comentarPrototipo(ctx.deps, ctx.prototipos, { token: s('token'), nome: s('nome'), tela: s('tela'), texto: s('texto') }), 200, { 'Cache-Control': 'no-store' })
+      case '/prototipo/comentarios':
+        return json(await buscarComentarios(ctx.deps, ctx.prototipos, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, obra: s('obra') }), 200, { 'Cache-Control': 'no-store' })
       case '/atualizacao':
         return json(await verAtualizacao(ctx.deps, ctx.atualizacao, { email: s('email'), computador_hash: s('computador_hash'), token_dispositivo: dispositivo, versao: s('versao'), sistema: s('sistema') === 'mac' ? 'mac' : 'windows' }), 200, { 'Cache-Control': 'no-store' })
       // M65: o Atlas não constrói outro Atlas (pedido bloqueado, pedido de análise, situação da obra).

@@ -827,3 +827,44 @@ test('aprovação: faltando telas, o botão de seguir aprova as que faltam e seg
   expect(aprovar).toHaveBeenCalledWith('agenda-da-barbearia-do-ze', 'todas')
   expect(onConcluir).toHaveBeenCalled()
 })
+
+// Grupo A2 (Luiz, 17/12/2026, opção A): a equipe comenta pelo link; no protótipo, cada comentário vira pedido ou "agora não".
+describe('comentários da equipe', () => {
+  const COMENT = [{ id: 'c1', nome: 'Bia', tela: 'Agenda do dia', texto: 'Falta o horário de almoço', criado_em: '2026-12-17T20:00:00.000Z' }]
+  test('aparecem com o nome de quem comentou; "Virar pedido" manda ao Atlas e tira da lista', async () => {
+    const base = criarPrototipoFixture()
+    const ajustar = vi.spyOn(base, 'ajustar')
+    const tirar = vi.fn(async () => [])
+    const p: PontePrototipo = { ...base, ajustar, comentariosEquipe: async () => COMENT, tirarComentarioEquipe: tirar }
+    const { user } = await montar(p)
+    const grupo = await screen.findByRole('group', { name: 'A equipe comentou pelo link' })
+    expect(within(grupo).getByText(/Bia/)).toBeInTheDocument()
+    expect(within(grupo).getByText(/Falta o horário de almoço/)).toBeInTheDocument()
+    await user.click(within(grupo).getByRole('button', { name: 'Virar pedido: Falta o horário de almoço' }))
+    expect(ajustar).toHaveBeenCalled()
+    const pedido = ajustar.mock.calls.at(-1)![1]
+    expect(pedido).toContain('Bia'); expect(pedido).toContain('Falta o horário de almoço'); expect(pedido).toContain('Agenda do dia')
+    expect(tirar).toHaveBeenCalledWith('agenda-da-barbearia-do-ze', 'c1')
+    expect(screen.queryByRole('group', { name: 'A equipe comentou pelo link' })).toBeNull()
+  })
+  test('"Agora não" só tira da lista, sem pedir nada ao Atlas', async () => {
+    const base = criarPrototipoFixture()
+    const ajustar = vi.spyOn(base, 'ajustar')
+    const tirar = vi.fn(async () => [])
+    const { user } = await montar({ ...base, ajustar, comentariosEquipe: async () => COMENT, tirarComentarioEquipe: tirar })
+    const grupo = await screen.findByRole('group', { name: 'A equipe comentou pelo link' })
+    const antes = ajustar.mock.calls.length
+    await user.click(within(grupo).getByRole('button', { name: 'Agora não: Falta o horário de almoço' }))
+    expect(tirar).toHaveBeenCalledWith('agenda-da-barbearia-do-ze', 'c1')
+    expect(ajustar.mock.calls.length).toBe(antes)
+  })
+  test('o link para o celular leva a pasta da obra (para os comentários voltarem para ela)', async () => {
+    const base = criarPrototipoFixture()
+    const link = vi.spyOn(base, 'linkCelular' as never) as unknown as ReturnType<typeof vi.fn>
+    const { user } = await montar(base)
+    await user.click(await screen.findByRole('button', { name: /Ver no celular/ }))
+    await screen.findByText(/atlas-ia\.app\.br\/p\//, undefined, { timeout: 4000 }).catch(() => null)
+    expect(link).toHaveBeenCalled()
+    expect(link.mock.calls[0][2]).toBe('agenda-da-barbearia-do-ze')
+  })
+})

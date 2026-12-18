@@ -555,3 +555,9 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play__numeros .at-play__n--ok:not(.at-play__n--on) { color: #C6F135; box-shadow: inset 0 0 0 1px #C6F135; }
 @keyframes at-ideia-pulsa { 0%, 100% { box-shadow: 0 0 0 10px rgba(198, 241, 53, .12); } 50% { box-shadow: 0 0 0 18px rgba(198, 241, 53, .05); } }
 @media (prefers-reduced-motion: reduce) { .at-play__falar--on { animation: none; } .at-play--editar .at-play__palco { transition: none; } }
+
+/* Comentários da equipe pelo link (grupo A2, 17/12/2026) */
+.at-proto__equipe { border-color: var(--lime); }
+.at-proto__equipe li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.at-proto__equipe-acoes { display: inline-flex; gap: 6px; flex-shrink: 0; }
+.at-proto__conf-grupo li button.at-proto__equipe-nao { background: none; color: var(--text); border: 1px solid var(--card-b); }

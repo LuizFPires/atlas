@@ -1,4 +1,9 @@
 {
+  "{0} (equipe): {1}": "{0} (team): {1}",
+  "A equipe comentou pelo link": "Your team commented through the link",
+  "Virar pedido: {0}": "Turn into a request: {0}",
+  "Virar pedido": "Turn into a request",
+  "Agora não: {0}": "Not now: {0}",
   "Texto": "Text",
   "Cor": "Color",
   "Ordem": "Order",
