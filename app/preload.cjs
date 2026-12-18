@@ -243,6 +243,8 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     obra: (pasta) => chamar('atlas:nuvem:obra', String(pasta)),
     jeito: (valor) => chamar('atlas:nuvem:jeito', valor === 'nuvem' ? 'nuvem' : 'computador'),
     liberarNoAr: (sim) => chamar('atlas:nuvem:liberarNoAr', sim === true),
+    ligacao: (pasta) => chamar('atlas:nuvem:ligacao', String(pasta)),
+    ligarAgora: (pasta) => chamar('atlas:nuvem:ligarAgora', String(pasta)),
   },
   // Revisão geral (Luiz, 07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto.
   revisao: {

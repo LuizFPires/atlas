@@ -254,3 +254,20 @@ test('chaves do colocar no ar: "Liberar" e "Agora não" ficam lembrados; trocar 
   n.escolher('nuvem')
   assert.equal(n.config().noar, true)
 })
+
+// Luiz (18/12/2026 11h06, obra APV do João): a nuvem estava escolhida, mas a obra nunca foi ligada e ninguém ficou sabendo.
+// A regra fixa diz em que pé está a ligação de UMA obra e o que falta, para o Atlas avisar com o motivo e o botão certo.
+test('situacaoDaLigacao: diz o que falta para a obra trabalhar na nuvem', () => {
+  const { situacaoDaLigacao } = require('./nuvem.cjs')
+  const base = { nuvemEscolhida: true, temRepo: true, ligada: false, claudeAutorizado: true, appInstalado: true, erro: null }
+  assert.deepEqual(situacaoDaLigacao({ ...base, nuvemEscolhida: false }), { situacao: 'so-computador' })
+  assert.deepEqual(situacaoDaLigacao({ ...base, ligada: true }), { situacao: 'ligada' })
+  assert.deepEqual(situacaoDaLigacao({ ...base, temRepo: false }), { situacao: 'sem-github' })
+  assert.deepEqual(situacaoDaLigacao({ ...base, claudeAutorizado: false }), { situacao: 'sem-claude' })
+  assert.deepEqual(situacaoDaLigacao({ ...base, appInstalado: false }), { situacao: 'sem-app' })
+  assert.deepEqual(situacaoDaLigacao({ ...base, appInstalado: null }), { situacao: 'ligando' })
+  assert.deepEqual(situacaoDaLigacao(base), { situacao: 'ligando' })
+  assert.deepEqual(situacaoDaLigacao({ ...base, erro: 'servidor-indisponivel' }), { situacao: 'falhou', erro: 'servidor-indisponivel' })
+  // Erro estranho não vai para a tela como veio: só códigos conhecidos (o resto vira "desconhecido").
+  assert.deepEqual(situacaoDaLigacao({ ...base, erro: 'Error: <script>x' }), { situacao: 'falhou', erro: 'desconhecido' })
+})

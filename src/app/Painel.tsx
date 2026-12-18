@@ -25,6 +25,7 @@ import { ConviteRevisao, GavetaRevisao, useRevisao } from './RevisaoGeral'
 import { resumoRevisao, type PonteRevisao } from './ponte-revisao'
 import type { EstadoMelhoriaLogin, PonteMelhoria } from './ponte-melhoria'
 import type { JeitoDeTrabalhar, NuvemDaObra, PonteNuvem } from './ponte-nuvem'
+import { AvisoNuvemObra } from './AvisoNuvemObra'
 import { AvisoNoArNuvem, CartaoOndeTrabalha, ConfirmacaoNuvem, SeloNuvem, confirmacaoDaNuvemPendente, fecharConfirmacaoDaNuvem } from './Nuvem'
 import './painel.css'
 import { localDaTela } from '../i18n/formato'
@@ -399,6 +400,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         {/* Luiz, 11/12/2026 14h24: o monitor ao vivo (o mesmo do celular) com a obra trabalhando. */}
         {momento?.nivel === 'trabalhando' && <MonitorAoVivo painel={painel} pasta={obra.pasta} />}
         {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
+        {nuvem?.ligacao && !concluida && <AvisoNuvemObra nuvem={nuvem} pasta={obra.pasta} nome={obra.nome} />}
         {nuvem && perguntarNoAr && <AvisoNoArNuvem nuvem={nuvem} onFechar={() => setPerguntarNoAr(false)} />}
         {nuvem && nuvemLigada && confirmarNuvem && cfgNuvem && (
           <ConfirmacaoNuvem claude={cfgNuvem.claude} github={githubOk} chaves={cfgNuvem.chaves} onde={nv} pausada={sit === 'pausada'} onEntendi={fecharConfirmacao}

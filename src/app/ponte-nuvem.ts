@@ -31,7 +31,14 @@ export interface PonteNuvem {
   jeito?(valor: JeitoDeTrabalhar): Promise<ConfigNuvem & { pausada?: boolean }>
   /** "Liberar" (true) ou "Agora não" (false) o colocar no ar pela nuvem (as chaves vão do computador ao cofre do GitHub). */
   liberarNoAr?(sim: boolean): Promise<ConfigNuvem>
+  /** Luiz (18/12/2026, obra APV do João): em que pé está a ligação desta obra com a nuvem (e o que falta). */
+  ligacao?(pasta: string): Promise<LigacaoNuvem>
+  /** Tenta ligar agora (sem esperar os 5 minutos) e devolve a situação nova. */
+  ligarAgora?(pasta: string): Promise<LigacaoNuvem>
 }
+
+export type SituacaoLigacao = 'so-computador' | 'ligada' | 'sem-github' | 'sem-claude' | 'sem-app' | 'ligando' | 'falhou'
+export interface LigacaoNuvem { situacao: SituacaoLigacao; erro?: string }
 
 export function criarNuvemFixture(inicio: Partial<ConfigNuvem> = {}, { appInstalado = false } = {}): PonteNuvem & { appInstalado: boolean; pausada: boolean } {
   let c: ConfigNuvem = { escolha: null, ligada: false, claudeAutorizado: false, ...inicio }
