@@ -188,3 +188,32 @@ test('trazer nunca apaga um teste da ideia daqui (o notebook tem testes antigos 
   assert.equal(fs.readFileSync(path.join(pc, '.atlas', 'testes', '1', 'teste.json'), 'utf8'), '{"n":1}')
   assert.equal(fs.readFileSync(path.join(pc, '.atlas', 'testes', '2', 'teste.json'), 'utf8'), '{"n":2}')
 })
+
+// ZOE CLINIC (Luiz, 18/12/2026): a main do computador tinha 2 commits que nunca subiram (a fundação e o projeto); a nuvem começou do
+// commit anterior, refez os dela e construiu os andares 1 a 8. O "puxar" não conseguia andar (separou) e o Atlas ficava parado.
+test('puxar: main do computador separada da do GitHub é guardada de lado e a main volta a ser a do GitHub', async () => {
+  const { pc, nuvem } = montar()
+  const e = criarEstadoDaObra({ rodarGit })
+  escrever(pc, 'projeto.md', 'versão do computador\n'); git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'docs: projeto da obra')
+  escrever(nuvem, 'projeto.md', 'versão da nuvem\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'docs: projeto da obra (nuvem)')
+  escrever(nuvem, 'm1.txt', 'andar 1\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'm1'); git(nuvem, 'push', '-q', 'origin', 'main')
+  const r = await e.puxar(pc)
+  assert.equal(r.ok, true)
+  assert.equal(r.andou, true)
+  assert.match(r.guardou, /^atlas-guardado\/main-\d{12}$/)
+  assert.equal(git(pc, 'rev-parse', 'main').trim(), git(nuvem, 'rev-parse', 'HEAD').trim())
+  assert.equal(fs.readFileSync(path.join(pc, 'm1.txt'), 'utf8'), 'andar 1\n')
+  // Nada se perde: os commits que só existiam aqui ficam no ramo guardado.
+  assert.equal(git(pc, 'log', '-1', '--format=%s', r.guardou).trim(), 'docs: projeto da obra')
+})
+
+test('puxar: main separada com arquivo mexido não é tocada', async () => {
+  const { pc, nuvem } = montar()
+  const e = criarEstadoDaObra({ rodarGit })
+  escrever(pc, 'a.txt', 'pc\n'); git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'pc')
+  escrever(nuvem, 'b.txt', 'nuvem\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'nuvem'); git(nuvem, 'push', '-q', 'origin', 'main')
+  escrever(pc, 'a.txt', 'mexido\n')
+  const antes = git(pc, 'rev-parse', 'main').trim()
+  assert.deepEqual(await e.puxar(pc), { ok: false, andou: false, motivo: 'mexido', atrasada: true })
+  assert.equal(git(pc, 'rev-parse', 'main').trim(), antes)
+})
