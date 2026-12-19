@@ -5466,6 +5466,9 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	/** Luiz, 11/12/2026: o que o Claude diz quando saiu da conta (sessão vencida, precisa entrar de novo). Não é defeito da obra. */
 	const RE_SAIU_DA_CONTA = /OAuth (session|token) (has )?expired|could not be refreshed|Please run \/login|not logged in|Invalid API key|authentication_error|Failed to authenticate/i;
 	const MAX_RELIGAR_LOGIN = 2;
+	const RE_SEM_INTERNET = /Can't reach the API server|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|network (is )?unreachable|check your internet/i;
+	const MAX_RELIGAR_REDE = 3;
+	const MOTIVO_REDE = "A internet deste computador caiu. Não é problema da obra: quando a conexão voltar, ela continua sozinha, sem gastar tentativa.";
 	const MOTIVO_TRAZENDO = "O Atlas está trazendo do GitHub o que a nuvem já fez nesta obra. A obra só continua neste computador depois que isso chegar, para não refazer nada. Ele tenta de novo a cada minuto. Se passar de 10 minutos, toque em Chamar o Claude.";
 	const MOTIVO_NUVEM = "A nuvem do seu GitHub está terminando um passo desta obra. Assim que ela entregar (no máximo 10 minutos), a obra continua neste computador sozinha. Você não precisa fazer nada.";
 	const MOTIVO_LOGIN = "O Claude deste computador saiu da conta. Entre de novo no Claude (à esquerda, em Plano Claude): assim que entrar, a obra volta sozinha, sem gastar tentativa.";
@@ -5877,6 +5880,41 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					}
 				}
 			}
+			if (RE_SEM_INTERNET.test(String(l.fala || ""))) {
+				const vezes = v && v.codigo === "sem-internet" ? Number(v.religouRede) || 0 : 0;
+				if (vezes < MAX_RELIGAR_REDE) {
+					if (await falta(pasta)) {
+						if (!v || v.codigo !== "sem-internet" || v.fimVisto !== fim) gravar(pasta, {
+							situacao: "tentando",
+							tentativa: v ? Number(v.tentativa) || 0 : 0,
+							de: MAX_TENTATIVAS,
+							motivo: MOTIVO_REDE,
+							codigo: "sem-internet",
+							religouRede: vezes,
+							fimVisto: fim
+						});
+						return;
+					}
+					try {
+						await garantirKit(pasta);
+						construcao.linha.religar(pasta);
+						anotar(pasta, "retomada", "A internet voltou: o Atlas religou a obra na hora.");
+						gravar(pasta, {
+							situacao: "tentando",
+							tentativa: v ? Number(v.tentativa) || 0 : 0,
+							de: MAX_TENTATIVAS,
+							motivo: MOTIVO_REDE,
+							codigo: "sem-internet",
+							religouRede: vezes + 1,
+							fimVisto: "religou",
+							religouEm: new Date(t).toISOString()
+						});
+						return;
+					} catch (e) {
+						if (e && e.message === "ja-rodando") return;
+					}
+				}
+			}
 			const falaLinha = limparFala(l.fala) || (v && typeof v.fala === "string" ? v.fala : "");
 			const comFala = falaLinha ? { fala: falaLinha } : {};
 			let estado = v && v.fimVisto === fim ? v : null;
@@ -6020,7 +6058,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					tentativa: Number(v.tentativa) || 0,
 					de: MAX_TENTATIVAS,
 					motivo: String(v.motivo || ""),
-					...v.codigo === "claude-nao-logado" || v.codigo === "obra-na-nuvem" || v.codigo === "main-atrasada" ? { codigo: v.codigo } : {},
+					...v.codigo === "claude-nao-logado" || v.codigo === "obra-na-nuvem" || v.codigo === "main-atrasada" || v.codigo === "sem-internet" ? { codigo: v.codigo } : {},
 					...v.proximaEm ? { proximaEm: v.proximaEm } : {},
 					...typeof v.fala === "string" && v.fala ? { fala: v.fala } : {},
 					...v.conta ? { conta: v.conta } : {},
@@ -6837,6 +6875,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			"- O projeto da obra (o que o sistema guarda, quem pode ver e mudar, as regras numeradas): projeto.md. A linha escreve sozinha antes da primeira etapa; use os nomes dele.",
 			"- As telas aprovadas: telas.md.",
 			"- As regras que o cliente anotou em cada tela do protótipo: prototipo/regras-das-telas.md, se existir. O sistema obedece a cada uma.",
+			"- As respostas do cliente às perguntas das regras do negócio (quem pode o quê, limites, avisos): prototipo/respostas-das-regras.md, se existir. O sistema obedece a cada uma; não pergunte de novo o que já está respondido ali.",
 			"- O visual (cores, letras, cantos): design-system.md.",
 			"- O nome e a marca: marca/marca.md, se existir.",
 			"- Obra que nasceu de uma planilha: planilha/raio-x.md, se existir.",
@@ -7775,7 +7814,7 @@ var require_testar_ideia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		1e3
 	];
 	const LOTE = 20;
-	const RODADAS = 6;
+	const RODADAS = 3;
 	const LOTE_CONVERSA = 15;
 	const JUNTOS = 5;
 	/** Roda fn em cada item, até `juntos` ao mesmo tempo. O primeiro erro para tudo: ninguém pega lote novo nem grava depois
@@ -8326,7 +8365,7 @@ var require_testar_ideia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const rnd = semente(n * 104729 + (meta.rodada || 0));
 			const com = agentes.filter((a) => reacoes[a.id]);
 			const porId = new Map(agentes.map((a) => [a.id, a]));
-			const k = Math.min(100, Math.max(10, Math.round(com.length * .12)));
+			const k = Math.min(200, Math.max(20, Math.round(com.length * .24)));
 			const peso = (a) => ({
 				Animado: 1.4,
 				Apressado: 1.1,
@@ -8545,6 +8584,7 @@ var require_testar_ideia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const r = m.etapa === "pronto" ? ler(cwd, n, "relatorio.json", null) : null;
 			return {
 				n,
+				rodadas: RODADAS,
 				criadoEm: m.criadoEm,
 				quantidade: m.quantidade,
 				mesmosDe: m.mesmosDe || null,

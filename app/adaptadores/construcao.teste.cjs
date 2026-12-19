@@ -450,6 +450,7 @@ test('antes de ligar, a obra ganha telas.md e regras.md gerados do protótipo ap
   assert.match(telas, /prototipo\/versoes\/v002\/telas\/inicio\.html/)
   assert.match(telas, /Bater ponto/)
   const regras = fs.readFileSync(path.join(obra, 'regras.md'), 'utf8')
+  assert.match(regras, /prototipo\/respostas-das-regras\.md/) // Luiz, 18/12/2026: as perguntas das regras respondidas enquanto desenhava
   assert.match(regras, /prototipo\/relato\.md/)
   assert.match(regras, /design-system\.md/)
   // não sobrescreve

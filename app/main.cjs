@@ -667,6 +667,8 @@ handle('atlas:prototipo:relato', (pasta) => prototipo.relato(String(pasta)))
 handle('atlas:prototipo:versoes', (pasta, telaId) => prototipo.versoesDaTela(String(pasta), String(telaId)))
 handle('atlas:prototipo:marcacao', (pasta, telaId, x, y) => prototipo.sugerirMarcacao(String(pasta), String(telaId), Number(x), Number(y)))
 handle('atlas:prototipo:missoes', (pasta) => prototipo.missoes(String(pasta)))
+handle('atlas:prototipo:perguntasRegras', (pasta) => prototipo.perguntasDasRegras(String(pasta)))
+handle('atlas:prototipo:responderRegra', (pasta, id, resposta) => prototipo.responderRegra(String(pasta), String(id), String(resposta ?? '')))
 handle('atlas:prototipo:escolher', (pasta, telaId, html, titulo, tipo) => prototipo.escolherVersao(String(pasta), String(telaId), String(html), String(titulo), tipo === 'edicao' ? 'edicao' : undefined))
 // Link provisório para o celular (7 dias, servidor do Atlas): só o protótipo protegido sai; WhatsApp só do link recém-gerado.
 const linkCelular = criarLinkCelular({ cofre, hashComputador: async () => hash(), shell })

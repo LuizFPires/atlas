@@ -78,6 +78,10 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:prototipo:voltar': { excecao: 'Voltar a uma versão antiga compara as versões lado a lado. Pelo celular, peça o ajuste em palavras ("volte o botão como estava").' },
   'atlas:prototipo:relato': { interno: 'lê o relato guardado' }, 'atlas:prototipo:versoes': { mostra: 'projeto' },
   'atlas:prototipo:marcacao': { excecao: 'Marcar um ponto exato na tela com o mouse. Pelo celular, o ajuste é falado.' },
+  // Luiz, 18/12/2026: perguntas das regras enquanto o Atlas desenha. Opcionais (dá para pular): o que ficar sem resposta a
+  // construção pergunta quando precisar, e essa parada chega no celular como "precisa de você".
+  'atlas:prototipo:perguntasRegras': { excecao: 'As perguntas das regras aparecem no computador enquanto as telas são desenhadas e dá para pular. O que ficar sem resposta a construção pergunta quando precisar, e essa pergunta chega no celular.' },
+  'atlas:prototipo:responderRegra': { excecao: 'Responder as perguntas das regras é opcional e fica no computador; pelo celular, a mesma regra se responde quando a construção perguntar.' },
   'atlas:prototipo:missoes': { excecao: 'Testar com missões é usar as telas no tamanho real, ao lado do roteiro. Pelo celular, o teste é o link do protótipo e o ajuste é falado.' },
   'atlas:prototipo:escolher': { excecao: 'Comparar 3 versões de uma tela lado a lado precisa da tela grande. Pelo celular, o ajuste é falado.' },
   'atlas:prototipo:link': { interno: 'link do protótipo para o celular' }, 'atlas:prototipo:whatsapp': { interno: 'manda o link do protótipo pelo WhatsApp' },

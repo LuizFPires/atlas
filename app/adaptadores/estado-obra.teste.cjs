@@ -156,7 +156,10 @@ test('puxar: ramo velho (a main do GitHub andou e ele não tem isso) é guardado
   assert.equal(git(pc, 'log', '-1', '--format=%s', r.guardou).trim(), 'm6 pela metade')
 })
 
-test('puxar: ramo em dia (a nuvem não andou) segue como está; ramo velho com arquivo mexido não é tocado e fica atrasado', async () => {
+// CARTA VIVA (Luiz, 18/12/2026 21h54: "não está abrindo"): o computador desligou no meio do andar 7, a nuvem terminou e juntou o
+// andar no GitHub, e o ramo velho daqui ficou com arquivos mexidos (a versão pela metade do que a nuvem fez). O Atlas ficava preso em
+// "Religando a obra..." para sempre. Agora o que estava mexido vai para um ramo guardado (nada se perde) e a obra volta à main em dia.
+test('puxar: ramo em dia (a nuvem não andou) segue como está; ramo velho com arquivo mexido é guardado num ramo e a obra volta à main', async () => {
   const { pc, nuvem } = montar()
   const e = criarEstadoDaObra({ rodarGit })
   git(pc, 'checkout', '-q', '-b', 'feat/m6')
@@ -165,8 +168,28 @@ test('puxar: ramo em dia (a nuvem não andou) segue como está; ramo velho com a
   escrever(nuvem, 'outro.txt', 'x\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'nuvem'); git(nuvem, 'push', '-q', 'origin', 'main')
   escrever(pc, 'm6.txt', 'mexido sem commit\n')
   const r = await e.puxar(pc)
-  assert.deepEqual([r.ok, r.motivo, r.atrasada], [false, 'mexido', true])
-  assert.equal(git(pc, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'feat/m6')
+  assert.deepEqual([r.ok, r.andou], [true, true])
+  assert.equal(git(pc, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'main')
+  assert.equal(git(pc, 'status', '--porcelain', '--untracked-files=no').trim(), '')
+  assert.match(r.guardou, /^atlas-guardado\/feat\/m6-\d{12}-mexido$/)
+  assert.equal(git(pc, 'show', `${r.guardou}:m6.txt`), 'mexido sem commit\n') // nada se perde
+  assert.equal(fs.readFileSync(path.join(pc, 'outro.txt'), 'utf8'), 'x\n')
+})
+
+test('puxar: ramo velho já juntado na main, só com prototipo/ mexido pelo Atlas: volta à main levando o protótipo como está', async () => {
+  const { pc, nuvem } = montar()
+  const e = criarEstadoDaObra({ rodarGit })
+  escrever(pc, 'prototipo/atual.json', '{"atual":2}\n'); git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'proto'); git(pc, 'push', '-q', 'origin', 'main')
+  git(pc, 'checkout', '-q', '-b', 'feat/m7')
+  escrever(pc, 'm7.txt', 'm7\n'); git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'm7'); git(pc, 'push', '-q', 'origin', 'feat/m7')
+  git(nuvem, 'pull', '-q', 'origin', 'main'); git(nuvem, 'fetch', '-q', 'origin', 'feat/m7'); git(nuvem, 'merge', '-q', '--ff-only', 'FETCH_HEAD')
+  escrever(nuvem, 'fix.txt', 'fix\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'review'); git(nuvem, 'push', '-q', 'origin', 'main')
+  escrever(pc, 'prototipo/atual.json', '{"atual":3}\n')
+  const r = await e.puxar(pc)
+  assert.deepEqual([r.ok, r.andou], [true, true])
+  assert.equal(git(pc, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'main')
+  assert.equal(fs.readFileSync(path.join(pc, 'prototipo/atual.json'), 'utf8'), '{"atual":3}\n') // a versão do protótipo que o cliente escolheu fica
+  assert.equal(fs.readFileSync(path.join(pc, 'fix.txt'), 'utf8'), 'fix\n')
 })
 
 // Luiz, 11/12/2026 18h57: o Testar a ideia também roda na nuvem; os testes viajam com o estado (o notebook vê o que a nuvem fez).

@@ -35,21 +35,28 @@ interface Props {
   situacao: () => Promise<SituacaoContas>
   /** Abre a trilha das contas (a mesma de sempre) com a faixa "Suas telas continuam sendo desenhadas". */
   onLigar: () => void
+  /** true quando as contas já não pedem atenção (todas ligadas, "Prefere depois?" ou não deu para conferir): as perguntas das regras entram. */
+  aoResolver?: (resolvido: boolean) => void
 }
 
-export function ContasNoDesenho({ pasta, situacao, onLigar }: Props) {
+export function ContasNoDesenho({ pasta, situacao, onLigar, aoResolver }: Props) {
   const [s, setS] = useState<SituacaoContas | null>(null)
+  const [semConferir, setSemConferir] = useState(false)
   const [depois, setDepois] = useState(() => lerDepois(pasta))
   // A função pode mudar a cada render do pai: guarda a última numa ref e confere de novo a cada 10 s (contas ligadas em outro lugar).
   const fonte = useRef(situacao)
   useEffect(() => { fonte.current = situacao })
   useEffect(() => {
     let vivo = true
-    const olhar = () => void fonte.current().then((x) => { if (vivo) setS(x) }, () => {})
+    const olhar = () => void fonte.current().then((x) => { if (vivo) { setS(x); setSemConferir(false) } }, () => { if (vivo) setSemConferir(true) })
     olhar()
     const t = setInterval(olhar, 10_000)
     return () => { vivo = false; clearInterval(t) }
   }, [pasta])
+  const resolvido = depois || (s ? ORDEM.every((c) => s[c.conta]?.ligado) : semConferir)
+  const avisar = useRef(aoResolver)
+  useEffect(() => { avisar.current = aoResolver })
+  useEffect(() => { avisar.current?.(resolvido) }, [resolvido])
   if (!s || depois) return null
   if (ORDEM.every((c) => s[c.conta]?.ligado)) {
     return (
