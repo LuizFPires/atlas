@@ -3,7 +3,8 @@
 // corretor) só chega ao kit quando passa o prazo do arrependimento (CDC art. 49, 7 dias da compra). Assim, quem desiste e
 // recebe o dinheiro de volta sai com obras em prévia, não com sistemas rodando no negócio.
 //   paga      -> libera em comprada_em + 7 dias (sem data gravada = licença antiga: não trava quem já pagou)
-//   teste grátis (cortesia com origem 'degustacao') -> coloca no ar na hora (Luiz, 09/12/2026: "pode sim"; lojas seguem o plano)
+//   teste grátis (cortesia com origem 'degustacao') -> NUNCA publica (Luiz, 19/12/2026, M159: o sistema funciona só no computador;
+//                    substitui a liberação de 09/12/2026)
 //   cortesia do gestor -> libera na hora (é presente, não há pagamento para devolver)
 import type { ArquivoKit } from './kit.ts'
 import { PRAZO_ARREPENDIMENTO_MS } from './pagamento/config.ts'
@@ -20,7 +21,7 @@ export interface SituacaoEntrega {
 export function situacaoDaEntrega(l: Pick<Licenca, 'tipo' | 'origem' | 'comprada_em'>, agora: Date): SituacaoEntrega {
   if (l.tipo === 'cortesia') {
     return l.origem === 'degustacao'
-      ? { liberada: true, libera_em: null, motivo: 'degustacao' }
+      ? { liberada: false, libera_em: null, motivo: 'degustacao' }
       : { liberada: true, libera_em: null, motivo: 'cortesia' }
   }
   if (!l.comprada_em) return { liberada: true, libera_em: null, motivo: 'paga' }
@@ -41,7 +42,7 @@ const dataBr = (iso: string) =>
 /** A skill /entregar que vai no lugar da verdadeira: explica ao cliente (e ao coordenador) por que ainda não publica. */
 export function skillEntregaTravada(s: SituacaoEntrega): ArquivoKit {
   const porque = s.motivo === 'degustacao'
-    ? 'Este é o teste grátis do Atlas: dá para construir e ver tudo em prévia, mas a entrega em produção (colocar no ar com endereço próprio e mandar para as lojas) só existe com o Atlas comprado.'
+    ? 'Este é o teste grátis do Atlas: o sistema funciona só no computador do cliente, sem nada na internet. Colocar no ar e mandar para as lojas só existe com o Atlas comprado.'
     : `A entrega em produção libera em ${dataBr(s.libera_em!)}, quando terminam os 7 dias de arrependimento da compra. Até lá, a obra segue normalmente e fica disponível em prévia.`
   const conteudo = `---
 name: entregar

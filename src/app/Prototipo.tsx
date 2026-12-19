@@ -46,6 +46,8 @@ interface Props {
   localizarPedaco?: LocalizarPedaco
   /** Luiz, 18/12/2026 (canvas EsperaContas): enquanto desenha, o convite para ir ligando as contas (abre a trilha de sempre). */
   contasNoDesenho?: { situacao: () => Promise<SituacaoContas>; onLigar: () => void }
+  /** Teste grátis do site (19/12/2026): o próximo passo é ver o sistema funcionando, não abrir as contas. */
+  teste?: boolean
 }
 
 /** Pedidos em paralelo (17/12/2026): cada pedido tem o seu estado; a pergunta curta do Atlas traz opções e o pedido de origem. */
@@ -171,7 +173,7 @@ export function ComputadorPreview({ telas, inicial, titulo, realce = false, avis
 const PAROU = 'O desenho parou no meio: sem internet ou o Claude não respondeu. Nada se perdeu: o protótipo continua sozinho quando der. Deixe o Atlas aberto.'
 
 /** F07: telas desenhadas com o Claude no estilo escolhido, com o celular ao lado. */
-export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro', pedidoInicial = '', abas, onCanteiro, onTestarIdeia, localizarPedaco, contasNoDesenho }: Props) {
+export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcluir, vistaInicial = 'quadro', pedidoInicial = '', abas, onCanteiro, onTestarIdeia, localizarPedaco, contasNoDesenho, teste = false }: Props) {
   // Apontar e falar (Luiz, 18/12/2026): o pedaço tocado na tela marcada ("cartão \"Votorantim\"") vai junto do pedido.
   const [apontado, setApontado] = useState<{ tela: string; pedaco: string } | null>(null)
   const [aparelhoQ, setAparelhoQ] = useState<'celular' | 'computador' | null>(null) // a chave celular ↔ computador do topo
@@ -683,7 +685,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       )}
       {versao && !gaveta && (() => {
         const faltam = faltamAprovar
-        return <Botao className="at-proto__aprovadas" onClick={() => void seguirParaContas()}>{faltam === 0 ? 'Telas aprovadas: abrir as contas →' : faltam === 1 ? 'Aprovar a 1 tela que falta e abrir as contas →' : `Aprovar as ${faltam} telas que faltam e abrir as contas →`}</Botao>
+        return <Botao className="at-proto__aprovadas" onClick={() => void seguirParaContas()}>{(() => { const seguir = teste ? 'ver o sistema funcionando' : 'abrir as contas'; return faltam === 0 ? `Telas aprovadas: ${seguir} →` : faltam === 1 ? `Aprovar a 1 tela que falta e ${seguir} →` : `Aprovar as ${faltam} telas que faltam e ${seguir} →` })()}</Botao>
       })()}
 
       {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
@@ -890,7 +892,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       {playEm && telasDoPlay.length > 0 && (
         <UsarSistema obraNome={obra.nome} telas={telasDoPlay} inicial={playEm} onFechar={() => setPlayEm(null)}
           regras={regras} aprovadas={aprovacao?.aprovadas}
-          onSeguir={() => { setPlayEm(null); void seguirParaContas() }}
+          onSeguir={() => { setPlayEm(null); void seguirParaContas() }} rotuloSeguir={teste ? 'Próximo passo: ver o sistema funcionando →' : undefined}
           historico={[...estado.versoes].sort((x, y) => x.numero - y.numero).slice(1).map((v) => ({ texto: v.pedido || v.resumo, em: v.em }))}
           fila={prototipo.pedir && prototipo.filaPedidos ? { pedir: (tela, texto, completo) => prototipo.pedir!(obra.pasta, tela, texto, completo), ler: () => prototipo.filaPedidos!(obra.pasta), refazer: prototipo.refazerPedido ? (id) => prototipo.refazerPedido!(obra.pasta, id) : undefined } : undefined}
           onPedidosProntos={() => { void prototipo.estado(obra.pasta).then((e) => setEstado((x) => (e.versoes.length >= x.versoes.length ? e : x)), () => {}) }}

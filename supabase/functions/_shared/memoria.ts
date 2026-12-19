@@ -100,9 +100,11 @@ export class StoreMemoria implements Store {
     if (!this.dispositivosTeste.has(hmac)) this.dispositivosTeste.set(hmac, licencaId)
     return this.dispositivosTeste.get(hmac) === licencaId
   }
-  async inserirAtivacao(lid: string, hash: string, q: Date, tokenHash: string) {
+  async inserirAtivacao(lid: string, hash: string, q: Date, tokenHash: string, limite?: number) {
     if (this.ativacoes.some((a) => a.licenca_id === lid && a.ativo && a.computador_hash === hash)) throw new Error('índice único: este computador já está ativo') // 0041: um por computador
+    if (limite !== undefined && this.ativacoes.filter((a) => a.licenca_id === lid && a.ativo).length >= limite) return false // 0081: limite do plano cheio
     this.ativacoes.push({ id: this.id(), licenca_id: lid, computador_hash: hash, token_hash: tokenHash, ativo: true, ativado_em: q, desativado_em: null })
+    return true
   }
   async rotacionarToken(id: string, tokenHash: string) {
     const a = this.ativacoes.find((x) => x.id === id)

@@ -13,6 +13,8 @@ export type Cobertura = { celular: TipoPedido[] } | { mostra: string } | { sozin
 const ABRIR_PARA_CLIENTES = 'Abrir para clientes é opcional e acontece depois da obra no ar: envolve compra (domínio, contas de loja), conferir páginas inteiras e textos legais na tela grande. Fica no computador; a obra não depende disso para andar.'
 const EQUIPE = 'Pessoas da equipe: a senha inicial aparece uma vez para o dono mandar pelo WhatsApp e nunca passa pelo servidor do Atlas. Fica no computador.'
 
+const TESTE_NO_COMPUTADOR = 'Teste grátis (19/12/2026): o sisteminha do teste roda no computador da pessoa, sem nada na internet; o celular abre ele pelo QR code, no mesmo Wi-Fi.'
+
 export const COBERTURA: Record<string, Cobertura> = {
   // ── encanamento ──
   'atlas:argv': { interno: 'argumentos de abertura do app' },
@@ -93,6 +95,11 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:ideia:conversar': { excecao: 'A conversa sobre a ideia acontece na tela de sugestões do computador (17/12/2026). No celular, o dono pede o que quiser em Pedir mudança, que já funciona pelo celular.' },
   'atlas:politica:analise': { excecao: '"Acha que é engano? Explique" vai para a equipe do Atlas com o texto do dono; fica no computador, onde o bloqueio aparece com o motivo.' },
   'atlas:politica:situacao': { mostra: 'mudança bloqueada aparece no cartão de mudança' },
+  'atlas:teste:estado': { excecao: TESTE_NO_COMPUTADOR }, 'atlas:teste:construir': { excecao: TESTE_NO_COMPUTADOR },
+  'atlas:teste:abrir': { excecao: TESTE_NO_COMPUTADOR }, 'atlas:teste:fechar': { excecao: TESTE_NO_COMPUTADOR },
+  'atlas:prototipo:comOPlano': { excecao: TESTE_NO_COMPUTADOR },
+  'atlas:prototipo:completarDoPlano': { sozinho: 'depois de assinar, o Atlas desenha sozinho as telas que tinham ficado para o plano' },
+  'atlas:licenca:testeGratis': { interno: 'a tela avisa se este computador está no teste grátis do site (marca da licença)' },
   'atlas:consulta:ler': { interno: 'lê o que foi decidido numa etapa feita (ideia, visual, nome) para conferir' },
   'atlas:batismo:sugerir': { celular: ['aprovar_telas'] }, 'atlas:batismo:batizar': { celular: ['nome'] }, 'atlas:nomes:conferir': { sozinho: 'confere nomes livres ao sugerir' },
   // Revisão geral (Luiz, 07/12/2026): começar, consertar e "Agora não" também pelo celular; o resultado vai no momento da obra.

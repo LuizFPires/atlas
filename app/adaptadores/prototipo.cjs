@@ -40,6 +40,21 @@ const MAX_TELAS_MAPA_MAX = 60 // plano Max: mais telas, sem exagero (Luiz, 17/12
 const RESERVA_APARELHO = 15 // sistema com celular e computador: pelo menos 15 telas de cada no corte (Luiz, 17/12/2026)
 const limiteDoMapa = (plano) => (plano === 'max' || plano === 'ultra' ? MAX_TELAS_MAPA_MAX : MAX_TELAS_MAPA)
 const MAX_TELAS_TOTAL = 2000
+// Teste grátis (Luiz, 19/12/2026): só quem chegou pelo teste grátis do site; o protótipo desenha sempre 10 telas de celular e 5 de
+// computador, no mesmo nível do pago. O resto do mapa fica guardado (prototipo/com-o-plano.json) e é desenhado quando ele assina.
+const TESTE_CELULAR = 10
+const TESTE_COMPUTADOR = 5
+/** Corte do teste grátis: as primeiras telas de cada aparelho, na ordem do mapa (o caminho principal). Não completa um aparelho com o outro. */
+function corteDoTeste(todas) {
+  const cota = { celular: TESTE_CELULAR, computador: TESTE_COMPUTADOR }
+  const mapa = []
+  const resto = []
+  for (const t of todas) {
+    const ap = t.aparelho === 'computador' ? 'computador' : 'celular'
+    if (cota[ap] > 0) { cota[ap]--; mapa.push(t) } else resto.push(t)
+  }
+  return { mapa, resto }
+}
 const LOTE = 5
 const LOTE_PRIMEIRO = 3 // o caminho principal sai primeiro, num lote menor: já dá para navegar (Luiz, 17/12/2026)
 const LOTES_JUNTOS = 3 // lotes desenhados ao mesmo tempo depois do 1º (mais rápido, sem disparar dezenas de pedidos de uma vez)
@@ -214,7 +229,7 @@ function exemplosDoJson(obj) {
   return l.filter((x) => typeof x === 'string' && x.trim()).slice(0, MAX_EXEMPLOS).map((x) => umaLinha(x, 160)).filter(Boolean)
 }
 
-function pedidoMapa(obraNome, estilo, relato, anexos = [], max = MAX_TELAS_MAPA) {
+function pedidoMapa(obraNome, estilo, relato, anexos = [], max = MAX_TELAS_MAPA, teste = false) {
   return [
     REGRA_CONTEUDO_CLIENTE,
     'FASE 1 de 2: leia o RELATO do cliente abaixo (ele contou com as palavras dele, falando, tudo o que espera do sistema) e monte o MAPA DE TELAS do protótipo.',
@@ -222,6 +237,7 @@ function pedidoMapa(obraNome, estilo, relato, anexos = [], max = MAX_TELAS_MAPA)
     '- Ordem: a jornada principal primeiro, a começar pela tela de entrada.',
     `- NO MÁXIMO ${max} telas, tentando cobrir 100% do sistema que o cliente contou. Sistema grande que passaria disso: junte o que for parecido numa tela só e deixe por último o que é menos usado; se ele usa celular e computador, pelo menos ${RESERVA_APARELHO} telas para cada um (o que faltar, ele pede depois, navegando). Na descrição de cada uma, diga para quais telas ela leva (os links).`,
     '- Antes de responder, releia o relato e confira se NADA que o cliente disse ficou sem tela.',
+    ...(teste ? [`- TESTE GRÁTIS: o cliente vai ver agora só as ${TESTE_CELULAR} telas de celular e ${TESTE_COMPUTADOR} de computador do dia a dia (as primeiras de cada aparelho no mapa); as outras chegam quando ele assinar. Então liste primeiro, de cada aparelho, as telas que mais mostram o valor do sistema, e tenha pelo menos ${TESTE_CELULAR} telas de celular e ${TESTE_COMPUTADOR} de computador.`] : []),
     '- Se existir planilha/raio-x.md na pasta da obra, o sistema NASCE dessa planilha (leia o arquivo): faça uma lista, um formulário (as listas suspensas viram as opções; as fórmulas viram campos calculados, nunca digitados) e um detalhe para cada aba de cadastro ou movimento; um painel para as abas de resumo, tabelas dinâmicas e gráficos; e transforme cada regra de cor em alerta. Use os títulos das colunas da planilha.',
     FORMATO_MAPA,
     '',
@@ -561,7 +577,7 @@ function comLogo(html, url) {
   return html.replace(LOGO_RE, (_t, tag, attrs, texto) => `<${tag}${attrs}><img src="${url}" alt="${escAttr(texto.trim())}" style="${ESTILO_LOGO}"></${tag}>`)
 }
 
-function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null, esperaVezMs = 1000, esperaVezMaxMs = 60 * 60_000, reduzirImagem = null, comentariosDoLink = null, aoTelasProntas = null, pecas: comPecasLigadas = false }) {
+function criarPrototipo({ raiz, disparo, plano = () => null, testeGratis = () => false, arquivoRitmo = null, esperaVezMs = 1000, esperaVezMaxMs = 60 * 60_000, reduzirImagem = null, comentariosDoLink = null, aoTelasProntas = null, pecas: comPecasLigadas = false }) {
   const logos = new Map() // pasta -> { chave, url }
   function logoDaObra(pasta) {
     let partes
@@ -669,6 +685,9 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
   const mapaTorto = new Set() // obras cujo mapa voltou torto (2 tentativas): retomarPendentes não repete sozinho sem fim (ZOE CLINIC, 17/12/2026)
   const emSegundoPlano = new Set() // trabalhos começados por retomarPendentes (esperarTudo, para os testes e para fechar o app)
   const arqMapa = (pasta) => caminhoSeguro(raiz, pasta, 'prototipo', 'mapa.json')
+  const arqComOPlano = (pasta) => caminhoSeguro(raiz, pasta, 'prototipo', 'com-o-plano.json')
+  /** Só o teste grátis do site; qualquer erro ou dúvida = o Atlas inteiro. */
+  const ehTeste = () => { try { return testeGratis() === true } catch { return false } }
   const lerMapa = (pasta) => { try { const j = lerJson(arqMapa(pasta)); return j ? mapaDoJson(j, MAX_TELAS_MAPA_MAX) : null } catch { return null } } // salvo: já passou pelo corte do plano
   const lerExemplos = (pasta) => { try { return exemplosDoJson(lerJson(arqMapa(pasta))) } catch { return [] } }
   const existe = (...p) => { try { return fs.statSync(caminhoSeguro(raiz, ...p)).isFile() } catch { return false } }
@@ -719,10 +738,13 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
       gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'obra.json'), JSON.stringify({ nome }))
       if (textoRelato.trim()) gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'relato.md'), `# Relato do cliente\n\n${textoRelato.trim()}\n`)
       const max = limiteDoMapa((() => { try { return plano() } catch { return null } })())
-      const { mapa, exemplos } = await deNovoSeTorta(async () => {
-        const obj = extrairJson(await disparo.perguntar(pasta, pedidoMapa(nome, est, textoRelato, anexosDaObra(raiz, pasta), max), { timeoutMs: 600_000, maxSaida: 2_000_000, tipo: 'protótipo · mapa' }), 'objeto')
+      const teste = ehTeste()
+      const { mapa: inteiro, exemplos } = await deNovoSeTorta(async () => {
+        const obj = extrairJson(await disparo.perguntar(pasta, pedidoMapa(nome, est, textoRelato, anexosDaObra(raiz, pasta), max, teste), { timeoutMs: 600_000, maxSaida: 2_000_000, tipo: 'protótipo · mapa' }), 'objeto')
         return { mapa: mapaDoJson(obj, max), exemplos: exemplosDoJson(obj) }
       })
+      const { mapa, resto } = teste ? corteDoTeste(inteiro) : { mapa: inteiro, resto: [] }
+      if (resto.length) gravarAtomico(arqComOPlano(pasta), JSON.stringify({ versao: 1, telas: resto }))
       gravarAtomico(arqMapa(pasta), JSON.stringify({ versao: 1, telas: mapa, ...(exemplos.length ? { exemplos } : {}) }))
       guardarRitmo('mapa', Date.now() - inicio)
       return mapa
@@ -979,6 +1001,26 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
 
     /** Caminho novo, parte 1 (logo depois da ideia, em segundo plano): grava o relato e o mapa de telas em prototipo/mapa.json.
      *  Mapa já salvo (ou protótipo já desenhado) não é refeito. Chamado de novo enquanto roda: devolve o mesmo trabalho. */
+    /** Teste grátis: as telas do mapa que chegam com o plano (só os nomes aparecem no teste). Sem o arquivo: []. */
+    comOPlano(pasta) {
+      try { const j = lerJson(arqComOPlano(String(pasta))); return j && Array.isArray(j.telas) ? mapaDoJson(j, MAX_TELAS_MAPA_MAX) : [] } catch { return [] }
+    },
+
+    /** Teste grátis → assinou (M159): desenha, num pedido de mudança só, as telas do mapa que tinham ficado para o plano.
+     *  Deu certo: a lista sai. Falhou: a lista fica para tentar de novo. Sem lista: null. */
+    async completarDoPlano(pasta) {
+      pasta = String(pasta)
+      const resto = this.comOPlano(pasta)
+      if (!resto.length) return null
+      const pedido = [
+        `Crie estas ${resto.length} telas novas. Elas já estavam no mapa do sistema e ficaram de fora do teste grátis; agora o cliente assinou e o sistema fica completo. Siga o mesmo visual, os mesmos dados de exemplo e ligue cada uma às telas que já existem.`,
+        ...resto.map((t) => `- ${t.id} · ${t.nome} (${t.aparelho === 'computador' ? 'computador' : 'celular'})${t.descricao ? `: ${t.descricao.slice(0, 160)}` : ''}`),
+      ].join('\n')
+      const r = await this.ajustar(pasta, pedido)
+      try { fs.rmSync(arqComOPlano(pasta), { force: true }) } catch { /* fica: tenta de novo na próxima */ }
+      return r
+    },
+
     mapear(pasta, obraNome, relato) {
       pasta = String(pasta)
       const rodando = mapeando.get(pasta)

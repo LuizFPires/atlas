@@ -15,6 +15,7 @@
   "Hi, {0}! How are you? It's been a few days since you used Atlas. Can I help with anything? If you like, we can book 15 minutes.",
   "Hi, {0}! I saw you're using Atlas a lot. Great pace! If you need anything, I'm here.",
   "Great pace on Atlas",
+  "allow-scripts allow-forms allow-same-origin",
   "Idioma / Language",
   "Português",
   "English",

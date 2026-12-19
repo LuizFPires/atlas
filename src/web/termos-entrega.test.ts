@@ -1,16 +1,18 @@
 import { DOCS_LEGAIS, VERSAO_TERMOS, DOCS_LEGAIS_EN } from './textos-legais'
 
 // Trava da entrega (decisão do Luiz, 22/11/2026): os Termos explicam que a publicação libera a partir do 8º dia.
-// Luiz, 09/12/2026: no teste grátis o cliente pode colocar o sistema no ar (lojas não fazem parte do teste).
-test('os Termos explicam a entrega em produção a partir do 8º dia e que o teste grátis já pode colocar no ar', () => {
+// Luiz, 19/12/2026 (M159, texto aprovado às 17h12): o teste grátis funciona só no computador e no celular da pessoa; nada é
+// publicado; o que ela digitou não vai para o sistema contratado; a ideia, o protótipo e as telas são aproveitados.
+test('os Termos explicam a entrega a partir do 8º dia e o teste grátis no próprio computador, sem publicar', () => {
   const t = DOCS_LEGAIS.termos.md
   expect(t).toMatch(/3\.3\. .*prévia.*a partir do 8º \(oitavo\) dia/s)
-  expect(t).toMatch(/3\.4\. No teste grátis do Atlas, o Cliente pode publicar as Obras.*lojas de aplicativos não faz parte do teste/s)
-  expect(DOCS_LEGAIS_EN.termos.md).toMatch(/3\.4\. During the Atlas free trial, the Customer may publish Projects/)
+  expect(t).toMatch(/3\.4\. No teste grátis do Atlas, o Cliente vê uma parte do seu sistema funcionando no próprio computador.*Nada é publicado na internet nem enviado às lojas.*não passa para o sistema contratado.*são aproveitados/s)
+  expect(t).not.toMatch(/o Cliente pode publicar as Obras/)
+  expect(DOCS_LEGAIS_EN.termos.md).toMatch(/3\.4\. During the Atlas free trial, the Customer sees part of their system working on their own computer.*Nothing is published/s)
 })
 
 test('mudou o texto, mudou a versão: a versão aceita na compra é a mesma escrita nos Termos', () => {
-  expect(VERSAO_TERMOS).toBe('1.6')
+  expect(VERSAO_TERMOS).toBe('1.7')
   expect(DOCS_LEGAIS.termos.md).toContain(`**Versão ${VERSAO_TERMOS} ·`)
 })
 
@@ -45,9 +47,9 @@ test('Termos 1.4: quem desiste nos 7 dias fica com a Obra guardada, sem publicar
 // Luiz aprovou a frase em 04/12/2026 (20h37): quem contesta a cobrança no banco fica com o uso bloqueado (a regra já roda no webhook).
 test('Termos 1.5: contestação da cobrança no banco bloqueia o uso; decidida a favor do Atlas, libera; cancelar é pelo portal', () => {
   const t = DOCS_LEGAIS.termos.md
-  expect(t).toContain('**Versão 1.6 · 9 de dezembro de 2026**')
+  expect(t).toContain('**Versão 1.7 · 19 de dezembro de 2026**')
   expect(t).toMatch(/4\.6\. Se o Cliente contestar no banco ou na operadora do cartão uma cobrança do Atlas.*o uso do Atlas fica bloqueado.*liberado de novo automaticamente.*contato@atlas-ia\.app\.br.*não muda a propriedade das Obras \(item 7\).*item 4\.3.*sem necessidade de contestar a cobrança/s)
   const en = DOCS_LEGAIS_EN.termos.md
-  expect(en).toContain('**Version 1.6 · December 9, 2026**')
+  expect(en).toContain('**Version 1.7 · December 19, 2026**')
   expect(en).toMatch(/4\.6\. If the Customer disputes.*chargeback.*blocked.*unblocked automatically/s)
 })
