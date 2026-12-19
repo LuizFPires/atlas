@@ -335,7 +335,7 @@ test('pedido de uma tela só leva a tela; mudança rápida mostra "Pronto" com D
 
 // Luiz (17/12/2026, grupo A): no carrossel, os modos Navegar, Editar e Aprovar. Editar desliza o carrossel e abre as ferramentas.
 describe('modos Navegar, Editar e Aprovar', () => {
-  async function abrirModos(extra: { onTrocarTexto?: (tela: string, de: string, para: string) => Promise<null>; onSalvarPrevia?: (tela: string, html: string, resumo: string) => Promise<object> } = {}) {
+  async function abrirModos(extra: { onTrocarTexto?: (tela: string, de: string, para: string) => Promise<null>; onSalvarPrevia?: (tela: string, html: string, resumo: string) => Promise<object>; historico?: { texto: string; em?: string }[]; onSeguir?: () => void } = {}) {
     const p = criarPrototipoFixture()
     const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
     const telas = e.versoes[0].telas
@@ -424,7 +424,8 @@ describe('modos Navegar, Editar e Aprovar', () => {
     await user.click(screen.getByRole('button', { name: 'Desfazer tudo' }))
     expect(telaVista()).not.toContain('Agendar')
   })
-  test('Editar na hora: trocar de tela com mudanças sem OK pergunta se manda', async () => {
+  // Luiz, 19/12/2026 06h50: "quando o usuário sair da tela ou clicar em concluir, ele executa a mudança". Sem pergunta.
+  test('Editar na hora: trocar de tela, concluir ou sair grava as mudanças da prévia sozinho', async () => {
     const onSalvarPrevia = vi.fn(async () => ({}))
     const { user } = await abrirModos({ onSalvarPrevia })
     await user.click(screen.getByRole('button', { name: 'Editar' }))
@@ -432,9 +433,46 @@ describe('modos Navegar, Editar e Aprovar', () => {
     tocarNoTexto('Rafa')
     await user.click(screen.getByRole('button', { name: 'Subir' }))
     await user.click(screen.getByRole('button', { name: 'Ir para a tela 2' }))
-    const pergunta = screen.getByRole('alertdialog', { name: 'Mandar as mudanças desta tela?' })
-    await user.click(within(pergunta).getByRole('button', { name: 'Mandar e seguir' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(onSalvarPrevia).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: 'Ir para a tela 1' }))
+    tocarNoTexto('Rafa')
+    await user.click(screen.getByRole('button', { name: 'Descer' }))
+    await user.click(screen.getByRole('button', { name: /Concluir e voltar ao carrossel/ }))
+    expect(onSalvarPrevia).toHaveBeenCalledTimes(2)
+  })
+  // Luiz, 19/12/2026 06h48: "fica salvo embaixo, no card, um controle das mudanças... tudo que o usuário pediu de ajuste".
+  test('Editar: o card guarda a lista de tudo o que já foi mudado', async () => {
+    const { user } = await abrirModos({ historico: [{ texto: 'Texto: "Agenda" → "Minha agenda"', em: '2026-12-19T09:10:00Z' }, { texto: 'Troque a cor do botão', em: '2026-12-19T09:20:00Z' }] })
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    const lista = screen.getByRole('list', { name: 'Mudanças já feitas' })
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(2)
+    expect(lista).toHaveTextContent('Troque a cor do botão')
+    expect(lista.textContent!.indexOf('Troque a cor')).toBeLessThan(lista.textContent!.indexOf('Minha agenda')) // a mais nova em cima
+  })
+  // Luiz, 19/12/2026 06h50: o pincel. Escolhe a cor, toca no pedaço e ele fica pintado na prévia.
+  test('Editar · Cor: o pincel pinta o pedaço tocado na prévia', async () => {
+    const onSalvarPrevia = vi.fn(async () => ({}))
+    const { user } = await abrirModos({ onSalvarPrevia })
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(screen.getByRole('tab', { name: 'Cor' }))
+    await user.click(screen.getByRole('radio', { name: 'Pintar o fundo' }))
+    await user.click(screen.getByRole('button', { name: 'Pincel #0F6B5C' }))
+    expect(screen.getByText(/toque no pedaço da tela que quer pintar/i)).toBeInTheDocument()
+    tocarNoTexto('Rafa')
+    expect(telaVista()).toMatch(/background-color/)
+    expect(screen.getByRole('list', { name: 'Mudanças desta tela' })).toHaveTextContent('Pintou o fundo de "Rafa"')
+  })
+  // Luiz, 19/12/2026 06h52: "aprovei todas... mas e aí? Qual é o próximo passo?" — com todas aprovadas, o próximo passo aparece.
+  test('Aprovar: com todas aprovadas, mostra o próximo passo e ele leva às contas', async () => {
+    const onSeguir = vi.fn()
+    const { user } = await abrirModos({ onSeguir })
+    await user.click(screen.getByRole('button', { name: 'Aprovar' }))
+    expect(screen.queryByRole('button', { name: /Próximo passo/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /que faltam/ }))
+    expect(screen.getByText(/Todas as telas estão aprovadas/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Próximo passo: ligar as contas/ }))
+    expect(onSeguir).toHaveBeenCalledTimes(1)
   })
   test('Regra: as regras da tela aparecem e uma nova é anotada', async () => {
     const { user, telas, onAnotarRegra } = await abrirModos()

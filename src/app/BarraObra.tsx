@@ -14,7 +14,7 @@ export function Acao({ icone, nome, frase, onClick, destaque = false }: { icone:
   const id = useId()
   return (
     <span className="at-bo__item">
-      <button type="button" className={`at-bo__btn${destaque ? ' at-bo__btn--on' : ''}`} aria-label={nome} aria-describedby={id} onClick={onClick}><Icone nome={icone} tamanho={20} /></button>
+      <button type="button" className={`at-bo__btn${destaque ? ' at-bo__btn--on' : ''}`} aria-label={nome} aria-describedby={id} onClick={onClick}><Icone nome={icone} tamanho={17} /></button>
       <Dica id={id} titulo={nome}>{frase}</Dica>
     </span>
   )
@@ -26,9 +26,9 @@ export function Chave({ nome, esquerda, direita, ligada, neutra = false, onClick
   return (
     <span className="at-bo__item">
       <button type="button" role="switch" aria-checked={ligada} aria-label={nome} aria-describedby={id} className={`at-bo__chave${lado}`} onClick={onClick}>
-        <span className="at-bo__lado at-bo__lado--esq" aria-hidden="true"><Icone nome={esquerda} tamanho={18} /></span>
+        <span className="at-bo__lado at-bo__lado--esq" aria-hidden="true"><Icone nome={esquerda} tamanho={15} /></span>
         <span className="at-bo__trilho" aria-hidden="true"><i /></span>
-        <span className="at-bo__lado at-bo__lado--dir" aria-hidden="true"><Icone nome={direita} tamanho={18} /></span>
+        <span className="at-bo__lado at-bo__lado--dir" aria-hidden="true"><Icone nome={direita} tamanho={15} /></span>
       </button>
       <Dica id={id} titulo={nome}>{children}</Dica>
     </span>

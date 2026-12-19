@@ -675,3 +675,19 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play__previa-lista button { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 1px solid #2C3036; background: transparent; color: #8E968C; display: grid; place-items: center; cursor: pointer; }
 .at-play__pergunta-troca { position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, 90vw); display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: 18px; background: #1A1D21; border: 1px solid #C6F135; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); color: #EDEFEA; }
 .at-play__pergunta-troca span { color: #B4BBB2; font-size: 14px; }
+
+/* Pincel, mudanças já feitas e próximo passo do Aprovar (Luiz, 19/12/2026) */
+.at-play__onde { display: flex; gap: 8px; }
+.at-play__onde button { flex: 1; height: 36px; border-radius: 10px; border: 1px solid #2C3036; background: transparent; color: #C9CEC6; font: 600 13px/1 'Geist', sans-serif; cursor: pointer; }
+.at-play__onde button[aria-checked='true'] { background: rgba(198, 241, 53, .12); border-color: #C6F135; color: #F2F4EF; }
+.at-play__cores button.at-play__cor--on { border-color: #C6F135; box-shadow: 0 0 0 2px rgba(198, 241, 53, .35); }
+.at-play__pincel-dica { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: #C6F135; }
+.at-play__pincel-dica i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.at-play__historico { display: flex; flex-direction: column; gap: 6px; }
+.at-play__historico ol { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.at-play__historico li { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-top: 1px solid #2C3036; font-size: 13px; color: #C9CEC6; }
+.at-play__historico li > svg { color: #C6F135; flex: none; margin-top: 2px; }
+.at-play__historico li > span { flex: 1; }
+.at-play__historico time { font: 500 11px/1.4 'Geist Mono', monospace; color: #8E968C; flex: none; }
+.at-play__proximo { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid #C6F135; background: rgba(198, 241, 53, .08); }
+.at-play__proximo span { font-size: 13.5px; color: #C9CEC6; }
