@@ -22,7 +22,7 @@ Aqui você olha o **sistema inteiro**, não só o que mudou por último: as revi
    - Segredos: service_role ou chave de pagamento usada em código que roda no navegador ou no celular; segredo em log ou em mensagem de erro. Procure também segredo que foi commitado e depois apagado — continua no histórico do git (`git log -p` nos arquivos de configuração); se achar, o segredo tem de ser **trocado**, não só removido.
    - Comparação de segredo (token, código, assinatura) feita em tempo constante, nunca com `===`.
    - Corrida: onde há limite ou unicidade (cota de plano, estoque, um por e-mail, cupom, saldo), a garantia está no banco (índice único, restrição, operação atômica), não só no "lê-decide-grava" do código.
-   - Dinheiro e entrada de fora: aviso de pagamento (webhook) com a assinatura conferida e à prova de repetição (id do evento com chave única no banco, para o mesmo aviso não liberar duas vezes); valor e situação decididos no servidor; envio de arquivo com tipo e tamanho conferidos; formulário público e código de acesso com limite de tentativas.
+   - Dinheiro e entrada de fora: aviso de pagamento (webhook) com a assinatura conferida; valor e situação decididos no servidor; envio de arquivo com tipo e tamanho conferidos; formulário público e código de acesso com limite de tentativas. O mesmo aviso de pagamento não pode liberar duas vezes — id do evento com chave única no banco (à prova de repetição).
    - Existe página de privacidade (LGPD) se o app tem cadastro; existe jeito de apagar a conta.
    - O .env.example lista todas as variáveis que o app lê.
    Confira também se as migrations aplicam do zero (`supabase db reset` local, se a CLI e o Docker existirem; senão, relate que não foi possível).
