@@ -1532,3 +1532,15 @@ describe('perguntas das regras', () => {
     assert.equal((await p.responderRegra('obra', 'r2', 'x'.repeat(900))).respostas.r2.length, 600)
   })
 })
+
+// Luiz, 19/12/2026 06h51: "está marcando como alterado, mas não mudou nada na tela". O Claude devolveu as telas iguais:
+// nada de versão nova nem de "pronto"; vira 'sem-mudanca' e o cliente vê que não deu.
+test('ajustar: telas devolvidas iguais às de agora não viram versão nova (sem-mudanca)', async () => {
+  const { p, responder } = montar()
+  await p.desenhar('obra', 'B', ESTILO)
+  const antes = await p.estado('obra')
+  const iguais = { telas: antes.versoes[0].telas.map((t) => ({ id: t.id, nome: t.nome, html: t.html })), resumo: 'nada', resposta: 'Pronto!' }
+  responder(iguais)
+  await assert.rejects(p.ajustar('obra', 'Mova o e-mail para cima'), /sem-mudanca/)
+  assert.equal((await p.estado('obra')).versoes.length, 1)
+})

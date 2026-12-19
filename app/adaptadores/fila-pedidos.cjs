@@ -67,7 +67,9 @@ function criarFilaPedidos({ raiz, ajustar, agora = () => Date.now(), esperaOcupa
         const pedido = juntos.length === 1 ? juntos[0].completo : `Faça TODOS estes pedidos do cliente, na ordem, de uma vez:\n\n${juntos.map((p, i) => `${i + 1}) ${p.completo}`).join('\n\n')}`
         try {
           const r = await ajustar(pasta, pedido, primeiro.tela ? { tela: primeiro.tela } : {})
-          mudar(pasta, ids, { estado: 'pronto', fimEm: agora(), resposta: corta(r && r.resposta, 300), rapido: !!(r && r.rapido) })
+          // Luiz, 19/12/2026: voltou uma pergunta (pedido vago) = nada mudou; não é PRONTO, a pessoa lê a pergunta e refaz.
+          if (r && r.pergunta) mudar(pasta, ids, { estado: 'erro', fimEm: agora(), erro: 'pedido-vago', resposta: corta(r.pergunta.texto || r.resposta, 300) })
+          else mudar(pasta, ids, { estado: 'pronto', fimEm: agora(), resposta: corta(r && r.resposta, 300), rapido: !!(r && r.rapido) })
         } catch (e) {
           const cod = String((e && e.message) || 'erro').slice(0, 60)
           if (cod === 'ocupado') {

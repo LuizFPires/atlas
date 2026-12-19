@@ -13547,6 +13547,10 @@ var init_explicar_trava = __esmMin((() => {
 			houve: "Esse sistema precisa ser adaptado antes de ser vendido para outras empresas.",
 			fazer: "Confirme a adaptação na tela de lançamento."
 		},
+		"ajuste-vazio": {
+			houve: "Faltou dizer o que você quer mudar.",
+			fazer: "Fale, escreva ou mande um print com a mudança e toque em Criar de novo."
+		},
 		"nuvem-desligada": {
 			houve: "A nuvem do seu GitHub não está ligada nesta obra.",
 			fazer: "O Atlas segue pelo computador. Para usar a nuvem, ligue em Conta."
@@ -13562,6 +13566,14 @@ var init_explicar_trava = __esmMin((() => {
 		"perguntas-invalidas": {
 			houve: "O Claude não conseguiu montar as perguntas das regras desta vez.",
 			fazer: "Pode seguir sem elas: quando a construção precisar saber uma regra, ela pergunta. Ou toque em “Tentar de novo”."
+		},
+		"sem-mudanca": {
+			houve: "O Claude leu o pedido, mas devolveu a tela igual: nada mudou.",
+			fazer: "Escreva o pedido de outro jeito, dizendo o pedaço da tela pelo texto que aparece nele (ex.: “o campo E-mail”), e toque em Tentar de novo."
+		},
+		"pedido-vago": {
+			houve: "O pedido ficou com mais de um jeito de entender, então o Atlas não mexeu em nada.",
+			fazer: "Leia a pergunta embaixo do pedido, escreva de novo dizendo qual é o pedaço e toque em Tentar de novo."
 		},
 		"pergunta-inexistente": {
 			houve: "Esta pergunta não existe mais (as perguntas foram refeitas).",
