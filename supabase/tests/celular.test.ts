@@ -36,6 +36,12 @@ describe('celular → pedidos', () => {
     // Entregue: não vem de novo na batida seguinte.
     expect((await (await pc('/celular/sinal')).json()).pedidos).toEqual([])
   })
+  // Furo achado em 19/12/2026: desde 18/12 o celular manda a obra nova com o visual "no computador" (os 10 jeitos) e o servidor recusava.
+  it('obra nova com o visual no computador (modo do app desde 18/12) é aceita', async () => {
+    const { cel } = await preparar()
+    const r = await cel('/portal/celular/pedido', { tipo: 'obra_nova', dados: { relato: 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado.', visual: { modo: 'computador' } } })
+    expect(r.status).toBe(200)
+  })
   // Luiz (10/12/2026, 07h45): o pedido de mudança que espera o notebook volta para o celular com o texto (é do próprio dono).
   it('mudança esperando o notebook: o estado do celular traz o texto do pedido', async () => {
     const { cel } = await preparar()
