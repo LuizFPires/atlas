@@ -22,5 +22,7 @@
 .at-bo__dica { position: absolute; top: calc(100% + 12px); right: -6px; z-index: 40; width: 300px; padding: 13px 15px; border-radius: 14px; background: var(--card); border: 1px solid var(--card-b); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); font-size: 13px; line-height: 1.5; color: var(--mute); display: none; flex-direction: column; gap: 5px; pointer-events: none; text-align: left; }
 .at-bo__dica > b { font-size: 14px; color: var(--text); }
 .at-bo__dica b { color: var(--text); }
-.at-bo__item:hover .at-bo__dica, .at-bo__item:focus-within .at-bo__dica { display: flex; }
+.at-bo__item:hover .at-bo__dica, .at-bo__item:has(:focus-visible) .at-bo__dica { display: flex; }
+/* Luiz, 19/12/2026: uma dica por vez. A do botão com foco (depois do clique) não fica presa por trás da do mouse. */
+.at-bo:hover .at-bo__item:not(:hover) .at-bo__dica { display: none; }
 @media (prefers-reduced-motion: reduce) { .at-bo__trilho i, .at-bo__btn { transition: none; } }
