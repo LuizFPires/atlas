@@ -564,6 +564,19 @@ describe('fila de pedidos guardada', () => {
     expect(lista).toHaveTextContent('NA FILA · 1º')
   })
 
+  // Luiz, 19/12/2026 06h51: o pedido que não mudou nada diz o que houve (e a pergunta do Atlas), em vez de PRONTO.
+  test('pedido que não mudou nada mostra o porquê e a pergunta do Atlas', async () => {
+    const telas = await telasDe()
+    const lista0: import('./ponte-prototipo').FilaDePedidos = { estimadoMs: 60_000, pedidos: [
+      { id: 'a', tela: telas[0].id, texto: 'mova o e-mail', estado: 'erro', erro: 'pedido-vago', resposta: 'Qual e-mail: o de cima ou o de baixo?', criadoEm: 1 },
+      { id: 'b', tela: telas[0].id, texto: 'suba o telefone', estado: 'erro', erro: 'sem-mudanca', criadoEm: 2 },
+    ] }
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onMandar={async () => {}} fila={{ pedir: async () => lista0, ler: async () => lista0 }} /></TemaProvider>)
+    const lista = await screen.findByRole('region', { name: 'Seus pedidos' })
+    expect(lista).toHaveTextContent('Qual e-mail: o de cima ou o de baixo?')
+    expect(lista).toHaveTextContent(/devolveu a tela igual/)
+    expect(lista).not.toHaveTextContent('PRONTO')
+  })
   test('no Editar, mandar uma cor e depois uma ordem não trava: os dois entram na fila', async () => {
     const telas = await telasDe()
     const f = filaFalsa()

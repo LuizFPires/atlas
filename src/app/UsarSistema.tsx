@@ -8,7 +8,7 @@ import { Esperando } from '../ui/Progresso'
 // é medido no quadro de fora (nunca dentro da tela).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { aplicarEdicoes, fraseDaEdicao, type Edicao } from './editar-na-hora'
-import { textoDaTrava } from './explicar-trava'
+import { explicarTrava, textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, useVoz } from '../ui'
 import { CelularPreview, ComputadorPreview } from './Prototipo'
 import { aparelhoDaTela, montarSrcDoc, SANDBOX_PREVIEW, type FilaDePedidos, type Missao, type SugestaoMarcacao, type TelaDesenhada } from './ponte-prototipo'
@@ -505,9 +505,9 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
     await rodar(p)
   }
   // A lista que aparece: a da fila guardada (com ela) ou a desta tela (Atlas antigo).
-  type Visto = { chave: string; telaId: string; texto: string; estado: Pedido['estado']; inicioEm?: number; refazer: () => void }
+  type Visto = { chave: string; telaId: string; texto: string; estado: Pedido['estado']; inicioEm?: number; erro?: string; resposta?: string; refazer: () => void }
   const vistos: Visto[] = filaLista
-    ? filaLista.pedidos.map((p) => ({ chave: p.id, telaId: p.tela ?? '', texto: p.texto, estado: p.estado, inicioEm: p.inicioEm, refazer: () => { setFalha(''); if (fila?.refazer) void fila.refazer(p.id).then(setFilaLista, () => {}) } }))
+    ? filaLista.pedidos.map((p) => ({ chave: p.id, telaId: p.tela ?? '', texto: p.texto, estado: p.estado, inicioEm: p.inicioEm, erro: p.erro, resposta: p.resposta, refazer: () => { setFalha(''); if (fila?.refazer) void fila.refazer(p.id).then(setFilaLista, () => {}) } }))
     : pedidos.map((p) => ({ chave: String(p.id), telaId: p.telaId, texto: p.texto, estado: p.estado, refazer: () => { setFalha(''); void rodar(p) } }))
   const prontos = vistos.filter((p) => p.estado === 'pronto').length
   const andando = vistos.filter((p) => p.estado === 'fila' || p.estado === 'fazendo').length
@@ -527,6 +527,7 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
             <span className="at-play__pedido-txt">{p.texto}</span>
             {pct !== null && <span className="at-play__pedido-barra" role="progressbar" aria-label={`Andamento: ${p.texto}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></span>}
             {p.estado === 'pronto' && telaN(p.telaId) > 0 && <button type="button" className="at-play__link-lime" aria-label={`Ver na tela: ${p.texto}`} onClick={() => vai(telaN(p.telaId) - 1)}>Ver na tela</button>}
+            {p.estado === 'erro' && p.erro && explicarTrava(p.erro).conhecido && <span className="at-play__pedido-porque">{explicarTrava(p.erro).houve}{p.resposta && <><br /><b>O Atlas perguntou:</b> {p.resposta}</>}</span>}
             {p.estado === 'erro' && <button type="button" className="at-play__link-lime" aria-label={`Tentar de novo: ${p.texto}`} onClick={p.refazer}>Tentar de novo</button>}
           </div>
         )

@@ -105,3 +105,18 @@ test('dado de fora: pasta estranha recusa; texto longo é cortado; pedidos.json 
   const l = await f.pedir('zoe', { tela: 'a', texto: 'y'.repeat(5000), completo: 'z' })
   assert.ok(l.pedidos[0].texto.length <= 500)
 })
+
+// Luiz, 19/12/2026 06h51: "está marcando como alterado, mas não mudou nada na tela". Quando o Claude devolve uma PERGUNTA
+// (pedido vago), nada mudou: o pedido não pode virar PRONTO. Fica como "precisa de você", com a pergunta para a pessoa ler.
+test('pedido que voltou com uma pergunta não fica PRONTO: vira "pedido-vago" com a pergunta', async () => {
+  const raiz = tmp()
+  const c = controlado()
+  const f = criarFilaPedidos({ raiz, ajustar: c.ajustar })
+  await f.pedir('zoe', { tela: 'a', texto: 'mova o e-mail', completo: 'P1' })
+  c.chamadas[0].ok({ resposta: 'Qual e-mail?', pergunta: { texto: 'Qual e-mail?', opcoes: ['O de cima'] } })
+  await esperar(() => { const l = JSON.parse(fs.readFileSync(path.join(raiz, 'zoe', 'prototipo', 'pedidos.json'), 'utf8')); return (Array.isArray(l) ? l : l.pedidos)[0].estado !== 'fazendo' })
+  const l = await f.lista('zoe')
+  assert.equal(l.pedidos[0].estado, 'erro')
+  assert.equal(l.pedidos[0].erro, 'pedido-vago')
+  assert.equal(l.pedidos[0].resposta, 'Qual e-mail?')
+})

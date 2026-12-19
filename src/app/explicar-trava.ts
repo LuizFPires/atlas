@@ -152,6 +152,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'nuvem-parou': { houve: 'A nuvem do seu GitHub parou antes de colocar no ar.', fazer: 'Toque em Tentar de novo: desta vez o Atlas publica pelo computador.' },
   'nuvem-nao-comecou': { houve: 'A nuvem do seu GitHub não começou a colocar no ar em 15 minutos.', fazer: 'Toque em Tentar de novo: desta vez o Atlas publica pelo computador.' },
   'perguntas-invalidas': { houve: 'O Claude não conseguiu montar as perguntas das regras desta vez.', fazer: 'Pode seguir sem elas: quando a construção precisar saber uma regra, ela pergunta. Ou toque em “Tentar de novo”.' },
+  'sem-mudanca': { houve: 'O Claude leu o pedido, mas devolveu a tela igual: nada mudou.', fazer: 'Escreva o pedido de outro jeito, dizendo o pedaço da tela pelo texto que aparece nele (ex.: “o campo E-mail”), e toque em Tentar de novo.' },
+  'pedido-vago': { houve: 'O pedido ficou com mais de um jeito de entender, então o Atlas não mexeu em nada.', fazer: 'Leia a pergunta embaixo do pedido, escreva de novo dizendo qual é o pedaço e toque em Tentar de novo.' },
   'pergunta-inexistente': { houve: 'Esta pergunta não existe mais (as perguntas foram refeitas).', fazer: 'Feche e abra a obra de novo para ver as perguntas atuais.' },
   'missoes-invalidas': { houve: 'O Claude não conseguiu montar as missões de teste com as telas que existem agora.', fazer: 'Toque em “Testar com missões” de novo. Se repetir, use o sistema livre e marque os pontos que quiser mudar.' },
   'sem-telas': { houve: 'Ainda não há telas desenhadas para testar.', fazer: 'Espere as primeiras telas aparecerem no protótipo e tente de novo.' },

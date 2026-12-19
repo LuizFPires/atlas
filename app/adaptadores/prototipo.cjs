@@ -895,7 +895,7 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
         const alvo2 = a2?.telas.find((t) => t.id === telaId)
         if (!alvo2 || alvo2.html !== alvo.html) return null
         const novo = j.todas === true ? trocasEmTodas(a2.telas, alvo2, j.trocas) : (() => { const h = aplicarTrocas(alvo2.html, j); return h ? { telas: a2.telas.map((t) => (t.id === telaId ? { ...t, html: h } : t)), mudaram: 1, so: true } : null })()
-        if (!novo) return null
+        if (!novo || novo.telas.every((t, k) => t.html === a2.telas[k]?.html)) return null // nada mudou: caminho de sempre
         const numero = gravarVersao(pasta, umaLinha(j.resumo, 80, 'Ajuste pedido por você'), novo.telas, pedido)
         return { estado: ler(pasta), resposta: umaLinha(j.resposta, 300) || `Pronto, fiz o ajuste. Está na versão ${numero}.`, rapido: novo.so ? { tela: telaId } : { tela: telaId, telas: novo.mudaram } }
       })
@@ -1108,6 +1108,9 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
         const telas = atual.telas.filter((t) => !remover.has(t.id)).map((t) => novas.get(t.id) ?? t)
         for (const t of r.telas) if (!atual.telas.some((x) => x.id === t.id)) telas.push(novas.get(t.id))
         if (!telas.length || telas.length > MAX_TELAS_TOTAL || (!r.telas.length && !remover.size)) throw new Error('telas-invalidas')
+        // Luiz, 19/12/2026: o Claude devolveu tudo igual = nada mudou. Não grava versão nem diz "pronto" (o cliente veria a mesma tela).
+        const velhas = new Map(atual.telas.map((t) => [t.id, t]))
+        if (!remover.size && telas.length === atual.telas.length && telas.every((t) => { const v = velhas.get(t.id); return v && v.html === t.html && v.nome === t.nome })) throw new Error('sem-mudanca')
         const numero = gravarVersao(pasta, r.resumo, telas, pedido)
         return { estado: ler(pasta), resposta: r.resposta || `Pronto, fiz o ajuste. Está na versão ${numero}.` }
       })

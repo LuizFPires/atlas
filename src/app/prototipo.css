@@ -691,3 +691,4 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play__historico time { font: 500 11px/1.4 'Geist Mono', monospace; color: #8E968C; flex: none; }
 .at-play__proximo { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid #C6F135; background: rgba(198, 241, 53, .08); }
 .at-play__proximo span { font-size: 13.5px; color: #C9CEC6; }
+.at-play__pedido-porque { font-size: 12.5px; line-height: 1.45; color: #C9CEC6; }
