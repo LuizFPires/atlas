@@ -98,3 +98,11 @@ describe('cores 60 · 30 · 10 dos jeitos', () => {
     expect(css).not.toMatch(/[<>{}]/)
   })
 })
+
+// M152 item 6: a temperatura da cor de destaque de cada jeito.
+test('temperatura: amarelo, laranja e rosa são quentes; azul, verde e roxo, frias; preto e cinza, neutras', async () => {
+  const { temperatura } = await import('./cores')
+  expect(['#ffd60a', '#ff6b35', '#e0245e'].map(temperatura)).toEqual(['quentes', 'quentes', 'quentes'])
+  expect(['#2563eb', '#3ddc97', '#6f5ce8'].map(temperatura)).toEqual(['frias', 'frias', 'frias'])
+  expect(['#111111', '#1f1b17', 'nada'].map(temperatura)).toEqual(['neutra', 'neutra', 'neutra'])
+})

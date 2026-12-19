@@ -349,3 +349,15 @@ test('"Quero este, com um ajuste": pede o que mudar (campo vazio, com microfone)
   expect(within(cartao).getByText('NOVO · AJUSTE DO VITRINE')).toBeInTheDocument()
   expect(screen.getByRole('article', { name: 'Vitrine clara' })).toBeInTheDocument()
 })
+
+// M152 item 6 (Luiz, 12/12/2026): o Claude diz se a ideia pede cores quentes ou frias; esses jeitos vêm na frente.
+test('ideia de cores frias: os jeitos de cor fria vêm primeiro, com o aviso; os outros continuam todos lá', async () => {
+  montar((e) => { e.adaptarFrases = async (_p, f) => ({ frases: [...f].map((x) => (x === 'Barbearia do Zé' ? 'Clínica da Ana' : x)), tema: 'saude', cores: 'frias' }) })
+  const cartao = await screen.findByRole('article', { name: 'Painel' })
+  expect(within(cartao).getByText('01 / 10')).toBeInTheDocument()
+  expect(screen.getByText(/combina com cores frias/i)).toBeInTheDocument()
+})
+test('ideia de cores quentes: começa por um jeito de cor quente', async () => {
+  montar((e) => { e.adaptarFrases = async (_p, f) => ({ frases: [...f].map((x) => (x === 'Barbearia do Zé' ? 'Pizzaria da Bia' : x)), tema: 'comida', cores: 'quentes' }) })
+  expect(within(await screen.findByRole('article', { name: 'Um de cada vez' })).getByText('01 / 10')).toBeInTheDocument()
+})
