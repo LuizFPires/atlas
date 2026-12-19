@@ -115,7 +115,15 @@ export function estiloDoJeito(jeito: Jeito, trio: Trio | null | undefined): Esti
 }
 
 /** As 8 telas do jeito escolhido (5 de celular, 3 de computador), já com as frases e as cores, para o protótipo seguir. */
-export function telasParaGuardar(jeito: Jeito, frases: readonly string[], trio: Trio | null | undefined, tema: TemaArte = 'barbearia'): TelaGuardada[] {
+export function telasParaGuardar(jeito: Jeito, frases: readonly string[], trio: Trio | null | undefined, tema: TemaArte = 'barbearia', desenho?: DesenhoJeito | null): TelaGuardada[] {
+  if (desenho) {
+    const vars = cssDoTema(temaDoTrio(jeito.tema, trio))
+    const pagina = (h: string) => `<style>${desenho.css}\n.at-jeito{${vars};background:var(--s-bg);color:var(--s-txt);font-family:var(--s-f)}</style><div class="at-jeito">${h}</div>`
+    return [
+      ...desenho.celular.map((h, p) => ({ nome: `celular-${p + 1}`, html: pagina(h) })),
+      ...desenho.computador.map((h, t) => ({ nome: `computador-${t + 1}`, html: pagina(h) })),
+    ]
+  }
   // Página inteira: o CSS só deste jeito (sem aninhamento), as cores como variáveis e o molde. As cores passam por cssDoTema
   // (só #hex e fontes do Atlas), então nada de fora entra no <style>.
   const css = `${CSS_SOLTO[jeito.k]}\n.at-jeito{${cssDoTema(temaDoTrio(jeito.tema, trio))}}`
@@ -127,7 +135,29 @@ export function telasParaGuardar(jeito: Jeito, frases: readonly string[], trio: 
 }
 
 /** O jeito 11, 12… ("Nenhum me agradou", 16/12/2026): uma das 10 arrumações com nome e cores novos. */
-export interface JeitoExtra { base: number; nome: string; de: string; trio: Trio }
+/** Luiz, 19/12/2026 04h25: o jeito novo DESENHADO DO ZERO pelo Claude (5 telas de celular, 3 de computador, um CSS que usa as
+ *  variáveis --s-*). Já vem limpo do Atlas; aqui é conferido de novo e só aparece em quadro fechado (sem script). */
+export interface DesenhoJeito { css: string; celular: string[]; computador: string[] }
+export interface JeitoExtra { base: number; nome: string; de: string; trio: Trio; desenho?: DesenhoJeito }
+
+const PERIGO = /<\s*(script|iframe|object|embed|link|meta|base|form)\b|\son[a-z]+\s*=|javascript\s*:|@import|url\s*\(\s*['"]?\s*(https?:|\/\/)/i
+/** O desenho do jeito novo, conferido: 5 + 3 telas, tamanhos dentro do limite e nada que rode ou busque coisa fora. */
+export function desenhoValido(v: unknown): DesenhoJeito | null {
+  if (!v || typeof v !== 'object') return null
+  const d = v as Record<string, unknown>
+  const telas = (x: unknown, n: number) => (Array.isArray(x) && x.length === n && x.every((h) => typeof h === 'string' && h.length > 0 && h.length <= 40_000 && !PERIGO.test(h)) ? (x as string[]) : null)
+  const celular = telas(d.celular, 5)
+  const computador = telas(d.computador, 3)
+  if (!celular || !computador || typeof d.css !== 'string' || d.css.length > 30_000 || PERIGO.test(d.css) || /<\//.test(d.css)) return null
+  return { css: d.css, celular: [...celular], computador: [...computador] }
+}
+
+/** A página de uma tela do desenho, para o quadro fechado: só estilo, nada de fora. */
+export function paginaDoDesenho(d: DesenhoJeito, tipo: 'celular' | 'computador', n: number, vars: string): string {
+  const [w, h] = tipo === 'celular' ? [390, 844] : [1280, 800]
+  const corpo = (tipo === 'celular' ? d.celular : d.computador)[n] ?? ''
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><style>html,body{margin:0;width:${w}px;height:${h}px;overflow:hidden}body{${vars};background:var(--s-bg);color:var(--s-txt);font-family:var(--s-f)}\n${d.css}</style></head><body>${corpo}</body></html>`
+}
 
 /** O que o Claude devolveu para o jeito novo, conferido de novo na tela. Fora do formato: null (nada é aproveitado). */
 export function jeitoNovoValido(v: unknown): JeitoExtra | null {
@@ -137,5 +167,6 @@ export function jeitoNovoValido(v: unknown): JeitoExtra | null {
   const nome = texto(j.nome, 24)
   if (!Number.isInteger(j.base) || !JEITOS.some((x) => x.k === j.base) || !nome) return null
   if (![j.a, j.b, j.c].every((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) && corValida(c))) return null
-  return { base: j.base as number, nome, de: texto(j.de, 140), trio: { a: cor6(j.a as string), b: cor6(j.b as string), c: cor6(j.c as string) } }
+  const desenho = desenhoValido(j.desenho)
+  return { base: j.base as number, nome, de: texto(j.de, 140), trio: { a: cor6(j.a as string), b: cor6(j.b as string), c: cor6(j.c as string) }, ...(desenho ? { desenho } : {}) }
 }

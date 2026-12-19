@@ -34,3 +34,21 @@ describe('TelaJeito: a tela de verdade de um jeito, reduzida para caber', () => 
     expect(screen.getByRole('img', { name: /Um de cada vez/ }).style.getPropertyValue('--s-pri')).toBe('#ffd60a')
   })
 })
+
+// Luiz, 19/12/2026 04h25: o jeito novo é desenhado do zero pelo Claude. As telas dele aparecem num quadro fechado (sem script,
+// nada de fora), com as cores do cliente como variáveis.
+describe('TelaJeito: jeito desenhado do zero', () => {
+  const desenho = { css: '.x{color:var(--s-pri)}', celular: ['<div class="x">Ordem 1</div>', '<p>2</p>', '<p>3</p>', '<p>4</p>', '<p>5</p>'], computador: ['<p>A</p>', '<p>Pessoas</p>', '<p>C</p>'] }
+  it('mostra a tela do desenho num quadro sem script, do tamanho certo, com as variáveis de cor', () => {
+    render(<TelaJeito jeito={{ ...JEITOS[4], nome: 'Pregão' }} tipo="celular" n={0} largura={195} desenho={desenho} trio={{ a: '#0f1512', b: '#1c2a22', c: '#c8f04a' }} />)
+    const q = screen.getByRole('img', { name: 'Pregão · Apresentar, no celular' })
+    expect(q.style.height).toBe('422px')
+    const f = q.querySelector('iframe')!
+    expect(f).toHaveAttribute('sandbox', '')
+    const doc = f.getAttribute('srcdoc')!
+    expect(doc).toContain('Ordem 1')
+    expect(doc).toContain('.x{color:var(--s-pri)}')
+    expect(doc).toContain('--s-pri:#c8f04a')
+    expect(doc).toContain("default-src 'none'")
+  })
+})

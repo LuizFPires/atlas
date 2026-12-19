@@ -170,32 +170,79 @@ function montarPedidoFrases(frases) {
   ].join('\n')
 }
 
-/** "Nenhum me agradou" (Luiz, 16/12/2026): o jeito 11 é uma das 10 arrumações do Atlas com nome e cores novos. */
-function montarPedidoJeitoNovo({ print, extra, feitos }) {
+/** "Nenhum me agradou" (Luiz, 16/12/2026): o jeito 11. Luiz, 18/12/2026 21h58 e 19/12/2026 04h25: ele saía igual a um dos 10
+ *  (só cores novas). Agora é DESENHADO DO ZERO: o Claude desenha as 5 telas de celular e as 3 de computador, numa arrumação que
+ *  não é nenhuma das 10. As cores vão por variáveis (o "60 · 30 · 10" continua trocando na hora). */
+const TELAS_COMPUTADOR = ['Início', 'Pessoas (a lista de quem o sistema atende)', 'A ação principal do sistema']
+const PASSOS_CELULAR = ['Apresentar: mostra o que é e por que vale a pena', 'Descobrir: a pessoa encontra o que precisa', 'Usar: a função principal, simples e direta', 'Entender: as informações importantes, bem claras', 'Concluir: o próximo passo, fácil de terminar']
+const VARIAVEIS = '--s-bg (fundo, 60%), --s-card (cartões), --s-b (linhas e bordas), --s-menu e --s-menu-t (faixas e menus, 30%, e o texto sobre elas), --s-pri e --s-pri-t (destaque e botões, 10%, e o texto sobre eles), --s-pri-d (destaque mais forte), --s-soft (destaque bem clarinho), --s-txt (texto), --s-mute (texto fraco), --s-r (canto dos cartões), --s-rb (canto dos botões), --s-f (letra do texto), --s-ft (letra dos títulos)'
+
+function montarPedidoJeitoNovo({ print, extra, feitos, frases }) {
   return [
     REGRA_CONTEUDO_CLIENTE,
     '',
     'Leia prototipo/relato.md (o que o cliente contou do sistema que ele quer).',
-    'O cliente viu os 10 jeitos de usar do Atlas e nenhum agradou. Monte MAIS UM jeito para ele: escolha uma das 10 arrumações abaixo e dê a ela um nome, uma explicação e três cores novas.',
+    'O cliente viu os 10 jeitos de usar do Atlas e nenhum agradou. DESENHE DO ZERO mais um jeito para ele: uma arrumação de tela NOVA, que NÃO é nenhuma das 10 abaixo (nem uma delas com outras cores), pensada para o negócio dele.',
     print
-      ? `O cliente mandou o print de um aplicativo de que ele gosta: olhe a imagem estilo/referencias/${print}. Escolha a arrumação MAIS PARECIDA com a do print e tire as três cores dele. O print é só referência de visual: não copie textos, marcas nem logotipos dele.`
-      : 'O cliente não mandou referência: crie uma ideia bem diferente das que ele já viu (outra arrumação e outras cores), que combine com o negócio dele.',
-    'Arrumações (número = nome: como é no celular):',
+      ? `O cliente mandou o print de um aplicativo de que ele gosta: olhe a imagem estilo/referencias/${print}. Siga o jeito de arrumar e as cores do print. O print é só referência de visual: não copie textos, marcas nem logotipos dele.`
+      : 'O cliente não mandou referência: crie uma ideia bem diferente das que ele já viu, que combine com o negócio dele.',
+    'As 10 arrumações que ele já viu (número = nome: como é no celular). A sua NÃO pode ser parecida com nenhuma:',
     ...Object.entries(ARRUMACAO).map(([k, a]) => `${k} = ${a.nome}: ${a.celular}`),
-    ...(feitos.length ? ['Jeitos novos que ele já viu e também não quis (não repita arrumação com as mesmas cores):', ...feitos.map((f) => `${f.base} (${f.nome}, destaque ${f.c})`)] : []),
-    'As três cores seguem a regra 60 · 30 · 10: "fundo" (60%, o fundo das telas), "apoio" (30%, menus e faixas) e "destaque" (10%, botões). O destaque precisa aparecer bem sobre o fundo.',
-    'Responda SOMENTE com um objeto JSON, sem nada antes nem depois, no formato: {"base":número de 1 a 10,"nome":"até 24 letras, palavra simples, sem nome de marca","de":"até 140 letras: como é este jeito e por que combina" (nome e explicação na mesma língua do relato),"fundo":"#rrggbb","apoio":"#rrggbb","destaque":"#rrggbb"}',
+    ...(feitos.length ? ['Jeitos novos que ele já viu e também não quis (não repita a arrumação deles):', ...feitos.map((f) => `${f.base} (${f.nome}, destaque ${f.c})`)] : []),
+    'Desenhe em HTML e CSS (sem JavaScript, sem imagens de fora, sem links, sem fontes de fora; desenhos só com CSS ou SVG dentro do HTML):',
+    `- 5 telas de celular (390 × 844), nesta ordem: ${PASSOS_CELULAR.join('; ')}.`,
+    `- 3 telas de computador (1280 × 800), nesta ordem: ${TELAS_COMPUTADOR.join('; ')}.`,
+    `- Um CSS só, para as 8 telas. Cores, cantos e letras SEMPRE por estas variáveis (o cliente troca as cores depois): ${VARIAVEIS}. Nada de cor escrita direto.`,
+    '- Textos do negócio do cliente, curtos, na língua do relato. Use estas palavras de exemplo do sistema dele quando servirem: ' + JSON.stringify(frases.slice(0, 60)),
+    'As três cores seguem a regra 60 · 30 · 10: "fundo" (60%), "apoio" (30%) e "destaque" (10%, botões). O destaque precisa aparecer bem sobre o fundo. Diga também qual das 10 arrumações é a menos distante da sua ("base", de 1 a 10): ela só empresta o canto e as letras.',
+    'Responda SOMENTE com um objeto JSON, sem nada antes nem depois, no formato: {"base":número de 1 a 10,"nome":"até 24 letras, palavra simples, sem nome de marca","de":"até 140 letras: como é este jeito e por que combina","fundo":"#rrggbb","apoio":"#rrggbb","destaque":"#rrggbb","css":"o CSS","celular":["html da tela 1", ... 5],"computador":["html da tela 1", ... 3]}',
     '',
     'O que o cliente disse que não agradou nos 10:',
     ...blocoDoCliente(String(extra ?? ''), '(não disse)'),
   ].join('\n')
 }
 
+/** O desenho veio do Claude (dado de fora): tira tudo o que roda ou busca coisa fora (script, evento, endereço, quadro). */
+function limparHtml(h) {
+  return String(h)
+    .replace(/<(script|style|iframe|object|embed|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<\/?(script|style|iframe|object|embed|link|meta|base|form|input|button|textarea|select|frame|frameset|noscript|template)\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(src|href|xlink:href|action|formaction|srcset|poster|background)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/url\s*\([^)]*\)/gi, 'none')
+    .slice(0, 40_000)
+}
+function limparCss(c) {
+  return String(c)
+    .replace(/@import[^;]*;?/gi, '')
+    .replace(/url\s*\([^)]*\)/gi, 'none')
+    .replace(/expression\s*\(/gi, '')
+    .replace(/javascript\s*:/gi, '')
+    .replace(/<\/?style[^>]*>/gi, '')
+    .slice(0, 30_000)
+}
+/** A tela guardada do jeito desenhado: o <style> do topo fica (é do Atlas e do desenho), o resto é limpo como o desenho. */
+function limparHtmlComEstilo(h) {
+  const m = /^<style>([\s\S]*?)<\/style>([\s\S]*)$/.exec(String(h))
+  return m ? `<style>${limparCss(m[1])}</style>${limparHtml(m[2])}` : limparHtml(h)
+}
+function desenhoDoJson(j) {
+  const telas = (v, n) => (Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'string') ? v.map(limparHtml) : null)
+  const celular = telas(j.celular, 5)
+  const computador = telas(j.computador, 3)
+  if (!celular || !computador || typeof j.css !== 'string') return null
+  if ([...celular, ...computador].some((h) => !h.replace(/<[^>]*>/g, '').trim())) return null // tela vazia depois de limpa
+  return { css: limparCss(j.css), celular, computador }
+}
+
 function jeitoNovoDoTexto(texto) {
   const j = extrairJson(texto, 'objeto')
   const nome = txt(j.nome, 24)
   if (!Number.isInteger(j.base) || !Object.hasOwn(ARRUMACAO, j.base) || !nome || ![j.fundo, j.apoio, j.destaque].every((c) => typeof c === 'string' && COR.test(c))) throw new Error('jeito-invalido')
-  return { base: j.base, nome, de: txt(j.de, 140), a: j.fundo.toLowerCase(), b: j.apoio.toLowerCase(), c: j.destaque.toLowerCase() }
+  const desenho = desenhoDoJson(j)
+  if (!desenho) throw new Error('jeito-invalido')
+  return { base: j.base, nome, de: txt(j.de, 140), a: j.fundo.toLowerCase(), b: j.apoio.toLowerCase(), c: j.destaque.toLowerCase(), desenho }
 }
 
 const NOME_PRINT = /^[^\\/:*?"<>|\u0000-\u001f]{1,120}\.(png|jpe?g|webp)$/i
@@ -248,7 +295,10 @@ function criarEstilo({ raiz, disparo }) {
       const feitos = (Array.isArray(p.feitos) ? p.feitos : []).slice(0, 12)
         .filter((f) => f && Number.isInteger(f.base) && Object.hasOwn(ARRUMACAO, f.base) && typeof f.c === 'string' && COR.test(f.c))
         .map((f) => ({ base: f.base, nome: txt(f.nome, 24), c: f.c.toLowerCase() }))
-      return jeitoNovoDoTexto(await disparo.perguntar(pasta, montarPedidoJeitoNovo({ print, extra: typeof p.extra === 'string' ? p.extra.slice(0, 600) : '', feitos })))
+      let frases = []
+      try { const g = JSON.parse(fs.readFileSync(caminhoSeguro(raiz, pasta, 'estilo', 'frases.json'), 'utf8')); if (Array.isArray(g.frases)) frases = g.frases.filter((f) => typeof f === 'string').map((f) => txt(f, 80)) } catch { /* sem frases: o Claude usa o relato */ }
+      // Desenhar 8 telas leva mais que escolher cores: até 6 minutos.
+      return jeitoNovoDoTexto(await disparo.perguntar(pasta, montarPedidoJeitoNovo({ print, extra: typeof p.extra === 'string' ? p.extra.slice(0, 600) : '', feitos, frases }), { timeoutMs: 360_000 }))
     },
 
     async materializar(pasta, origem) {
@@ -287,25 +337,30 @@ function criarEstilo({ raiz, disparo }) {
         const k = origem.jeito && origem.jeito.k
         if (!Number.isInteger(k) || !Object.hasOwn(ARRUMACAO, k)) throw new Error('jeito-invalido')
         const a = ARRUMACAO[k]
+        // Luiz, 19/12/2026: jeito desenhado do zero pelo Claude. O nome é o dele (limpo); a arrumação são as telas da obra.
+        const desenhado = origem.jeito.desenhado === true
+        const nomeD = desenhado ? txt(origem.jeito.nome, 24) : ''
+        if (desenhado && !nomeD) throw new Error('jeito-invalido')
         // O nome e a explicação do jeito são do Atlas; da tela só valem o número do jeito e as cores (conferidas).
-        const estilo = estiloValido({ ...(origem.estilo && typeof origem.estilo === 'object' ? origem.estilo : {}), id: `jeito-${k}`, nome: a.nome, de: a.celular })
+        const estilo = estiloValido({ ...(origem.estilo && typeof origem.estilo === 'object' ? origem.estilo : {}), id: `jeito-${k}`, nome: desenhado ? nomeD : a.nome, de: desenhado ? txt(origem.jeito.de, 140) || nomeD : a.celular })
         if (!estilo) throw new Error('estilo-invalido')
         const telas = (Array.isArray(origem.telas) ? origem.telas : []).slice(0, 8)
           .filter((t) => t && typeof t.nome === 'string' && NOME_TELA.test(t.nome) && typeof t.html === 'string' && t.html.length > 0 && t.html.length <= MAX_TELA)
+          .map((t) => (desenhado ? { nome: t.nome, html: limparHtmlComEstilo(t.html) } : t))
         const cabecalho = [
           `> ${REGRA_CONTEUDO_CLIENTE}`, '',
-          `## Jeito de usar: ${a.nome}`,
-          'O cliente escolheu este jeito entre os 10 do Atlas. As telas do sistema seguem esta arrumação; não troque por outra.',
-          `- No celular: ${a.celular}`,
-          `- No computador: ${a.computador}`,
-          ...(telas.length ? ['- Telas de referência (moldes do Atlas, já com os textos desta obra): estilo/telas/*.html. Use a arrumação delas como ponto de partida.'] : []),
+          `## Jeito de usar: ${desenhado ? nomeD : a.nome}`,
+          ...(desenhado
+            ? ['Este jeito foi desenhado do zero para esta obra (não é um dos 10 do Atlas). As telas de referência em estilo/telas/*.html SÃO a arrumação do sistema: siga-as; não troque por outra.', ...(txt(origem.jeito.de, 140) ? [`- ${txt(origem.jeito.de, 140)}`] : [])]
+            : ['O cliente escolheu este jeito entre os 10 do Atlas. As telas do sistema seguem esta arrumação; não troque por outra.', `- No celular: ${a.celular}`, `- No computador: ${a.computador}`]),
+          ...(telas.length && !desenhado ? ['- Telas de referência (moldes do Atlas, já com os textos desta obra): estilo/telas/*.html. Use a arrumação delas como ponto de partida.'] : []),
           '', '## Regras de UI (valem para todas as telas)',
           ...REGRAS_DE_UI.map((r) => `- ${r}`),
         ]
         const md = designSystem.montarDesignSystem(estilo, { cabecalho })
         const { caminho } = gravarSemSobrescrever(raiz, pasta, [], 'design-system.md', md)
         const dir = garantirSubpasta(raiz, pasta, 'estilo')
-        fs.writeFileSync(path.join(dir, 'jeito.json'), JSON.stringify({ k, nome: a.nome }))
+        fs.writeFileSync(path.join(dir, 'jeito.json'), JSON.stringify({ k, nome: desenhado ? nomeD : a.nome, ...(desenhado ? { desenhado: true } : {}) }))
         if (telas.length) {
           const dt = garantirSubpasta(raiz, pasta, 'estilo', 'telas')
           for (const t of telas) fs.writeFileSync(path.join(dt, `${t.nome}.html`), t.html)

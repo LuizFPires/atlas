@@ -309,3 +309,21 @@ test('frases adaptadas sem tema (Atlas antigo): desenho neutro, nunca a cadeira;
   montar((e) => { e.adaptarFrases = async () => { throw new Error('claude-nao-logado') } })
   expect((await pronto()).innerHTML).toContain(CADEIRA)
 })
+
+// Luiz, 18/12/2026 21h58 ("a 11ª tela ficou exatamente igual à 5ª") e 19/12/2026 04h25: o jeito novo é desenhado do zero.
+test('jeito desenhado do zero: as telas são as do desenho (não as do jeito base) e são elas que vão para a obra', async () => {
+  const desenho = { css: '.o{color:var(--s-pri)}', celular: ['<div class="o">ORDEM DO DIA</div>', '<p>2</p>', '<p>3</p>', '<p>4</p>', '<p>5</p>'], computador: ['<p>A</p>', '<p>B</p>', '<p>C</p>'] }
+  const { estilo, onGuardado } = montar((e) => { e.novoJeito = async () => ({ ...NOVO, desenho }) })
+  await abrirPergunta()
+  await clicar(/Só quero ver mais uma ideia/)
+  await clicar('Criar o jeito 11 →')
+  const cartao = await screen.findByRole('article', { name: 'Pregão' })
+  const quadros = cartao.querySelectorAll('iframe[sandbox=""]')
+  expect(quadros.length).toBeGreaterThanOrEqual(5)
+  expect(quadros[0].getAttribute('srcdoc')).toContain('ORDEM DO DIA')
+  await clicar('Quero este')
+  await waitFor(() => expect(onGuardado).toHaveBeenCalled())
+  const origem = estilo.origens.at(-1)!
+  expect(origem.tipo === 'jeito' && origem.jeito).toEqual({ k: 6, desenhado: true, nome: 'Pregão', de: NOVO.de })
+  expect(origem.tipo === 'jeito' && origem.telas?.[0].html).toContain('ORDEM DO DIA')
+})
