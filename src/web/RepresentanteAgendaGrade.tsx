@@ -2,6 +2,7 @@
 // Dia, Semana e Mês; "Hoje" e setas; conversa marcada em verde, travado hachurado; "Travar" liga o modo travar, em que
 // ele toca ou arrasta nos horários (ou toca no dia, no topo, para o dia inteiro) e confirma na barra de baixo.
 // Desenho: docs/prototipos/agenda-representante (?o=1).
+import { fusoDaTela, localDaTela } from '../i18n/formato'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react'
 import { Icone } from '../ui'
 import type { RepresentanteApi } from './representante-api'
@@ -10,7 +11,7 @@ import { DIAS_CURTOS, diaDaSemana, diaMes, diasPorExtenso, horaBonita, horaParaH
 
 export type Vista = 'dia' | 'semana' | 'mes'
 const minutosDe = (hora: string) => { const [h, m] = hora.split('h').map(Number); return h * 60 + (m || 0) }
-const horaDoIso = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: 'numeric', minute: '2-digit' }).replace(':', 'h')
+const horaDoIso = (iso: string) => new Date(iso).toLocaleTimeString(localDaTela(), { timeZone: fusoDaTela(), hour: 'numeric', minute: '2-digit' }).replace(':', 'h')
 const primeiro = (n: string) => n.split(' ')[0]
 const NOMES_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 

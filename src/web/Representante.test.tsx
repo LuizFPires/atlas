@@ -111,3 +111,18 @@ describe('painel do representante', () => {
     expect(await screen.findByRole('heading', { name: 'Entrar no seu painel' })).toBeInTheDocument()
   })
 })
+
+// M157 (Luiz, 13/12/2026): o painel do representante também em inglês, no idioma que ele escolhe (fica guardado no navegador).
+describe('idioma do painel', () => {
+  afterEach(() => { document.cookie = 'atlas_idioma=; max-age=0; path=/'; document.documentElement.lang = 'pt-BR' })
+  test('na entrada, "English" põe a tela em inglês e a escolha fica guardada; "Português" volta', async () => {
+    const user = userEvent.setup()
+    render(<TemaProvider><Representante api={criarRepresentanteFixture()} /></TemaProvider>)
+    await user.click(screen.getByRole('button', { name: 'English' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in to your panel' })).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('en')
+    expect(document.cookie).toContain('atlas_idioma=en')
+    await user.click(screen.getByRole('button', { name: 'Português' }))
+    expect(await screen.findByRole('heading', { name: 'Entrar no seu painel' })).toBeInTheDocument()
+  })
+})
