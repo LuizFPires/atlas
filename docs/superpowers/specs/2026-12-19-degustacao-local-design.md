@@ -17,9 +17,9 @@ O sistema completo, com dados de verdade e no ar, só vem com o plano.
 - **Nada sai do aparelho.** Nada passa pelo servidor do Atlas. Também não há GitHub, Vercel, Supabase, publicação ou lojas.
   O sistema continua sendo da pessoa. Se ela trocar de computador ou limpar tudo, perde o teste ("paciência").
 - **5 dias.** O número de dias já é ajustável no painel; passa a ser 5.
-- **Até 10 telas funcionando, escolhidas pelo Atlas.** O Atlas escolhe o caminho principal do dia a dia, até 10 telas, e diz quais escolheu.
-  As outras telas continuam no protótipo, marcadas "chega com o plano".
-- **App ou web.** O Atlas decide pela ideia, e a pessoa pode trocar. DECISÃO MINHA (para o Luiz conferir).
+- **Sempre 10 telas de celular e 5 de computador (Luiz, 19/12 18h48).** No teste, o protótipo é desenhado com essas 15 telas, as do dia a dia,
+  escolhidas pelo Atlas, no mesmo nível do Atlas pago; são menos telas, não telas piores. As 15 funcionam de verdade.
+  O resto do mapa aparece só como nomes ("Com o plano: …"), sem desenho. DECISÃO MINHA (para o Luiz conferir): os nomes do resto aparecem.
 - **No celular pelo QR code.** O sisteminha roda no computador dela, dentro do Atlas. O celular abre pelo QR code, no mesmo Wi-Fi,
   servido pelo próprio computador.
 - **Os dados digitados ficam para trás.** São fictícios, só de degustação, e não vão para o sistema comprado.
@@ -27,7 +27,7 @@ O sistema completo, com dados de verdade e no ar, só vem com o plano.
 - **O trabalho fica.** Ao assinar, o Atlas aproveita tudo, sem a pessoa repetir nada:
   - a ideia contada (a memória do que ela quer);
   - o jeito escolhido, o nome e o protótipo;
-  - as até 10 telas que já funcionavam.
+  - as 15 telas que já funcionavam.
 
   Ele avisa que vai aproveitar o que ela construiu e produz as demais telas, até o sistema 100%.
 
@@ -36,8 +36,7 @@ O sistema completo, com dados de verdade e no ar, só vem com o plano.
 ### No teste
 
 1. A pessoa conta a ideia, escolhe o jeito, dá o nome e confere o protótipo, como hoje.
-2. No lugar de "Ligar as contas", aparece "Ver o seu sistema funcionando". O Atlas mostra as até 10 telas que vai fazer
-   funcionar e o porquê, numa frase.
+2. No lugar de "Ligar as contas", aparece "Veja o seu sistema funcionando", com as 10 telas de celular e as 5 de computador.
 3. Em poucos minutos, o sisteminha abre dentro do Atlas, com os dados de exemplo do protótipo, e mostra o QR code para o celular.
 4. Durante os 5 dias, ela usa, mostra para a equipe e pede mudanças nas telas do protótipo, como hoje.
 5. O contador do teste e o "Ficar com o Atlas" continuam onde estão.
@@ -47,7 +46,7 @@ O sistema completo, com dados de verdade e no ar, só vem com o plano.
 1. A marca de teste sai da obra quando a licença deste computador vira paga, com qualquer e-mail.
    Comprar pelo app já usa o mesmo e-mail e converte a mesma licença. Comprar pelo site com outro e-mail também funciona,
    porque as obras moram em Atlas/Obras, que não é presa ao e-mail.
-2. A obra abre em "Ligar as contas", com o aviso "Vamos aproveitar o que você já construiu: as N telas que já funcionam e a sua ideia.
+2. A obra abre em "Ligar as contas", com o aviso "Vamos aproveitar o que você já construiu: as 15 telas que já funcionam e a sua ideia.
    Agora o Atlas faz o resto, até o sistema completo."
 3. O caminho normal segue: documentos, etapas, revisão, testes e no ar.
    - O plano de construção nasce com uma primeira etapa: "Aproveitar as telas do teste". Essas telas são ligadas ao banco de verdade
@@ -114,6 +113,6 @@ e passa pelo roteiro normal: testes, revisão de segurança e desempenho. O cód
 ## O que fica com quem constrói
 
 - A tela "Ver o seu sistema funcionando", o aviso na compra e a tela do QR code: protótipo antes de construir.
-- Como o Atlas escolhe as até 10 telas: regra fixa (caminho principal do mapa de telas, que já sai primeiro) e Claude só para a frase do porquê.
+- Como o Atlas escolhe as 15 telas: o mapa de telas do teste pede 10 de celular e 5 de computador do caminho principal (regra fixa no código, que corta o que passar).
 - Classificar os canais novos do app em celular-cobertura.ts. O próprio sisteminha já abre no celular; a escolha das telas e o
   "Ver funcionando" vêm do computador (exceção com motivo: o teste roda no computador).
