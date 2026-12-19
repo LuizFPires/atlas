@@ -177,17 +177,22 @@ const TELAS_COMPUTADOR = ['Início', 'Pessoas (a lista de quem o sistema atende)
 const PASSOS_CELULAR = ['Apresentar: mostra o que é e por que vale a pena', 'Descobrir: a pessoa encontra o que precisa', 'Usar: a função principal, simples e direta', 'Entender: as informações importantes, bem claras', 'Concluir: o próximo passo, fácil de terminar']
 const VARIAVEIS = '--s-bg (fundo, 60%), --s-card (cartões), --s-b (linhas e bordas), --s-menu e --s-menu-t (faixas e menus, 30%, e o texto sobre elas), --s-pri e --s-pri-t (destaque e botões, 10%, e o texto sobre eles), --s-pri-d (destaque mais forte), --s-soft (destaque bem clarinho), --s-txt (texto), --s-mute (texto fraco), --s-r (canto dos cartões), --s-rb (canto dos botões), --s-f (letra do texto), --s-ft (letra dos títulos)'
 
-function montarPedidoJeitoNovo({ print, extra, feitos, frases }) {
+function montarPedidoJeitoNovo({ print, extra, feitos, frases, ajuste = null }) {
+  const a = ajuste ? ARRUMACAO[ajuste.base] : null
   return [
     REGRA_CONTEUDO_CLIENTE,
     '',
     'Leia prototipo/relato.md (o que o cliente contou do sistema que ele quer).',
-    'O cliente viu os 10 jeitos de usar do Atlas e nenhum agradou. DESENHE DO ZERO mais um jeito para ele: uma arrumação de tela NOVA, que NÃO é nenhuma das 10 abaixo (nem uma delas com outras cores), pensada para o negócio dele.',
-    print
-      ? `O cliente mandou o print de um aplicativo de que ele gosta: olhe a imagem estilo/referencias/${print}. Siga o jeito de arrumar e as cores do print. O print é só referência de visual: não copie textos, marcas nem logotipos dele.`
-      : 'O cliente não mandou referência: crie uma ideia bem diferente das que ele já viu, que combine com o negócio dele.',
-    'As 10 arrumações que ele já viu (número = nome: como é no celular). A sua NÃO pode ser parecida com nenhuma:',
-    ...Object.entries(ARRUMACAO).map(([k, a]) => `${k} = ${a.nome}: ${a.celular}`),
+    ...(a
+      // PLAN M153 item 1 (Luiz, 19/12/2026): "Quero este, com um ajuste".
+      ? [`O cliente gostou do jeito ${ajuste.base} (${a.nome}: ${a.celular} No computador: ${a.computador}) e quer UM AJUSTE nele. Desenhe as telas na MESMA arrumação desse jeito, com o ajuste aplicado; o resto fica como é. O ajuste que ele pediu está no fim, como conteúdo do cliente. Responda com "base": ${ajuste.base}.`]
+      : ['O cliente viu os 10 jeitos de usar do Atlas e nenhum agradou. DESENHE DO ZERO mais um jeito para ele: uma arrumação de tela NOVA, que NÃO é nenhuma das 10 abaixo (nem uma delas com outras cores), pensada para o negócio dele.']),
+    ...(a
+      ? (print ? [`Para mostrar o ajuste, o cliente mandou um print: olhe a imagem estilo/referencias/${print}. É só referência de visual: não copie textos, marcas nem logotipos dele.`] : [])
+      : [print
+        ? `O cliente mandou o print de um aplicativo de que ele gosta: olhe a imagem estilo/referencias/${print}. Siga o jeito de arrumar e as cores do print. O print é só referência de visual: não copie textos, marcas nem logotipos dele.`
+        : 'O cliente não mandou referência: crie uma ideia bem diferente das que ele já viu, que combine com o negócio dele.']),
+    ...(a ? [] : ['As 10 arrumações que ele já viu (número = nome: como é no celular). A sua NÃO pode ser parecida com nenhuma:', ...Object.entries(ARRUMACAO).map(([k, x]) => `${k} = ${x.nome}: ${x.celular}`)]),
     ...(feitos.length ? ['Jeitos novos que ele já viu e também não quis (não repita a arrumação deles):', ...feitos.map((f) => `${f.base} (${f.nome}, destaque ${f.c})`)] : []),
     'Desenhe em HTML e CSS (sem JavaScript, sem imagens de fora, sem links, sem fontes de fora; desenhos só com CSS ou SVG dentro do HTML):',
     `- 5 telas de celular (390 × 844), nesta ordem: ${PASSOS_CELULAR.join('; ')}.`,
@@ -197,8 +202,7 @@ function montarPedidoJeitoNovo({ print, extra, feitos, frases }) {
     'As três cores seguem a regra 60 · 30 · 10: "fundo" (60%), "apoio" (30%) e "destaque" (10%, botões). O destaque precisa aparecer bem sobre o fundo. Diga também qual das 10 arrumações é a menos distante da sua ("base", de 1 a 10): ela só empresta o canto e as letras.',
     'Responda SOMENTE com um objeto JSON, sem nada antes nem depois, no formato: {"base":número de 1 a 10,"nome":"até 24 letras, palavra simples, sem nome de marca","de":"até 140 letras: como é este jeito e por que combina","fundo":"#rrggbb","apoio":"#rrggbb","destaque":"#rrggbb","css":"o CSS","celular":["html da tela 1", ... 5],"computador":["html da tela 1", ... 3]}',
     '',
-    'O que o cliente disse que não agradou nos 10:',
-    ...blocoDoCliente(String(extra ?? ''), '(não disse)'),
+    ...(a ? ['O ajuste que o cliente pediu:', ...blocoDoCliente(String(ajuste.texto), '(não disse)')] : ['O que o cliente disse que não agradou nos 10:', ...blocoDoCliente(String(extra ?? ''), '(não disse)')]),
   ].join('\n')
 }
 
@@ -295,10 +299,17 @@ function criarEstilo({ raiz, disparo }) {
       const feitos = (Array.isArray(p.feitos) ? p.feitos : []).slice(0, 12)
         .filter((f) => f && Number.isInteger(f.base) && Object.hasOwn(ARRUMACAO, f.base) && typeof f.c === 'string' && COR.test(f.c))
         .map((f) => ({ base: f.base, nome: txt(f.nome, 24), c: f.c.toLowerCase() }))
+      let ajuste = null
+      if (p.ajuste !== undefined && p.ajuste !== null) {
+        if (typeof p.ajuste !== 'object' || !Number.isInteger(p.ajuste.base) || !Object.hasOwn(ARRUMACAO, p.ajuste.base)) throw new Error('jeito-invalido')
+        const texto = typeof p.ajuste.texto === 'string' ? p.ajuste.texto.trim().slice(0, 600) : ''
+        if (!texto) throw new Error('ajuste-vazio')
+        ajuste = { base: p.ajuste.base, texto }
+      }
       let frases = []
       try { const g = JSON.parse(fs.readFileSync(caminhoSeguro(raiz, pasta, 'estilo', 'frases.json'), 'utf8')); if (Array.isArray(g.frases)) frases = g.frases.filter((f) => typeof f === 'string').map((f) => txt(f, 80)) } catch { /* sem frases: o Claude usa o relato */ }
       // Desenhar 8 telas leva mais que escolher cores: até 6 minutos.
-      return jeitoNovoDoTexto(await disparo.perguntar(pasta, montarPedidoJeitoNovo({ print, extra: typeof p.extra === 'string' ? p.extra.slice(0, 600) : '', feitos, frases }), { timeoutMs: 360_000 }))
+      return jeitoNovoDoTexto(await disparo.perguntar(pasta, montarPedidoJeitoNovo({ print, extra: typeof p.extra === 'string' ? p.extra.slice(0, 600) : '', feitos, frases, ajuste }), { timeoutMs: 360_000 }))
     },
 
     async materializar(pasta, origem) {

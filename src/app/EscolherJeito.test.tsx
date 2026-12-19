@@ -327,3 +327,25 @@ test('jeito desenhado do zero: as telas são as do desenho (não as do jeito bas
   expect(origem.tipo === 'jeito' && origem.jeito).toEqual({ k: 6, desenhado: true, nome: 'Pregão', de: NOVO.de })
   expect(origem.tipo === 'jeito' && origem.telas?.[0].html).toContain('ORDEM DO DIA')
 })
+
+// PLAN M153 item 1 (Luiz, 19/12/2026): "Quero este, com um ajuste". O cliente fala, escreve ou manda um print, e o Atlas cria o
+// próximo a partir daquele jeito, sem mexer nos 10.
+test('"Quero este, com um ajuste": pede o que mudar (campo vazio, com microfone) e cria o 11 a partir daquele jeito', async () => {
+  const novoJeito = vi.fn(async () => ({ ...NOVO, base: 1, nome: 'Vitrine clara' }))
+  montar((e) => { e.novoJeito = novoJeito })
+  await pronto()
+  await clicar('Quero este, com um ajuste')
+  expect(screen.getByRole('heading', { name: 'O que você quer mudar no Vitrine?' })).toBeInTheDocument()
+  const campo = screen.getByLabelText('O que você quer mudar')
+  expect(campo).toHaveValue('')
+  expect(campo).not.toHaveAttribute('placeholder')
+  await clicar('Criar o jeito 11 →')
+  expect(screen.getByRole('alert')).toHaveTextContent('Conte o que você quer mudar')
+  expect(novoJeito).not.toHaveBeenCalled()
+  await userEvent.type(campo, 'fundo mais claro')
+  await clicar('Criar o jeito 11 →')
+  const cartao = await screen.findByRole('article', { name: 'Vitrine clara' })
+  expect(novoJeito).toHaveBeenCalledWith(OBRA.pasta, { print: null, extra: '', feitos: [], ajuste: { base: 1, texto: 'fundo mais claro' } })
+  expect(within(cartao).getByText('NOVO · AJUSTE DO VITRINE')).toBeInTheDocument()
+  expect(screen.getByRole('article', { name: 'Vitrine clara' })).toBeInTheDocument()
+})
