@@ -201,7 +201,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null}) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5_000, nuvemNaoComecouMs = 15 * 60_000 }) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -435,7 +435,36 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   }
 
   const novoEstado = (nome) => ({ fase: 'rodando', nome, passos: Object.fromEntries(PASSOS.map((p) => [p, 'falta'])), achados: [], endereco: null, erro: null, avisos: [], acesso: null, email: null, esperandoCota: false, sub: null, duracoes: {}, diario: [], inicioPasso: null })
-  const publico = (e) => e && ({ ...(e.sozinho ? { sozinho: true } : {}), ...(e.conserto ? { conserto: e.conserto } : {}), fase: e.fase, nome: e.nome, passos: PASSOS.map((id) => ({ id, estado: e.passos[id] })), achados: [...e.achados], endereco: e.endereco, erro: e.erro, avisos: [...e.avisos], acesso: e.acesso ? { ...e.acesso } : null, email: e.email ? { ...e.email } : null, esperandoCota: e.esperandoCota === true, sub: e.sub ? { ...e.sub } : null, duracoes: { ...(e.duracoes || {}) }, diario: (e.diario || []).map((l) => ({ ...l })) })
+  const publico = (e) => e && ({ ...(e.nuvem ? { nuvem: true } : {}), ...(e.porQueNoComputador ? { porQueNoComputador: e.porQueNoComputador } : {}), ...(e.sozinho ? { sozinho: true } : {}), ...(e.conserto ? { conserto: e.conserto } : {}), fase: e.fase, nome: e.nome, passos: PASSOS.map((id) => ({ id, estado: e.passos[id] })), achados: [...e.achados], endereco: e.endereco, erro: e.erro, avisos: [...e.avisos], acesso: e.acesso ? { ...e.acesso } : null, email: e.email ? { ...e.email } : null, esperandoCota: e.esperandoCota === true, sub: e.sub ? { ...e.sub } : null, duracoes: { ...(e.duracoes || {}) }, diario: (e.diario || []).map((l) => ({ ...l })) })
+
+  /** O colocar no ar que está na nuvem: o computador só acompanha o andamento que ela conta (o mesmo do celular). */
+  async function acompanharNuvem(pasta, e) {
+    const inicio = agora().getTime()
+    for (;;) {
+      let a = null
+      try { a = await nuvem.andamento(pasta) } catch { a = null }
+      const est = a && a.est && typeof a.est === 'object' ? a.est : null
+      if (est && typeof est.fase === 'string') {
+        e.fase = est.fase
+        for (const q of Array.isArray(est.passos) ? est.passos : []) if (q && Object.prototype.hasOwnProperty.call(e.passos, q.id) && typeof q.estado === 'string') e.passos[q.id] = q.estado
+        e.achados = (Array.isArray(est.achados) ? est.achados : []).filter((x) => typeof x === 'string').slice(0, 8)
+        e.endereco = typeof est.endereco === 'string' && /^https:\/\/[\w.-]+(\/.*)?$/.test(est.endereco) ? est.endereco : null
+        e.erro = est.erro && typeof est.erro.motivo === 'string' ? { passo: String(est.erro.passo || 'vistoria'), motivo: est.erro.motivo } : null
+        e.sub = null
+        if (est.acesso && typeof est.acesso.email === 'string') e.acesso = { email: est.acesso.email, novo: est.acesso.novo === true, ...(est.acesso.senha ? { senha: true } : {}) }
+        if (e.fase === 'noar' && e.endereco) gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome, endereco: e.endereco, testado: true, ...(e.acesso ? { acesso: e.acesso } : {}) })
+        if (e.fase !== 'rodando') return
+      } else if (a && a.fase === 'erro') {
+        e.fase = 'erro'; e.erro = { passo: 'vistoria', motivo: 'nuvem-parou' }
+        return
+      } else if (agora().getTime() - inicio > nuvemNaoComecouMs) {
+        e.fase = 'erro'; e.erro = { passo: 'vistoria', motivo: 'nuvem-nao-comecou' }
+        return
+      }
+      await esperar(nuvemEsperaMs)
+    }
+  }
+
 
   // Acompanhamento (PG1Progresso, 27/11/2026): o que a etapa faz agora, quanto já foi DE VERDADE e o diário com hora.
   const ms = () => agora().getTime()
@@ -1060,7 +1089,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
         if (livres.length >= 4) break
         if ((await nomeLivre(n)) === 'livre') livres.push(n)
       }
-      return { nome: livres[0] || null, livres }
+  return { nome: livres[0] || null, livres }
     },
     /** Começa (ou recomeça) a colocar no ar. Não espera terminar: a tela acompanha por estado(). */
     async iniciar(pasta, nome) {
@@ -1072,7 +1101,30 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       if (atual && (atual.fase === 'rodando' || atual.fase === 'corrigindo')) throw new Error('ja-rodando')
       const situacao = await nomeLivre(nome, pasta)
       if (situacao === 'ocupado' || situacao === 'invalido') throw new Error('nome-ocupado')
+      // Luiz, 19/12/2026 04h24: "Vamos deixar por default o colocar no ar com o computador desligado. Não precisa ter o clique."
+      // Pode ir pela nuvem do GitHub do cliente: vai, e o computador só acompanha (pode fechar o Atlas). Não pode, ou o servidor
+      // recusou: o computador publica, como antes, e a tela diz o motivo numa linha.
+      let porQue = null
+      // A nuvem parou ou não começou da última vez: esta tentativa vai pelo computador (como a tela promete).
+      if (nuvem && atual && atual.nuvem && atual.fase === 'erro') porQue = 'nuvem-recusou'
+      else if (nuvem) {
+        let pode = null
+        try { pode = await nuvem.pode(pasta) } catch { pode = null }
+        if (pode && pode.ok) {
+          try {
+            await nuvem.iniciar(pasta, nome)
+            const e = novoEstado(nome)
+            e.nuvem = true
+            jobs.set(pasta, e)
+            autoTentou.delete(pasta)
+            if (aoComecar) { try { Promise.resolve(aoComecar(pasta, nome)).catch(() => {}) } catch { /* registro é extra */ } }
+            e.promessa = acompanharNuvem(pasta, e)
+            return publico(e)
+          } catch { porQue = 'nuvem-recusou' }
+        } else if (pode && typeof pode.motivo === 'string') porQue = pode.motivo
+      }
       const e = novoEstado(nome)
+      if (porQue) e.porQueNoComputador = porQue
       jobs.set(pasta, e)
       autoTentou.delete(pasta) // tentativa nova do cliente: o conserto sozinho vale de novo, uma vez
       // Matheus (11/12/2026): o começo da publicação fica registrado fora do computador (main.cjs → diário da obra → servidor).

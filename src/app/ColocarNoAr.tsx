@@ -68,6 +68,17 @@ export function motivoDaCorrecao(codigo: string): string {
   return motivoDoTravamento(codigo, 'Não consegui mandar as correções.')
 }
 
+// Luiz, 19/12/2026 04h24: o colocar no ar vai pela nuvem do GitHub por padrão. Quando vai pelo computador, o motivo em uma linha.
+// (Nuvem desligada é escolha do dono: não precisa de explicação.)
+const POR_QUE_COMPUTADOR: Record<string, string> = {
+  'nuvem-pausada': 'a nuvem desta obra está pausada',
+  'nuvem-sem-noar': 'o colocar no ar pela nuvem ainda não foi liberado',
+  'nuvem-sem-chaves': 'as chaves da Vercel e do Supabase ainda não estão no cofre do seu GitHub',
+  'nuvem-robo': 'o sistema tem um robô',
+  'nuvem-cobranca': 'o sistema tem cobrança online',
+  'nuvem-recusou': 'a nuvem do seu GitHub não respondeu agora',
+}
+
 export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, onDominio, onLojas, onAjuda, onLigarContas, onLigarConta, intervaloMs = 2000, dominio, abrirRegistro, onGuiaRegistro, dominioAberto = false, lojas, onGuiaLojas, lojasAberto = false, abrirSiteLojas, onVender, onPronto }: Props) {
   const [vendoDominio, setVendoDominio] = useState(dominioAberto)
   const [vendoLojas, setVendoLojas] = useState(lojasAberto)
@@ -317,8 +328,11 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
 
           {(fase === 'rodando' || fase === 'corrigindo') && (
             <section className="at-noar__card at-noar__card--cheio">
-              <span className="at-noar__rot at-noar__rot--lime"><span className="at-noar__pisca" aria-hidden="true" />{fase === 'corrigindo' ? (estado?.sozinho ? 'DEU PROBLEMA · O ATLAS JÁ ESTÁ CONSERTANDO' : 'CORRIGINDO ANTES DE ABRIR AS PORTAS') : 'COLOCANDO NO AR · O ATLAS FAZ SOZINHO'}</span>
-              <b className="at-noar__tit at-noar__tit--m">{fase === 'corrigindo' ? (estado?.sozinho ? 'A publicação deu problema. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.' : 'O Atlas está corrigindo pela linha da obra. Quando terminar, ele confere de novo e continua sozinho.') : 'Pode deixar o Atlas trabalhando. Ele avisa no celular quando estiver pronto.'}</b>
+              <span className="at-noar__rot at-noar__rot--lime"><span className="at-noar__pisca" aria-hidden="true" />{fase === 'corrigindo' ? (estado?.sozinho ? 'DEU PROBLEMA · O ATLAS JÁ ESTÁ CONSERTANDO' : 'CORRIGINDO ANTES DE ABRIR AS PORTAS') : (estado?.nuvem ? 'COLOCANDO NO AR · NA NUVEM DO SEU GITHUB' : 'COLOCANDO NO AR · O ATLAS FAZ SOZINHO')}</span>
+              <b className="at-noar__tit at-noar__tit--m">{fase === 'corrigindo' ? (estado?.sozinho ? 'A publicação deu problema. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.' : 'O Atlas está corrigindo pela linha da obra. Quando terminar, ele confere de novo e continua sozinho.') : (estado?.nuvem ? 'Pode fechar o Atlas e até desligar o computador. A nuvem do seu GitHub termina sozinha e o aviso chega no celular.' : 'Pode deixar o Atlas trabalhando. Ele avisa no celular quando estiver pronto.')}</b>
+              {fase === 'rodando' && !estado?.nuvem && estado?.porQueNoComputador && POR_QUE_COMPUTADOR[estado.porQueNoComputador] && (
+                <span className="at-noar__txt">{`Esta vai pelo computador porque ${POR_QUE_COMPUTADOR[estado.porQueNoComputador]}. Deixe o Atlas aberto até terminar.`}</span>
+              )}
               {estado?.esperandoCota && (
                 <span className="at-noar__txt" role="status">{`${explicarTrava('claude-cota').houve} ${explicarTrava('claude-cota').fazer}`}</span>
               )}

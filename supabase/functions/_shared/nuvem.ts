@@ -167,6 +167,25 @@ export async function partidaSeDesligado(d: Deps, canal: CanalNuvem | undefined,
   } catch { return null }
 }
 
+/** Luiz, 19/12/2026 04h24: o colocar no ar pedido no computador vai para a nuvem por padrão. Só obra com o celular ligado (é por
+ *  ele que a nuvem conta o andamento) e com a nuvem podendo dar a partida; senão recusa e o computador publica ele mesmo. */
+export async function publicarPelaNuvem(d: Deps, canal: CanalNuvem | undefined, app: AppGithub | undefined, licencaId: string, obraId: unknown, deixar: (obraCelular: string) => Promise<void>) {
+  if (!canal || !app) throw nuvemIndisponivel()
+  if (typeof obraId !== 'string' || !/^[\w.-]{1,80}$/.test(obraId)) throw invalido()
+  const o = (await canal.daLicenca(licencaId)).find((x) => x.obra_id === obraId)
+  if (!o || !o.obra_celular) throw new ErroRegra('nuvem_sem_celular', 'Esta obra ainda não está ligada à nuvem do GitHub.', 409)
+  if (!podeDarPartida(o, d.agora()).ok) throw new ErroRegra('nuvem_parada', 'A nuvem desta obra está parada ou sem minutos.', 409)
+  await deixar(o.obra_celular)
+  await darPartida(d, app, o.repo)
+  return { ok: true }
+}
+
+/** O obra_celular de uma obra ligada (para ler o andamento). */
+export async function obraCelularDe(canal: CanalNuvem | undefined, licencaId: string, obraId: unknown) {
+  if (!canal || typeof obraId !== 'string') return null
+  return (await canal.daLicenca(licencaId)).find((x) => x.obra_id === obraId)?.obra_celular ?? null
+}
+
 /** Luiz, 18/12/2026 11h30 (opção 1): a nuvem só assume a obra sozinha depois de 20 min de computador em silêncio.
  *  Antes eram ~3 a 5 min: a pessoa saía para um café, a nuvem pegava a obra e, na volta, a tela pedia para esperar
  *  "a nuvem do seu GitHub está terminando um passo". O pedido feito pelo celular continua imediato (é a pessoa pedindo). */
