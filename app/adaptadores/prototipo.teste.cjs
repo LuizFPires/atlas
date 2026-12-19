@@ -577,6 +577,13 @@ describe('3 versões de uma tela (Luiz, 23/11/2026: "pedir 3 protótipos de uma 
     assert.equal(nova.telas.find((t) => t.id === 'inicio').html, e.versoes[0].telas.find((t) => t.id === 'inicio').html)
     await assert.rejects(p.escolherVersao('obra', 'agenda', '<iframe></iframe>', 'x'), /telas-invalidas/)
   })
+  // Luiz, 18/12/2026 20h48: o OK do "editar na hora" grava a tela como ficou; o resumo diz o que mudou (não "escolhido").
+  test('escolherVersao com edição: o resumo é o que mudou na tela', async () => {
+    const { p } = montar()
+    await p.desenhar('obra', 'B', ESTILO)
+    const e = await p.escolherVersao('obra', 'agenda', '<div>editada</div>', 'Subiu "Rafa"', 'edicao')
+    assert.equal(e.versoes.at(-1).resumo, 'Agenda: Subiu "Rafa"')
+  })
 })
 
 test('relato: devolve o que o cliente contou (para voltar à etapa da ideia); sem relato, vazio', async () => {

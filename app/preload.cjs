@@ -210,7 +210,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     versoesDaTela: (pasta, telaId) => chamar('atlas:prototipo:versoes', String(pasta), String(telaId)),
     sugerirMarcacao: (pasta, telaId, x, y) => chamar('atlas:prototipo:marcacao', String(pasta), String(telaId), Number(x), Number(y)),
     missoes: (pasta) => chamar('atlas:prototipo:missoes', String(pasta)),
-    escolherVersao: (pasta, telaId, html, titulo) => chamar('atlas:prototipo:escolher', String(pasta), String(telaId), String(html), String(titulo)),
+    escolherVersao: (pasta, telaId, html, titulo, tipo) => chamar('atlas:prototipo:escolher', String(pasta), String(telaId), String(html), String(titulo), tipo === 'edicao' ? 'edicao' : undefined),
     linkCelular: (nome, documento, obra) => chamar('atlas:prototipo:link', String(nome), String(documento), typeof obra === 'string' ? obra : undefined),
     marca: (pasta) => chamar('atlas:prototipo:marca', String(pasta)),
     usarLogo: (pasta, arquivo) => chamar('atlas:prototipo:usarLogo', String(pasta), String(arquivo)),

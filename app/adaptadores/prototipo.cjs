@@ -1304,7 +1304,7 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
     },
 
     /** "Quero esta": troca só aquela tela numa versão NOVA (o nome e o aparelho da tela ficam). */
-    escolherVersao(pasta, telaId, html, titulo) {
+    escolherVersao(pasta, telaId, html, titulo, tipo) {
       pasta = String(pasta)
       return naVez(pasta, async () => {
         const e = ler(pasta)
@@ -1312,7 +1312,9 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
         const tela = atual?.telas.find((t) => t.id === String(telaId))
         if (!tela) throw new Error('tela-inexistente')
         const [nova] = telasDoJson({ telas: [{ id: tela.id, nome: tela.nome, html: String(html ?? ''), aparelho: tela.aparelho, origem: tela.origem }] }).telas
-        gravarVersao(pasta, umaLinha(`${tela.nome} escolhido: ${umaLinha(titulo, 40, 'versão')}`, 80, 'Versão escolhida'), atual.telas.map((t) => (t.id === tela.id ? nova : t)), `Escolhi o jeito “${umaLinha(titulo, 40, 'novo')}” para a tela ${tela.nome}.`)
+        // Luiz, 18/12/2026 20h48: o OK do "editar na hora" grava a tela como ficou (tipo "edicao"): o resumo diz o que mudou.
+        if (tipo === 'edicao') gravarVersao(pasta, umaLinha(`${tela.nome}: ${umaLinha(titulo, 70, 'mudanças')}`, 80, 'Mudanças na tela'), atual.telas.map((t) => (t.id === tela.id ? nova : t)), `Mudei na hora a tela ${tela.nome}: ${umaLinha(titulo, 200, 'mudanças')}.`)
+        else gravarVersao(pasta, umaLinha(`${tela.nome} escolhido: ${umaLinha(titulo, 40, 'versão')}`, 80, 'Versão escolhida'), atual.telas.map((t) => (t.id === tela.id ? nova : t)), `Escolhi o jeito “${umaLinha(titulo, 40, 'novo')}” para a tela ${tela.nome}.`)
         return ler(pasta)
       })
     },
