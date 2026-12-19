@@ -40,6 +40,7 @@ import { localDaTela, fusoDaTela } from '../i18n/formato'
 import { Alca } from './Alca'
 // Os painéis do representante e do administrador só carregam para quem entra nesses perfis.
 const PerfilRepresentante = lazy(() => import('../web/PaineisNoApp').then((m) => ({ default: m.PerfilRepresentante })))
+const JeitosCelular = lazy(() => import('./JeitosCelular').then((m) => ({ default: m.JeitosCelular })))
 const PerfilAdmin = lazy(() => import('../web/PaineisNoApp').then((m) => ({ default: m.PerfilAdmin })))
 
 type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'rascunho' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos' | 'plano'
@@ -126,10 +127,10 @@ function selo(o: ObraStatus): { texto: string; classe: string } {
   return { texto: 'Construindo', classe: '' }
 }
 const SELO_FASE: Record<Projeto['fase'], string> = {
-  na_fila: 'No computador', perguntas: 'Sua vez', visual_no_computador: 'No computador', desenhando: 'Desenhando', telas_prontas: 'Sua vez', ajustando: 'Ajustando', pensando_nomes: 'Pensando', nomes_prontos: 'Sua vez', pronto_para_construir: 'Sua vez', construindo: 'Construindo', erro: 'Deu erro',
+  jeitos: 'Sua vez', na_fila: 'No computador', perguntas: 'Sua vez', visual_no_computador: 'No computador', desenhando: 'Desenhando', telas_prontas: 'Sua vez', ajustando: 'Ajustando', pensando_nomes: 'Pensando', nomes_prontos: 'Sua vez', pronto_para_construir: 'Sua vez', construindo: 'Construindo', erro: 'Deu erro',
 }
 const ETAPA_FASE: Record<Projeto['fase'], string> = {
-  na_fila: 'Projeto · escolher o visual no computador', perguntas: 'Projeto · faltou decidir', visual_no_computador: 'Projeto · escolher o visual no computador', desenhando: 'Projeto · desenhando as telas', telas_prontas: 'Projeto · as telas estão prontas', ajustando: 'Projeto · ajustando as telas',
+  jeitos: 'Projeto · escolher o jeito do sistema', na_fila: 'Projeto · escolher o visual no computador', perguntas: 'Projeto · faltou decidir', visual_no_computador: 'Projeto · escolher o visual no computador', desenhando: 'Projeto · desenhando as telas', telas_prontas: 'Projeto · as telas estão prontas', ajustando: 'Projeto · ajustando as telas',
   pensando_nomes: 'Projeto · pensando nos nomes', nomes_prontos: 'Projeto · escolha o nome', pronto_para_construir: 'Projeto · pronto para construir', construindo: 'Obra começando', erro: 'Projeto · algo deu errado',
 }
 
@@ -453,13 +454,13 @@ function VisualNoComputador({ relato, ligado, onVoltar, onMandar, enviando, erro
     <main className="cel">
       <Cabecalho rotulo="Etapa 2 de 3 · O visual" onVoltar={onVoltar} voltarRotulo="Voltar para a ideia" etapa={2} />
       <div className="cel-corpo">
-        <h1 className="cel-titulo">O visual você escolhe no computador</h1>
-        <p className="cel-texto">Lá aparecem as suas telas em 10 jeitos bem diferentes, na tela grande, para você escolher com calma.</p>
+        <h1 className="cel-titulo">Agora, o jeito do seu sistema</h1>
+        <p className="cel-texto">O Atlas prepara 10 jeitos bem diferentes, já com as palavras da sua ideia. Você escolhe aqui pelo celular ou no computador.</p>
         <div className={`cel-cartao cel-linha${ligado ? '' : ' cel-cartao--aviso'}`} style={{ flexDirection: 'row', alignItems: 'center' }}>
           <span className={`cel-bolinha${ligado ? '' : ' cel-bolinha--aviso'}`}><Icone nome="computador" /></span>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}>
             <span className="cel-forte">{ligado ? 'Seu computador está ligado' : 'Seu computador está desligado'}</span>
-            <span className="cel-sub">{ligado ? 'A obra aparece lá em Minhas obras, pronta para escolher o visual.' : 'Ligue e abra o Atlas. A obra já vai estar lá, na escolha do visual.'}</span>
+            <span className="cel-sub">{ligado ? 'É ele que prepara os 10 jeitos. Leva cerca de 1 minuto.' : 'Os 10 jeitos aparecem aqui quando ele ligar e abrir o Atlas.'}</span>
           </span>
         </div>
         <div className="cel-cartao" style={{ gap: 8 }}>
@@ -467,11 +468,11 @@ function VisualNoComputador({ relato, ligado, onVoltar, onMandar, enviando, erro
           <span className="cel-texto">{`"${trecho}"`}</span>
           <span className="cel-sub">Mesmo se você fechar o app, nada se perde.</span>
         </div>
-        <span className="cel-sub">Depois de escolher, o protótipo fica pronto e você navega nele aqui pelo celular.</span>
+        <span className="cel-sub">Depois de escolher, o Atlas desenha as telas e você navega nelas aqui pelo celular.</span>
         {erro && <p className="cel-erro" role="alert">{erro}</p>}
       </div>
       <footer className="cel-rodape">
-        <button type="button" className="cel-botao" disabled={enviando} onClick={onMandar}><Icone nome="computador" />{enviando ? 'Mandando…' : 'Mandar para o computador'}</button>
+        <button type="button" className="cel-botao" disabled={enviando} onClick={onMandar}><Icone nome="seta" />{enviando ? 'Mandando…' : 'Ver os 10 jeitos'}</button>
       </footer>
     </main>
   )
@@ -480,15 +481,15 @@ function VisualNoComputador({ relato, ligado, onVoltar, onMandar, enviando, erro
 /** A obra nasceu no celular e espera o visual no computador (no lugar de "o seu notebook está desenhando", que não era verdade). */
 function SuaVezNoComputador({ projeto, ligado, onVoltar }: { projeto: Projeto | null; ligado: boolean; onVoltar: () => void }) {
   const passos: Array<[string, string, 'feito' | 'agora' | 'depois']> = [
-    ['A ideia', 'guardada', 'feito'], ['O visual', 'no computador', 'agora'], ['O nome', 'no computador', 'depois'], ['O protótipo', 'você navega aqui pelo celular', 'depois'],
+    ['A ideia', 'guardada', 'feito'], ['O visual', 'os 10 jeitos, aqui ou no computador', 'agora'], ['O nome', 'aqui pelo celular', 'depois'], ['O protótipo', 'você navega aqui pelo celular', 'depois'],
   ]
   return (
     <main className="cel">
       <Cabecalho rotulo={projeto?.nome || 'Obra nova'} onVoltar={onVoltar} voltarRotulo="Voltar para Minhas obras" />
       <div className="cel-corpo">
         <span className="cel-selo cel-selo--vez" style={{ alignSelf: 'flex-start' }}>SUA VEZ · NO COMPUTADOR</span>
-        <h1 className="cel-titulo">{ligado ? 'Abra o Atlas no computador para escolher o visual' : 'Ligue o computador para escolher o visual'}</h1>
-        <p className="cel-texto">{ligado ? 'A obra está em Minhas obras, no computador, com os 10 jeitos para você escolher.' : 'Seu computador está desligado. Quando ligar e abrir o Atlas, os 10 jeitos já aparecem lá para você escolher.'}</p>
+        <h1 className="cel-titulo">{ligado ? 'Preparando os 10 jeitos' : 'Ligue o computador para ver os 10 jeitos'}</h1>
+        <p className="cel-texto">{ligado ? 'O computador está escrevendo os 10 jeitos com as palavras da sua ideia. Eles aparecem aqui em cerca de 1 minuto.' : 'É ele que prepara os 10 jeitos. Quando ligar e abrir o Atlas, eles aparecem aqui para você escolher.'}</p>
         <ol className="cel-cartao cel-passos-obra" aria-label="Os passos da obra">
           {passos.map(([t, d, f], i) => (
             <li key={t} data-fase={f}><span aria-hidden="true">{f === 'feito' ? <Icone nome="check" tamanho={14} /> : i + 1}</span><span><b>{t}</b><span className="cel-sub">{d}</span></span></li>
@@ -1233,6 +1234,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   }
   if (tela === 'projeto' && obraId) {
     const f = projeto?.fase ?? 'na_fila'
+    if (f === 'jeitos' && projeto?.jeitos) return <Suspense fallback={null}><JeitosCelular nome={projeto.nome || 'Obra nova'} jeitos={projeto.jeitos} ligado={ligado} onVoltar={irObras} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} /></Suspense>
     if (f === 'visual_no_computador' || f === 'na_fila') return <SuaVezNoComputador projeto={projeto} ligado={ligado} onVoltar={irObras} />
     if (!projeto || f === 'desenhando') return <Desenhando projeto={projeto} ligado={ligado} onVoltar={irObras} onVerTelas={() => {}} obra={obraId} notebook={estado?.notebook ?? null} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
     if (f === 'erro') {

@@ -6,7 +6,7 @@ import { criarPrototipoFixture, montarNavegavel } from '../app/ponte-prototipo'
 import { ESTILOS_EXEMPLO } from '../app/ponte-estilo'
 import { criarTestarFixture, type PonteTestar } from '../app/ponte-testar'
 import type { EstadoRevisao } from '../app/ponte-revisao'
-import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular, type TipoPedido } from '../app/celular-remoto'
+import { ID_NOTEBOOK, type JeitosDaObra, type MomentoCelular, type NotebookCelular, type TipoPedido } from '../app/celular-remoto'
 import { lerChavePublica } from '../app/cifra-celular'
 import { criarAppsProntosFixture, type PonteAppsProntos, type SegmentoApp, type SituacaoApps } from '../app/apps-prontos'
 import { configCompra, iniciarCompra } from '../web/compra'
@@ -17,7 +17,7 @@ export type { TipoPedido }
 import type { Faltou } from '../app/ponte-ideia'
 import { lerResumoTeste, montarResumoTeste, type ResumoTesteCelular } from '../app/teste-celular'
 
-export type FaseProjeto = 'na_fila' | 'perguntas' | 'visual_no_computador' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
+export type FaseProjeto = 'na_fila' | 'perguntas' | 'visual_no_computador' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro' | 'jeitos'
 
 export interface Projeto {
   obra_id: string
@@ -27,6 +27,8 @@ export interface Projeto {
   nomes: Array<{ nome: string; porque: string }>
   /** Luiz (14/12/2026): na fase 'perguntas', o que faltou decidir. */
   perguntas?: Faltou[]
+  /** M154: na fase 'jeitos', as frases dos 10 jeitos na ideia do cliente, o tema e as cores. */
+  jeitos?: JeitosDaObra
   mensagem: string
   telas_token: string | null
   atualizado_em: string
@@ -120,7 +122,7 @@ export interface ApiCelular {
 }
 
 const falha = (r: { ok: false; mensagem: string }) => new Error(r.mensagem)
-const FASES: FaseProjeto[] = ['na_fila', 'perguntas', 'visual_no_computador', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro']
+const FASES: FaseProjeto[] = ['na_fila', 'perguntas', 'visual_no_computador', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro', 'jeitos']
 
 /** Confere a resposta do servidor: o que não tem o formato esperado é descartado. */
 export function lerEstado(d: Record<string, unknown>): EstadoCelular {
