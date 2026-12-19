@@ -116,7 +116,8 @@ export function montarSemRepresentante(c: ConversaMarcada, linkGerenciar: string
 export type AvisoRep = 'nova' | 'trocou' | 'desmarcou' | 'saiu'
 /** Aviso para o representante: alguém marcou, trocou, desmarcou ou foi para outro representante. */
 export function montarAvisoRepresentante(tipo: AvisoRep, c: ConversaMarcada, r: Representante): EmailMontado {
-  const q = quandoConversa(c.inicio)
+  if (r.idioma === 'en') return avisoRepEn(tipo, c, r)
+  const q = quandoConversa(c.inicio, 'pt', r.fuso ?? null)
   const quem = c.nome
   const titulo = tipo === 'nova' ? 'Nova conversa marcada' : tipo === 'trocou' ? 'Uma conversa mudou de horário' : tipo === 'desmarcou' ? 'Uma conversa foi desmarcada' : 'Uma conversa foi para outro representante'
   const frase = tipo === 'nova' ? `${quem} marcou uma conversa com você: ${q}.`
@@ -135,4 +136,28 @@ export function montarAvisoRepresentante(tipo: AvisoRep, c: ConversaMarcada, r: 
       + rodape('Aviso automático do painel do representante do Atlas.'),
   })
   return { assunto: `${titulo}: ${quem}, ${q}`, texto: `${frase}\nAbrir a agenda: https://atlas-ia.app.br/representante#/agenda`, html }
+}
+
+/** M157 (Luiz, 13/12/2026): o aviso para o representante em inglês, no fuso dele. O resumo é o que o cliente escreveu (DADO). */
+function avisoRepEn(tipo: AvisoRep, c: ConversaMarcada, r: Representante): EmailMontado {
+  const q = quandoConversa(c.inicio, 'en', r.fuso ?? null)
+  const z = qualFuso('en', r.fuso ?? null)
+  const quem = c.nome
+  const titulo = tipo === 'nova' ? 'New meeting booked' : tipo === 'trocou' ? 'A meeting changed time' : tipo === 'desmarcou' ? 'A meeting was canceled' : 'A meeting went to another representative'
+  const frase = tipo === 'nova' ? `${quem} booked a meeting with you: ${q} (${z}).`
+    : tipo === 'trocou' ? `${quem} changed the time. It's now ${q} (${z}).`
+    : tipo === 'desmarcou' ? `${quem} canceled the meeting on ${q} (${z}). The time is free again.`
+    : `${quem} chose another representative. The meeting on ${q} left your calendar.`
+  const resumo = tipo === 'nova' || tipo === 'trocou' ? RESUMO.filter(([k]) => c.resumo?.[k]).map(([k]) => `${RESUMO_EN[k]}: ${c.resumo![k]}`) : []
+  const html = moldura({
+    titulo,
+    subtitulo: frase,
+    preheader: frase,
+    corpo: p(esc(`Hi, ${primeiro(r.nome)}!`))
+      + (resumo.length ? caixa(`What ${primeiro(quem)} told us`, resumo) : '')
+      + (tipo === 'nova' && !r.sala_video ? destaque('relogio', esc('Save your video room link in “My hours”. Without it, the client doesn’t get the call link.')) : '')
+      + botao('https://atlas-ia.app.br/representante#/agenda', 'Open my calendar')
+      + rodape('Automatic notice from the Atlas representative panel.'),
+  })
+  return { assunto: `${titulo}: ${quem}, ${q}`, texto: `${frase}\nOpen my calendar: https://atlas-ia.app.br/representante#/agenda`, html }
 }

@@ -22,10 +22,10 @@ import { trocarComputador } from './troca.ts'
 import { verificar } from './verificar.ts'
 import { criarCheckout } from './pagamento/checkout.ts'
 import { anotacoesDoRepresentante, apagarContato, apagarNegocio, arquivarAtividade, criarAtividade, crmDoRepresentante, historicoDoContato, moverNegocio, salvarContato, salvarNegocio } from './representante-crm.ts'
-import { analisesRepresentante, euRepresentante, painelRepresentante, salvarMetas, salvarModelos } from './representante-painel.ts'
+import { analisesRepresentante, euRepresentante, painelRepresentante, salvarIdioma, salvarMetas, salvarModelos } from './representante-painel.ts'
 import { desmarcarPeloLink, falarAgora, horariosDoSite, horariosParaTrocar, lembrarConversas, marcarConversa, trocarPeloLink, verPeloLink } from './conversa-site.ts'
 import { destravar, ficarDisponivel, salvarSala, meusLivres, naoConsigoAtender, salvarHorarios, marcarPeloRepresentante, travar, trocarHorario, verAgenda, verConversa } from './representante-agenda.ts'
-import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, representantePublico, verRepresentante } from './representantes.ts'
+import { prepararLogin, criarRepresentante, ligarCliente, listarRepresentantes, mudarSituacao, representantePublico, verRepresentante, mudarIdiomaRepresentante } from './representantes.ts'
 import { type FontesAtualizacao, verAtualizacao } from './atualizacao.ts'
 import { type ArmazemPrototipos, buscarComentarios, comentarPrototipo, publicarPrototipo, verPrototipo } from './prototipo-link.ts'
 import type { DepsPagamento } from './pagamento/config.ts'
@@ -210,6 +210,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       switch (rota) {
         case '/representante/eu': return json(await euRepresentante(dRep, jwtRep))
         case '/representante/metas': return json(await salvarMetas(dRep, jwtRep, o))
+        case '/representante/idioma': return json(await salvarIdioma(dRep, jwtRep, o))
         case '/representante/modelos': return json(await salvarModelos(dRep, jwtRep, o))
         case '/representante/painel': return json(await painelRepresentante(dRep, jwtRep))
         case '/representante/analises': return json(await analisesRepresentante(dRep, jwtRep))
@@ -281,7 +282,9 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         case '/admin/representantes/ver':
           return json(await verRepresentante(ctx.admin, jwt, { id: o.id }))
         case '/admin/representantes/criar':
-          return json(await criarRepresentante(ctx.admin, jwt, { nome: o.nome, cidade: o.cidade, uf: o.uf, email: o.email, telefone: o.telefone, codigo: o.codigo }))
+          return json(await criarRepresentante(ctx.admin, jwt, { nome: o.nome, cidade: o.cidade, uf: o.uf, email: o.email, telefone: o.telefone, codigo: o.codigo, idioma: o.idioma, fuso: o.fuso }))
+        case '/admin/representantes/idioma':
+          return json(await mudarIdiomaRepresentante(ctx.admin, jwt, { id: o.id, idioma: o.idioma, fuso: o.fuso }))
         case '/admin/representantes/situacao':
           return json(await mudarSituacao(ctx.admin, jwt, { id: o.id, situacao: o.situacao }))
         case '/admin/representantes/convite':

@@ -565,10 +565,10 @@ export class StoreMemoria implements Store {
   }
   representantes: Representante[] = []
   async listarRepresentantes() { return this.representantes.map((r) => ({ ...r })) }
-  async criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'>) {
+  async criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'> & Partial<Pick<Representante, 'idioma' | 'fuso'>>) {
     if (this.representantes.some((x) => x.codigo === r.codigo)) return 'codigo_em_uso' as const
     if (this.representantes.some((x) => x.email === r.email)) return 'email_em_uso' as const
-    const novo: Representante = { ...r, id: this.id(), situacao: 'ativo', suspenso_em: null, desligado_em: null, percentual_saida: null }
+    const novo: Representante = { idioma: 'pt', fuso: null, ...r, id: this.id(), situacao: 'ativo', suspenso_em: null, desligado_em: null, percentual_saida: null }
     this.representantes.push(novo)
     return { ...novo }
   }

@@ -706,7 +706,7 @@ button.cr-pessoa:hover b { color: var(--lime-txt); }
 .rc-sw--fech { background-image: repeating-linear-gradient(90deg, var(--text) 0 2px, transparent 2px 7px); background-size: 100% 3px; }
 .rc-sw--meta { background-image: repeating-linear-gradient(90deg, #b48cff 0 6px, transparent 6px 10px); background-size: 100% 2px; }
 /* Avisos do representante (sininho; Luiz, 13/12/2026, 14h22). */
-.rp-topo { display: flex; justify-content: flex-end; margin: -6px 0 -34px; position: relative; z-index: 5; pointer-events: none; }
+.rp-topo { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin: -6px 0 -34px; position: relative; z-index: 5; pointer-events: none; }
 .rp-topo > * { pointer-events: auto; }
 .rp-sino { position: relative; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--card-b); background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer; }
 .rp-sino:hover, .rp-sino:focus-visible { border-color: var(--lime); outline: none; }

@@ -122,6 +122,7 @@ export function criarRepresentanteFixture(opcoes: { situacao?: SituacaoRep } = {
     recuperarSenha: () => ok({}),
     definirNovaSenha: () => ok({}),
     eu: () => ok({ nome: 'Marina Duarte', email: 'marina@exemplo.com.br', situacao }),
+    salvarIdioma: () => ok({ ok: true as const }),
     painel: () => ok({
       representante: { nome: 'Marina Duarte', cidade: 'Belo Horizonte', uf: 'MG', codigo: 'marina', link: 'https://atlas-ia.app.br/r/marina', situacao, desligado_em: null, recebe_ate: null, clientes: 438, faturou_mes: 130086, liquido_mes: 124895.57, fechou_mes_anterior: 124740, faixa: 25, recebe_mes: 31223.89, proxima: { faixa: 27.5, falta: 19914 } },
       clientes,

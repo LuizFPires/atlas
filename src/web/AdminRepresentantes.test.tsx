@@ -62,6 +62,32 @@ describe('aba Representantes', () => {
     expect(await screen.findByText(/Você ainda não tem representantes/)).toBeInTheDocument()
   })
 
+  // M157 item 3 (Luiz, 13/12/2026): o cadastro guarda o idioma (dos e-mails e do painel) e o fuso dos horários dele.
+  it('novo representante em inglês, com o fuso; na ficha dele dá para mudar depois', async () => {
+    const api = criarAdminFixture()
+    const criar = vi.spyOn(api, 'criarRepresentante')
+    const mudar = vi.spyOn(api, 'idiomaRepresentante')
+    await abrir(api)
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo representante' }))
+    const form = screen.getByRole('form', { name: 'Novo representante' })
+    expect(within(form).getByLabelText('Idioma')).toHaveValue('pt')
+    expect(within(form).getByLabelText('Fuso dos horários')).toHaveValue('America/Sao_Paulo')
+    await userEvent.type(within(form).getByLabelText('Nome'), 'John Carter')
+    await userEvent.type(within(form).getByLabelText('E-mail'), 'john@example.com')
+    await userEvent.type(within(form).getByLabelText('Código de venda'), 'john')
+    await userEvent.selectOptions(within(form).getByLabelText('Idioma'), 'en')
+    await userEvent.selectOptions(within(form).getByLabelText('Fuso dos horários'), 'America/New_York')
+    await userEvent.click(within(form).getByRole('button', { name: 'Criar representante' }))
+    expect(criar).toHaveBeenCalledWith(expect.objectContaining({ idioma: 'en', fuso: 'America/New_York' }))
+    await userEvent.click(within(screen.getByRole('region', { name: 'Lista dos representantes' })).getByRole('button', { name: /John Carter/ }))
+    const ficha = await screen.findByRole('group', { name: 'Idioma e fuso' })
+    expect(within(ficha).getByLabelText('Idioma')).toHaveValue('en')
+    await userEvent.selectOptions(within(ficha).getByLabelText('Idioma'), 'pt')
+    await userEvent.click(within(ficha).getByRole('button', { name: 'Salvar idioma e fuso' }))
+    expect(mudar).toHaveBeenCalledWith(expect.any(String), 'pt', 'America/New_York')
+    expect(await within(ficha).findByText('Guardado.')).toBeInTheDocument()
+  })
+
   it('novo representante: preenche, cria e mostra o link de venda dele', async () => {
     await abrir()
     await userEvent.click(await screen.findByRole('button', { name: 'Novo representante' }))

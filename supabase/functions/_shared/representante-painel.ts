@@ -1,6 +1,7 @@
 // M91 — Painel do representante (Luiz, 04 e 05/12/2026). Ele entra com e-mail e senha, pelo mesmo login do Atlas.
 // Quem é representante o SERVIDOR decide: o e-mail confirmado do login tem de ser o e-mail de um representante cadastrado.
 // Tudo aqui é só leitura e só da carteira de quem está logado: nenhuma rota recebe o id de outro representante.
+import { lerIdiomaFuso } from './representantes.ts'
 import type { DepsAdmin } from './admin.ts'
 import { base, centavos, chaveMes, contaDe, FAIXA_INICIAL, FAIXAS, linha, mesAnterior } from './representantes.ts'
 import { ErroRegra, type Representante } from './tipos.ts'
@@ -20,7 +21,16 @@ export async function representanteLogado(d: DepsRep, jwt: string): Promise<Repr
 
 export async function euRepresentante(d: DepsRep, jwt: string) {
   const r = await representanteLogado(d, jwt)
-  return { nome: r.nome, email: r.email, situacao: r.situacao }
+  return { nome: r.nome, email: r.email, situacao: r.situacao, idioma: r.idioma === 'en' ? 'en' : 'pt', fuso: r.fuso ?? null }
+}
+
+/** M157: o representante troca o idioma no painel (e manda o fuso do aparelho, para os e-mails saírem no horário dele). */
+export async function salvarIdioma(d: DepsRep, jwt: string, p: Record<string, unknown>) {
+  const r = await representanteLogado(d, jwt)
+  const set = lerIdiomaFuso({ idioma: p.idioma, fuso: p.fuso })
+  if (!set.idioma) throw new ErroRegra('idioma_invalido', 'Escolha Português ou English.', 400)
+  await d.store.atualizarRepresentante(r.id, set)
+  return { ok: true }
 }
 
 /** Quanto falta, no faturamento bruto deste mês, para o próximo degrau (que vale no mês seguinte). null = já está no mais alto. */

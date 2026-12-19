@@ -140,6 +140,8 @@ export interface AdminApi {
   prepararLoginRepresentante(id: string): Promise<Resp<{ login_pronto: boolean }>>
   /** Suspender, reativar ou desligar (desligar é definitivo; o servidor guarda o percentual do dia). */
   situacaoRepresentante(id: string, situacao: SituacaoRepresentante): Promise<Resp<{ representante: LinhaRepresentante }>>
+  /** M157: muda o idioma e o fuso do representante. */
+  idiomaRepresentante(id: string, idioma: 'pt' | 'en', fuso: string): Promise<Resp<{ representante: LinhaRepresentante }>>
   /** Liga um cliente (pelo e-mail da compra) a um representante. `id` nulo = deixar sem representante. */
   ligarClienteRepresentante(id: string | null, email: string): Promise<Resp>
   sair(): void
@@ -151,6 +153,8 @@ export interface LinhaRepresentante {
   situacao: SituacaoRepresentante; criado_em: string; desligado_em: string | null; percentual_saida: number | null
   /** Convite (07/12/2026): ainda não aceitou o contrato; o link de venda não leva vendas para a carteira. */
   convite_pendente?: boolean
+  /** M157: o idioma dos e-mails e do painel dele, e o fuso dos horários (null = Brasília). */
+  idioma?: 'pt' | 'en'; fuso?: string | null
   /** `faturou_mes` é o bruto (define a faixa do mês seguinte). `liquido_mes` = bruto − `taxa_mes`; `recebe_mes` = faixa × líquido. */
   clientes: number; faturou_mes: number; taxa_mes: number; liquido_mes: number; pagamentos_sem_taxa: number; fechou_mes_anterior: number; faixa: number; recebe_mes: number; recebe_ate: string | null
 }
@@ -158,7 +162,7 @@ export interface ResumoRepresentantes { ativos: number; suspensos: number; desli
 export interface VendaSemRepresentante { cliente_id: string; nome: string; email: string; codigo: string }
 export interface PainelRepresentantes { representantes: LinhaRepresentante[]; resumo: ResumoRepresentantes; sem_representante: VendaSemRepresentante[] }
 export interface ClienteDaCarteira { cliente_id: string; nome: string; email: string; plano: 'start' | 'team' | 'master' | null; ciclo: 'mensal' | 'anual' | null; pagou_mes: number; situacao: 'em_dia' | 'atrasada' | 'pausada' | 'cancelada'; origem: 'link' | 'manual' | null }
-export interface NovoRepresentante { nome: string; cidade?: string; uf?: string; email: string; telefone?: string; codigo: string }
+export interface NovoRepresentante { nome: string; cidade?: string; uf?: string; email: string; telefone?: string; codigo: string; idioma?: 'pt' | 'en'; fuso?: string }
 
 export type DecisaoPolitica = 'liberar' | 'manter' | 'recusar'
 export interface CasoPolitica { licenca_id: string; obra_id: string; cliente: string; bloqueios: number; ultimo: { onde: string; texto: string; quando: string }; analise: string | null; situacao: 'livre' | 'embargada' | 'mantida' | 'recusada' | 'liberada' }
@@ -368,6 +372,7 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
     reenviarConvite: (id) => servidor<{ convite_enviado: boolean }>('/admin/representantes/convite', { id }),
     prepararLoginRepresentante: (id) => servidor<{ login_pronto: boolean }>('/admin/representantes/login', { id }),
     situacaoRepresentante: (id, situacao) => servidor<{ representante: LinhaRepresentante }>('/admin/representantes/situacao', { id, situacao }),
+    idiomaRepresentante: (id, idioma, fuso) => servidor<{ representante: LinhaRepresentante }>('/admin/representantes/idioma', { id, idioma, fuso }),
     ligarClienteRepresentante: (id, email) => servidor('/admin/representantes/ligar', { id, email: email.trim().toLowerCase() }),
     sair() { token = ''; guardar('') },
   }
