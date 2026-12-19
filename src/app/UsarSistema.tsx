@@ -6,7 +6,8 @@ import { Esperando } from '../ui/Progresso'
 // desenhar o que falta ou criar algo novo) e sugere a ação (Aceitar, Sugerir outra, Editar por texto ou voz). Todas vão juntas em
 // "Mandar para o Atlas fazer", que vira uma versão nova do protótipo. O HTML da tela continua só no iframe (sandbox só com o script do Atlas, por nonce; as telas não rodam script): o ponto
 // é medido no quadro de fora (nunca dentro da tela).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { aplicarEdicoes, fraseDaEdicao, type Edicao } from './editar-na-hora'
 import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, useVoz } from '../ui'
 import { CelularPreview, ComputadorPreview } from './Prototipo'
@@ -44,6 +45,9 @@ interface Props {
   fila?: { pedir(tela: string | null, texto: string, completo: string): Promise<FilaDePedidos>; ler(): Promise<FilaDePedidos>; refazer?(id: string): Promise<FilaDePedidos> }
   /** Algum pedido da fila ficou pronto: quem abriu a tela traz a versão nova. */
   onPedidosProntos?: () => void
+  /** Luiz, 18/12/2026 19h30 (aprovado 20h48): editar na hora. Subir, descer, tirar e trocar texto mudam a tela numa prévia;
+   *  o "OK, pode fazer" grava a tela como está (sem o Claude). Sem a função: o caminho de antes (pedido para o Claude). */
+  onSalvarPrevia?: (tela: string, html: string, resumo: string) => Promise<void | { rapido?: boolean; desfazer?: () => Promise<void> }>
 }
 
 type Modo = 'navegar' | 'editar' | 'aprovar'
@@ -72,7 +76,15 @@ const ESTADO_PEDIDO: Record<Pedido['estado'], string> = { fila: 'NA FILA', fazen
 
 const tamanho = (t: TelaDesenhada) => (aparelhoDaTela(t) === 'computador' ? { w: LARGURA_COMPUTADOR, h: ALTURA_COMPUTADOR } : { w: LARGURA_CELULAR, h: ALTURA_CELULAR })
 
-export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, missoes, esperaOcupadoMs = 5000, onTrocarTexto, onTrocarCor, regras = SEM_REGRAS, onAnotarRegra, onTirarRegra, aprovadas = NENHUMA, fila, onPedidosProntos, onAprovar }: Props) {
+export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onMandar, missoes, esperaOcupadoMs = 5000, onTrocarTexto, onTrocarCor, regras = SEM_REGRAS, onAnotarRegra, onTirarRegra, aprovadas = NENHUMA, fila, onPedidosProntos, onSalvarPrevia, onAprovar }: Props) {
+  // Editar na hora: as edições de cada tela, ainda só na prévia (nada salvo). A tela vista já é a editada.
+  const [edicoes, setEdicoes] = useState<Record<string, Edicao[]>>({})
+  const [aoVivo, setAoVivo] = useState<{ tela: string; de: string; para: string } | null>(null)
+  const telas = useMemo(() => telasBase.map((x) => {
+    const eds = [...(edicoes[x.id] ?? []), ...(aoVivo && aoVivo.tela === x.id && aoVivo.para.trim() && aoVivo.para !== aoVivo.de ? [{ tipo: 'texto' as const, de: aoVivo.de, para: aoVivo.para }] : [])]
+    return eds.length ? { ...x, html: aplicarEdicoes(x.html, eds).html } : x
+  }), [telasBase, edicoes, aoVivo])
+  const [perguntaTroca, setPerguntaTroca] = useState<number | null>(null)
   const aberto = useRef(true)
   useEffect(() => () => { aberto.current = false }, [])
   const [i, setI] = useState(Math.max(0, telas.findIndex((t) => t.id === inicial)))
@@ -155,15 +167,18 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
     const feitos = x.feitos + 1
     return { ...x, feitos, fim: feitos >= m.passos.length ? { ...x.fim, [m.id]: 'certo' } : x.fim }
   }), [])
-  const vai = useCallback((j: number) => {
+  const vai = useCallback((j: number, forcar = false) => {
     const alvo = telas[j]
     if (!alvo) return
+    // Trocar de tela com mudanças na prévia (sem OK): pergunta antes (decisão marcada para o Luiz conferir).
+    const aqui = telas[Math.min(i, telas.length - 1)]
+    if (!forcar && aqui && alvo.id !== aqui.id && (edicoes[aqui.id]?.length ?? 0) > 0) { setPerguntaTroca(j); return }
     setI(j)
     avancar(alvo.id)
     const naPrevia = telas.find((x) => x.id === abriu)
     if (naPrevia && aparelhoDaTela(naPrevia) === aparelhoDaTela(alvo)) setIrPara((r) => ({ id: alvo.id, n: (r?.n ?? 0) + 1 }))
     else { setAbriu(alvo.id); setIrPara(null) }
-  }, [telas, abriu, avancar])
+  }, [telas, abriu, avancar, i, edicoes])
   const aoMudarTela = useCallback((id: string) => {
     const j = telas.findIndex((x) => x.id === id)
     if (j >= 0) { setI(j); avancar(id) } // "falta" (ainda não desenhada): fica na última tela conhecida
@@ -199,10 +214,33 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
     try { pronto(await onMandar(pedido, tela)) } catch (e) { setFalha(textoDaTrava(e, 'Não consegui fazer essa mudança agora. Tente de novo.')) } finally { setTrabalhando(false) }
   }
   const nomeDaTela = () => `a tela ${i + 1} (${t.nome})`
+  // Editar na hora: põe a edição na prévia desta tela. false = o pedaço não foi achado (aí vai pelo caminho de antes).
+  const naPrevia = (e: Edicao) => {
+    if (!onSalvarPrevia) return false
+    const base = telasBase.find((x) => x.id === t.id)
+    if (!base) return false
+    const lista = [...(edicoes[t.id] ?? []), e]
+    if (!aplicarEdicoes(base.html, lista).feitas.at(-1)) return false
+    setEdicoes((x) => ({ ...x, [t.id]: lista }))
+    setAviso(''); setFalha(''); setDesfazer(null)
+    return true
+  }
+  const mandarPrevia = async (telaId: string) => {
+    const base = telasBase.find((x) => x.id === telaId)
+    const lista = edicoes[telaId] ?? []
+    if (!onSalvarPrevia || !base || !lista.length) return
+    const html = aplicarEdicoes(base.html, lista).html
+    setEdicoes((x) => { const y = { ...x }; delete y[telaId]; return y })
+    try { pronto((await onSalvarPrevia(telaId, html, lista.map(fraseDaEdicao).join(' · ').slice(0, 200))) ?? { rapido: true }) } catch (e) {
+      setEdicoes((x) => ({ ...x, [telaId]: lista }))
+      setFalha(textoDaTrava(e, 'Não consegui gravar as mudanças agora. Tente de novo.'))
+    }
+  }
   const trocarTexto = async () => {
     const de = tocado, para = trocarPor.trim()
     if (!de || !para || de === para) return
-    setTocado(''); setTrocarPor('')
+    setTocado(''); setTrocarPor(''); setAoVivo(null)
+    if (naPrevia({ tipo: 'texto', de, para })) return
     const r = onTrocarTexto ? await onTrocarTexto(t.id, de, para).catch(() => null) : null
     if (r) { pronto(r); return }
     await pedirDireto(`Em ${nomeDaTela()}, troque o texto "${de}" por "${para}".`, t.id)
@@ -211,6 +249,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
     const item = tocado
     if (!item) return
     setTocado('')
+    if (naPrevia({ tipo: 'mover', texto: item, para })) return
     void pedirDireto(para === 'tirar' ? `Em ${nomeDaTela()}, tire o item "${item}".` : `Em ${nomeDaTela()}, mova o item "${item}" uma posição para ${para === 'cima' ? 'cima' : 'baixo'}.`, t.id)
   }
   const trocarCor = async (cor: string) => {
@@ -309,11 +348,12 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
     return () => window.removeEventListener('resize', atualizar)
   }, [medir, i])
 
+  // O foco vai para o Fechar só ao abrir (antes, cada mudança na tela roubava o foco de quem estava escrevendo).
+  useEffect(() => { fechar.current?.focus() }, [])
   useEffect(() => {
-    fechar.current?.focus()
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { if (painelTelas) setPainelTelas(false); else if (marcando) setMarcando(false); else onFechar() }
-      else if ((e.target as HTMLElement | null)?.tagName === 'TEXTAREA') return
+      else if (['TEXTAREA', 'INPUT'].includes((e.target as HTMLElement | null)?.tagName ?? '')) return
       else if (e.key === 'ArrowRight') vai((i + 1) % total)
       else if (e.key === 'ArrowLeft') vai((i + total - 1) % total)
     }
@@ -347,7 +387,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
       : <div className="at-play__mini-web at-play__mini-web--cel">{doc && <iframe title={`Miniatura: ${x.nome}`} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} />}</div>
   }
   const inicialDaPrevia = doMesmo.some((x) => x.id === abriu) ? abriu : t.id
-  const avisoDaPrevia = { nonce, onTela: aoMudarTela, irPara, editar: modo === 'editar' && (ferramenta === 'texto' || ferramenta === 'ordem'), onToque: (tx: string) => { setTocado(tx); setTrocarPor(tx) } }
+  const avisoDaPrevia = { nonce, onTela: aoMudarTela, irPara, editar: modo === 'editar' && (ferramenta === 'texto' || ferramenta === 'ordem'), onToque: (tx: string) => { setTocado(tx); setTrocarPor(tx); setAoVivo(null) } }
   // Luiz (29/11/2026): até 2 telas de cada lado, pequenas e sem toque (só olhar), com a legenda embaixo; tocar leva até ela.
   const vizinhas = (lado: -1 | 1) => {
     if (aparelhoDaTela(t) !== 'celular') return null
@@ -551,7 +591,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
               ? <form className="at-play__cartao" onSubmit={(e) => { e.preventDefault(); void trocarTexto() }}>
                   <span className="at-play__m-rot">VOCÊ TOCOU EM</span><b>{tocado}</b>
                   <label htmlFor="at-trocar" className="at-play__pergunta">Trocar por</label>
-                  <input id="at-trocar" className="at-play__entrada" value={trocarPor} autoFocus onChange={(e) => setTrocarPor(e.target.value)} />
+                  <input id="at-trocar" className="at-play__entrada" value={trocarPor} autoFocus onChange={(e) => { const v = e.target.value; setTrocarPor(v); if (onSalvarPrevia && tocado) setAoVivo({ tela: t.id, de: tocado, para: v }) }} />
                   <div className="at-play__acoes"><button type="submit" className="at-play__prim" disabled={!trocarPor.trim() || trocarPor.trim() === tocado || trabalhando}>Trocar</button><button type="button" className="at-play__sec" onClick={() => setTocado('')}>Cancelar</button></div>
                 </form>
               : <div className="at-play__cartao"><b>Toque no texto da tela e escreva</b><span>Título, botão, rótulo. Muda na hora, sem gastar a assinatura.</span></div>)}
@@ -580,6 +620,21 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
                 <button type="button" className={`at-play__falar${voz.gravando ? ' at-play__falar--on' : ''}`} aria-pressed={voz.gravando} aria-label={voz.gravando ? 'Parar de ouvir' : 'Falar um pedido desta tela'} disabled={!voz.suportado || trabalhando} onClick={voz.alternar}><Icone nome="microfone" tamanho={28} /></button>
                 <b>{voz.gravando ? 'Ouvindo esta tela' : 'Toque e fale o que quer mudar'}</b>
                 <span>Quando você para, o que falou vira um pedido desta tela.</span>
+              </div>
+            )}
+            {(edicoes[t.id]?.length ?? 0) > 0 && (
+              <div className="at-play__previa-edicoes">
+                <p className="at-play__previa-nota"><Icone nome="check" tamanho={14} /> {edicoes[t.id].length === 1 ? 'A mudança já está na tela.' : `As ${edicoes[t.id].length} mudanças já estão na tela.`} É uma prévia: nada foi salvo ainda. Quando gostar, toque em OK.</p>
+                <span className="at-play__m-rot">MUDANÇAS DESTA TELA · {edicoes[t.id].length} · PRÉVIA, AINDA NÃO SALVAS</span>
+                <ol className="at-play__previa-lista" aria-label="Mudanças desta tela">
+                  {edicoes[t.id].map((e, k) => (
+                    <li key={k}><span className="at-play__previa-n">{k + 1}</span><span>{fraseDaEdicao(e)}</span>
+                      <button type="button" aria-label={`Desfazer: ${fraseDaEdicao(e)}`} onClick={() => setEdicoes((x) => ({ ...x, [t.id]: x[t.id].filter((_, j) => j !== k) }))}><Icone nome="x" tamanho={14} /></button>
+                    </li>
+                  ))}
+                </ol>
+                <button type="button" className="at-play__prim" onClick={() => void mandarPrevia(t.id)}><Icone nome="check" tamanho={15} /> OK, pode fazer</button>
+                <button type="button" className="at-play__sec" onClick={() => setEdicoes((x) => { const y = { ...x }; delete y[t.id]; return y })}>Desfazer tudo</button>
               </div>
             )}
             {trabalhando && <div className="at-play__olhando" role="status"><span>O Atlas está fazendo a mudança…</span><Esperando rotulo="Fazendo a mudança" agora="Mudando a tela" costume={[10, 60]} /></div>}
@@ -637,6 +692,17 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
         )}
       </div>
 
+      {perguntaTroca !== null && (
+        <div className="at-play__pergunta-troca" role="alertdialog" aria-label="Mandar as mudanças desta tela?">
+          <b>Mandar as mudanças desta tela?</b>
+          <span>{(edicoes[t.id]?.length ?? 0) === 1 ? 'Você fez 1 mudança nesta tela e ainda não deu OK.' : `Você fez ${edicoes[t.id]?.length ?? 0} mudanças nesta tela e ainda não deu OK.`}</span>
+          <div className="at-play__acoes">
+            <button type="button" className="at-play__prim" onClick={() => { const j = perguntaTroca; setPerguntaTroca(null); void mandarPrevia(t.id); vai(j, true) }}>Mandar e seguir</button>
+            <button type="button" className="at-play__sec" onClick={() => { const j = perguntaTroca; setPerguntaTroca(null); setEdicoes((x) => { const y = { ...x }; delete y[t.id]; return y }); vai(j, true) }}>Descartar e seguir</button>
+            <button type="button" className="at-play__sec" onClick={() => setPerguntaTroca(null)}>Ficar nesta tela</button>
+          </div>
+        </div>
+      )}
       {mis.aberto && (
         <aside className="at-play__missoes" aria-label="Missões de teste">
           <span className="at-play__m-rot">TESTAR O PROTÓTIPO · MISSÕES</span>

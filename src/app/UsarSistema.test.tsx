@@ -335,7 +335,7 @@ test('pedido de uma tela só leva a tela; mudança rápida mostra "Pronto" com D
 
 // Luiz (17/12/2026, grupo A): no carrossel, os modos Navegar, Editar e Aprovar. Editar desliza o carrossel e abre as ferramentas.
 describe('modos Navegar, Editar e Aprovar', () => {
-  async function abrirModos(extra: { onTrocarTexto?: (tela: string, de: string, para: string) => Promise<null> } = {}) {
+  async function abrirModos(extra: { onTrocarTexto?: (tela: string, de: string, para: string) => Promise<null>; onSalvarPrevia?: (tela: string, html: string, resumo: string) => Promise<object> } = {}) {
     const p = criarPrototipoFixture()
     const e = await p.desenhar('obra', 'Colore', ESTILOS_EXEMPLO[0], 'agenda')
     const telas = e.versoes[0].telas
@@ -388,6 +388,53 @@ describe('modos Navegar, Editar e Aprovar', () => {
     await user.click(screen.getByRole('tab', { name: 'Cor' }))
     await user.click(screen.getByRole('button', { name: 'Cor #0F6B5C' }))
     expect(onMandar.mock.calls[1][0]).toMatch(/#0F6B5C[\s\S]*todas as telas/)
+  })
+  // Luiz, 18/12/2026 19h30 (aprovado 20h48): editar na hora. A tela muda no mesmo instante (prévia); o OK grava sem o Claude.
+  const telaVista = () => (document.querySelector('iframe.at-proto__tela') as HTMLIFrameElement).getAttribute('srcdoc') ?? ''
+  test('Editar na hora · Ordem: Subir muda a tela na hora, entra na lista e o OK grava (sem o Claude)', async () => {
+    const onSalvarPrevia = vi.fn(async () => ({}))
+    const { user, telas, onMandar } = await abrirModos({ onSalvarPrevia })
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(screen.getByRole('tab', { name: 'Ordem' }))
+    expect(telaVista().indexOf('>Zé<')).toBeLessThan(telaVista().indexOf('>Rafa<'))
+    tocarNoTexto('Rafa')
+    await user.click(screen.getByRole('button', { name: 'Subir' }))
+    expect(onMandar).not.toHaveBeenCalled()
+    expect(telaVista().indexOf('>Rafa<')).toBeLessThan(telaVista().indexOf('>Zé<'))
+    const lista = screen.getByRole('list', { name: 'Mudanças desta tela' })
+    expect(lista).toHaveTextContent('Subiu "Rafa"')
+    await user.click(screen.getByRole('button', { name: 'OK, pode fazer' }))
+    expect(onSalvarPrevia).toHaveBeenCalledTimes(1)
+    const [tela, html] = onSalvarPrevia.mock.calls[0] as unknown as [string, string]
+    expect(tela).toBe(telas[0].id)
+    expect(html.indexOf('>Rafa<')).toBeLessThan(html.indexOf('>Zé<'))
+    expect(screen.queryByRole('list', { name: 'Mudanças desta tela' })).toBeNull()
+  })
+  test('Editar na hora · Texto: muda enquanto escreve; "Desfazer tudo" volta a tela como estava', async () => {
+    const { user, onTrocarTexto, onMandar } = await abrirModos({ onSalvarPrevia: vi.fn(async () => ({})) })
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    tocarNoTexto('Marcar horário')
+    const campo = screen.getByRole('textbox', { name: 'Trocar por' })
+    await user.clear(campo); await user.type(campo, 'Agendar')
+    expect(telaVista()).toContain('Agendar')
+    await user.click(screen.getByRole('button', { name: 'Trocar' }))
+    expect(onTrocarTexto).not.toHaveBeenCalled()
+    expect(onMandar).not.toHaveBeenCalled()
+    expect(screen.getByRole('list', { name: 'Mudanças desta tela' })).toHaveTextContent('Agendar')
+    await user.click(screen.getByRole('button', { name: 'Desfazer tudo' }))
+    expect(telaVista()).not.toContain('Agendar')
+  })
+  test('Editar na hora: trocar de tela com mudanças sem OK pergunta se manda', async () => {
+    const onSalvarPrevia = vi.fn(async () => ({}))
+    const { user } = await abrirModos({ onSalvarPrevia })
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(screen.getByRole('tab', { name: 'Ordem' }))
+    tocarNoTexto('Rafa')
+    await user.click(screen.getByRole('button', { name: 'Subir' }))
+    await user.click(screen.getByRole('button', { name: 'Ir para a tela 2' }))
+    const pergunta = screen.getByRole('alertdialog', { name: 'Mandar as mudanças desta tela?' })
+    await user.click(within(pergunta).getByRole('button', { name: 'Mandar e seguir' }))
+    expect(onSalvarPrevia).toHaveBeenCalledTimes(1)
   })
   test('Regra: as regras da tela aparecem e uma nova é anotada', async () => {
     const { user, telas, onAnotarRegra } = await abrirModos()

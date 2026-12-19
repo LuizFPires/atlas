@@ -103,7 +103,7 @@ export interface PontePrototipo {
   /** Missões de teste da versão atual (3 a 5, por papel). */
   missoes?(pasta: string): Promise<Missao[]>
   /** "Quero esta": troca só aquela tela numa versão NOVA. */
-  escolherVersao?(pasta: string, telaId: string, html: string, titulo: string): Promise<EstadoProto>
+  escolherVersao?(pasta: string, telaId: string, html: string, titulo: string, tipo?: 'edicao'): Promise<EstadoProto>
   /** Link provisório (7 dias) para abrir o protótipo navegável no celular. `documento` = montarNavegavel(...). */
   linkCelular?(nome: string, documento: string, obra?: string): Promise<{ url: string; expira_em: string }>
   /** "Sua marca" (grupo D3, 17/12/2026): o sistema já tem logo? E a logo escolhida (arquivo já em estilo/identidade), na hora. */

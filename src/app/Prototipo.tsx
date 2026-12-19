@@ -907,6 +907,11 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
             setEstado(r.estado)
             return { rapido: true, telas: r.rapido?.telas, desfazer: async () => { setEstado(await prototipo.voltar(obra.pasta, antes)) } }
           } : undefined}
+          onSalvarPrevia={prototipo.escolherVersao ? async (tela, html, resumo) => {
+            const antes = estado.atual
+            setEstado(await prototipo.escolherVersao!(obra.pasta, tela, html, resumo, 'edicao'))
+            return { rapido: true, desfazer: async () => { setEstado(await prototipo.voltar(obra.pasta, antes)) } }
+          } : undefined}
           onAnotarRegra={prototipo.anotarRegra ? async (tela, texto) => { setRegras(await prototipo.anotarRegra!(obra.pasta, tela, texto)) } : undefined}
           onTirarRegra={prototipo.tirarRegra ? async (tela, k) => { setRegras(await prototipo.tirarRegra!(obra.pasta, tela, k)) } : undefined}
           onAprovar={prototipo.aprovar ? async (ids) => { setAprovacao(await prototipo.aprovar!(obra.pasta, ids)) } : undefined}

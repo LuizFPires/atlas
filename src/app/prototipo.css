@@ -663,3 +663,15 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-proto__mexendo-txt small { font-size: 12.5px; color: var(--mute); }
 .at-proto__mexendo-barra { flex: none; width: 180px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
 .at-proto__mexendo-barra i { display: block; height: 100%; background: var(--lime); transition: width 1s linear; }
+
+/* Luiz, 18/12/2026 19h30 (aprovado 20h48): editar na hora — a prévia, a lista das mudanças e o OK. */
+.at-play__previa-edicoes { display: flex; flex-direction: column; gap: 10px; }
+.at-play__previa-nota { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(198, 241, 53, .08); border: 1px solid rgba(198, 241, 53, .4); color: #DFE7C9; font-size: 13px; line-height: 1.45; }
+.at-play__previa-nota svg { flex: none; color: #C6F135; margin-top: 2px; }
+.at-play__previa-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.at-play__previa-lista li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #2C3036; font-size: 13.5px; }
+.at-play__previa-lista li > span:nth-child(2) { flex: 1; }
+.at-play__previa-n { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #C6F135; color: #C6F135; display: grid; place-items: center; font: 600 10px var(--font-mono, 'Geist Mono', monospace); }
+.at-play__previa-lista button { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 1px solid #2C3036; background: transparent; color: #8E968C; display: grid; place-items: center; cursor: pointer; }
+.at-play__pergunta-troca { position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(440px, 90vw); display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: 18px; background: #1A1D21; border: 1px solid #C6F135; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); color: #EDEFEA; }
+.at-play__pergunta-troca span { color: #B4BBB2; font-size: 14px; }
