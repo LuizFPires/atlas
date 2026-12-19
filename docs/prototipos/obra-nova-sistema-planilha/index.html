@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- M155 item 5: "Já tenho um sistema" e "Tenho uma planilha" no molde da obra nova (um passo por tela, centrado, um botão só).
+     Proposta para o Luiz conferir (19/12/2026). Mostra as telas lado a lado; ?t=fone mostra no celular. -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Obra nova · sistema e planilha</title>
+<style>
+*{box-sizing:border-box;margin:0}body{background:#0c0d10;color:#edefea;font-family:'Geist',system-ui,sans-serif;padding:32px;display:flex;flex-direction:column;gap:28px}
+.grupo{display:flex;flex-direction:column;gap:14px}.grupo>h3{font:600 12px ui-monospace,monospace;letter-spacing:.18em;color:#c6f135}
+.fila{display:flex;gap:20px;overflow-x:auto;padding-bottom:10px}
+.tela{flex:none;width:640px;height:480px;background:#14161a;border:1px solid #262a30;border-radius:16px;position:relative;overflow:hidden}
+.miolo{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;gap:16px}
+.volta{position:absolute;left:20px;top:16px;color:#8d958c;font-size:14px}
+.rot{font:600 11px ui-monospace,monospace;letter-spacing:.18em;color:#8d958c}
+h1{font-size:30px;letter-spacing:-.02em;font-weight:650;line-height:1.15;max-width:520px}
+p{color:#b4bbb2;font-size:15px;line-height:1.45;max-width:480px}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:50px;padding:0 24px;border-radius:14px;background:#c6f135;color:#14161a;font-weight:650;font-size:16px}
+.bt.off{opacity:.4}.link{color:#b4bbb2;font-size:14px;text-decoration:underline;text-underline-offset:4px}.link b{color:#c6f135}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:520px}
+.porta{background:#1e2125;border:1px solid #2c3036;border-radius:18px;padding:18px;text-align:left;display:flex;flex-direction:column;gap:8px}
+.porta.pri{border:1.5px solid #c6f135}.porta b{font-size:17px}.porta span{color:#b4bbb2;font-size:13.5px;line-height:1.4}
+.ic{width:40px;height:40px;border-radius:50%;background:#c6f135}.ic.sec{background:#2c3036}
+.solta{width:440px;border:1.5px dashed #3a3f46;border-radius:18px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.solta b{font-size:16px}.solta span{color:#8d958c;font-size:13px}
+.lista{width:440px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.item{display:flex;gap:10px;align-items:center;background:#1e2125;border:1px solid #2c3036;border-radius:12px;padding:11px 14px;font-size:14.5px}
+.item i{width:18px;height:18px;border-radius:50%;background:#c6f135;flex:none}.item i.vai{background:none;border:2px solid #c6f135;border-right-color:transparent}
+.item i.nao{background:#2c3036}.item small{color:#8d958c;margin-left:auto}
+.barra{width:440px;height:6px;border-radius:9px;background:#2c3036}.barra i{display:block;height:100%;width:55%;border-radius:9px;background:#c6f135}
+.campo{width:440px;text-align:left;display:flex;flex-direction:column;gap:6px}.campo label{font-size:13px;color:#b4bbb2}
+.campo div{height:46px;border:1px solid #3a3f46;border-radius:12px;background:#16181b}
+.nota{max-width:900px;color:#8d958c;font-size:13.5px;line-height:1.5}
+</style></head><body>
+<p class="nota">Proposta para "Já tenho um sistema" e "Tenho uma planilha" no mesmo molde de "Já tenho um protótipo": um passo por tela, centrado, o rótulo "· 1 DE 4" em cima, um botão verde só e o resto em links. O que cada tela faz continua igual ao de hoje; muda a arrumação.</p>
+
+<div class="grupo"><h3>JÁ TENHO UM SISTEMA · 4 PASSOS</h3><div class="fila">
+ <div class="tela"><span class="volta">← Voltar</span><div class="miolo"><span class="rot">JÁ TENHO UM SISTEMA · 1 DE 4</span><h1>De onde vem o seu sistema?</h1><p>O Atlas faz uma cópia e trabalha nela. O original fica como está.</p>
+  <div class="duas"><div class="porta pri"><span class="ic"></span><b>Do meu GitHub</b><span>Só os seus repositórios. O código continua no seu GitHub.</span></div><div class="porta"><span class="ic sec"></span><b>Uma pasta deste computador</b><span>Feito no Claude Code, por um programador ou em outra ferramenta.</span></div></div></div></div>
+ <div class="tela"><span class="volta">← Voltar</span><div class="miolo"><span class="rot">JÁ TENHO UM SISTEMA · 2 DE 4</span><h1>Qual deles?</h1>
+  <div class="campo"><label>Buscar pelo nome</label><div></div></div>
+  <div class="lista"><div class="item"><i class="nao"></i>agenda-barbearia<small>há 3 dias</small></div><div class="item"><i class="nao"></i>loja-da-ana<small>há 2 semanas</small></div><div class="item"><i class="nao"></i>orcamentos<small>há 1 mês</small></div></div>
+  <span class="bt off">Trazer este →</span></div></div>
+ <div class="tela"><div class="miolo"><span class="rot">JÁ TENHO UM SISTEMA · 3 DE 4</span><h1>O Atlas está olhando o seu sistema</h1><p>Leva uns 2 minutos. Pode deixar esta tela aberta.</p><div class="barra"><i></i></div>
+  <div class="lista"><div class="item"><i></i>Cópia feita na pasta das obras</div><div class="item"><i class="vai"></i>Entendendo o que o sistema faz</div><div class="item"><i class="nao"></i>Vendo quais contas ele usa</div></div></div></div>
+ <div class="tela"><span class="volta">← Voltar</span><div class="miolo"><span class="rot">JÁ TENHO UM SISTEMA · 4 DE 4</span><h1>Só as contas que o seu sistema usa</h1><p>O Atlas achou 2. As outras não precisam.</p>
+  <div class="lista"><div class="item"><i></i>GitHub · onde fica o código<small>ligada</small></div><div class="item"><i class="nao"></i>Supabase · onde ficam os dados<small>falta ligar</small></div></div>
+  <span class="bt">Ligar o Supabase →</span><span class="link">Ligar depois</span></div></div>
+ <div class="tela"><div class="miolo"><span class="rot">PRONTO</span><h1>agenda-barbearia agora é uma obra do Atlas</h1><p>O que você quer melhorar? Fale ou escreva. O Atlas explica antes de mexer.</p><div class="campo"><label>O que você quer melhorar</label><div style="height:80px"></div></div><span class="bt">Pedir a melhoria →</span><span class="link">Só abrir a obra</span></div></div>
+</div></div>
+
+<div class="grupo"><h3>TENHO UMA PLANILHA · 3 PASSOS</h3><div class="fila">
+ <div class="tela"><span class="volta">← Voltar</span><div class="miolo"><span class="rot">TENHO UMA PLANILHA · 1 DE 3</span><h1>Traga a planilha que você usa hoje</h1><p>O Atlas lê abas, colunas, fórmulas e listas, e desenha o sistema a partir dela.</p>
+  <div class="solta"><span class="ic"></span><b>Escolher no computador</b><span>Excel (.xlsx, .xlsm, .xls) ou .csv · até 50 MB</span></div>
+  <p style="font-size:13px">Seus dados ficam no seu computador. Para o Claude vão só a estrutura e poucas linhas de exemplo.</p><span class="link">Do Google Planilhas? <b>Veja como baixar</b></span></div></div>
+ <div class="tela"><div class="miolo"><span class="rot">TENHO UMA PLANILHA · 2 DE 3</span><h1>Lendo a sua planilha</h1><p>O Claude lê as abas e as colunas. Leva menos de 1 minuto.</p><div class="barra"><i></i></div>
+  <div class="lista"><div class="item"><i></i>Aba "Pedidos" · 12 colunas</div><div class="item"><i></i>Aba "Clientes" · 6 colunas</div><div class="item"><i class="vai"></i>Entendendo o que cada aba faz</div></div></div></div>
+ <div class="tela"><span class="volta">← Voltar</span><div class="miolo"><span class="rot">TENHO UMA PLANILHA · 3 DE 3</span><h1>O que entendi da sua planilha</h1>
+  <div class="lista"><div class="item"><i></i>Você anota os pedidos e quem pediu</div><div class="item"><i></i>Cada pedido tem um status e um valor</div><div class="item"><i></i>No fim do mês você soma por cliente</div></div>
+  <span class="bt">Está certo, seguir →</span><span class="link">Corrigir o que entendi</span></div></div>
+</div></div>
+</body></html>
