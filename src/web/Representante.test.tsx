@@ -125,4 +125,17 @@ describe('idioma do painel', () => {
     await user.click(screen.getByRole('button', { name: 'Português' }))
     expect(await screen.findByRole('heading', { name: 'Entrar no seu painel' })).toBeInTheDocument()
   })
+  // M157 item 3: o cadastro guarda o idioma; o painel abre nele (sem escolha no navegador) e a troca no painel vai para o cadastro.
+  test('já logado: abre no idioma do cadastro; trocar no menu guarda no cadastro com o fuso do aparelho', async () => {
+    const api = criarRepresentanteFixture()
+    api.entrar('marina@exemplo.com.br', 'x')
+    const eu = api.eu
+    api.eu = async () => { const r = await eu(); return r.ok ? { ...r, idioma: 'en' as const } : r }
+    const salvar = vi.spyOn(api, 'salvarIdioma')
+    const user = userEvent.setup()
+    render(<TemaProvider><Representante api={api} /></TemaProvider>)
+    expect(await screen.findByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Português' }))
+    expect(salvar).toHaveBeenCalledWith('pt', expect.any(String))
+  })
 })

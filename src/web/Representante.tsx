@@ -60,7 +60,12 @@ export function TrocaIdioma({ idioma, onTrocar }: { idioma: Idioma; onTrocar: (i
 export function Representante({ api }: { api: RepresentanteApi }) {
   const [idioma, setIdioma] = useState<Idioma>(idiomaInicial)
   useEffect(() => usarIdiomaNaTela(idioma), [idioma])
-  const trocarIdioma = (i: Idioma) => { guardarIdioma(i); setIdioma(i) }
+  const [logado, setLogado] = useState(false)
+  // M157 item 3: no painel, a troca também vai para o cadastro (com o fuso do aparelho), para os e-mails saírem no idioma dele.
+  const trocarIdioma = (i: Idioma) => {
+    guardarIdioma(i); setIdioma(i)
+    if (logado) void api.salvarIdioma(i, Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo').catch(() => {})
+  }
   const [nome, setNome] = useState<string | null>(null)
   const [situacao, setSituacao] = useState<SituacaoRep>('ativo')
   const [carregando, setCarregando] = useState(api.logado())
@@ -80,7 +85,11 @@ export function Representante({ api }: { api: RepresentanteApi }) {
     let vivo = true
     api.eu().then((r) => {
       if (!vivo) return
-      if (r.ok) { setNome(r.nome); setSituacao(r.situacao) } else setAviso(r.mensagem)
+      if (r.ok) {
+        setNome(r.nome); setSituacao(r.situacao); setLogado(true)
+        // Sem escolha guardada neste navegador, o painel abre no idioma do cadastro.
+        if (!lerCookieIdioma() && !new URLSearchParams(window.location.search).get('idioma') && r.idioma) setIdioma(r.idioma)
+      } else setAviso(r.mensagem)
       setCarregando(false)
     })
     return () => { vivo = false }
@@ -91,8 +100,8 @@ export function Representante({ api }: { api: RepresentanteApi }) {
   let tela: ReactNode
   if (recuperacao) tela = <NovaSenha api={api} token={recuperacao.token} vencido={recuperacao.vencido} onVoltar={(msg) => { setRecuperacao(null); setInfo(msg) }} troca={troca} />
   else if (carregando) tela = <div className="ad-solo"><p role="status" className="ad-mute">Abrindo o seu painel…</p></div>
-  else if (nome === null) tela = <Entrada api={api} aviso={aviso} info={info} onEntrou={(n, s) => { setNome(n); setSituacao(s); setInfo('') }} troca={troca} />
-  else tela = <PainelRepresentante api={api} nome={nome} situacao={situacao} onSair={() => { api.sair(); setNome(null); setAviso('') }} troca={troca} />
+  else if (nome === null) tela = <Entrada api={api} aviso={aviso} info={info} onEntrou={(n, s) => { setNome(n); setSituacao(s); setInfo(''); setLogado(true) }} troca={troca} />
+  else tela = <PainelRepresentante api={api} nome={nome} situacao={situacao} onSair={() => { api.sair(); setNome(null); setAviso(''); setLogado(false) }} troca={troca} />
   return <div key={idioma} className="rp-idioma-raiz">{tela}</div>
 }
 
@@ -180,7 +189,7 @@ function NovaSenha({ api, token, vencido, onVoltar, troca }: { api: Representant
 
 /** No app do celular (perfis, 13/12/2026): `noApp.topo` vai no alto e a barra de baixo troca o menu da esquerda.
  *  `consulta` = o administrador vendo como este representante: tudo só para ler. */
-export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consulta = false, troca }: { api: RepresentanteApi; nome: string; situacao: SituacaoRep; onSair: () => void; noApp?: { topo: ReactNode }; consulta?: boolean; /** M157: a troca de idioma, no pé do menu (aberto). */ troca?: ReactNode }) {
+export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consulta = false, troca }: { api: RepresentanteApi; nome: string; situacao: SituacaoRep; onSair: () => void; noApp?: { topo: ReactNode }; consulta?: boolean; /** M157: a troca de idioma, no topo, ao lado do sino. */ troca?: ReactNode }) {
   const [aba, setAba] = useState<Aba>('inicio')
   const [p, setP] = useState<PainelDoRepresentante | null>(null)
   const [erro, setErro] = useState('')
@@ -213,13 +222,12 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
             <Icone nome="chevron" tamanho={18} />
           </button>
           {!recolhido && <span>{nome}</span>}
-          {!recolhido && troca}
           <button type="button" className="ad-link" aria-label="Sair" title="Sair" onClick={onSair}>{recolhido ? <Icone nome="x" tamanho={18} /> : 'Sair'}</button>
         </div>
       </aside>}
       <main className="ad-main">
         {noApp?.topo}
-        {mexe && <div className="rp-topo"><SinoDeAvisos api={api} p={p} onIr={setAba} /></div>}
+        {mexe && <div className="rp-topo">{troca}<SinoDeAvisos api={api} p={p} onIr={setAba} /></div>}
         {consulta && <p role="status" className="ad-aviso-msg rp-consulta">{`Só para consulta: você está vendo o painel de ${nome}. Aqui nada muda; quem muda é o próprio representante.`}</p>}
         {situacao === 'suspenso' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">Você está suspenso: o seu link não recebe vendas novas por enquanto. A sua carteira e os seus recebimentos continuam valendo.</p>}
         {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. Você recebe o que os seus clientes pagaram até esse dia, com o percentual do dia da saída. A indenização da lei dos representantes, quando couber, é paga à parte.</p>}

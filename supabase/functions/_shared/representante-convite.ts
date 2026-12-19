@@ -7,13 +7,15 @@ import { adminLogado, type DepsAdmin } from './admin.ts'
 import { CONTRATO_REPRESENTANTE } from './contrato-representante.ts'
 import { botao, esc, moldura, p, quando, rodape, type EmailMontado } from './emails.ts'
 import { ErroRegra, type Representante } from './tipos.ts'
+import { fusoValido } from './emails-conversa.ts'
 
 export const DIAS_CONVITE = 7
 const SITE_CONVITE = 'https://atlas-ia.app.br/convite'
 const hexDe = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('')
 const sha256 = async (t: string) => hexDe(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))
 
-export function montarEmailConvite(d: { nome: string; link: string; expira_em: Date }): EmailMontado {
+export function montarEmailConvite(d: { nome: string; link: string; expira_em: Date; idioma?: 'pt' | 'en' | null; fuso?: string | null }): EmailMontado {
+  if (d.idioma === 'en') return conviteEn(d)
   const ate = quando(d.expira_em, false)
   const corpo = [
     p('O Luiz Pires convidou você para ser representante do Atlas.'),
@@ -32,13 +34,33 @@ export function montarEmailConvite(d: { nome: string; link: string; expira_em: D
   }
 }
 
+/** M157: o convite em inglês, com a validade no fuso dele. */
+function conviteEn(d: { nome: string; link: string; expira_em: Date; fuso?: string | null }): EmailMontado {
+  const ate = new Intl.DateTimeFormat('en-US', { timeZone: fusoValido(d.fuso) ?? 'America/Sao_Paulo', month: 'short', day: 'numeric', year: 'numeric' }).format(d.expira_em)
+  const corpo = [
+    p('Luiz Pires invited you to be an Atlas representative.'),
+    p('To start: open the invitation, read the agreement calmly and, if you agree, accept it and create your password. It takes about 5 minutes.'),
+    botao(d.link, 'Open my invitation'),
+    rodape(`The invitation is valid until ${esc(ate)}. You can open it on your phone or computer as many times as you like: it's only used when you accept. If you weren't expecting this email, just ignore it.`),
+  ].join('')
+  return {
+    assunto: 'You were invited to sell Atlas',
+    texto: [
+      `Hello, ${d.nome}!`, '', 'Luiz Pires invited you to be an Atlas representative.',
+      'Open the invitation, read the agreement and, if you agree, accept it and create your password:', d.link, '',
+      `The invitation is valid until ${ate}. It's only used when you accept. If you weren't expecting this email, just ignore it.`,
+    ].join('\n'),
+    html: moldura({ titulo: 'You were invited to sell Atlas', subtitulo: `Hello, ${d.nome}!`, preheader: 'Read the agreement, accept it and create your password.', corpo }),
+  }
+}
+
 /** Gera o token, guarda o resumo e manda o e-mail. Devolve se o e-mail saiu. */
 export async function mandarConvite(d: DepsAdmin, r: Representante): Promise<boolean> {
   const token = hexDe(crypto.getRandomValues(new Uint8Array(32)).buffer)
   const expira_em = new Date(d.agora().getTime() + DIAS_CONVITE * 86_400_000)
   await d.store.atualizarRepresentante(r.id, { convite_pendente: true, convite_hash: await sha256(token), convite_expira_em: expira_em })
   if (!d.enviarConviteRepresentante) return false
-  try { await d.enviarConviteRepresentante(r.email, { nome: r.nome, link: `${SITE_CONVITE}#t=${token}`, expira_em }); return true } catch { return false }
+  try { await d.enviarConviteRepresentante(r.email, { nome: r.nome, link: `${SITE_CONVITE}#t=${token}`, expira_em, idioma: r.idioma ?? 'pt', fuso: r.fuso ?? null }); return true } catch { return false }
 }
 
 /** Admin: "Mandar de novo" (token novo; o anterior para de valer). */

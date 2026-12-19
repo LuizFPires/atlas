@@ -121,8 +121,57 @@ export function Representantes({ api }: { api: AdminApi }) {
   )
 }
 
+/** M157 (Luiz, 13/12/2026): os fusos mais comuns de quem vende o Atlas. O que não está aqui, o próprio representante manda do aparelho. */
+const FUSOS: Array<[string, string]> = [
+  ['America/Sao_Paulo', 'Brasília (UTC−3)'], ['America/Manaus', 'Manaus (UTC−4)'], ['America/Rio_Branco', 'Rio Branco (UTC−5)'], ['America/Noronha', 'Fernando de Noronha (UTC−2)'],
+  ['America/New_York', 'Nova York'], ['America/Chicago', 'Chicago'], ['America/Denver', 'Denver'], ['America/Los_Angeles', 'Los Angeles'],
+  ['America/Mexico_City', 'Cidade do México'], ['America/Bogota', 'Bogotá'], ['America/Argentina/Buenos_Aires', 'Buenos Aires'], ['America/Santiago', 'Santiago'],
+  ['Europe/Lisbon', 'Lisboa'], ['Europe/London', 'Londres'], ['Europe/Madrid', 'Madri'], ['Europe/Paris', 'Paris'], ['Europe/Berlin', 'Berlim'], ['Asia/Dubai', 'Dubai'], ['Asia/Tokyo', 'Tóquio'], ['Australia/Sydney', 'Sydney'],
+]
+
+function EscolhaIdioma({ idioma, fuso, onIdioma, onFuso }: { idioma: 'pt' | 'en'; fuso: string; onIdioma: (i: 'pt' | 'en') => void; onFuso: (f: string) => void }) {
+  const lista = FUSOS.some(([f]) => f === fuso) ? FUSOS : [...FUSOS, [fuso, fuso] as [string, string]]
+  return (
+    <>
+      <label className="ad-campo-data">Idioma
+        <select value={idioma} onChange={(e) => onIdioma(e.target.value === 'en' ? 'en' : 'pt')}>
+          <option value="pt">Português</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label className="ad-campo-data">Fuso dos horários
+        <select value={fuso} onChange={(e) => onFuso(e.target.value)}>
+          {lista.map(([f, nome]) => <option key={f} value={f}>{nome}</option>)}
+        </select>
+      </label>
+    </>
+  )
+}
+
+/** Na ficha do representante: muda o idioma dos e-mails e do painel e o fuso dos horários. */
+function IdiomaDoRepresentante({ api, rep, onMudou }: { api: AdminApi; rep: LinhaRepresentante; onMudou: () => Promise<void> }) {
+  const [idioma, setIdioma] = useState<'pt' | 'en'>(rep.idioma === 'en' ? 'en' : 'pt')
+  const [fuso, setFuso] = useState(rep.fuso ?? 'America/Sao_Paulo')
+  const [aviso, setAviso] = useState('')
+  const salvar = async () => {
+    setAviso('')
+    const r = await api.idiomaRepresentante(rep.id, idioma, fuso)
+    if (!r.ok) { setAviso(r.mensagem); return }
+    setAviso('Guardado.')
+    await onMudou()
+  }
+  return (
+    <div className="ad-card ad-rep-idioma" role="group" aria-label="Idioma e fuso">
+      <span className="ad-rotulo">IDIOMA E FUSO</span>
+      <p className="ad-mute2">Os e-mails para ele e o painel saem neste idioma, com os horários neste fuso. Ele também troca o idioma no próprio painel.</p>
+      <div className="ad-linha"><EscolhaIdioma idioma={idioma} fuso={fuso} onIdioma={setIdioma} onFuso={setFuso} /></div>
+      <div className="ad-linha"><button type="button" className="ad-botao" onClick={() => void salvar()}>Salvar idioma e fuso</button>{aviso && <span role="status" className="ad-mute2">{aviso}</span>}</div>
+    </div>
+  )
+}
+
 function NovoRepresentante({ api, onFechar, onCriado }: { api: AdminApi; onFechar: () => void; onCriado: (r: LinhaRepresentante, conviteEnviado: boolean) => void }) {
-  const [d, setD] = useState({ nome: '', email: '', telefone: '', cidade: '', uf: '', codigo: '' })
+  const [d, setD] = useState({ nome: '', email: '', telefone: '', cidade: '', uf: '', codigo: '', idioma: 'pt' as 'pt' | 'en', fuso: 'America/Sao_Paulo' })
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const pronto = d.nome.trim().length >= 2 && d.email.includes('@') && d.codigo.length >= 3
@@ -130,7 +179,7 @@ function NovoRepresentante({ api, onFechar, onCriado }: { api: AdminApi; onFecha
     e.preventDefault()
     if (!pronto || enviando) return
     setEnviando(true)
-    const r = await api.criarRepresentante({ nome: d.nome, email: d.email, telefone: d.telefone || undefined, cidade: d.cidade || undefined, uf: d.uf || undefined, codigo: d.codigo })
+    const r = await api.criarRepresentante({ nome: d.nome, email: d.email, telefone: d.telefone || undefined, cidade: d.cidade || undefined, uf: d.uf || undefined, codigo: d.codigo, idioma: d.idioma, fuso: d.fuso })
     setEnviando(false)
     if (r.ok) onCriado(r.representante, r.convite_enviado !== false)
     else setErro(r.mensagem)
@@ -150,6 +199,7 @@ function NovoRepresentante({ api, onFechar, onCriado }: { api: AdminApi; onFecha
           </select>
         </label>
         <CampoFalado rotulo="Código de venda" valor={d.codigo} onChange={(codigo) => setD({ ...d, codigo: limparCodigo(codigo) })} placeholder="marina" />
+        <EscolhaIdioma idioma={d.idioma} fuso={d.fuso} onIdioma={(idioma) => setD({ ...d, idioma })} onFuso={(fuso) => setD({ ...d, fuso })} />
       </div>
       <p className="ad-p">O código vira o link de venda. Só letras e números, sem espaço e sem acento. O link fica assim: <span className="ad-num">{`atlas-ia.app.br/r/${d.codigo || 'codigo'}`}</span></p>
       {erro && <p role="alert" className="ad-erro">{erro}</p>}
@@ -242,6 +292,7 @@ function UmRepresentante({ api, id, onVoltar }: { api: AdminApi; id: string; onV
             <div><h1>{rep.nome}</h1><span className="ad-mute">{[[rep.cidade, rep.uf].filter(Boolean).join(', '), rep.email, rep.telefone].filter(Boolean).join(' · ')}</span></div>
             <span className={`ad-st ${SITUACAO[rep.situacao].classe}`}>{SITUACAO[rep.situacao].texto}</span>
           </div>
+          <IdiomaDoRepresentante key={rep.id} api={api} rep={rep} onMudou={carregar} />
           <div className="ad-kpis" role="group" aria-label="Carteira do representante">
             <div className="ad-kpi"><span className="ad-kpi-nome">Faixa deste mês</span><span className="ad-kpi-v">{pct(rep.faixa)}</span><span className="ad-mute2">{rep.situacao === 'desligado' ? (rep.faixa > 0 ? `percentual do dia da saída, sobre o que foi pago até ${dia(rep.recebe_ate)}` : 'não recebe mais: a parceria terminou') : `a carteira fechou o mês anterior com ${reais(rep.fechou_mes_anterior)}`}</span></div>
             <div className="ad-kpi"><span className="ad-kpi-nome">Clientes na carteira</span><span className="ad-kpi-v">{rep.clientes.toLocaleString('pt-BR')}</span><span className="ad-mute2">representante desde {dia(rep.criado_em)}</span></div>

@@ -272,9 +272,16 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
     criarRepresentante(d) {
       const codigo = d.codigo.trim().toLowerCase()
       if (reps.some((r) => r.codigo === codigo)) return Promise.resolve({ ok: false as const, mensagem: 'Esse código já é de outro representante. Escolha outro.' })
-      const novo = rep(codigo, d.nome.trim(), d.cidade ?? '', d.uf ?? '', 0, 0, 0, 20, 'ativo', { email: d.email.trim().toLowerCase(), telefone: d.telefone ?? null, criado_em: new Date(agora).toISOString(), convite_pendente: true })
+      const novo = rep(codigo, d.nome.trim(), d.cidade ?? '', d.uf ?? '', 0, 0, 0, 20, 'ativo', { email: d.email.trim().toLowerCase(), telefone: d.telefone ?? null, criado_em: new Date(agora).toISOString(), convite_pendente: true, idioma: d.idioma ?? 'pt', fuso: d.fuso ?? null })
       reps = [...reps, novo]
       return ok({ representante: novo, convite_enviado: true })
+    },
+    idiomaRepresentante(id, idioma, fuso) {
+      const r = reps.find((x) => x.id === id)
+      if (!r) return naoAchou()
+      const novo: LinhaRepresentante = { ...r, idioma, fuso }
+      reps = reps.map((x) => (x.id === id ? novo : x))
+      return ok({ representante: novo })
     },
     prepararLoginRepresentante: (id) => (reps.some((r) => r.id === id) ? ok({ login_pronto: true }) : naoAchou()),
     reenviarConvite: (id) => (reps.some((r) => r.id === id) ? ok({ convite_enviado: true }) : naoAchou()),

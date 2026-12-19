@@ -6,6 +6,7 @@
 //    só com a indenização da Lei 4.886/65, paga à parte; sem os 12 meses depois da saída);
 //  · a carteira é do Atlas: o representante tem direito à participação, não aos clientes.
 // Toda função de pessoa começa em `adminLogado`. Nada daqui move dinheiro: a divisão em cada cobrança é o Milestone 90.
+import { fusoValido } from './emails-conversa.ts'
 import { adminLogado, type DepsAdmin } from './admin.ts'
 import { UFS } from './geo.ts'
 import { mandarConvite } from './representante-convite.ts'
@@ -98,7 +99,7 @@ export function contaDe(r: Representante, b: Base, mesPedido?: string): Conta & 
 
 export const linha = (r: Representante, c: Conta) => ({
   id: r.id, nome: r.nome, cidade: r.cidade, uf: r.uf, email: r.email, telefone: r.telefone, codigo: r.codigo, link: SITE_REPRESENTANTE + r.codigo,
-  situacao: r.situacao, convite_pendente: !!r.convite_pendente, criado_em: r.criado_em, suspenso_em: r.suspenso_em, desligado_em: r.desligado_em, percentual_saida: r.percentual_saida,
+  situacao: r.situacao, idioma: r.idioma === 'en' ? 'en' : 'pt', fuso: r.fuso ?? null, convite_pendente: !!r.convite_pendente, criado_em: r.criado_em, suspenso_em: r.suspenso_em, desligado_em: r.desligado_em, percentual_saida: r.percentual_saida,
   clientes: c.clientes, faturou_mes: c.faturou_mes, taxa_mes: c.taxa_mes, liquido_mes: c.liquido_mes, pagamentos_sem_taxa: c.pagamentos_sem_taxa, fechou_mes_anterior: c.fechou_mes_anterior, faixa: c.faixa, recebe_mes: c.recebe_mes, recebe_ate: c.recebe_ate,
 })
 
@@ -157,7 +158,22 @@ export async function verRepresentante(d: DepsAdmin, jwt: string, p: { id?: unkn
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
-export async function criarRepresentante(d: DepsAdmin, jwt: string, p: { nome?: unknown; cidade?: unknown; uf?: unknown; email?: unknown; telefone?: unknown; codigo?: unknown }) {
+/** M157: o idioma ('pt' | 'en') e o fuso (IANA) que chegaram; inválido = erro claro (undefined = não mexe). */
+export function lerIdiomaFuso(p: { idioma?: unknown; fuso?: unknown }): { idioma?: 'pt' | 'en'; fuso?: string | null } {
+  const out: { idioma?: 'pt' | 'en'; fuso?: string | null } = {}
+  if (p.idioma !== undefined && p.idioma !== null && p.idioma !== '') {
+    if (p.idioma !== 'pt' && p.idioma !== 'en') throw new ErroRegra('idioma_invalido', 'Escolha Português ou English.', 400)
+    out.idioma = p.idioma
+  }
+  if (p.fuso !== undefined) {
+    if (p.fuso === null || p.fuso === '') out.fuso = null
+    else if (!fusoValido(p.fuso)) throw new ErroRegra('fuso_invalido', 'Esse fuso não existe. Escolha um da lista.', 400)
+    else out.fuso = p.fuso as string
+  }
+  return out
+}
+
+export async function criarRepresentante(d: DepsAdmin, jwt: string, p: { nome?: unknown; cidade?: unknown; uf?: unknown; email?: unknown; telefone?: unknown; codigo?: unknown; idioma?: unknown; fuso?: unknown }) {
   await adminLogado(d, jwt)
   const nome = texto(p.nome, 80)
   if (nome.length < 2) throw new ErroRegra('nome_invalido', 'Escreva o nome do representante.', 400)
@@ -167,13 +183,24 @@ export async function criarRepresentante(d: DepsAdmin, jwt: string, p: { nome?: 
   if (!codigo) throw new ErroRegra('codigo_invalido', 'O código precisa ter de 3 a 20 letras ou números, sem espaço e sem acento. Exemplo: marina.', 400)
   const uf = texto(p.uf, 2).toUpperCase()
   const telefone = texto(p.telefone, 30)
-  const r = await d.store.criarRepresentante({ nome, cidade: texto(p.cidade, 80) || null, uf: (UFS as readonly string[]).includes(uf) ? uf : null, email, telefone: telefone.length >= 8 ? telefone : null, codigo, criado_em: d.agora() })
+  const lingua = lerIdiomaFuso(p)
+  const r = await d.store.criarRepresentante({ ...lingua, nome, cidade: texto(p.cidade, 80) || null, uf: (UFS as readonly string[]).includes(uf) ? uf : null, email, telefone: telefone.length >= 8 ? telefone : null, codigo, criado_em: d.agora() })
   if (r === 'codigo_em_uso') throw new ErroRegra('codigo_em_uso', 'Esse código já é de outro representante. Escolha outro.', 409)
   if (r === 'email_em_uso') throw new ErroRegra('email_em_uso', 'Esse e-mail já é de outro representante.', 409)
   // Convite (07/12/2026): o representante recebe o e-mail, lê o contrato, aceita e cria a senha. O login nasce no aceite.
   const convite_enviado = await mandarConvite(d, r)
   const novo = (await d.store.listarRepresentantes()).find((x) => x.id === r.id) ?? r
   return { representante: linha(novo, contaDe(novo, await base(d))), convite_enviado }
+}
+
+/** M157: o admin muda o idioma e o fuso do representante. */
+export async function mudarIdiomaRepresentante(d: DepsAdmin, jwt: string, p: { id?: unknown; idioma?: unknown; fuso?: unknown }) {
+  await adminLogado(d, jwt)
+  const id = texto(p.id, 64)
+  const set = lerIdiomaFuso(p)
+  const r = id ? await d.store.atualizarRepresentante(id, set) : null
+  if (!r) throw new ErroRegra('nao_encontrado', 'Esse representante não existe mais.', 404)
+  return { representante: linha(r, contaDe(r, await base(d))) }
 }
 
 /** M91: cria de novo o login do painel (quando a criação falhou na hora do cadastro). Não muda senha nem apaga nada. */

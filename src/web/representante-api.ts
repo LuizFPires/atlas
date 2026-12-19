@@ -34,7 +34,9 @@ export interface RepresentanteApi {
   /** Pede o e-mail de criar/trocar a senha. Resposta neutra: nunca revela se o e-mail é de representante. */
   recuperarSenha(email: string): Promise<Resp>
   definirNovaSenha(token: string, senha: string): Promise<Resp>
-  eu(): Promise<Resp<{ nome: string; email: string; situacao: SituacaoRep }>>
+  eu(): Promise<Resp<{ nome: string; email: string; situacao: SituacaoRep; idioma?: 'pt' | 'en'; fuso?: string | null }>>
+  /** M157: guarda no cadastro o idioma escolhido no painel e o fuso do aparelho (para os e-mails). */
+  salvarIdioma(idioma: 'pt' | 'en', fuso: string): Promise<Resp<{ ok: true }>>
   painel(): Promise<Resp<PainelDoRepresentante>>
   /** Metas do mês (13/12/2026). Vazio apaga aquela meta. */
   salvarMetas(m: MetasRep): Promise<Resp<{ metas: MetasRep }>>
@@ -153,7 +155,8 @@ export function criarRepresentanteApi(cfg: ConfigPortal | null = configPortal(),
         return { ok: true }
       } catch { return { ok: false, mensagem: MSG_REDE } }
     },
-    eu: () => servidor<{ nome: string; email: string; situacao: SituacaoRep }>('/representante/eu'),
+    eu: () => servidor<{ nome: string; email: string; situacao: SituacaoRep; idioma?: 'pt' | 'en'; fuso?: string | null }>('/representante/eu'),
+    salvarIdioma: (idioma, fuso) => servidor<{ ok: true }>('/representante/idioma', { idioma, fuso }),
     salvarMetas: (m) => servidor<{ metas: MetasRep }>('/representante/metas', m),
     analises: async () => {
       const r = await servidor<{ reunioes?: Array<{ mes: string; quantas: number }> }>('/representante/analises')

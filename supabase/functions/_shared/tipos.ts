@@ -53,6 +53,9 @@ export interface Representante {
   horarios?: HorariosRep | null
   /** Metas do mês que o representante se dá (Luiz, 13/12/2026). null = sem meta. */
   metas?: MetasRep | null
+  /** M157 (Luiz, 13/12/2026): o idioma dos e-mails e do painel dele, e o fuso dos horários (IANA; null = Brasília). */
+  idioma?: 'pt' | 'en' | null
+  fuso?: string | null
   /** Modelos de mensagem que ele reusa no WhatsApp e no e-mail (Luiz, 13/12/2026). null = ainda não mexeu (a tela mostra os prontos). */
   modelos?: ModeloMensagem[] | null
   disponivel_ate?: Date | null
@@ -557,9 +560,9 @@ export interface Store {
   // ── M89: representantes (0052) ──
   listarRepresentantes(): Promise<Representante[]>
   /** INSERT representantes. Código ou e-mail repetido não lança: devolve qual dos dois já existe. */
-  criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'>): Promise<Representante | 'codigo_em_uso' | 'email_em_uso'>
+  criarRepresentante(r: Pick<Representante, 'nome' | 'cidade' | 'uf' | 'email' | 'telefone' | 'codigo' | 'criado_em'> & Partial<Pick<Representante, 'idioma' | 'fuso'>>): Promise<Representante | 'codigo_em_uso' | 'email_em_uso'>
   /** UPDATE representantes SET … WHERE id. null = não existe. */
-  atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida' | 'convite_pendente' | 'convite_hash' | 'convite_expira_em' | 'contrato_versao' | 'contrato_aceito_em' | 'horarios' | 'disponivel_ate' | 'ultima_conversa_em' | 'sala_video' | 'metas' | 'modelos'>>): Promise<Representante | null>
+  atualizarRepresentante(id: string, set: Partial<Pick<Representante, 'situacao' | 'suspenso_em' | 'desligado_em' | 'percentual_saida' | 'convite_pendente' | 'convite_hash' | 'convite_expira_em' | 'contrato_versao' | 'contrato_aceito_em' | 'horarios' | 'disponivel_ate' | 'ultima_conversa_em' | 'sala_video' | 'metas' | 'modelos' | 'idioma' | 'fuso'>>): Promise<Representante | null>
   /** UPDATE clientes SET representante_id, representante_codigo, representante_origem, representante_ligado_em WHERE id. */
   ligarRepresentante(clienteId: string, l: { representante_id: string | null; codigo: string | null; origem: 'link' | 'manual' | null; quando: Date | null }): Promise<void>
 
