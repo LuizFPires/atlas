@@ -84,3 +84,4 @@
 /* Luiz (18/12/2026 05h38): "Nenhum me agradou" era um botão grande demais embaixo; vira um link discreto. */
 .at-jeitos__nenhum{min-height:40px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
 .at-jeitos__nenhum:hover{color:var(--text)}
+.at-jeitos__dica{margin:0;font-size:13.5px;color:var(--mute)}

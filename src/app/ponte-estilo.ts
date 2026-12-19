@@ -87,7 +87,7 @@ export interface PonteEstilo {
    * As frases das telas dos 10 jeitos nas palavras da ideia do cliente (uma pergunta ao Claude por obra; fica guardada na obra).
    * Quem chama ainda limpa e escapa o que voltar (limparFrases): texto de fora nunca vira código.
    */
-  adaptarFrases(pasta: string, frases: readonly string[]): Promise<string[] | { frases: string[]; tema?: string }>
+  adaptarFrases(pasta: string, frases: readonly string[]): Promise<string[] | { frases: string[]; tema?: string; cores?: string }>
   // (16/12/2026) Junto vem o tema das imagens das telas (jeitos/arte.ts). Um Atlas antigo devolve só a lista.
   /**
    * "Nenhum me agradou" (Luiz, 16/12/2026): o Claude monta mais um jeito, o 11, 12…: uma das 10 arrumações (`base`) com nome e

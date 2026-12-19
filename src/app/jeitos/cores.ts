@@ -179,3 +179,11 @@ export function cssDoTema(t: Tema): string {
   ]
   return v.map(([k, x]) => `--s-${k}:${x}`).join(';')
 }
+
+/** M152 item 6 (Luiz, 12/12/2026): a cor é quente (vermelho, laranja, amarelo, rosa), fria (azul, verde, roxo) ou neutra (preto, cinza). */
+export function temperatura(c: string): 'quentes' | 'frias' | 'neutra' {
+  if (!corValida(c)) return 'neutra'
+  const [h, s, l] = hsl(cor6(c))
+  if (s < 0.25 || l < 0.12 || l > 0.95) return 'neutra'
+  return h < 75 || h >= 300 ? 'quentes' : 'frias'
+}
