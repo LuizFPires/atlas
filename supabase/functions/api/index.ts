@@ -2,7 +2,7 @@
 // Segredos vêm do ambiente do Supabase (nunca de arquivo). O adaptador Store do Supabase e o
 // carregador do kit (bucket privado) entram aqui no deploy (incluindo enviarAvisoAtraso, S10).
 // @ts-nocheck
-import { chavePublicaDe, importarChavePrivada } from '../_shared/cripto.ts'
+import { chavePublicaDe, importarChavePrivada, iguais } from '../_shared/cripto.ts'
 import { lerEmailsAdmin } from '../_shared/admin.ts'
 import { ufDoCabecalhoConfiavel } from '../_shared/geo.ts'
 import { tratar } from '../_shared/http.ts'
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
       carregarKit: criarCarregarKit(),
       carregarApp: criarCarregarApp(),
       prateleira: criarPrateleira(),
-      autorizarServico: (r) => r.headers.get('Authorization') === `Bearer ${servico}`,
+      autorizarServico: (r) => { const h = r.headers.get('Authorization'); return h !== null && iguais(h, `Bearer ${servico}`) },
     },
     req,
   )
