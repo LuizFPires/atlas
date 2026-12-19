@@ -599,7 +599,7 @@ export async function pedidoParaANuvem(d: Deps, canal: CanalCelular, lic: string
   if (!(await d.store.tentarEvento(`celular-pedido:${lic}`, 60, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitos pedidos seguidos. Espere uns minutos.', 429)
   // O andamento da vez anterior sai (o computador não confunde com o desta vez).
   const antes = (await canal.momentos(lic)).find((m) => m.obra_id === obraCelular)
-  if (antes && objeto(antes.dados).noar !== undefined) { const { noar: _velho, ...resto } = objeto(antes.dados); await canal.salvarMomento(lic, { obra_id: obraCelular, dados: resto, atualizado_em: d.agora() }) }
+  if (antes && objeto(antes.dados).noar !== undefined) { const resto = { ...objeto(antes.dados) }; delete resto.noar; await canal.salvarMomento(lic, { obra_id: obraCelular, dados: resto, atualizado_em: d.agora() }) }
   await canal.criarPedido({ id: hex(16), licenca_id: lic, tipo: 'publicar', obra_id: obraCelular, dados: limpos, estado: 'nuvem', mensagem: '', criado_em: d.agora(), entregue_em: null })
 }
 
