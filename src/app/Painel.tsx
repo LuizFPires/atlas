@@ -304,6 +304,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           pausa={sit === 'andando' || sit === 'espera-ok' ? 'pausar' : sit === 'pausada' ? 'continuar' : null}
           onPausa={() => { void fazer(sit === 'pausada' ? 'continuar' : 'pausar') }}
           onDiario={() => setDiarioAberto(true)}
+          onCronograma={onVerCronograma}
+          onGasto={onVerDesempenho}
           teste={estado?.temTeste ? { nome: concluida ? 'Ver como ficou' : 'Ver como está ficando', on: () => { void agir(() => painel.abrirTeste(obra.pasta)) } } : null}
           onPedirMudanca={onPedirMudanca}
           revisao={revisao && rev.estado ? { resumo: resumoRevisao(rev.estado), on: () => setRevAberta(true) } : null}
@@ -435,12 +437,6 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           {(estado?.diario ?? []).length === 0
             ? <span className="at-pn__diario-vazio">O diário começa quando a obra der o primeiro passo.</span>
             : <span className="at-pn__vidro-lista">{(estado?.diario ?? []).slice(-4).map((l, i) => <span key={`${l.em}-${i}`} className="at-pn__diario-linha"><span className="at-pn__diario-hora">{horaDe(l.em)}</span>{l.texto}</span>)}</span>}
-          {(onVerCronograma || onVerDesempenho) && (
-            <span className="at-pn__vidro-links">
-              {onVerCronograma && <button type="button" onClick={onVerCronograma}>Cronograma</button>}
-              {onVerDesempenho && <button type="button" onClick={onVerDesempenho}>Gasto da cota</button>}
-            </span>
-          )}
         </section>
       </section>
 

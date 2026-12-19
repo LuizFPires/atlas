@@ -492,15 +492,25 @@ test('modo já escolhido: nada de "Precisa de você"; só a chave no topo', asyn
   expect(screen.queryByRole('region', { name: 'Precisa de você' })).toBeNull()
 })
 
-test('o diário é um painel de vidro por cima do canteiro, com o caminho para o cronograma e para o gasto da cota', async () => {
+// Luiz, 19/12/2026 07h07: Cronograma e Gasto da cota sobem para os ícones do topo; ordem: diário, cronograma, gasto da cota,
+// ver como está ficando, pedir mudança, revisão, contas, as chaves e, por último, pausar.
+test('cronograma e gasto da cota são ícones do topo, na ordem pedida, e pausar fica por último', async () => {
   const onVerCronograma = vi.fn()
   const onVerDesempenho = vi.fn()
-  const { user } = montar('automatico', { onVerCronograma, onVerDesempenho })
+  const { user } = montar('automatico', { onVerCronograma, onVerDesempenho, onPedirMudanca: () => {} })
   const diario = await screen.findByRole('region', { name: 'Diário da obra' })
-  await user.click(within(diario).getByRole('button', { name: 'Cronograma' }))
+  expect(within(diario).queryByRole('button', { name: 'Cronograma' })).toBeNull()
+  const barra = screen.getByRole('toolbar', { name: 'Ações da obra' })
+  await user.click(within(barra).getByRole('button', { name: 'Cronograma' }))
   expect(onVerCronograma).toHaveBeenCalled()
-  await user.click(within(diario).getByRole('button', { name: 'Gasto da cota' }))
+  await user.click(within(barra).getByRole('button', { name: 'Gasto da cota' }))
   expect(onVerDesempenho).toHaveBeenCalled()
+  const nomes = Array.from(barra.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))
+  expect(nomes.slice(0, 3)).toEqual(['Diário completo', 'Cronograma', 'Gasto da cota'])
+  expect(nomes.indexOf('Pedir mudança')).toBeGreaterThan(2)
+  expect(nomes.indexOf('Automático ou passo a passo')).toBeGreaterThan(nomes.indexOf('Pedir mudança'))
+  const pausa = nomes.findIndex((n) => n === 'Pausar obra' || n === 'Continuar obra')
+  if (pausa >= 0) expect(pausa).toBe(nomes.length - 1)
   expect(within(screen.getByRole('region', { name: 'Palco da obra' })).getByRole('region', { name: 'Diário da obra' })).toBe(diario)
 })
 

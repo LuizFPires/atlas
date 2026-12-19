@@ -39,6 +39,9 @@ export interface PropsBarraObra {
   pausa: 'pausar' | 'continuar' | null
   onPausa: () => void
   onDiario: () => void
+  /** Luiz, 19/12/2026 07h07: cronograma e gasto da cota sobem do diário para o topo. */
+  onCronograma?: () => void
+  onGasto?: () => void
   teste?: { nome: string; on: () => void } | null
   onPedirMudanca?: () => void
   revisao?: { resumo: string; on: () => void } | null
@@ -48,14 +51,14 @@ export interface PropsBarraObra {
   nuvem?: { ligada: boolean; agora: string; minutos?: string; on: () => void } | null
 }
 
-export function BarraObra({ pausa, onPausa, onDiario, teste, onPedirMudanca, revisao, onPublicarAgora, onContas, modo, nuvem }: PropsBarraObra) {
+export function BarraObra({ pausa, onPausa, onDiario, onCronograma, onGasto, teste, onPedirMudanca, revisao, onPublicarAgora, onContas, modo, nuvem }: PropsBarraObra) {
   const passo = modo.valor === 'passo-a-passo'
   return (
     <div className="at-bo" role="toolbar" aria-label="Ações da obra">
       <span className="at-bo__grupo">
-        {pausa === 'pausar' && <Acao icone="pausa" nome="Pausar obra" frase="A equipe para no fim do passo que está fazendo. Nada se perde: quando você toca de novo, ela segue de onde parou." onClick={onPausa} />}
-        {pausa === 'continuar' && <Acao icone="play" nome="Continuar obra" frase="A equipe volta a trabalhar de onde parou." onClick={onPausa} destaque />}
         <Acao icone="livro" nome="Diário completo" frase="Tudo o que aconteceu na obra, do começo até agora, com as paradas." onClick={onDiario} />
+        {onCronograma && <Acao icone="calendario" nome="Cronograma" frase="As etapas da obra no tempo: o que já foi feito, o que está andando e quando deve terminar." onClick={onCronograma} />}
+        {onGasto && <Acao icone="grafico" nome="Gasto da cota" frase="Quanto da sua assinatura do Claude a obra já usou e quanto ainda tem." onClick={onGasto} />}
       </span>
       <i className="at-bo__sep" aria-hidden="true" />
       <span className="at-bo__grupo">
@@ -76,6 +79,10 @@ export function BarraObra({ pausa, onPausa, onDiario, teste, onPedirMudanca, rev
           <br /><b>{nuvem.agora}</b>{nuvem.minutos && <><br />{nuvem.minutos}</>}
         </Chave>
       )}
+      {pausa && <i className="at-bo__sep" aria-hidden="true" />}
+      {/* Luiz, 19/12/2026 07h07: pausar não é o mais importante: fica por último, depois das chaves. */}
+      {pausa === 'pausar' && <Acao icone="pausa" nome="Pausar obra" frase="A equipe para no fim do passo que está fazendo. Nada se perde: quando você toca de novo, ela segue de onde parou." onClick={onPausa} />}
+      {pausa === 'continuar' && <Acao icone="play" nome="Continuar obra" frase="A equipe volta a trabalhar de onde parou." onClick={onPausa} destaque />}
     </div>
   )
 }
