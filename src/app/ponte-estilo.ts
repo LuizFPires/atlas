@@ -72,13 +72,13 @@ export type EstiloDoJeito = Omit<EstiloProposto, 'id' | 'tela'>
 export interface TelaGuardada { nome: string; html: string }
 
 export interface PedidoJeitoNovo { print: string | null; extra: string; feitos: { base: number; nome: string; c: string }[] }
-export interface JeitoNovo { base: number; nome: string; de: string; a: string; b: string; c: string }
+export interface JeitoNovo { base: number; nome: string; de: string; a: string; b: string; c: string; /** Luiz, 19/12/2026: as telas desenhadas do zero. */ desenho?: { css: string; celular: string[]; computador: string[] } }
 
 export type OrigemDoDesignSystem =
   | { tipo: 'estilo'; estilo: EstiloProposto; entrada: EntradaEstilo }
   | { tipo: 'identidade'; identidade: Identidade }
   /** Um dos 10 jeitos de usar (Luiz, 12/12/2026). Da tela só valem o número do jeito e as cores; o nome é do Atlas. */
-  | { tipo: 'jeito'; jeito: { k: number }; estilo: EstiloDoJeito; telas?: TelaGuardada[] }
+  | { tipo: 'jeito'; jeito: { k: number; desenhado?: boolean; nome?: string; de?: string }; estilo: EstiloDoJeito; telas?: TelaGuardada[] }
 
 export interface PonteEstilo {
   /** Pede ao Claude 3 estilos a partir das referências e do sentimento. `pasta` (opcional): a obra, para o Claude olhar os prints guardados nela. */

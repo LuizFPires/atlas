@@ -27,6 +27,8 @@ interface Props {
 // Luiz (16/12/2026): a barra anda pelo tempo de verdade (≈2 min) e nunca chega a 100% antes das telas ficarem prontas.
 const ETAPAS: [number, string][] = [[0, 'Lendo a sua ideia'], [20, 'Desenhando as telas do celular'], [55, 'Desenhando as telas do computador'], [95, 'Montando os 10 jeitos de usar']]
 const DEMORA = 150
+// O jeito novo é desenhado do zero (Luiz, 19/12/2026): 8 telas levam mais que escolher cores.
+const DEMORA_DESENHO = 300
 /** Quanto da barra mostrar depois de `s` segundos: sobe rápido no começo, desacelera e para antes de 95%. */
 export const avancoDaEspera = (s: number) => Math.round(95 * (1 - Math.exp(-Math.max(0, s) / 75)))
 const PARTES = [
@@ -118,7 +120,7 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
           <b>{criando ? `Criando o jeito ${proximo} para você…` : 'Pensando em algumas telas para você escolher…'}</b>
           <span>{criando ? (pergunta?.modo === 'referencia' ? 'Olhando o print que você mandou' : 'Pensando numa ideia diferente das que você viu') : ETAPAS.filter(([t]) => espera >= t).at(-1)![1]}</span>
           <span className="at-jeitos__trilho" role="progressbar" aria-label="Montando as telas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={avancoDaEspera(espera)}><i style={{ width: `${avancoDaEspera(espera)}%` }} /></span>
-          <span>{espera >= DEMORA ? 'Está levando um pouco mais que o normal. Já está quase: as telas aparecem aqui sozinhas.' : criando ? 'Leva cerca de 2 minutos. Os outros jeitos continuam guardados.' : 'O Atlas monta as suas telas em 10 jeitos diferentes de usar. Leva cerca de 2 minutos.'}</span>
+          <span>{espera >= (criando ? DEMORA_DESENHO : DEMORA) ? 'Está levando um pouco mais que o normal. Já está quase: as telas aparecem aqui sozinhas.' : criando ? 'O Atlas está desenhando um jeito novo do zero. Leva cerca de 4 minutos. Os outros jeitos continuam guardados.' : 'O Atlas monta as suas telas em 10 jeitos diferentes de usar. Leva cerca de 2 minutos.'}</span>
         </div>
       </div>
     )
@@ -184,7 +186,7 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
           <div className="at-jeitos__perg-acoes">
             <Botao onClick={() => { void criar() }}>{`Criar o jeito ${proximo} →`}</Botao>
             <button type="button" className="at-jeitos__link" onClick={() => setPergunta(null)}>{`Voltar aos ${lista.length} jeitos`}</button>
-            <span>Leva cerca de 2 minutos</span>
+            <span>Leva cerca de 4 minutos</span>
           </div>
         </section>
       </div>
@@ -217,7 +219,8 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
     setGuardando(true)
     try {
       const doEstilo = estiloDoJeito(jeito, trio)
-      const { caminho } = await estilo.materializar(obra.pasta, { tipo: 'jeito', jeito: { k: jeito.k }, estilo: doEstilo, telas: telasParaGuardar(jeito, frases, trio, tema) })
+      const desenho = item.extra?.desenho
+      const { caminho } = await estilo.materializar(obra.pasta, { tipo: 'jeito', jeito: desenho ? { k: jeito.k, desenhado: true, nome: jeito.nome, de: jeito.de } : { k: jeito.k }, estilo: doEstilo, telas: telasParaGuardar(jeito, frases, trio, tema, desenho) })
       onGuardado({ estilo: { ...doEstilo, id: `jeito-${jeito.k}` }, caminho })
     } catch (e) { setEscolhido(null); setErro(textoDaTrava(e, 'Não consegui guardar o visual na pasta da obra. Toque em "Quero este" de novo.')) }
     finally { setGuardando(false) }
@@ -289,14 +292,14 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
             {vista === 'celular'
               ? PASSOS.map((p, n) => (
                 <figure key={p.nome} className="at-jeitos__passo" style={{ width: largCelular + 12 }}>
-                  <div className="at-jeitos__fone"><TelaJeito jeito={jeito} tipo="celular" n={n} largura={largCelular} frases={frases} trio={trio} tema={tema} /></div>
+                  <div className="at-jeitos__fone"><TelaJeito jeito={jeito} tipo="celular" n={n} largura={largCelular} frases={frases} trio={trio} tema={tema} desenho={item.extra?.desenho} /></div>
                   <figcaption><i>{`0${n + 1}`}</i><b>{p.nome}</b><span>{p.de}</span></figcaption>
                 </figure>
               ))
               : nomesComputador.map((nome, n) => (
                 <figure key={n} className="at-jeitos__passo" style={{ width: largComputador }}>
                   <button type="button" className="at-jeitos__web" aria-label={`Ampliar a tela ${nome}`} onClick={() => setAmpliada(n)}>
-                    <TelaJeito jeito={jeito} tipo="computador" n={n} largura={largComputador} frases={frases} trio={trio} tema={tema} />
+                    <TelaJeito jeito={jeito} tipo="computador" n={n} largura={largComputador} frases={frases} trio={trio} tema={tema} desenho={item.extra?.desenho} />
                   </button>
                   <figcaption><i>{`0${n + 1}`}</i><b>{nome}</b><span>Toque para ampliar</span></figcaption>
                 </figure>
@@ -317,7 +320,7 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
 
       {ampliada !== null && vista === 'computador' && (
         <div className="at-jeitos__zoom" role="dialog" aria-modal="true" aria-label={`${jeito.nome} · ${nomesComputador[ampliada]}`} onClick={() => setAmpliada(null)}>
-          <TelaJeito jeito={jeito} tipo="computador" n={ampliada} largura={Math.max(320, Math.min(1180, (typeof window === 'undefined' ? 1280 : window.innerWidth) - 48))} frases={frases} trio={trio} tema={tema} />
+          <TelaJeito jeito={jeito} tipo="computador" n={ampliada} largura={Math.max(320, Math.min(1180, (typeof window === 'undefined' ? 1280 : window.innerWidth) - 48))} frases={frases} trio={trio} tema={tema} desenho={item.extra?.desenho} />
           <button type="button" className="at-jeitos__fechar" aria-label="Fechar" onClick={() => setAmpliada(null)}>Fechar</button>
         </div>
       )}

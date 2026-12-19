@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { FRASES } from './moldes'
-import { JEITOS, limparFrases, PASSOS, REGRAS_DE_UI, telaCelular, telaComputador, telasDoComputador } from './jeitos'
+import { JEITOS, jeitoNovoValido, limparFrases, PASSOS, REGRAS_DE_UI, telaCelular, telaComputador, telasDoComputador, telasParaGuardar } from './jeitos'
 import { corValida } from './cores'
 
 const semTexto = (html: string) => html.replace(/>[^<]*</g, '><')
@@ -94,5 +94,22 @@ describe('os 10 jeitos de usar', () => {
     const doComputador = createRequire(import.meta.url)('../../../app/adaptadores/jeitos-arrumacao.cjs') as { ARRUMACAO: Record<number, { nome: string }>; REGRAS_DE_UI: string[] }
     expect(doComputador.REGRAS_DE_UI).toEqual([...REGRAS_DE_UI])
     for (const j of JEITOS) expect(doComputador.ARRUMACAO[j.k].nome).toBe(j.nome)
+  })
+})
+
+// Luiz, 19/12/2026 04h25: o jeito novo desenhado do zero.
+describe('jeito desenhado do zero', () => {
+  const desenho = { css: '.x{color:var(--s-pri)}', celular: ['<p>1</p>', '<p>2</p>', '<p>3</p>', '<p>4</p>', '<p>5</p>'], computador: ['<p>A</p>', '<p>B</p>', '<p>C</p>'] }
+  it('jeitoNovoValido guarda o desenho (5 + 3 telas); faltando tela, o desenho não entra', () => {
+    const j = jeitoNovoValido({ base: 5, nome: 'Pregão', de: '', a: '#0f1512', b: '#1c2a22', c: '#c8f04a', desenho })
+    expect(j?.desenho?.celular).toHaveLength(5)
+    expect(jeitoNovoValido({ base: 5, nome: 'Pregão', de: '', a: '#0f1512', b: '#1c2a22', c: '#c8f04a', desenho: { ...desenho, celular: ['<p>1</p>'] } })?.desenho).toBeUndefined()
+  })
+  it('telasParaGuardar usa as telas do desenho, com o CSS dele e as cores do cliente', () => {
+    const t = telasParaGuardar(JEITOS[4], [], { a: '#0f1512', b: '#1c2a22', c: '#c8f04a' }, 'barbearia', desenho)
+    expect(t.map((x) => x.nome)).toEqual(['celular-1', 'celular-2', 'celular-3', 'celular-4', 'celular-5', 'computador-1', 'computador-2', 'computador-3'])
+    expect(t[0].html).toContain('<p>1</p>')
+    expect(t[0].html).toContain('.x{color:var(--s-pri)}')
+    expect(t[0].html).toContain('--s-pri:#c8f04a')
   })
 })
