@@ -1006,6 +1006,21 @@ function criarPrototipo({ raiz, disparo, plano = () => null, testeGratis = () =>
       try { const j = lerJson(arqComOPlano(String(pasta))); return j && Array.isArray(j.telas) ? mapaDoJson(j, MAX_TELAS_MAPA_MAX) : [] } catch { return [] }
     },
 
+    /** Teste grátis → assinou (M159): desenha, num pedido de mudança só, as telas do mapa que tinham ficado para o plano.
+     *  Deu certo: a lista sai. Falhou: a lista fica para tentar de novo. Sem lista: null. */
+    async completarDoPlano(pasta) {
+      pasta = String(pasta)
+      const resto = this.comOPlano(pasta)
+      if (!resto.length) return null
+      const pedido = [
+        `Crie estas ${resto.length} telas novas. Elas já estavam no mapa do sistema e ficaram de fora do teste grátis; agora o cliente assinou e o sistema fica completo. Siga o mesmo visual, os mesmos dados de exemplo e ligue cada uma às telas que já existem.`,
+        ...resto.map((t) => `- ${t.id} · ${t.nome} (${t.aparelho === 'computador' ? 'computador' : 'celular'})${t.descricao ? `: ${t.descricao.slice(0, 160)}` : ''}`),
+      ].join('\n')
+      const r = await this.ajustar(pasta, pedido)
+      try { fs.rmSync(arqComOPlano(pasta), { force: true }) } catch { /* fica: tenta de novo na próxima */ }
+      return r
+    },
+
     mapear(pasta, obraNome, relato) {
       pasta = String(pasta)
       const rodando = mapeando.get(pasta)

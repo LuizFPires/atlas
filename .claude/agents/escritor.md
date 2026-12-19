@@ -15,6 +15,10 @@ Você é o escritor da linha de produção. Em palavras simples: você olha o pr
   - No SPEC, cada regra que veio de fórmula, lista suspensa ou cor da planilha vira uma regra com a origem (`aba!coluna`) e um exemplo de entrada e resultado.
   - No PLAN, a primeira etapa de dados cria as tabelas com os mesmos campos e opções da planilha. Se `importar.json` tiver `"levar": true`, inclua a tarefa "Importar os dados da planilha do cliente" (script que lê o arquivo de `planilha/` neste computador e grava no Supabase, sem duplicar ao rodar de novo, com relatório de quantas linhas entraram por aba).
   - As regras da planilha viram testes automáticos com valores INVENTADOS no mesmo formato (nunca dados reais do cliente no repositório).
+- **Obra que começou no teste grátis** (existe `degustacao/telas.json`): o cliente já viu essas telas funcionando no computador dele e assinou depois. Aproveite o que ele construiu:
+  - O **Milestone 1** do PLAN é `Aproveitar as telas do teste`: levar para o sistema as telas de `degustacao/index.html` (cada `<section id="tela-…">`), com o que já funciona nelas (listas, formulários, navegação, totais), trocando o guardador do teste (`degustacao/dados.json`) pelo banco de verdade, com testes e a revisão de segurança como qualquer outra etapa. `tela:` aponta para as telas do protótipo correspondentes.
+  - Os dados de `degustacao/dados.json` são fictícios, de experimentar: **nunca** viram dados do sistema, semente nem importação.
+  - As outras telas do protótipo (as que chegaram com o plano) seguem nos milestones seguintes, como sempre. O protótipo continua sendo a fonte da verdade.
 
 ## Saída
 Gere quatro arquivos na raiz do projeto. Cada informação mora em **um lugar só**:

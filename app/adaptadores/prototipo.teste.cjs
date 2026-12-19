@@ -1581,3 +1581,34 @@ test('teste grátis: compra ou cortesia do gestor (testeGratis falso ou ausente)
     assert.deepEqual(p.comOPlano('obra'), [])
   }
 })
+
+test('teste grátis → assinou: completar desenha as telas que chegam com o plano (um pedido só) e tira a lista', async () => {
+  const raiz = tmp()
+  fs.mkdirSync(path.join(raiz, 'obra', 'prototipo'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'prototipo', 'com-o-plano.json'), JSON.stringify({ versao: 1, telas: [
+    { id: 'caixa', nome: 'Caixa', aparelho: 'celular', descricao: 'entradas e saídas do dia' },
+    { id: 'relatorios', nome: 'Relatórios', aparelho: 'computador', descricao: 'faturamento do mês' },
+  ] }))
+  const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar: async () => ({ codigo: 1, saida: '', erro: '' }), resolver: () => ({ cmd: 'x' }) })
+  const p = criarPrototipo({ raiz, disparo })
+  const pedidos = []
+  p.ajustar = async (pasta, pedido) => { pedidos.push([pasta, pedido]); return { ok: true } }
+  await p.completarDoPlano('obra')
+  assert.equal(pedidos.length, 1)
+  assert.match(pedidos[0][1], /caixa · Caixa \(celular\): entradas e saídas do dia/)
+  assert.match(pedidos[0][1], /relatorios · Relatórios \(computador\)/)
+  assert.equal(fs.existsSync(path.join(raiz, 'obra', 'prototipo', 'com-o-plano.json')), false)
+  assert.deepEqual(p.comOPlano('obra'), [])
+  assert.equal(await p.completarDoPlano('obra'), null, 'sem lista: nada a fazer')
+})
+
+test('completar que falha deixa a lista para tentar de novo', async () => {
+  const raiz = tmp()
+  fs.mkdirSync(path.join(raiz, 'obra', 'prototipo'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'prototipo', 'com-o-plano.json'), JSON.stringify({ versao: 1, telas: [{ id: 'caixa', nome: 'Caixa' }] }))
+  const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar: async () => ({ codigo: 1, saida: '', erro: '' }), resolver: () => ({ cmd: 'x' }) })
+  const p = criarPrototipo({ raiz, disparo })
+  p.ajustar = async () => { throw new Error('cota') }
+  await assert.rejects(p.completarDoPlano('obra'), /cota/)
+  assert.equal(p.comOPlano('obra').length, 1)
+})

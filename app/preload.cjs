@@ -232,6 +232,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     abrir: (pasta) => chamar('atlas:teste:abrir', String(pasta)),
     fechar: () => chamar('atlas:teste:fechar'),
     comOPlano: (pasta) => chamar('atlas:prototipo:comOPlano', String(pasta)),
+    completar: (pasta) => chamar('atlas:prototipo:completarDoPlano', String(pasta)),
   },
   consulta: {
     ler: (pasta, etapa) => chamar('atlas:consulta:ler', String(pasta), String(etapa)),

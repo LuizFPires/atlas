@@ -18,6 +18,7 @@ function ponte(inicial: EstadoTeste = { fase: 'nada' }, extra: Partial<PonteTest
     abrir: async () => { chamadas.push('abrir'); return { local: 'about:blank', rede: 'http://192.168.0.12:5000/abc/' } },
     fechar: async () => { chamadas.push('fechar') },
     comOPlano: async () => [{ id: 'caixa', nome: 'Caixa' }, { id: 'relatorios', nome: 'Relatórios' }],
+    completar: async () => null,
     ...extra,
   }
 }

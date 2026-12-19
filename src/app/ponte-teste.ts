@@ -14,6 +14,8 @@ export interface PonteTeste {
   fechar(): Promise<void>
   /** As telas que chegam com o plano (só os nomes). */
   comOPlano(pasta: string): Promise<{ id: string; nome: string; aparelho?: string }[]>
+  /** Depois de assinar: desenha no protótipo as telas que tinham ficado para o plano. */
+  completar(pasta: string): Promise<unknown>
 }
 
 export function criarTesteFixture(telas: TelaDoTeste[] = []): PonteTeste {
@@ -24,5 +26,6 @@ export function criarTesteFixture(telas: TelaDoTeste[] = []): PonteTeste {
     abrir: async () => ({ local: 'about:blank', rede: 'http://192.168.0.12:5000/abc/' }),
     fechar: async () => {},
     comOPlano: async () => [{ id: 'caixa', nome: 'Caixa' }, { id: 'relatorios', nome: 'Relatórios' }],
+    completar: async () => null,
   }
 }

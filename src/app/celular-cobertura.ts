@@ -98,6 +98,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:teste:estado': { excecao: TESTE_NO_COMPUTADOR }, 'atlas:teste:construir': { excecao: TESTE_NO_COMPUTADOR },
   'atlas:teste:abrir': { excecao: TESTE_NO_COMPUTADOR }, 'atlas:teste:fechar': { excecao: TESTE_NO_COMPUTADOR },
   'atlas:prototipo:comOPlano': { excecao: TESTE_NO_COMPUTADOR },
+  'atlas:prototipo:completarDoPlano': { sozinho: 'depois de assinar, o Atlas desenha sozinho as telas que tinham ficado para o plano' },
   'atlas:licenca:testeGratis': { interno: 'a tela avisa se este computador está no teste grátis do site (marca da licença)' },
   'atlas:consulta:ler': { interno: 'lê o que foi decidido numa etapa feita (ideia, visual, nome) para conferir' },
   'atlas:batismo:sugerir': { celular: ['aprovar_telas'] }, 'atlas:batismo:batizar': { celular: ['nome'] }, 'atlas:nomes:conferir': { sozinho: 'confere nomes livres ao sugerir' },

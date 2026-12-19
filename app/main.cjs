@@ -723,6 +723,8 @@ handle('atlas:teste:construir', (pasta) => { soNoTeste(); return degustacao.cons
 handle('atlas:teste:abrir', (pasta) => { soNoTeste(); return degustacao.abrir(String(pasta)) })
 handle('atlas:teste:fechar', () => degustacao.fechar())
 handle('atlas:prototipo:comOPlano', (pasta) => prototipo.comOPlano(String(pasta)))
+// Assinou depois do teste: as telas que tinham ficado para o plano são desenhadas agora (nunca durante o teste).
+handle('atlas:prototipo:completarDoPlano', (pasta) => { if (marcaTeste.agora()) throw new Error('so-depois-de-assinar'); return prototipo.completarDoPlano(String(pasta)) })
 handle('atlas:consulta:ler', (pasta, etapa) => consulta.ler(String(pasta), String(etapa)))
 
 // Nomes: conferir endereço livre (.app / .com.br) só por RDAP oficial, anti-SSRF (host fixo, IP público, sem redirect, timeout).
