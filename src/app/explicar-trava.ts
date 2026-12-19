@@ -147,6 +147,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'muitos-links': { houve: 'A pasta tem atalhos demais.', fazer: 'Copie os arquivos de verdade para uma pasta e mande essa pasta.' },
   'muitas-entradas': { houve: 'A pasta tem arquivos demais para trazer de uma vez.', fazer: 'Mande só a parte que importa (por exemplo, a pasta do projeto, sem backups).' },
   'precisa-adaptar': { houve: 'Esse sistema precisa ser adaptado antes de ser vendido para outras empresas.', fazer: 'Confirme a adaptação na tela de lançamento.' },
+  'ajuste-vazio': { houve: 'Faltou dizer o que você quer mudar.', fazer: 'Fale, escreva ou mande um print com a mudança e toque em Criar de novo.' },
   'nuvem-desligada': { houve: 'A nuvem do seu GitHub não está ligada nesta obra.', fazer: 'O Atlas segue pelo computador. Para usar a nuvem, ligue em Conta.' },
   'nuvem-parou': { houve: 'A nuvem do seu GitHub parou antes de colocar no ar.', fazer: 'Toque em Tentar de novo: desta vez o Atlas publica pelo computador.' },
   'nuvem-nao-comecou': { houve: 'A nuvem do seu GitHub não começou a colocar no ar em 15 minutos.', fazer: 'Toque em Tentar de novo: desta vez o Atlas publica pelo computador.' },

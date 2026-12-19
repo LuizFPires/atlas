@@ -41,8 +41,9 @@ const SEM_FRASES = 'Não consegui escrever as telas com as palavras da sua ideia
 
 /** Quantos jeitos novos cabem numa escolha (do 11 ao 20). */
 const MAX_EXTRAS = 10
-type Item = { id: string; jeito: Jeito; extra: (JeitoExtra & { porReferencia: boolean }) | null }
-type Pergunta = { modo: 'referencia' | 'ideia'; print: string | null; extra: string; erro: string }
+type Item = { id: string; jeito: Jeito; extra: (JeitoExtra & { porReferencia: boolean; ajusteDe?: string }) | null }
+// 'ajuste' (PLAN M153 item 1, Luiz 19/12/2026): "Quero este, com um ajuste" a partir de um dos 10.
+type Pergunta = { modo: 'referencia' | 'ideia' | 'ajuste'; print: string | null; extra: string; erro: string; base?: { k: number; nome: string }; texto?: string }
 const IMAGEM = <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-8 8" /></svg>
 const FAISCA = <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z" /></svg>
 
@@ -118,7 +119,7 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
         {acoesAntes && <div className="at-jeitos__topo">{acoesAntes}</div>}
         <div className="at-jeitos__espera" role="status">
           <b>{criando ? `Criando o jeito ${proximo} para você…` : 'Pensando em algumas telas para você escolher…'}</b>
-          <span>{criando ? (pergunta?.modo === 'referencia' ? 'Olhando o print que você mandou' : 'Pensando numa ideia diferente das que você viu') : ETAPAS.filter(([t]) => espera >= t).at(-1)![1]}</span>
+          <span>{criando ? (pergunta?.modo === 'ajuste' ? 'Aplicando o seu ajuste' : pergunta?.modo === 'referencia' ? 'Olhando o print que você mandou' : 'Pensando numa ideia diferente das que você viu') : ETAPAS.filter(([t]) => espera >= t).at(-1)![1]}</span>
           <span className="at-jeitos__trilho" role="progressbar" aria-label="Montando as telas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={avancoDaEspera(espera)}><i style={{ width: `${avancoDaEspera(espera)}%` }} /></span>
           <span>{espera >= (criando ? DEMORA_DESENHO : DEMORA) ? 'Está levando um pouco mais que o normal. Já está quase: as telas aparecem aqui sozinhas.' : criando ? 'O Atlas está desenhando um jeito novo do zero. Leva cerca de 4 minutos. Os outros jeitos continuam guardados.' : 'O Atlas monta as suas telas em 10 jeitos diferentes de usar. Leva cerca de 2 minutos.'}</span>
         </div>
@@ -143,19 +144,48 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
   const criar = async () => {
     if (!pergunta || !estilo.novoJeito) return
     const porReferencia = pergunta.modo === 'referencia'
+    const ajuste = pergunta.modo === 'ajuste' && pergunta.base ? { base: pergunta.base.k, texto: (pergunta.texto ?? '').trim() } : null
+    if (ajuste && !ajuste.texto) { setPergunta({ ...pergunta, erro: 'Conte o que você quer mudar. Pode falar, escrever ou mandar um print.' }); return }
     if (porReferencia && !pergunta.print) { setPergunta({ ...pergunta, erro: 'Escolha o print primeiro. Sem print, toque em "Só quero ver mais uma ideia".' }); return }
     setEspera(0)
     setCriando(true)
     try {
-      const novo = jeitoNovoValido(await estilo.novoJeito(obra.pasta, { print: porReferencia ? pergunta.print : null, extra: pergunta.extra.trim(), feitos: extras.map((x) => ({ base: x.base, nome: x.nome, c: x.trio.c })) }))
+      const feitos = extras.map((x) => ({ base: x.base, nome: x.nome, c: x.trio.c }))
+      const novo = jeitoNovoValido(await estilo.novoJeito(obra.pasta, ajuste ? { print: pergunta.print, extra: '', feitos, ajuste } : { print: porReferencia ? pergunta.print : null, extra: pergunta.extra.trim(), feitos }))
       if (!novo) throw new Error('jeito-invalido')
-      setExtras((e) => [...e, { ...novo, porReferencia }])
+      setExtras((e) => [...e, { ...novo, porReferencia, ...(ajuste && pergunta.base ? { ajusteDe: pergunta.base.nome } : {}) }])
       setPag(lista.length)
       setPassou(true); setParte(null); setAmpliada(null); setErro(''); setEscolhido(null)
       setPergunta(null)
     } catch (e) {
       setPergunta({ ...pergunta, erro: textoDaTrava(e, `Não consegui criar o jeito ${proximo} agora. Os outros continuam aqui: tente de novo em um minuto.`) })
     } finally { setCriando(false) }
+  }
+
+  if (pergunta && pergunta.modo === 'ajuste' && pergunta.base) {
+    return (
+      <div className="at-jeitos">
+        {acoesAntes && <div className="at-jeitos__topo">{acoesAntes}</div>}
+        <section className="at-jeitos__perg" aria-label="Quero este, com um ajuste">
+          <span className="at-jeitos__olho">QUERO ESTE, COM UM AJUSTE</span>
+          <h2>{`O que você quer mudar no ${pergunta.base.nome}?`}</h2>
+          <p>{`O Atlas desenha o jeito ${proximo} a partir do ${pergunta.base.nome}, com a sua mudança. O ${pergunta.base.nome} e os outros continuam ali para comparar.`}</p>
+          <CampoFalado rotulo="O que você quer mudar" valor={pergunta.texto ?? ''} onChange={(v) => setPergunta((p) => (p ? { ...p, texto: v.slice(0, 600), erro: '' } : p))} />
+          {arquivos && (
+            <div className="at-jeitos__print">
+              <button type="button" onClick={() => { void escolherPrint() }}>{pergunta.print ? 'Trocar o print' : 'Mandar um print (se quiser)'}</button>
+              <span>{pergunta.print ?? 'Um print mostrando o que você quer ajuda o Atlas a acertar.'}</span>
+            </div>
+          )}
+          {pergunta.erro && <p className="at-nova__erro" role="alert">{pergunta.erro}</p>}
+          <div className="at-jeitos__perg-acoes">
+            <Botao onClick={() => { void criar() }}>{`Criar o jeito ${proximo} →`}</Botao>
+            <button type="button" className="at-jeitos__link" onClick={() => setPergunta(null)}>{`Voltar aos ${lista.length} jeitos`}</button>
+            <span>Leva cerca de 4 minutos</span>
+          </div>
+        </section>
+      </div>
+    )
   }
 
   if (pergunta) {
@@ -252,7 +282,7 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
         <button type="button" className="at-jeitos__seta at-jeitos__seta--e" aria-label="Jeito anterior" disabled={pag === 0} onClick={() => irPara(pag - 1)}><Seta para="e" /></button>
         <article className={`at-jeitos__cartao${escolhido === item.id ? ' at-jeitos__cartao--sel' : ''}`} aria-label={jeito.nome}>
           <div className="at-jeitos__cab">
-            <div><b>{jeito.nome}{item.extra && <em className="at-jeitos__novo">{item.extra.porReferencia ? 'NOVO · PELA SUA REFERÊNCIA' : 'NOVO · IDEIA DO ATLAS'}</em>}</b><span>{jeito.de}</span></div>
+            <div><b>{jeito.nome}{item.extra && <em className="at-jeitos__novo">{item.extra.ajusteDe ? `NOVO · AJUSTE DO ${item.extra.ajusteDe.toUpperCase()}` : item.extra.porReferencia ? 'NOVO · PELA SUA REFERÊNCIA' : 'NOVO · IDEIA DO ATLAS'}</em>}</b><span>{jeito.de}</span></div>
             <span className="at-jeitos__num">{`${String(pag + 1).padStart(2, '0')} / ${lista.length}`}</span>
           </div>
           <div className="at-jeitos__vista" role="group" aria-label="Onde ver">
@@ -309,6 +339,7 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
           {/* Luiz (18/12/2026 05h38): um toque só. "Quero este" já guarda e segue para o nome. */}
           <div className="at-jeitos__decide">
             <Botao className="at-jeitos__quero" disabled={guardando} onClick={() => { setEscolhido(item.id); void guardar() }}>{guardando ? 'Guardando…' : 'Quero este'}</Botao>
+            {!item.extra && estilo.novoJeito && extras.length < MAX_EXTRAS && <button type="button" className="at-jeitos__outro" disabled={guardando} onClick={() => { setEspera(0); setPergunta({ modo: 'ajuste', print: null, extra: '', erro: '', base: { k: jeito.k, nome: jeito.nome }, texto: '' }) }}>Quero este, com um ajuste</button>}
             {item.extra && extras.length < MAX_EXTRAS && <button type="button" className="at-jeitos__outro" disabled={guardando} onClick={abrirPergunta}>{`Ainda não é isso: criar o jeito ${proximo}`}</button>}
           </div>
           {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
