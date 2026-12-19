@@ -241,7 +241,8 @@ export class StoreMemoria implements Store {
       return { resultado: 'criada' as const, licenca }
     }
     if (this.licencas[i].tipo === 'cortesia') {
-      this.licencas[i] = { ...this.licencas[i], status: 'ativa', validade_em: c.validade_em }
+      // Cortesia do gestor sobre um teste grátis tira a marca de teste (origem): passa a valer tudo, como a cortesia manual.
+      this.licencas[i] = { ...this.licencas[i], status: 'ativa', validade_em: c.validade_em, origem: null }
       return { resultado: 'atualizada' as const, licenca: this.licencas[i] }
     }
     return { resultado: 'ja_tem_paga' as const, licenca: this.licencas[i] }

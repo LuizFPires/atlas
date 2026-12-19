@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- Teste grátis novo (degustação no computador), Luiz 19/12/2026. Desenho aprovado às 17h12; estas são as telas novas para conferir. -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste grátis · o sistema funcionando</title>
+<style>
+*{box-sizing:border-box;margin:0}body{background:#0c0d10;color:#edefea;font-family:'Geist',system-ui,sans-serif;padding:32px;display:flex;flex-direction:column;gap:28px}
+.grupo{display:flex;flex-direction:column;gap:14px}.grupo>h3{font:600 12px ui-monospace,monospace;letter-spacing:.18em;color:#c6f135}
+.fila{display:flex;gap:20px;overflow-x:auto;padding-bottom:10px}
+.tela{flex:none;width:640px;height:480px;background:#14161a;border:1px solid #262a30;border-radius:16px;position:relative;overflow:hidden}
+.miolo{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;gap:16px}
+.volta{position:absolute;left:20px;top:16px;color:#8d958c;font-size:14px}
+.rot{font:600 11px ui-monospace,monospace;letter-spacing:.18em;color:#8d958c}
+h1{font-size:30px;letter-spacing:-.02em;font-weight:650;line-height:1.15;max-width:520px}
+p{color:#b4bbb2;font-size:15px;line-height:1.45;max-width:480px}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:50px;padding:0 24px;border-radius:14px;background:#c6f135;color:#14161a;font-weight:650;font-size:16px}
+.bt.off{opacity:.4}.link{color:#b4bbb2;font-size:14px;text-decoration:underline;text-underline-offset:4px}.link b{color:#c6f135}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:520px}
+.porta{background:#1e2125;border:1px solid #2c3036;border-radius:18px;padding:18px;text-align:left;display:flex;flex-direction:column;gap:8px}
+.porta.pri{border:1.5px solid #c6f135}.porta b{font-size:17px}.porta span{color:#b4bbb2;font-size:13.5px;line-height:1.4}
+.ic{width:40px;height:40px;border-radius:50%;background:#c6f135}.ic.sec{background:#2c3036}
+.solta{width:440px;border:1.5px dashed #3a3f46;border-radius:18px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.solta b{font-size:16px}.solta span{color:#8d958c;font-size:13px}
+.lista{width:440px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.item{display:flex;gap:10px;align-items:center;background:#1e2125;border:1px solid #2c3036;border-radius:12px;padding:11px 14px;font-size:14.5px}
+.item i{width:18px;height:18px;border-radius:50%;background:#c6f135;flex:none}.item i.vai{background:none;border:2px solid #c6f135;border-right-color:transparent}
+.item i.nao{background:#2c3036}.item small{color:#8d958c;margin-left:auto}
+.barra{width:440px;height:6px;border-radius:9px;background:#2c3036}.barra i{display:block;height:100%;width:55%;border-radius:9px;background:#c6f135}
+.campo{width:440px;text-align:left;display:flex;flex-direction:column;gap:6px}.campo label{font-size:13px;color:#b4bbb2}
+.campo div{height:46px;border:1px solid #3a3f46;border-radius:12px;background:#16181b}
+.nota{max-width:900px;color:#8d958c;font-size:13.5px;line-height:1.5}
+
+.tela.larga{width:900px;height:620px}
+.topo{position:absolute;left:0;right:0;top:0;height:46px;border-bottom:1px solid #262a30;display:flex;align-items:center;gap:12px;padding:0 18px;font-size:13.5px;color:#b4bbb2}
+.selo{font:600 10.5px ui-monospace,monospace;letter-spacing:.16em;padding:4px 8px;border-radius:7px;background:#2a3313;color:#c6f135}
+.selo.cinza{background:#262a30;color:#8d958c}
+.grade{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:600px}
+.mini{height:74px;border-radius:9px;background:#1e2125;border:1.5px solid #c6f135;position:relative;font-size:10.5px;color:#b4bbb2;display:flex;align-items:flex-end;padding:6px}
+.mini.fora{border:1px dashed #3a3f46;color:#6c736b}
+.mini.fora:after{content:"CHEGA COM O PLANO";position:absolute;top:6px;left:6px;font:600 7.5px ui-monospace,monospace;letter-spacing:.1em;color:#8d958c}
+.alterna{display:inline-flex;border:1px solid #3a3f46;border-radius:11px;overflow:hidden;font-size:13.5px}.alterna span{padding:8px 14px;color:#b4bbb2}.alterna span.on{background:#2a3313;color:#c6f135}
+.aviso{width:600px;background:#1e2125;border:1px solid #2c3036;border-radius:12px;padding:11px 14px;font-size:13.5px;color:#b4bbb2;text-align:left}
+.lado{position:absolute;top:46px;bottom:0;display:flex}
+.app{position:absolute;left:0;top:46px;bottom:0;right:270px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.app .faixa{background:#2a2410;color:#e9c46a;border-radius:9px;padding:8px 12px;font-size:12.5px}
+.app .lin{height:42px;border-radius:9px;background:#1e2125;display:flex;align-items:center;padding:0 12px;font-size:13.5px;gap:10px}
+.app .lin i{width:22px;height:22px;border-radius:50%;background:#3a3f46}
+.qr{position:absolute;right:0;top:46px;bottom:0;width:270px;border-left:1px solid #262a30;padding:20px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.qr .codigo{width:150px;height:150px;border-radius:12px;background:#fff;padding:12px}
+.qr .codigo div{width:100%;height:100%;background:repeating-conic-gradient(#111 0 25%,#fff 0 50%) 0 0/18px 18px}
+.qr p{font-size:12.5px}
+.fone{flex:none;width:300px;height:600px;border-radius:38px;border:8px solid #22252a;background:#14161a;position:relative;overflow:hidden;padding:44px 14px 14px;display:flex;flex-direction:column;gap:9px}
+.fone .faixa{background:#2a2410;color:#e9c46a;border-radius:9px;padding:7px 10px;font-size:11.5px}
+.fone .lin{height:46px;border-radius:10px;background:#1e2125;display:flex;align-items:center;padding:0 12px;font-size:13.5px;gap:10px}
+.fone .lin i{width:24px;height:24px;border-radius:50%;background:#3a3f46}
+.fone h2{font-size:20px}
+</style></head><body>
+<p class="nota">O teste grátis novo, só para quem pediu o teste pela página de vendas. A pessoa conta a ideia, escolhe o jeito, dá o nome e confere o protótipo como hoje. No lugar de "Ligar as contas", vem "Ver o seu sistema funcionando". Nada sai do computador dela. A cortesia liberada pelo Luiz continua igual.</p>
+
+<div class="grupo"><h3>1 · NO LUGAR DE "LIGAR AS CONTAS" (SÓ NO TESTE GRÁTIS)</h3><div class="fila">
+ <div class="tela larga"><span class="volta">← Voltar ao protótipo</span><div class="miolo"><span class="rot">TESTE GRÁTIS · 4 DIAS RESTANTES</span>
+  <h1>Veja o seu sistema funcionando</h1>
+  <p>No teste, o seu sistema tem 10 telas de celular e 5 de computador, as do dia a dia, no mesmo capricho do plano. Todas funcionam de verdade, aqui no seu computador.</p><div style="display:flex;flex-direction:column;gap:6px;align-items:center"><span class="rot">CELULAR · 10</span><div class="grade"><div class="mini">Entrar</div><div class="mini">Início</div><div class="mini">Agenda do dia</div><div class="mini">Marcar horário</div><div class="mini">Cancelar</div><div class="mini">Clientes</div><div class="mini">Novo cliente</div><div class="mini">Serviços</div><div class="mini">Lembretes</div><div class="mini">Meu perfil</div></div><span class="rot" style="margin-top:6px">COMPUTADOR · 5</span><div class="grade"><div class="mini" style="border-color:#6aa7ff">Painel do dia</div><div class="mini" style="border-color:#6aa7ff">Agenda da semana</div><div class="mini" style="border-color:#6aa7ff">Clientes</div><div class="mini" style="border-color:#6aa7ff">Serviços e preços</div><div class="mini" style="border-color:#6aa7ff">Equipe</div></div></div><span style="font-size:12.5px;color:#8d958c">Com o plano: Caixa, Relatórios e o que mais a sua ideia pedir.</span>
+  <span class="bt">Fazer funcionar agora →</span>
+  <span style="font-size:12.5px;color:#8d958c">Leva uns 5 minutos. Nada vai para a internet.</span></div></div>
+</div></div>
+
+<div class="grupo"><h3>2 · PREPARANDO</h3><div class="fila">
+ <div class="tela"><div class="miolo"><span class="rot">TESTE GRÁTIS</span><h1>Fazendo o seu sistema funcionar</h1><p>Pode continuar navegando no protótipo enquanto isso. Avisamos quando abrir.</p><div class="barra"><i></i></div>
+  <div class="lista"><div class="item"><i></i>Entrar e Início</div><div class="item"><i></i>Agenda do dia e Marcar horário</div><div class="item"><i class="vai"></i>Clientes e Novo cliente</div><div class="item"><i class="nao"></i>Serviços e Cancelar</div></div></div></div>
+</div></div>
+
+<div class="grupo"><h3>3 · O SISTEMA FUNCIONANDO, COM O QR CODE PARA O CELULAR</h3><div class="fila">
+ <div class="tela larga"><div class="topo"><span class="selo">TESTE GRÁTIS</span>Agenda do Zé · funcionando no seu computador<span style="margin-left:auto" class="link">Pedir mudança</span><span class="link"><b>Ficar com o Atlas</b></span></div>
+  <div class="app"><div class="faixa">O que você digitar aqui é só para experimentar. Fica neste computador e não vai para o sistema de verdade.</div>
+   <h2 style="font-size:20px">Agenda de hoje</h2>
+   <div class="lin"><i></i>09:00 · Carlos · Corte</div><div class="lin"><i></i>10:30 · Marina · Barba</div><div class="lin"><i></i>14:00 · Pedro · Corte e barba</div>
+   <span class="bt" style="align-self:flex-start;height:42px">+ Marcar horário</span></div>
+  <div class="qr"><span class="rot">NO SEU CELULAR</span><div class="codigo"><div></div></div><b style="font-size:15px">Aponte a câmera do celular</b><p>O celular precisa estar no mesmo Wi-Fi deste computador. Funciona enquanto o Atlas estiver aberto aqui.</p><span class="link">O celular não abriu?</span></div></div>
+ <div class="fone"><div class="faixa">Teste grátis · só para experimentar</div><h2>Agenda de hoje</h2><div class="lin"><i></i>09:00 · Carlos</div><div class="lin"><i></i>10:30 · Marina</div><div class="lin"><i></i>14:00 · Pedro</div><span class="bt" style="height:46px">+ Marcar horário</span></div>
+</div></div>
+
+<div class="grupo"><h3>4 · DEPOIS DE ASSINAR (A OBRA ABRE EM "LIGAR AS CONTAS")</h3><div class="fila">
+ <div class="tela larga"><div class="miolo"><span class="rot">AGORA É SEU</span><h1>Vamos aproveitar o que você já construiu</h1>
+  <div class="lista" style="width:520px"><div class="item"><i></i>A sua ideia, o visual e o nome<small>guardados</small></div><div class="item"><i></i>As 15 telas que já funcionavam<small>aproveitadas</small></div><div class="item"><i class="nao"></i>As telas que faltam para o sistema completo<small>o Atlas faz</small></div></div>
+  <p>Agora o sistema fica completo, com os dados de verdade e no ar. O que você digitou no teste era só de experimentar e não vem junto.</p>
+  <span class="bt">Ligar as contas →</span><span class="link">Pedir mais telas antes</span></div></div>
+</div></div>
+</body></html>
