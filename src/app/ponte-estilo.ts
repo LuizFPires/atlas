@@ -71,7 +71,7 @@ export type EstiloDoJeito = Omit<EstiloProposto, 'id' | 'tela'>
 /** Uma tela escolhida, para o protótipo seguir: nome fixo (celular-1 a 5, computador-1 a 3) e o HTML do molde. */
 export interface TelaGuardada { nome: string; html: string }
 
-export interface PedidoJeitoNovo { print: string | null; extra: string; feitos: { base: number; nome: string; c: string }[] }
+export interface PedidoJeitoNovo { print: string | null; extra: string; feitos: { base: number; nome: string; c: string }[]; /** PLAN M153 item 1: "Quero este, com um ajuste" (base = o jeito de 1 a 10). */ ajuste?: { base: number; texto: string } }
 export interface JeitoNovo { base: number; nome: string; de: string; a: string; b: string; c: string; /** Luiz, 19/12/2026: as telas desenhadas do zero. */ desenho?: { css: string; celular: string[]; computador: string[] } }
 
 export type OrigemDoDesignSystem =
