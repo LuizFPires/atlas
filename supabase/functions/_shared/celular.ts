@@ -104,7 +104,7 @@ const AGENTE_RE = /^a\d{4}$/
 const OBRA_RE = /^[\w.-]{1,64}$/
 const ID_RE = /^[0-9a-f]{32}$/
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/
-const MODOS_VISUAL = ['prints', 'marca', 'sugere']
+const MODOS_VISUAL = ['prints', 'marca', 'sugere', 'computador'] // 'computador': o visual se escolhe entre os 10 jeitos (18/12/2026)
 
 const invalido = (msg = 'Pedido inválido.') => new ErroRegra('pedido_invalido', msg, 400)
 const indisponivel = () => new ErroRegra('celular_indisponivel', 'O Atlas no celular ainda não está disponível. Tente mais tarde.', 503)
