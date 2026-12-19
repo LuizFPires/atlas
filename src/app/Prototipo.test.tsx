@@ -1030,3 +1030,34 @@ test('aba Protótipo: com pedidos na fila, mostra o Atlas mexendo nas telas, com
   expect(s).toHaveTextContent('2 pedidos na fila')
   expect(within(s).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50')
 })
+
+// Luiz, 18/12/2026 (canvas EsperaPerguntas): depois das contas, enquanto desenha, as perguntas das regras do negócio.
+test('enquanto desenha: com as contas ligadas, entram as perguntas das regras (2 de 2)', async () => {
+  const PERG = { perguntas: [{ id: 'r1', pergunta: 'Quem pode aprovar uma compra?', opcoes: ['Só o dono', 'O dono e o gerente'] }], respostas: {} }
+  const p: PontePrototipo = {
+    ...prototipoIndisponivel,
+    async estado() { return { versoes: [], atual: 0 } },
+    async progresso() { return { fase: 'pintando', mapa: [{ id: 'a', nome: 'A' }], telas: [] } },
+    async perguntasDasRegras() { return PERG },
+    async responderRegra() { return PERG },
+  }
+  const ligada = { ligado: true, usuario: 'ze' }
+  const situacao = async () => ({ github: ligada, supabase: ligada, hosp: ligada })
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={{ nome: 'Compras', pasta: 'compras-regras' }} estilo={ESTILOS_EXEMPLO[0]} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} contasNoDesenho={{ situacao, onLigar: () => {} }} /></TemaProvider>)
+  const card = await screen.findByRole('region', { name: 'Quem pode aprovar uma compra?' }, { timeout: 4000 })
+  expect(card).toHaveTextContent('ENQUANTO O ATLAS DESENHA · 2 DE 2 · PERGUNTA 1 DE 1')
+})
+
+test('enquanto desenha: com o convite das contas aberto, as perguntas esperam', async () => {
+  const p: PontePrototipo = {
+    ...prototipoIndisponivel,
+    async estado() { return { versoes: [], atual: 0 } },
+    async progresso() { return { fase: 'pintando', mapa: [{ id: 'a', nome: 'A' }], telas: [] } },
+    async perguntasDasRegras() { return { perguntas: [{ id: 'r1', pergunta: 'Quem pode aprovar uma compra?', opcoes: ['a', 'b'] }], respostas: {} } },
+    async responderRegra() { throw new Error('x') },
+  }
+  const nada = { ligado: false, usuario: null }
+  render(<TemaProvider><Prototipo vistaInicial="navegar" obra={{ nome: 'Compras', pasta: 'compras-regras-2' }} estilo={ESTILOS_EXEMPLO[0]} prototipo={p} onVoltar={() => {}} onConcluir={() => {}} contasNoDesenho={{ situacao: async () => ({ github: nada, supabase: nada, hosp: nada }), onLigar: () => {} }} /></TemaProvider>)
+  await screen.findByRole('region', { name: /Vamos ligando as contas/ }, { timeout: 4000 })
+  expect(screen.queryByRole('region', { name: 'Quem pode aprovar uma compra?' })).toBeNull()
+})

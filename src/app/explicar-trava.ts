@@ -147,6 +147,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'muitos-links': { houve: 'A pasta tem atalhos demais.', fazer: 'Copie os arquivos de verdade para uma pasta e mande essa pasta.' },
   'muitas-entradas': { houve: 'A pasta tem arquivos demais para trazer de uma vez.', fazer: 'Mande só a parte que importa (por exemplo, a pasta do projeto, sem backups).' },
   'precisa-adaptar': { houve: 'Esse sistema precisa ser adaptado antes de ser vendido para outras empresas.', fazer: 'Confirme a adaptação na tela de lançamento.' },
+  'perguntas-invalidas': { houve: 'O Claude não conseguiu montar as perguntas das regras desta vez.', fazer: 'Pode seguir sem elas: quando a construção precisar saber uma regra, ela pergunta. Ou toque em “Tentar de novo”.' },
+  'pergunta-inexistente': { houve: 'Esta pergunta não existe mais (as perguntas foram refeitas).', fazer: 'Feche e abra a obra de novo para ver as perguntas atuais.' },
   'missoes-invalidas': { houve: 'O Claude não conseguiu montar as missões de teste com as telas que existem agora.', fazer: 'Toque em “Testar com missões” de novo. Se repetir, use o sistema livre e marque os pontos que quiser mudar.' },
   'sem-telas': { houve: 'Ainda não há telas desenhadas para testar.', fazer: 'Espere as primeiras telas aparecerem no protótipo e tente de novo.' },
   'sem-telas-trazidas': { houve: 'O .zip chegou, mas não tem nenhuma tela (arquivos .html na pasta telas).', fazer: 'Peça para a outra IA mandar de novo o prototipo-atlas.zip com a pasta telas/ e uma tela por arquivo .html. Depois traga o novo .zip numa obra nova.' },

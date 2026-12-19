@@ -64,3 +64,22 @@ test('faixa no topo da tela das contas: as telas continuam, quantas já estão p
   await userEvent.click(screen.getByRole('button', { name: 'Voltar às telas →' }))
   expect(onVoltar).toHaveBeenCalled()
 })
+
+// Luiz, 18/12/2026 (canvas EsperaPerguntas, "2 de 2"): as perguntas das regras vêm depois das contas. O convite avisa quando
+// as contas deixaram de pedir atenção (todas ligadas, "Prefere depois?" ou não deu para conferir).
+test('avisa quando as contas já não pedem atenção, para as perguntas das regras entrarem', async () => {
+  const aoResolver = vi.fn()
+  render(<TemaProvider><ContasNoDesenho pasta="a" situacao={async () => nada} onLigar={() => {}} aoResolver={aoResolver} /></TemaProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: 'Ligo depois de aprovar as telas' }))
+  expect(aoResolver).toHaveBeenLastCalledWith(true)
+  const tudoOk = vi.fn()
+  render(<TemaProvider><ContasNoDesenho pasta="b" situacao={async () => tudo} onLigar={() => {}} aoResolver={tudoOk} /></TemaProvider>)
+  await vi.waitFor(() => expect(tudoOk).toHaveBeenLastCalledWith(true))
+  const falha = vi.fn()
+  render(<TemaProvider><ContasNoDesenho pasta="c" situacao={async () => { throw new Error('indisponivel') }} onLigar={() => {}} aoResolver={falha} /></TemaProvider>)
+  await vi.waitFor(() => expect(falha).toHaveBeenLastCalledWith(true))
+  const falta = vi.fn()
+  render(<TemaProvider><ContasNoDesenho pasta="d" situacao={async () => soGithub} onLigar={() => {}} aoResolver={falta} /></TemaProvider>)
+  await new Promise((r) => setTimeout(r, 30))
+  expect(falta).not.toHaveBeenCalledWith(true)
+})

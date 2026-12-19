@@ -64,6 +64,9 @@ export interface PedidoNaFila { id: string; tela: string | null; texto: string; 
 /** A fila da obra e quanto um pedido costuma levar (para a barrinha de progresso). */
 export interface FilaDePedidos { pedidos: PedidoNaFila[]; estimadoMs: number }
 
+export interface PerguntaDaRegra { id: string; pergunta: string; opcoes: string[] }
+export interface PerguntasDasRegras { perguntas: PerguntaDaRegra[]; respostas: Record<string, string> }
+
 export interface PontePrototipo {
   /** O que já existe para a obra (vazio se ainda não foi desenhado). */
   estado(pasta: string): Promise<EstadoProto>
@@ -102,6 +105,10 @@ export interface PontePrototipo {
   sugerirMarcacao?(pasta: string, telaId: string, x: number, y: number): Promise<SugestaoMarcacao>
   /** Missões de teste da versão atual (3 a 5, por papel). */
   missoes?(pasta: string): Promise<Missao[]>
+  /** Perguntas das regras, enquanto desenha (Luiz, 18/12/2026): até 4, de múltipla escolha, e as respostas já dadas (por id). */
+  perguntasDasRegras?(pasta: string): Promise<PerguntasDasRegras>
+  /** Responde (ou, com texto vazio, pula) uma pergunta das regras. As respostas vão para prototipo/respostas-das-regras.md. */
+  responderRegra?(pasta: string, id: string, resposta: string): Promise<PerguntasDasRegras>
   /** "Quero esta": troca só aquela tela numa versão NOVA. */
   escolherVersao?(pasta: string, telaId: string, html: string, titulo: string, tipo?: 'edicao'): Promise<EstadoProto>
   /** Link provisório (7 dias) para abrir o protótipo navegável no celular. `documento` = montarNavegavel(...). */
@@ -316,10 +323,17 @@ export interface PrototipoFixture extends PontePrototipo {
 /** Mock do modo fixture: devolve telas de exemplo no estilo e guarda as versões só na memória. Cor/palavras do pedido mudam a tela de verdade. */
 let RICAS: TelaDesenhada[] | null = null // VIDEO-LOCAL
 if (typeof fetch !== 'undefined') void fetch('/video-telas.json').then((r) => r.json()).then((j) => { RICAS = j }).catch(() => {}) // VIDEO-LOCAL
+const PERGUNTAS_FIXTURE: PerguntaDaRegra[] = [
+  { id: 'r1', pergunta: 'Quem pode aprovar uma compra?', opcoes: ['Só o dono', 'O dono e o gerente', 'Qualquer um da equipe'] },
+  { id: 'r2', pergunta: 'Até que valor dá para comprar sem aprovação?', opcoes: ['Nenhum', 'R$ 500', 'R$ 2.000'] },
+  { id: 'r3', pergunta: 'Quem é avisado quando uma compra é recusada?', opcoes: ['Quem pediu', 'Quem pediu e o dono'] },
+]
+
 export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): PrototipoFixture {
   let parcial: TelaDesenhada[] | null = null // VIDEO-LOCAL
   const mapas = new Map<string, { id: string; nome: string }[]>()
   const obras = new Map<string, { nome: string; estilo: EstiloProposto; avisos: string[]; destaque?: string; estado: EstadoProto }>()
+  const regrasDaFixture = new Map<string, PerguntasDasRegras>()
   const linksGerados: string[] = []
   // Fila de pedidos do mock (só na memória): um de cada vez, como o Atlas de verdade.
   const filas = new Map<string, (PedidoNaFila & { completo: string })[]>()
@@ -423,6 +437,20 @@ export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Pr
       if (y < 120) return { tipo: 'ajustar', alvo: 'Título da tela', sugestoes: ['Trocar o título por um mais curto.', 'Colocar o nome da empresa no topo.'] }
       if (y < 500) return { tipo: 'desenhar', alvo: 'Item da lista', sugestoes: ['Ao tocar no item, abrir o detalhe com tudo dele.', 'Ao tocar no item, abrir um resumo curto com dois botões.', 'Ao tocar no item, mostrar a linha do tempo dele.'] }
       return { tipo: 'criar', alvo: '', sugestoes: ['Colocar aqui um botão "Repetir o último".', 'Colocar aqui uma busca por nome.', 'Colocar aqui um aviso com o resumo do dia.'] }
+    },
+    async perguntasDasRegras(pasta) {
+      const r = regrasDaFixture.get(pasta) ?? { perguntas: PERGUNTAS_FIXTURE, respostas: {} }
+      regrasDaFixture.set(pasta, r)
+      return { perguntas: r.perguntas, respostas: { ...r.respostas } }
+    },
+    async responderRegra(pasta, id, resposta) {
+      const r = regrasDaFixture.get(pasta) ?? { perguntas: PERGUNTAS_FIXTURE, respostas: {} }
+      if (!r.perguntas.some((q) => q.id === id)) throw new Error('pergunta-inexistente')
+      const t = resposta.replace(/\s+/g, ' ').trim().slice(0, 600)
+      if (t) r.respostas[id] = t
+      else delete r.respostas[id]
+      regrasDaFixture.set(pasta, r)
+      return { perguntas: r.perguntas, respostas: { ...r.respostas } }
     },
     async missoes(pasta) {
       const o = obras.get(pasta)

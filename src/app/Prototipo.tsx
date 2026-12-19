@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ContasNoDesenho } from './ContasNoDesenho'
+import { PerguntasNoDesenho } from './PerguntasNoDesenho'
 import type { SituacaoContas } from './ponte-ligar-contas'
 import { andamentoDaFila } from './fila-pedidos'
 import '../ui/progresso.css'
@@ -206,6 +207,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   // P4/P5: a tela marcada no quadro (vira "TELA N" no pedido) e o Play em tela cheia (a partir de qual tela).
   const [marcada, setMarcada] = useState<string | null>(null)
   const [playEm, setPlayEm] = useState<string | null>(null)
+  const [contasResolvidas, setContasResolvidas] = useState(false) // as perguntas das regras entram depois das contas (canvas EsperaPerguntas)
   const [realce, setRealce] = useState(false)
   // M35: Voltar e caminho acima da prévia. O nonce é sorteado uma vez por tela aberta; o caminho recomeça ao trocar de tela ou aparelho.
   const [nonce] = useState(() => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''))
@@ -739,7 +741,11 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
               <Botao onClick={() => setPlayEm(prontasEmOrdem[0].id)}><Icone nome="play" tamanho={16} /> Navegar agora</Botao>
             </div>
           )}
-          {contasNoDesenho && <ContasNoDesenho pasta={obra.pasta} situacao={contasNoDesenho.situacao} onLigar={contasNoDesenho.onLigar} />}
+          {contasNoDesenho && <ContasNoDesenho pasta={obra.pasta} situacao={contasNoDesenho.situacao} onLigar={contasNoDesenho.onLigar} aoResolver={setContasResolvidas} />}
+          {/* Luiz, 18/12/2026 (canvas EsperaPerguntas): depois das contas, as perguntas das regras do negócio. */}
+          {prototipo.perguntasDasRegras && prototipo.responderRegra && (!contasNoDesenho || contasResolvidas) && (
+            <PerguntasNoDesenho pasta={obra.pasta} carregar={(x) => prototipo.perguntasDasRegras!(x)} responder={(x, id, r) => prototipo.responderRegra!(x, id, r)} passo={contasNoDesenho ? '2 DE 2' : undefined} />
+          )}
           {aoVivoDosDois && (
             <div className="at-proto__abas-vivo" role="tablist" aria-label="Telas por aparelho">
               {(['celular', 'computador'] as const).map((a) => (

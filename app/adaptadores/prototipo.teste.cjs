@@ -1490,3 +1490,45 @@ describe('peças prontas da obra', () => {
     assert.equal(pedidos.filter((x) => x.includes('CAIXA DE PEÇAS')).length, 0)
   })
 })
+
+// Luiz, 18/12/2026 (canvas EsperaPerguntas, aprovado): enquanto o Atlas desenha, as perguntas das regras do negócio. O Claude
+// (só leitor) tira do relato até 4 perguntas de múltipla escolha; as respostas viram prototipo/respostas-das-regras.md, que a
+// construção lê. Sem a trava da obra: roda enquanto as telas são desenhadas.
+describe('perguntas das regras', () => {
+  test('perguntasDasRegras: valida (até 4, 2 a 4 opções, sem tags), guarda e não chama o Claude de novo', async () => {
+    const { p, responder, chamadas, raiz } = montar()
+    fs.mkdirSync(path.join(raiz, 'obra', 'prototipo'), { recursive: true })
+    fs.writeFileSync(path.join(raiz, 'obra', 'prototipo', 'relato.md'), 'Compras com aprovação do dono.')
+    responder({ perguntas: [
+      { pergunta: 'Quem pode aprovar uma compra?', opcoes: ['Só o dono', 'O dono e o gerente', 'Qualquer um da equipe'] },
+      { pergunta: 'Só uma opção', opcoes: ['a'] },
+      { pergunta: 'Até que valor <b>sem aprovar</b>?', opcoes: ['Nenhum', 'R$ 500', 'R$ 1.000', 'R$ 5.000', 'Sem limite'] },
+      { pergunta: '', opcoes: ['a', 'b'] },
+      { pergunta: 'P3?', opcoes: ['a', 'b'] }, { pergunta: 'P4?', opcoes: ['a', 'b'] }, { pergunta: 'P5?', opcoes: ['a', 'b'] },
+    ] })
+    const r = await p.perguntasDasRegras('obra')
+    assert.equal(r.perguntas.length, 4)
+    assert.deepEqual(r.perguntas[0], { id: 'r1', pergunta: 'Quem pode aprovar uma compra?', opcoes: ['Só o dono', 'O dono e o gerente', 'Qualquer um da equipe'] })
+    assert.equal(r.perguntas[1].pergunta, 'Até que valor sem aprovar?')
+    assert.equal(r.perguntas[1].opcoes.length, 4)
+    assert.deepEqual(r.respostas, {})
+    assert.match(chamadas.at(-1).o.entrada, /prototipo\/relato\.md/)
+    const n = chamadas.length
+    assert.deepEqual(await p.perguntasDasRegras('obra'), r)
+    assert.equal(chamadas.length, n)
+  })
+  test('responderRegra: guarda, grava o .md que a construção lê e pular apaga; pergunta que não existe é recusada', async () => {
+    const { p, responder, raiz } = montar()
+    responder({ perguntas: [{ pergunta: 'Quem pode aprovar uma compra?', opcoes: ['Só o dono', 'O dono e o gerente'] }, { pergunta: 'Avisar por onde?', opcoes: ['E-mail', 'WhatsApp'] }] })
+    await p.perguntasDasRegras('obra')
+    const r = await p.responderRegra('obra', 'r1', '  O dono e o gerente  ')
+    assert.deepEqual(r.respostas, { r1: 'O dono e o gerente' })
+    const md = fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'respostas-das-regras.md'), 'utf8')
+    assert.match(md, /Quem pode aprovar uma compra\?\nResposta do cliente: O dono e o gerente/)
+    assert.doesNotMatch(md, /Avisar por onde/)
+    assert.deepEqual((await p.responderRegra('obra', 'r1', '')).respostas, {})
+    assert.ok(!fs.existsSync(path.join(raiz, 'obra', 'prototipo', 'respostas-das-regras.md')))
+    await assert.rejects(p.responderRegra('obra', 'r9', 'x'), /pergunta-inexistente/)
+    assert.equal((await p.responderRegra('obra', 'r2', 'x'.repeat(900))).respostas.r2.length, 600)
+  })
+})

@@ -19,3 +19,8 @@
 .at-cnd-faixa span { color: var(--mute); }
 .at-cnd-faixa__voltar { margin-left: auto; background: none; border: 1px solid var(--lime); color: var(--text); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
 .at-cnd-trilha { display: flex; flex-direction: column; min-height: 100%; }
+/* Perguntas das regras enquanto o Atlas desenha (Luiz, 18/12/2026; canvas EsperaPerguntas). */
+.at-prd h3 { font-size: 22px; }
+.at-prd__opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.at-prd__acoes { display: flex; justify-content: flex-end; gap: 10px; }
+.at-prd .at-prd__nota { font-size: 13px; }
