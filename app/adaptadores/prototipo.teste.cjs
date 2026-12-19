@@ -1544,3 +1544,40 @@ test('ajustar: telas devolvidas iguais às de agora não viram versão nova (sem
   await assert.rejects(p.ajustar('obra', 'Mova o e-mail para cima'), /sem-mudanca/)
   assert.equal((await p.estado('obra')).versoes.length, 1)
 })
+
+test('teste grátis (Luiz, 19/12/2026): o protótipo desenha sempre 10 telas de celular e 5 de computador; o resto fica guardado para o plano', async () => {
+  const telas = { telas: [
+    ...Array.from({ length: 14 }, (_, i) => ({ id: `cel-${i}`, nome: `Cel ${i}`, aparelho: 'celular' })),
+    ...Array.from({ length: 8 }, (_, i) => ({ id: `pc-${i}`, nome: `Pc ${i}`, aparelho: 'computador' })),
+  ] }
+  const raiz = tmp()
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  const pedidos = []
+  const executar = async (args, o) => { pedidos.push(args.join(' ') + JSON.stringify(o ?? {})); return { codigo: 0, saida: JSON.stringify({ result: JSON.stringify(telas) }), erro: '' } }
+  const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+  const p = criarPrototipo({ raiz, disparo, plano: () => 'max', testeGratis: () => true })
+  const mapa = await p.mapear('obra', 'Barbearia', 'x')
+  assert.equal(mapa.filter((t) => t.aparelho === 'celular').length, 10)
+  assert.equal(mapa.filter((t) => t.aparelho === 'computador').length, 5)
+  assert.deepEqual(mapa.filter((t) => t.aparelho === 'celular').map((t) => t.id), Array.from({ length: 10 }, (_, i) => `cel-${i}`), 'as primeiras do mapa (o caminho principal)')
+  const salvo = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'mapa.json'), 'utf8'))
+  assert.equal(salvo.telas.length, 15)
+  const resto = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'prototipo', 'com-o-plano.json'), 'utf8'))
+  assert.deepEqual(resto.telas.map((t) => t.id), ['cel-10', 'cel-11', 'cel-12', 'cel-13', 'pc-5', 'pc-6', 'pc-7'])
+  assert.deepEqual(p.comOPlano('obra').map((t) => t.nome), ['Cel 10', 'Cel 11', 'Cel 12', 'Cel 13', 'Pc 5', 'Pc 6', 'Pc 7'])
+  assert.ok(pedidos.some((q) => q.includes('10 telas de celular e 5 de computador')), 'o pedido avisa o Claude do teste')
+})
+
+test('teste grátis: compra ou cortesia do gestor (testeGratis falso ou ausente) desenha o protótipo inteiro, como sempre', async () => {
+  const telas = { telas: Array.from({ length: 22 }, (_, i) => ({ id: `t${i}`, nome: `T${i}`, aparelho: i < 14 ? 'celular' : 'computador' })) }
+  for (const testeGratis of [undefined, () => false, () => { throw new Error('x') }]) {
+    const raiz = tmp()
+    fs.mkdirSync(path.join(raiz, 'obra'))
+    const executar = async () => ({ codigo: 0, saida: JSON.stringify({ result: JSON.stringify(telas) }), erro: '' })
+    const disparo = criarDisparo({ raiz, dadosApp: tmp(), claudeEstado: async () => ({ conectado: true }), executar, resolver: () => ({ cmd: 'x' }) })
+    const p = criarPrototipo({ raiz, disparo, plano: () => 'pro', ...(testeGratis ? { testeGratis } : {}) })
+    assert.equal((await p.mapear('obra', 'Barbearia', 'x')).length, 22)
+    assert.equal(fs.existsSync(path.join(raiz, 'obra', 'prototipo', 'com-o-plano.json')), false)
+    assert.deepEqual(p.comOPlano('obra'), [])
+  }
+})

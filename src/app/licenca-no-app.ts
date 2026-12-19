@@ -4,6 +4,7 @@
 import { createContext, useCallback, useEffect, useRef, useState } from 'react'
 import { cartaoDaLicenca, type CartaoLicenca, type ResumoLicenca } from './licenca-resumo'
 import { planoDoResumo, type PlanoAtlas } from './plano-atlas'
+import { ehTesteGratis } from './teste-gratis'
 
 export const INTERVALO_NORMAL_MS = 10 * 60_000
 export const INTERVALO_PAGAMENTO_MS = 10_000
@@ -27,6 +28,8 @@ export interface LicencaNoApp {
   plano: PlanoAtlas
   /** Luiz, 11/12/2026: o cliente ainda não disse a cidade. */
   faltaCidade: boolean
+  /** Teste grátis novo (19/12/2026): só o teste pedido no site. null = ainda sem resposta do servidor. */
+  testeGratis: boolean | null
 }
 
 export interface Encerrado { rotulo: string; titulo: string }
@@ -87,7 +90,7 @@ export function useLicencaNoApp(ler: () => Promise<ResumoLicenca | null>): Licen
   }, [esperando, conferir])
 
   const esperarPagamento = useCallback(() => { esperandoRef.current = true; setPagou(false); setEsperando(true) }, [])
-  return { cartao: cartaoDaLicenca(resumo), pagou, assinante: resumo?.tipo === 'paga' && !resumo.parada, esperarPagamento, conferir, encerrado, plano: planoDoResumo(resumo), faltaCidade: resumo?.falta_cidade === true }
+  return { cartao: cartaoDaLicenca(resumo), pagou, assinante: resumo?.tipo === 'paga' && !resumo.parada, esperarPagamento, conferir, encerrado, plano: planoDoResumo(resumo), faltaCidade: resumo?.falta_cidade === true, testeGratis: resumo ? ehTesteGratis(resumo) : null }
 }
 
 /** O que as telas com menu lateral precisam: o cartão e como abrir a compra. Ausente = sem contador. */

@@ -93,6 +93,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:ideia:conversar': { excecao: 'A conversa sobre a ideia acontece na tela de sugestões do computador (17/12/2026). No celular, o dono pede o que quiser em Pedir mudança, que já funciona pelo celular.' },
   'atlas:politica:analise': { excecao: '"Acha que é engano? Explique" vai para a equipe do Atlas com o texto do dono; fica no computador, onde o bloqueio aparece com o motivo.' },
   'atlas:politica:situacao': { mostra: 'mudança bloqueada aparece no cartão de mudança' },
+  'atlas:licenca:testeGratis': { interno: 'a tela avisa se este computador está no teste grátis do site (marca da licença)' },
   'atlas:consulta:ler': { interno: 'lê o que foi decidido numa etapa feita (ideia, visual, nome) para conferir' },
   'atlas:batismo:sugerir': { celular: ['aprovar_telas'] }, 'atlas:batismo:batizar': { celular: ['nome'] }, 'atlas:nomes:conferir': { sozinho: 'confere nomes livres ao sugerir' },
   // Revisão geral (Luiz, 07/12/2026): começar, consertar e "Agora não" também pelo celular; o resultado vai no momento da obra.

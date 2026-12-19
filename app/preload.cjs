@@ -224,6 +224,8 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     mapear: (pasta, obraNome, relato) => chamar('atlas:prototipo:mapear', String(pasta), String(obraNome), String(relato ?? '')),
     pintar: (pasta, obraNome, estilo) => chamar('atlas:prototipo:pintar', String(pasta), String(obraNome), JSON.parse(JSON.stringify(estilo ?? {}))),
   },
+  // Teste grátis novo (19/12/2026): só a marca (sim/não); a regra está em src/app/teste-gratis.ts.
+  testeGratis: (v) => chamar('atlas:licenca:testeGratis', v === true),
   consulta: {
     ler: (pasta, etapa) => chamar('atlas:consulta:ler', String(pasta), String(etapa)),
   },

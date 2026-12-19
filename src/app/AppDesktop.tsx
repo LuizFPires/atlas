@@ -444,6 +444,9 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     return lerResumo(ponte, url, url && ponte.servidor ? fetchPelaPonte(ponte.servidor, url) : undefined)
   }, [resumoLicenca, ponte])
   const licencaNoApp = useLicencaNoApp(lerLicenca)
+  // Teste grátis novo (19/12/2026): o processo principal desenha só 10 + 5 telas para quem está no teste do site. Sem resposta, não muda.
+  const testeGratis = licencaNoApp.testeGratis
+  useEffect(() => { if (testeGratis !== null) void ponte?.testeGratis?.(testeGratis).catch(() => {}) }, [testeGratis, ponte])
   // Luiz, 11/12/2026 21h49: quem ainda não disse a cidade é perguntado ao entrar ("Agora não" = pergunta na próxima vez que abrir).
   const [cidadeRespondida, setCidadeRespondida] = useState(false)
   const salvarCidade = useCallback(async (cidade: string, uf: string, pais: string) => {

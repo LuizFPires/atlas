@@ -248,7 +248,8 @@ const reduzirLogo = (dados) => {
   } catch { return null }
 }
 // Grupo B, parte 2 (Luiz, 18/12/2026): peças prontas ligadas — a caixa de peças da obra acelera os lotes depois do 1º.
-const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, pecas: true, plano: () => planoClaude, reduzirImagem: reduzirLogo, comentariosDoLink: (pasta) => linkCelular.comentarios(String(pasta)), aoTelasProntas: (pasta, n) => avisarNoCelular('telas', pasta, String(n)), arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
+const marcaTeste = require('./adaptadores/teste-gratis.cjs').criarMarcaTeste({ arquivo: require('node:path').join(app.getPath('userData'), 'teste-gratis.json') })
+const prototipo = criarPrototipo({ raiz: obras.raiz(), disparo, pecas: true, plano: () => planoClaude, testeGratis: () => marcaTeste.agora(), reduzirImagem: reduzirLogo, comentariosDoLink: (pasta) => linkCelular.comentarios(String(pasta)), aoTelasProntas: (pasta, n) => avisarNoCelular('telas', pasta, String(n)), arquivoRitmo: require('node:path').join(app.getPath('userData'), 'ritmo-prototipo.json') })
 // Protótipo que parou no meio (sem internet, computador desligado; pedido do Luiz, 23/11/2026): ao abrir o Atlas e a cada 2 min,
 // continua sozinho de onde parou (as telas prontas ficam salvas). Ainda sem internet: tenta de novo na próxima volta.
 const retomarPrototipos = () => { void prototipo.retomarPendentes().catch(() => {}) }
@@ -705,6 +706,8 @@ handle('atlas:prototipo:pintar', (pasta, nome, estilo) => prototipo.pintar(Strin
 // Batismo (F07b): 3 nomes (logo só de lista fechada) e marca/marca.md sem sobrescrever.
 handle('atlas:batismo:sugerir', (pasta, nome, pedido) => batismo.sugerir(String(pasta), String(nome), pedido))
 handle('atlas:batismo:batizar', (pasta, marca) => batismo.batizar(String(pasta), marca))
+// Teste grátis novo (19/12/2026): a tela diz, pela licença assinada do servidor, se este computador está no teste grátis do site.
+handle('atlas:licenca:testeGratis', (v) => { marcaTeste.definir(v === true) })
 handle('atlas:consulta:ler', (pasta, etapa) => consulta.ler(String(pasta), String(etapa)))
 
 // Nomes: conferir endereço livre (.app / .com.br) só por RDAP oficial, anti-SSRF (host fixo, IP público, sem redirect, timeout).
