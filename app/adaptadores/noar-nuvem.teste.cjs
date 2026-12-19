@@ -47,6 +47,10 @@ test('roda o motor do notebook com as chaves liberadas (só na memória), public
   assert.ok(!v.args.some((a) => a.includes(VERCEL)))
   assert.equal(publicados.at(-1).fase, 'noar')
   assert.equal(publicados.at(-1).endereco, 'https://agenda-da-ana.vercel.app')
+  // Luiz, 19/12/2026: o computador também acompanha (o colocar no ar vai para a nuvem por padrão): vai o estado com os ids dos passos.
+  assert.equal(publicados.at(-1).est.fase, 'noar')
+  assert.equal(publicados.at(-1).est.endereco, 'https://agenda-da-ana.vercel.app')
+  assert.ok(Array.isArray(publicados.at(-1).est.passos) && publicados.at(-1).est.passos.every((q) => typeof q.id === 'string'))
 })
 
 test('obra com robô ou com cobrança espera o computador (nada roda na nuvem)', async () => {

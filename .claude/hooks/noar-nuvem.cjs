@@ -10158,7 +10158,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const importantes = limpas.filter((l) => /error|erro|statement|hint|detail|failed|falhou/i.test(l));
 		return (importantes.length ? importantes : limpas.slice(-4)).join(" · ").slice(0, 600);
 	}
-	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null }) {
+	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5e3, nuvemNaoComecouMs = 9e5 }) {
 		const jobs = /* @__PURE__ */ new Map();
 		const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), ".atlas", "no-ar.json");
 		const lerRegistro = (pasta) => {
@@ -10652,6 +10652,8 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			inicioPasso: null
 		});
 		const publico = (e) => e && {
+			...e.nuvem ? { nuvem: true } : {},
+			...e.porQueNoComputador ? { porQueNoComputador: e.porQueNoComputador } : {},
 			...e.sozinho ? { sozinho: true } : {},
 			...e.conserto ? { conserto: e.conserto } : {},
 			fase: e.fase,
@@ -10671,6 +10673,58 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			duracoes: { ...e.duracoes || {} },
 			diario: (e.diario || []).map((l) => ({ ...l }))
 		};
+		/** O colocar no ar que está na nuvem: o computador só acompanha o andamento que ela conta (o mesmo do celular). */
+		async function acompanharNuvem(pasta, e) {
+			const inicio = agora().getTime();
+			for (;;) {
+				let a = null;
+				try {
+					a = await nuvem.andamento(pasta);
+				} catch {
+					a = null;
+				}
+				const est = a && a.est && typeof a.est === "object" ? a.est : null;
+				if (est && typeof est.fase === "string") {
+					e.fase = est.fase;
+					for (const q of Array.isArray(est.passos) ? est.passos : []) if (q && Object.prototype.hasOwnProperty.call(e.passos, q.id) && typeof q.estado === "string") e.passos[q.id] = q.estado;
+					e.achados = (Array.isArray(est.achados) ? est.achados : []).filter((x) => typeof x === "string").slice(0, 8);
+					e.endereco = typeof est.endereco === "string" && /^https:\/\/[\w.-]+(\/.*)?$/.test(est.endereco) ? est.endereco : null;
+					e.erro = est.erro && typeof est.erro.motivo === "string" ? {
+						passo: String(est.erro.passo || "vistoria"),
+						motivo: est.erro.motivo
+					} : null;
+					e.sub = null;
+					if (est.acesso && typeof est.acesso.email === "string") e.acesso = {
+						email: est.acesso.email,
+						novo: est.acesso.novo === true,
+						...est.acesso.senha ? { senha: true } : {}
+					};
+					if (e.fase === "noar" && e.endereco) gravarRegistro(pasta, {
+						...lerRegistro(pasta),
+						nome: e.nome,
+						endereco: e.endereco,
+						testado: true,
+						...e.acesso ? { acesso: e.acesso } : {}
+					});
+					if (e.fase !== "rodando") return;
+				} else if (a && a.fase === "erro") {
+					e.fase = "erro";
+					e.erro = {
+						passo: "vistoria",
+						motivo: "nuvem-parou"
+					};
+					return;
+				} else if (agora().getTime() - inicio > nuvemNaoComecouMs) {
+					e.fase = "erro";
+					e.erro = {
+						passo: "vistoria",
+						motivo: "nuvem-nao-comecou"
+					};
+					return;
+				}
+				await esperar(nuvemEsperaMs);
+			}
+		}
 		const ms = () => agora().getTime();
 		/** O que a etapa está fazendo agora. pct = contagem real (null: a tela anda pelo tempo de costume, em segundos). */
 		const sub = (e, texto, { pct = null, costume = null } = {}) => {
@@ -11576,7 +11630,33 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				if (atual && (atual.fase === "rodando" || atual.fase === "corrigindo")) throw new Error("ja-rodando");
 				const situacao = await nomeLivre(nome, pasta);
 				if (situacao === "ocupado" || situacao === "invalido") throw new Error("nome-ocupado");
+				let porQue = null;
+				if (nuvem && atual && atual.nuvem && atual.fase === "erro") porQue = "nuvem-recusou";
+				else if (nuvem) {
+					let pode = null;
+					try {
+						pode = await nuvem.pode(pasta);
+					} catch {
+						pode = null;
+					}
+					if (pode && pode.ok) try {
+						await nuvem.iniciar(pasta, nome);
+						const e = novoEstado(nome);
+						e.nuvem = true;
+						jobs.set(pasta, e);
+						autoTentou.delete(pasta);
+						if (aoComecar) try {
+							Promise.resolve(aoComecar(pasta, nome)).catch(() => {});
+						} catch {}
+						e.promessa = acompanharNuvem(pasta, e);
+						return publico(e);
+					} catch {
+						porQue = "nuvem-recusou";
+					}
+					else if (pode && typeof pode.motivo === "string") porQue = pode.motivo;
+				}
 				const e = novoEstado(nome);
+				if (porQue) e.porQueNoComputador = porQue;
 				jobs.set(pasta, e);
 				autoTentou.delete(pasta);
 				if (aoComecar) try {
@@ -13467,6 +13547,18 @@ var init_explicar_trava = __esmMin((() => {
 			houve: "Esse sistema precisa ser adaptado antes de ser vendido para outras empresas.",
 			fazer: "Confirme a adaptação na tela de lançamento."
 		},
+		"nuvem-desligada": {
+			houve: "A nuvem do seu GitHub não está ligada nesta obra.",
+			fazer: "O Atlas segue pelo computador. Para usar a nuvem, ligue em Conta."
+		},
+		"nuvem-parou": {
+			houve: "A nuvem do seu GitHub parou antes de colocar no ar.",
+			fazer: "Toque em Tentar de novo: desta vez o Atlas publica pelo computador."
+		},
+		"nuvem-nao-comecou": {
+			houve: "A nuvem do seu GitHub não começou a colocar no ar em 15 minutos.",
+			fazer: "Toque em Tentar de novo: desta vez o Atlas publica pelo computador."
+		},
 		"perguntas-invalidas": {
 			houve: "O Claude não conseguiu montar as perguntas das regras desta vez.",
 			fazer: "Pode seguir sem elas: quando a construção precisar saber uma regra, ela pergunta. Ou toque em “Tentar de novo”."
@@ -14488,6 +14580,28 @@ const VERSOES = {
 };
 const PUBLICAR_MS = 5e3;
 const BATER_MS = 6e4;
+/** O estado do colocar no ar, curto (o servidor guarda até 8 KB). */
+function estadoCurto(est) {
+	return {
+		fase: est.fase,
+		nome: est.nome || null,
+		endereco: est.endereco || null,
+		passos: (est.passos || []).map((q) => ({
+			id: q.id,
+			estado: q.estado
+		})),
+		achados: (est.achados || []).slice(0, 8).map((a) => String(a).slice(0, 300)),
+		erro: est.erro ? {
+			passo: est.erro.passo,
+			motivo: String(est.erro.motivo).slice(0, 60)
+		} : null,
+		...est.acesso && est.acesso.email ? { acesso: {
+			email: String(est.acesso.email).slice(0, 200),
+			novo: est.acesso.novo === true,
+			...est.acesso.senha ? { senha: true } : {}
+		} } : {}
+	};
+}
 /** Cofre só na memória desta máquina (some quando ela desliga). */
 function cofreDaMaquina(inicial) {
 	const m = new Map(Object.entries(inicial).filter(([, v]) => typeof v === "string" && v));
@@ -14595,7 +14709,10 @@ async function rodarNoArNaNuvem({ dir, tarefa, env, rodar, perguntar, publicar, 
 	let ultimaBatida = 0;
 	for (;;) {
 		const est = await noAr.estado(pasta);
-		const cel = noArParaCelular(est);
+		const cel = {
+			...noArParaCelular(est),
+			est: estadoCurto(est)
+		};
 		const k = JSON.stringify(cel);
 		if (k !== enviado) try {
 			await publicar(cel);

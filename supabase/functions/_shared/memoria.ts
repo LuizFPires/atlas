@@ -626,8 +626,8 @@ export function criarCanalCelularMemoria() {
       for (const p of prontos) { p.estado = 'entregue'; p.entregue_em = agora }
       return prontos.map(copia)
     },
-    async tomarPedido(l, id, mensagem) {
-      const p = pedidos.find((x) => x.id === id && x.licenca_id === l && x.estado === 'pendente')
+    async tomarPedido(l, id, mensagem, de = 'pendente') {
+      const p = pedidos.find((x) => x.id === id && x.licenca_id === l && x.estado === de)
       if (!p) return false
       p.estado = 'feito'; p.mensagem = mensagem
       return true

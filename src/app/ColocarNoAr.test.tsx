@@ -438,3 +438,16 @@ test('conserto sozinho: a tela diz que deu problema, que o Atlas já está conse
   expect(await screen.findByText(/A publicação deu problema\. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada\./)).toBeInTheDocument()
   expect(screen.getByText('DEU PROBLEMA · O ATLAS JÁ ESTÁ CONSERTANDO')).toBeInTheDocument()
 })
+
+// Luiz, 19/12/2026 04h24: "Vamos deixar por default o colocar no ar com o computador desligado. Não precisa ter o clique."
+test('na nuvem por padrão: diz que pode fechar o Atlas e desligar o computador; sem nuvem, diz em uma linha por que vai pelo computador', async () => {
+  const f = criarNoArFixture({ passoMs: 5 })
+  const comNuvem = (nuvem: Partial<EstadoNoAr>): PonteNoAr => ({ ...f, async estado(p) { return { ...(await f.estado(p)), fase: 'rodando', ...nuvem } } })
+  const { unmount } = montar(comNuvem({ nuvem: true }))
+  expect(await screen.findByText('COLOCANDO NO AR · NA NUVEM DO SEU GITHUB')).toBeInTheDocument()
+  expect(screen.getByText('Pode fechar o Atlas e até desligar o computador. A nuvem do seu GitHub termina sozinha e o aviso chega no celular.')).toBeInTheDocument()
+  unmount()
+  montar(comNuvem({ porQueNoComputador: 'nuvem-cobranca' }))
+  expect(await screen.findByText('COLOCANDO NO AR · O ATLAS FAZ SOZINHO')).toBeInTheDocument()
+  expect(screen.getByText('Esta vai pelo computador porque o sistema tem cobrança online. Deixe o Atlas aberto até terminar.')).toBeInTheDocument()
+})

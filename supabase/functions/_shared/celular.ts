@@ -13,7 +13,8 @@ export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'co
 export type TipoPedido = (typeof TIPOS_PEDIDO)[number]
 export const FASES = ['na_fila', 'perguntas', 'visual_no_computador', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro'] as const
 export type FaseProjeto = (typeof FASES)[number]
-export type EstadoPedido = 'pendente' | 'entregue' | 'feito' | 'erro'
+// 'nuvem' (Luiz, 19/12/2026): pedido que o computador deixou para a nuvem do GitHub fazer (o notebook nunca leva).
+export type EstadoPedido = 'pendente' | 'entregue' | 'feito' | 'erro' | 'nuvem'
 
 export interface Pedido {
   id: string
@@ -55,7 +56,7 @@ export interface CanalCelular {
   levarPedidos(licencaId: string, agora: Date, reentregaMs: number, limite: number): Promise<Pedido[]>
   responder(licencaId: string, id: string, estado: 'feito' | 'erro', mensagem: string): Promise<boolean>
   /** Luiz, 11/12/2026: a nuvem pega um pedido só se ainda ninguém pegou (pendente → feito, numa vez só). */
-  tomarPedido?(licencaId: string, id: string, mensagem: string): Promise<boolean>
+  tomarPedido?(licencaId: string, id: string, mensagem: string, de?: 'pendente' | 'nuvem'): Promise<boolean>
   pedidosRecentes(licencaId: string, limite: number): Promise<Pedido[]>
   salvarProjeto(licencaId: string, p: ProjetoCelular): Promise<void>
   salvarTeste(licencaId: string, t: TesteCelular): Promise<void>
@@ -550,8 +551,10 @@ export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string
     return { tipo: 'entrevistar' as const, pedido_id: pergunta.id, teste: Number(pergunta.dados.teste), agente: String(pergunta.dados.agente ?? ''), pergunta: String(pergunta.dados.pergunta ?? '') }
   }
   // Luiz, 11/12/2026 20h08: o "Colocar no ar" com o computador desligado. Vai o e-mail do dono (a conta dele no sistema publicado).
-  const pub = pendentes.filter((x) => x.tipo === 'publicar').sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
-  if (pub && (await canal.tomarPedido(lic, pub.id, 'A nuvem do seu GitHub está colocando no ar.'))) {
+  // Luiz, 19/12/2026 04h24: o colocar no ar vai para a nuvem por padrão, também com o computador ligado (pedido em estado 'nuvem').
+  const recentes = await canal.pedidosRecentes(lic, 30)
+  const pub = recentes.filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && (x.estado === 'pendente' || x.estado === 'nuvem')).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
+  if (pub && (await canal.tomarPedido(lic, pub.id, 'A nuvem do seu GitHub está colocando no ar.', pub.estado === 'nuvem' ? 'nuvem' : 'pendente'))) {
     return { tipo: 'publicar' as const, pedido_id: pub.id, acao: String(pub.dados.acao ?? 'colocar'), ...(typeof pub.dados.nome === 'string' ? { nome: pub.dados.nome } : {}), email_dono: emailDono ?? null }
   }
   const p = pendentes.filter((x) => x.tipo === 'testar').sort((a, b) => b.criado_em.getTime() - a.criado_em.getTime())[0]
@@ -582,8 +585,29 @@ export async function publicarMomento(d: Deps, canal: CanalCelular | undefined, 
   const dados = limparJson(a.momento) as Record<string, unknown>
   if (new TextEncoder().encode(JSON.stringify(dados)).length > MAX_MOMENTO_BYTES) throw invalido('O momento da obra ficou grande demais.')
   if (!(await d.store.tentarEvento(`celular-momento:${lic}`, 900, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
-  await canal.salvarMomento(lic, { obra_id: a.obra_id, dados, atualizado_em: d.agora() })
+  // Luiz, 19/12/2026: o colocar no ar da nuvem não some quando o computador publica o momento dele (que não sabe do andamento lá).
+  const antes = objeto((await canal.momentos(lic)).find((m) => m.obra_id === a.obra_id)?.dados)
+  const daNuvem = objeto(antes.noar).nuvem === true && dados.noar === undefined ? { noar: antes.noar } : {}
+  await canal.salvarMomento(lic, { obra_id: a.obra_id, dados: { ...dados, ...daNuvem }, atualizado_em: d.agora() })
   return { ok: true }
+}
+
+/** Luiz, 19/12/2026 04h24: "Vamos deixar por default o colocar no ar com o computador desligado." O computador deixa o pedido
+ *  para a nuvem (estado 'nuvem': o notebook nunca leva). Mesmas regras do pedido pelo celular. */
+export async function pedidoParaANuvem(d: Deps, canal: CanalCelular, lic: string, obraCelular: string, dados: Record<string, unknown>) {
+  const limpos = await validarDados(canal, lic, 'publicar', { acao: dados.acao, nome: dados.nome })
+  if (!(await d.store.tentarEvento(`celular-pedido:${lic}`, 60, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitos pedidos seguidos. Espere uns minutos.', 429)
+  // O andamento da vez anterior sai (o computador não confunde com o desta vez).
+  const antes = (await canal.momentos(lic)).find((m) => m.obra_id === obraCelular)
+  if (antes && objeto(antes.dados).noar !== undefined) { const resto = { ...objeto(antes.dados) }; delete resto.noar; await canal.salvarMomento(lic, { obra_id: obraCelular, dados: resto, atualizado_em: d.agora() }) }
+  await canal.criarPedido({ id: hex(16), licenca_id: lic, tipo: 'publicar', obra_id: obraCelular, dados: limpos, estado: 'nuvem', mensagem: '', criado_em: d.agora(), entregue_em: null })
+}
+
+/** O andamento do colocar no ar que a nuvem contou (para o computador mostrar). */
+export async function andamentoDaNuvem(canal: CanalCelular, lic: string, obraCelular: string) {
+  const m = objeto((await canal.momentos(lic)).find((x) => x.obra_id === obraCelular)?.dados)
+  const noar = objeto(m.noar)
+  return { noar: noar.nuvem === true ? noar : null }
 }
 
 export async function baixarReferencia(d: Deps, canal: CanalCelular | undefined, a: Auth & { id: unknown }) {
