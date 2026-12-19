@@ -3,6 +3,7 @@ import { Botao, Icone, Microfone, useVoz } from '../ui'
 import { haQuanto, type InventarioSistema, type PonteSistema, type RepoGithub } from './ponte-sistema'
 import './contas.css'
 import './trazer-sistema.css'
+import './trazer.css'
 
 interface Props {
   sistema: PonteSistema
@@ -12,10 +13,11 @@ interface Props {
   contas: (apenas: string[], seguir: () => void) => ReactNode
   onMelhorar: (obra: { pasta: string; nome: string }, texto: string) => void
   onVerCanteiro: () => void
+  /** Volta para "O que você já tem?". */
+  onVoltar?: () => void
 }
 
-type Fase = 'origem' | 'olhando' | 'contas' | 'pronto'
-const ETAPAS: { id: Fase; nome: string }[] = [{ id: 'origem', nome: 'DE ONDE VEM' }, { id: 'olhando', nome: 'O ATLAS OLHA' }, { id: 'contas', nome: 'AS CONTAS' }, { id: 'pronto', nome: 'PRONTO PARA MELHORAR' }]
+type Fase = 'origem' | 'repos' | 'olhando' | 'contas' | 'pronto'
 
 const recado = (e: unknown) => {
   switch (e instanceof Error ? e.message : '') {
@@ -31,7 +33,7 @@ const recado = (e: unknown) => {
  * "Já tenho um sistema" (Luiz, 29/11/2026, protótipo aprovado). Traz um sistema feito fora do Atlas sem mudar nada nele:
  * de onde vem (pasta ou GitHub) → o Atlas olha (só lê) → só as contas que o sistema usa → pronto para pedir a primeira melhoria.
  */
-export function TrazerSistema({ sistema, raiz, contas, onMelhorar, onVerCanteiro }: Props) {
+export function TrazerSistema({ sistema, raiz, contas, onMelhorar, onVerCanteiro, onVoltar }: Props) {
   const [fase, setFase] = useState<Fase>('origem')
   const [repos, setRepos] = useState<RepoGithub[] | null>(null)
   const [semRepos, setSemRepos] = useState(false)
@@ -68,136 +70,110 @@ export function TrazerSistema({ sistema, raiz, contas, onMelhorar, onVerCanteiro
     try { setInv(await sistema.adotar(obra.pasta, obra.nome)); setFase('pronto') } catch (e) { setErro(recado(e)) } finally { setOcupado(false) }
   }
 
-  const iFase = ETAPAS.findIndex((e) => e.id === fase)
   const filtrados = (repos ?? []).filter((r) => r.nome.toLowerCase().includes(busca.trim().toLowerCase()))
-  const rotuloRepo = escolhido ? escolhido.split('/')[1] : ''
+  const rot = (n: number) => <span className="at-trazer__rotulo">{`JÁ TENHO UM SISTEMA · ${n} DE 4`}</span>
+  const voltar = (para: Fase | null) => <button type="button" className="at-trazer__voltar" onClick={() => { setErro(''); if (para) setFase(para); else onVoltar?.() }}>← Voltar</button>
+  const falha = erro && <p className="at-nova__erro" role="alert">{erro}</p>
 
-  return (
-    <div className="at-ts">
-      <ol className="at-ts__etapas" aria-label="Trazer um sistema">
-        {ETAPAS.map((e, i) => <li key={e.id} className={i < iFase ? 'at-ts__etapa--feita' : i === iFase ? 'at-ts__etapa--agora' : ''} aria-current={i === iFase ? 'step' : undefined}><i aria-hidden="true" />{i + 1} · {e.nome}</li>)}
-      </ol>
-
-      {fase === 'origem' && <>
-        <header className="at-ts__cab">
-          <span className="at-ts__rot at-ts__rot--lime">NOVA OBRA · JÁ TENHO UM SISTEMA</span>
-          <h1>De onde vem o seu sistema?</h1>
-          <span>Pode ser um sistema feito no Claude Code, por um programador ou em outra ferramenta. O Atlas faz uma cópia em {raiz} e trabalha nela: o original fica como está.</span>
-        </header>
-        <section className="at-ts__origem">
-          <div className="at-ts__card">
-            <span className="at-ts__ic" aria-hidden="true"><Icone nome="pasta" tamanho={28} /></span>
-            <b className="at-ts__tit">Uma pasta deste computador</b>
-            <span className="at-ts__sub">A pasta onde o sistema está guardado. Se ela estiver na Área de Trabalho ou nos Documentos, sem problema: o Atlas copia para a pasta das obras.</span>
-            <Botao variante="secundario" className="at-ts__fim" onClick={() => void daPasta()} disabled={ocupado}>Escolher a pasta</Botao>
-          </div>
-          <div className="at-ts__card at-ts__card--vez">
-            <div className="at-ts__linha"><span className="at-ts__ic at-ts__ic--lime" aria-hidden="true"><Icone nome="lista" tamanho={26} /></span><span className="at-ts__col"><b className="at-ts__tit">Do meu GitHub</b><span className="at-ts__sub">Só os seus repositórios. O código continua no seu GitHub.</span></span></div>
-            {semRepos ? <p className="at-ts__aviso">Não consegui ver os seus repositórios. Ligue o GitHub nas Contas do Atlas, ou traga pela pasta do computador.</p> : <>
-              <label className="at-ts__busca"><Icone nome="lupa" tamanho={18} /><input type="text" aria-label="Procurar repositório" placeholder="Procurar pelo nome" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
-              <div className="at-ts__repos" role="radiogroup" aria-label="Seus repositórios">
-                {repos === null && <span className="at-ts__sub">Procurando os seus repositórios…</span>}
-                {filtrados.map((r) => (
-                  <button key={r.repo} type="button" role="radio" aria-checked={escolhido === r.repo} className={`at-ts__repo${escolhido === r.repo ? ' at-ts__repo--on' : ''}`} onClick={() => setEscolhido(r.repo)}>
-                    <span className="at-ts__col"><b>{r.nome}</b><small>{r.privado ? 'Privado' : 'Público'}{r.atualizado ? ` · mudou ${haQuanto(r.atualizado)}` : ''}</small></span>
-                    {escolhido === r.repo && <span className="at-ts__marca" aria-hidden="true"><Icone nome="check" tamanho={14} /></span>}
-                  </button>
-                ))}
-                {repos !== null && repos.length > 0 && filtrados.length === 0 && <span className="at-ts__sub">Nenhum repositório com esse nome.</span>}
-              </div>
-            </>}
-            <div className="at-ts__rodape">
-              <span className="at-ts__sub">O Atlas só lê. Nada muda no seu repositório agora.</span>
-              <Botao className={escolhido ? 'at-contas__chama' : ''} disabled={!escolhido || ocupado} onClick={() => void trazer({ tipo: 'github', repo: escolhido })}>{ocupado ? 'Copiando…' : escolhido ? `Trazer ${rotuloRepo} →` : 'Trazer o sistema →'}</Botao>
-            </div>
-          </div>
-        </section>
-      </>}
-
-      {fase === 'olhando' && <>
-        <header className="at-ts__cab">
-          <span className="at-ts__rot at-ts__rot--lime">JÁ TENHO UM SISTEMA · 2 DE 4</span>
-          <h1>O Atlas está olhando o seu sistema</h1>
-          <span>Ele só lê e anota. Nada do que já funciona é mudado nesta etapa.</span>
-        </header>
-        <section className="at-ts__olhando">
-          <div className="at-ts__card">
-            <span className="at-ts__rot">O QUE O ATLAS JÁ FEZ</span>
-            <ul className="at-ts__feitos">
-              <li className="at-ts__ok"><Icone nome="check" tamanho={14} /> Copiei para a pasta das obras ({obra?.pasta})</li>
-              <li className={inv ? 'at-ts__ok' : 'at-ts__agora'}>{inv ? <Icone nome="check" tamanho={14} /> : <i aria-hidden="true" />} {inv ? `Li ${inv.arquivos} arquivos` : 'Lendo os arquivos…'}</li>
-              {inv && <li className="at-ts__ok"><Icone nome="check" tamanho={14} /> Achei {inv.telas} telas e {inv.testes} testes</li>}
-              {inv && <li className="at-ts__ok"><Icone nome="check" tamanho={14} /> Conferi o banco e onde o sistema fica no ar</li>}
-            </ul>
-            {inv && <Botao className="at-contas__chama at-ts__fim" onClick={() => setFase('contas')}>Seguir para as contas →</Botao>}
-          </div>
-          <div className="at-ts__card">
-            <section className="at-ts__achou" aria-label="O que o Atlas encontrou">
-              <span className="at-ts__rot">O QUE O ATLAS ENCONTROU</span>
-              {inv ? (
-                <div className="at-ts__fichas">
-                  <div><span className="at-ts__rot">FEITO COM</span><b>{inv.stack.join(' + ')}</b></div>
-                  <div><span className="at-ts__rot">BANCO</span><b>{inv.banco ?? 'Nenhum encontrado'}</b></div>
-                  <div><span className="at-ts__rot">NO AR</span><b>{inv.hospedagem ? `Pela ${inv.hospedagem}` : 'Ainda não'}</b></div>
-                  <div><span className="at-ts__rot">TELAS</span><b>{inv.telas}</b></div>
-                  <div><span className="at-ts__rot">TESTES</span><b>{inv.testes}</b></div>
-                </div>
-              ) : <span className="at-ts__sub">Lendo…</span>}
-            </section>
-            {inv && <div className="at-ts__duas">
-              <section className="at-ts__cuida" aria-label="O Atlas cuida daqui para a frente">
-                <span className="at-ts__rot at-ts__rot--lime">O ATLAS CUIDA DAQUI PARA A FRENTE</span>
-                <ul>{['Pedir melhorias por voz ou texto, com print', 'Testar cada mudança antes de ir ao ar', 'Publicar de novo no mesmo lugar', 'Acompanhar tudo pelo celular'].map((t) => <li key={t}><Icone nome="check" tamanho={14} /> {t}</li>)}</ul>
-              </section>
-              {inv.avisos.length > 0 && (
-                <section className="at-ts__avisa" aria-label="O Atlas avisa">
-                  <span className="at-ts__rot at-ts__rot--laranja">O ATLAS AVISA</span>
-                  {inv.avisos.map((a) => <span key={a} className="at-ts__linha"><Icone nome="alerta" tamanho={18} /> {a}</span>)}
-                </section>
-              )}
-            </div>}
-          </div>
-        </section>
-      </>}
-
-      {fase === 'contas' && <>
-        <header className="at-ts__cab">
-          <span className="at-ts__rot at-ts__rot--lime">JÁ TENHO UM SISTEMA · 3 DE 4</span>
-          <h1>Só as contas que o seu sistema usa</h1>
-          <span>O mesmo jeito das obras novas: cria (se faltar) e liga, uma conta de cada vez.</span>
-        </header>
-        {contas(inv?.contas ?? ['github', 'supabase', 'hosp'], () => void adotar())}
-      </>}
-
-      {fase === 'pronto' && obra && inv && <>
-        <header className="at-ts__cab">
-          <span className="at-ts__rot at-ts__rot--lime">JÁ TENHO UM SISTEMA · 4 DE 4</span>
-          <h1>Pronto. {obra.nome} agora é uma obra do Atlas.</h1>
-          <span>Do jeito que estava: nada foi mudado. Daqui para a frente, é só pedir o que quer melhorar.</span>
-        </header>
-        <section className="at-ts__pronto">
-          <div className="at-ts__card">
-            <span className="at-ts__rot">JÁ VEIO PRONTO</span>
-            <ul className="at-ts__feitos" aria-label="O que já veio pronto">
-              {(inv.nomesTelas.length ? inv.nomesTelas : ['O sistema como estava']).map((t) => <li key={t} className="at-ts__ok"><Icone nome="check" tamanho={14} /> {t}</li>)}
-            </ul>
-            {inv.guardados && inv.guardados.length > 0 && <span className="at-ts__sub">As instruções do Claude Code que vieram no sistema ({inv.guardados.join(', ')}) foram guardadas à parte: aqui o Atlas usa as dele.</span>}
-            <Botao variante="secundario" className="at-ts__fim" onClick={onVerCanteiro}>Ver no Canteiro</Botao>
-          </div>
-          <div className="at-ts__card at-ts__card--vez">
-            <span className="at-ts__rot at-ts__rot--lime">PRIMEIRA MELHORIA</span>
-            <b className="at-ts__grande">O que você quer melhorar?</b>
-            <span className="at-ts__sub">Fale como se contasse para um amigo. Cada pedido vira uma versão de teste: o sistema no ar só muda quando você aprovar.</span>
-            <div className="at-ts__fala">
-              <Microfone gravando={voz.gravando} onAlternar={voz.alternar} />
-              <label className="at-ts__col at-ts__cresce"><span className="at-ts__rotulo">O que você contou</span><textarea aria-label="O que você quer melhorar" value={melhoria} onChange={(e) => setMelhoria(e.target.value)} placeholder="Ex.: quero que o cliente receba um lembrete um dia antes do horário" /></label>
-            </div>
-            <Botao className={melhoria.trim() ? 'at-contas__chama at-ts__fim' : 'at-ts__fim'} disabled={!melhoria.trim()} onClick={() => onMelhorar(obra, melhoria.trim())}>Pedir esta melhoria →</Botao>
-          </div>
-        </section>
-      </>}
-
-      {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
+  // Luiz, 19/12/2026 13h26 (M155 item 5; desenho em docs/prototipos/obra-nova-sistema-planilha): um passo por tela, no molde
+  // da obra nova. O que cada passo faz não mudou; mudou a arrumação.
+  if (fase === 'origem') return (
+    <div className="at-trazer at-trazer--centro">
+      {onVoltar && voltar(null)}
+      {rot(1)}
+      <h1>De onde vem o seu sistema?</h1>
+      <p className="at-trazer__sub">O Atlas faz uma cópia em {raiz} e trabalha nela: o original fica como está.</p>
+      <div className="at-ts__portas">
+        <button type="button" className="at-ts__porta at-ts__porta--pri" disabled={ocupado} onClick={() => { setErro(''); setFase('repos') }}>
+          <span className="at-ts__ic at-ts__ic--lime" aria-hidden="true"><Icone nome="lista" tamanho={24} /></span>
+          <b>Do meu GitHub</b><span>Só os seus repositórios. O código continua no seu GitHub.</span>
+        </button>
+        <button type="button" className="at-ts__porta" disabled={ocupado} onClick={() => void daPasta()}>
+          <span className="at-ts__ic" aria-hidden="true"><Icone nome="pasta" tamanho={24} /></span>
+          <b>Uma pasta deste computador</b><span>Feito no Claude Code, por um programador ou em outra ferramenta. Pode estar na Área de Trabalho: o Atlas copia.</span>
+        </button>
+      </div>
+      {ocupado && <p className="at-trazer__aviso" role="status">Copiando…</p>}
+      {falha}
     </div>
   )
+
+  if (fase === 'repos') return (
+    <div className="at-trazer at-trazer--centro">
+      {voltar('origem')}
+      {rot(2)}
+      <h1>Qual deles?</h1>
+      {semRepos ? <p className="at-ts__aviso">Não consegui ver os seus repositórios. Ligue o GitHub nas Contas do Atlas, ou volte e traga pela pasta do computador.</p> : <>
+        <label className="at-ts__busca at-ts__largo"><Icone nome="lupa" tamanho={18} /><input type="text" aria-label="Buscar pelo nome" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+        <div className="at-ts__repos at-ts__largo" role="radiogroup" aria-label="Seus repositórios">
+          {repos === null && <span className="at-ts__sub">Procurando os seus repositórios…</span>}
+          {filtrados.map((r) => (
+            <button key={r.repo} type="button" role="radio" aria-checked={escolhido === r.repo} className={`at-ts__repo${escolhido === r.repo ? ' at-ts__repo--on' : ''}`} onClick={() => setEscolhido(r.repo)}>
+              <span className="at-ts__col"><b>{r.nome}</b><small>{r.privado ? 'Privado' : 'Público'}{r.atualizado ? ` · mudou ${haQuanto(r.atualizado)}` : ''}</small></span>
+              {escolhido === r.repo && <span className="at-ts__marca" aria-hidden="true"><Icone nome="check" tamanho={14} /></span>}
+            </button>
+          ))}
+          {repos !== null && repos.length > 0 && filtrados.length === 0 && <span className="at-ts__sub">Nenhum repositório com esse nome.</span>}
+        </div>
+        <Botao disabled={!escolhido || ocupado} onClick={() => void trazer({ tipo: 'github', repo: escolhido })}>{ocupado ? 'Copiando…' : 'Trazer este →'}</Botao>
+        <p className="at-trazer__sub">O Atlas só lê. Nada muda no seu repositório agora.</p>
+      </>}
+      {falha}
+    </div>
+  )
+
+  if (fase === 'olhando') return (
+    <div className="at-trazer at-trazer--centro">
+      {rot(3)}
+      <h1>O Atlas está olhando o seu sistema</h1>
+      <p className="at-trazer__sub">Ele só lê e anota. Nada do que já funciona é mudado.</p>
+      <ul className="at-ts__feitos at-ts__largo" aria-label="O que o Atlas encontrou">
+        <li className="at-ts__ok"><Icone nome="check" tamanho={14} /> Copiei para a pasta das obras ({obra?.pasta})</li>
+        <li className={inv ? 'at-ts__ok' : 'at-ts__agora'}>{inv ? <Icone nome="check" tamanho={14} /> : <i aria-hidden="true" />} {inv ? `Li ${inv.arquivos} arquivos` : 'Lendo os arquivos…'}</li>
+        {inv && <li className="at-ts__ok"><Icone nome="check" tamanho={14} /> {`Feito com ${inv.stack.join(' + ')}`}</li>}
+        {inv && <li className="at-ts__ok"><Icone nome="check" tamanho={14} /> {`${inv.telas} telas e ${inv.testes} testes`}</li>}
+        {inv && <li className="at-ts__ok"><Icone nome="check" tamanho={14} /> {`Banco: ${inv.banco ?? 'nenhum encontrado'} · No ar: ${inv.hospedagem ? `pela ${inv.hospedagem}` : 'ainda não'}`}</li>}
+      </ul>
+      {inv && inv.avisos.length > 0 && (
+        <section className="at-ts__avisa at-ts__largo" aria-label="O Atlas avisa">
+          <span className="at-ts__rot at-ts__rot--laranja">O ATLAS AVISA</span>
+          {inv.avisos.map((a) => <span key={a} className="at-ts__linha"><Icone nome="alerta" tamanho={18} /> {a}</span>)}
+        </section>
+      )}
+      {inv && <Botao onClick={() => setFase('contas')}>Seguir para as contas →</Botao>}
+      {falha}
+    </div>
+  )
+
+  if (fase === 'contas') return (
+    <div className="at-trazer at-ts__passo">
+      <header className="at-trazer--topo">
+        {voltar('olhando')}
+        {rot(4)}
+        <h1>Só as contas que o seu sistema usa</h1>
+        <p className="at-trazer__sub">Uma de cada vez. As que ele não usa ficam de fora.</p>
+      </header>
+      {contas(inv?.contas ?? ['github', 'supabase', 'hosp'], () => void adotar())}
+      {falha}
+    </div>
+  )
+
+  return obra && inv ? (
+    <div className="at-trazer at-trazer--centro">
+      <span className="at-trazer__rotulo">PRONTO</span>
+      <h1>{`${obra.nome} agora é uma obra do Atlas`}</h1>
+      <p className="at-trazer__sub">Do jeito que estava: nada foi mudado. O que você quer melhorar? Fale ou escreva. Cada pedido vira uma versão de teste: o sistema no ar só muda quando você aprovar.</p>
+      <ul className="at-ts__feitos at-ts__largo" aria-label="O que já veio pronto">
+        {(inv.nomesTelas.length ? inv.nomesTelas : ['O sistema como estava']).slice(0, 6).map((t) => <li key={t} className="at-ts__ok"><Icone nome="check" tamanho={14} /> {t}</li>)}
+      </ul>
+      <div className="at-ts__fala at-ts__largo">
+        <Microfone gravando={voz.gravando} onAlternar={voz.alternar} />
+        <label className="at-ts__col at-ts__cresce"><span className="at-ts__rotulo">O que você quer melhorar</span><textarea aria-label="O que você quer melhorar" value={melhoria} onChange={(e) => setMelhoria(e.target.value)} /></label>
+      </div>
+      <Botao disabled={!melhoria.trim()} onClick={() => onMelhorar(obra, melhoria.trim())}>Pedir a melhoria →</Botao>
+      <button type="button" className="at-trazer__sublink" onClick={onVerCanteiro}>Só abrir a obra</button>
+      {inv.guardados && inv.guardados.length > 0 && <p className="at-trazer__sub">As instruções do Claude Code que vieram no sistema ({inv.guardados.join(', ')}) foram guardadas à parte: aqui o Atlas usa as dele.</p>}
+      {falha}
+    </div>
+  ) : null
 }
