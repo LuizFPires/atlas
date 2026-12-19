@@ -4,6 +4,7 @@ import type { NomeIcone } from '../ui/Icone'
 import { Monograma, NomeAtlas } from '../marca/Marca'
 import { juntarFalaEmail } from './compra'
 import { MSG_LINK_VENCIDO, MSG_RECUPERACAO, linkDeRecuperacaoComErro, tokenDeRecuperacao, validarNovaSenha } from './admin-api'
+import { OndeTravam, SaudeDasObras } from './AdminSaude'
 import type { AdminApi, CasoPolitica, DecisaoPolitica, PainelPolitica, PainelTravas, PainelConsumo, TipoTrava, CortesiaAtiva, DominioBloqueado, FluxoCaixa as FluxoCaixaDado, ItemAtencao, LinhaCadastro, LinhaCliente, LinhaEntrega, PainelAdmin, RadarPirataria, MapaClientes, GravidadeSinal, SinalRadar, TipoSinal, Situacao } from './admin-api'
 import { FILTROS, filtrarClientes, fluxoPorMes, indicadoresGerenciais, type FiltroConta } from './admin-calc'
 import { LegendaMapa, MapaBrasil, MapaMundo, nomeUf, resumirMapa, textoPais, textoUf } from './AdminMapa'
@@ -13,13 +14,16 @@ import { Representantes } from './AdminRepresentantes'
 import { MenuDeBaixo } from './MenuDeBaixo'
 import './admin.css'
 
-type Aba = 'geral' | 'caixa' | 'acoes' | 'radar' | 'politica' | 'travas' | 'consumo' | 'mapa' | 'representantes' | 'entregas'
+type Aba = 'geral' | 'caixa' | 'acoes' | 'radar' | 'politica' | 'saude' | 'funil' | 'travas' | 'consumo' | 'mapa' | 'representantes' | 'entregas'
 const MENU: { id: Aba; nome: string; icone: NomeIcone }[] = [
   { id: 'geral', nome: 'Visão geral', icone: 'brilho' },
   { id: 'caixa', nome: 'Fluxo de caixa', icone: 'moeda' },
   { id: 'acoes', nome: 'Ações', icone: 'raio' },
   { id: 'radar', nome: 'Radar', icone: 'escudo' },
   { id: 'politica', nome: 'Política', icone: 'alerta' },
+  // Luiz, 18/12/2026 (canvas AdminSaude e AdminFunil): ao lado das Travas.
+  { id: 'saude', nome: 'Saúde das obras', icone: 'alerta' },
+  { id: 'funil', nome: 'Onde travam', icone: 'grafico' },
   { id: 'travas', nome: 'Travas', icone: 'relogio' },
   { id: 'consumo', nome: 'Consumo', icone: 'raio' },
   { id: 'mapa', nome: 'Mapa', icone: 'mapa' },
@@ -242,6 +246,8 @@ export function PainelDoAdmin({ api, email, onSair, noApp }: { api: AdminApi; em
         {aba === 'acoes' && <Acoes api={api} />}
         {aba === 'radar' && <Radar api={api} />}
         {aba === 'politica' && <Politica api={api} />}
+        {aba === 'saude' && <SaudeDasObras api={api} />}
+        {aba === 'funil' && <OndeTravam api={api} />}
         {aba === 'travas' && <Travas api={api} />}
         {aba === 'consumo' && <Consumo api={api} />}
         {aba === 'mapa' && <Mapa api={api} />}

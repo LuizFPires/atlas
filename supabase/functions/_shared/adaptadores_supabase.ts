@@ -547,6 +547,15 @@ export function criarStoreSupabase() {
     async eventosPoliticaRecentes(desde: Date, limite: number) {
       return (await ler(() => t('politica_eventos').select('licenca_id,obra_id,onde,texto,criado_em').gte('criado_em', desde.toISOString()).order('criado_em', { ascending: false }).order('id'), limite)).map(eventoPolitica)
     },
+    // Saúde das obras e onde o cliente trava (Luiz, 18/12/2026): o retrato mais novo de cada obra (0078).
+    async salvarSaude(lista: any[]) {
+      if (!lista.length) return
+      ok(await t('obra_saude').upsert(lista.map((x) => ({ licenca_id: x.licenca_id, obra_id: x.obra_id, obra_nome: x.obra_nome, etapas: x.etapas, alertas: x.alertas, versao: x.versao, atualizado_em: iso(x.atualizado_em) })), { onConflict: 'licenca_id,obra_id' }), 'salvarSaude')
+    },
+    async saudeRecentes(desde: Date, limite: number) {
+      return (await ler(() => t('obra_saude').select('licenca_id,obra_id,obra_nome,etapas,alertas,versao,atualizado_em').gte('atualizado_em', desde.toISOString()).order('atualizado_em', { ascending: false }).order('obra_id'), limite))
+        .map((r: any) => ({ ...r, etapas: r.etapas ?? {}, alertas: Array.isArray(r.alertas) ? r.alertas : [], atualizado_em: new Date(r.atualizado_em) }))
+    },
     async registrarTravas(lista: any[]) {
       ok(await t('travas_obras').upsert(lista.map((x) => ({ licenca_id: x.licenca_id, obra_id: x.obra_id, obra_nome: x.obra_nome, tipo: x.tipo, texto: x.texto, em: iso(x.em) })), { onConflict: 'licenca_id,obra_id,tipo,em', ignoreDuplicates: true }), 'registrarTravas')
     },

@@ -8,6 +8,7 @@ import { registrarCasoAjuda } from './ajuda-caso.ts'
 import { confirmarAtivacao, solicitarCodigo, solicitarCodigoPeloLink } from './ativacao.ts'
 import { validarInstancia } from './instancia.ts'
 import { limparRadar, radar, resolverSinal } from './radar.ts'
+import { enviarSaude, painelFunil, painelSaude } from './saude-obras.ts'
 import { atualizarStatusDaNuvem, obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
@@ -295,6 +296,11 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
           return json(await painelConsumo(ctx.admin, jwt))
         case '/admin/travas':
           return json(await painelTravas(ctx.admin, jwt))
+        // Luiz, 18/12/2026: saúde das obras e onde o cliente trava.
+        case '/admin/saude':
+          return json(await painelSaude(ctx.admin, jwt))
+        case '/admin/funil':
+          return json(await painelFunil(ctx.admin, jwt, (b as Record<string, unknown>).dias))
         case '/admin/politica':
           return json(await painelPolitica(ctx.admin, jwt))
         case '/admin/politica/decidir':
@@ -551,6 +557,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         return json(await publicarStatusObras(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, obras: (b as Record<string, unknown>).obras }))
       case '/status-obras/consumo':
         return json(await enviarConsumo(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, rodadas: (b as Record<string, unknown>).rodadas }))
+      case '/status-obras/saude':
+        return json(await enviarSaude(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, obras: (b as Record<string, unknown>).obras, versao: (b as Record<string, unknown>).versao }))
       case '/status-obras/travas':
         return json(await enviarTravas(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, eventos: (b as Record<string, unknown>).eventos }))
       // M96: a vez da obra — só um lugar trabalha por vez (computador do dono ou a nuvem do GitHub dele).

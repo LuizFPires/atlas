@@ -78,6 +78,8 @@ export interface CanalRemoto {
   arquivo?(id: string): Promise<Cifra>
   /** Status das obras (M30): a lista substitui o que o servidor tinha. */
   status(obras: ObraStatus[]): Promise<void>
+  /** Saúde das obras e onde o cliente trava (Luiz, 18/12/2026): o retrato de cada obra para o admin. */
+  saude?(obras: Array<{ obra_id: string; obra_nome: string; etapas: Record<string, string>; alertas: Array<{ tipo: string; desde: string; detalhe?: string }> }>, versao: string): Promise<void>
   /** Travas recentes no admin: as paradas do diário (parada, defeito, pedido, retomada), já sem o detalhe técnico. */
   travas?(eventos: TravaEnvio[]): Promise<void>
   /** Consumo no admin: os números de cada rodada do Claude, com a obra (nunca texto). */
@@ -1188,6 +1190,28 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     }
   }
 
+  // Saúde das obras (Luiz, 18/12/2026): desde quando cada obra espera o dono (precisa de você), e o retrato de todas as obras
+  // para o admin, no máximo a cada meia hora.
+  const precisaDesde = new Map<string, string>()
+  let saudeEnviadaEm = 0
+  async function publicarSaude(forcar = false) {
+    if (!canal.saude || !p.obras.retrato) return
+    if (!forcar && Date.now() - saudeEnviadaEm < 30 * 60_000) return
+    const pastas = (await p.obras.listar().catch(() => [] as string[])).filter((x) => /^[\w.-]{1,64}$/.test(x)).slice(0, 300)
+    const obras = []
+    let versao = ''
+    for (const pasta of pastas) {
+      const r = await p.obras.retrato(pasta, precisaDesde.get(pasta) ?? null).catch(() => null)
+      if (!r) continue
+      versao = r.versao || versao
+      const nome = ((p.obras.situacao ? (await p.obras.situacao(pasta).catch(() => null))?.nome : undefined) || pasta.replace(/-/g, ' ')).slice(0, 80)
+      obras.push({ obra_id: pasta, obra_nome: nome, etapas: r.etapas, alertas: r.alertas })
+    }
+    if (!obras.length || !versao) return
+    await canal.saude(obras, versao)
+    saudeEnviadaEm = Date.now()
+  }
+
   async function publicarStatus(forcar = false) {
     const ligadas = memoria.ler()
     const porPasta = new Map(Object.entries(ligadas).map(([id, o]) => [o.pasta, { id, nome: o.nome }]))
@@ -1205,6 +1229,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       // Agora o celular diz o MESMO que o painel do notebook: o momento da obra (trabalhando, esperando, precisa de você, com defeito).
       const modo = (await p.modos.ler(pasta).catch(() => null)) ?? 'automatico'
       const m = momentoDaObra(e, situacaoDaObra(modo, e))
+      if (m.nivel === 'precisa') { if (!precisaDesde.has(pasta)) precisaDesde.set(pasta, new Date().toISOString()) } else precisaDesde.delete(pasta)
       // "Parada" (com "Continuar a obra") só quando a PESSOA pausou. Esperando (entre uma parte e outra, cota, fila, religando)
       // continua "construindo": o notebook segue sozinho (achado em 26/11/2026, Eduardo viu "Parada" com a obra andando).
       const estado: ObraStatus['estado'] = m.nivel === 'pronta' ? 'pronta' : m.nivel === 'precisa' || m.nivel === 'defeito' ? 'aguardando_aprovacao' : m.nivel === 'pausada' ? 'pausada' : 'construindo'
@@ -1232,6 +1257,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       await publicarMomento(id, m, forcar, { modo: modo === 'passo-a-passo' ? 'passo' : 'auto', ...(await extrasDaObra(id, pasta, (lig?.nome ?? pasta.replace(/-/g, ' ')), e, m).catch(() => ({}))) })
     }
     await publicarNotebook(forcar).catch(() => {})
+    await publicarSaude().catch(() => {})
     const chave = JSON.stringify(obras.map((o) => ({ ...o, quando: '' })))
     if (!forcar && chave === ultimoEnvio.chave && Date.now() - ultimoEnvio.em < 5 * 60_000) return
     await canal.status(obras)
@@ -1254,6 +1280,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     /** Espera a fila esvaziar (testes e desligamento). */
     async ocioso() { while (rodando) await rodando },
     publicarStatus,
+    publicarSaude,
     publicarAtividade,
     publicarTestes,
     publicarPrototipos,

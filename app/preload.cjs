@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     criarSubpasta: (nome) => chamar('atlas:obras:criar', String(nome)),
     abrirPasta: () => chamar('atlas:obras:abrir'),
     situacao: (pasta) => chamar('atlas:obras:situacao', String(pasta)),
+    retrato: (pasta, esperandoDesde) => chamar('atlas:obras:retrato', String(pasta), esperandoDesde ? String(esperandoDesde) : null),
     excluir: (pasta) => chamar('atlas:obras:excluir', String(pasta)),
     exportar: (pasta) => chamar('atlas:obras:exportar', String(pasta)),
     receber: () => chamar('atlas:obras:receber'),
