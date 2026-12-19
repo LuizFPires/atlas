@@ -59,6 +59,9 @@ function arquivosDoEstado(dir) {
 }
 
 /** deps: { rodarGit(args, { cwd, entrada }) -> { codigo, saida, erro }, agora } */
+// O que o próprio Atlas mexe na pasta da obra (a versão escolhida do protótipo): não trava o puxar.
+const DO_ATLAS = [':(exclude)prototipo']
+
 function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
   const g = async (cwd, args, entrada) => {
     const r = await rodarGit(args, { cwd, entrada })
@@ -141,15 +144,29 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
         if ((await tenta(dir, ['merge-base', '--is-ancestor', la, 'HEAD'])) !== null) return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: false }
         // Ramo VELHO (auditoria 15/12/2026, família do TALKIN): a nuvem andou na main enquanto este ramo ficou parado aqui. Seguir
         // nele refaria o que a nuvem já fez. Com nada mexido: guarda o ramo de lado (nada se perde) e volta para a main em dia.
-        if ((await tenta(dir, ['status', '--porcelain', '--untracked-files=no'])) !== '') return { ok: false, andou: false, motivo: 'mexido', atrasada: true }
-        const temProprio = (await tenta(dir, ['merge-base', '--is-ancestor', 'HEAD', la])) === null
+        // CARTA VIVA (18/12/2026): com arquivo mexido aqui (o andar pela metade que a nuvem já terminou), o Atlas ficava preso em
+        // "Religando a obra...". O mexido vai num commit para um ramo guardado (nada se perde) e a obra segue para a main em dia.
+        // prototipo/ é do Atlas (a versão escolhida do protótipo): não conta como mexido e vai junto, como está.
         let guardou = null
-        if (temProprio && ramo && ramo !== 'HEAD') {
+        if ((await tenta(dir, ['status', '--porcelain', '--untracked-files=no', '--', '.', ...DO_ATLAS])) !== '') {
+          if (!ramo || ramo === 'HEAD') return { ok: false, andou: false, motivo: 'mexido', atrasada: true }
+          const nome = `atlas-guardado/${ramo}-${carimbo()}-mexido`
+          if ((await tenta(dir, ['checkout', '-q', '-b', nome])) === null) return { ok: false, andou: false, motivo: 'mexido', atrasada: true }
+          if ((await tenta(dir, ['add', '-u', '--', '.', ...DO_ATLAS])) === null
+            || (await tenta(dir, ['-c', 'user.name=Atlas', '-c', 'user.email=obra@atlas-ia.app.br', 'commit', '-q', '--no-verify', '-m', 'atlas: o que estava mexido neste computador (guardado; a nuvem já tinha seguido)'])) === null) {
+            await tenta(dir, ['reset', '-q']); await tenta(dir, ['checkout', '-q', ramo]); await tenta(dir, ['branch', '-D', nome])
+            return { ok: false, andou: false, motivo: 'mexido', atrasada: true }
+          }
+          guardou = nome
+        }
+        const temProprio = !guardou && (await tenta(dir, ['merge-base', '--is-ancestor', 'HEAD', la])) === null
+        if (guardou) { /* já guardado acima */ } else if (temProprio && ramo && ramo !== 'HEAD') {
           guardou = `atlas-guardado/${ramo}-${carimbo()}`
           if ((await tenta(dir, ['branch', '-m', ramo, guardou])) === null) return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: true }
         } else if (temProprio) return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: true } // HEAD solto com trabalho: não mexe
         if ((await tenta(dir, ['checkout', '-q', 'main'])) === null) {
-          if (guardou) await tenta(dir, ['branch', '-m', guardou, ramo])
+          if (guardou && guardou.endsWith('-mexido')) { await tenta(dir, ['reset', '-q', '--soft', 'HEAD~1']); await tenta(dir, ['reset', '-q']); await tenta(dir, ['checkout', '-q', ramo]); await tenta(dir, ['branch', '-D', guardou]) } // volta como estava
+          else if (guardou) await tenta(dir, ['branch', '-m', guardou, ramo])
           return { ok: false, andou: false, motivo: 'outro-ramo', atrasada: true }
         }
         if ((await aqui()) !== la && (await tenta(dir, ['merge', '-q', '--ff-only', la])) === null) {
@@ -159,7 +176,7 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
         }
         return { ok: true, andou: true, ...(guardou ? { guardou } : {}) }
       }
-      if ((await tenta(dir, ['status', '--porcelain', '--untracked-files=no'])) !== '') return { ok: false, andou: false, motivo: 'mexido', atrasada: await atrasada() }
+      if ((await tenta(dir, ['status', '--porcelain', '--untracked-files=no', '--', '.', ...DO_ATLAS])) !== '') return { ok: false, andou: false, motivo: 'mexido', atrasada: await atrasada() }
       const antes = await aqui()
       if ((await tenta(dir, ['merge', '-q', '--ff-only', la])) === null) {
         // Só realinha quando a main do GitHub não está contida na daqui (separou de verdade, não "daqui à frente").
