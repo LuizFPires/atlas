@@ -34,7 +34,7 @@ const ESCOLHAS = [
 const AVISO_VELOCIDADE = 'Pode desligar o computador. Depois que a construção começa, a obra anda na mesma velocidade com ele ligado ou desligado: quem constrói é o Claude da sua assinatura.'
 const Veloz = () => <span className="cel-veloz" role="note" aria-label="Sobre a velocidade da obra"><Icone nome="raio" tamanho={16} /><span>{AVISO_VELOCIDADE}</span></span>
 
-export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = false }: { nuvem: LugarDaObra | null | undefined; ligado: boolean; acao?: AcaoNuvem; agora?: Date; /** Luiz, 11/12/2026 18h16: obra pronta sem o Onde a obra trabalha. */ pronta?: boolean }) {
+export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = false, obraParada = false, onContinuar }: { nuvem: LugarDaObra | null | undefined; ligado: boolean; acao?: AcaoNuvem; agora?: Date; /** Luiz, 11/12/2026 18h16: obra pronta sem o Onde a obra trabalha. */ pronta?: boolean; /** M156 item 4: a obra está parada (pausada pelo dono). */ obraParada?: boolean; onContinuar?: () => void }) {
   const [escolha, setEscolha] = useState<string>(nuvem?.escolha ?? 'esperar-computador')
   const [abrindo, setAbrindo] = useState(false)
   const [entendi, setEntendi] = useState(false)
@@ -42,6 +42,8 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = 
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
   const [pausadaAqui, setPausadaAqui] = useState<boolean | null>(null)
+  // M156 item 4 (Luiz, 12/12/2026): ligou a nuvem por aqui, a obra confirma uma vez, como no computador.
+  const [confirmar, setConfirmar] = useState(false)
   if (!nuvem) return null
   const m = nuvem.minutos ?? null
   const aberto = nuvem.aberto ?? null
@@ -56,6 +58,23 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = 
 
   return (
     <>
+      {confirmar && (
+        <section className="cel-cartao cel-nuvem-conf" aria-label="A nuvem está ligada nesta obra">
+          <span className="cel-rotulo">CONTINUAR COM O COMPUTADOR DESLIGADO</span>
+          <span className="cel-nuvem-conf__tit"><span className="cel-bolinha cel-bolinha--lima"><Icone nome="check" /></span><b>Pronto: a nuvem está ligada nesta obra</b></span>
+          <span className="cel-texto">Pode desligar o computador quando quiser. Em 1 a 2 minutos a obra continua numa máquina do seu GitHub, e volta para o computador sozinha quando ele ligar de novo.</span>
+          {obraParada
+            ? <>
+                <p className="cel-aviso" role="alert"><b>Esta obra está parada.</b> Parada, ela não anda nem no computador nem na nuvem.</p>
+                {onContinuar && <button type="button" className="cel-botao" onClick={() => { setConfirmar(false); onContinuar() }}>Continuar a obra</button>}
+                <button type="button" className="cel-botao cel-botao--sec" onClick={() => setConfirmar(false)}>Deixar parada</button>
+              </>
+            : <>
+                <span className="cel-linha"><span className="cel-forte">{nuvem.com === 'nuvem' ? 'Trabalhando agora: na nuvem do seu GitHub' : 'Trabalhando agora: no computador'}</span><span className="cel-sub">{nuvem.com === 'nuvem' ? 'Volta para o computador quando ele estiver ligado' : 'A nuvem só entra quando ele desligar'}</span></span>
+                <button type="button" className="cel-botao" onClick={() => setConfirmar(false)}>Entendi</button>
+              </>}
+        </section>
+      )}
       {voltando && (
         <section className="cel-cartao cel-nuvem" role="status" aria-label="Onde a obra está trabalhando">
           <span className="cel-rotulo">● Voltando para o computador</span>
@@ -79,7 +98,7 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = 
         const trocar = async () => {
           if (!acao) return
           setErro('')
-          try { await acao({ acao: 'jeito', jeito: ligadaNuvem ? 'computador' : 'nuvem' }); setPausadaAqui(ligadaNuvem) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu agora. Tente de novo.') }
+          try { await acao({ acao: 'jeito', jeito: ligadaNuvem ? 'computador' : 'nuvem' }); setPausadaAqui(ligadaNuvem); setConfirmar(!ligadaNuvem) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu agora. Tente de novo.') }
         }
         return (
           <section className="cel-cartao" aria-label="Onde a obra trabalha">
