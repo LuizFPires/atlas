@@ -1,4 +1,5 @@
 [
+  "allow-scripts allow-forms allow-same-origin",
   "Idioma / Language",
   "Português",
   "English",

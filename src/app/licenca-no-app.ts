@@ -30,6 +30,8 @@ export interface LicencaNoApp {
   faltaCidade: boolean
   /** Teste grátis novo (19/12/2026): só o teste pedido no site. null = ainda sem resposta do servidor. */
   testeGratis: boolean | null
+  /** Dias que faltam no teste ou na cortesia (hora do servidor). null = sem prazo ou sem resposta. */
+  diasRestantes: number | null
 }
 
 export interface Encerrado { rotulo: string; titulo: string }
@@ -48,6 +50,12 @@ function gravarEncerrado(v: Encerrado | null) {
 export function encerradoDo(r: ResumoLicenca): Encerrado | null {
   const c = cartaoDaLicenca(r)
   return c.estado === 'vencida' ? { rotulo: c.rotulo, titulo: c.titulo } : null
+}
+
+function diasQueFaltam(r: ResumoLicenca | null): number | null {
+  if (!r || r.tipo !== 'cortesia' || !r.validade_em) return null
+  const ms = new Date(r.validade_em).getTime() - new Date(r.agora).getTime()
+  return Number.isFinite(ms) ? Math.max(0, Math.ceil(ms / (24 * 60 * 60_000))) : null
 }
 
 export function useLicencaNoApp(ler: () => Promise<ResumoLicenca | null>): LicencaNoApp {
@@ -90,7 +98,7 @@ export function useLicencaNoApp(ler: () => Promise<ResumoLicenca | null>): Licen
   }, [esperando, conferir])
 
   const esperarPagamento = useCallback(() => { esperandoRef.current = true; setPagou(false); setEsperando(true) }, [])
-  return { cartao: cartaoDaLicenca(resumo), pagou, assinante: resumo?.tipo === 'paga' && !resumo.parada, esperarPagamento, conferir, encerrado, plano: planoDoResumo(resumo), faltaCidade: resumo?.falta_cidade === true, testeGratis: resumo ? ehTesteGratis(resumo) : null }
+  return { cartao: cartaoDaLicenca(resumo), pagou, assinante: resumo?.tipo === 'paga' && !resumo.parada, esperarPagamento, conferir, encerrado, plano: planoDoResumo(resumo), faltaCidade: resumo?.falta_cidade === true, testeGratis: resumo ? ehTesteGratis(resumo) : null, diasRestantes: diasQueFaltam(resumo) }
 }
 
 /** O que as telas com menu lateral precisam: o cartão e como abrir a compra. Ausente = sem contador. */

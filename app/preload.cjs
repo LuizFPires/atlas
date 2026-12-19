@@ -226,6 +226,13 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   },
   // Teste grátis novo (19/12/2026): só a marca (sim/não); a regra está em src/app/teste-gratis.ts.
   testeGratis: (v) => chamar('atlas:licenca:testeGratis', v === true),
+  teste: {
+    estado: (pasta) => chamar('atlas:teste:estado', String(pasta)),
+    construir: (pasta) => chamar('atlas:teste:construir', String(pasta)),
+    abrir: (pasta) => chamar('atlas:teste:abrir', String(pasta)),
+    fechar: () => chamar('atlas:teste:fechar'),
+    comOPlano: (pasta) => chamar('atlas:prototipo:comOPlano', String(pasta)),
+  },
   consulta: {
     ler: (pasta, etapa) => chamar('atlas:consulta:ler', String(pasta), String(etapa)),
   },

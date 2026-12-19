@@ -39,6 +39,8 @@ import { Ideia } from './Ideia'
 import { EtapasObra, type EtapaDoCaminho } from './EtapasObra'
 import { EtapaFeita } from './EtapaFeita'
 import { criarConsultaFixture, type EtapaConsultavel, type PonteConsulta } from './ponte-consulta'
+import { criarTesteFixture, type PonteTeste, type TelaDoTeste } from './ponte-teste'
+import { TesteGratis } from './TesteGratis'
 import { criarIdeiaFixture, ideiaIndisponivel, type PonteIdeia } from './ponte-ideia'
 import { Estilo, type ObraDoEstilo } from './Estilo'
 import { TrazerPrototipo } from './Trazer'
@@ -288,6 +290,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   // Luiz (18/12/2026 05h15, 05h42 e 05h52): tocar numa etapa já feita (ideia, visual, nome) abre a CONSULTA do que foi decidido,
   // com o selo Guardado; nada é refeito sozinho. Mudar é um toque explícito na consulta.
   const ponteConsulta = useMemo<PonteConsulta>(() => consulta ?? ponte.consulta ?? criarConsultaFixture(), [consulta, ponte])
+  const ponteTeste = useMemo<PonteTeste | null>(() => ponte.teste ?? (modoFixture() ? criarTesteFixture() : null), [ponte])
   const [conferindo, setConferindo] = useState<{ etapa: EtapaConsultavel; volta: EtapaDoCaminho } | null>(null)
   const abrirParaFazer = async (e: EtapaDoCaminho) => {
     // Voltar à ideia de uma obra já criada: traz o que foi contado (senão o Atlas criaria outra obra).
@@ -447,6 +450,18 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   // Teste grátis novo (19/12/2026): o processo principal desenha só 10 + 5 telas para quem está no teste do site. Sem resposta, não muda.
   const testeGratis = licencaNoApp.testeGratis
   useEffect(() => { if (testeGratis !== null) void ponte?.testeGratis?.(testeGratis).catch(() => {}) }, [testeGratis, ponte])
+  // No teste grátis do site, "Ligar as contas" e "Começar a obra" dão lugar ao sistema funcionando no computador (M159).
+  const naTelaDoTeste = testeGratis === true && !!ponteTeste
+  const [telasDoTeste, setTelasDoTeste] = useState<TelaDoTeste[]>([])
+  useEffect(() => {
+    if (!naTelaDoTeste || (fluxo !== 'contas' && fluxo !== 'aprovar') || !obraAtual) return
+    let vivo = true
+    void pontePrototipo.estado(obraAtual.pasta).then((e) => {
+      const v = e.versoes.find((x) => x.numero === e.atual)
+      if (vivo) setTelasDoTeste((v?.telas ?? []).map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho === 'computador' ? 'computador' : 'celular' })))
+    }, () => {})
+    return () => { vivo = false }
+  }, [naTelaDoTeste, fluxo, obraAtual, pontePrototipo])
   // Luiz, 11/12/2026 21h49: quem ainda não disse a cidade é perguntado ao entrar ("Agora não" = pergunta na próxima vez que abrir).
   const [cidadeRespondida, setCidadeRespondida] = useState(false)
   const salvarCidade = useCallback(async (cidade: string, uf: string, pais: string) => {
@@ -625,7 +640,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   }
   else if (ativo === 'obras' && fluxo === 'estilo' && obraAtual) conteudo = <Estilo obra={obraAtual} arquivos={ponteArquivos} estilo={ponteEstilo} onAvancar={ORDEM_ETAPAS.indexOf(alcancada) > 1 ? () => setFluxo('batismo') : undefined} onVoltar={() => setFluxo(relatoDaObra !== null ? 'ideia' : 'lista')} onConcluir={(r) => { setEstiloEscolhido(r.estilo); void pontePrototipo.pintar?.(obraAtual.pasta, obraAtual.nome, r.estilo).catch(() => {}); setFluxo('batismo') }} />
   else if (ativo === 'obras' && fluxo === 'telas' && obraAtual && contasNoDesenho === obraAtual.pasta) conteudo = <div className="at-cnd-trilha"><FaixaDesenho pasta={obraAtual.pasta} progresso={pontePrototipo.progresso ? (p) => pontePrototipo.progresso!(p) : undefined} onVoltar={voltarAsTelas} />{situacaoContas === undefined && ponteLigar ? <ConferindoContas /> : <Contas porQue={motivoDasContas(situacaoContas)} contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} rotuloFim="Tudo ligado · Voltar às telas →" onVoltar={voltarAsTelas} onContinuar={voltarAsTelas} onPedirAjuda={pedirAjudaPasso} />}</div>
-  else if (ativo === 'obras' && fluxo === 'telas' && obraAtual) conteudo = <Prototipo key={pedidoDoPlano} obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setFluxo('batismo')} onConcluir={() => { setPedidoDoPlano(''); setFluxo('contas') }} pedidoInicial={pedidoDoPlano} contasNoDesenho={ponteLigar ? { situacao: () => ponteLigar.situacao(), onLigar: () => setContasNoDesenho(obraAtual.pasta) } : undefined} />
+  else if (ativo === 'obras' && fluxo === 'telas' && obraAtual) conteudo = <Prototipo key={pedidoDoPlano} obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setFluxo('batismo')} onConcluir={() => { setPedidoDoPlano(''); setFluxo('contas') }} pedidoInicial={pedidoDoPlano} teste={naTelaDoTeste} contasNoDesenho={ponteLigar && !naTelaDoTeste ? { situacao: () => ponteLigar.situacao(), onLigar: () => setContasNoDesenho(obraAtual.pasta) } : undefined} />
   else if (ativo === 'obras' && fluxo === 'batismo' && obraAtual) conteudo = <Batismo obra={obraAtual} batismo={ponteBatismo} nomes={ponteNomes} arquivos={ponteArquivos} onVoltar={() => setFluxo('estilo')} onConcluir={() => setFluxo('telas')} />
   else if (ativo === 'cronograma') conteudo = obraAtual ? <CronogramaDaObra obra={obraAtual} painel={pontePainel} /> : <p>Escolha uma obra para ver o cronograma dela.</p>
   else if (ativo === 'desempenho') conteudo = obraAtual ? <DesempenhoDaObra obra={obraAtual} painel={pontePainel} posobra={pontePosObra} /> : <p>Escolha uma obra para ver o desempenho dela.</p>
@@ -642,6 +657,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'obra' && obraAtual && fluxo === 'entrega') conteudo = <Entrega obra={obraAtual} endereco={enderecoNoAr} resumo={resumoEntrega} onMudar={() => setAtivo('posobra')} />
   else if (ativo === 'obra' && obraAtual && religandoConta && ponteLigar) conteudo = <Contas contas={ponteContas} ligar={ponteLigar} resend={ponteResend} jaExistem rotuloFim="Tudo ligado · Voltar à obra →" navegador={modoFixture() ? undefined : ponte.navegador} onVoltar={() => voltarDasContas(obraAtual.pasta)} onContinuar={() => voltarDasContas(obraAtual.pasta)} onPedirAjuda={pedirAjudaPasso} />
   else if (ativo === 'obra' && obraAtual) conteudo = <>{<Painel arquivos={ponteArquivos} filaObras={pontesModo.construcao} plano={planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max') ? 'max' : 'pro'} obra={obraAtual} abas={<AbasDaObra so="abas" nome={obraAtual.nome} atual="obra" comUsar={obraPublicada?.pasta === obraAtual.pasta} pronta={obraPronta} onIr={(p) => setAtivo(p)} onCanteiro={() => setAtivo('canteiro')} />} onCanteiro={() => setAtivo('canteiro')} painel={pontePainel} modos={pontesModo.modos} cota={ponteCota} ocorrencias={ponteOcorrencias} onPedirAjuda={(c) => abrirAjuda(c ? { origem: 'erro', onde: 'a obra', pedido: c.pedido, ...(c.erro ? { erro: { titulo: 'A obra parou', detalhe: c.erro } } : {}) } : { origem: 'menu' })} onVerMax={() => { void ponteClaude.abrirSite('planos') }} onPublicar={() => { setGuiaAberto(null); setAbrirNoAr(null); setFluxo('publicar') }} travas={ponteTravas} navegador={modoFixture() ? undefined : ponte.navegador} onPedirMudanca={() => setAtivo('posobra')} melhoria={ponteMelhoria} onAplicarMelhoria={(texto) => { setMelhoriaInicial(texto); setPropostaJa(false); setAtivo('posobra') }} nuvem={ponteNuvem} onLigarNuvem={() => { setNuvemDepois(true); setTela(TELA_NUVEM) }} onVerDesempenho={() => setAtivo('desempenho')} revisao={ponteRevisao} onLigarContas={ponteLigar ? () => setReligandoConta(true) : undefined} onVerCronograma={() => setAtivo('cronograma')}  onPublicarAgora={obraPublicada?.pasta === obraAtual.pasta && pontePosObra.publicarAgora ? () => setPublicarAgoraAberto(true) : undefined} contaVoltou={contaVoltou?.pasta === obraAtual.pasta ? contaVoltou : null} onFecharContaVoltou={() => setContaVoltou(null)} />}{publicarAgoraAberto && <PublicarAgora obra={obraAtual} posobra={pontePosObra} endereco={obraPublicada?.endereco} novidade={ponteNoAr.novidade ? () => ponteNoAr.novidade!(obraAtual.pasta) : undefined} onFechar={fecharPublicarAgora} onVerTeste={() => { void pontePainel.abrirTeste(obraAtual.pasta).catch(() => {}) }} onPublicando={() => { setPublicarAgoraAberto(false); setGuiaAberto(null); setAbrirNoAr(null); setFluxo('publicar') }} />}</>
+  else if (ativo === 'obras' && (fluxo === 'contas' || fluxo === 'aprovar') && naTelaDoTeste && obraAtual && ponteTeste) conteudo = <TesteGratis pasta={obraAtual.pasta} ponte={ponteTeste} telasDoMapa={telasDoTeste} diasRestantes={licencaNoApp.diasRestantes} onVoltar={() => setFluxo('telas')} onComprar={abrirCompra} />
   else if (ativo === 'obras' && fluxo === 'aprovar' && obraAtual) conteudo = <Aprovar obra={obraAtual} construcao={pontesModo.construcao} claude={ponteClaude} modos={pontesModo.modos} nuvem={ponteNuvem} onLigarNuvem={() => { setNuvemDepois(true); setTela(TELA_NUVEM) }} onVoltar={() => setFluxo('contas')} onDesenhar={(pedido) => { setPedidoDoPlano(pedido); setFluxo('telas') }} onComecou={() => { setFluxo('lista'); setAtivo('obra') }} tampa={modoFixture() ? undefined : ponte.tampa} onTestarIdeia={ponteTestar ? () => { setFluxo('lista'); setAtivo('testar') } : undefined} />
   else if (ativo === 'obras' && fluxo === 'planilha' && pontePlanilha) conteudo = <ComecarPlanilha politica={pontePolitica} planilha={pontePlanilha} arquivos={ponteArquivos} criarObra={(nome) => ponteObras.criarSubpasta(nome)} onVoltar={() => setFluxo('lista')} onConcluir={({ pasta, nome, relato }) => {
     // A obra nasceu da planilha: segue o caminho (visual, nome, protótipo) com o relato que veio dela.

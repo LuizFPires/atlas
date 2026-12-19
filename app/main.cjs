@@ -708,6 +708,21 @@ handle('atlas:batismo:sugerir', (pasta, nome, pedido) => batismo.sugerir(String(
 handle('atlas:batismo:batizar', (pasta, marca) => batismo.batizar(String(pasta), marca))
 // Teste grátis novo (19/12/2026): a tela diz, pela licença assinada do servidor, se este computador está no teste grátis do site.
 handle('atlas:licenca:testeGratis', (v) => { marcaTeste.definir(v === true) })
+// Teste grátis novo: as telas do protótipo funcionando no computador (degustacao/). Só para o teste grátis do site: o processo
+// principal confere a marca de novo (defesa: compra e cortesia do gestor nunca constroem o sisteminha).
+const degustacao = require('./adaptadores/degustacao.cjs').criarDegustacao({
+  raiz: obras.raiz(), disparo: disparoLeve, // só marca as telas (o visual já veio do protótipo): o disparo leve, pela economia de 24/11/2026
+  telasAtuais: async (pasta) => { const e = await prototipo.estado(pasta); const v = e.versoes.find((x) => x.numero === e.atual); return v ? v.telas : [] },
+  exemplos: (pasta) => { try { const j = require('./adaptadores/obra-fs.cjs').lerJson(require('./seguro.cjs').caminhoSeguro(obras.raiz(), pasta, 'prototipo', 'mapa.json')); return Array.isArray(j && j.exemplos) ? j.exemplos : [] } catch { return [] } },
+  nomeDaObra: (pasta) => { try { const j = require('./adaptadores/obra-fs.cjs').lerJson(require('./seguro.cjs').caminhoSeguro(obras.raiz(), pasta, 'prototipo', 'obra.json')); return j && typeof j.nome === 'string' ? j.nome : '' } catch { return '' } },
+  relato: (pasta) => { try { return require('./adaptadores/obra-fs.cjs').lerTexto(require('./seguro.cjs').caminhoSeguro(obras.raiz(), pasta, 'prototipo', 'relato.md'), 40_000) } catch { return '' } },
+})
+const soNoTeste = () => { if (!marcaTeste.agora()) throw new Error('so-no-teste-gratis') }
+handle('atlas:teste:estado', (pasta) => degustacao.estado(String(pasta)))
+handle('atlas:teste:construir', (pasta) => { soNoTeste(); return degustacao.construir(String(pasta)) })
+handle('atlas:teste:abrir', (pasta) => { soNoTeste(); return degustacao.abrir(String(pasta)) })
+handle('atlas:teste:fechar', () => degustacao.fechar())
+handle('atlas:prototipo:comOPlano', (pasta) => prototipo.comOPlano(String(pasta)))
 handle('atlas:consulta:ler', (pasta, etapa) => consulta.ler(String(pasta), String(etapa)))
 
 // Nomes: conferir endereço livre (.app / .com.br) só por RDAP oficial, anti-SSRF (host fixo, IP público, sem redirect, timeout).
