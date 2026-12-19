@@ -695,7 +695,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'lancamentos') conteudo = <Lancamentos lancamento={ponteLancamento} vendas={ponteVendas.indisponivel ? undefined : ponteVendas} onAbrir={setLancObra} />
   else if (ativo === 'canteiro' || ativo === 'concluidas') conteudo = <Canteiro modo={ativo} obras={ponteObras} painel={pontePainel} retomar={ponteRetomar} construcao={pontesModo.construcao} plano={planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max') ? 'max' : 'pro'} onAbrir={continuarObra} onNova={() => { setAtivo('obras'); setFluxo('lista') }} />
   // "Já tenho um sistema" (Luiz, 29/11/2026, protótipo aprovado): traz, olha, liga só as contas que o sistema usa e abre o Pedir mudança.
-  else if (ativo === 'obras' && fluxo === 'sistema') conteudo = <TrazerSistema sistema={ponteSistema} raiz={ponteObras.raiz()}
+  else if (ativo === 'obras' && fluxo === 'sistema') conteudo = <TrazerSistema sistema={ponteSistema} raiz={ponteObras.raiz()} onVoltar={() => setFluxo('tenho')}
     contas={(apenas, seguir) => <Contas contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} apenas={apenas} jaExistem navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={seguir} onPedirAjuda={pedirAjudaPasso} />}
     onVerCanteiro={() => { setFluxo('lista'); setAtivo('concluidas') }}
     onMelhorar={(o, texto) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setMelhoriaInicial(texto); setPropostaJa(false); setFluxo('lista'); setAtivo('posobra') }} />

@@ -63,3 +63,17 @@
 .at-ts:has(.at-contas-tela) { gap: 12px; }
 .at-ts:has(.at-contas-tela) .at-ts__cab > span:last-child { display: none; }
 .at-ts:has(.at-contas-tela) .at-ts__cab h1 { font-size: 26px; }
+
+/* M155 item 5 (Luiz, 19/12/2026): um passo por tela, no molde da obra nova. */
+.at-ts__portas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 760px; max-width: 100%; }
+.at-ts__porta { display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 22px; border-radius: 20px; border: 1px solid var(--card-b); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+.at-ts__porta b { font-size: 19px; }
+.at-ts__porta span:not(.at-ts__ic) { color: var(--mute); font-size: 14.5px; line-height: 1.45; }
+.at-ts__porta--pri { border: 1.5px solid var(--lime); }
+.at-ts__porta:hover, .at-ts__porta:focus-visible { border-color: var(--lime); outline: none; }
+.at-ts__porta:disabled { opacity: .6; cursor: default; }
+.at-ts__largo { width: 600px; max-width: 100%; text-align: left; }
+.at-ts__passo { display: flex; flex-direction: column; gap: 20px; padding-top: 48px; position: relative; }
+.at-trazer--topo { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+.at-trazer--topo h1 { font-size: 36px; letter-spacing: -0.02em; line-height: 1.1; margin: 0; }
+@media (max-width: 760px) { .at-ts__portas { grid-template-columns: 1fr; } }

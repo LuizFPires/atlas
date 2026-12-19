@@ -7,6 +7,8 @@ import type { PonteArquivos } from './ponte-arquivos'
 import { politicaIndisponivel, type PontePolitica } from './ponte-politica'
 import type { Entendimento, PontePlanilha, VisaoPlanilha } from './ponte-planilha'
 import './comecar-planilha.css'
+import './trazer.css'
+import './trazer-sistema.css'
 import { localDaTela } from '../i18n/formato'
 
 interface Props {
@@ -54,6 +56,8 @@ export function ComecarPlanilha({ planilha, arquivos, criarObra, onVoltar, onCon
   const [falando, setFalando] = useState(false)
   const [levar, setLevar] = useState(true)
   const [erro, setErro] = useState('')
+  const [verGoogle, setVerGoogle] = useState(false)
+  const [corrigir, setCorrigir] = useState(false)
   const voz = useVoz((t) => setFala((f) => [f, t].filter(Boolean).join(' ')))
 
   // As abas aparecem uma a uma (a leitura de verdade já terminou; isto é para a pessoa acompanhar).
@@ -113,38 +117,30 @@ export function ComecarPlanilha({ planilha, arquivos, criarObra, onVoltar, onCon
     )
   }
 
+  // Luiz, 19/12/2026 13h26 (M155 item 5; desenho em docs/prototipos/obra-nova-sistema-planilha): um passo por tela, no molde
+  // da obra nova. O que cada passo faz não mudou; mudou a arrumação.
+  const n = fase === 'escolher' ? 1 : fase === 'entendi' ? 3 : 2
   return (
-    <div className="at-pl">
-      <header className="at-pl__cab">
-        <span className="at-pl__rotulo">NOVA OBRA · 1 · A IDEIA</span>
-        <h1>{fase === 'escolher' ? 'Começar por uma planilha' : fase === 'entendi' ? 'O que entendi da sua planilha' : 'Lendo a sua planilha'}</h1>
-      </header>
+    <div className="at-trazer at-trazer--centro at-pl at-pl--centro">
+      {fase === 'escolher' && <button type="button" className="at-trazer__voltar" onClick={onVoltar}>← Voltar</button>}
+      {fase === 'entendi' && <button type="button" className="at-trazer__voltar" onClick={() => { setFase('escolher'); setVisao(null); setEnt(null) }}>← Trocar a planilha</button>}
+      <span className="at-trazer__rotulo">{`TENHO UMA PLANILHA · ${n} DE 3`}</span>
+      <h1>{fase === 'escolher' ? 'Traga a planilha que você usa hoje' : fase === 'entendi' ? 'O que entendi da sua planilha' : 'Lendo a sua planilha'}</h1>
       {erro && <p className="at-ativ__erro" role="alert">{erro}</p>}
 
-      {fase === 'escolher' && (
-        <div className="at-pl__grade">
-          <section className="at-pl__soltar">
-            <b>Escolha a planilha que você usa hoje</b>
-            <Botao onClick={() => void escolher()}>Escolher no computador</Botao>
-            <span className="at-pl__nota">Excel (.xlsx, .xlsm, .xls) ou .csv · até 50 MB · do Google Planilhas: Arquivo › Fazer download › Excel</span>
-            <button type="button" className="at-ativ__link" onClick={onVoltar}>← Prefiro contar a ideia</button>
-          </section>
-          <aside className="at-pl__lado">
-            <span className="at-pl__rotulo at-pl__rotulo--lime">DA PLANILHA AO SISTEMA</span>
-            <b>O Atlas lê tudo: abas, colunas, fórmulas, listas, cores e gráficos.</b>
-            <ol>
-              <li>Lê a planilha aqui no seu computador</li>
-              <li>Conta o que entendeu, em português</li>
-              <li>Confere as contas com o seu Excel</li>
-              <li>Desenha o protótipo a partir dela</li>
-            </ol>
-            <p className="at-pl__privado"><b>Seus dados ficam no seu computador.</b> Para o Claude vão só a estrutura e poucas linhas de exemplo. Os dados de verdade entram no sistema só quando você mandar.</p>
-          </aside>
-        </div>
-      )}
-
+      {fase === 'escolher' && <>
+        <p className="at-trazer__sub">O Atlas lê abas, colunas, fórmulas e listas, e desenha o sistema a partir dela.</p>
+        <button type="button" className="at-trazer__solta" onClick={() => void escolher()} aria-label="Escolher no computador">
+          <span className="at-trazer__solta-ic"><Icone nome="caixa" tamanho={26} /></span>
+          <b>Escolher no computador</b>
+          <span>Excel (.xlsx, .xlsm, .xls) ou .csv · até 50 MB</span>
+        </button>
+        <p className="at-trazer__sub"><b>Seus dados ficam no seu computador.</b> Para o Claude vão só a estrutura e poucas linhas de exemplo. Os dados de verdade entram no sistema só quando você mandar.</p>
+        <button type="button" className="at-trazer__sublink" aria-expanded={verGoogle} onClick={() => setVerGoogle((v) => !v)}>Do Google Planilhas? <b>Veja como baixar</b></button>
+        {verGoogle && <p className="at-trazer__aviso">No Google Planilhas: Arquivo › Fazer download › Excel (.xlsx). Depois escolha o arquivo baixado aqui.</p>}
+      </>}
       {(fase === 'lendo' || fase === 'entendendo') && (
-        <section className="at-pl__lendo">
+        <section className="at-pl__lendo at-ts__largo">
           <div className="at-pl__status" role="status">
             {!visao
               ? <Esperando rotulo="Lendo a planilha" agora="Abrindo o arquivo" costume={[2, 15]} />
@@ -173,54 +169,54 @@ export function ComecarPlanilha({ planilha, arquivos, criarObra, onVoltar, onCon
       )}
 
       {fase === 'entendi' && ent && visao && (
-        <div className="at-pl__grade">
-          <section className="at-pl__entendi">
-            {visao.contas.conferidas > 0 && (
-              <div className={`at-pl__conferencia${tudoBate ? '' : ' at-pl__conferencia--aviso'}`} role="status">
-                <span className="at-pl__ok"><Icone nome={tudoBate ? 'check' : 'ajuda'} tamanho={16} /></span>
-                <div>
-                  <b>{tudoBate ? `Conferi ${visao.contas.conferidas} contas da sua planilha: todas batem.` : `Conferi ${visao.contas.conferidas} contas: ${visao.contas.divergem} não batem com o que o Excel guardou.`}</b>
-                  <span>{tudoBate ? 'Refiz os totais com as regras abaixo e comparei com o seu Excel. Elas viram os testes do seu sistema.' : 'Pode ser uma conta digitada por cima da fórmula. O sistema vai seguir a regra; confira essas linhas na planilha.'}</span>
-                </div>
+        <section className="at-pl__entendi at-ts__largo">
+          {visao.contas.conferidas > 0 && (
+            <div className={`at-pl__conferencia${tudoBate ? '' : ' at-pl__conferencia--aviso'}`} role="status">
+              <span className="at-pl__ok"><Icone nome={tudoBate ? 'check' : 'ajuda'} tamanho={16} /></span>
+              <div>
+                <b>{tudoBate ? `Conferi ${visao.contas.conferidas} contas da sua planilha: todas batem.` : `Conferi ${visao.contas.conferidas} contas: ${visao.contas.divergem} não batem com o que o Excel guardou.`}</b>
+                <span>{tudoBate ? 'Refiz os totais com as regras e comparei com o seu Excel. Elas viram os testes do seu sistema.' : 'Pode ser uma conta digitada por cima da fórmula. O sistema vai seguir a regra; confira essas linhas na planilha.'}</span>
               </div>
-            )}
-            <p className="at-pl__resumo">{ent.resumo}</p>
-            <span className="at-pl__rotulo">O QUE VOCÊ CONTROLA</span>
-            <div className="at-pl__entidades">
-              {ent.entidades.map((e) => (
-                <div key={e.nome} className="at-pl__entidade"><b>{e.nome}</b>{e.quantos !== null && <em>{e.quantos.toLocaleString(localDaTela())}</em>}<span>{e.campos}</span></div>
-              ))}
             </div>
-            {ent.relacoes.map((r) => <span key={r} className="at-pl__nota">{r}</span>)}
-            {ent.regras.length > 0 && <><span className="at-pl__rotulo">AS REGRAS QUE ESTAVAM NAS FÓRMULAS</span><ul className="at-pl__regras">{ent.regras.map((r) => <li key={r}>{r}</li>)}</ul></>}
-            {ent.relatorios.length > 0 && <><span className="at-pl__rotulo">RELATÓRIOS</span><ul className="at-pl__regras">{ent.relatorios.map((r) => <li key={r}>{r}</li>)}</ul></>}
-            <div className="at-pl__acoes">
-              <Botao onClick={() => void seguir()}>Está certo, seguir →</Botao>
-              <button type="button" className="at-ativ__link" onClick={() => { setFase('escolher'); setVisao(null); setEnt(null) }}>Trocar a planilha</button>
+          )}
+          <p className="at-pl__resumo">{ent.resumo}</p>
+          <span className="at-pl__rotulo">O QUE VOCÊ CONTROLA</span>
+          <div className="at-pl__entidades">
+            {ent.entidades.map((e) => (
+              <div key={e.nome} className="at-pl__entidade"><b>{e.nome}</b>{e.quantos !== null && <em>{e.quantos.toLocaleString(localDaTela())}</em>}<span>{e.campos}</span></div>
+            ))}
+          </div>
+          {ent.relacoes.map((r) => <span key={r} className="at-pl__nota">{r}</span>)}
+          {ent.regras.length > 0 && <><span className="at-pl__rotulo">AS REGRAS QUE ESTAVAM NAS FÓRMULAS</span><ul className="at-pl__regras">{ent.regras.map((r) => <li key={r}>{r}</li>)}</ul></>}
+          {ent.relatorios.length > 0 && <><span className="at-pl__rotulo">RELATÓRIOS</span><ul className="at-pl__regras">{ent.relatorios.map((r) => <li key={r}>{r}</li>)}</ul></>}
+          {ent.perguntas.length > 0 && (
+            <div className="at-pl__perguntas">
+              <span className="at-pl__rotulo at-pl__rotulo--lime">{ent.perguntas.length === 1 ? '1 COISA QUE NÃO ENTENDI' : `${ent.perguntas.length} COISAS QUE NÃO ENTENDI`}</span>
+              {ent.perguntas.map((p) => <div key={p.pergunta} className="at-pl__pergunta"><b>{p.pergunta}</b><span>{p.porque}</span></div>)}
             </div>
-          </section>
-          <aside className="at-pl__lado">
-            {ent.perguntas.length > 0 && (
-              <>
-                <span className="at-pl__rotulo at-pl__rotulo--lime">{ent.perguntas.length === 1 ? '1 COISA QUE NÃO ENTENDI' : `${ent.perguntas.length} COISAS QUE NÃO ENTENDI`}</span>
-                {ent.perguntas.map((p) => <div key={p.pergunta} className="at-pl__pergunta"><b>{p.pergunta}</b><span>{p.porque}</span></div>)}
-              </>
-            )}
-            <label htmlFor="pl-fala" className="at-pl__rotulo at-pl__rotulo--caixa">Responder ou pedir mudança, falando</label>
-            <div className="at-pl__fala">
-              <textarea id="pl-fala" rows={3} value={fala} onChange={(e) => setFala(e.target.value)} placeholder="Ex.: Quem aprova é o Marcos, do financeiro. E quero foto da nota fiscal no pedido." />
-              <Microfone gravando={voz.gravando} onAlternar={voz.alternar} />
+          )}
+          {ent.mudancas.length > 0 && <ul className="at-pl__mudancas" role="status">{ent.mudancas.map((m) => <li key={m}><Icone nome="check" tamanho={14} /> {m}</li>)}</ul>}
+          {corrigir && (
+            <div className="at-pl__corrigir">
+              <label htmlFor="pl-fala" className="at-pl__rotulo at-pl__rotulo--caixa">Responder ou pedir mudança, falando</label>
+              <div className="at-pl__fala">
+                <textarea id="pl-fala" rows={3} value={fala} onChange={(e) => setFala(e.target.value)} />
+                <Microfone gravando={voz.gravando} onAlternar={voz.alternar} />
+              </div>
+              <span className="at-pl__nota">Quer acrescentar algo ou mudar alguma regra? Fale ou escreva. O Atlas entende, ajusta o que entendeu e já leva isso para o protótipo.</span>
+              <Botao variante="secundario" onClick={() => void enviarFala()} disabled={!fala.trim() || falando}>{falando ? 'O Atlas está ajustando…' : 'Enviar para o Atlas'}</Botao>
             </div>
-            <span className="at-pl__nota">Quer acrescentar algo ou mudar alguma regra? Use o mesmo botão e fale. O Atlas entende, ajusta o que entendeu e já leva isso para o protótipo.</span>
-            <Botao variante="secundario" onClick={() => void enviarFala()} disabled={!fala.trim() || falando}>{falando ? 'O Atlas está ajustando…' : 'Enviar para o Atlas'}</Botao>
-            {ent.mudancas.length > 0 && <ul className="at-pl__mudancas" role="status">{ent.mudancas.map((m) => <li key={m}><Icone nome="check" tamanho={14} /> {m}</li>)}</ul>}
-            <label className="at-pl__levar">
-              <input type="checkbox" checked={levar} onChange={(e) => setLevar(e.target.checked)} />
-              <span><b>Levar os seus dados para o sistema</b> <em className="at-pl__tag">RECOMENDADO</em><br />Tudo o que está na planilha entra no sistema no primeiro dia. Ninguém digita nada de novo.</span>
-            </label>
-            {(ent.aparelho.celular || ent.aparelho.computador) && <p className="at-pl__nota"><b>Sugestão do Atlas:</b> no celular, {ent.aparelho.celular || '—'}; no computador, {ent.aparelho.computador || '—'}.</p>}
-          </aside>
-        </div>
+          )}
+          <label className="at-pl__levar">
+            <input type="checkbox" checked={levar} onChange={(e) => setLevar(e.target.checked)} />
+            <span><b>Levar os seus dados para o sistema</b> <em className="at-pl__tag">RECOMENDADO</em><br />Tudo o que está na planilha entra no sistema no primeiro dia. Ninguém digita nada de novo.</span>
+          </label>
+          {(ent.aparelho.celular || ent.aparelho.computador) && <p className="at-pl__nota"><b>Sugestão do Atlas:</b> no celular, {ent.aparelho.celular || '—'}; no computador, {ent.aparelho.computador || '—'}.</p>}
+          <div className="at-pl__acoes at-pl__acoes--centro">
+            <Botao onClick={() => void seguir()}>Está certo, seguir →</Botao>
+            {!corrigir && <button type="button" className="at-trazer__sublink" onClick={() => setCorrigir(true)}>{ent.perguntas.length > 0 ? 'Responder ou corrigir o que entendi' : 'Corrigir o que entendi'}</button>}
+          </div>
+        </section>
       )}
     </div>
   )

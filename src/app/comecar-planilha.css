@@ -47,3 +47,8 @@
 .at-pl__rotulo--caixa { text-transform: uppercase; }
 
 .at-pl__status > .at-prog { flex: 1; font-size: 14px; font-weight: 500; }
+
+/* M155 item 5 (Luiz, 19/12/2026): a planilha no molde da obra nova, um passo por tela. */
+.at-pl--centro .at-pl__entendi, .at-pl--centro .at-pl__lendo { display: flex; flex-direction: column; gap: 14px; text-align: left; }
+.at-pl__perguntas, .at-pl__corrigir { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid var(--card-b); background: var(--card); }
+.at-pl__acoes--centro { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 6px; }
