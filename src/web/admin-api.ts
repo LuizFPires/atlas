@@ -121,6 +121,10 @@ export interface AdminApi {
   politica(): Promise<Resp<{ politica: PainelPolitica }>>
   /** Travas recentes: onde as obras dos clientes emperraram nos últimos 7 dias. */
   travas(): Promise<Resp<{ travas: PainelTravas }>>
+  /** Saúde das obras (Luiz, 18/12/2026): o que travou em silêncio, por regra fixa. */
+  saude(): Promise<Resp<{ saude: PainelSaude }>>
+  /** Onde o cliente trava: de cada 100 obras que começaram no período, quantas chegam a cada etapa. */
+  funil(dias: 7 | 30 | 90): Promise<Resp<{ funil: PainelFunil }>>
   /** Consumo: onde a cota do Claude dos clientes foi nos últimos 7 dias. */
   consumo(): Promise<Resp<{ consumo: PainelConsumo }>>
   /** A decisão é sempre da equipe: liberar a obra, manter o embargo ou recusar o uso do Atlas. */
@@ -162,6 +166,11 @@ export interface PainelPolitica { casos: CasoPolitica[]; no_mes: number }
 export type TipoTrava = 'parada' | 'defeito' | 'pedido' | 'retomada' | 'entrega'
 export interface ObraTravada { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; paradas: number; sem_avanco: number; cota: number; defeitos: number; pedidos: number; retomadas: number; ultima_em: string; ultimas: Array<{ tipo: TipoTrava; texto: string; em: string }> }
 export interface PainelTravas { obras: ObraTravada[]; total_7d: number }
+export type TipoAchado = 'nuvem-nao-ligou' | 'nuvem-falhou' | 'esperando-dono' | 'conta-caida' | 'sem-sinal' | 'versao-antiga' | 'cota'
+export interface AchadoSaude { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; tipo: TipoAchado; texto: string; desde: string; detalhe: string; gravidade: 'atencao' | 'vigiar' }
+export interface PainelSaude { resumo: { atencao: number; vigiar: number; saudaveis: number; ativas: number }; obras: AchadoSaude[] }
+export interface EtapaFunil { id: string; nome: string; chegaram: number; pct: number; tempo_medio_ms: number | null }
+export interface PainelFunil { dias: number; total: number; etapas: EtapaFunil[]; mais_param: { id: string; de_cada_100: number } | null; mais_demora: { id: string; ms: number | null } | null; desistencias: number }
 export interface ObraConsumo { licenca_id: string; obra_id: string; obra_nome: string; cliente: string; custo: number; rodadas: number; sem_avanco: number; passos_por_rodada: number; cache_pct: number; por_tipo: Record<string, number>; agentes?: Array<{ agente: string; custo: number }> }
 export interface PainelConsumo { obras: ObraConsumo[]; por_tipo: Array<{ tipo: string; custo: number; rodadas: number }>; por_agente: Array<{ agente: string; custo: number; chamadas: number }>; total_7d: number }
 
@@ -315,6 +324,16 @@ export function criarAdminApi(cfg: ConfigPortal | null = configPortal(), f: type
       const r = await servidor<{ obras?: ObraConsumo[]; por_tipo?: PainelConsumo['por_tipo']; por_agente?: PainelConsumo['por_agente']; total_7d?: number }>('/admin/consumo')
       if (r.ok && Array.isArray(r.obras)) return { ok: true, consumo: { obras: r.obras, por_tipo: Array.isArray(r.por_tipo) ? r.por_tipo : [], por_agente: Array.isArray(r.por_agente) ? r.por_agente : [], total_7d: typeof r.total_7d === 'number' ? r.total_7d : 0 } }
       return r.ok ? { ok: true, consumo: { obras: [], por_tipo: [], por_agente: [], total_7d: 0 } } : r
+    },
+    async saude() {
+      const r = await servidor<Partial<PainelSaude>>('/admin/saude')
+      if (r.ok && r.resumo && Array.isArray(r.obras)) return { ok: true, saude: { resumo: r.resumo, obras: r.obras } }
+      return r.ok ? { ok: true, saude: { resumo: { atencao: 0, vigiar: 0, saudaveis: 0, ativas: 0 }, obras: [] } } : r
+    },
+    async funil(dias) {
+      const r = await servidor<Partial<PainelFunil>>('/admin/funil', { dias })
+      if (r.ok && Array.isArray(r.etapas)) return { ok: true, funil: { dias: r.dias ?? dias, total: r.total ?? 0, etapas: r.etapas, mais_param: r.mais_param ?? null, mais_demora: r.mais_demora ?? null, desistencias: r.desistencias ?? 0 } }
+      return r.ok ? { ok: true, funil: { dias, total: 0, etapas: [], mais_param: null, mais_demora: null, desistencias: 0 } } : r
     },
     async travas() {
       const r = await servidor<{ obras?: ObraTravada[]; total_7d?: number }>('/admin/travas')

@@ -26,6 +26,8 @@ const ROTAS = ['/ativar/solicitar-codigo', '/ativar/solicitar-codigo-link', '/at
   '/celular/obras-vivas',
   // Travas recentes no admin (01/12/2026): as paradas do diário das obras.
   '/status-obras/travas', '/status-obras/consumo',
+  // Saúde das obras e onde o cliente trava (Luiz, 18/12/2026): o retrato de cada obra para o admin.
+  '/status-obras/saude',
   // M41: avisos no celular do dono (a cota voltou, a obra parou, a obra ficou pronta).
   '/celular/avisar',
   // M82: apps prontos dentro do Atlas.
@@ -48,6 +50,7 @@ const LIMITES = {
   '/celular/teste': { corpo: 80_000, resposta: MAX_RESPOSTA }, // o resumo do teste vai até 60 KB no servidor
   '/status-obras/travas': { corpo: 80_000, resposta: MAX_RESPOSTA },
   '/status-obras/consumo': { corpo: 80_000, resposta: MAX_RESPOSTA },
+  '/status-obras/saude': { corpo: 200_000, resposta: MAX_RESPOSTA },
   // M82: os arquivos do app pronto descem de uma vez (código do app; imagens em base64).
   '/apps-prontos/entregar': { corpo: MAX_CORPO, resposta: 25_000_000 },
   '/apps-prontos/envio/arquivo': { corpo: 12_000_000, resposta: MAX_RESPOSTA },

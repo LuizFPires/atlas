@@ -2,6 +2,8 @@
 // Nunca Desktop/Documentos (OneDrive). A pasta é só o diretório da obra: NUNCA guarda segredo.
 // O adaptador real (criar a pasta de verdade no Electron) é pendência de /entregar (app/PENDENTE-ENTREGAR.md).
 
+export interface RetratoDaObra { etapas: Record<string, string>; alertas: Array<{ tipo: string; desde: string; detalhe?: string }>; versao: string }
+
 export interface ObraCriada {
   /** Nome da subpasta (sem barras), ex.: "agenda-da-barbearia-do-ze". */
   pasta: string
@@ -22,6 +24,8 @@ export interface PonteObras {
   abrirPasta(): Promise<void>
   /** Onde a obra parou (Minhas obras → "Continuar"): o que cada etapa já deixou na pasta. */
   situacao?(pasta: string): Promise<SituacaoObra>
+  /** Saúde das obras e onde o cliente trava (Luiz, 18/12/2026): o retrato da obra para o admin, por regra fixa. */
+  retrato?(pasta: string, esperandoDesde: string | null): Promise<RetratoDaObra>
   /** Exclui uma obra em andamento (nunca concluída): para a construção e manda a pasta para a Lixeira. */
   excluir?(pasta: string): Promise<void>
   /** Salva a obra (só a fase de projeto) num arquivo .atlas para enviar a outra pessoa. null = a pessoa cancelou. */

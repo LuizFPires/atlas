@@ -29,7 +29,9 @@ test('a ponte do servidor aceita as rotas do contador e da compra', () => {
   // 6 rotas da ativação/compra + 5 do celular (M33) + o aviso no celular (M41) + 4 dos apps prontos (M82) + o registro da obra (regra B) + 3 do envio para a prateleira + as travas das obras (01/12/2026) + o momento e o teste do celular (03/12/2026) + a atividade ao vivo (11/12/2026).
   // + o protótipo da obra para o celular (16/12/2026).
   // + as obras que existem no computador (17/12/2026).
-  assert.equal(ROTAS.length, 28)
+  // + o retrato das obras para a saúde das obras no admin (18/12/2026).
+  assert.equal(ROTAS.length, 29)
+  assert.ok(ROTAS.includes('/status-obras/saude'))
   assert.ok(ROTAS.includes('/celular/atividade'))
   for (const r of ['/celular/momento', '/celular/teste', '/celular/prototipo']) assert.ok(ROTAS.includes(r))
   assert.ok(ROTAS.includes('/status-obras/travas'))

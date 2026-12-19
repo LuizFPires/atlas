@@ -1119,6 +1119,24 @@ async function situacaoDaNuvemDaObra(pasta) {
   return situacaoDaLigacao({ nuvemEscolhida: nuvemLigada(), temRepo: !!repo, ligada: !!(dir && nuvemCfg.obraLigada(dir)), claudeAutorizado: await nuvemCfg.claudeAutorizado(), appInstalado: app, erro: erroAoLigar.get(String(pasta)) ?? null })
 }
 handle('atlas:nuvem:ligacao', (pasta) => situacaoDaNuvemDaObra(String(pasta)))
+// Saúde das obras e onde o cliente trava (Luiz, 18/12/2026; canvas AdminSaude e AdminFunil): o retrato de cada obra para o admin,
+// por regra fixa (saude-obra.cjs). A situação da nuvem aqui não consulta o GitHub (roda para todas as obras a cada meia hora).
+const retratos = require('./adaptadores/saude-obra.cjs').criarRetratos({ raiz: obras.raiz(), arquivoVistos: path.join(app.getPath('userData'), 'saude-vistos.json') })
+handle('atlas:obras:retrato', async (pasta, esperandoDesde) => {
+  pasta = String(pasta)
+  let nuvem = null
+  try {
+    const dir = dirDaObraVez(pasta)
+    const repo = repoDaPasta(dir)
+    nuvem = situacaoDaLigacao({ nuvemEscolhida: nuvemLigada(), temRepo: !!repo, ligada: nuvemCfg.obraLigada(dir), claudeAutorizado: await nuvemCfg.claudeAutorizado(), appInstalado: null, erro: erroAoLigar.get(pasta) ?? null }).situacao
+  } catch { nuvem = null }
+  let noar = null
+  try { const e = noAr.estado(pasta); if (e && e.fase === 'erro' && e.erro) noar = { fase: 'erro', motivo: String(e.erro.motivo || '') } } catch { noar = null }
+  const etapas = retratos.etapas(pasta)
+  // Obra que ainda não começou não tem GitHub nem nuvem para ligar: não é alerta.
+  if (!etapas.comecar && (nuvem === 'sem-github' || nuvem === 'ligando')) nuvem = null
+  return { etapas, alertas: retratos.alertas(pasta, { nuvem, erroNuvem: erroAoLigar.get(pasta) ?? null, noar, esperandoDesde: typeof esperandoDesde === 'string' ? esperandoDesde : null }), versao: app.getVersion() }
+})
 handle('atlas:nuvem:ligarAgora', async (pasta) => {
   let dir; try { dir = dirDaObraVez(String(pasta)) } catch { return situacaoDaNuvemDaObra(String(pasta)) }
   const repo = repoDaPasta(dir)

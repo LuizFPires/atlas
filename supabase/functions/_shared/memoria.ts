@@ -5,7 +5,7 @@ import type { CanalVez, Vez } from './vez.ts'
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
 import type { AtividadeCelular, CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
-import type { AtividadeRep, ContatoRep, ConversaMarcada, TravaRep, NegocioRep, Representante, AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
+import type { AtividadeRep, ContatoRep, ConversaMarcada, TravaRep, NegocioRep, Representante, AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, SaudeObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
   clientes: Cliente[] = []
@@ -383,6 +383,14 @@ export class StoreMemoria implements Store {
   async consumosRecentes(desde: Date, limite: number) { return this.consumos.filter((c) => c.fim >= desde).sort((a, b) => b.fim.getTime() - a.fim.getTime()).slice(0, limite).map((c) => ({ ...c })) }
   async apagarConsumosAntes(licencaId: string, antes: Date) { this.consumos = this.consumos.filter((c) => c.licenca_id !== licencaId || c.fim >= antes) }
 
+  saudeObras: SaudeObra[] = []
+  async salvarSaude(lista: SaudeObra[]) {
+    for (const x of lista) {
+      this.saudeObras = this.saudeObras.filter((y) => !(y.licenca_id === x.licenca_id && y.obra_id === x.obra_id))
+      this.saudeObras.push(structuredClone(x))
+    }
+  }
+  async saudeRecentes(desde: Date, limite: number) { return this.saudeObras.filter((x) => x.atualizado_em >= desde).slice(0, limite).map((x) => structuredClone(x)) }
   travas: TravaObra[] = []
   async registrarTravas(lista: TravaObra[]) {
     for (const t of lista) {

@@ -787,3 +787,10 @@ button.cr-acao { background: transparent; cursor: pointer; font: inherit; }
 .rc-abas button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--lime); }
 .rc-abas button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 .rc-painel { display: grid; gap: 16px; }
+/* Saúde das obras e onde o cliente trava (Luiz, 18/12/2026; canvas AdminSaude e AdminFunil). */
+.ad-tab { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ad-tab th { text-align: left; font: 500 11px var(--fonte-mono, 'Geist Mono', monospace); letter-spacing: .14em; text-transform: uppercase; color: var(--mute2); padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+.ad-tab td { padding: 14px 12px 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ad-tab .ad-st:empty { display: inline-block; width: 10px; height: 10px; min-height: 0; padding: 0; border-radius: 99px; vertical-align: middle; }
+.ad-barra { height: 8px; margin-top: 8px; border-radius: 99px; background: var(--line); overflow: hidden; max-width: 420px; }
+.ad-barra > span { display: block; height: 100%; background: var(--lime, #c6f135); border-radius: 99px; }

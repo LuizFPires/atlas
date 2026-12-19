@@ -231,6 +231,25 @@ export function criarAdminFixture(agora: number = Date.now()): AdminApi {
       { licenca_id: 'lic-0007', obra_id: 'orcamento-de-obra', obra_nome: 'Orçamento de obra', cliente: 'Eduardo T.', custo: 36.5, rodadas: 40, sem_avanco: 9, passos_por_rodada: 52, cache_pct: 91, por_tipo: { linha: 31.9, pedido: 2.6, ajuda: 2 }, agentes: [{ agente: 'implementador', custo: 22.1 }, { agente: 'qa', custo: 5.2 }, { agente: 'coordenador', custo: 3.1 }] },
       { licenca_id: 'lic-0011', obra_id: 'banco-de-imagens', obra_nome: 'Banco de imagens', cliente: 'Rafael M.', custo: 11.87, rodadas: 16, sem_avanco: 1, passos_por_rodada: 38, cache_pct: 87, por_tipo: { linha: 9.3, pedido: 1.5, ajuda: 0.07, vistoria: 1 } },
     ] }) as PainelConsumo }),
+    // Luiz, 18/12/2026: os números do canvas AdminSaude e AdminFunil (são de exemplo).
+    saude: () => ok({ saude: { resumo: { atencao: 4, vigiar: 7, saudaveis: 61, ativas: 72 }, obras: [
+      { licenca_id: 'l1', obra_id: 'apv', obra_nome: 'APV', cliente: 'João', tipo: 'nuvem-nao-ligou', texto: 'Nuvem escolhida, mas a obra nunca ligou', desde: new Date(Date.now() - 2 * 864e5).toISOString(), detalhe: 'O aviso "ligar agora" já aparece para ele', gravidade: 'atencao' },
+      { licenca_id: 'l2', obra_id: 'zoe', obra_nome: 'Zoe Clinic', cliente: 'Zoe', tipo: 'nuvem-falhou', texto: 'A nuvem do GitHub não ligou', desde: new Date(Date.now() - 5 * 36e5).toISOString(), detalhe: 'O GitHub recusou a chave da nuvem: pedir para religar o GitHub', gravidade: 'atencao' },
+      { licenca_id: 'l3', obra_id: 'carta', obra_nome: 'Carta Viva', cliente: 'Luiz', tipo: 'esperando-dono', texto: 'Parada esperando o dono', desde: new Date(Date.now() - 3 * 864e5).toISOString(), detalhe: 'Uma pergunta ou aprovação sem resposta', gravidade: 'atencao' },
+      { licenca_id: 'l4', obra_id: 'barbearia', obra_nome: 'Barbearia do Zé', cliente: 'Zé', tipo: 'conta-caida', texto: 'Uma conta caiu: o colocar no ar falha', desde: new Date(Date.now() - 40 * 6e4).toISOString(), detalhe: 'Pedir para religar a conta', gravidade: 'atencao' },
+      { licenca_id: 'l5', obra_id: 'padua', obra_nome: 'Ponto da Pádua', cliente: 'Pádua', tipo: 'versao-antiga', texto: 'Versão do Atlas antiga (0.1.1140)', desde: new Date(Date.now() - 6 * 864e5).toISOString(), detalhe: 'O computador não abriu o Atlas desde então', gravidade: 'vigiar' },
+      { licenca_id: 'l6', obra_id: 'agenda', obra_nome: 'Agenda Mariana', cliente: 'Mariana', tipo: 'cota', texto: 'A cota acabou 4 vezes nesta semana', desde: new Date(Date.now() - 864e5).toISOString(), detalhe: 'Talvez valha sugerir um plano maior do Claude', gravidade: 'vigiar' },
+      { licenca_id: 'l7', obra_id: 'lima', obra_nome: 'Orçamentos Lima', cliente: 'Lima', tipo: 'sem-sinal', texto: 'Sem sinal do computador', desde: new Date(Date.now() - 26 * 36e5).toISOString(), detalhe: 'Obra no meio da construção', gravidade: 'vigiar' },
+    ] } }),
+    funil: (dias: 7 | 30 | 90) => ok({ funil: { dias, total: 214, etapas: [
+      { id: 'ideia', nome: 'Ideia', chegaram: 214, pct: 100, tempo_medio_ms: 6 * 6e4 },
+      { id: 'estilo', nome: 'Estilo', chegaram: 197, pct: 92, tempo_medio_ms: 4 * 6e4 },
+      { id: 'nome', nome: 'Nome', chegaram: 193, pct: 90, tempo_medio_ms: 6e4 },
+      { id: 'telas', nome: 'Telas', chegaram: 173, pct: 81, tempo_medio_ms: 22 * 6e4 },
+      { id: 'comecar', nome: 'Contas e começar', chegaram: 124, pct: 58, tempo_medio_ms: 38 * 6e4 },
+      { id: 'construcao', nome: 'Construção', chegaram: 105, pct: 49, tempo_medio_ms: 2 * 864e5 },
+      { id: 'noar', nome: 'No ar', chegaram: 88, pct: 41, tempo_medio_ms: null },
+    ], mais_param: { id: 'comecar', de_cada_100: 23 }, mais_demora: { id: 'construcao', ms: 2 * 864e5 }, desistencias: 12 } }),
     travas: () => ok({ travas: { total_7d: 17, obras: [
       { licenca_id: 'lic-0007', obra_id: 'orcamento-de-obra', obra_nome: 'Orçamento de obra', cliente: 'Eduardo T.', paradas: 12, sem_avanco: 9, cota: 3, defeitos: 2, pedidos: 1, retomadas: 4, ultima_em: atras(agora, 40 * 60_000), ultimas: [
         { tipo: 'pedido', texto: 'Pediu a você: falta testar logado no site com a sua conta.', em: atras(agora, 40 * 60_000) },

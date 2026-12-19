@@ -531,6 +531,9 @@ export interface Store {
   /** politica_eventos WHERE criado_em >= desde ORDER BY criado_em DESC LIMIT n (painel). */
   eventosPoliticaRecentes(desde: Date, limite: number): Promise<EventoPolitica[]>
   /** Travas recentes no admin: grava ignorando repetidas (licença+obra+tipo+em) e lê as desde uma data. */
+  // Saúde das obras e onde o cliente trava (Luiz, 18/12/2026): o retrato mais novo de cada obra (0078).
+  salvarSaude(lista: SaudeObra[]): Promise<void>
+  saudeRecentes(desde: Date, limite: number): Promise<SaudeObra[]>
   registrarTravas(travas: TravaObra[]): Promise<void>
   travasRecentes(desde: Date, limite: number): Promise<TravaObra[]>
   apagarTravasAntes(licencaId: string, antes: Date): Promise<void>
@@ -650,3 +653,14 @@ export const HASH_RE = /^[0-9a-f]{64}$/
 
 /** M82: um app pronto da prateleira que é da licença. */
 export interface AppProntoDaLicenca { segmento: 'barbearia' | 'restaurante' | 'mercearia' | 'academia'; origem: 'compra' | 'incluso' }
+
+/** O retrato de uma obra que o computador manda (Luiz, 18/12/2026): em que etapa chegou e quando, e o que o vigia achou. */
+export interface SaudeObra {
+  licenca_id: string
+  obra_id: string
+  obra_nome: string
+  etapas: Record<string, string>
+  alertas: Array<{ tipo: string; desde: string; detalhe?: string }>
+  versao: string
+  atualizado_em: Date
+}

@@ -1225,3 +1225,26 @@ test('as telas que sobem para o celular são só as de celular, sem rolar para o
   expect(doc).not.toContain('tela-painel-do-dono')
   expect(doc).toContain('overflow-x:hidden')
 })
+
+// Luiz, 18/12/2026 (canvas AdminSaude e AdminFunil; "SIM" 19/12 05h54): o retrato de cada obra vai ao admin (saúde das obras e
+// onde o cliente trava). Todas as obras da pasta, também as que ainda não começaram; "esperando o dono" sai do painel.
+test('saúde das obras: manda o retrato de todas as obras (etapas, alertas e versão), no máximo a cada meia hora', async () => {
+  const { ex, canal, pontes } = montar()
+  const enviados: Array<{ obras: unknown[]; versao: string }> = []
+  canal.saude = async (obras, versao) => { enviados.push({ obras, versao }) }
+  const pedidos: Array<[string, string | null]> = []
+  pontes.obras.retrato = async (pasta: string, esperandoDesde: string | null) => { pedidos.push([pasta, esperandoDesde]); return { etapas: { ideia: '2026-12-18T10:00:00.000Z' }, alertas: [], versao: '0.1.1252' } }
+  await pontes.obras.criarSubpasta('barbearia')
+  await pontes.obras.criarSubpasta('ideia nova')
+  await ex.publicarSaude()
+  expect(enviados).toHaveLength(1)
+  expect(enviados[0].versao).toBe('0.1.1252')
+  expect(enviados[0].obras).toEqual([
+    { obra_id: 'barbearia', obra_nome: 'barbearia', etapas: { ideia: '2026-12-18T10:00:00.000Z' }, alertas: [] },
+    { obra_id: 'ideia-nova', obra_nome: 'ideia nova', etapas: { ideia: '2026-12-18T10:00:00.000Z' }, alertas: [] },
+  ])
+  await ex.publicarSaude()
+  expect(enviados).toHaveLength(1) // meia hora
+  await ex.publicarSaude(true)
+  expect(enviados).toHaveLength(2)
+})
