@@ -1,6 +1,7 @@
 // Recebimentos do representante (Luiz, 13/12/2026): o que ganhou, a curva de crescimento com a projeção, o "e se eu
 // fechar…" do funil, as metas do mês (que ele mesmo se dá) e as vendas por mês. Mesma regra do servidor: a faixa vem do
 // faturamento bruto e o percentual vale sobre o líquido. Tudo que é projeção diz que é estimativa.
+import { localDaTela } from '../i18n/formato'
 import { useState, type FormEvent } from 'react'
 import { Icone } from '../ui/Icone'
 import type { MetasRep, PainelDoRepresentante, RepresentanteApi } from './representante-api'
@@ -9,13 +10,13 @@ import { linkWhatsapp } from './representante-agenda'
 import { useCrm } from './RepresentanteCrm'
 import { ETAPAS, NOME_DO_PLANO, planoDoValor, type EtapaNegocio } from './representante-crm'
 
-const reais = (v: number, casas = 2) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas })
-const pct = (v: number) => `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
+const reais = (v: number, casas = 2) => v.toLocaleString(localDaTela(), { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas })
+const pct = (v: number) => `${v.toLocaleString(localDaTela(), { maximumFractionDigits: 2 })}%`
 const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MES_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const curto = (mes: string) => MES_CURTO[Number(mes.slice(5, 7)) - 1] ?? mes
 const nomeDoMes = (mes: string) => `${MES_LONGO[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`
-const milhar = (v: number) => (v >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k` : String(Math.round(v)))
+const milhar = (v: number) => (v >= 1000 ? `${(v / 1000).toLocaleString(localDaTela(), { maximumFractionDigits: 1 })}k` : String(Math.round(v)))
 
 function Curva({ curva, meta, fechados = 0 }: { curva: ReturnType<typeof projetarCurva>; meta: number | null; fechados?: number }) {
   const { real, projecao, margem } = curva
@@ -135,7 +136,7 @@ export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteAp
       <div className="ad-kpis" role="group" aria-label="Seus números">
         <div className="ad-kpi"><span className="ad-kpi-nome">Você recebe neste mês</span><span className="ad-kpi-v">{reais(r.recebe_mes)}</span><span className={variacao !== null && variacao < 0 ? 'rc-desce' : 'rc-sobe'}>{variacao === null ? 'primeiro mês da carteira' : `${variacao >= 0 ? '↑' : '↓'} ${pct(Math.abs(Math.round(variacao)))} sobre o mês passado`}</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Já recebido</span><span className="ad-kpi-v">{reais(recebido)}</span><span className="ad-mute2">{`nos meses fechados (${p.recebimentos.filter((m) => m.fechado).length})`}</span></div>
-        <div className="ad-kpi"><span className="ad-kpi-nome">Clientes pagando</span><span className="ad-kpi-v">{pagando.toLocaleString('pt-BR')}</span><span className="rc-sobe">{novosNoMes ? `+${novosNoMes} neste mês` : 'nenhum novo neste mês'}</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Clientes pagando</span><span className="ad-kpi-v">{pagando.toLocaleString(localDaTela())}</span><span className="rc-sobe">{novosNoMes ? `+${novosNoMes} neste mês` : 'nenhum novo neste mês'}</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Sua faixa</span><span className="ad-kpi-v">{pct(r.faixa)}</span><span className="ad-mute2">{r.proxima ? `faltam ${reais(r.proxima.falta, 0)} de faturamento para ${pct(r.proxima.faixa)}` : 'a faixa mais alta'}</span></div>
       </div>
 

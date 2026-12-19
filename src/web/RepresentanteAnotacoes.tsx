@@ -1,5 +1,6 @@
 // Luiz, 13/12/2026 (14h22): anotações em cartões (ideia 4 das referências de CRM, tela "Notes" do Venture).
 // Tudo o que ele anotou de todos os contatos num quadro só: busca, filtro por tipo e "Nova anotação" (texto com microfone).
+import { fusoDaTela, localDaTela } from '../i18n/formato'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Icone, Microfone, useVoz, type NomeIcone } from '../ui'
 import type { Anotacao, RepresentanteApi } from './representante-api'
@@ -8,14 +9,14 @@ import { TIPOS_ATIVIDADE, type Contato, type TipoAtividade } from './representan
 const ICONE: Record<TipoAtividade, NomeIcone> = { whatsapp: 'whatsapp', ligacao: 'telefone', reuniao: 'calendario', email: 'email', nota: 'lista' }
 const nomeTipo = (t: TipoAtividade) => TIPOS_ATIVIDADE.find((x) => x.id === t)?.nome ?? t
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })
+const hora = (iso: string) => new Date(iso).toLocaleTimeString(localDaTela(), { timeZone: fusoDaTela(), hour: '2-digit', minute: '2-digit' })
 const diaDe = (iso: string | number) => new Date(new Date(iso).getTime() - 3 * 3600_000).toISOString().slice(0, 10)
 /** Título de cada dia da linha do tempo: "Hoje", "Ontem" ou o dia por extenso (horário de Brasília). */
 function nomeDoDia(dia: string): string {
   const hoje = diaDe(Date.now()), ontem = diaDe(Date.now() - 86_400_000)
   if (dia === hoje) return 'Hoje'
   if (dia === ontem) return 'Ontem'
-  const txt = new Date(`${dia}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', ...(dia.slice(0, 4) !== hoje.slice(0, 4) ? { year: 'numeric' } : {}) })
+  const txt = new Date(`${dia}T12:00:00Z`).toLocaleDateString(localDaTela(), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', ...(dia.slice(0, 4) !== hoje.slice(0, 4) ? { year: 'numeric' } : {}) })
   return txt.charAt(0).toUpperCase() + txt.slice(1)
 }
 

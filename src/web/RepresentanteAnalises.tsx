@@ -1,6 +1,7 @@
 // Análises do representante (Luiz, 13/12/2026, 14h24 e 14h54; funil aprovado às 15h42): como a carteira anda, mês a mês.
 // Duas abas: Vendas (quanto recebeu, indicadores, o funil de órbitas, os clientes do mês) e Atividade (tarefas e o que ele
 // registrou). Um período só vale para a tela toda: 3, 6, 12 meses, 2 anos ou "Escolher…" (de / até).
+import { localDaTela } from '../i18n/formato'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../ui'
 import type { ConversaRep } from './representante-agenda'
@@ -17,12 +18,12 @@ type Aba = 'recebido' | 'indicadores' | 'funil' | 'clientes' | 'atividade'
 const ABAS: ReadonlyArray<[Aba, string]> = [['recebido', 'Você recebeu'], ['indicadores', 'Indicadores'], ['funil', 'Funil'], ['clientes', 'Clientes do mês'], ['atividade', 'Atividade']]
 type Ir = (aba: 'propostas' | 'carteira' | 'inicio') => void
 
-const reais = (v: number, casas = 2) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas })
+const reais = (v: number, casas = 2) => v.toLocaleString(localDaTela(), { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas })
 const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MES_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const curto = (mes: string) => MES_CURTO[Number(mes.slice(5, 7)) - 1] ?? mes
 const nomeDoMes = (mes: string) => `${MES_LONGO[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`
-const milhar = (v: number) => (v >= 1000 ? `${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k` : String(Math.round(v)))
+const milhar = (v: number) => (v >= 1000 ? `${(v / 1000).toLocaleString(localDaTela(), { maximumFractionDigits: 1 })}k` : String(Math.round(v)))
 const hojeBrasilia = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
 const lerFeitas = (dia: string) => { try { const v = JSON.parse(localStorage.getItem(`atlas.representante.feitas.${dia}`) ?? '[]'); return Array.isArray(v) ? v.map(String) : [] } catch { return [] } }
 const deBR = (dia: string) => dia.split('-').reverse().join('/')
