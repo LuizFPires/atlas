@@ -1,0 +1,24 @@
+# Varredura de segredos (gitleaks) do Atlas — barra chave/token/segredo REAL num PR antes do merge.
+# Arquivos de teste/fixture, exemplos e protótipos usam segredos FAKE de propósito
+# (para testar a redação de segredos), então entram na allowlist e não contam como vazamento.
+title = "Atlas gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixtures de teste, exemplos e protótipos (segredos fake)"
+paths = [
+  '''(^|/)\.gitleaks\.toml$''',
+  '''.*\.test\.(ts|tsx)$''',
+  '''.*\.teste\.cjs$''',
+  '''(^|/)\.env\.example$''',
+  '''(^|/)docs/.*''',
+  '''(^|/)prototipo/.*''',
+]
+regexes = [
+  '''sk_(live|test)_abc''',
+  '''ghp_[Aa]bcdef''',
+  '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxIn0''',
+  '''password=segredo123''',
+]

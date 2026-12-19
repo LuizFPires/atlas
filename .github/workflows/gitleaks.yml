@@ -1,0 +1,22 @@
+# Varredura de segredos nos Pull Requests (gitleaks) — equivalente gratuito ao secret scanning.
+# Barra chave/token/segredo real antes do merge na main. Config: .gitleaks.toml.
+name: segredos (gitleaks)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
