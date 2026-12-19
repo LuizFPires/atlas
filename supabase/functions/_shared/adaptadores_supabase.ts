@@ -375,8 +375,9 @@ export function criarStoreSupabase() {
     async registrarDispositivoTeste(hmac: string, licencaId: string, quando: Date) {
       return (await rpc('registrar_dispositivo_teste', { p_hmac: hmac, p_licenca: licencaId, p_quando: iso(quando) })) === true
     },
-    async inserirAtivacao(lid: string, hash: string, quando: Date, tokenHash: string) {
-      ok(await t('ativacoes').insert({ licenca_id: lid, computador_hash: hash, token_hash: tokenHash, ativo: true, ativado_em: iso(quando) }), 'inserirAtivacao')
+    async inserirAtivacao(lid: string, hash: string, quando: Date, tokenHash: string, limite?: number) {
+      // 0081: atômico no banco — confere o limite do plano e insere numa só operação (sem corrida).
+      return (await rpc('inserir_ativacao_limitada', { p_licenca: lid, p_computador_hash: hash, p_token_hash: tokenHash, p_limite: limite, p_quando: iso(quando) })) === true
     },
     async rotacionarToken(id: string, tokenHash: string) { ok(await t('ativacoes').update({ token_hash: tokenHash }).eq('id', id), 'rotacionarToken') },
     async trocarAtivacao(p: any) {

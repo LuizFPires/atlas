@@ -120,8 +120,9 @@ export async function confirmarAtivacao(d: Deps, a: { email: string; codigo: str
   if (!lic) throw new ErroRegra('sem_licenca', 'Não achamos essa licença. Confira se é o mesmo e-mail da compra.', 404)
   // Planos (0041): Start 1 computador, Team até 2, Master até 4. O mesmo computador ativando de novo não conta como outro.
   const atual = await d.store.ativacaoDoComputador(lic.id, a.computador_hash)
+  let limite = 0
   if (!atual) {
-    const limite = COMPUTADORES[(await d.store.planoDaLicenca(lic.id)).plano]
+    limite = COMPUTADORES[(await d.store.planoDaLicenca(lic.id)).plano]
     if ((await d.store.ativacoesAtivas(lic.id)).length >= limite) {
       throw new ErroRegra('outro_computador', limite === 1
         ? 'Essa licença já está em outro computador. Use "Trocar de computador" no portal.'
@@ -154,7 +155,12 @@ export async function confirmarAtivacao(d: Deps, a: { email: string; codigo: str
   if (atual) await d.store.rotacionarToken(atual.id, tokenHash)
   else {
     if (dispositivo && !(await d.store.registrarDispositivoTeste(dispositivo, lic.id, d.agora()))) throw new ErroRegra('ja_testou_neste_computador', MSG_JA_TESTOU, 409)
-    await d.store.inserirAtivacao(lic.id, a.computador_hash, d.agora(), tokenHash)
+    // 0081: a inserção confere o limite atomicamente; se a corrida encheu o plano, barra aqui.
+    if (!(await d.store.inserirAtivacao(lic.id, a.computador_hash, d.agora(), tokenHash, limite))) {
+      throw new ErroRegra('outro_computador', limite === 1
+        ? 'Essa licença já está em outro computador. Use "Trocar de computador" no portal.'
+        : `O seu plano já está em ${limite} computadores, que é o limite dele. Desligue um no portal ("Trocar de computador") ou suba de plano.`, 409)
+    }
     // Os sinais entram no mesmo registro do computador (o primeiro teste que usou fica dono; os outros só contam).
     for (const h of sinais) await d.store.registrarDispositivoTeste(h, lic.id, d.agora()).catch(() => false)
   }
