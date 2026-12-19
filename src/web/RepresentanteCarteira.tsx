@@ -1,6 +1,7 @@
 // Carteira do representante (Luiz, 13/12/2026): Contatos e Clientes num menu só, com as abas Leads e Clientes, para
 // acompanhar cada um de perto — reunião marcada, último contato, quanto o cliente usa o Atlas — e agir na hora
 // (WhatsApp, e-mail, ligar, parabenizar quem usa muito, oferecer ajuda a quem parou). Ideias da referência de CRM do Luiz.
+import { localDaTela } from '../i18n/formato'
 import { MandarMensagem, ModelosDeMensagem, type Destinatario } from './RepresentanteModelos'
 import { MODELOS_PRONTOS, type ModeloMensagem } from './representante-modelos'
 import { useEffect, useMemo, useState } from 'react'
@@ -11,7 +12,7 @@ import { enriquecerLeads, type Lead } from './representante-carteira'
 import { etapaDe, filtrarContatos, NOME_DO_PLANO } from './representante-crm'
 import { FormContato, UmContato, useCrm } from './RepresentanteCrm'
 
-const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const reais = (v: number) => v.toLocaleString(localDaTela(), { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const primeiro = (nome: string) => nome.trim().split(/\s+/)[0]
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const DIA = 86_400_000

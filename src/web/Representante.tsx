@@ -1,3 +1,4 @@
+import { fusoDaTela, localDaTela } from '../i18n/formato'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { CampoFalado, Icone } from '../ui'
 import type { NomeIcone } from '../ui/Icone'
@@ -16,14 +17,16 @@ import { SinoDeAvisos } from './RepresentanteAvisos'
 import { Anotacoes } from './RepresentanteAnotacoes'
 import { Analises } from './RepresentanteAnalises'
 import './admin.css'
+import { guardarIdioma, lerCookieIdioma, type Idioma } from '../i18n/idioma'
+import { usarIdiomaNaTela } from '../i18n/app'
 
 // M91 — Painel do representante (Luiz, 04 e 05/12/2026). Entra com e-mail e senha. Vê só a carteira dele:
 // quanto recebe no mês, a faixa, os clientes (inclusive os atrasados) e os recebimentos mês a mês.
 // Propostas (quadro) e Contatos vêm do Pipeflow CRM do Luiz (RepresentanteCrm.tsx). Agenda (M92) em RepresentanteAgenda.tsx; o envio da nota fiscal é o próximo passo.
 
-const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
-const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '')
+const reais = (v: number) => v.toLocaleString(localDaTela(), { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const pct = (v: number) => `${v.toLocaleString(localDaTela(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(localDaTela(), { timeZone: fusoDaTela() }) : '')
 const semHttps = (link: string) => link.replace(/^https?:\/\//, '')
 // Luiz, 13/12/2026: Contatos e Clientes viraram a Carteira (abas Leads e Clientes); o Mapa entrou no menu.
 type Aba = 'inicio' | 'agenda' | 'propostas' | 'carteira' | 'anotacoes' | 'mapa' | 'recebimentos' | 'analises'
@@ -38,7 +41,26 @@ const MENU: Array<{ id: Aba; nome: string; icone: NomeIcone }> = [
   { id: 'analises', nome: 'Análises', icone: 'grafico' },
 ]
 
+/** M157 (Luiz, 13/12/2026): o idioma do painel. Começa pelo ?idioma= do endereço, depois pela escolha guardada; senão português. */
+function idiomaInicial(): Idioma {
+  const q = new URLSearchParams(window.location.search).get('idioma')
+  return q === 'en' || q === 'pt' ? q : lerCookieIdioma() ?? 'pt'
+}
+
+/** As duas opções de idioma, sempre escritas no próprio idioma (não passam pela tradução). */
+export function TrocaIdioma({ idioma, onTrocar }: { idioma: Idioma; onTrocar: (i: Idioma) => void }) {
+  return (
+    <div className="rp-idioma" role="group" aria-label="Idioma / Language" translate="no">
+      <button type="button" aria-pressed={idioma === 'pt'} lang="pt-BR" onClick={() => onTrocar('pt')}>Português</button>
+      <button type="button" aria-pressed={idioma === 'en'} lang="en" onClick={() => onTrocar('en')}>English</button>
+    </div>
+  )
+}
+
 export function Representante({ api }: { api: RepresentanteApi }) {
+  const [idioma, setIdioma] = useState<Idioma>(idiomaInicial)
+  useEffect(() => usarIdiomaNaTela(idioma), [idioma])
+  const trocarIdioma = (i: Idioma) => { guardarIdioma(i); setIdioma(i) }
   const [nome, setNome] = useState<string | null>(null)
   const [situacao, setSituacao] = useState<SituacaoRep>('ativo')
   const [carregando, setCarregando] = useState(api.logado())
@@ -64,17 +86,21 @@ export function Representante({ api }: { api: RepresentanteApi }) {
     return () => { vivo = false }
   }, [api, recuperacao])
 
-  if (recuperacao) return <NovaSenha api={api} token={recuperacao.token} vencido={recuperacao.vencido} onVoltar={(msg) => { setRecuperacao(null); setInfo(msg) }} />
-  if (carregando) return <div className="ad-solo"><p role="status" className="ad-mute">Abrindo o seu painel…</p></div>
-  if (nome === null) return <Entrada api={api} aviso={aviso} info={info} onEntrou={(n, s) => { setNome(n); setSituacao(s); setInfo('') }} />
-  return <PainelRepresentante api={api} nome={nome} situacao={situacao} onSair={() => { api.sair(); setNome(null); setAviso('') }} />
+  // A troca de idioma monta a tela de novo (key): o texto em português volta inteiro ao sair do inglês.
+  const troca = <TrocaIdioma idioma={idioma} onTrocar={trocarIdioma} />
+  let tela: ReactNode
+  if (recuperacao) tela = <NovaSenha api={api} token={recuperacao.token} vencido={recuperacao.vencido} onVoltar={(msg) => { setRecuperacao(null); setInfo(msg) }} troca={troca} />
+  else if (carregando) tela = <div className="ad-solo"><p role="status" className="ad-mute">Abrindo o seu painel…</p></div>
+  else if (nome === null) tela = <Entrada api={api} aviso={aviso} info={info} onEntrou={(n, s) => { setNome(n); setSituacao(s); setInfo('') }} troca={troca} />
+  else tela = <PainelRepresentante api={api} nome={nome} situacao={situacao} onSair={() => { api.sair(); setNome(null); setAviso('') }} troca={troca} />
+  return <div key={idioma} className="rp-idioma-raiz">{tela}</div>
 }
 
 const Marca = () => <div className="ad-marca"><Monograma fundo="escuro" largura={40} altura={22} /><NomeAtlas fundo="escuro" largura={96} altura={14} /></div>
 // Luiz, 13/12/2026: o menu recolhe como o do admin (só os ícones). Luiz, 13/12/2026 (10h31): começa recolhido, como o do admin;
 // Luiz, 13/12/2026 (12h48): sempre abre recolhido; aberto vale só até recarregar a página (não guarda mais a escolha).
 
-function Entrada({ api, aviso, info: infoInicial, onEntrou }: { api: RepresentanteApi; aviso: string; info: string; onEntrou: (nome: string, situacao: SituacaoRep) => void }) {
+function Entrada({ api, aviso, info: infoInicial, onEntrou, troca }: { api: RepresentanteApi; aviso: string; info: string; onEntrou: (nome: string, situacao: SituacaoRep) => void; troca?: ReactNode }) {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState(aviso)
@@ -99,6 +125,7 @@ function Entrada({ api, aviso, info: infoInicial, onEntrou }: { api: Representan
     <div className="ad-solo">
       <form className="ad-login" onSubmit={confirmar} noValidate>
         <Marca />
+        {troca}
         <span className="ad-rotulo-lime">REPRESENTANTE</span>
         <h1>Entrar no seu painel</h1>
         <CampoFalado rotulo="Seu e-mail" type="email" autoComplete="email" valor={email} onChange={setEmail} placeholder="voce@exemplo.com.br" juntar={juntarFalaEmail} />
@@ -113,7 +140,7 @@ function Entrada({ api, aviso, info: infoInicial, onEntrou }: { api: Representan
   )
 }
 
-function NovaSenha({ api, token, vencido, onVoltar }: { api: RepresentanteApi; token: string; vencido: boolean; onVoltar: (aviso: string) => void }) {
+function NovaSenha({ api, token, vencido, onVoltar, troca }: { api: RepresentanteApi; token: string; vencido: boolean; onVoltar: (aviso: string) => void; troca?: ReactNode }) {
   const [senha, setSenha] = useState('')
   const [conf, setConf] = useState('')
   const [erro, setErro] = useState(vencido ? MSG_LINK_VENCIDO.replace('“Esqueci minha senha”', '“Criar ou trocar a minha senha”') : '')
@@ -133,6 +160,7 @@ function NovaSenha({ api, token, vencido, onVoltar }: { api: RepresentanteApi; t
     <div className="ad-solo">
       <form className="ad-login" onSubmit={gravar} noValidate>
         <Marca />
+        {troca}
         <span className="ad-rotulo-lime">REPRESENTANTE</span>
         <h1>Crie a sua senha</h1>
         {!vencido && (
@@ -152,7 +180,7 @@ function NovaSenha({ api, token, vencido, onVoltar }: { api: RepresentanteApi; t
 
 /** No app do celular (perfis, 13/12/2026): `noApp.topo` vai no alto e a barra de baixo troca o menu da esquerda.
  *  `consulta` = o administrador vendo como este representante: tudo só para ler. */
-export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consulta = false }: { api: RepresentanteApi; nome: string; situacao: SituacaoRep; onSair: () => void; noApp?: { topo: ReactNode }; consulta?: boolean }) {
+export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consulta = false, troca }: { api: RepresentanteApi; nome: string; situacao: SituacaoRep; onSair: () => void; noApp?: { topo: ReactNode }; consulta?: boolean; /** M157: a troca de idioma, no pé do menu (aberto). */ troca?: ReactNode }) {
   const [aba, setAba] = useState<Aba>('inicio')
   const [p, setP] = useState<PainelDoRepresentante | null>(null)
   const [erro, setErro] = useState('')
@@ -185,6 +213,7 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
             <Icone nome="chevron" tamanho={18} />
           </button>
           {!recolhido && <span>{nome}</span>}
+          {!recolhido && troca}
           <button type="button" className="ad-link" aria-label="Sair" title="Sair" onClick={onSair}>{recolhido ? <Icone nome="x" tamanho={18} /> : 'Sair'}</button>
         </div>
       </aside>}
@@ -196,7 +225,7 @@ export function PainelRepresentante({ api, nome, situacao, onSair, noApp, consul
         {situacao === 'desligado' && <p role="status" aria-label="Sua situação" className="ad-aviso-msg">A sua parceria com o Atlas foi encerrada{p?.representante.desligado_em ? ` em ${dia(p.representante.desligado_em)}` : ''}. Você recebe o que os seus clientes pagaram até esse dia, com o percentual do dia da saída. A indenização da lei dos representantes, quando couber, é paga à parte.</p>}
         {erro && <p role="alert" className="ad-erro">{erro}</p>}
         {!p && !erro && (aba === 'inicio' || aba === 'recebimentos') && <p role="status" className="ad-mute">Carregando a sua carteira…</p>}
-        {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">{new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' })}</span></div>}
+        {aba === 'inicio' && <div className="ad-titulo"><h1>Olá, {primeiroNome}</h1><span className="ad-mute">{new Date().toLocaleDateString(localDaTela(), { timeZone: fusoDaTela(), weekday: 'long', day: 'numeric', month: 'long' })}</span></div>}
         {aba === 'inicio' && <Hoje api={api} p={p} podeMexer={situacao !== 'desligado'} onAgenda={() => setAba('agenda')} />}
         {p && aba === 'inicio' && <Inicio p={p} />}
         {p && aba === 'inicio' && <NegociosNoInicio api={api} />}
@@ -224,7 +253,7 @@ function Inicio({ p }: { p: PainelDoRepresentante }) {
       <div className="ad-kpis" role="group" aria-label="Seu mês até agora">
         <div className="ad-kpi"><span className="ad-kpi-nome">Você recebe neste mês</span><span className="ad-kpi-v">{reais(r.recebe_mes)}</span><span className="ad-mute2">{pct(r.faixa)} do valor líquido de {reais(r.liquido_mes)}</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Sua faixa neste mês</span><span className="ad-kpi-v">{pct(r.faixa)}</span><span className="ad-mute2">a carteira fechou o mês passado com {reais(r.fechou_mes_anterior)}</span></div>
-        <div className="ad-kpi"><span className="ad-kpi-nome">Clientes na carteira</span><span className="ad-kpi-v">{r.clientes.toLocaleString('pt-BR')}</span><span className="ad-mute2">veja cada um na “Carteira”</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Clientes na carteira</span><span className="ad-kpi-v">{r.clientes.toLocaleString(localDaTela())}</span><span className="ad-mute2">veja cada um na “Carteira”</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">A carteira faturou no mês</span><span className="ad-kpi-v">{reais(r.faturou_mes)}</span><span className="ad-mute2">valor cheio, até hoje</span></div>
       </div>
       {r.proxima && <p className="ad-aviso-msg">Faltam {reais(r.proxima.falta)} de faturamento neste mês para a sua faixa do mês que vem subir para {pct(r.proxima.faixa)}.</p>}

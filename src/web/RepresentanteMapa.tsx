@@ -1,5 +1,6 @@
 // Mapa do representante (Luiz, 13/12/2026): onde estão os clientes e os leads dele, por estado e por cidade, com o ranking
 // das cidades ao lado. O mesmo mapa do painel do administrador; só com a carteira de quem está logado.
+import { localDaTela } from '../i18n/formato'
 import { useMemo, useState } from 'react'
 import type { CidadeCliente, LinhaUf } from './admin-api'
 import { LegendaMapa, MapaBrasil } from './AdminMapa'
@@ -8,7 +9,7 @@ import type { PainelDoRepresentante, RepresentanteApi } from './representante-ap
 import { useCrm } from './RepresentanteCrm'
 import { receitaPorCidade } from './representante-analises'
 
-const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const reais = (v: number) => v.toLocaleString(localDaTela(), { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 // Análises (13/12/2026, ideia 7): “Receita” troca a contagem pelo quanto cada cidade rende por mês.
 type Quem = 'clientes' | 'leads' | 'todos' | 'receita'

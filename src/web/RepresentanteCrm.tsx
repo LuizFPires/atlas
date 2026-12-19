@@ -1,3 +1,4 @@
+import { fusoDaTela, localDaTela } from '../i18n/formato'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -13,10 +14,10 @@ import { contatoParecido, destinoAoSoltar, largurasDoQuadro, diaDoRetorno, ETAPA
 // O quadro é o pipeline-board do Pipeflow (mesma biblioteca de arrastar, mesma conta de posição, mesma volta atrás quando o
 // servidor recusa), reescrito com a identidade do Atlas. Luiz, 13/12/2026 (12h53): sem "Mover" no cartão; muda de etapa arrastando (no celular, dentro da ficha).
 
-const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const pct = (v: number) => `${(v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+const reais = (v: number) => v.toLocaleString(localDaTela(), { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const pct = (v: number) => `${(v * 100).toLocaleString(localDaTela(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
 const diaDoPrazo = (p: string) => { const [a, m, d] = p.split('-'); return `${d}/${m}/${a}` }
-const diaHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const diaHora = (iso: string) => new Date(iso).toLocaleString(localDaTela(), { timeZone: fusoDaTela(), day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 interface Crm { contatos: Contato[]; negocios: Negocio[] }
 /** Carrega o CRM de quem está logado. `recarregar` busca de novo depois de uma mudança. */
@@ -628,7 +629,7 @@ export function NegociosNoInicio({ api }: { api: RepresentanteApi }) {
         <div className="ad-kpi"><span className="ad-kpi-nome">Negócios em aberto</span><span className="ad-kpi-v">{n.abertos}</span><span className="ad-mute2">no seu funil de vendas</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Valor em aberto</span><span className="ad-kpi-v">{reais(n.valor_aberto)}</span><span className="ad-mute2">soma dos negócios ainda não fechados</span></div>
         <div className="ad-kpi"><span className="ad-kpi-nome">Você fecha</span><span className="ad-kpi-v">{pct(n.conversao)}</span><span className="ad-mute2">dos negócios que chegam ao fim</span></div>
-        <div className="ad-kpi"><span className="ad-kpi-nome">Contatos</span><span className="ad-kpi-v">{n.contatos.toLocaleString('pt-BR')}</span><span className="ad-mute2">pessoas na sua lista</span></div>
+        <div className="ad-kpi"><span className="ad-kpi-nome">Contatos</span><span className="ad-kpi-v">{n.contatos.toLocaleString(localDaTela())}</span><span className="ad-mute2">pessoas na sua lista</span></div>
       </div>
       <div className="crm-duas">
         <section className="ad-card" aria-label="Funil dos seus negócios">
