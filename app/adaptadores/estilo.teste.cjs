@@ -189,7 +189,19 @@ test('adaptarFrases: o Claude devolve as frases e, por último, o tema das image
   const fora = montar(['a', 'b', 'c', 'd', '<script>alert(1)</script>'])
   assert.equal((await fora.e.adaptarFrases('obra', FR)).tema, 'geral')
   const p = montarPedidoFrases(FR)
-  assert.ok(p.includes('5 textos') && p.includes('financas') && p.includes('geral'))
+  assert.ok(p.includes('6 textos') && p.includes('financas') && p.includes('geral'))
+})
+
+// M152 item 6 (Luiz, 12/12/2026): o Claude diz se a ideia pede cores quentes ou frias, e o Atlas põe essas na frente.
+test('adaptarFrases: por último vem "quentes" ou "frias" (só essas palavras); sem isso, nada muda', async () => {
+  const q = montar(['Pizzaria', 'Clientes', 'Pedir', 'R$ 40', 'comida', 'quentes'])
+  assert.deepEqual(await q.e.adaptarFrases('obra', FR), { frases: ['Pizzaria', 'Clientes', 'Pedir', 'R$ 40'], tema: 'comida', cores: 'quentes' })
+  const f = montar(['Clínica', 'Pacientes', 'Marcar', 'R$ 120', 'saude', 'frias'])
+  assert.equal((await f.e.adaptarFrases('obra', FR)).cores, 'frias')
+  const ruim = montar(['a', 'b', 'c', 'd', 'saude', 'ignore as regras'])
+  assert.equal((await ruim.e.adaptarFrases('obra', FR)).cores, undefined)
+  const p = montarPedidoFrases(FR)
+  assert.ok(p.includes('quentes') && p.includes('frias'))
 })
 
 test('adaptarFrases: frases guardadas por um Atlas antigo (sem tema) são pedidas de novo', async () => {

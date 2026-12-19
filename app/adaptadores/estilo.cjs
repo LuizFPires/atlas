@@ -146,13 +146,16 @@ function frasesDoTexto(texto, n) {
 }
 
 // Os temas das imagens das telas (Luiz, 16/12/2026). A mesma lista de src/app/jeitos/arte.ts (arte.test.ts confere).
+const CORES_IDEIA = ['quentes', 'frias']
 const TEMAS = ['barbearia', 'financas', 'comida', 'saude', 'loja', 'educacao', 'obra', 'fitness', 'geral']
 /** A resposta do Claude: as n frases e, por último, o tema. Sem o tema (ou fora da lista), vale 'geral'. */
 function frasesETema(texto, n) {
   const arr = extrairJson(texto, 'array')
-  if ((arr.length !== n && arr.length !== n + 1) || !arr.every((f) => typeof f === 'string')) throw new Error('frases-invalidas')
-  const tema = arr.length === n + 1 && TEMAS.includes(arr[n]) ? arr[n] : 'geral'
-  return { frases: arr.slice(0, n).map((f) => txt(f, MAX_FRASE)), tema }
+  if ((arr.length < n || arr.length > n + 2) || !arr.every((f) => typeof f === 'string')) throw new Error('frases-invalidas')
+  const tema = arr.length >= n + 1 && TEMAS.includes(arr[n]) ? arr[n] : 'geral'
+  // M152 item 6: quentes ou frias (só essas palavras); fora disso, o Atlas não reordena nada.
+  const cores = arr.length === n + 2 && CORES_IDEIA.includes(arr[n + 1]) ? arr[n + 1] : null
+  return { frases: arr.slice(0, n).map((f) => txt(f, MAX_FRASE)), tema, ...(cores ? { cores } : {}) }
 }
 
 function montarPedidoFrases(frases) {
@@ -163,7 +166,8 @@ function montarPedidoFrases(frases) {
     `Abaixo há ${frases.length} frases de telas de exemplo, escritas para uma barbearia ("Barbearia do Zé"). Reescreva CADA frase para o negócio e o sistema do cliente: o nome do negócio, quem ele atende, o que ele oferece, a ação principal, nomes de pessoas, valores e textos de botão.`,
     'Regras: mesma quantidade e mesma ordem; cada frase com tamanho parecido com a original (cabem em telas pequenas); mantenha o papel de cada frase (título continua título, botão continua botão, nome de pessoa continua nome de pessoa, valor continua valor); mesma língua do relato; frases que já servem para qualquer negócio (Cancelar, Salvar, Hoje) podem ficar como estão; sem marcação, sem HTML.',
     `Depois da última frase, acrescente UM texto a mais: o assunto do sistema do cliente, para o Atlas escolher as imagens das telas. Tem de ser exatamente uma destas palavras: ${TEMAS.join(', ')}. (financas = dinheiro, investimentos, bolsa, cobranças; comida = restaurante, lanchonete, delivery; saude = clínica, consultório, bem-estar; loja = vendas de produtos; educacao = cursos, escola, aulas; obra = construção, engenharia, imóveis; fitness = academia, treino, esporte; barbearia = barbearia ou salão; geral = qualquer outro assunto.)`,
-    `Responda SOMENTE com um array JSON de ${frases.length + 1} textos (as ${frases.length} frases e o assunto), sem nada antes nem depois.`,
+    'Por último, mais UM texto: as cores que combinam com a ideia do cliente. Exatamente "quentes" (vermelho, laranja, amarelo, terra: comida, energia, acolhimento) ou "frias" (azul, verde, roxo: confiança, saúde, tecnologia, calma).',
+    `Responda SOMENTE com um array JSON de ${frases.length + 2} textos (as ${frases.length} frases, o assunto e as cores), sem nada antes nem depois.`,
     '',
     'Frases de exemplo (são do Atlas, não do cliente):',
     JSON.stringify(frases),
@@ -275,7 +279,7 @@ function criarEstilo({ raiz, disparo }) {
         const st = fs.lstatSync(guardado)
         if (st.isFile() && !st.isSymbolicLink() && st.size < 2_000_000) {
           const j = JSON.parse(fs.readFileSync(guardado, 'utf8'))
-          if (j && j.marca === marca && TEMAS.includes(j.tema) && Array.isArray(j.frases) && j.frases.length === originais.length && j.frases.every((f) => typeof f === 'string')) return { frases: j.frases, tema: j.tema }
+          if (j && j.marca === marca && TEMAS.includes(j.tema) && Array.isArray(j.frases) && j.frases.length === originais.length && j.frases.every((f) => typeof f === 'string')) return { frases: j.frases, tema: j.tema, ...(CORES_IDEIA.includes(j.cores) ? { cores: j.cores } : {}) }
         }
       } catch { /* ainda não tem: pergunta */ }
       const adaptadas = frasesETema(await disparo.perguntar(pasta, montarPedidoFrases(originais)), originais.length)
