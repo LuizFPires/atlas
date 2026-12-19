@@ -3,7 +3,7 @@
 // (WhatsApp, e-mail, ligar, parabenizar quem usa muito, oferecer ajuda a quem parou). Ideias da referência de CRM do Luiz.
 import { localDaTela } from '../i18n/formato'
 import { MandarMensagem, ModelosDeMensagem, type Destinatario } from './RepresentanteModelos'
-import { MODELOS_PRONTOS, type ModeloMensagem } from './representante-modelos'
+import { modelosProntos, noIdioma, type ModeloMensagem } from './representante-modelos'
 import { useEffect, useMemo, useState } from 'react'
 import { Icone, type NomeIcone } from '../ui/Icone'
 import type { ConversaRep } from './representante-agenda'
@@ -79,7 +79,7 @@ export function Carteira({ api, p, podeMexer }: { api: RepresentanteApi; p: Pain
   const [aberto, setAberto] = useState<string | null>(null)
   const [criando, setCriando] = useState(false)
   const [aviso, setAviso] = useState('')
-  const [modelos, setModelos] = useState<readonly ModeloMensagem[]>(() => p?.modelos ?? MODELOS_PRONTOS)
+  const [modelos, setModelos] = useState<readonly ModeloMensagem[]>(() => p?.modelos ?? modelosProntos())
   const [mensagem, setMensagem] = useState<Destinatario | null>(null)
   const [editandoModelos, setEditandoModelos] = useState(false)
   useEffect(() => {
@@ -141,7 +141,7 @@ export function Carteira({ api, p, podeMexer }: { api: RepresentanteApi; p: Pain
             {jeito === 'lista' && visiveisLeads.length > 0 && <div className="cr-linha cr-linha--cab" aria-hidden="true"><span>Lead</span><span>No funil</span><span>Reunião</span><span>Último contato</span><span>Retorno</span><span /></div>}
             {visiveisLeads.map((l) => {
               const c = l.contato
-              const zap = whatsapp(c.telefone, `Oi, ${primeiro(c.nome)}! Tudo bem?`)
+              const zap = whatsapp(c.telefone, noIdioma(`Oi, ${primeiro(c.nome)}! Tudo bem?`, `Hi, ${primeiro(c.nome)}! How are you?`))
               return (
                 <div key={c.id} className={jeito === 'lista' ? 'cr-linha' : 'cr-cartao'} role="group" aria-label={c.nome}>
                   <button type="button" className="cr-pessoa" aria-label={`Abrir ${c.nome}`} onClick={() => { setAberto(c.id); setAviso('') }}>
@@ -155,7 +155,7 @@ export function Carteira({ api, p, podeMexer }: { api: RepresentanteApi; p: Pain
                   <span className="cr-acoes">
                     {podeMexer && <button type="button" className="cr-acao" aria-label={`Mensagem pronta para ${c.nome}`} title={`Mensagem pronta para ${c.nome}`} onClick={() => setMensagem({ nome: c.nome, empresa: c.empresa, telefone: c.telefone, email: c.email })}><Icone nome="lista" tamanho={16} /></button>}
                     <Acao href={zap} icone="whatsapp" rotulo={`WhatsApp para ${c.nome}`} />
-                    <Acao href={c.email ? email(c.email, 'Atlas', `Oi, ${primeiro(c.nome)}! Tudo bem?`) : null} icone="email" rotulo={`E-mail para ${c.nome}`} />
+                    <Acao href={c.email ? email(c.email, 'Atlas', noIdioma(`Oi, ${primeiro(c.nome)}! Tudo bem?`, `Hi, ${primeiro(c.nome)}! How are you?`)) : null} icone="email" rotulo={`E-mail para ${c.nome}`} />
                     <Acao href={c.telefone ? `tel:${c.telefone.replace(/[^\d+]/g, '')}` : null} icone="telefone" rotulo={`Ligar para ${c.nome}`} />
                   </span>
                 </div>
@@ -184,10 +184,10 @@ export function Carteira({ api, p, podeMexer }: { api: RepresentanteApi; p: Pain
             {visiveisCli.map((c) => {
               const uso = c.uso ?? 'parado'
               const tel = telDoCliente(c)
-              const parabens = `Oi, ${primeiro(c.nome)}! Vi que você está usando bastante o Atlas. Parabéns pelo ritmo! Se precisar de alguma coisa, estou por aqui.`
-              const ajuda = `Oi, ${primeiro(c.nome)}! Tudo bem? Faz uns dias que você não mexe no Atlas. Posso te ajudar em alguma coisa? Se quiser, marcamos 15 minutos.`
+              const parabens = noIdioma(`Oi, ${primeiro(c.nome)}! Vi que você está usando bastante o Atlas. Parabéns pelo ritmo! Se precisar de alguma coisa, estou por aqui.`, `Hi, ${primeiro(c.nome)}! I saw you're using Atlas a lot. Great pace! If you need anything, I'm here.`)
+              const ajuda = noIdioma(`Oi, ${primeiro(c.nome)}! Tudo bem? Faz uns dias que você não mexe no Atlas. Posso te ajudar em alguma coisa? Se quiser, marcamos 15 minutos.`, `Hi, ${primeiro(c.nome)}! How are you? It's been a few days since you used Atlas. Can I help with anything? If you like, we can book 15 minutes.`)
               const texto = uso === 'muito_ativo' || uso === 'ativo' ? parabens : ajuda
-              const destino = whatsapp(tel, texto) ?? email(c.email, uso === 'muito_ativo' || uso === 'ativo' ? 'Parabéns pelo seu ritmo no Atlas' : 'Posso te ajudar com o Atlas?', texto)
+              const destino = whatsapp(tel, texto) ?? email(c.email, uso === 'muito_ativo' || uso === 'ativo' ? noIdioma('Parabéns pelo seu ritmo no Atlas', 'Great pace on Atlas') : noIdioma('Posso te ajudar com o Atlas?', 'Can I help you with Atlas?'), texto)
               return (
                 <div key={c.email} className={jeito === 'lista' ? 'cr-linha cr-linha--cli' : 'cr-cartao'} role="group" aria-label={c.nome}>
                   <span className="cr-pessoa"><span className="cr-av">{c.nome.split(/\s+/).map((x) => x[0]).join('').slice(0, 2).toUpperCase()}</span><span><b>{c.nome}</b><span className="ad-mute2">{[c.cidade, c.uf].filter(Boolean).join('/') || c.email}{c.desde ? ` · cliente ${haQuanto(c.desde).replace('há ', 'há ')}` : ''}</span></span></span>
@@ -200,8 +200,8 @@ export function Carteira({ api, p, podeMexer }: { api: RepresentanteApi; p: Pain
                       ? <Acao href={destino} icone="estrela" rotulo={`Parabenizar ${c.nome}`} texto="Parabenizar" />
                       : <Acao href={destino} icone="atendente" rotulo={`Oferecer ajuda a ${c.nome}`} texto="Oferecer ajuda" tom="aviso" />)}
                     {podeMexer && <button type="button" className="cr-acao" aria-label={`Mensagem pronta para ${c.nome}`} title={`Mensagem pronta para ${c.nome}`} onClick={() => setMensagem({ nome: c.nome, empresa: null, telefone: tel, email: c.email })}><Icone nome="lista" tamanho={16} /></button>}
-                    <Acao href={whatsapp(tel, `Oi, ${primeiro(c.nome)}! Tudo bem?`)} icone="whatsapp" rotulo={`WhatsApp para ${c.nome}`} />
-                    <Acao href={email(c.email, 'Atlas', `Oi, ${primeiro(c.nome)}! Tudo bem?`)} icone="email" rotulo={`E-mail para ${c.nome}`} />
+                    <Acao href={whatsapp(tel, noIdioma(`Oi, ${primeiro(c.nome)}! Tudo bem?`, `Hi, ${primeiro(c.nome)}! How are you?`))} icone="whatsapp" rotulo={`WhatsApp para ${c.nome}`} />
+                    <Acao href={email(c.email, 'Atlas', noIdioma(`Oi, ${primeiro(c.nome)}! Tudo bem?`, `Hi, ${primeiro(c.nome)}! How are you?`))} icone="email" rotulo={`E-mail para ${c.nome}`} />
                   </span>
                 </div>
               )

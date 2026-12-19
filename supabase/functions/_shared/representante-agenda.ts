@@ -39,6 +39,15 @@ export function meiaNoite(dia: string): Date {
 export const diaDe = (t: Date) => new Date(t.getTime() - FUSO_MS).toISOString().slice(0, 10)
 const semanaDia = (dia: string) => new Date(`${dia}T12:00:00Z`).getUTCDay()
 const somarDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * DIA).toISOString().slice(0, 10)
+// Luiz, 19/12/2026: mensagens prontas em inglês para quem recebe em inglês; o horário no fuso do representante (ou Brasília).
+const DIAS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+function quandoEn(t: Date, fuso: string | null | undefined, comData: boolean): string {
+  const tz = fuso || 'America/Sao_Paulo'
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t).map((x) => [x.type, x.value]))
+  const dia = DIAS_EN.includes(p.weekday) ? p.weekday : DIAS_EN[t.getUTCDay()]
+  return comData ? `on ${dia}, ${p.month}/${p.day}, at ${p.hour}:${p.minute}` : `on ${dia} at ${p.hour}:${p.minute}`
+}
+
 export const horaDe = (t: Date) => {
   const x = new Date(t.getTime() - FUSO_MS)
   return `${x.getUTCHours()}h${String(x.getUTCMinutes()).padStart(2, '0')}`
@@ -299,8 +308,15 @@ export async function verConversa(d: DepsAgenda, jwt: string, p: { id?: unknown 
     no_mesmo_horario: juntas.map(conversaParaFora),
     sala_video: r.sala_video ?? null,
     link_venda: link,
-    mensagem_whatsapp: `Oi, ${primeiro}! Aqui é ${r.nome.split(' ')[0]}, do Atlas. Combinamos de conversar ${DIAS_SEMANA[semanaDia(diaDe(c.inicio))].toLowerCase()}, às ${horaDe(c.inicio)}${r.sala_video ? `, por vídeo: ${r.sala_video}` : ''}. Quando quiser assinar, use o meu link: ${link}`,
-    mensagem_link: `Oi, ${primeiro}! Este é o meu link do Atlas. Assinando por ele, eu continuo te acompanhando: ${link}`,
+    ...((c.idioma ?? r.idioma) === 'en'
+      ? {
+          mensagem_whatsapp: `Hi, ${primeiro}! This is ${r.nome.split(' ')[0]}, from Atlas. We agreed to talk ${quandoEn(c.inicio, r.fuso, false)}${r.sala_video ? `, by video: ${r.sala_video}` : ''}. Whenever you want to subscribe, use my link: ${link}`,
+          mensagem_link: `Hi, ${primeiro}! Here is my Atlas link. If you subscribe through it, I keep helping you along: ${link}`,
+        }
+      : {
+          mensagem_whatsapp: `Oi, ${primeiro}! Aqui é ${r.nome.split(' ')[0]}, do Atlas. Combinamos de conversar ${DIAS_SEMANA[semanaDia(diaDe(c.inicio))].toLowerCase()}, às ${horaDe(c.inicio)}${r.sala_video ? `, por vídeo: ${r.sala_video}` : ''}. Quando quiser assinar, use o meu link: ${link}`,
+          mensagem_link: `Oi, ${primeiro}! Este é o meu link do Atlas. Assinando por ele, eu continuo te acompanhando: ${link}`,
+        }),
   }
 }
 
@@ -373,11 +389,13 @@ export async function marcarPeloRepresentante(d: DepsAgenda, jwt: string, p: { i
     const ultima = negocios.filter((n) => n.etapa === 'conversa_marcada').reduce<number | undefined>((m, n) => (m === undefined || n.posicao > m ? n.posicao : m), undefined)
     negocio = await d.store.criarNegocioRep({ representante_id: r.id, contato_id: contato.id, titulo: `Conversa com ${contato.nome}`.slice(0, 120), valor: 0, etapa: 'conversa_marcada', prazo: dia, posicao: posicaoAoSoltar(ultima, undefined), criado_em: agora, etapas_em: { conversa_marcada: agora.toISOString() } })
   }
-  const c = await d.store.criarConversa({ representante_id: r.id, inicio, fim: new Date(inicio.getTime() + DURACAO_MS), nome: contato.nome, email: contato.email ?? '', whatsapp: contato.telefone ?? '', cidade: contato.cidade, uf: contato.uf, resumo: null, situacao: 'marcada', contato_id: contato.id, negocio_id: negocio.id, criado_em: agora, lembrete_1d_em: agora, lembrete_1h_em: agora, idioma: 'pt' })
+  const c = await d.store.criarConversa({ representante_id: r.id, inicio, fim: new Date(inicio.getTime() + DURACAO_MS), nome: contato.nome, email: contato.email ?? '', whatsapp: contato.telefone ?? '', cidade: contato.cidade, uf: contato.uf, resumo: null, situacao: 'marcada', contato_id: contato.id, negocio_id: negocio.id, criado_em: agora, lembrete_1d_em: agora, lembrete_1h_em: agora, idioma: r.idioma === 'en' ? 'en' : 'pt' })
   const primeiroNome = contato.nome.split(' ')[0]
   return {
     conversa: conversaParaFora(c),
-    mensagem_whatsapp: `Oi, ${primeiroNome}! Aqui é ${r.nome.split(' ')[0]}, do Atlas. Combinamos de conversar ${DIAS_SEMANA[semanaDia(dia)].toLowerCase()}, ${Number(dia.slice(8))}/${dia.slice(5, 7)}, às ${horaDe(inicio)}${r.sala_video ? `, por vídeo: ${r.sala_video}` : ''}. Até lá!`,
+    mensagem_whatsapp: r.idioma === 'en'
+      ? `Hi, ${primeiroNome}! This is ${r.nome.split(' ')[0]}, from Atlas. We agreed to talk ${quandoEn(inicio, r.fuso, true)}${r.sala_video ? `, by video: ${r.sala_video}` : ''}. Talk soon!`
+      : `Oi, ${primeiroNome}! Aqui é ${r.nome.split(' ')[0]}, do Atlas. Combinamos de conversar ${DIAS_SEMANA[semanaDia(dia)].toLowerCase()}, ${Number(dia.slice(8))}/${dia.slice(5, 7)}, às ${horaDe(inicio)}${r.sala_video ? `, por vídeo: ${r.sala_video}` : ''}. Até lá!`,
   }
 }
 

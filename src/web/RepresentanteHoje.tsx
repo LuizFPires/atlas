@@ -7,6 +7,7 @@ import type { ConversaRep } from './representante-agenda'
 import type { PainelDoRepresentante, RepresentanteApi } from './representante-api'
 import { enriquecerLeads, tarefasDoDia, type Tarefa, type TipoTarefa } from './representante-carteira'
 import { useCrm } from './RepresentanteCrm'
+import { noIdioma } from './representante-modelos'
 
 const primeiro = (nome: string) => nome.trim().split(/\s+/)[0]
 const hojeBrasilia = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
@@ -27,10 +28,10 @@ const TIPO: Record<TipoTarefa, { icone: NomeIcone; classe: string; rotulo: strin
 function acoes(t: Tarefa): Array<{ href: string; texto: string; icone: NomeIcone }> {
   const p = primeiro(t.nome)
   const lista: Array<{ href: string | null; texto: string; icone: NomeIcone }> =
-    t.tipo === 'reuniao' ? [{ href: zap(t.telefone, `Oi, ${p}! Tudo certo para a nossa conversa de hoje?`), texto: 'Confirmar', icone: 'whatsapp' }]
-      : t.tipo === 'atrasado' ? [{ href: mail(t.email, 'Seu pagamento do Atlas', `Oi, ${p}! Tudo bem? Vi que o pagamento do Atlas deste mês ainda não entrou. Se precisar de ajuda para acertar, me chama.`), texto: 'Lembrar', icone: 'email' }]
-        : t.tipo === 'parado' ? [{ href: mail(t.email, 'Posso te ajudar com o Atlas?', `Oi, ${p}! Tudo bem? Faz uns dias que você não mexe no Atlas. Posso te ajudar em alguma coisa? Se quiser, marcamos 15 minutos.`), texto: 'Oferecer ajuda', icone: 'atendente' }]
-          : [{ href: zap(t.telefone, `Oi, ${p}! Tudo bem?`), texto: 'WhatsApp', icone: 'whatsapp' }, { href: mail(t.email, 'Atlas', `Oi, ${p}! Tudo bem?`), texto: 'E-mail', icone: 'email' }]
+    t.tipo === 'reuniao' ? [{ href: zap(t.telefone, noIdioma(`Oi, ${p}! Tudo certo para a nossa conversa de hoje?`, `Hi, ${p}! Are we all set for our call today?`)), texto: 'Confirmar', icone: 'whatsapp' }]
+      : t.tipo === 'atrasado' ? [{ href: mail(t.email, noIdioma('Seu pagamento do Atlas', 'Your Atlas payment'), noIdioma(`Oi, ${p}! Tudo bem? Vi que o pagamento do Atlas deste mês ainda não entrou. Se precisar de ajuda para acertar, me chama.`, `Hi, ${p}! How are you? I saw this month's Atlas payment hasn't come through yet. If you need help sorting it out, just message me.`)), texto: 'Lembrar', icone: 'email' }]
+        : t.tipo === 'parado' ? [{ href: mail(t.email, noIdioma('Posso te ajudar com o Atlas?', 'Can I help you with Atlas?'), noIdioma(`Oi, ${p}! Tudo bem? Faz uns dias que você não mexe no Atlas. Posso te ajudar em alguma coisa? Se quiser, marcamos 15 minutos.`, `Hi, ${p}! How are you? It's been a few days since you used Atlas. Can I help with anything? If you like, we can book 15 minutes.`)), texto: 'Oferecer ajuda', icone: 'atendente' }]
+          : [{ href: zap(t.telefone, noIdioma(`Oi, ${p}! Tudo bem?`, `Hi, ${p}! How are you?`)), texto: 'WhatsApp', icone: 'whatsapp' }, { href: mail(t.email, 'Atlas', noIdioma(`Oi, ${p}! Tudo bem?`, `Hi, ${p}! How are you?`)), texto: 'E-mail', icone: 'email' }]
   return lista.filter((a): a is { href: string; texto: string; icone: NomeIcone } => !!a.href)
 }
 
