@@ -348,8 +348,9 @@
 /* Luiz, 18/12/2026 12h13–12h24 (protótipo aprovado): o canteiro ocupa a tela; tudo flutua por cima dele. */
 .at-pn__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .at-pn .at-pn__palco.at-pn__palco--cheio { height: auto; min-height: 420px; flex: 1; }
-.at-pn:has(.at-pn__palco--cheio) { min-height: calc(100vh - 48px); }
-.at-pn__avisos { position: absolute; z-index: 4; top: 20px; right: 20px; width: min(400px, 42%); max-height: calc(100% - 250px); overflow-y: auto; padding-bottom: 2px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; scrollbar-width: thin; }
+/* Luiz, 18/12/2026 19h41: cabe na janela, sem a barra de rolagem lateral (o conteúdo tem 32 px em cima e 32 embaixo). */
+.at-pn:has(.at-pn__palco--cheio) { height: calc(100vh - 64px); min-height: 560px; box-sizing: border-box; }
+.at-pn__avisos { position: absolute; z-index: 4; top: 20px; right: 20px; width: min(400px, 42%); max-height: calc(100% - 150px); overflow-y: auto; padding-bottom: 2px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; scrollbar-width: thin; }
 .at-pn__avisos:empty { display: none; }
 .at-pn__avisos > * { background: var(--card); border-radius: 16px; box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
 .at-pn__avisos > .at-pn__hud--dir { position: static; zoom: var(--k, 1); align-self: flex-end; box-shadow: none; background: rgba(16, 18, 20, 0.78); }

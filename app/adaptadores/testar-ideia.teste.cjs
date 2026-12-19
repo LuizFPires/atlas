@@ -183,14 +183,16 @@ function disparoConversa(base) {
   }
 }
 
-test('conversa: 6 rodadas com parte dos agentes; ações conferidas (post que não existe vira post novo); mudanças de opinião contadas', async () => {
+// Luiz, 18/12/2026 19h36 ("mais rápido sem perder"): 3 rodadas com o dobro de gente falando em cada (a mesma conversa, metade das esperas).
+test('conversa: 3 rodadas com parte dos agentes; ações conferidas (post que não existe vira post novo); mudanças de opinião contadas', async () => {
   const { raiz, cwd } = obra()
   const base = disparoFalso()
   const t = criarTestarIdeia({ raiz, disparo: disparoConversa(base), agendar: () => {} })
   const { n } = await t.iniciar('ponto', { quantidade: 100 })
   await t._rodar('ponto', n)
   const ev = JSON.parse(fs.readFileSync(path.join(cwd, '.atlas', 'testes', String(n), 'conversa.json'), 'utf8'))
-  assert.equal(new Set(ev.map((e) => e.rodada)).size, 6)
+  assert.equal(new Set(ev.map((e) => e.rodada)).size, 3)
+  assert.equal((await t.listar('ponto')).find((x) => x.n === n).rodadas, 3)
   assert.ok(ev.every((e) => ['postar', 'comentar', 'discutir'].includes(e.acao)))
   assert.ok(ev.filter((e) => e.acao !== 'postar').every((e) => typeof e.para === 'string'))
   assert.ok(!JSON.stringify(ev).includes('p9999'))

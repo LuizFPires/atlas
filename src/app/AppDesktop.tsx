@@ -19,6 +19,7 @@ import { Contas } from './Contas'
 import { ComecarPlanilha } from './ComecarPlanilha'
 import { criarPlanilhaFixture, type PontePlanilha } from './ponte-planilha'
 import { FaixaDesenho } from './ContasNoDesenho'
+import { pedirEEsperar } from './fila-pedidos'
 import { LigarContas } from './LigarContas'
 import { ConferindoContas, ContasProntas, motivoDasContas, todasLigadas } from './ContasProntas'
 import { criarLigarContasFixture, type PonteLigarContas, type SituacaoContas } from './ponte-ligar-contas'
@@ -206,6 +207,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   // undefined = conferindo; null = não deu para conferir (segue o passo a passo normal).
   const [situacaoContas, setSituacaoContas] = useState<SituacaoContas | null | undefined>(undefined)
   const [outrasContas, setOutrasContas] = useState(false)
+  // Luiz, 18/12/2026 19h33: o ícone Testar a ideia do protótipo abre direto em "Quem vai testar".
+  const [testarNovo, setTestarNovo] = useState(false)
   // Luiz, 18/12/2026 (canvas EsperaContas/EsperaContasGuia): ligando as contas enquanto as telas são desenhadas.
   const [contasNoDesenho, setContasNoDesenho] = useState<string | null>(null) // a pasta da obra
   const voltarAsTelas = useCallback(() => { setContasNoDesenho(null); setSituacaoContas(undefined) }, [])
@@ -580,6 +583,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
         nome={dono || undefined}
         retomar={ponteRetomar}
         onContinuou={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra'); setTela('F05') }}
+        onDeixarNaNuvem={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra'); setTela('F05') }}
         onAgoraNao={() => setTela('F05')}
       />,
     )
@@ -662,24 +666,29 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   // Criar e ligar juntos (Luiz, 29/11/2026): a tela das contas já liga cada uma; ao terminar, segue direto.
   else if (ativo === 'obras' && fluxo === 'contas') conteudo = <Contas porQue={outrasContas ? null : motivoDasContas(situacaoContas)} contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={() => setFluxo('aprovar')} onPedirAjuda={pedirAjudaPasso} />
   else if (ativo === 'retomar') conteudo = paradaF12
-    ? <Retomar obra={paradaF12} outras={outrasF12} nome={dono || undefined} retomar={ponteRetomar} onContinuou={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra') }} onAgoraNao={() => setAtivo('obras')} />
+    ? <Retomar obra={paradaF12} outras={outrasF12} nome={dono || undefined} retomar={ponteRetomar} onContinuou={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra') }} onDeixarNaNuvem={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra') }} onAgoraNao={() => setAtivo('obras')} />
     : <SemObra rotulo="COMO RETOMAR" titulo="Nenhuma obra parada agora." texto="Se o computador desligar ou a cota do Claude acabar, a obra para no ponto em que estava. Quando você abrir o Atlas pelo ícone, ele mostra a obra aqui, com um botão só: Continuar obra." onIrObras={() => setAtivo('obras')} />
   // Luiz, 18/12/2026 16h40: dentro da obra, o protótipo tem uma linha só no topo, como o painel (abas e Testar a ideia nela).
   else if (ativo === 'prototipo' && obraAtual) conteudo = <Prototipo obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setAtivo('obras')} onConcluir={() => { setAtivo('obras'); setFluxo('batismo') }}
-    onCanteiro={() => setAtivo('canteiro')} onTestarIdeia={() => setAtivo('testar')}
+    onCanteiro={() => setAtivo('canteiro')} onTestarIdeia={() => { setTestarNovo(true); setAtivo('testar') }}
     abas={<AbasDaObra so="abas" nome={obraAtual.nome} atual="prototipo" comUsar={obraPublicada?.pasta === obraAtual.pasta} pronta={obraPronta} onIr={(p) => setAtivo(p)} onCanteiro={() => setAtivo('canteiro')} />} />
   else if (ativo === 'prototipo' || ativo === 'obra') conteudo = <SemObra rotulo={ativo === 'prototipo' ? 'PROTÓTIPO' : 'OBRA'} titulo="Escolha uma obra primeiro." texto="Escolha uma obra em Minhas obras (ou comece a primeira). Depois é aqui que você vê as telas dela e acompanha a construção." onIrObras={() => setAtivo('obras')} />
   else if (ativo === 'lancamentos' && lancObra && guiaAberto?.volta === 'lancamento') conteudo = <GuiaSite guia={guiaAberto.guia} navegador={modoFixture() ? undefined : ponte.navegador} abrirFora={(d) => pontePublicar.abrirSite(d)} onFim={() => { const p = lancObra; setGuiaAberto(null); void ponteLancamento.contaPronta(p).catch(() => {}) }} onVoltar={() => setGuiaAberto(null)} onAjuda={(p) => { void ponteAjuda.tirarPrint(lancObra).catch(() => null).then((img) => abrirAjuda({ ...contextoDoPasso(p), pasta: lancObra, ...(img ? { print: img } : {}) })) }} />
   else if (ativo === 'lancamentos' && lancObra) conteudo = <Lancamento key={lancObra} obra={{ pasta: lancObra, nome: obraAtual?.pasta === lancObra ? obraAtual.nome : lancObra.charAt(0).toLocaleUpperCase('pt-BR') + lancObra.slice(1) }} lancamento={ponteLancamento} vendas={ponteVendas.indisponivel ? undefined : ponteVendas} onGuia={(g) => setGuiaAberto({ guia: g, volta: 'lancamento' })} onVoltar={() => setLancObra(null)} />
   else if (ativo === 'usar' && obraAtual && religandoConta && ponteLigar) conteudo = <Contas contas={ponteContas} ligar={ponteLigar} resend={ponteResend} jaExistem rotuloFim="Tudo ligado · Voltar a Usar o sistema →" navegador={modoFixture() ? undefined : ponte.navegador} onVoltar={() => voltarDasContas(obraAtual.pasta)} onContinuar={() => voltarDasContas(obraAtual.pasta)} onPedirAjuda={pedirAjudaPasso} />
-  else if (ativo === 'usar' && obraAtual) conteudo = <UsarOSistema key={obraAtual.pasta} obra={obraAtual} noAr={ponteNoAr} lerPct={lerPctDaObra} avisos={ponteAvisos} capacidades={lerCapacidades} onPedir={(texto) => { setMelhoriaInicial(texto); setPropostaJa(false); setAtivo('posobra') }}
+  else if (ativo === 'usar' && obraAtual) conteudo = <UsarOSistema key={obraAtual.pasta} onColocarNoAr={() => { setGuiaAberto(null); setAbrirNoAr(null); setFluxo('publicar'); setAtivo('obra') }} obra={obraAtual} noAr={ponteNoAr} lerPct={lerPctDaObra} avisos={ponteAvisos} capacidades={lerCapacidades} onPedir={(texto) => { setMelhoriaInicial(texto); setPropostaJa(false); setAtivo('posobra') }}
     onDominio={ponteDominio.indisponivel ? undefined : () => { setGuiaAberto(null); setAbrirNoAr('dominio'); setFluxo('publicar'); setAtivo('obra') }}
     onEmails={ponteLigar && ponteResend ? exige('emails', () => setReligandoConta(true)) : undefined}
     onLojas={ponteLojas.indisponivel ? undefined : exige('lojas', () => { setGuiaAberto(null); setAbrirNoAr('lojas'); setFluxo('publicar'); setAtivo('obra') })}
     onVender={ponteLancamento.indisponivel ? undefined : exigeVenda(obraAtual.pasta, () => { setLancObra(obraAtual.pasta); setGuiaAberto(null); setAtivo('lancamentos') })} />
-  else if (ativo === 'testar' && obraAtual && ponteTestar) conteudo = <TestarIdeia key={obraAtual.pasta} pasta={obraAtual.pasta} nome={obraAtual.nome} ponte={ponteTestar}
+  else if (ativo === 'testar' && obraAtual && ponteTestar) conteudo = <TestarIdeia key={`${obraAtual.pasta}${testarNovo ? ':novo' : ''}`} inicio={testarNovo ? 'novo' : undefined} pasta={obraAtual.pasta} nome={obraAtual.nome} ponte={ponteTestar}
     lerVersao={() => pontePrototipo.estado(obraAtual.pasta).then((e) => (e.versoes.length ? `v${e.atual}` : null))}
-    revisarPrototipo={(pedido) => pontePrototipo.ajustar(obraAtual.pasta, pedido).then((r) => r.estado.atual)}
+    revisarPrototipo={(pedido) => {
+      // Luiz, 18/12/2026 19h38: a revisão do teste entra na mesma fila de pedidos (a aba Protótipo mostra o Atlas trabalhando nela).
+      const pasta = obraAtual.pasta
+      if (pontePrototipo.pedir && pontePrototipo.filaPedidos) return pedirEEsperar({ pedir: (t, x, c) => pontePrototipo.pedir!(pasta, t, x, c), ler: () => pontePrototipo.filaPedidos!(pasta) }, null, 'Ideias do teste com agentes de IA', pedido).then(() => pontePrototipo.estado(pasta)).then((e) => e.atual)
+      return pontePrototipo.ajustar(pasta, pedido).then((r) => r.estado.atual)
+    }}
     onVerPrototipo={() => setAtivo('prototipo')} onConstruir={() => setAtivo('obra')} />
   else if (ativo === 'testar' && obraAtual) conteudo = <p className="ti-nota">Esta versão do Atlas ainda não tem o teste com agentes de IA. Atualize o Atlas para usar.</p>
   else if (ativo === 'prontos') conteudo = <AppsProntos apps={ponteAppsProntos} abrirPagamento={abrirPagamento} onMontar={montarAppPronto} prateleira={ponte.appsProntos?.enviar ? { obras: () => ponteObras.listar(), enviar: (p, seg) => ponte.appsProntos!.enviar!(p, seg) } : undefined} />

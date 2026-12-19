@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ContasNoDesenho } from './ContasNoDesenho'
 import type { SituacaoContas } from './ponte-ligar-contas'
+import { andamentoDaFila } from './fila-pedidos'
 import '../ui/progresso.css'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, Icone, Microfone, Trabalhando, useVoz } from '../ui'
@@ -17,7 +18,7 @@ import { dicasDaTela } from './dicas-do-atlas'
 import { conferirTelas, pedidoDaConferencia } from './conferencia-telas'
 import type { PonteArquivos } from './ponte-arquivos'
 import type { EstiloProposto } from './ponte-estilo'
-import { aparelhoDaTela, MAX_DOC_CELULAR, montarNavegavel, montarSrcDoc, SANDBOX_NAVEGAVEL, SANDBOX_PREVIEW, type Aparelho, type ComentarioEquipe, type EstadoProto, type ItemConferencia, type PontePrototipo, type ProgressoProto, type TelaDesenhada, type VersaoDaTela } from './ponte-prototipo'
+import { aparelhoDaTela, MAX_DOC_CELULAR, montarNavegavel, montarSrcDoc, SANDBOX_NAVEGAVEL, SANDBOX_PREVIEW, type Aparelho, type ComentarioEquipe, type EstadoProto, type FilaDePedidos, type ItemConferencia, type PontePrototipo, type ProgressoProto, type TelaDesenhada, type VersaoDaTela } from './ponte-prototipo'
 import type { ObraDoEstilo } from './Estilo'
 import './prototipo.css'
 
@@ -174,6 +175,24 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const [apontado, setApontado] = useState<{ tela: string; pedaco: string } | null>(null)
   const [aparelhoQ, setAparelhoQ] = useState<'celular' | 'computador' | null>(null) // a chave celular ↔ computador do topo
   const [estado, setEstado] = useState<EstadoProto>({ versoes: [], atual: 0 })
+  // A fila de pedidos da obra (Luiz, 18/12/2026 19h38): lida a cada 3 s; quando um fica pronto, as telas daqui mudam sozinhas.
+  const [filaProto, setFilaProto] = useState<FilaDePedidos | null>(null)
+  const [relogioFila, setRelogioFila] = useState(() => Date.now())
+  const prontosProto = useRef<number | null>(null)
+  useEffect(() => {
+    if (!prototipo.filaPedidos) return
+    let vivo = true
+    const olhar = () => void prototipo.filaPedidos!(obra.pasta).then((l) => {
+      if (!vivo) return
+      setFilaProto(l); setRelogioFila(Date.now())
+      const n = l.pedidos.filter((p) => p.estado === 'pronto').length
+      if (prontosProto.current !== null && n > prontosProto.current) void prototipo.estado(obra.pasta).then((e) => { if (vivo) setEstado((x) => (e.versoes.length >= x.versoes.length ? e : x)) }, () => {})
+      prontosProto.current = n
+    }, () => {})
+    olhar()
+    const t = setInterval(olhar, 3000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [prototipo, obra.pasta])
   const [aba, setAba] = useState('')
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [erro, setErro] = useState('')
@@ -589,8 +608,17 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
   const quadroDosDois = quadroNPc > 0 && quadroNCel > 0
   const aparelhoVisto: 'celular' | 'computador' = aparelhoQ ?? (quadroNPc > quadroNCel ? 'computador' : 'celular')
 
+  const mexendo = andamentoDaFila(filaProto, relogioFila)
   return (
     <div className="at-proto">
+      {/* Luiz, 18/12/2026 19h38: a aba Protótipo mostra o Atlas mexendo nas telas (pedidos e a revisão do teste com agentes). */}
+      {mexendo && !playEm && (
+        <div className="at-proto__mexendo" role="status" aria-label="O Atlas está mexendo nas telas">
+          <span className="at-prog__vivo" aria-hidden="true" />
+          <span className="at-proto__mexendo-txt"><b>{`Fazendo agora: ${mexendo.fazendo}`}</b><small>{mexendo.restam === 1 ? '1 pedido na fila' : `${mexendo.restam} pedidos na fila`} · as telas mudam aqui sozinhas quando ficar pronto</small></span>
+          <span className="at-proto__mexendo-barra" role="progressbar" aria-label="Andamento do pedido de agora" aria-valuemin={0} aria-valuemax={100} aria-valuenow={mexendo.pct}><i style={{ width: `${mexendo.pct}%` }} /></span>
+        </div>
+      )}
       <header className="at-proto__cab">
         <div className="at-proto__tit">
           {/* Luiz, 18/12/2026 16h35–16h40 (protótipo aprovado): uma linha só no topo, como no painel da obra. */}
@@ -863,12 +891,21 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       {playEm && telasDoPlay.length > 0 && (
         <UsarSistema obraNome={obra.nome} telas={telasDoPlay} inicial={playEm} onFechar={() => setPlayEm(null)}
           regras={regras} aprovadas={aprovacao?.aprovadas}
+          fila={prototipo.pedir && prototipo.filaPedidos ? { pedir: (tela, texto, completo) => prototipo.pedir!(obra.pasta, tela, texto, completo), ler: () => prototipo.filaPedidos!(obra.pasta), refazer: prototipo.refazerPedido ? (id) => prototipo.refazerPedido!(obra.pasta, id) : undefined } : undefined}
+          onPedidosProntos={() => { void prototipo.estado(obra.pasta).then((e) => setEstado((x) => (e.versoes.length >= x.versoes.length ? e : x)), () => {}) }}
           onTrocarTexto={prototipo.trocarTexto ? async (tela, de, para) => {
             const antes = estado.atual
             const r = await prototipo.trocarTexto!(obra.pasta, tela, de, para)
             if (!r) return null
             setEstado(r.estado)
             return { rapido: true, desfazer: async () => { setEstado(await prototipo.voltar(obra.pasta, antes)) } }
+          } : undefined}
+          onTrocarCor={prototipo.trocarCor ? async (cor) => {
+            const antes = estado.atual
+            const r = await prototipo.trocarCor!(obra.pasta, cor)
+            if (!r) return null
+            setEstado(r.estado)
+            return { rapido: true, telas: r.rapido?.telas, desfazer: async () => { setEstado(await prototipo.voltar(obra.pasta, antes)) } }
           } : undefined}
           onAnotarRegra={prototipo.anotarRegra ? async (tela, texto) => { setRegras(await prototipo.anotarRegra!(obra.pasta, tela, texto)) } : undefined}
           onTirarRegra={prototipo.tirarRegra ? async (tela, k) => { setRegras(await prototipo.tirarRegra!(obra.pasta, tela, k)) } : undefined}

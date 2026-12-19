@@ -268,3 +268,9 @@ describe('quem vai testar e a simulação', () => {
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy()
   })
 })
+
+// Luiz, 18/12/2026 19h33: o ícone "Testar a ideia" do protótipo cai direto em "Quem vai testar" (sem a tela antes).
+test('inicio="novo": abre direto em "Quem vai testar", mesmo com testes salvos', async () => {
+  render(<TestarIdeia pasta="p" nome="Ponto" ponte={criarTestarFixture()} inicio="novo" />)
+  expect(await screen.findByRole('heading', { name: /Quem vai testar o Ponto/ })).toBeInTheDocument()
+})

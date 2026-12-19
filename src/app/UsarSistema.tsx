@@ -10,7 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, useVoz } from '../ui'
 import { CelularPreview, ComputadorPreview } from './Prototipo'
-import { aparelhoDaTela, montarSrcDoc, SANDBOX_PREVIEW, type Missao, type SugestaoMarcacao, type TelaDesenhada } from './ponte-prototipo'
+import { aparelhoDaTela, montarSrcDoc, SANDBOX_PREVIEW, type FilaDePedidos, type Missao, type SugestaoMarcacao, type TelaDesenhada } from './ponte-prototipo'
 type RespostaMandar = void | null | { rapido?: boolean; telas?: number; desfazer?: () => Promise<void> }
 import { ALTURA_CELULAR, ALTURA_COMPUTADOR, LARGURA_CELULAR, LARGURA_COMPUTADOR } from './tamanhos-tela'
 
@@ -30,6 +30,8 @@ interface Props {
   missoes?: () => Promise<Missao[]>
   /** Modo Editar · Texto (17/12/2026): troca na hora; null = não achou e a tela pede ao Claude. */
   onTrocarTexto?: (tela: string, de: string, para: string) => Promise<null | { rapido?: boolean; desfazer?: () => Promise<void> }>
+  /** Luiz, 18/12/2026 19h31: a cor de destaque na hora, em todas as telas (regra fixa); null = vai pela fila, para o Claude. */
+  onTrocarCor?: (cor: string) => Promise<null | { rapido?: boolean; telas?: number; desfazer?: () => Promise<void> }>
   /** Modo Editar · Regra: as regras anotadas em cada tela, e anotar/tirar. */
   regras?: Record<string, string[]>
   onAnotarRegra?: (tela: string, texto: string) => Promise<void>
@@ -37,6 +39,11 @@ interface Props {
   /** Modo Aprovar: as telas aprovadas (ids) e aprovar uma, várias ou todas. */
   aprovadas?: string[]
   onAprovar?: (ids: string[] | 'todas') => Promise<void>
+  /** Luiz, 18/12/2026 19h27–19h29: a fila de pedidos guardada na obra. Com ela, nada some ao sair da tela e nada trava: cada
+   *  pedido entra na fila e o Atlas faz um depois do outro. Sem ela (Atlas antigo), o caminho de antes. */
+  fila?: { pedir(tela: string | null, texto: string, completo: string): Promise<FilaDePedidos>; ler(): Promise<FilaDePedidos>; refazer?(id: string): Promise<FilaDePedidos> }
+  /** Algum pedido da fila ficou pronto: quem abriu a tela traz a versão nova. */
+  onPedidosProntos?: () => void
 }
 
 type Modo = 'navegar' | 'editar' | 'aprovar'
@@ -65,7 +72,7 @@ const ESTADO_PEDIDO: Record<Pedido['estado'], string> = { fila: 'NA FILA', fazen
 
 const tamanho = (t: TelaDesenhada) => (aparelhoDaTela(t) === 'computador' ? { w: LARGURA_COMPUTADOR, h: ALTURA_COMPUTADOR } : { w: LARGURA_CELULAR, h: ALTURA_CELULAR })
 
-export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, missoes, esperaOcupadoMs = 5000, onTrocarTexto, regras = SEM_REGRAS, onAnotarRegra, onTirarRegra, aprovadas = NENHUMA, onAprovar }: Props) {
+export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, missoes, esperaOcupadoMs = 5000, onTrocarTexto, onTrocarCor, regras = SEM_REGRAS, onAnotarRegra, onTirarRegra, aprovadas = NENHUMA, fila, onPedidosProntos, onAprovar }: Props) {
   const aberto = useRef(true)
   useEffect(() => () => { aberto.current = false }, [])
   const [i, setI] = useState(Math.max(0, telas.findIndex((t) => t.id === inicial)))
@@ -86,6 +93,40 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
   const [editou, setEditou] = useState(0)
   const [falha, setFalha] = useState('')
   const [pedidos, setPedidos] = useState<Pedido[]>([])
+  // A fila guardada (Luiz, 18/12/2026): lida a cada 1 s enquanto a tela está aberta; volta igual ao sair e entrar.
+  const [filaLista, setFilaLista] = useState<FilaDePedidos | null>(null)
+  const [relogio, setRelogio] = useState(() => Date.now())
+  const lerFila = useRef(fila?.ler)
+  useEffect(() => { lerFila.current = fila?.ler })
+  const temFila = !!fila
+  useEffect(() => {
+    if (!temFila) return
+    let vivo = true
+    const olhar = () => void lerFila.current?.().then((l) => { if (vivo) { setFilaLista(l); setRelogio(Date.now()) } }, () => {})
+    olhar()
+    const t = setInterval(olhar, 1000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [temFila])
+  const algumFazendo = !!filaLista?.pedidos.some((p) => p.estado === 'fazendo')
+  useEffect(() => {
+    if (!algumFazendo) return
+    const t = setInterval(() => setRelogio(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [algumFazendo])
+  const prontosNaFila = filaLista ? filaLista.pedidos.filter((p) => p.estado === 'pronto').length : 0
+  const prontosVistos = useRef<number | null>(null)
+  const avisarProntos = useRef(onPedidosProntos)
+  useEffect(() => { avisarProntos.current = onPedidosProntos })
+  useEffect(() => {
+    if (!filaLista) return
+    if (prontosVistos.current !== null && prontosNaFila > prontosVistos.current) { avisarProntos.current?.(); setEditou((n) => n + 1) }
+    prontosVistos.current = prontosNaFila
+  }, [filaLista, prontosNaFila])
+  const porFila = (tela: string | null, texto: string, completo: string) => {
+    if (!fila) return
+    setFalha('')
+    void fila.pedir(tela, texto, completo).then(setFilaLista, (e) => setFalha(textoDaTrava(e, 'Não consegui guardar esse pedido agora. Tente de novo.')))
+  }
   const [geo, setGeo] = useState({ left: 0, top: 0, escala: 1 })
   // Missões de teste: a lista vem do Atlas; `feitos` = passos já cumpridos da missão da vez; `travou` = aviso de "parece que travou".
   const [mis, setMis] = useState<{ aberto: boolean; lista: Missao[] | null; erro: string; atual: number; feitos: number; fim: Record<string, 'certo' | 'pulada'> }>({ aberto: false, lista: null, erro: '', atual: 0, feitos: 0, fim: {} })
@@ -94,7 +135,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
   // com prévia ao passar o mouse, e "Telas" abre o painel com todas. A tela de celular continua como antes.
   const [painelTelas, setPainelTelas] = useState(false)
   const [busca, setBusca] = useState('')
-  const [previa, setPrevia] = useState<{ j: number; x: number } | null>(null)
+  const [previa, setPrevia] = useState<{ j: number; x: number; y: number } | null>(null)
   // Fluidez (Luiz, 29/11/2026: "muito lento"): as vizinhas só desenham depois que a pessoa para de trocar de tela (350 ms).
   const [assentada, setAssentada] = useState(-1)
   // A prévia conta qual tela está aberta (script do Atlas com nonce; o HTML das telas continua sem script). Tocar num botão
@@ -152,6 +193,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
     } else setAviso('O ajuste foi feito.')
   }
   async function pedirDireto(pedido: string, tela: string) {
+    if (fila) { porFila(tela, pedido, pedido); return } // entra na fila; o Editar não trava
     if (!onMandar) return
     setTrabalhando(true); setFalha(''); setAviso(''); setDesfazer(null)
     try { pronto(await onMandar(pedido, tela)) } catch (e) { setFalha(textoDaTrava(e, 'Não consegui fazer essa mudança agora. Tente de novo.')) } finally { setTrabalhando(false) }
@@ -171,7 +213,11 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
     setTocado('')
     void pedirDireto(para === 'tirar' ? `Em ${nomeDaTela()}, tire o item "${item}".` : `Em ${nomeDaTela()}, mova o item "${item}" uma posição para ${para === 'cima' ? 'cima' : 'baixo'}.`, t.id)
   }
-  const trocarCor = (cor: string) => void pedirDireto(`Troque a cor de destaque para ${cor} em todas as telas (botões, links e realces), mantendo o resto do visual.`, t.id)
+  const trocarCor = async (cor: string) => {
+    const r = onTrocarCor ? await onTrocarCor(cor).catch(() => null) : null
+    if (r) { pronto(r); return }
+    await pedirDireto(`Troque a cor de destaque para ${cor} em todas as telas (botões, links e realces), mantendo o resto do visual.`, t.id)
+  }
   const anotar = async () => {
     const texto = novaRegra.trim()
     if (!texto || !onAnotarRegra) return
@@ -284,12 +330,11 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
   const dosDois = nCel > 0 && nCel < total
   const numeros = (cls: string) => (
     <div className={cls} role="group" aria-label="Telas">
-      {web && <span className="at-play__faixa-rot" aria-hidden="true">TELAS</span>}
       {telas.map((x, j) => (
         <button key={x.id} type="button" aria-label={`Ir para a tela ${j + 1}`} aria-current={j === i ? 'true' : undefined} className={`${j === i ? 'at-play__n--on' : ''}${modo === 'aprovar' && aprovadasAqui.includes(x.id) ? ' at-play__n--ok' : ''}${dosDois ? ` at-play__n--${aparelhoDaTela(x)}` : ''}`} title={web ? undefined : x.nome} onClick={() => irPelaLista(j)}
-          onMouseEnter={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
+          onMouseEnter={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2, y: e.currentTarget.getBoundingClientRect().bottom }) : undefined}
           onMouseLeave={web ? () => setPrevia(null) : undefined}
-          onFocus={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2 }) : undefined}
+          onFocus={web ? (e) => setPrevia({ j, x: e.currentTarget.getBoundingClientRect().left + e.currentTarget.offsetWidth / 2, y: e.currentTarget.getBoundingClientRect().bottom }) : undefined}
           onBlur={web ? () => setPrevia(null) : undefined}>{j + 1}</button>
       ))}
     </div>
@@ -394,12 +439,41 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
     const p: Pedido = { id: m.id, telaId: m.telaId, texto, completo, estado: 'fazendo' }
     setMarcas((ms) => ms.filter((x) => x.id !== m.id))
     setEd(null)
+    if (fila) { porFila(m.telaId, texto, completo); return }
     setFalha(''); setAviso(''); setDesfazer(null)
     setPedidos((ps) => [...ps.filter((x) => x.id !== p.id), p].slice(-12))
     await rodar(p)
   }
-  const prontos = pedidos.filter((p) => p.estado === 'pronto').length
-  const andando = pedidos.filter((p) => p.estado === 'fila' || p.estado === 'fazendo').length
+  // A lista que aparece: a da fila guardada (com ela) ou a desta tela (Atlas antigo).
+  type Visto = { chave: string; telaId: string; texto: string; estado: Pedido['estado']; inicioEm?: number; refazer: () => void }
+  const vistos: Visto[] = filaLista
+    ? filaLista.pedidos.map((p) => ({ chave: p.id, telaId: p.tela ?? '', texto: p.texto, estado: p.estado, inicioEm: p.inicioEm, refazer: () => { setFalha(''); if (fila?.refazer) void fila.refazer(p.id).then(setFilaLista, () => {}) } }))
+    : pedidos.map((p) => ({ chave: String(p.id), telaId: p.telaId, texto: p.texto, estado: p.estado, refazer: () => { setFalha(''); void rodar(p) } }))
+  const prontos = vistos.filter((p) => p.estado === 'pronto').length
+  const andando = vistos.filter((p) => p.estado === 'fila' || p.estado === 'fazendo').length
+  const naFila = vistos.filter((p) => p.estado === 'fila')
+  // Barrinha de cada pedido sendo feito (Luiz, 18/12/2026 19h27): o tempo que já passou sobre o que um pedido costuma levar.
+  const pctDe = (p: Visto) => (p.inicioEm && filaLista ? Math.max(3, Math.min(95, Math.round(((relogio - p.inicioEm) / Math.max(1, filaLista.estimadoMs)) * 100))) : null)
+  const listaDePedidos = () => (
+    <section className="at-play__lista" aria-label="Seus pedidos">
+      <span className="at-play__lista-tit">SEUS PEDIDOS · {vistos.length}</span>
+      <span className="at-play__lista-sub">{[prontos && (prontos === 1 ? '1 pronto' : `${prontos} prontos`), andando && `${andando} andando`].filter(Boolean).join(' · ')}</span>
+      {[...vistos].reverse().map((p) => {
+        const pct = p.estado === 'fazendo' ? pctDe(p) : null
+        const pos = naFila.indexOf(p) + 1
+        return (
+          <div key={p.chave} className={`at-play__pedido at-play__pedido--${p.estado}`}>
+            <span className="at-play__pedido-cab"><em>{telaN(p.telaId) > 0 ? `TELA ${telaN(p.telaId)} · ${telas[telaN(p.telaId) - 1]?.nome ?? ''}` : 'TODAS AS TELAS'}</em><b>{p.estado === 'fila' && filaLista ? `NA FILA · ${pos}º` : ESTADO_PEDIDO[p.estado]}</b></span>
+            <span className="at-play__pedido-txt">{p.texto}</span>
+            {pct !== null && <span className="at-play__pedido-barra" role="progressbar" aria-label={`Andamento: ${p.texto}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></span>}
+            {p.estado === 'pronto' && telaN(p.telaId) > 0 && <button type="button" className="at-play__link-lime" aria-label={`Ver na tela: ${p.texto}`} onClick={() => vai(telaN(p.telaId) - 1)}>Ver na tela</button>}
+            {p.estado === 'erro' && <button type="button" className="at-play__link-lime" aria-label={`Tentar de novo: ${p.texto}`} onClick={p.refazer}>Tentar de novo</button>}
+          </div>
+        )
+      })}
+      {falha && <p className="at-play__falha" role="alert">{falha}</p>}
+    </section>
+  )
 
   return (
     <div className={`at-play${mis.aberto ? ' at-play--missoes' : ''}${web ? ' at-play--web' : ''}${modo === 'editar' ? ' at-play--editar' : ''}${modo === 'aprovar' ? ' at-play--aprovar' : ''}`} role="dialog" aria-modal="true" aria-label="Usando o sistema">
@@ -415,6 +489,10 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
               </button>
             ))}
           </div>
+        )}
+        {/* Luiz, 18/12/2026 19h23: mostrar/esconder as bolinhas vira um olhinho discreto aqui em cima, junto dos modos. */}
+        {modo === 'navegar' && !mis.aberto && (
+          <button type="button" className="at-play__olho" aria-pressed={realce} aria-label={realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'} title={realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'} onClick={() => setRealce((r) => !r)}><Icone nome={realce ? 'olho' : 'olho-corte'} tamanho={18} /></button>
         )}
         <div className="at-play__modos" role="group" aria-label="Modo">
           {([['navegar', 'Navegar', 'olho'], ['editar', 'Editar', 'lapis'], ['aprovar', 'Aprovar', 'check']] as const).map(([m, nome, ic]) => (
@@ -436,7 +514,8 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
           <button type="button" onClick={() => setMarcando(false)}>Cancelar</button>
         </div>
       )}
-      {!web && numeros('at-play__numeros')}
+      {/* Luiz, 18/12/2026 19h24: a régua fica sempre travada no topo, também nas telas de computador. */}
+      {numeros('at-play__numeros')}
       <div className="at-play__palco">
         {!web && <button type="button" className="at-play__seta" aria-label="Tela anterior" onClick={() => vai((i + total - 1) % total)}>‹</button>}
         {vizinhas(-1)}
@@ -478,7 +557,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
               : <div className="at-play__cartao"><b>Toque no texto da tela e escreva</b><span>Título, botão, rótulo. Muda na hora, sem gastar a assinatura.</span></div>)}
             {ferramenta === 'cor' && (
               <div className="at-play__cartao"><b>Cor de destaque · vale para todas as telas</b>
-                <div className="at-play__cores">{CORES.map((c) => <button key={c} type="button" aria-label={`Cor ${c}`} style={{ background: c }} disabled={trabalhando} onClick={() => trocarCor(c)} />)}</div>
+                <div className="at-play__cores">{CORES.map((c) => <button key={c} type="button" aria-label={`Cor ${c}`} style={{ background: c }} disabled={trabalhando} onClick={() => void trocarCor(c)} />)}</div>
               </div>
             )}
             {ferramenta === 'ordem' && (tocado
@@ -506,6 +585,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
             {trabalhando && <div className="at-play__olhando" role="status"><span>O Atlas está fazendo a mudança…</span><Esperando rotulo="Fazendo a mudança" agora="Mudando a tela" costume={[10, 60]} /></div>}
             {aviso && <p className="at-play__aviso" role="status" aria-label={desfazer ? 'Mudança pronta' : undefined}><b>Pronto.</b> {aviso}{desfazer && <button type="button" className="at-play__desfazer" onClick={() => { const d = desfazer; setDesfazer(null); setAviso(''); void d() }}>Desfazer</button>}</p>}
             {falha && <p className="at-play__falha" role="alert">{falha}</p>}
+            {filaLista && vistos.length > 0 && listaDePedidos()}
             <div className="at-play__editar-fim">
               <span>{editou === 0 ? 'Nenhuma mudança ainda' : editou === 1 ? '1 mudança nesta edição' : `${editou} mudanças nesta edição`}</span>
               <button type="button" className="at-play__prim" onClick={() => mudarModo('navegar')}><Icone nome="check" tamanho={15} /> Concluir e voltar ao carrossel</button>
@@ -549,21 +629,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
             </div>
           )
         })()}
-        {modo === 'navegar' && pedidos.length > 0 && (
-          <section className="at-play__lista" aria-label="Seus pedidos">
-            <span className="at-play__lista-tit">SEUS PEDIDOS · {pedidos.length}</span>
-            <span className="at-play__lista-sub">{[prontos && (prontos === 1 ? '1 pronto' : `${prontos} prontos`), andando && `${andando} andando`].filter(Boolean).join(' · ')}</span>
-            {[...pedidos].reverse().map((p) => (
-              <div key={p.id} className={`at-play__pedido at-play__pedido--${p.estado}`}>
-                <span className="at-play__pedido-cab"><em>TELA {telaN(p.telaId)} · {telas[telaN(p.telaId) - 1]?.nome ?? ''}</em><b>{ESTADO_PEDIDO[p.estado]}</b></span>
-                <span className="at-play__pedido-txt">{p.texto}</span>
-                {p.estado === 'pronto' && telaN(p.telaId) > 0 && <button type="button" className="at-play__link-lime" aria-label={`Ver na tela: ${p.texto}`} onClick={() => vai(telaN(p.telaId) - 1)}>Ver na tela</button>}
-                {p.estado === 'erro' && <button type="button" className="at-play__link-lime" aria-label={`Tentar de novo: ${p.texto}`} onClick={() => { setFalha(''); void rodar(p) }}>Tentar de novo</button>}
-              </div>
-            ))}
-            {falha && <p className="at-play__falha" role="alert">{falha}</p>}
-          </section>
-        )}
+        {modo === 'navegar' && vistos.length > 0 && listaDePedidos()}
         {modo === 'navegar' && !editando && aviso && (
           <p className="at-play__aviso" role="status" aria-label={desfazer ? 'Mudança pronta' : undefined}><b>Pronto.</b> {aviso}
             {desfazer && <button type="button" className="at-play__desfazer" onClick={() => { const d = desfazer; setDesfazer(null); setAviso(''); void d().catch((e) => setFalha(textoDaTrava(e, 'Não consegui desfazer agora. Tente de novo.'))) }}>Desfazer</button>}
@@ -601,7 +667,7 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
           {mis.lista && !missao && (
             <div className="at-play__m-cartao" role="status">
               <b>{Object.values(mis.fim).filter((v) => v === 'certo').length} de {mis.lista.length} missões deram certo</b>
-              <span>{pedidos.length ? `${pedidos.length === 1 ? '1 pedido' : `${pedidos.length} pedidos`} na lista "Seus pedidos".` : 'Nenhum pedido.'}</span>
+              <span>{vistos.length ? `${vistos.length === 1 ? '1 pedido' : `${vistos.length} pedidos`} na lista "Seus pedidos".` : 'Nenhum pedido.'}</span>
               <button type="button" className="at-play__sec" onClick={() => mis.lista && comecar(mis.lista, 0)}>Fazer de novo</button>
             </div>
           )}
@@ -628,9 +694,8 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
         </div>
       )}
 
-      {web && numeros('at-play__numeros at-play__numeros--faixa')}
       {web && previa && telas[previa.j] && (
-        <div className="at-play__previa" aria-hidden="true" style={{ left: Math.max(12, Math.min(previa.x - 118, (typeof window === 'undefined' ? 1440 : window.innerWidth) - 248)) }}>
+        <div className="at-play__previa" aria-hidden="true" style={{ top: previa.y + 10, left: Math.max(12, Math.min(previa.x - 118, (typeof window === 'undefined' ? 1440 : window.innerWidth) - 248)) }}>
           {miniatura(previa.j)}
           <span><b>{previa.j + 1}</b> · {telas[previa.j].nome}</span>
         </div>
@@ -665,7 +730,6 @@ export function UsarSistema({ obraNome, telas, inicial, onFechar, onMandar, miss
         )
       })()}
       {modo === 'navegar' && <div className="at-play__rodape">
-        {mis.aberto ? <span /> : <button type="button" className="at-play__realce" aria-pressed={realce} onClick={() => setRealce((r) => !r)}>{realce ? 'Esconder as bolinhas' : 'Mostrar as bolinhas'}</button>}
         <div className="at-play__ferramentas" role="toolbar" aria-label="Ferramentas do teste">
           <Ferramenta id="marcar" icone="alvo" curto="Marcar" nome="Marcar um ponto" ligado={marcando} onClick={() => { setMarcando((v) => !v); setEd(null) }}
             dica="Toque num lugar da tela e diga o que quer criar ou mudar ali. O Atlas olha o ponto e sugere." />

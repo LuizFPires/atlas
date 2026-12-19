@@ -162,3 +162,28 @@ test('várias obras: cada uma com nome, porcentagem, onde parou (ou até onde a 
   expect(within(b).getByText('27%')).toBeInTheDocument()
   expect(b).toHaveTextContent('Parou no M4 · Pedido de orçamento')
 })
+
+// Luiz, 18/12/2026 19h15 (opção A): a nuvem está trabalhando na obra agora. Em vez de pedir de volta e esperar até 10 minutos,
+// o primeiro botão deixa a nuvem seguir (sem esperar nada); trazer para o computador vira a segunda opção, com a espera dita.
+test('nuvem trabalhando agora: diz isso, oferece deixar na nuvem primeiro e trazer para o computador depois', async () => {
+  const onDeixarNaNuvem = vi.fn()
+  const continuar = vi.fn(async () => {})
+  const obra = { ...parada, nome: 'Carta Viva', naNuvemAgora: true }
+  render(<TemaProvider><Retomar obra={obra} retomar={{ obraEmAndamento: async () => obra, continuar }} onContinuou={() => {}} onAgoraNao={() => {}} onDeixarNaNuvem={onDeixarNaNuvem} /></TemaProvider>)
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A Carta Viva está andando agora na nuvem do seu GitHub.')
+  expect(screen.queryByText(/quando o computador foi desligado/)).toBeNull()
+  const botoes = screen.getAllByRole('button').map((b) => b.textContent)
+  expect(botoes.indexOf('Deixar na nuvem')).toBeLessThan(botoes.indexOf('Trazer para o computador (até 10 minutos)'))
+  await userEvent.click(screen.getByRole('button', { name: 'Deixar na nuvem' }))
+  expect(onDeixarNaNuvem).toHaveBeenCalledWith(obra)
+  expect(continuar).not.toHaveBeenCalled()
+})
+
+test('esperando a nuvem devolver: diz até que horas (no máximo 10 minutos)', async () => {
+  const retomar: PonteRetomar = { obraEmAndamento: async () => parada, continuar: async () => { throw new Error('obra-na-nuvem') } }
+  render(<TemaProvider><Retomar obra={parada} retomar={retomar} onContinuou={() => {}} onAgoraNao={() => {}} esperaNuvemMs={60_000} /></TemaProvider>)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar obra' }))
+  const fim = new Date(Date.now() + 10 * 60_000)
+  const hora = `${fim.getHours()}h${String(fim.getMinutes()).padStart(2, '0')}`
+  expect(await screen.findByRole('status')).toHaveTextContent(new RegExp(`no máximo até as ${hora}`))
+})

@@ -28,7 +28,7 @@ function nomeDoPlan(texto, pasta) {
 const mtime = (caminho) => { try { return fs.statSync(caminho).mtimeMs } catch { return 0 } }
 
 /** `deps`: { raiz, painel (real), cota? (PonteCota), construcao (para saber se a linha roda agora) } */
-function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuvem = null }) {
+function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuvem = null, naNuvemAgora = null }) {
   return {
     /** Todas as obras paradas (M37: "Continuar todas" no F12), a mais recente primeiro. */
     async paradas() {
@@ -58,6 +58,11 @@ function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuve
               }
             } catch { /* sem a main do GitHub: mostra o daqui */ }
           }
+          // Luiz, 18/12/2026 19h15 (opção A): a nuvem está trabalhando nela AGORA? A tela oferece deixar lá (sem esperar).
+          let agoraNaNuvem = false
+          if (typeof naNuvemAgora === 'function' && fs.existsSync(caminhoSeguro(raiz, pasta, '.atlas', 'nuvem.json'))) {
+            try { agoraNaNuvem = (await naNuvemAgora(pasta)) === true } catch { /* sem servidor: o caminho de antes */ }
+          }
           achadas.push({
             quando,
             obra: {
@@ -65,6 +70,7 @@ function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuve
               etapa: prox ? { n: prox.n, nome: comoDado(prox.titulo, 80).join(' ').slice(0, 60) || 'Etapa' } : null,
               paradaEm: quando ? new Date(quando).toISOString() : null,
               ...(nuvem ? { nuvem } : {}),
+              ...(agoraNaNuvem ? { naNuvemAgora: true } : {}),
             },
           })
         } catch { /* pasta estranha: ignora */ }

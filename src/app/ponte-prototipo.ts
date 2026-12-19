@@ -59,11 +59,20 @@ export interface EstadoProto {
 /** Comentário que alguém da equipe deixou pelo link do protótipo (DADO de quem tinha o link, nunca instrução). */
 export interface ComentarioEquipe { id: string; nome: string; tela: string; texto: string; criado_em: string }
 
+/** Luiz, 18/12/2026 19h27–19h29: um pedido de mudança na fila guardada da obra (não some; anda um depois do outro). DADO. */
+export interface PedidoNaFila { id: string; tela: string | null; texto: string; estado: 'fila' | 'fazendo' | 'pronto' | 'erro'; criadoEm: number; inicioEm?: number; fimEm?: number; resposta?: string; erro?: string; rapido?: boolean }
+/** A fila da obra e quanto um pedido costuma levar (para a barrinha de progresso). */
+export interface FilaDePedidos { pedidos: PedidoNaFila[]; estimadoMs: number }
+
 export interface PontePrototipo {
   /** O que já existe para a obra (vazio se ainda não foi desenhado). */
   estado(pasta: string): Promise<EstadoProto>
   /** Protótipo trazido de outra IA (.zip em <obra>/prototipo): vira a versão 1, com os links entre as telas. Já tem versão: não refaz. */
   adotarImportado?(pasta: string): Promise<EstadoProto>
+  /** Fila de pedidos de mudança (guardada na obra): põe um pedido; lê a fila; tenta de novo um que não deu. */
+  pedir?(pasta: string, tela: string | null, texto: string, completo: string): Promise<FilaDePedidos>
+  filaPedidos?(pasta: string): Promise<FilaDePedidos>
+  refazerPedido?(pasta: string, id: string): Promise<FilaDePedidos>
   /** Pede ao Claude as telas no estilo escolhido: cria a versão 1. */
   /** estilo null = a obra já tem identidade própria: o Claude segue o design-system.md da pasta. */
   /** relato = o que o cliente contou (falando) sobre o sistema: base de TODAS as telas, sem limite fixo de quantidade. */
@@ -77,6 +86,8 @@ export interface PontePrototipo {
   conferir?(pasta: string): Promise<{ faltam: ItemConferencia[]; estados: ItemConferencia[] }>
   /** Modo Editar (17/12/2026): troca um texto na hora (null = não achou: pedir ao Claude) e as regras de cada tela. */
   trocarTexto?(pasta: string, tela: string, de: string, para: string): Promise<{ estado: EstadoProto; resposta: string; rapido?: { tela: string } } | null>
+  /** Luiz, 18/12/2026 19h31: a cor de destaque em todas as telas, na hora (regra fixa, sem o Claude); null = não achou a cor. */
+  trocarCor?(pasta: string, cor: string): Promise<{ estado: EstadoProto; resposta: string; rapido?: { tela: string; telas?: number } } | null>
   regras?(pasta: string): Promise<Record<string, string[]>>
   anotarRegra?(pasta: string, tela: string, texto: string): Promise<Record<string, string[]>>
   tirarRegra?(pasta: string, tela: string, indice: number): Promise<Record<string, string[]>>
@@ -310,6 +321,22 @@ export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Pr
   const mapas = new Map<string, { id: string; nome: string }[]>()
   const obras = new Map<string, { nome: string; estilo: EstiloProposto; avisos: string[]; destaque?: string; estado: EstadoProto }>()
   const linksGerados: string[] = []
+  // Fila de pedidos do mock (só na memória): um de cada vez, como o Atlas de verdade.
+  const filas = new Map<string, (PedidoNaFila & { completo: string })[]>()
+  let seqFila = 0
+  const rodandoFila = new Set<string>()
+  const lerFila = (pasta: string): FilaDePedidos => ({ pedidos: (filas.get(pasta) ?? []).map((p) => ({ id: p.id, tela: p.tela, texto: p.texto, estado: p.estado, criadoEm: p.criadoEm, ...(p.inicioEm ? { inicioEm: p.inicioEm } : {}), ...(p.fimEm ? { fimEm: p.fimEm } : {}), ...(p.resposta ? { resposta: p.resposta } : {}), ...(p.erro ? { erro: p.erro } : {}) })), estimadoMs: 30_000 })
+  const andarFila = async (ponte: PontePrototipo, pasta: string) => {
+    if (rodandoFila.has(pasta)) return
+    rodandoFila.add(pasta)
+    try {
+      for (let p = (filas.get(pasta) ?? []).find((x) => x.estado === 'fila'); p; p = (filas.get(pasta) ?? []).find((x) => x.estado === 'fila')) {
+        p.estado = 'fazendo'; p.inicioEm = Date.now()
+        try { const r = await ponte.ajustar(pasta, p.completo, p.tela ? { tela: p.tela } : undefined); p.estado = 'pronto'; p.resposta = r.resposta } catch (e) { p.estado = 'erro'; p.erro = e instanceof Error ? e.message : 'erro' }
+        p.fimEm = Date.now()
+      }
+    } finally { rodandoFila.delete(pasta) }
+  }
   const pedidos: string[] = []
   const escritos: PrototipoFixture['escritos'] = []
   const copia = (s: EstadoProto): EstadoProto => ({ atual: s.atual, versoes: s.versoes.map((v) => ({ ...v, telas: v.telas.map((t) => ({ ...t })) })) })
@@ -319,6 +346,19 @@ export function criarPrototipoFixture(raiz = 'C:\\Users\\Zé\\Atlas\\Obras'): Pr
     escritos,
     linksGerados,
     async estado(pasta) { return copia(obras.get(pasta)?.estado ?? { versoes: [], atual: 0 }) },
+    async pedir(pasta, tela, texto, completo) {
+      const l = filas.get(pasta) ?? []
+      l.push({ id: `p${++seqFila}`, tela, texto, completo, estado: 'fila', criadoEm: Date.now() })
+      filas.set(pasta, l)
+      void andarFila(this, pasta)
+      return lerFila(pasta)
+    },
+    async filaPedidos(pasta) { return lerFila(pasta) },
+    async refazerPedido(pasta, id) {
+      const p = (filas.get(pasta) ?? []).find((x) => x.id === id && x.estado === 'erro')
+      if (p) { p.estado = 'fila'; delete p.erro; void andarFila(this, pasta) }
+      return lerFila(pasta)
+    },
     async adotarImportado(pasta) { return copia(obras.get(pasta)?.estado ?? { versoes: [], atual: 0 }) },
     async mapear(pasta, obraNome) {
       const salvo = mapas.get(pasta)

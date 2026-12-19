@@ -29,7 +29,11 @@ export function AbasDaObra({ nome, atual, onIr, onCanteiro, so, comUsar = false,
   if (so === 'abas') return abas // M50: dentro da linha do título do Painel
   return (
     <div className="at-abobra">
-      <button type="button" className="at-abobra__voltar" onClick={onCanteiro}><Icone nome="seta-esquerda" tamanho={14} />Canteiro de obras</button>
+      {/* Luiz, 18/12/2026 19h40: o mesmo topo da Obra e do Protótipo (voltar + nome), para as abas ficarem sempre no mesmo lugar. */}
+      <div className="at-abobra__tit">
+        <button type="button" className="at-abobra__voltar" onClick={onCanteiro}><Icone nome="seta-esquerda" tamanho={14} />Canteiro de obras</button>
+        <span className="at-abobra__nome" aria-hidden="true">{nome}</span>
+      </div>
       <div className="at-abobra__linha">
         {abas}
       </div>

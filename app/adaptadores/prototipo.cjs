@@ -148,6 +148,14 @@ const itensDaConferencia = (v) => (Array.isArray(v) ? v : [])
 
 /** Aplica as trocas da mudança pequena. Qualquer coisa estranha (trecho que não existe ou aparece 2 vezes, código, tamanho):
  *  null, e o pedido segue o caminho de sempre. */
+/** Cor forte (para achar a cor de destaque): saturada e nem quase branca nem quase preta. `hex` sem o #. */
+function forte(hex) {
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2
+  const sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1))
+  return sat > 0.25 && l > 0.12 && l < 0.88
+}
+
 function aplicarTrocas(html, obj) {
   if (!obj || obj.rapido !== true || !Array.isArray(obj.trocas) || obj.trocas.length === 0 || obj.trocas.length > 20) return null
   let novo = html
@@ -1106,6 +1114,29 @@ function criarPrototipo({ raiz, disparo, plano = () => null, arquivoRitmo = null
 
     /** Modo Editar · Texto (17/12/2026): troca um texto da tela na hora, sem o Claude. O texto tem de aparecer uma vez só na tela
      *  (como está ou escapado). Não achou: null, e a tela pede a mesma troca ao Claude (a mudança pequena). */
+    /** Luiz, 18/12/2026 19h31: trocar a cor de destaque é regra fixa, na hora, sem o Claude. A cor de destaque é a cor forte
+     *  (saturada, nem quase branca nem quase preta) que mais aparece nas telas; ela vira a nova em todas. Sem cor forte: null
+     *  (aí o pedido vai pela fila, para o Claude). */
+    trocarCor(pasta, cor) {
+      pasta = String(pasta)
+      const nova = String(cor ?? '').trim()
+      if (!/^#[0-9a-fA-F]{6}$/.test(nova)) return Promise.reject(new Error('cor-invalida'))
+      return naVez(pasta, async () => {
+        const e = ler(pasta)
+        const atual = e.versoes.find((v) => v.numero === e.atual)
+        if (!atual) throw new Error('sem-prototipo')
+        const conta = new Map()
+        for (const t of atual.telas) for (const m of t.html.matchAll(/#([0-9a-fA-F]{6})\b/g)) { const k = m[1].toLowerCase(); if (forte(k)) conta.set(k, (conta.get(k) || 0) + 1) }
+        const velha = [...conta.entries()].sort((x, y) => y[1] - x[1])[0]?.[0]
+        if (!velha || velha === nova.slice(1).toLowerCase()) return null
+        const re = new RegExp(`#${velha}\\b`, 'gi')
+        let mudaram = 0
+        const telas = atual.telas.map((t) => { const html = t.html.replace(re, nova); if (html !== t.html) mudaram++; return html === t.html ? t : { ...t, html } })
+        gravarVersao(pasta, 'Cor de destaque trocada', telas, `Trocar a cor de destaque para ${nova}`)
+        return { estado: ler(pasta), resposta: 'Pronto, troquei a cor.', rapido: { tela: atual.telas[0].id, telas: mudaram } }
+      })
+    },
+
     trocarTexto(pasta, telaId, de, para) {
       pasta = String(pasta)
       const velho = String(de ?? '').trim().slice(0, 500), novoTxt = String(para ?? '').slice(0, 500)

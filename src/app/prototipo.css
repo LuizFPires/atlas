@@ -630,3 +630,36 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-quadro__apontar { cursor: crosshair; }
 .at-quadro__pedaco { position: absolute; z-index: 2; pointer-events: none; border: 2px solid var(--lime); border-radius: 8px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--lime) 22%, transparent); }
 .at-quadro__pedaco b { position: absolute; right: -4px; bottom: calc(100% + 6px); white-space: nowrap; padding: 3px 7px; border-radius: 6px; background: var(--lime); color: var(--on-lime, #141619); font: 700 10px var(--font-text); letter-spacing: 0.04em; }
+
+/* Luiz, 18/12/2026 19h23: o olhinho das bolinhas no topo e as ferramentas num cantinho, sem a caixa grande em volta. */
+.at-play__olho { width: 40px; height: 40px; flex: none; border-radius: 12px; border: 1px solid #2C3036; background: rgba(20, 22, 25, .6); color: #B4BBB2; display: grid; place-items: center; cursor: pointer; }
+.at-play__olho:hover, .at-play__olho:focus-visible { color: #EDEFEA; border-color: #3A3F45; outline: none; }
+.at-play__olho[aria-pressed='true'] { color: #C6F135; }
+.at-play__rodape { justify-content: flex-end; }
+.at-play__rodape .at-play__ferramentas { width: auto; padding: 0; gap: 2px; background: none; border: 0; box-shadow: none; }
+.at-play__rodape .at-play__ferr-btn { width: 76px; }
+
+/* Luiz, 18/12/2026 19h24: a régua é a mesma no celular e no computador, travada no topo; a prévia abre embaixo dela. */
+.at-play--web { grid-template-rows: auto auto minmax(0, 1fr); }
+.at-play__previa { bottom: auto; position: fixed; }
+/* o olhinho fica colado nos modos (Navegar · Editar · Aprovar), à esquerda deles */
+.at-play__topo > .at-play__olho { margin-left: auto; }
+.at-play__topo > .at-play__olho + .at-play__modos { margin-left: 0; }
+/* ".at-play__ferr" também é o nome da grade de ferramentas do Editar: no cantinho, cada ferramenta é só ícone e nome */
+.at-play__rodape .at-play__ferr { display: block; }
+.at-play__rodape .at-play__ferr .at-play__ferr-btn { border-color: transparent; padding: 6px 4px; }
+.at-play--web .at-play__topo { padding: 20px 24px 0; }
+/* Luiz, 18/12/2026 19h21: no quadro, o pedir mudança (vidro) e o aprovar sobem para a linha do zoom, acima da barra de rolagem
+   do quadro, para não ficarem por cima dela. */
+.at-proto:has(.at-quadro--vidro) .at-proto__fala, .at-proto:has(.at-quadro--vidro) .at-proto__aprovadas { bottom: 92px; }
+/* Luiz, 18/12/2026 19h27: uma barrinha fina embaixo de cada pedido sendo feito. */
+.at-play__pedido-barra { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; margin-top: 2px; }
+.at-play__pedido-barra i { display: block; height: 100%; background: #C6F135; border-radius: 2px; transition: width 1s linear; }
+.at-play__editar .at-play__lista { position: static; width: auto; max-height: 260px; overflow-y: auto; margin: 4px 0 0; padding: 0; background: none; border: 0; box-shadow: none; }
+/* Luiz, 18/12/2026 19h38: o Atlas mexendo nas telas, visível na aba Protótipo. */
+.at-proto__mexendo { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 16px; border-radius: 14px; border: 1px solid var(--lime); background: color-mix(in srgb, var(--lime) 8%, var(--card)); }
+.at-proto__mexendo-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.at-proto__mexendo-txt b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-proto__mexendo-txt small { font-size: 12.5px; color: var(--mute); }
+.at-proto__mexendo-barra { flex: none; width: 180px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.at-proto__mexendo-barra i { display: block; height: 100%; background: var(--lime); transition: width 1s linear; }

@@ -219,7 +219,7 @@ const celular = criarCelular({ dados: require('node:path').join(app.getPath('use
 const importar = criarImportar({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal })
 // "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas (cópia em Atlas\Obras; o original não muda). Ver sistema-existente.cjs.
 const sistemaExistente = require('./adaptadores/sistema-existente.cjs').criarSistemaExistente({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal, gh: require('./adaptadores/construcao.cjs').caminhoGh() })
-const retomar = criarRetomar({ raiz: obras.raiz(), painel, cota, construcao, fila: filaObras, planoDaNuvem: (pasta) => estadoDaObra.planoRemoto(dirDaObraVez(pasta)) })
+const retomar = criarRetomar({ raiz: obras.raiz(), painel, cota, construcao, fila: filaObras, planoDaNuvem: (pasta) => estadoDaObra.planoRemoto(dirDaObraVez(pasta)), naNuvemAgora: async (pasta) => { const v = await vezDaObra.ver(pasta); return !!(v && v.com === 'nuvem') } })
 // Bloco "criação de projeto": o Claude destes passos é só leitor (projeto-comum.cjs); o git isolado é o mesmo da construção.
 const disparo = criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => modelo.args(), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
 // Economia (24/11/2026): estilo, nomes e Ajuda são pedidos curtos; usam o Opus só no plano Max (no Pro, Sonnet). O protótipo segue o escolhido.
@@ -640,9 +640,15 @@ handle('atlas:estilo:materializar', (pasta, origem) => estilo.materializar(Strin
 handle('atlas:prototipo:estado', (pasta) => prototipo.estado(String(pasta)))
 handle('atlas:prototipo:adotarImportado', (pasta) => prototipo.adotarImportado(String(pasta)))
 handle('atlas:prototipo:desenhar', (pasta, nome, estilo, relato) => prototipo.desenhar(String(pasta), String(nome), estilo, String(relato ?? '')))
+// Luiz, 18/12/2026 19h27–19h29: os pedidos de mudança ficam numa fila guardada na obra (não somem) e andam um depois do outro.
+const filaPedidos = require('./adaptadores/fila-pedidos.cjs').criarFilaPedidos({ raiz: obras.raiz(), ajustar: (pasta, pedido, op) => prototipo.ajustar(pasta, pedido, op) })
+handle('atlas:prototipo:pedir', (pasta, tela, texto, completo) => filaPedidos.pedir(String(pasta), { tela: typeof tela === 'string' ? tela : null, texto: String(texto ?? ''), completo: String(completo ?? '') }))
+handle('atlas:prototipo:pedidos', (pasta) => filaPedidos.lista(String(pasta)))
+handle('atlas:prototipo:refazerPedido', (pasta, id) => filaPedidos.refazer(String(pasta), String(id ?? '')))
 handle('atlas:prototipo:ajustar', (pasta, pedido, opcoes) => prototipo.ajustar(String(pasta), String(pedido), opcoes && typeof opcoes.tela === 'string' ? { tela: opcoes.tela.slice(0, 64) } : {}))
 handle('atlas:prototipo:conferir', (pasta) => prototipo.conferir(String(pasta)))
 // Modo Editar e modo Aprovar do carrossel (Luiz, 17/12/2026, grupo A).
+handle('atlas:prototipo:trocarCor', (pasta, cor) => prototipo.trocarCor(String(pasta), String(cor ?? '')))
 handle('atlas:prototipo:trocarTexto', (pasta, tela, de, para) => prototipo.trocarTexto(String(pasta), String(tela), String(de ?? ''), String(para ?? '')))
 handle('atlas:prototipo:regras', (pasta) => prototipo.regras(String(pasta)))
 handle('atlas:prototipo:anotarRegra', (pasta, tela, texto) => prototipo.anotarRegra(String(pasta), String(tela), String(texto ?? '')))
