@@ -92,3 +92,20 @@ test('acesso encerrado: confere a cada 1 minuto e sai sozinho quando renovam', a
   await passar(MIN)
   expect(result.current.encerrado).toBeNull()
 })
+
+test('teste grátis novo (19/12/2026): sem resposta = não sabe (null); teste do site = true; compra ou cortesia do gestor = false', async () => {
+  let atual: ResumoLicenca | null = null
+  const ler = vi.fn(async () => atual)
+  const { result } = renderHook(() => useLicencaNoApp(ler))
+  await passar(0)
+  expect(result.current.testeGratis).toBeNull()
+  atual = teste
+  await act(async () => { await result.current.conferir() })
+  expect(result.current.testeGratis).toBe(true)
+  atual = { ...teste, origem: null }
+  await act(async () => { await result.current.conferir() })
+  expect(result.current.testeGratis).toBe(false)
+  atual = paga
+  await act(async () => { await result.current.conferir() })
+  expect(result.current.testeGratis).toBe(false)
+})

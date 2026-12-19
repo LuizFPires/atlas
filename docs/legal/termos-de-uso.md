@@ -1,6 +1,6 @@
 # Termos de Uso do Atlas
 
-**Versão 1.6 · 9 de dezembro de 2026**
+**Versão 1.7 · 19 de dezembro de 2026**
 
 Estes Termos regulam a contratação e o uso do Atlas, oferecido por **SBL Engenharia Tecnologia e Participações LTDA**, CNPJ 70.456.520/0001-99, com sede na Avenida Guaratã, 1885, Sala 12, Calafate, Belo Horizonte/MG, CEP 30411-516 ("SBL Engenharia Tecnologia e Participações LTDA", "nós"), pelo site **atlas-ia.app.br**. Quem contrata o Atlas é chamado aqui de "Cliente" ou "você".
 
@@ -48,7 +48,7 @@ Ao concluir a compra ou usar o Atlas, você declara que leu e concorda com estes
 
 3.3. Durante o prazo do item 3.1, o Cliente pode construir Obras e vê-las em prévia normalmente. A entrega em produção (publicar a Obra com endereço próprio na internet e enviá-la às lojas de aplicativos) fica disponível a partir do 8º (oitavo) dia contado da compra, depois de terminado o prazo de desistência.
 
-3.4. No teste grátis do Atlas, o Cliente pode publicar as Obras (colocá-las no ar com endereço na internet), nas contas dele (item 7). O envio às lojas de aplicativos não faz parte do teste. Quando o teste termina sem contratação, o Atlas deixa de construir, mudar e publicar Obras; o que já está no ar continua nas contas do Cliente, nas condições do item 4.3.
+3.4. No teste grátis do Atlas, o Cliente vê uma parte do seu sistema funcionando no próprio computador e no celular, na mesma rede, com dados de exemplo e o que ele mesmo digitar. Nada é publicado na internet nem enviado às lojas, e nenhuma conta do Cliente é ligada. O que ele digitar no teste fica só no aparelho e não passa para o sistema contratado. Ao contratar, a ideia, o visual, o nome, o protótipo e as telas do teste são aproveitados na construção do sistema completo. Quando o teste termina sem contratação, o Atlas deixa de construir e mudar Obras; o que foi feito continua no computador do Cliente.
 
 3.5. Se o Cliente desistir dentro do prazo do item 3.1, as Obras que ele construiu continuam sendo dele: os arquivos ficam no computador do Cliente, na pasta Atlas › Obras, e nas contas dele (item 7). Como a entrega em produção só fica disponível a partir do 8º dia (item 3.3), essas Obras ficam guardadas, sem publicação. Com a desistência, o Atlas deixa de construir, mudar e publicar Obras.
 

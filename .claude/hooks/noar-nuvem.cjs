@@ -13567,6 +13567,18 @@ var init_explicar_trava = __esmMin((() => {
 			houve: "O Claude não conseguiu montar as perguntas das regras desta vez.",
 			fazer: "Pode seguir sem elas: quando a construção precisar saber uma regra, ela pergunta. Ou toque em “Tentar de novo”."
 		},
+		"so-no-teste-gratis": {
+			houve: "Esta parte é só do teste grátis do Atlas.",
+			fazer: "Siga pelo caminho de sempre: ligue as contas e comece a obra."
+		},
+		"so-depois-de-assinar": {
+			houve: "As outras telas do seu sistema chegam quando você assina o Atlas.",
+			fazer: "Toque em Ficar com o Atlas para ter o sistema completo."
+		},
+		"teste-nao-pronto": {
+			houve: "O seu sistema do teste ainda não ficou pronto.",
+			fazer: "Toque em Fazer funcionar agora e espere uns minutos."
+		},
 		"sem-mudanca": {
 			houve: "O Claude leu o pedido, mas devolveu a tela igual: nada mudou.",
 			fazer: "Escreva o pedido de outro jeito, dizendo o pedaço da tela pelo texto que aparece nele (ex.: “o campo E-mail”), e toque em Tentar de novo."

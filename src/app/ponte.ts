@@ -13,6 +13,7 @@ import type { PonteEstilo } from './ponte-estilo'
 import type { PontePrototipo } from './ponte-prototipo'
 import type { PonteBatismo, PonteNomes } from './ponte-batismo'
 import type { PonteConsulta } from './ponte-consulta'
+import type { PonteTeste } from './ponte-teste'
 import type { PontePosObra } from './ponte-posobra'
 import type { PonteRevisao } from './ponte-revisao'
 import type { PonteRetomar } from './ponte-retomar'
@@ -81,6 +82,10 @@ export interface PonteDesktop {
   estilo?: PonteEstilo
   prototipo?: PontePrototipo
   batismo?: PonteBatismo
+  /** Teste grátis novo (19/12/2026): avisa o processo principal se este computador está no teste grátis do site (src/app/teste-gratis.ts). */
+  testeGratis?: (v: boolean) => Promise<void>
+  /** Teste grátis novo: o sisteminha funcionando no computador (degustacao/). */
+  teste?: PonteTeste
   /** Conferir uma etapa já feita (18/12/2026): só lê o que foi decidido. */
   consulta?: PonteConsulta
   nomes?: PonteNomes

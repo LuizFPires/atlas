@@ -52,6 +52,8 @@ interface Props {
   historico?: { texto: string; em?: string }[]
   /** Luiz, 19/12/2026 06h52: o próximo passo depois de aprovar todas as telas (abrir as contas). */
   onSeguir?: () => void
+  /** Teste grátis do site: o texto do próximo passo (sem ele, ligar as contas). */
+  rotuloSeguir?: string
 }
 
 type Modo = 'navegar' | 'editar' | 'aprovar'
@@ -83,7 +85,7 @@ const ESTADO_PEDIDO: Record<Pedido['estado'], string> = { fila: 'NA FILA', fazen
 
 const tamanho = (t: TelaDesenhada) => (aparelhoDaTela(t) === 'computador' ? { w: LARGURA_COMPUTADOR, h: ALTURA_COMPUTADOR } : { w: LARGURA_CELULAR, h: ALTURA_CELULAR })
 
-export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onMandar, missoes, esperaOcupadoMs = 5000, onTrocarTexto, onTrocarCor, regras = SEM_REGRAS, onAnotarRegra, onTirarRegra, aprovadas = NENHUMA, fila, onPedidosProntos, onSalvarPrevia, onAprovar, historico = SEM_HISTORICO, onSeguir }: Props) {
+export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onMandar, missoes, esperaOcupadoMs = 5000, onTrocarTexto, onTrocarCor, regras = SEM_REGRAS, onAnotarRegra, onTirarRegra, aprovadas = NENHUMA, fila, onPedidosProntos, onSalvarPrevia, onAprovar, historico = SEM_HISTORICO, rotuloSeguir = 'Próximo passo: ligar as contas →', onSeguir }: Props) {
   // Editar na hora: as edições de cada tela, ainda só na prévia (nada salvo). A tela vista já é a editada.
   const [edicoes, setEdicoes] = useState<Record<string, Edicao[]>>({})
   const [aoVivo, setAoVivo] = useState<{ tela: string; de: string; para: string } | null>(null)
@@ -705,7 +707,7 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
                 <div className="at-play__proximo" role="status">
                   <b>Todas as telas estão aprovadas.</b>
                   <span>Agora o Atlas liga as contas do seu sistema (onde ficam os dados) e começa a construir de verdade.</span>
-                  <button type="button" className="at-play__prim" onClick={() => { gravarTudo(); onSeguir() }}>Próximo passo: ligar as contas →</button>
+                  <button type="button" className="at-play__prim" onClick={() => { gravarTudo(); onSeguir() }}>{rotuloSeguir}</button>
                 </div>
               )
             })()}
