@@ -409,3 +409,16 @@ describe('cortesia -> compra: a compra converte a cortesia em paga (migration 00
     expect(sql).toContain('grant execute on function criar_compra to service_role')
   })
 })
+
+describe('cortesia — sobre um teste grátis (Luiz, 19/12/2026: só o teste grátis do site tem o fluxo do teste)', () => {
+  it('liberar cortesia para quem está no teste grátis tira a marca de teste: vira cortesia do gestor, com tudo liberado', async () => {
+    const a = await montarAdmin()
+    const cli = { id: 'cli-teste', email_compra: 'testou@site.com', nome_tratamento: 'Testou' }
+    a.store.clientes.push(cli)
+    a.store.licencas.push({ id: 'lic-teste', cliente_id: cli.id, status: 'ativa', pausa_prevista_em: null, troca_liberada_em: null, comprada_em: null, avisos_atraso: 0, tipo: 'cortesia', origem: 'degustacao', validade_em: new Date(a.em(2)) })
+    expect((await a.liberar({ email: 'testou@site.com', validade_em: a.em(20) })).status).toBe(200)
+    const lic = a.store.licencas.find((l) => l.id === 'lic-teste')!
+    expect(lic.tipo).toBe('cortesia')
+    expect(lic.origem ?? null).toBeNull()
+  })
+})

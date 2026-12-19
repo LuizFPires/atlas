@@ -31,6 +31,16 @@ O sistema completo, com dados de verdade e no ar, só vem com o plano.
 
   Ele avisa que vai aproveitar o que ela construiu e produz as demais telas, até o sistema 100%.
 
+## Quem recebe o teste novo (garantido, Luiz 19/12 19h12)
+
+Só a licença com `tipo = 'cortesia'` e `origem = 'degustacao'`. Essa marca é gravada num lugar só: `criar_degustacao`, quando a pessoa
+confirma pelo e-mail o teste pedido na página de vendas. Ninguém mais grava essa marca:
+- a compra apaga a marca (`criar_compra`);
+- a cortesia do gestor também apaga (migração 0081; antes ela ficava).
+
+No app, uma função única (`ehTesteGratis`) decide se a tela do teste aparece. Ela lê a licença assinada pelo servidor. Os testes garantem
+que cortesia do gestor, compra e licença sem marca nunca veem o teste.
+
 ## O caminho
 
 ### No teste
