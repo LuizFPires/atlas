@@ -1,4 +1,10 @@
 {
+  "Pode desligar o computador quando quiser. Em 1 a 2 minutos a obra continua numa máquina do seu GitHub, e volta para o computador sozinha quando ele ligar de novo.": "You can turn off the computer whenever you like. In 1 to 2 minutes the project continues on a GitHub machine, and comes back to the computer by itself when it turns on again.",
+  "Esta obra está parada.": "This project is stopped.",
+  "Parada, ela não anda nem no computador nem na nuvem.": "While stopped, it doesn't move forward on the computer or in the cloud.",
+  "Deixar parada": "Keep it stopped",
+  "Trabalhando agora: no computador": "Working now: on the computer",
+  "Volta para o computador quando ele estiver ligado": "Comes back to the computer when it's on",
   "Guardando o visual e desenhando as telas": "Saving the look and drawing the screens",
   "O visual desta obra já foi escolhido (no computador ou aqui). As telas seguem com ele.": "The look for this project was already chosen (on the computer or here). The screens follow it.",
   "Esse jeito não existe. Escolha um dos 10 de novo.": "That style doesn't exist. Choose one of the 10 again.",

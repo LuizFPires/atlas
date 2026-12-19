@@ -585,3 +585,9 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-jeito-cores i { display: block; }
 .cel-jeito-nav { display: flex; gap: 10px; }
 .cel-jeito-nav .cel-botao { flex: 1; }
+
+/* M156 item 4: a confirmação de que a nuvem ficou ligada (a mesma do computador). */
+.cel-nuvem-conf { border-color: var(--lime); }
+.cel-nuvem-conf__tit { display: flex; align-items: center; gap: 10px; }
+.cel-nuvem-conf__tit b { font-size: 17px; line-height: 1.3; }
+.cel-nuvem-conf .cel-aviso { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--aviso) 14%, transparent); color: var(--text); font-size: 14px; }

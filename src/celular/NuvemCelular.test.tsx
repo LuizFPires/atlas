@@ -1,5 +1,5 @@
 // M96: onde a obra está trabalhando, no celular (telas 3 e 6 do protótipo aprovado em 07/12/2026).
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CartaoNuvem, rotuloDoLugar } from './NuvemCelular'
 import { lerEstado } from './api'
@@ -79,4 +79,28 @@ test('obra pronta ou com a nuvem desligada: sem o aviso da velocidade', () => {
   unmount()
   render(<CartaoNuvem nuvem={{ com: 'computador', desde: null, pausada: true }} ligado />)
   expect(screen.queryByRole('note')).toBeNull()
+})
+
+// M156 item 4 (Luiz, 12/12/2026): a mesma confirmação do computador no app do celular, uma vez, depois de ligar a nuvem.
+test('ligar a nuvem pelo celular: a obra confirma "Pronto: a nuvem está ligada nesta obra" e "Entendi" fecha', async () => {
+  const acao = vi.fn(async () => {})
+  const user = userEvent.setup()
+  render(<CartaoNuvem nuvem={{ com: 'computador', desde: null, pausada: true }} ligado acao={acao} />)
+  expect(screen.queryByRole('region', { name: 'A nuvem está ligada nesta obra' })).toBeNull()
+  await user.click(screen.getByRole('switch', { name: 'Nuvem quando desligar' }))
+  const conf = screen.getByRole('region', { name: 'A nuvem está ligada nesta obra' })
+  expect(conf).toHaveTextContent('Pronto: a nuvem está ligada nesta obra')
+  expect(conf).toHaveTextContent('Trabalhando agora: no computador')
+  await user.click(within(conf).getByRole('button', { name: 'Entendi' }))
+  expect(screen.queryByRole('region', { name: 'A nuvem está ligada nesta obra' })).toBeNull()
+})
+test('obra parada com a nuvem ligada: a confirmação avisa e oferece "Continuar a obra"', async () => {
+  const onContinuar = vi.fn()
+  const user = userEvent.setup()
+  render(<CartaoNuvem nuvem={{ com: 'computador', desde: null, pausada: true }} ligado acao={vi.fn(async () => {})} obraParada onContinuar={onContinuar} />)
+  await user.click(screen.getByRole('switch', { name: 'Nuvem quando desligar' }))
+  const conf = screen.getByRole('region', { name: 'A nuvem está ligada nesta obra' })
+  expect(conf).toHaveTextContent('Parada, ela não anda nem no computador nem na nuvem.')
+  await user.click(within(conf).getByRole('button', { name: 'Continuar a obra' }))
+  expect(onContinuar).toHaveBeenCalled()
 })

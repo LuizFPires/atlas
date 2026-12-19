@@ -844,7 +844,7 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
             (rodando, vistoria, erro, ou faltando conta) seguem no cartão de sempre. "Onde a obra trabalha" sai da obra pronta. */}
         {usarSimples && pedir && <CartaoUsar nome={nome} noar={momento?.noar} ligado={ligado} naNuvem={!!nuvem && !nuvem.pausada} pedir={pedir} />}
         {onVerPrototipo && <CartaoPrototipo onAbrir={onVerPrototipo} />}
-        <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} pronta={pronta} />
+        <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} pronta={pronta} obraParada={pausada} onContinuar={onContinuar ? () => { void onContinuar() } : undefined} />
         {momento?.ocorrencia && pedir && <CartaoOcorrencia oc={momento.ocorrencia} notebook={notebook} ligado={ligado} pedir={pedir} subirArquivo={subirArquivo} />}
         {precisaAgir(momento) && pedir && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} soBotoes={!!momento.ocorrencia} />}
         {momento?.trava && pedir && <CartaoTrava trava={momento.trava} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
