@@ -320,6 +320,20 @@ const avisos = require('./adaptadores/avisos.cjs').criarAvisos({ raiz: obras.rai
 const pagamentoObra = require('./adaptadores/pagamento-obra.cjs').criarPagamentoObra({ raiz: obras.raiz(), cofre, apiSupabase: (m, c, corpo, token) => pedirApiSupabase(m, c, corpo, token), apiPagamento: (...a) => require('./adaptadores/no-ar-rede.cjs').pedirApiPagamento(...a), emailDoDono: () => licenca.email() })
 const noAr = criarNoAr({
   avisos,
+  // Luiz, 19/12/2026 04h24: "Vamos deixar por default o colocar no ar com o computador desligado. Não precisa ter o clique."
+  // Pode ir pela nuvem do GitHub do cliente: vai sozinho (o computador só acompanha). Obra com robô ou cobrança, nuvem desligada,
+  // pausada ou sem as chaves liberadas: o computador publica, como antes, e a tela diz o motivo.
+  nuvem: {
+    pode: async (pasta) => {
+      const dir = dirDaObraVez(pasta)
+      if (!nuvemLigada()) return { ok: false, motivo: 'nuvem-desligada' }
+      if (require('./adaptadores/no-ar.cjs').ondeRobo(dir)) return { ok: false, motivo: 'nuvem-robo' }
+      if (require('./adaptadores/pagamento-obra.cjs').obraTemPagamento(dir)) return { ok: false, motivo: 'nuvem-cobranca' }
+      return nuvemCfg.podePublicarNaNuvem(dir)
+    },
+    iniciar: (pasta, nome) => nuvemCfg.publicarNaNuvem(dirDaObraVez(pasta), 'colocar', nome),
+    andamento: (pasta) => nuvemCfg.andamentoNaNuvem(dirDaObraVez(pasta)),
+  },
   // Depois de publicar: entra no sistema no ar como o dono (conta de teste) e confere se ele chega ao painel (Guilherme, 04/12/2026).
   conferirDono: (a) => require('./adaptadores/conferir-dono.cjs').conferirDono({ ...a, capturar: (o) => require('./adaptadores/print-sistema.cjs').capturarTela(o) }),
   pagamento: pagamentoObra,

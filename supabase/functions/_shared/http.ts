@@ -12,7 +12,7 @@ import { atualizarStatusDaNuvem, obrasDoPortal, publicarStatusObras } from './st
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, enviarAviso, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, publicarPrototipoDaObra, podarObrasDoCelular, tarefaDaNuvem, guardarNoArDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, publicarPrototipoDaObra, podarObrasDoCelular, tarefaDaNuvem, guardarNoArDaNuvem, pedidoParaANuvem, andamentoDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -42,7 +42,7 @@ import { entraSemSerCliente, perfisDoLogin, ROTAS_CONSULTA } from './perfis.ts'
 import { adminLogado, fluxoCaixa, liberarCortesia, listarCortesias, listarTestadores, definirTestador, type DepsAdmin, euAdmin, bloquearLicenca, liberarTrocaUrgente, mapa, painel, reenviarCortesia, resolverOcorrencia, verCadastros, verEntregas } from './admin.ts'
 import { cancelarPeloPortal, cidadeDoPortal, conta, type DepsPortal, desativarComputador, eu, excluirConta, formaDePagamento, pedirCodigoTroca, reenviarAcesso } from './portal.ts'
 import { desfazerTrocaPlano, previaTroca, trocarPlano } from './troca-plano.ts'
-import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ESPERA_NUVEM_MS, ligarNuvem, ondeTrabalham, partidaSeDesligado, situacaoNuvem, vigiarNuvem } from './nuvem.ts'
+import { type AppGithub, autenticarMaquina, type CanalNuvem, chaveCurtaDoGithub, darPartida, ESPERA_NUVEM_MS, ligarNuvem, obraCelularDe, ondeTrabalham, partidaSeDesligado, publicarPelaNuvem, situacaoNuvem, vigiarNuvem } from './nuvem.ts'
 import { aceitarConvite, reenviarConvite, verConvite } from './representante-convite.ts'
 import { acaoDoCelular, fecharSeAberto, fecharVencidos, guardarMinutos, mudarJeito, resultadoDaConferencia } from './nuvem-minutos.ts'
 import { baterVez, type CanalVez, lerAlvo, pegarVez, soltarVez, VEZ_VALIDA_MS, verVez, vezIndisponivel } from './vez.ts'
@@ -576,6 +576,19 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       case '/nuvem/ligar': {
         const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
         return json(await ligarNuvem(ctx.deps, ctx.nuvem, ctx.githubApp, lic, (b as Record<string, unknown>).repo, (b as Record<string, unknown>).obra_celular), 200, { 'Cache-Control': 'no-store' })
+      }
+      // Luiz, 19/12/2026 04h24: o colocar no ar do computador vai para a nuvem por padrão, e o computador acompanha o andamento.
+      case '/nuvem/publicar': {
+        const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
+        if (!ctx.celular) throw vezIndisponivel()
+        const corpo = b as Record<string, unknown>
+        return json(await publicarPelaNuvem(ctx.deps, ctx.nuvem, ctx.githubApp, lic, corpo.obra_id, (oc) => pedidoParaANuvem(ctx.deps, ctx.celular!, lic, oc, { acao: corpo.acao, nome: corpo.nome })))
+      }
+      case '/nuvem/publicar/andamento': {
+        const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
+        const oc = await obraCelularDe(ctx.nuvem, lic, (b as Record<string, unknown>).obra_id)
+        if (!ctx.celular || !oc) return json({ noar: null })
+        return json(await andamentoDaNuvem(ctx.celular, lic, oc), 200, { 'Cache-Control': 'no-store' })
       }
       case '/nuvem/minutos': {
         const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })

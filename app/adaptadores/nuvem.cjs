@@ -224,6 +224,33 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarClaudeNoTerminal = rodarCl
       }
       return n
     },
+    /** Luiz, 19/12/2026 04h24: o colocar no ar vai para a nuvem por padrão. Pode? (nuvem ligada nesta obra e não pausada, o
+     *  "Colocar no ar na nuvem" liberado e as chaves da Vercel e do Supabase já no cofre do GitHub). Senão, o motivo. */
+    podePublicarNaNuvem(dir) {
+      const c = config()
+      const m = lerMarca(dir)
+      if (!c.ligada || !m || !repoValido(m.repo) || Number(m.versao) < WORKFLOW_VERSAO || typeof m.obra_id !== 'string') return { ok: false, motivo: 'nuvem-desligada' }
+      if (c.pausada) return { ok: false, motivo: 'nuvem-pausada' }
+      if (!c.noar) return { ok: false, motivo: 'nuvem-sem-noar' }
+      const tem = Array.isArray(m.noar) ? m.noar : []
+      if (!CHAVES_NOAR.every(([nome]) => tem.includes(nome))) return { ok: false, motivo: 'nuvem-sem-chaves' }
+      return { ok: true }
+    },
+    /** Deixa o colocar no ar para a nuvem do GitHub (o servidor guarda o pedido e dá a partida). Lança se o servidor recusar. */
+    async publicarNaNuvem(dir, acao, nome) {
+      const m = lerMarca(dir)
+      if (!m || typeof m.obra_id !== 'string') throw new Error('nuvem-desligada')
+      const r = await chamar('/nuvem/publicar', { obra_id: m.obra_id, acao: String(acao), ...(nome ? { nome: String(nome) } : {}) })
+      if (!r || r.ok !== true) throw new Error('servidor-indisponivel')
+      return { ok: true }
+    },
+    /** O andamento que a nuvem contou (o mesmo que o celular vê). null se ainda não começou. */
+    async andamentoNaNuvem(dir) {
+      const m = lerMarca(dir)
+      if (!m || typeof m.obra_id !== 'string') return null
+      const r = await chamar('/nuvem/publicar/andamento', { obra_id: m.obra_id }).catch(() => null)
+      return r && r.noar && typeof r.noar === 'object' ? r.noar : null
+    },
     /** O app do Atlas está instalado na conta do GitHub do dono? null = não dá para saber (GitHub não ligado no computador). */
     async appInstalado() {
       const u = await rodarGh(['api', 'user', '--jq', '.login'], {})

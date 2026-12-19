@@ -18,7 +18,7 @@ function montar({ saidaSetup = `Abra o navegador...\nSeu token: ${TOKEN}\nGuarde
     rodarClaude: async (args) => { claude.push(args); return { codigo: codigoSetup, saida: saidaSetup } },
     rodarGh: async (args, o) => { gh.push({ args, entrada: o.entrada }); if (ghFalha && args.includes(ghFalha)) return { codigo: 1, saida: 'HTTP 403' }; if (args[0] === 'api' && !args.includes('PUT')) return { codigo: 1, saida: 'Not Found' }; return { codigo: 0, saida: '' } },
     api: 'https://api.atlas.test/functions/v1/api',
-    chamar: async (rota, corpo) => { servidor.push({ rota, corpo }); return rota === '/nuvem/ligar' ? ligar : { app_instalado: true } },
+    chamar: async (rota, corpo) => { servidor.push({ rota, corpo }); return rota === '/nuvem/ligar' ? ligar : rota === '/nuvem/publicar' ? { ok: true } : { app_instalado: true } },
     agora: () => new Date('2026-12-07T12:00:00Z'),
   })
   return { n, dados, obra, gh, claude, servidor, cofre }
@@ -270,4 +270,24 @@ test('situacaoDaLigacao: diz o que falta para a obra trabalhar na nuvem', () => 
   assert.deepEqual(situacaoDaLigacao({ ...base, erro: 'servidor-indisponivel' }), { situacao: 'falhou', erro: 'servidor-indisponivel' })
   // Erro estranho não vai para a tela como veio: só códigos conhecidos (o resto vira "desconhecido").
   assert.deepEqual(situacaoDaLigacao({ ...base, erro: 'Error: <script>x' }), { situacao: 'falhou', erro: 'desconhecido' })
+})
+
+// Luiz, 19/12/2026 04h24: "Vamos deixar por default o colocar no ar com o computador desligado. Não precisa ter o clique."
+test('publicar na nuvem: só com a nuvem ligada, liberada e com as duas chaves no GitHub; senão diz o motivo (o computador publica)', async () => {
+  const { n, obra, cofre, servidor } = montar()
+  assert.deepEqual(n.podePublicarNaNuvem(obra), { ok: false, motivo: 'nuvem-desligada' })
+  n.escolher('nuvem'); await n.autorizarClaude()
+  await n.ligarObra(obra, 'ana/agenda')
+  assert.deepEqual(n.podePublicarNaNuvem(obra), { ok: false, motivo: 'nuvem-sem-noar' })
+  n.liberarNoAr(true)
+  await cofre.guardar('contas/vercel', VERCEL)
+  await n.copiarChavesNoAr([obra])
+  assert.deepEqual(n.podePublicarNaNuvem(obra), { ok: false, motivo: 'nuvem-sem-chaves' })
+  await cofre.guardar('contas/supabase', SUPA)
+  await n.copiarChavesNoAr([obra])
+  assert.deepEqual(n.podePublicarNaNuvem(obra), { ok: true })
+  assert.deepEqual(await n.publicarNaNuvem(obra, 'colocar', 'agenda-da-ana'), { ok: true })
+  assert.deepEqual(servidor.at(-1), { rota: '/nuvem/publicar', corpo: { obra_id: 'g' + '0'.repeat(32), acao: 'colocar', nome: 'agenda-da-ana' } })
+  await n.andamentoNaNuvem(obra)
+  assert.deepEqual(servidor.at(-1), { rota: '/nuvem/publicar/andamento', corpo: { obra_id: 'g' + '0'.repeat(32) } })
 })

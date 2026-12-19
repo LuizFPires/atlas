@@ -1698,3 +1698,57 @@ test('conserto sozinho que entrou na fila: espera a correção da fila ser aplic
   assert.equal(n.estado('ponto').fase, 'noar', 'publicou de novo só depois da correção, e ficou no ar')
   assert.equal(deploys(), 2)
 })
+
+// Luiz, 19/12/2026 04h24: "Vamos deixar por default o colocar no ar com o computador desligado. Não precisa ter o clique."
+test('nuvem por padrão: pode → o pedido vai para a nuvem, o computador não publica e mostra o andamento de lá; no ar fica registrado', async () => {
+  const { raiz } = obra()
+  const { d, chamadas } = deps()
+  const pedidos = []
+  const respostas = [null,
+    { fase: 'rodando', est: { fase: 'rodando', nome: 'ponto', passos: [{ id: 'vistoria', estado: 'rodando' }], achados: [], endereco: null, erro: null } },
+    { fase: 'noar', est: { fase: 'noar', nome: 'ponto', passos: [{ id: 'vistoria', estado: 'feito' }], achados: [], endereco: 'https://ponto.vercel.app', erro: null, acesso: { email: 'ana@loja.com', novo: true } } }]
+  const nuvem = { pode: async () => ({ ok: true }), iniciar: async (pasta, nome) => { pedidos.push({ pasta, nome }) }, andamento: async () => respostas.shift() ?? null }
+  const n = criarNoAr({ raiz, ...d, nuvem })
+  const e0 = await n.iniciar('ponto', 'ponto')
+  assert.equal(e0.nuvem, true)
+  assert.deepEqual(pedidos, [{ pasta: 'ponto', nome: 'ponto' }])
+  await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar')
+  assert.equal(e.endereco, 'https://ponto.vercel.app')
+  assert.deepEqual(chamadas.vercel, []) // o computador não publicou nada
+  assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'ponto', '.atlas', 'no-ar.json'), 'utf8')).endereco, 'https://ponto.vercel.app')
+})
+
+test('nuvem por padrão: a nuvem parou → "Tentar de novo" vai pelo computador', async () => {
+  const { raiz } = obra()
+  const { d, chamadas } = deps()
+  const pedidos = []
+  const n = criarNoAr({ raiz, ...d, nuvem: { pode: async () => ({ ok: true }), iniciar: async (p) => { pedidos.push(p) }, andamento: async () => ({ fase: 'erro', erro: 'parou' }) } })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.deepEqual(n.estado('ponto').erro, { passo: 'vistoria', motivo: 'nuvem-parou' })
+  const e = await n.iniciar('ponto', 'ponto')
+  assert.equal(e.porQueNoComputador, 'nuvem-recusou')
+  assert.equal(pedidos.length, 1)
+  await n._esperar('ponto')
+  assert.ok(chamadas.vercel.some((v) => v.args[0] === 'deploy'))
+})
+
+test('nuvem por padrão: não pode (ou o servidor recusou) → o computador publica, como antes, e diz o motivo', async () => {
+  const { raiz } = obra()
+  const { d, chamadas } = deps()
+  const n = criarNoAr({ raiz, ...d, nuvem: { pode: async () => ({ ok: false, motivo: 'nuvem-sem-noar' }), iniciar: async () => { throw new Error('x') }, andamento: async () => null } })
+  const e0 = await n.iniciar('ponto', 'ponto')
+  assert.notEqual(e0.nuvem, true)
+  assert.equal(e0.porQueNoComputador, 'nuvem-sem-noar')
+  await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar')
+  assert.ok(chamadas.vercel.some((v) => v.args[0] === 'deploy'))
+  const { raiz: r2 } = obra()
+  const { d: d2, chamadas: c2 } = deps()
+  const n2 = criarNoAr({ raiz: r2, ...d2, nuvem: { pode: async () => ({ ok: true }), iniciar: async () => { throw new Error('servidor-indisponivel') }, andamento: async () => null } })
+  assert.equal((await n2.iniciar('ponto', 'ponto')).porQueNoComputador, 'nuvem-recusou')
+  await n2._esperar('ponto')
+  assert.ok(c2.vercel.some((v) => v.args[0] === 'deploy'))
+})

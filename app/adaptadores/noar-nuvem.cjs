@@ -19,6 +19,17 @@ const VERSOES = { vercel: '66', supabase: '3' }
 const PUBLICAR_MS = 5_000
 const BATER_MS = 60_000
 
+/** O estado do colocar no ar, curto (o servidor guarda até 8 KB). */
+function estadoCurto(est) {
+  return {
+    fase: est.fase, nome: est.nome || null, endereco: est.endereco || null,
+    passos: (est.passos || []).map((q) => ({ id: q.id, estado: q.estado })),
+    achados: (est.achados || []).slice(0, 8).map((a) => String(a).slice(0, 300)),
+    erro: est.erro ? { passo: est.erro.passo, motivo: String(est.erro.motivo).slice(0, 60) } : null,
+    ...(est.acesso && est.acesso.email ? { acesso: { email: String(est.acesso.email).slice(0, 200), novo: est.acesso.novo === true, ...(est.acesso.senha ? { senha: true } : {}) } } : {}),
+  }
+}
+
 /** Cofre só na memória desta máquina (some quando ela desliga). */
 function cofreDaMaquina(inicial) {
   const m = new Map(Object.entries(inicial).filter(([, v]) => typeof v === 'string' && v))
@@ -68,7 +79,9 @@ async function rodarNoArNaNuvem({ dir, tarefa, env, rodar, perguntar, publicar, 
   let ultimaBatida = 0
   for (;;) {
     const est = await noAr.estado(pasta)
-    const cel = noArParaCelular(est)
+    // Luiz, 19/12/2026: o colocar no ar vai para a nuvem por padrão e o computador acompanha: além do texto do celular, o estado
+    // curto (com os ids dos passos e o motivo do erro), para a tela do computador ser a mesma de quando ele mesmo publica.
+    const cel = { ...noArParaCelular(est), est: estadoCurto(est) }
     const k = JSON.stringify(cel)
     if (k !== enviado) { try { await publicar(cel); enviado = k } catch { /* tenta na próxima volta */ } }
     if (est.fase !== 'rodando') return { fase: est.fase }

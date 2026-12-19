@@ -383,12 +383,12 @@ describe('Testar a ideia na nuvem, com o computador desligado', () => {
     } }
     const c = m.ctx({ nuvem, celular, vez: criarCanalVezMemoria(), githubApp: app })
     const pc = (rota: string, corpo: object) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
-    const { chave } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda' })).json()
+    const { chave, obra_id } = await (await pc('/nuvem/ligar', { repo: 'ana/agenda', obra_celular: 'agenda' })).json()
     const maquina = (rota: string, corpo: object = {}) => tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Nuvem': chave }, body: JSON.stringify(corpo) }))
     const { chamar, JWT_ANA } = await import('./helpers-portal.ts')
     const cel = (corpo: object) => chamar(c, '/portal/celular/pedido', JWT_ANA, corpo)
     const estado = async () => (await chamar(c, '/portal/celular', JWT_ANA)).json()
-    return { pc, maquina, cel, estado, github, celular }
+    return { pc, maquina, cel, estado, github, celular, obra_id }
   }
   const resumo = (testes: object[], relatorios: object = {}) => ({ testes, relatorios, cenas: {}, entrevistas: {} })
   const t = (n: number, estado: string, extra: object = {}) => ({ n, criadoEm: '2026-12-11T21:00:00Z', quantidade: 500, mesmosDe: null, versao: null, etapa: estado === 'pronto' ? 'pronto' : 'olhar', estado, motivo: null, feitos: 0, olhados: 0, rodada: 0, termometro: null, maisContra: null, ...extra })
@@ -450,6 +450,35 @@ describe('Testar a ideia na nuvem, com o computador desligado', () => {
     expect(await r.json()).toMatchObject({ nuvem: 'partida' })
     expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toMatchObject({ tipo: 'publicar', acao: 'colocar', nome: 'agenda-da-ana', email_dono: 'ana@loja.com' })
     expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toEqual({ tipo: null })
+  })
+
+  // Luiz, 19/12/2026 04h24: "Vamos deixar por default o colocar no ar com o computador desligado. Não precisa ter o clique."
+  it('o computador pede o colocar no ar NA NUVEM: partida, o notebook não leva o pedido e a nuvem pega; o andamento volta ao computador', async () => {
+    const x = await montar()
+    const lig = { obra_id: x.obra_id }
+    const r = await x.pc('/nuvem/publicar', { obra_id: lig.obra_id, acao: 'colocar', nome: 'agenda-da-ana' })
+    expect(r.status).toBe(200)
+    expect(await r.json()).toEqual({ ok: true })
+    expect(x.github.some((u) => u.endsWith('/dispatches'))).toBe(true)
+    expect((await (await x.pc('/celular/sinal', { ocupado: null })).json()).pedidos).toEqual([]) // o notebook não faz
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toMatchObject({ tipo: 'publicar', acao: 'colocar', nome: 'agenda-da-ana', email_dono: 'ana@loja.com' })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toEqual({ tipo: null })
+    const noar = { fase: 'rodando', nome: 'agenda-da-ana', endereco: null, passos: [{ titulo: 'Vistoria', estado: 'rodando' }], achados: [], erro: null }
+    await x.maquina('/nuvem/maquina/noar', { noar })
+    // O computador publica o momento dele (sem o colocar no ar): o andamento da nuvem continua lá.
+    await x.pc('/celular/momento', { obra_id: 'agenda', momento: { nivel: 'pronta', titulo: 'Pronta' } })
+    expect(await (await x.pc('/nuvem/publicar/andamento', { obra_id: lig.obra_id })).json()).toMatchObject({ noar: { fase: 'rodando', nuvem: true } })
+    // Pedido novo: o andamento antigo some (o computador não confunde com o de antes).
+    await x.pc('/nuvem/publicar', { obra_id: lig.obra_id, acao: 'colocar', nome: 'agenda-da-ana' })
+    expect(await (await x.pc('/nuvem/publicar/andamento', { obra_id: lig.obra_id })).json()).toEqual({ noar: null })
+  })
+
+  it('pedido inválido ou obra sem o celular ligado: recusa (o computador publica ele mesmo)', async () => {
+    const x = await montar()
+    const lig = { obra_id: x.obra_id }
+    expect((await x.pc('/nuvem/publicar', { obra_id: lig.obra_id, acao: 'colocar', nome: 'NÃO VALE' })).status).toBe(400)
+    const sem = await (await x.pc('/nuvem/ligar', { repo: 'ana/outra' })).json()
+    expect((await x.pc('/nuvem/publicar', { obra_id: sem.obra_id, acao: 'colocar', nome: 'outra' })).status).toBe(409)
   })
 
   it('a nuvem conta ao celular o andamento do colocar no ar (no momento da obra) e registra a obra (Regra B)', async () => {
