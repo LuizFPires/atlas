@@ -1041,7 +1041,7 @@ export function criarCanalCelular(): CanalCelular {
       return r.length > 0
     },
     async pedidosRecentes(l, limite) {
-      return (await ler(() => t('celular_pedidos').select('*').eq('licenca_id', l).order('criado_em', { ascending: false }), limite)).map(pedido)
+      return (await ler(() => t('celular_pedidos').select('id,licenca_id,tipo,obra_id,dados,estado,mensagem,criado_em,entregue_em').eq('licenca_id', l).order('criado_em', { ascending: false }), limite)).map(pedido)
     },
     async salvarProjeto(l, p) {
       const { obra_id, telas_token, atualizado_em, ...dados } = p
