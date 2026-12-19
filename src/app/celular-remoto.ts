@@ -20,6 +20,9 @@ import { momentoDaObra, type MomentoObra } from './momento-obra'
 import type { VivaObra } from '../celular/ObraViva'
 import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
+import { FRASES } from './jeitos/moldes'
+import { estiloDoJeito, JEITOS, jeitoNovoValido, limparFrases, telasParaGuardar, type DesenhoJeito } from './jeitos/jeitos'
+import { temaValido } from './jeitos/arte'
 import type { EstadoObra } from './ponte-painel'
 import type { PonteObras } from './ponte-obras'
 import type { Faltou, PonteIdeia } from './ponte-ideia'
@@ -46,9 +49,9 @@ export interface TravaEnvio { obra_id: string; obra_nome: string; tipo: 'parada'
 const SEM_CAUSA_AJUDA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
 const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', 'retomada', 'entrega']
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
-  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes'] as const
+  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes', 'jeito'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
-export type FaseProjeto = 'na_fila' | 'perguntas' | 'visual_no_computador' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro'
+export type FaseProjeto = 'na_fila' | 'perguntas' | 'visual_no_computador' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro' | 'jeitos'
 
 export interface PedidoRemoto { id: string; tipo: TipoPedido; obra_id: string; dados: Record<string, unknown>; criado_em: string }
 export interface ProjetoRemoto {
@@ -58,8 +61,11 @@ export interface ProjetoRemoto {
   nomes: Array<{ nome: string; porque: string }>
   /** Luiz (14/12/2026): na fase 'perguntas', o que faltou decidir (mesmo formato da tela do computador). */
   perguntas?: Faltou[]
+  /** M154 (Luiz, 19/12/2026): na fase 'jeitos', as frases dos 10 jeitos na ideia do cliente, o tema das imagens e as cores. */
+  jeitos?: JeitosDaObra
   mensagem: string
 }
+export interface JeitosDaObra { frases: string[]; tema: string; cores?: 'quentes' | 'frias' }
 
 /** Chamadas ao servidor do Atlas feitas por ESTE notebook (credencial da ativação). */
 export interface CanalRemoto {
@@ -239,7 +245,7 @@ export interface PontesRemoto {
 }
 
 const OCUPADO: Record<TipoPedido, string> = {
-  obra_nova: 'Desenhando as telas', decisoes: 'Guardando as suas decisões', ajuste: 'Ajustando as telas', aprovar_telas: 'Pensando nos nomes', nome: 'Guardando o nome',
+  obra_nova: 'Desenhando as telas', decisoes: 'Guardando as suas decisões', jeito: 'Guardando o visual e desenhando as telas', ajuste: 'Ajustando as telas', aprovar_telas: 'Pensando nos nomes', nome: 'Guardando o nome',
   construir: 'Preparando a obra', pausar: 'Pausando a obra', continuar: 'Continuando a obra', foto_ajuda: 'Levando a foto para a Ajuda',
   testar: 'Começando o teste da ideia', entrevistar: 'Entrevistando um agente',
   aprovar_etapa: 'Seguindo para a próxima etapa', decidir: 'Seguindo com a sua escolha', ajuda: 'A Ajuda do Atlas está respondendo',
@@ -382,7 +388,56 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   async function esperarVisualNoComputador(obraId: string, o: ObraLigada, relato: string) {
     void p.prototipo.mapear?.(o.pasta, o.nome, relato).catch(() => {})
     lembrar(obraId, { ...o, visualNoComputador: true })
-    return canal.projeto(obraId, vazio(o.nome, 'visual_no_computador'))
+    // M154 (Luiz, 19/12/2026, opção B): o celular também escolhe entre os 10 jeitos. O computador continua podendo escolher.
+    await relatoGravado(o.pasta)
+    return canal.projeto(obraId, vazio(o.nome, 'jeitos', { jeitos: await frasesDosJeitos(o.pasta) }))
+  }
+  /** O mapa grava o relato logo no começo; as frases dos jeitos leem o relato. Espera um pouco por ele (sem travar). */
+  async function relatoGravado(pasta: string) {
+    if (!p.prototipo.relato) return
+    for (let i = 0; i < 20; i++) {
+      if ((await p.prototipo.relato(pasta).catch(() => '')).trim()) return
+      await new Promise((ok) => setTimeout(ok, 250))
+    }
+  }
+  /** As frases dos 10 jeitos na ideia do cliente (guardadas na obra). Sem o Claude: as de exemplo, como no computador. */
+  async function frasesDosJeitos(pasta: string): Promise<JeitosDaObra> {
+    try {
+      const r = await p.estilo.adaptarFrases(pasta, FRASES)
+      const lista = limparFrases(Array.isArray(r) ? r : r?.frases)
+      if (lista.every((x, i) => x === FRASES[i])) return { frases: [...lista], tema: 'barbearia' }
+      const c = Array.isArray(r) ? undefined : r?.cores
+      return { frases: [...lista], tema: temaValido(Array.isArray(r) ? undefined : r?.tema), ...(c === 'quentes' || c === 'frias' ? { cores: c } : {}) }
+    } catch { return { frases: [...FRASES], tema: 'barbearia' } }
+  }
+  /** M154: o jeito escolhido no celular (com ou sem ajuste) vira o visual da obra e o protótipo é desenhado com ele. */
+  async function jeitoDoCelular(ped: PedidoRemoto) {
+    const o = ligada(ped.obra_id)
+    if (!o.visualNoComputador) throw new ErroLeigo('O visual desta obra já foi escolhido (no computador ou aqui). As telas seguem com ele.')
+    const k = Number(ped.dados.k)
+    const base = JEITOS.find((j) => j.k === k)
+    const t = (ped.dados.trio ?? {}) as Record<string, unknown>
+    if (!base || !['a', 'b', 'c'].every((q) => typeof t[q] === 'string')) throw new ErroLeigo('Esse jeito não existe. Escolha um dos 10 de novo.')
+    const trioPedido = { a: String(t.a), b: String(t.b), c: String(t.c) }
+    await canal.projeto(ped.obra_id, vazio(o.nome, 'desenhando', { progresso: { feitas: 0, total: 0, atual: typeof ped.dados.ajuste === 'string' ? 'Aplicando o seu ajuste' : 'Guardando o visual', telas: [] } }))
+    const { frases, tema } = await frasesDosJeitos(o.pasta)
+    let jeito = base, trio = trioPedido, desenho: DesenhoJeito | undefined = undefined
+    if (typeof ped.dados.ajuste === 'string' && p.estilo.novoJeito) {
+      const extra = jeitoNovoValido(await p.estilo.novoJeito(o.pasta, { print: null, extra: '', feitos: [], ajuste: { base: k, texto: ped.dados.ajuste } }))
+      if (!extra) throw new ErroLeigo('Não consegui aplicar o seu ajuste agora. Escolha o jeito de novo e tente outra vez.')
+      jeito = { ...JEITOS[extra.base - 1], nome: extra.nome, de: extra.de }
+      trio = extra.trio
+      desenho = extra.desenho
+    }
+    const doEstilo = estiloDoJeito(jeito, trio)
+    await p.estilo.materializar(o.pasta, { tipo: 'jeito', jeito: desenho ? { k: jeito.k, desenhado: true, nome: jeito.nome, de: jeito.de } : { k: jeito.k }, estilo: doEstilo, telas: telasParaGuardar(jeito, frases, trio, temaValido(tema), desenho) })
+    const semEspera: ObraLigada = { ...o }
+    delete semEspera.visualNoComputador
+    lembrar(ped.obra_id, semEspera)
+    const relato = (await p.prototipo.relato?.(o.pasta).catch(() => '')) ?? ''
+    const parar = acompanhar(ped.obra_id, semEspera, 'desenhando')
+    try { await p.prototipo.desenhar(o.pasta, o.nome, { ...doEstilo, id: `jeito-${jeito.k}` }, relato.replace(/^# Relato do cliente\s*/, '').trim()) } finally { parar() }
+    await publicarTelas(ped.obra_id, semEspera, 'telas_prontas')
   }
   /** O visual foi escolhido no computador: o celular acompanha o desenho e, com o protótipo pronto, recebe as telas. */
   const visualVisto = new Map<string, FaseProjeto>()
@@ -452,6 +507,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     switch (ped.tipo) {
       case 'obra_nova': return obraNova(ped)
       case 'decisoes': return decisoes(ped)
+      case 'jeito': return jeitoDoCelular(ped)
       case 'ajuste': {
         // Ideias do teste (28/11/2026) também chegam aqui, e podem ser de uma obra criada no computador: aí só cria a versão nova
         // do protótipo (o dono aprova na aba Protótipo). A resposta leva a versão para o celular mostrar.

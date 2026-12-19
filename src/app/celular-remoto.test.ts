@@ -1,4 +1,5 @@
 // M33 — o notebook executando os pedidos que vêm do celular (o Claude é sempre o do cliente, aqui no computador).
+import { FRASES } from './jeitos/moldes'
 import { type MomentoCelular, type NotebookCelular, criarExecutorRemoto, momentoQueCabe, MAX_MOMENTO_BYTES, criarMemoriaRemotoFixture, type CanalRemoto, type PedidoRemoto, type ProjetoRemoto } from './celular-remoto'
 import { criarObrasFixture } from './ponte-obras'
 import { criarPrototipoFixture } from './ponte-prototipo'
@@ -98,20 +99,81 @@ test('obra nova: contou tudo (sem perguntas) ou o Claude não respondeu a confer
 
 // Luiz (18/12/2026 06h16): pelo celular, o visual se escolhe no computador (os 10 jeitos). A obra nasce com a ideia guardada, sem
 // desenhar nada, e o celular vê "no computador". Quando o computador escolhe o visual e o protótipo fica pronto, o celular navega.
-test('obra nova com o visual no computador: guarda a ideia, não desenha e o celular vê "visual_no_computador"', async () => {
+// M154 (Luiz, 19/12/2026, opção B): o visual também se escolhe pelo celular. A obra nasce com a ideia guardada, o notebook adapta as
+// frases dos 10 jeitos à ideia e publica a fase "jeitos"; o computador continua podendo escolher também.
+test('obra nova com o visual no computador: guarda a ideia, não desenha e publica os 10 jeitos com as frases da ideia', async () => {
   const { ex, projetos, pontes, memoria, respostas } = montar([[obraNova({ visual: { modo: 'computador' } })]])
   const desenhar = vi.spyOn(pontes.prototipo, 'desenhar')
   const propor = vi.spyOn(pontes.estilo, 'propor')
   const mapear = vi.fn(async () => [])
   Object.assign(pontes.prototipo, { mapear })
+  Object.assign(pontes.estilo, { adaptarFrases: vi.fn(async (_p: string, f: readonly string[]) => ({ frases: f.map((x) => (x === 'Barbearia do Zé' ? 'Clínica da Ana' : x)), tema: 'saude', cores: 'frias' })) })
   await ex.batida(); await ex.ocioso()
   const ligada = memoria.ler()['c0123456789abcdef']
   expect(mapear).toHaveBeenCalledWith(ligada.pasta, ligada.nome, relato)
   expect(desenhar).not.toHaveBeenCalled()
   expect(propor).not.toHaveBeenCalled()
-  expect(projetos[projetos.length - 1].p.fase).toBe('visual_no_computador')
+  const ultimo = projetos[projetos.length - 1].p
+  expect(ultimo.fase).toBe('jeitos')
+  expect(ultimo.jeitos).toEqual(expect.objectContaining({ tema: 'saude', cores: 'frias' }))
+  expect(ultimo.jeitos!.frases).toHaveLength(FRASES.length)
+  expect(ultimo.jeitos!.frases).toContain('Clínica da Ana')
   expect(ligada.visualNoComputador).toBe(true)
   expect(respostas[0].estado).toBe('feito')
+})
+
+test('jeitos sem o Claude: o celular recebe os 10 jeitos com as frases de exemplo (barbearia), como no computador', async () => {
+  const { ex, projetos, pontes } = montar([[obraNova({ visual: { modo: 'computador' } })]])
+  Object.assign(pontes.prototipo, { mapear: vi.fn(async () => []) })
+  Object.assign(pontes.estilo, { adaptarFrases: vi.fn(async () => { throw new Error('claude-nao-logado') }) })
+  await ex.batida(); await ex.ocioso()
+  expect(projetos[projetos.length - 1].p).toEqual(expect.objectContaining({ fase: 'jeitos', jeitos: { frases: [...FRASES], tema: 'barbearia' } }))
+})
+
+test('jeito escolhido no celular: guarda o visual na obra, desenha o protótipo e manda as telas', async () => {
+  const id = (n: number) => String(n).repeat(32)
+  const trio = { a: '#F4F7FB', b: '#DFE8F5', c: '#2F6BFF' }
+  const { ex, projetos, pontes, memoria, respostas } = montar([[obraNova({ visual: { modo: 'computador' } })], [pedido({ id: id(2), tipo: 'jeito', dados: { k: 3, trio } })]])
+  Object.assign(pontes.prototipo, { mapear: vi.fn(async () => []) })
+  const materializar = vi.spyOn(pontes.estilo, 'materializar')
+  const desenhar = vi.spyOn(pontes.prototipo, 'desenhar')
+  await ex.batida(); await ex.ocioso()
+  await ex.batida(); await ex.ocioso()
+  expect(materializar).toHaveBeenCalledWith(memoria.ler()['c0123456789abcdef'].pasta, expect.objectContaining({ tipo: 'jeito', jeito: { k: 3 } }))
+  expect(desenhar).toHaveBeenCalledTimes(1)
+  expect(desenhar.mock.calls[0][2]).toEqual(expect.objectContaining({ id: 'jeito-3', nome: 'Linha do tempo' }))
+  expect(projetos.map((x) => x.p.fase)).toContain('desenhando')
+  expect(projetos[projetos.length - 1].p.fase).toBe('telas_prontas')
+  expect(memoria.ler()['c0123456789abcdef'].visualNoComputador).toBeUndefined()
+  expect(respostas.map((r) => r.estado)).toEqual(['feito', 'feito'])
+})
+
+test('jeito escolhido no celular depois que o computador já escolheu: não refaz nada e avisa', async () => {
+  const id = (n: number) => String(n).repeat(32)
+  const { ex, pontes, memoria, respostas } = montar([[obraNova({ visual: { modo: 'computador' } })], [pedido({ id: id(2), tipo: 'jeito', dados: { k: 3, trio: { a: '#F4F7FB', b: '#DFE8F5', c: '#2F6BFF' } } })]])
+  Object.assign(pontes.prototipo, { mapear: vi.fn(async () => []) })
+  await ex.batida(); await ex.ocioso()
+  const o = memoria.ler()['c0123456789abcdef']
+  memoria.gravar({ 'c0123456789abcdef': { pasta: o.pasta, nome: o.nome } })
+  const desenhar = vi.spyOn(pontes.prototipo, 'desenhar')
+  await ex.batida(); await ex.ocioso()
+  expect(desenhar).not.toHaveBeenCalled()
+  expect(respostas[1]).toEqual(expect.objectContaining({ estado: 'erro', mensagem: expect.stringMatching(/já foi escolhido/) }))
+})
+
+test('jeito com ajuste pelo celular: o Atlas cria o jeito ajustado a partir do escolhido e desenha com ele', async () => {
+  const id = (n: number) => String(n).repeat(32)
+  const trio = { a: '#F4F7FB', b: '#DFE8F5', c: '#2F6BFF' }
+  const { ex, projetos, pontes } = montar([[obraNova({ visual: { modo: 'computador' } })], [pedido({ id: id(2), tipo: 'jeito', dados: { k: 3, trio, ajuste: 'Menu embaixo, letras maiores' } })]])
+  Object.assign(pontes.prototipo, { mapear: vi.fn(async () => []) })
+  const novoJeito = vi.fn(async () => ({ base: 3, nome: 'Linha do tempo · maior', de: 'Letras maiores e o menu embaixo.', a: '#ffffff', b: '#e6e8ec', c: '#2563eb' }))
+  Object.assign(pontes.estilo, { novoJeito })
+  const desenhar = vi.spyOn(pontes.prototipo, 'desenhar')
+  await ex.batida(); await ex.ocioso()
+  await ex.batida(); await ex.ocioso()
+  expect(novoJeito).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ ajuste: { base: 3, texto: 'Menu embaixo, letras maiores' } }))
+  expect(desenhar.mock.calls[0][2]).toEqual(expect.objectContaining({ nome: 'Linha do tempo · maior' }))
+  expect(projetos[projetos.length - 1].p.fase).toBe('telas_prontas')
 })
 
 test('visual no computador: escolhido o visual, o celular vê "desenhando"; com o protótipo pronto, as telas vão para o celular', async () => {

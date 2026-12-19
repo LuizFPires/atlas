@@ -9,9 +9,9 @@ import { type ArmazemPrototipos, guardarTelasDoProjeto, VALIDADE_PROTOTIPO_DA_OB
 import { ErroRegra, type Deps } from './tipos.ts'
 import { motivoDaLicenca, verificar } from './verificar.ts'
 
-export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes'] as const
+export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes', 'jeito'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO)[number]
-export const FASES = ['na_fila', 'perguntas', 'visual_no_computador', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro'] as const
+export const FASES = ['na_fila', 'perguntas', 'visual_no_computador', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro', 'jeitos'] as const
 export type FaseProjeto = (typeof FASES)[number]
 // 'nuvem' (Luiz, 19/12/2026): pedido que o computador deixou para a nuvem do GitHub fazer (o notebook nunca leva).
 export type EstadoPedido = 'pendente' | 'entregue' | 'feito' | 'erro' | 'nuvem'
@@ -28,6 +28,7 @@ export interface Pedido {
   entregue_em: Date | null
 }
 export interface PerguntaCelular { assunto?: string; pergunta: string; porque: string; opcoes?: Array<{ titulo: string; detalhe?: string }>; recomendada?: number; varias?: boolean }
+export interface JeitosCelular { frases: string[]; tema: string; cores?: 'quentes' | 'frias' }
 export interface ProjetoCelular {
   obra_id: string
   nome: string
@@ -36,6 +37,8 @@ export interface ProjetoCelular {
   nomes: Array<{ nome: string; porque: string }>
   /** Luiz (14/12/2026): na fase 'perguntas', o que faltou decidir (as mesmas perguntas da tela do computador). */
   perguntas?: PerguntaCelular[]
+  /** M154 (Luiz, 19/12/2026): na fase 'jeitos', as frases das telas na ideia do cliente, o tema das imagens e as cores. */
+  jeitos?: JeitosCelular
   mensagem: string
   telas_token: string | null
   atualizado_em: Date
@@ -166,6 +169,14 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       }
     }
     case 'ajuste': return { texto: textoLivre(dados.texto, 1, 4000) }
+    // M154: o jeito escolhido no celular (1 a 10), as três cores e, se quiser, um ajuste (até 600 letras).
+    case 'jeito': {
+      const k = dados.k
+      const t = (dados.trio ?? null) as Record<string, unknown> | null
+      if (typeof k !== 'number' || !Number.isInteger(k) || k < 1 || k > 10 || !t || typeof t !== 'object' || !['a', 'b', 'c'].every((q) => typeof t[q] === 'string' && HEX_RE.test(t[q] as string))) throw invalido()
+      const trio = { a: t.a as string, b: t.b as string, c: t.c as string }
+      return dados.ajuste === undefined ? { k, trio } : { k, trio, ajuste: textoLivre(dados.ajuste, 1, 600) }
+    }
     // Luiz (14/12/2026): as respostas das perguntas que mudam a construção, já em linhas ("- pergunta resposta").
     case 'decisoes': {
       const l = dados.linhas
@@ -438,6 +449,7 @@ function validarProjeto(obra_id: unknown, x: unknown): Omit<ProjetoCelular, 'tel
   const nomes = p.nomes ?? []
   if (!Array.isArray(nomes) || nomes.length > 3) throw invalido()
   const perguntas = validarPerguntas(p.perguntas)
+  const jeitos = validarJeitos(p.jeitos)
   return {
     obra_id,
     nome: limparTexto(p.nome, 80),
@@ -448,8 +460,19 @@ function validarProjeto(obra_id: unknown, x: unknown): Omit<ProjetoCelular, 'tel
     },
     nomes: nomes.map((n) => ({ nome: limparTexto((n as Record<string, unknown>)?.nome, 60), porque: limparTexto((n as Record<string, unknown>)?.porque, 140) })).filter((n) => n.nome),
     ...(perguntas.length ? { perguntas } : {}),
+    ...(jeitos ? { jeitos } : {}),
     mensagem: limparTexto(p.mensagem, 280),
   }
+}
+
+/** M154: as frases que o notebook adaptou (DADO do Claude: só texto curto, sem < >), o tema e as cores. */
+function validarJeitos(v: unknown): JeitosCelular | null {
+  if (v === undefined || v === null) return null
+  const j = objeto(v)
+  if (!Array.isArray(j.frases) || j.frases.length < 1 || j.frases.length > 500 || !j.frases.every((f) => typeof f === 'string')) throw invalido()
+  if (typeof j.tema !== 'string' || !ASSUNTO_RE.test(j.tema)) throw invalido()
+  if (j.cores !== undefined && j.cores !== 'quentes' && j.cores !== 'frias') throw invalido()
+  return { frases: j.frases.map((f) => limparTexto(f, 80).replace(/[<>]/g, '')), tema: j.tema, ...(j.cores ? { cores: j.cores as 'quentes' | 'frias' } : {}) }
 }
 
 const ASSUNTO_RE = /^[a-z]{1,20}$/

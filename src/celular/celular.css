@@ -573,3 +573,15 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-passos-obra li[data-fase='feito'] > span:first-child { background: var(--lime); color: #141619; border-color: var(--lime); }
 .cel-passos-obra li[data-fase='agora'] > span:first-child { border: 2px solid #f2b04a; color: #f2b04a; }
 .cel-passos-obra li > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+
+/* M154 (Luiz, 19/12/2026): escolher o jeito pelo celular. As 5 telas passam de lado; as cores 60 · 30 · 10 em barrinhas. */
+.cel-jeito-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cel-jeito-cab b { font-size: 18px; }
+.cel-jeito-telas { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 4px -16px; padding: 4px 16px 10px; -webkit-overflow-scrolling: touch; }
+.cel-jeito-tela { flex: none; scroll-snap-align: center; border-radius: 18px; overflow: hidden; border: 1px solid var(--cardB); }
+.cel-jeito-cores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.cel-jeito-cores button { display: flex; height: 30px; padding: 0; border-radius: 8px; overflow: hidden; border: 2px solid var(--cardB); background: none; cursor: pointer; }
+.cel-jeito-cores button.on { border-color: var(--lime); }
+.cel-jeito-cores i { display: block; }
+.cel-jeito-nav { display: flex; gap: 10px; }
+.cel-jeito-nav .cel-botao { flex: 1; }

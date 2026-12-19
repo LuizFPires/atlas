@@ -96,6 +96,25 @@ describe('celular → pedidos', () => {
 })
 
 describe('notebook → sinal, resposta e projeto', () => {
+  // M154 (Luiz, 19/12/2026, opção B): escolher o jeito pelo celular. O notebook publica as frases da ideia; o celular escolhe.
+  it('jeitos: o notebook publica as frases, o tema e as cores; o celular escolhe um jeito, com ou sem ajuste', async () => {
+    const { pc, cel } = await preparar()
+    const base = { nome: 'Agenda', fase: 'jeitos', progresso: { feitas: 0, total: 0, atual: '', telas: [] }, nomes: [], mensagem: '' }
+    const jeitos = { frases: ['Clínica da Ana', 'Pacientes', '<b>R$ 120</b>'], tema: 'saude', cores: 'frias' }
+    expect((await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: { ...base, jeitos } })).status).toBe(200)
+    const e = await (await cel('/portal/celular')).json()
+    expect(e.projetos[0]).toEqual(expect.objectContaining({ fase: 'jeitos', jeitos: { frases: ['Clínica da Ana', 'Pacientes', 'bR$ 120/b'], tema: 'saude', cores: 'frias' } }))
+    for (const ruim of [{ ...jeitos, frases: Array.from({ length: 501 }, () => 'a') }, { ...jeitos, tema: '../x' }, { ...jeitos, cores: 'mornas' }, { ...jeitos, frases: 'oi' }])
+      expect((await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: { ...base, jeitos: ruim } })).status).toBe(400)
+    // O celular escolhe: o jeito (1 a 10), as três cores e, se quiser, um ajuste.
+    const trio = { a: '#F4F7FB', b: '#DFE8F5', c: '#2F6BFF' }
+    expect((await cel('/portal/celular/pedido', { tipo: 'jeito', obra_id: 'c0123456789abcdef', dados: { k: 3, trio } })).status).toBe(200)
+    expect((await cel('/portal/celular/pedido', { tipo: 'jeito', obra_id: 'c0123456789abcdef', dados: { k: 3, trio, ajuste: 'Menu embaixo' } })).status).toBe(200)
+    const s = await (await pc('/celular/sinal')).json()
+    expect(s.pedidos.map((x: { dados: unknown }) => x.dados)).toEqual([{ k: 3, trio }, { k: 3, trio, ajuste: 'Menu embaixo' }])
+    for (const dados of [{ k: 11, trio }, { k: 3, trio: { ...trio, c: 'red' } }, { k: 3, trio, ajuste: 'x'.repeat(601) }, { k: 3 }])
+      expect((await cel('/portal/celular/pedido', { tipo: 'jeito', obra_id: 'c0123456789abcdef', dados })).status).toBe(400)
+  })
   // Luiz (14/12/2026): a obra nova pelo celular também passa pelas perguntas que mudam a construção.
   it('perguntas: o notebook publica até 7, limpas; o celular lê e responde com as decisões', async () => {
     const { pc, cel } = await preparar()
