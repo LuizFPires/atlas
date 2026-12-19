@@ -3,7 +3,7 @@ import { Botao, CampoFalado } from '../ui'
 import { textoDaTrava } from './explicar-trava'
 import type { EstiloProposto, PonteEstilo } from './ponte-estilo'
 import type { PonteArquivos } from './ponte-arquivos'
-import { corValida, cor6, harmonias, trioDoTema, type Trio } from './jeitos/cores'
+import { corValida, cor6, harmonias, temperatura, trioDoTema, type Trio } from './jeitos/cores'
 import { estiloDoJeito, jeitoNovoValido, JEITOS, limparFrases, PASSOS, telasDoComputador, telasParaGuardar, type Jeito, type JeitoExtra } from './jeitos/jeitos'
 import { FRASES } from './jeitos/moldes'
 import { TelaJeito } from './jeitos/TelaJeito'
@@ -57,6 +57,8 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
   const [aviso, setAviso] = useState('')
   // O assunto das imagens: o que o Claude escolheu; no exemplo da barbearia (sem Claude), a barbearia.
   const [tema, setTema] = useState<TemaArte>('geral')
+  // M152 item 6: as cores que a ideia pede (o Claude diz); esses jeitos vêm na frente, os outros continuam todos lá.
+  const [coresIdeia, setCoresIdeia] = useState<'quentes' | 'frias' | null>(null)
   const [espera, setEspera] = useState(0)
   const [passou, setPassou] = useState(false)
   const [pag, setPag] = useState(0)
@@ -79,7 +81,7 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
   useEffect(() => {
     let vivo = true
     estilo.adaptarFrases(obra.pasta, FRASES)
-      .then((r) => { if (!vivo) return; const lista = Array.isArray(r) ? r : r?.frases; const limpas = limparFrases(lista); setTema(limpas.every((x, i) => x === FRASES[i]) ? 'barbearia' : temaValido(Array.isArray(r) ? undefined : r?.tema)); setFrases(limpas) })
+      .then((r) => { if (!vivo) return; const lista = Array.isArray(r) ? r : r?.frases; const limpas = limparFrases(lista); setTema(limpas.every((x, i) => x === FRASES[i]) ? 'barbearia' : temaValido(Array.isArray(r) ? undefined : r?.tema)); const c = Array.isArray(r) ? undefined : r?.cores; setCoresIdeia(c === 'quentes' || c === 'frias' ? c : null); setFrases(limpas) })
       .catch((e: unknown) => {
         if (!vivo) return
         const c = e instanceof Error ? e.message : ''
@@ -110,7 +112,9 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
     return () => ro.disconnect()
   }, [pronto])
 
-  const lista: Item[] = [...JEITOS.map((j) => ({ id: `j${j.k}`, jeito: j, extra: null })), ...extras.map((x, i) => ({ id: `n${i}`, jeito: { ...JEITOS[x.base - 1], nome: x.nome, de: x.de }, extra: x }))]
+  const ordem = coresIdeia ? [...JEITOS].sort((x, y) => peso(x) - peso(y)) : JEITOS
+  function peso(j: Jeito) { const t = temperatura(j.tema.pri); return t === coresIdeia ? 0 : t === 'neutra' ? 1 : 2 }
+  const lista: Item[] = [...ordem.map((j) => ({ id: `j${j.k}`, jeito: j, extra: null })), ...extras.map((x, i) => ({ id: `n${i}`, jeito: { ...JEITOS[x.base - 1], nome: x.nome, de: x.de }, extra: x }))]
   const proximo = lista.length + 1
 
   if (!frases || criando) {
@@ -269,6 +273,7 @@ export function EscolherJeito({ acoesAntes, obra, estilo, arquivos, onGuardado, 
         <button type="button" className="at-jeitos__ref" onClick={abrirPergunta}>+ Criar outro pela minha referência</button>
       </div>
       {aviso && <p className="at-jeitos__aviso" role="alert">{aviso}</p>}
+      {coresIdeia && !aviso && <p className="at-jeitos__dica">{coresIdeia === 'quentes' ? 'A sua ideia combina com cores quentes: elas vêm primeiro. Os outros jeitos continuam aqui.' : 'A sua ideia combina com cores frias: elas vêm primeiro. Os outros jeitos continuam aqui.'}</p>}
       {aviso === SEM_CLAUDE && onConectarClaude && <Botao onClick={onConectarClaude}>Conectar o Claude agora</Botao>}
 
       <nav className="at-jeitos__pontos" aria-label="Os jeitos">
