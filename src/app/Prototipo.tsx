@@ -469,17 +469,18 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     const alvo = versaoAtual?.telas.find((t) => t.nome === c.tela)
     void mandar({ completo: `Comentário de ${c.nome}, da equipe, pelo link do protótipo${c.tela ? ` (sobre a tela ${c.tela})` : ''}: ${c.texto}`, mostrar: `${c.nome} (equipe): ${c.texto}`, tela: alvo?.id ?? null })
   }
-  const [temLogo, setTemLogo] = useState<boolean | null>(null)
   // Regras e aprovação: carregadas de novo a cada versão (a tela que mudou volta a pedir aprovação).
   useEffect(() => {
     if (!versaoAtual) return
     prototipo.regras?.(obra.pasta).then(setRegras, () => {})
     prototipo.aprovacao?.(obra.pasta).then(setAprovacao, () => {})
-    prototipo.marca?.(obra.pasta).then((m) => setTemLogo(m.temLogo), () => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a cada versão nova
   }, [versaoAtual?.numero])
   // "Sua marca" (grupo D3, Luiz 17/12/2026): só a logo entra na hora, sem gastar; a identidade inteira vira um pedido de mudança.
   const [marcaAberta, setMarcaAberta] = useState(false)
+  // Modo Aprovar (17/12/2026): faltando telas, seguir aprova as que faltam (o dono já viu e quer seguir).
+  const faltamAprovar = aprovacao ? Math.max(0, aprovacao.total - aprovacao.aprovadas.length) : 0
+  const seguirParaContas = async () => { if (faltamAprovar && prototipo.aprovar) { try { setAprovacao(await prototipo.aprovar(obra.pasta, 'todas')) } catch { /* segue mesmo assim */ } } if (onConcluir) onConcluir(); else onVoltar() }
   const [cores, setCores] = useState<{ aberto: boolean; principal: string; destaque: string }>({ aberto: false, principal: estilo?.topo ?? '#2B4C7E', destaque: estilo?.destaque ?? '#C48A2C' })
   const [marcaRecado, setMarcaRecado] = useState('')
   const [logoNova, setLogoNova] = useState(false)
@@ -498,7 +499,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       if (!a) return
       const g = await arquivos.guardar(obra.pasta, 'estilo/identidade', a.token)
       const e = await prototipo.usarLogo(obra.pasta, g.nome)
-      setEstado(e); setTemLogo(true); setMarcaAberta(false)
+      setEstado(e); setMarcaAberta(false)
       setLogoNova(true); setTimeout(() => setLogoNova(false), 6000)
     } catch (x) { setMarcaRecado(recadoMarca(x)) }
   }
@@ -647,12 +648,6 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
         </div>
       </header>
       {logoNova && <p className="at-proto__logo-nova" role="status"><Icone nome="check" tamanho={16} /> A logo entrou em todas as telas.</p>}
-      {versao && podeMarca && temLogo === false && !marcaAberta && (
-        <div className="at-proto__sem-logo" role="status">
-          <Icone nome="paleta" tamanho={16} /><span>Seu sistema ainda está sem a sua logomarca.</span>
-          <button type="button" onClick={() => setMarcaAberta(true)}>Colocar agora</button>
-        </div>
-      )}
       {marcaAberta && (
         <div className="at-proto__marca-fundo" onClick={() => setMarcaAberta(false)}>
           <section className="at-proto__marca" role="dialog" aria-modal="true" aria-label="Sua marca no sistema" onClick={(e) => e.stopPropagation()}>
@@ -687,10 +682,8 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
         </div>
       )}
       {versao && !gaveta && (() => {
-        // Modo Aprovar (17/12/2026): faltando telas, seguir aprova as que faltam (o dono já viu e quer seguir).
-        const faltam = aprovacao ? Math.max(0, aprovacao.total - aprovacao.aprovadas.length) : 0
-        const seguir = async () => { if (faltam && prototipo.aprovar) { try { setAprovacao(await prototipo.aprovar(obra.pasta, 'todas')) } catch { /* segue mesmo assim */ } } if (onConcluir) onConcluir(); else onVoltar() }
-        return <Botao className="at-proto__aprovadas" onClick={() => void seguir()}>{faltam === 0 ? 'Telas aprovadas: abrir as contas →' : faltam === 1 ? 'Aprovar a 1 tela que falta e abrir as contas →' : `Aprovar as ${faltam} telas que faltam e abrir as contas →`}</Botao>
+        const faltam = faltamAprovar
+        return <Botao className="at-proto__aprovadas" onClick={() => void seguirParaContas()}>{faltam === 0 ? 'Telas aprovadas: abrir as contas →' : faltam === 1 ? 'Aprovar a 1 tela que falta e abrir as contas →' : `Aprovar as ${faltam} telas que faltam e abrir as contas →`}</Botao>
       })()}
 
       {erro && <p className="at-nova__erro" role="alert">{erro}</p>}
@@ -897,6 +890,8 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       {playEm && telasDoPlay.length > 0 && (
         <UsarSistema obraNome={obra.nome} telas={telasDoPlay} inicial={playEm} onFechar={() => setPlayEm(null)}
           regras={regras} aprovadas={aprovacao?.aprovadas}
+          onSeguir={() => { setPlayEm(null); void seguirParaContas() }}
+          historico={[...estado.versoes].sort((x, y) => x.numero - y.numero).slice(1).map((v) => ({ texto: v.pedido || v.resumo, em: v.em }))}
           fila={prototipo.pedir && prototipo.filaPedidos ? { pedir: (tela, texto, completo) => prototipo.pedir!(obra.pasta, tela, texto, completo), ler: () => prototipo.filaPedidos!(obra.pasta), refazer: prototipo.refazerPedido ? (id) => prototipo.refazerPedido!(obra.pasta, id) : undefined } : undefined}
           onPedidosProntos={() => { void prototipo.estado(obra.pasta).then((e) => setEstado((x) => (e.versoes.length >= x.versoes.length ? e : x)), () => {}) }}
           onTrocarTexto={prototipo.trocarTexto ? async (tela, de, para) => {

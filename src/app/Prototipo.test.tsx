@@ -899,10 +899,12 @@ describe('Sua marca', () => {
     await screen.findByText(/Versão 1/)
     return { user, usarLogo, ajustar, arquivos }
   }
-  test('sem logo: o aviso chama para colocar; "Só a logomarca" guarda o arquivo e entra na hora, sem pedir ao Claude', async () => {
+  // Luiz, 19/12/2026 06h47: sem a faixa "ainda está sem a sua logomarca"; o ícone "Sua marca" já faz isso.
+  test('sem logo: sem faixa de aviso; "Sua marca" → "Só a logomarca" guarda o arquivo e entra na hora, sem pedir ao Claude', async () => {
     const { user, usarLogo, ajustar, arquivos } = await abrirMarca()
-    expect(await screen.findByText('Seu sistema ainda está sem a sua logomarca.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Colocar agora' }))
+    expect(screen.queryByText('Seu sistema ainda está sem a sua logomarca.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Colocar agora' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Sua marca' }))
     const painel = screen.getByRole('dialog', { name: 'Sua marca no sistema' })
     const antes = ajustar.mock.calls.length
     arquivos.fila.push({ nome: 'logo-zoe.png', tamanho: 80_000 })
