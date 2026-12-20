@@ -206,6 +206,18 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
     else if (modo === 'editar' && ferramenta === 'falar' && falado.trim()) void pedirDireto(falado.trim(), t.id) // Falar: cada fala vira pedido desta tela
   })
 
+  // Luiz, 20/12/2026 14h13: quando o Atlas pergunta, a pessoa responde ali (escrevendo ou falando) e o pedido volta com a resposta.
+  const [respostas, setRespostas] = useState<Record<string, string>>({})
+  const [respondendo, setRespondendo] = useState<string | null>(null)
+  const vozResposta = useVoz((falado) => { if (respondendo) setRespostas((r) => ({ ...r, [respondendo]: [r[respondendo], falado].filter(Boolean).join(' ') })) })
+  const responder = (chave: string, telaId: string, texto: string, pergunta: string) => {
+    const resp = (respostas[chave] ?? '').trim()
+    if (!resp) return
+    const completo = `${texto}\n\nO Atlas perguntou: ${pergunta}\nResposta do cliente: ${resp}`
+    setRespostas((r) => { const n = { ...r }; delete n[chave]; return n })
+    void pedirDireto(completo, telaId, `${texto} (respondi: ${resp})`)
+  }
+
   // ---- Modos Editar e Aprovar (Luiz, 17/12/2026) ----
   const [aprovadasAqui, setAprovadasAqui] = useState<string[]>(aprovadas)
   // A lista de fora mudou de verdade (outra versão): fica a de fora (ajuste durante a renderização, sem efeito).
@@ -220,8 +232,8 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
       setMudou(true); setTimeout(() => setMudou(false), 3500)
     } else setAviso('O ajuste foi feito.')
   }
-  async function pedirDireto(pedido: string, tela: string) {
-    if (fila) { porFila(tela, pedido, pedido); return } // entra na fila; o Editar não trava
+  async function pedirDireto(pedido: string, tela: string, mostrar = pedido) {
+    if (fila) { porFila(tela, mostrar, pedido); return } // entra na fila; o Editar não trava
     if (!onMandar) return
     setTrabalhando(true); setFalha(''); setAviso(''); setDesfazer(null)
     try { pronto(await onMandar(pedido, tela)) } catch (e) { setFalha(textoDaTrava(e, 'Não consegui fazer essa mudança agora. Tente de novo.')) } finally { setTrabalhando(false) }
@@ -530,7 +542,16 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
             {pct !== null && <span className="at-play__pedido-barra" role="progressbar" aria-label={`Andamento: ${p.texto}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></span>}
             {p.estado === 'pronto' && telaN(p.telaId) > 0 && <button type="button" className="at-play__link-lime" aria-label={`Ver na tela: ${p.texto}`} onClick={() => vai(telaN(p.telaId) - 1)}>Ver na tela</button>}
             {p.estado === 'erro' && p.erro && explicarTrava(p.erro).conhecido && <span className="at-play__pedido-porque">{explicarTrava(p.erro).houve}{p.resposta && <><br /><b>O Atlas perguntou:</b> {p.resposta}</>}</span>}
-            {p.estado === 'erro' && <button type="button" className="at-play__link-lime" aria-label={`Tentar de novo: ${p.texto}`} onClick={p.refazer}>Tentar de novo</button>}
+            {p.estado === 'erro' && p.erro === 'pedido-vago' && p.resposta ? (
+              <div className="at-play__responder">
+                <label htmlFor={`at-resp-${p.chave}`}>Sua resposta ao Atlas</label>
+                <div className="at-play__responder-campo">
+                  <textarea id={`at-resp-${p.chave}`} rows={2} value={respostas[p.chave] ?? ''} onChange={(e) => setRespostas((r) => ({ ...r, [p.chave]: e.target.value }))} onFocus={() => setRespondendo(p.chave)} />
+                  <Microfone gravando={vozResposta.gravando && respondendo === p.chave} onAlternar={() => { setRespondendo(p.chave); vozResposta.alternar() }} />
+                </div>
+                <button type="button" className="at-play__responder-ok" disabled={!(respostas[p.chave] ?? '').trim()} onClick={() => responder(p.chave, p.telaId, p.texto, p.resposta!)}>Responder</button>
+              </div>
+            ) : p.estado === 'erro' && <button type="button" className="at-play__link-lime" aria-label={`Tentar de novo: ${p.texto}`} onClick={p.refazer}>Tentar de novo</button>}
           </div>
         )
       })}

@@ -577,6 +577,26 @@ describe('fila de pedidos guardada', () => {
     expect(lista).toHaveTextContent(/devolveu a tela igual/)
     expect(lista).not.toHaveTextContent('PRONTO')
   })
+  // Luiz, 20/12/2026 14h13: "tem que ter a opção do usuário responder". A pergunta do Atlas ganha um campo de resposta (com
+  // microfone); responder manda o pedido de novo para a mesma tela, com a pergunta e a resposta juntas.
+  test('pedido em que o Atlas perguntou: a pessoa responde ali e o pedido volta para a fila com a resposta', async () => {
+    const telas = await telasDe()
+    const lista0: import('./ponte-prototipo').FilaDePedidos = { estimadoMs: 60_000, pedidos: [
+      { id: 'a', tela: telas[0].id, texto: 'achei essa cor fora do padrão', estado: 'erro', erro: 'pedido-vago', resposta: 'Qual cor está fora do padrão?', criadoEm: 1 },
+    ] }
+    const pedir = vi.fn(async () => lista0)
+    const user = userEvent.setup()
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onMandar={async () => {}} fila={{ pedir, ler: async () => lista0 }} /></TemaProvider>)
+    const lista = await screen.findByRole('region', { name: 'Seus pedidos' })
+    const campo = within(lista).getByRole('textbox', { name: 'Sua resposta ao Atlas' })
+    expect(campo).toHaveValue('')
+    expect(campo).not.toHaveAttribute('placeholder')
+    expect(within(lista).getByRole('button', { name: /microfone|Falar/i })).toBeInTheDocument()
+    expect(within(lista).getByRole('button', { name: 'Responder' })).toBeDisabled()
+    await user.type(campo, 'o verde do S&P 500')
+    await user.click(within(lista).getByRole('button', { name: 'Responder' }))
+    expect(pedir).toHaveBeenCalledWith(telas[0].id, 'achei essa cor fora do padrão (respondi: o verde do S&P 500)', expect.stringMatching(/achei essa cor fora do padrão[\s\S]*O Atlas perguntou: Qual cor está fora do padrão\?[\s\S]*Resposta do cliente: o verde do S&P 500/))
+  })
   test('no Editar, mandar uma cor e depois uma ordem não trava: os dois entram na fila', async () => {
     const telas = await telasDe()
     const f = filaFalsa()

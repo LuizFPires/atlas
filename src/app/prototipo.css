@@ -692,3 +692,15 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play__proximo { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid #C6F135; background: rgba(198, 241, 53, .08); }
 .at-play__proximo span { font-size: 13.5px; color: #C9CEC6; }
 .at-play__pedido-porque { font-size: 12.5px; line-height: 1.45; color: #C9CEC6; }
+/* Luiz, 20/12/2026: responder a pergunta do Atlas ali mesmo, escrevendo ou falando. */
+.at-play__responder { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.at-play__responder label { font: 600 12px var(--font-text); color: #b4bbb2; }
+.at-play__responder-campo { display: flex; gap: 8px; align-items: flex-start; }
+.at-play__responder-campo textarea { flex: 1; min-width: 0; resize: vertical; border-radius: 10px; border: 1px solid #3a3f46; background: #14161a; color: #f4f6f2; font: 14px/1.45 var(--font-text); padding: 8px 10px; }
+.at-play__responder-campo textarea:focus { outline: none; border-color: #C6F135; }
+.at-play__responder-ok { align-self: flex-start; min-height: 36px; padding: 0 16px; border-radius: 10px; border: 0; background: #C6F135; color: #141619; font: 700 14px var(--font-text); cursor: pointer; }
+.at-play__responder-ok:disabled { opacity: 0.45; cursor: default; }
+/* Luiz, 20/12/2026 (print): "1 PEDIDO" ficava escondido atrás do botão Aprovar. Com o botão Aprovar no canto direito, a barra
+   de pedir mudança encosta à esquerda e nunca chega até ele; o Aprovar quebra em duas linhas se o texto for comprido. */
+.at-proto:has(.at-proto__aprovadas) .at-proto__fala { left: calc(var(--menu-w, 76px) + 24px); transform: none; min-width: 0; width: min(560px, calc(100vw - var(--menu-w, 76px) - 520px)); }
+.at-proto__aprovadas { max-width: 420px; white-space: normal; text-align: center; line-height: 1.3; }
