@@ -71,3 +71,18 @@ test('apontar: na tela marcada, o toque acha o pedaço e avisa quem chamou; nas 
   await user.click(screen.getByRole('button', { name: 'Usar o sistema a partir da tela 1' }))
   expect(onUsar).toHaveBeenCalledWith('a')
 })
+
+// Luiz, 20/12/2026 14h18: "é importante ter as setas de navegação nas extremidades da tela".
+test('setas nas pontas do quadro passam as telas para os lados; somem na tela cheia', async () => {
+  const user = userEvent.setup()
+  const rolar = vi.fn()
+  Object.defineProperty(HTMLElement.prototype, 'scrollBy', { configurable: true, value: rolar })
+  montar()
+  await user.click(screen.getByRole('button', { name: 'Próximas telas' }))
+  expect(rolar).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: 'smooth' }))
+  expect((rolar.mock.lastCall![0] as { left: number }).left).toBeGreaterThan(0)
+  await user.click(screen.getByRole('button', { name: 'Telas anteriores' }))
+  expect((rolar.mock.lastCall![0] as { left: number }).left).toBeLessThan(0)
+  await user.click(screen.getByRole('button', { name: 'Ver todas as telas em tela cheia' }))
+  expect(screen.queryByRole('button', { name: 'Próximas telas' })).toBeNull()
+})
