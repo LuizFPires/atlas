@@ -13,7 +13,9 @@ function ler(html: string): { doc: Document; inteiro: boolean } {
   return { doc: new DOMParser().parseFromString(html, 'text/html'), inteiro: /^\s*(<!doctype|<html)/i.test(html) }
 }
 function escrever(doc: Document, inteiro: boolean): string {
-  return inteiro ? `<!doctype html>${doc.documentElement.outerHTML}` : doc.body.innerHTML
+  // Pedaço de tela: o <style>/<meta>/<link> do começo foram para o <head> ao ler; voltam junto (Luiz, 20/12/2026: sem isso
+  // a tela perdia o estilo inteiro na primeira edição).
+  return inteiro ? `<!doctype html>${doc.documentElement.outerHTML}` : doc.head.innerHTML + doc.body.innerHTML
 }
 
 /** O elemento mais de dentro cujo texto é o tocado (ou, sem igual, o mais de dentro que o contém). */

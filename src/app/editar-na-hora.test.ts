@@ -60,3 +60,14 @@ describe('pincel de cor', () => {
     expect(r.feitas).toEqual([false])
   })
 })
+
+// Luiz, 20/12/2026 14h17 (print): "o protótipo do app quebrou" — descer um item numa tela que começa com <style> apagava o
+// estilo inteiro (o leitor de HTML põe o <style> do começo no <head>, e só o <body> voltava).
+test('mexer numa tela que começa com <style> não perde o estilo', () => {
+  const html = '<style>.c{color:red}</style><meta name="x" content="y"><div class="c"><a>Entrar</a><a>Esqueci minha senha</a><a>Criar conta</a></div>'
+  const r = aplicarEdicoes(html, [{ tipo: 'mover', texto: 'Esqueci minha senha', para: 'baixo' }])
+  expect(r.feitas).toEqual([true])
+  expect(r.html).toContain('<style>.c{color:red}</style>')
+  expect(r.html.indexOf('Criar conta')).toBeLessThan(r.html.indexOf('Esqueci minha senha'))
+  expect(trocarNoHtml(html, 'Entrar', 'Acessar')).toContain('<style>.c{color:red}</style>')
+})
