@@ -715,3 +715,10 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
 .at-play__previa-bts { display: flex; gap: 8px; }
 .at-play__previa-bts > * { flex: 1; }
 .at-play__previa-edicoes { border: 1px solid #C6F135; background: #1C2210; border-radius: 14px; padding: 12px; }
+/* Luiz, 20/12/2026 14h18: setas de navegação nas duas pontas do quadro de telas. */
+.at-quadro-envolta { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 420px; min-width: 0; }
+.at-quadro-envolta > .at-quadro { flex: 1; }
+.at-quadro__seta { position: absolute; top: 50%; transform: translateY(-50%); z-index: 25; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; cursor: pointer; border: 1px solid rgba(255, 255, 255, .18); background: rgba(30, 33, 37, .72); color: #EDEFEA; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+.at-quadro__seta:hover { border-color: #C6F135; color: #C6F135; }
+.at-quadro__seta--esq { left: 12px; }
+.at-quadro__seta--dir { right: 12px; }

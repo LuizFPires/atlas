@@ -120,8 +120,14 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar, aparelho, onAp
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [cheia])
+  // Luiz, 20/12/2026 14h18: setas nas duas pontas do quadro, para passar as telas sem precisar da barra de rolagem.
+  const quadro = useRef<HTMLElement>(null)
+  const passar = (lado: 1 | -1) => { const q = quadro.current; if (q) q.scrollBy({ left: lado * Math.max(240, (q.clientWidth || 800) * 0.8), behavior: 'smooth' }) }
   return (
-    <section className={`at-quadro at-quadro--vidro${cheia ? ' at-quadro--cheia' : ''}`} aria-label={cheia ? 'Todas as telas do protótipo' : 'Quadro de telas'}
+    <div className="at-quadro-envolta">
+    {!cheia && <button type="button" className="at-quadro__seta at-quadro__seta--esq" aria-label="Telas anteriores" onClick={() => passar(-1)}><Icone nome="seta-esquerda" tamanho={22} /></button>}
+    {!cheia && <button type="button" className="at-quadro__seta at-quadro__seta--dir" aria-label="Próximas telas" onClick={() => passar(1)}><Icone nome="seta" tamanho={22} /></button>}
+    <section ref={quadro} className={`at-quadro at-quadro--vidro${cheia ? ' at-quadro--cheia' : ''}`} aria-label={cheia ? 'Todas as telas do protótipo' : 'Quadro de telas'}
       {...(cheia ? { role: 'dialog', 'aria-modal': true } : {})}>
       {/* Luiz (03/12/2026): zoom à esquerda e as abas Celular / Computador no canto de cima à direita, na mesma linha. */}
       <div className="at-quadro__topo">
@@ -192,5 +198,6 @@ export function QuadroDeTelas({ telas, marcada, onMarcar, onUsar, aparelho, onAp
         })}
       </ol>
     </section>
+    </div>
   )
 }
