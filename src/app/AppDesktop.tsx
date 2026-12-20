@@ -42,6 +42,7 @@ import { criarConsultaFixture, type EtapaConsultavel, type PonteConsulta } from 
 import { criarTesteFixture, type PonteTeste, type TelaDoTeste } from './ponte-teste'
 import { TesteGratis } from './TesteGratis'
 import { AproveitarTeste } from './AproveitarTeste'
+import { useCompletarDoPlano } from './completar-do-plano'
 import { criarIdeiaFixture, ideiaIndisponivel, type PonteIdeia } from './ponte-ideia'
 import { Estilo, type ObraDoEstilo } from './Estilo'
 import { TrazerPrototipo } from './Trazer'
@@ -463,6 +464,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     }, () => {})
     return () => { vivo = false }
   }, [naTelaDoTeste, fluxo, obraAtual, pontePrototipo])
+  useCompletarDoPlano(testeGratis, obraAtual?.pasta ?? null, ponteTeste)
   // Assinou depois do teste (M159): a obra começada no teste mostra uma vez o que é aproveitado e desenha as telas que faltam.
   const [aproveitar, setAproveitar] = useState<{ pasta: string; funcionando: number; faltam: string[] } | null>(null)
   useEffect(() => {
