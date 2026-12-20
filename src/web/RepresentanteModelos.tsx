@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { Icone, Microfone, useVoz } from '../ui'
 import type { RepresentanteApi } from './representante-api'
 import { linkWhatsapp } from './representante-agenda'
-import { CAMPOS_DO_MODELO, preencherModelo, type ModeloMensagem } from './representante-modelos'
+import { CAMPOS_DO_MODELO, noIdioma, preencherModelo, type ModeloMensagem } from './representante-modelos'
 
 function useEsc(fechar: () => void) {
   useEffect(() => {
@@ -45,7 +45,7 @@ export interface Destinatario { nome: string; empresa: string | null; telefone: 
 
 export function MandarMensagem({ para, modelos, meuNome, meuLink, onFechar }: { para: Destinatario; modelos: readonly ModeloMensagem[]; meuNome: string; meuLink: string; onFechar: () => void }) {
   const [modelo, setModelo] = useState<ModeloMensagem | null>(null)
-  const [texto, setTexto] = useState(`Oi, ${para.nome.split(' ')[0]}! Tudo bem?`)
+  const [texto, setTexto] = useState(noIdioma(`Oi, ${para.nome.split(' ')[0]}! Tudo bem?`, `Hi, ${para.nome.split(' ')[0]}! How are you?`))
   const escolher = (m: ModeloMensagem) => { setModelo(m); setTexto(preencherModelo(m.texto, { nome: para.nome, empresa: para.empresa, meuNome, meuLink })) }
   const assunto = modelo?.titulo ?? 'Atlas'
   return (

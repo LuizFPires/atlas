@@ -18,6 +18,20 @@ export const MODELOS_PRONTOS: readonly ModeloMensagem[] = [
   { id: 'pronto-depois', titulo: 'Depois da conversa', texto: 'Oi, {primeiro_nome}! Obrigado pela conversa de hoje. Como combinamos, este é o meu link para assinar o Atlas: {meu_link}' },
 ]
 
+/** Em inglês (Luiz, 19/12/2026): os mesmos modelos, com os mesmos campos, para o representante que usa o painel em inglês. */
+export const MODELOS_PRONTOS_EN: readonly ModeloMensagem[] = [
+  { id: 'pronto-boas-vindas', titulo: 'Welcome', texto: 'Hi, {primeiro_nome}! This is {meu_nome}, from Atlas. Great to have you with us. Any questions to get started, just message me here.' },
+  { id: 'pronto-pagamento', titulo: 'Payment reminder', texto: 'Hi, {primeiro_nome}! How are you? Just a reminder that your Atlas payment is still open. If you need the link again, here it is: {meu_link}' },
+  { id: 'pronto-como-vai', titulo: 'How is it going?', texto: 'Hi, {primeiro_nome}! How is it going with Atlas? If you like, we can book 15 minutes so I can help with whatever is holding you up.' },
+  { id: 'pronto-depois', titulo: 'After the call', texto: 'Hi, {primeiro_nome}! Thanks for our call today. As we agreed, here is my link to subscribe to Atlas: {meu_link}' },
+]
+
+const emIngles = () => typeof document !== 'undefined' && document.documentElement.lang === 'en'
+/** A mensagem pronta no idioma da tela do representante (vai para o cliente dele pelo WhatsApp ou e-mail). */
+export const noIdioma = (pt: string, en: string): string => (emIngles() ? en : pt)
+/** Os modelos prontos no idioma da tela. */
+export const modelosProntos = (): readonly ModeloMensagem[] => (emIngles() ? MODELOS_PRONTOS_EN : MODELOS_PRONTOS)
+
 const primeiro = (n: string) => n.trim().split(/\s+/)[0] ?? ''
 
 export function preencherModelo(texto: string, d: { nome: string; empresa: string | null; meuNome: string; meuLink: string }): string {

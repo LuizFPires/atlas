@@ -9,6 +9,7 @@ import { aCaminho, separarRotulos, faixaPara, metaFalta, projetarCurva, simularF
 import { linkWhatsapp } from './representante-agenda'
 import { useCrm } from './RepresentanteCrm'
 import { ETAPAS, NOME_DO_PLANO, planoDoValor, type EtapaNegocio } from './representante-crm'
+import { noIdioma } from './representante-modelos'
 
 const reais = (v: number, casas = 2) => v.toLocaleString(localDaTela(), { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas })
 const pct = (v: number) => `${v.toLocaleString(localDaTela(), { maximumFractionDigits: 2 })}%`
@@ -225,7 +226,7 @@ export function RecebimentosPainel({ api, p, podeMexer }: { api: RepresentanteAp
                       <span><b>{it.nome}</b><span className="ad-mute2">{pl ? `${NOME_DO_PLANO[pl.plano]} ${pl.ciclo}` : reais(it.negocio.valor)}</span></span>
                       <span className="ad-num">{`sua parte ${reais(it.suaParte, 0)}/mês`}</span>
                       {it.telefone
-                        ? <a className="cr-acao cr-acao--texto" href={linkWhatsapp(it.telefone, `Oi, ${nome1}! Este é o meu link do Atlas para assinar: ${r.link}`)} target="_blank" rel="noreferrer" aria-label={`Mandar o meu link para ${nome1}`}><Icone nome="whatsapp" tamanho={14} />Mandar o meu link</a>
+                        ? <a className="cr-acao cr-acao--texto" href={linkWhatsapp(it.telefone, noIdioma(`Oi, ${nome1}! Este é o meu link do Atlas para assinar: ${r.link}`, `Hi, ${nome1}! Here is my Atlas link to subscribe: ${r.link}`))} target="_blank" rel="noreferrer" aria-label={`Mandar o meu link para ${nome1}`}><Icone nome="whatsapp" tamanho={14} />Mandar o meu link</a>
                         : <span className="ad-mute2">sem WhatsApp na ficha</span>}
                     </li>
                   )

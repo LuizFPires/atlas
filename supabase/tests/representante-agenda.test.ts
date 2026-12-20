@@ -325,3 +325,24 @@ describe('gaveta do horário: marcar reunião e travar com motivo', () => {
     expect(ROTAS_CONSULTA.has('/representante/agenda/marcar')).toBe(false)
   })
 })
+
+// Luiz, 19/12/2026 20h28: "pode completar tudo em inglês" — as mensagens prontas no idioma de quem vai recebê-las.
+describe('mensagens prontas em inglês', () => {
+  it('conversa marcada pelo site em inglês: a mensagem do WhatsApp e a do link saem em inglês, com o horário', async () => {
+    const { post, conversa, m } = await montar()
+    const c = await conversa('marina', '2026-12-15T13:00:00Z')
+    m.store.conversas.find((x) => x.id === c.id)!.idioma = 'en'
+    const v = await post('/representante/agenda/conversa', { id: c.id })
+    expect(v.mensagem_whatsapp).toMatch(/^Hi, Juliana! This is Marina, from Atlas\. We agreed to talk on Tuesday at 10:00/)
+    expect(v.mensagem_whatsapp).toContain('https://atlas-ia.app.br/r/marina')
+    expect(v.mensagem_link).toMatch(/^Hi, Juliana! Here is my Atlas link/)
+  })
+  it('representante em inglês marca com alguém da carteira: a conversa fica em inglês e a mensagem também', async () => {
+    const { post, m, rep } = await montar()
+    Object.assign(m.store.representantes.find((x) => x.id === rep('marina').id)!, { idioma: 'en' })
+    const c = await post('/representante/crm/contato/salvar', { nome: 'Paulo Souza', telefone: '31988887777' })
+    const r = await post('/representante/agenda/marcar', { inicio: '2026-12-15T13:00:00.000Z', contato_id: c.contato.id })
+    expect(r.mensagem_whatsapp).toMatch(/^Hi, Paulo! This is Marina, from Atlas\. We agreed to talk on Tuesday, 12\/15, at 10:00/)
+    expect(m.store.conversas.find((x) => x.id === r.conversa.id)!.idioma).toBe('en')
+  })
+})
