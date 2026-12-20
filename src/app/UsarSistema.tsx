@@ -81,6 +81,11 @@ interface Marca {
 }
 /** Pedido já enviado, na fila "Seus pedidos": cada um anda sozinho (não espera o anterior). */
 interface Pedido { id: number; telaId: string; texto: string; completo: string; estado: 'fila' | 'fazendo' | 'pronto' | 'erro' }
+/** O histórico mostra só o que o cliente disse, nunca o texto que o Atlas monta para o Claude (Luiz, 20/12/2026). */
+export function palavrasDoCliente(texto: string): string {
+  const m = /^Pedido do cliente no protótipo\.[\s\S]*?\nTela \d+ \([^)]*\), [^:\n]*: ([\s\S]*)$/.exec(texto)
+  return (m ? m[1] : texto).trim()
+}
 const ESTADO_PEDIDO: Record<Pedido['estado'], string> = { fila: 'NA FILA', fazendo: 'FAZENDO AGORA', pronto: 'PRONTO', erro: 'NÃO DEU' }
 
 const tamanho = (t: TelaDesenhada) => (aparelhoDaTela(t) === 'computador' ? { w: LARGURA_COMPUTADOR, h: ALTURA_COMPUTADOR } : { w: LARGURA_CELULAR, h: ALTURA_CELULAR })
@@ -206,6 +211,9 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
     else if (modo === 'editar' && ferramenta === 'falar' && falado.trim()) void pedirDireto(falado.trim(), t.id) // Falar: cada fala vira pedido desta tela
   })
 
+  // Modo de edição reorganizado (Luiz, 20/12/2026, aprovado às 14h25): pedidos desta tela primeiro; histórico atrás de um link.
+  const [todasAsTelas, setTodasAsTelas] = useState(false)
+  const [verHistorico, setVerHistorico] = useState(false)
   // Luiz, 20/12/2026 14h13: quando o Atlas pergunta, a pessoa responde ali (escrevendo ou falando) e o pedido volta com a resposta.
   const [respostas, setRespostas] = useState<Record<string, string>>({})
   const [respondendo, setRespondendo] = useState<string | null>(null)
@@ -528,11 +536,22 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
   const naFila = vistos.filter((p) => p.estado === 'fila')
   // Barrinha de cada pedido sendo feito (Luiz, 18/12/2026 19h27): o tempo que já passou sobre o que um pedido costuma levar.
   const pctDe = (p: Visto) => (p.inicioEm && filaLista ? Math.max(3, Math.min(95, Math.round(((relogio - p.inicioEm) / Math.max(1, filaLista.estimadoMs)) * 100))) : null)
-  const listaDePedidos = () => (
+  const destaTela = vistos.filter((p) => p.telaId === t.id)
+  const listaDePedidos = (soDestaTela = false) => (
     <section className="at-play__lista" aria-label="Seus pedidos">
-      <span className="at-play__lista-tit">SEUS PEDIDOS · {vistos.length}</span>
-      <span className="at-play__lista-sub">{[prontos && (prontos === 1 ? '1 pronto' : `${prontos} prontos`), andando && `${andando} andando`].filter(Boolean).join(' · ')}</span>
-      {[...vistos].reverse().map((p) => {
+      {soDestaTela ? (
+        <div className="at-play__ped-abas" role="tablist" aria-label="Quais pedidos">
+          <button type="button" role="tab" aria-selected={!todasAsTelas} onClick={() => setTodasAsTelas(false)}>{`Pedidos desta tela · ${destaTela.length}`}</button>
+          <button type="button" role="tab" aria-selected={todasAsTelas} onClick={() => setTodasAsTelas(true)}>{`Todas as telas · ${vistos.length}`}</button>
+        </div>
+      ) : (
+        <>
+          <span className="at-play__lista-tit">SEUS PEDIDOS · {vistos.length}</span>
+          <span className="at-play__lista-sub">{[prontos && (prontos === 1 ? '1 pronto' : `${prontos} prontos`), andando && `${andando} andando`].filter(Boolean).join(' · ')}</span>
+        </>
+      )}
+      {soDestaTela && !todasAsTelas && destaTela.length === 0 && <span className="at-play__lista-sub">Nenhum pedido nesta tela ainda.</span>}
+      {[...(soDestaTela && !todasAsTelas ? destaTela : vistos)].reverse().map((p) => {
         const pct = p.estado === 'fazendo' ? pctDe(p) : null
         const pos = naFila.indexOf(p) + 1
         return (
@@ -680,8 +699,8 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
             )}
             {(edicoes[t.id]?.length ?? 0) > 0 && (
               <div className="at-play__previa-edicoes">
-                <p className="at-play__previa-nota"><Icone nome="check" tamanho={14} /> {edicoes[t.id].length === 1 ? 'A mudança já está na tela.' : `As ${edicoes[t.id].length} mudanças já estão na tela.`} É uma prévia: ela é gravada sozinha quando você vai para outra tela ou toca em Concluir. Para gravar já, toque em OK.</p>
-                <span className="at-play__m-rot">MUDANÇAS DESTA TELA · {edicoes[t.id].length} · PRÉVIA, AINDA NÃO SALVAS</span>
+                <p className="at-play__previa-nota"><Icone nome="check" tamanho={14} /> Já está na tela. Guarde, ou ela é guardada sozinha quando você troca de tela.</p>
+                <span className="at-play__m-rot at-play__m-rot--lime">MUDANDO AGORA · PRÉVIA · {edicoes[t.id].length}</span>
                 <ol className="at-play__previa-lista" aria-label="Mudanças desta tela">
                   {edicoes[t.id].map((e, k) => (
                     <li key={k}><span className="at-play__previa-n">{k + 1}</span><span>{fraseDaEdicao(e)}</span>
@@ -689,22 +708,26 @@ export function UsarSistema({ obraNome, telas: telasBase, inicial, onFechar, onM
                     </li>
                   ))}
                 </ol>
-                <button type="button" className="at-play__prim" onClick={() => void mandarPrevia(t.id)}><Icone nome="check" tamanho={15} /> OK, pode fazer</button>
-                <button type="button" className="at-play__sec" onClick={() => setEdicoes((x) => { const y = { ...x }; delete y[t.id]; return y })}>Desfazer tudo</button>
+                <div className="at-play__previa-bts">
+                  <button type="button" className="at-play__prim" onClick={() => void mandarPrevia(t.id)}><Icone nome="check" tamanho={15} /> Guardar</button>
+                  <button type="button" className="at-play__sec" onClick={() => setEdicoes((x) => { const y = { ...x }; delete y[t.id]; return y })}>Desfazer</button>
+                </div>
               </div>
             )}
             {trabalhando && <div className="at-play__olhando" role="status"><span>O Atlas está fazendo a mudança…</span><Esperando rotulo="Fazendo a mudança" agora="Mudando a tela" costume={[10, 60]} /></div>}
             {aviso && <p className="at-play__aviso" role="status" aria-label={desfazer ? 'Mudança pronta' : undefined}><b>Pronto.</b> {aviso}{desfazer && <button type="button" className="at-play__desfazer" onClick={() => { const d = desfazer; setDesfazer(null); setAviso(''); void d() }}>Desfazer</button>}</p>}
             {falha && <p className="at-play__falha" role="alert">{falha}</p>}
-            {filaLista && vistos.length > 0 && listaDePedidos()}
+            {filaLista && vistos.length > 0 && listaDePedidos(true)}
             {historico.length > 0 && (
               <div className="at-play__historico">
-                <span className="at-play__m-rot">MUDANÇAS JÁ FEITAS · {historico.length}</span>
-                <ol aria-label="Mudanças já feitas">
-                  {[...historico].reverse().map((h, k) => (
-                    <li key={k}><Icone nome="check" tamanho={13} /><span>{h.texto}</span>{h.em && <time dateTime={h.em}>{quando(h.em)}</time>}</li>
-                  ))}
-                </ol>
+                <button type="button" className="at-play__link-lime" aria-expanded={verHistorico} onClick={() => setVerHistorico((v) => !v)}>{verHistorico ? 'Esconder o histórico' : `Ver o histórico de mudanças (${historico.length})`}</button>
+                {verHistorico && (
+                  <ol aria-label="Mudanças já feitas">
+                    {[...historico].reverse().map((h, k) => (
+                      <li key={k}><Icone nome="check" tamanho={13} /><span>{palavrasDoCliente(h.texto)}</span>{h.em && <time dateTime={h.em}>{quando(h.em)}</time>}</li>
+                    ))}
+                  </ol>
+                )}
               </div>
             )}
             <div className="at-play__editar-fim">

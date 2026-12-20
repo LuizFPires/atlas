@@ -704,3 +704,14 @@ li[data-estado='agora'] .at-play__m-bola { border-color: #FFB86B; }
    de pedir mudança encosta à esquerda e nunca chega até ele; o Aprovar quebra em duas linhas se o texto for comprido. */
 .at-proto:has(.at-proto__aprovadas) .at-proto__fala { left: calc(var(--menu-w, 76px) + 24px); transform: none; min-width: 0; width: min(560px, calc(100vw - var(--menu-w, 76px) - 520px)); }
 .at-proto__aprovadas { max-width: 420px; white-space: normal; text-align: center; line-height: 1.3; }
+/* Modo de edição reorganizado (Luiz, 20/12/2026, aprovado 14h25): uma rolagem só (a do painel), pedidos desta tela primeiro,
+   um por linha, e o histórico atrás de um link. */
+.at-play__editar .at-play__lista { max-height: none; overflow: visible; }
+.at-play__historico ol { max-height: none; overflow: visible; }
+.at-play__ped-abas { display: flex; gap: 6px; flex-wrap: wrap; }
+.at-play__ped-abas button { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #2C3036; background: transparent; color: #B4BBB2; font: 600 13px var(--font-text); cursor: pointer; }
+.at-play__ped-abas button[aria-selected='true'] { background: #262A30; color: #EDEFEA; border-color: #3A3F46; }
+.at-play__editar .at-play__pedido-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.at-play__previa-bts { display: flex; gap: 8px; }
+.at-play__previa-bts > * { flex: 1; }
+.at-play__previa-edicoes { border: 1px solid #C6F135; background: #1C2210; border-radius: 14px; padding: 12px; }
