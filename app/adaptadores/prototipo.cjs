@@ -511,6 +511,11 @@ function pedidoAjustar(pedido, telas, versao) {
     'Telas da versão atual:',
     ...telas.map((t) => `- ${comoDado(t, 120).join(' ')}`),
     '',
+    ...(/contrast|n[aã]o (d[aá] para|consigo) ler|dif[ií]cil de ler|apagad|sumid/i.test(String(pedido)) ? [
+      '',
+      'CONTRASTE: o cliente quer LER melhor. Contraste é a diferença entre a cor do texto (ou ícone) e a cor do fundo logo atrás dele, no ponto marcado. Para AUMENTAR: em fundo escuro use texto claro (ex.: branco); em fundo claro use texto escuro; ou troque o fundo. Confira a razão entre as duas cores: no mínimo 4,5:1 (3:1 para texto grande). NUNCA deixe texto e fundo com cores parecidas: isso tira o contraste, é o contrário do pedido.',
+    ] : []),
+    '',
     'Pedido do cliente:',
     ...blocoDoCliente(pedido, '(vazio)'),
   ].join('\n')

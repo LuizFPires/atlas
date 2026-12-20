@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Modo de edição do protótipo reorganizado (Luiz, 20/12/2026 14h16: "está confuso demais essa tela"). -->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Atlas · modo de edição reorganizado</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d0f12;color:#edefea;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:28px}
+h2{font:600 12px ui-monospace,monospace;letter-spacing:.16em;color:#8d958c;margin:30px 0 12px}
+.nota{max-width:1100px;color:#b4bbb2;margin:0 0 8px}
+.tela{width:1280px;height:760px;background:#14161a;border-radius:18px;border:1px solid #262a30;display:flex;overflow:hidden;position:relative}
+.palco{flex:1;display:flex;align-items:center;justify-content:center;gap:28px;position:relative}
+.cel{width:260px;height:540px;border-radius:40px;border:8px solid #22252a;background:#f6f1ea;box-shadow:0 0 0 3px #c6f135}
+.cel.peq{width:160px;height:330px;border-radius:28px;border-width:6px;box-shadow:none;opacity:.45}
+.seta{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:23px;background:rgba(30,33,37,.75);border:1px solid rgba(255,255,255,.18);display:grid;place-items:center;color:#edefea;font-size:20px}
+.topo{position:absolute;left:0;right:0;top:0;height:64px;display:flex;align-items:center;gap:14px;padding:0 20px;border-bottom:1px solid #22252a;font-size:14px;color:#b4bbb2}
+.topo b{color:#edefea}
+.modos{margin-left:auto;display:flex;background:#1e2125;border-radius:12px;padding:4px}.modos span{padding:7px 14px;border-radius:9px}.modos .on{background:#c6f135;color:#141619;font-weight:700}
+.lado{width:380px;border-left:1px solid #22252a;margin-top:64px;padding:18px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.rot{font:600 11px ui-monospace,monospace;letter-spacing:.14em;color:#8d958c}
+.ferr{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.ferr span{border:1px solid #2c3036;border-radius:10px;padding:8px 0;text-align:center;font-size:12.5px;color:#b4bbb2}.ferr .on{border-color:#c6f135;color:#c6f135;background:#1c2210}
+.dica{font-size:13.5px;color:#b4bbb2;margin:0}
+.previa{border:1px solid #c6f135;background:#1c2210;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.previa .lin{display:flex;justify-content:space-between;font-size:14px}
+.bts{display:flex;gap:8px}.bt{flex:1;text-align:center;border-radius:10px;padding:9px;font-weight:700;font-size:14px}.bt.ok{background:#c6f135;color:#141619}.bt.sec{border:1px solid #3a3f46;color:#edefea}
+.abas{display:flex;gap:6px}.abas span{font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid #2c3036;color:#b4bbb2}.abas .on{background:#262a30;color:#edefea}
+.ped{border:1px solid #2c3036;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.ped .l1{display:flex;gap:8px;align-items:center;font-size:14px}.ped .l1 span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{font:700 10.5px ui-monospace,monospace;letter-spacing:.08em;padding:3px 7px;border-radius:6px;white-space:nowrap}
+.c-faz{background:#2a3313;color:#c6f135}.c-per{background:#3a2a10;color:#e9c46a}.c-ok{background:#16301f;color:#62d68c}
+.ped.per{border-color:#e9c46a}
+.ped textarea{width:100%;background:#14161a;border:1px solid #3a3f46;border-radius:10px;color:#edefea;padding:8px;font:14px system-ui;resize:none;height:54px}
+.ped .resp{display:flex;gap:8px;align-items:center}.mic{width:36px;height:36px;border-radius:18px;background:#c6f135;color:#141619;display:grid;place-items:center;flex:none}
+.barra{height:4px;border-radius:4px;background:#262a30}.barra i{display:block;height:100%;width:70%;background:#c6f135;border-radius:4px}
+.link{color:#c6f135;text-decoration:underline;font-size:13.5px;margin-top:auto}
+.antes .lado{overflow:auto}
+.marca{position:absolute;border:2px dashed #ff6b6b;border-radius:12px}
+.leg{font-size:12.5px;color:#ff9b9b}
+</style></head><body>
+<p class="nota">Modo de edição reorganizado. Uma coluna só, sem rolagem dentro de rolagem. Em cima, a ferramenta. No meio, o que você está mudando agora nesta tela. Embaixo, os pedidos <b>desta tela</b>, um por linha. O histórico vai para um link. Os pedidos mostram só as suas palavras, nunca o texto que o Atlas manda ao Claude.</p>
+
+<h2>PROPOSTA</h2>
+<div class="tela">
+  <div class="topo"><b>Tela 2 de 20 · Aceite dos termos</b><span>Celular · 15 &nbsp; Computador · 5</span><div class="modos"><span>Navegar</span><span class="on">Editar</span><span>Aprovar</span></div></div>
+  <div class="palco" style="margin-top:64px"><div class="seta" style="left:16px">‹</div><div class="cel peq"></div><div class="cel"></div><div class="cel peq"></div><div class="seta" style="right:16px">›</div></div>
+  <div class="lado">
+    <span class="rot">EDITAR · TELA 2</span>
+    <div class="ferr"><span class="on">Texto</span><span>Cor</span><span>Ordem</span><span>Regra</span><span>Falar</span></div>
+    <p class="dica">Toque no texto da tela e escreva. Muda na hora, sem gastar a assinatura.</p>
+    <div class="previa"><span class="rot" style="color:#c6f135">MUDANDO AGORA · PRÉVIA</span>
+      <div class="lin"><span>Texto: "Entrar" → "Acessar"</span><span>✕</span></div>
+      <div class="bts"><span class="bt ok">✓ Guardar</span><span class="bt sec">Desfazer</span></div></div>
+    <div class="abas"><span class="on">Pedidos desta tela · 2</span><span>Todas as telas · 3</span></div>
+    <div class="ped per"><div class="l1"><span>achei essa cor fora do padrão</span><b class="chip c-per">O ATLAS PERGUNTOU</b></div>
+      <span style="font-size:13.5px;color:#b4bbb2">Qual cor está fora do padrão: a do cartão S&amp;P 500?</span>
+      <div class="resp"><textarea aria-label="Sua resposta ao Atlas"></textarea><span class="mic">🎙</span></div>
+      <div class="bts"><span class="bt ok">Responder</span></div></div>
+    <div class="ped"><div class="l1"><span>mais contraste nos textos pretos</span><b class="chip c-faz">FAZENDO</b></div><div class="barra"><i></i></div></div>
+    <a class="link">Ver o histórico de mudanças (2) →</a>
+  </div>
+</div>
+
+<h2>COMO ESTÁ HOJE</h2>
+<div class="tela antes">
+  <div class="topo"><b>Tela 2 de 20 · Aceite dos termos</b><div class="modos"><span>Navegar</span><span class="on">Editar</span><span>Aprovar</span></div></div>
+  <div class="palco" style="margin-top:64px"><div class="cel peq"></div><div class="cel"></div><div class="cel peq"></div></div>
+  <div class="lado">
+    <span class="rot">MODO EDIÇÃO · TELA 2</span>
+    <div class="ferr"><span class="on">Texto</span><span>Cor</span><span>Ordem</span><span>Regra</span><span>Falar</span></div>
+    <p class="dica">Toque no texto da tela e escreva…</p>
+    <div style="position:relative;border:1px solid #2c3036;border-radius:12px;height:200px;padding:10px;font-size:13px;color:#b4bbb2">SEUS PEDIDOS · 3 (rolagem própria, todas as telas misturadas)<div class="marca" style="inset:-4px"></div></div>
+    <div style="position:relative;border:1px solid #2c3036;border-radius:12px;height:170px;padding:10px;font-size:13px;color:#b4bbb2">MUDANÇAS JÁ FEITAS · 2 (outra rolagem; mostra o texto interno "Pedido do cliente no protótipo. Faça: crie o que falta… ponto x=65, y=659")<div class="marca" style="inset:-4px"></div></div>
+    <span class="leg">Três rolagens uma dentro da outra · pedidos de todas as telas misturados · texto interno do Atlas aparecendo · a pergunta do Atlas sem campo para responder</span>
+  </div>
+</div>
+</body></html>

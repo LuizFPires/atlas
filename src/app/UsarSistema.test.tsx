@@ -403,14 +403,14 @@ describe('modos Navegar, Editar e Aprovar', () => {
     expect(telaVista().indexOf('>Rafa<')).toBeLessThan(telaVista().indexOf('>Zé<'))
     const lista = screen.getByRole('list', { name: 'Mudanças desta tela' })
     expect(lista).toHaveTextContent('Subiu "Rafa"')
-    await user.click(screen.getByRole('button', { name: 'OK, pode fazer' }))
+    await user.click(screen.getByRole('button', { name: /Guardar/ }))
     expect(onSalvarPrevia).toHaveBeenCalledTimes(1)
     const [tela, html] = onSalvarPrevia.mock.calls[0] as unknown as [string, string]
     expect(tela).toBe(telas[0].id)
     expect(html.indexOf('>Rafa<')).toBeLessThan(html.indexOf('>Zé<'))
     expect(screen.queryByRole('list', { name: 'Mudanças desta tela' })).toBeNull()
   })
-  test('Editar na hora · Texto: muda enquanto escreve; "Desfazer tudo" volta a tela como estava', async () => {
+  test('Editar na hora · Texto: muda enquanto escreve; "Desfazer" volta a tela como estava', async () => {
     const { user, onTrocarTexto, onMandar } = await abrirModos({ onSalvarPrevia: vi.fn(async () => ({})) })
     await user.click(screen.getByRole('button', { name: 'Editar' }))
     tocarNoTexto('Marcar horário')
@@ -421,7 +421,7 @@ describe('modos Navegar, Editar e Aprovar', () => {
     expect(onTrocarTexto).not.toHaveBeenCalled()
     expect(onMandar).not.toHaveBeenCalled()
     expect(screen.getByRole('list', { name: 'Mudanças desta tela' })).toHaveTextContent('Agendar')
-    await user.click(screen.getByRole('button', { name: 'Desfazer tudo' }))
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }))
     expect(telaVista()).not.toContain('Agendar')
   })
   // Luiz, 19/12/2026 06h50: "quando o usuário sair da tela ou clicar em concluir, ele executa a mudança". Sem pergunta.
@@ -445,10 +445,22 @@ describe('modos Navegar, Editar e Aprovar', () => {
   test('Editar: o card guarda a lista de tudo o que já foi mudado', async () => {
     const { user } = await abrirModos({ historico: [{ texto: 'Texto: "Agenda" → "Minha agenda"', em: '2026-12-19T09:10:00Z' }, { texto: 'Troque a cor do botão', em: '2026-12-19T09:20:00Z' }] })
     await user.click(screen.getByRole('button', { name: 'Editar' }))
+    // Luiz, 20/12/2026 (modo de edição reorganizado, aprovado às 14h25): o histórico fica atrás de um link.
+    expect(screen.queryByRole('list', { name: 'Mudanças já feitas' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Ver o histórico de mudanças (2)' }))
     const lista = screen.getByRole('list', { name: 'Mudanças já feitas' })
     expect(within(lista).getAllByRole('listitem')).toHaveLength(2)
     expect(lista).toHaveTextContent('Troque a cor do botão')
     expect(lista.textContent!.indexOf('Troque a cor')).toBeLessThan(lista.textContent!.indexOf('Minha agenda')) // a mais nova em cima
+  })
+  test('Editar: o histórico mostra só as palavras do cliente, nunca o texto que o Atlas manda ao Claude', async () => {
+    const { user } = await abrirModos({ historico: [{ texto: 'Pedido do cliente no protótipo. Faça: crie o que falta ou ajuste o que já existe, ligando as telas entre si.\nTela 2 (Aceite), ponto x=65, y=659: acho que precisa de mais contraste aqui', em: '2026-12-20T14:12:00Z' }] })
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(screen.getByRole('button', { name: 'Ver o histórico de mudanças (1)' }))
+    const lista = screen.getByRole('list', { name: 'Mudanças já feitas' })
+    expect(lista).toHaveTextContent('acho que precisa de mais contraste aqui')
+    expect(lista).not.toHaveTextContent('Pedido do cliente')
+    expect(lista).not.toHaveTextContent('x=65')
   })
   // Luiz, 19/12/2026 06h50: o pincel. Escolhe a cor, toca no pedaço e ele fica pintado na prévia.
   test('Editar · Cor: o pincel pinta o pedaço tocado na prévia', async () => {
@@ -576,6 +588,43 @@ describe('fila de pedidos guardada', () => {
     expect(lista).toHaveTextContent('Qual e-mail: o de cima ou o de baixo?')
     expect(lista).toHaveTextContent(/devolveu a tela igual/)
     expect(lista).not.toHaveTextContent('PRONTO')
+  })
+  // Luiz, 20/12/2026 14h13: "tem que ter a opção do usuário responder". A pergunta do Atlas ganha um campo de resposta (com
+  // microfone); responder manda o pedido de novo para a mesma tela, com a pergunta e a resposta juntas.
+  test('pedido em que o Atlas perguntou: a pessoa responde ali e o pedido volta para a fila com a resposta', async () => {
+    const telas = await telasDe()
+    const lista0: import('./ponte-prototipo').FilaDePedidos = { estimadoMs: 60_000, pedidos: [
+      { id: 'a', tela: telas[0].id, texto: 'achei essa cor fora do padrão', estado: 'erro', erro: 'pedido-vago', resposta: 'Qual cor está fora do padrão?', criadoEm: 1 },
+    ] }
+    const pedir = vi.fn(async () => lista0)
+    const user = userEvent.setup()
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onMandar={async () => {}} fila={{ pedir, ler: async () => lista0 }} /></TemaProvider>)
+    const lista = await screen.findByRole('region', { name: 'Seus pedidos' })
+    const campo = within(lista).getByRole('textbox', { name: 'Sua resposta ao Atlas' })
+    expect(campo).toHaveValue('')
+    expect(campo).not.toHaveAttribute('placeholder')
+    expect(within(lista).getByRole('button', { name: /microfone|Falar/i })).toBeInTheDocument()
+    expect(within(lista).getByRole('button', { name: 'Responder' })).toBeDisabled()
+    await user.type(campo, 'o verde do S&P 500')
+    await user.click(within(lista).getByRole('button', { name: 'Responder' }))
+    expect(pedir).toHaveBeenCalledWith(telas[0].id, 'achei essa cor fora do padrão (respondi: o verde do S&P 500)', expect.stringMatching(/achei essa cor fora do padrão[\s\S]*O Atlas perguntou: Qual cor está fora do padrão\?[\s\S]*Resposta do cliente: o verde do S&P 500/))
+  })
+  test('Editar: os pedidos desta tela primeiro; "Todas as telas" mostra os outros', async () => {
+    const telas = await telasDe()
+    const lista0: import('./ponte-prototipo').FilaDePedidos = { estimadoMs: 60_000, pedidos: [
+      { id: 'a', tela: telas[0].id, texto: 'pedido da primeira', estado: 'pronto', criadoEm: 1 },
+      { id: 'b', tela: telas[1].id, texto: 'pedido da segunda', estado: 'fila', criadoEm: 2 },
+    ] }
+    const user = userEvent.setup()
+    render(<TemaProvider><UsarSistema obraNome="Colore" telas={telas} inicial={telas[0].id} onFechar={() => {}} onMandar={async () => {}} fila={{ pedir: async () => lista0, ler: async () => lista0 }} /></TemaProvider>)
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    const abas = screen.getByRole('tablist', { name: 'Quais pedidos' })
+    expect(within(abas).getByRole('tab', { name: 'Pedidos desta tela · 1' })).toHaveAttribute('aria-selected', 'true')
+    const lista = screen.getByRole('region', { name: 'Seus pedidos' })
+    expect(lista).toHaveTextContent('pedido da primeira')
+    expect(lista).not.toHaveTextContent('pedido da segunda')
+    await user.click(within(abas).getByRole('tab', { name: 'Todas as telas · 2' }))
+    expect(screen.getByRole('region', { name: 'Seus pedidos' })).toHaveTextContent('pedido da segunda')
   })
   test('no Editar, mandar uma cor e depois uma ordem não trava: os dois entram na fila', async () => {
     const telas = await telasDe()
