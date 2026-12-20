@@ -19,6 +19,7 @@ import { dicasDaTela } from './dicas-do-atlas'
 import { conferirTelas, pedidoDaConferencia } from './conferencia-telas'
 import type { PonteArquivos } from './ponte-arquivos'
 import type { EstiloProposto } from './ponte-estilo'
+import { textoAprovar } from './texto-aprovar'
 import { aparelhoDaTela, MAX_DOC_CELULAR, montarNavegavel, montarSrcDoc, SANDBOX_NAVEGAVEL, SANDBOX_PREVIEW, type Aparelho, type ComentarioEquipe, type EstadoProto, type FilaDePedidos, type ItemConferencia, type PontePrototipo, type ProgressoProto, type TelaDesenhada, type VersaoDaTela } from './ponte-prototipo'
 import type { ObraDoEstilo } from './Estilo'
 import './prototipo.css'
@@ -686,8 +687,12 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
         </div>
       )}
       {versao && !gaveta && (() => {
-        const faltam = faltamAprovar
-        return <Botao className="at-proto__aprovadas" onClick={() => void seguirParaContas()}>{(() => { const seguir = teste ? 'ver o sistema funcionando' : 'abrir as contas'; return faltam === 0 ? `Telas aprovadas: ${seguir} →` : faltam === 1 ? `Aprovar a 1 tela que falta e ${seguir} →` : `Aprovar as ${faltam} telas que faltam e ${seguir} →` })()}</Botao>
+        const ok = new Set(aprovacao?.aprovadas ?? [])
+        const falta = aprovacao ? versao.telas.filter((t) => !ok.has(t.id)) : []
+        const faltamPc = falta.filter((t) => aparelhoDaTela(t) === 'computador').length
+        // A contagem do servidor manda; a divisão por aparelho só aparece quando bate com ela.
+        const [cel, pc] = falta.length === faltamAprovar ? [falta.length - faltamPc, faltamPc] : [faltamAprovar, 0]
+        return <Botao className="at-proto__aprovadas" onClick={() => void seguirParaContas()}>{textoAprovar(cel, pc, teste ? 'ver o sistema funcionando' : 'abrir as contas')}</Botao>
       })()}
 
       {erro && <p className="at-nova__erro" role="alert">{erro}</p>}

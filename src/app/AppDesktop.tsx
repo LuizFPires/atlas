@@ -254,13 +254,17 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     if (k >= 0) setAlcancada((a) => (ORDEM_ETAPAS.indexOf(a) >= k ? a : ORDEM_ETAPAS[k]))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ORDEM_ETAPAS é fixa
   }, [fluxo])
+  // Obra sendo aberta enquanto o Atlas confere as telas dela: mostra "Abrindo..." em vez da tela de obra nova.
+  const [abrindoObra, setAbrindoObra] = useState<string | null>(null)
   // Luiz (18/12/2026 09h25): um clique a menos. A tela de obra nova é a própria ideia (falar e escrever), sem a tela de antes.
   useEffect(() => {
     if (ativo !== 'obras' || fluxo !== 'lista') return
+    // Abrindo uma obra que está conferindo as telas (adotarImportado): não é obra nova (Luiz, 20/12/2026 15h14).
+    if (abrindoObra) return
     /* eslint-disable react-hooks/set-state-in-effect -- obra nova: começa do zero na etapa da ideia */
     setModoIdeia('roteiro'); setRelatoDaObra(null); setAlcancada('ideia'); setObraAtual(null); setFluxo('ideia')
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [ativo, fluxo])
+  }, [ativo, fluxo, abrindoObra])
   const decidiuInicio = useRef(false)
   const fluxoAgora = useRef('lista')
   useEffect(() => { fluxoAgora.current = fluxo })
@@ -596,7 +600,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     setEstiloEscolhido(null)
     if (o.etapa === 'obra') { setFluxo('lista'); setAtivo('obra'); return }
     // Protótipo trazido de outra IA que ainda não virou versão (obra recebida antes desta correção): adota antes de abrir as telas.
-    if (o.etapa === 'telas' && pontePrototipo.adotarImportado) { void pontePrototipo.adotarImportado(o.pasta).catch(() => {}).finally(() => setFluxo('telas')); return }
+    if (o.etapa === 'telas' && pontePrototipo.adotarImportado) { setAbrindoObra(o.nome); void pontePrototipo.adotarImportado(o.pasta).catch(() => {}).finally(() => { setAbrindoObra(null); setFluxo('telas') }); return }
     setFluxo(o.etapa)
   }
   const painelDeAjuda = painelAjuda ? <Ajuda key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} propor={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (texto) => { setObraAtual({ nome: painelAjuda.contexto.obra ?? obraAtual?.nome ?? '', pasta: painelAjuda.contexto.pasta! }); setMelhoriaInicial(texto); setPropostaJa(true); setAtivo('posobra') } : undefined} onDeuCerto={painelAjuda.contexto.pasta ? () => voltarAObraDepoisDeResolver(pontePainel, painelAjuda.contexto.pasta!) : undefined} onFechar={() => { setPainelAjuda(null); setFotoCelular(null) }} /> : null
@@ -661,6 +665,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     conteudo = <EtapaFeita key={c.etapa} etapa={c.etapa} obra={obraAtual} consulta={ponteConsulta} volta={c.volta} onVoltar={() => { setConferindo(null); setFluxo(c.volta) }} onMudar={() => { setConferindo(null); void abrirParaFazer(c.etapa) }} />
   }
   else if (ativo === 'obras' && fluxo === 'estilo' && obraAtual) conteudo = <Estilo obra={obraAtual} arquivos={ponteArquivos} estilo={ponteEstilo} onAvancar={ORDEM_ETAPAS.indexOf(alcancada) > 1 ? () => setFluxo('batismo') : undefined} onVoltar={() => setFluxo(relatoDaObra !== null ? 'ideia' : 'lista')} onConcluir={(r) => { setEstiloEscolhido(r.estilo); void pontePrototipo.pintar?.(obraAtual.pasta, obraAtual.nome, r.estilo).catch(() => {}); setFluxo('batismo') }} />
+  else if (ativo === 'obras' && abrindoObra) conteudo = <SemObra rotulo="ABRINDO A OBRA" titulo={`Abrindo ${abrindoObra}...`} texto="O Atlas está conferindo as telas desta obra. Leva um instante." />
   else if (ativo === 'obras' && fluxo === 'telas' && obraAtual && contasNoDesenho === obraAtual.pasta) conteudo = <div className="at-cnd-trilha"><FaixaDesenho pasta={obraAtual.pasta} progresso={pontePrototipo.progresso ? (p) => pontePrototipo.progresso!(p) : undefined} onVoltar={voltarAsTelas} />{situacaoContas === undefined && ponteLigar ? <ConferindoContas /> : <Contas porQue={motivoDasContas(situacaoContas)} contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} rotuloFim="Tudo ligado · Voltar às telas →" onVoltar={voltarAsTelas} onContinuar={voltarAsTelas} onPedirAjuda={pedirAjudaPasso} />}</div>
   else if (ativo === 'obras' && fluxo === 'telas' && obraAtual) conteudo = <Prototipo key={pedidoDoPlano} obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setFluxo('batismo')} onConcluir={() => { setPedidoDoPlano(''); setFluxo('contas') }} pedidoInicial={pedidoDoPlano} teste={naTelaDoTeste} contasNoDesenho={ponteLigar && !naTelaDoTeste ? { situacao: () => ponteLigar.situacao(), onLigar: () => setContasNoDesenho(obraAtual.pasta) } : undefined} />
   else if (ativo === 'obras' && fluxo === 'batismo' && obraAtual) conteudo = <Batismo obra={obraAtual} batismo={ponteBatismo} nomes={ponteNomes} arquivos={ponteArquivos} onVoltar={() => setFluxo('estilo')} onConcluir={() => setFluxo('telas')} />
