@@ -33,3 +33,7 @@
 .at-abobra__nome { font: 700 26px var(--font-text); letter-spacing: -0.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
 .at-pn__topo:has(.at-abobra__abas) .at-pn__titulo, .at-proto__cab:has(.at-abobra__abas) .at-proto__tit { max-width: calc(50% - 230px); min-width: 0; }
 .at-proto__cab:has(.at-abobra__abas) .at-proto__rotulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+
+/* Luiz, 20/12/2026: "um botão atrás do outro ainda". Sem espaço no centro, as abas entram na fila, logo antes da barra. */
+.at-abobra .at-abobra__abas--fila, .at-pn__topo > .at-abobra__abas--fila, .at-proto__cab > .at-abobra__abas--fila { position: static; transform: none; margin-left: auto; }
+.at-abobra__abas--fila ~ .at-bo { margin-left: 12px; }
