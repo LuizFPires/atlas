@@ -1612,3 +1612,13 @@ test('completar que falha deixa a lista para tentar de novo', async () => {
   await assert.rejects(p.completarDoPlano('obra'), /cota/)
   assert.equal(p.comOPlano('obra').length, 1)
 })
+
+test('pedido de contraste (Luiz, 20/12/2026: pediu mais contraste e o Atlas pôs texto preto em fundo preto): o pedido explica o que é contraste', () => {
+  const { pedidoAjustar } = require('./prototipo.cjs')
+  const p = pedidoAjustar('acho que precisa de mais contraste aqui', ['a (A, celular)'], 1)
+  assert.match(p, /CONTRASTE/)
+  assert.match(p, /fundo escuro.*texto claro|texto claro.*fundo escuro/i)
+  assert.match(p, /4,5/)
+  const q = pedidoAjustar('mude o título', ['a (A, celular)'], 1)
+  assert.doesNotMatch(q, /CONTRASTE:/, 'só quando o pedido fala de contraste ou de não dar para ler')
+})

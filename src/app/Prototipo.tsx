@@ -392,7 +392,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
 
   // Pedidos em paralelo (Luiz, 17/12/2026): manda o próximo sem esperar o anterior; cada um mostra se está fazendo ou pronto.
   const seq = useRef(0)
-  const mandar = async ({ completo, mostrar, tela, campo }: { completo: string; mostrar: string; tela: string | null; campo?: string }) => {
+  const mandar = async ({ completo, mostrar, tela, campo, sozinho = false }: { completo: string; mostrar: string; tela: string | null; campo?: string; sozinho?: boolean }) => {
     setErro('')
     const id = ++seq.current
     setMsgs((m) => [...m, { quem: 'VOCÊ', txt: mostrar, id, estado: 'fazendo' }])
@@ -404,7 +404,9 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
       // Respostas podem chegar fora de ordem: fica sempre a versão mais nova.
       setEstado((e) => (r.estado.versoes.length >= e.versoes.length ? r.estado : e))
       marcar('pronto')
-      setMsgs((m) => [...m, r.pergunta ? { quem: 'CLAUDE', txt: r.pergunta.texto, opcoes: r.pergunta.opcoes, origem: { texto: completo, tela } } : { quem: 'CLAUDE', txt: r.resposta }])
+      // Luiz, 20/12/2026: o recado da conferência que o Atlas fez sozinho diz que foi sozinho e que não há nada a fazer.
+      const txt = sozinho ? `Conferi as telas sozinho e mandei arrumar o que achei. ${r.resposta} Você não precisa fazer nada: as telas mudam aqui sozinhas.` : r.resposta
+      setMsgs((m) => [...m, r.pergunta ? { quem: 'CLAUDE', txt: r.pergunta.texto, opcoes: r.pergunta.opcoes, origem: { texto: completo, tela } } : { quem: 'CLAUDE', txt }])
       if (r.rapido) setPronta({ resposta: (r.rapido.telas ?? 0) > 1 ? `${r.resposta} Valeu para ${r.rapido.telas} telas.` : r.resposta, antes })
       return r
     } catch (x) { marcar('erro'); setErro(recadoDoErroProto(x)); if (campo) setPedido((p) => p || campo); return null }
@@ -445,7 +447,7 @@ export function Prototipo({ obra, estilo, prototipo, arquivos, onVoltar, onConcl
     if (pontos.length && !autoFeito.current.has(n)) {
       lembrarAuto(n)
       setArrumando(true)
-      void mandar({ completo: pedidoDaConferencia(pontos), mostrar: `Arrumar ${pontos.length === 1 ? '1 ponto' : `${pontos.length} pontos`} que conferi (sozinho)`, tela: null }).then((r) => {
+      void mandar({ completo: pedidoDaConferencia(pontos), mostrar: `Arrumar ${pontos.length === 1 ? '1 ponto' : `${pontos.length} pontos`} que conferi (sozinho)`, tela: null, sozinho: true }).then((r) => {
         if (r) lembrarAuto(r.estado.atual)
         setArrumando(false)
       })
