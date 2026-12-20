@@ -558,7 +558,6 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
         <div>
           <span className="at-ideia__rotulo">NOVA OBRA · PRIMEIRO PASSO</span>
           <h1>{nome ? `O que você quer construir, ${nome}?` : 'Conte a sua ideia para o Atlas'}</h1>
-          <span className="at-ideia__sub">{nome ? 'Aplicativo, sistema ou site: o Atlas faz os três. Pode contar o tempo que quiser, na ordem que quiser: nada é construído antes de você aprovar.' : 'Aplicativo, sistema ou site: o Atlas faz os três.'}</span>
         </div>
         <div className="at-ideia__topo-acoes">
           {onPlanilha && <Botao variante="secundario" onClick={onPlanilha}>Tenho uma planilha →</Botao>}
@@ -570,6 +569,8 @@ export function Ideia({ ideia, onConcluir, relatoInicial, esperaMs = 2500, onPla
           )}
         </div>
       </header>
+      {/* Luiz, 20/12/2026: a frase numa linha só, por baixo do título e dos caminhos, para tudo caber sem rolar. */}
+      <p className="at-ideia__sub at-ideia__sub--linha">{nome ? 'Aplicativo, sistema ou site: o Atlas faz os três. Pode contar o tempo que quiser, na ordem que quiser: nada é construído antes de você aprovar.' : 'Aplicativo, sistema ou site: o Atlas faz os três.'}</p>
       {/* Luiz (17/12/2026, teste da ZOE CLINIC: a pessoa travou para falar): falar e escrever lado a lado, com o mesmo peso. */}
       <div className="at-ideia__grade at-ideia__grade--dois">
         <section className="at-ideia__cartao at-ideia__falar" aria-label="Conte falando">
