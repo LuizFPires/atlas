@@ -38,6 +38,12 @@ const GUIAS_SITE = {
   'asaas-conta': 'https://www.asaas.com/login',
   'stripe-chaves-teste': 'https://dashboard.stripe.com/test/apikeys',
   'stripe-chaves': 'https://dashboard.stripe.com/apikeys',
+  // Ajuda do Atlas (Luiz, 21/12/2026): a "página certa" abre aqui dentro, com os passos ao lado, em vez do navegador comum.
+  'github-apps': 'https://github.com/settings/installations',
+  'github-inicio': 'https://github.com',
+  'vercel-novo': 'https://vercel.com/new',
+  'vercel-painel': 'https://vercel.com/dashboard',
+  'supabase-painel': 'https://supabase.com/dashboard',
 }
 const DOMINIOS = ['github.com', 'supabase.com', 'vercel.com', 'stripe.com', 'registro.br', 'asaas.com', 'resend.com', 'fly.io']
 

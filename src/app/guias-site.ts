@@ -5,7 +5,7 @@
 import type { IdGuiaSite } from './ponte-navegador'
 import type { DestinoSite } from './ponte-publicar'
 
-export type IdGuia = 'registro' | 'apple' | 'google' | 'stripe' | 'asaas' | 'expo' | 'asc' | 'grupo' | 'duns' | 'google-primeiro' | 'google-producao' | 'chave-stripe-teste' | 'chave-stripe-real' | 'chave-asaas-teste' | 'chave-asaas-real'
+export type IdGuia = 'ajuda' | 'registro' | 'apple' | 'google' | 'stripe' | 'asaas' | 'expo' | 'asc' | 'grupo' | 'duns' | 'google-primeiro' | 'google-producao' | 'chave-stripe-teste' | 'chave-stripe-real' | 'chave-asaas-teste' | 'chave-asaas-real'
 
 export interface PassoGuia {
   texto: string
