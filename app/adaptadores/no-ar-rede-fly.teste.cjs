@@ -69,3 +69,20 @@ test('pedirApiFly: se o Fly.io recusar do primeiro jeito, tenta o outro jeito an
   // recusada dos dois jeitos: aí sim é 401, e a chave não aparece no erro
   await assert.rejects(pedirApiFly('GET', '/v1/apps?org_slug=personal', painel, { enviar: async () => ({ status: 401, corpo: '' }) }), (e) => e.message === 'fly-401' && !e.message.includes('fm2_'))
 })
+
+// Revisão das contas (Luiz, 21/12/2026 14h24): o "Já coloquei o cartão" era só um clique; agora o Atlas pergunta ao Fly.io.
+test('cartaoFly: pergunta só "a organização pessoal tem cartão?" ao api.fly.io e devolve sim/não; resposta estranha = não sei (null)', async () => {
+  const { cartaoFly } = require('./no-ar-rede.cjs')
+  const pedidos = []
+  const sim = async (o) => { pedidos.push(o); return { status: 200, corpo: '{"data":{"organization":{"isCreditCardSaved":true}}}' } }
+  assert.equal(await cartaoFly(CHAVE, { enviar: sim }), true)
+  assert.equal(pedidos[0].host, 'api.fly.io')
+  assert.equal(pedidos[0].metodo, 'POST')
+  assert.equal(pedidos[0].caminho, '/graphql')
+  assert.deepEqual(pedidos[0].corpo, { query: 'query { organization(slug: "personal") { isCreditCardSaved } }' })
+  assert.equal(pedidos[0].cabecalhos.Authorization, `Bearer ${CHAVE}`)
+  assert.equal(await cartaoFly(CHAVE, { enviar: async () => ({ status: 200, corpo: '{"data":{"organization":{"isCreditCardSaved":false}}}' }) }), false)
+  assert.equal(await cartaoFly(CHAVE, { enviar: async () => ({ status: 200, corpo: '{"errors":[{"message":"x"}]}' }) }), null)
+  assert.equal(await cartaoFly(CHAVE, { enviar: async () => ({ status: 500, corpo: '' }) }), null)
+  assert.equal(await cartaoFly(CHAVE, { enviar: async () => { throw new Error('ETIMEDOUT') } }), null)
+})

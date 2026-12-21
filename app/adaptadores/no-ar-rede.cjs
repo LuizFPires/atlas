@@ -12,6 +12,9 @@ const HOST_API = 'api.supabase.com'
 // Fly.io (29/11/2026): só para conferir a chave que a pessoa colou (lista os apps da organização pessoal).
 const HOST_FLY = 'api.machines.dev'
 const HOST_VERCEL = 'api.vercel.com'
+// Fly.io (21/12/2026): só a pergunta "a organização pessoal tem cartão?" (API GraphQL do próprio Fly.io, a que a ferramenta deles usa).
+const HOST_FLY_GRAPHQL = 'api.fly.io'
+const PERGUNTA_CARTAO = 'query { organization(slug: "personal") { isCreditCardSaved } }'
 const SITE = /^https:\/\/([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)\.vercel\.app\/?$/
 
 function pedir({ host, metodo, caminho, corpo = null, form = null, cabecalhos = {}, timeoutMs = 20_000, maxCorpo = 1_000_000, lookup = criarLookupSeguro(), cliente = https }) {
@@ -89,6 +92,18 @@ async function pedirApiVercel(metodo, caminho, token, { enviar = pedir } = {}) {
   const r = await enviar({ host: HOST_VERCEL, metodo, caminho, cabecalhos: { Accept: 'application/json', Authorization: `Bearer ${token}` } })
   if (r.status < 200 || r.status >= 300) throw new Error(`vercel-${r.status}`)
   try { return JSON.parse(r.corpo || 'null') } catch { throw new Error('vercel-resposta') }
+}
+
+/** true/false = o Fly.io disse se há cartão; null = não deu para saber (nunca vira aviso falso). A chave só no cabeçalho. */
+async function cartaoFly(token, { enviar = pedir } = {}) {
+  if (typeof token !== 'string' || !token) return null
+  try {
+    const r = await enviar({ host: HOST_FLY_GRAPHQL, metodo: 'POST', caminho: '/graphql', corpo: { query: PERGUNTA_CARTAO },
+      cabecalhos: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${chaveFlyInteira(token)}` } })
+    if (r.status < 200 || r.status >= 300) return null
+    const v = JSON.parse(r.corpo || 'null')?.data?.organization?.isCreditCardSaved
+    return typeof v === 'boolean' ? v : null
+  } catch { return null }
 }
 
 async function pedirApiFly(metodo, caminho, token, { enviar = pedir } = {}) {
@@ -195,4 +210,4 @@ async function restDaObra(ref, chave, portador, metodo, tabela, filtro, corpo, {
   return { status: r.status, linhas }
 }
 
-module.exports = { pedirApiVercel, HOST_VERCEL, entrarSupabase, restDaObra, lerDeForaSupabase, chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
+module.exports = { cartaoFly, pedirApiVercel, HOST_VERCEL, entrarSupabase, restDaObra, lerDeForaSupabase, chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }

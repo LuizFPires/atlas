@@ -58,6 +58,16 @@ function criarPagamentoObra({ raiz, cofre, apiSupabase, apiPagamento, emailDoDon
         return { ok: false, motivo: /^pagamento-40[13]$/.test(m) ? 'recusada' : 'sem-internet' }
       }
       await cofre.guardar(CHAVE_PAGAMENTO, k.chave)
+      // 21/12/2026 (revisão das contas): chave de verdade numa conta que o gateway ainda não liberou = cobrança que falha para
+      // o cliente do sistema. Confere e avisa; se não der para conferir, liga sem aviso (nunca um aviso falso).
+      if (!k.teste) {
+        let pendente = false
+        try {
+          if (k.gateway === 'stripe') { const a = await apiPagamento('stripe', false, 'GET', '/v1/account', k.chave, null); pendente = !!a && a.charges_enabled === false }
+          else { const a = await apiPagamento('asaas', false, 'GET', '/v3/myAccount/status', k.chave, null); pendente = !!a && typeof a.general === 'string' && a.general !== 'APPROVED' }
+        } catch { pendente = false }
+        if (pendente) return { ok: true, gateway: k.gateway, teste: false, ativacao: 'pendente' }
+      }
       return { ok: true, gateway: k.gateway, teste: k.teste }
     },
     async situacao() { const k = await lerChave(); return k ? { ligado: true, gateway: k.gateway, teste: k.teste } : { ligado: false, gateway: null, teste: false } },

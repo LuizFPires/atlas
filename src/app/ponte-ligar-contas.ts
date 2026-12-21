@@ -13,7 +13,8 @@ export type PaginaFly = 'cartao' | 'chave'
 /** Pagamento da obra na conta do cliente (30/11/2026): Stripe ou Asaas. */
 export type Gateway = 'asaas' | 'stripe'
 export interface SituacaoPagamento { ligado: boolean; gateway: Gateway | null; teste: boolean }
-export type ResultadoChavePagamento = { ok: true; gateway: Gateway; teste: boolean } | { ok: false; motivo: 'formato' | 'recusada' | 'sem-internet' }
+/** ativacao 'pendente' (21/12/2026): chave de verdade, mas o gateway ainda não liberou cobranças nessa conta. */
+export type ResultadoChavePagamento = { ok: true; gateway: Gateway; teste: boolean; ativacao?: 'pendente' } | { ok: false; motivo: 'formato' | 'recusada' | 'sem-internet' }
 /** O gateway e o modo pela chave (igual ao processo principal, pagamento-obra.cjs); null = não é chave secreta deles. */
 export function chavePagamentoDe(bruta: string): { gateway: Gateway; teste: boolean } | null {
   const c = bruta.trim()
@@ -26,9 +27,16 @@ export function chavePagamentoDe(bruta: string): { gateway: Gateway; teste: bool
 }
 /** Supabase (21/12/2026): ligar já cria a organização que falta; organizacaoCriada = criou agora; semOrganizacao = o Supabase
  *  não deixou criar e a pessoa faz esse passo no site. */
-export type ResultadoChave = { ok: true; organizacaoCriada?: boolean; semOrganizacao?: boolean } | { ok: false; motivo: 'formato' | 'recusada' | 'sem-internet' }
+export type ResultadoChave = { ok: true; organizacaoCriada?: boolean; semOrganizacao?: boolean; /** Fly.io: a chave está certa, mas a conta ainda não tem cartão (21/12/2026). */ semCartao?: boolean } | { ok: false; motivo: 'formato' | 'recusada' | 'sem-internet' }
 
 /** O passo a passo quando a conta do Supabase está sem organização e o Atlas não conseguiu criar uma. */
+/** O que falta quando a conta do gateway ainda não foi aprovada para cobrar de verdade. */
+export function passoAtivacaoPagamento(g: Gateway): string {
+  return g === 'asaas'
+    ? 'A chave está certa e ficou ligada, mas o Asaas ainda não aprovou a sua conta. Enquanto isso, as cobranças do seu sistema não funcionam. No site do Asaas, abra Minha conta, termine os dados da empresa, a conta bancária e os documentos que estiverem pendentes e espere a aprovação (o Asaas avisa por e-mail).'
+    : 'A chave está certa e ficou ligada, mas o Stripe ainda não liberou cobranças na sua conta. Enquanto isso, as cobranças do seu sistema não funcionam. No site do Stripe, toque em Activate payments (Ativar pagamentos) e preencha os dados da empresa e da conta bancária.'
+}
+
 export const PASSO_ORGANIZACAO_SUPABASE = 'Falta 1 passo no Supabase: a sua conta ainda não tem uma organização, e o Supabase não me deixou criar. No site do Supabase, toque em New organization, escreva o nome da sua empresa, escolha o plano Free e toque em Create organization. Depois volte aqui e toque em Pronto de novo, com a mesma chave.'
 
 export interface PonteLigarContas {

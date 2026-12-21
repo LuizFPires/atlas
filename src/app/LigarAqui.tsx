@@ -6,7 +6,7 @@ import { palavras } from './plataforma'
 import { paginaDoCodigo, paginaSupabase } from './ligar-passo'
 import { EntrarSupabase, PassoSupabase, PlanoB, ValidadeCodigo } from './LigarContas'
 import type { Retangulo } from './ponte-navegador'
-import { PASSO_ORGANIZACAO_SUPABASE, chaveFlyValida, chaveVercelValida, chavePagamentoDe, type ContaLigavel, type Gateway, type PonteLigarContas } from './ponte-ligar-contas'
+import { PASSO_ORGANIZACAO_SUPABASE, passoAtivacaoPagamento, chaveFlyValida, chaveVercelValida, chavePagamentoDe, type ContaLigavel, type Gateway, type PonteLigarContas } from './ponte-ligar-contas'
 import './ligar-contas.css'
 
 /**
@@ -33,6 +33,8 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
   const [desde, setDesde] = useState<number | null>(null)
   const [chave, setChave] = useState('')
   const [aviso, setAviso] = useState('')
+  // Chave ligada, conta do gateway ainda sem aprovação: diz o que falta e só segue quando a pessoa leu (21/12/2026).
+  const [faltaAtivar, setFaltaAtivar] = useState('')
   const [testando, setTestando] = useState(false)
   const [colarChave, setColarChave] = useState(false)
   // Fly.io: primeiro o cartão (o site pede), depois a chave.
@@ -108,7 +110,11 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     setTestando(true)
     try {
       const r = await ponte.chaveFly!(t)
-      if (r.ok) { setChave(''); onLigado(null) }
+      if (r.ok && r.semCartao) {
+        // A chave fica no campo: depois do cartão é só tocar em Pronto de novo.
+        setEtapaFly('cartao'); void ponte.abrirFly?.('cartao', onde()).catch(() => {})
+        setAviso('A chave está certa, mas o Fly.io ainda não mostra um cartão na sua conta, e sem ele o robô do sistema não sobe. Coloque o cartão no site ao lado, toque em Já coloquei o cartão e depois em Pronto de novo (a chave continua no campo).')
+      } else if (r.ok) { setChave(''); onLigado(null) }
       else setAviso(r.motivo === 'sem-internet'
         ? 'Não consegui falar com o Fly.io agora para conferir a chave (a chave pode estar certa). Confira a internet e toque em Pronto de novo.'
         : r.motivo === 'formato' ? 'Essa não parece a chave do Fly.io. Copie de novo pelo botão de copiar do site.'
@@ -125,7 +131,8 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     setTestando(true)
     try {
       const r = await ponte.chavePagamento!(t)
-      if (r.ok) { setChave(''); onLigado(null) }
+      if (r.ok && r.ativacao === 'pendente') { setChave(''); setFaltaAtivar(passoAtivacaoPagamento(r.gateway)) }
+      else if (r.ok) { setChave(''); onLigado(null) }
       else setAviso(r.motivo === 'sem-internet' ? `Não consegui falar com o ${nomeG} agora para conferir a chave (a chave pode estar certa). Confira a internet e toque em Pronto de novo.` : r.motivo === 'formato' ? `Essa não parece a chave do ${nomeG}. Copie de novo no site.` : `O ${nomeG} não aceitou esta chave. Gere uma nova no site e cole de novo.`)
     } catch (e) { setAviso(textoDaTrava(e, 'Não consegui conferir a chave.')) } finally { setTestando(false) }
   }
@@ -221,6 +228,10 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
         </>
       ) : <span className="at-ligar__espera" role="status"><Esperando rotulo="Preparando o código" agora="Pedindo o código à conta" costume={[2, 15]} /></span>}
       {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
+      {faltaAtivar && <>
+        <p className="at-ativ__erro" role="alert">{faltaAtivar}</p>
+        <Botao onClick={() => { setFaltaAtivar(''); onLigado(null) }}>Entendi, continuar →</Botao>
+      </>}
     </section>
   )
 }

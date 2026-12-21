@@ -124,3 +124,15 @@ test('guardarChaveFly: colou só o pedaço fm2_… ou com quebra de linha no mei
   assert.deepEqual(await contas.guardarChaveFly(`FlyV1  fm2_${'a'.repeat(40)},\n fm2_${'b'.repeat(40)}`), { ok: true })
   assert.equal(guardadas[1], `FlyV1 fm2_${'a'.repeat(40)},fm2_${'b'.repeat(40)}`)
 })
+
+// Revisão das contas (Luiz, 21/12/2026 14h24): chave certa mas sem cartão no Fly.io = o robô não sobe no "colocar no ar".
+test('Fly.io: chave certa sem cartão cadastrado fica guardada e avisa que falta o cartão; sem resposta sobre o cartão, liga normal', async () => {
+  const { criarContasCli } = require('./contas-cli.cjs')
+  const { criarCofreMemoria } = require('../cofre.cjs')
+  const os = require('node:os'); const fs = require('node:fs'); const path = require('node:path')
+  const montar = (cartao) => criarContasCli({ dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'fly-')), cofre: criarCofreMemoria(), apiFly: async () => ({ apps: [] }), cartaoFly: async () => cartao, plataforma: 'linux', env: {} })
+  const chave = 'FlyV1 fm2_' + 'a'.repeat(60)
+  assert.deepEqual(await montar(false).guardarChaveFly(chave), { ok: true, semCartao: true })
+  assert.deepEqual(await montar(true).guardarChaveFly(chave), { ok: true })
+  assert.deepEqual(await montar(null).guardarChaveFly(chave), { ok: true })
+})
