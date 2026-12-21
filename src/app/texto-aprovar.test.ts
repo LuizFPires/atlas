@@ -1,12 +1,11 @@
 import { textoAprovar } from './texto-aprovar'
 
-// Luiz (20/12/2026 15h19): a aba Celular termina na tela 20 e o botão dizia "23 telas"; o botão explica de onde vêm as 23.
-test('com telas faltando nos dois aparelhos, o botão diz quantas de cada', () => {
-  expect(textoAprovar(18, 5, 'abrir as contas')).toBe('Aprovar as 23 telas que faltam (18 do celular e 5 do computador) e abrir as contas →')
-  expect(textoAprovar(1, 1, 'abrir as contas')).toBe('Aprovar as 2 telas que faltam (1 do celular e 1 do computador) e abrir as contas →')
+// Luiz (21/12/2026 06h10): o botão com a conta inteira ficou grosseiro; fica só "Aprovar as telas".
+test('faltando telas, o botão diz só "Aprovar as telas"', () => {
+  expect(textoAprovar(25, 19)).toBe('Aprovar as telas →')
+  expect(textoAprovar(1, 0)).toBe('Aprovar as telas →')
+  expect(textoAprovar(0, 4)).toBe('Aprovar as telas →')
 })
-test('num aparelho só, fica como antes', () => {
+test('tudo aprovado, segue para o próximo passo', () => {
   expect(textoAprovar(0, 0, 'abrir as contas')).toBe('Telas aprovadas: abrir as contas →')
-  expect(textoAprovar(1, 0, 'abrir as contas')).toBe('Aprovar a 1 tela que falta e abrir as contas →')
-  expect(textoAprovar(0, 4, 'ver o sistema funcionando')).toBe('Aprovar as 4 telas que faltam e ver o sistema funcionando →')
 })
