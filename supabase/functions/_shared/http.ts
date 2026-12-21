@@ -394,6 +394,8 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         }
         case '/portal/celular/pedido': {
           const r = await pedirPeloCelular(ctx.portal, ctx.celular, jwt, b as Record<string, unknown>)
+          // A mesma ideia de novo: devolve a obra que já espera, sem disparar nada outra vez.
+          if ('repetida' in r && r.repetida) return json({ id: r.id, obra_id: r.obra_id, repetida: true })
           // M96: computador desligado e a nuvem ligada nesta obra: a obra anda na nuvem do GitHub do dono.
           const lic = r.licenca_id
           const ligado = async () => { const s = await ctx.celular!.ultimoSinal(lic); return !!s && ctx.deps.agora().getTime() - s.visto_em.getTime() <= LIGADO_MS }

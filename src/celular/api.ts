@@ -33,7 +33,7 @@ export interface Projeto {
   telas_token: string | null
   atualizado_em: string
 }
-export interface PedidoResumo { id: string; tipo: TipoPedido; obra_id: string; estado: 'pendente' | 'entregue' | 'feito' | 'erro'; mensagem: string; criado_em: string; /** Mudança esperando o notebook (10/12/2026). */ texto?: string }
+export interface PedidoResumo { id: string; tipo: TipoPedido; obra_id: string; estado: 'pendente' | 'entregue' | 'feito' | 'erro'; mensagem: string; criado_em: string; /** Mudança (10/12/2026) ou ideia nova (21/12/2026) esperando o notebook. */ texto?: string }
 /** M96: quem está com a obra agora (computador do dono, nuvem do GitHub dele ou ninguém). */
 export interface LugarDaObra {
   com: 'computador' | 'nuvem' | null; desde: string | null
@@ -326,7 +326,7 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
       if (olhando) assistindo.push(olhando)
       await andar()
       return { computador: { ligado, visto_em: new Date().toISOString(), ocupado: ligado && [...projetos.values()].some((p) => p.fase === 'desenhando') ? 'Desenhando as telas' : null }, projetos: [...projetos.values()].map((p) => structuredClone(p)),
-        pedidos: pedidos.map((p, i) => ({ id: String(i + 1).padStart(32, '0'), tipo: p.tipo, obra_id: p.obra_id, estado: falhas.has(p.tipo) ? 'erro' as const : resultados.get(i)?.estado ?? 'pendente' as const, mensagem: falhas.get(p.tipo) ?? resultados.get(i)?.mensagem ?? '', criado_em: new Date().toISOString(), ...(p.tipo === 'mudanca' && typeof (p.dados as { texto?: unknown }).texto === 'string' && !ligado ? { texto: (p.dados as { texto: string }).texto } : {}) })),
+        pedidos: pedidos.map((p, i) => ({ id: String(i + 1).padStart(32, '0'), tipo: p.tipo, obra_id: p.obra_id, estado: falhas.has(p.tipo) ? 'erro' as const : resultados.get(i)?.estado ?? 'pendente' as const, mensagem: falhas.get(p.tipo) ?? resultados.get(i)?.mensagem ?? '', criado_em: new Date().toISOString(), ...(p.tipo === 'mudanca' && typeof (p.dados as { texto?: unknown }).texto === 'string' && !ligado ? { texto: (p.dados as { texto: string }).texto } : {}), ...(p.tipo === 'obra_nova' && !ligado && typeof (p.dados as { relato?: unknown }).relato === 'string' ? { texto: (p.dados as { relato: string }).relato.slice(0, 300) } : {}) })),
         momentos: Object.fromEntries(momentos), notebook: opcoes.notebook ?? null, ...(opcoes.nuvem ? { nuvem: structuredClone(opcoes.nuvem) } : {}), ...(opcoes.atividades ? { atividades: structuredClone(opcoes.atividades) } : {}), ...(opcoes.prototipos ? { prototipos: Object.fromEntries(Object.entries(opcoes.prototipos).map(([id, p]) => [id, p.token])) } : {}),
         testes: Object.fromEntries((await Promise.all([...testar].map(async ([id, f]) => [id, await montarResumoTeste(f, id)] as const))).filter((x): x is [string, ResumoTesteCelular] => !!x[1])) }
     },

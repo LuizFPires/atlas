@@ -330,7 +330,13 @@ export function limparJson(x: unknown, fundo = 0): unknown {
 }
 
 // Luiz (10/12/2026, 07h45): pedido de mudança que espera o notebook mostra o texto no celular (é do próprio dono).
-const textoEsperando = (p: Pedido) => (p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && typeof (p.dados as Record<string, unknown>)?.texto === 'string' ? { texto: String((p.dados as Record<string, unknown>).texto).slice(0, 300) } : {})
+const textoEsperando = (p: Pedido) => {
+  const d = (p.dados ?? {}) as Record<string, unknown>
+  if (p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && typeof d.texto === 'string') return { texto: String(d.texto).slice(0, 300) }
+  // 21/12/2026: a ideia esperando o notebook volta com o texto (é do próprio dono), para o celular perguntar "é a mesma ideia?".
+  if (p.tipo === 'obra_nova' && p.estado === 'pendente' && typeof d.relato === 'string') return { texto: String(d.relato).slice(0, 300) }
+  return {}
+}
 const pedidoParaFora = (p: Pedido) => ({ id: p.id, tipo: p.tipo, obra_id: p.obra_id, estado: p.estado, mensagem: p.mensagem, criado_em: p.criado_em.toISOString(), ...textoEsperando(p) })
 const projetoParaFora = (p: ProjetoCelular) => ({ ...p, atualizado_em: p.atualizado_em.toISOString() })
 
@@ -379,6 +385,9 @@ export async function guardarAtividade(d: Deps, canal: CanalCelular, lic: string
   return { ok: true, assistindo: !!ate && ate.getTime() > d.agora().getTime() }
 }
 
+/** A ideia sem acento, pontuação, maiúsculas e espaços a mais: "a mesma ideia" para não criar obra repetida. */
+const normalizarIdeia = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
 export async function pedirPeloCelular(d: DepsPortal, canal: CanalCelular | undefined, jwt: string, b: Record<string, unknown>) {
   if (!canal) throw indisponivel()
   const lic = await licencaDoCelular(d, jwt)
@@ -387,10 +396,11 @@ export async function pedirPeloCelular(d: DepsPortal, canal: CanalCelular | unde
   const dados = (b.dados && typeof b.dados === 'object' && !Array.isArray(b.dados) ? b.dados : {}) as Record<string, unknown>
   let obra_id: string
   if (tipo === 'obra_nova') {
-    // João (14/12/2026): três ideias faladas seguidas, com o notebook desligado, viraram três obras. Uma ideia nova por vez
-    // enquanto o notebook não pega a anterior; o celular mostra a que está esperando.
-    const esperando = (await canal.pedidosRecentes(lic.id, 30)).find((p) => p.tipo === 'obra_nova' && p.estado === 'pendente')
-    if (esperando) throw Object.assign(new ErroRegra('ideia_esperando', 'Você já tem uma ideia nova esperando o notebook ligar. Ela está em Minhas obras; quando o notebook pegar essa, você pode mandar outra.', 409), { obra_id: esperando.obra_id })
+    // João (14/12/2026): a mesma ideia falada de novo com o notebook desligado virou outra obra. Luiz (21/12/2026 17h59): várias
+    // ideias DIFERENTES podem esperar na fila; a mesma ideia repetida devolve a obra que já está esperando, sem criar outra.
+    const igual = normalizarIdeia(String(dados.relato ?? ''))
+    const esperando = igual ? (await canal.pedidosRecentes(lic.id, 30)).find((p) => p.tipo === 'obra_nova' && p.estado === 'pendente' && normalizarIdeia(String((p.dados as { relato?: unknown }).relato ?? '')) === igual) : undefined
+    if (esperando) return { id: esperando.id, obra_id: esperando.obra_id, licenca_id: lic.id, repetida: true }
     obra_id = `c${hex(8)}`
   }
   else if (typeof b.obra_id === 'string' && OBRA_RE.test(b.obra_id)) obra_id = b.obra_id
