@@ -837,7 +837,7 @@ test('aprovação: faltando telas, o botão de seguir aprova as que faltam e seg
   const aprovar = vi.fn(async () => ({ aprovadas: ['a', 'b'], total: 2 }))
   const p: PontePrototipo = { ...base, aprovacao: async () => ({ aprovadas: ['a'], total: 2 }), aprovar }
   const { user, onConcluir } = await montar(p)
-  const botao = await screen.findByRole('button', { name: 'Aprovar a 1 tela que falta e abrir as contas →' })
+  const botao = await screen.findByRole('button', { name: 'Aprovar as telas →' })
   await user.click(botao)
   expect(aprovar).toHaveBeenCalledWith('agenda-da-barbearia-do-ze', 'todas')
   expect(onConcluir).toHaveBeenCalled()
