@@ -41,6 +41,17 @@ test('passos curtos, tradução do inglês, "Abrir a página certa" (lista fecha
   expect(screen.getByRole('button', { name: 'Abrir a página certa' })).toBeDisabled()
 })
 
+// Luiz (21/12/2026 16h00): com o navegador do Atlas, a página certa abre DENTRO do Atlas, com os passos ao lado (painel de vidro).
+test('"Abrir a página certa" com o navegador do Atlas abre o passo a passo com o site ao lado, não o navegador comum', async () => {
+  const ajuda = criarAjudaFixture()
+  const guias: unknown[] = []
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={ctx} nome="Zé" onFechar={() => {}} abrirGuia={(g) => guias.push(g)} /></TemaProvider>)
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'Apareceu esse vermelho{enter}')
+  await userEvent.click(await screen.findByRole('button', { name: 'Abrir a página certa' }))
+  expect(ajuda.abertas).toEqual([])
+  expect(guias).toEqual([expect.objectContaining({ site: 'github-apps', onde: 'site' })])
+})
+
 // Luiz, 11/12/2026 06h15: "Fiz, deu certo" já volta a obra a trabalhar.
 test('"Fiz, deu certo" com obra: o Atlas religa a obra e conta na conversa', async () => {
   const ajuda = criarAjudaFixture()

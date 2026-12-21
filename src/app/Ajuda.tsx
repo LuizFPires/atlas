@@ -6,6 +6,8 @@ import { montarCaso, type MotivoCaso, type PonteCasosAdmin } from './ponte-ajuda
 import { AINDA_NAO_DEU, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
 import './ajuda.css'
 import { Trabalhando } from '../ui/Trabalhando'
+import { guiaDaAjuda } from './guia-da-ajuda'
+import type { Guia } from './guias-site'
 
 const RECADO_IMAGEM = 'Não consegui usar essa imagem. Mande um print em PNG, JPG ou WebP de até 20 MB, ou conte com palavras.'
 
@@ -27,6 +29,10 @@ interface Props {
   propor?: (texto: string) => void
   /** Luiz (11/12/2026): "Fiz, deu certo" com a obra parada já volta a obra a trabalhar. Devolve o recado (ou null: nada a religar). */
   onDeuCerto?: () => Promise<string | null>
+  /** Luiz (21/12/2026 16h00): com o navegador do Atlas, a "página certa" abre dentro do Atlas, com os passos ao lado. */
+  abrirGuia?: (g: Guia) => void
+  /** Escondida enquanto o passo a passo da página certa está aberto (a conversa continua viva para a volta). */
+  escondida?: boolean
 }
 
 /** Pedidos prontos (Luiz, 09/12/2026, opção A): mostram o que o Claude sabe fazer, e um toque já manda. */
@@ -55,7 +61,7 @@ function QuadroPrint({ print }: { print: PrintAjuda }) {
  * F17: a Ajuda do Atlas (prototipo/F17Ajuda), painel lateral de 520 px. Todo o suporte é o próprio Atlas.
  * A conversa vai pela porta `PonteAjuda` (o Claude por baixo); o que o cliente falou, escreveu ou mostrou é DADO.
  */
-export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto }: Props) {
+export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto, abrirGuia, escondida = false }: Props) {
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
@@ -165,8 +171,10 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     }
   }
 
-  const abrirPagina = async (id: unknown) => {
+  const abrirPagina = async (id: unknown, r?: RespostaAjuda) => {
     if (!ehPaginaId(id)) return
+    const g = abrirGuia && r ? guiaDaAjuda(r) : null
+    if (g && abrirGuia) { abrirGuia(g); return }
     try { await ajuda.abrirPagina(id) } catch (e) { setAviso(textoDaTrava(e, 'Não consegui abrir a página.')) }
   }
   const deuCerto = async () => {
@@ -227,8 +235,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
       </div>
     )}
     {/* D1: a Ajuda em foco. O resto do Atlas embaça e escurece; tocar nele fecha a Ajuda. */}
-    <div className="at-ajuda-p__fundo" aria-hidden="true" onClick={fechar} />
-    <aside className="at-ajuda-p" aria-label="Claude" onPaste={colar} onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault() }} onDrop={soltar}>
+    <div className="at-ajuda-p__fundo" aria-hidden="true" hidden={escondida} onClick={fechar} />
+    <aside className="at-ajuda-p" hidden={escondida} aria-label="Claude" onPaste={colar} onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault() }} onDrop={soltar}>
       <header className="at-ajuda-p__topo">
         <span className="at-ajuda-p__logo"><Icone nome="brilho" tamanho={22} /></span>
         <div className="at-ajuda-p__tit">
@@ -280,7 +288,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
             {m.resposta?.depois && <span className="at-ajuda-p__depois">{m.resposta.depois}</span>}
             {m.resposta?.passos && (
               <div className="at-ajuda-p__acoes">
-                {m.resposta.pagina && <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => void abrirPagina(m.resposta?.pagina)}>Abrir a página certa</button>}
+                {m.resposta.pagina && <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => void abrirPagina(m.resposta?.pagina, m.resposta)}>Abrir a página certa</button>}
                 <button type="button" className="at-ajuda-p__sec" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => { void deuCerto() }}><Icone nome="check" tamanho={14} /> Fiz, deu certo</button>
                 <button type="button" className="at-ajuda-p__sec" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => void enviar(AINDA_NAO_DEU)}>Ainda não deu</button>
               </div>

@@ -1,4 +1,9 @@
 {
+  "{0} quer dizer \"{1}\"": "{0} means \"{1}\"",
+  "a Ajuda do Atlas": "Atlas Help",
+  "PASSO A PASSO DA AJUDA": "HELP STEP BY STEP",
+  "O site abre aqui ao lado.": "The site opens here beside this.",
+  "Pronto, fiz": "Done, I did it",
   "A chave está certa e ficou ligada, mas o Asaas ainda não aprovou a sua conta. Enquanto isso, as cobranças do seu sistema não funcionam. No site do Asaas, abra Minha conta, termine os dados da empresa, a conta bancária e os documentos que estiverem pendentes e espere a aprovação (o Asaas avisa por e-mail).": "The key is right and connected, but Asaas hasn't approved your account yet. Until then, your system's charges won't work. On the Asaas site, open My account, finish the company details, bank account and any pending documents, and wait for approval (Asaas lets you know by email).",
   "A chave está certa e ficou ligada, mas o Stripe ainda não liberou cobranças na sua conta. Enquanto isso, as cobranças do seu sistema não funcionam. No site do Stripe, toque em Activate payments (Ativar pagamentos) e preencha os dados da empresa e da conta bancária.": "The key is right and connected, but Stripe hasn't enabled charges on your account yet. Until then, your system's charges won't work. On the Stripe site, tap Activate payments and fill in the company and bank account details.",
   "A chave está certa, mas o Fly.io ainda não mostra um cartão na sua conta, e sem ele o robô do sistema não sobe. Coloque o cartão no site ao lado, toque em Já coloquei o cartão e depois em Pronto de novo (a chave continua no campo).": "The key is right, but Fly.io doesn't show a card on your account yet, and without it the system's robot can't go live. Add the card on the site beside this, tap I've added the card and then Done again (the key stays in the field).",

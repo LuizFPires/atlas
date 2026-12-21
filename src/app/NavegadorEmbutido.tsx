@@ -4,7 +4,7 @@ import type { IdConta } from './contas-passos'
 import type { IdGuiaSite, PonteNavegador, Retangulo } from './ponte-navegador'
 import './navegador.css'
 
-const SOBREPOSICAO = '[aria-modal="true"], .at-ajuda-p'
+const SOBREPOSICAO = '[aria-modal="true"]:not([hidden]), .at-ajuda-p:not([hidden])'
 const ret = (el: HTMLElement): Retangulo => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height } }
 const semProtocolo = (u: string) => u.replace(/^https:\/\//, '').replace(/\/$/, '')
 
