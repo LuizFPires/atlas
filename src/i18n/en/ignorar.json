@@ -1,4 +1,7 @@
 [
+  "Change subscription plan",
+  "Upgrade",
+  "A conta grátis do Supabase aceita 2 bancos ativos por organização. O plano pago (Pro) é por organização e o Supabase cobra no cartão do cliente. O banco do sistema nasce na primeira organização da conta (normalmente a chamada Atlas, criada pelo próprio Atlas).",
   "[aria-modal=\"true\"]:not([hidden]), .at-ajuda-p:not([hidden])",
   "{0} O Atlas perguntou: {1} Resposta do cliente: {2}",
   "Welcome",

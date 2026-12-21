@@ -34,7 +34,7 @@ test('explicação nunca vem vazia e sempre diz o que fazer', () => {
 })
 
 test('textoDaTrava junta o que falhou, o porquê, o que fazer e o código', () => {
-  expect(textoDaTrava(new Error('supabase-limite-gratis'), 'Não consegui criar o banco.')).toBe('Não consegui criar o banco. A sua conta grátis do Supabase já tem 2 bancos ativos, que é o limite do plano grátis. No site do Supabase, pause ou apague um projeto que você não usa (ou mude para o plano pago) e toque em Tentar de novo. (código: supabase-limite-gratis)')
+  expect(textoDaTrava(new Error('supabase-limite-gratis'), 'Não consegui criar o banco.')).toBe('Não consegui criar o banco. A sua conta grátis do Supabase já tem 2 bancos ativos, e o limite do plano grátis é 2. Para este sistema ter o banco dele, mude a sua conta do Supabase para o plano pago. Toque em Mudar o plano do Supabase: o Atlas mostra o passo a passo, com o site aqui dentro. Depois toque em Tentar de novo. (código: supabase-limite-gratis)')
   expect(textoDaTrava(new Error('codigo-novo'))).toMatch(/ainda não sabe explicar.*Chamar o Claude.*\(código: codigo-novo\)/)
 })
 

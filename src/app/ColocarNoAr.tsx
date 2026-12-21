@@ -31,6 +31,8 @@ interface Props {
   onAjuda?: (contexto: { onde: string; erro?: string }) => void
   /** O erro é de uma conta desligada: abre "As contas" para religar. */
   onLigarContas?: () => void
+  /** Luiz (21/12/2026 17h48): no limite grátis do Supabase (2 bancos), o passo a passo para mudar o plano, com o site dentro do Atlas. */
+  onGuiaSupabasePlano?: () => void
   /** Conta nova que esta obra precisa (Fly.io, 29/11/2026): abre a trilha das contas só com ela. */
   onLigarConta?: (conta: 'fly' | 'asaas' | 'stripe') => void
   /** De quanto em quanto tempo a tela pergunta como está. */
@@ -79,7 +81,7 @@ const POR_QUE_COMPUTADOR: Record<string, string> = {
   'nuvem-recusou': 'a nuvem do seu GitHub não respondeu agora',
 }
 
-export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, onDominio, onLojas, onAjuda, onLigarContas, onLigarConta, intervaloMs = 2000, dominio, abrirRegistro, onGuiaRegistro, dominioAberto = false, lojas, onGuiaLojas, lojasAberto = false, abrirSiteLojas, onVender, onPronto }: Props) {
+export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, onDominio, onLojas, onAjuda, onLigarContas, onGuiaSupabasePlano, onLigarConta, intervaloMs = 2000, dominio, abrirRegistro, onGuiaRegistro, dominioAberto = false, lojas, onGuiaLojas, lojasAberto = false, abrirSiteLojas, onVender, onPronto }: Props) {
   const [vendoDominio, setVendoDominio] = useState(dominioAberto)
   const [vendoLojas, setVendoLojas] = useState(lojasAberto)
   const [enderecoDominio, setEnderecoDominio] = useState<string | null>(null)
@@ -280,7 +282,8 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                 {bancoCheio && (
                   <div className="at-noar__antes" role="alert">
                     <span>A sua conta do Supabase já tem {antes?.bancosAtivos} bancos ativos. Na conta grátis o limite é 2, e o Supabase vai recusar o banco novo deste sistema.</span>
-                    <span>Antes de colocar no ar: entre em supabase.com/dashboard, pause ou apague um projeto que você não usa (ou mude para o plano pago) e volte aqui.</span>
+                    <span>Para este sistema ter o banco dele, mude a sua conta do Supabase para o plano pago. O Atlas mostra o passo a passo, com o site aqui dentro.</span>
+                    {onGuiaSupabasePlano && <button type="button" className="at-noar__sec" onClick={onGuiaSupabasePlano}>Mudar o plano do Supabase (passo a passo) →</button>}
                   </div>
                 )}
                 {antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && antes.supabasePago && (
@@ -372,6 +375,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                 </details>
               )}
               <Passos estado={estado} relogio={relogio} comRobo={comRobo} />
+              {estado.erro.motivo === 'supabase-limite-gratis' && onGuiaSupabasePlano && <button type="button" className="at-noar__prim" onClick={onGuiaSupabasePlano}>Mudar o plano do Supabase (passo a passo) →</button>}
               {explicarErro(estado.erro.motivo).conta && onLigarContas && <button type="button" className="at-noar__sec" onClick={onLigarContas}>Religar a conta</button>}
               {(estado.erro.motivo === 'pagamento-desligado' || estado.erro.motivo === 'pagamento-recusada') && botoesPagamento}
               {estado.erro.motivo === 'fly-desligado' && onLigarConta && <button type="button" className="at-noar__prim" onClick={() => onLigarConta('fly')}>Criar e ligar o Fly.io →</button>}

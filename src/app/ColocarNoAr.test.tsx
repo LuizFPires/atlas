@@ -189,7 +189,15 @@ test('antes de colocar no ar: a conta do Supabase já tem 2 bancos ativos → av
   const aviso = await screen.findByRole('alert')
   expect(aviso).toHaveTextContent(/já tem 2 bancos ativos/)
   expect(aviso).toHaveTextContent(/conta grátis.*limite é 2/)
-  expect(aviso).toHaveTextContent(/pause ou apague um projeto/)
+  expect(aviso).toHaveTextContent(/mude a sua conta do Supabase para o plano pago/)
+})
+
+// Luiz (21/12/2026 17h48): no limite grátis, o Atlas avisa que é preciso mudar de plano e mostra o passo a passo.
+test('limite grátis do Supabase: o botão abre o passo a passo para mudar o plano', async () => {
+  const guia = vi.fn()
+  montar({ ...criarNoArFixture(), conferirAntes: async () => ({ precisaBanco: true, bancoNovo: true, contaLigada: true, bancosAtivos: 2 }) }, { onGuiaSupabasePlano: guia })
+  await userEvent.click(await screen.findByRole('button', { name: /Mudar o plano do Supabase/ }))
+  expect(guia).toHaveBeenCalled()
 })
 
 // Luiz, 08/12/2026: 20 bancos numa organização paga do Supabase e o Atlas dizia "limite grátis = 2".
@@ -221,8 +229,8 @@ test('conta do Supabase não ligada: a linha "Contas" não mostra ✓ (não diz 
 test('erro num passo: o que houve no título e o que fazer logo abaixo', async () => {
   const erro: EstadoNoAr = { fase: 'erro', nome: 'ponto', passos: [{ id: 'vistoria', estado: 'feito' }, { id: 'banco', estado: 'erro' }, { id: 'publicar', estado: 'falta' }, { id: 'github', estado: 'falta' }, { id: 'teste', estado: 'falta' }, { id: 'celular', estado: 'falta' }], achados: [], endereco: null, erro: { passo: 'banco', motivo: 'supabase-limite-gratis' }, avisos: [] }
   montar({ ...criarNoArFixture(), estado: async () => erro })
-  expect(await screen.findByText('A sua conta grátis do Supabase já tem 2 bancos ativos, que é o limite do plano grátis.')).toBeInTheDocument()
-  expect(screen.getByText(/pause ou apague um projeto que você não usa/)).toBeInTheDocument()
+  expect(await screen.findByText('A sua conta grátis do Supabase já tem 2 bancos ativos, e o limite do plano grátis é 2.')).toBeInTheDocument()
+  expect(screen.getByText(/mude a sua conta do Supabase para o plano pago/)).toBeInTheDocument()
 })
 
 test('erro que é defeito da obra (tabelas do banco): botão "Corrigir e continuar" manda para a linha, e o erro técnico fica à mão', async () => {
