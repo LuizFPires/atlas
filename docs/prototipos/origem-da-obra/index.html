@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Origem da obra no cartão do Canteiro</title>
+<meta name="claude:search" content="Protótipo de tela do Atlas mostrando cartões de obra no Canteiro com uma marca discreta de origem, 'Veio do celular'. Três jeitos de posicionar a marca em abas para comparar. Tema escuro com destaque verde-limão, parecido com um painel de projetos.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5/index.css">
+<style>
+  :root { --bg:#141619; --card:#1e2125; --card-b:#2c3036; --card2:#22262b; --text:#edefea; --mute:#b4bbb2; --fraco:#8e968c; --lime:#c6f135; --on-lime:#141619; --ambar:#f2b84b;
+    --font-text:'Geist Variable','Geist',system-ui,sans-serif; --font-mono:'Geist Mono Variable','Geist Mono',ui-monospace,monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font-text); }
+  .topo { padding:28px 40px 8px; max-width:1240px; margin:0 auto; }
+  .rot { font:600 11px var(--font-mono); letter-spacing:.12em; color:var(--fraco); text-transform:uppercase; }
+  h1 { margin:6px 0 4px; font-size:26px; }
+  .sub { margin:0; color:var(--mute); font-size:15px; line-height:1.5; max-width:860px; }
+  .abas { display:flex; gap:8px; margin:20px 0 0; flex-wrap:wrap; }
+  .abas button { min-height:38px; padding:0 16px; border-radius:999px; border:1px solid var(--card-b); background:transparent; color:var(--mute); font:600 14px var(--font-text); cursor:pointer; }
+  .abas button[aria-selected="true"] { background:#1c2210; border-color:var(--lime); color:var(--text); }
+  .abas b { color:var(--lime); font-weight:600; }
+  main { max-width:1240px; margin:0 auto; padding:18px 40px 40px; }
+  .explica { display:flex; gap:24px; align-items:flex-start; margin:0 0 16px; padding:14px 16px; border:1px solid var(--card-b); border-radius:14px; background:#181b1e; }
+  .explica p { margin:0; color:var(--mute); font-size:14px; line-height:1.5; }
+  .explica b { color:var(--text); }
+  .canteiro-tit { display:flex; align-items:center; gap:12px; margin:6px 0 14px; }
+  .canteiro-tit h2 { margin:0; font-size:22px; }
+  .grade { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px; }
+  @media (max-width: 1100px) { .grade { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+
+  /* Cartão do Canteiro: igual ao Atlas (canteiro.css). */
+  .cartao { position:relative; border-radius:18px; overflow:hidden; background:var(--card); border:1px solid var(--card-b); display:flex; flex-direction:column; }
+  .cartao--falta { border-color:var(--ambar); }
+  .cena { position:relative; height:150px; background:var(--card2); overflow:hidden; display:grid; place-items:center; }
+  .cena--obra { background: linear-gradient(180deg,#3a5a7a 0%,#6e8aa3 55%,#4b5a3a 56%,#3c4630 100%); }
+  .selo { position:absolute; left:12px; top:12px; display:inline-flex; align-items:center; gap:7px; min-height:28px; padding:0 11px; border-radius:999px; background:rgba(16,18,20,.84); color:#edefea; font:600 11px var(--font-mono); letter-spacing:.08em; }
+  .ponto { width:7px; height:7px; border-radius:50%; background:var(--lime); }
+  .cartao--falta .selo { color:var(--ambar); } .cartao--falta .ponto { background:var(--ambar); }
+  .icones { position:absolute; right:10px; top:10px; display:flex; gap:6px; }
+  .icones span { width:36px; height:36px; border-radius:10px; background:rgba(16,18,20,.84); display:grid; place-items:center; color:#edefea; }
+  .corpo { display:flex; flex-direction:column; gap:10px; padding:16px 18px 18px; flex:1; }
+  .nome-linha { display:flex; align-items:baseline; gap:10px; }
+  .nome { font-size:18px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pct { margin-left:auto; font:600 14px var(--font-mono); color:var(--lime); }
+  .barra { height:6px; border-radius:3px; background:var(--card2); overflow:hidden; } .barra i { display:block; height:100%; background:var(--lime); border-radius:3px; }
+  .cartao--falta .barra i { background:var(--ambar); }
+  .linha { font-size:14px; line-height:1.45; color:var(--mute); }
+  .acao { margin-top:auto; font:600 14px var(--font-text); color:var(--lime); display:inline-flex; gap:6px; align-items:center; }
+  .cartao--falta .acao { color:var(--ambar); }
+  svg.ic { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* A ORIGEM — três jeitos, todos discretos (cinza fraco, sem cor de alerta, sem botão). */
+  .origem { display:inline-flex; align-items:center; gap:6px; color:var(--fraco); }
+  .origem svg.ic { width:13px; height:13px; stroke-width:1.7; }
+  /* A: uma linha pequena em mono, logo abaixo do nome */
+  .origem--a { font:500 11px var(--font-mono); letter-spacing:.06em; margin-top:-4px; }
+  /* B: ao lado da ação, no rodapé, alinhado à direita */
+  .rodape { margin-top:auto; display:flex; align-items:center; gap:10px; }
+  .rodape .acao { margin-top:0; }
+  .origem--b { margin-left:auto; font:500 12px var(--font-mono); }
+  /* C: um ícone só, no canto de baixo da imagem; a frase aparece ao passar o mouse */
+  .origem--c { position:absolute; left:12px; bottom:10px; height:26px; padding:0 9px; border-radius:999px; background:rgba(16,18,20,.72); color:#b4bbb2; font:500 11px var(--font-mono); }
+  .origem--c .dica { display:none; }
+  .cartao:hover .origem--c .dica { display:inline; }
+
+  .nota { margin-top:18px; color:var(--fraco); font-size:13px; line-height:1.5; }
+  .painel { display:none; } .painel.ativo { display:block; }
+</style>
+</head>
+<body>
+<header class="topo">
+  <span class="rot">Protótipo · cartão da obra no Canteiro</span>
+  <h1>De onde a obra veio, sem atrapalhar</h1>
+  <p class="sub">As 3 obras do João vieram de ideias faladas no celular e só apareceram no computador dois dias depois, sem dizer de onde vieram. A marca abaixo é discreta: cinza fraco, sem cor de alerta e sem botão. Aparece só nas obras que começaram no celular. Escolha o jeito que fica melhor.</p>
+  <div class="abas" role="tablist" aria-label="Jeitos de mostrar">
+    <button role="tab" aria-selected="true" data-p="a">A · Linha embaixo do nome <b>(recomendo)</b></button>
+    <button role="tab" aria-selected="false" data-p="b">B · No rodapé, à direita</button>
+    <button role="tab" aria-selected="false" data-p="c">C · Ícone na imagem</button>
+  </div>
+</header>
+<main>
+  <div class="canteiro-tit"><span class="rot">Canteiro de obras</span></div>
+  <div class="canteiro-tit"><h2>Suas obras em andamento</h2></div>
+
+  <section class="painel ativo" id="p-a"></section>
+  <section class="painel" id="p-b"></section>
+  <section class="painel" id="p-c"></section>
+
+  <p class="nota">Nas obras começadas no computador nada muda (a APV, à direita, não ganha marca). Ao passar o mouse na marca aparece a frase inteira: "Esta obra começou de uma ideia falada no celular em 14/12, às 11h03."</p>
+</main>
+<script>
+const IC = {
+  cel: '<svg class="ic" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
+  seta: '<svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  enviar: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 14v5h14v-5"/></svg>',
+  lixo: '<svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+}
+const LOTE = '<svg viewBox="0 0 200 120" width="190" height="115" fill="none" stroke="#c6f135" stroke-width="1.2"><path d="M100 95 30 60l70-35 70 35z" fill="#2b4a8a" stroke="#4a6fb3"/><path d="M100 80 50 55l50-25 50 25z" fill="rgba(198,241,53,.12)"/><path d="M50 55v-28l50-25 50 25v28M100 30v-28" stroke-dasharray="3 3" opacity=".7"/><path d="M100 80V52M50 27l50 25 50-25"/></svg>'
+const obras = [
+  { nome: 'Atlas queria fazer sistem', cel: '14/12, 11h03' },
+  { nome: 'Quero que sistema pra', cel: '14/12, 11h04' },
+  { nome: 'Preciso montar sistema que', cel: '14/12, 11h08' },
+]
+const titulo = (o) => `Esta obra começou de uma ideia falada no celular em ${o.cel.replace(', ', ', às ')}.`
+function falta(o, jeito) {
+  const a = jeito === 'a' ? `<span class="origem origem--a" title="${titulo(o)}">${IC.cel} VEIO DO CELULAR · ${o.cel}</span>` : ''
+  const c = jeito === 'c' ? `<span class="origem origem--c" title="${titulo(o)}">${IC.cel}<span class="dica">Veio do celular · ${o.cel}</span></span>` : ''
+  const rodape = jeito === 'b'
+    ? `<div class="rodape"><span class="acao">Próximo: escolher o visual ${IC.seta}</span><span class="origem origem--b" title="${titulo(o)}">${IC.cel} ${o.cel.split(',')[0]}</span></div>`
+    : `<span class="acao">Próximo: escolher o visual ${IC.seta}</span>`
+  return `<article class="cartao cartao--falta">
+    <div class="cena">${LOTE}<span class="selo"><span class="ponto"></span>FALTA TERMINAR · ETAPA 2 DE 6</span><span class="icones"><span>${IC.enviar}</span><span>${IC.lixo}</span></span>${c}</div>
+    <div class="corpo"><div class="nome-linha"><span class="nome">${o.nome}</span></div>${a}
+      <div class="barra"><i style="width:17%"></i></div>
+      <span class="linha">O canteiro ainda não começou. Termine as etapas e o Atlas constrói sozinho.</span>${rodape}</div>
+  </article>`
+}
+const apv = `<article class="cartao">
+  <div class="cena cena--obra"><span class="selo"><span class="ponto"></span>TRABALHANDO AGORA</span><span class="icones"><span>${IC.lixo}</span></span></div>
+  <div class="corpo"><div class="nome-linha"><span class="nome">APV</span><span class="pct">95,45%</span></div>
+    <div class="barra"><i style="width:95%"></i></div>
+    <span class="linha">Trabalhando agora: Testando o sistema de verdade, no navegador</span>
+    <span class="acao">Abrir a obra ${IC.seta}</span></div>
+</article>`
+const explica = {
+  a: '<b>A · Linha embaixo do nome.</b> Uma linha pequena, em cinza fraco, logo abaixo do nome: dá para ler na hora, sem disputar com o selo, a barra ou a ação.',
+  b: '<b>B · No rodapé, à direita.</b> Só o ícone do celular e a data, no canto de baixo, longe do selo. É o mais escondido; a frase inteira aparece ao passar o mouse.',
+  c: '<b>C · Ícone na imagem.</b> Um ícone do celular no canto de baixo da imagem; a frase aparece ao passar o mouse no cartão. Fica fora do texto, mas é o mais fácil de não perceber.',
+}
+for (const j of ['a', 'b', 'c']) {
+  document.getElementById('p-' + j).innerHTML = `<div class="explica"><p>${explica[j]}</p></div><div class="grade">${obras.map((o) => falta(o, j)).join('')}${apv}</div>`
+}
+document.querySelectorAll('.abas button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.abas button').forEach((x) => x.setAttribute('aria-selected', String(x === b)))
+  document.querySelectorAll('.painel').forEach((p) => p.classList.toggle('ativo', p.id === 'p-' + b.dataset.p))
+}))
+</script>
+</body>
+</html>

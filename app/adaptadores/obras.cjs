@@ -47,6 +47,12 @@ function nomeDaMarca(raiz, pasta) {
   return n === '(sem nome)' ? '' : n
 }
 
+/** De onde a obra veio: hoje só "celular", com a hora ISO do pedido. Qualquer outra coisa é ignorada. */
+function origemValida(o) {
+  if (!o || typeof o !== 'object' || o.de !== 'celular' || typeof o.em !== 'string' || o.em.length > 40 || Number.isNaN(Date.parse(o.em))) return null
+  return { de: 'celular', em: new Date(o.em).toISOString() }
+}
+
 function criarObras({ raiz = raizPadrao(), shell, pararLinha, pararClaude = pararClaudeEm, esperar = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const garantirRaiz = () => { fs.mkdirSync(raiz, { recursive: true }) }
   return {
@@ -55,13 +61,16 @@ function criarObras({ raiz = raizPadrao(), shell, pararLinha, pararClaude = para
       garantirRaiz()
       return fs.readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.isSymbolicLink() && !d.name.startsWith('.')).map((d) => d.name)
     },
-    async criarSubpasta(nome) {
+    async criarSubpasta(nome, opcoes = {}) {
       garantirRaiz()
       const base = nomeParaPasta(nome)
       for (let i = 1; i < 1000; i++) {
         const pasta = i === 1 ? base : `${base}-${i}`
         const caminho = caminhoSeguro(raiz, pasta)
         try { fs.mkdirSync(caminho) } catch (e) { if (e.code === 'EEXIST') continue; throw e }
+        // Luiz (21/12/2026 20h38): a obra que começou no celular guarda de onde veio (o cartão mostra "do celular · 14/12").
+        const origem = origemValida(opcoes && opcoes.origem)
+        if (origem) { fs.mkdirSync(caminhoSeguro(raiz, pasta, '.atlas'), { recursive: true }); fs.writeFileSync(caminhoSeguro(raiz, pasta, '.atlas', 'origem.json'), JSON.stringify(origem)) }
         return { pasta, caminho }
       }
       throw new Error('sem-nome-livre')
@@ -92,6 +101,8 @@ function criarObras({ raiz = raizPadrao(), shell, pararLinha, pararClaude = para
       // O nome como a pessoa escreveu (Luiz, 10/12/2026): o da marca (o batismo) e, sem ele, o do começo da obra. Nunca o da pasta.
       const nome = nomeDaMarca(raiz, String(pasta)) || (() => { try { const j = JSON.parse(fs.readFileSync(caminhoSeguro(raiz, String(pasta), 'prototipo', 'obra.json'), 'utf8')); return typeof j.nome === 'string' ? limparNome(j.nome) : '' } catch { return '' } })()
       if (nome) s.nome = nome
+      const origem = origemValida(json('origem.json'))
+      if (origem) s.origem = origem
       return s
     },
     /** Excluir obra (Luiz, 23/11/2026): só obra em andamento, NUNCA concluída (PLAN.md com tudo marcado). Para a construção e

@@ -528,7 +528,7 @@ handle('atlas:arquivos:guardarDocumento', (pasta, nome, base64) => arquivos.guar
 handle('atlas:arquivos:guardarImagem', (pasta, nome, dataUrl, destino) => arquivos.guardarImagem(String(pasta), String(nome), String(dataUrl), destino === 'posobra/prints' ? 'posobra/prints' : 'estilo/referencias'))
 ipcMain.on('atlas:obras:raiz', (e) => { e.returnValue = confiavel(e) ? obras.raiz() : '' })
 handle('atlas:obras:listar', () => obras.listar())
-handle('atlas:obras:criar', (nome) => obras.criarSubpasta(String(nome)))
+handle('atlas:obras:criar', (nome, opcoes) => obras.criarSubpasta(String(nome), opcoes && typeof opcoes === 'object' ? { origem: opcoes.origem } : {}))
 handle('atlas:obras:abrir', () => obras.abrirPasta())
 handle('atlas:obras:situacao', (pasta) => obras.situacao(String(pasta)))
 handle('atlas:obras:excluir', (pasta) => obras.excluir(String(pasta)))

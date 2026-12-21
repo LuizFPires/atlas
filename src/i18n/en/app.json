@@ -1,4 +1,6 @@
 {
+  "Esta obra começou de uma ideia falada no celular em {0}, às {1}.": "This project started from an idea spoken on the phone on {0}, at {1}.",
+  "do celular · {0}": "from phone · {0}",
   "A sua conta grátis do Supabase já tem 2 bancos ativos, e o limite do plano grátis é 2.": "Your free Supabase account already has 2 active databases, and the free plan limit is 2.",
   "Para este sistema ter o banco dele, mude a sua conta do Supabase para o plano pago. Toque em Mudar o plano do Supabase: o Atlas mostra o passo a passo, com o site aqui dentro. Depois toque em Tentar de novo.": "For this system to have its own database, move your Supabase account to the paid plan. Tap Change the Supabase plan: Atlas shows the step by step, with the site right here. Then tap Try again.",
   "o plano do Supabase": "the Supabase plan",

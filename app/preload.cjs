@@ -54,7 +54,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     // raiz() é síncrona na porta; o valor é fixo (home\Atlas\Obras), então lemos uma vez.
     raiz: (() => { const r = ipcRenderer.sendSync('atlas:obras:raiz'); return () => r })(),
     listar: () => chamar('atlas:obras:listar'),
-    criarSubpasta: (nome) => chamar('atlas:obras:criar', String(nome)),
+    criarSubpasta: (nome, opcoes) => chamar('atlas:obras:criar', String(nome), opcoes && opcoes.origem ? { origem: { de: String(opcoes.origem.de), em: String(opcoes.origem.em) } } : undefined),
     abrirPasta: () => chamar('atlas:obras:abrir'),
     situacao: (pasta) => chamar('atlas:obras:situacao', String(pasta)),
     retrato: (pasta, esperandoDesde) => chamar('atlas:obras:retrato', String(pasta), esperandoDesde ? String(esperandoDesde) : null),

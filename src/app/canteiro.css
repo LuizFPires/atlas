@@ -109,3 +109,6 @@
 .at-ct__aovivo .at-ct__ponto { background: var(--lime); }
 .at-ct__dica { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 12px; font: 600 12px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--mute); }
 .at-ct__dica .at-ct__ponto { background: var(--lime); }
+
+/* De onde a obra veio (Luiz, 21/12/2026, opção A): pequeno e apagado, para não disputar com o selo, a barra e a ação. */
+.at-ct__origem { display: inline-flex; align-items: center; gap: 4px; margin-top: -5px; font: 500 10px var(--font-mono); letter-spacing: 0.04em; color: var(--mute); opacity: 0.75; }

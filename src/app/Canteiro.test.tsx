@@ -247,3 +247,15 @@ describe('enviar a obra para outra pessoa', () => {
     expect(screen.queryByRole('status', { name: 'Obra salva para enviar' })).toBeNull()
   })
 })
+
+// Luiz (21/12/2026 20h38, opção A aprovada): a obra que começou no celular mostra, discreto, "do celular · 14/12" embaixo do nome.
+test('Canteiro: obra que veio do celular mostra a origem pequena embaixo do nome, com a frase inteira ao passar o mouse', async () => {
+  const sit: Record<string, SituacaoObra> = { 'ideia-do-celular': S({ origem: { de: 'celular', em: '2026-12-14T14:03:00.000Z' } }), 'agenda': S({}) }
+  const p = { ...ponte, listar: async () => Object.keys(sit), situacao: async (x: string) => sit[x] } as unknown as PonteObras
+  render(<Canteiro modo="canteiro" obras={p} painel={painel} onAbrir={() => {}} onNova={() => {}} />)
+  const cartao = (await screen.findAllByRole('article')).find((c) => /Ideia do celular/.test(c.getAttribute('aria-label') ?? ''))!
+  const marca = within(cartao).getByText('do celular · 14/12')
+  expect(marca.closest('[title]')).toHaveAttribute('title', 'Esta obra começou de uma ideia falada no celular em 14/12, às 11h03.')
+  const outro = (await screen.findAllByRole('article')).find((c) => /Agenda/.test(c.getAttribute('aria-label') ?? ''))!
+  expect(within(outro).queryByText(/do celular/)).toBeNull()
+})
