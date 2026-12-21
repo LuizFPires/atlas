@@ -43,7 +43,7 @@ const PerfilRepresentante = lazy(() => import('../web/PaineisNoApp').then((m) =>
 const JeitosCelular = lazy(() => import('./JeitosCelular').then((m) => ({ default: m.JeitosCelular })))
 const PerfilAdmin = lazy(() => import('../web/PaineisNoApp').then((m) => ({ default: m.PerfilAdmin })))
 
-type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'rascunho' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos' | 'plano'
+type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'rascunho' | 'mesma-ideia' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos' | 'plano'
 type Aba = 'andamento' | 'concluidas' | 'paradas' | 'excluidas'
 
 const protegido = (d: string) => d.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'')
@@ -507,6 +507,23 @@ function SuaVezNoComputador({ projeto, ligado, onVoltar }: { projeto: Projeto | 
 }
 
 /** "Nova obra" com uma ideia guardada: continuar ela ou começar outra (Luiz, 18/12/2026). */
+function MesmaIdeia({ texto, onMesma, onOutra, onVoltar }: { texto: string; onMesma: () => void; onOutra: () => void; onVoltar: () => void }) {
+  return (
+    <main className="cel">
+      <Cabecalho rotulo="Nova obra" onVoltar={onVoltar} voltarRotulo="Voltar para Minhas obras" />
+      <div className="cel-corpo">
+        <h1 className="cel-titulo">Você já tem uma ideia esperando o notebook</h1>
+        {texto && <div className="cel-cartao"><span className="cel-texto">{texto.length > 200 ? `${texto.slice(0, 199).trimEnd()}…` : texto}</span></div>}
+        <p className="cel-sub">Ela vira obra quando o notebook ligar. Se for a mesma ideia, não precisa mandar de novo.</p>
+      </div>
+      <footer className="cel-rodape">
+        <button type="button" className="cel-botao" onClick={onMesma}>É a mesma ideia: ver ela</button>
+        <button type="button" className="cel-botao cel-botao--sec" onClick={onOutra}>É outra ideia: começar</button>
+      </footer>
+    </main>
+  )
+}
+
 function TemRascunho({ rascunho, onContinuar, onOutra, onVoltar }: { rascunho: Rascunho; onContinuar: () => void; onOutra: () => void; onVoltar: () => void }) {
   return (
     <main className="cel">
@@ -1095,7 +1112,10 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   const [voltaTestar, setVoltaTestar] = useState<'obra' | 'projeto'>('obra')
   const ligado = estado?.computador.ligado ?? false
   const irObras = () => { setTela('obras'); setObraId(null); setRascunho(lerRascunho()) }
-  const novaObra = () => { const r = lerRascunho(); if (r) { setRascunho(r); setTela('rascunho'); return } setRelato(''); setTela('ideia') }
+  // Luiz (21/12/2026 17h59): "uma ideia precisa ir como uma ideia". Com ideia esperando o notebook, pergunta antes se é a mesma.
+  const ideiaEsperando = (estado?.pedidos ?? []).filter((p) => p.tipo === 'obra_nova' && p.estado === 'pendente').sort((a, b) => b.criado_em.localeCompare(a.criado_em))[0] ?? null
+  const comecarIdeia = () => { const r = lerRascunho(); if (r) { setRascunho(r); setTela('rascunho'); return } setRelato(''); setTela('ideia') }
+  const novaObra = () => { if (ideiaEsperando) { setTela('mesma-ideia'); return } comecarIdeia() }
   // M58: a foto vai para a Ajuda do Atlas no computador (o notebook baixa e mostra na conversa).
   const [avisoFoto, setAvisoFoto] = useState('')
   const [folha, setFolha] = useState<'ajuda' | 'conta' | null>(null)
@@ -1196,6 +1216,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     chipCliente = <>{chip}{folhaPerfis}</>
   }
   if (tela === 'ideia') return <Ideia relato={relato} setRelato={setRelato} onVoltar={irObras} onContinuar={() => setTela('visual')} />
+  if (tela === 'mesma-ideia' && ideiaEsperando) return <MesmaIdeia texto={ideiaEsperando.texto ?? ''} onVoltar={irObras} onMesma={() => { setObraId(ideiaEsperando.obra_id); setTela('projeto') }} onOutra={comecarIdeia} />
   if (tela === 'rascunho' && rascunho) return <TemRascunho rascunho={rascunho} onVoltar={irObras} onContinuar={() => { setRelatoEstado(rascunho.relato); setTela('ideia') }} onOutra={() => { setRelato(''); setRascunho(null); setTela('ideia') }} />
   if (tela === 'visual') {
     return <VisualNoComputador relato={relato} ligado={ligado} onVoltar={() => setTela('ideia')} enviando={enviando} erro={erro} onMandar={async () => {
