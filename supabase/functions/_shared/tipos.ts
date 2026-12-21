@@ -647,8 +647,8 @@ export class ErroRegra extends Error {
   }
   /** Campos extras da resposta (ex.: proxima_troca_em). */
   extra(): Record<string, unknown> {
-    const { proxima_troca_em, desligar_quantos } = this as unknown as { proxima_troca_em?: Date; desligar_quantos?: number }
-    return { ...(proxima_troca_em ? { proxima_troca_em } : {}), ...(typeof desligar_quantos === 'number' ? { desligar_quantos } : {}) }
+    const { proxima_troca_em, desligar_quantos, obra_id } = this as unknown as { proxima_troca_em?: Date; desligar_quantos?: number; obra_id?: string }
+    return { ...(proxima_troca_em ? { proxima_troca_em } : {}), ...(typeof desligar_quantos === 'number' ? { desligar_quantos } : {}), ...(typeof obra_id === 'string' ? { obra_id } : {}) }
   }
 }
 

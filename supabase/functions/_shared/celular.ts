@@ -386,7 +386,13 @@ export async function pedirPeloCelular(d: DepsPortal, canal: CanalCelular | unde
   if (!TIPOS_PEDIDO.includes(tipo)) throw invalido()
   const dados = (b.dados && typeof b.dados === 'object' && !Array.isArray(b.dados) ? b.dados : {}) as Record<string, unknown>
   let obra_id: string
-  if (tipo === 'obra_nova') obra_id = `c${hex(8)}`
+  if (tipo === 'obra_nova') {
+    // João (14/12/2026): três ideias faladas seguidas, com o notebook desligado, viraram três obras. Uma ideia nova por vez
+    // enquanto o notebook não pega a anterior; o celular mostra a que está esperando.
+    const esperando = (await canal.pedidosRecentes(lic.id, 30)).find((p) => p.tipo === 'obra_nova' && p.estado === 'pendente')
+    if (esperando) throw Object.assign(new ErroRegra('ideia_esperando', 'Você já tem uma ideia nova esperando o notebook ligar. Ela está em Minhas obras; quando o notebook pegar essa, você pode mandar outra.', 409), { obra_id: esperando.obra_id })
+    obra_id = `c${hex(8)}`
+  }
   else if (typeof b.obra_id === 'string' && OBRA_RE.test(b.obra_id)) obra_id = b.obra_id
   else throw invalido()
   const limpos = await validarDados(canal, lic.id, tipo, dados)

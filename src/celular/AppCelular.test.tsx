@@ -136,6 +136,20 @@ test('notebook desligado: o celular avisa, guarda o pedido e explica como voltar
   expect(screen.getByText(/Abra o Atlas pelo ícone/)).toBeInTheDocument()
 })
 
+// João (14/12/2026): falou a ideia com o notebook desligado, não viu em lugar nenhum e repetiu 3 vezes (viraram 3 obras).
+test('ideia mandada com o notebook desligado aparece em Minhas obras, esperando o notebook ligar', async () => {
+  const api = criarApiCelularFixture({ ligado: false })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
+  await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await userEvent.click(screen.getByRole('button', { name: /Ver os 10 jeitos/ }))
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Voltar para Minhas obras' }))[0])
+  expect(await screen.findByText('Esperando o notebook ligar')).toBeInTheDocument()
+  expect(screen.getByText('Ideia nova')).toBeInTheDocument()
+})
+
 test('acompanhar a obra e pausar pelo celular', async () => {
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)

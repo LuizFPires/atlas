@@ -356,7 +356,8 @@ export function criarApiCelularFixture(opcoes: { logado?: boolean; ligado?: bool
       const noComputador = ((dados as { visual?: { modo?: string } }).visual?.modo ?? '') === 'computador'
       if (tipo === 'obra_nova' && noComputador) visualNoComputador.add(obra_id)
       const esperaVisual = (id: string, nome: string): Projeto => ({ ...novo(id, nome), fase: 'visual_no_computador', progresso: { feitas: 0, total: 0, atual: '', telas: [] } })
-      if (tipo === 'obra_nova') projetos.set(obra_id, opcoes.perguntas?.length ? { ...novo(obra_id, 'Barbearia três cadeiras'), fase: 'perguntas', perguntas: structuredClone(opcoes.perguntas) } : noComputador ? esperaVisual(obra_id, 'Barbearia três cadeiras') : novo(obra_id, 'Barbearia três cadeiras'))
+      // Notebook desligado: a ideia fica só como pedido esperando (como no servidor de verdade) até ele ligar.
+      if (tipo === 'obra_nova' && ligado) projetos.set(obra_id, opcoes.perguntas?.length ? { ...novo(obra_id, 'Barbearia três cadeiras'), fase: 'perguntas', perguntas: structuredClone(opcoes.perguntas) } : noComputador ? esperaVisual(obra_id, 'Barbearia três cadeiras') : novo(obra_id, 'Barbearia três cadeiras'))
       else if (p && tipo === 'decisoes') projetos.set(obra_id, visualNoComputador.has(obra_id) ? esperaVisual(obra_id, p.nome) : novo(obra_id, p.nome))
       else if (p && tipo === 'ajuste') p.fase = 'ajustando'
       else if (p && tipo === 'aprovar_telas') p.fase = 'pensando_nomes'
