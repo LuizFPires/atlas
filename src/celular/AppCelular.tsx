@@ -210,8 +210,13 @@ function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra
   const idsObras = new Set(obras.map((o) => o.id))
   // Luiz (10/12/2026): desenho que já virou obra não aparece de novo como projeto (o FIO no ar aparecia a 20%).
   const projetos = (estado?.projetos ?? []).filter((p) => !idsObras.has(p.obra_id))
+  // João (14/12/2026): a ideia mandada com o notebook desligado não aparecia em lugar nenhum; ele falou de novo e virou 3 obras.
+  // Agora ela aparece aqui, esperando o notebook ligar.
+  const idsProjetos = new Set(projetos.map((p) => p.obra_id))
+  const ideiasEsperando = (estado?.pedidos ?? []).filter((p) => p.tipo === 'obra_nova' && p.estado === 'pendente' && !idsObras.has(p.obra_id) && !idsProjetos.has(p.obra_id))
   const lista: Record<Aba, Array<{ id: string; nome: string; etapa: string; selo: { texto: string; classe: string }; pct: number; quando: string; abrir: () => void; em?: string }>> = {
     andamento: [
+      ...ideiasEsperando.map((p) => ({ id: p.obra_id, nome: 'Ideia nova', etapa: estado?.computador.ligado ? 'O notebook está pegando a sua ideia' : 'Esperando o notebook ligar', selo: { texto: 'Esperando o notebook', classe: '' }, pct: 0, quando: `Mandada às ${hora(p.criado_em)}`, em: p.criado_em, abrir: () => onAbrirProjeto(p.obra_id) })),
       ...projetos.map((p) => ({ id: p.obra_id, nome: p.nome || 'Obra nova', etapa: ETAPA_FASE[p.fase], selo: { texto: SELO_FASE[p.fase], classe: ['telas_prontas', 'nomes_prontos', 'pronto_para_construir', 'erro'].includes(p.fase) ? 'cel-selo--vez' : '' }, pct: p.progresso.total ? Math.round((p.progresso.feitas / p.progresso.total) * 20) : 0, quando: `Atualizado às ${hora(p.atualizado_em)}`, em: p.atualizado_em, abrir: () => onAbrirProjeto(p.obra_id) })),
       ...obras.filter((o) => o.estado === 'construindo' || o.estado === 'aguardando_aprovacao').map((o) => ({ id: o.id, nome: o.nome, etapa: `Etapa ${o.etapa_atual.numero} de ${o.total_etapas} · ${o.etapa_atual.rotulo}`, selo: selo(o), pct: o.percentual, quando: o.ultima_noticia, em: o.quando, abrir: () => onAbrirObra(o.id) })),
     ],
