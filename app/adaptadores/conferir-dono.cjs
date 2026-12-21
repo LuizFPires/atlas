@@ -19,7 +19,8 @@ const crypto = require('node:crypto')
 
 const RE_MARCA = /data-atlas\s*=\s*["']painel-dono["']/i
 // Frases de quem está do lado de fora. Curtas de propósito: melhor deixar passar um caso estranho do que reprovar um painel de verdade.
-const RE_TRANCADO = /falta ativar|aguardando (a )?(libera|aprova|ativa)|pendente de (libera|aprova|ativa)|ainda n[ãa]o foi (liberad|aprovad|ativad)|pe[çc]a ao (dono|administrador|gestor|respons[áa]vel)|n[ãa]o tem permiss[ãa]o|sem permiss[ãa]o|acesso negado|acesso n[ãa]o (liberado|autorizado)/i
+// João, 21/12/2026: "não tem acesso... fale com o dono" também é beco sem saída.
+const RE_TRANCADO = /falta ativar|aguardando (a )?(libera|aprova|ativa)|pendente de (libera|aprova|ativa)|ainda n[ãa]o foi (liberad|aprovad|ativad)|pe[çc]a ao (dono|administrador|gestor|respons[áa]vel)|n[ãa]o tem permiss[ãa]o|sem permiss[ãa]o|acesso negado|acesso n[ãa]o (liberado|autorizado)|n[ãa]o tem acesso|sem acesso|n[ãa]o autorizad|(fale|converse|entre em contato) com o (dono|administrador|gestor|respons[áa]vel)|procure o (dono|administrador|gestor|respons[áa]vel)/i
 
 const TELA_CURTA = 1500
 

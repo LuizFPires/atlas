@@ -53,6 +53,12 @@ test('outras frases de beco sem saída também reprovam', () => {
     assert.equal(lerResultado({ html: `<body><p>${frase}</p></body>`, passos: [true, false, true, true, true] }).resultado, 'trancado', frase)
 })
 
+// João, 21/12/2026 15h53: o dono entrou e viu "Essa conta não tem acesso ao sistema, fale com o dono"; a conferência deixou passar.
+test('o caso do João: "essa conta não tem acesso ao sistema, fale com o dono" e frases parecidas reprovam', () => {
+  for (const frase of ['Essa conta não tem acesso ao sistema, fale com o dono', 'Você não tem acesso a esta área', 'Conta sem acesso. Procure o administrador.', 'Entre em contato com o responsável para liberar', 'Usuário não autorizado', 'Fale com o gestor'])
+    assert.equal(lerResultado({ html: `<body><p>${frase}</p></body>`, passos: [true, false, true, true, true] }).resultado, 'trancado', frase)
+})
+
 test('entrou e não achei beco sem saída, mas o sistema é antigo (sem a marca): passa, anotando que foi sem a marca', async () => {
   const m = montar({ html: '<html><body><h1>Bem-vindo</h1><nav>Funcionários · Relatórios</nav></body></html>' })
   assert.deepEqual(await m.rodar(), { resultado: 'entrou', detalhe: 'sem-marca' })
