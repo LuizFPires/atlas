@@ -24,7 +24,12 @@ export function chavePagamentoDe(bruta: string): { gateway: Gateway; teste: bool
   if (m) return { gateway: 'asaas', teste: m[1] === 'hmlg' }
   return null
 }
-export type ResultadoChave = { ok: true } | { ok: false; motivo: 'formato' | 'recusada' | 'sem-internet' }
+/** Supabase (21/12/2026): ligar já cria a organização que falta; organizacaoCriada = criou agora; semOrganizacao = o Supabase
+ *  não deixou criar e a pessoa faz esse passo no site. */
+export type ResultadoChave = { ok: true; organizacaoCriada?: boolean; semOrganizacao?: boolean } | { ok: false; motivo: 'formato' | 'recusada' | 'sem-internet' }
+
+/** O passo a passo quando a conta do Supabase está sem organização e o Atlas não conseguiu criar uma. */
+export const PASSO_ORGANIZACAO_SUPABASE = 'Falta 1 passo no Supabase: a sua conta ainda não tem uma organização, e o Supabase não me deixou criar. No site do Supabase, toque em New organization, escreva o nome da sua empresa, escolha o plano Free e toque em Create organization. Depois volte aqui e toque em Pronto de novo, com a mesma chave.'
 
 export interface PonteLigarContas {
   situacao(): Promise<SituacaoContas>

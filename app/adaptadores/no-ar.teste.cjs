@@ -1752,3 +1752,20 @@ test('nuvem por padrão: não pode (ou o servidor recusou) → o computador publ
   await n2._esperar('ponto')
   assert.ok(c2.vercel.some((v) => v.args[0] === 'deploy'))
 })
+
+// Luiz (21/12/2026 14h10): conta do Supabase sem organização não para mais o "colocar no ar": o Atlas cria uma e segue.
+test('colocar no ar numa conta do Supabase sem organização: cria a organização Atlas e o banco nasce nela', async () => {
+  const { raiz } = obra()
+  const { d, chamadas } = deps()
+  const base = d.apiSupabase
+  d.apiSupabase = async (m, c, corpo, t) => {
+    if (c === '/v1/organizations') { chamadas.api.push({ m, c, corpo }); return m === 'POST' ? { slug: 'atlas-novo' } : [] }
+    return base(m, c, corpo, t)
+  }
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar', JSON.stringify(n.estado('ponto')))
+  assert.deepEqual(chamadas.api.find((a) => a.m === 'POST' && a.c === '/v1/organizations').corpo, { name: 'Atlas' })
+  assert.equal(chamadas.api.find((a) => a.m === 'POST' && a.c === '/v1/projects').corpo.organization_slug, 'atlas-novo')
+})

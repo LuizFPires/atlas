@@ -86,14 +86,14 @@ test('ligar de novo derruba o login anterior (nunca dois ao mesmo tempo); sem c�
 
 test('Supabase: a chave é conferida pela API do Supabase (HTTPS, sem CLI) e só então vai ao cofre; formato errado nem é testado', async () => {
   const boa = 'sbp_' + 'a'.repeat(40)
-  const { contas, cofre, chamadas, dados, api } = montar({ apiSupabase: async (m, c, corpo, token) => { if (token !== boa) throw new Error('supabase-401'); return [] } })
+  const { contas, cofre, chamadas, dados, api } = montar({ apiSupabase: async (m, c, corpo, token) => { if (token !== boa) throw new Error('supabase-401'); return c === '/v1/organizations' ? [{ slug: 'ana-org' }] : [] } })
   assert.deepEqual(await contas.guardarChaveSupabase('senha123'), { ok: false, motivo: 'formato' })
   assert.equal(api.length, 0)
   assert.deepEqual(await contas.guardarChaveSupabase('sbp_' + 'b'.repeat(40)), { ok: false, motivo: 'recusada' })
   assert.equal(await cofre.ler(CHAVE_SUPABASE), null)
   assert.deepEqual(await contas.guardarChaveSupabase('  ' + boa + '\n'), { ok: true })
   assert.equal(await cofre.ler(CHAVE_SUPABASE), boa)
-  assert.deepEqual(api.map((a) => [a.m, a.c]), [['GET', '/v1/projects'], ['GET', '/v1/projects']])
+  assert.deepEqual(api.map((a) => [a.m, a.c]), [['GET', '/v1/projects'], ['GET', '/v1/projects'], ['GET', '/v1/organizations']])
   assert.equal(chamadas.length, 0, 'nenhuma ferramenta instalada é usada para ligar o Supabase')
   const tudo = fs.readdirSync(dados, { recursive: true }).map((f) => { try { return fs.readFileSync(path.join(dados, String(f)), 'utf8') } catch { return '' } }).join('')
   assert.ok(!tudo.includes('sbp_'))
@@ -310,4 +310,20 @@ test('Vercel: chave recusada (403), formato errado ou sem internet não vão par
   assert.deepEqual(await recusa.contas.guardarChaveVercel('oi'), { ok: false, motivo: 'formato' })
   const fora = await comVercel(async () => { throw new Error('sem-conexao') })
   assert.deepEqual(await fora.contas.guardarChaveVercel(VERCEL_OK), { ok: false, motivo: 'sem-internet' })
+})
+
+// Luiz (21/12/2026 14h10): ligar o Supabase tem que deixar tudo pronto; conta sem organização ganha uma ("Atlas") na hora.
+test('Supabase: ligar uma conta sem organização já cria a organização na conta do cliente', async () => {
+  const boa = 'sbp_' + 'c'.repeat(40)
+  const { contas, cofre, api } = montar({ apiSupabase: async (m, c) => (m === 'POST' && c === '/v1/organizations' ? { slug: 'atlas-abc' } : []) })
+  assert.deepEqual(await contas.guardarChaveSupabase(boa), { ok: true, organizacaoCriada: true })
+  assert.ok(api.some((a) => a.m === 'POST' && a.c === '/v1/organizations'))
+  assert.equal(await cofre.ler(CHAVE_SUPABASE), boa)
+})
+
+test('Supabase: sem permissão para criar a organização, a chave fica guardada e avisa o que falta', async () => {
+  const boa = 'sbp_' + 'd'.repeat(40)
+  const { contas, cofre } = montar({ apiSupabase: async (m) => { if (m === 'POST') throw new Error('supabase-403'); return [] } })
+  assert.deepEqual(await contas.guardarChaveSupabase(boa), { ok: true, semOrganizacao: true })
+  assert.equal(await cofre.ler(CHAVE_SUPABASE), boa)
 })

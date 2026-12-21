@@ -19,6 +19,7 @@
 // COMO TESTAR: `node --test app/adaptadores/contas-cli.teste.cjs`. No Windows: Obra nova → … → As contas → Ligar: o código aparece,
 // o site abre ao lado; depois de confirmar, a linha fica "Ligado como <usuário>".
 'use strict'
+const { garantirOrganizacao } = require('./supabase-organizacao.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -337,7 +338,11 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ap
       chaveCache = chave
       conferida = { chave, em: Date.now(), ok: true }
       estados.supabase = 'ligado'
-      return { ok: true }
+      // Luiz (21/12/2026 14h10): ligar já deixa a conta pronta para o banco: sem organização, o Atlas cria uma grátis.
+      try {
+        const org = await garantirOrganizacao(apiSupabase, chave)
+        return org.criada ? { ok: true, organizacaoCriada: true } : { ok: true }
+      } catch { return { ok: true, semOrganizacao: true } }
     },
 
     /** Vercel (Luiz, 11/12/2026 20h36): testa a chave na própria Vercel (quem é o dono) e só então guarda no cofre. */

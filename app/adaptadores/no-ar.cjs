@@ -16,6 +16,7 @@
 // COMO TESTAR: `node --test app/adaptadores/no-ar.teste.cjs` (sem rede, sem CLI). No Windows/Mac com as contas ligadas: obra a 100% →
 // "Colocar no ar" → os 6 passos andam sozinhos e o endereço abre no celular.
 'use strict'
+const { garantirOrganizacao } = require('./supabase-organizacao.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
@@ -562,12 +563,12 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       let fora = false
       try { fora = JSON.parse((await cofre.ler(require('./licenca.cjs').CHAVE_COFRE)) || 'null')?.idioma === 'en' } catch { fora = false }
       sub(e, fora ? 'Criando o banco nos EUA' : 'Criando o banco em São Paulo', { pct: 5 })
-      const orgs = await apiSupabase('GET', '/v1/organizations', null, token)
-      const org = Array.isArray(orgs) ? orgs.find((o) => o && typeof o.slug === 'string') || orgs.find((o) => o && typeof o.id === 'string') : null
-      if (!org) throw Object.assign(new Error('supabase-sem-organizacao'), { passo: 'banco' })
+      let org
+      try { org = await garantirOrganizacao(apiSupabase, token) } catch (x) { throw Object.assign(x, { passo: 'banco' }) }
+      if (org.criada) contar(e, 'Sua conta do Supabase não tinha organização: criei uma grátis chamada Atlas.')
       senha = gerarSenha()
       await cofre.guardar(chaveSenha(pasta), senha)
-      const criado = await apiSupabase('POST', '/v1/projects', { name: e.nome, organization_slug: org.slug || org.id, db_pass: senha, region: fora ? 'us-east-1' : 'sa-east-1' }, token)
+      const criado = await apiSupabase('POST', '/v1/projects', { name: e.nome, organization_slug: org.slug, db_pass: senha, region: fora ? 'us-east-1' : 'sa-east-1' }, token)
       ref = criado && typeof criado.id === 'string' ? criado.id : (criado && criado.ref)
       if (typeof ref !== 'string' || !/^[a-z0-9]{10,40}$/.test(ref)) throw Object.assign(new Error('supabase-nao-criou'), { passo: 'banco' })
       gravarRegistro(pasta, { ...reg, nome: e.nome, ref })

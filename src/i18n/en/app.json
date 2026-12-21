@@ -1,4 +1,6 @@
 {
+  "Falta 1 passo no Supabase: a sua conta ainda não tem uma organização, e o Supabase não me deixou criar. No site do Supabase, toque em New organization, escreva o nome da sua empresa, escolha o plano Free e toque em Create organization. Depois volte aqui e toque em Pronto de novo, com a mesma chave.": "One step left in Supabase: your account doesn't have an organization yet, and Supabase didn't let me create one. On the Supabase site, tap New organization, type your company name, pick the Free plan and tap Create organization. Then come back here and tap Done again, with the same key.",
+  "O Atlas tentou criar uma e o Supabase não deixou. No site do Supabase, toque em New organization, escreva o nome da sua empresa, escolha o plano Free e toque em Create organization. Depois toque em Tentar de novo aqui.": "Atlas tried to create one and Supabase didn't allow it. On the Supabase site, tap New organization, type your company name, pick the Free plan and tap Create organization. Then tap Try again here.",
   "Aprovar as telas →": "Approve the screens →",
   "Aprovar as {0} telas que faltam ({1} do celular e {2} do computador) e {3} →": "Approve the {0} screens left ({1} phone and {2} computer) and {3} \u2192",
   "ABRINDO A OBRA": "OPENING THE PROJECT",

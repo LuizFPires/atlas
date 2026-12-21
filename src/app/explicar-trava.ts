@@ -171,7 +171,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'supabase-401': { houve: 'O Supabase não aceitou a ligação com a sua conta (ela pode ter vencido).', fazer: 'Religue a conta e tente de novo.', conta: 'supabase' },
   'supabase-403': { houve: 'O Supabase não deu permissão para criar o banco nesta conta.', fazer: 'Religue a conta com um usuário dono da organização e tente de novo.', conta: 'supabase' },
   'supabase-429': { houve: 'O Supabase pediu uma pausa (muitos pedidos seguidos).', fazer: 'Espere um minuto e tente de novo.' },
-  'supabase-sem-organizacao': { houve: 'A sua conta do Supabase ainda não tem uma organização.', fazer: 'Crie uma organização no site do Supabase (é grátis) e tente de novo.' },
+  'supabase-sem-organizacao': { houve: 'A sua conta do Supabase ainda não tem uma organização.', fazer: 'O Atlas tentou criar uma e o Supabase não deixou. No site do Supabase, toque em New organization, escreva o nome da sua empresa, escolha o plano Free e toque em Create organization. Depois toque em Tentar de novo aqui.' },
   'supabase-nao-criou': { houve: 'O Supabase não confirmou a criação do banco.', fazer: 'Tente de novo em alguns minutos.' },
   'supabase-falhou': { houve: 'O Supabase não conseguiu criar o banco desta obra.', fazer: 'No site do Supabase, apague o projeto com o nome desta obra e tente de novo.' },
   'supabase-demorou': { houve: 'O Supabase está demorando para preparar o banco novo (às vezes passa de 20 minutos).', fazer: 'Toque em Tentar de novo daqui a pouco; o Atlas continua do mesmo banco.' },
