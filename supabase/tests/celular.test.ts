@@ -42,17 +42,19 @@ describe('celular → pedidos', () => {
     const r = await cel('/portal/celular/pedido', { tipo: 'obra_nova', dados: { relato: 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado.', visual: { modo: 'computador' } } })
     expect(r.status).toBe(200)
   })
-  // João (14/12/2026): falou a ideia 3 vezes no celular com o notebook desligado e, quando o notebook ligou, viraram 3 obras.
-  it('obra nova esperando o notebook: uma segunda ideia é recusada com explicação até o notebook pegar a primeira', async () => {
-    const { cel, pc, obraNova } = await preparar()
+  // Luiz (21/12/2026 17h59): várias ideias DIFERENTES podem esperar o notebook; a mesma ideia repetida não vira outra obra.
+  it('ideias diferentes entram na fila esperando o notebook; a mesma ideia repetida devolve a obra que já está esperando', async () => {
+    const { cel, obraNova } = await preparar()
     const primeira = await (await cel('/portal/celular/pedido', obraNova())).json()
-    const r = await cel('/portal/celular/pedido', obraNova({ relato: 'Quero um sistema para aprovar pedidos de compra da empresa.' }))
-    expect(r.status).toBe(409)
-    const corpo = await r.json()
-    expect(JSON.stringify(corpo)).toContain('esperando o notebook')
-    expect(JSON.stringify(corpo)).toContain(primeira.obra_id)
-    await pc('/celular/sinal', { ocupado: null })
-    expect((await cel('/portal/celular/pedido', obraNova({ relato: 'Quero um sistema para aprovar pedidos de compra da empresa.' }))).status).toBe(200)
+    const outra = await cel('/portal/celular/pedido', obraNova({ relato: 'Quero um sistema para aprovar pedidos de compra da empresa.' }))
+    expect(outra.status).toBe(200)
+    expect((await outra.json()).obra_id).not.toBe(primeira.obra_id)
+    // a mesma ideia de novo (só mudou pontuação e maiúsculas): não cria outra obra
+    const repetida = await cel('/portal/celular/pedido', obraNova({ relato: 'tenho uma barbearia com 3 cadeiras, e a agenda vive dando horario duplicado' }))
+    expect(repetida.status).toBe(200)
+    const r = await repetida.json()
+    expect(r.obra_id).toBe(primeira.obra_id)
+    expect(r.repetida).toBe(true)
   })
   // Luiz (10/12/2026, 07h45): o pedido de mudança que espera o notebook volta para o celular com o texto (é do próprio dono).
   it('mudança esperando o notebook: o estado do celular traz o texto do pedido', async () => {

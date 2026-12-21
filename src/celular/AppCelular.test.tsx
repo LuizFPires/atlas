@@ -150,6 +150,27 @@ test('ideia mandada com o notebook desligado aparece em Minhas obras, esperando 
   expect(screen.getByText('Ideia nova')).toBeInTheDocument()
 })
 
+// Luiz (21/12/2026 17h59): "uma ideia precisa ir como uma ideia". Com uma ideia esperando, começar outra pergunta antes se é a mesma.
+test('ideia esperando o notebook: começar outra obra pergunta se é a mesma ideia antes de criar outra', async () => {
+  const api = criarApiCelularFixture({ ligado: false })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Escrever' }))
+  await userEvent.type(screen.getByLabelText(/O que o Atlas escreveu/), relato)
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+  await userEvent.click(screen.getByRole('button', { name: /Ver os 10 jeitos/ }))
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Voltar para Minhas obras' }))[0])
+  await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+  expect(await screen.findByRole('heading', { name: /já tem uma ideia esperando o notebook/ })).toBeInTheDocument()
+  expect(screen.getByText(/barbearia/i)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /É a mesma ideia/ }))
+  expect(api.pedidos.filter((p) => p.tipo === 'obra_nova')).toHaveLength(1)
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Voltar para Minhas obras' }))[0])
+  await userEvent.click(await screen.findByRole('button', { name: /Começar uma obra nova/ }))
+  await userEvent.click(await screen.findByRole('button', { name: /É outra ideia/ }))
+  expect(screen.getByText(/Etapa 1 de 3/)).toBeInTheDocument()
+})
+
 test('acompanhar a obra e pausar pelo celular', async () => {
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)
