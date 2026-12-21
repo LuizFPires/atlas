@@ -19,6 +19,7 @@
 // COMO TESTAR: `node --test app/adaptadores/contas-cli.teste.cjs`. No Windows: Obra nova → … → As contas → Ligar: o código aparece,
 // o site abre ao lado; depois de confirmar, a linha fica "Ligado como <usuário>".
 'use strict'
+const { garantirOrganizacao } = require('./supabase-organizacao.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -150,7 +151,7 @@ function comandoGh(env = process.env, existe = fs.existsSync, plataforma = proce
  * deps: { dadosApp, cofre, rodar(cmd, args, {env, timeoutMs}) → {codigo, saida}, iniciar(cmd, args, {env, onTexto, onFim}) →
  *         {escrever, parar}, plataforma?, env? (base, já mínimo), existe?, execPath? }
  */
-function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, apiVercel = null, baixar = baixarArquivo, rodar = rodarProcesso, iniciar = iniciarProcesso, plataforma = process.platform, arch = process.arch, env = process.env, existe = fs.existsSync, execPath = process.execPath }) {
+function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, cartaoFly = null, apiVercel = null, baixar = baixarArquivo, rodar = rodarProcesso, iniciar = iniciarProcesso, plataforma = process.platform, arch = process.arch, env = process.env, existe = fs.existsSync, execPath = process.execPath }) {
   const pastaFerr = path.join(dadosApp, 'ferramentas')
   const binFerr = path.join(pastaFerr, 'node_modules', '.bin')
   const estados = {}
@@ -337,7 +338,11 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ap
       chaveCache = chave
       conferida = { chave, em: Date.now(), ok: true }
       estados.supabase = 'ligado'
-      return { ok: true }
+      // Luiz (21/12/2026 14h10): ligar já deixa a conta pronta para o banco: sem organização, o Atlas cria uma grátis.
+      try {
+        const org = await garantirOrganizacao(apiSupabase, chave)
+        return org.criada ? { ok: true, organizacaoCriada: true } : { ok: true }
+      } catch { return { ok: true, semOrganizacao: true } }
     },
 
     /** Vercel (Luiz, 11/12/2026 20h36): testa a chave na própria Vercel (quem é o dono) e só então guarda no cofre. */
@@ -381,6 +386,8 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ap
       flyConferida = { chave, em: Date.now(), ok: true }
       flyRecusada = false
       estados.fly = 'ligado'
+      // 21/12/2026 (revisão das contas): sem cartão, o Fly.io recusa o robô no "colocar no ar". Confere agora; sem resposta, segue.
+      if (cartaoFly && (await cartaoFly(chave).catch(() => null)) === false) return { ok: true, semCartao: true }
       return { ok: true }
     },
     /** Só a pergunta "o Fly.io está ligado?" (para o "Colocar no ar" esperar quando a obra tem robô). */

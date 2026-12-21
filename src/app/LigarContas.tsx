@@ -5,7 +5,7 @@ import { palavras } from './plataforma'
 import { Botao, Icone } from '../ui'
 import type { PonteNavegador, Retangulo } from './ponte-navegador'
 import { paginaSupabase } from './ligar-passo'
-import type { ContaLigavel, EstadoLigacao, PonteLigarContas } from './ponte-ligar-contas'
+import { PASSO_ORGANIZACAO_SUPABASE, type ContaLigavel, type EstadoLigacao, type PonteLigarContas } from './ponte-ligar-contas'
 import './app.css'
 import './claude.css'
 import './contas.css'
@@ -151,7 +151,8 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
     setTestando(true)
     try {
       const r = await ponte.chaveSupabase(chave)
-      if (r.ok) { setChave(''); mudar('supabase', { estado: 'ligado', usuario: null }) }
+      if (r.ok && r.semOrganizacao) setAvisoChave(PASSO_ORGANIZACAO_SUPABASE)
+      else if (r.ok) { setChave(''); mudar('supabase', { estado: 'ligado', usuario: null }) }
       else setAvisoChave(r.motivo === 'formato'
         ? 'Essa não parece a chave. A chave do Supabase começa com sbp_ e tem 44 letras e números. Copie de novo pelo botão de copiar do site.'
         : r.motivo === 'sem-internet'

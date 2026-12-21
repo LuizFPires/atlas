@@ -127,7 +127,7 @@ const kit = criarKit({ dadosApp: app.getPath('userData'), cofre, hashComputador:
 // Modelo do Claude: fixo (Opus 5.5; na construção, Sonnet no plano Pro). O cliente não escolhe (Luiz, 02/12/2026).
 const modelo = criarModelo()
 // Contas ligadas a este computador (tela C1): gh, Vercel e Supabase. A chave do Supabase fica só no cofre e chega à linha pelo ambiente.
-const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env: envMinimo(), apiSupabase: (m, c, corpo, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiSupabase(m, c, corpo, token), apiFly: (m, c, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiFly(m, c, token), apiVercel: (m, c, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiVercel(m, c, token) })
+const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env: envMinimo(), apiSupabase: (m, c, corpo, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiSupabase(m, c, corpo, token), apiFly: (m, c, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiFly(m, c, token), cartaoFly: (token) => require('./adaptadores/no-ar-rede.cjs').cartaoFly(token), apiVercel: (m, c, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiVercel(m, c, token) })
 // A chave do Supabase só pode ser lida do cofre DEPOIS do "ready": no Windows o safeStorage (DPAPI) não está disponível antes e a
 // leitura falhava em silêncio. Com isso, depois de fechar e abrir o Atlas a linha rodava sem a chave e dizia "o Supabase saiu
 // deste computador", embora a tela das contas mostrasse "Ligado" (Guilherme, 27/11/2026).

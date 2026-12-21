@@ -49,6 +49,19 @@ test('Supabase: sem internet na conferência, não diz que a chave é ruim', asy
   expect(aviso).not.toHaveTextContent('não aceitou')
 })
 
+// Luiz (21/12/2026 14h10): sem organização e sem permissão para criar, a tela diz o passo a passo em vez de dar "Ligado".
+test('Supabase: conta sem organização que o Atlas não conseguiu criar mostra o passo a passo e não marca Ligado', async () => {
+  const f = criarLigarContasFixture()
+  f.chaveSupabase = async () => ({ ok: true, semOrganizacao: true })
+  montar(f)
+  await espera()
+  await userEvent.click(screen.getByRole('button', { name: 'Ligar o Supabase' }))
+  await userEvent.type(screen.getByLabelText('Chave do Supabase'), 'sbp_' + 'a'.repeat(40))
+  await userEvent.click(screen.getByRole('button', { name: 'Pronto' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('New organization')
+  expect(screen.queryByText('Ligado')).toBeNull()
+})
+
 test('o último passo só aparece com as três contas ligadas; antes diz quantas faltam', async () => {
   montar(criarLigarContasFixture(['github', 'supabase']))
   await espera()

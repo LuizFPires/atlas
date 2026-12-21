@@ -51,7 +51,25 @@ test('guardar: confere a chave no próprio gateway (o ambiente certo) e só ent�
   assert.equal(await cofre.ler(CHAVE_PAGAMENTO), ASAAS_H)
   assert.deepEqual(await p.situacao(), { ligado: true, gateway: 'asaas', teste: true })
   await p.guardarChave(STRIPE_L)
-  assert.deepEqual(pedidos.at(-1), { g: 'stripe', teste: false, m: 'GET', c: '/v1/balance' })
+  assert.ok(pedidos.some((x) => x.g === 'stripe' && !x.teste && x.c === '/v1/balance'))
+})
+
+// Luiz (21/12/2026 14h24, revisão das contas): chave de produção numa conta que o gateway ainda não aprovou cobraria de mentira
+// (o cliente do sistema tentaria pagar e daria erro). O Atlas confere na hora de ligar e diz o passo que falta.
+test('guardar: conta de verdade ainda não aprovada (Asaas) ou sem cobrança liberada (Stripe) avisa o que falta', async () => {
+  const asaas = criarPagamentoObra({ raiz: obra().raiz, cofre: cofreMem(), apiSupabase: async () => null,
+    apiPagamento: async (g, t, m, c) => (c.startsWith('/v3/myAccount/status') ? { general: 'PENDING', documentation: 'PENDING' } : {}) })
+  assert.deepEqual(await asaas.guardarChave(ASAAS_P), { ok: true, gateway: 'asaas', teste: false, ativacao: 'pendente' })
+  const stripe = criarPagamentoObra({ raiz: obra().raiz, cofre: cofreMem(), apiSupabase: async () => null,
+    apiPagamento: async (g, t, m, c) => (c === '/v1/account' ? { charges_enabled: false } : {}) })
+  assert.deepEqual(await stripe.guardarChave(STRIPE_L), { ok: true, gateway: 'stripe', teste: false, ativacao: 'pendente' })
+  const pronta = criarPagamentoObra({ raiz: obra().raiz, cofre: cofreMem(), apiSupabase: async () => null,
+    apiPagamento: async (g, t, m, c) => (c === '/v1/account' ? { charges_enabled: true } : {}) })
+  assert.deepEqual(await pronta.guardarChave(STRIPE_L), { ok: true, gateway: 'stripe', teste: false })
+  // não deu para conferir a aprovação: liga mesmo assim, sem aviso falso
+  const muda = criarPagamentoObra({ raiz: obra().raiz, cofre: cofreMem(), apiSupabase: async () => null,
+    apiPagamento: async (g, t, m, c) => { if (c.startsWith('/v3/myAccount')) throw new Error('pagamento-403'); return {} } })
+  assert.deepEqual(await muda.guardarChave(ASAAS_P), { ok: true, gateway: 'asaas', teste: false })
 })
 
 test('guardar sem internet não diz que a chave foi recusada', async () => {
