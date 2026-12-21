@@ -44,6 +44,8 @@ const GUIAS_SITE = {
   'vercel-novo': 'https://vercel.com/new',
   'vercel-painel': 'https://vercel.com/dashboard',
   'supabase-painel': 'https://supabase.com/dashboard',
+  // Plano do Supabase (21/12/2026): a cobrança da organização ("_" = o Supabase pergunta qual, ou abre a única).
+  'supabase-plano': 'https://supabase.com/dashboard/org/_/billing',
 }
 const DOMINIOS = ['github.com', 'supabase.com', 'vercel.com', 'stripe.com', 'registro.br', 'asaas.com', 'resend.com', 'fly.io']
 

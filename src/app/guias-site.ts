@@ -5,7 +5,7 @@
 import type { IdGuiaSite } from './ponte-navegador'
 import type { DestinoSite } from './ponte-publicar'
 
-export type IdGuia = 'ajuda' | 'registro' | 'apple' | 'google' | 'stripe' | 'asaas' | 'expo' | 'asc' | 'grupo' | 'duns' | 'google-primeiro' | 'google-producao' | 'chave-stripe-teste' | 'chave-stripe-real' | 'chave-asaas-teste' | 'chave-asaas-real'
+export type IdGuia = 'ajuda' | 'supabase-plano' | 'registro' | 'apple' | 'google' | 'stripe' | 'asaas' | 'expo' | 'asc' | 'grupo' | 'duns' | 'google-primeiro' | 'google-producao' | 'chave-stripe-teste' | 'chave-stripe-real' | 'chave-asaas-teste' | 'chave-asaas-real'
 
 export interface PassoGuia {
   texto: string
@@ -265,4 +265,22 @@ export function passoPeloEndereco(guia: Guia, atual: number, url: string): numbe
   let prox = atual
   for (let i = atual; i < guia.passos.length - 1; i++) if (guia.passos[i].chega?.test(url)) prox = i + 1
   return prox
+}
+
+/** Plano do Supabase (Luiz, 21/12/2026 17h48): a conta grátis tem 2 bancos; para o 3º sistema, o cliente muda a organização para o
+ *  plano pago. O site abre dentro do Atlas; o preço quem mostra é o Supabase (muda com o tempo) e o cartão vai só para ele. */
+export function guiaSupabasePlano(): Guia {
+  return {
+    id: 'supabase-plano', nome: 'o plano do Supabase', rotulo: 'MUDAR O PLANO DO SUPABASE', onde: 'site', site: 'supabase-plano',
+    legenda: 'supabase.com · cobrança da organização',
+    passos: [
+      { texto: 'Se o site pedir, entre na sua conta do Supabase (o mesmo jeito que você usou para ligar a conta).', botao: 'Continue with GitHub', traducao: 'Continue with GitHub quer dizer "Entrar com o GitHub"', volta: /\/dashboard\/sign-in/ },
+      { texto: 'Se o site perguntar qual organização, escolha a organização Atlas (ou a sua, se tiver outra).', chega: /\/dashboard\/org\/[^/]+\/billing/ },
+      { texto: 'Em Subscription Plan, toque em Change subscription plan.', botao: 'Change subscription plan', traducao: 'Change subscription plan quer dizer "Mudar o plano"' },
+      { texto: 'Escolha o plano Pro e toque em Upgrade. O Supabase mostra o preço antes de confirmar. Se ele pedir, coloque o cartão ali mesmo: o cartão vai direto para o Supabase e o Atlas nunca vê o cartão.', botao: 'Upgrade', traducao: 'Upgrade quer dizer "Mudar para o plano melhor"' },
+      { texto: 'Pronto: com o plano pago, a sua conta aceita mais de 2 bancos. Volte e toque em Colocar no ar.' },
+    ],
+    fimTexto: 'Pronto, mudei o plano',
+    saber: 'A conta grátis do Supabase aceita 2 bancos ativos por organização. O plano pago (Pro) é por organização e o Supabase cobra no cartão do cliente. O banco do sistema nasce na primeira organização da conta (normalmente a chamada Atlas, criada pelo próprio Atlas).',
+  }
 }
