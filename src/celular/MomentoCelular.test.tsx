@@ -25,3 +25,25 @@ test('o celular aceita a ação "publicar" que chega do notebook (o botão não 
   const r = lerMomento({ obra_id: 'ponto', nivel: 'precisa', selo: 'Precisa de você', rotulo: 'X', titulo: 'A Vercel não publicou sozinha a versão nova do seu sistema.', texto: 'y', acoes: ['publicar', 'ajuda'], ajuda: [] })
   expect(r?.[1].acoes).toEqual(['publicar', 'ajuda'])
 })
+
+// Luiz (22/12/2026, "um problema, um botão" aprovado): no celular, um botão em destaque por aviso.
+describe('um botão em destaque', () => {
+  const destaque = () => screen.getAllByRole('button').filter((b) => b.classList.contains('cel-botao') && !b.classList.contains('cel-botao--sec')).map((b) => b.textContent)
+  test('Vercel recusou: só "Publicar agora" em destaque; Claude vira link e "Depois" vira o ×', () => {
+    render(<CartaoMomento m={vercel} ligado pedir={vi.fn()} />)
+    expect(destaque()).toEqual(['Publicar agora'])
+    expect(screen.getByRole('button', { name: 'Não entendeu? Fale com o Claude' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Depois' })).toHaveTextContent('×')
+  })
+  test('parou com Claude e tentar: o destaque é "Resolver com o Claude"; tentar de novo fica discreto', () => {
+    const m: MomentoCelular = { nivel: 'defeito', selo: 'Com defeito', rotulo: 'X', titulo: 'A obra parou.', texto: '', acoes: ['tentar', 'ajuda'], ajuda: [] }
+    render(<CartaoMomento m={m} ligado pedir={vi.fn()} />)
+    expect(destaque()).toEqual(['Resolver com o Claude'])
+    expect(screen.getByRole('button', { name: 'ou tentar de novo' })).toBeInTheDocument()
+  })
+  test('falta conta: o destaque é ligar a conta', () => {
+    const m: MomentoCelular = { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'X', titulo: 'Falta ligar o GitHub.', texto: '', acoes: ['contas', 'ajuda'], conta: 'GitHub', ajuda: [] }
+    render(<CartaoMomento m={m} ligado pedir={vi.fn()} onContas={vi.fn()} />)
+    expect(destaque()).toEqual(['Ligar o GitHub pelo celular'])
+  })
+})

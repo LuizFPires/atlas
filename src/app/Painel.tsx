@@ -491,6 +491,7 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
   // Luiz, 09/12/2026 ("Depois"): o aviso fecha, mas a obra nunca fica sem botão: vira a faixa "1 coisa esperando você".
   const chave = `${m.titulo}|${m.texto}`
   const [adiado, setAdiado] = useState<string | null>(null)
+  const [outras, setOutras] = useState(false)
   if (m.claude && pode.ajuda && !semAcoes && adiado === chave) {
     return (
       <section className="at-pn__faixa at-pn__faixa--esperando at-pn__faixa--compacta at-pn__adiado" role="status" aria-label="Coisa esperando você">
@@ -510,15 +511,24 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
   const nome = (a: AcaoObra) => (a === 'contas' && m.conta ? `Ligar o ${m.conta}` : a === 'ajuda' && m.nivel === 'defeito' ? 'Corrigir com a Ajuda do Atlas' : NOME_ACAO[a])
   // M50 (PalcoObra): sem opções nem conferências, a faixa é UMA linha — a frase à esquerda e os botões à direita.
   const compacta = !(m.opcoes && escolher) && !m.checagens && !m.fala
+  // Luiz (22/12/2026, "um problema, um botão"): num aviso, só a primeira ação fica à vista; o resto mora em "Outras opções" (fechado).
+  const juntar = ((m.claude && pode.ajuda) || m.nivel === 'defeito') && acoes.length > 1
+  const vistas = juntar ? acoes.slice(0, 1) : acoes
+  const guardadas = juntar ? acoes.slice(1) : []
+  const botaoDe = (a: AcaoObra, i: number) => <Botao key={a} variante={i === 0 && a !== 'diario' && a !== 'esperar' && a !== 'pausar' ? undefined : 'secundario'} className="at-pn__btn" onClick={() => fazer(a)}>{nome(a)}</Botao>
   const botoes = !semAcoes && acoes.length > 0 && (
     <div className="at-pn__faixa-acoes">
-      {acoes.map((a, i) => <Botao key={a} variante={i === 0 && a !== 'diario' && a !== 'esperar' && a !== 'pausar' ? undefined : 'secundario'} className="at-pn__btn" onClick={() => fazer(a)}>{nome(a)}</Botao>)}
-      {m.claude && pode.ajuda && <Botao variante="secundario" className="at-pn__btn" onClick={() => setAdiado(chave)}>Depois</Botao>}
+      {vistas.map(botaoDe)}
+      {guardadas.length > 0 && <button type="button" className="at-pn__outras" aria-expanded={outras} onClick={() => setOutras((v) => !v)}>Outras opções</button>}
+      {!juntar && m.claude && pode.ajuda && <Botao variante="secundario" className="at-pn__btn" onClick={() => setAdiado(chave)}>Depois</Botao>}
       {acoes.includes('pausar') && m.nivel === 'trabalhando' && <span className="at-pn__faixa-nota">Nada se perde: quando você toca em Continuar obra, ela segue de onde parou.</span>}
+      {outras && guardadas.length > 0 && <div className="at-pn__faixa-mais" role="group" aria-label="Outras opções">{guardadas.map((a) => botaoDe(a, 1))}</div>}
     </div>
   )
+  const fecharX = !semAcoes && juntar && m.claude && pode.ajuda && <button type="button" className="at-pn__faixa-x" aria-label="Depois" title="Depois" onClick={() => setAdiado(chave)}>×</button>
   return (
     <section className={`at-pn__faixa at-pn__faixa--${m.nivel}${compacta ? ' at-pn__faixa--compacta' : ''}`} role={alerta ? 'alert' : 'status'} aria-label="O que está acontecendo agora">
+      {fecharX}
       <span className="at-pn__faixa-bola" aria-hidden="true">{m.nivel === 'trabalhando' ? <span className="at-pn__faixa-pulso" /> : <Icone nome={m.nivel === 'esperando' || m.nivel === 'pausada' ? 'relogio' : 'alerta'} tamanho={22} />}</span>
       <div className="at-pn__faixa-txt">
         <span className="at-pn__faixa-rot">{m.rotulo}</span>

@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { TemaProvider } from '../tema/tema'
 import { ColocarNoAr } from './ColocarNoAr'
-import { criarNoArFixture, explicarErro, noArIndisponivel, type EstadoNoAr, type PonteNoAr } from './ponte-no-ar'
+import { criarNoArFixture, explicarErro, noArIndisponivel, type EstadoNoAr, type IdPassoNoAr, type PonteNoAr } from './ponte-no-ar'
 import { criarDominioFixture } from './ponte-dominio'
 
 const obra = { nome: 'Ponto', pasta: 'ponto' }
@@ -55,9 +55,14 @@ test('vistoria achou pontos: mostra em português e "Corrigir e continuar" segue
   await waitFor(() => expect(screen.getByText('ESTÁ NO AR · ENTREGA DAS CHAVES')).toBeInTheDocument(), { timeout: 3000 })
 })
 
-test('erro num passo: diz onde parou em português, religa a conta e tenta de novo', async () => {
+// Luiz (22/12/2026, protótipo "Um problema, um botão" aprovado): um destaque por vez. Conta desligada → "Religar a conta do X";
+// depois de religar, o destaque vira "Já religuei: continuar". "Chamar o Claude" vira link pequeno, e a Ajuda não abre sozinha quando o conserto já está na tela.
+const erroEm = (motivo: string, passo: IdPassoNoAr = 'banco'): EstadoNoAr => ({ fase: 'erro', nome: 'pontoampla', passos: [{ id: 'vistoria', estado: 'feito' }, { id: passo, estado: 'erro' }], achados: [], endereco: null, erro: { passo, motivo }, avisos: [] })
+const destaques = () => screen.getAllByRole('button').filter((b) => b.classList.contains('at-noar__prim')).map((b) => b.textContent)
+
+test('erro num passo: diz onde parou, um destaque só (religar), depois "Já religuei: continuar"', async () => {
   const user = userEvent.setup()
-  const erro: EstadoNoAr = { fase: 'erro', nome: 'pontoampla', passos: [{ id: 'vistoria', estado: 'feito' }, { id: 'banco', estado: 'erro' }, { id: 'publicar', estado: 'falta' }, { id: 'github', estado: 'falta' }, { id: 'teste', estado: 'falta' }, { id: 'celular', estado: 'falta' }], achados: [], endereco: null, erro: { passo: 'banco', motivo: 'sem-conta-supabase' }, avisos: [] }
+  const erro = erroEm('sem-conta-supabase')
   const iniciados: string[] = []
   const ponte: PonteNoAr = { ...criarNoArFixture(), estado: async () => erro, iniciar: async (_p, n) => { iniciados.push(n); return erro } }
   const ligar = vi.fn()
@@ -65,13 +70,50 @@ test('erro num passo: diz onde parou em português, religa a conta e tenta de no
   montar(ponte, { onLigarContas: ligar, onAjuda: ajuda })
   expect(await screen.findByText(/PAROU NO PASSO: BANCO DE DADOS/)).toBeInTheDocument()
   expect(screen.getByText(explicarErro('sem-conta-supabase').frase)).toBeInTheDocument()
-  expect(screen.queryByRole('img', { name: /QR code/ })).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Religar a conta' }))
+  expect(destaques()).toEqual(['Religar a conta do Supabase →'])
+  expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull()
+  expect(ajuda).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Religar a conta do Supabase →' }))
   expect(ligar).toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Tentar de novo →' }))
+  expect(destaques()).toEqual(['Já religuei: continuar →'])
+  await user.click(screen.getByRole('button', { name: 'Já religuei: continuar →' }))
   expect(iniciados).toEqual(['pontoampla'])
-  await user.click(screen.getByRole('button', { name: 'Chamar o Claude' }))
+  await user.click(screen.getByRole('button', { name: 'Não entendeu? Fale com o Claude' }))
   expect(ajuda).toHaveBeenCalledWith({ onde: 'colocar no ar', erro: 'sem-conta-supabase' })
+})
+
+test('erro sem conserto conhecido: só "Tentar de novo" em destaque e a Ajuda abre sozinha, como antes', async () => {
+  const ajuda = vi.fn()
+  montar({ ...criarNoArFixture(), estado: async () => erroEm('teste-timeout', 'teste') }, { onAjuda: ajuda, onLigarContas: vi.fn() })
+  await screen.findByText(/PAROU NO PASSO/)
+  expect(destaques()).toEqual(['Tentar de novo →'])
+  expect(screen.getByRole('button', { name: 'Não deu? Fale com o Claude' })).toBeInTheDocument()
+  expect(ajuda).toHaveBeenCalledWith({ onde: 'colocar no ar', erro: 'teste-timeout' })
+})
+
+test('erro que o Atlas corrige: só "Corrigir e continuar", sem "Tentar de novo" (que repetiria o mesmo erro)', async () => {
+  const ajuda = vi.fn()
+  montar({ ...criarNoArFixture(), estado: async () => erroEm('vercel-build', 'publicar') }, { onAjuda: ajuda })
+  await screen.findByText(/PAROU NO PASSO/)
+  expect(destaques()).toEqual(['Corrigir e continuar →'])
+  expect(screen.queryByRole('button', { name: /Tentar de novo/ })).toBeNull()
+  expect(ajuda).not.toHaveBeenCalled()
+})
+
+test('limite grátis do Supabase: só "Mudar o plano" em destaque; depois, "Já mudei: continuar"', async () => {
+  const user = userEvent.setup()
+  montar({ ...criarNoArFixture(), estado: async () => erroEm('supabase-limite-gratis') }, { onGuiaSupabasePlano: vi.fn(), onAjuda: vi.fn() })
+  await screen.findByText(/PAROU NO PASSO/)
+  expect(destaques()).toEqual(['Mudar o plano do Supabase (passo a passo) →'])
+  await user.click(screen.getByRole('button', { name: /Mudar o plano do Supabase/ }))
+  expect(destaques()).toEqual(['Já mudei: continuar →'])
+})
+
+test('cobrança desligada: o destaque é ligar o Asaas; o Stripe fica como escolha discreta', async () => {
+  montar({ ...criarNoArFixture(), estado: async () => erroEm('pagamento-desligado', 'publicar') }, { onLigarConta: vi.fn(), onAjuda: vi.fn() })
+  await screen.findByText(/PAROU NO PASSO/)
+  expect(destaques()).toEqual(['Criar e ligar o Asaas →'])
+  expect(screen.getByRole('button', { name: 'Prefiro o Stripe →' })).toBeInTheDocument()
 })
 
 test('sem adaptador: não finge que publicou', async () => {

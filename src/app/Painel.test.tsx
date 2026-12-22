@@ -693,6 +693,7 @@ test('parou esperando a publicação (FIO): o cartão do "parou" tem o botão de
   // Opção C (09/12/2026): "Resolver agora" publica (é isso que falta); "Me explica" chama o Claude.
   await userEvent.click(await screen.findByRole('button', { name: 'Resolver agora' }))
   expect(onPublicar).toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Outras opções' }))
   await userEvent.click(screen.getByRole('button', { name: 'Me explica' }))
   expect(onPedirAjuda).toHaveBeenCalledWith({ pedido: 'Me explica o que aconteceu, de um jeito simples.', erro: fala })
 })
@@ -706,8 +707,26 @@ test('O Claude viu um problema: "Resolver agora" abre o Claude já pedindo para 
   expect(await screen.findByText('O Claude viu um problema. O motivo está abaixo.')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Resolver agora' }))
   expect(onPedirAjuda).toHaveBeenLastCalledWith({ pedido: 'Ache a causa deste problema e resolva.', erro: fala })
+  await userEvent.click(screen.getByRole('button', { name: 'Outras opções' }))
   await userEvent.click(screen.getByRole('button', { name: 'Me explica' }))
   expect(onPedirAjuda).toHaveBeenLastCalledWith({ pedido: 'Me explica o que aconteceu, de um jeito simples.', erro: fala })
+})
+
+// Luiz (22/12/2026, "um problema, um botão" aprovado): no aviso, só "Resolver agora" à vista; o resto fica em "Outras opções"
+// (fechado) e "Depois" vira o × no canto.
+test('aviso do Claude: um botão só à vista, o resto em "Outras opções", "Depois" no ×', async () => {
+  const fx = criarPainelFixture({ agora })
+  const fala = 'Os testes da etapa falharam três vezes: a tela de entrar não abre.'
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }) }
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPedirAjuda={vi.fn()} sondagemMs={0} /></TemaProvider>)
+  const faixa = (await screen.findByText('O Claude viu um problema. O motivo está abaixo.')).closest('section')!
+  const acoes = faixa.querySelector('.at-pn__faixa-acoes')!
+  expect(within(acoes as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Resolver agora', 'Outras opções'])
+  expect(within(faixa).getByRole('button', { name: 'Depois' })).toHaveTextContent('×')
+  expect(within(faixa).queryByRole('button', { name: 'Me explica' })).toBeNull()
+  await userEvent.click(within(faixa).getByRole('button', { name: 'Outras opções' }))
+  expect(within(faixa).getByRole('button', { name: 'Me explica' })).toBeInTheDocument()
+  expect(within(faixa).getByRole('button', { name: 'Ver o diário completo' })).toBeInTheDocument()
 })
 
 // Luiz, 09/12/2026 ("Faça as 2"): "Depois" fecha o aviso, mas a obra nunca fica sem botão: vira a faixa "1 coisa esperando você".

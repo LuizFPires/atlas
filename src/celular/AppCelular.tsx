@@ -14,7 +14,8 @@ import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
 import { CartaoNuvem, JeitoNaConta, rotuloDoLugar, type AcaoNuvem } from './NuvemCelular'
 import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
 import type { Idioma } from '../i18n/idioma'
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { FilaAvisos, temAvisos } from './FilaAvisos'
 import { Icone } from '../ui/Icone'
 import { useVoz } from '../ui/voz'
 import { Monograma } from '../marca/Marca'
@@ -847,6 +848,12 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
   const agir = async (f: () => Promise<void>) => { setIndo(true); try { await f() } finally { setIndo(false) } }
   const total = obra?.total_etapas ?? 0
   const prontos = !obra ? 0 : obra.estado === 'pronta' ? total : Math.max(0, Math.min(total, obra.etapa_atual.numero - 1))
+  const avisosDaObra = pedir ? [
+    momento?.ocorrencia ? <Fragment key="oc"><CartaoOcorrencia oc={momento.ocorrencia} notebook={notebook} ligado={ligado} pedir={pedir} subirArquivo={subirArquivo} />{precisaAgir(momento) && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} soBotoes />}</Fragment>
+      : precisaAgir(momento) ? <CartaoMomento key="momento" m={momento} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} /> : null,
+    momento?.trava ? <CartaoTrava key="trava" trava={momento.trava} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} /> : null,
+  ] : []
+  const comAviso = temAvisos(avisosDaObra)
   return (
     <main className="cel">
       <header className="cel-topo">
@@ -867,9 +874,9 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
         {usarSimples && pedir && <CartaoUsar nome={nome} noar={momento?.noar} ligado={ligado} naNuvem={!!nuvem && !nuvem.pausada} pedir={pedir} />}
         {onVerPrototipo && <CartaoPrototipo onAbrir={onVerPrototipo} />}
         <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} pronta={pronta} obraParada={pausada} onContinuar={onContinuar ? () => { void onContinuar() } : undefined} />
-        {momento?.ocorrencia && pedir && <CartaoOcorrencia oc={momento.ocorrencia} notebook={notebook} ligado={ligado} pedir={pedir} subirArquivo={subirArquivo} />}
-        {precisaAgir(momento) && pedir && <CartaoMomento m={momento} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} soBotoes={!!momento.ocorrencia} />}
-        {momento?.trava && pedir && <CartaoTrava trava={momento.trava} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} />}
+        {/* Luiz (22/12/2026, "um problema, um botão"): um aviso por vez, o mais urgente primeiro (o que só o dono resolve, defeito,
+            conta); os outros esperam na pílula "+N avisos esperando". */}
+        <FilaAvisos avisos={avisosDaObra} />
         {momento?.noar && pedir && !usarSimples && <CartaoNoAr noar={momento.noar} ligado={ligado || (!!nuvem && !nuvem.pausada)} pedir={pedir} onContas={() => setContas(true)} />}
         {momento?.noar && pedir && momento.mudanca && <CartaoMudanca esperando={esperando} mudanca={momento.mudanca} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} />}
         {/* Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */}
@@ -887,7 +894,7 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
         {recadoMudanca && <p role="status" className="cel-sub" style={{ lineHeight: 1.45, margin: '0 0 8px' }}>{recadoMudanca}</p>}
         {pausada
           ? <button type="button" className="cel-botao" disabled={indo || !obra} onClick={() => agir(onContinuar)}>Continuar a obra</button>
-          : <button type="button" className={pronta ? 'cel-botao cel-botao--sec' : 'cel-botao'} disabled={!obra || !pedir} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><Icone nome="microfone" />Pedir mudança</button>}
+          : <button type="button" className={pronta || comAviso ? 'cel-botao cel-botao--sec' : 'cel-botao'} disabled={!obra || !pedir} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><Icone nome="microfone" />Pedir mudança</button>}
       </footer>
       {folha === 'menu' && <MenuDaObra podePausar={!indo && !!obra && obra.estado !== 'pronta'} onPausar={() => void agir(onPausar)} onFechar={() => setFolha(null)} />}
       {folha === 'mudanca' && pedir && <FolhaPedirMudanca ligado={ligado} pedir={(texto) => pedir('mudanca', { etapa: 'entender', texto })} onEnviado={setRecadoMudanca} onFechar={() => setFolha(null)} />}
@@ -1271,10 +1278,11 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
             <h1 className="cel-titulo">Algo deu errado no notebook.</h1>
             <p className="cel-texto">{projeto.mensagem || 'O notebook não conseguiu terminar este passo.'}</p>
             {/* Tudo pelo celular (28/11/2026): tentar de novo e a Ajuda daqui, sem mandar abrir o notebook. */}
-            <CartaoMomento m={{ nivel: 'defeito', selo: 'Com defeito', rotulo: 'DEU ERRO', titulo: 'Quer ajuda para entender?', texto: 'O Claude sabe o que aconteceu e explica daqui.', acoes: ['ajuda'], ajuda: estado?.momentos[obraId]?.ajuda ?? [] }} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
+            {/* 22/12/2026 ("um problema, um botão"): um destaque só (o Claude); tentar de novo fica discreto. */}
+            <CartaoMomento semDepois m={{ nivel: 'defeito', selo: 'Com defeito', rotulo: 'DEU ERRO', titulo: 'Quer ajuda para entender?', texto: 'O Claude sabe o que aconteceu, explica e corrige daqui.', acoes: ['ajuda'], ajuda: estado?.momentos[obraId]?.ajuda ?? [] }} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} />
+            <button type="button" className="cel-link cel-link--centro" onClick={() => void pedir('repetir', obraId)}>ou tentar de novo</button>
           </div>
           <footer className="cel-rodape">
-            <button type="button" className="cel-botao" onClick={() => void pedir('repetir', obraId)}>Tentar de novo</button>
             <button type="button" className="cel-botao cel-botao--sec" onClick={irObras}>Voltar para Minhas obras</button>
           </footer>
         </main>

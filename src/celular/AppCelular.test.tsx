@@ -425,7 +425,7 @@ test('início: os avisos saem da tela inicial (moram em Conta) e os apps prontos
 })
 
 // Rafael (28/11/2026): "A obra parou… Abra o Atlas no notebook" e não dava para seguir pelo celular.
-test('obra travada: o celular mostra o motivo de verdade e o "Tentar de novo" manda o notebook religar', async () => {
+test('obra travada: o celular mostra o motivo de verdade e o "tentar de novo" manda o notebook religar', async () => {
   const api = criarApiCelularFixture({ travada: true })
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
@@ -433,7 +433,8 @@ test('obra travada: o celular mostra o motivo de verdade e o "Tentar de novo" ma
   expect(within(cartao).getByText(/Os testes da etapa 10 não passaram/)).toBeInTheDocument()
   expect(within(cartao).getByText('Testes da etapa')).toBeInTheDocument()
   expect(screen.queryByText(/Abra o Atlas no notebook/)).toBeNull()
-  await userEvent.click(within(cartao).getByRole('button', { name: 'Tentar de novo' }))
+  // 22/12/2026: o destaque é "Resolver com o Claude"; tentar de novo fica discreto, ainda a um toque.
+  await userEvent.click(within(cartao).getByRole('button', { name: 'ou tentar de novo' }))
   expect(api.pedidos.at(-1)).toEqual({ tipo: 'continuar', obra_id: 'o1', dados: {} })
   // o notebook (simulado) religou: o cartão some e a obra volta a andar
   await waitFor(() => expect(screen.queryByRole('region', { name: 'O que a obra precisa' })).toBeNull())
@@ -971,7 +972,11 @@ describe('tudo pelo celular', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Agenda nova/ }))
     expect(await screen.findByText('O Claude não respondeu a tempo.')).toBeInTheDocument()
     expect(screen.queryByText(/Abra o Atlas no notebook/)).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    // 22/12/2026 ("um problema, um botão"): um destaque só (Resolver com o Claude); tentar de novo fica discreto; sem "Depois".
+    const destaques = screen.getAllByRole('button').filter((b) => b.classList.contains('cel-botao') && !b.classList.contains('cel-botao--sec')).map((b) => b.textContent)
+    expect(destaques).toEqual(['Resolver com o Claude'])
+    expect(screen.queryByRole('button', { name: 'Depois' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'ou tentar de novo' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'repetir', obra_id: 'c9', dados: {} })
   })
 

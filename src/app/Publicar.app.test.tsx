@@ -43,8 +43,9 @@ test('sem adaptador: não finge que publicou (sem QR, botão desligado)', async 
   expect(screen.queryByRole('img', { name: /QR code/ })).toBeNull()
 })
 
-test('erro ao colocar no ar: a Ajuda do Atlas abre sozinha, sabendo onde parou', async () => {
-  const erro: EstadoNoAr = { fase: 'erro', nome: 'ponto', passos: PASSOS_NO_AR.map((p) => ({ id: p.id, estado: p.id === 'publicar' ? 'erro' : p.id === 'vistoria' || p.id === 'banco' ? 'feito' : 'falta' })), achados: [], endereco: null, erro: { passo: 'publicar', motivo: 'vercel-deploy' }, avisos: [] }
+// 22/12/2026: só abre sozinha quando o Atlas não conhece o conserto (com conserto, o botão certo já está na tela).
+test('erro ao colocar no ar sem conserto conhecido: a Ajuda do Atlas abre sozinha, sabendo onde parou', async () => {
+  const erro: EstadoNoAr = { fase: 'erro', nome: 'ponto', passos: PASSOS_NO_AR.map((p) => ({ id: p.id, estado: p.id === 'teste' ? 'erro' : p.id === 'vistoria' || p.id === 'banco' || p.id === 'publicar' ? 'feito' : 'falta' })), achados: [], endereco: null, erro: { passo: 'teste', motivo: 'teste-timeout' }, avisos: [] }
   await ate({ ...criarNoArFixture(), estado: async () => erro })
   expect(await screen.findByRole('complementary', { name: 'Claude' })).toBeInTheDocument()
 })
