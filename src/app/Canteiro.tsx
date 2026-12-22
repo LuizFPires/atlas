@@ -33,7 +33,7 @@ const PASSO: Record<Exclude<EtapaObra, 'obra'>, { n: number; proximo: string }> 
 type LeituraPainel = { pct: number; parada?: ParadaReal | null; pausadaPorVoce?: boolean; agora?: QuemTrabalha[]; trava?: TravaObra | null; naFila?: { depoisDe: string; nome: string } | null }
 /** Situação de uma obra em construção, para o selo e a linha do cartão. */
 type Vivo = { selo: string; linha: string; acao: string; tom: 'lime' | 'cinza' | 'ambar'; religar?: boolean; volta?: string; travaVoce?: boolean; travaResumo?: string; travaLinha?: string }
-type Lida = { pasta: string; nome: string; fase: FaseObra; vivo?: Vivo; noAr?: SituacaoObra['noAr'] }
+type Lida = { pasta: string; nome: string; fase: FaseObra; vivo?: Vivo; noAr?: SituacaoObra['noAr']; origem?: SituacaoObra['origem'] }
 
 function vivoDa(l: LeituraPainel | null, parouEm: string | null | undefined): Vivo | undefined {
   if (!l) return undefined
@@ -111,7 +111,7 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
         const leitura = s.plano && painel ? await painel.ler(pasta).catch(() => null) : null
         const fase = faseDaObra(s, leitura ? leitura.pct : null)
         const vivo = fase.etapa === 'obra' && !fase.concluida ? vivoDa(leitura, parada?.pasta === pasta ? parada.paradaEm : undefined) : undefined
-        out.push({ pasta, nome: s.nome || nomeDaPasta(pasta), fase, vivo, noAr: s.noAr })
+        out.push({ pasta, nome: s.nome || nomeDaPasta(pasta), fase, vivo, noAr: s.noAr, ...(s.origem ? { origem: s.origem } : {}) })
       }
       const f = modo === 'canteiro' && construcao?.fila ? await construcao.fila().catch(() => null) : null
       if (!vivo) return
@@ -295,6 +295,8 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
 
 const diaDe = (iso: string | null): string | null => { if (!iso) return null; const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString(localDaTela(), { day: '2-digit', month: '2-digit', timeZone: fusoDaTela() }) }
 
+const horaDe = (iso: string): string => { const d = new Date(iso); const h = d.toLocaleTimeString(localDaTela(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: fusoDaTela() }); return h.replace(':', 'h') }
+
 function Cartao({ o, enderecoDe, onAbrir, onExcluir, onEnviar }: { o: Lida; enderecoDe?: () => string | null; onAbrir: () => void; onExcluir?: () => void; onEnviar?: () => void }) {
   const [emCima, setEmCima] = useState(false)
   const { fase } = o
@@ -316,6 +318,8 @@ function Cartao({ o, enderecoDe, onAbrir, onExcluir, onEnviar }: { o: Lida; ende
         </span>
         <span className="at-ct__corpo">
           <span className="at-ct__nome-linha"><b className="at-ct__nome" title={o.pasta}>{o.nome}</b>{!inacabada && !fase.concluida && fase.pct !== undefined && <span className="at-ct__pct">{textoAvanco(fase.pct)}%</span>}</span>
+          {/* Luiz (21/12/2026 20h38, opção A): de onde a obra veio, discreto, embaixo do nome; a frase inteira ao passar o mouse. */}
+          {o.origem && diaDe(o.origem.em) && <span className="at-ct__origem" title={`Esta obra começou de uma ideia falada no celular em ${diaDe(o.origem.em)}, às ${horaDe(o.origem.em)}.`}><Icone nome="celular" tamanho={11} />{`do celular · ${diaDe(o.origem.em)}`}</span>}
           {!fase.concluida && <span className="at-ct__barra" aria-hidden="true"><i style={{ width: `${inacabada ? ((passo!.n - 1) / 6) * 100 : (fase.pct ?? 0)}%` }} /></span>}
           {fase.concluida && o.noAr
             ? <><span className="at-ct__end">{o.noAr.endereco}</span>{diaDe(o.noAr.quando) && <span className="at-ct__linha">Concluída em {diaDe(o.noAr.quando)}</span>}</>

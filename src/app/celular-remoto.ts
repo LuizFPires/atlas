@@ -365,7 +365,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     // Reentrega depois de desligar no meio: reaproveita a pasta que já foi criada para este pedido.
     let o = memoria.ler()[ped.obra_id]
     if (!o) {
-      const criada = await p.obras.criarSubpasta(nome)
+      // Luiz (21/12/2026 20h38): a obra guarda que veio do celular e quando (o cartão do Canteiro mostra "do celular · 14/12").
+      const criada = await p.obras.criarSubpasta(nome, { origem: { de: 'celular', em: ped.criado_em } })
       o = { pasta: criada.pasta, nome }
       lembrar(ped.obra_id, o)
     }

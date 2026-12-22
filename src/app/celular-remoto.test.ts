@@ -1310,3 +1310,13 @@ test('saúde das obras: manda o retrato de todas as obras (etapas, alertas e ver
   await ex.publicarSaude(true)
   expect(enviados).toHaveLength(2)
 })
+
+// Luiz (21/12/2026 20h38): a obra que nasce de uma ideia do celular guarda de onde veio e quando (o cartão do Canteiro mostra).
+test('obra nova pelo celular: a pasta nasce marcada como "do celular", com a hora do pedido', async () => {
+  const { ex, memoria, pontes } = montar([[obraNova({}) as PedidoRemoto]])
+  const criar = vi.spyOn(pontes.obras, 'criarSubpasta')
+  await ex.batida()
+  await ex.ocioso()
+  expect(memoria.ler()['c0123456789abcdef'].pasta).toBeTruthy()
+  expect(criar).toHaveBeenCalledWith(expect.any(String), { origem: { de: 'celular', em: '2026-11-23T10:00:00Z' } })
+})

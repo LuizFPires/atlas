@@ -128,3 +128,14 @@ test('situação: o nome da obra vem como a pessoa escreveu (protótipo ou marca
   fs.mkdirSync(path.join(raiz, 'sem-nome'))
   assert.equal('nome' in (await o.situacao('sem-nome')), false)
 })
+
+// Luiz (21/12/2026 20h38, opção A aprovada): a obra que começou no celular guarda de onde veio e o cartão mostra "do celular · 14/12".
+test('obra criada a partir do celular guarda a origem e a situação devolve; origem estranha é ignorada', async () => {
+  const { o } = montar()
+  const { pasta } = await o.criarSubpasta('Atlas queria fazer', { origem: { de: 'celular', em: '2026-12-14T14:03:00.176Z' } })
+  assert.deepEqual((await o.situacao(pasta)).origem, { de: 'celular', em: '2026-12-14T14:03:00.176Z' })
+  const normal = await o.criarSubpasta('Agenda')
+  assert.equal((await o.situacao(normal.pasta)).origem, undefined)
+  const ruim = await o.criarSubpasta('Outra', { origem: { de: 'internet', em: 'ontem' } })
+  assert.equal((await o.situacao(ruim.pasta)).origem, undefined)
+})

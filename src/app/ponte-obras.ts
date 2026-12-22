@@ -19,7 +19,7 @@ export interface PonteObras {
   /** Subpastas que já existem (uma por obra). */
   listar(): Promise<string[]>
   /** Cria a subpasta da obra dentro de Atlas\Obras. Nunca sobrescreve uma que já existe. */
-  criarSubpasta(nome: string): Promise<ObraCriada>
+  criarSubpasta(nome: string, opcoes?: { origem?: { de: 'celular'; em: string } }): Promise<ObraCriada>
   /** Abre Atlas\Obras no Explorador de Arquivos. */
   abrirPasta(): Promise<void>
   /** Onde a obra parou (Minhas obras → "Continuar"): o que cada etapa já deixou na pasta. */
@@ -70,20 +70,22 @@ export interface ObrasFixture extends PonteObras {
 /** Mock do modo fixture: não toca no disco. */
 export function criarObrasFixture(usuario = 'Zé', iniciais: string[] = []): ObrasFixture {
   const criadas = [...iniciais]
+  const origens = new Map<string, { de: 'celular'; em: string }>()
   let aberturas = 0
   return {
     criadas,
     get aberturas() { return aberturas },
     raiz: () => raizDasObras(usuario),
     async listar() { return [...criadas] },
-    async criarSubpasta(nome) {
+    async criarSubpasta(nome, opcoes) {
       const pasta = pastaLivre(nome, criadas)
       criadas.push(pasta)
+      if (opcoes?.origem) origens.set(pasta, opcoes.origem)
       return { pasta, caminho: `${raizDasObras(usuario)}\\${pasta}` }
     },
     async abrirPasta() { aberturas++ },
     // Fixture: obra criada aqui ainda não tem nenhuma etapa feita.
-    async situacao(pasta) { if (!criadas.includes(pasta)) throw new Error('obra-inexistente'); return { estilo: false, prototipo: false, marca: false, plano: false } },
+    async situacao(pasta) { if (!criadas.includes(pasta)) throw new Error('obra-inexistente'); const o = origens.get(pasta); return { estilo: false, prototipo: false, marca: false, plano: false, ...(o ? { origem: o } : {}) } },
   }
 }
 
