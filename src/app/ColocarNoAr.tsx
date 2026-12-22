@@ -121,6 +121,9 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
   const bancoCheio = Boolean(antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && !antes.supabasePago && antes.bancosAtivos !== null && antes.bancosAtivos >= 2)
   const semSupabase = Boolean(antes?.precisaBanco && !antes.contaLigada)
   const semFly = Boolean(antes?.precisaRobo && !antes.roboLigado)
+  // Luiz (22/12/2026): uma ação em destaque. Enquanto algo trava a publicação, o destaque é o primeiro que falta, e o "Colocar no ar" fica quieto.
+  const falta: 'supabase' | 'fly' | 'plano' | null = semSupabase && onLigarContas ? 'supabase' : semFly && onLigarConta ? 'fly' : bancoCheio && onGuiaSupabasePlano ? 'plano' : null
+  const cls = (q: typeof falta) => (falta === q ? 'at-noar__prim' : 'at-noar__sec')
   const semPagamento = Boolean(antes?.precisaPagamento && !antes.pagamentoLigado)
   const botoesPagamento = onLigarConta && (
     <span className="at-noar__duplo">
@@ -252,7 +255,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                 {semSupabase && (
                   <div className="at-noar__antes" role="alert">
                     <span>Este sistema precisa de um banco de dados na sua conta do Supabase, e ela não está ligada a este computador. Sem ela, a publicação para no passo do banco.</span>
-                    {onLigarContas && <button type="button" className="at-noar__sec" onClick={onLigarContas}>Ligar a conta do Supabase</button>}
+                    {onLigarContas && <button type="button" className={cls('supabase')} onClick={onLigarContas}>Ligar a conta do Supabase</button>}
                   </div>
                 )}
                 {/* Luiz, 08/12/2026: todo sistema começa grátis (teste com a equipe); a cobrança se liga depois, quando ele quiser. */}
@@ -276,14 +279,14 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                 {semFly && (
                   <div className="at-noar__antes" role="alert">
                     <span>Este sistema tem um robô que trabalha sozinho, e ele mora no Fly.io (o funcionário dos fundos). A conta do Fly.io ainda não está ligada: o Colocar no ar espera por ela.</span>
-                    {onLigarConta && <button type="button" className="at-noar__sec" onClick={() => onLigarConta('fly')}>Criar e ligar o Fly.io →</button>}
+                    {onLigarConta && <button type="button" className={cls('fly')} onClick={() => onLigarConta('fly')}>Criar e ligar o Fly.io →</button>}
                   </div>
                 )}
                 {bancoCheio && (
                   <div className="at-noar__antes" role="alert">
                     <span>A sua conta do Supabase já tem {antes?.bancosAtivos} bancos ativos. Na conta grátis o limite é 2, e o Supabase vai recusar o banco novo deste sistema.</span>
                     <span>Para este sistema ter o banco dele, mude a sua conta do Supabase para o plano pago. O Atlas mostra o passo a passo, com o site aqui dentro.</span>
-                    {onGuiaSupabasePlano && <button type="button" className="at-noar__sec" onClick={onGuiaSupabasePlano}>Mudar o plano do Supabase (passo a passo) →</button>}
+                    {onGuiaSupabasePlano && <button type="button" className={cls('plano')} onClick={onGuiaSupabasePlano}>Mudar o plano do Supabase (passo a passo) →</button>}
                   </div>
                 )}
                 {antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && antes.supabasePago && (
@@ -292,7 +295,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                 {antes?.precisaBanco && antes.bancoNovo && antes.contaLigada && !antes.supabasePago && antes.bancosAtivos !== null && antes.bancosAtivos < 2 && (
                   <span className="at-noar__nota">Você usa {antes.bancosAtivos} de 2 bancos da conta grátis do Supabase; este sistema vai usar mais 1.</span>
                 )}
-                <button type="button" className="at-noar__prim" disabled={!nome || noAr.indisponivel} onClick={() => void colocar(nome)}>Colocar no ar →</button>
+                <button type="button" className={falta ? 'at-noar__sec' : 'at-noar__prim'} disabled={!nome || noAr.indisponivel} onClick={() => void colocar(nome)}>{falta ? 'Colocar no ar mesmo assim' : 'Colocar no ar →'}</button>
                 {noAr.indisponivel && <span className="at-noar__nota" role="status">Esta parte ainda não está ligada neste computador. O Atlas não finge que publicou.</span>}
                 <span className="at-noar__nota">Daqui pra frente o Atlas faz tudo sozinho: vistoria, banco de dados, publicação e teste. Se algo der errado, ele corrige antes de abrir as portas.</span>
               </section>
@@ -350,13 +353,14 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
               <b className="at-noar__tit at-noar__tit--m">Antes de abrir as portas, o Atlas vai acertar isto:</b>
               <ul className="at-noar__achados">{estado.achados.map((a) => <li key={a}>{a}</li>)}</ul>
               <span className="at-noar__txt">O Atlas corrige pela mesma linha da obra, testa de novo e continua a publicação sozinho.</span>
+              {/* Travou: um destaque só (pedir ao Atlas) e um "tentar de novo" discreto; nunca dois botões que fazem a mesma coisa. */}
               {esperandoVez
                 ? <span className="at-noar__txt" role="status">{esperandoVez === 'nuvem' ? 'A obra está terminando um passo na nuvem do seu GitHub. Assim que ela devolver, o Atlas corrige sozinho; pode deixar esta tela aberta.' : 'Outra obra está trabalhando agora neste computador. Assim que ela terminar, o Atlas corrige sozinho; pode deixar esta tela aberta.'}</span>
-                : <button type="button" className="at-noar__prim" onClick={() => void corrigir()}>Corrigir e continuar →</button>}
-              {travou !== null && (
+                : travou === null || !onAjuda ? <button type="button" className="at-noar__prim" onClick={() => void corrigir()}>{travou === null ? 'Corrigir e continuar →' : 'Tentar de novo →'}</button> : null}
+              {travou !== null && onAjuda && !esperandoVez && (
                 <div className="at-noar__destravar">
-                  <button type="button" className="at-noar__sec" onClick={() => void corrigir()}>Tentar de novo</button>
-                  {onAjuda && <button type="button" className="at-noar__sec" onClick={() => onAjuda({ onde: 'a correção que a vistoria pediu antes de publicar', erro: travou || 'sem-codigo' })}>Pedir ao Atlas para destravar</button>}
+                  <button type="button" className="at-noar__prim" onClick={() => onAjuda({ onde: 'a correção que a vistoria pediu antes de publicar', erro: travou || 'sem-codigo' })}>Pedir ao Atlas para destravar</button>
+                  <button type="button" className="at-noar__link" onClick={() => void corrigir()}>ou tentar de novo</button>
                 </div>
               )}
             </section>

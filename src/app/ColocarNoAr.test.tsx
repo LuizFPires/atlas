@@ -152,7 +152,7 @@ test('correção travou de outro jeito: o cliente destrava pelo app (tentar de n
   await user.click(await screen.findByRole('button', { name: 'Pedir ao Atlas para destravar' }))
   expect(ajudas).toEqual([{ onde: 'a correção que a vistoria pediu antes de publicar', erro: 'claude-falhou' }])
   falhar = false
-  await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+  await user.click(screen.getByRole('button', { name: 'ou tentar de novo' }))
   await waitFor(() => expect(screen.getByText('ESTÁ NO AR · ENTREGA DAS CHAVES')).toBeInTheDocument(), { timeout: 3000 })
 })
 
@@ -458,4 +458,36 @@ test('na nuvem por padrão: diz que pode fechar o Atlas e desligar o computador;
   montar(comNuvem({ porQueNoComputador: 'nuvem-cobranca' }))
   expect(await screen.findByText('COLOCANDO NO AR · O ATLAS FAZ SOZINHO')).toBeInTheDocument()
   expect(screen.getByText('Esta vai pelo computador porque o sistema tem cobrança online. Deixe o Atlas aberto até terminar.')).toBeInTheDocument()
+})
+
+// Luiz (22/12/2026 06h54): no máximo UMA ação em destaque. Enquanto falta algo que trava a publicação, o destaque é o que falta.
+describe('uma ação em destaque antes de colocar no ar', () => {
+  const destaque = () => screen.getAllByRole('button').filter((b) => b.classList.contains('at-noar__prim')).map((b) => b.textContent)
+  test('falta ligar o Supabase: o destaque é "Ligar a conta do Supabase", não "Colocar no ar"', async () => {
+    montar({ ...criarNoArFixture(), conferirAntes: async () => ({ precisaBanco: true, bancoNovo: true, contaLigada: false, bancosAtivos: null }) }, { onLigarContas: vi.fn() })
+    await screen.findByRole('button', { name: 'Ligar a conta do Supabase' })
+    expect(destaque()).toEqual(['Ligar a conta do Supabase'])
+    expect(screen.getByRole('button', { name: /Colocar no ar mesmo assim/ })).toBeInTheDocument()
+  })
+  test('banco cheio: o destaque é mudar o plano', async () => {
+    montar({ ...criarNoArFixture(), conferirAntes: async () => ({ precisaBanco: true, bancoNovo: true, contaLigada: true, bancosAtivos: 2 }) }, { onGuiaSupabasePlano: vi.fn() })
+    await screen.findByRole('button', { name: /Mudar o plano do Supabase/ })
+    expect(destaque()).toEqual(['Mudar o plano do Supabase (passo a passo) →'])
+  })
+  test('nada travando: o único destaque é "Colocar no ar"', async () => {
+    montar(criarNoArFixture())
+    await screen.findByRole('button', { name: 'Colocar no ar →' })
+    expect(destaque()).toEqual(['Colocar no ar →'])
+  })
+  test('correção travou: só "Pedir ao Atlas para destravar" em destaque, sem dois botões que fazem a mesma coisa', async () => {
+    const user = userEvent.setup()
+    const base = criarNoArFixture({ passoMs: 5, reprovar: true })
+    montar({ ...base, corrigir: async () => { throw new Error('claude-falhou') } }, { onAjuda: vi.fn() })
+    await user.click(await screen.findByRole('button', { name: 'Colocar no ar →' }))
+    await user.click(await screen.findByRole('button', { name: 'Corrigir e continuar →' }))
+    await screen.findByRole('button', { name: 'Pedir ao Atlas para destravar' })
+    expect(destaque()).toEqual(['Pedir ao Atlas para destravar'])
+    expect(screen.queryByRole('button', { name: 'Corrigir e continuar →' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: /tentar de novo/i })).toHaveLength(1)
+  })
 })

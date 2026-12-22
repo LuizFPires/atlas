@@ -120,7 +120,10 @@ export function FichaTrava({ pasta, trava, ponte, navegador, onLigarContas, agor
                   <b>{o.nome}{o.recomendado && <em className="at-trava__tag">RECOMENDADO</em>}{o.atencao && <em className="at-trava__tag at-trava__tag--atencao">ATENÇÃO</em>}</b>
                   <span>{o.desc}</span>
                 </div>
-                <Botao variante={o.recomendado ? 'principal' : 'secundario'} onClick={() => agir(o)} disabled={o.acao === 'feito'}>{o.botao}</Botao>
+                {/* Luiz (22/12/2026): o que já está feito é situação, não botão travado em destaque. */}
+                {o.acao === 'feito'
+                  ? <span className="at-trava__feito" role="status"><Icone nome="check" tamanho={14} /> {o.botao.replace(/\s*✓\s*$/, '')}</span>
+                  : <Botao variante={o.recomendado ? 'principal' : 'secundario'} onClick={() => agir(o)}>{o.botao}</Botao>}
               </div>
             ))}
           </div>
