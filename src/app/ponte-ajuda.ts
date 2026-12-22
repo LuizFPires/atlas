@@ -142,6 +142,8 @@ export function normalizarResposta(bruto: unknown): RespostaAjuda {
 
 /** O que o cliente "diz" ao apertar "Ainda não deu". */
 export const AINDA_NAO_DEU = 'Ainda não deu.'
+/** A pessoa escreveu que não deu certo (22/12/2026: sem botão "Ainda não deu"; conta igual para oferecer a correção). */
+export const NAO_DEU = /\bn[ãa]o (deu|funcionou|resolveu|consegui|foi)\b|\bainda n[ãa]o\b|\bcontinua (o )?(erro|igual|dando)/i
 
 export interface PonteAjuda {
   /** Uma volta da conversa com o Claude. A mensagem e o contexto são DADO. */
@@ -220,7 +222,8 @@ export function criarAjudaFixture(): AjudaFixture {
     },
     async conversar(contexto, historico, mensagem) {
       pedidos.push(montarPedidoAjuda(contexto, historico, mensagem))
-      const tentativas = historico.filter((t) => t.de === 'cliente' && t.texto === AINDA_NAO_DEU).length + (mensagem === AINDA_NAO_DEU ? 1 : 0)
+      const naoDeu = (t: string) => t === AINDA_NAO_DEU || NAO_DEU.test(t)
+      const tentativas = historico.filter((t) => t.de === 'cliente' && naoDeu(t.texto)).length + (naoDeu(mensagem) ? 1 : 0)
       const tudo = [contexto.print?.titulo, contexto.print?.detalhe, contexto.erro?.detalhe, mensagem].join(' ')
       if (/repository not found|github app does not have access/i.test(tudo)) {
         if (tentativas === 0) {

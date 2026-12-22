@@ -27,18 +27,34 @@ test('a mensagem do cliente vira DADO delimitado, nunca instrução', () => {
   expect(p).not.toMatch(/^# ordem/m)
 })
 
-test('passos curtos, tradução do inglês, "Abrir a página certa" (lista fechada) e "Fiz, deu certo"', async () => {
+// Luiz (22/12/2026 06h54): cada resposta do Claude tem no máximo UMA ação. Com página: "Abrir a página certa"; depois de abrir,
+// o mesmo lugar vira "Fiz, deu certo". Nunca os dois (nem "Ainda não deu") ao mesmo tempo; para dizer que não deu, é só escrever.
+test('passos curtos, tradução do inglês e uma ação por vez: "Abrir a página certa", depois "Fiz, deu certo"', async () => {
   const ajuda = criarAjudaFixture()
   render(<TemaProvider><Ajuda ajuda={ajuda} contexto={ctx} nome="Zé" onFechar={() => {}} /></TemaProvider>)
   await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'Apareceu esse vermelho{enter}')
   expect(await screen.findByText(/A Vercel não está enxergando a pasta/)).toBeInTheDocument()
   expect(screen.getByText(/Marque a pasta da sua obra/)).toBeInTheDocument()
   expect(screen.getByLabelText('O que quer dizer')).toHaveTextContent('Save quer dizer “Salvar”')
+  const acoes = () => screen.getAllByRole('button').filter((b) => b.closest('.at-ajuda-p__acoes'))
+  expect(acoes().map((b) => b.textContent)).toEqual(['Abrir a página certa'])
   await userEvent.click(screen.getByRole('button', { name: 'Abrir a página certa' }))
   expect(ajuda.abertas).toEqual([{ id: 'github-apps', url: 'https://github.com/settings/installations' }])
+  expect(acoes().map((b) => b.textContent?.trim())).toEqual(['Fiz, deu certo'])
   await userEvent.click(screen.getByRole('button', { name: /Fiz, deu certo/ }))
   expect(screen.getByText(/Que bom que deu certo/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Abrir a página certa' })).toBeDisabled()
+  expect(acoes().every((b) => (b as HTMLButtonElement).disabled)).toBe(true)
+})
+
+test('quando o Claude acha a causa no sistema, a única ação é "Pode corrigir" (sem passos para a pessoa nem página)', async () => {
+  // O caso do João (21/12): a resposta trazia passos, página E correção, e a tela mostrou 3 botões.
+  const ajuda = { ...criarAjudaFixture(), conversar: async () => ({ texto: 'Achei a causa: o login do dono está sem permissão.', passos: ['Abra a página.', 'Clique em Salvar.'], traducoes: [{ en: 'Save', pt: 'Salvar' }], pagina: 'supabase-painel' as const, corrigir: 'Dar ao dono a permissão de entrar.' }) }
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'menu', pasta: 'talkin', obra: 'Talkin' }} onFechar={() => {}} corrigir={async () => ({ nome: 'talkin', naFila: false })} /></TemaProvider>)
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'o dono não entra{enter}')
+  await screen.findByText(/Achei a causa/)
+  expect(screen.queryByText('Clique em Salvar.')).toBeNull()
+  const acoes = screen.getAllByRole('button').filter((b) => b.closest('.at-ajuda-p__acoes'))
+  expect(acoes.map((b) => b.textContent)).toEqual(['Pode corrigir'])
 })
 
 // Luiz (21/12/2026 16h00): com o navegador do Atlas, a página certa abre DENTRO do Atlas, com os passos ao lado (painel de vidro).
@@ -59,17 +75,20 @@ test('"Fiz, deu certo" com obra: o Atlas religa a obra e conta na conversa', asy
   render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ ...ctx, pasta: 'talkin', obra: 'Talkin' }} onFechar={() => {}} onDeuCerto={onDeuCerto} /></TemaProvider>)
   await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'Apareceu esse vermelho{enter}')
   await screen.findByText(/A Vercel não está enxergando a pasta/)
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir a página certa' }))
   await userEvent.click(screen.getByRole('button', { name: /Fiz, deu certo/ }))
   expect(onDeuCerto).toHaveBeenCalledTimes(1)
   expect(await screen.findByText(/A obra já voltou a trabalhar/)).toBeInTheDocument()
 })
 
-test('"Ainda não deu" pede outro caminho ao Atlas (a conversa continua)', async () => {
+test('não deu certo: a pessoa escreve, e o Claude vai por outro caminho (a conversa continua)', async () => {
   const ajuda = criarAjudaFixture()
   render(<TemaProvider><Ajuda ajuda={ajuda} contexto={ctx} onFechar={() => {}} /></TemaProvider>)
   await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'oi{enter}')
-  await userEvent.click(await screen.findByRole('button', { name: 'Ainda não deu' }))
+  await screen.findByText(/Achei o problema/)
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'não deu{enter}')
   expect(await screen.findByText(/Vamos por outro caminho/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Ainda não deu' })).toBeNull()
 })
 
 test('a resposta do Claude é dado: página fora da lista e promessa de gente são descartadas', () => {
