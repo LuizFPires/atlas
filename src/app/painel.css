@@ -91,6 +91,11 @@
 :root[data-theme='claro'] .at-pn__selo--precisa { color: #9A4A06; }
 :root[data-theme='claro'] .at-pn__selo--defeito { color: #A8281D; }
 .at-pn__faixa { --cor: var(--lime); display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px; border-radius: 18px; background: var(--card); border: 1px solid var(--cor); }
+.at-pn__faixa { position: relative; }
+.at-pn__faixa-x { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--borda, var(--line)); background: transparent; color: var(--mute); font-size: 16px; line-height: 1; cursor: pointer; }
+.at-pn__faixa-x:hover { color: var(--text); }
+.at-pn__outras { padding: 0 4px; border: 0; background: none; color: var(--mute); font: 500 13px var(--font-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; align-self: center; }
+.at-pn__faixa-mais { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid var(--borda, var(--line)); }
 .at-pn__faixa--esperando, .at-pn__faixa--pausada { --cor: #F2B33D; }
 .at-pn__faixa--precisa { --cor: #FF9B4A; }
 .at-pn__faixa--defeito { --cor: #FF6B5E; }
@@ -392,3 +397,4 @@
 .at-pn__palco--cheio .at-pn__canteiro-rotulo { display: none; }
 /* Protótipo aprovado (18/12/2026): com um aviso por cima do canteiro, o aviso ocupa o lugar do término (que voltaria cortado). */
 .at-pn__avisos:has(.at-pn__faixa, .at-pn__precisa, .at-rg__convite) > .at-pn__hud--dir { display: none; }
+.at-pn__faixa:has(> .at-pn__faixa-x) { padding-right: 52px; }

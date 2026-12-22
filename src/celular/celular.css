@@ -591,3 +591,10 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-nuvem-conf__tit { display: flex; align-items: center; gap: 10px; }
 .cel-nuvem-conf__tit b { font-size: 17px; line-height: 1.3; }
 .cel-nuvem-conf .cel-aviso { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--aviso) 14%, transparent); color: var(--text); font-size: 14px; }
+
+/* Luiz (22/12/2026): "Depois" vira o × no canto do aviso. */
+.cel-momento { position: relative; }
+.cel-momento__x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--borda, #2c3036); background: transparent; color: var(--mute, #b4bbb2); font-size: 17px; line-height: 1; cursor: pointer; }
+.cel-mais-avisos { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--borda, #2c3036); background: transparent; color: var(--mute, #b4bbb2); font: 500 13px 'Geist', sans-serif; cursor: pointer; }
+.cel-mais-avisos i { width: 6px; height: 6px; border-radius: 50%; background: var(--ambar, #f2b84b); }
+.cel-momento__x ~ .cel-momento__selo, .cel-momento__x ~ .cel-momento__tit { padding-right: 38px; }

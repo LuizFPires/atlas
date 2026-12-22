@@ -81,6 +81,8 @@ const POR_QUE_COMPUTADOR: Record<string, string> = {
   'nuvem-recusou': 'a nuvem do seu GitHub não respondeu agora',
 }
 
+const NOMES_CONTA = { supabase: 'Supabase', vercel: 'Vercel', github: 'GitHub' } as const
+
 export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, onDominio, onLojas, onAjuda, onLigarContas, onGuiaSupabasePlano, onLigarConta, intervaloMs = 2000, dominio, abrirRegistro, onGuiaRegistro, dominioAberto = false, lojas, onGuiaLojas, lojasAberto = false, abrirSiteLojas, onVender, onPronto }: Props) {
   const [vendoDominio, setVendoDominio] = useState(dominioAberto)
   const [vendoLojas, setVendoLojas] = useState(lojasAberto)
@@ -125,22 +127,31 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
   const falta: 'supabase' | 'fly' | 'plano' | null = semSupabase && onLigarContas ? 'supabase' : semFly && onLigarConta ? 'fly' : bancoCheio && onGuiaSupabasePlano ? 'plano' : null
   const cls = (q: typeof falta) => (falta === q ? 'at-noar__prim' : 'at-noar__sec')
   const semPagamento = Boolean(antes?.precisaPagamento && !antes.pagamentoLigado)
-  const botoesPagamento = onLigarConta && (
-    <span className="at-noar__duplo">
-      <button type="button" className="at-noar__prim" onClick={() => onLigarConta('asaas')}>Criar e ligar o Asaas →</button>
-      <button type="button" className="at-noar__sec" onClick={() => onLigarConta('stripe')}>Prefiro o Stripe →</button>
-    </span>
-  )
   const comRobo = Boolean(antes?.precisaRobo)
 
-  // Deu erro de verdade: a Ajuda do Atlas abre sozinha, já sabendo onde parou (uma vez por erro).
+  // Luiz (22/12/2026, "um problema, um botão"): quando o Atlas sabe o conserto, só ele fica em destaque; depois de usar o conserto,
+  // o destaque vira "continuar". "Tentar de novo" só aparece sozinho quando não há conserto conhecido.
+  const motivoErro = estado?.fase === 'erro' ? estado.erro?.motivo ?? '' : ''
+  const contaDoErro = motivoErro ? explicarErro(motivoErro).conta : undefined
+  const conserto: 'plano' | 'conta' | 'pagamento' | 'fly' | 'corrigir' | null = !motivoErro ? null
+    : motivoErro === 'supabase-limite-gratis' && onGuiaSupabasePlano ? 'plano'
+    : contaDoErro && onLigarContas ? 'conta'
+    : (motivoErro === 'pagamento-desligado' || motivoErro === 'pagamento-recusada') && onLigarConta ? 'pagamento'
+    : motivoErro === 'fly-desligado' && onLigarConta ? 'fly'
+    : CORRIGIVEIS_NO_AR.includes(motivoErro) ? 'corrigir'
+    : null
+  const [consertou, setConsertou] = useState('')
+  const usouConserto = consertou !== '' && consertou === motivoErro
+  const usar = (fazer: () => void) => () => { setConsertou(motivoErro); fazer() }
+
+  // Deu erro de verdade e o Atlas não conhece o conserto: a Ajuda do Atlas abre sozinha, já sabendo onde parou (uma vez por erro).
   const avisado = useRef('')
   const chaveErro = estado?.fase === 'erro' && estado.erro ? `${estado.erro.passo}:${estado.erro.motivo}` : ''
   useEffect(() => {
-    if (!chaveErro || !onAjuda || avisado.current === chaveErro) return
+    if (!chaveErro || !onAjuda || conserto || avisado.current === chaveErro) return
     avisado.current = chaveErro
     onAjuda({ onde: 'colocar no ar', erro: chaveErro.split(':')[1] })
-  }, [chaveErro, onAjuda])
+  }, [chaveErro, onAjuda, conserto])
 
   const andando = estado?.fase === 'rodando' || estado?.fase === 'corrigindo'
   useEffect(() => {
@@ -379,17 +390,17 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                 </details>
               )}
               <Passos estado={estado} relogio={relogio} comRobo={comRobo} />
-              {estado.erro.motivo === 'supabase-limite-gratis' && onGuiaSupabasePlano && <button type="button" className="at-noar__prim" onClick={onGuiaSupabasePlano}>Mudar o plano do Supabase (passo a passo) →</button>}
-              {explicarErro(estado.erro.motivo).conta && onLigarContas && <button type="button" className="at-noar__sec" onClick={onLigarContas}>Religar a conta</button>}
-              {(estado.erro.motivo === 'pagamento-desligado' || estado.erro.motivo === 'pagamento-recusada') && botoesPagamento}
-              {estado.erro.motivo === 'fly-desligado' && onLigarConta && <button type="button" className="at-noar__prim" onClick={() => onLigarConta('fly')}>Criar e ligar o Fly.io →</button>}
-              {CORRIGIVEIS_NO_AR.includes(estado.erro.motivo)
-                ? <>
-                    <button type="button" className="at-noar__prim" onClick={() => void corrigir()}>Corrigir e continuar →</button>
-                    <button type="button" className="at-noar__sec" onClick={() => void colocar(estado.nome ?? nome)}>Tentar de novo</button>
-                  </>
-                : <button type="button" className="at-noar__prim" onClick={() => void colocar(estado.nome ?? nome)}>Tentar de novo →</button>}
-              {onAjuda && <button type="button" className="at-noar__sec" onClick={() => onAjuda({ onde: 'colocar no ar', erro: estado.erro?.motivo })}>Chamar o Claude</button>}
+              {usouConserto || !conserto
+                ? <button type="button" className="at-noar__prim" onClick={() => void colocar(estado.nome ?? nome)}>{!usouConserto ? 'Tentar de novo →' : conserto === 'conta' ? 'Já religuei: continuar →' : conserto === 'plano' ? 'Já mudei: continuar →' : 'Já liguei: continuar →'}</button>
+                : conserto === 'plano' ? <button type="button" className="at-noar__prim" onClick={usar(() => onGuiaSupabasePlano?.())}>Mudar o plano do Supabase (passo a passo) →</button>
+                : conserto === 'conta' ? <button type="button" className="at-noar__prim" onClick={usar(() => onLigarContas?.())}>Religar a conta do {NOMES_CONTA[contaDoErro!]} →</button>
+                : conserto === 'pagamento' ? <span className="at-noar__duplo">
+                    <button type="button" className="at-noar__prim" onClick={usar(() => onLigarConta?.('asaas'))}>Criar e ligar o Asaas →</button>
+                    <button type="button" className="at-noar__link" onClick={usar(() => onLigarConta?.('stripe'))}>Prefiro o Stripe →</button>
+                  </span>
+                : conserto === 'fly' ? <button type="button" className="at-noar__prim" onClick={usar(() => onLigarConta?.('fly'))}>Criar e ligar o Fly.io →</button>
+                : <button type="button" className="at-noar__prim" onClick={() => void corrigir()}>Corrigir e continuar →</button>}
+              {onAjuda && <button type="button" className="at-noar__link" onClick={() => onAjuda({ onde: 'colocar no ar', erro: estado.erro?.motivo })}>{conserto ? 'Não entendeu? Fale com o Claude' : 'Não deu? Fale com o Claude'}</button>}
             </section>
           )}
 

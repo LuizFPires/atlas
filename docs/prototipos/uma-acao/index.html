@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uma ação por problema · Atlas</title>
+<meta name="claude:search" content="Protótipo do Atlas comparando, lado a lado, como as telas de problema mostram vários botões hoje e como ficariam com um só botão em destaque: erro ao colocar no ar, faixa de problema no painel da obra e avisos no celular. Tema escuro com destaque verde-limão.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5/index.css">
+<style>
+  :root { --bg:#141619; --card:#1e2125; --card-b:#2c3036; --card2:#22262b; --text:#edefea; --mute:#b4bbb2; --fraco:#8e968c; --lime:#c6f135; --on-lime:#141619; --ambar:#f2b84b; --verm:#f07a6a;
+    --font-text:'Geist Variable','Geist',system-ui,sans-serif; --font-mono:'Geist Mono Variable','Geist Mono',ui-monospace,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font-text); }
+  .topo { padding:28px 40px 8px; max-width:1240px; margin:0 auto; }
+  .rot { font:600 11px var(--font-mono); letter-spacing:.12em; color:var(--fraco); text-transform:uppercase; }
+  h1 { margin:6px 0 4px; font-size:26px; }
+  .sub { margin:0; color:var(--mute); font-size:15px; line-height:1.5; max-width:880px; }
+  .abas { display:flex; gap:8px; margin:20px 0 0; flex-wrap:wrap; }
+  .abas button { min-height:38px; padding:0 16px; border-radius:999px; border:1px solid var(--card-b); background:transparent; color:var(--mute); font:600 14px var(--font-text); cursor:pointer; }
+  .abas button[aria-selected="true"] { background:#1c2210; border-color:var(--lime); color:var(--text); }
+  main { max-width:1240px; margin:0 auto; padding:18px 40px 48px; }
+  .regra { margin:0 0 18px; padding:14px 16px; border:1px solid var(--card-b); border-radius:14px; background:#181b1e; color:var(--mute); font-size:14px; line-height:1.5; }
+  .regra b { color:var(--text); }
+  .par { display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start; }
+  @media (max-width: 980px) { .par { grid-template-columns:1fr; } }
+  .lado > .rot { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .tag { padding:3px 8px; border-radius:999px; font:600 10px var(--font-mono); letter-spacing:.1em; }
+  .tag--hoje { color:var(--verm); border:1px solid #5a2e28; }
+  .tag--prop { color:var(--on-lime); background:var(--lime); }
+  .conta { margin-left:auto; color:var(--fraco); font:500 11px var(--font-mono); letter-spacing:.04em; text-transform:none; }
+  .card { border-radius:18px; border:1px solid var(--card-b); background:var(--card); padding:20px; display:flex; flex-direction:column; gap:12px; }
+  .card--ambar { border-color:#5c4a22; }
+  .card .rot--ambar { color:var(--ambar); }
+  .tit { font-size:19px; font-weight:600; line-height:1.3; }
+  .txt { color:var(--mute); font-size:14px; line-height:1.5; margin:0; }
+  .cod { color:var(--fraco); font:500 11px var(--font-mono); }
+  .botoes { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .prim { min-height:44px; padding:0 18px; border-radius:12px; border:0; background:var(--lime); color:var(--on-lime); font:600 15px var(--font-text); cursor:pointer; }
+  .sec { min-height:44px; padding:0 16px; border-radius:12px; border:1px solid var(--card-b); background:transparent; color:var(--text); font:600 14px var(--font-text); cursor:pointer; }
+  .link { padding:0; border:0; background:none; color:var(--mute); font:500 13px var(--font-text); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .x { margin-left:auto; width:30px; height:30px; border-radius:50%; border:1px solid var(--card-b); background:transparent; color:var(--fraco); cursor:pointer; font-size:15px; }
+  .ajuda { position:relative; margin-top:12px; border-radius:16px; border:1px dashed #4a4f56; padding:12px 14px; color:var(--mute); font-size:13px; }
+  .ajuda b { color:var(--text); }
+  .nota { margin-top:10px; color:var(--fraco); font-size:12.5px; line-height:1.45; }
+  .nota b { color:var(--lime); font-weight:600; }
+  .faixa { border-radius:16px; border:1px solid #5c4a22; background:#221e14; padding:16px 18px; display:flex; flex-direction:column; gap:10px; }
+  .faixa .linha { display:flex; align-items:center; gap:10px; }
+  .bolinha { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:#3a2f15; flex:none; }
+  .bolinha svg { width:16px; height:16px; stroke:var(--ambar); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .mais { display:none; flex-wrap:wrap; gap:8px; padding-top:6px; border-top:1px solid #3a3424; }
+  .mais.aberto { display:flex; }
+  .mais .sec { min-height:36px; font-size:13px; }
+  .tel { width:340px; max-width:100%; margin:0 auto; border-radius:34px; border:1px solid var(--card-b); background:#101214; padding:16px 14px 14px; display:flex; flex-direction:column; gap:10px; min-height:620px; }
+  .tel .bar { display:flex; justify-content:space-between; color:var(--fraco); font:500 11px var(--font-mono); padding:0 6px 4px; }
+  .tel h3 { margin:2px 6px 4px; font-size:18px; }
+  .tc { border-radius:16px; border:1px solid var(--card-b); background:var(--card); padding:13px; display:flex; flex-direction:column; gap:8px; }
+  .tc--ambar { border-color:#5c4a22; }
+  .tc .t { font-size:14.5px; font-weight:600; }
+  .tc .s { color:var(--mute); font-size:12.5px; line-height:1.4; }
+  .tc .botoes { gap:8px; }
+  .tc .prim, .tc .sec { min-height:38px; font-size:13px; padding:0 12px; border-radius:10px; }
+  .pe { margin-top:auto; display:flex; flex-direction:column; gap:8px; }
+  .pe .prim, .pe .sec { width:100%; }
+  .chip { align-self:flex-start; display:inline-flex; gap:6px; align-items:center; padding:5px 10px; border-radius:999px; border:1px solid var(--card-b); color:var(--mute); font:500 12px var(--font-text); background:transparent; cursor:pointer; }
+  .chip i { width:6px; height:6px; border-radius:50%; background:var(--ambar); }
+  .escolha { display:flex; gap:8px; margin:0 0 14px; flex-wrap:wrap; }
+  .escolha button { min-height:32px; padding:0 12px; border-radius:999px; border:1px solid var(--card-b); background:transparent; color:var(--mute); font:500 13px var(--font-text); cursor:pointer; }
+  .escolha button[aria-pressed="true"] { border-color:var(--lime); color:var(--text); background:#1c2210; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header class="topo">
+  <span class="rot">Atlas · protótipo para o Luiz conferir</span>
+  <h1>Um problema, um botão em destaque</h1>
+  <p class="sub">À esquerda, como está hoje no Atlas. À direita, a proposta: o botão que resolve fica sozinho em destaque, e o resto some ou vira um link pequeno. Os textos são os de verdade do Atlas.</p>
+  <div class="abas" role="tablist">
+    <button role="tab" aria-selected="true" data-aba="a1">1 · Erro ao colocar no ar</button>
+    <button role="tab" aria-selected="false" data-aba="a2">2 · Faixa de problema na obra</button>
+    <button role="tab" aria-selected="false" data-aba="a3">3 · Celular</button>
+  </div>
+</header>
+<main>
+
+<!-- 1 -->
+<section id="a1">
+  <p class="regra"><b>Regra proposta:</b> quando o Atlas sabe o conserto (religar uma conta, mudar o plano, ligar o Fly.io), só ele fica em destaque. "Tentar de novo" aparece sozinho só quando não existe conserto. "Chamar o Claude" vira um link pequeno, e a Ajuda deixa de abrir sozinha por cima quando o conserto já está na tela.</p>
+  <div class="escolha" role="group" aria-label="Qual erro">
+    <button aria-pressed="true" data-erro="conta">Conta desligada</button>
+    <button aria-pressed="false" data-erro="plano">Limite grátis do Supabase</button>
+    <button aria-pressed="false" data-erro="corrigivel">Erro que o Atlas corrige</button>
+    <button aria-pressed="false" data-erro="sem">Erro sem conserto conhecido</button>
+  </div>
+  <div class="par">
+    <div class="lado">
+      <div class="rot"><span class="tag tag--hoje">HOJE</span><span class="conta" id="c1h"></span></div>
+      <div class="card card--ambar">
+        <span class="rot rot--ambar" id="e-rot">PAROU NO PASSO: O BANCO DE DADOS</span>
+        <div class="tit" id="e-tit">A conta do Supabase deste computador desligou.</div>
+        <p class="txt" id="e-txt">O Atlas precisa da sua conta do Supabase para criar o banco do sistema.</p>
+        <span class="cod" id="e-cod">código: supabase-401</span>
+        <div class="botoes" id="b1h"></div>
+      </div>
+      <div class="ajuda" id="aj-h"><b>Ao mesmo tempo, a Ajuda abre sozinha ao lado:</b> "Oi! Vi que a publicação parou. Já tirei um print…"</div>
+    </div>
+    <div class="lado">
+      <div class="rot"><span class="tag tag--prop">PROPOSTA</span><span class="conta" id="c1p"></span></div>
+      <div class="card card--ambar">
+        <span class="rot rot--ambar" id="p-rot"></span>
+        <div class="tit" id="p-tit"></div>
+        <p class="txt" id="p-txt"></p>
+        <span class="cod" id="p-cod"></span>
+        <div class="botoes" id="b1p"></div>
+      </div>
+      <p class="nota" id="n1"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section id="a2" hidden>
+  <p class="regra"><b>Regra proposta:</b> a faixa mostra só "Resolver agora". As outras escolhas (me explica, tentar agora, pausar, diário) ficam guardadas em "Outras opções", fechadas. "Depois" vira o × no canto.</p>
+  <div class="par">
+    <div class="lado">
+      <div class="rot"><span class="tag tag--hoje">HOJE</span><span class="conta">7 botões</span></div>
+      <div class="faixa">
+        <div class="linha"><span class="bolinha"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg></span><b>A obra parou num teste da tela de pedidos.</b></div>
+        <p class="txt">O Atlas tentou 2 vezes e o teste ainda falha. O Claude já olhou e sabe o que fazer.</p>
+        <div class="botoes">
+          <button class="prim">Resolver agora</button>
+          <button class="sec">Me explica</button>
+          <button class="sec">Tentar agora</button>
+          <button class="sec">Pausar obra</button>
+          <button class="sec">Ver o diário completo</button>
+          <button class="sec">Enviar arquivo</button>
+          <button class="sec">Depois</button>
+        </div>
+      </div>
+    </div>
+    <div class="lado">
+      <div class="rot"><span class="tag tag--prop">PROPOSTA</span><span class="conta">1 botão em destaque</span></div>
+      <div class="faixa">
+        <div class="linha"><span class="bolinha"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/></svg></span><b>A obra parou num teste da tela de pedidos.</b><button class="x" title="Depois" aria-label="Depois">×</button></div>
+        <p class="txt">O Atlas tentou 2 vezes e o teste ainda falha. O Claude já olhou e sabe o que fazer.</p>
+        <div class="botoes">
+          <button class="prim">Resolver agora</button>
+          <button class="link" id="outras">Outras opções</button>
+        </div>
+        <div class="mais" id="mais">
+          <button class="sec">Me explica</button>
+          <button class="sec">Tentar agora</button>
+          <button class="sec">Pausar obra</button>
+          <button class="sec">Ver o diário completo</button>
+        </div>
+      </div>
+      <p class="nota">Clique em <b>Outras opções</b> para ver o que fica guardado. Quando a obra precisa de um arquivo do dono, o único botão vira "Enviar arquivo". Quando falta uma conta, vira "Ligar o GitHub" (ou a conta que for).</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="a3" hidden>
+  <p class="regra"><b>Regra proposta:</b> no celular aparece um aviso por vez, o mais urgente, com um botão só. Os outros avisos ficam numa pílula "+2 avisos" que abre a lista. Enquanto houver aviso, o "Pedir mudança" de baixo fica discreto.</p>
+  <div class="escolha" role="group" aria-label="Qual tela">
+    <button aria-pressed="true" data-tel="obra">Tela da obra</button>
+    <button aria-pressed="false" data-tel="erro">Algo deu errado no notebook</button>
+  </div>
+  <div class="par" id="t-obra">
+    <div class="lado">
+      <div class="rot"><span class="tag tag--hoje">HOJE</span><span class="conta">4 avisos · 9 botões</span></div>
+      <div class="tel">
+        <div class="bar"><span>9:41</span><span>Barbearia do Zé</span></div>
+        <h3>Barbearia do Zé</h3>
+        <div class="tc tc--ambar"><span class="t">Só você resolve: falta a tabela de preços</span><div class="botoes"><button class="prim">Mandar e continuar</button><button class="sec">Fazer depois</button></div></div>
+        <div class="tc tc--ambar"><span class="t">Com defeito na publicação</span><div class="botoes"><button class="prim">Publicar agora</button><button class="sec">Tentar de novo</button><button class="prim">Resolver com o Claude</button><button class="sec">Depois</button></div></div>
+        <div class="tc"><span class="t">Falta ligar o GitHub</span><div class="botoes"><button class="prim">Ligar o GitHub pelo celular</button></div></div>
+        <div class="tc"><span class="t">3 mudanças prontas</span><div class="botoes"><button class="prim">Publicar as 3 mudanças</button></div></div>
+        <div class="pe"><button class="prim">Pedir mudança</button></div>
+      </div>
+    </div>
+    <div class="lado">
+      <div class="rot"><span class="tag tag--prop">PROPOSTA</span><span class="conta">1 aviso · 1 botão em destaque</span></div>
+      <div class="tel">
+        <div class="bar"><span>9:41</span><span>Barbearia do Zé</span></div>
+        <h3>Barbearia do Zé</h3>
+        <div class="tc tc--ambar"><span class="t">Só você resolve: falta a tabela de preços</span><span class="s">A obra precisa dos seus preços para montar a tela de agendamento. Mande uma foto ou um PDF.</span><div class="botoes"><button class="prim">Mandar e continuar</button><button class="link">fazer depois</button></div></div>
+        <button class="chip" id="chip"><i></i>+3 avisos esperando</button>
+        <div id="fila" hidden style="display:flex;flex-direction:column;gap:8px">
+          <div class="tc"><span class="t">Com defeito na publicação</span><span class="s">Vem logo depois deste.</span></div>
+          <div class="tc"><span class="t">Falta ligar o GitHub</span></div>
+          <div class="tc"><span class="t">3 mudanças prontas</span></div>
+        </div>
+        <div class="pe"><button class="sec">Pedir mudança</button></div>
+      </div>
+      <p class="nota">Ordem de urgência: o que só o dono resolve, depois defeito, depois conta, depois mudança pronta. Quando um aviso se resolve, o próximo sobe sozinho.</p>
+    </div>
+  </div>
+  <div class="par" id="t-erro" hidden>
+    <div class="lado">
+      <div class="rot"><span class="tag tag--hoje">HOJE</span><span class="conta">2 em destaque + 2</span></div>
+      <div class="tel">
+        <div class="bar"><span>9:41</span><span>Atlas</span></div>
+        <h3>Algo deu errado no notebook.</h3>
+        <div class="tc tc--ambar"><span class="t">A obra parou</span><span class="s">O notebook mandou um erro ao começar o pedido.</span><div class="botoes"><button class="prim">Resolver com o Claude</button><button class="sec">Depois</button></div></div>
+        <div class="pe"><button class="prim">Tentar de novo</button><button class="sec">Voltar para Minhas obras</button></div>
+      </div>
+    </div>
+    <div class="lado">
+      <div class="rot"><span class="tag tag--prop">PROPOSTA</span><span class="conta">1 botão em destaque</span></div>
+      <div class="tel">
+        <div class="bar"><span>9:41</span><span>Atlas</span></div>
+        <h3>Algo deu errado no notebook.</h3>
+        <div class="tc tc--ambar"><span class="t">A obra parou</span><span class="s">O notebook mandou um erro ao começar o pedido. O Claude olha e corrige para você.</span><div class="botoes"><button class="prim">Resolver com o Claude</button></div></div>
+        <div class="pe"><button class="link" style="align-self:center">Voltar para Minhas obras</button></div>
+      </div>
+      <p class="nota">"Tentar de novo" sai daqui: o Claude já tenta de novo quando resolve. "Depois" e "Voltar" faziam a mesma coisa, ficou só um.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+  const $ = (s) => document.querySelector(s)
+  document.querySelectorAll('[data-aba]').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('[data-aba]').forEach((x) => x.setAttribute('aria-selected', x === b))
+    ;['a1','a2','a3'].forEach((id) => $('#' + id).hidden = id !== b.dataset.aba)
+  })
+  $('#outras').onclick = () => $('#mais').classList.toggle('aberto')
+  $('#chip').onclick = () => { $('#fila').hidden = !$('#fila').hidden }
+  document.querySelectorAll('[data-tel]').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('[data-tel]').forEach((x) => x.setAttribute('aria-pressed', x === b))
+    $('#t-obra').hidden = b.dataset.tel !== 'obra'; $('#t-erro').hidden = b.dataset.tel !== 'erro'
+  })
+  const B = (cls, t) => `<button class="${cls}">${t}</button>`
+  const ERROS = {
+    conta: { rot: 'PAROU NO PASSO: O BANCO DE DADOS', tit: 'A conta do Supabase deste computador desligou.', txt: 'O Atlas precisa da sua conta do Supabase para criar o banco do sistema.', cod: 'código: supabase-401',
+      hoje: [B('sec','Religar a conta'), B('prim','Tentar de novo →'), B('sec','Chamar o Claude')], hc: '3 botões · o destaque é o errado',
+      prop: [B('prim','Religar a conta do Supabase →'), B('link','Não entendeu? Fale com o Claude')], ajuda: false,
+      nota: 'Hoje o destaque é "Tentar de novo", que falha de novo até religar a conta. Na proposta, depois de religar, o Atlas continua a publicação sozinho.' },
+    plano: { rot: 'PAROU NO PASSO: O BANCO DE DADOS', tit: 'A conta grátis do Supabase já tem 2 bancos.', txt: 'Para este sistema ter o banco dele, mude a sua conta do Supabase para o plano pago.', cod: 'código: supabase-limite-gratis',
+      hoje: [B('prim','Mudar o plano do Supabase (passo a passo) →'), B('prim','Tentar de novo →'), B('sec','Chamar o Claude')], hc: '3 botões · 2 em destaque',
+      prop: [B('prim','Mudar o plano do Supabase (passo a passo) →'), B('link','Não entendeu? Fale com o Claude')], ajuda: false,
+      nota: 'Quando o passo a passo termina ("Pronto, mudei o plano"), o Atlas tenta de novo sozinho.' },
+    corrigivel: { rot: 'PAROU NO PASSO: PUBLICAR', tit: 'A Vercel recusou a montagem do sistema.', txt: 'É um ajuste no código da obra. O Atlas corrige e continua.', cod: 'código: vercel-build',
+      hoje: [B('prim','Corrigir e continuar →'), B('sec','Tentar de novo'), B('sec','Chamar o Claude')], hc: '3 botões',
+      prop: [B('prim','Corrigir e continuar →'), B('link','Não entendeu? Fale com o Claude')], ajuda: false,
+      nota: '"Tentar de novo" sem corrigir só repete o mesmo erro, então sai.' },
+    sem: { rot: 'PAROU NO PASSO: TESTE', tit: 'O endereço não respondeu no teste final.', txt: 'Às vezes é só a internet do site demorando.', cod: 'código: teste-timeout',
+      hoje: [B('prim','Tentar de novo →'), B('sec','Chamar o Claude')], hc: '2 botões',
+      prop: [B('prim','Tentar de novo →'), B('link','Não deu? Fale com o Claude')], ajuda: true,
+      nota: 'Sem conserto conhecido, "Tentar de novo" é o destaque e a Ajuda continua abrindo sozinha, como hoje.' },
+  }
+  const mostrarErro = (k) => {
+    const e = ERROS[k]
+    for (const p of ['e','p']) { $('#'+p+'-rot').textContent = e.rot; $('#'+p+'-tit').textContent = e.tit; $('#'+p+'-txt').textContent = e.txt; $('#'+p+'-cod').textContent = e.cod }
+    $('#b1h').innerHTML = e.hoje.join(''); $('#b1p').innerHTML = e.prop.join('')
+    $('#c1h').textContent = e.hc; $('#c1p').textContent = '1 botão em destaque'
+    $('#n1').innerHTML = e.nota + (e.ajuda ? '' : ' <b>A Ajuda não abre sozinha por cima</b>: o conserto já está na tela.')
+  }
+  document.querySelectorAll('[data-erro]').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('[data-erro]').forEach((x) => x.setAttribute('aria-pressed', x === b)); mostrarErro(b.dataset.erro)
+  })
+  mostrarErro('conta')
+</script>
+</body>
+</html>

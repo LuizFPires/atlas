@@ -15,7 +15,7 @@ export function precisaAgir(m: MomentoCelular | null | undefined): m is MomentoC
   return !!m && (m.nivel === 'precisa' || m.nivel === 'defeito' || (m.nivel === 'esperando' && (m.acoes.includes('tentar') || !!m.fala)))
 }
 
-export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onContas?: () => void; /** O motivo já aparece em outro cartão (ocorrência): só os botões. */ soBotoes?: boolean }) {
+export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false, semDepois = false }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onContas?: () => void; /** O motivo já aparece em outro cartão (ocorrência): só os botões. */ soBotoes?: boolean; /** A tela já tem a saída (Voltar): sem o ×. */ semDepois?: boolean }) {
   const [enviado, setEnviado] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [indo, setIndo] = useState(false)
@@ -29,6 +29,11 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
   // Luiz, 09/12/2026 ("Depois"): o aviso fecha, mas fica a faixa com o botão para resolver. A obra nunca fica sem saída.
   const [adiado, setAdiado] = useState(false)
   const temClaude = m.acoes.includes('ajuda') || m.acoes.includes('resolver') || m.acoes.includes('explicar')
+  const podeTentar = m.acoes.includes('tentar') || m.acoes.includes('continuar')
+  const temOpcoes = !!m.opcoes && m.opcoes.length > 0
+  const principal: 'publicar' | 'ok' | 'contas' | 'claude' | 'tentar' | null = m.acoes.includes('publicar') ? 'publicar' : m.acoes.includes('ok') ? 'ok'
+    : m.acoes.includes('contas') && onContas ? 'contas' : temOpcoes ? null : temClaude ? 'claude' : podeTentar ? 'tentar' : null
+  const tentar = () => void fazer('continuar', undefined, `Pedido enviado: o Atlas tenta de novo. ${quando}`)
   if (adiado) {
     return (
       <section className="cel-cartao cel-momento cel-adiado" aria-label="Coisa esperando você">
@@ -40,6 +45,7 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
   }
   return (
     <section className={`cel-cartao cel-momento${aviso && !soBotoes ? ' cel-cartao--aviso' : ''}`} aria-label="O que a obra precisa">
+      {aviso && !soBotoes && !semDepois && <button type="button" className="cel-momento__x" aria-label="Depois" title="Depois" onClick={() => setAdiado(true)}>×</button>}
       {!soBotoes && <>
         <span className="cel-forte cel-momento__selo"><Icone nome="alerta" />{m.selo}</span>
         <b className="cel-momento__tit">{m.titulo}</b>
@@ -60,14 +66,16 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false }: 
           ))}
         </div>
       )}
+      {/* Luiz (22/12/2026, "um problema, um botão"): um destaque só, pela prioridade; o resto fica discreto. */}
       <div className="cel-momento__acoes">
-        {m.acoes.includes('publicar') && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, `Pedido enviado: o Atlas publica a versão nova. ${quando}`)}>Publicar agora</button>}
-        {m.acoes.includes('ok') && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('aprovar_etapa', undefined, `Combinado: o Atlas segue para a próxima etapa. ${quando}`)}>Pode seguir</button>}
-        {(m.acoes.includes('tentar') || m.acoes.includes('continuar')) && <button type="button" className={`cel-botao${m.acoes.includes('ajuda') || m.acoes.includes('ok') ? ' cel-botao--sec' : ''}`} disabled={indo} onClick={() => void fazer('continuar', undefined, `Pedido enviado: o Atlas tenta de novo. ${quando}`)}>Tentar de novo</button>}
-        {temClaude && <button type="button" className="cel-botao" onClick={() => setAjuda(true)}>Resolver com o Claude</button>}
-        {aviso && !soBotoes && <button type="button" className="cel-botao cel-botao--sec" onClick={() => setAdiado(true)}>Depois</button>}
+        {principal === 'publicar' && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, `Pedido enviado: o Atlas publica a versão nova. ${quando}`)}>Publicar agora</button>}
+        {principal === 'ok' && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('aprovar_etapa', undefined, `Combinado: o Atlas segue para a próxima etapa. ${quando}`)}>Pode seguir</button>}
+        {principal === 'contas' && <button type="button" className="cel-botao" onClick={onContas}>Ligar {m.conta ? `o ${m.conta}` : 'a conta'} pelo celular</button>}
+        {principal === 'claude' && <button type="button" className="cel-botao" onClick={() => setAjuda(true)}>Resolver com o Claude</button>}
+        {principal === 'tentar' && <button type="button" className="cel-botao" disabled={indo} onClick={tentar}>Tentar de novo</button>}
+        {podeTentar && principal !== 'tentar' && <button type="button" className="cel-link cel-link--centro" disabled={indo} onClick={tentar}>ou tentar de novo</button>}
+        {temClaude && principal !== 'claude' && <button type="button" className="cel-link cel-link--centro" onClick={() => setAjuda(true)}>Não entendeu? Fale com o Claude</button>}
       </div>
-      {m.acoes.includes('contas') && onContas && <button type="button" className="cel-botao" onClick={onContas}>Ligar {m.conta ? `o ${m.conta}` : 'a conta'} pelo celular</button>}
       {m.acoes.includes('planos') && <a className="cel-botao cel-botao--sec" href="https://claude.ai/upgrade" target="_blank" rel="noopener noreferrer">Ver os planos do Claude ↗</a>}
       {m.acoes.includes('ok') && m.acoes.includes('teste') && <span className="cel-sub cel-momento__nota">A versão de teste roda só dentro do notebook. Se preferir, siga e confira depois: dá para pedir mudança quando quiser.</span>}
       {enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}
