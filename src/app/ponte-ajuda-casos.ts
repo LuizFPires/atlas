@@ -4,7 +4,7 @@
 // Aqui só existe o mock do modo fixture; o adaptador real (servidor, com o token do dispositivo) é pendência de /entregar.
 
 import { textoDaObra } from './ponte-cota'
-import { AINDA_NAO_DEU, type ContextoAjuda, type Turno } from './ponte-ajuda'
+import { AINDA_NAO_DEU, NAO_DEU, type ContextoAjuda, type Turno } from './ponte-ajuda'
 
 /** Tira de um texto qualquer coisa que pareça segredo. */
 export function tirarSegredos(t: string): string {
@@ -43,7 +43,7 @@ const MOTIVOS: Record<MotivoCaso, string> = {
 
 export function montarCaso(contexto: ContextoAjuda, historico: Turno[], motivo: MotivoCaso): CasoAjuda {
   const limpo = (t: string | undefined, max: number) => tirarSegredos(textoDaObra(t, max))
-  const ultima = [...historico].reverse().find((t) => t.de === 'cliente' && t.texto !== AINDA_NAO_DEU)
+  const ultima = [...historico].reverse().find((t) => t.de === 'cliente' && t.texto !== AINDA_NAO_DEU && !NAO_DEU.test(t.texto))
   const linhas = [
     `Motivo: ${MOTIVOS[motivo]}`,
     contexto.onde && `Onde: ${limpo(contexto.onde, 80)}`,

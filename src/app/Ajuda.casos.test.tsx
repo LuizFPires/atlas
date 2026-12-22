@@ -17,14 +17,15 @@ test('o caso nunca leva segredo, e-mail nem parâmetros de endereço', () => {
   expect(tirarSegredos('https://a.com/p?token=zzz')).not.toContain('zzz')
 })
 
-test('"Ainda não deu" duas vezes manda UM caso ao painel do administrador, sem prometer gente', async () => {
+test('"não deu" (escrito) duas vezes manda UM caso ao painel do administrador, sem prometer gente', async () => {
   const casos = criarCasosFixture()
   render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} casos={casos} contexto={ctx} onFechar={() => {}} /></TemaProvider>)
   await digitar('Apareceu o vermelho')
-  await userEvent.click((await screen.findAllByRole('button', { name: 'Ainda não deu' })).at(-1)!)
+  await screen.findByText(/Achei o problema/)
+  await digitar('não deu')
   await screen.findByText(/Vamos por outro caminho/)
   expect(casos.enviados).toHaveLength(0)
-  await userEvent.click(screen.getAllByRole('button', { name: 'Ainda não deu' }).at(-1)!)
+  await digitar('ainda não funcionou')
   expect(await screen.findByText(/Anotei o seu caso/)).toBeInTheDocument()
   expect(casos.enviados).toHaveLength(1)
   expect(casos.enviados[0].descricao).toContain('Cliente disse: Apareceu o vermelho')
@@ -54,7 +55,8 @@ test('fechar a conversa sem resolver manda o caso; "deu certo" não manda; sem c
   const c2 = criarCasosFixture()
   render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} casos={c2} contexto={ctx} onFechar={() => {}} /></TemaProvider>)
   await digitar('oi')
-  await userEvent.click(await screen.findByRole('button', { name: /Fiz, deu certo/ }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Abrir a página certa' }))
+  await userEvent.click(screen.getByRole('button', { name: /Fiz, deu certo/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Fechar a Ajuda' }))
   expect(c2.enviados).toHaveLength(0)
 })

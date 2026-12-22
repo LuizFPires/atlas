@@ -3,7 +3,7 @@ import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, StatusVoz, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import { montarCaso, type MotivoCaso, type PonteCasosAdmin } from './ponte-ajuda-casos'
-import { AINDA_NAO_DEU, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
+import { AINDA_NAO_DEU, NAO_DEU, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
 import './ajuda.css'
 import { Trabalhando } from '../ui/Trabalhando'
 import { guiaDaAjuda } from './guia-da-ajuda'
@@ -71,6 +71,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState('')
   const [fechado, setFechado] = useState(false) // "Fiz, deu certo": a conversa terminou bem
+  // Respostas cuja página já foi aberta: a ação delas passa a ser "Fiz, deu certo".
+  const [abertas, setAbertas] = useState<Set<number>>(() => new Set())
   const [oferta, setOferta] = useState<{ oQue: string; turnos: Turno[] } | null>(null)
   const [proposta, setProposta] = useState<string | null>(null)
   const [corrigindo, setCorrigindo] = useState<'nao' | 'indo' | 'feito'>('nao')
@@ -138,7 +140,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
       if (id === reqId.current) {
         setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: r.texto, resposta: r }])
         const turnos = [...antes, { de: 'cliente' as const, texto: t }, { de: 'atlas' as const, texto: r.texto }]
-        const vezes = turnos.filter((x) => x.de === 'cliente' && x.texto === AINDA_NAO_DEU).length
+        const vezes = turnos.filter((x) => x.de === 'cliente' && (x.texto === AINDA_NAO_DEU || NAO_DEU.test(x.texto))).length
         if (r.naoResolvido) void anotarCaso('sem-saida', turnos, !podeCorrigir)
         else if (vezes >= 2) void anotarCaso('ainda-nao-deu', turnos, !podeCorrigir)
         // O Atlas é a solução: em vez de parar no "não achei", oferece corrigir na própria obra.
@@ -275,22 +277,25 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         ) : (
           <div key={m.id} className="at-ajuda-p__balao at-ajuda-p__balao--atlas">
             <span>{m.texto}</span>
-            {m.resposta?.passos && (
+            {m.resposta?.passos && !(m === ultimaAcao && (oferta || proposta)) && (
               <ol className="at-ajuda-p__passos">
                 {m.resposta.passos.map((p, i) => <li key={i}><b>{i + 1}.</b> {p}</li>)}
               </ol>
             )}
-            {m.resposta?.traducoes && (
+            {m.resposta?.traducoes && !(m === ultimaAcao && (oferta || proposta)) && (
               <ul className="at-ajuda-p__trad" aria-label="O que quer dizer">
                 {m.resposta.traducoes.map((t) => <li key={t.en}><b>{t.en}</b> quer dizer “{t.pt}”</li>)}
               </ul>
             )}
             {m.resposta?.depois && <span className="at-ajuda-p__depois">{m.resposta.depois}</span>}
-            {m.resposta?.passos && (
+            {/* Luiz (22/12/2026 06h54): no máximo UMA ação por resposta. Com página, primeiro "Abrir a página certa"; depois de
+                abrir, o mesmo lugar vira "Fiz, deu certo". Quando o Atlas mesmo corrige ou propõe, a ação é só a dele (lá embaixo).
+                Para dizer que não deu, a pessoa escreve (o Claude entende e vai por outro caminho). */}
+            {m.resposta?.passos && !(m === ultimaAcao && (oferta || proposta)) && (
               <div className="at-ajuda-p__acoes">
-                {m.resposta.pagina && <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => void abrirPagina(m.resposta?.pagina, m.resposta)}>Abrir a página certa</button>}
-                <button type="button" className="at-ajuda-p__sec" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => { void deuCerto() }}><Icone nome="check" tamanho={14} /> Fiz, deu certo</button>
-                <button type="button" className="at-ajuda-p__sec" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => void enviar(AINDA_NAO_DEU)}>Ainda não deu</button>
+                {m.resposta.pagina && !abertas.has(m.id)
+                  ? <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => { setAbertas((a) => new Set(a).add(m.id)); void abrirPagina(m.resposta?.pagina, m.resposta) }}>Abrir a página certa</button>
+                  : <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => { void deuCerto() }}><Icone nome="check" tamanho={14} /> Fiz, deu certo</button>}
               </div>
             )}
           </div>
