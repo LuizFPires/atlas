@@ -46,3 +46,11 @@ test('fazer depois recolhe a ficha numa linha, sem sumir', async () => {
   await userEvent.click(screen.getByRole('button', { name: /Ver o que fazer/ }))
   expect(screen.getByText('O QUE ACONTECEU')).toBeInTheDocument()
 })
+
+// Luiz (22/12/2026): nada de botão em destaque que não clica. O que já está feito aparece como situação, não como botão.
+test('GitHub sem minutos: "Já está assim" é um aviso de situação, não um botão travado', () => {
+  montar({ id: 1, tipo: 'github-minutos', servico: 'GitHub', liberaEm: null })
+  expect(screen.queryByRole('button', { name: /Já está assim/ })).toBeNull()
+  expect(screen.getByText(/Já está assim/)).toBeInTheDocument()
+  expect(screen.getAllByRole('button').every((b) => !(b as HTMLButtonElement).disabled)).toBe(true)
+})
