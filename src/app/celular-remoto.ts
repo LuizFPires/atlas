@@ -1010,10 +1010,16 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   /** Luiz (09/12/2026): o que só estava na memória volta do pedido guardado no disco (o Atlas foi reaberto). */
   async function planoGuardado(id: string, pasta: string): Promise<{ pl: PlanoNaMemoria | undefined; guardado: PedidoGuardado | null }> {
     const em = planos.get(id)
-    if (em || !p.posobra?.guardado) return { pl: em, guardado: null }
-    const g = await p.posobra.guardado(pasta).catch(() => null)
+    if (!p.posobra?.guardado) return { pl: em, guardado: null }
+    const g = await p.posobra.guardado(pasta).catch(() => undefined)
+    // Luiz (24/12/2026, FIO): o disco é quem manda. Se o pedido guardado saiu (já foi feito, pelo celular ou pelo computador),
+    // o plano da memória não pede mais "Pode fazer". Erro de leitura (undefined) mantém o que havia.
+    if (em) {
+      if (g === undefined || (g?.etapa === 'entendido' && g.pedido.texto === em.pedido.texto)) return { pl: em, guardado: null }
+      planos.delete(id)
+    }
     if (g?.etapa === 'entendido' && g.plano) { const pl: PlanoNaMemoria = { pedido: g.pedido, plano: g.plano }; planos.set(id, pl); return { pl, guardado: null } }
-    return { pl: undefined, guardado: g }
+    return { pl: undefined, guardado: g ?? null }
   }
   async function mudancaDaObra(id: string, pasta: string): Promise<MudancaCelular> {
     const h = await p.posobra!.historico(pasta).catch(() => [])

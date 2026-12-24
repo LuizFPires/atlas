@@ -795,6 +795,18 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.respostas.at(-1)!.estado).toBe('feito')
   })
 
+  // Luiz (24/12/2026 19h01, FIO): "Pode corrigir" na Ajuda do computador já começou a correção, mas o celular e o painel seguiram
+  // mostrando o plano antigo com "Pode fazer", como se faltasse aprovar. O disco é quem manda: sem pedido guardado, sem plano.
+  test('plano que já foi feito (o pedido guardado saiu do disco) não fica pedindo "Pode fazer"', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Ligar a Z-API' })]])
+    t.pontes.painel.simular.concluirObra()
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.momentos.at(-1)!.m.mudanca!.plano).not.toBeNull()
+    t.posobra.guardado = vi.fn(async () => null)
+    await t.ex.publicarStatus()
+    expect(t.momentos.at(-1)!.m.mudanca!.plano).toBeNull()
+  })
+
   test('pedido guardado só "recebido" (o Claude não terminou de ler): o celular mostra e "Continuar" lê de novo', async () => {
     const t = await completo([[ped(1, 'mudanca', { etapa: 'continuar_guardado' })], [ped(2, 'mudanca', { etapa: 'descartar_guardado' })]])
     t.pontes.painel.simular.concluirObra()

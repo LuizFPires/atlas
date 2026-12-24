@@ -1,0 +1,12 @@
+/* Luiz (24/12/2026): cartão "Em andamento" no topo da obra — o que está sendo feito, % e previsão, e a fila. */
+.at-ea { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border-radius: 18px; background: var(--card); border: 1px solid var(--borda, var(--line)); }
+.at-ea__topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.at-ea__rot { font: 600 11px var(--font-mono); letter-spacing: .12em; color: var(--mute); }
+.at-ea__link { padding: 0; border: 0; background: none; color: var(--text); font: 600 13px var(--font-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.at-ea__item { display: flex; flex-direction: column; gap: 6px; }
+.at-ea__item--fila { padding-top: 10px; border-top: 1px solid var(--borda, var(--line)); }
+.at-ea__nome { font: 600 15px var(--font-text); color: var(--text); }
+.at-ea__barra { height: 6px; border-radius: 999px; background: var(--borda, var(--line)); overflow: hidden; }
+.at-ea__barra > span { display: block; height: 100%; background: var(--lime); border-radius: inherit; transition: width .4s ease; }
+.at-ea__txt { font: 500 12px var(--font-mono); color: var(--mute); }
+.at-ea__nota { font-size: 12px; color: var(--mute); }

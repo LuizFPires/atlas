@@ -1,3 +1,4 @@
+import { EmAndamento } from './EmAndamento'
 import { BloqueioPolitica } from './BloqueioPolitica'
 import { textoDaTrava } from './explicar-trava'
 import { motivoDoTravamento } from './motivo-travou'
@@ -157,6 +158,13 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     if (!comecarJa) posobra.guardado?.(obra.pasta).then((g) => { if (vivo.current && g) setGuardado(g) }, () => {})
     return () => { vivo.current = false }
   }, [posobra, obra.pasta])
+  // Luiz (24/12/2026): com pedido andando, a % e a previsão do cartão Em andamento se atualizam sozinhas.
+  const temAndando = historico.some((h) => h.status === 'em-andamento')
+  useEffect(() => {
+    if (!temAndando) return
+    const id = setInterval(() => { posobra.historico(obra.pasta).then((h) => { if (vivo.current) setHistorico(h) }, () => {}) }, 10_000)
+    return () => clearInterval(id)
+  }, [temAndando, posobra, obra.pasta])
 
   const anexar = async () => {
     if (!arquivos) return
@@ -352,6 +360,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           ))}
         </div>
       </header>
+      <EmAndamento pedidos={historico} onVerAoVivo={onAcompanhar} />
       <div className="at-pos__col">
         {entendendo && <Trabalhando titulo="O Claude está lendo o seu pedido" segundos={45} etapas={['Ler o seu pedido e os prints', 'Olhar as telas e o código da obra', 'Montar o que vai mudar, em passos']} />}
         {guardado && !explicado && !entendendo && !feito && !(pendente && guardado.plano) && (
