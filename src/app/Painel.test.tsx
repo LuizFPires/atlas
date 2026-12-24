@@ -863,3 +863,14 @@ test('só com o computador (ou já ligada): nenhum aviso de ligação', async ()
     unmount()
   }
 })
+
+// Luiz (24/12/2026, FIO): o pedido já autorizado aparece na tela principal da obra, com % e previsão.
+test('tela da obra mostra o cartão "Em andamento" com o pedido sendo feito', async () => {
+  const fx = criarPainelFixture({ agora })
+  const mudancas = vi.fn(async () => [{ id: 'p005', nome: 'Pedido', titulo: 'Ligar a Z-API', data: '24/12', status: 'em-andamento' as const, fila: 'agora' as const, pct: 40, terminaEm: '2026-12-24T22:34:00.000Z' }])
+  render(<TemaProvider><Painel obra={obra} painel={fx} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} sondagemMs={0} mudancas={mudancas} /></TemaProvider>)
+  const card = await screen.findByRole('region', { name: 'Mudanças em andamento' })
+  expect(card).toHaveTextContent('Ligar a Z-API')
+  expect(card).toHaveTextContent('40%')
+  expect(mudancas).toHaveBeenCalledWith(obra.pasta)
+})

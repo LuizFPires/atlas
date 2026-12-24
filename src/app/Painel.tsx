@@ -2,6 +2,8 @@ import { textoHoras } from './Aprovar'
 import { mensagemPolitica } from './ponte-politica'
 import { motivoDoTravamento } from './motivo-travou'
 import { textoAvanco } from './avanco'
+import { EmAndamento } from './EmAndamento'
+import type { PedidoAnterior } from './ponte-posobra'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Botao, Icone } from '../ui'
 import { Canteiro3D } from './Canteiro3D'
@@ -72,6 +74,8 @@ interface Props {
   plano?: Plano
   /** Opção A (07/12/2026): "Pedir mudança" na coluna de ações leva à parte Pedir mudança da obra. */
   onPedirMudanca?: () => void
+  /** Luiz (24/12/2026): pedidos de mudança/correção desta obra (para o cartão Em andamento no topo). */
+  mudancas?: (pasta: string) => Promise<PedidoAnterior[]>
   /** Opção A: "Gasto da cota" no diário leva ao Desempenho (que deixou de ser aba). */
   onVerDesempenho?: () => void
   /** Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */
@@ -113,7 +117,7 @@ export function previsaoDoPlano(etapas: number, plano: 'pro' | 'max'): string {
   return textoHoras(Math.max(1, Math.round((Math.max(1, etapas) * MIN_POR_ETAPA[plano]) / 60)))
 }
 
-export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, mudancas, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
   const rev = useRevisao(revisao, obra.pasta, sondagemMs)
@@ -132,6 +136,15 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
     const id = setInterval(lerNuvem, Math.max(sondagemMs, 15_000))
     return () => clearInterval(id)
   }, [lerNuvem, nuvem, sondagemMs])
+  const [pedidosObra, setPedidosObra] = useState<PedidoAnterior[]>([])
+  useEffect(() => {
+    if (!mudancas) return
+    let vivo = true
+    const ler = () => { mudancas(obra.pasta).then((h) => { if (vivo) setPedidosObra(h) }, () => undefined) }
+    ler()
+    const id = sondagemMs ? setInterval(ler, Math.max(sondagemMs, 10_000)) : undefined
+    return () => { vivo = false; if (id) clearInterval(id) }
+  }, [mudancas, obra.pasta, sondagemMs])
   const [semEscolha, setSemEscolha] = useState(false)
   // Luiz, 11/12/2026 20h24: quem já usa a nuvem e ainda não respondeu vê "A nuvem agora também coloca no ar" (uma vez só).
   const [perguntarNoAr, setPerguntarNoAr] = useState(false)
@@ -326,6 +339,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           {onFecharContaVoltou && <button type="button" className="at-pn__voltou-ok" onClick={onFecharContaVoltou}>Entendi</button>}
         </div>
       )}
+
+      <EmAndamento pedidos={pedidosObra} onVerAoVivo={onCanteiro} />
 
       {erro && <p className="at-pn__erro" role="alert">{erro}</p>}
       {erro && onPedirAjuda && <button type="button" className="at-pn__destravar" onClick={() => onPedirAjuda()}>Pedir ao Atlas para destravar</button>}

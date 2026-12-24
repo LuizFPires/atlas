@@ -468,7 +468,7 @@ describe('"Não ficou assim" na mudança para conferir', () => {
     const caixa = screen.getByRole('region', { name: 'O que ficou diferente' })
     await user.type(within(caixa).getByRole('textbox'), 'o relatório não mostra a comissão do sábado')
     await user.click(within(caixa).getByRole('button', { name: /Ajustar esta mudança/ }))
-    expect(await screen.findByText(/Ajuste: Relatório de comissão/)).toBeInTheDocument()
+    expect((await screen.findAllByText(/Ajuste: Relatório de comissão/)).length).toBeGreaterThan(0)
   })
   // Eduardo (09/12/2026): a obra estava terminando um passo na nuvem e o ajuste falhou sem nenhum botão ("cadê o tentar de novo?").
   it('obra na nuvem: o pedido fica guardado, tem "Tentar de novo" e o Atlas tenta sozinho', async () => {
@@ -484,7 +484,7 @@ describe('"Não ficou assim" na mudança para conferir', () => {
     const alerta = await screen.findByRole('alert')
     expect(alerta).toHaveTextContent('Seu pedido está guardado: o Atlas tenta de novo sozinho')
     await user.click(within(alerta.parentElement!).getByRole('button', { name: 'Tentar de novo' }))
-    expect(await screen.findByText(/Ajuste: Relatório de comissão/, {}, { timeout: 2000 })).toBeInTheDocument()
+    expect((await screen.findAllByText(/Ajuste: Relatório de comissão/, {}, { timeout: 2000 })).length).toBeGreaterThan(0)
     expect(vezes).toBe(3)
   })
 })
