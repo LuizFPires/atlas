@@ -74,6 +74,21 @@ test('a Ajuda do Atlas é o apoio (nunca atendimento humano)', async () => {
   expect(document.body.textContent).not.toMatch(/atendente|suporte humano|ligue para|fale com a gente/i)
 })
 
+// Luiz (24/12/2026 19h34, FIO): quem pede ajuda nesta tela está travado num passo dela. A Ajuda já abre sabendo a tela e o passo
+// e responde sozinha, sem perguntar "o que você estava fazendo".
+test('"Abrir a Ajuda do Atlas" manda a tela e o passo em que a pessoa está', async () => {
+  const fx = abrir()
+  const { user, onPedirAjuda } = montar(fx)
+  const passos = await screen.findByRole('list', { name: 'Passo a passo' })
+  const primeiro = within(passos).getAllByRole('button')[0]
+  await user.click(primeiro)
+  await user.click(screen.getByRole('button', { name: 'Abrir a Ajuda do Atlas' }))
+  const c = onPedirAjuda.mock.calls.at(-1)![0]
+  expect(c.origem).toBe('tela')
+  expect(c.tela).toBe('Conecte o WhatsApp da barbearia')
+  expect(c.pedido).toMatch(/^Estou na tela "Conecte o WhatsApp da barbearia" e travei no passo 2 de \d+: /)
+})
+
 test('conteúdo de serviço externo é DADO: nada de HTML, link ou comando executado', async () => {
   const o = ocorrenciaDoKit({
     id: 9, status: 'aberta', servico: '<script>alert(1)</script>Stripe',

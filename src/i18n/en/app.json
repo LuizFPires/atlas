@@ -1,4 +1,11 @@
 {
+"O Atlas está conferindo {0} no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.": "Atlas is checking {0} on the live system. When it finishes, the project reaches 100%. You can already use the system.",
+"Falta conferir {0}, e {1} de você (veja ao lado). Você já pode usar o sistema.": "{0} still to check, and {1} you (see beside). You can already use the system.",
+"ele precisa": "it needs",
+"eles precisam": "they need",
+"Falta conferir {0}. A equipe não está trabalhando nele agora: o Atlas religa sozinho (veja ao lado). Você já pode usar o sistema.": "{0} still to check. The team isn't working on it right now: Atlas restarts it on its own (see beside). You can already use the system.",
+"Falta conferir {0}. A equipe não está trabalhando nele agora (o motivo está ao lado). Você já pode usar o sistema.": "{0} still to check. The team isn't working on it right now (the reason is beside). You can already use the system.",
+"Falta conferir {0}": "{0} still to check",
 "Mudanças em andamento": "Changes in progress",
 "EM ANDAMENTO · {0} PEDIDOS": "IN PROGRESS · {0} REQUESTS",
 "EM ANDAMENTO": "IN PROGRESS",

@@ -538,3 +538,12 @@ test('atividade: as últimas ações da obra para o celular (vazio sem ninguém 
   assert.deepEqual(await painel.atividade('obra'), [])
   await assert.rejects(painel.atividade('../fora'))
 })
+
+// Luiz (24/12/2026 19h30, FIO): "Hoje, ~20h" com "faltam ≈ 3 min" às 19h30. Perto do fim, a previsão mostra os minutos.
+test('previsão perto do fim mostra hora e minuto, coerente com o que falta', () => {
+  const { textoPrevisao } = require('./painel.cjs')
+  const agora = new Date(2026, 11, 24, 19, 30)
+  assert.equal(textoPrevisao(agora, 3), 'Hoje, ~19h33')
+  assert.equal(textoPrevisao(agora, 45), 'Hoje, ~20h15')
+  assert.equal(textoPrevisao(new Date(2026, 11, 24, 9, 0), 5 * 60), 'Hoje, ~14h')
+})
