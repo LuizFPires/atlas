@@ -752,7 +752,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           }
           const pedido: PedidoPosObra = { tipo: 'mudar', texto: String(ped.dados.texto ?? ''), prints }
           // Lista de pedidos (Luiz, 10/12/2026): o pedido entra na lista e o Atlas desenha; o celular acompanha pela lista.
-          if (p.posobra.adicionarPedido) { await p.posobra.adicionarPedido(o.pasta, pedido); return publicarStatus(true) }
+          // Luiz (24/12/2026 20h44): o pedido novo substitui o plano que ainda esperava "Pode fazer" (senão o celular segue mostrando o antigo e o toque refaz o antigo).
+          if (p.posobra.adicionarPedido) {
+            planos.delete(ped.obra_id)
+            const g = await p.posobra.guardado?.(o.pasta).catch(() => null)
+            if (g?.etapa === 'entendido') await p.posobra.descartarGuardado?.(o.pasta)
+            await p.posobra.adicionarPedido(o.pasta, pedido); return publicarStatus(true)
+          }
           const plano = await p.posobra.entender(o.pasta, pedido)
           planos.set(ped.obra_id, { pedido, plano })
           // Mexe na tela: desenha antes, como no computador (Luiz, 01/12/2026).
@@ -769,12 +775,15 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
             if (plano.mexeNaTela && p.posobra.previa && !plano.politica?.bloqueia) await desenharPrevia(ped.obra_id, o)
           }
         } else if (etapa === 'fazer') {
-          const pl = planos.get(ped.obra_id) ?? (await planoGuardado(ped.obra_id, o.pasta)).pl
+          const pl = (await planoGuardado(ped.obra_id, o.pasta)).pl
+          // Luiz (24/12/2026 20h45): o celular demora até 20 s para mostrar que começou; um segundo toque em "Pode fazer" não refaz nem vira erro.
+          if (!pl && (fezAgora.get(ped.obra_id) ?? 0) > Date.now() - 10 * 60_000) return 'A mudança já começou: acompanhe aqui.'
           if (!pl) throw new ErroLeigo('O notebook não lembra mais o que você pediu (o Atlas foi reaberto). Peça a mudança de novo, por favor.')
           if (pl.plano.politica?.bloqueia) throw new ErroLeigo('Esse pedido o Atlas não faz. Veja o motivo na mudança pedida.')
           if (!p.licenca) throw new ErroLeigo(ATUALIZE)
           try { await executarComLicenca(p.licenca, p.posobra, o.pasta, pl.pedido, pl.previa ? { ...pl.plano, previa: { versao: pl.previa.versao } } : pl.plano) } catch (e) { if (e instanceof SemLicencaError) throw new ErroLeigo(recadoLicenca(e.motivo)); throw e }
           planos.delete(ped.obra_id)
+          fezAgora.set(ped.obra_id, Date.now())
         } else if (etapa === 'desenho_ajustar') {
           const pl = planos.get(ped.obra_id)
           if (!pl?.previa) throw new ErroLeigo('O notebook não lembra mais o desenho (o Atlas foi reaberto). Peça a mudança de novo, por favor.')
@@ -1008,6 +1017,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   const printNoVisor = new Map<string, string>()
   const listaNoVisor = new Map<string, string>()
   /** Luiz (09/12/2026): o que só estava na memória volta do pedido guardado no disco (o Atlas foi reaberto). */
+  const fezAgora = new Map<string, number>()
   async function planoGuardado(id: string, pasta: string): Promise<{ pl: PlanoNaMemoria | undefined; guardado: PedidoGuardado | null }> {
     const em = planos.get(id)
     if (!p.posobra?.guardado) return { pl: em, guardado: null }

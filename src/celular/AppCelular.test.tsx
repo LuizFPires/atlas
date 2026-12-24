@@ -604,6 +604,9 @@ describe('tudo pelo celular', () => {
     expect(within(mud).getByText('Você quer bloquear a agenda nos feriados.')).toBeInTheDocument()
     await userEvent.click(within(mud).getByRole('button', { name: 'Pode fazer' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'fazer' } })
+    // Luiz (24/12/2026 20h45): depois do toque, o botão some e a tela diz que foi (nada de tocar de novo e fazer a mudança 3 vezes).
+    expect(within(mud).queryByRole('button', { name: 'Pode fazer' })).not.toBeInTheDocument()
+    expect(within(mud).getByText(/Autorizado: o notebook começa em até 20 segundos/)).toBeInTheDocument()
     await userEvent.click(within(mud).getByRole('button', { name: /Pedir mudança/ }))
     const pedir = screen.getByRole('dialog', { name: 'Pedir mudança' })
     await userEvent.type(within(pedir).getByLabelText('O que você quer mudar'), 'Mudar a cor do botão')

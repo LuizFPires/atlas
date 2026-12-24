@@ -40,7 +40,7 @@ function useEnviar(pedir: Pedir, ligado: boolean) {
   const quando = ligado ? 'O notebook faz em até 20 segundos.' : 'O notebook está desligado: ele faz assim que ligar.'
   const fazer = async (tipo: TipoPedido, dados: Record<string, unknown> | undefined, recado: string) => {
     setIndo(true); setErro(null)
-    try { await pedir(tipo, dados); setEnviado(`${recado} ${quando}`) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora. Tente de novo.') } finally { setIndo(false) }
+    try { await pedir(tipo, dados); setEnviado(`${recado} ${quando}`); return true } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora. Tente de novo.'); return false } finally { setIndo(false) }
   }
   const avisos = <>{enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}{erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}</>
   return { indo, fazer, avisos, setErro }
@@ -453,6 +453,10 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
   const lista = mudanca?.lista ?? null
   const aprovadosLista = (lista ?? []).filter((x) => x.estado === 'aprovado').length
   const pl = mudanca?.plano ?? null
+  // Luiz (24/12/2026 20h45): depois do "Pode fazer", o plano fica marcado como autorizado (sem botão) até o notebook tirar ele da tela.
+  const [autorizado, setAutorizado] = useState<string | null>(null)
+  const jaAutorizado = !!pl && autorizado === pl.entendi
+  const autorizar = (recado: string) => { const e = pl?.entendi ?? null; setAutorizado(e); void fazer('mudanca', { etapa: 'fazer' }, recado).then((ok) => { if (!ok) setAutorizado(null) }) }
   const todos = mudanca?.pedidos ?? []
   const fazendo = todos.filter((p) => p.status === 'em-andamento')
   const prontas = todos.filter((p) => p.status === 'para-conferir')
@@ -492,14 +496,15 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
           <div className="cel-momento__acoes">
             <button type="button" className="cel-botao cel-botao--sec" disabled={indo || ajuste.trim().length < 3} onClick={() => { void fazer('mudanca', { etapa: 'desenho_ajustar', texto: ajuste.trim() }, 'Pedido enviado: o Atlas redesenha e mostra aqui.'); setAjuste(''); setDesenhoDoc(null) }}>Redesenhar</button>
             <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'desistir' }, 'Combinado: o desenho foi desfeito e nada mudou.')}>Desistir</button>
-            {!pl.bloqueado && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'fazer' }, 'Combinado: o Atlas constrói igual ao desenho.')}>Está assim, pode construir</button>}
+            {!pl.bloqueado && !jaAutorizado && <button type="button" className="cel-botao" disabled={indo} onClick={() => autorizar('Combinado: o Atlas constrói igual ao desenho.')}>Está assim, pode construir</button>}
           </div>
-        </> : (
+        </> : jaAutorizado ? null : (
           <div className="cel-momento__acoes">
             <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { setTexto(''); setPedindo(true) }}>Não era isso, pedir de novo</button>
-            {!pl.bloqueado && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'fazer' }, 'Combinado: o Atlas começa a mudança.')}>Pode fazer</button>}
+            {!pl.bloqueado && <button type="button" className="cel-botao" disabled={indo} onClick={() => autorizar('Combinado: o Atlas começa a mudança.')}>Pode fazer</button>}
           </div>
         )}
+        {jaAutorizado && <p role="status" className="cel-sub cel-momento__nota">Autorizado: o notebook começa em até 20 segundos. Você não precisa tocar de novo.</p>}
       </>}
       {esperando.map((e) => (
         <div key={e.id} className="cel-mud__guardado" role="group" aria-label="Pedido esperando o notebook">
@@ -727,7 +732,7 @@ export function CartaoRevisao({ revisao: r, ligado, pedir, agora = new Date() }:
       {r.ultima && r.situacao !== 'revisando' && <button type="button" className="cel-botao cel-botao--sec" onClick={() => setVendo(true)}>Ver o resultado</button>}
       {(r.situacao === 'nunca' || r.situacao === 'pronta') && <button type="button" className={r.ultima ? 'cel-link cel-link--centro' : 'cel-botao'} disabled={indo} onClick={() => void iniciar()}>Fazer a revisão geral</button>}
       {avisos}
-      {vendo && r.ultima && <FolhaRevisao r={r.ultima} indo={indo} onFechar={() => setVendo(false)} consertar={(ids) => fazer('revisao_geral', { acao: 'consertar', ids }, 'Pedido enviado: o conserto entra na obra como uma etapa.')} />}
+      {vendo && r.ultima && <FolhaRevisao r={r.ultima} indo={indo} onFechar={() => setVendo(false)} consertar={async (ids) => { await fazer('revisao_geral', { acao: 'consertar', ids }, 'Pedido enviado: o conserto entra na obra como uma etapa.') }} />}
     </section>
   )
 }

@@ -807,6 +807,33 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.momentos.at(-1)!.m.mudanca!.plano).toBeNull()
   })
 
+  // Luiz (24/12/2026 20h45, FIO): tocou "Pode fazer" no celular, nada parecia acontecer, tocou de novo; o notebook fez a mesma mudança 3 vezes (p006–p008).
+  test('"Pode fazer" tocado três vezes: a mudança é feita uma vez só e nenhum toque volta como erro', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Ligar a Z-API' })], [ped(2, 'mudanca', { etapa: 'fazer' }), ped(3, 'mudanca', { etapa: 'fazer' }), ped(4, 'mudanca', { etapa: 'fazer' })]])
+    t.pontes.painel.simular.concluirObra()
+    await t.ex.batida(); await t.ex.ocioso()
+    const executar = vi.spyOn(t.posobra, 'executar')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(executar).toHaveBeenCalledTimes(1)
+    expect(t.respostas.slice(-3).map((r) => r.estado)).toEqual(['feito', 'feito', 'feito'])
+  })
+
+  // Luiz (24/12/2026 20h44): pediu uma mudança nova pelo celular (vai para a lista) e o celular seguiu mostrando o plano antigo com "Pode fazer".
+  test('mudança nova pela lista tira o plano antigo da tela e o "Pode fazer" não refaz o plano antigo', async () => {
+    const fila = [[ped(1, 'mudanca', { etapa: 'entender', texto: 'Ligar a Z-API' })]]
+    const t = await completo(fila)
+    t.pontes.painel.simular.concluirObra()
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.momentos.at(-1)!.m.mudanca!.plano).not.toBeNull()
+    ;(t.posobra as unknown as Record<string, unknown>).adicionarPedido = vi.fn(async () => undefined)
+    fila.push([ped(2, 'mudanca', { etapa: 'entender', texto: 'Client-Token opcional' })], [ped(3, 'mudanca', { etapa: 'fazer' })])
+    const executar = vi.spyOn(t.posobra, 'executar')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.momentos.at(-1)!.m.mudanca!.plano).toBeNull()
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(executar).not.toHaveBeenCalled()
+  })
+
   test('pedido guardado só "recebido" (o Claude não terminou de ler): o celular mostra e "Continuar" lê de novo', async () => {
     const t = await completo([[ped(1, 'mudanca', { etapa: 'continuar_guardado' })], [ped(2, 'mudanca', { etapa: 'descartar_guardado' })]])
     t.pontes.painel.simular.concluirObra()
