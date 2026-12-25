@@ -93,6 +93,7 @@ test('Supabase: a chave é conferida pela API do Supabase (HTTPS, sem CLI) e só
   assert.equal(await cofre.ler(CHAVE_SUPABASE), null)
   assert.deepEqual(await contas.guardarChaveSupabase('  ' + boa + '\n'), { ok: true })
   assert.equal(await cofre.ler(CHAVE_SUPABASE), boa)
+  assert.equal(contas.chaveSupabase(), boa) // o servidor da obra (Ajuda) lê pelo processo principal
   assert.deepEqual(api.map((a) => [a.m, a.c]), [['GET', '/v1/projects'], ['GET', '/v1/projects'], ['GET', '/v1/organizations']])
   assert.equal(chamadas.length, 0, 'nenhuma ferramenta instalada é usada para ligar o Supabase')
   const tudo = fs.readdirSync(dados, { recursive: true }).map((f) => { try { return fs.readFileSync(path.join(dados, String(f)), 'utf8') } catch { return '' } }).join('')

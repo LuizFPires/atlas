@@ -210,4 +210,20 @@ async function restDaObra(ref, chave, portador, metodo, tabela, filtro, corpo, {
   return { status: r.status, linhas }
 }
 
-module.exports = { cartaoFly, pedirApiVercel, HOST_VERCEL, entrarSupabase, restDaObra, lerDeForaSupabase, chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }
+// A Ajuda confere o servidor da obra (Luiz, 25/12/2026). SÓ leitura: quantas chamadas cada função recebeu nas últimas 24 h, quantas
+// deram erro, o último status e a hora da última. SQL FIXO (ClickHouse, endpoint de logs do Supabase), sem IP, usuário nem cabeçalho.
+const SQL_FUNCOES = "select log_attributes['request.pathname'] as caminho, count() as chamadas, countIf(toInt32OrZero(log_attributes['response.status_code']) >= 400) as erros, max(timestamp) as ultima, argMax(log_attributes['response.status_code'], timestamp) as ultimo_status from logs where source = 'function_edge_logs' and log_attributes['request.method'] != 'OPTIONS' group by caminho order by ultima desc limit 40"
+async function logsDasFuncoes(ref, token, { enviar = pedir, agora = () => Date.now() } = {}) {
+  if (typeof ref !== 'string' || !/^[a-z0-9]{10,40}$/.test(ref)) throw new Error('ref-invalida')
+  if (typeof token !== 'string' || !token) throw new Error('sem-token')
+  const fim = agora()
+  const q = new URLSearchParams({ sql: SQL_FUNCOES, iso_timestamp_start: new Date(fim - (23 * 60 + 55) * 60_000).toISOString(), iso_timestamp_end: new Date(fim).toISOString() })
+  const r = await enviar({ host: HOST_API, metodo: 'GET', caminho: `/v1/projects/${ref}/analytics/endpoints/logs?${q}`, timeoutMs: 8_000, cabecalhos: { Accept: 'application/json', Authorization: `Bearer ${token}` } })
+  if (r.status < 200 || r.status >= 300) throw new Error(`supabase-${r.status}`)
+  let j
+  try { j = JSON.parse(r.corpo || 'null') } catch { throw new Error('supabase-resposta') }
+  if (!j || !Array.isArray(j.result)) throw new Error('supabase-resposta')
+  return j.result
+}
+
+module.exports = { logsDasFuncoes, SQL_FUNCOES, cartaoFly, pedirApiVercel, HOST_VERCEL, entrarSupabase, restDaObra, lerDeForaSupabase, chamarFuncao, pedirApiPagamento, pedirApiFly, chaveFlyInteira, HOST_FLY, pedirApiSupabase, pedirAuthSupabase, sondarSite, sondarDominio, pedir, HOST_API }

@@ -299,6 +299,14 @@ const ajuda = criarAjuda({
   raiz: obras.raiz(), dadosApp: app.getPath('userData'), disparo: disparoLeve, shell, dialog, janela: () => janelaPrincipal,
   // Com o site de um guia à mostra (M58), o print é do site que o cliente está vendo; senão, da janela do Atlas.
   capturar: async () => { const site = await navegador.capturar(); if (site && site.length) return site; if (!janelaPrincipal) throw new Error('sem-janela'); return (await janelaPrincipal.webContents.capturePage()).toPNG() },
+  // Luiz, 25/12/2026: a Ajuda confere o servidor da obra (funções publicadas e chamadas das últimas 24 h) antes de dizer a causa.
+  // A chave do Supabase fica no processo principal: a Ajuda recebe só o resumo.
+  servidor: require('./adaptadores/servidor-da-obra.cjs').criarServidorDaObra({
+    dirDe: (pasta) => require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta)),
+    token: async () => contasCli.chaveSupabase() || null,
+    funcoes: (ref, token) => require('./adaptadores/no-ar-rede.cjs').pedirApiSupabase('GET', `/v1/projects/${ref}/functions`, null, token),
+    logs: (ref, token) => require('./adaptadores/no-ar-rede.cjs').logsDasFuncoes(ref, token),
+  }),
 })
 const casos = criarCasos({ cofre, hashComputador: async () => hash() })
 // Publicação (F13a/b): sites e consultas só de hosts oficiais; o deploy (publicarNoAr) falha honesto até haver token/fluxo (ver publicar.cjs).
