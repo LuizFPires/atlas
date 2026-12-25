@@ -37,3 +37,12 @@
 /* Luiz, 20/12/2026: "um botão atrás do outro ainda". Sem espaço no centro, as abas entram na fila, logo antes da barra. */
 .at-abobra .at-abobra__abas--fila, .at-pn__topo > .at-abobra__abas--fila, .at-proto__cab > .at-abobra__abas--fila { position: static; transform: none; margin-left: auto; }
 .at-abobra__abas--fila ~ .at-bo { margin-left: 12px; }
+
+/* Luiz (25/12/2026 18h44): na tela da obra, os ícones e as abas iam por cima do selo do GitHub. As abas e a barra de ícones
+   ficam juntas na ponta direita, alinhadas com o canteiro embaixo; o nome e os selos usam o resto da linha (e quebram se faltar). */
+.at-pn .at-pn__topo:has(.at-abobra__abas) > .at-abobra__abas { position: static; transform: none; margin-left: auto; flex: none; }
+.at-pn .at-pn__topo:has(.at-abobra__abas) .at-pn__titulo { max-width: none; flex: 1 1 0; min-width: 0; }
+.at-pn .at-pn__topo:has(.at-abobra__abas) .at-pn__titulo h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; white-space: normal; max-width: none; }
+.at-pn .at-pn__topo:has(.at-abobra__abas) .at-pn__titulo h1 .at-pn__nome { flex: none; max-width: 100%; white-space: nowrap; }
+.at-pn .at-pn__topo:has(.at-abobra__abas) .at-pn__titulo h1 .at-trava-selo { margin-left: 0; }
+.at-pn .at-pn__topo:has(.at-abobra__abas) > .at-bo { margin-left: 12px; flex: none; flex-wrap: nowrap; }
