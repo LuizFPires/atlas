@@ -1,3 +1,4 @@
+import { textoDaObra } from './ponte-cota'
 import { linksDoPasso } from './links-do-passo'
 import { useEffect, useRef, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
@@ -16,7 +17,8 @@ interface Props {
   /** "Fazer depois": volta ao painel; a obra segue com o que não depende disso. */
   onAdiada: () => void
   /** Abre a Ajuda do Atlas (nunca atendimento humano). */
-  onPedirAjuda?: () => void
+  /** Luiz (24/12/2026): a Ajuda já abre sabendo a tela e o passo em que a pessoa travou. */
+  onPedirAjuda?: (c?: { pedido: string; origem: 'tela'; tela: string }) => void
   /** Entrega um arquivo à obra (arquivos-do-cliente) e devolve o nome; null se a pessoa desistiu. O kit manda o cliente usar este botão. */
   enviarArquivo?: () => Promise<string | null>
   /** O navegador dentro do Atlas: na parada da chave de pagamento, o site abre ao lado (10/12/2026). */
@@ -186,6 +188,15 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
   }
 
   const precisaChave = !!o.campo
+  // Luiz (24/12/2026 19h34): a Ajuda abre sabendo a tela e o passo em que a pessoa travou, e já responde sobre ele.
+  const ajudaDaTela = () => {
+    if (!onPedirAjuda) return
+    const n = o.passos.length
+    const i = Math.min(feito, Math.max(0, n - 1))
+    const p = o.passos[i]
+    const tela = textoDaObra(o.titulo, 80)
+    onPedirAjuda({ origem: 'tela', tela, pedido: p ? `Estou na tela "${tela}" e travei no passo ${i + 1} de ${n}: "${textoDaObra(`${p.titulo}${p.desc ? ` ${p.desc}` : ''}`, 400)}". Me diga como fazer esse passo.` : `Estou na tela "${tela}" e não sei o que fazer. Me explique em palavras simples.` })
+  }
   const concluir = () => {
     if (precisaChave && !chave.trim()) { setErro('Cole a chave no campo ao lado antes de continuar.'); return }
     void agir(() => (enviados.length ? ocorrencias.resolver(pasta, o.id, precisaChave ? chave.trim() : undefined, enviados) : ocorrencias.resolver(pasta, o.id, precisaChave ? chave.trim() : undefined)), () => { setChave(''); onResolvida() })
@@ -245,7 +256,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
             ? <>
                 {/* Eduardo, 04/12/2026: mandou a planilha e não havia como continuar. Com arquivo enviado, este é o botão principal. */}
                 {enviados.length > 0 && <Botao className="at-oc__btn" disabled={ocupado} onClick={concluir}>Já enviei o arquivo: continuar</Botao>}
-                {onPedirAjuda && <Botao variante={enviados.length > 0 ? 'secundario' : undefined} className="at-oc__btn" disabled={ocupado} onClick={onPedirAjuda}>Pedir para o Atlas me explicar</Botao>}
+                {onPedirAjuda && <Botao variante={enviados.length > 0 ? 'secundario' : undefined} className="at-oc__btn" disabled={ocupado} onClick={ajudaDaTela}>Pedir para o Atlas me explicar</Botao>}
                 <button type="button" className="at-oc__link" disabled={ocupado} onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Seguir a obra sem isso por enquanto</button>
               </>
             : <>
@@ -283,7 +294,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
         <div className="at-oc__cartao at-oc__cartao--2">
           <b>Travou em algum passo?</b>
           <span className="at-oc__texto">Mande um print para a Ajuda do Atlas. Ela olha e diz o que fazer.</span>
-          {onPedirAjuda && <button type="button" className="at-oc__link at-oc__link--forte" onClick={onPedirAjuda}>Abrir a Ajuda do Atlas</button>}
+          {onPedirAjuda && <button type="button" className="at-oc__link at-oc__link--forte" onClick={ajudaDaTela}>Abrir a Ajuda do Atlas</button>}
         </div>
         <span className="at-oc__aviso" role="status">{avisoTxt}</span>
       </aside>

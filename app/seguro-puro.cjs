@@ -32,6 +32,9 @@ const HOSTS_OFICIAIS = Object.freeze(['claude.ai', 'www.claude.ai', 'docs.claude
 
 // Pagamento: a compra de dentro do app abre SÓ a página de pagamento da Stripe (lista separada da dos sites oficiais).
 // Compra de dentro do app (15/12/2026): no Brasil, boleto e cartão abrem a fatura do Asaas; em dólar, a Stripe.
+// Luiz (24/12/2026): os sites dos links do passo a passo (src/app/links-do-passo.ts) — a lista fixa; o teste seguro-links confere.
+const HOSTS_DOS_PASSOS = Object.freeze(['sandbox.asaas.com', 'www.asaas.com', 'supabase.com', 'dashboard.stripe.com', 'app.z-api.io', 'resend.com'])
+
 const HOSTS_PAGAMENTO = Object.freeze(['checkout.stripe.com', 'www.asaas.com'])
 
 /** Valida (https, sem usuário/senha, sem porta, host na allowlist). Devolve a URL normalizada ou lança. */
@@ -53,7 +56,7 @@ function linkParaFora(url) {
   try { u = new URL(String(url)) } catch { return null }
   if (u.protocol !== 'https:' || u.username || u.password || u.port !== '') return null
   const h = u.hostname.toLowerCase()
-  const ok = h === 'wa.me' || h === 'api.whatsapp.com' || /^[a-z0-9-]+\.vercel\.app$/.test(h) || /^(?:www\.)?[a-z0-9-]+\.com\.br$/.test(h) || HOSTS_OFICIAIS.includes(h) || h === 'atlas-ia.app.br' || h === 'use-atlas-ai.com'
+  const ok = h === 'wa.me' || h === 'api.whatsapp.com' || /^[a-z0-9-]+\.vercel\.app$/.test(h) || /^(?:www\.)?[a-z0-9-]+\.com\.br$/.test(h) || HOSTS_OFICIAIS.includes(h) || HOSTS_DOS_PASSOS.includes(h) || h === 'atlas-ia.app.br' || h === 'use-atlas-ai.com'
   return ok ? u.toString() : null
 }
 

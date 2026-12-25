@@ -239,6 +239,21 @@ describe('colar ou arrastar uma imagem na Ajuda', () => {
     await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para o Claude'), { clipboardData: { files: [png()], items: [], getData: () => '' } }) })
     expect(await screen.findByRole('alert')).toHaveTextContent(/PNG, JPG ou WebP de até 20 MB/)
   })
+  // Luiz (24/12/2026 19h36): colou o print e nada aconteceu. Com o foco fora da Ajuda o Ctrl+V vai para a página, e no Windows o
+  // print às vezes chega só em "items" (sem "files"). Nos dois casos a imagem tem que entrar.
+  it('Ctrl+V com o foco fora da Ajuda (na página) também anexa', async () => {
+    const ajuda = criarAjudaFixture()
+    render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
+    await act(async () => { fireEvent.paste(document.body, { clipboardData: { files: [png()], items: [], getData: () => '' } }) })
+    expect(await screen.findByText('Imagem colada')).toBeInTheDocument()
+  })
+  it('print que chega só em items (sem files) também anexa', async () => {
+    const ajuda = criarAjudaFixture()
+    render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
+    const f = png()
+    await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para o Claude'), { clipboardData: { files: [], items: [{ kind: 'file', type: 'image/png', getAsFile: () => f }], getData: () => '' } }) })
+    expect(await screen.findByText('Imagem colada')).toBeInTheDocument()
+  })
   it('a Ajuda conta que dá para colar o print', () => {
     render(<Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
     expect(screen.getByText(/Print copiado\? Cole aqui com Ctrl\+V ou arraste a imagem/)).toBeInTheDocument()
