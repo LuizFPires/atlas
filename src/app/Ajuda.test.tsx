@@ -178,6 +178,15 @@ test('D1: a Ajuda fica em foco: o fundo embaça e tocar nele fecha a Ajuda', asy
   expect(fechou).toBe(1)
 })
 
+// Luiz (25/12/2026 09h52): na tela de parada o chat fica aberto AO LADO, sem embaçar nem travar o resto (a pessoa segue os passos).
+test('aberta numa tela de parada: fica ao lado, sem fundo que trava a tela; a tela abre espaço para ela', () => {
+  const { unmount } = render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu', onde: 'a tela "Z-API: precisa de você", passo 1 de 3' }} onFechar={() => {}} /></TemaProvider>)
+  expect(document.querySelector('.at-ajuda-p__fundo')).toBeNull()
+  expect(document.body.classList.contains('at-com-ajuda')).toBe(true)
+  unmount()
+  expect(document.body.classList.contains('at-com-ajuda')).toBe(false)
+})
+
 test('D1: o aviso da voz (ouvindo, escrevendo) aparece dentro da gaveta', () => {
   render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu' }} nome="Zé" onFechar={() => {}} /></TemaProvider>)
   act(() => definirEstadoVoz({ fase: 'escrevendo' }))

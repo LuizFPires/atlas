@@ -2,7 +2,7 @@ import { textoHoras } from './Aprovar'
 import { mensagemPolitica } from './ponte-politica'
 import { motivoDoTravamento } from './motivo-travou'
 import { textoAvanco } from './avanco'
-import { EmAndamento } from './EmAndamento'
+import { EmAndamento, paradaDaObra } from './EmAndamento'
 import type { PedidoAnterior } from './ponte-posobra'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Botao, Icone } from '../ui'
@@ -374,7 +374,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         </div>
       )}
 
-      <EmAndamento pedidos={pedidosObra} onVerAoVivo={onCanteiro} />
+      <EmAndamento pedidos={pedidosObra} parada={paradaDaObra(estado)} />
 
       {erro && <p className="at-pn__erro" role="alert">{erro}</p>}
       {erro && onPedirAjuda && <button type="button" className="at-pn__destravar" onClick={() => onPedirAjuda()}>Pedir ao Atlas para destravar</button>}

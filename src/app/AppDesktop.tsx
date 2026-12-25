@@ -407,6 +407,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   // Pós-obra (F14): sem adaptador real, não finge que entendeu nem que mexeu na obra.
   const ponteAvisos = useMemo(() => (modoFixture() ? criarAvisosFixture() : ponte.avisos), [ponte])
   const pontePosObra = useMemo<PontePosObra>(() => posobra ?? (modoFixture() ? criarPosObraFixture() : (ponte.posobra ?? posObraIndisponivel)), [posobra, ponte])
+  const estadoDaObra = useCallback((pasta: string) => pontePainel.ler(pasta), [pontePainel])
   const listaDaObra = useMemo(() => (pontePosObra.listaPedidos ? (pasta: string) => pontePosObra.listaPedidos!(pasta) : undefined), [pontePosObra])
   const mudancasDaObra = useCallback((pasta: string) => pontePosObra.historico(pasta), [pontePosObra])
   // Revisão geral (07/12/2026): Atlas antigo sem o canal fica sem o botão (undefined), em vez de mostrar algo que não funciona.
@@ -676,7 +677,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'obras' && fluxo === 'batismo' && obraAtual) conteudo = <Batismo obra={obraAtual} batismo={ponteBatismo} nomes={ponteNomes} arquivos={ponteArquivos} onVoltar={() => setFluxo('estilo')} onConcluir={() => setFluxo('telas')} />
   else if (ativo === 'cronograma') conteudo = obraAtual ? <CronogramaDaObra obra={obraAtual} painel={pontePainel} /> : <p>Escolha uma obra para ver o cronograma dela.</p>
   else if (ativo === 'desempenho') conteudo = obraAtual ? <DesempenhoDaObra obra={obraAtual} painel={pontePainel} posobra={pontePosObra} /> : <p>Escolha uma obra para ver o desempenho dela.</p>
-  else if (ativo === 'posobra') conteudo = obraAtual ? <PosObra key={melhoriaInicial ?? ''} textoInicial={melhoriaInicial} comecarJa={propostaJa} obra={obraAtual} posobra={pontePosObra} politica={pontePolitica} arquivos={ponteArquivos} licenca={ponteLicenca} onAcompanhar={() => setAtivo('obra')} onVerTeste={() => pontePainel.abrirTeste(obraAtual.pasta)} onColocarNoAr={async () => {
+  else if (ativo === 'posobra') conteudo = obraAtual ? <PosObra key={melhoriaInicial ?? ''} estadoObra={estadoDaObra} textoInicial={melhoriaInicial} comecarJa={propostaJa} obra={obraAtual} posobra={pontePosObra} politica={pontePolitica} arquivos={ponteArquivos} licenca={ponteLicenca} onAcompanhar={() => setAtivo('obra')} onVerTeste={() => pontePainel.abrirTeste(obraAtual.pasta)} onColocarNoAr={async () => {
     // Aprovar antes: obra já publicada => publica de novo com o mesmo nome (vistoria, banco, publicar e teste); senão, abre o Colocar no ar.
     const e = await ponteNoAr.estado(obraAtual.pasta)
     // Já publicada: pelo "Publicar agora", que para a linha e publica a base (nunca o que está pela metade) e depois devolve a obra.

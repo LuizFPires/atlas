@@ -253,7 +253,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
                   <a key={l.href} className="at-oc__site" href={l.href} target="_blank" rel="noopener noreferrer">{l.rotulo} ↗</a>
                 ))}
                 {/* MELHORIAS-AJUDA-ATLAS.md (25/12/2026): saída para quem não acha o que o passo pede (painel diferente, menu que não existe). */}
-                {atual && onPedirAjuda && <button type="button" className="at-oc__link" onClick={() => onPedirAjuda({ ...pedidoDaTela(o, i), naoAparece: textoDaObra(`${p.titulo}${p.desc ? ` ${p.desc}` : ''}`, 300) })}>Não aparece isso para mim</button>}
+                {atual && onPedirAjuda && <button type="button" className="at-oc__link at-oc__nao-aparece" onClick={() => onPedirAjuda({ ...pedidoDaTela(o, i), naoAparece: textoDaObra(`${p.titulo}${p.desc ? ` ${p.desc}` : ''}`, 300) })}>Não aparece isso para mim</button>}
               </li>
             )
           })}

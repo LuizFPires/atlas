@@ -65,3 +65,7 @@
 .at-ajuda-p__pedidos > button:hover { background: color-mix(in srgb, var(--lime) 10%, transparent); }
 .at-ajuda-p__trab { padding: 0; background: transparent; border: 0; }
 .at-ajuda-p__trab .at-trab { padding: 12px; }
+
+/* Ao lado (tela de parada): a tela encolhe para o painel caber, sem cobrir nem travar. */
+@media (min-width: 1100px) { body.at-com-ajuda #root { margin-right: 520px; } }
+body.at-com-ajuda .at-ajuda-p { box-shadow: none; }

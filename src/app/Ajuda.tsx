@@ -69,6 +69,14 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
   // MELHORIAS-AJUDA-ATLAS.md (25/12/2026): aberta pelo "Não aparece isso para mim" de um passo, já pede a tela.
+  // Luiz (25/12/2026 09h52): numa tela que a pessoa está usando (tela de parada, passo de conta), o chat fica ao lado e a tela segue
+  // usável: sem o fundo que embaça e a tela abre espaço para o painel. Aberta pelo menu, segue em foco (D1).
+  const aoLado = contexto.origem === 'passo' || /^a tela "/.test(contexto.onde ?? '')
+  useEffect(() => {
+    if (!aoLado || escondida) return
+    document.body.classList.add('at-com-ajuda')
+    return () => { document.body.classList.remove('at-com-ajuda') }
+  }, [aoLado, escondida])
   const [msgs, setMsgs] = useState<Mensagem[]>(() => [...(conversaAnterior ?? []), ...(contexto.naoAparece ? [{ id: 1 + Math.max(0, ...(conversaAnterior ?? []).map((m) => m.id)), de: 'atlas' as const, texto: PEDIR_TELA }] : [])])
   // O que a pessoa disse que travou, esperando o print para ir ao Claude em modo diagnóstico.
   const [esperandoTela, setEsperandoTela] = useState<string | null>(() => (contexto.naoAparece ? `No passo "${textoDaObra(contexto.naoAparece, 300)}", não aparece isso para mim.` : null))
@@ -303,7 +311,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
       </div>
     )}
     {/* D1: a Ajuda em foco. O resto do Atlas embaça e escurece; tocar nele fecha a Ajuda. */}
-    <div className="at-ajuda-p__fundo" aria-hidden="true" hidden={escondida} onClick={fechar} />
+    {!aoLado && <div className="at-ajuda-p__fundo" aria-hidden="true" hidden={escondida} onClick={fechar} />}
     <aside className="at-ajuda-p" hidden={escondida} aria-label="Claude" onPaste={colar} onDragOver={(e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault() }} onDrop={soltar}>
       <header className="at-ajuda-p__topo">
         <span className="at-ajuda-p__logo"><Icone nome="brilho" tamanho={22} /></span>
