@@ -211,12 +211,30 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     leitor.readAsDataURL(f)
   }
   const imagemDe = (lista: FileList | File[] | null | undefined) => Array.from(lista ?? []).find((f) => f.type.startsWith('image/'))
+  // Luiz (24/12/2026): no Windows o print colado às vezes chega só em "items" (sem "files").
+  const imagemDoClipboard = (d: DataTransfer | null | undefined) => imagemDe(d?.files) ?? Array.from(d?.items ?? []).filter((it) => it.kind === 'file' && it.type.startsWith('image/')).map((it) => it.getAsFile()).find((f): f is File => !!f)
   const colar = (e: ClipboardEvent<HTMLElement>) => {
-    const f = imagemDe(e.clipboardData?.files)
+    const f = imagemDoClipboard(e.clipboardData)
     if (!f) return // texto: cola normal
     e.preventDefault()
+    e.stopPropagation()
     usarArquivo(f)
   }
+  // Com o foco fora da Ajuda (na tela de trás), o Ctrl+V vai para a página: com a Ajuda aberta, a imagem vem para cá mesmo assim.
+  const usarRef = useRef(usarArquivo)
+  usarRef.current = usarArquivo
+  useEffect(() => {
+    if (escondida) return
+    const naPagina = (e: globalThis.ClipboardEvent) => {
+      if (e.defaultPrevented) return
+      const f = imagemDoClipboard(e.clipboardData)
+      if (!f) return
+      e.preventDefault()
+      usarRef.current(f)
+    }
+    document.addEventListener('paste', naPagina)
+    return () => document.removeEventListener('paste', naPagina)
+  }, [escondida])
   const soltar = (e: DragEvent<HTMLElement>) => {
     const f = imagemDe(e.dataTransfer?.files)
     if (!f) return

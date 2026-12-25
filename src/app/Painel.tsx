@@ -57,7 +57,7 @@ interface Props {
   ocorrencias?: PonteOcorrencias
   /** Abre a Ajuda do Atlas (F11). */
   /** Sem argumento: abre o Claude. Com pedido (Luiz, 09/12/2026, opção C): abre o Claude já pedindo (e com o motivo da parada). */
-  onPedirAjuda?: (c?: { pedido: string; erro?: string }) => void
+  onPedirAjuda?: (c?: { pedido: string; erro?: string; origem?: 'tela'; tela?: string }) => void
   /** Abre o site do Claude nos planos (F10). */
   onVerMax?: () => void
   /** De quanto em quanto tempo relê o andamento (ms); 0 desliga (testes). */
@@ -117,6 +117,18 @@ export function previsaoDoPlano(etapas: number, plano: 'pro' | 'max'): string {
   return textoHoras(Math.max(1, Math.round((Math.max(1, etapas) * MIN_POR_ETAPA[plano]) / 60)))
 }
 
+// Luiz (24/12/2026 19h30): com pedido sendo feito, o término esperado é o do pedido (o mesmo número do cartão Em andamento).
+function prazoDoPedido(h: readonly PedidoAnterior[], agoraMs: number): { previsao: string; restante: string } | null {
+  const p = h.find((x) => x.status === 'em-andamento' && x.fila !== 'fila' && x.terminaEm)
+  const fim = p?.terminaEm ? Date.parse(p.terminaEm) : NaN
+  if (!Number.isFinite(fim)) return null
+  const min = Math.max(1, Math.round((fim - agoraMs) / 60_000))
+  const d = new Date(fim)
+  const hhmm = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h').replace(/^0/, '')
+  const dia = (x: Date) => x.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+  return { previsao: `${dia(d) === dia(new Date(agoraMs)) ? 'Hoje' : 'Amanhã'}, ~${hhmm}`, restante: min < 60 ? `≈ ${min} min` : `≈ ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` }
+}
+
 export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, mudancas, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
@@ -137,10 +149,11 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
     return () => clearInterval(id)
   }, [lerNuvem, nuvem, sondagemMs])
   const [pedidosObra, setPedidosObra] = useState<PedidoAnterior[]>([])
+  const [prazoPedido, setPrazoPedido] = useState<{ previsao: string; restante: string } | null>(null)
   useEffect(() => {
     if (!mudancas) return
     let vivo = true
-    const ler = () => { mudancas(obra.pasta).then((h) => { if (vivo) setPedidosObra(h) }, () => undefined) }
+    const ler = () => { mudancas(obra.pasta).then((h) => { if (vivo) { setPedidosObra(h); setPrazoPedido(prazoDoPedido(h, Date.now())) } }, () => undefined) }
     ler()
     const id = sondagemMs ? setInterval(ler, Math.max(sondagemMs, 10_000)) : undefined
     return () => { vivo = false; if (id) clearInterval(id) }
@@ -277,6 +290,16 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   const pct = estado?.pct ?? 0
   const pctTxt = textoAvanco(concluida ? 100 : pct)
   const momento: MomentoObra | null = estado && sit ? momentoDaObra(estado, sit) : null
+  // Luiz (24/12/2026 19h29, FIO): o topo e o cartão do lado falam da mesma coisa. "Está conferindo" só com a equipe trabalhando.
+  const nConsertos = consertos === 1 ? '1 conserto' : `${consertos} consertos`
+  const conferindoAgora = momento?.nivel === 'trabalhando'
+  const fraseConserto = conferindoAgora
+    ? `O Atlas está conferindo ${nConsertos} no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.`
+    : momento?.nivel === 'precisa' || momento?.nivel === 'defeito'
+      ? `Falta conferir ${nConsertos}, e ${consertos === 1 ? 'ele precisa' : 'eles precisam'} de você (veja ao lado). Você já pode usar o sistema.`
+      : momento?.rotulo === 'NINGUÉM TRABALHANDO'
+        ? `Falta conferir ${nConsertos}. A equipe não está trabalhando nele agora: o Atlas religa sozinho (veja ao lado). Você já pode usar o sistema.`
+        : `Falta conferir ${nConsertos}. A equipe não está trabalhando nele agora (o motivo está ao lado). Você já pode usar o sistema.`
   const fazer = (a: AcaoObra) => {
     switch (a) {
       case 'tentar': return agir(() => painel.continuar(obra.pasta))
@@ -358,7 +381,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       {noAr && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
-          <div className="at-pn__pronta-txt"><b>O {obra.nome} está no ar e funcionando.</b><span>O Atlas está conferindo {consertos === 1 ? '1 conserto' : `${consertos} consertos`} no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.</span></div>
+          <div className="at-pn__pronta-txt"><b>O {obra.nome} está no ar e funcionando.</b><span>{fraseConserto}</span></div>
         </div>
       )}
       {concluida && onPublicarAgora && (
@@ -385,7 +408,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           {momento && <span className={`at-pn__hud-rot at-pn__hud-rot--${momento.nivel}`}>{momento.nivel === 'trabalhando' && <span className="at-pn__faixa-pulso" aria-hidden="true" />}{momento.selo.toLocaleUpperCase('pt-BR')}{momento.sinal ? ` · ${momento.sinal.toLocaleUpperCase('pt-BR')}` : ''}</span>}
           <span className="at-pn__hud-pct">{noAr ? 'No ar' : `${pctTxt}%`}</span>
           {/* M50: como no protótipo, só a etapa (sem a contagem de tarefas e sem barra: o % já diz o avanço). */}
-          <span className="at-pn__hud-sub" title={estado ? `${concluida ? estado.tarefas : estado.feitas} de ${estado.tarefas} tarefas` : undefined}>{noAr ? `Conferindo ${consertos === 1 ? '1 conserto' : `${consertos} consertos`} no sistema no ar` : estado?.etapa ? `Etapa M${estado.etapa.n} de ${estado.etapas.length} · ${estado.etapa.nome}` : concluida ? 'Todas as etapas prontas' : ''}</span>
+          <span className="at-pn__hud-sub" title={estado ? `${concluida ? estado.tarefas : estado.feitas} de ${estado.tarefas} tarefas` : undefined}>{noAr ? (conferindoAgora ? `Conferindo ${nConsertos} no sistema no ar` : `Falta conferir ${nConsertos}`) : estado?.etapa ? `Etapa M${estado.etapa.n} de ${estado.etapas.length} · ${estado.etapa.nome}` : concluida ? 'Todas as etapas prontas' : ''}</span>
           {estado && estado.etapas.length > 0 && (
             <button type="button" className="at-pn__chip-andares" aria-haspopup="dialog" onClick={() => setAndares(true)}>
               <Icone nome="obra" tamanho={16} />Andares · {estado.etapas.filter((e) => e.total > 0 && e.feitas === e.total).length} de {estado.etapas.length} prontos
@@ -435,8 +458,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           )}
           <section className="at-pn__hud at-pn__hud--dir" aria-label="Prazo da obra">
             <span className="at-pn__mini">TÉRMINO ESPERADO</span>
-            <b>{estado?.previsao ?? (concluida ? 'Pronta' : estado?.etapas.length ? previsaoDoPlano(estado.etapas.length, plano) : 'Calculando…')}</b>
-            <span className="at-pn__hud-sub">{estado?.restante ? `faltam ${estado.restante} de trabalho` : concluida ? 'Nada falta' : estado?.etapas.length ? 'previsão do plano · fica exata depois da 1ª etapa' : 'aparece depois do 1º avanço medido'}</span>
+            <b>{prazoPedido?.previsao ?? estado?.previsao ?? (concluida ? 'Pronta' : estado?.etapas.length ? previsaoDoPlano(estado.etapas.length, plano) : 'Calculando…')}</b>
+            <span className="at-pn__hud-sub">{prazoPedido ? `faltam ${prazoPedido.restante} de trabalho` : estado?.restante ? `faltam ${estado.restante} de trabalho` : concluida ? 'Nada falta' : estado?.etapas.length ? 'previsão do plano · fica exata depois da 1ª etapa' : 'aparece depois do 1º avanço medido'}</span>
           </section>
         </aside>
 

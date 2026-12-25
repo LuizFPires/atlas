@@ -177,8 +177,10 @@ function textoPrevisao(agora, minutos) {
   const fim = new Date(agora.getTime() + minutos * 60000)
   const dia = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
   const amanha = new Date(agora.getTime() + 86400000)
-  const hora = fim.getMinutes() >= 30 ? fim.getHours() + 1 : fim.getHours()
-  const h = `~${hora % 24}h`
+  // Luiz (24/12/2026): perto do fim (menos de 3 h), hora e minuto, para combinar com o "faltam ≈ N min".
+  const perto = minutos < 180
+  const hora = perto ? fim.getHours() : fim.getMinutes() >= 30 ? fim.getHours() + 1 : fim.getHours()
+  const h = perto ? `~${fim.getHours()}h${String(fim.getMinutes()).padStart(2, '0')}` : `~${hora % 24}h`
   if (dia(fim) === dia(agora) && hora < 24) return `Hoje, ${h}`
   if (dia(fim) === dia(amanha)) return `Amanhã, ${h}`
   return `${fim.getDate()}/${String(fim.getMonth() + 1).padStart(2, '0')}, ${h}`

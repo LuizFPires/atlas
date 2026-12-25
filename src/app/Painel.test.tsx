@@ -762,6 +762,19 @@ test('já no ar e só faltando conferir consertos: mostra "No ar · funcionando"
   expect(screen.queryByRole('button', { name: /Publicar o sistema/ })).toBeNull()
 })
 
+// Luiz (24/12/2026 19h29, FIO): o topo dizia "o Atlas está conferindo 1 conserto" e o cartão do lado "Ninguém trabalhando". Os dois
+// falam da mesma coisa: o topo segue o que está acontecendo de verdade.
+test('no ar com conserto e ninguém trabalhando: o topo não diz "está conferindo"; combina com o cartão do lado', async () => {
+  const fx = criarPainelFixture({ agora })
+  const etapas = [{ n: 1, nome: 'Base', feitas: 3, total: 3, pct: 100 }, { n: 2, nome: 'Pós-obra p005', feitas: 3, total: 4, pct: 75 }]
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), pct: 97, etapas, etapa: { n: 2, nome: 'Pós-obra p005' }, agora: [] }) }
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPublicarAgora={vi.fn()} sondagemMs={0} /></TemaProvider>)
+  expect(await screen.findByText(`O ${obra.nome} está no ar e funcionando.`)).toBeInTheDocument()
+  expect(screen.queryByText(/O Atlas está conferindo/)).toBeNull()
+  expect(screen.getByText('Falta conferir 1 conserto. A equipe não está trabalhando nele agora: o Atlas religa sozinho (veja ao lado). Você já pode usar o sistema.')).toBeInTheDocument()
+  expect(screen.queryByText(/^Conferindo 1 conserto/)).toBeNull()
+})
+
 // Luiz, 09/12/2026 18h57 (FIO a 100% e já no ar, mas a faixa dizia "Falta só escolher onde o seu sistema vai morar").
 test('100% e já no ar: a faixa diz que está pronto e no ar, sem "Publicar o sistema"', async () => {
   const fx = criarPainelFixture({ agora })
@@ -873,4 +886,18 @@ test('tela da obra mostra o cartão "Em andamento" com o pedido sendo feito', as
   expect(card).toHaveTextContent('Ligar a Z-API')
   expect(card).toHaveTextContent('40%')
   expect(mudancas).toHaveBeenCalledWith(obra.pasta)
+})
+
+// Luiz (24/12/2026 19h30): o término do topo e o do pedido em andamento são o mesmo número (hora e "faltam" coerentes).
+test('com pedido em andamento, o término esperado usa a previsão do pedido', async () => {
+  const fx = criarPainelFixture({ agora })
+  const fim = new Date(Date.now() + 25 * 60_000).toISOString()
+  const mudancas = vi.fn(async () => [{ id: 'p005', nome: 'Pedido', data: '24/12', status: 'em-andamento' as const, fila: 'agora' as const, pct: 50, terminaEm: fim }])
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), previsao: 'Hoje, ~20h', restante: '≈ 3 min' }) }
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} sondagemMs={0} mudancas={mudancas} /></TemaProvider>)
+  const prazo = await screen.findByRole('region', { name: 'Prazo da obra' })
+  await waitFor(() => expect(prazo).toHaveTextContent(/faltam ≈ 2[45] min de trabalho/))
+  const hhmm = new Date(fim).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h').replace(/^0/, '')
+  expect(prazo).toHaveTextContent(`~${hhmm}`)
+  expect(prazo).not.toHaveTextContent('~20h ')
 })
