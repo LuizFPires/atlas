@@ -200,10 +200,32 @@ test('"Pode fazer" executa o pedido explicado (snapshot), não o texto editado d
   expect(posobra.executados[0].texto).toBe('texto explicado e outra coisa')
 })
 
-test('sem pedidos anteriores: o histórico mostra um vazio calmo, do mesmo tamanho do card do pedido', async () => {
+test('sem pedidos: o quadro mostra as 3 colunas vazias, calmas', async () => {
   montar({ posobra: { ...semLista(criarPosObraFixture()), historico: async () => [] } })
-  const lado = screen.getByRole('complementary', { name: 'Pedidos anteriores' })
-  expect(await within(lado).findByText('Nenhum pedido ainda.')).toBeInTheDocument()
+  expect(await within(screen.getByRole('region', { name: 'Para você ver' })).findByText('Nada esperando você.')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Andando' })).getByText('Nada sendo feito agora.')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'No ar' })).getByText('Nenhuma mudança no ar ainda.')).toBeInTheDocument()
+})
+
+// Protótipo B aprovado (Luiz, 25/12/2026 10h16): quadro com 3 colunas; cada pedido aparece UMA vez, na coluna da situação dele.
+test('quadro: cada pedido aparece uma vez, na coluna da situação; obra parada diz "Parada"', async () => {
+  const historico = async () => [
+    { id: 'p005', nome: 'Pedido feito na Ajuda do Atlas. O cliente…', titulo: 'Ligar a Z-API', data: '24/12', status: 'em-andamento' as const, fila: 'agora' as const, pct: 95 },
+    { id: 'p008', nome: 'Pedido feito na Ajuda…', titulo: 'Ligar a Z-API (cópia)', data: '24/12', status: 'em-andamento' as const, fila: 'fila' as const, posicao: 1, podeCancelar: true },
+    { id: 'p004', nome: 'Botão maior', data: '20/12', status: 'para-conferir' as const },
+    { id: 'p003', nome: 'Visual premium', titulo: 'Visual premium em cinza', data: '10/12', status: 'no-ar' as const },
+  ]
+  const estadoObra = async () => ({ pct: 0.97, tarefas: 42, feitas: 40, etapa: null, etapas: [], restante: null, previsao: null, agora: [], pausadaPorVoce: false, parada: 'voce' as const, etapaPronta: null, temTeste: false })
+  montar({ posobra: { ...semLista(criarPosObraFixture()), historico }, estadoObra })
+  const andando = screen.getByRole('region', { name: 'Andando' })
+  expect(await within(andando).findByText('Ligar a Z-API')).toBeInTheDocument()
+  expect(await within(andando).findByText(/Parada · 95%/)).toBeInTheDocument()
+  expect(within(andando).getByText('Ligar a Z-API (cópia)')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Para você ver' })).getByText('Botão maior')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'No ar' })).getByText('Visual premium em cinza')).toBeInTheDocument()
+  expect(screen.getAllByText('Ligar a Z-API')).toHaveLength(1)
+  expect(screen.queryByRole('region', { name: 'Mudanças em andamento' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/Pedido feito na Ajuda/)).not.toBeInTheDocument()
 })
 
 test('"Pode fazer" travou: diz o motivo e o cliente destrava pelo app (tentar de novo ou pedir ao Atlas)', async () => {
@@ -464,7 +486,7 @@ describe('"Não ficou assim" na mudança para conferir', () => {
   it('a pessoa conta o que ficou diferente e o Atlas ajusta a mesma mudança', async () => {
     const posobra = semLista(criarPosObraFixture())
     const { user } = montar({ posobra })
-    await user.click((await screen.findAllByRole('button', { name: 'Não ficou assim' }))[2])
+    await user.click((await screen.findAllByRole('button', { name: 'Não ficou assim' })).find((b) => b.closest('.at-pos__hist')?.textContent?.includes('Relatório de comissão'))!)
     const caixa = screen.getByRole('region', { name: 'O que ficou diferente' })
     await user.type(within(caixa).getByRole('textbox'), 'o relatório não mostra a comissão do sábado')
     await user.click(within(caixa).getByRole('button', { name: /Ajustar esta mudança/ }))
@@ -477,7 +499,7 @@ describe('"Não ficou assim" na mudança para conferir', () => {
     const original = posobra.naoFicou!.bind(posobra)
     posobra.naoFicou = vi.fn(async (...a: Parameters<typeof original>) => { vezes++; if (vezes < 3) throw new Error('obra-na-nuvem'); return original(...a) })
     const { user } = montar({ posobra, nuvemTentarMs: 30 })
-    await user.click((await screen.findAllByRole('button', { name: 'Não ficou assim' }))[2])
+    await user.click((await screen.findAllByRole('button', { name: 'Não ficou assim' })).find((b) => b.closest('.at-pos__hist')?.textContent?.includes('Relatório de comissão'))!)
     const caixa = screen.getByRole('region', { name: 'O que ficou diferente' })
     await user.type(within(caixa).getByRole('textbox'), 'não tenho acesso à conta de administrador')
     await user.click(within(caixa).getByRole('button', { name: /Ajustar esta mudança/ }))

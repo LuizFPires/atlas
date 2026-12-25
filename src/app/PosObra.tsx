@@ -1,4 +1,4 @@
-import { EmAndamento, paradaDaObra } from './EmAndamento'
+import { paradaDaObra } from './EmAndamento'
 import type { EstadoObra } from './ponte-painel'
 import { BloqueioPolitica } from './BloqueioPolitica'
 import { textoDaTrava } from './explicar-trava'
@@ -9,7 +9,7 @@ import { Icone, Microfone, useVoz } from '../ui'
 import { Trabalhando } from '../ui/Trabalhando'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
-import { type PreviaPosObra, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type PedidoAnterior, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
+import { type PreviaPosObra, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type ItemLista, type PedidoAnterior, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
 import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
 import { ParPrevia, ParReal } from './PreviaMudanca'
 import { ListaPedidos } from './ListaPedidos'
@@ -46,6 +46,8 @@ interface Props {
 }
 
 const ROTULO_STATUS: Record<StatusPedido, string> = { 'no-ar': 'No ar', 'para-conferir': 'Para conferir', 'em-andamento': 'Em andamento', cancelada: 'Cancelada', descartada: 'Descartada' }
+const SO_PARA_VER = ['pronto', 'aprovado', 'erro', 'bloqueado'] as const
+const SO_ANDANDO = ['fila', 'desenhando'] as const
 const rotuloDe = (h: PedidoAnterior) => (h.status === 'em-andamento' && h.fila === 'agora' ? 'Sendo feita' : h.status === 'em-andamento' && h.fila === 'fila' ? (h.posicao ? `${h.posicao}ª da fila` : 'Na fila') : ROTULO_STATUS[h.status])
 /** Cancelar e descartar (Guilherme, 27/11/2026): o que acontece, em português, antes de confirmar. */
 const textoConfirmar = (h: PedidoAnterior) => h.status === 'para-conferir'
@@ -123,6 +125,10 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   // Pedido aberto no histórico (o texto inteiro; o nome corta em 40 letras).
   const [aberto, setAberto] = useState<string | null>(null)
   const [historico, setHistorico] = useState<PedidoAnterior[]>([])
+  // Quadro (protótipo B): a lista de pedidos é lida uma vez e cada coluna mostra os dela.
+  const [listaItens, setListaItens] = useState<ItemLista[]>([])
+  const temListaParaVer = listaItens.some((x) => (SO_PARA_VER as readonly string[]).includes(x.estado))
+  const temListaAndando = listaItens.some((x) => (SO_ANDANDO as readonly string[]).includes(x.estado))
   const [confirmar, setConfirmar] = useState<string | null>(null)
   const [controlando, setControlando] = useState(false)
   const [recadoHist, setRecadoHist] = useState('')
@@ -161,6 +167,14 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     if (!comecarJa) posobra.guardado?.(obra.pasta).then((g) => { if (vivo.current && g) setGuardado(g) }, () => {})
     return () => { vivo.current = false }
   }, [posobra, obra.pasta])
+  const listaAndando = listaItens.some((x) => x.estado === 'fila' || x.estado === 'desenhando')
+  useEffect(() => {
+    if (!posobra.listaPedidos) return
+    const ler = () => { posobra.listaPedidos!(obra.pasta).then((l) => { if (vivo.current) setListaItens(l) }, () => {}) }
+    const t0 = setTimeout(ler, 0)
+    const t = setInterval(ler, listaAndando ? 4000 : 16000)
+    return () => { clearTimeout(t0); clearInterval(t) }
+  }, [posobra, obra.pasta, versaoLista, listaAndando])
   // Luiz (24/12/2026): com pedido andando, a % e a previsão do cartão Em andamento se atualizam sozinhas.
   const temAndando = historico.some((h) => h.status === 'em-andamento')
   const [paradaObra, setParadaObra] = useState<string | null>(null)
@@ -345,6 +359,59 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     )
   }
 
+  const fichaHist = (h: PedidoAnterior) => {
+          const pode = (h.podeCancelar && !!posobra.cancelar) || (h.podeDescartar && !!posobra.descartar)
+          const verbo = h.status === 'para-conferir' ? 'Descartar' : 'Cancelar'
+          return (
+            <div key={h.id} className={`at-pos__hist${h.fila === 'agora' ? ' at-pos__hist--agora' : ''}${h.status === 'cancelada' || h.status === 'descartada' ? ' at-pos__hist--fora' : ''}`}>
+              <div>
+                {h.texto || h.combinado ? (
+                  <button type="button" className="at-pos__hist-nome" aria-expanded={aberto === h.id} onClick={() => setAberto((x) => (x === h.id ? null : h.id))}><b>{textoDaObra(h.titulo || h.nome, 60)}</b><span className="at-pos__hist-mais" aria-hidden="true">{aberto === h.id ? '▴' : '▾'}</span></button>
+                ) : <b>{textoDaObra(h.titulo || h.nome, 60)}</b>}
+                <span className={`at-pos__st at-pos__st--${h.status}${h.fila ? ` at-pos__st--${h.fila}` : ''}`}>{paradaObra && h.status === 'em-andamento' && h.fila === 'agora' ? 'Parada' : rotuloDe(h)}</span>
+              </div>
+              {h.status === 'em-andamento' && h.fila === 'agora' && (
+                <>
+                  <div className={`at-pos__barra${paradaObra ? ' at-pos__barra--parada' : ''}`} role="progressbar" aria-label={`Quanto já andou: ${textoDaObra(h.titulo || h.nome, 60)}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(h.pct ?? 0)}><span style={{ width: `${Math.max(0, Math.min(100, Math.round(h.pct ?? 0)))}%` }} /></div>
+                  <small className={`at-pos__ficha-txt${paradaObra ? ' at-pos__ficha-txt--parada' : ''}`}>{paradaObra ? `Parada · ${Math.round(h.pct ?? 0)}% · ${paradaObra}` : `Sendo feita agora · ${Math.round(h.pct ?? 0)}%`}</small>
+                </>
+              )}
+              {h.status === 'em-andamento' && h.andamento && <p className={`at-pos__prova at-pos__prova--${h.andamento === 'demorando' ? 'vista' : 'sem-prova'}`}>{TEXTO_ANDAMENTO[h.andamento]}</p>}
+              {h.status === 'para-conferir' && h.prova && <p className={`at-pos__prova at-pos__prova--${h.prova}`}>{TEXTO_PROVA[h.prova]}</p>}
+              {aberto === h.id && (
+                <div className="at-pos__hist-todo">
+                  {h.texto && <><span className="at-pos__plano-rot">O QUE VOCÊ PEDIU</span><p>{textoDaObra(h.texto, 4000)}</p></>}
+                  {h.combinado && h.combinado.length > 0 && <><span className="at-pos__plano-rot">O QUE O ATLAS COMBINOU</span><p>{textoDaObra(h.combinado[0], 400)}</p><ol>{h.combinado.slice(1).map((c, i) => <li key={i}>{textoDaObra(c, 400)}</li>)}</ol></>}
+                </div>
+              )}
+              <div className="at-pos__hist-pe">
+                <span>{h.data}</span>
+                {(h.status === 'para-conferir' || h.status === 'no-ar') && posobra.naoFicou && naoFicouDe?.id !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando || ajustandoMudanca} onClick={() => { setNaoFicouDe(h); setNaoFicouTxt(''); setConfirmar(null); setRecadoHist(''); setAvisoHist('') }}>Não ficou assim</button>}
+                {pode && confirmar !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando} onClick={() => { setConfirmar(h.id); setRecadoHist(''); setAvisoHist('') }} aria-label={`${verbo} ${textoDaObra(h.nome, 60)}`}>{verbo}</button>}
+              </div>
+              {naoFicouDe?.id === h.id && (
+                <section className="at-pos__naoficou" aria-label="O que ficou diferente">
+                  <label htmlFor={`naoficou-${h.id}`}>O que ficou diferente do que você queria? O Atlas corrige esta mesma mudança.</label>
+                  <textarea id={`naoficou-${h.id}`} rows={3} value={naoFicouTxt} disabled={ajustandoMudanca} onChange={(e) => setNaoFicouTxt(e.target.value)} placeholder="Ex.: ao tocar na foto ela abre pequena; queria grande, no meio da tela" />
+                  <div>
+                    <button type="button" className="at-pos__sec" disabled={ajustandoMudanca} onClick={() => setNaoFicouDe(null)}>Voltar</button>
+                    <button type="button" className="at-pos__ok" disabled={ajustandoMudanca || !naoFicouTxt.trim()} onClick={() => void pedirAjusteMudanca()}>{ajustandoMudanca ? 'Pedindo…' : 'Ajustar esta mudança →'}</button>
+                  </div>
+                </section>
+              )}
+              {confirmar === h.id && (
+                <div className="at-pos__confirma" role="group" aria-label={`Confirmar: ${verbo.toLowerCase()} ${textoDaObra(h.nome, 60)}`}>
+                  <span><b>{verbo} “{textoDaObra(h.nome, 60)}”?</b> {textoConfirmar(h)}</span>
+                  <div>
+                    <button type="button" className="at-pos__sec" disabled={controlando} onClick={() => setConfirmar(null)}>Manter</button>
+                    <button type="button" className="at-pos__perigo" disabled={controlando} onClick={() => void controlar(h)}>{controlando ? 'Fazendo…' : `Sim, ${verbo.toLowerCase()}`}</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+  }
+
   // Os botões de decisão da prévia: no cartão e também no pé da tela cheia.
   const decisao = previa && (
     <div className="at-pos__plano-acoes">
@@ -366,21 +433,8 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           ))}
         </div>
       </header>
-      <EmAndamento pedidos={historico} onVerAoVivo={onAcompanhar} parada={paradaObra} />
       <div className="at-pos__col">
         {entendendo && <Trabalhando titulo="O Claude está lendo o seu pedido" segundos={45} etapas={['Ler o seu pedido e os prints', 'Olhar as telas e o código da obra', 'Montar o que vai mudar, em passos']} />}
-        {guardado && !explicado && !entendendo && !feito && !(pendente && guardado.plano) && (
-          <section className="at-pos__guardado" aria-label="Pedido guardado">
-            <span className="at-pos__rotulo">PEDIDO GUARDADO · {horaGuardado(guardado.criadoEm)}</span>
-            <b>{guardado.pedido.texto ? `“${textoDaObra(guardado.pedido.texto, 300)}”` : 'Pedido pelo print'}</b>
-            <span>O Atlas guardou o seu pedido neste computador: ele não se perde se o Atlas fechar, atualizar ou der erro. Onde parou: <b>{guardado.etapa === 'entendido' ? 'o Claude já entendeu o pedido e estava esperando o seu OK' : 'o Claude estava lendo o pedido'}</b>.</span>
-            <div className="at-pos__guardado-acoes">
-              <button type="button" className="at-pos__enviar" onClick={() => continuarGuardado(guardado)}>Continuar de onde parou</button>
-              <button type="button" className="at-pos__sec" onClick={() => trazerGuardado(guardado)}>Mudar o texto</button>
-              <button type="button" className="at-pos__sec" onClick={() => void descartarGuardado()}>Descartar</button>
-            </div>
-          </section>
-        )}
         <div className="at-pos__card">
           <div className="at-pos__fala">
             <Microfone gravando={gravando} onAlternar={alternar} className="at-pos__mic" destaque />
@@ -389,7 +443,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
               <span>Ou escreva, se preferir. O Atlas escreve o que você falar aqui embaixo.</span>
             </div>
           </div>
-          <textarea id="pedido" rows={6} value={texto} disabled={entendendo} onChange={(e) => { setTexto(e.target.value); mudouPedido() }} />
+          <textarea id="pedido" rows={2} value={texto} disabled={entendendo} onChange={(e) => { setTexto(e.target.value); mudouPedido() }} />
           {!suportado && <span className="at-pos__dica">Este navegador não escuta a sua voz. Pode digitar normalmente.</span>}
           {prints.length > 0 && <span className="at-pos__dica"><Icone nome="imagem" tamanho={14} /> Vai junto: {prints.join(', ')}</span>}
           {anexos.length > 0 && <span className="at-pos__dica"><Icone nome="clipe" tamanho={14} /> Arquivo junto: {anexos.join(', ')}</span>}
@@ -401,7 +455,6 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           </div>
         </div>
         {recadoLista && tipo === 'mudar' && <p className="at-pos__licenca" role="status">{recadoLista}</p>}
-        <ListaPedidos pasta={obra.pasta} posobra={posobra} versao={versaoLista} onImplementou={() => { setRecadoLista(''); onAcompanhar?.() }} />
         {erro && <p className="at-pos__erro" role="alert">{erro}</p>}
         {erro && travou !== null && plano && (
           <div className="at-pos__destravar">
@@ -485,14 +538,21 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             : <p className="at-pos__licenca" role="status">Ficou um desenho de mudança sem decisão. Peça a mudança de novo para continuar, ou <button type="button" className="at-pos__nao" onClick={() => void desistir()}>desfaça o desenho</button>.</p>
         )}
       </div>
-      <aside className="at-pos__lado" aria-label="Pedidos anteriores">
-        <span className="at-pos__rotulo">PEDIDOS ANTERIORES</span>
-        {historico.length === 0 && (
-          <div className="at-pos__vazio">
-            <Icone nome="relogio" tamanho={22} />
-            <b>Nenhum pedido ainda.</b>
-            <span>Quando você pedir uma mudança, ela aparece aqui com o andamento: em teste, no ar ou desfeita.</span>
-          </div>
+      {/* Protótipo B aprovado (Luiz, 25/12/2026 10h16): quadro com 3 colunas; cada pedido aparece UMA vez, na coluna da situação dele. */}
+      <div className="at-pos__quadro">
+        <section className="at-pos__coluna" aria-label="Para você ver">
+          <div className="at-pos__coluna-topo"><span className="at-pos__rotulo">PARA VOCÊ VER</span></div>
+          {guardado && !explicado && !entendendo && !feito && !(pendente && guardado.plano) && (
+          <section className="at-pos__guardado" aria-label="Pedido guardado">
+            <span className="at-pos__rotulo">PEDIDO GUARDADO · {horaGuardado(guardado.criadoEm)}</span>
+            <b>{guardado.pedido.texto ? `“${textoDaObra(guardado.pedido.texto, 300)}”` : 'Pedido pelo print'}</b>
+            <span>O Atlas guardou o seu pedido neste computador: ele não se perde se o Atlas fechar, atualizar ou der erro. Onde parou: <b>{guardado.etapa === 'entendido' ? 'o Claude já entendeu o pedido e estava esperando o seu OK' : 'o Claude estava lendo o pedido'}</b>.</span>
+            <div className="at-pos__guardado-acoes">
+              <button type="button" className="at-pos__enviar" onClick={() => continuarGuardado(guardado)}>Continuar de onde parou</button>
+              <button type="button" className="at-pos__sec" onClick={() => trazerGuardado(guardado)}>Mudar o texto</button>
+              <button type="button" className="at-pos__sec" onClick={() => void descartarGuardado()}>Descartar</button>
+            </div>
+          </section>
         )}
         {historico.some((h) => h.status === 'para-conferir') && (
           <div className="at-pos__conferir" aria-label="Mudanças para conferir">
@@ -504,62 +564,34 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             </div>
           </div>
         )}
-        {avisoHist && (
-          <div className="at-pos__erro-caixa">
-            <span className="at-pos__erro" role="alert">{avisoHist}</span>
-            {naoFicouDe && <div className="at-pos__erro-acoes"><button type="button" className="at-pos__sec" disabled={ajustandoMudanca} onClick={() => void pedirAjusteMudanca()}>{ajustandoMudanca ? 'Tentando…' : 'Tentar de novo'}</button></div>}
-          </div>
-        )}
-        {recadoHist && <span className="at-pos__recado" role="status">{recadoHist}</span>}
-        {historico.map((h) => {
-          const pode = (h.podeCancelar && !!posobra.cancelar) || (h.podeDescartar && !!posobra.descartar)
-          const verbo = h.status === 'para-conferir' ? 'Descartar' : 'Cancelar'
-          return (
-            <div key={h.id} className={`at-pos__hist${h.fila === 'agora' ? ' at-pos__hist--agora' : ''}${h.status === 'cancelada' || h.status === 'descartada' ? ' at-pos__hist--fora' : ''}`}>
-              <div>
-                {h.texto || h.combinado ? (
-                  <button type="button" className="at-pos__hist-nome" aria-expanded={aberto === h.id} onClick={() => setAberto((x) => (x === h.id ? null : h.id))}><b>{textoDaObra(h.nome, 60)}</b><span className="at-pos__hist-mais" aria-hidden="true">{aberto === h.id ? '▴' : '▾'}</span></button>
-                ) : <b>{textoDaObra(h.nome, 60)}</b>}
-                <span className={`at-pos__st at-pos__st--${h.status}${h.fila ? ` at-pos__st--${h.fila}` : ''}`}>{rotuloDe(h)}</span>
-              </div>
-              {h.status === 'em-andamento' && h.andamento && <p className={`at-pos__prova at-pos__prova--${h.andamento === 'demorando' ? 'vista' : 'sem-prova'}`}>{TEXTO_ANDAMENTO[h.andamento]}</p>}
-              {h.status === 'para-conferir' && h.prova && <p className={`at-pos__prova at-pos__prova--${h.prova}`}>{TEXTO_PROVA[h.prova]}</p>}
-              {aberto === h.id && (
-                <div className="at-pos__hist-todo">
-                  {h.texto && <><span className="at-pos__plano-rot">O QUE VOCÊ PEDIU</span><p>{textoDaObra(h.texto, 4000)}</p></>}
-                  {h.combinado && h.combinado.length > 0 && <><span className="at-pos__plano-rot">O QUE O ATLAS COMBINOU</span><p>{textoDaObra(h.combinado[0], 400)}</p><ol>{h.combinado.slice(1).map((c, i) => <li key={i}>{textoDaObra(c, 400)}</li>)}</ol></>}
-                </div>
-              )}
-              <div className="at-pos__hist-pe">
-                <span>{h.data}</span>
-                {(h.status === 'para-conferir' || h.status === 'no-ar') && posobra.naoFicou && naoFicouDe?.id !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando || ajustandoMudanca} onClick={() => { setNaoFicouDe(h); setNaoFicouTxt(''); setConfirmar(null); setRecadoHist(''); setAvisoHist('') }}>Não ficou assim</button>}
-                {pode && confirmar !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando} onClick={() => { setConfirmar(h.id); setRecadoHist(''); setAvisoHist('') }} aria-label={`${verbo} ${textoDaObra(h.nome, 60)}`}>{verbo}</button>}
-              </div>
-              {naoFicouDe?.id === h.id && (
-                <section className="at-pos__naoficou" aria-label="O que ficou diferente">
-                  <label htmlFor={`naoficou-${h.id}`}>O que ficou diferente do que você queria? O Atlas corrige esta mesma mudança.</label>
-                  <textarea id={`naoficou-${h.id}`} rows={3} value={naoFicouTxt} disabled={ajustandoMudanca} onChange={(e) => setNaoFicouTxt(e.target.value)} placeholder="Ex.: ao tocar na foto ela abre pequena; queria grande, no meio da tela" />
-                  <div>
-                    <button type="button" className="at-pos__sec" disabled={ajustandoMudanca} onClick={() => setNaoFicouDe(null)}>Voltar</button>
-                    <button type="button" className="at-pos__ok" disabled={ajustandoMudanca || !naoFicouTxt.trim()} onClick={() => void pedirAjusteMudanca()}>{ajustandoMudanca ? 'Pedindo…' : 'Ajustar esta mudança →'}</button>
-                  </div>
-                </section>
-              )}
-              {confirmar === h.id && (
-                <div className="at-pos__confirma" role="group" aria-label={`Confirmar: ${verbo.toLowerCase()} ${textoDaObra(h.nome, 60)}`}>
-                  <span><b>{verbo} “{textoDaObra(h.nome, 60)}”?</b> {textoConfirmar(h)}</span>
-                  <div>
-                    <button type="button" className="at-pos__sec" disabled={controlando} onClick={() => setConfirmar(null)}>Manter</button>
-                    <button type="button" className="at-pos__perigo" disabled={controlando} onClick={() => void controlar(h)}>{controlando ? 'Fazendo…' : `Sim, ${verbo.toLowerCase()}`}</button>
-                  </div>
-                </div>
-              )}
+          {historico.filter((h) => h.status === 'para-conferir').map(fichaHist)}
+          <ListaPedidos pasta={obra.pasta} posobra={posobra} versao={versaoLista} dados={listaItens} so={SO_PARA_VER} onMudou={() => setVersaoLista((v) => v + 1)} onImplementou={() => { setRecadoLista(''); onAcompanhar?.() }} />
+          {!(guardado && !explicado && !entendendo && !feito) && !historico.some((h) => h.status === 'para-conferir') && !temListaParaVer && <p className="at-pos__coluna-vazia">Nada esperando você.</p>}
+        </section>
+        <section className="at-pos__coluna" aria-label="Andando">
+          <div className="at-pos__coluna-topo"><span className="at-pos__rotulo">ANDANDO</span></div>
+          {historico.filter((h) => h.status === 'em-andamento').sort((a, b) => (a.fila === 'agora' ? -1 : 0) - (b.fila === 'agora' ? -1 : 0) || (a.posicao ?? 99) - (b.posicao ?? 99)).map(fichaHist)}
+          <ListaPedidos pasta={obra.pasta} posobra={posobra} versao={versaoLista} dados={listaItens} so={SO_ANDANDO} onMudou={() => setVersaoLista((v) => v + 1)} />
+          {!historico.some((h) => h.status === 'em-andamento') && !temListaAndando && <p className="at-pos__coluna-vazia">Nada sendo feito agora.</p>}
+          {historico.some((h) => h.podeCancelar) && <span className="at-pos__nota">Para cancelar, use “Cancelar” no pedido. Se ele já estava sendo feito, o Atlas para e descarta o que não ficou pronto. O sistema no ar não muda.</span>}
+        </section>
+        <section className="at-pos__coluna" aria-label="No ar">
+          <div className="at-pos__coluna-topo"><span className="at-pos__rotulo">NO AR</span></div>
+          {avisoHist && (
+            <div className="at-pos__erro-caixa">
+              <span className="at-pos__erro" role="alert">{avisoHist}</span>
+              {naoFicouDe && <div className="at-pos__erro-acoes"><button type="button" className="at-pos__sec" disabled={ajustandoMudanca} onClick={() => void pedirAjusteMudanca()}>{ajustandoMudanca ? 'Tentando…' : 'Tentar de novo'}</button></div>}
             </div>
-          )
-        })}
-        {historico.some((h) => h.podeCancelar) && <span className="at-pos__nota">Para cancelar, não precisa escrever: use “Cancelar” no pedido. Se ele já estava sendo feito, o Atlas para e descarta o que não ficou pronto. O sistema no ar não muda.</span>}
-        <span className="at-pos__nota">Todo pedido vira uma versão de teste. O sistema no ar só muda quando você confere e clica em "Colocar no ar". Se não gostou, peça a correção aqui.</span>
-      </aside>
+          )}
+          {recadoHist && <span className="at-pos__recado" role="status">{recadoHist}</span>}
+          {historico.filter((h) => h.status === 'no-ar').map(fichaHist)}
+          {!historico.some((h) => h.status === 'no-ar') && <p className="at-pos__coluna-vazia">Nenhuma mudança no ar ainda.</p>}
+          {historico.some((h) => h.status === 'cancelada' || h.status === 'descartada') && (
+            <details className="at-pos__fora"><summary>Canceladas e descartadas</summary>{historico.filter((h) => h.status === 'cancelada' || h.status === 'descartada').map(fichaHist)}</details>
+          )}
+          <span className="at-pos__nota">Todo pedido vira uma versão de teste. O sistema no ar só muda quando você confere e toca em “Colocar no ar”.</span>
+        </section>
+      </div>
     </main>
   )
 }

@@ -35,7 +35,7 @@ export function ParReal({ real, acoes }: { real: PreviaReal; acoes?: ReactNode }
 const TAMANHO = { celular: { l: 390, a: 844 }, computador: { l: 1280, a: 800 } } as const
 
 /** Escala para caber num quadro: pela largura (cartão) ou pela largura e pela altura (tela cheia). */
-function useEscala(l: number, a: number, porAltura: boolean, inicial: number) {
+function useEscala(l: number, a: number, porAltura: boolean, inicial: number, chave: unknown = null) {
   const ref = useRef<HTMLDivElement>(null)
   const [escala, setEscala] = useState(inicial)
   useEffect(() => {
@@ -46,7 +46,7 @@ function useEscala(l: number, a: number, porAltura: boolean, inicial: number) {
     const o = new ResizeObserver(medir)
     o.observe(el)
     return () => o.disconnect()
-  }, [l, a, porAltura])
+  }, [l, a, porAltura, chave])
   return { ref, escala }
 }
 
@@ -64,39 +64,51 @@ function TelaEmEscala({ srcDoc, aparelho, titulo, onAbrir }: { srcDoc: string; a
 }
 
 type Lado = 'antes' | 'depois'
+/** Protótipo B (Luiz, 25/12/2026): na tela cheia, por padrão, como está e como vai ficar lado a lado. */
+type Vista = Lado | 'ambos'
 
 /** Tela cheia (Luiz, 07/12/2026): a tela web ou do celular ocupa a janela, do jeito que o cliente vai ver. Computador: a
  *  largura toda da janela, com rolagem. Celular: o aparelho em pé, do maior tamanho que cabe. Decide dali mesmo. */
 function TelaCheia({ nome, aparelho, docs, inicial, acoes, onFechar }: { nome: string; aparelho: 'celular' | 'computador'; docs: Record<Lado, { doc: string | null; img?: boolean } | null>; inicial: Lado; acoes?: ReactNode; onFechar: () => void }) {
-  const [lado, setLado] = useState<Lado>(docs[inicial]?.doc ? inicial : 'depois')
+  const [lado, setLado] = useState<Vista>(docs.antes?.doc && docs.depois?.doc ? 'ambos' : docs[inicial]?.doc ? inicial : 'depois')
   const { l, a } = TAMANHO[aparelho]
-  const { ref, escala } = useEscala(l, a, true, 0.8)
+  const { ref, escala } = useEscala(l, a, true, 0.8, lado)
   useEffect(() => {
     const fechar = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
     window.addEventListener('keydown', fechar)
     return () => window.removeEventListener('keydown', fechar)
   }, [onFechar])
-  const atual = docs[lado]
-  const titulo = `${nome} · ${lado === 'antes' ? 'como está' : 'como vai ficar'} (tela cheia)`
-  const conteudo = !atual?.doc ? <p className="at-pos__cheia-vazio">Não consegui mostrar esta tela.</p>
+  const desenhar = (qual: Lado) => {
+    const atual = docs[qual]
+    const titulo = `${nome} · ${qual === 'antes' ? 'como está' : 'como vai ficar'} (tela cheia)`
+    return !atual?.doc ? <p className="at-pos__cheia-vazio">Não consegui mostrar esta tela.</p>
     : atual.img ? <img className={`at-pos__cheia-img at-pos__cheia-img--${aparelho}`} src={atual.doc} alt={titulo} />
       : aparelho === 'computador'
         ? <iframe className="at-pos__cheia-web" title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={atual.doc} referrerPolicy="no-referrer" />
         : <div className="at-pos__cheia-cel" style={{ width: Math.round(l * escala), height: Math.round(a * escala) }}>
             <iframe title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={atual.doc} referrerPolicy="no-referrer" style={{ width: `${l}px`, height: `${a}px`, transform: `scale(${escala})`, transformOrigin: '0 0' }} />
           </div>
+  }
+  const conteudo = lado === 'ambos'
+    ? (
+      <div className="at-pos__cheia-ambos">
+        <figure ref={ref}><figcaption>Como está</figcaption>{desenhar('antes')}</figure>
+        <figure><figcaption className="at-pos__cheia-depois">Como vai ficar</figcaption>{desenhar('depois')}</figure>
+      </div>
+    )
+    : desenhar(lado)
   return createPortal(
     <div className="at-pos__cheia" role="dialog" aria-modal="true" aria-label={`${nome} em tela cheia`}>
       <div className="at-pos__cheia-topo">
         <span className="at-pos__plano-rot">{aparelho === 'celular' ? 'NO CELULAR' : 'NO COMPUTADOR'} · {nome.toUpperCase()}</span>
         {docs.antes?.doc && (
           <div role="tablist" aria-label="Qual versão" className="at-pos__cheia-abas">
-            {(['antes', 'depois'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={lado === x} className={lado === x ? 'at-pos__cheia-aba at-pos__cheia-aba--sel' : 'at-pos__cheia-aba'} onClick={() => setLado(x)}>{x === 'antes' ? 'Como está' : 'Como vai ficar'}</button>)}
+            {(['ambos', 'antes', 'depois'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={lado === x} className={lado === x ? 'at-pos__cheia-aba at-pos__cheia-aba--sel' : 'at-pos__cheia-aba'} onClick={() => setLado(x)}>{x === 'ambos' ? 'Lado a lado' : x === 'antes' ? 'Como está' : 'Como vai ficar'}</button>)}
           </div>
         )}
         <button type="button" className="at-pos__nao" onClick={onFechar}>Fechar</button>
       </div>
-      <div ref={ref} className={`at-pos__cheia-palco at-pos__cheia-palco--${aparelho}`}>{conteudo}</div>
+      <div ref={lado === 'ambos' ? undefined : ref} className={`at-pos__cheia-palco at-pos__cheia-palco--${aparelho}`}>{conteudo}</div>
       {acoes && <div className="at-pos__cheia-pe" onClick={(e) => { if ((e.target as HTMLElement).closest('button')) onFechar() }}>{acoes}</div>}
     </div>,
     document.body,

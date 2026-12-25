@@ -5,7 +5,7 @@
 // Uso:
 //   node .claude/hooks/ocorrencias.cjs abrir --servico Vercel --motivo "cota de deploy estourada" \
 //        --acao "deploy de produção da main" --teste "npx vercel whoami" --liberar-em 2026-11-02T12:00 --bloqueia "M4:5,M5:2"
-//        [--pessoa "passo a passo para o cliente, quando só ele pode resolver"] [--opcional sim  (dado que o serviço não exige: não bloqueia e o cliente pode pular)]
+//        [--pessoa "passo a passo para o cliente, quando só ele pode resolver"] [--opcional sim  (dado que o serviço não exige: não bloqueia e o cliente pode pular)] [--destino sistema|arquivo|atlas|site:<id>  (obrigatório com --pessoa)]
 //   node .claude/hooks/ocorrencias.cjs listar            → todas as abertas
 //   node .claude/hooks/ocorrencias.cjs vencidas          → abertas cujo horário de liberação já passou (ou sem horário)
 //   node .claude/hooks/ocorrencias.cjs bloqueia M4       → diz se o milestone depende de alguma ocorrência aberta
@@ -45,6 +45,10 @@ const hora = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'sh
 const linha = o => `#${o.id} [${o.servico}] ${o.motivo} → quando liberar: ${o.acao} · libera: ${hora(o.liberar_em)} · bloqueia: ${o.bloqueia.join(', ') || 'nada'} · tentativas: ${o.tentativas.length}`;
 
 const ESPERAS_H = [1, 3, 12, 24];
+// Luiz (25/12/2026): todo passo do cliente tem destino. sistema = o sistema da obra; arquivo = "Enviar arquivo"; atlas = uma tela do
+// Atlas (campo de chave, "Ligar a conta"); site:<id> = um site da lista fixa da tela (src/app/links-do-passo.ts; teste confere).
+const SITES_DESTINO = ['asaas-teste', 'asaas', 'vercel', 'supabase', 'github', 'stripe', 'zapi', 'resend'];
+const destinoValido = (v) => v === 'sistema' || v === 'arquivo' || v === 'atlas' || (typeof v === 'string' && v.startsWith('site:') && SITES_DESTINO.includes(v.slice(5)));
 let avisoAoDono = null;
 const [cmd, ...resto] = process.argv.slice(2);
 const a = args(resto);
@@ -60,13 +64,17 @@ switch (cmd) {
       console.error('Falta --liberar-em ou --pessoa. Se o serviço volta sozinho, informe --liberar-em <AAAA-MM-DDTHH:MM>. Se só o cliente resolve, escreva --pessoa "<passo a passo para quem nunca programou, 1 a 3 frases curtas, cada uma com UMA ação (onde clicar, o que baixar, onde colocar), sem nome de variável, comando ou sigla técnica, e como ele sabe que deu certo>". Permissão negada neste computador NÃO é ocorrência: use outro caminho ou siga sem isso.');
       process.exit(1);
     }
+    if (a.pessoa && !destinoValido(a.destino)) {
+      console.error('Falta --destino: onde o cliente faz o passo. Use --destino sistema (no sistema da obra), --destino arquivo (pelo "Enviar arquivo"), --destino atlas (numa tela do Atlas) ou --destino site:<' + SITES_DESTINO.join('|') + '>. Sem destino a tela não tem o botão que leva o cliente ao lugar certo.');
+      process.exit(1);
+    }
     const o = {
       id: d.proximo_id++, status: 'aberta', servico: a.servico, motivo: a.motivo, acao: a.acao,
       teste: a.teste || null, liberar_em: dataISO(a['liberar-em']),
       // MELHORIAS-AJUDA-ATLAS.md (25/12/2026): dado opcional do serviço nunca bloqueia; o cliente pode pular.
       bloqueia: a.opcional ? [] : (a.bloqueia || '').split(',').map(s => s.trim()).filter(Boolean),
       ...(a.opcional ? { opcional: true } : {}),
-      ...(a.pessoa ? { pessoa: String(a.pessoa).slice(0, 600) } : {}),
+      ...(a.pessoa ? { pessoa: String(a.pessoa).slice(0, 600), destino: a.destino } : {}),
       criada_em: new Date().toISOString(), tentativas: [], resolvida_em: null, nota_final: null,
     };
     d.ocorrencias.push(o); gravar(d);

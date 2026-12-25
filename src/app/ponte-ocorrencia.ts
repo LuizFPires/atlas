@@ -16,6 +16,8 @@ export interface PassoOcorrencia {
 
 export interface Ocorrencia {
   id: number
+  /** Regra fixa (Luiz, 25/12/2026): onde o cliente faz o passo — 'sistema', 'arquivo', 'atlas' ou 'site:<id>' (lista fixa). */
+  destino?: string
   /** MELHORIAS-AJUDA-ATLAS.md (25/12/2026): dado opcional do serviço (ex.: Client-Token da Z-API): a tela oferece "Pular este passo". */
   opcional?: boolean
   /** "Conecte o WhatsApp da barbearia". */
@@ -58,6 +60,7 @@ export interface EntradaDoKit {
   id: number
   status: string
   opcional?: boolean
+  destino?: string
   servico?: string
   motivo?: string
   acao?: string
@@ -98,6 +101,7 @@ export function ocorrenciaDoKit(o: EntradaDoKit): Ocorrencia | null {
     motivo: passos.length ? (textoDaObra(o.motivo, 400) || 'Só você pode resolver isto, porque é a sua conta.') : daPessoa.length ? MOTIVO_COM_PASSOS : MOTIVO_SEM_PASSOS,
     minutos: min,
     ...(o.opcional === true ? { opcional: true } : {}),
+    ...(typeof o.destino === 'string' && /^(sistema|arquivo|atlas|site:[a-z-]{2,20})$/.test(o.destino) ? { destino: o.destino } : {}),
     passos: passos.length ? passos : daPessoa,
     campo,
     ...(passos.length || daPessoa.length ? {} : { semPasso: true }),

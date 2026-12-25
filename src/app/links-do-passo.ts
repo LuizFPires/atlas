@@ -36,3 +36,9 @@ export function linksDoPasso(texto: string, contexto = ''): LinkDoPasso[] {
   }
   return achados
 }
+
+/** Regra fixa (Luiz, 25/12/2026): o link do site pelo destino que o kit gravou (`site:<id>`); id fora da lista não vira link. */
+export function linkDoSite(id: string): LinkDoPasso | null {
+  const s = SITES.find((x) => x.id === id)
+  return s ? { rotulo: s.rotulo, href: s.href } : null
+}

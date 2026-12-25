@@ -56,3 +56,4 @@
 .at-oc__receita-topo { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .at-oc__receita-topo h1 { margin: 0; }
 .at-oc__receita-ja { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; max-width: 560px; }
+button.at-oc__site { background: transparent; cursor: pointer; font-family: var(--font-text); }

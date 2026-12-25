@@ -77,6 +77,8 @@ interface Props {
   /** Luiz (24/12/2026): pedidos de mudança/correção desta obra (para o cartão Em andamento no topo). */
   mudancas?: (pasta: string) => Promise<PedidoAnterior[]>
   /** Luiz (25/12/2026): a lista de pedidos da obra, para a tela de parada mostrar a mudança pronta que pode resolver. */
+  /** Luiz (25/12/2026 10h52): o sistema no ar; passo da parada que manda entrar nele ganha "Abrir o <nome>". */
+  sistema?: { nome: string; abrir: () => void }
   listaMudancas?: (pasta: string) => Promise<ReadonlyArray<{ id: string; titulo: string; estado: string }>>
   /** Opção A: "Gasto da cota" no diário leva ao Desempenho (que deixou de ser aba). */
   onVerDesempenho?: () => void
@@ -131,7 +133,7 @@ function prazoDoPedido(h: readonly PedidoAnterior[], agoraMs: number): { previsa
   return { previsao: `${dia(d) === dia(new Date(agoraMs)) ? 'Hoje' : 'Amanhã'}, ~${hhmm}`, restante: min < 60 ? `≈ ${min} min` : `≈ ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` }
 }
 
-export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, listaMudancas, mudancas, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, sistema, listaMudancas, mudancas, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
   const rev = useRevisao(revisao, obra.pasta, sondagemMs)
@@ -287,7 +289,19 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   }
 
   if (sit === 'precisa-de-voce' && ocorrencias && dispensada !== 'precisa-de-voce') {
-    return <Ocorrencia pasta={obra.pasta} ocorrencias={ocorrencias} navegador={navegador} onResolvida={() => { void atualizar() }} onAdiada={() => { setDispensada('precisa-de-voce'); void atualizar() }} onPedirAjuda={onPedirAjuda} ajudaAberta prontas={prontasLista} onVerMudancas={onPedirMudanca} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
+    // Luiz (25/12/2026 10h53): a tela de parada fica DENTRO da obra, com o título e as abas (Usar o sistema etc.).
+    return <div className="at-pn at-pn--parada">
+      <div className="at-pn__topo">
+        <div className="at-pn__titulo">
+          {onCanteiro
+            ? <button type="button" className="at-pn__voltar" onClick={onCanteiro}><Icone nome="seta-esquerda" tamanho={12} />Canteiro de obras</button>
+            : <span className="at-pn__rotulo">OBRA</span>}
+          <h1><span className="at-pn__nome">{obra.nome}</span></h1>
+        </div>
+        {abas}
+      </div>
+      <Ocorrencia sistema={sistema} pasta={obra.pasta} ocorrencias={ocorrencias} navegador={navegador} onResolvida={() => { void atualizar() }} onAdiada={() => { setDispensada('precisa-de-voce'); void atualizar() }} onPedirAjuda={onPedirAjuda} ajudaAberta prontas={prontasLista} onVerMudancas={onPedirMudanca} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
+    </div>
   }
 
   const concluida = sit === 'concluida'

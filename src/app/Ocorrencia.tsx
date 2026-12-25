@@ -1,5 +1,5 @@
 import { textoDaObra } from './ponte-cota'
-import { linksDoPasso } from './links-do-passo'
+import { linkDoSite, linksDoPasso } from './links-do-passo'
 import { useEffect, useRef, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, Icone, Trabalhando } from '../ui'
@@ -24,6 +24,8 @@ interface Props {
   /** Luiz (25/12/2026 07h20): mudanças da lista prontas para o dono ver (podem resolver esta parada); esta tela cobre a obra, então mostra aqui. */
   prontas?: ReadonlyArray<{ id: string; titulo: string }>
   onVerMudancas?: () => void
+  /** Luiz (25/12/2026 10h52): o sistema da obra no ar; passo que manda entrar nele ganha "Abrir o <nome>" (abre o Usar o sistema). */
+  sistema?: { nome: string; abrir: () => void }
   /** Entrega um arquivo à obra (arquivos-do-cliente) e devolve o nome; null se a pessoa desistiu. O kit manda o cliente usar este botão. */
   enviarArquivo?: () => Promise<string | null>
   /** O navegador dentro do Atlas: na parada da chave de pagamento, o site abre ao lado (10/12/2026). */
@@ -53,7 +55,14 @@ function recadoReceita(e: unknown, r: NonNullable<DadosOcorrencia['receita']>): 
   return 'Não deu certo desta vez. Tente de novo; se repetir, chame o Claude.'
 }
 
-export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirAjuda, enviarArquivo, navegador, ajudaAberta = false, prontas = [], onVerMudancas }: Props) {
+/** O passo manda entrar/abrir/acessar o próprio sistema da obra ("Entre no FIO…", "Abra o seu sistema…"). */
+function entraNoSistema(texto: string, nome: string): boolean {
+  const n = nome.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  if (!n) return false
+  return new RegExp(`\\b(entre|abra|acesse|entrar|abrir|acessar)\\b[^.]{0,20}\\b(no|o|na|a)\\s+(${n}|seu sistema|sistema)\\b`, 'i').test(texto)
+}
+
+export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirAjuda, enviarArquivo, navegador, ajudaAberta = false, prontas = [], onVerMudancas, sistema }: Props) {
   const [fazendo, setFazendo] = useState(false)
   const [erroReceita, setErroReceita] = useState('')
   const [outraChave, setOutraChave] = useState(false)
@@ -235,6 +244,11 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
         <ol className="at-oc__passos" aria-label="Passo a passo">
           {o.passos.map((p, i, todos) => {
             const contexto = todos.map((x) => `${x.titulo} ${x.desc ?? ''}`).join(' ')
+            // Regra fixa (25/12/2026): o destino do kit garante o botão certo, mesmo que o texto não diga o nome.
+            const sistemaAqui = !!sistema && (entraNoSistema(`${p.titulo} ${p.desc ?? ''}`, sistema.nome) || (o.destino === 'sistema' && i === 0 && !todos.some((x) => entraNoSistema(`${x.titulo} ${x.desc ?? ''}`, sistema.nome))))
+            const links = linksDoPasso(`${p.titulo} ${p.desc ?? ''}`, contexto)
+            const doDestino = o.destino?.startsWith('site:') && i === 0 ? linkDoSite(o.destino.slice(5)) : null
+            if (doDestino && !todos.some((x) => linksDoPasso(`${x.titulo} ${x.desc ?? ''}`, contexto).some((l) => l.href === doDestino.href))) links.unshift(doDestino)
             const ok = i < feito
             const atual = i === feito
             return (
@@ -249,7 +263,8 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
                     )}
                   </span>
                 </button>
-                {linksDoPasso(`${p.titulo} ${p.desc ?? ''}`, contexto).map((l) => (
+                {sistema && sistemaAqui && <button type="button" className="at-oc__site" onClick={sistema.abrir}>Abrir o {textoDaObra(sistema.nome, 40)} <span aria-hidden="true">↗</span></button>}
+                {links.map((l) => (
                   <a key={l.href} className="at-oc__site" href={l.href} target="_blank" rel="noopener noreferrer">{l.rotulo} ↗</a>
                 ))}
                 {/* MELHORIAS-AJUDA-ATLAS.md (25/12/2026): saída para quem não acha o que o passo pede (painel diferente, menu que não existe). */}
