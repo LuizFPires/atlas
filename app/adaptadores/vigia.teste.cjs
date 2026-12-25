@@ -525,6 +525,23 @@ test('TALKIN (15/12/2026): a vez não veio porque a main daqui ficou para trás:
   assert.doesNotMatch(e.motivo, /terminando um passo/)
 })
 
+// Igor (25/12/2026): o git falhou ao buscar do GitHub (não era main atrasada). A tela diz que está trazendo do GitHub e o diário
+// guarda o erro exato uma vez, para a Ajuda ver.
+test('git falhou ao buscar do GitHub: trazendo do GitHub, e o erro vai uma vez para o diário', async () => {
+  const linhas = []
+  const m = montar({ diario: { registrar: (_dir, l) => linhas.push(l) } })
+  const c = m.construcao
+  c.linha.esperandoVez = () => true
+  c.linha.garantirVez = async () => ({ pega: false, com: 'computador', trazendo: true, motivo: 'trazer-falhou', erro: 'fatal: detected dubious ownership in repository' })
+  m.parou('erro')
+  await m.vigia.rodada()
+  m.passar(60_000); await m.vigia.rodada()
+  const e = m.vigia.estado('obra')
+  assert.equal(e.codigo, 'main-atrasada')
+  const diario = linhas.filter((l) => /dubious ownership/.test(l.texto))
+  assert.equal(diario.length, 1)
+})
+
 // Luiz, 18/12/2026 17h40 ("o Claude já não está ligado para resolver isso sozinho?"): a internet do computador caiu
 // (ENOTFOUND). Não é problema da obra nem do Claude: espera a internet voltar sem gastar tentativa e religa na hora.
 const SEM_REDE = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"

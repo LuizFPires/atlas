@@ -100,7 +100,10 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
           // TALKIN (15/12/2026): a main daqui ficou para trás da do GitHub e não deu para trazer. Ligar agora faria a linha refazer
           // o que a nuvem já fez (e criar uma segunda versão por cima). Não libera; tenta de novo no minuto seguinte.
           if (p && p.atrasada === true) r = { pega: false, com: 'computador', devolver: false, trazendo: true, motivo: 'main-atrasada' }
-        } catch { r = { pega: false, com: 'computador', devolver: false, trazendo: true } }
+        } catch (e) {
+          // Igor (25/12/2026): não é "main atrasada"; é o git que falhou ao buscar. Guarda o erro (curto) para a tela e a Ajuda.
+          r = { pega: false, com: 'computador', devolver: false, trazendo: true, motivo: 'trazer-falhou', erro: String((e && e.message) || e || '').replace(/\s+/g, ' ').slice(0, 300) }
+        }
       }
       guardada.set(pasta, { ...r, em: agora().getTime() })
       return r
