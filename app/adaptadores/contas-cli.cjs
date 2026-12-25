@@ -468,6 +468,8 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ca
       if (chaveVercelCache) out.VERCEL_TOKEN = chaveVercelCache
       return out
     },
+    /** A chave do Supabase em uso (só para o processo principal ler o servidor da obra; nunca vai ao Claude). */
+    chaveSupabase: () => chaveCache,
     /** Relê a chave do cofre (ao abrir o app). */
     recarregar,
 

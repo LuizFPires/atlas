@@ -247,7 +247,11 @@ const GUIA_DA_TELA = [
 ].join('\n')
 const INSTRUCAO_OBRA = 'Se a pergunta for sobre a obra (andamento, 0%, demora, se está parada), responda com o Estado da obra acima e, se precisar, leia PLAN.md, .claude/roteiro.json e .canteiro/eventos.jsonl. Diga em que etapa está, quem está trabalhando agora e no quê, por que o número ainda não mexeu e quando ele deve mexer. Se o último movimento for antigo, diga que parece parada e o que fazer. Seja específico; nunca responda com frase genérica.'
 
-function criarAjuda({ raiz, dadosApp, disparo, shell, dialog = null, janela = () => null, capturar = null }) {
+// Luiz, 25/12/2026: a Ajuda disse "falta publicar" com o zapi-webhook publicado e parado desde a véspera. Agora ela recebe o
+// servidor conferido pelo Atlas (servidor-da-obra.cjs) e só afirma o que esse bloco mostra.
+const INSTRUCAO_SERVIDOR = 'O bloco "Servidor da obra agora" foi conferido pelo Atlas neste minuto no Supabase da obra. Antes de dizer a causa de algo que não funciona, confira esse bloco. Nunca diga que falta publicar uma função que aparece publicada nele. Se a função está publicada e não recebe chamadas, ou só recebe erro, o problema está em quem chama (ex.: o webhook não está ligado no serviço de fora, ou a chave que o serviço manda está errada): diga isso e o que fazer. Se o bloco diz que não conseguiu ler, não afirme nada sobre publicação ou chamadas.'
+
+function criarAjuda({ raiz, dadosApp, disparo, shell, dialog = null, janela = () => null, capturar = null, servidor = null }) {
   /** nome do arquivo -> { dir, pasta } (só o que ESTE adaptador gravou nesta sessão). */
   const emitidos = new Map()
   let conversando = false
@@ -280,6 +284,9 @@ function criarAjuda({ raiz, dadosApp, disparo, shell, dialog = null, janela = ()
         let estado = null
         try { estado = estadoDaObra(pastaDaObra(raiz, pasta)) } catch { estado = null }
         if (estado) pedido += `\n\n## Estado da obra agora (dado)\n${blocoDoCliente(estado, '(nada)').join('\n')}\n\n${INSTRUCAO_OBRA}`
+        let srv = null
+        if (servidor) { try { srv = await servidor.resumo(pasta) } catch { srv = null } }
+        if (typeof srv === 'string' && srv) pedido += `\n\n## Servidor da obra agora (dado)\n${blocoDoCliente(tirarSegredos(srv.slice(0, 6000)), '(nada)').join('\n')}\n\n${INSTRUCAO_SERVIDOR}`
       }
       // Imagem do print: só se FOI este adaptador que a gravou nesta sessão, dentro desta obra (nome conferido por padrão fixo).
       const m = ctx.print && typeof ctx.print.detalhe === 'string' ? RE_IMAGEM_DO_PRINT.exec(ctx.print.detalhe) : null
