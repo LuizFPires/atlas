@@ -5680,16 +5680,21 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				} catch (e) {
 					if (e && e.message === "ja-rodando") return;
 				}
-				const trazendo = !!(r && r.motivo === "main-atrasada");
+				const trazendo = !!(r && (r.motivo === "main-atrasada" || r.motivo === "trazer-falhou"));
 				const codigo = trazendo ? "main-atrasada" : "obra-na-nuvem";
-				if (!v || v.codigo !== codigo) gravar(pasta, {
-					situacao: "tentando",
-					tentativa: 0,
-					de: MAX_TENTATIVAS,
-					motivo: trazendo ? MOTIVO_TRAZENDO : MOTIVO_NUVEM,
-					codigo,
-					fimVisto: "nuvem"
-				});
+				const erro = r && r.motivo === "trazer-falhou" && typeof r.erro === "string" ? r.erro.slice(0, 300) : "";
+				if (!v || v.codigo !== codigo || erro && v.erro !== erro) {
+					gravar(pasta, {
+						situacao: "tentando",
+						tentativa: 0,
+						de: MAX_TENTATIVAS,
+						motivo: trazendo ? MOTIVO_TRAZENDO : MOTIVO_NUVEM,
+						codigo,
+						fimVisto: "nuvem",
+						...erro ? { erro } : {}
+					});
+					if (erro) anotar(pasta, "parada", `Não consegui buscar no GitHub o que a nuvem fez. Erro do git: ${erro}`);
+				}
 				return;
 			}
 			if (correcoes) {

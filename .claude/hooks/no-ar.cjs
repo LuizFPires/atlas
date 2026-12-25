@@ -41,6 +41,17 @@ if (noAr && main && (main === noAr || main.startsWith(noAr) || noAr.startsWith(m
   console.log(`O sistema já está no ar com a versão de agora em ${endereco}${hora(reg.quando)}. Não peça "Colocar no ar": siga para o próximo passo de verdade (por exemplo, o teste de ponta a ponta no endereço no ar).`)
   process.exit(0)
 }
+// FIO (25/12/2026 18h41): commit só de documentos (docs/, PLAN e outros .md, prototipo/) não muda o sistema no ar.
+const SO_DOCUMENTO = (f) => f.startsWith('docs/') || f.startsWith('.atlas/') || f.startsWith('prototipo/') || f.startsWith('posobra/') || /\.md$/i.test(f)
+if (noAr && main) {
+  try {
+    const mudou = execFileSync('git', ['diff', '--name-only', noAr, main], { cwd: RAIZ, stdio: ['ignore', 'pipe', 'ignore'] }).toString().split('\n').map((x) => x.trim()).filter(Boolean)
+    if (mudou.length > 0 && mudou.every(SO_DOCUMENTO)) {
+      console.log(`O sistema já está no ar com a versão de agora em ${endereco}${hora(reg.quando)} (depois disso só mudaram documentos da obra, que não vão ao ar). Não peça "Colocar no ar" nem "Publicar a versão nova": siga para o próximo passo de verdade.`)
+      process.exit(0)
+    }
+  } catch { /* sem o diff, segue a conferência de sempre */ }
+}
 if (noAr && main) {
   let nova = true
   try { execFileSync('git', ['merge-base', '--is-ancestor', main, noAr], { cwd: RAIZ, stdio: 'ignore' }); nova = false } catch { nova = true }
