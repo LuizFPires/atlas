@@ -1,4 +1,7 @@
 {
+"feita, falta o teste": "done, test pending",
+"Já está feita. Falta o teste com dados reais: se ele precisar de você, o Atlas mostra o que fazer na tela da obra.": "It is already done. What is left is the test with real data: if it needs you, Atlas shows what to do on the project screen.",
+"Feita · falta o teste": "Done · test pending",
 "Parada · {0}% · espera você na aba Obra": "Stopped · {0}% · waiting for you in the Project tab",
 "Parada · espera você na aba Obra": "Stopped · waiting for you in the Project tab",
 "Repetido: é igual a outro pedido da lista. Pode cancelar este.": "Repeated: it is the same as another request in the list. You can cancel this one.",

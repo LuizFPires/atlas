@@ -958,3 +958,27 @@ test('registrar pergunta a vez da obra na hora, antes de religar', async () => {
   assert.equal(r.naFila, undefined)
   assert.deepEqual(ordem, ['vez', 'religar'])
 })
+
+// Luiz (25/12/2026 15h21, FIO): "só fica aqui em 95%". A mudança já estava feita; faltava só o teste com dados reais, que esperava
+// uma decisão dele, e a linha já trabalhava na mudança seguinte. A feita e esperando o teste não é "a da vez" nem "demorando".
+test('mudança feita e só esperando o teste: andamento "teste", sem pct, e não é a da vez', async () => {
+  const m = montar()
+  let hora = '2026-11-12T10:00:00Z'
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date(hora) })
+  await p.executar('obra', PEDIDO, PLANO)
+  await p.executar('obra', PEDIDO, { ...PLANO, minutos: 20 })
+  const arq = path.join(m.raiz, 'obra', 'PLAN.md')
+  const plan = fs.readFileSync(arq, 'utf8')
+  // Na primeira mudança, tudo marcado menos o teste com dados reais.
+  const ini = plan.search(/^## (?:Milestone |M)\d+ — Pós-obra p001/m)
+  const fim = plan.indexOf('\n## ', ini + 4)
+  const bloco = plan.slice(ini, fim < 0 ? undefined : fim).replace(/^- \[ \] (?!Testar o que foi feito)/gm, '- [x] ')
+  fs.writeFileSync(arq, plan.slice(0, ini) + bloco + (fim < 0 ? '' : plan.slice(fim)))
+  hora = '2026-11-12T12:00:00Z' // bem depois do previsto
+  const h = await p.historico('obra') // do mais novo ao mais antigo
+  assert.equal(h[1].andamento, 'teste')
+  assert.equal(h[1].fila, null)
+  assert.equal(h[1].pct, undefined)
+  assert.ok(!h.some((x) => x.fila === 'agora'), 'a feita esperando o teste não é "a da vez"')
+  assert.match(h[1].data, /feita, falta o teste/)
+})

@@ -91,3 +91,13 @@ test('no ar com endereço vazio: mostra o endereço pelo nome, sem "Colocar no a
   expect(screen.queryByRole('button', { name: 'Colocar no ar' })).toBeNull()
   expect(screen.getByRole('link', { name: /Abrir o Agenda da Barbearia/ })).toHaveAttribute('href', 'https://meu-fio.vercel.app')
 })
+
+// Luiz (25/12/2026 15h21, FIO "só fica em 95%"): feita e esperando só o teste com dados reais.
+test('mudança feita esperando o teste: diz isso, sem "Sendo feita agora"', async () => {
+  const m = momentoFio()
+  await abrirAgenda({ ...m, mudanca: { plano: null, pedidos: [{ id: 'p005', nome: 'Ligar', titulo: 'Ligar a Z-API', texto: 'x', status: 'em-andamento', fila: null, andamento: 'teste', podeCancelar: true, podeDescartar: false }] } })
+  await userEvent.click(within(barra()).getByRole('tab', { name: /Mudanças/ }))
+  const mud = screen.getByRole('region', { name: 'Mudanças' })
+  expect(within(mud).getByText(/Já está feita\. Falta o teste com dados reais/)).toBeInTheDocument()
+  expect(within(mud).queryByText(/Sendo feita agora/)).toBeNull()
+})

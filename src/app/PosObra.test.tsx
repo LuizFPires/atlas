@@ -228,6 +228,20 @@ test('quadro: cada pedido aparece uma vez, na coluna da situação; obra parada 
   expect(screen.queryByText(/Pedido feito na Ajuda/)).not.toBeInTheDocument()
 })
 
+// Luiz (25/12/2026 15h21, FIO "só fica em 95%"): a mudança já feita, esperando só o teste com dados reais, não diz "Sendo feita"
+// nem "demorando... você não precisa fazer nada": diz que está feita e falta o teste.
+test('quadro: mudança feita esperando o teste diz isso, sem barra nem "demorando"', async () => {
+  const historico = async () => [
+    { id: 'p005', nome: 'Ligar', titulo: 'Ligar a Z-API', data: '24/12 · feita, falta o teste', status: 'em-andamento' as const, fila: null, andamento: 'teste' as const },
+  ]
+  montar({ posobra: { ...semLista(criarPosObraFixture()), historico } })
+  const andando = screen.getByRole('region', { name: 'Andando' })
+  expect(await within(andando).findByText('Feita · falta o teste')).toBeInTheDocument()
+  expect(within(andando).getByText(/Já está feita\. Falta o teste com dados reais/)).toBeInTheDocument()
+  expect(within(andando).queryByRole('progressbar')).toBeNull()
+  expect(within(andando).queryByText(/Sendo feita|você não precisa fazer nada/)).toBeNull()
+})
+
 test('"Pode fazer" travou: diz o motivo e o cliente destrava pelo app (tentar de novo ou pedir ao Atlas)', async () => {
   const base = semLista(criarPosObraFixture())
   let falhar = true
