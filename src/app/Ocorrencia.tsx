@@ -179,7 +179,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
             <button type="button" className="at-oc__link at-oc__link--forte" onClick={() => setErroReceita('')}>Tentar de novo</button>
           </div>
         )}
-        <button type="button" className="at-oc__link" onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Fazer depois (a obra segue sem isso)</button>
+        <button type="button" className="at-oc__link" onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>{o.opcional ? 'Pular este passo (é opcional)' : 'Fazer depois (a obra segue sem isso)'}</button>
       </div>
     )
     if (r.jaLigada && !outraChave) {
@@ -277,7 +277,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
               </>
             : <>
                 <Botao className="at-oc__btn" disabled={ocupado} onClick={concluir}>{precisaChave ? 'Já colei a chave: continuar' : 'Já fiz: continuar'}</Botao>
-                <button type="button" className="at-oc__link" disabled={ocupado} onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Fazer depois (a obra segue sem isso)</button>
+                <button type="button" className="at-oc__link" disabled={ocupado} onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>{o.opcional ? 'Pular este passo (é opcional)' : 'Fazer depois (a obra segue sem isso)'}</button>
               </>}
         </div>
         {o.tecnico && (

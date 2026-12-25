@@ -86,3 +86,12 @@ test('nome de serviço estranho (texto escrito pela linha) vai limpo para o avis
   const aviso = (/AVISO AO DONO: (.*)/.exec(rodarOc(obra, 'tentativa', '1')) || [])[1] || ''
   assert.ok(aviso && !/[`<>#\n]/.test(aviso), aviso)
 })
+
+// MELHORIAS-AJUDA-ATLAS.md (25/12/2026, FIO): o Client-Token da Z-API é opcional e a obra ficou bloqueada esperando ele.
+test('--opcional: a ocorrência fica marcada opcional e nunca bloqueia tarefa (mesmo com --bloqueia)', () => {
+  const obra = obraCom([])
+  rodarOc(obra, 'abrir', '--servico', 'Z-API', '--motivo', 'Client-Token não informado (opcional)', '--acao', 'guardar ZAPI_CLIENT_TOKEN', '--pessoa', 'Se a sua conta da Z-API tiver o Token de segurança, mande. Se não tiver, toque em Pular.', '--opcional', 'sim', '--bloqueia', 'M11:Testar')
+  const o = lerOc(obra, 50)
+  assert.equal(o.opcional, true)
+  assert.deepEqual(o.bloqueia, [])
+})
