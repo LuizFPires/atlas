@@ -9,7 +9,7 @@ import { ChipPerfil, EscolherPerfil, FolhaPerfis } from './PerfisDoApp'
 import { guardarUltimoPerfil, listaDePerfis, ultimoPerfil, type IdPerfil, type PontePerfis } from './perfis'
 import { paisDoNavegador } from '../web/paises'
 import { CartaoUsar } from './UsarCelular'
-import { FolhaPedirMudanca, MenuDaObra } from './FolhasDaObra'
+import { FolhaPedirMudanca } from './FolhasDaObra'
 import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
 import { CartaoNuvem, JeitoNaConta, rotuloDoLugar, type AcaoNuvem } from './NuvemCelular'
 import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
@@ -833,11 +833,11 @@ function notebookDesligado(vistoEm: string | null) {
   return hoje ? `Notebook desligado desde ${h}` : `Notebook desligado desde ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`
 }
 
-function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook, abrirDesenho, mandarFoto, subirArquivo, nuvem, acaoNuvem, onVerPrototipo }: { onVerPrototipo?: () => void; atividade?: AtividadeObra | null; vistoEm?: string | null; esperando?: PedidoResumo[]; nuvem?: LugarDaObra | null; acaoNuvem?: AcaoNuvem; abrirDesenho?: () => Promise<string>; mandarFoto?: (f: File) => Promise<string>; subirArquivo?: (c: { k: string; iv: string; c: string }) => Promise<string>; obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {
+function ObraTela({ abasLembradas, atividade = null, vistoEm = null, esperando = [], obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook, abrirDesenho, mandarFoto, subirArquivo, nuvem, acaoNuvem, onVerPrototipo }: { /** A aba de cada obra, lembrada enquanto o app está aberto. */ abasLembradas?: Map<string, AbaObra>; onVerPrototipo?: () => void; atividade?: AtividadeObra | null; vistoEm?: string | null; esperando?: PedidoResumo[]; nuvem?: LugarDaObra | null; acaoNuvem?: AcaoNuvem; abrirDesenho?: () => Promise<string>; mandarFoto?: (f: File) => Promise<string>; subirArquivo?: (c: { k: string; iv: string; c: string }) => Promise<string>; obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {
   const aviso = avisoDoPedido(pedido, obra)
   const [contas, setContas] = useState(false)
   const [indo, setIndo] = useState(false)
-  const [folha, setFolha] = useState<'menu' | 'mudanca' | null>(null)
+  const [folha, setFolha] = useState<'mudanca' | null>(null)
   const [recadoMudanca, setRecadoMudanca] = useState('')
   const pausada = obra?.estado === 'pausada'
   const pronta = obra?.estado === 'pronta'
@@ -854,51 +854,85 @@ function ObraTela({ atividade = null, vistoEm = null, esperando = [], obra, proj
     momento?.trava ? <CartaoTrava key="trava" trava={momento.trava} ligado={ligado} pedir={pedir} onContas={() => setContas(true)} /> : null,
   ] : []
   const comAviso = temAvisos(avisosDaObra)
+  // Luiz (25/12/2026 14h52, protótipo "Obra no celular", opção A): 4 abas embaixo e o Pedir mudança redondo no meio.
+  // A aba fica lembrada por obra: voltar do teste da ideia ou do protótipo cai onde a pessoa estava.
+  const chaveAba = obra?.id ?? projeto?.obra_id ?? ''
+  const [aba, setAbaEstado] = useState<AbaObra>(() => abasLembradas?.get(chaveAba) ?? 'obra')
+  const setAba = (a: AbaObra) => { abasLembradas?.set(chaveAba, a); setAbaEstado(a) }
+  const mud = momento?.mudanca ?? null
+  const temMudancas = !!momento?.noar && !!mud
+  const pendMudanca = temMudancas && (!!mud?.plano || (mud?.pedidos ?? []).some((q) => q.status === 'para-conferir') || (mud?.lista ?? []).some((x) => x.estado === 'pronto'))
+  const pendUsar = !!momento?.noar && (momento.noar.fase === 'erro' || !!momento.noar.aviso)
+  const pend: Record<AbaObra, boolean> = { obra: comAviso || (!precisaAgir(momento) && !!obra && (obra.estado === 'aguardando_aprovacao' || /Precisa de você/.test(obra.ultima_noticia))) || !!momento?.melhoriaLogin || !!momento?.revisao, mudancas: pendMudanca, usar: pendUsar, ajustes: false }
+  const painel = (id: AbaObra, conteudo: ReactNode) => aba === id ? <div role="tabpanel" id={`obra-aba-${id}`} aria-label={ROTULO_ABA[id]} className="cel-corpo cel-obra">{conteudo}</div> : null
+  const nadaAqui = (t: string) => <p className="cel-vazio">{t}</p>
+  const usarConteudo = <>
+    {usarSimples && pedir && <CartaoUsar nome={nome} noar={momento?.noar} ligado={ligado} naNuvem={!!nuvem && !nuvem.pausada} pedir={pedir} />}
+    {momento?.noar && pedir && !usarSimples && <CartaoNoAr noar={momento.noar} ligado={ligado || (!!nuvem && !nuvem.pausada)} pedir={pedir} onContas={() => setContas(true)} />}
+    {onVerPrototipo && <CartaoPrototipo onAbrir={onVerPrototipo} />}
+    {onTestar && <CartaoTestar resumo={teste ?? null} nome={nome} onAbrir={onTestar} />}
+  </>
   return (
-    <main className="cel">
+    <main className="cel cel--obra-abas">
       <header className="cel-topo">
         <Voltar onClick={onVoltar} rotulo="Voltar para Minhas obras" />
         <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}><span className="cel-forte" style={{ fontSize: 17 }}>{nome}</span>
           <span className="cel-sub"><span className={`cel-ponto ${pausada ? 'cel-ponto--off' : 'cel-ponto--vivo'}`} />{!obra ? 'Começando a obra no notebook' : pausada ? 'Parada' : obra.estado === 'pronta' ? 'Pronta' : rotuloDoLugar(nuvem, !ligado ? notebookDesligado(vistoEm) : obra.ativa_agora ? 'Construindo agora no notebook' : 'Em andamento no notebook')}</span></span>
-        {obra && !pausada && obra.estado !== 'pronta' && <button type="button" className="cel-mais" aria-label="Mais opções da obra" onClick={() => setFolha('menu')}><Icone nome="pontos" /></button>}
       </header>
-      <div className="cel-corpo cel-obra">
+      {painel('obra', <>
         {/* Luiz, 11/12/2026 09h26 (protótipo "B com C"): anel de avanço, equipe trabalhando agora e a linha do tempo dos andares. */}
         <ObraViva nome={nome} pct={pct} total={total} prontos={prontos} pronta={obra?.estado === 'pronta'} etapaAtual={obra?.etapa_atual ?? { numero: 1, rotulo: 'Preparando o canteiro' }}
           atividade={ligado && !pausada ? atividade : null}
           noticia={obra ? obra.ultima_noticia.replace(/\s*Abra o Atlas no\s+notebook[^.]*\./g, '').trim() : 'As notícias da obra aparecem aqui assim que o notebook começar.'} quando={obra?.quando ?? ''} viva={pausada ? null : momento?.viva ?? null} />
-        {/* Rafael (28/11/2026): o motivo de verdade e os mesmos botões do notebook. Sem o momento (notebook antigo), o aviso de antes. */}
-        {/* Tudo pelo celular (Luiz, 28/11/2026): o que só o dono resolve, a trava de uma conta, colocar no ar e pedir mudança. */}
-        {/* Luiz, 11/12/2026 18h16 (protótipo aprovado): obra pronta = usar. O cartão "Usar" vai no topo; os passos de colocar no ar
-            (rodando, vistoria, erro, ou faltando conta) seguem no cartão de sempre. "Onde a obra trabalha" sai da obra pronta. */}
-        {usarSimples && pedir && <CartaoUsar nome={nome} noar={momento?.noar} ligado={ligado} naNuvem={!!nuvem && !nuvem.pausada} pedir={pedir} />}
-        {onVerPrototipo && <CartaoPrototipo onAbrir={onVerPrototipo} />}
-        <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} pronta={pronta} obraParada={pausada} onContinuar={onContinuar ? () => { void onContinuar() } : undefined} />
-        {/* Luiz (22/12/2026, "um problema, um botão"): um aviso por vez, o mais urgente primeiro (o que só o dono resolve, defeito,
-            conta); os outros esperam na pílula "+N avisos esperando". */}
+        {pausada && <button type="button" className="cel-botao" disabled={indo || !obra} onClick={() => agir(onContinuar)}>Continuar a obra</button>}
+        {/* Luiz (22/12/2026, "um problema, um botão"): um aviso por vez, o mais urgente primeiro. */}
         <FilaAvisos avisos={avisosDaObra} />
-        {momento?.noar && pedir && !usarSimples && <CartaoNoAr noar={momento.noar} ligado={ligado || (!!nuvem && !nuvem.pausada)} pedir={pedir} onContas={() => setContas(true)} />}
-        {momento?.noar && pedir && momento.mudanca && <CartaoMudanca esperando={esperando} mudanca={momento.mudanca} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} />}
-        {/* Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */}
-        {momento?.melhoriaLogin && pedir && <CartaoMelhoriaLogin texto={momento.melhoriaLogin.texto} ligado={ligado} pedir={pedir} />}
-        {momento?.revisao && pedir && <CartaoRevisao revisao={momento.revisao} ligado={ligado} pedir={pedir} />}
-        {contas && pedir && <FolhaContas notebook={notebook} ligado={ligado} pedir={pedir} onFechar={() => setContas(false)} />}
         {!precisaAgir(momento) && obra && (obra.estado === 'aguardando_aprovacao' || /Precisa de você/.test(obra.ultima_noticia)) && (
           <AvisoNotebookAntigo obra={obra} ligado={ligado} pedir={pedir} />
         )}
-        {onTestar && <CartaoTestar resumo={teste ?? null} nome={nome} onAbrir={onTestar} />}
+        {/* Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */}
+        {momento?.melhoriaLogin && pedir && <CartaoMelhoriaLogin texto={momento.melhoriaLogin.texto} ligado={ligado} pedir={pedir} />}
+        {momento?.revisao && pedir && <CartaoRevisao revisao={momento.revisao} ligado={ligado} pedir={pedir} />}
+        {pronta && usarSimples && <button type="button" className="cel-cartao cel-item" onClick={() => setAba('usar')}><span className="cel-bolinha"><Icone nome="celular" /></span><span className="cel-item__txt"><span className="cel-forte">{`Usar o ${nome}`}</span><span className="cel-sub">Abrir, instalar no celular e mandar o link</span></span><Icone nome="seta" /></button>}
+      </>)}
+      {painel('mudancas', temMudancas && pedir
+        ? <CartaoMudanca esperando={esperando} mudanca={mud} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} paradaPorVoce={!!momento?.ocorrencia || precisaAgir(momento)} />
+        : nadaAqui('As mudanças aparecem aqui depois que o sistema estiver no ar. Para pedir uma, toque no microfone aqui embaixo.'))}
+      {painel('usar', (usarSimples && pedir) || (momento?.noar && pedir) || onVerPrototipo || onTestar ? usarConteudo : nadaAqui('Quando a obra terminar, é aqui que você abre e usa o sistema.'))}
+      {painel('ajustes', <>
+        <CartaoNuvem nuvem={nuvem} ligado={ligado} acao={acaoNuvem} pronta={pronta} obraParada={pausada} onContinuar={onContinuar ? () => { void onContinuar() } : undefined} />
         {momento?.modo && pedir && obra && obra.estado !== 'pronta' && <ModoDaObra modo={momento.modo} pedir={pedir} />}
-      </div>
-      <footer className="cel-rodape">
-        {aviso && <p role={aviso.erro ? 'alert' : 'status'} className={`cel-sub${aviso.erro ? ' cel-erro' : ''}`} style={{ lineHeight: 1.45, margin: '0 0 8px' }}>{aviso.texto}</p>}
-        {recadoMudanca && <p role="status" className="cel-sub" style={{ lineHeight: 1.45, margin: '0 0 8px' }}>{recadoMudanca}</p>}
-        {pausada
-          ? <button type="button" className="cel-botao" disabled={indo || !obra} onClick={() => agir(onContinuar)}>Continuar a obra</button>
-          : <button type="button" className={pronta || comAviso ? 'cel-botao cel-botao--sec' : 'cel-botao'} disabled={!obra || !pedir} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><Icone nome="microfone" />Pedir mudança</button>}
-      </footer>
-      {folha === 'menu' && <MenuDaObra podePausar={!indo && !!obra && obra.estado !== 'pronta'} onPausar={() => void agir(onPausar)} onFechar={() => setFolha(null)} />}
+        {obra && !pausada && obra.estado !== 'pronta' && (
+          <button type="button" className="cel-cartao cel-menu__item" disabled={indo} onClick={() => void agir(onPausar)}>
+            <span className="cel-bolinha"><Icone nome="pausa" /></span>
+            <span className="cel-menu__txt"><span className="cel-forte">Pausar a obra</span>
+              <span className="cel-sub">Só se precisar: para guardar a cota do Claude ou os minutos do GitHub, ou liberar o notebook. A obra termina o passo e para. Volta quando você tocar em Continuar.</span></span>
+          </button>
+        )}
+      </>)}
+      {contas && pedir && <FolhaContas notebook={notebook} ligado={ligado} pedir={pedir} onFechar={() => setContas(false)} />}
+      {(aviso || recadoMudanca) && <div className="cel-obra__recados">
+        {aviso && <p role={aviso.erro ? 'alert' : 'status'} className={`cel-sub${aviso.erro ? ' cel-erro' : ''}`}>{aviso.texto}</p>}
+        {recadoMudanca && <p role="status" className="cel-sub">{recadoMudanca}</p>}
+      </div>}
+      <nav className="cel-menu cel-obra__abas" role="tablist" aria-label="Partes da obra">
+        {(['obra', 'mudancas'] as const).map((id) => <BotaoAba key={id} id={id} atual={aba} pend={pend[id]} onClick={() => setAba(id)} />)}
+        <button type="button" className="cel-obra__pedir" disabled={!obra || !pedir || pausada} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><span className="cel-obra__pedir-bola" aria-hidden="true"><Icone nome="microfone" /></span><span className="cel-sr">Pedir mudança</span></button>
+        {(['usar', 'ajustes'] as const).map((id) => <BotaoAba key={id} id={id} atual={aba} pend={pend[id]} onClick={() => setAba(id)} />)}
+      </nav>
       {folha === 'mudanca' && pedir && <FolhaPedirMudanca ligado={ligado} pedir={(texto) => pedir('mudanca', { etapa: 'entender', texto })} onEnviado={setRecadoMudanca} onFechar={() => setFolha(null)} />}
     </main>
+  )
+}
+
+type AbaObra = 'obra' | 'mudancas' | 'usar' | 'ajustes'
+const ROTULO_ABA: Record<AbaObra, string> = { obra: 'Obra', mudancas: 'Mudanças', usar: 'Usar', ajustes: 'Ajustes' }
+const ICONE_ABA: Record<AbaObra, 'obra' | 'lista' | 'celular' | 'ajustes'> = { obra: 'obra', mudancas: 'lista', usar: 'celular', ajustes: 'ajustes' }
+function BotaoAba({ id, atual, pend, onClick }: { id: AbaObra; atual: AbaObra; pend: boolean; onClick: () => void }) {
+  return (
+    <button type="button" role="tab" aria-selected={atual === id} aria-controls={`obra-aba-${id}`} aria-label={pend ? `${ROTULO_ABA[id]} · precisa de você` : ROTULO_ABA[id]} aria-current={atual === id ? 'page' : undefined} onClick={onClick}>
+      <span className="cel-obra__aba-ic"><Icone nome={ICONE_ABA[id]} />{pend && <i className="cel-obra__ponto" aria-hidden="true" />}</span>{ROTULO_ABA[id]}
+    </button>
   )
 }
 
@@ -1034,6 +1068,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   }, [recarregar])
   // Luiz (11/12/2026, 09h53): voltou ao app e saiu versão nova (mesmo depois de pouco tempo fora)? Recarrega na versão nova.
   useEffect(() => vigiarVersaoNova(), [])
+  const abasLembradas = useRef(new Map<string, AbaObra>())
   const [tela, setTela] = useState<Tela>(!api.logado() ? 'entrar' : faceId.ligado() && !faceId.destravado() ? 'faceid-abrir' : 'obras')
   const [estado, setEstado] = useState<EstadoCelular | null>(null)
   const [obras, setObras] = useState<ObraStatus[]>([])
@@ -1257,7 +1292,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     const pedidoDaObra = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && (p.tipo === 'pausar' || p.tipo === 'continuar'))
       .sort((a, b) => b.criado_em.localeCompare(a.criado_em) || b.id.localeCompare(a.id))[0] ?? null
     const esperando = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && !!p.texto)
-    return <><ObraTela onVerPrototipo={tokenProto ? () => setProtoAberto(true) : undefined} atividade={estado?.atividades?.[obraId] ?? null} vistoEm={estado?.computador.visto_em ?? null} esperando={esperando} nuvem={estado?.nuvem?.[obraId] ?? null} acaoNuvem={api.nuvem ? async (a) => { await api.nuvem!({ ...a, obra_id: obraId }) } : undefined} obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} mandarFoto={async (f) => api.foto(await reduzirFoto(f, 2500))} subirArquivo={api.arquivo ? (c) => api.arquivo!(c) : undefined} abrirDesenho={projeto?.telas_token ? async () => { const d = await api.telas(projeto.telas_token!); if (!protegido(d)) throw new Error('O desenho não abriu.'); return d } : undefined} />{protoAberto && tokenProto && <PrototipoCheio api={api} nome={nomeProto} token={tokenProto} onFechar={() => setProtoAberto(false)} />}</>
+    return <><ObraTela abasLembradas={abasLembradas.current} onVerPrototipo={tokenProto ? () => setProtoAberto(true) : undefined} atividade={estado?.atividades?.[obraId] ?? null} vistoEm={estado?.computador.visto_em ?? null} esperando={esperando} nuvem={estado?.nuvem?.[obraId] ?? null} acaoNuvem={api.nuvem ? async (a) => { await api.nuvem!({ ...a, obra_id: obraId }) } : undefined} obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} mandarFoto={async (f) => api.foto(await reduzirFoto(f, 2500))} subirArquivo={api.arquivo ? (c) => api.arquivo!(c) : undefined} abrirDesenho={projeto?.telas_token ? async () => { const d = await api.telas(projeto.telas_token!); if (!protegido(d)) throw new Error('O desenho não abriu.'); return d } : undefined} />{protoAberto && tokenProto && <PrototipoCheio api={api} nome={nomeProto} token={tokenProto} onFechar={() => setProtoAberto(false)} />}</>
   }
   if (tela === 'testar' && obraId) {
     const nomeObra = obras.find((o) => o.id === obraId)?.nome ?? projeto?.nome ?? 'Obra'
@@ -1299,7 +1334,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
       onProntos={api.appsProntos ? () => setTela('prontos') : undefined}
       onNova={novaObra}
       rascunho={rascunho} onRascunho={() => setTela('ideia')}
-      onAbrirObra={(id) => { tocar(id); setObraId(id); setTela('obra') }}
+      onAbrirObra={(id) => { tocar(id); abasLembradas.current.delete(id); setObraId(id); setTela('obra') }}
       onAbrirProjeto={(id) => { tocar(id); setObraId(id); setTela('projeto') }}
       onNotebook={() => setTela(estado?.computador.ligado ? 'obras' : 'desligado')}
       pedirNotebook={async (tipo, dados) => { await pedir(tipo, '_notebook', dados) }} />

@@ -28,7 +28,8 @@ export function CartaoUsar({ nome, noar, ligado, pedir, sistema = sistemaDoCelul
     setIndo(true); setRecado(null)
     try { await pedir('publicar', dados); setRecado({ texto: `${ok} ${quando}`, erro: false }) } catch (e) { setRecado({ texto: e instanceof Error ? e.message : 'Não deu para mandar agora. Tente de novo.', erro: true }) } finally { setIndo(false) }
   }
-  const endereco = noar?.fase === 'noar' ? noar.endereco : null
+  // Luiz (25/12/2026 13h36, FIO): no ar com o endereço vazio mostrava "Colocar no ar". O nome já diz o endereço da Vercel.
+  const endereco = noar?.fase === 'noar' ? (noar.endereco || (noar.nome && /^[a-z0-9-]{3,63}$/.test(noar.nome) ? `https://${noar.nome}.vercel.app` : null)) : null
   const mandarLink = async () => {
     if (!endereco) return
     try {

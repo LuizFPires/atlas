@@ -598,3 +598,20 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mais-avisos { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--borda, #2c3036); background: transparent; color: var(--mute, #b4bbb2); font: 500 13px 'Geist', sans-serif; cursor: pointer; }
 .cel-mais-avisos i { width: 6px; height: 6px; border-radius: 50%; background: var(--ambar, #f2b84b); }
 .cel-momento__x ~ .cel-momento__selo, .cel-momento__x ~ .cel-momento__tit { padding-right: 38px; }
+
+/* Luiz (25/12/2026 14h52, protótipo "Obra no celular", opção A): dentro da obra, 4 abas embaixo e o Pedir mudança no meio. */
+.cel--obra-abas { display: flex; flex-direction: column; min-height: 100dvh; }
+.cel--obra-abas > [role='tabpanel'] { flex: 1; }
+.cel-obra__abas { align-items: flex-end; z-index: 5; }
+.cel-obra__abas button[role='tab'] { flex: 1; }
+.cel-obra__abas button[aria-selected='true'] { color: var(--lime); }
+.cel-obra__aba-ic { position: relative; display: inline-flex; }
+.cel-obra__ponto { position: absolute; top: -2px; right: -6px; width: 9px; height: 9px; border-radius: 50%; background: #F2B84B; box-shadow: 0 0 0 2px #101214; }
+.cel-obra__pedir { flex: none !important; min-width: 0 !important; padding: 0 !important; background: none; border: 0; cursor: pointer; }
+.cel-obra__pedir-bola { width: 58px; height: 58px; border-radius: 50%; background: var(--lime); color: var(--onLime); display: grid; place-items: center; margin-top: -30px; box-shadow: 0 0 0 6px #101214; }
+.cel-obra__pedir-bola svg { width: 26px; height: 26px; }
+.cel-obra__pedir:disabled { opacity: .45; cursor: default; }
+.cel-obra__recados { padding: 8px 20px 0; background: var(--bg); position: sticky; bottom: 86px; }
+.cel-obra__recados p { margin: 0 0 6px; line-height: 1.45; }
+.cel-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cel-mud__barra--parada div { background: #6A7066; }

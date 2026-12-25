@@ -45,7 +45,8 @@ describe('tudo que faz a obra andar também pelo celular', () => {
   test('toda ação do painel do notebook tem botão no celular (menos as que só informam)', () => {
     const tipos = /export type AcaoObra = ([^\n]+)/.exec(ler('src/app/momento-obra.ts'))![1].match(/'(\w+)'/g)!.map((x) => x.slice(1, -1))
     const cartao = ler('src/celular/MomentoCelular.tsx')
-    const menu = ler('src/celular/FolhasDaObra.tsx')
+    // Luiz (25/12/2026, opção A): o Pausar mora na aba Ajustes da obra (AppCelular.tsx).
+    const menu = ler('src/celular/AppCelular.tsx')
     for (const a of tipos) {
       if ((ACOES_SO_INFORMAM as readonly string[]).includes(a)) continue
       if (ACOES_NO_MENU_DO_CELULAR[a]) { expect(menu, `o menu da obra no celular não tem '${a}'`).toContain(ACOES_NO_MENU_DO_CELULAR[a]); continue }

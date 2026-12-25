@@ -48,7 +48,7 @@ interface Props {
 const ROTULO_STATUS: Record<StatusPedido, string> = { 'no-ar': 'No ar', 'para-conferir': 'Para conferir', 'em-andamento': 'Em andamento', cancelada: 'Cancelada', descartada: 'Descartada' }
 const SO_PARA_VER = ['pronto', 'aprovado', 'erro', 'bloqueado'] as const
 const SO_ANDANDO = ['fila', 'desenhando'] as const
-const rotuloDe = (h: PedidoAnterior) => (h.status === 'em-andamento' && h.fila === 'agora' ? 'Sendo feita' : h.status === 'em-andamento' && h.fila === 'fila' ? (h.posicao ? `${h.posicao}ª da fila` : 'Na fila') : ROTULO_STATUS[h.status])
+const rotuloDe = (h: PedidoAnterior) => (h.status === 'em-andamento' && h.andamento === 'teste' ? 'Feita · falta o teste' : h.status === 'em-andamento' && h.fila === 'agora' ? 'Sendo feita' : h.status === 'em-andamento' && h.fila === 'fila' ? (h.posicao ? `${h.posicao}ª da fila` : 'Na fila') : ROTULO_STATUS[h.status])
 /** Cancelar e descartar (Guilherme, 27/11/2026): o que acontece, em português, antes de confirmar. */
 const textoConfirmar = (h: PedidoAnterior) => h.status === 'para-conferir'
   ? 'Ela não vai para o ar e o Atlas desfaz na versão de teste. O que está no ar não muda.'
@@ -376,7 +376,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
                   <small className={`at-pos__ficha-txt${paradaObra ? ' at-pos__ficha-txt--parada' : ''}`}>{paradaObra ? `Parada · ${Math.round(h.pct ?? 0)}% · ${paradaObra}` : `Sendo feita agora · ${Math.round(h.pct ?? 0)}%`}</small>
                 </>
               )}
-              {h.status === 'em-andamento' && h.andamento && <p className={`at-pos__prova at-pos__prova--${h.andamento === 'demorando' ? 'vista' : 'sem-prova'}`}>{TEXTO_ANDAMENTO[h.andamento]}</p>}
+              {h.status === 'em-andamento' && h.andamento && <p className={`at-pos__prova at-pos__prova--${h.andamento === 'demorando' || h.andamento === 'teste' ? 'vista' : 'sem-prova'}`}>{TEXTO_ANDAMENTO[h.andamento]}</p>}
               {h.status === 'para-conferir' && h.prova && <p className={`at-pos__prova at-pos__prova--${h.prova}`}>{TEXTO_PROVA[h.prova]}</p>}
               {aberto === h.id && (
                 <div className="at-pos__hist-todo">

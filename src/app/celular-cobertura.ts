@@ -170,5 +170,5 @@ export const COBERTURA: Record<string, Cobertura> = {
 export const ACOES_SO_INFORMAM = ['diario', 'esperar'] as const
 
 /** Ações do momento que, no celular, moram no menu da obra (não no cartão). Luiz, 15/12/2026: no notebook o Pausar obra foi para o cartão;
- *  no celular ele já fica no menu da obra ("Pausar a obra", FolhasDaObra.tsx). Cada uma tem o texto que o teste procura lá. */
+ *  no celular ele fica na aba Ajustes da obra ("Pausar a obra", AppCelular.tsx, desde 25/12/2026). Cada uma tem o texto que o teste procura lá. */
 export const ACOES_NO_MENU_DO_CELULAR: Record<string, string> = { pausar: 'Pausar a obra' }

@@ -409,7 +409,7 @@ const SetaVoltar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="n
  */
 const ROTULO_LISTA: Record<EstadoItemLista, string> = { fila: 'Na fila', desenhando: 'Desenhando', pronto: 'Pronto para você ver', aprovado: 'Aprovado', bloqueado: 'O Atlas não faz este', erro: 'Não deu para desenhar' }
 
-export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto }: { esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
+export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false }: { /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState(false)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
@@ -459,6 +459,8 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
   const autorizar = (recado: string) => { const e = pl?.entendi ?? null; setAutorizado(e); void fazer('mudanca', { etapa: 'fazer' }, recado).then((ok) => { if (!ok) setAutorizado(null) }) }
   const todos = mudanca?.pedidos ?? []
   const fazendo = todos.filter((p) => p.status === 'em-andamento')
+  // Luiz (25/12/2026, FIO p005 e p008): o mesmo pedido duas vezes. A cópia (a que veio depois na fila) diz que é repetida.
+  const repetido = (p: PedidoMud) => !!p.texto && p.fila !== 'agora' && fazendo.some((q) => q.id !== p.id && q.texto === p.texto && (q.fila === 'agora' || (q.posicao ?? 0) < (p.posicao ?? 0)))
   const prontas = todos.filter((p) => p.status === 'para-conferir')
   const noAr = todos.filter((p) => p.status === 'no-ar')
   const sel = aberta ? todos.find((p) => p.id === aberta) ?? null : null
@@ -580,9 +582,10 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
                 {p.podeCancelar && <button type="button" className="cel-mud__mini" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.')}>Cancelar</button>}
               </div>
               {p.fila === 'agora' && typeof p.pct === 'number'
-                ? <><div className="cel-mud__barra" aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>Sendo feita agora · {p.pct}%{p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}</small></>
-                : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}` : 'Sendo feita agora'}</small>}
-              {p.andamento && <small className="cel-mud__travou">{TEXTO_ANDAMENTO[p.andamento]}</small>}
+                ? <><div className={`cel-mud__barra${paradaPorVoce ? ' cel-mud__barra--parada' : ''}`} aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>{paradaPorVoce ? `Parada · ${p.pct}% · espera você na aba Obra` : `Sendo feita agora · ${p.pct}%${p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}`}</small></>
+                : p.andamento === 'teste' ? null : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}` : paradaPorVoce ? 'Parada · espera você na aba Obra' : 'Sendo feita agora'}</small>}
+              {p.andamento && !(paradaPorVoce && p.fila === 'agora') && <small className="cel-mud__travou">{TEXTO_ANDAMENTO[p.andamento]}</small>}
+              {repetido(p) && <small className="cel-mud__travou">Repetido: é igual a outro pedido da lista. Pode cancelar este.</small>}
             </div>
           ))}
         </div>

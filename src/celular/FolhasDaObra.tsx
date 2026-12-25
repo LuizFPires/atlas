@@ -1,28 +1,9 @@
 // Luiz, 11/12/2026 17h59 (protótipo aprovado): na obra, o botão grande é "Pedir mudança" (o que o dono mais faz com a obra
-// andando) e o "Pausar" mora no ⋯, com a frase de quando usar. Pedir mudança não para a obra: o pedido entra na lista.
+// andando). Pedir mudança não para a obra: o pedido entra na lista. Desde 25/12/2026 o "Pausar" mora na aba Ajustes.
 import { useId, useState } from 'react'
 import { Icone } from '../ui/Icone'
 import { useVoz } from '../ui'
 import { Alca } from './Alca'
-
-export function MenuDaObra({ onPausar, onFechar, podePausar }: { onPausar: () => void; onFechar: () => void; podePausar: boolean }) {
-  const id = useId()
-  return (
-    <div className="cel-folha" role="dialog" aria-modal="true" aria-labelledby={id}>
-      <div className="cel-folha__fundo" onClick={onFechar} />
-      <div className="cel-folha__in cel-folha__in--curta">
-        <Alca onFechar={onFechar} />
-        <span id={id} className="cel-rotulo">Mais opções da obra</span>
-        <button type="button" className="cel-cartao cel-menu__item" disabled={!podePausar} onClick={() => { onPausar(); onFechar() }}>
-          <span className="cel-bolinha"><Icone nome="pausa" /></span>
-          <span className="cel-menu__txt"><span className="cel-forte">Pausar a obra</span>
-            <span className="cel-sub">Só se precisar: para guardar a cota do Claude ou os minutos do GitHub, ou liberar o notebook. A obra termina o passo e para. Volta quando você tocar em Continuar.</span></span>
-        </button>
-        <button type="button" className="cel-botao cel-botao--sec" onClick={onFechar}>Fechar</button>
-      </div>
-    </div>
-  )
-}
 
 export function FolhaPedirMudanca({ pedir, ligado, onFechar, onEnviado }: { pedir: (texto: string) => Promise<void>; ligado: boolean; onFechar: () => void; onEnviado: (recado: string) => void }) {
   const id = useId()

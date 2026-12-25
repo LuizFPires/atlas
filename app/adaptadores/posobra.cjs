@@ -182,6 +182,13 @@ function blocoDoMilestone(plan, n) {
   const texto = plan.slice(m.index, fim)
   return { inicio: m.index, fim, texto, faltam: (texto.match(/^- \[ \]/gm) || []).length }
 }
+/** Luiz (25/12/2026, FIO "só fica em 95%"): a mudança já foi construída e só falta o teste com dados reais (que pode esperar o dono).
+ *  Não é "a da vez" nem está "demorando": está feita, esperando o teste. */
+function soFaltaTestar(plan, n) {
+  const b = blocoDoMilestone(plan, n)
+  if (!b || b.faltam === 0 || !/^- \[x\] Construir/im.test(b.texto)) return false
+  return (b.texto.match(/^- \[ \].*$/gm) || []).every((l) => /^- \[ \] Testar o que foi feito/i.test(l))
+}
 function semMilestone(plan, n) {
   const b = blocoDoMilestone(plan, n)
   if (!b) return plan
@@ -340,7 +347,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   }
   /** O pedido em que a linha está (o primeiro, pela ordem dos milestones, com tarefa por fazer). */
   const idAtual = (pasta, lista, plan) => {
-    const vivos = lista.filter((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0)
+    const vivos = lista.filter((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone))
     vivos.sort((a, b) => Number(a.milestone) - Number(b.milestone))
     return vivos.length ? vivos[0].id : null
   }
@@ -819,22 +826,24 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const saida = lista.slice().reverse().map((h) => {
         const status = STATUS.includes(h.status) ? h.status : 'em-andamento'
         const andando = status === 'em-andamento'
+        const esperaTeste = andando && h.id !== atual && soFaltaTestar(plan, h.milestone)
         const falta = andando && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0
         const arq = doArquivo(pasta, h.id)
         return {
           id: h.id, nome: nomeParaMostrar(h),
-          data: andando ? `${dataCurta(h.criadoEm)} · ${h.id === atual ? 'sendo feita' : 'na fila'}`
+          data: andando ? `${dataCurta(h.criadoEm)} · ${h.id === atual ? 'sendo feita' : esperaTeste ? 'feita, falta o teste' : 'na fila'}`
             : status === 'cancelada' || status === 'descartada' ? `${dataCurta(h.criadoEm)} · ${status}`
               : `${dataCurta(h.criadoEm)} · ${Number(h.minutos) || 20} min`,
           status,
           // 'agora' = a linha está nele; 'fila' = esperando a vez. Só o que ainda tem tarefa por fazer pode ser cancelado.
-          fila: andando ? (h.id === atual ? 'agora' : 'fila') : null,
+          fila: andando && !esperaTeste ? (h.id === atual ? 'agora' : 'fila') : null,
           podeCancelar: !!falta,
           podeDescartar: status === 'para-conferir',
           ...arq,
           // Tela de Mudanças (03/12/2026): título curto (o do plano, ou tirado do texto), de onde veio, quanto falta e quando ficou pronto.
           titulo: umaLinha(h.titulo, 60) || tituloDoPedido(arq.texto) || umaLinha(h.nome, 40, 'Pedido'),
           origem: origemDoPedido(h, arq.texto),
+          ...(esperaTeste ? { andamento: 'teste' } : {}),
           ...(andando && h.id === atual ? (() => {
             const pct = pctEmAndamento(pasta, h, agora().getTime())
             // Proposta 4 (04/12/2026): mudança que trava não fica muda. Linha parada no meio (depois deste pedido) = 'parada' ou
