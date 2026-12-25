@@ -116,6 +116,10 @@ function TelaCheia({ nome, aparelho, docs, inicial, acoes, onFechar }: { nome: s
 }
 
 /** Uma tela da prévia: como está e como vai ficar. Tela nova aparece sozinha. A primeira abre sozinha em tela cheia. */
+/** Luiz (25/12/2026 17h01, FIO): tela com o antes igual ao depois não muda; não se mostra "como está × como vai ficar" igualzinhos. */
+const igual = (a: string | null, b: string) => a !== null && a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
+export const telasQueMudam = <T extends Pick<TelaPrevia, 'antes' | 'depois'>>(telas: readonly T[]): T[] => telas.filter((t) => !igual(t.antes, t.depois))
+
 export function ParPrevia({ tela, abrirSozinha = false, acoes }: { tela: TelaPrevia; abrirSozinha?: boolean; acoes?: ReactNode }) {
   const [cheia, setCheia] = useState<Lado | null>(abrirSozinha ? 'depois' : null)
   const antes = tela.antes ? montarSrcDoc(tela.antes) : null

@@ -25,3 +25,16 @@
 .at-trava__trad { align-self: flex-start; font-size: 14px; background: var(--soft); border-radius: 10px; padding: 8px 12px; }
 .at-trava__site { min-height: 460px; border-radius: 14px; border: 1px solid var(--card-b); }
 .at-trava--linha { flex-direction: row; align-items: center; gap: 14px; padding: 12px 16px; font-size: 14px; }
+
+/* Luiz (25/12/2026 17h42): a faixa de uma linha, o selo do topo e a folha de detalhes ao lado. */
+.at-trava-faixa { display: flex; align-items: center; gap: 14px; border: 1px solid #5A4718; background: #33280F; border-radius: 14px; padding: 10px 16px; color: var(--at-texto, #EDEFEA); }
+.at-trava-faixa > svg { color: #F2B84B; flex: none; }
+.at-trava-faixa p { margin: 0; flex: 1; font-size: 14.5px; line-height: 1.45; }
+.at-trava-selo { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 999px; border: 1.5px solid #5A4718; background: #33280F; color: #F2B84B; font: 600 13px 'Geist', sans-serif; cursor: pointer; vertical-align: middle; margin-left: 10px; }
+.at-trava-selo:hover { border-color: #F2B84B; }
+.at-trava-gaveta { position: fixed; inset: 0; z-index: 60; }
+.at-trava-gaveta__fundo { position: absolute; inset: 0; background: #0008; }
+.at-trava-gaveta__in { position: absolute; top: 0; right: 0; bottom: 0; width: min(520px, 92vw); overflow: auto; background: #1A1D20; border-left: 1px solid #2C3036; box-shadow: -24px 0 48px #0008; padding: 20px; }
+.at-trava-gaveta__in .at-trava { margin: 0; border: 0; padding: 8px 0 0; background: transparent; }
+.at-trava-gaveta__in .at-trava__blocos { grid-template-columns: 1fr; }
+.at-trava-gaveta__x { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid #2C3036; background: transparent; color: #B4BBB2; display: grid; place-items: center; cursor: pointer; z-index: 1; }

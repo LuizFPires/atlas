@@ -17,6 +17,9 @@ export type FichaTrava = {
   selo: string
   /** Linha curta do cartão no Canteiro. */
   linha: string
+  /** Luiz (25/12/2026 17h42): a faixa de uma linha da primeira vez e o selo do topo (aviso que não pede nada de você). */
+  faixa: string
+  seloCurto: string
   /** Quando volta (rodapé do cartão). */
   volta: string
   titulo: string
@@ -50,6 +53,8 @@ export function fichaDaTrava(t: TravaObra, agora: Date = new Date()): FichaTrava
       return {
         precisaDeVoce: false, selo: 'SEGUINDO SEM O GITHUB',
         linha: 'O GitHub parou de conferir o código (o plano grátis do mês acabou). O Atlas confere aqui e segue.',
+        faixa: `O GitHub parou de conferir o seu código até ${q}. O Atlas confere aqui no seu computador e a obra continua.`,
+        seloCurto: `GitHub sem minutos até ${q} · o Atlas confere aqui`,
         volta: `GITHUB VOLTA ${q.toUpperCase()} · SOZINHO`,
         titulo: 'O GitHub parou de conferir o seu código. A obra continua.',
         blocos: [
@@ -72,6 +77,8 @@ export function fichaDaTrava(t: TravaObra, agora: Date = new Date()): FichaTrava
       return {
         precisaDeVoce: false, selo: q.startsWith('hoje') ? 'PUBLICA MAIS TARDE' : 'PUBLICA AMANHÃ',
         linha: 'A vitrine (Vercel) já publicou o máximo por agora. A obra segue construindo.',
+        faixa: `A Vercel já publicou o máximo por agora e prevê liberar ${q}. A obra segue construindo.`,
+        seloCurto: `Vercel publica ${q} · a obra segue`,
         volta: `PREVISÃO: ${q.toUpperCase()} · O ATLAS CONFERE SOZINHO`,
         titulo: `A Vercel já publicou o máximo por agora. Ela prevê liberar ${q}.`,
         blocos: [
@@ -91,6 +98,8 @@ export function fichaDaTrava(t: TravaObra, agora: Date = new Date()): FichaTrava
       return {
         precisaDeVoce: true, selo: 'PRECISA DE VOCÊ · 1 CLIQUE',
         linha: 'O caderno (Supabase) dormiu porque ficou uma semana sem uso. É um clique para acordar.',
+        faixa: 'O caderno (Supabase) dormiu porque ficou uma semana sem uso. É um clique para acordar.',
+        seloCurto: 'Supabase dormiu · 1 clique',
         volta: 'LEVA 1 MINUTO',
         titulo: 'O caderno do seu sistema dormiu. Um clique e ele acorda.',
         blocos: [
@@ -110,6 +119,8 @@ export function fichaDaTrava(t: TravaObra, agora: Date = new Date()): FichaTrava
       return {
         precisaDeVoce: true, selo: `PRECISA DE VOCÊ · ${t.servico.toUpperCase()}`,
         linha: `${PAPEL[t.servico][0].toUpperCase()}${PAPEL[t.servico].slice(1)} saiu deste computador. Um clique liga de novo.`,
+        faixa: `${PAPEL[t.servico][0].toUpperCase()}${PAPEL[t.servico].slice(1)} saiu deste computador. Um clique liga de novo.`,
+        seloCurto: `${t.servico} desligado · 1 clique`,
         volta: 'LEVA 1 MINUTO',
         titulo: `A conta ${t.servico === 'Vercel' ? 'da' : 'do'} ${t.servico} saiu deste computador. Um clique liga de novo.`,
         blocos: [

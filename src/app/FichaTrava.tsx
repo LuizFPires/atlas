@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Esperando } from '../ui/Progresso'
 import { textoDaTrava, comMotivo } from './explicar-trava'
 import { Botao, Icone } from '../ui'
@@ -111,7 +111,7 @@ export function FichaTrava({ pasta, trava, ponte, navegador, onLigarContas, agor
               <div key={b.rotulo} className="at-trava__bloco"><span>{b.rotulo}</span><p>{b.texto}</p></div>
             ))}
           </div>
-          {publico && <p className="at-trava__ok" role="status"><Icone nome="check" tamanho={16} /> Projeto público por enquanto. O Atlas volta para privado sozinho quando o GitHub liberar.</p>}
+          {publico && <p className="at-trava__ok" role="status"><Icone nome="check" tamanho={16} /> Projeto público por escolha sua, até o GitHub liberar. O Atlas volta para privado sozinho.</p>}
           <span className="at-trava__rotulo">O QUE VOCÊ PODE FAZER AGORA</span>
           <div className="at-trava__opcoes">
             {f.opcoes.filter((o) => !(publico && o.acao === 'publico')).map((o) => (
@@ -142,5 +142,53 @@ export function FichaTrava({ pasta, trava, ponte, navegador, onLigarContas, agor
       )}
       {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
     </section>
+  )
+}
+
+// Luiz (25/12/2026 17h42, protótipo docs/prototipos/aviso-github aprovado): aviso que não pede nada de você não ocupa o topo da
+// obra. Primeira vez: uma faixa de uma linha ("Entendi" / "Ver detalhes"); depois, um selo ao lado do nome que abre os detalhes
+// numa folha ao lado. O cartão grande fica só para a trava que precisa de você.
+const chaveVista = (pasta: string, t: TravaObra) => `atlas:trava-vista:${pasta}:${t.tipo}:${t.id}`
+export function useTravaVista(pasta: string, trava: TravaObra | null | undefined): [boolean, () => void] {
+  const chave = trava ? chaveVista(pasta, trava) : ''
+  const ler = () => { if (!chave) return false; try { return localStorage.getItem(chave) === '1' } catch { return false } }
+  const [vista, setVista] = useState(ler)
+  const [chaveLida, setChaveLida] = useState(chave)
+  if (chaveLida !== chave) { setChaveLida(chave); setVista(ler()) }
+  const marcar = () => { try { if (chave) localStorage.setItem(chave, '1') } catch { /* só não lembra */ } setVista(true) }
+  return [vista, marcar]
+}
+
+export function FaixaTrava({ trava, agora, onEntendi, onDetalhes }: { trava: TravaObra; agora?: Date; onEntendi: () => void; onDetalhes: () => void }) {
+  const f = fichaDaTrava(trava, agora)
+  return (
+    <div className="at-trava-faixa" role="status" aria-label={`Aviso do ${trava.servico}`}>
+      <Icone nome="alerta" tamanho={18} />
+      <p>{f.faixa}</p>
+      <Botao onClick={onEntendi}>Entendi</Botao>
+      <button type="button" className="at-ativ__link" onClick={onDetalhes}>Ver detalhes</button>
+    </div>
+  )
+}
+
+export function SeloTrava({ trava, agora, onAbrir }: { trava: TravaObra; agora?: Date; onAbrir: () => void }) {
+  const f = fichaDaTrava(trava, agora)
+  return <button type="button" className="at-trava-selo" onClick={onAbrir}><Icone nome="alerta" tamanho={13} />{f.seloCurto}</button>
+}
+
+export function GavetaTrava({ servico, onFechar, children }: { servico: string; onFechar: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onFechar])
+  return (
+    <div className="at-trava-gaveta" role="dialog" aria-modal="true" aria-label={`Detalhes do aviso do ${servico}`}>
+      <div className="at-trava-gaveta__fundo" onClick={onFechar} />
+      <aside className="at-trava-gaveta__in">
+        <button type="button" className="at-trava-gaveta__x" aria-label="Fechar os detalhes" onClick={onFechar}><Icone nome="x" tamanho={16} /></button>
+        {children}
+      </aside>
+    </div>
   )
 }

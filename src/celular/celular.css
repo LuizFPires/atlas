@@ -615,3 +615,10 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-obra__recados p { margin: 0 0 6px; line-height: 1.45; }
 .cel-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .cel-mud__barra--parada div { background: #6A7066; }
+
+/* Luiz (25/12/2026 16h39): "Falar com o Atlas" — o nome embaixo do botão do meio e a mudança entendida dentro da conversa. */
+.cel-obra__pedir { display: flex !important; flex-direction: column; align-items: center; gap: 3px !important; }
+.cel-obra__pedir-rot { font: 600 10.5px 'Geist', sans-serif; color: var(--lime); white-space: nowrap; }
+.cel-falar__plano { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; }
+.cel-falar__selo { align-self: flex-start; padding: 3px 9px; border-radius: 999px; font: 600 11px 'Geist', sans-serif; color: #F2B84B; background: #3D3010; }
+.cel-falar__virar { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; }

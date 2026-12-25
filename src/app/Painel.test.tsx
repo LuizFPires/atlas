@@ -61,9 +61,9 @@ test('barra da obra: as ações em ícones no topo, com o nome e uma frase de ca
   const { user } = montar('automatico', { onPedirMudanca, onLigarContas: () => {} })
   const barra = await screen.findByRole('toolbar', { name: 'Ações da obra' })
   const nomes = (await within(barra).findAllByRole('button')).map((b) => b.getAttribute('aria-label'))
-  expect(nomes).toEqual(expect.arrayContaining(['Pausar obra', 'Diário completo', 'Pedir mudança', 'Contas ligadas']))
+  expect(nomes).toEqual(expect.arrayContaining(['Pausar obra', 'Diário completo', 'Pedidos', 'Contas ligadas']))
   expect(within(barra).getByRole('button', { name: 'Pausar obra' })).toHaveAccessibleDescription(/Nada se perde/)
-  await user.click(within(barra).getByRole('button', { name: 'Pedir mudança' }))
+  await user.click(within(barra).getByRole('button', { name: 'Pedidos' }))
   expect(onPedirMudanca).toHaveBeenCalled()
   expect(document.querySelector('.at-pn__lado')).toBeNull() // a coluna da direita saiu
   expect(screen.queryByRole('group', { name: 'O que você pode fazer' })).toBeNull()
@@ -507,8 +507,8 @@ test('cronograma e gasto da cota são ícones do topo, na ordem pedida, e pausar
   expect(onVerDesempenho).toHaveBeenCalled()
   const nomes = Array.from(barra.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))
   expect(nomes.slice(0, 3)).toEqual(['Diário completo', 'Cronograma', 'Gasto da cota'])
-  expect(nomes.indexOf('Pedir mudança')).toBeGreaterThan(2)
-  expect(nomes.indexOf('Automático ou passo a passo')).toBeGreaterThan(nomes.indexOf('Pedir mudança'))
+  expect(nomes.indexOf('Pedidos')).toBeGreaterThan(2)
+  expect(nomes.indexOf('Automático ou passo a passo')).toBeGreaterThan(nomes.indexOf('Pedidos'))
   const pausa = nomes.findIndex((n) => n === 'Pausar obra' || n === 'Continuar obra')
   if (pausa >= 0) expect(pausa).toBe(nomes.length - 1)
   expect(within(screen.getByRole('region', { name: 'Palco da obra' })).getByRole('region', { name: 'Diário da obra' })).toBe(diario)
@@ -877,15 +877,24 @@ test('só com o computador (ou já ligada): nenhum aviso de ligação', async ()
   }
 })
 
-// Luiz (24/12/2026, FIO): o pedido já autorizado aparece na tela principal da obra, com % e previsão.
-test('tela da obra mostra o cartão "Em andamento" com o pedido sendo feito', async () => {
+// Luiz (25/12/2026 16h55): os pedidos não ficam em destaque no topo da obra; ficam acumulados em "Pedidos" (o ícone do topo,
+// com o número dos que estão andando), como no celular.
+test('tela da obra: sem o cartão "Em andamento" no topo; o ícone Pedidos mostra quantos estão andando', async () => {
   const fx = criarPainelFixture({ agora })
-  const mudancas = vi.fn(async () => [{ id: 'p005', nome: 'Pedido', titulo: 'Ligar a Z-API', data: '24/12', status: 'em-andamento' as const, fila: 'agora' as const, pct: 40, terminaEm: '2026-12-24T22:34:00.000Z' }])
-  render(<TemaProvider><Painel obra={obra} painel={fx} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} sondagemMs={0} mudancas={mudancas} /></TemaProvider>)
-  const card = await screen.findByRole('region', { name: 'Mudanças em andamento' })
-  expect(card).toHaveTextContent('Ligar a Z-API')
-  expect(card).toHaveTextContent('40%')
-  expect(mudancas).toHaveBeenCalledWith(obra.pasta)
+  const mudancas = vi.fn(async () => [
+    { id: 'p005', nome: 'Pedido', titulo: 'Ligar a Z-API', data: '24/12', status: 'em-andamento' as const, fila: 'agora' as const, pct: 40 },
+    { id: 'p008', nome: 'Pedido', titulo: 'Outro', data: '24/12', status: 'em-andamento' as const, fila: 'fila' as const, posicao: 1 },
+    { id: 'p003', nome: 'Visual', data: '10/12', status: 'no-ar' as const },
+  ])
+  const onPedirMudanca = vi.fn()
+  render(<TemaProvider><Painel obra={obra} painel={fx} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} sondagemMs={0} mudancas={mudancas} onPedirMudanca={onPedirMudanca} /></TemaProvider>)
+  const barra = await screen.findByRole('toolbar', { name: 'Ações da obra' })
+  const pedidos = within(barra).getByRole('button', { name: 'Pedidos' })
+  await waitFor(() => expect(within(barra).getByText('2')).toBeInTheDocument())
+  expect(screen.queryByRole('region', { name: 'Mudanças em andamento' })).toBeNull()
+  expect(screen.queryByText('Ligar a Z-API')).toBeNull()
+  await userEvent.click(pedidos)
+  expect(onPedirMudanca).toHaveBeenCalled()
 })
 
 // Luiz (24/12/2026 19h30): o término do topo e o do pedido em andamento são o mesmo número (hora e "faltam" coerentes).
@@ -900,4 +909,35 @@ test('com pedido em andamento, o término esperado usa a previsão do pedido', a
   const hhmm = new Date(fim).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h').replace(/^0/, '')
   expect(prazo).toHaveTextContent(`~${hhmm}`)
   expect(prazo).not.toHaveTextContent('~20h ')
+})
+
+// Luiz (25/12/2026 17h42, protótipo "Aviso do GitHub sem ocupar a obra" aprovado): aviso que não pede nada de você não ocupa o
+// topo da obra. Primeira vez: faixa de uma linha; "Entendi" vira um selo ao lado do nome; o selo abre os detalhes ao lado.
+test('trava que não precisa de você: faixa de uma linha, depois selo; os detalhes abrem ao lado', async () => {
+  try { localStorage.clear() } catch { /* sem armazenamento */ }
+  const { criarTravasFixture } = await import('./ponte-travas')
+  const fx = criarPainelFixture({ agora })
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), trava: { id: 7, tipo: 'github-minutos' as const, servico: 'GitHub' as const, liberaEm: null } }) }
+  const user = userEvent.setup()
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} travas={criarTravasFixture()} sondagemMs={0} /></TemaProvider>)
+  const faixa = await screen.findByRole('status', { name: 'Aviso do GitHub' })
+  expect(faixa).toHaveTextContent(/O GitHub parou de conferir o seu código até dia 1º\. O Atlas confere aqui/)
+  expect(screen.queryByText('O QUE ACONTECEU')).toBeNull()
+  await user.click(within(faixa).getByRole('button', { name: 'Entendi' }))
+  expect(screen.queryByRole('status', { name: 'Aviso do GitHub' })).toBeNull()
+  const selo = screen.getByRole('button', { name: /GitHub sem minutos até dia 1º/ })
+  await user.click(selo)
+  const gaveta = screen.getByRole('dialog', { name: 'Detalhes do aviso do GitHub' })
+  expect(within(gaveta).getByText('O QUE ACONTECEU')).toBeInTheDocument()
+  await user.click(within(gaveta).getByRole('button', { name: 'Fechar os detalhes' }))
+  expect(screen.queryByRole('dialog', { name: 'Detalhes do aviso do GitHub' })).toBeNull()
+})
+
+test('trava que precisa de você continua com o cartão grande no topo', async () => {
+  const { criarTravasFixture } = await import('./ponte-travas')
+  const fx = criarPainelFixture({ agora })
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), trava: { id: 3, tipo: 'supabase-dormindo' as const, servico: 'Supabase' as const, liberaEm: null } }) }
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} travas={criarTravasFixture()} sondagemMs={0} /></TemaProvider>)
+  expect(await screen.findByRole('heading', { name: /O caderno do seu sistema dormiu/ })).toBeInTheDocument()
+  expect(screen.queryByRole('status', { name: /Aviso do/ })).toBeNull()
 })

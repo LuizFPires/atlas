@@ -2,7 +2,6 @@ import { textoHoras } from './Aprovar'
 import { mensagemPolitica } from './ponte-politica'
 import { motivoDoTravamento } from './motivo-travou'
 import { textoAvanco } from './avanco'
-import { EmAndamento, paradaDaObra } from './EmAndamento'
 import type { PedidoAnterior } from './ponte-posobra'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Botao, Icone } from '../ui'
@@ -15,7 +14,8 @@ import { Ocorrencia } from './Ocorrencia'
 import type { PonteOcorrencias } from './ponte-ocorrencia'
 import { vezesQueACotaAcabou, type PonteCota } from './ponte-cota'
 import type { ObraDoEstilo } from './Estilo'
-import { FichaTrava } from './FichaTrava'
+import { FaixaTrava, FichaTrava, GavetaTrava, SeloTrava, useTravaVista } from './FichaTrava'
+import { fichaDaTrava } from './travas'
 import type { PonteTravas } from './ponte-travas'
 import type { PonteNavegador } from './ponte-navegador'
 import type { PonteArquivos } from './ponte-arquivos'
@@ -153,6 +153,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
     return () => clearInterval(id)
   }, [lerNuvem, nuvem, sondagemMs])
   const [pedidosObra, setPedidosObra] = useState<PedidoAnterior[]>([])
+  const [travaAberta, setTravaAberta] = useState(false)
+  const [travaVista, marcarTravaVista] = useTravaVista(obra.pasta, estado?.trava)
   const [prazoPedido, setPrazoPedido] = useState<{ previsao: string; restante: string } | null>(null)
   useEffect(() => {
     if (!mudancas) return
@@ -305,6 +307,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   }
 
   const concluida = sit === 'concluida'
+  const travaAtiva = !concluida ? estado?.trava ?? null : null
+  const fichaAtiva = travaAtiva ? fichaDaTrava(travaAtiva) : null
   // Luiz, 08/12/2026 (FIO): etapas originais prontas e só faltando consertos (Pós-obra / Correção pela Ajuda), que precisam do
   // sistema no ar para testar. Sem publicar, uma esperava a outra para sempre. Só antes da 1ª publicação (depois há "Publicar agora").
   const faltaSoConserto = !concluida && !!estado?.etapas.length && estado.etapas.every((e) => e.pct >= 100 || /^(Pós-obra|Correção pela Ajuda)\b/i.test(e.nome)) && estado.etapas.some((e) => e.pct < 100)
@@ -355,7 +359,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           {onCanteiro
             ? <button type="button" className="at-pn__voltar" onClick={onCanteiro}><Icone nome="seta-esquerda" tamanho={12} />Canteiro de obras</button>
             : <span className="at-pn__rotulo">OBRA 1 DE 1</span>}
-          <h1><span className="at-pn__nome">{obra.nome}</span>{nuvemLigada && nv && <SeloNuvem />}</h1>
+          <h1><span className="at-pn__nome">{obra.nome}</span>{nuvemLigada && nv && <SeloNuvem />}{travaAtiva && travas && !fichaAtiva?.precisaDeVoce && travaVista && <SeloTrava trava={travaAtiva} onAbrir={() => setTravaAberta(true)} />}</h1>
         </div>
         {abas}
         {/* 18/12/2026: a situação já aparece por cima do canteiro; aqui fica só para leitor de tela. */}
@@ -369,6 +373,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           onGasto={onVerDesempenho}
           teste={estado?.temTeste ? { nome: concluida ? 'Ver como ficou' : 'Ver como está ficando', on: () => { void agir(() => painel.abrirTeste(obra.pasta)) } } : null}
           onPedirMudanca={onPedirMudanca}
+          pedidosAndando={pedidosObra.filter((x) => x.status === 'em-andamento').length}
           revisao={revisao && rev.estado ? { resumo: resumoRevisao(rev.estado), on: () => setRevAberta(true) } : null}
           onPublicarAgora={onPublicarAgora}
           onContas={onLigarContas && !concluida ? onLigarContas : undefined}
@@ -388,13 +393,16 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         </div>
       )}
 
-      <EmAndamento pedidos={pedidosObra} parada={paradaDaObra(estado)} />
 
       {erro && <p className="at-pn__erro" role="alert">{erro}</p>}
       {erro && onPedirAjuda && <button type="button" className="at-pn__destravar" onClick={() => onPedirAjuda()}>Pedir ao Atlas para destravar</button>}
       {!estado && !erro && <p role="status">O Atlas está olhando a obra…</p>}
 
-      {estado?.trava && travas && !concluida && <FichaTrava key={`${estado.trava.tipo}-${estado.trava.id}`} pasta={obra.pasta} trava={estado.trava} ponte={travas} navegador={navegador} onLigarContas={onLigarContas} />}
+      {/* Luiz (25/12/2026 17h42): o cartão grande só para a trava que precisa de você; a outra é uma faixa e depois um selo. */}
+      {travaAtiva && travas && (fichaAtiva?.precisaDeVoce
+        ? <FichaTrava key={`${travaAtiva.tipo}-${travaAtiva.id}`} pasta={obra.pasta} trava={travaAtiva} ponte={travas} navegador={navegador} onLigarContas={onLigarContas} />
+        : !travaVista && <FaixaTrava trava={travaAtiva} onEntendi={marcarTravaVista} onDetalhes={() => setTravaAberta(true)} />)}
+      {travaAberta && travaAtiva && travas && <GavetaTrava servico={travaAtiva.servico} onFechar={() => setTravaAberta(false)}><FichaTrava key={`g-${travaAtiva.tipo}-${travaAtiva.id}`} pasta={obra.pasta} trava={travaAtiva} ponte={travas} navegador={navegador} onLigarContas={onLigarContas} /></GavetaTrava>}
 
       {soConserto && onPublicar && (
         <div className="at-pn__pronta" role="status">
@@ -412,7 +420,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       {concluida && onPublicarAgora && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
-          <div className="at-pn__pronta-txt"><b>O {obra.nome} está pronto e no ar.</b><span>Quer mudar algo? Toque em Pedir mudança: o Atlas mostra como vai ficar antes de mexer.</span></div>
+          <div className="at-pn__pronta-txt"><b>O {obra.nome} está pronto e no ar.</b><span>Quer mudar algo? Toque em Pedidos: o Atlas mostra como vai ficar antes de mexer.</span></div>
         </div>
       )}
       {concluida && !onPublicarAgora && (

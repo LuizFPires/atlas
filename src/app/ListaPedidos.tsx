@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { textoDaObra } from './ponte-cota'
 import { recadoLicenca, type EstadoItemLista, type ItemLista, type ItemListaComPrevia, type PontePosObra } from './ponte-posobra'
-import { ParPrevia, ParReal } from './PreviaMudanca'
+import { ParPrevia, ParReal, telasQueMudam } from './PreviaMudanca'
 import './lista-pedidos.css'
 
 const ROTULO: Record<EstadoItemLista, string> = {
@@ -38,6 +38,8 @@ interface Props {
   /** Quadro: a tela lê a lista uma vez só e entrega a mesma a cada coluna (sem ler duas vezes). */
   dados?: readonly ItemLista[]
 }
+
+const semTela = (it: ItemListaComPrevia) => !!it.previa && !it.previa.real && telasQueMudam(it.previa.telas).length === 0
 
 export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, onImplementou, so, onMudou, onItens, dados }: Props) {
   const [itensProprios, setItens] = useState<ItemLista[]>([])
@@ -129,7 +131,8 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                     {it.estado === 'bloqueado' && <p className="at-lp__aviso">Este pedido o Atlas não faz (vai contra as regras de uso). Tire da lista.</p>}
                     {it.estado === 'erro' && <p className="at-lp__aviso">Não consegui desenhar como vai ficar. Peça um ajuste contando de outro jeito, ou tire da lista.</p>}
                     {aberto.previa?.real && <ParReal key={`r-${aberto.previa.versao}`} real={aberto.previa.real} acoes={it.estado === 'pronto' ? acoesDecisao(aberto) : undefined} />}
-                    {aberto.previa && !aberto.previa.real && aberto.previa.telas.map((t, j) => <ParPrevia key={`${t.id}-${aberto.previa!.versao}`} tela={t} abrirSozinha={j === 0 && it.estado === 'pronto'} acoes={it.estado === 'pronto' ? acoesDecisao(aberto) : undefined} />)}
+                    {aberto.previa && !aberto.previa.real && telasQueMudam(aberto.previa.telas).map((t, j) => <ParPrevia key={`${t.id}-${aberto.previa!.versao}`} tela={t} abrirSozinha={j === 0 && it.estado === 'pronto'} acoes={it.estado === 'pronto' ? acoesDecisao(aberto) : undefined} />)}
+                    {semTela(aberto) && <p className="at-lp__pediu">Este pedido não muda nenhuma tela: é só por dentro do sistema. Por isso não tem “como está × como vai ficar”.</p>}
                     {aberto.entendi && <p className="at-lp__pediu">{aberto.entendi} {(aberto.passos ?? []).join(' · ')}</p>}
                     {ajustando ? (
                       <div className="at-lp__ajuste">
@@ -141,7 +144,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                           <button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(false)}>Voltar</button>
                         </div>
                       </div>
-                    ) : it.estado === 'pronto' ? (
+                    ) : it.estado === 'pronto' && semTela(aberto) ? acoesDecisao(aberto) : it.estado === 'pronto' ? (
                       // Protótipo B (Luiz, 25/12/2026): aprovar só na tela cheia, depois de ver como está × como vai ficar.
                       <div className="at-lp__acoes"><span className="at-lp__pediu">Toque na tela para ver em tela cheia e aprovar.</span><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => { setAjustando(true); setFaltaAjuste(false) }}>Pedir ajuste</button></div>
                     ) : it.estado === 'aprovado' ? (

@@ -71,3 +71,21 @@ test('lista vazia não aparece', async () => {
   await act(async () => { await new Promise((r) => setTimeout(r, 50)) })
   expect(screen.queryByRole('list', { name: 'Seus pedidos' })).toBeNull()
 })
+
+// Luiz (25/12/2026 17h01, FIO): pedido sem mudança de design (só por dentro). As telas de antes e depois eram iguais e o Atlas
+// mostrava "Como está × Como vai ficar" igualzinhos. Sem tela mudando: diz isso e aprova ali mesmo, sem tela cheia.
+test('pedido que não muda nenhuma tela: sem antes e depois, diz que é por dentro e aprova ali mesmo', async () => {
+  const posobra = criarPosObraFixture()
+  await posobra.adicionarPedido!('obra', { tipo: 'mudar', texto: 'Conferir o webhook', prints: [] })
+  const ver = posobra.verPedido!
+  posobra.verPedido = async (p, id) => { const v = await ver(p, id); return v.previa ? { ...v, previa: { ...v.previa, telas: v.previa.telas.map((t) => ({ ...t, depois: `  ${t.antes ?? ''}\n` })) } } : v }
+  const user = userEvent.setup()
+  render(<ListaPedidos pasta="obra" posobra={posobra} intervaloMs={20} onImplementou={vi.fn()} />)
+  await user.click(await screen.findByRole('button', { name: /Conferir o webhook.*Pronto para você ver/ }))
+  const detalhe = await screen.findByRole('region', { name: 'Como vai ficar: Conferir o webhook' })
+  expect(within(detalhe).getByText(/não muda nenhuma tela/)).toBeInTheDocument()
+  expect(within(detalhe).queryByText('Como está')).toBeNull()
+  expect(screen.queryByRole('dialog', { name: /em tela cheia/ })).toBeNull()
+  await user.click(within(detalhe).getByRole('button', { name: 'Aprovar' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: /Conferir o webhook.*Aprovado/ })).toBeInTheDocument())
+})
