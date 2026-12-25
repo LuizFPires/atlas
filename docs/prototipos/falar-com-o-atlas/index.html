@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Falar com o Atlas · protótipo</title>
+<meta name="claude:search" content="Protótipo do botão do meio do app do Atlas no celular, chamado Falar com o Atlas: uma porta só, em que a pergunta é respondida na hora e a mudança vira pedido com Pode fazer. Quatro telas da obra FIO, tema escuro com verde-limão.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5/index.css">
+<style>
+  :root { --bg:#141619; --card:#1e2125; --card-b:#2c3036; --text:#edefea; --mute:#b4bbb2; --fraco:#8e968c; --lime:#c6f135; --on:#141619; --soft:#232b12; --ambar:#f2b84b;
+    --f:'Geist Variable',system-ui,sans-serif; --m:'Geist Mono Variable',ui-monospace,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#0e1012; color:var(--text); font-family:var(--f); }
+  .topo { max-width:1400px; margin:0 auto; padding:28px 32px 4px; }
+  .rot { font:600 11px var(--m); letter-spacing:.12em; color:var(--fraco); text-transform:uppercase; }
+  h1 { margin:6px 0; font-size:26px; }
+  .topo p { margin:0; color:var(--mute); font-size:15px; line-height:1.55; max-width:980px; }
+  .fones { max-width:1400px; margin:22px auto 48px; padding:0 32px; display:flex; gap:24px; flex-wrap:wrap; justify-content:center; }
+  .wrap { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .wrap > small { font:600 11px var(--m); letter-spacing:.1em; color:var(--fraco); text-transform:uppercase; text-align:center; max-width:310px; line-height:1.5; }
+  .fone { width:310px; height:660px; border-radius:40px; border:10px solid #050607; background:var(--bg); position:relative; overflow:hidden; display:flex; flex-direction:column; }
+  .sb { height:32px; display:flex; justify-content:space-between; align-items:center; padding:0 24px; font:600 13px var(--f); flex:none; }
+  .cab { display:flex; align-items:center; gap:10px; padding:4px 14px 10px; flex:none; }
+  .cab .v { width:30px; height:30px; border-radius:50%; background:var(--card); display:grid; place-items:center; color:var(--mute); }
+  .cab b { font-size:17px; display:block; } .cab small { color:var(--fraco); font-size:12px; }
+  .corpo { flex:1; overflow:hidden; padding:2px 12px; display:flex; flex-direction:column; gap:10px; }
+  .card { background:var(--card); border:1px solid var(--card-b); border-radius:16px; padding:13px; }
+  .card p { margin:0; color:var(--mute); font-size:13px; line-height:1.5; }
+  .tab { flex:none; height:70px; border-top:1px solid var(--card-b); background:#101214; display:flex; align-items:flex-start; justify-content:space-around; padding-top:9px; position:relative; z-index:1; }
+  .tab span { display:flex; flex-direction:column; align-items:center; gap:4px; font:600 10px var(--f); color:var(--fraco); width:58px; }
+  .tab span.on { color:var(--lime); }
+  .tab .fab { width:56px; height:56px; border-radius:50%; background:var(--lime); color:var(--on); margin-top:-26px; justify-content:center; box-shadow:0 0 0 6px #101214; font-size:20px; }
+  .tab .fab-r { position:absolute; bottom:6px; font:600 9.5px var(--f); color:var(--lime); }
+  .vela { position:absolute; inset:0; background:#000a; z-index:2; }
+  .folha { position:absolute; left:0; right:0; bottom:0; z-index:3; background:#1a1d20; border-top-left-radius:22px; border-top-right-radius:22px; border-top:1px solid var(--card-b); padding:10px 14px 18px; display:flex; flex-direction:column; gap:10px; max-height:88%; }
+  .folha::before { content:''; display:block; width:40px; height:5px; border-radius:9px; background:#3a3f45; margin:0 auto 4px; }
+  .lime { color:var(--lime); }
+  .tit { font-size:19px; font-weight:700; }
+  .campo { display:flex; gap:8px; }
+  .campo div { flex:1; min-height:84px; border-radius:14px; border:1px solid var(--card-b); background:#121417; padding:12px; font-size:14.5px; line-height:1.45; }
+  .campo div.vazio { color:transparent; }
+  .mic { width:44px; height:44px; border-radius:50%; background:var(--soft); color:var(--lime); display:grid; place-items:center; flex:none; }
+  .prim { height:46px; border-radius:13px; border:0; background:var(--lime); color:var(--on); font:700 14.5px var(--f); width:100%; }
+  .sec { height:42px; border-radius:13px; border:1px solid var(--card-b); background:transparent; color:var(--text); font:600 13.5px var(--f); width:100%; }
+  .nota { font-size:12.5px; color:var(--fraco); line-height:1.5; }
+  .bolha { border-radius:14px; padding:11px 12px; font-size:13.5px; line-height:1.5; }
+  .bolha.eu { background:#26301a; align-self:flex-end; max-width:88%; }
+  .bolha.atlas { background:var(--card); border:1px solid var(--card-b); }
+  .segredo { display:flex; align-items:center; gap:8px; border:1px dashed #4a5040; border-radius:12px; padding:10px; margin-top:8px; font:500 12px var(--m); color:var(--mute); }
+  .segredo b { margin-left:auto; color:var(--on); background:var(--lime); border-radius:9px; padding:7px 10px; font:700 12px var(--f); }
+  .selo { display:inline-block; padding:3px 9px; border-radius:999px; font:600 11px var(--f); }
+  .selo.p { color:var(--lime); background:var(--soft); } .selo.m { color:var(--ambar); background:#3d3010; }
+  ol { margin:6px 0 0; padding-left:18px; font-size:13px; line-height:1.5; color:var(--text); }
+  .item { padding:10px 0; border-top:1px solid var(--card-b); display:flex; gap:10px; align-items:flex-start; }
+  .item:first-of-type { border-top:0; padding-top:2px; }
+  .item b { font-size:13.5px; display:block; } .item small { color:var(--fraco); font-size:12px; line-height:1.4; display:block; }
+  .item .dir { margin-left:auto; font-size:12px; color:var(--lime); white-space:nowrap; }
+  .seg { display:flex; gap:4px; padding:3px; border:1px solid var(--card-b); border-radius:12px; margin:0 12px 8px; flex:none; }
+  .seg span { flex:1; text-align:center; padding:7px 0; border-radius:9px; font:600 11.5px var(--f); color:var(--mute); }
+  .seg span.on { background:var(--lime); color:var(--on); }
+  .resumo { max-width:1400px; margin:-24px auto 48px; padding:0 32px; }
+  .resumo div { border:1px dashed var(--card-b); border-radius:14px; padding:14px 16px; color:var(--mute); font-size:14px; line-height:1.6; }
+  .resumo b { color:var(--text); }
+</style>
+</head>
+<body>
+<header class="topo">
+  <span class="rot">Atlas · protótipo · celular</span>
+  <h1>Falar com o Atlas: uma porta só</h1>
+  <p>O botão do meio deixa de ser "Pedir mudança" e vira <b>Falar com o Atlas</b>. A pessoa diz o que precisa e o Atlas decide: <b>pergunta é respondida na hora</b>, na própria folha, e nada entra na obra; <b>mudança no sistema</b> vira pedido, com "O Atlas entendeu assim" e "Pode fazer". A aba "Mudanças" passa a se chamar <b>Pedidos</b>. Dados do FIO de hoje.</p>
+</header>
+
+<div class="fones">
+  <div class="wrap"><small>1 · Toque no botão do meio</small><div class="fone">
+    <div class="sb"><span>16:35</span><span>50%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>FIO</b><small>● Em andamento no notebook</small></div></div>
+    <div class="corpo"><div class="card"><p>Obra · 96,25%</p></div></div>
+    <div class="vela"></div>
+    <div class="folha">
+      <span class="rot lime">Falar com o Atlas</span>
+      <span class="tit">O que você precisa?</span>
+      <div class="campo"><div class="vazio">.</div><span class="mic">●</span></div>
+      <span class="nota">Pode perguntar ou pedir uma mudança, falando ou escrevendo. Pergunta o Atlas responde aqui mesmo. Mudança ele mostra como entendeu antes de mexer na obra.</span>
+      <button class="prim">Mandar</button>
+    </div>
+  </div></div>
+
+  <div class="wrap"><small>2 · Era uma pergunta: resposta na hora, nada entra na obra</small><div class="fone">
+    <div class="sb"><span>16:36</span><span>50%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>FIO</b><small>● Em andamento no notebook</small></div></div>
+    <div class="corpo"><div class="card"><p>Obra · 96,25%</p></div></div>
+    <div class="vela"></div>
+    <div class="folha">
+      <span class="rot lime">Falar com o Atlas</span>
+      <div class="bolha eu">Me passe a URL do webhook do FIO, já com o token, para eu colar na Z-API Omni.</div>
+      <div class="bolha atlas"><span class="selo p">Pergunta · respondida aqui</span><br>
+        É este o endereço do campo <b>"Ao receber"</b> da Z-API Omni. Ele leva a chave secreta junto, por isso não aparece na tela: toque em Copiar e cole lá.
+        <div class="segredo">https://…supabase.co/functions/v1/zapi-webhook?k=•••••• <b>Copiar</b></div>
+      </div>
+      <span class="nota">Nada mudou na obra. Era uma mudança? Toque em "Na verdade quero mudar o sistema".</span>
+      <button class="sec">Na verdade quero mudar o sistema</button>
+    </div>
+  </div></div>
+
+  <div class="wrap"><small>3 · Era uma mudança: mostra como entendeu e espera o seu OK</small><div class="fone">
+    <div class="sb"><span>16:37</span><span>50%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>FIO</b><small>● Em andamento no notebook</small></div></div>
+    <div class="corpo"><div class="card"><p>Obra · 96,25%</p></div></div>
+    <div class="vela"></div>
+    <div class="folha">
+      <span class="rot lime">Falar com o Atlas</span>
+      <div class="bolha eu">Quero que o boletim saia também em PDF no grupo.</div>
+      <div class="bolha atlas"><span class="selo m">Mudança no sistema</span><br><b>O Atlas entendeu assim:</b> todo boletim vai para o grupo também como PDF, além do texto.
+        <ol><li>Gerar o PDF do boletim</li><li>Mandar junto pela Z-API</li><li>Testar com o grupo de verdade</li></ol>
+        <span class="nota">Leva uns 30 minutos. O sistema no ar só muda quando você publicar.</span></div>
+      <button class="prim">Pode fazer</button>
+      <button class="sec">Não era isso</button>
+    </div>
+  </div></div>
+
+  <div class="wrap"><small>4 · Aba Pedidos: só mudanças (perguntas não entram)</small><div class="fone">
+    <div class="sb"><span>16:40</span><span>50%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>Pedidos</b><small>FIO</small></div></div>
+    <div class="seg"><span>Para ver · 0</span><span class="on">Andando · 2</span><span>No ar · 3</span></div>
+    <div class="corpo">
+      <div class="card">
+        <div class="item"><div><b>Boletim também em PDF</b><small>1ª da fila: começa quando a anterior terminar</small></div><span class="dir">Cancelar</span></div>
+        <div class="item"><div><b>Ligar a Z-API à entrada</b><small>Feita · falta o teste com dados reais</small></div></div>
+      </div>
+      <p class="nota" style="padding:0 4px">Suas perguntas ficam na conversa do Atlas, não aqui.</p>
+    </div>
+    <div class="tab" style="height:78px">
+      <span>⌂<br>Obra</span><span class="on">≡<br>Pedidos</span><span class="fab">●</span><span>▯<br>Usar</span><span>⚙<br>Ajustes</span>
+      <span class="fab-r">Falar com o Atlas</span>
+    </div>
+  </div></div>
+</div>
+<section class="resumo"><div>
+  <b>O que muda:</b> o botão do meio vira <b>Falar com o Atlas</b> (o mesmo microfone, com o nome embaixo); a folha pergunta <b>"O que você precisa?"</b>; o Atlas separa <b>pergunta</b> (responde na hora com o Claude da sua conta, olhando a obra; nada entra na obra) de <b>mudança</b> (o caminho de hoje: "O Atlas entendeu assim" e "Pode fazer"); a aba "Mudanças" vira <b>Pedidos</b>. Se a resposta tiver um segredo, como uma chave, ele nunca aparece na tela: vem só o botão <b>Copiar</b>. <b>Se o Atlas errar</b> o tipo, um toque corrige: "Na verdade quero mudar o sistema" ou "Não era isso".
+</div></section>
+</body>
+</html>
