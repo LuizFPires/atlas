@@ -344,21 +344,21 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         ) : (
           <div key={m.id} className="at-ajuda-p__balao at-ajuda-p__balao--atlas">
             <span>{m.texto}</span>
-            {m.resposta?.passos && !(m === ultimaAcao && (oferta || proposta)) && (
+            {m.resposta?.passos && !(m === ultimaAcao && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
               <ol className="at-ajuda-p__passos">
                 {m.resposta.passos.map((p, i) => <li key={i}><b>{i + 1}.</b> {p}</li>)}
               </ol>
             )}
-            {m.resposta?.traducoes && !(m === ultimaAcao && (oferta || proposta)) && (
+            {m.resposta?.traducoes && !(m === ultimaAcao && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
               <ul className="at-ajuda-p__trad" aria-label="O que quer dizer">
                 {m.resposta.traducoes.map((t) => <li key={t.en}><b>{t.en}</b> quer dizer “{t.pt}”</li>)}
               </ul>
             )}
-            {m.resposta?.depois && <span className="at-ajuda-p__depois">{m.resposta.depois}</span>}
+            {m.resposta?.depois && !(corrigindo === 'feito' && m.resposta.corrigir) && <span className="at-ajuda-p__depois">{m.resposta.depois}</span>}
             {/* Luiz (22/12/2026 06h54): no máximo UMA ação por resposta. Com página, primeiro "Abrir a página certa"; depois de
                 abrir, o mesmo lugar vira "Fiz, deu certo". Quando o Atlas mesmo corrige ou propõe, a ação é só a dele (lá embaixo).
                 Para dizer que não deu, a pessoa escreve (o Claude entende e vai por outro caminho). */}
-            {m.resposta?.passos && !(m === ultimaAcao && (oferta || proposta)) && (
+            {m.resposta?.passos && !(m === ultimaAcao && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
               <div className="at-ajuda-p__acoes">
                 {m.resposta.pagina && !abertas.has(m.id)
                   ? <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => { setAbertas((a) => new Set(a).add(m.id)); void abrirPagina(m.resposta?.pagina, m.resposta) }}>Abrir a página certa</button>
@@ -375,6 +375,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
             <div className="at-ajuda-p__acoes">
               <button type="button" className="at-ajuda-p__primario" disabled={corrigindo === 'indo'} onClick={() => void comecarCorrecao()}>{corrigindo === 'indo' ? 'Começando…' : 'Pode corrigir'}</button>
             </div>
+            {/* Luiz (25/12/2026 19h19): "Começando…" sozinho parecia travado. Abrir a correção na obra leva até um minuto. */}
+            {corrigindo === 'indo' && <span role="status" className="at-ajuda-p__depois">Abrindo a correção na obra. Leva até um minuto: pode deixar esta janela aberta.</span>}
           </div>
         )}
         {proposta && propor && (

@@ -1,4 +1,6 @@
 {
+  "Abrindo a correção na obra. Leva até um minuto: pode deixar esta janela aberta.": "Opening the fix in the project. It takes up to a minute: you can leave this window open.",
+  "Fiz, mas deu erro": "I did it, but got an error",
 "O GitHub parou de conferir o seu código até {0}. O Atlas confere aqui no seu computador e a obra continua.": "GitHub stopped checking your code until {0}. Atlas checks it here on your computer and the project keeps going.",
 "GitHub sem minutos até {0} · o Atlas confere aqui": "GitHub out of minutes until {0} · Atlas checks here",
 "A Vercel já publicou o máximo por agora e prevê liberar {0}. A obra segue construindo.": "Vercel has published the maximum for now and expects to free up {0}. The project keeps building.",
