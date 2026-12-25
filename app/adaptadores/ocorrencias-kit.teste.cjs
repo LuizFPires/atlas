@@ -90,8 +90,27 @@ test('nome de serviço estranho (texto escrito pela linha) vai limpo para o avis
 // MELHORIAS-AJUDA-ATLAS.md (25/12/2026, FIO): o Client-Token da Z-API é opcional e a obra ficou bloqueada esperando ele.
 test('--opcional: a ocorrência fica marcada opcional e nunca bloqueia tarefa (mesmo com --bloqueia)', () => {
   const obra = obraCom([])
-  rodarOc(obra, 'abrir', '--servico', 'Z-API', '--motivo', 'Client-Token não informado (opcional)', '--acao', 'guardar ZAPI_CLIENT_TOKEN', '--pessoa', 'Se a sua conta da Z-API tiver o Token de segurança, mande. Se não tiver, toque em Pular.', '--opcional', 'sim', '--bloqueia', 'M11:Testar')
+  rodarOc(obra, 'abrir', '--servico', 'Z-API', '--motivo', 'Client-Token não informado (opcional)', '--acao', 'guardar ZAPI_CLIENT_TOKEN', '--pessoa', 'Se a sua conta da Z-API tiver o Token de segurança, mande. Se não tiver, toque em Pular.', '--opcional', 'sim', '--bloqueia', 'M11:Testar', '--destino', 'site:zapi')
   const o = lerOc(obra, 50)
   assert.equal(o.opcional, true)
   assert.deepEqual(o.bloqueia, [])
+})
+
+// Luiz (25/12/2026 11h18): regra fixa — todo passo de "precisa de você" tem um destino (o sistema da obra, um site da lista,
+// o "Enviar arquivo" ou uma tela do Atlas). O kit recusa o --pessoa sem --destino; a tela usa o destino para o botão certo.
+test('--pessoa sem --destino é recusado; destino fora da lista também', () => {
+  const obra = obraCom([])
+  const abrir = (...extra) => () => rodarOc(obra, 'abrir', '--servico', 'FIO', '--motivo', 'falta a construtora', '--acao', 'ligar o número', '--pessoa', 'Entre no FIO e crie a conta da sua construtora.', ...extra)
+  assert.throws(abrir(), /--destino/)
+  assert.throws(abrir('--destino', 'site:qualquer'), /--destino/)
+  rodarOc(obra, 'abrir', '--servico', 'FIO', '--motivo', 'falta a construtora', '--acao', 'ligar o número', '--pessoa', 'Entre no FIO e crie a conta da sua construtora.', '--destino', 'sistema')
+  assert.equal(lerOc(obra, 50).destino, 'sistema')
+})
+
+test('os sites do --destino são os mesmos da lista fixa da tela (links-do-passo.ts)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'app', 'links-do-passo.ts'), 'utf8')
+  const ids = [...src.matchAll(/\{ id: '([a-z-]+)'/g)].map((m) => m[1]).sort()
+  const hook = fs.readFileSync(HOOK, 'utf8')
+  const lista = /const SITES_DESTINO = \[([^\]]*)\]/.exec(hook)[1].match(/'([a-z-]+)'/g).map((x) => x.slice(1, -1)).sort()
+  assert.deepEqual(lista, ids)
 })

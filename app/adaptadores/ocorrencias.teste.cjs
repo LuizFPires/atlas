@@ -48,7 +48,7 @@ test('ler: livro real do kit vira a tela, e sem livro/sem aberta devolve null', 
 test('ler: o passo a passo do cliente vem do --pessoa, um passo por frase; motivo e ação técnicos ficam só no detalhe', async () => {
   const { raiz, o } = montar()
   hook(raiz, 'abrir', '--servico', 'Sites de preços', '--motivo', 'acesso à Caixa e ao SETOP-MG negado; busca automática sem prova com dados reais', '--acao', 'conferir endereços e formato, definir SETOP_MG_URL, testar a busca',
-    '--pessoa', '1. Abra o site da Caixa e baixe a tabela SINAPI de Minas Gerais. 2. Mande o arquivo para o Atlas pelo botão Chamar o Claude. Deu certo quando o Atlas responder que recebeu.')
+    '--pessoa', '1. Abra o site da Caixa e baixe a tabela SINAPI de Minas Gerais. 2. Mande o arquivo para o Atlas pelo botão Chamar o Claude. Deu certo quando o Atlas responder que recebeu.', '--destino', 'arquivo')
   const t = await o.ler('obra')
   assert.deepEqual(t.passos.map((p) => p.titulo), ['Abra o site da Caixa e baixe a tabela SINAPI de Minas Gerais.', 'Mande o arquivo para o Atlas pelo botão Chamar o Claude.', 'Deu certo quando o Atlas responder que recebeu.'])
   assert.equal(t.semPasso, undefined)
@@ -58,7 +58,7 @@ test('ler: o passo a passo do cliente vem do --pessoa, um passo por frase; motiv
 
 test('ler: texto comprido corta na palavra inteira, com reticências (nunca "preencher os se")', async () => {
   const { raiz, o } = montar()
-  hook(raiz, 'abrir', '--servico', 'Site', '--motivo', 'm', '--acao', 'a', '--pessoa', 'Entre no site e ' + 'confira cada linha da tabela com calma '.repeat(12))
+  hook(raiz, 'abrir', '--servico', 'Site', '--motivo', 'm', '--acao', 'a', '--pessoa', 'Entre no site e ' + 'confira cada linha da tabela com calma '.repeat(12), '--destino', 'sistema')
   const p = (await o.ler('obra')).passos[0].titulo
   assert.ok(p.length <= 221)
   assert.match(p, /(calma|tabela|linha|cada|confira|com|da)…$/)

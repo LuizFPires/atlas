@@ -1,5 +1,5 @@
 import { textoDaObra } from './ponte-cota'
-import { linksDoPasso } from './links-do-passo'
+import { linkDoSite, linksDoPasso } from './links-do-passo'
 import { useEffect, useRef, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { Botao, Icone, Trabalhando } from '../ui'
@@ -244,6 +244,11 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
         <ol className="at-oc__passos" aria-label="Passo a passo">
           {o.passos.map((p, i, todos) => {
             const contexto = todos.map((x) => `${x.titulo} ${x.desc ?? ''}`).join(' ')
+            // Regra fixa (25/12/2026): o destino do kit garante o botão certo, mesmo que o texto não diga o nome.
+            const sistemaAqui = !!sistema && (entraNoSistema(`${p.titulo} ${p.desc ?? ''}`, sistema.nome) || (o.destino === 'sistema' && i === 0 && !todos.some((x) => entraNoSistema(`${x.titulo} ${x.desc ?? ''}`, sistema.nome))))
+            const links = linksDoPasso(`${p.titulo} ${p.desc ?? ''}`, contexto)
+            const doDestino = o.destino?.startsWith('site:') && i === 0 ? linkDoSite(o.destino.slice(5)) : null
+            if (doDestino && !todos.some((x) => linksDoPasso(`${x.titulo} ${x.desc ?? ''}`, contexto).some((l) => l.href === doDestino.href))) links.unshift(doDestino)
             const ok = i < feito
             const atual = i === feito
             return (
@@ -258,8 +263,8 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
                     )}
                   </span>
                 </button>
-                {sistema && entraNoSistema(`${p.titulo} ${p.desc ?? ''}`, sistema.nome) && <button type="button" className="at-oc__site" onClick={sistema.abrir}>Abrir o {textoDaObra(sistema.nome, 40)} <span aria-hidden="true">↗</span></button>}
-                {linksDoPasso(`${p.titulo} ${p.desc ?? ''}`, contexto).map((l) => (
+                {sistema && sistemaAqui && <button type="button" className="at-oc__site" onClick={sistema.abrir}>Abrir o {textoDaObra(sistema.nome, 40)} <span aria-hidden="true">↗</span></button>}
+                {links.map((l) => (
                   <a key={l.href} className="at-oc__site" href={l.href} target="_blank" rel="noopener noreferrer">{l.rotulo} ↗</a>
                 ))}
                 {/* MELHORIAS-AJUDA-ATLAS.md (25/12/2026): saída para quem não acha o que o passo pede (painel diferente, menu que não existe). */}

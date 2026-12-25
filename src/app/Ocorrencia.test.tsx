@@ -148,6 +148,18 @@ test('passo que manda entrar no próprio sistema ganha o botão "Abrir o <sistem
   expect(screen.getAllByRole('button', { name: 'Abrir o FIO' })).toHaveLength(1)
 })
 
+// Regra fixa (Luiz, 25/12/2026 11h18): o destino do kit decide o botão, mesmo quando o texto do passo não diz o nome.
+test('destino "sistema": o botão "Abrir o <sistema>" aparece no 1º passo mesmo sem o nome no texto', async () => {
+  const o = ocorrenciaDoKit({ id: 5, status: 'aberta', servico: 'Cadastro', motivo: 'x', acao: 'x', destino: 'sistema', passos: [{ titulo: 'Crie a conta da sua construtora com o seu e-mail.' }, { titulo: 'Toque em "Já fiz: continuar".' }] })!
+  render(<TemaProvider><Ocorrencia pasta="fio" ocorrencias={abrir(o)} onResolvida={vi.fn()} onAdiada={vi.fn()} sistema={{ nome: 'FIO', abrir: vi.fn() }} /></TemaProvider>)
+  expect(await screen.findByRole('button', { name: 'Abrir o FIO' })).toBeInTheDocument()
+})
+test('destino "site:zapi": o link do site aparece no 1º passo mesmo sem o nome no texto', async () => {
+  const o = ocorrenciaDoKit({ id: 6, status: 'aberta', servico: 'WhatsApp', motivo: 'x', acao: 'x', destino: 'site:zapi', passos: [{ titulo: 'Entre na sua conta e copie o ID da instância.' }] })!
+  render(<TemaProvider><Ocorrencia pasta="fio" ocorrencias={abrir(o)} onResolvida={vi.fn()} onAdiada={vi.fn()} /></TemaProvider>)
+  expect(await screen.findByRole('link', { name: /Abrir a Z-API/ })).toHaveAttribute('href', 'https://app.z-api.io')
+})
+
 test('conteúdo de serviço externo é DADO: nada de HTML, link ou comando executado', async () => {
   const o = ocorrenciaDoKit({
     id: 9, status: 'aberta', servico: '<script>alert(1)</script>Stripe',
