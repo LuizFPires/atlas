@@ -7,7 +7,7 @@ import type { MomentoCelular, NotebookCelular } from '../app/celular-remoto'
 import { criarChaveDoNotebook } from '../app/cifra-celular'
 
 /** Luiz (25/12/2026, opção A): dentro da obra, cada parte tem a sua aba na barra de baixo. */
-const irAba = async (nome: 'Obra' | 'Mudanças' | 'Usar' | 'Ajustes') => userEvent.click(within(await screen.findByRole('tablist', { name: 'Partes da obra' })).getByRole('tab', { name: new RegExp(`^${nome}`) }))
+const irAba = async (nome: 'Obra' | 'Pedidos' | 'Usar' | 'Ajustes') => userEvent.click(within(await screen.findByRole('tablist', { name: 'Partes da obra' })).getByRole('tab', { name: new RegExp(`^${nome}`) }))
 
 const relato = 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado.'
 
@@ -124,8 +124,8 @@ test('do celular: ideia, visual, telas surgindo, ajuste, nome e deixar o Atlas c
   // Deixar o Atlas construir.
   await userEvent.click(await screen.findByRole('button', { name: /Deixar o Atlas construir/ }, { timeout: 3000 }))
   expect(api.pedidos[4]).toMatchObject({ tipo: 'construir', dados: { modo: 'auto' } })
-  // Luiz, 11/12/2026 17h59 (protótipo aprovado): o botão grande da obra é "Pedir mudança"; o Pausar mora no ⋯.
-  expect(await screen.findByRole('button', { name: 'Pedir mudança' })).toBeInTheDocument()
+  // Luiz (25/12/2026 16h39): o botão grande da obra é "Falar com o Atlas"; o Pausar mora em Ajustes.
+  expect(await screen.findByRole('button', { name: 'Falar com o Atlas' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Pausar' })).toBeNull()
 })
 
@@ -207,18 +207,17 @@ test('pausa que o notebook não conseguiu fazer: o celular mostra o motivo e o q
 })
 
 // Luiz, 11/12/2026 17h59 (protótipo aprovado): pedir mudança com a obra andando, sem parar a obra.
-test('pedir mudança pelo rodapé com a obra construindo: o pedido vai para a lista e a obra segue', async () => {
+// Luiz (25/12/2026 16h39, protótipo aprovado): o botão do meio é "Falar com o Atlas"; a obra segue sem parar.
+test('falar com o Atlas com a obra construindo: a mensagem vai para a conversa e a obra segue', async () => {
   const api = criarApiCelularFixture()
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Pedir mudança' }))
-  const folha = screen.getByRole('dialog', { name: 'Pedir mudança' })
-  expect(folha).toHaveTextContent('O que você quer mudar?')
-  expect(within(folha).getByRole('button', { name: 'Mandar para a obra' })).toBeDisabled()
-  await userEvent.type(within(folha).getByLabelText('O que você quer mudar?'), 'Quero o relatório também em PDF')
-  await userEvent.click(within(folha).getByRole('button', { name: 'Mandar para a obra' }))
-  expect(api.pedidos[0]).toMatchObject({ tipo: 'mudanca', obra_id: 'o1', dados: { etapa: 'entender', texto: 'Quero o relatório também em PDF' } })
-  expect(await screen.findByText(/Pedido na lista da obra\. A obra segue sem parar/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Falar com o Atlas' }))
+  const folha = screen.getByRole('dialog', { name: 'Falar com o Atlas' })
+  expect(folha).toHaveTextContent('O que você precisa?')
+  await userEvent.type(within(folha).getByLabelText('Sua mensagem para o Atlas'), 'Quero o relatório também em PDF')
+  await userEvent.click(within(folha).getByRole('button', { name: 'Enviar' }))
+  expect(api.pedidos[0]).toMatchObject({ tipo: 'ajuda', obra_id: 'o1', dados: { mensagem: 'Quero o relatório também em PDF' } })
   expect(api.pedidos.some((p) => p.tipo === 'pausar')).toBe(false)
 })
 
@@ -303,7 +302,7 @@ test('obra em andamento sem ninguém trabalhando neste instante: não aparece co
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
   expect(screen.getByText('Em andamento no notebook')).toBeInTheDocument()
   expect(screen.queryByText('Parada')).toBeNull()
-  expect(screen.getByRole('button', { name: 'Pedir mudança' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Falar com o Atlas' })).toBeInTheDocument()
 })
 
 // Testar a ideia no celular (protótipo aprovado pelo Luiz em 28/11/2026).
@@ -611,7 +610,7 @@ describe('tudo pelo celular', () => {
     await irAba('Usar')
     await userEvent.click(await screen.findByRole('button', { name: 'Publicar a versão nova' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'colocar', nome: 'orcamentos' } })
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     const mud = screen.getByRole('region', { name: 'Mudanças' })
     expect(within(mud).getByText('Você quer bloquear a agenda nos feriados.')).toBeInTheDocument()
     await userEvent.click(within(mud).getByRole('button', { name: 'Pode fazer' }))
@@ -642,7 +641,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     await userEvent.click(within(screen.getByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Pedir mudança/ }))
     const pedir = screen.getByRole('dialog', { name: 'Pedir mudança' })
     await userEvent.type(within(pedir).getByLabelText('O que você quer mudar'), 'Telas em cinza e castanho')
@@ -659,7 +658,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     const g = await screen.findByRole('group', { name: 'Pedido guardado' })
     expect(g).toHaveTextContent('Bloquear a agenda nos feriados')
     await userEvent.click(within(g).getByRole('button', { name: 'Continuar de onde parou' }))
@@ -679,7 +678,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
     const l = within(mud).getByRole('list', { name: 'Seus pedidos' })
     expect(within(l).getByText('Pronto para você ver')).toBeInTheDocument()
@@ -704,7 +703,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
     expect(within(mud).getByText(/Desenho 2 · Fotos do serviço/)).toBeInTheDocument()
     expect(within(mud).queryByRole('button', { name: 'Pode fazer' })).not.toBeInTheDocument()
@@ -737,7 +736,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
     expect(within(mud).getByText('2 mudanças prontas para conferir')).toBeInTheDocument()
     expect(within(mud).getByRole('button', { name: 'Publicar as 2 prontas' })).toBeInTheDocument()
@@ -773,7 +772,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
     expect(within(mud).getByText(/75% · termina por volta das 21h20/)).toBeInTheDocument()
     await userEvent.click(within(mud).getByRole('button', { name: /Sem print/ }))
@@ -801,7 +800,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
     await userEvent.click(within(mud).getByRole('button', { name: /Sem conferir/ }))
     expect(within(screen.getByRole('dialog', { name: 'Sem conferir' })).getByText(/não conseguiu abrir o sistema para conferir/)).toBeInTheDocument()
@@ -819,7 +818,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
     expect(within(mud).getByText(/parou antes de terminar/)).toBeInTheDocument()
     expect(within(mud).queryByText(/termina por volta/)).not.toBeInTheDocument()
@@ -834,7 +833,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     expect(within(await screen.findByRole('region', { name: 'Mudanças' })).getByText(/1ª da fila: começa sozinha por volta das 21h20/)).toBeInTheDocument()
   })
 
@@ -869,7 +868,7 @@ describe('tudo pelo celular', () => {
     render(<AppCelular api={api} intervalo={20} />)
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
-    await irAba('Mudanças')
+    await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
     expect(screen.queryByText(new RegExp(longo))).not.toBeInTheDocument()
     await userEvent.click(within(mud).getByRole('button', { name: /Já no ar · 1/ }))

@@ -86,7 +86,9 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false, se
 }
 
 /** A conversa com a Ajuda do Atlas pelo celular. A resposta vem do notebook (ele conversa com o Claude do cliente). */
-export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFoto }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onFechar: () => void
+export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFoto, falar = false }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onFechar: () => void
+  /** Luiz (25/12/2026 16h39): "Falar com o Atlas", o botão do meio da obra. A mesma conversa, com o nome e a pergunta da porta. */
+  falar?: boolean
   /** Aba Claude (09/12/2026): o topo com a obra que ele olha e o que ele vê; sem isso, o topo da parada. */
   cabecalho?: ReactNode; extra?: ReactNode
   /** Luiz (09/12/2026, 19h00): a câmera fica dentro do campo, como no WhatsApp. */
@@ -112,13 +114,14 @@ export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFot
     try { await pedir('ajuda', { acao }); setEsperando(respostas) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora.') }
   }
   return (
-    <div className="cel-folha" role="dialog" aria-label="Claude">
+    <div className="cel-folha" role="dialog" aria-label={falar ? 'Falar com o Atlas' : 'Claude'}>
       <div className="cel-folha__fundo" onClick={onFechar} />
       <div className="cel-folha__in">
         <Alca onFechar={onFechar} />
-        <div className="cel-folha__topo">{cabecalho ?? <span className="cel-rotulo">Claude · {m.selo}</span>}<button type="button" className="cel-voltar" aria-label="Fechar o Claude" onClick={onFechar}>✕</button></div>
+        <div className="cel-folha__topo">{cabecalho ?? (falar ? <span className="cel-rotulo" style={{ color: 'var(--lime)' }}>Falar com o Atlas</span> : <span className="cel-rotulo">Claude · {m.selo}</span>)}<button type="button" className="cel-voltar" aria-label={falar ? 'Fechar' : 'Fechar o Claude'} onClick={onFechar}>✕</button></div>
         <div className="cel-folha__chat" aria-live="polite">
-          {cabecalho ? <div className="cel-folha__msg">Estou olhando a obra inteira. Me diga o que precisa: eu acho a causa, explico e mando a correção para a obra.</div> : <div className="cel-folha__msg"><small>O que aconteceu</small>{m.titulo} {m.texto}</div>}
+          {falar ? <div className="cel-folha__msg"><b className="cel-forte" style={{ fontSize: 18 }}>O que você precisa?</b><br />Pode perguntar ou pedir uma mudança, falando ou escrevendo. Pergunta o Atlas responde aqui mesmo. Mudança ele mostra como entendeu antes de mexer na obra.</div>
+            : cabecalho ? <div className="cel-folha__msg">Estou olhando a obra inteira. Me diga o que precisa: eu acho a causa, explico e mando a correção para a obra.</div> : <div className="cel-folha__msg"><small>O que aconteceu</small>{m.titulo} {m.texto}</div>}
           {m.ajuda.map((t, i) => (
             <div key={i} className={`cel-folha__msg${t.de === 'cliente' ? ' cel-folha__msg--eu' : ''}`}>
               {t.texto}
@@ -137,7 +140,7 @@ export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFot
         {/* Luiz (09/12/2026, 19h00): sem menus rápidos; campo como no WhatsApp (câmera dentro, microfone que vira enviar). */}
         <form className="cel-folha__in-campo cel-zap" onSubmit={(e) => { e.preventDefault(); void enviar(campo) }}>
           <span className="cel-zap__campo">
-            <input value={campo} onChange={(e) => setCampo(e.target.value)} placeholder="Fale ou escreva para o Claude…" aria-label="Sua mensagem para o Claude" />
+            <input value={campo} onChange={(e) => setCampo(e.target.value)} placeholder={falar ? undefined : 'Fale ou escreva para o Claude…'} aria-label={falar ? 'Sua mensagem para o Atlas' : 'Sua mensagem para o Claude'} />
             {onFoto && <label className="cel-zap__camera" title="Mandar uma foto"><Icone nome="camera" /><input type="file" accept="image/*" capture="environment" aria-label="Foto para o Claude" onChange={(e) => onFoto(e.target.files?.[0])} /></label>}
           </span>
           {campo.trim() || !suportado

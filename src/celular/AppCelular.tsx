@@ -9,7 +9,6 @@ import { ChipPerfil, EscolherPerfil, FolhaPerfis } from './PerfisDoApp'
 import { guardarUltimoPerfil, listaDePerfis, ultimoPerfil, type IdPerfil, type PontePerfis } from './perfis'
 import { paisDoNavegador } from '../web/paises'
 import { CartaoUsar } from './UsarCelular'
-import { FolhaPedirMudanca } from './FolhasDaObra'
 import { lerToques, ordenarPorToque, tocar } from './ordem-obras'
 import { CartaoNuvem, JeitoNaConta, rotuloDoLugar, type AcaoNuvem } from './NuvemCelular'
 import { idiomaAntesDeAtivar, usarIdiomaNaTela } from '../i18n/app'
@@ -837,7 +836,7 @@ function ObraTela({ abasLembradas, atividade = null, vistoEm = null, esperando =
   const aviso = avisoDoPedido(pedido, obra)
   const [contas, setContas] = useState(false)
   const [indo, setIndo] = useState(false)
-  const [folha, setFolha] = useState<'mudanca' | null>(null)
+  const [folha, setFolha] = useState<'falar' | null>(null)
   const [recadoMudanca, setRecadoMudanca] = useState('')
   const pausada = obra?.estado === 'pausada'
   const pronta = obra?.estado === 'pronta'
@@ -917,16 +916,55 @@ function ObraTela({ abasLembradas, atividade = null, vistoEm = null, esperando =
       </div>}
       <nav className="cel-menu cel-obra__abas" role="tablist" aria-label="Partes da obra">
         {(['obra', 'mudancas'] as const).map((id) => <BotaoAba key={id} id={id} atual={aba} pend={pend[id]} onClick={() => setAba(id)} />)}
-        <button type="button" className="cel-obra__pedir" disabled={!obra || !pedir || pausada} onClick={() => { setRecadoMudanca(''); setFolha('mudanca') }}><span className="cel-obra__pedir-bola" aria-hidden="true"><Icone nome="microfone" /></span><span className="cel-sr">Pedir mudança</span></button>
+        {/* Luiz (25/12/2026 16h39, protótipo aprovado): "Falar com o Atlas", uma porta só para pergunta e mudança. */}
+        <button type="button" className="cel-obra__pedir" aria-label="Falar com o Atlas" disabled={!obra || !pedir} onClick={() => { setRecadoMudanca(''); setFolha('falar') }}><span className="cel-obra__pedir-bola" aria-hidden="true"><Icone nome="microfone" /></span><span className="cel-obra__pedir-rot" aria-hidden="true">Falar com o Atlas</span></button>
         {(['usar', 'ajustes'] as const).map((id) => <BotaoAba key={id} id={id} atual={aba} pend={pend[id]} onClick={() => setAba(id)} />)}
       </nav>
-      {folha === 'mudanca' && pedir && <FolhaPedirMudanca ligado={ligado} pedir={(texto) => pedir('mudanca', { etapa: 'entender', texto })} onEnviado={setRecadoMudanca} onFechar={() => setFolha(null)} />}
+      {folha === 'falar' && pedir && <FolhaAjuda falar ligado={ligado} pedir={pedir} onFechar={() => setFolha(null)}
+        m={momento ?? { nivel: 'esperando', selo: '', rotulo: '', titulo: nome, texto: '', acoes: [], ajuda: [] }}
+        extra={<FalarExtra momento={momento} ligado={ligado} pedir={pedir} />} />}
     </main>
   )
 }
 
 type AbaObra = 'obra' | 'mudancas' | 'usar' | 'ajustes'
-const ROTULO_ABA: Record<AbaObra, string> = { obra: 'Obra', mudancas: 'Mudanças', usar: 'Usar', ajustes: 'Ajustes' }
+
+/** "Falar com o Atlas" (Luiz, 25/12/2026 16h39): embaixo da conversa, a mudança entendida com "Pode fazer" e "Não era isso"; sem
+ *  mudança, depois de uma resposta, o atalho "Na verdade quero mudar o sistema" (o Atlas pode ter tomado a mudança por pergunta). */
+function FalarExtra({ momento, ligado, pedir }: { momento?: MomentoCelular | null; ligado: boolean; pedir: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void> }) {
+  const [indo, setIndo] = useState(false)
+  const [recado, setRecado] = useState<{ texto: string; erro: boolean } | null>(null)
+  const pl = momento?.mudanca?.plano ?? null
+  const conversa = momento?.ajuda ?? []
+  const ultimaDoCliente = [...conversa].reverse().find((t) => t.de === 'cliente')?.texto ?? ''
+  const respondeu = conversa.length > 0 && conversa[conversa.length - 1].de === 'atlas'
+  const fazer = async (dados: Record<string, unknown>, ok: string) => {
+    setIndo(true); setRecado(null)
+    try { await pedir('mudanca', dados); setRecado({ texto: `${ok} ${ligado ? 'O notebook recebe em até 20 segundos.' : 'O notebook recebe assim que ligar.'}`, erro: false }) }
+    catch (e) { setRecado({ texto: e instanceof Error ? e.message : 'Não deu para mandar agora.', erro: true }) } finally { setIndo(false) }
+  }
+  const nota = recado && <p role={recado.erro ? 'alert' : 'status'} className={`cel-sub${recado.erro ? ' cel-erro' : ''}`}>{recado.texto}</p>
+  if (pl) return (
+    <div className="cel-cartao cel-falar__plano" role="group" aria-label="Mudança no sistema">
+      <span className="cel-falar__selo">Mudança no sistema</span>
+      <b>O Atlas entendeu assim:</b>
+      <span className="cel-sub">{pl.entendi}</span>
+      {pl.passos.length > 0 && <ol className="cel-ocorrencia__passos">{pl.passos.map((x) => <li key={x}>{x}</li>)}</ol>}
+      {pl.bloqueado ? <p className="cel-sub cel-erro" role="alert">{pl.bloqueado}</p> : <span className="cel-sub">Leva uns {pl.minutos || 30} minutos. O sistema no ar só muda quando você publicar.</span>}
+      {!pl.bloqueado && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer({ etapa: 'fazer' }, 'Combinado: o Atlas começa a mudança.')}>Pode fazer</button>}
+      <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer({ etapa: 'descartar_guardado' }, 'Combinado: nada muda. Conte de novo do seu jeito.')}>Não era isso</button>
+      {nota}
+    </div>
+  )
+  if (respondeu && ultimaDoCliente) return (
+    <div className="cel-falar__virar">
+      <button type="button" className="cel-link" disabled={indo} onClick={() => void fazer({ etapa: 'entender', texto: ultimaDoCliente }, 'Combinado: virou um pedido de mudança. Acompanhe na aba Pedidos.')}>Na verdade quero mudar o sistema</button>
+      {nota}
+    </div>
+  )
+  return nota || null
+}
+const ROTULO_ABA: Record<AbaObra, string> = { obra: 'Obra', mudancas: 'Pedidos', usar: 'Usar', ajustes: 'Ajustes' }
 const ICONE_ABA: Record<AbaObra, 'obra' | 'lista' | 'celular' | 'ajustes'> = { obra: 'obra', mudancas: 'lista', usar: 'celular', ajustes: 'ajustes' }
 function BotaoAba({ id, atual, pend, onClick }: { id: AbaObra; atual: AbaObra; pend: boolean; onClick: () => void }) {
   return (
