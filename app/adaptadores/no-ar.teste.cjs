@@ -974,6 +974,22 @@ test('versão nova: guarda a versão publicada e avisa quando a obra mudou depoi
   assert.deepEqual(await n.novidade('ponto'), { temNovidade: true })
 })
 
+// FIO (25/12/2026 18h41): depois da publicação só entrou o livro de ocorrências (docs/). Não é "versão nova" do sistema.
+test('versão nova: commit só de documentos (docs/, .md) não é novidade', async () => {
+  const { raiz, cwd } = obra({ supabase: false })
+  let head = 'a'.repeat(40)
+  let mudou = 'docs/ocorrencias.json\nPLAN.md\n'
+  const { d } = deps({ git: async (args) => (args[0] === 'rev-parse' ? { codigo: 0, saida: `${head}\n` } : args[0] === 'diff' ? { codigo: 0, saida: mudou } : { codigo: 0, saida: 'https://github.com/ana/ponto.git\n' }) })
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto')
+  await n._esperar('ponto')
+  head = 'b'.repeat(40)
+  assert.deepEqual(await n.novidade('ponto'), { temNovidade: false })
+  mudou = 'docs/x.md\nsrc/App.tsx\n'
+  assert.deepEqual(await n.novidade('ponto'), { temNovidade: true })
+  assert.ok(cwd)
+})
+
 test('versão nova em obra publicada antes desta conta (sem a versão guardada): compara a data do último commit', async () => {
   const { raiz, cwd } = obra({ supabase: false })
   fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })

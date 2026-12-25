@@ -1157,7 +1157,14 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
         // A main do GitHub conta (a linha faz o merge lá): olha a versão de lá, buscando no máximo a cada 5 minutos.
         const remota = await versaoDoGitHub(cwd)
         const v = remota || (await versaoAtual(cwd))
-        return { temNovidade: !!v && v !== reg.commit }
+        if (!v || v === reg.commit) return { temNovidade: false }
+        // FIO (25/12/2026 18h41): commit só de documentos (livro de ocorrências, PLAN, protótipo) não muda o sistema no ar.
+        try {
+          const r = await git(['diff', '--name-only', reg.commit, v], { cwd })
+          const mudou = String(r.saida || '').split('\n').map((x) => x.trim()).filter(Boolean)
+          if (r.codigo === 0 && mudou.length && mudou.every((f) => f.startsWith('docs/') || f.startsWith('prototipo/') || f.startsWith('posobra/') || f.startsWith('.atlas/') || /\.md$/i.test(f))) return { temNovidade: false }
+        } catch { /* sem o diff, vale a comparação da versão */ }
+        return { temNovidade: true }
       }
       const quando = Date.parse(reg.quando || '')
       if (!Number.isFinite(quando)) return { temNovidade: false }
