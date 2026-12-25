@@ -18,7 +18,12 @@ interface Props {
   onAdiada: () => void
   /** Abre a Ajuda do Atlas (nunca atendimento humano). */
   /** Luiz (24/12/2026): a Ajuda já abre sabendo a tela e o passo em que a pessoa travou. */
-  onPedirAjuda?: (c?: { pedido: string; origem: 'tela'; tela: string }) => void
+  onPedirAjuda?: (c?: { origem: 'tela'; tela: string; onde: string; pedido?: string }) => void
+  /** Luiz (25/12/2026): a Ajuda já abre ao lado, explicando o passo atual (uma vez por ocorrência). */
+  ajudaAberta?: boolean
+  /** Luiz (25/12/2026 07h20): mudanças da lista prontas para o dono ver (podem resolver esta parada); esta tela cobre a obra, então mostra aqui. */
+  prontas?: ReadonlyArray<{ id: string; titulo: string }>
+  onVerMudancas?: () => void
   /** Entrega um arquivo à obra (arquivos-do-cliente) e devolve o nome; null se a pessoa desistiu. O kit manda o cliente usar este botão. */
   enviarArquivo?: () => Promise<string | null>
   /** O navegador dentro do Atlas: na parada da chave de pagamento, o site abre ao lado (10/12/2026). */
@@ -48,7 +53,7 @@ function recadoReceita(e: unknown, r: NonNullable<DadosOcorrencia['receita']>): 
   return 'Não deu certo desta vez. Tente de novo; se repetir, chame o Claude.'
 }
 
-export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirAjuda, enviarArquivo, navegador }: Props) {
+export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirAjuda, enviarArquivo, navegador, ajudaAberta = false, prontas = [], onVerMudancas }: Props) {
   const [fazendo, setFazendo] = useState(false)
   const [erroReceita, setErroReceita] = useState('')
   const [outraChave, setOutraChave] = useState(false)
@@ -89,6 +94,23 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
     )
     return () => { vivo = false }
   }, [ocorrencias, pasta])
+
+  // Luiz (24/12/2026 19h34): a Ajuda abre sabendo a tela e o passo em que a pessoa travou, e já responde sobre ele.
+  // Luiz (25/12/2026 07h22): abrir a Ajuda não manda pedido (não parece que a pessoa pediu algo); ela só sabe a tela e o passo.
+  const pedidoDaTela = (x: DadosOcorrencia, feitos: number) => {
+    const n = x.passos.length
+    const i = Math.min(feitos, Math.max(0, n - 1))
+    const tela = textoDaObra(x.titulo, 70)
+    return { origem: 'tela' as const, tela, onde: n ? `a tela "${tela}", passo ${i + 1} de ${n}` : `a tela "${tela}"` }
+  }
+  // Luiz (25/12/2026 07h14): com ajudaAberta, a conversa do Claude já abre ao lado explicando o passo, sem clicar (uma vez por ocorrência).
+  const ajudaAbertaPara = useRef<number | null>(null)
+  useEffect(() => {
+    if (!ajudaAberta || !onPedirAjuda || !o || ajudaAbertaPara.current === o.id) return
+    ajudaAbertaPara.current = o.id
+    onPedirAjuda(pedidoDaTela(o, feito))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uma vez por ocorrência, no passo em que ela abriu
+  }, [o, ajudaAberta])
 
   // Avisa o celular e o e-mail uma vez por ocorrência.
   useEffect(() => {
@@ -188,15 +210,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
   }
 
   const precisaChave = !!o.campo
-  // Luiz (24/12/2026 19h34): a Ajuda abre sabendo a tela e o passo em que a pessoa travou, e já responde sobre ele.
-  const ajudaDaTela = () => {
-    if (!onPedirAjuda) return
-    const n = o.passos.length
-    const i = Math.min(feito, Math.max(0, n - 1))
-    const p = o.passos[i]
-    const tela = textoDaObra(o.titulo, 80)
-    onPedirAjuda({ origem: 'tela', tela, pedido: p ? `Estou na tela "${tela}" e travei no passo ${i + 1} de ${n}: "${textoDaObra(`${p.titulo}${p.desc ? ` ${p.desc}` : ''}`, 400)}". Me diga como fazer esse passo.` : `Estou na tela "${tela}" e não sei o que fazer. Me explique em palavras simples.` })
-  }
+  const ajudaDaTela = () => { if (onPedirAjuda) onPedirAjuda(pedidoDaTela(o, feito)) }
   const concluir = () => {
     if (precisaChave && !chave.trim()) { setErro('Cole a chave no campo ao lado antes de continuar.'); return }
     void agir(() => (enviados.length ? ocorrencias.resolver(pasta, o.id, precisaChave ? chave.trim() : undefined, enviados) : ocorrencias.resolver(pasta, o.id, precisaChave ? chave.trim() : undefined)), () => { setChave(''); onResolvida() })
@@ -290,6 +304,13 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
             <input id="oc-chave" type="password" autoComplete="off" spellCheck={false} placeholder="Cole aqui" value={chave} onChange={(e) => setChave(e.target.value)} />
             <span className="at-oc__nota">{o.campo.dica}</span>
           </div>
+        )}
+        {prontas.length > 0 && onVerMudancas && (
+          <section className="at-oc__cartao at-oc__cartao--2" aria-label="Mudança pronta para você ver">
+            <b>{prontas.length === 1 ? 'Uma mudança sua está pronta para você ver' : `${prontas.length} mudanças suas estão prontas para você ver`}</b>
+            <span className="at-oc__texto">{prontas.slice(0, 3).map((x) => textoDaObra(x.titulo, 80)).join(' · ')}. Ela pode resolver esta parada.</span>
+            <Botao variante="secundario" className="at-oc__btn" onClick={onVerMudancas}>Ver a mudança</Botao>
+          </section>
         )}
         <div className="at-oc__cartao at-oc__cartao--2">
           <b>Travou em algum passo?</b>

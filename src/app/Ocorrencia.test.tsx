@@ -85,8 +85,35 @@ test('"Abrir a Ajuda do Atlas" manda a tela e o passo em que a pessoa está', as
   await user.click(screen.getByRole('button', { name: 'Abrir a Ajuda do Atlas' }))
   const c = onPedirAjuda.mock.calls.at(-1)![0]
   expect(c.origem).toBe('tela')
-  expect(c.tela).toBe('Conecte o WhatsApp da barbearia')
-  expect(c.pedido).toMatch(/^Estou na tela "Conecte o WhatsApp da barbearia" e travei no passo 2 de \d+: /)
+  expect(c.pedido).toBeUndefined()
+  expect(c.onde).toMatch(/^a tela "Conecte o WhatsApp da barbearia", passo 2 de \d+$/)
+})
+
+// Luiz (25/12/2026 07h14): a tela já abre com a conversa do Claude ao lado, explicando o passo atual — sem clicar para pedir.
+test('com ajudaAberta, a Ajuda abre sozinha (uma vez por ocorrência) sabendo o passo atual, sem pedir nada', async () => {
+  const fx = abrir()
+  const onPedirAjuda = vi.fn()
+  const { rerender } = render(<TemaProvider><Ocorrencia pasta="agenda" ocorrencias={fx} onResolvida={vi.fn()} onAdiada={vi.fn()} onPedirAjuda={onPedirAjuda} ajudaAberta /></TemaProvider>)
+  await screen.findByRole('list', { name: 'Passo a passo' })
+  await vi.waitFor(() => expect(onPedirAjuda).toHaveBeenCalledTimes(1))
+  const c = onPedirAjuda.mock.calls[0][0]
+  expect(c.origem).toBe('tela')
+  // Luiz (25/12/2026 07h22): abrir não manda pedido; a Ajuda só sabe a tela e o passo.
+  expect(c.pedido).toBeUndefined()
+  expect(c.onde).toMatch(/^a tela "Conecte o WhatsApp da barbearia", passo 1 de \d+$/)
+  rerender(<TemaProvider><Ocorrencia pasta="agenda" ocorrencias={fx} onResolvida={vi.fn()} onAdiada={vi.fn()} onPedirAjuda={onPedirAjuda} ajudaAberta /></TemaProvider>)
+  expect(onPedirAjuda).toHaveBeenCalledTimes(1)
+})
+
+// Luiz (25/12/2026 07h20): a Ajuda disse "procure a proposta FIO funcionando sem o Client-Token", mas esta tela cobria a obra e não mostrava a proposta (loop).
+test('mudança pronta para ver aparece nesta tela, com o botão que leva a ela', async () => {
+  const fx = abrir()
+  const onVerMudancas = vi.fn()
+  render(<TemaProvider><Ocorrencia pasta="agenda" ocorrencias={fx} onResolvida={vi.fn()} onAdiada={vi.fn()} prontas={[{ id: 'l1', titulo: 'FIO funcionando sem o Client-Token' }]} onVerMudancas={onVerMudancas} /></TemaProvider>)
+  const c = await screen.findByRole('region', { name: 'Mudança pronta para você ver' })
+  expect(c).toHaveTextContent('FIO funcionando sem o Client-Token')
+  await userEvent.click(within(c).getByRole('button', { name: 'Ver a mudança' }))
+  expect(onVerMudancas).toHaveBeenCalled()
 })
 
 test('conteúdo de serviço externo é DADO: nada de HTML, link ou comando executado', async () => {

@@ -1,4 +1,12 @@
 {
+"{0} Você está na {1}. Travou? Me conta o que aconteceu ou cole um print com Ctrl+V.{2}": "{0} You're on {1}. Stuck? Tell me what happened or paste a screenshot with Ctrl+V.{2}",
+"Mudança pronta para você ver": "Change ready for you to see",
+"Uma mudança sua está pronta para você ver": "One of your changes is ready for you to see",
+"{0} mudanças suas estão prontas para você ver": "{0} of your changes are ready for you to see",
+". Ela pode resolver esta parada.": ". It may solve this stop.",
+"Ver a mudança": "See the change",
+"Não achei nenhum print copiado. Tire o print (no Windows: Windows + Shift + S) e toque aqui de novo.": "I didn't find a copied screenshot. Take the screenshot (on Windows: Windows + Shift + S) and tap here again.",
+"Colar o print copiado": "Paste the copied screenshot",
 "A mudança já começou: acompanhe aqui.": "The change has already started: follow it here.",
 "Autorizado: o notebook começa em até 20 segundos. Você não precisa tocar de novo.": "Authorized: the laptop starts within 20 seconds. You don't need to tap again.",
 "O Atlas está conferindo {0} no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.": "Atlas is checking {0} on the live system. When it finishes, the project reaches 100%. You can already use the system.",

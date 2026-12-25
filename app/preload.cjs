@@ -334,6 +334,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     tirarPrint: (pasta) => chamar('atlas:ajuda:print', pasta ? String(pasta) : undefined),
     anexarImagem: (pasta) => chamar('atlas:ajuda:anexar', pasta ? String(pasta) : undefined),
     colarImagem: (pasta, dataUrl) => chamar('atlas:ajuda:colar', pasta ? String(pasta) : undefined, String(dataUrl ?? '')),
+    printCopiado: () => chamar('atlas:ajuda:printCopiado'),
     fotoDoCelular: (pasta, dataUrl) => chamar('atlas:ajuda:fotoCelular', pasta ? String(pasta) : undefined, String(dataUrl ?? '')),
   },
   casos: {
