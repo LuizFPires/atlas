@@ -158,6 +158,8 @@ export interface PonteAjuda {
   fotoDoCelular?(pasta: string | undefined, dataUrl: string): Promise<PrintAjuda | null>
   /** Print colado (Ctrl+V) ou arrastado para a Ajuda, como data URL. Mesmas travas do anexo. null = recusada. */
   colarImagem?(pasta: string | undefined, dataUrl: string): Promise<PrintAjuda | null>
+  /** Luiz (25/12/2026): o print copiado (Win+Shift+S) lido direto da área de transferência do computador, como data URL PNG; null se não houver imagem. */
+  printCopiado?(): Promise<string | null>
 }
 
 const nomeDoPrint = (p: PrintAjuda) => [textoDaObra(p.titulo, 100), textoDaObra(p.url, 120), textoDaObra(p.detalhe, 300)].filter(Boolean).join(' | ')
@@ -186,7 +188,7 @@ export function montarPedidoAjuda(contexto: ContextoAjuda, historico: Turno[], m
 
 /** Primeira fala do Atlas, escrita aqui mesmo (não depende do Claude). */
 export function saudacaoAjuda(contexto: ContextoAjuda, nome?: string): string {
-  const oi = nome ? `Oi, ${textoDaObra(nome, 40)}.` : 'Oi.'
+  const oi = nome && !/^convidad[oa]$/i.test(nome.trim()) ? `Oi, ${textoDaObra(nome, 40)}.` : 'Oi.'
   const print = contexto.print ? ' Já tirei um print da sua tela.' : ''
   const fim = ' Me conta o que você estava fazendo? Pode falar, escrever ou mandar outro print.'
   // Erro com código conhecido (o detalhe já vem explicado, "codigo — o que houve. o que fazer."): a Ajuda começa pela
@@ -194,6 +196,8 @@ export function saudacaoAjuda(contexto: ContextoAjuda, nome?: string): string {
   const explicado = contexto.origem === 'erro' ? /^[a-z0-9-]+ — (.+)$/i.exec(contexto.erro?.detalhe ?? '')?.[1] : undefined
   if (explicado) return `${oi} Vi que ${textoDaObra(contexto.onde, 60) || 'algo'} parou: ${explicado.charAt(0).toLowerCase()}${explicado.slice(1)}${print} Se quiser, me conta mais ou manda um print.`
   if (contexto.origem === 'erro') return `${oi} Vi que ${textoDaObra(contexto.onde, 60) || 'algo'} parou.${print}${fim}`
+  // Luiz (25/12/2026): aberta numa tela de parada, a Ajuda já sabe onde a pessoa está e espera, sem perguntar o que ela fazia.
+  if (contexto.origem === 'menu' && /^a tela "/.test(contexto.onde ?? '')) return `${oi} Você está na ${textoDaObra((contexto.onde ?? '').replace(/^a /, ''), 120)}. Travou? Me conta o que aconteceu ou cole um print com Ctrl+V.${print}`
   if (contexto.origem === 'passo' && contexto.passo) return `${oi} Vi que você parou no passo ${contexto.passo.passo} de ${contexto.passo.totalPassos} do ${textoDaObra(contexto.passo.conta, 60)}.${print}${fim}`
   return `${oi} Estou aqui, a qualquer hora.${print} Me conta o que está acontecendo? Pode falar, escrever ou mandar um print.`
 }

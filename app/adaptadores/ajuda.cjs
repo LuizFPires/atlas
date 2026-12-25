@@ -236,6 +236,7 @@ const GUIA_DA_TELA = [
   'Onde fica cada coisa no Atlas (use estes nomes, que são os botões de verdade):',
   '- Responder ao que a obra pede: no Canteiro de obras, abra a obra; a pergunta aparece no aviso da obra, com um botão para cada opção.',
   '- Mandar um arquivo ou planilha que a obra pediu: botão "Enviar arquivo", no aviso da obra.',
+  '- Ver e aprovar uma mudança ou proposta pronta (lista de pedidos): na tela da obra, botão "Ver a mudança" (aparece também na tela "precisa de você"); ou "Pedir mudança" na tela da obra. Nunca mande procurar a proposta no Canteiro de obras.',
   '- Conta que venceu ou desligou (GitHub, Vercel ou Supabase): botão "Ligar a conta" no aviso da obra, ou "Religar a conta" junto do erro do Colocar no ar.',
   '- Pausar ou retomar: botões "Pausar" e "Continuar obra", na tela da obra.',
   '- Ver o sistema funcionando antes de publicar: "Ver como ficou", na tela da obra. Publicar: "Colocar no ar".',

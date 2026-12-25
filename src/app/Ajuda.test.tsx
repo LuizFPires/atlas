@@ -254,6 +254,20 @@ describe('colar ou arrastar uma imagem na Ajuda', () => {
     await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para o Claude'), { clipboardData: { files: [], items: [{ kind: 'file', type: 'image/png', getAsFile: () => f }], getData: () => '' } }) })
     expect(await screen.findByText('Imagem colada')).toBeInTheDocument()
   })
+  // Luiz (25/12/2026 07h16): no Atlas de verdade o Ctrl+V do print não fazia nada (o evento não trazia a imagem). Plano B: o Atlas lê o print direto da área de transferência.
+  it('Ctrl+V sem imagem no evento: o Atlas lê o print copiado direto da área de transferência', async () => {
+    const ajuda = { ...criarAjudaFixture(), printCopiado: vi.fn(async () => 'data:image/png;base64,iVBORw0KGgo=') }
+    render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
+    await act(async () => { fireEvent.keyDown(screen.getByLabelText('Mensagem para o Claude'), { key: 'v', ctrlKey: true }) })
+    expect(await screen.findByText('Imagem colada')).toBeInTheDocument()
+    expect(ajuda.printCopiado).toHaveBeenCalledTimes(1)
+  })
+  it('botão "Colar o print copiado" faz o mesmo, e sem print copiado avisa em palavras simples', async () => {
+    const ajuda = { ...criarAjudaFixture(), printCopiado: vi.fn(async () => null as string | null) }
+    render(<Ajuda ajuda={ajuda} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Colar o print copiado' }))
+    expect(await screen.findByText(/Não achei nenhum print copiado/)).toBeInTheDocument()
+  })
   it('a Ajuda conta que dá para colar o print', () => {
     render(<Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu' }} onFechar={() => {}} />)
     expect(screen.getByText(/Print copiado\? Cole aqui com Ctrl\+V ou arraste a imagem/)).toBeInTheDocument()
@@ -261,13 +275,13 @@ describe('colar ou arrastar uma imagem na Ajuda', () => {
 })
 
 // Luiz, 09/12/2026 (opção A aprovada): não é um "assistente de ajuda", é o próprio Claude, que enxerga a obra inteira.
-test('o painel é o Claude: com a conta do cliente, olhando a obra, o que ele vê e pedidos prontos que já vão', async () => {
+test('o painel é o Claude: com a conta do cliente, olhando a obra, e pedidos prontos que já vão', async () => {
   const ajuda = criarAjudaFixture()
   render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'menu', obra: 'Fio', pasta: 'C:/Obras/fio' }} nome="Luiz" onFechar={() => {}} /></TemaProvider>)
   const painel = screen.getByRole('complementary', { name: 'Claude' })
   expect(painel).toHaveTextContent('com a sua conta do Claude · olhando o Fio')
-  const ve = screen.getByRole('list', { name: 'O que ele está vendo agora' })
-  for (const c of ['o código da obra', 'o diário', 'os erros', 'as contas ligadas', 'esta tela']) expect(ve).toHaveTextContent(c)
+  // Luiz (25/12/2026 07h15): sem a faixa "O que ele está vendo agora" — a conversa começa direto.
+  expect(screen.queryByText(/O que ele está vendo agora/i)).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Por que a obra parou?' }))
   expect(ajuda.pedidos[0]).toContain('- Por que a obra parou?')
   expect(screen.getByPlaceholderText('Fale ou escreva para o Claude…')).toBeInTheDocument()
@@ -278,4 +292,32 @@ test('aberta com um pedido (Resolver agora / Me explica), o Claude já recebe o 
   render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'erro', obra: 'Fio', pasta: 'C:/Obras/fio', pedido: 'Ache a causa deste problema e resolva.', erro: { titulo: 'A obra parou', detalhe: 'a tela de entrar não abre' } }} nome="Luiz" onFechar={() => {}} /></TemaProvider>)
   expect(await screen.findByText('Ache a causa deste problema e resolva.')).toBeInTheDocument()
   expect(ajuda.pedidos[0]).toContain('- Ache a causa deste problema e resolva.')
+})
+
+// Luiz (25/12/2026 07h14): a Ajuda dizia "Oi, Convidado." — "Convidado" é o nome provisório da conta de teste, não o nome da pessoa.
+test('saudação não chama ninguém de "Convidado"', async () => {
+  const { saudacaoAjuda } = await import('./ponte-ajuda')
+  expect(saudacaoAjuda({ origem: 'menu' }, 'Convidado')).toMatch(/^Oi\. /)
+  expect(saudacaoAjuda({ origem: 'menu' }, 'Luiz')).toMatch(/^Oi, Luiz\. /)
+})
+
+// Luiz (25/12/2026 07h22): abrir a Ajuda não pode parecer que a pessoa pediu algo; traz a conversa anterior e espera.
+test('aberta numa tela de parada: cumprimenta pelo passo, sem mandar nada ao Claude', async () => {
+  const ajuda = criarAjudaFixture()
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'menu', obra: 'Fio', pasta: 'C:/Obras/fio', onde: 'a tela "Z-API: precisa de você", passo 1 de 3' }} nome="Luiz" onFechar={() => {}} /></TemaProvider>)
+  expect(screen.getByText(/Oi, Luiz\. Você está na tela "Z-API: precisa de você", passo 1 de 3\. Travou\?/)).toBeInTheDocument()
+  expect(ajuda.pedidos).toHaveLength(0)
+})
+test('reaberta, a conversa anterior volta e nada é mandado de novo', async () => {
+  const ajuda = criarAjudaFixture()
+  const guardar = vi.fn()
+  const { unmount } = render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'menu', pasta: 'C:/Obras/fio' }} onFechar={() => {}} onConversa={guardar} /></TemaProvider>)
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'onde fica o token?{Enter}')
+  await vi.waitFor(() => expect(guardar.mock.calls.at(-1)![0].length).toBeGreaterThanOrEqual(2))
+  const antes = guardar.mock.calls.at(-1)![0]
+  unmount()
+  const n = ajuda.pedidos.length
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'menu', pasta: 'C:/Obras/fio' }} onFechar={() => {}} historico={antes} /></TemaProvider>)
+  expect(screen.getByText('onde fica o token?')).toBeInTheDocument()
+  expect(ajuda.pedidos).toHaveLength(n)
 })

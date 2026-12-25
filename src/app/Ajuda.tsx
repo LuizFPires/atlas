@@ -33,6 +33,9 @@ interface Props {
   abrirGuia?: (g: Guia) => void
   /** Escondida enquanto o passo a passo da página certa está aberto (a conversa continua viva para a volta). */
   escondida?: boolean
+  /** Luiz (25/12/2026 07h22): a conversa anterior desta obra volta quando a Ajuda reabre (nada é mandado de novo). */
+  historico?: Mensagem[]
+  onConversa?: (m: Mensagem[]) => void
 }
 
 /** Pedidos prontos (Luiz, 09/12/2026, opção A): mostram o que o Claude sabe fazer, e um toque já manda. */
@@ -40,7 +43,7 @@ const PEDIDOS_OBRA = ['Por que a obra parou?', 'Analise o sistema inteiro e me d
 const PEDIDOS_GERAIS = ['O que o Atlas está fazendo agora?', 'Me ajude a ligar uma conta', 'Tenho uma ideia de sistema']
 const SEM_CAUSA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
 
-type Mensagem =
+export type Mensagem =
   | { id: number; de: 'cliente'; texto: string; falado: boolean }
   | { id: number; de: 'atlas'; texto: string; resposta?: RespostaAjuda }
 
@@ -61,11 +64,14 @@ function QuadroPrint({ print }: { print: PrintAjuda }) {
  * F17: a Ajuda do Atlas (prototipo/F17Ajuda), painel lateral de 520 px. Todo o suporte é o próprio Atlas.
  * A conversa vai pela porta `PonteAjuda` (o Claude por baixo); o que o cliente falou, escreveu ou mostrou é DADO.
  */
-export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto, abrirGuia, escondida = false }: Props) {
+export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto, abrirGuia, escondida = false, historico: conversaAnterior, onConversa }: Props) {
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
-  const [msgs, setMsgs] = useState<Mensagem[]>([])
+  const [msgs, setMsgs] = useState<Mensagem[]>(() => conversaAnterior ?? [])
+  const conversaRef = useRef(onConversa)
+  useEffect(() => { conversaRef.current = onConversa })
+  useEffect(() => { conversaRef.current?.(msgs) }, [msgs])
   const [texto, setTexto] = useState('')
   const [falado, setFalado] = useState(false)
   const [ocupado, setOcupado] = useState(false)
@@ -77,7 +83,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const [proposta, setProposta] = useState<string | null>(null)
   const [corrigindo, setCorrigindo] = useState<'nao' | 'indo' | 'feito'>('nao')
   const podeCorrigir = !!corrigir && !!contexto.pasta
-  const proximo = useRef(1)
+  const proximo = useRef(1 + Math.max(0, ...(conversaAnterior ?? []).map((m) => m.id)))
   const caso = useRef<'nao' | 'enviando' | 'enviado'>('nao') // um caso por conversa
   const fim = useRef<HTMLDivElement>(null)
   const reqId = useRef(0)
@@ -198,15 +204,23 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     else setAviso('Não consegui tirar o print agora. Você pode anexar uma imagem ou contar com palavras.')
   }
   // Print copiado (Win+Shift+S, WhatsApp) colado com Ctrl+V, ou imagem arrastada: vira anexo pelo mesmo caminho seguro do adaptador.
+  const usarDataUrl = async (dataUrl: string) => {
+    const p = ajuda.colarImagem ? await ajuda.colarImagem(contexto.pasta, dataUrl).catch(() => null) : null
+    if (p) { setAviso(''); setPrints((l) => [...l, p]) } else setAviso(RECADO_IMAGEM)
+  }
+  // Luiz (25/12/2026 07h16): no Atlas de verdade o Ctrl+V às vezes não traz a imagem no evento; o Atlas lê o print direto da área de transferência.
+  const colouImagem = useRef(false)
+  const colarCopiado = async (avisarSemPrint: boolean) => {
+    if (!ajuda.printCopiado) return
+    const d = await ajuda.printCopiado().catch(() => null)
+    if (d) await usarDataUrl(d)
+    else if (avisarSemPrint) setAviso('Não achei nenhum print copiado. Tire o print (no Windows: Windows + Shift + S) e toque aqui de novo.')
+  }
   const usarArquivo = (f: File) => {
+    colouImagem.current = true
     if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { setAviso(RECADO_IMAGEM); return }
     const leitor = new FileReader()
-    leitor.onload = () => {
-      void (async () => {
-        const p = ajuda.colarImagem ? await ajuda.colarImagem(contexto.pasta, String(leitor.result)).catch(() => null) : null
-        if (p) { setAviso(''); setPrints((l) => [...l, p]) } else setAviso(RECADO_IMAGEM)
-      })()
-    }
+    leitor.onload = () => { void usarDataUrl(String(leitor.result)) }
     leitor.onerror = () => setAviso(RECADO_IMAGEM)
     leitor.readAsDataURL(f)
   }
@@ -222,7 +236,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   }
   // Com o foco fora da Ajuda (na tela de trás), o Ctrl+V vai para a página: com a Ajuda aberta, a imagem vem para cá mesmo assim.
   const usarRef = useRef(usarArquivo)
-  usarRef.current = usarArquivo
+  const copiadoRef = useRef(colarCopiado)
+  useEffect(() => { usarRef.current = usarArquivo; copiadoRef.current = colarCopiado })
   useEffect(() => {
     if (escondida) return
     const naPagina = (e: globalThis.ClipboardEvent) => {
@@ -232,8 +247,15 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
       e.preventDefault()
       usarRef.current(f)
     }
+    // Ctrl+V: se nenhum evento de colar trouxe a imagem, pede o print copiado ao Atlas (área de transferência do computador).
+    const naTecla = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'v') return
+      colouImagem.current = false
+      window.setTimeout(() => { if (!colouImagem.current) void copiadoRef.current(false) }, 120)
+    }
     document.addEventListener('paste', naPagina)
-    return () => document.removeEventListener('paste', naPagina)
+    document.addEventListener('keydown', naTecla)
+    return () => { document.removeEventListener('paste', naPagina); document.removeEventListener('keydown', naTecla) }
   }, [escondida])
   const soltar = (e: DragEvent<HTMLElement>) => {
     const f = imagemDe(e.dataTransfer?.files)
@@ -265,13 +287,6 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         </div>
         <button type="button" className="at-ajuda-p__fechar" aria-label="Fechar a Ajuda" onClick={fechar}><Icone nome="x" tamanho={20} /></button>
       </header>
-      {/* Luiz, 09/12/2026 (opção A): o que o Claude enxerga, para ficar claro que não é um "assistente de ajuda". */}
-      <div className="at-ajuda-p__ve">
-        <span className="at-ajuda-p__rot">O que ele está vendo agora</span>
-        <ul aria-label="O que ele está vendo agora">
-          {(contexto.pasta || contexto.obra ? ['o código da obra', 'o diário', 'os erros', 'as contas ligadas', 'o sistema no ar', 'esta tela'] : ['esta tela', 'as contas ligadas', 'as suas obras']).map((c) => <li key={c}>{c}</li>)}
-        </ul>
-      </div>
       <div className="at-ajuda-p__conversa" role="log" aria-live="polite">
         <div className="at-ajuda-p__balao at-ajuda-p__balao--atlas">{saudacaoAjuda(contexto, nome)}</div>
         {msgs.length === 0 && !ocupado && contexto.origem !== 'erro' && (
@@ -346,6 +361,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         <div className="at-ajuda-p__chips">
           <button type="button" className="at-ajuda-p__chip" onClick={() => void tirar()}><Icone nome="imagem" tamanho={15} /> Tirar print da tela</button>
           <button type="button" className="at-ajuda-p__chip" onClick={() => void anexar()}><Icone nome="clipe" tamanho={15} /> Anexar imagem</button>
+          {ajuda.printCopiado && <button type="button" className="at-ajuda-p__chip" onClick={() => void colarCopiado(true)}><Icone nome="clipe" tamanho={15} /> Colar o print copiado</button>}
           <span className="at-ajuda-p__dica-cel"><Icone nome="clipe" tamanho={15} /> Print copiado? Cole aqui com Ctrl+V ou arraste a imagem</span>
           <span className="at-ajuda-p__dica-cel" title="No app do Atlas no celular, toque em “Foto para a Ajuda” e tire a foto da tela: ela aparece aqui sozinha."><Icone nome="celular" tamanho={15} /> Foto pelo celular: no Atlas do celular, “Foto para a Ajuda”</span>
         </div>

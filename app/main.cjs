@@ -824,6 +824,13 @@ handle('atlas:ajuda:pagina', (id) => ajuda.abrirPagina(String(id)))
 handle('atlas:ajuda:print', (pasta) => ajuda.tirarPrint(pasta ? String(pasta) : undefined))
 handle('atlas:ajuda:anexar', (pasta) => ajuda.anexarImagem(pasta ? String(pasta) : undefined))
 handle('atlas:ajuda:colar', (pasta, dataUrl) => ajuda.colarImagem(pasta ? String(pasta) : undefined, String(dataUrl ?? '').slice(0, 30_000_000)))
+// Luiz (25/12/2026 07h16): o Ctrl+V do print às vezes não traz a imagem para a tela; a Ajuda lê o print copiado direto da área de transferência.
+handle('atlas:ajuda:printCopiado', () => {
+  const img = require('electron').clipboard.readImage()
+  if (img.isEmpty()) return null
+  const { width } = img.getSize()
+  return (width > 2400 ? img.resize({ width: 2400 }) : img).toDataURL()
+})
 handle('atlas:ajuda:fotoCelular', (pasta, dataUrl) => ajuda.fotoDoCelular(pasta ? String(pasta) : undefined, String(dataUrl ?? '').slice(0, 4_000_000)))
 handle('atlas:casos:enviar', (caso) => casos.enviar(caso))
 

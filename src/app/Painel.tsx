@@ -57,7 +57,7 @@ interface Props {
   ocorrencias?: PonteOcorrencias
   /** Abre a Ajuda do Atlas (F11). */
   /** Sem argumento: abre o Claude. Com pedido (Luiz, 09/12/2026, opção C): abre o Claude já pedindo (e com o motivo da parada). */
-  onPedirAjuda?: (c?: { pedido: string; erro?: string; origem?: 'tela'; tela?: string }) => void
+  onPedirAjuda?: (c?: { pedido?: string; erro?: string; origem?: 'tela'; tela?: string; onde?: string }) => void
   /** Abre o site do Claude nos planos (F10). */
   onVerMax?: () => void
   /** De quanto em quanto tempo relê o andamento (ms); 0 desliga (testes). */
@@ -76,6 +76,8 @@ interface Props {
   onPedirMudanca?: () => void
   /** Luiz (24/12/2026): pedidos de mudança/correção desta obra (para o cartão Em andamento no topo). */
   mudancas?: (pasta: string) => Promise<PedidoAnterior[]>
+  /** Luiz (25/12/2026): a lista de pedidos da obra, para a tela de parada mostrar a mudança pronta que pode resolver. */
+  listaMudancas?: (pasta: string) => Promise<ReadonlyArray<{ id: string; titulo: string; estado: string }>>
   /** Opção A: "Gasto da cota" no diário leva ao Desempenho (que deixou de ser aba). */
   onVerDesempenho?: () => void
   /** Revisão geral (07/12/2026): os especialistas conferem o sistema inteiro; o dono decide o conserto. */
@@ -129,7 +131,7 @@ function prazoDoPedido(h: readonly PedidoAnterior[], agoraMs: number): { previsa
   return { previsao: `${dia(d) === dia(new Date(agoraMs)) ? 'Hoje' : 'Amanhã'}, ~${hhmm}`, restante: min < 60 ? `≈ ${min} min` : `≈ ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` }
 }
 
-export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, mudancas, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, listaMudancas, mudancas, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
   const rev = useRevisao(revisao, obra.pasta, sondagemMs)
@@ -158,6 +160,15 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
     const id = sondagemMs ? setInterval(ler, Math.max(sondagemMs, 10_000)) : undefined
     return () => { vivo = false; if (id) clearInterval(id) }
   }, [mudancas, obra.pasta, sondagemMs])
+  const [prontasLista, setProntasLista] = useState<Array<{ id: string; titulo: string }>>([])
+  useEffect(() => {
+    if (!listaMudancas) return
+    let vivo = true
+    const ler = () => { listaMudancas(obra.pasta).then((l) => { if (vivo) setProntasLista(l.filter((x) => x.estado === 'pronto').map((x) => ({ id: x.id, titulo: x.titulo }))) }, () => undefined) }
+    ler()
+    const id = sondagemMs ? setInterval(ler, Math.max(sondagemMs, 10_000)) : undefined
+    return () => { vivo = false; if (id) clearInterval(id) }
+  }, [listaMudancas, obra.pasta, sondagemMs])
   const [semEscolha, setSemEscolha] = useState(false)
   // Luiz, 11/12/2026 20h24: quem já usa a nuvem e ainda não respondeu vê "A nuvem agora também coloca no ar" (uma vez só).
   const [perguntarNoAr, setPerguntarNoAr] = useState(false)
@@ -276,7 +287,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   }
 
   if (sit === 'precisa-de-voce' && ocorrencias && dispensada !== 'precisa-de-voce') {
-    return <Ocorrencia pasta={obra.pasta} ocorrencias={ocorrencias} navegador={navegador} onResolvida={() => { void atualizar() }} onAdiada={() => { setDispensada('precisa-de-voce'); void atualizar() }} onPedirAjuda={onPedirAjuda} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
+    return <Ocorrencia pasta={obra.pasta} ocorrencias={ocorrencias} navegador={navegador} onResolvida={() => { void atualizar() }} onAdiada={() => { setDispensada('precisa-de-voce'); void atualizar() }} onPedirAjuda={onPedirAjuda} ajudaAberta prontas={prontasLista} onVerMudancas={onPedirMudanca} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
   }
 
   const concluida = sit === 'concluida'
