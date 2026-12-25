@@ -48,6 +48,9 @@
 .at-oc__site { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 2px 58px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--lime); color: var(--lime); font: 600 14px var(--font-text); text-decoration: none; }
 .at-oc__site:hover { background: color-mix(in srgb, var(--lime) 14%, transparent); }
 .at-oc__site + .at-oc__site { margin-left: 8px; }
+/* Luiz (25/12/2026 09h50): "Não aparece isso para mim" embolava com o botão do site; vai para a direita da linha. */
+.at-oc__nao-aparece { float: right; margin: 16px 4px 0 16px; font-size: 14px; }
+.at-oc__passos > li::after { content: ''; display: block; clear: both; }
 /* Parada da chave de pagamento (10/12/2026): topo curto e o guia com o site ao lado. */
 .at-oc--receita { display: flex; flex-direction: column; gap: 16px; }
 .at-oc__receita-topo { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
