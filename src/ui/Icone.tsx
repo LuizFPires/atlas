@@ -10,6 +10,7 @@ const CAMINHOS = {
   ),
   ajuda: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />,
   pausa: <path d="M9 5v14M15 5v14" />,
+  ajustes: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   lista: <path d="M4 6h16M4 12h10M4 18h6" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   seta: <path d="M5 12h14M13 6l6 6-6 6" />,

@@ -1,4 +1,12 @@
 {
+"Parada · {0}% · espera você na aba Obra": "Stopped · {0}% · waiting for you in the Project tab",
+"Parada · espera você na aba Obra": "Stopped · waiting for you in the Project tab",
+"Repetido: é igual a outro pedido da lista. Pode cancelar este.": "Repeated: it is the same as another request in the list. You can cancel this one.",
+"Abrir, instalar no celular e mandar o link": "Open it, install it on your phone and send the link",
+"As mudanças aparecem aqui depois que o sistema estiver no ar. Para pedir uma, toque no microfone aqui embaixo.": "Changes show up here once the system is live. To ask for one, tap the microphone down here.",
+"Quando a obra terminar, é aqui que você abre e usa o sistema.": "When the project is finished, this is where you open and use the system.",
+"Partes da obra": "Parts of the project",
+"{0} · precisa de você": "{0} · needs you",
 "Abrir o": "Open",
 "OBRA": "PROJECT",
 "Lado a lado": "Side by side",

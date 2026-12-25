@@ -329,11 +329,12 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
             <Botao variante="secundario" className="at-oc__btn" onClick={onVerMudancas}>Ver a mudança</Botao>
           </section>
         )}
-        <div className="at-oc__cartao at-oc__cartao--2">
+        {/* Luiz (25/12/2026 15h07): com a conversa do Claude já aberta ao lado, este cartão sobra. */}
+        {!ajudaAberta && <div className="at-oc__cartao at-oc__cartao--2">
           <b>Travou em algum passo?</b>
           <span className="at-oc__texto">Mande um print para a Ajuda do Atlas. Ela olha e diz o que fazer.</span>
           {onPedirAjuda && <button type="button" className="at-oc__link at-oc__link--forte" onClick={ajudaDaTela}>Abrir a Ajuda do Atlas</button>}
-        </div>
+        </div>}
         <span className="at-oc__aviso" role="status">{avisoTxt}</span>
       </aside>
     </div>

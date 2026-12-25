@@ -411,3 +411,11 @@ describe('parada de chave de pagamento (receita)', () => {
     expect(fx.segredosEntregues).toBe(0)
   })
 })
+
+// Luiz (25/12/2026 15h07): com a conversa do Claude já aberta ao lado, o cartão "Travou em algum passo? Abrir a Ajuda" sobra.
+test('com ajudaAberta, sem o cartão "Travou em algum passo?" (o chat já está aberto ao lado)', async () => {
+  render(<TemaProvider><Ocorrencia pasta="agenda" ocorrencias={abrir()} onResolvida={vi.fn()} onAdiada={vi.fn()} onPedirAjuda={vi.fn()} ajudaAberta /></TemaProvider>)
+  await screen.findByRole('list', { name: 'Passo a passo' })
+  expect(screen.queryByText('Travou em algum passo?')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Abrir a Ajuda do Atlas' })).toBeNull()
+})

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obra no celular: 3 jeitos de organizar · Atlas</title>
+<meta name="claude:search" content="Três protótipos para organizar a tela de uma obra no app de celular do Atlas, com os dados reais da obra FIO: barra inferior com 4 abas, uma coisa por vez com 3 abas, e tela única com folhas que sobem. Tema escuro com destaque verde-limão.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5/index.css">
+<style>
+  :root { --bg:#141619; --card:#1e2125; --card-b:#2c3036; --text:#edefea; --mute:#b4bbb2; --fraco:#8e968c; --lime:#c6f135; --on-lime:#141619; --soft:#232b12; --ambar:#f2b84b; --ambar-soft:#33280f;
+    --f:'Geist Variable',system-ui,sans-serif; --m:'Geist Mono Variable',ui-monospace,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#0e1012; color:var(--text); font-family:var(--f); }
+  .topo { max-width:1300px; margin:0 auto; padding:28px 32px 4px; }
+  .rot { font:600 11px var(--m); letter-spacing:.12em; color:var(--fraco); text-transform:uppercase; }
+  .topo h1 { margin:6px 0 6px; font-size:26px; }
+  .topo p { margin:0; color:var(--mute); font-size:15px; line-height:1.55; max-width:960px; }
+  .abas { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; }
+  .abas button { min-height:40px; padding:0 18px; border-radius:999px; border:1px solid var(--card-b); background:transparent; color:var(--mute); font:600 14px var(--f); cursor:pointer; }
+  .abas button[aria-selected="true"] { background:var(--soft); border-color:var(--lime); color:var(--text); }
+  .ideia { max-width:1300px; margin:14px auto 0; padding:0 32px; }
+  .ideia div { padding:14px 16px; border:1px solid var(--card-b); border-radius:14px; background:#16191c; color:var(--mute); font-size:14.5px; line-height:1.55; }
+  .ideia b { color:var(--text); }
+  .fones { max-width:1300px; margin:18px auto 48px; padding:0 32px; display:flex; gap:28px; flex-wrap:wrap; justify-content:center; }
+  .fone-wrap { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .fone-wrap > small { font:600 11px var(--m); letter-spacing:.1em; color:var(--fraco); text-transform:uppercase; }
+  .fone { width:330px; height:690px; border-radius:42px; border:10px solid #050607; background:var(--bg); position:relative; overflow:hidden; display:flex; flex-direction:column; }
+  .sb { height:34px; display:flex; justify-content:space-between; align-items:center; padding:0 26px; font:600 13px var(--f); flex:none; }
+  .cab { display:flex; align-items:center; gap:10px; padding:6px 16px 10px; flex:none; }
+  .cab .v { width:32px; height:32px; border-radius:50%; background:var(--card); display:flex; align-items:center; justify-content:center; color:var(--mute); }
+  .cab b { font-size:18px; display:block; }
+  .cab small { color:var(--fraco); font-size:12px; }
+  .cab .pt { margin-left:auto; width:32px; height:32px; border-radius:50%; border:1px solid var(--card-b); display:flex; align-items:center; justify-content:center; color:var(--mute); }
+  .corpo { flex:1; overflow:auto; padding:2px 14px 14px; display:flex; flex-direction:column; gap:10px; }
+  .card { background:var(--card); border:1px solid var(--card-b); border-radius:18px; padding:14px; }
+  .card h3 { margin:4px 0 6px; font-size:16px; }
+  .card p { margin:0; color:var(--mute); font-size:13px; line-height:1.5; }
+  .card.ambar { background:var(--ambar-soft); border-color:#5a4718; }
+  .card.lime { border-color:var(--lime); }
+  .card ol { margin:8px 0 0; padding-left:18px; font-size:13px; line-height:1.5; }
+  .card ol li + li { margin-top:4px; }
+  .selo { display:inline-flex; gap:6px; align-items:center; padding:3px 9px; border-radius:999px; font:600 11px var(--f); }
+  .selo.a { color:var(--ambar); background:#3d3010; }
+  .selo.l { color:var(--lime); background:var(--soft); }
+  .selo.c { color:var(--mute); background:#262a2e; }
+  .prim { width:100%; height:42px; border-radius:12px; border:0; background:var(--lime); color:var(--on-lime); font:700 14px var(--f); margin-top:10px; }
+  .sec { width:100%; height:40px; border-radius:12px; border:1px solid var(--card-b); background:transparent; color:var(--text); font:600 13.5px var(--f); margin-top:8px; }
+  .lk { color:var(--lime); font-size:13px; text-decoration:underline; display:inline-block; margin-top:8px; }
+  .anel { display:flex; align-items:center; gap:14px; }
+  .anel i { width:54px; height:54px; border-radius:50%; border:6px solid var(--lime); border-right-color:#2a2e33; flex:none; }
+  .anel b { font-size:24px; color:var(--lime); display:block; }
+  .barra { height:5px; border-radius:9px; background:#2a2e33; overflow:hidden; margin:6px 0 4px; }
+  .barra span { display:block; height:100%; background:#6a7066; }
+  .mono { font:500 11.5px var(--m); color:var(--fraco); }
+  .ambar-t { color:var(--ambar); }
+  .item { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--card-b); }
+  .item:first-of-type { border-top:0; padding-top:4px; }
+  .item b { font-size:13.5px; display:block; }
+  .item small { color:var(--fraco); font-size:12px; }
+  .item .dir { margin-left:auto; color:var(--lime); font-size:12px; white-space:nowrap; }
+  .seg { display:flex; gap:4px; padding:3px; border:1px solid var(--card-b); border-radius:12px; flex:none; margin:0 14px 8px; }
+  .seg span { flex:1; text-align:center; padding:7px 0; border-radius:9px; font:600 12px var(--f); color:var(--mute); }
+  .seg span.on { background:var(--lime); color:var(--on-lime); }
+  /* barra inferior */
+  .tab { flex:none; height:74px; border-top:1px solid var(--card-b); background:#111315; display:flex; align-items:flex-start; justify-content:space-around; padding-top:9px; position:relative; }
+  .tab span { display:flex; flex-direction:column; align-items:center; gap:4px; font:600 10.5px var(--f); color:var(--fraco); width:64px; position:relative; }
+  .tab span svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; }
+  .tab span.on { color:var(--lime); }
+  .tab .ponto { position:absolute; top:-2px; right:14px; width:8px; height:8px; border-radius:50%; background:var(--ambar); }
+  .tab .fab { width:54px; height:54px; border-radius:50%; background:var(--lime); color:var(--on-lime); margin-top:-24px; justify-content:center; box-shadow:0 0 0 6px #111315; }
+  .tab .fab svg { stroke:var(--on-lime); }
+  .pedir { flex:none; padding:10px 14px 18px; border-top:1px solid var(--card-b); background:#111315; display:flex; gap:8px; }
+  .pedir div { flex:1; height:46px; border-radius:14px; border:1px solid var(--card-b); display:flex; align-items:center; justify-content:center; gap:8px; font:600 14px var(--f); }
+  .pedir div.l { background:var(--lime); color:var(--on-lime); border:0; }
+  .folha { position:absolute; left:0; right:0; bottom:0; background:#1a1d20; border-top-left-radius:22px; border-top-right-radius:22px; border-top:1px solid var(--card-b); padding:10px 14px 18px; box-shadow:0 -20px 40px #0009; }
+  .folha::before { content:''; display:block; width:40px; height:5px; border-radius:9px; background:#3a3f45; margin:0 auto 10px; }
+  .vela { position:absolute; inset:0; background:#000a; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tile { background:var(--card); border:1px solid var(--card-b); border-radius:16px; padding:12px; min-height:92px; display:flex; flex-direction:column; gap:4px; }
+  .tile b { font-size:14px; }
+  .tile small { color:var(--fraco); font-size:12px; line-height:1.35; }
+  .tile.ambar { background:var(--ambar-soft); border-color:#5a4718; }
+  .tile .n { font:700 20px var(--f); color:var(--lime); }
+  .tile.ambar .n { color:var(--ambar); }
+  .tile.larga { grid-column:span 2; min-height:auto; flex-direction:row; align-items:center; }
+  .nota { max-width:1300px; margin:-24px auto 48px; padding:0 32px; }
+  .nota div { padding:14px 16px; border:1px dashed var(--card-b); border-radius:14px; color:var(--mute); font-size:14px; line-height:1.55; }
+  .nota b { color:var(--text); }
+</style>
+</head>
+<body>
+<header class="topo">
+  <span class="rot">Atlas · protótipo · celular</span>
+  <h1>A obra no celular: 3 jeitos de organizar</h1>
+  <p>Hoje a tela da obra no celular é uma rolagem só com tudo junto: andamento, "usar o FIO", protótipo, onde a obra trabalha, a pendência da Z-API, o "Atlas entendeu assim", a fila de mudanças, testar a ideia e como acompanhar. Os três caminhos usam os dados de verdade do FIO de agora. O <b>Pedir mudança</b> continua sempre à mão.</p>
+  <div class="abas" role="tablist">
+    <button role="tab" aria-selected="true" data-p="a">A · Barra inferior com 4 abas</button>
+    <button role="tab" aria-selected="false" data-p="b">B · Uma coisa por vez + 3 abas</button>
+    <button role="tab" aria-selected="false" data-p="c">C · Tela única com folhas</button>
+  </div>
+</header>
+
+<!-- ================= A ================= -->
+<section class="ideia" data-p="a"><div><b>Ideia:</b> ao entrar numa obra, uma barra embaixo com 4 abas, como num app de banco: <b>Obra</b> (como está e o que precisa de você), <b>Mudanças</b> (o quadro: para você ver, andando, no ar), <b>Usar</b> (o sistema no ar, o protótipo, colocar no ar, testar a ideia) e <b>Ajustes</b> (onde a obra trabalha, como acompanhar). No meio, o botão redondo de <b>Pedir</b> (microfone). Um ponto âmbar mostra a aba que precisa de você.</div></section>
+<div class="fones" data-p="a">
+  <div class="fone-wrap"><small>Aba Obra</small><div class="fone">
+    <div class="sb"><span>13:36</span><span>69%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>FIO</b><small>● Notebook desligado desde 11h23</small></div><span class="pt">⋯</span></div>
+    <div class="corpo">
+      <div class="card"><div class="anel"><i></i><div><b>96,25%</b><small style="color:var(--mute)">10 de 13 andares prontos</small></div></div></div>
+      <div class="card ambar"><span class="selo a">⚠ Só você pode fazer · ~5 min</span><h3>Cadastre a sua construtora no FIO</h3><p>Sem ela, o FIO não tem onde ligar o número do WhatsApp e a obra não fecha.</p><button class="prim">Abrir o FIO</button><span class="lk">Já fiz: continuar</span></div>
+      <div class="card"><span class="rot">Agora</span><p style="margin-top:6px">Parada esperando você. Assim que cadastrar, o Atlas testa a mensagem pelo WhatsApp e fecha em 100%.</p></div>
+    </div>
+    <div class="tab"><span class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Obra<i class="ponto"></i></span><span><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg>Mudanças</span><span class="fab"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/></svg>Usar</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Ajustes</span></div>
+  </div></div>
+  <div class="fone-wrap"><small>Aba Mudanças</small><div class="fone">
+    <div class="sb"><span>13:36</span><span>69%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>Mudanças</b><small>FIO</small></div></div>
+    <div class="seg"><span class="on">Andando · 2</span><span>Para ver · 0</span><span>No ar · 3</span></div>
+    <div class="corpo">
+      <div class="card"><div class="item"><div style="flex:1"><b>FIO sem o Client-Token</b><div class="barra"><span style="width:90%"></span></div><span class="mono ambar-t">Parada · espera você (aba Obra)</span></div></div>
+        <div class="item"><div><b>Ligar a Z-API à entrada</b><small>1º da fila · começa sozinho</small></div><span class="dir">Cancelar</span></div>
+        <div class="item"><div><b>Ligar a Z-API (cópia)</b><small>Repetido sem querer</small></div><span class="dir">Tirar</span></div></div>
+    </div>
+    <div class="tab"><span><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Obra<i class="ponto"></i></span><span class="on"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg>Mudanças</span><span class="fab"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/></svg>Usar</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Ajustes</span></div>
+  </div></div>
+  <div class="fone-wrap"><small>Aba Usar</small><div class="fone">
+    <div class="sb"><span>13:36</span><span>69%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>Usar o FIO</b><small>meu-fio.vercel.app</small></div></div>
+    <div class="corpo">
+      <div class="card lime"><span class="selo l">● No ar</span><h3>Abrir o FIO</h3><p>A versão no ar é de 11/12. As mudanças de hoje entram quando você conferir e publicar.</p><button class="prim">Abrir o FIO</button></div>
+      <div class="card"><h3>Ver o protótipo</h3><p>As telas em tela cheia, para navegar.</p><button class="sec">Abrir o protótipo</button></div>
+      <div class="card"><h3>Testar a ideia</h3><p>500 pessoas de IA olham o FIO e contam o que acharam. ≈ 25 min, usa a sua cota.</p><button class="sec">Testar a ideia</button></div>
+    </div>
+    <div class="tab"><span><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Obra<i class="ponto"></i></span><span><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg>Mudanças</span><span class="fab"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="on"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/></svg>Usar</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Ajustes</span></div>
+  </div></div>
+</div>
+<section class="nota" data-p="a"><div><b>Prós:</b> padrão que todo mundo conhece; cada assunto tem casa; a aba Obra fica curta. <b>Contras:</b> 4 lugares para olhar; o que precisa de você pode estar numa aba que a pessoa não abriu (por isso o ponto âmbar). Ajustes (nuvem, como acompanhar) saem da rolagem principal.</div></section>
+
+<!-- ================= B ================= -->
+<section class="ideia" data-p="b" hidden><div><b>Ideia:</b> a primeira aba, <b>Agora</b>, mostra <b>uma coisa só</b>: a mais importante neste momento (aqui, cadastrar a construtora), com um botão. Embaixo, uma linha de status. As outras abas são <b>Pedidos</b> (tudo o que você pediu, numa lista por situação) e <b>Mais</b> (usar o sistema, protótipo, testar a ideia, onde trabalha, como acompanhar). O Pedir mudança fica fixo acima da barra.</div></section>
+<div class="fones" data-p="b" hidden>
+  <div class="fone-wrap"><small>Agora (precisa de você)</small><div class="fone">
+    <div class="sb"><span>13:36</span><span>69%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>FIO</b><small>96,25% · parada esperando você</small></div></div>
+    <div class="corpo" style="justify-content:center">
+      <div class="card ambar" style="padding:18px"><span class="selo a">⚠ 1 coisa para você · ~5 min</span><h3 style="font-size:20px; margin-top:10px">Cadastre a sua construtora no FIO</h3><p style="font-size:14px">Entre com o seu e-mail e crie a conta da construtora. Depois o Atlas testa o WhatsApp sozinho e fecha a obra.</p><button class="prim" style="height:48px">Abrir o FIO</button><button class="sec">Já fiz: continuar</button><span class="lk">Travou? Falar com o Claude</span></div>
+      <p class="mono" style="text-align:center">Depois disso: 3 testes e a obra fecha em 100%</p>
+    </div>
+    <div class="pedir"><div>🎙 Pedir mudança</div></div>
+    <div class="tab" style="height:64px"><span class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Agora</span><span><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Pedidos</span><span><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg>Mais</span></div>
+  </div></div>
+  <div class="fone-wrap"><small>Agora (nada para você)</small><div class="fone">
+    <div class="sb"><span>13:36</span><span>69%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>FIO</b><small>Trabalhando agora</small></div></div>
+    <div class="corpo" style="justify-content:center">
+      <div class="card" style="padding:18px; text-align:center"><div class="anel" style="justify-content:center"><i></i><div style="text-align:left"><b>97%</b><small style="color:var(--mute)">Testando o WhatsApp</small></div></div><p style="margin-top:12px">Você não precisa fazer nada. O Atlas avisa aqui quando ficar pronto.</p><span class="lk">Ver ao vivo</span></div>
+    </div>
+    <div class="pedir"><div>🎙 Pedir mudança</div></div>
+    <div class="tab" style="height:64px"><span class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Agora</span><span><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Pedidos</span><span><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg>Mais</span></div>
+  </div></div>
+  <div class="fone-wrap"><small>Mais</small><div class="fone">
+    <div class="sb"><span>13:36</span><span>69%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>Mais</b><small>FIO</small></div></div>
+    <div class="corpo">
+      <div class="card"><div class="item"><div><b>Usar o FIO</b><small>meu-fio.vercel.app · no ar</small></div><span class="dir">Abrir ›</span></div><div class="item"><div><b>Ver o protótipo</b><small>As telas em tela cheia</small></div><span class="dir">›</span></div><div class="item"><div><b>Testar a ideia</b><small>500 pessoas de IA · ≈ 25 min</small></div><span class="dir">›</span></div></div>
+      <div class="card"><span class="rot">Como a obra trabalha</span><div class="item" style="margin-top:6px"><div><b>Nuvem quando desligar</b><small>Ligada</small></div><span class="dir">●</span></div><div class="item"><div><b>Como acompanhar</b><small>Automático: segue sozinho e avisa</small></div><span class="dir">›</span></div></div>
+    </div>
+    <div class="pedir"><div>🎙 Pedir mudança</div></div>
+    <div class="tab" style="height:64px"><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>Agora</span><span><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Pedidos</span><span class="on"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg>Mais</span></div>
+  </div></div>
+</div>
+<section class="nota" data-p="b" hidden><div><b>Prós:</b> o mais simples para leigo: abriu a obra, vê só o que importa agora, com um botão. Combina com a regra "um problema, um botão". <b>Contras:</b> quem quer ver tudo precisa ir em Pedidos e Mais; a aba Agora muda de cara conforme o momento (pendência, trabalhando, pronta para publicar).</div></section>
+
+<!-- ================= C ================= -->
+<section class="ideia" data-p="c" hidden><div><b>Ideia:</b> sem abas. A obra vira um painel curto: o andamento em cima e <b>blocos grandes</b> (Precisa de você, Mudanças, Usar o FIO, Ajustes) com um número e uma frase cada. Tocar num bloco abre uma <b>folha que sobe de baixo</b> com o detalhe, sem sair da obra. Embaixo, fixos, <b>Pedir mudança</b> e <b>Claude</b>.</div></section>
+<div class="fones" data-p="c" hidden>
+  <div class="fone-wrap"><small>Painel da obra</small><div class="fone">
+    <div class="sb"><span>13:36</span><span>69%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>FIO</b><small>● Notebook desligado desde 11h23</small></div><span class="pt">⋯</span></div>
+    <div class="corpo">
+      <div class="card"><div class="anel"><i></i><div><b>96,25%</b><small style="color:var(--mute)">Parada esperando você</small></div></div></div>
+      <div class="tiles">
+        <div class="tile ambar larga"><div style="flex:1"><b>Precisa de você</b><small style="display:block">Cadastrar a construtora no FIO · ~5 min</small></div><span class="n">1 ›</span></div>
+        <div class="tile"><span class="n">2</span><b>Mudanças</b><small>1 parada, 1 na fila</small></div>
+        <div class="tile"><span class="n" style="font-size:14px; margin-top:4px">● No ar</span><b>Usar o FIO</b><small>Abrir, protótipo, testar</small></div>
+        <div class="tile larga"><div style="flex:1"><b>Ajustes</b><small style="display:block">Nuvem ligada · automático</small></div><span class="n" style="color:var(--fraco)">›</span></div>
+      </div>
+    </div>
+    <div class="pedir"><div class="l">🎙 Pedir mudança</div><div style="flex:none; width:110px">✦ Claude</div></div>
+  </div></div>
+  <div class="fone-wrap"><small>Folha "Precisa de você"</small><div class="fone">
+    <div class="sb"><span>13:36</span><span>69%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>FIO</b><small>● Notebook desligado desde 11h23</small></div></div>
+    <div class="corpo"><div class="card"><div class="anel"><i></i><div><b>96,25%</b></div></div></div></div>
+    <div class="vela"></div>
+    <div class="folha"><span class="selo a">⚠ Só você pode fazer · ~5 min</span><h3 style="margin:10px 0 6px">Cadastre a sua construtora</h3>
+      <ol style="margin:0; padding-left:18px; color:var(--text); font-size:13.5px; line-height:1.5"><li>Toque em "Abrir o FIO" e entre com o seu e-mail.</li><li>Crie a conta da sua construtora.</li><li>Volte aqui e toque em "Já fiz".</li></ol>
+      <button class="prim">Abrir o FIO</button><button class="sec">Já fiz: continuar</button><span class="lk">Travou? Falar com o Claude</span></div>
+  </div></div>
+  <div class="fone-wrap"><small>Folha "Mudanças"</small><div class="fone">
+    <div class="sb"><span>13:36</span><span>69%</span></div>
+    <div class="cab"><span class="v">‹</span><div><b>FIO</b></div></div>
+    <div class="vela"></div>
+    <div class="folha" style="top:110px"><span class="rot">Mudanças</span>
+      <div class="seg" style="margin:10px 0"><span class="on">Andando</span><span>Para ver</span><span>No ar</span></div>
+      <div class="item"><div style="flex:1"><b>FIO sem o Client-Token</b><div class="barra"><span style="width:90%"></span></div><span class="mono ambar-t">Parada · espera você</span></div></div>
+      <div class="item"><div><b>Ligar a Z-API à entrada</b><small>1º da fila</small></div><span class="dir">Cancelar</span></div>
+      <div class="item"><div><b>Ligar a Z-API (cópia)</b><small>Repetido sem querer</small></div><span class="dir">Tirar</span></div>
+    </div>
+  </div></div>
+</div>
+<section class="nota" data-p="c" hidden><div><b>Prós:</b> a obra inteira cabe numa tela, sem rolar; cada bloco diz o essencial num número; o detalhe abre por cima e fecha com um gesto, sem perder o lugar. <b>Contras:</b> folhas grandes (como a lista de mudanças) ficam apertadas em celular pequeno; é um padrão menos comum que a barra de abas.</div></section>
+
+<script>
+  const abas = document.querySelectorAll('[role="tab"]')
+  abas.forEach((b) => b.addEventListener('click', () => {
+    abas.forEach((x) => x.setAttribute('aria-selected', String(x === b)))
+    document.querySelectorAll('[data-p]').forEach((el) => { if (el.getAttribute('role') !== 'tab') el.hidden = el.dataset.p !== b.dataset.p })
+  }))
+</script>
+</body>
+</html>

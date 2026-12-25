@@ -14223,7 +14223,7 @@ function noArParaCelular$1(est, extra = {}) {
 	return {
 		fase: est.fase,
 		nome: est.nome,
-		endereco: est.endereco,
+		endereco: est.endereco || (est.fase === "noar" && est.nome && /^[a-z0-9-]{3,63}$/.test(est.nome) ? `https://${est.nome}.vercel.app` : null),
 		novidade: extra.novidade ?? false,
 		sugestao: extra.sugestao ?? est.nome,
 		aviso: extra.aviso ?? null,
