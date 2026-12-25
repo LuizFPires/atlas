@@ -910,3 +910,34 @@ test('com pedido em andamento, o término esperado usa a previsão do pedido', a
   expect(prazo).toHaveTextContent(`~${hhmm}`)
   expect(prazo).not.toHaveTextContent('~20h ')
 })
+
+// Luiz (25/12/2026 17h42, protótipo "Aviso do GitHub sem ocupar a obra" aprovado): aviso que não pede nada de você não ocupa o
+// topo da obra. Primeira vez: faixa de uma linha; "Entendi" vira um selo ao lado do nome; o selo abre os detalhes ao lado.
+test('trava que não precisa de você: faixa de uma linha, depois selo; os detalhes abrem ao lado', async () => {
+  try { localStorage.clear() } catch { /* sem armazenamento */ }
+  const { criarTravasFixture } = await import('./ponte-travas')
+  const fx = criarPainelFixture({ agora })
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), trava: { id: 7, tipo: 'github-minutos' as const, servico: 'GitHub' as const, liberaEm: null } }) }
+  const user = userEvent.setup()
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} travas={criarTravasFixture()} sondagemMs={0} /></TemaProvider>)
+  const faixa = await screen.findByRole('status', { name: 'Aviso do GitHub' })
+  expect(faixa).toHaveTextContent(/O GitHub parou de conferir o seu código até dia 1º\. O Atlas confere aqui/)
+  expect(screen.queryByText('O QUE ACONTECEU')).toBeNull()
+  await user.click(within(faixa).getByRole('button', { name: 'Entendi' }))
+  expect(screen.queryByRole('status', { name: 'Aviso do GitHub' })).toBeNull()
+  const selo = screen.getByRole('button', { name: /GitHub sem minutos até dia 1º/ })
+  await user.click(selo)
+  const gaveta = screen.getByRole('dialog', { name: 'Detalhes do aviso do GitHub' })
+  expect(within(gaveta).getByText('O QUE ACONTECEU')).toBeInTheDocument()
+  await user.click(within(gaveta).getByRole('button', { name: 'Fechar os detalhes' }))
+  expect(screen.queryByRole('dialog', { name: 'Detalhes do aviso do GitHub' })).toBeNull()
+})
+
+test('trava que precisa de você continua com o cartão grande no topo', async () => {
+  const { criarTravasFixture } = await import('./ponte-travas')
+  const fx = criarPainelFixture({ agora })
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), trava: { id: 3, tipo: 'supabase-dormindo' as const, servico: 'Supabase' as const, liberaEm: null } }) }
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} travas={criarTravasFixture()} sondagemMs={0} /></TemaProvider>)
+  expect(await screen.findByRole('heading', { name: /O caderno do seu sistema dormiu/ })).toBeInTheDocument()
+  expect(screen.queryByRole('status', { name: /Aviso do/ })).toBeNull()
+})

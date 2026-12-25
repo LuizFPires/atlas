@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aviso do GitHub sem ocupar a obra · protótipo</title>
+<meta name="claude:search" content="Protótipo do Atlas no computador para o aviso de GitHub sem minutos: faixa de uma linha na primeira vez, depois selo ao lado de Nuvem ligada e folha lateral com os detalhes; o cartão grande só volta se precisar de você. Obra Claudete, tema escuro.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5/index.css">
+<style>
+  :root { --bg:#141619; --card:#1e2125; --card-b:#2c3036; --text:#edefea; --mute:#b4bbb2; --fraco:#8e968c; --lime:#c6f135; --on:#141619; --soft:#232b12; --ambar:#f2b84b; --ambar-soft:#33280f;
+    --f:'Geist Variable',system-ui,sans-serif; --m:'Geist Mono Variable',ui-monospace,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#0e1012; color:var(--text); font-family:var(--f); }
+  .topo { max-width:1320px; margin:0 auto; padding:26px 32px 6px; }
+  .rot { font:600 11px var(--m); letter-spacing:.12em; color:var(--fraco); text-transform:uppercase; }
+  h1 { margin:6px 0; font-size:25px; }
+  .topo p { margin:0; color:var(--mute); font-size:15px; line-height:1.55; max-width:1000px; }
+  .abas { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .abas button { min-height:40px; padding:0 16px; border-radius:999px; border:1px solid var(--card-b); background:transparent; color:var(--mute); font:600 14px var(--f); cursor:pointer; }
+  .abas button[aria-selected="true"] { background:var(--soft); border-color:var(--lime); color:var(--text); }
+  .nota { max-width:1320px; margin:12px auto 0; padding:0 32px; }
+  .nota div { border:1px solid var(--card-b); border-radius:14px; padding:12px 16px; color:var(--mute); font-size:14.5px; line-height:1.55; background:#16191c; }
+  .nota b { color:var(--text); }
+  .tela { max-width:1320px; margin:16px auto 48px; padding:0 32px; }
+  .app { position:relative; border:1px solid var(--card-b); border-radius:18px; overflow:hidden; background:var(--bg); display:flex; min-height:640px; }
+  .menu { width:64px; background:#101214; border-right:1px solid var(--card-b); display:flex; flex-direction:column; align-items:center; gap:22px; padding-top:22px; color:var(--fraco); font-size:18px; }
+  .menu .logo { color:var(--lime); font-weight:800; }
+  .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .cab { display:flex; align-items:flex-end; gap:16px; padding:18px 24px 14px; border-bottom:1px solid var(--card-b); flex-wrap:wrap; }
+  .cab .volta { font:600 11px var(--m); letter-spacing:.12em; color:var(--fraco); display:block; margin-bottom:4px; }
+  .cab b.nome { font-size:26px; }
+  .selos { display:flex; gap:8px; align-items:center; margin-left:6px; margin-bottom:3px; flex-wrap:wrap; }
+  .selo { display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 13px; border-radius:999px; font:600 13px var(--f); border:1.5px solid var(--lime); color:var(--lime); background:transparent; }
+  .selo.gh { border-color:#5a4718; color:var(--ambar); background:var(--ambar-soft); cursor:pointer; }
+  .selo.gh:hover { border-color:var(--ambar); }
+  .selo i { width:8px; height:8px; border-radius:50%; background:currentColor; display:inline-block; }
+  .partes { display:flex; gap:4px; padding:4px; border:1px solid var(--card-b); border-radius:14px; margin-left:auto; }
+  .partes span { padding:8px 14px; border-radius:10px; font:600 14px var(--f); color:var(--mute); }
+  .partes span.on { background:var(--lime); color:var(--on); }
+  .icones { display:flex; gap:6px; }
+  .icones span { width:40px; height:40px; border:1px solid var(--card-b); border-radius:11px; display:grid; place-items:center; color:var(--mute); font-size:14px; }
+  .corpo { padding:16px 24px 24px; display:flex; flex-direction:column; gap:14px; flex:1; }
+  .faixa { display:flex; align-items:center; gap:14px; border:1px solid #5a4718; background:var(--ambar-soft); border-radius:14px; padding:12px 16px; }
+  .faixa .ic { color:var(--ambar); font-size:18px; }
+  .faixa p { margin:0; flex:1; font-size:14.5px; line-height:1.45; }
+  .btn { height:38px; padding:0 16px; border-radius:11px; border:1px solid var(--card-b); background:transparent; color:var(--text); font:600 13.5px var(--f); cursor:pointer; white-space:nowrap; }
+  .btn.prim { background:var(--lime); color:var(--on); border:0; }
+  .btn.lk { border:0; color:var(--lime); text-decoration:underline; padding:0 6px; }
+  .canteiro { flex:1; min-height:420px; border-radius:18px; border:1px solid var(--card-b); position:relative; overflow:hidden;
+    background:linear-gradient(180deg,#6d7d8d 0%,#93a1ad 45%,#3c5b3a 46%,#2d4a2b 100%); }
+  .predio { position:absolute; left:46%; bottom:18%; width:150px; height:190px; background:repeating-linear-gradient(0deg,#d9c35a 0 14px,#6b6a5d 14px 22px); border:3px solid #8a6a2c; box-shadow:0 10px 30px #0006; }
+  .grua { position:absolute; left:62%; bottom:18%; width:10px; height:300px; background:repeating-linear-gradient(0deg,#c9a12a 0 8px,transparent 8px 16px); border-left:3px solid #c9a12a; border-right:3px solid #c9a12a; }
+  .hud { position:absolute; left:16px; top:16px; background:#141619e6; border:1px solid var(--card-b); border-radius:14px; padding:12px 14px; }
+  .hud .pct { font-size:34px; font-weight:800; color:var(--lime); display:block; }
+  .hud small { color:var(--mute); font-size:12px; }
+  .hud2 { position:absolute; right:16px; top:16px; background:#141619e6; border:1px solid var(--card-b); border-radius:14px; padding:10px 14px; text-align:right; }
+  .hud2 b { display:block; font-size:16px; } .hud2 small { color:var(--fraco); font-size:11.5px; }
+  .gaveta { position:absolute; top:0; right:0; bottom:0; width:430px; background:#1a1d20; border-left:1px solid var(--card-b); box-shadow:-24px 0 48px #0008; padding:20px; display:flex; flex-direction:column; gap:12px; overflow:auto; }
+  .gaveta .tit { font-size:20px; font-weight:700; line-height:1.3; }
+  .bloco { background:var(--card); border:1px solid var(--card-b); border-radius:14px; padding:12px 14px; }
+  .bloco p { margin:6px 0 0; color:var(--mute); font-size:13.5px; line-height:1.5; }
+  .ok { color:var(--lime); font-size:13.5px; display:flex; gap:8px; align-items:flex-start; line-height:1.5; }
+  .opcao { border:1px solid var(--card-b); border-radius:14px; padding:12px 14px; display:flex; gap:10px; align-items:center; }
+  .opcao.rec { border-color:var(--lime); }
+  .opcao div { flex:1; } .opcao b { font-size:14.5px; display:block; } .opcao small { color:var(--mute); font-size:12.5px; line-height:1.45; display:block; margin-top:3px; }
+  .chip { font:600 10.5px var(--m); letter-spacing:.08em; color:var(--on); background:var(--lime); border-radius:999px; padding:2px 8px; margin-left:6px; vertical-align:2px; }
+  .fecha { position:absolute; top:16px; right:16px; width:34px; height:34px; border-radius:50%; border:1px solid var(--card-b); display:grid; place-items:center; color:var(--mute); }
+  .grande { border:1.5px solid var(--ambar); border-radius:18px; padding:18px; background:#1f1b12; display:flex; flex-direction:column; gap:10px; }
+  .grande .tag { align-self:flex-start; font:600 11px var(--m); letter-spacing:.1em; color:var(--on); background:var(--ambar); padding:4px 10px; border-radius:999px; }
+  .grande b.t { font-size:21px; }
+  .grande p { margin:0; color:var(--mute); font-size:14.5px; line-height:1.5; }
+  .diario { position:absolute; right:16px; bottom:16px; width:330px; background:#141619ee; border:1px solid var(--card-b); border-radius:12px; padding:10px 12px; font:500 11.5px var(--m); color:var(--mute); line-height:1.6; }
+  .diario b { color:var(--lime); font-weight:600; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header class="topo">
+  <span class="rot">Atlas · protótipo · computador</span>
+  <h1>Aviso do GitHub sem ocupar a obra</h1>
+  <p>Regra: <b>aviso que não pede nada de você não ocupa o topo da obra.</b> Na primeira vez aparece uma faixa de uma linha; depois do "Entendi" ela vira um selo ao lado de "Nuvem ligada". O selo abre os detalhes numa folha lateral. O cartão grande só volta se passar a precisar de você. Exemplo com a obra Claudete.</p>
+  <div class="abas" role="tablist">
+    <button role="tab" aria-selected="true" data-p="1">1 · Primeira vez: faixa de uma linha</button>
+    <button role="tab" aria-selected="false" data-p="2">2 · Dia a dia: selo</button>
+    <button role="tab" aria-selected="false" data-p="3">3 · Clicou no selo: detalhes ao lado</button>
+    <button role="tab" aria-selected="false" data-p="4">4 · Só se precisar de você: cartão grande</button>
+    <button role="tab" aria-selected="false" data-p="5">5 · Dia 1º: o GitHub voltou</button>
+  </div>
+</header>
+
+<section class="nota" data-p="1"><div><b>Primeira vez.</b> Uma linha só, no lugar do cartão que hoje ocupa a tela. "Entendi" a transforma no selo; "Ver detalhes" abre a folha lateral (tela 3). O canteiro e o andamento continuam à vista.</div></section>
+<section class="nota" data-p="2" hidden><div><b>Dia a dia.</b> O aviso mora num selo âmbar ao lado de "Nuvem ligada": dá para saber que existe sem ele tomar a tela. A obra continua normal.</div></section>
+<section class="nota" data-p="3" hidden><div><b>Clicou no selo.</b> Os três blocos de hoje (o que aconteceu, passa sozinho?, o que o Atlas faz) e as duas opções aparecem numa folha lateral, por cima do canteiro, e fecham com o X. O texto deixa claro que o projeto está público <b>por escolha sua</b>.</div></section>
+<section class="nota" data-p="4" hidden><div><b>Só se precisar de você.</b> Se a conferência aqui no computador também falhar e houver uma escolha a fazer, o aviso volta grande, com um botão só (a regra "um problema, um botão").</div></section>
+<section class="nota" data-p="5" hidden><div><b>Dia 1º.</b> Quando o GitHub libera, o selo some sozinho e o diário registra que o GitHub voltou e que o projeto voltou a ser privado.</div></section>
+
+<div class="tela">
+  <div class="app">
+    <nav class="menu"><span class="logo">▲</span><span>›</span><span>＋</span><span>⌂</span><span>✓</span><span>$</span><span>✦</span></nav>
+    <div class="main">
+      <div class="cab">
+        <div><span class="volta">← CANTEIRO DE OBRAS</span><b class="nome">Claudete</b></div>
+        <div class="selos">
+          <span class="selo"><i></i>Nuvem ligada</span>
+          <span class="selo gh" data-mostra="2 3 4">⚠ GitHub sem minutos até 1º · o Atlas confere aqui</span>
+        </div>
+        <div class="partes"><span class="on">Obra</span><span>Protótipo</span></div>
+        <div class="icones"><span>▤</span><span>▦</span><span>▥</span><span>◉</span><span>≡</span><span>⌕</span><span>⛓</span></div>
+      </div>
+      <div class="corpo">
+        <div class="faixa" data-mostra="1">
+          <span class="ic">⚠</span>
+          <p>O GitHub parou de conferir o seu código até dia 1º. O Atlas confere aqui no seu computador e a obra continua.</p>
+          <button class="btn prim">Entendi</button><button class="btn lk">Ver detalhes</button>
+        </div>
+        <div class="grande" data-mostra="4">
+          <span class="tag">PRECISA DE VOCÊ</span>
+          <b class="t">A conferência aqui no computador também não passou.</b>
+          <p>Sem o GitHub e sem a conferência daqui, a obra não pode seguir sem risco. Escolha como continuar.</p>
+          <div><button class="btn prim">Aumentar o limite no GitHub</button></div>
+        </div>
+        <div class="canteiro">
+          <div class="hud"><span class="rot" style="color:var(--lime)">● Trabalhando</span><span class="pct">41,81%</span><small>Etapa M5 de 11 · Emitir a nota de verdade</small></div>
+          <div class="hud2"><small>TÉRMINO ESPERADO</small><b>Hoje, ~21h</b><small>faltam ≈ 3 h 18 de trabalho</small></div>
+          <div class="grua"></div><div class="predio"></div>
+          <div class="diario" data-mostra="5"><b>Dia 1º, 00h02</b> · O GitHub voltou: a conferência voltou para lá e o projeto voltou a ser privado.</div>
+        </div>
+      </div>
+    </div>
+    <aside class="gaveta" data-mostra="3">
+      <span class="fecha">✕</span>
+      <span class="rot" style="color:var(--ambar)">GitHub · volta dia 1º sozinho</span>
+      <span class="tit">O GitHub parou de conferir o seu código. A obra continua.</span>
+      <div class="bloco"><span class="rot">O que aconteceu</span><p>O GitHub confere cada parte nova do sistema. No plano grátis ele dá um tanto de minutos por mês, e os deste mês acabaram.</p></div>
+      <div class="bloco"><span class="rot">Passa sozinho?</span><p>Sim. Dia 1º os minutos voltam e o Atlas percebe sozinho. Você não precisa fazer nada.</p></div>
+      <div class="bloco"><span class="rot">O que o Atlas faz</span><p>Faz a mesma conferência aqui no seu computador (testes, revisão, montagem) e continua construindo. Nada fica sem conferir.</p></div>
+      <span class="ok">✓ Projeto público por escolha sua, até o GitHub liberar. O Atlas volta para privado sozinho no dia 1º.</span>
+      <div class="opcao rec"><div><b>Deixar o Atlas conferir aqui <span class="chip">RECOMENDADO</span></b><small>Não custa nada e não expõe o seu código. O computador trabalha um pouco mais.</small></div><span class="ok" style="white-space:nowrap">✓ Já está assim</span></div>
+      <div class="opcao"><div><b>Aumentar o limite no GitHub</b><small>Você põe um valor máximo de gasto na sua conta. Custa por minuto usado. O Atlas mostra onde clicar.</small></div><button class="btn">Mostrar onde</button></div>
+    </aside>
+  </div>
+</div>
+<script>
+  const abas = document.querySelectorAll('[role="tab"]')
+  function mostrar(p) {
+    abas.forEach((x) => x.setAttribute('aria-selected', String(x.dataset.p === p)))
+    document.querySelectorAll('section.nota').forEach((el) => { el.hidden = el.dataset.p !== p })
+    document.querySelectorAll('[data-mostra]').forEach((el) => { el.hidden = !el.dataset.mostra.split(' ').includes(p) })
+  }
+  abas.forEach((b) => b.addEventListener('click', () => mostrar(b.dataset.p)))
+  mostrar('1')
+</script>
+</body>
+</html>
