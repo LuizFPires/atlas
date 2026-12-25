@@ -1098,6 +1098,12 @@ if (prepararMac && app.isPackaged) app.whenReady().then(() => {
 const tampa = criarTampa({ dadosApp: app.getPath('userData'), rodar: (args) => rodarProcesso(powercfg, args, { env: envMinimo(), timeoutMs: 15_000 }) })
 handle('atlas:tampa:ajustada', () => tampa.ajustada())
 handle('atlas:tampa:ajustar', () => tampa.ajustar())
+// Luiz (25/12/2026): o Atlas não conseguiu ajustar; abre a tela do Windows "Escolher a função do fechamento da tampa" (argumentos fixos).
+handle('atlas:tampa:abrirConfiguracao', () => {
+  if (process.platform !== 'win32') return
+  const exe = require('node:path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'control.exe')
+  require('node:child_process').spawn(exe, ['/name', 'Microsoft.PowerOptions', '/page', 'pageGlobalSettings'], { detached: true, stdio: 'ignore', windowsHide: false }).unref()
+})
 const { lerPlanoDoTexto } = require('./adaptadores/painel.cjs')
 const algumaObraEmConstrucao = async () => {
   for (const p of await obras.listar()) {

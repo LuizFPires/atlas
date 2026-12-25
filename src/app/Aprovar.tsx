@@ -15,7 +15,12 @@ import type { CapacidadeId } from '../kit/capacidades'
 import './aprovar.css'
 
 /** O notebook é o canteiro (TP1Tampa): ajustar a tampa na tomada (powercfg, com o clique da pessoa). Só no Atlas instalado. */
-export interface PonteTampa { ajustada(): Promise<boolean>; ajustar(): Promise<{ ok: true } | { ok: false; motivo: string }> }
+export interface PonteTampa {
+  ajustada(): Promise<boolean>
+  ajustar(): Promise<{ ok: true } | { ok: false; motivo: string; etapa?: string; saida?: string }>
+  /** Luiz (25/12/2026): quando o Atlas não consegue ajustar, abre a tela do Windows onde a pessoa escolhe o que a tampa faz. */
+  abrirConfiguracao?(): Promise<void>
+}
 const CHAVE_EU_CUIDO = 'atlas:tampa:eu-cuido'
 
 interface Props {
@@ -331,7 +336,9 @@ export function Aprovar({ obra, construcao, claude, modos, onComecou, tampa, nuv
                     : <Botao onClick={() => void ajustarTampa()} disabled={avisoTampa === 'ajustando'}>{avisoTampa === 'ajustando' ? 'Ajustando…' : 'Ajustar para mim'}</Botao>}
                   {palavras().ajustaTampa && avisoTampa !== 'ajustado' && <Botao variante="secundario" onClick={() => { try { localStorage.setItem(CHAVE_EU_CUIDO, '1') } catch { /* nada */ } setAvisoTampa(null); void comecar() }}>Eu deixo a tampa aberta</Botao>}
                 </div>
-                {avisoTampa === 'nao-deu' && <span className="at-apr__tampa-erro" role="alert">Não consegui ajustar o Windows daqui. Deixe a tampa aberta enquanto a obra anda.</span>}
+                {avisoTampa === 'nao-deu' && (tampa?.abrirConfiguracao
+                  ? <span className="at-apr__tampa-erro" role="alert">Este Windows não deixou o Atlas mudar sozinho. Faça em 1 minuto: toque no botão abaixo; em “Ao fechar a tampa”, na coluna “Na tomada”, escolha “Nada a fazer” e toque em “Salvar alterações”. <Botao variante="secundario" onClick={() => { void tampa.abrirConfiguracao!().catch(() => undefined) }}>Abrir a configuração da tampa</Botao></span>
+                  : <span className="at-apr__tampa-erro" role="alert">Não consegui ajustar o Windows daqui. Deixe a tampa aberta enquanto a obra anda.</span>)}
               </li>
               {naNuvem
                 ? <li><b>Desligou? A obra segue na nuvem</b> do seu GitHub e volta para o notebook quando ele ligar de novo. Nada se perde.</li>

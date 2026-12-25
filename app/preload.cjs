@@ -143,7 +143,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     relato: (pasta) => chamar('atlas:planilha:relato', String(pasta)),
   },
   // O notebook é o canteiro (TP1Tampa): ajustar a tampa na tomada.
-  tampa: { ajustada: () => chamar('atlas:tampa:ajustada'), ajustar: () => chamar('atlas:tampa:ajustar') },
+  tampa: { ajustada: () => chamar('atlas:tampa:ajustada'), ajustar: () => chamar('atlas:tampa:ajustar'), abrirConfiguracao: () => chamar('atlas:tampa:abrirConfiguracao') },
   // Fichas de trava (T1Travas): a tela diz só o TIPO da trava; o endereço é fixo no processo principal.
   travas: {
     site: (tipo, b) => chamar('atlas:travas:site', String(tipo), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
