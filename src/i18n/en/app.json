@@ -1,4 +1,7 @@
 {
+"Me mostra a tela onde você está: tire um print (no Windows: Windows + Shift + S) e cole aqui com Ctrl+V, ou toque em \"Colar o print copiado\". Olhando a sua tela eu te digo o caminho certo.": "Show me the screen you are on: take a screenshot (on Windows: Windows + Shift + S) and paste it here with Ctrl+V, or tap \"Paste the copied screenshot\". Looking at your screen I will tell you the right way.",
+"Não aparece isso para mim": "I don't see this",
+"Não aparece isso para mim.": "I don't see this.",
 "{0} Você está na {1}. Travou? Me conta o que aconteceu ou cole um print com Ctrl+V.{2}": "{0} You're on {1}. Stuck? Tell me what happened or paste a screenshot with Ctrl+V.{2}",
 "Mudança pronta para você ver": "Change ready for you to see",
 "Uma mudança sua está pronta para você ver": "One of your changes is ready for you to see",

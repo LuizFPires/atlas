@@ -36,7 +36,8 @@ test('passos curtos, tradução do inglês e uma ação por vez: "Abrir a págin
   expect(await screen.findByText(/A Vercel não está enxergando a pasta/)).toBeInTheDocument()
   expect(screen.getByText(/Marque a pasta da sua obra/)).toBeInTheDocument()
   expect(screen.getByLabelText('O que quer dizer')).toHaveTextContent('Save quer dizer “Salvar”')
-  const acoes = () => screen.getAllByRole('button').filter((b) => b.closest('.at-ajuda-p__acoes'))
+  // Uma ação em destaque por resposta; "Não aparece isso para mim" é link discreto (MELHORIAS-AJUDA-ATLAS.md).
+  const acoes = () => screen.getAllByRole('button').filter((b) => b.closest('.at-ajuda-p__acoes') && !b.classList.contains('at-ajuda-p__link'))
   expect(acoes().map((b) => b.textContent)).toEqual(['Abrir a página certa'])
   await userEvent.click(screen.getByRole('button', { name: 'Abrir a página certa' }))
   expect(ajuda.abertas).toEqual([{ id: 'github-apps', url: 'https://github.com/settings/installations' }])
@@ -320,4 +321,33 @@ test('reaberta, a conversa anterior volta e nada é mandado de novo', async () =
   render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'menu', pasta: 'C:/Obras/fio' }} onFechar={() => {}} historico={antes} /></TemaProvider>)
   expect(screen.getByText('onde fica o token?')).toBeInTheDocument()
   expect(ajuda.pedidos).toHaveLength(n)
+})
+
+// Luiz (25/12/2026, MELHORIAS-AJUDA-ATLAS.md): FIO travou num passo da Z-API (conta Omni, sem o menu). A Ajuda repetiu o roteiro.
+describe('quem travou num passo: primeiro a tela, depois a explicação', () => {
+  const png = () => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])], 'print.png', { type: 'image/png' })
+  const tela = { origem: 'menu' as const, obra: 'Fio', pasta: 'C:/Obras/fio', onde: 'a tela "Z-API: precisa de você", passo 1 de 3' }
+  it('"travei, não aparece esse menu" sem print: pede a tela (sem gastar o Claude); o print colado já vai, em modo diagnóstico', async () => {
+    const ajuda = criarAjudaFixture()
+    render(<TemaProvider><Ajuda ajuda={ajuda} contexto={tela} onFechar={() => {}} /></TemaProvider>)
+    await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'travei, não aparece esse menu Segurança{Enter}')
+    expect(await screen.findByText(/Me mostra a tela onde você está/)).toBeInTheDocument()
+    expect(ajuda.pedidos).toHaveLength(0)
+    await act(async () => { fireEvent.paste(screen.getByLabelText('Mensagem para o Claude'), { clipboardData: { files: [png()], items: [], getData: () => '' } }) })
+    await vi.waitFor(() => expect(ajuda.pedidos).toHaveLength(1))
+    expect(ajuda.pedidos[0]).toContain('## Modo diagnóstico')
+    expect(ajuda.pedidos[0]).toContain('travei, não aparece esse menu Segurança')
+  })
+  it('"Não aparece isso para mim" na resposta: pede a tela, sem repetir o roteiro', async () => {
+    const ajuda = criarAjudaFixture()
+    render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ ...tela, erro: { titulo: 'x', detalhe: 'Repository not found' } }} onFechar={() => {}} /></TemaProvider>)
+    await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'como faço?{Enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Não aparece isso para mim' }))
+    expect(await screen.findByText(/Me mostra a tela onde você está/)).toBeInTheDocument()
+    expect(ajuda.pedidos).toHaveLength(1)
+  })
+  it('aberta pelo "Não aparece isso para mim" de um passo: já pede a tela', () => {
+    render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={{ ...tela, naoAparece: 'Abra a Z-API e toque em Segurança' }} onFechar={() => {}} /></TemaProvider>)
+    expect(screen.getByText(/Me mostra a tela onde você está/)).toBeInTheDocument()
+  })
 })

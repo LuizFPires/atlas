@@ -57,7 +57,7 @@ interface Props {
   ocorrencias?: PonteOcorrencias
   /** Abre a Ajuda do Atlas (F11). */
   /** Sem argumento: abre o Claude. Com pedido (Luiz, 09/12/2026, opção C): abre o Claude já pedindo (e com o motivo da parada). */
-  onPedirAjuda?: (c?: { pedido?: string; erro?: string; origem?: 'tela'; tela?: string; onde?: string }) => void
+  onPedirAjuda?: (c?: { pedido?: string; erro?: string; origem?: 'tela'; tela?: string; onde?: string; naoAparece?: string }) => void
   /** Abre o site do Claude nos planos (F10). */
   onVerMax?: () => void
   /** De quanto em quanto tempo relê o andamento (ms); 0 desliga (testes). */

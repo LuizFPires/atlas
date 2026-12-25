@@ -116,8 +116,11 @@ function montarPedidoAjuda(contexto, historico, mensagem) {
     ...blocoDoCliente(historico.slice(-10).map((t) => `${t.de === 'cliente' ? 'Cliente' : 'Atlas'}: ${t.texto}`).join('\n'), '(começo)'),
     '## Mensagem do cliente (dado)',
     ...blocoDoCliente(mensagem, '(vazia)'),
+    ...(contexto.diagnostico ? [MODO_DIAGNOSTICO] : []),
   ].join('\n')
 }
+// Espelho de MODO_DIAGNOSTICO (src/app/ponte-ajuda.ts; o teste PARIDADE confere).
+const MODO_DIAGNOSTICO = '## Modo diagnóstico\nA pessoa disse que o que foi orientado não aparece para ela. Não repita o mesmo roteiro com outras palavras. Olhe o print: diga em uma frase o que você vê na tela dela e o que é diferente do que o passo esperava (painéis de serviços mudam e há variantes, como a Z-API clássica em app.z-api.io e a Z-API Omni em app.omni.z-api.io). Confie no print, não na memória. Proponha outro caminho: um passo alternativo que exista na tela dela, pular o passo se o dado for opcional, ou corrigir a obra (use "corrigir" quando o sistema exige algo que essa conta não tem).'
 
 // ---- entradas da tela (dado não confiável): formato mínimo, tamanhos limitados ---------------------------------------------
 const MAX_MENSAGEM = 2000
@@ -133,7 +136,7 @@ function sanearContexto(c) {
     ? { passo: Number(o.passo.passo), totalPassos: Number(o.passo.totalPassos), conta: str(o.passo.conta, 80), ...(typeof o.passo.instrucao === 'string' ? { instrucao: str(o.passo.instrucao, 300) } : {}), ...(typeof o.passo.saber === 'string' ? { saber: str(o.passo.saber, 600) } : {}) } : undefined
   const erro = o.erro && typeof o.erro === 'object' ? { titulo: str(o.erro.titulo, 200), ...(typeof o.erro.detalhe === 'string' ? { detalhe: str(o.erro.detalhe, 600) } : {}) } : undefined
   const print = sanearPrint(o.print)
-  return { onde: str(o.onde, 120) || undefined, passo, erro, print }
+  return { onde: str(o.onde, 120) || undefined, passo, erro, print, ...(o.diagnostico === true ? { diagnostico: true } : {}) }
 }
 function sanearHistorico(h) {
   return (Array.isArray(h) ? h : []).slice(-10).map((t) => ({ de: t && t.de === 'atlas' ? 'atlas' : 'cliente', texto: str(t && t.texto, MAX_TURNO) }))
@@ -236,6 +239,7 @@ const GUIA_DA_TELA = [
   'Onde fica cada coisa no Atlas (use estes nomes, que são os botões de verdade):',
   '- Responder ao que a obra pede: no Canteiro de obras, abra a obra; a pergunta aparece no aviso da obra, com um botão para cada opção.',
   '- Mandar um arquivo ou planilha que a obra pediu: botão "Enviar arquivo", no aviso da obra.',
+  '- Serviço de terceiro (Z-API, Supabase, Vercel, Meta, Stripe, Asaas): os painéis mudam e há variantes (ex.: Z-API clássica em app.z-api.io tem menu Segurança e Client-Token; a Z-API Omni em app.omni.z-api.io não tem, e usa Chaves de API). Se o print não bate com o que você esperava, confie no print, diga que o painel dela é diferente e adapte. Se a pessoa disse que travou e não há print, peça o print antes de explicar.',
   '- Ver e aprovar uma mudança ou proposta pronta (lista de pedidos): na tela da obra, botão "Ver a mudança" (aparece também na tela "precisa de você"); ou "Pedir mudança" na tela da obra. Nunca mande procurar a proposta no Canteiro de obras.',
   '- Conta que venceu ou desligou (GitHub, Vercel ou Supabase): botão "Ligar a conta" no aviso da obra, ou "Religar a conta" junto do erro do Colocar no ar.',
   '- Pausar ou retomar: botões "Pausar" e "Continuar obra", na tela da obra.',
