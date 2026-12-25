@@ -140,6 +140,8 @@ Na obra, quando chove, a concretagem fica para amanhã e a equipe segue com o qu
 
 **Quando aparecer** (no relatório do implementador, do qa, do despachante ou num comando seu): registre com `node .claude/hooks/ocorrencias.cjs abrir --servico <nome> --motivo "<erro em uma linha>" --acao "<o que fazer quando liberar>" --teste "<comando que prova que liberou>" --liberar-em <AAAA-MM-DDTHH:MM> --bloqueia "MN:<tarefa>,..."` (com `--pessoa "<passo a passo para um leigo>" --destino <sistema|arquivo|atlas|site:id>` quando só o cliente pode resolver), anote `⏸ aguardando ocorrência #<id>` no `Notas:` do milestone e **siga a obra** com o que não depende dela. **Antes de registrar, de dar baixa, ou se tudo o que resta depender de ocorrências, leia `.claude/skills/construir/ocorrencias.md`**: lá estão o passo a passo, o `--pessoa`, as travas conhecidas (GitHub, Vercel, Supabase, login), a prevenção da Vercel e a retomada agendada. Na obra do Atlas (`ATLAS_APP=1`), nunca peça comando ao usuário para uma trava: a ficha do Atlas explica e resolve. Quando o `vercel` responder com uma linha que começa por `Atlas:`, faça o que ela diz.
 
+**Colocar no ar só quando falta** (Luiz, 25/12/2026, FIO): antes de pedir ao dono "Colocar no ar" ou "Publicar a versão nova", e antes de dizer que um teste espera a publicação, rode `node .claude/hooks/no-ar.cjs`. Se ele disser que **já está no ar com a versão de agora**, não peça a publicação: siga para o próximo passo de verdade (ex.: o teste de ponta a ponta no endereço no ar). O livro de ocorrências recusa esse pedido sozinho.
+
 ## 3. Guarde o estado
 
 Ao fim de **cada etapa**, grave o `roteiro.json` escolhido (não o inclua em commits; se a pasta for versionada, sugira ignorar só esse arquivo):

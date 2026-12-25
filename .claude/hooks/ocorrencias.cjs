@@ -68,6 +68,12 @@ switch (cmd) {
       console.error('Falta --destino: onde o cliente faz o passo. Use --destino sistema (no sistema da obra), --destino arquivo (pelo "Enviar arquivo"), --destino atlas (numa tela do Atlas) ou --destino site:<' + SITES_DESTINO.join('|') + '>. Sem destino a tela não tem o botão que leva o cliente ao lugar certo.');
       process.exit(1);
     }
+    // Luiz (25/12/2026 17h04, FIO): pediu ao dono "Colocar no ar" com o sistema JÁ no ar na versão de agora. Regra fixa: confere antes.
+    if (a.pessoa && /coloc\w* no ar|publicar a vers[aã]o nova/i.test(String(a.pessoa))) {
+      const { spawnSync } = require('node:child_process');
+      const r = spawnSync(process.execPath, [path.join(__dirname, 'no-ar.cjs')], { cwd: process.cwd(), env: process.env, encoding: 'utf8' });
+      if (r.status === 0) { console.error(`Não registrei: ${String(r.stdout).trim()}`); process.exit(1); }
+    }
     const o = {
       id: d.proximo_id++, status: 'aberta', servico: a.servico, motivo: a.motivo, acao: a.acao,
       teste: a.teste || null, liberar_em: dataISO(a['liberar-em']),
