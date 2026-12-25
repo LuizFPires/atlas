@@ -1,4 +1,11 @@
 {
+"pausada por você": "paused by you",
+"a obra precisa de você (veja na tela da obra)": "the project needs you (see the project screen)",
+"esperando a cota do Claude voltar; continua sozinha": "waiting for the Claude quota to come back; it continues on its own",
+"ninguém trabalhando agora; o Atlas religa sozinho": "nobody working right now; Atlas restarts it on its own",
+"Parada · {0}% · {1}": "Stopped · {0}% · {1}",
+"Sendo feita agora · {0}%{1}": "Being done now · {0}%{1}",
+"Ver o que falta": "See what's missing",
 "Este Windows não deixou o Atlas mudar sozinho. Faça em 1 minuto: toque no botão abaixo; em “Ao fechar a tampa”, na coluna “Na tomada”, escolha “Nada a fazer” e toque em “Salvar alterações”.": "This Windows didn't let Atlas change it on its own. It takes 1 minute: tap the button below; under “When I close the lid”, in the “Plugged in” column, choose “Do nothing” and tap “Save changes”.",
 "Abrir a configuração da tampa": "Open the lid settings",
 "Pular este passo (é opcional)": "Skip this step (it's optional)",

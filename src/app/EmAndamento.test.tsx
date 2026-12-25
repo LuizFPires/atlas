@@ -1,5 +1,6 @@
 // Luiz (24/12/2026 19h01/19h04, FIO): o pedido já autorizado fica na tela principal da obra, com o status (fazendo / na fila),
 // quanto já andou e a previsão de término. Ninguém precisa "correr atrás" do que já pediu.
+import { vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { EmAndamento } from './EmAndamento'
@@ -36,4 +37,32 @@ test('"Ver ao vivo" leva ao canteiro', async () => {
   render(<EmAndamento pedidos={[fazendo]} agora={agora} onVerAoVivo={onVer} />)
   await userEvent.click(screen.getByRole('button', { name: 'Ver ao vivo' }))
   expect(onVer).toHaveBeenCalled()
+})
+
+// Luiz (25/12/2026 09h53): a obra parada (esperando ele) e o cartão dizendo "Sendo feita agora · 95%". Tem que dizer a verdade.
+test('obra parada: o cartão diz que está parada (sem "Sendo feita agora" nem horário de término)', () => {
+  render(<EmAndamento pedidos={[fazendo, naFila]} agora={agora} parada="a obra precisa de você" />)
+  const card = screen.getByRole('region', { name: 'Mudanças em andamento' })
+  expect(card).toHaveTextContent('Parada · 35% · a obra precisa de você')
+  expect(card).not.toHaveTextContent('Sendo feita agora')
+  expect(card).not.toHaveTextContent('termina por volta')
+  expect(card).not.toHaveTextContent('Já está autorizado: você não precisa fazer nada')
+})
+
+test('paradaDaObra: trabalhando → nada; pausada; precisa de você; parada sem ninguém', async () => {
+  const { paradaDaObra } = await import('./EmAndamento')
+  const base = { pct: 0.9, tarefas: 1, feitas: 0, etapa: null, etapas: [], restante: null, previsao: null, agora: [], pausadaPorVoce: false, parada: null, etapaPronta: null, temTeste: false }
+  expect(paradaDaObra({ ...base, agora: [{ sigla: 'IM', quem: 'Implementador', oque: 'x', tom: 'ativo' }] })).toBeNull()
+  expect(paradaDaObra({ ...base, pausadaPorVoce: true })).toMatch(/pausada por você/)
+  expect(paradaDaObra({ ...base, vigia: { situacao: 'precisa-voce', tentativa: 3, de: 3, motivo: 'x' } })).toMatch(/precisa de você/)
+  expect(paradaDaObra(base)).toMatch(/ninguém trabalhando/)
+})
+
+// Luiz (25/12/2026 09h57): "Ver ao vivo" com a obra parada caía na tela "precisa de você". Com a obra parada, o link diz o que é.
+test('obra parada: o link vira "Ver o que falta"', async () => {
+  const ir = vi.fn()
+  render(<EmAndamento pedidos={[fazendo]} agora={agora} parada="a obra precisa de você" onVerAoVivo={ir} />)
+  expect(screen.queryByRole('button', { name: 'Ver ao vivo' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ver o que falta' }))
+  expect(ir).toHaveBeenCalled()
 })

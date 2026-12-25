@@ -1,4 +1,5 @@
-import { EmAndamento } from './EmAndamento'
+import { EmAndamento, paradaDaObra } from './EmAndamento'
+import type { EstadoObra } from './ponte-painel'
 import { BloqueioPolitica } from './BloqueioPolitica'
 import { textoDaTrava } from './explicar-trava'
 import { motivoDoTravamento } from './motivo-travou'
@@ -15,6 +16,8 @@ import { ListaPedidos } from './ListaPedidos'
 import './posobra.css'
 
 interface Props {
+  /** Luiz (25/12/2026 09h53): o estado da obra, para o cartão Em andamento dizer "parada" quando ninguém trabalha. */
+  estadoObra?: (pasta: string) => Promise<EstadoObra>
   /** O pedido já escrito (ex.: a primeira melhoria de um sistema trazido). */
   textoInicial?: string
   obra: { nome: string; pasta: string }
@@ -71,7 +74,7 @@ function horaGuardado(iso: string): string {
   return hoje ? fmt({ hour: '2-digit', minute: '2-digit' }) : fmt({ day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
-export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000, comecarJa = false }: Props) {
+export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000, comecarJa = false, estadoObra }: Props) {
   // Contas novas que esta mudança pede e ainda não estão ligadas (o aviso some quando liga).
   const [faltaConta, setFaltaConta] = useState<ContaNova[]>([])
   const [avisoHist, setAvisoHist] = useState('')
@@ -160,11 +163,14 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   }, [posobra, obra.pasta])
   // Luiz (24/12/2026): com pedido andando, a % e a previsão do cartão Em andamento se atualizam sozinhas.
   const temAndando = historico.some((h) => h.status === 'em-andamento')
+  const [paradaObra, setParadaObra] = useState<string | null>(null)
   useEffect(() => {
     if (!temAndando) return
-    const id = setInterval(() => { posobra.historico(obra.pasta).then((h) => { if (vivo.current) setHistorico(h) }, () => {}) }, 10_000)
+    const lerParada = () => { estadoObra?.(obra.pasta).then((e) => { if (vivo.current) setParadaObra(paradaDaObra(e)) }, () => {}) }
+    lerParada()
+    const id = setInterval(() => { posobra.historico(obra.pasta).then((h) => { if (vivo.current) setHistorico(h) }, () => {}); lerParada() }, 10_000)
     return () => clearInterval(id)
-  }, [temAndando, posobra, obra.pasta])
+  }, [temAndando, posobra, obra.pasta, estadoObra])
 
   const anexar = async () => {
     if (!arquivos) return
@@ -360,7 +366,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           ))}
         </div>
       </header>
-      <EmAndamento pedidos={historico} onVerAoVivo={onAcompanhar} />
+      <EmAndamento pedidos={historico} onVerAoVivo={onAcompanhar} parada={paradaObra} />
       <div className="at-pos__col">
         {entendendo && <Trabalhando titulo="O Claude está lendo o seu pedido" segundos={45} etapas={['Ler o seu pedido e os prints', 'Olhar as telas e o código da obra', 'Montar o que vai mudar, em passos']} />}
         {guardado && !explicado && !entendendo && !feito && !(pendente && guardado.plano) && (

@@ -10,3 +10,6 @@
 .at-ea__barra > span { display: block; height: 100%; background: var(--lime); border-radius: inherit; transition: width .4s ease; }
 .at-ea__txt { font: 500 12px var(--font-mono); color: var(--mute); }
 .at-ea__nota { font-size: 12px; color: var(--mute); }
+
+.at-ea__item--parada .at-ea__barra span { background: var(--mute); }
+.at-ea__item--parada .at-ea__txt { color: var(--amber, var(--text)); }

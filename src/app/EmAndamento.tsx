@@ -2,6 +2,7 @@
 // andamento... em fila se tiver mais de um pedido". Um cartão só leitura: o que está sendo feito (com % e previsão) e a fila.
 // Nada de botão para aprovar: o que está aqui já foi autorizado.
 import type { PedidoAnterior } from './ponte-posobra'
+import type { EstadoObra } from './ponte-painel'
 import './em-andamento.css'
 
 const hora = (iso: string | undefined) => {
@@ -13,11 +14,22 @@ const hora = (iso: string | undefined) => {
 interface Props {
   pedidos: readonly PedidoAnterior[]
   onVerAoVivo?: () => void
+  /** Luiz (25/12/2026 09h53): a obra está parada (ninguém trabalhando); o motivo curto. O cartão diz a verdade em vez de "Sendo feita agora". */
+  parada?: string | null
   /** Para os testes. */
   agora?: Date
 }
 
-export function EmAndamento({ pedidos, onVerAoVivo }: Props) {
+/** O que dizer quando ninguém está trabalhando na obra agora (null = está trabalhando). */
+export function paradaDaObra(e: EstadoObra | null | undefined): string | null {
+  if (!e || e.agora.some((q) => q.tom === 'ativo')) return null
+  if (e.pausadaPorVoce) return 'pausada por você'
+  if (e.vigia?.situacao === 'precisa-voce' || e.parada === 'voce' || e.parada === 'billing') return 'a obra precisa de você (veja na tela da obra)'
+  if (e.parada === 'cota') return 'esperando a cota do Claude voltar; continua sozinha'
+  return 'ninguém trabalhando agora; o Atlas religa sozinho'
+}
+
+export function EmAndamento({ pedidos, onVerAoVivo, parada = null }: Props) {
   const andando = pedidos.filter((p) => p.status === 'em-andamento')
   if (andando.length === 0) return null
   const agoraMesmo = andando.filter((p) => p.fila !== 'fila')
@@ -26,16 +38,16 @@ export function EmAndamento({ pedidos, onVerAoVivo }: Props) {
     <section className="at-ea" aria-label="Mudanças em andamento">
       <div className="at-ea__topo">
         <span className="at-ea__rot">{andando.length > 1 ? `EM ANDAMENTO · ${andando.length} PEDIDOS` : 'EM ANDAMENTO'}</span>
-        {onVerAoVivo && agoraMesmo.length > 0 && <button type="button" className="at-ea__link" onClick={onVerAoVivo}>Ver ao vivo</button>}
+        {onVerAoVivo && agoraMesmo.length > 0 && <button type="button" className="at-ea__link" onClick={onVerAoVivo}>{parada ? 'Ver o que falta' : 'Ver ao vivo'}</button>}
       </div>
       {agoraMesmo.map((p) => {
         const pct = Math.max(0, Math.min(100, Math.round(p.pct ?? 0)))
         const fim = hora(p.terminaEm)
         return (
-          <div key={p.id} className="at-ea__item">
+          <div key={p.id} className={`at-ea__item${parada ? ' at-ea__item--parada' : ''}`}>
             <b className="at-ea__nome">{p.titulo || p.nome}</b>
             <div className="at-ea__barra" role="progressbar" aria-label={`Quanto já andou: ${p.titulo || p.nome}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
-            <small className="at-ea__txt">Sendo feita agora · {pct}%{fim ? ` · termina por volta das ${fim}` : ''}</small>
+            <small className="at-ea__txt">{parada ? `Parada · ${pct}% · ${parada}` : `Sendo feita agora · ${pct}%${fim ? ` · termina por volta das ${fim}` : ''}`}</small>
           </div>
         )
       })}
@@ -48,7 +60,7 @@ export function EmAndamento({ pedidos, onVerAoVivo }: Props) {
           </div>
         )
       })}
-      <small className="at-ea__nota">Já está autorizado: você não precisa fazer nada. O sistema no ar só muda quando você conferir e aprovar.</small>
+      {!parada && <small className="at-ea__nota">Já está autorizado: você não precisa fazer nada. O sistema no ar só muda quando você conferir e aprovar.</small>}
     </section>
   )
 }
