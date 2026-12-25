@@ -543,6 +543,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     emUso.add(pasta)
     try {
       await disparo.claudePronto()
+      // Luiz (25/12/2026): pergunta a vez da obra NA HORA, como o "Continuar" (senão a vez vencida dava obra-na-nuvem com a obra parada aqui).
+      if (typeof construcao.linha.garantirVez === 'function') await construcao.linha.garantirVez(pasta)
       const arquivoPlan = caminhoSeguro(raiz, pasta, 'PLAN.md')
       const planAntes = lerTexto(arquivoPlan)
       if (planAntes === null) throw new Error('obra-sem-plano')
@@ -608,11 +610,14 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         : planAntes.replace(/\s*$/, '') + '\n' + bloco + '\n'
       const v1 = validarPlanObra(planNovo)
       const errosDoNovo = v1.erros.filter((er) => er.startsWith(`ms${n}-`) && !(er.endsWith('-numeracao') && !v0.ok)) // numeração já torta: segue do maior
-      if (v1.milestones !== v0.milestones + (aberta ? 0 : 1) || errosDoNovo.length > 0 || (v0.ok && !v1.ok)) throw new Error('plan-invalido')
+      // Luiz (25/12/2026, FIO p004/p005 e p006–p008): pedido que não entrou não deixa o arquivo pNNN.md órfão para trás.
+      const tirarPedido = () => { try { fs.rmSync(caminhoSeguro(raiz, pasta, 'posobra', 'pedidos', `${id}.md`), { force: true }) } catch { /* já foi */ } }
+      if (v1.milestones !== v0.milestones + (aberta ? 0 : 1) || errosDoNovo.length > 0 || (v0.ok && !v1.ok)) { tirarPedido(); throw new Error('plan-invalido') }
       gravarAtomico(arquivoPlan, planNovo)
       // 5) A MESMA linha de produção da obra.
       try { construcao.linha.religar(pasta) } catch (e) {
         try { gravarAtomico(arquivoPlan, planAntes) } catch { /* melhor esforço */ }
+        tirarPedido()
         throw e
       }
       const nome = nomeDado || nomeDoPedido(p.texto, 'Mudança pelo print')
@@ -691,7 +696,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       try { const r = await registrar(pasta, p, pl, { desenho, correcao, revisao }); apagarGuardado(pasta, p.texto); return r } catch (e) {
         // Com a obra trabalhando, o pedido espera na fila e o vigia aplica quando a linha parar: a correção pela Ajuda (Luiz,
         // 01/12/2026) e, desde a revisão geral (02/12/2026), qualquer pedido de mudança (antes dava "ja-rodando").
-        if (!e || e.message !== 'ja-rodando') throw e
+        // Luiz (25/12/2026): com a obra terminando um passo na nuvem, idem (antes dava erro obra-na-nuvem e o pedido se perdia).
+        if (!e || !/^(ja-rodando|obra-na-nuvem|main-atrasada)$/.test(String(e.message))) throw e
         const fila = lerFila(pasta)
         if (fila.length >= 5) throw e
         garantirSubpasta(raiz, pasta, 'posobra')
@@ -720,7 +726,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const comoCorrecao = primeira.correcao !== false
       try { await registrar(pasta, p, pl, { correcao: comoCorrecao, revisao: primeira.revisao === true && !comoCorrecao, ...(primeira.desenho ? { desenho: primeira.desenho } : {}) }) } catch (e) {
         // Passageiro (obra trabalhando, Claude fora, cota): fica na fila e tenta de novo. O resto não vai passar: sai e avisa.
-        if (e && /^(ja-rodando|claude-)/.test(String(e.message))) throw e
+        if (e && /^(ja-rodando|obra-na-nuvem|main-atrasada|claude-)/.test(String(e.message))) throw e
         gravarAtomico(arquivoFila(pasta), JSON.stringify(resto) + '\n')
         throw new Error('correcao-nao-entrou')
       }

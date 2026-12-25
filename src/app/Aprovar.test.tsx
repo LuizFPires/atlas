@@ -199,6 +199,20 @@ test('antes de começar: o notebook é o canteiro (tomada, tampa e "desligou, co
   expect(iniciar).toHaveBeenCalled()
 })
 
+// Luiz (25/12/2026 07h47): "Não consegui ajustar o Windows daqui" deixava a pessoa sem saída. Agora o Atlas abre a tela certa do Windows.
+test('não deu para ajustar a tampa: botão abre a configuração da tampa do Windows, com o passo em palavras simples', async () => {
+  const user = userEvent.setup()
+  const tampa = { ajustada: vi.fn(async () => false), ajustar: vi.fn(async () => ({ ok: false as const, motivo: 'nao-deu' })), abrirConfiguracao: vi.fn(async () => undefined) }
+  render(<TemaProvider><Aprovar obra={obra} construcao={criarConstrucaoFixture()} claude={criarClaudeFixture({ conectado: true, plano: 'pro' })} modos={criarModoObraFixture()} onVoltar={() => {}} tampa={tampa} /></TemaProvider>)
+  await screen.findByText('Base e login')
+  await user.click(screen.getByRole('button', { name: 'Começar a obra' }))
+  const d = await screen.findByRole('dialog', { name: /O seu notebook é o canteiro/ })
+  await user.click(within(d).getByRole('button', { name: 'Ajustar para mim' }))
+  expect(await within(d).findByText(/Na tomada/)).toBeInTheDocument()
+  await user.click(within(d).getByRole('button', { name: 'Abrir a configuração da tampa' }))
+  expect(tampa.abrirConfiguracao).toHaveBeenCalled()
+})
+
 test('tampa já ajustada: começa direto, sem aviso', async () => {
   const user = userEvent.setup()
   const construcao = criarConstrucaoFixture()

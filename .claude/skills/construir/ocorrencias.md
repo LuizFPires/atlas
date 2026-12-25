@@ -20,6 +20,11 @@ Leia quando for registrar uma ocorrência, dar baixa nela ou quando tudo o que r
 4. **Siga a obra**: o resto do milestone continua normalmente (implementar, revisar, medir só o que o qa aprovou, merge). Depois, o próximo milestone que não dependa da ocorrência. No automático, escreva `⏩ Auto: ocorrência #<id> registrada, seguindo com <o que vem>`.
 5. **Quando o plantonista der baixa**: as tarefas que dependiam só da ação pendente (ex.: "publicar em produção") podem ser marcadas `- [x]` com a prova que ele trouxe (URL, id do deploy), anotada em `Notas:`. Tarefas que envolvem código voltam ao roteiro normal num próximo ciclo, com implementador e qa.
 
+**Dado de serviço de terceiro** (credencial, chave, token, menu do painel — MELHORIAS-AJUDA-ATLAS.md, caso do FIO e da Z-API):
+- Antes de pedir, leia `.claude/skills/construir/servicos.md` e confira a documentação atual do serviço. Escreva o `--pessoa` para o painel que o dono usa (está no briefing ou no `Notas:`); se não souber qual é, o primeiro passo do `--pessoa` é mandar um print do painel pelo "Enviar arquivo".
+- **Dado opcional nunca bloqueia a obra.** Se o serviço considera o dado opcional, o código segue sem ele; se ainda vale pedir, abra com `--opcional sim` (a ocorrência não prende tarefa e o dono vê "Pular este passo"). Nunca use `--bloqueia` para dado opcional.
+- Quando o dono disser que o que foi pedido não existe na tela dele, não repita o pedido com outras palavras: veja o print, ajuste a obra para a conta dele (ou deixe o dado opcional) e registre o aprendizado em `servicos.md`.
+
 **Travas conhecidas** (o Atlas mostra uma ficha explicada para o usuário; use estas palavras no `--servico` e no `--motivo`):
 | Trava | `--servico` | `--motivo` | `--liberar-em` | O que fazer |
 | --- | --- | --- | --- | --- |

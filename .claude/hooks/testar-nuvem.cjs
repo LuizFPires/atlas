@@ -72,6 +72,14 @@ var require_seguro_puro = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		"github.com",
 		"vercel.com"
 	]);
+	const HOSTS_DOS_PASSOS = Object.freeze([
+		"sandbox.asaas.com",
+		"www.asaas.com",
+		"supabase.com",
+		"dashboard.stripe.com",
+		"app.z-api.io",
+		"resend.com"
+	]);
 	const HOSTS_PAGAMENTO = Object.freeze(["checkout.stripe.com", "www.asaas.com"]);
 	/** Valida (https, sem usuário/senha, sem porta, host na allowlist). Devolve a URL normalizada ou lança. */
 	function urlOficial(url, hosts = HOSTS_OFICIAIS) {
@@ -99,7 +107,7 @@ var require_seguro_puro = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 		if (u.protocol !== "https:" || u.username || u.password || u.port !== "") return null;
 		const h = u.hostname.toLowerCase();
-		return h === "wa.me" || h === "api.whatsapp.com" || /^[a-z0-9-]+\.vercel\.app$/.test(h) || /^(?:www\.)?[a-z0-9-]+\.com\.br$/.test(h) || HOSTS_OFICIAIS.includes(h) || h === "atlas-ia.app.br" || h === "use-atlas-ai.com" ? u.toString() : null;
+		return h === "wa.me" || h === "api.whatsapp.com" || /^[a-z0-9-]+\.vercel\.app$/.test(h) || /^(?:www\.)?[a-z0-9-]+\.com\.br$/.test(h) || HOSTS_OFICIAIS.includes(h) || HOSTS_DOS_PASSOS.includes(h) || h === "atlas-ia.app.br" || h === "use-atlas-ai.com" ? u.toString() : null;
 	}
 	module.exports = {
 		caminhoSeguro,
@@ -3150,8 +3158,9 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const fim = new Date(agora.getTime() + minutos * 6e4);
 		const dia = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 		const amanha = new Date(agora.getTime() + 864e5);
-		const hora = fim.getMinutes() >= 30 ? fim.getHours() + 1 : fim.getHours();
-		const h = `~${hora % 24}h`;
+		const perto = minutos < 180;
+		const hora = perto ? fim.getHours() : fim.getMinutes() >= 30 ? fim.getHours() + 1 : fim.getHours();
+		const h = perto ? `~${fim.getHours()}h${String(fim.getMinutes()).padStart(2, "0")}` : `~${hora % 24}h`;
 		if (dia(fim) === dia(agora) && hora < 24) return `Hoje, ${h}`;
 		if (dia(fim) === dia(amanha)) return `Amanhã, ${h}`;
 		return `${fim.getDate()}/${String(fim.getMonth() + 1).padStart(2, "0")}, ${h}`;

@@ -59,6 +59,34 @@ test('fora do Windows ou falha do powercfg: diz que não deu, sem fingir', async
   const t = criarTampa({ dadosApp: tmp(), plataforma: 'darwin', rodar: async () => ({ codigo: 0, saida: '' }) })
   assert.deepEqual(await t.ajustar(), { ok: false, motivo: 'so-windows' })
   const { t: t2 } = { t: criarTampa({ dadosApp: tmp(), plataforma: 'win32', rodar: async () => ({ codigo: 1, saida: '' }) }) }
-  assert.deepEqual(await t2.ajustar(), { ok: false, motivo: 'nao-deu' })
+  const r2 = await t2.ajustar()
+  assert.equal(r2.ok, false)
+  assert.equal(r2.motivo, 'nao-deu')
   assert.equal(t2.ajustada(), false)
+})
+
+// Luiz (25/12/2026 07h47): "Não consegui ajustar o Windows daqui". Plano B com os códigos fixos do Windows (GUIDs) no lugar dos
+// apelidos (SCHEME_CURRENT/SUB_BUTTONS/LIDACTION), que alguns Windows não aceitam; e a falha conta em que etapa parou.
+const GUID_ESQUEMA = '381b4222-f694-41f0-9685-ff5bb260df2e'
+test('apelido recusado: tenta de novo com os códigos fixos do Windows e funciona', async () => {
+  const chamadas = []
+  const rodar = async (args) => {
+    chamadas.push(args.join(' '))
+    if (args.includes('SUB_BUTTONS') || args.includes('SCHEME_CURRENT')) return { codigo: 1, saida: 'Parâmetro inválido' }
+    if (args[0] === '/getactivescheme') return { codigo: 0, saida: `GUID do Esquema de Energia: ${GUID_ESQUEMA}  (Equilibrado)` }
+    if (args[0] === '/q') return { codigo: 0, saida: 'Índice CA: 0x00000001\nÍndice CC: 0x00000001' }
+    return { codigo: 0, saida: '' }
+  }
+  const t = criarTampa({ dadosApp: tmp(), plataforma: 'win32', rodar })
+  assert.deepEqual(await t.ajustar(), { ok: true })
+  assert.ok(chamadas.includes(`/setacvalueindex ${GUID_ESQUEMA} 4f971e89-eebd-4455-a8de-9e59040e7347 5ca83367-6e45-459f-a27b-476b1d01c936 0`))
+  assert.ok(chamadas.includes(`/setactive ${GUID_ESQUEMA}`))
+})
+test('não deu nem com os códigos: conta em que etapa parou (para a Ajuda e o diagnóstico)', async () => {
+  const t = criarTampa({ dadosApp: tmp(), plataforma: 'win32', rodar: async (a) => (a[0] === '/q' ? { codigo: 0, saida: 'CA: 0x1\nCC: 0x1' } : a[0] === '/getactivescheme' ? { codigo: 0, saida: GUID_ESQUEMA } : { codigo: 1, saida: 'Acesso negado.' }) })
+  const r = await t.ajustar()
+  assert.equal(r.ok, false)
+  assert.equal(r.motivo, 'nao-deu')
+  assert.equal(r.etapa, 'gravar')
+  assert.match(r.saida, /Acesso negado/)
 })

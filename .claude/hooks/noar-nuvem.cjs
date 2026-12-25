@@ -34,6 +34,31 @@ var __copyProps = (to, from, except, desc) => {
 	return to;
 };
 var __toCommonJS = (mod) => __hasOwnProp.call(mod, "module.exports") ? mod["module.exports"] : __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+// app/adaptadores/supabase-organizacao.cjs
+var require_supabase_organizacao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	/** Primeira organização da conta, ou uma criada agora. Devolve { slug, criada }. */
+	async function garantirOrganizacao(apiSupabase, token) {
+		const orgs = await apiSupabase("GET", "/v1/organizations", null, token);
+		const org = Array.isArray(orgs) ? orgs.find((o) => o && typeof o.slug === "string") || orgs.find((o) => o && typeof o.id === "string") : null;
+		if (org) return {
+			slug: org.slug || org.id,
+			criada: false
+		};
+		let nova = null;
+		try {
+			nova = await apiSupabase("POST", "/v1/organizations", { name: "Atlas" }, token);
+		} catch {
+			nova = null;
+		}
+		const slug = nova && (typeof nova.slug === "string" ? nova.slug : typeof nova.id === "string" ? nova.id : null);
+		if (!slug || !/^[\w-]+$/.test(slug)) throw new Error("supabase-sem-organizacao");
+		return {
+			slug,
+			criada: true
+		};
+	}
+	module.exports = { garantirOrganizacao };
+}));
 // app/seguro-puro.cjs
 var require_seguro_puro = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const fs = require("node:fs");
@@ -72,6 +97,14 @@ var require_seguro_puro = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		"github.com",
 		"vercel.com"
 	]);
+	const HOSTS_DOS_PASSOS = Object.freeze([
+		"sandbox.asaas.com",
+		"www.asaas.com",
+		"supabase.com",
+		"dashboard.stripe.com",
+		"app.z-api.io",
+		"resend.com"
+	]);
 	const HOSTS_PAGAMENTO = Object.freeze(["checkout.stripe.com", "www.asaas.com"]);
 	/** Valida (https, sem usuário/senha, sem porta, host na allowlist). Devolve a URL normalizada ou lança. */
 	function urlOficial(url, hosts = HOSTS_OFICIAIS) {
@@ -99,7 +132,7 @@ var require_seguro_puro = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 		if (u.protocol !== "https:" || u.username || u.password || u.port !== "") return null;
 		const h = u.hostname.toLowerCase();
-		return h === "wa.me" || h === "api.whatsapp.com" || /^[a-z0-9-]+\.vercel\.app$/.test(h) || /^(?:www\.)?[a-z0-9-]+\.com\.br$/.test(h) || HOSTS_OFICIAIS.includes(h) || h === "atlas-ia.app.br" || h === "use-atlas-ai.com" ? u.toString() : null;
+		return h === "wa.me" || h === "api.whatsapp.com" || /^[a-z0-9-]+\.vercel\.app$/.test(h) || /^(?:www\.)?[a-z0-9-]+\.com\.br$/.test(h) || HOSTS_OFICIAIS.includes(h) || HOSTS_DOS_PASSOS.includes(h) || h === "atlas-ia.app.br" || h === "use-atlas-ai.com" ? u.toString() : null;
 	}
 	module.exports = {
 		caminhoSeguro,
@@ -3150,8 +3183,9 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const fim = new Date(agora.getTime() + minutos * 6e4);
 		const dia = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 		const amanha = new Date(agora.getTime() + 864e5);
-		const hora = fim.getMinutes() >= 30 ? fim.getHours() + 1 : fim.getHours();
-		const h = `~${hora % 24}h`;
+		const perto = minutos < 180;
+		const hora = perto ? fim.getHours() : fim.getMinutes() >= 30 ? fim.getHours() + 1 : fim.getHours();
+		const h = perto ? `~${fim.getHours()}h${String(fim.getMinutes()).padStart(2, "0")}` : `~${hora % 24}h`;
 		if (dia(fim) === dia(agora) && hora < 24) return `Hoje, ${h}`;
 		if (dia(fim) === dia(amanha)) return `Amanhã, ${h}`;
 		return `${fim.getDate()}/${String(fim.getMonth() + 1).padStart(2, "0")}, ${h}`;
@@ -8014,6 +8048,7 @@ var require_publicacoes = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 }));
 // app/adaptadores/contas-cli.cjs
 var require_contas_cli = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	const { garantirOrganizacao } = require_supabase_organizacao();
 	const fs = require("node:fs");
 	const path = require("node:path");
 	const { spawn } = require("node:child_process");
@@ -8243,7 +8278,7 @@ var require_contas_cli = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	* deps: { dadosApp, cofre, rodar(cmd, args, {env, timeoutMs}) → {codigo, saida}, iniciar(cmd, args, {env, onTexto, onFim}) →
 	*         {escrever, parar}, plataforma?, env? (base, já mínimo), existe?, execPath? }
 	*/
-	function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, apiVercel = null, baixar = baixarArquivo, rodar = rodarProcesso, iniciar = iniciarProcesso, plataforma = process.platform, arch = process.arch, env = process.env, existe = fs.existsSync, execPath = process.execPath }) {
+	function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, cartaoFly = null, apiVercel = null, baixar = baixarArquivo, rodar = rodarProcesso, iniciar = iniciarProcesso, plataforma = process.platform, arch = process.arch, env = process.env, existe = fs.existsSync, execPath = process.execPath }) {
 		const pastaFerr = path.join(dadosApp, "ferramentas");
 		const binFerr = path.join(pastaFerr, "node_modules", ".bin");
 		const estados = {};
@@ -8546,7 +8581,17 @@ var require_contas_cli = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					ok: true
 				};
 				estados.supabase = "ligado";
-				return { ok: true };
+				try {
+					return (await garantirOrganizacao(apiSupabase, chave)).criada ? {
+						ok: true,
+						organizacaoCriada: true
+					} : { ok: true };
+				} catch {
+					return {
+						ok: true,
+						semOrganizacao: true
+					};
+				}
 			},
 			/** Vercel (Luiz, 11/12/2026 20h36): testa a chave na própria Vercel (quem é o dono) e só então guarda no cofre. */
 			async guardarChaveVercel(bruta) {
@@ -8611,6 +8656,10 @@ var require_contas_cli = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				};
 				flyRecusada = false;
 				estados.fly = "ligado";
+				if (cartaoFly && await cartaoFly(chave).catch(() => null) === false) return {
+					ok: true,
+					semCartao: true
+				};
 				return { ok: true };
 			},
 			/** Só a pergunta "o Fly.io está ligado?" (para o "Colocar no ar" esperar quando a obra tem robô). */
@@ -9037,6 +9086,26 @@ var require_pagamento_obra = /* @__PURE__ */ __commonJSMin(((exports, module) =>
 					};
 				}
 				await cofre.guardar(CHAVE_PAGAMENTO, k.chave);
+				if (!k.teste) {
+					let pendente = false;
+					try {
+						if (k.gateway === "stripe") {
+							const a = await apiPagamento("stripe", false, "GET", "/v1/account", k.chave, null);
+							pendente = !!a && a.charges_enabled === false;
+						} else {
+							const a = await apiPagamento("asaas", false, "GET", "/v3/myAccount/status", k.chave, null);
+							pendente = !!a && typeof a.general === "string" && a.general !== "APPROVED";
+						}
+					} catch {
+						pendente = false;
+					}
+					if (pendente) return {
+						ok: true,
+						gateway: k.gateway,
+						teste: false,
+						ativacao: "pendente"
+					};
+				}
 				return {
 					ok: true,
 					gateway: k.gateway,
@@ -9948,6 +10017,7 @@ var require_licenca = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 }));
 // app/adaptadores/no-ar.cjs
 var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	const { garantirOrganizacao } = require_supabase_organizacao();
 	const fs = require("node:fs");
 	const path = require("node:path");
 	const crypto = require("node:crypto");
@@ -10846,14 +10916,18 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					fora = false;
 				}
 				sub(e, fora ? "Criando o banco nos EUA" : "Criando o banco em São Paulo", { pct: 5 });
-				const orgs = await apiSupabase("GET", "/v1/organizations", null, token);
-				const org = Array.isArray(orgs) ? orgs.find((o) => o && typeof o.slug === "string") || orgs.find((o) => o && typeof o.id === "string") : null;
-				if (!org) throw Object.assign(/* @__PURE__ */ new Error("supabase-sem-organizacao"), { passo: "banco" });
+				let org;
+				try {
+					org = await garantirOrganizacao(apiSupabase, token);
+				} catch (x) {
+					throw Object.assign(x, { passo: "banco" });
+				}
+				if (org.criada) contar(e, "Sua conta do Supabase não tinha organização: criei uma grátis chamada Atlas.");
 				senha = gerarSenha();
 				await cofre.guardar(chaveSenha(pasta), senha);
 				const criado = await apiSupabase("POST", "/v1/projects", {
 					name: e.nome,
-					organization_slug: org.slug || org.id,
+					organization_slug: org.slug,
 					db_pass: senha,
 					region: fora ? "us-east-1" : "sa-east-1"
 				}, token);
@@ -12619,6 +12693,8 @@ var require_no_ar_rede = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const HOST_API = "api.supabase.com";
 	const HOST_FLY = "api.machines.dev";
 	const HOST_VERCEL = "api.vercel.com";
+	const HOST_FLY_GRAPHQL = "api.fly.io";
+	const PERGUNTA_CARTAO = "query { organization(slug: \"personal\") { isCreditCardSaved } }";
 	const SITE = /^https:\/\/([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)\.vercel\.app\/?$/;
 	function pedir({ host, metodo, caminho, corpo = null, form = null, cabecalhos = {}, timeoutMs = 2e4, maxCorpo = 1e6, lookup = criarLookupSeguro(), cliente = https }) {
 		return new Promise((resolve, reject) => {
@@ -12776,6 +12852,28 @@ var require_no_ar_rede = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			return JSON.parse(r.corpo || "null");
 		} catch {
 			throw new Error("vercel-resposta");
+		}
+	}
+	/** true/false = o Fly.io disse se há cartão; null = não deu para saber (nunca vira aviso falso). A chave só no cabeçalho. */
+	async function cartaoFly(token, { enviar = pedir } = {}) {
+		if (typeof token !== "string" || !token) return null;
+		try {
+			const r = await enviar({
+				host: HOST_FLY_GRAPHQL,
+				metodo: "POST",
+				caminho: "/graphql",
+				corpo: { query: PERGUNTA_CARTAO },
+				cabecalhos: {
+					Accept: "application/json",
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${chaveFlyInteira(token)}`
+				}
+			});
+			if (r.status < 200 || r.status >= 300) return null;
+			const v = JSON.parse(r.corpo || "null")?.data?.organization?.isCreditCardSaved;
+			return typeof v === "boolean" ? v : null;
+		} catch {
+			return null;
 		}
 	}
 	async function pedirApiFly(metodo, caminho, token, { enviar = pedir } = {}) {
@@ -12982,6 +13080,7 @@ var require_no_ar_rede = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		};
 	}
 	module.exports = {
+		cartaoFly,
 		pedirApiVercel,
 		HOST_VERCEL,
 		entrarSupabase,
@@ -13621,8 +13720,8 @@ var init_explicar_trava = __esmMin((() => {
 			conta: "supabase"
 		},
 		"supabase-limite-gratis": {
-			houve: "A sua conta grátis do Supabase já tem 2 bancos ativos, que é o limite do plano grátis.",
-			fazer: "No site do Supabase, pause ou apague um projeto que você não usa (ou mude para o plano pago) e toque em Tentar de novo."
+			houve: "A sua conta grátis do Supabase já tem 2 bancos ativos, e o limite do plano grátis é 2.",
+			fazer: "Para este sistema ter o banco dele, mude a sua conta do Supabase para o plano pago. Toque em Mudar o plano do Supabase: o Atlas mostra o passo a passo, com o site aqui dentro. Depois toque em Tentar de novo."
 		},
 		"supabase-401": {
 			houve: "O Supabase não aceitou a ligação com a sua conta (ela pode ter vencido).",
@@ -13640,7 +13739,7 @@ var init_explicar_trava = __esmMin((() => {
 		},
 		"supabase-sem-organizacao": {
 			houve: "A sua conta do Supabase ainda não tem uma organização.",
-			fazer: "Crie uma organização no site do Supabase (é grátis) e tente de novo."
+			fazer: "O Atlas tentou criar uma e o Supabase não deixou. No site do Supabase, toque em New organization, escreva o nome da sua empresa, escolha o plano Free e toque em Create organization. Depois toque em Tentar de novo aqui."
 		},
 		"supabase-nao-criou": {
 			houve: "O Supabase não confirmou a criação do banco.",
@@ -14148,7 +14247,7 @@ var init_noar_celular = __esmMin((() => {
 var require_conferir_dono = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const crypto = require("node:crypto");
 	const RE_MARCA = /data-atlas\s*=\s*["']painel-dono["']/i;
-	const RE_TRANCADO = /falta ativar|aguardando (a )?(libera|aprova|ativa)|pendente de (libera|aprova|ativa)|ainda n[ãa]o foi (liberad|aprovad|ativad)|pe[çc]a ao (dono|administrador|gestor|respons[áa]vel)|n[ãa]o tem permiss[ãa]o|sem permiss[ãa]o|acesso negado|acesso n[ãa]o (liberado|autorizado)/i;
+	const RE_TRANCADO = /falta ativar|aguardando (a )?(libera|aprova|ativa)|pendente de (libera|aprova|ativa)|ainda n[ãa]o foi (liberad|aprovad|ativad)|pe[çc]a ao (dono|administrador|gestor|respons[áa]vel)|n[ãa]o tem permiss[ãa]o|sem permiss[ãa]o|acesso negado|acesso n[ãa]o (liberado|autorizado)|n[ãa]o tem acesso|sem acesso|n[ãa]o autorizad|(fale|converse|entre em contato) com o (dono|administrador|gestor|respons[áa]vel)|procure o (dono|administrador|gestor|respons[áa]vel)/i;
 	const TELA_CURTA = 1500;
 	const textoDe = (html) => String(html || "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 	/** Lê o que o navegador devolveu. `passos`: [e-mail, e-mail (outro rótulo), senha, entrar, esperar]. */

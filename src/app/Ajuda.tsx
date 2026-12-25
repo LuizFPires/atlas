@@ -3,7 +3,7 @@ import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, StatusVoz, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import { montarCaso, type MotivoCaso, type PonteCasosAdmin } from './ponte-ajuda-casos'
-import { AINDA_NAO_DEU, NAO_DEU, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
+import { AINDA_NAO_DEU, NAO_DEU, PEDIR_TELA, TRAVOU, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
 import './ajuda.css'
 import { Trabalhando } from '../ui/Trabalhando'
 import { guiaDaAjuda } from './guia-da-ajuda'
@@ -68,7 +68,11 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
-  const [msgs, setMsgs] = useState<Mensagem[]>(() => conversaAnterior ?? [])
+  // MELHORIAS-AJUDA-ATLAS.md (25/12/2026): aberta pelo "Não aparece isso para mim" de um passo, já pede a tela.
+  const [msgs, setMsgs] = useState<Mensagem[]>(() => [...(conversaAnterior ?? []), ...(contexto.naoAparece ? [{ id: 1 + Math.max(0, ...(conversaAnterior ?? []).map((m) => m.id)), de: 'atlas' as const, texto: PEDIR_TELA }] : [])])
+  // O que a pessoa disse que travou, esperando o print para ir ao Claude em modo diagnóstico.
+  const [esperandoTela, setEsperandoTela] = useState<string | null>(() => (contexto.naoAparece ? `No passo "${textoDaObra(contexto.naoAparece, 300)}", não aparece isso para mim.` : null))
+  const printsNoEnvio = useRef(contexto.print ? 1 : 0)
   const conversaRef = useRef(onConversa)
   useEffect(() => { conversaRef.current = onConversa })
   useEffect(() => { conversaRef.current?.(msgs) }, [msgs])
@@ -83,7 +87,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const [proposta, setProposta] = useState<string | null>(null)
   const [corrigindo, setCorrigindo] = useState<'nao' | 'indo' | 'feito'>('nao')
   const podeCorrigir = !!corrigir && !!contexto.pasta
-  const proximo = useRef(1 + Math.max(0, ...(conversaAnterior ?? []).map((m) => m.id)))
+  const proximo = useRef(2 + Math.max(0, ...(conversaAnterior ?? []).map((m) => m.id)))
   const caso = useRef<'nao' | 'enviando' | 'enviado'>('nao') // um caso por conversa
   const fim = useRef<HTMLDivElement>(null)
   const reqId = useRef(0)
@@ -130,19 +134,31 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     }
   }
 
-  const enviar = async (mensagem: string, vindoDaVoz = false) => {
+  // Num passo (tela de parada, passo de conta ou depois de um passo a passo), "travei / não aparece" sem print: primeiro a tela.
+  const numPasso = contexto.origem === 'passo' || /^a tela "/.test(contexto.onde ?? '') || !!ultimaAcao?.resposta?.passos
+  const pedirTela = (dito: string, falado = false) => {
+    setMsgs((m) => [...m, { id: proximo.current++, de: 'cliente', texto: dito, falado }, { id: proximo.current++, de: 'atlas', texto: PEDIR_TELA }])
+    setTexto(''); setFalado(false); setAviso('')
+  }
+  const naoAparece = () => { pedirTela('Não aparece isso para mim.'); setEsperandoTela('O que você me orientou não aparece para mim.') }
+  const enviar = async (mensagem: string, vindoDaVoz = false, jaNaTela = false) => {
     const t = mensagem.trim()
     if (!t || ocupado) return
+    const temPrintNovo = prints.length > printsNoEnvio.current
+    if (!jaNaTela && numPasso && TRAVOU.test(t) && !temPrintNovo && !esperandoTela) { pedirTela(t, vindoDaVoz); setEsperandoTela(t); return }
+    const diagnostico = jaNaTela || !!esperandoTela
+    if (!jaNaTela) setEsperandoTela(null)
+    printsNoEnvio.current = prints.length
     const id = ++reqId.current
     const antes = historico()
-    setMsgs((m) => [...m, { id: proximo.current++, de: 'cliente', texto: t, falado: vindoDaVoz }])
+    if (!jaNaTela) setMsgs((m) => [...m, { id: proximo.current++, de: 'cliente', texto: t, falado: vindoDaVoz }])
     setTexto('')
     setFalado(false)
     setAviso('')
     setOcupado(true)
     try {
       // A resposta do Claude é DADO: passa pelo normalizador (texto simples, sem promessa de gente, página só da lista fechada).
-      const r = normalizarResposta(await ajuda.conversar({ ...contexto, print: prints[prints.length - 1] ?? null }, antes, t))
+      const r = normalizarResposta(await ajuda.conversar({ ...contexto, print: prints[prints.length - 1] ?? null, ...(diagnostico ? { diagnostico: true } : {}) }, antes, t))
       if (id === reqId.current) {
         setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: r.texto, resposta: r }])
         const turnos = [...antes, { de: 'cliente' as const, texto: t }, { de: 'atlas' as const, texto: r.texto }]
@@ -160,6 +176,16 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
       if (id === reqId.current) setAviso(textoDaTrava(e, 'Não consegui responder.'))
     } finally { if (id === reqId.current) setOcupado(false) }
   }
+
+  // O print chegou depois do "me mostra a tela": o que a pessoa disse vai ao Claude em modo diagnóstico, sem ela digitar de novo.
+  const enviarRef = useRef(enviar)
+  useEffect(() => { enviarRef.current = enviar })
+  useEffect(() => {
+    if (!esperandoTela || prints.length <= printsNoEnvio.current || ocupado) return
+    const t = esperandoTela
+    setEsperandoTela(null)
+    void enviarRef.current(t, false, true)
+  }, [prints.length, esperandoTela, ocupado])
 
   const comecarCorrecao = async () => {
     if (!oferta || !corrigir || corrigindo === 'indo') return
@@ -329,6 +355,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
                 {m.resposta.pagina && !abertas.has(m.id)
                   ? <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => { setAbertas((a) => new Set(a).add(m.id)); void abrirPagina(m.resposta?.pagina, m.resposta) }}>Abrir a página certa</button>
                   : <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => { void deuCerto() }}><Icone nome="check" tamanho={14} /> Fiz, deu certo</button>}
+                {m === ultimaAcao && !fechado && <button type="button" className="at-ajuda-p__link" disabled={ocupado} onClick={naoAparece}>Não aparece isso para mim</button>}
               </div>
             )}
           </div>

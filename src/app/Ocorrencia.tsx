@@ -18,7 +18,7 @@ interface Props {
   onAdiada: () => void
   /** Abre a Ajuda do Atlas (nunca atendimento humano). */
   /** Luiz (24/12/2026): a Ajuda já abre sabendo a tela e o passo em que a pessoa travou. */
-  onPedirAjuda?: (c?: { origem: 'tela'; tela: string; onde: string; pedido?: string }) => void
+  onPedirAjuda?: (c?: { origem: 'tela'; tela: string; onde: string; pedido?: string; naoAparece?: string }) => void
   /** Luiz (25/12/2026): a Ajuda já abre ao lado, explicando o passo atual (uma vez por ocorrência). */
   ajudaAberta?: boolean
   /** Luiz (25/12/2026 07h20): mudanças da lista prontas para o dono ver (podem resolver esta parada); esta tela cobre a obra, então mostra aqui. */
@@ -179,7 +179,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
             <button type="button" className="at-oc__link at-oc__link--forte" onClick={() => setErroReceita('')}>Tentar de novo</button>
           </div>
         )}
-        <button type="button" className="at-oc__link" onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Fazer depois (a obra segue sem isso)</button>
+        <button type="button" className="at-oc__link" onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>{o.opcional ? 'Pular este passo (é opcional)' : 'Fazer depois (a obra segue sem isso)'}</button>
       </div>
     )
     if (r.jaLigada && !outraChave) {
@@ -252,6 +252,8 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
                 {linksDoPasso(`${p.titulo} ${p.desc ?? ''}`, contexto).map((l) => (
                   <a key={l.href} className="at-oc__site" href={l.href} target="_blank" rel="noopener noreferrer">{l.rotulo} ↗</a>
                 ))}
+                {/* MELHORIAS-AJUDA-ATLAS.md (25/12/2026): saída para quem não acha o que o passo pede (painel diferente, menu que não existe). */}
+                {atual && onPedirAjuda && <button type="button" className="at-oc__link" onClick={() => onPedirAjuda({ ...pedidoDaTela(o, i), naoAparece: textoDaObra(`${p.titulo}${p.desc ? ` ${p.desc}` : ''}`, 300) })}>Não aparece isso para mim</button>}
               </li>
             )
           })}
@@ -275,7 +277,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
               </>
             : <>
                 <Botao className="at-oc__btn" disabled={ocupado} onClick={concluir}>{precisaChave ? 'Já colei a chave: continuar' : 'Já fiz: continuar'}</Botao>
-                <button type="button" className="at-oc__link" disabled={ocupado} onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>Fazer depois (a obra segue sem isso)</button>
+                <button type="button" className="at-oc__link" disabled={ocupado} onClick={() => void agir(() => ocorrencias.adiar(pasta, o.id), onAdiada)}>{o.opcional ? 'Pular este passo (é opcional)' : 'Fazer depois (a obra segue sem isso)'}</button>
               </>}
         </div>
         {o.tecnico && (

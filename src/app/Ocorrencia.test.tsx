@@ -116,6 +116,27 @@ test('mudança pronta para ver aparece nesta tela, com o botão que leva a ela',
   expect(onVerMudancas).toHaveBeenCalled()
 })
 
+// MELHORIAS-AJUDA-ATLAS.md (25/12/2026): todo passo ganha a saída "Não aparece isso para mim".
+test('"Não aparece isso para mim" no passo abre a Ajuda em diagnóstico com o texto do passo', async () => {
+  const fx = abrir()
+  const { user, onPedirAjuda } = montar(fx)
+  await screen.findByRole('list', { name: 'Passo a passo' })
+  await user.click(screen.getByRole('button', { name: 'Não aparece isso para mim' }))
+  const c = onPedirAjuda.mock.calls.at(-1)![0]
+  expect(c.naoAparece).toBeTruthy()
+  expect(c.onde).toMatch(/passo 1 de/)
+})
+
+// MELHORIAS-AJUDA-ATLAS.md item 5: dado opcional ganha "Pular este passo".
+test('ocorrência opcional: "Pular este passo (é opcional)" no lugar de "Fazer depois"', async () => {
+  const o = ocorrenciaDoKit({ id: 4, status: 'aberta', servico: 'Z-API', motivo: 'Client-Token', acao: 'x', opcional: true, pessoa: 'Se tiver o Token de segurança, mande. Se não tiver, pule.' })!
+  const fx = abrir(o)
+  const { user, onAdiada } = montar(fx)
+  await user.click(await screen.findByRole('button', { name: 'Pular este passo (é opcional)' }))
+  expect(screen.queryByRole('button', { name: /Fazer depois/ })).not.toBeInTheDocument()
+  await vi.waitFor(() => expect(onAdiada).toHaveBeenCalled())
+})
+
 test('conteúdo de serviço externo é DADO: nada de HTML, link ou comando executado', async () => {
   const o = ocorrenciaDoKit({
     id: 9, status: 'aberta', servico: '<script>alert(1)</script>Stripe',

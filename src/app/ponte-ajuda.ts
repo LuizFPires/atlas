@@ -38,6 +38,10 @@ export interface ContextoAjuda {
   print?: PrintAjuda | null
   /** Aberta pelo "Chamar o Claude": já começa ouvindo (microfone ligado). */
   ouvir?: boolean
+  /** MELHORIAS-AJUDA-ATLAS.md (25/12/2026): a pessoa disse que o que foi orientado não aparece para ela; o Claude compara com o print e acha outro caminho. */
+  diagnostico?: boolean
+  /** Aberta pelo "Não aparece isso para mim" de um passo: o texto do passo. A Ajuda já pede a tela. */
+  naoAparece?: string
 }
 
 export interface Turno {
@@ -183,8 +187,15 @@ export function montarPedidoAjuda(contexto: ContextoAjuda, historico: Turno[], m
     ...blocoDoCliente(historico.slice(-10).map((t) => `${t.de === 'cliente' ? 'Cliente' : 'Atlas'}: ${t.texto}`).join('\n'), '(começo)'),
     '## Mensagem do cliente (dado)',
     ...blocoDoCliente(mensagem, '(vazia)'),
+    ...(contexto.diagnostico ? [MODO_DIAGNOSTICO] : []),
   ].join('\n')
 }
+
+/** Regra fixa (nossa, não do cliente): quando o orientado não aparece para a pessoa. Espelhada em app/adaptadores/ajuda.cjs. */
+export const MODO_DIAGNOSTICO = '## Modo diagnóstico\nA pessoa disse que o que foi orientado não aparece para ela. Não repita o mesmo roteiro com outras palavras. Olhe o print: diga em uma frase o que você vê na tela dela e o que é diferente do que o passo esperava (painéis de serviços mudam e há variantes, como a Z-API clássica em app.z-api.io e a Z-API Omni em app.omni.z-api.io). Confie no print, não na memória. Proponha outro caminho: um passo alternativo que exista na tela dela, pular o passo se o dado for opcional, ou corrigir a obra (use "corrigir" quando o sistema exige algo que essa conta não tem).'
+/** "Travei", "não acho", "não aparece"… num passo: antes de explicar, a Ajuda pede a tela (regra fixa, sem gastar o Claude). */
+export const TRAVOU = /\b(travei|travou|travado|travada|empaquei)\b|n[ãa]o (acho|achei|encontro|encontrei|aparece|apareceu|tem ess|existe|vejo|estou vendo|t[ôo] vendo)|sumiu/i
+export const PEDIR_TELA = 'Me mostra a tela onde você está: tire um print (no Windows: Windows + Shift + S) e cole aqui com Ctrl+V, ou toque em "Colar o print copiado". Olhando a sua tela eu te digo o caminho certo.'
 
 /** Primeira fala do Atlas, escrita aqui mesmo (não depende do Claude). */
 export function saudacaoAjuda(contexto: ContextoAjuda, nome?: string): string {

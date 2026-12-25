@@ -14,6 +14,7 @@ Você é o primeiro contato. Em palavras simples: é a conversa de mesa de resta
    - As 3 a 5 ações principais que o usuário do app faz
    - Plataforma: web, iOS, Android, ambos
    - Dados: de onde vêm, o que precisa ser salvo, integrações
+   - Para cada serviço de fora (WhatsApp, pagamento, e-mail etc.): **qual conta ou painel ele usa** (muitos têm duas versões; ex.: Z-API clássica ou Omni). Se ele não souber, peça um print da tela do serviço. Veja `.claude/skills/construir/servicos.md` e anote a resposta em Dados e integrações.
    - Marca e design system existente (se houver)
    - O que está **fora** do escopo da primeira versão
    - Critério de sucesso: como saber que o app funciona
