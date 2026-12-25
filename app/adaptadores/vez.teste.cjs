@@ -185,3 +185,15 @@ test('ver: diz quem está com a obra agora sem pegar a vez; sem servidor ou sem 
   assert.equal(await criarVez(base({ buscar: servidorFalso({ ver: new Error('rede') }).buscar })).ver('agenda'), null)
   assert.equal(await criarVez(base({ ligada: () => false, buscar: s.buscar })).ver('agenda'), null)
 })
+
+// Igor (25/12/2026 11h38, Amicci Partners): "main-atrasada" com a main daqui e a do GitHub no mesmo commit. Qualquer erro ao
+// buscar o que a nuvem fez (git que falha, rede, permissão da pasta) virava "main atrasada". Agora o motivo é o de verdade e o
+// erro do git fica guardado para a tela e a Ajuda.
+test('erro ao buscar do GitHub não é "main atrasada": motivo trazer-falhou com o erro do git', async () => {
+  const estado = { trazer: async () => { throw new Error("fatal: detected dubious ownership in repository at 'C:/Users/igor/Atlas/Obras/x'") }, guardar: async () => {}, puxar: async () => ({ ok: true, andou: false }) }
+  const v = criarVez(base({ buscar: servidorFalso({ pegar: { pega: true, com: 'computador', devolver: false } }).buscar, estado, dirDe: (p) => `/obras/${p}` }))
+  const r = await v.pedir('agenda')
+  assert.equal(r.pega, false)
+  assert.equal(r.motivo, 'trazer-falhou')
+  assert.match(v.situacao('agenda').erro, /dubious ownership/)
+})

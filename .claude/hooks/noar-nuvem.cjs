@@ -5705,16 +5705,21 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				} catch (e) {
 					if (e && e.message === "ja-rodando") return;
 				}
-				const trazendo = !!(r && r.motivo === "main-atrasada");
+				const trazendo = !!(r && (r.motivo === "main-atrasada" || r.motivo === "trazer-falhou"));
 				const codigo = trazendo ? "main-atrasada" : "obra-na-nuvem";
-				if (!v || v.codigo !== codigo) gravar(pasta, {
-					situacao: "tentando",
-					tentativa: 0,
-					de: MAX_TENTATIVAS,
-					motivo: trazendo ? MOTIVO_TRAZENDO : MOTIVO_NUVEM,
-					codigo,
-					fimVisto: "nuvem"
-				});
+				const erro = r && r.motivo === "trazer-falhou" && typeof r.erro === "string" ? r.erro.slice(0, 300) : "";
+				if (!v || v.codigo !== codigo || erro && v.erro !== erro) {
+					gravar(pasta, {
+						situacao: "tentando",
+						tentativa: 0,
+						de: MAX_TENTATIVAS,
+						motivo: trazendo ? MOTIVO_TRAZENDO : MOTIVO_NUVEM,
+						codigo,
+						fimVisto: "nuvem",
+						...erro ? { erro } : {}
+					});
+					if (erro) anotar(pasta, "parada", `Não consegui buscar no GitHub o que a nuvem fez. Erro do git: ${erro}`);
+				}
 				return;
 			}
 			if (correcoes) {
@@ -11799,7 +11804,18 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				if (!reg.endereco || job && job.fase !== "noar" && job.fase !== "erro") return { temNovidade: false };
 				if (typeof reg.commit === "string") {
 					const v = await versaoDoGitHub(cwd) || await versaoAtual(cwd);
-					return { temNovidade: !!v && v !== reg.commit };
+					if (!v || v === reg.commit) return { temNovidade: false };
+					try {
+						const r = await git([
+							"diff",
+							"--name-only",
+							reg.commit,
+							v
+						], { cwd });
+						const mudou = String(r.saida || "").split("\n").map((x) => x.trim()).filter(Boolean);
+						if (r.codigo === 0 && mudou.length && mudou.every((f) => f.startsWith("docs/") || f.startsWith("prototipo/") || f.startsWith("posobra/") || f.startsWith(".atlas/") || /\.md$/i.test(f))) return { temNovidade: false };
+					} catch {}
+					return { temNovidade: true };
 				}
 				const quando = Date.parse(reg.quando || "");
 				if (!Number.isFinite(quando)) return { temNovidade: false };

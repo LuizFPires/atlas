@@ -185,9 +185,15 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
           return
         } catch (e) { if (e && e.message === 'ja-rodando') return /* o resto: tenta no minuto seguinte */ }
       }
-      const trazendo = !!(r && r.motivo === 'main-atrasada')
+      // Igor (25/12/2026): o git que falhou ao buscar do GitHub também é "trazendo do GitHub" (antes aparecia como a nuvem trabalhando),
+      // e o erro exato vai uma vez para o diário, para a Ajuda ver a causa de verdade.
+      const trazendo = !!(r && (r.motivo === 'main-atrasada' || r.motivo === 'trazer-falhou'))
       const codigo = trazendo ? 'main-atrasada' : 'obra-na-nuvem'
-      if (!v || v.codigo !== codigo) gravar(pasta, { situacao: 'tentando', tentativa: 0, de: MAX_TENTATIVAS, motivo: trazendo ? MOTIVO_TRAZENDO : MOTIVO_NUVEM, codigo, fimVisto: 'nuvem' })
+      const erro = r && r.motivo === 'trazer-falhou' && typeof r.erro === 'string' ? r.erro.slice(0, 300) : ''
+      if (!v || v.codigo !== codigo || (erro && v.erro !== erro)) {
+        gravar(pasta, { situacao: 'tentando', tentativa: 0, de: MAX_TENTATIVAS, motivo: trazendo ? MOTIVO_TRAZENDO : MOTIVO_NUVEM, codigo, fimVisto: 'nuvem', ...(erro ? { erro } : {}) })
+        if (erro) anotar(pasta, 'parada', `Não consegui buscar no GitHub o que a nuvem fez. Erro do git: ${erro}`)
+      }
       return
     }
     // Correção pedida na Ajuda (Luiz, 01/12/2026) esperando a linha parar: entra antes de tudo (até com a obra pronta, pausada

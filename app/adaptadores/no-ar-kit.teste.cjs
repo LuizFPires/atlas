@@ -53,3 +53,15 @@ test('ocorrências: "Colocar no ar" com a versão de agora já no ar é recusado
   assert.match(erro, /já está no ar com a versão de agora/)
   assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'docs', 'ocorrencias.json'), 'utf8')).ocorrencias.length, 0)
 })
+
+// FIO (25/12/2026 18h41): o único commit depois da publicação foi o livro de ocorrências (docs/). Isso não muda o sistema no ar,
+// mas a obra voltou a pedir "Publicar a versão nova". Commit só de documentos não é versão nova.
+test('main com commit só de documentos (docs/, .md): continua "já está no ar com a versão de agora"', () => {
+  const d = obra()
+  fs.writeFileSync(path.join(d, '.atlas', 'no-ar.json'), JSON.stringify({ endereco: 'https://meu-fio.vercel.app', quando: '2026-12-25T19:19:33.828Z', commit: git(d, 'rev-parse', 'HEAD') }))
+  fs.mkdirSync(path.join(d, 'docs')); fs.writeFileSync(path.join(d, 'docs', 'ocorrencias.json'), '{}'); fs.writeFileSync(path.join(d, 'PLAN.md'), '# x')
+  git(d, 'add', '.'); git(d, 'commit', '-qm', 'chore: livro de ocorrências')
+  const r = rodar(d)
+  assert.equal(r.codigo, 0)
+  assert.match(r.out, /já está no ar com a versão de agora/)
+})
