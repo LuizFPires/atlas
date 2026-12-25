@@ -927,3 +927,21 @@ test('lista com o sistema no ar: dois pedidos, cada um com o seu print; o ajuste
   await p.implementarAprovados('obra')
   assert.match(fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8'), new RegExp(`${va2.previa.real.pasta}/depois\\.png`))
 })
+
+// Luiz (25/12/2026 08h18, FIO): "Pode corrigir" com a obra terminando um passo na nuvem dava erro (obra-na-nuvem) e o pedido se
+// perdia. Agora espera na fila como com a obra trabalhando, e o vigia aplica quando a obra volta para o computador.
+test('correção com a obra na nuvem: entra na fila em vez de erro; enquanto a nuvem não devolve, continua na fila', async () => {
+  const m = montar()
+  let naNuvem = true
+  m.construcao.linha.religar = () => { if (naNuvem) throw new Error('obra-na-nuvem'); m.eventos.religar++ }
+  const antes = plan(m.raiz)
+  const r = await m.p.executar('obra', { tipo: 'quebrou', texto: 'Client-Token opcional', prints: [] }, { ...PLANO, correcao: true })
+  assert.equal(r.naFila, true)
+  assert.equal(plan(m.raiz), antes)
+  await assert.rejects(m.p.aplicarFila('obra'), /obra-na-nuvem/)
+  assert.equal(m.p.temFila('obra'), true)
+  naNuvem = false
+  assert.equal(await m.p.aplicarFila('obra'), true)
+  assert.match(plan(m.raiz), /Correção pela Ajuda p001/)
+  assert.deepEqual(fs.readdirSync(path.join(m.raiz, 'obra', 'posobra', 'pedidos')), ['p001.md']) // sem órfão das tentativas
+})
