@@ -4,7 +4,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppCelular } from './AppCelular'
-import { criarApiCelularFixture } from './api'
+import { criarApiCelularFixture, lerMomento } from './api'
 import type { MomentoCelular } from '../app/celular-remoto'
 
 const ocorrencia: MomentoCelular['ocorrencia'] = { id: 4, titulo: 'Z-API: precisa de você', motivo: 'Falta uma coisa que só você consegue fazer.', minutos: 5, passos: [{ titulo: 'Entre no FIO com o seu e-mail e crie a conta da sua construtora.', desc: '' }], campo: null }
@@ -100,4 +100,15 @@ test('mudança feita esperando o teste: diz isso, sem "Sendo feita agora"', asyn
   const mud = screen.getByRole('region', { name: 'Mudanças' })
   expect(within(mud).getByText(/Já está feita\. Falta o teste com dados reais/)).toBeInTheDocument()
   expect(within(mud).queryByText(/Sendo feita agora/)).toBeNull()
+})
+
+// Luiz (25/12/2026 16h33, FIO): "cadê o pedido que acabei de fazer? Sumiu da tela". O notebook pôs o pedido na lista de pedidos,
+// mas o celular jogava fora a lista ao ler o servidor: nada aparecia.
+test('a lista de pedidos que vem do servidor chega na tela do celular', () => {
+  const r = lerMomento({ obra_id: 'fio', nivel: 'defeito', titulo: 'Parou', acoes: [], ajuda: [], mudanca: { plano: null, pedidos: [],
+    lista: [{ id: 'l-fe9d5ca4ab', titulo: 'Me passe a URL do webhook', texto: 'Me passe a URL do webhook do FIO.', estado: 'erro', desde: '2026-12-25T19:30:56.579Z', ajustes: 0 },
+      { id: '../x', titulo: 'ruim', texto: 'x', estado: 'erro', desde: '', ajustes: 0 }, { id: 'l-1', titulo: 'estado estranho', texto: 'x', estado: 'apagar', desde: '', ajustes: 0 }],
+    listaNoVisor: 'l-fe9d5ca4ab' } })!
+  expect(r[1].mudanca?.lista).toEqual([{ id: 'l-fe9d5ca4ab', titulo: 'Me passe a URL do webhook', texto: 'Me passe a URL do webhook do FIO.', estado: 'erro', desde: '2026-12-25T19:30:56.579Z', ajustes: 0 }])
+  expect(r[1].mudanca?.listaNoVisor).toBe('l-fe9d5ca4ab')
 })
