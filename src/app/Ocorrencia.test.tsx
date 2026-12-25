@@ -137,6 +137,17 @@ test('ocorrência opcional: "Pular este passo (é opcional)" no lugar de "Fazer 
   await vi.waitFor(() => expect(onAdiada).toHaveBeenCalled())
 })
 
+// Luiz (25/12/2026 10h52): "Entre no FIO com o seu e-mail…" e a tela não dizia COMO entrar no FIO.
+test('passo que manda entrar no próprio sistema ganha o botão "Abrir o <sistema>"', async () => {
+  const o = ocorrenciaDoKit({ id: 4, status: 'aberta', servico: 'Z-API', motivo: 'x', acao: 'x', passos: [{ titulo: 'Entre no FIO com o seu e-mail e crie a conta da sua construtora, se ainda não criou.' }, { titulo: 'Depois toque em "Já fiz: continuar".' }] })!
+  const abrirSistema = vi.fn()
+  const user = userEvent.setup()
+  render(<TemaProvider><Ocorrencia pasta="fio" ocorrencias={abrir(o)} onResolvida={vi.fn()} onAdiada={vi.fn()} sistema={{ nome: 'FIO', abrir: abrirSistema }} /></TemaProvider>)
+  await user.click(await screen.findByRole('button', { name: 'Abrir o FIO' }))
+  expect(abrirSistema).toHaveBeenCalled()
+  expect(screen.getAllByRole('button', { name: 'Abrir o FIO' })).toHaveLength(1)
+})
+
 test('conteúdo de serviço externo é DADO: nada de HTML, link ou comando executado', async () => {
   const o = ocorrenciaDoKit({
     id: 9, status: 'aberta', servico: '<script>alert(1)</script>Stripe',
@@ -177,6 +188,17 @@ test.each(['automatico', 'passo-a-passo'] as const)('no painel, no modo %s a oco
   await user.type(await screen.findByLabelText('Chave do WhatsApp Business'), 'EAA123')
   await user.click(screen.getByRole('button', { name: 'Já colei a chave: continuar' }))
   expect(await screen.findByText(/^● Trabalhando/)).toBeInTheDocument()
+})
+
+// Luiz (25/12/2026 10h53): na tela "precisa de você" sumiam as abas da obra (Obra, Protótipo, Usar o sistema): não dava para usar o sistema.
+test('tela de parada dentro do painel mantém o título e as abas da obra', async () => {
+  const fx = criarPainelFixture({ agora: () => new Date(2026, 10, 18, 11, 13) })
+  const oc = criarOcorrenciasFixture((precisa) => fx.simular.pararPor(precisa ? 'voce' : null))
+  render(<TemaProvider><Painel obra={obra} painel={fx} modos={criarModoObraFixture({ agenda: 'automatico' })} ocorrencias={oc} sondagemMs={20} abas={<nav aria-label="Abas da obra">Usar o sistema</nav>} /></TemaProvider>)
+  await screen.findByText(/^54,\d\d%$/)
+  oc.simular.abrir(OCORRENCIA_EXEMPLO)
+  expect(await screen.findByRole('heading', { name: 'Conecte o WhatsApp da barbearia' })).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Abas da obra' })).toBeInTheDocument()
 })
 
 test('"fazer depois" volta ao painel com o selo, e a obra segue', async () => {
