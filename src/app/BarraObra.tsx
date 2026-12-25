@@ -10,11 +10,11 @@ function Dica({ id, titulo, children }: { id: string; titulo: string; children: 
   return <span id={id} role="tooltip" className="at-bo__dica"><b>{titulo}</b><span>{children}</span></span>
 }
 
-export function Acao({ icone, nome, frase, onClick, destaque = false }: { icone: NomeIcone; nome: string; frase: string; onClick: () => void; destaque?: boolean }) {
+export function Acao({ icone, nome, frase, onClick, destaque = false, conta = 0 }: { icone: NomeIcone; nome: string; frase: string; onClick: () => void; destaque?: boolean; /** Um número em cima do ícone (ex.: pedidos andando). */ conta?: number }) {
   const id = useId()
   return (
     <span className="at-bo__item">
-      <button type="button" className={`at-bo__btn${destaque ? ' at-bo__btn--on' : ''}`} aria-label={nome} aria-describedby={id} onClick={onClick}><Icone nome={icone} tamanho={17} /></button>
+      <button type="button" className={`at-bo__btn${destaque ? ' at-bo__btn--on' : ''}`} aria-label={nome} aria-describedby={id} onClick={onClick}><Icone nome={icone} tamanho={17} />{conta > 0 && <span className="at-bo__conta" aria-hidden="true">{conta > 9 ? '9+' : conta}</span>}</button>
       <Dica id={id} titulo={nome}>{frase}</Dica>
     </span>
   )
@@ -35,6 +35,8 @@ export function Chave({ nome, esquerda, direita, ligada, neutra = false, onClick
   )
 }
 
+const FRASE_PEDIDOS = 'Tudo o que você pediu: o que está andando, o que espera você e o que já está no ar. Pedir uma mudança também é por aqui.'
+
 export interface PropsBarraObra {
   pausa: 'pausar' | 'continuar' | null
   onPausa: () => void
@@ -44,6 +46,8 @@ export interface PropsBarraObra {
   onGasto?: () => void
   teste?: { nome: string; on: () => void } | null
   onPedirMudanca?: () => void
+  /** Quantos pedidos estão andando (o número em cima do ícone Pedidos). */
+  pedidosAndando?: number
   revisao?: { resumo: string; on: () => void } | null
   onPublicarAgora?: () => void
   onContas?: () => void
@@ -51,7 +55,7 @@ export interface PropsBarraObra {
   nuvem?: { ligada: boolean; agora: string; minutos?: string; on: () => void } | null
 }
 
-export function BarraObra({ pausa, onPausa, onDiario, onCronograma, onGasto, teste, onPedirMudanca, revisao, onPublicarAgora, onContas, modo, nuvem }: PropsBarraObra) {
+export function BarraObra({ pausa, onPausa, onDiario, onCronograma, onGasto, teste, onPedirMudanca, pedidosAndando = 0, revisao, onPublicarAgora, onContas, modo, nuvem }: PropsBarraObra) {
   const passo = modo.valor === 'passo-a-passo'
   return (
     <div className="at-bo" role="toolbar" aria-label="Ações da obra">
@@ -63,7 +67,8 @@ export function BarraObra({ pausa, onPausa, onDiario, onCronograma, onGasto, tes
       <i className="at-bo__sep" aria-hidden="true" />
       <span className="at-bo__grupo">
         {teste && <Acao icone="olho" nome={teste.nome} frase="Abre a versão de teste do seu sistema no navegador, do jeito que está agora." onClick={teste.on} />}
-        {onPedirMudanca && <Acao icone="microfone" nome="Pedir mudança" frase="Fale ou escreva o que quer mudar. O Atlas mostra como vai ficar antes de mexer." onClick={onPedirMudanca} />}
+        {/* Luiz (25/12/2026 16h55): os pedidos ficam acumulados aqui ("Pedidos", como no celular), não em destaque no topo da obra. */}
+        {onPedirMudanca && <Acao icone="lista" nome="Pedidos" conta={pedidosAndando} frase={pedidosAndando ? `${pedidosAndando === 1 ? '1 pedido andando.' : `${pedidosAndando} pedidos andando.`} ${FRASE_PEDIDOS}` : FRASE_PEDIDOS} onClick={onPedirMudanca} />}
         {revisao && <Acao icone="lupa" nome="Revisão geral" frase={revisao.resumo} onClick={revisao.on} />}
         {onPublicarAgora && <Acao icone="enviar" nome="Publicar agora" frase="Leva ao ar o que já está pronto, sem esperar o fim da obra." onClick={onPublicarAgora} />}
         {onContas && <Acao icone="link" nome="Contas ligadas" frase="As contas que a obra usa (GitHub, Vercel, Supabase e as outras). Religue ou troque uma conta aqui." onClick={onContas} />}

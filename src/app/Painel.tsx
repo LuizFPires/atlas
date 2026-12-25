@@ -2,7 +2,6 @@ import { textoHoras } from './Aprovar'
 import { mensagemPolitica } from './ponte-politica'
 import { motivoDoTravamento } from './motivo-travou'
 import { textoAvanco } from './avanco'
-import { EmAndamento, paradaDaObra } from './EmAndamento'
 import type { PedidoAnterior } from './ponte-posobra'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Botao, Icone } from '../ui'
@@ -369,6 +368,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           onGasto={onVerDesempenho}
           teste={estado?.temTeste ? { nome: concluida ? 'Ver como ficou' : 'Ver como está ficando', on: () => { void agir(() => painel.abrirTeste(obra.pasta)) } } : null}
           onPedirMudanca={onPedirMudanca}
+          pedidosAndando={pedidosObra.filter((x) => x.status === 'em-andamento').length}
           revisao={revisao && rev.estado ? { resumo: resumoRevisao(rev.estado), on: () => setRevAberta(true) } : null}
           onPublicarAgora={onPublicarAgora}
           onContas={onLigarContas && !concluida ? onLigarContas : undefined}
@@ -388,7 +388,6 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         </div>
       )}
 
-      <EmAndamento pedidos={pedidosObra} parada={paradaDaObra(estado)} />
 
       {erro && <p className="at-pn__erro" role="alert">{erro}</p>}
       {erro && onPedirAjuda && <button type="button" className="at-pn__destravar" onClick={() => onPedirAjuda()}>Pedir ao Atlas para destravar</button>}
@@ -412,7 +411,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       {concluida && onPublicarAgora && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
-          <div className="at-pn__pronta-txt"><b>O {obra.nome} está pronto e no ar.</b><span>Quer mudar algo? Toque em Pedir mudança: o Atlas mostra como vai ficar antes de mexer.</span></div>
+          <div className="at-pn__pronta-txt"><b>O {obra.nome} está pronto e no ar.</b><span>Quer mudar algo? Toque em Pedidos: o Atlas mostra como vai ficar antes de mexer.</span></div>
         </div>
       )}
       {concluida && !onPublicarAgora && (

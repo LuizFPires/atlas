@@ -1,4 +1,10 @@
 {
+"Este pedido não muda nenhuma tela: é só por dentro do sistema. Por isso não tem “como está × como vai ficar”.": "This request does not change any screen: it is only inside the system. That is why there is no “as it is × as it will be”.",
+"PEDIDOS ·": "REQUESTS ·",
+"Quer mudar algo? Toque em Pedidos: o Atlas mostra como vai ficar antes de mexer.": "Want to change something? Tap Requests: Atlas shows how it will look before touching anything.",
+"Tudo o que você pediu: o que está andando, o que espera você e o que já está no ar. Pedir uma mudança também é por aqui.": "Everything you asked for: what is in progress, what is waiting for you and what is already live. Asking for a change is also here.",
+"1 pedido andando.": "1 request in progress.",
+"{0} pedidos andando.": "{0} requests in progress.",
 "Falar com o Atlas": "Talk to Atlas",
 "O que você precisa?": "What do you need?",
 "Pode perguntar ou pedir uma mudança, falando ou escrevendo. Pergunta o Atlas responde aqui mesmo. Mudança ele mostra como entendeu antes de mexer na obra.": "You can ask a question or request a change, by speaking or typing. Atlas answers questions right here. For a change, it shows how it understood before touching the project.",

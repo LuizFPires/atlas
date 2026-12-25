@@ -61,9 +61,9 @@ test('barra da obra: as ações em ícones no topo, com o nome e uma frase de ca
   const { user } = montar('automatico', { onPedirMudanca, onLigarContas: () => {} })
   const barra = await screen.findByRole('toolbar', { name: 'Ações da obra' })
   const nomes = (await within(barra).findAllByRole('button')).map((b) => b.getAttribute('aria-label'))
-  expect(nomes).toEqual(expect.arrayContaining(['Pausar obra', 'Diário completo', 'Pedir mudança', 'Contas ligadas']))
+  expect(nomes).toEqual(expect.arrayContaining(['Pausar obra', 'Diário completo', 'Pedidos', 'Contas ligadas']))
   expect(within(barra).getByRole('button', { name: 'Pausar obra' })).toHaveAccessibleDescription(/Nada se perde/)
-  await user.click(within(barra).getByRole('button', { name: 'Pedir mudança' }))
+  await user.click(within(barra).getByRole('button', { name: 'Pedidos' }))
   expect(onPedirMudanca).toHaveBeenCalled()
   expect(document.querySelector('.at-pn__lado')).toBeNull() // a coluna da direita saiu
   expect(screen.queryByRole('group', { name: 'O que você pode fazer' })).toBeNull()
@@ -507,8 +507,8 @@ test('cronograma e gasto da cota são ícones do topo, na ordem pedida, e pausar
   expect(onVerDesempenho).toHaveBeenCalled()
   const nomes = Array.from(barra.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))
   expect(nomes.slice(0, 3)).toEqual(['Diário completo', 'Cronograma', 'Gasto da cota'])
-  expect(nomes.indexOf('Pedir mudança')).toBeGreaterThan(2)
-  expect(nomes.indexOf('Automático ou passo a passo')).toBeGreaterThan(nomes.indexOf('Pedir mudança'))
+  expect(nomes.indexOf('Pedidos')).toBeGreaterThan(2)
+  expect(nomes.indexOf('Automático ou passo a passo')).toBeGreaterThan(nomes.indexOf('Pedidos'))
   const pausa = nomes.findIndex((n) => n === 'Pausar obra' || n === 'Continuar obra')
   if (pausa >= 0) expect(pausa).toBe(nomes.length - 1)
   expect(within(screen.getByRole('region', { name: 'Palco da obra' })).getByRole('region', { name: 'Diário da obra' })).toBe(diario)
@@ -877,15 +877,24 @@ test('só com o computador (ou já ligada): nenhum aviso de ligação', async ()
   }
 })
 
-// Luiz (24/12/2026, FIO): o pedido já autorizado aparece na tela principal da obra, com % e previsão.
-test('tela da obra mostra o cartão "Em andamento" com o pedido sendo feito', async () => {
+// Luiz (25/12/2026 16h55): os pedidos não ficam em destaque no topo da obra; ficam acumulados em "Pedidos" (o ícone do topo,
+// com o número dos que estão andando), como no celular.
+test('tela da obra: sem o cartão "Em andamento" no topo; o ícone Pedidos mostra quantos estão andando', async () => {
   const fx = criarPainelFixture({ agora })
-  const mudancas = vi.fn(async () => [{ id: 'p005', nome: 'Pedido', titulo: 'Ligar a Z-API', data: '24/12', status: 'em-andamento' as const, fila: 'agora' as const, pct: 40, terminaEm: '2026-12-24T22:34:00.000Z' }])
-  render(<TemaProvider><Painel obra={obra} painel={fx} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} sondagemMs={0} mudancas={mudancas} /></TemaProvider>)
-  const card = await screen.findByRole('region', { name: 'Mudanças em andamento' })
-  expect(card).toHaveTextContent('Ligar a Z-API')
-  expect(card).toHaveTextContent('40%')
-  expect(mudancas).toHaveBeenCalledWith(obra.pasta)
+  const mudancas = vi.fn(async () => [
+    { id: 'p005', nome: 'Pedido', titulo: 'Ligar a Z-API', data: '24/12', status: 'em-andamento' as const, fila: 'agora' as const, pct: 40 },
+    { id: 'p008', nome: 'Pedido', titulo: 'Outro', data: '24/12', status: 'em-andamento' as const, fila: 'fila' as const, posicao: 1 },
+    { id: 'p003', nome: 'Visual', data: '10/12', status: 'no-ar' as const },
+  ])
+  const onPedirMudanca = vi.fn()
+  render(<TemaProvider><Painel obra={obra} painel={fx} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} sondagemMs={0} mudancas={mudancas} onPedirMudanca={onPedirMudanca} /></TemaProvider>)
+  const barra = await screen.findByRole('toolbar', { name: 'Ações da obra' })
+  const pedidos = within(barra).getByRole('button', { name: 'Pedidos' })
+  await waitFor(() => expect(within(barra).getByText('2')).toBeInTheDocument())
+  expect(screen.queryByRole('region', { name: 'Mudanças em andamento' })).toBeNull()
+  expect(screen.queryByText('Ligar a Z-API')).toBeNull()
+  await userEvent.click(pedidos)
+  expect(onPedirMudanca).toHaveBeenCalled()
 })
 
 // Luiz (24/12/2026 19h30): o término do topo e o do pedido em andamento são o mesmo número (hora e "faltam" coerentes).

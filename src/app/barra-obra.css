@@ -28,3 +28,7 @@
 /* Luiz, 19/12/2026: uma dica por vez. A do botão com foco (depois do clique) não fica presa por trás da do mouse. */
 .at-bo:hover .at-bo__item:not(:hover) .at-bo__dica { display: none; }
 @media (prefers-reduced-motion: reduce) { .at-bo__trilho i, .at-bo__btn { transition: none; } }
+
+/* Luiz (25/12/2026 16h55): o número de pedidos andando em cima do ícone Pedidos. */
+.at-bo__btn { position: relative; }
+.at-bo__conta { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--lime, #C6F135); color: #141619; font: 700 10.5px/17px 'Geist Mono', monospace; text-align: center; }

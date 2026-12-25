@@ -1,4 +1,4 @@
-import { paradaDaObra } from './EmAndamento'
+import { paradaDaObra } from './parada-obra'
 import type { EstadoObra } from './ponte-painel'
 import { BloqueioPolitica } from './BloqueioPolitica'
 import { textoDaTrava } from './explicar-trava'
@@ -11,7 +11,7 @@ import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
 import { type PreviaPosObra, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type ItemLista, type PedidoAnterior, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
 import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
-import { ParPrevia, ParReal } from './PreviaMudanca'
+import { ParPrevia, ParReal, telasQueMudam } from './PreviaMudanca'
 import { ListaPedidos } from './ListaPedidos'
 import './posobra.css'
 
@@ -424,7 +424,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     <main className="at-pos">
       <header className="at-pos__topo">
         <div className="at-pos__tit">
-          <span className="at-pos__rotulo">PÓS-OBRA · {textoDaObra(obra.nome, 60).toUpperCase()}</span>
+          <span className="at-pos__rotulo">PEDIDOS · {textoDaObra(obra.nome, 60).toUpperCase()}</span>
           <h1>O que você quer mudar?</h1>
         </div>
         <div className="at-pos__tipos" role="group" aria-label="Tipo de pedido">
@@ -517,8 +517,8 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           <section className="at-pos__previa" aria-label="Como vai ficar">
             <div className="at-pos__previa-topo"><span className="at-pos__plano-rot">{previa.real ? <>COMO VAI FICAR · NO SEU SISTEMA</> : <>COMO VAI FICAR · DESENHO {nDesenho}</>}</span><span className="at-pos__previa-nota">Confira antes: o Atlas só constrói depois do seu OK.</span></div>
             {previa.real && <ParReal key={`real-${previa.versao}`} real={previa.real} acoes={decisao} />}
-            {!previa.real && previa.telas.length === 0 && <span className="at-pos__previa-nota">O desenho não mudou nenhuma tela. Peça um ajuste dizendo o que você quer ver.</span>}
-            {previa.telas.map((t, i) => <ParPrevia key={`${t.id}-${previa.versao}`} tela={t} abrirSozinha={i === 0} acoes={decisao} />)}
+            {!previa.real && telasQueMudam(previa.telas).length === 0 && <><span className="at-pos__previa-nota">Este pedido não muda nenhuma tela: é só por dentro do sistema. Por isso não tem “como está × como vai ficar”.</span>{decisao}</>}
+            {!previa.real && telasQueMudam(previa.telas).map((t, i) => <ParPrevia key={`${t.id}-${previa.versao}`} tela={t} abrirSozinha={i === 0} acoes={decisao} />)}
             {ajustandoDesenho ? (
               <div className="at-pos__previa-ajuste">
                 <label htmlFor="ajusteDesenho">{previa.real ? 'O que mudar em como vai ficar' : 'O que mudar no desenho'}</label>

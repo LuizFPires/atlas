@@ -24,7 +24,7 @@ const montar = (p: Partial<React.ComponentProps<typeof PosObra>> = {}) => {
 test('mostra o título, os dois tipos de pedido, o microfone e o histórico do protótipo', async () => {
   montar()
   expect(screen.getByRole('heading', { level: 1, name: 'O que você quer mudar?' })).toBeInTheDocument()
-  expect(screen.getByText('PÓS-OBRA · AGENDA DA BARBEARIA DO ZÉ')).toBeInTheDocument()
+  expect(screen.getByText('PEDIDOS · AGENDA DA BARBEARIA DO ZÉ')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Quero mudar algo' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: 'Falar' })).toBeInTheDocument()
   expect(await screen.findByText('Cor do botão de marcar')).toBeInTheDocument()
