@@ -543,6 +543,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     emUso.add(pasta)
     try {
       await disparo.claudePronto()
+      // Luiz (25/12/2026): pergunta a vez da obra NA HORA, como o "Continuar" (senão a vez vencida dava obra-na-nuvem com a obra parada aqui).
+      if (typeof construcao.linha.garantirVez === 'function') await construcao.linha.garantirVez(pasta)
       const arquivoPlan = caminhoSeguro(raiz, pasta, 'PLAN.md')
       const planAntes = lerTexto(arquivoPlan)
       if (planAntes === null) throw new Error('obra-sem-plano')

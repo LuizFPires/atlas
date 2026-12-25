@@ -945,3 +945,16 @@ test('correção com a obra na nuvem: entra na fila em vez de erro; enquanto a n
   assert.match(plan(m.raiz), /Correção pela Ajuda p001/)
   assert.deepEqual(fs.readdirSync(path.join(m.raiz, 'obra', 'posobra', 'pedidos')), ['p001.md']) // sem órfão das tentativas
 })
+
+// Luiz (25/12/2026 08h23): de novo obra-na-nuvem com a obra já parada no computador. O "Continuar" pergunta a vez NA HORA
+// (painel.cjs, 11/12/2026); a correção/mudança não perguntava e caía sempre no "a vez de ontem venceu".
+test('registrar pergunta a vez da obra na hora, antes de religar', async () => {
+  const m = montar()
+  const ordem = []
+  let temVez = false
+  m.construcao.linha.garantirVez = async () => { ordem.push('vez'); temVez = true }
+  m.construcao.linha.religar = () => { ordem.push('religar'); if (!temVez) throw new Error('obra-na-nuvem') }
+  const r = await m.p.executar('obra', { tipo: 'quebrou', texto: 'x', prints: [] }, { ...PLANO, correcao: true })
+  assert.equal(r.naFila, undefined)
+  assert.deepEqual(ordem, ['vez', 'religar'])
+})
